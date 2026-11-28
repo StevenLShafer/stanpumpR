@@ -27,7 +27,10 @@ test_that("the two factors are the gas laws'", {
   # is a larger share of the pressure
   cold <- body; cold$temperature <- 32
   expect_equal(gasFreshGasExpansion(cold) / gasFreshGasExpansion(body), 305.15 / 310.15)
-  expect_equal(gasOxygenUptake(cold) / gasOxygenUptake(body), 305.15 / 310.15)
+  # The oxygen consumed is also less oxygen at 32 C, a Q10 of 2.0
+  # (gasMetabolicFactor(); the fifth piece of the expansion)
+  expect_equal(gasOxygenUptake(cold) / gasOxygenUptake(body), 2^(-0.5) * 305.15 / 310.15)
+  expect_equal(gasStpdFactor(32) / gasStpdFactor(37), 305.15 / 310.15)
   high <- body; high$altitude <- 5000
   P <- barometricPressure(5000); P0 <- barometricPressure(0)
   expect_equal(gasFreshGasExpansion(high) / gasFreshGasExpansion(body),

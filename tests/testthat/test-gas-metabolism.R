@@ -1,0 +1,232 @@
+# Metabolism, the respiratory quotient and the Q10 of oxygen consumption (the
+# fifth piece of the gas engine expansion, docs/gas-engine-expansion.md).
+# Steven L. Shafer, 2026-11-26: "a slider for respiratory quotient ... The
+# engine should also include the slider on changes in metabolism", and
+# 2026-11-27: "Oxygen consumption absolutely follows the temperature slider."
+
+metabolismTable <- function(air = 6, vent = 6)
+  data.frame(Drug = c("oxygen", "air", "ventilation"), Time = 0,
+             Dose = c(0, air, vent), stringsAsFactors = FALSE)
+
+metabolismRun <- function(..., maximum = 60)
+  simulateGases(metabolismTable(), weight = 70, height = 170, age = 35, sex = "male",
+                maximum = maximum, ...)
+
+# The arterial oxygen at the end of a run
+metabolismEnd <- function(sim)
+{
+  a <- gasArterialOxygen(sim)
+  a[nrow(a), ]
+}
+
+test_that("the metabolism slider's and the respiratory quotient's limits", {
+  expect_equal(c(GAS_METABOLISM_MIN, GAS_METABOLISM_MAX, GAS_METABOLISM_DEFAULT), c(0.5, 2, 1))
+  expect_equal(c(GAS_RQ_MIN, GAS_RQ_MAX, GAS_RESPIRATORY_QUOTIENT), c(0.7, 1, 0.8))
+  expect_equal(GAS_METABOLIC_Q10, 2)
+  expect_equal(checkMetabolism(NULL), 1)
+  expect_equal(checkMetabolism(1.5), 1.5)
+  expect_error(checkMetabolism(0.4), "Invalid metabolism")
+  expect_error(checkMetabolism(2.1), "Invalid metabolism")
+  expect_error(checkMetabolism("1"), "Invalid metabolism")
+  expect_error(checkMetabolism(c(1, 1)), "Invalid metabolism")
+  expect_error(checkMetabolism(NaN), "Invalid metabolism")
+  expect_equal(checkRespiratoryQuotient(NULL), 0.8)
+  expect_equal(checkRespiratoryQuotient(0.7), 0.7)
+  expect_error(checkRespiratoryQuotient(0.6), "Invalid respiratory quotient")
+  expect_error(checkRespiratoryQuotient(1.1), "Invalid respiratory quotient")
+  expect_error(checkRespiratoryQuotient("0.8"), "Invalid respiratory quotient")
+  # The panel's sliders, read: a link is untrusted, so nothing stops
+  expect_equal(metabolismFromInput(1.25), 1.25)
+  expect_equal(metabolismFromInput(NULL), 1)
+  expect_equal(metabolismFromInput("junk"), 1)
+  expect_equal(metabolismFromInput(list(1, 2)), 1)
+  expect_equal(metabolismFromInput(Inf), 1)
+  expect_equal(metabolismFromInput(9), 2)
+  expect_equal(metabolismFromInput(0.1), 0.5)
+  expect_equal(respiratoryQuotientFromInput(0.9), 0.9)
+  expect_equal(respiratoryQuotientFromInput(NULL), 0.8)
+  expect_equal(respiratoryQuotientFromInput("junk"), 0.8)
+  expect_equal(respiratoryQuotientFromInput(c(0.7, 0.9)), 0.8)
+  expect_equal(respiratoryQuotientFromInput(5), 1)
+  expect_equal(respiratoryQuotientFromInput(0), 0.7)
+})
+
+test_that("oxygen consumption is the body's times the slider times a Q10 of 2", {
+  body <- getGasBody(70)
+  expect_equal(gasMetabolicFactor(body), 1)
+  expect_equal(gasOxygenConsumption(body), body$VO2)
+  expect_equal(gasRespiratoryQuotient(body), 0.8)
+  body$metabolism <- 1.5
+  expect_equal(gasMetabolicFactor(body), 1.5)
+  expect_equal(gasOxygenConsumption(body), 1.5 * body$VO2)
+  # Ten degrees halves it: 27 C is outside the slider and inside the algebra
+  body$metabolism <- NULL
+  body$temperature <- 27
+  expect_equal(gasMetabolicFactor(body), 0.5)
+  for (temperature in c(28, 32, 35, 37, 38)) {
+    body$temperature <- temperature
+    expect_equal(gasMetabolicFactor(body), 2^((temperature - 37) / 10))
+  }
+  # What the comments and the help page quote
+  body$temperature <- 32
+  expect_equal(round(gasMetabolicFactor(body), 2), 0.71)
+  body$temperature <- 28
+  expect_equal(round(gasMetabolicFactor(body), 2), 0.54)
+  body$temperature <- 38
+  expect_equal(round(gasMetabolicFactor(body), 2), 1.07)
+  # The slider and the temperature multiply
+  body$temperature <- 32
+  body$metabolism <- 2
+  expect_equal(gasMetabolicFactor(body), 2 * 2^(-0.5))
+  # In the lungs' litres, the same multiple of the gas balance's oxygen
+  expect_equal(gasOxygenUptake(body),
+               gasOxygenConsumption(body) * gasStpdFactor(body$temperature))
+  body$respiratoryQuotient <- 0.95
+  expect_equal(gasRespiratoryQuotient(body), 0.95)
+  # GasMan has neither: its body's oxygen consumption and 0.8, as stated
+  body$volumesAsStated <- TRUE
+  expect_equal(gasMetabolicFactor(body), 1)
+  expect_equal(gasOxygenConsumption(body), body$VO2)
+  expect_equal(gasRespiratoryQuotient(body), 0.8)
+  expect_equal(gasMetabolicFactor(NULL), 1)
+})
+
+test_that("simulateGases() keeps a setting only away from normal, and checks it", {
+  usual <- metabolismRun(maximum = 5)
+  expect_null(usual$body$metabolism)
+  expect_null(usual$body$respiratoryQuotient)
+  # Normal, said: the same run, bit for bit
+  said <- metabolismRun(maximum = 5, metabolism = 1, respiratoryQuotient = 0.8)
+  expect_identical(said$state, usual$state)
+  off <- metabolismRun(maximum = 5, metabolism = 1.5, respiratoryQuotient = 0.9)
+  expect_equal(off$body$metabolism, 1.5)
+  expect_equal(off$body$respiratoryQuotient, 0.9)
+  expect_error(metabolismRun(metabolism = 3), "Invalid metabolism")
+  expect_error(metabolismRun(respiratoryQuotient = 0.5), "Invalid respiratory quotient")
+})
+
+test_that("more metabolism lowers the alveolar and the arterial oxygen", {
+  half <- metabolismEnd(metabolismRun(metabolism = 0.5))
+  usual <- metabolismEnd(metabolismRun())
+  twice <- metabolismEnd(metabolismRun(metabolism = 2))
+  expect_gt(half$PAO2, usual$PAO2)
+  expect_gt(usual$PAO2, twice$PAO2)
+  expect_gt(half$SaO2, usual$SaO2)
+  expect_gt(usual$SaO2, twice$SaO2)
+  # Air at 6 L/min, 6 L/min set, 1:2, a 10% shunt, an hour (2026-11-28)
+  expect_equal_rounded(c(half$PAO2, half$PaO2, half$SaO2), c(129.38, 103.66, 97.97), 5)
+  expect_equal_rounded(c(usual$PAO2, usual$PaO2, usual$SaO2), c(109.32, 81.654, 95.966), 5)
+  expect_equal_rounded(c(twice$PAO2, twice$PaO2, twice$SaO2), c(68.515, 55.027, 88.198), 5)
+})
+
+test_that("the arterial oxygen content takes the consumption in force", {
+  # The steady-state Fick difference through the shunt, s/(1 - s) VO2/Q, at
+  # twice the consumption (R/arterialOxygen.R)
+  sim <- metabolismRun(metabolism = 2)
+  body <- sim$body
+  ox <- sim$state[["oxygen"]]
+  n <- nrow(ox)
+  direct <- arterialOxygen(ox[n, 2], gasShunt(body), body$Q_cardiac, 2 * body$VO2,
+                           hb = ARTERIAL_OXYGEN_HAEMOGLOBIN)
+  expect_equal(metabolismEnd(sim)$PaO2, direct$PaO2)
+  expect_equal(metabolismEnd(sim)$SaO2, direct$SaO2)
+  # and not the body's own
+  own <- arterialOxygen(ox[n, 2], gasShunt(body), body$Q_cardiac, body$VO2,
+                        hb = ARTERIAL_OXYGEN_HAEMOGLOBIN)
+  expect_gt(own$PaO2, direct$PaO2 + 1)
+})
+
+test_that("cooling lowers the oxygen consumed, so the oxygen rises", {
+  warm <- metabolismEnd(metabolismRun())
+  cool <- metabolismEnd(metabolismRun(temperature = 32))
+  cold <- metabolismEnd(metabolismRun(temperature = 28))
+  expect_gt(cool$PAO2, warm$PAO2)
+  expect_gt(cold$PAO2, cool$PAO2)
+  expect_equal_rounded(c(cool$PAO2, cool$PaO2, cool$SaO2), c(121.21, 93.019, 97.222), 5)
+  expect_equal_rounded(c(cold$PAO2, cold$PaO2, cold$SaO2), c(128.11, 101.67, 97.852), 5)
+  # Cooling to 27 C and halving the metabolism at 37 C consume the same
+  # oxygen STPD; the lungs' litres differ with the temperature, so the runs
+  # are close and not the same
+  expect_equal(gasOxygenConsumption(metabolismRun(temperature = 32, maximum = 1)$body),
+               2^(-0.5) * getGasBody(70, height = 170, age = 35, sex = "male")$VO2)
+})
+
+test_that("a higher respiratory quotient exhales more, and lowers the alveolar oxygen a little", {
+  fat <- metabolismEnd(metabolismRun(respiratoryQuotient = 0.7))
+  usual <- metabolismEnd(metabolismRun())
+  sugar <- metabolismEnd(metabolismRun(respiratoryQuotient = 1))
+  expect_gt(fat$PAO2, usual$PAO2)
+  expect_gt(usual$PAO2, sugar$PAO2)
+  expect_equal_rounded(c(fat$PAO2, sugar$PAO2), c(109.98, 107.99), 5)
+  # The consumption does not move with it
+  expect_equal(gasOxygenConsumption(metabolismRun(respiratoryQuotient = 1, maximum = 1)$body),
+               gasOxygenConsumption(metabolismRun(maximum = 1)$body))
+})
+
+test_that("a physiology event records and applies both", {
+  expect_true(all(c("metabolism", "respiratoryQuotient") %in% PHYSIOLOGY_EVENT_FIELDS))
+  normal <- physiologyEventNormal()
+  expect_equal(unname(normal[["metabolism"]]), 1)
+  expect_equal(unname(normal[["respiratoryQuotient"]]), 0.8)
+  expect_equal(physiologyEventEncode(normal), "normal")
+  encoded <- physiologyEventEncode(c(metabolism = 1.5, respiratoryQuotient = 0.9))
+  decoded <- physiologyEventDecode(encoded)
+  expect_equal(unname(decoded[["metabolism"]]), 1.5)
+  expect_equal(unname(decoded[["respiratoryQuotient"]]), 0.9)
+  # A link's string is untrusted
+  expect_null(physiologyEventDecode("metabolism=5"))
+  expect_null(physiologyEventDecode("respiratoryQuotient=0.2"))
+  # One made before the fields existed reads as normal
+  old <- physiologyEventDecode("shunt=0.2")
+  expect_equal(unname(old[["metabolism"]]), 1)
+  expect_equal(unname(old[["respiratoryQuotient"]]), 0.8)
+
+  # Twice the metabolism from 30 minutes: as the plain run before, and from
+  # then toward the run at twice throughout
+  events <- physiologyEventsFrom(eventTableRows(
+    Time = 30, Event = "Physiology",
+    Settings = physiologyEventEncode(c(metabolism = 2))))
+  stepped <- metabolismRun(physiologyEvents = events, maximum = 240)
+  plain <- metabolismRun(maximum = 240)
+  twice <- metabolismRun(metabolism = 2, maximum = 240)
+  at <- function(sim, t) {
+    a <- gasArterialOxygen(sim)
+    a$PAO2[max(which(a$Time <= t))]
+  }
+  # (the event adds a point to the time line, so to the stepping's error)
+  expect_equal(at(stepped, 29), at(plain, 29), tolerance = 1e-6)
+  expect_lt(at(stepped, 60), at(plain, 60) - 10)
+  expect_equal(at(stepped, 240), at(twice, 240), tolerance = 1e-3)
+  expect_equal(stepped$bodySteps$body[[2]]$metabolism, 2)
+  expect_null(stepped$bodySteps$body[[1]]$metabolism)
+})
+
+test_that("GasMan's circuit takes neither", {
+  d <- data.frame(Drug = c("sevoflurane", "oxygen", "ventilation"), Time = 0, Dose = c(2, 6, 6))
+  expect_error(simulateGases(d, maximum = 5, circuit = "semi-closed", metabolism = 1.5),
+               "the metabolism slider")
+  expect_error(simulateGases(d, maximum = 5, circuit = "semi-closed", respiratoryQuotient = 0.9),
+               "respiratory quotient")
+  # and with the volumes as stated the temperature's Q10 is not applied
+  asStated <- getGasBody(70)
+  asStated$volumesAsStated <- TRUE
+  asStated$temperature <- 32
+  expect_equal(gasOxygenConsumption(asStated), asStated$VO2)
+})
+
+test_that("the Visualizer and the workbook are told", {
+  off <- metabolismRun(maximum = 1, metabolism = 1.5, respiratoryQuotient = 0.9)
+  ph <- viewerPhysiology(NULL, off$body)
+  expect_equal(ph$metabolism, 1.5)
+  expect_equal(ph$respiratoryQuotient, 0.9)
+  usual <- viewerPhysiology(NULL, metabolismRun(maximum = 1)$body)
+  expect_equal(usual$metabolism, 1)
+  expect_equal(usual$respiratoryQuotient, 0.8)
+  # An intravenous drug's run has neither
+  expect_null(viewerPhysiology(NULL)$metabolism)
+  # The viewer says them only away from normal
+  player <- readLines(test_path("..", "..", "tools", "viewer", "src", "player.js"), warn = FALSE)
+  skip_if(length(player) == 0)
+  expect_true(any(grepl("mult('Metabolism', ph.metabolism)", player, fixed = TRUE)))
+  expect_true(any(grepl("ph.respiratoryQuotient - 0.8", player, fixed = TRUE)))
+})
