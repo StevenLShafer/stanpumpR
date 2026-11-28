@@ -1620,7 +1620,11 @@ app_server <- function(input, output, session) {
     updateSliderInput(session, "physiology_haemoglobin", value = ARTERIAL_OXYGEN_HAEMOGLOBIN)
     updateSelectInput(session, "physiology_ie", selected = GAS_IE_DEFAULT)
     updateSliderInput(session, "physiology_shunt", value = 100 * GAS_SHUNT_ANESTHESIA)
-  })
+    # ignoreInit: a link made before the click was kept out of bookmarks
+    # (bookmarksToExclude) still carries it, and restores it as the input's
+    # first value, which must not reset the physiology the link saved
+    # (CodeRabbit, PR 1036)
+  }, ignoreInit = TRUE)
 
   # A link or a scenario that sets the physiology away from normal shows the
   # sliders, which otherwise wait behind physiologyIntro() (Shafer,

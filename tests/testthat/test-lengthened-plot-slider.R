@@ -138,3 +138,20 @@ test_that("a bookmark carries no Reset to normal click", {
   # had saved (Devin's QA of PR 1036, 2026-11-28)
   expect_true("physiologyReset" %in% bookmarksToExclude)
 })
+
+test_that("a Reset to normal click an old link restores is not replayed", {
+  # The click is the input's first value then, which the observer skips;
+  # later clicks still reset (CodeRabbit, PR 1036)
+  found <- NULL
+  walk <- function(x) {
+    if (is.call(x)) {
+      if (identical(x[[1]], quote(observeEvent)) && length(x) >= 2 &&
+          identical(x[[2]], quote(input$physiologyReset)))
+        found <<- x
+      for (part in as.list(x)) if (!missing(part)) walk(part)
+    }
+  }
+  walk(body(app_server))
+  expect_false(is.null(found))
+  expect_true(isTRUE(found$ignoreInit))
+})
