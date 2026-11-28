@@ -162,7 +162,7 @@ plasmaOnly <- c(
     "immunoglobulin",
     "antithrombin",
     "antithrombinAlfa",
-    "vonicogAlfa", "factorVIIIvwf", "humateP", "idarucizumab",
+    "vonicogAlfa", "factorVIIIvwf", "humateP", "idarucizumab", "eptacogAlfa",
     "antithrombinIlias",
     "antithrombinMoffett",
     "thrombomodulinAlfa",
