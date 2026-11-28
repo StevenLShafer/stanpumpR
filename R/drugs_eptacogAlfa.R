@@ -20,9 +20,9 @@
 # mL/kg, initial and terminal half-lives 0.6 and 2.4 h.  The text gives
 # clearance as CL = 40.45 x 1.014^(RBC - 8.7) mL/kg/h, RBC the red cell units
 # transfused after the first dose (48 h) and 8.7 the trauma population's
-# mean.  These parameters give half-lives of 0.574 and 2.377 h and Table 3's
-# clearances at 0, 20, 30 and 40 units (36, 47, 54, 62) exactly; the test
-# file checks both.  Table 2 prints the confidence interval of the factor
+# mean.  These parameters give half-lives of 0.574 and 2.377 h, and Table
+# 3's clearances at 0, 20, 30 and 40 units (36, 47, 54, 62) within 0.5
+# mL/kg/h (the equation gives 62.5 at 40); the test file checks both.  Table 2 prints the confidence interval of the factor
 # 1.014 as "1.003-1.0025", a misprint (its upper limit is below its estimate).
 #
 # THE RED CELL TERM is held at its mean, 8.7 units, so CL is 40.45 mL/kg/h

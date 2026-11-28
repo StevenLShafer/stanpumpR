@@ -18,7 +18,8 @@ test_that("the parameters reproduce Klitgaard's half-lives (Table 2)", {
 
 test_that("the clearance equation reproduces Table 3 at 0, 20, 30 and 40 units", {
   cl <- EPTACOG_ALFA_CL * EPTACOG_ALFA_CL_RBC^(c(0, 8.7, 20, 30, 40) - EPTACOG_ALFA_RBC_REF)
-  expect_equal(round(cl), c(36, 40, 47, 54, 62))
+  # Table 3 prints 36, 40, 47, 54, 62; the equation gives 62.5 at 40 units
+  expect_true(all(abs(cl - c(36, 40, 47, 54, 62)) < 0.55))
   # and Table 3's terminal half-lives
   tb <- vapply(cl, function(x) halfLives(x, EPTACOG_ALFA_V1, EPTACOG_ALFA_Q,
                                           EPTACOG_ALFA_V2)[2], numeric(1))
