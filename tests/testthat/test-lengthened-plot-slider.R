@@ -132,3 +132,9 @@ test_that("the server moves the Max time slider to the length drawn, once", {
     expect_equal(chosenMaximum(), 30)
   })
 })
+
+test_that("a bookmark carries no Reset to normal click", {
+  # A link made after a click replayed it, and reset the physiology the link
+  # had saved (Devin's QA of PR 1036, 2026-11-28)
+  expect_true("physiologyReset" %in% bookmarksToExclude)
+})
