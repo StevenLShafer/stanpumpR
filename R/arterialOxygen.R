@@ -210,7 +210,9 @@ gasArterialOxygen <- function(sim)
     else if (is.null(sim$bodySteps) && !is.null(sim$Qco)) sim$Qco
     else b$Q_cardiac, numeric(1))
   # The engine stops consuming oxygen once the alveoli hold none
-  VO2 <- vapply(bodies, function(b) b$VO2, numeric(1)) * (ox[, 2] > 0)
+  # (the consumption in force: the Metabolism slider and body temperature,
+  # gasOxygenConsumption())
+  VO2 <- vapply(bodies, gasOxygenConsumption, numeric(1)) * (ox[, 2] > 0)
   hb <- vapply(bodies, function(b)
     if (is.null(b$haemoglobin)) ARTERIAL_OXYGEN_HAEMOGLOBIN else b$haemoglobin, numeric(1))
   out <- do.call(rbind, lapply(split(seq_len(n), hb), function(r)

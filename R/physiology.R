@@ -1198,6 +1198,36 @@ physiologyPanel <- function()
     # PR 1029)
     relevantField(
     "ventilation",
+    # Metabolism and the respiratory quotient (R/gasProperties.R; Shafer,
+    # 2026-11-26): oxygen consumption and carbon dioxide production
+    fieldHelp(
+      sliderInput(
+        inputId = "physiology_metabolism",
+        label = "Metabolism (multiple of normal)",
+        min = GAS_METABOLISM_MIN, max = GAS_METABOLISM_MAX,
+        value = GAS_METABOLISM_DEFAULT, step = GAS_METABOLISM_STEP
+      ),
+      paste("Oxygen consumption as a multiple of normal, 3.5 mL/kg/min.",
+            "Body temperature acts on it as well: it falls 6.9% per degree",
+            "(a Q10 of 2.0, Tveita and Sieck 2022), to 71% of normal at",
+            "32 \u00b0C, which is why patients are cooled for cardiac and",
+            "brain surgery. Carbon dioxide production follows through the",
+            "respiratory quotient. Lower consumption leaves more oxygen in",
+            "the alveoli and the arterial blood."),
+      placement = "right"
+    ),
+    fieldHelp(
+      sliderInput(
+        inputId = "physiology_rq",
+        label = "Respiratory quotient",
+        min = GAS_RQ_MIN, max = GAS_RQ_MAX,
+        value = GAS_RESPIRATORY_QUOTIENT, step = GAS_RQ_STEP
+      ),
+      paste("Carbon dioxide produced per oxygen consumed. It follows the",
+            "fuel being oxidised: about 0.7 for fat, 0.8 for a mixed diet,",
+            "1.0 for carbohydrate. It does not depend on body habitus."),
+      placement = "right"
+    ),
     fieldHelp(
       selectInput(
         inputId = "physiology_ie",
@@ -1309,7 +1339,8 @@ physiologyFromInputs <- function(values)
 physiologyCovariateRows <- function(physiology, temperature = NULL,
                                     altitude = NULL, endobronchial = FALSE,
                                     events = NULL, haemoglobin = NULL,
-                                    shunt = NULL, ieRatio = NULL)
+                                    shunt = NULL, ieRatio = NULL,
+                                    metabolism = NULL, respiratoryQuotient = NULL)
 {
   # With physiology events (R/physiologyEvents.R) the simulation ran at
   # normal physiology from time 0 and each event's settings from its time;
@@ -1340,7 +1371,9 @@ physiologyCovariateRows <- function(physiology, temperature = NULL,
                            "Endobronchial intubation, inhaled anesthetics",
                            "Shunt fraction (%), inhaled anesthetics",
                            "Haemoglobin (g/dL), arterial oxygen",
-                           "I:E ratio, inhaled anesthetics"),
+                           "I:E ratio, inhaled anesthetics",
+                           "Metabolism (multiple of normal), inhaled anesthetics",
+                           "Respiratory quotient, inhaled anesthetics"),
              Value = c(unname(value), if (is.null(t)) "unreadable" else format(t),
                        if (is.null(h)) "unreadable" else
                          sprintf("%s (%.0f Torr)", format(h), barometricPressure(h)),
@@ -1350,7 +1383,9 @@ physiologyCovariateRows <- function(physiology, temperature = NULL,
                          if (is.null(s)) "unreadable" else format(round(100 * s, 1))
                        },
                        format(haemoglobinFromInput(haemoglobin)),
-                       paste0("1:", format(ieRatioFromInput(ieRatio)))),
+                       paste0("1:", format(ieRatioFromInput(ieRatio))),
+                       format(metabolismFromInput(metabolism)),
+                       format(respiratoryQuotientFromInput(respiratoryQuotient))),
              stringsAsFactors = FALSE)
 }
 

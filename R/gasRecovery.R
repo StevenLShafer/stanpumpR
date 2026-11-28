@@ -445,8 +445,8 @@ gasWashout <- function(sim, gasDose, weight = 70, cardiacOutput = NULL,
       if (rebreathing && oxygenUptake) {
         # Ambient volumes at the body's altitude (R/altitude.R)
         VO2 <- gasOxygenUptake(body) / gasLungPressureRatio(body)
-        uO2 <- VO2 * (1 - GAS_RESPIRATORY_QUOTIENT)
-        if (s$MV > 0) cE <- min(GAS_RESPIRATORY_QUOTIENT * VO2 / s$MV,
+        uO2 <- VO2 * (1 - gasRespiratoryQuotient(body))
+        if (s$MV > 0) cE <- min(gasRespiratoryQuotient(body) * VO2 / s$MV,
                                 GAS_MAX_EXHALED_CO2)
       }
       A <- gasSystemSoluble(props[props$gas == g, ], body, s$Q, s$VA, Qco,
@@ -932,7 +932,7 @@ gasCoupledRecovery <- function(washout, off, target, threshold, maxPoints = 120)
     # Oxygen consumed shrinks the alveolar gas too, net of the carbon dioxide
     # that replaces it; a constant, added to the uptake of the other gases.
     uOxygen <- if (isTRUE(washout$oxygenUptake))
-      gasOxygenUptake(body) / lungRatio * (1 - GAS_RESPIRATORY_QUOTIENT) / Va else 0
+      gasOxygenUptake(body) / lungRatio * (1 - gasRespiratoryQuotient(body)) / Va else 0
 
     # The fastest rate of the uptake coupling.  Its derivative is the make-up
     # (or displaced) gas, a gas's tension times the summed uptake per alveolar

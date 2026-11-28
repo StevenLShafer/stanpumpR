@@ -468,7 +468,8 @@ GAS_DEAD_SPACE_FRACTION <- 0.3
 # dioxide from whatever exhaled gas is rebreathed, which is where the rest of
 # the volume goes.  Getting the split right needs VCO2, hence this number.
 #
-# NOT YET CONFIRMED BY SHAFER (Claude Code, Claude Fable 5.1, 2026-10-05).
+# Since 2026-11-28 it is the default of the Respiratory quotient slider
+# (gasRespiratoryQuotient(), below), as Shafer asked on 2026-11-26.
 GAS_RESPIRATORY_QUOTIENT <- 0.8
 
 
@@ -583,7 +584,161 @@ gasMachineLitres <- function(body)
 gasOxygenUptake <- function(body)
 {
   if (isTRUE(body$volumesAsStated)) return(body$VO2)
-  body$VO2 * gasStpdFactor(body$temperature)
+  gasOxygenConsumption(body) * gasStpdFactor(body$temperature)
+}
+
+# ---- Metabolism and the respiratory quotient ---------------------------------
+#
+# The fifth piece of the gas engine expansion (docs/gas-engine-expansion.md).
+# Steven L. Shafer, 2026-11-26: "a slider for respiratory quotient ... The
+# engine should also include the slider on changes in metabolism."
+#
+# OXYGEN CONSUMPTION is the body's 3.5 mL/kg/min (body$VO2, STPD) times two
+# factors:
+#
+#   the Metabolism slider, GAS_METABOLISM_MIN to GAS_METABOLISM_MAX times
+#   normal (0.5 to 2; the range in the brief's entry of 2026-11-28); and
+#
+#   body temperature, a Q10 of GAS_METABOLIC_Q10 (2.0):
+#   VO2(T) = VO2(37) x 2.0^((T - 37)/10), 6.9% per degree C: 71% of normal at
+#   32 C, 54% at 28 C, 107% at 38 C.  Shafer, 2026-11-27: "Oxygen consumption
+#   absolutely follows the temperature slider.  That is why patients are
+#   cooled during cardiovascular and brain surgery", and of the value: "Let's
+#   go with 2.0, citing Tveita and Sieck 2022.  The number splits the
+#   difference between Harris and Kirlin.  The note can explain that more
+#   detailed data seem lacking."  The source is Tveita and Sieck 2022,
+#   Physiology 37:69 (PMID 34632808), a review: "2.0 in the whole body in
+#   therapeutic hypothermia during anesthesia", for which it cites
+#   Michenfelder, a paper on the brain that has not been read.  What was
+#   measured: Harris, Seelye and Squire 1971 (Br J Anaesth 43:1113), adults on
+#   bypass between 37 and 30 C, 1.63 where consumption met requirement;
+#   Kirklin's textbook 2.4, a line from animals at 37 C to Fox 1982's adults
+#   at 20 C; Sharabiani 2025, children, about 1.3 near 37 C rising to 3.8 at
+#   16 C.  A direct measurement in adults over the slider's range, other than
+#   Harris's, was not found.  Do not change the value without his decision.
+#
+# CARBON DIOXIDE PRODUCTION is the oxygen consumption times the RESPIRATORY
+# QUOTIENT, the Respiratory quotient slider, GAS_RQ_MIN to GAS_RQ_MAX (0.7 to
+# 1.0), GAS_RESPIRATORY_QUOTIENT (0.8) by default.  It is the tissues'
+# quotient, set by the fuel oxidised and not by body habitus (Shafer,
+# 2026-11-27: "I think RQ is only dependent on what you eat, not body
+# habitus").
+#
+# The sliders drive carbon dioxide, not the reverse (Shafer, 2026-11-27):
+# nothing the engine computes for carbon dioxide feeds back on metabolism,
+# cardiac output or a drug's clearance.
+#
+# GasMan has neither: a body in GasMan's mode (body$volumesAsStated) takes
+# body$VO2 and 0.8 as they are.
+
+#' The Q10 of whole-body oxygen consumption (Tveita and Sieck 2022)
+#' @keywords internal
+GAS_METABOLIC_Q10 <- 2.0
+
+#' The Metabolism slider: multiples of normal oxygen consumption
+#' @keywords internal
+GAS_METABOLISM_MIN <- 0.5
+#' @rdname GAS_METABOLISM_MIN
+#' @keywords internal
+GAS_METABOLISM_MAX <- 2
+#' @rdname GAS_METABOLISM_MIN
+#' @keywords internal
+GAS_METABOLISM_DEFAULT <- 1
+#' @rdname GAS_METABOLISM_MIN
+#' @keywords internal
+GAS_METABOLISM_STEP <- 0.05
+
+#' The Respiratory quotient slider
+#' @keywords internal
+GAS_RQ_MIN <- 0.7
+#' @rdname GAS_RQ_MIN
+#' @keywords internal
+GAS_RQ_MAX <- 1.0
+#' @rdname GAS_RQ_MIN
+#' @keywords internal
+GAS_RQ_STEP <- 0.01
+
+#' Check a metabolism (a multiple of normal oxygen consumption)
+#' @param x the multiple, or NULL for normal
+#' @returns the multiple; an error out of range
+#' @keywords internal
+checkMetabolism <- function(x)
+{
+  if (is.null(x)) return(GAS_METABOLISM_DEFAULT)
+  if (!is.numeric(x) || length(x) != 1 || !is.finite(x) || x < GAS_METABOLISM_MIN ||
+      x > GAS_METABOLISM_MAX)
+    stop("Invalid metabolism: ", format(x), " (", GAS_METABOLISM_MIN, " to ",
+         GAS_METABOLISM_MAX, " times normal)")
+  unname(x)
+}
+
+#' The Metabolism slider, read: normal unless a readable value in range
+#' @keywords internal
+metabolismFromInput <- function(value)
+{
+  if (!is.numeric(value) || length(value) != 1 || !is.finite(value))
+    return(GAS_METABOLISM_DEFAULT)
+  max(GAS_METABOLISM_MIN, min(GAS_METABOLISM_MAX, value))
+}
+
+#' Check a respiratory quotient
+#' @param x the quotient, or NULL for the default
+#' @returns the quotient; an error out of range
+#' @keywords internal
+checkRespiratoryQuotient <- function(x)
+{
+  if (is.null(x)) return(GAS_RESPIRATORY_QUOTIENT)
+  if (!is.numeric(x) || length(x) != 1 || !is.finite(x) || x < GAS_RQ_MIN || x > GAS_RQ_MAX)
+    stop("Invalid respiratory quotient: ", format(x), " (", GAS_RQ_MIN, " to ", GAS_RQ_MAX, ")")
+  unname(x)
+}
+
+#' The Respiratory quotient slider, read: the default unless readable and in range
+#' @keywords internal
+respiratoryQuotientFromInput <- function(value)
+{
+  if (!is.numeric(value) || length(value) != 1 || !is.finite(value))
+    return(GAS_RESPIRATORY_QUOTIENT)
+  max(GAS_RQ_MIN, min(GAS_RQ_MAX, value))
+}
+
+#' Oxygen consumption as a multiple of the body's normal
+#'
+#' The Metabolism slider times the effect of body temperature, a Q10 of
+#' \code{GAS_METABOLIC_Q10}.  1 in GasMan's mode.
+#'
+#' @param body the gas body
+#' @returns the multiple
+#' @keywords internal
+gasMetabolicFactor <- function(body)
+{
+  if (is.null(body) || isTRUE(body$volumesAsStated)) return(1)
+  metabolism <- if (is.null(body$metabolism)) GAS_METABOLISM_DEFAULT else body$metabolism
+  temperature <- if (is.null(body$temperature)) 37 else body$temperature
+  metabolism * GAS_METABOLIC_Q10^((temperature - 37) / 10)
+}
+
+#' Oxygen consumption in force, L/min STPD
+#'
+#' \code{body$VO2} times \code{gasMetabolicFactor()}: what the arterial
+#' oxygen content is computed from, and, in the lungs' litres
+#' (\code{gasOxygenUptake()}), what the gas balance takes.
+#'
+#' @param body the gas body
+#' @returns L/min STPD
+#' @keywords internal
+gasOxygenConsumption <- function(body) body$VO2 * gasMetabolicFactor(body)
+
+#' The respiratory quotient in force
+#' @param body the gas body
+#' @returns the body's own, or \code{GAS_RESPIRATORY_QUOTIENT}; always the
+#'   latter in GasMan's mode
+#' @keywords internal
+gasRespiratoryQuotient <- function(body)
+{
+  if (is.null(body) || isTRUE(body$volumesAsStated) || is.null(body$respiratoryQuotient))
+    return(GAS_RESPIRATORY_QUOTIENT)
+  body$respiratoryQuotient
 }
 
 # The most of the exhaled gas that is taken to be carbon dioxide.  The carbon

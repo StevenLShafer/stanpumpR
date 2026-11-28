@@ -118,13 +118,14 @@ PHYSIOLOGY_EVENT_MAX <- 50L
 #' The settings one physiology event records, in order
 #' @keywords internal
 PHYSIOLOGY_EVENT_FIELDS <- c(names(PHYSIOLOGY_DEFAULT), "altitude", "endobronchial",
-                             "haemoglobin", "shunt")
+                             "haemoglobin", "shunt", "metabolism", "respiratoryQuotient")
 
 #' Normal physiology as a physiology event's settings
 #' @keywords internal
 physiologyEventNormal <- function()
   c(PHYSIOLOGY_DEFAULT, altitude = ALTITUDE_DEFAULT, endobronchial = 0,
-    haemoglobin = ARTERIAL_OXYGEN_HAEMOGLOBIN, shunt = GAS_SHUNT_ANESTHESIA)
+    haemoglobin = ARTERIAL_OXYGEN_HAEMOGLOBIN, shunt = GAS_SHUNT_ANESTHESIA,
+    metabolism = GAS_METABOLISM_DEFAULT, respiratoryQuotient = GAS_RESPIRATORY_QUOTIENT)
 
 #' Check one physiology event's settings
 #'
@@ -149,6 +150,10 @@ checkPhysiologyEvent <- function(x)
   if (!out[["endobronchial"]] %in% c(0, 1))
     stop("Invalid physiology event settings: endobronchial must be 0 or 1")
   out[["haemoglobin"]] <- checkHaemoglobin(out[["haemoglobin"]])
+  # Metabolism and the respiratory quotient (R/gasProperties.R); one not
+  # given, as in a link made before they existed, is normal
+  out[["metabolism"]] <- checkMetabolism(out[["metabolism"]])
+  out[["respiratoryQuotient"]] <- checkRespiratoryQuotient(out[["respiratoryQuotient"]])
   # The shunt fraction (a fraction, 0 to 0.5).  One not given is the state's
   # default, 10% under anesthesia and 50% with the tube (gasShuntDefault()),
   # so a link made when the shunt existed only with the tube reads as it did
@@ -280,7 +285,9 @@ physiologyEventSummary <- function(x, gas = TRUE)
                else "Sea level",
                sprintf("%s intubation, shunt %s%%, haemoglobin %s g/dL",
                        if (x[["endobronchial"]] == 1) "Endobronchial" else "Tracheal",
-                       format(round(100 * x[["shunt"]], 1)), format(x[["haemoglobin"]])))
+                       format(round(100 * x[["shunt"]], 1)), format(x[["haemoglobin"]])),
+               sprintf("Metabolism %s, respiratory quotient %s", mult(x[["metabolism"]]),
+                       format(x[["respiratoryQuotient"]])))
   paste(parts, collapse = ", ")
 }
 
