@@ -56,6 +56,12 @@ restoredDoseTable <- function(x, drugDefaults)
   for (col in columns) table[[col]] <- text(table[[col]])
 
   for (i in seq_len(nrow(table))) {
+    renamed <- renamedDoseRow(table$Drug[i], table$Units[i])
+    if (!is.null(renamed)) {
+      table$Drug[i] <- renamed$drug
+      table$Units[i] <- renamed$units
+      if (renamed$changed) changed <- TRUE
+    }
     row <- table[i, ]
     drug <- row$Drug
     # A model group's candidate is not offered for dosing (visibleDrugNames()),
@@ -87,6 +93,30 @@ restoredDoseTable <- function(x, drugDefaults)
   if (nrow(table) == 0) table <- blank
   rownames(table) <- NULL
   list(table = table, changed = changed)
+}
+
+#' A dose row of a drug since renamed, as its new name reads it
+#'
+#' Piperacillin was dosed itself until 2026-11-28, in "mg pip-tazo" (the
+#' product's combined weight) or in mg of piperacillin; it is now given as
+#' Zosyn, dosed by the product's weight (R/combination-products.R).  A
+#' "pip-tazo" unit is exactly Zosyn's unit of the same name without the word;
+#' a plain unit was piperacillin, 8/9 of Zosyn's weight, so the row becomes
+#' Zosyn with its unit blanked and said, never silently read at the wrong
+#' basis.
+#'
+#' @param drug,units one row's Drug and Units, as text
+#' @returns NULL for a row that names no renamed drug, else list(drug, units,
+#'   changed)
+#' @noRd
+renamedDoseRow <- function(drug, units)
+{
+  if (!identical(drug, "piperacillin")) return(NULL)
+  units <- if (is.na(units)) "" else units
+  if (!nzchar(units)) return(list(drug = "Zosyn", units = "", changed = FALSE))
+  product <- sub(" pip-tazo", "", units, fixed = TRUE)
+  if (!identical(product, units)) return(list(drug = "Zosyn", units = product, changed = FALSE))
+  list(drug = "Zosyn", units = "", changed = TRUE)
 }
 
 #' The event table of a bookmark link: the rows with a known event and a time

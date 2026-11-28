@@ -68,22 +68,56 @@ test_that("pregnancy: the assumed creatinine divided by 1.5 only when blank", {
                piperacillin(70, 165, 30, "female", creatinine = 0.6)$PK$default$cl1)
 })
 
-test_that("Zosyn doses: the product's weight carries 4/4.5 piperacillin", {
-  expect_true(all(piperacillinTazobactamUnits %in% allUnits))
-  expect_true(all(doseRoute(piperacillinTazobactamUnits) == ROUTE_IV))
-  expect_equal(isRateUnit(piperacillinTazobactamUnits), c(FALSE, FALSE, TRUE, TRUE))
-  X <- piperacillin(70, 170, 40, "male")
-  expect_equal(doseProductFactor(c("mg pip-tazo", "mg", "mg pip-tazo qid"),
-                                 X$doseProducts), c(4 / 4.5, 1, 4 / 4.5))
-  # 4.5 g of Zosyn plots the same as 4 g of piperacillin
-  run <- function(dose, units) {
-    dt <- data.frame(Drug = "piperacillin", Time = 0, Dose = dose, Units = units)
-    events <- data.frame(Time = numeric(0), Event = character(0))
-    simulateDrugsWithCovariates(dt, events, 70, 170, 40, "male", 480, FALSE)$piperacillin$wide
-  }
-  a <- run(4500, "mg pip-tazo")
-  b <- run(4000, "mg")
-  expect_equal(a, b)
+test_that("Zosyn is simulated as 8/9 of its weight of piperacillin (Shafer, 2026-11-18)", {
+  events <- data.frame(Time = numeric(0), Event = character(0))
+  # 4.5 g of Zosyn over 30 minutes is 4 g of piperacillin
+  dt <- data.frame(Drug = "Zosyn", Time = c(0, 30), Dose = c(9, 0), Units = "g/hr")
+  direct <- data.frame(Drug = "piperacillin", Time = c(0, 30), Dose = c(8000, 0), Units = "mg/hr")
+  a <- simulateDrugsWithCovariates(dt, events, 70, 170, 40, "male", 480, FALSE)
+  b <- simulateDrugsWithCovariates(direct, events, 70, 170, 40, "male", 480, FALSE)
+  expect_identical(names(a), "piperacillin")
+  expect_equal(a$piperacillin$wide, b$piperacillin$wide)
+})
+
+test_that("Zosyn offers the label's units; piperacillin is not dosed on its own", {
+  dd <- getDrugDefaultsGlobal()
+  units <- unlist(dd$Units[dd$Drug == "Zosyn"])
+  expect_true(all(c("g", "g qid", "g tid", "mg/kg", "mg/kg tid", "mg/kg qid", "g/hr") %in% units))
+  expect_true(all(combinationUnitOk("Zosyn", units)))
+  expect_false(combinationUnitOk("Zosyn", "Plasma target"))
+  expect_identical(combinationComponents("Zosyn"), "piperacillin")
+  expect_false(any(nzchar(unlist(dd$Units[dd$Drug == "piperacillin"])), na.rm = TRUE))
+  expect_false("piperacillin" %in% visibleDrugNames(FALSE, dd))
+  expect_true("Zosyn" %in% visibleDrugNames(FALSE, dd))
+  # The label's "112.5 mg/kg (100 mg piperacillin and 12.5 mg tazobactam)"
+  x <- expandCombinationProducts(data.frame(Drug = "Zosyn", Time = 0, Dose = 112.5,
+                                            Units = "mg/kg tid"))
+  expect_equal(x$Dose, 100)
+  expect_identical(as.character(x$Units), "mg/kg tid")
+  expect_identical(combinationProductOf("piperacillin", data.frame(Drug = "Zosyn")), "Zosyn")
+})
+
+test_that("a link that dosed piperacillin before Zosyn is read as Zosyn", {
+  dd <- getDrugDefaultsGlobal()
+  r <- restoredDoseTable(list(Drug = c("piperacillin", "piperacillin", "piperacillin"),
+                              Time = c("0", "360", "720"), Dose = c("4500", "4000", "0"),
+                              Units = c("mg pip-tazo", "mg", "mg/kg pip-tazo qid")), dd)
+  expect_identical(r$table$Drug, rep("Zosyn", 3))
+  # "pip-tazo" was the product's weight, exactly Zosyn's unit; plain mg was
+  # piperacillin, 8/9 of Zosyn's weight, so its unit is blanked and said
+  expect_identical(r$table$Units, c("mg", "", "mg/kg qid"))
+  expect_identical(r$table$Dose, c("4500", "4000", "0"))
+  expect_true(r$changed)
+  expect_false(restoredDoseTable(list(Drug = "piperacillin", Time = "0", Dose = "4500",
+                                      Units = "mg pip-tazo"), dd)$changed)
+})
+
+test_that("the Simulation API sends a dose of piperacillin to Zosyn", {
+  req <- list(patient = list(weight = 70, height = 170, age = 50, sex = "male"), duration = 60,
+              doses = list(drug = "piperacillin", time = 0, dose = 4000, units = "mg"))
+  expect_error(apiSimulate(req), "piperacillin is given as Zosyn", class = "stanpumpr_api_error")
+  req$doses <- list(drug = "Zosyn", time = 0, dose = 4.5, units = "g")
+  expect_no_error(apiSimulate(req))
 })
 
 test_that("the label's healthy-subject clearance (not fitted)", {

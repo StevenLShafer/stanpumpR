@@ -11,9 +11,9 @@
 # entered in the dose table under the product's name, in the product's own
 # unit (Coartem: tablets of 20 mg artemether and 120 mg lumefantrine), and
 # simulated and drawn as its components, each from its own library model, in
-# its own panel.  A product with only one active component (Zosyn, Paxlovid)
-# needs none of this: it is one drug whose source's model carries the effect
-# of the other moiety (docs/library-expansion/README.md, "Which moieties a
+# its own panel.  A product with only one active component (Zosyn, Zerbaxa)
+# is a product here too, with one component drawn, whose source's model
+# carries the effect of the other moiety (docs/library-expansion/README.md, "Which moieties a
 # combination product draws").
 #
 # Where the rows are rewritten.  The committed dose table keeps the product,
@@ -79,6 +79,15 @@ COMBINATION_PRODUCTS <- list(
     # "62.5 mg/kg (ceftazidime 50 mg/kg and avibactam 12.5 mg/kg)".
     # Avibactam is not drawn.
     shares = c(ceftazidime = 0.8)
+  ),
+  Zosyn = list(
+    # Zosyn label (Zosyn in Galaxy containers, NDA 050750, DailyMed
+    # 2023-03-24), section 3: "4.5 g (piperacillin sodium equivalent to 4 g
+    # piperacillin and tazobactam sodium equivalent to 0.5 g tazobactam)";
+    # section 2.4: "112.5 mg/kg (100 mg piperacillin and 12.5 mg
+    # tazobactam)".  Tazobactam is not drawn.  Steven L. Shafer,
+    # 2026-11-18: "Call it Zosyn", "The PK should be labelled piperacillin".
+    shares = c(piperacillin = 8 / 9)
   ),
   RECARBRIO = list(
     # RECARBRIO label (NDA 212819, DailyMed 2026-10-23), section 2: "1.25

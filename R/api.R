@@ -402,6 +402,11 @@ apiDoses <- function(doses, unit, maximum, allowIllicit,
     # unit and simulated (Carbon's fourth UI audit, 2026-11-15, H6).
     allowed <- unlist(drugDefaults$Units[[row]])
     allowed <- allowed[!is.na(allowed) & nzchar(allowed)]
+    product <- combinationProductFor(drug)
+    if (length(allowed) == 0 && !is.na(product)) {
+      apiError("`doses` row ", i, ": ", drug, " is given as ", product, "; dose '", product,
+               "', which is drawn as ", drug, ". GET /drugs lists the drugs.")
+    }
     if (length(allowed) == 0) {
       apiError("`doses` row ", i, ": ", drug, " is formed as a metabolite of another drug and ",
                "cannot be dosed itself. GET /drugs lists the drugs that can.")

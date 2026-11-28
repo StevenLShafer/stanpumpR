@@ -520,7 +520,7 @@ helpIvDrugPageHTML <- function(drug, row, drugDefaults) {
               if (ROUTE_TD %in% route) "transdermal (a patch)",
               if (ROUTE_RA %in% route) "by tissue injection (regional anesthesia)")
   intravenous <- any(units %in% c(bolusUnits, infusionUnits, calciumUnits, iuUnits, ivPotencyUnits, milliunitRateUnits,
-                      aminophyllineUnits, caffeineCitrateUnits, piperacillinTazobactamUnits))
+                      aminophyllineUnits, caffeineCitrateUnits))
   tci <- any(units %in% tciUnits)
   product <- combinationProductFor(drug)
   given <- if (length(units) == 0 && !is.na(product)) {
@@ -1524,7 +1524,7 @@ helpDrugIndexHTML <- function(drugDefaults = getDrugDefaultsGlobal()) {
     units <- helpDrugUnits(row)
     given <- if (length(units) == 0) "metabolite only"
       else if (any(units %in% c(bolusUnits, infusionUnits, calciumUnits, iuUnits, ivPotencyUnits, milliunitRateUnits,
-                      aminophyllineUnits, caffeineCitrateUnits, piperacillinTazobactamUnits))) {
+                      aminophyllineUnits, caffeineCitrateUnits))) {
         route <- doseRoute(units)
         paste(c("IV", if (ROUTE_PO %in% route) "oral", if (ROUTE_SL %in% route) "SL",
                 if (ROUTE_IM %in% route) "IM",

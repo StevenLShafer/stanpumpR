@@ -48,4 +48,6 @@ There is no consensus therapeutic range. The ESICM/ESCMID position paper (Abdul-
 
 ### Dose
 
-Zosyn is labelled and ordered by its combined weight: "4.5 g" is piperacillin sodium equivalent to 4 g of piperacillin plus tazobactam sodium equivalent to 0.5 g of tazobactam. A dose entered in **mg pip-tazo** (the default) is therefore taken as 4/4.5 piperacillin. A dose in plain **mg** is piperacillin alone. Tazobactam is not plotted.
+Piperacillin is given in the United States only with tazobactam, so it is not dosed on its own: enter [Zosyn](help:drugs/Zosyn) in the dose table, by its labelled weight. stanpumpR draws piperacillin at 8/9 of each dose ("4.5 g" of Zosyn is piperacillin sodium equivalent to 4 g of piperacillin plus tazobactam sodium equivalent to 0.5 g of tazobactam). Tazobactam is not drawn.
+
+Until 28 November 2026 piperacillin was dosed itself, in **mg pip-tazo** (the product's weight) or in plain **mg** (piperacillin alone). A saved link that used those units opens as Zosyn: a dose in mg pip-tazo keeps its number in the same unit of Zosyn; a dose in plain mg of piperacillin keeps its number with its unit cleared, because 4 g of piperacillin is 4.5 g of Zosyn, and the app says so.
