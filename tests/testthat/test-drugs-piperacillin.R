@@ -86,7 +86,7 @@ test_that("Zosyn offers the label's units; piperacillin is not dosed on its own"
   expect_true(all(combinationUnitOk("Zosyn", units)))
   expect_false(combinationUnitOk("Zosyn", "Plasma target"))
   expect_identical(combinationComponents("Zosyn"), "piperacillin")
-  expect_false(any(nzchar(unlist(dd$Units[dd$Drug == "piperacillin"])), na.rm = TRUE))
+  expect_false(isDosableDrug("piperacillin", dd))
   expect_false("piperacillin" %in% visibleDrugNames(FALSE, dd))
   expect_true("Zosyn" %in% visibleDrugNames(FALSE, dd))
   # The label's "112.5 mg/kg (100 mg piperacillin and 12.5 mg tazobactam)"
