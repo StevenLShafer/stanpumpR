@@ -1341,6 +1341,20 @@ advanceClosedFormGas <- function(
         humid <- gasHumidityRatio(body)
         Qco <- if (is.null(cardiacOutput)) body$Q_cardiac else cardiacOutput
         bodyIndex <- k
+        # Carbon dioxide's blood and tissue tensions are as read at 37 C, so
+        # they are carried as they are.  The alveolar tension is in vivo: at
+        # a step in temperature the capillary blood keeps its content, so its
+        # tension at the new temperature, and the alveolar gas in equilibrium
+        # with it, is the old one times the ratio of the temperature factors
+        # (gasCO2TemperatureFactor()), and the arterial tension as read at
+        # 37 C is continuous across the step; at a fall in pressure the gas
+        # phase loses its share (gasCO2AcrossPressure()).  Before the gases'
+        # own step, whose inspired gas takes the excretion (CodeRabbit on
+        # PR 1047: after it, the step's row took the old tension's, 24% too
+        # much at a cooling to 32 C).
+        if (!is.null(co2))
+          co2[1] <- gasCO2AcrossPressure(co2[[1]], from, body, weight) *
+            gasCO2TemperatureFactor(from) / gasCO2TemperatureFactor(body)
         # The ideal and open circuits hold no gas, so at a rise in pressure
         # the only gas there is to draw is fresh gas, in the share of the
         # inspired gas it makes up after the step (gasCircuitBlend()): all of
@@ -1383,18 +1397,7 @@ advanceClosedFormGas <- function(
         times <- c(times, t0)
         bodyRow <- c(bodyRow, k)
         for (g in props$gas) record[[g]] <- rbind(record[[g]], state[[g]])
-        # Carbon dioxide's blood and tissue tensions are as read at 37 C, so
-        # they are carried as they are.  The alveolar tension is in vivo: at
-        # a step in temperature the capillary blood keeps its content, so its
-        # tension at the new temperature, and the alveolar gas in equilibrium
-        # with it, is the old one times the ratio of the temperature factors
-        # (gasCO2TemperatureFactor()); the arterial tension as read at 37 C
-        # is then continuous across the step
-        if (!is.null(co2)) {
-          co2[1] <- gasCO2AcrossPressure(co2[[1]], from, body, weight) *
-            gasCO2TemperatureFactor(from) / gasCO2TemperatureFactor(body)
-          co2Record <- rbind(co2Record, co2)
-        }
+        if (!is.null(co2)) co2Record <- rbind(co2Record, co2)
         mvRecord <- c(mvRecord, NA_real_)
       }
     }

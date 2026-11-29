@@ -665,9 +665,9 @@ end-tidal, by a tenth at the first moment, when the venous blood holds none,
 and by less as the tissues fill; during washout it is above. The brain follows
 the arterial blood, so it rises a little more slowly than without the shunt,
 and end-tidal a little faster, less being taken up. With 2% sevoflurane as
-above on oxygen, the brain reads 1.57% at 10 minutes and 1.73% at 30, where
-without the shunt it would read 1.62% and 1.77%; desflurane 6%, 5.25% and
-5.47% against 5.38% and 5.57%. GasMan has no shunt (see [Differences from
+above on oxygen, the brain reads 1.56% at 10 minutes and 1.73% at 30, where
+without the shunt it would read 1.61% and 1.76%; desflurane 6%, 5.22% and
+5.45% against 5.34% and 5.55%. GasMan has no shunt (see [Differences from
 GasMan](help:models/gas-differences)).
 
 A physiology event records the slider, so a shunt that changes during a case
