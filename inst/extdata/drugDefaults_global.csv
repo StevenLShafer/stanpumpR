@@ -367,7 +367,9 @@ liothyronine,ng,mcg,,mcg PO tid,"mcg PO tid,mcg PO bid,mcg PO qd,mcg PO,mcg",#3E
 quinine,mcg,,,mg PO tid,"mg PO,mg PO tid,mg/kg PO,mg/kg PO tid",#6D4C41,0,0,0,0,0,IV,Other
 quinineKloprogge,mcg,,,mg PO tid,"mg PO,mg PO tid,mg/kg PO,mg/kg PO tid",#6D4C41,0,0,0,0,0,IV,
 quinineLeJouan,mcg,,,mg PO tid,"mg PO,mg PO tid,mg/kg PO,mg/kg PO tid",#6D4C41,0,0,0,0,0,IV,
+primaquine,ng,,,mg PO qd,"mg PO,mg PO qd,mg/kg PO,mg/kg PO qd",#8E24AA,0,0,0,0,0,IV,Other
 tafenoquine,ng,,,mg PO,"mg PO,mg PO qd",#7B5EA7,0,0,0,0,0,IV,Other
+dolutegravir,mcg,,,mg PO qd,"mg PO,mg PO qd,mg PO bid",#00838F,0,0,0,0,0,IV,Other
 maraviroc,ng,,,mg PO bid,"mg PO,mg PO bid",#00897B,0,0,0,0,0,IV,Other
 tecovirimat,ng,,,mg PO bid,"mg PO,mg PO bid,mg PO tid",#5D4037,0,0,0,0,0,IV,Other
 Coartem,ng,,,tablet PO,"tablet PO,tablet PO bid",#2E7D32,0,0,0,0,0,IV,Other
