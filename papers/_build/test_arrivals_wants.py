@@ -111,6 +111,15 @@ CASES = [
     ("the same with `we need`",
      "PMID 33333 was obtained and digested, PMID 44444 we need for the volume",
      ["44444"], ["33333"]),
+    # The want statement comes BEFORE its PMID.  A forward-only search read "we need" from
+    # 12345 and got both wrong at once -- the paper in hand reported as wanted, the wanted one
+    # hidden -- so the want has to abut the mention on whichever side it falls (CodeRabbit).
+    ("the want statement PRECEDES its PMID: `we need PMID 67890`",
+     "PMID 12345 was obtained and digested, we need PMID 67890",
+     ["67890"], ["12345"]),
+    ("preceding, worded `we still want`",
+     "PMID 55555 is read, we still want PMID 66666",
+     ["66666"], ["55555"]),
 
     # ---- the negation is judged from the clause, not the proximity window ----------------
     # The window's edge falls inside the negation: the phrase has to start 117-120 characters
@@ -184,8 +193,11 @@ def main():
         (arrivals.NEGATED, "has not yet been ", True),
         (arrivals.NEGATED, "has not already been ", True),
         (arrivals.NEGATED, "is already ", False),
-        (arrivals.WANT_STATEMENT, " is needed", True),
-        (arrivals.WANT_STATEMENT, " is read", False),
+        (arrivals.WANT_FOLLOWING, " is needed", True),
+        (arrivals.WANT_FOLLOWING, " is read", False),
+        (arrivals.WANT_FOLLOWING, " was obtained and digested, we need ", False),
+        (arrivals.WANT_PRECEDING, "digested, we need ", True),
+        (arrivals.WANT_PRECEDING, "digested, ", False),
         (arrivals.NOT_THE_PAPER, "PMID 1: its abstract ", True),
         (arrivals.NOT_THE_PAPER, "-- the main text ", False),
         (arrivals.WANT_BOUNDARY, ", but we", True),

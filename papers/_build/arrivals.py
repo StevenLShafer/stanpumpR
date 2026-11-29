@@ -252,12 +252,24 @@ NEGATED = re.compile(
 # and read (PMID_42479139)" has the same shape.  So an in-hand statement is still read from the
 # whole clause, and only an explicit want about a PMID can override it -- which can turn in-hand
 # into a want and never the other way, the safe direction.
-WANT_STATEMENT = re.compile(
-    r"(?:is|are|was|were)\s+(?:still\s+)?(?:needed|wanted|required|missing|outstanding)"
-    r"|(?:is|are)\s+not\s+(?:here|archived|in\s+the\s+archive)"
-    r"|\bwe\s+(?:need|want|still\s+need)\b"
-    r"|\bwould\s+(?:settle|give|supply)\b",
-    re.I)
+# It has to ABUT the mention, on one side or the other, or it speaks for the wrong paper.  A
+# forward search as far as the next mention was tried and is wrong in both directions at once:
+# in "PMID 12345 was obtained and digested, we need PMID 67890" the "we need" belongs to 67890,
+# and reading it forward from 12345 made 12345 a want AND left 67890 to inherit the in-hand
+# phrase -- so the paper in hand was reported as wanted and the wanted one was hidden, which is
+# the worst of the four outcomes (CodeRabbit, PR #1057, predicted exactly and reproduced).
+#
+# WANT_FOLLOWING is anchored at the start of the text after the mention ("PMID 67890 is needed"),
+# WANT_PRECEDING at the end of the text before it ("we need PMID 67890").
+WANT_CORE = (r"(?:is|are|was|were)\s+(?:still\s+)?(?:needed|wanted|required|missing|outstanding)"
+             r"|(?:is|are)\s+not\s+(?:here|archived|in\s+the\s+archive)"
+             r"|we\s+(?:need|want|still\s+need|still\s+want)\b"
+             r"|would\s+(?:settle|give|supply)\b")
+
+WANT_FOLLOWING = re.compile(r"^[\s,:;()\[\]-]*(?:" + WANT_CORE + r")", re.I)
+
+WANT_PRECEDING = re.compile(
+    r"\b(?:we\s+(?:still\s+)?(?:need|want|require)|still\s+(?:need|want)|wanted:?)\s*$", re.I)
 
 # "Read" said of something that is NOT the paper.  "PMID 12345: its abstract is read, but we
 # still need the full text" is the commonest `to_obtain` in this repository -- the registries
@@ -351,8 +363,10 @@ def pmidsWanted(text):
         # The window limits where a positive statement may be FOUND; the negation and the
         # subject are read from the whole clause before it, because the window's own edge can
         # fall between a negation and the phrase it negates (CodeRabbit, PR #1057).
-        # An explicit want about THIS PMID, read only as far as the next mention, settles it.
-        if WANT_STATEMENT.search(text[m.end():min(stop, nextAt[i])]):
+        # An explicit want about THIS PMID settles it.  It has to abut the mention: forward only
+        # as far as the next one AND anchored to the mention, or backward anchored to it.
+        after = text[m.end():min(stop, nextAt[i])]
+        if WANT_FOLLOWING.search(after) or WANT_PRECEDING.search(text[start:m.start()]):
             wants.append(m.group(1))
             continue
         clause = text[start:stop]
