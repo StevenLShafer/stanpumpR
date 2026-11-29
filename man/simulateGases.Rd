@@ -28,8 +28,7 @@ simulateGases(
   ieRatio = NULL,
   metabolism = NULL,
   respiratoryQuotient = NULL,
-  bicarbonate = NULL,
-  roomAir = FALSE
+  bicarbonate = NULL
 )
 }
 \arguments{
@@ -109,11 +108,6 @@ to 1.0; NULL for 0.8}
 
 \item{bicarbonate}{plasma bicarbonate, 20 to 32 mEq/L (24 by default), from
 which the pH that \code{gasCarbonDioxide()} reports is computed}
-
-\item{roomAir}{TRUE to have a table whose gases are all still at 0
-(\code{gasIdle()}) breathe room air at the ventilation set
-(\code{gasRoomAirRows()}), as the app does; FALSE, the default, runs the
-table as written, the circle closed while no fresh gas flows}
 }
 \value{
 \code{NULL} if the dose table contains no gases, otherwise the list

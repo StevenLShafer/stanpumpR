@@ -1956,10 +1956,6 @@ gasBodySteps <- function(weight, events, base = getGasBody(weight),
 #' @param metabolism oxygen consumption as a multiple of normal, 0.5 to 2
 #'   (\code{checkMetabolism()}); NULL for normal.  Body temperature acts on it
 #'   too, a Q10 of 2 (\code{gasMetabolicFactor()}).  Not in GasMan's mode.
-#' @param roomAir TRUE to have a table whose gases are all still at 0
-#'   (\code{gasIdle()}) breathe room air at the ventilation set
-#'   (\code{gasRoomAirRows()}), as the app does; FALSE, the default, runs the
-#'   table as written, the circle closed while no fresh gas flows
 #' @param bicarbonate plasma bicarbonate, 20 to 32 mEq/L (24 by default), from
 #'   which the pH that \code{gasCarbonDioxide()} reports is computed
 #' @param respiratoryQuotient carbon dioxide produced per oxygen consumed, 0.7
@@ -1985,22 +1981,13 @@ simulateGases <- function(doseTable, weight = 70, age = 50, maximum = 60,
                           shunt = NULL, height = NULL, sex = NULL,
                           adjustToFFM = TRUE, volumeConversion = TRUE,
                           ieRatio = NULL, metabolism = NULL,
-                          respiratoryQuotient = NULL, bicarbonate = NULL,
-                          roomAir = FALSE)
+                          respiratoryQuotient = NULL, bicarbonate = NULL)
 {
   circuit <- match.arg(circuit)
   if (is.null(doseTable) || nrow(doseTable) == 0) return(NULL)
 
   gasRows <- doseTable[isGasDrug(doseTable$Drug), , drop = FALSE]
   if (nrow(gasRows) == 0) return(NULL)
-  # Gases all still at 0 (gasIdle()): the patient breathes room air at the
-  # ventilation set, where the circle with no fresh gas would be closed and
-  # its oxygen consumed (gasRoomAirRows())
-  idle <- isTRUE(roomAir) && circuit == "ideal" && gasIdle(gasRows)
-  if (idle) {
-    doseTable <- gasRoomAirRows(doseTable)
-    gasRows <- doseTable[isGasDrug(doseTable$Drug), , drop = FALSE]
-  }
 
   gasDose <- data.frame(
     Time = as.numeric(gasRows$Time),
@@ -2044,9 +2031,7 @@ simulateGases <- function(doseTable, weight = 70, age = 50, maximum = 60,
                  anesthesiaShunt = if (gasMans) 0 else GAS_SHUNT_ANESTHESIA)
   # The I:E ratio, one for the whole run: the fresh gas's inspiratory share
   # adds to the delivered ventilation (gasInspiratoryFraction())
-  # Not on room air: the air stands for the room, not for a flow into a
-  # circuit, so the ventilation is the ventilation set
-  body$ieRatio <- if (idle) NULL else checkIERatio(ieRatio)
+  body$ieRatio <- checkIERatio(ieRatio)
   if (!is.null(bodySteps))
     bodySteps$body <- lapply(bodySteps$body, function(b) { b$ieRatio <- body$ieRatio; b })
   # The bicarbonate the pH is computed from (R/gasCarbonDioxide.R), and

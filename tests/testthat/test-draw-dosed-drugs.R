@@ -123,15 +123,12 @@ test_that("a measured metabolite with a 0 mg row beside its parent is still upda
   })
 })
 
-# Steven L. Shafer, 2026-11-29: sevoflurane chosen at the startup menu (its
-# setting 0, the oxygen flow still blank) opened on "Add a drug to the dose
-# table to see the simulation."
-test_that("an inhaled agent at 0 is drawn, the patient on room air", {
+# Steven L. Shafer, 2026-11-29: sevoflurane chosen at the startup menu opened
+# on "Add a drug to the dose table to see the simulation."  The gas rules now
+# give it air at the ventilator's rate, and an agent at 0 is drawn.
+test_that("an inhaled agent chosen at startup is drawn at 0, on air", {
   shiny::testServer(app_server, {
-    dt <- doseTableInit
-    dt[1:3, ] <- list(c("oxygen", "sevoflurane", "ventilation"), "0", c("", "0", "5.1"),
-                      c("L/min", "%", "L/min"))
-    dt[4:6, ] <- list("", "", "", "")
+    dt <- applyGasTableRules(startupDoseTable("sevoflurane", G), 70)
     drawStart(session, dt)
     expect_null(nothingToDraw())
     g <- gases()
@@ -140,8 +137,6 @@ test_that("an inhaled agent at 0 is drawn, the patient on room air", {
     o2 <- g$oxygen$results
     expect_gt(min(o2$Y[o2$Site == "Plasma"]), 11)
     expect_setequal(plottedDrugs(simulationPlotRetval()), c("oxygen", "sevoflurane", "MAC"))
-    # the dose table is the user's: no air row was written into it
-    expect_false("air" %in% doseTable()$Drug)
   })
 })
 
