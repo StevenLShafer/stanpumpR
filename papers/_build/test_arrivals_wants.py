@@ -131,6 +131,26 @@ CASES = [
 ]
 
 
+def findRepo():
+    """A stanpumpR checkout to run the registry check against, or None.
+
+    In order: $STANPUMPR_REPO; the repository this file sits in, which is the case for the copy
+    committed at papers/_build/ and NOT for the copy in the paper archive, which is where this
+    file actually runs; then arrivals.py's own default.  A candidate counts only if it holds
+    inst/extdata, so a path that exists but is some other project is not silently checked."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    candidates = [
+        os.environ.get("STANPUMPR_REPO"),
+        os.path.dirname(here),                  # <repo>/papers/_build -> <repo>/papers
+        os.path.dirname(os.path.dirname(here)),  # -> <repo>
+        arrivals.REPO,
+    ]
+    for c in candidates:
+        if c and os.path.isdir(os.path.join(c, "inst", "extdata")):
+            return c
+    return None
+
+
 def main():
     print(__doc__.strip().splitlines()[0])
     print()
@@ -170,19 +190,35 @@ def main():
     # The registry itself: the count is not the point, the direction is.  A row that asks for a
     # paper by PMID must still do so, so that a drop shows up here rather than in a stale report
     # three weeks later.
+    #
+    # It needs a stanpumpR checkout, and finding one is not automatic (CodeRabbit, PR #1057).
+    # arrivals.REPO defaults to a hard-coded C:\dev\stanpumpR and reads --repo only when
+    # arrivals is RUN, not imported; and git() returns '' on failure, so a checkout that is not
+    # there yields no rows at all.  Counting that as a failure would have failed this file on
+    # every machine but this one, with every parser case passing -- and the parser cases are the
+    # point of the file.  So the checkout is looked for, and the check is SKIPPED, not failed,
+    # when there is none: this file's own copy in the paper archive is not inside a checkout.
     print()
-    rows = arrivals.wanted()
-    print("  registry rows asking for a paper by PMID: %d" % len(rows))
-    if not rows:
-        print("  FAIL no row asks for anything -- pmidsWanted() is dropping every PMID")
-        bad += 1
+    repo = findRepo()
+    if repo is None:
+        rows = None
+        print("  registry check SKIPPED: no stanpumpR checkout found (set STANPUMPR_REPO to one)")
+    else:
+        arrivals.REPO = repo
+        rows = arrivals.wanted()
+        print("  registry rows asking for a paper by PMID: %d   [%s]" % (len(rows), repo))
+        if not rows:
+            print("  FAIL no row asks for anything -- pmidsWanted() is dropping every PMID")
+            bad += 1
 
     print()
     if bad:
         print("%d FAILURE(S)." % bad)
         return 1
-    print("All %d cases and %d pattern probes pass, on %d live registry rows."
-          % (len(CASES), len(probes), len(rows)))
+    print("All %d cases and %d pattern probes pass%s."
+          % (len(CASES), len(probes),
+             ", on %d live registry rows" % len(rows) if rows is not None
+             else "; the registry check was skipped"))
     return 0
 
 
