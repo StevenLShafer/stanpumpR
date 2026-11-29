@@ -471,6 +471,8 @@ test_that("exactly the drugs meant to be plasma-only lack an effect site", {
     "thrombomodulinAlfa",
     "emicizumab",
     "tenecteplase",
+    # alteplase (Tanswell 1992, 2026-11-29): plasma only, thrombolytic
+    "alteplase",
     # irbesartan (Karatza 2020, 2026-11-20): plasma only, provisional
     "irbesartan",
     # modafinil (FDA review of NDA 20-717, 2026-11-19): plasma only, R + S parallel systems

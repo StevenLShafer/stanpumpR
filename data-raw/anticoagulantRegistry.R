@@ -46,6 +46,12 @@ registry <- rbind(
       "IV", "research_ready", "tenecteplase",
       "Fitted in myocardial infarction; over-predicted the 1-h concentrations of patients with acute ischaemic stroke 1.39-fold (N1811s), unexplained by renal function or weight. No fibrinogen, plasminogen or lysis endpoint. Filed here as a thrombolytic (Shafer, 2026-11-25).",
       "https://doi.org/10.1002/jcph.2164"),
+  reg("tpa_tanswell_1992_ami", "thrombolytic (tissue plasminogen activator)",
+      "IV accelerated regimen, acute myocardial infarction (TAPS)", "alteplase plasma (antigen)",
+      "ELISA (reads alteplase bound to its inhibitors as well as free; endogenous t-PA subtracted, not plotted)",
+      "IV", "research_ready", "alteplase",
+      "Not a population model: two compartments derived from the means of ten individual fits (CL, V1, Vss, terminal half-life). Clearance depended on the regimen (572 mL/min accelerated, 380 standard, p < 0.001, unexplained), so the slower regimens are under-predicted by up to a third. Tanswell 1989 (healthy men, CL 620 mL/min) agrees. No fibrinogen, plasminogen or lysis endpoint (Shafer, 2026-11-29).",
+      "https://doi.org/10.1016/0735-1097(92)90297-z"),
   reg("ufh_jia_2015_cpb", "unfractionated heparin",
       "IV, cardiopulmonary bypass", "anti-IIa activity", "chromogenic anti-IIa (IU/mL)",
       "IV", "research_ready", "heparin",
@@ -212,11 +218,18 @@ HAMPD <- "57 patients (Study I only), Hamberg 2007"
 VERF <- "24 healthy White subjects (two 20 mg doses 24 h apart), Verstuyft 2012"
 VERA <- "24 healthy White subjects (two 4 mg doses 24 h apart), Verstuyft 2012"
 MOUK <- "24 healthy volunteers and 368 adults with sepsis and suspected DIC, Mouksassi 2015"
+TANSWELL <- "10 patients with acute myocardial infarction (9 men, 1 woman; 79 kg, 56 years), accelerated regimen, Tanswell 1992"
 TANG <- "103 patients with acute myocardial infarction (TIMI 10B), Tang 2023"
 
 parameters <- rbind(
   par("thrombomodulinAlfa", "CL", 0.14, "L/h (x (WT/68)^0.56 x (CrCl/72.6)^0.27)", "estimated", MOUK, "https://doi.org/10.1002/cpdd.163"),
   par("thrombomodulinAlfa", "V", 5.47, "L (x (WT/68)^0.50)", "estimated", MOUK, "https://doi.org/10.1002/cpdd.163"),
+  par("alteplase", "CL", 572, "mL/min (antigen, at the cohort's 79 kg)", "estimated", TANSWELL, "https://doi.org/10.1016/0735-1097(92)90297-z"),
+  par("alteplase", "V1", 3.4, "L", "estimated", TANSWELL, "https://doi.org/10.1016/0735-1097(92)90297-z"),
+  par("alteplase", "Vss", 8.4, "L", "estimated", TANSWELL, "https://doi.org/10.1016/0735-1097(92)90297-z"),
+  par("alteplase", "terminal half-life", 72, "min", "estimated", TANSWELL, "https://doi.org/10.1016/0735-1097(92)90297-z"),
+  par("alteplase", "V2", 5.0, "L (Vss - V1)", "derived", TANSWELL, "https://doi.org/10.1016/0735-1097(92)90297-z"),
+  par("alteplase", "Q", 52.9, "mL/min (closed from CL, V1, Vss and the terminal half-life)", "derived", TANSWELL, "https://doi.org/10.1016/0735-1097(92)90297-z"),
   par("tenecteplase", "CL", 91.3, "mL/min at 70 kg (+ 0.322 x (CrCl-NM - 82.6)) x (WT/70)^0.75", "estimated", TANG, "https://doi.org/10.1002/jcph.2164"),
   par("tenecteplase", "CRCL-NM effect on CL", 0.322, "mL/min per mL/min/70 kg (Cockcroft-Gault normalised to 70 kg)", "estimated", TANG, "https://doi.org/10.1002/jcph.2164"),
   par("tenecteplase", "Vc", 3610, "mL (x WT/70)", "estimated", TANG, "https://doi.org/10.1002/jcph.2164"),
