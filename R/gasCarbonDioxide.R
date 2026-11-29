@@ -120,8 +120,10 @@
 # NOT GASMAN'S.  GasMan carries no carbon dioxide.  A body in GasMan's mode
 # (body$volumesAsStated) and the semi-closed circuit keep the steady value,
 # so the GasMan comparisons did not move.  The time until threshold
-# (R/gasRecovery.R) also keeps the steady value at the ventilation its
-# washout runs at.
+# (R/gasRecovery.R) carries the state where it integrates the gases together
+# (gasCoupledRecovery()); the uncoupled washout (gasWashout()), which must
+# stay linear with constant coefficients, takes the steady production at the
+# ventilation it runs at.
 
 #' The slope of blood's carbon dioxide content on tension, mL/L/mmHg
 #'

@@ -443,6 +443,9 @@ gasWashout <- function(sim, gasDose, weight = 70, cardiacOutput = NULL,
       # allowed for: at low flows it is a large part of the fresh gas, and what
       # is vented -- the only way the agent leaves -- is the fresh gas less the
       # oxygen consumed.  It is a constant, so the washout stays linear.
+      # (So the carbon dioxide here is the steady production, not what the
+      # engine's carbon dioxide state excretes, R/gasCarbonDioxide.R: only
+      # the coupled recovery, gasCoupledRecovery(), carries that state.)
       uO2 <- 0; cE <- 0
       if (rebreathing && oxygenUptake) {
         # Ambient volumes at the body's altitude (R/altitude.R)

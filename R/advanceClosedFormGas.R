@@ -29,7 +29,15 @@
 # THE EQUATIONS
 # =============
 #
-# State, per soluble gas i (nitrous oxide, sevoflurane, isoflurane, nitrogen),
+# (The equations of this header are the base engine's.  As built since, the
+# tissues are fed ARTERIAL blood, (1 - s) alveolar + s mixed venous for a
+# shunt s, the alveolar uptake is by (1 - s) Qco, the fresh gas carries the
+# humidity ratio, and carbon dioxide is a state: gasSystemSoluble(),
+# gasArterial(), R/gasCarbonDioxide.R, and the whole statement in
+# docs/gas-engine-mathematics.tex.)
+#
+# State, per soluble gas i (nitrous oxide, sevoflurane, isoflurane,
+# desflurane, nitrogen),
 # all as gas tensions in % of 1 atmosphere:
 #
 #     y_i = [ F_circ , F_alv , F_brain , F_muscle , F_fat ]

@@ -517,9 +517,12 @@ gasBodyPhysiology <- function(body, cardiac = 1, split = FALSE)
 #     slopes -0.0302, -0.0295 and -0.0382 per C at a fixed haematocrit.  Zhou
 #     and Liu 2001 (Anesth Analg 93:234-8), in human brain, heart, liver,
 #     muscle and fat over the same range, found the tissue:gas coefficients
-#     rise in proportion, so tissue:blood does not change.  So every partition
-#     coefficient of an agent (blood:gas and each tissue:gas) is multiplied by
-#     exp(-slope (T - 37)).
+#     rise in proportion, so tissue:blood does not change.  Until
+#     2026-11-28 every partition coefficient of an agent (blood:gas and each
+#     tissue:gas) was therefore multiplied by exp(-slope (T - 37)) with the
+#     blood's slope; since then each tissue:gas coefficient takes its own
+#     tissue's slope (GAS_TISSUE_TEMPERATURE_SLOPE, below), so tissue:blood
+#     does move a little with temperature.
 #   * MAC.  Liu, Hu and Liu 2001 (Anesthesiology 94:429-32, read in full):
 #     isoflurane MAC in children at 37, 34 and 31 C, regression
 #     MAC = 0.0784 T - 1.203, so MAC(T) / MAC(37) = (T - T0) / (37 - T0) with

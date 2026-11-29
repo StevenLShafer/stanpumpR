@@ -233,3 +233,21 @@ The starting state is the steady state of the settings at time 0 with the patien
 - Kelman and Nunn 1966, page 1486: the PCO₂ ratio is `10^(f (T1 − T2))`, f calculated 0.0185 at pH 7.40 and 34 to 40 °C and measured 0.019 in human blood over 18 to 36.5 °C; they used 0.019. Ashwood, Kost and Kenny 1983, equations 21 and 22 (page 1884): `pH = pHm − 0.0147 (37 − tm)`, `log PCO2 = log PCO2m + 0.019 (37 − tm)`. Rosenthal 1948, Table I and equation 1 (page 28): −0.0147 pH per °C in whole blood, between 38 °C and room temperature.
 
 **pK is 6.1** (Dr Shafer, 2026-11-29: "Use 6.1 for pK"), the conventional value, with 6.09 noted.
+
+
+## 13. As built: where the engine differs from this draft
+
+This page is the draft the building started from. The statement of the mathematics as built is `docs/gas-engine-mathematics.tex`, written from the code on 2026-11-29, and the code is the authority. The draft above differs from it in these places (found by reading the two against each other):
+
+1. **The start of carbon dioxide** (section 10). The run does not start at the steady state of its first settings. The arterial tension starts at 40 mmHg whatever the ventilation, every store in step, with a floor of 20 mmHg on the end-capillary tension (`gasCO2Start()`), and the alveolar oxygen starts as room air less the alveolar carbon dioxide.
+2. **Carbon dioxide across a step in physiology** (section 10). The alveolar tension is not continuous: it steps by the ratio of the temperature factors, so that the arterial tension as read at 37 °C is continuous, and at a fall in pressure it loses the gas phase's share. The other alveolar gases give up or take the room.
+3. **The ventilation of the time until threshold** (section 3). It is the set ventilation over (1 − φ), with no uptake term.
+4. **Water vapour** (section 4). The displayed equation is superseded by Buck's curve e_w2, 6.1121 exp(17.368 T / (238.88 + T)), scaled to 47 Torr at 37 °C, as the sentence under it says.
+5. **The lungs' carbon dioxide capacitance** (section 6.1). The table's 14.8 mL/mmHg is Farhi and Rahn's. The engine's, from its own alveolar volume and 2.4 L of arterial blood, is 13.7 at 70 kg and 37 °C.
+6. **The number of carbon dioxide states** (section 10) is 3 or 4: the alveoli and two or three storing tissue groups. Fat stores none.
+7. **The coupling into the other gases** (section 6.4) also divides by the lungs' pressure ratio, is capped at half the exhaled gas, and is 0 while nothing is breathed.
+8. **Where rebreathing stops** (section 1a). With the fresh gas added to the ventilation it is (set ventilation + uptake) / ((1 − φ) e), 1.33 times the set ventilation at 1:2, as section 3 has it; the 89% of section 1a predates that.
+9. **End-tidal carbon dioxide** (section 6.5) is not reported while the delivered ventilation is 0.
+10. **The pH in vivo** (section 7) is computed for every run. The pH-stat box only chooses which reading is shown.
+11. **Arterial oxygen with no steady state**: where the Fick equation leaves no oxygen in the arterial blood, the tension and the saturation read 0 (Steven L. Shafer, 2026-11-28).
+12. **The summed uptake** carries the lungs' pressure ratio, which this draft does not show.
