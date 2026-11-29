@@ -4,7 +4,15 @@
 \alias{ertugliflozin}
 \title{Ertugliflozin pharmacokinetics (oral)}
 \usage{
-ertugliflozin(weight, height, age, sex, adjustToFFM = TRUE, creatinine = NULL)
+ertugliflozin(
+  weight,
+  height,
+  age,
+  sex,
+  adjustToFFM = TRUE,
+  creatinine = NULL,
+  race = RACE_DEFAULT
+)
 }
 \arguments{
 \item{weight}{weight in kg}
@@ -24,6 +32,12 @@ it also sets the weight the creatinine-clearance estimate uses.}
 
 \item{creatinine}{the patient's serum creatinine in mg/dL, or NULL for the
 assumed normal value for the patient's age and sex (R/renalFunction.R)}
+
+\item{race}{the Patient Profile's Race category (\code{RACE_VALUES}); an
+East or South-East Asian category (Chinese, Japanese or other East or
+South-East Asian, not South Asian) raises CL/F 17\% and Vc/F 148\%
+(\code{ERTUGLIFLOZIN_CL_EASIA}, \code{ERTUGLIFLOZIN_VC_EASIA}), every other
+category the reference.}
 }
 \value{
 a list in the shape \code{getDrugPK()} expects

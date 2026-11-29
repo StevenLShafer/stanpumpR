@@ -13,7 +13,7 @@ and the total is multiplied by 0.861 for a patient with nonvalvular atrial fibri
 
 ### The patient this represents
 
-The library has no input for indication, race, co-medication or the time of day a dose is taken, so the model is fixed to the paper's **atrial-fibrillation** patient — the one for whom apixaban is most often held before surgery — taken to be non-Asian, on no strong or moderate CYP3A4/P-glycoprotein inhibitor, and dosed in the morning or afternoon. An evening dose (43% slower absorption) or an interacting drug (14.6% lower clearance) is not represented.
+The library has no input for indication, co-medication or the time of day a dose is taken, so the model is fixed to the paper's **atrial-fibrillation** patient — the one for whom apixaban is most often held before surgery — on no strong or moderate CYP3A4/P-glycoprotein inhibitor, and dosed in the morning or afternoon. For an **Asian** patient the clearance is 11.9% lower, read from the [**Race**](help:patient-profile) field in the Patient Profile; every other race, and *Not entered*, keeps the non-Asian reference, the curve drawn before the field existed. An evening dose (43% slower absorption) or an interacting drug (14.6% lower clearance) is not represented.
 
 ### Covariates
 

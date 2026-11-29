@@ -14,6 +14,15 @@ test_that("the categories, the defaults and the Asian group", {
   expect_identical(RACE_ASIAN, c("asianChinese", "asianJapanese", "asianSouth", "asianOther"))
   for (r in RACE_VALUES) expect_identical(raceIsAsian(r), r %in% RACE_ASIAN, info = r)
   expect_false(raceIsAsian(RACE_NOT_ENTERED))
+  # South Asian alone (dabigatran); East/South-East Asian alone (ertugliflozin)
+  for (r in RACE_VALUES) expect_identical(raceIsSouthAsian(r), r == "asianSouth", info = r)
+  for (r in RACE_VALUES)
+    expect_identical(raceIsEastSoutheastAsian(r),
+                     r %in% c("asianChinese", "asianJapanese", "asianOther"), info = r)
+  expect_false(raceIsSouthAsian(RACE_NOT_ENTERED))
+  expect_false(raceIsEastSoutheastAsian(RACE_NOT_ENTERED))
+  expect_false(raceIsEastSoutheastAsian("asianSouth"))   # South Asian is not E/SE
+  expect_false(raceIsSouthAsian("asianChinese"))
   expect_true(ethnicityIsHispanic(ETHNICITY_HISPANIC))
   expect_false(ethnicityIsHispanic(ETHNICITY_NOT_ENTERED))
   expect_false(ethnicityIsHispanic(ETHNICITY_NOT_HISPANIC))
@@ -60,27 +69,43 @@ test_that("each field is shown, and its tip names its readers, only while a read
   # built ahead of its first reader (as the Infection field was) and has none
   # yet, so it is never shown.  Its readers are wired in a follow-up.
   expect_identical(patientFieldReaders("race"),
-                   c("edoxaban", "isavuconazole", "rocuronium", "sugammadex"))
+                   c("apixaban", "apixabanVTE", "dabigatran", "edoxaban",
+                     "ertugliflozin", "isavuconazole", "istradefylline",
+                     "rocuronium", "sugammadex"))
   expect_true("race" %in% RELEVANT_FIELDS)
   expect_true("ethnicity" %in% RELEVANT_FIELDS)
   expect_true(relevantFields(c("propofol", "isavuconazole"))[["race"]])
   expect_true(relevantFields(c("propofol", "rocuronium"))[["race"]])
   expect_true(relevantFields(c("propofol", "sugammadex"))[["race"]])
   expect_true(relevantFields(c("propofol", "edoxaban"))[["race"]])
+  expect_true(relevantFields(c("propofol", "apixaban"))[["race"]])
+  expect_true(relevantFields(c("propofol", "dabigatran"))[["race"]])
+  expect_true(relevantFields(c("propofol", "ertugliflozin"))[["race"]])
   expect_false(relevantFields(c("propofol", "fentanyl"))[["race"]])
+  # istradefylline is the first reader of the ethnicity field, and reads race too
+  expect_identical(patientFieldReaders("ethnicity"), "istradefylline")
+  expect_true(relevantFields(c("propofol", "istradefylline"))[["ethnicity"]])
+  expect_true(relevantFields(c("propofol", "istradefylline"))[["race"]])
   expect_false(relevantFields("isavuconazole")[["ethnicity"]])
   expect_match(patientFieldTooltip("race"),
-               paste0("Read by edoxaban, isavuconazole, rocuronium and sugammadex; ",
+               paste0("Read by apixaban, apixabanVTE, dabigatran, edoxaban, ertugliflozin, ",
+                      "isavuconazole, istradefylline, rocuronium and sugammadex; ",
                       "no other drug is affected."),
                fixed = TRUE)
-  expect_match(patientFieldTooltip("ethnicity"), "No drug in the library reads it", fixed = TRUE)
+  expect_match(patientFieldTooltip("ethnicity"),
+               "Read by istradefylline; no other drug is affected.", fixed = TRUE)
   table <- helpFieldReadersTableMarkdown()
   expect_match(table,
-               paste0("| Race | 4 | [edoxaban](help:drugs/edoxaban), ",
+               paste0("| Race | 9 | [apixaban](help:drugs/apixaban), ",
+                      "[apixabanVTE](help:drugs/apixabanVTE), [dabigatran](help:drugs/dabigatran), ",
+                      "[edoxaban](help:drugs/edoxaban), [ertugliflozin](help:drugs/ertugliflozin), ",
                       "[isavuconazole](help:drugs/isavuconazole), ",
+                      "[istradefylline](help:drugs/istradefylline), ",
                       "[rocuronium](help:drugs/rocuronium), [sugammadex](help:drugs/sugammadex) |"),
                fixed = TRUE)
-  expect_false(length(patientFieldReaders("ethnicity")) > 0)
+  expect_match(table,
+               "| Hispanic or Latino | 1 | [istradefylline](help:drugs/istradefylline) |",
+               fixed = TRUE)
 })
 
 test_that("the Patient Profile offers every category, not entered selected, in hideable wrappers", {

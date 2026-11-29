@@ -111,3 +111,20 @@ test_that("scales to fat-free mass for a 120 kg man", {
                             cl1 = (clR + clNR) / 60,
                             cl2 = 1.62 / 60 * clr))
 })
+
+test_that("an Asian patient's CL/F is 16.8% lower, every other category the reference", {
+  expect_equal(APIXABAN_VTE_ASIAN_CL, 1 - 0.168)
+  ref <- apixabanVTE(70, 170, 55, "male")$PK$default
+  for (r in c("asianChinese", "asianJapanese", "asianSouth", "asianOther")) {
+    d <- apixabanVTE(70, 170, 55, "male", race = r)$PK$default
+    expect_equal(d$cl1, ref$cl1 * APIXABAN_VTE_ASIAN_CL, info = r)
+    expect_equal(d[c("v1", "v2", "cl2")], ref[c("v1", "v2", "cl2")], info = r)
+  }
+  for (r in c("notEntered", "white", "black", "other"))
+    expect_equal(apixabanVTE(70, 170, 55, "male", race = r)$PK$default$cl1, ref$cl1, info = r)
+  expect_match(apixabanVTE(70, 170, 55, "male", race = "asianChinese")$reference,
+               "CL/F 16.8% lower for an Asian patient", fixed = TRUE)
+  cl <- function(r) getDrugPK("apixabanVTE", 70, 170, 55, "male", race = r)$PK$default$cl1
+  expect_equal(cl("asianOther"), cl("notEntered") * APIXABAN_VTE_ASIAN_CL)
+  expect_equal(cl("black"), cl("notEntered"))
+})

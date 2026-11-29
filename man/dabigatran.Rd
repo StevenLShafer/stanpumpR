@@ -4,7 +4,15 @@
 \alias{dabigatran}
 \title{Dabigatran pharmacokinetics (apparent oral, atrial fibrillation)}
 \usage{
-dabigatran(weight, height, age, sex, adjustToFFM = TRUE, creatinine = NULL)
+dabigatran(
+  weight,
+  height,
+  age,
+  sex,
+  adjustToFFM = TRUE,
+  creatinine = NULL,
+  race = RACE_DEFAULT
+)
 }
 \arguments{
 \item{weight}{weight in kg}
@@ -21,6 +29,10 @@ size-free parameters to fat-free mass}
 
 \item{creatinine}{serum creatinine in mg/dL, or NULL for the assumed normal
 value for age and sex}
+
+\item{race}{the Patient Profile's Race category (\code{RACE_VALUES}); the
+South Asian category lowers CL/F by 20.3\% (\code{DABIGATRAN_CL_SOUTH_ASIAN}),
+every other category (the other Asian groups included) the reference.}
 }
 \value{
 a list in the shape \code{getDrugPK()} expects

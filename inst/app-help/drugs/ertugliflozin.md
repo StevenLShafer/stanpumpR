@@ -4,7 +4,7 @@ Fediuk and colleagues' population model re-estimated on an expanded data set (*C
 
 ### What is applied and what is not
 
-The equations are the supplement's: powers of each continuous covariate over its reference (85 kg, eGFR 90, 65 years) and a factor for each category. The app has no diabetes field, and ertugliflozin is given only in type 2 diabetes, so the diabetes effect is applied. East and South-East Asian race (17% higher clearance, a central volume 2.5 times larger) and food (a 27% slower absorption and 7% lower bioavailability) are not: the curve is a fasted patient's. Below 18 years the age term is held at 18, the source having studied adults.
+The equations are the supplement's: powers of each continuous covariate over its reference (85 kg, eGFR 90, 65 years) and a factor for each category. The app has no diabetes field, and ertugliflozin is given only in type 2 diabetes, so the diabetes effect is applied. For an **East or South-East Asian** patient (Chinese, Japanese or other East/South-East Asian — not South Asian, which the source counted as non-East/South-East Asian) the clearance is 17% higher and the central volume about 2.5 times larger, read from the [**Race**](help:patient-profile) field in the Patient Profile; every other race, and *Not entered*, keeps the reference. Food (a 27% slower absorption and 7% lower bioavailability) is not represented: the curve is a fasted patient's. Below 18 years the age term is held at 18, the source having studied adults.
 
 ### What is not plotted
 
