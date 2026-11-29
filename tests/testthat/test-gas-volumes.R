@@ -26,7 +26,11 @@ test_that("the two factors are the gas laws'", {
   # In a cold patient the gas warms less; at altitude the same water vapour
   # is a larger share of the pressure
   cold <- body; cold$temperature <- 32
-  expect_equal(gasFreshGasExpansion(cold) / gasFreshGasExpansion(body), 305.15 / 310.15)
+  # (and takes up less water vapour: gasHumidityRatio() is 1.016 at 32 C,
+  # Buck 1981, since the fifth piece of the expansion)
+  expect_equal(gasFreshGasExpansion(cold) / gasFreshGasExpansion(body),
+               (305.15 / 310.15) / gasHumidityRatio(cold))
+  expect_equal(gasHumidityRatio(cold), 1.016, tolerance = 1e-3)
   # The oxygen consumed is also less oxygen at 32 C, a Q10 of 2.0
   # (gasMetabolicFactor(); the fifth piece of the expansion)
   expect_equal(gasOxygenUptake(cold) / gasOxygenUptake(body), 2^(-0.5) * 305.15 / 310.15)

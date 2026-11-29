@@ -142,8 +142,8 @@ test_that("cooling lowers the oxygen consumed, so the oxygen rises", {
   cold <- metabolismEnd(metabolismRun(temperature = 28))
   expect_gt(cool$PAO2, warm$PAO2)
   expect_gt(cold$PAO2, cool$PAO2)
-  expect_equal_rounded(c(cool$PAO2, cool$PaO2, cool$SaO2), c(121.21, 93.019, 97.222), 5)
-  expect_equal_rounded(c(cold$PAO2, cold$PaO2, cold$SaO2), c(128.11, 101.67, 97.852), 5)
+  expect_equal_rounded(c(cool$PAO2, cool$PaO2, cool$SaO2), c(123.27, 93.950, 97.300), 5)
+  expect_equal_rounded(c(cold$PAO2, cold$PaO2, cold$SaO2), c(131.62, 103.50, 97.961), 5)
   # Cooling to 27 C and halving the metabolism at 37 C consume the same
   # oxygen STPD; the lungs' litres differ with the temperature, so the runs
   # are close and not the same
@@ -225,8 +225,102 @@ test_that("the Visualizer and the workbook are told", {
   # An intravenous drug's run has neither
   expect_null(viewerPhysiology(NULL)$metabolism)
   # The viewer says them only away from normal
-  player <- readLines(test_path("..", "..", "tools", "viewer", "src", "player.js"), warn = FALSE)
-  skip_if(length(player) == 0)
+  # (its source is not in the built package, which R CMD check tests)
+  path <- test_path("..", "..", "tools", "viewer", "src", "player.js")
+  skip_if_not(file.exists(path), "the viewer's source is not in the built package")
+  player <- readLines(path, warn = FALSE)
   expect_true(any(grepl("mult('Metabolism', ph.metabolism)", player, fixed = TRUE)))
   expect_true(any(grepl("ph.respiratoryQuotient - 0.8", player, fixed = TRUE)))
+})
+
+# ---- Water vapour by body temperature ----------------------------------------
+# Steven L. Shafer, 2026-11-27: "I accept your recommendation.  Exactly
+# right."  Buck 1981, equation 3a with Table 2's curve e_w2.
+
+test_that("the water vapour pressure is Buck's, and exactly 47 Torr at 37 C", {
+  expect_equal(unname(BUCK_WATER_VAPOUR), c(6.1121, 17.368, 238.88))
+  expect_identical(waterVapourPressure(NULL), 47)
+  expect_equal(waterVapourPressure(37), 47)
+  # Buck's own curve, in Torr, is 47.09 there: the scaling is 0.2%
+  mb <- function(t) 6.1121 * exp(17.368 * t / (238.88 + t))
+  expect_equal(mb(37) * 760 / 1013.25, 47.09, tolerance = 2e-4)
+  # Against Buck's Table 1 (Wexler's values, mb): 20, 30 and 40 C
+  expect_equal(mb(c(20, 30, 40)), c(23.385, 42.452, 73.813), tolerance = 5e-4)
+  expect_equal(waterVapourPressure(c(28, 32, 38)), 47 * mb(c(28, 32, 38)) / mb(37))
+  expect_equal_rounded(waterVapourPressure(c(28, 32, 38)), c(28.304, 35.608, 49.623), 5)
+})
+
+test_that("a cooled patient's lungs hold less water vapour, so more of everything else", {
+  body <- getGasBody(70)
+  expect_equal(gasWaterVapourPressure(body), 47)
+  expect_equal(gasHumidityRatio(body), 1)
+  body$temperature <- 37
+  expect_equal(gasHumidityRatio(body), 1)
+  body$temperature <- 32
+  expect_equal(gasWaterVapourPressure(body), waterVapourPressure(32))
+  P0 <- barometricPressure(0)
+  expect_equal(gasHumidityRatio(body), (P0 - waterVapourPressure(32)) / (P0 - 47))
+  # The dry gas pressure in the lungs, and a flowmeter's litre in them: it
+  # takes up less water, P / (P - vapour)
+  expect_equal(gasLungPressureRatio(body), (P0 - waterVapourPressure(32)) / (P0 - 47))
+  expect_equal(gasFreshGasExpansion(body),
+               (760 / 713) / gasHumidityRatio(body) * 305.15 / 293.15)
+  # With altitude: the vapour is a larger share of a lower pressure
+  high <- body
+  high$altitude <- 5000
+  P <- barometricPressure(5000)
+  expect_equal(gasHumidityRatio(high),
+               ((P - waterVapourPressure(32)) / P) / ((P0 - 47) / P0))
+  # GasMan's mode keeps 47 Torr
+  body$volumesAsStated <- TRUE
+  expect_equal(gasWaterVapourPressure(body), 47)
+  expect_equal(gasHumidityRatio(body), 1)
+})
+
+test_that("on oxygen the alveolar gases fill the dry pressure of the body's temperature", {
+  d <- data.frame(Drug = c("oxygen", "ventilation"), Time = 0, Dose = c(10, 6))
+  for (temperature in c(28, 32, 37)) {
+    sim <- simulateGases(d, weight = 70, height = 170, age = 35, sex = "male",
+                         maximum = 240, temperature = temperature, shunt = 0)
+    n <- length(sim$timeLine)
+    # Oxygen and what nitrogen is left, in mmHg, with the carbon dioxide the
+    # engine takes at its steady value: the barometric pressure less the
+    # water vapour
+    body <- sim$body
+    co2 <- gasRespiratoryQuotient(body) * gasOxygenUptake(body) /
+      gasLungPressureRatio(body) /
+      ((1 - GAS_DEAD_SPACE_FRACTION) *
+         (6 + gasInspiratoryFraction(body) * 10 * gasFreshGasExpansion(body)))
+    dry <- (sim$state$oxygen[n, 2] + sim$state$nitrogen[n, 2]) / 100 + co2
+    expect_equal(dry * GAS_ALVEOLAR_TORR,
+                 barometricPressure(0) - waterVapourPressure(temperature), tolerance = 2e-3)
+  }
+})
+
+test_that("a step in temperature steps the dry gas pressure in the lungs", {
+  body <- getGasBody(70)
+  cold <- body
+  cold$temperature <- 32
+  state <- list(oxygen = c(100, 80, 0, 0, 0), nitrogen = c(0, 14, 14, 14, 14))
+  # Cooling: the lungs draw gas in, here oxygen
+  after <- gasStateAcrossPressure(state, body, cold, "ideal",
+                                  inspired = c(oxygen = 100, nitrogen = 0))
+  rise <- gasHumidityRatio(cold) - 1
+  expect_equal(after$oxygen[2], 80 + 100 * rise)
+  expect_equal(after$nitrogen[2], 14)
+  # Rewarming: gas leaves at its composition
+  back <- gasStateAcrossPressure(after, cold, body, "ideal",
+                                 inspired = c(oxygen = 100, nitrogen = 0))
+  expect_equal(back$nitrogen[2], 14 / gasHumidityRatio(cold))
+  # No step, no change
+  expect_identical(gasStateAcrossPressure(state, cold, cold, "ideal"), state)
+})
+
+test_that("an event table saved before the new fields is read as normal for them", {
+  events <- physiologyEventsFrom(eventTableRows(
+    Time = 30, Event = "Physiology", Settings = physiologyEventEncode(c(cardiac = 0.5))))
+  old <- events[, setdiff(names(events), c("metabolism", "respiratoryQuotient"))]
+  expect_equal(physiologyEventStates(old), physiologyEventStates(events))
+  expect_equal(metabolismRun(physiologyEvents = old, maximum = 40)$state,
+               metabolismRun(physiologyEvents = events, maximum = 40)$state)
 })

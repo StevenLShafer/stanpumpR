@@ -1659,7 +1659,11 @@ app_server <- function(input, output, session) {
     skipped <- names(Filter(function(e) isTRUE(e$slidersSkipped), entries))
     physiologyNote(physiology(), combinationExpandDrugNames(doseTableClean()$Drug),
                    temperature = bodyTemperature(), skipped = skipped,
-                   altitude = altitude(), endobronchial = endobronchial())
+                   altitude = altitude(), endobronchial = endobronchial(),
+                   gasSettings = shunt() != gasShuntDefault(endobronchial()) ||
+                     haemoglobin() != ARTERIAL_OXYGEN_HAEMOGLOBIN ||
+                     metabolism() != GAS_METABOLISM_DEFAULT ||
+                     respiratoryQuotient() != GAS_RESPIRATORY_QUOTIENT)
   })
 
   # Physiology events (R/physiologyEvents.R): the Physiology rows of the

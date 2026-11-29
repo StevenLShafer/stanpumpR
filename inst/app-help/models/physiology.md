@@ -435,8 +435,8 @@ altitude enters: what the fresh gas brings to the alveoli is multiplied by
 ((P − 47)/P) / (713/760), exactly 1 at sea level, 0.97 at 3,000 m and 0.91 at
 7,000 m. A vaporizer's agent and the oxygen are diluted by it alike. Gas the
 patient rebreathes was humidified, dried in the circuit and humidified again,
-so the factor cancels for it. The water vapour pressure is kept at its 37 °C
-value at every body temperature.
+so the factor cancels for it. In a cooled patient the water vapour pressure is
+lower (*Water vapour and body temperature*, below).
 
 **The volumes.** Apart from the humidification, the kinetics do not depend on
 the pressure in partial pressures. What changes is where a partial pressure
@@ -567,8 +567,8 @@ at 1:2, with the 10 per cent shunt of anesthesia, after an hour:
 | Normal | 109 mmHg | 82 mmHg | 96.0% |
 | Metabolism x0.5 | 129 mmHg | 104 mmHg | 98.0% |
 | Metabolism x2 | 69 mmHg | 55 mmHg | 88.2% |
-| 32 °C | 121 mmHg | 93 mmHg | 97.2% |
-| 28 °C | 128 mmHg | 102 mmHg | 97.9% |
+| 32 °C | 123 mmHg | 94 mmHg | 97.3% |
+| 28 °C | 132 mmHg | 103 mmHg | 98.0% |
 | Respiratory quotient 0.7 | 110 mmHg | 82 mmHg | 96.0% |
 | Respiratory quotient 1.0 | 108 mmHg | 81 mmHg | 95.9% |
 
@@ -583,8 +583,25 @@ The sliders set oxygen consumption and carbon dioxide production, and nothing
 flows the other way: neither changes cardiac output, ventilation or any
 drug's clearance, each of which has its own control. Both are recorded by a
 physiology event (*Physiology events*, below).
-The partial pressure of water vapour in the lungs is still taken as 47 mmHg
-at every body temperature.
+**Water vapour and body temperature.** The gas in the lungs is saturated with
+water at the patient's temperature, and the patient supplies the water
+(Steven Shafer, 28 November 2026: "The water vapor in the circuit is supplied
+by the patient, not the machine, so the temperature should be the patient's
+temperature"). A heated humidifier, used most often in children, warms the gas
+to body temperature and supplies the water instead, so that the patient is not
+cooled by the heat of vaporization; at the lungs it makes no difference, and
+stanpumpR does not model one. Cold gas holds less water: the vapour pressure
+is 47 mmHg at 37 °C, 35.6 at 32 °C, 28.3 at 28 °C and 49.6 at 38 °C, from
+Buck's equation for the vapour pressure of water,
+
+```
+vapour pressure = 6.1121 x exp(17.368 T / (238.88 + T)) mb
+```
+
+scaled by 0.2 per cent so that 37 °C gives exactly the conventional 47 mmHg.
+The other gases share what the water leaves, so a cooled patient breathing
+air has a little more inspired oxygen, 2.4 mmHg at 32 °C and 3.9 at 28 °C.
+The table above includes it.
 
 GasMan has no oxygen consumption (see [Differences from
 GasMan](help:models/gas-differences)).
@@ -742,6 +759,19 @@ the SaO2 is 68% at 7 g/dL and 87% at 17 g/dL, on air 48% and 77%. A physiology
 event records it, so a transfusion or a bleed can be followed. It also sets
 the haematocrit, which moves each volatile agent's blood:gas coefficient
 (*Haematocrit changes solubility too*, above), at any shunt.
+
+**Where the arithmetic runs out.** The arterial oxygen is a steady state: the
+blood that passes the ventilated lung must carry all the oxygen the body
+consumes. With a large shunt, little haemoglobin, a low cardiac output or a
+high metabolism together, it cannot. At a 50 per cent shunt, 4 g/dL, 5 L/min
+and twice the normal metabolism, the body needs 9.8 mL of oxygen from each
+decilitre of blood, and the blood can hold 7.5 even on pure oxygen. stanpumpR
+then shows an arterial oxygen and saturation of zero, the lower bound (Steven
+Shafer, 28 November 2026). There is no steady state at these settings. A
+real arterial sample would not read quite zero, because oxygen moves from
+blood to tissue only down a gradient, and the tissues would have to go
+negative for the arterial blood to reach zero. Tissue would also have stopped
+taking up oxygen well before then, as it died.
 
 **Altitude.** The arterial oxygen starts from the alveolar oxygen, which falls
 with the barometric pressure, so the hypoxaemia deepens with altitude. On air
@@ -964,6 +994,10 @@ Beck DH, Doepfmer UR, Sinemus C, Bloch A, Schenk MR, Kox WJ. Effects of
 sevoflurane and propofol on pulmonary shunt fraction during one-lung
 ventilation for thoracic surgery. *Br J Anaesth* 2001;86:38-43.
 doi:10.1093/bja/86.1.38
+
+Buck AL. New equations for computing vapor pressure and enhancement factor.
+*J Appl Meteorol* 1981;20:1527-32.
+doi:10.1175/1520-0450(1981)020<1527:NEFCVP>2.0.CO;2
 
 Castle-Kirszbaum M, Parkin WG, Goldschlager T, Lewis PM. Cardiac output and
 cerebral blood flow: a systematic review of cardio-cerebral coupling.

@@ -1674,9 +1674,12 @@ gasStateAcrossPressure <- function(state, from, to, circuit = "ideal", inspired 
 {
   r1 <- gasPressureRatio(from)
   r2 <- gasPressureRatio(to)
-  if (isTRUE(all.equal(r1, r2, tolerance = 1e-12))) return(state)
+  # The dry gas pressure in the lungs: it steps with the altitude and, since
+  # the water vapour follows body temperature (gasWaterVapourPressure()),
+  # with the temperature too, by 1.6% from 37 to 32 C
   a1 <- r1 * gasHumidityRatio(from)
   a2 <- r2 * gasHumidityRatio(to)
+  if (isTRUE(all.equal(a1, a2, tolerance = 1e-12))) return(state)
   # The semi-closed circuit never steps the altitude: advanceClosedFormGas()
   # refuses it (Steven Shafer, 2026-11-26; ChatGPT's round-2 gas audit,
   # B-02).  Scaling its stored gas up at a rise in pressure, as this did,

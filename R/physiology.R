@@ -1421,15 +1421,22 @@ physiologySummary <- function(physiology)
 #'   they moved it said nothing, and otherwise it said the agents respond to
 #'   cardiac output and temperature only (Carbon's second repository audit,
 #'   2026-11-19, A2-F24)
+#' @param gasSettings whether another of the inhaled agents' own settings is
+#'   off normal: the shunt, the haemoglobin, the metabolism or the respiratory
+#'   quotient, each of which moves their curves.  With only one of those
+#'   moved beside liver function the note still said the agents respond to
+#'   the four older controls only (Devin's review of PR 1039, 2026-11-28)
 #' @noRd
 physiologyNote <- function(physiology, drugs,
                            temperature = NULL, skipped = character(0),
-                           altitude = ALTITUDE_DEFAULT, endobronchial = FALSE)
+                           altitude = ALTITUDE_DEFAULT, endobronchial = FALSE,
+                           gasSettings = FALSE)
 {
   physiology <- checkPhysiology(physiology)
   if (!is.null(temperature)) physiology[["temperature"]] <- checkBodyTemperature(temperature)
   cold <- physiology[["temperature"]] != PHYSIOLOGY_TEMPERATURE_DEFAULT
-  gasOnly <- !isTRUE(altitude == ALTITUDE_DEFAULT) || isTRUE(endobronchial)
+  gasOnly <- !isTRUE(altitude == ALTITUDE_DEFAULT) || isTRUE(endobronchial) ||
+    isTRUE(gasSettings)
   if ((physiologyIsNormal(physiology) && !gasOnly) || length(drugs) == 0) return(NULL)
   drugs <- unique(drugs)
   # The carrier gases and the ventilation are settings, not drugs.  The agents
@@ -1464,8 +1471,9 @@ physiologyNote <- function(physiology, drugs,
     if (length(gasAgents) && !gasMoved)
       tags$p(class = "text-muted",
              tags$strong("Inhaled agents "), "(", paste(gasAgents, collapse = ", "),
-             paste(") respond to cardiac output, body temperature, altitude and",
-                   "endobronchial intubation only."))
+             paste(") respond only to cardiac output, body temperature and their",
+                   "own settings: altitude, endobronchial intubation, shunt,",
+                   "haemoglobin, metabolism and the respiratory quotient."))
   )
 }
 

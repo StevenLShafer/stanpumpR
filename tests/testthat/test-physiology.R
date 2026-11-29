@@ -454,8 +454,15 @@ test_that("the panel note counts the inhaled agents only when cardiac output mov
   liver <- txt(c(liver = 0.5))
   # altitude and endobronchial intubation too (Carbon's second repository
   # audit, A2-F24)
-  expect_match(liver, "respond to cardiac output, body temperature, altitude and endobronchial intubation only",
+  expect_match(liver, "respond only to cardiac output, body temperature and their own settings: altitude, endobronchial intubation, shunt, haemoglobin, metabolism and the respiratory quotient.",
                fixed = TRUE)
+  # One of those settings moved: the agents are changed, and the note says so
+  # (Devin's review of PR 1039)
+  moved <- as.character(physiologyNote(c(liver = 0.5), drugs, gasSettings = TRUE))
+  expect_match(moved, "propofol, sevoflurane", fixed = TRUE)
+  expect_false(grepl("respond only to", moved))
+  expect_match(as.character(physiologyNote(NULL, "sevoflurane", gasSettings = TRUE)),
+               "Changed: </strong>\\s*sevoflurane")
   expect_false(grepl("no physiology data yet): </strong>sevoflurane", liver, fixed = TRUE))
 })
 

@@ -328,9 +328,14 @@ physiologyEventsFrom <- function(ET)
 #' @keywords internal
 physiologyEventStates <- function(events)
 {
+  # A field the data frame lacks is normal: one saved before a field was
+  # added (the metabolism and the respiratory quotient, 2026-11-28) and
+  # handed to simulateGases() stopped with "undefined columns selected"
+  # (Devin's review of PR 1039)
+  fields <- intersect(PHYSIOLOGY_EVENT_FIELDS, names(events))
   c(list(physiologyEventNormal()),
     lapply(seq_len(nrow(events)), function(i)
-      unlist(events[i, PHYSIOLOGY_EVENT_FIELDS, drop = TRUE])))
+      checkPhysiologyEvent(unlist(events[i, fields, drop = TRUE]))))
 }
 
 #' The key of a clinical event's PK set in a physiology state
