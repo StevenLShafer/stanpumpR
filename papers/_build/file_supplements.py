@@ -155,22 +155,31 @@ def doi_match(pat):
 
 
 def only(hits, how):
-    """The one reference hits names, with how saying where it came from; (None, how) for none or several.
+    """(reference, how, explained) for the one reference hits names; (None, how, ...) for none or several.
 
-    A hit whose own PDF has not arrived is not a reference at all: it is returned as None with how saying
-    where the article is, so the waiting list says "its PDF is not in the archive" rather than "not in the
-    reference list", which would send somebody looking in the wrong place (Devin, PR #1060, 2026-11-29).
+    `explained` says that how is already a complete reason the caller can print as it stands.  A name that
+    resolves to nothing is reported as "article not in the reference list", which is right only when the DOI
+    is in neither index; the two other ways to fail have to say what they are, or they send somebody looking
+    in the wrong place (Devin and CodeRabbit on PR #1060, 2026-11-29):
+      - the article is known but its PDF has not arrived, which is a paper to fetch, not a reference to add;
+      - the DOI is on more than one row, which is a conflict to resolve in the queue, and naming the
+        candidates is the whole use of the report.
     """
-    r = hits[0] if len(hits) == 1 else None
+    stems = sorted({x["stem"] for x in hits})
+    if len(stems) > 1:  # rows that agree on the article are not an ambiguity, however many there are
+        return None, "%s -- that DOI is on %d articles (%s): resolve them before this can be filed" % (
+            how, len(stems), ", ".join(stems)), True
+    r = hits[0] if hits else None
     if r is not None and r.get("unarchived"):
-        return None, "%s -- that is PMID %s in the download queue, whose PDF is not in the archive" % (how, r["pmid"])
+        return None, "%s -- that is PMID %s in the download queue, whose PDF is not in the archive" % (
+            how, r["pmid"]), True
     if r is not None and r.get("queued"):
         how += " -- in the download queue, not yet in the reference list"
-    return r, how
+    return r, how, False
 
 
 def from_name(name):
-    """(reference, label, how) from a publisher's file name, or (None, label, None)."""
+    """(reference, label, how, explained) from a publisher's file name, or (None, label, None, False)."""
     n = base_name(name)
     m = WILEY_LINK.match(n)
     if m:
@@ -181,29 +190,29 @@ def from_name(name):
         # stem cannot be repaired by correcting the queue, since the next run knows the bytes and
         # recycles the original (CodeRabbit, PR #1060, 2026-11-29; no DOI is doubled in the queue today).
         hits = [by_doi[doi]] if doi in by_doi else queued_by_doi.get(doi, [])
-        r, how = only(hits, "DOI %s in the download link" % doi)
-        return r, "sup" + (sub.group(1) if sub else "0001"), how
+        r, how, said = only(hits, "DOI %s in the download link" % doi)
+        return r, "sup" + (sub.group(1) if sub else "0001"), how, said
     m = WILEY.match(n)
     if m:
         k = m.group(1).lower()
         hits = by_squashed.get(k, []) or queued_by_squashed.get(k, [])
-        r, how = only(hits, "Wiley name -> DOI suffix %s" % m.group(1))
-        return r, "sup" + m.group(2), how
+        r, how, said = only(hits, "Wiley name -> DOI suffix %s" % m.group(1))
+        return r, "sup" + m.group(2), how, said
     m = SPRINGER.match(n)
     if m:
         jid, year, art, k = m.groups()
         pat = re.compile(r"/s0*%s-0*%s-0*%s-[0-9a-z]$" % (int(jid), int(year) % 1000, int(art)))
-        r, how = only(doi_match(pat), "Springer name -> DOI s%s-%03d-%s" % (jid, int(year) % 1000, art))
-        return r, "ESM" + k, how
+        r, how, said = only(doi_match(pat), "Springer name -> DOI s%s-%03d-%s" % (jid, int(year) % 1000, art))
+        return r, "ESM" + k, how, said
     m = WILEY_OLD.match(n)
     if m:
         _, vol, page, k = m.groups()
         hits = [r for r in refs if r["volume"] == vol and r["fpage"] == page]
-        return (hits[0] if len(hits) == 1 else None), "sup%04d" % int(k), "volume %s, first page %s" % (vol, page)
+        return (hits[0] if len(hits) == 1 else None), "sup%04d" % int(k), "volume %s, first page %s" % (vol, page), False
     m = ELSEVIER.match(n)
     if m:
-        return None, "mmc" + m.group(1), None
-    return None, None, None
+        return None, "mmc" + m.group(1), None, False
+    return None, None, None, False
 
 
 def is_candidate(name, h, mapped):
@@ -313,7 +322,7 @@ for root, dirs, files in os.walk(DOWNLOADS):
             recycle_original(path, arch_sha[h])
             continue
         ext = os.path.splitext(n)[1].lower()
-        r, label, how = from_name(name)
+        r, label, how, name_said = from_name(name)
         name_how = how
         if h in mapped:
             e = mapped[h]
@@ -337,7 +346,7 @@ for root, dirs, files in os.walk(DOWNLOADS):
                             # sj-<ext>-<n>-<journal>-<doi with _ for />, e.g.
                             # sj-pdf-1-prf-10.1177_02676591251385838 -- which no rule here matches, so
                             # Sharabiani 2026's supplement is still unplaced.
-                            "why": (name_how if (name_how and "not in the archive" in name_how) else
+                            "why": (name_how if name_said else
                                     ("article not in the reference list (%s)" % name_how) if name_how else
                                     "no article identified")})
             continue
@@ -347,6 +356,15 @@ for root, dirs, files in os.walk(DOWNLOADS):
         if os.path.exists(dst):  # a different file already has this name: leave it for a look
             waiting.append({"file": path, "size": os.path.getsize(path), "sha256": h, "first_line": "",
                             "why": "%s already exists with different content" % dst_name})
+            continue
+        if r.get("queued") and not os.path.exists(os.path.join(ARCHIVE, r["stem"] + ".pdf")):
+            # The queue's rows were read, and their articles looked for, before this loop began.  The archive
+            # is a Google Drive folder, so another computer's sync can take a file away while a run is going;
+            # checking again costs a stat and the alternative is unrepairable, since the copy is made and the
+            # original recycled in the same breath (CodeRabbit, PR #1060, 2026-11-29).  A reference from the
+            # reference list is left as it was: it files beside a missing article deliberately, saying so.
+            waiting.append({"file": path, "size": os.path.getsize(path), "sha256": h, "first_line": "",
+                            "why": "%s.pdf left the archive while this run was going" % r["stem"]})
             continue
         if not dry:
             shutil.copy2(path, dst)
