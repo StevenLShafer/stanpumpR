@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Run the browser suite: the dose grid (dose-grid.test.js) and the dialogs'
-// grids (table-grid.test.js), against one app.
+// Run the browser suite: the dose grid (dose-grid.test.js), the dialogs'
+// grids (table-grid.test.js) and Back into the app (back-navigation.test.js),
+// against one app.
 //
 //   node tests/playwright/run.js                       # the desktop suite
 //   node tests/playwright/run.js dose-grid.test.js     # one of its files
@@ -17,7 +18,7 @@ const { startApp } = require('./harness');
 
 (async () => {
   // By default, the desktop suite; the phone suite is asked for by name
-  const defaults = ['dose-grid.test.js', 'table-grid.test.js'];
+  const defaults = ['dose-grid.test.js', 'table-grid.test.js', 'back-navigation.test.js'];
   const files = (process.argv.slice(2).length ? process.argv.slice(2) : defaults)
     .map(f => path.join(__dirname, f));
   let app = null;

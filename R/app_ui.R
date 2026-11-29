@@ -1135,12 +1135,38 @@ app_ui <- function() {
   # without it.  Only a request that restores a bookmark is caught: an error
   # building the plain page is a fault in this code, and is not disguised.
   function(request) {
-    if (!isBookmarkQuery(request$QUERY_STRING)) return(page(request))
+    if (!isBookmarkQuery(request$QUERY_STRING)) return(withoutFormRestore(page(request)))
     tryCatch({
       if (!restoredTextReadable(BOOKMARK_TEXT_INPUTS)) stop("unreadable text input")
-      page(request)
+      withoutFormRestore(page(request))
     }, error = function(e) unreadableLinkResponse())
   }
+}
+
+# The browser's own restore of form fields is turned off on every control.
+# On Back or Forward the browser puts back the values its controls held when
+# the page was left, matched to the controls by their order in the page; but
+# selectize rebuilds every select and Shiny adds and removes controls as it
+# runs, so the values landed on the wrong controls: after following a help
+# page's link out of the app and pressing Back, the Time Display came back as
+# Actual time and the Procedure start as "0", and the plot was replaced by a
+# clock-time error (Devin's browser QA of PR 1043, 2026-11-29, reproduced in
+# headless Chromium).  The page is rebuilt from its address instead, which
+# is the bookmark of what was shown, as it is when the link is opened afresh.
+# autocomplete = "off" is what tells the browser not to restore a control.
+withoutFormRestore <- function(ui) {
+  q <- htmltools::tagQuery(ui)
+  # one selector at a time: tagQuery takes no selector list ("a, b").  A
+  # control that sets autocomplete itself (the help search) keeps its own:
+  # addAttrs() would append, giving "off off".
+  off <- function(el, i) {
+    if (is.null(el$attribs$autocomplete)) el$attribs$autocomplete <- "off"
+  }
+  for (selector in c("input", "select", "textarea")) {
+    q$resetSelected()$filter(selector)$each(off)   # a control at the top
+    q$resetSelected()$find(selector)$each(off)     # and every one below it
+  }
+  q$allTags()
 }
 
 # The page's text inputs.  A text area restores whatever the link holds as
