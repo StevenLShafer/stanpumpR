@@ -3277,7 +3277,7 @@ registry <- rbind(
       source = "Ansari J, Carvalho B, Shafer SL, Flood P. Anesth Analg 2016;122:786-804 (the rise in glomerular filtration of pregnancy); Heikkila A, Erkkola R. Pharmacokinetics of piperacillin during pregnancy. J Antimicrob Chemother 1991;28:419-423 PMID 1960122",
       source_url = "https://doi.org/10.1213/ANE.0000000000001143",
       to_obtain = "Heikkila 1991 (J Antimicrob Chemother 28:419); Voigt 1985",
-      notes = "The measured direction agrees with the physiological factor applied; the magnitude in Heikkila (peaks halved) is larger than filtration alone explains and is not applied."),
+      notes = "Drawn for Zosyn (R/combination-products.R), which carries the FDA label row. The measured direction agrees with the physiological factor applied; the magnitude in Heikkila (peaks halved) is larger than filtration alone explains and is not applied."),
   row("cefepime", "Antibiotics", "applied",
       finding = "No measured pharmacokinetics in pregnancy. A PubMed search on 2026-11-17 (cefepime AND (pregnancy OR pregnant OR obstetric OR cesarean OR postpartum) AND pharmacokinetic*; 12 records) found one measurement in pregnant women, Ozyuncu 2010 (abstract): maternal and umbilical cord concentrations at delivery in 9 women given cefepime, a mean transplacental passage of 23%, with no maternal clearance; and one PBPK simulation of pregnancy (Qasim 2026, abstract), which measured nothing. Cefepime is cleared mainly by the kidney (85% of a dose unchanged in urine, label sec. 12.3), and filtration rises about 50% by the third trimester.",
       applied = "De-indexed CKD-EPI eGFR x 1.5 when the serum creatinine is left blank (physiological: the rise in glomerular filtration of late pregnancy). Clearance is in proportion to eGFR in this model, so it rises 50%. Volumes unchanged.",
@@ -3970,7 +3970,18 @@ registry <- rbind(
       source = "Ansari J, Carvalho B, Shafer SL, Flood P. Anesth Analg 2016;122:786-804 (the rise in glomerular filtration of pregnancy); Glund S et al. Clin Appl Thromb Hemost 2018;24:724-733 PMID 29534609; PRAXBIND prescribing information, BLA 761025, revised 2/2024, section 8.1",
       source_url = "https://doi.org/10.1213/ANE.0000000000001143",
       to_obtain = "",
-      notes = "The factor is the physiology, not a measurement. Dabigatran, the drug idarucizumab reverses, is also cleared by filtration. Glund 2018 does not have Gideon Koren as an author (PubMed author list checked).")
+      notes = "The factor is the physiology, not a measurement. Dabigatran, the drug idarucizumab reverses, is also cleared by filtration. Glund 2018 does not have Gideon Koren as an author (PubMed author list checked)."),
+  row("eptacogAlfa", "Hemostasis and reversal", "unknown",
+      finding = "No pharmacokinetics of recombinant activated factor VII (eptacog alfa) in pregnancy were found (PubMed 2026-11-28: 'recombinant factor VIIa pharmacokinetics pregnancy', no records). The NOVOSEVEN RT label (8.1, read in full) states there are no adequate and well-controlled studies in pregnant women. The model is Klitgaard 2006's, in bleeding trauma patients, 17% of them women; it has no renal term.",
+      applied = "",
+      cl_factor = NA, v_factor = NA, f_factor = NA, gfr_factor = NA,
+      trimester = NA, comparator = "none",
+      design = "none", n = NA, confidence = "low",
+      evidence_read = "full_text",
+      source = "NOVOSEVEN RT prescribing information, BLA 103665, revised 7/2020, 8.1; Klitgaard T et al. Crit Care 2006;10:R104 PMID 16859505",
+      source_url = "https://doi.org/10.1186/cc4977",
+      to_obtain = "",
+      notes = "rFVIIa is given off label for postpartum haemorrhage; no concentrations were reported in those case series. Klitgaard 2006 does not have Gideon Koren as an author (PubMed author list checked).")
 )
 
 # The candidate models renamed when their drug's model became the program's

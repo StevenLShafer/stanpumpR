@@ -773,6 +773,10 @@ app_server <- function(input, output, session) {
           DT <- converted
         }
       }
+      if (length(restoredDT$notes) > 0) {
+        showNotification(paste(restoredDT$notes, collapse = " "), id = "bookmarkRenamed",
+                         type = "warning", duration = 20)
+      }
       restoredET <- restoredEventTable(state$values$ET, getEventDefaults(), eventTableInit)
       if (restoredDT$changed || restoredET$changed) {
         showNotification(paste("The link's dose or event table had entries that could not be read.",
@@ -1499,6 +1503,8 @@ app_server <- function(input, output, session) {
         haemoglobin = haemoglobin(),
         shunt = shunt(),
         ieRatio = ieRatio(),
+        metabolism = metabolism(),
+        respiratoryQuotient = respiratoryQuotient(),
         physiologyEvents = physiologyEvents(),
         age     = age(),
         maximum = plotMaximum(),
@@ -1581,6 +1587,14 @@ app_server <- function(input, output, session) {
   # The I:E ratio (R/gasProperties.R): the fresh gas's inspiratory share adds
   # to the delivered ventilation.  One setting for the whole run.
   ieRatio <- reactive(ieRatioFromInput(input$physiology_ie))
+  # Metabolism and the respiratory quotient (R/gasProperties.R): oxygen
+  # consumption and carbon dioxide production
+  metabolism <- debounce(reactive({
+    metabolismFromInput(input$physiology_metabolism)
+  }), PHYSIOLOGY_DEBOUNCE_MS)
+  respiratoryQuotient <- debounce(reactive({
+    respiratoryQuotientFromInput(input$physiology_rq)
+  }), PHYSIOLOGY_DEBOUNCE_MS)
   # The shunt, a fraction of cardiac output (R/endobronchial.R): one slider
   # (Shafer, 2026-11-27), 10% under anesthesia and 50% with the endobronchial
   # tube.  Ticking the box moves the slider to 50% and unticking it back to
@@ -1625,6 +1639,8 @@ app_server <- function(input, output, session) {
     updateCheckboxInput(session, "endobronchialIntubation", value = FALSE)
     updateSliderInput(session, "physiology_haemoglobin", value = ARTERIAL_OXYGEN_HAEMOGLOBIN)
     updateSelectInput(session, "physiology_ie", selected = GAS_IE_DEFAULT)
+    updateSliderInput(session, "physiology_metabolism", value = GAS_METABOLISM_DEFAULT)
+    updateSliderInput(session, "physiology_rq", value = GAS_RESPIRATORY_QUOTIENT)
     updateSliderInput(session, "physiology_shunt", value = 100 * GAS_SHUNT_ANESTHESIA)
     # ignoreInit: a link made before the click was kept out of bookmarks
     # (bookmarksToExclude) still carries it, and restores it as the input's
@@ -1638,10 +1654,12 @@ app_server <- function(input, output, session) {
   # (the haemoglobin too, which the simulation uses as restored: Devin's
   # review of PR 1036)
   observeEvent(list(physiology(), altitude(), endobronchial(), shunt(), ieRatio(),
-                    haemoglobin()), {
+                    haemoglobin(), metabolism(), respiratoryQuotient()), {
     if (!physiologyIsNormal(physiology()) || altitude() != ALTITUDE_DEFAULT ||
         endobronchial() || shunt() != GAS_SHUNT_ANESTHESIA || ieRatio() != GAS_IE_DEFAULT ||
-        haemoglobin() != ARTERIAL_OXYGEN_HAEMOGLOBIN)
+        haemoglobin() != ARTERIAL_OXYGEN_HAEMOGLOBIN ||
+        metabolism() != GAS_METABOLISM_DEFAULT ||
+        respiratoryQuotient() != GAS_RESPIRATORY_QUOTIENT)
       session$sendCustomMessage("physiology_show", list())
   })
 
@@ -1651,7 +1669,11 @@ app_server <- function(input, output, session) {
     skipped <- names(Filter(function(e) isTRUE(e$slidersSkipped), entries))
     physiologyNote(physiology(), combinationExpandDrugNames(doseTableClean()$Drug),
                    temperature = bodyTemperature(), skipped = skipped,
-                   altitude = altitude(), endobronchial = endobronchial())
+                   altitude = altitude(), endobronchial = endobronchial(),
+                   gasSettings = shunt() != gasShuntDefault(endobronchial()) ||
+                     haemoglobin() != ARTERIAL_OXYGEN_HAEMOGLOBIN ||
+                     metabolism() != GAS_METABOLISM_DEFAULT ||
+                     respiratoryQuotient() != GAS_RESPIRATORY_QUOTIENT)
   })
 
   # Physiology events (R/physiologyEvents.R): the Physiology rows of the
@@ -1696,6 +1718,8 @@ app_server <- function(input, output, session) {
       altitude = altitudeFromInput(input$physiology_altitude),
       endobronchial = as.numeric(endobronchialFromInput(input$endobronchialIntubation)),
       haemoglobin = haemoglobinFromInput(input$physiology_haemoglobin),
+      metabolism = metabolismFromInput(input$physiology_metabolism),
+      respiratoryQuotient = respiratoryQuotientFromInput(input$physiology_rq),
       shunt = shuntFromInput(input$physiology_shunt,
                              endobronchialFromInput(input$endobronchialIntubation)))
   }
@@ -1937,7 +1961,9 @@ app_server <- function(input, output, session) {
       gasChanged <- ivChanged || altitude() != ALTITUDE_DEFAULT || isTRUE(endobronchial()) ||
         shunt() != GAS_SHUNT_ANESTHESIA ||
         # which the arterial oxygen follows at any shunt (Devin, PR 1022)
-        haemoglobin() != ARTERIAL_OXYGEN_HAEMOGLOBIN || ieRatio() != GAS_IE_DEFAULT
+        haemoglobin() != ARTERIAL_OXYGEN_HAEMOGLOBIN || ieRatio() != GAS_IE_DEFAULT ||
+        metabolism() != GAS_METABOLISM_DEFAULT ||
+        respiratoryQuotient() != GAS_RESPIRATORY_QUOTIENT
       if (!gasChanged) return(NULL)
       tryCatch({
         DT <- doseTableIV()
@@ -2528,6 +2554,8 @@ app_server <- function(input, output, session) {
       haemoglobin = haemoglobin(),
       shunt = shunt(),
       ieRatio = ieRatio(),
+      metabolism = metabolism(),
+      respiratoryQuotient = respiratoryQuotient(),
       physiologyEvents = physiologyEvents(),
       # Whether each companion model was actually drawn, not just its box
       # ticked (companionGroupsShown()).
@@ -3390,6 +3418,7 @@ app_server <- function(input, output, session) {
   # its points are too far apart to animate (viewerPlotEntry()). A snapshot
   # of the committed dose table at the click.
   viewerAvailable <- function(drug) {
+    drug <- viewerDrawnDrug(drug)
     isTRUE(tryCatch(is.null(viewerProblem(isolate(drugs())[[drug]])), error = function(e) FALSE))
   }
 
@@ -3440,7 +3469,10 @@ app_server <- function(input, output, session) {
 
   observeEvent(input$openViewer, {
     profileCode({
-      drug <- skipTarget()$drug
+      # The dialog is the dose table's drug; the Visualizer draws what is
+      # plotted, a one-component product's component (Devin's review of PR
+      # #1041: Zosyn's dialog lost the button piperacillin's panel had)
+      drug <- viewerDrawnDrug(skipTarget()$drug)
       token <- as.character(input$openViewer)
       removeModal()
       launchViewer(drug, token)

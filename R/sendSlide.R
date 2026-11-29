@@ -327,7 +327,9 @@ writeWorkbook <- function(values, allResults, plotResults, drugs, file) {
                                                          values$physiologyEvents,
                                                          values$haemoglobin,
                                                          values$shunt,
-                                                         values$ieRatio))
+                                                         values$ieRatio,
+                                                         values$metabolism,
+                                                         values$respiratoryQuotient))
   covariates <- rbind(covariates, plotTimeSettings(values$maximum, timeUnit))
   outputComments("Writing covariates")
   openxlsx::addWorksheet(wb, "Covariates")

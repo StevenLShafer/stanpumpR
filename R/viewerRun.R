@@ -860,6 +860,10 @@ viewerPhysiologySteps <- function(events, start, body = NULL, end = Inf)
       step$endobronchial <- x[["endobronchial"]] == 1
       # The shunt fraction, percent (R/endobronchial.R)
       step$shunt <- round(100 * unname(x[["shunt"]]), 1)
+      # Metabolism (a multiple of normal) and the respiratory quotient
+      # (R/gasProperties.R; the fifth piece of the gas engine expansion)
+      step$metabolism <- unname(x[["metabolism"]])
+      step$respiratoryQuotient <- unname(x[["respiratoryQuotient"]])
     }
     step
   })
@@ -890,6 +894,12 @@ viewerPhysiology <- function(physiology = NULL, body = NULL)
     out$endobronchial <- isTRUE(body$endobronchial)
     # The shunt fraction, percent (R/endobronchial.R; Shafer, 2026-11-25)
     out$shunt <- round(100 * gasShunt(body), 1)
+    # Metabolism as the slider set it (the effect of temperature on oxygen
+    # consumption is the engine's, and is not repeated here) and the
+    # respiratory quotient
+    out$metabolism <- if (is.null(body$metabolism)) GAS_METABOLISM_DEFAULT else body$metabolism
+    out$respiratoryQuotient <- if (is.null(body$respiratoryQuotient)) GAS_RESPIRATORY_QUOTIENT else
+      body$respiratoryQuotient
   }
   out
 }
