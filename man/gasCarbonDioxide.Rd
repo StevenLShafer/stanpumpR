@@ -11,7 +11,8 @@ gasCarbonDioxide(sim)
 }
 \value{
 a data frame, one row per time: \code{PACO2}, the alveolar
-tension; \code{PETCO2}, the end-tidal; \code{PaCO2}, the arterial as a
+tension; \code{PETCO2}, the end-tidal, NA while the ventilation is 0;
+\code{PaCO2}, the arterial as a
 blood gas machine reads it at 37 C (alpha-stat); \code{PaCO2inVivo}, at
 the body's temperature (pH-stat); \code{PvCO2}, the mixed venous as read
 at 37 C; \code{pH} at 37 C and \code{pHinVivo}; all tensions in mmHg.

@@ -18,6 +18,8 @@ the state vector, named: alveolar, then the tissues
 }
 \description{
 Arterial \code{GAS_CO2_ARTERIAL_START} as read at 37 C, and every store in
-the steady state that goes with it.
+the steady state that goes with it; where that would take the
+end-capillary tension below \code{GAS_CO2_CAPILLARY_START_MIN} (a large
+shunt at a low cardiac output), that tension and an arterial above 40.
 }
 \keyword{internal}

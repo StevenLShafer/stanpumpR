@@ -1234,6 +1234,14 @@ advanceClosedFormGas <- function(
     gasCO2Start(body, if (is.null(cardiacOutput)) body$Q_cardiac else cardiacOutput, weight)
   else NULL
   co2Record <- if (is.null(co2)) NULL else matrix(co2, nrow = 1, dimnames = list(NULL, names(co2)))
+  # The lungs start with alveolar gas, not room air: the carbon dioxide is
+  # there in place of that much oxygen, so that the alveolar gases sum to the
+  # pressure there is (R/gasCarbonDioxide.R, THE START)
+  if (!is.null(co2))
+    state[["oxygen"]][2] <- max(0, state[["oxygen"]][2] - 100 * co2[[1]] / GAS_ALVEOLAR_TORR)
+  # The delivered minute ventilation at each recorded row, L/min: what says
+  # whether there is an end-tidal sample to read
+  mvRecord <- NA_real_
 
   times  <- 0
   # The body in force at each recorded row (physiology events)
@@ -1383,9 +1391,11 @@ advanceClosedFormGas <- function(
         # (gasCO2TemperatureFactor()); the arterial tension as read at 37 C
         # is then continuous across the step
         if (!is.null(co2)) {
-          co2[1] <- co2[[1]] * gasCO2TemperatureFactor(from) / gasCO2TemperatureFactor(body)
+          co2[1] <- gasCO2AcrossPressure(co2[[1]], from, body, weight) *
+            gasCO2TemperatureFactor(from) / gasCO2TemperatureFactor(body)
           co2Record <- rbind(co2Record, co2)
         }
+        mvRecord <- c(mvRecord, NA_real_)
       }
     }
     if (iv == length(changes)) break
@@ -1414,6 +1424,9 @@ advanceClosedFormGas <- function(
     # ramp jumped to the plot's step (CodeRabbit on PR #858: a row repeating
     # nitrous oxide at 2 minutes of a day's plot took the first half hour's
     # error from 0.43 to 4.5 per cent).
+    # (the rows recorded before this interval's settings were read, the
+    # first and a physiology step's, are at its ventilation)
+    mvRecord[is.na(mvRecord)] <- s$MV
     changed <- is.null(lastSettings) || !identical(s, lastSettings) ||
       bodyIndex != lastBody
     lastSettings <- s
@@ -1504,6 +1517,7 @@ advanceClosedFormGas <- function(
     bodyRow <- c(bodyRow, rep(bodyIndex, nSub))
     for (g in props$gas) record[[g]] <- rbind(record[[g]], stepStates[[g]])
     if (!is.null(co2)) co2Record <- rbind(co2Record, stepCO2)
+    mvRecord <- c(mvRecord, rep(s$MV, nSub))
   }
 
   timeLine <- times
@@ -1563,7 +1577,14 @@ advanceClosedFormGas <- function(
        deadSpace = deadSpace, bodySteps = bodySteps, bodyRow = bodyRow,
        cardiacOutput = cardiacOutput,
        # The carbon dioxide state at each time (gasCarbonDioxide() reads it)
-       carbonDioxide = co2Record)
+       carbonDioxide = co2Record,
+       # The delivered minute ventilation at each time, L/min (a step at the
+       # very end of the plot keeps the last interval's)
+       ventilation = {
+         if (anyNA(mvRecord)) mvRecord[is.na(mvRecord)] <-
+           if (all(is.na(mvRecord))) 0 else utils::tail(mvRecord[!is.na(mvRecord)], 1)
+         mvRecord
+       })
 }
 
 #' Summed MAC multiples of one state of every potent agent

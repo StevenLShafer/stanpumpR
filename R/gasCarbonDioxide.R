@@ -103,7 +103,19 @@
 # THE START.  The patient arrives with an arterial tension of
 # GAS_CO2_ARTERIAL_START (40 mmHg as read at 37 C) and every store in the
 # steady state that goes with it (gasCO2Start(); Claude's choice, nothing
-# being known of the patient before time 0).
+# being known of the patient before time 0), and with alveolar gas, not room
+# air, in the lungs: the engine starts the alveolar oxygen at the room air's
+# less the alveolar carbon dioxide (about 110 mmHg at sea level where it was
+# 149), so that the alveolar gases sum to the pressure there is (Devin's
+# review of PR 1047: they summed to 745 mmHg of 713).
+#
+# A STEP IN ALTITUDE.  Where the pressure falls, gas leaves the lungs at its
+# composition and the alveolar gas loses that share of its carbon dioxide;
+# the state is the gas with the arterial blood in equilibrium with it, which
+# loses none, so the tension falls by the gas's share of the capacitance
+# times the fall (gasCO2AcrossPressure(): a tenth at an ascent to 5000 m).
+# Where the pressure rises the gas drawn in holds none, and the tension
+# stays.
 #
 # NOT GASMAN'S.  GasMan carries no carbon dioxide.  A body in GasMan's mode
 # (body$volumesAsStated) and the semi-closed circuit keep the steady value,
@@ -149,6 +161,17 @@ GAS_CO2_ALVEOLAR_DEAD_SPACE <- 0.10
 #' The arterial PCO2 a run starts at, mmHg as read at 37 C
 #' @keywords internal
 GAS_CO2_ARTERIAL_START <- 40
+
+#' The least the end-capillary PCO2 may start at, mmHg as read at 37 C
+#'
+#' With a large shunt and a low cardiac output the mixed venous tension is so
+#' far above the arterial that an arterial 40 would need a negative alveolar
+#' tension (0.1 times the cardiac output with a 50\% shunt: -47 mmHg;
+#' Devin's review of PR 1047).  The run then starts with the end-capillary
+#' tension at this value and the arterial above 40 by what the shunt adds.
+#' Claude's choice of value: half of normal.
+#' @keywords internal
+GAS_CO2_CAPILLARY_START_MIN <- 20
 
 #' The Henderson-Hasselbalch constants and the bicarbonate setting
 #'
@@ -314,7 +337,9 @@ gasCO2System <- function(body, VA, Qco, weight = 70)
 #' The carbon dioxide state a run starts in
 #'
 #' Arterial \code{GAS_CO2_ARTERIAL_START} as read at 37 C, and every store in
-#' the steady state that goes with it.
+#' the steady state that goes with it; where that would take the
+#' end-capillary tension below \code{GAS_CO2_CAPILLARY_START_MIN} (a large
+#' shunt at a low cardiac output), that tension and an arterial above 40.
 #'
 #' @param body the gas body
 #' @param Qco cardiac output, L/min
@@ -329,11 +354,14 @@ gasCO2Start <- function(body, Qco, weight = 70)
   k <- gasCO2TemperatureFactor(body)
   f <- unname(shares[stores$tissue])
   fFat <- sum(shares[setdiff(names(shares), stores$tissue)])
-  arterial <- GAS_CO2_ARTERIAL_START
-  tissue <- arterial + stores$M / (GAS_CO2_BLOOD_SLOPE * f * Qco)
-  venous <- sum(f * tissue) + fFat * arterial
-  alveolar <- (arterial - s * venous) / ((1 - s) * k)
-  stats::setNames(c(alveolar, tissue), c("alveolar", stores$tissue))
+  # In the steady state each tissue is above the arterial by its production
+  # over its flow's capacity, so the mixed venous is above it by `above`, and
+  # the end-capillary below it by s / (1 - s) of that
+  excess <- stores$M / (GAS_CO2_BLOOD_SLOPE * f * Qco)
+  above <- sum(f * excess)
+  capillary <- max(GAS_CO2_ARTERIAL_START - s / (1 - s) * above, GAS_CO2_CAPILLARY_START_MIN)
+  arterial <- capillary + s / (1 - s) * above
+  stats::setNames(c(capillary / k, arterial + excess), c("alveolar", stores$tissue))
 }
 
 #' Carbon dioxide excreted by the lungs, mL/min STPD
@@ -355,7 +383,8 @@ gasPH <- function(paco2, bicarbonate = GAS_BICARBONATE_DEFAULT)
 #'
 #' @param sim \code{advanceClosedFormGas()}'s value, with \code{carbonDioxide}
 #' @returns a data frame, one row per time: \code{PACO2}, the alveolar
-#'   tension; \code{PETCO2}, the end-tidal; \code{PaCO2}, the arterial as a
+#'   tension; \code{PETCO2}, the end-tidal, NA while the ventilation is 0;
+#'   \code{PaCO2}, the arterial as a
 #'   blood gas machine reads it at 37 C (alpha-stat); \code{PaCO2inVivo}, at
 #'   the body's temperature (pH-stat); \code{PvCO2}, the mixed venous as read
 #'   at 37 C; \code{pH} at 37 C and \code{pHinVivo}; all tensions in mmHg.
@@ -378,11 +407,30 @@ gasCarbonDioxide <- function(sim)
     arterial <- sum(sys$arterial * y[i, ])
     bicarbonate <- if (is.null(body$bicarbonate)) GAS_BICARBONATE_DEFAULT else body$bicarbonate
     pH <- gasPH(arterial, bicarbonate)
+    # No breath, no end-tidal sample (Devin's review of PR 1047)
+    breathing <- is.null(sim$ventilation) || isTRUE(sim$ventilation[[i]] > 0)
     data.frame(PACO2 = y[i, 1],
-               PETCO2 = (1 - GAS_CO2_ALVEOLAR_DEAD_SPACE) * y[i, 1],
+               PETCO2 = if (breathing) (1 - GAS_CO2_ALVEOLAR_DEAD_SPACE) * y[i, 1] else NA_real_,
                PaCO2 = arterial, PaCO2inVivo = arterial / k,
                PvCO2 = sum(sys$venous * y[i, ]),
                pH = pH, pHinVivo = pH + GAS_PH_TEMPERATURE_SLOPE * (37 - temperature))
   }))
   cbind(Time = sim$timeLine, out)
+}
+
+#' The alveolar carbon dioxide across a step in the lungs' dry gas pressure
+#'
+#' @param alveolar the alveolar tension before the step, mmHg
+#' @param from,to the bodies before and after
+#' @param weight the patient's weight, kg
+#' @returns the tension after: lower where the pressure fell, by the gas
+#'   phase's share of the lungs' capacitance times the fall
+#' @keywords internal
+gasCO2AcrossPressure <- function(alveolar, from, to, weight = 70)
+{
+  a1 <- gasPressureRatio(from) * gasHumidityRatio(from)
+  a2 <- gasPressureRatio(to) * gasHumidityRatio(to)
+  if (!(a2 < a1)) return(alveolar)
+  gasShare <- gasCO2GasCapacity(to) * to$V_alveolar / gasCO2Stores(to, weight)$CL
+  alveolar * (1 - gasShare * (1 - a2 / a1))
 }

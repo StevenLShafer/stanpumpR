@@ -287,3 +287,80 @@ test_that("a washout given rows at other times gives its carbon dioxide the same
                          logical(1))))
   expect_true(all(is.finite(gasRecoveryTime(moreS, "sevoflurane", 0.18))))
 })
+
+# ---- From Devin's review of PR 1047 -----------------------------------------
+
+test_that("the start never needs a negative alveolar tension", {
+  # A tenth of the cardiac output with an endobronchial tube's 50% shunt: an
+  # arterial 40 would need an alveolar -47 mmHg
+  body <- gasBodyEndobronchial(gasBodyPhysiology(getGasBody(70), 0.1), TRUE, NULL)
+  start <- gasCO2Start(body, body$Q_cardiac, 70)
+  expect_equal(start[["alveolar"]], GAS_CO2_CAPILLARY_START_MIN)
+  expect_true(all(start > 0))
+  sys <- gasCO2System(body, 4, body$Q_cardiac, 70)
+  expect_gt(sum(sys$arterial * start), 40)
+  # The tissues are still in step with that arterial tension
+  expect_equal(as.vector(sys$A %*% start + sys$b)[-1], rep(0, length(start) - 1),
+               tolerance = 1e-10)
+  # and the run's first step excretes, it does not take up
+  d <- co2Table()
+  sim <- co2Run(d, maximum = 5, physiology = c(cardiac = 0.1), endobronchial = TRUE)
+  expect_true(all(sim$carbonDioxide >= 0))
+  expect_gte(gasCarbonDioxide(sim)$PaCO2[1], 40)
+  # Where 40 can be had, it is: the ordinary patient, and the tube at a
+  # normal cardiac output
+  usual <- getGasBody(70); usual$shunt <- 0.1
+  expect_equal(sum(gasCO2System(usual, 4, 5, 70)$arterial * gasCO2Start(usual, 5, 70)), 40)
+  tube <- gasBodyEndobronchial(getGasBody(70), TRUE, NULL)
+  expect_equal(sum(gasCO2System(tube, 4, 5, 70)$arterial * gasCO2Start(tube, 5, 70)), 40)
+})
+
+test_that("the lungs start with alveolar gas, summing to the pressure there is", {
+  sim <- co2Run(maximum = 5)
+  # Oxygen and nitrogen as partial pressures, with the carbon dioxide: the
+  # 99% of the dry pressure that room air's oxygen and nitrogen make up
+  total <- unname(sim$state$oxygen[1, 2] + sim$state$nitrogen[1, 2]) / 100 * GAS_ALVEOLAR_TORR +
+    unname(sim$carbonDioxide[1, 1])
+  expect_equal(total, (AIR_FRACTION_O2 + AIR_FRACTION_N2) * GAS_ALVEOLAR_TORR, tolerance = 1e-12)
+  # An alveolar oxygen of about 110 mmHg, not the inspired 149
+  expect_equal(sim$state$oxygen[1, 2] / 100 * GAS_ALVEOLAR_TORR, 110.2, tolerance = 1e-3)
+  # The circuit holds room air; GasMan's mode starts as it did
+  expect_equal(sim$state$oxygen[1, 1], 100 * AIR_FRACTION_O2)
+  asStated <- co2Run(maximum = 5, volumeConversion = FALSE)
+  expect_equal(asStated$state$oxygen[1, 2], 100 * AIR_FRACTION_O2)
+})
+
+test_that("an ascent takes the gas's share of the alveolar carbon dioxide, a descent none", {
+  low <- getGasBody(70)
+  high <- low; high$altitude <- 5000
+  stores <- gasCO2Stores(high, 70)
+  share <- gasCO2GasCapacity(high) * high$V_alveolar / stores$CL
+  fall <- (gasPressureRatio(high) * gasHumidityRatio(high)) /
+    (gasPressureRatio(low) * gasHumidityRatio(low))
+  expect_equal(gasCO2AcrossPressure(30, low, high, 70), 30 * (1 - share * (1 - fall)))
+  expect_lt(gasCO2AcrossPressure(30, low, high, 70), 30)
+  expect_gt(gasCO2AcrossPressure(30, low, high, 70), 30 * fall)
+  expect_equal(gasCO2AcrossPressure(30, high, low, 70), 30)
+  expect_equal(gasCO2AcrossPressure(30, low, low, 70), 30)
+  # In a run: the alveolar tension steps down at the ascent
+  events <- physiologyEventsFrom(eventTableRows(
+    Time = 30, Event = "Physiology", Settings = physiologyEventEncode(c(altitude = 5000))))
+  sim <- co2Run(maximum = 40, physiologyEvents = events)
+  at <- which(sim$timeLine == 30)
+  expect_length(at, 2)
+  expect_lt(sim$carbonDioxide[at[2], 1], sim$carbonDioxide[at[1], 1])
+  expect_equal(sim$carbonDioxide[at[2], -1], sim$carbonDioxide[at[1], -1])
+})
+
+test_that("there is no end-tidal sample without a breath", {
+  apnoea <- rbind(co2Table(flow = 6), data.frame(Drug = "ventilation", Time = 30, Dose = 0))
+  sim <- co2Run(apnoea, maximum = 40)
+  expect_equal(length(sim$ventilation), length(sim$timeLine))
+  cd <- gasCarbonDioxide(sim)
+  expect_false(anyNA(cd$PETCO2[cd$Time < 30]))
+  expect_true(all(is.na(cd$PETCO2[cd$Time > 30])))
+  expect_false(anyNA(cd$PACO2))
+  expect_false(anyNA(cd$PaCO2))
+  # The delivered ventilation: the set 6 L/min plus a third of the fresh gas
+  expect_equal(sim$ventilation[2], 6 + 6 * gasFreshGasExpansion(sim$body) / 3)
+})
