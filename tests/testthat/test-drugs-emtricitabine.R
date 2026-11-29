@@ -55,9 +55,19 @@ test_that("switch on: the volumes are anchored at Valade's cohort", {
   # and Cockcroft-Gault reads the pharmacokinetic weight
   pkW <- pkSizeFactors(69, 161.6, 35, "female")$pkWeight
   expect_equal(set$cl1 * 60, labelLine(cg(pkW, 35, TRUE, 0.8)))
-  # a man of the same size is scaled by the fat-free mass
-  man <- emtricitabine(69, 161.6, 35, "male")$PK$default
-  expect_gt(man$v1, 100)
+  # a man of 80 kg, 180 cm, 50 years is scaled by his fat-free mass against
+  # the cohort's woman (Al-Sallami, computed here, not by the package)
+  man <- emtricitabine(80, 180, 50, "male")$PK$default
+  ffmMan <- (0.88 + 0.12 / (1 + (50 / 13.4)^(-12.7))) * 9270 * 80 /
+    (6680 + 216 * 80 / 1.8^2)
+  ffmRef <- (0.88 + 0.12 / (1 + (35 / 13.4)^(-12.7))) * 9270 * 70 /
+    (6680 + 216 * 70 / 1.7^2)
+  cohort <- cohortFactorsIndependent(list(weight = 69, height = 161.6, age = 35,
+                                          men = 0, women = 179))
+  vol <- ffmMan / ffmRef / cohort$volume
+  expect_equal(man$v1, 100 * vol, tolerance = 1e-10)
+  expect_equal(man$v2, 76.1 * vol, tolerance = 1e-10)
+  expect_equal(man$cl2 * 60, 5.89 * vol^0.75, tolerance = 1e-10)
 })
 
 test_that("pregnancy multiplies the blank-creatinine clearance by 1.5", {

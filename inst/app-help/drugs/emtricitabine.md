@@ -38,7 +38,7 @@ The label reports an AUC over 24 hours of 10.0 mcg·h/mL at steady state in 20 a
 
 ### Dose
 
-The adult dose is one 200 mg capsule, or 240 mg of the oral solution, once daily. The solution's bioavailability is about 80% of the capsule's, which is why its dose is larger. The model is the capsule's, so enter a dose of solution as the capsule dose it equals (240 mg of solution as 192 mg). In renal impairment the label lengthens the interval: every 48 hours at a creatinine clearance of 30 to 49 mL/min, 72 hours at 15 to 29, and 96 hours below 15 or on dialysis.
+The adult dose is one 200 mg capsule, or 240 mg of the oral solution, once daily. The solution's bioavailability is about 80% of the capsule's, which is why its dose is larger. The model is the capsule's, so enter a dose of solution as the capsule dose it equals (240 mg of solution as 192 mg). In renal impairment the label lengthens the capsule's interval: 200 mg every 48 hours at a creatinine clearance of 30 to 49 mL/min, every 72 hours at 15 to 29, and every 96 hours below 15 or on dialysis. The oral solution is still given daily, at a smaller dose: 120 mg, 80 mg and 60 mg.
 
 ### A curve assumes every dose was taken
 
