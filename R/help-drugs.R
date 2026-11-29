@@ -425,7 +425,9 @@ helpProductPageHTML <- function(drug, row, drugDefaults) {
   amounts <- combinationAmounts(drug)
   componentItems <- vapply(names(amounts), function(d) {
     conc <- drugDefaults$Concentration.Units[drugDefaults$Drug == d]
-    carried <- if (byMass)
+    carried <- if (byMass && !is.null(spec$shareUnit))
+      paste0(esc(helpFormatNumber(signif(amounts[[d]], 3))), " ", esc(spec$shareUnit))
+    else if (byMass)
       paste0(esc(helpFormatNumber(signif(100 * amounts[[d]], 3))), "% of each dose by weight")
     else
       paste0(esc(helpFormatNumber(amounts[[d]])), " mg a ", esc(spec$unit))
@@ -435,7 +437,8 @@ helpProductPageHTML <- function(drug, row, drugDefaults) {
   drawnAs <- if (length(componentItems) == 1)
     "A combination product, drawn as its one active component" else
     sprintf("A combination product, drawn as its %d components", length(componentItems))
-  enteredIn <- if (byMass) "the combined weight of its ingredients, as its label doses it," else
+  enteredIn <- if (!is.null(spec$dosedIn)) paste0(spec$dosedIn, ", as its label doses it,") else
+    if (byMass) "the combined weight of its ingredients, as its label doses it," else
     paste0(spec$unit, "s")
   glance <- data.frame(
     Property = c("Given as", "Units offered in the dose table", "Default unit", "Category"),

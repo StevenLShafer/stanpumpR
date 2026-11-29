@@ -15,8 +15,11 @@ by the combined weight of its ingredients (Zerbaxa: "1.5 g" is 1 g
 ceftolozane and 0.5 g tazobactam) has \code{shares}, the fraction of the
 product's weight that is each drawn component; it is dosed in the
 ordinary mass units (g, mg/kg, g/hr, and their schedules), each of which
-its component receives unchanged with the dose times its share.  Either
-is named by the component's library name.
+its component receives unchanged with the dose times its share.  A
+product with shares may name its own \code{doseUnits} (Kcentra: IU/kg and IU of
+factor IX), with \code{dosedIn} and \code{shareUnit} for its messages and help page;
+its shares are then IU of each component per IU of the dosing factor.
+Either kind is named by the component's library name.
 }
 \details{
 A product with one drawn component (Zerbaxa) is still a product here: its

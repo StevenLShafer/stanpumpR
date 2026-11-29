@@ -49,8 +49,11 @@
 #' ceftolozane and 0.5 g tazobactam) has `shares`, the fraction of the
 #' product's weight that is each drawn component; it is dosed in the
 #' ordinary mass units (g, mg/kg, g/hr, and their schedules), each of which
-#' its component receives unchanged with the dose times its share.  Either
-#' is named by the component's library name.
+#' its component receives unchanged with the dose times its share.  A
+#' product with shares may name its own `doseUnits` (Kcentra: IU/kg and IU of
+#' factor IX), with `dosedIn` and `shareUnit` for its messages and help page;
+#' its shares are then IU of each component per IU of the dosing factor.
+#' Either kind is named by the component's library name.
 #'
 #' A product with one drawn component (Zerbaxa) is still a product here: its
 #' beta-lactamase inhibitor is not drawn (docs/library-expansion/README.md,
@@ -99,6 +102,20 @@ COMBINATION_PRODUCTS <- list(
     # was added on Shafer's decision of 2026-11-28 so that RECARBRIO is
     # entered as ordered.
     shares = c(imipenem = 0.4)
+  ),
+  Kcentra = list(
+    # Kcentra (four-factor prothrombin complex concentrate, BLA 125421) is
+    # dosed in units of factor IX (label section 2, "units/kg of Factor IX");
+    # each factor receives its own IU per IU of factor IX, Table 1 of
+    # Ostermann 2007, the composition of three batches in IU/mL (Steven L.
+    # Shafer, 2026-11-29: "Ostermann Table 1"), R/prothrombinComplex.R.
+    # Proteins C and S are not drawn (Shafer, 2026-11-29).  The same numbers
+    # are PCC_COMPOSITION (R/prothrombinComplex.R, which loads after this
+    # file; test-drugs-kcentra.R holds the two together).
+    shares = c(factorII = 31.0, factorVII = 16.2, factorIX = 28.9, factorX = 40.5) / 28.9,
+    doseUnits = c("IU/kg", "IU", "IU/kg/hr", "IU/hr"),
+    dosedIn = "units of factor IX (IU/kg, IU, IU/kg/hr, IU/hr)",
+    shareUnit = "IU per IU of factor IX"
   )
 )
 
@@ -129,6 +146,16 @@ combinationMassUnits <- function()
 {
   c(bolusUnits, infusionUnits,
     as.vector(outer(bolusUnits, names(SCHEDULE_INTERVALS), paste)))
+}
+
+#' The units a product with shares is dosed in
+#' @param product a product's name, one with `shares`
+#' @returns its own `doseUnits`, or the mass units and their schedules
+#' @keywords internal
+combinationByMassUnits <- function(product)
+{
+  own <- COMBINATION_PRODUCTS[[product]]$doseUnits
+  if (is.null(own)) combinationMassUnits() else own
 }
 
 #' Is this a combination product drawn as its components?
@@ -213,7 +240,8 @@ combinationProductOf <- function(drug, doseTable)
 combinationUnitOk <- function(product, units)
 {
   if (combinationByMass(product))
-    return(as.character(units) %in% combinationMassUnits())
+    return(as.character(units) %in%
+             combinationByMassUnits(product))
   startsWith(as.character(units), paste0(COMBINATION_PRODUCTS[[product]]$unit, " "))
 }
 
@@ -223,7 +251,9 @@ combinationUnitOk <- function(product, units)
 #' @keywords internal
 combinationDosedIn <- function(product)
 {
-  if (combinationByMass(product)) "units of mass (g, mg/kg, g/hr)" else
+  if (combinationByMass(product))
+    (if (is.null(COMBINATION_PRODUCTS[[product]]$dosedIn)) "units of mass (g, mg/kg, g/hr)" else
+       COMBINATION_PRODUCTS[[product]]$dosedIn) else
     paste0(COMBINATION_PRODUCTS[[product]]$unit, "s")
 }
 

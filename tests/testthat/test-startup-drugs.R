@@ -19,6 +19,7 @@ test_that("every drug that can be dosed has a category the menu knows", {
                   # the components of a combination product, given only in it
                   # (R/combination-products.R)
                   "artemether", "dihydroartemisinin", "lumefantrine", "ceftolozane", "ceftazidime", "piperacillin",
+                  "factorII", "factorVII", "factorIX", "factorX",
                   "air", "oxygen", "ventilation")
   # and the candidate models of a drug whose model the program chooses
   # (R/modelSelection.R), offered only through their drug's name

@@ -237,6 +237,21 @@ patientFieldTooltip <- function(arg, drugDefaults = getDrugDefaultsGlobal()) {
       "any concentrate. The factor IX curve is this activity plus the",
       "activity infused, so a perioperative target can be read on it."
     ),
+    factorIIBaseline = paste(
+      "The patient's own factor II activity, in IU/dL (% of normal), before",
+      "any concentrate; low in a patient taking warfarin. The factor II curve",
+      "is this activity plus the activity infused."
+    ),
+    factorVIIBaseline = paste(
+      "The patient's own factor VII activity, in IU/dL (% of normal), before",
+      "any concentrate; low in a patient taking warfarin. The factor VII curve",
+      "is this activity plus the activity infused."
+    ),
+    factorXBaseline = paste(
+      "The patient's own factor X activity, in IU/dL (% of normal), before",
+      "any concentrate; low in a patient taking warfarin. The factor X curve",
+      "is this activity plus the activity infused."
+    ),
     fibrinogenBaseline = paste(
       "The patient's own plasma fibrinogen (Clauss), in mg/dL, before any",
       "concentrate. The fibrinogen curve is this level plus the fibrinogen",
