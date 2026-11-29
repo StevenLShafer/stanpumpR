@@ -27,6 +27,10 @@ So a patient like those in the label may have about half the exposure this curve
 
 Primaquine phosphate tablets contain 26.3 mg of the phosphate, equal to 15 mg of primaquine base. The label, like the paper, doses in base, so a dose is entered in mg of base. The label's regimen for the radical cure of vivax malaria is 15 mg of base daily for 14 days, given with chloroquine. The WHO's single low dose to block transmission of falciparum malaria is 0.25 mg/kg.
 
+### A curve assumes every dose was taken
+
+The model comes from one dose given under direct observation. The radical cure is 14 daily doses taken at home, and patients miss doses: see [A curve assumes the drug was taken](help:cautions). A patient at home may take less than the curve shows.
+
 ### What is not plotted
 
 Primaquine's antimalarial activity, and its haemolysis in G6PD deficiency, are attributed to metabolites. The quinone-imine and orthoquinone are proposed, but neither has been measured in plasma. The paper also modelled carboxy-primaquine, the main circulating metabolite, which is not expected to be active, and the carbamoyl glucuronide. Neither is drawn. There is no therapeutic range for the parent drug, so no band is drawn.

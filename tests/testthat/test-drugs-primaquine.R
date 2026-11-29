@@ -35,7 +35,7 @@ test_that("half-life against the paper's post hoc median (7.42 h)", {
   expect_equal(round(log(2) * set$v1 / set$cl1 / 60, 2), 7.34)
 })
 
-test_that("one dose through the engine: the Erlang-chain peak and the area", {
+test_that("one dose through the engine: the Erlang-chain peak and the simulated area", {
   ev <- data.frame(Time = numeric(0), Event = character(0), Fill = character(0))
   dose <- 0.5 * 62.5          # mg base, the paper's largest dose group
   w <- withOutputTimes(seq(0, 600, by = 0.5), simulateDrugsWithCovariates(
@@ -52,8 +52,14 @@ test_that("one dose through the engine: the Erlang-chain peak and the area", {
   got <- approx(w$Time / 60, w$Plasma, h)$y
   expect_lt(max(abs(got - ref)), 1e-4 * max(ref))
   expect_equal(round(h[which.max(ref)], 2), 1.19)
-  # The area to infinity is dose / CL: Table 3's AUC24 of 130 is a misprint.
-  expect_equal(dose / 15.4 * 1000, 2029, tolerance = 1e-3)
+  # The simulated area to infinity is dose / CL (Table 3's AUC24 of 130 is a
+  # misprint): the trapezoid to 72 h plus the tail C(72 h) / ke.
+  cl <- primaquine(62.5, 170, 35, "male", adjustToFFM = FALSE)$PK$default$cl1 * 60   # L/h
+  hh <- w$Time / 60
+  auc <- sum(diff(hh) * (head(w$Plasma, -1) + tail(w$Plasma, -1)) / 2) +
+    tail(w$Plasma, 1) / ke
+  expect_equal(auc, dose / cl * 1000, tolerance = 1e-3)
+  expect_equal(round(dose / cl * 1000), 2029)
 })
 
 test_that("the label's dose basis is base, with no conversion", {
