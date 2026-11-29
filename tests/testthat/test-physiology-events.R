@@ -330,8 +330,19 @@ test_that("a temperature step carries the agent in each tissue across, and MAC s
   # thousand: a litre of fresh gas warms to 32 C, not 37, so it is 1.6% less
   # gas in the lungs, and the oxygen consumed is as much less a volume
   # (gasFreshGasExpansion(), gasStpdFactor())
-  expect_equal(after[2], before[2])
-  expect_equal(after[1], before[1], tolerance = 3e-3)
+  # Since the water vapour follows body temperature (Buck 1981) the alveoli
+  # no longer keep their partial pressure exactly: at 32 C the vapour takes
+  # 11 Torr less, the dry gases 1.6% more of the pressure, and the lungs draw
+  # that much gas from the circuit at the inspired composition
+  # (gasStateAcrossPressure()), here raising the alveolar sevoflurane by 1%
+  expect_gt(after[2], before[2])
+  expect_equal(after[2], before[2], tolerance = 1.5e-2)
+  expect_lte(after[2] - before[2],
+             (gasHumidityRatio(b1) - gasHumidityRatio(b0)) * max(before[1], after[1]) * 1.001)
+  # and since the fifth piece by one part in a hundred: the cooled body
+  # consumes 29% less oxygen (a Q10 of 2.0, gasMetabolicFactor()), so less
+  # make-up gas is drawn from the circuit
+  expect_equal(after[1], before[1], tolerance = 1.5e-2)
   expect_true(all(after[3:6] < before[3:6]))
   # MAC is lower at 32 C, so the summed MAC steps up at the same alveolar
   mac <- st$results[st$results$Drug == "MAC", ]

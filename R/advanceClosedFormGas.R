@@ -1293,7 +1293,7 @@ advanceClosedFormGas <- function(
     # ambient volume, and the carbon dioxide 1/r the share of the exhaled
     # gas (R/altitude.R).
     VO2  <- if (consuming) gasOxygenUptake(body) / gasLungPressureRatio(body) else 0
-    VCO2 <- GAS_RESPIRATORY_QUOTIENT * VO2
+    VCO2 <- gasRespiratoryQuotient(body) * VO2
     u <- u + VO2 - VCO2
     buildProp(u, u, if (s$MV > 0) min(VCO2 / s$MV, GAS_MAX_EXHALED_CO2) else 0,
               dt = dt)
@@ -1674,9 +1674,12 @@ gasStateAcrossPressure <- function(state, from, to, circuit = "ideal", inspired 
 {
   r1 <- gasPressureRatio(from)
   r2 <- gasPressureRatio(to)
-  if (isTRUE(all.equal(r1, r2, tolerance = 1e-12))) return(state)
+  # The dry gas pressure in the lungs: it steps with the altitude and, since
+  # the water vapour follows body temperature (gasWaterVapourPressure()),
+  # with the temperature too, by 1.6% from 37 to 32 C
   a1 <- r1 * gasHumidityRatio(from)
   a2 <- r2 * gasHumidityRatio(to)
+  if (isTRUE(all.equal(a1, a2, tolerance = 1e-12))) return(state)
   # The semi-closed circuit never steps the altitude: advanceClosedFormGas()
   # refuses it (Steven Shafer, 2026-11-26; ChatGPT's round-2 gas audit,
   # B-02).  Scaling its stored gas up at a rise in pressure, as this did,
@@ -1720,6 +1723,10 @@ gasNotGasMansBody <- function(body)
     out <- c(out, "the cardiac-output slider")
   if (!is.null(body$haemoglobin) && body$haemoglobin != ARTERIAL_OXYGEN_HAEMOGLOBIN)
     out <- c(out, "haemoglobin")
+  if (!is.null(body$metabolism) && body$metabolism != GAS_METABOLISM_DEFAULT)
+    out <- c(out, "the metabolism slider")
+  if (!is.null(body$respiratoryQuotient) && body$respiratoryQuotient != GAS_RESPIRATORY_QUOTIENT)
+    out <- c(out, "a respiratory quotient")
   if (!is.null(body$composition) &&
       !isTRUE(all.equal(unname(body$composition), c(1, 1))))
     out <- c(out, "body composition (GasMan scales linearly with weight)")
@@ -1764,6 +1771,10 @@ gasBodySteps <- function(weight, events, base = getGasBody(weight),
     body <- gasBodyEndobronchial(body, tube, shunt)
     if (x[["haemoglobin"]] != ARTERIAL_OXYGEN_HAEMOGLOBIN)
       body$haemoglobin <- unname(x[["haemoglobin"]])
+    if (x[["metabolism"]] != GAS_METABOLISM_DEFAULT)
+      body$metabolism <- unname(x[["metabolism"]])
+    if (x[["respiratoryQuotient"]] != GAS_RESPIRATORY_QUOTIENT)
+      body$respiratoryQuotient <- unname(x[["respiratoryQuotient"]])
     body
   })
   time <- c(0, events$Time)
@@ -1832,6 +1843,11 @@ gasBodySteps <- function(weight, events, base = getGasBody(weight),
 #'   the delivered ventilation is the ventilation row plus I / (I + E) of the
 #'   fresh gas flow.  No fresh gas is added with the semi-closed circuit or
 #'   \code{volumeConversion = FALSE}, as in GasMan.
+#' @param metabolism oxygen consumption as a multiple of normal, 0.5 to 2
+#'   (\code{checkMetabolism()}); NULL for normal.  Body temperature acts on it
+#'   too, a Q10 of 2 (\code{gasMetabolicFactor()}).  Not in GasMan's mode.
+#' @param respiratoryQuotient carbon dioxide produced per oxygen consumed, 0.7
+#'   to 1.0; NULL for 0.8
 #' @param adjustToFFM FALSE for GasMan's linear scaling whatever is given
 #'   (the Patient Profile's fat-free-mass switch)
 #' @param uptakeEffect,circuit,deadSpace,oxygenUptake passed to
@@ -1852,7 +1868,8 @@ simulateGases <- function(doseTable, weight = 70, age = 50, maximum = 60,
                           physiologyEvents = NULL, haemoglobin = NULL,
                           shunt = NULL, height = NULL, sex = NULL,
                           adjustToFFM = TRUE, volumeConversion = TRUE,
-                          ieRatio = NULL)
+                          ieRatio = NULL, metabolism = NULL,
+                          respiratoryQuotient = NULL)
 {
   circuit <- match.arg(circuit)
   if (is.null(doseTable) || nrow(doseTable) == 0) return(NULL)
@@ -1888,6 +1905,12 @@ simulateGases <- function(doseTable, weight = 70, age = 50, maximum = 60,
   # itself does not read it
   haemoglobin <- checkHaemoglobin(haemoglobin)
   if (haemoglobin != ARTERIAL_OXYGEN_HAEMOGLOBIN) body$haemoglobin <- haemoglobin
+  # Metabolism and the respiratory quotient (R/gasProperties.R): oxygen
+  # consumption and carbon dioxide production
+  metabolism <- checkMetabolism(metabolism)
+  if (metabolism != GAS_METABOLISM_DEFAULT) body$metabolism <- metabolism
+  respiratoryQuotient <- checkRespiratoryQuotient(respiratoryQuotient)
+  if (respiratoryQuotient != GAS_RESPIRATORY_QUOTIENT) body$respiratoryQuotient <- respiratoryQuotient
   # With physiology events, normal physiology from 0 and each event's from
   # its time; the other physiology arguments are not used
   # (R/physiologyEvents.R)

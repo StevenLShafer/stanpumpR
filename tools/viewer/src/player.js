@@ -211,6 +211,11 @@ function physiologyLine(ph) {
         items.push(['Intubation', (ph.endobronchial ? 'endobronchial' : 'tracheal') +
             (off ? `, shunt ${ph.shunt}%` : ''), ph.endobronchial || off]);
     }
+    // Metabolism and the respiratory quotient, said only away from normal
+    // (×1 and 0.8), so that a run at normal has the line it had (2026-11-28)
+    if (ph.metabolism != null && Math.abs(ph.metabolism - 1) >= 1e-9) mult('Metabolism', ph.metabolism);
+    if (ph.respiratoryQuotient != null && Math.abs(ph.respiratoryQuotient - 0.8) >= 1e-9)
+        items.push(['RQ', String(ph.respiratoryQuotient), true]);
     return items.map(([k, v, off]) => `<span class="${off ? 'off' : ''}">${escapeHtml(k)} ${escapeHtml(v)}</span>`).join(' · ');
 }
 
@@ -222,7 +227,10 @@ function physiologyOff(ph) {
     return ['liver', 'renal', 'cardiac', 'gi'].some(k => ph[k] != null && Math.abs(ph[k] - 1) >= 1e-9) ||
         (ph.temperature != null && ph.temperature !== 37) || ph.altitude > 0 || ph.endobronchial === true ||
         // a shunt away from the 10% under anesthesia (2026-11-28)
-        (ph.endobronchial === false && ph.shunt != null && ph.shunt !== 10);
+        (ph.endobronchial === false && ph.shunt != null && ph.shunt !== 10) ||
+        // metabolism or the respiratory quotient away from normal (2026-11-28)
+        (ph.metabolism != null && Math.abs(ph.metabolism - 1) >= 1e-9) ||
+        (ph.respiratoryQuotient != null && Math.abs(ph.respiratoryQuotient - 0.8) >= 1e-9);
 }
 
 // The drug's liquid colour, from the run.

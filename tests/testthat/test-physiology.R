@@ -454,8 +454,15 @@ test_that("the panel note counts the inhaled agents only when cardiac output mov
   liver <- txt(c(liver = 0.5))
   # altitude and endobronchial intubation too (Carbon's second repository
   # audit, A2-F24)
-  expect_match(liver, "respond to cardiac output, body temperature, altitude and endobronchial intubation only",
+  expect_match(liver, "respond only to cardiac output, body temperature and their own settings: altitude, endobronchial intubation, shunt, haemoglobin, metabolism and the respiratory quotient.",
                fixed = TRUE)
+  # One of those settings moved: the agents are changed, and the note says so
+  # (Devin's review of PR 1039)
+  moved <- as.character(physiologyNote(c(liver = 0.5), drugs, gasSettings = TRUE))
+  expect_match(moved, "propofol, sevoflurane", fixed = TRUE)
+  expect_false(grepl("respond only to", moved))
+  expect_match(as.character(physiologyNote(NULL, "sevoflurane", gasSettings = TRUE)),
+               "Changed: </strong>\\s*sevoflurane")
   expect_false(grepl("no physiology data yet): </strong>sevoflurane", liver, fixed = TRUE))
 })
 
@@ -465,10 +472,11 @@ test_that("simulateGases() keeps its positional arguments: physiology comes last
   args <- names(formals(simulateGases))
   expect_identical(args[1:9], c("doseTable", "weight", "age", "maximum", "cardiacOutput",
                                 "uptakeEffect", "circuit", "deadSpace", "oxygenUptake"))
-  expect_identical(utils::tail(args, 12),
+  expect_identical(utils::tail(args, 14),
                    c("physiology", "temperature", "altitude", "endobronchial",
                      "physiologyEvents", "haemoglobin", "shunt", "height", "sex",
-                     "adjustToFFM", "volumeConversion", "ieRatio"))
+                     "adjustToFFM", "volumeConversion", "ieRatio", "metabolism",
+                     "respiratoryQuotient"))
   # The old positional call that turns the uptake coupling off still does.
   expect_equal(simulateGases(SEVO_RUN, 70, 50, 30, NULL, FALSE)$results,
                simulateGases(SEVO_RUN, 70, 50, 30, uptakeEffect = FALSE)$results)
@@ -534,8 +542,13 @@ test_that("the email workbook records the physiology sliders", {
   # The factors, the body temperature, the altitude (R/altitude.R) and
   # endobronchial intubation with its shunt fraction (R/endobronchial.R)
   # and the haemoglobin (R/arterialOxygen.R), and the I:E ratio
-  # (R/gasProperties.R)
-  expect_equal(nrow(rows), length(PHYSIOLOGY_FACTORS) + 6)
+  # (R/gasProperties.R), and the metabolism and the respiratory quotient
+  expect_equal(nrow(rows), length(PHYSIOLOGY_FACTORS) + 8)
+  expect_equal(rows$Value[grepl("Metabolism", rows$Covariate)], "1")
+  expect_equal(rows$Value[grepl("Respiratory quotient", rows$Covariate)], "0.8")
+  off <- physiologyCovariateRows(NULL, metabolism = 1.5, respiratoryQuotient = 0.9)
+  expect_equal(off$Value[grepl("Metabolism", off$Covariate)], "1.5")
+  expect_equal(off$Value[grepl("Respiratory quotient", off$Covariate)], "0.9")
   expect_equal(rows$Value[grepl("I:E ratio", rows$Covariate)], "1:2")
   expect_equal(rows$Value[grepl("Haemoglobin", rows$Covariate)], "15")
   # The shunt under anesthesia without the tube, 50% with it (2026-11-28)
@@ -549,7 +562,7 @@ test_that("the email workbook records the physiology sliders", {
   expect_equal(rows$Value[rows$Covariate == "Liver function (multiple of normal)"], "normal")
   n <- length(PHYSIOLOGY_FACTORS)
   expect_true(all(physiologyCovariateRows(NULL)$Value[seq_len(n)] == "normal"))
-  expect_true(all(utils::head(physiologyCovariateRows("x", "y", "z")$Value, -4) == "unreadable"))
+  expect_true(all(utils::head(physiologyCovariateRows("x", "y", "z")$Value, -6) == "unreadable"))
 })
 
 # ---- Body temperature (Shafer, 2026-11-16) ----------------------------------
