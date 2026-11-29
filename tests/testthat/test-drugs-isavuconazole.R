@@ -108,3 +108,17 @@ test_that("isavuconazole offers both bases, names the prodrug, and no intravenou
   expect_equal(dd$Upper[dd$Drug == "isavuconazole"], 0)
   expect_equal(dd$Category[dd$Drug == "isavuconazole"], "Other")
 })
+
+test_that("the Race field: any Asian category takes Desai's Asian clearance, 1.51 L/h", {
+  for (race in RACE_VALUES) {
+    set <- isavuconazole(90, 160, 70, "female", adjustToFFM = FALSE, race = race)$PK$default
+    expected <- if (race %in% RACE_ASIAN) 1.51 else 2.36
+    expect_equal(set$cl1 * 60, expected, info = race)
+    expect_equal(set$v1, 49.1, info = race)
+  }
+  # through getDrugPK(), which passes the field because the model names it
+  expect_equal(getDrugPK("isavuconazole", 70, 170, 35, "male", race = "asianJapanese")$PK$default$cl1 /
+                 getDrugPK("isavuconazole", 70, 170, 35, "male")$PK$default$cl1, 1.51 / 2.36)
+  expect_match(isavuconazole(70, 170, 35, "male", race = "asianSouth")$reference,
+               "1.51 L/h (the source's Asian patients)", fixed = TRUE)
+})

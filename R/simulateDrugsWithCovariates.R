@@ -72,6 +72,12 @@
 #' @param infection the patient's infection, one of \code{INFECTION_VALUES}
 #'   (\code{"none"} by default); read only by the models with an infection
 #'   term (see \code{getDrugPK()} and \code{R/infection.R}).
+#' @param race the patient's race, one of \code{RACE_VALUES}
+#'   (\code{"notEntered"} by default, each model's own reference group); read
+#'   only by the models with a race term (see \code{R/race.R}).
+#' @param ethnicity Hispanic or Latino ethnicity, one of
+#'   \code{ETHNICITY_VALUES} (\code{"notEntered"} by default); read only by
+#'   the models with an ethnicity term (see \code{R/race.R}).
 #'
 #' @returns a list of data frames with the output of the a single drug
 #'   simulation.  A drug that forms an active metabolite adds its contribution
@@ -102,7 +108,9 @@ simulateDrugsWithCovariates <- function (dose, events, weight, height, age, sex,
                                          physiology = NULL,
                                          pulmonaryHypertension = FALSE,
                                          infection = INFECTION_DEFAULT,
-                                         factorBaselines = NULL)
+                                         factorBaselines = NULL,
+                                         race = RACE_DEFAULT,
+                                         ethnicity = ETHNICITY_DEFAULT)
 {
   if (length(sex) != 1 || !sex %in% SEX_VALUES) {
     stop("Invalid sex: ", paste(sex, collapse = ", "),
@@ -110,6 +118,17 @@ simulateDrugsWithCovariates <- function (dose, events, weight, height, age, sex,
   }
   # A combination product (Coartem) is simulated as its components, each its
   # own drug (R/combination-products.R).
+  # A table from before Zosyn was a drug doses piperacillin "mg pip-tazo",
+  # which is the product (Devin's review of PR #1041); a plain unit is the
+  # component itself and stays.
+  pipTazo <- dose$Drug == "piperacillin" & grepl(" pip-tazo", dose$Units, fixed = TRUE)
+  if (any(pipTazo, na.rm = TRUE)) {
+    pipTazo <- pipTazo & !is.na(pipTazo)
+    dose$Drug <- as.character(dose$Drug)
+    dose$Units <- as.character(dose$Units)
+    dose$Drug[pipTazo] <- "Zosyn"
+    dose$Units[pipTazo] <- sub(" pip-tazo", "", dose$Units[pipTazo], fixed = TRUE)
+  }
   dose <- expandCombinationProducts(dose)
   drugList <- unique(dose$Drug)
   # The inhaled gases are simulated by simulateGases() / advanceClosedFormGas(),
@@ -155,7 +174,8 @@ simulateDrugsWithCovariates <- function (dose, events, weight, height, age, sex,
                 gestationalAge = gestationalAge, albumin = albumin,
                 ast = ast, physiology = phys,
                 pulmonaryHypertension = pulmonaryHypertension,
-                infection = infection, factorBaselines = factorBaselines)
+                infection = infection, factorBaselines = factorBaselines,
+                race = race, ethnicity = ethnicity)
     PK <- if (nrow(physiologyEvents) > 0) physiologyEventPK(build, physiologyEvents)
           else build(physiology)
     pks[[drug]] <- PK
@@ -219,7 +239,8 @@ simulateDrugsWithCovariates <- function (dose, events, weight, height, age, sex,
                           gestationalAge = gestationalAge, albumin = albumin,
                           ast = ast, physiology = physiology,
                           pulmonaryHypertension = pulmonaryHypertension,
-                          infection = infection, factorBaselines = factorBaselines)
+                          infection = infection, factorBaselines = factorBaselines,
+                          race = race, ethnicity = ethnicity)
     output <- attach(output, target, targetPK, targetDefaults)
   }
 

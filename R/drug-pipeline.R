@@ -150,7 +150,9 @@ recalculatePK <- function(drugs, drugDefaults, doseTable,
                           physiology = NULL,
                           pulmonaryHypertension = FALSE,
                           physiologyEvents = NULL,
-                          infection = INFECTION_DEFAULT) {
+                          infection = INFECTION_DEFAULT,
+                          race = RACE_DEFAULT,
+                          ethnicity = ETHNICITY_DEFAULT) {
   # The Patient Profile's Opioid tolerance raises every opioid's MEAC by its
   # factor (OPIOID_TOLERANCE_FACTORS), here, where each drug's MEAC enters
   # its entry, so everything that reads it downstream sees the tolerant MEAC.
@@ -201,6 +203,9 @@ recalculatePK <- function(drugs, drugDefaults, doseTable,
         pulmonaryHypertension = pulmonaryHypertension,
         # Read only by the models with an infection term (R/infection.R)
         infection = infection,
+        # Read only by the models with a race or ethnicity term (R/race.R)
+        race = race,
+        ethnicity = ethnicity,
         # PROTOTYPE: buprenorphine onset/offset biophase scale (Shafer 2026-11-20)
         offsetScale = buprenorphineOffset,
         # The session's library, from which a metabolite's row (its units)

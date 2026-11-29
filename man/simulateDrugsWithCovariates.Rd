@@ -31,7 +31,9 @@ simulateDrugsWithCovariates(
   physiology = NULL,
   pulmonaryHypertension = FALSE,
   infection = INFECTION_DEFAULT,
-  factorBaselines = NULL
+  factorBaselines = NULL,
+  race = RACE_DEFAULT,
+  ethnicity = ETHNICITY_DEFAULT
 )
 }
 \arguments{
@@ -131,6 +133,14 @@ term (see \code{getDrugPK()} and \code{R/infection.R}).}
 \item{factorBaselines}{the patient's own clotting-factor activities, a
 named list (\code{factorVIIIBaseline}, \code{factorIXBaseline}, in IU/dL), or NULL for each factor
 concentrate's source population's; see \code{R/factorBaselines.R}.}
+
+\item{race}{the patient's race, one of \code{RACE_VALUES}
+(\code{"notEntered"} by default, each model's own reference group); read
+only by the models with a race term (see \code{R/race.R}).}
+
+\item{ethnicity}{Hispanic or Latino ethnicity, one of
+\code{ETHNICITY_VALUES} (\code{"notEntered"} by default); read only by
+the models with an ethnicity term (see \code{R/race.R}).}
 }
 \value{
 a list of data frames with the output of the a single drug

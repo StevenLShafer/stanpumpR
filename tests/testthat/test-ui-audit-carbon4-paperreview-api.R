@@ -378,7 +378,9 @@ test_that("H6: a metabolite-only drug cannot be dosed, in no unit or any other",
     # "units": null is read as NA, and NA %in% NA let each be simulated (200)
     for (units in c("null", '"mg"', '""')) {
       msg <- apiRefusal4(sprintf('[{"drug":"%s","time":0,"dose":10,"units":%s}]', drug, units))
-      expect_match(msg, "is formed as a metabolite of another drug and cannot be dosed itself")
+      # A combination product's component names its product (Zosyn, Zerbaxa)
+      expect_match(msg, if (is.na(combinationProductFor(drug))) "is formed as a metabolite of another drug and cannot be dosed itself"
+                        else paste0("is given as ", combinationProductFor(drug)))
     }
   }
   # Missing from one row of several, and as a column

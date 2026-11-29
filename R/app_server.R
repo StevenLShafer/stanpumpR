@@ -773,6 +773,10 @@ app_server <- function(input, output, session) {
           DT <- converted
         }
       }
+      if (length(restoredDT$notes) > 0) {
+        showNotification(paste(restoredDT$notes, collapse = " "), id = "bookmarkRenamed",
+                         type = "warning", duration = 20)
+      }
       restoredET <- restoredEventTable(state$values$ET, getEventDefaults(), eventTableInit)
       if (restoredDT$changed || restoredET$changed) {
         showNotification(paste("The link's dose or event table had entries that could not be read.",
@@ -1378,6 +1382,12 @@ app_server <- function(input, output, session) {
   # input).  Only the models with an infection term read it (R/infection.R).
   infection <- reactive(choiceOf(input$infection, INFECTION_VALUES, INFECTION_DEFAULT))
 
+  # The Race and Hispanic or Latino controls, read the same way: one of their
+  # own choices, else "not entered", each model's own reference group.  Only
+  # the models with a race or ethnicity term read them (R/race.R).
+  race <- reactive(choiceOf(input$race, RACE_VALUES, RACE_DEFAULT))
+  ethnicity <- reactive(choiceOf(input$ethnicity, ETHNICITY_VALUES, ETHNICITY_DEFAULT))
+
   # NULL when the field is blank: the renal models then assume a normal value.
   creatinine <- reactive({
     x <- input$creatinine
@@ -1812,6 +1822,8 @@ app_server <- function(input, output, session) {
         pregnant = pregnant(),
         pulmonaryHypertension = pulmonaryHypertension(),
         infection = infection(),
+        race = race(),
+        ethnicity = ethnicity(),
         adjustToFFM = adjustToFFM(),
         opioidTolerance = opioidTolerance(),
         buprenorphineOffset = buprenorphineOffset(),
@@ -2519,6 +2531,8 @@ app_server <- function(input, output, session) {
       pregnant = pregnant(),
       pulmonaryHypertension = pulmonaryHypertension(),
       infection = infection(),
+      race = race(),
+      ethnicity = ethnicity(),
       adjustToFFM = adjustToFFM(),
       osmolality = osmolality(),
       creatinine = creatinine(),
@@ -3404,6 +3418,7 @@ app_server <- function(input, output, session) {
   # its points are too far apart to animate (viewerPlotEntry()). A snapshot
   # of the committed dose table at the click.
   viewerAvailable <- function(drug) {
+    drug <- viewerDrawnDrug(drug)
     isTRUE(tryCatch(is.null(viewerProblem(isolate(drugs())[[drug]])), error = function(e) FALSE))
   }
 
@@ -3454,7 +3469,10 @@ app_server <- function(input, output, session) {
 
   observeEvent(input$openViewer, {
     profileCode({
-      drug <- skipTarget()$drug
+      # The dialog is the dose table's drug; the Visualizer draws what is
+      # plotted, a one-component product's component (Devin's review of PR
+      # #1041: Zosyn's dialog lost the button piperacillin's panel had)
+      drug <- viewerDrawnDrug(skipTarget()$drug)
       token <- as.character(input$openViewer)
       removeModal()
       launchViewer(drug, token)

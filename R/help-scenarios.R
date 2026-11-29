@@ -102,6 +102,9 @@ helpScenarioDefaultOptions <- function() {
 #'   (R/pulmonaryHypertension.R)
 #' @param infection the patient's infection, one of INFECTION_VALUES; read
 #'   only by the models with an infection term (R/infection.R)
+#' @param race,ethnicity the patient's race (RACE_VALUES) and Hispanic or
+#'   Latino ethnicity (ETHNICITY_VALUES); read only by the models with such a
+#'   term (R/race.R)
 #' @param doses data frame with Drug, Time (minutes), Dose, Units
 #' @param events data frame with Time (minutes) and Event, or NULL
 #' @param measurements measured concentrations for the Bayesian update: a
@@ -119,7 +122,8 @@ helpScenario <- function(id, title, group, summary,
                          osmolality = OSMOLALITY_DEFAULT, pregnant = FALSE,
                          gestationalAge = NULL, albumin = NULL, ast = NULL,
                          measurements = NULL, pulmonaryHypertension = FALSE,
-                         infection = INFECTION_DEFAULT, factorBaselines = list(), ...) {
+                         infection = INFECTION_DEFAULT, factorBaselines = list(),
+                         race = RACE_DEFAULT, ethnicity = ETHNICITY_DEFAULT, ...) {
   options <- utils::modifyList(helpScenarioDefaultOptions(), list(...))
   doses <- data.frame(
     Drug = as.character(doses$Drug),
@@ -154,6 +158,7 @@ helpScenario <- function(id, title, group, summary,
                    albumin = albumin, ast = ast,
                    pulmonaryHypertension = pulmonaryHypertension,
                    infection = infection,
+                   race = race, ethnicity = ethnicity,
                    # The clotting-factor baselines (R/factorBaselines.R): an
                    # empty list leaves every factor's field blank
                    factorBaselines = checkFactorBaselines(factorBaselines)),
@@ -1245,6 +1250,11 @@ helpScenarioCheck <- function(s, drugDefaults = getDrugDefaultsGlobal(),
   if (!is.character(p$infection) || length(p$infection) != 1 ||
       !p$infection %in% INFECTION_VALUES)
     say("invalid infection: ", paste(p$infection, collapse = ", "))
+  if (!is.character(p$race) || length(p$race) != 1 || !p$race %in% RACE_VALUES)
+    say("invalid race: ", paste(p$race, collapse = ", "))
+  if (!is.character(p$ethnicity) || length(p$ethnicity) != 1 ||
+      !p$ethnicity %in% ETHNICITY_VALUES)
+    say("invalid ethnicity: ", paste(p$ethnicity, collapse = ", "))
   if (!is.null(p$creatinine) && !is_valid_number(p$creatinine, MIN_CREATININE, MAX_CREATININE)) {
     say("creatinine out of range: ", p$creatinine)
   }
@@ -1506,6 +1516,10 @@ applyHelpScenario <- function(session, s, doseTable, eventTable, timeApi = NULL,
     selected = if (isTRUE(p$pulmonaryHypertension)) "TRUE" else "FALSE")
   # And the infection, sent even when hidden
   updateSelectInput(session, "infection", selected = p$infection)
+  # And the race and ethnicity, sent even when hidden, so a scenario never
+  # keeps the previous patient's
+  updateSelectInput(session, "race", selected = p$race)
+  updateSelectInput(session, "ethnicity", selected = p$ethnicity)
   updateSelectInput(session, "cyp2d6", selected = p$cyp2d6)
   updateSelectInput(session, "cyp2c19", selected = p$cyp2c19)
   updateSelectInput(session, "cyp2c9", selected = p$cyp2c9)
@@ -1657,6 +1671,9 @@ helpScenarioPageHTML <- function(id) {
   if (isTRUE(p$pregnant)) patient$Pregnant <- "yes"
   if (isTRUE(p$pulmonaryHypertension)) patient$`Pulmonary hypertension` <- "yes"
   if (!identical(p$infection, INFECTION_DEFAULT)) patient$Infection <- infectionLabel(p$infection)
+  if (!identical(p$race, RACE_DEFAULT)) patient$Race <- raceLabel(p$race)
+  if (!identical(p$ethnicity, ETHNICITY_DEFAULT))
+    patient$`Hispanic or Latino` <- if (ethnicityIsHispanic(p$ethnicity)) "yes" else "no"
   # Likewise a gestational age, only when the scenario names one
   if (!is.null(p$gestationalAge))
     patient$`Gestational age at birth` <- sprintf("%s weeks", helpFormatNumber(p$gestationalAge))
