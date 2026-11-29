@@ -1232,7 +1232,7 @@ test('gas: in 3D the cards over a glass and an arrow give the numbers', { skip }
   assert.match(fresh, /Fresh gas, 1\.0 L\/min/);
   assert.match(fresh, /Delivered/);
   assert.match(fresh, /Greenhouse effect [0-9.]+ kg CO₂e an hour/);
-  assert.match(await tip('ga:vented'), /pop-off/);
+  assert.match(await tip('ga:vented'), /^Vented/);
   // After the flow is cut the brain gives agent back: its card says so.
   assert.ok(st.flow.vrg < 0, 'the VRG is giving agent back at 20 minutes');
   assert.match(await tip('ga:vrg'), /VRG → blood → lungs/);
@@ -1497,7 +1497,7 @@ test('M7: a dose a billion times too large is drawn within the camera\'s reach, 
   assertClean(page);
 });
 
-test('H2: the pop-off valve never runs backwards, and a sound run is vented as before', { skip }, async t => {
+test('H2: the vented agent never runs backwards, and a sound run is vented as before', { skip }, async t => {
   const page = await viewerPage(t);
   await page.setViewport({ width: 1200, height: 800 });
   // The example: nothing to clamp, the vented agent exactly delivered less held.

@@ -124,7 +124,7 @@
 #
 #     "semi-closed" -- GasMan's own default, and this engine's until that date.
 #     The whole circuit is ONE WELL-MIXED VOLUME: fresh gas enters at the
-#     flowmeter/vaporiser composition and leaves through the pop-off at circuit
+#     flowmeter/vaporiser composition and is vented at circuit
 #     composition; exhaled gas returns at alveolar composition.
 #
 #         V_circ dF_circ/dt = Q (F_fgf - F_circ) + VA (F_alv - F_circ)

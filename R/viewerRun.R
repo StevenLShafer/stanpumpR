@@ -625,8 +625,8 @@ viewerRun <- function(entry, minimum, maximum, category = NA_character_,
 #' at the start of each interval, as here). The viewer derives every flow from
 #' the amounts (player.js): into each tissue its capacity times the rise in its
 #' partial pressure, out of the lungs into the blood their sum, from the
-#' circuit into the lungs that plus the lungs' own rise, and out through the
-#' pop-off valve the agent delivered less the agent held.
+#' circuit into the lungs that plus the lungs' own rise, and vented, the
+#' agent delivered less the agent held.
 #'
 #' The blood (Shafer, 2026-11-17, from GasMan's display, which shows ART and
 #' VEN): `venous` is the mixed venous partial pressure, the tissues' tensions
