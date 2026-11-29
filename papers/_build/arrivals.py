@@ -201,14 +201,47 @@ def card_edition(path):
 # it has and another it wants ("X was obtained and digested; we now want PMID 12345"), and only
 # the first may be dropped.  A clause is delimited by ; . -- or ), so the wording has to sit
 # beside the PMID it speaks of.
-IN_HAND = re.compile(
+#
+# The wording comes in two kinds, and they take opposite treatment under negation.
+#
+# IN_HAND_POSITIVE says the paper IS here.  A negation flips it, and "PMID 12345 is not already
+# in the archive" is an explicitly UNMET request: the first version of this read `already in the
+# archive` inside it and dropped the only PMID the row asked for (CodeRabbit, PR #1057).  So a
+# positive statement counts only when nothing negates it immediately before.
+IN_HAND_POSITIVE = re.compile(
     r"was obtained and digested"
     r"|(?:is|was|are|were)\s+(?:already\s+)?(?:archived\s+and\s+)?read\b"
     r"|archived\s+and\s+read"
     r"|already\s+(?:in\s+the\s+archive|digested|carded)"
-    r"|is\s+NOT\s+one"
     r"|read\s+and\s+(?:are|is)\s+recorded",
     re.I)
+
+# IN_HAND_NOT_WANTED is already negative in form: it says the paper is here and is NOT the thing
+# the row wants (amantadine's "(Aoki 1985, PMID 3967456, was obtained and digested, ... and is
+# NOT one ...)").  The negation IS the statement, so the veto below must not be applied to it --
+# vetoing on the word "NOT" inside it would put amantadine's PMID back as a want.
+IN_HAND_NOT_WANTED = re.compile(r"is\s+NOT\s+one", re.I)
+
+# A negation standing immediately before a positive statement.  Anchored at the end so that it
+# has to abut the statement: "is not already in the archive" vetoes, while "is not the model we
+# need; PMID 1 is already in the archive" does not reach across the `;` (the clause bounds it).
+NEGATED = re.compile(
+    r"\b(?:not|never|no|neither|nor|without|cannot|can't|isn't|aren't|wasn't|weren't|"
+    r"hasn't|haven't|hadn't|don't|doesn't|didn't)\b[\s,]*$",
+    re.I)
+
+
+def inHand(near):
+    """Does `near` say this PMID's paper is in hand?
+
+    True for an IN_HAND_NOT_WANTED statement, which is negative in form already, and for an
+    IN_HAND_POSITIVE statement that nothing negates immediately before it."""
+    if IN_HAND_NOT_WANTED.search(near):
+        return True
+    for m in IN_HAND_POSITIVE.finditer(near):
+        if not NEGATED.search(near[:m.start()]):
+            return True
+    return False
 
 PMID_IN_TEXT = re.compile(r"PMID[:\s_]*(\d{4,9})")
 
@@ -267,7 +300,7 @@ def pmidsWanted(text):
         stop = min([i for i in (text.find(";", m.end()), text.find(". ", m.end()))
                     if i != -1] + [b for b in bounds if b >= m.end()])
         near = text[max(start, m.start() - IN_HAND_CHARS):min(stop, m.end() + IN_HAND_CHARS)]
-        (in_hand if IN_HAND.search(near) else wants).append(m.group(1))
+        (in_hand if inHand(near) else wants).append(m.group(1))
     wants = list(dict.fromkeys(wants))
     return wants, [p for p in dict.fromkeys(in_hand) if p not in wants]
 
@@ -380,13 +413,16 @@ def uncited(reason, pmids):
     safe direction -- it can only ask for a second look, never clear anything itself.
 
     The PMIDs are counted from the TEXT, not from the row's wants, because the question here is
-    how many works the text names: a mention IN_HAND dropped as a want is still a citation, and
-    counting only the wants would fire this warning on every row that says what it already has
-    (`pmids` is kept for callers and is not used)."""
+    how many works the text names: a mention in hand and dropped as a want is still a citation,
+    and counting only the wants would fire this warning on every row that says what it already
+    has.  The count the comparison uses is the count the MESSAGE prints -- printing `len(pmids)`
+    beside a comparison on the text's own count said "names 3 year(s) but only 1 PMID(s)" where
+    the text named two (CodeRabbit, PR #1057).  `pmids` is kept for callers and is not used."""
     years = set(re.findall(r"\b(?:19|20)\d\d\b", reason))
-    extra = len(years) - len(set(PMID_IN_TEXT.findall(reason)))
+    named = set(PMID_IN_TEXT.findall(reason))
     return ("   <-- names %d publication year(s) but only %d PMID(s): READ the `to_obtain` text,"
-            " other papers may still be wanted" % (len(years), len(pmids))) if extra > 0 else ""
+            " other papers may still be wanted"
+            % (len(years), len(named))) if len(years) > len(named) else ""
 
 
 def enqueue(wanted_by):
