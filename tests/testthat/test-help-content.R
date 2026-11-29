@@ -377,7 +377,8 @@ test_that("the cautions page names every model that reads a patient field", {
           collapse = "\n")))))
   # Infection was built ahead of its first reader (R/infection.R), so it has
   # none yet; once a drug reads it, this test takes it like any other field
-  waiting <- if (length(patientFieldReaders("infection")) == 0) "infection"
+  waiting <- c(if (length(patientFieldReaders("infection")) == 0) "infection",
+               if (length(patientFieldReaders("ethnicity")) == 0) "ethnicity")
   for (arg in setdiff(names(HELP_FIELD_READER_ROWS), waiting)) {
     # a candidate model is read through its drug's name (R/modelSelection.R)
     drugs <- setdiff(getDrugDefaultsGlobal()$Drug, modelCandidates())

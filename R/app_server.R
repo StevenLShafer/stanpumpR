@@ -1382,6 +1382,12 @@ app_server <- function(input, output, session) {
   # input).  Only the models with an infection term read it (R/infection.R).
   infection <- reactive(choiceOf(input$infection, INFECTION_VALUES, INFECTION_DEFAULT))
 
+  # The Race and Hispanic or Latino controls, read the same way: one of their
+  # own choices, else "not entered", each model's own reference group.  Only
+  # the models with a race or ethnicity term read them (R/race.R).
+  race <- reactive(choiceOf(input$race, RACE_VALUES, RACE_DEFAULT))
+  ethnicity <- reactive(choiceOf(input$ethnicity, ETHNICITY_VALUES, ETHNICITY_DEFAULT))
+
   # NULL when the field is blank: the renal models then assume a normal value.
   creatinine <- reactive({
     x <- input$creatinine
@@ -1816,6 +1822,8 @@ app_server <- function(input, output, session) {
         pregnant = pregnant(),
         pulmonaryHypertension = pulmonaryHypertension(),
         infection = infection(),
+        race = race(),
+        ethnicity = ethnicity(),
         adjustToFFM = adjustToFFM(),
         opioidTolerance = opioidTolerance(),
         buprenorphineOffset = buprenorphineOffset(),
@@ -2523,6 +2531,8 @@ app_server <- function(input, output, session) {
       pregnant = pregnant(),
       pulmonaryHypertension = pulmonaryHypertension(),
       infection = infection(),
+      race = race(),
+      ethnicity = ethnicity(),
       adjustToFFM = adjustToFFM(),
       osmolality = osmolality(),
       creatinine = creatinine(),

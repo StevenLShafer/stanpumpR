@@ -189,6 +189,31 @@ app_ui <- function() {
                   uiOutput("bodySize", inline = TRUE)
                 ),
 
+                # Read only by the models whose source has a race or Hispanic
+                # ethnicity term (R/race.R; Steven L. Shafer, 2026-11-29), so
+                # each is shown only while such a drug is in the dose table.
+                # "Not entered" is each model's own reference group.
+                relevantField("race", fieldHelp(
+                  selectInput(
+                    inputId = "race",
+                    label = "Race",
+                    choices = RACE_LABELS,
+                    selected = RACE_DEFAULT
+                  ),
+                  patientFieldTooltip("race"),
+                  placement = "right"
+                )),
+                relevantField("ethnicity", fieldHelp(
+                  selectInput(
+                    inputId = "ethnicity",
+                    label = "Hispanic or Latino",
+                    choices = ETHNICITY_LABELS,
+                    selected = ETHNICITY_DEFAULT
+                  ),
+                  patientFieldTooltip("ethnicity"),
+                  placement = "right"
+                )),
+
                 # Read only by the models with a measured change in pregnancy
                 # (R/pregnancy.R; the help's Pregnancy page lists them).
                 # Offered for a woman of PREGNANCY_MIN_AGE to PREGNANCY_MAX_AGE

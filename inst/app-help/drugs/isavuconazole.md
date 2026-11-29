@@ -6,7 +6,7 @@ stanpumpR draws isavuconazole with Desai and colleagues' population model (Desai
 
 **The peripheral volume.** The paper's covariate equation for the peripheral volume does not reproduce the typical values its own Discussion gives: about 292 L in healthy subjects and about 390 L in patients. On Steven Shafer's decision of 28 November 2026, stanpumpR uses the patients' 390 L and leaves out the paper's BMI term on that volume. The paper's half-lives support 390 L: the model's terminal half-life is 138 hours, against the patients' reported mean of 130 hours.
 
-**Race.** Desai found that Asian patients cleared isavuconazole 36% more slowly (1.51 against 2.36 L/h). The Patient Profile has no race field, so the curve uses the predominantly Caucasian clearance and will read low for an Asian patient.
+**Race.** Desai found that Asian patients cleared isavuconazole 36% more slowly (1.51 against 2.36 L/h). The model takes the Patient Profile's **Race**: any of its four Asian choices gives the Asian clearance, since Desai fitted one Asian group, and every other choice, or Not entered, gives the predominantly Caucasian clearance. The Asian group was small (14 healthy subjects and 39 patients) and the paper does not explain the difference.
 
 ### The oral absorption
 
