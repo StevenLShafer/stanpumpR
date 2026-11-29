@@ -153,6 +153,8 @@ test_that("only the expected oral drugs carry an absorption lag", {
                     "liothyronine",
                     # tafenoquine's 0.908 h lag (Thakkar 2018); plasma only
                     "tafenoquine",
+                    # dolutegravir's 0.263 h lag (Zhang 2015); plasma only
+                    "dolutegravir",
                     # tecovirimat's 1.46 h lag (Leeds 2013) and maraviroc's
                     # 0.198 h (Chan 2008), 2026-11-28; plasma only
                     "tecovirimat", "maraviroc",

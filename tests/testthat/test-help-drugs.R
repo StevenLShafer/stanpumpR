@@ -132,6 +132,8 @@ plasmaOnly <- c(
     "liothyronine",
     # tafenoquine (Thakkar 2018, 2026-11-20): plasma only
     "tafenoquine",
+    # dolutegravir (Zhang 2015, 2026-11-27): plasma only
+    "dolutegravir",
     # tecovirimat (Leeds 2013), maraviroc (Chan 2008), quinine and its
     # candidates (Kloprogge 2014, Le Jouan 2005), 2026-11-28: plasma only
     "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan",
