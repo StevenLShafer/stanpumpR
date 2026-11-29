@@ -230,16 +230,29 @@ NEGATED = re.compile(
     r"hasn't|haven't|hadn't|don't|doesn't|didn't)\b[\s,]*$",
     re.I)
 
+# "Read" said of something that is NOT the paper.  "PMID 12345: its abstract is read, but we
+# still need the full text" is the commonest `to_obtain` in this repository -- the registries
+# distinguish read_abstract from read_full_text, and a row usually exists BECAUSE only the
+# abstract was read -- and `is read` in it would otherwise mark the paper in hand and drop the
+# row, with no second PMID to restore it (CodeRabbit, PR #1057).  Anchored at the end, so the
+# abstract has to be the subject of the very statement being read.
+NOT_THE_PAPER = re.compile(
+    r"\b(?:abstract|abstracts|summary|title|citation|record)\b"
+    r"(?:'s|s')?[\s,]*(?:alone|only)?[\s,]*$",
+    re.I)
+
 
 def inHand(near):
     """Does `near` say this PMID's paper is in hand?
 
     True for an IN_HAND_NOT_WANTED statement, which is negative in form already, and for an
-    IN_HAND_POSITIVE statement that nothing negates immediately before it."""
+    IN_HAND_POSITIVE statement that nothing negates immediately before it and that is said of
+    the PAPER rather than of its abstract."""
     if IN_HAND_NOT_WANTED.search(near):
         return True
     for m in IN_HAND_POSITIVE.finditer(near):
-        if not NEGATED.search(near[:m.start()]):
+        before = near[:m.start()]
+        if not NEGATED.search(before) and not NOT_THE_PAPER.search(before):
             return True
     return False
 
