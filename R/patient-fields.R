@@ -4,7 +4,7 @@
 # getDrugPK() passes a covariate only to the models that name it in their
 # signature (`cyp2d6`, `cyp2c19`, `cyp2c9`, `cyp2b6`, `creatinine`,
 # `gestationalAge`, `albumin`, `ast`, `pulmonaryHypertension`, `infection`,
-# and the clotting-factor baselines of R/factorBaselines.R),
+# `race`, `ethnicity`, and the clotting-factor baselines of R/factorBaselines.R),
 # so the signatures are the one authoritative list of what a field affects.
 # The tooltips read them, as the Cautions page's test does, so a new model that
 # names a covariate joins its tooltip by itself, and a tooltip can never
@@ -25,6 +25,8 @@ PATIENT_FIELD_LABELS <- c(
   ast        = "Serum AST",
   pulmonaryHypertension = "Pulmonary hypertension",
   infection  = "Infection",
+  race       = "Race",
+  ethnicity  = "Hispanic or Latino",
   # The clotting-factor baselines, one per factor (R/factorBaselines.R)
   stats::setNames(vapply(FACTOR_BASELINE_FIELDS, `[[`, character(1), "label"),
                   names(FACTOR_BASELINE_FIELDS))
@@ -80,7 +82,11 @@ patientFieldReadersSentence <- function(arg, drugDefaults = getDrugDefaultsGloba
   named <- vapply(seq_along(readers), function(i) {
     drug <- readers[i]
     if (drug %in% names(notes)) sprintf("%s (%s)", drug, notes[[drug]])
-    else if (!is.na(products[i])) sprintf("%s (given as %s)", drug, products[i])
+    else if (!is.na(products[i]))
+      # a component that is also dosed in its own right (imipenem, as
+      # PRIMAXIN) is "also given as" its product
+      sprintf(if (isTRUE(drugDefaults$Category[match(drug, drugDefaults$Drug)] != ""))
+                "%s (also given as %s)" else "%s (given as %s)", drug, products[i])
     else drug
   }, character(1))
   sprintf("Read by %s; no other drug is affected.", patientFieldList(named))
@@ -207,6 +213,20 @@ patientFieldTooltip <- function(arg, drugDefaults = getDrugDefaultsGlobal()) {
       "ventilated pneumonia is a category of its own, as the sources fitted",
       "it."
     ),
+    race = paste(
+      "The patient's race. Some models were fitted in patients of several",
+      "races and found a difference in clearance or a volume, which the model",
+      "then applies; each model reads the categories its source fitted (a",
+      "source's one Asian group takes all four Asian choices). Not entered",
+      "gives each model's own reference group, the curve it drew before this",
+      "field existed."
+    ),
+    ethnicity = paste(
+      "Is the patient Hispanic or Latino? Ethnicity, asked separately from",
+      "race as the US standard does. A few models found a difference for",
+      "Hispanic or Latino patients; Not entered gives each model's own",
+      "reference group."
+    ),
     factorVIIIBaseline = paste(
       "The patient's own factor VIII activity, in IU/dL (% of normal), before",
       "any concentrate. The factor VIII curve is this activity plus the",
@@ -231,6 +251,12 @@ patientFieldTooltip <- function(arg, drugDefaults = getDrugDefaultsGlobal()) {
       "The patient's own antithrombin activity, in IU/dL (% of normal),",
       "before any concentrate. The antithrombin curve is this level plus the",
       "activity infused, and the model's volume depends on it."
+    ),
+    vonWillebrandFactorBaseline = paste(
+      "The patient's own von Willebrand factor activity (ristocetin",
+      "cofactor, VWF:RCo), in IU/dL (% of normal), before any concentrate.",
+      "The VWF curve is this level plus the activity infused, and the factor",
+      "VIII curve drawn with it follows the total."
     )
   )
   trail <- if (arg == "creatinine") sprintf(
@@ -255,7 +281,8 @@ patientFieldTooltip <- function(arg, drugDefaults = getDrugDefaultsGlobal()) {
     "fitted in, which the drug's help page gives (severe haemophilia A or B",
     "for factors VIII and IX, afibrinogenaemia for fibrinogen, Guillain-Barre",
     "syndrome for immunoglobulin, 60 IU/dL in the children antithrombin was",
-    "fitted in, hereditary deficiency for antithrombin alfa): a patient with",
+    "fitted in, hereditary deficiency for antithrombin alfa, type 3 von",
+    "Willebrand disease for VWF): a patient with",
     "a different level is then",
     "drawn too high or too low."
   ) else if (arg == "ast") sprintf(
@@ -277,7 +304,7 @@ RELEVANT_FIELDS <- unname(c(
   OPIOID_SENSITIVITY_INPUT, BUPRENORPHINE_OFFSET_INPUT,
   vapply(COMPANION_MODEL_GROUPS, `[[`, character(1), "input"),
   ASM_INTERACTIONS_INPUT,
-  "inhaledAgents",
+  "inhaledAgents", "ventilation",
   "showAdaptation", "showEffect",
   "plotMEAC", "plotInteraction"
 ))
@@ -362,6 +389,8 @@ relevantFields <- function(drugs, drugDefaults = getDrugDefaultsGlobal(),
     # The physiology controls that act on the inhaled agents only: altitude
     # and endobronchial intubation (R/altitude.R, R/endobronchial.R)
     inhaledAgents   = gas,
+    # the I:E ratio acts on any gas run: with a ventilation row
+    ventilation     = "ventilation" %in% drugs,
     showAdaptation  = length(pdAdaptationDrugs(plotted, drugDefaults = drugDefaults)) > 0,
     showEffect      = length(pdEffectDrugs(plotted)) > 0,
     plotMEAC        = opioid,

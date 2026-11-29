@@ -34,7 +34,9 @@ getDrugPK(
   pulmonaryHypertension = FALSE,
   offsetScale = 1,
   infection = INFECTION_DEFAULT,
-  factorBaselines = NULL
+  factorBaselines = NULL,
+  race = RACE_DEFAULT,
+  ethnicity = ETHNICITY_DEFAULT
 )
 }
 \arguments{
@@ -160,6 +162,16 @@ named list (names from \code{names(FACTOR_BASELINE_FIELDS)}, each in its
 field's units), or NULL; a blank entry takes the model's source
 population's.  Passed only to the factor concentrates that name a field;
 see \code{R/factorBaselines.R}.}
+
+\item{race}{the patient's race, one of \code{RACE_VALUES}
+(\code{RACE_DEFAULT}, \code{"notEntered"}, by default, each model's own
+reference group).  Passed only to the models with a race term; see
+\code{R/race.R}.}
+
+\item{ethnicity}{Hispanic or Latino ethnicity, one of
+\code{ETHNICITY_VALUES} (\code{ETHNICITY_DEFAULT}, \code{"notEntered"},
+by default).  Passed only to the models with an ethnicity term; see
+\code{R/race.R}.}
 }
 \value{
 a list: the drug's PK sets (\code{PK}, one per PK event), its

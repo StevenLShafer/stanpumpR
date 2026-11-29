@@ -74,6 +74,14 @@
 #' @param infection the patient's infection, one of \code{INFECTION_VALUES}
 #'   (\code{INFECTION_DEFAULT}, \code{"none"}, by default).  Passed only to the
 #'   models with an infection term; see \code{R/infection.R}.
+#' @param race the patient's race, one of \code{RACE_VALUES}
+#'   (\code{RACE_DEFAULT}, \code{"notEntered"}, by default, each model's own
+#'   reference group).  Passed only to the models with a race term; see
+#'   \code{R/race.R}.
+#' @param ethnicity Hispanic or Latino ethnicity, one of
+#'   \code{ETHNICITY_VALUES} (\code{ETHNICITY_DEFAULT}, \code{"notEntered"},
+#'   by default).  Passed only to the models with an ethnicity term; see
+#'   \code{R/race.R}.
 #' @param factorBaselines the patient's own clotting-factor activities, a
 #'   named list (names from \code{names(FACTOR_BASELINE_FIELDS)}, each in its
 #'   field's units), or NULL; a blank entry takes the model's source
@@ -146,7 +154,9 @@ getDrugPK <- function(
   pulmonaryHypertension = FALSE,
   offsetScale = 1,
   infection = INFECTION_DEFAULT,
-  factorBaselines = NULL
+  factorBaselines = NULL,
+  race = RACE_DEFAULT,
+  ethnicity = ETHNICITY_DEFAULT
 )
 {
   drugList <- getDrugDefaultsGlobal()$Drug
@@ -201,6 +211,10 @@ getDrugPK <- function(
   # The Patient Profile's Infection, read only by the models with an infection
   # term (R/infection.R)
   infection <- checkInfection(infection)
+  # The Patient Profile's Race and Hispanic or Latino ethnicity, each read only
+  # by the models with such a term (R/race.R)
+  race <- checkRace(race)
+  ethnicity <- checkEthnicity(ethnicity)
   if (!is_valid_number(osmolality, MIN_OSMOLALITY, MAX_OSMOLALITY)) {
     stop("Invalid osmolality: ", paste(osmolality, collapse = ", "),
          ". Must be a number between ", MIN_OSMOLALITY, " and ",
@@ -334,6 +348,14 @@ getDrugPK <- function(
   if (exists(drug, mode = "function") &&
       "infection" %in% names(formals(get(drug, mode = "function"))))
     covariates$infection <- infection
+  # And the race and ethnicity, which only the models with such a term read
+  # (Steven L. Shafer, 2026-11-29; R/race.R).
+  if (exists(drug, mode = "function") &&
+      "race" %in% names(formals(get(drug, mode = "function"))))
+    covariates$race <- race
+  if (exists(drug, mode = "function") &&
+      "ethnicity" %in% names(formals(get(drug, mode = "function"))))
+    covariates$ethnicity <- ethnicity
   # And the patient's own clotting-factor activity, which only the factor
   # concentrates read, each its own factor's (R/factorBaselines.R)
   covariates <- c(covariates, factorBaselineArgs(drug, factorBaselines))
@@ -393,7 +415,8 @@ getDrugPK <- function(
         adjustToFFM = adjustToFFM, osmolality = osmolality,
         creatinine = creatinine, cyp2c19 = cyp2c19, cyp2c9 = cyp2c9,
         cyp2b6 = cyp2b6, pregnant = pregnant, vkorc1 = vkorc1, model = X,
-        cyp4f2 = cyp4f2, gestationalAge = gestationalAge, infection = infection
+        cyp4f2 = cyp4f2, gestationalAge = gestationalAge, infection = infection,
+        race = race, ethnicity = ethnicity
       )
       nominalKe0 <- lapply(nominal$PK, function(set) set$ke0)
     }
@@ -1316,6 +1339,8 @@ getDrugPK <- function(
       offsetScale = offsetScale,
       infection = infection,
       factorBaselines = factorBaselines,
+      race = race,
+      ethnicity = ethnicity,
       # The individual's metabolite, where the Bayesian update estimated it
       # from the metabolite's own levels: the parent forms the metabolite the
       # patient has.  Built from the model's, a morphine level after codeine
@@ -1429,6 +1454,18 @@ getDrugPK <- function(
   # infused activity: simCpCe() adds this baseline to the plasma column after
   # the engines have run.  See R/factorBaselines.R.
   out$endogenousActivity <- validateEndogenousActivity(X[["endogenousActivity", exact = TRUE]], drug)
+  # A VWF concentrate draws the factor VIII it protects as a drug of its own
+  # (R/vwfFactorVIII.R): simCpCe() integrates the response on the VWF:RCo
+  # curve and hands it on as the metabolite series of the drug it names.
+  out$factorVIIIResponse <- validateFactorVIIIResponse(X$factorVIIIResponse, drug)
+  if (!is.null(out$factorVIIIResponse))
+  {
+    if (!is.null(out$metaboliteName))
+      stop(drug, ": a factorVIIIResponse cannot sit beside a metabolite")
+    if (is.null(out$endogenousActivity))
+      stop(drug, ": a factorVIIIResponse needs the drug's endogenousActivity")
+    out$metaboliteName <- out$factorVIIIResponse$name
+  }
   # A drug reported in millimoles per litre (Concentration.Units "mmol":
   # intravenous calcium, plotted as the change in ionized calcium) carries
   # the grams of the product as dosed per mole of what is plotted, which

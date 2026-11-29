@@ -105,10 +105,10 @@ The response (JSON):
   },
   "patient": {
     "weight": 70, "weightUnit": "kg", "height": 170, "heightUnit": "cm",
-    "age": 50, "ageUnit": "years", "sex": "male", "pregnant": false, "pulmonaryHypertension": false, "infection": "none", "adjustToFFM": true,
+    "age": 50, "ageUnit": "years", "sex": "male", "pregnant": false, "pulmonaryHypertension": false, "infection": "none", "race": "notEntered", "ethnicity": "notEntered", "adjustToFFM": true,
     "osmolality": 280, "creatinine": null, "gestationalAge": null, "albumin": null, "ast": null,
     "cyp2d6": "normal", "cyp2c19": "normal", "cyp2c9": "*1/*1", "cyp2b6": "normal",
-    "vkorc1": "AA", "cyp4f2": "CC", "opioidTolerance": "none", "factorVIIIBaseline": null, "factorIXBaseline": null, "fibrinogenBaseline": null, "igGBaseline": null, "antithrombinBaseline": null
+    "vkorc1": "AA", "cyp4f2": "CC", "opioidTolerance": "none", "factorVIIIBaseline": null, "factorIXBaseline": null, "fibrinogenBaseline": null, "igGBaseline": null, "antithrombinBaseline": null, "vonWillebrandFactorBaseline": null
   },
   "drugs": [
     {
@@ -154,7 +154,7 @@ df = pd.read_csv(io.StringIO(r.text))   # columns: Drug, Time, Plasma, EffectSit
 | Method | Path | Returns |
 |---|---|---|
 | `POST` | `/simulate` | A simulation (see [The request](#the-request) and [The response](#the-response)). Query parameters: `format` (`json`, `csv`, `xlsx`, `xml`) and `layout` (`long`, `wide`). |
-| `GET` | `/drugs` | The drugs a request can dose. For each drug: its category, its concentration units and the dose units it accepts (`Units`, always an array in JSON; comma-separated in CSV). An active metabolite that cannot be dosed itself, such as `desmetramadol`, is not listed; it appears in a result as a `drugs` row with `Dosed` false. `?format=csv` returns CSV. `?allowIllicitDrugs=true` adds the opt-in illicit-drug research models. |
+| `GET` | `/drugs` | The drugs a request can dose. For each drug: its category, its concentration units and the dose units it accepts (`Units`, always an array in JSON; comma-separated in CSV). An active metabolite that cannot be dosed itself, such as `desmetramadol`, is not listed; it appears in a result as a `drugs` row with `Dosed` false. Where the library holds several published models of one drug, only the drug is listed (for example `etoposide`); the model is chosen for the patient, and a request naming one of the models (`etoposideKroghMadsen`) is refused. `?format=csv` returns CSV. `?allowIllicitDrugs=true` adds the opt-in illicit-drug research models. |
 | `GET` | `/health` | `{"status": "ok", "apiVersion": "1", "stanpumpRVersion": "...", "build": "<commit>"}` (`build` is `null` when the installation did not record its commit) |
 | `GET` | `/__docs__/` | Plumber's interactive (Swagger) page, only when the service was started with `run_api(docs = TRUE)`. It can try the endpoints but does not specify them: this guide is the specification. |
 
@@ -202,6 +202,9 @@ an empty array or an object); anything else is refused (400).
                              //   true needs sex "female"
     "pulmonaryHypertension": false, // the PAH population for sildenafil and tadalafil (default false)
     "infection": "none",     // none (default) | cUTI | cIAI | pneumonia | pneumoniaVentilated | other
+    "race": "notEntered",    // notEntered (default) | white | black | asianChinese | asianJapanese |
+                             //   asianSouth | asianOther | other
+    "ethnicity": "notEntered", // notEntered (default) | hispanic | notHispanic
     "weightUnit": "kg",      // "kg" (default) | "lb"
     "heightUnit": "cm",      // "cm" (default) | "in"
     "ageUnit": "years",      // "years" (default) | "months"
@@ -222,7 +225,8 @@ an empty array or an object); anything else is refused (400).
     "factorIXBaseline": 0.5,  // IU/dL, the patient's own factor IX; omit or null for the model's source population (eftrenonacogAlfa)
     "fibrinogenBaseline": 250, // mg/dL, the patient's own plasma fibrinogen; omit or null for the model's source population (fibrinogen)
     "igGBaseline": 10,        // g/L, the patient's own serum IgG; omit or null for the model's source population (immunoglobulin)
-    "antithrombinBaseline": 60 // IU/dL, the patient's own antithrombin activity; omit or null for the model's source population (antithrombin)
+    "antithrombinBaseline": 60, // IU/dL, the patient's own antithrombin activity; omit or null for the model's source population (antithrombin)
+    "vonWillebrandFactorBaseline": 0.5 // IU/dL, the patient's own VWF:RCo; omit or null for the model's source population (vonicogAlfa, humateP)
   },
 
   "duration": 6,             // required: length of the simulation, in timeUnit
@@ -267,9 +271,11 @@ an empty array or an object); anything else is refused (400).
 | `pregnant` | no | `false` (default) or `true`, which needs `sex` `female`. Only the drugs with a late-pregnancy model read it. |
 | `pulmonaryHypertension` | no | `false` (default) or `true`: the patient has pulmonary arterial hypertension. Only the drugs given both for PAH and for something else read it, `sildenafil` and `tadalafil`, which then use their PAH population's pharmacokinetics (slower clearance); `false` gives the population of their other use (erectile dysfunction, healthy volunteers). |
 | `infection` | no | `none` (default), `cUTI` (complicated urinary tract infection), `cIAI` (complicated intra-abdominal infection), `pneumonia` (not ventilated), `pneumoniaVentilated` (mechanically ventilated) or `other`. Only the antibiotic models fitted separately in each kind of infection read it; none does yet. `none` gives the healthy volunteers' pharmacokinetics. |
+| `race` | no | `notEntered` (default), `white`, `black` (Black or African American), `asianChinese`, `asianJapanese`, `asianSouth` (South Asian), `asianOther` (other East or Southeast Asian) or `other` (another race, or more than one). Only the models whose source fitted a race term read it, each mapping the categories its source fitted; `notEntered` gives each model's own reference group. |
+| `ethnicity` | no | `notEntered` (default), `hispanic` (Hispanic or Latino) or `notHispanic`, asked separately from race. Only the models whose source fitted a Hispanic or Latino term read it; `notEntered` gives each model's own reference group. |
 | `creatinine` | no | 0.2–15 mg/dL. If it is omitted, each renally cleared model assumes the normal value for the patient's age and sex. |
 | `gestationalAge` | no | 22–44 weeks, the gestational age at birth. If it is omitted, the birth is taken as at term (40 weeks). Only the neonatal models (`dobutamineNeonatal`) read it, with the age, as the postmenstrual age. |
-| `albumin` | no | 0.5–6 g/dL, the serum albumin. If it is omitted, each model that reads it holds its own reference value. Only the models with an albumin term read it: `methotrexate` (Ibarra 2023, clearance × (albumin/4)^0.594) and `methotrexatePediatric` (Taylor 2023, the severe-hypoalbuminaemia factors on Q2 and Q3 at 2.5 g/dL or less). |
+| `albumin` | no | 0.5–6 g/dL, the serum albumin. If it is omitted, each model that reads it holds its own reference value. Only the models with an albumin term read it, among them `methotrexate`, whose adult model (Ibarra 2023) takes clearance × (albumin/4)^0.594 and whose children's model (Taylor 2023) the severe-hypoalbuminaemia factors on Q2 and Q3 at 2.5 g/dL or less. |
 | `ast` | no | 1–5000 U/L, the serum aspartate aminotransferase. If it is omitted, each model that reads it holds its own reference value (a normal AST, 20 U/L). Only the models with an AST term read it: `epirubicin` (Ralph 2003), whose clearance falls with the logarithm of the AST, the AST held within the 7–815 U/L the study covered. |
 | `osmolality` | no | 200–400 mOsm/kg. The default is 280. |
 | `cyp2d6`, `cyp2c19`, `cyp2c9`, `cyp2b6` | no | The values listed above. The default is the normal phenotype (`*1/*1` for CYP2C9). Only the models that use a phenotype read it. |
@@ -280,6 +286,7 @@ an empty array or an object); anything else is refused (400).
 | `fibrinogenBaseline` | no | 0–1500 mg/dL, the patient's own plasma fibrinogen (Clauss), added to the fibrinogen infused by `fibrinogen` (the fibrinogen concentrates). If it is omitted, the model's source population's is used: afibrinogenaemia, 0 mg/dL. A bleeding surgical or obstetric patient's measured level should be entered. Only `fibrinogen` reads it. |
 | `igGBaseline` | no | 0–60 g/L, the patient's own serum IgG, added to the IgG infused by `immunoglobulin` (intravenous immunoglobulin). If it is omitted, the model's source population's is used: Guillain-Barré syndrome, 10.3 g/L (15.9 × 0.65). Only `immunoglobulin` reads it. |
 | `antithrombinBaseline` | no | 0–300 IU/dL, the patient's own antithrombin activity (% of normal), added to the activity infused by `antithrombin` (Thrombate III), whose volume of distribution also depends on it. If it is omitted, the model's source population's is used: children given antithrombin concentrate, 60 IU/dL. It is also added to the activity of `antithrombinAlfa` (ATryn), whose blank is 44.7 IU/dL (hereditary deficiency) and whose volume does not depend on it. |
+| `vonWillebrandFactorBaseline` | no | 0–300 IU/dL, the patient's own von Willebrand factor ristocetin cofactor activity (VWF:RCo, % of normal), added to the activity infused by `vonicogAlfa` (Vonvendi) or `humateP` (Humate-P). The total also drives the factor VIII that VWF protects, which is returned as the drug `factorVIIIvwf`. If it is omitted, the model's source population's is used: type 3 von Willebrand disease, 0.5 IU/dL. `vonicogAlfa` and `humateP` (Humate-P) read it. |
 | `opioidTolerance` | no | `none` (default), `mild`, `somewhat` or `high`: multiplies each opioid's MEAC, and the recovery threshold of an opioid with a MEAC, by 1, 1.5, 2 or 3, as the app's Patient Profile does. It does not change any concentration. |
 | `adjustToFFM` | no | `true` (default) or `false` |
 
@@ -292,7 +299,9 @@ be an object of equal-length columns:
 - **Drug.** Use the drug's name as it appears in `GET /drugs` (for example
   `propofol`, `fentanyl`, `remifentanil`). An active metabolite that cannot
   be dosed itself (`desmetramadol`, `enalaprilat`, which `GET /drugs` does
-  not list) is refused (400); dose its parent instead.
+  not list) is refused (400); dose its parent instead. So is one of the
+  published models of a drug the library chooses between (`etoposideKroghMadsen`):
+  dose the drug (`etoposide`), and the model is chosen for the patient.
 - **Units.** Each drug accepts only its own units, which `GET /drugs` lists.
   Every dose needs one: a missing, empty or `null` unit is refused (400).
   - A **bolus** is a mass (`mg`, `mcg/kg`).

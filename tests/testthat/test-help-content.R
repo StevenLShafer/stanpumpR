@@ -171,6 +171,23 @@ test_that("search finds the drugs and the gas engine without fitting every drug 
   expect_true(all(c("models/gas-differences", "models/gas-engine", "drugs/sevoflurane") %in% gasman))
 })
 
+test_that("search reads the written pages without building their generated blocks", {
+  # The physiology page's generated tables took 24 s of a first search of 36 s,
+  # and the bibliography, which runs every model at six patients, 4.7 s
+  # (2026-11-28); the index reads only the words written for each page.
+  local({
+    local_mocked_bindings(
+      helpExpandGenerated = function(...) stop("the search built a generated block"),
+      helpReferencesHTML = function(...) stop("the search built the bibliography"))
+    expect_match(helpPageSearchText("models/physiology"), "altitude", ignore.case = TRUE)
+    expect_false(grepl("generated:", helpPageSearchText("models/pregnancy"), fixed = TRUE))
+    expect_true(nzchar(helpPageSearchText("references")))
+  })
+  index <- helpSearchIndex()
+  expect_true("models/physiology" %in% helpSearch("altitude", index)$id)
+  expect_true("references" %in% helpSearch("Pharmacokinetic models in the drug library", index)$id)
+})
+
 test_that("search is safe with short, empty and regex-like terms", {
   index <- helpSearchIndex()
   expect_equal(nrow(helpSearch("", index)), 0)
@@ -360,7 +377,8 @@ test_that("the cautions page names every model that reads a patient field", {
           collapse = "\n")))))
   # Infection was built ahead of its first reader (R/infection.R), so it has
   # none yet; once a drug reads it, this test takes it like any other field
-  waiting <- if (length(patientFieldReaders("infection")) == 0) "infection"
+  waiting <- c(if (length(patientFieldReaders("infection")) == 0) "infection",
+               if (length(patientFieldReaders("ethnicity")) == 0) "ethnicity")
   for (arg in setdiff(names(HELP_FIELD_READER_ROWS), waiting)) {
     # a candidate model is read through its drug's name (R/modelSelection.R)
     drugs <- setdiff(getDrugDefaultsGlobal()$Drug, modelCandidates())

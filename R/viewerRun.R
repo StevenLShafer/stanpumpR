@@ -687,7 +687,7 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
     rowBody <- function(i) steps$body[[gr$bodyRow[[i]]]]
   }
   # The tissues' capacities at the temperature of the window drawn
-  props <- gasPropertiesAt(body$temperature)
+  props <- gasPropertiesOf(body)
   pr <- props[props$gas == g, ]
   ltg <- gasPartitionTissueGas(pr)
   bodyAt <- function(t) if (is.null(steps)) body else
@@ -736,8 +736,16 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
   # Partial pressures at the body's altitude (R/altitude.R), so the vapour
   # delivered is in sea-level millilitres, as the amounts are
   settings <- lapply(knots, function(k) gasSettingsAt(bySetting, k, deadSpace,
-                                                      gasPressureRatio(bodyAt(k))))
-  flow <- vapply(settings, function(s) s$Q, numeric(1))
+                                                      gasPressureRatio(bodyAt(k)),
+                                                      gasFreshGasExpansion(bodyAt(k)),
+                                                      gasInspiratoryFraction(bodyAt(k))))
+  # `flow` is what the flowmeters read: the engine takes the fresh gas in the
+  # lungs' litres (gasFreshGasExpansion()), but the Visualizer shows the
+  # setting, and counts every amount of vapour in litres at the machine
+  # (gasMachineLitres(), the run's amountScale), so that the agent delivered
+  # is the flow times the vaporiser's setting, as a clinician reckons it
+  expansion <- vapply(knots, function(k) gasFreshGasExpansion(bodyAt(k)), numeric(1))
+  flow <- vapply(settings, function(s) s$Q, numeric(1)) / expansion
   fresh <- vapply(settings, function(s) unname(s$Ffgf[[g]]), numeric(1))
   mv <- vapply(settings, function(s) s$MV, numeric(1))
   va <- vapply(settings, function(s) s$VA, numeric(1))
@@ -755,7 +763,7 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
     category = if (length(category) == 1) category else NA_character_,
     typical = mac, mac = mac,
     units = list(conc = "%", amount = "mL", rate = "mL/min"),
-    amountScale = 10,
+    amountScale = 10 * gasMachineLitres(body),
     patient = list(weight = gr$weight, age = gr$age),
     # The physiology panel; altitude, intubation, temperature and cardiac
     # output as the gas engine ran (its body)
@@ -851,7 +859,11 @@ viewerPhysiologySteps <- function(events, start, body = NULL, end = Inf)
       step$pressure <- round(barometricPressure(step$altitude))
       step$endobronchial <- x[["endobronchial"]] == 1
       # The shunt fraction, percent (R/endobronchial.R)
-      if (step$endobronchial) step$shunt <- round(100 * unname(x[["shunt"]]), 1)
+      step$shunt <- round(100 * unname(x[["shunt"]]), 1)
+      # Metabolism (a multiple of normal) and the respiratory quotient
+      # (R/gasProperties.R; the fifth piece of the gas engine expansion)
+      step$metabolism <- unname(x[["metabolism"]])
+      step$respiratoryQuotient <- unname(x[["respiratoryQuotient"]])
     }
     step
   })
@@ -881,7 +893,13 @@ viewerPhysiology <- function(physiology = NULL, body = NULL)
     out$pressure <- round(barometricPressure(out$altitude))
     out$endobronchial <- isTRUE(body$endobronchial)
     # The shunt fraction, percent (R/endobronchial.R; Shafer, 2026-11-25)
-    if (out$endobronchial) out$shunt <- round(100 * gasShunt(body), 1)
+    out$shunt <- round(100 * gasShunt(body), 1)
+    # Metabolism as the slider set it (the effect of temperature on oxygen
+    # consumption is the engine's, and is not repeated here) and the
+    # respiratory quotient
+    out$metabolism <- if (is.null(body$metabolism)) GAS_METABOLISM_DEFAULT else body$metabolism
+    out$respiratoryQuotient <- if (is.null(body$respiratoryQuotient)) GAS_RESPIRATORY_QUOTIENT else
+      body$respiratoryQuotient
   }
   out
 }

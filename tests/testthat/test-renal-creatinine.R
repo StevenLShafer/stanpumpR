@@ -2,6 +2,7 @@
 # See R/renalFunction.R.
 
 renalDrugs <- c("mycophenolate",  # Cockcroft-Gault on CL and V1 (van Hest 2005)
+                "idarucizumab",  # Cockcroft-Gault on CL (derived from Glund 2017)
                 "mannitol", "vancomycin", "vancomycinKidneyTransplant", "gentamicin", "cefazolin", "sugammadex",
                 "gabapentin", "pregabalin", "oxycodone", "hydrocodone", "meloxicam",
                 "lacosamide", "levetiracetam", "metformin", "ertugliflozin", "empagliflozin",
@@ -131,6 +132,11 @@ renalDrugs <- c("mycophenolate",  # Cockcroft-Gault on CL and V1 (van Hest 2005)
                 "cefepime",
                 # Cockcroft-Gault on clearance (Zhang 2021, R/drugs_ceftolozane.R)
                 "ceftolozane",
+                # Cockcroft-Gault x 1.73/BSA or bedside Schwartz, piecewise
+                # (Franzese 2022, R/drugs_ceftazidime.R)
+                "ceftazidime",
+                # Cockcroft-Gault on clearance (Patel 2022, R/drugs_imipenem.R)
+                "imipenem",
                 # the CKD-EPI 2021 eGFR, as a power, on clearance
                 # (Vuong 2025, R/drugs_fluconazole.R)
                 "fluconazole",

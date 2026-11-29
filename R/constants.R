@@ -561,22 +561,26 @@ caffeineCitrateUnits <- paste(c("mg", "mg/kg"), CAFFEINE_SALT)
 VALGANCICLOVIR_PRODUCT <- "valganciclovir"
 valganciclovirUnits <- paste("mg PO", VALGANCICLOVIR_PRODUCT)
 
+# Isavuconazonium sulfate (R/drugs_isavuconazole.R): the prodrug, labelled and
+# dosed that way in the US (Cresemba: 372 mg isavuconazonium sulfate is 200 mg
+# isavuconazole), while the EU label and much of the literature dose
+# isavuconazole itself.  Both bases are in common use and they are 1.86-fold
+# apart, so the unit names the prodrug (docs/adding-a-drug.md, "Both bases are
+# in common use"), the drug's `doseProducts` block converts it, and a plain mg
+# unit is isavuconazole.  Oral (may be scheduled once or three times a day,
+# the loading regimen being every 8 hours) and intravenous as a rate, the
+# label forbidding an intravenous bolus.  Devin's review of PR #1018,
+# 2026-11-28.
+ISAVUCONAZONIUM_PRODUCT <- "isavuconazonium"
+isavuconazoniumUnits <- c(paste("mg PO", ISAVUCONAZONIUM_PRODUCT),
+                          paste("mg/hr", ISAVUCONAZONIUM_PRODUCT))
+
 # Quinidine sulfate (R/drugs_quinidine.R): the oral tablet is labelled and
 # dosed as the sulfate (200 and 300 mg), 82.9% quinidine base, the factor the
 # model's source converted its doses with.  The curve is quinidine, so the
 # unit names the salt and the drug's `doseProducts` block converts it.  Oral;
 # scheduled every 6 or 8 hours, or 4 for loading.
 QUINIDINE_SALT <- "sulfate"
-# Piperacillin-tazobactam (R/drugs_piperacillin.R): Zosyn and its generics are
-# labelled by the combined weight ("4.5 g": piperacillin sodium equivalent to
-# 4 g piperacillin and tazobactam sodium equivalent to 0.5 g tazobactam), and
-# are ordered that way, so a unit naming the product ("pip-tazo", the
-# clinical shorthand, short enough for a scheduled unit) carries 4/4.5 of its
-# weight as piperacillin (the drug's `doseProducts` block).  Plain mg units are
-# piperacillin.  Intravenous; scheduled every 4, 6 or 8 hours.
-PIPERACILLIN_TAZOBACTAM_PRODUCT <- "pip-tazo"
-piperacillinTazobactamUnits <- paste(c("mg", "mg/kg", "mg/hr", "mg/kg/hr"),
-                                     PIPERACILLIN_TAZOBACTAM_PRODUCT)
 # A transdermal patch's delivery rate into the skin (ROUTE_TD): Transderm
 # Scop is labelled "1 mg/3 days", 0.333 mg/day, entered when the patch is
 # applied and set to 0 when it is removed.
@@ -600,7 +604,7 @@ allUnits <- c(bolusUnits, infusionUnits, poUnits, poRateUnits, enteralRateUnits,
               iuUnits, scUnits, iuScUnits, ghbUnits, insulinUnits, insulinRateUnits,
               ivPotencyUnits, ivPotencyBodySizeUnits, milliunitRateUnits, aminophyllineUnits, caffeineCitrateUnits,
               valganciclovirUnits, quinidineSulfateUnits, mycophenolateMofetilUnits, tdRateUnits,
-              piperacillinTazobactamUnits, coartemUnits)
+              isavuconazoniumUnits, coartemUnits)
 
 # Target-controlled infusion (tci.R).  The "dose" of a target row is the target
 # concentration, in the drug's concentration units per ml.
@@ -681,12 +685,12 @@ scheduledUnits <- c(
   paste(caffeineCitrateUnits, "qd"),
   # Valganciclovir's once- and twice-daily regimens (R/drugs_ganciclovir.R)
   paste(valganciclovirUnits, c("qd", "bid")),
+  # Isavuconazonium once a day, or every 8 hours to load (R/drugs_isavuconazole.R)
+  paste(isavuconazoniumUnits[1], c("qd", "tid")),
   # Quinidine sulfate's regimens (R/drugs_quinidine.R)
   paste(quinidineSulfateUnits, c("tid", "qid", "q4h")),
   # Mycophenolate mofetil twice or three times a day (R/drugs_mycophenolate.R)
   paste(mycophenolateMofetilUnits, c("bid", "tid")),
-  # Piperacillin-tazobactam every 8 or 6 hours (R/drugs_piperacillin.R)
-  as.vector(t(outer(piperacillinTazobactamUnits[1:2], c("tid", "qid", "q4h"), paste))),
   # Coartem twice a day, the label's regimen after the first day
   # (R/combination-products.R)
   paste(coartemUnits, "bid")

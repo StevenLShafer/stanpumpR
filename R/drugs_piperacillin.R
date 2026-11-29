@@ -107,12 +107,17 @@
 #
 # DOSE
 # ====
-# Zosyn is labelled by its combined weight ("4.5 g" holds "piperacillin sodium
-# equivalent to 4 g piperacillin and tazobactam sodium equivalent to 0.5 g
-# tazobactam") and ordered that way, so a unit naming the product
-# (piperacillinTazobactamUnits, "mg pip-tazo") carries 4/4.5 of
-# its weight as piperacillin; plain mg units are piperacillin, as in the
-# source.  Tazobactam is not plotted.
+# Piperacillin is given in the United States only with tazobactam, as Zosyn
+# and its generics, so it is not dosed on its own: the dose table holds Zosyn
+# (R/combination-products.R; Steven L. Shafer, 2026-11-18: "Call it Zosyn",
+# "The PK should be labelled piperacillin").  Zosyn is labelled by its
+# combined weight ("4.5 g" holds "piperacillin sodium equivalent to 4 g
+# piperacillin and tazobactam sodium equivalent to 0.5 g tazobactam"), so
+# each dose of Zosyn reaches this model as 8/9 of its weight in mg of
+# piperacillin, the dose basis of the source.  Tazobactam is not plotted.
+# Until 2026-11-28 this drug was dosed itself, in "mg pip-tazo" (the product)
+# or mg (piperacillin); a link naming those is read as Zosyn
+# (restoredDoseTable()).
 #
 # THE MIC LINE AND THE BAND
 # =========================
@@ -132,8 +137,6 @@ PIPERACILLIN_DEC50    <- 89.1    # years
 PIPERACILLIN_DEC_HILL <- 1.92
 PIPERACILLIN_SCR_COEF <- 0.346   # dL/mg
 PIPERACILLIN_SCR_MAX  <- 5.82    # mg/dL, the adults' highest (Table 1)
-# Zosyn: 4 g piperacillin per 4.5 g of product
-PIPERACILLIN_PER_PRODUCT <- 4 / 4.5
 
 #' Kong 2025's age-dependent normal serum creatinine (SCRstd)
 #'
@@ -229,7 +232,6 @@ piperacillin <- function(weight, height, age, sex, adjustToFFM = TRUE,
     typical = band[["typical"]],
     upperTypical = band[["upper"]],
     lowerTypical = band[["lower"]],
-    reference = reference,
-    doseProducts = stats::setNames(PIPERACILLIN_PER_PRODUCT, PIPERACILLIN_TAZOBACTAM_PRODUCT)
+    reference = reference
   )
 }

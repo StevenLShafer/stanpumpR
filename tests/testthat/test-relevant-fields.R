@@ -38,7 +38,8 @@ test_that("a covariate field is shown exactly for the drugs whose model reads it
   # Infection was built ahead of its first reader (R/infection.R), so no drug
   # shows it yet; test-infection.R checks it with a model of its own.  Once a
   # drug reads it, this test takes it like any other field.
-  waiting <- if (length(patientFieldReaders("infection", dd)) == 0) "infection"
+  waiting <- c(if (length(patientFieldReaders("infection", dd)) == 0) "infection",
+               if (length(patientFieldReaders("ethnicity", dd)) == 0) "ethnicity")
   for (field in setdiff(names(PATIENT_FIELD_LABELS), waiting)) {
     readers <- patientFieldReaders(field, dd)
     expect_true(length(readers) > 0, info = field)

@@ -159,12 +159,16 @@
 #     haemoglobin nonlinearly, so it has no partition coefficient and no tissue
 #     compartment.  A constant sink VO2 (L/min) removes volume from the
 #     alveolar gas.  This sink exists whether or not nitrous oxide is present.
+#     VO2 here is gasOxygenUptake(body): the body's oxygen consumption, an
+#     STPD volume, at body temperature in the engine's unit of pressure,
+#     1.21 times it at 37 C (gasStpdFactor(), 2026-11-28; until then the
+#     STPD volume was subtracted unconverted).
 #
 #         V_circ dF_circ/dt = Q (F_fgf - F_circ) + VA (F_alv - F_circ)
 #         V_alv  dF_alv/dt  = VA (F_circ - F_alv) - 100 VO2
 #
 #     At steady state this gives F_alv,O2 = F_circ,O2 - 100 VO2 / VA, about
-#     14-15% on room air at 4 L/min -- the correct alveolar oxygen tension falls
+#     14% on room air at 4 L/min -- the correct alveolar oxygen tension falls
 #     out of the mass balance rather than being asserted.
 #
 # (4a) OXYGEN AND THE GAS VOLUME (2026-10-05; `oxygenUptake`, on by default).
@@ -490,9 +494,9 @@ gasTotalUptake <- function(state, props, body, Qco)
     total <- total + lb * (1 - gasShunt(body)) * Qco *
       (y[[2]] - gasMixedVenous(y, body)) / 100
   }
-  # An ambient volume: the same partial pressures are 1/r the volume at sea
-  # level (R/altitude.R)
-  total / gasPressureRatio(body)
+  # A volume in the lungs at the body's altitude: the same amount takes up
+  # more room where the dry gases share less pressure (gasLungPressureRatio())
+  total / gasLungPressureRatio(body)
 }
 
 
@@ -747,7 +751,7 @@ gasSystemOxygen <- function(body, Q, VA, Ffgf,
     A <- matrix(0, 2, 2)
     A[2, 2] <- -VA / Va + fromCircuit * bl$alveolar + pushedOut
     b <- c(0, fromCircuit * bl$fresh * Ffgf * gasHumidityRatio(body) -
-             100 * body$VO2 / Va)
+             100 * gasOxygenUptake(body) / Va)
     return(list(A = A, b = b, fresh = bl$fresh, alveolar = bl$alveolar))
   }
 
@@ -759,7 +763,7 @@ gasSystemOxygen <- function(body, Q, VA, Ffgf,
 
   # Metabolic consumption is a constant volume sink, so it enters b, not A.
   # The factor of 100 converts L/min of oxygen into percent of alveolar volume.
-  b <- c(Q * Ffgf / Vc, -100 * body$VO2 / Va)
+  b <- c(Q * Ffgf / Vc, -100 * gasOxygenUptake(body) / Va)
 
   list(A = A, b = b, fresh = NULL, alveolar = NULL)
 }
@@ -849,18 +853,26 @@ settingAt <- function(doseRows, t)
 #'   gas at \code{ratio} times its fraction, a variable-bypass vaporizer at its
 #'   dial, and the desflurane vaporizer, which delivers volume percent, at
 #'   \code{ratio} times its dial.
-#' @returns a list with total fresh gas flow \code{Q}, minute ventilation
-#'   \code{MV}, alveolar ventilation \code{VA}, and the fresh-gas partial
-#'   pressures
+#' @param expansion litres in the lungs per litre at the flowmeters
+#'   (\code{gasFreshGasExpansion()}); the total flow is returned times it, the
+#'   fractions being unchanged
+#' @param inspiratory the share of the breath that is inspiration, I / (I + E)
+#'   (\code{gasInspiratoryFraction()}): the fresh gas that enters the circuit
+#'   during inspiration goes to the patient with the ventilator's tidal
+#'   volume, so the delivered minute ventilation is the ventilation row plus
+#'   this share of the fresh gas flow.  0, the default, is no coupling, as in
+#'   GasMan.
+#' @returns a list with total fresh gas flow \code{Q}, the delivered minute
+#'   ventilation \code{MV}, the alveolar ventilation \code{VA} it gives, the
+#'   ventilator's setting \code{MVset}, and the fresh-gas partial pressures
 #' @keywords internal
 gasSettingsAt <- function(split, t, deadSpace = GAS_DEAD_SPACE_FRACTION,
-                          ratio = 1)
+                          ratio = 1, expansion = 1, inspiratory = 0)
 {
   Q_air  <- settingAt(split[["air"]],          t)
   Q_O2   <- settingAt(split[["oxygen"]],       t)
   Q_N2O  <- settingAt(split[["nitrousOxide"]], t)
-  MV     <- settingAt(split[["ventilation"]],  t)
-  VA     <- MV * (1 - deadSpace)
+  MVset  <- settingAt(split[["ventilation"]],  t)
 
   # Every volatile agent in the properties table has its vaporiser read here,
   # rather than from a hardcoded list.  Adding desflurane to the table
@@ -871,6 +883,16 @@ gasSettingsAt <- function(split, t, deadSpace = GAS_DEAD_SPACE_FRACTION,
   F_vap <- vapply(volatiles, function(g) settingAt(split[[g]], t), numeric(1))
 
   Q <- Q_air + Q_O2 + Q_N2O
+
+  # Fresh gas adds to the delivered ventilation (Shafer, 2026-11-27; Cicman
+  # 1993: the valve to the scavenger is shut through inspiration, so the
+  # fresh gas entering then goes to the patient with the bellows' tidal
+  # volume).  Both in the lungs' litres.
+  # Only while the ventilator is cycling: before its first row, or with the
+  # ventilation set to 0, there is no inspiration for the fresh gas to join
+  # (Devin's review of PR 1029)
+  MV <- if (MVset > 0) MVset + inspiratory * Q * expansion else MVset
+  VA <- MV * (1 - deadSpace)
 
   # Vapour displaces carrier gas.  At 2% sevoflurane this is a 2% correction;
   # small, but free to include and it keeps the fractions summing to 100.
@@ -904,7 +926,7 @@ gasSettingsAt <- function(split, t, deadSpace = GAS_DEAD_SPACE_FRACTION,
   }
   for (g in volatiles) Ffgf[[g]] <- F_vap[[g]]
 
-  list(Q = Q, VA = VA, MV = MV, Ffgf = Ffgf)
+  list(Q = Q * expansion, VA = VA, MV = MV, MVset = MVset, Ffgf = Ffgf)
 }
 
 
@@ -1076,6 +1098,11 @@ gasSubSteps <- function(len, dtNominal, graded = TRUE,
 #'   correction at altitude (R/altitude.R), so at 7000 m its end-tidal tension
 #'   settles about 10% above the ideal circuit's (Gemini's gas-engine audit of
 #'   2026-11-23, A-04).  See the file header.
+#' @param volumeConversion TRUE (the default) expands the fresh gas from the
+#'   flowmeters' conditions to the lungs' and converts the oxygen consumed
+#'   from STPD (\code{gasFreshGasExpansion()}, \code{gasStpdFactor()}); FALSE
+#'   takes every volume litre for litre, as GasMan does and as this engine did
+#'   until 2026-11-28.  The semi-closed circuit is always FALSE.
 #' @param bodySteps NULL, or \code{gasBodySteps()}'s list of bodies and the
 #'   times from which each is in force (physiology events): the body, its gas
 #'   properties, pressure, humidity and cardiac output are switched at each,
@@ -1118,7 +1145,8 @@ advanceClosedFormGas <- function(
   circuit = c("ideal", "semi-closed"),
   deadSpace = GAS_DEAD_SPACE_FRACTION,
   oxygenUptake = TRUE,
-  bodySteps = NULL
+  bodySteps = NULL,
+  volumeConversion = TRUE
 )
 {
   circuit <- match.arg(circuit)
@@ -1133,11 +1161,19 @@ advanceClosedFormGas <- function(
   # the oxygen volume model is not applied to it rather than applied wrongly.
   if (circuit == "semi-closed") oxygenUptake <- FALSE
   if (is.null(body)) body <- getGasBody(weight)
+  # Volumes litre for litre, as GasMan takes them: the fresh gas not expanded
+  # to body conditions, the oxygen consumed not converted from STPD
+  # (gasFreshGasExpansion()).  Always so for GasMan's own circuit.
+  if (!isTRUE(volumeConversion) || circuit == "semi-closed") {
+    body$volumesAsStated <- TRUE
+    if (!is.null(bodySteps))
+      bodySteps$body <- lapply(bodySteps$body, function(b) { b$volumesAsStated <- TRUE; b })
+  }
   Qco <- if (is.null(cardiacOutput)) body$Q_cardiac else cardiacOutput
 
   # The partition coefficients and MAC at the body's temperature
   # (gasPropertiesAt(); 37 C unless the temperature slider has set one).
-  props <- gasPropertiesAt(body$temperature)
+  props <- gasPropertiesOf(body)
 
   # Split the dose table by setting.  Rows for a setting must be time-ordered
   # for settingAt() to pick the last one in force.
@@ -1256,8 +1292,8 @@ advanceClosedFormGas <- function(
     # VO2 is a sea-level volume; at altitude the same oxygen is 1/r the
     # ambient volume, and the carbon dioxide 1/r the share of the exhaled
     # gas (R/altitude.R).
-    VO2  <- if (consuming) body$VO2 / ratio else 0
-    VCO2 <- GAS_RESPIRATORY_QUOTIENT * VO2
+    VO2  <- if (consuming) gasOxygenUptake(body) / gasLungPressureRatio(body) else 0
+    VCO2 <- gasRespiratoryQuotient(body) * VO2
     u <- u + VO2 - VCO2
     buildProp(u, u, if (s$MV > 0) min(VCO2 / s$MV, GAS_MAX_EXHALED_CO2) else 0,
               dt = dt)
@@ -1273,8 +1309,9 @@ advanceClosedFormGas <- function(
       k <- findInterval(t0, bodySteps$time)
       if (k != bodyIndex) {
         newBody <- bodySteps$body[[k]]
-        newProps <- gasPropertiesAt(newBody$temperature)
-        state <- gasStateAcrossBodies(state, props, newProps)
+        newProps <- gasPropertiesOf(newBody)
+        state <- gasStateAcrossBodies(state, props, newProps,
+                                      gasMachineLitres(body) / gasMachineLitres(newBody))
         from <- body
         body <- newBody
         props <- newProps
@@ -1295,7 +1332,8 @@ advanceClosedFormGas <- function(
         stepProp <- function(st)
           if (uptakeEffect) coupledProp(st, 1) else buildProp(0, dt = 1)
         if (circuit != "semi-closed") {
-          s <- gasSettingsAt(bySetting, t0, deadSpace, ratio)
+          s <- gasSettingsAt(bySetting, t0, deadSpace, ratio, gasFreshGasExpansion(body),
+                             gasInspiratoryFraction(body))
           p0 <- stepProp(state)
           drawn <- vapply(props$gas, function(g) {
             p <- p0[[g]]
@@ -1342,7 +1380,8 @@ advanceClosedFormGas <- function(
     # Settings are read at the START of the interval and held across it, which
     # is what makes the interval linear -- apart from the uptake coupling,
     # which is linearised per sub-step below.
-    s <- gasSettingsAt(bySetting, t0, deadSpace, ratio)
+    s <- gasSettingsAt(bySetting, t0, deadSpace, ratio, gasFreshGasExpansion(body),
+                       gasInspiratoryFraction(body))
 
     # The sub-steps restart short only where something changed: a row that
     # repeats the settings in force carries on where the steps were, inside
@@ -1507,7 +1546,7 @@ gasMacSum <- function(state, column, bodyRow, bodies, age)
   for (k in unique(bodyRow))
   {
     rows <- which(bodyRow == k)
-    pk <- gasPropertiesAt(bodies[[k]]$temperature)
+    pk <- gasPropertiesOf(bodies[[k]])
     for (g in intersect(pk$gas[pk$potent], names(state)))
       total[rows] <- total[rows] +
         state[[g]][rows, column] / macForAge(pk$MAC40[pk$gas == g], age)
@@ -1557,11 +1596,22 @@ gasBrainMac <- function(sim)
 #' temperature (gasPropertiesAt() changes the volatile agents' and nitrous
 #' oxide's), so for them nothing moves.
 #'
+#'
+#' The tissue's capacity is a volume of gas at the body's own temperature, so
+#' the same capacity times tension is fewer molecules in a warmer tissue.
+#' \code{molecules} carries that: the old body's \code{gasMachineLitres()}
+#' over the new one's, (273.15 + T_new) / (273.15 + T_old), which keeps the
+#' agent itself across a step in temperature (3\% from 37 to 28 C).  Until
+#' 2026-11-28 the capacity times tension was kept, and a cooled patient gained
+#' that 3\% of every tissue's agent (Devin's review of PR 1013, reproduced).
+#'
 #' @param state named list of state vectors, one per gas
 #' @param from,to gasPropertiesAt() tables of the two bodies
+#' @param molecules the old body's litres at the machine per litre in the
+#'   lungs over the new body's; 1 where the temperature does not step
 #' @returns the state in the new body
 #' @keywords internal
-gasStateAcrossBodies <- function(state, from, to)
+gasStateAcrossBodies <- function(state, from, to, molecules = 1)
 {
   for (g in names(state)) {
     if (g == "oxygen") next
@@ -1573,7 +1623,7 @@ gasStateAcrossBodies <- function(state, from, to)
     y <- state[[g]]
     n <- length(y)
     tissues <- c("brain", "muscle", "fat", "brain")[seq_len(n - 2L)]
-    y[3:n] <- y[3:n] * unname(la[tissues] / lb[tissues])
+    y[3:n] <- y[3:n] * unname(la[tissues] / lb[tissues]) * molecules
     state[[g]] <- y
   }
   state
@@ -1624,9 +1674,12 @@ gasStateAcrossPressure <- function(state, from, to, circuit = "ideal", inspired 
 {
   r1 <- gasPressureRatio(from)
   r2 <- gasPressureRatio(to)
-  if (isTRUE(all.equal(r1, r2, tolerance = 1e-12))) return(state)
+  # The dry gas pressure in the lungs: it steps with the altitude and, since
+  # the water vapour follows body temperature (gasWaterVapourPressure()),
+  # with the temperature too, by 1.6% from 37 to 32 C
   a1 <- r1 * gasHumidityRatio(from)
   a2 <- r2 * gasHumidityRatio(to)
+  if (isTRUE(all.equal(a1, a2, tolerance = 1e-12))) return(state)
   # The semi-closed circuit never steps the altitude: advanceClosedFormGas()
   # refuses it (Steven Shafer, 2026-11-26; ChatGPT's round-2 gas audit,
   # B-02).  Scaling its stored gas up at a rise in pressure, as this did,
@@ -1665,10 +1718,15 @@ gasNotGasMansBody <- function(body)
   if (!is.null(body$temperature) && body$temperature != 37) out <- c(out, "body temperature")
   if (!is.null(body$altitude) && body$altitude != ALTITUDE_DEFAULT) out <- c(out, "altitude")
   if (isTRUE(body$endobronchial)) out <- c(out, "endobronchial intubation")
+  else if (gasShunt(body) > 0) out <- c(out, "a shunt")
   if (!is.null(body$V_vrgRest) || (!is.null(body$cardiac) && body$cardiac != 1))
     out <- c(out, "the cardiac-output slider")
   if (!is.null(body$haemoglobin) && body$haemoglobin != ARTERIAL_OXYGEN_HAEMOGLOBIN)
     out <- c(out, "haemoglobin")
+  if (!is.null(body$metabolism) && body$metabolism != GAS_METABOLISM_DEFAULT)
+    out <- c(out, "the metabolism slider")
+  if (!is.null(body$respiratoryQuotient) && body$respiratoryQuotient != GAS_RESPIRATORY_QUOTIENT)
+    out <- c(out, "a respiratory quotient")
   if (!is.null(body$composition) &&
       !isTRUE(all.equal(unname(body$composition), c(1, 1))))
     out <- c(out, "body composition (GasMan scales linearly with weight)")
@@ -1681,6 +1739,10 @@ gasNotGasMansBody <- function(body)
 #' @param events physiologyEventsFrom()'s data frame, at least one row
 #' @param base the patient's body before physiology (getGasBody()), by
 #'   default GasMan's linear scaling of \code{weight}
+#' @param anesthesiaShunt the shunt of a state without the tube whose shunt
+#'   is the default: 10%, or 0 in GasMan's mode (Devin's review of PR 1022:
+#'   with events the zero-shunt default reached only the body the events
+#'   replace)
 #' @returns list(time, body): normal physiology from 0 and each event's from
 #'   its time.  If any body has cardiac output off normal, every body splits
 #'   the vessel-rich group (gasBodyPhysiology(split = TRUE)), so the states
@@ -1693,7 +1755,8 @@ gasNotGasMansBody <- function(body)
 #'   was 30 C throughout as one whose temperature changed (Gemini's
 #'   gas-engine audit of 2026-11-23, C-07).
 #' @keywords internal
-gasBodySteps <- function(weight, events, base = getGasBody(weight))
+gasBodySteps <- function(weight, events, base = getGasBody(weight),
+                         anesthesiaShunt = GAS_SHUNT_ANESTHESIA)
 {
   states <- physiologyEventStates(events)
   split <- any(vapply(states, function(x) x[["cardiac"]] != 1, TRUE))
@@ -1701,9 +1764,17 @@ gasBodySteps <- function(weight, events, base = getGasBody(weight))
     body <- gasBodyPhysiology(base, x[["cardiac"]], split = split)
     if (x[["temperature"]] != 37) body$temperature <- unname(x[["temperature"]])
     if (x[["altitude"]] != ALTITUDE_DEFAULT) body$altitude <- unname(x[["altitude"]])
-    body <- gasBodyEndobronchial(body, x[["endobronchial"]] == 1, x[["shunt"]])
+    tube <- x[["endobronchial"]] == 1
+    # Without the tube a state at the default shunt takes the run's own:
+    # none in GasMan's mode (simulateGases())
+    shunt <- if (!tube && x[["shunt"]] == GAS_SHUNT_ANESTHESIA) anesthesiaShunt else x[["shunt"]]
+    body <- gasBodyEndobronchial(body, tube, shunt)
     if (x[["haemoglobin"]] != ARTERIAL_OXYGEN_HAEMOGLOBIN)
       body$haemoglobin <- unname(x[["haemoglobin"]])
+    if (x[["metabolism"]] != GAS_METABOLISM_DEFAULT)
+      body$metabolism <- unname(x[["metabolism"]])
+    if (x[["respiratoryQuotient"]] != GAS_RESPIRATORY_QUOTIENT)
+      body$respiratoryQuotient <- unname(x[["respiratoryQuotient"]])
     body
   })
   time <- c(0, events$Time)
@@ -1757,12 +1828,26 @@ gasBodySteps <- function(weight, events, base = getGasBody(weight))
 #'   arterial oxygen read off the run (\code{gasArterialOxygen()},
 #'   R/arterialOxygen.R), kept in the body as \code{haemoglobin}; the engine
 #'   does not read it
-#' @param shunt NULL (0.5), or the share of cardiac output through the
-#'   unventilated lung with an endobronchial tube, 0 to 0.5
-#'   (R/endobronchial.R); ignored without the tube
+#' @param shunt the share of cardiac output that passes no ventilated
+#'   alveoli, 0 to 0.5, for every gas (R/endobronchial.R).  NULL is the
+#'   default: 0.1, the shunt under anesthesia, without an endobronchial tube
+#'   and 0.5 with one; 0 with the semi-closed circuit or
+#'   \code{volumeConversion = FALSE}, GasMan having no shunt
 #' @param height,sex the patient's height (cm) and sex, which with \code{age}
 #'   scale the compartments by body composition (getGasBody()); NULL for
 #'   GasMan's linear scaling in weight
+#' @param volumeConversion as in \code{advanceClosedFormGas()}; FALSE to compare
+#'   with GasMan
+#' @param ieRatio the I:E ratio as the expiratory part to one of inspiration
+#'   (1, 1.5, 2, 3 or 4; NULL for the default 1:2), one for the whole run:
+#'   the delivered ventilation is the ventilation row plus I / (I + E) of the
+#'   fresh gas flow.  No fresh gas is added with the semi-closed circuit or
+#'   \code{volumeConversion = FALSE}, as in GasMan.
+#' @param metabolism oxygen consumption as a multiple of normal, 0.5 to 2
+#'   (\code{checkMetabolism()}); NULL for normal.  Body temperature acts on it
+#'   too, a Q10 of 2 (\code{gasMetabolicFactor()}).  Not in GasMan's mode.
+#' @param respiratoryQuotient carbon dioxide produced per oxygen consumed, 0.7
+#'   to 1.0; NULL for 0.8
 #' @param adjustToFFM FALSE for GasMan's linear scaling whatever is given
 #'   (the Patient Profile's fat-free-mass switch)
 #' @param uptakeEffect,circuit,deadSpace,oxygenUptake passed to
@@ -1782,7 +1867,9 @@ simulateGases <- function(doseTable, weight = 70, age = 50, maximum = 60,
                           altitude = NULL, endobronchial = FALSE,
                           physiologyEvents = NULL, haemoglobin = NULL,
                           shunt = NULL, height = NULL, sex = NULL,
-                          adjustToFFM = TRUE)
+                          adjustToFFM = TRUE, volumeConversion = TRUE,
+                          ieRatio = NULL, metabolism = NULL,
+                          respiratoryQuotient = NULL)
 {
   circuit <- match.arg(circuit)
   if (is.null(doseTable) || nrow(doseTable) == 0) return(NULL)
@@ -1808,16 +1895,33 @@ simulateGases <- function(doseTable, weight = 70, age = 50, maximum = 60,
   if (temperature != 37) body$temperature <- temperature
   altitude <- checkAltitude(altitude)
   if (altitude != ALTITUDE_DEFAULT) body$altitude <- altitude
-  body <- gasBodyEndobronchial(body, endobronchial, checkShunt(shunt))
+  # The shunt (R/endobronchial.R): 10% under anesthesia and 50% with an
+  # endobronchial tube unless one is given; none in GasMan's mode, GasMan
+  # having no shunt
+  gasMans <- is.null(shunt) && (circuit == "semi-closed" || !isTRUE(volumeConversion))
+  if (gasMans) shunt <- 0
+  body <- gasBodyEndobronchial(body, endobronchial, shunt)
   # The haemoglobin of the arterial oxygen (R/arterialOxygen.R); the engine
   # itself does not read it
   haemoglobin <- checkHaemoglobin(haemoglobin)
   if (haemoglobin != ARTERIAL_OXYGEN_HAEMOGLOBIN) body$haemoglobin <- haemoglobin
+  # Metabolism and the respiratory quotient (R/gasProperties.R): oxygen
+  # consumption and carbon dioxide production
+  metabolism <- checkMetabolism(metabolism)
+  if (metabolism != GAS_METABOLISM_DEFAULT) body$metabolism <- metabolism
+  respiratoryQuotient <- checkRespiratoryQuotient(respiratoryQuotient)
+  if (respiratoryQuotient != GAS_RESPIRATORY_QUOTIENT) body$respiratoryQuotient <- respiratoryQuotient
   # With physiology events, normal physiology from 0 and each event's from
   # its time; the other physiology arguments are not used
   # (R/physiologyEvents.R)
   bodySteps <- if (is.data.frame(physiologyEvents) && nrow(physiologyEvents) > 0)
-    gasBodySteps(weight, physiologyEvents, base)
+    gasBodySteps(weight, physiologyEvents, base,
+                 anesthesiaShunt = if (gasMans) 0 else GAS_SHUNT_ANESTHESIA)
+  # The I:E ratio, one for the whole run: the fresh gas's inspiratory share
+  # adds to the delivered ventilation (gasInspiratoryFraction())
+  body$ieRatio <- checkIERatio(ieRatio)
+  if (!is.null(bodySteps))
+    bodySteps$body <- lapply(bodySteps$body, function(b) { b$ieRatio <- body$ieRatio; b })
 
   sim <- advanceClosedFormGas(
     gasDose,
@@ -1830,7 +1934,8 @@ simulateGases <- function(doseTable, weight = 70, age = 50, maximum = 60,
     circuit       = circuit,
     deadSpace     = deadSpace,
     oxygenUptake  = oxygenUptake,
-    bodySteps     = bodySteps
+    bodySteps     = bodySteps,
+    volumeConversion = volumeConversion
   )
   if (!is.null(bodySteps)) sim$physiologyEvents <- physiologyEvents
   sim
