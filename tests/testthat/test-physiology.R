@@ -454,7 +454,7 @@ test_that("the panel note counts the inhaled agents only when cardiac output mov
   liver <- txt(c(liver = 0.5))
   # altitude and endobronchial intubation too (Carbon's second repository
   # audit, A2-F24)
-  expect_match(liver, "respond only to cardiac output, body temperature and their own settings: altitude, endobronchial intubation, shunt, haemoglobin, metabolism and the respiratory quotient.",
+  expect_match(liver, "respond only to cardiac output, body temperature and their own settings: altitude, endobronchial intubation, shunt, haemoglobin, metabolism, the respiratory quotient and bicarbonate.",
                fixed = TRUE)
   # One of those settings moved: the agents are changed, and the note says so
   # (Devin's review of PR 1039)
@@ -542,8 +542,10 @@ test_that("the email workbook records the physiology sliders", {
   # The factors, the body temperature, the altitude (R/altitude.R) and
   # endobronchial intubation with its shunt fraction (R/endobronchial.R)
   # and the haemoglobin (R/arterialOxygen.R), and the I:E ratio
-  # (R/gasProperties.R), and the metabolism and the respiratory quotient
-  expect_equal(nrow(rows), length(PHYSIOLOGY_FACTORS) + 8)
+  # (R/gasProperties.R), and the metabolism and the respiratory quotient,
+  # and the bicarbonate (R/gasCarbonDioxide.R)
+  expect_equal(nrow(rows), length(PHYSIOLOGY_FACTORS) + 9)
+  expect_equal(rows$Value[grepl("Bicarbonate", rows$Covariate)], "24")
   expect_equal(rows$Value[grepl("Metabolism", rows$Covariate)], "1")
   expect_equal(rows$Value[grepl("Respiratory quotient", rows$Covariate)], "0.8")
   off <- physiologyCovariateRows(NULL, metabolism = 1.5, respiratoryQuotient = 0.9)
@@ -562,7 +564,7 @@ test_that("the email workbook records the physiology sliders", {
   expect_equal(rows$Value[rows$Covariate == "Liver function (multiple of normal)"], "normal")
   n <- length(PHYSIOLOGY_FACTORS)
   expect_true(all(physiologyCovariateRows(NULL)$Value[seq_len(n)] == "normal"))
-  expect_true(all(utils::head(physiologyCovariateRows("x", "y", "z")$Value, -6) == "unreadable"))
+  expect_true(all(utils::head(physiologyCovariateRows("x", "y", "z")$Value, -7) == "unreadable"))
 })
 
 # ---- Body temperature (Shafer, 2026-11-16) ----------------------------------

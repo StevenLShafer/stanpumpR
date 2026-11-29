@@ -7,6 +7,7 @@
 \alias{GAS_BICARBONATE_DEFAULT}
 \alias{GAS_BICARBONATE_MIN}
 \alias{GAS_BICARBONATE_MAX}
+\alias{GAS_BICARBONATE_STEP}
 \title{The Henderson-Hasselbalch constants and the bicarbonate setting}
 \usage{
 GAS_PH_PK
@@ -20,6 +21,8 @@ GAS_BICARBONATE_DEFAULT
 GAS_BICARBONATE_MIN
 
 GAS_BICARBONATE_MAX
+
+GAS_BICARBONATE_STEP
 }
 \description{
 pK 6.1 (Shafer, 2026-11-29); the solubility of carbon dioxide in plasma,

@@ -196,6 +196,18 @@ GAS_BICARBONATE_MIN <- 20
 #' @rdname GAS_PH_PK
 #' @keywords internal
 GAS_BICARBONATE_MAX <- 32
+#' @rdname GAS_PH_PK
+#' @keywords internal
+GAS_BICARBONATE_STEP <- 1
+
+#' The Bicarbonate slider, read: 24 mEq/L unless a readable value in range
+#' @keywords internal
+bicarbonateFromInput <- function(value)
+{
+  if (!is.numeric(value) || length(value) != 1 || !is.finite(value))
+    return(GAS_BICARBONATE_DEFAULT)
+  max(GAS_BICARBONATE_MIN, min(GAS_BICARBONATE_MAX, value))
+}
 
 #' Check a bicarbonate setting
 #' @param x mEq/L, or NULL for the default

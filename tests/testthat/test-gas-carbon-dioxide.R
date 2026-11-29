@@ -240,12 +240,15 @@ test_that("the pH is Henderson-Hasselbalch's, from the bicarbonate set", {
   expect_equal(gasCarbonDioxide(more)$pH - gasCarbonDioxide(usual)$pH,
                rep(log10(32 / 24), length(usual$timeLine)))
   expect_error(co2Run(bicarbonate = 40), "Invalid bicarbonate")
-  # With physiology events every body carries it
+  # With physiology events each state carries its own, as it does the
+  # metabolism: normal from time 0, the event's from its time (since
+  # bicarbonate became a field of a physiology event, 2026-11-29; until then
+  # the run's one value was given to every state)
   events <- physiologyEventsFrom(eventTableRows(
-    Time = 10, Event = "Physiology", Settings = physiologyEventEncode(c(cardiac = 0.5))))
-  stepped <- co2Run(physiologyEvents = events, maximum = 20, bicarbonate = 32)
-  expect_true(all(vapply(stepped$bodySteps$body, function(b) b$bicarbonate == 32, logical(1))))
-  expect_equal(gasCarbonDioxide(stepped)$pH[1], gasPH(40, 32))
+    Time = 10, Event = "Physiology", Settings = physiologyEventEncode(c(bicarbonate = 32))))
+  stepped <- co2Run(physiologyEvents = events, maximum = 20)
+  expect_equal(lapply(stepped$bodySteps$body, function(b) b$bicarbonate), list(NULL, 32))
+  expect_equal(gasCarbonDioxide(stepped)$pH[1], gasPH(40, 24))
 })
 
 test_that("GasMan's mode keeps the steady value", {

@@ -32,6 +32,8 @@ eventTableInit <- data.frame(
 )
 
 bookmarksToExclude <- c(
+  # The pH-stat question's buttons
+  "phStatYes", "phStatNo",
   # The Bayesian Updating table, saved by onBookmark() as measurements
   "bayesTable",
   "bayesClear",

@@ -288,7 +288,7 @@ RELEVANT_FIELDS <- unname(c(
   OPIOID_SENSITIVITY_INPUT, BUPRENORPHINE_OFFSET_INPUT,
   vapply(COMPANION_MODEL_GROUPS, `[[`, character(1), "input"),
   ASM_INTERACTIONS_INPUT,
-  "inhaledAgents", "ventilation",
+  "inhaledAgents", "ventilation", "showBloodGases",
   "showAdaptation", "showEffect",
   "plotMEAC", "plotInteraction"
 ))
@@ -375,6 +375,8 @@ relevantFields <- function(drugs, drugDefaults = getDrugDefaultsGlobal(),
     inhaledAgents   = gas,
     # the I:E ratio acts on any gas run: with a ventilation row
     ventilation     = "ventilation" %in% drugs,
+    # the blood gases are drawn for any ventilated run (gasBloodGasEntries())
+    showBloodGases  = "ventilation" %in% drugs,
     showAdaptation  = length(pdAdaptationDrugs(plotted, drugDefaults = drugDefaults)) > 0,
     showEffect      = length(pdEffectDrugs(plotted)) > 0,
     plotMEAC        = opioid,

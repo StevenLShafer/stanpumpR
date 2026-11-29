@@ -1875,6 +1875,8 @@ gasBodySteps <- function(weight, events, base = getGasBody(weight),
       body$metabolism <- unname(x[["metabolism"]])
     if (x[["respiratoryQuotient"]] != GAS_RESPIRATORY_QUOTIENT)
       body$respiratoryQuotient <- unname(x[["respiratoryQuotient"]])
+    if (x[["bicarbonate"]] != GAS_BICARBONATE_DEFAULT)
+      body$bicarbonate <- unname(x[["bicarbonate"]])
     body
   })
   time <- c(0, events$Time)
@@ -2024,14 +2026,12 @@ simulateGases <- function(doseTable, weight = 70, age = 50, maximum = 60,
   body$ieRatio <- checkIERatio(ieRatio)
   if (!is.null(bodySteps))
     bodySteps$body <- lapply(bodySteps$body, function(b) { b$ieRatio <- body$ieRatio; b })
-  # The bicarbonate the pH is computed from (R/gasCarbonDioxide.R), one for
-  # the whole run for now; it changes no gas
+  # The bicarbonate the pH is computed from (R/gasCarbonDioxide.R), and
+  # through the pH the oxygen dissociation curve; it changes no gas.  With
+  # physiology events each state carries its own (gasBodySteps()), as it does
+  # the metabolism
   bicarbonate <- checkBicarbonate(bicarbonate)
-  if (bicarbonate != GAS_BICARBONATE_DEFAULT) {
-    body$bicarbonate <- bicarbonate
-    if (!is.null(bodySteps))
-      bodySteps$body <- lapply(bodySteps$body, function(b) { b$bicarbonate <- bicarbonate; b })
-  }
+  if (bicarbonate != GAS_BICARBONATE_DEFAULT) body$bicarbonate <- bicarbonate
 
   sim <- advanceClosedFormGas(
     gasDose,

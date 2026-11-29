@@ -583,10 +583,13 @@ that would give 90% at a normal pH.
 
 Metabolism matters most where oxygen is scarce: at low fresh gas flows, where
 the oxygen delivered must at least equal the oxygen consumed, on air, at
-altitude and with a shunt. The respiratory quotient changes little today,
-because carbon dioxide enters the engine only as the volume the patient
-exhales. Its larger effect is on carbon dioxide itself, which stanpumpR does
-not plot yet.
+altitude and with a shunt. The respiratory quotient acts on carbon dioxide:
+in the table's patient the arterial carbon dioxide settles at 29 mmHg and the
+pH at 7.54 with a quotient of 0.7, at 32 mmHg and 7.49 with 0.8, and at
+38 mmHg and 7.41 with 1.0. The alveolar oxygen hardly moves, and the arterial
+oxygen follows the pH along the dissociation curve. The carbon dioxide, the
+pH and the saturation can be drawn (*Carbon dioxide, pH and oxygen
+saturation*, below).
 
 The sliders set oxygen consumption and carbon dioxide production, and nothing
 flows the other way: neither changes cardiac output, ventilation or any
@@ -614,6 +617,52 @@ The table above includes it.
 
 GasMan has no oxygen consumption (see [Differences from
 GasMan](help:models/gas-differences)).
+
+## Carbon dioxide, pH and oxygen saturation
+
+Tick **Carbon dioxide, pH and oxygen saturation** under Graph Options, offered
+while the dose table has a ventilation row, and three panels join the plot
+(Steven Shafer, 28 November 2026).
+
+**Carbon dioxide** has two lines, in mmHg. The solid line is the end-tidal
+tension, what a capnograph reads: the alveolar tension less 10% for the
+alveolar dead space, and 0 while nothing is breathed. The dashed line is the
+arterial tension. The shaded band is 35 to 45 mmHg. Carbon dioxide can only be
+raised by lowering the ventilation, or by raising the metabolism or the
+respiratory quotient: there is no carbon dioxide flowmeter, and the absorber
+is always in the circuit. Because fresh gas adds to the ventilation delivered
+(*Fresh gas and the delivered ventilation*, above), a higher fresh gas flow
+lowers both lines.
+
+**Arterial pH** is computed from the arterial carbon dioxide and the plasma
+bicarbonate, pH = 6.1 + log10(HCO₃ / (0.0307 × PaCO₂)). The band is 7.35 to
+7.45, and the panel does not start at zero.
+
+**O2 saturation** is the arterial saturation, from the arterial oxygen tension
+on the dissociation curve at the blood's own pH, carbon dioxide and
+temperature (*The dissociation curve*, below). The band is 95 to 100%.
+
+These panels' lines are drawn whatever the plasma and effect-site line types,
+and their hover gives the numbers. They are not drawn under normalization.
+
+**Bicarbonate** is a slider in the Physiology panel, 20 to 32 mEq/L, 24 by
+default (Steven Shafer, 27 November 2026). It is an input and nothing else: it
+does not follow the carbon dioxide, the temperature or any drug, and it does
+not change the body's carbon dioxide stores. It moves the pH, and through the
+pH the dissociation curve. A physiology event records it with the other
+settings.
+
+**Alpha-stat and pH-stat.** A blood gas machine warms the sample to 37 °C, so
+in a cooled patient the numbers it reports are not those of the blood in the
+patient: at 32 °C the blood's own carbon dioxide tension is about a fifth
+lower, and its pH about 0.07 higher. Managing the reported values to 40 mmHg
+and 7.40 is alpha-stat, and it is what stanpumpR shows. While the blood gas
+panels are drawn and the body temperature is not 37 °C, Graph Options offers a
+**pH-stat display**, which shows the arterial carbon dioxide, pH and oxygen
+tension at the patient's temperature. Ticking it asks "Are you sure?
+Alpha-stat is recommended.", and only a yes turns it on. It changes only what
+is shown: the simulation is the same, and so are the end-tidal line and the
+saturation. The pH panel's title says which reading it shows.
 
 ## Shunt under anesthesia
 

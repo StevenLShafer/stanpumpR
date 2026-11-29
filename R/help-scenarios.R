@@ -1541,6 +1541,7 @@ applyHelpScenario <- function(session, s, doseTable, eventTable, timeApi = NULL,
   updateSelectInput(session, "physiology_ie", selected = GAS_IE_DEFAULT)
   updateSliderInput(session, "physiology_metabolism", value = GAS_METABOLISM_DEFAULT)
   updateSliderInput(session, "physiology_rq", value = GAS_RESPIRATORY_QUOTIENT)
+  updateSliderInput(session, "physiology_bicarbonate", value = GAS_BICARBONATE_DEFAULT)
   # Blank, a term birth, unless the scenario names a gestational age: sent
   # explicitly, as the creatinine is, so a previous patient's does not survive
   if (is.null(p$gestationalAge)) {
