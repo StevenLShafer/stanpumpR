@@ -555,7 +555,13 @@ def identify_any(path):
     hit = next((d for d in own if d in by_doi), None)
     if hit:
         r = by_doi[hit]
-        if on_top(r) or has_author(r):
+        # The DOI as PRINTED keeps the old test, the title or the first author.  A TRUNCATED reading
+        # must carry the title: truncation gives a string that is an ancestor of the one printed, which
+        # is not the same as saying no other work holds it, and has_author() accepts a surname anywhere
+        # on pages 1 and 2, so a shorter string that happens to be another paper's DOI could pass on a
+        # shared surname alone (Devin, PR #1063, 2026-11-29 -- the PR said truncation "cannot reach a
+        # different paper's DOI", which is true of the ancestry and not of the registry).
+        if on_top(r) or (hit == dois[0] and has_author(r)):
             return r, "own DOI %s" % hit, None
     # The same for a paper the DOWNLOAD QUEUE asks for but no citation produced: `by_doi` is
     # built from works.json, the works the SOURCE cites, so a wanted paper is not in it and a
@@ -568,7 +574,7 @@ def identify_any(path):
     # PR #784).  Misfiling is worse than not filing: an unfiled paper is reported, a misfiled
     # one is silently wrong, and the digest written from it would describe the wrong work.
     if dois:
-        r = next((x for x in (requested_ref_by_doi(d) for d in own) if x), None)
+        r, via = next(((x, d) for d, x in ((d, requested_ref_by_doi(d)) for d in own) if x), (None, None))
         # Stricter than the branch above, deliberately.  has_author() searches `flat`, which
         # is pages 1 AND 2 (pdf_text's default last=2), so a commentary that prints the
         # queued article's DOI on page 1 and names its author in a reference on page 2 would
@@ -576,7 +582,9 @@ def identify_any(path):
         # page 2 is enough to be wrong).  A queue row is a bare PubMed record, with none of
         # the resolution a works.json entry has been through, so the evidence must be on
         # page 1: the title where an article prints its title, or the author in that region.
-        if r and (on_top(r) or (r["surname"] and r["surname"] in top)):
+        # ... and, as above, only the DOI as printed may be confirmed by an author: a truncated
+        # reading needs the title.
+        if r and (on_top(r) or (via == dois[0] and r["surname"] and r["surname"] in top)):
             return r, "own DOI %s (wanted by the download queue)" % r["doi"], None
     # 2. the reference's title at the top of page 1 (punctuation and line breaks ignored), with its first author
     hits = [r for r in refs if on_top(r)]
@@ -696,7 +704,8 @@ import hashlib
 # 2026-10-27 "9": positive verdicts expire with the list too (see below).
 # 2026-11-09 "10": a title read from a file name must agree to the end of the shorter, not just its first 40 letters.
 # 2026-11-10 "11": an unidentified recent download is reported (unidentified_note), not passed over in silence.
-RULES = "11"
+# 2026-11-29 "12": a page-1 element DOI is read back to its article's (own_doi_readings).
+RULES = "12"
 # The download queue is part of the signature, not only the cited works.  A cached "not a
 # reference" verdict is replayed without calling identify() at all, so queueing a paper did
 # nothing for a PDF already in Downloads: it stayed unfiled until its size or mtime changed.
