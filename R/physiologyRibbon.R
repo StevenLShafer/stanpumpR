@@ -38,6 +38,16 @@ PHYSIOLOGY_RIBBON_FILL <- "grey40"
 #' @keywords internal
 PHYSIOLOGY_RIBBON_ALPHA <- 0.3
 
+#' The ribbon's entry in the plot's legend
+#'
+#' Steven L. Shafer, 2026-11-29: "Someplace on the graph should be a legend
+#' for Grey (difference from nominal physiology)".
+#' @keywords internal
+PHYSIOLOGY_RIBBON_LABEL <- "Difference from\nnormal physiology"
+#' @rdname PHYSIOLOGY_RIBBON_LABEL
+#' @keywords internal
+PHYSIOLOGY_RIBBON_TITLE <- "Physiology"
+
 #' The physiology ribbons of a plot
 #'
 #' @param data the series simulationPlot() draws (Drug, Time, Y, Site, Wrap),
@@ -64,6 +74,11 @@ physiologyRibbons <- function(data, nominal, drugs, wraps, maximum = Inf)
     wrap <- as.character(wraps[match(d, drugs)])
     shown <- data[data$Drug == d & as.character(data$Wrap) == wrap & !is.na(data$Y), ,
                   drop = FALSE]
+    # Oxygen's lines are drawn under names of their own (OXYGEN_SITES): the
+    # arterial tension is its effect-site series and the end-tidal its plasma
+    shown$Site <- as.character(shown$Site)
+    shown$Site[shown$Site == OXYGEN_SITES[["arterial"]]] <- "Effect Site"
+    shown$Site[shown$Site == OXYGEN_SITES[["endTidal"]]] <- "Plasma"
     site <- if (any(shown$Site == "Effect Site")) "Effect Site" else
       if (any(shown$Site == "Plasma")) "Plasma" else next
     a <- shown[shown$Site == site, c("Time", "Y"), drop = FALSE]

@@ -228,9 +228,40 @@ test_that("the blood gas lines are drawn whatever the line types, and not under 
                     built$plot$scales$get_scales("linetype")$get_breaks()))
   # Both lines blank: the blood gases are still drawn
   both <- draw(plasmaLinetype = "blank", effectsiteLinetype = "blank")
-  expect_true(all(isBloodGasSeries(unique(as.character(both$plotResults$Drug)))))
+  # (and oxygen's own two lines, OXYGEN_SITES)
+  expect_true(all(isBloodGasSeries(setdiff(unique(as.character(both$plotResults$Drug)), "oxygen"))))
   # Under normalization none is
   n <- draw(normalization = "Peak plasma")
   expect_false(any(isBloodGasSeries(as.character(n$plotResults$Drug))))
   expect_true("sevoflurane" %in% as.character(n$plotResults$Drug))
+})
+
+# Steven L. Shafer, 2026-11-29: with 2 L/min of oxygen the oxygen panel read
+# about 62% and flat, "The only gas going into the system is oxygen. It should
+# asymptotically approach 100%."  The engine's alveolar oxygen did; the panel
+# drew only the arterial tension (the 10% shunt), the end-tidal line being the
+# plasma line, blank by default.
+test_that("the oxygen panel draws the end-tidal line whatever the line types", {
+  DT <- data.frame(Drug = c("oxygen", "sevoflurane", "ventilation"), Time = 0,
+                   Dose = c(2, 2, 5.1), Units = c("L/min", "%", "L/min"))
+  sim <- simulateGases(DT, weight = 60, maximum = 180, height = 170, age = 50, sex = "male")
+  e <- gasDrugEntries(sim, DT, maximum = 180, age = 50)
+  p <- simulationPlot(e, events = NULL, drugDefaults = getDrugDefaultsGlobal(),
+                      eventDefaults = NULL, plasmaLinetype = "blank",
+                      effectsiteLinetype = "solid")
+  r <- p$plotResults
+  o2 <- r[r$Drug == "oxygen", ]
+  expect_equal(sort(unique(as.character(o2$Site))), sort(unname(OXYGEN_SITES)))
+  endTidal <- o2$Y[o2$Site == OXYGEN_SITES[["endTidal"]]]
+  arterial <- o2$Y[o2$Site == OXYGEN_SITES[["arterial"]]]
+  # all but the carbon dioxide and the agent is oxygen once the nitrogen is gone
+  expect_gt(utils::tail(endTidal, 1), 90)
+  expect_lt(utils::tail(endTidal, 1), 95)
+  expect_lt(utils::tail(arterial, 1), 70)
+  # the other gases keep the ordinary sites
+  expect_true(all(as.character(r$Site[r$Drug == "sevoflurane"]) %in% c("Plasma", "Effect Site")))
+  # under normalization oxygen is drawn as it was
+  n <- simulationPlot(e, events = NULL, drugDefaults = getDrugDefaultsGlobal(),
+                      eventDefaults = NULL, normalization = "Peak effect site")$plotResults
+  expect_false(any(as.character(n$Site) %in% OXYGEN_SITES))
 })

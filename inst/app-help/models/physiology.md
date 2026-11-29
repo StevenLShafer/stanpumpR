@@ -21,7 +21,8 @@ When the physiology is away from normal, by the sliders or by physiology
 events, each drug it changes loses its shaded band, and a **grey ribbon**
 fills the space between the drug's curve at normal physiology and its curve
 at the physiology entered. The drug's own line is the changed curve; the other
-edge of the ribbon is where the curve would be with normal physiology. A drug
+edge of the ribbon is where the curve would be with normal physiology. The legend names it,
+under **Physiology**, while one is drawn. A drug
 the physiology does not change keeps its band. The ribbon follows the line the
 panel draws: the effect-site line where it is shown, the plasma line
 otherwise. It is not drawn under normalization. (Steven Shafer, 25 November

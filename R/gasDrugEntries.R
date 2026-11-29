@@ -257,6 +257,19 @@ GAS_PH_UNITS <- c(plain = "arterial", alpha = "as read at 37 \u00b0C",
 #' @keywords internal
 BLOOD_GAS_SITES <- c(endTidal = "End-tidal CO2", arterial = "Arterial CO2", single = "Blood gas")
 
+#' The lines of the oxygen panel, as the plot's legend names them
+#'
+#' The end-tidal oxygen and the arterial oxygen tension (both in % of an
+#' atmosphere) are lines of their own, drawn whatever the plasma and
+#' effect-site line types.  Until 2026-11-29 they were the panel's plasma and
+#' effect-site lines, and since the app's default plasma line is blank and
+#' every run carries a shunt (10% under anesthesia), the only line drawn was
+#' the arterial tension: 2 L/min of oxygen read about 62% and looked as if a
+#' third of the lungs' gas were something else (Steven L. Shafer, 2026-11-29:
+#' "This is wrong. The only gas going into the system is oxygen").
+#' @keywords internal
+OXYGEN_SITES <- c(endTidal = "End-tidal O2", arterial = "Arterial O2")
+
 #' Whether a run's temperature is 37 C throughout
 #' @param sim simulateGases()'s value
 #' @keywords internal

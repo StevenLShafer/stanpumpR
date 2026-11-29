@@ -270,6 +270,15 @@ simulationPlot <- function(
       BLOOD_GAS_SITES[["single"]]
   }
 
+  # Oxygen's two lines likewise (OXYGEN_SITES): with the default blank plasma
+  # line only the arterial tension was drawn, which on oxygen with the 10%
+  # shunt reads about 62% and looked like the lungs' gas.
+  oxygenRow <- allResults$Drug == "oxygen"
+  if (any(oxygenRow) && normalization == NORMALIZE_NONE) {
+    allResults$Site[oxygenRow & allResults$Site == "Plasma"] <- OXYGEN_SITES[["endTidal"]]
+    allResults$Site[oxygenRow & allResults$Site == "Effect Site"] <- OXYGEN_SITES[["arterial"]]
+  }
+
   if (plasmaLinetype == "blank")
   {
     #   cat ("removing plasma concentrations\n")
@@ -886,7 +895,7 @@ simulationPlot <- function(
 
   ##################################################
 
-  plotResults$Site <- factor(plotResults$Site,levels=c("Plasma", "Effect Site", PLOT_ID_EVENTS, "Recovery", "Rate", "Compartment", unname(BLOOD_GAS_SITES)), ordered=TRUE)
+  plotResults$Site <- factor(plotResults$Site,levels=c("Plasma", "Effect Site", PLOT_ID_EVENTS, "Recovery", "Rate", "Compartment", unname(BLOOD_GAS_SITES), unname(OXYGEN_SITES)), ordered=TRUE)
   plotResults <- plotResults[!is.na(plotResults$Y),]
 
   # Convert $Drug and $Wrap to factors to preserve order from plotTable
@@ -939,6 +948,7 @@ simulationPlot <- function(
   )
   # The blood gases' own lines (gasBloodGasEntries())
   linetypes <- c(linetypes, stats::setNames(c("solid", "dashed", "solid"), BLOOD_GAS_SITES))
+  linetypes <- c(linetypes, stats::setNames(c("solid", "dashed"), OXYGEN_SITES))
 
   # Step A1: create plotObject with lines from `plotResults`
 
@@ -1023,12 +1033,16 @@ simulationPlot <- function(
     plotObject <- plotObject +
       ggplot2::geom_ribbon(
         data = ribbons,
-        ggplot2::aes(x = Time, ymin = ymin, ymax = ymax, group = Drug),
-        fill = PHYSIOLOGY_RIBBON_FILL,
+        # the fill is mapped, to its one label, so that the legend says what
+        # the grey is (Shafer, 2026-11-29); every other filled layer keeps
+        # show.legend = FALSE, so this is the fill legend's only key
+        ggplot2::aes(x = Time, ymin = ymin, ymax = ymax, group = Drug,
+                     fill = PHYSIOLOGY_RIBBON_LABEL),
         alpha = PHYSIOLOGY_RIBBON_ALPHA,
         inherit.aes = FALSE,
-        show.legend = FALSE
+        show.legend = c(fill = TRUE, colour = FALSE, linetype = FALSE, alpha = FALSE)
       )
+  ribbonDrawn <- !is.null(ribbons) && nrow(ribbons) > 0
   plotObject <- plotObject +
     ggplot2::geom_line(
       data = data,
@@ -1119,13 +1133,16 @@ simulationPlot <- function(
                            # a blood gas panel's title says what it is
                            !isBloodGasSeries(drugFactors)]
     ) +
-    ggplot2::scale_fill_manual(values=drugColors)  +
+    ggplot2::scale_fill_manual(
+      values = c(drugColors, stats::setNames(PHYSIOLOGY_RIBBON_FILL, PHYSIOLOGY_RIBBON_LABEL)),
+      breaks = if (ribbonDrawn) PHYSIOLOGY_RIBBON_LABEL else NULL,
+      name = PHYSIOLOGY_RIBBON_TITLE) +
     ggplot2::scale_alpha_manual(values = c(plotTable$alpha, 0.5)) +
     ggplot2::scale_linetype_manual(
       values = linetypes,
       # the carbon dioxide panel's two lines are named in the legend
       breaks = c("Plasma", "Effect Site",
-                 intersect(BLOOD_GAS_SITES[c("endTidal", "arterial")],
+                 intersect(c(OXYGEN_SITES, BLOOD_GAS_SITES[c("endTidal", "arterial")]),
                            as.character(plotResults$Site))))
 
   # Step A3: handle logarithmic Y axis
