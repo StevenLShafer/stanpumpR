@@ -4,7 +4,7 @@
 \alias{olanzapine}
 \title{Olanzapine pharmacokinetics (oral)}
 \usage{
-olanzapine(weight, height, age, sex, adjustToFFM = TRUE)
+olanzapine(weight, height, age, sex, adjustToFFM = TRUE, race = RACE_DEFAULT)
 }
 \arguments{
 \item{weight}{weight in kg}
@@ -21,6 +21,10 @@ patient's fat-free mass as described in the
 \code{FALSE} reproduces the published size scaling exactly.  Each drug
 file's header says what the switch changes for that model; for cefazolin
 it also sets the weight the creatinine-clearance estimate uses.}
+
+\item{race}{the Patient Profile's Race category (\code{RACE_VALUES}); a
+Black patient has 10\% higher CL/F (\code{OLANZAPINE_BLACK}), every other
+category the non-Black reference.}
 }
 \value{
 a list in the shape \code{getDrugPK()} expects

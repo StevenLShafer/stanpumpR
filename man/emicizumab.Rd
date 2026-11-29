@@ -4,7 +4,15 @@
 \alias{emicizumab}
 \title{Emicizumab pharmacokinetics (subcutaneous)}
 \usage{
-emicizumab(weight, height, age, sex, adjustToFFM = TRUE, albumin = NULL)
+emicizumab(
+  weight,
+  height,
+  age,
+  sex,
+  adjustToFFM = TRUE,
+  albumin = NULL,
+  race = RACE_DEFAULT
+)
 }
 \arguments{
 \item{weight}{weight in kg}
@@ -23,6 +31,10 @@ file's header says what the switch changes for that model; for cefazolin
 it also sets the weight the creatinine-clearance estimate uses.}
 
 \item{albumin}{serum albumin, g/dL, or NULL for the reference 4.5 g/dL}
+
+\item{race}{the Patient Profile's Race category (\code{RACE_VALUES}); a
+Black patient has 21.5\% lower V/F (\code{EMICIZUMAB_V_BLACK}), every other
+category the non-Black reference.}
 }
 \value{
 a list in the shape \code{getDrugPK()} expects

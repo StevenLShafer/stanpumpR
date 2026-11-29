@@ -4,7 +4,15 @@
 \alias{macitentan}
 \title{Macitentan (Bartolucci 2021)}
 \usage{
-macitentan(weight, height, age, sex, adjustToFFM = TRUE, creatinine = NULL)
+macitentan(
+  weight,
+  height,
+  age,
+  sex,
+  adjustToFFM = TRUE,
+  creatinine = NULL,
+  race = RACE_DEFAULT
+)
 }
 \arguments{
 \item{weight}{weight in kg}
@@ -24,6 +32,11 @@ it also sets the weight the creatinine-clearance estimate uses.}
 
 \item{creatinine}{serum creatinine, mg/dL, or NULL for an assumed normal
 value}
+
+\item{race}{the Patient Profile's Race category (\code{RACE_VALUES}): an
+Asian patient has macitentan V1 x (1 - 0.219) and aprocitentan CL2 and V2
+lowered (R/drugs_aprocitentan.R); every other category and Not entered take
+the non-Asian reference.}
 }
 \value{
 a list in the shape \code{getDrugPK()} expects

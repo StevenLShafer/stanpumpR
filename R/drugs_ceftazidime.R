@@ -60,8 +60,18 @@
 # The control stream's $THETA gives 9.1259 for theta(1), CL, an initial
 # value; Table S2's estimate is 7.75 and is used.  Its other initial values
 # round to Table S2's.  The reference (POP 1) is the healthy participant.
-# Race (non-Chinese, non-Japanese Asian CL x 0.864, Chinese CL x 0.916, and
-# Asian Vc x 0.865) is not applied: the Patient Profile has no race field.
+#
+# RACE (Table S2; applied since 2026-11-29 from the Patient Profile's Race
+# field, R/race.R).  The source fitted race on two parameters, the White or
+# Black reference being POP 1: clearance by Asian subgroup -- non-Chinese,
+# non-Japanese Asian CL x (1 - 0.136) = 0.864 (theta18), Chinese CL x (1 -
+# 0.0844) = 0.916 (theta19), Japanese CL at the reference -- and the central
+# volume for any Asian patient, Vc x (1 - 0.135) = 0.865 (theta23).  So the
+# Patient Profile's Asian: Japanese takes the Vc factor only; Asian: Chinese the
+# Chinese CL factor and the Vc factor; Asian: South Asian and Asian: other each
+# the non-Chinese-non-Japanese CL factor and the Vc factor; every non-Asian
+# category and Not entered take the reference, the curve the model showed before
+# the field existed.
 #
 # NCrCL is "body surface area-normalized CrCL": in children over two years
 # the updated bedside Schwartz equation, and in adults Cockcroft-Gault
@@ -185,6 +195,11 @@ CEFTAZIDIME_NCRCL_MAX   <- 150        # mL/min/1.73 m2, the control stream's cap
 # Infection factors (Table S2), by the Patient Profile's categories (see the
 # header's THE INFECTION)
 CEFTAZIDIME_VENTILATED  <- 1 + 0.202  # theta(22)
+# Race on clearance by Asian subgroup, and on Vc for any Asian (Table S2); see
+# the header's RACE.  Values are 1 + theta.
+CEFTAZIDIME_CL_ASIAN_OTHER <- -0.136   # theta18, non-Chinese non-Japanese Asian
+CEFTAZIDIME_CL_CHINESE     <- -0.0844  # theta19
+CEFTAZIDIME_VC_ASIAN       <- -0.135   # theta23, any Asian
 CEFTAZIDIME_INFECTION_CL <- c(none = 1, cUTI = 1, cIAI = 1.33,
                               pneumonia = 1.10, pneumoniaVentilated = 1.10, other = 1)
 CEFTAZIDIME_INFECTION_VC <- c(none = 1, cUTI = 1.49, cIAI = 1.83,
@@ -226,13 +241,24 @@ ceftazidimeRenalTerm <- function(ncrcl)
 #' @param pregnant is the patient pregnant?  \code{TRUE} raises the
 #'   creatinine clearance by \code{PREGNANCY_GFR_FACTOR} when the creatinine
 #'   is blank.
+#' @param race the Patient Profile's Race category (\code{RACE_VALUES}): an
+#'   Asian patient has Vc x 0.865, and clearance x 0.864 (South Asian or other
+#'   Asian), x 0.916 (Chinese) or unchanged (Japanese); every non-Asian category
+#'   and Not entered take the reference.
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @export
 ceftazidime <- function(weight, height, age, sex, adjustToFFM = TRUE,
                         creatinine = NULL, gestationalAge = NULL,
-                        infection = INFECTION_DEFAULT, pregnant = FALSE)
+                        infection = INFECTION_DEFAULT, pregnant = FALSE,
+                        race = RACE_DEFAULT)
 {
   infection <- checkInfection(infection)
+  race <- checkRace(race)
+  # Race (see the header's RACE): clearance by Asian subgroup, Vc for any Asian.
+  raceClFactor <- if (identical(race, RACE_ASIAN_CHINESE)) 1 + CEFTAZIDIME_CL_CHINESE
+    else if (race %in% c(RACE_ASIAN_SOUTH, RACE_ASIAN_OTHER)) 1 + CEFTAZIDIME_CL_ASIAN_OTHER
+    else 1                               # Japanese and non-Asian take the reference
+  raceVcFactor <- if (raceIsAsian(race)) 1 + CEFTAZIDIME_VC_ASIAN else 1
   # Size (see the header's BODY SIZE): every weight term of the source, the
   # Cockcroft-Gault weight and its BSA read pkW.
   size <- pkSizeFactors(weight, height, age, sex, adjustToFFM,
@@ -265,8 +291,10 @@ ceftazidime <- function(weight, height, age, sex, adjustToFFM = TRUE,
 
   wtTerm <- (pkW / CEFTAZIDIME_WT_REF) *
     (CEFTAZIDIME_WT50 + CEFTAZIDIME_WT_REF) / (CEFTAZIDIME_WT50 + pkW)
-  cl <- CEFTAZIDIME_CL * wtTerm * renal * CEFTAZIDIME_INFECTION_CL[[infection]]  # L/h
-  vc <- CEFTAZIDIME_VC * (pkW / CEFTAZIDIME_WT_REF) * CEFTAZIDIME_INFECTION_VC[[infection]]
+  cl <- CEFTAZIDIME_CL * wtTerm * renal * CEFTAZIDIME_INFECTION_CL[[infection]] *
+    raceClFactor  # L/h
+  vc <- CEFTAZIDIME_VC * (pkW / CEFTAZIDIME_WT_REF) * CEFTAZIDIME_INFECTION_VC[[infection]] *
+    raceVcFactor
   vp <- CEFTAZIDIME_VP * (pkW / CEFTAZIDIME_WT_REF)
   q  <- CEFTAZIDIME_Q * (pkW / CEFTAZIDIME_WT_REF)^CEFTAZIDIME_Q_WT_EXP
 
@@ -290,7 +318,11 @@ ceftazidime <- function(weight, height, age, sex, adjustToFFM = TRUE,
     if (infection != INFECTION_NONE)
       sprintf(" (CL x %s, Vc x %s)", format(CEFTAZIDIME_INFECTION_CL[[infection]]),
               format(signif(CEFTAZIDIME_INFECTION_VC[[infection]], 4))) else "",
-    "; race not applied. Drawn for Avycaz (2.5 g = 2 g ",
+    if (raceIsAsian(race))
+      sprintf("; Asian race (CL x %s, Vc x %s)", format(signif(raceClFactor, 4)),
+              format(signif(raceVcFactor, 4)))
+    else "; non-Asian race",
+    ". Drawn for Avycaz (2.5 g = 2 g ",
     "ceftazidime + 0.5 g avibactam); avibactam not drawn. ",
     "https://doi.org/10.1002/cpt.2460")
   if (isTRUE(pregnant) && gfrPregnancy != 1 && age > CEFTAZIDIME_MATURATION_AGE)

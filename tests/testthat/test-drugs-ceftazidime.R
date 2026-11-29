@@ -149,7 +149,7 @@ test_that("pinned: the reference man with the switch off, a woman of 120 kg with
       "CL = 7.75 L/h x (WT/70)(53.5 + 70)/(53.5 + WT) x renal term, Vc 11.2 L x WT/70, ",
       "Q 5.33 L/h x (WT/70)^0.67, Vp 6.52 L x WT/70; Cockcroft-Gault x 1.73/BSA NCrCL ",
       "108 mL/min/1.73 m2 (assumed normal serum creatinine 0.9 mg/dL); infection: None ",
-      "(healthy); race not applied. Drawn for Avycaz (2.5 g = 2 g ceftazidime + 0.5 g ",
+      "(healthy); non-Asian race. Drawn for Avycaz (2.5 g = 2 g ceftazidime + 0.5 g ",
       "avibactam); avibactam not drawn. https://doi.org/10.1002/cpt.2460"))
   expect_equal_rounded(expected, X)
   on <- ceftazidime(120, 170, 50, "female", creatinine = 0.8)$PK$default

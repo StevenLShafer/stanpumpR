@@ -26,12 +26,16 @@
 #     Vp/F = 225 L,  Q/F = 6.15 L/h      (no covariates)
 #     ka   = 0.861 /h,  tlag = 0.782 h (fixed)
 #
-# Of the categorical covariates on CL/F only sex is applied here (female x
-# 0.862), because sex is the only one the Patient Profile carries.  Smoking
-# (x 1.30), Black race (x 1.10), rifampin (x 1.80), moderate hepatic (x 0.875,
-# fixed) and severe renal impairment (x 0.801) are not, so this is a
-# nonsmoker's curve; a smoker clears olanzapine 30% faster.  The fed-state F
-# multiplier (0.943) is not applied: this is the fasted reference.
+# Of the categorical covariates on CL/F, sex (female x 0.862) and, since
+# 2026-11-29, Black race (x 1.10, OLANZAPINE_BLACK, from the Patient Profile's
+# Race field, R/race.R; every other category and Not entered the non-Black
+# reference) are applied, because the Patient Profile carries them.  Smoking
+# (x 1.30), rifampin (x 1.80), moderate hepatic (x 0.875, fixed) and severe
+# renal impairment (x 0.801) are not, so this is a nonsmoker's curve; a smoker
+# clears olanzapine 30% faster.  The fed-state F multiplier (0.943) is not
+# applied: this is the fasted reference.  (Table 3's +10% for Black is taken
+# over Table 2's -10%, an internal inconsistency the Discussion resolves to
+# +10%; the digest card records it.)
 #
 # The parameters are APPARENT (/F), so olanzapine is offered orally only with
 # bioavailability_PO = 1.  Zang 2021's one-compartment Chinese psychiatric
@@ -72,6 +76,7 @@ OLANZAPINE_Q      <- 6.15    # L/h
 OLANZAPINE_KA     <- 0.861   # 1/h
 OLANZAPINE_TLAG   <- 0.782   # h, fixed in the source
 OLANZAPINE_FEMALE <- 0.862   # multiplier on CL/F
+OLANZAPINE_BLACK  <- 1.10    # CL/F for a Black patient, Table 3; see RACE
 OLANZAPINE_AGE_VC <- 0.356   # power of age/36 on Vc/F
 # Youngest age the Vc/F age term sees.  Sun's subjects were adults (olanzapine
 # and samidorphan are approved from 18), and the power term goes to zero at
@@ -94,10 +99,15 @@ OLANZAPINE_COHORT <- list(weight = 76.9, bmi = 25.5, age = 36, men = 411, women 
 #' parameters, with weight, age and sex covariates.  Plasma only.
 #'
 #' @inheritParams cefazolin
+#' @param race the Patient Profile's Race category (\code{RACE_VALUES}); a
+#'   Black patient has 10% higher CL/F (\code{OLANZAPINE_BLACK}), every other
+#'   category the non-Black reference.
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @export
-olanzapine <- function(weight, height, age, sex, adjustToFFM = TRUE)
+olanzapine <- function(weight, height, age, sex, adjustToFFM = TRUE,
+                       race = RACE_DEFAULT)
 {
+  race <- checkRace(race)
   size <- pkSizeFactors(weight, height, age, sex, adjustToFFM)
   wt <- if (isTRUE(adjustToFFM)) size$pkWeight else weight
   # Vp/F and Q/F, with no size term in the source: anchored at Sun's cohort,
@@ -113,7 +123,8 @@ olanzapine <- function(weight, height, age, sex, adjustToFFM = TRUE)
     v1 = OLANZAPINE_VC * (wt / 70) * (ageVc / 36)^OLANZAPINE_AGE_VC,
     v2 = OLANZAPINE_VP * sizeFree$volume,
     v3 = 1,
-    cl1 = OLANZAPINE_CL / 60 * (wt / 70)^0.75 * female,   # L/min
+    cl1 = OLANZAPINE_CL / 60 * (wt / 70)^0.75 * female *
+      (if (identical(race, RACE_BLACK)) OLANZAPINE_BLACK else 1),   # L/min; Race field
     cl2 = OLANZAPINE_Q / 60 * sizeFree$clearance,
     cl3 = 0,
     ka_PO = OLANZAPINE_KA / 60,                           # 1/min
@@ -127,6 +138,8 @@ olanzapine <- function(weight, height, age, sex, adjustToFFM = TRUE)
   reference <- paste0(
     "Sun L et al., J Clin Pharmacol 2021;61:1430-1441. ",
     "https://doi.org/10.1002/jcph.1911 (apparent oral parameters; ",
+    if (identical(race, RACE_BLACK)) "CL/F 10% higher for a Black patient (Race field); "
+      else "non-Black; ",
     "nonsmoker, fasted, no interacting drugs)"
   )
 

@@ -37,11 +37,15 @@
 # concentration, leaving the half-life alone.  Sex, renal function and
 # levodopa had no effect.
 #
-# WHAT IS HELD FIXED
-# ==================
-# Race has no Patient Profile field.  White (Frel 1.04) is used, the larger
-# share of the US and European trial population; an Asian patient's
-# concentrations are 4% lower than drawn.
+# RACE
+# ====
+# The source fitted a relative bioavailability by race, Asian the reference:
+# White 1.04, Others 1.16 (Black and other).  Frel divides both apparent
+# parameters and scales the concentration, leaving the half-life alone.  Read
+# from the Patient Profile's Race field (R/race.R) since 2026-11-29: an Asian
+# patient takes 1 (the reference), Black and other 1.16, and White or Not
+# entered 1.04, the White curve the model showed before the field existed (the
+# larger share of the US and European trial population).
 #
 # DOSE BASIS: tablets are labelled as safinamide BASE ("131.76 mg of
 # safinamide mesylate, equivalent to 100 mg"), and the phase 3 doses were the
@@ -88,7 +92,8 @@ SAFINAMIDE_CL_WT    <- 0.75    # fixed
 SAFINAMIDE_V_WT     <- 1       # fixed
 SAFINAMIDE_CL_AGE   <- -0.199
 SAFINAMIDE_AGE_REF  <- 60      # years, from "60-year old"
-SAFINAMIDE_F_WHITE  <- 1.04    # relative to Asian patients
+SAFINAMIDE_F_WHITE  <- 1.04    # relative bioavailability, White vs Asian
+SAFINAMIDE_F_OTHER  <- 1.16    # relative bioavailability, Others vs Asian; see RACE
 
 #' Safinamide pharmacokinetics (oral)
 #'
@@ -96,13 +101,22 @@ SAFINAMIDE_F_WHITE  <- 1.04    # relative to Asian patients
 #' review of NDA 207145; see the header of \code{R/drugs_safinamide.R}.
 #'
 #' @inheritParams cefazolin
+#' @param race the Patient Profile's Race category (\code{RACE_VALUES}).  The
+#'   source's reference group is Asian; relative bioavailability is 1.04 in
+#'   White patients and 1.16 in others (Black, other).  "Not entered" draws the
+#'   White curve, which is what the model showed before the field existed.
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @export
-safinamide <- function(weight, height, age, sex, adjustToFFM = TRUE)
+safinamide <- function(weight, height, age, sex, adjustToFFM = TRUE,
+                       race = RACE_DEFAULT)
 {
+  race <- checkRace(race)
   pkW <- if (isTRUE(adjustToFFM))
     pkSizeFactors(weight, height, age, sex, TRUE)$pkWeight else weight
-  frel <- SAFINAMIDE_F_WHITE
+  # Relative bioavailability by race (see RACE); Asian is the source reference.
+  frel <- if (raceIsAsian(race)) 1
+    else if (race %in% c(RACE_BLACK, RACE_OTHER)) SAFINAMIDE_F_OTHER
+    else SAFINAMIDE_F_WHITE
   cl <- SAFINAMIDE_CL * (pkW / 70)^SAFINAMIDE_CL_WT *
     (max(age, ADULT_AGE_TERM_FLOOR) / SAFINAMIDE_AGE_REF)^SAFINAMIDE_CL_AGE / frel
   v  <- SAFINAMIDE_V * (pkW / 70)^SAFINAMIDE_V_WT / frel
@@ -124,8 +138,13 @@ safinamide <- function(weight, height, age, sex, adjustToFFM = TRUE)
       "FDA Pharmacometrics Review of NDA 207145 (Xadago), Table 1, Model 136 ",
       "(phase 3 patients with Parkinson's disease): one compartment, CL/F ",
       "4.54 L/h x (weight/70)^0.75 x (age/60)^-0.199, V/F 168 L x weight/70, ",
-      "ka 1.19/h, both divided by the relative bioavailability of White ",
-      "patients, 1.04; doses as safinamide base; concentration only. ",
+      "ka 1.19/h, both divided by the relative bioavailability by race (Asian ",
+      "the reference 1, White ", signif(SAFINAMIDE_F_WHITE, 3),
+      ", others ", signif(SAFINAMIDE_F_OTHER, 3), "; ",
+      if (raceIsAsian(race)) "Asian"
+        else if (race %in% c(RACE_BLACK, RACE_OTHER)) "others, 1.16"
+        else "White, 1.04",
+      " here); doses as safinamide base; concentration only. ",
       "https://www.accessdata.fda.gov/drugsatfda_docs/nda/2017/207145Orig1s000ClinPharmR.pdf"
     )
   )
