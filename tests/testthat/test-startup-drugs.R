@@ -14,9 +14,11 @@ test_that("every drug that can be dosed has a category the menu knows", {
                   "irinotecanSN38", "cisplatinBound", "gemcitabineDFDU", "capecitabine5FU",
                   "norclozapine", "doxorubicinLiposomalFree", "ACT333679", "M6SUZ",
                   "aprocitentan", "colistin", "MEGX", "norpethidine", "PPX", "OR1896",
+                  # the factor VIII a VWF concentrate protects (R/vwfFactorVIII.R)
+                  "factorVIIIvwf",
                   # the components of a combination product, given only in it
                   # (R/combination-products.R)
-                  "artemether", "dihydroartemisinin", "lumefantrine", "ceftolozane",
+                  "artemether", "dihydroartemisinin", "lumefantrine", "ceftolozane", "ceftazidime", "piperacillin",
                   "air", "oxygen", "ventilation")
   # and the candidate models of a drug whose model the program chooses
   # (R/modelSelection.R), offered only through their drug's name
@@ -46,7 +48,7 @@ test_that("the menu lists the categories in order, each sorted by name", {
                      "gabapentin", "ibuprofen", "ketorolac", "meloxicam", "naproxen",
                      "pregabalin", "suzetrigine"))
   expect_identical(choices[["Hypnotics and sedatives"]],
-                   c("alprazolam", "clonazepam", "dexmedetomidine", "diazepam", "diphenhydramine",
+                   c("alprazolam", "ciprofol", "clonazepam", "dexmedetomidine", "diazepam", "diphenhydramine",
                      "esketamine", "etomidate",
                      "ketamine", "lorazepam", "midazolam", "propofol",
                      "remimazolam", "temazepam", "zolpidem"))

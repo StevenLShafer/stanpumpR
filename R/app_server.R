@@ -678,6 +678,10 @@ app_server <- function(input, output, session) {
       # at the reference age), keyed by drug, so a changed drug list does not
       # misalign it.
       state$values$macThreshold <- macThreshold()
+      # The Shunt fraction slider is the shunt under anesthesia too (R/
+      # endobronchial.R, 2026-11-28): a link without this was made when the
+      # slider acted only with the tube and sat hidden at 50%
+      state$values$shuntRule <- SHUNT_BOOKMARK_RULE
       state$values$endCe <- changedThresholds(drugDefaults())
       # And the Drug Library's changes, which the dose table's units, targets
       # and measured levels are in: a link without them reopened a drug moved
@@ -768,6 +772,10 @@ app_server <- function(input, output, session) {
         } else {
           DT <- converted
         }
+      }
+      if (length(restoredDT$notes) > 0) {
+        showNotification(paste(restoredDT$notes, collapse = " "), id = "bookmarkRenamed",
+                         type = "warning", duration = 20)
       }
       restoredET <- restoredEventTable(state$values$ET, getEventDefaults(), eventTableInit)
       if (restoredDT$changed || restoredET$changed) {
@@ -1374,6 +1382,12 @@ app_server <- function(input, output, session) {
   # input).  Only the models with an infection term read it (R/infection.R).
   infection <- reactive(choiceOf(input$infection, INFECTION_VALUES, INFECTION_DEFAULT))
 
+  # The Race and Hispanic or Latino controls, read the same way: one of their
+  # own choices, else "not entered", each model's own reference group.  Only
+  # the models with a race or ethnicity term read them (R/race.R).
+  race <- reactive(choiceOf(input$race, RACE_VALUES, RACE_DEFAULT))
+  ethnicity <- reactive(choiceOf(input$ethnicity, ETHNICITY_VALUES, ETHNICITY_DEFAULT))
+
   # NULL when the field is blank: the renal models then assume a normal value.
   creatinine <- reactive({
     x <- input$creatinine
@@ -1488,6 +1502,9 @@ app_server <- function(input, output, session) {
         endobronchial = endobronchial(),
         haemoglobin = haemoglobin(),
         shunt = shunt(),
+        ieRatio = ieRatio(),
+        metabolism = metabolism(),
+        respiratoryQuotient = respiratoryQuotient(),
         physiologyEvents = physiologyEvents(),
         age     = age(),
         maximum = plotMaximum(),
@@ -1567,11 +1584,51 @@ app_server <- function(input, output, session) {
   haemoglobin <- debounce(reactive({
     haemoglobinFromInput(input$physiology_haemoglobin)
   }), PHYSIOLOGY_DEBOUNCE_MS)
-  # The share of cardiac output through the unventilated lung, a fraction
-  # (R/endobronchial.R; Shafer, 2026-11-25)
-  shunt <- debounce(reactive({
-    shuntFromInput(input$physiology_shunt)
+  # The I:E ratio (R/gasProperties.R): the fresh gas's inspiratory share adds
+  # to the delivered ventilation.  One setting for the whole run.
+  ieRatio <- reactive(ieRatioFromInput(input$physiology_ie))
+  # Metabolism and the respiratory quotient (R/gasProperties.R): oxygen
+  # consumption and carbon dioxide production
+  metabolism <- debounce(reactive({
+    metabolismFromInput(input$physiology_metabolism)
   }), PHYSIOLOGY_DEBOUNCE_MS)
+  respiratoryQuotient <- debounce(reactive({
+    respiratoryQuotientFromInput(input$physiology_rq)
+  }), PHYSIOLOGY_DEBOUNCE_MS)
+  # The shunt, a fraction of cardiac output (R/endobronchial.R): one slider
+  # (Shafer, 2026-11-27), 10% under anesthesia and 50% with the endobronchial
+  # tube.  Ticking the box moves the slider to 50% and unticking it back to
+  # 10%.  The value is held in a reactiveVal, which tells its readers only of
+  # a value that differs, and is set to the box's default at once: otherwise
+  # the gases were simulated for the new box with the old shunt while the
+  # slider's update was on its way back from the browser, and then again.
+  # A restored link's box is not a change (ignoreInit), so its own slider
+  # value stands.
+  shuntSlider <- debounce(reactive(input$physiology_shunt), PHYSIOLOGY_DEBOUNCE_MS)
+  shunt <- reactiveVal(GAS_SHUNT_ANESTHESIA)
+  # A link from before the shunt under anesthesia (it records no shuntRule):
+  # without the tube its slider's value, hidden then at 50% and never
+  # applied, is not a shunt the user chose.  Noted before the first flush
+  # (onRestore()), so that the link is not first simulated at 50%.
+  shuntFromOldLink <- FALSE
+  onRestore(function(state) {
+    shuntFromOldLink <<- isBookmarkRestore(state$values) &&
+      !identical(state$values$shuntRule, SHUNT_BOOKMARK_RULE) &&
+      !endobronchialFromInput(state$input$endobronchialIntubation)
+  })
+  observeEvent(shuntSlider(), {
+    if (shuntFromOldLink) {
+      shuntFromOldLink <<- FALSE
+      shunt(GAS_SHUNT_ANESTHESIA)
+      updateSliderInput(session, "physiology_shunt", value = 100 * GAS_SHUNT_ANESTHESIA)
+      return()
+    }
+    shunt(shuntFromInput(shuntSlider(), endobronchial()))
+  }, ignoreNULL = FALSE, priority = 10)
+  observeEvent(input$endobronchialIntubation, {
+    shunt(gasShuntDefault(endobronchial()))
+    updateSliderInput(session, "physiology_shunt", value = 100 * shunt())
+  }, ignoreInit = TRUE, priority = 10)
 
   observeEvent(input$physiologyReset, {
     for (f in PHYSIOLOGY_FACTORS)
@@ -1581,15 +1638,28 @@ app_server <- function(input, output, session) {
     updateSliderInput(session, "physiology_altitude", value = ALTITUDE_DEFAULT)
     updateCheckboxInput(session, "endobronchialIntubation", value = FALSE)
     updateSliderInput(session, "physiology_haemoglobin", value = ARTERIAL_OXYGEN_HAEMOGLOBIN)
-    updateSliderInput(session, "physiology_shunt", value = 100 * ENDOBRONCHIAL_SHUNT_FRACTION)
-  })
+    updateSelectInput(session, "physiology_ie", selected = GAS_IE_DEFAULT)
+    updateSliderInput(session, "physiology_metabolism", value = GAS_METABOLISM_DEFAULT)
+    updateSliderInput(session, "physiology_rq", value = GAS_RESPIRATORY_QUOTIENT)
+    updateSliderInput(session, "physiology_shunt", value = 100 * GAS_SHUNT_ANESTHESIA)
+    # ignoreInit: a link made before the click was kept out of bookmarks
+    # (bookmarksToExclude) still carries it, and restores it as the input's
+    # first value, which must not reset the physiology the link saved
+    # (CodeRabbit, PR 1036)
+  }, ignoreInit = TRUE)
 
   # A link or a scenario that sets the physiology away from normal shows the
   # sliders, which otherwise wait behind physiologyIntro() (Shafer,
   # 2026-11-17): a changed slider is never hidden.
-  observeEvent(list(physiology(), altitude(), endobronchial()), {
+  # (the haemoglobin too, which the simulation uses as restored: Devin's
+  # review of PR 1036)
+  observeEvent(list(physiology(), altitude(), endobronchial(), shunt(), ieRatio(),
+                    haemoglobin(), metabolism(), respiratoryQuotient()), {
     if (!physiologyIsNormal(physiology()) || altitude() != ALTITUDE_DEFAULT ||
-        endobronchial())
+        endobronchial() || shunt() != GAS_SHUNT_ANESTHESIA || ieRatio() != GAS_IE_DEFAULT ||
+        haemoglobin() != ARTERIAL_OXYGEN_HAEMOGLOBIN ||
+        metabolism() != GAS_METABOLISM_DEFAULT ||
+        respiratoryQuotient() != GAS_RESPIRATORY_QUOTIENT)
       session$sendCustomMessage("physiology_show", list())
   })
 
@@ -1599,7 +1669,11 @@ app_server <- function(input, output, session) {
     skipped <- names(Filter(function(e) isTRUE(e$slidersSkipped), entries))
     physiologyNote(physiology(), combinationExpandDrugNames(doseTableClean()$Drug),
                    temperature = bodyTemperature(), skipped = skipped,
-                   altitude = altitude(), endobronchial = endobronchial())
+                   altitude = altitude(), endobronchial = endobronchial(),
+                   gasSettings = shunt() != gasShuntDefault(endobronchial()) ||
+                     haemoglobin() != ARTERIAL_OXYGEN_HAEMOGLOBIN ||
+                     metabolism() != GAS_METABOLISM_DEFAULT ||
+                     respiratoryQuotient() != GAS_RESPIRATORY_QUOTIENT)
   })
 
   # Physiology events (R/physiologyEvents.R): the Physiology rows of the
@@ -1644,10 +1718,10 @@ app_server <- function(input, output, session) {
       altitude = altitudeFromInput(input$physiology_altitude),
       endobronchial = as.numeric(endobronchialFromInput(input$endobronchialIntubation)),
       haemoglobin = haemoglobinFromInput(input$physiology_haemoglobin),
-      # The shunt acts only through the tube: without it the default, so an
-      # event's settings do not carry a hidden slider's value
-      shunt = if (endobronchialFromInput(input$endobronchialIntubation))
-        shuntFromInput(input$physiology_shunt) else ENDOBRONCHIAL_SHUNT_FRACTION)
+      metabolism = metabolismFromInput(input$physiology_metabolism),
+      respiratoryQuotient = respiratoryQuotientFromInput(input$physiology_rq),
+      shunt = shuntFromInput(input$physiology_shunt,
+                             endobronchialFromInput(input$endobronchialIntubation)))
   }
 
   observeEvent(input$physiologyCreateEventBtn, {
@@ -1748,6 +1822,8 @@ app_server <- function(input, output, session) {
         pregnant = pregnant(),
         pulmonaryHypertension = pulmonaryHypertension(),
         infection = infection(),
+        race = race(),
+        ethnicity = ethnicity(),
         adjustToFFM = adjustToFFM(),
         opioidTolerance = opioidTolerance(),
         buprenorphineOffset = buprenorphineOffset(),
@@ -1882,7 +1958,12 @@ app_server <- function(input, output, session) {
   nominalDrugs <- reactive({
     profileCode({
       ivChanged <- !physiologyIsNormal(physiology()) || nrow(physiologyEvents()) > 0
-      gasChanged <- ivChanged || altitude() != ALTITUDE_DEFAULT || isTRUE(endobronchial())
+      gasChanged <- ivChanged || altitude() != ALTITUDE_DEFAULT || isTRUE(endobronchial()) ||
+        shunt() != GAS_SHUNT_ANESTHESIA ||
+        # which the arterial oxygen follows at any shunt (Devin, PR 1022)
+        haemoglobin() != ARTERIAL_OXYGEN_HAEMOGLOBIN || ieRatio() != GAS_IE_DEFAULT ||
+        metabolism() != GAS_METABOLISM_DEFAULT ||
+        respiratoryQuotient() != GAS_RESPIRATORY_QUOTIENT
       if (!gasChanged) return(NULL)
       tryCatch({
         DT <- doseTableIV()
@@ -2002,21 +2083,11 @@ app_server <- function(input, output, session) {
                      na.rm = TRUE)
 
       # Lengthen the plot when the last dose or event comes within a margin of
-      # its end, using the ticks of the unit's next longer Max time (minutes
-      # and hours: 30 minutes, as always).  Never past the unit's longest Max
-      # time: a longer plot is a matter of choosing a larger unit.
-      margin <- TIME_EXTEND_MARGIN[[unit]]
-      longest <- slider$max
-      if ((maxTime + margin - 1) >= plotMaximum) {
-        steps <- maxTimes$steps[maxTimes$times >= (maxTime + margin)][1]
-        if (is.na(steps)) steps <- utils::tail(maxTimes$steps, 1)
-        plotMaximum <- ceiling((maxTime + margin)/steps) * steps
-        if (plotMaximum > longest) {
-          plotMaximum <- longest
-          steps <- utils::tail(maxTimes$steps, 1)
-        }
-        # A window that does not start at 0 is ticked for its own width
-        if (plotMinimum > 0) steps <- axisTimeStep(plotMinimum, plotMaximum, unit)
+      # its end (lengthenedPlot() in R/utils-time.R)
+      lengthened <- lengthenedPlot(requestedMaximum, maxTime, unit, plotMinimum, slider$max)
+      if (!is.null(lengthened)) {
+        plotMaximum <- lengthened$plotMaximum
+        steps <- lengthened$steps
       }
 
       # Doses and events the plot cannot reach (see the observer below)
@@ -2024,7 +2095,8 @@ app_server <- function(input, output, session) {
         doses = sum(doseTableClean()$Time >= plotMaximum),
         events = sum(as.numeric(eventTableClean()$Time) >= plotMaximum)
       )
-      list(plotMinimum = plotMinimum, plotMaximum = plotMaximum, steps = steps, beyond = beyond)
+      list(plotMinimum = plotMinimum, plotMaximum = plotMaximum, steps = steps, beyond = beyond,
+           requestedMaximum = requestedMaximum)
     }, name = "plotInfo() reactive")
   })
 
@@ -2033,6 +2105,53 @@ app_server <- function(input, output, session) {
   plotMinimum <- reactive(plotInfo()$plotMinimum)
   # Tick spacing, in minutes, for the current time unit
   steps       <- reactive(plotInfo()$steps)
+
+  # A plot lengthened past the Max time asked for moves the slider to the
+  # length drawn (Steven L. Shafer, 2026-11-28: "I would move the slider...
+  # There is some dissonance for the user if the slider shows 5 while the max
+  # time shows 150"; Devin's QA of PR 1029 took it for a defect).  The new
+  # value is the lengthened end, on the slider's step and within its range
+  # (snapMaximum()), which is at or past the last dose or event plus the
+  # margin, so plotInfo() does not lengthen the plot again from it; where the
+  # plot stopped at the unit's longest length the slider stops there too, and
+  # the next pass ends at the same place.  Only for the Max time the plot was
+  # computed from and the slider still shows: while a slider is being dragged
+  # the two differ, and the drag is the user's.  The plot stays as drawn while
+  # the browser reports the slider's new value, which then gives the same end.  `maximumLengthened` records
+  # the move, so that what follows the default settings (the repeating oral
+  # switch below) still sees them as the default.
+  maximumLengthened <- new.env()
+  observe({
+    info <- tryCatch(plotInfo(), error = function(e) NULL)
+    if (is.null(info)) return()  # waiting: leave things as they are
+    shown <- asScalarNumeric(isolate(input$maximum))
+    if (!is_valid_number(shown) || !isTRUE(shown == info$requestedMaximum)) return()
+    unit <- isolate(timeUnit())
+    target <- lengthenedMaximum(info$plotMaximum, shown, unit)
+    if (is.null(target)) return()
+    maximumLengthened$from <- if (isTRUE(maximumLengthened$to == shown)) maximumLengthened$from else shown
+    maximumLengthened$to <- target
+    # Not through syncTimeSliders(): that makes plotInfo() wait for the
+    # browser's report, and the plot, already drawn to this length, would
+    # blank until it came
+    updateSliderInput(session, "maximum", value = target)
+  })
+  # Any other Max time is the user's (or a scenario's, a link's): the record
+  # of the move is dropped, so that coming back to the number the app once
+  # set is a choice, not the default lengthened (Devin's review of PR 1036)
+  observeEvent(input$maximum, ignoreInit = TRUE, {
+    maximum <- asScalarNumeric(input$maximum)
+    if (!isTRUE(maximumLengthened$to == maximum)) {
+      maximumLengthened$from <- NULL
+      maximumLengthened$to <- NULL
+    }
+  })
+  # The Max time the user or the defaults set: the slider's, or what it was
+  # before the plot's lengthening moved it
+  chosenMaximum <- function() {
+    maximum <- suppressWarnings(as.numeric(isolate(input$maximum)))
+    if (isTRUE(maximumLengthened$to == maximum)) maximumLengthened$from else maximum
+  }
 
   # The length of a plot in words, as the Max time list says it ("14 days"),
   # or, for a plot lengthened past the last dose, as a duration
@@ -2137,7 +2256,9 @@ app_server <- function(input, output, session) {
     minimum <- suppressWarnings(as.numeric(isolate(input$minimum)))
     atDefault <- identical(isolate(timeUnit()), TIME_UNIT_DEFAULT) &&
       identical(isolate(input$timeMode), TIME_MODE_DEFAULT) &&
-      isTRUE(suppressWarnings(as.numeric(isolate(input$maximum))) == TIME_MAXIMUM_DEFAULT) &&
+      # (the slider's own value, or the one it had before a lengthened plot
+      # moved it: chosenMaximum())
+      isTRUE(chosenMaximum() == TIME_MAXIMUM_DEFAULT) &&
       (length(minimum) == 0 || isTRUE(minimum == 0))
     if (!atDefault) {
       # The user chose the time settings; the default no longer applies
@@ -2410,6 +2531,8 @@ app_server <- function(input, output, session) {
       pregnant = pregnant(),
       pulmonaryHypertension = pulmonaryHypertension(),
       infection = infection(),
+      race = race(),
+      ethnicity = ethnicity(),
       adjustToFFM = adjustToFFM(),
       osmolality = osmolality(),
       creatinine = creatinine(),
@@ -2430,6 +2553,9 @@ app_server <- function(input, output, session) {
       endobronchial = endobronchial(),
       haemoglobin = haemoglobin(),
       shunt = shunt(),
+      ieRatio = ieRatio(),
+      metabolism = metabolism(),
+      respiratoryQuotient = respiratoryQuotient(),
       physiologyEvents = physiologyEvents(),
       # Whether each companion model was actually drawn, not just its box
       # ticked (companionGroupsShown()).
@@ -3292,6 +3418,7 @@ app_server <- function(input, output, session) {
   # its points are too far apart to animate (viewerPlotEntry()). A snapshot
   # of the committed dose table at the click.
   viewerAvailable <- function(drug) {
+    drug <- viewerDrawnDrug(drug)
     isTRUE(tryCatch(is.null(viewerProblem(isolate(drugs())[[drug]])), error = function(e) FALSE))
   }
 
@@ -3342,7 +3469,10 @@ app_server <- function(input, output, session) {
 
   observeEvent(input$openViewer, {
     profileCode({
-      drug <- skipTarget()$drug
+      # The dialog is the dose table's drug; the Visualizer draws what is
+      # plotted, a one-component product's component (Devin's review of PR
+      # #1041: Zosyn's dialog lost the button piperacillin's panel had)
+      drug <- viewerDrawnDrug(skipTarget()$drug)
       token <- as.character(input$openViewer)
       removeModal()
       launchViewer(drug, token)

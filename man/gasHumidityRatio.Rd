@@ -10,12 +10,14 @@ gasHumidityRatio(body)
 \item{body}{a gas body}
 }
 \value{
-w, 1 at sea level
+w, 1 at sea level and 37 C
 }
 \description{
 Inspired gas is humidified in the airway to the water vapour pressure,
 which does not change with altitude, so the other gases share P_B - 47
-Torr.  The engine's tensions are sea-level partial pressures, in which
+Torr at 37 C; in a cooled patient the vapour pressure is that of the body's
+temperature (\code{gasWaterVapourPressure()}; 35.6 Torr at 32 C), so w is
+1.016 at sea level and 32 C.  The engine's tensions are sea-level partial pressures, in which
 the sea-level humidification is already carried (MAC and every sea-level
 validation are of humidified alveolar gas), so only the CHANGE in the dry
 share matters: w = ((P_B - 47) / P_B) / ((760 - 47) / 760), exactly 1 at

@@ -185,7 +185,25 @@ arterialOxygen <- function(alveolar, shunt, Qco, VO2, hb = ARTERIAL_OXYGEN_HAEMO
   s <- which(shunt > 0)
   if (length(s) > 0) {
     cc <- oxygenContent(PAO2[s], hb)
-    # (s / (1 - s)) VO2 / Q, mL/min over dL/min
+    # (s / (1 - s)) VO2 / Q, mL/min over dL/min.  Where that is more than
+    # the end-capillary blood holds (a large shunt with little haemoglobin,
+    # a low cardiac output or, since the Metabolism slider, a high
+    # consumption: 9.8 mL/dL at a 50% shunt, 5 L/min and twice normal,
+    # against 7.5 at 4 g/dL on pure oxygen) the steady state has no solution
+    # and the content, the tension and the saturation read 0: the settings
+    # cannot be sustained, which the help page says (*Where the arithmetic
+    # runs out*; Devin's review of PR 1039, 2026-11-28, a limit that the
+    # cardiac output slider could already reach).  Steven L. Shafer,
+    # 2026-11-28: "Let the reading show 0, which is obviously the lower bound
+    # and is what would actually be measured when there is no steady-state
+    # solution because all of the oxygen in the blood has been extracted.
+    # Actually, it would not have been extracted, because there must be a
+    # gradient, and the tissues would need to go negative for the arterial
+    # blood to reach 0."  And: "It also would not reach 0 because the tissue
+    # would have died well before that, so oxygen uptake by the tissue would
+    # have stopped probably when the PaO2 dropped below 40.  That's a guess
+    # on my part."  So 0 stays, as the bound and not as a prediction; the 40
+    # mmHg is his guess, recorded here and not used or printed.
     ca <- cc - shunt[s] / (1 - shunt[s]) * (1000 * VO2[s]) / (10 * Qco[s])
     PaO2[s] <- oxygenTensionOfContent(ca, hb, upper = PAO2[s])
   }
@@ -210,7 +228,9 @@ gasArterialOxygen <- function(sim)
     else if (is.null(sim$bodySteps) && !is.null(sim$Qco)) sim$Qco
     else b$Q_cardiac, numeric(1))
   # The engine stops consuming oxygen once the alveoli hold none
-  VO2 <- vapply(bodies, function(b) b$VO2, numeric(1)) * (ox[, 2] > 0)
+  # (the consumption in force: the Metabolism slider and body temperature,
+  # gasOxygenConsumption())
+  VO2 <- vapply(bodies, gasOxygenConsumption, numeric(1)) * (ox[, 2] > 0)
   hb <- vapply(bodies, function(b)
     if (is.null(b$haemoglobin)) ARTERIAL_OXYGEN_HAEMOGLOBIN else b$haemoglobin, numeric(1))
   out <- do.call(rbind, lapply(split(seq_len(n), hb), function(r)

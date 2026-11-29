@@ -1,12 +1,16 @@
 # CodeRabbit configuration for stanpumpR.
 #
-# This file exists for ONE reason: to keep the paper digest cards out of
-# CodeRabbit's review, so its budget is spent on code.  Everything else is left
-# at CodeRabbit's defaults deliberately -- do not add settings here without a
-# reason written down, because a setting recorded nowhere is a setting nobody
-# can audit later.
+# This file exists for TWO reasons and nothing else: to keep the paper digest
+# cards OUT of CodeRabbit's review, so its budget is spent on code, and to put
+# the hand-maintained CSV registers back IN, CodeRabbit blocking every .csv by
+# default.  Everything else is left at CodeRabbit's defaults deliberately -- do
+# not add settings here without a reason written down, because a setting
+# recorded nowhere is a setting nobody can audit later.
 #
-# WHY (Steven L. Shafer, 2026-11-26).  CodeRabbit began refusing reviews:
+# ===========================================================================
+# 1.  THE DIGEST CARDS ARE OUT  (Steven L. Shafer, 2026-11-26)
+# ===========================================================================
+# CodeRabbit began refusing reviews:
 #
 #   "Your organization has reached its usage spending cap ... 86 included PR
 #    review attempts over the past 7 days set your current allowance at 1
@@ -28,8 +32,18 @@
 # catches on code have been substantial -- twenty findings on PR #730, three
 # more in its second pass over the fixes for them.  The cards are not
 # unreviewed in any case: `digest_run.py` checks that each card's YAML parses,
-# `test-digest-cards.R` holds them to the card format, and a human or a session
-# reads the `open_questions` of every batch before it is merged.
+# `papers/_build/digest_prep.py` holds them to the card format, and a human or a
+# session reads the `open_questions` of every batch before it is merged.
+#
+# BUT NOTE WHERE THAT FORMAT CHECK RUNS.  digest_prep.py is part of the paper
+# archive's pipeline, not of CI: it runs when somebody runs update.bat, and it
+# reports to `digests/STATUS.md` in the archive, outside this repository.  So no
+# check on a pull request looks at a card's format, and a malformed card merges
+# green.  That is not hypothetical: fifteen cards reached master with their
+# opening `---` fence missing its newline, so they had no parseable frontmatter
+# at all, and the only thing that noticed was digest_prep.py, days later
+# (2026-11-28).  Earlier wording here named a `test-digest-cards.R`, which has
+# never existed in this repository.
 #
 # THE RULE THE CARDS STILL HAVE TO MEET, since CodeRabbit will no longer catch
 # a breach of it: a card may quote a paper at most once and never beyond 15
@@ -37,10 +51,110 @@
 # PDFs are copyrighted, and the cards are publishable only because they hold
 # facts and paraphrase.  Whoever writes or merges a card now owns that check.
 #
+# ===========================================================================
+# 2.  THE CSV REGISTERS ARE IN  (2026-11-28)
+# ===========================================================================
+# CodeRabbit blocks `**/*.csv` by default, one of about a hundred patterns it
+# puts in front of this list, so a pull request touching only a CSV was not
+# reviewed at all -- and the comment above said "Everything else is reviewed",
+# which was false.  PR #1038 changed `papers/pending-work.csv` and nothing
+# else; CodeRabbit posted "Review was skipped due to path filters", Devin
+# reviewed it, and Devin found a real defect in the prose (two interlibrary
+# requests recorded on one date, which read as a breach of the one-a-day rule
+# stated in the same row).
+#
+# That file is the register of every paper a model is waiting for.  Beside it
+# are the hand-maintained parameter tables -- `inst/extdata/therapeuticRanges.csv`,
+# `physiologyParameters.csv`, `pdAdaptation.csv`, `pdEffect.csv`,
+# `illicitRouteRegistry.csv`, `drugDefaults_global.csv`, `fdaLabels.csv` (whose
+# DailyMed rows a script refreshes, but whose row for a new drug is written by
+# hand, `docs/adding-a-drug.md` item 7) -- and the library expansion's four
+# hand-kept registers, `plan.csv`, `archive-status.csv`, `combination-only.csv`
+# and `outpatient-leads.csv`.  Those are prose and numbers with sources and a
+# verification column: exactly what a reviewer can check, and nothing a test
+# can.
+#
+# HOW THE OVERRIDE HAS TO BE SPELLED, because getting this wrong is worse than
+# leaving it alone.  CodeRabbit's filters are not per-file.  A narrower include
+# does NOT override a default block, and any include that is not a default's
+# own spelling turns the whole list into an ALLOWLIST -- so an entry of
+# `papers/pending-work.csv` would have left the CSV block in place AND stopped
+# CodeRabbit reviewing every .R file in the repository.  The entry therefore
+# has to be the default's own `**/*.csv`, which un-blocks every CSV at once;
+# the generated ones are then excluded again.  Exclusions always win, whatever
+# the order, and never create an allowlist, so adding to that list is safe.
+#
+# WHY THE GENERATED ONES GO BACK OUT.  A CSV that a `data-raw/*.R` script
+# writes already has a reviewer: the script, which is in the same pull request,
+# and which is where a fix has to be made in any case -- the standing rule is
+# to edit the generator, never the CSV, so a finding against the output would
+# be aimed at the wrong file.  Reading the output as well spends the quota this
+# file exists to protect, and some of it is large:
+# `docs/nlmixr2lib/models-outside-library.csv` is 1.9 MB of machine-written
+# cross-reference, and `pregnancyRegistry.csv` 0.5 MB.  The validation fixtures
+# under `inst/validation/` and the digitised figure data under `tests/` are
+# machine output for the same reason.
+#
+# HOW TO TELL WHICH IS WHICH, because the first draft of the list got four
+# files wrong and Devin Review caught three of them.  Being MENTIONED in a
+# `data-raw/*.R` script does not make a CSV generated: the scripts READ their
+# hand-kept inputs by name too, and a grep for the file name finds both.  The
+# test is whether a script WRITES it -- and the write can be a helper taking a
+# bare name (`writeCsv(x, "candidate-papers.csv")` in nlmixr2libCrossCheck.R),
+# which a grep for the path will miss in the other direction.  So read the
+# script, and where the file itself says "Generated by ... -- do not hand-edit"
+# in a header comment, believe it.
+#
+# KEEPING THE LIST HONEST.  A NEW generated CSV has to be added to the
+# exclusions when its data-raw script is written, or CodeRabbit will start
+# reviewing its output.  A new hand-maintained one needs nothing: it is
+# reviewed by default now, which is the point.
+#
+# WHAT THE PULL REQUEST THAT MADE THIS CHANGE DID AND DID NOT PROVE (#1040).
+# It changed only this file, so a successful review showed the half that could
+# have gone badly -- that `**/*.csv` did not turn the list into an allowlist,
+# since a .yaml file was still reviewed -- and CodeRabbit's own run
+# configuration named the branch and commit it read the file from, confirming
+# that a trusted same-repo pull request is reviewed under its own config rather
+# than the base's.  It did NOT show that a CSV is now reviewed, no CSV being in
+# it; Devin Review made that point.  That half was settled separately, on a
+# pull request changing only `papers/pending-work.csv`.
+#
+# ===========================================================================
+# Devin Review is the counterpart of this file, through REVIEW.md at the
+# repository root, and REVIEW.md states the invariant: whatever one reviewer
+# skips, the other skips.  So REVIEW.md carries both lists -- the digest cards
+# and the generated CSVs -- and a change here needs the matching change there.
+# Devin has no CSV block of its own in its defaults, which is why it reviewed
+# the pending-work register that CodeRabbit had been skipping.
+#
 # If the quota stops being the binding constraint, the honest thing is to
-# delete this file rather than let an unexplained exclusion persist.
+# delete section 1 rather than let an unexplained exclusion persist.
 
 reviews:
   path_filters:
-    # Paper evidence cards: see the note above.  Everything else is reviewed.
+    # Paper evidence cards: section 1.
     - "!papers/digests/**"
+
+    # CSV un-blocked: section 2.  This must stay the default's own spelling.
+    - "**/*.csv"
+
+    # Written by data-raw/: review the script, not its output.
+    - "!inst/extdata/anticoagulant*.csv"
+    - "!inst/extdata/antidiabetic*.csv"
+    - "!inst/extdata/antihypertensive*.csv"
+    - "!inst/extdata/antiseizure*.csv"
+    - "!inst/extdata/chemotherapy*.csv"
+    - "!inst/extdata/parkinsons*.csv"
+    - "!inst/extdata/pregnancyRegistry.csv"
+    - "!inst/extdata/vasoactive*.csv"
+    - "!docs/independent-extraction/*.csv"
+    - "!docs/library-expansion/candidates.csv"
+    - "!docs/nlmixr2lib/*.csv"
+
+    # Written by a validation run or by digitising a published figure; each of
+    # the gasman files says "Generated by ... -- do not hand-edit" in its own
+    # header, gasman_cpp_fixture.csv is GasMan's C++ output captured, and the
+    # front-end fixtures are points read off a figure.
+    - "!inst/validation/**/*.csv"
+    - "!tests/testthat/fixtures/**/*.csv"

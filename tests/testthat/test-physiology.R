@@ -454,8 +454,15 @@ test_that("the panel note counts the inhaled agents only when cardiac output mov
   liver <- txt(c(liver = 0.5))
   # altitude and endobronchial intubation too (Carbon's second repository
   # audit, A2-F24)
-  expect_match(liver, "respond to cardiac output, body temperature, altitude and endobronchial intubation only",
+  expect_match(liver, "respond only to cardiac output, body temperature and their own settings: altitude, endobronchial intubation, shunt, haemoglobin, metabolism and the respiratory quotient.",
                fixed = TRUE)
+  # One of those settings moved: the agents are changed, and the note says so
+  # (Devin's review of PR 1039)
+  moved <- as.character(physiologyNote(c(liver = 0.5), drugs, gasSettings = TRUE))
+  expect_match(moved, "propofol, sevoflurane", fixed = TRUE)
+  expect_false(grepl("respond only to", moved))
+  expect_match(as.character(physiologyNote(NULL, "sevoflurane", gasSettings = TRUE)),
+               "Changed: </strong>\\s*sevoflurane")
   expect_false(grepl("no physiology data yet): </strong>sevoflurane", liver, fixed = TRUE))
 })
 
@@ -465,10 +472,11 @@ test_that("simulateGases() keeps its positional arguments: physiology comes last
   args <- names(formals(simulateGases))
   expect_identical(args[1:9], c("doseTable", "weight", "age", "maximum", "cardiacOutput",
                                 "uptakeEffect", "circuit", "deadSpace", "oxygenUptake"))
-  expect_identical(utils::tail(args, 10),
+  expect_identical(utils::tail(args, 14),
                    c("physiology", "temperature", "altitude", "endobronchial",
                      "physiologyEvents", "haemoglobin", "shunt", "height", "sex",
-                     "adjustToFFM"))
+                     "adjustToFFM", "volumeConversion", "ieRatio", "metabolism",
+                     "respiratoryQuotient"))
   # The old positional call that turns the uptake coupling off still does.
   expect_equal(simulateGases(SEVO_RUN, 70, 50, 30, NULL, FALSE)$results,
                simulateGases(SEVO_RUN, 70, 50, 30, uptakeEffect = FALSE)$results)
@@ -533,10 +541,19 @@ test_that("the email workbook records the physiology sliders", {
   rows <- physiologyCovariateRows(c(cardiac = 0.5), 32)
   # The factors, the body temperature, the altitude (R/altitude.R) and
   # endobronchial intubation with its shunt fraction (R/endobronchial.R)
-  # and the haemoglobin (R/arterialOxygen.R)
-  expect_equal(nrow(rows), length(PHYSIOLOGY_FACTORS) + 5)
+  # and the haemoglobin (R/arterialOxygen.R), and the I:E ratio
+  # (R/gasProperties.R), and the metabolism and the respiratory quotient
+  expect_equal(nrow(rows), length(PHYSIOLOGY_FACTORS) + 8)
+  expect_equal(rows$Value[grepl("Metabolism", rows$Covariate)], "1")
+  expect_equal(rows$Value[grepl("Respiratory quotient", rows$Covariate)], "0.8")
+  off <- physiologyCovariateRows(NULL, metabolism = 1.5, respiratoryQuotient = 0.9)
+  expect_equal(off$Value[grepl("Metabolism", off$Covariate)], "1.5")
+  expect_equal(off$Value[grepl("Respiratory quotient", off$Covariate)], "0.9")
+  expect_equal(rows$Value[grepl("I:E ratio", rows$Covariate)], "1:2")
   expect_equal(rows$Value[grepl("Haemoglobin", rows$Covariate)], "15")
-  expect_equal(rows$Value[grepl("Shunt fraction", rows$Covariate)], "50")
+  # The shunt under anesthesia without the tube, 50% with it (2026-11-28)
+  expect_equal(rows$Value[grepl("Shunt fraction", rows$Covariate)], "10")
+  expect_equal(physiologyCovariateRows(NULL, endobronchial = TRUE)$Value[8], "50")
   expect_equal(rows$Value[grepl("Endobronchial", rows$Covariate)], "no")
   expect_equal(rows$Value[grepl("Altitude", rows$Covariate)], "0 (760 Torr)")
   expect_equal(rows$Value[rows$Covariate == "Body temperature (C)"], "32")
@@ -545,13 +562,14 @@ test_that("the email workbook records the physiology sliders", {
   expect_equal(rows$Value[rows$Covariate == "Liver function (multiple of normal)"], "normal")
   n <- length(PHYSIOLOGY_FACTORS)
   expect_true(all(physiologyCovariateRows(NULL)$Value[seq_len(n)] == "normal"))
-  expect_true(all(utils::head(physiologyCovariateRows("x", "y", "z")$Value, -3) == "unreadable"))
+  expect_true(all(utils::head(physiologyCovariateRows("x", "y", "z")$Value, -6) == "unreadable"))
 })
 
 # ---- Body temperature (Shafer, 2026-11-16) ----------------------------------
 # Hypothermia raises every partition coefficient of a volatile agent by
-# exp(-slope (T - 37)) (Zhou 2002 blood, Zhou 2001 tissues: tissue:blood
-# unchanged) and lowers its MAC along Liu 2001's regression.
+# exp(-slope (T - 37)), blood by Zhou 2002's slope and each tissue by its own
+# (Zhou and Liu 2001; Shafer, 2026-11-27: "use tissue specific slopes"), and
+# lowers its MAC along Liu 2001's regression.
 
 test_that("gasPropertiesAt() follows Zhou 2002 and Liu 2001, and is the table at 37 C", {
   p37 <- getGasProperties()
@@ -564,9 +582,11 @@ test_that("gasPropertiesAt() follows Zhou 2002 and Liu 2001, and is the table at
     i <- p37$gas == g
     f <- exp(GAS_SOLUBILITY_TEMPERATURE_SLOPE[[g]] * 6)
     expect_equal(p31$lambda_blood[i], p37$lambda_blood[i] * f)
-    # Tissue:blood unchanged (Zhou 2001).
-    expect_equal(p31$tg_brain[i] / p31$lambda_blood[i], p37$tg_brain[i] / p37$lambda_blood[i])
-    expect_equal(p31$tg_fat[i] / p31$lambda_blood[i], p37$tg_fat[i] / p37$lambda_blood[i])
+    # Each tissue by its own slope (Zhou and Liu 2001, Table 1), so
+    # tissue:blood moves a little with temperature (it was held fixed until
+    # 2026-11-28)
+    for (col in names(GAS_TISSUE_TEMPERATURE_SLOPE))
+      expect_equal(p31[[col]][i], p37[[col]][i] * exp(GAS_TISSUE_TEMPERATURE_SLOPE[[col]][[g]] * 6))
   }
   # Zhou 2002's own regression for isoflurane at a haematocrit of 40%:
   # ln(lambda) = -0.0382 T + 0.0154 HCT + 1.120, so lambda(31) / lambda(37).

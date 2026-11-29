@@ -25,6 +25,7 @@ oxytocin,ng,mcg,mcg/min,U,"U,U/hr,U/min,mU/min,mcg,mg,mg/kg,mcg/min",#008F7D,0.0
 oxycodone,ng,mg,mg/hr,mg PO,"mg,mg/hr,Plasma target,Effect site target,mg PO,mg PO liquid,mg/kg PO liquid,mg PO qd,mg PO bid,mg PO tid,mg PO qid,mg PO q4h,mg PO liquid qd,mg PO liquid bid,mg PO liquid tid,mg PO liquid qid,mg PO liquid q4h,mg/kg PO liquid qd,mg/kg PO liquid bid,mg/kg PO liquid tid,mg/kg PO liquid qid,mg/kg PO liquid q4h",#032FED,10,20,14,12,10,IV,Opioids
 oliceridine,ng,mg,mcg/kg/min,mg,"mg,mcg/kg/min",#FF00CC,18.296,37.504,27.4,27.9,27.4,IV,Opioids
 remimazolam,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,Plasma target,Effect site target",#E36C0A,0.3,0.6,0.45,0,0.2,IV,Hypnotics and sedatives
+ciprofol,ng,mg,mg/kg/hr,mg/kg,"mg,mg/kg,mg/hr,mg/kg/hr",#7A4FA3,0,0,0,0,0,IV,Hypnotics and sedatives
 diazepam,ng,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg PO,mg IM,mg qd,mg bid,mg tid,mg qid,mg q4h,mg PO qd,mg PO bid,mg PO tid,mg PO qid,mg PO q4h",#B5651D,606,1824,1248,0,606,IV,Hypnotics and sedatives
 lorazepam,ng,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg PO,mg IM,mg qd,mg bid,mg tid,mg qid,mg q4h,mg PO qd,mg PO bid,mg PO tid,mg PO qid,mg PO q4h",#F28C28,51,152,104,0,51,IV,Hypnotics and sedatives
 alprazolam,ng,,,mg PO,"mg PO,mg PO qd,mg PO bid,mg PO tid,mg PO qid,mg PO q4h",#C55A11,5,44,25,0,0,IV,Hypnotics and sedatives
@@ -52,6 +53,9 @@ suzetrigine,ng,,,mg PO,"mg PO,mg PO bid",#7E57C2,0,0,0,0,0,IV,Oral analgesics
 M6SUZ,ng,,,,,#B39DDB,0,0,0,0,0,IV,
 aspirin,mcg,,,mg PO,"mg PO,mg PO qd",#8D6E63,0,0,0,0,0,IV,Other
 salicylate,mcg,,,,,#3949AB,0,0,0,0,0,IV,
+caspofungin,mcg,,mg/hr,mg/hr,"mg/hr,mg/m2/hr",#1565C0,0,0,0,0,0,IV,Other
+caspofunginWurthwein,mcg,,mg/hr,mg/hr,"mg/hr,mg/m2/hr",#0D47A1,0,0,0,0,0,IV,
+caspofunginXu,mcg,,mg/hr,mg/hr,"mg/hr,mg/m2/hr",#1E88E5,0,0,0,0,0,IV,
 cefazolin,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg qd,mg bid,mg tid,mg qid,mg q4h,mg/kg qd,mg/kg bid,mg/kg tid,mg/kg qid,mg/kg q4h",#2E8B57,0.5,8,4,0,2,IV,Antibiotics
 clindamycin,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg PO,mg/kg PO,mg qd,mg bid,mg tid,mg qid,mg q4h,mg/kg qd,mg/kg bid,mg/kg tid,mg/kg qid,mg/kg q4h,mg PO qd,mg PO bid,mg PO tid,mg PO qid,mg PO q4h,mg/kg PO qd,mg/kg PO bid,mg/kg PO tid,mg/kg PO qid,mg/kg PO q4h",#3CB371,3.1,9.9,3.1,0,5.2,IV,Antibiotics
 cefalexin,mcg,,,mg PO,"mg PO,mg/kg PO,mg PO qd,mg PO bid,mg PO tid,mg PO qid,mg PO q4h,mg/kg PO qd,mg/kg PO bid,mg/kg PO tid,mg/kg PO qid,mg/kg PO q4h",#66CDAA,2.4,9.4,9.4,0,4.7,IV,Antibiotics
@@ -310,6 +314,7 @@ sotalol,ng,mg,mg/hr,mg PO,"mg,mg/hr,mg PO,mg PO bid",#455A64,0,0,0,0,0,IV,Other
 voriconazole,mcg,mg/kg,mg/kg/hr,mg/kg,"mg,mg/kg,mg/hr,mg/kg/hr,mg PO,mg PO bid",#00695C,2,6,4,0,0,IV,Other
 fluconazole,mcg,mg,mg/hr,mg/hr,"mg,mg qd,mg/kg,mg/kg qd,mg/hr,mg/kg/hr,mg PO,mg PO qd,mg/kg PO,mg/kg PO qd",#1B4F72,0,0,0,0,0,IV,Other
 posaconazole,mcg,mg,mg/hr,mg/hr,"mg,mg/kg,mg/hr,mg/kg/hr",#4A235A,0,0,0,0,0,IV,Other
+isavuconazole,mcg,,mg/hr isavuconazonium,mg PO isavuconazonium,"mg PO isavuconazonium,mg PO isavuconazonium qd,mg PO isavuconazonium tid,mg/hr isavuconazonium,mg PO,mg PO qd,mg PO tid,mg/hr",#6A1B9A,0,0,0,0,0,IV,Other
 clozapine,ng,,,mg PO,"mg PO,mg PO qd,mg PO bid,mg PO tid",#7E57C2,350,600,475,0,0,IV,Antipsychotics
 norclozapine,ng,,,,,#B39DDB,0,0,0,0,0,IV,
 tobramycin,mcg,mg,mg/hr,mg/kg,"mg,mg/kg,mg/hr,mg qd,mg bid,mg tid,mg/kg qd,mg/kg bid,mg/kg tid",#558B2F,0.5,8,4,0,2,IV,Antibiotics
@@ -337,7 +342,7 @@ flecainide,ng,,,mg PO bid,"mg PO,mg PO bid",#EF6C00,200,1000,600,0,0,IV,Other
 mexiletine,mcg,,,mg PO tid,"mg PO,mg PO tid",#6D4C41,0.8,2,1.4,0,0,IV,Other
 amitriptyline,ng,,,mg PO,"mg PO,mg PO qd,mg PO bid,mg PO tid",#4527A0,0,0,0,0,0,IV,Antidepressants
 meropenem,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg qd,mg bid,mg tid,mg/kg tid",#1A5276,0.031,16,0.12,0,2,IV,Antibiotics
-piperacillin,mcg,mg pip-tazo,mg/hr pip-tazo,mg pip-tazo,"mg pip-tazo,mg/kg pip-tazo,mg/hr pip-tazo,mg/kg/hr pip-tazo,mg pip-tazo tid,mg pip-tazo qid,mg pip-tazo q4h,mg/kg pip-tazo tid,mg/kg pip-tazo qid,mg/kg pip-tazo q4h,mg,mg/kg,mg/hr,mg/kg/hr,mg tid,mg qid,mg q4h",#2471A3,2.9,46,23,0,11.4,IV,Antibiotics
+piperacillin,mcg,,,,,#2471A3,2.9,46,23,0,11.4,IV,
 colistimethate,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg qd,mg bid,mg tid,mg/kg bid,mg/kg tid",#6D4C41,0,0,0,0,0,IV,Antibiotics
 colistin,mcg,,,,,#BF360C,0,0,0,0,4.1,IV,
 cefepime,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg qd,mg bid,mg tid,mg/kg bid,mg/kg tid",#1F618D,0,0,0,0,10,IV,Antibiotics
@@ -359,7 +364,12 @@ macitentan,ng,,,mg PO,"mg PO,mg PO qd",#5E35B1,0,0,0,0,0,IV,Pulmonary hypertensi
 aprocitentan,ng,,,,,#9575CD,0,0,0,0,0,IV,
 levothyroxine,ng,mcg,,mcg PO qd,"mcg PO qd,mcg PO,mcg,mcg qd",#0097A7,0,0,0,0,0,IV,Other
 liothyronine,ng,mcg,,mcg PO tid,"mcg PO tid,mcg PO bid,mcg PO qd,mcg PO,mcg",#3E7C87,0,0,0,0,0,IV,Other
+quinine,mcg,,,mg PO tid,"mg PO,mg PO tid,mg/kg PO,mg/kg PO tid",#6D4C41,0,0,0,0,0,IV,Other
+quinineKloprogge,mcg,,,mg PO tid,"mg PO,mg PO tid,mg/kg PO,mg/kg PO tid",#6D4C41,0,0,0,0,0,IV,
+quinineLeJouan,mcg,,,mg PO tid,"mg PO,mg PO tid,mg/kg PO,mg/kg PO tid",#6D4C41,0,0,0,0,0,IV,
 tafenoquine,ng,,,mg PO,"mg PO,mg PO qd",#7B5EA7,0,0,0,0,0,IV,Other
+maraviroc,ng,,,mg PO bid,"mg PO,mg PO bid",#00897B,0,0,0,0,0,IV,Other
+tecovirimat,ng,,,mg PO bid,"mg PO,mg PO bid,mg PO tid",#5D4037,0,0,0,0,0,IV,Other
 Coartem,ng,,,tablet PO,"tablet PO,tablet PO bid",#2E7D32,0,0,0,0,0,IV,Other
 artemether,ng,,,,,#43A047,0,0,0,0,0,IV,
 dihydroartemisinin,ng,,,,,#81C784,0,0,0,0,0,IV,
@@ -367,14 +377,21 @@ lumefantrine,mcg,,,,,#AD1457,0,0,0,0,0,IV,
 tamsulosin,ng,,,mg PO,"mg PO,mg PO qd",#4E7A99,0,0,0,0,0,IV,Other
 rosuvastatin,ng,,,mg PO qd,"mg PO,mg PO qd",#B23A48,0,0,0,0,0,IV,Other
 evolocumab,mcg,,,mg SC,"mg SC",#5E8C31,0,0,0,0,0,IV,Other
+tocilizumab,mcg,mg/kg,mg/kg/hr,mg/kg,"mg/kg,mg,mg/kg/hr,mg/hr",#8E24AA,0,0,0,0,0,IV,Other
 mirabegron,ng,,,mg PO,"mg PO,mg PO qd",#8E44AD,0,0,0,0,0,IV,Other
 modafinil,mcg,,,mg PO,"mg PO,mg PO qd",#00838F,1,1.7,1.35,0,0,IV,Stimulants
 anakinra,ng,mg,mg/hr,mg SC qd,"mg SC,mg/kg SC,mg SC qd,mg/kg SC qd,mg SC bid,mg/kg SC bid,mg,mg/kg,mg/hr,mg/kg/hr",#00838F,0,0,0,0,0,IV,Other
 thrombomodulinAlfa,ng,mg,,mg/kg,"mg,mg/kg,mg/kg/hr",#00695C,0,0,0,0,0,IV,Anticoagulants
+eptacogAlfa,ng,mcg/kg,mcg/kg/hr,mcg/kg,"mcg/kg,mcg,mg,mcg/kg/hr",#B23C17,0,0,0,0,0,IV,Hemostasis and reversal
 emicizumab,mcg,,,mg/kg SC qwk,"mg/kg SC,mg/kg SC qwk,mg/kg SC q2wk,mg/kg SC q4wk,mg SC,mg SC qwk,mg SC q2wk,mg SC q4wk",#7B1FA2,0,0,0,0,0,IV,Hemostasis and reversal
 tenecteplase,mcg,mg,,mg,"mg,mg/kg",#C62828,0,0,0,0,0,IV,Anticoagulants
+Zosyn,mcg,g,g/hr,g,"g,g qid,g tid,g q4h,mg,mg qid,mg tid,mg q4h,mg/kg,mg/kg qid,mg/kg tid,mg/kg q4h,g/hr,mg/hr,mg/kg/hr",#2471A3,0,0,0,0,0,IV,Antibiotics
 Zerbaxa,mcg,g,g/hr,g,"g,g tid,mg,mg tid,mg/kg,mg/kg tid,g/hr,mg/hr,mg/kg/hr",#0E6655,0,0,0,0,0,IV,Antibiotics
 ceftolozane,mcg,,,,,#0E6655,0,0,0,0,5,IV,
+Avycaz,mcg,g,g/hr,g,"g,g tid,mg,mg tid,mg/kg,mg/kg tid,g/hr,mg/hr,mg/kg/hr",#6C3483,0,0,0,0,0,IV,Antibiotics
+ceftazidime,mcg,,,,,#6C3483,0,0,0,0,8.9,IV,
+imipenem,mcg,mg,mg/hr,mg,"mg,mg qid,mg q4h,mg tid,mg/kg,mg/kg qid,mg/kg q4h,mg/kg tid,mg/kg bid,g,g qid,g q4h,g tid,mg/hr,mg/kg/hr",#117864,0,0,0,0,2.5,IV,Antibiotics
+RECARBRIO,mcg,g,g/hr,g,"g,g qid,g q4h,g tid,mg,mg qid,mg q4h,mg tid,mg/kg,mg/kg qid,mg/kg q4h,mg/kg tid,g/hr,mg/hr,mg/kg/hr",#117864,0,0,0,0,0,IV,Antibiotics
 factorVIII,IUdL,IU/kg,IU/kg/hr,IU/kg,"IU/kg,IU,IU/kg/hr,IU/hr",#1565C0,80,120,100,0,0,IV,Hemostasis and reversal
 nalbuphine,ng,mg,mg/hr,mg,"mg,mg/kg,mg/hr",#2E8BC0,0,0,0,0,0,IV,Opioids
 efmoroctocogAlfa,IUdL,IU/kg,IU/kg/hr,IU/kg,"IU/kg,IU,IU/kg/hr,IU/hr",#0D47A1,80,120,100,0,0,IV,Hemostasis and reversal
@@ -386,6 +403,17 @@ antithrombinMoffett,IUdL,IU/kg,IU/kg/hr,IU/kg,"IU/kg,IU,IU/kg/hr,IU/hr",#00897B,
 antithrombinIlias,IUdL,IU/kg,IU/kg/hr,IU/kg,"IU/kg,IU,IU/kg/hr,IU/hr",#00897B,80,120,100,0,0,IV,
 desmopressin,pg,mcg,mcg/hr,mcg/kg,"mcg,mcg/kg,mcg/hr,mcg/kg/hr",#AD1457,0,0,0,0,0,IV,Hemostasis and reversal
 antithrombinAlfa,IUdL,IU/kg,IU/kg/hr,IU/kg,"IU/kg,IU,IU/kg/hr,IU/hr",#26A69A,80,120,100,0,0,IV,Hemostasis and reversal
-micafungin,mcg,mg,mg/hr,mg/hr,"mg,mg qd,mg/kg,mg/kg qd,mg/hr,mg/kg/hr",#7D6608,0,0,0,0,0,IV,Other
-micafunginJullien,mcg,mg,mg/hr,mg/hr,"mg,mg qd,mg/kg,mg/kg qd,mg/hr,mg/kg/hr",#7D6608,0,0,0,0,0,IV,
-micafunginWasmann,mcg,mg,mg/hr,mg/hr,"mg,mg qd,mg/kg,mg/kg qd,mg/hr,mg/kg/hr",#9A7D0A,0,0,0,0,0,IV,
+micafungin,mcg,,mg/hr,mg/hr,"mg/hr,mg/kg/hr",#7D6608,0,0,0,0,0,IV,Other
+micafunginJullien,mcg,,mg/hr,mg/hr,"mg/hr,mg/kg/hr",#7D6608,0,0,0,0,0,IV,
+micafunginWasmann,mcg,,mg/hr,mg/hr,"mg/hr,mg/kg/hr",#9A7D0A,0,0,0,0,0,IV,
+teicoplanin,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg qd,mg bid,mg/kg qd,mg/kg bid",#6A1B9A,15,30,22.5,0,20,IV,Antibiotics
+teicoplaninKim,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg qd,mg bid,mg/kg qd,mg/kg bid",#8E24AA,15,30,22.5,0,0,IV,
+teicoplaninZhang,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg qd,mg bid,mg/kg qd,mg/kg bid",#AB47BC,15,30,22.5,0,0,IV,
+ciprofolLiu,ng,mg,mg/kg/hr,mg/kg,"mg,mg/kg,mg/hr,mg/kg/hr",#7A4FA3,0,0,0,0,0,IV,
+ciprofolWang,ng,mg,mg/kg/hr,mg/kg,"mg,mg/kg,mg/hr,mg/kg/hr",#7A4FA3,0,0,0,0,0,IV,
+vonicogAlfa,IUdL,IU/kg,IU/kg/hr,IU/kg,"IU/kg,IU,IU/kg/hr,IU/hr",#5D4037,50,100,100,0,0,IV,Hemostasis and reversal
+factorVIIIvwf,IUdL,,,,,#0D47A1,80,100,100,0,0,IV,
+humateP,IUdL,IU/kg,IU/kg/hr,IU/kg,"IU/kg,IU,IU/kg/hr,IU/hr",#8D6E63,50,100,100,0,0,IV,Hemostasis and reversal
+idarucizumab,mcg,g,g/hr,g,"g,mg,mg/kg,g/hr,mg/min",#006064,0,0,0,0,0,IV,Hemostasis and reversal
+methylergonovine,ng,mg,,mg IM,"mg,mcg,mg IM,mcg IM,mg IM qid,mg IM q4h",#B0436F,0,0,0,0,0,IV,Other
+hydroxychloroquine,ng,,,mg PO qd,"mg PO,mg PO qd,mg PO bid,mg/kg PO",#00796B,0,0,0,0,0,IV,Other

@@ -276,9 +276,10 @@ test_that("a drug the sliders cannot switch during a run says so and keeps norma
 # --- The inhaled agents --------------------------------------------------------
 
 gasEventTable <- function(...) {
-  s <- physiologyEventNormal()
-  over <- list(...)
-  for (n in names(over)) s[[n]] <- over[[n]]
+  # Through checkPhysiologyEvent(), as a decoded event is: a shunt not given
+  # is the state's default, 50% with the tube (2026-11-28)
+  over <- unlist(list(...))
+  s <- if (length(over) == 0) physiologyEventNormal() else checkPhysiologyEvent(over)
   ev <- data.frame(Time = 20)
   for (f in PHYSIOLOGY_EVENT_FIELDS) ev[[f]] <- s[[f]]
   ev
@@ -316,13 +317,32 @@ test_that("a temperature step carries the agent in each tissue across, and MAC s
   expect_equal(gasStateCount(b0), 6L)
   before <- st$state$sevoflurane[i[1], ]
   after <- st$state$sevoflurane[i[2], ]
-  expect_equal(sum(after[3:6] * capacity(b1)), sum(before[3:6] * capacity(b0)), tolerance = 1e-12)
+  # The agent itself is kept: a tissue's capacity is a volume of gas at the
+  # body's temperature, so it is counted in litres at the machine
+  # (gasMachineLitres(); capacity x tension alone gained 1.6% at 32 C)
+  expect_equal(sum(after[3:6] * capacity(b1)) * gasMachineLitres(b1),
+               sum(before[3:6] * capacity(b0)) * gasMachineLitres(b0), tolerance = 1e-12)
+  expect_equal(gasMachineLitres(b0) / gasMachineLitres(b1), 305.15 / 310.15)
   # The alveoli keep their partial pressure; a cooled tissue holds the same
   # agent at a lower one.  The ideal circuit holds no gas: its entry, the
   # inspired gas, follows the uptake of the new body (CodeRabbit on PR #864),
-  # here by two parts in a million
-  expect_equal(after[2], before[2])
-  expect_equal(after[1], before[1], tolerance = 1e-5)
+  # here by two parts in a million, and since 2026-11-28 by two parts in a
+  # thousand: a litre of fresh gas warms to 32 C, not 37, so it is 1.6% less
+  # gas in the lungs, and the oxygen consumed is as much less a volume
+  # (gasFreshGasExpansion(), gasStpdFactor())
+  # Since the water vapour follows body temperature (Buck 1981) the alveoli
+  # no longer keep their partial pressure exactly: at 32 C the vapour takes
+  # 11 Torr less, the dry gases 1.6% more of the pressure, and the lungs draw
+  # that much gas from the circuit at the inspired composition
+  # (gasStateAcrossPressure()), here raising the alveolar sevoflurane by 1%
+  expect_gt(after[2], before[2])
+  expect_equal(after[2], before[2], tolerance = 1.5e-2)
+  expect_lte(after[2] - before[2],
+             (gasHumidityRatio(b1) - gasHumidityRatio(b0)) * max(before[1], after[1]) * 1.001)
+  # and since the fifth piece by one part in a hundred: the cooled body
+  # consumes 29% less oxygen (a Q10 of 2.0, gasMetabolicFactor()), so less
+  # make-up gas is drawn from the circuit
+  expect_equal(after[1], before[1], tolerance = 1.5e-2)
   expect_true(all(after[3:6] < before[3:6]))
   # MAC is lower at 32 C, so the summed MAC steps up at the same alveolar
   mac <- st$results[st$results$Drug == "MAC", ]
@@ -378,11 +398,13 @@ test_that("the Visualizer draws an intubation that steps, with the lungs' capaci
   expect_equal(run$capacity[c("vrg", "mg", "fg")], plain$capacity[c("vrg", "mg", "fg")])
   expect_null(plain$lungsCapacity)
   # Arterial blood is below end-tidal while half the output is shunted, and
-  # at end-tidal afterwards; the saturation is sent with it
+  # close under it afterwards, at the 10% shunt under anesthesia
+  # (2026-11-28; at end-tidal until then); the saturation is sent with it
   early <- which(run$t > 30 & run$t < 290)
   late <- which(run$t > 310)
   expect_true(all(run$arterial[early] < run$p$lungs[early]))
-  expect_equal(run$arterial[late], run$p$lungs[late])
+  expect_true(all(run$arterial[late] < run$p$lungs[late]))
+  expect_true(all(run$arterial[late] > 0.9 * run$p$lungs[late]))
   expect_true(all(run$saturation[early] < 90))
   expect_true(all(run$saturation[late] > 99))
   # The steps the viewer shows: endobronchial from the start, tracheal at 5 min
@@ -399,7 +421,7 @@ test_that("the Visualizer draws an intubation that steps, with the lungs' capaci
   uptake <- function(i) (held(i + 1) - held(i - 1)) / ((run$t[i + 1] - run$t[i - 1]) / 60)
   blood <- function(i, shunt) (1 - shunt) * run$cardiacOutput[i] * pr$lambda_blood * (run$p$lungs[i] - run$venous[i])
   expect_equal(uptake(200), blood(200, ENDOBRONCHIAL_SHUNT_FRACTION), tolerance = 0.02)
-  expect_equal(uptake(1200), blood(1200, 0), tolerance = 0.02)
+  expect_equal(uptake(1200), blood(1200, GAS_SHUNT_ANESTHESIA), tolerance = 0.02)
   # A window after the step holds one capacity, so none is sent per time
   after <- viewerGasRun(entries$sevoflurane, 10, 60)
   expect_null(after$lungsCapacity)
@@ -445,9 +467,12 @@ test_that("the workbook records the physiology events in place of the panel", {
   s <- physiologyEventNormal(); s[["renal"]] <- 0.3
   events <- physiologyEventsFrom(eventTableRows(45, "Physiology", physiologyEventEncode(s)))
   rows <- physiologyCovariateRows(c(liver = 2), 37, 0, FALSE, events)
-  expect_equal(nrow(rows), 2)
+  # (and the I:E ratio, which is no part of an event: one setting for the
+  # run, 2026-11-28)
+  expect_equal(nrow(rows), 3)
   expect_match(rows$Value[1], "normal physiology from time 0")
   expect_match(rows$Value[2], "Kidney x0.3")
+  expect_equal(rows$Value[3], "1:2")
 })
 
 test_that("the Visualizer of an intravenous drug follows the physiology events", {

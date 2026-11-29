@@ -72,6 +72,10 @@ bookmarksToExclude <- c(
   "physiologyCreateEvent",
   "physiologyCreateEventBtn",
   "physiologyEventTime",
+  # The panel's Reset to normal: a link made after a click carried the
+  # click, so reopening it reset the physiology the link had saved (a
+  # haemoglobin of 10 g/dL reopened at 15; Devin's QA of PR 1036, 2026-11-28)
+  "physiologyReset",
   "addDoseTime",
   "clickTimeEvent",
   "addDoseUnits",

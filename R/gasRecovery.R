@@ -393,7 +393,7 @@ gasWashout <- function(sim, gasDose, weight = 70, cardiacOutput = NULL,
   # included), unless this call overrides it.
   Qco  <- if (!is.null(cardiacOutput)) cardiacOutput else
     if (!is.null(sim$Qco)) sim$Qco else body$Q_cardiac
-  props <- gasPropertiesAt(body$temperature)
+  props <- gasPropertiesOf(body)
   gases <- props$gas[props$soluble]
 
   gasDose <- gasDose[order(gasDose$Time), , drop = FALSE]
@@ -428,7 +428,12 @@ gasWashout <- function(sim, gasDose, weight = 70, cardiacOutput = NULL,
     y <- sim$state[[g]]
     for (iv in unique(interval))
     {
-      s <- gasSettingsAt(bySetting, changes[iv], deadSpace, gasPressureRatio(body))
+      s <- gasSettingsAt(bySetting, changes[iv], deadSpace, gasPressureRatio(body),
+                         gasFreshGasExpansion(body), gasInspiratoryFraction(body))
+      # With no rebreathing the fresh gas has been turned up to the least
+      # flow that stops it, and the ventilation delivered is what that flow
+      # gives (gasWashoutVentilation())
+      if (!rebreathing) s$VA <- gasWashoutVentilation(s$MVset, deadSpace, body)
       # Agent inflow off, no coupling.  "open" is the no-rebreathing limit:
       # the patient inspires fresh gas only, whatever the flow.
       #
@@ -439,9 +444,9 @@ gasWashout <- function(sim, gasDose, weight = 70, cardiacOutput = NULL,
       uO2 <- 0; cE <- 0
       if (rebreathing && oxygenUptake) {
         # Ambient volumes at the body's altitude (R/altitude.R)
-        VO2 <- body$VO2 / gasPressureRatio(body)
-        uO2 <- VO2 * (1 - GAS_RESPIRATORY_QUOTIENT)
-        if (s$MV > 0) cE <- min(GAS_RESPIRATORY_QUOTIENT * VO2 / s$MV,
+        VO2 <- gasOxygenUptake(body) / gasLungPressureRatio(body)
+        uO2 <- VO2 * (1 - gasRespiratoryQuotient(body))
+        if (s$MV > 0) cE <- min(gasRespiratoryQuotient(body) * VO2 / s$MV,
                                 GAS_MAX_EXHALED_CO2)
       }
       A <- gasSystemSoluble(props[props$gas == g, ], body, s$Q, s$VA, Qco,
@@ -580,7 +585,7 @@ macRecoveryTime <- function(washout, age, threshold = GAS_MAC_THRESHOLD,
 
   nT <- length(washout$Time)
   threshold <- rep_len(threshold, nT)
-  props  <- gasPropertiesAt(washout$body$temperature)
+  props  <- gasPropertiesOf(washout$body)
   potent <- props$gas[props$potent]
   MAC <- vapply(potent, function(g)
     macForAge(props$MAC40[props$gas == g], age), numeric(1))
@@ -608,7 +613,7 @@ macRecoveryTime <- function(washout, age, threshold = GAS_MAC_THRESHOLD,
 #' @export
 macRecoveryTimeExact <- function(washout, age, threshold = GAS_MAC_THRESHOLD)
 {
-  props  <- gasPropertiesAt(washout$body$temperature)
+  props  <- gasPropertiesOf(washout$body)
   gases  <- names(washout$state)
   potent <- intersect(props$gas[props$potent], gases)
 
@@ -831,7 +836,7 @@ gasCoupledRecovery <- function(washout, off, target, threshold, maxPoints = 120)
 {
   nT <- length(washout$Time)
   threshold <- rep_len(threshold, nT)
-  props  <- gasPropertiesAt(washout$body$temperature)
+  props  <- gasPropertiesOf(washout$body)
   gases  <- names(washout$state)
   body   <- washout$body
   Qco    <- washout$Qco
@@ -847,13 +852,15 @@ gasCoupledRecovery <- function(washout, off, target, threshold, maxPoints = 120)
   # (R/altitude.R): the tensions are partial pressures, the uptake an ambient
   # volume.
   ratio  <- gasPressureRatio(body)
+  # Amounts to volumes in the lungs (gasLungPressureRatio())
+  lungRatio <- gasLungPressureRatio(body)
 
   # Summed uptake as a linear function of the state:
   #   u = sum_g lambda_g Qco (alveolar - mixed venous) / (100 r)
   uWeight <- numeric(m * nG)
   for (k in seq_len(nG)) {
     lb <- props$lambda_blood[props$gas == gases[k]]
-    uWeight[alvCol[k] + 0:(m - 1)] <- lb * (1 - gasShunt(body)) * Qco / (100 * ratio) *
+    uWeight[alvCol[k] + 0:(m - 1)] <- lb * (1 - gasShunt(body)) * Qco / (100 * lungRatio) *
       c(1, -gasTissueShares(body))
   }
 
@@ -871,7 +878,11 @@ gasCoupledRecovery <- function(washout, off, target, threshold, maxPoints = 120)
     rows <- which(washout$interval[idx] == iv & is.na(out))
     if (length(rows) == 0) next
     t0 <- washout$changes[iv]
-    s  <- gasSettingsAt(washout$bySetting, t0, washout$deadSpace, ratio)
+    s  <- gasSettingsAt(washout$bySetting, t0, washout$deadSpace, ratio,
+                        gasFreshGasExpansion(body), gasInspiratoryFraction(body))
+    # The fresh gas is turned up to the least flow that stops rebreathing,
+    # and the washout runs at the ventilation that flow delivers
+    s$VA <- gasWashoutVentilation(s$MVset, washout$deadSpace, body)
 
     # Fresh gas once `off` is off.  The carrier flows that remain keep their
     # proportions (the total is turned up, not the mixture changed), the
@@ -921,7 +932,7 @@ gasCoupledRecovery <- function(washout, off, target, threshold, maxPoints = 120)
     # Oxygen consumed shrinks the alveolar gas too, net of the carbon dioxide
     # that replaces it; a constant, added to the uptake of the other gases.
     uOxygen <- if (isTRUE(washout$oxygenUptake))
-      body$VO2 / ratio * (1 - GAS_RESPIRATORY_QUOTIENT) / Va else 0
+      gasOxygenUptake(body) / lungRatio * (1 - gasRespiratoryQuotient(body)) / Va else 0
 
     # The fastest rate of the uptake coupling.  Its derivative is the make-up
     # (or displaced) gas, a gas's tension times the summed uptake per alveolar
@@ -934,7 +945,7 @@ gasCoupledRecovery <- function(washout, off, target, threshold, maxPoints = 120)
     tension <- vapply(seq_len(nG), function(k)
       max(abs(Y0[rows, alvCol[k] + 0:(m - 1)]), Fin[[k]]), numeric(1))
     lambdaBlood <- props$lambda_blood[match(gases, props$gas)]
-    coupling <- 2 * Qco / Va * sum(lambdaBlood * tension) / (100 * ratio) + uOxygen
+    coupling <- 2 * Qco / Va * sum(lambdaBlood * tension) / (100 * lungRatio) + uOxygen
 
     # Each step is the classical Runge-Kutta method's, as since 2026-10-05,
     # while it is within GAS_RECOVERY_ACCURATE_STEP (first hour) or

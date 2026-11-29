@@ -2,9 +2,10 @@ The **Physiology** panel in the left-hand column asks *what if*: what if hepatic
 function were half of normal, the kidneys shut down, or cardiac output fell
 by two thirds? It has four sliders of organ function, a fifth for body
 temperature (see *Body temperature* below), and, while an inhaled anesthetic
-is in the dose table, a slider for altitude and a box for endobronchial
-intubation, which act on the inhaled anesthetics only (see *Altitude* and
-*Endobronchial intubation* below). The Visualizer shows the settings under
+is in the dose table, sliders for altitude, the shunt fraction and the
+haemoglobin, and a box for endobronchial intubation, which act on the inhaled
+anesthetics and the arterial oxygen only (see *Altitude*, *Shunt under
+anesthesia* and *Endobronchial intubation* below). The Visualizer shows the settings under
 its title. Each of the four is a multiple of
 normal function, on a log scale from a tenth (0.1) to ten times (10). All four
 start at 1, which is normal and changes nothing. **Reset to normal** puts them
@@ -285,9 +286,10 @@ more slowly, and the brain ends lower.
 
 Other effects the same chapter
 describes are not modelled yet. These are flow shifted to muscle (exercise,
-excitement) or to fat, the ventilation-perfusion mismatch of the normal
-anaesthetised lung, and children's larger vessel-rich group. One-lung
-ventilation is: see *Endobronchial intubation*, below. Ventilation itself is a
+excitement) or to fat, and children's larger vessel-rich group. The
+ventilation-perfusion mismatch of the normal anaesthetised lung is modelled as
+a shunt (*Shunt under anesthesia*, below), and so is one-lung ventilation
+(*Endobronchial intubation*). Ventilation itself is a
 dose-table row.
 
 ## Body temperature and the inhaled anesthetics
@@ -299,11 +301,39 @@ nitrous oxide, less.
 **Solubility rises.** Cold blood and tissue dissolve more agent. Zhou, Liu and
 Liu measured the blood:gas partition coefficient of desflurane, sevoflurane
 and isoflurane in human blood from 37 to 17 °C. Its logarithm rises in a
-straight line as temperature falls, by 3.0, 3.0 and 3.8% a degree. In human
-brain, heart, liver, muscle and fat the tissue:gas coefficients rise in
-proportion, so tissue:blood does not change. Every partition coefficient of
-the agent is raised by the same factor. More agent is carried away from the
-lungs, so FA/FI rises more slowly, most for the more soluble isoflurane.
+straight line as temperature falls, by 3.0, 3.0 and 3.8% a degree. Zhou and
+Liu measured the same in human brain, heart, liver, muscle and fat, and each
+tissue:gas coefficient takes its own tissue's slope (Steven Shafer, 27
+November 2026; until 28 November every tissue took the blood's, the authors
+having concluded the increases were approximately the same):
+
+| Per degree of cooling | Desflurane | Sevoflurane | Isoflurane |
+|---|---|---|---|
+| Blood | 3.0% | 3.0% | 3.8% |
+| Vessel-rich group (brain) | 3.2% | 3.1% | 3.0% |
+| Muscle group | 3.9% | 3.8% | 4.1% |
+| Fat group | 3.3% | 3.8% | 4.3% |
+
+So tissue:blood changes a little with temperature: at 31 °C isoflurane's
+brain:blood is 5% lower than at 37 °C, and sevoflurane's fat:blood 5% higher.
+More agent is carried away from the lungs, so FA/FI rises more slowly, most
+for the more soluble isoflurane.
+
+**Haematocrit changes solubility too.** In the same blood, diluted with saline
+to haematocrits of 20 to 40%, Zhou, Liu and Liu found the blood:gas
+coefficient to fall as the haematocrit falls: its logarithm by 0.94% for each
+percentage point of haematocrit for desflurane, 0.92% for sevoflurane and
+1.54% for isoflurane. The
+**Haemoglobin** slider sets the haematocrit with it, at three times the
+haemoglobin, and each volatile agent's blood:gas coefficient follows from its
+value at 45% (15 g/dL): at 7 g/dL sevoflurane's is 0.59 where it is 0.74 at
+15, so less is carried from the lungs and end-tidal rises faster. The slider
+runs from 12 to 60%, so both of its ends are beyond what was measured.
+Nitrous oxide and the tissues' coefficients do not move. This is one person's
+blood diluted with saline: between people the haematocrit does not predict
+solubility (Esper 2015; Hu, Zhou and Liu 2001), and replacing red cells with
+the person's own plasma moved isoflurane's the other way (Lerman, Gregory and
+Eger 1984).
 
 **MAC falls.** Liu, Hu and Liu measured isoflurane MAC in children at 37, 34
 and 31 °C. Their regression, MAC = 0.0784 T − 1.203, falls by 4.6% of the
@@ -405,8 +435,8 @@ altitude enters: what the fresh gas brings to the alveoli is multiplied by
 ((P − 47)/P) / (713/760), exactly 1 at sea level, 0.97 at 3,000 m and 0.91 at
 7,000 m. A vaporizer's agent and the oxygen are diluted by it alike. Gas the
 patient rebreathes was humidified, dried in the circuit and humidified again,
-so the factor cancels for it. The water vapour pressure is kept at its 37 °C
-value at every body temperature.
+so the factor cancels for it. In a cooled patient the water vapour pressure is
+lower (*Water vapour and body temperature*, below).
 
 **The volumes.** Apart from the humidification, the kinetics do not depend on
 the pressure in partial pressures. What changes is where a partial pressure
@@ -434,6 +464,214 @@ over the pressure, and much less at low flows. Acclimatisation (a larger haemogl
 hypoxic drive to breathe) is not modelled, and cardiac output and ventilation
 keep their own controls. The intravenous drugs do not respond.
 
+## Fresh gas and the delivered ventilation
+
+A ventilator's bellows deliver the breath that was set, and the fresh gas keeps
+flowing into the circuit while they do. During inspiration the valve to the
+scavenger is held shut, so the fresh gas entering then has nowhere to go but
+the patient (Cicman 1993, for the ventilators of that design; a ventilator
+with fresh gas decoupling or compliance compensation does not do this, and
+stanpumpR does not model one). The ventilation delivered is therefore the
+ventilation set plus the inspiratory share of the fresh gas (Steven Shafer,
+27 November 2026: "Fresh gas adds to delivered ventilation"):
+
+```
+delivered ventilation = set ventilation + I / (I + E) x fresh gas flow
+```
+
+The **I:E ratio** in the Physiology panel sets the share: 1:1, 1:1.5, 1:2
+(the default, a third of the fresh gas), 1:3 or 1:4, one setting for the whole
+run. The fresh gas is counted in the lungs' litres, 1.128 per litre on the
+flowmeter at 37 °C and sea level. Dead space is 30 per cent of the delivered
+ventilation. For a 70 kg patient with the ventilation set to 6 L/min at 1:2:
+
+| Fresh gas flow | Delivered ventilation | Alveolar ventilation | Alveolar carbon dioxide |
+|---|---|---|---|
+| 1 L/min | 6.4 L/min | 4.5 L/min | 38 mmHg |
+| 2 L/min | 6.8 L/min | 4.7 L/min | 36 mmHg |
+| 6 L/min | 8.3 L/min | 5.8 L/min | 29 mmHg |
+| 10 L/min | 9.8 L/min | 6.8 L/min | 25 mmHg |
+
+(The carbon dioxide is the steady state of the production the engine assumes,
+0.8 of the oxygen consumed, over the alveolar ventilation. stanpumpR does not
+plot carbon dioxide yet.) So turning the fresh gas up hyperventilates the
+patient, a little at ordinary flows and considerably at high ones, and the
+inhaled anesthetics wash in and out faster with it. With 2 per cent
+sevoflurane in 2 L/min of oxygen and the ventilation set to 5.7 L/min, the
+brain at 30 minutes reads 1.526 per cent at 1:1, 1.520 at 1:2 and 1.516 at
+1:4.
+
+**Rebreathing stops at a higher flow.** The fresh gas must now fill a breath
+that it has itself enlarged. Nothing is rebreathed once the flowmeters read
+the set ventilation (plus any uptake) divided by 1.128 and by the expiratory
+share, E / (I + E): 1.33 times the set ventilation at 1:2 (8.0 L/min for
+6 L/min set), 1.77 times at 1:1 and 1.11 times at 1:4.
+
+**The time until threshold** turns the fresh gas up to that flow, the least
+that stops rebreathing, and runs the washout at the ventilation it delivers:
+the set ventilation over the expiratory share, 1.5 times the setting at 1:2
+(Steven Shafer, 27 November 2026: "It should use the higher ventilation as
+well. The effect of fresh gas flow in a circle system is often modest, but at
+high flows it can be considerable."). In the sevoflurane example above the
+time until the brain falls to 0.18 per cent is 7.8 minutes at 1:1, 8.5 at 1:2
+and 9.1 at 1:4.
+
+GasMan takes the ventilation as set (see [Differences from
+GasMan](help:models/gas-differences)).
+
+## Metabolism and the respiratory quotient
+
+The body consumes oxygen and makes carbon dioxide, and the gas engine takes
+both from the lungs' gas. Two sliders in the Physiology panel set them, shown
+while the dose table has a ventilation row (Steven Shafer, 26 November 2026).
+
+**Metabolism** (0.5 to 2 times normal) multiplies the oxygen consumed, which
+is 3.5 mL/kg/min at 1: 245 mL/min for a 70 kg patient. Use it for a patient
+whose oxygen consumption is not the usual one, a shivering patient for
+example. stanpumpR does not choose a value for any condition; the slider is
+the user's estimate.
+
+**Body temperature moves oxygen consumption too** (Steven Shafer, 27 November
+2026: "Oxygen consumption absolutely follows the temperature slider. That is
+why patients are cooled during cardiovascular and brain surgery"). The engine
+uses a Q10 of 2.0, so consumption halves for every 10 °C of cooling:
+
+```
+oxygen consumption = 3.5 mL/kg/min x Metabolism x 2.0 ^ ((T - 37) / 10)
+```
+
+That is 6.9 per cent a degree: 71 per cent of normal at 32 °C, 54 per cent at
+28 °C and 107 per cent at 38 °C. The value is from Tveita and Sieck's review,
+which gives 2.0 for the whole body in therapeutic hypothermia during
+anesthesia. Measurements in people are few. Harris, Seelye and Squire found
+1.63 in adults on cardiopulmonary bypass between 37 and 30 °C, and the figure
+of 2.4 in common use joins measurements in adults at 20 °C to animal work at
+37 °C. The value of 2.0 lies between them (Steven Shafer, 27 November 2026);
+more detailed data seem to be lacking. The two factors multiply, so a
+shivering patient at 35 °C is set with the temperature slider at 35 and the
+Metabolism slider above 1.
+
+**Respiratory quotient** (0.7 to 1.0, 0.8 by default) is the carbon dioxide
+made for each volume of oxygen consumed. It is set by the fuel the tissues
+burn: the oxidation of glucose makes one molecule of carbon dioxide for each
+molecule of oxygen, a quotient of 1.0, and that of a fat such as palmitate 16
+for every 23, a quotient of 0.7. A mixed diet gives about 0.8. It does not
+depend on body habitus (Steven Shafer, 27 November 2026: "I think RQ is only
+dependent on what you eat, not body habitus").
+
+For a 70 kg patient breathing air at 6 L/min, the ventilation set to 6 L/min
+at 1:2, with the 10 per cent shunt of anesthesia, after an hour:
+
+| Setting | Alveolar oxygen | Arterial oxygen | Saturation |
+|---|---|---|---|
+| Normal | 109 mmHg | 82 mmHg | 96.0% |
+| Metabolism x0.5 | 129 mmHg | 104 mmHg | 98.0% |
+| Metabolism x2 | 69 mmHg | 55 mmHg | 88.2% |
+| 32 °C | 123 mmHg | 94 mmHg | 97.3% |
+| 28 °C | 132 mmHg | 103 mmHg | 98.0% |
+| Respiratory quotient 0.7 | 110 mmHg | 82 mmHg | 96.0% |
+| Respiratory quotient 1.0 | 108 mmHg | 81 mmHg | 95.9% |
+
+Metabolism matters most where oxygen is scarce: at low fresh gas flows, where
+the oxygen delivered must at least equal the oxygen consumed, on air, at
+altitude and with a shunt. The respiratory quotient changes little today,
+because carbon dioxide enters the engine only as the volume the patient
+exhales. Its larger effect is on carbon dioxide itself, which stanpumpR does
+not plot yet.
+
+The sliders set oxygen consumption and carbon dioxide production, and nothing
+flows the other way: neither changes cardiac output, ventilation or any
+drug's clearance, each of which has its own control. Both are recorded by a
+physiology event (*Physiology events*, below).
+**Water vapour and body temperature.** The gas in the lungs is saturated with
+water at the patient's temperature, and the patient supplies the water
+(Steven Shafer, 28 November 2026: "The water vapor in the circuit is supplied
+by the patient, not the machine, so the temperature should be the patient's
+temperature"). A heated humidifier, used most often in children, warms the gas
+to body temperature and supplies the water instead, so that the patient is not
+cooled by the heat of vaporization; at the lungs it makes no difference, and
+stanpumpR does not model one. Cold gas holds less water: the vapour pressure
+is 47 mmHg at 37 °C, 35.6 at 32 °C, 28.3 at 28 °C and 49.6 at 38 °C, from
+Buck's equation for the vapour pressure of water,
+
+```
+vapour pressure = 6.1121 x exp(17.368 T / (238.88 + T)) mb
+```
+
+scaled by 0.2 per cent so that 37 °C gives exactly the conventional 47 mmHg.
+The other gases share what the water leaves, so a cooled patient breathing
+air has a little more inspired oxygen, 2.4 mmHg at 32 °C and 3.9 at 28 °C.
+The table above includes it.
+
+GasMan has no oxygen consumption (see [Differences from
+GasMan](help:models/gas-differences)).
+
+## Shunt under anesthesia
+
+The **Shunt fraction** slider, shown while an inhaled anesthetic is in the
+dose table, sets the share of the cardiac output that passes no ventilated
+alveoli. That blood reaches the arteries as it left the tissues, mixed venous:
+it takes up no oxygen and no anesthetic, and gives none off. Steven Shafer put
+the physics so (27 November 2026): if the anesthetic is entering from the
+pulmonary arteries, it flows through the lungs unaffected; if it is entering
+from the trachea, it never reaches the shunt fraction. So only the
+unshunted blood takes gas up from the alveoli, and arterial blood is the
+mixture of the two streams. For an anesthetic, which blood carries in
+proportion to its partial pressure, the arterial partial pressure is
+(1 − shunt) of the alveolar plus the shunt's share of the mixed venous. Oxygen
+is carried mostly on haemoglobin, so it is the oxygen contents that mix, and
+the arterial partial pressure is read back from the mixture's content
+(*Oxygen*, below).
+
+The slider starts at **10%, the shunt under anesthesia**: the venous admixture
+of an anaesthetised, ventilated patient with normal lungs. Atelectasis appears
+in almost nine of ten anaesthetised patients, and by the inert gas technique it
+gives a true shunt of about 6% of the cardiac output (Hedenstierna 2002);
+measured by the oxygen method, which also counts blood from poorly ventilated
+regions, it was 12 to 13% with both lungs ventilated in patients about to have
+lung surgery (Beck 2001). The engine has one shunt to stand for both, and the
+10% lies between them: it is an interpolation, not a measurement. Awake, with
+healthy lungs, the venous admixture on air is about 3% (Said and Banerjee
+1963); the same authors measured shunts on oxygen of 7.4% in emphysema, 8.3%
+in diffuse pulmonary fibrosis and 9.1% in marked obesity, which may help in
+setting the slider for such a patient. The engine assumes anesthesia and
+controlled ventilation from time 0, so nothing in it starts at 3%.
+
+**Oxygen.** The arterial oxygen is computed from the alveolar oxygen as
+described under *Endobronchial intubation*, below. For a 70 kg patient at a
+cardiac output of 5 L/min, breathing 2% sevoflurane in 6 L/min of fresh gas at
+a minute ventilation set to 6 L/min (8.3 L/min delivered, with the fresh
+gas's share: *Fresh gas and the delivered ventilation*, above), at 30 minutes
+and haemoglobin 15 g/dL:
+
+| Shunt fraction | PaO2 on oxygen | PaO2 on oxygen 2 L/min, air 4 L/min | PaO2 on air | SaO2 on air |
+|---|---|---|---|---|
+| 0% | 670 mmHg | 295 mmHg | 107 mmHg | 98% |
+| 3% | 620 mmHg | 248 mmHg | 97 mmHg | 98% |
+| 5% | 584 mmHg | 218 mmHg | 91 mmHg | 97% |
+| 10% | 489 mmHg | 152 mmHg | 81 mmHg | 96% |
+| 15% | 384 mmHg | 111 mmHg | 72 mmHg | 94% |
+| 20% | 269 mmHg | 89 mmHg | 66 mmHg | 93% |
+| 30% | 104 mmHg | 67 mmHg | 55 mmHg | 88% |
+
+At 0% the arterial oxygen is the alveolar. Anaemia matters little at 10% (on
+air the SaO2 is 94% at 7 g/dL and 96% at 17), and altitude a great deal: on
+air the SaO2 is 96% at sea level, 88% at 3000 m and 68% at 5000 m, at the
+ventilation set (the model does not hyperventilate as an awake person does).
+
+**The anesthetics.** During uptake the arterial partial pressure is below
+end-tidal, by a tenth at the first moment, when the venous blood holds none,
+and by less as the tissues fill; during washout it is above. The brain follows
+the arterial blood, so it rises a little more slowly than without the shunt,
+and end-tidal a little faster, less being taken up. With 2% sevoflurane as
+above on oxygen, the brain reads 1.57% at 10 minutes and 1.73% at 30, where
+without the shunt it would read 1.62% and 1.77%; desflurane 6%, 5.25% and
+5.47% against 5.38% and 5.57%. GasMan has no shunt (see [Differences from
+GasMan](help:models/gas-differences)).
+
+A physiology event records the slider, so a shunt that changes during a case
+can be followed.
+
 ## Endobronchial intubation
 
 The **Endobronchial intubation** box, shown with Altitude while an inhaled
@@ -446,7 +684,9 @@ pressure, a right-to-left shunt, so end-tidal and arterial partial pressures
 diverge. stanpumpR starts from the chapter's idealisation: half the cardiac
 output passes the unventilated lung, and the ventilated lung holds half the
 alveolar gas. (The half is the chapter's, kept on Shafer's decision of
-2026-11-19; the **Shunt fraction** slider, below, lowers it.)
+2026-11-19. Ticking the box moves the **Shunt fraction** slider from 10% to
+50%, and unticking it moves the slider back to 10%; the slider lowers the
+half, below.)
 
 How much the arterial rise is delayed depends on solubility. For a poorly
 soluble agent the end-tidal tension approaches the inspired whatever the blood
@@ -455,9 +695,9 @@ arterial partial pressure starts at about half of normal. For a highly soluble
 agent doubling the ventilation doubles the delivery and makes up for it, and
 the arterial rise is barely delayed. Eger and Severinghaus predicted this with
 an analogue model, and Stoelting and Longnecker confirmed it in dogs and
-people. In stanpumpR (fresh gas and ventilation 6 L/min), arterial is 72% of
-normal for nitrous oxide at 2 minutes and 78% for isoflurane, 92% and 87% at
-an hour, while end-tidal reads a little above normal. The Visualizer draws the
+people. In stanpumpR (fresh gas and ventilation 6 L/min), arterial is 74% of
+what it is with a tracheal tube for nitrous oxide at 2 minutes and 80% for
+isoflurane, 93% and 89% at an hour, while end-tidal reads a little above it. The Visualizer draws the
 arterial bar below the end-tidal one.
 
 **Hypoxaemia.** Doubling the ventilation of one lung nearly makes up for the
@@ -474,23 +714,23 @@ gas engine draws from the alveoli. The result is the oxygen panel's second
 line; the hover gives the PaO2 and the SaO2, and the Visualizer shows them
 under its title while the tube is in. For a 70 kg patient at a cardiac output
 of 5 L/min and oxygen use of 0.25 L/min, breathing 2% sevoflurane in 6 L/min of
-fresh gas at a minute ventilation of 6 L/min, half the cardiac output shunted
+fresh gas at a minute ventilation set to 6 L/min, half the cardiac output shunted
 gives, at 30 minutes and haemoglobin 15 g/dL (the sevoflurane dilutes the
-oxygen: without it the PaO2 at a 20% shunt is 277 mmHg, not 265):
+oxygen: without it the PaO2 at a 20% shunt is 281 mmHg, not 269):
 
 | Fresh gas (6 L/min) | End-tidal PO2 | PaO2 | SaO2 |
 |---|---|---|---|
-| Oxygen | 666 mmHg | 50 mmHg | 85% |
-| Oxygen 2 L/min, air 4 L/min | 293 mmHg | 44 mmHg | 79% |
+| Oxygen | 670 mmHg | 50 mmHg | 85% |
+| Oxygen 2 L/min, air 4 L/min | 295 mmHg | 44 mmHg | 79% |
 | Air | 107 mmHg | 40 mmHg | 75% |
 
 Even with pure oxygen, the PaO2 is about 50 mmHg. That is the shunt's
 signature: more oxygen hardly helps, and neither does more ventilation (air at
-3 L/min gives 69%, at 12 L/min 75%).
+set to 3 L/min gives 74%, to 12 L/min 75%).
 
-**Shunt fraction.** Ticking the box shows a **Shunt fraction** slider, 0 to
-50% of cardiac output, starting at 50%, its maximum (Steven Shafer, 25
-November 2026). In practice hypoxic pulmonary vasoconstriction diverts blood
+**Shunt fraction.** Ticking the box moves the **Shunt fraction** slider to
+50% of cardiac output, its maximum (Steven Shafer, 25 November 2026; one
+slider for both shunts, 27 November 2026). In practice hypoxic pulmonary vasoconstriction diverts blood
 from the unventilated lung, so the shunt is less than half; the slider stands
 in for it. Lower it and watch the oxygenation improve. At 30 minutes, as in the
 table above:
@@ -499,10 +739,10 @@ table above:
 |---|---|---|---|---|
 | 50% | 50 mmHg | 85% | 40 mmHg | 75% |
 | 40% | 66 mmHg | 93% | 47 mmHg | 83% |
-| 30% | 103 mmHg | 98% | 55 mmHg | 88% |
-| 20% | 265 mmHg | 100% | 66 mmHg | 93% |
-| 10% | 485 mmHg | 100% | 81 mmHg | 96% |
-| 0% | 666 mmHg | 100% | 107 mmHg | 98% |
+| 30% | 104 mmHg | 98% | 55 mmHg | 88% |
+| 20% | 269 mmHg | 100% | 66 mmHg | 93% |
+| 10% | 489 mmHg | 100% | 81 mmHg | 96% |
+| 0% | 670 mmHg | 100% | 107 mmHg | 98% |
 
 On oxygen the PaO2 climbs steeply below a shunt of about 30%, as the
 saturated blood from the ventilated lung comes to outweigh the shunted blood.
@@ -511,18 +751,33 @@ At 0% the unventilated lung takes no blood, and only the ventilated lung's
 smaller alveolar volume remains of the tube. A physiology event records the
 slider with the box.
 
-**Haemoglobin.** Ticking the box also shows a **Haemoglobin** slider (4 to 20 g/dL,
-15 by default). The oxygen the shunted half fails to carry is the same number
+**Haemoglobin.** The **Haemoglobin** slider (4 to 20 g/dL, 15 by default) is
+shown with the Shunt fraction slider. The oxygen the shunted half fails to carry is the same number
 of millilitres per decilitre whatever the haemoglobin, so it is a larger share
 of a smaller capacity, and an anaemic patient desaturates more: on pure oxygen
 the SaO2 is 68% at 7 g/dL and 87% at 17 g/dL, on air 48% and 77%. A physiology
-event records it, so a transfusion or a bleed can be followed. Without a shunt
-it changes nothing the plot shows.
+event records it, so a transfusion or a bleed can be followed. It also sets
+the haematocrit, which moves each volatile agent's blood:gas coefficient
+(*Haematocrit changes solubility too*, above), at any shunt.
+
+**Where the arithmetic runs out.** The arterial oxygen is a steady state: the
+blood that passes the ventilated lung must carry all the oxygen the body
+consumes. With a large shunt, little haemoglobin, a low cardiac output or a
+high metabolism together, it cannot. At a 50 per cent shunt, 4 g/dL, 5 L/min
+and twice the normal metabolism, the body needs 9.8 mL of oxygen from each
+decilitre of blood, and the blood can hold 7.5 even on pure oxygen. stanpumpR
+then shows an arterial oxygen and saturation of zero, the lower bound (Steven
+Shafer, 28 November 2026). There is no steady state at these settings. A
+real arterial sample would not read quite zero, because oxygen moves from
+blood to tissue only down a gradient, and the tissues would have to go
+negative for the arterial blood to reach zero. Tissue would also have stopped
+taking up oxygen well before then, as it died.
 
 **Altitude.** The arterial oxygen starts from the alveolar oxygen, which falls
 with the barometric pressure, so the hypoxaemia deepens with altitude. On air
-the SaO2 is 75% at sea level, 66% at 3000 m and 43% at 5000 m; on oxygen 85%,
-82% and 80%.
+the SaO2 is 75% at sea level, 67% at 3000 m and 46% at 5000 m; on oxygen 85%,
+82% and 80%. (The ventilation is what was set, with the fresh gas's share: the model does not
+hyperventilate at altitude as an awake person does.)
 
 **Not modelled.** Hypoxic pulmonary vasoconstriction as a process: it
 diverts part of the blood from the unventilated lung over minutes, so the shunt
@@ -735,6 +990,15 @@ Bartošová T, Šíma M, Prskavec T, et al. Deep hypothermia reduces the predict
 propofol model: population pharmacokinetic modelling in cardiac surgery.
 *Biomed Pharmacother* 2026;200:119523. doi:10.1016/j.biopha.2026.119523
 
+Beck DH, Doepfmer UR, Sinemus C, Bloch A, Schenk MR, Kox WJ. Effects of
+sevoflurane and propofol on pulmonary shunt fraction during one-lung
+ventilation for thoracic surgery. *Br J Anaesth* 2001;86:38-43.
+doi:10.1093/bja/86.1.38
+
+Buck AL. New equations for computing vapor pressure and enhancement factor.
+*J Appl Meteorol* 1981;20:1527-32.
+doi:10.1175/1520-0450(1981)020<1527:NEFCVP>2.0.CO;2
+
 Castle-Kirszbaum M, Parkin WG, Goldschlager T, Lewis PM. Cardiac output and
 cerebral blood flow: a systematic review of cardio-cerebral coupling.
 *J Neurosurg Anesthesiol* 2022;34:352-63. doi:10.1097/ANA.0000000000000768
@@ -750,6 +1014,13 @@ and gas on induction with inhalation anesthetics. *Anesthesiology*
 Eger EI II, Shafer SL. The evolution of pharmacokinetics. Chapter 8 of Eger's
 scientific autobiography, manuscript, 2017.
 
+Cicman JH, Skibo VF, Yoder JM. Anesthesia systems. Part II: operating
+principles of fundamental components. *J Clin Monit* 1993;9:104-111.
+
+Esper T, Wehner M, Meinecke CD, Rueffert H. Blood/gas partition coefficients
+for isoflurane, sevoflurane, and desflurane in a clinically relevant patient
+population. *Anesth Analg* 2015;120:45-50. doi:10.1213/ANE.0000000000000516
+
 Gong J, Cho M, Gupta R, Synold TW, Frankel P, Ruel C, Fakih M, Chung V, Lim D,
 Chao J. A pilot study of vinorelbine safety and pharmacokinetics in patients
 with varying degrees of liver dysfunction. *Oncologist* 2019;24:1137-1145.
@@ -759,9 +1030,20 @@ Hande KR, Wolff SN, Greco FA, Hainsworth JD, Reed G, Johnson DH. Etoposide
 kinetics in patients with obstructive jaundice. *J Clin Oncol*
 1990;8:1101-7. doi:10.1200/JCO.1990.8.6.1101
 
+Harris EA, Seelye ER, Squire AW. Oxygen consumption during cardiopulmonary
+bypass with moderate hypothermia in man. *Br J Anaesth* 1971;43:1113-20.
+doi:10.1093/bja/43.12.1113
+
+Hedenstierna G. Airway closure, atelectasis and gas exchange during
+anaesthesia. *Minerva Anestesiol* 2002;68:332-6.
+
 Hiraoka H, Yamamoto K, Miyoshi S, et al. Kidneys contribute to the
 extrahepatic clearance of propofol in humans, but not lungs and brain.
 *Br J Clin Pharmacol* 2005;60:176-82. doi:10.1111/j.1365-2125.2005.02393.x
+
+Hu P, Zhou JX, Liu J. Blood solubilities of volatile anesthetics in cardiac
+patients. *J Cardiothorac Vasc Anesth* 2001;15:560-2.
+doi:10.1053/jcan.2001.26531
 
 James MF, Manson ED, Dennett JE. Nitrous oxide analgesia and altitude.
 *Anaesthesia* 1982;37:285-8. doi:10.1111/j.1365-2044.1982.tb01100.x
@@ -773,6 +1055,9 @@ Kitzen JJ, Puozzo C, de Jonge MJ, Brandely M, Verweij J. Mild to moderate
 liver dysfunction does not require dose reduction of oral or intravenous
 vinorelbine: results of a pharmacokinetic study. *Eur J Cancer*
 2010;46:266-9. doi:10.1016/j.ejca.2009.10.031
+
+Lerman J, Gregory GA, Eger EI II. Hematocrit and the solubility of volatile
+anesthetics in blood. *Anesth Analg* 1984;63:911-4.
 
 Levine BD, Giller CA, Lane LD, Buckey JC, Blomqvist CG. Cerebral versus
 systemic hemodynamics during graded orthostatic stress in humans.
@@ -794,6 +1079,10 @@ O'Reilly S, Rowinsky E, Slichenmyer W, et al. Phase I and pharmacologic
 studies of topotecan in patients with impaired hepatic function. *J Natl
 Cancer Inst* 1996;88:817-24. doi:10.1093/jnci/88.12.817
 
+Said SI, Banerjee CM. Venous admixture to the pulmonary circulation in human
+subjects breathing 100 per cent oxygen. *J Clin Invest* 1963;42:507-15.
+doi:10.1172/JCI104739
+
 Stoelting RK, Longnecker DE. Effect of right-to-left shunt on rate of
 increase in arterial anesthetic concentration. *Anesthesiology*
 1972;36:352-6.
@@ -801,6 +1090,10 @@ increase in arterial anesthetic concentration. *Anesthesiology*
 Takizawa D, Hiraoka H, Goto F, Yamamoto K, Horiuchi R. Human kidneys play an
 important role in the elimination of propofol. *Anesthesiology*
 2005;102:327-30. doi:10.1097/00000542-200502000-00014
+
+Tveita T, Sieck GC. Physiological impact of hypothermia: the good, the bad,
+and the ugly. *Physiology (Bethesda)* 2022;37:69-87.
+doi:10.1152/physiol.00025.2021
 
 Vlastra W, van Nieuwkerk AC, Bronzwaer AGT, et al. Cerebral blood flow in
 patients with severe aortic valve stenosis undergoing transcatheter aortic

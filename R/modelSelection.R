@@ -105,6 +105,15 @@ MODEL_GROUPS <- list(
     ageMin = c(30, 0.7), ageMax = c(79, 21.9),
     weightMin = c(46, NA), weightMax = c(105, NA),
     n = c(35, 39), year = c(2004, 2003)),
+  # Quinine (2026-11-28, Shafer: "Build it, say so"): both sources are
+  # malaria patients; Kloprogge's 22 women were all pregnant.  Le Jouan
+  # prints its children's weight as a mean (13.6 +/- 3.8 kg), not a range.
+  quinine = data.frame(
+    model = c("quinineKloprogge", "quinineLeJouan"),
+    source = c("Kloprogge 2014", "Le Jouan 2005"),
+    ageMin = c(18, 0.55), ageMax = c(37, 6.7),
+    weightMin = c(44, NA), weightMax = c(71, NA),
+    n = c(22, 30), year = c(2014, 2005)),
   # Pulmonary arterial hypertension (2026-11-18, Shafer: "Use Miura's model
   # for children").  Miura 2026's models are given the range of the
   # source's CHILDREN, not its whole cohort, so that they are chosen for
@@ -138,6 +147,15 @@ MODEL_GROUPS <- list(
     ageMin = c(20, 37, 64), ageMax = c(33, 71, 84),
     weightMin = c(50.7, 47.1, 40.4), weightMax = c(77.2, 73.0, 71.8),
     n = c(47, 9, 8), year = c(2008, 2015, 2015)),
+  # Ciprofol (R/ciprofol.R; Shafer, 2026-11-26): Liu 2024's 462 adults
+  # (18-77 years, 41.6-97.9 kg, Table 1) and Wang 2026's 25 children (1-9
+  # years, 9.8-37 kg), ranges read on the papers.
+  ciprofol = data.frame(
+    model = c("ciprofolLiu", "ciprofolWang"),
+    source = c("Liu 2024", "Wang 2026"),
+    ageMin = c(18, 1), ageMax = c(77, 9),
+    weightMin = c(41.6, 9.8), weightMax = c(97.9, 37),
+    n = c(462, 25), year = c(2024, 2026)),
   # Antithrombin III, plasma-derived (Shafer, 2026-11-26): Moffett 2017's
   # children (inclusion "<19 years", adolescents 13-18) and Ilias 2000's
   # adults with severe sepsis (18-85 years), ranges read on the PDFs; no
@@ -160,6 +178,28 @@ MODEL_GROUPS <- list(
     ageMin = c(29.9, 22), ageMax = c(92.7, 61),
     weightMin = c(48, 61.5), weightMax = c(141, 184),
     n = c(99, 24), year = c(2017, 2019)),
+  # Teicoplanin (R/drugs_teicoplanin*.R; Shafer, 2026-11-27: Kim 2024 for
+  # every adult, Zhang 2020 for children): Kim's healthy adults (inclusion
+  # 19-55 years; no weight range printed), chosen by the nearest rule above
+  # 55, and Zhang's children, each read in full.  Wang 2023 was rejected for
+  # its A2-2-only assay (R/drugs_teicoplaninKim.R).
+  # Caspofungin (R/drugs_caspofungin*.R; Shafer, 2026-11-28: Xu 2026 for
+  # children, Wurthwein 2013 for adults).  Between Xu's 16 and Wurthwein's 18
+  # years the nearer range wins, and at 17 years (one year from each) weight
+  # decides: below 43 kg Xu, from 43 kg the larger Wurthwein.  An adult
+  # outside 43-104 kg is still nearer Wurthwein by age.
+  caspofungin = data.frame(
+    model = c("caspofunginWurthwein", "caspofunginXu"),
+    source = c("Wurthwein 2013", "Xu 2026"),
+    ageMin = c(18, 0.33), ageMax = c(74, 16),
+    weightMin = c(43, 4.9), weightMax = c(104, 74),
+    n = c(46, 29), year = c(2013, 2026)),
+  teicoplanin = data.frame(
+    model = c("teicoplaninKim", "teicoplaninZhang"),
+    source = c("Kim 2024", "Zhang 2020"),
+    ageMin = c(19, 0.2), ageMax = c(55, 14),
+    weightMin = c(NA, 2.9), weightMax = c(NA, 69),
+    n = c(12, 159), year = c(2024, 2020)),
   doxorubicinol = data.frame(
     model = c("doxorubicinolJoerger", "doxorubicinolPediatric", "doxorubicinolPerezBlanco"),
     source = c("Joerger 2007", "Voller 2015", "Perez-Blanco 2016"),
@@ -395,6 +435,17 @@ paclitaxel <- modelGroup("paclitaxel")
 #' @export
 temozolomide <- modelGroup("temozolomide")
 
+#' Quinine, oral: the model chosen for the patient
+#'
+#' Kloprogge 2014 (22 pregnant women with malaria, 18-37 years) or Le Jouan
+#' 2005 (30 children with malaria, 0.55-6.7 years), chosen by
+#' \code{selectModel()}; see \code{R/modelSelection.R}.
+#' @inheritParams quinineKloprogge
+#' @inheritParams quinineLeJouan
+#' @returns a list in the shape \code{getDrugPK()} expects
+#' @export
+quinine <- modelGroup("quinine")
+
 #' Sildenafil: the model chosen for the patient
 #'
 #' The FDA review of NDA 22-473 (45 healthy volunteers; adults, with the Pulmonary
@@ -441,6 +492,22 @@ ambrisentan <- modelGroup("ambrisentan")
 #' @export
 landiolol <- modelGroup("landiolol")
 
+#' Ciprofol: the model chosen for the patient
+#'
+#' Liu 2024 (462 adults, 18-77 years) or Wang 2026 (25 children, 1-9 years),
+#' chosen by \code{selectModel()}; see \code{R/modelSelection.R} and
+#' \code{R/ciprofol.R}.
+#' @inheritParams ciprofolLiu
+#' @param age age in years; it chooses the model, and Liu's V1 age term is held
+#'   at 18 below that age
+#' @param adjustToFFM \code{TRUE} (the default) scales the chosen model by
+#'   fat-free mass (for Liu, the clearance's weight term at the adjusted weight
+#'   and the other parameters anchored at Liu's cohort; for Wang, the per-kg
+#'   values on the adjusted weight); \code{FALSE} uses the published values.
+#' @returns a list in the shape \code{getDrugPK()} expects
+#' @export
+ciprofol <- modelGroup("ciprofol")
+
 #' Antithrombin III (human), Thrombate III: the model chosen for the patient
 #'
 #' Moffett 2017 (184 children under 19 years) or Ilias 2000 (32 adults with
@@ -462,3 +529,28 @@ antithrombin <- modelGroup("antithrombin")
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @export
 micafungin <- modelGroup("micafungin")
+
+#' Teicoplanin: the model chosen for the patient
+#'
+#' Kim 2024 (12 healthy adults, 19-55 years; every adult, by the nearest
+#' rule above 55) or Zhang 2020 (159 children, 0.2-14 years, 2.9-69 kg),
+#' chosen by \code{selectModel()}; see \code{R/modelSelection.R}.
+#' @inheritParams teicoplaninKim
+#' @inheritParams teicoplaninZhang
+#' @returns a list in the shape \code{getDrugPK()} expects
+#' @export
+teicoplanin <- modelGroup("teicoplanin")
+
+#' Caspofungin: the model chosen for the patient
+#'
+#' Wurthwein 2013 (46 adults, 18-74 years, 43-104 kg) or Xu 2026 (29
+#' critically ill children, 0.33-16 years, 4.9-74 kg), chosen by
+#' \code{selectModel()}; see \code{R/modelSelection.R}.
+#' @param adjustToFFM scale by fat-free mass?  Read by Wurthwein's model (its
+#'   weight term at the pharmacokinetic weight, Q and V2 by fat-free mass);
+#'   Xu's body-surface area is from total weight and height either way
+#' @inheritParams caspofunginWurthwein
+#' @inheritParams caspofunginXu
+#' @returns a list in the shape \code{getDrugPK()} expects
+#' @export
+caspofungin <- modelGroup("caspofungin")

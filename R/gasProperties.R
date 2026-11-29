@@ -51,7 +51,8 @@
 #'     compartments (nitrous oxide, the volatiles, nitrogen); FALSE for oxygen,
 #'     which is modelled in the gas phase only with a metabolic sink -- it binds
 #'     haemoglobin nonlinearly and has no meaningful partition coefficient.}
-#'   \item{lambda_blood}{blood:gas partition coefficient}
+#'   \item{lambda_blood}{blood:gas partition coefficient: Esper 2015's for the
+#'     volatile agents, GasMan's with \code{gasMans = TRUE}}
 #'   \item{tg_brain, tg_muscle, tg_fat}{tissue:GAS partition coefficients, as
 #'     gasman.ini gives them (VRG, MUS, FAT).  These are what the equations
 #'     need; they are NOT tissue:blood and must not be multiplied by
@@ -68,21 +69,30 @@
 #' which is how Weber et al. tabulate GasMan's parameters, and is why the VRG
 #' tension is reported to the user as "brain".
 #'
+#' @param gasMans TRUE for GasMan's blood:gas coefficients of the volatile
+#'   agents (\code{GASMAN_BLOOD_GAS}), which the comparisons with GasMan use
 #' @returns a data frame of gas properties
 #' @export
-getGasProperties <- function()
+getGasProperties <- function(gasMans = FALSE)
 {
+  bloodGas <- if (isTRUE(gasMans)) GASMAN_BLOOD_GAS else GAS_BLOOD_GAS
+
   data.frame(
     gas     = c("nitrousOxide", "sevoflurane", "isoflurane", "desflurane",
                 "nitrogen", "oxygen"),
     soluble = c(TRUE, TRUE, TRUE, TRUE, TRUE, FALSE),
 
-    # Blood:gas ("Lambda" in gasman.ini)
-    lambda_blood = c(0.47, 0.65, 1.3, 0.42, 0.014, NA),
+    # Blood:gas: Esper 2015's for the volatile agents (GAS_BLOOD_GAS), or
+    # GasMan's ("Lambda" in gasman.ini) for the comparison with GasMan;
+    # nitrous oxide's and nitrogen's are GasMan's either way
+    lambda_blood = c(0.47, bloodGas[["sevoflurane"]], bloodGas[["isoflurane"]],
+                     bloodGas[["desflurane"]], 0.014, NA),
 
     # Tissue:GAS ("VRG" / "MUS" / "FAT" in gasman.ini).  Note these are
-    # tissue:gas, NOT tissue:blood: desflurane's VRG of 0.54 is its blood:gas
-    # 0.42 times a brain:blood of about 1.3.  An earlier version of this file
+    # tissue:gas, NOT tissue:blood: desflurane's VRG of 0.54 is GasMan's
+    # blood:gas 0.42 times a brain:blood of about 1.3.  They are properties
+    # of the tissues and did not move when the blood:gas coefficients became
+    # Esper's, so each tissue:blood ratio fell (GAS_BLOOD_GAS).  An earlier version of this file
     # stored tissue:blood and multiplied, which was one conversion too many.
     tg_brain  = c(0.42, 1.1, 2.1, 0.54, 0.010, NA),
     tg_muscle = c(0.54, 2.4, 4.5, 0.97, 0.014, NA),
@@ -127,6 +137,64 @@ getGasProperties <- function()
   )
 }
 
+
+#' Blood:gas partition coefficients of the volatile agents at 37 C
+#'
+#' Esper T, Wehner M, Meinecke CD, Rueffert H.  Blood/gas partition
+#' coefficients for isoflurane, sevoflurane, and desflurane in a clinically
+#' relevant patient population.  Anesth Analg 2015;120:45-50 (PMID 25393590),
+#' read in full 2026-11-27: 120 adult patients, haematocrit 0.41 (SD 0.04),
+#' isoflurane 1.45 (0.12), sevoflurane 0.74 (0.06), desflurane 0.57 (0.04).
+#' Steven L. Shafer, 2026-11-28: "Baseline blood:gas - Use esper.  We will
+#' document that as a change in the letter to Jim Philip."  Until then they
+#' were GasMan's (\code{GASMAN_BLOOD_GAS}).  Esper measured no nitrous oxide,
+#' which keeps GasMan's 0.47.  The tissue:gas coefficients are properties of
+#' the tissues and are unchanged, so each tissue:blood ratio falls by the
+#' ratio of the old to the new blood:gas coefficient (isoflurane's
+#' brain:blood from 1.62 to 1.45); the other reading, holding tissue:blood,
+#' would raise every tissue's capacity by 10 to 36%
+#' (docs/gas-engine-expansion.md).
+#' @keywords internal
+GAS_BLOOD_GAS <- c(sevoflurane = 0.74, isoflurane = 1.45, desflurane = 0.57)
+
+#' GasMan's blood:gas partition coefficients, superseded
+#'
+#' "Lambda" in gasman.ini, the engine's until 2026-11-28.  Kept for the
+#' comparison with GasMan: a run with \code{volumeConversion = FALSE} or the
+#' semi-closed circuit takes them (\code{gasPropertiesOf()}).
+#' @keywords internal
+GASMAN_BLOOD_GAS <- c(sevoflurane = 0.65, isoflurane = 1.3, desflurane = 0.42)
+
+#' Slope of ln(blood:gas) on haematocrit, per percentage point
+#'
+#' Zhou JX, Liu Y, Liu J.  Chin Med J 2002;115:1014-9 (PMID 12150733),
+#' abstract and Table 1, read on the page images: blood diluted with saline
+#' to haematocrits of 20 to 40%.  Steven L. Shafer, 2026-11-27: "Hematocrit
+#' changes solubility.  Use Zhou's 2002 coefficients."  Applied about
+#' \code{GAS_HAEMATOCRIT_REFERENCE} across the whole Haemoglobin slider (12 to
+#' 60%), so both ends are extrapolated.  Tissue:gas coefficients, nitrous
+#' oxide and nitrogen are unchanged.  Between people haematocrit does not
+#' predict solubility (Esper 2015; Hu 2001), and replacing red cells with the
+#' person's own plasma moved isoflurane's the other way (Lerman 1984): this
+#' is one person's blood diluted with saline.
+#' @keywords internal
+GAS_HAEMATOCRIT_SOLUBILITY_SLOPE <- c(desflurane = 0.0094, sevoflurane = 0.0092,
+                                      isoflurane = 0.0154)
+
+#' The haematocrit, per cent, at which the blood:gas coefficients are stated:
+#' the default haemoglobin of 15 g/dL times 3
+#' @keywords internal
+GAS_HAEMATOCRIT_REFERENCE <- 45
+
+#' Haematocrit, per cent, from haemoglobin, g/dL: three times it, the one
+#' slider moving both (Shafer, 2026-11-26)
+#' @param haemoglobin g/dL, or NULL for the default
+#' @keywords internal
+gasHaematocrit <- function(haemoglobin = NULL)
+{
+  if (is.null(haemoglobin)) return(GAS_HAEMATOCRIT_REFERENCE)
+  3 * haemoglobin
+}
 
 #' GasMan's MAC at 40, superseded
 #'
@@ -298,9 +366,12 @@ getGasBody <- function(weight = 70, circuitVolume = 8, height = NULL, age = NULL
     f_muscle   = 0.18,
     f_fat      = 0.06,
 
-    # Oxygen consumption, L/min.  3.5 mL/kg/min -> 245 mL/min at 70 kg.
+    # Oxygen consumption, L/min STPD.  3.5 mL/kg/min -> 245 mL/min at 70 kg.
     # This is a constant volume sink in the gas phase and exists whether or not
-    # nitrous oxide is present.
+    # nitrous oxide is present.  It is an STPD volume, as oxygen consumption
+    # is by convention; the gas balance takes gasOxygenUptake(body), the same
+    # oxygen at body temperature in the engine's unit of pressure, and the
+    # arterial oxygen content (mL O2/dL, also STPD) takes this value.
     VO2        = 0.0035 * weight
   )
   if (is.null(composition)) return(body)
@@ -397,8 +468,278 @@ GAS_DEAD_SPACE_FRACTION <- 0.3
 # dioxide from whatever exhaled gas is rebreathed, which is where the rest of
 # the volume goes.  Getting the split right needs VCO2, hence this number.
 #
-# NOT YET CONFIRMED BY SHAFER (Claude Code, Claude Fable 5.1, 2026-10-05).
+# Since 2026-11-28 it is the default of the Respiratory quotient slider
+# (gasRespiratoryQuotient(), below), as Shafer asked on 2026-11-26.
 GAS_RESPIRATORY_QUOTIENT <- 0.8
+
+
+#' One litre STPD in the gas engine's unit of volume
+#'
+#' Oxygen consumption and carbon dioxide production are STPD volumes by
+#' convention (0 C, 760 mmHg, dry).  The engine counts gas in the alveoli at
+#' body temperature, and its unit of tension, 1\% of a sea-level atmosphere, is
+#' \code{GAS_ALVEOLAR_TORR / 100} = 7.13 mmHg, the dry share of that
+#' atmosphere.  One litre STPD is therefore
+#' \code{(760 / 713) (273.15 + T) / 273.15} litres there: 1.2103 at 37 C.  Its
+#' counterpart in mmHg and mL is the textbooks' 0.863 in
+#' \code{PACO2 = 0.863 VCO2 / VA}: 760 x 310.15 / 273.15 / 1000.
+#'
+#' Until 2026-11-28 the engine subtracted \code{body$VO2} from the alveolar
+#' gas unconverted, so its oxygen sink was 1/1.21 of the oxygen consumed: on
+#' room air at 70 kg and 4 L/min of alveolar ventilation the alveolar oxygen
+#' read 107 mmHg where the alveolar gas equation gives 99.  Found
+#' while the mathematics of the gas engine expansion was drafted
+#' (docs/gas-engine-expansion-mathematics.md, section 1); Steven L. Shafer,
+#' 2026-11-28: "Yes to all eight."  GasMan carries no oxygen, so no comparison
+#' with it moves.
+#'
+#' @param temperature body temperature, C; NULL is 37
+#' @returns litres in the engine's unit per litre STPD
+#' @keywords internal
+gasStpdFactor <- function(temperature = NULL)
+{
+  if (is.null(temperature)) temperature <- 37
+  (SEA_LEVEL_PRESSURE / GAS_ALVEOLAR_TORR) * (273.15 + temperature) / 273.15
+}
+
+#' Temperature of the gas at the flowmeters, C
+#'
+#' Steven L. Shafer, 2026-11-28: "Convert both, assuming 20 degrees C at the
+#' flowmeter."  Room temperature, at which flowmeters are calibrated; the
+#' vapour's molar volume in R/gasGreenhouse.R is taken at the same 20 C.
+#' @keywords internal
+GAS_FLOWMETER_TEMPERATURE <- 20
+
+#' Litres in the lungs per litre of fresh gas at the flowmeters
+#'
+#' The three volumes of the gas engine arrive in three conditions.  The
+#' ventilation is a volume at body temperature, saturated (BTPS).  The fresh
+#' gas is read at the flowmeters dry and at room temperature
+#' (\code{GAS_FLOWMETER_TEMPERATURE}): on its way to the alveoli it warms to
+#' body temperature, (273.15 + T) / 293.15, 5.8\% at 37 C, and takes up water
+#' vapour, P_B / (P_B - 47), 6.6\% at sea level, so a litre on the flowmeter
+#' is 1.128 litres in the lungs.  Oxygen consumption is an STPD volume
+#' (\code{gasStpdFactor()}, 1.210).  Until 2026-11-28 all three were taken
+#' litre for litre, which kept the closed circuit's arithmetic (0.25 L/min of
+#' oxygen against 0.245 L/min consumed) and put the alveolar oxygen about 9
+#' mmHg high.  Found while piece 1 of the gas engine expansion was built:
+#' converting the oxygen consumption alone left 0.25 L/min of oxygen 18\%
+#' short of 0.245 L/min STPD.  Shafer, 2026-11-28: "Convert both, assuming 20
+#' degrees C at the flowmeter.  That is correct.  Interestingly, I've never
+#' even thought about it before."  With both, 0.25 L/min of oxygen at 20 C is
+#' 0.233 L/min STPD, 5\% short of 0.245: the physics.
+#'
+#' The partial pressures of the humidified fresh gas are
+#' \code{gasHumidityRatio()}'s business; this is the volume.  A body with
+#' \code{volumesAsStated} TRUE takes every volume litre for litre, as GasMan
+#' does (\code{advanceClosedFormGas(volumeConversion = FALSE)}, and always
+#' with the semi-closed circuit).
+#'
+#' @param body the gas body
+#' @returns the factor on every fresh gas flow; 1.1277 at 37 C and sea level
+#' @keywords internal
+gasFreshGasExpansion <- function(body)
+{
+  if (isTRUE(body$volumesAsStated)) return(1)
+  temperature <- if (is.null(body$temperature)) 37 else body$temperature
+  (SEA_LEVEL_PRESSURE / GAS_ALVEOLAR_TORR) / gasHumidityRatio(body) *
+    (273.15 + temperature) / (273.15 + GAS_FLOWMETER_TEMPERATURE)
+}
+
+#' Litres at the anaesthesia machine per litre in the lungs
+#'
+#' What the Visualizer counts vapour in.  A clinician reads the agent
+#' delivered as fresh gas flow times the vaporiser's setting, a volume at the
+#' machine (dry, \code{GAS_FLOWMETER_TEMPERATURE}, one atmosphere), so the
+#' Visualizer shows every amount of vapour in that volume: the engine's
+#' amounts, counted in the lungs' litres, times this (Steven L. Shafer,
+#' 2026-11-28: "show the flowmeter settings, and keep the actual delivered
+#' concentrations what the user set.  Otherwise clinicians will be confused
+#' and think it is a program bug").  It is the reciprocal of
+#' \code{gasFreshGasExpansion()} at sea level, 0.8867 at 37 C, and does not
+#' depend on the altitude: an amount is a number of molecules, and the
+#' humidity's share of the pressure cancels between the fresh gas's volume and
+#' its partial pressure.
+#'
+#' @param body the gas body
+#' @returns the factor; 1 for a body whose volumes are taken as stated
+#' @keywords internal
+gasMachineLitres <- function(body)
+{
+  if (isTRUE(body$volumesAsStated)) return(1)
+  temperature <- if (is.null(body$temperature)) 37 else body$temperature
+  (GAS_ALVEOLAR_TORR / SEA_LEVEL_PRESSURE) *
+    (273.15 + GAS_FLOWMETER_TEMPERATURE) / (273.15 + temperature)
+}
+
+#' Oxygen consumption as the gas engine's balance takes it
+#'
+#' \code{body$VO2} (L/min STPD) at body temperature, in the engine's unit of
+#' volume (\code{gasStpdFactor()}).  A sea-level volume: at altitude the
+#' ambient volume is this over \code{gasPressureRatio(body)}.
+#'
+#' @param body the gas body (\code{getGasBody()}, \code{simulateGases()}'s)
+#' @returns L/min
+#' @keywords internal
+gasOxygenUptake <- function(body)
+{
+  if (isTRUE(body$volumesAsStated)) return(body$VO2)
+  gasOxygenConsumption(body) * gasStpdFactor(body$temperature)
+}
+
+# ---- Metabolism and the respiratory quotient ---------------------------------
+#
+# The fifth piece of the gas engine expansion (docs/gas-engine-expansion.md).
+# Steven L. Shafer, 2026-11-26: "a slider for respiratory quotient ... The
+# engine should also include the slider on changes in metabolism."
+#
+# OXYGEN CONSUMPTION is the body's 3.5 mL/kg/min (body$VO2, STPD) times two
+# factors:
+#
+#   the Metabolism slider, GAS_METABOLISM_MIN to GAS_METABOLISM_MAX times
+#   normal (0.5 to 2; the range in the brief's entry of 2026-11-28); and
+#
+#   body temperature, a Q10 of GAS_METABOLIC_Q10 (2.0):
+#   VO2(T) = VO2(37) x 2.0^((T - 37)/10), 6.9% per degree C: 71% of normal at
+#   32 C, 54% at 28 C, 107% at 38 C.  Shafer, 2026-11-27: "Oxygen consumption
+#   absolutely follows the temperature slider.  That is why patients are
+#   cooled during cardiovascular and brain surgery", and of the value: "Let's
+#   go with 2.0, citing Tveita and Sieck 2022.  The number splits the
+#   difference between Harris and Kirlin.  The note can explain that more
+#   detailed data seem lacking."  The source is Tveita and Sieck 2022,
+#   Physiology 37:69 (PMID 34632808), a review: "2.0 in the whole body in
+#   therapeutic hypothermia during anesthesia", for which it cites
+#   Michenfelder, a paper on the brain that has not been read.  What was
+#   measured: Harris, Seelye and Squire 1971 (Br J Anaesth 43:1113), adults on
+#   bypass between 37 and 30 C, 1.63 where consumption met requirement;
+#   Kirklin's textbook 2.4, a line from animals at 37 C to Fox 1982's adults
+#   at 20 C; Sharabiani 2025, children, about 1.3 near 37 C rising to 3.8 at
+#   16 C.  A direct measurement in adults over the slider's range, other than
+#   Harris's, was not found.  Do not change the value without his decision.
+#
+# CARBON DIOXIDE PRODUCTION is the oxygen consumption times the RESPIRATORY
+# QUOTIENT, the Respiratory quotient slider, GAS_RQ_MIN to GAS_RQ_MAX (0.7 to
+# 1.0), GAS_RESPIRATORY_QUOTIENT (0.8) by default.  It is the tissues'
+# quotient, set by the fuel oxidised and not by body habitus (Shafer,
+# 2026-11-27: "I think RQ is only dependent on what you eat, not body
+# habitus").
+#
+# The sliders drive carbon dioxide, not the reverse (Shafer, 2026-11-27):
+# nothing the engine computes for carbon dioxide feeds back on metabolism,
+# cardiac output or a drug's clearance.
+#
+# GasMan has neither: a body in GasMan's mode (body$volumesAsStated) takes
+# body$VO2 and 0.8 as they are.
+
+#' The Q10 of whole-body oxygen consumption (Tveita and Sieck 2022)
+#' @keywords internal
+GAS_METABOLIC_Q10 <- 2.0
+
+#' The Metabolism slider: multiples of normal oxygen consumption
+#' @keywords internal
+GAS_METABOLISM_MIN <- 0.5
+#' @rdname GAS_METABOLISM_MIN
+#' @keywords internal
+GAS_METABOLISM_MAX <- 2
+#' @rdname GAS_METABOLISM_MIN
+#' @keywords internal
+GAS_METABOLISM_DEFAULT <- 1
+#' @rdname GAS_METABOLISM_MIN
+#' @keywords internal
+GAS_METABOLISM_STEP <- 0.05
+
+#' The Respiratory quotient slider
+#' @keywords internal
+GAS_RQ_MIN <- 0.7
+#' @rdname GAS_RQ_MIN
+#' @keywords internal
+GAS_RQ_MAX <- 1.0
+#' @rdname GAS_RQ_MIN
+#' @keywords internal
+GAS_RQ_STEP <- 0.01
+
+#' Check a metabolism (a multiple of normal oxygen consumption)
+#' @param x the multiple, or NULL for normal
+#' @returns the multiple; an error out of range
+#' @keywords internal
+checkMetabolism <- function(x)
+{
+  if (is.null(x)) return(GAS_METABOLISM_DEFAULT)
+  if (!is.numeric(x) || length(x) != 1 || !is.finite(x) || x < GAS_METABOLISM_MIN ||
+      x > GAS_METABOLISM_MAX)
+    stop("Invalid metabolism: ", format(x), " (", GAS_METABOLISM_MIN, " to ",
+         GAS_METABOLISM_MAX, " times normal)")
+  unname(x)
+}
+
+#' The Metabolism slider, read: normal unless a readable value in range
+#' @keywords internal
+metabolismFromInput <- function(value)
+{
+  if (!is.numeric(value) || length(value) != 1 || !is.finite(value))
+    return(GAS_METABOLISM_DEFAULT)
+  max(GAS_METABOLISM_MIN, min(GAS_METABOLISM_MAX, value))
+}
+
+#' Check a respiratory quotient
+#' @param x the quotient, or NULL for the default
+#' @returns the quotient; an error out of range
+#' @keywords internal
+checkRespiratoryQuotient <- function(x)
+{
+  if (is.null(x)) return(GAS_RESPIRATORY_QUOTIENT)
+  if (!is.numeric(x) || length(x) != 1 || !is.finite(x) || x < GAS_RQ_MIN || x > GAS_RQ_MAX)
+    stop("Invalid respiratory quotient: ", format(x), " (", GAS_RQ_MIN, " to ", GAS_RQ_MAX, ")")
+  unname(x)
+}
+
+#' The Respiratory quotient slider, read: the default unless readable and in range
+#' @keywords internal
+respiratoryQuotientFromInput <- function(value)
+{
+  if (!is.numeric(value) || length(value) != 1 || !is.finite(value))
+    return(GAS_RESPIRATORY_QUOTIENT)
+  max(GAS_RQ_MIN, min(GAS_RQ_MAX, value))
+}
+
+#' Oxygen consumption as a multiple of the body's normal
+#'
+#' The Metabolism slider times the effect of body temperature, a Q10 of
+#' \code{GAS_METABOLIC_Q10}.  1 in GasMan's mode.
+#'
+#' @param body the gas body
+#' @returns the multiple
+#' @keywords internal
+gasMetabolicFactor <- function(body)
+{
+  if (is.null(body) || isTRUE(body$volumesAsStated)) return(1)
+  metabolism <- if (is.null(body$metabolism)) GAS_METABOLISM_DEFAULT else body$metabolism
+  temperature <- if (is.null(body$temperature)) 37 else body$temperature
+  metabolism * GAS_METABOLIC_Q10^((temperature - 37) / 10)
+}
+
+#' Oxygen consumption in force, L/min STPD
+#'
+#' \code{body$VO2} times \code{gasMetabolicFactor()}: what the arterial
+#' oxygen content is computed from, and, in the lungs' litres
+#' (\code{gasOxygenUptake()}), what the gas balance takes.
+#'
+#' @param body the gas body
+#' @returns L/min STPD
+#' @keywords internal
+gasOxygenConsumption <- function(body) body$VO2 * gasMetabolicFactor(body)
+
+#' The respiratory quotient in force
+#' @param body the gas body
+#' @returns the body's own, or \code{GAS_RESPIRATORY_QUOTIENT}; always the
+#'   latter in GasMan's mode
+#' @keywords internal
+gasRespiratoryQuotient <- function(body)
+{
+  if (is.null(body) || isTRUE(body$volumesAsStated) || is.null(body$respiratoryQuotient))
+    return(GAS_RESPIRATORY_QUOTIENT)
+  body$respiratoryQuotient
+}
 
 # The most of the exhaled gas that is taken to be carbon dioxide.  The carbon
 # dioxide fraction is VCO2 / MV, which is a few percent at any ventilation a
@@ -506,4 +847,83 @@ gasDrugNames <- function()
 isGasDrug <- function(drug)
 {
   drug %in% gasDrugNames()
+}
+
+
+#' The I:E ratios the Physiology panel offers, as the expiratory part to one
+#' of inspiration (1:1, 1:1.5, 1:2, 1:3, 1:4), and the default, 1:2
+#'
+#' Steven L. Shafer, 2026-11-27: "I:E ratio should be a user input, default
+#' 1:2"; 2026-11-28: one setting for the whole run, in the Physiology
+#' settings.
+#' @keywords internal
+GAS_IE_RATIOS <- c("1:1" = 1, "1:1.5" = 1.5, "1:2" = 2, "1:3" = 3, "1:4" = 4)
+
+#' @rdname GAS_IE_RATIOS
+#' @keywords internal
+GAS_IE_DEFAULT <- 2
+
+#' An I:E ratio, checked
+#' @param x the expiratory part to one of inspiration, or NULL for the default
+#' @returns one of \code{GAS_IE_RATIOS}
+#' @keywords internal
+checkIERatio <- function(x)
+{
+  if (is.null(x)) return(GAS_IE_DEFAULT)
+  if (!is.numeric(x) || length(x) != 1 || !is.finite(x) ||
+      !any(abs(x - GAS_IE_RATIOS) < 1e-9))
+    stop("Invalid I:E ratio: ", format(x), " (the expiratory part to one of inspiration: ",
+         paste(unname(GAS_IE_RATIOS), collapse = ", "), ")")
+  unname(GAS_IE_RATIOS[which.min(abs(x - GAS_IE_RATIOS))])
+}
+
+#' The I:E choice of the Physiology panel, read: the default when unreadable
+#' (a link is untrusted)
+#' @param value \code{input$physiology_ie}
+#' @keywords internal
+ieRatioFromInput <- function(value)
+{
+  x <- suppressWarnings(as.numeric(if (length(value) == 1) value else NA))
+  tryCatch(checkIERatio(if (is.na(x)) NULL else x), error = function(e) GAS_IE_DEFAULT)
+}
+
+#' The share of the breath that is inspiration, I / (I + E)
+#'
+#' The fresh gas that enters the circuit during inspiration goes to the
+#' patient with the ventilator's tidal volume, so this share of the fresh gas
+#' flow adds to the delivered ventilation (\code{gasSettingsAt()}; Shafer,
+#' 2026-11-27: "Fresh gas adds to delivered ventilation").  Zero for a body
+#' that carries no I:E ratio (one handed to the engine directly) and in
+#' GasMan's mode, GasMan's ventilation being what is set.
+#'
+#' @param body a gas body
+#' @returns a fraction: a third at the default 1:2
+#' @keywords internal
+gasInspiratoryFraction <- function(body)
+{
+  if (is.null(body) || is.null(body$ieRatio) || isTRUE(body$volumesAsStated)) return(0)
+  1 / (1 + body$ieRatio)
+}
+
+#' The alveolar ventilation the time until threshold runs at
+#'
+#' The time until threshold turns the fresh gas up until nothing is rebreathed
+#' (Shafer, 2026-10-05).  With the fresh gas adding to the delivered
+#' ventilation, the least flow that does so is
+#' \code{Q* = (MVset + u+) / (1 - phi)}, at which the ventilation delivered is
+#' \code{(MVset + phi u+) / (1 - phi)}, 1.5 times the ventilator's setting at
+#' 1:2 (Shafer, 2026-11-27: "It should use the higher ventilation as well";
+#' the flow confirmed 2026-11-28).  The uptake's share, \code{phi u+}, is left
+#' out: during a washout the tissues give agent back, so the uptake is
+#' negative but for the oxygen consumed net of carbon dioxide, about 0.06
+#' L/min in 8.
+#'
+#' @param MVset the ventilator's setting, L/min
+#' @param deadSpace dead space as a fraction of the ventilation
+#' @param body a gas body
+#' @returns alveolar ventilation, L/min
+#' @keywords internal
+gasWashoutVentilation <- function(MVset, deadSpace, body)
+{
+  MVset / (1 - gasInspiratoryFraction(body)) * (1 - deadSpace)
 }
