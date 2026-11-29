@@ -17,7 +17,7 @@ The central volume is 32.1 × (weight / 85)^0.523 L, the intercompartmental clea
 
 ### The patient this represents
 
-The library has no input for race, co-medication or the time of day a dose is taken, so the model is fixed to a **non-Asian** patient, on no strong or moderate CYP3A4/P-glycoprotein inhibitor, and dosed in the morning or afternoon. An Asian patient (16.8% lower clearance), an evening dose (46% slower absorption, ka 0.239 /h) or an interacting drug (20.3% lower clearance) is not represented.
+The library has no input for co-medication or the time of day a dose is taken, so the model is fixed to a patient on no strong or moderate CYP3A4/P-glycoprotein inhibitor, dosed in the morning or afternoon. For an **Asian** patient the clearance is 16.8% lower, read from the [**Race**](help:patient-profile) field in the Patient Profile; every other race, and *Not entered*, keeps the non-Asian reference. An evening dose (46% slower absorption, ka 0.239 /h) or an interacting drug (20.3% lower clearance) is not represented.
 
 ### Covariates
 

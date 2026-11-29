@@ -444,7 +444,7 @@ test_that("exactly the drugs meant to be plasma-only lack an effect site", {
     "dolutegravir",
     # tecovirimat (Leeds 2013), maraviroc (Chan 2008), quinine and its
     # candidates (Kloprogge 2014, Le Jouan 2005), 2026-11-28: plasma only
-    "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan", "primaquine",
+    "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan", "primaquine", "emtricitabine",
     # hydroxychloroquine (Carmichael 2003, 2026-11-28): whole blood, plasma only
     "hydroxychloroquine",
     # tamsulosin (Tsuda 2010, 2026-11-19): plasma only
@@ -471,6 +471,8 @@ test_that("exactly the drugs meant to be plasma-only lack an effect site", {
     "thrombomodulinAlfa",
     "emicizumab",
     "tenecteplase",
+    # alteplase (Tanswell 1992, 2026-11-29): plasma only, thrombolytic
+    "alteplase",
     # irbesartan (Karatza 2020, 2026-11-20): plasma only, provisional
     "irbesartan",
     # modafinil (FDA review of NDA 20-717, 2026-11-19): plasma only, R + S parallel systems

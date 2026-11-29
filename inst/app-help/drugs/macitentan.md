@@ -34,7 +34,7 @@ These check the implementation against the paper's own description of its typica
 - **Sex:** aprocitentan's clearance is 15.7% higher in men.
 - **Renal function:** moderate or severe renal impairment (an MDRD eGFR below 60 mL/min/1.73 m², from the Patient Profile's **Serum creatinine**) lowers aprocitentan's clearance by 13.1%, a step as published.
 
-The reference is the clinical case: a patient with pulmonary hypertension taking the tablet. Healthy volunteers cleared macitentan 27% faster. Asian race, which the Patient Profile does not record, changed the volumes and aprocitentan's clearance.
+The reference is the clinical case: a patient with pulmonary hypertension taking the tablet. Healthy volunteers cleared macitentan 27% faster. Asian race, read from the [**Race**](help:patient-profile) field, lowers macitentan's central volume by 22% and aprocitentan's clearance by 16% and volume by 16%; every non-Asian category and *Not entered* take the reference.
 
 ### Readings the paper leaves open
 

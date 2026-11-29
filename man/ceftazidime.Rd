@@ -13,7 +13,8 @@ ceftazidime(
   creatinine = NULL,
   gestationalAge = NULL,
   infection = INFECTION_DEFAULT,
-  pregnant = FALSE
+  pregnant = FALSE,
+  race = RACE_DEFAULT
 )
 }
 \arguments{
@@ -44,6 +45,11 @@ birth; read at two years of age and below}
 \item{pregnant}{is the patient pregnant?  \code{TRUE} raises the
 creatinine clearance by \code{PREGNANCY_GFR_FACTOR} when the creatinine
 is blank.}
+
+\item{race}{the Patient Profile's Race category (\code{RACE_VALUES}): an
+Asian patient has Vc x 0.865, and clearance x 0.864 (South Asian or other
+Asian), x 0.916 (Chinese) or unchanged (Japanese); every non-Asian category
+and Not entered take the reference.}
 }
 \value{
 a list in the shape \code{getDrugPK()} expects

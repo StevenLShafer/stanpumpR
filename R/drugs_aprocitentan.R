@@ -20,7 +20,11 @@
 #
 # Renal impairment is the paper's category, an MDRD eGFR below 60 mL/min/1.73
 # m2 (Table 2 footnote c, egfrMDRD()), from the Patient Profile's creatinine
-# (assumed normal when blank); race is held at not Asian.  At steady state
+# (assumed normal when blank).  Race (Table 3): an Asian patient has CL2 x (1 -
+# 0.158) and V2 x (1 - 0.163) (APROCITENTAN_CL_ASIAN, APROCITENTAN_V_ASIAN),
+# from the Patient Profile's Race field (R/race.R) since 2026-11-29, the single
+# Asian level the source fitted, so all four Asian categories take it; every
+# other category and Not entered take the non-Asian reference.  At steady state
 # "the systemic exposure to the active metabolite is 3-times the exposure to
 # macitentan and is expected to contribute approximately 40% of the total
 # pharmacologic activity" (Opsumit label).
@@ -38,6 +42,8 @@ APROCITENTAN_CL_WT  <- 0.70
 APROCITENTAN_MALE   <- 0.157   # fractional change in CL2
 APROCITENTAN_RENAL  <- -0.131  # moderate or severe renal impairment
 APROCITENTAN_EGFR_CUT <- 60    # mL/min/1.73 m2
+APROCITENTAN_CL_ASIAN <- -0.158  # CL2 for an Asian patient, Table 3; see RACE
+APROCITENTAN_V_ASIAN  <- -0.163  # V2 for an Asian patient, Table 3; see RACE
 
 #' Aprocitentan, the active metabolite of macitentan (Bartolucci 2021)
 #'
@@ -46,19 +52,25 @@ APROCITENTAN_EGFR_CUT <- 60    # mL/min/1.73 m2
 #' @inheritParams cefazolin
 #' @param creatinine serum creatinine, mg/dL, or NULL for an assumed normal
 #'   value
+#' @param race the Patient Profile's Race category (\code{RACE_VALUES}): an
+#'   Asian patient has CL2 x (1 - 0.158) and V2 x (1 - 0.163); every other
+#'   category and Not entered take the non-Asian reference.
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @export
 aprocitentan <- function(weight, height, age, sex, adjustToFFM = TRUE,
-                         creatinine = NULL)
+                         creatinine = NULL, race = RACE_DEFAULT)
 {
+  race <- checkRace(race)
+  asian <- raceIsAsian(race)           # Race field; the source's single Asian level
   wt <- macitentanWeight(weight, height, age, sex, adjustToFFM) / MACITENTAN_WT_REF
   egfr <- egfrMDRD(age, sex, adultEquivalentCreatinine(creatinine, age, sex))
   cl <- APROCITENTAN_CL * wt^APROCITENTAN_CL_WT *
     (if (sex == SEX_MALE) 1 + APROCITENTAN_MALE else 1) *
-    (if (egfr < APROCITENTAN_EGFR_CUT) 1 + APROCITENTAN_RENAL else 1)
+    (if (egfr < APROCITENTAN_EGFR_CUT) 1 + APROCITENTAN_RENAL else 1) *
+    (if (asian) 1 + APROCITENTAN_CL_ASIAN else 1)
 
   default <- list(
-    v1  = APROCITENTAN_V * wt^APROCITENTAN_V_WT,
+    v1  = APROCITENTAN_V * wt^APROCITENTAN_V_WT * (if (asian) 1 + APROCITENTAN_V_ASIAN else 1),
     v2  = 1,
     v3  = 1,
     cl1 = cl / 60,

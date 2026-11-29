@@ -71,13 +71,20 @@
 #     F  = 0.471% x 0.814 (men) x (BW/85)^0.374
 #            x 1.10 (Asian) x 1.13 (upper GI disease) x trial effects
 #
-# NOT APPLIED, for want of a field: Asian race (x 1.10) and upper GI disease
-# (x 1.13, mostly gastro-oesophageal reflux), so the curve is for a patient
-# who is neither; and the trial effects (x 0.6 and x 0.758, which correct
-# PIONEER 3 and 5's lower exposure to that of PIONEER 1, 2, 8 and 9; the
+# RACE (Table S1 / Methods S1; applied since 2026-11-29 from the Patient
+# Profile's Race field, R/race.R): Asian patients have F x 1.10
+# (SEMAGLUTIDE_ORAL_ASIAN_F), the source's single Asian level, so all four Asian
+# categories take it; every other category and Not entered take the reference
+# (the non-Asian curve the model showed before the field existed).  Black race
+# and Hispanic ethnicity were tested and not kept, so neither is applied and the
+# Hispanic or Latino field is not read.
+#
+# NOT APPLIED, for want of a field: upper GI disease (x 1.13, mostly
+# gastro-oesophageal reflux); and the trial effects (x 0.6 and x 0.758, which
+# correct PIONEER 3 and 5's lower exposure to that of PIONEER 1, 2, 8 and 9; the
 # supplement's table labels them PIONEER 2 and 3, its text and code 3 and 5).
-# Age, Black race, Hispanic ethnicity, renal function and dose were tested and
-# not kept.  Variability is not plotted: 84.3% between patients in F.
+# Age, renal function and dose were tested and not kept.  Variability is not
+# plotted: 84.3% between patients in F.
 #
 # BODY SIZE: the model's own weight covariates, evaluated at the
 # pharmacokinetic weight with the switch on and at total weight with it off.
@@ -107,6 +114,7 @@ SEMAGLUTIDE_ORAL_WEIGHT_REF   <- 85         # kg, Methods S1
 SEMAGLUTIDE_ORAL_F            <- 0.00471    # the reference woman, Table S1
 SEMAGLUTIDE_ORAL_MALE_F       <- 0.814      # Table S1
 SEMAGLUTIDE_ORAL_WEIGHT_F     <- 0.374      # exponent on F, Table S1
+SEMAGLUTIDE_ORAL_ASIAN_F      <- 1.10       # F for an Asian patient, Table S1; see RACE
 
 #' Oral semaglutide pharmacokinetics (Rybelsus), outpatient use
 #'
@@ -115,14 +123,20 @@ SEMAGLUTIDE_ORAL_WEIGHT_F     <- 0.374      # exponent on F, Table S1
 #' header of the file.
 #'
 #' @inheritParams cefazolin
+#' @param race the Patient Profile's Race category (\code{RACE_VALUES}): an
+#'   Asian patient has F 10% higher (\code{SEMAGLUTIDE_ORAL_ASIAN_F}), every
+#'   other category and Not entered the non-Asian reference.
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @export
-semaglutideOral <- function(weight, height, age, sex, adjustToFFM = TRUE)
+semaglutideOral <- function(weight, height, age, sex, adjustToFFM = TRUE,
+                            race = RACE_DEFAULT)
 {
+  race <- checkRace(race)
   pkW  <- if (isTRUE(adjustToFFM))
     pkSizeFactors(weight, height, age, sex, TRUE)$pkWeight else weight
   r    <- pkW / SEMAGLUTIDE_ORAL_WEIGHT_REF
   male <- isTRUE(sex == SEX_MALE)
+  asianF <- if (raceIsAsian(race)) SEMAGLUTIDE_ORAL_ASIAN_F else 1   # Race field
 
   default <- list(
     v1  = 3.59 * r^0.923, v2 = 4.1 * r^0.923, v3 = 1,
@@ -130,7 +144,7 @@ semaglutideOral <- function(weight, height, age, sex, adjustToFFM = TRUE)
     cl2 = 0.304 * r^1.01 / 60, cl3 = 0,
     ka_PO = 2.09 / 60,
     bioavailability_PO = SEMAGLUTIDE_ORAL_F *
-      (if (male) SEMAGLUTIDE_ORAL_MALE_F else 1) * r^SEMAGLUTIDE_ORAL_WEIGHT_F,
+      (if (male) SEMAGLUTIDE_ORAL_MALE_F else 1) * r^SEMAGLUTIDE_ORAL_WEIGHT_F * asianF,
     tlag_PO = 0
   )
   events <- c(PK_EVENT_DEFAULT)
@@ -143,8 +157,9 @@ semaglutideOral <- function(weight, height, age, sex, adjustToFFM = TRUE)
       "Overgaard 2021, Cell Rep Med (2,345 outpatients with type 2 diabetes in the ",
       "PIONEER trials, dosing themselves): two compartments, CL 0.039 L/h x ",
       "(weight/85)^1.01, Q 0.304 L/h x (weight/85)^1.01, Vc 3.59 L and Vp 4.1 L x ",
-      "(weight/85)^0.923, ka 2.09/h, F 0.471% x 0.814 (men) x (weight/85)^0.374; ",
-      "not Asian, no upper GI disease; concentration only. About half the exposure ",
+      "(weight/85)^0.923, ka 2.09/h, F 0.471% x 0.814 (men) x (weight/85)^0.374 ",
+      "x 1.10 for an Asian patient (Race field); no upper GI disease; concentration ",
+      "only. About half the exposure ",
       "of supervised dosing (Overgaard 2021, Clin Pharmacokinet). ",
       "https://doi.org/10.1016/j.xcrm.2021.100387"
     )

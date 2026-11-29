@@ -4,7 +4,7 @@
 \alias{safinamide}
 \title{Safinamide pharmacokinetics (oral)}
 \usage{
-safinamide(weight, height, age, sex, adjustToFFM = TRUE)
+safinamide(weight, height, age, sex, adjustToFFM = TRUE, race = RACE_DEFAULT)
 }
 \arguments{
 \item{weight}{weight in kg}
@@ -21,6 +21,11 @@ patient's fat-free mass as described in the
 \code{FALSE} reproduces the published size scaling exactly.  Each drug
 file's header says what the switch changes for that model; for cefazolin
 it also sets the weight the creatinine-clearance estimate uses.}
+
+\item{race}{the Patient Profile's Race category (\code{RACE_VALUES}).  The
+source's reference group is Asian; relative bioavailability is 1.04 in
+White patients and 1.16 in others (Black, other).  "Not entered" draws the
+White curve, which is what the model showed before the field existed.}
 }
 \value{
 a list in the shape \code{getDrugPK()} expects

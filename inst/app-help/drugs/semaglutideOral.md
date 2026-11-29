@@ -21,12 +21,12 @@ Two consequences:
 - **Sex:** men absorb 19% less (× 0.814).
 - **Weight** acts on clearance, intercompartmental clearance, both volumes and bioavailability. A heavier patient absorbs a slightly larger fraction of the dose, but clearance rises faster, so exposure falls with weight.
 
-Age, Black race, Hispanic ethnicity, renal function and dose were tested and not kept. Two covariates the paper kept are not applied, because the Patient Profile has no field for them:
+Age, Black race, Hispanic ethnicity, renal function and dose were tested and not kept. The paper kept two more covariates:
 
-- **Asian race:** bioavailability × 1.10.
-- **Upper GI disease** (mostly gastro-oesophageal reflux): bioavailability × 1.13.
+- **Asian race:** bioavailability × 1.10, read from the [**Race**](help:patient-profile) field (every non-Asian category and *Not entered* take the reference).
+- **Upper GI disease** (mostly gastro-oesophageal reflux): bioavailability × 1.13, not applied for want of a field.
 
-The curve is therefore for a patient with neither. The paper's corrections for two individual trials, PIONEER 3 and 5, are not applied either.
+The paper's corrections for two individual trials, PIONEER 3 and 5, are not applied either.
 
 ### Variability
 

@@ -82,3 +82,22 @@ test_that("scales to fat-free mass for a 120 kg man", {
                        list(v1 = 730.22836, v2 = 450.19281,
                             cl1 = 2.0318601 / 1.2209126, cl2 = 0.72237329))
 })
+
+test_that("a South Asian patient's CL/F is 20.3% lower; other Asian groups are the reference", {
+  # Liesenfeld Table 5: theta_ETHN 0.797 for the SOUTH Asian category only
+  # (the source fitted South Asians against everyone else).
+  expect_equal(DABIGATRAN_CL_SOUTH_ASIAN, 0.797)
+  ref <- dabigatran(70, 170, 55, "male")$PK$default
+  south <- dabigatran(70, 170, 55, "male", race = "asianSouth")$PK$default
+  expect_equal(south$cl1, ref$cl1 * DABIGATRAN_CL_SOUTH_ASIAN)
+  expect_equal(south[c("v1", "v2", "cl2")], ref[c("v1", "v2", "cl2")])  # only CL/F
+  # every other category -- the other Asian groups included -- is the reference
+  for (r in c("notEntered", "white", "black", "other",
+              "asianChinese", "asianJapanese", "asianOther"))
+    expect_equal(dabigatran(70, 170, 55, "male", race = r)$PK$default$cl1, ref$cl1, info = r)
+  expect_match(dabigatran(70, 170, 55, "male", race = "asianSouth")$reference,
+               "CL/F 20.3% lower for a South Asian patient", fixed = TRUE)
+  cl <- function(r) getDrugPK("dabigatran", 70, 170, 55, "male", race = r)$PK$default$cl1
+  expect_equal(cl("asianSouth"), cl("notEntered") * DABIGATRAN_CL_SOUTH_ASIAN)
+  expect_equal(cl("asianChinese"), cl("notEntered"))
+})
