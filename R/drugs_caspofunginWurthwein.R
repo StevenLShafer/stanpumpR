@@ -55,13 +55,17 @@
 # term is linear and is not held to the studied 43-104 kg: it stays positive
 # down to -22 kg, so it is finite for every legal patient, and an adult of
 # 150 kg receives 1.75 times the 76 kg clearance.  Q and V2, with no size
-# term, take the FFM factors.  BODY SIZE ANCHOR: Q and V2 are anchored at the
-# reference man, not at Wurthwein's cohort.  Table 1 prints the cohort's
-# median weight (76 kg), age (61 years) and sexes (21 men, 25 women) but no
-# height or BMI, so its typical height would come from NCD-RisC's German
-# heights for the birth cohort about 1947, which this session could not reach
-# (papers/pending-work.csv).  With the switch off, Q and V2 are the published
-# values (legacy factors 1).
+# term, take the FFM factors, anchored at Wurthwein's cohort (Steven L.
+# Shafer, 2026-11-18; docs/weight-adjustment.md, Anchoring at the source's
+# cohort): 21 men and 25 women, median 76 kg and 61 years (Table 1), at three
+# German university hospitals, enrolled about 2007-2009, so born about 1947.
+# No height or BMI is printed: each sex's is NCD-RisC's mean height at 18 for
+# Germany, birth year 1947 (NCD Risk Factor Collaboration, eLife
+# 2016;5:e13410, the country-by-birth-year file read 2026-11-29: men 175.60
+# cm, women 163.37 cm), less the 0.2 cm (men) and 0.3 cm (women) per decade
+# after 18 that the same paper reports, as R/drugs_droperidol.R does: 174.7
+# cm and 162.1 cm.  With the switch off, Q and V2 are the published values
+# (legacy factors 1).
 #
 # PREGNANCY: none applied; see the caspofungin registry row (no study found;
 # about 1.4% of a dose is excreted unchanged, so the rise in filtration does
@@ -78,6 +82,11 @@ CASPOFUNGIN_WURTHWEIN <- list(
   weightSlope = 0.0102 # fractional change per kg, on CL and V1
 )
 
+# Wurthwein's cohort, each sex at its NCD-RisC height (see BODY SIZE above).
+CASPOFUNGIN_WURTHWEIN_COHORT <- list(groups = list(
+  list(weight = 76, height = 174.7, age = 61, men = 21, women = 0),
+  list(weight = 76, height = 162.1, age = 61, men = 0, women = 25)))
+
 #' Caspofungin in adults (Wurthwein 2013)
 #'
 #' Two compartments in adults with invasive aspergillosis, a linear weight
@@ -92,7 +101,8 @@ caspofunginWurthwein <- function(weight, height, age, sex, adjustToFFM = TRUE)
 {
   p <- CASPOFUNGIN_WURTHWEIN
   size <- pkSizeFactors(weight, height, age, sex, adjustToFFM,
-                        legacyVolume = 1, legacyClearance = 1)
+                        legacyVolume = 1, legacyClearance = 1,
+                        cohort = do.call(cohortSizeFactors, CASPOFUNGIN_WURTHWEIN_COHORT))
   w <- if (isTRUE(adjustToFFM)) size$pkWeight else weight
   f <- 1 + p$weightSlope * (w - p$weightMedian)
 
