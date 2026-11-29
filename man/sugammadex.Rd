@@ -11,6 +11,7 @@ sugammadex(
   sex,
   adjustToFFM = TRUE,
   creatinine = NULL,
+  race = RACE_DEFAULT,
   pregnant = FALSE
 )
 }
@@ -32,6 +33,11 @@ it also sets the weight the creatinine-clearance estimate uses.}
 
 \item{creatinine}{the patient's serum creatinine in mg/dL, or NULL for the
 assumed normal value for the patient's age and sex (R/renalFunction.R)}
+
+\item{race}{the Patient Profile's Race category (\code{RACE_VALUES}); any
+Asian category gives the central volume Kleijn's Asian reproduction term
+(\code{SUGAMMADEX_VC_ASIAN}), every other category the non-Asian
+reference.}
 
 \item{pregnant}{is the patient pregnant?  \code{TRUE}, with the serum
 creatinine blank, multiplies the creatinine clearance the clearance term

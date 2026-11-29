@@ -19,9 +19,13 @@
 #     Vp = 6.35 x exp[-0.00305 (CR - 119)] x (W/70)                     L
 #
 # rS is 1 for the source's non-Asian category and 0.84 for its Asian
-# category; it is a reproduction term for the source population and is
-# left at 1 here, as stanpumpR collects no such covariate.  The clearance
-# receives no extra weight allometry: its renal term already carries size.
+# category (Table 4; the term's 95% interval on the fraction, -0.091 to
+# -0.228, excludes zero, so it is a retained covariate).  Since 2026-11-29
+# it is read from the Patient Profile's Race field (R/race.R): any Asian
+# category multiplies Vc by SUGAMMADEX_VC_ASIAN, every other category (and
+# Not entered, the curve drawn before the field existed) keeps the non-Asian
+# reference of 1.  The clearance receives no extra weight allometry: its
+# renal term already carries size.
 #
 # Rocuronium binding, and the train-of-four recovery it produces, are NOT
 # modelled.  This row is the sugammadex concentration alone; the rocuronium
@@ -108,6 +112,7 @@
 # -----------------------------------------------------------------------------
 
 SUGAMMADEX_WEIGHT_CAP <- 200   # kg; see GUARD in the header
+SUGAMMADEX_VC_ASIAN   <- 0.84  # Vc x (1 - 0.16), Table 4; see the DISPOSITION note
 
 #' The covariate patient of Kleijn 2011, shared by sugammadex and rocuronium
 #'
@@ -138,6 +143,10 @@ KLEIJN_2011_CR_RANGE <- c(4.30, 239)           # mL/min
 #' Sugammadex pharmacokinetics (total)
 #'
 #' @inheritParams cefazolin
+#' @param race the Patient Profile's Race category (\code{RACE_VALUES}); any
+#'   Asian category gives the central volume Kleijn's Asian reproduction term
+#'   (\code{SUGAMMADEX_VC_ASIAN}), every other category the non-Asian
+#'   reference.
 #' @param pregnant is the patient pregnant?  \code{TRUE}, with the serum
 #'   creatinine blank, multiplies the creatinine clearance the clearance term
 #'   reads by 1.5, the rise in filtration of pregnancy (see the file's
@@ -145,8 +154,9 @@ KLEIJN_2011_CR_RANGE <- c(4.30, 239)           # mL/min
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @export
 sugammadex <- function(weight, height, age, sex, adjustToFFM = TRUE,
-                       creatinine = NULL, pregnant = FALSE)
+                       creatinine = NULL, race = RACE_DEFAULT, pregnant = FALSE)
 {
+  race <- checkRace(race)
   # Size scaling (see the header): the model's own weight terms are
   # evaluated at the pharmacokinetic weight with the switch on, total body
   # weight with it off.  kleijn2011Patient() is shared with rocuronium.
@@ -154,7 +164,7 @@ sugammadex <- function(weight, height, age, sex, adjustToFFM = TRUE,
   W  <- patient$W
   Wl <- min(W, SUGAMMADEX_WEIGHT_CAP)          # the linear terms; GUARD above
   CR <- patient$CR                             # mL/min
-  rS <- 1
+  rS <- if (raceIsAsian(race)) SUGAMMADEX_VC_ASIAN else 1  # Race field
   # Pregnancy (see the header): the clearance term alone reads the raised
   # creatinine clearance; the peripheral-volume term keeps CR.
   gfrPregnancy <- pregnancyGfrFactor(pregnant, creatinine)
@@ -195,7 +205,9 @@ sugammadex <- function(weight, height, age, sex, adjustToFFM = TRUE,
     "Kleijn HJ et al., Br J Clin Pharmacol 2011;72:415-433. ",
     "Two-compartment model of TOTAL sugammadex (free plus rocuronium ",
     "complex); creatinine clearance from the entered creatinine or an ",
-    "assumed normal one; rocuronium binding not modelled. ",
+    "assumed normal one; central volume ", if (raceIsAsian(race))
+      "16% lower for an Asian patient (Race field)" else
+      "at the non-Asian reference", "; rocuronium binding not modelled. ",
     "https://doi.org/10.1111/j.1365-2125.2011.04000.x"
   )
   if (gfrPregnancy != 1) {

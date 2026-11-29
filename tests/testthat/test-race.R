@@ -59,19 +59,23 @@ test_that("each field is shown, and its tip names its readers, only while a read
   # Race has a reader now (isavuconazole, Desai 2016); Hispanic or Latino was
   # built ahead of its first reader (as the Infection field was) and has none
   # yet, so it is never shown.  Its readers are wired in a follow-up.
-  expect_identical(patientFieldReaders("race"), c("isavuconazole", "rocuronium"))
+  expect_identical(patientFieldReaders("race"),
+                   c("isavuconazole", "rocuronium", "sugammadex"))
   expect_true("race" %in% RELEVANT_FIELDS)
   expect_true("ethnicity" %in% RELEVANT_FIELDS)
   expect_true(relevantFields(c("propofol", "isavuconazole"))[["race"]])
   expect_true(relevantFields(c("propofol", "rocuronium"))[["race"]])
+  expect_true(relevantFields(c("propofol", "sugammadex"))[["race"]])
   expect_false(relevantFields(c("propofol", "fentanyl"))[["race"]])
   expect_false(relevantFields("isavuconazole")[["ethnicity"]])
   expect_match(patientFieldTooltip("race"),
-               "Read by isavuconazole and rocuronium; no other drug is affected.", fixed = TRUE)
+               "Read by isavuconazole, rocuronium and sugammadex; no other drug is affected.",
+               fixed = TRUE)
   expect_match(patientFieldTooltip("ethnicity"), "No drug in the library reads it", fixed = TRUE)
   table <- helpFieldReadersTableMarkdown()
   expect_match(table,
-               "| Race | 2 | [isavuconazole](help:drugs/isavuconazole), [rocuronium](help:drugs/rocuronium) |",
+               paste0("| Race | 3 | [isavuconazole](help:drugs/isavuconazole), ",
+                      "[rocuronium](help:drugs/rocuronium), [sugammadex](help:drugs/sugammadex) |"),
                fixed = TRUE)
   expect_false(length(patientFieldReaders("ethnicity")) > 0)
 })
