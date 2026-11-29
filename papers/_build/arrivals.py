@@ -216,6 +216,19 @@ PMID_IN_TEXT = re.compile(r"PMID[:\s_]*(\d{4,9})")
 # characters; 120 leaves room without reaching across a long clause.
 IN_HAND_CHARS = 120
 
+# A clause boundary of the second kind: the words a row turns on when it stops saying what it
+# HAS and starts saying what it WANTS.  Without these, "PMID 1 was obtained and digested, but we
+# still want PMID 2" is one clause -- no `;` and no `. ` between them -- so the in-hand wording
+# reached the second PMID and the real want was dropped (Devin Review, PR #1057; the control
+# case written for this used `;` and so missed it).  Adding a boundary can only SHORTEN a
+# window, so it can only turn in-hand into a want, which is the safe direction.
+WANT_BOUNDARY = re.compile(
+    r"\bbut\b|\bhowever\b|\bwhereas\b"
+    r"|\bstill\s+(?:want|wanted|needed|missing|to\s+(?:read|obtain|get))\b"
+    r"|\bwhat\s+(?:this\s+row|we)\s+needs?\b"
+    r"|\boutstanding\b",
+    re.I)
+
 
 def pmidsWanted(text):
     """(wants, inHand) for the PMIDs a `to_obtain` names.
@@ -225,8 +238,8 @@ def pmidsWanted(text):
     anywhere in the text is a want: over-reporting is the safe direction, and the register's
     only failure mode is a row nobody sees.
 
-    The test is per MENTION, over the mention's own clause (delimited by `;` or `. `) and within
-    IN_HAND_CHARS of it.  Both bounds matter:
+    The test is per MENTION, over the mention's own clause (delimited by `;`, `. ` or a
+    WANT_BOUNDARY word) and within IN_HAND_CHARS of it.  Both bounds matter:
 
       * The clause, because a row may name a paper it HAS and another it WANTS -- "Smith 2001
         (PMID 1) was obtained and digested; we still want PMID 2" -- and only the first may be
@@ -246,11 +259,13 @@ def pmidsWanted(text):
     "Balevic 2022's supplementary table 1" AND "Balevic 2019 in full (PMID 30255310)", so the
     flag tagged a full-text want as a supplement want.  One heuristic that mis-reads a real row
     is worse than none."""
+    bounds = [0] + [b.start() for b in WANT_BOUNDARY.finditer(text)] + [len(text)]
     wants, in_hand = [], []
     for m in PMID_IN_TEXT.finditer(text):
-        start = max(text.rfind(";", 0, m.start()), text.rfind(". ", 0, m.start()), 0)
+        start = max([text.rfind(";", 0, m.start()), text.rfind(". ", 0, m.start())]
+                    + [b for b in bounds if b <= m.start()])
         stop = min([i for i in (text.find(";", m.end()), text.find(". ", m.end()))
-                    if i != -1] + [len(text)])
+                    if i != -1] + [b for b in bounds if b >= m.end()])
         near = text[max(start, m.start() - IN_HAND_CHARS):min(stop, m.end() + IN_HAND_CHARS)]
         (in_hand if IN_HAND.search(near) else wants).append(m.group(1))
     wants = list(dict.fromkeys(wants))
