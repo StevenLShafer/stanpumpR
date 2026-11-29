@@ -34,16 +34,22 @@ test_that("the parameters are per kilogram of total weight with the switch off",
   expect_equal(p$cl2 * 60 * 1000 / 80, 24)
 })
 
-test_that("with the switch on they are per kilogram of the pharmacokinetic weight", {
+test_that("with the switch on the 70 kg volumes and clearances scale apart", {
   size <- pkSizeFactors(120, 170, 40, "female", TRUE)
   p <- eptacogAlfa(120, 170, 40, "female")$PK$default
-  expect_equal(p$v1, 0.089 * size$pkWeight)
-  expect_equal(p$cl1 * 60 * 1000, 40.45 * size$pkWeight)
+  expect_equal(p$v1, 0.089 * 70 * size$volume)
+  expect_equal(p$v2, 0.031 * 70 * size$volume)
+  expect_equal(p$cl1 * 60 * 1000, 40.45 * 70 * size$clearance)
+  expect_equal(p$cl2 * 60 * 1000, 24 * 70 * size$clearance)
+  # and the reference man takes the published per-kg values at 70 kg
+  r <- eptacogAlfa(70, 170, 35, "male")$PK$default
+  expect_equal(r$v1, 0.089 * 70)
 })
 
 test_that("the trial's regimen gives its population peak in mass", {
   # 200 mcg/kg, then 100 mcg/kg at 1 and 3 h; Klitgaard's population curve
-  # peaks near 65 U/mL of FVII:C, about 2.0-2.2 mcg/mL at 31-33 U per mcg
+  # peaks near 65 U/mL of FVII:C, which he equates with about 43 nM, about
+  # 2150 ng/mL at the label's 50 kDa
   dt <- data.frame(Drug = "eptacogAlfa", Time = c(0, 60, 180),
                    Dose = c(200, 100, 100), Units = "mcg/kg")
   o <- simulateDrugsWithCovariates(dt, noEvents, 75, 178, 32, "male", 720, FALSE,
@@ -73,7 +79,6 @@ test_that("the returned parameters are pinned with the switch off and on", {
   expect_equal_rounded(c(6.23, 2.17, 0.0471917, 0.028),
                        unname(unlist(off[c("v1", "v2", "cl1", "cl2")])), tolerance = 1e-6)
   on <- eptacogAlfa(95, 160, 72, "female", adjustToFFM = TRUE)$PK$default
-  w <- pkSizeFactors(95, 160, 72, "female", TRUE)$pkWeight
-  expect_equal(unname(unlist(on[c("v1", "v2", "cl1", "cl2")])),
-               c(0.089, 0.031, 40.45 / 60000, 24 / 60000) * w)
+  expect_equal_rounded(c(5.69218, 1.98267, 0.044102, 0.0261668),
+                       unname(unlist(on[c("v1", "v2", "cl1", "cl2")])), tolerance = 1e-6)
 })

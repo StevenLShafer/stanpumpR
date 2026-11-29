@@ -11,7 +11,9 @@ Clearance rose with the red cells transfused after the dose: 40.45 × 1.014^(uni
 
 ### What is plotted
 
-The curve is the concentration of rFVIIa in ng/mL, above the patient's own factor VII. Klitgaard measured factor VII coagulant activity (FVII:C) in U/mL. That clotting assay counts the patient's own factor VII (about 0.3 U/mL in these patients) with the drug. The model's volumes and clearances do not depend on the unit, so a dose in micrograms gives a mass concentration directly. No source prints how many units of FVII:C a microgram of rFVIIa gives: Klitgaard's own areas imply about 31, and the label's healthy volunteers about 34. So the trials' target of an average FVII:C above 40 U/mL cannot be drawn on this curve, and there is no band. The label (5.4) states that no laboratory measure, PT/INR, aPTT or FVII:C, has been shown to correlate with achieving haemostasis.
+The curve is the concentration of rFVIIa in ng/mL, above the patient's own factor VII. Klitgaard measured factor VII coagulant activity (FVII:C) in U/mL. That clotting assay counts the patient's own factor VII (about 0.3 U/mL in these patients) with the drug. The model's volumes and clearances do not depend on the unit, so a dose in micrograms gives a mass concentration directly.
+
+Klitgaard equates FVII:C with molar concentrations: 65 U/mL is about 43 nM, and 40 U/mL about 26 nM. At the label's molecular mass of about 50 kDa, the trials' target of an average FVII:C above 40 U/mL is about 1,300 ng/mL. That is a derived conversion: Klitgaard's own areas imply about 31 U of FVII:C per microgram, and the label's healthy volunteers about 34. It is also a trial's dosing aim, not a validated range. The label (5.4) states that no laboratory measure, PT/INR, aPTT or FVII:C, has been shown to correlate with achieving haemostasis, so no band is drawn.
 
 ### Who else has been studied
 
@@ -20,11 +22,11 @@ Klitgaard and Nielsen (*Br J Clin Pharmacol* 2008) reviewed fourteen Novo Nordis
 - Clearance near 30 to 40 mL/kg/h: healthy volunteers, adults with haemophilia, and patients with cirrhosis who were not bleeding.
 - Clearance near 60 to 90 mL/kg/h: children with haemophilia, patients with congenital factor VII deficiency, and adults bleeding heavily during liver transplantation or resection.
 
-The trauma patients of this model lie between them, near the lower group at the mean transfusion. The label gives per-kilogram clearance in children with haemophilia 82% (2 to 5 years) and 42% (6 to 12 years) higher than in adults. The model is adult and is not changed for a child, who is drawn with the adult per-kilogram parameters.
+The trauma patients of this model lie between them, near the lower group at the mean transfusion. The label gives per-kilogram clearance in children with haemophilia 82% (2 to 5 years) and 42% (6 to 12 years) higher than in adults. The model is adult and is not changed for a child, who is drawn with the adult model, scaled by size.
 
 ### Covariates
 
-- **Size**: every parameter is per kilogram, the source's own scaling, evaluated at the pharmacokinetic weight (or at total weight with **Adjust weight to fat-free mass** unticked). Klitgaard tested body weight and did not keep it as a further covariate.
+- **Size**: every parameter is published per kilogram. As for the library's other per-kilogram models, the 70 kg values are scaled by fat-free mass, volumes and clearances separately; with **Adjust weight to fat-free mass** unticked, every parameter is per kilogram of total weight, as published. Klitgaard tested body weight and did not keep it as a further covariate.
 - **Red cells transfused**: held at 8.7 units (above).
 - **Age, sex, renal and hepatic function**: none in the model.
 - **Pregnancy**: nothing measured (see the pregnancy section below).

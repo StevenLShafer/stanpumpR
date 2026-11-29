@@ -33,22 +33,27 @@
 # at 40 units 62.
 #
 # WHAT IS PLOTTED: rFVIIa in ng/mL above the patient's own FVII (Shafer,
-# 2026-11-28: "Mass, ng/mL, no baseline").  The volumes and clearances are
-# per kilogram, so they do not depend on the unit; the dose in micrograms
-# gives a mass concentration with no conversion.  Klitgaard's FVII:C is in
-# U/mL, and no source prints the units of FVII:C per microgram of rFVIIa
-# (about 31 from Klitgaard's own areas, about 34 from the label's), so the
-# trial's 40 U/mL target cannot be drawn and there is no band.
+# 2026-11-28: "Mass, ng/mL, no baseline").  The volumes and clearances do
+# not depend on the unit, so the dose in micrograms gives a mass
+# concentration with no conversion.  Klitgaard's FVII:C is in U/mL, which he
+# equates with molar concentrations (65 U/mL about 43 nM, 40 U/mL about 26
+# nM); at the label's molecular mass of about 50 kDa (11) the trials' target
+# of 40 U/mL is about 1,300 ng/mL, a derived conversion (Klitgaard's own
+# areas imply about 31 U of FVII:C per microgram, the label's about 34).
+# There is no band all the same: no laboratory measure, FVII:C included, has
+# been shown to correlate with haemostasis (label 5.4), so the target is a
+# trial's dosing aim, not a validated range.
 #
 # DOSE BASIS: micrograms of eptacog alfa, as labelled (the vials are 1, 2, 5
 # and 8 mg; the doses are per kg).
 #
-# BODY SIZE (docs/weight-adjustment.md): every parameter is per kilogram of
-# body weight, the source's own scaling, so the model has its own weight
-# covariate (linear) and is evaluated at the pharmacokinetic weight with the
-# fat-free-mass switch on and at total weight with it off, as dopamine is.
-# Klitgaard tested body weight and did not keep it; he prints no weight, so
-# the per-kg parameters cannot be anchored at a cohort.
+# BODY SIZE (docs/weight-adjustment.md): every parameter is published per
+# kilogram of body weight, so the 70 kg values (x 70) are scaled as the
+# library's other per-kilogram models are (ketamine, lidocaine): volumes by
+# size$volume and clearances by size$clearance with the fat-free-mass switch
+# on, and both by weight / 70 with it off, which is the published linear
+# per-kilogram scaling.  Klitgaard tested body weight and did not keep it as
+# a further covariate; he prints no weight, so the reference anchor is kept.
 #
 # CHILDREN: the trials enrolled 16-64 years.  The label (12.3, Table 5)
 # gives per-kg clearance 82% and 42% higher than adults' in children with
@@ -88,23 +93,26 @@ EPTACOG_ALFA_RBC     <- 8.7       # units, held (header, THE RED CELL TERM)
 #' \code{R/drugs_eptacogAlfa.R}.
 #'
 #' @inheritParams cefazolin
-#' @param adjustToFFM \code{TRUE} (default) evaluates the per-kilogram
-#'   parameters at the pharmacokinetic weight; \code{FALSE} at total weight
+#' @param adjustToFFM \code{TRUE} (default) scales the 70 kg volumes and
+#'   clearances by fat-free mass; \code{FALSE} keeps the published
+#'   per-kilogram parameters on total weight
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @export
 eptacogAlfa <- function(weight, height, age, sex, adjustToFFM = TRUE)
 {
+  # header, BODY SIZE: the 70 kg values, volumes and clearances scaled apart
+  # with the switch on, both by weight / 70 (the published per-kg) with it off
   size <- pkSizeFactors(weight, height, age, sex, adjustToFFM)
-  w <- if (isTRUE(adjustToFFM)) size$pkWeight else weight
+  ref <- FFM_REFERENCE_WEIGHT                       # 70 kg
 
   cl <- EPTACOG_ALFA_CL *
     EPTACOG_ALFA_CL_RBC^(EPTACOG_ALFA_RBC - EPTACOG_ALFA_RBC_REF)    # mL/kg/h
   default <- list(
-    v1  = EPTACOG_ALFA_V1 / 1000 * w,              # L
-    v2  = EPTACOG_ALFA_V2 / 1000 * w,
+    v1  = EPTACOG_ALFA_V1 / 1000 * ref * size$volume,             # L
+    v2  = EPTACOG_ALFA_V2 / 1000 * ref * size$volume,
     v3  = 1,                                        # placeholder: two compartments
-    cl1 = cl / 1000 / 60 * w,                       # L/min
-    cl2 = EPTACOG_ALFA_Q / 1000 / 60 * w,
+    cl1 = cl / 1000 / 60 * ref * size$clearance,                   # L/min
+    cl2 = EPTACOG_ALFA_Q / 1000 / 60 * ref * size$clearance,
     cl3 = 0
   )
   events <- c(PK_EVENT_DEFAULT)

@@ -15,8 +15,9 @@ eptacogAlfa(weight, height, age, sex, adjustToFFM = TRUE)
 
 \item{sex}{sex as a string}
 
-\item{adjustToFFM}{\code{TRUE} (default) evaluates the per-kilogram
-parameters at the pharmacokinetic weight; \code{FALSE} at total weight}
+\item{adjustToFFM}{\code{TRUE} (default) scales the 70 kg volumes and
+clearances by fat-free mass; \code{FALSE} keeps the published
+per-kilogram parameters on total weight}
 }
 \value{
 a list in the shape \code{getDrugPK()} expects
