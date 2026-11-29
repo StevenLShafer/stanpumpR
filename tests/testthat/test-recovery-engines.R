@@ -491,7 +491,7 @@ test_that("exactly the plasma-only drugs have no effect site", {
     "immunoglobulin",
     "antithrombin",
     "antithrombinAlfa",
-    "vonicogAlfa", "factorVIIIvwf", "humateP", "idarucizumab",
+    "vonicogAlfa", "factorVIIIvwf", "humateP", "idarucizumab", "eptacogAlfa",
     "antithrombinIlias",
     "antithrombinMoffett",
     "thrombomodulinAlfa",
