@@ -47,11 +47,23 @@
 #
 # WHAT IS HELD FIXED
 # ==================
-# The Patient Profile has no race, smoking, co-medication or food field.  The
-# reference subject is drawn: White, non-smoker, no CYP3A4 inhibitor, unknown
+# The Patient Profile has no smoking, co-medication or food field.  The
+# reference subject is drawn: non-smoker, no CYP3A4 inhibitor, unknown
 # food status.  A smoker's exposure is 39% lower (the label raises the dose to
 # 40 mg at 20 or more cigarettes a day), and a strong CYP3A4 inhibitor's 35%
-# higher (the label caps the dose at 20 mg).  The race factors are within 10%.
+# higher (the label caps the dose at 20 mg).
+#
+# RACE AND ETHNICITY (Steven L. Shafer's decision of 2026-11-29)
+# ==============================================================
+# The source's one race/ethnicity level lumps Hispanic/Latino, African American
+# and "other" at CL/F x 0.903, with Asian x 1.05 and Caucasian the reference
+# (the factors are within 10%, which is why they were held fixed until now).
+# A combined level does not map onto the Patient Profile's two separate fields
+# (Race and Hispanic or Latino), so Shafer decided the rule "Hispanic wins":
+# a patient who is Hispanic or Latino (any race), OR whose race is Black or
+# "other", takes the lumped 0.903; an Asian patient 1.05; a White patient, and
+# "Not entered" on both fields, the reference.  istradefylline is the first
+# reader of the Hispanic or Latino (ethnicity) field.
 #
 # AGE: (AGE/62)^-0.111 is a negative power of age, so it sees
 # max(age, ADULT_AGE_TERM_FLOOR) (R/constants.R).
@@ -99,6 +111,11 @@ ISTRADEFYLLINE_AGE_REF  <- 62      # years
 # Not applied (no Patient Profile field); recorded for the help and tests
 ISTRADEFYLLINE_SMOKER   <- 1.63
 ISTRADEFYLLINE_CYP3A4_INHIBITOR <- 0.736
+# Race/ethnicity on CL/F (Table 1; see RACE).  The source's one categorical
+# level lumps Hispanic/Latino, African American and "other" at 0.903, with
+# Asian 1.05 and Caucasian the reference.
+ISTRADEFYLLINE_CL_LUMPED <- 0.903  # Hispanic/Latino OR African American OR other
+ISTRADEFYLLINE_CL_ASIAN  <- 1.05   # Asian
 
 #' Istradefylline pharmacokinetics (oral)
 #'
@@ -106,15 +123,32 @@ ISTRADEFYLLINE_CYP3A4_INHIBITOR <- 0.736
 #' pharmacometrics review; see the header of \code{R/drugs_istradefylline.R}.
 #'
 #' @inheritParams cefazolin
+#' @param race the Patient Profile's Race category (\code{RACE_VALUES})
+#' @param ethnicity the Patient Profile's Hispanic or Latino category
+#'   (\code{ETHNICITY_VALUES}).  The source lumps Hispanic/Latino, African
+#'   American and other races into one CL/F factor (\code{ISTRADEFYLLINE_CL_LUMPED}),
+#'   with Asian \code{ISTRADEFYLLINE_CL_ASIAN} and Caucasian the reference; a
+#'   Hispanic patient of any race takes the lumped factor (Shafer, 2026-11-29).
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @export
-istradefylline <- function(weight, height, age, sex, adjustToFFM = TRUE)
+istradefylline <- function(weight, height, age, sex, adjustToFFM = TRUE,
+                           race = RACE_DEFAULT, ethnicity = ETHNICITY_DEFAULT)
 {
+  race <- checkRace(race)
+  ethnicity <- checkEthnicity(ethnicity)
+  # Race/ethnicity on CL/F (see RACE).  "Hispanic wins" (Shafer, 2026-11-29):
+  # a Hispanic patient OR a Black or "other" patient takes the lumped 0.903;
+  # an Asian patient 1.05; Caucasian, and Not entered, the reference.
+  raceFactor <- if (ethnicityIsHispanic(ethnicity) || race %in% c(RACE_BLACK, RACE_OTHER))
+    ISTRADEFYLLINE_CL_LUMPED
+  else if (raceIsAsian(race)) ISTRADEFYLLINE_CL_ASIAN
+  else 1
   w <- if (isTRUE(adjustToFFM))
     pkSizeFactors(weight, height, age, sex, TRUE)$pkWeight else weight
   lbm <- lbmJamesCapped(w, height, sex)
   cl <- ISTRADEFYLLINE_CL * (lbm / ISTRADEFYLLINE_LBM_REF)^ISTRADEFYLLINE_CL_LBM *
-    (max(age, ADULT_AGE_TERM_FLOOR) / ISTRADEFYLLINE_AGE_REF)^ISTRADEFYLLINE_CL_AGE
+    (max(age, ADULT_AGE_TERM_FLOOR) / ISTRADEFYLLINE_AGE_REF)^ISTRADEFYLLINE_CL_AGE *
+    raceFactor
   q  <- ISTRADEFYLLINE_Q * (lbm / ISTRADEFYLLINE_LBM_REF)^ISTRADEFYLLINE_Q_LBM
 
   default <- list(
@@ -140,7 +174,11 @@ istradefylline <- function(weight, height, age, sex, adjustToFFM = TRUE)
       "5.76 L/h x (LBM/55.6)^0.106 x (age/62)^-0.111, V2/F 198 L x ",
       "(weight/70)^-0.0521, Q/F 21.6 L/h x (LBM/55.6)^1.23, V3/F 307 L x ",
       "(weight/70)^1.69, ka 0.464/h; lean body mass by James (not stated in the ",
-      "source); White, non-smoker, no CYP3A4 inhibitor; concentration only. ",
+      "source); ", if (raceFactor == ISTRADEFYLLINE_CL_LUMPED)
+        "CL/F 9.7% lower (Hispanic/Latino, African American or other; Race field)"
+      else if (raceFactor == ISTRADEFYLLINE_CL_ASIAN)
+        "CL/F 5% higher (Asian; Race field)" else "White",
+      ", non-smoker, no CYP3A4 inhibitor; concentration only. ",
       "https://www.accessdata.fda.gov/drugsatfda_docs/nda/2019/022075Orig1s000ClinPharmR.pdf"
     )
   )
