@@ -40,7 +40,10 @@ other half is generated from the code at run time (see `R/help-content.R`,
   that is nothing but `<!-- generated: NAME -->` is replaced, when the page
   renders, by the Markdown that block builds (`R/help-generated.R`). The route
   table on `models/absorption.md` is one (`route-table`). Write the prose
-  around the marker by hand.
+  around the marker by hand. The search reads only the written prose, never
+  the block (building the physiology page's blocks took most of a 36-second
+  first search), so a word a reader should be able to search for belongs in
+  the prose too.
 * A page can carry a calculator that runs in the browser, as
   `models/pk-converter` does: its markup is a generated block
   (`R/help-converter.R`) and its script a file in `inst/www/` loaded by
