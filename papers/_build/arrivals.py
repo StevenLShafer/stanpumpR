@@ -216,18 +216,26 @@ IN_HAND_POSITIVE = re.compile(
     r"|read\s+and\s+(?:are|is)\s+recorded",
     re.I)
 
-# IN_HAND_NOT_WANTED is already negative in form: it says the paper is here and is NOT the thing
-# the row wants (amantadine's "(Aoki 1985, PMID 3967456, was obtained and digested, ... and is
-# NOT one ...)").  The negation IS the statement, so the veto below must not be applied to it --
-# vetoing on the word "NOT" inside it would put amantadine's PMID back as a want.
-IN_HAND_NOT_WANTED = re.compile(r"is\s+NOT\s+one", re.I)
+# There is deliberately NO separate pattern for "is NOT one".  One was written -- amantadine's
+# row says "(Aoki 1985, PMID 3967456, was obtained and digested, ... and is NOT one ...)", and it
+# looked as though the "NOT" had to be exempted from the veto below or it would put that PMID
+# back as a want.  It never could: the veto reads only the text BEFORE a positive statement, and
+# amantadine's "NOT" comes after, so the row is in hand through its un-negated "was obtained and
+# digested" alone.  Keeping the pattern cost a real row instead: "PMID 12345 is not one we have
+# obtained" says the paper is NOT here, and matching "is NOT one" dropped the request
+# (CodeRabbit, PR #1057).  A phrase that means "here, but not what we want" needs no rule --
+# such a row always also says the paper is here, which is what the positive pattern reads.
 
-# A negation standing immediately before a positive statement.  Anchored at the end so that it
-# has to abut the statement: "is not already in the archive" vetoes, while "is not the model we
-# need; PMID 1 is already in the archive" does not reach across the `;` (the clause bounds it).
+# A negation standing before a positive statement, with the auxiliaries and adverbs that English
+# puts between: "has not been archived and read" and "has not yet been obtained and digested"
+# are unmet requests, and anchoring on the negation alone missed both because the prefix ended
+# "been " (CodeRabbit, PR #1057).  Still anchored at the end, so the negation has to govern the
+# statement: "is not the model we need; PMID 1 is already in the archive" does not reach across
+# the `;`, which the clause bounds anyway.
 NEGATED = re.compile(
     r"\b(?:not|never|no|neither|nor|without|cannot|can't|isn't|aren't|wasn't|weren't|"
-    r"hasn't|haven't|hadn't|don't|doesn't|didn't)\b[\s,]*$",
+    r"hasn't|haven't|hadn't|don't|doesn't|didn't)\b"
+    r"(?:[\s,]+(?:been|be|being|yet|only|also|still|then|ever|once))*[\s,]*$",
     re.I)
 
 # "Read" said of something that is NOT the paper.  "PMID 12345: its abstract is read, but we
@@ -242,16 +250,20 @@ NOT_THE_PAPER = re.compile(
     re.I)
 
 
-def inHand(near):
-    """Does `near` say this PMID's paper is in hand?
+def inHand(clause, lo=0, hi=None):
+    """Does `clause` say this PMID's paper is in hand?
 
-    True for an IN_HAND_NOT_WANTED statement, which is negative in form already, and for an
-    IN_HAND_POSITIVE statement that nothing negates immediately before it and that is said of
-    the PAPER rather than of its abstract."""
-    if IN_HAND_NOT_WANTED.search(near):
-        return True
-    for m in IN_HAND_POSITIVE.finditer(near):
-        before = near[:m.start()]
+    True for an IN_HAND_POSITIVE statement found between `lo` and `hi` that nothing negates, and
+    that is said of the PAPER rather than of its abstract.
+
+    The two bounds do different work, and conflating them was a defect: `lo`/`hi` limit where a
+    statement may be FOUND (so wording far from the PMID is not read as being about it), while
+    the negation and the subject are judged from the whole clause before the statement.  Slicing
+    first let the window's edge fall between a negation and the phrase it negates -- "not already
+    in the archive (...94 characters...) PMID 12345" lost its "not " to the slice and read as in
+    hand (CodeRabbit, PR #1057)."""
+    for m in IN_HAND_POSITIVE.finditer(clause, lo, len(clause) if hi is None else hi):
+        before = clause[:m.start()]
         if not NEGATED.search(before) and not NOT_THE_PAPER.search(before):
             return True
     return False
@@ -312,8 +324,13 @@ def pmidsWanted(text):
                     + [b for b in bounds if b <= m.start()])
         stop = min([i for i in (text.find(";", m.end()), text.find(". ", m.end()))
                     if i != -1] + [b for b in bounds if b >= m.end()])
-        near = text[max(start, m.start() - IN_HAND_CHARS):min(stop, m.end() + IN_HAND_CHARS)]
-        (in_hand if inHand(near) else wants).append(m.group(1))
+        # The window limits where a positive statement may be FOUND; the negation and the
+        # subject are read from the whole clause before it, because the window's own edge can
+        # fall between a negation and the phrase it negates (CodeRabbit, PR #1057).
+        clause = text[start:stop]
+        lo = max(0, (m.start() - IN_HAND_CHARS) - start)
+        hi = min(len(clause), (m.end() + IN_HAND_CHARS) - start)
+        (in_hand if inHand(clause, lo, hi) else wants).append(m.group(1))
     wants = list(dict.fromkeys(wants))
     return wants, [p for p in dict.fromkeys(in_hand) if p not in wants]
 

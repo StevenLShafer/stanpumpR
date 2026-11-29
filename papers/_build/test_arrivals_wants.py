@@ -83,6 +83,25 @@ CASES = [
     ("negated: `has not been read`",
      "PMID 34567 has not been read",
      ["34567"], []),
+    ("negated across an auxiliary: `has not been archived and read`",
+     "PMID 12345 has not been archived and read",
+     ["12345"], []),
+    ("negated across two: `has not yet been obtained and digested`",
+     "PMID 23456 has not yet been obtained and digested",
+     ["23456"], []),
+    ("`is not one we have obtained` says the paper is NOT here",
+     "PMID 12345 is not one we have obtained",
+     ["12345"], []),
+
+    # ---- the negation is judged from the clause, not the proximity window ----------------
+    # The window's edge falls inside the negation: the phrase has to start 117-120 characters
+    # before the PMID for `not ` to be the part that is cut off.
+    ("a negation the proximity window would have cut off",
+     "not already in the archive (" + "A" * 94 + ") PMID 12345",
+     ["12345"], []),
+    ("the same distance WITHOUT the negation is still in hand",
+     "already in the archive (" + "A" * 94 + ") PMID 12345",
+     [], ["12345"]),
 
     # ---- read of something that is not the paper (CodeRabbit) ----------------------------
     ("the ABSTRACT is read and the full text is wanted",
@@ -121,8 +140,10 @@ def main():
     # nothing while the module still imported (PR #1057).  So assert they match first.
     probes = [
         (arrivals.IN_HAND_POSITIVE, "was obtained and digested", True),
-        (arrivals.IN_HAND_NOT_WANTED, "and is NOT one", True),
         (arrivals.NEGATED, "is not ", True),
+        (arrivals.NEGATED, "has not been ", True),
+        (arrivals.NEGATED, "has not yet been ", True),
+        (arrivals.NEGATED, "is already ", False),
         (arrivals.NOT_THE_PAPER, "PMID 1: its abstract ", True),
         (arrivals.NOT_THE_PAPER, "-- the main text ", False),
         (arrivals.WANT_BOUNDARY, ", but we", True),
