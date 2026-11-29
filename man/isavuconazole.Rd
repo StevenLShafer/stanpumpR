@@ -4,7 +4,14 @@
 \alias{isavuconazole}
 \title{Isavuconazole pharmacokinetics (intravenous and oral)}
 \usage{
-isavuconazole(weight, height, age, sex, adjustToFFM = TRUE)
+isavuconazole(
+  weight,
+  height,
+  age,
+  sex,
+  adjustToFFM = TRUE,
+  race = RACE_DEFAULT
+)
 }
 \arguments{
 \item{weight}{weight in kg}
@@ -21,6 +28,9 @@ patient's fat-free mass as described in the
 \code{FALSE} reproduces the published size scaling exactly.  Each drug
 file's header says what the switch changes for that model; for cefazolin
 it also sets the weight the creatinine-clearance estimate uses.}
+
+\item{race}{the Patient Profile's race, one of \code{RACE_VALUES}: any Asian
+category takes the source's Asian clearance; see \code{R/race.R}}
 }
 \value{
 a list in the shape \code{getDrugPK()} expects

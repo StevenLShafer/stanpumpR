@@ -4,7 +4,7 @@
 # getDrugPK() passes a covariate only to the models that name it in their
 # signature (`cyp2d6`, `cyp2c19`, `cyp2c9`, `cyp2b6`, `creatinine`,
 # `gestationalAge`, `albumin`, `ast`, `pulmonaryHypertension`, `infection`,
-# and the clotting-factor baselines of R/factorBaselines.R),
+# `race`, `ethnicity`, and the clotting-factor baselines of R/factorBaselines.R),
 # so the signatures are the one authoritative list of what a field affects.
 # The tooltips read them, as the Cautions page's test does, so a new model that
 # names a covariate joins its tooltip by itself, and a tooltip can never
@@ -25,6 +25,8 @@ PATIENT_FIELD_LABELS <- c(
   ast        = "Serum AST",
   pulmonaryHypertension = "Pulmonary hypertension",
   infection  = "Infection",
+  race       = "Race",
+  ethnicity  = "Hispanic or Latino",
   # The clotting-factor baselines, one per factor (R/factorBaselines.R)
   stats::setNames(vapply(FACTOR_BASELINE_FIELDS, `[[`, character(1), "label"),
                   names(FACTOR_BASELINE_FIELDS))
@@ -210,6 +212,20 @@ patientFieldTooltip <- function(arg, drugDefaults = getDrugDefaultsGlobal()) {
       "volume. None gives the healthy volunteers' pharmacokinetics; a",
       "ventilated pneumonia is a category of its own, as the sources fitted",
       "it."
+    ),
+    race = paste(
+      "The patient's race. Some models were fitted in patients of several",
+      "races and found a difference in clearance or a volume, which the model",
+      "then applies; each model reads the categories its source fitted (a",
+      "source's one Asian group takes all four Asian choices). Not entered",
+      "gives each model's own reference group, the curve it drew before this",
+      "field existed."
+    ),
+    ethnicity = paste(
+      "Is the patient Hispanic or Latino? Ethnicity, asked separately from",
+      "race as the US standard does. A few models found a difference for",
+      "Hispanic or Latino patients; Not entered gives each model's own",
+      "reference group."
     ),
     factorVIIIBaseline = paste(
       "The patient's own factor VIII activity, in IU/dL (% of normal), before",

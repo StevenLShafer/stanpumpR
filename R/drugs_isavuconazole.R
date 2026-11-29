@@ -38,9 +38,11 @@
 # with the other parameters, Vp 390 L gives a terminal half-life of 138 h
 # against the patients' reported mean of 130 h (417 L gives 147 h).
 #
-# NOT APPLIED.  Race: the Patient Profile has no race field, so clearance is
-# the predominantly Caucasian 2.36 L/h; Asian patients cleared it 36% slower
-# (1.51 L/h), which the help page says.
+# RACE (R/race.R; 2026-11-29).  The Patient Profile's Race: any of its four
+# Asian categories takes Table 5's Asian clearance, 1.51 L/h (Desai's one
+# Asian group, 14 healthy subjects and 39 patients); every other category, and
+# Not entered, the predominantly Caucasian 2.36 L/h, the source's reference.
+# Until the field existed the clearance was always 2.36 L/h.
 #
 # THE WEIBULL INPUT, DISCRETISED.  The engine has no Weibull depot, so each
 # "mg PO" dose is split into ISAVUCONAZOLE_PULSE_FRACTION at
@@ -92,6 +94,7 @@ ISAVUCONAZOLE_KAMAX <- 1.08   # 1/h, the Weibull's asymptote
 ISAVUCONAZOLE_WEIBULL_RA  <- 0.72  # 1/h, NOT a rate constant
 ISAVUCONAZOLE_WEIBULL_GAM <- 4.88
 # mg isavuconazole per mg isavuconazonium sulfate
+ISAVUCONAZOLE_CL_ASIAN <- 1.51    # L/h, Table 5's Asian patients and subjects
 ISAVUCONAZOLE_PER_ISAVUCONAZONIUM <- 200 / 372
 ISAVUCONAZOLE_COHORT <- list(groups = list(
   list(weight = 77.8, height = 175, age = 43, men = 140, women = 49),
@@ -113,10 +116,15 @@ ISAVUCONAZOLE_PULSE_DELAY    <- c(35.4567, 50.4314, 60.9067, 69.5224,
 #' \code{R/drugs_isavuconazole.R}.
 #'
 #' @inheritParams cefazolin
+#' @param race the Patient Profile's race, one of \code{RACE_VALUES}: any Asian
+#'   category takes the source's Asian clearance; see \code{R/race.R}
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @export
-isavuconazole <- function(weight, height, age, sex, adjustToFFM = TRUE)
+isavuconazole <- function(weight, height, age, sex, adjustToFFM = TRUE,
+                          race = RACE_DEFAULT)
 {
+  race <- checkRace(race)
+  asian <- raceIsAsian(race)
   size <- pkSizeFactors(weight, height, age, sex, adjustToFFM,
                         legacyVolume = 1, legacyClearance = 1,
                         cohort = do.call(cohortSizeFactors, ISAVUCONAZOLE_COHORT))
@@ -127,7 +135,7 @@ isavuconazole <- function(weight, height, age, sex, adjustToFFM = TRUE)
     v1  = ISAVUCONAZOLE_V1 * v,
     v2  = ISAVUCONAZOLE_VP * v,
     v3  = 1,
-    cl1 = ISAVUCONAZOLE_CL * cl / 60,
+    cl1 = (if (asian) ISAVUCONAZOLE_CL_ASIAN else ISAVUCONAZOLE_CL) * cl / 60,
     cl2 = ISAVUCONAZOLE_Q * cl / 60,
     cl3 = 0,
     # The depot each pulse is absorbed through; F is 1 in the source, and the
@@ -144,8 +152,9 @@ isavuconazole <- function(weight, height, age, sex, adjustToFFM = TRUE)
     typical = 0, upperTypical = 0, lowerTypical = 0,
     reference = paste0(
       "Desai A et al., Antimicrob Agents Chemother 2016;60:5483-5491, Table 5 (421 adults, ",
-      "healthy and with invasive fungal infections): two compartments, CL 2.36 L/h ",
-      "(predominantly Caucasian), V1 49.1 L, Q 26.6 L/h, Vp 390 L (the Discussion's patients; ",
+      "healthy and with invasive fungal infections): two compartments, CL ",
+      if (asian) "1.51 L/h (the source's Asian patients)" else "2.36 L/h (predominantly Caucasian)",
+      ", V1 49.1 L, Q 26.6 L/h, Vp 390 L (the Discussion's patients; ",
       "the BMI term not applied), F 1; the oral Weibull input (KAMAX 1.08 /h, RA 0.72 /h, ",
       "shape 4.88) discretised into ", length(ISAVUCONAZOLE_PULSE_FRACTION),
       " lagged fractions absorbed at 1.08 /h. Scaled to fat-free mass about the source's ",

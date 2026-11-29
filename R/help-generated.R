@@ -615,6 +615,8 @@ HELP_FIELD_READER_ROWS <- c(
   ast            = "Serum AST",
   pulmonaryHypertension = "Pulmonary hypertension",
   infection      = "Infection",
+  race           = "Race",
+  ethnicity      = "Hispanic or Latino",
   factorVIIIBaseline = "Factor VIII baseline",
   factorIXBaseline = "Factor IX baseline",
   fibrinogenBaseline = "Fibrinogen baseline",
