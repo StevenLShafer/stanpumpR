@@ -176,13 +176,15 @@ and $f_j = Q_j/\Qco$. The exponent is \code{GAS_DEFAULT_VA_WEIGHT_EXPO}
 (0.75). The fat group's flow follows its volume as in Weber 2021, Equation 1.
 The reference man is the 70 kg standard exactly.
 
-\textbf{Linearly}, otherwise, as GasMan does: every volume is the standard
-times $W/70$, $\Qco = 5\,(W/70)^{0.75}$, and the shares are those of
+\textbf{Linearly}, otherwise, as GasMan does: every alveolar and tissue volume is the
+standard times $W/70$ (the semi-closed circuit's 8~L is the machine's and is
+not scaled, in either case), $\Qco = 5\,(W/70)^{0.75}$, and the shares are those of
 Table~\ref{tab:body}.
 
 The default minute ventilation (\code{defaultGasVentilation()}) is
 $4\,(W/70)^{0.75}/(1 - d)$ L/min, with $d$ the dead-space fraction of
-section~\ref{sec:circuit}: 5.7 L/min at 70 kg. It scales with total weight in
+section~\ref{sec:circuit}: 5.7 L/min at 70 kg, rounded to
+0.1~L/min from 1~L/min and to two significant figures below it. It scales with total weight in
 both cases.
 
 \subsection{Cardiac output off normal}\label{sec:cardiac}
@@ -672,7 +674,9 @@ level and 32\,\degC. It multiplies what the fresh gas brings to the alveoli
 (equations~\eqref{eq:alveolar} and \eqref{eq:oxygen}) and the starting room
 air, and it enters the fresh gas's expansion
 (equation~\eqref{eq:expansion}). Rebreathed gas was humidified, dried and
-humidified again, so the factor cancels for it.
+humidified again, so the factor cancels for it. The semi-closed circuit's
+fresh gas takes no such factor; it runs only at sea level and 37\,\degC,
+where $w = 1$.
 
 \subsection{Where pressure enters}
 
@@ -984,9 +988,12 @@ where the bracket is replaced by 1 unless the pressure falls
 ($\alpha^+ < \alpha^-$)
 (\code{gasCO2AcrossPressure()}): where it falls, the gas phase loses its
 share and the arterial blood in equilibrium with it loses none. The ratio of
-temperature factors keeps the capillary blood's content, so the arterial
-tension as read at 37\,\degC\ is continuous across a step in temperature and
-the alveolar tension steps.
+temperature factors keeps the capillary blood's content, so across a step in
+temperature the alveolar tension steps and the arterial tension as read at
+37\,\degC\ is continuous, exactly at a cooling step and less the bracket's
+term at a warming one: warming raises the water vapour pressure, so
+$\alpha$ falls a little (a step of 0.3\% of the tension from 32 to
+37\,\degC).
 
 \textbf{3. Gas phases} (\code{gasStateAcrossPressure()}). The alveoli keep
 their volume. For every carried gas, where the dry gas pressure falls, gas
@@ -1074,13 +1081,15 @@ the sub-steps (\code{gasSubSteps()}) start at \code{GAS_STEP_FIRST}
 while the step is less than $h_{\text{plot}}$ and the interval has room for
 it. The rest of the interval, of length $\ell$, is divided into
 $\lceil \ell/h_{\text{plot}} \rceil$ equal steps. Each sub-step in the ramp
-is therefore about a tenth of the time since the change. A dose-table row
+is therefore about a tenth of the time since the change. Where the gases
+are advanced uncoupled, or $h_{\text{plot}}$ is no more than 0.01~min, there
+is no ramp and every step is one of the equal steps. A dose-table row
 that repeats the settings in force does not restart the ramp. Every sub-step
 is a recorded time of the run.
 
 \section{The time until threshold}
 
-For every time $t$ of a run, the time until threshold answers: if this agent
+For a time $t$ of a run, the time until threshold answers: if this agent
 were turned off now, how long until it falls to its threshold
 (\code{gasWashout()}, \code{gasCoupledRecovery()}). The washout is simulated
 forward from the state at $t$ with the engine's equations in the limit of no
@@ -1099,7 +1108,8 @@ rebreathing ($f = 1$, $g = 0$, $\varsigma = 1$):
   tensions times $w$, the remaining carrier flows keeping their proportions
   (oxygen if none remains);
 \item the gases stay coupled through the total uptake of
-  equation~\eqref{eq:u}; where carbon dioxide is a state it is carried
+  equation~\eqref{eq:u}, in which oxygen, not a state of the washout, is
+  always consumed; where carbon dioxide is a state it is carried
   forward from its value at $t$ as a linear block at $\VA^{*}$, and its
   excretion enters the uptake;
 \item the body, shunt, cardiac output and properties are those in force at
@@ -1110,22 +1120,33 @@ The quantity followed is the brain (vessel-rich group) tension for an agent,
 and the summed alveolar MAC for the MAC series, for which every potent agent
 is turned off. The default thresholds are 0.1 MAC (\code{GAS_MAC_THRESHOLD})
 and, for each volatile agent, 0.1 of its MAC
-(\code{GAS_AGENT_THRESHOLD_FRACTION}); they are defined at 37\,\degC\ and
-move with age and temperature as MAC does.
+(\code{GAS_AGENT_THRESHOLD_FRACTION}), and 10\% for nitrous oxide. An
+agent's threshold is defined at 37\,\degC\ and moves with temperature as its
+MAC does; a volatile agent's default also moves with age, and nitrous
+oxide's does not.
 
-All starting times are integrated together by the classical fourth-order
+At most 120 starting times are followed (\code{gasRecoverySample()}):
+times spread evenly over the run, the first and last of every interval of
+constant settings, and more where a threshold that moves with the row is
+missed by more than 0.01 of it. The times between are interpolated linearly
+within an interval, never across a change of setting. The starting times are
+integrated together by the classical fourth-order
 Runge-Kutta method, with a step of 0.1~min for the first hour of washout and
 0.25~min after (\code{GAS_RECOVERY_STEP_FIRST_HOUR},
 \code{GAS_RECOVERY_STEP_LATER}), while that step is within 1 time constant
-(first hour) or 2 (after) of the system's fastest rate; otherwise by Cox and
+(first hour) or 2 (after) of the system's fastest rate, the largest rate of
+the linear part plus a bound on the coupling's; otherwise by Cox and
 Matthews' fourth-order exponential time differencing, which propagates the
-linear part exactly and samples only the coupling, with a step never below
+linear part exactly and samples only the coupling, with the same step held
+to 1 or 2 time constants of the coupling's bound alone and never below
 \code{GAS_RECOVERY_MIN_STEP} (0.025~min). The answer is the last downward
 crossing of the threshold, by linear interpolation within the step. A
 starting time is finished only when a rise back above the threshold is shown
 to be impossible: the uncoupled washout of the gases concerned is an upper
 bound on the coupled one, and it must stay at or below the threshold for a
-day. The horizon is one day. An uncoupled form (\code{exact = FALSE}), in
+day. That bound exists only when every gas concerned is turned off; without
+it a starting time runs to the horizon, one day, and one still above the
+threshold there reads one day. An uncoupled form (\code{exact = FALSE}), in
 which each gas's washout is a sum of exponentials from the eigenvalues of
 its matrix, is kept for the case with rebreathing.
 
@@ -1161,11 +1182,6 @@ its matrix, is kept for the case with rebreathing.
 
 The references are given as the repository gives them.
 
-% TO CHECK before this leaves draft: the authors' initials of Ashwood 1983,
-% Farhi and Rahn 1960, Fenn, Rahn and Otis 1946, Kelman and Nunn 1966, Nunn
-% and Hill 1960, Rosenthal 1948 and Severinghaus 1979 were not taken from the
-% repository (which gives journal, year, volume and first page only) and
-% have not been checked on the papers.
 \begin{description}\setlength{\itemsep}{2pt}
 \item Allott PR, Steward A, Flook V, Mapleson WW. Variation with temperature
   of the solubilities of inhaled anaesthetics in water, oil and biological
@@ -1174,7 +1190,8 @@ The references are given as the repository gives them.
   \emph{Anesth Analg} 1993;76:1338--41.
 \item Antognini JF, Lewis BK, Reitan JA. Hypothermia minimally decreases
   nitrous oxide anesthetic requirements. \emph{Anesth Analg} 1994;79:980--2.
-\item Ashwood ER, Kost G, Kenny M. \emph{Clin Chem} 1983;29:1877.
+\item Ashwood ER, Kost G, Kenny M. Temperature correction of blood-gas and
+  pH measurements. \emph{Clin Chem} 1983;29:1877--85.
 \item Beck DH, Doepfmer UR, Sinemus C, Bloch A, Schenk MR, Kox WJ. Effects
   of sevoflurane and propofol on pulmonary shunt fraction during one-lung
   ventilation for thoracic surgery. \emph{Br J Anaesth} 2001;86:38--43.
@@ -1196,23 +1213,31 @@ The references are given as the repository gives them.
 \item Esper T, Wehner M, Meinecke CD, Rueffert H. Blood/gas partition
   coefficients for isoflurane, sevoflurane, and desflurane in a clinically
   relevant patient population. \emph{Anesth Analg} 2015;120:45--50.
-\item Farhi LE, Rahn H. \emph{Anesthesiology} 1960;21:604.
+\item Farhi LE, Rahn H. Dynamics of changes in carbon dioxide stores.
+  \emph{Anesthesiology} 1960;21:604--14.
 \item Feldman JM, Lampotang S, Hendrickx J. Is rebreathing prevented when
   FGF equals MV? \emph{APSF Newsletter}, 20 October 2022.
-\item Fenn WO, Rahn H, Otis AB. \emph{Am J Physiol} 1946;146:637.
+\item Fenn WO, Rahn H, Otis AB. A theoretical study of the composition of
+  the alveolar air at altitude. \emph{Am J Physiol} 1946;146:637--53.
 \item Hedenstierna G. Airway closure, atelectasis and gas exchange during
   anaesthesia. \emph{Minerva Anestesiol} 2002;68:332--6.
-\item Kelman GR, Nunn JF. \emph{J Appl Physiol} 1966;21:1484.
+\item Kelman GR, Nunn JF. Nomograms for correction of blood Po2, Pco2, pH,
+  and base excess for time and temperature. \emph{J Appl Physiol}
+  1966;21:1484--90.
 \item Liu M, Hu X, Liu J. The effect of hypothermia on isoflurane MAC in
   children. \emph{Anesthesiology} 2001;94:429--32.
 \item Mapleson WW. Effect of age on MAC in humans: a meta-analysis.
   \emph{Br J Anaesth} 1996;76:179--185.
-\item Nunn JF, Hill DW. \emph{J Appl Physiol} 1960;15:383.
+\item Nunn JF, Hill DW. Respiratory dead space and arterial to end-tidal
+  carbon dioxide tension difference in anesthetized man. \emph{J Appl
+  Physiol} 1960;15:383--9.
 \item Philip JH. GasMan: an example of goal oriented computer-assisted
   teaching which results in learning. \emph{Int J Clin Monit Comput}
   1986;3:165--173.
-\item Rosenthal TB. \emph{J Biol Chem} 1948;173:25.
-\item Severinghaus JW. \emph{J Appl Physiol} 1979;46:599.
+\item Rosenthal TB. The effect of temperature on the pH of blood and plasma
+  in vitro. \emph{J Biol Chem} 1948;173:25--30.
+\item Severinghaus JW. Simple, accurate equations for human blood O2
+  dissociation computations. \emph{J Appl Physiol} 1979;46:599--602.
 \item Tveita T, Sieck GC. Physiological impact of hypothermia: the good, the
   bad, and the ugly. \emph{Physiology (Bethesda)} 2022;37:69--87.
 \item Weber J, Schmidt J, Wirth S, Schumann S, Philip JH, Eberhart LHJ.

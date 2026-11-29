@@ -1702,8 +1702,8 @@ gasBrainMac <- function(sim)
 #' ventilated lung's tension (R/endobronchial.R says the trapped gas is not
 #' modelled).  Oxygen and nitrogen's tissue coefficients do not change with
 #' temperature (gasPropertiesAt() changes the volatile agents' and nitrous
-#' oxide's), so for them nothing moves.
-#'
+#' oxide's), so nitrogen's tissue tensions move only by \code{molecules},
+#' below; oxygen has no tissue states.
 #'
 #' The tissue's capacity is a volume of gas at the body's own temperature, so
 #' the same capacity times tension is fewer molecules in a warmer tissue.
