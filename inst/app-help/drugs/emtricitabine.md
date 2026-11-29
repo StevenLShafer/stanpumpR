@@ -28,7 +28,7 @@ The serum creatinine is the Patient Profile's. If it is blank, a normal value fo
 
 ### Body size
 
-The clearance carries the patient's weight through Cockcroft-Gault, at the pharmacokinetic weight when [the scaling switch](help:models/fat-free-mass) is on. The volumes and Q have no size term in the source, so they are scaled by fat-free mass from Valade's typical woman (69 kg, 35 years). The paper prints no height, so a French woman's typical height stands in for it.
+The clearance carries the patient's weight through Cockcroft-Gault, at the pharmacokinetic weight when [the scaling switch](help:models/fat-free-mass) is on. The volumes and Q have no size term in the source, so they are scaled by fat-free mass from Valade's typical woman (69 kg, 35 years). The paper prints no height, so the woman's height is the mean French adult height for women born in 1979 (NCD Risk Factor Collaboration, *eLife* 2016), less the small loss with age: 164.0 cm. A patient like her receives the published values.
 
 ### Checks
 
