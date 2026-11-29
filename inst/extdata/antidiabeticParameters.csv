@@ -238,7 +238,7 @@
 "semaglutideOral","F","0.471","% for a woman of 85 kg","estimated","Overgaard 2021b, 2,345 PIONEER outpatients with type 2 diabetes","https://doi.org/10.1016/j.xcrm.2021.100387","Table S1"
 "semaglutideOral","sex factor on F","0.814","- (men)","estimated","Overgaard 2021b, 2,345 PIONEER outpatients with type 2 diabetes","https://doi.org/10.1016/j.xcrm.2021.100387","Table S1"
 "semaglutideOral","weight exponent on F","0.374","unitless; not held","estimated","Overgaard 2021b, 2,345 PIONEER outpatients with type 2 diabetes","https://doi.org/10.1016/j.xcrm.2021.100387","Table S1"
-"semaglutideOral","Asian factor on F","1.1","-; not applied (no field)","estimated","Overgaard 2021b, 2,345 PIONEER outpatients with type 2 diabetes","https://doi.org/10.1016/j.xcrm.2021.100387","Table S1"
+"semaglutideOral","Asian factor on F","1.1","-; applied (Race field)","estimated","Overgaard 2021b, 2,345 PIONEER outpatients with type 2 diabetes","https://doi.org/10.1016/j.xcrm.2021.100387","Table S1"
 "semaglutideOral","upper GI disease factor on F","1.13","-; not applied (no field)","estimated","Overgaard 2021b, 2,345 PIONEER outpatients with type 2 diabetes","https://doi.org/10.1016/j.xcrm.2021.100387","Table S1"
 "semaglutideOral","trial effects on F","0.6 and 0.758","- (PIONEER 3 and 5); not applied","estimated","Overgaard 2021b, 2,345 PIONEER outpatients with type 2 diabetes","https://doi.org/10.1016/j.xcrm.2021.100387","Table S1; Methods S1"
 "cetagliptin","CL/F","30.55","L/h, linear (x library FFM clearance factor)","estimated","Lu 2024, 108 healthy volunteers and adults with T2D, four phase 1 studies","https://doi.org/10.1007/s40262-024-01427-7","Table 2"

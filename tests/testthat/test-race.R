@@ -47,6 +47,10 @@ test_that("checkRace() and checkEthnicity() take one category and nothing else",
     expect_error(checkRace(bad), "Invalid race")
   for (bad in list("yes", "Hispanic", "", NA, ETHNICITY_VALUES, list("hispanic")))
     expect_error(checkEthnicity(bad), "Invalid ethnicity")
+  # A named value is stripped, so the models' identical() comparisons still fire
+  # (Devin, PR #1059)
+  expect_identical(checkRace(c(x = "black")), "black")
+  expect_identical(checkEthnicity(c(y = "hispanic")), "hispanic")
 })
 
 test_that("getDrugPK() refuses an unknown category and passes a known one only to a reader", {
@@ -111,6 +115,15 @@ test_that("the 2026-11-29 batch applies each source factor and leaves Not entere
   aRef <- pk("aprocitentan")
   expect_equal(pk("aprocitentan", race = "asianChinese")$cl1, aRef$cl1 * (1 - 0.158))
   expect_equal(pk("aprocitentan", race = "asianChinese")$v1, aRef$v1 * (1 - 0.163))
+
+  # The plotted aprocitentan is formed in macitentan's engine, so race must reach
+  # the metabolite block (macitentan passes it to aprocitentan()): dropping it
+  # from the parent's call would leave the direct aprocitentan test green but the
+  # drawn curve wrong (Devin, PR #1059).
+  mMet <- function(...) getDrugPK("macitentan", 70, 170, 50, "male", ...)$michaelisMenten$metabolite
+  expect_equal(mMet(race = "asianChinese")$cl, mMet()$cl * (1 - 0.158))
+  expect_equal(mMet(race = "asianChinese")$v1, mMet()$v1 * (1 - 0.163))
+  expect_identical(mMet(race = "white")$cl, mMet()$cl)
 
   # ceftazidime: Vc for any Asian, CL by Asian subgroup (Japanese the reference)
   cRef <- pk("ceftazidime")
