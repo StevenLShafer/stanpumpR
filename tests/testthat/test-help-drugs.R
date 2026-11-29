@@ -167,6 +167,7 @@ plasmaOnly <- c(
     "antithrombin",
     "antithrombinAlfa",
     "vonicogAlfa", "factorVIIIvwf", "humateP", "idarucizumab", "eptacogAlfa",
+    "factorII", "factorVII", "factorIX", "factorX",  # Kcentra's factors (2026-11-29)
     "antithrombinIlias",
     "antithrombinMoffett",
     "thrombomodulinAlfa",

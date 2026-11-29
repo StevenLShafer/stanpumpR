@@ -5,7 +5,7 @@
 # haemophiliac's below 1 IU/dL, a normal adult's about 100) plus the infused
 # activity the model predicts (Steven L. Shafer, 2026-11-25, for every factor
 # concentrate: factor VIII, factor IX, von Willebrand factor, fibrinogen,
-# antithrombin).  So a perioperative target can be read on the curve, which is
+# antithrombin, and the factors II, VII, IX and X of Kcentra).  So a perioperative target can be read on the curve, which is
 # where a haematologist sets it.  Three decisions of that day: activity is
 # plotted in IU/dL (= % of normal), the unit of the labels, of the dosing rule
 # (1 IU/kg of factor VIII raises its activity about 2 IU/dL) and of the
@@ -39,6 +39,33 @@ FACTOR_BASELINE_FIELDS <- list(
   ),
   factorIXBaseline = list(
     label = "Factor IX baseline",
+    units = "IU/dL",
+    min = 0,
+    max = 300,
+    step = 0.5
+  ),
+  # Factor II activity, IU/dL, read by Kcentra's factor II (R/prothrombinComplex.R;
+  # Shafer, 2026-11-29)
+  factorIIBaseline = list(
+    label = "Factor II baseline",
+    units = "IU/dL",
+    min = 0,
+    max = 300,
+    step = 0.5
+  ),
+  # Factor VII activity, IU/dL, read by Kcentra's factor VII (R/prothrombinComplex.R;
+  # Shafer, 2026-11-29)
+  factorVIIBaseline = list(
+    label = "Factor VII baseline",
+    units = "IU/dL",
+    min = 0,
+    max = 300,
+    step = 0.5
+  ),
+  # Factor X activity, IU/dL, read by Kcentra's factor X (R/prothrombinComplex.R;
+  # Shafer, 2026-11-29)
+  factorXBaseline = list(
+    label = "Factor X baseline",
     units = "IU/dL",
     min = 0,
     max = 300,

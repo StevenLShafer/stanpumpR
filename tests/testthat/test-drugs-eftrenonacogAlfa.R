@@ -44,7 +44,7 @@ test_that("50 IU/kg at 73 kg: baseline plus 1.00 IU/dL per IU/kg", {
 })
 
 test_that("the Factor IX baseline field is read by this drug and not by factor VIII", {
-  expect_identical(patientFieldReaders("factorIXBaseline"), "eftrenonacogAlfa")
+  expect_setequal(patientFieldReaders("factorIXBaseline"), c("eftrenonacogAlfa", "factorIX"))
   pk <- function(drug) getDrugPK(drug, 70, 175, 35, "male",
                                  factorBaselines = list(factorIXBaseline = 20,
                                                         factorVIIIBaseline = 7))
