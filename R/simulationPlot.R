@@ -89,6 +89,11 @@ simulationPlot <- function(
 
   outputComments("Entering simulationPlot", level = DEBUG_LEVEL_VERBOSE)
 
+  # The blood gases (gasBloodGasEntries()) are not drawn under normalization:
+  # a pH as a percentage of its peak says nothing
+  if (!identical(normalization[1], NORMALIZE_NONE) && length(drugs) > 0)
+    drugs <- drugs[!isBloodGasSeries(purrr::map_chr(drugs, "drug"))]
+
   # Nothing to draw: the dose table holds no drug (tableDrugs(),
   # R/drug-pipeline.R), an empty opening table
   if (length(drugs) == 0) return(NULL)
@@ -248,6 +253,23 @@ simulationPlot <- function(
 
   # Step D3: extend plotTable
 
+  # The blood gases (gasBloodGasEntries()) have lines of their own, drawn
+  # whatever the plasma and effect-site line types: the end-tidal carbon
+  # dioxide is not a plasma concentration, and with the default blank plasma
+  # line it would not be drawn at all.  The pH and the saturation are one
+  # line each.
+  bloodGasRow <- isBloodGasSeries(allResults$Drug)
+  if (any(bloodGasRow)) {
+    co2Row <- allResults$Drug == GAS_BLOOD_GAS_SERIES[["carbonDioxide"]]
+    allResults <- allResults[!(bloodGasRow & !co2Row & allResults$Site == "Plasma"), ]
+    bloodGasRow <- isBloodGasSeries(allResults$Drug)
+    co2Row <- allResults$Drug == GAS_BLOOD_GAS_SERIES[["carbonDioxide"]]
+    allResults$Site[co2Row & allResults$Site == "Plasma"] <- BLOOD_GAS_SITES[["endTidal"]]
+    allResults$Site[co2Row & allResults$Site == "Effect Site"] <- BLOOD_GAS_SITES[["arterial"]]
+    allResults$Site[bloodGasRow & !co2Row & allResults$Site == "Effect Site"] <-
+      BLOOD_GAS_SITES[["single"]]
+  }
+
   if (plasmaLinetype == "blank")
   {
     #   cat ("removing plasma concentrations\n")
@@ -338,6 +360,9 @@ simulationPlot <- function(
   # changes through the case while MAC itself does not, so the panel says so.
   panelName <- plotTable$Drug
   panelName[panelName == "MAC"] <- "MAC equivalents"
+  # The blood gases (gasBloodGasEntries())
+  bloodGas <- isBloodGasSeries(panelName)
+  panelName[bloodGas] <- GAS_BLOOD_GAS_TITLES[panelName[bloodGas]]
   # Each drug panel's concentration unit, for the compartment panels below
   panelUnits <- NULL
 
@@ -861,7 +886,7 @@ simulationPlot <- function(
 
   ##################################################
 
-  plotResults$Site <- factor(plotResults$Site,levels=c("Plasma", "Effect Site", PLOT_ID_EVENTS, "Recovery", "Rate", "Compartment"), ordered=TRUE)
+  plotResults$Site <- factor(plotResults$Site,levels=c("Plasma", "Effect Site", PLOT_ID_EVENTS, "Recovery", "Rate", "Compartment", unname(BLOOD_GAS_SITES)), ordered=TRUE)
   plotResults <- plotResults[!is.na(plotResults$Y),]
 
   # Convert $Drug and $Wrap to factors to preserve order from plotTable
@@ -912,6 +937,8 @@ simulationPlot <- function(
     if (!is.null(effectsiteLinetype)) "Effect Site",
     PLOT_ID_EVENTS, "Recovery", "Rate", "Compartment"
   )
+  # The blood gases' own lines (gasBloodGasEntries())
+  linetypes <- c(linetypes, stats::setNames(c("solid", "dashed", "solid"), BLOOD_GAS_SITES))
 
   # Step A1: create plotObject with lines from `plotResults`
 
@@ -949,6 +976,14 @@ simulationPlot <- function(
   # drawn only where they are above zero.
   emptyLogPanels <- character(0)
   bands <- plotTable
+  # The band drawn about the typical value: 5% either way, except for a blood
+  # gas (gasBloodGasEntries()), whose band is its normal range (5% about a pH
+  # of 7.40 would be 7.03 to 7.77)
+  bands$midLow <- bands$typical * 0.95
+  bands$midHigh <- bands$typical * 1.05
+  normalRange <- isBloodGasSeries(bands$Drug) & normalization == NORMALIZE_NONE
+  bands$midLow[normalRange] <- bands$lowerTypical[normalRange]
+  bands$midHigh[normalRange] <- bands$upperTypical[normalRange]
   if (logY) {
     wraps <- unique(as.character(plotResults$Wrap[plotResults$Wrap != PLOT_NAME_EVENTS]))
     emptyLogPanels <- setdiff(wraps, unique(as.character(c(data$Wrap, rateData$Wrap))))
@@ -1080,11 +1115,18 @@ simulationPlot <- function(
       breaks = drugFactors[!grepl(" TCI$", drugFactors) &
                            is.na(compartmentSeries(drugFactors)$drug) &
                            is.na(pdAdaptationSeriesDrug(drugFactors, drugDefaults)) &
-                           is.na(pdEffectSeriesDrug(drugFactors))]
+                           is.na(pdEffectSeriesDrug(drugFactors)) &
+                           # a blood gas panel's title says what it is
+                           !isBloodGasSeries(drugFactors)]
     ) +
     ggplot2::scale_fill_manual(values=drugColors)  +
     ggplot2::scale_alpha_manual(values = c(plotTable$alpha, 0.5)) +
-    ggplot2::scale_linetype_manual(values=linetypes, breaks = c("Plasma", "Effect Site"))
+    ggplot2::scale_linetype_manual(
+      values = linetypes,
+      # the carbon dioxide panel's two lines are named in the legend
+      breaks = c("Plasma", "Effect Site",
+                 intersect(BLOOD_GAS_SITES[c("endTidal", "arterial")],
+                           as.character(plotResults$Site))))
 
   # Step A3: handle logarithmic Y axis
 
@@ -1127,6 +1169,18 @@ simulationPlot <- function(
     adaptationRows <- plotTable$Concentration.Units %in% c(PD_ADAPTATION_UNITS, PD_EFFECT_UNITS)
     if (any(adaptationRows))
       yFloor <- rbind(yFloor, data.frame(Wrap = plotTable$Wrap[adaptationRows], Y = 100))
+    # The arterial pH (gasBloodGasEntries()): from zero, 7.2 to 7.6 would be
+    # a ripple along the top.  The panel holds at least 7.3 to 7.5.  And the
+    # oxygen saturation always runs to 100%.
+    if (normalization == NORMALIZE_NONE) {
+      for (i in which(plotTable$Drug == GAS_BLOOD_GAS_SERIES[["pH"]])) {
+        yFloor$Y[i] <- 7.3
+        yFloor <- rbind(yFloor, data.frame(Wrap = plotTable$Wrap[i], Y = 7.5))
+      }
+      saturationRows <- plotTable$Drug == GAS_BLOOD_GAS_SERIES[["saturation"]]
+      if (any(saturationRows))
+        yFloor <- rbind(yFloor, data.frame(Wrap = plotTable$Wrap[saturationRows], Y = 100))
+    }
     plotObject <- plotObject +
       ggplot2::geom_blank(data = yFloor, ggplot2::aes(y = Y), inherit.aes = FALSE) +
       ggplot2::scale_y_continuous()
@@ -1207,8 +1261,8 @@ simulationPlot <- function(
           mapping=ggplot2::aes(
             xmin=xmin,
             xmax=xmax,
-            ymin=typical*0.95,
-            ymax=typical*1.05,
+            ymin=midLow,
+            ymax=midHigh,
             fill=Drug
           ),
           alpha = 0.35,

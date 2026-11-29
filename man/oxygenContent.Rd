@@ -4,12 +4,20 @@
 \alias{oxygenContent}
 \title{Blood oxygen content, mL O2/dL}
 \usage{
-oxygenContent(po2, hb = ARTERIAL_OXYGEN_HAEMOGLOBIN)
+oxygenContent(
+  po2,
+  hb = ARTERIAL_OXYGEN_HAEMOGLOBIN,
+  pH = 7.4,
+  pco2 = 40,
+  temperature = 37
+)
 }
 \arguments{
 \item{po2}{oxygen tension, mmHg}
 
 \item{hb}{haemoglobin, g/dL}
+
+\item{pH, pco2, temperature}{the blood's, as \code{oxygenSaturation()}}
 }
 \description{
 Blood oxygen content, mL O2/dL

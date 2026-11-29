@@ -175,10 +175,19 @@ test_that("C-07: a fall in pressure lets gas out of the lungs at their compositi
   alveolar <- function(i) sum(vapply(s$state, function(m) m[i, 2], 0))
   # Dalton: the gases fill the dry share of the new pressure, no more
   expect_lte(alveolar(step[2]), 100 * dry(5000) + 1e-9)
-  # and each falls in proportion
-  for (g in names(s$state))
-    expect_equal(s$state[[g]][step[2], 2], s$state[[g]][step[1], 2] * dry(5000) / dry(0),
-                 tolerance = 1e-12, label = g)
+  # and each falls in the same proportion.  Until carbon dioxide became a
+  # state (2026-11-29) that proportion was the pressure's own; the arterial
+  # blood now returns part of the carbon dioxide the alveolar gas lost, so
+  # the other gases fall by a little more, and the whole, carbon dioxide
+  # included, by the pressure's proportion
+  present <- names(s$state)[vapply(s$state, function(m) m[step[1], 2] > 0, logical(1))]
+  fell <- vapply(present, function(g)
+    s$state[[g]][step[2], 2] / s$state[[g]][step[1], 2], numeric(1))
+  expect_equal(unname(fell), rep(fell[[1]], length(fell)), tolerance = 1e-12)
+  expect_lt(fell[[1]], dry(5000) / dry(0))
+  expect_gt(fell[[1]], 0.95 * dry(5000) / dry(0))
+  whole <- function(i) alveolar(i) / 100 * GAS_ALVEOLAR_TORR + s$carbonDioxide[[i, 1]]
+  expect_equal(whole(step[2]), whole(step[1]) * dry(5000) / dry(0), tolerance = 1e-10)
   # Dissolved agent does not move at the step
   expect_equal(s$state$sevoflurane[step[2], 3:5], s$state$sevoflurane[step[1], 3:5])
 })
@@ -195,10 +204,13 @@ test_that("C-07: a rise in pressure draws fresh gas into the alveoli", {
   # The ideal circuit holds no gas: the compressed lungs fill with fresh gas at
   # the new pressure (sea level, r = 1)
   fresh <- gasSettingsAt(split(d, d$Drug), 10, GAS_DEAD_SPACE_FRACTION, 1)$Ffgf
+  # (carbon dioxide, a state since 2026-11-29, keeps its tension: the gas
+  # drawn in holds none)
+  expect_equal(s$carbonDioxide[[step[2], 1]], s$carbonDioxide[[step[1], 1]])
   for (g in names(s$state))
     expect_equal(s$state[[g]][step[2], 2],
                  s$state[[g]][step[1], 2] + unname(fresh[g]) * (1 - a1),
-                 tolerance = 1e-12, label = g)
+                 tolerance = 1e-10, label = g)
   alveolar <- sum(vapply(s$state, function(m) m[step[2], 2], 0))
   expect_lte(alveolar, 100 + 1e-9)
   # The semi-closed circuit, GasMan's, takes no altitude (Shafer,
@@ -225,7 +237,9 @@ test_that("C-06: the alveolar oxygen never exceeds the dry share of the pressure
                        70, 40, maximum = 10, altitude = 7000)
   # (to West's model atmosphere, whose sea level is 759.5 Torr, not 760:
   # 0.07%)
-  expect_equal(gasArterialOxygen(air)$PAO2[1],
+  # (less, since 2026-11-29, the carbon dioxide the lungs start with, in
+  # whose place that much oxygen is not: R/gasCarbonDioxide.R, THE START)
+  expect_equal(gasArterialOxygen(air)$PAO2[1] + air$carbonDioxide[[1, 1]],
                AIR_FRACTION_O2 * (barometricPressure(7000) - WATER_VAPOUR_PRESSURE),
                tolerance = 1e-3)
 })

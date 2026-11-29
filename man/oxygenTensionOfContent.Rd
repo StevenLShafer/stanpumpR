@@ -4,7 +4,14 @@
 \alias{oxygenTensionOfContent}
 \title{The oxygen tension of a content}
 \usage{
-oxygenTensionOfContent(content, hb = ARTERIAL_OXYGEN_HAEMOGLOBIN, upper = 800)
+oxygenTensionOfContent(
+  content,
+  hb = ARTERIAL_OXYGEN_HAEMOGLOBIN,
+  upper = 800,
+  pH = 7.4,
+  pco2 = 40,
+  temperature = 37
+)
 }
 \arguments{
 \item{content}{mL O2/dL}
@@ -12,6 +19,8 @@ oxygenTensionOfContent(content, hb = ARTERIAL_OXYGEN_HAEMOGLOBIN, upper = 800)
 \item{hb}{haemoglobin, g/dL}
 
 \item{upper}{a tension known to hold at least this content, mmHg}
+
+\item{pH, pco2, temperature}{the blood's, one value or one per content}
 }
 \value{
 mmHg, 0 for a content of 0 or less

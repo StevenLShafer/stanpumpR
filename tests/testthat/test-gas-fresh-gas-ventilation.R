@@ -121,8 +121,10 @@ test_that("more inspiration, or more fresh gas, is more ventilation: end-tidal r
     s <- simulateGases(ventRows(flow, 5.7), weight = 70, age = 40, maximum = 30, ieRatio = ieRatio)
     round(c(ventAt(s, "Alveolar", 30), ventAt(s, "Brain", 30)), 3)
   }
-  expect_equal(at30(2), c(1.565, 1.520))
-  expect_equal(at30(2, 1), c(1.571, 1.526))
+  # (1.565 and 1.520, 1.571 and 1.526, until carbon dioxide became a state,
+  # 2026-11-29)
+  expect_equal(at30(2), c(1.564, 1.519))
+  expect_equal(at30(2, 1), c(1.568, 1.524))
   expect_equal(at30(2, 4), c(1.561, 1.516))
 })
 

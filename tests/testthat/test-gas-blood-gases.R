@@ -1,0 +1,236 @@
+# The blood gases on the main plot, the bicarbonate slider and the pH-stat
+# display (the eighth piece of the gas engine expansion,
+# docs/gas-engine-expansion.md).  Steven L. Shafer, 2026-11-28: "Where the
+# traces are drawn: on the main plot first"; 2026-11-27: "Would it be possible
+# to add a slider that started at 24, but could run from 20 to 32?", and of
+# pH-stat "a popup could ask 'Are you sure - alpha stat is recommended.'"
+
+bgRows <- function(agent = 2, flow = 2, vent = 6)
+  data.frame(Drug = c("sevoflurane", "oxygen", "ventilation"), Time = 0,
+             Dose = c(agent, flow, vent), stringsAsFactors = FALSE)
+
+bgSim <- function(..., rows = bgRows())
+  simulateGases(rows, weight = 70, age = 40, maximum = 60, height = 170, sex = "male", ...)
+
+bgEvent <- function(time, ...)
+  physiologyEventsFrom(eventTableRows(Time = time, Event = PHYSIOLOGY_EVENT_NAME,
+                                      Settings = physiologyEventEncode(c(...))))
+
+test_that("the blood gases are three derived series, added only when asked for", {
+  sim <- bgSim()
+  plain <- gasDrugEntries(sim, bgRows(), maximum = 60, age = 40)
+  expect_false(any(isBloodGasSeries(names(plain))))
+  e <- gasDrugEntries(sim, bgRows(), maximum = 60, age = 40, bloodGases = TRUE)
+  expect_equal(names(e), c(names(plain), unname(GAS_BLOOD_GAS_SERIES)))
+  # The other entries are as they were
+  expect_equal(e[names(plain)], plain)
+  expect_true(all(isGasSeries(GAS_BLOOD_GAS_SERIES)))
+  expect_true(all(isDerivedGasSeries(c("MAC", GAS_BLOOD_GAS_SERIES))))
+  expect_false(isDerivedGasSeries("oxygen"))
+  # None for a run without the carbon dioxide state (GasMan's mode)
+  gm <- bgSim(volumeConversion = FALSE)
+  expect_equal(names(gasDrugEntries(gm, bgRows(), maximum = 60, age = 40, bloodGases = TRUE)),
+               names(gasDrugEntries(gm, bgRows(), maximum = 60, age = 40)))
+})
+
+test_that("the series are the engine's own carbon dioxide, pH and saturation", {
+  sim <- bgSim()
+  e <- gasDrugEntries(sim, bgRows(), maximum = 60, age = 40, bloodGases = TRUE)
+  co2 <- gasCarbonDioxide(sim)
+  ao <- gasArterialOxygen(sim)
+  line <- function(name, site) {
+    r <- e[[name]]$results
+    r$Y[r$Site == site]
+  }
+  expect_equal(line("carbonDioxide", "Plasma"), co2$PETCO2)
+  expect_equal(line("carbonDioxide", "Effect Site"), co2$PaCO2)
+  expect_equal(line("pH", "Plasma"), co2$pH)
+  expect_equal(line("SaO2", "Plasma"), ao$SaO2)
+  expect_equal(e$carbonDioxide$unitLabel, "mmHg")
+  expect_equal(e$pH$unitLabel, "arterial")
+  expect_equal(c(e$pH$lowerTypical, e$pH$upperTypical), c(7.35, 7.45))
+  expect_equal(c(e$carbonDioxide$lowerTypical, e$carbonDioxide$upperTypical), c(35, 45))
+  # No threshold, so no time until threshold
+  expect_equal(e$pH$endCe, 0)
+})
+
+test_that("with nothing breathed the end-tidal line reads 0, as a capnograph does", {
+  rows <- data.frame(Drug = c("sevoflurane", "oxygen", "ventilation"), Time = c(0, 0, 5),
+                     Dose = c(2, 6, 6), stringsAsFactors = FALSE)
+  sim <- simulateGases(rows, weight = 70, age = 40, maximum = 10)
+  e <- gasDrugEntries(sim, rows, maximum = 10, age = 40, bloodGases = TRUE)
+  r <- e$carbonDioxide$results
+  endTidal <- r[r$Site == "Plasma", ]
+  expect_true(all(endTidal$Y[endTidal$Time < 5] == 0))
+  expect_true(all(endTidal$Y[endTidal$Time > 5] > 20))
+  expect_false(anyNA(r$Y))
+})
+
+test_that("alpha-stat is the display, and pH-stat shows the blood at the patient's temperature", {
+  sim <- bgSim(temperature = 32)
+  co2 <- gasCarbonDioxide(sim)
+  ao <- gasArterialOxygen(sim)
+  alpha <- gasDrugEntries(sim, bgRows(), maximum = 60, age = 40, bloodGases = TRUE)
+  stat <- gasDrugEntries(sim, bgRows(), maximum = 60, age = 40, bloodGases = TRUE, phStat = TRUE)
+  second <- function(e, name) {
+    r <- e[[name]]$results
+    r$Y[r$Site == "Effect Site"]
+  }
+  expect_equal(second(alpha, "carbonDioxide"), co2$PaCO2)
+  expect_equal(second(stat, "carbonDioxide"), co2$PaCO2inVivo)
+  expect_equal(second(alpha, "pH"), co2$pH)
+  expect_equal(second(stat, "pH"), co2$pHinVivo)
+  expect_equal(second(alpha, "oxygen"), 100 * ao$PaO2at37 / GAS_ALVEOLAR_TORR)
+  expect_equal(second(stat, "oxygen"), 100 * ao$PaO2 / GAS_ALVEOLAR_TORR)
+  # Cold blood reads a lower tension and a higher pH in vivo
+  expect_true(all(second(stat, "carbonDioxide") < second(alpha, "carbonDioxide")))
+  expect_true(all(second(stat, "pH") > second(alpha, "pH")))
+  # The saturation is the blood's own, and the end-tidal is the lungs'
+  expect_equal(alpha$SaO2$results, stat$SaO2$results)
+  first <- function(e) e$carbonDioxide$results$Y[e$carbonDioxide$results$Site == "Plasma"]
+  expect_equal(first(alpha), first(stat))
+  # The pH panel says which
+  expect_equal(alpha$pH$unitLabel, GAS_PH_UNITS[["alpha"]])
+  expect_equal(stat$pH$unitLabel, GAS_PH_UNITS[["phStat"]])
+  # At 37 C the box changes nothing
+  warm <- bgSim()
+  expect_equal(gasDrugEntries(warm, bgRows(), maximum = 60, age = 40, bloodGases = TRUE),
+               gasDrugEntries(warm, bgRows(), maximum = 60, age = 40, bloodGases = TRUE,
+                              phStat = TRUE))
+  expect_true(gasNormothermic(warm))
+  expect_false(gasNormothermic(sim))
+  expect_false(gasNormothermic(bgSim(physiologyEvents = bgEvent(30, temperature = 32))))
+})
+
+test_that("the hover reads the panel in its own words", {
+  sim <- bgSim(temperature = 32)
+  e <- gasDrugEntries(sim, bgRows(), maximum = 60, age = 40, bloodGases = TRUE)
+  co2 <- gasCarbonDioxide(sim)
+  at <- function(y) stats::approx(co2$Time, y, 30)$y
+  expect_equal(bloodGasHover("carbonDioxide", e, 30),
+               sprintf("end-tidal carbon dioxide %d mmHg, arterial %d mmHg (as read at 37 °C)",
+                       round(at(co2$PETCO2)), round(at(co2$PaCO2))))
+  expect_equal(bloodGasHover("pH", e, 30),
+               sprintf("arterial pH %.2f (as read at 37 °C)", at(co2$pH)))
+  expect_match(bloodGasHover("SaO2", e, 30), "^arterial oxygen saturation [0-9.]+%$")
+  stat <- gasDrugEntries(sim, bgRows(), maximum = 60, age = 40, bloodGases = TRUE, phStat = TRUE)
+  expect_match(bloodGasHover("pH", stat, 30, TRUE), "(in vivo)", fixed = TRUE)
+  # At 37 C there is one reading, and nothing to say about which
+  warm <- gasDrugEntries(bgSim(), bgRows(), maximum = 60, age = 40, bloodGases = TRUE)
+  expect_false(grepl("(", bloodGasHover("pH", warm, 30), fixed = TRUE))
+})
+
+test_that("the plot draws the three panels, pH off zero, with their normal ranges", {
+  sim <- bgSim()
+  e <- gasDrugEntries(sim, bgRows(), maximum = 60, age = 40, bloodGases = TRUE)
+  p <- simulationPlot(e, events = NULL, drugDefaults = getDrugDefaultsGlobal(),
+                      eventDefaults = NULL)
+  wraps <- unique(as.character(p$plotResults$Wrap))
+  expect_true(all(c("Carbon dioxide\n(mmHg)", "Arterial pH\n(arterial)", "O2 saturation\n(%)") %in%
+                    wraps))
+  built <- ggplot2::ggplot_build(p$plotObject)
+  panels <- built$layout$layout
+  range <- function(wrap) {
+    i <- which(as.character(panels$Wrap) == wrap)
+    built$layout$panel_params[[i]]$y.range
+  }
+  ph <- range("Arterial pH\n(arterial)")
+  expect_gt(ph[1], 7)
+  expect_lt(ph[2], 7.8)
+  expect_lte(range("Carbon dioxide\n(mmHg)")[1], 0)
+  expect_gte(range("O2 saturation\n(%)")[2], 100)
+  # Not in the legend: the panel's title says what it is
+  breaks <- built$plot$scales$get_scales("colour")$get_breaks()
+  expect_false(any(GAS_BLOOD_GAS_SERIES %in% breaks))
+  expect_true("sevoflurane" %in% breaks)
+})
+
+test_that("bicarbonate is a slider and a field of a physiology event", {
+  expect_equal(bicarbonateFromInput(28), 28)
+  expect_equal(bicarbonateFromInput(NULL), 24)
+  expect_equal(bicarbonateFromInput("x"), 24)
+  expect_equal(bicarbonateFromInput(99), 32)
+  expect_equal(bicarbonateFromInput(c(24, 28)), 24)
+  html <- as.character(physiologyPanel())
+  expect_match(html, 'id="physiology_bicarbonate"', fixed = TRUE)
+  expect_true("bicarbonate" %in% PHYSIOLOGY_EVENT_FIELDS)
+  expect_equal(physiologyEventNormal()[["bicarbonate"]], 24)
+  expect_equal(physiologyEventEncode(c(bicarbonate = 28)), "bicarbonate=28")
+  expect_equal(physiologyEventDecode("bicarbonate=28")[["bicarbonate"]], 28)
+  expect_error(checkPhysiologyEvent(c(bicarbonate = 40)), "Invalid bicarbonate")
+  # One made before the field reads as 24
+  expect_equal(physiologyEventDecode("temperature=32")[["bicarbonate"]], 24)
+  expect_match(physiologyEventSummary(c(bicarbonate = 28)), "Bicarbonate 28 mEq/L", fixed = TRUE)
+  # The pH follows it from the event's time, and no gas moves
+  stepped <- bgSim(physiologyEvents = bgEvent(30, bicarbonate = 28))
+  plain <- bgSim(physiologyEvents = bgEvent(30, shunt = GAS_SHUNT_ANESTHESIA))
+  a <- gasCarbonDioxide(stepped)
+  b <- gasCarbonDioxide(plain)
+  early <- a$Time < 30
+  expect_equal(a$pH[early], b$pH[early])
+  late <- a$Time > 30
+  expect_equal(a$pH[late] - b$pH[late], rep(log10(28 / 24), sum(late)), tolerance = 1e-9)
+  expect_equal(stepped$state$sevoflurane, plain$state$sevoflurane, tolerance = 1e-12)
+  expect_equal(a$PaCO2, b$PaCO2, tolerance = 1e-12)
+  # The workbook records it
+  rows <- physiologyCovariateRows(PHYSIOLOGY_DEFAULT, bicarbonate = 28)
+  expect_equal(rows$Value[rows$Covariate == "Bicarbonate (mEq/L), arterial pH"], "28")
+})
+
+test_that("the options are offered with a ventilation row, and the pH-stat box asks first", {
+  expect_true(relevantFields(c("oxygen", "ventilation"))[["showBloodGases"]])
+  expect_false(relevantFields("propofol")[["showBloodGases"]])
+  ui <- paste(deparse(body(app_ui)), collapse = "")
+  expect_match(ui, 'relevantField("showBloodGases"', fixed = TRUE)
+  expect_match(ui, 'id = "field_phStat"', fixed = TRUE)
+  expect_true(all(c("phStatYes", "phStatNo") %in% bookmarksToExclude))
+  expect_match(PH_STAT_QUESTION, "Alpha-stat is recommended", fixed = TRUE)
+  shiny::testServer(app_server, {
+    # (the box's first value is not a tick: a link's own was confirmed when
+    # the link was made)
+    session$setInputs(phStat = FALSE)
+    expect_false(phStat())
+    # Ticked: asked, and not yet on
+    session$setInputs(phStat = TRUE)
+    expect_false(phStat())
+    # Yes turns it on
+    session$setInputs(phStatYes = 1)
+    expect_true(phStat())
+    # Unticked, then ticked again: asked again
+    session$setInputs(phStat = FALSE)
+    expect_false(phStat())
+    session$setInputs(phStat = TRUE)
+    expect_false(phStat())
+    session$elapse(PHYSIOLOGY_DEBOUNCE_MS + 50)
+    expect_equal(bicarbonate(), 24)
+    session$setInputs(physiology_bicarbonate = 30)
+    session$elapse(PHYSIOLOGY_DEBOUNCE_MS + 50)
+    expect_equal(bicarbonate(), 30)
+  })
+})
+
+test_that("the blood gas lines are drawn whatever the line types, and not under normalization", {
+  sim <- bgSim()
+  e <- gasDrugEntries(sim, bgRows(), maximum = 60, age = 40, bloodGases = TRUE)
+  draw <- function(...) simulationPlot(e, events = NULL, drugDefaults = getDrugDefaultsGlobal(),
+                                       eventDefaults = NULL, ...)
+  # The app's default: the plasma line blank
+  p <- draw(plasmaLinetype = "blank", effectsiteLinetype = "solid")
+  r <- p$plotResults
+  sites <- function(drug) sort(unique(as.character(r$Site[r$Drug == drug])))
+  expect_equal(sites("carbonDioxide"), sort(unname(BLOOD_GAS_SITES[c("endTidal", "arterial")])))
+  expect_equal(sites("pH"), BLOOD_GAS_SITES[["single"]])
+  expect_equal(sites("SaO2"), BLOOD_GAS_SITES[["single"]])
+  expect_equal(sites("sevoflurane"), "Effect Site")
+  # ... and named in the legend
+  built <- ggplot2::ggplot_build(p$plotObject)
+  expect_true(all(BLOOD_GAS_SITES[c("endTidal", "arterial")] %in%
+                    built$plot$scales$get_scales("linetype")$get_breaks()))
+  # Both lines blank: the blood gases are still drawn
+  both <- draw(plasmaLinetype = "blank", effectsiteLinetype = "blank")
+  expect_true(all(isBloodGasSeries(unique(as.character(both$plotResults$Drug)))))
+  # Under normalization none is
+  n <- draw(normalization = "Peak plasma")
+  expect_false(any(isBloodGasSeries(as.character(n$plotResults$Drug))))
+  expect_true("sevoflurane" %in% as.character(n$plotResults$Drug))
+})

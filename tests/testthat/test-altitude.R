@@ -97,7 +97,14 @@ test_that("the patient starts in room air at the ambient pressure", {
   s <- simulateGases(dt, maximum = 30, altitude = 7000)
   w <- gasHumidityRatio(s$body)
   expect_equal(s$state$nitrogen[1, ], rep(AIR_FRACTION_N2 * 100 * r * w, gasStateCount(s$body)))
-  expect_equal(s$state$oxygen[1, ], rep(AIR_FRACTION_O2 * 100 * r * w, 2))
+  # The circuit holds room air.  The lungs hold alveolar gas since
+  # 2026-11-29: the room air's oxygen less the carbon dioxide the run starts
+  # with (R/gasCarbonDioxide.R, THE START), so that the alveolar gases sum
+  # to the pressure there is
+  expect_equal(s$state$oxygen[1, 1], AIR_FRACTION_O2 * 100 * r * w)
+  expect_equal(s$state$oxygen[1, 2],
+               AIR_FRACTION_O2 * 100 * r * w -
+                 100 * s$carbonDioxide[[1, 1]] / GAS_ALVEOLAR_TORR)
   # The alveolar oxygen at the same ventilation: the inspired partial
   # pressure falls, the oxygen consumed takes the same partial pressure
   sea <- simulateGases(dt, maximum = 30)

@@ -8,7 +8,8 @@ clinically)}
 OXYGEN_HUFNER
 }
 \description{
-Oxygen carried per gram of haemoglobin, mL O2/g (Hufner's number as used
-clinically)
+Kept at the clinical 1.34 with Dash's curve (Shafer, 2026-11-28, point 8
+of the mathematics): Dash's own capacity is four oxygens per haemoglobin,
+1.39 mL/g, and 1.34 allows for the haemoglobin that carries none.
 }
 \keyword{internal}

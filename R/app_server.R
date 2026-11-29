@@ -1505,6 +1505,7 @@ app_server <- function(input, output, session) {
         ieRatio = ieRatio(),
         metabolism = metabolism(),
         respiratoryQuotient = respiratoryQuotient(),
+        bicarbonate = bicarbonate(),
         physiologyEvents = physiologyEvents(),
         age     = age(),
         maximum = plotMaximum(),
@@ -1535,7 +1536,9 @@ app_server <- function(input, output, session) {
         plotMaximum(),
         washout = washout,
         age     = age(),
-        macThreshold = macThreshold()
+        macThreshold = macThreshold(),
+        bloodGases = isTRUE(input$showBloodGases),
+        phStat = phStat()
       )
     }, name = "gases() reactive")
   })
@@ -1595,6 +1598,53 @@ app_server <- function(input, output, session) {
   respiratoryQuotient <- debounce(reactive({
     respiratoryQuotientFromInput(input$physiology_rq)
   }), PHYSIOLOGY_DEBOUNCE_MS)
+  # The pH-stat display (R/gasDrugEntries.R; Shafer, 2026-11-27): the
+  # arterial carbon dioxide, pH and oxygen tension shown at the patient's
+  # temperature rather than as read at 37 C.  It changes only what is shown.
+  # Ticking the box asks first ("Are you sure - alpha stat is recommended"),
+  # and only a yes turns it on; a link's own tick was confirmed when it was
+  # made (ignoreInit).
+  phStatAsked <- reactiveVal(FALSE)
+  phStat <- reactive(isTRUE(input$phStat) && !phStatAsked())
+  observeEvent(input$phStat, {
+    if (!isTRUE(input$phStat)) { phStatAsked(FALSE); return() }
+    phStatAsked(TRUE)
+    showModal(modalDialog(
+      title = "pH-stat display",
+      tags$p(PH_STAT_QUESTION),
+      tags$p(class = "text-muted",
+             "With pH-stat the arterial carbon dioxide, pH and oxygen tension",
+             "are shown corrected to the patient's temperature. Nothing the",
+             "simulation computes changes."),
+      footer = tagList(actionButton("phStatNo", "No"), actionButton("phStatYes", "Yes")),
+      easyClose = FALSE
+    ))
+  }, ignoreInit = TRUE)
+  observeEvent(input$phStatYes, { phStatAsked(FALSE); removeModal() })
+  observeEvent(input$phStatNo, {
+    updateCheckboxInput(session, "phStat", value = FALSE)
+    removeModal()
+  })
+  # Shown only while the blood gases are drawn and the temperature is off
+  # 37 C, on the slider or in a physiology event (Shafer, 2026-11-28); a
+  # hidden box keeps its value, and at 37 C the two displays are the same
+  observe({
+    # (an error in an observer ends the session, and an event table being
+    # edited may not be readable yet)
+    cold <- tryCatch({
+      events <- physiologyEvents()
+      if (nrow(events) > 0) any(events$temperature != PHYSIOLOGY_TEMPERATURE_DEFAULT) else
+        bodyTemperature() != PHYSIOLOGY_TEMPERATURE_DEFAULT
+    }, error = function(e) {
+      if (inherits(e, "shiny.silent.error")) stop(e)
+      FALSE
+    })
+    shinyjs::toggle(id = "field_phStat", condition = isTRUE(input$showBloodGases) && cold)
+  })
+  # Plasma bicarbonate (R/gasCarbonDioxide.R): the arterial pH
+  bicarbonate <- debounce(reactive({
+    bicarbonateFromInput(input$physiology_bicarbonate)
+  }), PHYSIOLOGY_DEBOUNCE_MS)
   # The shunt, a fraction of cardiac output (R/endobronchial.R): one slider
   # (Shafer, 2026-11-27), 10% under anesthesia and 50% with the endobronchial
   # tube.  Ticking the box moves the slider to 50% and unticking it back to
@@ -1641,6 +1691,7 @@ app_server <- function(input, output, session) {
     updateSelectInput(session, "physiology_ie", selected = GAS_IE_DEFAULT)
     updateSliderInput(session, "physiology_metabolism", value = GAS_METABOLISM_DEFAULT)
     updateSliderInput(session, "physiology_rq", value = GAS_RESPIRATORY_QUOTIENT)
+    updateSliderInput(session, "physiology_bicarbonate", value = GAS_BICARBONATE_DEFAULT)
     updateSliderInput(session, "physiology_shunt", value = 100 * GAS_SHUNT_ANESTHESIA)
     # ignoreInit: a link made before the click was kept out of bookmarks
     # (bookmarksToExclude) still carries it, and restores it as the input's
@@ -1654,12 +1705,13 @@ app_server <- function(input, output, session) {
   # (the haemoglobin too, which the simulation uses as restored: Devin's
   # review of PR 1036)
   observeEvent(list(physiology(), altitude(), endobronchial(), shunt(), ieRatio(),
-                    haemoglobin(), metabolism(), respiratoryQuotient()), {
+                    haemoglobin(), metabolism(), respiratoryQuotient(), bicarbonate()), {
     if (!physiologyIsNormal(physiology()) || altitude() != ALTITUDE_DEFAULT ||
         endobronchial() || shunt() != GAS_SHUNT_ANESTHESIA || ieRatio() != GAS_IE_DEFAULT ||
         haemoglobin() != ARTERIAL_OXYGEN_HAEMOGLOBIN ||
         metabolism() != GAS_METABOLISM_DEFAULT ||
-        respiratoryQuotient() != GAS_RESPIRATORY_QUOTIENT)
+        respiratoryQuotient() != GAS_RESPIRATORY_QUOTIENT ||
+        bicarbonate() != GAS_BICARBONATE_DEFAULT)
       session$sendCustomMessage("physiology_show", list())
   })
 
@@ -1673,7 +1725,8 @@ app_server <- function(input, output, session) {
                    gasSettings = shunt() != gasShuntDefault(endobronchial()) ||
                      haemoglobin() != ARTERIAL_OXYGEN_HAEMOGLOBIN ||
                      metabolism() != GAS_METABOLISM_DEFAULT ||
-                     respiratoryQuotient() != GAS_RESPIRATORY_QUOTIENT)
+                     respiratoryQuotient() != GAS_RESPIRATORY_QUOTIENT ||
+                     bicarbonate() != GAS_BICARBONATE_DEFAULT)
   })
 
   # Physiology events (R/physiologyEvents.R): the Physiology rows of the
@@ -1720,6 +1773,7 @@ app_server <- function(input, output, session) {
       haemoglobin = haemoglobinFromInput(input$physiology_haemoglobin),
       metabolism = metabolismFromInput(input$physiology_metabolism),
       respiratoryQuotient = respiratoryQuotientFromInput(input$physiology_rq),
+      bicarbonate = bicarbonateFromInput(input$physiology_bicarbonate),
       shunt = shuntFromInput(input$physiology_shunt,
                              endobronchialFromInput(input$endobronchialIntubation)))
   }
@@ -1963,7 +2017,8 @@ app_server <- function(input, output, session) {
         # which the arterial oxygen follows at any shunt (Devin, PR 1022)
         haemoglobin() != ARTERIAL_OXYGEN_HAEMOGLOBIN || ieRatio() != GAS_IE_DEFAULT ||
         metabolism() != GAS_METABOLISM_DEFAULT ||
-        respiratoryQuotient() != GAS_RESPIRATORY_QUOTIENT
+        respiratoryQuotient() != GAS_RESPIRATORY_QUOTIENT ||
+        bicarbonate() != GAS_BICARBONATE_DEFAULT
       if (!gasChanged) return(NULL)
       tryCatch({
         DT <- doseTableIV()
@@ -1988,7 +2043,9 @@ app_server <- function(input, output, session) {
                                height = height(), sex = sex(), adjustToFFM = adjustToFFM())
           gasEntries <- gasDrugEntries(sim, DTg[isGasDrug(DTg$Drug), , drop = FALSE],
                                        drugDefaults(), plotMaximum(), age = age(),
-                                       macThreshold = macThreshold())
+                                       macThreshold = macThreshold(),
+                                       bloodGases = isTRUE(input$showBloodGases),
+                                       phStat = phStat())
           if (isTRUE(input$opioidMacInteraction))
             gasEntries <- applyOpioidMacInteraction(gasEntries, if (length(out)) out else drugs())
           out <- c(out, gasEntries)
@@ -2556,6 +2613,7 @@ app_server <- function(input, output, session) {
       ieRatio = ieRatio(),
       metabolism = metabolism(),
       respiratoryQuotient = respiratoryQuotient(),
+      bicarbonate = bicarbonate(),
       physiologyEvents = physiologyEvents(),
       # Whether each companion model was actually drawn, not just its box
       # ticked (companionGroupsShown()).
@@ -2924,6 +2982,10 @@ app_server <- function(input, output, session) {
     # Read at the hovered time itself, interpolated in the drug's full series
     # rather than snapped to the nearest of 100 equispaced points, and as Cp
     # for a drug with no effect site (hoverConcentration()).
+    # The blood gases (gasBloodGasEntries()), in their own words
+    if (isBloodGasSeries(drug) && identical(normalizationInput(), NORMALIZE_NONE))
+      return(paste0("Time: ", hoverTime(e$x), ", ",
+                    bloodGasHover(drug, drugs(), e$x, phStat())))
     x <- c(sub("\\s*\\(.*$", "", yaxis),                 # the name as shown
            sub("^.*\\((.*)\\)\\s*$", "\\1", yaxis))      # the units, unbracketed
     normalization <- normalizationInput()
@@ -2934,7 +2996,7 @@ app_server <- function(input, output, session) {
     ao <- entry$arterialOxygen
     if (!is.null(ao) && identical(normalization, NORMALIZE_NONE))
       returnText <- paste0(returnText, ", PaO2 ",
-                           round(seriesStepAt(ao$Time, ao$PaO2, e$x)), " mmHg, SaO2 ",
+                           round(seriesStepAt(ao$Time, ao$shown, e$x)), " mmHg, SaO2 ",
                            round(seriesStepAt(ao$Time, ao$SaO2, e$x)), "%")
     # The same reading from each companion model drawn in this panel
     for (companion in companionsOf(drug))
@@ -2983,8 +3045,9 @@ app_server <- function(input, output, session) {
         if (!isPlotTarget(x)) return()
         DrugTimeUnits(x)
 
-        # The MAC panel is a derived series, not a drug: no dose to add.
-        if (x$drug == "MAC") return()
+        # The MAC panel is a derived series, not a drug: no dose to add.  Nor
+        # are the blood gases (gasBloodGasEntries()).
+        if (isDerivedGasSeries(x$drug)) return()
 
         if (x$drug %in% c(PLOT_ID_MEAC, PLOT_ID_INTERACTION)) {
           showRemoveAddedPlotModal(x$drug)
@@ -3006,7 +3069,7 @@ app_server <- function(input, output, session) {
         if (!isPlotTarget(x)) return()
         DrugTimeUnits(x)
 
-        if (x$drug %in% c(PLOT_ID_MEAC, PLOT_ID_INTERACTION, "MAC"))
+        if (x$drug %in% c(PLOT_ID_MEAC, PLOT_ID_INTERACTION) || isDerivedGasSeries(x$drug))
         {
           return()
         } else if (x$drug == PLOT_ID_EVENTS)

@@ -162,9 +162,10 @@ test_that("at 32 C the time until threshold is to a tenth of the cooled MAC", {
   # Q10 of 2.0: less oxygen is taken up at 32 C, the same day)
   # (10.66 and 9.36 since the water vapour follows body temperature, Buck
   # 1981: the lungs' dry gas pressure is 1.6% higher at 32 C, the same day)
-  expect_equal(utils::tail(moved, 1), 10.66, tolerance = 2e-3)
+  # (10.62 and 9.32 since carbon dioxide became a state, 2026-11-29)
+  expect_equal(utils::tail(moved, 1), 10.62, tolerance = 2e-3)
   held <- gasRecoveryTime(w, "sevoflurane", 0.18, atBodyTemperature = FALSE)
-  expect_equal(utils::tail(held, 1), 9.36, tolerance = 2e-3)
+  expect_equal(utils::tail(held, 1), 9.32, tolerance = 2e-3)
   # The entry draws the threshold at the temperature in force at time 0
   e <- gasDrugEntries(s, d, maximum = 30, washout = w, age = 40)
   expect_equal(e$sevoflurane$endCe, 0.18 * f32)

@@ -517,9 +517,12 @@ gasBodyPhysiology <- function(body, cardiac = 1, split = FALSE)
 #     slopes -0.0302, -0.0295 and -0.0382 per C at a fixed haematocrit.  Zhou
 #     and Liu 2001 (Anesth Analg 93:234-8), in human brain, heart, liver,
 #     muscle and fat over the same range, found the tissue:gas coefficients
-#     rise in proportion, so tissue:blood does not change.  So every partition
-#     coefficient of an agent (blood:gas and each tissue:gas) is multiplied by
-#     exp(-slope (T - 37)).
+#     rise in proportion, so tissue:blood does not change.  Until
+#     2026-11-28 every partition coefficient of an agent (blood:gas and each
+#     tissue:gas) was therefore multiplied by exp(-slope (T - 37)) with the
+#     blood's slope; since then each tissue:gas coefficient takes its own
+#     tissue's slope (GAS_TISSUE_TEMPERATURE_SLOPE, below), so tissue:blood
+#     does move a little with temperature.
 #   * MAC.  Liu, Hu and Liu 2001 (Anesthesiology 94:429-32, read in full):
 #     isoflurane MAC in children at 37, 34 and 31 C, regression
 #     MAC = 0.0784 T - 1.203, so MAC(T) / MAC(37) = (T - T0) / (37 - T0) with
@@ -1228,6 +1231,22 @@ physiologyPanel <- function()
             "1.0 for carbohydrate. It does not depend on body habitus."),
       placement = "right"
     ),
+    # Plasma bicarbonate (R/gasCarbonDioxide.R; Shafer, 2026-11-27): an input
+    # and nothing else
+    fieldHelp(
+      sliderInput(
+        inputId = "physiology_bicarbonate",
+        label = "Bicarbonate (mEq/L)",
+        min = GAS_BICARBONATE_MIN, max = GAS_BICARBONATE_MAX,
+        value = GAS_BICARBONATE_DEFAULT, step = GAS_BICARBONATE_STEP
+      ),
+      paste("Plasma bicarbonate. The arterial pH is computed from it and the",
+            "arterial carbon dioxide (Henderson-Hasselbalch), and the pH",
+            "shifts the oxygen dissociation curve. It is an input only: it",
+            "does not follow the carbon dioxide, the temperature or any",
+            "drug."),
+      placement = "right"
+    ),
     fieldHelp(
       selectInput(
         inputId = "physiology_ie",
@@ -1340,7 +1359,8 @@ physiologyCovariateRows <- function(physiology, temperature = NULL,
                                     altitude = NULL, endobronchial = FALSE,
                                     events = NULL, haemoglobin = NULL,
                                     shunt = NULL, ieRatio = NULL,
-                                    metabolism = NULL, respiratoryQuotient = NULL)
+                                    metabolism = NULL, respiratoryQuotient = NULL,
+                                    bicarbonate = NULL)
 {
   # With physiology events (R/physiologyEvents.R) the simulation ran at
   # normal physiology from time 0 and each event's settings from its time;
@@ -1373,7 +1393,8 @@ physiologyCovariateRows <- function(physiology, temperature = NULL,
                            "Haemoglobin (g/dL), arterial oxygen",
                            "I:E ratio, inhaled anesthetics",
                            "Metabolism (multiple of normal), inhaled anesthetics",
-                           "Respiratory quotient, inhaled anesthetics"),
+                           "Respiratory quotient, inhaled anesthetics",
+                           "Bicarbonate (mEq/L), arterial pH"),
              Value = c(unname(value), if (is.null(t)) "unreadable" else format(t),
                        if (is.null(h)) "unreadable" else
                          sprintf("%s (%.0f Torr)", format(h), barometricPressure(h)),
@@ -1385,7 +1406,8 @@ physiologyCovariateRows <- function(physiology, temperature = NULL,
                        format(haemoglobinFromInput(haemoglobin)),
                        paste0("1:", format(ieRatioFromInput(ieRatio))),
                        format(metabolismFromInput(metabolism)),
-                       format(respiratoryQuotientFromInput(respiratoryQuotient))),
+                       format(respiratoryQuotientFromInput(respiratoryQuotient)),
+                       format(bicarbonateFromInput(bicarbonate))),
              stringsAsFactors = FALSE)
 }
 
@@ -1473,7 +1495,7 @@ physiologyNote <- function(physiology, drugs,
              tags$strong("Inhaled agents "), "(", paste(gasAgents, collapse = ", "),
              paste(") respond only to cardiac output, body temperature and their",
                    "own settings: altitude, endobronchial intubation, shunt,",
-                   "haemoglobin, metabolism and the respiratory quotient."))
+                   "haemoglobin, metabolism, the respiratory quotient and bicarbonate."))
   )
 }
 

@@ -375,6 +375,8 @@ gasWashout <- function(sim, gasDose, weight = 70, cardiacOutput = NULL,
       sub$bodyRow <- NULL
       sub$timeLine <- sim$timeLine[r]
       sub$state <- lapply(sim$state, function(m) m[r, , drop = FALSE])
+      if (!is.null(sim$carbonDioxide))
+        sub$carbonDioxide <- sim$carbonDioxide[r, , drop = FALSE]
       sub$body <- sim$bodySteps$body[[k]]
       sub$Qco <- if (is.null(sim$cardiacOutput)) sub$body$Q_cardiac else sim$cardiacOutput
       segments[[length(segments) + 1L]] <- gasWashout(sub, gasDose, weight, cardiacOutput,
@@ -441,6 +443,9 @@ gasWashout <- function(sim, gasDose, weight = 70, cardiacOutput = NULL,
       # allowed for: at low flows it is a large part of the fresh gas, and what
       # is vented -- the only way the agent leaves -- is the fresh gas less the
       # oxygen consumed.  It is a constant, so the washout stays linear.
+      # (So the carbon dioxide here is the steady production, not what the
+      # engine's carbon dioxide state excretes, R/gasCarbonDioxide.R: only
+      # the coupled recovery, gasCoupledRecovery(), carries that state.)
       uO2 <- 0; cE <- 0
       if (rebreathing && oxygenUptake) {
         # Ambient volumes at the body's altitude (R/altitude.R)
@@ -470,7 +475,12 @@ gasWashout <- function(sim, gasDose, weight = 70, cardiacOutput = NULL,
        # What macRecoveryTimeExact() needs to run the coupled washout itself.
        state = sim$state[gases], bySetting = bySetting, changes = changes,
        interval = interval, body = body, Qco = Qco, deadSpace = deadSpace,
-       oxygenUptake = oxygenUptake)
+       oxygenUptake = oxygenUptake,
+       # The carbon dioxide state at each time, and the weight its stores
+       # were built for: the coupled washout carries it on
+       # (R/gasCarbonDioxide.R)
+       carbonDioxide = if (circuit == "ideal") sim$carbonDioxide else NULL,
+       weight = if (is.null(sim$weight)) weight else sim$weight)
 }
 
 
@@ -712,21 +722,25 @@ gasRecoveryStep <- function(tau, rate)
 #' @keywords internal
 gasEtdCoefficients <- function(blocks, h)
 {
-  n <- nrow(blocks[[1]])
-  m <- n * length(blocks)
+  # The blocks need not be one size: each gas's is its alveoli and tissues,
+  # and carbon dioxide's its alveoli and stores
+  sizes <- vapply(blocks, nrow, integer(1))
+  offsets <- cumsum(c(0L, sizes))
+  m <- sum(sizes)
   out <- lapply(c(E = 0, E2 = 0, P2 = 0, F1 = 0, F2 = 0, F3 = 0),
                 function(x) matrix(0, m, m))
-  I <- diag(n)
-  Z <- matrix(0, n, n)
   for (b in seq_along(blocks)) {
     A <- blocks[[b]]
+    n <- sizes[[b]]
+    I <- diag(n)
+    Z <- matrix(0, n, n)
     full <- expmPade(rbind(cbind(h * A, I, Z, Z), cbind(Z, Z, I, Z),
                            cbind(Z, Z, Z, I), cbind(Z, Z, Z, Z)))
     half <- expmPade(rbind(cbind(h / 2 * A, I), cbind(Z, Z)))
     p1 <- full[1:n, n + 1:n]
     p2 <- full[1:n, 2 * n + 1:n]
     p3 <- full[1:n, 3 * n + 1:n]
-    j <- (b - 1) * n + 1:n
+    j <- offsets[[b]] + 1:n
     out$E[j, j]  <- t(full[1:n, 1:n])
     out$E2[j, j] <- t(half[1:n, 1:n])
     out$P2[j, j] <- t(h / 2 * half[1:n, n + 1:n])
@@ -869,6 +883,22 @@ gasCoupledRecovery <- function(washout, off, target, threshold, maxPoints = 120)
   idx <- gasRecoverySample(washout$interval, maxPoints)
   idx <- gasRecoveryRefine(idx, threshold, washout$Time, washout$interval)
   Y0 <- do.call(cbind, lapply(gases, function(g) washout$state[[g]][idx, 2:nS, drop = FALSE]))
+  # Carbon dioxide's state rides along, after the gases' columns: its
+  # excretion is what the gases' volume balance takes
+  # (R/gasCarbonDioxide.R), and it depends on no gas, so it adds a linear
+  # block.  Without it (GasMan's mode) the production stands in.
+  co2 <- if (isTRUE(washout$oxygenUptake) && gasCO2IsState(body)) washout$carbonDioxide else NULL
+  # (a washout whose rows do not match its carbon dioxide's keeps the
+  # production: nothing should make one, and none may stop the plot)
+  if (!is.null(co2) && nrow(co2) != nT) co2 <- NULL
+  nC <- if (is.null(co2)) 0L else ncol(co2)
+  gasCols <- seq_len(m * nG)
+  co2Cols <- m * nG + seq_len(nC)
+  if (nC > 0) {
+    Y0 <- cbind(Y0, co2[idx, , drop = FALSE])
+    uWeight <- c(uWeight, numeric(nC))
+    target <- c(target, numeric(nC))
+  }
   thr0 <- threshold[idx]
   out <- rep(NA_real_, length(idx))
   out[is.na(thr0) | thr0 <= 0] <- 0
@@ -909,8 +939,8 @@ gasCoupledRecovery <- function(washout, off, target, threshold, maxPoints = 120)
 
     # Block-diagonal system matrix, transposed for row-vector states, and the
     # constant inflow.
-    Bt <- matrix(0, m * nG, m * nG)
-    inflow <- numeric(m * nG)
+    Bt <- matrix(0, m * nG + nC, m * nG + nC)
+    inflow <- numeric(m * nG + nC)
     blocks <- vector("list", nG)
     fastest <- 0
     for (k in seq_len(nG)) {
@@ -923,16 +953,29 @@ gasCoupledRecovery <- function(washout, off, target, threshold, maxPoints = 120)
       # A is similar to a symmetric matrix, so its eigenvalues are real.
       fastest <- max(fastest, abs(eigen(A, only.values = TRUE)$values))
     }
-    FinAlv <- numeric(m * nG); FinAlv[alvCol] <- Fin
+    FinAlv <- numeric(m * nG + nC); FinAlv[alvCol] <- Fin
 
     # What proves a row finished: the uncoupled washout of the gases the
     # target weighs, an upper bound on the coupled one (gasWashoutBound()).
-    bound <- gasWashoutBound(blocks, target, Fin)
+    bound <- gasWashoutBound(blocks, target[gasCols], Fin)
 
     # Oxygen consumed shrinks the alveolar gas too, net of the carbon dioxide
     # that replaces it; a constant, added to the uptake of the other gases.
+    # With carbon dioxide a state, what replaces it is what the state
+    # excretes at the washout's ventilation, gamma VA P_A, a weight on its
+    # alveolar column, and only the oxygen is the constant.
     uOxygen <- if (isTRUE(washout$oxygenUptake))
-      gasOxygenUptake(body) / lungRatio * (1 - gasRespiratoryQuotient(body)) / Va else 0
+      gasOxygenUptake(body) / lungRatio *
+        (if (nC > 0) 1 else 1 - gasRespiratoryQuotient(body)) / Va else 0
+    if (nC > 0) {
+      sysC <- gasCO2System(body, s$VA, Qco, washout$weight)
+      Bt[co2Cols, co2Cols] <- t(sysC$A)
+      inflow[co2Cols] <- sysC$b
+      blocks[[nG + 1L]] <- sysC$A
+      fastest <- max(fastest, abs(Re(eigen(sysC$A, only.values = TRUE)$values)))
+      uWeight[co2Cols[1]] <- -gasCO2GasCapacity(body) * s$VA / 1000 *
+        gasStpdFactor(body$temperature) / lungRatio
+    }
 
     # The fastest rate of the uptake coupling.  Its derivative is the make-up
     # (or displaced) gas, a gas's tension times the summed uptake per alveolar
@@ -945,7 +988,9 @@ gasCoupledRecovery <- function(washout, off, target, threshold, maxPoints = 120)
     tension <- vapply(seq_len(nG), function(k)
       max(abs(Y0[rows, alvCol[k] + 0:(m - 1)]), Fin[[k]]), numeric(1))
     lambdaBlood <- props$lambda_blood[match(gases, props$gas)]
-    coupling <- 2 * Qco / Va * sum(lambdaBlood * tension) / (100 * lungRatio) + uOxygen
+    coupling <- 2 * Qco / Va * sum(lambdaBlood * tension) / (100 * lungRatio) + uOxygen +
+      # the carbon dioxide excreted, at the most its alveolar tension starts at
+      (if (nC > 0) abs(uWeight[co2Cols[1]]) * max(Y0[rows, co2Cols[1]]) / Va else 0)
 
     # Each step is the classical Runge-Kutta method's, as since 2026-10-05,
     # while it is within GAS_RECOVERY_ACCURATE_STEP (first hour) or
@@ -1026,7 +1071,7 @@ gasCoupledRecovery <- function(washout, off, target, threshold, maxPoints = 120)
       done <- valNew <= thr
       if (any(done)) {
         done[done] <- if (is.null(bound)) FALSE else
-          gasWashoutBelow(bound, Y[done, , drop = FALSE], thr[done])
+          gasWashoutBelow(bound, Y[done, gasCols, drop = FALSE], thr[done])
       }
       if (any(done)) {
         out[rows[done]] <- cross[done]
@@ -1245,6 +1290,14 @@ gasWashoutWithTimes <- function(washout, extra)
     o <- order(c(t0, add))
     w$state <- lapply(w$state, function(m)
       rbind(m, m[i, , drop = FALSE] * (1 - f) + m[i + 1, , drop = FALSE] * f)[o, , drop = FALSE])
+    # Carbon dioxide's state takes the same rows, interpolated the same
+    # way: the coupled washout reads it row for row beside the gases'
+    # (until this was added, an opioid's times left it shorter than the
+    # state and the time until threshold stopped: CI on PR 1047)
+    if (!is.null(w$carbonDioxide))
+      w$carbonDioxide <- rbind(w$carbonDioxide,
+                               w$carbonDioxide[i, , drop = FALSE] * (1 - f) +
+                                 w$carbonDioxide[i + 1, , drop = FALSE] * f)[o, , drop = FALSE]
     w$Time <- c(t0, add)[o]
     w$interval <- c(w$interval, findInterval(add + 1e-9, w$changes))[o]
     w$rate <- NULL

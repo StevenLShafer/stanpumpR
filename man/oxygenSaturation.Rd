@@ -2,17 +2,20 @@
 % Please edit documentation in R/arterialOxygen.R
 \name{oxygenSaturation}
 \alias{oxygenSaturation}
-\title{Haemoglobin saturation from PO2 (Severinghaus 1979, equation 1)}
+\title{Haemoglobin saturation from PO2 (Dash 2016, equations 6 and 11)}
 \usage{
-oxygenSaturation(po2)
+oxygenSaturation(po2, pH = 7.4, pco2 = 40, temperature = 37)
 }
 \arguments{
 \item{po2}{oxygen tension, mmHg}
+
+\item{pH, pco2, temperature}{the blood's plasma pH, carbon dioxide tension
+(mmHg) and temperature (C), all at the temperature the tension is at}
 }
 \value{
 fractional saturation, 0 to 1
 }
 \description{
-Haemoglobin saturation from PO2 (Severinghaus 1979, equation 1)
+Haemoglobin saturation from PO2 (Dash 2016, equations 6 and 11)
 }
 \keyword{internal}
