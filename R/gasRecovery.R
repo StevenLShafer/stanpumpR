@@ -885,6 +885,9 @@ gasCoupledRecovery <- function(washout, off, target, threshold, maxPoints = 120)
   # (R/gasCarbonDioxide.R), and it depends on no gas, so it adds a linear
   # block.  Without it (GasMan's mode) the production stands in.
   co2 <- if (isTRUE(washout$oxygenUptake) && gasCO2IsState(body)) washout$carbonDioxide else NULL
+  # (a washout whose rows do not match its carbon dioxide's keeps the
+  # production: nothing should make one, and none may stop the plot)
+  if (!is.null(co2) && nrow(co2) != nT) co2 <- NULL
   nC <- if (is.null(co2)) 0L else ncol(co2)
   gasCols <- seq_len(m * nG)
   co2Cols <- m * nG + seq_len(nC)
@@ -1284,6 +1287,14 @@ gasWashoutWithTimes <- function(washout, extra)
     o <- order(c(t0, add))
     w$state <- lapply(w$state, function(m)
       rbind(m, m[i, , drop = FALSE] * (1 - f) + m[i + 1, , drop = FALSE] * f)[o, , drop = FALSE])
+    # Carbon dioxide's state takes the same rows, interpolated the same
+    # way: the coupled washout reads it row for row beside the gases'
+    # (until this was added, an opioid's times left it shorter than the
+    # state and the time until threshold stopped: CI on PR 1047)
+    if (!is.null(w$carbonDioxide))
+      w$carbonDioxide <- rbind(w$carbonDioxide,
+                               w$carbonDioxide[i, , drop = FALSE] * (1 - f) +
+                                 w$carbonDioxide[i + 1, , drop = FALSE] * f)[o, , drop = FALSE]
     w$Time <- c(t0, add)[o]
     w$interval <- c(w$interval, findInterval(add + 1e-9, w$changes))[o]
     w$rate <- NULL

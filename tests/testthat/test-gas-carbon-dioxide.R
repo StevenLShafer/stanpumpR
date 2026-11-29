@@ -258,3 +258,32 @@ test_that("GasMan's mode keeps the steady value", {
   expect_null(simulateGases(co2Table(), maximum = 5, circuit = "semi-closed")$carbonDioxide)
   expect_null(gasCarbonDioxide(co2Run(maximum = 5, volumeConversion = FALSE)))
 })
+
+test_that("a washout given rows at other times gives its carbon dioxide the same rows", {
+  # An opioid's own times are added to the washout (gasWashoutWithTimes());
+  # the carbon dioxide state was left shorter than the gases' and the time
+  # until threshold stopped (CI on PR 1047)
+  d <- co2Table()
+  sim <- co2Run(d, maximum = 60)
+  w <- gasWashout(sim, d, weight = 70)
+  expect_equal(nrow(w$carbonDioxide), length(w$Time))
+  more <- gasWashoutWithTimes(w, c(7.123, 33.3))$washout
+  expect_equal(length(more$Time), length(w$Time) + 2)
+  expect_equal(nrow(more$carbonDioxide), length(more$Time))
+  at <- which(more$Time == 7.123)
+  expect_gt(more$carbonDioxide[at, 1], more$carbonDioxide[at + 1, 1])
+  expect_lt(more$carbonDioxide[at, 1], more$carbonDioxide[at - 1, 1])
+  time <- gasRecoveryTime(more, "sevoflurane", 0.18)
+  expect_true(all(is.finite(time)))
+  # With physiology events too
+  events <- physiologyEventsFrom(eventTableRows(
+    Time = 30, Event = "Physiology", Settings = physiologyEventEncode(c(cardiac = 0.5))))
+  stepped <- co2Run(d, maximum = 60, physiologyEvents = events)
+  ws <- gasWashout(stepped, d, weight = 70)
+  expect_true(all(vapply(ws$segments, function(x) nrow(x$carbonDioxide) == length(x$Time),
+                         logical(1))))
+  moreS <- gasWashoutWithTimes(ws, c(7.123, 33.3))$washout
+  expect_true(all(vapply(moreS$segments, function(x) nrow(x$carbonDioxide) == length(x$Time),
+                         logical(1))))
+  expect_true(all(is.finite(gasRecoveryTime(moreS, "sevoflurane", 0.18))))
+})
