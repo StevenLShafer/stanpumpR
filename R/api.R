@@ -61,7 +61,7 @@ API_MAX_ROWS <- 500000L
 # in silence (apiUnknownFields()).
 API_REQUEST_FIELDS <- c("patient", "doses", "events", "duration", "timeUnit", "options", "output")
 API_PATIENT_FIELDS <- c("weight", "height", "age", "sex", "weightUnit", "heightUnit", "ageUnit",
-                        "creatinine", "gestationalAge", "albumin", "ast", "pregnant", "pulmonaryHypertension", "infection", "adjustToFFM",
+                        "creatinine", "gestationalAge", "albumin", "ast", "pregnant", "pulmonaryHypertension", "infection", "race", "ethnicity", "adjustToFFM",
                         "osmolality",
                         "cyp2d6", "cyp2c19", "cyp2c9", "cyp2b6", "vkorc1", "cyp4f2",
                         "opioidTolerance",
@@ -70,7 +70,7 @@ API_PATIENT_FIELDS <- c("weight", "height", "age", "sex", "weightUnit", "heightU
                         # lists together)
                         "factorVIIIBaseline", "factorIXBaseline",
                         "fibrinogenBaseline", "igGBaseline",
-                        "antithrombinBaseline")
+                        "antithrombinBaseline", "vonWillebrandFactorBaseline")
 API_OUTPUT_FIELDS  <- c("times", "interval", "recovery", "format", "layout")
 API_OPTIONS_FIELDS <- c("allowIllicitDrugs", "antiseizureInteractions", "unknownDoseFields")
 # What a dose-row field the service does not read does to the request: refuse
@@ -346,6 +346,10 @@ apiPatient <- function(patient) {
     # Read only by the models with an infection term (R/infection.R)
     infection   = apiChoice(get("infection", INFECTION_DEFAULT), "patient.infection",
                             INFECTION_VALUES),
+    # Read only by the models with a race or ethnicity term (R/race.R)
+    race        = apiChoice(get("race", RACE_DEFAULT), "patient.race", RACE_VALUES),
+    ethnicity   = apiChoice(get("ethnicity", ETHNICITY_DEFAULT), "patient.ethnicity",
+                            ETHNICITY_VALUES),
     adjustToFFM = apiFlag(get("adjustToFFM", TRUE), "patient.adjustToFFM"),
     osmolality  = apiNumber(get("osmolality", OSMOLALITY_DEFAULT), "patient.osmolality",
                             MIN_OSMOLALITY, MAX_OSMOLALITY),
@@ -402,9 +406,21 @@ apiDoses <- function(doses, unit, maximum, allowIllicit,
     # unit and simulated (Carbon's fourth UI audit, 2026-11-15, H6).
     allowed <- unlist(drugDefaults$Units[[row]])
     allowed <- allowed[!is.na(allowed) & nzchar(allowed)]
+    product <- combinationProductFor(drug)
+    if (length(allowed) == 0 && !is.na(product)) {
+      apiError("`doses` row ", i, ": ", drug, " is given as ", product, "; dose '", product,
+               "', which is drawn as ", drug, ". GET /drugs lists the drugs.")
+    }
     if (length(allowed) == 0) {
       apiError("`doses` row ", i, ": ", drug, " is formed as a metabolite of another drug and ",
                "cannot be dosed itself. GET /drugs lists the drugs that can.")
+    }
+    # A candidate of a model group (after the metabolite check, so that a
+    # metabolite's candidate, doxorubicinolPerezBlanco, says it is a metabolite)
+    if (drug %in% modelCandidates()) {
+      apiError("`doses` row ", i, ": ", drug, " is one of the published models of ",
+               modelCandidateGroup(drug), "; dose '", modelCandidateGroup(drug),
+               "', and the model is chosen for the patient. GET /drugs lists the drugs.")
     }
     if (is.na(DT$Units[i]) || !nzchar(DT$Units[i])) {
       apiError("`doses` row ", i, ": `units` is missing. The units of ", drug, " are: ",
@@ -622,6 +638,7 @@ apiSimulate <- function(request) {
         creatinine = patient$creatinine, pregnant = patient$pregnant,
         pulmonaryHypertension = patient$pulmonaryHypertension,
         infection = patient$infection,
+        race = patient$race, ethnicity = patient$ethnicity,
         gestationalAge = patient$gestationalAge,
         albumin = patient$albumin,
         ast = patient$ast,
@@ -720,6 +737,8 @@ apiSimulate <- function(request) {
       pregnant = patient$pregnant,
       pulmonaryHypertension = patient$pulmonaryHypertension,
       infection = patient$infection,
+      race = patient$race,
+      ethnicity = patient$ethnicity,
       adjustToFFM = patient$adjustToFFM,
       osmolality  = patient$osmolality,
       creatinine  = if (is.null(patient$creatinine)) NA_real_ else patient$creatinine,
@@ -921,7 +940,10 @@ apiDrugCatalog <- function(allowIllicit = FALSE) {
   # A metabolite-only entry (desmetramadol, salicylate) has no dose units:
   # it cannot be dosed and appears in a result only as its parent's metabolite.
   doseable <- vapply(dd$Units, function(u) any(!is.na(u) & nzchar(u)), logical(1))
-  keep <- doseable & !isGasDrug(dd$Drug) & (allowIllicit | !isIllicitDrug(dd$Drug, dd))
+  # A model group's candidate is not listed: its group is, and the model is
+  # chosen for the patient (R/modelSelection.R).
+  keep <- doseable & !isGasDrug(dd$Drug) & (allowIllicit | !isIllicitDrug(dd$Drug, dd)) &
+    !dd$Drug %in% modelCandidates()
   dd <- dd[keep, ]
   out <- data.frame(
     Drug               = dd$Drug,

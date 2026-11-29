@@ -23,7 +23,11 @@ simulateGases(
   shunt = NULL,
   height = NULL,
   sex = NULL,
-  adjustToFFM = TRUE
+  adjustToFFM = TRUE,
+  volumeConversion = TRUE,
+  ieRatio = NULL,
+  metabolism = NULL,
+  respiratoryQuotient = NULL
 )
 }
 \arguments{
@@ -72,9 +76,11 @@ arterial oxygen read off the run (\code{gasArterialOxygen()},
 R/arterialOxygen.R), kept in the body as \code{haemoglobin}; the engine
 does not read it}
 
-\item{shunt}{NULL (0.5), or the share of cardiac output through the
-unventilated lung with an endobronchial tube, 0 to 0.5
-(R/endobronchial.R); ignored without the tube}
+\item{shunt}{the share of cardiac output that passes no ventilated
+alveoli, 0 to 0.5, for every gas (R/endobronchial.R).  NULL is the
+default: 0.1, the shunt under anesthesia, without an endobronchial tube
+and 0.5 with one; 0 with the semi-closed circuit or
+\code{volumeConversion = FALSE}, GasMan having no shunt}
 
 \item{height, sex}{the patient's height (cm) and sex, which with \code{age}
 scale the compartments by body composition (getGasBody()); NULL for
@@ -82,6 +88,22 @@ GasMan's linear scaling in weight}
 
 \item{adjustToFFM}{FALSE for GasMan's linear scaling whatever is given
 (the Patient Profile's fat-free-mass switch)}
+
+\item{volumeConversion}{as in \code{advanceClosedFormGas()}; FALSE to compare
+with GasMan}
+
+\item{ieRatio}{the I:E ratio as the expiratory part to one of inspiration
+(1, 1.5, 2, 3 or 4; NULL for the default 1:2), one for the whole run:
+the delivered ventilation is the ventilation row plus I / (I + E) of the
+fresh gas flow.  No fresh gas is added with the semi-closed circuit or
+\code{volumeConversion = FALSE}, as in GasMan.}
+
+\item{metabolism}{oxygen consumption as a multiple of normal, 0.5 to 2
+(\code{checkMetabolism()}); NULL for normal.  Body temperature acts on it
+too, a Q10 of 2 (\code{gasMetabolicFactor()}).  Not in GasMan's mode.}
+
+\item{respiratoryQuotient}{carbon dioxide produced per oxygen consumed, 0.7
+to 1.0; NULL for 0.8}
 }
 \value{
 \code{NULL} if the dose table contains no gases, otherwise the list

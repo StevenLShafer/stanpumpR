@@ -265,6 +265,8 @@ writeWorkbook <- function(values, allResults, plotResults, drugs, file) {
       "Pregnant",
       "Pulmonary hypertension",
       "Infection",
+      "Race",
+      "Hispanic or Latino",
       "Adjust weight to fat-free mass",
       "Baseline serum osmolality (mOsm/kg)",
       "Serum creatinine (mg/dL)",
@@ -294,6 +296,8 @@ writeWorkbook <- function(values, allResults, plotResults, drugs, file) {
       if (isTRUE(values$pregnant)) "yes" else "no",
       if (isTRUE(values$pulmonaryHypertension)) "yes" else "no",
       cell(values$infection, INFECTION_DEFAULT),
+      raceLabel(choiceOf(values$race, RACE_VALUES, RACE_DEFAULT)),
+      ethnicityLabel(choiceOf(values$ethnicity, ETHNICITY_VALUES, ETHNICITY_DEFAULT)),
       if (isTRUE(values$adjustToFFM)) "yes" else "no",
       cell(values$osmolality, OSMOLALITY_DEFAULT),
       cell(values$creatinine, "not entered (assumed normal)"),
@@ -322,7 +326,10 @@ writeWorkbook <- function(values, allResults, plotResults, drugs, file) {
                                                          values$endobronchial,
                                                          values$physiologyEvents,
                                                          values$haemoglobin,
-                                                         values$shunt))
+                                                         values$shunt,
+                                                         values$ieRatio,
+                                                         values$metabolism,
+                                                         values$respiratoryQuotient))
   covariates <- rbind(covariates, plotTimeSettings(values$maximum, timeUnit))
   outputComments("Writing covariates")
   openxlsx::addWorksheet(wb, "Covariates")

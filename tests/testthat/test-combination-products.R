@@ -152,3 +152,12 @@ test_that("a product is dosed only in its own unit word", {
   expect_identical(drugLibraryUnitProblems(drugLibraryGridData(G), current, maxNew = Inf),
                    character(0))
 })
+
+test_that("a one-component product's dialog draws its component, and the index names the product", {
+  # Devin's review of PR #1041
+  expect_identical(viewerDrawnDrug("Zosyn"), "piperacillin")
+  expect_identical(viewerDrawnDrug("propofol"), "propofol")
+  expect_identical(viewerDrawnDrug("Coartem"), "Coartem")
+  html <- as.character(helpDrugIndexHTML())
+  expect_match(html, "given as Zosyn")
+})

@@ -218,10 +218,11 @@ test_that("the Physiology note counts altitude and endobronchial intubation (A2-
   expect_match(note, "Changed: sevoflurane")
   expect_null(physiologyNote(normal, "sevoflurane"))
   # with an intravenous slider moved and the agents' controls normal, the
-  # note names all four of their controls
+  # note names their controls (and since 2026-11-28 the shunt, the
+  # haemoglobin, the metabolism and the respiratory quotient)
   liver <- physiologyFromInputs(list(liver = log10(0.5)))
   expect_match(text(physiologyNote(liver, "sevoflurane")),
-               "altitude and endobronchial intubation only")
+               "altitude, endobronchial intubation, shunt,")
 })
 
 test_that("tolcapone reads a missing albumin as the median (A2-F26)", {

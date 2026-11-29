@@ -38,6 +38,7 @@ test_that("every narrative belongs to a drug in the library", {
 # R/drugs_temazepam.R) (2026-10-09).
 plasmaOnly <- c(
   "codeine", "tramadol", "prednisone",
+  "methylergonovine",  # no measured time of peak effect (2026-11-25)
   "cefazolin", "clindamycin", "cefalexin", "ceftriaxone", "vancomycin",
   "vancomycinKidneyTransplant",
   "metronidazole", "gentamicin",
@@ -113,7 +114,7 @@ plasmaOnly <- c(
     # levosimendan (2026-11-25): no measured time to peak haemodynamic effect
     "levosimendan", "OR1896",
     # narrow-therapeutic-window drugs (2026-11-12): plasma only
-    "theophylline", "lithiumCarbonate", "tranexamicAcid", "caffeineNeonatal", "tacrolimus", "sotalol", "voriconazole", "posaconazole", "fluconazole", "micafungin", "micafunginJullien", "micafunginWasmann", "clozapine", "norclozapine", "tobramycin", "amikacin", "linezolid", "ganciclovir", "sirolimus", "everolimus", "cyclosporine", "scopolamine", "flecainide", "mexiletine", "amitriptyline", "dofetilide", "quinidine", "nortriptyline", "meropenem", "piperacillin",
+    "theophylline", "lithiumCarbonate", "tranexamicAcid", "caffeineNeonatal", "tacrolimus", "sotalol", "voriconazole", "posaconazole", "fluconazole", "micafungin", "caspofungin", "caspofunginWurthwein", "caspofunginXu", "isavuconazole", "micafunginJullien", "micafunginWasmann", "teicoplanin", "teicoplaninKim", "teicoplaninZhang", "clozapine", "norclozapine", "tobramycin", "amikacin", "linezolid", "ganciclovir", "sirolimus", "everolimus", "cyclosporine", "scopolamine", "flecainide", "mexiletine", "amitriptyline", "dofetilide", "quinidine", "nortriptyline", "meropenem", "piperacillin",
     # pulmonary hypertension (2026-11-15): plasma only
     "treprostinil", "sildenafil", "tadalafil", "riociguat", "selexipag", "ACT333679",
     # suzetrigine and its metabolite (2026-11-16): plasma only
@@ -133,16 +134,27 @@ plasmaOnly <- c(
     "tafenoquine",
     # dolutegravir (Zhang 2015, 2026-11-27): plasma only
     "dolutegravir",
+    # tecovirimat (Leeds 2013), maraviroc (Chan 2008), quinine and its
+    # candidates (Kloprogge 2014, Le Jouan 2005), 2026-11-28: plasma only
+    "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan",
+    # hydroxychloroquine (Carmichael 2003, 2026-11-28): whole blood, plasma only
+    "hydroxychloroquine",
     # Coartem's components (Ding 2026, 2026-11-24): plasma only
     "artemether", "dihydroartemisinin", "lumefantrine",
     # ceftolozane, drawn for Zerbaxa (Zhang 2021, 2026-11-25): plasma only
     "ceftolozane",
+    # ceftazidime, drawn for Avycaz (Franzese 2022, 2026-11-25): plasma only
+    "ceftazidime",
+    # imipenem (Patel 2022, 2026-11-25): plasma only
+    "imipenem",
     # tamsulosin (Tsuda 2010, 2026-11-19): plasma only
     "tamsulosin",
     # rosuvastatin (Courlet 2021, 2026-11-19): plasma only
     "rosuvastatin",
     # evolocumab (Kuchimanchi 2018, 2026-11-19): plasma only, Michaelis-Menten engine
     "evolocumab",
+    # tocilizumab (Moes 2022, 2026-11-28): plasma only, Michaelis-Menten engine
+    "tocilizumab",
     # mirabegron (FDA review of NDA 202611, 2026-11-19): plasma only
     "mirabegron",
     # anakinra (Urien 2013, 2026-11-25): plasma only
@@ -154,6 +166,7 @@ plasmaOnly <- c(
     "immunoglobulin",
     "antithrombin",
     "antithrombinAlfa",
+    "vonicogAlfa", "factorVIIIvwf", "humateP", "idarucizumab", "eptacogAlfa",
     "antithrombinIlias",
     "antithrombinMoffett",
     "thrombomodulinAlfa",
@@ -351,7 +364,10 @@ test_that("every intravenous drug page carries its citation, units and tables", 
     if (!is.na(row$Default.Units) && nzchar(row$Default.Units)) {
       expect_match(html, row$Default.Units, fixed = TRUE, info = drug)
     }
-    expect_match(html, "Volumes and clearances", fixed = TRUE, info = drug)
+    # except a curve computed from its parent's model (factorVIIIvwf), whose
+    # PK set is a placeholder the page does not show
+    if (!isTRUE(helpDrugModelOutput(drug, helpReferencePatients()[1, ])$pkPlaceholder))
+      expect_match(html, "Volumes and clearances", fixed = TRUE, info = drug)
     expect_match(html, "About this model", fixed = TRUE, info = drug)
     expect_match(html, 'data-help-page="drugs/index"', fixed = TRUE, info = drug)
   }

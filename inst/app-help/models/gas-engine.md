@@ -22,18 +22,42 @@ The capacity of a tissue for a gas is its volume times its tissue:gas partition 
 | Gas | Blood:gas | Brain:gas | Muscle:gas | Fat:gas | MAC at 40 (%) |
 |---|---|---|---|---|---|
 | nitrous oxide | 0.47 | 0.42 | 0.54 | 1.08 | 104 |
-| sevoflurane | 0.65 | 1.1 | 2.4 | 34 | 1.80 |
-| isoflurane | 1.3 | 2.1 | 4.5 | 70 | 1.17 |
-| desflurane | 0.42 | 0.54 | 0.97 | 13 | 6.6 |
+| sevoflurane | 0.74 | 1.1 | 2.4 | 34 | 1.80 |
+| isoflurane | 1.45 | 2.1 | 4.5 | 70 | 1.17 |
+| desflurane | 0.57 | 0.54 | 0.97 | 13 | 6.6 |
 | nitrogen | 0.014 | 0.010 | 0.014 | 0.070 | (200, flagged) |
 
-The partition coefficients are GasMan's. The MACs at 40 are Mapleson's (*Br J Anaesth* 1996;76:179-185), the meta-analysis whose age relation the engine applies, adopted on 23 November 2026: the program was validated against GasMan first and has since moved to more recent research. GasMan's own, which the US labels share, were 110, 2.1, 1.1 and 6.0 per cent; MAC enters no uptake, so that validation is unchanged. Nitrogen's MAC of 200 per cent is GasMan's own figure, carried as it stands and flagged: the estimate of Koblin, Eger and colleagues, 110 atmospheres in rats (*Anesth Analg* 1998;87:419-424), is about 55 times higher, and nitrogen is not summed into MAC, so the value is inert. Each gas's page under [Drug library](help:drugs/index) shows these values.
+The tissue:gas coefficients, and the blood:gas coefficients of nitrous oxide and nitrogen, are GasMan's. The blood:gas coefficients of the three volatile agents are Esper's, measured in 120 adult patients (*Anesth Analg* 2015;120:45-50), adopted on 28 November 2026 in place of GasMan's 0.65, 1.3 and 0.42; the tissue:gas coefficients, which are properties of the tissues, did not move, so each tissue:blood ratio fell (isoflurane's brain:blood from 1.62 to 1.45). They are the values at 37 °C and a haematocrit of 45 per cent, and move with body temperature and with the Haemoglobin slider (see [Physiology](help:models/physiology)). The MACs at 40 are Mapleson's (*Br J Anaesth* 1996;76:179-185), the meta-analysis whose age relation the engine applies, adopted on 23 November 2026: the program was validated against GasMan first and has since moved to more recent research. GasMan's own, which the US labels share, were 110, 2.1, 1.1 and 6.0 per cent; MAC enters no uptake, so that validation is unchanged. Nitrogen's MAC of 200 per cent is GasMan's own figure, carried as it stands and flagged: the estimate of Koblin, Eger and colleagues, 110 atmospheres in rats (*Anesth Analg* 1998;87:419-424), is about 55 times higher, and nitrogen is not summed into MAC, so the value is inert. Each gas's page under [Drug library](help:drugs/index) shows these values.
 
 ## Equations
 
 Fresh gas composition follows from the flowmeter and vaporizer settings; the vapour dilutes the carrier gases. Air is split into 20.93 per cent oxygen and 78.07 per cent nitrogen; its remaining 1 per cent, mostly argon, is not carried.
 
-The circuit is the ideal circle system. With fresh gas flow Q, minute ventilation MV (alveolar ventilation VA = 0.7 MV) and U the total uptake when it is positive (zero otherwise), the patient inspires MV + U and the circuit supplies it:
+### Three volumes, three conditions
+
+The engine counts gas in the lungs, at body temperature and saturated with water vapour. Its three volumes are stated in three different conditions, and each is converted before it is used (Steven Shafer, 28 November 2026: "Convert both, assuming 20 degrees C at the flowmeter"):
+
+| Volume | Stated at | Litres in the lungs per litre stated |
+|---|---|---|
+| Ventilation | body temperature, saturated | 1.000 |
+| Fresh gas, at the flowmeters | 20 °C, dry | 1.128 |
+| Oxygen consumed, carbon dioxide produced | 0 °C, dry, 760 mmHg (STPD) | 1.210 |
+
+A litre of dry gas leaving a flowmeter at 20 °C warms to 37 °C, which expands it by 310/293, 5.8 per cent, and takes up water vapour at 47 mmHg, which expands it by 760/713, 6.6 per cent: 12.8 per cent together. So rebreathing stops when the flowmeters read about 89 per cent of the delivered minute ventilation, not 100, because that much gas fills the breath once it is warm and wet (89 per cent of the ventilation plus whatever is being taken up, as the equations below have it). Oxygen consumption, 3.5 mL/kg/min, is an STPD volume by convention, and is 21 per cent larger in the lungs. It is multiplied by the Metabolism slider and by 2.0^((T − 37)/10) for the body temperature, a Q10 of 2.0 (see [Physiology](help:models/physiology), *Metabolism and the respiratory quotient*). In a closed circuit, 0.25 L/min of oxygen on the flowmeter is 0.233 L/min STPD, 5 per cent short of the 0.245 L/min a 70 kg patient consumes.
+
+Until that date all three were taken litre for litre. The closed circuit's arithmetic came out even, and the alveolar oxygen read about 9 mmHg high on room air (107 mmHg where the alveolar gas equation gives 99, at an alveolar ventilation of 4 L/min), because the oxygen consumed was subtracted as too small a volume. In the equations below, Q is the fresh gas flow in the lungs' litres, 1.128 times the flowmeters' reading at 37 °C and sea level (more at altitude, where the same water vapour is a larger share of the pressure; less in a cold patient, whose lungs warm it less and add less water vapour to it).
+
+None of this changes what you enter or read. The flowmeter and vaporizer settings are shown as you set them, and the Visualizer counts the vapour delivered as flow times setting, in millilitres at the machine: 2 L/min of 2 per cent for an hour is 2.4 L. The conversion happens inside the engine, where a flowmeter's litre meets a litre of ventilation.
+
+The fresh gas that enters the circuit during inspiration goes to the patient with the ventilator's breath, so the delivered minute ventilation is the ventilation set plus the inspiratory share of the fresh gas (since 28 November 2026; Steven Shafer, 27 November 2026, after Cicman 1993):
+
+```
+MV = MV_set + phi Q,   phi = I / (I + E)
+```
+
+Nothing is added while the ventilation set is 0. phi is a third at the default I:E ratio of 1:2 (the Physiology panel offers 1:1 to 1:4), and Q is in the lungs' litres. Because the fresh gas enlarges the breath it must fill, rebreathing stops (Q >= MV + U, below) only when Q >= (MV_set + U) / (1 - phi): a flowmeter reading of 1.33 times the set ventilation at 1:2. The time until threshold runs at that flow, so at MV = MV_set / (1 - phi), 1.5 times the setting at 1:2 (no uptake is added, the tissues giving agent back during a washout). In GasMan's mode phi is 0. See *Fresh gas and the delivered ventilation* on the [physiology](help:models/physiology) page.
+
+The circuit is the ideal circle system. With fresh gas flow Q, delivered minute ventilation MV (alveolar ventilation VA = 0.7 MV) and U the total uptake when it is positive (zero otherwise), the patient inspires MV + U and the circuit supplies it:
 
 ```
 Q >= MV + U:  F_circuit = F_fresh                          no rebreathing
@@ -62,7 +86,14 @@ The alveolar tension of gas i, written here as a fraction, changes with ventilat
 V_alv dF_alv/dt = s (VA + U) F_circuit - VA F_alv - uptake_i - P F_alv
 ```
 
-with s = 1 except in the closed circuit above. U F_circuit and P F_alv are the **concentration and second gas effect**: gas taken up in bulk shrinks the alveolar volume, so make-up gas is drawn in from the circuit, concentrating what remains; when gas comes back out of the blood, as on emergence, alveolar gas is pushed out instead. In the closed circuit the first term is Q F_fresh + (VA + R) F_alv, so the equation becomes V_alv dF_alv/dt = Q F_fresh − uptake_i − (P − R) F_alv. The total uptake is the sum of every soluble gas's uptake (nitrogen included) plus the oxygen consumed less the carbon dioxide that replaces it, VO2 × (1 − 0.8). Uptake of each gas is cardiac output times the blood:gas coefficient times the alveolar-to-mixed-venous tension difference; each tissue takes up at its share of cardiac output times the arterial-to-tissue difference divided by its capacity. Mixed venous tension is the flow-weighted mean of the tissue tensions.
+with s = 1 except in the closed circuit above. U F_circuit and P F_alv are the **concentration and second gas effect**: gas taken up in bulk shrinks the alveolar volume, so make-up gas is drawn in from the circuit, concentrating what remains; when gas comes back out of the blood, as on emergence, alveolar gas is pushed out instead. In the closed circuit the first term is Q F_fresh + (VA + R) F_alv, so the equation becomes V_alv dF_alv/dt = Q F_fresh − uptake_i − (P − R) F_alv. The total uptake is the sum of every soluble gas's uptake (nitrogen included) plus the oxygen consumed less the carbon dioxide that replaces it, VO2 × (1 − RQ), with RQ the Respiratory quotient slider, 0.8 by default. Uptake of each gas is the unshunted cardiac output times the blood:gas coefficient times the alveolar-to-mixed-venous tension difference; each tissue takes up at its share of cardiac output times the arterial-to-tissue difference divided by its capacity. A share s of the cardiac output, the **shunt**, passes no ventilated alveoli and reaches the arteries as mixed venous blood, unchanged, so for every gas
+
+```
+uptake_i  = lambda_blood (1 - s) Qco (F_alv - F_venous)
+F_arterial = (1 - s) F_alv + s F_venous
+```
+
+(this s is the shunt, not the circuit's share above). It is 10 per cent under anesthesia and 50 per cent with an endobronchial tube, set by the Shunt fraction slider (see [Physiology](help:models/physiology), *Shunt under anesthesia*); GasMan has none, and the comparisons with GasMan run at s = 0. Mixed venous tension is the flow-weighted mean of the tissue tensions.
 
 ## Integration
 
@@ -93,6 +124,10 @@ Weber J, Schmidt J, Wirth S, Schumann S, Philip JH, Eberhart LHJ. Context-sensit
 Hendrickx JFA, Lemmens HJM, Shafer SL. Do distribution volumes and clearances relate to tissue volumes and blood flows? A computer simulation. *BMC Anesthesiol* 2006;6:7.
 
 Mapleson WW. Effect of age on MAC in humans: a meta-analysis. *Br J Anaesth* 1996;76:179-185.
+
+Cicman JH, Skibo VF, Yoder JM. Anesthesia systems. Part II: operating principles of fundamental components. *J Clin Monit* 1993;9:104-111.
+
+Esper T, Wehner M, Meinecke CD, Rueffert H. Blood/gas partition coefficients for isoflurane, sevoflurane, and desflurane in a clinically relevant patient population. *Anesth Analg* 2015;120:45-50. doi:10.1213/ANE.0000000000000516
 
 Cameron CB, Robinson S, Gregory GA. The minimum anesthetic concentration of isoflurane in children. *Anesth Analg* 1984;63:418-420.
 

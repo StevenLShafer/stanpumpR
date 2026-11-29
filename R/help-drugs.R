@@ -97,7 +97,9 @@ helpParentDrugs <- function(drug, drugDefaults = getDrugDefaultsGlobal()) {
     # The closed-form metabolite route, or a transit chain's (enalaprilat,
     # dihydroartemisinin)
     identical(X$metabolite$name, drug) ||
-      identical(X$transitChain$metabolite$name, drug)
+      identical(X$transitChain$metabolite$name, drug) ||
+      # the factor VIII a VWF concentrate protects (R/vwfFactorVIII.R)
+      identical(X$factorVIIIResponse$name, drug)
   }, iv)
 }
 
@@ -518,7 +520,7 @@ helpIvDrugPageHTML <- function(drug, row, drugDefaults) {
               if (ROUTE_TD %in% route) "transdermal (a patch)",
               if (ROUTE_RA %in% route) "by tissue injection (regional anesthesia)")
   intravenous <- any(units %in% c(bolusUnits, infusionUnits, calciumUnits, iuUnits, ivPotencyUnits, milliunitRateUnits,
-                      aminophyllineUnits, caffeineCitrateUnits, piperacillinTazobactamUnits))
+                      aminophyllineUnits, caffeineCitrateUnits))
   tci <- any(units %in% tciUnits)
   product <- combinationProductFor(drug)
   given <- if (length(units) == 0 && !is.na(product)) {
@@ -579,6 +581,8 @@ helpIvDrugPageHTML <- function(drug, row, drugDefaults) {
           } else if (noEffectSite && !is.na(row$endCe) && row$endCe > 0) {
             sprintf("%s %s, timed on the plasma (no effect site in the model)",
                     helpFormatNumber(row$endCe), concUnits)
+          } else if (isTRUE(modelOut$pkPlaceholder)) {
+            "None: no time until threshold for a curve computed from its parent's model"
           } else if (noEffectSite) {
             "None by default; a threshold set under Drug Thresholds is timed on the plasma"
           } else if (is.na(row$endCe) || row$endCe <= 0) {
@@ -794,7 +798,18 @@ helpIvDrugPageHTML <- function(drug, row, drugDefaults) {
 
   # --- Formed from ------------------------------------------------------------
   formedHTML <- ""
-  if (length(parents)) {
+  if (length(parents) && isTRUE(modelOut$pkPlaceholder)) {
+    items <- vapply(parents, function(p) {
+      paste0("<li>", helpPageLink(paste0("drugs/", p)), "</li>")
+    }, character(1))
+    formedHTML <- paste0(
+      helpH2("Formed from"),
+      "<p>This curve is computed from the model of ", if (length(parents) > 1) "these drugs" else "this drug",
+      ", and drawn whenever ", if (length(parents) > 1) "one of them is" else "it is",
+      " given. It has no time until threshold. The equations are on the parent's page.</p>",
+      "<ul>", paste(items, collapse = ""), "</ul>"
+    )
+  } else if (length(parents)) {
     items <- vapply(parents, function(p) {
       paste0("<li>", helpPageLink(paste0("drugs/", p)), "</li>")
     }, character(1))
@@ -1332,6 +1347,16 @@ helpIvDrugPageHTML <- function(drug, row, drugDefaults) {
     }
   }
 
+  # A drug whose curve is computed from its parent's model (the factor VIII
+  # a VWF concentrate protects) carries a PK set only because every drug
+  # does; its volumes and half-lives describe nothing that is drawn.
+  if (isTRUE(modelOut$pkPlaceholder))
+    paramsHTML <- paste0(
+      "<p>None: this curve is not a compartmental model. It is computed from the ",
+      "model of the drug that forms it, described in the notes below, and the ",
+      "compartmental parameters the library holds for it are a placeholder that ",
+      "nothing simulates.</p>")
+
   narrative <- helpMarkdownToHTML(helpReadMarkdown(paste0("drugs/", drug)))
 
   paste0(
@@ -1431,7 +1456,16 @@ helpGasPageHTML <- function(gas, row) {
              helpFormatNumber(gasmanMAC), "%. MAC enters no uptake, so the comparison with GasMan is unchanged.") else ""
     propsHTML <- paste0(
       helpH2("Physical properties"),
-      "<p>These are GasMan\u00ae's values, carried unchanged so that the engine can be checked against GasMan; see ",
+      "<p>",
+      # The volatile agents' blood:gas coefficients are Esper 2015's since
+      # 2026-11-28 (GAS_BLOOD_GAS); everything else in the table is GasMan's
+      if (gas %in% names(GAS_BLOOD_GAS))
+        paste0("The tissue:gas coefficients are GasMan\u00ae's, carried unchanged. The blood:gas coefficient is ",
+               "Esper's (2015), measured in 120 adult patients and adopted on 28 November 2026; GasMan's was ",
+               helpFormatNumber(GASMAN_BLOOD_GAS[[gas]]),
+               ", which the engine still takes when it is run as GasMan is, for the comparison with GasMan; see ")
+      else
+        "These are GasMan\u00ae's values, carried unchanged so that the engine can be checked against GasMan; see ",
       helpPageLink("models/gas-engine"), ".", htmltools::htmlEscape(macNote), "</p>",
       helpTableHTML(tab)
     )
@@ -1488,9 +1522,11 @@ helpDrugIndexHTML <- function(drugDefaults = getDrugDefaultsGlobal()) {
     pk <- helpDrugPK(row$Drug, adult, drugDefaults)
     conc <- helpConcentrationUnits(row$Concentration.Units)
     units <- helpDrugUnits(row)
-    given <- if (length(units) == 0) "metabolite only"
+    product <- combinationProductFor(row$Drug)
+    given <- if (length(units) == 0 && !is.na(product)) paste("given as", product)
+      else if (length(units) == 0) "metabolite only"
       else if (any(units %in% c(bolusUnits, infusionUnits, calciumUnits, iuUnits, ivPotencyUnits, milliunitRateUnits,
-                      aminophyllineUnits, caffeineCitrateUnits, piperacillinTazobactamUnits))) {
+                      aminophyllineUnits, caffeineCitrateUnits))) {
         route <- doseRoute(units)
         paste(c("IV", if (ROUTE_PO %in% route) "oral", if (ROUTE_SL %in% route) "SL",
                 if (ROUTE_IM %in% route) "IM",

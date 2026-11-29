@@ -25,7 +25,8 @@
 #' @param drugDefaults the session's drug table
 #' @returns list(table = a dose table of character columns Drug, Time, Dose,
 #'   Units with at least one row, changed = TRUE when anything was blanked or
-#'   dropped)
+#'   dropped, notes = sentences saying what a renamed drug's rows became,
+#'   which the caller shows as they are)
 #' @noRd
 restoredDoseTable <- function(x, drugDefaults)
 {
@@ -33,7 +34,7 @@ restoredDoseTable <- function(x, drugDefaults)
   blank <- data.frame(Drug = "", Time = "", Dose = "", Units = "", stringsAsFactors = FALSE)
   table <- tryCatch(as.data.frame(x, stringsAsFactors = FALSE), error = function(e) NULL)
   if (!is.list(x) || is.null(table) || !all(columns %in% names(table))) {
-    return(list(table = blank, changed = !is.null(x)))
+    return(list(table = blank, changed = !is.null(x), notes = character(0)))
   }
   table <- table[, columns, drop = FALSE]
   changed <- FALSE
@@ -55,10 +56,20 @@ restoredDoseTable <- function(x, drugDefaults)
   }
   for (col in columns) table[[col]] <- text(table[[col]])
 
+  notes <- character(0)
   for (i in seq_len(nrow(table))) {
+    renamed <- renamedDoseRow(table$Drug[i], table$Units[i], table$Dose[i])
+    if (!is.null(renamed)) {
+      table$Drug[i] <- renamed$drug
+      table$Units[i] <- renamed$units
+      table$Dose[i] <- renamed$dose
+      notes <- union(notes, renamed$note)
+    }
     row <- table[i, ]
     drug <- row$Drug
-    if (!nzchar(drug) || !drug %in% drugDefaults$Drug) {
+    # A model group's candidate is not offered for dosing (visibleDrugNames()),
+    # so a link or a grid row naming one is read as an unknown drug.
+    if (!nzchar(drug) || !drug %in% drugDefaults$Drug || drug %in% modelCandidates()) {
       # No drug, or one the library does not have: the row is empty
       if (any(nzchar(unlist(row)))) changed <- TRUE
       table[i, ] <- ""
@@ -84,7 +95,45 @@ restoredDoseTable <- function(x, drugDefaults)
   }
   if (nrow(table) == 0) table <- blank
   rownames(table) <- NULL
-  list(table = table, changed = changed)
+  list(table = table, changed = changed, notes = notes)
+}
+
+#' A dose row of a drug since renamed, as its new name reads it
+#'
+#' Piperacillin was dosed itself until 2026-11-28, in "mg pip-tazo" (the
+#' product's combined weight) or in mg of piperacillin; it is now given as
+#' Zosyn, dosed by the product's weight (R/combination-products.R).  A
+#' "pip-tazo" unit is exactly Zosyn's unit of the same name without the word;
+#' a plain unit was piperacillin, 8/9 of Zosyn's weight, so a dose above 0 is
+#' converted to the product at 9/8 in the same unit and said, and a 0 (a
+#' stop on either basis) is kept as it is (Devin's QA and review of PR #1041).
+#'
+#' @param drug,units,dose one row's Drug, Units and Dose, as text
+#' @returns NULL for a row that names no renamed drug, else list(drug, units,
+#'   dose, note), the note NULL where nothing needs saying
+#' @noRd
+renamedDoseRow <- function(drug, units, dose = "")
+{
+  if (!identical(drug, "piperacillin")) return(NULL)
+  units <- if (is.na(units)) "" else units
+  dose <- if (is.na(dose)) "" else dose
+  keep <- list(drug = "Zosyn", units = units, dose = dose, note = NULL)
+  if (!nzchar(units)) return(keep)
+  product <- sub(" pip-tazo", "", units, fixed = TRUE)
+  if (!identical(product, units)) { keep$units <- product; return(keep) }
+  # A plain unit was mg of piperacillin. A 0 is a stop on either basis and is
+  # kept as it is (Devin's review of PR #1041: clearing its unit dropped the
+  # row and the infusion ran on); any other dose is converted exactly to the
+  # product, 9/8 of it, in the same unit, and said.
+  # read as the grid reads it, so "4,000" converts as 4000 (CodeRabbit on #1041)
+  value <- suppressWarnings(as.numeric(tryCatch(validateDose(dose), error = function(e) "")))
+  if (!is.finite(value) || value == 0) return(keep)
+  keep$dose <- format(signif(value * 9 / 8, 10), scientific = FALSE, trim = TRUE)
+  keep$note <- paste0(
+    "Piperacillin is now dosed as Zosyn (piperacillin and tazobactam). The link's ",
+    "piperacillin doses were converted to Zosyn, 9/8 of the piperacillin dose ",
+    "(4 g piperacillin is 4.5 g of Zosyn), so the curve is unchanged.")
+  keep
 }
 
 #' The event table of a bookmark link: the rows with a known event and a time

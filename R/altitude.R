@@ -63,9 +63,10 @@
 #      air the patient starts in, take w = ((P_B - 47)/P_B) / (713/760),
 #      exactly 1 at sea level, 0.91 at 7000 m (gasHumidityRatio()).  Rebreathed
 #      gas was humidified, dried and humidified again, so the factor cancels
-#      for it.  The water vapour pressure is held at its 37 C value at every
-#      body temperature (28 Torr at 28 C), which leaves sea level untouched by
-#      the temperature slider; the semi-closed circuit, kept for comparison
+#      for it.  Until 2026-11-28 the water vapour pressure was held at its
+#      37 C value at every body temperature; it now follows the body's
+#      (waterVapourPressure(), Buck 1981: 28.3 Torr at 28 C), so w is 1.016
+#      at sea level and 32 C.  The semi-closed circuit, kept for comparison
 #      with GasMan at sea level, does not take it.
 #
 # NOT MODELLED.  The flows are taken as true ambient flows, a [decision] put
@@ -171,9 +172,107 @@ gasPressureRatio <- function(body)
   pressureRatio(body$altitude)
 }
 
+#' The dry gas pressure in the lungs as a fraction of sea level's
+#'
+#' What turns an amount of gas (a partial pressure times a volume, in the
+#' engine's sea-level unit) into the volume it takes up in the lungs: the
+#' amount over this.  Alveolar gas is saturated, so its dry gases share
+#' P_B - 47 Torr, which over sea level's 713 is the pressure ratio times
+#' \code{gasHumidityRatio()}.  Until 2026-11-28 the uptake, the oxygen
+#' consumed and the exhaled carbon dioxide were divided by the pressure ratio
+#' alone, P_B / 760, which at sea level is the same thing.  Once the fresh gas
+#' was counted in the lungs' litres (\code{gasFreshGasExpansion()}), which
+#' carries the humidity, the two no longer matched at altitude: at 5000 m with
+#' 0.5 L/min of oxygen the alveolar gases summed to 25.6\% of a sea-level
+#' atmosphere where the dry pressure there is 52.3\%, and the alveolar oxygen
+#' read 131 mmHg (Devin's review of PR 1013, 2026-11-28, reproduced).  A body
+#' whose volumes are taken as stated keeps the pressure ratio.
+#'
+#' @param body the gas body
+#' @returns the fraction; exactly 1 at sea level
+#' @keywords internal
+gasLungPressureRatio <- function(body)
+{
+  ratio <- gasPressureRatio(body)
+  if (is.null(body) || isTRUE(body$volumesAsStated)) return(ratio)
+  ratio * gasHumidityRatio(body)
+}
+
 #' Water vapour pressure in the airway at 37 C, Torr
 #' @keywords internal
 WATER_VAPOUR_PRESSURE <- 47
+
+# ---- Water vapour by body temperature ----------------------------------------
+#
+# Alveolar gas is saturated at BODY temperature, so in a cooled patient it
+# holds less water vapour and the other gases share more of the pressure:
+# 35.6 Torr at 32 C and 28.3 at 28 C against 47 at 37 C, which on air at sea
+# level is 2.4 and 3.9 mmHg more inspired oxygen.  Until 2026-11-28 the engine
+# held 47 Torr at every body temperature, a recorded choice from when only the
+# anaesthetic's partial pressure mattered.  Steven L. Shafer, 2026-11-27, to
+# the recommendation that it follow the temperature slider: "I accept your
+# recommendation.  Exactly right."  And on 2026-11-28: "The water vapor in
+# the circuit is supplied by the patient, not the machine, so the temperature
+# should be the patient's temperature.  There are humidifiers that are used,
+# most frequently in children.  These both heat the gas to body temperature,
+# and supply the water vapor.  As such, at normothermia they aren't different
+# from the patient supplying the water vapor.  The primary purpose is that
+# the patient isn't cooled by the heat of vaporization."  So no humidifier is
+# modelled: the vapour pressure is the patient's, whichever supplies the
+# water.
+#
+# The relation is Buck's (Buck AL.  New equations for computing vapor
+# pressure and enhancement factor.  J Appl Meteorol 1981;20:1527-1532; read
+# on the page images of the PDF Shafer supplied on 2026-11-28, all six
+# pages), equation 3a, the Magnus form, with the coefficients of Table 2's
+# curve e_w2, fitted to Wexler's 1976 formulation over 0 to 50 C with a
+# largest relative error of 0.05%:
+#
+#   e_w = 6.1121 exp(17.368 T / (238.88 + T))  mb, T in C
+#
+# for pure water vapour over a plane surface of water.  Buck recommends
+# e_w1 (17.502, 240.97; -20 to 50 C, 0.20%) for general use; e_w2 is the
+# closer over the slider's 28 to 38 C (Claude's choice between two curves
+# that differ by less than 0.2%).  His enhancement factor for moist air, about
+# 1.004 at one atmosphere, is not applied: the physiological convention of 47
+# mmHg at 37 C is of pure water vapour.  The curve gives 47.09 Torr at 37 C,
+# and is scaled by 47/47.09 so that 37 C is exactly WATER_VAPOUR_PRESSURE, as
+# decided, and nothing moves at normal temperature.
+
+#' Buck 1981's coefficients for the vapour pressure of water, curve e_w2
+#' @keywords internal
+BUCK_WATER_VAPOUR <- c(a = 6.1121, b = 17.368, c = 238.88)
+
+#' Saturated water vapour pressure at a body temperature, Torr
+#'
+#' Buck 1981, equation 3a with Table 2's curve e_w2, scaled so that 37 C is
+#' exactly \code{WATER_VAPOUR_PRESSURE} (47 Torr).
+#'
+#' @param temperature body temperature, C; NULL is 37
+#' @returns Torr: 47 at 37 C, 35.6 at 32 C, 28.3 at 28 C, 49.6 at 38 C
+#' @keywords internal
+waterVapourPressure <- function(temperature = NULL)
+{
+  if (is.null(temperature)) return(WATER_VAPOUR_PRESSURE)
+  buck <- function(t)
+    BUCK_WATER_VAPOUR[["a"]] * exp(BUCK_WATER_VAPOUR[["b"]] * t / (BUCK_WATER_VAPOUR[["c"]] + t))
+  WATER_VAPOUR_PRESSURE * buck(temperature) / buck(37)
+}
+
+#' The water vapour pressure in a gas body's lungs, Torr
+#'
+#' \code{waterVapourPressure()} at the body's temperature.  A body whose
+#' volumes are taken as stated (GasMan's mode) keeps 47 Torr.
+#'
+#' @param body the gas body
+#' @returns Torr
+#' @keywords internal
+gasWaterVapourPressure <- function(body)
+{
+  if (is.null(body) || isTRUE(body$volumesAsStated) || is.null(body$temperature))
+    return(WATER_VAPOUR_PRESSURE)
+  waterVapourPressure(body$temperature)
+}
 
 #' Torr per 100% of an alveolar tension
 #'
@@ -196,7 +295,9 @@ GAS_ALVEOLAR_TORR <- SEA_LEVEL_PRESSURE - WATER_VAPOUR_PRESSURE
 #'
 #' Inspired gas is humidified in the airway to the water vapour pressure,
 #' which does not change with altitude, so the other gases share P_B - 47
-#' Torr.  The engine's tensions are sea-level partial pressures, in which
+#' Torr at 37 C; in a cooled patient the vapour pressure is that of the body's
+#' temperature (\code{gasWaterVapourPressure()}; 35.6 Torr at 32 C), so w is
+#' 1.016 at sea level and 32 C.  The engine's tensions are sea-level partial pressures, in which
 #' the sea-level humidification is already carried (MAC and every sea-level
 #' validation are of humidified alveolar gas), so only the CHANGE in the dry
 #' share matters: w = ((P_B - 47) / P_B) / ((760 - 47) / 760), exactly 1 at
@@ -207,14 +308,17 @@ GAS_ALVEOLAR_TORR <- SEA_LEVEL_PRESSURE - WATER_VAPOUR_PRESSURE
 #' humidified again, so for it the factor cancels.
 #'
 #' @param body a gas body
-#' @returns w, 1 at sea level
+#' @returns w, 1 at sea level and 37 C
 #' @keywords internal
 gasHumidityRatio <- function(body)
 {
-  if (is.null(body) || is.null(body$altitude)) return(1)
-  P <- barometricPressure(body$altitude)
+  # The water vapour of the body's own temperature (gasWaterVapourPressure(),
+  # Buck 1981), against the unit's 47 Torr at sea level and 37 C
+  vapour <- gasWaterVapourPressure(body)
+  if (is.null(body) || (is.null(body$altitude) && vapour == WATER_VAPOUR_PRESSURE)) return(1)
   P0 <- barometricPressure(0)
-  ((P - WATER_VAPOUR_PRESSURE) / P) / ((P0 - WATER_VAPOUR_PRESSURE) / P0)
+  P <- if (is.null(body$altitude)) P0 else barometricPressure(body$altitude)
+  ((P - vapour) / P) / ((P0 - WATER_VAPOUR_PRESSURE) / P0)
 }
 
 #' An altitude read from the slider; an unreadable value is sea level
