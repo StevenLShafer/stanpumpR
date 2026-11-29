@@ -98,3 +98,26 @@ test_that("scales to fat-free mass for a 120 kg man", {
                        list(v1 = 272.72550, v2 = 112.69024,
                             cl1 = 0.76929508, cl2 = 0.21156583))
 })
+
+test_that("an Asian patient's central volume is 22.6% larger, every other category the reference", {
+  # Niebecker Table 3 final model: Vc/F x (1 + 0.226) = x1.226 for the Asian
+  # category, read from the Race field since 2026-11-29.  The source's one
+  # Asian category covers all four Asian choices (raceIsAsian()).
+  expect_equal(EDOXABAN_VC_ASIAN, 1.226)
+  base <- edoxaban(70, 170, 35, "male")$PK$default$v1  # notEntered = reference
+  for (r in c("asianChinese", "asianJapanese", "asianSouth", "asianOther"))
+    expect_equal(edoxaban(70, 170, 35, "male", race = r)$PK$default$v1,
+                 base * EDOXABAN_VC_ASIAN, info = r)
+  for (r in c("notEntered", "white", "black", "other"))
+    expect_equal(edoxaban(70, 170, 35, "male", race = r)$PK$default$v1, base, info = r)
+  # Only Vc/F moves; the clearances and the peripheral volume are untouched
+  asian <- edoxaban(70, 170, 35, "male", race = "asianChinese")$PK$default
+  ref   <- edoxaban(70, 170, 35, "male")$PK$default
+  expect_equal(asian[c("v2", "cl1", "cl2", "ka_PO")], ref[c("v2", "cl1", "cl2", "ka_PO")])
+  expect_match(edoxaban(70, 170, 35, "male", race = "asianSouth")$reference,
+               "Vc/F 22.6% higher for an Asian patient", fixed = TRUE)
+  # getDrugPK() passes the field through (it is in the signature)
+  v1 <- function(r) getDrugPK("edoxaban", 70, 170, 35, "male", race = r)$PK$default$v1
+  expect_equal(v1("asianJapanese"), v1("notEntered") * EDOXABAN_VC_ASIAN)
+  expect_equal(v1("white"), v1("notEntered"))
+})

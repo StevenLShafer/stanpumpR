@@ -67,9 +67,12 @@
 # non-renal clearance (18.3 L/h) and ka change (a 69% DECREASE, ka x (1 -
 # 0.690)), which belong to the dronedarone-interaction study (the only fed
 # study in the pool; the renal-impairment study is study 1), are not used.
-# Race is fixed to non-Asian;
-# Asian patients had a 22.6% higher Vc/F (on the volume, not the clearance, so
-# the same steady-state exposure).  The typical Hokusai patient (80.5 kg, CLcr
+# Race is read from the Patient Profile's Race field (R/race.R) since
+# 2026-11-29: Asian patients had a 22.6% higher Vc/F (Table 3 final model, a
+# retained covariate; other races were dropped on clinical significance), on
+# the volume, not the clearance, so the same steady-state exposure.  Any Asian
+# category multiplies Vc/F by EDOXABAN_VC_ASIAN; every other category, and Not
+# entered, keeps the non-Asian reference.  The typical Hokusai patient (80.5 kg, CLcr
 # 99 mL/min) then has CL/F about 38 L/h and a terminal half-life of 9.7 h,
 # reproducing the ~70-90 ng/mL steady-state exposure the paper's covariate
 # plots show for 60 mg once daily.
@@ -111,17 +114,22 @@ EDOXABAN_CLCR_BREAK    <- 90          # mL/min, piece-wise breakpoint
 EDOXABAN_CLCR_CAP      <- 150         # mL/min, CLcr truncated here
 EDOXABAN_CLNR          <- 15.2        # L/h, apparent non-renal clearance
 EDOXABAN_Q_PHASE3      <- 5.91 * (1 + 0.646)   # L/h, intercompartmental (+64.6%)
+EDOXABAN_VC_ASIAN      <- 1.226      # Vc/F x (1 + 0.226), Table 3 final; see the header
 
 #' Edoxaban pharmacokinetics (apparent oral, Hokusai-VTE patient)
 #'
 #' Niebecker 2015; see the header of \code{R/drugs_edoxaban.R}.
 #'
 #' @inheritParams apixaban
+#' @param race the Patient Profile's Race category (\code{RACE_VALUES}); any
+#'   Asian category gives the central volume Niebecker's Asian term
+#'   (\code{EDOXABAN_VC_ASIAN}), every other category the non-Asian reference.
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @export
 edoxaban <- function(weight, height, age, sex, adjustToFFM = TRUE,
-                     creatinine = NULL)
+                     creatinine = NULL, race = RACE_DEFAULT)
 {
+  race <- checkRace(race)
   size <- pkSizeFactors(weight, height, age, sex, adjustToFFM, legacyVolume = 1)
   pkW  <- if (isTRUE(adjustToFFM)) size$pkWeight else weight
 
@@ -138,7 +146,8 @@ edoxaban <- function(weight, height, age, sex, adjustToFFM = TRUE,
   cl <- (EDOXABAN_CLNR + clr) * (pkW / 70)^0.75                # L/h, allometric
 
   default <- list(
-    v1  = 209 * (pkW / 70),                                    # Vc/F, non-Asian
+    v1  = 209 * (pkW / 70) *                                   # Vc/F
+      (if (raceIsAsian(race)) EDOXABAN_VC_ASIAN else 1),       # Race field
     v2  = 92.3 * (pkW / 70)^0.75,                              # Vp/F
     v3  = 1,                                                   # two compartments
     cl1 = cl / 60,
@@ -162,7 +171,8 @@ edoxaban <- function(weight, height, age, sex, adjustToFFM = TRUE,
     reference = paste0(
       "Niebecker R et al., Br J Clin Pharmacol 2015;80:1374-1387 (apparent oral ",
       "two-compartment model with a 0.25 h absorption lag, Hokusai-VTE phase 3 ",
-      "patient, non-Asian, on no P-gp inhibitor; allometric weight; piece-wise ",
+      "patient, ", if (raceIsAsian(race)) "Vc/F 22.6% higher for an Asian patient (Race field)"
+        else "non-Asian", ", on no P-gp inhibitor; allometric weight; piece-wise ",
       "renal clearance from Cockcroft-Gault creatinine clearance truncated at ",
       "150 mL/min, from the entered creatinine or an assumed normal value for ",
       "age and sex). https://doi.org/10.1111/bcp.12727"

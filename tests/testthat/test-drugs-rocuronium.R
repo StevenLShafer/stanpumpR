@@ -108,6 +108,31 @@ test_that("rocuronium and sugammadex read one Kleijn patient", {
   }
 })
 
+test_that("an Asian patient's Q2 is 21.2% lower, every other category the reference", {
+  # Kleijn Table 4: Q2 x (1 - 0.212) = x0.788 for the Asian category, read
+  # from the Patient Profile's Race field since 2026-11-29.  The source's one
+  # Asian category covers all four Asian choices (raceIsAsian()).
+  expect_equal(ROCURONIUM_Q2_ASIAN, 0.788)
+  base <- rocuronium(70, 170, 35, "male")$PK$default$cl2  # notEntered = reference
+  for (r in c("asianChinese", "asianJapanese", "asianSouth", "asianOther"))
+    expect_equal(rocuronium(70, 170, 35, "male", race = r)$PK$default$cl2,
+                 base * ROCURONIUM_Q2_ASIAN, info = r)
+  for (r in c("notEntered", "white", "black", "other"))
+    expect_equal(rocuronium(70, 170, 35, "male", race = r)$PK$default$cl2, base, info = r)
+  # Only Q2 moves; clearance and the volumes are untouched
+  asian <- rocuronium(70, 170, 35, "male", race = "asianChinese")$PK$default
+  ref   <- rocuronium(70, 170, 35, "male")$PK$default
+  expect_equal(asian[c("v1", "v2", "cl1")], ref[c("v1", "v2", "cl1")])
+  expect_match(rocuronium(70, 170, 35, "male", race = "asianSouth")$reference,
+               "21.2% lower for an Asian patient", fixed = TRUE)
+  # getDrugPK() passes the field through (it is in the signature)
+  defaults <- getDrugDefaultsGlobal()
+  row <- defaults[defaults$Drug == "rocuronium", ]
+  cl2 <- function(r) getDrugPK("rocuronium", 70, 170, 35, "male", row, race = r)$PK$default$cl2
+  expect_equal(cl2("asianJapanese"), cl2("notEntered") * ROCURONIUM_Q2_ASIAN)
+  expect_equal(cl2("white"), cl2("notEntered"))
+})
+
 test_that("the time to peak effect is Cortinez's median, and its ke0 on Kleijn's kinetics", {
   # Cortinez 2007: median time to maximum block 4.5 min at the adductor
   # pollicis.  On Kleijn's slower-falling plasma curve that needs a ke0 of

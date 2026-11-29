@@ -91,6 +91,34 @@ test_that("pregnancy: creatinine clearance x 1.5 in the clearance term only, wit
   expect_no_match(off$reference, "Hodge")
 })
 
+test_that("an Asian patient's central volume is 16% lower, every other category the reference", {
+  # Kleijn Table 4: Vc x (1 - 0.16) = x0.84 for the Asian category, read from
+  # the Patient Profile's Race field since 2026-11-29.  The source's one Asian
+  # category covers all four Asian choices (raceIsAsian()).
+  expect_equal(SUGAMMADEX_VC_ASIAN, 0.84)
+  base <- sugammadex(70, 170, 35, "male")$PK$default$v1  # notEntered = reference
+  for (r in c("asianChinese", "asianJapanese", "asianSouth", "asianOther"))
+    expect_equal(sugammadex(70, 170, 35, "male", race = r)$PK$default$v1,
+                 base * SUGAMMADEX_VC_ASIAN, info = r)
+  for (r in c("notEntered", "white", "black", "other"))
+    expect_equal(sugammadex(70, 170, 35, "male", race = r)$PK$default$v1, base, info = r)
+  # Only Vc moves; the clearances and the peripheral volume are untouched
+  asian <- sugammadex(70, 170, 35, "male", race = "asianChinese")$PK$default
+  ref   <- sugammadex(70, 170, 35, "male")$PK$default
+  expect_equal(asian[c("v2", "cl1", "cl2")], ref[c("v2", "cl1", "cl2")])
+  expect_match(sugammadex(70, 170, 35, "male", race = "asianSouth")$reference,
+               "16% lower for an Asian patient", fixed = TRUE)
+  # getDrugPK() passes the field through (it is in the signature), and race
+  # and pregnancy are independent
+  v1 <- function(r) getDrugPK("sugammadex", 70, 170, 35, "male", race = r)$PK$default$v1
+  expect_equal(v1("asianJapanese"), v1("notEntered") * SUGAMMADEX_VC_ASIAN)
+  expect_equal(v1("white"), v1("notEntered"))
+  preg <- getDrugPK("sugammadex", 70, 165, 30, SEX_FEMALE, race = "asianChinese", pregnant = TRUE)
+  base2 <- getDrugPK("sugammadex", 70, 165, 30, SEX_FEMALE, pregnant = TRUE)
+  expect_equal(preg$PK$default$v1, base2$PK$default$v1 * SUGAMMADEX_VC_ASIAN)
+  expect_equal(preg$PK$default$cl1, base2$PK$default$cl1)  # pregnancy still applied
+})
+
 test_that("the peripheral volume sees creatinine clearance held within Kleijn's 4.3-239 mL/min", {
   # Shafer, 2026-11-24.  A 25-year-old 150 kg man at 0.5 mg/dL: Cockcroft-Gault
   # 115 x 150 / (72 x 0.5) = 479 mL/min, beyond the studied 239.
