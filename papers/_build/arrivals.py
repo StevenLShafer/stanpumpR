@@ -182,6 +182,81 @@ def card_edition(path):
     return ""
 
 
+# A PMID that `to_obtain` names as ALREADY IN HAND is not a want, even though it is a PMID
+# inside `to_obtain`.  Two rows were reported as stale on 2026-11-28 and both were correct:
+#
+#   amantadine  "A full-text POPULATION model of immediate-release amantadine; none is known.
+#                (Aoki 1985, PMID 3967456, was obtained and digested, ... and is NOT one ...)"
+#   levodopa    "The SUPPLEMENTARY APPENDIX of Wach A et al ... PMID 42479139 -- the main text
+#                is archived and read (PMID_42479139), but it prints no parameter values; the
+#                appendix is what this row needs."
+#
+# In each the want is unmet -- no population model of immediate-release amantadine exists, and
+# the appendix is not in the archive -- while the PMID in the text is a paper the row itself
+# says is in hand, or says is NOT the thing wanted.  Reading every PMID as a want then reported
+# both as "every PMID has arrived and the row still says it is waiting", and acting on that
+# report would have cleared two honest records.
+#
+# The test is per MENTION and bounded to its own clause, not per row: a row may name one paper
+# it has and another it wants ("X was obtained and digested; we now want PMID 12345"), and only
+# the first may be dropped.  A clause is delimited by ; . -- or ), so the wording has to sit
+# beside the PMID it speaks of.
+IN_HAND = re.compile(
+    r"was obtained and digested"
+    r"|(?:is|was|are|were)\s+(?:already\s+)?(?:archived\s+and\s+)?read\b"
+    r"|archived\s+and\s+read"
+    r"|already\s+(?:in\s+the\s+archive|digested|carded)"
+    r"|is\s+NOT\s+one"
+    r"|read\s+and\s+(?:are|is)\s+recorded",
+    re.I)
+
+PMID_IN_TEXT = re.compile(r"PMID[:\s_]*(\d{4,9})")
+
+# How far from a PMID the in-hand wording may sit. Every real case is within 50
+# characters; 120 leaves room without reaching across a long clause.
+IN_HAND_CHARS = 120
+
+
+def pmidsWanted(text):
+    """(wants, inHand) for the PMIDs a `to_obtain` names.
+
+    A mention whose own clause says the paper is in hand, or is not what the row wants, is
+    returned as inHand and asks for nothing; everything else is a want.  A PMID named BOTH ways
+    anywhere in the text is a want: over-reporting is the safe direction, and the register's
+    only failure mode is a row nobody sees.
+
+    The test is per MENTION, over the mention's own clause (delimited by `;` or `. `) and within
+    IN_HAND_CHARS of it.  Both bounds matter:
+
+      * The clause, because a row may name a paper it HAS and another it WANTS -- "Smith 2001
+        (PMID 1) was obtained and digested; we still want PMID 2" -- and only the first may be
+        dropped.
+      * The distance, because a clause can be long, and wording far from a PMID may be about a
+        different paper.  Dropping a want is the one failure this must not have.
+
+    Delimiting on parentheses was tried and is wrong: amantadine's row puts "was obtained and
+    digested" INSIDE the parenthesis after its PMID, while "(PMID 1) was obtained and digested"
+    puts it outside, so a closing paren is not a boundary either way.
+
+    A row that wants a paper's SUPPLEMENT needs no rule of its own.  levodopa's wants Wach
+    2026's supplementary appendix and says twice that the main text is read, so both mentions
+    are in hand and the row asks for no PMID -- which is the truth, the appendix having no PMID
+    the archive could match.  A `needSupplement` flag was written for it and removed: the only
+    way to spot such a row is the word "supplementary", and hydroxychloroquine's row wants
+    "Balevic 2022's supplementary table 1" AND "Balevic 2019 in full (PMID 30255310)", so the
+    flag tagged a full-text want as a supplement want.  One heuristic that mis-reads a real row
+    is worse than none."""
+    wants, in_hand = [], []
+    for m in PMID_IN_TEXT.finditer(text):
+        start = max(text.rfind(";", 0, m.start()), text.rfind(". ", 0, m.start()), 0)
+        stop = min([i for i in (text.find(";", m.end()), text.find(". ", m.end()))
+                    if i != -1] + [len(text)])
+        near = text[max(start, m.start() - IN_HAND_CHARS):min(stop, m.end() + IN_HAND_CHARS)]
+        (in_hand if IN_HAND.search(near) else wants).append(m.group(1))
+    wants = list(dict.fromkeys(wants))
+    return wants, [p for p in dict.fromkeys(in_hand) if p not in wants]
+
+
 def wanted():
     """Every (registry, drug, [pmids], reason) a registry row asks for under `to_obtain`.
 
@@ -189,7 +264,8 @@ def wanted():
     only when all three have arrived; see PARTLY SATISFIED above.
 
     Only `to_obtain` is read, deliberately: a PMID in `source` is the paper a row was BUILT
-    from and is not a request, and scanning free prose would report every citation."""
+    from and is not a request, and scanning free prose would report every citation.  And only
+    the PMIDs the row does not already say it has: see IN_HAND above."""
     import csv
     import io
     out = []
@@ -207,7 +283,7 @@ def wanted():
             if not t or t.upper() == "NA":
                 continue
             drug = (r.get("drug") or r.get("stanpumpr_drug") or r.get("model_id") or "").strip()
-            pmids = list(dict.fromkeys(re.findall(r"PMID[:\s]*(\d{4,9})", t)))
+            pmids, _inHand = pmidsWanted(t)
             if pmids:
                 out.append((os.path.basename(name), drug, pmids, t,
                             (r.get("model_id") or "").strip()))
@@ -286,9 +362,14 @@ def uncited(reason, pmids):
     one numbered paper arrives, and clearing it would throw the others away.  Publication
     years are the cheapest proxy for "how many works are cited here": more years than PMIDs
     means READ THE PROSE before touching the row.  A heuristic, and deliberately noisy in the
-    safe direction -- it can only ask for a second look, never clear anything itself."""
+    safe direction -- it can only ask for a second look, never clear anything itself.
+
+    The PMIDs are counted from the TEXT, not from the row's wants, because the question here is
+    how many works the text names: a mention IN_HAND dropped as a want is still a citation, and
+    counting only the wants would fire this warning on every row that says what it already has
+    (`pmids` is kept for callers and is not used)."""
     years = set(re.findall(r"\b(?:19|20)\d\d\b", reason))
-    extra = len(years) - len(pmids)
+    extra = len(years) - len(set(PMID_IN_TEXT.findall(reason)))
     return ("   <-- names %d publication year(s) but only %d PMID(s): READ the `to_obtain` text,"
             " other papers may still be wanted" % (len(years), len(pmids))) if extra > 0 else ""
 
