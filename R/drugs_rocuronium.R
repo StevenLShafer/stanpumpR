@@ -26,9 +26,13 @@
 #     V2 = 6.76  x exp[0.00613 (AGE - 43)]  x (BW/70)           L
 #
 # Q2RAC is 1 for the source's non-Asian category and 0.788 (1 - 0.212) for
-# its Asian category.  stanpumpR has no such covariate, so it is held at 1,
-# the reference.  "No effect of gender on any of the PK parameters was
-# found" (p. 423), so sex enters only through the fat-free mass (below).
+# its Asian category (Table 4; the term's 95% interval on the fraction,
+# -0.060 to -0.340, excludes zero, so it is a retained covariate).  Since
+# 2026-11-29 it is read from the Patient Profile's Race field (R/race.R): any
+# Asian category multiplies Q2 by ROCURONIUM_Q2_ASIAN, every other category
+# (and Not entered, the curve drawn before the field existed) keeps the
+# non-Asian reference of 1.  "No effect of gender on any of the PK parameters
+# was found" (p. 423), so sex enters only through the fat-free mass (below).
 #
 # At the library's reference man (70 kg, 170 cm, 35 years, assumed
 # creatinine, Cockcroft-Gault 113.4 mL/min) this gives CL 0.284 L/min
@@ -146,10 +150,12 @@
 # -----------------------------------------------------------------------------
 
 ROCURONIUM_KLEIJN_MIN_AGE <- 1                 # years; see AGE in the header
+ROCURONIUM_Q2_ASIAN       <- 0.788             # Q2 x (1 - 0.212), Table 4; see RACE
 
 rocuronium <- function(weight, height, age, sex, adjustToFFM = TRUE,
-                       creatinine = NULL)
+                       creatinine = NULL, race = RACE_DEFAULT)
 {
+  race <- checkRace(race)
   # The covariate patient, shared with sugammadex (R/drugs_sugammadex.R):
   # the weight the equations see and the Cockcroft-Gault creatinine clearance
   patient <- kleijn2011Patient(weight, height, age, sex, adjustToFFM, creatinine)
@@ -157,7 +163,7 @@ rocuronium <- function(weight, height, age, sex, adjustToFFM = TRUE,
   A  <- max(age, ROCURONIUM_KLEIJN_MIN_AGE)
   CR <- min(max(patient$CR, KLEIJN_2011_CR_RANGE[1]),
             KLEIJN_2011_CR_RANGE[2])
-  q2Race <- 1                                  # non-Asian, the reference
+  q2Race <- if (raceIsAsian(race)) ROCURONIUM_Q2_ASIAN else 1  # Race field
 
   cl1 <- 0.269 * (1 - 0.00678 * (A - 43)) * (W / 70)^0.75
   v1  <- 4.73 * exp(-0.00143 * (CR - 119)) * (W / 70)
@@ -188,7 +194,9 @@ rocuronium <- function(weight, height, age, sex, adjustToFFM = TRUE,
     "Kleijn HJ et al., Br J Clin Pharmacol 2011;72:415-433 (rocuronium arm ",
     "of the joint rocuronium-sugammadex fit; age on clearance and peripheral ",
     "volume, creatinine clearance from the entered creatinine or an assumed ",
-    "normal one on the central volume; non-Asian; binding to sugammadex not ",
+    "normal one on the central volume; Q2 ", if (raceIsAsian(race))
+      "21.2% lower for an Asian patient (Race field)" else
+      "at the non-Asian reference", "; binding to sugammadex not ",
     "modelled). https://doi.org/10.1111/j.1365-2125.2011.04000.x; ",
     "time to peak effect from Cortinez LI et al., Br J Anaesth ",
     "2007;99:679-685. https://pubmed.ncbi.nlm.nih.gov/17681967/"
