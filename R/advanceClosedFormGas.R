@@ -1375,9 +1375,17 @@ advanceClosedFormGas <- function(
         times <- c(times, t0)
         bodyRow <- c(bodyRow, k)
         for (g in props$gas) record[[g]] <- rbind(record[[g]], state[[g]])
-        # Carbon dioxide's blood and tissue tensions are as read at 37 C,
-        # and the alveoli keep theirs, so its state is carried as it is
-        if (!is.null(co2)) co2Record <- rbind(co2Record, co2)
+        # Carbon dioxide's blood and tissue tensions are as read at 37 C, so
+        # they are carried as they are.  The alveolar tension is in vivo: at
+        # a step in temperature the capillary blood keeps its content, so its
+        # tension at the new temperature, and the alveolar gas in equilibrium
+        # with it, is the old one times the ratio of the temperature factors
+        # (gasCO2TemperatureFactor()); the arterial tension as read at 37 C
+        # is then continuous across the step
+        if (!is.null(co2)) {
+          co2[1] <- co2[[1]] * gasCO2TemperatureFactor(from) / gasCO2TemperatureFactor(body)
+          co2Record <- rbind(co2Record, co2)
+        }
       }
     }
     if (iv == length(changes)) break
@@ -1879,6 +1887,8 @@ gasBodySteps <- function(weight, events, base = getGasBody(weight),
 #' @param metabolism oxygen consumption as a multiple of normal, 0.5 to 2
 #'   (\code{checkMetabolism()}); NULL for normal.  Body temperature acts on it
 #'   too, a Q10 of 2 (\code{gasMetabolicFactor()}).  Not in GasMan's mode.
+#' @param bicarbonate plasma bicarbonate, 20 to 32 mEq/L (24 by default), from
+#'   which the pH that \code{gasCarbonDioxide()} reports is computed
 #' @param respiratoryQuotient carbon dioxide produced per oxygen consumed, 0.7
 #'   to 1.0; NULL for 0.8
 #' @param adjustToFFM FALSE for GasMan's linear scaling whatever is given
@@ -1902,7 +1912,7 @@ simulateGases <- function(doseTable, weight = 70, age = 50, maximum = 60,
                           shunt = NULL, height = NULL, sex = NULL,
                           adjustToFFM = TRUE, volumeConversion = TRUE,
                           ieRatio = NULL, metabolism = NULL,
-                          respiratoryQuotient = NULL)
+                          respiratoryQuotient = NULL, bicarbonate = NULL)
 {
   circuit <- match.arg(circuit)
   if (is.null(doseTable) || nrow(doseTable) == 0) return(NULL)
@@ -1955,6 +1965,14 @@ simulateGases <- function(doseTable, weight = 70, age = 50, maximum = 60,
   body$ieRatio <- checkIERatio(ieRatio)
   if (!is.null(bodySteps))
     bodySteps$body <- lapply(bodySteps$body, function(b) { b$ieRatio <- body$ieRatio; b })
+  # The bicarbonate the pH is computed from (R/gasCarbonDioxide.R), one for
+  # the whole run for now; it changes no gas
+  bicarbonate <- checkBicarbonate(bicarbonate)
+  if (bicarbonate != GAS_BICARBONATE_DEFAULT) {
+    body$bicarbonate <- bicarbonate
+    if (!is.null(bodySteps))
+      bodySteps$body <- lapply(bodySteps$body, function(b) { b$bicarbonate <- bicarbonate; b })
+  }
 
   sim <- advanceClosedFormGas(
     gasDose,

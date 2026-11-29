@@ -1,0 +1,260 @@
+# Carbon dioxide as a state of the gas engine, with the body's stores, and
+# the pH (the sixth piece of the gas engine expansion,
+# docs/gas-engine-expansion.md; R/gasCarbonDioxide.R).  Steven L. Shafer,
+# 2026-11-26: "I want to expand the gas engine to include end-tidal carbon
+# dioxide".
+
+co2Table <- function(flow = 2, vent = 6)
+  data.frame(Drug = c("sevoflurane", "oxygen", "ventilation"), Time = 0,
+             Dose = c(2, flow, vent), stringsAsFactors = FALSE)
+
+co2Run <- function(d = co2Table(), ..., maximum = 240)
+  simulateGases(d, weight = 70, height = 170, age = 35, sex = "male", maximum = maximum, ...)
+
+# The reported carbon dioxide at a time
+co2At <- function(sim, t)
+{
+  cd <- gasCarbonDioxide(sim)
+  cd[max(which(cd$Time <= t)), ]
+}
+
+test_that("the constants are the sources'", {
+  expect_equal(GAS_CO2_BLOOD_SLOPE, 4.5)
+  expect_equal(GAS_CO2_STORES$capacitance,
+               c(brain = 39.6, brainHeart = 8.2, vrgRest = 31.4, muscle = 120.2))
+  expect_equal(GAS_CO2_STORES$production, c(brain = 164, brainHeart = 94, vrgRest = 70, muscle = 40))
+  # Farhi and Rahn's split of the vessel-rich group adds up to the whole
+  expect_equal(8.2 + 31.4, 39.6)
+  expect_equal(94 + 70, 164)
+  expect_equal(GAS_CO2_TEMPERATURE_SLOPE, 0.019)
+  expect_equal(GAS_PH_PK, 6.1)
+  expect_equal(GAS_CO2_SOLUBILITY, 0.0307)
+  expect_equal(GAS_PH_TEMPERATURE_SLOPE, 0.0147)
+  expect_equal(c(GAS_BICARBONATE_MIN, GAS_BICARBONATE_DEFAULT, GAS_BICARBONATE_MAX), c(20, 24, 32))
+  expect_equal(checkBicarbonate(NULL), 24)
+  expect_equal(checkBicarbonate(28), 28)
+  expect_error(checkBicarbonate(19), "Invalid bicarbonate")
+  expect_error(checkBicarbonate(33), "Invalid bicarbonate")
+  expect_error(checkBicarbonate("24"), "Invalid bicarbonate")
+  expect_error(checkBicarbonate(c(24, 24)), "Invalid bicarbonate")
+})
+
+test_that("the temperature factor and the gas capacity", {
+  body <- getGasBody(70)
+  expect_equal(gasCO2TemperatureFactor(body), 1)
+  expect_equal(gasCO2TemperatureFactor(NULL), 1)
+  # The reciprocal of the alveolar ventilation equation's 0.863
+  expect_equal(1 / gasCO2GasCapacity(body), 0.863, tolerance = 1e-3)
+  expect_equal(gasCO2GasCapacity(body), 1000 * 273.15 / (760 * 310.15))
+  body$temperature <- 32
+  expect_equal(gasCO2TemperatureFactor(body), 10^(0.019 * 5))
+  expect_equal(round(gasCO2TemperatureFactor(body), 2), 1.24)
+  expect_equal(gasCO2GasCapacity(body), 1000 * 273.15 / (760 * 305.15))
+})
+
+test_that("the stores scale with the engine's volumes, and share the production", {
+  body <- getGasBody(70)
+  stores <- gasCO2Stores(body, 70)
+  expect_equal(stores$tissue, c("brain", "muscle"))
+  expect_equal(unname(stores$C), c(39.6, 120.2))
+  # 245 mL/min of oxygen at a quotient of 0.8, shared 164:40
+  expect_equal(gasCO2Production(body), 196)
+  expect_equal(sum(stores$M), 196)
+  expect_equal(unname(stores$M), 196 * c(164, 40) / 204)
+  # The lungs' gas and 2.4 L of arterial blood
+  expect_equal(stores$CL, gasCO2GasCapacity(body) * 2.5 + 4.5 * 2.4)
+  # The cardiac output slider splits the vessel-rich group: Farhi and Rahn's
+  # heart and brain, and the rest
+  low <- gasBodyPhysiology(body, 0.5)
+  split <- gasCO2Stores(low, 70)
+  expect_equal(split$tissue, c("brain", "muscle", "vrgRest"))
+  expect_equal(unname(split$C), c(8.2, 120.2, 31.4))
+  expect_equal(unname(split$M), 196 * c(94, 40, 70) / 204)
+  # A larger patient holds more, by body composition
+  big <- getGasBody(100, height = 180, age = 35, sex = "male")
+  bigger <- gasCO2Stores(big, 100)
+  expect_equal(unname(bigger$C), c(39.6 * big$V_brain / 6, 120.2 * big$V_muscle / 33))
+  expect_gt(bigger$C[["muscle"]], 120.2)
+  # The metabolism and the respiratory quotient set the production
+  body$metabolism <- 1.5
+  body$respiratoryQuotient <- 1
+  expect_equal(gasCO2Production(body), 1.5 * 245)
+})
+
+test_that("the system conserves carbon dioxide, and its steady state is the alveolar ventilation equation", {
+  set.seed(1)
+  for (case in list(list(s = 0.1, cardiac = 1, T = 37, VA = 4.2),
+                    list(s = 0.5, cardiac = 1, T = 37, VA = 6),
+                    list(s = 0.1, cardiac = 0.5, T = 32, VA = 3),
+                    list(s = 0, cardiac = 2, T = 28, VA = 8))) {
+    body <- gasBodyPhysiology(getGasBody(70), case$cardiac)
+    body$shunt <- case$s
+    if (case$T != 37) body$temperature <- case$T
+    Qco <- body$Q_cardiac
+    sys <- gasCO2System(body, case$VA, Qco, 70)
+    stores <- gasCO2Stores(body, 70)
+    # What the body holds changes by production less excretion, whatever the
+    # state
+    y <- stats::runif(length(sys$b), 20, 80)
+    held <- sum(c(stores$CL, stores$C) * as.vector(sys$A %*% y + sys$b))
+    expect_equal(held, sum(stores$M) - gasCO2Excretion(y[1], body, case$VA), tolerance = 1e-10)
+    # Steady: excretion is production, PACO2 = VCO2 / (gamma VA), whatever
+    # the shunt
+    steady <- solve(sys$A, -sys$b)
+    expect_equal(steady[1], gasCO2Production(body) / (gasCO2GasCapacity(body) * case$VA))
+    # The mixed venous to arterial difference carries the production
+    expect_equal(4.5 * Qco * (sum(sys$venous * steady) - sum(sys$arterial * steady)),
+                 gasCO2Production(body))
+  }
+  # Fenn, Rahn and Otis 1946, equation 17: V'a = 0.864 Yo / pC, and equation
+  # 2, 272 / pCO2 for their 315 mL/min
+  body <- getGasBody(70)
+  body$shunt <- 0
+  sys <- gasCO2System(body, 5, body$Q_cardiac, 70)
+  alveolar <- solve(sys$A, -sys$b)[1]
+  expect_equal(5, 0.864 * gasCO2Production(body) / alveolar, tolerance = 2e-3)
+  expect_equal(0.864 * 315, 272, tolerance = 1e-3)
+})
+
+test_that("a run starts normocapnic, with every store in step", {
+  body <- getGasBody(70)
+  body$shunt <- 0.1
+  start <- gasCO2Start(body, 5, 70)
+  sys <- gasCO2System(body, 4.2, 5, 70)
+  expect_equal(names(start), c("alveolar", "brain", "muscle"))
+  expect_equal(sum(sys$arterial * start), GAS_CO2_ARTERIAL_START)
+  # The tissues are steady for that arterial tension
+  expect_equal(as.vector(sys$A %*% start + sys$b)[-1], c(0, 0), tolerance = 1e-12)
+  # Cold: the arterial is 40 as read at 37 C, the alveolar lower in vivo
+  body$temperature <- 32
+  cold <- gasCO2Start(body, 5, 70)
+  expect_equal(sum(gasCO2System(body, 4.2, 5, 70)$arterial * cold), 40)
+  expect_lt(cold[["alveolar"]], start[["alveolar"]])
+})
+
+test_that("the engine carries the state, and it settles at the alveolar ventilation equation", {
+  sim <- co2Run(maximum = 1440)
+  expect_equal(nrow(sim$carbonDioxide), length(sim$timeLine))
+  expect_equal(colnames(sim$carbonDioxide), c("alveolar", "brain", "muscle"))
+  cd <- gasCarbonDioxide(sim)
+  expect_equal(names(cd), c("Time", "PACO2", "PETCO2", "PaCO2", "PaCO2inVivo", "PvCO2",
+                            "pH", "pHinVivo"))
+  expect_equal(cd$PaCO2[1], 40)
+  # The delivered alveolar ventilation: 70% of 6 L/min set plus a third of
+  # the fresh gas in the lungs' litres
+  body <- sim$body
+  VA <- (1 - GAS_DEAD_SPACE_FRACTION) * (6 + 2 * gasFreshGasExpansion(body) / 3)
+  last <- cd[nrow(cd), ]
+  expect_equal(last$PACO2, gasCO2Production(body) / (gasCO2GasCapacity(body) * VA),
+               tolerance = 1e-4)
+  # It gets there slowly: the muscle group's time constant is half an hour
+  expect_gt(co2At(sim, 30)$PaCO2, last$PaCO2 + 0.5)
+  expect_true(all(diff(cd$PaCO2) <= 1e-9))
+  # 70 kg, 2 L/min of fresh gas, 6 L/min set (2026-11-29)
+  expect_equal_rounded(c(co2At(sim, 5)$PaCO2, co2At(sim, 60)$PaCO2, last$PaCO2),
+                       c(38.85, 37.36, 36.70), 4)
+  # The end-tidal is the alveolar less the alveolar dead space, and the
+  # arterial is above it by about Nunn and Hill's 4.6 mmHg
+  expect_equal(cd$PETCO2, 0.9 * cd$PACO2)
+  expect_gt(cd$PaCO2[1] - cd$PETCO2[1], 4)
+  expect_lt(cd$PaCO2[1] - cd$PETCO2[1], 5.5)
+  # At 37 C the two conventions agree
+  expect_equal(cd$PaCO2inVivo, cd$PaCO2)
+  expect_equal(cd$pHinVivo, cd$pH)
+})
+
+test_that("hypoventilation fills the stores over hours, and apnoea raises the tension at once", {
+  d <- rbind(co2Table(), data.frame(Drug = "ventilation", Time = 60, Dose = 3))
+  sim <- co2Run(d, maximum = 180)
+  before <- co2At(sim, 59.9)$PaCO2
+  expect_gt(co2At(sim, 65)$PaCO2, before + 5)
+  expect_gt(co2At(sim, 90)$PaCO2, co2At(sim, 65)$PaCO2 + 5)
+  expect_gt(co2At(sim, 180)$PaCO2, co2At(sim, 90)$PaCO2 + 5)
+  expect_equal_rounded(c(co2At(sim, 65)$PaCO2, co2At(sim, 90)$PaCO2, co2At(sim, 180)$PaCO2),
+                       c(44.1, 52.1, 61.0), 3)
+  # and the pH falls with it
+  expect_lt(co2At(sim, 180)$pH, co2At(sim, 59.9)$pH - 0.15)
+  # Apnoea: the alveolar tension rises toward the mixed venous within a
+  # minute, and then both rise together as the body makes what it cannot
+  # excrete
+  apnoea <- rbind(co2Table(flow = 6), data.frame(Drug = "ventilation", Time = 30, Dose = 0))
+  held <- co2Run(apnoea, maximum = 40)
+  a <- co2At(held, 29.9)
+  b <- co2At(held, 31)
+  c5 <- co2At(held, 35)
+  expect_gt(b$PACO2, a$PACO2 + 5)
+  expect_lt(b$PvCO2 - b$PaCO2, 0.5 * (a$PvCO2 - a$PaCO2))
+  rate <- (c5$PaCO2 - b$PaCO2) / 4
+  expect_gt(rate, 1)
+  expect_lt(rate, 6)
+})
+
+test_that("what the other gases see is the excretion, more than the production while the stores empty", {
+  sim <- co2Run(co2Table(flow = 6, vent = 10), maximum = 30)
+  body <- sim$body
+  VA <- (1 - GAS_DEAD_SPACE_FRACTION) * (10 + 6 * gasFreshGasExpansion(body) / 3)
+  first <- gasCO2Excretion(sim$carbonDioxide[2, 1], body, VA)
+  expect_gt(first, 1.5 * gasCO2Production(body))
+  # and it falls toward the production
+  n <- nrow(sim$carbonDioxide)
+  expect_lt(gasCO2Excretion(sim$carbonDioxide[n, 1], body, VA), first)
+})
+
+test_that("cooling: the arterial as read at 37 C and in vivo, and the pH", {
+  sim <- co2Run(temperature = 32)
+  cd <- gasCarbonDioxide(sim)
+  k <- 10^(0.019 * 5)
+  expect_equal(cd$PaCO2inVivo, cd$PaCO2 / k)
+  expect_equal(cd$pHinVivo - cd$pH, rep(0.0147 * 5, nrow(cd)))
+  # Less is made in the cold (a Q10 of 2.0), so at the same ventilation the
+  # tension is lower
+  warm <- gasCarbonDioxide(co2Run())
+  expect_lt(cd$PaCO2[nrow(cd)], warm$PaCO2[nrow(warm)])
+  expect_equal_rounded(c(cd$PaCO2[nrow(cd)], cd$PaCO2inVivo[nrow(cd)], cd$pH[nrow(cd)]),
+                       c(31.89, 25.63, 7.489), 4)
+  # A step in temperature: the arterial tension as read at 37 C is continuous
+  # across it, the alveolar tension in vivo steps down
+  events <- physiologyEventsFrom(eventTableRows(
+    Time = 30, Event = "Physiology", Settings = physiologyEventEncode(c(temperature = 32))))
+  stepped <- co2Run(physiologyEvents = events, maximum = 60)
+  expect_equal(nrow(stepped$carbonDioxide), length(stepped$timeLine))
+  cs <- gasCarbonDioxide(stepped)
+  at <- which(cs$Time == 30)
+  expect_length(at, 2)
+  expect_equal(cs$PaCO2[at[2]], cs$PaCO2[at[1]], tolerance = 1e-10)
+  expect_equal(cs$PACO2[at[2]], cs$PACO2[at[1]] / k, tolerance = 1e-10)
+})
+
+test_that("the pH is Henderson-Hasselbalch's, from the bicarbonate set", {
+  expect_equal(gasPH(40), 6.1 + log10(24 / (0.0307 * 40)))
+  expect_equal(round(gasPH(40), 2), 7.39)
+  expect_equal(round(gasPH(40, 20), 2), 7.31)
+  expect_equal(round(gasPH(40, 32), 2), 7.52)
+  # The bicarbonate moves the pH and no gas
+  usual <- co2Run(maximum = 30)
+  more <- co2Run(maximum = 30, bicarbonate = 32)
+  expect_identical(more$state, usual$state)
+  expect_identical(more$carbonDioxide, usual$carbonDioxide)
+  expect_equal(more$body$bicarbonate, 32)
+  expect_null(usual$body$bicarbonate)
+  expect_equal(gasCarbonDioxide(more)$pH - gasCarbonDioxide(usual)$pH,
+               rep(log10(32 / 24), length(usual$timeLine)))
+  expect_error(co2Run(bicarbonate = 40), "Invalid bicarbonate")
+  # With physiology events every body carries it
+  events <- physiologyEventsFrom(eventTableRows(
+    Time = 10, Event = "Physiology", Settings = physiologyEventEncode(c(cardiac = 0.5))))
+  stepped <- co2Run(physiologyEvents = events, maximum = 20, bicarbonate = 32)
+  expect_true(all(vapply(stepped$bodySteps$body, function(b) b$bicarbonate == 32, logical(1))))
+  expect_equal(gasCarbonDioxide(stepped)$pH[1], gasPH(40, 32))
+})
+
+test_that("GasMan's mode keeps the steady value", {
+  expect_true(gasCO2IsState(getGasBody(70)))
+  asStated <- getGasBody(70)
+  asStated$volumesAsStated <- TRUE
+  expect_false(gasCO2IsState(asStated))
+  expect_false(gasCO2IsState(NULL))
+  expect_null(co2Run(maximum = 5, volumeConversion = FALSE)$carbonDioxide)
+  expect_null(simulateGases(co2Table(), maximum = 5, circuit = "semi-closed")$carbonDioxide)
+  expect_null(gasCarbonDioxide(co2Run(maximum = 5, volumeConversion = FALSE)))
+})

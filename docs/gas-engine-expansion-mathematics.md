@@ -54,7 +54,7 @@ At 70 kg the default ventilation is 5.71 L/min. With 2 L/min of fresh gas the de
 
     PH2O(T) = (47 / 47.103) × 6.1121 exp((18.678 - T / 234.5) (T / (257.14 + T))) × 0.750062   mmHg
 
-Buck's 1981 equation, scaled by 0.9978 so that 37 °C gives exactly 47 (28.3 at 28 °C, 35.6 at 32 °C, 49.6 at 38 °C). The paper is not yet read (`papers/pending-work.csv`); the constants above are from memory and must be confirmed on it.
+Buck's 1981 equation, scaled by 0.9978 so that 37 °C gives exactly 47 (28.3 at 28 °C, 35.6 at 32 °C, 49.6 at 38 °C). Read on the page images of the PDF Dr Shafer supplied on 2026-11-28 and built in piece 5: equation 3a with Table 2's curve e_w2, 6.1121 exp(17.368 T/(238.88 + T)) mb (`waterVapourPressure()`, `R/altitude.R`).
 
 The unit of tension stays 7.13 mmHg at every temperature. The vapour pressure enters only where the physics has it, the humidification of the inspired gas:
 
@@ -224,4 +224,10 @@ The starting state is the steady state of the settings at time 0 with the patien
 7. Dash's pH term: settled on the sources, the red cell's pH (section 8.2).
 8. Oxygen capacity stays 1.34 mL/g with Dash's saturation and Dash's dissolved coefficient. Recommended: yes.
 
-Still to read before coding: Buck 1981 (or another vapour-pressure source); Fenn, Rahn and Otis's equations 2 and 17. Dash and Bassingthwaighte 2010 was read in the PubMed Central text only, which lacks its appendices and Table 1; its PDF is not in hand.
+**Read on the page images of the archive's PDFs, 2026-11-29, before piece 6 was coded:**
+
+- Fenn, Rahn and Otis 1946, equations 2 and 17 (printed pages 638 and 645): `V'a = 0.864 Yo / pC`, with `V'a` the alveolar ventilation in L/min BTPS and `Yo` the CO₂ output in mL/min STPD; equation 2 is the same for their 315 mL/min, `272 / pCO2`. The engine's `gamma(37)` is 1/0.863; the test holds its steady state to their equation within 0.2%.
+- Dash and Bassingthwaighte 2010, Table 1 and Appendices A and B (printed pages 1689, 1698 and 1699). The solubility of CO₂ is `[3.07 − 0.057 (T − 37) + 0.002 (T − 37)²] × 10⁻⁵ / W_pl` M/mmHg (equation 10b); Table 1's 3.27 × 10⁻⁵ is that per litre of plasma WATER (W_pl = 0.94), so per litre of plasma it is 3.07 × 10⁻⁵, the 0.0307 mmol/L/mmHg of section 7. Equation A.4, Kelman's fit, gives `pK1 = 6.09 − 0.0434 (pH − 7.4) + 0.0014 (T − 37)(pH − 7.4)`: 6.09 at pH 7.4, where section 7 has Dash 2016's 6.1.
+- Kelman and Nunn 1966, page 1486: the PCO₂ ratio is `10^(f (T1 − T2))`, f calculated 0.0185 at pH 7.40 and 34 to 40 °C and measured 0.019 in human blood over 18 to 36.5 °C; they used 0.019. Ashwood, Kost and Kenny 1983, equations 21 and 22 (page 1884): `pH = pHm − 0.0147 (37 − tm)`, `log PCO2 = log PCO2m + 0.019 (37 − tm)`. Rosenthal 1948, Table I and equation 1 (page 28): −0.0147 pH per °C in whole blood, between 38 °C and room temperature.
+
+**pK is 6.1** (Dr Shafer, 2026-11-29: "Use 6.1 for pK"), the conventional value, with 6.09 noted.
