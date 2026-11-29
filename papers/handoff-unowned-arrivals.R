@@ -203,10 +203,28 @@ for (s in suggestions) {
   if (length(s$text) > 1) cat(paste0("     ", s$text[-1], "\n"), sep = "")
 }
 
-done_here <- setdiff(unlist(lapply(suggestions, `[[`, "pmids")), work$pmid)
-if (length(done_here))
-  cat("\nAlready settled since this brief was written, so not suggested:",
-      paste(done_here, collapse = ", "), "\n")
+# A suggested PMID can be absent from the work list for THREE different reasons,
+# and saying "already settled" for all of them is a lie in two of the three
+# (CodeRabbit, PR #1045): the row may be finished, or the ARTICLE may not be in
+# the archive although a supplement is, or a live session may now own it.  Say
+# which, because "settled" and "the PDF is missing" call for opposite actions.
+absent <- setdiff(unlist(lapply(suggestions, `[[`, "pmids")), work$pmid)
+if (length(absent)) {
+  cat("\nSuggested above but NOT in your work list:\n")
+  for (p in absent) {
+    row <- rows[rows$pmid == p, , drop = FALSE]
+    why <- if (!nrow(row))
+      "no longer a row of the register"
+    else if (any(grepl("^done(\\s+https?://\\S+)?$", trimws(tolower(row$status)))))
+      "finished -- nothing to do"
+    else if (!p %in% held)
+      paste("the ARTICLE is not in the archive (a supplement may be);",
+            "hand it back to Paper management rather than starting it")
+    else
+      "excluded here because a live session owns that area"
+    cat(sprintf("  PMID %-9s %s\n", p, why))
+  }
+}
 if (!nrow(work))
   cat("\nNothing outstanding. Tell Paper management [4778e7] the list is clear.\n")
 
