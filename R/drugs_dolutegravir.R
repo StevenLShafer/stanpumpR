@@ -120,10 +120,27 @@
 #
 # PREGNANCY
 # =========
-# Recorded, not applied (data-raw/pregnancyRegistry.R): two paired studies
-# of total dolutegravir disagree on the size of the fall in late pregnancy,
-# and unbound concentrations in the third trimester were like those
-# postpartum.
+# Applied with the Pregnant flag (third trimester): CL/F x 1.40, V/F, ka and
+# the lag unchanged (DOLUTEGRAVIR_PREGNANCY_CL_FACTOR; Steven L. Shafer,
+# 2026-11-29).  Mulligan 2018 (IMPAACT P1026s, AIDS 32:729-737, PMID
+# 29369162, read in full from PubMed Central PMC5854536), Table 2: 22 women,
+# 50 mg once daily, paired third trimester over postpartum, geometric mean
+# ratio of CL/F 1.40 (90% CI 1.24-1.59), of AUC(0-24) 0.71 (0.63-0.81).  No
+# V/F was reported, so the volume is left as it is.
+#
+# The comparator is postpartum, a median 10 weeks after delivery, when the
+# authors found exposures higher than non-pregnant adults' (median AUC 65.0
+# against the label's 53.6 mcg.h/mL).  The registry first held the factor
+# back on that ground, arguing that it would draw a pregnant woman about 30%
+# below what Mulligan measured in pregnancy.  Run in this model, it does
+# not: for Mulligan's median third-trimester woman (84.9 kg, 32 years; height
+# not printed, 163 cm taken) the model gives an AUC(0-24) of 73.9 mcg.h/mL
+# with the switch on and 64.4 with it off, and with the factor 52.8 and 46.0,
+# 7% above and 6.5% below her measured median 49.2.  The registry's earlier
+# argument compared the label's pooled adult values, not this model at her
+# women's size and sex (found by CodeRabbit on #997).  Unbound dolutegravir
+# was not lower in the third trimester (Momper 2023), so part of the fall in
+# the total concentration plotted is a fall in binding.
 #
 # NOT MODELLED
 # ============
@@ -145,6 +162,7 @@ DOLUTEGRAVIR_V_WT_EXP  <- 0.768
 DOLUTEGRAVIR_AGE_REF   <- 40      # years
 DOLUTEGRAVIR_CL_AGE_EXP <- 0.193
 DOLUTEGRAVIR_F_FEMALE  <- 1.21    # women's bioavailability over men's
+DOLUTEGRAVIR_PREGNANCY_CL_FACTOR <- 1.40   # Mulligan 2018, CL/F 3T/PP (see PREGNANCY)
 # Recorded, not applied (see the header)
 DOLUTEGRAVIR_CL_SMOKER    <- 1.16
 DOLUTEGRAVIR_CL_ING111521 <- 1.35
@@ -159,9 +177,12 @@ DOLUTEGRAVIR_F_10MG       <- 1.24
 #' plasma dolutegravir.  See the header of \code{R/drugs_dolutegravir.R}.
 #'
 #' @inheritParams cefazolin
+#' @param pregnant when \code{TRUE}, apply the third trimester's change:
+#'   CL/F x 1.40 (see the file's header)
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @export
-dolutegravir <- function(weight, height, age, sex, adjustToFFM = TRUE)
+dolutegravir <- function(weight, height, age, sex, adjustToFFM = TRUE,
+                         pregnant = FALSE)
 {
   size <- pkSizeFactors(weight, height, age, sex, adjustToFFM)
   w <- if (isTRUE(adjustToFFM)) size$pkWeight else weight
@@ -169,12 +190,13 @@ dolutegravir <- function(weight, height, age, sex, adjustToFFM = TRUE)
   # Apparent parameters: a bioavailability 1.21 times the reference's divides
   # both CL/F and V/F
   f <- if (sex == "female") DOLUTEGRAVIR_F_FEMALE else 1
+  clPregnancy <- if (isTRUE(pregnant)) DOLUTEGRAVIR_PREGNANCY_CL_FACTOR else 1
 
   default <- list(
     v1  = DOLUTEGRAVIR_V * (w / DOLUTEGRAVIR_WT_REF)^DOLUTEGRAVIR_V_WT_EXP / f,
     v2  = 1,
     v3  = 1,
-    cl1 = DOLUTEGRAVIR_CL * (w / DOLUTEGRAVIR_WT_REF)^DOLUTEGRAVIR_CL_WT_EXP * ageTerm / f / 60,
+    cl1 = DOLUTEGRAVIR_CL * (w / DOLUTEGRAVIR_WT_REF)^DOLUTEGRAVIR_CL_WT_EXP * ageTerm / f * clPregnancy / 60,
     cl2 = 0,
     cl3 = 0,
     ka_PO = DOLUTEGRAVIR_KA / 60,
@@ -184,14 +206,7 @@ dolutegravir <- function(weight, height, age, sex, adjustToFFM = TRUE)
   events <- c(PK_EVENT_DEFAULT)
   PK <- sapply(events, function(x) list(get0(x)))
 
-  list(
-    PK = PK,
-    tPeak = 0,
-    MEAC = 0,
-    typical = 0,
-    upperTypical = 0,
-    lowerTypical = 0,
-    reference = paste0(
+  reference <- paste0(
       "Zhang J, Hayes S, Sadler BM, Minto I, Brandt J, Piscitelli S, Min S, Song IH, ",
       "Br J Clin Pharmacol 2015;80:502-514, Table 3 (563 previously untreated adults ",
       "with HIV-1): one compartment, CL/F 0.901 L/h x (WT/70)^0.438 x (age/40)^0.193 ",
@@ -199,5 +214,20 @@ dolutegravir <- function(weight, height, age, sex, adjustToFFM = TRUE)
       "0.263 h; women's bioavailability x 1.21 (CL/F and V/F divided by it); a ",
       "non-smoker (smokers' CL/F x 1.16 not applied) with a bilirubin of 9 umol/L; ",
       "doses in mg of dolutegravir as labelled. https://doi.org/10.1111/bcp.12639")
+  if (isTRUE(pregnant)) {
+    reference <- paste0(reference, "; ", pregnancyReference(
+      paste0("CL/F x ", DOLUTEGRAVIR_PREGNANCY_CL_FACTOR),
+      paste0("Mulligan N et al., AIDS 2018;32:729-737, third trimester over ",
+             "postpartum. https://doi.org/10.1097/QAD.0000000000001755")))
+  }
+
+  list(
+    PK = PK,
+    tPeak = 0,
+    MEAC = 0,
+    typical = 0,
+    upperTypical = 0,
+    lowerTypical = 0,
+    reference = reference
   )
 }
