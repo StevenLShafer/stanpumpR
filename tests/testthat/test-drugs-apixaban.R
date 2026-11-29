@@ -93,3 +93,22 @@ test_that("scales to fat-free mass for a 120 kg man", {
                        list(v1 = 35.520086, v2 = 35.232481,
                             cl1 = 0.075334605, cl2 = 0.038865718))
 })
+
+test_that("an Asian patient's CL/F is 11.9% lower, every other category the reference", {
+  # Cirincione Table 3 final model: CL/F x (1 - 0.119) for the Asian category,
+  # read from the Race field since 2026-11-29; one Asian category covers all four.
+  expect_equal(APIXABAN_ASIAN_CL, 1 - 0.119)
+  ref <- apixaban(70, 170, 55, "male")$PK$default
+  for (r in c("asianChinese", "asianJapanese", "asianSouth", "asianOther")) {
+    d <- apixaban(70, 170, 55, "male", race = r)$PK$default
+    expect_equal(d$cl1, ref$cl1 * APIXABAN_ASIAN_CL, info = r)
+    expect_equal(d[c("v1", "v2", "cl2")], ref[c("v1", "v2", "cl2")], info = r)  # only CL/F
+  }
+  for (r in c("notEntered", "white", "black", "other"))
+    expect_equal(apixaban(70, 170, 55, "male", race = r)$PK$default$cl1, ref$cl1, info = r)
+  expect_match(apixaban(70, 170, 55, "male", race = "asianSouth")$reference,
+               "CL/F 11.9% lower for an Asian patient", fixed = TRUE)
+  cl <- function(r) getDrugPK("apixaban", 70, 170, 55, "male", race = r)$PK$default$cl1
+  expect_equal(cl("asianJapanese"), cl("notEntered") * APIXABAN_ASIAN_CL)
+  expect_equal(cl("white"), cl("notEntered"))
+})

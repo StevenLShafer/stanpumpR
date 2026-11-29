@@ -174,6 +174,8 @@ plasmaOnly <- c(
     # emicizumab (Retout 2020, 2026-11-25): plasma only, subcutaneous
     "emicizumab",
     "tenecteplase",
+    # alteplase (Tanswell 1992, 2026-11-29): plasma only, thrombolytic
+    "alteplase",
     # irbesartan (Karatza 2020, 2026-11-20): plasma only, provisional
     "irbesartan",
     # modafinil (FDA review of NDA 20-717, 2026-11-19): plasma only, R + S parallel systems

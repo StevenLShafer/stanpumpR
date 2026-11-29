@@ -1,0 +1,231 @@
+# =============================================================================
+# HANDOFF BRIEF -- "Pending-work arrivals: the 14 unowned papers"
+#
+# Written 2026-11-28 by the Paper management session for the session that takes
+# this on.  Run it: it prints your work list from papers/pending-work.csv rather
+# than repeating it, so it cannot go stale the way a copied list would.
+#
+#   Rscript papers/handoff-unowned-arrivals.R
+#
+# -----------------------------------------------------------------------------
+# WHAT THIS IS
+#
+# papers/pending-work.csv is the register of work parked for want of a paper
+# (AGENTS.md, "Work that is waiting on a paper is written down BEFORE the pull
+# request closes").  The archive pipeline ran on 2026-11-28 and closed the loop
+# on a batch of them: the paper arrived, so the work can be done.  Of those, 29
+# are the gas engine, 8 the surgical biologics and 1 an antimicrobial -- and
+# live sessions already own all three areas.  The 14 below are the remainder,
+# owned by nobody.  They are yours.
+#
+# Each row names its own paper, what reading it would settle, and the files to
+# change.  Most are small: confirm numbers on the PDF, write a digest card,
+# anchor a model at its source's cohort.  None is a new drug from scratch.
+#
+# -----------------------------------------------------------------------------
+# THE FIRST THING TO DO IS SAY HELLO
+#
+# Message the Paper management session before you start:
+#
+#   SendMessage(to = "Paper management [4778e7]",
+#               message = "<your session name> is up. Taking the 14 unowned
+#                          arrivals. Starting with PMID 41152149 (lumefantrine).")
+#
+# That session owns the paper archive -- every PDF, the _build pipeline and the
+# FDA monographs -- and it is the ONLY session that may touch them, because
+# Google Drive does not merge concurrent edits.  So:
+#
+#   * You read the archive (C:/dev/stanpumpRPapers) freely.
+#   * You NEVER create, move, edit or delete anything in it.
+#   * If a paper you need is missing, or a digest card needs writing or fixing,
+#     ask Paper management rather than doing it.  Writing cards is its job.
+#   * Tell it when you finish a row, so it can clear the register and stop
+#     arrivals.py reporting the row as still waiting.
+#
+# -----------------------------------------------------------------------------
+# FIVE THINGS THAT WILL COST YOU AN HOUR IF NOBODY TELLS YOU
+#
+# 1. STEP ZERO IS NOT OPTIONAL (AGENTS.md, "Look before you start").  Before
+#    editing anything for a drug, search MERGED master commits and EVERY open
+#    pull request by DIFF CONTENT, never by path or title:
+#
+#      git fetch origin master -q || { echo "FETCH FAILED"; exit 1; }
+#      git log --oneline -i -G "<drug>" origin/master -15
+#      prs=$(gh pr list --state open --limit 200 --json number --jq '.[].number') \
+#        || { echo "PREFLIGHT FAILED: could not list open PRs"; exit 1; }
+#      for n in $prs; do
+#        d=$(gh pr diff "$n") || { echo "PR $n: COULD NOT READ -- treat as unknown"; continue; }
+#        printf '%s' "$d" | grep -qi "<drug>" && echo "PR $n touches it"
+#      done
+#
+#    Three details, each of which has cost somebody an afternoon:
+#      * Use -G, not the -S pickaxe.  -S reports only commits that change the
+#        NUMBER of occurrences, so a commit editing an existing row leaves no
+#        trace.  On this repository -G 'ephedrine' finds 12 commits to -S's 7.
+#      * --limit 200.  `gh pr list` returns at most 30 by default, silently.
+#      * Capture the diff, then search the captured text, and say so when the
+#        capture FAILS.  `gh pr diff | grep -q` cannot tell a diff that does not
+#        mention the drug from a command that errored and printed nothing
+#        (CodeRabbit and Devin Review, PR #1045).  A check that passes silently
+#        when it could not run is worse than no check.
+#
+# 2. Rscript is NOT on PATH and NOT under "C:/Program Files/R":
+#      "C:/Program Files (x86)/R/R-4.6.1/bin/Rscript.exe"
+#
+# 3. DO NOT pass --vanilla when you need packages.  It skips .Rprofile, so renv
+#    never activates and devtools/testthat are invisible.  (It is fine for a
+#    plain data-raw generator that uses base R only.)
+#
+# 4. NEVER edit inst/extdata/*Registry.csv.  Edit data-raw/<name>.R and
+#    regenerate.  Then verify by PARSING both CSVs and diffing rows, not by
+#    reading the raw diff: R writes NA as the literal string "NA", so a cleared
+#    field looks empty in one view and "NA" in another, and a merge conflict in
+#    a generated CSV is resolved by regenerating, never by hand-merging.
+#
+# 5. A to_obtain field is a WANT-LIST, not a notes field.  Clearing it says the
+#    paper is no longer wanted.  Do not clear one because arrivals.py flagged
+#    the row: read the text first.  On 2026-11-28 three rows were reported as
+#    stale and two were correct -- amantadine's want is "a population model of
+#    immediate-release amantadine; none is known" (the PMID in its text is a
+#    paper it says is NOT one), and levodopa's want is a SUPPLEMENTARY APPENDIX
+#    that is not in the archive although the main text is.  arrivals.py matches
+#    any PMID mentioned anywhere in the field, so it over-reports.
+#
+# -----------------------------------------------------------------------------
+# WHEN A ROW IS DONE
+#
+# Set its status to EXACTLY "done <pull request URL>", or the bare word "done".
+# Nothing else is read as finished: _build/arrivals.py matches the FORMAT
+# /^done(\s+https?:\/\/\S+)?$/, deliberately, so that a live row worded "done
+# after the paper arrives" cannot hide.  A status such as "done (#1032): built
+# as ..." or "done: in the archive with a card" therefore keeps being reported
+# as outstanding -- 15 rows were in that state on 2026-11-28, eleven of them
+# written that morning by Paper management itself.  Put the explanation in
+# what_the_paper_would_let_us_do, never in the status.  Then tell Paper
+# management, which clears the register.
+#
+# And if a row turns out to need a paper that is NOT in the archive, leave the
+# row alone, say so, and hand it back: that is the register working.
+# =============================================================================
+
+archive <- "C:/dev/stanpumpRPapers"
+register <- "papers/pending-work.csv"
+
+stopifnot(file.exists(register))
+if (!dir.exists(archive))
+  stop("The paper archive is not mounted at ", archive,
+       " -- ask Paper management before assuming a paper is missing.")
+
+rows <- utils::read.csv(register, stringsAsFactors = FALSE, colClasses = "character")
+
+# IN THE ARCHIVE?  The article is PMID_<n>.pdf, or PMID_<n>_aam.pdf for an
+# accepted manuscript.  Any other suffix is a SUPPLEMENT (_mmc1, _sup1, _ESM1,
+# _SDC1, _erratum), and the supplement filer writes one even when the article
+# itself has not arrived -- so a prefix match on "PMID_<n>" would call the paper
+# present when only its supplement is here and send you to read a PDF that is
+# not there (Devin Review, PR #1045).  This is the rule _build/arrivals.py uses,
+# which distinguishes the suffixes for the same reason.
+pdfs <- grep("^PMID_\\d+(_[A-Za-z0-9]+)?\\.pdf$", list.files(archive),
+             value = TRUE, ignore.case = TRUE)
+article <- grepl("^PMID_\\d+(_aam)?\\.pdf$", pdfs, ignore.case = TRUE)
+held <- unique(sub("^PMID_(\\d+).*$", "\\1", pdfs[article]))
+
+# A FINISHED ROW, matched as a FORMAT and never as a prefix.  Do not "simplify"
+# this to startsWith("done"): _build/arrivals.py tried exactly that, and
+# CodeRabbit's finding on PR #965 removed it, because it hides a LIVE row worded
+# "done after the paper arrives" -- the very fault the matcher exists to prevent.
+# This brief's first draft reintroduced the prefix rule and Devin Review caught
+# it (PR #1045).  The register's only failure mode is a row nobody sees, so an
+# unfamiliar status must be REPORTED, not dropped.  Keep this identical to
+# arrivals.py's DONE_STATUS; if you need a new settled wording, change the data
+# to the canonical form rather than loosening this.
+# This is arrivals.py's DONE_STATUS character for character.  Two rows are
+# worded "dropped: <reason>", which it reads as live; both have no PMID, so they
+# never reach this list, and over-reporting is the safe direction anyway.
+settled <- grepl("^done(\\s+https?://\\S+)?$", trimws(tolower(rows$status)))
+
+# The three areas a live session already owns, as of 2026-11-28.
+gas <- grepl(paste0("gas-engine|advanceClosedFormGas|altitude\\.R|arterialOxygen|",
+                    "gasRecovery|GAS_|endobronchial|gasProperties|inhaled-agents|",
+                    "gas-differences"),
+             paste(rows$where, substr(rows$what_the_paper_would_let_us_do, 1, 300)),
+             ignore.case = TRUE)
+biologics <- rows$drug %in% c("factorIX", "vonicogAlfa; humateP", "vilobelimab",
+                              "anakinra", "tocilizumab", "emicizumab",
+                              "antithrombin", "idarucizumab", "desmopressin",
+                              "fibrinogen")
+antimicrobial <- rows$drug %in% c("amikacin", "teicoplanin",
+                                  "vancomycinKidneyTransplant", "ganciclovir",
+                                  "artemether")
+
+mine <- rows$pmid %in% held & !settled & !gas & !biologics & !antimicrobial
+
+cat("\nYOUR WORK LIST --", sum(mine), "papers, all of them already in the archive\n\n")
+work <- rows[mine, c("pmid", "drug", "where", "raised_in")]
+work <- work[order(work$drug), ]
+for (i in seq_len(nrow(work))) {
+  cat(sprintf("  PMID %-9s %-16s %s\n", work$pmid[i], work$drug[i],
+              substr(sub(";.*$", "", work$where[i]), 1, 56)))
+}
+
+# The suggested order is FILTERED THROUGH the work list, so a row that has been
+# finished stops being suggested.  The first draft printed a fixed list, which
+# meant that the moment lumefantrine was marked done the brief told the next
+# reader to start with it while omitting it from the list above -- one run, two
+# contradictory instructions (Devin Review and CodeRabbit, PR #1045).
+suggestions <- list(
+  list(pmids = "41152149",
+       text = c("confirm two pregnancy factors on the PDF's Table 2 (they were read",
+                "from the PubMed Central text) and write its card.  Shafer asked",
+                "for this one first.")),
+  list(pmids = c("33124006", "29736889"),
+       text = c("confirm the models' parameters on the PDF; nothing changes unless",
+                "a value moves.")),
+  list(pmids = c("22820910", "40413686", "21306419"),
+       text = c("one job, three times: anchor each at its source's cohort, per",
+                "docs/weight-adjustment.md, 'Anchoring at the source's cohort'.",
+                "Read that section ONCE, then apply it.  The tests divide the old",
+                "pins by cohortFactorsIndependent() (tests/testthat/helpers.R).")),
+  list(pmids = c("19741495", "8329260", "3970799", "19904584", "39710604",
+                 "6188571", "37976683", "15025738"),
+       text = c("read each row before planning: several are digest-card or",
+                "open-question work rather than model changes."))
+)
+
+live <- function(p) p[p %in% work$pmid]
+shown <- 0L
+for (s in suggestions) {
+  p <- live(s$pmids)
+  if (!length(p)) next
+  shown <- shown + 1L
+  if (shown == 1L) cat("\nSuggested order: smallest first, to find the rhythm.\n")
+  cat(sprintf("  %d. PMID %s -- %s\n", shown, paste(p, collapse = ", "), s$text[1]))
+  if (length(s$text) > 1) cat(paste0("     ", s$text[-1], "\n"), sep = "")
+}
+
+# A suggested PMID can be absent from the work list for THREE different reasons,
+# and saying "already settled" for all of them is a lie in two of the three
+# (CodeRabbit, PR #1045): the row may be finished, or the ARTICLE may not be in
+# the archive although a supplement is, or a live session may now own it.  Say
+# which, because "settled" and "the PDF is missing" call for opposite actions.
+absent <- setdiff(unlist(lapply(suggestions, `[[`, "pmids")), work$pmid)
+if (length(absent)) {
+  cat("\nSuggested above but NOT in your work list:\n")
+  for (p in absent) {
+    row <- rows[rows$pmid == p, , drop = FALSE]
+    why <- if (!nrow(row))
+      "no longer a row of the register"
+    else if (any(grepl("^done(\\s+https?://\\S+)?$", trimws(tolower(row$status)))))
+      "finished -- nothing to do"
+    else if (!p %in% held)
+      paste("the ARTICLE is not in the archive (a supplement may be);",
+            "hand it back to Paper management rather than starting it")
+    else
+      "excluded here because a live session owns that area"
+    cat(sprintf("  PMID %-9s %s\n", p, why))
+  }
+}
+if (!nrow(work))
+  cat("\nNothing outstanding. Tell Paper management [4778e7] the list is clear.\n")
+
+cat("\nAsk Paper management [4778e7] anything about the archive. Do not write to it.\n\n")

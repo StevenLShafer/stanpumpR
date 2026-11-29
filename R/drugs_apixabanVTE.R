@@ -47,11 +47,14 @@
 #
 # WHAT IS FIXED HERE
 # ==================
-# The library has no input for race, co-medication or the clock time of the
-# dose, so the patient is taken to be non-Asian (Asian lowers CL/F 16.8%), on no
-# strong or moderate CYP3A4/P-gp inhibitor (an inhibitor lowers CL/F 20.3%), and
-# dosed in the morning or afternoon (an evening dose absorbs 46% more slowly,
-# ka 0.239 /h).  A patient outside those is not represented.
+# The library has no input for co-medication or the clock time of the
+# dose, so the patient is on no strong or moderate CYP3A4/P-gp inhibitor (an
+# inhibitor lowers CL/F 20.3%) and dosed in the morning or afternoon (an
+# evening dose absorbs 46% more slowly, ka 0.239 /h).  Race is read from the
+# Patient Profile's Race field (R/race.R) since 2026-11-29: any Asian category
+# lowers total CL/F by 16.8% (APIXABAN_VTE_ASIAN_CL, Table 4 final model),
+# every other category and Not entered keep the non-Asian reference.  A patient
+# outside those is not represented.
 #
 # DOSE-DEPENDENT RELATIVE BIOAVAILABILITY
 # =======================================
@@ -94,6 +97,7 @@
 # -----------------------------------------------------------------------------
 
 APIXABAN_VTE_CRCL_CAP <- 150     # mL/min, the renal-term breakpoint (FLAG)
+APIXABAN_VTE_ASIAN_CL <- 1 - 0.168  # Asian on total CL/F, Table 4 final; see RACE
 
 #' Apixaban pharmacokinetics (apparent oral, venous thromboembolism treatment)
 #'
@@ -107,11 +111,15 @@ APIXABAN_VTE_CRCL_CAP <- 150     # mL/min, the renal-term breakpoint (FLAG)
 #'   size-free parameters to fat-free mass
 #' @param creatinine serum creatinine in mg/dL, or NULL for the assumed normal
 #'   value for age and sex
+#' @param race the Patient Profile's Race category (\code{RACE_VALUES}); any
+#'   Asian category lowers total CL/F by 16.8% (\code{APIXABAN_VTE_ASIAN_CL}),
+#'   every other category the non-Asian reference.
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @export
 apixabanVTE <- function(weight, height, age, sex, adjustToFFM = TRUE,
-                        creatinine = NULL)
+                        creatinine = NULL, race = RACE_DEFAULT)
 {
+  race <- checkRace(race)
   size <- pkSizeFactors(weight, height, age, sex, adjustToFFM, legacyVolume = 1)
   pkW  <- if (isTRUE(adjustToFFM)) size$pkWeight else weight
   female <- sex == SEX_FEMALE
@@ -126,7 +134,8 @@ apixabanVTE <- function(weight, height, age, sex, adjustToFFM = TRUE,
   # it sees the age floored at ADULT_AGE_TERM_FLOOR (18), as for every such term.
   ageTerm <- max(age, ADULT_AGE_TERM_FLOOR)
   clNR <- 2.52 * (ageTerm / 60)^-0.267 * (1 - 0.223 * female) * size$clearance
-  cl   <- clR + clNR                                           # non-Asian, no inhibitor
+  cl   <- (clR + clNR) *                                       # no inhibitor
+    (if (raceIsAsian(race)) APIXABAN_VTE_ASIAN_CL else 1)      # Race field
 
   default <- list(
     v1  = 32.1 * (pkW / 85)^0.523,
@@ -153,7 +162,9 @@ apixabanVTE <- function(weight, height, age, sex, adjustToFFM = TRUE,
     reference = paste0(
       "Byon W et al., CPT Pharmacometrics Syst Pharmacol 2017;6:340-349 ",
       "(final apparent oral two-compartment model for venous thromboembolism ",
-      "treatment; a non-Asian patient on no CYP3A4/P-gp inhibitor, morning ",
+      "treatment; ", if (raceIsAsian(race))
+        "CL/F 16.8% lower for an Asian patient (Race field)" else "a non-Asian patient",
+      " on no CYP3A4/P-gp inhibitor, morning ",
       "dosing; Cockcroft-Gault creatinine clearance from the entered creatinine ",
       "or an assumed normal value for age and sex, renal term capped at 150 ",
       "mL/min). ",
