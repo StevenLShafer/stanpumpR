@@ -91,20 +91,28 @@ for r in refs:
 # lookup of the DOI, but stanpumpr-queue.csv already carries pmid AND doi for every paper the archive ORDERED,
 # 1,962 of them, so the answer is on disk: no network, and no guessing at Springer's check digit, which the
 # file name does not carry (40262_2024_1370 -> s40262-024-01370-7).
-# A queue row counts only when PMID_<pmid>.pdf is in the archive: a supplement must never be filed beside an
-# article that is not here, or a paper merely ordered would collect orphans.  These pseudo-references carry no
-# title or surname, so they serve the NAME rules only -- from_text() still needs a real reference.
+# A queue row is skipped only when its DOI is ALREADY in the reference list, where the search finds it anyway.
+# It is NOT skipped merely because the PMID is: works.json keeps an entry that has a PMID and no DOI (71 of the
+# 1,250 today), and the DOI search cannot see such an entry at all, so skipping its queue row would throw away
+# the only DOI there is.  Four archived papers are of that kind (Devin's review of PR #1060, 2026-11-29, which
+# was right: 3080582, 3100765, 3354866 and 12194925, each in the reference list without a DOI and in the queue
+# with one).  A duplicate costs nothing: the two agree on the stem, and refs is searched first.
+# A supplement is FILED only when PMID_<pmid>.pdf is in the archive -- never beside an article that is not here,
+# or a paper merely ordered would collect orphans -- but a row whose PDF has not arrived is still loaded, so
+# that only() can say so: 94 queue rows have a DOI and no PDF, and reporting those as "not in the reference
+# list" would send somebody looking in the wrong place.  These pseudo-references carry no title or surname, so
+# they serve the NAME rules only -- from_text() still needs a real reference.
 queued, queued_by_doi, queued_by_squashed = [], {}, {}
 QUEUE_PATH = os.path.join(ARCHIVE, "stanpumpr-queue.csv")
 if os.path.exists(QUEUE_PATH):
     with io.open(QUEUE_PATH, encoding="utf-8-sig") as f:
         for row in csv.DictReader(f):
             pmid, doi = (row.get("pmid") or "").strip(), (row.get("doi") or "").strip().lower()
-            if not (pmid and doi) or doi in by_doi or pmid in by_pmid:
+            if not (pmid and doi) or doi in by_doi:
                 continue
-            if not os.path.exists(os.path.join(ARCHIVE, "PMID_%s.pdf" % pmid)):
-                continue
-            r = {"pmid": pmid, "doi": doi, "title": "", "surname": "", "volume": "", "fpage": "", "queued": True,
+            here = os.path.exists(os.path.join(ARCHIVE, "PMID_%s.pdf" % pmid))
+            r = {"pmid": pmid, "doi": doi, "title": "", "surname": "", "volume": "", "fpage": "", "queued": here,
+                 "unarchived": not here,
                  "label": ("%s %s" % (row.get("journal") or "", row.get("year") or "")).strip(),
                  "stem": "PMID_%s" % pmid}
             queued.append(r)
@@ -147,8 +155,15 @@ def doi_match(pat):
 
 
 def only(hits, how):
-    """The one reference hits names, with how saying where it came from; (None, how) for none or several."""
+    """The one reference hits names, with how saying where it came from; (None, how) for none or several.
+
+    A hit whose own PDF has not arrived is not a reference at all: it is returned as None with how saying
+    where the article is, so the waiting list says "its PDF is not in the archive" rather than "not in the
+    reference list", which would send somebody looking in the wrong place (Devin, PR #1060, 2026-11-29).
+    """
     r = hits[0] if len(hits) == 1 else None
+    if r is not None and r.get("unarchived"):
+        return None, "%s -- that is PMID %s in the download queue, whose PDF is not in the archive" % (how, r["pmid"])
     if r is not None and r.get("queued"):
         how += " -- in the download queue, not yet in the reference list"
     return r, how
@@ -318,7 +333,9 @@ for root, dirs, files in os.walk(DOWNLOADS):
                             # sj-<ext>-<n>-<journal>-<doi with _ for />, e.g.
                             # sj-pdf-1-prf-10.1177_02676591251385838 -- which no rule here matches, so
                             # Sharabiani 2026's supplement is still unplaced.
-                            "why": ("article not in the reference list (%s)" % name_how) if name_how else "no article identified"})
+                            "why": (name_how if (name_how and "not in the archive" in name_how) else
+                                    ("article not in the reference list (%s)" % name_how) if name_how else
+                                    "no article identified")})
             continue
         label = label or free_label(r["stem"], ext)
         dst_name = "%s_%s%s" % (r["stem"], label, ext)
