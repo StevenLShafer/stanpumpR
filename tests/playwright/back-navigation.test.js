@@ -19,8 +19,11 @@ const URL = process.env.STANPUMPR_URL;
 if (!URL) throw new Error('STANPUMPR_URL is not set: run the suite through run.js');
 const adapter = require('./adapters/native');
 
+// STANPUMPR_BROWSER: chromium (the default), firefox or webkit
+const BROWSER = process.env.STANPUMPR_BROWSER || 'chromium';
+
 let browser;
-before(async () => { browser = await playwright.chromium.launch(); });
+before(async () => { browser = await playwright[BROWSER].launch(); });
 after(async () => { await browser.close(); });
 
 const timeSettings = page => page.evaluate(() => ({
@@ -39,6 +42,10 @@ test('Back to the app keeps the Time Display and the Procedure start', async () 
     await page.goto(new globalThis.URL('api', URL).href, { waitUntil: 'load' });
     await page.goBack({ waitUntil: 'networkidle' });
     await H.settle(page, 2000);
+    // The session is connected again and has drawn a plot, so an empty plot
+    // area cannot pass for one without the error
+    assert.ok(await H.connected(page), 'the session did not reconnect after Back');
+    await page.waitForSelector('#PlotSimulation img', { timeout: 60000 });
     const after = await timeSettings(page);
     assert.equal(after.mode, 'relative');
     assert.equal(after.start, before.start);
