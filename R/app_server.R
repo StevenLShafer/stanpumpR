@@ -3384,6 +3384,7 @@ app_server <- function(input, output, session) {
   # its points are too far apart to animate (viewerPlotEntry()). A snapshot
   # of the committed dose table at the click.
   viewerAvailable <- function(drug) {
+    drug <- viewerDrawnDrug(drug)
     isTRUE(tryCatch(is.null(viewerProblem(isolate(drugs())[[drug]])), error = function(e) FALSE))
   }
 
@@ -3434,7 +3435,10 @@ app_server <- function(input, output, session) {
 
   observeEvent(input$openViewer, {
     profileCode({
-      drug <- skipTarget()$drug
+      # The dialog is the dose table's drug; the Visualizer draws what is
+      # plotted, a one-component product's component (Devin's review of PR
+      # #1041: Zosyn's dialog lost the button piperacillin's panel had)
+      drug <- viewerDrawnDrug(skipTarget()$drug)
       token <- as.character(input$openViewer)
       removeModal()
       launchViewer(drug, token)

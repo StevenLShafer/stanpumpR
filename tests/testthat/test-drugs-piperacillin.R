@@ -99,22 +99,41 @@ test_that("Zosyn offers the label's units; piperacillin is not dosed on its own"
 
 test_that("a link that dosed piperacillin before Zosyn is read as Zosyn", {
   dd <- getDrugDefaultsGlobal()
-  r <- restoredDoseTable(list(Drug = c("piperacillin", "piperacillin", "piperacillin"),
-                              Time = c("0", "360", "720"), Dose = c("4500", "4000", "0"),
-                              Units = c("mg pip-tazo", "mg", "mg/kg pip-tazo qid")), dd)
-  expect_identical(r$table$Drug, rep("Zosyn", 3))
+  r <- restoredDoseTable(list(Drug = rep("piperacillin", 4),
+                              Time = c("0", "360", "720", "750"), Dose = c("4500", "4000", "8000", "0"),
+                              Units = c("mg pip-tazo", "mg", "mg/hr", "mg/hr")), dd)
+  expect_identical(r$table$Drug, rep("Zosyn", 4))
   # "pip-tazo" was the product's weight, exactly Zosyn's unit; plain mg was
-  # piperacillin, 8/9 of Zosyn's weight, so its unit is blanked and said
-  expect_identical(r$table$Units, c("mg", "", "mg/kg qid"))
-  expect_identical(r$table$Dose, c("4500", "4000", "0"))
-  # and the app says why, in a note of its own (Devin's QA of PR #1041)
+  # piperacillin, 8/9 of Zosyn's weight, so it is converted at 9/8; and a 0,
+  # a stop on either basis, keeps its unit (Devin's review of PR #1041)
+  expect_identical(r$table$Units, c("mg", "mg", "mg/hr", "mg/hr"))
+  expect_identical(r$table$Dose, c("4500", "4500", "9000", "0"))
   expect_false(r$changed)
   expect_length(r$notes, 1)
-  expect_match(r$notes, "8/9 of a Zosyn dose")
+  expect_match(r$notes, "converted to Zosyn")
   r1 <- restoredDoseTable(list(Drug = "piperacillin", Time = "0", Dose = "4500",
                                Units = "mg pip-tazo"), dd)
   expect_false(r1$changed)
   expect_length(r1$notes, 0)
+  # the restored table draws the old curve: the stop still stops
+  old <- data.frame(Drug = "piperacillin", Time = c(0, 30), Dose = c(8000, 0),
+                    Units = "mg/hr", stringsAsFactors = FALSE)
+  restored <- restoredDoseTable(list(Drug = rep("piperacillin", 2), Time = c("0", "30"),
+                                     Dose = c("8000", "0"), Units = c("mg/hr", "mg/hr")), dd)$table
+  restored$Time <- as.numeric(restored$Time); restored$Dose <- as.numeric(restored$Dose)
+  events <- data.frame(Time = numeric(0), Event = character(0), Fill = character(0))
+  a <- simulateDrugsWithCovariates(old, events, 70, 170, 50, "male", 600, FALSE)[["piperacillin"]]$wide
+  b <- simulateDrugsWithCovariates(restored, events, 70, 170, 50, "male", 600, FALSE)[["piperacillin"]]$wide
+  expect_equal(b, a)
+})
+
+test_that("an R caller's \"mg pip-tazo\" piperacillin rows are dosed as Zosyn", {
+  events <- data.frame(Time = numeric(0), Event = character(0), Fill = character(0))
+  a <- simulateDrugsWithCovariates(data.frame(Drug = "piperacillin", Time = 0, Dose = 4500,
+           Units = "mg pip-tazo", stringsAsFactors = FALSE), events, 70, 170, 50, "male", 300, FALSE)
+  b <- simulateDrugsWithCovariates(data.frame(Drug = "Zosyn", Time = 0, Dose = 4500,
+           Units = "mg", stringsAsFactors = FALSE), events, 70, 170, 50, "male", 300, FALSE)
+  expect_equal(a[["piperacillin"]]$wide, b[["piperacillin"]]$wide)
 })
 
 test_that("the Simulation API sends a dose of piperacillin to Zosyn", {

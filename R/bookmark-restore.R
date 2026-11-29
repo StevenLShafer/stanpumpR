@@ -58,10 +58,11 @@ restoredDoseTable <- function(x, drugDefaults)
 
   notes <- character(0)
   for (i in seq_len(nrow(table))) {
-    renamed <- renamedDoseRow(table$Drug[i], table$Units[i])
+    renamed <- renamedDoseRow(table$Drug[i], table$Units[i], table$Dose[i])
     if (!is.null(renamed)) {
       table$Drug[i] <- renamed$drug
       table$Units[i] <- renamed$units
+      table$Dose[i] <- renamed$dose
       notes <- union(notes, renamed$note)
     }
     row <- table[i, ]
@@ -103,26 +104,35 @@ restoredDoseTable <- function(x, drugDefaults)
 #' product's combined weight) or in mg of piperacillin; it is now given as
 #' Zosyn, dosed by the product's weight (R/combination-products.R).  A
 #' "pip-tazo" unit is exactly Zosyn's unit of the same name without the word;
-#' a plain unit was piperacillin, 8/9 of Zosyn's weight, so the row becomes
-#' Zosyn with its unit blanked and said, never silently read at the wrong
-#' basis.  The note names what changed (Devin's QA of PR #1041: the generic
-#' "could not be read" gave no reason).
+#' a plain unit was piperacillin, 8/9 of Zosyn's weight, so a dose above 0 is
+#' converted to the product at 9/8 in the same unit and said, and a 0 (a
+#' stop on either basis) is kept as it is (Devin's QA and review of PR #1041).
 #'
-#' @param drug,units one row's Drug and Units, as text
+#' @param drug,units,dose one row's Drug, Units and Dose, as text
 #' @returns NULL for a row that names no renamed drug, else list(drug, units,
-#'   note), the note NULL where nothing needs saying
+#'   dose, note), the note NULL where nothing needs saying
 #' @noRd
-renamedDoseRow <- function(drug, units)
+renamedDoseRow <- function(drug, units, dose = "")
 {
   if (!identical(drug, "piperacillin")) return(NULL)
   units <- if (is.na(units)) "" else units
-  if (!nzchar(units)) return(list(drug = "Zosyn", units = "", note = NULL))
+  dose <- if (is.na(dose)) "" else dose
+  keep <- list(drug = "Zosyn", units = units, dose = dose, note = NULL)
+  if (!nzchar(units)) return(keep)
   product <- sub(" pip-tazo", "", units, fixed = TRUE)
-  if (!identical(product, units)) return(list(drug = "Zosyn", units = product, note = NULL))
-  list(drug = "Zosyn", units = "", note = paste0(
-    "Piperacillin is now dosed as Zosyn (piperacillin and tazobactam). ",
-    "A dose of the link's in '", units, "' was mg of piperacillin, which is 8/9 of a ",
-    "Zosyn dose, so its unit was cleared: enter the Zosyn dose (4 g piperacillin is 4.5 g of Zosyn)."))
+  if (!identical(product, units)) { keep$units <- product; return(keep) }
+  # A plain unit was mg of piperacillin. A 0 is a stop on either basis and is
+  # kept as it is (Devin's review of PR #1041: clearing its unit dropped the
+  # row and the infusion ran on); any other dose is converted exactly to the
+  # product, 9/8 of it, in the same unit, and said.
+  value <- suppressWarnings(as.numeric(dose))
+  if (!is.finite(value) || value == 0) return(keep)
+  keep$dose <- format(signif(value * 9 / 8, 10), scientific = FALSE, trim = TRUE)
+  keep$note <- paste0(
+    "Piperacillin is now dosed as Zosyn (piperacillin and tazobactam). The link's ",
+    "piperacillin doses were converted to Zosyn, 9/8 of the piperacillin dose ",
+    "(4 g piperacillin is 4.5 g of Zosyn), so the curve is unchanged.")
+  keep
 }
 
 #' The event table of a bookmark link: the rows with a known event and a time

@@ -1522,7 +1522,9 @@ helpDrugIndexHTML <- function(drugDefaults = getDrugDefaultsGlobal()) {
     pk <- helpDrugPK(row$Drug, adult, drugDefaults)
     conc <- helpConcentrationUnits(row$Concentration.Units)
     units <- helpDrugUnits(row)
-    given <- if (length(units) == 0) "metabolite only"
+    product <- combinationProductFor(row$Drug)
+    given <- if (length(units) == 0 && !is.na(product)) paste("given as", product)
+      else if (length(units) == 0) "metabolite only"
       else if (any(units %in% c(bolusUnits, infusionUnits, calciumUnits, iuUnits, ivPotencyUnits, milliunitRateUnits,
                       aminophyllineUnits, caffeineCitrateUnits))) {
         route <- doseRoute(units)

@@ -312,3 +312,19 @@ expandCombinationProducts <- function(DT)
   rownames(out) <- NULL
   out
 }
+
+#' The drug the Visualizer draws for a dose-table drug
+#'
+#' A product with one drawn component (Zosyn, Zerbaxa, Avycaz, RECARBRIO) is
+#' drawn as that component, so its dose dialog's Visualizer draws the
+#' component; any other drug, a product of several components included, is
+#' itself.
+#' @param drug a dose-table drug's name
+#' @returns a drug name
+#' @keywords internal
+viewerDrawnDrug <- function(drug)
+{
+  if (length(drug) != 1 || !isTRUE(isCombinationProduct(drug))) return(drug)
+  components <- combinationComponents(drug)
+  if (length(components) == 1) components else drug
+}
