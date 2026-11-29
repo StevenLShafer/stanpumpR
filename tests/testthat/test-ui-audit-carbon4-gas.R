@@ -123,7 +123,8 @@ test_that("H9.1: a brain under the threshold and falling is followed back above 
   # Esper's, the same day)
   # (175.86 since the fresh gas adds to the delivered ventilation and the
   # time until threshold runs at the higher ventilation, the same day)
-  expect_equal(ref$cross, 175.86, tolerance = 1e-4)
+  # (175.36 since carbon dioxide became a state, 2026-11-29)
+  expect_equal(ref$cross, 175.36, tolerance = 1e-4)
   raw <- gasCoupledRecovery(w, off = "isoflurane", target = carbon4BrainTarget(w, "isoflurane"),
                             threshold = 0.6, maxPoints = length(w$Time))
   expect_lt(abs(raw[at] - ref$cross), 0.01)
@@ -209,7 +210,8 @@ test_that("H9.2: the time until threshold is not interpolated across a change of
   # (281.9 until 2026-11-28, then 282.56 without the shunt under anesthesia)
   # (283.86 before Esper's blood:gas coefficients)
   # (298.56 before the time until threshold ran at the higher ventilation)
-  expect_equal(raw[change], 212.44, tolerance = 1e-4)
+  # (212.17 since carbon dioxide became a state, 2026-11-29)
+  expect_equal(raw[change], 212.17, tolerance = 1e-4)
   expect_equal(app[change - 1], 0)
   expect_equal(app[change], raw[change])
   # Every interval's first and last points are integrated, not interpolated
@@ -260,7 +262,9 @@ test_that("H9.2: the time until threshold is not interpolated across a change of
   # before Esper's blood:gas coefficients)
   # (8.960591016858, 10.162145244591 and 12.860447828580 with Esper's, at
   # the ventilation as set)
-  expect_equal(raw[at], c(7.746758976729, 8.525307060475, 10.003053927320), tolerance = 1e-10)
+  # (7.746758976729, 8.525307060475 and 10.003053927320 until carbon dioxide
+  # became a state, 2026-11-29)
+  expect_equal(raw[at], c(7.735150186208, 8.515410452973, 9.994096519319), tolerance = 1e-10)
   # (MAC's: 4.9887751535, 5.9116560370 and 7.7032597883 on the graded grid
   # with GasMan's MAC at 40, before Mapleson's was adopted the same day)
   # (5.7624362094, 6.8594149330 and 9.1592082535 at 30.011 and 60.007, before
@@ -270,7 +274,9 @@ test_that("H9.2: the time until threshold is not interpolated across a change of
   # (5.774955514161, 6.880853131764 and 9.218725462518 with the shunt)
   # (5.649325678889, 6.920492205384 and 9.877760100121 with Esper's, at the
   # ventilation as set)
-  expect_equal(rawMac[at], c(3.857665039286, 4.629816267027, 6.090685444429), tolerance = 1e-10)
+  # (3.857665039286, 4.629816267027 and 6.090685444429 until carbon dioxide
+  # became a state, 2026-11-29)
+  expect_equal(rawMac[at], c(3.840929703885, 4.617215914135, 6.081800942269), tolerance = 1e-10)
   expect_equal(gasRecoveryTime(w, "sevoflurane", thr)[at[3]], raw[at[3]])
   expect_equal(macRecoveryTime(w, 40, GAS_MAC_THRESHOLD)[at[3]], rawMac[at[3]])
 })

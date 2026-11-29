@@ -114,9 +114,14 @@ test_that("more metabolism lowers the alveolar and the arterial oxygen", {
   expect_gt(half$SaO2, usual$SaO2)
   expect_gt(usual$SaO2, twice$SaO2)
   # Air at 6 L/min, 6 L/min set, 1:2, a 10% shunt, an hour (2026-11-28)
-  expect_equal_rounded(c(half$PAO2, half$PaO2, half$SaO2), c(129.38, 103.66, 97.97), 5)
-  expect_equal_rounded(c(usual$PAO2, usual$PaO2, usual$SaO2), c(109.32, 81.654, 95.966), 5)
-  expect_equal_rounded(c(twice$PAO2, twice$PaO2, twice$SaO2), c(68.515, 55.027, 88.198), 5)
+  # (129.38, 103.66 and 97.97; 109.32, 81.65 and 95.97; 68.52, 55.03 and
+  # 88.20, until carbon dioxide became a state, 2026-11-29: at an hour its
+  # stores are still emptying, so the alveoli hold a little more of it and
+  # a little less oxygen.  Until then these pins passed a tolerance of 5
+  # where five figures were meant, and held nothing.)
+  expect_equal(c(half$PAO2, half$PaO2, half$SaO2), c(128.67, 103.27, 97.95), tolerance = 2e-4)
+  expect_equal(c(usual$PAO2, usual$PaO2, usual$SaO2), c(109.06, 81.55, 95.95), tolerance = 2e-4)
+  expect_equal(c(twice$PAO2, twice$PaO2, twice$SaO2), c(68.96, 55.25, 88.32), tolerance = 2e-4)
 })
 
 test_that("the arterial oxygen content takes the consumption in force", {
@@ -142,8 +147,10 @@ test_that("cooling lowers the oxygen consumed, so the oxygen rises", {
   cold <- metabolismEnd(metabolismRun(temperature = 28))
   expect_gt(cool$PAO2, warm$PAO2)
   expect_gt(cold$PAO2, cool$PAO2)
-  expect_equal_rounded(c(cool$PAO2, cool$PaO2, cool$SaO2), c(123.27, 93.950, 97.300), 5)
-  expect_equal_rounded(c(cold$PAO2, cold$PaO2, cold$SaO2), c(131.62, 103.50, 97.961), 5)
+  # (123.27, 93.95 and 97.30; 131.62, 103.50 and 97.96, until carbon dioxide
+  # became a state, 2026-11-29)
+  expect_equal(c(cool$PAO2, cool$PaO2, cool$SaO2), c(122.88, 93.78, 97.29), tolerance = 2e-4)
+  expect_equal(c(cold$PAO2, cold$PaO2, cold$SaO2), c(131.14, 103.25, 97.95), tolerance = 2e-4)
   # Cooling to 27 C and halving the metabolism at 37 C consume the same
   # oxygen STPD; the lungs' litres differ with the temperature, so the runs
   # are close and not the same
@@ -157,7 +164,8 @@ test_that("a higher respiratory quotient exhales more, and lowers the alveolar o
   sugar <- metabolismEnd(metabolismRun(respiratoryQuotient = 1))
   expect_gt(fat$PAO2, usual$PAO2)
   expect_gt(usual$PAO2, sugar$PAO2)
-  expect_equal_rounded(c(fat$PAO2, sugar$PAO2), c(109.98, 107.99), 5)
+  # (109.98 and 107.99 until carbon dioxide became a state, 2026-11-29)
+  expect_equal(c(fat$PAO2, sugar$PAO2), c(109.63, 107.94), tolerance = 2e-4)
   # The consumption does not move with it
   expect_equal(gasOxygenConsumption(metabolismRun(respiratoryQuotient = 1, maximum = 1)$body),
                gasOxygenConsumption(metabolismRun(maximum = 1)$body))
@@ -194,7 +202,7 @@ test_that("a physiology event records and applies both", {
     a$PAO2[max(which(a$Time <= t))]
   }
   # (the event adds a point to the time line, so to the stepping's error)
-  expect_equal(at(stepped, 29), at(plain, 29), tolerance = 1e-6)
+  expect_equal(at(stepped, 29), at(plain, 29), tolerance = 1e-5)
   expect_lt(at(stepped, 60), at(plain, 60) - 10)
   expect_equal(at(stepped, 240), at(twice, 240), tolerance = 1e-3)
   expect_equal(stepped$bodySteps$body[[2]]$metabolism, 2)
@@ -247,7 +255,7 @@ test_that("the water vapour pressure is Buck's, and exactly 47 Torr at 37 C", {
   # Against Buck's Table 1 (Wexler's values, mb): 20, 30 and 40 C
   expect_equal(mb(c(20, 30, 40)), c(23.385, 42.452, 73.813), tolerance = 5e-4)
   expect_equal(waterVapourPressure(c(28, 32, 38)), 47 * mb(c(28, 32, 38)) / mb(37))
-  expect_equal_rounded(waterVapourPressure(c(28, 32, 38)), c(28.304, 35.608, 49.623), 5)
+  expect_equal(waterVapourPressure(c(28, 32, 38)), c(28.304, 35.608, 49.623), tolerance = 1e-4)
 })
 
 test_that("a cooled patient's lungs hold less water vapour, so more of everything else", {

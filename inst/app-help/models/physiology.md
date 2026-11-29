@@ -492,13 +492,14 @@ ventilation. For a 70 kg patient with the ventilation set to 6 L/min at 1:2:
 | 6 L/min | 8.3 L/min | 5.8 L/min | 29 mmHg |
 | 10 L/min | 9.8 L/min | 6.8 L/min | 25 mmHg |
 
-(The carbon dioxide is the steady state of the production the engine assumes,
-0.8 of the oxygen consumed, over the alveolar ventilation. stanpumpR does not
+(The carbon dioxide is the settled value, the production, 0.8 of the oxygen
+consumed, over the alveolar ventilation. The engine reaches it over an hour
+or two, as the body's stores of carbon dioxide adjust. stanpumpR does not
 plot carbon dioxide yet.) So turning the fresh gas up hyperventilates the
 patient, a little at ordinary flows and considerably at high ones, and the
 inhaled anesthetics wash in and out faster with it. With 2 per cent
 sevoflurane in 2 L/min of oxygen and the ventilation set to 5.7 L/min, the
-brain at 30 minutes reads 1.526 per cent at 1:1, 1.520 at 1:2 and 1.516 at
+brain at 30 minutes reads 1.524 per cent at 1:1, 1.519 at 1:2 and 1.516 at
 1:4.
 
 **Rebreathing stops at a higher flow.** The fresh gas must now fill a breath
@@ -565,10 +566,10 @@ at 1:2, with the 10 per cent shunt of anesthesia, after an hour:
 | Setting | Alveolar oxygen | Arterial oxygen | Saturation |
 |---|---|---|---|
 | Normal | 109 mmHg | 82 mmHg | 96.0% |
-| Metabolism x0.5 | 129 mmHg | 104 mmHg | 98.0% |
-| Metabolism x2 | 69 mmHg | 55 mmHg | 88.2% |
+| Metabolism x0.5 | 129 mmHg | 103 mmHg | 98.0% |
+| Metabolism x2 | 69 mmHg | 55 mmHg | 88.3% |
 | 32 °C | 123 mmHg | 94 mmHg | 97.3% |
-| 28 °C | 132 mmHg | 103 mmHg | 98.0% |
+| 28 °C | 131 mmHg | 103 mmHg | 98.0% |
 | Respiratory quotient 0.7 | 110 mmHg | 82 mmHg | 96.0% |
 | Respiratory quotient 1.0 | 108 mmHg | 81 mmHg | 95.9% |
 
@@ -646,17 +647,17 @@ and haemoglobin 15 g/dL:
 
 | Shunt fraction | PaO2 on oxygen | PaO2 on oxygen 2 L/min, air 4 L/min | PaO2 on air | SaO2 on air |
 |---|---|---|---|---|
-| 0% | 670 mmHg | 295 mmHg | 107 mmHg | 98% |
-| 3% | 620 mmHg | 248 mmHg | 97 mmHg | 98% |
-| 5% | 584 mmHg | 218 mmHg | 91 mmHg | 97% |
-| 10% | 489 mmHg | 152 mmHg | 81 mmHg | 96% |
-| 15% | 384 mmHg | 111 mmHg | 72 mmHg | 94% |
-| 20% | 269 mmHg | 89 mmHg | 66 mmHg | 93% |
+| 0% | 667 mmHg | 293 mmHg | 106 mmHg | 98% |
+| 3% | 617 mmHg | 247 mmHg | 96 mmHg | 97% |
+| 5% | 582 mmHg | 217 mmHg | 91 mmHg | 97% |
+| 10% | 487 mmHg | 151 mmHg | 80 mmHg | 96% |
+| 15% | 382 mmHg | 111 mmHg | 72 mmHg | 94% |
+| 20% | 267 mmHg | 89 mmHg | 66 mmHg | 93% |
 | 30% | 104 mmHg | 67 mmHg | 55 mmHg | 88% |
 
 At 0% the arterial oxygen is the alveolar. Anaemia matters little at 10% (on
-air the SaO2 is 94% at 7 g/dL and 96% at 17), and altitude a great deal: on
-air the SaO2 is 96% at sea level, 88% at 3000 m and 68% at 5000 m, at the
+air the SaO2 is 93% at 7 g/dL and 96% at 17), and altitude a great deal: on
+air the SaO2 is 96% at sea level, 88% at 3000 m and 67% at 5000 m, at the
 ventilation set (the model does not hyperventilate as an awake person does).
 
 **The anesthetics.** During uptake the arterial partial pressure is below
@@ -716,12 +717,12 @@ under its title while the tube is in. For a 70 kg patient at a cardiac output
 of 5 L/min and oxygen use of 0.25 L/min, breathing 2% sevoflurane in 6 L/min of
 fresh gas at a minute ventilation set to 6 L/min, half the cardiac output shunted
 gives, at 30 minutes and haemoglobin 15 g/dL (the sevoflurane dilutes the
-oxygen: without it the PaO2 at a 20% shunt is 281 mmHg, not 269):
+oxygen: without it the PaO2 at a 20% shunt is 279 mmHg, not 267):
 
 | Fresh gas (6 L/min) | End-tidal PO2 | PaO2 | SaO2 |
 |---|---|---|---|
-| Oxygen | 670 mmHg | 50 mmHg | 85% |
-| Oxygen 2 L/min, air 4 L/min | 295 mmHg | 44 mmHg | 79% |
+| Oxygen | 669 mmHg | 50 mmHg | 85% |
+| Oxygen 2 L/min, air 4 L/min | 294 mmHg | 44 mmHg | 79% |
 | Air | 107 mmHg | 40 mmHg | 75% |
 
 Even with pure oxygen, the PaO2 is about 50 mmHg. That is the shunt's
@@ -740,9 +741,9 @@ table above:
 | 50% | 50 mmHg | 85% | 40 mmHg | 75% |
 | 40% | 66 mmHg | 93% | 47 mmHg | 83% |
 | 30% | 104 mmHg | 98% | 55 mmHg | 88% |
-| 20% | 269 mmHg | 100% | 66 mmHg | 93% |
-| 10% | 489 mmHg | 100% | 81 mmHg | 96% |
-| 0% | 670 mmHg | 100% | 107 mmHg | 98% |
+| 20% | 267 mmHg | 100% | 66 mmHg | 93% |
+| 10% | 487 mmHg | 100% | 80 mmHg | 96% |
+| 0% | 667 mmHg | 100% | 106 mmHg | 98% |
 
 On oxygen the PaO2 climbs steeply below a shunt of about 30%, as the
 saturated blood from the ventilated lung comes to outweigh the shunted blood.

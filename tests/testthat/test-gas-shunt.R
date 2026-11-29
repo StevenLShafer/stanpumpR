@@ -76,12 +76,16 @@ test_that("the shunt delays the brain and leaves a little more in the alveoli", 
   # (1.51, 1.55, 1.68, 1.72, 1.726 and 1.721 until the fresh gas, 6 L/min
   # here, added its inspiratory share to the delivered ventilation, the
   # same day: gasInspiratoryFraction())
-  expect_equal(round(at(ten, "Brain", 10), 2), 1.57)
-  expect_equal(round(at(none, "Brain", 10), 2), 1.62)
+  # (1.57, 1.62, 1.73, 1.77, 1.775 and 1.771 until carbon dioxide became a
+  # state, 2026-11-29: the patient starts at an arterial 40 mmHg and exhales
+  # more than is made while the stores settle, which dilutes the alveolar
+  # gas a little, R/gasCarbonDioxide.R)
+  expect_equal(round(at(ten, "Brain", 10), 2), 1.56)
+  expect_equal(round(at(none, "Brain", 10), 2), 1.61)
   expect_equal(round(at(ten, "Brain", 30), 2), 1.73)
-  expect_equal(round(at(none, "Brain", 30), 2), 1.77)
-  expect_equal(round(at(ten, "Alveolar", 30), 3), 1.775)
-  expect_equal(round(at(none, "Alveolar", 30), 3), 1.771)
+  expect_equal(round(at(none, "Brain", 30), 2), 1.76)
+  expect_equal(round(at(ten, "Alveolar", 30), 3), 1.769)
+  expect_equal(round(at(none, "Alveolar", 30), 3), 1.764)
 })
 
 test_that("arterial blood is (1 - s) alveolar + s mixed venous for every gas", {
@@ -133,18 +137,22 @@ test_that("the arterial oxygen falls with the shunt (the help page's table)", {
   # until the fresh gas, 6 L/min here, added its inspiratory share to the
   # delivered ventilation, 2026-11-28: more ventilation, less alveolar
   # carbon dioxide, more alveolar oxygen, most of all at altitude)
-  expect_equal(round(ao(oxygen)[["PaO2"]]), 489)
-  expect_equal(round(ao(air)), c(PaO2 = 81, SaO2 = 96))
-  expect_equal(round(ao(oxygen, shunt = 0.2)[["PaO2"]]), 269)
-  expect_equal(round(ao(air, shunt = 0.03)), c(PaO2 = 97, SaO2 = 98))
+  # (489; 81 and 96; 269; 97 and 98; then 94 and 68, until carbon dioxide
+  # became a state, 2026-11-29: at 30 minutes the stores are still emptying,
+  # so the alveoli hold a little more carbon dioxide and less oxygen than in
+  # the steady state)
+  expect_equal(round(ao(oxygen)[["PaO2"]]), 487)
+  expect_equal(round(ao(air)), c(PaO2 = 80, SaO2 = 96))
+  expect_equal(round(ao(oxygen, shunt = 0.2)[["PaO2"]]), 267)
+  expect_equal(round(ao(air, shunt = 0.03)), c(PaO2 = 96, SaO2 = 97))
   expect_equal(round(ao(air, shunt = 0.3)), c(PaO2 = 55, SaO2 = 88))
   # No shunt, no arterial line: arterial is the alveolar
   expect_null(gasRunArterialOxygen(simulateGases(oxygen, maximum = 5, shunt = 0)))
   # Haemoglobin and altitude, on air at 10%
-  expect_equal(round(ao(air, haemoglobin = 7)[["SaO2"]]), 94)
+  expect_equal(round(ao(air, haemoglobin = 7)[["SaO2"]]), 93)
   expect_equal(round(ao(air, haemoglobin = 17)[["SaO2"]]), 96)
   expect_equal(round(ao(air, altitude = 3000)[["SaO2"]]), 88)
-  expect_equal(round(ao(air, altitude = 5000)[["SaO2"]]), 68)
+  expect_equal(round(ao(air, altitude = 5000)[["SaO2"]]), 67)
 })
 
 test_that("a physiology event records the shunt only away from its state's default", {

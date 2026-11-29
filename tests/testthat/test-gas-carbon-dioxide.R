@@ -151,8 +151,8 @@ test_that("the engine carries the state, and it settles at the alveolar ventilat
   expect_gt(co2At(sim, 30)$PaCO2, last$PaCO2 + 0.5)
   expect_true(all(diff(cd$PaCO2) <= 1e-9))
   # 70 kg, 2 L/min of fresh gas, 6 L/min set (2026-11-29)
-  expect_equal_rounded(c(co2At(sim, 5)$PaCO2, co2At(sim, 60)$PaCO2, last$PaCO2),
-                       c(38.85, 37.36, 36.70), 4)
+  expect_equal(c(co2At(sim, 5)$PaCO2, co2At(sim, 60)$PaCO2, last$PaCO2),
+               c(38.845, 37.370, 36.755), tolerance = 2e-4)
   # The end-tidal is the alveolar less the alveolar dead space, and the
   # arterial is above it by about Nunn and Hill's 4.6 mmHg
   expect_equal(cd$PETCO2, 0.9 * cd$PACO2)
@@ -170,8 +170,8 @@ test_that("hypoventilation fills the stores over hours, and apnoea raises the te
   expect_gt(co2At(sim, 65)$PaCO2, before + 5)
   expect_gt(co2At(sim, 90)$PaCO2, co2At(sim, 65)$PaCO2 + 5)
   expect_gt(co2At(sim, 180)$PaCO2, co2At(sim, 90)$PaCO2 + 5)
-  expect_equal_rounded(c(co2At(sim, 65)$PaCO2, co2At(sim, 90)$PaCO2, co2At(sim, 180)$PaCO2),
-                       c(44.1, 52.1, 61.0), 3)
+  expect_equal(c(co2At(sim, 65)$PaCO2, co2At(sim, 90)$PaCO2, co2At(sim, 180)$PaCO2),
+               c(43.88, 52.10, 61.05), tolerance = 3e-4)
   # and the pH falls with it
   expect_lt(co2At(sim, 180)$pH, co2At(sim, 59.9)$pH - 0.15)
   # Apnoea: the alveolar tension rises toward the mixed venous within a
@@ -210,8 +210,8 @@ test_that("cooling: the arterial as read at 37 C and in vivo, and the pH", {
   # tension is lower
   warm <- gasCarbonDioxide(co2Run())
   expect_lt(cd$PaCO2[nrow(cd)], warm$PaCO2[nrow(warm)])
-  expect_equal_rounded(c(cd$PaCO2[nrow(cd)], cd$PaCO2inVivo[nrow(cd)], cd$pH[nrow(cd)]),
-                       c(31.89, 25.63, 7.489), 4)
+  expect_equal(c(cd$PaCO2[nrow(cd)], cd$PaCO2inVivo[nrow(cd)], cd$pH[nrow(cd)]),
+               c(31.891, 25.625, 7.4894), tolerance = 2e-4)
   # A step in temperature: the arterial tension as read at 37 C is continuous
   # across it, the alveolar tension in vivo steps down
   events <- physiologyEventsFrom(eventTableRows(
