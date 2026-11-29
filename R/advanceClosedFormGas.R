@@ -1226,6 +1226,14 @@ advanceClosedFormGas <- function(
     state[[g]] <- rep(init, gasStateCount(body))
   }
   state[["oxygen"]] <- rep(AIR_FRACTION_O2 * 100 * ratio * humid, 2)
+  # Carbon dioxide, a state of its own with the body's stores
+  # (R/gasCarbonDioxide.R): the alveolar tension and each tissue group's, in
+  # mmHg.  Not in GasMan's mode or with its circuit, which keep the steady
+  # value.
+  co2 <- if (gasCO2IsState(body) && circuit != "semi-closed")
+    gasCO2Start(body, if (is.null(cardiacOutput)) body$Q_cardiac else cardiacOutput, weight)
+  else NULL
+  co2Record <- if (is.null(co2)) NULL else matrix(co2, nrow = 1, dimnames = list(NULL, names(co2)))
 
   times  <- 0
   # The body in force at each recorded row (physiology events)
@@ -1293,7 +1301,13 @@ advanceClosedFormGas <- function(
     # ambient volume, and the carbon dioxide 1/r the share of the exhaled
     # gas (R/altitude.R).
     VO2  <- if (consuming) gasOxygenUptake(body) / gasLungPressureRatio(body) else 0
-    VCO2 <- gasRespiratoryQuotient(body) * VO2
+    # The carbon dioxide exhaled is what the state excretes, gamma VA P_A
+    # (gasCO2Excretion()), in the same volume as VO2: more than is produced
+    # while hyperventilation empties the stores, less while they fill.
+    # Without the state (GasMan's mode) it is the production.
+    VCO2 <- if (is.null(co2)) gasRespiratoryQuotient(body) * VO2 else
+      gasCO2Excretion(co2[[1]], body, s$VA) / 1000 * gasStpdFactor(body$temperature) /
+        gasLungPressureRatio(body)
     u <- u + VO2 - VCO2
     buildProp(u, u, if (s$MV > 0) min(VCO2 / s$MV, GAS_MAX_EXHALED_CO2) else 0,
               dt = dt)
@@ -1361,6 +1375,9 @@ advanceClosedFormGas <- function(
         times <- c(times, t0)
         bodyRow <- c(bodyRow, k)
         for (g in props$gas) record[[g]] <- rbind(record[[g]], state[[g]])
+        # Carbon dioxide's blood and tissue tensions are as read at 37 C,
+        # and the alveoli keep theirs, so its state is carried as it is
+        if (!is.null(co2)) co2Record <- rbind(co2Record, co2)
       }
     }
     if (iv == length(changes)) break
@@ -1427,6 +1444,11 @@ advanceClosedFormGas <- function(
 
     stepStates <- list()
     for (g in props$gas) stepStates[[g]] <- matrix(NA_real_, nSub, length(state[[g]]))
+    # Carbon dioxide: linear over the interval (the flows are fixed), so one
+    # propagator per distinct sub-step length
+    stepCO2 <- if (is.null(co2)) NULL else matrix(NA_real_, nSub, length(co2))
+    co2System <- if (is.null(co2)) NULL else gasCO2System(body, s$VA, Qco, weight)
+    co2Props <- list()
 
     for (k in seq_len(nSub))
     {
@@ -1459,12 +1481,21 @@ advanceClosedFormGas <- function(
         stepStates[[g]][k, ] <- newState[[g]]
       }
       state <- newState
+      # after the gases, which took the excretion at the sub-step's start
+      if (!is.null(co2)) {
+        key <- format(steps[[k]], digits = 15)
+        if (is.null(co2Props[[key]]))
+          co2Props[[key]] <- gasPropagator(co2System$A, co2System$b, steps[[k]])
+        co2[] <- pmax(as.vector(co2Props[[key]]$P %*% co2 + co2Props[[key]]$q), 0)
+        stepCO2[k, ] <- co2
+      }
     }
 
     # The last sub-step's end is t1 itself, not a sum that rounding moves
     times <- c(times, t0 + cumsum(steps)[-nSub], t1)
     bodyRow <- c(bodyRow, rep(bodyIndex, nSub))
     for (g in props$gas) record[[g]] <- rbind(record[[g]], stepStates[[g]])
+    if (!is.null(co2)) co2Record <- rbind(co2Record, stepCO2)
   }
 
   timeLine <- times
@@ -1522,7 +1553,9 @@ advanceClosedFormGas <- function(
   list(results = results, state = out, timeLine = timeLine,
        body = body, circuit = circuit, weight = weight, age = age, Qco = Qco,
        deadSpace = deadSpace, bodySteps = bodySteps, bodyRow = bodyRow,
-       cardiacOutput = cardiacOutput)
+       cardiacOutput = cardiacOutput,
+       # The carbon dioxide state at each time (gasCarbonDioxide() reads it)
+       carbonDioxide = co2Record)
 }
 
 #' Summed MAC multiples of one state of every potent agent
