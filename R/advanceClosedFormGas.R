@@ -1352,9 +1352,17 @@ advanceClosedFormGas <- function(
         # own step, whose inspired gas takes the excretion (CodeRabbit on
         # PR 1047: after it, the step's row took the old tension's, 24% too
         # much at a cooling to 32 C).
-        if (!is.null(co2))
-          co2[1] <- gasCO2AcrossPressure(co2[[1]], from, body, weight) *
-            gasCO2TemperatureFactor(from) / gasCO2TemperatureFactor(body)
+        co2Kept <- 0
+        if (!is.null(co2)) {
+          vented <- gasCO2AcrossPressure(co2[[1]], from, body, weight)
+          # What the blood gives back to the alveolar gas over what venting
+          # at the gas's own composition would leave, mmHg: it takes the
+          # other gases' room (below)
+          fall <- (gasPressureRatio(body) * gasHumidityRatio(body)) /
+            (gasPressureRatio(from) * gasHumidityRatio(from))
+          if (fall < 1) co2Kept <- vented - co2[[1]] * fall
+          co2[1] <- vented * gasCO2TemperatureFactor(from) / gasCO2TemperatureFactor(body)
+        }
         # The ideal and open circuits hold no gas, so at a rise in pressure
         # the only gas there is to draw is fresh gas, in the share of the
         # inspired gas it makes up after the step (gasCircuitBlend()): all of
@@ -1381,6 +1389,17 @@ advanceClosedFormGas <- function(
           }, numeric(1))
         }
         state <- gasStateAcrossPressure(state, from, body, circuit, inspired = drawn)
+        # At a fall in pressure the alveolar gases leave at their composition,
+        # but the arterial blood then returns part of the carbon dioxide the
+        # gas lost (gasCO2AcrossPressure()), and that much more of the other
+        # gases leaves with it, so that the alveolar gases still sum to the
+        # pressure there is (CodeRabbit on PR 1047: at an ascent to 5000 m
+        # they summed to 14 mmHg more)
+        if (co2Kept > 0) {
+          others <- sum(vapply(state, function(y) y[[2]], numeric(1))) / 100 * GAS_ALVEOLAR_TORR
+          if (others > co2Kept)
+            for (g in names(state)) state[[g]][2] <- state[[g]][2] * (1 - co2Kept / others)
+        }
         # Their entry, the inspired gas, is set from the settings and the
         # body in force after the step, as each sub-step sets it, so the
         # step's row and a step at the end of the plot read it too
@@ -1398,7 +1417,10 @@ advanceClosedFormGas <- function(
         bodyRow <- c(bodyRow, k)
         for (g in props$gas) record[[g]] <- rbind(record[[g]], state[[g]])
         if (!is.null(co2)) co2Record <- rbind(co2Record, co2)
-        mvRecord <- c(mvRecord, NA_real_)
+        # The ventilation after the step: its settings were read just above
+        # (a step at the very end of the plot has no interval to take it
+        # from; CodeRabbit on PR 1047)
+        mvRecord <- c(mvRecord, if (circuit != "semi-closed") s$MV else NA_real_)
       }
     }
     if (iv == length(changes)) break

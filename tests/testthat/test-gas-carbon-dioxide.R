@@ -364,3 +364,35 @@ test_that("there is no end-tidal sample without a breath", {
   # The delivered ventilation: the set 6 L/min plus a third of the fresh gas
   expect_equal(sim$ventilation[2], 6 + 6 * gasFreshGasExpansion(sim$body) / 3)
 })
+
+# ---- From CodeRabbit's review of PR 1047 ------------------------------------
+
+test_that("after an ascent the alveolar gases still sum to the pressure there is", {
+  events <- physiologyEventsFrom(eventTableRows(
+    Time = 30, Event = "Physiology", Settings = physiologyEventEncode(c(altitude = 5000))))
+  sim <- co2Run(co2Table(flow = 8), maximum = 40, physiologyEvents = events)
+  at <- which(sim$timeLine == 30)
+  total <- function(i)
+    sum(vapply(sim$state, function(m) m[i, 2], numeric(1))) / 100 * GAS_ALVEOLAR_TORR +
+      sim$carbonDioxide[[i, 1]]
+  low <- sim$bodySteps$body[[1]]
+  high <- sim$bodySteps$body[[2]]
+  fall <- (gasPressureRatio(high) * gasHumidityRatio(high)) /
+    (gasPressureRatio(low) * gasHumidityRatio(low))
+  # The whole alveolar gas falls by the pressure's ratio, carbon dioxide with
+  # the rest, although carbon dioxide itself falls by less
+  expect_equal(total(at[2]), total(at[1]) * fall, tolerance = 1e-10)
+  expect_gt(sim$carbonDioxide[at[2], 1], sim$carbonDioxide[at[1], 1] * fall)
+})
+
+test_that("a step at the very end of the plot records the ventilation after it", {
+  d <- rbind(co2Table(flow = 6), data.frame(Drug = "ventilation", Time = 30, Dose = 0))
+  events <- physiologyEventsFrom(eventTableRows(
+    Time = 30, Event = "Physiology", Settings = physiologyEventEncode(c(cardiac = 0.5))))
+  sim <- co2Run(d, maximum = 30, physiologyEvents = events)
+  n <- length(sim$timeLine)
+  expect_equal(sim$timeLine[n], 30)
+  expect_equal(sim$ventilation[n], 0)
+  expect_gt(sim$ventilation[n - 1], 0)
+  expect_true(is.na(gasCarbonDioxide(sim)$PETCO2[n]))
+})
