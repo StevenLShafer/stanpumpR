@@ -141,18 +141,21 @@ test_that("the arterial oxygen falls with the shunt (the help page's table)", {
   # became a state, 2026-11-29: at 30 minutes the stores are still emptying,
   # so the alveoli hold a little more carbon dioxide and less oxygen than in
   # the steady state)
-  expect_equal(round(ao(oxygen)[["PaO2"]]), 487)
-  expect_equal(round(ao(air)), c(PaO2 = 80, SaO2 = 96))
-  expect_equal(round(ao(oxygen, shunt = 0.2)[["PaO2"]]), 267)
-  expect_equal(round(ao(air, shunt = 0.03)), c(PaO2 = 96, SaO2 = 97))
-  expect_equal(round(ao(air, shunt = 0.3)), c(PaO2 = 55, SaO2 = 88))
+  # (487; 80 and 96; 267; 96 and 97; 55 and 88; then 93, 88 and 67, until
+  # Dash's dissociation curve at the blood's own pH, carbon dioxide and
+  # temperature, with Dash's dissolved oxygen, 2026-11-29)
+  expect_equal(round(ao(oxygen)[["PaO2"]]), 461)
+  expect_equal(round(ao(air)), c(PaO2 = 76, SaO2 = 96))
+  expect_equal(round(ao(oxygen, shunt = 0.2)[["PaO2"]]), 217)
+  expect_equal(round(ao(air, shunt = 0.03)), c(PaO2 = 94, SaO2 = 98))
+  expect_equal(round(ao(air, shunt = 0.3)), c(PaO2 = 52, SaO2 = 89))
   # No shunt, no arterial line: arterial is the alveolar
   expect_null(gasRunArterialOxygen(simulateGases(oxygen, maximum = 5, shunt = 0)))
   # Haemoglobin and altitude, on air at 10%
-  expect_equal(round(ao(air, haemoglobin = 7)[["SaO2"]]), 93)
+  expect_equal(round(ao(air, haemoglobin = 7)[["SaO2"]]), 94)
   expect_equal(round(ao(air, haemoglobin = 17)[["SaO2"]]), 96)
-  expect_equal(round(ao(air, altitude = 3000)[["SaO2"]]), 88)
-  expect_equal(round(ao(air, altitude = 5000)[["SaO2"]]), 67)
+  expect_equal(round(ao(air, altitude = 3000)[["SaO2"]]), 90)
+  expect_equal(round(ao(air, altitude = 5000)[["SaO2"]]), 73)
 })
 
 test_that("a physiology event records the shunt only away from its state's default", {

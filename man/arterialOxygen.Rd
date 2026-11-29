@@ -4,7 +4,18 @@
 \alias{arterialOxygen}
 \title{Arterial oxygen at each time of a gas run}
 \usage{
-arterialOxygen(alveolar, shunt, Qco, VO2, hb = ARTERIAL_OXYGEN_HAEMOGLOBIN)
+arterialOxygen(
+  alveolar,
+  shunt,
+  Qco,
+  VO2,
+  hb = ARTERIAL_OXYGEN_HAEMOGLOBIN,
+  pH = 7.4,
+  pco2 = 40,
+  temperature = 37,
+  pH37 = NULL,
+  pco237 = NULL
+)
 }
 \arguments{
 \item{alveolar}{the engine's alveolar oxygen, \% of a sea-level atmosphere
@@ -18,10 +29,19 @@ arterialOxygen(alveolar, shunt, Qco, VO2, hb = ARTERIAL_OXYGEN_HAEMOGLOBIN)
 where the engine has stopped consuming)}
 
 \item{hb}{haemoglobin, g/dL}
+
+\item{pH, pco2, temperature}{the arterial blood's plasma pH and carbon
+dioxide tension (mmHg) IN VIVO, at the body's temperature (C), one value
+or one per time}
+
+\item{pH37, pco237}{the same blood's as read at 37 C; NULL where the body
+is at 37 C}
 }
 \value{
-a data frame: PAO2 and PaO2 (mmHg), SaO2 (\%), and arterial, the
-PaO2 in the unit of the oxygen panel (\code{GAS_ALVEOLAR_TORR})
+a data frame: PAO2, PaO2 (mmHg, in vivo) and SaO2 (\%); PaO2at37,
+the arterial tension as a blood gas machine reads it at 37 C; and
+arterial, the PaO2 in the unit of the oxygen panel
+(\code{GAS_ALVEOLAR_TORR})
 }
 \description{
 Arterial oxygen at each time of a gas run

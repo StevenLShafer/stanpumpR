@@ -165,7 +165,9 @@ Equations 9a to 9d, 10 and 11 were confirmed on the page image (printed pages 10
 
 ### 8.3 Content
 
-    C_O2 = 1.34 × Hb × S + 0.00265 × PO2                  mL/dL; Hb in g/dL, Hct = 3 Hb
+    C_O2 = 1.34 × Hb × S + 0.00263 × PO2                  mL/dL; Hb in g/dL, Hct = 3 Hb
+
+(0.00263 as built, 2026-11-29: `W_bl × alpha_O2 × 22.256 L/mol`, Dash and Bassingthwaighte 2010's Appendix A, read on the page image; this draft had 0.00265 from rounded factors. It also takes equation 10a's temperature term, `1.37 − 0.0137 (T − 37) + 0.00058 (T − 37)²`.)
 
 The dissolved coefficient is Dash's, `W_bl × alpha_O2` = 0.81 × 1.46e-6 M/mmHg, at hematocrit 45% (it is `(1 - Hct) 0.94 + Hct 0.65` times `alpha_O2`, so it moves a little with the slider). **[for decision 8]** Dash's own capacity is 4 O₂ per haemoglobin, 1.39 mL/g. Recommended: keep 1.34, the clinical value, which allows for the haemoglobin that carries no oxygen.
 

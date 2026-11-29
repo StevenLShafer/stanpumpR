@@ -13,6 +13,8 @@ gasArterialOxygen(sim)
 arterialOxygen()'s data frame with Time, or NULL without oxygen
 }
 \description{
-Arterial oxygen of a simulateGases() run, at its own times
+The blood's pH, carbon dioxide and temperature are the run's own
+(\code{gasCarbonDioxide()}); a run without the carbon dioxide state
+(GasMan's mode) takes pH 7.4 and 40 mmHg.
 }
 \keyword{internal}

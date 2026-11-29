@@ -119,9 +119,13 @@ test_that("more metabolism lowers the alveolar and the arterial oxygen", {
   # stores are still emptying, so the alveoli hold a little more of it and
   # a little less oxygen.  Until then these pins passed a tolerance of 5
   # where five figures were meant, and held nothing.)
-  expect_equal(c(half$PAO2, half$PaO2, half$SaO2), c(128.67, 103.27, 97.95), tolerance = 2e-4)
-  expect_equal(c(usual$PAO2, usual$PaO2, usual$SaO2), c(109.06, 81.55, 95.95), tolerance = 2e-4)
-  expect_equal(c(twice$PAO2, twice$PaO2, twice$SaO2), c(68.96, 55.25, 88.32), tolerance = 2e-4)
+  # (the arterial 103.27 and 97.95, 81.55 and 95.95, 55.25 and 88.32 until
+  # Dash's dissociation curve, 2026-11-29: at half the metabolism and this
+  # ventilation the patient is alkalotic, at twice acidotic, and the curve
+  # moves with the pH)
+  expect_equal(c(half$PAO2, half$PaO2, half$SaO2), c(128.67, 88.44, 98.73), tolerance = 2e-4)
+  expect_equal(c(usual$PAO2, usual$PaO2, usual$SaO2), c(109.06, 76.59, 96.33), tolerance = 2e-4)
+  expect_equal(c(twice$PAO2, twice$PaO2, twice$SaO2), c(68.96, 58.83, 83.63), tolerance = 2e-4)
 })
 
 test_that("the arterial oxygen content takes the consumption in force", {
@@ -131,13 +135,17 @@ test_that("the arterial oxygen content takes the consumption in force", {
   body <- sim$body
   ox <- sim$state[["oxygen"]]
   n <- nrow(ox)
+  # (on the blood's own curve since 2026-11-29: its pH and carbon dioxide)
+  co2 <- gasCarbonDioxide(sim)[n, ]
   direct <- arterialOxygen(ox[n, 2], gasShunt(body), body$Q_cardiac, 2 * body$VO2,
-                           hb = ARTERIAL_OXYGEN_HAEMOGLOBIN)
+                           hb = ARTERIAL_OXYGEN_HAEMOGLOBIN, pH = co2$pHinVivo,
+                           pco2 = co2$PaCO2inVivo)
   expect_equal(metabolismEnd(sim)$PaO2, direct$PaO2)
   expect_equal(metabolismEnd(sim)$SaO2, direct$SaO2)
   # and not the body's own
   own <- arterialOxygen(ox[n, 2], gasShunt(body), body$Q_cardiac, body$VO2,
-                        hb = ARTERIAL_OXYGEN_HAEMOGLOBIN)
+                        hb = ARTERIAL_OXYGEN_HAEMOGLOBIN, pH = co2$pHinVivo,
+                        pco2 = co2$PaCO2inVivo)
   expect_gt(own$PaO2, direct$PaO2 + 1)
 })
 
@@ -149,8 +157,15 @@ test_that("cooling lowers the oxygen consumed, so the oxygen rises", {
   expect_gt(cold$PAO2, cool$PAO2)
   # (123.27, 93.95 and 97.30; 131.62, 103.50 and 97.96, until carbon dioxide
   # became a state, 2026-11-29)
-  expect_equal(c(cool$PAO2, cool$PaO2, cool$SaO2), c(122.88, 93.78, 97.29), tolerance = 2e-4)
-  expect_equal(c(cold$PAO2, cold$PaO2, cold$SaO2), c(131.14, 103.25, 97.95), tolerance = 2e-4)
+  # (the arterial 93.78 and 97.29, 103.25 and 97.95 until Dash's curve,
+  # 2026-11-29: these are in vivo, and cold blood holds its oxygen at a
+  # lower tension; as a blood gas machine reads the same blood at 37 C the
+  # tension is higher, below)
+  expect_equal(c(cool$PAO2, cool$PaO2, cool$SaO2), c(122.88, 71.09, 98.47), tolerance = 2e-4)
+  expect_equal(c(cold$PAO2, cold$PaO2, cold$SaO2), c(131.14, 70.63, 99.32), tolerance = 2e-4)
+  expect_gt(cool$PaO2at37, cool$PaO2 + 15)
+  expect_gt(cold$PaO2at37, cold$PaO2 + 25)
+  expect_equal(warm$PaO2at37, warm$PaO2)
   # Cooling to 27 C and halving the metabolism at 37 C consume the same
   # oxygen STPD; the lungs' litres differ with the temperature, so the runs
   # are close and not the same

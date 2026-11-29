@@ -565,13 +565,21 @@ at 1:2, with the 10 per cent shunt of anesthesia, after an hour:
 
 | Setting | Alveolar oxygen | Arterial oxygen | Saturation |
 |---|---|---|---|
-| Normal | 109 mmHg | 82 mmHg | 96.0% |
-| Metabolism x0.5 | 129 mmHg | 103 mmHg | 98.0% |
-| Metabolism x2 | 69 mmHg | 55 mmHg | 88.3% |
-| 32 °C | 123 mmHg | 94 mmHg | 97.3% |
-| 28 °C | 131 mmHg | 103 mmHg | 98.0% |
-| Respiratory quotient 0.7 | 110 mmHg | 82 mmHg | 96.0% |
-| Respiratory quotient 1.0 | 108 mmHg | 81 mmHg | 95.9% |
+| Normal | 109 mmHg | 77 mmHg | 96.3% |
+| Metabolism x0.5 | 129 mmHg | 88 mmHg | 98.7% |
+| Metabolism x2 | 69 mmHg | 59 mmHg | 83.6% |
+| 32 °C | 123 mmHg | 71 mmHg (95 as read at 37 °C) | 98.5% |
+| 28 °C | 131 mmHg | 71 mmHg (110 as read at 37 °C) | 99.3% |
+| Respiratory quotient 0.7 | 110 mmHg | 75 mmHg | 96.6% |
+| Respiratory quotient 1.0 | 108 mmHg | 80 mmHg | 95.8% |
+
+The arterial oxygen is read on the blood's own dissociation curve (*The
+dissociation curve*, below), so the settings act on it twice: through the
+alveolar oxygen, and through the carbon dioxide and pH they leave the blood
+at. At half the metabolism and this ventilation the arterial carbon dioxide
+is 19 mmHg and the pH 7.72, and haemoglobin holds its oxygen at a lower
+tension; at twice, 58 mmHg and 7.23, and the saturation is 84% at a tension
+that would give 90% at a normal pH.
 
 Metabolism matters most where oxygen is scarce: at low fresh gas flows, where
 the oxygen delivered must at least equal the oxygen consumed, on air, at
@@ -648,16 +656,16 @@ and haemoglobin 15 g/dL:
 | Shunt fraction | PaO2 on oxygen | PaO2 on oxygen 2 L/min, air 4 L/min | PaO2 on air | SaO2 on air |
 |---|---|---|---|---|
 | 0% | 667 mmHg | 293 mmHg | 106 mmHg | 98% |
-| 3% | 617 mmHg | 247 mmHg | 96 mmHg | 97% |
-| 5% | 582 mmHg | 217 mmHg | 91 mmHg | 97% |
-| 10% | 487 mmHg | 151 mmHg | 80 mmHg | 96% |
-| 15% | 382 mmHg | 111 mmHg | 72 mmHg | 94% |
-| 20% | 267 mmHg | 89 mmHg | 66 mmHg | 93% |
-| 30% | 104 mmHg | 67 mmHg | 55 mmHg | 88% |
+| 3% | 610 mmHg | 241 mmHg | 94 mmHg | 98% |
+| 5% | 570 mmHg | 207 mmHg | 88 mmHg | 97% |
+| 10% | 461 mmHg | 137 mmHg | 76 mmHg | 96% |
+| 15% | 342 mmHg | 100 mmHg | 68 mmHg | 95% |
+| 20% | 217 mmHg | 81 mmHg | 62 mmHg | 93% |
+| 30% | 88 mmHg | 62 mmHg | 52 mmHg | 89% |
 
 At 0% the arterial oxygen is the alveolar. Anaemia matters little at 10% (on
-air the SaO2 is 93% at 7 g/dL and 96% at 17), and altitude a great deal: on
-air the SaO2 is 96% at sea level, 88% at 3000 m and 67% at 5000 m, at the
+air the SaO2 is 94% at 7 g/dL and 96% at 17), and altitude a great deal: on
+air the SaO2 is 96% at sea level, 90% at 3000 m and 73% at 5000 m, at the
 ventilation set (the model does not hyperventilate as an awake person does).
 
 **The anesthetics.** During uptake the arterial partial pressure is below
@@ -708,7 +716,7 @@ ventilated lung is already nearly saturated, so the extra ventilation adds only
 the little oxygen that dissolves, while the shunted half of the blood arrives
 at mixed venous content. Hypoxaemia necessarily follows. stanpumpR computes the
 arterial oxygen from the alveolar oxygen the engine carries: the oxygen content
-of blood leaving the ventilated lung (Severinghaus's 1979 dissociation curve),
+of blood leaving the ventilated lung (*The dissociation curve*, below),
 less the shunt's share of the body's oxygen use. The oxygen the ventilated lung
 loads into its blood then equals the body's use exactly, the same oxygen the
 gas engine draws from the alveoli. The result is the oxygen panel's second
@@ -717,17 +725,17 @@ under its title while the tube is in. For a 70 kg patient at a cardiac output
 of 5 L/min and oxygen use of 0.25 L/min, breathing 2% sevoflurane in 6 L/min of
 fresh gas at a minute ventilation set to 6 L/min, half the cardiac output shunted
 gives, at 30 minutes and haemoglobin 15 g/dL (the sevoflurane dilutes the
-oxygen: without it the PaO2 at a 20% shunt is 279 mmHg, not 267):
+oxygen: without it the PaO2 at a 20% shunt is 228 mmHg, not 217):
 
 | Fresh gas (6 L/min) | End-tidal PO2 | PaO2 | SaO2 |
 |---|---|---|---|
-| Oxygen | 669 mmHg | 50 mmHg | 85% |
-| Oxygen 2 L/min, air 4 L/min | 294 mmHg | 44 mmHg | 79% |
-| Air | 107 mmHg | 40 mmHg | 75% |
+| Oxygen | 669 mmHg | 48 mmHg | 84% |
+| Oxygen 2 L/min, air 4 L/min | 294 mmHg | 43 mmHg | 79% |
+| Air | 107 mmHg | 39 mmHg | 75% |
 
-Even with pure oxygen, the PaO2 is about 50 mmHg. That is the shunt's
+Even with pure oxygen, the PaO2 is about 48 mmHg. That is the shunt's
 signature: more oxygen hardly helps, and neither does more ventilation (air at
-set to 3 L/min gives 74%, to 12 L/min 75%).
+set to 3 L/min gives 72%, to 12 L/min 76%).
 
 **Shunt fraction.** Ticking the box moves the **Shunt fraction** slider to
 50% of cardiac output, its maximum (Steven Shafer, 25 November 2026; one
@@ -738,11 +746,11 @@ table above:
 
 | Shunt fraction | PaO2 on oxygen | SaO2 on oxygen | PaO2 on air | SaO2 on air |
 |---|---|---|---|---|
-| 50% | 50 mmHg | 85% | 40 mmHg | 75% |
-| 40% | 66 mmHg | 93% | 47 mmHg | 83% |
-| 30% | 104 mmHg | 98% | 55 mmHg | 88% |
-| 20% | 267 mmHg | 100% | 66 mmHg | 93% |
-| 10% | 487 mmHg | 100% | 80 mmHg | 96% |
+| 50% | 48 mmHg | 84% | 39 mmHg | 75% |
+| 40% | 61 mmHg | 92% | 45 mmHg | 83% |
+| 30% | 88 mmHg | 97% | 52 mmHg | 89% |
+| 20% | 217 mmHg | 100% | 62 mmHg | 93% |
+| 10% | 461 mmHg | 100% | 76 mmHg | 96% |
 | 0% | 667 mmHg | 100% | 106 mmHg | 98% |
 
 On oxygen the PaO2 climbs steeply below a shunt of about 30%, as the
@@ -756,7 +764,7 @@ slider with the box.
 shown with the Shunt fraction slider. The oxygen the shunted half fails to carry is the same number
 of millilitres per decilitre whatever the haemoglobin, so it is a larger share
 of a smaller capacity, and an anaemic patient desaturates more: on pure oxygen
-the SaO2 is 68% at 7 g/dL and 87% at 17 g/dL, on air 48% and 77%. A physiology
+the SaO2 is 67% at 7 g/dL and 85% at 17 g/dL, on air 48% and 77%. A physiology
 event records it, so a transfusion or a bleed can be followed. It also sets
 the haematocrit, which moves each volatile agent's blood:gas coefficient
 (*Haematocrit changes solubility too*, above), at any shunt.
@@ -787,7 +795,28 @@ fraction slider, or a physiology event that lowers it, can only step through;
 the lungs' unequal sizes; the slow absorption of the
 gas trapped in the unventilated lung; the blood's own oxygen store, so the
 arterial oxygen changes at once with the tube or the fresh gas rather than over
-a circulation time; and the dissociation curve's shift with temperature and pH.
+a circulation time.
+
+**The dissociation curve.** How much oxygen haemoglobin holds at a given
+tension depends on the blood's temperature, pH and carbon dioxide. stanpumpR
+uses the curve of Dash, Korman and Bassingthwaighte, whose half-saturation
+tension, the P50, is 26.8 mmHg at 37 °C, pH 7.4 and a carbon dioxide of
+40 mmHg, and moves with all three: 20.6 mmHg at 32 °C and 16.8 at 28 °C;
+31 mmHg at pH 7.2 and 23 at pH 7.6. The curve is read at the patient's own
+temperature, with the arterial pH and carbon dioxide the gas engine computes.
+So a hyperventilated or cooled patient, whose haemoglobin binds oxygen more
+tightly, has a lower arterial oxygen tension for the same oxygen in the
+blood, and an acidotic patient a lower saturation at the same tension.
+Dissolved oxygen is 0.0026 mL/dL for each mmHg, also Dash's; each gram of
+haemoglobin carries 1.34 mL when saturated. At standard conditions the curve
+agrees with Severinghaus's, which stanpumpR used at every temperature and pH
+until 29 November 2026, to within 0.3 of a percentage point of saturation.
+
+In a cooled patient the arterial oxygen has two readings. In vivo, at the
+patient's temperature, is what the blood has in the patient, and it is what
+stanpumpR plots beside the alveolar oxygen. A blood gas machine warms the
+sample to 37 °C, where the same blood with the same oxygen reads higher:
+71 mmHg in vivo at 32 °C is 95 mmHg in the machine.
 
 ## Body temperature and the intravenous drugs
 
@@ -1007,6 +1036,15 @@ cerebral blood flow: a systematic review of cardio-cerebral coupling.
 Cook DJ, Proper JA, Orszulak TA, Daly RC, Oliver WC. Effect of pump flow rate
 on cerebral blood flow during hypothermic cardiopulmonary bypass in adults.
 *J Cardiothorac Vasc Anesth* 1997;11:415-9. doi:10.1016/s1053-0770(97)90047-1
+
+Dash RK, Bassingthwaighte JB. Erratum to: Blood HbO2 and HbCO2 dissociation
+curves at varied O2, CO2, pH, 2,3-DPG and temperature levels. *Ann Biomed Eng*
+2010;38:1683-701. doi:10.1007/s10439-010-9948-y
+
+Dash RK, Korman B, Bassingthwaighte JB. Simple accurate mathematical models of
+blood HbO2 and HbCO2 dissociation curves at varied physiological conditions:
+evaluation and comparison with other models. *Eur J Appl Physiol*
+2016;116:97-113. doi:10.1007/s00421-015-3228-3
 
 Eger EI II, Severinghaus JW. Effect of uneven pulmonary distribution of blood
 and gas on induction with inhalation anesthetics. *Anesthesiology*
