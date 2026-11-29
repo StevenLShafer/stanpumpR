@@ -49,14 +49,25 @@
 #    editing anything for a drug, search MERGED master commits and EVERY open
 #    pull request by DIFF CONTENT, never by path or title:
 #
-#      git fetch origin master && git log --oneline -i -G "<drug>" origin/master -15
-#      prs=$(gh pr list --state open --json number --jq '.[].number') || exit 1
-#      for n in $prs; do gh pr diff "$n" | grep -qi "<drug>" && echo "PR $n"; done
+#      git fetch origin master -q || { echo "FETCH FAILED"; exit 1; }
+#      git log --oneline -i -G "<drug>" origin/master -15
+#      prs=$(gh pr list --state open --limit 200 --json number --jq '.[].number') \
+#        || { echo "PREFLIGHT FAILED: could not list open PRs"; exit 1; }
+#      for n in $prs; do
+#        d=$(gh pr diff "$n") || { echo "PR $n: COULD NOT READ -- treat as unknown"; continue; }
+#        printf '%s' "$d" | grep -qi "<drug>" && echo "PR $n touches it"
+#      done
 #
-#    Use -G, not -S: the pickaxe -S reports only commits that change the NUMBER
-#    of occurrences, so a commit editing an existing row leaves no trace.  Make
-#    every step fail LOUDLY -- a `gh pr diff` that wrote nothing because it
-#    errored looks exactly like a pull request that does not mention the drug.
+#    Three details, each of which has cost somebody an afternoon:
+#      * Use -G, not the -S pickaxe.  -S reports only commits that change the
+#        NUMBER of occurrences, so a commit editing an existing row leaves no
+#        trace.  On this repository -G 'ephedrine' finds 12 commits to -S's 7.
+#      * --limit 200.  `gh pr list` returns at most 30 by default, silently.
+#      * Capture the diff, then search the captured text, and say so when the
+#        capture FAILS.  `gh pr diff | grep -q` cannot tell a diff that does not
+#        mention the drug from a command that errored and printed nothing
+#        (CodeRabbit and Devin Review, PR #1045).  A check that passes silently
+#        when it could not run is worse than no check.
 #
 # 2. Rscript is NOT on PATH and NOT under "C:/Program Files/R":
 #      "C:/Program Files (x86)/R/R-4.6.1/bin/Rscript.exe"
@@ -83,10 +94,15 @@
 # -----------------------------------------------------------------------------
 # WHEN A ROW IS DONE
 #
-# Set its status to "done <pull request URL>" -- that exact shape, because the
-# tooling tests startsWith("done").  A status of plain "done" is also read, but
-# the URL is what lets the next session find the work.  Then tell Paper
-# management.
+# Set its status to EXACTLY "done <pull request URL>", or the bare word "done".
+# Nothing else is read as finished: _build/arrivals.py matches the FORMAT
+# /^done(\s+https?:\/\/\S+)?$/, deliberately, so that a live row worded "done
+# after the paper arrives" cannot hide.  A status such as "done (#1032): built
+# as ..." or "done: in the archive with a card" therefore keeps being reported
+# as outstanding -- 15 rows were in that state on 2026-11-28, eleven of them
+# written that morning by Paper management itself.  Put the explanation in
+# what_the_paper_would_let_us_do, never in the status.  Then tell Paper
+# management, which clears the register.
 #
 # And if a row turns out to need a paper that is NOT in the archive, leave the
 # row alone, say so, and hand it back: that is the register working.
@@ -102,14 +118,31 @@ if (!dir.exists(archive))
 
 rows <- utils::read.csv(register, stringsAsFactors = FALSE, colClasses = "character")
 
-# In the archive?  Filed PDFs are named PMID_<pmid>.pdf.
-held <- unique(sub("^PMID_(\\d+).*$", "\\1",
-                   grep("^PMID_\\d+", list.files(archive), value = TRUE)))
+# IN THE ARCHIVE?  The article is PMID_<n>.pdf, or PMID_<n>_aam.pdf for an
+# accepted manuscript.  Any other suffix is a SUPPLEMENT (_mmc1, _sup1, _ESM1,
+# _SDC1, _erratum), and the supplement filer writes one even when the article
+# itself has not arrived -- so a prefix match on "PMID_<n>" would call the paper
+# present when only its supplement is here and send you to read a PDF that is
+# not there (Devin Review, PR #1045).  This is the rule _build/arrivals.py uses,
+# which distinguishes the suffixes for the same reason.
+pdfs <- grep("^PMID_\\d+(_[A-Za-z0-9]+)?\\.pdf$", list.files(archive),
+             value = TRUE, ignore.case = TRUE)
+article <- grepl("^PMID_\\d+(_aam)?\\.pdf$", pdfs, ignore.case = TRUE)
+held <- unique(sub("^PMID_(\\d+).*$", "\\1", pdfs[article]))
 
-# A finished row.  Statuses read "done https://...", "done (#1032): ..." and
-# "dropped: ...", so testing == "done" misses most of them -- that mistake
-# inflated the first count of this work from 50 to 89.
-settled <- grepl("^(done|dropped)", trimws(tolower(rows$status)))
+# A FINISHED ROW, matched as a FORMAT and never as a prefix.  Do not "simplify"
+# this to startsWith("done"): _build/arrivals.py tried exactly that, and
+# CodeRabbit's finding on PR #965 removed it, because it hides a LIVE row worded
+# "done after the paper arrives" -- the very fault the matcher exists to prevent.
+# This brief's first draft reintroduced the prefix rule and Devin Review caught
+# it (PR #1045).  The register's only failure mode is a row nobody sees, so an
+# unfamiliar status must be REPORTED, not dropped.  Keep this identical to
+# arrivals.py's DONE_STATUS; if you need a new settled wording, change the data
+# to the canonical form rather than loosening this.
+# This is arrivals.py's DONE_STATUS character for character.  Two rows are
+# worded "dropped: <reason>", which it reads as live; both have no PMID, so they
+# never reach this list, and over-reporting is the safe direction anyway.
+settled <- grepl("^done(\\s+https?://\\S+)?$", trimws(tolower(rows$status)))
 
 # The three areas a live session already owns, as of 2026-11-28.
 gas <- grepl(paste0("gas-engine|advanceClosedFormGas|altitude\\.R|arterialOxygen|",
@@ -135,19 +168,46 @@ for (i in seq_len(nrow(work))) {
               substr(sub(";.*$", "", work$where[i]), 1, 56)))
 }
 
-cat("\nSuggested order: smallest first, to find the rhythm.\n")
-cat("  1. PMID 41152149  lumefantrine  -- confirm two pregnancy factors on the\n")
-cat("     PDF's Table 2 (they were read from the PubMed Central text) and write\n")
-cat("     its card.  This is the one Shafer asked for first.\n")
-cat("  2. PMID 33124006 rosuvastatin and 29736889 evolocumab -- confirm the\n")
-cat("     models' parameters on the PDF; nothing changes unless a value moves.\n")
-cat("  3. PMID 22820910 clozapine, 40413686 nortriptyline, 21306419 scopolamine\n")
-cat("     -- one job, three times: anchor each at its source's cohort, per\n")
-cat("     docs/weight-adjustment.md, 'Anchoring at the source's cohort'.  Read\n")
-cat("     that section ONCE, then apply it.  Tests divide the old pins by\n")
-cat("     cohortFactorsIndependent() (tests/testthat/helpers.R).\n")
-cat("  4. The three esketamine rows, two mycophenolate, bleomycin, ciprofol,\n")
-cat("     levosimendan -- read each row; several are card or open-question work\n")
-cat("     rather than model changes.\n\n")
+# The suggested order is FILTERED THROUGH the work list, so a row that has been
+# finished stops being suggested.  The first draft printed a fixed list, which
+# meant that the moment lumefantrine was marked done the brief told the next
+# reader to start with it while omitting it from the list above -- one run, two
+# contradictory instructions (Devin Review and CodeRabbit, PR #1045).
+suggestions <- list(
+  list(pmids = "41152149",
+       text = c("confirm two pregnancy factors on the PDF's Table 2 (they were read",
+                "from the PubMed Central text) and write its card.  Shafer asked",
+                "for this one first.")),
+  list(pmids = c("33124006", "29736889"),
+       text = c("confirm the models' parameters on the PDF; nothing changes unless",
+                "a value moves.")),
+  list(pmids = c("22820910", "40413686", "21306419"),
+       text = c("one job, three times: anchor each at its source's cohort, per",
+                "docs/weight-adjustment.md, 'Anchoring at the source's cohort'.",
+                "Read that section ONCE, then apply it.  The tests divide the old",
+                "pins by cohortFactorsIndependent() (tests/testthat/helpers.R).")),
+  list(pmids = c("19741495", "8329260", "3970799", "19904584", "39710604",
+                 "6188571", "37976683", "15025738"),
+       text = c("read each row before planning: several are digest-card or",
+                "open-question work rather than model changes."))
+)
 
-cat("Ask Paper management [4778e7] anything about the archive.  Do not write to it.\n\n")
+live <- function(p) p[p %in% work$pmid]
+shown <- 0L
+for (s in suggestions) {
+  p <- live(s$pmids)
+  if (!length(p)) next
+  shown <- shown + 1L
+  if (shown == 1L) cat("\nSuggested order: smallest first, to find the rhythm.\n")
+  cat(sprintf("  %d. PMID %s -- %s\n", shown, paste(p, collapse = ", "), s$text[1]))
+  if (length(s$text) > 1) cat(paste0("     ", s$text[-1], "\n"), sep = "")
+}
+
+done_here <- setdiff(unlist(lapply(suggestions, `[[`, "pmids")), work$pmid)
+if (length(done_here))
+  cat("\nAlready settled since this brief was written, so not suggested:",
+      paste(done_here, collapse = ", "), "\n")
+if (!nrow(work))
+  cat("\nNothing outstanding. Tell Paper management [4778e7] the list is clear.\n")
+
+cat("\nAsk Paper management [4778e7] anything about the archive. Do not write to it.\n\n")
