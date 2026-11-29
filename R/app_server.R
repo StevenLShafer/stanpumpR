@@ -773,6 +773,10 @@ app_server <- function(input, output, session) {
           DT <- converted
         }
       }
+      if (length(restoredDT$notes) > 0) {
+        showNotification(paste(restoredDT$notes, collapse = " "), id = "bookmarkRenamed",
+                         type = "warning", duration = 20)
+      }
       restoredET <- restoredEventTable(state$values$ET, getEventDefaults(), eventTableInit)
       if (restoredDT$changed || restoredET$changed) {
         showNotification(paste("The link's dose or event table had entries that could not be read.",

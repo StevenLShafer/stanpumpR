@@ -107,9 +107,14 @@ test_that("a link that dosed piperacillin before Zosyn is read as Zosyn", {
   # piperacillin, 8/9 of Zosyn's weight, so its unit is blanked and said
   expect_identical(r$table$Units, c("mg", "", "mg/kg qid"))
   expect_identical(r$table$Dose, c("4500", "4000", "0"))
-  expect_true(r$changed)
-  expect_false(restoredDoseTable(list(Drug = "piperacillin", Time = "0", Dose = "4500",
-                                      Units = "mg pip-tazo"), dd)$changed)
+  # and the app says why, in a note of its own (Devin's QA of PR #1041)
+  expect_false(r$changed)
+  expect_length(r$notes, 1)
+  expect_match(r$notes, "8/9 of a Zosyn dose")
+  r1 <- restoredDoseTable(list(Drug = "piperacillin", Time = "0", Dose = "4500",
+                               Units = "mg pip-tazo"), dd)
+  expect_false(r1$changed)
+  expect_length(r1$notes, 0)
 })
 
 test_that("the Simulation API sends a dose of piperacillin to Zosyn", {

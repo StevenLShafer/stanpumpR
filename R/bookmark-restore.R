@@ -25,7 +25,8 @@
 #' @param drugDefaults the session's drug table
 #' @returns list(table = a dose table of character columns Drug, Time, Dose,
 #'   Units with at least one row, changed = TRUE when anything was blanked or
-#'   dropped)
+#'   dropped, notes = sentences saying what a renamed drug's rows became,
+#'   which the caller shows as they are)
 #' @noRd
 restoredDoseTable <- function(x, drugDefaults)
 {
@@ -33,7 +34,7 @@ restoredDoseTable <- function(x, drugDefaults)
   blank <- data.frame(Drug = "", Time = "", Dose = "", Units = "", stringsAsFactors = FALSE)
   table <- tryCatch(as.data.frame(x, stringsAsFactors = FALSE), error = function(e) NULL)
   if (!is.list(x) || is.null(table) || !all(columns %in% names(table))) {
-    return(list(table = blank, changed = !is.null(x)))
+    return(list(table = blank, changed = !is.null(x), notes = character(0)))
   }
   table <- table[, columns, drop = FALSE]
   changed <- FALSE
@@ -55,12 +56,13 @@ restoredDoseTable <- function(x, drugDefaults)
   }
   for (col in columns) table[[col]] <- text(table[[col]])
 
+  notes <- character(0)
   for (i in seq_len(nrow(table))) {
     renamed <- renamedDoseRow(table$Drug[i], table$Units[i])
     if (!is.null(renamed)) {
       table$Drug[i] <- renamed$drug
       table$Units[i] <- renamed$units
-      if (renamed$changed) changed <- TRUE
+      notes <- union(notes, renamed$note)
     }
     row <- table[i, ]
     drug <- row$Drug
@@ -92,7 +94,7 @@ restoredDoseTable <- function(x, drugDefaults)
   }
   if (nrow(table) == 0) table <- blank
   rownames(table) <- NULL
-  list(table = table, changed = changed)
+  list(table = table, changed = changed, notes = notes)
 }
 
 #' A dose row of a drug since renamed, as its new name reads it
@@ -103,20 +105,24 @@ restoredDoseTable <- function(x, drugDefaults)
 #' "pip-tazo" unit is exactly Zosyn's unit of the same name without the word;
 #' a plain unit was piperacillin, 8/9 of Zosyn's weight, so the row becomes
 #' Zosyn with its unit blanked and said, never silently read at the wrong
-#' basis.
+#' basis.  The note names what changed (Devin's QA of PR #1041: the generic
+#' "could not be read" gave no reason).
 #'
 #' @param drug,units one row's Drug and Units, as text
 #' @returns NULL for a row that names no renamed drug, else list(drug, units,
-#'   changed)
+#'   note), the note NULL where nothing needs saying
 #' @noRd
 renamedDoseRow <- function(drug, units)
 {
   if (!identical(drug, "piperacillin")) return(NULL)
   units <- if (is.na(units)) "" else units
-  if (!nzchar(units)) return(list(drug = "Zosyn", units = "", changed = FALSE))
+  if (!nzchar(units)) return(list(drug = "Zosyn", units = "", note = NULL))
   product <- sub(" pip-tazo", "", units, fixed = TRUE)
-  if (!identical(product, units)) return(list(drug = "Zosyn", units = product, changed = FALSE))
-  list(drug = "Zosyn", units = "", changed = TRUE)
+  if (!identical(product, units)) return(list(drug = "Zosyn", units = product, note = NULL))
+  list(drug = "Zosyn", units = "", note = paste0(
+    "Piperacillin is now dosed as Zosyn (piperacillin and tazobactam). ",
+    "A dose of the link's in '", units, "' was mg of piperacillin, which is 8/9 of a ",
+    "Zosyn dose, so its unit was cleared: enter the Zosyn dose (4 g piperacillin is 4.5 g of Zosyn)."))
 }
 
 #' The event table of a bookmark link: the rows with a known event and a time
