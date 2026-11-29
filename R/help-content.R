@@ -402,11 +402,20 @@ helpSearchIndex <- function(drugDefaults = getDrugDefaultsGlobal()) {
 
 #' The text of one page, as the search sees it
 #'
-#' Every page is searched by its rendered text, except the generated drug
-#' pages and the drug index.  Rendering those runs every drug model at the
-#' reference patients, which made the first search take 20 to 35 seconds; their
-#' searchable words are in the drug's title, units, citation, narrative and
-#' scenarios, which are read without running the model (helpDrugSearchText()).
+#' Every page is searched by the words written for it, never by what the code
+#' builds into it.  Rendering the generated drug pages runs every drug model at
+#' the reference patients, which made the first search take 20 to 35 seconds;
+#' their searchable words are in the drug's title, units, citation, narrative
+#' and scenarios, which are read without running the model
+#' (helpDrugSearchText()).  The same held, after that was fixed, for the
+#' hand-written pages' generated blocks (R/help-generated.R) and the
+#' bibliography: the physiology page's seven tables took 24 s of a first search
+#' of 36 s, the pregnancy table 2.3 s, and the bibliography, which runs every
+#' model at six patients to collect its citations, 4.7 s (2026-11-28).  So a
+#' hand-written page is searched without its generated blocks
+#' (helpWrittenText()), and the bibliography by its hand-written part: each
+#' model's citation is already in its drug's own text.  A word found only in a
+#' generated table is therefore not found by the search.
 #' @noRd
 helpPageSearchText <- function(id, drugDefaults = getDrugDefaultsGlobal(),
                                scenarios = helpScenarios()) {
@@ -416,7 +425,26 @@ helpPageSearchText <- function(id, drugDefaults = getDrugDefaultsGlobal(),
   if (startsWith(id, "drugs/") && !isGasDrug(sub("^drugs/", "", id))) {
     return(helpDrugSearchText(sub("^drugs/", "", id), drugDefaults, scenarios))
   }
-  helpPlainText(helpPageHTML(id, drugDefaults))
+  if (id == "references") {
+    return(helpPlainText(paste("Pharmacokinetic models in the drug library",
+                               helpWrittenText("references"))))
+  }
+  if (startsWith(id, "drugs/") || startsWith(id, "scenarios/")) {
+    return(helpPlainText(helpPageHTML(id, drugDefaults)))
+  }
+  helpPlainText(helpWrittenText(id))
+}
+
+#' A hand-written page as HTML, without its generated blocks
+#'
+#' For the search (helpPageSearchText()): each block's marker line is dropped
+#' rather than built.
+#' @noRd
+helpWrittenText <- function(id) {
+  text <- helpReadMarkdown(id)
+  if (is.null(text) || !nzchar(text)) return("")
+  lines <- strsplit(text, "\n", fixed = TRUE)[[1]]
+  helpMarkdownToHTML(paste(lines[!grepl(HELP_GENERATED_MARKER, lines)], collapse = "\n"))
 }
 
 helpSearchIndexCached <- function() {

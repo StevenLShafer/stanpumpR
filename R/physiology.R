@@ -1198,6 +1198,36 @@ physiologyPanel <- function()
     # PR 1029)
     relevantField(
     "ventilation",
+    # Metabolism and the respiratory quotient (R/gasProperties.R; Shafer,
+    # 2026-11-26): oxygen consumption and carbon dioxide production
+    fieldHelp(
+      sliderInput(
+        inputId = "physiology_metabolism",
+        label = "Metabolism (multiple of normal)",
+        min = GAS_METABOLISM_MIN, max = GAS_METABOLISM_MAX,
+        value = GAS_METABOLISM_DEFAULT, step = GAS_METABOLISM_STEP
+      ),
+      paste("Oxygen consumption as a multiple of normal, 3.5 mL/kg/min.",
+            "Body temperature acts on it as well: it falls 6.9% per degree",
+            "(a Q10 of 2.0, Tveita and Sieck 2022), to 71% of normal at",
+            "32 \u00b0C, which is why patients are cooled for cardiac and",
+            "brain surgery. Carbon dioxide production follows through the",
+            "respiratory quotient. Lower consumption leaves more oxygen in",
+            "the alveoli and the arterial blood."),
+      placement = "right"
+    ),
+    fieldHelp(
+      sliderInput(
+        inputId = "physiology_rq",
+        label = "Respiratory quotient",
+        min = GAS_RQ_MIN, max = GAS_RQ_MAX,
+        value = GAS_RESPIRATORY_QUOTIENT, step = GAS_RQ_STEP
+      ),
+      paste("Carbon dioxide produced per oxygen consumed. It follows the",
+            "fuel being oxidised: about 0.7 for fat, 0.8 for a mixed diet,",
+            "1.0 for carbohydrate. It does not depend on body habitus."),
+      placement = "right"
+    ),
     fieldHelp(
       selectInput(
         inputId = "physiology_ie",
@@ -1309,7 +1339,8 @@ physiologyFromInputs <- function(values)
 physiologyCovariateRows <- function(physiology, temperature = NULL,
                                     altitude = NULL, endobronchial = FALSE,
                                     events = NULL, haemoglobin = NULL,
-                                    shunt = NULL, ieRatio = NULL)
+                                    shunt = NULL, ieRatio = NULL,
+                                    metabolism = NULL, respiratoryQuotient = NULL)
 {
   # With physiology events (R/physiologyEvents.R) the simulation ran at
   # normal physiology from time 0 and each event's settings from its time;
@@ -1340,7 +1371,9 @@ physiologyCovariateRows <- function(physiology, temperature = NULL,
                            "Endobronchial intubation, inhaled anesthetics",
                            "Shunt fraction (%), inhaled anesthetics",
                            "Haemoglobin (g/dL), arterial oxygen",
-                           "I:E ratio, inhaled anesthetics"),
+                           "I:E ratio, inhaled anesthetics",
+                           "Metabolism (multiple of normal), inhaled anesthetics",
+                           "Respiratory quotient, inhaled anesthetics"),
              Value = c(unname(value), if (is.null(t)) "unreadable" else format(t),
                        if (is.null(h)) "unreadable" else
                          sprintf("%s (%.0f Torr)", format(h), barometricPressure(h)),
@@ -1350,7 +1383,9 @@ physiologyCovariateRows <- function(physiology, temperature = NULL,
                          if (is.null(s)) "unreadable" else format(round(100 * s, 1))
                        },
                        format(haemoglobinFromInput(haemoglobin)),
-                       paste0("1:", format(ieRatioFromInput(ieRatio)))),
+                       paste0("1:", format(ieRatioFromInput(ieRatio))),
+                       format(metabolismFromInput(metabolism)),
+                       format(respiratoryQuotientFromInput(respiratoryQuotient))),
              stringsAsFactors = FALSE)
 }
 
@@ -1386,15 +1421,22 @@ physiologySummary <- function(physiology)
 #'   they moved it said nothing, and otherwise it said the agents respond to
 #'   cardiac output and temperature only (Carbon's second repository audit,
 #'   2026-11-19, A2-F24)
+#' @param gasSettings whether another of the inhaled agents' own settings is
+#'   off normal: the shunt, the haemoglobin, the metabolism or the respiratory
+#'   quotient, each of which moves their curves.  With only one of those
+#'   moved beside liver function the note still said the agents respond to
+#'   the four older controls only (Devin's review of PR 1039, 2026-11-28)
 #' @noRd
 physiologyNote <- function(physiology, drugs,
                            temperature = NULL, skipped = character(0),
-                           altitude = ALTITUDE_DEFAULT, endobronchial = FALSE)
+                           altitude = ALTITUDE_DEFAULT, endobronchial = FALSE,
+                           gasSettings = FALSE)
 {
   physiology <- checkPhysiology(physiology)
   if (!is.null(temperature)) physiology[["temperature"]] <- checkBodyTemperature(temperature)
   cold <- physiology[["temperature"]] != PHYSIOLOGY_TEMPERATURE_DEFAULT
-  gasOnly <- !isTRUE(altitude == ALTITUDE_DEFAULT) || isTRUE(endobronchial)
+  gasOnly <- !isTRUE(altitude == ALTITUDE_DEFAULT) || isTRUE(endobronchial) ||
+    isTRUE(gasSettings)
   if ((physiologyIsNormal(physiology) && !gasOnly) || length(drugs) == 0) return(NULL)
   drugs <- unique(drugs)
   # The carrier gases and the ventilation are settings, not drugs.  The agents
@@ -1429,8 +1471,9 @@ physiologyNote <- function(physiology, drugs,
     if (length(gasAgents) && !gasMoved)
       tags$p(class = "text-muted",
              tags$strong("Inhaled agents "), "(", paste(gasAgents, collapse = ", "),
-             paste(") respond to cardiac output, body temperature, altitude and",
-                   "endobronchial intubation only."))
+             paste(") respond only to cardiac output, body temperature and their",
+                   "own settings: altitude, endobronchial intubation, shunt,",
+                   "haemoglobin, metabolism and the respiratory quotient."))
   )
 }
 
