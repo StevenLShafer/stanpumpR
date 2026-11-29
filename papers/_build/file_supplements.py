@@ -165,10 +165,17 @@ def only(hits, how):
       - the DOI is on more than one row, which is a conflict to resolve in the queue, and naming the
         candidates is the whole use of the report.
     """
-    stems = sorted({x["stem"] for x in hits})
-    if len(stems) > 1:  # rows that agree on the article are not an ambiguity, however many there are
-        return None, "%s -- that DOI is on %d articles (%s): resolve them before this can be filed" % (
-            how, len(stems), ", ".join(stems)), True
+    # Rows that agree on the ARTICLE are not an ambiguity, however many there are -- a paper ordered twice
+    # still files.  Identity is the PMID where there is one and the whole DOI otherwise, NOT the stem: a
+    # DOI_ stem maps every run of characters outside A-Za-z0-9. to "_", so 10.1111/abc-123 and
+    # 10.1111/abc_123 share one, and deduplicating by it would file a supplement under whichever came
+    # first (CodeRabbit, PR #1060, 2026-11-29; no two references collide today, and the collapse was
+    # mine, from the commit before this one).  The message names what it deduplicated by, for the same
+    # reason: a stem cannot be read back to a DOI.
+    seen = sorted({(x["pmid"] and "PMID %s" % x["pmid"]) or x["doi"] for x in hits})
+    if len(seen) > 1:
+        return None, "%s -- that name matches %d articles (%s): resolve them before this can be filed" % (
+            how, len(seen), ", ".join(seen)), True
     r = hits[0] if hits else None
     if r is not None and r.get("unarchived"):
         return None, "%s -- that is PMID %s in the download queue, whose PDF is not in the archive" % (
