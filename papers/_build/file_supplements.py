@@ -116,7 +116,7 @@ if os.path.exists(QUEUE_PATH):
                  "label": ("%s %s" % (row.get("journal") or "", row.get("year") or "")).strip(),
                  "stem": "PMID_%s" % pmid}
             queued.append(r)
-            queued_by_doi.setdefault(doi, r)
+            queued_by_doi.setdefault(doi, []).append(r)
             if "/" in doi:
                 queued_by_squashed.setdefault(re.sub(r"[^a-z0-9]", "", doi.split("/", 1)[1]), []).append(r)
 
@@ -176,8 +176,12 @@ def from_name(name):
     if m:
         doi = (m.group(1) + "/" + m.group(2)).lower()
         sub = re.search(r"sup[-_](\d{4})", n, re.I)
-        r, how = only([x for x in (by_doi.get(doi) or queued_by_doi.get(doi),) if x],
-                      "DOI %s in the download link" % doi)
+        # Keyed by DOI and holding every row, so two queue rows that share a DOI are reported as an
+        # ambiguity rather than resolved to whichever came first: a supplement filed under the wrong
+        # stem cannot be repaired by correcting the queue, since the next run knows the bytes and
+        # recycles the original (CodeRabbit, PR #1060, 2026-11-29; no DOI is doubled in the queue today).
+        hits = [by_doi[doi]] if doi in by_doi else queued_by_doi.get(doi, [])
+        r, how = only(hits, "DOI %s in the download link" % doi)
         return r, "sup" + (sub.group(1) if sub else "0001"), how
     m = WILEY.match(n)
     if m:
