@@ -48,10 +48,19 @@
 # category (footnote c), which is the clinical case: a patient with PAH
 # (63%), on the tablet (81%), female (57%), not Asian, with normal or mildly
 # impaired renal and hepatic function.  Held: PAH (not the healthy
-# volunteer's +27%), the tablet, not Asian (the Patient Profile has no race).
-# Applied: sex; weight; and renal impairment from the Patient Profile's
-# creatinine by the paper's own MDRD equation (egfrMDRD(), Table 2 footnote
-# c), moderate or severe below 60 mL/min/1.73 m2, a step as published.
+# volunteer's +27%), the tablet.  Applied: sex; weight; renal impairment from
+# the Patient Profile's creatinine by the paper's own MDRD equation
+# (egfrMDRD(), Table 2 footnote c), moderate or severe below 60 mL/min/1.73 m2,
+# a step as published; and race.
+#
+# RACE (Table 3; applied since 2026-11-29 from the Patient Profile's Race field,
+# R/race.R).  The source's single Asian level lowers three parameters -- the
+# parent's V1 x (1 - 0.219) (MACITENTAN_V1_ASIAN, here), and the metabolite's
+# CL2 x (1 - 0.158) and V2 x (1 - 0.163) (in R/drugs_aprocitentan.R, reached
+# through the aprocitentan() call) -- so all four Asian categories take them and
+# every other category and Not entered take the non-Asian reference, the curve
+# the model showed before the field existed.  CL1 (the parent's clearance) has
+# no race term.
 #
 # Three readings, recorded as decisions in the PR (2026-11-16):
 #   - Figure 1 and Table 3 give path 2 a lag and no zero-order duration; the
@@ -117,6 +126,7 @@ MACITENTAN_V1     <- 34.4    # L
 MACITENTAN_CL1    <- 1.39    # L/h
 MACITENTAN_V1_WT  <- 0.81
 MACITENTAN_CL1_WT <- 0.54
+MACITENTAN_V1_ASIAN <- -0.219  # V1 for an Asian patient, Table 3; see RACE
 MACITENTAN_FORMED <- 0.62    # fraction of CL1 forming aprocitentan
 MACITENTAN_WT_REF <- 68.8    # kg, the median
 
@@ -128,15 +138,21 @@ MACITENTAN_WT_REF <- 68.8    # kg, the median
 #' @inheritParams cefazolin
 #' @param creatinine serum creatinine, mg/dL, or NULL for an assumed normal
 #'   value
+#' @param race the Patient Profile's Race category (\code{RACE_VALUES}): an
+#'   Asian patient has macitentan V1 x (1 - 0.219) and aprocitentan CL2 and V2
+#'   lowered (R/drugs_aprocitentan.R); every other category and Not entered take
+#'   the non-Asian reference.
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @export
 macitentan <- function(weight, height, age, sex, adjustToFFM = TRUE,
-                       creatinine = NULL)
+                       creatinine = NULL, race = RACE_DEFAULT)
 {
+  race <- checkRace(race)
+  asian <- raceIsAsian(race)           # Race field; the source's single Asian level
   wt <- macitentanWeight(weight, height, age, sex, adjustToFFM) / MACITENTAN_WT_REF
-  v1 <- MACITENTAN_V1 * wt^MACITENTAN_V1_WT
+  v1 <- MACITENTAN_V1 * wt^MACITENTAN_V1_WT * (if (asian) 1 + MACITENTAN_V1_ASIAN else 1)
   cl1 <- MACITENTAN_CL1 * wt^MACITENTAN_CL1_WT / 60
-  apro <- aprocitentan(weight, height, age, sex, adjustToFFM, creatinine)$PK$default
+  apro <- aprocitentan(weight, height, age, sex, adjustToFFM, creatinine, race)$PK$default
 
   default <- list(
     v1  = v1,

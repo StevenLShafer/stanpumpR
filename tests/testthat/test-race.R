@@ -64,14 +64,77 @@ test_that("getDrugPK() refuses an unknown category and passes a known one only t
   expect_identical(getDrugPK("isavuconazole", 70, 170, 50, "male", race = "white")$PK$default$cl1, ref)
 })
 
+test_that("the 2026-11-29 batch applies each source factor and leaves Not entered unchanged", {
+  pk <- function(drug, ...) getDrugPK(drug, 70, 170, 50, "male", ...)$PK$default
+  # Not entered draws the pre-field reference for every batch drug
+  for (drug in c("emicizumab", "olanzapine", "safinamide", "liraglutideOvergaard",
+                 "semaglutideOral", "opicapone", "macitentan", "ceftazidime")) {
+    base <- pk(drug)
+    expect_identical(pk(drug, race = "white"), base, info = drug)        # White is the reference
+  }
+
+  # emicizumab: Black lowers V1 by 21.5%
+  expect_equal(pk("emicizumab", race = "black")$v1, pk("emicizumab")$v1 * (1 - 0.215))
+  expect_identical(pk("emicizumab", race = "asianChinese")$v1, pk("emicizumab")$v1)
+
+  # olanzapine: Black raises CL by 10%
+  expect_equal(pk("olanzapine", race = "black")$cl1, pk("olanzapine")$cl1 * 1.10)
+
+  # safinamide: Asian is the reference (frel 1); White divides by 1.04, others by 1.16
+  cA <- pk("safinamide", race = "asianSouth"); cW <- pk("safinamide", race = "white")
+  cO <- pk("safinamide", race = "other")
+  expect_equal(cW$cl1, cA$cl1 / 1.04); expect_equal(cO$cl1, cA$cl1 / 1.16)
+  expect_identical(pk("safinamide")$cl1, cW$cl1)        # Not entered is White
+
+  # liraglutideOvergaard: race and ethnicity are independent exp() terms on CL
+  lRef <- pk("liraglutideOvergaard")$cl1
+  expect_equal(pk("liraglutideOvergaard", race = "black")$cl1, lRef * exp(-0.09))
+  expect_equal(pk("liraglutideOvergaard", race = "other")$cl1, lRef * exp(-0.08))
+  expect_equal(pk("liraglutideOvergaard", ethnicity = "hispanic")$cl1, lRef * exp(0.08))
+  expect_equal(pk("liraglutideOvergaard", race = "black", ethnicity = "hispanic")$cl1,
+               lRef * exp(-0.09) * exp(0.08))
+  expect_identical(pk("liraglutideOvergaard", race = "asianChinese")$cl1, lRef)   # Asian null
+
+  # semaglutideOral: Asian F x 1.10 (apparent, so lifts the curve, not cl1)
+  expect_equal(pk("semaglutideOral", race = "asianJapanese")$bioavailability_PO,
+               pk("semaglutideOral")$bioavailability_PO * 1.10)
+
+  # opicapone: Asian lowers CL by 30.7% and V by 38.9%
+  oRef <- pk("opicapone")
+  expect_equal(pk("opicapone", race = "asianOther")$cl1, oRef$cl1 * (1 - 0.307))
+  expect_equal(pk("opicapone", race = "asianOther")$v1, oRef$v1 * (1 - 0.389))
+
+  # macitentan: Asian lowers its own V1 by 21.9%
+  expect_equal(pk("macitentan", race = "asianSouth")$v1, pk("macitentan")$v1 * (1 - 0.219))
+
+  # aprocitentan: Asian lowers CL2 by 15.8% and V2 by 16.3%
+  aRef <- pk("aprocitentan")
+  expect_equal(pk("aprocitentan", race = "asianChinese")$cl1, aRef$cl1 * (1 - 0.158))
+  expect_equal(pk("aprocitentan", race = "asianChinese")$v1, aRef$v1 * (1 - 0.163))
+
+  # ceftazidime: Vc for any Asian, CL by Asian subgroup (Japanese the reference)
+  cRef <- pk("ceftazidime")
+  expect_equal(pk("ceftazidime", race = "asianJapanese")$cl1, cRef$cl1)              # Japanese: CL ref
+  expect_equal(pk("ceftazidime", race = "asianJapanese")$v1, cRef$v1 * (1 - 0.135))  # but Vc lowered
+  expect_equal(pk("ceftazidime", race = "asianChinese")$cl1, cRef$cl1 * (1 - 0.0844))
+  expect_equal(pk("ceftazidime", race = "asianSouth")$cl1, cRef$cl1 * (1 - 0.136))
+  expect_identical(pk("ceftazidime", race = "white")$cl1, cRef$cl1)                  # non-Asian: ref
+})
+
 test_that("each field is shown, and its tip names its readers, only while a reader is in the table", {
-  # Race has a reader now (isavuconazole, Desai 2016); Hispanic or Latino was
-  # built ahead of its first reader (as the Infection field was) and has none
-  # yet, so it is never shown.  Its readers are wired in a follow-up.
+  # The race readers after the 2026-11-29 wiring batch: the infrastructure
+  # readers (isavuconazole, rocuronium, sugammadex, the anticoagulants,
+  # ertugliflozin) plus the batch (emicizumab, olanzapine, safinamide,
+  # liraglutideOvergaard, semaglutideOral, opicapone, macitentan, aprocitentan,
+  # ceftazidime).  aprocitentan (macitentan's metabolite) and ceftazidime (a
+  # component of Avycaz) have a drugDefaults row and so appear, as ceftazidime
+  # already does for the Infection field.
   expect_identical(patientFieldReaders("race"),
-                   c("apixaban", "apixabanVTE", "dabigatran", "edoxaban",
-                     "ertugliflozin", "isavuconazole", "istradefylline",
-                     "rocuronium", "sugammadex"))
+                   c("apixaban", "apixabanVTE", "aprocitentan", "ceftazidime",
+                     "dabigatran", "edoxaban", "emicizumab", "ertugliflozin",
+                     "isavuconazole", "istradefylline", "liraglutideOvergaard",
+                     "macitentan", "olanzapine", "opicapone", "rocuronium",
+                     "safinamide", "semaglutideOral", "sugammadex"))
   expect_true("race" %in% RELEVANT_FIELDS)
   expect_true("ethnicity" %in% RELEVANT_FIELDS)
   expect_true(relevantFields(c("propofol", "isavuconazole"))[["race"]])
@@ -81,30 +144,48 @@ test_that("each field is shown, and its tip names its readers, only while a read
   expect_true(relevantFields(c("propofol", "apixaban"))[["race"]])
   expect_true(relevantFields(c("propofol", "dabigatran"))[["race"]])
   expect_true(relevantFields(c("propofol", "ertugliflozin"))[["race"]])
+  expect_true(relevantFields(c("propofol", "safinamide"))[["race"]])
+  expect_true(relevantFields(c("propofol", "macitentan"))[["race"]])
+  expect_true(relevantFields(c("propofol", "semaglutideOral"))[["race"]])
   expect_false(relevantFields(c("propofol", "fentanyl"))[["race"]])
-  # istradefylline is the first reader of the ethnicity field, and reads race too
-  expect_identical(patientFieldReaders("ethnicity"), "istradefylline")
+  # istradefylline and liraglutideOvergaard read the ethnicity field, and race too
+  expect_identical(patientFieldReaders("ethnicity"),
+                   c("istradefylline", "liraglutideOvergaard"))
   expect_true(relevantFields(c("propofol", "istradefylline"))[["ethnicity"]])
   expect_true(relevantFields(c("propofol", "istradefylline"))[["race"]])
+  expect_true(relevantFields(c("propofol", "liraglutideOvergaard"))[["ethnicity"]])
   expect_false(relevantFields("isavuconazole")[["ethnicity"]])
   expect_match(patientFieldTooltip("race"),
-               paste0("Read by apixaban, apixabanVTE, dabigatran, edoxaban, ertugliflozin, ",
-                      "isavuconazole, istradefylline, rocuronium and sugammadex; ",
-                      "no other drug is affected."),
+               paste0("Read by apixaban, apixabanVTE, aprocitentan, ",
+                      "ceftazidime (given as Avycaz), dabigatran, edoxaban, emicizumab, ",
+                      "ertugliflozin, isavuconazole, istradefylline, liraglutideOvergaard, ",
+                      "macitentan, olanzapine, opicapone, rocuronium, safinamide, ",
+                      "semaglutideOral and sugammadex; no other drug is affected."),
                fixed = TRUE)
   expect_match(patientFieldTooltip("ethnicity"),
-               "Read by istradefylline; no other drug is affected.", fixed = TRUE)
+               "Read by istradefylline and liraglutideOvergaard; no other drug is affected.",
+               fixed = TRUE)
   table <- helpFieldReadersTableMarkdown()
   expect_match(table,
-               paste0("| Race | 9 | [apixaban](help:drugs/apixaban), ",
-                      "[apixabanVTE](help:drugs/apixabanVTE), [dabigatran](help:drugs/dabigatran), ",
-                      "[edoxaban](help:drugs/edoxaban), [ertugliflozin](help:drugs/ertugliflozin), ",
+               paste0("| Race | 18 | [apixaban](help:drugs/apixaban), ",
+                      "[apixabanVTE](help:drugs/apixabanVTE), ",
+                      "[aprocitentan](help:drugs/aprocitentan), ",
+                      "[ceftazidime](help:drugs/ceftazidime), [dabigatran](help:drugs/dabigatran), ",
+                      "[edoxaban](help:drugs/edoxaban), [emicizumab](help:drugs/emicizumab), ",
+                      "[ertugliflozin](help:drugs/ertugliflozin), ",
                       "[isavuconazole](help:drugs/isavuconazole), ",
                       "[istradefylline](help:drugs/istradefylline), ",
-                      "[rocuronium](help:drugs/rocuronium), [sugammadex](help:drugs/sugammadex) |"),
+                      "[liraglutideOvergaard](help:drugs/liraglutideOvergaard), ",
+                      "[macitentan](help:drugs/macitentan), [olanzapine](help:drugs/olanzapine), ",
+                      "[opicapone](help:drugs/opicapone), [rocuronium](help:drugs/rocuronium), ",
+                      "[safinamide](help:drugs/safinamide), ",
+                      "[semaglutideOral](help:drugs/semaglutideOral), ",
+                      "[sugammadex](help:drugs/sugammadex) |"),
                fixed = TRUE)
   expect_match(table,
-               "| Hispanic or Latino | 1 | [istradefylline](help:drugs/istradefylline) |",
+               paste0("| Hispanic or Latino | 2 | ",
+                      "[istradefylline](help:drugs/istradefylline), ",
+                      "[liraglutideOvergaard](help:drugs/liraglutideOvergaard) |"),
                fixed = TRUE)
 })
 

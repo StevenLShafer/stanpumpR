@@ -17,7 +17,7 @@ For the paper's reference person (70 kg, albumin 45 g/L, 30 years) on 1.5 mg/kg 
 - **Serum albumin**, from the Patient Profile, on clearance: emicizumab and albumin are both recycled by the neonatal Fc receptor. Blank is the reference 45 g/L (4.5 g/dL); an entry is held within the 16.8 to 56.6 g/L the study included. Albumin 33 g/L lowers the steady state 16%, 57 g/L raises it 23%.
 - **Age**, on bioavailability above 30 years: a 77-year-old reaches 31% less than a 30-year-old. The effect is held at 77, the oldest person studied. The label says the pharmacokinetics are "not influenced by age"; this later population analysis found the effect, and the model applies it.
 
-**Not applied**: black race lowered the volume 21.5% in the paper, changing the steady state by less than 2%; the Patient Profile has no race field. **Infants under 1 year** are outside the study: the label reports that concentrations predicted below 6 months of age are 19 to 33% lower, from a maturation model not yet published in a form this library can use, so the curve for an infant is likely too high.
+**Race**: a Black patient's volume is 21.5% lower, read from the [**Race**](help:patient-profile) field (changing the steady state by less than 2%); every other category and *Not entered* keep the non-Black value. **Infants under 1 year** are outside the study: the label reports that concentrations predicted below 6 months of age are 19 to 33% lower, from a maturation model not yet published in a form this library can use, so the curve for an infant is likely too high.
 
 ### Product and doses
 

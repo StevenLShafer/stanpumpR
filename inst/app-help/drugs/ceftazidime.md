@@ -32,7 +32,7 @@ The source fitted no other infection, so *Other* gives the healthy curve. A pati
 
 ### Not modelled
 
-- **Race.** The source found clearance 14% lower in non-Chinese, non-Japanese Asian patients and 8% lower in Chinese patients, and the central volume 14% smaller in Asian patients. The Patient Profile has no field for race.
+- **Race**, read from the [**Race**](help:patient-profile) field. The source found clearance 14% lower in non-Chinese, non-Japanese Asian patients and 8% lower in Chinese patients (Japanese patients at the reference), and the central volume 14% smaller in any Asian patient. Every non-Asian category and *Not entered* take the reference.
 - **Dialysis.** The source's renal term goes to zero with the creatinine clearance, and its authors say the model's non-renal clearance is close to zero. The curve does not describe a patient on dialysis.
 - **Avibactam**, which is not drawn (see [Avycaz](help:drugs/Avycaz)).
 

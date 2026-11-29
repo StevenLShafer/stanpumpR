@@ -46,9 +46,10 @@
 #     analysis that found the effect, a 31% lower steady-state exposure at 77
 #     years, and the model applies it (AGENTS.md, a label is frozen at
 #     approval).
-#   Race: black race lowers V/F 21.5%; the Patient Profile has no race field,
-#     so V/F is the non-black value.  The paper shows the effect changes the
-#     steady state by less than 2%.
+#   Race: a Black patient has 21.5% lower V/F (EMICIZUMAB_V_BLACK, Table 4),
+#     read from the Patient Profile's Race field (R/race.R) since 2026-11-29;
+#     every other category and Not entered keep the non-Black value.  The paper
+#     shows the effect changes the steady state by less than 2%.
 #   Children under 1 year: outside the study (the youngest was 1.22 years).
 #     The label (12.3) says concentrations predicted below 6 months were 19-33%
 #     lower, from a maturation model this paper defers to "a future
@@ -80,6 +81,7 @@
 
 EMICIZUMAB_CL       <- 0.272    # L/day at 70 kg, 45 g/L
 EMICIZUMAB_V        <- 10.4     # L at 70 kg, non-black
+EMICIZUMAB_V_BLACK  <- 1 - 0.215  # V/F 21.5% lower for a Black patient, Table 4; see RACE
 EMICIZUMAB_KA       <- 0.536    # /day
 EMICIZUMAB_CL_WT    <- 0.911
 EMICIZUMAB_V_WT     <- 1.00
@@ -99,11 +101,15 @@ EMICIZUMAB_WT_REF   <- 70
 #'
 #' @inheritParams cefazolin
 #' @param albumin serum albumin, g/dL, or NULL for the reference 4.5 g/dL
+#' @param race the Patient Profile's Race category (\code{RACE_VALUES}); a
+#'   Black patient has 21.5% lower V/F (\code{EMICIZUMAB_V_BLACK}), every other
+#'   category the non-Black reference.
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @export
 emicizumab <- function(weight, height, age, sex, adjustToFFM = TRUE,
-                       albumin = NULL)
+                       albumin = NULL, race = RACE_DEFAULT)
 {
+  race <- checkRace(race)
   size <- pkSizeFactors(weight, height, age, sex, adjustToFFM)
   pkW  <- if (isTRUE(adjustToFFM)) size$pkWeight else weight
 
@@ -115,7 +121,8 @@ emicizumab <- function(weight, height, age, sex, adjustToFFM = TRUE,
 
   cl <- EMICIZUMAB_CL * (pkW / EMICIZUMAB_WT_REF)^EMICIZUMAB_CL_WT *
     (1 - EMICIZUMAB_CL_ALB * (alb - EMICIZUMAB_ALB_REF))
-  v  <- EMICIZUMAB_V * (pkW / EMICIZUMAB_WT_REF)^EMICIZUMAB_V_WT
+  v  <- EMICIZUMAB_V * (pkW / EMICIZUMAB_WT_REF)^EMICIZUMAB_V_WT *
+    (if (identical(race, RACE_BLACK)) EMICIZUMAB_V_BLACK else 1)  # Race field
 
   default <- list(
     v1  = v, v2 = 1, v3 = 1,
@@ -136,7 +143,9 @@ emicizumab <- function(weight, height, age, sex, adjustToFFM = TRUE,
       "ka 0.536/day, relative F 1 - 0.00651 x (age - 30) above 30 years; albumin ",
       if (is.null(albumin)) "held at the reference 45 g/L" else
         paste0(signif(alb, 3), " g/L (held within the studied 16.8-56.6)"),
-      "; non-black V/F. Concentration only. https://doi.org/10.1007/s40262-020-00904-z"
+      if (identical(race, RACE_BLACK)) "; V/F 21.5% lower for a Black patient (Race field)"
+        else "; non-Black V/F",
+      ". Concentration only. https://doi.org/10.1007/s40262-020-00904-z"
     )
   )
 }
