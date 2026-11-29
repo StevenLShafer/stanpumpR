@@ -342,7 +342,7 @@ flecainide,ng,,,mg PO bid,"mg PO,mg PO bid",#EF6C00,200,1000,600,0,0,IV,Other
 mexiletine,mcg,,,mg PO tid,"mg PO,mg PO tid",#6D4C41,0.8,2,1.4,0,0,IV,Other
 amitriptyline,ng,,,mg PO,"mg PO,mg PO qd,mg PO bid,mg PO tid",#4527A0,0,0,0,0,0,IV,Antidepressants
 meropenem,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg qd,mg bid,mg tid,mg/kg tid",#1A5276,0.031,16,0.12,0,2,IV,Antibiotics
-piperacillin,mcg,mg pip-tazo,mg/hr pip-tazo,mg pip-tazo,"mg pip-tazo,mg/kg pip-tazo,mg/hr pip-tazo,mg/kg/hr pip-tazo,mg pip-tazo tid,mg pip-tazo qid,mg pip-tazo q4h,mg/kg pip-tazo tid,mg/kg pip-tazo qid,mg/kg pip-tazo q4h,mg,mg/kg,mg/hr,mg/kg/hr,mg tid,mg qid,mg q4h",#2471A3,2.9,46,23,0,11.4,IV,Antibiotics
+piperacillin,mcg,,,,,#2471A3,2.9,46,23,0,11.4,IV,
 colistimethate,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg qd,mg bid,mg tid,mg/kg bid,mg/kg tid",#6D4C41,0,0,0,0,0,IV,Antibiotics
 colistin,mcg,,,,,#BF360C,0,0,0,0,4.1,IV,
 cefepime,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg qd,mg bid,mg tid,mg/kg bid,mg/kg tid",#1F618D,0,0,0,0,10,IV,Antibiotics
@@ -385,6 +385,7 @@ thrombomodulinAlfa,ng,mg,,mg/kg,"mg,mg/kg,mg/kg/hr",#00695C,0,0,0,0,0,IV,Anticoa
 eptacogAlfa,ng,mcg/kg,mcg/kg/hr,mcg/kg,"mcg/kg,mcg,mg,mcg/kg/hr",#B23C17,0,0,0,0,0,IV,Hemostasis and reversal
 emicizumab,mcg,,,mg/kg SC qwk,"mg/kg SC,mg/kg SC qwk,mg/kg SC q2wk,mg/kg SC q4wk,mg SC,mg SC qwk,mg SC q2wk,mg SC q4wk",#7B1FA2,0,0,0,0,0,IV,Hemostasis and reversal
 tenecteplase,mcg,mg,,mg,"mg,mg/kg",#C62828,0,0,0,0,0,IV,Anticoagulants
+Zosyn,mcg,g,g/hr,g,"g,g qid,g tid,g q4h,mg,mg qid,mg tid,mg q4h,mg/kg,mg/kg qid,mg/kg tid,mg/kg q4h,g/hr,mg/hr,mg/kg/hr",#2471A3,0,0,0,0,0,IV,Antibiotics
 Zerbaxa,mcg,g,g/hr,g,"g,g tid,mg,mg tid,mg/kg,mg/kg tid,g/hr,mg/hr,mg/kg/hr",#0E6655,0,0,0,0,0,IV,Antibiotics
 ceftolozane,mcg,,,,,#0E6655,0,0,0,0,5,IV,
 Avycaz,mcg,g,g/hr,g,"g,g tid,mg,mg tid,mg/kg,mg/kg tid,g/hr,mg/hr,mg/kg/hr",#6C3483,0,0,0,0,0,IV,Antibiotics
