@@ -20,4 +20,11 @@ is right, and ventilation is a setting.  Oxygen is always reported when any
 gas is running, because the inspired oxygen fraction matters whatever else is
 being given.
 }
+\details{
+An inhaled agent in the table is reported at 0 too, as every drug in the
+dose table is drawn (Steven L. Shafer, 2026-11-19), and so is a table whose
+gases are all still at 0 (\code{gasIdle()}): choosing sevoflurane at the
+startup menu opened on "Add a drug to the dose table" (Shafer, 2026-11-29:
+"I thought we would show plots ... without requiring doses").
+}
 \keyword{internal}

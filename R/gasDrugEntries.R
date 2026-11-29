@@ -40,17 +40,80 @@
 #' gas is running, because the inspired oxygen fraction matters whatever else is
 #' being given.
 #'
+#' An inhaled agent in the table is reported at 0 too, as every drug in the
+#' dose table is drawn (Steven L. Shafer, 2026-11-19), and so is a table whose
+#' gases are all still at 0 (\code{gasIdle()}): choosing sevoflurane at the
+#' startup menu opened on "Add a drug to the dose table" (Shafer, 2026-11-29:
+#' "I thought we would show plots ... without requiring doses").
+#'
 #' @param gasDose the gas rows of the dose table
 #' @returns character vector of gas names to report
 #' @keywords internal
 reportableGases <- function(gasDose)
 {
-  dosed <- unique(gasDose$Drug[!is.na(gasDose$Dose) & gasDose$Dose > 0])
-  agents <- intersect(potentAgents(), dosed)
+  given <- !is.na(gasDose$Dose)
+  dosed <- unique(gasDose$Drug[given & gasDose$Dose > 0])
+  agents <- intersect(potentAgents(), unique(gasDose$Drug[given]))
 
-  anyFlow <- any(c("air", "oxygen", "nitrousOxide") %in% dosed)
-  c(if (anyFlow) "oxygen", agents)
+  anyFlow <- any(GAS_FLOW_GASES %in% dosed) || gasIdle(gasDose)
+  c(if (anyFlow) "oxygen", if (anyFlow || any(agents %in% dosed)) agents)
 }
+
+#' The gases that are a fresh gas flow
+#' @keywords internal
+GAS_FLOW_GASES <- c("air", "oxygen", "nitrousOxide")
+
+#' Whether the table's gases are all still at 0
+#'
+#' The table has an inhaled agent or a carrier gas and a ventilation above 0,
+#' and nothing is flowing: no fresh gas and no vaporizer setting above 0 at
+#' any time.  The patient is then breathing room air, which is what
+#' \code{gasRoomAirRows()} has the engine simulate.
+#'
+#' @param gasDose the gas rows of the dose table
+#' @returns TRUE or FALSE
+#' @keywords internal
+gasIdle <- function(gasDose)
+{
+  if (is.null(gasDose) || nrow(gasDose) == 0) return(FALSE)
+  dose <- suppressWarnings(as.numeric(gasDose$Dose))
+  given <- !is.na(dose)
+  gases <- c(GAS_FLOW_GASES, potentAgents())
+  any(given & gasDose$Drug %in% gases) &&
+    !any(given & gasDose$Drug %in% gases & dose > 0) &&
+    any(given & gasDose$Drug == "ventilation" & dose > 0)
+}
+
+#' Room air for a table whose gases are all still at 0
+#'
+#' With a ventilation set and no fresh gas the engine's circle is closed, and
+#' the oxygen in it is consumed within minutes: true of a ventilator with the
+#' flowmeters off, and not what a table of gases still at 0 means.  Until a
+#' gas is turned on the patient breathes room air, so the engine is given air
+#' at \code{GAS_ROOM_AIR_FLOW_FACTOR} times the largest ventilation set, a
+#' flow at which nothing is rebreathed.  The row is the engine's only: the
+#' dose table shows what the user entered.
+#'
+#' @param DT the dose table as the engine reads it (Drug, Time, Dose, Units)
+#' @returns \code{DT}, with the air row added when \code{gasIdle()}
+#' @keywords internal
+gasRoomAirRows <- function(DT)
+{
+  if (is.null(DT) || nrow(DT) == 0) return(DT)
+  gas <- isGasDrug(DT$Drug)
+  if (!gasIdle(DT[gas, , drop = FALSE])) return(DT)
+  vent <- suppressWarnings(as.numeric(DT$Dose[DT$Drug == "ventilation"]))
+  air <- DT[which(DT$Drug == "ventilation")[1], , drop = FALSE]
+  air$Drug <- "air"
+  air$Time <- 0
+  air$Dose <- GAS_ROOM_AIR_FLOW_FACTOR * max(vent, na.rm = TRUE)
+  air$Units <- "L/min"
+  rbind(DT, air)
+}
+
+#' @rdname gasRoomAirRows
+#' @keywords internal
+GAS_ROOM_AIR_FLOW_FACTOR <- 3
 
 
 #' Turn inhaled-gas engine output into `drugs`-shaped entries

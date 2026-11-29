@@ -32,8 +32,12 @@ test_that("reportableGases reports results, not inputs", {
   expect_false(any(c("air", "ventilation", "nitrogen") %in% r))
   expect_setequal(r, c("oxygen", "nitrousOxide", "sevoflurane"))
 
-  # An agent with a zero dose is not reported
+  # An agent in the table at 0 is reported too, as every drug in the dose
+  # table is drawn (Shafer, 2026-11-19 and 2026-11-29)
   DT$Dose[DT$Drug == "nitrousOxide"] <- 0
+  expect_true("nitrousOxide" %in% reportableGases(DT))
+  # ... but not one whose dose is blank
+  DT$Dose[DT$Drug == "nitrousOxide"] <- NA
   expect_false("nitrousOxide" %in% reportableGases(DT))
 
   # Oxygen is reported whenever any flow is running, even air alone
@@ -175,4 +179,46 @@ test_that("gases and IV drugs plot together", {
 test_that("isGasSeries covers the gases and the synthetic MAC series", {
   expect_true(all(isGasSeries(c("oxygen", "sevoflurane", "ventilation", "MAC"))))
   expect_false(any(isGasSeries(c("propofol", "remifentanil"))))
+})
+
+
+# Steven L. Shafer, 2026-11-29: sevoflurane chosen at the startup menu opened
+# on "Add a drug to the dose table", "I thought we would show plots (e.g., X
+# vs. Y=0, maybe X vs. Y = 18 for oxygen) without requiring doses".
+test_that("gases all still at 0 are drawn, the patient breathing room air", {
+  DT <- data.frame(Drug = c("sevoflurane", "ventilation"), Time = 0, Dose = c(0, 5.1),
+                   Units = c("%", "L/min"), stringsAsFactors = FALSE)
+  expect_true(gasIdle(DT))
+  expect_setequal(reportableGases(DT), c("oxygen", "sevoflurane"))
+  air <- gasRoomAirRows(DT)
+  expect_equal(air$Dose[air$Drug == "air"], GAS_ROOM_AIR_FLOW_FACTOR * 5.1)
+  expect_equal(nrow(air), 3)
+
+  sim <- simulateGases(DT, weight = 60, maximum = 180, height = 170, age = 50, sex = "male",
+                       roomAir = TRUE)
+  # at the ventilation set: the air is the room, not a flow into the circuit
+  expect_equal(unique(sim$ventilation[sim$ventilation > 0]), 5.1)
+  e <- gasDrugEntries(sim, DT, maximum = 180, age = 50)
+  expect_true(all(c("oxygen", "sevoflurane", "MAC") %in% names(e)))
+  expect_true(all(e$sevoflurane$results$Y == 0))
+  # room air, steady: the alveolar oxygen neither consumed to nothing (the
+  # closed circle with no fresh gas) nor rising
+  o2 <- e$oxygen$results
+  endTidal <- o2$Y[o2$Site == "Plasma"]
+  expect_gt(min(endTidal), 13)
+  expect_lt(max(endTidal), 16)
+  co2 <- gasCarbonDioxide(sim)
+  expect_lt(abs(utils::tail(co2$PaCO2, 1) - 40), 3)
+  # without the air the circle is closed and the oxygen is gone
+  closed <- simulateGases(DT, weight = 60, maximum = 180, height = 170, age = 50, sex = "male")
+  x <- closed$results
+  expect_lt(utils::tail(x$Y[x$Drug == "oxygen" & x$Site == "Alveolar"], 1), 1)
+
+  # Not idle: a gas turned on at any time, no ventilation, or no gas at all
+  on <- rbind(DT, data.frame(Drug = "oxygen", Time = 10, Dose = 2, Units = "L/min"))
+  expect_false(gasIdle(on))
+  expect_identical(gasRoomAirRows(on), on)
+  expect_false(gasIdle(DT[DT$Drug == "sevoflurane", ]))
+  expect_false(gasIdle(DT[DT$Drug == "ventilation", ]))
+  expect_false(gasIdle(DT[0, ]))
 })

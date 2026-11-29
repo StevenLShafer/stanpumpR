@@ -1507,6 +1507,8 @@ app_server <- function(input, output, session) {
         respiratoryQuotient = respiratoryQuotient(),
         bicarbonate = bicarbonate(),
         physiologyEvents = physiologyEvents(),
+        # gases all still at 0: room air (gasRoomAirRows())
+        roomAir = TRUE,
         age     = age(),
         maximum = plotMaximum(),
         # The compartments scaled by body composition (getGasBody())
@@ -2040,6 +2042,7 @@ app_server <- function(input, output, session) {
         DTg <- doseTableClean()
         if (!is.null(DTg) && any(isGasDrug(DTg$Drug)) && is.null(gasRowsProblem())) {
           sim <- simulateGases(DTg, weight = weight(), age = age(), maximum = plotMaximum(),
+                               roomAir = TRUE,
                                height = height(), sex = sex(), adjustToFFM = adjustToFFM())
           gasEntries <- gasDrugEntries(sim, DTg[isGasDrug(DTg$Drug), , drop = FALSE],
                                        drugDefaults(), plotMaximum(), age = age(),
