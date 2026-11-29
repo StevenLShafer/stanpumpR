@@ -181,11 +181,21 @@ standard times $W/70$ (the semi-closed circuit's 8~L is the machine's and is
 not scaled, in either case), $\Qco = 5\,(W/70)^{0.75}$, and the shares are those of
 Table~\ref{tab:body}.
 
-The default minute ventilation (\code{defaultGasVentilation()}) is
-$4\,(W/70)^{0.75}/(1 - d)$ L/min, with $d$ the dead-space fraction of
-section~\ref{sec:circuit}: 5.7 L/min at 70 kg, rounded to
-0.1~L/min from 1~L/min and to two significant figures below it. It scales with total weight in
-both cases.
+The default minute ventilation to set (\code{defaultGasVentilation()}) is
+the one at which a fresh gas flow of the same rate holds the arterial carbon
+dioxide at 40~mmHg, the tension a run starts at (section~\ref{sec:co2}). At
+the 70~kg standard the alveolar ventilation that excretes the production at
+the alveolar tension in step with an arterial 40 is $\VA^{40} = 4.3$~L/min,
+and with $d$ the dead-space fraction, $\phi$ the inspiratory fraction at an
+I:E ratio of 1:2 and $e$ the fresh gas's expansion
+(section~\ref{sec:circuit})
+\[
+  \MV^{\text{set}} = \frac{\VA^{40}}{(1 - d)\,(1 + \phi\,e)}\;\frac{W}{70}
+  = 4.5\;\frac{W}{70}\ \text{L/min},
+\]
+rounded to 0.1~L/min from 1~L/min and to two significant figures below it.
+It is in proportion to total weight, as the oxygen consumption is, in both
+cases. The dose table starts a gas with air at the same rate.
 
 \subsection{Cardiac output off normal}\label{sec:cardiac}
 

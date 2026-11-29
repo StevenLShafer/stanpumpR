@@ -460,30 +460,38 @@ test_that("oxygen never goes negative, even with no ventilation", {
   expect_gt(min(sim$results$Y[sim$results$Drug == "oxygen"]), 10)
 })
 
-test_that("default ventilation is a minute ventilation whose alveolar part is GasMan's 4 L/min", {
-  # gasman.ini [Defaults] VA=4; GasDoc.cpp: m_fVA = m_fDfltVA * (weight/70)^0.75.
-  # That is ALVEOLAR ventilation.  The dose table takes MINUTE ventilation, with
-  # a dead space of 30%, so the default is 4 / 0.7.
+# Steven L. Shafer, 2026-11-29: "the plot should open with CO2 of 40. The
+# ventilator and fresh gas flow should be set to give a CO2 of 40, which is
+# where the patient starts", and "Let's stay with per kg."  Until then the
+# default was GasMan's alveolar 4 L/min at 70 kg, by (weight/70)^0.75.
+test_that("the default ventilation, with fresh gas at the same rate, holds the arterial CO2 at 40", {
   expect_equal(GAS_DEAD_SPACE_FRACTION, 0.3)
-  expect_equal(defaultGasVentilation(70), 5.7)
-  expect_equal(defaultGasVentilation(70) * (1 - GAS_DEAD_SPACE_FRACTION), 4, tolerance = 0.02)
-  expect_equal(defaultGasVentilation(60), round(4 * (60 / 70)^0.75 / 0.7, 1))   # 5.1
-  expect_equal(defaultGasVentilation(140), round(4 * 2^0.75 / 0.7, 1))          # 9.6
-  # With no dead space it is GasMan's own number.
-  expect_equal(defaultGasVentilation(70, deadSpace = 0), 4)
+  expect_equal(defaultGasVentilation(70), 4.5)
+  # per kilogram
+  expect_equal(defaultGasVentilation(60), 3.9)
+  expect_equal(defaultGasVentilation(140), 9)
+  expect_equal(defaultGasVentilation(140) / defaultGasVentilation(70), 2)
   # Missing or invalid weight falls back to the 70 kg standard.
-  expect_equal(defaultGasVentilation(NA), 5.7)
-  expect_equal(defaultGasVentilation(-5), 5.7)
-  # Below 1 L/min, two significant figures: never 0, which is apnoea (the
-  # Patient Profile takes 0.1 kg, where 0.1 L/min rounding gave 0)
-  exact <- function(w) 4 * (w / 70)^0.75 / 0.7
-  for (w in c(MIN_WEIGHT, 0.12, 0.5, 1, 3, 6.8)) {
-    expect_gt(defaultGasVentilation(w), 0)
-    expect_lt(abs(defaultGasVentilation(w) / exact(w) - 1), 0.05)
+  expect_equal(defaultGasVentilation(NA), 4.5)
+  expect_equal(defaultGasVentilation(-5), 4.5)
+  # Below 1 L/min, two significant figures: never 0, which is apnoea
+  for (w in c(MIN_WEIGHT, 0.12, 0.5, 1, 3, 6.8)) expect_gt(defaultGasVentilation(w), 0)
+  expect_equal(defaultGasVentilation(MIN_WEIGHT), 0.0064)
+  expect_equal(defaultGasVentilation(7), 0.45)
+
+  # What it is for: on air at the ventilator's rate the arterial carbon
+  # dioxide stays where the run starts, whoever the patient
+  for (p in list(list(70, 170, "male", 35), list(100, 180, "male", 40),
+                 list(55, 160, "female", 30), list(20, 115, "male", 6))) {
+    v <- defaultGasVentilation(p[[1]])
+    DT <- data.frame(Drug = c("sevoflurane", "air", "ventilation"), Time = 0,
+                     Dose = c(0, v, v), Units = c("%", "L/min", "L/min"))
+    sim <- simulateGases(DT, weight = p[[1]], maximum = 300, height = p[[2]],
+                         sex = p[[3]], age = p[[4]])
+    paco2 <- gasCarbonDioxide(sim)$PaCO2
+    expect_equal(paco2[1], 40)
+    expect_lt(max(abs(paco2 - 40)), 1.5)
   }
-  expect_equal(defaultGasVentilation(MIN_WEIGHT), 0.042)
-  expect_equal(defaultGasVentilation(0.5), 0.14)
-  expect_equal(defaultGasVentilation(7), 1)
 })
 
 
