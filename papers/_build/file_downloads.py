@@ -302,6 +302,29 @@ def requested_ref_by_doi(doi):
 
 
 
+def own_doi_readings(doi):
+    """A page-1 DOI and the article DOIs it could be an element of, longest first.
+
+    Some publishers stamp every element of an article with the article's DOI plus a numeric
+    suffix: eLife prints "10.7554/eLife.13410.001" beside the title block, and the article's own
+    "10.7554/eLife.13410" only lower down, in the citation line.  Reading the first DOI alone then
+    finds nothing, which is why the NCD-RisC 2016 height paper could not be filed (2026-11-29).
+
+    Only a trailing run of digits is dropped, one group at a time, so every reading is an ANCESTOR
+    of the DOI printed: truncation cannot reach a different paper's DOI, which is what keeps the
+    rule of PR #784 -- the first DOI on page 1 is the article's, a later one is a work it cites,
+    and misfiling is worse than not filing.  Scanning further down the page is still not done.
+    """
+    out = [doi]
+    while re.search(r"\.\d+$", out[-1]):
+        shorter = re.sub(r"\.\d+$", "", out[-1])
+        tail = shorter.split("/", 1)[1] if "/" in shorter else ""
+        if not re.search(r"\d", tail):
+            break  # 10.7554/elife is not an article DOI; stop before such a reading is tried
+        out.append(shorter)
+    return out
+
+
 def doi_named_ref(name, path):
     """A ref for a PDF hand-named DOI_<doi>.pdf, confirmed three ways.  (ref, problem).
 
@@ -528,10 +551,12 @@ def identify_any(path):
 
     # 1. the article's own DOI (the first DOI printed on page 1), confirmed by its title or first author
     dois = [x.lower().rstrip(".,;)") for x in re.findall(r"10\.\d{4,9}/[^\s\"<>]+", page1)]
-    if dois and dois[0] in by_doi:
-        r = by_doi[dois[0]]
+    own = own_doi_readings(dois[0]) if dois else []
+    hit = next((d for d in own if d in by_doi), None)
+    if hit:
+        r = by_doi[hit]
         if on_top(r) or has_author(r):
-            return r, "own DOI %s" % dois[0], None
+            return r, "own DOI %s" % hit, None
     # The same for a paper the DOWNLOAD QUEUE asks for but no citation produced: `by_doi` is
     # built from works.json, the works the SOURCE cites, so a wanted paper is not in it and a
     # publisher-named download of one (Wiley's "Br J Clin Pharmacol - 2017 - Moffett - ...")
@@ -543,7 +568,7 @@ def identify_any(path):
     # PR #784).  Misfiling is worse than not filing: an unfiled paper is reported, a misfiled
     # one is silently wrong, and the digest written from it would describe the wrong work.
     if dois:
-        r = requested_ref_by_doi(dois[0])
+        r = next((x for x in (requested_ref_by_doi(d) for d in own) if x), None)
         # Stricter than the branch above, deliberately.  has_author() searches `flat`, which
         # is pages 1 AND 2 (pdf_text's default last=2), so a commentary that prints the
         # queued article's DOI on page 1 and names its author in a reference on page 2 would
@@ -552,7 +577,7 @@ def identify_any(path):
         # the resolution a works.json entry has been through, so the evidence must be on
         # page 1: the title where an article prints its title, or the author in that region.
         if r and (on_top(r) or (r["surname"] and r["surname"] in top)):
-            return r, "own DOI %s (wanted by the download queue)" % dois[0], None
+            return r, "own DOI %s (wanted by the download queue)" % r["doi"], None
     # 2. the reference's title at the top of page 1 (punctuation and line breaks ignored), with its first author
     hits = [r for r in refs if on_top(r)]
     for r in hits:
