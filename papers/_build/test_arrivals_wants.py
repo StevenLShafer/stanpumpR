@@ -92,6 +92,25 @@ CASES = [
     ("`is not one we have obtained` says the paper is NOT here",
      "PMID 12345 is not one we have obtained",
      ["12345"], []),
+    ("negated across an adverb: `has not already been archived and read`",
+     "PMID 12345 has not already been archived and read",
+     ["12345"], []),
+    ("negated across an adverb: `has not previously been obtained and digested`",
+     "PMID 23456 has not previously been obtained and digested",
+     ["23456"], []),
+
+    # ---- a want is not inherited from another PMID's in-hand phrase ----------------------
+    # Separated by a bare comma, with no `;` and no WANT_BOUNDARY word, so the clause holds
+    # both; what saves 67890 is the want statement that follows IT (CodeRabbit).
+    ("a want keeps its own `is needed` beside another PMID's in-hand phrase",
+     "PMID 12345 was obtained and digested, PMID 67890 is needed",
+     ["67890"], ["12345"]),
+    ("the same with `is required`",
+     "PMID 11111 is read, PMID 22222 is required",
+     ["22222"], ["11111"]),
+    ("the same with `we need`",
+     "PMID 33333 was obtained and digested, PMID 44444 we need for the volume",
+     ["44444"], ["33333"]),
 
     # ---- the negation is judged from the clause, not the proximity window ----------------
     # The window's edge falls inside the negation: the phrase has to start 117-120 characters
@@ -163,7 +182,10 @@ def main():
         (arrivals.NEGATED, "is not ", True),
         (arrivals.NEGATED, "has not been ", True),
         (arrivals.NEGATED, "has not yet been ", True),
+        (arrivals.NEGATED, "has not already been ", True),
         (arrivals.NEGATED, "is already ", False),
+        (arrivals.WANT_STATEMENT, " is needed", True),
+        (arrivals.WANT_STATEMENT, " is read", False),
         (arrivals.NOT_THE_PAPER, "PMID 1: its abstract ", True),
         (arrivals.NOT_THE_PAPER, "-- the main text ", False),
         (arrivals.WANT_BOUNDARY, ", but we", True),

@@ -235,7 +235,28 @@ IN_HAND_POSITIVE = re.compile(
 NEGATED = re.compile(
     r"\b(?:not|never|no|neither|nor|without|cannot|can't|isn't|aren't|wasn't|weren't|"
     r"hasn't|haven't|hadn't|don't|doesn't|didn't)\b"
-    r"(?:[\s,]+(?:been|be|being|yet|only|also|still|then|ever|once))*[\s,]*$",
+    r"(?:[\s,]+(?:been|be|being|yet|only|also|still|then|ever|once|already|previously|"
+    r"actually|really|fully|truly))*[\s,]*$",
+    re.I)
+
+# Wording that says THIS PMID is wanted.  It is read only between a mention and the next one, so
+# it speaks for its own PMID, and it overrides an in-hand statement elsewhere in the clause:
+# "PMID 12345 was obtained and digested, PMID 67890 is needed" is one clause with no `;` and no
+# WANT_BOUNDARY word, so 67890 inherited 12345's "was obtained and digested" and the row was
+# dropped (CodeRabbit, PR #1057).
+#
+# This is as far as attribution can go.  Binding each statement to its NEAREST PMID was tried
+# and is wrong: sertraline's row says "Freeman 2008 (PMID 19011433) and Sit 2008 (PMID 18426260)
+# are read", where the statement is plural and FOLLOWS both mentions, so nearest-binding would
+# stand the first PMID back up as a want; levodopa's "PMID 42479139 -- the main text is archived
+# and read (PMID_42479139)" has the same shape.  So an in-hand statement is still read from the
+# whole clause, and only an explicit want about a PMID can override it -- which can turn in-hand
+# into a want and never the other way, the safe direction.
+WANT_STATEMENT = re.compile(
+    r"(?:is|are|was|were)\s+(?:still\s+)?(?:needed|wanted|required|missing|outstanding)"
+    r"|(?:is|are)\s+not\s+(?:here|archived|in\s+the\s+archive)"
+    r"|\bwe\s+(?:need|want|still\s+need)\b"
+    r"|\bwould\s+(?:settle|give|supply)\b",
     re.I)
 
 # "Read" said of something that is NOT the paper.  "PMID 12345: its abstract is read, but we
@@ -318,8 +339,11 @@ def pmidsWanted(text):
     flag tagged a full-text want as a supplement want.  One heuristic that mis-reads a real row
     is worse than none."""
     bounds = [0] + [b.start() for b in WANT_BOUNDARY.finditer(text)] + [len(text)]
+    mentions = list(PMID_IN_TEXT.finditer(text))
+    nextAt = [mentions[i + 1].start() if i + 1 < len(mentions) else len(text)
+              for i in range(len(mentions))]
     wants, in_hand = [], []
-    for m in PMID_IN_TEXT.finditer(text):
+    for i, m in enumerate(mentions):
         start = max([text.rfind(";", 0, m.start()), text.rfind(". ", 0, m.start())]
                     + [b for b in bounds if b <= m.start()])
         stop = min([i for i in (text.find(";", m.end()), text.find(". ", m.end()))
@@ -327,6 +351,10 @@ def pmidsWanted(text):
         # The window limits where a positive statement may be FOUND; the negation and the
         # subject are read from the whole clause before it, because the window's own edge can
         # fall between a negation and the phrase it negates (CodeRabbit, PR #1057).
+        # An explicit want about THIS PMID, read only as far as the next mention, settles it.
+        if WANT_STATEMENT.search(text[m.end():min(stop, nextAt[i])]):
+            wants.append(m.group(1))
+            continue
         clause = text[start:stop]
         lo = max(0, (m.start() - IN_HAND_CHARS) - start)
         hi = min(len(clause), (m.end() + IN_HAND_CHARS) - start)
