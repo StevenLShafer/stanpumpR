@@ -25,7 +25,9 @@ simulateGases(
   sex = NULL,
   adjustToFFM = TRUE,
   volumeConversion = TRUE,
-  ieRatio = NULL
+  ieRatio = NULL,
+  metabolism = NULL,
+  respiratoryQuotient = NULL
 )
 }
 \arguments{
@@ -95,6 +97,13 @@ with GasMan}
 the delivered ventilation is the ventilation row plus I / (I + E) of the
 fresh gas flow.  No fresh gas is added with the semi-closed circuit or
 \code{volumeConversion = FALSE}, as in GasMan.}
+
+\item{metabolism}{oxygen consumption as a multiple of normal, 0.5 to 2
+(\code{checkMetabolism()}); NULL for normal.  Body temperature acts on it
+too, a Q10 of 2 (\code{gasMetabolicFactor()}).  Not in GasMan's mode.}
+
+\item{respiratoryQuotient}{carbon dioxide produced per oxygen consumed, 0.7
+to 1.0; NULL for 0.8}
 }
 \value{
 \code{NULL} if the dose table contains no gases, otherwise the list

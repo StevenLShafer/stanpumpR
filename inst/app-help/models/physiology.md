@@ -435,8 +435,8 @@ altitude enters: what the fresh gas brings to the alveoli is multiplied by
 ((P − 47)/P) / (713/760), exactly 1 at sea level, 0.97 at 3,000 m and 0.91 at
 7,000 m. A vaporizer's agent and the oxygen are diluted by it alike. Gas the
 patient rebreathes was humidified, dried in the circuit and humidified again,
-so the factor cancels for it. The water vapour pressure is kept at its 37 °C
-value at every body temperature.
+so the factor cancels for it. In a cooled patient the water vapour pressure is
+lower (*Water vapour and body temperature*, below).
 
 **The volumes.** Apart from the humidification, the kinetics do not depend on
 the pressure in partial pressures. What changes is where a partial pressure
@@ -517,6 +517,93 @@ time until the brain falls to 0.18 per cent is 7.8 minutes at 1:1, 8.5 at 1:2
 and 9.1 at 1:4.
 
 GasMan takes the ventilation as set (see [Differences from
+GasMan](help:models/gas-differences)).
+
+## Metabolism and the respiratory quotient
+
+The body consumes oxygen and makes carbon dioxide, and the gas engine takes
+both from the lungs' gas. Two sliders in the Physiology panel set them, shown
+while the dose table has a ventilation row (Steven Shafer, 26 November 2026).
+
+**Metabolism** (0.5 to 2 times normal) multiplies the oxygen consumed, which
+is 3.5 mL/kg/min at 1: 245 mL/min for a 70 kg patient. Use it for a patient
+whose oxygen consumption is not the usual one, a shivering patient for
+example. stanpumpR does not choose a value for any condition; the slider is
+the user's estimate.
+
+**Body temperature moves oxygen consumption too** (Steven Shafer, 27 November
+2026: "Oxygen consumption absolutely follows the temperature slider. That is
+why patients are cooled during cardiovascular and brain surgery"). The engine
+uses a Q10 of 2.0, so consumption halves for every 10 °C of cooling:
+
+```
+oxygen consumption = 3.5 mL/kg/min x Metabolism x 2.0 ^ ((T - 37) / 10)
+```
+
+That is 6.9 per cent a degree: 71 per cent of normal at 32 °C, 54 per cent at
+28 °C and 107 per cent at 38 °C. The value is from Tveita and Sieck's review,
+which gives 2.0 for the whole body in therapeutic hypothermia during
+anesthesia. Measurements in people are few. Harris, Seelye and Squire found
+1.63 in adults on cardiopulmonary bypass between 37 and 30 °C, and the figure
+of 2.4 in common use joins measurements in adults at 20 °C to animal work at
+37 °C. The value of 2.0 lies between them (Steven Shafer, 27 November 2026);
+more detailed data seem to be lacking. The two factors multiply, so a
+shivering patient at 35 °C is set with the temperature slider at 35 and the
+Metabolism slider above 1.
+
+**Respiratory quotient** (0.7 to 1.0, 0.8 by default) is the carbon dioxide
+made for each volume of oxygen consumed. It is set by the fuel the tissues
+burn: the oxidation of glucose makes one molecule of carbon dioxide for each
+molecule of oxygen, a quotient of 1.0, and that of a fat such as palmitate 16
+for every 23, a quotient of 0.7. A mixed diet gives about 0.8. It does not
+depend on body habitus (Steven Shafer, 27 November 2026: "I think RQ is only
+dependent on what you eat, not body habitus").
+
+For a 70 kg patient breathing air at 6 L/min, the ventilation set to 6 L/min
+at 1:2, with the 10 per cent shunt of anesthesia, after an hour:
+
+| Setting | Alveolar oxygen | Arterial oxygen | Saturation |
+|---|---|---|---|
+| Normal | 109 mmHg | 82 mmHg | 96.0% |
+| Metabolism x0.5 | 129 mmHg | 104 mmHg | 98.0% |
+| Metabolism x2 | 69 mmHg | 55 mmHg | 88.2% |
+| 32 °C | 123 mmHg | 94 mmHg | 97.3% |
+| 28 °C | 132 mmHg | 103 mmHg | 98.0% |
+| Respiratory quotient 0.7 | 110 mmHg | 82 mmHg | 96.0% |
+| Respiratory quotient 1.0 | 108 mmHg | 81 mmHg | 95.9% |
+
+Metabolism matters most where oxygen is scarce: at low fresh gas flows, where
+the oxygen delivered must at least equal the oxygen consumed, on air, at
+altitude and with a shunt. The respiratory quotient changes little today,
+because carbon dioxide enters the engine only as the volume the patient
+exhales. Its larger effect is on carbon dioxide itself, which stanpumpR does
+not plot yet.
+
+The sliders set oxygen consumption and carbon dioxide production, and nothing
+flows the other way: neither changes cardiac output, ventilation or any
+drug's clearance, each of which has its own control. Both are recorded by a
+physiology event (*Physiology events*, below).
+**Water vapour and body temperature.** The gas in the lungs is saturated with
+water at the patient's temperature, and the patient supplies the water
+(Steven Shafer, 28 November 2026: "The water vapor in the circuit is supplied
+by the patient, not the machine, so the temperature should be the patient's
+temperature"). A heated humidifier, used most often in children, warms the gas
+to body temperature and supplies the water instead, so that the patient is not
+cooled by the heat of vaporization; at the lungs it makes no difference, and
+stanpumpR does not model one. Cold gas holds less water: the vapour pressure
+is 47 mmHg at 37 °C, 35.6 at 32 °C, 28.3 at 28 °C and 49.6 at 38 °C, from
+Buck's equation for the vapour pressure of water,
+
+```
+vapour pressure = 6.1121 x exp(17.368 T / (238.88 + T)) mb
+```
+
+scaled by 0.2 per cent so that 37 °C gives exactly the conventional 47 mmHg.
+The other gases share what the water leaves, so a cooled patient breathing
+air has a little more inspired oxygen, 2.4 mmHg at 32 °C and 3.9 at 28 °C.
+The table above includes it.
+
+GasMan has no oxygen consumption (see [Differences from
 GasMan](help:models/gas-differences)).
 
 ## Shunt under anesthesia
@@ -672,6 +759,19 @@ the SaO2 is 68% at 7 g/dL and 87% at 17 g/dL, on air 48% and 77%. A physiology
 event records it, so a transfusion or a bleed can be followed. It also sets
 the haematocrit, which moves each volatile agent's blood:gas coefficient
 (*Haematocrit changes solubility too*, above), at any shunt.
+
+**Where the arithmetic runs out.** The arterial oxygen is a steady state: the
+blood that passes the ventilated lung must carry all the oxygen the body
+consumes. With a large shunt, little haemoglobin, a low cardiac output or a
+high metabolism together, it cannot. At a 50 per cent shunt, 4 g/dL, 5 L/min
+and twice the normal metabolism, the body needs 9.8 mL of oxygen from each
+decilitre of blood, and the blood can hold 7.5 even on pure oxygen. stanpumpR
+then shows an arterial oxygen and saturation of zero, the lower bound (Steven
+Shafer, 28 November 2026). There is no steady state at these settings. A
+real arterial sample would not read quite zero, because oxygen moves from
+blood to tissue only down a gradient, and the tissues would have to go
+negative for the arterial blood to reach zero. Tissue would also have stopped
+taking up oxygen well before then, as it died.
 
 **Altitude.** The arterial oxygen starts from the alveolar oxygen, which falls
 with the barometric pressure, so the hypoxaemia deepens with altitude. On air
@@ -895,6 +995,10 @@ sevoflurane and propofol on pulmonary shunt fraction during one-lung
 ventilation for thoracic surgery. *Br J Anaesth* 2001;86:38-43.
 doi:10.1093/bja/86.1.38
 
+Buck AL. New equations for computing vapor pressure and enhancement factor.
+*J Appl Meteorol* 1981;20:1527-32.
+doi:10.1175/1520-0450(1981)020<1527:NEFCVP>2.0.CO;2
+
 Castle-Kirszbaum M, Parkin WG, Goldschlager T, Lewis PM. Cardiac output and
 cerebral blood flow: a systematic review of cardio-cerebral coupling.
 *J Neurosurg Anesthesiol* 2022;34:352-63. doi:10.1097/ANA.0000000000000768
@@ -925,6 +1029,10 @@ doi:10.1634/theoncologist.2018-0336
 Hande KR, Wolff SN, Greco FA, Hainsworth JD, Reed G, Johnson DH. Etoposide
 kinetics in patients with obstructive jaundice. *J Clin Oncol*
 1990;8:1101-7. doi:10.1200/JCO.1990.8.6.1101
+
+Harris EA, Seelye ER, Squire AW. Oxygen consumption during cardiopulmonary
+bypass with moderate hypothermia in man. *Br J Anaesth* 1971;43:1113-20.
+doi:10.1093/bja/43.12.1113
 
 Hedenstierna G. Airway closure, atelectasis and gas exchange during
 anaesthesia. *Minerva Anestesiol* 2002;68:332-6.
@@ -982,6 +1090,10 @@ increase in arterial anesthetic concentration. *Anesthesiology*
 Takizawa D, Hiraoka H, Goto F, Yamamoto K, Horiuchi R. Human kidneys play an
 important role in the elimination of propofol. *Anesthesiology*
 2005;102:327-30. doi:10.1097/00000542-200502000-00014
+
+Tveita T, Sieck GC. Physiological impact of hypothermia: the good, the bad,
+and the ugly. *Physiology (Bethesda)* 2022;37:69-87.
+doi:10.1152/physiol.00025.2021
 
 Vlastra W, van Nieuwkerk AC, Bronzwaer AGT, et al. Cerebral blood flow in
 patients with severe aortic valve stenosis undergoing transcatheter aortic
