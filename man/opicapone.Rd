@@ -4,7 +4,7 @@
 \alias{opicapone}
 \title{Opicapone pharmacokinetics (oral, bedtime)}
 \usage{
-opicapone(weight, height, age, sex, adjustToFFM = TRUE)
+opicapone(weight, height, age, sex, adjustToFFM = TRUE, race = RACE_DEFAULT)
 }
 \arguments{
 \item{weight}{weight in kg}
@@ -21,6 +21,11 @@ patient's fat-free mass as described in the
 \code{FALSE} reproduces the published size scaling exactly.  Each drug
 file's header says what the switch changes for that model; for cefazolin
 it also sets the weight the creatinine-clearance estimate uses.}
+
+\item{race}{the Patient Profile's Race category (\code{RACE_VALUES}): an
+Asian patient has 30.7\% lower CL/F (\code{OPICAPONE_CL_ASIAN}) and 38.9\%
+lower V2/F (\code{OPICAPONE_V_ASIAN}); every other category and Not entered
+take the non-Asian reference.}
 }
 \value{
 a list in the shape \code{getDrugPK()} expects

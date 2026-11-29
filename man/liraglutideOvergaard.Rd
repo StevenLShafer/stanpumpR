@@ -4,7 +4,15 @@
 \alias{liraglutideOvergaard}
 \title{Liraglutide pharmacokinetics (Overgaard 2016)}
 \usage{
-liraglutideOvergaard(weight, height, age, sex, adjustToFFM = TRUE)
+liraglutideOvergaard(
+  weight,
+  height,
+  age,
+  sex,
+  adjustToFFM = TRUE,
+  race = RACE_DEFAULT,
+  ethnicity = ETHNICITY_DEFAULT
+)
 }
 \arguments{
 \item{weight}{weight in kg}
@@ -21,6 +29,15 @@ patient's fat-free mass as described in the
 \code{FALSE} reproduces the published size scaling exactly.  Each drug
 file's header says what the switch changes for that model; for cefazolin
 it also sets the weight the creatinine-clearance estimate uses.}
+
+\item{race}{the Patient Profile's Race category (\code{RACE_VALUES}): Black
+and other races lower CL/F (exp(-0.09), exp(-0.08)); Asian and White take
+the reference.}
+
+\item{ethnicity}{the Patient Profile's Hispanic or Latino category
+(\code{ETHNICITY_VALUES}): Hispanic raises CL/F (exp(0.08)).  Race and
+ethnicity are independent terms; "Not entered" on both draws the White,
+non-Hispanic reference.}
 }
 \value{
 a list in the shape \code{getDrugPK()} expects
