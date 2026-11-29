@@ -396,3 +396,37 @@ test_that("a step at the very end of the plot records the ventilation after it",
   expect_gt(sim$ventilation[n - 1], 0)
   expect_true(is.na(gasCarbonDioxide(sim)$PETCO2[n]))
 })
+
+test_that("at any physiology step the other alveolar gases give up or take the room carbon dioxide leaves", {
+  alveolar <- function(sim, i)
+    sum(vapply(sim$state, function(m) m[i, 2], numeric(1))) / 100 * GAS_ALVEOLAR_TORR
+  dry <- function(b) gasPressureRatio(b) * gasHumidityRatio(b)
+  for (settings in list(c(temperature = 32), c(altitude = 5000, temperature = 32),
+                        c(altitude = 3000), c(temperature = 28, cardiac = 0.5))) {
+    events <- physiologyEventsFrom(eventTableRows(
+      Time = 30, Event = "Physiology", Settings = physiologyEventEncode(settings)))
+    sim <- co2Run(co2Table(flow = 8), maximum = 40, physiologyEvents = events)
+    at <- which(sim$timeLine == 30)
+    before <- dry(sim$bodySteps$body[[1]])
+    after <- dry(sim$bodySteps$body[[2]])
+    co2 <- unname(sim$carbonDioxide[at, 1])
+    # Had carbon dioxide gone as the others go: out in proportion at a fall,
+    # unchanged at a rise
+    asTheOthers <- co2[1] * min(1, after / before)
+    room <- asTheOthers - co2[2]
+    if (after < before && room < 0) {
+      # The others leave in proportion, and then give up carbon dioxide's
+      # room: with it they sum to the proportion of what there was
+      expect_equal(alveolar(sim, at[2]) + co2[2], (alveolar(sim, at[1]) + co2[1]) * after / before,
+                   tolerance = 1e-10)
+    } else if (after >= before) {
+      # A rise: the others gain the rise and the room carbon dioxide left,
+      # as far as the circuit supplies it
+      gained <- alveolar(sim, at[2]) - alveolar(sim, at[1])
+      expect_gt(gained, 0)
+      expect_lte(gained, (GAS_ALVEOLAR_TORR * (after - before) + room) * (1 + 1e-9))
+      expect_equal(gained, GAS_ALVEOLAR_TORR * (after - before) + room, tolerance = 5e-2)
+    }
+    expect_true(all(vapply(sim$state, function(m) all(m[at[2], ] >= 0), logical(1))))
+  }
+})

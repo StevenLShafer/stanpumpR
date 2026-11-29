@@ -1352,16 +1352,19 @@ advanceClosedFormGas <- function(
         # own step, whose inspired gas takes the excretion (CodeRabbit on
         # PR 1047: after it, the step's row took the old tension's, 24% too
         # much at a cooling to 32 C).
-        co2Kept <- 0
+        # What the alveolar carbon dioxide would be after the step if it
+        # went as the other alveolar gases go (gasStateAcrossPressure(): out
+        # in proportion at a fall in the lungs' dry gas pressure, unchanged
+        # at a rise), and what it is; the difference is room the other gases
+        # give up or take (below)
+        co2Room <- 0
         if (!is.null(co2)) {
-          vented <- gasCO2AcrossPressure(co2[[1]], from, body, weight)
-          # What the blood gives back to the alveolar gas over what venting
-          # at the gas's own composition would leave, mmHg: it takes the
-          # other gases' room (below)
-          fall <- (gasPressureRatio(body) * gasHumidityRatio(body)) /
-            (gasPressureRatio(from) * gasHumidityRatio(from))
-          if (fall < 1) co2Kept <- vented - co2[[1]] * fall
-          co2[1] <- vented * gasCO2TemperatureFactor(from) / gasCO2TemperatureFactor(body)
+          dryFrom <- gasPressureRatio(from) * gasHumidityRatio(from)
+          dryTo <- gasPressureRatio(body) * gasHumidityRatio(body)
+          asTheOthers <- co2[[1]] * min(1, dryTo / dryFrom)
+          co2[1] <- gasCO2AcrossPressure(co2[[1]], from, body, weight) *
+            gasCO2TemperatureFactor(from) / gasCO2TemperatureFactor(body)
+          co2Room <- asTheOthers - co2[[1]]
         }
         # The ideal and open circuits hold no gas, so at a rise in pressure
         # the only gas there is to draw is fresh gas, in the share of the
@@ -1395,10 +1398,20 @@ advanceClosedFormGas <- function(
         # gases leaves with it, so that the alveolar gases still sum to the
         # pressure there is (CodeRabbit on PR 1047: at an ascent to 5000 m
         # they summed to 14 mmHg more)
-        if (co2Kept > 0) {
+        # The same holds for a step in temperature, and for both together:
+        # carbon dioxide's alveolar tension steps by its own rule, and the
+        # other gases make up the difference from the pressure there is,
+        # leaving at their composition where there is too much and drawn at
+        # the inspired composition where there is too little (CodeRabbit on
+        # PR 1047, twice)
+        if (co2Room != 0) {
           others <- sum(vapply(state, function(y) y[[2]], numeric(1))) / 100 * GAS_ALVEOLAR_TORR
-          if (others > co2Kept)
-            for (g in names(state)) state[[g]][2] <- state[[g]][2] * (1 - co2Kept / others)
+          if (co2Room < 0 && others > -co2Room) {
+            for (g in names(state)) state[[g]][2] <- state[[g]][2] * (1 + co2Room / others)
+          } else if (co2Room > 0 && !is.null(drawn)) {
+            for (g in names(state)) if (!is.na(drawn[g]))
+              state[[g]][2] <- state[[g]][2] + unname(drawn[g]) * co2Room / GAS_ALVEOLAR_TORR
+          }
         }
         # Their entry, the inspired gas, is set from the settings and the
         # body in force after the step, as each sub-step sets it, so the
