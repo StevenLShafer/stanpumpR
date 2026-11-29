@@ -77,8 +77,11 @@ test_that("gas Site values stay inside the plot's factor levels", {
   ent <- gasDrugEntries(sim, DT, getDrugDefaultsGlobal(FALSE), 60)
 
   sites <- unique(unlist(lapply(ent, function(e) unique(e$results$Site))))
+  # (and the oxygen panel's inspired line, a level of its own, OXYGEN_SITES)
   expect_true(all(sites %in% c("Plasma", "Effect Site",
-                               "CpNormCp", "CeNormCp", "CpNormCe", "CeNormCe")))
+                               "CpNormCp", "CeNormCp", "CpNormCe", "CeNormCe",
+                               OXYGEN_SITES[["inspired"]])))
+  expect_true(OXYGEN_SITES[["inspired"]] %in% ent$oxygen$results$Site)
 
   # Alveolar became Plasma and brain became Effect Site
   sevo <- ent$sevoflurane$results

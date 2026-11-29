@@ -16,4 +16,11 @@ the arterial tension: 2 L/min of oxygen read about 62\% and looked as if a
 third of the lungs' gas were something else (Steven L. Shafer, 2026-11-29:
 "This is wrong. The only gas going into the system is oxygen").
 }
+\details{
+Named as an anesthesia monitor names them (Shafer, 2026-11-29: "'Oxygen'
+isn't clear. I think it should say 'FiO2', which is how it is labeled on
+the monitor"), with the inspired oxygen, the circuit's entry of the
+engine's oxygen state, as a third, dotted line: FiO2, EtO2 and PaO2, all
+in per cent of the dry gas.
+}
 \keyword{internal}

@@ -948,7 +948,7 @@ simulationPlot <- function(
   )
   # The blood gases' own lines (gasBloodGasEntries())
   linetypes <- c(linetypes, stats::setNames(c("solid", "dashed", "solid"), BLOOD_GAS_SITES))
-  linetypes <- c(linetypes, stats::setNames(c("solid", "dashed"), OXYGEN_SITES))
+  linetypes <- c(linetypes, stats::setNames(c("dotted", "solid", "dashed"), OXYGEN_SITES))
 
   # Step A1: create plotObject with lines from `plotResults`
 

@@ -169,6 +169,15 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
     )
     # PaO2 and SaO2 for the oxygen panel's hover
     if (!is.null(arterialO2)) out[[g]]$arterialOxygen <- arterialO2
+    # The inspired oxygen, the oxygen state's first entry, as the panel's
+    # third line (OXYGEN_SITES); not under normalization, whose sites the plot
+    # keeps instead
+    if (g == "oxygen" && !is.null(sim$state[[g]]) && !is.null(sim$timeLine)) {
+      inspired <- data.frame(Drug = g, Time = sim$timeLine, Site = OXYGEN_SITES[["inspired"]],
+                             Y = sim$state[[g]][, 1], stringsAsFactors = FALSE)
+      out[[g]]$results <- rbind(out[[g]]$results,
+                                inspired[inspired$Time <= maximum, names(out[[g]]$results)])
+    }
     # After a physiology event that changes the temperature, the threshold
     # line steps with it, as the time until threshold does (thresholdSteps();
     # Shafer, 2026-11-25, Gemini's gas-engine audit, C-01)
@@ -279,8 +288,14 @@ BLOOD_GAS_SITES <- c(endTidal = "End-tidal CO2", arterial = "Arterial CO2", sing
 #' the arterial tension: 2 L/min of oxygen read about 62% and looked as if a
 #' third of the lungs' gas were something else (Steven L. Shafer, 2026-11-29:
 #' "This is wrong. The only gas going into the system is oxygen").
+#'
+#' Named as an anesthesia monitor names them (Shafer, 2026-11-29: "'Oxygen'
+#' isn't clear. I think it should say 'FiO2', which is how it is labeled on
+#' the monitor"), with the inspired oxygen, the circuit's entry of the
+#' engine's oxygen state, as a third, dotted line: FiO2, EtO2 and PaO2, all
+#' in per cent of the dry gas.
 #' @keywords internal
-OXYGEN_SITES <- c(endTidal = "End-tidal O2", arterial = "Arterial O2")
+OXYGEN_SITES <- c(inspired = "FiO2", endTidal = "EtO2", arterial = "PaO2")
 
 #' Whether a run's temperature is 37 C throughout
 #' @param sim simulateGases()'s value

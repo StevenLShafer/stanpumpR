@@ -228,7 +228,7 @@ test_that("the blood gas lines are drawn whatever the line types, and not under 
                     built$plot$scales$get_scales("linetype")$get_breaks()))
   # Both lines blank: the blood gases are still drawn
   both <- draw(plasmaLinetype = "blank", effectsiteLinetype = "blank")
-  # (and oxygen's own two lines, OXYGEN_SITES)
+  # (and oxygen's own lines, OXYGEN_SITES)
   expect_true(all(isBloodGasSeries(setdiff(unique(as.character(both$plotResults$Drug)), "oxygen"))))
   # Under normalization none is
   n <- draw(normalization = "Peak plasma")
@@ -258,6 +258,13 @@ test_that("the oxygen panel draws the end-tidal line whatever the line types", {
   expect_gt(utils::tail(endTidal, 1), 90)
   expect_lt(utils::tail(endTidal, 1), 95)
   expect_lt(utils::tail(arterial, 1), 70)
+  # the inspired oxygen, as the monitor's FiO2: the fresh gas less the 2% of
+  # sevoflurane, above end-tidal throughout
+  inspired <- o2$Y[o2$Site == OXYGEN_SITES[["inspired"]]]
+  expect_equal(unname(OXYGEN_SITES), c("FiO2", "EtO2", "PaO2"))
+  expect_gt(utils::tail(inspired, 1), 97)
+  expect_lte(utils::tail(inspired, 1), 98.01)
+  expect_gt(utils::tail(inspired, 1), utils::tail(endTidal, 1))
   # the other gases keep the ordinary sites
   expect_true(all(as.character(r$Site[r$Drug == "sevoflurane"]) %in% c("Plasma", "Effect Site")))
   # under normalization oxygen is drawn as it was
