@@ -147,6 +147,34 @@ raceIsAsian <- function(race)
   isTRUE(race %in% RACE_ASIAN)
 }
 
+#' Is the race the South Asian category?
+#'
+#' For a source whose race covariate is South Asian (India, Pakistan,
+#' Bangladesh, Sri Lanka) against everyone else (dabigatran, Liesenfeld 2011).
+#' The other Asian categories, and "Not entered", are the source's reference.
+#' @param race one of `RACE_VALUES`
+#' @returns TRUE or FALSE
+#' @keywords internal
+raceIsSouthAsian <- function(race)
+{
+  identical(race, RACE_ASIAN_SOUTH)
+}
+
+#' Is the race an East or South-East Asian category?
+#'
+#' For a source whose race covariate is East or South-East Asian (Chinese,
+#' Japanese, Korean, Thai and the like) against everyone else, South Asians
+#' included (ertugliflozin, Fediuk 2021: Japanese and patients enrolled in Hong
+#' Kong, Korea, Malaysia, the Philippines, Taiwan and Thailand).  The South
+#' Asian category, and "Not entered", are the source's reference.
+#' @param race one of `RACE_VALUES`
+#' @returns TRUE or FALSE
+#' @keywords internal
+raceIsEastSoutheastAsian <- function(race)
+{
+  isTRUE(race %in% c(RACE_ASIAN_CHINESE, RACE_ASIAN_JAPANESE, RACE_ASIAN_OTHER))
+}
+
 #' Is the patient Hispanic or Latino?
 #'
 #' "Not entered" is not: it is the source's reference.

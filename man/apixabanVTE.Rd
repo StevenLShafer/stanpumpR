@@ -4,7 +4,15 @@
 \alias{apixabanVTE}
 \title{Apixaban pharmacokinetics (apparent oral, venous thromboembolism treatment)}
 \usage{
-apixabanVTE(weight, height, age, sex, adjustToFFM = TRUE, creatinine = NULL)
+apixabanVTE(
+  weight,
+  height,
+  age,
+  sex,
+  adjustToFFM = TRUE,
+  creatinine = NULL,
+  race = RACE_DEFAULT
+)
 }
 \arguments{
 \item{weight}{weight in kg}
@@ -21,6 +29,10 @@ size-free parameters to fat-free mass}
 
 \item{creatinine}{serum creatinine in mg/dL, or NULL for the assumed normal
 value for age and sex}
+
+\item{race}{the Patient Profile's Race category (\code{RACE_VALUES}); any
+Asian category lowers total CL/F by 16.8\% (\code{APIXABAN_VTE_ASIAN_CL}),
+every other category the non-Asian reference.}
 }
 \value{
 a list in the shape \code{getDrugPK()} expects

@@ -12,7 +12,7 @@ Apparent clearance rises with creatinine clearance through an Emax (Hill) functi
 
 ### The patient this represents
 
-The model is fixed to the clinical atrial-fibrillation patient on no interacting co-medication, non-South-Asian, without heart failure, and at the median haemoglobin — the patient for whom dabigatran is held before surgery. The library has no input for ethnicity, heart failure, haemoglobin or co-medication: a South Asian patient had 20.3% lower clearance (about 25% higher exposure), a patient with heart failure 6.7% lower clearance, and verapamil, amiodarone and proton-pump inhibitors changed the bioavailability by +23%, +12% and −12.5%. None of those is represented.
+The model is fixed to the clinical atrial-fibrillation patient on no interacting co-medication, without heart failure, and at the median haemoglobin — the patient for whom dabigatran is held before surgery. For a **South Asian** patient the clearance is 20.3% lower (about 25% higher exposure), read from the [**Race**](help:patient-profile) field in the Patient Profile; every other race — the other Asian groups included — and *Not entered* keep the reference, because the source fitted South Asians against everyone else. The library has no input for heart failure, haemoglobin or co-medication: a patient with heart failure had 6.7% lower clearance, and verapamil, amiodarone and proton-pump inhibitors changed the bioavailability by +23%, +12% and −12.5%. None of those is represented.
 
 ### Covariates
 

@@ -37,14 +37,20 @@
 # WHAT IS FIXED HERE
 # ==================
 # The clinical AF patient, on no interacting co-medication.  The library has no
-# input for ethnicity, heart failure, haemoglobin or co-medication, so the
-# patient is taken to be non-South-Asian (theta_ETHN = 1), without heart failure
+# input for heart failure, haemoglobin or co-medication, so the
+# patient is without heart failure
 # (theta_HF = 1) and at the median haemoglobin 14.3 g/dL (the V2/F haemoglobin
 # term is then 1, and haemoglobin had no effect on steady-state exposure
 # anyway).  No bioavailability co-medication factor is applied; in RE-LY
-# verapamil raised F 23%, amiodarone 12% and PPIs lowered it 12.5%.  A South
-# Asian patient has 20.3% lower CL/F (25.5% higher exposure) and one with heart
-# failure 6.7% lower CL/F, which this fixed model does not represent.
+# verapamil raised F 23%, amiodarone 12% and PPIs lowered it 12.5%.  One with
+# heart failure has 6.7% lower CL/F, which this fixed model does not represent.
+#
+# Race (ethnicity in the source) is read from the Patient Profile's Race field
+# (R/race.R) since 2026-11-29: the South Asian category lowers CL/F by 20.3%
+# (DABIGATRAN_CL_SOUTH_ASIAN = theta_ETHN 0.797, Table 5; 25.5% higher
+# exposure), every other category -- the other Asian groups and Not entered
+# included -- the non-South-Asian reference, since the source fitted South
+# Asians alone against everyone else.
 #
 # CREATININE CLEARANCE
 # ====================
@@ -83,6 +89,7 @@ DABIGATRAN_EC50    <- 56.7     # mL/min, CRCL at half-maximal clearance
 DABIGATRAN_POWER   <- 1.29     # Hill coefficient of the CRCL-CL/F relationship
 DABIGATRAN_AGE_REF <- 72       # years, reference age
 DABIGATRAN_WT_REF  <- 80.3     # kg, reference weight for V2/F
+DABIGATRAN_CL_SOUTH_ASIAN <- 0.797  # theta_ETHN, South Asian on CL/F, Table 5; see RACE
 
 #' Dabigatran pharmacokinetics (apparent oral, atrial fibrillation)
 #'
@@ -90,11 +97,15 @@ DABIGATRAN_WT_REF  <- 80.3     # kg, reference weight for V2/F
 #' entered as mg of the prodrug dabigatran etexilate.
 #'
 #' @inheritParams apixaban
+#' @param race the Patient Profile's Race category (\code{RACE_VALUES}); the
+#'   South Asian category lowers CL/F by 20.3% (\code{DABIGATRAN_CL_SOUTH_ASIAN}),
+#'   every other category (the other Asian groups included) the reference.
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @export
 dabigatran <- function(weight, height, age, sex, adjustToFFM = TRUE,
-                       creatinine = NULL)
+                       creatinine = NULL, race = RACE_DEFAULT)
 {
+  race <- checkRace(race)
   size <- pkSizeFactors(weight, height, age, sex, adjustToFFM, legacyVolume = 1)
   pkW  <- if (isTRUE(adjustToFFM)) size$pkWeight else weight
   female <- sex == SEX_FEMALE
@@ -105,7 +116,8 @@ dabigatran <- function(weight, height, age, sex, adjustToFFM = TRUE,
   cl <- DABIGATRAN_CLMAX *
     crcl^DABIGATRAN_POWER / (DABIGATRAN_EC50^DABIGATRAN_POWER + crcl^DABIGATRAN_POWER) *
     (1 - 0.0041 * (age - DABIGATRAN_AGE_REF)) *
-    (if (female) 0.917 else 1)                                 # L/h; the CRCL carries the size
+    (if (female) 0.917 else 1) *                               # L/h; the CRCL carries the size
+    (if (raceIsSouthAsian(race)) DABIGATRAN_CL_SOUTH_ASIAN else 1)  # Race field
 
   default <- list(
     v1  = 673 * (1 + 0.0077 * (pkW - DABIGATRAN_WT_REF)),      # V2/F, median Hgb
@@ -132,7 +144,9 @@ dabigatran <- function(weight, height, age, sex, adjustToFFM = TRUE,
     reference = paste0(
       "Liesenfeld K-H et al., J Thromb Haemost 2011;9:2168-2175 (apparent oral ",
       "two-compartment model with a 0.634 h lag, RE-LY atrial-fibrillation ",
-      "patient on no interacting co-medication, non-South-Asian, no heart ",
+      "patient on no interacting co-medication, ", if (raceIsSouthAsian(race))
+        "CL/F 20.3% lower for a South Asian patient (Race field)" else "non-South-Asian",
+      ", no heart ",
       "failure, median haemoglobin; Emax creatinine-clearance effect on ",
       "clearance; Cockcroft-Gault creatinine clearance from the entered ",
       "creatinine or an assumed normal value for age and sex; doses as mg ",
