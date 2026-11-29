@@ -125,7 +125,8 @@ renamedDoseRow <- function(drug, units, dose = "")
   # kept as it is (Devin's review of PR #1041: clearing its unit dropped the
   # row and the infusion ran on); any other dose is converted exactly to the
   # product, 9/8 of it, in the same unit, and said.
-  value <- suppressWarnings(as.numeric(dose))
+  # read as the grid reads it, so "4,000" converts as 4000 (CodeRabbit on #1041)
+  value <- suppressWarnings(as.numeric(tryCatch(validateDose(dose), error = function(e) "")))
   if (!is.finite(value) || value == 0) return(keep)
   keep$dose <- format(signif(value * 9 / 8, 10), scientific = FALSE, trim = TRUE)
   keep$note <- paste0(

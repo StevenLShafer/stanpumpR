@@ -116,6 +116,8 @@ simulateDrugsWithCovariates <- function (dose, events, weight, height, age, sex,
   pipTazo <- dose$Drug == "piperacillin" & grepl(" pip-tazo", dose$Units, fixed = TRUE)
   if (any(pipTazo, na.rm = TRUE)) {
     pipTazo <- pipTazo & !is.na(pipTazo)
+    dose$Drug <- as.character(dose$Drug)
+    dose$Units <- as.character(dose$Units)
     dose$Drug[pipTazo] <- "Zosyn"
     dose$Units[pipTazo] <- sub(" pip-tazo", "", dose$Units[pipTazo], fixed = TRUE)
   }

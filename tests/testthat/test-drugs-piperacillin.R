@@ -115,6 +115,10 @@ test_that("a link that dosed piperacillin before Zosyn is read as Zosyn", {
                                Units = "mg pip-tazo"), dd)
   expect_false(r1$changed)
   expect_length(r1$notes, 0)
+  # a dose typed with a thousands separator converts as the grid reads it
+  r2 <- restoredDoseTable(list(Drug = "piperacillin", Time = "0", Dose = "4,000", Units = "mg"), dd)
+  expect_identical(r2$table$Dose, "4500")
+  expect_length(r2$notes, 1)
   # the restored table draws the old curve: the stop still stops
   old <- data.frame(Drug = "piperacillin", Time = c(0, 30), Dose = c(8000, 0),
                     Units = "mg/hr", stringsAsFactors = FALSE)
@@ -134,6 +138,10 @@ test_that("an R caller's \"mg pip-tazo\" piperacillin rows are dosed as Zosyn", 
   b <- simulateDrugsWithCovariates(data.frame(Drug = "Zosyn", Time = 0, Dose = 4500,
            Units = "mg", stringsAsFactors = FALSE), events, 70, 170, 50, "male", 300, FALSE)
   expect_equal(a[["piperacillin"]]$wide, b[["piperacillin"]]$wide)
+  # factor columns too (CodeRabbit on #1041)
+  f <- simulateDrugsWithCovariates(data.frame(Drug = factor("piperacillin"), Time = 0, Dose = 4500,
+           Units = factor("mg pip-tazo")), events, 70, 170, 50, "male", 300, FALSE)
+  expect_equal(f[["piperacillin"]]$wide, b[["piperacillin"]]$wide)
 })
 
 test_that("the Simulation API sends a dose of piperacillin to Zosyn", {
