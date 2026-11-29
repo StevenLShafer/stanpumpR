@@ -659,7 +659,7 @@ parameters <- rbind(
   par("semaglutideOral", "F", "0.471", "% for a woman of 85 kg", E, ogbPop, og2021b, "Table S1"),
   par("semaglutideOral", "sex factor on F", "0.814", "- (men)", E, ogbPop, og2021b, "Table S1"),
   par("semaglutideOral", "weight exponent on F", "0.374", "unitless; not held", E, ogbPop, og2021b, "Table S1"),
-  par("semaglutideOral", "Asian factor on F", "1.1", "-; not applied (no field)", E, ogbPop, og2021b, "Table S1"),
+  par("semaglutideOral", "Asian factor on F", "1.1", "-; applied (Race field)", E, ogbPop, og2021b, "Table S1"),
   par("semaglutideOral", "upper GI disease factor on F", "1.13", "-; not applied (no field)", E, ogbPop, og2021b, "Table S1"),
   par("semaglutideOral", "trial effects on F", "0.6 and 0.758", "- (PIONEER 3 and 5); not applied", E, ogbPop, og2021b, "Table S1; Methods S1"),
 

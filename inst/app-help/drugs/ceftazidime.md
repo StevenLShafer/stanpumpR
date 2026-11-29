@@ -12,6 +12,7 @@ The parameters come from the population model of Franzese and colleagues (*Clin 
 - **Central volume:** 11.2 L × weight / 70.
 - **Intercompartmental clearance:** 5.33 L/h × (weight / 70)^0.67.
 - **Peripheral volume:** 6.52 L × weight / 70.
+- **Race**, read from the [**Race**](help:patient-profile) field. The source found clearance 14% lower in non-Chinese, non-Japanese Asian patients and 8% lower in Chinese patients (Japanese patients at the reference), and the central volume 14% smaller in any Asian patient. Every non-Asian category and *Not entered* take the reference.
 
 The renal term uses the Patient Profile's **Serum creatinine**. A blank field means an assumed normal creatinine for age and sex. The source changes equation at 2 years and at 18, and the curve steps there. At 18 the step can be large: a 60-kg, 170-cm young man goes from 6.6 to 7.8 L/h, because the Schwartz equation reads a lower filtration than Cockcroft-Gault. The source studied children from 3 months, so a younger infant's curve is an extrapolation.
 
@@ -32,7 +33,6 @@ The source fitted no other infection, so *Other* gives the healthy curve. A pati
 
 ### Not modelled
 
-- **Race**, read from the [**Race**](help:patient-profile) field. The source found clearance 14% lower in non-Chinese, non-Japanese Asian patients and 8% lower in Chinese patients (Japanese patients at the reference), and the central volume 14% smaller in any Asian patient. Every non-Asian category and *Not entered* take the reference.
 - **Dialysis.** The source's renal term goes to zero with the creatinine clearance, and its authors say the model's non-renal clearance is close to zero. The curve does not describe a patient on dialysis.
 - **Avibactam**, which is not drawn (see [Avycaz](help:drugs/Avycaz)).
 
