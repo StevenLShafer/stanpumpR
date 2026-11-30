@@ -21,6 +21,10 @@ Named as an anesthesia monitor names them (Shafer, 2026-11-29: "'Oxygen'
 isn't clear. I think it should say 'FiO2', which is how it is labeled on
 the monitor"), with the inspired oxygen, the circuit's entry of the
 engine's oxygen state, as a third, dotted line: FiO2, EtO2 and PaO2, all
-in per cent of the dry gas.
+in per cent of the dry gas.  A fourth, dot-dashed line is the arterial
+oxygen saturation, per cent of haemoglobin, named SpO2 as the pulse
+oximeter names it (Shafer, 2026-11-30: "On the oxygen graph please add
+SpO2 as well (saturation)"); it is the engine's SaO2, no oximeter being
+modelled, and shares the panel's 0 to 100 axis.
 }
 \keyword{internal}

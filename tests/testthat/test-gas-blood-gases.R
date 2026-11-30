@@ -261,14 +261,32 @@ test_that("the oxygen panel draws the end-tidal line whatever the line types", {
   # the inspired oxygen, as the monitor's FiO2: the fresh gas less the 2% of
   # sevoflurane, above end-tidal throughout
   inspired <- o2$Y[o2$Site == OXYGEN_SITES[["inspired"]]]
-  expect_equal(unname(OXYGEN_SITES), c("FiO2", "EtO2", "PaO2"))
+  expect_equal(unname(OXYGEN_SITES), c("FiO2", "EtO2", "PaO2", "SpO2"))
   expect_gt(utils::tail(inspired, 1), 97)
   expect_lte(utils::tail(inspired, 1), 98.01)
   expect_gt(utils::tail(inspired, 1), utils::tail(endTidal, 1))
+  # the saturation, as the pulse oximeter's SpO2: the engine's SaO2
+  saturation <- o2$Y[o2$Site == OXYGEN_SITES[["saturation"]]]
+  expect_equal(utils::tail(saturation, 1), utils::tail(e$oxygen$arterialOxygen$SaO2, 1))
+  expect_gt(utils::tail(saturation, 1), 99)
   # the other gases keep the ordinary sites
   expect_true(all(as.character(r$Site[r$Drug == "sevoflurane"]) %in% c("Plasma", "Effect Site")))
   # under normalization oxygen is drawn as it was
   n <- simulationPlot(e, events = NULL, drugDefaults = getDrugDefaultsGlobal(),
                       eventDefaults = NULL, normalization = "Peak effect site")$plotResults
   expect_false(any(as.character(n$Site) %in% OXYGEN_SITES))
+})
+
+test_that("the carbon dioxide panel alone is what every gas run from the app draws", {
+  # Steven L. Shafer, 2026-11-30: "When the gas engine is started, we should
+  # add End tidal CO2 as well"
+  sim <- bgSim()
+  plain <- gasDrugEntries(sim, bgRows(), maximum = 60, age = 40)
+  only <- gasDrugEntries(sim, bgRows(), maximum = 60, age = 40, bloodGases = "carbonDioxide")
+  all <- gasDrugEntries(sim, bgRows(), maximum = 60, age = 40, bloodGases = TRUE)
+  expect_equal(setdiff(names(only), names(plain)), GAS_BLOOD_GAS_SERIES[["carbonDioxide"]])
+  expect_equal(only$carbonDioxide, all$carbonDioxide)
+  # its hover does not need the pH panel
+  expect_match(bloodGasHover("carbonDioxide", only, 30), "^end-tidal carbon dioxide \\d+ mmHg, arterial \\d+ mmHg$")
+  expect_match(deparse(body(app_server)), 'else "carbonDioxide"', fixed = TRUE, all = FALSE)
 })

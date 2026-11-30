@@ -4,7 +4,7 @@
 \alias{gasBloodGasEntries}
 \title{The blood gas entries of a gas run}
 \usage{
-gasBloodGasEntries(sim, xout, phStat = FALSE)
+gasBloodGasEntries(sim, xout, phStat = FALSE, carbonDioxideOnly = FALSE)
 }
 \arguments{
 \item{sim}{simulateGases()'s value}
@@ -12,6 +12,8 @@ gasBloodGasEntries(sim, xout, phStat = FALSE)
 \item{xout}{the equispaced output times}
 
 \item{phStat}{the pH-stat display}
+
+\item{carbonDioxideOnly}{leave out the pH and the saturation}
 }
 \value{
 a named list of entries, empty for a run without the carbon

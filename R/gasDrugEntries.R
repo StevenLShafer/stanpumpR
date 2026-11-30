@@ -83,7 +83,8 @@ GAS_FLOW_GASES <- c("air", "oxygen", "nitrousOxide")
 #'   MAC to fall to \code{macThreshold}.  See R/gasRecovery.R.
 #' @param age patient age in years, for the age-adjusted thresholds
 #' @param macThreshold threshold for the MAC series, in multiples of MAC
-#' @param bloodGases whether to add the carbon dioxide, pH and oxygen
+#' @param bloodGases \code{"carbonDioxide"} to add the carbon dioxide panel
+#'   alone; TRUE to add the carbon dioxide, pH and oxygen
 #'   saturation series (\code{GAS_BLOOD_GAS_SERIES}), for a run that carries
 #'   carbon dioxide as a state
 #' @param phStat whether the arterial carbon dioxide, pH and oxygen tension are
@@ -178,6 +179,15 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
       out[[g]]$results <- rbind(out[[g]]$results,
                                 inspired[inspired$Time <= maximum, names(out[[g]]$results)])
     }
+    # The arterial saturation, as the pulse oximeter shows it, a fourth line
+    # (Shafer, 2026-11-30: "On the oxygen graph please add SpO2 as well")
+    if (g == "oxygen" && !is.null(arterialO2)) {
+      saturation <- data.frame(Drug = g, Time = arterialO2$Time,
+                               Site = OXYGEN_SITES[["saturation"]],
+                               Y = arterialO2$SaO2, stringsAsFactors = FALSE)
+      out[[g]]$results <- rbind(out[[g]]$results,
+                                saturation[saturation$Time <= maximum, names(out[[g]]$results)])
+    }
     # After a physiology event that changes the temperature, the threshold
     # line steps with it, as the time until threshold does (thresholdSteps();
     # Shafer, 2026-11-25, Gemini's gas-engine audit, C-01)
@@ -249,7 +259,12 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
     }
   }
 
-  if (isTRUE(bloodGases)) out <- c(out, gasBloodGasEntries(sim, xout, phStat))
+  # The carbon dioxide panel alone ("carbonDioxide", what the app draws with
+  # every gas run; Shafer, 2026-11-30: "When the gas engine is started, we
+  # should add End tidal CO2 as well"), or with the pH and the saturation
+  if (isTRUE(bloodGases) || identical(bloodGases, "carbonDioxide"))
+    out <- c(out, gasBloodGasEntries(sim, xout, phStat,
+                                     carbonDioxideOnly = !isTRUE(bloodGases)))
   out
 }
 
@@ -293,9 +308,14 @@ BLOOD_GAS_SITES <- c(endTidal = "End-tidal CO2", arterial = "Arterial CO2", sing
 #' isn't clear. I think it should say 'FiO2', which is how it is labeled on
 #' the monitor"), with the inspired oxygen, the circuit's entry of the
 #' engine's oxygen state, as a third, dotted line: FiO2, EtO2 and PaO2, all
-#' in per cent of the dry gas.
+#' in per cent of the dry gas.  A fourth, dot-dashed line is the arterial
+#' oxygen saturation, per cent of haemoglobin, named SpO2 as the pulse
+#' oximeter names it (Shafer, 2026-11-30: "On the oxygen graph please add
+#' SpO2 as well (saturation)"); it is the engine's SaO2, no oximeter being
+#' modelled, and shares the panel's 0 to 100 axis.
 #' @keywords internal
-OXYGEN_SITES <- c(inspired = "FiO2", endTidal = "EtO2", arterial = "PaO2")
+OXYGEN_SITES <- c(inspired = "FiO2", endTidal = "EtO2", arterial = "PaO2",
+                  saturation = "SpO2")
 
 #' Whether a run's temperature is 37 C throughout
 #' @param sim simulateGases()'s value
@@ -318,10 +338,11 @@ gasNormothermic <- function(sim)
 #' @param sim simulateGases()'s value
 #' @param xout the equispaced output times
 #' @param phStat the pH-stat display
+#' @param carbonDioxideOnly leave out the pH and the saturation
 #' @returns a named list of entries, empty for a run without the carbon
 #'   dioxide state (GasMan's mode)
 #' @keywords internal
-gasBloodGasEntries <- function(sim, xout, phStat = FALSE)
+gasBloodGasEntries <- function(sim, xout, phStat = FALSE, carbonDioxideOnly = FALSE)
 {
   co2 <- gasCarbonDioxide(sim)
   if (is.null(co2)) return(list())
@@ -342,6 +363,13 @@ gasBloodGasEntries <- function(sim, xout, phStat = FALSE)
   s <- GAS_BLOOD_GAS_SERIES
   out[[s[["carbonDioxide"]]]] <- entry(s[["carbonDioxide"]], endTidal, arterial, "mmHg",
                                        c(lower = 35, typical = 40, upper = 45))
+  # how the arterial values are read, for the hover
+  how <- if (gasNormothermic(sim)) GAS_PH_UNITS[["plain"]] else
+    if (phStat) GAS_PH_UNITS[["phStat"]] else GAS_PH_UNITS[["alpha"]]
+  out[[s[["carbonDioxide"]]]]$bloodGases <- data.frame(
+    Time = co2$Time, PETCO2 = endTidal, PaCO2 = arterial, pH = pH)
+  out[[s[["carbonDioxide"]]]]$bloodGasReading <- how
+  if (isTRUE(carbonDioxideOnly)) return(out)
   out[[s[["pH"]]]] <- entry(s[["pH"]], pH, pH,
                             if (gasNormothermic(sim)) GAS_PH_UNITS[["plain"]] else
                               if (phStat) GAS_PH_UNITS[["phStat"]] else GAS_PH_UNITS[["alpha"]],
@@ -350,9 +378,6 @@ gasBloodGasEntries <- function(sim, xout, phStat = FALSE)
   if (!is.null(ao))
     out[[s[["saturation"]]]] <- entry(s[["saturation"]], ao$SaO2, ao$SaO2, "%",
                                       c(lower = 95, typical = 97.5, upper = 100))
-  # What the hover reads (app_server())
-  out[[s[["carbonDioxide"]]]]$bloodGases <- data.frame(
-    Time = co2$Time, PETCO2 = endTidal, PaCO2 = arterial, pH = pH)
   out
 }
 
@@ -374,7 +399,8 @@ bloodGasHover <- function(series, drugs, x, phStat = FALSE)
   bg <- drugs[[s[["carbonDioxide"]]]]$bloodGases
   at <- function(y) seriesStepAt(bg$Time, y, x)
   # Said only where the two displays differ
-  how <- drugs[[s[["pH"]]]]$unitLabel
+  how <- drugs[[s[["carbonDioxide"]]]]$bloodGasReading
+  if (is.null(how)) how <- GAS_PH_UNITS[["plain"]]
   how <- if (identical(how, GAS_PH_UNITS[["plain"]])) "" else paste0(" (", how, ")")
   if (series == s[["saturation"]]) {
     ao <- drugs[[s[["saturation"]]]]$results
