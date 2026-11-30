@@ -30,7 +30,7 @@ Weight is the source's own covariate on every clearance and volume, and it is ke
 
 ### Dose
 
-Protonix tablets and Protonix I.V. are labelled as pantoprazole (the label's 40 mg is "equivalent to 45.1 mg of pantoprazole sodium"). Doses are entered as labelled. The intravenous form is given by injection over at least 2 minutes or by a 15-minute infusion; enter a 15-minute infusion as a rate in mg/hr (160 mg/hr for 40 mg) followed by 0.
+Protonix tablets and Protonix I.V. are labelled as pantoprazole (the label's 40 mg is "equivalent to 45.1 mg of pantoprazole sodium"). Doses are entered as labelled. An adult's intravenous dose is given by injection over at least 2 minutes or by a 15-minute infusion; the label gives children (3 months and older) the 15-minute infusion only, 0.8 mg/kg under one year and 12.5 kg, or 10, 20 or 40 mg by weight. Enter a 15-minute infusion as a rate followed by 0 at 15 minutes: 160 mg/hr for 40 mg, or 3.2 mg/kg/hr for 0.8 mg/kg.
 
 ### The band
 

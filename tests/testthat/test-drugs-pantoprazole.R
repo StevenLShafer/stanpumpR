@@ -121,6 +121,17 @@ test_that("40 mg intravenously over 15 minutes: the header's peak and area", {
   expect_equal(auc(ref$t, ref$cp) / 60, 40 / (PK$PK$default$cl1 * 60), tolerance = 0.002)
 })
 
+test_that("the label's pediatric 0.8 mg/kg over 15 minutes, entered per kilogram", {
+  for (w in c(8, 10)) {
+    PK <- getDrugPK("pantoprazole", w, 70, 0.5, "female", adjustToFFM = FALSE)
+    perKg <- simCpCe(data.frame(Drug = "pantoprazole", Time = c(0, 15), Dose = c(3.2, 0),
+                                Units = "mg/kg/hr"), noEvents, PK, 24 * 60, FALSE)$wide
+    fixed <- simCpCe(data.frame(Drug = "pantoprazole", Time = c(0, 15), Dose = c(3.2 * w, 0),
+                                Units = "mg/hr"), noEvents, PK, 24 * 60, FALSE)$wide
+    expect_equal(perKg$Plasma, fixed$Plasma, info = w)
+  }
+})
+
 test_that("the half-lives the header records", {
   half <- function(p) {
     k10 <- p$cl1 / p$v1; k12 <- p$cl2 / p$v1; k21 <- p$cl2 / p$v2
@@ -134,7 +145,7 @@ test_that("the half-lives the header records", {
 
 test_that("units: intravenous and tablet, a drug of the Other category", {
   d <- getDrugDefaults("pantoprazole")
-  expect_equal(d$Units[[1]], c("mg", "mg/kg", "mg/hr", "mg qd", "mg bid", "mg/kg qd",
+  expect_equal(d$Units[[1]], c("mg", "mg/kg", "mg/hr", "mg/kg/hr", "mg qd", "mg bid", "mg/kg qd",
                                "mg PO", "mg PO qd", "mg PO bid"))
   expect_equal(d$Category, "Other")
   expect_equal(d$Concentration.Units, "mcg")
