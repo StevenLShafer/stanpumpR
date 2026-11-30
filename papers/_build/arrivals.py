@@ -462,7 +462,18 @@ def pending_work():
     if not text.strip():
         return []
     out = []
-    for r in csv.DictReader(io.StringIO(text)):
+    malformed = []
+    for n, r in enumerate(csv.DictReader(io.StringIO(text)), start=2):
+        # A row with the WRONG NUMBER OF FIELDS is the register's quietest fault, and neither
+        # reader complains: csv.DictReader hides the surplus under a None key, and R's read.csv
+        # spreads the row across the next one.  PR #1062 wrote an unquoted
+        # "done (NCD-RisC heights PR, 2026-11-29)" into four rows on 2026-11-29; read.csv then
+        # returned 172 rows of 7 columns for a 168-row file with prose in the status column, and
+        # the session reading the register worked from it for an evening.  It surfaced only
+        # because a WRITER refused the surplus.  So say so, with the line, and keep going: the
+        # row's own fields are still read below, and a report that stops is a report nobody runs.
+        if None in r or any(v is None for v in r.values()):
+            malformed.append((n, (r.get("drug") or "-").strip(), (r.get("status") or "").strip()))
         if DONE_STATUS.match((r.get("status") or "").strip().lower()):
             continue
         pmid = re.sub(r"\D", "", r.get("pmid") or "")
@@ -470,6 +481,12 @@ def pending_work():
             out.append((pmid, (r.get("drug") or "-").strip(),
                         (r.get("what_the_paper_would_let_us_do") or "").strip(),
                         (r.get("where") or "").strip(), (r.get("raised_in") or "").strip()))
+    if malformed:
+        print("papers/pending-work.csv: %d row(s) do not have the header's fields -- "
+              "R's read.csv mis-columns the file until they are fixed:" % len(malformed))
+        for n, drug, status in malformed:
+            print("  line %d  %-20s status %r" % (n, drug, status[:60]))
+        print()
     return out
 
 
