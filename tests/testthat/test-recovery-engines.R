@@ -471,6 +471,8 @@ test_that("exactly the plasma-only drugs have no effect site", {
     "tafenoquine",
     # dolutegravir (Zhang 2015, 2026-11-27): plasma only
     "dolutegravir",
+    # rilpivirine (Aouri 2017, 2026-11-30): plasma only
+    "rilpivirine",
     # tecovirimat (Leeds 2013), maraviroc (Chan 2008), quinine and its
     # candidates (Kloprogge 2014, Le Jouan 2005), 2026-11-28: plasma only
     "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan", "primaquine", "emtricitabine", "tenofovirAlafenamide", "tenofovir", "bictegravir",
