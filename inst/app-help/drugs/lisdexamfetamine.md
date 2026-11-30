@@ -20,7 +20,7 @@ Lisdexamfetamine is given by mouth and the parameters are apparent.
 
 The model carries its own weight covariate, so it is evaluated at the pharmacokinetic weight with the [fat-free-mass switch](help:models/fat-free-mass) on and at total weight with it off.
 
-Tsuda estimated clearance 1.26 times higher in the non-Japanese (US) cohort than in the Japanese one. The Patient Profile has no such field; the non-Japanese value is used because it matches the US data above. This is a difference between study cohorts, which may reflect sites, sampling or assays, and is **not** a reason to dose anyone differently by ethnicity.
+Tsuda estimated clearance 1.26 times higher in the non-Japanese (US) cohort than in the Japanese one. The non-Japanese value is used because it matches the US data above. This is a difference between study cohorts, which may reflect sites, sampling or assays, and is **not** a reason to dose anyone differently by ethnicity. The Patient Profile now has a Race field, but lisdexamfetamine does not read it: the non-Japanese curve is a fixed choice of the cohort that matches the US data, not a per-patient race covariate — the race term is a study artifact (Steven L. Shafer's decision of 2026-11-30: where a source's race term is a study artifact, race is excluded, and the documentation says so).
 
 ### Population and variability
 
