@@ -99,3 +99,17 @@ test_that("a switch from Biktarvy to a standalone component at the same time kee
   b <- sim$bictegravir$wide
   expect_lt(approx(b$Time, b$Plasma, 14 * 1440)$y, 0.01 * approx(b$Time, b$Plasma, 7 * 1440)$y)
 })
+
+test_that("a product's stop survives a standalone row in another stream at the same time", {
+  # CodeRabbit on #1068: only a standalone row in the product's own units
+  # restarts the stream; a one-off dose does not end the schedule, so the
+  # product's stop must be kept
+  dt <- data.frame(Drug = c("Biktarvy", "Biktarvy", "tenofovirAlafenamide"),
+                   Time = c(0, 7, 7) * 1440, Dose = c(1, 0, 25),
+                   Units = c("tablet PO qd", "tablet PO qd", "mg PO"),
+                   stringsAsFactors = FALSE)
+  z <- expandCombinationProducts(dt)
+  taf <- z[z$Drug == "tenofovirAlafenamide", ]
+  expect_true(any(taf$Dose == 0 & taf$Units == "mg PO qd"))
+  expect_true(any(taf$Dose == 25 & taf$Units == "mg PO"))
+})

@@ -343,19 +343,25 @@ expandCombinationProducts <- function(DT)
         combinationComponentUnits(rows$Units, spec$unit)
       part$Units <- if (is.factor(rows$Units)) factor(units) else units
       # A product's stop (a 0) at the time a standalone row of the same
-      # component starts is dropped: switching from Biktarvy to tenofovir
-      # alafenamide alone at day 7 writes both, and the product's 0, sorted
-      # after the standalone row, was the last entered at that time and
-      # cancelled the new schedule (Devin on #1068).  The standalone start
-      # already ends the product's oral schedule (R/scheduled.R).
+      # component restarts the same dosing stream (the same units: Biktarvy
+      # "tablet PO qd" becomes "mg PO qd", and tenofovir alafenamide alone is
+      # entered "mg PO qd") is dropped.  Switching at day 7 writes both, and
+      # the product's 0, sorted after the standalone row, was the last
+      # entered at that time and cancelled the new schedule (Devin on #1068);
+      # the standalone start already ends the product's schedule
+      # (R/scheduled.R).  A standalone row in other units (a one-off oral
+      # dose, a bolus beside an infusion) does not end the product's stream,
+      # so its stop is kept (CodeRabbit on #1068).
       starts <- keep[!is.na(keep$Drug) & keep$Drug == component &
                        suppressWarnings(as.numeric(keep$Dose)) > 0, , drop = FALSE]
-      sameTime <- function(t) {
+      sameStream <- function(t, u) {
         a <- suppressWarnings(as.numeric(t))
         b <- suppressWarnings(as.numeric(starts$Time))
-        ifelse(is.na(a), as.character(t) %in% as.character(starts$Time), a %in% b)
+        at <- if (is.na(a)) as.character(starts$Time) == as.character(t) else b %in% a
+        any(at & as.character(starts$Units) == as.character(u))
       }
-      stopped <- (suppressWarnings(as.numeric(part$Dose)) %in% 0) & sameTime(part$Time)
+      stopped <- (suppressWarnings(as.numeric(part$Dose)) %in% 0) &
+        as.logical(mapply(sameStream, part$Time, part$Units, USE.NAMES = FALSE))
       part <- part[!stopped, , drop = FALSE]
       pieces[[length(pieces) + 1L]] <- part
     }
