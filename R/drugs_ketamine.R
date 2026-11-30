@@ -28,10 +28,25 @@ ketamine <- function(weight, height, age, sex, adjustToFFM = TRUE)
   # Ihmsen makes the same argument himself on printed 437 -- "it is really the
   # arterial rather than venous blood that is cleared of drug.  Therefore the
   # use of arterial blood samples is recommended, particularly if one wants to
-  # detect differences in hepatic metabolism."  Domino sampled venous blood
-  # after a bolus, and his subjects were premedicated with diazepam, which is
-  # known to prolong ketamine's half-lives and which that model did not
-  # represent.
+  # detect differences in hepatic metabolism."  Domino sampled venous blood,
+  # which is the whole of the reason.
+  #
+  # NOT a reason, though an earlier draft of this header said it was (Devin
+  # Review, PR #1093): diazepam.  Domino ran a diazepam arm and a placebo arm,
+  # and the library's model was fitted to the PLACEBO arm, so no diazepam ever
+  # entered the data it replaced.  What the old header correctly said was that
+  # the diazepam arm is not represented, which is a thing that model could not
+  # show, not a defect in what it did show.  Ihmsen's volunteers had
+  # glycopyrronium 0.2 mg, which does not interact with ketamine.
+  #
+  # DOSE BASIS (AGENTS.md, *Dose basis: the approved product, unless the paper
+  # says otherwise*).  Ihmsen states none: the Methods give only the syringe
+  # concentrations, 50 mg/mL racemic and 25 mg/mL S(+).  So the approved
+  # product's basis governs, and KETALAR (NDA 016812, the label in
+  # papers/labels/) is expressed as the BASE -- "10 mg ketamine base
+  # (equivalent to 11.53 mg ketamine hydrochloride)".  Doses are therefore
+  # entered as labelled, in mg of ketamine base, with no conversion, exactly
+  # as under Domino; nothing about the dose basis changed on 2026-11-30.
   #
   # The published values are PER KILOGRAM, so they are not anchored at the
   # source's cohort: the source normalised them itself (docs/weight-adjustment.md,

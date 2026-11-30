@@ -69,7 +69,8 @@ test_that("the recorded disagreement with Domino's measured data still holds", {
   # no longer produces.
   #
   # Domino 1984, Table I, placebo (n = 8): mean VENOUS plasma ketamine, ng/mL,
-  # after 2.2 mg/kg over 1 min, in men premedicated with diazepam.  Ihmsen's
+  # after 2.2 mg/kg over 1 min, in the PLACEBO arm (Domino's other arm had
+  # diazepam premedication and is not used here or by the old model).  Ihmsen's
   # model is not fitted to these and is not expected to reproduce them; the
   # point is the SHAPE of the disagreement, which is what the two designs
   # predict -- an infusion sampled every 3 minutes cannot resolve the mixing

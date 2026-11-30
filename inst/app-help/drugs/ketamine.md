@@ -4,7 +4,9 @@ Ketamine's parameters are from Ihmsen, Geisslinger and Schuttler (*Clin Pharmaco
 
 Its values are per kilogram: a central volume of 0.21 L/kg, a clearance of 14.8 mL/kg/min (0.89 L/kg/h, 1.04 L/min at 70 kg), a steady-state volume of 2.18 L/kg and half-lives of 2.9, 24.4 and 196 minutes.
 
-This replaced Domino and colleagues' 1984 study (*Clin Pharmacol Ther* 36:645-653) on 30 November 2026. The reason is the sampling site: the brain, liver and kidneys all see arterial blood, and stanpumpR prefers an arterial source where one exists. Ihmsen argues the same point himself, that it is "the arterial rather than venous blood that is cleared of drug". Domino drew venous blood after a bolus, and premedicated his volunteers with diazepam, which prolongs ketamine's half-lives and which the old model did not represent; Ihmsen's volunteers had only glycopyrronium, which does not interact with ketamine.
+This replaced Domino and colleagues' 1984 study (*Clin Pharmacol Ther* 36:645-653) on 30 November 2026. The reason is the sampling site: the brain, liver and kidneys all see arterial blood, and stanpumpR prefers an arterial source where one exists. Ihmsen argues the same point himself, that it is "the arterial rather than venous blood that is cleared of drug". Domino drew venous blood, which is the whole of the reason. Diazepam is **not** part of it, although an earlier version of this page said it was: Domino ran a diazepam arm and a placebo arm, and the model replaced here had been fitted to the *placebo* arm, so no diazepam ever entered its data. Ihmsen's volunteers had only glycopyrronium, which does not interact with ketamine.
+
+**Dose basis.** Ihmsen states none, giving only his syringe concentrations, so the approved product governs: KETALAR is labelled in milligrams of ketamine *base* ("10 mg ketamine base, equivalent to 11.53 mg ketamine hydrochloride"). Doses are entered as labelled, with no conversion — unchanged by the move to Ihmsen.
 
 #### What the two studies agree and disagree about
 
