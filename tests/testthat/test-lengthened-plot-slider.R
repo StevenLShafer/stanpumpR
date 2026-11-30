@@ -72,6 +72,7 @@ test_that("the page opens the Physiology section when the server shows the slide
   handler <- regmatches(js, regexpr("addCustomMessageHandler\\('physiology_show'[\\s\\S]*?\\n  \\}\\);", js, perl = TRUE))
   expect_length(handler, 1)
   expect_match(handler, "showPhysiologyControls()", fixed = TRUE)
+  expect_match(handler, "message.reveal !== false", fixed = TRUE)
   expect_match(handler, ".accordion-collapse", fixed = TRUE)
   expect_match(handler, "bootstrap.Collapse.getOrCreateInstance", fixed = TRUE)
   # The sliders sit inside the section the handler opens

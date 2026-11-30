@@ -1709,13 +1709,19 @@ app_server <- function(input, output, session) {
   # review of PR 1036)
   observeEvent(list(physiology(), altitude(), endobronchial(), shunt(), ieRatio(),
                     haemoglobin(), metabolism(), respiratoryQuotient(), bicarbonate()), {
-    if (!physiologyIsNormal(physiology()) || altitude() != ALTITUDE_DEFAULT ||
+    # The ventilated patient's controls are not behind the statement, so a
+    # change to one of them opens the section without dismissing it: only
+    # the multiples and the temperature reveal what the button reveals
+    # (Devin's review of PR 1095)
+    gated <- !physiologyIsNormal(physiology())
+    ventilated <- altitude() != ALTITUDE_DEFAULT ||
         endobronchial() || shunt() != GAS_SHUNT_ANESTHESIA || ieRatio() != GAS_IE_DEFAULT ||
         haemoglobin() != ARTERIAL_OXYGEN_HAEMOGLOBIN ||
         metabolism() != GAS_METABOLISM_DEFAULT ||
         respiratoryQuotient() != GAS_RESPIRATORY_QUOTIENT ||
-        bicarbonate() != GAS_BICARBONATE_DEFAULT)
-      session$sendCustomMessage("physiology_show", list())
+        bicarbonate() != GAS_BICARBONATE_DEFAULT
+    if (gated || ventilated)
+      session$sendCustomMessage("physiology_show", list(reveal = gated))
   })
 
   output$physiologyNote <- renderUI({
