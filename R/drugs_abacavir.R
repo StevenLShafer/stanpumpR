@@ -35,7 +35,9 @@
 # The source's text says clearance is 54% of mature at birth and 90% at 10
 # months.  Equation 1 with Table 4's values gives 90% at 10 months but 57% at
 # birth (PMA 9 months); the 54% would need a PMA of about 8.6 months.  The
-# equation is used as printed.
+# equation is used as printed.  Below 0.1 years, the youngest child studied,
+# the age in the maturation is held at 0.1 (64% of mature), by the rule that
+# an age term floors at the youngest patient its source fitted.
 #
 # THE TRANSIT CHAIN.  The Savic input to the depot is a gamma density of
 # shape n + 1 = 12.9 and mean 6.24 min, which no integer chain carries.  It
@@ -74,13 +76,17 @@
 #
 # CHECKS (Ziagen label, adults)
 #   * 300 mg twice daily at steady state: AUC0-12 6.02 +/- 1.73 mcg.h/mL,
-#     Cmax 3.0 +/- 0.89 mcg/mL.  This model at 70 kg: AUC0-12 6.41, Cmax 2.34.
+#     Cmax 3.0 +/- 0.89 mcg/mL.  This model at 70 kg: AUC0-12 6.41 (+6.5%),
+#     Cmax 2.34 (22% below the label's mean, within its SD).
+#   * 600 mg once: Cmax 4.26 +/- 1.19, AUC 11.95 +/- 2.51; this model 4.63
+#     and 12.8.
 #   * Jullien 2005 (Br J Clin Pharmacol 59:183-188, abstract read; 188
 #     adults): CL/F 47.5 L/h, against this model's 46.8 L/h at 70 kg.
 #
-# PREGNANCY.  Unchanged: Best 2006 (paired, n = 17) and Schalkwijk 2016
-# (paired, n = 14) found third-trimester to postpartum AUC ratios of 1.04 and
-# 1.05.  Nothing is applied with Pregnant ticked.
+# PREGNANCY.  Unchanged in area: Best 2006 (paired, n = 17) and Schalkwijk
+# 2016 (paired, n = 14) found third-trimester to postpartum AUC ratios of
+# 1.04 and 1.05.  Best also found a 21% lower peak (ratio 0.79), Schalkwijk
+# none (1.00).  Nothing is applied with Pregnant ticked.
 #
 # References
 # ----------
@@ -100,6 +106,7 @@ ABACAVIR_SHAPE    <- 13L      # Erlang shape standing for the source's 12.9
 ABACAVIR_PMA50    <- 8.10     # months
 ABACAVIR_HILL     <- 2.57
 ABACAVIR_GESTATION_MONTHS <- 9
+ABACAVIR_MIN_AGE  <- 0.1      # years, the youngest child in Tikiso 2022
 
 #' Abacavir, oral (Tikiso 2022)
 #'
@@ -116,7 +123,9 @@ abacavir <- function(weight, height, age, sex, adjustToFFM = TRUE)
   pkW <- if (isTRUE(adjustToFFM)) size$pkWeight else weight
   wCL <- (pkW / ABACAVIR_WT_REF)^0.75
   wV  <- pkW / ABACAVIR_WT_REF
-  pma <- age * 12 + ABACAVIR_GESTATION_MONTHS
+  # the age term floors at the youngest child studied, 0.1 years (AGENTS.md,
+  # Age terms); the size factors keep the patient's own age
+  pma <- max(age, ABACAVIR_MIN_AGE) * 12 + ABACAVIR_GESTATION_MONTHS
   maturation <- pma^ABACAVIR_HILL / (ABACAVIR_PMA50^ABACAVIR_HILL + pma^ABACAVIR_HILL)
 
   default <- list(

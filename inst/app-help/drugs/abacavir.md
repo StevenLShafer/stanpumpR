@@ -6,13 +6,13 @@ The model has two compartments. Absorption passes through a short chain of trans
 
 - **Clearance:** CL/F 10.7 L/h × (weight/9.8)<sup>0.75</sup> × maturation.
 - **Volumes:** V1/F 11.0 L and V2/F 3.33 L, each × weight/9.8, with Q/F 1.10 L/h × (weight/9.8)<sup>0.75</sup>.
-- **Maturation:** clearance matures with postmenstrual age, as PMA<sup>2.57</sup> / (8.10<sup>2.57</sup> + PMA<sup>2.57</sup>) with PMA in months. The source had no gestational ages and assumed 9 months for every child, so stanpumpR takes PMA as the age plus 9 months. Clearance is then 57% of mature at birth and 90% at 10 months. (The paper's text says 54% at birth, which its own equation does not give.)
+- **Maturation:** clearance matures with postmenstrual age, as PMA<sup>2.57</sup> / (8.10<sup>2.57</sup> + PMA<sup>2.57</sup>) with PMA in months. The source had no gestational ages and assumed 9 months for every child, so stanpumpR takes PMA as the age plus 9 months. Clearance is then 64% of mature at 0.1 years, the youngest child studied, and 90% at 10 months. Below 0.1 years the maturation is held at its value for 0.1 years, because the source has no younger children. (The paper's text says 54% at birth, which its own equation does not give: it gives 57%.)
 
 The curve is total abacavir in plasma; about half is bound to protein.
 
 ### Adults
 
-The children weighed at most 30 kg, so an adult's curve is an extrapolation by weight. At 70 kg the model's clearance is 46.8 L/h. That agrees with Jullien's model in 188 adults (47.5 L/h) and with the Ziagen label:
+The children weighed at most 30 kg, so an adult's curve is an extrapolation by weight. At 70 kg the model's clearance is 46.8 L/h. That agrees with Jullien's model in 188 adults (47.5 L/h), and its exposures are within 7% of the Ziagen label's; the steady-state peak is 22% below the label's mean, within its standard deviation:
 
 | Adult, 70 kg | This model | Ziagen label |
 |---|---|---|
@@ -60,4 +60,4 @@ There is no therapeutic range for plasma abacavir. The active moiety is carbovir
 
 ### Pregnancy
 
-Pregnancy does not change abacavir's exposure. Two paired studies, Best 2006 (300 mg twice daily) and Schalkwijk 2016 (600 mg once daily), found ratios of third-trimester to postpartum AUC of 1.04 and 1.05. Nothing is changed when **Pregnant** is ticked.
+Pregnancy does not change abacavir's total exposure. Two paired studies, Best 2006 (300 mg twice daily) and Schalkwijk 2016 (600 mg once daily), found ratios of third-trimester to postpartum AUC of 1.04 and 1.05. Best also found a peak 21% lower in the third trimester, which Schalkwijk did not (ratio 1.00). Nothing is changed when **Pregnant** is ticked.

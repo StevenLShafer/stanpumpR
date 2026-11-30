@@ -27,10 +27,15 @@ test_that("switch on: the weight terms at the pharmacokinetic weight", {
   expect_equal(set$cl1 * 60, 10.7 * (pkW / 9.8)^0.75 * mat(40), tolerance = 1e-12)
 })
 
-test_that("maturation: 90% at 10 months, as the source states", {
+test_that("maturation: 90% at 10 months, held at 0.1 years below it", {
   expect_equal(round(mat(10 / 12), 2), 0.90)
   # the source's text says 54% at birth; Equation 1 with 9 months gives 57%
   expect_equal(round(mat(0), 3), 0.567)
+  # below the youngest child studied the age term is held at 0.1 years
+  cl <- function(a) abacavir(3, 50, a, "male", adjustToFFM = FALSE)$PK$default$cl1 * 60
+  expect_equal(cl(0), cl(0.1))
+  expect_equal(cl(0), 10.7 * (3 / 9.8)^0.75 * mat(0.1), tolerance = 1e-12)
+  expect_gt(cl(0.5), cl(0.1))
 })
 
 test_that("the transit chain: an Erlang of shape 13 with the source's mean transit time", {
