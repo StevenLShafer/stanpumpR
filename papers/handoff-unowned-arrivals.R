@@ -5,7 +5,12 @@
 # this on.  Run it: it prints your work list from papers/pending-work.csv rather
 # than repeating it, so it cannot go stale the way a copied list would.
 #
-#   Rscript papers/handoff-unowned-arrivals.R
+#   "C:/Program Files (x86)/R/R-4.6.1/bin/Rscript.exe" papers/handoff-unowned-arrivals.R
+#
+# from the repository root.  The full path is not fussiness: Rscript is not on
+# PATH on Grey, which item 2 under WHAT WILL WASTE YOUR TIME says, and this line
+# said plain "Rscript" until Devin noticed the file contradicting itself
+# (PR #1065).
 #
 # -----------------------------------------------------------------------------
 # WHAT THIS IS
@@ -31,24 +36,28 @@
 # -----------------------------------------------------------------------------
 # RUN THIS ON GREY, NOT IN THE CLOUD
 #
-# This session belongs on the computer that holds the archive.  Four reasons,
-# and the first is fatal on its own:
+# This session belongs on the computer that holds the archive:
 #
-#   1. The work is reading PDFs.  C:/dev/stanpumpRPapers is a junction to the
-#      Google Drive folder on that machine, and this script stops if it is not
-#      there.  A cloud container has no such path.
-#   2. A cloud session reaches the archive only through the Drive connector, and
-#      its read_file_content scrambles two-column and older layouts (AGENTS.md,
-#      "Read the PDF itself, not Drive's text rendering").  Every row here is
-#      "confirm the number on the PDF", which wants pdftotext -layout and a
-#      rendered page image, both local.
-#   3. You have to be able to message Paper management, and it is on Grey.
-#   4. A cloud container is a shallow clone whose fetch refspec covers only
+#   1. C:/dev/stanpumpRPapers is a junction to the Google Drive folder on that
+#      machine, and this script stops without it.  A cloud container has no such
+#      path, and finding each paper through the connector instead -- search for
+#      its title, download it, convert it -- is several calls per paper where
+#      Grey has one.
+#   2. You have to be able to message Paper management, and it is on Grey.
+#   3. A cloud container is a shallow clone whose fetch refspec covers only
 #      master, which makes the stop hook's "unpushed commits" warning wrong
 #      about twenty times an evening (AGENTS.md has the verification to use).
 #
-# None of that forbids a cloud session from doing stanpumpR work.  It forbids it
-# for THIS work, whose evidence is PDFs in a folder that exists on one machine.
+# NOT a reason, though the first draft of this paragraph said it was: that a
+# cloud session cannot read the PDFs properly.  It can.  AGENTS.md says how --
+# download_file_content, save the bytes, pdftotext -layout, and render the page
+# when a table is at stake.  What it must not do is read a paper through the
+# connector's own text rendering, which scrambles two-column and older layouts;
+# that is a trap for either machine and not a property of the cloud (Devin,
+# PR #1065).
+#
+# So none of this forbids a cloud session from doing stanpumpR work, or even
+# this work.  It is friction, and the friction is enough to choose Grey.
 #
 # -----------------------------------------------------------------------------
 # THE FIRST THING TO DO IS SAY HELLO
@@ -173,7 +182,13 @@ held <- unique(sub("^PMID_(\\d+).*$", "\\1", pdfs[article]))
 # never reach this list, and over-reporting is the safe direction anyway.
 settled <- grepl("^done(\\s+https?://\\S+)?$", trimws(tolower(rows$status)))
 
-# The three areas a live session already owns, as of 2026-11-28.
+# The three areas a live session already owns, AS OF 2026-11-28, and this part
+# cannot refresh itself the way the rest of the list does: there is no field in
+# the register that says who owns a row, so these are names written down on the
+# day (Devin, PR #1065, which is right that a live list with a frozen filter is
+# half a list).  Before you start, ask Paper management whether the three areas
+# are still owned and whether a fourth has appeared; a row wrongly excluded here
+# is work nobody does, which is the failure this register exists to prevent.
 gas <- grepl(paste0("gas-engine|advanceClosedFormGas|altitude\\.R|arterialOxygen|",
                     "gasRecovery|GAS_|endobronchial|gasProperties|inhaled-agents|",
                     "gas-differences"),
@@ -189,7 +204,12 @@ antimicrobial <- rows$drug %in% c("amikacin", "teicoplanin",
 
 mine <- rows$pmid %in% held & !settled & !gas & !biologics & !antimicrobial
 
-cat("\nYOUR WORK LIST --", sum(mine), "papers, all of them already in the archive\n\n")
+# ROWS, not papers: one paper can carry two open rows (mycophenolate's two
+# models, recombinant factor VIIa's two) and would otherwise be counted twice
+# and called two papers (Devin, PR #1065).  Both numbers are printed, because
+# the rows are the work and the papers are the reading.
+cat(sprintf("\nYOUR WORK LIST -- %d rows over %d papers, all of them already in the archive\n\n",
+            sum(mine), length(unique(rows$pmid[mine]))))
 work <- rows[mine, c("pmid", "drug", "where", "raised_in")]
 work <- work[order(work$drug), ]
 for (i in seq_len(nrow(work))) {
