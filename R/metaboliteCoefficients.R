@@ -571,7 +571,10 @@ METABOLITE_FORMATION_BASIS <- data.frame(
              # Levosimendan (2026-11-27, Bertin 2026): its transit chain forms
              # OR-1855 and OR-1896 from levosimendanOR1896Chain(), the one
              # definition OR1896's own model reads (R/drugs_OR1896.R).
-             "levosimendan"),
+             "levosimendan",
+             # Tenofovir alafenamide (2026-11-30, Thoueille 2023): TAF and the
+             # tenofovir it forms are one joint fit (supplement Table S3).
+             "tenofovirAlafenamide"),
   metabolite = c("morphine", "hydromorphone", "oxymorphone",
                  "enalaprilat", "prednisolone",
                  "desethylamiodarone", "dehydroaripiprazole", "salicylate",
@@ -582,20 +585,22 @@ METABOLITE_FORMATION_BASIS <- data.frame(
                  "doxorubicinolPerezBlanco", "doxorubicinol", "norclozapine",
                  "nortriptyline", "doxorubicinLiposomalFree", "ACT333679", "M6SUZ",
                  "aprocitentan", "colistin",
-                 "MEGX", "norpethidine", "PPX", "dihydroartemisinin", "OR1896"),
+                 "MEGX", "norpethidine", "PPX", "dihydroartemisinin", "OR1896",
+                 "tenofovir"),
   basis = c("reads", "reads", "reads",
             "shared", "shared",
             rep("joint", 17), "reads", "joint", "joint", "shared", "shared",
             "joint",
             rep("joint", 3),  # MEGX, norpethidine, PPX
             "shared",         # artemether
-            "shared"),        # levosimendan
+            "shared",         # levosimendan
+            "joint"),         # tenofovirAlafenamide
   uses = c("libraryReferenceClearance", "hydromorphone",
            "libraryReferenceClearance",
            "enalaprilatSet", "prednisolonePairSystem",
            rep(NA_character_, 17), "nortriptyline", NA_character_, NA_character_,
            "M6SUZ", "aprocitentan", NA_character_,
            rep(NA_character_, 3), "dihydroartemisininSet",
-           "levosimendanOR1896Chain"),
+           "levosimendanOR1896Chain", NA_character_),
   stringsAsFactors = FALSE
 )

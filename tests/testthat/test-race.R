@@ -156,7 +156,8 @@ test_that("each field is shown, and its tip names its readers, only while a read
                      "dabigatran", "edoxaban", "emicizumab", "ertugliflozin",
                      "isavuconazole", "istradefylline", "liraglutideOvergaard",
                      "macitentan", "olanzapine", "opicapone", "rocuronium",
-                     "safinamide", "semaglutide", "semaglutideOral", "sugammadex"))
+                     "safinamide", "semaglutide", "semaglutideOral", "sugammadex",
+                     "tenofovir", "tenofovirAlafenamide"))
   expect_true("race" %in% RELEVANT_FIELDS)
   expect_true("ethnicity" %in% RELEVANT_FIELDS)
   expect_true(relevantFields(c("propofol", "isavuconazole"))[["race"]])
@@ -171,8 +172,11 @@ test_that("each field is shown, and its tip names its readers, only while a read
   expect_true(relevantFields(c("propofol", "semaglutideOral"))[["race"]])
   expect_false(relevantFields(c("propofol", "fentanyl"))[["race"]])
   # istradefylline, liraglutideOvergaard and semaglutide read the ethnicity field, and race too
+  # tenofovir alafenamide names both so that the fields show for the
+  # tenofovir it forms, which reads them (Thoueille 2023)
   expect_identical(patientFieldReaders("ethnicity"),
-                   c("istradefylline", "liraglutideOvergaard", "semaglutide"))
+                   c("istradefylline", "liraglutideOvergaard", "semaglutide",
+                     "tenofovir", "tenofovirAlafenamide"))
   expect_true(relevantFields(c("propofol", "istradefylline"))[["ethnicity"]])
   expect_true(relevantFields(c("propofol", "istradefylline"))[["race"]])
   expect_true(relevantFields(c("propofol", "liraglutideOvergaard"))[["ethnicity"]])
@@ -183,15 +187,16 @@ test_that("each field is shown, and its tip names its readers, only while a read
                       "ceftazidime (given as Avycaz), dabigatran, edoxaban, emicizumab, ",
                       "ertugliflozin, isavuconazole, istradefylline, liraglutideOvergaard, ",
                       "macitentan, olanzapine, opicapone, rocuronium, safinamide, ",
-                      "semaglutide, semaglutideOral and sugammadex; no other drug is affected."),
+                      "semaglutide, semaglutideOral, sugammadex, tenofovir and tenofovirAlafenamide; ",
+                      "no other drug is affected."),
                fixed = TRUE)
   expect_match(patientFieldTooltip("ethnicity"),
-               paste0("Read by istradefylline, liraglutideOvergaard and semaglutide; ",
-                      "no other drug is affected."),
+               paste0("Read by istradefylline, liraglutideOvergaard, semaglutide, ",
+                      "tenofovir and tenofovirAlafenamide; no other drug is affected."),
                fixed = TRUE)
   table <- helpFieldReadersTableMarkdown()
   expect_match(table,
-               paste0("| Race | 19 | [apixaban](help:drugs/apixaban), ",
+               paste0("| Race | 21 | [apixaban](help:drugs/apixaban), ",
                       "[apixabanVTE](help:drugs/apixabanVTE), ",
                       "[aprocitentan](help:drugs/aprocitentan), ",
                       "[ceftazidime](help:drugs/ceftazidime), [dabigatran](help:drugs/dabigatran), ",
@@ -205,13 +210,17 @@ test_that("each field is shown, and its tip names its readers, only while a read
                       "[safinamide](help:drugs/safinamide), ",
                       "[semaglutide](help:drugs/semaglutide), ",
                       "[semaglutideOral](help:drugs/semaglutideOral), ",
-                      "[sugammadex](help:drugs/sugammadex) |"),
+                      "[sugammadex](help:drugs/sugammadex), ",
+                      "[tenofovir](help:drugs/tenofovir), ",
+                      "[tenofovirAlafenamide](help:drugs/tenofovirAlafenamide) |"),
                fixed = TRUE)
   expect_match(table,
-               paste0("| Hispanic or Latino | 3 | ",
+               paste0("| Hispanic or Latino | 5 | ",
                       "[istradefylline](help:drugs/istradefylline), ",
                       "[liraglutideOvergaard](help:drugs/liraglutideOvergaard), ",
-                      "[semaglutide](help:drugs/semaglutide) |"),
+                      "[semaglutide](help:drugs/semaglutide), ",
+                      "[tenofovir](help:drugs/tenofovir), ",
+                      "[tenofovirAlafenamide](help:drugs/tenofovirAlafenamide) |"),
                fixed = TRUE)
 })
 
