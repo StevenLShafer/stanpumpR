@@ -114,7 +114,7 @@ test_that("validateDoseTableInput: accepts the inhaled gas units", {
 
 test_that("ensureGasVentilation: leaves a table with no gases alone", {
   expect_identical(ensureGasVentilation(doseTableInit, 70), doseTableInit)
-  # A ventilation row on its own is not a gas being given.
+  # A ventilation row on its own, set to 0, is not a gas being given.
   only_vent <- data.frame(Drug = c("ventilation", ""), Time = c("0", ""), Dose = c("0", ""), Units = c("L/min", ""))
   expect_identical(ensureGasVentilation(only_vent, 70), only_vent)
 })
@@ -592,4 +592,51 @@ test_that("ensureGasAir: a gas with no fresh gas is given air at the ventilator'
   # the smallest patient's air is a flow a flowmeter has
   small <- applyGasTableRules(typed, weight = MIN_WEIGHT)
   expect_gte(as.numeric(small$Dose[small$Drug == "air"]), 0.1)
+})
+
+# Steven L. Shafer, 2026-11-30: "As soon as ventilation is added it should
+# appear on the plot. Additionally, as soon as ventilation is added, air
+# should be added to maintain the equivalent alveolar oxygen as breathing room
+# air."  Until then the rule looked for a fresh gas anywhere in the table, so
+# oxygen that started at minute 10 left the circle closed until it did.
+test_that("ensureGasAir: air from the moment the ventilation starts", {
+  mk <- function(drug, time, dose, units = "L/min")
+    data.frame(Drug = c(drug, ""), Time = c(time, ""), Dose = c(dose, ""),
+               Units = c(rep(units, length.out = length(drug)), ""))
+  # a ventilation row alone
+  alone <- ensureGasAir(mk("ventilation", "0", "4.5"))
+  expect_equal(alone$Drug, c("air", "ventilation", ""))
+  expect_equal(alone$Dose[1], "4.5")
+  expect_identical(ensureGasAir(alone), alone)
+  # typed alone with no rate: the default, then air at it
+  typed <- applyGasTableRules(data.frame(Drug = c("ventilation", ""), Time = "", Dose = "", Units = ""), 70)
+  expect_equal(typed$Drug, c("air", "ventilation", ""))
+  expect_equal(typed$Dose[1], typed$Dose[2])
+  expect_true(validateDoseTableInput(typed))
+
+  # oxygen that starts only later: air from the start
+  late <- ensureGasAir(mk(c("sevoflurane", "oxygen", "ventilation"), c("0", "10", "0"),
+                          c("2", "2", "4.5"), c("%", "L/min", "L/min")))
+  expect_equal(late$Drug, c("sevoflurane", "oxygen", "air", "ventilation", ""))
+  expect_equal(late$Time[3], "0")
+  # an air row of the user's own that starts later: air from the start too
+  lateAir <- ensureGasAir(mk(c("air", "ventilation"), c("10", "0"), c("3.5", "4.5")))
+  expect_equal(sum(lateAir$Drug == "air"), 2)
+  expect_true("0" %in% lateAir$Time[lateAir$Drug == "air"])
+  expect_identical(ensureGasAir(lateAir), lateAir)
+
+  # left alone: a fresh gas flowing when the ventilation starts, or an air
+  # flow the user entered for that time, 0 included (a closed circle, asked for)
+  o2 <- mk(c("oxygen", "ventilation"), c("0", "0"), c("2", "4.5"))
+  expect_identical(ensureGasAir(o2), o2)
+  closed <- mk(c("air", "oxygen", "ventilation"), c("0", "10", "0"), c("0", "2", "4.5"))
+  expect_identical(ensureGasAir(closed), closed)
+  # the ventilation starts later than the fresh gas
+  early <- mk(c("oxygen", "ventilation"), c("0", "5"), c("2", "4.5"))
+  expect_identical(ensureGasAir(early), early)
+  # clock times: the ventilation's own time counts, another does not
+  clock <- mk(c("oxygen", "ventilation"), c("08:30", "08:30"), c("2", "4.5"))
+  expect_identical(ensureGasAir(clock), clock)
+  clockLate <- ensureGasAir(mk(c("oxygen", "ventilation"), c("08:40", "08:30"), c("2", "4.5")))
+  expect_equal(clockLate$Time[clockLate$Drug == "air"], "08:30")
 })

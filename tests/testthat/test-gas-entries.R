@@ -205,3 +205,20 @@ test_that("an agent at 0 on air is drawn flat, the oxygen steady", {
   # an agent at 0 with no fresh gas at all is still drawn; the oxygen panel is not
   expect_equal(reportableGases(DT[DT$Drug != "air", ]), "sevoflurane")
 })
+
+# Steven L. Shafer, 2026-11-30: "As soon as ventilation is added it should
+# appear on the plot."
+test_that("a ventilation row alone is drawn: the ventilation and carbon dioxide panels", {
+  rows <- data.frame(Drug = "ventilation", Time = 0, Dose = 4.5, Units = "L/min")
+  expect_true(gasVentilated(rows))
+  expect_false(gasVentilated(transform(rows, Dose = 0)))
+  sim <- simulateGases(rows, weight = 70, age = 40, maximum = 10, height = 170, sex = "male")
+  e <- gasDrugEntries(sim, rows, maximum = 10, age = 40, bloodGases = "carbonDioxide")
+  expect_setequal(names(e), c("minuteVentilation", "carbonDioxide"))
+  # with the air the dose table's rules add, the oxygen panel too
+  ruled <- cleanDoseTable(applyGasTableRules(
+    data.frame(Drug = c("ventilation", ""), Time = "", Dose = "", Units = ""), 70))
+  sim <- simulateGases(ruled, weight = 70, age = 40, maximum = 10, height = 170, sex = "male")
+  e <- gasDrugEntries(sim, ruled, maximum = 10, age = 40, bloodGases = "carbonDioxide")
+  expect_setequal(names(e), c("oxygen", "minuteVentilation", "carbonDioxide"))
+})

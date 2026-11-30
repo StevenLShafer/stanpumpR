@@ -65,12 +65,18 @@ ensureGasVentilation <- function(DT, weight = 70) {
   if (!is.data.frame(DT) || !all(c("Drug", "Time", "Dose", "Units") %in% names(DT))) return(DT)
 
   drug <- as.character(DT$Drug)
-  if (!any(drug %in% setdiff(gasDrugNames(), "ventilation"))) return(DT)
+  # any gas, the ventilation row itself included: a ventilation row typed
+  # alone, its rate still blank, is given the default too
+  if (!any(drug %in% gasDrugNames())) return(DT)
 
   default <- as.character(defaultGasVentilation(weight))
   vent <- which(drug == "ventilation")
   dose <- suppressWarnings(as.numeric(as.character(DT$Dose[vent])))
   bad  <- vent[is.na(dose) | dose <= 0]
+  # With no gas being given, a ventilation the user set to 0 is left alone;
+  # only a rate not yet typed is filled in.
+  if (!any(drug %in% setdiff(gasDrugNames(), "ventilation")))
+    bad <- vent[is.na(dose) & as.character(DT$Dose[vent]) %in% c("", NA)]
   if (length(vent) > 0 && length(bad) == 0) return(DT)
 
   # Something has to be written, so make sure the columns can take it.
@@ -175,7 +181,7 @@ roundGasFlows <- function(DT) {
   DT
 }
 
-# Guarantee a fresh gas whenever a gas is in the dose table: air, at the
+# Guarantee a fresh gas from the moment the patient is ventilated: air, at the
 # ventilator's rate.
 #
 # The rule (Steven L. Shafer, 2026-11-29): "When any gas is started, air is
@@ -183,54 +189,78 @@ roundGasFlows <- function(DT) {
 # the nominal rate ... Start Air at the same rate as the ventilator. Set the
 # gas to 0 (unless it's air, in which case the above applies). That will open
 # the plot with a patient who is ventilated and at least on room air."
+# And, 2026-11-30, of a table whose first fresh gas started only later and of
+# one holding a ventilation row alone: "As soon as ventilation is added it
+# should appear on the plot. Additionally, as soon as ventilation is added,
+# air should be added to maintain the equivalent alveolar oxygen as breathing
+# room air."
 #
 # Why: with a ventilation set and no fresh gas the engine's circle is closed,
-# and the oxygen in it is consumed within minutes, so a table holding only an
-# agent at 0 had nothing sensible to draw.
+# and the oxygen in it is consumed within minutes.  Until 2026-11-30 the rule
+# looked for a fresh gas anywhere in the table, so oxygen that started at
+# minute 10 left the patient on a closed circle until then, the alveolar
+# oxygen at 0 mmHg before it arrived (CodeRabbit and Devin on PR 1081 and
+# 1083).
 #
-# An air row is added, at time 0 and the first ventilation's rate, when the
-# table has a gas, no air row, and no fresh gas flow above 0 (oxygen or nitrous
-# oxide); an air row named by hand with its flow still blank is given the same
-# rate.  A table that already has its carrier, or an air flow the user entered
-# (0 included), is left alone.  Run after ensureGasVentilation(), whose rate it reads.
-# Like the other rules it writes a visible, editable row, not a hidden engine
-# default, and returns DT untouched when there is nothing to do.
+# An air row is added, at the first ventilation's time and rate, when no fresh
+# gas (oxygen, nitrous oxide or air) is flowing when that ventilation starts
+# (gasFlowsAtStart()) and the table has no air row of the user's own at that
+# time; an air row named by hand with its flow still blank is given the same
+# rate.  An air flow the user entered for that time, 0 included, is left
+# alone: that is how a closed circle is asked for.  Run after
+# ensureGasVentilation(), whose rate it reads.  Like the other rules it writes
+# a visible, editable row, not a hidden engine default, and returns DT
+# untouched when there is nothing to do.
 ensureGasAir <- function(DT) {
   if (!is.data.frame(DT) || !all(c("Drug", "Time", "Dose", "Units") %in% names(DT))) return(DT)
 
   drug <- as.character(DT$Drug)
-  if (!any(drug %in% setdiff(gasDrugNames(), "ventilation"))) return(DT)
   dose <- suppressWarnings(as.numeric(as.character(DT$Dose)))
-  if (any(drug %in% c("oxygen", "nitrousOxide") & !is.na(dose) & dose > 0)) return(DT)
-  vent <- dose[drug == "ventilation"]
-  vent <- vent[!is.na(vent) & vent > 0]
+  vent <- which(drug == "ventilation" & !is.na(dose) & dose > 0)
   if (length(vent) == 0) return(DT)
+  start <- as.character(DT$Time[vent[1]])
+  if (is.na(start) || start == "") start <- "0"
+  atStart <- gasFlowsAtStart(as.character(DT$Time), start)
+  if (any(drug %in% GAS_FLOW_GASES & !is.na(dose) & dose > 0 & atStart)) return(DT)
   # a flowmeter's 0.1 L/min (roundGasFlows()), and never 0
-  rate <- as.character(max(round(vent[1], 1), 0.1))
+  rate <- as.character(max(round(dose[vent[1]], 1), 0.1))
 
   # Air named by hand, its flow not yet typed: the same rate.  A flow the
-  # user entered, 0 included, is never overwritten.
+  # user entered for the start, 0 included, is never overwritten.
   air <- which(drug == "air")
-  if (length(air) > 0) {
-    blank <- air[is.na(DT$Dose[air]) | as.character(DT$Dose[air]) == ""]
-    if (length(blank) == 0 || length(blank) < length(air)) return(DT)
+  blank <- air[is.na(DT$Dose[air]) | as.character(DT$Dose[air]) == ""]
+  if (length(blank) > 0) {
     for (col in c("Drug", "Time", "Dose", "Units")) DT[[col]] <- as.character(DT[[col]])
     first <- blank[1]
     DT$Dose[first] <- rate
-    if (is.na(DT$Time[first]) || DT$Time[first] == "") DT$Time[first] <- "0"
+    if (is.na(DT$Time[first]) || DT$Time[first] == "") DT$Time[first] <- start
     if (is.na(DT$Units[first]) || DT$Units[first] == "") DT$Units[first] <- "L/min"
     return(DT)
   }
+  if (any(atStart[air])) return(DT)
 
   for (col in c("Drug", "Time", "Dose", "Units")) DT[[col]] <- as.character(DT[[col]])
   # directly above the ventilation row, with the other gases
-  at <- which(drug == "ventilation")[1]
+  at <- vent[1]
   new <- DT[at, , drop = FALSE]
-  new$Drug <- "air"; new$Time <- "0"; new$Units <- "L/min"
+  new$Drug <- "air"; new$Time <- start; new$Units <- "L/min"
   new$Dose <- rate
   DT <- rbind(DT[seq_len(at - 1), , drop = FALSE], new, DT[at:nrow(DT), , drop = FALSE])
   rownames(DT) <- NULL
   DT
+}
+
+# Which rows' times are at or before the time the ventilation starts.  The
+# dose table holds its times as typed (minutes, hours, or a clock time), so
+# two numbers are compared as numbers and anything else by its text: a clock
+# time counts only when it is the ventilation's own.
+gasFlowsAtStart <- function(time, start) {
+  time[is.na(time) | time == ""] <- "0"
+  t <- suppressWarnings(as.numeric(time))
+  s <- suppressWarnings(as.numeric(start))
+  same <- trimws(time) == trimws(start)
+  if (is.na(s)) return(same)
+  same | (!is.na(t) & t <= s)
 }
 
 # Every rule the dose table must satisfy once a gas is in it, in the order they
