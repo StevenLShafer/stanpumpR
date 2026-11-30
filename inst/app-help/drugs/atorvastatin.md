@@ -12,11 +12,12 @@ The only covariate kept was the *SLCO1B1* c.521T>C genotype, which codes for the
 
 ### Why this model
 
-Its patients took the drug at home, as most people prescribed atorvastatin do, which is the population stanpumpR prefers for a drug taken that way. The richly sampled support studies cleared it more quickly in the same fit (400 L/h), but their dosing was supervised. Clearance, the one parameter that can be compared across studies, agrees with the other population models the paper cites: 652 L/h in Knebel's children, 504 L/h in Narwal's volunteers and patients, and 596 L/h at 70 kg in Schwartz's older patients.
+Its patients took the drug at home, as most people prescribed atorvastatin do, which is the population stanpumpR prefers for a drug taken that way. The richly sampled support studies cleared it more slowly in the same fit (400 L/h), and their dosing was supervised. Clearance, the one parameter that can be compared across studies, agrees with the other population models the paper cites: 652 L/h in Knebel's children, 504 L/h in Narwal's volunteers and patients, and 596 L/h at 70 kg in Schwartz's older patients.
 
 ### What to keep in mind
 
 - **The peak comes early.** After a single 20 mg dose this model peaks at 0.6 hours with 5.5 ng/mL; the label says within 1 to 2 hours. The absorption rate was fixed, not estimated. The daily exposure is the most reliable output: 37.4 ng·h/mL for 20 mg.
+- **High concentrations are under-predicted.** The paper reports that its population predictions were biased above 10 ng/mL: its Figure 2 shows them levelling off near 12 ng/mL while the observed concentrations, mostly from one richly sampled earlier study, reached 20 to 60 ng/mL. This model's peaks reach that range at the higher doses (11 ng/mL after 40 mg, 22 ng/mL after 80 mg), so there the curve is likely low.
 - **The terminal half-life is 8.7 hours**, against the label's 14 hours. The longer half-life of the drug's inhibitory activity, 20 to 30 hours, includes the active metabolites.
 - **Liver disease** raises exposure greatly: the label reports four times the area under the curve in Child-Pugh A and eleven times in Child-Pugh B. It is not represented.
 - **Interacting drugs** are not represented. Cyclosporine raises the area almost ninefold (label), and the boosted HIV protease inhibitors, clarithromycin and itraconazole raise it too.

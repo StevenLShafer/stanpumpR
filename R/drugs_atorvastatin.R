@@ -94,6 +94,17 @@
 #   the label says.
 # * at 20 mg a day, a steady-state peak of 5.9 and trough of 0.46 ng/mL.
 #
+# THE MODEL UNDER-PREDICTS HIGH CONCENTRATIONS.  The paper reports its
+# population predictions "biased for concentration values above 10 ng/mL",
+# mostly in Lemahieu's richly sampled data (p. 673), and Figure 2a (page
+# image, p. 674) shows the direction: the population predictions level off
+# near 12 ng/mL while the observations reach 20 to 60 ng/mL.  The
+# investigation cohort's own samples were mostly below 10 ng/mL.  This
+# model's typical peaks reach that range at the higher labelled doses (11
+# ng/mL after a single 40 mg dose, 22 ng/mL after 80 mg), where the curve is
+# likely low; the central volume's between-subject variability is large
+# (omega 1.18, SD scale).  Found by Devin's review of the pull request.
+#
 # No age term: the label's 30% higher AUC above 65 is not represented
 # beyond what the fat-free-mass scaling gives.  No sex term: Stillemans found
 # a lower CL/F in women (not kept); the fat-free-mass scaling gives a woman
