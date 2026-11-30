@@ -1,0 +1,1489 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage[hidelinks]{hyperref}
+
+\DeclareUrlCommand\code{\urlstyle{tt}}
+\def\UrlBreaks{\do\_\do\/\do\.\do\(\do\$}
+\emergencystretch=3em
+\newcommand{\degC}{\ensuremath{^{\circ}}C}
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\VA}{\dot V_{A}}
+\newcommand{\MV}{\dot V_{E}}
+\newcommand{\Qco}{\dot Q}
+\newcommand{\COtwo}{CO\ensuremath{_2}}
+\newcommand{\Otwo}{O\ensuremath{_2}}
+\newcommand{\NtwoO}{N\ensuremath{_2}O}
+\newcommand{\FAFI}{\ensuremath{F_A/F_I}}
+\newcommand{\quoted}[1]{``#1''}
+
+\title{The physiology of stanpumpR's inhaled gas engine}
+\author{stanpumpR}
+\date{30 November 2026}
+
+\begin{document}
+\maketitle
+
+This document reviews the physiology that stanpumpR's inhaled gas engine
+represents: the uptake and distribution of the inhaled anesthetics as Eger
+described them, the circle breathing system through which they are given, and
+oxygen and carbon dioxide from the flowmeters to the arterial blood. It is the
+companion of \emph{The mathematics of stanpumpR's inhaled gas engine}
+(\code{docs/gas-engine-mathematics.tex}), which states every equation as the
+code implements it. Here the argument is physiological: what each part of the
+model stands for, why it is there, what it predicts, and what it leaves out.
+Derivations are not repeated; where an equation is needed it is given and the
+mathematics document is cited for the rest (as \emph{Mathematics}, with its
+section).
+
+Every number in this document was computed with the engine as it stands, for
+the reference patient unless another is named: a 70~kg, 170~cm man, at
+37\,\degC\ and sea level, with a haemoglobin of 15~g/dL, a shunt of 10\%, an
+I:E ratio of 1:2, and a ventilation set at 4.5~L/min. The worked examples take
+MAC at 40 years. Where this text and the R code differ, the R code is the
+authority.
+
+\tableofcontents
+
+\section{Purpose, scope and lineage}
+
+\subsection{Where the engine came from}
+
+The engine began as a restatement of GasMan, James Philip's teaching
+simulation of anesthetic uptake (Philip 1986): the same compartments, volumes,
+flows and partition coefficients, solved by matrix exponential in place of
+GasMan's stepping scheme, and validated against GasMan's own output. GasMan in
+turn is a computable form of the model Edmond Eger set out:
+a lung ventilated by a circuit, a blood flow that carries agent from the lung
+in proportion to its solubility, and tissue groups that fill at rates set by
+their blood flow and their capacity (Eger and Shafer 2017).
+
+The engine has since moved away from GasMan in the places where newer
+measurements, or clinical practice, asked for it. Steven Shafer's statement of
+the direction (23 November 2026) was \quoted{We validated against GasMan
+initially, but are now moving to more recent research.} The departures are
+listed on the help page \code{inst/app-help/models/gas-differences.md}; the
+ones that matter to the physiology are these.
+
+\begin{itemize}
+\item The blood:gas coefficients of the volatile agents are Esper 2015's, and
+  they move with haematocrit and temperature (section~\ref{sec:solubility}).
+\item MAC at 40 is Mapleson 1996's, and moves with age and temperature.
+\item The breathing circuit is an ideal circle, not GasMan's well-mixed
+  8~litre box, and the three gas volumes that meet in it are each converted to
+  the conditions in the lungs (section~\ref{sec:circle}).
+\item Ventilation has a dead space, and the fresh gas adds to the ventilation
+  delivered.
+\item There is a shunt, 10\% under anesthesia, for every gas
+  (section~\ref{sec:shunt}).
+\item Oxygen is consumed and carbon dioxide produced, and both are followed
+  into the arterial blood (sections~\ref{sec:oxygen} and \ref{sec:co2}).
+\item The body is scaled by its composition, and cardiac output, temperature,
+  altitude, haemoglobin, metabolism and endobronchial intubation can be set.
+\end{itemize}
+
+GasMan's own behaviour is kept, as \emph{GasMan's mode}, for the comparisons
+that are still run against it (\emph{Mathematics}, section~1.3).
+
+\subsection{What the engine assumes throughout}
+
+Two assumptions frame everything below, and both are Shafer's decisions of
+26 November 2026.
+
+\begin{itemize}
+\item \textbf{A circle system.} \quoted{Circle systems are the ONLY systems
+  used in anesthesia}, and \quoted{stanpumpR should match clinical practice as
+  well as possible.} No other breathing system is offered.
+\item \textbf{Controlled ventilation.} \quoted{We always assume controlled
+  ventilation in these models.} Ventilation is an input. The depression of
+  spontaneous ventilation by the agents, and the protection it gives against
+  overdose, are not modelled.
+\end{itemize}
+
+On words: stanpumpR writes \emph{ventilation} for gas moving into and out of
+the lungs and keeps \emph{respiratory} for the cellular use of oxygen, as in
+the respiratory quotient (Shafer, 27 November 2026). The ventilatory rate here
+is always a volume per minute.
+
+\subsection{The model at a glance}
+
+Figure~\ref{fig:model} shows the compartments. For each soluble gas the state
+is its partial pressure in the circuit, the alveolar gas, and three tissue
+groups. Oxygen is carried in the gas phase only; its fate in blood is read off
+the alveolar oxygen. Carbon dioxide has a system of its own, with stores in
+the lungs and in two of the tissue groups.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=2pt, minimum height=9mm, minimum width=24mm, align=center, font=\small},
+  flow/.style={-{Stealth[length=2mm]}, semithick},
+  lab/.style={font=\footnotesize, align=center}]
+\node[box] (fgf) at (0,0) {Fresh gas\\(flowmeters,\\vaporizer)};
+\node[box] (circ) at (3.3,0) {Circle\\(inspired)};
+\node[box] (alv) at (7.4,0) {Alveolar gas\\(end-tidal)};
+\node[box] (vrg) at (12.0,1.6) {Vessel-rich group\\(brain: effect site)};
+\node[box] (mg) at (12.0,0) {Muscle group};
+\node[box] (fg) at (12.0,-1.6) {Fat group};
+\draw[flow] (fgf) -- (circ);
+\draw[flow] ([yshift=1.5mm]circ.east) -- node[lab, above] {inspired} ([yshift=1.5mm]alv.west);
+\draw[flow] ([yshift=-1.5mm]alv.west) -- node[lab, below] {rebreathed} ([yshift=-1.5mm]circ.east);
+\draw[flow] (circ.south) -- ++(0,-1.0) node[lab, below] {vented;\\\COtwo\ absorbed};
+\coordinate (art) at (9.5,0);
+\draw[flow] (alv.east) -- (art);
+\node[lab, anchor=south] at (9.5,1.7) {arterial};
+\draw[flow] (art) |- (vrg.west);
+\draw[flow] (art) -- (mg.west);
+\draw[flow] (art) |- (fg.west);
+\coordinate (ven) at ($(vrg.east)+(0.6,0)$);
+\draw[flow, dashed] (vrg.east) -- (ven) |- (7.4,-2.9) -- (alv.south);
+\draw[dashed, semithick] (mg.east) -- (mg.east -| ven);
+\draw[dashed, semithick] (fg.east) -- (fg.east -| ven);
+\node[lab] at (11.5,-3.2) {mixed venous};
+\draw[flow, dotted, thick] (9.05,-2.9) -- node[lab, left] {shunt} (9.05,-0.05);
+\end{tikzpicture}
+\caption{The compartments of the engine. Blood leaving the ventilated alveoli
+is mixed with the shunt's mixed venous blood to make arterial blood, which
+feeds the three tissue groups in parallel.}
+\label{fig:model}
+\end{figure}
+
+\section{Uptake and distribution}\label{sec:uptake}
+
+\subsection{The alveolar tension is what matters}
+
+The premise of Eger's account is that the partial pressure in the alveoli
+governs the partial pressure everywhere else. Blood leaving ventilated
+alveoli is in equilibrium with them, the brain is so well perfused that it
+follows the arterial blood within minutes, and so the end-tidal tension, which
+can be measured breath by breath, is the handle on the tension at the site of
+action. MAC is defined at the alveoli for that reason.
+
+The alveolar tension $F_A$ rises toward the inspired tension $F_I$ under two
+opposed processes. \textbf{Ventilation} delivers agent: it washes the alveolar
+gas toward the inspired gas with a time constant of the alveolar volume over
+the alveolar ventilation, about 0.6~min here (2.5~L over 4.3~L/min).
+\textbf{Uptake} by blood removes it. The ratio $\FAFI$ at any moment is the
+balance of the two, and the whole of the classical teaching follows from
+asking what changes uptake.
+
+\subsection{The three factors of uptake}
+
+Uptake from the alveoli is the product of three factors: the solubility of the
+agent in blood, the blood flow through ventilated lung, and the difference in
+partial pressure between the alveoli and the mixed venous blood returning to
+them. In the engine's notation (\emph{Mathematics}, equation~10), for a gas
+with blood:gas partition coefficient $\lambda_b$,
+\begin{equation}
+  U = \lambda_b\,(1 - s)\,\Qco\,\frac{F_A - F_{\bar v}}{100},
+  \label{eq:uptake}
+\end{equation}
+where $\Qco$ is the cardiac output, $s$ the shunt, and $F_{\bar v}$ the mixed
+venous tension, the flow-weighted mean of the tissue tensions. If any factor
+is zero there is no uptake and $\FAFI$ is 1.
+
+\textbf{Solubility.} The blood:gas coefficient is the ratio of concentrations
+at equal partial pressure. A soluble agent is carried away in quantity at a
+low partial pressure, so its alveolar tension is held down and rises slowly.
+Table~\ref{tab:fafi} shows the engine's $\FAFI$ for the four agents at a fresh
+gas flow high enough that the inspired tension is the vaporizer's setting.
+The order is the order of the blood:gas coefficients of
+Table~\ref{tab:lambda}: nitrous oxide (0.47), desflurane (0.57), sevoflurane
+(0.74), isoflurane (1.45). Nitrous oxide sits higher than its solubility
+alone would put it, because at 70\% it concentrates itself
+(section~\ref{sec:concentration}).
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{5}{c}{$\FAFI$ at (min)} & Brain/$F_I$ \\
+\cmidrule(lr){2-6}
+Agent (inspired) & 1 & 5 & 10 & 30 & 60 & at 30 min \\
+\midrule
+Nitrous oxide (70\%) & 0.81 & 0.97 & 0.98 & 0.99 & 1.00 & 0.97 \\
+Desflurane (6\%) & 0.69 & 0.87 & 0.90 & 0.93 & 0.95 & 0.91 \\
+Sevoflurane (2\%) & 0.62 & 0.79 & 0.85 & 0.89 & 0.90 & 0.86 \\
+Isoflurane (1\%) & 0.48 & 0.65 & 0.73 & 0.79 & 0.82 & 0.77 \\
+\bottomrule
+\end{tabular}
+\caption{The rise of the alveolar toward the inspired tension. Fresh gas
+8~L/min, ventilation set 4.5~L/min (7.5~L/min delivered), shunt 10\%.}
+\label{tab:fafi}
+\end{table}
+
+\textbf{Cardiac output.} More blood through the lung carries more agent away,
+so a high cardiac output slows the rise of the alveolar tension and a low one
+speeds it. With isoflurane at 1\%, $\FAFI$ at 10 minutes is 0.82 at half the
+normal cardiac output, 0.73 at normal and 0.61 at twice normal. The effect is
+largest for the soluble agents, for which uptake is the larger term. A low
+output is therefore doubly dangerous during induction: the alveolar tension
+rises faster, and the brain and heart keep most of their flow
+(section~\ref{sec:cardiac}).
+
+\textbf{The alveolar to venous difference.} This is where the tissues enter.
+At the start the venous blood returns with no agent and uptake is at its
+greatest. As each tissue group fills, the blood draining it returns closer to
+the arterial tension, the difference narrows, and uptake falls. Uptake of
+sevoflurane at 2\% inspired, in the lungs' litres, is 34~mL of vapour per
+minute at one minute, 22 at
+five, 13 at thirty and 11 at sixty; it never reaches zero within a clinical
+anesthetic, because the fat is still filling.
+
+\textbf{Ventilation.} Ventilation is the delivery that uptake opposes, so
+raising it raises $\FAFI$, and again more for the soluble agent, whose
+alveolar tension is further from the inspired. With 16~L/min of fresh gas, at
+a delivered ventilation of 8.3 and of 15.0~L/min, $\FAFI$ at 10 minutes is 0.75 and 0.85 for isoflurane,
+and 0.91 and 0.94 for desflurane.
+
+\subsection{The tissue groups}\label{sec:tissues}
+
+Eger divided the body by perfusion per unit volume. The engine has three of
+his groups, with GasMan's volumes and shares of the cardiac output
+(Table~\ref{tab:groups}). The vessel-rich group is the brain, heart, liver,
+kidneys and endocrine glands: a tenth of the body receiving three quarters of
+the cardiac output. The muscle group is muscle and skin. The fat group is
+adipose tissue. Eger's fourth, vessel-poor group (bone, ligament, cartilage)
+receives almost no flow and takes up almost nothing in the time of an
+anesthetic; GasMan omits it and so does the engine.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lrrr}
+\toprule
+Group & Volume (L) & Share of cardiac output & Flow (L/min per L of tissue) \\
+\midrule
+Vessel-rich & 6.0 & 0.76 & 0.63 \\
+Muscle & 33.0 & 0.18 & 0.027 \\
+Fat & 14.5 & 0.06 & 0.021 \\
+\bottomrule
+\end{tabular}
+\caption{The tissue groups of the 70~kg standard, at a cardiac output of
+5~L/min.}
+\label{tab:groups}
+\end{table}
+
+Each group is a single well-stirred compartment whose venous blood leaves at
+the tissue's own tension: uptake is limited by perfusion, not by diffusion.
+For group $j$ with volume $V_j$, tissue:gas coefficient $\lambda_j$ and share
+$f_j$ of the cardiac output (\emph{Mathematics}, equation~8),
+\[
+  V_j\,\lambda_j\,\frac{\dd F_j}{\dd t} = f_j\,\Qco\,\lambda_b\,(F_a - F_j),
+\]
+so the group approaches the arterial tension $F_a$ exponentially with the time
+constant
+\begin{equation}
+  \tau_j = \frac{V_j}{f_j\,\Qco}\;\frac{\lambda_j}{\lambda_b},
+  \label{eq:tau}
+\end{equation}
+its volume over its blood flow, times its tissue:blood partition coefficient.
+Table~\ref{tab:tau} gives the values the engine's own numbers imply.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lrrr}
+\toprule
+Agent & Vessel-rich (min) & Muscle (min) & Fat (h) \\
+\midrule
+Nitrous oxide & 1.4 & 42 & 1.9 \\
+Desflurane & 1.5 & 62 & 18 \\
+Sevoflurane & 2.3 & 119 & 37 \\
+Isoflurane & 2.3 & 114 & 39 \\
+\bottomrule
+\end{tabular}
+\caption{Time constants of the tissue groups, from
+equation~\eqref{eq:tau} and Tables~\ref{tab:groups} and \ref{tab:lambda}.}
+\label{tab:tau}
+\end{table}
+
+These three time scales are the shape of every uptake curve. The vessel-rich
+group is in equilibrium with arterial blood within three time constants, 5 to
+7 minutes: that is the knee of the $\FAFI$ curve, and the reason the brain's
+tension in Table~\ref{tab:fafi} is close to the alveolar by 30 minutes. The
+muscle group then fills over hours and sets the slow climb after the knee. The
+fat group has a time constant of a day or more for the volatile agents; it is
+a sink that never fills during an anesthetic, and its contents are what a long
+anesthetic leaves behind (section~\ref{sec:emergence}).
+
+The effect site is the vessel-rich group. stanpumpR draws its tension as the
+effect-site line of each agent's panel and labels it the brain.
+
+\subsection{The hydraulic analogue}
+
+Mapleson's water analogue makes the same model visible, and stanpumpR's
+Visualizer draws a gas run after it. Each compartment is a vessel whose
+cross-section is its capacity (volume times partition coefficient) and whose
+water level is the partial pressure; the pipes between vessels have
+conductances equal to the ventilation or to blood flow times blood
+solubility. The lungs are a narrow vessel joined to the supply by a wide pipe,
+so their level follows the supply quickly. The vessel-rich group is a narrow
+vessel on a wide pipe; the muscle group a wide vessel on a narrow pipe; the
+fat group, for a volatile agent, a vessel so wide that its level barely rises.
+A soluble agent widens every vessel beyond the lungs and widens the pipes from
+the lungs to them, so more water must flow before the lungs' level can rise.
+
+\subsection{The concentration effect and the second gas effect}\label{sec:concentration}
+
+The account so far treats the alveolar volume as fixed and uptake as a loss of
+partial pressure. But uptake removes volume. When the blood takes up nitrous
+oxide at the better part of a litre a minute, the lungs do not shrink:
+additional gas is drawn in from the circuit to replace what was taken. Two
+consequences follow.
+
+The \textbf{concentration effect}: the gas drawn in carries more of the agent,
+so the higher the inspired concentration, the faster $\FAFI$ rises. In the
+limit of 100\% inspired, uptake cannot lower the alveolar concentration at
+all. The engine gives $\FAFI$ for nitrous oxide at 1, 2 and 5 minutes of 0.72,
+0.82 and 0.90 at 10\% inspired, and 0.81, 0.92 and 0.97 at 70\%.
+
+The \textbf{second gas effect}: the same inflow carries whatever else is in
+the inspired gas, so a volatile agent given with nitrous oxide rises faster
+than the same agent in oxygen. Sevoflurane's $\FAFI$ at 1, 2 and 5 minutes is
+0.62, 0.69 and 0.79 in oxygen and 0.72, 0.80 and 0.86 in 70\% nitrous oxide.
+
+The engine produces both from one quantity, the \emph{total uptake} $u$: the
+net volume per minute that the alveolar gas loses to blood, summed over every
+soluble gas (nitrogen included), plus the oxygen consumed, less the carbon
+dioxide excreted (\emph{Mathematics}, section~6.3). While $u$ is positive the
+alveoli draw $\VA + u$ from the circuit and exhale $\VA$. When it is negative,
+as it is when nitrous oxide is leaving, the excess is pushed out and dilutes
+what remains. Nitrous oxide's uptake at 70\% is 0.86~L/min at one minute, 0.42
+at five, 0.22 at thirty and 0.13 at sixty, so the effect is large for the
+first minutes and small after.
+
+\subsection{The shunt}\label{sec:shunt}
+
+Some of the cardiac output passes no ventilated alveolus. Under anesthesia
+atelectasis forms in most patients, and the inert gas technique finds a true
+shunt of about 6\% of the cardiac output (Hedenstierna 2002); by the oxygen
+method, which also counts blood from poorly ventilated regions, the venous
+admixture was 12 to 13\% with both lungs ventilated in patients about to have
+lung surgery (Beck 2001). The engine has one shunt to stand for both, 10\% by
+default, which is an interpolation between those two figures and not a
+measurement. Awake, with healthy lungs, the venous admixture is about 3\%
+(Said and Banerjee 1963). There is one slider, \quoted{10\% normally, 50\%
+with the endobronchial tube} (Shafer, 27 November 2026), and no menu of lung
+diseases: \quoted{It isn't intended to require a PhD to use the program.}
+
+The shunt applies to every gas, by Shafer's statement of the physics:
+\quoted{If the anesthetic is entering from the pulmonary arteries, then yes.
+It flows through the lungs unaffected. If the anesthetic is entering from the
+trachea, then no. That drug never reaches the shunt fraction.} Shunted blood
+arrives in the arteries at the mixed venous tension, so
+\[
+  F_a = (1 - s)\,F_A + s\,F_{\bar v},
+\]
+and only the unshunted flow takes agent from the alveoli
+(equation~\eqref{eq:uptake}).
+
+A shunt does two things at once. It lowers uptake, so the \emph{alveolar}
+tension rises a little faster; and it dilutes the arterial blood with venous
+blood, so the \emph{arterial} tension, and with it the brain's, rises more
+slowly. The end-tidal reading therefore overstates what the brain is
+receiving. How much the arterial rise is delayed depends on solubility. For a
+poorly soluble agent the end-tidal tension is near the inspired whatever the
+blood takes, so nothing compensates and the arterial tension starts at about
+the unshunted share of normal. For a soluble agent the ventilation that the
+shunted blood no longer draws on raises the alveolar tension and makes up part
+of the loss. Eger and Severinghaus predicted this with an analogue model, and
+Stoelting and Longnecker confirmed it. Table~\ref{tab:shunt} shows the
+engine's figures.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{llrrr}
+\toprule
+Agent & Shunt & Alveolar/$F_I$ & Arterial/$F_I$ & Brain/$F_I$ \\
+\midrule
+Desflurane & 0 & 0.90 & 0.90 & 0.89 \\
+ & 0.10 & 0.90 & 0.88 & 0.87 \\
+ & 0.50 & 0.92 & 0.75 & 0.73 \\
+Sevoflurane & 0 & 0.85 & 0.85 & 0.81 \\
+ & 0.10 & 0.85 & 0.83 & 0.79 \\
+ & 0.50 & 0.88 & 0.68 & 0.64 \\
+Isoflurane & 0 & 0.73 & 0.73 & 0.69 \\
+ & 0.10 & 0.73 & 0.71 & 0.67 \\
+ & 0.50 & 0.77 & 0.60 & 0.56 \\
+\bottomrule
+\end{tabular}
+\caption{The shunt at 10 minutes. Settings as Table~\ref{tab:fafi}; the
+alveolar volume is that of both lungs in every row.}
+\label{tab:shunt}
+\end{table}
+
+\textbf{Endobronchial intubation} is the extreme case. One lung is ventilated
+and the other is perfused, so half the cardiac output is shunt (the half is
+Eger's, kept on Shafer's decision of 19 November 2026) and the ventilated
+alveolar volume is half. With the tube in a bronchus the arterial tension of
+nitrous oxide at 2 minutes is 74\% of what it is with a tracheal tube, and of
+isoflurane 80\%; at an hour they are 93\% and 89\% (fresh gas and ventilation
+set each 6~L/min). Hypoxic pulmonary
+vasoconstriction is not modelled; lowering the shunt slider stands in for it.
+The consequences for oxygen are in section~\ref{sec:oxygenshunt}.
+
+\subsection{Emergence}\label{sec:emergence}
+
+Emergence is uptake run backwards, with one difference that matters: at
+induction every tissue starts empty, and at emergence each is as full as the
+length of the anesthetic has made it. The inspired tension can be taken to
+zero but not below, so there is no overpressure to speed the fall. The
+alveolar tension first drops quickly, as ventilation washes out the lungs and
+the vessel-rich group empties into blood that the lungs clear; it then falls
+at the rate at which muscle and fat give agent back.
+
+The time for the tension to fall by half is short and almost independent of
+what went before. The time to fall by 90\% is neither. Table~\ref{tab:decrement}
+gives the engine's times for the brain to fall by 50, 80 and 90\% after 30
+minutes and after 4 hours at a constant inspired tension. After 4 hours of
+isoflurane the 90\% time is an hour and a half, seven times the time after 30
+minutes; desflurane's doubles. These are context-sensitive decrement times in
+the sense used for the intravenous drugs, and they are the reason a required
+fall of 90\% separates the agents where a fall of 50\% does not.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{3}{c}{After 30 min} & \multicolumn{3}{c}{After 4 h} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Agent & 50\% & 80\% & 90\% & 50\% & 80\% & 90\% \\
+\midrule
+Desflurane & 2.0 & 4.4 & 6.5 & 2.2 & 5.4 & 12.8 \\
+Sevoflurane & 3.0 & 7.2 & 10.6 & 3.6 & 8.7 & 21.1 \\
+Isoflurane & 3.6 & 8.7 & 12.7 & 4.4 & 14.1 & 90.8 \\
+\bottomrule
+\end{tabular}
+\caption{Minutes for the brain's tension to fall by the stated fraction after
+the vaporizer is turned off. Fresh gas 8~L/min of oxygen, ventilation set
+4.5~L/min.}
+\label{tab:decrement}
+\end{table}
+
+stanpumpR's \emph{time until threshold} asks the same question at every moment
+of a run: were the agent turned off now, how long until the brain reaches the
+threshold, by default a tenth of MAC. It is computed with the fresh gas turned
+up to the least flow that stops rebreathing (\emph{Mathematics},
+section~14).
+
+\textbf{Diffusion hypoxia} is the concentration effect in reverse. When
+nitrous oxide is stopped, the volume returning from blood to the alveoli
+dilutes the oxygen there. After 30 minutes of 70\% nitrous oxide (4.2~L/min with 1.8 of oxygen, ventilation set 6~L/min), on
+changing to 6~L/min of air the alveolar oxygen falls to 14.0\% two minutes later, against the
+14.9\% it has ten minutes later, when most of the nitrous oxide has gone. The
+engine needs nothing added for this: it is the total uptake turning negative.
+
+\subsection{The size and composition of the body}
+
+When the patient's height, age and sex are known, the engine scales the body
+by its composition (\emph{Mathematics}, section~2.2). The lungs, the
+vessel-rich group and the muscle group scale with the Al-Sallami fat-free
+mass; the fat group scales with the fat mass; each lean group's blood flow
+scales with fat-free mass to the power 0.75, and the fat's with its own volume
+to that power, as in Weber 2021; cardiac output is the sum. The reference man
+is the 70~kg standard exactly. Shafer's verdict on the change (25 November
+2026) was that \quoted{Ted Eger would have approved.}
+
+The physiological point is that weight gained as fat adds a large, slowly
+filling sink and little else. A 150~kg man of the same height and age has a
+fat group of 67.5~L against 14.5, a vessel-rich group of 8.6~L against 6.0,
+and a cardiac output of 7.1~L/min against 5.0, of which the fat takes 13\%
+instead of 6\%. Scaling every compartment in proportion to weight, as GasMan
+does, would give him a fat group of 31~L and a cardiac output of 8.9~L/min. A
+woman of 70~kg, 170~cm and 35 years has less lean tissue and more fat than the
+reference man: a vessel-rich group of 4.9~L, a fat group of 23.5~L and a
+cardiac output of 4.5~L/min.
+
+Oxygen consumption and the default ventilation stay in proportion to total
+weight, the ventilation by Shafer's decision: \quoted{That is how clinicians
+think about it.}
+
+\subsection{Cardiac output off normal}\label{sec:cardiac}
+
+Cardiac output is not shared out in fixed proportions when it changes. In
+shock the brain and heart keep their flow at the expense of everything else;
+Eger called what remains the heart-brain circuit. The cardiac output slider
+sets a multiple $c$ of normal output, and the engine redistributes it
+(\emph{Mathematics}, section~2.3). The brain and heart, 16\% of resting
+output (Williams and Leggett 1989), become a compartment of their own and
+receive that share times $c^{0.35}$, the exponent by which brain blood flow
+follows cardiac output within autoregulation (Levine 1994; Ogoh 2005; Vlastra
+2021). The remaining flow is divided among the rest of the vessel-rich group,
+muscle and fat in their normal proportions.
+
+At half the normal output the brain and heart receive 0.63~L/min, 78\% of
+their normal 0.80, and that is a quarter of the cardiac output instead of a
+sixth; at twice normal they receive 1.02~L/min, a tenth of it. So a low output
+raises the alveolar tension faster and also delivers the arterial blood
+preferentially to the brain. With isoflurane at 1\%, the brain's tension at 10
+minutes is 0.72 of the inspired at half the normal output, 0.67 at normal and
+0.57 at twice normal.
+
+Temperature and cardiac output are deliberately not coupled: fever and cold
+change the output by different mechanisms, and the clinician sets each
+(Shafer, 16 November 2026).
+
+\section{Solubility and potency}\label{sec:solubility}
+
+\subsection{Partition coefficients}
+
+The capacity of a compartment for an agent is its volume times its partition
+coefficient with gas, and the conductance of blood is its flow times the
+blood:gas coefficient. These are the only properties of an agent that enter
+its kinetics. Table~\ref{tab:lambda} gives them.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lrrrrr}
+\toprule
+Gas & Blood:gas & Brain:gas & Muscle:gas & Fat:gas & MAC at 40 (\%) \\
+\midrule
+Nitrous oxide & 0.47 & 0.42 & 0.54 & 1.08 & 104 \\
+Desflurane & 0.57 & 0.54 & 0.97 & 13 & 6.6 \\
+Sevoflurane & 0.74 & 1.1 & 2.4 & 34 & 1.80 \\
+Isoflurane & 1.45 & 2.1 & 4.5 & 70 & 1.17 \\
+Nitrogen & 0.014 & 0.010 & 0.014 & 0.070 & \\
+\bottomrule
+\end{tabular}
+\caption{Partition coefficients at 37\,\degC\ and a haematocrit of 45\%, and
+MAC at 40 years.}
+\label{tab:lambda}
+\end{table}
+
+The blood:gas coefficients of the three volatile agents are Esper 2015's,
+measured in 120 adult patients, adopted on Shafer's word (28 November 2026):
+\quoted{Baseline blood:gas - Use esper.} GasMan's values are 0.65, 1.3 and
+0.42 for sevoflurane, isoflurane and desflurane. The tissue:gas coefficients
+are GasMan's and did not move, being properties of the tissues; so each
+tissue:blood ratio fell, and with it each tissue's time constant. With Esper's
+coefficients the alveolar tension rises a little more slowly, and the tissues,
+with the same capacity and more delivered per litre of blood, fill and empty
+faster.
+
+Nitrogen is carried as a sixth gas so that the gases in the lungs always
+account for the whole pressure. Its solubility is so low that it behaves
+almost as an unabsorbed filler, but its slow washout from the tissues is what
+keeps a few per cent of nitrogen in a low-flow circuit for hours.
+
+\subsection{Haematocrit}
+
+Volatile agents dissolve in red cells more than in plasma, so diluting blood
+lowers its solubility. Each volatile agent's blood:gas coefficient is
+multiplied by $\exp\bigl(c\,(\mathrm{Hct} - 45)\bigr)$, with $c$ = 0.0094,
+0.0092 and 0.0154 per percentage point for desflurane, sevoflurane and
+isoflurane (Zhou 2002; Shafer, 27 November 2026: \quoted{Hematocrit changes
+solubility. Use Zhou's 2002 coefficients.}). The haematocrit is taken as three
+times the haemoglobin. At a haemoglobin of 8~g/dL the coefficients are 0.47,
+0.61 and 1.05 against 0.57, 0.74 and 1.45. Two cautions belong with this. The
+slider's range runs beyond the 20 to 40\% that Zhou studied. And the
+measurement is of one person's blood diluted with saline: between people,
+haematocrit does not predict solubility (Esper 2015; Hu 2001), and replacing
+red cells with the person's own plasma moved isoflurane's the other way
+(Lerman 1984). Tissue coefficients, nitrous oxide and nitrogen do not change.
+
+\subsection{Temperature}
+
+Gases are more soluble in cold liquids. Each volatile agent's blood:gas
+coefficient rises about 3 to 4\% per degree of cooling (Zhou 2002), and each
+tissue:gas coefficient rises with the slope of its own tissue (Zhou and Liu
+2001; the vessel-rich group takes the brain's, on Shafer's decision of
+27 November 2026). Nitrous oxide's rise 2.33\% per degree in blood and the
+aqueous tissues and 1.13\% in fat (Allott 1973). At 32\,\degC\ the blood:gas
+coefficients are 0.53, 0.66, 0.86 and 1.76 for nitrous oxide, desflurane,
+sevoflurane and isoflurane. Because blood and each tissue have their own
+slopes, the tissue:blood ratios move a little with temperature too. A cold
+patient therefore takes up more agent, and the alveolar tension rises more
+slowly and falls more slowly.
+
+At the same time the patient needs less (section~\ref{sec:mac}), so the two
+effects of cooling on the conduct of an anesthetic are opposed: more agent
+must be delivered to reach a given tension, and a lower tension is enough.
+
+\subsection{MAC}\label{sec:mac}
+
+MAC is a partial pressure, the alveolar tension at which half of patients do
+not move at incision. The engine takes MAC at 40 years from Mapleson 1996 and
+moves it with age by his relation, a fall of 6\% per decade
+($\mathrm{MAC}_{40} \times 10^{-0.00269\,(a - 40)}$): sevoflurane's is 2.29\%
+at 1 year, 1.80\% at 40 and 1.40\% at 80. Mapleson fitted ages from one year;
+MAC in neonates and young infants departs from the relation and is not
+modelled, and neither is any change in pregnancy.
+
+With temperature, the volatile agents' MAC follows the regression of Liu, Hu
+and Liu 2001 in children, a fall of 4.6\% of the 37\,\degC\ value per degree:
+0.77 of normal at 32\,\degC\ and 0.58 at 28\,\degC. Nitrous oxide's follows
+Antognini 1994's regression in rats, 2.1\% per degree, applied to people on
+Shafer's decision of 16 November 2026, there being no human data. Because MAC
+is a partial pressure it does not change with altitude.
+
+The agents' MAC fractions are added: the MAC panel is the sum, over nitrous
+oxide and the volatile agents, of each alveolar tension over its MAC, and its
+effect-site line is the same sum over the brain's tensions. MAC enters no
+equation of uptake. An agent's threshold for the time until threshold is
+defined at 37\,\degC\ and moves with temperature as its MAC does, because
+\quoted{Clinicians will have no clue what the threshold is at 32 degrees}
+(Shafer, 24 November 2026).
+
+\section{The circle breathing system}\label{sec:circle}
+
+\subsection{Layout}
+
+Figure~\ref{fig:circle} shows a circle system. Two unidirectional valves make
+gas travel one way round the loop: down the inspiratory limb to the patient
+and back along the expiratory limb. Exhaled gas reaches the ventilator's
+bellows or the bag, where the excess leaves through the relief valve (the
+adjustable pressure-limiting valve in manual ventilation, the ventilator's
+spill valve in controlled ventilation). What remains passes through the
+carbon dioxide absorber and is joined by the fresh gas from the flowmeters and
+the vaporizer before the inspiratory valve. The patient connects at the
+Y-piece; the volume between the Y-piece and the alveoli is the apparatus and
+anatomical dead space.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  comp/.style={draw, rounded corners=2pt, align=center, font=\small, minimum height=9mm},
+  pipe/.style={line width=1.1pt},
+  flow/.style={-{Stealth[length=2.2mm]}, line width=0.6pt},
+  lab/.style={font=\footnotesize, align=center}]
+% corners of the loop
+\coordinate (TL) at (0,3);
+\coordinate (TR) at (9,3);
+\coordinate (BL) at (0,0);
+\coordinate (BR) at (9,0);
+\coordinate (Y) at (10.3,1.5);
+% components
+\node[comp, minimum width=20mm] (abs) at (0,1.5) {\COtwo\\absorber};
+\node[comp, circle, inner sep=1.5pt] (iv) at (5.2,3) {\footnotesize V};
+\node[comp, circle, inner sep=1.5pt] (ev) at (6.2,0) {\footnotesize V};
+\node[comp, minimum width=24mm] (bag) at (3.2,-1.7) {Ventilator bellows\\or bag};
+\node[comp, minimum width=20mm] (apl) at (6.4,-1.7) {Relief valve};
+\node[comp, minimum width=18mm] (pat) at (12.6,1.5) {Patient\\(lungs)};
+\node[comp, minimum width=18mm] (vap) at (2.4,4.7) {Vaporizer};
+\node[comp, minimum width=26mm] (fm) at (-1.0,4.7) {Flowmeters\\\Otwo, air, \NtwoO};
+% loop
+\draw[pipe] (abs.north) -- (TL) -- (iv.west);
+\draw[pipe] (iv.east) -- (TR) -- (Y);
+\draw[pipe] (Y) -- (BR) -- (ev.east);
+\draw[pipe] (ev.west) -- (BL) -- (abs.south);
+\draw[pipe] (Y) -- (pat.west);
+% bag and relief valve on the expiratory side
+\draw[pipe] (3.2,0) -- (bag.north);
+\draw[pipe] (bag.east) -- (apl.west);
+\draw[flow] (apl.east) -- ++(1.3,0) node[lab, right] {excess gas\\vented};
+% fresh gas
+\draw[pipe] (fm.east) -- (vap.west);
+\draw[pipe] (vap.south) -- (2.4,3);
+\fill (2.4,3) circle (1.6pt);
+\fill (3.2,0) circle (1.6pt);
+\fill (Y) circle (1.8pt);
+% flow arrows and labels
+\draw[flow] (6.6,3.3) -- (8.2,3.3);
+\draw[flow] (8.2,-0.35) -- (6.9,-0.35);
+\draw[flow] (-0.45,0.4) -- (-0.45,0.75);
+\node[lab] at (7.4,3.7) {inspiratory limb};
+\node[lab] at (8.0,-0.75) {expiratory limb};
+\node[lab, anchor=south] at (5.2,3.45) {inspiratory\\valve};
+\node[lab, anchor=south] at (6.2,0.45) {expiratory\\valve};
+\node[lab, anchor=south east] at (2.3,3.1) {fresh gas\\inlet};
+\node[lab] at (10.5,2.3) {Y-piece};
+\end{tikzpicture}
+\caption{A circle breathing system. Gas moves clockwise round the loop.}
+\label{fig:circle}
+\end{figure}
+
+The design has one purpose: to let the patient rebreathe exhaled gas, which
+still holds most of the anesthetic and oxygen that was inspired, once its
+carbon dioxide has been removed. How much is rebreathed is decided by the
+fresh gas flow. At a high flow the fresh gas alone fills each breath and all
+the exhaled gas is vented: the circle behaves as a non-rebreathing system. At
+a low flow most of each breath is exhaled gas returned through the absorber,
+and the fresh gas only makes up what the patient took and what was vented.
+
+\subsection{The engine's ideal circle}
+
+The engine's circuit is this circle with no volume. Its valves are perfect, so
+all the fresh gas is inspired and exhaled gas makes up the rest; its absorber
+is perfect, so rebreathed gas carries no carbon dioxide. The inspired gas is
+then a blend of fresh gas and alveolar gas, with weights that follow from a
+balance of volumes at the Y-piece (\emph{Mathematics}, section~4.3):
+\[
+  F_I = f\,F^{\text{fgf}} + g\,F_A .
+\]
+The patient inspires the ventilation delivered plus the total uptake $u$ of
+section~\ref{sec:concentration}. If the fresh gas flow $Q$ (in the lungs'
+litres) covers that, $f = 1$ and nothing is rebreathed. Otherwise the
+shortfall is made up with exhaled gas, which is alveolar gas mixed with the
+dead space's inspired gas, less its carbon dioxide.
+
+What the ideal circle keeps is what determines the steady state and the
+approach to it at ordinary flows: the rebreathed share, the removal of carbon
+dioxide, the coupling of every gas through the volume the patient takes up,
+and a limit on supply.
+
+\textbf{The supply limit.} If the fresh gas does not cover the uptake and the
+carbon dioxide absorbed, a real circle empties its bag. The ideal circle holds
+no gas to give, so the engine lets the alveoli receive only what there is, and
+the volume that cannot be replaced appears as alveolar tensions that sum to
+less than an atmosphere (\emph{Mathematics}, section~4.3, case~4). No gas is
+created. A run in that state is a warning, not a prediction: with oxygen at
+0.25~L/min as the only fresh gas, less than the patient consumes, the alveolar
+oxygen is exhausted within two hours.
+
+What the ideal circle leaves out:
+
+\begin{itemize}
+\item \textbf{Its own volume.} A real circle holds 3 to 5 litres in its
+  tubing, absorber and bag or bellows. A change at the vaporizer reaches the
+  inspired gas with a time constant of about that volume over the fresh gas
+  flow: seconds at high flow, several minutes at 0.5~L/min. The ideal circle
+  responds at once. At low flow the engine's inspired tension therefore
+  changes sooner than a real circuit's would, though it settles at the same
+  value. A circle-volume model is a proposal awaiting Shafer's decision.
+\item \textbf{The absorber's chemistry}: its exhaustion, its heat and water,
+  and the uptake or breakdown of agent by the absorbent.
+\item \textbf{Leaks, the sampling flow of the gas analyser, and the uptake of
+  agent by rubber and plastic.}
+\item \textbf{Fresh gas decoupling.} Some ventilators divert the fresh gas
+  during inspiration; the engine models those that do not
+  (section~\ref{sec:fgfvent}).
+\item \textbf{Spontaneous ventilation}, and with it the fall in ventilation as
+  the anesthetic deepens.
+\end{itemize}
+
+\subsection{Three volumes, three conditions}
+
+Three volumes meet in the circuit, and each is conventionally stated in
+different conditions. The engine counts gas as it is in the lungs, at body
+temperature and saturated with water vapour.
+
+\begin{itemize}
+\item \textbf{Ventilation} is already a volume in the lungs (BTPS) and is
+  used as entered.
+\item \textbf{Fresh gas} is read at the flowmeters dry and at room
+  temperature, taken as 20\,\degC. Warmed to 37\,\degC\ and humidified, one
+  litre at the flowmeters is 1.128 litres in the lungs.
+\item \textbf{Oxygen consumption and carbon dioxide production} are stated at
+  0\,\degC, dry (STPD). One litre STPD is 1.210 litres in the lungs. The
+  resting consumption of 245~mL/min STPD removes 297~mL/min of gas from the
+  alveoli.
+\end{itemize}
+
+Until 28 November 2026 the engine took all three litre for litre, as GasMan
+does. Shafer's decision on being shown the discrepancy: \quoted{Convert both,
+assuming 20 degrees C at the flowmeter. That is correct. Interestingly, I've
+never even thought about it before.} The consequence a clinician can check is
+the closed circuit: the least oxygen flow that keeps up with a consumption of
+245~mL/min STPD is a flowmeter reading of 263~mL/min, not 245.
+
+The conversion is internal. \quoted{Show the flowmeter settings, and keep the
+actual delivered concentrations what the user set. Otherwise clinicians will
+be confused and think it is a program bug} (Shafer, 28 November 2026).
+Amounts of vapour are displayed in litres at the machine, so that the agent
+delivered is the flow times the setting.
+
+\subsection{Fresh gas adds to the delivered ventilation}\label{sec:fgfvent}
+
+On a ventilator without fresh gas decoupling, the fresh gas that flows into
+the circuit during inspiration cannot leave, the relief valve being held shut,
+and goes to the patient with the ventilator's breath (Cicman 1993). The
+ventilation the patient receives is therefore more than the ventilation set:
+\[
+  \MV = \MV^{\text{set}} + \phi\,Q, \qquad \phi = \frac{I}{I + E},
+\]
+with $\phi$ the inspiratory share of the breath, one third at the default I:E
+ratio of 1:2. Shafer's decisions (27 November 2026): \quoted{Fresh gas adds to
+delivered ventilation}, and \quoted{I:E ratio should be a user input, default
+1:2.} A set ventilation of 4.5~L/min with 4.5~L/min of fresh gas is 6.2~L/min
+delivered; 6 with 6 is 8.3. Cicman's paper supports the mechanism without
+quantifying it.
+
+Thirty per cent of the delivered ventilation is dead space (Nunn and Hill
+1960), so the alveolar ventilation is 0.7 of it: 4.3~L/min at the default
+settings. GasMan's ventilation is alveolar ventilation, with no dead space.
+
+This has two clinical consequences that the older model lacked. Turning up
+the fresh gas lowers the carbon dioxide, with the ventilator untouched
+(section~\ref{sec:co2fgf}). And rebreathing stops later than the usual rule
+says.
+
+\subsection{When rebreathing stops}
+
+The usual rule of thumb is that rebreathing stops once the fresh gas flow
+reaches the minute ventilation (Feldman 2022). In the engine the rule holds in
+the lungs' litres and for the ventilation delivered: rebreathing stops when
+$Q \ge \MV + u$. Since the fresh gas itself enlarges the breath it has to
+fill, that is $Q \ge (\MV^{\text{set}} + u)/(1 - \phi)$, and since a litre at
+the flowmeter is 1.128 litres in the lungs, with no uptake it is a flowmeter
+reading of
+\[
+  \frac{1}{(1 - \phi) \times 1.128} = 1.33
+\]
+times the ventilation set, at 1:2. At a fresh gas flow equal to the
+ventilation set, about a tenth of the inspired gas is still exhaled gas: with
+6~L/min of each and the vaporizer at 2\%, the inspired sevoflurane is 1.93\%
+at 2 minutes and 1.98\% at 30.
+
+\subsection{Low flow and the closed circuit}
+
+As the fresh gas flow is lowered, the inspired gas is increasingly the
+patient's own exhaled gas, and the vaporizer's setting says less and less
+about what is inspired. Table~\ref{tab:lowflow} shows sevoflurane with the
+vaporizer at 2\% throughout. At 0.5~L/min the inspired tension at 30 minutes
+is 1.2\% and the end-tidal 1.0\%: the vaporizer delivers 10~mL of vapour a
+minute, and uptake at that time is of the same order. This is why low-flow
+anesthesia begins with a period of high flow, or with the vaporizer set well
+above the tension wanted.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{rrrrrrr}
+\toprule
+ & \multicolumn{2}{c}{5 min} & \multicolumn{2}{c}{30 min} & \multicolumn{2}{c}{60 min} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Fresh gas (L/min) & $F_I$ & $F_A$ & $F_I$ & $F_A$ & $F_I$ & $F_A$ \\
+\midrule
+0.5 & 0.79 & 0.52 & 1.22 & 1.00 & 1.36 & 1.15 \\
+1 & 1.21 & 0.82 & 1.59 & 1.32 & 1.68 & 1.44 \\
+2 & 1.62 & 1.14 & 1.83 & 1.55 & 1.87 & 1.62 \\
+8 & 2.00 & 1.58 & 2.00 & 1.77 & 2.00 & 1.81 \\
+\bottomrule
+\end{tabular}
+\caption{Inspired and alveolar sevoflurane (\%) with the vaporizer at 2\% in
+oxygen. Ventilation set 4.5~L/min.}
+\label{tab:lowflow}
+\end{table}
+
+The carrier gases behave the same way. In a low-flow circuit the inspired
+oxygen is not the flowmeters' mixture: the patient removes oxygen and returns
+nitrogen or nitrous oxide, so the inspired oxygen is lower than the fresh
+gas's, and the flows must be chosen for what the patient consumes, not for a
+fraction. With air as the only fresh gas at 1~L/min the patient is offered
+0.21~L/min of oxygen and consumes more; the engine shows the inspired oxygen
+falling below 6\%.
+
+The \textbf{closed circuit} is the limit: the fresh gas exactly replaces what
+the patient takes up, and nothing is vented. In the engine the circuit closes
+of its own accord whenever the fresh gas falls below the uptake plus the
+carbon dioxide absorbed. With oxygen at 0.3~L/min as the only fresh gas, the
+inspired oxygen four hours later is 94\%, the rest being nitrogen still
+leaving the tissues (5.9\% in the alveoli), which in a closed circuit has
+nowhere to go.
+
+\section{Oxygen}\label{sec:oxygen}
+
+\subsection{From the flowmeters to the alveoli}
+
+Oxygen enters with the fresh gas, 20.93\% of an air flow and all of an oxygen
+flow, displaced a little by any vapour. It is carried through the circuit and
+into the alveoli by the same equations as every other gas, with the same
+rebreathing and the same total uptake. It differs in one respect: it is not
+taken up in proportion to a solubility. Metabolism removes it at a rate set by
+the body and not by its partial pressure, so the engine removes the oxygen
+consumed from the alveolar gas at a constant rate (\emph{Mathematics},
+equation~11), and carries no oxygen in tissue compartments.
+
+The textbook's alveolar gas equation is the steady state of this balance. On
+room air it gives an alveolar oxygen tension of about 100~mmHg. The engine
+agrees when it is given the same inspired gas: at the default settings a tenth
+of the inspired gas is rebreathed, so the inspired oxygen is 20.0\% (143~mmHg)
+and not 20.93\%, and
+\[
+  P_{AO_2} = P_{IO_2} - P_{ACO_2}\Bigl(F_{IO_2} + \frac{1 - F_{IO_2}}{R}\Bigr)
+  = 143 - 39 \times 1.2 = 96\ \text{mmHg},
+\]
+which is the engine's 95.8~mmHg. The engine does not use the equation: it
+integrates the balance, so the alveolar oxygen also responds to what the
+equation leaves out, among them the second gas effect, diffusion hypoxia, a
+circuit running low on oxygen, and a carbon dioxide excretion that differs
+from production while the stores are changing.
+
+On pure oxygen the alveolar oxygen is 94.4\% of the dry gas, 673~mmHg; the
+rest is carbon dioxide.
+
+\subsection{Oxygen consumption}\label{sec:vo2}
+
+Resting oxygen consumption is 3.5~mL/kg/min STPD, 245~mL/min at 70~kg. Two
+settings change it.
+
+The \textbf{Metabolism} slider multiplies it, from 0.5 to 2 times normal, for
+fever, shivering, sepsis, thyroid disease or deep anesthesia.
+
+\textbf{Body temperature} changes it with a $Q_{10}$ of 2.0: consumption is
+71\% of normal at 32\,\degC\ and 54\% at 28\,\degC. Shafer (27 November 2026):
+\quoted{Oxygen consumption absolutely follows the temperature slider. That is
+why patients are cooled during cardiovascular and brain surgery}, and of the
+value, \quoted{Let's go with 2.0, citing Tveita and Sieck 2022. The number
+splits the difference between Harris and Kirlin.}
+
+Carbon dioxide production is the consumption times the respiratory quotient,
+0.8 by default and adjustable from 0.7 to 1.0, a matter of what is being
+metabolised: \quoted{I think RQ is only dependent on what you eat, not body
+habitus.} The sliders drive oxygen and carbon dioxide; nothing feeds back from
+them to cardiac output, ventilation or the clearance of any drug.
+
+\subsection{Oxygen in blood}
+
+Blood carries oxygen bound to haemoglobin and dissolved. The engine's content
+is
+\[
+  C = 1.34 \times \mathrm{Hb} \times S + \delta\,P \quad \text{mL/dL},
+\]
+with 1.34~mL of oxygen per gram of haemoglobin, $S$ the saturation, and the
+dissolved coefficient $\delta$ of Dash and Bassingthwaighte 2010, 0.00263
+mL/dL/mmHg at a haemoglobin of 15~g/dL and 37\,\degC. At 15~g/dL, blood in
+equilibrium with an alveolar tension of 96~mmHg holds 19.8~mL/dL, and with
+673~mmHg, 21.9: breathing pure oxygen adds only what dissolves, because the
+haemoglobin was already nearly full. That one fact governs what follows.
+
+The saturation is the dissociation curve of Dash, Korman and Bassingthwaighte
+2016 (\emph{Mathematics}, section~11.1): a Hill curve with a $P_{50}$ of
+26.8~mmHg at standard conditions, giving 97.6\% at 100~mmHg, 90.6\% at 60 and
+75.2\% at 40. The curve moves with the blood's condition, the Bohr effect and
+its relatives:
+
+\begin{itemize}
+\item \textbf{pH}: acid shifts it right. $P_{50}$ is 31.1~mmHg at pH 7.2 and
+  23.0 at pH 7.6.
+\item \textbf{Carbon dioxide}, apart from its effect on pH: 29.4~mmHg at a
+  $P_{CO_2}$ of 60.
+\item \textbf{Temperature}: cold shifts it left. $P_{50}$ is 20.6~mmHg at
+  32\,\degC\ and 16.8 at 28\,\degC.
+\end{itemize}
+
+2,3-DPG is at its standard value. The engine reads the curve at the arterial
+blood's own pH, carbon dioxide and temperature at each moment, so the
+ventilation, the metabolism, the bicarbonate and the temperature all move the
+arterial oxygen by two routes: through the alveolar oxygen, and through the
+position of the curve.
+
+\subsection{The shunt and the arterial oxygen}\label{sec:oxygenshunt}
+
+Blood leaving ventilated alveoli (end-capillary blood) is taken to be in
+equilibrium with the alveolar oxygen; there is no diffusion limit. Arterial
+blood is that blood mixed with the shunt's mixed venous blood, and the mixed
+venous content is the arterial content less what the tissues took, by Fick's
+principle. Solving the two together (\emph{Mathematics}, section~11.3),
+\begin{equation}
+  C_a = C_{c'} - \frac{s}{1 - s}\;\frac{\dot V_{O_2}}{\Qco} .
+  \label{eq:fick}
+\end{equation}
+The arterial tension and saturation are then read back from the content on
+the dissociation curve. Three things follow from the equation's form.
+
+First, the fall in content caused by a shunt does not depend on the inspired
+oxygen. At a shunt of 10\%, a consumption of 245~mL/min and a cardiac output
+of 5~L/min it is 0.54~mL/dL. On pure oxygen that comes off the flat top of the
+content curve, where content is dissolved oxygen, and costs 200~mmHg of
+tension: the arterial $P_{O_2}$ is 467~mmHg against an alveolar 673. On air it
+comes off the shoulder and costs 20~mmHg and two and a half points of
+saturation.
+
+Second, a large shunt cannot be overcome with oxygen, because the unshunted
+blood cannot carry more than a full load. Table~\ref{tab:o2shunt} shows the
+engine's values. At a shunt of 50\% the arterial tension on pure oxygen is
+52~mmHg.
+
+Third, the fall is in proportion to consumption over cardiac output, the
+arteriovenous difference. A low cardiac output or a high metabolism deepens
+the hypoxaemia of any shunt by lowering the mixed venous content; and because
+the arterial content is what counts, so does anaemia. With an endobronchial
+tube on pure oxygen the arterial saturation is 67\% at a haemoglobin of
+7~g/dL, 84\% at 15 and 85\% at 17.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{rrrrrrr}
+\toprule
+ & \multicolumn{2}{c}{Breathing oxygen} & \multicolumn{2}{c}{Breathing air} & \multicolumn{2}{c}{Carbon dioxide (mmHg)} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Shunt & $P_{aO_2}$ (mmHg) & $S_{aO_2}$ (\%) & $P_{aO_2}$ (mmHg) & $S_{aO_2}$ (\%) & Arterial & End-tidal \\
+\midrule
+0 & 673 & 100.0 & 96 & 97.3 & 39.2 & 35.3 \\
+0.10 & 467 & 100.0 & 76 & 94.8 & 40.0 & 35.1 \\
+0.20 & 226 & 99.7 & 64 & 91.5 & 41.0 & 34.9 \\
+0.30 & 96 & 97.1 & 55 & 87.2 & 42.2 & 34.6 \\
+0.50 & 52 & 83.7 & 42 & 73.0 & 45.9 & 33.7 \\
+\bottomrule
+\end{tabular}
+\caption{The shunt and the arterial gases after an hour at the default
+settings (ventilation set and fresh gas each 4.5~L/min). The alveolar oxygen
+is 673~mmHg on oxygen and 96~mmHg on air in every row.}
+\label{tab:o2shunt}
+\end{table}
+
+This is why \textbf{endobronchial intubation} necessarily causes hypoxaemia,
+which was Shafer's reason for adding the arterial oxygen (19 November 2026):
+doubling the ventilation of one lung nearly makes up for the other's lost
+excretion of carbon dioxide, which blood carries in proportion to its partial
+pressure, but it cannot make up for oxygen, which the ventilated lung's blood
+already carries at close to capacity.
+
+Equation~\eqref{eq:fick} is a steady state. The engine does not follow the
+oxygen stored in blood and tissue, so the arterial oxygen responds to a change
+in the alveolar oxygen at once, where in a patient the venous blood takes a
+circulation time or more to follow. Where the equation has no solution,
+because the shunted blood would need a negative content, the arterial values
+read zero, as a bound and not a prediction.
+
+\subsection{What the monitors read}
+
+The oxygen panel draws four lines, named as a monitor names them: FiO$_2$, the
+inspired oxygen; EtO$_2$, the alveolar oxygen; PaO$_2$, the arterial tension;
+and SpO$_2$, the arterial saturation. The saturation is the engine's
+calculated arterial saturation, with no model of the pulse oximeter itself:
+its averaging, its delay and its errors at low saturation are not there. The
+difference between the inspired and end-tidal oxygen, 6.6 percentage points
+at the default settings on air, is the mark of oxygen being consumed.
+
+\subsection{Altitude and water vapour}
+
+The engine's tensions are partial pressures, and a mass balance in partial
+pressures does not depend on the barometric pressure. Altitude enters only
+where a volume or a fraction meets a partial pressure: the flowmeter gases and
+room air arrive at their fraction of the ambient pressure; a variable-bypass
+vaporizer delivers the partial pressure on its dial at any altitude, while the
+desflurane vaporizer delivers a volume per cent and so a lower partial
+pressure; and the volumes of oxygen consumed and carbon dioxide excreted are
+larger volumes of thinner gas (\emph{Mathematics}, section~8.4). Barometric
+pressure is West 1996's model atmosphere. MAC does not change.
+
+Water vapour does not thin with altitude. Inspired gas is saturated in the
+airway at body temperature, 47~mmHg at 37\,\degC, whatever the barometric
+pressure, so the dry gases share what is left and the vapour takes a larger
+share the higher one goes. That is why the inspired oxygen tension falls
+faster than the barometric pressure does.
+
+Table~\ref{tab:altitude} gives the engine's values on air with the ventilation
+unchanged. They are those of a sea-level resident taken up and ventilated at
+the sea-level setting: the engine has no hypoxic ventilatory drive and no
+acclimatisation, so it shows the hypoxaemia without the hyperventilation that
+would partly correct it.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{rrrrr}
+\toprule
+Altitude (m) & $P_B$ (mmHg) & $P_{AO_2}$ (mmHg) & $P_{aO_2}$ (mmHg) & $S_{aO_2}$ (\%) \\
+\midrule
+0 & 760 & 96 & 76 & 94.8 \\
+1500 & 641 & 71 & 62 & 91.3 \\
+3000 & 537 & 50 & 47 & 82.3 \\
+5000 & 420 & 26 & 25 & 45.8 \\
+\bottomrule
+\end{tabular}
+\caption{Altitude, on air at the default settings.}
+\label{tab:altitude}
+\end{table}
+
+The water vapour pressure follows the patient's temperature, by Buck 1981's
+equation scaled to give 47~mmHg at 37\,\degC: 35.6~mmHg at 32\,\degC\ and
+28.3 at 28\,\degC. A cold patient's alveoli therefore hold a little more dry
+gas. No humidifier is modelled, on Shafer's reasoning (28 November 2026):
+\quoted{The water vapor in the circuit is supplied by the patient, not the
+machine, so the temperature should be the patient's temperature.}
+
+\section{Carbon dioxide}\label{sec:co2}
+
+\subsection{Production, stores and excretion}
+
+The body makes carbon dioxide at the rate of its oxygen consumption times the
+respiratory quotient: 196~mL/min STPD at rest. In a steady state the lungs
+excrete exactly that, and the alveolar tension is set by the alveolar
+ventilation alone, the alveolar ventilation equation (Fenn, Rahn and Otis
+1946):
+\[
+  P_{ACO_2} = \frac{\dot V_{CO_2}}{\gamma\,\VA},
+\]
+with $\gamma = 1.159$~mL STPD per litre of alveolar gas per mmHg at
+37\,\degC, the reciprocal of the familiar 0.863. At the default settings,
+196~mL/min over 4.33~L/min gives 39.0~mmHg.
+
+Out of the steady state the equation is not enough, because the body holds a
+great deal of carbon dioxide, in blood and tissue as bicarbonate and bound to
+protein, and that store must fill or empty before the tension can change.
+Farhi and Rahn 1960 described it as tissue capacitances fed by blood flow, and
+the engine follows them (\emph{Mathematics}, section~9): the vessel-rich group
+holds 39.6~mL per mmHg and makes 164 of every 204~mL produced; the muscle
+group holds 120.2~mL per mmHg and makes the other 40. Blood carries 4.5~mL per
+litre per mmHg. The lungs' store is their gas and the arterial blood in
+equilibrium with it. The fat group stores and produces none: its venous blood
+returns at the arterial tension.
+
+The stores make carbon dioxide slow, and slower rising than falling.
+Table~\ref{tab:co2step} shows a step in ventilation from the default. After
+the ventilation set is halved, the arterial tension has covered a third of
+its eventual rise at 10 minutes and half at 30, and is still rising at four
+hours; apnoea and hypoventilation raise carbon dioxide slowly because the
+whole production must first fill the stores. After the ventilation is doubled
+it has covered 60\% of its fall at 10 minutes and nearly 80\% at 30, because
+the vessel-rich group, with its high flow and small store, empties quickly.
+While the stores are changing the excretion differs from the production, and
+it is the excretion that the engine's other gases see as volume added to the
+alveoli.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{rrrrr}
+\toprule
+ & \multicolumn{2}{c}{Ventilation set halved} & \multicolumn{2}{c}{Ventilation set doubled} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Minutes after the change & $P_{aCO_2}$ & pH & $P_{aCO_2}$ & pH \\
+\midrule
+0 & 40.0 & 7.39 & 40.0 & 7.39 \\
+1 & 42.5 & 7.37 & 35.7 & 7.44 \\
+5 & 45.3 & 7.34 & 32.2 & 7.49 \\
+10 & 47.6 & 7.32 & 29.9 & 7.52 \\
+30 & 51.9 & 7.28 & 27.0 & 7.56 \\
+90 & 57.5 & 7.23 & 24.5 & 7.60 \\
+210 & 61.2 & 7.21 & 23.6 & 7.62 \\
+450 & 62.2 & 7.20 & 23.6 & 7.62 \\
+\bottomrule
+\end{tabular}
+\caption{Arterial carbon dioxide (mmHg) and pH after the ventilation set is
+changed from 4.5 to 2.25 or to 9~L/min, on air at 4.5~L/min. The delivered
+ventilation goes from 6.2 to 3.9 or to 10.7~L/min.}
+\label{tab:co2step}
+\end{table}
+
+The halving and doubling are of the ventilation \emph{set}. Because the fresh
+gas's contribution does not change, the delivered ventilation changes by less
+than a factor of two, and so does the carbon dioxide.
+
+\subsection{Alveolar, arterial and end-tidal}
+
+Three tensions are reported, and they differ for reasons a capnograph makes
+familiar.
+
+The \textbf{arterial} tension is above the alveolar because of the shunt:
+shunted blood arrives at the mixed venous tension, about 49~mmHg. At a shunt
+of 10\% that raises the arterial tension 1~mmHg above the alveolar.
+
+The \textbf{end-tidal} tension is below the alveolar because some ventilated
+alveoli are poorly perfused and exhale gas with little carbon dioxide in it.
+The engine has one lung compartment and cannot produce this, so it applies an
+alveolar dead space of 10\% to the displayed end-tidal carbon dioxide only,
+chosen to give, with the shunt, the arterial to end-tidal difference of about
+5~mmHg that Nunn and Hill 1960 measured in anesthetised patients. At the
+default settings the alveolar tension is 39.0~mmHg, the arterial 40.0 and the
+end-tidal 35.1.
+
+A larger shunt widens the difference from both sides
+(Table~\ref{tab:o2shunt}): at 50\% the arterial tension is 45.9~mmHg and the
+end-tidal 33.7. With an endobronchial tube the capnograph reads a little
+lower as the arterial carbon dioxide rises.
+
+The inspired tension is zero: the absorber is perfect and there is no carbon
+dioxide in the fresh gas.
+
+\subsection{Fresh gas flow changes carbon dioxide}\label{sec:co2fgf}
+
+Because the fresh gas adds to the delivered ventilation, the flowmeters are a
+ventilator control. Table~\ref{tab:co2fgf} shows the arterial carbon dioxide
+at a fixed ventilator setting. Going from a fresh gas flow of 6~L/min for
+induction to 1~L/min for maintenance raises the arterial tension from 37 to
+50~mmHg with the ventilator untouched, which is the observation Shafer wanted
+the plot to show (30 November 2026): \quoted{Changes in the ventilator or in
+the gas flows will change CO2.} A ventilator that decouples the fresh gas, or
+compensates for it, does not behave this way, and is not modelled.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{rrrrr}
+\toprule
+Fresh gas & Ventilation delivered & $P_{aCO_2}$ & End-tidal & \\
+(L/min) & (L/min) & (mmHg) & (mmHg) & pH \\
+\midrule
+0.3 & 4.6 & 53.1 & 46.9 & 7.27 \\
+1 & 4.9 & 50.3 & 44.4 & 7.29 \\
+2 & 5.3 & 46.9 & 41.3 & 7.32 \\
+4.5 & 6.2 & 40.0 & 35.1 & 7.39 \\
+6 & 6.8 & 36.8 & 32.2 & 7.43 \\
+10 & 8.3 & 30.3 & 26.4 & 7.51 \\
+\bottomrule
+\end{tabular}
+\caption{Fresh gas flow and carbon dioxide, four hours after the start, with
+oxygen as the fresh gas and the ventilation set at 4.5~L/min.}
+\label{tab:co2fgf}
+\end{table}
+
+\subsection{Metabolism and the respiratory quotient}
+
+At a fixed ventilation, carbon dioxide follows its production. At one and a
+half times the normal metabolism the arterial tension settles at 59.8~mmHg and
+the pH at 7.22; at half, 20.2~mmHg and 7.69. On air the first of these also
+lowers the arterial saturation to 84\%, by three routes at once: more oxygen
+is taken from the alveoli, the carbon dioxide displaces oxygen there, and the
+acidosis shifts the dissociation curve to the right. A respiratory quotient of
+1.0 in place of 0.8 raises the arterial tension from 40.0 to 49.9~mmHg, and
+one of 0.7 lowers it to 35.0.
+
+\subsection{pH}
+
+The arterial pH is Henderson-Hasselbalch's,
+\[
+  \mathrm{pH} = 6.1 + \log_{10}\frac{[\mathrm{HCO_3^-}]}{0.0307\,P_{aCO_2}},
+\]
+with pK 6.1 (Shafer, 29 November 2026: \quoted{Use 6.1 for pK}) and the
+bicarbonate a setting, 24~mEq/L by default and adjustable from 20 to 32. At an
+arterial tension of 40~mmHg the pH is 7.39 at a bicarbonate of 24, 7.31 at 20
+and 7.52 at 32.
+
+The bicarbonate is held where it is set. It does not rise as carbon dioxide
+is retained, as it does in blood within minutes by buffering and in the body
+over days by the kidney, so the engine's pH moves a little more with carbon
+dioxide than a patient's would. The setting is there to represent a metabolic
+acidosis or alkalosis, not to be predicted.
+
+\subsection{Temperature: alpha-stat and pH-stat}
+
+Cooling changes carbon dioxide in three ways, and the engine carries each.
+
+\textbf{Less is made.} Production falls with consumption, to 71\% at
+32\,\degC.
+
+\textbf{Blood holds it at a lower tension.} At constant content the tension
+of carbon dioxide in blood falls about 4.5\% per degree of cooling, a factor
+of $10^{0.019}$ per degree (Kelman and Nunn 1966; Ashwood 1983). Blood drawn
+from a patient at 32\,\degC\ and warmed to 37\,\degC\ in the blood gas machine
+reads 1.24 times its tension in the patient.
+
+\textbf{The pH of blood rises as it cools}, 0.0147 per degree (Rosenthal
+1948).
+
+So a cold patient has two sets of blood gases, both correct. The values as
+read at 37\,\degC\ are what the machine reports uncorrected; managing the
+patient to make those normal is \emph{alpha-stat}. The values at the patient's
+temperature are the ones in vivo; managing to make those normal is
+\emph{pH-stat}, and requires adding carbon dioxide or lowering ventilation.
+The engine carries every blood and tissue tension as read at 37\,\degC, and
+only the lung, where the gas phase meets blood at body temperature, converts
+(\emph{Mathematics}, section~9.1). Table~\ref{tab:temperature} shows a patient
+cooled with the ventilator unchanged: at 32\,\degC\ the arterial carbon
+dioxide reads 34.9~mmHg at 37\,\degC\ and is 28.0~mmHg in the patient.
+
+\begin{table}[ht]
+\centering
+\small\begin{tabular}{rrrrrrrrr}
+\toprule
+ & $\dot V_{O_2}$ & \multicolumn{2}{c}{$P_{aCO_2}$ (mmHg)} & \multicolumn{2}{c}{pH} & \multicolumn{2}{c}{$P_{aO_2}$ (mmHg)} & $S_{aO_2}$ \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+\degC & (mL/min) & at 37 & in vivo & at 37 & in vivo & at 37 & in vivo & (\%) \\
+\midrule
+37 & 245 & 40.0 & 40.0 & 7.39 & 7.39 & 76 & 76 & 94.8 \\
+32 & 173 & 34.9 & 28.0 & 7.45 & 7.52 & 98 & 72 & 98.1 \\
+28 & 131 & 31.3 & 21.1 & 7.50 & 7.63 & 112 & 70 & 99.2 \\
+\bottomrule
+\end{tabular}
+\caption{Body temperature, on air at the default settings after four hours at
+the temperature.}
+\label{tab:temperature}
+\end{table}
+
+The same holds for oxygen. Cold shifts the dissociation curve to the left, so
+at 32\,\degC\ the blood is 98\% saturated at an in-vivo tension of 72~mmHg; the
+same blood warmed in the machine reads 98~mmHg. The saturation is the same
+blood's and is one number.
+
+The application shows the alpha-stat values by default, and the in-vivo values
+only on request and after a question, as Shafer proposed (27 November 2026):
+\quoted{a popup could ask `Are you sure - alpha stat is recommended.' If they
+click `yes', they get pH stat.} The choice changes what is displayed and
+nothing in the engine.
+
+\section{Where a run starts, and what is drawn as normal}
+
+\subsection{The starting state}
+
+At time zero the patient is in equilibrium with humidified room air. Every
+tissue holds nitrogen at 78\% and no anesthetic. The arterial carbon dioxide
+is 40~mmHg, with every store in the steady state that goes with it. The
+alveolar oxygen is room air's less the alveolar carbon dioxide, 110~mmHg
+(15.5\%).
+
+That last figure is higher than the 96~mmHg at which the run settles, because
+it is room air with carbon dioxide added to it and not yet with the oxygen
+taken out that a steady state requires. It settles within about five minutes:
+99~mmHg at one minute, 96 at five, with the arterial saturation going from
+95.8\% to 94.8\%. Shafer accepted the start as it is (30 November 2026).
+
+\subsection{The default ventilation}
+
+The plot opens on a patient who is ventilated and on air. Shafer (29 November
+2026): \quoted{the plot should open with CO2 of 40. The ventilator and fresh
+gas flow should be set to give a CO2 of 40, which is where the patient
+starts.} The default ventilation is therefore not a convention but the
+solution of the engine's own relations: the ventilation set at which, with a
+fresh gas flow of the same rate, the alveolar ventilation excretes the
+production at the alveolar tension that goes with an arterial 40. At 70~kg
+that is 4.5~L/min, and it is in proportion to weight, 64~mL/kg/min, because
+\quoted{Physicians set up default ventilation per kg.} When a gas is started,
+the dose table adds air at the same rate as the ventilator, unless a carrier
+is already flowing: \quoted{That will open the plot with a patient who is
+ventilated and at least on room air.}
+
+The fresh gas adds 1.7~L/min to it: the patient receives 6.2~L/min,
+88~mL/kg/min.
+
+\subsection{The panels and their normal ranges}
+
+Every gas run draws a ventilation panel (the ventilation set and the
+ventilation delivered), a carbon dioxide panel (end-tidal and arterial) and
+an oxygen panel, on Shafer's reasoning that \quoted{virtually everything else
+is a function of the ventilatory rate.} Arterial pH and a separate saturation
+panel are drawn on request.
+
+The carbon dioxide panel's band is 34 to 50~mmHg: 15\% below and 25\% above
+40. The asymmetry is deliberate and is Shafer's (30 November 2026): \quoted{Set
+band at - 15\%, +25\%. `Co2 is good for you'. Quote me.}
+
+\section{What is not modelled}
+
+The engine is a model of the well-mixed lung, flow-limited tissues and an
+ideal circuit. The following are outside it. Several are deliberate decisions
+and say whose.
+
+\begin{itemize}
+\item \textbf{The circle's volume} and the delay it adds at low flow
+  (section~\ref{sec:circle}); a proposal awaiting Shafer's decision.
+\item \textbf{Spontaneous ventilation} and its depression by the agents and by
+  opioids. Controlled ventilation is assumed (Shafer, 26 November 2026).
+\item \textbf{Other breathing systems}, and a ventilator with fresh gas
+  decoupling or compensation.
+\item \textbf{The distribution of ventilation and perfusion.} There is one
+  lung compartment and one shunt. The alveolar dead space applied to the
+  displayed end-tidal carbon dioxide is a fixed 10\%.
+\item \textbf{Hypoxic pulmonary vasoconstriction}, the unequal sizes of the
+  two lungs, and the gas trapped in an unventilated lung.
+\item \textbf{Diffusion limitation}, in the lung or the tissues, and
+  diffusion between tissues, which in a long anesthetic moves agent from
+  well-perfused tissue into neighbouring fat.
+\item \textbf{Eger's vessel-poor group}, and any division of the vessel-rich
+  group beyond the brain and heart.
+\item \textbf{Metabolism of the agents.} They leave by the lungs.
+\item \textbf{The effects of the agents on the circulation}: cardiac output is
+  an input and does not fall as the anesthetic deepens.
+\item \textbf{Any feedback from oxygen, carbon dioxide or pH} to cardiac
+  output, ventilation, cerebral blood flow or drug clearance, and any coupling
+  of temperature to cardiac output (Shafer, 16 November 2026).
+\item \textbf{Oxygen stores} in blood and tissue, and so the time course of
+  desaturation in apnoea; the arterial oxygen is a steady state of the alveolar
+  oxygen at each moment.
+\item \textbf{Carbon dioxide stores in fat and bone}, which a run of days
+  would see; the curvature of blood's carbon dioxide content outside 30 to
+  80~mmHg; and buffering, the bicarbonate being a setting.
+\item \textbf{2,3-DPG, carboxyhaemoglobin, methaemoglobin and abnormal
+  haemoglobins}, and the pulse oximeter itself.
+\item \textbf{Acclimatisation to altitude}, hypoxic ventilatory drive, and the
+  flowmeters' calibration at altitude.
+\item \textbf{MAC in neonates and in pregnancy}, and the variation of MAC
+  between patients.
+\item \textbf{Argon}, and the other 1\% of air.
+\end{itemize}
+
+Three settings stand in for physiology the engine does not derive, and are to
+be set by the clinician rather than believed: the shunt, an interpolation
+between two measurements; the 30\% dead space; and the bicarbonate. The
+extrapolations are named where they occur: nitrous oxide's MAC with
+temperature from rats, the haematocrit slope beyond the range studied, and the
+top degree of the temperature slider.
+
+\section*{References}
+
+The references are given as the repository gives them.
+
+\begin{description}\setlength{\itemsep}{2pt}
+\item Al-Sallami HS, Goulding A, Grant A, Taylor R, Holford N, Duffull SB.
+  Prediction of fat-free mass in children. \emph{Clin Pharmacokinet}
+  2015;54:1169--1178.
+\item Allott PR, Steward A, Flook V, Mapleson WW. Variation with temperature
+  of the solubilities of inhaled anaesthetics in water, oil and biological
+  media. \emph{Br J Anaesth} 1973;45:294--300.
+\item Antognini JF, Lewis BK, Reitan JA. Hypothermia minimally decreases
+  nitrous oxide anesthetic requirements. \emph{Anesth Analg} 1994;79:980--2.
+\item Ashwood ER, Kost G, Kenny M. Temperature correction of blood-gas and
+  pH measurements. \emph{Clin Chem} 1983;29:1877--85.
+\item Beck DH, Doepfmer UR, Sinemus C, Bloch A, Schenk MR, Kox WJ. Effects
+  of sevoflurane and propofol on pulmonary shunt fraction during one-lung
+  ventilation for thoracic surgery. \emph{Br J Anaesth} 2001;86:38--43.
+\item Buck AL. New equations for computing vapor pressure and enhancement
+  factor. \emph{J Appl Meteorol} 1981;20:1527--32.
+\item Cicman JH, Skibo VF, Yoder JM. Anesthesia systems. Part II: operating
+  principles of fundamental components. \emph{J Clin Monit} 1993;9:104--111.
+\item Dash RK, Bassingthwaighte JB. Erratum to: Blood HbO2 and HbCO2
+  dissociation curves at varied O2, CO2, pH, 2,3-DPG and temperature levels.
+  \emph{Ann Biomed Eng} 2010;38:1683--701.
+\item Dash RK, Korman B, Bassingthwaighte JB. Simple accurate mathematical
+  models of blood HbO2 and HbCO2 dissociation curves at varied physiological
+  conditions: evaluation and comparison with other models. \emph{Eur J Appl
+  Physiol} 2016;116:97--113.
+\item Eger EI II, Severinghaus JW. Effect of uneven pulmonary distribution of
+  blood and gas on induction with inhalation anesthetics.
+  \emph{Anesthesiology} 1964;25:620--6.
+\item Eger EI II, Shafer SL. The evolution of pharmacokinetics. Chapter 8 of
+  Eger's scientific autobiography, manuscript, 2017.
+\item Esper T, Wehner M, Meinecke CD, Rueffert H. Blood/gas partition
+  coefficients for isoflurane, sevoflurane, and desflurane in a clinically
+  relevant patient population. \emph{Anesth Analg} 2015;120:45--50.
+\item Farhi LE, Rahn H. Dynamics of changes in carbon dioxide stores.
+  \emph{Anesthesiology} 1960;21:604--14.
+\item Feldman JM, Lampotang S, Hendrickx J. Is rebreathing prevented when
+  FGF equals MV? \emph{APSF Newsletter}, 20 October 2022.
+\item Fenn WO, Rahn H, Otis AB. A theoretical study of the composition of
+  the alveolar air at altitude. \emph{Am J Physiol} 1946;146:637--53.
+\item Hedenstierna G. Airway closure, atelectasis and gas exchange during
+  anaesthesia. \emph{Minerva Anestesiol} 2002;68:332--6.
+\item Hu P, Zhou JX, Liu J. Blood solubilities of volatile anesthetics in
+  cardiac patients. \emph{J Cardiothorac Vasc Anesth} 2001;15:560--2.
+\item Kelman GR, Nunn JF. Nomograms for correction of blood Po2, Pco2, pH,
+  and base excess for time and temperature. \emph{J Appl Physiol}
+  1966;21:1484--90.
+\item Lerman J, Gregory GA, Eger EI II. Hematocrit and the solubility of
+  volatile anesthetics in blood. \emph{Anesth Analg} 1984;63:911--4.
+\item Levine BD, Giller CA, Lane LD, Buckey JC, Blomqvist CG. Cerebral versus
+  systemic hemodynamics during graded orthostatic stress in humans.
+  \emph{Circulation} 1994;90:298--306.
+\item Liu M, Hu X, Liu J. The effect of hypothermia on isoflurane MAC in
+  children. \emph{Anesthesiology} 2001;94:429--32.
+\item Mapleson WW. Effect of age on MAC in humans: a meta-analysis.
+  \emph{Br J Anaesth} 1996;76:179--185.
+\item Nunn JF, Hill DW. Respiratory dead space and arterial to end-tidal
+  carbon dioxide tension difference in anesthetized man. \emph{J Appl
+  Physiol} 1960;15:383--9.
+\item Ogoh S, Brothers RM, Barnes Q, et al. The effect of changes in cardiac
+  output on middle cerebral artery mean blood velocity at rest and during
+  exercise. \emph{J Physiol} 2005;569:697--704.
+\item Philip JH. GasMan: an example of goal oriented computer-assisted
+  teaching which results in learning. \emph{Int J Clin Monit Comput}
+  1986;3:165--173.
+\item Rosenthal TB. The effect of temperature on the pH of blood and plasma
+  in vitro. \emph{J Biol Chem} 1948;173:25--30.
+\item Said SI, Banerjee CM. Venous admixture to the pulmonary circulation in
+  human subjects breathing 100 per cent oxygen. \emph{J Clin Invest}
+  1963;42:507--15.
+\item Stoelting RK, Longnecker DE. Effect of right-to-left shunt on rate of
+  increase in arterial anesthetic concentration. \emph{Anesthesiology}
+  1972;36:352--6.
+\item Tveita T, Sieck GC. Physiological impact of hypothermia: the good, the
+  bad, and the ugly. \emph{Physiology (Bethesda)} 2022;37:69--87.
+\item Vlastra W, van Nieuwkerk AC, Bronzwaer AGT, et al. Cerebral blood flow
+  in patients with severe aortic valve stenosis undergoing transcatheter
+  aortic valve implantation. \emph{J Am Geriatr Soc} 2021;69:494--9.
+\item Weber J, Schmidt J, Wirth S, Schumann S, Philip JH, Eberhart LHJ.
+  Context-sensitive decrement times for inhaled anesthetics in obese
+  patients explored with GasMan. \emph{J Clin Monit Comput}
+  2021;35:343--354.
+\item West JB. Prediction of barometric pressures at high altitude with the
+  use of model atmospheres. \emph{J Appl Physiol} 1996;81:1850--4.
+\item Williams LR, Leggett RW. Reference values for resting blood flow to
+  organs of man. \emph{Clin Phys Physiol Meas} 1989;10:187--217.
+\item Zhou J, Liu Y, Liu J. Combined effect of hypothermia and crystalloid
+  hemodilution on the solubility of volatile anesthetics in human blood.
+  \emph{Chin Med J (Engl)} 2002;115:1014--9.
+\item Zhou JX, Liu J. The effect of temperature on solubility of volatile
+  anesthetics in human tissues. \emph{Anesth Analg} 2001;93:234--8.
+\end{description}
+
+\end{document}
