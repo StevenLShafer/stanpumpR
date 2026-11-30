@@ -35,6 +35,9 @@ These pull requests changed the engine since round 2 (`CHANGES-SINCE-ROUND-2.dif
 | #1074 | The carbon dioxide panel's normal band is 34 to 50 mmHg (`GAS_CO2_BAND`). |
 | #1081 | A read-through of the gas help pages against the engine; about fifty figures on the scenario pages recomputed. |
 | #1083 | `docs/gas-engine-physiology.tex`, a review of the engine's physiology for readers (Part F2). No engine change. |
+| #1084 | The physiology review gained Mapleson 1971's water analogue and cites Eger 1963. No engine change. |
+| #1088 | **Air from the moment the ventilation starts.** `ensureGasAir()` adds an air row at the earliest ventilation row's time and rate when no fresh gas is in force then, with or without an anesthetic; an air setting the user entered that is in force at that time, 0 included, is left alone. A ventilation row alone gets its default rate (`ensureGasVentilation()`) and is drawn (`gasVentilated()`). |
+| #1095 | The ventilated patient's controls (altitude, endobronchial intubation, shunt, haemoglobin, metabolism, respiratory quotient, bicarbonate, I:E ratio) are shown whenever the dose table has a ventilation row, outside the button that reveals the intravenous sliders and body temperature. `ensureGasAir()` no longer fills a blank air row over an air setting of 0 in force at the start. No engine change. |
 
 `AGENTS.md` (in the supplement) has a paragraph on each of these, with Dr Shafer's words where a choice was his. Read those paragraphs before the code they describe.
 
@@ -46,15 +49,15 @@ These pull requests changed the engine since round 2 (`CHANGES-SINCE-ROUND-2.dif
 
 Every line number you cite must refer to these commits:
 
-- **stanpumpR** at `c0fa3afac3fe75eaac2748ef4089854a07bdb872`:
-  https://github.com/StevenLShafer/stanpumpR/tree/c0fa3afac3fe75eaac2748ef4089854a07bdb872
+- **stanpumpR** at `964b6feba251e86a814abd22f209cbc6ead3d2fb`:
+  https://github.com/StevenLShafer/stanpumpR/tree/964b6feba251e86a814abd22f209cbc6ead3d2fb
 - **GasMan** (GPL-3.0, public) at `d3a2dd36f6be4582cdb7c26ccb860164d9f9983a`, the same commit as rounds 1 and 2:
   https://github.com/rasman/gasmanonline/tree/d3a2dd36f6be4582cdb7c26ccb860164d9f9983a/gasman_api/gasmanAPI
 - **Round 2** audited stanpumpR at `8c1ea1bd3610181226f087c2598ae48f5a17b0aa`.
 
 ### The attachment
 
-The attachment is `stanpumpR-gas-audit-r3-c0fa3af.zip`. It contains:
+The attachment is `stanpumpR-gas-audit-r3-964b6fe.zip`. It contains:
 
 - `stanpumpR/...`: the gas engine and the files around it, with their repository paths.
 - `gasman/...`: GasMan's API source, for the statements stanpumpR makes about GasMan. The restatement itself is not under audit this round.
@@ -266,7 +269,7 @@ say whether the code bears it out. Recompute the numbers you can. The help read-
 
 **G1. The plot's series** (`R/gasDrugEntries.R`: `gasDrugEntries()`, `gasBloodGasEntries()`, `bloodGasHover()`; the site names `OXYGEN_SITES`, `VENTILATION_SITES`, `BLOOD_GAS_SITES`). Is each line the engine quantity its name says: FiO2 the inspired oxygen, EtO2 the end-tidal, PaO2 the arterial tension shown on the percent axis, SpO2 the arterial saturation; "Ventilation set" the dose row and "Ventilation delivered" the engine's; end-tidal and arterial carbon dioxide? Are the units and the conversion between per cent and mmHg right for each? Does the hover report the same numbers as the lines?
 
-**G2. The air row and the opening run** (`ensureGasAir()`, `applyGasTableRules()` in `R/input-tables.R`, `reportableGases()`). When is an air row added, and when is the user's own choice left alone? Is there any table a user can make from which a gas run starts with no oxygen source and no warning?
+**G2. The air row and the opening run** (`ensureGasAir()`, `applyGasTableRules()` in `R/input-tables.R`, `reportableGases()`). When is an air row added, and when is the user's own choice left alone? The rule reads only the earliest ventilation row, compares times as numbers or as clock times, and takes each fresh gas's setting in force at that time: check each of those, and the stated limitation that clock times crossing midnight are not ordered. Is there any table a user can make from which a gas run starts with no oxygen source and no warning?
 
 **G3. The Visualizer's R side** (`viewerGasRun()` in `R/viewerRun.R`). Check that what it sends (capacities, flows at the machine, the vented agent, the shunt and arterial values, `alveolarO2`, `paO2`, `etCO2`, `paCO2`, `pH`, `saturation`, the physiology line) agrees with the engine, and that every delivered amount is at the machine's conditions, never multiplied by the expansion.
 
@@ -286,7 +289,7 @@ say whether the code bears it out. Recompute the numbers you can. The help read-
 # Gas engine audit, round 3: <auditor and model version>, <date>
 
 ## Scope and access
-- Commits audited: stanpumpR c0fa3af, GasMan d3a2dd3
+- Commits audited: stanpumpR 964b6fe, GasMan d3a2dd3
 - Files read in full / skimmed / not read
 - Could I run R? Python? Reach stanpumpRPapers? Which papers did I open?
 
@@ -307,7 +310,7 @@ items, by ID, one line each.
 - **Severity:** S1/S2/S3, with the patient and scenario
 - **Blocking:** yes/no
 - **New since round 2:** yes (PR #) / no
-- **Location:** `stanpumpR/<path>:<lines>` at c0fa3af
+- **Location:** `stanpumpR/<path>:<lines>` at 964b6fe
 - **Quoted:**
   ```r
   <the exact lines>
