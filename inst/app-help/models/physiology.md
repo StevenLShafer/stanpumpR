@@ -632,7 +632,7 @@ oxygen panel's SpO2 line.
 **Carbon dioxide** has two lines, in mmHg. The solid line is the end-tidal
 tension, what a capnograph reads: the alveolar tension less 10% for the
 alveolar dead space, and 0 while nothing is breathed. The dashed line is the
-arterial tension. The shaded band is 35 to 45 mmHg. Carbon dioxide can only be
+arterial tension. The shaded band is 34 to 50 mmHg, 15% below to 25% above 40, wider above than below (Steven Shafer, 30 November 2026: "CO2 is good for you"). Carbon dioxide can only be
 raised by lowering the ventilation, or by raising the metabolism or the
 respiratory quotient: there is no carbon dioxide flowmeter, and the absorber
 is always in the circuit. Because fresh gas adds to the ventilation delivered
