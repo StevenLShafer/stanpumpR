@@ -463,7 +463,13 @@ def pending_work():
         return []
     out = []
     malformed = []
-    for n, r in enumerate(csv.DictReader(io.StringIO(text)), start=2):
+    # reader.line_num, not enumerate(): it is the PHYSICAL line the record ended on, and the two
+    # differ as soon as a quoted field contains a newline, which is legal CSV and which this
+    # register does not use today but is not stopped from using (CodeRabbit, PR #1071).  A record
+    # number would then point at the wrong line, and a wrong line number in a diagnostic is worse
+    # than none: it sends the reader to an innocent row.
+    reader = csv.DictReader(io.StringIO(text))
+    for r in reader:
         # A row with the WRONG NUMBER OF FIELDS is the register's quietest fault, and neither
         # reader complains: csv.DictReader hides the surplus under a None key, and R's read.csv
         # spreads the row across the next one.  PR #1062 wrote an unquoted
@@ -473,7 +479,8 @@ def pending_work():
         # because a WRITER refused the surplus.  So say so, with the line, and keep going: the
         # row's own fields are still read below, and a report that stops is a report nobody runs.
         if None in r or any(v is None for v in r.values()):
-            malformed.append((n, (r.get("drug") or "-").strip(), (r.get("status") or "").strip()))
+            malformed.append((reader.line_num, (r.get("drug") or "-").strip(),
+                              (r.get("status") or "").strip()))
         if DONE_STATUS.match((r.get("status") or "").strip().lower()):
             continue
         pmid = re.sub(r"\D", "", r.get("pmid") or "")
@@ -488,7 +495,7 @@ def pending_work():
         diag("papers/pending-work.csv: %d row(s) do not have the header's fields -- "
              "R's read.csv mis-columns the file until they are fixed:" % len(malformed))
         for n, drug, status in malformed:
-            diag("  line %d  %-20s status %r" % (n, drug, status[:60]))
+            diag("  ends on line %d  %-20s status %r" % (n, drug, status[:60]))
         diag("")
     return out
 
