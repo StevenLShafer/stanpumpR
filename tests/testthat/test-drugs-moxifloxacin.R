@@ -65,7 +65,7 @@ test_that("library row, threshold 0.83 mg/L total, no band, pregnancy unquantifi
   expect_equal(r$Category, "Antibiotics")
   expect_equal(r$endCe, 0.83)
   expect_true(all(c("mg", "mg/kg", "mg/hr", "mg PO", "mg PO qd", "mg/kg PO bid") %in%
-                    strsplit(r$Units, ",")[[1]]))
+                    unlist(r$Units)))
   m <- antibioticMic("moxifloxacin")
   expect_equal(c(m$MIC, m$FreeFraction), c(0.5, 0.60))
   expect_equal(round(antibioticPlottedConcentration("moxifloxacin", 0.5), 2), 0.83)
