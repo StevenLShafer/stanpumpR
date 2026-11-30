@@ -26,9 +26,10 @@ it also sets the weight the creatinine-clearance estimate uses.}
 a list in the shape \code{getDrugPK()} expects
 }
 \description{
-Courlet et al. (2021): one compartment with lagged first-order absorption,
-apparent oral parameters, fitted in adults taking amlodipine 2.5-10 mg
-daily.  None of the source's covariates is applied; with
-\code{adjustToFFM = TRUE} the parameters scale by fat-free mass, anchored
-at Courlet's cohort.  Concentration only.
+Song et al. (2013): two compartments with lagged first-order absorption,
+apparent oral parameters, fitted in 1927 healthy volunteers and adults with
+hypertension; clearance falls with age and the central volume rises with
+weight, as the source fitted.  With \code{adjustToFFM = TRUE} the other
+parameters scale by fat-free mass, anchored at the source's cohort.
+Concentration only.
 }

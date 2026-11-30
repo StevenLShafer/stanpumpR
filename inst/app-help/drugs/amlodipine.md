@@ -4,32 +4,40 @@ The curve is the plasma concentration of amlodipine, in ng/mL. Amlodipine is a c
 
 ### The model
 
-The model is Perrine Courlet and colleagues' population model (*Eur J Clin Pharmacol* 2021;77:979-987, doi [10.1007/s00228-020-03060-2](https://doi.org/10.1007/s00228-020-03060-2)), from the Swiss HIV Cohort Study in Lausanne and Basel. They measured 163 concentrations in 55 people living with HIV who took amlodipine 2.5 to 10 mg a day for high blood pressure, up to 28 hours after a dose. The median age was 61 years and the median weight 79 kg; 41 were men.
+The model is SaeHeum Song and colleagues' population model (*Clin Pharmacol Drug Dev* 2013;2:103-112, doi [10.1002/cpdd.17](https://doi.org/10.1002/cpdd.17)), from the development of the fixed-dose combinations of olmesartan, amlodipine and hydrochlorothiazide. It was fitted to 1927 people given amlodipine 5 or 10 mg: 415 healthy volunteers sampled richly in ten phase I studies, and 1512 adults with high blood pressure sampled sparsely in two phase III trials, who took the tablets at home. The volunteers averaged 32 years and 78 kg, the patients 55 years and 95 kg.
 
-It has one compartment. Absorption starts after a lag of 0.87 hours and then proceeds at 0.69 /h. The apparent clearance (CL/F) is 17.0 L/h and the apparent volume (V/F) 1000 L, so the half-life is 40.8 hours. These are apparent oral parameters, divided by a bioavailability the study could not measure (the label gives 64 to 90%), so only oral doses are offered.
+It has two compartments. Absorption starts after a lag of 0.315 hours and then proceeds at 0.215 /h. These are apparent oral parameters, divided by a bioavailability the studies could not measure (the label gives 64 to 90%), so only oral doses are offered:
 
-Age, sex, weight, the liver tests and creatinine clearance were tested and none was kept. The only covariates kept were two kinds of interacting HIV drugs: a boosted CYP3A4 inhibitor halved the clearance and efavirenz more than doubled it. The curve is for a patient taking neither.
+- **Clearance (CL/F)** is 23.4 L/h at 50.9 years and falls with age, as (age/50.9)^−0.349: 28.5 L/h at 29, 22.0 L/h at 61. The age term is held at 18 for younger patients.
+- **Central volume (Vc/F)** is 1060 L, rising with weight as (weight/91.47 kg)^0.285.
+- **Peripheral volume (Vp/F)** is 465 L and the **intercompartmental clearance (Q/F)** 26.6 L/h.
+
+The paper's supplementary table gives every parameter but one: the reference weight for the central volume's weight term. stanpumpR takes the average weight of the 1927 subjects, 91.47 kg. A 10% error there would move the central volume by under 3%.
 
 ### Why this model
 
-It is the only complete population model of amlodipine stanpumpR has found whose patients took the drug at home, at the age most people taking amlodipine are. Two others were considered. SaeHeum Song and colleagues' model of 1927 subjects (*Clin Pharmacol Drug Dev* 2013), healthy volunteers and adults with high blood pressure, is the largest and has an age term; its parameters, in a supplementary table, have now been read, though the table leaves out the reference weight its central volume is scaled to, and whether it should replace this model is a decision still to be made. Young-A Heo and colleagues' model (*Br J Clin Pharmacol* 2016) is complete, but was fitted in 48 healthy young Korean men given one dose.
+Three complete population models of amlodipine were compared, and this one fits the independent evidence best. After a single 5 mg dose, a young adult in this model reaches 3.25 ng/mL and an area under the curve of 160 ng·h/mL over six days. Sun and colleagues' healthy volunteers (*Eur J Clin Pharmacol* 1994), fitted by none of the models, reached 2.3 ng/mL and 114 ng·h/mL, so this model is still about 40% high. The other two models:
+
+- **Perrine Courlet and colleagues' model** (*Eur J Clin Pharmacol* 2021), fitted to 55 people living with HIV sampled to 28 hours, gives 4.55 ng/mL and 268 ng·h/mL and has no effect of age. It was stanpumpR's model for a few hours on 30 November 2026, until the comparison here.
+- **Young-A Heo and colleagues' model** (*Br J Clin Pharmacol* 2016) was fitted to 48 healthy young Korean men given one dose.
+
+Song's model is also the largest, most of its subjects took amlodipine at home as most patients do, and it carries the effect of age the label describes.
 
 ### What to keep in mind
 
-- **The curve describes a patient of about 60.** Clearance falls with age, and this model has no age term. The label reports a 40 to 60% larger area under the curve in older patients; by Song's model a 61-year-old clears amlodipine at 77% of the rate of a 29-year-old; Heo's young men cleared 39.4 L/h; and Sun and colleagues' healthy volunteers (*Eur J Clin Pharmacol* 1994) had about 40% of this model's exposure after 5 mg. So for a young adult this curve is likely high, perhaps twofold.
-- **It takes about a week to reach steady state.** At 5 mg a day the model peaks at 14.0 ng/mL and is 10.3 ng/mL 24 hours after a dose, matching the medians of the paper's own simulation (13.6 and 10.2). It falls a little further, to 10.2 ng/mL, in the 0.87 hours before the next dose starts to be absorbed. A single 5 mg dose peaks at 4.6 ng/mL after 6.4 hours, within the label's 6 to 12 hours.
-- **The terminal phase.** Courlet sampled to 28 hours, too short to see the slower final phase that longer studies find. The half-life, 40.8 hours, is within the label's 30 to 50 hours.
+- **Age matters.** A 75-year-old clears amlodipine at 71% of the rate of a 28-year-old, so the exposure is 41% larger, matching the label's 40 to 60% larger area under the curve in older patients. The terminal half-life is 39.7 hours at 28 and 51.3 hours at 61.
+- **The peak is late and steady state takes a week or more.** A single 5 mg dose in the 70 kg, 35-year-old reference man peaks at 3.3 ng/mL after 9.6 hours, within the label's 6 to 12 hours. At 5 mg a day the steady-state peak is 8.8 ng/mL.
 - **Liver disease and heart failure** raise exposure by 40 to 60% (label). Neither is represented.
-- **Interacting drugs** are not represented: the source's own HIV drugs, diltiazem (60% more exposure, label) and strong CYP3A inhibitors.
+- **Interacting drugs** are not represented: diltiazem (60% more exposure, label), strong CYP3A inhibitors, and the HIV drugs Courlet measured (a boosted CYP3A4 inhibitor halved clearance; efavirenz more than doubled it).
 - **Kidney disease** does not change the concentrations (label), and the model has no renal term.
 
 ### Body size
 
-The published parameters have no size covariate. With [the scaling switch](help:models/fat-free-mass) on they scale by fat-free mass from Courlet's patients (41 men and 14 women, median 61 years and 79 kg), so a patient like the cohort's receives the published values; with it off they are the published values for everyone. The paper prints no height, so each sex's height is the mean Swiss adult height for people born in 1957 (NCD Risk Factor Collaboration, *eLife* 2016), less the small loss of height with age: 174.6 cm for men and 162.2 cm for women, each at the cohort's median weight.
+The central volume carries the source's own weight term. With [the scaling switch](help:models/fat-free-mass) on, that term is evaluated at the weight that matches the patient's fat-free mass; with it off, at the patient's actual weight. The other parameters have no size term in the source. With the switch on they scale by fat-free mass from Song's subjects, so that a patient like them receives the published values; with it off they are the published values for everyone. The paper prints no height, so each sex's height is the mean United States adult height for the subjects' birth years, about 1976 for the volunteers and 1953 for the patients (NCD Risk Factor Collaboration, *eLife* 2016), less the small loss of height with age.
 
 ### Dose
 
-Norvasc tablets are labelled as amlodipine (a 5 mg tablet contains amlodipine besylate equivalent to 5 mg of amlodipine), and Courlet's doses are the prescribed doses. Doses are entered as labelled.
+Norvasc tablets are labelled as amlodipine (a 5 mg tablet contains amlodipine besylate equivalent to 5 mg of amlodipine), and Song's doses are the labelled strengths of the combination tablets. Doses are entered as labelled.
 
 ### The band
 
