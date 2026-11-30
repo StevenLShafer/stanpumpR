@@ -159,6 +159,10 @@ renalDrugs <- c("mycophenolate",  # Cockcroft-Gault on CL and V1 (van Hest 2005)
                 "desmopressin",
                 "emtricitabine",  # Cockcroft-Gault on CL/F: the Emtriva label's line
                 # below 140 mL/min, Valade 2014 above (R/drugs_emtricitabine.R)
+                "cefuroxime", "cefuroximeAlqahtani", "cefuroximeMouton",
+                "cefuroximeSchouwenburg",  # Cockcroft-Gault (Alqahtani), absolute
+                # MDRD (Mouton), bedside Schwartz (Schouwenburg); the group's
+                # signature is their union (R/modelSelection.R)
                 # Cockcroft-Gault on tenofovir's CL/F (Thoueille 2023); TAF
                 # names the field so the tenofovir it forms reads it
                 "tenofovirAlafenamide", "tenofovir")
@@ -272,6 +276,11 @@ test_that("a raised creatinine lowers the metabolite's clearance where the paren
     normal <- getDrugPK(met, 70, 170, 50, "male")
     raised <- getDrugPK(met, 70, 170, 50, "male", creatinine = 3)
     expect_lt(raised$PK$default$cl1, normal$PK$default$cl1, label = drug)
+    # and getDrugPK() hands the parent's creatinine on to the metabolite it
+    # forms (CodeRabbit on #1067): the formed metabolite's coefficients move
+    formed <- function(...) getDrugPK(drug, 70, 170, 50, "male", ...)$PK$default$metabolite$coefs
+    expect_false(isTRUE(all.equal(formed(creatinine = 3), formed())), label = drug)
+    expect_equal(formed(creatinine = assumedCreatinine(50, "male")), formed(), label = drug)
   }
 })
 

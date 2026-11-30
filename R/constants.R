@@ -691,9 +691,9 @@ scheduledUnits <- c(
   paste(quinidineSulfateUnits, c("tid", "qid", "q4h")),
   # Mycophenolate mofetil twice or three times a day (R/drugs_mycophenolate.R)
   paste(mycophenolateMofetilUnits, c("bid", "tid")),
-  # Coartem twice a day, the label's regimen after the first day
-  # (R/combination-products.R)
-  paste(coartemUnits, "bid")
+  # Coartem twice a day, the label's regimen after the first day, and
+  # Biktarvy once a day (R/combination-products.R)
+  paste(coartemUnits, c("bid", "qd"))
 )
 
 # Units for the inhaled gases (Class "gas" in drugDefaults_global.csv): carrier
@@ -831,7 +831,7 @@ ACUTE_MAX_PLOT_MINUTES <- MINS_PER_WEEK
 # shorter than a week offers to switch the Time units to days, 365 days.
 LONG_TERM_DRUGS <- c("amiodarone", "semaglutide", "semaglutideOral", "dulaglutide",
                      "tirzepatide", "evolocumab", "emicizumab", "tocilizumab",
-                     "vilobelimab")
+                     "basiliximab", "vilobelimab")
 LONG_TERM_PLOT_MINUTES <- 365 * MINS_PER_DAY
 
 # The Max time choices for each time unit: the durations (minutes) and the

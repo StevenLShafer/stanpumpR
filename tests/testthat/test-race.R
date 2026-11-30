@@ -212,12 +212,14 @@ test_that("each field is shown, and its tip names its readers, only while a read
                       "ceftazidime (given as Avycaz), cenobamate, dabigatran, edoxaban, emicizumab, ",
                       "empagliflozin, ertugliflozin, isavuconazole, istradefylline, ",
                       "liraglutideOvergaard, macitentan, olanzapine, opicapone, rocuronium, ",
-                      "safinamide, semaglutide, semaglutideOral, sugammadex, tenofovir and tenofovirAlafenamide; ",
+                      "safinamide, semaglutide, semaglutideOral, sugammadex, tenofovir and ",
+                      "tenofovirAlafenamide (also given as Biktarvy); ",
                       "no other drug is affected."),
                fixed = TRUE)
   expect_match(patientFieldTooltip("ethnicity"),
                paste0("Read by cenobamate, istradefylline, liraglutideOvergaard, semaglutide, ",
-                      "tenofovir and tenofovirAlafenamide; no other drug is affected."),
+                      "tenofovir and tenofovirAlafenamide (also given as Biktarvy); ",
+                      "no other drug is affected."),
                fixed = TRUE)
   table <- helpFieldReadersTableMarkdown()
   expect_match(table,

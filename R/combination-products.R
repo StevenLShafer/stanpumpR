@@ -69,6 +69,16 @@ COMBINATION_PRODUCTS <- list(
     # artemether and 120 mg of lumefantrine."
     components = c(artemether = 20, lumefantrine = 120)
   ),
+  Biktarvy = list(
+    unit = "tablet",
+    # Biktarvy label (NDA 210251, DailyMed 2026-09-14), section 3: "50 mg of
+    # bictegravir (BIC) (equivalent to 52.5 mg of bictegravir sodium), 200 mg
+    # of emtricitabine (FTC), and 25 mg of tenofovir alafenamide (TAF)".  All
+    # three are drawn, with the tenofovir TAF forms (2026-11-30).  The
+    # children's 30/120/15 mg tablet is 0.6 of this one, component for
+    # component.
+    components = c(bictegravir = 50, emtricitabine = 200, tenofovirAlafenamide = 25)
+  ),
   Zerbaxa = list(
     # Zerbaxa label (NDA 206829, DailyMed 2026-05-28), section 2: "ZERBAXA
     # 1.5 gram (g) (ceftolozane 1 g and tazobactam 0.5 g)"; the pediatric
@@ -332,6 +342,27 @@ expandCombinationProducts <- function(DT)
       units <- if (combinationByMass(product)) as.character(rows$Units) else
         combinationComponentUnits(rows$Units, spec$unit)
       part$Units <- if (is.factor(rows$Units)) factor(units) else units
+      # A product's stop (a 0) at the time a standalone row of the same
+      # component restarts the same dosing stream (the same units: Biktarvy
+      # "tablet PO qd" becomes "mg PO qd", and tenofovir alafenamide alone is
+      # entered "mg PO qd") is dropped.  Switching at day 7 writes both, and
+      # the product's 0, sorted after the standalone row, was the last
+      # entered at that time and cancelled the new schedule (Devin on #1068);
+      # the standalone start already ends the product's schedule
+      # (R/scheduled.R).  A standalone row in other units (a one-off oral
+      # dose, a bolus beside an infusion) does not end the product's stream,
+      # so its stop is kept (CodeRabbit on #1068).
+      starts <- keep[!is.na(keep$Drug) & keep$Drug == component &
+                       suppressWarnings(as.numeric(keep$Dose)) > 0, , drop = FALSE]
+      sameStream <- function(t, u) {
+        a <- suppressWarnings(as.numeric(t))
+        b <- suppressWarnings(as.numeric(starts$Time))
+        at <- if (is.na(a)) as.character(starts$Time) == as.character(t) else b %in% a
+        any(at & as.character(starts$Units) == as.character(u))
+      }
+      stopped <- (suppressWarnings(as.numeric(part$Dose)) %in% 0) &
+        as.logical(mapply(sameStream, part$Time, part$Units, USE.NAMES = FALSE))
+      part <- part[!stopped, , drop = FALSE]
       pieces[[length(pieces) + 1L]] <- part
     }
   }

@@ -15,7 +15,8 @@ test_that("each antibiotic's default threshold is free drug at its MIC", {
   expect_setequal(tab$Drug, c("cefazolin", "cefalexin", "ceftriaxone", "clindamycin",
                               "gentamicin", "metronidazole", "tobramycin", "amikacin",
                               "linezolid", "meropenem", "piperacillin", "vancomycin",
-                              "colistin", "cefepime", "ceftolozane", "teicoplanin", "ceftazidime", "imipenem"))
+                              "colistin", "cefepime", "ceftolozane", "teicoplanin", "ceftazidime", "imipenem",
+                              "cefuroxime"))
   for (i in seq_len(nrow(tab))) {
     d <- tab$Drug[i]
     # The CSV ships the table's threshold
@@ -70,7 +71,10 @@ test_that("the antibiotics, amiodarone, zolpidem, temazepam, ketorolac and napro
   expect_setequal(timedOnPlasma,
                   c(antibioticMicTable()$Drug, "vancomycinKidneyTransplant", "amiodarone", "zolpidem", "temazepam",
                     "ketorolac", "naproxen",
-                    "theophylline", "lithiumCarbonate", "tranexamicAcid"))
+                    "theophylline", "lithiumCarbonate", "tranexamicAcid",
+                    # basiliximab's 0.2 mcg/mL, the CD25-saturating level
+                    # (Simulect label, 2026-11-30)
+                    "basiliximab"))
   expect_false(any(c("amiodarone", "zolpidem", "temazepam", "ketorolac", "naproxen") %in%
                      antibioticMicTable()$Drug))
   # Acute intravenous amiodarone (2026-10-08) deliberately has no default

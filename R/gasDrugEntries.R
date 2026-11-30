@@ -300,6 +300,15 @@ GAS_PH_UNITS <- c(plain = "arterial", alpha = "as read at 37 \u00b0C",
 #' @keywords internal
 BLOOD_GAS_SITES <- c(endTidal = "End-tidal CO2", arterial = "Arterial CO2", single = "Blood gas")
 
+#' The carbon dioxide panel's band: 15% below to 25% above 40 mmHg
+#'
+#' 34 to 50 mmHg, wider above than below (Steven L. Shafer, 2026-11-30: "Set
+#' band at - 15%, +25%. 'Co2 is good for you'. Quote me."), where it was the
+#' laboratory's normal range, 35 to 45.  The Visualizer's carbon dioxide
+#' graph draws the same band (tools/viewer/src/trends.js).
+#' @keywords internal
+GAS_CO2_BAND <- c(lower = 0.85, typical = 40, upper = 1.25)
+
 #' The lines of the ventilation panel, as the plot's legend names them
 #'
 #' The ventilatory rate, L/min (Steven L. Shafer, 2026-11-30: "the
@@ -425,7 +434,9 @@ gasBloodGasEntries <- function(sim, xout, phStat = FALSE, carbonDioxideOnly = FA
     }
   }
   out[[s[["carbonDioxide"]]]] <- entry(s[["carbonDioxide"]], endTidal, arterial, "mmHg",
-                                       c(lower = 35, typical = 40, upper = 45))
+                                       c(lower = GAS_CO2_BAND[["lower"]] * GAS_CO2_BAND[["typical"]],
+                                         typical = GAS_CO2_BAND[["typical"]],
+                                         upper = GAS_CO2_BAND[["upper"]] * GAS_CO2_BAND[["typical"]]))
   # how the arterial values are read, for the hover
   how <- if (gasNormothermic(sim)) GAS_PH_UNITS[["plain"]] else
     if (phStat) GAS_PH_UNITS[["phStat"]] else GAS_PH_UNITS[["alpha"]]

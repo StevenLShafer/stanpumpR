@@ -35,6 +35,7 @@ stanpumpR does not simulate protein binding. Each antibiotic's curve shows one f
 | Vancomycin | *S. aureus*, including MRSA | 1 | Total drug | 0.70 | 1.4 |
 | Colistin | Enterobacterales and *Acinetobacter baumannii* | 2 | Total drug | 0.49 | 4.1 |
 | Cefepime | *Pseudomonas aeruginosa* | 8 | Total drug | 0.80 | 10 |
+| Cefuroxime | *S. aureus*, methicillin-susceptible | 4 | Total drug | 0.50 | 8 |
 | Ceftolozane | *Pseudomonas aeruginosa* | 4 | Total drug | 0.80 | 5 |
 | Teicoplanin | *S. aureus*, including MRSA | 2 | Total drug | 0.10 | 20 |
 | Ceftazidime | Enterobacterales and *Pseudomonas aeruginosa* | 8 | Total drug | 0.90 | 8.9 |
