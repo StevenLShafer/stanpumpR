@@ -17,9 +17,10 @@ So the rule is one publisher's format, matched exactly, and this file pins the c
      not a DOI with several trailing numeric groups;
   3. the DOI as printed is always the first reading, and every reading is a prefix of it.
 
-identify() confirms a shortened reading on the TITLE and never on a surname alone.  That rule
-lives there, not here, so this file asserts it is present in both branches rather than leaving it
-to a comment: it is the part a later edit could quietly drop.
+doi_confirmed() carries the other half of the safety -- the title always, the author only for the DOI
+as printed -- and is exercised here over every combination, not asserted as text.  A text assertion
+passes while somebody adds an author-only alternative beside the guard it names, which is why the rule
+was moved into a function of its own.
 """
 import io
 import os
@@ -66,11 +67,32 @@ for printed, want in CASES:                    # property 2, stated as a rule ra
     if len(want) > 1 and not printed.lower().startswith("10.7554/elife."):
         fails.append("only eLife element DOIs may be shortened; %r is not one" % printed)
 
-# The confirmation rule lives in identify(); assert both branches carry it.
-for guard, where in [('hit == dois[0] and has_author(r)', "the reference-list branch"),
-                     ('via == dois[0] and r["surname"] and r["surname"] in top', "the download-queue branch")]:
-    if guard not in SRC:
-        fails.append("%s no longer requires the DOI as printed before accepting an author: %r" % (where, guard))
+# doi_confirmed(): the title always, the author only for the DOI as printed.  Exercised over every
+# combination, not asserted as text -- a text assertion passes while an author-only alternative is
+# added beside the guard it names (CodeRabbit, PR #1063).
+exec(SRC[SRC.index("def doi_confirmed"):SRC.index("def doi_named_ref")], ns)
+confirmed = ns["doi_confirmed"]
+for printed in (True, False):
+    for by_title in (True, False):
+        for by_author in (True, False):
+            want = by_title or (printed and by_author)
+            got = confirmed(printed, by_title, by_author)
+            if got is not want:
+                fails.append("doi_confirmed(printed=%s, title=%s, author=%s) gave %s, wanted %s"
+                             % (printed, by_title, by_author, got, want))
+if confirmed(False, False, True):
+    fails.append("a shortened reading was accepted on the author alone")
+if not confirmed(False, True, False):
+    fails.append("a shortened reading was refused although the title matched")
+if not confirmed(True, False, True):
+    fails.append("the DOI as printed was refused although the first author matched")
+
+# Both branches must go through it, or the rule is stated and not applied.
+for call, where in [('doi_confirmed(hit == dois[0], on_top(r), has_author(r))', "the reference-list branch"),
+                    ('doi_confirmed(via == dois[0], on_top(r), r["surname"] and r["surname"] in top)',
+                     "the download-queue branch")]:
+    if call not in SRC:
+        fails.append("%s no longer calls doi_confirmed(): %r" % (where, call))
 
 if fails:
     print("FAIL (%d)" % len(fails))

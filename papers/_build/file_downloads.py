@@ -327,6 +327,17 @@ def own_doi_readings(doi):
     return [doi, m.group(1)] if m else [doi]
 
 
+def doi_confirmed(printed, by_title, by_author):
+    """Is a page-1 DOI reading confirmed?  The title always; the author only for the DOI AS PRINTED.
+
+    A reading own_doi_readings() shortened is weaker evidence than the string on the page, so it has to
+    carry the title.  Keeping that in one place is deliberate: it was two conditions, and a test could
+    only assert their text, which would pass if somebody added an author-only alternative beside them
+    (CodeRabbit, PR #1063).  Now the rule is a function, and the test exercises every combination.
+    """
+    return bool(by_title) or bool(printed and by_author)
+
+
 def doi_named_ref(name, path):
     """A ref for a PDF hand-named DOI_<doi>.pdf, confirmed three ways.  (ref, problem).
 
@@ -557,13 +568,10 @@ def identify_any(path):
     hit = next((d for d in own if d in by_doi), None)
     if hit:
         r = by_doi[hit]
-        # The DOI as PRINTED keeps the old test, the title or the first author.  A TRUNCATED reading
-        # must carry the title: truncation gives a string that is an ancestor of the one printed, which
-        # is not the same as saying no other work holds it, and has_author() accepts a surname anywhere
-        # on pages 1 and 2, so a shorter string that happens to be another paper's DOI could pass on a
-        # shared surname alone (Devin, PR #1063, 2026-11-29 -- the PR said truncation "cannot reach a
-        # different paper's DOI", which is true of the ancestry and not of the registry).
-        if on_top(r) or (hit == dois[0] and has_author(r)):
+        # doi_confirmed(): the title always, the author only for the DOI as printed.  Since 2026-11-29
+        # the only shortened reading is an eLife element's own article, so this is belt and braces --
+        # kept because the next publisher added to ELIFE_ELEMENT will not be checked by hand.
+        if doi_confirmed(hit == dois[0], on_top(r), has_author(r)):
             return r, "own DOI %s" % hit, None
     # The same for a paper the DOWNLOAD QUEUE asks for but no citation produced: `by_doi` is
     # built from works.json, the works the SOURCE cites, so a wanted paper is not in it and a
@@ -586,7 +594,7 @@ def identify_any(path):
         # page 1: the title where an article prints its title, or the author in that region.
         # ... and, as above, only the DOI as printed may be confirmed by an author: a truncated
         # reading needs the title.
-        if r and (on_top(r) or (via == dois[0] and r["surname"] and r["surname"] in top)):
+        if r and doi_confirmed(via == dois[0], on_top(r), r["surname"] and r["surname"] in top):
             return r, "own DOI %s (wanted by the download queue)" % r["doi"], None
     # 2. the reference's title at the top of page 1 (punctuation and line breaks ignored), with its first author
     hits = [r for r in refs if on_top(r)]
