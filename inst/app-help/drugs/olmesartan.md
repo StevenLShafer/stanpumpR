@@ -32,9 +32,9 @@ with creatinine in micromoles per litre. The [Patient Profile's](help:patient-pr
 
 Hypertensive patients clear olmesartan **21.3% more slowly** than healthy volunteers, and the source fitted that as a covariate. There is no patient-status field in the Patient Profile and there does not need to be one: a patient receiving an angiotensin receptor blocker is a hypertensive patient. So the term is applied as hypertensive, which is also what makes the clearance here match the paper's own headline typical values of 6.66 L/h in a man and 5.76 L/h in a woman.
 
-### Race is not applied, and that is the paper's own finding
+### Race is not applied: it is a study artifact
 
-The source also fitted a race term, Japanese against Western, and it is **not applied here**: there is no race field in this library and none will be invented. The cost is bounded and very small. The term was not statistically significant, its coefficient had a 131% coefficient of variation and a bootstrap confidence interval straddling zero, and the difference it describes is 3.0%, Japanese clearance being the lower.
+The source also fitted a race term, Japanese against Western, and it is **not applied here**. The Patient Profile now has a Race field, but olmesartan does not read it, because the race term is a study artifact rather than a property of a patient (Steven L. Shafer's decision of 2026-11-30: where a source's race term is a study artifact, race is excluded, and the documentation says so). The term was not statistically significant, its coefficient had a 131% coefficient of variation and a bootstrap confidence interval straddling zero, and the difference it describes is 3.0%, Japanese clearance being the lower.
 
 It is worth being clear about why the authors kept a non-significant term in their final model: the paper's declared purpose was to look for a race effect in olmesartan's disposition, and the answer was that there is none. **That absence is the finding**, not the coefficient, and leaving the coefficient out preserves it.
 

@@ -79,15 +79,18 @@
 # 21.3% lower in hypertensive patients, so taking the healthy reference
 # would draw every curve 21% too low.
 #
-# RACE IS NOT APPLIED, AND IT IS THE SMALLEST TERM IN THE MODEL
-# ============================================================
-# race = 0 (Westerner), the source's reference.  There is no race field in the
-# Patient Profile and this library will not invent one.  The cost is bounded
-# and tiny: the term was NOT statistically significant (p > 0.05, %CV 131, a
-# bootstrap interval spanning zero), and Japanese participants cleared
-# olmesartan 3.0% more slowly (exp(-0.030) = 0.970).  The authors kept it only because the paper's purpose
-# was to look for a race effect and report that there is none -- which is the
-# finding, not the coefficient.
+# RACE IS NOT APPLIED: IT IS A STUDY ARTIFACT (Steven L. Shafer, 2026-11-30)
+# =========================================================================
+# race = 0 (Westerner), the source's reference.  It is NOT read from the Patient
+# Profile's Race field, even though the field now exists, because the race term
+# is a study artifact rather than a property of a patient: it was NOT
+# statistically significant (p > 0.05, %CV 131, a bootstrap interval spanning
+# zero), it is the smallest term in the model, and Japanese participants cleared
+# olmesartan only 3.0% more slowly (exp(-0.030) = 0.970).  The authors kept it
+# only because the paper's purpose was to look for a race effect and report that
+# there is none -- which is the finding, not the coefficient.  Shafer's rule of
+# 2026-11-30: where a source's race term is a study artifact, race is excluded,
+# and the documentation says so.
 #
 # THE AGE TERM IS A NEGATIVE POWER, SO IT IS FLOORED
 # ==================================================

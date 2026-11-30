@@ -522,7 +522,8 @@ parameters <- rbind(
   par("empagliflozin", "age on CL/F, Vc/F, Vp/F, ka", "-0.241, 0.795, 0.135, 0.108", "powers of age/50, age held at 18 and above", E, "Baron 2016", baron, "Table S1"),
   par("empagliflozin", "BMI on CL/F, Vc/F, Vp/F", "0.320, 1.04, 0.672", "powers of BMI/25 (Vc/F printed BMI/20 in the table; the equation's /25 followed), BMI held to 20.8-42.4", E, "Baron 2016", baron, "Table S1 and its equations"),
   par("empagliflozin", "female on CL/F, Vc/F, Vp/F, ka", "0.886, 1.25, 0.831, 1.17", "factors", E, "Baron 2016", baron, "Table S1"),
-  par("empagliflozin", "smoking, race, total protein, ALT, AST, AP, LDH", "at reference", "-", AS, "no Patient Profile field", baron, "Table S1"),
+  par("empagliflozin", "Asian on CL/F, Vc/F, Vp/F, ka", "0.880, 1.27, 0.959, 1.23", "factors; applied (Race field)", E, "Baron 2016", baron, "Table S1 (theta7, 17, 22, 25)"),
+  par("empagliflozin", "smoking, total protein, ALT, AST, AP, LDH", "at reference", "-", AS, "no Patient Profile field", baron, "Table S1"),
   par("empagliflozin", "size scaling", "the model's BMI terms (BMI from the pharmacokinetic weight with the switch on)", "-", ST, "Baron 2016", baron, "Table S1"),
 
   par("ertugliflozin", "CL/F", "11.9", "L/h at 85 kg (x (WT/85)^0.75)", E, "Fediuk 2021, data set 1", fediuk, "Table 2"),
