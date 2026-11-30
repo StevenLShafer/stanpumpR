@@ -49,4 +49,4 @@ There is no therapeutic range for plasma doravirine. Vaddady found the response 
 
 ### Pregnancy
 
-No clearance has been measured in late pregnancy. A single-dose study gave doravirine to five women in the second and third trimesters and after delivery (Poliseno 2026), but its results are not yet available here, and a PBPK study (Bukkems 2022) is a prediction. Whether pregnancy changes doravirine's pharmacokinetics is unknown, and nothing is changed when **Pregnant** is ticked.
+No study read here establishes a change in clearance in late pregnancy. A single-dose study gave doravirine to five women in the second and third trimesters and after delivery (Poliseno 2026), but its results have not yet been read, and a PBPK study (Bukkems 2022) is a prediction. Whether pregnancy changes doravirine's pharmacokinetics is unknown, and nothing is changed when **Pregnant** is ticked.

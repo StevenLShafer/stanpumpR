@@ -74,8 +74,8 @@
 #     16.2 mg.h/L, Cmax 2290 nM = 0.975 mg/L, C24 932 nM = 0.397 mg/L (MW
 #     425.75).
 #
-# PREGNANCY.  Unknown, and not changed.  No third-trimester clearance has
-# been published: Poliseno 2026 (J Infect Dis, PMID 42800047; its abstract
+# PREGNANCY.  Unknown, and not changed.  Nothing read here establishes a
+# third-trimester change: Poliseno 2026 (J Infect Dis, PMID 42800047; its abstract
 # prints no results) gave single doses to 5 evaluable women in the second
 # and third trimesters and postpartum, and Bukkems 2022 is a PBPK prediction.
 #
