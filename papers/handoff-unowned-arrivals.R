@@ -300,12 +300,20 @@ if (length(absent)) {
       paste("the ARTICLE is not in the archive (a supplement may be);",
             "hand it back to Paper management rather than starting it")
     else
-      "excluded here because a live session owns that area"
+      paste("excluded because that area was owned on 2026-11-28; if that",
+            "session has ended the row is yours -- ask before dropping it")
     cat(sprintf("  PMID %-9s %s\n", p, why))
   }
 }
+# NOT "nothing outstanding": three areas are excluded by a list of names, so an
+# empty result may be an empty register or a stale exclusion, and the script
+# cannot tell which (CodeRabbit, PR #1065).  It said the list was clear and told
+# the reader to report that, while the greeting printed below asked whether the
+# exclusions were stale -- one run, two answers.
 if (!nrow(work))
-  cat("\nNothing outstanding. Tell Paper management [4778e7] the list is clear.\n")
+  cat(paste("\nNo rows left after the filter.  That is not the same as nothing",
+            "outstanding:\nthree areas are excluded by name, so ask before you",
+            "conclude the list is clear.\n"))
 
 # The greeting, filled in from the list above rather than written into the
 # prose, where it would name a row that may since have been finished
