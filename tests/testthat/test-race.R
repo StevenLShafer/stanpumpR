@@ -72,7 +72,8 @@ test_that("the 2026-11-29 batch applies each source factor and leaves Not entere
   pk <- function(drug, ...) getDrugPK(drug, 70, 170, 50, "male", ...)$PK$default
   # Not entered draws the pre-field reference for every batch drug
   for (drug in c("emicizumab", "olanzapine", "safinamide", "liraglutideOvergaard",
-                 "semaglutide", "semaglutideOral", "opicapone", "macitentan", "ceftazidime")) {
+                 "semaglutide", "semaglutideOral", "opicapone", "macitentan", "ceftazidime",
+                 "cenobamate")) {
     base <- pk(drug)
     expect_identical(pk(drug, race = "white"), base, info = drug)        # White is the reference
   }
@@ -115,6 +116,17 @@ test_that("the 2026-11-29 batch applies each source factor and leaves Not entere
   aRef <- pk("aprocitentan")
   expect_equal(pk("aprocitentan", race = "asianChinese")$cl1, aRef$cl1 * (1 - 0.158))
   expect_equal(pk("aprocitentan", race = "asianChinese")$v1, aRef$v1 * (1 - 0.163))
+
+  # cenobamate: African American (Black) on CL/F and V1/F; Hispanic on V1/F; independent
+  cnRef <- pk("cenobamate")
+  expect_equal(pk("cenobamate", race = "black")$cl1, cnRef$cl1 * (1 - 0.147))
+  expect_equal(pk("cenobamate", race = "black")$v1,  cnRef$v1  * (1 - 0.0935))
+  expect_equal(pk("cenobamate", ethnicity = "hispanic")$v1, cnRef$v1 * (1 - 0.133))
+  expect_equal(pk("cenobamate", ethnicity = "hispanic")$cl1, cnRef$cl1)   # Hispanic is on V1/F, not CL/F
+  expect_equal(pk("cenobamate", race = "black", ethnicity = "hispanic")$v1,
+               cnRef$v1 * (1 - 0.0935) * (1 - 0.133))
+  expect_identical(pk("cenobamate", race = "asianChinese")$cl1, cnRef$cl1)   # non-Black: reference
+  expect_identical(pk("cenobamate", race = "white")$v1, cnRef$v1)
 
   # The plotted aprocitentan is formed in macitentan's engine, so race must reach
   # the metabolite block (macitentan passes it to aprocitentan()): dropping it
@@ -163,8 +175,8 @@ test_that("each field is shown, and its tip names its readers, only while a read
   # already does for the Infection field.
   expect_identical(patientFieldReaders("race"),
                    c("apixaban", "apixabanVTE", "aprocitentan", "ceftazidime",
-                     "dabigatran", "edoxaban", "emicizumab", "empagliflozin",
-                     "ertugliflozin", "isavuconazole", "istradefylline",
+                     "cenobamate", "dabigatran", "edoxaban", "emicizumab",
+                     "empagliflozin", "ertugliflozin", "isavuconazole", "istradefylline",
                      "liraglutideOvergaard", "macitentan", "olanzapine", "opicapone",
                      "rocuronium", "safinamide", "semaglutide", "semaglutideOral",
                      "sugammadex", "tenofovir", "tenofovirAlafenamide"))
@@ -181,21 +193,23 @@ test_that("each field is shown, and its tip names its readers, only while a read
   expect_true(relevantFields(c("propofol", "safinamide"))[["race"]])
   expect_true(relevantFields(c("propofol", "macitentan"))[["race"]])
   expect_true(relevantFields(c("propofol", "semaglutideOral"))[["race"]])
+  expect_true(relevantFields(c("propofol", "cenobamate"))[["race"]])
   expect_false(relevantFields(c("propofol", "fentanyl"))[["race"]])
-  # istradefylline, liraglutideOvergaard and semaglutide read the ethnicity field, and race too
-  # tenofovir alafenamide names both so that the fields show for the
-  # tenofovir it forms, which reads them (Thoueille 2023)
+  # cenobamate, istradefylline, liraglutideOvergaard and semaglutide read the
+  # ethnicity field, and race too; tenofovir alafenamide names both so that the
+  # fields show for the tenofovir it forms, which reads them (Thoueille 2023)
   expect_identical(patientFieldReaders("ethnicity"),
-                   c("istradefylline", "liraglutideOvergaard", "semaglutide",
+                   c("cenobamate", "istradefylline", "liraglutideOvergaard", "semaglutide",
                      "tenofovir", "tenofovirAlafenamide"))
   expect_true(relevantFields(c("propofol", "istradefylline"))[["ethnicity"]])
   expect_true(relevantFields(c("propofol", "istradefylline"))[["race"]])
   expect_true(relevantFields(c("propofol", "liraglutideOvergaard"))[["ethnicity"]])
   expect_true(relevantFields(c("propofol", "semaglutide"))[["ethnicity"]])
+  expect_true(relevantFields(c("propofol", "cenobamate"))[["ethnicity"]])
   expect_false(relevantFields("isavuconazole")[["ethnicity"]])
   expect_match(patientFieldTooltip("race"),
                paste0("Read by apixaban, apixabanVTE, aprocitentan, ",
-                      "ceftazidime (given as Avycaz), dabigatran, edoxaban, emicizumab, ",
+                      "ceftazidime (given as Avycaz), cenobamate, dabigatran, edoxaban, emicizumab, ",
                       "empagliflozin, ertugliflozin, isavuconazole, istradefylline, ",
                       "liraglutideOvergaard, macitentan, olanzapine, opicapone, rocuronium, ",
                       "safinamide, semaglutide, semaglutideOral, sugammadex, tenofovir and ",
@@ -203,16 +217,17 @@ test_that("each field is shown, and its tip names its readers, only while a read
                       "no other drug is affected."),
                fixed = TRUE)
   expect_match(patientFieldTooltip("ethnicity"),
-               paste0("Read by istradefylline, liraglutideOvergaard, semaglutide, ",
+               paste0("Read by cenobamate, istradefylline, liraglutideOvergaard, semaglutide, ",
                       "tenofovir and tenofovirAlafenamide (also given as Biktarvy); ",
                       "no other drug is affected."),
                fixed = TRUE)
   table <- helpFieldReadersTableMarkdown()
   expect_match(table,
-               paste0("| Race | 22 | [apixaban](help:drugs/apixaban), ",
+               paste0("| Race | 23 | [apixaban](help:drugs/apixaban), ",
                       "[apixabanVTE](help:drugs/apixabanVTE), ",
                       "[aprocitentan](help:drugs/aprocitentan), ",
-                      "[ceftazidime](help:drugs/ceftazidime), [dabigatran](help:drugs/dabigatran), ",
+                      "[ceftazidime](help:drugs/ceftazidime), [cenobamate](help:drugs/cenobamate), ",
+                      "[dabigatran](help:drugs/dabigatran), ",
                       "[edoxaban](help:drugs/edoxaban), [emicizumab](help:drugs/emicizumab), ",
                       "[empagliflozin](help:drugs/empagliflozin), ",
                       "[ertugliflozin](help:drugs/ertugliflozin), ",
@@ -229,7 +244,8 @@ test_that("each field is shown, and its tip names its readers, only while a read
                       "[tenofovirAlafenamide](help:drugs/tenofovirAlafenamide) |"),
                fixed = TRUE)
   expect_match(table,
-               paste0("| Hispanic or Latino | 5 | ",
+               paste0("| Hispanic or Latino | 6 | ",
+                      "[cenobamate](help:drugs/cenobamate), ",
                       "[istradefylline](help:drugs/istradefylline), ",
                       "[liraglutideOvergaard](help:drugs/liraglutideOvergaard), ",
                       "[semaglutide](help:drugs/semaglutide), ",
