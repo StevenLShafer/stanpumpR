@@ -495,8 +495,8 @@ ventilation. For a 70 kg patient with the ventilation set to 6 L/min at 1:2:
 
 (The carbon dioxide is the settled value, the production, 0.8 of the oxygen
 consumed, over the alveolar ventilation. The engine reaches it over an hour
-or two, as the body's stores of carbon dioxide adjust. stanpumpR does not
-plot carbon dioxide yet.) So turning the fresh gas up hyperventilates the
+or two, as the body's stores of carbon dioxide adjust; the carbon dioxide
+panel draws it.) So turning the fresh gas up hyperventilates the
 patient, a little at ordinary flows and considerably at high ones, and the
 inhaled anesthetics wash in and out faster with it. With 2 per cent
 sevoflurane in 2 L/min of oxygen and the ventilation set to 5.7 L/min, the
