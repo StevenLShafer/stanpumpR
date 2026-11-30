@@ -473,7 +473,7 @@ test_that("exactly the plasma-only drugs have no effect site", {
     "dolutegravir",
     # tecovirimat (Leeds 2013), maraviroc (Chan 2008), quinine and its
     # candidates (Kloprogge 2014, Le Jouan 2005), 2026-11-28: plasma only
-    "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan", "primaquine", "emtricitabine", "tenofovirAlafenamide", "tenofovir",
+    "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan", "primaquine", "emtricitabine", "tenofovirAlafenamide", "tenofovir", "bictegravir",
     # hydroxychloroquine (Carmichael 2003, 2026-11-28): whole blood, plasma only
     "hydroxychloroquine",
     # tamsulosin (Tsuda 2010, 2026-11-19): plasma only
@@ -484,6 +484,8 @@ test_that("exactly the plasma-only drugs have no effect site", {
     "evolocumab",
     # tocilizumab (Moes 2022, 2026-11-28): plasma only, Michaelis-Menten engine
     "tocilizumab",
+    # basiliximab and its three age-group candidates (Simulect label, 2026-11-30)
+    "basiliximab", "basiliximabAdults", "basiliximabChildren", "basiliximabAdolescents",
     # vilobelimab (FDA EUA review, 2026-11-30): plasma only, saturable
     "vilobelimab",
     # mirabegron (FDA review of NDA 202611, 2026-11-19): plasma only

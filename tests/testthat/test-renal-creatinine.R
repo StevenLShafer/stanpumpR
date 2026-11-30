@@ -276,6 +276,11 @@ test_that("a raised creatinine lowers the metabolite's clearance where the paren
     normal <- getDrugPK(met, 70, 170, 50, "male")
     raised <- getDrugPK(met, 70, 170, 50, "male", creatinine = 3)
     expect_lt(raised$PK$default$cl1, normal$PK$default$cl1, label = drug)
+    # and getDrugPK() hands the parent's creatinine on to the metabolite it
+    # forms (CodeRabbit on #1067): the formed metabolite's coefficients move
+    formed <- function(...) getDrugPK(drug, 70, 170, 50, "male", ...)$PK$default$metabolite$coefs
+    expect_false(isTRUE(all.equal(formed(creatinine = 3), formed())), label = drug)
+    expect_equal(formed(creatinine = assumedCreatinine(50, "male")), formed(), label = drug)
   }
 })
 
