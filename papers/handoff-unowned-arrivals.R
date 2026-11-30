@@ -5,12 +5,21 @@
 # this on.  Run it: it prints your work list from papers/pending-work.csv rather
 # than repeating it, so it cannot go stale the way a copied list would.
 #
+# Run it from the repository root.  In PowerShell, which is what the desktop
+# app's Run button types into:
+#
+#   & "C:/Program Files (x86)/R/R-4.6.1/bin/Rscript.exe" papers/handoff-unowned-arrivals.R
+#
+# and in Git Bash, where the ampersand is not wanted:
+#
 #   "C:/Program Files (x86)/R/R-4.6.1/bin/Rscript.exe" papers/handoff-unowned-arrivals.R
 #
-# from the repository root.  The full path is not fussiness: Rscript is not on
-# PATH on Grey, which item 2 under WHAT WILL WASTE YOUR TIME says, and this line
-# said plain "Rscript" until Devin noticed the file contradicting itself
-# (PR #1065).
+# Two things went wrong with this one line, both caught in review (PR #1065).
+# It said plain "Rscript", which is not on PATH on Grey -- item 2 under WHAT
+# WILL WASTE YOUR TIME says so, so the file contradicted itself (Devin).  Then
+# the full path alone is a parse error in PowerShell, which reads a quoted
+# string as a string and not as a command: it needs the call operator
+# (CodeRabbit).  Both were checked by running them.
 #
 # -----------------------------------------------------------------------------
 # WHAT THIS IS
