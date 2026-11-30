@@ -83,6 +83,9 @@ BICTEGRAVIR_AGE_REF <- 51
 # Powis 2025, third trimester against postpartum (paired)
 BICTEGRAVIR_PREGNANCY_CL <- 2.07
 BICTEGRAVIR_PREGNANCY_V  <- 1.30
+BICTEGRAVIR_PREGNANCY_SOURCE <- paste0(
+  "Powis KM, Pinilla M, McMorrow F, et al. J Acquir Immune Defic Syndr ",
+  "2025;98:300-307. https://doi.org/10.1097/QAI.0000000000003571")
 # Ekobena's cohort (Table 1)
 BICTEGRAVIR_COHORT <- list(weight = 74, height = 173, age = 51, men = 396, women = 176)
 
@@ -134,7 +137,8 @@ bictegravir <- function(weight, height, age, sex, adjustToFFM = TRUE,
     "https://doi.org/10.1093/jac/dkaf297")
   if (isTRUE(pregnant))
     reference <- paste0(reference, "; ", pregnancyReference(
-      "CL x 2.07 and V x 1.30, Powis 2025's third trimester against postpartum (PMID 39813286)"))
+      "CL x 2.07 and V x 1.30, the third trimester against postpartum",
+      BICTEGRAVIR_PREGNANCY_SOURCE))
 
   list(
     PK = PK,

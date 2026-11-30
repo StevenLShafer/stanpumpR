@@ -34,6 +34,8 @@ test_that("pregnancy: Powis 2025's paired third-trimester ratios", {
   on  <- bictegravir(70, 165, 30, "female", pregnant = TRUE)$PK$default
   expect_equal(on$cl1 / off$cl1, 2.07)
   expect_equal(on$v1 / off$v1, 1.30)
+  expect_match(bictegravir(70, 165, 30, "female", pregnant = TRUE)$reference,
+               "J Acquir Immune Defic Syndr 2025", fixed = TRUE)
 })
 
 test_that("the label's checks, as the header states them", {
