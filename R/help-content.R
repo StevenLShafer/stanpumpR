@@ -386,18 +386,122 @@ helpNotFoundUI <- function(id) {
 
 # --- Search ------------------------------------------------------------------
 
+# The search has two indexes (Steven L. Shafer, 2026-11-29: "Can we at least
+# pre-index the help search for drug names, so if the search term is a drug
+# name it pops right up?", and "We should probably add key words from section
+# headers as well").
+#
+#   The quick index (helpQuickIndex()): every page's title, its name (a
+#   drug's name as the code spells it, "nitrousOxide"), and the ## and ###
+#   headings of what was written for it, read from its Markdown without
+#   rendering it.  It takes well under a second.
+#
+#   The full index (helpSearchIndex()): the quick index plus every page's
+#   text (helpPageSearchText()), about 20 s on a laptop and 35 s on
+#   shinyapps.io, mostly the scenario pages and the drug models run for their
+#   citations.
+#
+# On shinyapps.io the full index is built by the deploy workflows, once per
+# commit, and shipped beside config.yml (Shafer, 2026-11-29: "Can re-indexing
+# be added to the [deployment] pipeline, so it never has to be done by
+# shinyapps when the file is opened?"): run_app() reads it as the worker
+# starts (helpSearchIndexShipped()), in a fraction of a second.  Without that
+# file (a local run, the Windows binary, a deploy whose index step failed) the
+# app answers from the quick index at once, and builds the full one in slices
+# between the server's other work (helpSearchIndexBuild()), so the worker
+# stays responsive; the results then follow from the full text.  Both
+# indexes are kept for the R process in .sprglobals, so one session's search
+# builds them for every session on the worker.
+
+#' The ## and ### headings written for a page, with the anchors they get
+#'
+#' Read from the page's Markdown (a drug page's narrative), never rendered.
+#' The anchor is the id helpHeadingIds() gives the heading when the page is
+#' shown, so a result can open the page at that section; it is computed from
+#' the written headings alone, which is exact unless a heading built by the
+#' code (a drug page's "Pregnancy") comes earlier on the page with the same
+#' words, in which case the result opens at that one ("every page renders" in
+#' test-help-content.R holds the two to each other).
+#' @param md the page's Markdown, by default read from its file
+#' @returns data.frame(text, anchor, low), one row per heading
+#' @noRd
+helpPageHeadings <- function(id, md = helpReadMarkdown(id)) {
+  none <- data.frame(text = character(0), anchor = character(0), low = character(0),
+                     stringsAsFactors = FALSE)
+  if (startsWith(id, "scenarios/") || id == "drugs/index") return(none)
+  if (!nzchar(md)) return(none)
+  lines <- strsplit(md, "\n", fixed = TRUE)[[1]]
+  # Not a line inside a fenced code block
+  fence <- cumsum(grepl("^\\s*(```|~~~)", lines)) %% 2 == 1
+  heading <- grepl("^#{2,3}\\s+\\S", lines) & !fence
+  if (!any(heading)) return(none)
+  raw <- sub("\\s+#+\\s*$", "", sub("^#{2,3}\\s+", "", lines[heading]))
+  # [words](target) reads as its words; emphasis, code and tags as their text
+  raw <- gsub("!?\\[([^]]*)\\]\\([^)]*\\)", "\\1", raw)
+  text <- helpPlainText(gsub("[*`]", "", raw))
+  text <- gsub("(^|\\s)_+|_+(\\s|$)", "\\1\\2", text)
+  # helpSlug(), for the whole page at once, and numbered as helpHeadingIds()
+  # numbers a repeated heading
+  slug <- gsub("^-+|-+$", "", gsub("[^a-z0-9]+", "-", tolower(text)))
+  slug[!nzchar(slug)] <- "section"
+  anchor <- slug
+  for (k in seq_along(slug)[-1]) {
+    n <- 1
+    while (anchor[k] %in% anchor[seq_len(k - 1)]) {
+      n <- n + 1
+      anchor[k] <- paste0(slug[k], "-", n)
+    }
+  }
+  data.frame(text = text, anchor = anchor, low = tolower(text), stringsAsFactors = FALSE)
+}
+
+#' The quick index: titles, names and headings, without any page's text
+#'
+#' @returns the page registry with `name` (the last part of the page id, which
+#'   for a drug is its name as the code spells it) and `headings` (a list of
+#'   helpPageHeadings() tables)
+#' @noRd
+helpQuickIndex <- function(drugDefaults = getDrugDefaultsGlobal()) {
+  registry <- helpPageRegistry(drugDefaults)
+  registry$name <- basename(registry$id)
+  # The folder is found once: system.file() for each of 567 pages took most
+  # of two seconds
+  dir <- helpContentDir()
+  registry$headings <- I(lapply(registry$id, function(id) {
+    path <- file.path(dir, paste0(id, ".md"))
+    md <- if (file.exists(path)) paste(readLines(path, encoding = "UTF-8", warn = FALSE), collapse = "\n") else ""
+    helpPageHeadings(id, md)
+  }))
+  registry
+}
+
+helpQuickIndexCached <- function() {
+  if (is.null(.sprglobals$helpQuickIndex)) {
+    .sprglobals$helpQuickIndex <- helpQuickIndex()
+  }
+  .sprglobals$helpQuickIndex
+}
+
+#' The quick index with every page's text, lower-cased once for matching
+#' @noRd
+helpIndexWithText <- function(index, text) {
+  index$text <- text
+  index$low <- tolower(text)
+  index
+}
+
 #' Plain text of every page, for searching
 #'
-#' Built once per R session and kept in .sprglobals, since rendering every
-#' drug page means running every drug model at six reference patients.
+#' Built once per R process and kept in .sprglobals (helpSearchIndexCached(),
+#' or in slices by helpSearchIndexBuild()).
 #' @noRd
 helpSearchIndex <- function(drugDefaults = getDrugDefaultsGlobal()) {
-  registry <- helpPageRegistry(drugDefaults)
+  index <- helpQuickIndex(drugDefaults)
   scenarios <- helpScenarios()
-  registry$text <- vapply(registry$id, helpPageSearchText, character(1),
-                          drugDefaults = drugDefaults, scenarios = scenarios,
-                          USE.NAMES = FALSE)
-  registry
+  text <- vapply(index$id, helpPageSearchText, character(1),
+                 drugDefaults = drugDefaults, scenarios = scenarios,
+                 USE.NAMES = FALSE)
+  helpIndexWithText(index, text)
 }
 
 #' The text of one page, as the search sees it
@@ -458,33 +562,199 @@ helpEscapeRegex <- function(x) {
   gsub("([][{}()+*^$|\\\\?.])", "\\\\\\1", x)
 }
 
+#' Whether the full index has been built in this R process
+#' @noRd
+helpSearchIndexBuilt <- function() {
+  !is.null(.sprglobals$helpSearchIndex)
+}
+
+#' Write the full index to a file, for the deploy workflows
+#'
+#' Run by shiny-deploy-production.yaml and shiny-pr-2-deploy.yaml with the
+#' package installed at the commit being deployed, which `commit` names; the
+#' file is sent to shinyapps.io beside config.yml, and the app reads it only
+#' for that commit (helpSearchIndexShipped()).  The lower-cased copy of the
+#' text is made again when the file is read, which keeps the file half the
+#' size.
+#' @param path where to write it
+#' @param commit the commit the index was built from
+#' @returns `path`, invisibly
+#' @noRd
+helpSearchIndexWrite <- function(path = HELP_SEARCH_INDEX_FILE, commit) {
+  if (!is.character(commit) || length(commit) != 1 || is.na(commit) || !nzchar(commit)) {
+    stop("helpSearchIndexWrite() needs the commit the index is built from")
+  }
+  index <- helpSearchIndex()
+  index$low <- NULL
+  saveRDS(list(format = HELP_SEARCH_INDEX_FORMAT, commit = commit,
+               version = as.character(utils::packageVersion("stanpumpR")),
+               index = index),
+          path, compress = "xz")
+  invisible(path)
+}
+
+#' Read the full index the deploy shipped, if it is this build's
+#'
+#' Used only when it was built from the commit being served
+#' (stanpumpRBuild(), from config.yml), in this layout, for the pages the
+#' registry lists; anything else is set aside, said on the server's log, and
+#' the search builds its own (helpSearchIndexBuild()).
+#' @param path the file, by default the one beside config.yml that run_app()
+#'   recorded; NULL or a missing file reads nothing
+#' @param commit the commit being served
+#' @returns TRUE if the index was read into .sprglobals
+#' @noRd
+helpSearchIndexShipped <- function(path = .sprglobals$helpSearchIndexFile,
+                                   commit = stanpumpRBuild()$commit) {
+  if (is.null(path) || !file.exists(path)) return(FALSE)
+  refuse <- function(why) {
+    message("Help search: the shipped index ", path, " was not used: ", why)
+    FALSE
+  }
+  shipped <- tryCatch(readRDS(path), error = function(e) NULL)
+  if (!is.list(shipped)) return(refuse("it could not be read"))
+  if (!identical(shipped$format, HELP_SEARCH_INDEX_FORMAT)) return(refuse("its layout is another version's"))
+  if (is.na(commit) || !identical(shipped$commit, commit)) {
+    return(refuse(paste0("it was built from commit ", substr(as.character(shipped$commit)[1], 1, 7),
+                         ", not ", substr(commit, 1, 7))))
+  }
+  index <- shipped$index
+  if (!is.data.frame(index) || !is.character(index$text) || is.null(index$headings) ||
+      !identical(index$id, helpPageRegistry()$id)) {
+    return(refuse("its pages are not this build's"))
+  }
+  .sprglobals$helpSearchIndex <- helpIndexWithText(index, index$text)
+  TRUE
+}
+
+#' Build the full index in slices, between the server's other work
+#'
+#' Each slice indexes pages for about `slice` seconds and schedules the next
+#' with later::later(), `gap` seconds on, so Shiny serves every session on the
+#' worker between slices instead of holding them all for the whole build.  A
+#' second call while a build runs joins it rather than starting another.  A
+#' page whose text cannot be read is indexed as empty, and said on the
+#' server's log, so that one page cannot stop the search.
+#'
+#' @param onDone NULL, or a function called once the build ends (at once if
+#'   the index is already built), with TRUE if the index was built and FALSE
+#'   if the build failed
+#' @returns TRUE if the index was already built, invisibly
+#' @noRd
+helpSearchIndexBuild <- function(onDone = NULL, slice = HELP_SEARCH_SLICE_SECONDS,
+                                 gap = HELP_SEARCH_SLICE_GAP_SECONDS) {
+  g <- .sprglobals
+  if (helpSearchIndexBuilt()) {
+    if (is.function(onDone)) onDone(TRUE)
+    return(invisible(TRUE))
+  }
+  if (is.function(onDone)) g$helpSearchIndexWaiting <- c(g$helpSearchIndexWaiting, list(onDone))
+  if (isTRUE(g$helpSearchIndexBuilding)) return(invisible(FALSE))
+  g$helpSearchIndexBuilding <- TRUE
+
+  index <- NULL
+  text <- character(0)
+  drugDefaults <- NULL
+  scenarios <- NULL
+  i <- 1L
+  finish <- function(built) {
+    if (!is.null(built)) g$helpSearchIndex <- built
+    g$helpSearchIndexBuilding <- FALSE
+    waiting <- g$helpSearchIndexWaiting
+    g$helpSearchIndexWaiting <- NULL
+    for (f in waiting) tryCatch(f(!is.null(built)), error = function(e) NULL)
+    invisible()
+  }
+  step <- function() {
+    started <- proc.time()[["elapsed"]]
+    more <- tryCatch({
+      if (is.null(index)) {
+        index <<- helpQuickIndexCached()
+        text <<- character(nrow(index))
+        drugDefaults <<- getDrugDefaultsGlobal()
+        scenarios <<- helpScenarios()
+      }
+      while (i <= nrow(index)) {
+        id <- index$id[i]
+        text[i] <<- tryCatch(
+          helpPageSearchText(id, drugDefaults, scenarios),
+          error = function(e) {
+            message("Help search: page ", id, " was indexed without its text: ",
+                    conditionMessage(e))
+            ""
+          })
+        i <<- i + 1L
+        if (proc.time()[["elapsed"]] - started >= slice) break
+      }
+      i <= nrow(index)
+    }, error = function(e) {
+      # Something outside one page's text: give up, and let the next search
+      # try again
+      message("Help search: the full index could not be built: ", conditionMessage(e))
+      NA
+    })
+    if (is.na(more)) return(finish(NULL))
+    if (more) return(invisible(later::later(step, gap)))
+    finish(helpIndexWithText(index, text))
+  }
+  later::later(step, gap)
+  invisible(FALSE)
+}
+
 #' Search the help
 #'
-#' A plain, case-insensitive text search.  Pages whose title matches rank
-#' first, then pages by number of occurrences.
+#' A plain, case-insensitive text search.  A page whose title or name is the
+#' term ranks first, then pages whose title holds it, then pages with a
+#' heading that holds it, and then pages by the number of times it occurs in
+#' their text.  With the quick index (no text), only titles, names and
+#' headings are searched.
 #'
 #' @param term what to look for; fewer than two characters finds nothing
-#' @param index the search index, by default the cached one
+#' @param index the search index, by default the cached full one
 #' @param maxHits at most this many pages
-#' @returns a data frame with id, title, sectionTitle, hits and snippet
+#' @returns a data frame with id, title, sectionTitle, hits, snippet and
+#'   anchor (the id of the heading that matched, else NA)
 #' @noRd
 helpSearch <- function(term, index = helpSearchIndexCached(), maxHits = 25) {
   empty <- data.frame(id = character(0), title = character(0),
                       sectionTitle = character(0), hits = integer(0),
-                      snippet = character(0), stringsAsFactors = FALSE)
+                      snippet = character(0), anchor = character(0),
+                      stringsAsFactors = FALSE)
   term <- trimws(as.character(term)[1])
   if (is.na(term) || nchar(term) < 2) return(empty)
-  pattern <- helpEscapeRegex(term)
+  # Matched as a fixed string on text lower-cased once in the index: a
+  # case-insensitive regular expression took 0.25 s over the 2.6 million
+  # characters of the full index, this 0.01 s
+  needle <- tolower(term)
 
-  positions <- gregexpr(pattern, index$text, ignore.case = TRUE)
-  count <- vapply(positions, function(p) if (p[1] == -1) 0L else length(p), integer(1))
-  inTitle <- grepl(pattern, index$title, ignore.case = TRUE)
-  exact <- tolower(index$title) == tolower(term) |
-    tolower(basename(index$id)) == tolower(term)
-  keep <- which(count > 0 | inTitle)
+  fullText <- !is.null(index$low)
+  count <- integer(nrow(index))
+  if (fullText) {
+    positions <- gregexpr(needle, index$low, fixed = TRUE)
+    count <- vapply(positions, function(p) if (p[1] == -1) 0L else length(p), integer(1))
+  }
+  name <- if (is.null(index$name)) basename(index$id) else index$name
+  titleLow <- tolower(index$title)
+  inTitle <- grepl(needle, titleLow, fixed = TRUE) | grepl(needle, tolower(name), fixed = TRUE)
+  exact <- titleLow == needle | tolower(name) == needle
+  heading <- if (is.null(index$headings)) integer(nrow(index)) else
+    vapply(index$headings, function(h) {
+      w <- which(grepl(needle, h$low, fixed = TRUE))
+      if (length(w) == 0) 0L else w[1]
+    }, integer(1))
+  keep <- which(count > 0 | inTitle | heading > 0)
   if (length(keep) == 0) return(empty)
 
-  snippet <- vapply(keep, function(i) {
+  # A page found by a heading, not by its title, is shown by that heading and
+  # opens at it
+  byHeading <- heading[keep] > 0 & !inTitle[keep]
+  anchor <- vapply(seq_along(keep), function(k) {
+    if (byHeading[k]) index$headings[[keep[k]]]$anchor[heading[keep[k]]] else NA_character_
+  }, character(1))
+  snippet <- vapply(seq_along(keep), function(k) {
+    i <- keep[k]
+    if (byHeading[k]) return(index$headings[[i]]$text[heading[i]])
+    if (!fullText) return("")
     text <- index$text[i]
     p <- positions[[i]]
     if (p[1] == -1) return("")
@@ -498,8 +768,10 @@ helpSearch <- function(term, index = helpSearchIndexCached(), maxHits = 25) {
     id = index$id[keep],
     title = index$title[keep],
     sectionTitle = index$sectionTitle[keep],
-    hits = count[keep] + 100L * inTitle[keep] + 1000L * exact[keep],
+    hits = count[keep] + 50L * (heading[keep] > 0) + 100L * inTitle[keep] +
+      1000L * exact[keep],
     snippet = snippet,
+    anchor = anchor,
     stringsAsFactors = FALSE
   )
   res <- res[order(-res$hits, res$title), ]
@@ -510,11 +782,12 @@ helpSearch <- function(term, index = helpSearchIndexCached(), maxHits = 25) {
 #' Escape a snippet for HTML with the search term wrapped in <mark>
 #'
 #' The matches are found on the plain text and each piece is escaped on its
-#' own, so a term such as "amp" cannot land inside an entity like &amp;.
+#' own, so a term such as "amp" cannot land inside an entity like &amp;.  They
+#' are found as the search finds them, a fixed string in lower case.
 #' @noRd
 helpHighlight <- function(text, term) {
   esc <- htmltools::htmlEscape
-  m <- gregexpr(helpEscapeRegex(term), text, ignore.case = TRUE)[[1]]
+  m <- gregexpr(tolower(term), tolower(text), fixed = TRUE)[[1]]
   if (m[1] == -1) return(esc(text))
   starts <- as.integer(m)
   lengths <- attr(m, "match.length")
@@ -530,24 +803,42 @@ helpHighlight <- function(text, term) {
 }
 
 #' Search results for the sidebar
+#'
+#' @param searching TRUE while the hits come from the quick index and the full
+#'   text is still being indexed: nothing found is then not yet "Nothing
+#'   found", and the count says what was searched
 #' @noRd
-helpSearchResultsUI <- function(term, hits) {
+helpSearchResultsUI <- function(term, hits, searching = FALSE) {
   if (nrow(hits) == 0) {
+    if (searching) {
+      return(tags$div(class = "help-search-results small text-muted",
+                      "No page title or heading holds \u201C", htmltools::htmlEscape(term),
+                      "\u201D; searching the text of the help\u2026"))
+    }
     return(tags$div(class = "help-search-results small text-muted",
                     "Nothing found for \u201C", htmltools::htmlEscape(term), "\u201D."))
   }
+  anchors <- if (is.null(hits$anchor)) rep(NA_character_, nrow(hits)) else hits$anchor
   items <- lapply(seq_len(nrow(hits)), function(i) {
     snippet <- helpHighlight(hits$snippet[i], term)
     tags$li(
-      tags$a(href = "#", `data-help-page` = hits$id[i], hits$title[i]),
+      tags$a(href = "#", `data-help-page` = hits$id[i],
+             `data-help-anchor` = if (!is.na(anchors[i])) anchors[i],
+             hits$title[i]),
       tags$span(class = "help-search-section", hits$sectionTitle[i]),
       if (nzchar(hits$snippet[i])) tags$div(class = "help-search-snippet", HTML(snippet))
     )
   })
+  plural <- if (nrow(hits) == 1) "" else "s"
+  count <- if (searching) {
+    sprintf("%d page%s match by title or heading; searching the text of the help\u2026",
+            nrow(hits), plural)
+  } else {
+    sprintf("%d page%s match", nrow(hits), plural)
+  }
   tags$div(
     class = "help-search-results",
-    tags$div(class = "small text-muted",
-             sprintf("%d page%s match", nrow(hits), if (nrow(hits) == 1) "" else "s")),
+    tags$div(class = "small text-muted", count),
     tags$ul(items)
   )
 }

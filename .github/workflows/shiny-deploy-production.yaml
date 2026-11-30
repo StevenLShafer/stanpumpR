@@ -153,6 +153,21 @@ jobs:
             stop("Installed commit ", installed, " is not the deployed commit ", Sys.getenv("DEPLOY_SHA"))
         shell: Rscript {0}
 
+      # The Help search's full index (R/help-content.R), built here from the
+      # package just installed, so that shinyapps.io never builds it: at the
+      # first search on a worker it held the worker for 20 to 35 s (Shafer,
+      # 2026-11-29).  The app reads it only for the commit in config.yml.  A
+      # failure here deploys the app without it, which then builds its own in
+      # the background, so a broken index never holds back a deploy.
+      - name: Build the help search index
+        if: steps.tip.outputs.current == 'true'
+        continue-on-error: true
+        run: |
+          stanpumpR:::helpSearchIndexWrite("help-search-index.rds", commit = Sys.getenv("DEPLOY_SHA"))
+          cat("Help search index: built, ", round(file.size("help-search-index.rds") / 1e6, 1), " MB\n",
+              file = Sys.getenv("GITHUB_STEP_SUMMARY"), append = TRUE, sep = "")
+        shell: Rscript {0}
+
       - name: Remove renv lockfile
         if: steps.tip.outputs.current == 'true'
         run: sudo rm renv.lock  # now that all pacakges have correct versions, remove lockfile
@@ -197,9 +212,15 @@ jobs:
               file = Sys.getenv("GITHUB_STEP_SUMMARY"), append = TRUE, sep = "")
           rm(key)
           yaml::write_yaml(shinyConfig, "config.yml", fileEncoding = "UTF-8")
+          # The help search index, beside config.yml, if its step built it
+          index <- "help-search-index.rds"
+          if (!file.exists(index))
+            cat("Help search index: NOT built; the app will build its own in the background\n",
+                file = Sys.getenv("GITHUB_STEP_SUMMARY"), append = TRUE, sep = "")
           rsconnect::setAccountInfo("${{ vars.SHINY_ACCOUNT }}", Sys.getenv("SHINY_TOKEN"), Sys.getenv("SHINY_SECRET"))
           rsconnect::deployApp(
             appName = "${{ vars.SHINY_APP_NAME }}", account = "${{ vars.SHINY_ACCOUNT }}",
-            appDir = ".", appFiles = c("app.R", "config.yml"), forceUpdate = TRUE
+            appDir = ".", appFiles = c("app.R", "config.yml", if (file.exists(index)) index),
+            forceUpdate = TRUE
           )
         shell: Rscript {0}
