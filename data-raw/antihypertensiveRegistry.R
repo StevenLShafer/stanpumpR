@@ -2390,6 +2390,41 @@ parameters <- rbind(parameters,
          url = SIN_URL))
 
 
+AML_ID  <- "amlodipine__tablet__oral__hypertensive_plwh__concentration__courlet2021"
+AML_URL <- "https://doi.org/10.1007/s00228-020-03060-2"
+AML_POP <- "55 adults living with HIV taking amlodipine 2.5-10 mg daily (median 61 years)"
+
+amlPar <- function(name, value, units, rse, notes)
+  par(AML_ID, name, value, units, "fitted",
+      uncertainty = rse, uncertainty_type = "relative standard error, %",
+      matrix = "plasma", population = AML_POP, endpoint = "concentration",
+      source_url = AML_URL, source_table_or_page = "Table 2",
+      verification = "primary_full_text", notes = notes)
+
+parameters <- rbind(parameters,
+  # -- amlodipine, Courlet 2021 Table 2: read on the PDF 2026-11-30 ---------
+  amlPar("CL/F", 17.0, "L/h", 9,
+         "Apparent clearance for a patient on neither a boosted CYP3A4 inhibitor nor efavirenz; between-subject variability 42% CV. The authors note it is lower than other published fits; Song 2013 gives 22.0 L/h at the same age."),
+  amlPar("V/F", 1000, "L", 16,
+         "Apparent volume, no covariate (weight tested and not kept)."),
+  amlPar("ka", 0.69, "1/h", 25,
+         "First-order absorption rate constant; bootstrap median 0.80 (0.44-2.15)."),
+  amlPar("ALAG", 0.87, "h", 28,
+         "Absorption lag (dOFV -7.39 for adding it)."),
+  par(AML_ID, "CYP3A4 inhibitor effect on CL/F", -0.49, "fractional change",
+      "fitted", uncertainty = 12,
+      uncertainty_type = "relative standard error, %", matrix = "plasma",
+      population = AML_POP, endpoint = "concentration", source_url = AML_URL,
+      source_table_or_page = "Table 2", verification = "primary_full_text",
+      notes = "CL/F x (1 - 0.49) with a ritonavir- or cobicistat-boosted regimen. NOT APPLIED: the library does not model interacting drugs."),
+  par(AML_ID, "efavirenz effect on CL/F", 1.40, "fractional change",
+      "fitted", uncertainty = 37,
+      uncertainty_type = "relative standard error, %", matrix = "plasma",
+      population = AML_POP, endpoint = "concentration", source_url = AML_URL,
+      source_table_or_page = "Table 2", verification = "primary_full_text",
+      notes = "CL/F x (1 + 1.40) with efavirenz. NOT APPLIED: the library does not model interacting drugs."))
+
+
 # -----------------------------------------------------------------------------
 # Assemble, check and write
 # -----------------------------------------------------------------------------
@@ -2443,40 +2478,6 @@ stopifnot(
          parameters$model_id %in%
            registry$model_id[registry$execution_status == READY])
 )
-
-AML_ID  <- "amlodipine__tablet__oral__hypertensive_plwh__concentration__courlet2021"
-AML_URL <- "https://doi.org/10.1007/s00228-020-03060-2"
-AML_POP <- "55 adults living with HIV taking amlodipine 2.5-10 mg daily (median 61 years)"
-
-amlPar <- function(name, value, units, rse, notes)
-  par(AML_ID, name, value, units, "fitted",
-      uncertainty = rse, uncertainty_type = "relative standard error, %",
-      matrix = "plasma", population = AML_POP, endpoint = "concentration",
-      source_url = AML_URL, source_table_or_page = "Table 2",
-      verification = "primary_full_text", notes = notes)
-
-parameters <- rbind(parameters,
-  # -- amlodipine, Courlet 2021 Table 2: read on the PDF 2026-11-30 ---------
-  amlPar("CL/F", 17.0, "L/h", 9,
-         "Apparent clearance for a patient on neither a boosted CYP3A4 inhibitor nor efavirenz; between-subject variability 42% CV. The authors note it is lower than other published fits; Song 2013 gives 22.0 L/h at the same age."),
-  amlPar("V/F", 1000, "L", 16,
-         "Apparent volume, no covariate (weight tested and not kept)."),
-  amlPar("ka", 0.69, "1/h", 25,
-         "First-order absorption rate constant; bootstrap median 0.80 (0.44-2.15)."),
-  amlPar("ALAG", 0.87, "h", 28,
-         "Absorption lag (dOFV -7.39 for adding it)."),
-  par(AML_ID, "CYP3A4 inhibitor effect on CL/F", -0.49, "fractional change",
-      "fitted", uncertainty = 12,
-      uncertainty_type = "relative standard error, %", matrix = "plasma",
-      population = AML_POP, endpoint = "concentration", source_url = AML_URL,
-      source_table_or_page = "Table 2", verification = "primary_full_text",
-      notes = "CL/F x (1 - 0.49) with a ritonavir- or cobicistat-boosted regimen. NOT APPLIED: the library does not model interacting drugs."),
-  par(AML_ID, "efavirenz effect on CL/F", 1.40, "fractional change",
-      "fitted", uncertainty = 37,
-      uncertainty_type = "relative standard error, %", matrix = "plasma",
-      population = AML_POP, endpoint = "concentration", source_url = AML_URL,
-      source_table_or_page = "Table 2", verification = "primary_full_text",
-      notes = "CL/F x (1 + 1.40) with efavirenz. NOT APPLIED: the library does not model interacting drugs."))
 
 utils::write.csv(registry, "inst/extdata/antihypertensiveRegistry.csv",
                  row.names = FALSE, na = "NA")

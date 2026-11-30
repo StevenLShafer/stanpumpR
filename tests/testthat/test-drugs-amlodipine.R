@@ -82,9 +82,17 @@ test_that("5 mg daily: steady state against Courlet's own simulation (Table 3)",
   auc <- sum(diff(t) * (head(cp, -1) + tail(cp, -1)) / 2) / 60
   # AUC over a dosing interval at steady state is dose / CL
   expect_equal(auc, 5000 / 17.0, tolerance = 0.005)
-  # Table 3's medians: peak 13.6, trough 10.2 ng/mL; the model 13.97 and 10.33
+  # Table 3's medians: peak 13.6, trough (24 h after a dose) 10.2 ng/mL; the
+  # model 13.97 and 10.33
   expect_equal(max(cp), 13.97, tolerance = 0.005)
   expect_equal(cp[length(cp)], 10.33, tolerance = 0.005)
+  # The lowest concentration is not at the dose: it falls on through the
+  # 0.87 h lag before the next dose is absorbed, to 10.18 ng/mL
+  w2 <- simCpCe(data.frame(Drug = "amlodipine", Time = 0, Dose = 5, Units = "mg PO qd"),
+                noEvents, PK, 21 * MINS_PER_DAY + 120, FALSE)$wide
+  atLag <- approx(w2$Time, w2$Plasma, 21 * MINS_PER_DAY + 0.87 * 60)$y
+  expect_equal(atLag, 10.18, tolerance = 0.002)
+  expect_lt(atLag, cp[length(cp)])
 })
 
 test_that("half-life 40.8 h, inside the label's 30-50 h", {

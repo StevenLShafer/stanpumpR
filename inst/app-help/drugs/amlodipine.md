@@ -17,7 +17,7 @@ It is the only complete population model of amlodipine stanpumpR has found whose
 ### What to keep in mind
 
 - **The curve describes a patient of about 60.** Clearance falls with age, and this model has no age term. The label reports a 40 to 60% larger area under the curve in older patients; by Song's model a 61-year-old clears amlodipine at 77% of the rate of a 29-year-old; Heo's young men cleared 39.4 L/h; and Sun and colleagues' healthy volunteers (*Eur J Clin Pharmacol* 1994) had about 40% of this model's exposure after 5 mg. So for a young adult this curve is likely high, perhaps twofold.
-- **It takes about a week to reach steady state.** At 5 mg a day the model peaks at 14.0 ng/mL and falls to 10.3 ng/mL before the next dose, matching the medians of the paper's own simulation (13.6 and 10.2). A single 5 mg dose peaks at 4.6 ng/mL after 6.4 hours, within the label's 6 to 12 hours.
+- **It takes about a week to reach steady state.** At 5 mg a day the model peaks at 14.0 ng/mL and is 10.3 ng/mL 24 hours after a dose, matching the medians of the paper's own simulation (13.6 and 10.2). It falls a little further, to 10.2 ng/mL, in the 0.87 hours before the next dose starts to be absorbed. A single 5 mg dose peaks at 4.6 ng/mL after 6.4 hours, within the label's 6 to 12 hours.
 - **The terminal phase.** Courlet sampled to 28 hours, too short to see the slower final phase that longer studies find. The half-life, 40.8 hours, is within the label's 30 to 50 hours.
 - **Liver disease and heart failure** raise exposure by 40 to 60% (label). Neither is represented.
 - **Interacting drugs** are not represented: the source's own HIV drugs, diltiazem (60% more exposure, label) and strong CYP3A inhibitors.
@@ -37,4 +37,4 @@ No band is drawn. Amlodipine is dosed to the blood pressure, not to a concentrat
 
 ### Pregnancy
 
-No study has compared amlodipine's pharmacokinetics in late pregnancy with those after it, so nothing is applied. The two studies around delivery measured it only after the birth.
+No study has compared amlodipine's pharmacokinetics in late pregnancy with those after it, so nothing is applied. The two studies around delivery measured it at the birth and after it: Morgan and colleagues the mother's and the cord blood concentrations at delivery and the half-life two days later, Naito and colleagues the concentrations early after the birth. Neither gives a change in clearance during the third trimester.

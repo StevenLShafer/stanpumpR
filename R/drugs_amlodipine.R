@@ -90,10 +90,12 @@
 # * a half-life of 40.8 h (0.693 x 1000/17.0, the paper's own figure);
 # * a single 5 mg dose peaking at 4.55 ng/mL at 6.37 h, within the label's
 #   6-12 h;
-# * at 5 mg a day, a steady-state peak of 13.97 and trough of 10.33 ng/mL and
-#   AUC(0-24) 294 ng.h/mL, against the medians of Courlet's own simulation of
-#   1000 patients with between-subject variability (Table 3: 13.6, 10.2 and
-#   290.8).
+# * at 5 mg a day, a steady-state peak of 13.97 ng/mL, a trough of 10.33
+#   ng/mL 24 h after a dose (Table 3's definition) and AUC(0-24) 294
+#   ng.h/mL, against the medians of Courlet's own simulation of 1000 patients
+#   with between-subject variability (Table 3: 13.6, 10.2 and 290.8).  The
+#   lowest concentration, 10.18 ng/mL, comes 0.87 h after the next dose, the
+#   lag holding its absorption back.
 #
 # No renal term, as the label says.  No hepatic or heart-failure term.
 #
@@ -138,8 +140,9 @@
 # =========
 # Not applied (unquantified; inst/extdata/pregnancyRegistry.csv).  The only
 # measurements are around delivery and after it: Morgan 2018 (PMID 29523279)
-# on postpartum day 2 and Naito 2015 (PMID 26654672) early postpartum, the
-# latter finding higher CYP3A activity; no third-trimester comparison exists.
+# at delivery (maternal and cord blood) and on postpartum day 2, and Naito
+# 2015 (PMID 26654672) early postpartum, the latter finding higher CYP3A
+# activity; no third-trimester comparison exists.
 # -----------------------------------------------------------------------------
 
 AMLODIPINE_KA   <- 0.69    # /h, Courlet 2021 Table 2
