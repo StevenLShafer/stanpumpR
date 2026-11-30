@@ -26,7 +26,7 @@ Song's model is also the largest, most of its subjects took amlodipine at home a
 ### What to keep in mind
 
 - **Age matters.** A 75-year-old clears amlodipine at 71% of the rate of a 28-year-old, so the exposure is 41% larger, matching the label's 40 to 60% larger area under the curve in older patients. The terminal half-life is 39.7 hours at 28 and 51.3 hours at 61.
-- **The peak is late and steady state takes a week or more.** A single 5 mg dose in the 70 kg, 35-year-old reference man peaks at 3.3 ng/mL after 9.6 hours, within the label's 6 to 12 hours. At 5 mg a day the steady-state peak is 8.8 ng/mL.
+- **The peak is late and steady state takes a week or more.** With the scaling switch on (the default), a single 5 mg dose in a 70 kg, 170 cm, 35-year-old man peaks at 3.3 ng/mL after 9.8 hours, within the label's 6 to 12 hours, and at 5 mg a day the steady-state peak is 9.1 ng/mL. With the switch off the same man's curve peaks at 3.3 ng/mL after 9.6 hours and 8.8 ng/mL at steady state.
 - **Liver disease and heart failure** raise exposure by 40 to 60% (label). Neither is represented.
 - **Interacting drugs** are not represented: diltiazem (60% more exposure, label), strong CYP3A inhibitors, and the HIV drugs Courlet measured (a boosted CYP3A4 inhibitor halved clearance; efavirenz more than doubled it).
 - **Kidney disease** does not change the concentrations (label), and the model has no renal term.
