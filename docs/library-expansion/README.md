@@ -162,3 +162,14 @@ Its prompt is `weekly-routine-prompt.md`, below the `---` line. A change to what
 - **Amodiaquine is blocked** on a decision of Shafer's. It is given almost only with artesunate (ASAQ, not US-approved), and both picks are in pregnant women.
 - **Mefloquine is blocked** on its pick's supplement (`PMID_30455233_sup1`): the dose basis and matrix are only there. Its cohort is pregnant women.
 - **Not taken up this run:** atovaquone-proguanil, pyronaridine and sulfadoxine-pyrimethamine. They are next in plan order, and each is a two-component product, so each will meet the combination-product rule.
+
+### Weekly run, 2026-11-30
+
+- **nlmixr2lib had not moved** (e27cf73). The cross-check and candidate lists were rerun against master 59d48b6, which carried the 2026-11-29 run's unmerged changes (#1051) forward; this run supersedes that pull request.
+- **No pick or report lead arrived.** All 49 papers marked missing were searched again by exact `PMID_` and `DOI_` file name, with `PMID_40796001.pdf` as the control (found). 29 picks and 9 report leads are still to download, all 29 picks free in PubMed Central.
+- **Rilpivirine was implemented** (Aouri 2017, PMID 27799217; the oral 25 mg tablet) in its own draft pull request, #1078. Its 24-h half-life is shorter than the label's 50 h, the samples stopping by about 28 h, so washout and a missed dose are drawn too fast, which its page says.
+- **Lamivudine was implemented** (Bouazza 2011, PMID 21576443; 580 children, adults by weight) in its own draft pull request, #1079.
+- **Doravirine is blocked on papers**: its pick, Vaddady 2020, prints no parameters (they are in Table S1), and the model it re-estimates, Yee 2019 (PMID 30745394), is not in the archive; requested in `papers/pending-work.csv`.
+- **Efavirenz was passed over**: the raltegravir pull request (#1077) records that the archive holds no complete efavirenz model and requests Csajka 2003 (PMID 12545140).
+- **Statuses brought up to date:** bictegravir (Biktarvy, #1068) and raltegravir (#1077) are `in_progress`.
+- **Pyronaridine and sulfadoxine-pyrimethamine** stay `planned` and were skipped again: neither is US-approved, and each is given only in combination (Pyramax; Fansidar), so whether to include them at all is a decision for Steven under the combination-only rule.
