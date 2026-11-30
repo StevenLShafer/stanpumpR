@@ -53,7 +53,7 @@ registry <- rbind(
   reg("semaglutide_sc_ozempic_petri2018", "semaglutide", "Ozempic injection", SC, "core", "US",
       FIT, FIT, "PD-AUDIT", DAUD, "HbA1c at week 26/30 (exposure-response)", NA, "semaglutide", TRUE,
       "https://doi.org/10.1007/s13300-018-0458-5",
-      "Carlsson Petri 2018, 1C, ka fixed 0.0286/h, CL/F 0.0478 L/h x (WT/85)^0.774 x 1.04 (male) x age-group factors, V/F 12.2 L (ESM Table S3, read). Reproduces Cavg 29.8 nmol/L at 1 mg."),
+      "Carlsson Petri 2018, 1C, ka fixed 0.0286/h, CL/F 0.0478 L/h x (WT/85)^0.774 x 1.04 (male) x age-group factors x race (Black 0.974, Asian 0.989) x ethnicity (Hispanic 1.06), V/F 12.2 L (ESM Table S3, read). Race and ethnicity applied from the Patient Profile's Race and Hispanic or Latino fields (2026-11-29). Reproduces Cavg 29.8 nmol/L at 1 mg."),
   reg("semaglutide_sc_overgaard2019", "semaglutide", "SC/IV model version (study formulations)", SC, "core", "study formulation",
       FIT, FIT, "PD-AUDIT", DAUD, "none", NA, NA, TRUE,
       "https://doi.org/10.1007/s13300-019-0581-y",
@@ -463,6 +463,9 @@ parameters <- rbind(
   par("semaglutide", "male on CL/F", "1.04", "x CL/F", E, "Carlsson Petri 2018", petri, "ESM Table S3"),
   par("semaglutide", "age 65-74 y on CL/F", "0.988", "x CL/F", E, "Carlsson Petri 2018", petri, "ESM Table S3"),
   par("semaglutide", "age 75 y and over on CL/F", "0.961", "x CL/F", E, "Carlsson Petri 2018", petri, "ESM Table S3"),
+  par("semaglutide", "Black on CL/F", "0.974", "x CL/F; applied (Race field)", E, "Carlsson Petri 2018", petri, "ESM Table S3"),
+  par("semaglutide", "Asian on CL/F", "0.989", "x CL/F; applied (Race field)", E, "Carlsson Petri 2018", petri, "ESM Table S3"),
+  par("semaglutide", "Hispanic on CL/F", "1.06", "x CL/F; applied (Hispanic or Latino field)", E, "Carlsson Petri 2018", petri, "ESM Table S3"),
 
   par("tirzepatide", "ka", "0.0373", "1/h", E, "Schneck 2024, 5802 participants", schneck, "Table 3"),
   par("tirzepatide", "CL", "0.0329", "L/h/70 kg (x (WT/70)^0.8)", E, "Schneck 2024", schneck, "Table 3, footnote d"),
