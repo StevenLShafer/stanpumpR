@@ -99,7 +99,7 @@ RALTEGRAVIR_VC <- 194     # L
 RALTEGRAVIR_Q  <- 13.0    # L/h
 RALTEGRAVIR_VP <- 117     # L
 # Blonk 2015, third trimester against postpartum (paired AUC0-12 GMR 0.71)
-RALTEGRAVIR_PREGNANCY_CL <- 1 / 0.71
+RALTEGRAVIR_PREGNANCY_CL <- 1.41    # 1/0.71, to the registry's precision
 RALTEGRAVIR_PREGNANCY_SOURCE <- paste0(
   "Blonk MI, Colbers APH, Hidalgo-Tenorio C, et al. Clin Infect Dis ",
   "2015;61:809-816. https://doi.org/10.1093/cid/civ366")
