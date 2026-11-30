@@ -356,7 +356,7 @@ if yaml:
     for fn in sorted(os.listdir(CARDS)):
         if not fn.endswith(".md") or fn in ("README.md", "STATUS.md", "REVIEW.md"):
             continue
-        card = open(os.path.join(CARDS, fn), encoding="utf-8").read()
+        card = open(os.path.join(CARDS, fn), encoding="utf-8", errors="replace").read()  # as card_truncated() reads it: a card cut off mid-character must not stop the run before REVIEW.md (PR 1094)
         fm_match = re.match(r"---\n(.*?)\n---\n", card, re.S)
         try:
             fm = yaml.safe_load(fm_match.group(1)) if fm_match else None

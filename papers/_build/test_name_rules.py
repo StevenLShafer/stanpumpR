@@ -99,6 +99,10 @@ assert FRAG[-2:] == b"\xc3\xbc"   # 'ü' is two bytes; dropping the last leaves 
 raw = {
     "fragment_cut_mid_character": (FRAG[:-1], True, False),          # ends on b"\xc3", half of 'ü'
     "complete_with_one_bad_byte": (FULL.encode("utf-8").replace(b"Text.", b"T\xffext.", 1), False, False),
+    # a bad byte INSIDE a `reviewed:` key, on a line that is not the cut: cannot be told from a
+    # reviewed card, so it must keep the card for a person (CodeRabbit, PR 1094)
+    "fragment_mangled_reviewed_key": (b"---\nfile: X.pdf\nr\xffviewed: 2026-11-29 (Shafer)\n"
+                                      b"digest_by: Claude (unattended digest_run.py), W", True, True),
 }
 with tempfile.TemporaryDirectory() as tmp:
     items = [(n, t.encode("utf-8"), tr, pr) for n, (t, tr, pr) in cases.items()]
@@ -115,5 +119,23 @@ with tempfile.TemporaryDirectory() as tmp:
             # digest_run.py re-writes a non-done card only when card_author() says it is not protected
             check(card_author(p)[1] is protected,
                   "%s: %s" % (name, "kept for a person" if protected else "retried by the unattended run"))
+
+print("card_author() on complete cards")
+with tempfile.TemporaryDirectory() as tmp:
+    for name, data, protected in [
+        # a complete unattended card whose `revised:` key holds a bad byte stays protected
+        ("complete_mangled_revised_key",
+         FULL.encode("utf-8").replace(b"verification:", b"re\xffised: 2026-11-29\nverification:", 1), True),
+        # control: a bad byte in the BODY is not a header key and must not over-protect the card
+        ("complete_bad_byte_in_body", FULL.encode("utf-8").replace(b"Text.", b"T\xffext.", 1), False),
+        # control: a long frontmatter (past card_author's old 4000-character read) keeps its key
+        ("revised_key_past_4000_chars",
+         FULL.replace("verification: matches",
+                      "note: " + "x" * 5000 + "\nrevised: 2026-11-29\nverification: matches").encode("utf-8"), True),
+    ]:
+        p = os.path.join(tmp, name + ".md")
+        open(p, "wb").write(data)
+        check(card_author(p)[1] is protected,
+              "%s: %s" % (name, "protected" if protected else "not protected"))
 
 print("\n%d checks passed" % checked)
