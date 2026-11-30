@@ -61,11 +61,15 @@
 # FFMref) and at total body weight with it off.  Nothing else is size-scaled.
 #
 # Cohort: Tsuda estimated clearance 1.26 times higher in the non-Japanese
-# (US) cohort.  The patient profile has no such field; the non-Japanese value
-# is used, because it is the cohort that matches the US validation data above.
-# The term is a study-cohort effect with possible confounding (sites,
-# sampling, assays), not a property of a patient's ethnicity, and should not
-# be read as a reason to dose anyone differently.
+# (US) cohort.  The non-Japanese value is used, because it is the cohort that
+# matches the US validation data above.  The term is a study-cohort effect with
+# possible confounding (sites, sampling, assays), not a property of a patient's
+# ethnicity, and should not be read as a reason to dose anyone differently.  It
+# is therefore NOT read from the Patient Profile's Race field, even though the
+# field now exists: the non-Japanese curve is a fixed choice of the cohort that
+# matches the US data, not a per-patient race covariate (Steven L. Shafer's
+# rule of 2026-11-30: where a source's race term is a study artifact, race is
+# excluded, and the documentation says so).
 #
 # POPULATION AND VARIABILITY
 # ==========================
