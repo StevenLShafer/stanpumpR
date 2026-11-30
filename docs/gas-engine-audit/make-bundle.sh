@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 # -----------------------------------------------------------------------------
 # Build the attachment for the external audit of the inhaled-gas engine:
-# round 1 (docs/gas-engine-audit/PROMPT.md, stanpumpR c90c33e, 2026-11-23) or
-# round 2 (PROMPT-2.md, stanpumpR 8c1ea1b, 2026-11-26), chosen by ROUND.
+# round 1 (docs/gas-engine-audit/PROMPT.md, stanpumpR c90c33e, 2026-11-23),
+# round 2 (PROMPT-2.md, stanpumpR 8c1ea1b, 2026-11-26) or round 3 (PROMPT-3.md,
+# 2026-11-30, after the gas engine expansion), chosen by ROUND.
 # Round 2 adds the files the changes since round 1 touched and
 # CHANGES-SINCE-ROUND-1.diff, the diff of the gas engine's code and pages from
-# c90c33e to the round-2 commit.
+# c90c33e to the round-2 commit.  Round 3 adds the expansion's files (carbon
+# dioxide, the volume conversions, the blood gas panels, the mathematics
+# document and, where the commit has it, the physiology review) and
+# CHANGES-SINCE-ROUND-2.diff, from 8c1ea1b to the round-3 commit.
 #
 # Writes, from PINNED commits so that every line number the auditors cite can
 # be checked against the same text:
@@ -29,7 +33,7 @@
 # Usage:
 #   docs/gas-engine-audit/make-bundle.sh OUTDIR [EGER_CHAPTER.pdf]
 # Environment:
-#   ROUND             1 or 2 (default 2)
+#   ROUND             1, 2 or 3 (default 3)
 #   STANPUMPR_COMMIT  default the commit that round's prompt names
 #   GASMAN_COMMIT     default the commit both prompts name
 #   GASMAN_REPO       a local clone of rasman/gasmanonline to read from instead
@@ -37,12 +41,15 @@
 # -----------------------------------------------------------------------------
 set -euo pipefail
 
-ROUND="${ROUND:-2}"
+ROUND="${ROUND:-3}"
 ROUND1_COMMIT="c90c33e50346380960d5d86c5a991ca1bf35a1ff"
+ROUND2_COMMIT="8c1ea1bd3610181226f087c2598ae48f5a17b0aa"
+ROUND3_COMMIT="f8044f12e3977134585a6ce684558c4010fa680e"
 case "$ROUND" in
   1) DEFAULT_COMMIT="$ROUND1_COMMIT" ;;
-  2) DEFAULT_COMMIT="8c1ea1bd3610181226f087c2598ae48f5a17b0aa" ;;
-  *) echo "ROUND must be 1 or 2" >&2; exit 1 ;;
+  2) DEFAULT_COMMIT="$ROUND2_COMMIT" ;;
+  3) DEFAULT_COMMIT="$ROUND3_COMMIT" ;;
+  *) echo "ROUND must be 1, 2 or 3" >&2; exit 1 ;;
 esac
 STANPUMPR_COMMIT="${STANPUMPR_COMMIT:-$DEFAULT_COMMIT}"
 GASMAN_COMMIT="${GASMAN_COMMIT:-d3a2dd36f6be4582cdb7c26ccb860164d9f9983a}"
@@ -166,6 +173,44 @@ if [ "$ROUND" -ge 2 ]; then
     tests/testthat/test-coderabbit-858.R
   )
 fi
+# Round 3: the gas engine expansion (pieces 1 to 9), its mathematics, the
+# record of round 2, and the code that carries the gases to the plot and the
+# dose table
+if [ "$ROUND" -ge 3 ]; then
+  STANPUMPR_FILES+=(
+    R/gasCarbonDioxide.R
+    R/input-tables.R
+    R/startup-drugs.R
+    R/patient-fields.R
+    docs/gas-engine-mathematics.tex
+    docs/gas-engine-expansion.md
+    docs/gas-engine-expansion-mathematics.md
+    docs/gas-engine-audit/PROMPT-2.md
+    docs/gas-engine-audit/chatgpt-2026-11-26-round2-assessment.md
+    inst/app-help/graph-options.md
+    inst/app-help/references.md
+    tests/testthat/test-gas-audit-chatgpt-r2.R
+    tests/testthat/test-gas-volumes.R
+    tests/testthat/test-gas-shunt.R
+    tests/testthat/test-gas-solubility.R
+    tests/testthat/test-gas-fresh-gas-ventilation.R
+    tests/testthat/test-gas-metabolism.R
+    tests/testthat/test-gas-carbon-dioxide.R
+    tests/testthat/test-oxygen-dissociation.R
+    tests/testthat/test-gas-blood-gases.R
+    tests/testthat/test-input-tables.R
+    tests/testthat/test-startup-drugs.R
+    tests/testthat/test-draw-dosed-drugs.R
+    tests/testthat/test-viewer.R
+  )
+  # In the bundle only where the commit has it: the physiology review was
+  # written with the round-3 prompt, so a commit before its merge lacks it.
+  for f in docs/gas-engine-physiology.tex; do
+    if git -C "$REPO" cat-file -e "$STANPUMPR_COMMIT:$f" 2>/dev/null; then
+      STANPUMPR_FILES+=("$f")
+    fi
+  done
+fi
 # Whole directories
 mapfile -t VALIDATION < <(git -C "$REPO" ls-tree -r --name-only "$STANPUMPR_COMMIT" -- inst/validation)
 STANPUMPR_FILES+=("${VALIDATION[@]}")
@@ -209,29 +254,31 @@ if [ -n "$CHAPTER" ]; then
   cp "$CHAPTER" "$DEST/$(basename "$CHAPTER")"
 fi
 
-# --- Round 2: what changed since round 1 -----------------------------------
+# --- What changed since the round before -----------------------------------
 # The diff, from the round-1 commit to this one, of the bundled files that
 # existed at both (a file added since is in the bundle whole), leaving out the
 # CSVs and the files whose changes are mostly elsewhere in the program
 # (AGENTS.md, docs/, constants.R, help-drugs.R), so the auditor can see what
 # the fixes and the features since round 1 changed.
 if [ "$ROUND" -ge 2 ]; then
-  git -C "$REPO" cat-file -e "${ROUND1_COMMIT}^{commit}" 2>/dev/null || {
-    echo "round-1 commit $ROUND1_COMMIT is not in $REPO; fetch it first" >&2
+  PREVIOUS=$((ROUND - 1))
+  if [ "$ROUND" = 2 ]; then PREVIOUS_COMMIT="$ROUND1_COMMIT"; else PREVIOUS_COMMIT="$ROUND2_COMMIT"; fi
+  git -C "$REPO" cat-file -e "${PREVIOUS_COMMIT}^{commit}" 2>/dev/null || {
+    echo "round-$PREVIOUS commit $PREVIOUS_COMMIT is not in $REPO; fetch it first" >&2
     exit 1
   }
   mapfile -t DIFFED < <(printf '%s\n' "${STANPUMPR_FILES[@]}" |
     grep -v -E '\.csv$|^AGENTS\.md$|^docs/|^R/constants\.R$|^R/help-drugs\.R$')
   {
-    echo "# Changes to the gas engine's files from round 1 to round 2"
-    echo "# git diff --diff-filter=M ${ROUND1_COMMIT:0:7} ${STANPUMPR_COMMIT:0:7}"
-    echo "# Files added since round 1 are in the bundle whole and not repeated here."
+    echo "# Changes to the gas engine's files from round $PREVIOUS to round $ROUND"
+    echo "# git diff --diff-filter=M ${PREVIOUS_COMMIT:0:7} ${STANPUMPR_COMMIT:0:7}"
+    echo "# Files added since round $PREVIOUS are in the bundle whole and not repeated here."
     echo "# Paths are repository paths; in the bundle they are under stanpumpR/."
     echo "# The commits that touched these files:"
-    git -C "$REPO" log --format='#   %h %s' "$ROUND1_COMMIT..$STANPUMPR_COMMIT" -- "${DIFFED[@]}"
+    git -C "$REPO" log --format='#   %h %s' "$PREVIOUS_COMMIT..$STANPUMPR_COMMIT" -- "${DIFFED[@]}"
     echo
-    git -C "$REPO" diff --diff-filter=M "$ROUND1_COMMIT" "$STANPUMPR_COMMIT" -- "${DIFFED[@]}"
-  } > "$DEST/CHANGES-SINCE-ROUND-1.diff"
+    git -C "$REPO" diff --diff-filter=M "$PREVIOUS_COMMIT" "$STANPUMPR_COMMIT" -- "${DIFFED[@]}"
+  } > "$DEST/CHANGES-SINCE-ROUND-$PREVIOUS.diff"
 fi
 
 # --- INDEX.md ----------------------------------------------------------------
@@ -275,7 +322,7 @@ permalink() {  # bundle path -> permalink at the pinned commit
 # --- Numbered text ----------------------------------------------------------
 # Files left out of CORE-NUMBERED.txt: large, or read only for one check.
 # They are in the zip, in INDEX.md and, for stanpumpR, in SUPPLEMENT-NUMBERED.txt.
-SUPPLEMENT_RE='^stanpumpR/(AGENTS\.md|R/app_server\.R|R/viewerRun\.R|R/constants\.R|R/help-drugs\.R|R/simulationPlot\.R|R/help-scenarios\.R|docs/gas-engine-audit/.*|inst/extdata/drugDefaults_global\.csv|inst/extdata/pregnancyRegistry\.csv|inst/validation/.*\.csv|inst/app-help/models/physiology-and-pharmacokinetics\.md|docs/weight-adjustment\.md|tests/testthat/test-physiology\.R|tests/testthat/test-physiology-events\.R|tests/testthat/helpers\.R)$'
+SUPPLEMENT_RE='^stanpumpR/(AGENTS\.md|R/app_server\.R|R/viewerRun\.R|R/constants\.R|R/help-drugs\.R|R/simulationPlot\.R|R/help-scenarios\.R|R/input-tables\.R|R/startup-drugs\.R|R/patient-fields\.R|docs/gas-engine-audit/.*|docs/gas-engine-expansion.*\.md|inst/app-help/references\.md|inst/app-help/graph-options\.md|tests/testthat/test-input-tables\.R|tests/testthat/test-startup-drugs\.R|tests/testthat/test-draw-dosed-drugs\.R|tests/testthat/test-viewer\.R|inst/extdata/drugDefaults_global\.csv|inst/extdata/pregnancyRegistry\.csv|inst/validation/.*\.csv|inst/app-help/models/physiology-and-pharmacokinetics\.md|docs/weight-adjustment\.md|tests/testthat/test-physiology\.R|tests/testthat/test-physiology-events\.R|tests/testthat/helpers\.R)$'
 # GasMan files never numbered: the licence text, build tooling, examples
 UNNUMBERED_RE='^gasman/(LICENSE|gasman_api/(examples|run|convert|GasManWeb)/.*|.*CMake.*|.*Makefile)$'
 
