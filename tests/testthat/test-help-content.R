@@ -154,7 +154,7 @@ test_that("search finds pages and ranks title matches first", {
   expect_true(nrow(hits) > 3)
   expect_equal(hits$id[1], "drugs/propofol")
   expect_true("models/interaction" %in% hits$id)
-  expect_true(all(nzchar(hits$snippet[hits$id != "drugs/propofol"]) | hits$hits[hits$id != "drugs/propofol"] >= 100))
+  expect_true(all(nzchar(hits$snippet[hits$id != "drugs/propofol"]) | hits$tier[hits$id != "drugs/propofol"] >= 3))
 
   expect_equal(nrow(helpSearch("Eleveld", index)), nrow(helpSearch("eleveld", index)))
   expect_true("drugs/remifentanil" %in% helpSearch("Kim", index)$id)

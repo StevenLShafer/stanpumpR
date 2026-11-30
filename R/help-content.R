@@ -415,21 +415,21 @@ helpNotFoundUI <- function(id) {
 
 #' The ## and ### headings written for a page, with the anchors they get
 #'
-#' Read from the page's Markdown (a drug page's narrative), never rendered.
-#' The anchor is the id helpHeadingIds() gives the heading when the page is
-#' shown, so a result can open the page at that section; it is computed from
-#' the written headings alone, which is exact unless a heading built by the
-#' code (a drug page's "Pregnancy") comes earlier on the page with the same
-#' words, in which case the result opens at that one ("every page renders" in
-#' test-help-content.R holds the two to each other).
+#' Read from the page's Markdown (a drug or scenario page's narrative), never
+#' rendered.  The anchor is the id helpHeadingIds() gives the heading when the
+#' page is shown, so a result can open the page at that section; it is
+#' computed from the written headings alone, which is exact unless a heading
+#' built by the code (a drug page's "Pregnancy", a scenario page's "The
+#' simulation") comes earlier on the page with the same words, in which case
+#' the result opens at that one ("every page renders" in test-help-content.R
+#' holds the two to each other).
 #' @param md the page's Markdown, by default read from its file
 #' @returns data.frame(text, anchor, low), one row per heading
 #' @noRd
 helpPageHeadings <- function(id, md = helpReadMarkdown(id)) {
   none <- data.frame(text = character(0), anchor = character(0), low = character(0),
                      stringsAsFactors = FALSE)
-  if (startsWith(id, "scenarios/") || id == "drugs/index") return(none)
-  if (!nzchar(md)) return(none)
+  if (id == "drugs/index" || !nzchar(md)) return(none)
   lines <- strsplit(md, "\n", fixed = TRUE)[[1]]
   # Not a line inside a fenced code block
   fence <- cumsum(grepl("^\\s*(```|~~~)", lines)) %% 2 == 1
@@ -586,10 +586,16 @@ helpSearchIndexWrite <- function(path = HELP_SEARCH_INDEX_FILE, commit) {
   }
   index <- helpSearchIndex()
   index$low <- NULL
+  # Written beside the file and renamed into place, so that a write that
+  # fails leaves no file for the deploy to send (CodeRabbit on #1075)
+  partial <- tempfile(".help-search-index-", tmpdir = dirname(path), fileext = ".rds")
+  on.exit(unlink(partial), add = TRUE)
   saveRDS(list(format = HELP_SEARCH_INDEX_FORMAT, commit = commit,
                version = as.character(utils::packageVersion("stanpumpR")),
                index = index),
-          path, compress = "xz")
+          partial, compress = "xz")
+  if (file.exists(path)) unlink(path)
+  if (!file.rename(partial, path)) stop("helpSearchIndexWrite() could not write ", path)
   invisible(path)
 }
 
@@ -705,20 +711,23 @@ helpSearchIndexBuild <- function(onDone = NULL, slice = HELP_SEARCH_SLICE_SECOND
 #'
 #' A plain, case-insensitive text search.  A page whose title or name is the
 #' term ranks first, then pages whose title holds it, then pages with a
-#' heading that holds it, and then pages by the number of times it occurs in
-#' their text.  With the quick index (no text), only titles, names and
-#' headings are searched.
+#' heading that holds it, and then pages found only in their text; within
+#' each, by the number of times the term occurs in the text.  With the quick
+#' index (no text), only titles, names and headings are searched.
 #'
 #' @param term what to look for; fewer than two characters finds nothing
 #' @param index the search index, by default the cached full one
 #' @param maxHits at most this many pages
-#' @returns a data frame with id, title, sectionTitle, hits, snippet and
+#' @returns a data frame with id, title, sectionTitle, tier (4 the title or
+#'   name is the term, 3 the title or name holds it, 2 a heading holds it, 1
+#'   only the text), hits (the times it occurs in the text), snippet and
 #'   anchor (the id of the heading that matched, else NA)
 #' @noRd
 helpSearch <- function(term, index = helpSearchIndexCached(), maxHits = 25) {
   empty <- data.frame(id = character(0), title = character(0),
-                      sectionTitle = character(0), hits = integer(0),
-                      snippet = character(0), anchor = character(0),
+                      sectionTitle = character(0), tier = integer(0),
+                      hits = integer(0), snippet = character(0),
+                      anchor = character(0),
                       stringsAsFactors = FALSE)
   term <- trimws(as.character(term)[1])
   if (is.na(term) || nchar(term) < 2) return(empty)
@@ -764,17 +773,23 @@ helpSearch <- function(term, index = helpSearchIndexCached(), maxHits = 25) {
     paste0(if (start > 1) "\u2026", s, if (end < nchar(text)) "\u2026")
   }, character(1))
 
+  # Ranked by the kind of match first and only then by how often the term
+  # occurs, so no count carries a page past a better kind of match.  One score
+  # (the count plus 50 for a heading and 100 for a title) put a heading with
+  # many mentions above a title, and a page with 66 mentions above a heading,
+  # for "drug" (Devin and CodeRabbit on #1075)
+  tier <- ifelse(exact, 4L, ifelse(inTitle, 3L, ifelse(heading > 0, 2L, 1L)))
   res <- data.frame(
     id = index$id[keep],
     title = index$title[keep],
     sectionTitle = index$sectionTitle[keep],
-    hits = count[keep] + 50L * (heading[keep] > 0) + 100L * inTitle[keep] +
-      1000L * exact[keep],
+    tier = tier[keep],
+    hits = count[keep],
     snippet = snippet,
     anchor = anchor,
     stringsAsFactors = FALSE
   )
-  res <- res[order(-res$hits, res$title), ]
+  res <- res[order(-res$tier, -res$hits, res$title), ]
   rownames(res) <- NULL
   utils::head(res, maxHits)
 }

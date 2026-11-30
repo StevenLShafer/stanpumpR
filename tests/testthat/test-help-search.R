@@ -71,7 +71,16 @@ test_that("the quick index holds the written headings and opens a page at the on
     "```", "## not a heading", "```", "## The effect site", sep = "\n"))
   expect_equal(h$text, c("The effect site", "ke0 and tPeak", "The effect site"))
   expect_equal(h$anchor, c("the-effect-site", "ke0-and-tpeak", "the-effect-site-2"))
-  expect_equal(nrow(helpPageHeadings("scenarios/propofol-bolus")), 0)
+  expect_equal(nrow(helpPageHeadings("drugs/index")), 0)
+})
+
+test_that("a scenario's written headings are searched and open its page there (Devin on #1075)", {
+  quick <- helpQuickIndexCached()
+  expect_true("Making a video" %in% helpPageHeadings("scenarios/visualizer-propofol-bolus")$text)
+  hits <- helpSearch("making a video", quick)
+  row <- hits[hits$id == "scenarios/visualizer-propofol-bolus", ]
+  expect_equal(nrow(row), 1)
+  expect_equal(row$anchor, "making-a-video")
 })
 
 test_that("a heading ranks a page below one whose title holds the term", {
@@ -80,7 +89,31 @@ test_that("a heading ranks a page below one whose title holds the term", {
   expect_equal(hits$id[1], "models/pregnancy")
   byHeading <- hits[!is.na(hits$anchor), ]
   expect_gt(nrow(byHeading), 0)
-  expect_true(all(byHeading$hits >= 50 & byHeading$hits < 100))
+  expect_true(all(byHeading$tier == 2))
+})
+
+test_that("no count carries a page past a better kind of match (Devin and CodeRabbit on #1075)", {
+  index <- fakeFullIndex()
+  # The kind of match each page has for "pregnancy", from the index as it is
+  base <- helpSearch("pregnancy", index, maxHits = 10000L)
+  headingPage <- base$id[base$tier == 2][1]
+  titlePages <- base$id[base$tier >= 3]
+  textOnly <- setdiff(index$id, base$id)[1]
+  # A heading page and a text-only page mentioning it far more often than
+  # any page whose title holds it: one score of count + 50 for a heading +
+  # 100 for a title put them first
+  index$text[index$id == headingPage] <- strrep("pregnancy ", 500)
+  index$text[index$id == textOnly] <- strrep("pregnancy ", 1000)
+  index <- helpIndexWithText(index, index$text)
+  hits <- helpSearch("pregnancy", index, maxHits = 10000L)
+  expect_false(is.unsorted(rev(hits$tier)))
+  expect_gt(match(headingPage, hits$id), max(match(titlePages, hits$id)))
+  expect_gt(match(textOnly, hits$id), max(which(hits$tier >= 2)))
+  # and within a kind, the count decides
+  expect_equal(hits$id[hits$tier == 2][1], headingPage)
+  expect_equal(hits$hits[hits$id == textOnly], 1000)
+  # nor can text-only pages push a heading out of the first 25
+  expect_true(headingPage %in% helpSearch("pregnancy", index)$id)
 })
 
 test_that("search matches a fixed string, whatever its case", {
@@ -141,10 +174,16 @@ test_that("the index the deploy ships is read only for the commit it was built f
     index <- fakeFullIndex()
     index
   })
-  path <- withr::local_tempfile(fileext = ".rds")
+  dir <- withr::local_tempdir()
+  path <- file.path(dir, HELP_SEARCH_INDEX_FILE)
   expect_error(helpSearchIndexWrite(path, commit = ""), "needs the commit")
+  helpSearchIndexWrite(path, commit = "0000000")
+  # written beside the file and renamed into place, over one already there,
+  # with nothing left beside it (CodeRabbit on #1075)
   helpSearchIndexWrite(path, commit = "abc1234def")
+  expect_equal(list.files(dir, all.files = TRUE, no.. = TRUE), HELP_SEARCH_INDEX_FILE)
   shipped <- readRDS(path)
+  expect_equal(shipped$commit, "abc1234def")
   expect_null(shipped$index$low)
 
   expect_false(helpSearchIndexShipped(NULL, "abc1234def"))
