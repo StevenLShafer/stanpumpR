@@ -430,6 +430,7 @@ const Player = {
         if (this.gas) { this.gasSetup(r); View.gasSetup(r, this.ui); }
         else this.ivSetup(r);
         Flat.setRun(r, this.ui, T => this.stateAt(T));
+        Trends.setRun(r);
         const slider = this.$('t');
         slider.min = r.t[0]; slider.max = r.t[r.t.length - 1]; slider.step = 'any';
         this.$('end').textContent = hms(r.t[r.t.length - 1]);
@@ -674,7 +675,11 @@ const Player = {
         if (this.view === '3d') Cards.fit('3d');
         // After the cards are filled: the 2D layout measures them (Gemini,
         // 712e43a: drawn first, the first frame saw empty cards).
+        // The trends take their room first, the 2D view fits what is left,
+        // and the trends are drawn around the cards as they then stand.
+        Trends.place(this.view);
         Flat.draw(st);
+        Trends.draw(this.T);
     },
 
     // The amounts card, bottom right (key a): administered, then in the
@@ -702,7 +707,7 @@ const Player = {
     },
     // The cards fitted again, and the 2D drawing laid out around them (Gemini, 712e43a).
     refit() {
-        if (this.view === '2d') { if (Flat.last) Flat.draw(Flat.last); }
+        if (this.view === '2d') { if (Flat.last) { Trends.place('2d'); Flat.draw(Flat.last); Trends.draw(this.T); } }
         else Cards.fit('3d');
     },
     // A passing note on the message card, unless it is saying something else.

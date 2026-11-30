@@ -175,15 +175,75 @@ roundGasFlows <- function(DT) {
   DT
 }
 
+# Guarantee a fresh gas whenever a gas is in the dose table: air, at the
+# ventilator's rate.
+#
+# The rule (Steven L. Shafer, 2026-11-29): "When any gas is started, air is
+# selected automatically, with 21% oxygen of course. Start the ventilator at
+# the nominal rate ... Start Air at the same rate as the ventilator. Set the
+# gas to 0 (unless it's air, in which case the above applies). That will open
+# the plot with a patient who is ventilated and at least on room air."
+#
+# Why: with a ventilation set and no fresh gas the engine's circle is closed,
+# and the oxygen in it is consumed within minutes, so a table holding only an
+# agent at 0 had nothing sensible to draw.
+#
+# An air row is added, at time 0 and the first ventilation's rate, when the
+# table has a gas, no air row, and no fresh gas flow above 0 (oxygen or nitrous
+# oxide); an air row named by hand with its flow still blank is given the same
+# rate.  A table that already has its carrier, or an air flow the user entered
+# (0 included), is left alone.  Run after ensureGasVentilation(), whose rate it reads.
+# Like the other rules it writes a visible, editable row, not a hidden engine
+# default, and returns DT untouched when there is nothing to do.
+ensureGasAir <- function(DT) {
+  if (!is.data.frame(DT) || !all(c("Drug", "Time", "Dose", "Units") %in% names(DT))) return(DT)
+
+  drug <- as.character(DT$Drug)
+  if (!any(drug %in% setdiff(gasDrugNames(), "ventilation"))) return(DT)
+  dose <- suppressWarnings(as.numeric(as.character(DT$Dose)))
+  if (any(drug %in% c("oxygen", "nitrousOxide") & !is.na(dose) & dose > 0)) return(DT)
+  vent <- dose[drug == "ventilation"]
+  vent <- vent[!is.na(vent) & vent > 0]
+  if (length(vent) == 0) return(DT)
+  # a flowmeter's 0.1 L/min (roundGasFlows()), and never 0
+  rate <- as.character(max(round(vent[1], 1), 0.1))
+
+  # Air named by hand, its flow not yet typed: the same rate.  A flow the
+  # user entered, 0 included, is never overwritten.
+  air <- which(drug == "air")
+  if (length(air) > 0) {
+    blank <- air[is.na(DT$Dose[air]) | as.character(DT$Dose[air]) == ""]
+    if (length(blank) == 0 || length(blank) < length(air)) return(DT)
+    for (col in c("Drug", "Time", "Dose", "Units")) DT[[col]] <- as.character(DT[[col]])
+    first <- blank[1]
+    DT$Dose[first] <- rate
+    if (is.na(DT$Time[first]) || DT$Time[first] == "") DT$Time[first] <- "0"
+    if (is.na(DT$Units[first]) || DT$Units[first] == "") DT$Units[first] <- "L/min"
+    return(DT)
+  }
+
+  for (col in c("Drug", "Time", "Dose", "Units")) DT[[col]] <- as.character(DT[[col]])
+  # directly above the ventilation row, with the other gases
+  at <- which(drug == "ventilation")[1]
+  new <- DT[at, , drop = FALSE]
+  new$Drug <- "air"; new$Time <- "0"; new$Units <- "L/min"
+  new$Dose <- rate
+  DT <- rbind(DT[seq_len(at - 1), , drop = FALSE], new, DT[at:nrow(DT), , drop = FALSE])
+  rownames(DT) <- NULL
+  DT
+}
+
 # Every rule the dose table must satisfy once a gas is in it, in the order they
 # depend on one another: oxygen first (it is a gas, so it can trigger the
 # ventilation row), then rounding (which can round a tiny ventilation to 0),
-# then ventilation (which replaces a 0).  Returns DT untouched when no rule
-# applies, so callers can detect a change with identicalTable().
+# then ventilation (which replaces a 0), then air (at the ventilation's rate).
+# Returns DT untouched when no rule applies, so callers can detect a change
+# with identicalTable().
 applyGasTableRules <- function(DT, weight = 70) {
   DT <- ensureGasOxygen(DT)
   DT <- roundGasFlows(DT)
-  ensureGasVentilation(DT, weight)
+  DT <- ensureGasVentilation(DT, weight)
+  ensureGasAir(DT)
 }
 
 # The dose table held to its row limit: at most MAX_DOSE_ROWS - 1 rows, blank

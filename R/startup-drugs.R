@@ -79,11 +79,10 @@ startupDrugChoices <- function(drugDefaults = getDrugDefaultsGlobal()) {
 #' (two rows for the drugs in STARTUP_UNITS), in the menu's order, then
 #' STARTUP_BLANK_ROWS blank rows to type into.
 #'
-#' An inhaled agent also brings an oxygen row, with its flow left blank: an
-#' agent needs fresh gas to carry it, and a blank flow is the one nitrous oxide
-#' fills in at 21% once its own flow is entered (ensureGasOxygen()), where an
-#' explicit 0 would be kept.  The ventilation row is added by the dose table's
-#' gas rules, as for any gas entered by hand.
+#' An inhaled agent's fresh gas (air at the ventilator's rate) and its
+#' ventilation row are added by the dose table's gas rules, as for any gas
+#' entered by hand (ensureGasAir(), ensureGasVentilation(); Shafer,
+#' 2026-11-29).  Until then an agent brought an oxygen row with a blank flow.
 #'
 #' @param drugs the chosen drug names.  They come from the browser, so anything
 #'   the menu does not offer is dropped.
@@ -101,12 +100,6 @@ startupDoseTable <- function(drugs, drugDefaults = getDrugDefaultsGlobal()) {
     }
     data.frame(Drug = drug, Time = "0", Dose = "0", Units = units)
   })
-  gas <- which(isGasDrug(drugs))
-  if (length(gas) > 0) {
-    oxygen <- data.frame(Drug = "oxygen", Time = "0", Dose = "", Units = "L/min")
-    rows[[gas[1]]] <- rbind(oxygen, rows[[gas[1]]])
-  }
-
   blanks <- doseTableNewRow[rep(1, STARTUP_BLANK_ROWS), ]
   dt <- do.call(rbind, c(rows, list(blanks)))
   rownames(dt) <- NULL

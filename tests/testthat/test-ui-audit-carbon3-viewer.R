@@ -13,7 +13,7 @@
 #   M7  a debug log written a line at a time copied the whole log once per
 #       line of a table, and grew without bound.
 # The viewer's side of each (tools/viewer/src) is tested in
-# tools/viewer/tests/viewer-injection.test.mjs, with H2 (the pop-off valve
+# tools/viewer/tests/viewer-injection.test.mjs, with H2 (the vented agent
 # drawn running backwards) and the rest of M7.
 #
 # Drafted by Claude Code, 2026-11-15, at the request of Steven L. Shafer.

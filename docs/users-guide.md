@@ -513,9 +513,9 @@ space, so the alveolar ventilation, which is what exchanges gas, is 70% of what
 you enter.
 
 Ventilation must be greater than zero whenever a gas is being given. If you
-enter a gas without a ventilation row, one is added for you: 5.7 L/min at 70 kg,
-scaled the same way as cardiac output. That is the minute ventilation whose
-alveolar part is GasMan's default alveolar ventilation of 4 L/min. Entering
+enter a gas without a ventilation row, one is added for you: 4.5 L/min at 70 kg,
+in proportion to weight, with air at the same rate unless a fresh gas is
+already flowing. Together they hold the arterial carbon dioxide at 40 mmHg. Entering
 nitrous oxide also adds an oxygen row, starting at 21% of the fresh gas. Gas
 flows and ventilation are rounded to the nearest 0.1 L/min.
 

@@ -1537,7 +1537,7 @@ app_server <- function(input, output, session) {
         washout = washout,
         age     = age(),
         macThreshold = macThreshold(),
-        bloodGases = isTRUE(input$showBloodGases),
+        bloodGases = if (isTRUE(input$showBloodGases)) TRUE else "carbonDioxide",
         phStat = phStat()
       )
     }, name = "gases() reactive")
@@ -1639,7 +1639,9 @@ app_server <- function(input, output, session) {
       if (inherits(e, "shiny.silent.error")) stop(e)
       FALSE
     })
-    shinyjs::toggle(id = "field_phStat", condition = isTRUE(input$showBloodGases) && cold)
+    # the carbon dioxide panel is drawn with every ventilated run
+    ventilated <- tryCatch("ventilation" %in% doseTable()$Drug, error = function(e) FALSE)
+    shinyjs::toggle(id = "field_phStat", condition = isTRUE(ventilated) && cold)
   })
   # Plasma bicarbonate (R/gasCarbonDioxide.R): the arterial pH
   bicarbonate <- debounce(reactive({
@@ -2044,7 +2046,7 @@ app_server <- function(input, output, session) {
           gasEntries <- gasDrugEntries(sim, DTg[isGasDrug(DTg$Drug), , drop = FALSE],
                                        drugDefaults(), plotMaximum(), age = age(),
                                        macThreshold = macThreshold(),
-                                       bloodGases = isTRUE(input$showBloodGases),
+                                       bloodGases = if (isTRUE(input$showBloodGases)) TRUE else "carbonDioxide",
                                        phStat = phStat())
           if (isTRUE(input$opioidMacInteraction))
             gasEntries <- applyOpioidMacInteraction(gasEntries, if (length(out)) out else drugs())

@@ -228,9 +228,91 @@ test_that("the blood gas lines are drawn whatever the line types, and not under 
                     built$plot$scales$get_scales("linetype")$get_breaks()))
   # Both lines blank: the blood gases are still drawn
   both <- draw(plasmaLinetype = "blank", effectsiteLinetype = "blank")
-  expect_true(all(isBloodGasSeries(unique(as.character(both$plotResults$Drug)))))
+  # (and oxygen's own lines, OXYGEN_SITES)
+  expect_true(all(isBloodGasSeries(setdiff(unique(as.character(both$plotResults$Drug)), "oxygen"))))
   # Under normalization none is
   n <- draw(normalization = "Peak plasma")
   expect_false(any(isBloodGasSeries(as.character(n$plotResults$Drug))))
   expect_true("sevoflurane" %in% as.character(n$plotResults$Drug))
+})
+
+# Steven L. Shafer, 2026-11-29: with 2 L/min of oxygen the oxygen panel read
+# about 62% and flat, "The only gas going into the system is oxygen. It should
+# asymptotically approach 100%."  The engine's alveolar oxygen did; the panel
+# drew only the arterial tension (the 10% shunt), the end-tidal line being the
+# plasma line, blank by default.
+test_that("the oxygen panel draws the end-tidal line whatever the line types", {
+  DT <- data.frame(Drug = c("oxygen", "sevoflurane", "ventilation"), Time = 0,
+                   Dose = c(2, 2, 5.1), Units = c("L/min", "%", "L/min"))
+  sim <- simulateGases(DT, weight = 60, maximum = 180, height = 170, age = 50, sex = "male")
+  e <- gasDrugEntries(sim, DT, maximum = 180, age = 50)
+  p <- simulationPlot(e, events = NULL, drugDefaults = getDrugDefaultsGlobal(),
+                      eventDefaults = NULL, plasmaLinetype = "blank",
+                      effectsiteLinetype = "solid")
+  r <- p$plotResults
+  o2 <- r[r$Drug == "oxygen", ]
+  expect_equal(sort(unique(as.character(o2$Site))), sort(unname(OXYGEN_SITES)))
+  endTidal <- o2$Y[o2$Site == OXYGEN_SITES[["endTidal"]]]
+  arterial <- o2$Y[o2$Site == OXYGEN_SITES[["arterial"]]]
+  # all but the carbon dioxide and the agent is oxygen once the nitrogen is gone
+  expect_gt(utils::tail(endTidal, 1), 90)
+  expect_lt(utils::tail(endTidal, 1), 95)
+  expect_lt(utils::tail(arterial, 1), 70)
+  # the inspired oxygen, as the monitor's FiO2: the fresh gas less the 2% of
+  # sevoflurane, above end-tidal throughout
+  inspired <- o2$Y[o2$Site == OXYGEN_SITES[["inspired"]]]
+  expect_equal(unname(OXYGEN_SITES), c("FiO2", "EtO2", "PaO2", "SpO2"))
+  expect_gt(utils::tail(inspired, 1), 97)
+  expect_lte(utils::tail(inspired, 1), 98.01)
+  expect_gt(utils::tail(inspired, 1), utils::tail(endTidal, 1))
+  # the saturation, as the pulse oximeter's SpO2: the engine's SaO2
+  saturation <- o2$Y[o2$Site == OXYGEN_SITES[["saturation"]]]
+  expect_equal(utils::tail(saturation, 1), utils::tail(e$oxygen$arterialOxygen$SaO2, 1))
+  expect_gt(utils::tail(saturation, 1), 99)
+  # the other gases keep the ordinary sites
+  expect_true(all(as.character(r$Site[r$Drug == "sevoflurane"]) %in% c("Plasma", "Effect Site")))
+  # under normalization oxygen is drawn as it was
+  n <- simulationPlot(e, events = NULL, drugDefaults = getDrugDefaultsGlobal(),
+                      eventDefaults = NULL, normalization = "Peak effect site")$plotResults
+  expect_false(any(as.character(n$Site) %in% OXYGEN_SITES))
+})
+
+test_that("the carbon dioxide panel alone is what every gas run from the app draws", {
+  # Steven L. Shafer, 2026-11-30: "When the gas engine is started, we should
+  # add End tidal CO2 as well"
+  sim <- bgSim()
+  plain <- gasDrugEntries(sim, bgRows(), maximum = 60, age = 40)
+  only <- gasDrugEntries(sim, bgRows(), maximum = 60, age = 40, bloodGases = "carbonDioxide")
+  all <- gasDrugEntries(sim, bgRows(), maximum = 60, age = 40, bloodGases = TRUE)
+  expect_equal(setdiff(names(only), names(plain)),
+               unname(GAS_BLOOD_GAS_SERIES[c("ventilation", "carbonDioxide")]))
+  expect_equal(only$carbonDioxide, all$carbonDioxide)
+  # its hover does not need the pH panel
+  expect_match(bloodGasHover("carbonDioxide", only, 30), "^end-tidal carbon dioxide \\d+ mmHg, arterial \\d+ mmHg$")
+  expect_match(deparse(body(app_server)), 'else "carbonDioxide"', fixed = TRUE, all = FALSE)
+})
+
+test_that("the ventilation panel draws the ventilation set and the ventilation delivered", {
+  # Steven L. Shafer, 2026-11-30: "the ventilatory rate should show up in the
+  # plot as well, since virtually everything else is a function of the
+  # ventilatory rate"
+  rows <- data.frame(Drug = c("air", "ventilation", "ventilation"), Time = c(0, 0, 30),
+                     Dose = c(4.5, 4.5, 3), Units = "L/min")
+  sim <- simulateGases(rows, weight = 70, age = 40, maximum = 60, height = 170, sex = "male")
+  e <- gasDrugEntries(sim, rows, maximum = 60, age = 40, bloodGases = "carbonDioxide")
+  v <- e$minuteVentilation$ventilation
+  expect_equal(unique(v$set[v$Time < 30]), 4.5)
+  expect_equal(unique(v$set[v$Time > 30]), 3)
+  expect_equal(v$delivered, sim$ventilation)
+  # the fresh gas adds to what is delivered
+  expect_gt(v$delivered[2], 6)
+  expect_match(bloodGasHover("minuteVentilation", e, 10),
+               "^ventilation set 4.5 L/min, delivered 6\\.\\d+ L/min$")
+  p <- simulationPlot(e, events = NULL, drugDefaults = getDrugDefaultsGlobal(),
+                      eventDefaults = NULL, plasmaLinetype = "blank",
+                      effectsiteLinetype = "blank")$plotResults
+  expect_equal(sort(unique(as.character(p$Site[p$Drug == "minuteVentilation"]))),
+               sort(unname(VENTILATION_SITES)))
+  # none without the gas rows, and none in GasMan's mode
+  expect_null(gasBloodGasEntries(sim, seq(0, 60, 1))$minuteVentilation)
 })

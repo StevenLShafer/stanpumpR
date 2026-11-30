@@ -246,3 +246,7 @@ body.over #message .card { border-color: var(--accent); }
   border-radius: 6px; padding: 4px 14px; cursor: pointer; }
 #videoCard button.go { background: var(--accent); border-color: var(--accent); color: #fff; }
 #videoCard button:disabled { opacity: 0.45; cursor: default; }
+
+/* ── the trends: time against value, between the 2D view's cards (trends.js) ── */
+#trends { position: fixed; inset: 0; z-index: 1; pointer-events: none; display: none; }
+body.trends.flat #trends { display: block; }
