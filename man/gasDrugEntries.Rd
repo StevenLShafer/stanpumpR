@@ -35,7 +35,8 @@ MAC to fall to \code{macThreshold}.  See R/gasRecovery.R.}
 
 \item{macThreshold}{threshold for the MAC series, in multiples of MAC}
 
-\item{bloodGases}{whether to add the carbon dioxide, pH and oxygen
+\item{bloodGases}{\code{"carbonDioxide"} to add the carbon dioxide panel
+alone; TRUE to add the carbon dioxide, pH and oxygen
 saturation series (\code{GAS_BLOOD_GAS_SERIES}), for a run that carries
 carbon dioxide as a state}
 

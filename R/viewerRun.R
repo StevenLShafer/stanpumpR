@@ -625,8 +625,8 @@ viewerRun <- function(entry, minimum, maximum, category = NA_character_,
 #' at the start of each interval, as here). The viewer derives every flow from
 #' the amounts (player.js): into each tissue its capacity times the rise in its
 #' partial pressure, out of the lungs into the blood their sum, from the
-#' circuit into the lungs that plus the lungs' own rise, and out through the
-#' pop-off valve the agent delivered less the agent held.
+#' circuit into the lungs that plus the lungs' own rise, and vented, the
+#' agent delivered less the agent held.
 #'
 #' The blood (Shafer, 2026-11-17, from GasMan's display, which shows ART and
 #' VEN): `venous` is the mixed venous partial pressure, the tissues' tensions
@@ -782,7 +782,16 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
     # The arterial saturation and PaO2 where an endobronchial tube shunts
     # blood (R/arterialOxygen.R; Shafer, 2026-11-19), shown under the title
     saturation = if (shunted && !is.null(gr$arterialOxygen)) at(gr$arterialOxygen$SaO2) else NULL,
-    paO2 = if (shunted && !is.null(gr$arterialOxygen)) at(gr$arterialOxygen$PaO2) else NULL,
+    paO2 = if (shunted && !is.null(gr$arterialOxygen))
+      at(if (is.null(gr$arterialOxygen$shown)) gr$arterialOxygen$PaO2 else gr$arterialOxygen$shown)
+    else NULL,
+    # The alveolar oxygen tension, mmHg, for the Visualizer's trends
+    alveolarO2 = if (shunted && !is.null(gr$arterialOxygen)) at(gr$arterialOxygen$PAO2) else NULL,
+    # End-tidal and arterial carbon dioxide (mmHg) and the arterial pH, as
+    # the app shows them (gasShownBloodGases()), for the trends
+    etCO2 = if (!is.null(gr$bloodGases)) at(gr$bloodGases$PETCO2) else NULL,
+    paCO2 = if (!is.null(gr$bloodGases)) at(gr$bloodGases$PaCO2) else NULL,
+    pH = if (!is.null(gr$bloodGases)) at(gr$bloodGases$pH) else NULL,
     # One number, or with physiology events the output in force at each time
     cardiacOutput = if (is.null(steps)) (if (is.null(gr$Qco)) body$Q_cardiac else gr$Qco)
                     else if (!is.null(gr$cardiacOutput)) gr$cardiacOutput

@@ -1232,7 +1232,7 @@ test('gas: in 3D the cards over a glass and an arrow give the numbers', { skip }
   assert.match(fresh, /Fresh gas, 1\.0 L\/min/);
   assert.match(fresh, /Delivered/);
   assert.match(fresh, /Greenhouse effect [0-9.]+ kg CO₂e an hour/);
-  assert.match(await tip('ga:vented'), /pop-off/);
+  assert.match(await tip('ga:vented'), /^Vented/);
   // After the flow is cut the brain gives agent back: its card says so.
   assert.ok(st.flow.vrg < 0, 'the VRG is giving agent back at 20 minutes');
   assert.match(await tip('ga:vrg'), /VRG → blood → lungs/);
@@ -1372,6 +1372,44 @@ test('gas: the shunt fraction a tube was run at is named under the title (2026-1
   assertClean(page);
 });
 
+// Steven L. Shafer, 2026-11-30: the graphs of oxygen and carbon dioxide
+// against time, in the room between the 2D view's two cards (trends.js).
+test('gas 2D: the oxygen and carbon dioxide graphs are drawn between the cards, and nowhere else', { skip }, async t => {
+  const page = await viewerPage(t);
+  await page.setViewport({ width: 1673, height: 1126 });
+  const n = GAS.t.length, fill = v => Array.from({ length: n }, () => v);
+  const r = clone(GAS);
+  Object.assign(r, { saturation: fill(97), paO2: fill(90), alveolarO2: fill(100), etCO2: fill(35), paCO2: fill(40), pH: fill(7.4) });
+  assert.equal(await loadRun(page, r), true);
+  const seen = () => page.evaluate(() => {
+    const box = id => { const b = document.getElementById(id).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, w: b.width }; };
+    const svg = document.querySelector('#trends svg');
+    const frames = svg ? [...svg.querySelectorAll('rect[fill="none"]')].map(q => q.getBoundingClientRect()).map(b => ({ l: b.left, r: b.right })) : [];
+    return { text: svg ? svg.textContent : '', frames, readout: box('readout'), amounts: box('amounts'), view: Player.view };
+  });
+  let s = await seen();
+  assert.equal(s.view, '2d');
+  assert.match(s.text, /Oxygen.*Alveolar 100.*Arterial 90.*Carbon dioxide.*End-tidal 35.*Arterial 40/);
+  assert.ok(s.frames.length >= 2);
+  for (const f of s.frames) assert.ok(f.l > s.readout.r && f.r < s.amounts.l, 'a graph meets a card');
+  // not in the 3D view
+  await page.keyboard.press('v');
+  assert.equal((await seen()).text, '');
+  await page.keyboard.press('v');
+  assert.match((await seen()).text, /Carbon dioxide/);
+  // none in a window with no room between the cards
+  await page.setViewport({ width: 800, height: 600 });
+  await new Promise(done => setTimeout(done, 300));
+  assert.equal((await seen()).text, '');
+  // a run without the series draws none, and half of them is refused
+  await page.setViewport({ width: 1673, height: 1126 });
+  assert.equal(await loadRun(page, clone(GAS)), true);
+  assert.equal((await seen()).text, '');
+  const bad = clone(r); delete bad.pH;
+  assert.equal(await loadRun(page, bad), false);
+  assertClean(page);
+});
+
 test('gas: markup and malformed fields are refused, the name is shown as text', { skip }, async t => {
   const page = await viewerPage(t);
   for (const [mutate, names] of [[r => { r.units.conc = '%' + P; }, 'units.conc'],
@@ -1497,7 +1535,7 @@ test('M7: a dose a billion times too large is drawn within the camera\'s reach, 
   assertClean(page);
 });
 
-test('H2: the pop-off valve never runs backwards, and a sound run is vented as before', { skip }, async t => {
+test('H2: the vented agent never runs backwards, and a sound run is vented as before', { skip }, async t => {
   const page = await viewerPage(t);
   await page.setViewport({ width: 1200, height: 800 });
   // The example: nothing to clamp, the vented agent exactly delivered less held.

@@ -318,9 +318,9 @@ test_that("TCI rows and inhaled agents are not simulated beyond a week", {
 })
 
 test_that("removing the rows the week rule names clears it, for an agent from the startup menu", {
-  # The menu adds oxygen, with its flow left blank, before an inhaled agent;
-  # the cleaned table leaves that row out, but while it is there the gas rules
-  # keep adding ventilation back, so the message has to name it.
+  # The gas rules add ventilation and, at its rate, air to an inhaled agent
+  # from the menu (2026-11-29); while the air row is there they keep adding
+  # ventilation back, so the message has to name all three.
   shiny::testServer(app_server, {
     sent <- recordMessages(session)
     startApp(session, timeMode = "relative")
@@ -329,17 +329,17 @@ test_that("removing the rows the week rule names clears it, for an agent from th
     do.call(session$setInputs, chosen)
     session$setInputs(startup_ok = 1)
     expect_setequal(doseTable()$Drug[nzchar(doseTable()$Drug)],
-                    c("oxygen", "sevoflurane", "cefazolin", "ventilation"))
+                    c("air", "sevoflurane", "cefazolin", "ventilation"))
     session$setInputs(timeUnits = "days")
     echo(session, sent)
     session$setInputs(maximum = maxTimeValue(14 * MINS_PER_DAY))
     session$elapse(500)
     violation <- timeUnitViolation()
-    for (drug in c("oxygen", "sevoflurane", "ventilation")) expect_match(violation, drug)
+    for (drug in c("air", "sevoflurane", "ventilation")) expect_match(violation, drug)
     expect_no_match(violation, "cefazolin")
     # the user removes the rows named and applies
     dt <- doseTable()
-    doseTableHistory()$do(dt[!dt$Drug %in% c("oxygen", "sevoflurane", "ventilation"), ])
+    doseTableHistory()$do(dt[!dt$Drug %in% c("air", "sevoflurane", "ventilation"), ])
     session$setInputs(dosetable_apply = 1)
     expect_null(timeUnitViolation())
     # The simulation runs again; cefazolin, at the startup menu's 0, is

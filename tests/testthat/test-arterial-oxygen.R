@@ -160,6 +160,14 @@ test_that("the Visualizer carries the arterial saturation only where blood is sh
   # (85.5 until Dash's curve, 2026-11-29)
   expect_equal(run$saturation[length(run$t)], 83.7, tolerance = 0.01)
   expect_length(run$paO2, length(run$t))
+  # The series of the Visualizer's graphs (2026-11-30): alveolar oxygen above
+  # arterial, end-tidal carbon dioxide below arterial, the pH with them
+  for (k in c("alveolarO2", "etCO2", "paCO2", "pH")) expect_length(run[[k]], length(run$t))
+  last <- length(run$t)
+  expect_gt(run$alveolarO2[last], run$paO2[last])
+  expect_lt(run$etCO2[last], run$paCO2[last])
+  expect_gt(run$pH[last], 7)
+  expect_lt(run$pH[last], 7.8)
   # With the shunt under anesthesia too, which every run from the app has
   usual <- gasDrugEntries(simulateGases(DT, 70, 40, maximum = 60), DT, maximum = 60, age = 40)
   expect_equal(utils::tail(viewerGasRun(usual$sevoflurane, 0, 60)$saturation, 1), 100,

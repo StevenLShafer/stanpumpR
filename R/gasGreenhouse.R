@@ -29,7 +29,7 @@
 # No later source was read here; whether to move to one is Shafer's decision.
 #
 # WHAT IS EMITTED.  Nothing in the gas engine removes agent from the body or
-# the circuit except the pop-off valve: there is no metabolism.  So all the
+# the circuit except by being vented: there is no metabolism.  So all the
 # agent delivered reaches the atmosphere, through the valve during the case or
 # breathed out after it, unless it is captured.  The CO2 equivalent is
 # therefore counted on the agent DELIVERED, not only the agent vented so far.

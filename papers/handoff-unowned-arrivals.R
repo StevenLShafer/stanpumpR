@@ -1,35 +1,108 @@
 # =============================================================================
-# HANDOFF BRIEF -- "Pending-work arrivals: the 14 unowned papers"
+# HANDOFF BRIEF -- "Pending-work arrivals: the unowned papers"
 #
 # Written 2026-11-28 by the Paper management session for the session that takes
 # this on.  Run it: it prints your work list from papers/pending-work.csv rather
 # than repeating it, so it cannot go stale the way a copied list would.
 #
-#   Rscript papers/handoff-unowned-arrivals.R
+# Run it from the repository root.  In PowerShell, which is what the desktop
+# app's Run button types into:
+#
+#   & "C:/Program Files (x86)/R/R-4.6.1/bin/Rscript.exe" papers/handoff-unowned-arrivals.R
+#
+# and in Git Bash, where the ampersand is not wanted:
+#
+#   "C:/Program Files (x86)/R/R-4.6.1/bin/Rscript.exe" papers/handoff-unowned-arrivals.R
+#
+# Two things went wrong with this one line, both caught in review (PR #1065).
+# It said plain "Rscript", which is not on PATH on Grey -- item 2 under WHAT
+# WILL WASTE YOUR TIME says so, so the file contradicted itself (Devin).  Then
+# the full path alone is a parse error in PowerShell, which reads a quoted
+# string as a string and not as a command: it needs the call operator
+# (CodeRabbit).  Both were checked by running them.
 #
 # -----------------------------------------------------------------------------
 # WHAT THIS IS
 #
 # papers/pending-work.csv is the register of work parked for want of a paper
 # (AGENTS.md, "Work that is waiting on a paper is written down BEFORE the pull
-# request closes").  The archive pipeline ran on 2026-11-28 and closed the loop
-# on a batch of them: the paper arrived, so the work can be done.  Of those, 29
-# are the gas engine, 8 the surgical biologics and 1 an antimicrobial -- and
-# live sessions already own all three areas.  The 14 below are the remainder,
-# owned by nobody.  They are yours.
+# request closes").  The archive pipeline closes the loop on them as papers
+# arrive: the paper is here, so the work can be done.  Areas a live session
+# already owns are left to it -- on 2026-11-28, when this was written, that was
+# 29 gas engine rows, 8 surgical biologics and 1 antimicrobial.  What is left
+# was owned by nobody THAT DAY, and is yours subject to the one check below,
+# because those three areas are a list of names and not a live reading.
+#
+# HOW MANY is not written here on purpose.  It was 14 that day and 20 two days
+# later, because the pipeline kept filing papers: four of those were waiting on
+# one paper, the NCD-RisC adult heights (PMID 27458798), which several models
+# need to anchor a cohort.  The list below is computed when you run this, so a
+# number written into this prose would be wrong and the list will not be -- in
+# WHICH ROWS ARE OPEN.  Which rows are OWNED is the part it cannot compute, and
+# that is the check in the greeting: the register has no field for who owns a
+# row, so a stale exclusion hides work nobody does, and an area taken up since
+# shows up here as yours when it is not.
 #
 # Each row names its own paper, what reading it would settle, and the files to
 # change.  Most are small: confirm numbers on the PDF, write a digest card,
 # anchor a model at its source's cohort.  None is a new drug from scratch.
 #
 # -----------------------------------------------------------------------------
+# RUN THIS ON GREY, NOT IN THE CLOUD
+#
+# This session belongs on the computer that holds the archive:
+#
+#   1. C:/dev/stanpumpRPapers is a junction to the Google Drive folder on that
+#      machine, and this script stops without it.  A cloud container has no such
+#      path, and finding each paper through the connector instead -- search for
+#      its title, download it, convert it -- is several calls per paper where
+#      Grey has one.
+#   2. You have to be able to message Paper management, and it is on Grey.
+#   3. A cloud container is a shallow clone whose fetch refspec covers only
+#      master, which makes the stop hook's "unpushed commits" warning wrong
+#      about twenty times an evening (AGENTS.md has the verification to use).
+#
+# NOT a reason, though the first draft of this paragraph said it was: that a
+# cloud session cannot read the PDFs properly.  It can.  AGENTS.md says how --
+# download_file_content, save the bytes, pdftotext -layout, and render the page
+# when a table is at stake.  What it must not do is read a paper through the
+# connector's own text rendering, which scrambles two-column and older layouts;
+# that is a trap for either machine and not a property of the cloud (Devin,
+# PR #1065).
+#
+# So none of this forbids a cloud session from doing stanpumpR work, or even
+# this work.  It is friction, and the friction is enough to choose Grey.
+#
+# -----------------------------------------------------------------------------
 # THE FIRST THING TO DO IS SAY HELLO
 #
 # Message the Paper management session before you start:
 #
-#   SendMessage(to = "Paper management [4778e7]",
-#               message = "<your session name> is up. Taking the 14 unowned
-#                          arrivals. Starting with PMID 41152149 (lumefantrine).")
+# Address it by NAME alone, "Paper management", with no [ref].  A session's ref
+# changes -- this file said [4778e7] and the session was [f99383] by the time
+# the first reader ran it, which that reader reported back (2026-11-30).  The
+# bare name resolves, and a ref is only needed when two sessions share a name.
+#
+# This script PRINTS that message at the end, filled in from the list it just
+# computed.  Send what it prints.  It used to be written out here naming
+# lumefantrine, which the script drops from the list the moment that row is
+# finished -- the greeting would then have announced a row that was not in the
+# list below it (CodeRabbit, PR #1065; the suggested order had the same fault
+# and was fixed on #1045, and this was the last hard-coded row left).
+#
+# Ask it two things in that first message.  WAIT FOR THE FIRST ANSWER before
+# you start, because the list in front of you is wrong in both directions
+# without it:
+#
+#   * whether the three areas this script excludes are still owned, and whether
+#     a fourth has appeared.  The exclusions are names written down on
+#     2026-11-28 and nothing can refresh them, so a session that has since
+#     ended leaves its rows hidden from you, and an area taken up since is in
+#     your list and is not yours.  Reconcile the gas, biologics and
+#     antimicrobial vectors -- under "The three areas a live session already
+#     owns" below -- with what you are told, before you begin;
+#   * whether anything has been filed since the list was computed.  That one
+#     only adds rows, so it need not hold you up.
 #
 # That session owns the paper archive -- every PDF, the _build pipeline and the
 # FDA monographs -- and it is the ONLY session that may touch them, because
@@ -144,23 +217,40 @@ held <- unique(sub("^PMID_(\\d+).*$", "\\1", pdfs[article]))
 # never reach this list, and over-reporting is the safe direction anyway.
 settled <- grepl("^done(\\s+https?://\\S+)?$", trimws(tolower(rows$status)))
 
-# The three areas a live session already owns, as of 2026-11-28.
+# The three areas a live session already owns, AS OF 2026-11-28, and this part
+# cannot refresh itself the way the rest of the list does: there is no field in
+# the register that says who owns a row, so these are names written down on the
+# day (Devin, PR #1065, which is right that a live list with a frozen filter is
+# half a list).  Before you start, ask Paper management whether the three areas
+# are still owned and whether a fourth has appeared; a row wrongly excluded here
+# is work nobody does, which is the failure this register exists to prevent.
 gas <- grepl(paste0("gas-engine|advanceClosedFormGas|altitude\\.R|arterialOxygen|",
                     "gasRecovery|GAS_|endobronchial|gasProperties|inhaled-agents|",
                     "gas-differences"),
              paste(rows$where, substr(rows$what_the_paper_would_let_us_do, 1, 300)),
              ignore.case = TRUE)
+# Matched by DRUG NAME, which is why this list can be short of a drug the same
+# session raised: "recombinant factor VIIa" was not here, and its rows say they
+# were raised by "PubMed search for the six biologics (session request)", which
+# is that session's own work (reported by the first reader, 2026-11-30).  If a
+# row you are given names a drug that smells of somebody else's area, check its
+# raised_in before you start it.
 biologics <- rows$drug %in% c("factorIX", "vonicogAlfa; humateP", "vilobelimab",
                               "anakinra", "tocilizumab", "emicizumab",
                               "antithrombin", "idarucizumab", "desmopressin",
-                              "fibrinogen")
+                              "fibrinogen", "recombinant factor VIIa")
 antimicrobial <- rows$drug %in% c("amikacin", "teicoplanin",
                                   "vancomycinKidneyTransplant", "ganciclovir",
                                   "artemether")
 
 mine <- rows$pmid %in% held & !settled & !gas & !biologics & !antimicrobial
 
-cat("\nYOUR WORK LIST --", sum(mine), "papers, all of them already in the archive\n\n")
+# ROWS, not papers: one paper can carry two open rows (mycophenolate's two
+# models, recombinant factor VIIa's two) and would otherwise be counted twice
+# and called two papers (Devin, PR #1065).  Both numbers are printed, because
+# the rows are the work and the papers are the reading.
+cat(sprintf("\nYOUR WORK LIST -- %d rows over %d papers, all of them already in the archive\n\n",
+            sum(mine), length(unique(rows$pmid[mine]))))
 work <- rows[mine, c("pmid", "drug", "where", "raised_in")]
 work <- work[order(work$drug), ]
 for (i in seq_len(nrow(work))) {
@@ -221,11 +311,53 @@ if (length(absent)) {
       paste("the ARTICLE is not in the archive (a supplement may be);",
             "hand it back to Paper management rather than starting it")
     else
-      "excluded here because a live session owns that area"
+      paste("excluded because that area was owned on 2026-11-28; if that",
+            "session has ended the row is yours -- ask before dropping it")
     cat(sprintf("  PMID %-9s %s\n", p, why))
   }
 }
+# NOT "nothing outstanding": three areas are excluded by a list of names, so an
+# empty result may be an empty register or a stale exclusion, and the script
+# cannot tell which (CodeRabbit, PR #1065).  It said the list was clear and told
+# the reader to report that, while the greeting printed below asked whether the
+# exclusions were stale -- one run, two answers.
 if (!nrow(work))
-  cat("\nNothing outstanding. Tell Paper management [4778e7] the list is clear.\n")
+  cat(paste("\nNo rows left after the filter.  That is not the same as nothing",
+            "outstanding:\nthree areas are excluded by name, so ask before you",
+            "conclude the list is clear.\n"))
 
-cat("\nAsk Paper management [4778e7] anything about the archive. Do not write to it.\n\n")
+# The greeting, filled in from the list above rather than written into the
+# prose, where it would name a row that may since have been finished
+# (CodeRabbit, PR #1065).
+cat("\nSend this first:\n\n")
+if (nrow(work)) {
+  first <- work[1, ]
+  for (sug in suggestions) {
+    hit <- sug$pmids[sug$pmids %in% work$pmid]
+    if (length(hit)) {
+      first <- work[work$pmid == hit[1], ][1, ]
+      break
+    }
+  }
+  cat(sprintf(paste0('  SendMessage(to = "Paper management",\n',
+                     '              message = "<your session name> is up. Taking the unowned\n',
+                     '                         arrivals, %d rows over %d papers today. Starting\n',
+                     '                         with PMID %s (%s).\n',
+                     '                         Are the three excluded areas still owned, has\n',
+                     '                         a fourth appeared, and has anything been filed\n',
+                     '                         since?")\n'),
+              nrow(work), length(unique(work$pmid)), first$pmid, first$drug))
+} else {
+  # An empty list is the case where a stale exclusion is MOST likely to be the
+  # cause -- three areas are excluded by name, and if a session has ended its
+  # rows are hidden rather than gone -- so this greeting asks first and reports
+  # second (CodeRabbit, PR #1065).
+  cat(paste0('  SendMessage(to = "Paper management",\n',
+             '              message = "<your session name> is up. The unowned arrivals list is\n',
+             '                         EMPTY, which may mean the exclusions are stale: are the\n',
+             '                         gas engine, surgical biologics and antimicrobial areas\n',
+             '                         still owned, and has a fourth appeared? If they are all\n',
+             '                         still owned, is there anything else waiting?")\n'))
+}
+
+cat("\nAsk Paper management anything about the archive. Do not write to it.\n\n")
