@@ -384,6 +384,7 @@ tenofovir,ng,,,,,#AB47BC,0,0,0,0,0,IV,
 raltegravir,mcg,,,mg PO bid,"mg PO,mg PO bid",#00695C,0,0,0,0,0,IV,Other
 abacavir,mcg,,,mg PO bid,"mg PO,mg PO bid,mg PO qd,mg/kg PO,mg/kg PO bid,mg/kg PO qd",#0277BD,0,0,0,0,0,IV,Other
 doravirine,mcg,,,mg PO qd,"mg PO,mg PO qd,mg PO bid",#006064,0,0,0,0,0,IV,Other
+nevirapine,mcg,,,mg PO bid,"mg PO,mg PO qd,mg PO bid,mg/kg PO,mg/kg PO qd,mg/kg PO bid,mg/m2 PO,mg/m2 PO qd,mg/m2 PO bid",#5D4037,0,0,0,0,0,IV,Other
 cabotegravir,mcg,,,mg IM,"mg PO,mg PO qd,mg IM",#4527A0,0,0,0,0,0,IV,Other
 maraviroc,ng,,,mg PO bid,"mg PO,mg PO bid",#00897B,0,0,0,0,0,IV,Other
 tecovirimat,ng,,,mg PO bid,"mg PO,mg PO bid,mg PO tid",#5D4037,0,0,0,0,0,IV,Other
