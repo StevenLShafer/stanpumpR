@@ -137,6 +137,38 @@ ocr_rewrites = {(e.get("sha_before"), e.get("sha_after"))
 reextracted, changed = [], []
 
 
+def card_truncated(path):
+    """True for a card cut off before it was finished: a fragment that is not a card.
+
+    A file in papers/digests counted as a digest merely by existing, so a card cut off mid-write
+    counted as DONE: it was listed under "Card format problems" in STATUS.md on every run and never
+    went back into the queue.  PMID_28811141.md (Strange 2017) sat like that from the unattended run
+    of 2026-11-18 until 2026-11-30: eight lines, ending mid-field at "digest_by: ...," with no closing
+    frontmatter and no body.
+
+    The test is deliberately NARROW, because the queue's next step overwrites the card: a card is
+    truncated only when its frontmatter is never closed AND it has none of the template's section
+    headings.  A card with a template nit (a missing section) or a YAML quoting error in a hand edit
+    still has its closing --- and its body, and is NOT re-queued; rewriting it would destroy work.
+    It needs no PyYAML, unlike the format check below.  digest_run.py still rewrites only a card the
+    unattended runner wrote (cards.card_author()), so a truncated hand-written card is listed for a
+    person, never overwritten."""
+    try:
+        text = open(path, encoding="utf-8").read().replace("\r\n", "\n")
+    except OSError:
+        return False
+    # re.match anchors at the START of the file: a "---" pair somewhere in the body is not frontmatter.
+    closed = re.match(r"---\n.*?\n---\n", text, re.S) is not None
+    headed = any(re.search(r"^## " + re.escape(h) + r"\b", text, re.M) for h in TRUNCATION_HEADINGS)
+    return not closed and not headed
+
+
+# The template's section headings, for card_truncated(); the format check further down keeps its own
+# REQUIRED_HEADINGS, which must name the same sections.
+TRUNCATION_HEADINGS = ["Study", "Model and parameters", "Pharmacodynamics and end points", "Covariates",
+                       "Caveats", "Used by stanpumpR", "Verification against stanpumpR"]
+
+
 def card_write_times():
     """When each card was last WRITTEN, for the staleness test (2026-10-29).
 
@@ -234,7 +266,9 @@ for fn in sorted(os.listdir(ARCH)):
     json.dump(ctx, open(os.path.join(CTX, stem + ".json"), "w", encoding="utf-8"), indent=1, ensure_ascii=False)
     dig = os.path.join(CARDS, stem + ".md")
     state = "missing"
-    if os.path.exists(dig):
+    if os.path.exists(dig) and card_truncated(dig):
+        state = "truncated"
+    elif os.path.exists(dig):
         # git's record of when the card was written, not the checkout's file time (card_write_times())
         written = card_times.get(stem) if stem in card_times and stem not in cards_dirty else os.path.getmtime(dig)
         state = "stale" if written < os.path.getmtime(pdf) or written < known["content_changed"] else "done"
