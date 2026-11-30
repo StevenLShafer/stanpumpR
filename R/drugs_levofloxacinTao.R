@@ -77,8 +77,9 @@ levofloxacinTao <- function(weight, height, age, sex, adjustToFFM = TRUE,
     "compartments, CL 6.85 L/h x (weight/24.05)^1.11 x (SCr/31.77 umol/L)^-0.20 (SCr ",
     round(scr, 1), " umol/L, ",
     if (is.null(creatinine)) "assumed normal creatinine" else "entered creatinine",
-    "), V1 25.04 L x (weight/24.05)^1.83, Q 1.20 L/h and V2 5.28 L scaled by fat-free mass ",
-    "about the study's typical child. Total levofloxacin. https://doi.org/10.1128/aac.01853-25")
+    "), V1 25.04 L x (weight/24.05)^1.83, Q 1.20 L/h and V2 5.28 L",
+    if (isTRUE(adjustToFFM)) " scaled by fat-free mass about the study's typical child" else "",
+    ". Total levofloxacin. https://doi.org/10.1128/aac.01853-25")
   list(PK = PK, tPeak = 0, MEAC = 0, typical = 0, upperTypical = 0, lowerTypical = 0,
        reference = reference)
 }

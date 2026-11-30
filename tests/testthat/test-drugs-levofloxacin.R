@@ -97,3 +97,10 @@ test_that("500 mg over an hour: AUC is dose / CL; threshold 2.9 mg/L total, no b
   expect_equal(r$Category, "Antibiotics")
   expect_equal(r$endCe, 2.9)
 })
+
+test_that("Tao's reference names the fat-free-mass scaling only when it is applied (Devin's QA of #1087)", {
+  on  <- levofloxacinTao(24, 125, 7, "male")$reference
+  off <- levofloxacinTao(24, 125, 7, "male", adjustToFFM = FALSE)$reference
+  expect_match(on, "scaled by fat-free mass", fixed = TRUE)
+  expect_false(grepl("fat-free mass", off, fixed = TRUE))
+})

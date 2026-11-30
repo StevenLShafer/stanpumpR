@@ -6,7 +6,7 @@ The model has two compartments: V1 0.836 L per kg of body weight, and the rate c
 
 CL = 5.945 + race term + 0.070 × creatinine clearance − 0.032 × age (L/h)
 
-with the creatinine clearance by Cockcroft-Gault. A blank serum creatinine is taken as normal for the patient's age and sex (0.9 mg/dL in men, 0.8 in women).
+with the creatinine clearance by Cockcroft-Gault. A blank serum creatinine is taken as normal for the patient's age and sex: 0.9 mg/dL in men and 0.8 in women from 18 years. For a 17-year-old, the age-adjusted normal is put on the adult scale before Cockcroft-Gault, as for every adult renal equation. An entered creatinine is put on that scale the same way.
 
 ### When stanpumpR uses it
 
