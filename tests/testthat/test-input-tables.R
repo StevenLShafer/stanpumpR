@@ -647,4 +647,15 @@ test_that("ensureGasAir: air from the moment the ventilation starts", {
   expect_identical(ensureGasAir(clock), clock)
   clockLate <- ensureGasAir(mk(c("oxygen", "ventilation"), c("08:40", "08:30"), c("2", "4.5")))
   expect_equal(clockLate$Time[clockLate$Drug == "air"], "08:30")
+  # an earlier clock time is a flow already running (CodeRabbit on PR 1088)
+  clockEarly <- mk(c("oxygen", "ventilation"), c("08:20", "08:30"), c("2", "4.5"))
+  expect_identical(ensureGasAir(clockEarly), clockEarly)
+  clockStopped <- ensureGasAir(mk(c("oxygen", "oxygen", "ventilation"), c("08:10", "08:20", "08:30"),
+                                  c("2", "0", "4.5")))
+  expect_true("air" %in% clockStopped$Drug)
+  # a blank air row for later is left for later; air is added at the start
+  laterBlank <- ensureGasAir(mk(c("air", "ventilation"), c("10", "0"), c("", "4.5")))
+  airRows <- laterBlank[laterBlank$Drug == "air", ]
+  expect_equal(airRows$Dose[airRows$Time == "0"], "4.5")
+  expect_equal(airRows$Dose[airRows$Time == "10"], "")
 })

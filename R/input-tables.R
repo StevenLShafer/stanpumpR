@@ -228,8 +228,11 @@ ensureGasAir <- function(DT) {
 
   # Air named by hand, its flow not yet typed: the same rate.  A flow the
   # user entered for the start, 0 included, is never overwritten.
+  # (only one at or before the start: a blank air row for later must not
+  # leave the circle closed until then; CodeRabbit on PR 1088)
   air <- which(drug == "air")
-  blank <- air[is.na(DT$Dose[air]) | as.character(DT$Dose[air]) == ""]
+  atStart <- gasFlowsAtStart(as.character(DT$Time), start)
+  blank <- air[(is.na(DT$Dose[air]) | as.character(DT$Dose[air]) == "") & atStart[air]]
   if (length(blank) > 0) {
     for (col in c("Drug", "Time", "Dose", "Units")) DT[[col]] <- as.character(DT[[col]])
     first <- blank[1]
@@ -258,21 +261,32 @@ gasSettingAtStart <- function(time, dose, rows, start) {
   at <- which(rows & !is.na(dose) & gasFlowsAtStart(time, start))
   if (length(at) == 0) return(NA_real_)
   t <- suppressWarnings(as.numeric(time[at]))
+  clock <- is.na(t) & grepl("^\\s*\\d{1,2}:\\d{2}\\s*$", time[at])
+  t[clock] <- vapply(strsplit(trimws(time[at][clock]), ":"),
+                     function(p) as.numeric(p[1]) * 60 + as.numeric(p[2]), numeric(1))
   t[is.na(t)] <- Inf   # a time read only as the ventilation's own: at the start
   dose[at[max(which(t == max(t)))]]
 }
 
 # Which rows' times are at or before the time the ventilation starts.  The
-# dose table holds its times as typed (minutes, hours, or a clock time), so
-# two numbers are compared as numbers and anything else by its text: a clock
-# time counts only when it is the ventilation's own.
+# dose table holds its times as typed, in a format this rule is not told:
+# numbers (minutes, hours, days) are compared as numbers and clock times
+# (HH:MM) by the time of day, which is right except across midnight, where a
+# gas started before midnight reads as later and air is added that the user
+# can remove.  Anything else counts only when it is the ventilation's own text.
 gasFlowsAtStart <- function(time, start) {
   time[is.na(time) | time == ""] <- "0"
-  t <- suppressWarnings(as.numeric(time))
-  s <- suppressWarnings(as.numeric(start))
   same <- trimws(time) == trimws(start)
-  if (is.na(s)) return(same)
-  same | (!is.na(t) & t <= s)
+  value <- function(x) {
+    v <- suppressWarnings(as.numeric(x))
+    clock <- is.na(v) & grepl("^\\s*\\d{1,2}:\\d{2}\\s*$", x)
+    hm <- strsplit(trimws(x[clock]), ":")
+    v[clock] <- vapply(hm, function(p) as.numeric(p[1]) * 60 + as.numeric(p[2]), numeric(1))
+    list(v = v, clock = clock)
+  }
+  t <- value(time); s <- value(start)
+  if (is.na(s$v)) return(same)
+  same | (!is.na(t$v) & t$clock == s$clock & t$v <= s$v)
 }
 
 # Every rule the dose table must satisfy once a gas is in it, in the order they
