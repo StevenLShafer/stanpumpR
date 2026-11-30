@@ -112,11 +112,13 @@ test_that("validateDoseTableInput: accepts the inhaled gas units", {
   expect_true(validateDoseTableInput(rows, gas_defaults))
 })
 
-test_that("ensureGasVentilation: leaves a table with no gases alone", {
+test_that("ensureGasVentilation: leaves a table with no gases alone; a ventilation row alone gets the default", {
   expect_identical(ensureGasVentilation(doseTableInit, 70), doseTableInit)
-  # A ventilation row on its own, set to 0, is not a gas being given.
+  # A ventilation row on its own is a ventilated patient: the 0 the dose grid
+  # writes for a drug just named is replaced by the default (Shafer,
+  # 2026-11-30: "As soon as ventilation is added it should appear on the plot")
   only_vent <- data.frame(Drug = c("ventilation", ""), Time = c("0", ""), Dose = c("0", ""), Units = c("L/min", ""))
-  expect_identical(ensureGasVentilation(only_vent, 70), only_vent)
+  expect_equal(ensureGasVentilation(only_vent, 70)$Dose[1], as.character(defaultGasVentilation(70)))
 })
 
 test_that("ensureGasVentilation: adds a ventilation row as soon as a gas is named", {

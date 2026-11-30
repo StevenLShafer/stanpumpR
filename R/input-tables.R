@@ -66,17 +66,14 @@ ensureGasVentilation <- function(DT, weight = 70) {
 
   drug <- as.character(DT$Drug)
   # any gas, the ventilation row itself included: a ventilation row typed
-  # alone, its rate still blank, is given the default too
+  # alone is given the default too, its rate blank or the 0 the dose grid
+  # writes for a drug just named
   if (!any(drug %in% gasDrugNames())) return(DT)
 
   default <- as.character(defaultGasVentilation(weight))
   vent <- which(drug == "ventilation")
   dose <- suppressWarnings(as.numeric(as.character(DT$Dose[vent])))
   bad  <- vent[is.na(dose) | dose <= 0]
-  # With no gas being given, a ventilation the user set to 0 is left alone;
-  # only a rate not yet typed is filled in.
-  if (!any(drug %in% setdiff(gasDrugNames(), "ventilation")))
-    bad <- vent[is.na(dose) & as.character(DT$Dose[vent]) %in% c("", NA)]
   if (length(vent) > 0 && length(bad) == 0) return(DT)
 
   # Something has to be written, so make sure the columns can take it.
