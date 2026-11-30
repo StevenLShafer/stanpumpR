@@ -160,9 +160,12 @@ renalDrugs <- c("mycophenolate",  # Cockcroft-Gault on CL and V1 (van Hest 2005)
                 "emtricitabine",  # Cockcroft-Gault on CL/F: the Emtriva label's line
                 # below 140 mL/min, Valade 2014 above (R/drugs_emtricitabine.R)
                 "cefuroxime", "cefuroximeAlqahtani", "cefuroximeMouton",
-                "cefuroximeSchouwenburg")  # Cockcroft-Gault (Alqahtani), absolute
+                "cefuroximeSchouwenburg",  # Cockcroft-Gault (Alqahtani), absolute
                 # MDRD (Mouton), bedside Schwartz (Schouwenburg); the group's
                 # signature is their union (R/modelSelection.R)
+                # Cockcroft-Gault on tenofovir's CL/F (Thoueille 2023); TAF
+                # names the field so the tenofovir it forms reads it
+                "tenofovirAlafenamide", "tenofovir")
 
 # The elimination clearance of each of a drug's systems: its own and those of
 # its parallel systems (meloxicam's renal term is on its intravenous system),
@@ -262,6 +265,20 @@ test_that("a raised creatinine raises the bioavailability where the renal term i
 # the creatinine clearance and so raises V1.
 renalOnVolume <- c("rocuronium")
 
+# A parent that names the creatinine only so that the metabolite it forms
+# reads it: tenofovir alafenamide's own clearance is not renal, the tenofovir
+# it forms is (R/drugs_tenofovirAlafenamide.R); tenofovir is checked itself.
+renalOnMetabolite <- c("tenofovirAlafenamide")
+
+test_that("a raised creatinine lowers the metabolite's clearance where the parent forms it", {
+  for (drug in renalOnMetabolite) {
+    met <- get(drug, mode = "function")(70, 170, 50, "male")$metabolite$name
+    normal <- getDrugPK(met, 70, 170, 50, "male")
+    raised <- getDrugPK(met, 70, 170, 50, "male", creatinine = 3)
+    expect_lt(raised$PK$default$cl1, normal$PK$default$cl1, label = drug)
+  }
+})
+
 test_that("a raised creatinine raises V1 where the renal term is on the volume", {
   for (drug in renalOnVolume) {
     normal <- getDrugPK(drug, 70, 170, 50, "male")
@@ -288,7 +305,7 @@ test_that("a raised creatinine raises clearance and V1 where the source says so"
 
 test_that("a raised creatinine lowers every renal clearance", {
   for (drug in setdiff(renalDrugs, c(renalOnBioavailability, renalOnVolume,
-                                     renalRaisesClearance))) {
+                                     renalRaisesClearance, renalOnMetabolite))) {
     normal <- systemClearances(getDrugPK(drug, 70, 170, 50, "male"))
     raised <- systemClearances(getDrugPK(drug, 70, 170, 50, "male", creatinine = 3))
     expect_lt(min(raised - normal), 0, label = drug)

@@ -21,7 +21,8 @@ When the physiology is away from normal, by the sliders or by physiology
 events, each drug it changes loses its shaded band, and a **grey ribbon**
 fills the space between the drug's curve at normal physiology and its curve
 at the physiology entered. The drug's own line is the changed curve; the other
-edge of the ribbon is where the curve would be with normal physiology. A drug
+edge of the ribbon is where the curve would be with normal physiology. The legend names it,
+under **Physiology**, while one is drawn. A drug
 the physiology does not change keeps its band. The ribbon follows the line the
 panel draws: the effect-site line where it is shown, the plasma line
 otherwise. It is not drawn under normalization. (Steven Shafer, 25 November
@@ -588,8 +589,8 @@ in the table's patient the arterial carbon dioxide settles at 29 mmHg and the
 pH at 7.54 with a quotient of 0.7, at 32 mmHg and 7.49 with 0.8, and at
 38 mmHg and 7.41 with 1.0. The alveolar oxygen hardly moves, and the arterial
 oxygen follows the pH along the dissociation curve. The carbon dioxide, the
-pH and the saturation can be drawn (*Carbon dioxide, pH and oxygen
-saturation*, below).
+carbon dioxide is always drawn for a ventilated patient, and the pH and the
+saturation can be (*Carbon dioxide, pH and oxygen saturation*, below).
 
 The sliders set oxygen consumption and carbon dioxide production, and nothing
 flows the other way: neither changes cardiac output, ventilation or any
@@ -620,9 +621,13 @@ GasMan](help:models/gas-differences)).
 
 ## Carbon dioxide, pH and oxygen saturation
 
-Tick **Carbon dioxide, pH and oxygen saturation** under Graph Options, offered
-while the dose table has a ventilation row, and three panels join the plot
-(Steven Shafer, 28 November 2026).
+A ventilated patient's plot always has a **ventilation** panel (the
+ventilation set and the ventilation delivered, L/min) and a **carbon dioxide** panel, because a
+change at the ventilator or in the fresh gas flow changes the carbon dioxide
+(Steven Shafer, 30 November 2026). Tick **Arterial pH and oxygen saturation**
+under Graph Options, offered while the dose table has a ventilation row, and
+two more panels join it (28 November 2026). The saturation is also the
+oxygen panel's SpO2 line.
 
 **Carbon dioxide** has two lines, in mmHg. The solid line is the end-tidal
 tension, what a capnograph reads: the alveolar tension less 10% for the
@@ -656,8 +661,8 @@ settings.
 in a cooled patient the numbers it reports are not those of the blood in the
 patient: at 32 °C the blood's own carbon dioxide tension is about a fifth
 lower, and its pH about 0.07 higher. Managing the reported values to 40 mmHg
-and 7.40 is alpha-stat, and it is what stanpumpR shows. While the blood gas
-panels are drawn and the body temperature is not 37 °C, Graph Options offers a
+and 7.40 is alpha-stat, and it is what stanpumpR shows. While the
+dose table has a ventilation row and the body temperature is not 37 °C, Graph Options offers a
 **pH-stat display**, which shows the arterial carbon dioxide, pH and oxygen
 tension at the patient's temperature. Ticking it asks "Are you sure?
 Alpha-stat is recommended.", and only a yes turns it on. It changes only what

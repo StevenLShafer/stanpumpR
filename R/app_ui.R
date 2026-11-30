@@ -628,13 +628,13 @@ app_ui <- function() {
                   relevantField("showBloodGases", fieldHelp(
                     checkboxInput(
                       "showBloodGases",
-                      "Carbon dioxide, pH and oxygen saturation",
+                      "Arterial pH and oxygen saturation",
                       value = FALSE
                     ),
                     paste(
-                      "Add three panels to a ventilated patient's plot:",
-                      "end-tidal and arterial carbon dioxide, the arterial",
-                      "pH, and the arterial oxygen saturation. They follow",
+                      "Add two panels to a ventilated patient's plot, beside",
+                      "the carbon dioxide panel that is always drawn: the",
+                      "arterial pH and the arterial oxygen saturation. They follow",
                       "the ventilation, the fresh gas flow and the Physiology",
                       "settings (metabolism, respiratory quotient,",
                       "bicarbonate, shunt, haemoglobin, temperature)."

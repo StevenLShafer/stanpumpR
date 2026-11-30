@@ -39,7 +39,7 @@
 //  intravenous drugs: into a tissue, its capacity times the rise in its
 //  partial pressure; out of the lungs into the blood, the three together;
 //  from the circuit into the lungs, that plus the lungs' own rise; out
-//  through the pop-off valve, the agent delivered less the agent held.
+//  (vented), the agent delivered less the agent held.
 //  Red flows into the lungs, green out of them, as into and out of V1.
 //
 //  The blood, and what drives the uptake (Shafer, 2026-11-17, from GasMan's
@@ -52,7 +52,7 @@
 //  output, the minute and alveolar ventilation and the circuit; the amounts
 //  card the uptake (what the tissues hold, which is all the lungs have given
 //  the blood) and the greenhouse effect of the agent delivered, all of which
-//  reaches the atmosphere, through the pop-off valve now or breathed out after
+//  reaches the atmosphere, vented now or breathed out after
 //  the case (R/gasGreenhouse.R: Sulbaek Andersen 2012's 100-year GWP).
 //
 //  The 2D view came first (Shafer, 2026-11-09: "Start with the 2D model");
@@ -72,14 +72,14 @@ const GAS_BLOOD_COLOURS = { art: '#e0566b', ven: '#8a94f0' };
 const GAS_BLOOD_PAIR_GAP = 40;   // px between the two blood bars: room for their values
 const GAS_CIRCUIT_NAMES = { ideal: 'Ideal circuit', 'semi-closed': 'Semi-closed circuit', open: 'Open circuit' };
 const GAS_TINT = '#d8cdf4';      // the vapour's colour; the effect site is the 2D view's blue
-// px above the boxes: the fresh gas and pop-off arrows and their three
+// px above the boxes: the fresh gas and vented-gas arrows and their three
 // labels, clear of the Visualizer's name in the corner (the circuit is the
 // leftmost box, under it).
 const GAS_TOP = 128;
 // and px more where the arterial oxygen is shown under the title (a run with
 // an endobronchial tube, player.js): its line reached into the arrows.
 const GAS_OXYGEN_LINE = 18;
-// The fresh gas and pop-off arrows start this far above the boxes.
+// The fresh gas and vented-gas arrows start this far above the boxes.
 const GAS_ARROW_ROOM = 70;
 // The room above the boxes: the two above, and more where the physiology
 // line wraps to a second or third row on a narrow window, when "Fresh gas"
@@ -145,6 +145,13 @@ function gasRunProblem(r, n) {
     for (const k of ['saturation', 'paO2'])
         if (r[k] != null) { const q = arr(r[k], k, 0); if (q) return q; }
     if (r.saturation != null && r.saturation.some(x => x > 100)) return 'saturation must be at most 100.';
+    // End-tidal and arterial carbon dioxide (mmHg) and the arterial pH
+    // (2026-11-29): all three or none
+    const gases = ['etCO2', 'paCO2', 'pH'].filter(k => r[k] != null);
+    if (gases.length !== 0 && gases.length !== 3) return 'etCO2, paCO2 and pH come together.';
+    for (const k of gases) { const q = arr(r[k], k, 0); if (q) return q; }
+    // The alveolar oxygen tension, mmHg, for the trends (trends.js)
+    if (r.alveolarO2 != null) { const q = arr(r.alveolarO2, 'alveolarO2', 0); if (q) return q; }
     // One number, or one per time (physiology events, 2026-11-19)
     if (r.cardiacOutput != null) {
         const co = Array.isArray(r.cardiacOutput) ? r.cardiacOutput : [r.cardiacOutput];
@@ -192,8 +199,8 @@ Object.assign(Player, {
         this.ui = { gas: true, showCe: false, units: this.units, drugRgb: hexRgb(GAS_TINT),
                     ceRgb: hexRgb(FLAT_COLOURS.ce), concDecimals: Math.max(0, 2 - mag), concScale: 6 / level3d };
         // Vented: the agent delivered less the agent held, at each time. The
-        // pop-off valve lets agent out and never in, so what has gone through
-        // it never falls and is never below 0. Where the run's amounts say
+        // ventilator's relief valve lets agent out and never in, so what has
+        // been vented never falls and is never below 0. Where the run's amounts say
         // otherwise (agent held that was never delivered: the gas engine with
         // no fresh gas flow), that is the engine's imbalance, not a flow:
         // drawn as one, its size taken without its sign, it was a thick arrow
@@ -261,6 +268,9 @@ Object.assign(Player, {
             arterial, venous,
             saturation: r.saturation ? lerp(r.saturation) : null,
             paO2: r.paO2 ? lerp(r.paO2) : null,
+            etCO2: r.etCO2 ? lerp(r.etCO2) : null,
+            paCO2: r.paCO2 ? lerp(r.paCO2) : null,
+            pH: r.pH ? lerp(r.pH) : null,
             // What the tissues hold is all the blood has taken from the lungs
             // since time 0: the engine's blood holds none and nothing is
             // metabolised.
@@ -277,7 +287,7 @@ Object.assign(Player, {
                 vent: into.lungs + blood,
                 // Out of the lungs into the blood, and from it into each tissue.
                 blood, vrg: into.vrg, mg: into.mg, fg: into.fg,
-                // Out through the pop-off valve.
+                // Vented.
                 vented: slope(this.vented)
             }
         };
@@ -343,7 +353,7 @@ Object.assign(Player, {
 
     // The greenhouse effect (R/gasGreenhouse.R), the amounts table's last row:
     // kg of CO2 equivalent in the agent delivered, all of which reaches the
-    // air, through the pop-off valve now or breathed out after the case (its
+    // air, vented now or breathed out after the case (its
     // tooltip says so, and how long a typical US car takes to emit as much
     // CO2). One row, with the unit moved from a header row into the heading,
     // so the card is no taller than before (2026-11-17): a taller one left the
@@ -357,7 +367,7 @@ Object.assign(Player, {
         const kg = x => x < 10 ? x.toFixed(2) : x < 100 ? x.toFixed(1) : x.toFixed(0);
         const car = carTime(st.co2e, g.carKgPerYear);
         const why = `Greenhouse effect of the agent delivered, kg of CO2 equivalent: ${g.source || ''} (GWP ${g.gwp100}).` +
-                    ` All of it reaches the air, through the pop-off valve now or breathed out after the case.` +
+                    ` All of it reaches the air, vented now or breathed out after the case.` +
                     (car ? ` As much CO2 as a typical US car emits in ${car}.` : '');
         return `<tr class="ghg" title="${escapeHtml(why)}"><td class="k">CO<sub>2</sub>e delivered, kg</td><td>${kg(st.co2e)}</td></tr>`;
     }
@@ -505,7 +515,7 @@ Object.assign(Flat, {
             out.push(`<line x1="${x.circuit - 4}" y1="${y}" x2="${x.circuit + w.circuit + 4}" y2="${y}" stroke="${FLAT_COLOURS.target}" stroke-width="2.5"/>`);
         }
 
-        // Fresh gas in and the pop-off out, side by side over the circuit;
+        // Fresh gas in and the vented gas out, side by side over the circuit;
         // their labels to the right.
         const label = (lx, ly, anchor, text, cls) =>
             out.push(`<text x="${lx}" y="${ly}" text-anchor="${anchor}" class="fl ${cls}">${text}</text>`);
@@ -516,11 +526,15 @@ Object.assign(Flat, {
         if (fIn) arrowVert(out, xi, yTop - GAS_ARROW_ROOM, yTop - 2, twi, FLAT_COLOURS.in);
         if (fOut) arrowVert(out, xo, yTop - 2, yTop - GAS_ARROW_ROOM, two, FLAT_COLOURS.out);
         const lx = Math.max(xi + hi / 2, xo + ho / 2) + 8;
-        label(lx, yTop - 56, 'start', `Fresh gas ${fIn ? rateTxt(st.flow.fresh) : `0 ${e(u.rate)}`}`, 'in');
-        label(lx, yTop - 40, 'start', `Vented ${fOut ? rateTxt(st.flow.vented) : `0 ${e(u.rate)}`}`, 'out');
-        // The setting, and its greenhouse effect at this rate.
+        // The fresh gas flow and the vaporiser's setting first, then the
+        // agent it carries in and the agent vented, both mL/min of vapour.
+        // (The first line was "Fresh gas" with the AGENT's rate, which with
+        // the agent at 0 read "Fresh gas 0 mL/min" beside 10 L/min of air;
+        // Shafer, 2026-11-30: "The visualizer says there is no fresh gas flow".)
         const ghg = st.co2eRate != null ? ` · ${e(gasCO2eRateText(st))}` : '';
-        label(lx, yTop - 24, 'start', `${e(st.freshFlow.toFixed(1))} L/min at ${e(fmt(st.fresh))} ${e(u.conc)}${ghg}`, 'sub');
+        label(lx, yTop - 56, 'start', `Fresh gas ${e(st.freshFlow.toFixed(1))} L/min at ${e(fmt(st.fresh))} ${e(u.conc)}${ghg}`, 'in');
+        label(lx, yTop - 40, 'start', `${e(gasName(r.drug))} in ${fIn ? rateTxt(st.flow.fresh) : `0 ${e(u.rate)}`}`, 'in');
+        label(lx, yTop - 24, 'start', `Vented ${fOut ? rateTxt(st.flow.vented) : `0 ${e(u.rate)}`}`, 'out');
 
         // Breathing: the net flow from the circuit into the lungs, along the floor.
         if (flows(st.flow.vent)) {

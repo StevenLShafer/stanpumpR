@@ -180,3 +180,36 @@ test_that("a step both curves share draws no ribbon", {
   # A step only the nominal curve has reads after it, as seriesStepAt() does
   expect_equal(nominalStepMatched(c(0, 1, 1, 2), c(0, 0, 2, 1), c(0, 1, 2)), c(0, 2, 1))
 })
+
+# Steven L. Shafer, 2026-11-29: "Someplace on the graph should be a legend for
+# Grey (difference from nominal physiology)."
+test_that("the ribbon is named in the plot's legend, and only while it is drawn", {
+  changed <- ribbonRun(c(liver = 0.3))
+  nominal <- ribbonRun()
+  plot <- function(nominal)
+    suppressMessages(simulationPlot(changed, data.frame(Time = numeric(0), Event = character(0)),
+                                    getDrugDefaultsGlobal(), getEventDefaults(),
+                                    xBreaks = seq(0, 60, 10), xLabels = seq(0, 60, 10),
+                                    plasmaLinetype = "blank", effectsiteLinetype = "solid",
+                                    typical = "Range", nominal = nominal))
+  fillBreaks <- function(p)
+    ggplot2::ggplot_build(p$plotObject)$plot$scales$get_scales("fill")$get_breaks()
+  expect_equal(as.character(stats::na.omit(fillBreaks(plot(nominal)))), PHYSIOLOGY_RIBBON_LABEL)
+  expect_length(stats::na.omit(fillBreaks(plot(NULL))), 0)
+  # the ribbon is still its own grey
+  built <- ggplot2::ggplot_build(plot(nominal)$plotObject)
+  ribbonLayer <- which(vapply(built$plot$layers, function(l) inherits(l$geom, "GeomRibbon"), logical(1)))[1]
+  expect_equal(unique(built$data[[ribbonLayer]]$fill), PHYSIOLOGY_RIBBON_FILL)
+})
+
+test_that("oxygen keeps its ribbon under its own line names", {
+  d <- data.frame(Drug = "oxygen", Wrap = "oxygen\n(%)",
+                  Site = rep(unname(OXYGEN_SITES[c("endTidal", "arterial")]), each = 3), Time = rep(0:2, 2),
+                  Y = c(90, 91, 92, 60, 61, 62))
+  nom <- list(oxygen = list(results = data.frame(
+    Time = rep(0:2, 2), Site = rep(c("Plasma", "Effect Site"), each = 3),
+    Y = c(90, 91, 92, 65, 66, 67))))
+  r <- physiologyRibbons(d, nom, "oxygen", "oxygen\n(%)")
+  expect_equal(r$ymin, c(60, 61, 62))
+  expect_equal(r$ymax, c(65, 66, 67))
+})

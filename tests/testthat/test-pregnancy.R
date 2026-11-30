@@ -53,6 +53,10 @@ test_that("every drug of the library has exactly one row in the pregnancy regist
   # (and a component of a combination product its product's)
   owner <- ifelse(is.na(combinationProductFor(owner)), owner,
                   combinationProductFor(owner))
+  # (and a metabolite-only drug with a row of its own, its parent's: tenofovir,
+  # formed from tenofovir alafenamide, reads the flag itself)
+  parent <- METABOLITE_FORMATION_BASIS$parent[match(owner, METABOLITE_FORMATION_BASIS$metabolite)]
+  owner <- ifelse(is.na(parent) | !is.na(dd$Category[match(owner, dd$Drug)]), owner, parent)
   expect_equal(registry$category, dd$Category[match(owner, dd$Drug)])
 })
 

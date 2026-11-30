@@ -220,6 +220,10 @@ const Video = {
                 ctx.drawImage(img, b.left * s, (b.top - flat.scrollTop) * s, svg.width.baseVal.value * s, svg.height.baseVal.value * s);
                 ctx.restore();
             }
+            // The trends beside it (trends.js), the whole window's size
+            const trends = document.querySelector('#trends svg');
+            if (trends && document.body.classList.contains('trends'))
+                ctx.drawImage(await svgImage(trends), 0, 0, trends.width.baseVal.value * s, trends.height.baseVal.value * s);
         }
         ctx.setTransform(s, 0, 0, s, 0, 0);
         const skip = withPatient ? [] : ['foot'];

@@ -32,8 +32,12 @@ test_that("reportableGases reports results, not inputs", {
   expect_false(any(c("air", "ventilation", "nitrogen") %in% r))
   expect_setequal(r, c("oxygen", "nitrousOxide", "sevoflurane"))
 
-  # An agent with a zero dose is not reported
+  # An agent in the table at 0 is reported too, as every drug in the dose
+  # table is drawn (Shafer, 2026-11-19 and 2026-11-29)
   DT$Dose[DT$Drug == "nitrousOxide"] <- 0
+  expect_true("nitrousOxide" %in% reportableGases(DT))
+  # ... but not one whose dose is blank
+  DT$Dose[DT$Drug == "nitrousOxide"] <- NA
   expect_false("nitrousOxide" %in% reportableGases(DT))
 
   # Oxygen is reported whenever any flow is running, even air alone
@@ -73,8 +77,11 @@ test_that("gas Site values stay inside the plot's factor levels", {
   ent <- gasDrugEntries(sim, DT, getDrugDefaultsGlobal(FALSE), 60)
 
   sites <- unique(unlist(lapply(ent, function(e) unique(e$results$Site))))
+  # (and the oxygen panel's inspired line, a level of its own, OXYGEN_SITES)
   expect_true(all(sites %in% c("Plasma", "Effect Site",
-                               "CpNormCp", "CeNormCp", "CpNormCe", "CeNormCe")))
+                               "CpNormCp", "CeNormCp", "CpNormCe", "CeNormCe",
+                               OXYGEN_SITES[c("inspired", "saturation")])))
+  expect_true(OXYGEN_SITES[["inspired"]] %in% ent$oxygen$results$Site)
 
   # Alveolar became Plasma and brain became Effect Site
   sevo <- ent$sevoflurane$results
@@ -175,4 +182,26 @@ test_that("gases and IV drugs plot together", {
 test_that("isGasSeries covers the gases and the synthetic MAC series", {
   expect_true(all(isGasSeries(c("oxygen", "sevoflurane", "ventilation", "MAC"))))
   expect_false(any(isGasSeries(c("propofol", "remifentanil"))))
+})
+
+
+# Steven L. Shafer, 2026-11-29: sevoflurane chosen at the startup menu opened
+# on "Add a drug to the dose table", "I thought we would show plots (e.g., X
+# vs. Y=0, maybe X vs. Y = 18 for oxygen) without requiring doses".  The gas
+# rules give the table air at the ventilator's rate (ensureGasAir()).
+test_that("an agent at 0 on air is drawn flat, the oxygen steady", {
+  DT <- data.frame(Drug = c("sevoflurane", "air", "ventilation"), Time = 0, Dose = c(0, 5.1, 5.1),
+                   Units = c("%", "L/min", "L/min"), stringsAsFactors = FALSE)
+  expect_setequal(reportableGases(DT), c("oxygen", "sevoflurane"))
+  sim <- simulateGases(DT, weight = 60, maximum = 180, height = 170, age = 50, sex = "male")
+  e <- gasDrugEntries(sim, DT, maximum = 180, age = 50)
+  expect_true(all(c("oxygen", "sevoflurane", "MAC") %in% names(e)))
+  expect_true(all(e$sevoflurane$results$Y == 0))
+  o2 <- e$oxygen$results
+  endTidal <- o2$Y[o2$Site == "Plasma"]
+  expect_gt(min(endTidal), 13)
+  expect_lt(max(endTidal), 18)
+  expect_lt(diff(range(utils::tail(endTidal, 50))), 0.01)
+  # an agent at 0 with no fresh gas at all is still drawn; the oxygen panel is not
+  expect_equal(reportableGases(DT[DT$Drug != "air", ]), "sevoflurane")
 })

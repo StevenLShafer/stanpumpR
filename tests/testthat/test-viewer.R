@@ -499,7 +499,7 @@ test_that("the agent adds up: nothing is vented that was not delivered, and each
     amount <- function(k) r$amountScale * r$capacity[[k]] * r$p[[k]]
     held <- Reduce(`+`, lapply(names(r$capacity), amount))
     dt <- diff(r$t) / 60
-    # What the viewer draws as vented, the pop-off valve, never runs backwards.
+    # What the viewer draws as vented never runs backwards.
     expect_gte(min(diff(r$delivered - held) / dt), 0)
     # Into each tissue, from its amount (what the viewer draws), against the
     # perfusion-limited uptake the engine solves, Q_t lambda_b (P_lungs - P_t).
