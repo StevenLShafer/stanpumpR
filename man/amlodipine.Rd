@@ -15,12 +15,11 @@ amlodipine(weight, height, age, sex, adjustToFFM = TRUE)
 
 \item{sex}{sex as a string}
 
-\item{adjustToFFM}{\code{TRUE} (the default) scales the model to the
-patient's fat-free mass as described in the
-\href{https://github.com/StevenLShafer/stanpumpR/blob/master/docs/weight-adjustment.md}{weight-adjustment guide};
-\code{FALSE} reproduces the published size scaling exactly.  Each drug
-file's header says what the switch changes for that model; for cefazolin
-it also sets the weight the creatinine-clearance estimate uses.}
+\item{adjustToFFM}{scale to fat-free mass, anchored at the source's cohort
+(\code{TRUE}), or use the published parameters (\code{FALSE}).  Either
+way the central volume keeps the source's weight term, whose reference
+weight Song et al. do not print: 91.47 kg, the pooled mean of their
+Table S1, is assumed.}
 }
 \value{
 a list in the shape \code{getDrugPK()} expects

@@ -179,6 +179,11 @@ AMLODIPINE_COHORT <- list(groups = list(
 #' Concentration only.
 #'
 #' @inheritParams cefazolin
+#' @param adjustToFFM scale to fat-free mass, anchored at the source's cohort
+#'   (\code{TRUE}), or use the published parameters (\code{FALSE}).  Either
+#'   way the central volume keeps the source's weight term, whose reference
+#'   weight Song et al. do not print: 91.47 kg, the pooled mean of their
+#'   Table S1, is assumed.
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @export
 amlodipine <- function(weight, height, age, sex, adjustToFFM = TRUE)
