@@ -77,10 +77,34 @@ helpServer <- function(input, output, session, doseTable, eventTable, drugDefaul
     substr(term, 1L, HELP_SEARCH_MAX_CHARS)
   }), 300)
 
+  # Until the full index exists, a search answers from the quick index
+  # (titles, drug names and headings) at once, and the full one is built in
+  # slices between the server's other work, starting when the Help tab is
+  # first opened or the first search is typed (R/help-content.R,
+  # helpSearchIndexBuild()).  Building it at the first search held the worker
+  # for 20 to 35 s, every session on it included.
+  fullIndex <- reactiveVal(helpSearchIndexBuilt())
+  fullIndexAsked <- FALSE
+  buildFullIndex <- function() {
+    if (fullIndexAsked) return(invisible())
+    fullIndexAsked <<- TRUE
+    helpSearchIndexBuild(onDone = function(built) {
+      # A failed build (said on the server's log) is tried again at the next
+      # search
+      if (!built) fullIndexAsked <<- FALSE
+      else if (!session$isClosed()) fullIndex(TRUE)
+    })
+  }
+  observeEvent(input[[navId]], {
+    if (identical(input[[navId]], "Help")) buildFullIndex()
+  })
+
   output$help_search_results <- renderUI({
     term <- trimws(searchTerm())
     if (nchar(term) < 2) return(NULL)
-    helpSearchResultsUI(term, helpSearch(term))
+    if (fullIndex()) return(helpSearchResultsUI(term, helpSearch(term)))
+    buildFullIndex()
+    helpSearchResultsUI(term, helpSearch(term, helpQuickIndexCached()), searching = TRUE)
   })
 
   # Load a scenario into the simulator: from the Load buttons, and from a

@@ -300,6 +300,19 @@ MAX_INPUT_TEXT <- 2000L
 # well: the browser's limit is the page's to keep, not the server's
 # (Carbon's third UI audit, 2026-11-15, M5)
 HELP_SEARCH_MAX_CHARS <- 100L
+# The Help search's full-text index takes about 20 s to build (35 s on
+# shinyapps.io), so it is built in slices of about this many seconds between
+# the server's other work (helpSearchIndexBuild()), each slice scheduled this
+# long after the last.  The gap must be above 0: later::run_now() runs every
+# callback due, so slices scheduled at 0 would all run in one call and hold
+# the worker for the whole build.
+HELP_SEARCH_SLICE_SECONDS <- 0.25
+HELP_SEARCH_SLICE_GAP_SECONDS <- 0.02
+# The full index as the deploy workflows build it, shipped beside config.yml
+# (helpSearchIndexWrite(), helpSearchIndexShipped()), and the version of its
+# layout: a file of another version is not read
+HELP_SEARCH_INDEX_FILE <- "help-search-index.rds"
+HELP_SEARCH_INDEX_FORMAT <- 1L
 MAX_PLOT_WIDTH <- 4096L
 MIN_PLOT_WIDTH <- 100L
 MAX_YAXIS_HEIGHT <- 350L
