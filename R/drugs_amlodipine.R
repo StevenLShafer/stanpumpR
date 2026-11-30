@@ -49,17 +49,23 @@
 # at home (AGENTS.md, *Adherence*), and its rosuvastatin is the same group's
 # model of the same cohort.  The alternatives:
 #
-# * Song 2013 (Clin Pharmacol Drug Dev 2:103-112, PMID 27121665; the
-#   olmesartan/amlodipine/hydrochlorothiazide programme, 1927 subjects,
-#   healthy volunteers and adults with hypertension) is the largest and the
-#   best matched, but its PDF prints only the clearance, CL/F = 23.4 x
-#   (age/50.9)^-0.349 L/h (Equation 9); the volumes and the absorption are in
-#   Supplemental Table S4, which is not in the archive.  It is wanted
-#   (papers/pending-work.csv).
-# * Heo 2016 (Br J Clin Pharmacol 82:1557-1567, PMID 27504853; the
-#   valsartan model's source) is complete, two compartments with a zero-order
-#   input, but in 48 healthy young Korean men given one dose: CL/F 39.4 L/h
-#   at 70 kg.
+# * Song 2013 (SaeHeum Song et al., Clin Pharmacol Drug Dev 2:103-112, PMID
+#   27121665; the olmesartan/amlodipine/hydrochlorothiazide programme, 1927
+#   subjects given amlodipine: 415 healthy volunteers in ten phase I studies
+#   and 1512 adults with hypertension in two phase III trials, Supplemental
+#   Table S1) is the largest and the best matched.  Its paper prints only the
+#   clearance, CL/F = 23.4 x (age/50.9)^-0.349 L/h (Equation 9, read on the
+#   page image); Supplemental Table S4 (the second supporting file,
+#   cpdd17-sup-0002-data2.doc, read 2026-11-30 from the copy Shafer supplied)
+#   completes it: two compartments, Vc/F 1060 L x (weight/ref)^0.285, Vp/F
+#   465 L, Q/F 26.6 L/h, ka 0.215 /h, lag 0.315 h.  The reference weight of
+#   the Vc term is printed nowhere; the other references (age 50.9, and
+#   olmesartan's creatinine clearance 111) look like the pooled medians, and
+#   the pooled mean weight is about 91 kg (Table S1).
+# * Heo 2016 (Young-A Heo et al., Br J Clin Pharmacol 82:1557-1567, PMID
+#   27504853; the valsartan model's source) is complete, two compartments
+#   with a zero-order input, but in 48 healthy young Korean men given one
+#   dose: CL/F 39.4 L/h at 70 kg.
 #
 # Clearance, the one parameter that can be compared across studies
 # (AGENTS.md, *Comparing sources: only clearance is real*): Courlet's 17.0
@@ -73,8 +79,9 @@
 # not fitted) had AUC(0-144 h) 114 ng.h/mL and Cmax 2.3 ng/mL after 5 mg,
 # against 268 and 4.55 here.  So the curve describes a patient of about 60
 # and overstates the exposure of a young adult, perhaps twofold.  [decision]
-# for Shafer: keep Courlet alone; switch to Song once Table S4 is read (it
-# carries the age term); or a model group by age with Heo for young adults.
+# for Shafer: keep Courlet alone; switch to Song, whose Table S4 is now read
+# (it carries the age term, and needs a reference weight for its Vc term);
+# or a model group by age with Heo for young adults.
 #
 # CHECKS AGAINST THE LABEL AND THE SOURCE
 # =======================================
