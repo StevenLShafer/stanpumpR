@@ -76,3 +76,24 @@ test_that("Biktarvy is one tablet of three components, all drawn", {
   met <- lab[lab$Drug == "bictegravir", ]
   expect_true(is.na(met$Category) || met$Category == "")
 })
+
+test_that("a switch from Biktarvy to a standalone component at the same time keeps the new schedule", {
+  # Devin on #1068: Biktarvy's stop, expanded after the standalone start at
+  # the same time, was the last entered and cancelled the new regimen
+  dt <- data.frame(Drug = c("Biktarvy", "Biktarvy", "tenofovirAlafenamide"),
+                   Time = c(0, 7, 7) * 1440, Dose = c(1, 0, 25),
+                   Units = c("tablet PO qd", "tablet PO qd", "mg PO qd"),
+                   stringsAsFactors = FALSE)
+  z <- expandCombinationProducts(dt)
+  taf <- z[z$Drug == "tenofovirAlafenamide", ]
+  expect_equal(taf$Dose, c(25, 25))          # the product's 0 at day 7 is dropped
+  expect_true(any(z$Drug == "bictegravir" & z$Dose == 0))   # the others stop
+  expect_true(any(z$Drug == "emtricitabine" & z$Dose == 0))
+  ev <- data.frame(Time = numeric(0), Event = character(0), Fill = character(0))
+  sim <- simulateDrugsWithCovariates(dt, ev, 70, 170, 51, "male", 14 * 1440, FALSE)
+  w <- sim$tenofovir$wide
+  at <- approx(w$Time, w$Plasma, c(7, 14) * 1440)$y
+  expect_gt(at[2], 0.8 * at[1])              # still dosed, not washing out
+  b <- sim$bictegravir$wide
+  expect_lt(approx(b$Time, b$Plasma, 14 * 1440)$y, 0.01 * approx(b$Time, b$Plasma, 7 * 1440)$y)
+})

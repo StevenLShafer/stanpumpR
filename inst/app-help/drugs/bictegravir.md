@@ -1,6 +1,6 @@
 ### The model
 
-Bictegravir is given only in [Biktarvy](help:drugs/Biktarvy), so it is not dosed on its own: a Biktarvy tablet gives 50 mg of it.
+Bictegravir is given only in combination, so it is not dosed on its own. In stanpumpR it is given as [Biktarvy](help:drugs/Biktarvy): a tablet gives 50 mg of it. It is also in Bixlenvo (with lenacapavir), which the library does not yet offer.
 
 The model comes from Ekobena and colleagues (*J Antimicrob Chemother* 2025;80:2782-2789, doi 10.1093/jac/dkaf297). They studied 572 people with HIV in the Swiss HIV Cohort Study during routine drug monitoring: 396 men and 176 women, aged 19 to 81 years (median 51), weighing 37 to 135 kg (median 74).
 

@@ -342,6 +342,21 @@ expandCombinationProducts <- function(DT)
       units <- if (combinationByMass(product)) as.character(rows$Units) else
         combinationComponentUnits(rows$Units, spec$unit)
       part$Units <- if (is.factor(rows$Units)) factor(units) else units
+      # A product's stop (a 0) at the time a standalone row of the same
+      # component starts is dropped: switching from Biktarvy to tenofovir
+      # alafenamide alone at day 7 writes both, and the product's 0, sorted
+      # after the standalone row, was the last entered at that time and
+      # cancelled the new schedule (Devin on #1068).  The standalone start
+      # already ends the product's oral schedule (R/scheduled.R).
+      starts <- keep[!is.na(keep$Drug) & keep$Drug == component &
+                       suppressWarnings(as.numeric(keep$Dose)) > 0, , drop = FALSE]
+      sameTime <- function(t) {
+        a <- suppressWarnings(as.numeric(t))
+        b <- suppressWarnings(as.numeric(starts$Time))
+        ifelse(is.na(a), as.character(t) %in% as.character(starts$Time), a %in% b)
+      }
+      stopped <- (suppressWarnings(as.numeric(part$Dose)) %in% 0) & sameTime(part$Time)
+      part <- part[!stopped, , drop = FALSE]
       pieces[[length(pieces) + 1L]] <- part
     }
   }

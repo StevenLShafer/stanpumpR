@@ -22,4 +22,4 @@ Biktarvy is taken at home every day, and patients miss doses: see [A curve assum
 
 ### Pregnancy
 
-The models apply what was measured for each component in the third trimester. Bictegravir's clearance roughly doubles (Powis 2025). Emtricitabine's follows the rise in filtration. TAF's bioavailability falls slightly, and tenofovir's clearance rises 13%.
+The models apply what was measured for each component in the third trimester. Bictegravir's clearance roughly doubles (Powis 2025). TAF's bioavailability falls slightly. Emtricitabine's clearance follows the rise in filtration, and tenofovir's rises 13%, both only while the serum creatinine is left blank: a creatinine measured in pregnancy already carries the change.
