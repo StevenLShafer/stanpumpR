@@ -136,7 +136,9 @@ test_that("an inhaled agent chosen at startup is drawn at 0, on air", {
     expect_true(all(g$sevoflurane$results$Y == 0))
     o2 <- g$oxygen$results
     expect_gt(min(o2$Y[o2$Site == "Plasma"]), 11)
-    expect_setequal(plottedDrugs(simulationPlotRetval()), c("oxygen", "sevoflurane", "MAC"))
+    # with the ventilation and the carbon dioxide every gas run draws
+    expect_setequal(plottedDrugs(simulationPlotRetval()),
+                    c("oxygen", "sevoflurane", "MAC", "minuteVentilation", "carbonDioxide"))
   })
 })
 
