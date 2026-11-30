@@ -217,8 +217,12 @@ ensureGasAir <- function(DT) {
   if (length(vent) == 0) return(DT)
   start <- as.character(DT$Time[vent[1]])
   if (is.na(start) || start == "") start <- "0"
-  atStart <- gasFlowsAtStart(as.character(DT$Time), start)
-  if (any(drug %in% GAS_FLOW_GASES & !is.na(dose) & dose > 0 & atStart)) return(DT)
+  # Each fresh gas's setting in force when the ventilation starts: its last
+  # row at or before that time, as the engine reads the table, so oxygen
+  # turned off before the ventilation starts is not a flow (Devin on PR 1088)
+  inForce <- vapply(GAS_FLOW_GASES, function(g)
+    gasSettingAtStart(as.character(DT$Time), dose, drug == g, start), numeric(1))
+  if (any(!is.na(inForce) & inForce > 0)) return(DT)
   # a flowmeter's 0.1 L/min (roundGasFlows()), and never 0
   rate <- as.character(max(round(dose[vent[1]], 1), 0.1))
 
@@ -234,7 +238,7 @@ ensureGasAir <- function(DT) {
     if (is.na(DT$Units[first]) || DT$Units[first] == "") DT$Units[first] <- "L/min"
     return(DT)
   }
-  if (any(atStart[air])) return(DT)
+  if (!is.na(inForce[["air"]])) return(DT)
 
   for (col in c("Drug", "Time", "Dose", "Units")) DT[[col]] <- as.character(DT[[col]])
   # directly above the ventilation row, with the other gases
@@ -245,6 +249,17 @@ ensureGasAir <- function(DT) {
   DT <- rbind(DT[seq_len(at - 1), , drop = FALSE], new, DT[at:nrow(DT), , drop = FALSE])
   rownames(DT) <- NULL
   DT
+}
+
+# The setting of one gas in force at `start`: the dose of its last row at or
+# before that time (of rows at one time, the last entered), NA when it has no
+# such row with a dose.  `rows` marks the gas's rows.
+gasSettingAtStart <- function(time, dose, rows, start) {
+  at <- which(rows & !is.na(dose) & gasFlowsAtStart(time, start))
+  if (length(at) == 0) return(NA_real_)
+  t <- suppressWarnings(as.numeric(time[at]))
+  t[is.na(t)] <- Inf   # a time read only as the ventilation's own: at the start
+  dose[at[max(which(t == max(t)))]]
 }
 
 # Which rows' times are at or before the time the ventilation starts.  The

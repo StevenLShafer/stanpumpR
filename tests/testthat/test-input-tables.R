@@ -636,6 +636,12 @@ test_that("ensureGasAir: air from the moment the ventilation starts", {
   # the ventilation starts later than the fresh gas
   early <- mk(c("oxygen", "ventilation"), c("0", "5"), c("2", "4.5"))
   expect_identical(ensureGasAir(early), early)
+  # oxygen turned off before the ventilation starts is not a flow (Devin on
+  # PR 1088): the setting in force then is the later 0
+  stopped <- ensureGasAir(mk(c("oxygen", "oxygen", "ventilation"), c("0", "5", "10"), c("2", "0", "4.5")))
+  expect_equal(stopped$Time[stopped$Drug == "air"], "10")
+  running <- mk(c("oxygen", "oxygen", "ventilation"), c("0", "5", "10"), c("0", "2", "4.5"))
+  expect_identical(ensureGasAir(running), running)
   # clock times: the ventilation's own time counts, another does not
   clock <- mk(c("oxygen", "ventilation"), c("08:30", "08:30"), c("2", "4.5"))
   expect_identical(ensureGasAir(clock), clock)
