@@ -42,6 +42,9 @@ def words(s):
 
 
 SUFFIX = r"[A-Z]{1,4}|\d+(?:st|nd|rd|th)|Jr|Sr"  # initials, and generational suffixes ("Butterworth JF 4th")
+# eLife element DOIs: the article's DOI plus a numeric suffix, one stamped on each element of the
+# article.  Matched on the registrant too, so no other publisher's DOI can be shortened by accident.
+ELIFE_ELEMENT = re.compile(r"^(10\.7554/elife\.\d+)\.\d+$", re.I)
 
 
 def surname(name):
@@ -303,26 +306,25 @@ def requested_ref_by_doi(doi):
 
 
 def own_doi_readings(doi):
-    """A page-1 DOI and the article DOIs it could be an element of, longest first.
+    """A page-1 DOI, and the article DOI it is an element of where the publisher stamps one.
 
-    Some publishers stamp every element of an article with the article's DOI plus a numeric
-    suffix: eLife prints "10.7554/eLife.13410.001" beside the title block, and the article's own
-    "10.7554/eLife.13410" only lower down, in the citation line.  Reading the first DOI alone then
-    finds nothing, which is why the NCD-RisC 2016 height paper could not be filed (2026-11-29).
+    eLife gives every element of an article the article's DOI plus a numeric suffix and prints one
+    beside the title block: page 1 of the NCD-RisC 2016 height paper begins "10.7554/eLife.13410.001"
+    and the article's own "10.7554/eLife.13410" appears lower down, in the citation line.  Reading the
+    first DOI alone found nothing, so the paper could not be filed (2026-11-29).
 
-    Only a trailing run of digits is dropped, one group at a time, so every reading is an ANCESTOR
-    of the DOI printed: truncation cannot reach a different paper's DOI, which is what keeps the
-    rule of PR #784 -- the first DOI on page 1 is the article's, a later one is a work it cites,
-    and misfiling is worse than not filing.  Scanning further down the page is still not done.
+    ONE publisher's format, matched exactly, and nothing else.  Stripping a trailing run of digits from
+    any DOI was the first attempt, and it does not hold: a shorter STRING is a prefix of the one
+    printed, which does not make it a registered DOI for the same work, and if some other paper holds
+    it the PDF is filed as that paper and its digest describes the wrong work.  10.1234/study2.7
+    shortens to 10.1234/study2, which may be somebody else's (CodeRabbit and Devin, PR #1063, both on
+    the same point).  Misfiling is worse than not filing, as the branches below say: an unfiled paper
+    is reported, a misfiled one is silently wrong.  So a publisher that does this is added here, with
+    its format, when a paper of theirs turns up unfiled -- and in the meantime the paper is REPORTED,
+    which is the failure this trades for.
     """
-    out = [doi]
-    while re.search(r"\.\d+$", out[-1]):
-        shorter = re.sub(r"\.\d+$", "", out[-1])
-        tail = shorter.split("/", 1)[1] if "/" in shorter else ""
-        if not re.search(r"\d", tail):
-            break  # 10.7554/elife is not an article DOI; stop before such a reading is tried
-        out.append(shorter)
-    return out
+    m = ELIFE_ELEMENT.match(doi)
+    return [doi, m.group(1)] if m else [doi]
 
 
 def doi_named_ref(name, path):
