@@ -484,6 +484,8 @@ test_that("exactly the plasma-only drugs have no effect site", {
     "evolocumab",
     # tocilizumab (Moes 2022, 2026-11-28): plasma only, Michaelis-Menten engine
     "tocilizumab",
+    # vilobelimab (FDA EUA review, 2026-11-30): plasma only, saturable
+    "vilobelimab",
     # mirabegron (FDA review of NDA 202611, 2026-11-19): plasma only
     "mirabegron",
     # anakinra (Urien 2013, 2026-11-25): plasma only
