@@ -46,7 +46,7 @@ Doses are entered in mg of zidovudine, as labelled:
 
 - **Adults:** 300 mg twice daily, or 200 mg three times daily, by mouth.
 - **In labour:** 2 mg/kg intravenously over 1 hour, then 1 mg/kg/h until the cord is clamped. Enter these as three rates: 2 mg/kg/hr at the start of labour, 1 mg/kg/hr an hour later, and 0 mg/kg/hr when the cord is clamped (or use **Stop** on the plot), or the infusion runs on to the end of the plot.
-- **Children from 4 weeks:** by weight band, for example 9 mg/kg twice daily from 9 to 30 kg.
+- **Children from 4 weeks:** by weight band: 12 mg/kg twice daily from 4 to under 9 kg, 9 mg/kg twice daily from 9 to under 30 kg, and 300 mg twice daily from 30 kg.
 
 Fauchet's simulations found that the labour infusion gave the fetus more exposure than needed. They proposed halving it (1 mg/kg/h for 1 hour, then 0.5 mg/kg/h), or giving 300 mg by mouth every 5 hours during labour. These are proposals, not the label's dose.
 
