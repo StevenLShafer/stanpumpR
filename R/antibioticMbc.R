@@ -550,7 +550,7 @@ antibioticTroughBands <- function()
 antibioticNoBands <- function()
 {
   data.frame(
-    Drug = c("colistin", "cefepime", "ceftolozane", "ceftazidime", "imipenem", "cefuroxime", "levofloxacin"),
+    Drug = c("colistin", "cefepime", "ceftolozane", "ceftazidime", "imipenem", "cefuroxime", "levofloxacin", "moxifloxacin"),
     Reason = c(
       paste(
         "No MBC source for colistin has been read, so the band rule cannot be applied. The consensus",
@@ -585,7 +585,11 @@ antibioticNoBands <- function()
         "No MBC source for levofloxacin has been read, so the band rule cannot be applied. Its",
         "target is an exposure, the free AUC over the day divided by the MIC (fAUC/MIC of 80 or more;",
         "Setiawan 2022, Roberts 2016; AUC over a day of 30.74 mg h/L in children, Tao 2026), not a",
-        "range on the curve.")),
+        "range on the curve."),
+      paste(
+        "No MBC source for moxifloxacin has been read, so the band rule cannot be applied. Its",
+        "target is an exposure, the AUC over the day: 30-60 mg h/L in the pediatric trials, the",
+        "adults' range after 400 mg (Willmann 2019), not a range on the curve.")),
     stringsAsFactors = FALSE
   )
 }
