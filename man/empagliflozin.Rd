@@ -4,7 +4,15 @@
 \alias{empagliflozin}
 \title{Empagliflozin pharmacokinetics (oral)}
 \usage{
-empagliflozin(weight, height, age, sex, adjustToFFM = TRUE, creatinine = NULL)
+empagliflozin(
+  weight,
+  height,
+  age,
+  sex,
+  adjustToFFM = TRUE,
+  creatinine = NULL,
+  race = RACE_DEFAULT
+)
 }
 \arguments{
 \item{weight}{weight in kg}
@@ -24,6 +32,11 @@ it also sets the weight the creatinine-clearance estimate uses.}
 
 \item{creatinine}{the patient's serum creatinine in mg/dL, or NULL for the
 assumed normal value for the patient's age and sex (R/renalFunction.R)}
+
+\item{race}{the Patient Profile's Race category (\code{RACE_VALUES}): an
+Asian patient has CL/F x 0.880, central volume x 1.27, peripheral volume
+x 0.959 and ka x 1.23 (Table S1); every other category and Not entered
+take the non-Asian reference.}
 }
 \value{
 a list in the shape \code{getDrugPK()} expects

@@ -141,6 +141,16 @@ test_that("the 2026-11-29 batch applies each source factor and leaves Not entere
   expect_equal(pk("semaglutide", race = "black", ethnicity = "hispanic")$cl1, sRef * 0.974 * 1.06)
   expect_identical(pk("semaglutide", race = "other")$cl1, sRef)   # source has no Other level
   expect_identical(pk("semaglutide", race = "white")$cl1, sRef)
+
+  # empagliflozin: Asian factors on CL/F, central and peripheral volume, and ka
+  eRef <- pk("empagliflozin")
+  eA   <- pk("empagliflozin", race = "asianChinese")
+  expect_equal(eA$cl1, eRef$cl1 * 0.880)
+  expect_equal(eA$v1,  eRef$v1  * 1.27)
+  expect_equal(eA$v2,  eRef$v2  * 0.959)
+  expect_equal(eA$ka_PO, eRef$ka_PO * 1.23)
+  expect_identical(pk("empagliflozin", race = "black")$cl1, eRef$cl1)   # non-Asian: reference
+  expect_identical(pk("empagliflozin", race = "white")$cl1, eRef$cl1)
 })
 
 test_that("each field is shown, and its tip names its readers, only while a reader is in the table", {
@@ -153,10 +163,11 @@ test_that("each field is shown, and its tip names its readers, only while a read
   # already does for the Infection field.
   expect_identical(patientFieldReaders("race"),
                    c("apixaban", "apixabanVTE", "aprocitentan", "ceftazidime",
-                     "dabigatran", "edoxaban", "emicizumab", "ertugliflozin",
-                     "isavuconazole", "istradefylline", "liraglutideOvergaard",
-                     "macitentan", "olanzapine", "opicapone", "rocuronium",
-                     "safinamide", "semaglutide", "semaglutideOral", "sugammadex"))
+                     "dabigatran", "edoxaban", "emicizumab", "empagliflozin",
+                     "ertugliflozin", "isavuconazole", "istradefylline",
+                     "liraglutideOvergaard", "macitentan", "olanzapine", "opicapone",
+                     "rocuronium", "safinamide", "semaglutide", "semaglutideOral",
+                     "sugammadex"))
   expect_true("race" %in% RELEVANT_FIELDS)
   expect_true("ethnicity" %in% RELEVANT_FIELDS)
   expect_true(relevantFields(c("propofol", "isavuconazole"))[["race"]])
@@ -166,6 +177,7 @@ test_that("each field is shown, and its tip names its readers, only while a read
   expect_true(relevantFields(c("propofol", "apixaban"))[["race"]])
   expect_true(relevantFields(c("propofol", "dabigatran"))[["race"]])
   expect_true(relevantFields(c("propofol", "ertugliflozin"))[["race"]])
+  expect_true(relevantFields(c("propofol", "empagliflozin"))[["race"]])
   expect_true(relevantFields(c("propofol", "safinamide"))[["race"]])
   expect_true(relevantFields(c("propofol", "macitentan"))[["race"]])
   expect_true(relevantFields(c("propofol", "semaglutideOral"))[["race"]])
@@ -181,9 +193,10 @@ test_that("each field is shown, and its tip names its readers, only while a read
   expect_match(patientFieldTooltip("race"),
                paste0("Read by apixaban, apixabanVTE, aprocitentan, ",
                       "ceftazidime (given as Avycaz), dabigatran, edoxaban, emicizumab, ",
-                      "ertugliflozin, isavuconazole, istradefylline, liraglutideOvergaard, ",
-                      "macitentan, olanzapine, opicapone, rocuronium, safinamide, ",
-                      "semaglutide, semaglutideOral and sugammadex; no other drug is affected."),
+                      "empagliflozin, ertugliflozin, isavuconazole, istradefylline, ",
+                      "liraglutideOvergaard, macitentan, olanzapine, opicapone, rocuronium, ",
+                      "safinamide, semaglutide, semaglutideOral and sugammadex; ",
+                      "no other drug is affected."),
                fixed = TRUE)
   expect_match(patientFieldTooltip("ethnicity"),
                paste0("Read by istradefylline, liraglutideOvergaard and semaglutide; ",
@@ -191,11 +204,12 @@ test_that("each field is shown, and its tip names its readers, only while a read
                fixed = TRUE)
   table <- helpFieldReadersTableMarkdown()
   expect_match(table,
-               paste0("| Race | 19 | [apixaban](help:drugs/apixaban), ",
+               paste0("| Race | 20 | [apixaban](help:drugs/apixaban), ",
                       "[apixabanVTE](help:drugs/apixabanVTE), ",
                       "[aprocitentan](help:drugs/aprocitentan), ",
                       "[ceftazidime](help:drugs/ceftazidime), [dabigatran](help:drugs/dabigatran), ",
                       "[edoxaban](help:drugs/edoxaban), [emicizumab](help:drugs/emicizumab), ",
+                      "[empagliflozin](help:drugs/empagliflozin), ",
                       "[ertugliflozin](help:drugs/ertugliflozin), ",
                       "[isavuconazole](help:drugs/isavuconazole), ",
                       "[istradefylline](help:drugs/istradefylline), ",
