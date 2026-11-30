@@ -16,7 +16,7 @@ Weight, sex and HIV status were tested and none was kept. stanpumpR scales every
 
 Three things in the paper are **not applied**:
 
-- **Race.** Asian subjects had a lower hepatic extraction, so a higher bioavailability and a 26.5% higher AUC. The Patient Profile has no race field, so the curve is a non-Asian's.
+- **Race.** Asian subjects had a lower hepatic extraction, so a higher bioavailability and a 26.5% higher AUC. The paper puts the Asian effect on three parameters at once — the hepatic extraction, and the peripheral volume and intercompartmental clearance, whose equations it does not print. Only the extraction term can be read, so the effect cannot be applied faithfully: it would be neither the non-Asian curve nor a correct Asian one. Maraviroc therefore does not read the Patient Profile's Race field, and the curve is a non-Asian's.
 - **Food.** A high-fat meal slows absorption and lowers the AUC by 26% to 43%, more at low doses. The curve is fasted, as most of the data were; the label lets maraviroc be taken with or without food.
 - **Drug interactions.** The label's dose depends on the other drugs: 300 mg twice daily with non-interacting drugs, 150 mg with a strong CYP3A inhibitor, 600 mg with a CYP3A inducer. The model has no interactions: a dose you enter is simulated as if maraviroc were given alone, so 150 mg entered for a patient on a boosted protease inhibitor will be drawn far too low.
 
