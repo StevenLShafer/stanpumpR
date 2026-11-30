@@ -12,7 +12,7 @@ The curve is total abacavir in plasma; about half is bound to protein.
 
 ### Adults
 
-The children weighed at most 30 kg, so an adult's curve is an extrapolation by weight. At 70 kg the model's clearance is 46.8 L/h. That agrees with Jullien's model in 188 adults (47.5 L/h), and its exposures are within 7% of the Ziagen label's; the steady-state peak is 22% below the label's mean, within its standard deviation:
+The children weighed at most 30 kg, so an adult's curve is an extrapolation by weight. At 70 kg the model's clearance is 46.8 L/h. That agrees with Jullien's model in 188 adults (47.5 L/h), and its AUCs are within 7% of the Ziagen label's. Its steady-state peak is 22% below the label's mean, within the label's standard deviation, and its single-dose peak is 9% above it:
 
 | Adult, 70 kg | This model | Ziagen label |
 |---|---|---|
@@ -52,7 +52,7 @@ Screen for HLA-B\*5701 before starting abacavir: carriers are at high risk of a 
 
 ### A curve assumes every dose was taken
 
-See [A curve assumes the drug was taken](help:cautions).
+The model was fitted to concentrations measured at study visits, around doses whose times were recorded. A patient taking abacavir at home who misses or delays doses will have less exposure than the curve shows. See [A curve assumes the drug was taken](help:cautions).
 
 ### What is not plotted
 
