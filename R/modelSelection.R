@@ -280,7 +280,7 @@ modelChoiceSentence <- function(group, chosen, age, weight)
                  range(chosen$weightMin, chosen$weightMax, "kg")), collapse = ", ")
   paste0("stanpumpR chose ", chosen$source, " of the ", nrow(tab), " ", group,
          " models (", paste(tab$source, collapse = ", "), ") for this patient: its ",
-         chosen$n, " patients (", pop, ") ",
+         if (is.na(chosen$n)) "" else paste0(chosen$n, " "), "patients (", pop, ") ",
          if (gap0(chosen, age, weight)) "include the patient's age and weight, and no larger study does. "
          else "are the nearest to the patient's age and weight, no study including them. ")
 }

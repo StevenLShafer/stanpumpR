@@ -91,3 +91,10 @@ test_that("the library rows: a group with a Category, candidates without, thresh
   }
   expect_true("basiliximab" %in% LONG_TERM_DRUGS)
 })
+
+test_that("the adults' label prints no patient count, and the reference says none (Devin's QA of #1069)", {
+  ref <- basiliximab(70, 170, 35, "male")$reference
+  expect_false(grepl("NA patients", ref, fixed = TRUE))
+  expect_match(ref, "its patients (20-69 years)", fixed = TRUE)
+  expect_match(basiliximab(22, 115, 6, "male")$reference, "its 25 patients", fixed = TRUE)
+})
