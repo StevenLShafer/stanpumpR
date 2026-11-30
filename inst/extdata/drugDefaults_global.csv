@@ -350,6 +350,9 @@ cefuroxime,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg bid,mg tid,mg/kg bid,mg/k
 cefuroximeAlqahtani,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg bid,mg tid,mg/kg bid,mg/kg tid",#117A65,0,0,0,0,0,IV,
 cefuroximeMouton,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg bid,mg tid,mg/kg bid,mg/kg tid",#117A65,0,0,0,0,0,IV,
 cefuroximeSchouwenburg,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg bid,mg tid,mg/kg bid,mg/kg tid",#117A65,0,0,0,0,0,IV,
+levofloxacin,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg qd,mg bid,mg/kg qd,mg/kg bid",#6D4C41,0,0,0,0,2.9,IV,Antibiotics
+levofloxacinPreston,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg qd,mg bid,mg/kg qd,mg/kg bid",#6D4C41,0,0,0,0,0,IV,
+levofloxacinTao,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg qd,mg bid,mg/kg qd,mg/kg bid",#6D4C41,0,0,0,0,0,IV,
 treprostinil,ng,,ng/kg/min,ng/kg/min,"ng/kg/min,ng/min",#80CBC4,0,0,0,0,0,IV,Pulmonary hypertension
 sildenafil,ng,mg,,mg PO,"mg,mg tid,mg PO,mg PO tid",#4FC3F7,0,0,0,0,0,IV,Pulmonary hypertension
 sildenafilFDA,ng,mg,,mg PO,"mg,mg tid,mg PO,mg PO tid",#4FC3F7,0,0,0,0,0,IV,
