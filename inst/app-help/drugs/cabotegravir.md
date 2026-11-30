@@ -46,7 +46,7 @@ Doses are entered in mg of cabotegravir, as labelled (a Vocabria tablet holds 30
 
 - **Vocabria:** 30 mg by mouth once daily, as a lead-in of about a month or to bridge missed injections.
 - **Apretude (PrEP):** 600 mg IM, 600 mg a month later, then 600 mg every 2 months.
-- **Cabenuva (treatment, with rilpivirine):** 600 mg IM, then 400 mg monthly; or 600 mg, 600 mg a month later, then every 2 months. Rilpivirine is a separate injection and a separate drug in stanpumpR.
+- **Cabenuva (treatment, with rilpivirine):** 600 mg IM, then 400 mg monthly; or 600 mg, 600 mg a month later, then every 2 months. Rilpivirine is a separate injection; the library has no model of long-acting rilpivirine.
 
 Each injection is entered as its own mg IM dose.
 
@@ -64,4 +64,4 @@ The labels give exposures in adolescents of at least 35 kg that are similar to a
 
 ### Pregnancy
 
-No clearance has been measured in pregnancy. In HPTN 084 (Delany-Moretlwe 2025), women who became pregnant and stopped injecting had a tail half-life of 52.8 days, against 60.3 days in non-pregnant women, a difference that was not significant. Because the tail is the depot emptying, that says the injection is absorbed at about the same rate in pregnancy; it does not measure clearance. Cabotegravir is cleared by UGT1A1, like raltegravir, whose clearance rises in late pregnancy, so a rise is possible but unmeasured. Nothing is changed when **Pregnant** is ticked.
+No clearance has been measured in pregnancy. In HPTN 084 (Delany-Moretlwe 2025), women who became pregnant and stopped injecting had a tail half-life of 52.8 days, against 60.3 days in non-pregnant women, a difference that was not significant. Because the tail is the depot emptying, that says the injection is absorbed at about the same rate in pregnancy; it does not measure clearance. Cabotegravir is cleared by UGT1A1, like raltegravir, whose clearance rises in late pregnancy, so a rise is possible but unmeasured. Whether pregnancy changes cabotegravir's pharmacokinetics is unknown, and nothing is changed when **Pregnant** is ticked.

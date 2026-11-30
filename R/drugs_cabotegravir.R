@@ -62,7 +62,7 @@
 #   * Han's own terminal half-lives: oral 36.5 h (nonsmoker); IM 5.6 weeks in
 #     men and 11.5 weeks in women (absorption-limited, flip-flop).
 #
-# PREGNANCY.  Not changed.  Delany-Moretlwe 2025 (HPTN 084) found the IM
+# PREGNANCY.  Unknown, and not changed.  Delany-Moretlwe 2025 (HPTN 084) found the IM
 # tail's apparent half-life 52.8 days in pregnant women and 60.3 in
 # non-pregnant women (p = 0.66), and Patel 2023 found washout concentrations
 # in pregnancy within the non-pregnant range; neither measured a clearance.
