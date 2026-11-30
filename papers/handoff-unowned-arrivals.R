@@ -29,14 +29,19 @@
 # request closes").  The archive pipeline closes the loop on them as papers
 # arrive: the paper is here, so the work can be done.  Areas a live session
 # already owns are left to it -- on 2026-11-28, when this was written, that was
-# 29 gas engine rows, 8 surgical biologics and 1 antimicrobial.  What is left is
-# owned by nobody, and it is yours.
+# 29 gas engine rows, 8 surgical biologics and 1 antimicrobial.  What is left
+# was owned by nobody THAT DAY, and is yours subject to the one check below,
+# because those three areas are a list of names and not a live reading.
 #
 # HOW MANY is not written here on purpose.  It was 14 that day and 20 two days
 # later, because the pipeline kept filing papers: four of those were waiting on
 # one paper, the NCD-RisC adult heights (PMID 27458798), which several models
-# need to anchor a cohort.  The list below is computed when you run this, so it
-# is right whenever you read it, and a number in this prose would not be.
+# need to anchor a cohort.  The list below is computed when you run this, so a
+# number written into this prose would be wrong and the list will not be -- in
+# WHICH ROWS ARE OPEN.  Which rows are OWNED is the part it cannot compute, and
+# that is the check in the greeting: the register has no field for who owns a
+# row, so a stale exclusion hides work nobody does, and an area taken up since
+# shows up here as yours when it is not.
 #
 # Each row names its own paper, what reading it would settle, and the files to
 # change.  Most are small: confirm numbers on the PDF, write a digest card,
@@ -80,13 +85,19 @@
 # list below it (CodeRabbit, PR #1065; the suggested order had the same fault
 # and was fixed on #1045, and this was the last hard-coded row left).
 #
-# Ask it two things in that first message, and wait for the answer to the
-# second before you start:
+# Ask it two things in that first message.  WAIT FOR THE FIRST ANSWER before
+# you start, because the list in front of you is wrong in both directions
+# without it:
 #
 #   * whether the three areas this script excludes are still owned, and whether
 #     a fourth has appeared.  The exclusions are names written down on
-#     2026-11-28 and nothing can refresh them;
-#   * whether anything has been filed since the list was computed.
+#     2026-11-28 and nothing can refresh them, so a session that has since
+#     ended leaves its rows hidden from you, and an area taken up since is in
+#     your list and is not yours.  Reconcile the gas, biologics and
+#     antimicrobial vectors -- under "The three areas a live session already
+#     owns" below -- with what you are told, before you begin;
+#   * whether anything has been filed since the list was computed.  That one
+#     only adds rows, so it need not hold you up.
 #
 # That session owns the paper archive -- every PDF, the _build pipeline and the
 # FDA monographs -- and it is the ONLY session that may touch them, because
@@ -313,13 +324,21 @@ if (nrow(work)) {
                      '              message = "<your session name> is up. Taking the unowned\n',
                      '                         arrivals, %d rows over %d papers today. Starting\n',
                      '                         with PMID %s (%s).\n',
-                     '                         Are the three excluded areas still owned,\n',
-                     '                         and has anything been filed since?")\n'),
+                     '                         Are the three excluded areas still owned, has\n',
+                     '                         a fourth appeared, and has anything been filed\n',
+                     '                         since?")\n'),
               nrow(work), length(unique(work$pmid)), first$pmid, first$drug))
 } else {
+  # An empty list is the case where a stale exclusion is MOST likely to be the
+  # cause -- three areas are excluded by name, and if a session has ended its
+  # rows are hidden rather than gone -- so this greeting asks first and reports
+  # second (CodeRabbit, PR #1065).
   cat(paste0('  SendMessage(to = "Paper management [4778e7]",\n',
              '              message = "<your session name> is up. The unowned arrivals list is\n',
-             '                         empty. Is there anything else waiting?")\n'))
+             '                         EMPTY, which may mean the exclusions are stale: are the\n',
+             '                         gas engine, surgical biologics and antimicrobial areas\n',
+             '                         still owned, and has a fourth appeared? If they are all\n',
+             '                         still owned, is there anything else waiting?")\n'))
 }
 
 cat("\nAsk Paper management [4778e7] anything about the archive. Do not write to it.\n\n")
