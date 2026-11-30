@@ -197,6 +197,17 @@ def only(hits, how):
     return r, how, False
 
 
+def sage_doi(name):
+    """The DOI a SAGE supplement's name carries: sj-<ext>-<n>-<journal>-<doi with / as _>.
+
+    Only the FIRST '_' was the DOI's '/', so only it is turned back; the suffix may itself hold
+    dots (10.1177/1078155220.4), which is why the extension is split off rather than matched.
+    A function of its own so test_name_rules.py can check it without running this script, which
+    files at import."""
+    stem = os.path.splitext(name)[0]
+    return re.sub(r"^sj-\w+-\d+-[a-z0-9]+-", "", stem, flags=re.I).replace("_", "/", 1).lower()
+
+
 def from_name(name):
     """(reference, label, how, explained) from a publisher's file name, or (None, label, None, False)."""
     n = base_name(name)
@@ -213,8 +224,7 @@ def from_name(name):
         return r, "sup" + (sub.group(1) if sub else "0001"), how, said
     m = SAGE.match(n)
     if m:
-        stem = os.path.splitext(n)[0]
-        doi = re.sub(r"^sj-\w+-\d+-[a-z0-9]+-", "", stem, flags=re.I).replace("_", "/", 1).lower()
+        doi = sage_doi(n)
         hits = [by_doi[doi]] if doi in by_doi else queued_by_doi.get(doi, [])
         r, how, said = only(hits, "SAGE name -> DOI %s" % doi)
         return r, "sup%04d" % int(m.group(1)), how, said
