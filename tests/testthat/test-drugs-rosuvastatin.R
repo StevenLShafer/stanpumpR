@@ -28,13 +28,15 @@ test_that("Table 2 with the switch off: the published apparent parameters", {
                actual$PK)
 })
 
-test_that("scales to fat-free mass for a 120 kg man (reference anchor)", {
+test_that("scales to fat-free mass for a 120 kg man, anchored at Courlet's cohort", {
   # 120 kg, 170 cm, 50 y male: volumes x 1.3049067, clearances x 1.2209126
-  # (docs/adding-a-drug.md); the cohort anchor is not applied (see the header)
+  # against the reference man (docs/adding-a-drug.md), divided by the cohort's
+  # factors (NCD-RisC heights, see the header)
+  anchor <- cohortFactorsIndependent(ROSUVASTATIN_COHORT)
   actual <- rosuvastatin(120, 170, 50, "male")
   expected <- list(
-    v1 = 144 * 1.3049067, v2 = 1610 * 1.3049067,
-    cl1 = 122 / 60 * 1.2209126, cl2 = 69 / 60 * 1.2209126
+    v1 = 144 * 1.3049067 / anchor$volume, v2 = 1610 * 1.3049067 / anchor$volume,
+    cl1 = 122 / 60 * 1.2209126 / anchor$clearance, cl2 = 69 / 60 * 1.2209126 / anchor$clearance
   )
   expect_equal_rounded(actual$PK$default[names(expected)], expected)
   # absorption does not scale

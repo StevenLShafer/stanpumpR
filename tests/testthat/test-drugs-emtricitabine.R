@@ -48,12 +48,12 @@ test_that("switch off: Table 2 and Cockcroft-Gault at total weight", {
 
 test_that("switch on: the volumes are anchored at Valade's cohort", {
   # the cohort's typical woman receives the published values
-  set <- emtricitabine(69, 161.6, 35, "female")$PK$default
+  set <- emtricitabine(69, 164.0, 35, "female")$PK$default
   expect_equal(set$v1, 100, tolerance = 1e-10)
   expect_equal(set$v2, 76.1, tolerance = 1e-10)
   expect_equal(set$cl2 * 60, 5.89, tolerance = 1e-10)
   # and Cockcroft-Gault reads the pharmacokinetic weight
-  pkW <- pkSizeFactors(69, 161.6, 35, "female")$pkWeight
+  pkW <- pkSizeFactors(69, 164.0, 35, "female")$pkWeight
   expect_equal(set$cl1 * 60, labelLine(cg(pkW, 35, TRUE, 0.8)))
   # a man of 80 kg, 180 cm, 50 years is scaled by his fat-free mass against
   # the cohort's woman (Al-Sallami, computed here, not by the package)
@@ -62,7 +62,7 @@ test_that("switch on: the volumes are anchored at Valade's cohort", {
     (6680 + 216 * 80 / 1.8^2)
   ffmRef <- (0.88 + 0.12 / (1 + (35 / 13.4)^(-12.7))) * 9270 * 70 /
     (6680 + 216 * 70 / 1.7^2)
-  cohort <- cohortFactorsIndependent(list(weight = 69, height = 161.6, age = 35,
+  cohort <- cohortFactorsIndependent(list(weight = 69, height = 164.0, age = 35,
                                           men = 0, women = 179))
   vol <- ffmMan / ffmRef / cohort$volume
   expect_equal(man$v1, 100 * vol, tolerance = 1e-10)
