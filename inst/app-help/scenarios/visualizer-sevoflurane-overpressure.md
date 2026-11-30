@@ -15,7 +15,7 @@ Sevoflurane 8 per cent in 6 L/min of oxygen for three minutes, then 3 per cent i
 ## Try next
 
 - Keep the overpressure for five minutes instead of three. The vessel-rich group reaches 2.7 MAC at five minutes, and the overshoot is deeper and longer.
-- Leave the flow at 6 L/min at three minutes and only turn the vaporizer to 3 per cent. The inspired level falls to the setting at once, with no rebreathing to hold it up, and much more agent is vented.
+- Leave the flow at 6 L/min at three minutes and only turn the vaporizer to 3 per cent. The inspired level falls almost to the setting at once, with little rebreathing to hold it up (3.1 per cent half a minute later), and much more agent is vented.
 
 ## Background
 
