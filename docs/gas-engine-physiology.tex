@@ -313,17 +313,37 @@ effect-site line of each agent's panel and labels it the brain.
 
 \subsection{The hydraulic analogue}
 
-Mapleson's water analogue makes the same model visible, and stanpumpR's
-Visualizer draws a gas run after it. Each compartment is a vessel whose
-cross-section is its capacity (volume times partition coefficient) and whose
-water level is the partial pressure; the pipes between vessels have
-conductances equal to the ventilation or to blood flow times blood
-solubility. The lungs are a narrow vessel joined to the supply by a wide pipe,
+Mapleson's water analogue (Mapleson 1971, whose figures are from his paper to
+the Fourth World Congress of Anaesthesiologists in 1968) makes the same model
+visible, and stanpumpR's Visualizer draws a gas run after it. A container kept
+full stands for the mouth, the constant inspired tension; a pipe for the
+ventilation joins it to the lungs, and pipes for the blood join the lungs to
+the viscera (heart, brain, liver and kidneys), the muscle and the fat. In his
+Table~1 the quantity of anesthetic is the volume of water, its tension the
+height of the water, and its rate of uptake the flow. Each container's
+cross-section is its storage capacity, the tissue's volume times its
+tissue:gas partition coefficient (for the lungs, the volume of gas), and each
+pipe's conductance is the ventilation, or the blood flow times the blood:gas
+partition coefficient. The lungs are a narrow vessel joined to the supply by a wide pipe,
 so their level follows the supply quickly. The vessel-rich group is a narrow
 vessel on a wide pipe; the muscle group a wide vessel on a narrow pipe; the
 fat group, for a volatile agent, a vessel so wide that its level barely rises.
 A soluble agent widens every vessel beyond the lungs and widens the pipes from
 the lungs to them, so more water must flow before the lungs' level can rise.
+
+Mapleson states four assumptions: arterial blood is in equilibrium with
+alveolar gas, venous blood with the tissue it drains, the agents obey Henry's
+law, and uptake has no effect on the ventilation. The engine keeps the second
+and third. It departs from the first with the shunt (section~\ref{sec:shunt})
+and from the fourth with the concentration effect
+(section~\ref{sec:concentration}). His analogue also has a version with the
+brain in a container of its own, apart from the other viscera, which he uses
+to explain why induction is quicker in shock: the circulation as a whole is
+reduced, the brain's supply is kept, and the lungs' level rises faster with
+the brain following it. That is the division the engine makes when the cardiac
+output slider is off normal (section~\ref{sec:cardiac}). The electric analogue
+of the same model (Mapleson 1963) is where his standard man's volumes and
+blood flows by organ were set out.
 
 \subsection{The concentration effect and the second gas effect}\label{sec:concentration}
 
@@ -1447,6 +1467,12 @@ The references are given as the repository gives them.
   \emph{Circulation} 1994;90:298--306.
 \item Liu M, Hu X, Liu J. The effect of hypothermia on isoflurane MAC in
   children. \emph{Anesthesiology} 2001;94:429--32.
+\item Mapleson WW. An electric analogue for uptake and exchange of inert gases
+  and other agents. \emph{J Appl Physiol} 1963;18:197--204.
+  doi:10.1152/jappl.1963.18.1.197
+\item Mapleson WW. The use of analogs in the teaching of the pharmacokinetics
+  of the inhalation anesthetic agents. \emph{Int Anesthesiol Clin}
+  1971;9(2):65--97. doi:10.1097/00004311-197100920-00005
 \item Mapleson WW. Effect of age on MAC in humans: a meta-analysis.
   \emph{Br J Anaesth} 1996;76:179--185.
 \item Nunn JF, Hill DW. Respiratory dead space and arterial to end-tidal
