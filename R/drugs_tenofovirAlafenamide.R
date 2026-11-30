@@ -116,11 +116,13 @@
 # IMPAACT 2026.  In the TAF arms (25 mg without cobicistat), TAF's
 # bioavailability fell 5.1% in the third trimester (17.3% in the second); in
 # the TDF arm, tenofovir's apparent clearance rose 13.1% in the third
-# trimester.  Both are applied with Pregnant ticked: TAF's F x 0.949 and
-# tenofovir's CL x 1.131.  The CLcr term is NOT also given the rise in
-# filtration (pregnancyGfrFactor), which at a CLcr of 100 would raise the
-# clearance 35%, nearly three times what Yu measured; a measured pregnant
-# creatinine still acts through the CLcr term.  [decision] for Shafer: this
+# trimester.  Both are applied with Pregnant ticked: TAF's F x 0.949, and
+# tenofovir's CL x 1.131 when the serum creatinine is left blank.  Yu's model
+# had no renal covariate, so the 13.1% carries the rise in filtration: a
+# measured pregnant creatinine already carries it through the CLcr term, and
+# the factor is then not applied, as pregnancyGfrFactor() is not.  The CLcr
+# term is NOT given pregnancyGfrFactor instead, which at a CLcr of 100 would
+# raise the clearance 35%, nearly three times what Yu measured.  [decision] for Shafer: this
 # takes a measured clearance change from TDF's arm (it carries TDF's own F)
 # for tenofovir formed from TAF; the alternative is pregnancyGfrFactor on the
 # CLcr term.
@@ -150,6 +152,9 @@ TFV_MW        <- 287.21   # g/mol
 # Yu 2026, third trimester against non-pregnant women
 TAF_PREGNANCY_F  <- 1 - 0.051
 TFV_PREGNANCY_CL <- 1 + 0.131
+TFV_PREGNANCY_SOURCE <- paste0(
+  "Yu Y, Brooks KM, Doncel GF, et al. Clin Pharmacokinet 2026. ",
+  "https://pubmed.ncbi.nlm.nih.gov/41222898/")
 # The 54 patients whose TAF was measured (supplement Table S1)
 TAF_COHORT <- list(weight = 75, height = 172, age = 62, men = 45, women = 9)
 # The build set (Table 1)
@@ -206,7 +211,7 @@ tenofovirAlafenamide <- function(weight, height, age, sex, adjustToFFM = TRUE,
     "F 1 for 25 mg without cobicistat. Plasma TAF. https://doi.org/10.1093/jac/dkad103")
   if (isTRUE(pregnant))
     reference <- paste0(reference, "; ", pregnancyReference(
-      "TAF bioavailability x 0.949, Yu 2026's third trimester (PMID 41222898)"))
+      "TAF bioavailability x 0.949, the third trimester", TFV_PREGNANCY_SOURCE))
 
   list(
     PK = PK,
@@ -216,6 +221,10 @@ tenofovirAlafenamide <- function(weight, height, age, sex, adjustToFFM = TRUE,
     upperTypical = 0,
     lowerTypical = 0,
     reference = reference,
+    # Not a prodrug whose effect is on the metabolite's row: the active moiety
+    # is intracellular tenofovir diphosphate, which is not plotted
+    # (R/help-drugs.R reads this)
+    prodrug = FALSE,
     metabolite = list(
       name              = "tenofovir",
       kFormation        = cl1 / v1,        # all of TAF's clearance
@@ -263,8 +272,10 @@ tenofovir <- function(weight, height, age, sex, adjustToFFM = TRUE,
   pkW  <- if (isTRUE(adjustToFFM)) size$pkWeight else weight
   scr  <- adultEquivalentCreatinine(creatinine, age, sex)
   crcl <- creatinineClearanceCG(pkW, age, sex, scr)                  # mL/min
-  cl   <- tenofovirClearance(crcl, age, blackOrHispanic) *
-    (if (isTRUE(pregnant)) TFV_PREGNANCY_CL else 1)                  # L/h
+  # Yu's model had no renal covariate, so its pregnancy factor carries the
+  # rise in filtration: a measured pregnant creatinine already does
+  pregnancyCl <- if (isTRUE(pregnant) && is.null(creatinine)) TFV_PREGNANCY_CL else 1
+  cl   <- tenofovirClearance(crcl, age, blackOrHispanic) * pregnancyCl  # L/h
 
   default <- list(
     v1  = TFV_V * size$volume,
@@ -288,9 +299,9 @@ tenofovir <- function(weight, height, age, sex, adjustToFFM = TRUE,
     "American, P-gp inhibitors and cobicistat not applied; Cockcroft-Gault CLcr ",
     format(round(crcl)), " mL/min at the ", creatinineNote,
     ". https://doi.org/10.1093/jac/dkad103")
-  if (isTRUE(pregnant))
+  if (pregnancyCl != 1)
     reference <- paste0(reference, "; ", pregnancyReference(
-      "tenofovir clearance x 1.131, Yu 2026's third trimester (PMID 41222898)"))
+      "tenofovir clearance x 1.131, the third trimester", TFV_PREGNANCY_SOURCE))
 
   list(
     PK = PK,

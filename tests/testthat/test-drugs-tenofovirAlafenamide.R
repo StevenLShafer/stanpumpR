@@ -74,6 +74,12 @@ test_that("pregnancy: Yu 2026's third trimester", {
   t1 <- tenofovir(70, 170, 35, "female", pregnant = TRUE)$PK$default
   expect_equal(t1$cl1 / t0$cl1, 1.131)
   expect_equal(t1$v1, t0$v1)
+  # a measured pregnant creatinine already carries the change
+  m0 <- tenofovir(70, 170, 35, "female", creatinine = 0.5)$PK$default
+  m1 <- tenofovir(70, 170, 35, "female", creatinine = 0.5, pregnant = TRUE)$PK$default
+  expect_equal(m1$cl1, m0$cl1)
+  expect_match(tenofovirAlafenamide(70, 170, 35, "female", pregnant = TRUE)$reference,
+               "Clin Pharmacokinet 2026")
 })
 
 test_that("one dose through the engine: TAF into tenofovir, molar", {

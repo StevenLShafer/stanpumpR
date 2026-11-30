@@ -43,7 +43,7 @@ Tenofovir's clearance carries the patient's weight through Cockcroft-Gault, at t
 | TAF AUC over 24 h | 0.27 mcg·h/mL | 0.12 |
 | Tenofovir terminal half-life | about 32 h | 39 h (creatinine clearance 100, age 51) |
 
-The model's TAF exposure is less than half the label's. Thoueille's TAF rests on sparse samples taken within 6 hours of a dose. The label's study gave Vemlidy with food, which raises TAF's exposure 1.65-fold. Tenofovir is not affected by this, because all of TAF becomes tenofovir in the model.
+The model's TAF exposure is less than half the label's. Thoueille's TAF rests on sparse samples taken within 6 hours of a dose. The label's study gave Vemlidy with food, which raises TAF's exposure 1.65-fold. The low TAF exposure comes from TAF's clearance, and the model's tenofovir does not depend on it, because all of TAF becomes tenofovir. Food would also change how much TAF is absorbed, and so how much tenofovir forms. The model does not show that, being fitted to patients taking their usual doses.
 
 ### A curve assumes every dose was taken
 
@@ -59,4 +59,4 @@ No therapeutic range is established for plasma TAF or tenofovir, so no band is d
 
 ### Pregnancy
 
-Yu and colleagues (*Clin Pharmacokinet* 2026, PMID 41222898) found that in the third trimester TAF's bioavailability was 5.1% lower than in non-pregnant women, and that tenofovir's clearance was 13.1% higher. The clearance was measured after tenofovir disoproxil fumarate. With **Pregnant** ticked, the model applies both. It does not also raise the creatinine clearance for pregnancy, which would raise tenofovir's clearance about 35%.
+Yu and colleagues (*Clin Pharmacokinet* 2026, PMID 41222898) found that in the third trimester TAF's bioavailability was 5.1% lower than in non-pregnant women, and that tenofovir's clearance was 13.1% higher. The clearance was measured after tenofovir disoproxil fumarate. With **Pregnant** ticked, the model applies both, the clearance change only while the serum creatinine is left blank: a creatinine measured in pregnancy already carries the rise in filtration. It does not instead raise the creatinine clearance for pregnancy, which would raise tenofovir's clearance about 35%.
