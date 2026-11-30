@@ -1,10 +1,10 @@
 ## What to look for
 
-The bolus of 0.25 mg/kg produces a plasma peak of about 1.2 mcg/mL, far above the analgesic band (0.1 to 0.16 mcg/mL). The effect site (tPeak 3 minutes, an assumption) follows it most of the way up, peaking at about 0.65 mcg/mL, four times the top of the band, and comes down into the band at about 25 minutes. The infusion at 0.12 mg/kg/hr then holds the effect site in the band, near 0.11 to 0.12 mcg/mL, until it stops.
+The bolus of 0.25 mg/kg produces a plasma peak of about 1.2 mcg/mL, far above the analgesic band (0.1 to 0.16 mcg/mL). The effect site (tPeak 3 minutes, an assumption) follows it most of the way up, peaking at about 0.65 mcg/mL, four times the top of the band, and comes down into the band at about 23 minutes. The infusion at 0.12 mg/kg/hr then holds the effect site in the band until it stops, but not flat: it enters at the top, about 0.15 mcg/mL, and drifts down to 0.114 by two hours, because a 0.12 mg/kg/hr infusion is slightly below what is needed to hold the concentration the bolus produced.
 
 The effect site gets that close to the plasma peak because ketamine's distribution is slow relative to a 3-minute equilibration: in Ihmsen's model the drug leaves the central compartment to the shallow peripheral one at 0.095 per minute, so the plasma concentration is still most of the way up when the effect site catches it.
 
-When the infusion stops at 120 minutes, the concentration falls out of the band within about five minutes. Ketamine's clearance is high (about 1.0 L/min at 70 kg) and the infusion was holding the effect site only just inside the band, so its offset is fast.
+When the infusion stops at 120 minutes, the concentration falls out of the band within about four minutes. Ketamine's clearance is high (about 1.0 L/min at 70 kg) and the infusion was holding the effect site only just inside the band, so its offset is fast.
 
 ## Try next
 
