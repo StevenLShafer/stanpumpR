@@ -157,8 +157,12 @@ renalDrugs <- c("mycophenolate",  # Cockcroft-Gault on CL and V1 (van Hest 2005)
                 # renal and non-renal clearance (Agerso 2004,
                 # R/drugs_desmopressin.R)
                 "desmopressin",
-                "emtricitabine")  # Cockcroft-Gault on CL/F: the Emtriva label's line
+                "emtricitabine",  # Cockcroft-Gault on CL/F: the Emtriva label's line
                 # below 140 mL/min, Valade 2014 above (R/drugs_emtricitabine.R)
+                "cefuroxime", "cefuroximeAlqahtani", "cefuroximeMouton",
+                "cefuroximeSchouwenburg")  # Cockcroft-Gault (Alqahtani), absolute
+                # MDRD (Mouton), bedside Schwartz (Schouwenburg); the group's
+                # signature is their union (R/modelSelection.R)
 
 # The elimination clearance of each of a drug's systems: its own and those of
 # its parallel systems (meloxicam's renal term is on its intravenous system),
