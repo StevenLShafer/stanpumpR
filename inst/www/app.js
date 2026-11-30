@@ -203,22 +203,29 @@ $(document).on('shiny:value', function(event) {
 // a control's id elsewhere in the app (the Simulator's "sex", the CYP fields),
 // which a lookup of the whole document finds first (Devin on #1075).
 var helpPendingAnchor = null;
-function helpScrollToAnchor(anchor) {
+// With `focus`, the heading also takes the focus, as the browser's own jump
+// to a fragment moves where Tab goes next (CodeRabbit on #1075).
+function helpScrollToAnchor(anchor, focus) {
   var content = document.getElementById('help_content');
   var target = anchor && content ? content.querySelector('#' + CSS.escape(anchor)) : null;
   if (target) {
     target.scrollIntoView({block: 'start'});
+    if (focus) {
+      if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+      target.focus({preventScroll: true});
+    }
     return true;
   }
   return false;
 }
 // A page's table of contents links to its headings the same way, where the
-// browser's own jump went to the control (the Covariates page's "Sex")
+// browser's own jump went to the control (the Covariates page's "Sex"), and
+// moves the focus there, so the keyboard carries on from the section
 $(document).on('click', '#help_content a[href^="#"]:not([data-help-page])', function(e) {
   var anchor = $(this).attr('href').slice(1);
   if (!anchor) return;
   e.preventDefault();
-  helpScrollToAnchor(anchor);
+  helpScrollToAnchor(anchor, true);
 });
 $(document).on('click', '[data-help-page]', function(e) {
   e.preventDefault();
