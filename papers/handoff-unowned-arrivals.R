@@ -1,5 +1,5 @@
 # =============================================================================
-# HANDOFF BRIEF -- "Pending-work arrivals: the 14 unowned papers"
+# HANDOFF BRIEF -- "Pending-work arrivals: the unowned papers"
 #
 # Written 2026-11-28 by the Paper management session for the session that takes
 # this on.  Run it: it prints your work list from papers/pending-work.csv rather
@@ -12,15 +12,43 @@
 #
 # papers/pending-work.csv is the register of work parked for want of a paper
 # (AGENTS.md, "Work that is waiting on a paper is written down BEFORE the pull
-# request closes").  The archive pipeline ran on 2026-11-28 and closed the loop
-# on a batch of them: the paper arrived, so the work can be done.  Of those, 29
-# are the gas engine, 8 the surgical biologics and 1 an antimicrobial -- and
-# live sessions already own all three areas.  The 14 below are the remainder,
-# owned by nobody.  They are yours.
+# request closes").  The archive pipeline closes the loop on them as papers
+# arrive: the paper is here, so the work can be done.  Areas a live session
+# already owns are left to it -- on 2026-11-28, when this was written, that was
+# 29 gas engine rows, 8 surgical biologics and 1 antimicrobial.  What is left is
+# owned by nobody, and it is yours.
+#
+# HOW MANY is not written here on purpose.  It was 14 that day and 20 two days
+# later, because the pipeline kept filing papers: four of those were waiting on
+# one paper, the NCD-RisC adult heights (PMID 27458798), which several models
+# need to anchor a cohort.  The list below is computed when you run this, so it
+# is right whenever you read it, and a number in this prose would not be.
 #
 # Each row names its own paper, what reading it would settle, and the files to
 # change.  Most are small: confirm numbers on the PDF, write a digest card,
 # anchor a model at its source's cohort.  None is a new drug from scratch.
+#
+# -----------------------------------------------------------------------------
+# RUN THIS ON GREY, NOT IN THE CLOUD
+#
+# This session belongs on the computer that holds the archive.  Four reasons,
+# and the first is fatal on its own:
+#
+#   1. The work is reading PDFs.  C:/dev/stanpumpRPapers is a junction to the
+#      Google Drive folder on that machine, and this script stops if it is not
+#      there.  A cloud container has no such path.
+#   2. A cloud session reaches the archive only through the Drive connector, and
+#      its read_file_content scrambles two-column and older layouts (AGENTS.md,
+#      "Read the PDF itself, not Drive's text rendering").  Every row here is
+#      "confirm the number on the PDF", which wants pdftotext -layout and a
+#      rendered page image, both local.
+#   3. You have to be able to message Paper management, and it is on Grey.
+#   4. A cloud container is a shallow clone whose fetch refspec covers only
+#      master, which makes the stop hook's "unpushed commits" warning wrong
+#      about twenty times an evening (AGENTS.md has the verification to use).
+#
+# None of that forbids a cloud session from doing stanpumpR work.  It forbids it
+# for THIS work, whose evidence is PDFs in a folder that exists on one machine.
 #
 # -----------------------------------------------------------------------------
 # THE FIRST THING TO DO IS SAY HELLO
@@ -28,8 +56,9 @@
 # Message the Paper management session before you start:
 #
 #   SendMessage(to = "Paper management [4778e7]",
-#               message = "<your session name> is up. Taking the 14 unowned
-#                          arrivals. Starting with PMID 41152149 (lumefantrine).")
+#               message = "<your session name> is up. Taking the unowned
+#                          arrivals, <n> of them today. Starting with
+#                          PMID 41152149 (lumefantrine).")
 #
 # That session owns the paper archive -- every PDF, the _build pipeline and the
 # FDA monographs -- and it is the ONLY session that may touch them, because
