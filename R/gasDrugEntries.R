@@ -264,7 +264,8 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
   # should add End tidal CO2 as well"), or with the pH and the saturation
   if (isTRUE(bloodGases) || identical(bloodGases, "carbonDioxide"))
     out <- c(out, gasBloodGasEntries(sim, xout, phStat,
-                                     carbonDioxideOnly = !isTRUE(bloodGases)))
+                                     carbonDioxideOnly = !isTRUE(bloodGases),
+                                     gasDose = gasDose))
   out
 }
 
@@ -273,14 +274,16 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
 #' Derived series, as "MAC" is: no drug, no dose.  Their internal names; the
 #' panels' titles are \code{GAS_BLOOD_GAS_TITLES}.
 #' @keywords internal
-GAS_BLOOD_GAS_SERIES <- c(carbonDioxide = "carbonDioxide", pH = "pH", saturation = "SaO2")
+GAS_BLOOD_GAS_SERIES <- c(ventilation = "minuteVentilation", carbonDioxide = "carbonDioxide",
+                          pH = "pH", saturation = "SaO2")
 #' @rdname GAS_BLOOD_GAS_SERIES
 #' @keywords internal
-GAS_BLOOD_GAS_TITLES <- c(carbonDioxide = "Carbon dioxide", pH = "Arterial pH",
-                          SaO2 = "O2 saturation")
+GAS_BLOOD_GAS_TITLES <- c(minuteVentilation = "Ventilation", carbonDioxide = "Carbon dioxide",
+                          pH = "Arterial pH", SaO2 = "O2 saturation")
 #' @rdname GAS_BLOOD_GAS_SERIES
 #' @keywords internal
-GAS_BLOOD_GAS_COLORS <- c(carbonDioxide = "#8C564B", pH = "#17818C", SaO2 = "#C62828")
+GAS_BLOOD_GAS_COLORS <- c(minuteVentilation = "#3F51B5", carbonDioxide = "#8C564B",
+                          pH = "#17818C", SaO2 = "#C62828")
 #' The unit of the pH panel, which has none: what the title's bracket says
 #' @rdname GAS_BLOOD_GAS_SERIES
 #' @keywords internal
@@ -292,6 +295,17 @@ GAS_PH_UNITS <- c(plain = "arterial", alpha = "as read at 37 \u00b0C",
 #' @rdname GAS_BLOOD_GAS_SERIES
 #' @keywords internal
 BLOOD_GAS_SITES <- c(endTidal = "End-tidal CO2", arterial = "Arterial CO2", single = "Blood gas")
+
+#' The lines of the ventilation panel, as the plot's legend names them
+#'
+#' The ventilatory rate, L/min (Steven L. Shafer, 2026-11-30: "the
+#' ventilatory rate should show up in the plot as well, since virtually
+#' everything else is a function of the ventilatory rate"): the ventilation
+#' set, the dose table's row, dashed, and the ventilation delivered, which
+#' the fresh gas adds to and the engine runs on, solid.
+#' @rdname GAS_BLOOD_GAS_SERIES
+#' @keywords internal
+VENTILATION_SITES <- c(set = "Ventilation set", delivered = "Ventilation delivered")
 
 #' The lines of the oxygen panel, as the plot's legend names them
 #'
@@ -339,10 +353,13 @@ gasNormothermic <- function(sim)
 #' @param xout the equispaced output times
 #' @param phStat the pH-stat display
 #' @param carbonDioxideOnly leave out the pH and the saturation
+#' @param gasDose the gas rows of the dose table, for the ventilation panel
+#'   (none without them)
 #' @returns a named list of entries, empty for a run without the carbon
 #'   dioxide state (GasMan's mode)
 #' @keywords internal
-gasBloodGasEntries <- function(sim, xout, phStat = FALSE, carbonDioxideOnly = FALSE)
+gasBloodGasEntries <- function(sim, xout, phStat = FALSE, carbonDioxideOnly = FALSE,
+                               gasDose = NULL)
 {
   co2 <- gasCarbonDioxide(sim)
   if (is.null(co2)) return(list())
@@ -361,6 +378,29 @@ gasBloodGasEntries <- function(sim, xout, phStat = FALSE, carbonDioxideOnly = FA
   pH <- if (phStat) co2$pHinVivo else co2$pH
   out <- list()
   s <- GAS_BLOOD_GAS_SERIES
+  # The ventilatory rate: as set (the dose table's row, a step) and as
+  # delivered, the fresh gas added (sim$ventilation); its band is 10% about
+  # the default for the patient's weight
+  if (!is.null(gasDose) && !is.null(sim$ventilation) && !is.null(sim$timeLine)) {
+    rows <- gasDose[gasDose$Drug == "ventilation", , drop = FALSE]
+    rows <- data.frame(Time = suppressWarnings(as.numeric(rows$Time)),
+                       Dose = suppressWarnings(as.numeric(rows$Dose)))
+    rows <- rows[!is.na(rows$Time) & !is.na(rows$Dose), , drop = FALSE]
+    rows <- rows[order(rows$Time), , drop = FALSE]
+    if (nrow(rows) > 0) {
+      i <- findInterval(sim$timeLine, rows$Time)
+      set <- c(0, rows$Dose)[i + 1]
+      usual <- defaultGasVentilation(sim$weight)
+      vent <- function(y) data.frame(Time = sim$timeLine, Y = y)
+      e <- gasEntry(drug = s[["ventilation"]], alveolar = vent(set), brain = vent(sim$ventilation),
+                    xout = xout, drugDefaults = NULL, unitLabel = "L/min",
+                    typical = c(lower = 0.9 * usual, typical = usual, upper = 1.1 * usual),
+                    color = GAS_BLOOD_GAS_COLORS[[s[["ventilation"]]]])
+      e$bloodGas <- TRUE
+      e$ventilation <- data.frame(Time = sim$timeLine, set = set, delivered = sim$ventilation)
+      out[[s[["ventilation"]]]] <- e
+    }
+  }
   out[[s[["carbonDioxide"]]]] <- entry(s[["carbonDioxide"]], endTidal, arterial, "mmHg",
                                        c(lower = 35, typical = 40, upper = 45))
   # how the arterial values are read, for the hover
@@ -402,6 +442,11 @@ bloodGasHover <- function(series, drugs, x, phStat = FALSE)
   how <- drugs[[s[["carbonDioxide"]]]]$bloodGasReading
   if (is.null(how)) how <- GAS_PH_UNITS[["plain"]]
   how <- if (identical(how, GAS_PH_UNITS[["plain"]])) "" else paste0(" (", how, ")")
+  if (series == s[["ventilation"]]) {
+    v <- drugs[[s[["ventilation"]]]]$ventilation
+    return(paste0("ventilation set ", signif(seriesStepAt(v$Time, v$set, x), 3),
+                  " L/min, delivered ", signif(seriesStepAt(v$Time, v$delivered, x), 3), " L/min"))
+  }
   if (series == s[["saturation"]]) {
     ao <- drugs[[s[["saturation"]]]]$results
     ao <- ao[ao$Site == "Plasma", ]

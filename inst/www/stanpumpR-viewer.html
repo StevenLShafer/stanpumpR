@@ -8159,11 +8159,15 @@ Object.assign(Flat, {
         if (fIn) arrowVert(out, xi, yTop - GAS_ARROW_ROOM, yTop - 2, twi, FLAT_COLOURS.in);
         if (fOut) arrowVert(out, xo, yTop - 2, yTop - GAS_ARROW_ROOM, two, FLAT_COLOURS.out);
         const lx = Math.max(xi + hi / 2, xo + ho / 2) + 8;
-        label(lx, yTop - 56, 'start', `Fresh gas ${fIn ? rateTxt(st.flow.fresh) : `0 ${e(u.rate)}`}`, 'in');
-        label(lx, yTop - 40, 'start', `Vented ${fOut ? rateTxt(st.flow.vented) : `0 ${e(u.rate)}`}`, 'out');
-        // The setting, and its greenhouse effect at this rate.
+        // The fresh gas flow and the vaporiser's setting first, then the
+        // agent it carries in and the agent vented, both mL/min of vapour.
+        // (The first line was "Fresh gas" with the AGENT's rate, which with
+        // the agent at 0 read "Fresh gas 0 mL/min" beside 10 L/min of air;
+        // Shafer, 2026-11-30: "The visualizer says there is no fresh gas flow".)
         const ghg = st.co2eRate != null ? ` · ${e(gasCO2eRateText(st))}` : '';
-        label(lx, yTop - 24, 'start', `${e(st.freshFlow.toFixed(1))} L/min at ${e(fmt(st.fresh))} ${e(u.conc)}${ghg}`, 'sub');
+        label(lx, yTop - 56, 'start', `Fresh gas ${e(st.freshFlow.toFixed(1))} L/min at ${e(fmt(st.fresh))} ${e(u.conc)}${ghg}`, 'in');
+        label(lx, yTop - 40, 'start', `${e(gasName(r.drug))} in ${fIn ? rateTxt(st.flow.fresh) : `0 ${e(u.rate)}`}`, 'in');
+        label(lx, yTop - 24, 'start', `Vented ${fOut ? rateTxt(st.flow.vented) : `0 ${e(u.rate)}`}`, 'out');
 
         // Breathing: the net flow from the circuit into the lungs, along the floor.
         if (flows(st.flow.vent)) {

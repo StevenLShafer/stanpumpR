@@ -621,7 +621,8 @@ GasMan](help:models/gas-differences)).
 
 ## Carbon dioxide, pH and oxygen saturation
 
-A ventilated patient's plot always has a **carbon dioxide** panel, because a
+A ventilated patient's plot always has a **ventilation** panel (the
+ventilation set and the ventilation delivered, L/min) and a **carbon dioxide** panel, because a
 change at the ventilator or in the fresh gas flow changes the carbon dioxide
 (Steven Shafer, 30 November 2026). Tick **Arterial pH and oxygen saturation**
 under Graph Options, offered while the dose table has a ventilation row, and

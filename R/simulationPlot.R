@@ -260,6 +260,10 @@ simulationPlot <- function(
   # line each.
   bloodGasRow <- isBloodGasSeries(allResults$Drug)
   if (any(bloodGasRow)) {
+    # the ventilation panel's two lines (VENTILATION_SITES)
+    ventRow <- allResults$Drug == GAS_BLOOD_GAS_SERIES[["ventilation"]]
+    allResults$Site[ventRow & allResults$Site == "Plasma"] <- VENTILATION_SITES[["set"]]
+    allResults$Site[ventRow & allResults$Site == "Effect Site"] <- VENTILATION_SITES[["delivered"]]
     co2Row <- allResults$Drug == GAS_BLOOD_GAS_SERIES[["carbonDioxide"]]
     allResults <- allResults[!(bloodGasRow & !co2Row & allResults$Site == "Plasma"), ]
     bloodGasRow <- isBloodGasSeries(allResults$Drug)
@@ -895,7 +899,7 @@ simulationPlot <- function(
 
   ##################################################
 
-  plotResults$Site <- factor(plotResults$Site,levels=c("Plasma", "Effect Site", PLOT_ID_EVENTS, "Recovery", "Rate", "Compartment", unname(BLOOD_GAS_SITES), unname(OXYGEN_SITES)), ordered=TRUE)
+  plotResults$Site <- factor(plotResults$Site,levels=c("Plasma", "Effect Site", PLOT_ID_EVENTS, "Recovery", "Rate", "Compartment", unname(BLOOD_GAS_SITES), unname(OXYGEN_SITES), unname(VENTILATION_SITES)), ordered=TRUE)
   plotResults <- plotResults[!is.na(plotResults$Y),]
 
   # Convert $Drug and $Wrap to factors to preserve order from plotTable
@@ -949,6 +953,7 @@ simulationPlot <- function(
   # The blood gases' own lines (gasBloodGasEntries())
   linetypes <- c(linetypes, stats::setNames(c("solid", "dashed", "solid"), BLOOD_GAS_SITES))
   linetypes <- c(linetypes, stats::setNames(c("dotted", "solid", "dashed", "dotdash"), OXYGEN_SITES))
+  linetypes <- c(linetypes, stats::setNames(c("dashed", "solid"), VENTILATION_SITES))
 
   # Step A1: create plotObject with lines from `plotResults`
 
@@ -1142,7 +1147,7 @@ simulationPlot <- function(
       values = linetypes,
       # the carbon dioxide panel's two lines are named in the legend
       breaks = c("Plasma", "Effect Site",
-                 intersect(c(OXYGEN_SITES, BLOOD_GAS_SITES[c("endTidal", "arterial")]),
+                 intersect(c(VENTILATION_SITES, OXYGEN_SITES, BLOOD_GAS_SITES[c("endTidal", "arterial")]),
                            as.character(plotResults$Site))))
 
   # Step A3: handle logarithmic Y axis

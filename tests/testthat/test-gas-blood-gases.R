@@ -284,9 +284,35 @@ test_that("the carbon dioxide panel alone is what every gas run from the app dra
   plain <- gasDrugEntries(sim, bgRows(), maximum = 60, age = 40)
   only <- gasDrugEntries(sim, bgRows(), maximum = 60, age = 40, bloodGases = "carbonDioxide")
   all <- gasDrugEntries(sim, bgRows(), maximum = 60, age = 40, bloodGases = TRUE)
-  expect_equal(setdiff(names(only), names(plain)), GAS_BLOOD_GAS_SERIES[["carbonDioxide"]])
+  expect_equal(setdiff(names(only), names(plain)),
+               unname(GAS_BLOOD_GAS_SERIES[c("ventilation", "carbonDioxide")]))
   expect_equal(only$carbonDioxide, all$carbonDioxide)
   # its hover does not need the pH panel
   expect_match(bloodGasHover("carbonDioxide", only, 30), "^end-tidal carbon dioxide \\d+ mmHg, arterial \\d+ mmHg$")
   expect_match(deparse(body(app_server)), 'else "carbonDioxide"', fixed = TRUE, all = FALSE)
+})
+
+test_that("the ventilation panel draws the ventilation set and the ventilation delivered", {
+  # Steven L. Shafer, 2026-11-30: "the ventilatory rate should show up in the
+  # plot as well, since virtually everything else is a function of the
+  # ventilatory rate"
+  rows <- data.frame(Drug = c("air", "ventilation", "ventilation"), Time = c(0, 0, 30),
+                     Dose = c(4.5, 4.5, 3), Units = "L/min")
+  sim <- simulateGases(rows, weight = 70, age = 40, maximum = 60, height = 170, sex = "male")
+  e <- gasDrugEntries(sim, rows, maximum = 60, age = 40, bloodGases = "carbonDioxide")
+  v <- e$minuteVentilation$ventilation
+  expect_equal(unique(v$set[v$Time < 30]), 4.5)
+  expect_equal(unique(v$set[v$Time > 30]), 3)
+  expect_equal(v$delivered, sim$ventilation)
+  # the fresh gas adds to what is delivered
+  expect_gt(v$delivered[2], 6)
+  expect_match(bloodGasHover("minuteVentilation", e, 10),
+               "^ventilation set 4.5 L/min, delivered 6\\.\\d+ L/min$")
+  p <- simulationPlot(e, events = NULL, drugDefaults = getDrugDefaultsGlobal(),
+                      eventDefaults = NULL, plasmaLinetype = "blank",
+                      effectsiteLinetype = "blank")$plotResults
+  expect_equal(sort(unique(as.character(p$Site[p$Drug == "minuteVentilation"]))),
+               sort(unname(VENTILATION_SITES)))
+  # none without the gas rows, and none in GasMan's mode
+  expect_null(gasBloodGasEntries(sim, seq(0, 60, 1))$minuteVentilation)
 })
