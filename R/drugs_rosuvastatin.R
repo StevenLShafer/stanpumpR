@@ -121,19 +121,16 @@
 #
 # BODY SIZE ANCHOR
 # ================
-# No size covariate: the parameters are fixed values and should be anchored
-# at Courlet's cohort (docs/weight-adjustment.md, *Anchoring at the source's
-# cohort*): 57 men and 8 women, median 75 kg and 55 years (Table 1).  No
-# height, BMI or BSA is printed, so the rule's step 3 needs NCD-RisC's mean
-# height at 18 for Switzerland and the birth year 2018 - 55 = 1963, and the
-# NCD-RisC file (ncdrisc.org) could not be reached from the session that wrote
-# this model.  The model is therefore left at the reference anchor (the
-# published values belong to the 70 kg, 170 cm, 35-year-old reference man)
-# until that height is supplied.  The cost, computed with cohortSizeFactors()
-# for men's heights of 172 to 178 cm (women 13.5 cm shorter): the cohort's
-# patient would take factors of 1.016 to 1.047 on volume and 1.012 to 1.035
-# on clearance, so this model's values are 1-5% higher than anchoring would
-# give.  A [source] item, recorded with the drug's pull request.
+# No size covariate: the parameters are fixed values, anchored at Courlet's
+# cohort (docs/weight-adjustment.md, *Anchoring at the source's cohort*): 57
+# men and 8 women, median 75 kg and 55 years (Table 1), Switzerland, data
+# 2018, so born 1963.  No height, BMI or BSA is printed: each sex's is
+# NCD-RisC's mean height at 18 for Switzerland, birth year 1963 (NCD Risk
+# Factor Collaboration, eLife 2016;5:e13410, the country-by-birth-year file
+# read 2026-11-29: men 176.22 cm, women 164.06 cm), less the 0.2 cm (men) and
+# 0.3 cm (women) per decade after 18 that the same paper reports, as
+# R/drugs_droperidol.R does: 175.5 cm and 163.0 cm.  With the switch off the
+# published values are used as printed.
 #
 # PREGNANCY
 # =========
@@ -158,6 +155,11 @@ ROSUVASTATIN_VC   <- 144     # L, Vc/F, Table 2
 ROSUVASTATIN_VP   <- 1610    # L, Vp/F, Table 2
 ROSUVASTATIN_Q    <- 69      # L/h, Q/F, Table 2
 
+# Courlet's cohort, each sex at its NCD-RisC height (see BODY SIZE ANCHOR).
+ROSUVASTATIN_COHORT <- list(groups = list(
+  list(weight = 75, height = 175.5, age = 55, men = 57, women = 0),
+  list(weight = 75, height = 163.0, age = 55, men = 0, women = 8)))
+
 #' Rosuvastatin pharmacokinetics (oral)
 #'
 #' Courlet et al. (2021): two compartments with sequential zero- and
@@ -169,10 +171,10 @@ ROSUVASTATIN_Q    <- 69      # L/h, Q/F, Table 2
 #' @export
 rosuvastatin <- function(weight, height, age, sex, adjustToFFM = TRUE)
 {
-  # Fixed values with no size covariate, left at the reference anchor until
-  # the cohort's height can be read (see BODY SIZE ANCHOR above); the switch
-  # off reproduces the published values.
-  size <- pkSizeFactors(weight, height, age, sex, adjustToFFM, legacyVolume = 1)
+  # Fixed values with no size covariate, anchored at Courlet's cohort (see
+  # BODY SIZE ANCHOR above); the switch off reproduces the published values.
+  size <- pkSizeFactors(weight, height, age, sex, adjustToFFM, legacyVolume = 1,
+                        cohort = do.call(cohortSizeFactors, ROSUVASTATIN_COHORT))
 
   default <- list(
     v1  = ROSUVASTATIN_VC * size$volume,

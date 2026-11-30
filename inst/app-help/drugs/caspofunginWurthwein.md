@@ -9,7 +9,7 @@ Würthwein and colleagues (*Antimicrob Agents Chemother* 2013;57:1664-1671, [doi
 
 One weight factor serves both clearance and the central volume. The abstract prints a central volume of 5.785 L; Table 2's final estimate, 5.85 L, is used. Gender, age and creatinine clearance were tested and not retained. Elimination is linear from 70 to 200 mg.
 
-With **Adjust weight to fat-free mass** ticked, the weight term is read at the pharmacokinetic weight, and the intercompartmental clearance and peripheral volume are scaled by fat-free mass. Those two are anchored at stanpumpR's reference man, not at Würthwein's cohort, because the paper prints no height. Unticked, they are the published values.
+With **Adjust weight to fat-free mass** ticked, the weight term is read at the pharmacokinetic weight, and the intercompartmental clearance and peripheral volume are scaled by fat-free mass. Those two are anchored at Würthwein's cohort (21 men and 25 women, median 76 kg and 61 years), each sex at the mean German adult height for people born in 1947 (NCD Risk Factor Collaboration, *eLife* 2016), less the small loss of height with age: 174.7 cm for men and 162.1 cm for women. A patient like the cohort's receives the published values. Unticked, they are the published values.
 
 ### When stanpumpR uses it
 
