@@ -20,7 +20,11 @@ test_that("switch on: every parameter anchored at Gurjar's cohort", {
   cohort <- cohortFactorsIndependent(list(groups = list(
     list(weight = 72, height = 176.8, age = 37, men = 306, women = 0),
     list(weight = 72, height = 163.5, age = 37, men = 0, women = 43))))
-  f <- pkSizeFactors(80, 180, 40, "male", TRUE)
+  # the patient's own factors, from Al-Sallami's fat-free mass written out here
+  ffmMale <- function(w, h, a) (0.88 + 0.12 / (1 + (a / 13.4)^(-12.7))) *
+    9270 * w / (6680 + 216 * w / (h / 100)^2)
+  ratio <- ffmMale(80, 180, 40) / ffmMale(70, 170, 35)
+  f <- list(volume = ratio, clearance = ratio^0.75)
   set <- raltegravir(80, 180, 40, "male")$PK$default
   expect_equal(set$v1, 194 * f$volume / cohort$volume, tolerance = 1e-10)
   expect_equal(set$v2, 117 * f$volume / cohort$volume, tolerance = 1e-10)

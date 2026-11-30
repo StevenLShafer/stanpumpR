@@ -22,8 +22,9 @@ patient's fat-free mass as described in the
 file's header says what the switch changes for that model; for cefazolin
 it also sets the weight the creatinine-clearance estimate uses.}
 
-\item{pregnant}{is the patient pregnant?  \code{TRUE} raises the clearance
-by Blonk 2015's paired third-trimester exposure ratio.}
+\item{pregnant}{is the patient pregnant?  \code{TRUE} multiplies the
+clearance by 1.41, the inverse of Blonk 2015's paired third-trimester
+AUC ratio of 0.71.}
 }
 \value{
 a list in the shape \code{getDrugPK()} expects

@@ -114,8 +114,9 @@ RALTEGRAVIR_COHORT <- list(groups = list(
 #' \code{R/drugs_raltegravir.R}.
 #'
 #' @inheritParams cefazolin
-#' @param pregnant is the patient pregnant?  \code{TRUE} raises the clearance
-#'   by Blonk 2015's paired third-trimester exposure ratio.
+#' @param pregnant is the patient pregnant?  \code{TRUE} multiplies the
+#'   clearance by 1.41, the inverse of Blonk 2015's paired third-trimester
+#'   AUC ratio of 0.71.
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @export
 raltegravir <- function(weight, height, age, sex, adjustToFFM = TRUE,
