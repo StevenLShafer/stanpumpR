@@ -160,7 +160,9 @@ AMLODIPINE_COHORT <- list(groups = list(
 #'
 #' Courlet et al. (2021): one compartment with lagged first-order absorption,
 #' apparent oral parameters, fitted in adults taking amlodipine 2.5-10 mg
-#' daily; no covariate is applied.  Concentration only.
+#' daily.  None of the source's covariates is applied; with
+#' \code{adjustToFFM = TRUE} the parameters scale by fat-free mass, anchored
+#' at Courlet's cohort.  Concentration only.
 #'
 #' @inheritParams cefazolin
 #' @returns a list in the shape \code{getDrugPK()} expects
