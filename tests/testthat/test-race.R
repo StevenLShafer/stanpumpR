@@ -178,7 +178,7 @@ test_that("each field is shown, and its tip names its readers, only while a read
                      "cenobamate", "dabigatran", "edoxaban", "emicizumab",
                      "empagliflozin", "ertugliflozin", "isavuconazole", "istradefylline",
                      "liraglutideOvergaard", "macitentan", "olanzapine", "opicapone",
-                     "rocuronium", "safinamide", "semaglutide", "semaglutideOral",
+                     "pantoprazole", "rocuronium", "safinamide", "semaglutide", "semaglutideOral",
                      "sugammadex", "tenofovir", "tenofovirAlafenamide"))
   expect_true("race" %in% RELEVANT_FIELDS)
   expect_true("ethnicity" %in% RELEVANT_FIELDS)
