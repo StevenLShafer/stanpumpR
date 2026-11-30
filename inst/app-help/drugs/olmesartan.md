@@ -36,7 +36,7 @@ Hypertensive patients clear olmesartan **21.3% more slowly** than healthy volunt
 
 The source also fitted a race term, Japanese against Western, and it is **not applied here**. The Patient Profile now has a Race field, but olmesartan does not read it, because the race term is a study artifact rather than a property of a patient (Steven L. Shafer's decision of 2026-11-30: where a source's race term is a study artifact, race is excluded, and the documentation says so). The term was not statistically significant, its coefficient had a 131% coefficient of variation and a bootstrap confidence interval straddling zero, and the difference it describes is 3.0%, Japanese clearance being the lower.
 
-It is worth being clear about why the authors kept a non-significant term in their final model: the paper's declared purpose was to look for a race effect in olmesartan's disposition, and the answer was that there is none. **That absence is the finding**, not the coefficient, and leaving the coefficient out preserves it.
+It is worth being clear about why the authors kept a non-significant term in their final model: the paper's declared purpose was to look for a race effect in olmesartan's disposition, and the answer was that there was no statistically significant one. A non-significant result does not prove the effect is exactly zero, but the **absence of a significant effect is the finding**, not the coefficient, and leaving the coefficient out preserves it.
 
 ### How the curve compares with the label
 
