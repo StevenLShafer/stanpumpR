@@ -14,4 +14,4 @@ Factor VIII activity in **IU/dL** (% of normal): the Patient Profile's **Factor 
 
 ### Covariates, doses and what is not modelled
 
-As for [factor VIII](help:drugs/factorVIII): weight on clearance and the central volume as fitted, age on clearance held at 3 years, fat-free-mass scaling of the rest; `IU/kg` or `IU` as a bolus and `IU/kg/hr` or `IU/hr` as an infusion; the patient's own factor VIII held constant, no inhibitor. No pharmacokinetics in pregnancy have been reported, and nothing is applied.
+As for [factor VIII](help:drugs/factorVIII): weight on clearance and the central volume as fitted, age on clearance held at 3 years, fat-free-mass scaling of the rest, anchored at Allard's typical patient (a man of 64 kg and 30 years, at 178.8 cm, the mean French adult height for men born in 1986 (NCD Risk Factor Collaboration, *eLife* 2016) less the small loss with age); `IU/kg` or `IU` as a bolus and `IU/kg/hr` or `IU/hr` as an infusion; the patient's own factor VIII held constant, no inhibitor. No pharmacokinetics in pregnancy have been reported, and nothing is applied.
