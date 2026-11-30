@@ -96,20 +96,38 @@ function showPhysiologyControls() {
   controls.trigger('shown');
   $(window).trigger('resize');
 }
+// The ventilated patient's controls (#field_ventilation) are shown by the
+// server when the dose table gains a ventilation row.  Their sliders were
+// drawn while hidden, so they are told when the field appears.
+$(document).on('shiny:connected', function() {
+  var field = document.getElementById('field_ventilation');
+  if (!field || !window.MutationObserver) return;
+  var wasShown = $(field).is(':visible');
+  new MutationObserver(function() {
+    var shown = $(field).is(':visible');
+    if (shown && !wasShown) {
+      $(field).trigger('shown');
+      $(window).trigger('resize');
+    }
+    wasShown = shown;
+  }).observe(field, { attributes: true, attributeFilter: ['style', 'class'] });
+});
 $(document).on('click', '.physiology-continue', function(e) {
   e.preventDefault();
   showPhysiologyControls();
 });
 $(document).on('shiny:connected', function() {
   Shiny.addCustomMessageHandler('physiology_show', function(message) {
-    showPhysiologyControls();
+    // reveal is false when only a ventilated patient's control is off normal:
+    // those are not behind the statement, which then stays
+    if (!message || message.reveal !== false) showPhysiologyControls();
     // ... and the sidebar's Physiology section is opened, so that a link or
     // a scenario with physiology away from normal shows it (Steven L. Shafer,
     // 2026-11-28).  The section's own shown event tells the sliders.
     var section = $('#physiology-controls').closest('.accordion-collapse');
     if (section.length && !section.hasClass('show') && window.bootstrap && bootstrap.Collapse) {
       section.one('shown.bs.collapse', function() {
-        $('#physiology-controls').trigger('shown');
+        $('#physiology-controls, #field_ventilation').trigger('shown');
         $(window).trigger('resize');
       });
       bootstrap.Collapse.getOrCreateInstance(section[0]).show();

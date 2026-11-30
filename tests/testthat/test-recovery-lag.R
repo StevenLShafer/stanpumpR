@@ -164,7 +164,9 @@ test_that("only the expected oral drugs carry an absorption lag", {
                     # median time to peak, 2026-11-16); plasma only
                     "thioguanine",
                     # tamsulosin's 0.957 h lag (Tsuda 2010); plasma only
-                    "tamsulosin"))
+                    "tamsulosin",
+                    # amlodipine's 0.87 h lag (Courlet 2021); plasma only
+                    "amlodipine"))
 })
 
 

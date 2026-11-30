@@ -114,7 +114,7 @@ plasmaOnly <- c(
     # levosimendan (2026-11-25): no measured time to peak haemodynamic effect
     "levosimendan", "OR1896",
     # narrow-therapeutic-window drugs (2026-11-12): plasma only
-    "theophylline", "lithiumCarbonate", "tranexamicAcid", "caffeineNeonatal", "tacrolimus", "sotalol", "voriconazole", "posaconazole", "fluconazole", "micafungin", "caspofungin", "caspofunginWurthwein", "caspofunginXu", "cefuroxime", "cefuroximeAlqahtani", "cefuroximeMouton", "cefuroximeSchouwenburg", "levofloxacin", "levofloxacinPreston", "levofloxacinTao", "isavuconazole", "micafunginJullien", "micafunginWasmann", "teicoplanin", "teicoplaninKim", "teicoplaninZhang", "clozapine", "norclozapine", "tobramycin", "amikacin", "linezolid", "ganciclovir", "sirolimus", "everolimus", "cyclosporine", "scopolamine", "flecainide", "mexiletine", "amitriptyline", "dofetilide", "quinidine", "nortriptyline", "meropenem", "piperacillin",
+    "theophylline", "lithiumCarbonate", "tranexamicAcid", "caffeineNeonatal", "tacrolimus", "sotalol", "voriconazole", "posaconazole", "fluconazole", "micafungin", "caspofungin", "caspofunginWurthwein", "caspofunginXu", "cefuroxime", "cefuroximeAlqahtani", "cefuroximeMouton", "cefuroximeSchouwenburg", "levofloxacin", "levofloxacinPreston", "levofloxacinTao", "moxifloxacin", "isavuconazole", "micafunginJullien", "micafunginWasmann", "teicoplanin", "teicoplaninKim", "teicoplaninZhang", "clozapine", "norclozapine", "tobramycin", "amikacin", "linezolid", "ganciclovir", "sirolimus", "everolimus", "cyclosporine", "scopolamine", "flecainide", "mexiletine", "amitriptyline", "dofetilide", "quinidine", "nortriptyline", "meropenem", "piperacillin",
     # pulmonary hypertension (2026-11-15): plasma only
     "treprostinil", "sildenafil", "tadalafil", "riociguat", "selexipag", "ACT333679",
     # suzetrigine and its metabolite (2026-11-16): plasma only
@@ -136,7 +136,7 @@ plasmaOnly <- c(
     "dolutegravir",
     # tecovirimat (Leeds 2013), maraviroc (Chan 2008), quinine and its
     # candidates (Kloprogge 2014, Le Jouan 2005), 2026-11-28: plasma only
-    "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan", "primaquine", "emtricitabine", "tenofovirAlafenamide", "tenofovir", "bictegravir", "raltegravir", "cabotegravir", "doravirine",
+    "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan", "primaquine", "emtricitabine", "tenofovirAlafenamide", "tenofovir", "bictegravir", "raltegravir", "cabotegravir", "doravirine", "abacavir",
     # hydroxychloroquine (Carmichael 2003, 2026-11-28): whole blood, plasma only
     "hydroxychloroquine",
     # Coartem's components (Ding 2026, 2026-11-24): plasma only
@@ -151,6 +151,10 @@ plasmaOnly <- c(
     "tamsulosin",
     # rosuvastatin (Courlet 2021, 2026-11-19): plasma only
     "rosuvastatin",
+    # atorvastatin (Stillemans 2022, 2026-11-30): plasma only
+    "atorvastatin",
+    # amlodipine (Courlet 2021, 2026-11-30): plasma only
+    "amlodipine",
     # evolocumab (Kuchimanchi 2018, 2026-11-19): plasma only, Michaelis-Menten engine
     "evolocumab",
     # tocilizumab (Moes 2022, 2026-11-28): plasma only, Michaelis-Menten engine

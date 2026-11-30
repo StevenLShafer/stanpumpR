@@ -112,11 +112,13 @@ test_that("validateDoseTableInput: accepts the inhaled gas units", {
   expect_true(validateDoseTableInput(rows, gas_defaults))
 })
 
-test_that("ensureGasVentilation: leaves a table with no gases alone", {
+test_that("ensureGasVentilation: leaves a table with no gases alone; a ventilation row alone gets the default", {
   expect_identical(ensureGasVentilation(doseTableInit, 70), doseTableInit)
-  # A ventilation row on its own is not a gas being given.
+  # A ventilation row on its own is a ventilated patient: the 0 the dose grid
+  # writes for a drug just named is replaced by the default (Shafer,
+  # 2026-11-30: "As soon as ventilation is added it should appear on the plot")
   only_vent <- data.frame(Drug = c("ventilation", ""), Time = c("0", ""), Dose = c("0", ""), Units = c("L/min", ""))
-  expect_identical(ensureGasVentilation(only_vent, 70), only_vent)
+  expect_equal(ensureGasVentilation(only_vent, 70)$Dose[1], as.character(defaultGasVentilation(70)))
 })
 
 test_that("ensureGasVentilation: adds a ventilation row as soon as a gas is named", {
@@ -592,4 +594,80 @@ test_that("ensureGasAir: a gas with no fresh gas is given air at the ventilator'
   # the smallest patient's air is a flow a flowmeter has
   small <- applyGasTableRules(typed, weight = MIN_WEIGHT)
   expect_gte(as.numeric(small$Dose[small$Drug == "air"]), 0.1)
+})
+
+# Steven L. Shafer, 2026-11-30: "As soon as ventilation is added it should
+# appear on the plot. Additionally, as soon as ventilation is added, air
+# should be added to maintain the equivalent alveolar oxygen as breathing room
+# air."  Until then the rule looked for a fresh gas anywhere in the table, so
+# oxygen that started at minute 10 left the circle closed until it did.
+test_that("ensureGasAir: air from the moment the ventilation starts", {
+  mk <- function(drug, time, dose, units = "L/min")
+    data.frame(Drug = c(drug, ""), Time = c(time, ""), Dose = c(dose, ""),
+               Units = c(rep(units, length.out = length(drug)), ""))
+  # a ventilation row alone
+  alone <- ensureGasAir(mk("ventilation", "0", "4.5"))
+  expect_equal(alone$Drug, c("air", "ventilation", ""))
+  expect_equal(alone$Dose[1], "4.5")
+  expect_identical(ensureGasAir(alone), alone)
+  # typed alone with no rate: the default, then air at it
+  typed <- applyGasTableRules(data.frame(Drug = c("ventilation", ""), Time = "", Dose = "", Units = ""), 70)
+  expect_equal(typed$Drug, c("air", "ventilation", ""))
+  expect_equal(typed$Dose[1], typed$Dose[2])
+  expect_true(validateDoseTableInput(typed))
+
+  # oxygen that starts only later: air from the start
+  late <- ensureGasAir(mk(c("sevoflurane", "oxygen", "ventilation"), c("0", "10", "0"),
+                          c("2", "2", "4.5"), c("%", "L/min", "L/min")))
+  expect_equal(late$Drug, c("sevoflurane", "oxygen", "air", "ventilation", ""))
+  expect_equal(late$Time[3], "0")
+  # an air row of the user's own that starts later: air from the start too
+  lateAir <- ensureGasAir(mk(c("air", "ventilation"), c("10", "0"), c("3.5", "4.5")))
+  expect_equal(sum(lateAir$Drug == "air"), 2)
+  expect_true("0" %in% lateAir$Time[lateAir$Drug == "air"])
+  expect_identical(ensureGasAir(lateAir), lateAir)
+
+  # left alone: a fresh gas flowing when the ventilation starts, or an air
+  # flow the user entered for that time, 0 included (a closed circle, asked for)
+  o2 <- mk(c("oxygen", "ventilation"), c("0", "0"), c("2", "4.5"))
+  expect_identical(ensureGasAir(o2), o2)
+  closed <- mk(c("air", "oxygen", "ventilation"), c("0", "10", "0"), c("0", "2", "4.5"))
+  expect_identical(ensureGasAir(closed), closed)
+  # the ventilation starts later than the fresh gas
+  early <- mk(c("oxygen", "ventilation"), c("0", "5"), c("2", "4.5"))
+  expect_identical(ensureGasAir(early), early)
+  # oxygen turned off before the ventilation starts is not a flow (Devin on
+  # PR 1088): the setting in force then is the later 0
+  stopped <- ensureGasAir(mk(c("oxygen", "oxygen", "ventilation"), c("0", "5", "10"), c("2", "0", "4.5")))
+  expect_equal(stopped$Time[stopped$Drug == "air"], "10")
+  running <- mk(c("oxygen", "oxygen", "ventilation"), c("0", "5", "10"), c("0", "2", "4.5"))
+  expect_identical(ensureGasAir(running), running)
+  # clock times: the ventilation's own time counts, another does not
+  clock <- mk(c("oxygen", "ventilation"), c("08:30", "08:30"), c("2", "4.5"))
+  expect_identical(ensureGasAir(clock), clock)
+  clockLate <- ensureGasAir(mk(c("oxygen", "ventilation"), c("08:40", "08:30"), c("2", "4.5")))
+  expect_equal(clockLate$Time[clockLate$Drug == "air"], "08:30")
+  # an earlier clock time is a flow already running (CodeRabbit on PR 1088)
+  clockEarly <- mk(c("oxygen", "ventilation"), c("08:20", "08:30"), c("2", "4.5"))
+  expect_identical(ensureGasAir(clockEarly), clockEarly)
+  clockStopped <- ensureGasAir(mk(c("oxygen", "oxygen", "ventilation"), c("08:10", "08:20", "08:30"),
+                                  c("2", "0", "4.5")))
+  expect_true("air" %in% clockStopped$Drug)
+  # the earliest ventilation, whatever the order of the rows (CodeRabbit)
+  unsorted <- ensureGasAir(mk(c("ventilation", "ventilation"), c("10", "0"), c("6", "4.5")))
+  expect_equal(unsorted$Time[unsorted$Drug == "air"], "0")
+  expect_equal(unsorted$Dose[unsorted$Drug == "air"], "4.5")
+  # a row the simulation drops (no units) does not stop a gas
+  noUnits <- mk(c("oxygen", "oxygen", "ventilation"), c("0", "5", "10"), c("2", "0", "4.5"))
+  noUnits$Units[2] <- ""
+  expect_identical(ensureGasAir(noUnits), noUnits)
+  # a blank air row for later is left for later; air is added at the start
+  laterBlank <- ensureGasAir(mk(c("air", "ventilation"), c("10", "0"), c("", "4.5")))
+  airRows <- laterBlank[laterBlank$Drug == "air", ]
+  expect_equal(airRows$Dose[airRows$Time == "0"], "4.5")
+  expect_equal(airRows$Dose[airRows$Time == "10"], "")
+  # air set to 0 before the start stays 0: a blank air row before the start
+  # is not filled over it (CodeRabbit on PR 1095)
+  zeroThenBlank <- mk(c("air", "air", "ventilation"), c("0", "9", "10"), c("0", "", "4.5"))
+  expect_identical(ensureGasAir(zeroThenBlank), zeroThenBlank)
 })

@@ -394,7 +394,7 @@ what the literature offers.
 | Pethidine (meperidine) | Björkman S, *J Pharmacokinet Pharmacodyn* 2003;30(4):285–307. [PMID 14650375](https://pubmed.ncbi.nlm.nih.gov/14650375/) |
 | Hydromorphone | Drover DR et al., *Anesthesiology* 2002;97(4):827–836. [PMID 12357147](https://pubmed.ncbi.nlm.nih.gov/12357147/) |
 | Methadone | Henthorn TK, Kharasch ED, *Clin Pharmacol Ther* 2026;119(3):739–750. [doi:10.1002/cpt.70147](https://doi.org/10.1002/cpt.70147). The **CYP 2B6** field scales each enantiomer's non-renal clearance, from Kharasch ED et al., *Anesthesiology* 2015;123(5):1142–1153. [PMID 26389554](https://pubmed.ncbi.nlm.nih.gov/26389554/) |
-| Ketamine | Domino EF et al., *Clin Pharmacol Ther* 1984;36(5):645–653. [PMID 6488686](https://pubmed.ncbi.nlm.nih.gov/6488686/) |
+| Ketamine | Ihmsen H et al., *Clin Pharmacol Ther* 2001;70(5):431–438. [PMID 11719729](https://pubmed.ncbi.nlm.nih.gov/11719729/) |
 | Dexmedetomidine | Above 1 yr: Morse JD, Cortinez LI, Anderson BJ, *J Clin Med* 2020;9(11):3480. [doi:10.3390/jcm9113480](https://doi.org/10.3390/jcm9113480)<br>Age ≤ 1 yr: Zuppa AF et al., *Br J Anaesth* 2019;123(6):839–852. [PMID 31623840](https://pubmed.ncbi.nlm.nih.gov/31623840/) |
 | Midazolam | Zomorodi K et al., *Anesthesiology* 1998;89(6):1418–1429, Table 3. [PMID 9856717](https://pubmed.ncbi.nlm.nih.gov/9856717/) Kinetics fitted to the data of Bührer M et al., *Clin Pharmacol Ther* 1990;48(5):544–554. [PMID 2225713](https://pubmed.ncbi.nlm.nih.gov/2225713/) Time to peak effect from Bührer M et al., *Clin Pharmacol Ther* 1990;48(5):555–567. [PMID 2225714](https://pubmed.ncbi.nlm.nih.gov/2225714/) |
 | Etomidate | Arden JR et al., *Anesthesiology* 1986;65(1):19–27. [PMID 3729056](https://pubmed.ncbi.nlm.nih.gov/3729056/) |

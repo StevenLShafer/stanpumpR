@@ -1,8 +1,8 @@
 The **Physiology** panel in the left-hand column asks *what if*: what if hepatic
 function were half of normal, the kidneys shut down, or cardiac output fell
 by two thirds? It has four sliders of organ function, a fifth for body
-temperature (see *Body temperature* below), and, while an inhaled anesthetic
-is in the dose table, sliders for altitude, the shunt fraction and the
+temperature (see *Body temperature* below), and, while the dose table has a
+ventilation row, sliders for altitude, the shunt fraction and the
 haemoglobin, and a box for endobronchial intubation, which act on the inhaled
 anesthetics and the arterial oxygen only (see *Altitude*, *Shunt under
 anesthesia* and *Endobronchial intubation* below). The Visualizer shows the settings under
@@ -48,6 +48,14 @@ condition. For that reason the panel opens on a short statement to this
 effect, and the sliders appear once it has been read (**I understand: show
 the sliders**). A link or a scenario that changes a slider shows them at
 once.
+
+The controls of the ventilated patient are apart from that statement and need
+no button: altitude, endobronchial intubation, the shunt fraction,
+haemoglobin, metabolism, the respiratory quotient, bicarbonate and the I:E
+ratio appear at the top of the panel as soon as the dose table has a
+ventilation row, with an anesthetic or without one. A ventilation row marks a
+patient under anesthesia, and these settings shape that patient's oxygen and
+carbon dioxide whatever else is given (Steven Shafer, 30 November 2026).
 
 Do not enter one change twice. If a drug's model reads the serum
 creatinine, entering a raised creatinine already lowers its renal
@@ -671,8 +679,8 @@ saturation. The pH panel's title says which reading it shows.
 
 ## Shunt under anesthesia
 
-The **Shunt fraction** slider, shown while an inhaled anesthetic is in the
-dose table, sets the share of the cardiac output that passes no ventilated
+The **Shunt fraction** slider, shown while the dose table has a ventilation
+row, sets the share of the cardiac output that passes no ventilated
 alveoli. That blood reaches the arteries as it left the tissues, mixed venous:
 it takes up no oxygen and no anesthetic, and gives none off. Steven Shafer put
 the physics so (27 November 2026): if the anesthetic is entering from the
@@ -737,8 +745,8 @@ can be followed.
 
 ## Endobronchial intubation
 
-The **Endobronchial intubation** box, shown with Altitude while an inhaled
-anesthetic is in the dose table, puts the tracheal tube in one main bronchus.
+The **Endobronchial intubation** box, shown with Altitude while the dose
+table has a ventilation row, puts the tracheal tube in one main bronchus.
 Eger and Shafer's chapter on inhaled anesthetic kinetics describes what
 follows: the intubated lung receives all the ventilation, twice its normal
 share, and the other lung is not ventilated but is still perfused. Its blood

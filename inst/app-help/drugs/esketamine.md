@@ -10,7 +10,9 @@ This is the combined S(+)-ketamine and S(+)-norketamine model of the paper's Tab
 
 ### Why esketamine is not drawn with the ketamine model
 
-Esketamine given alone is cleared faster than the S(+)-enantiomer in racemic ketamine, because R(-)-ketamine slows the elimination of S(+)-ketamine when the two are given together. The library's racemic model (Domino 1984) has a clearance of 55 L/h at 70 kg. Sigtermans' clearance is 36% higher in men and 76% higher in women. At steady state, the racemic model would therefore predict esketamine concentrations roughly 1.4 to 1.8 times too high for a given infusion rate, and an infusion rate that much too low for a given target concentration.
+Esketamine given alone is cleared faster than the S(+)-enantiomer in racemic ketamine, because R(-)-ketamine slows the elimination of S(+)-ketamine when the two are given together. Ihmsen and colleagues measured both in the same ten volunteers in a crossover (*Clin Pharmacol Ther* 2001;70:431-438): S(+)-ketamine given alone cleared at 26.3 mL/kg/min against the racemate's 14.8, and within the racemate the S(+) enantiomer cleared at only 18.5.
+
+The library's racemic model is Ihmsen's, with a clearance of 62 L/h at 70 kg. Sigtermans' esketamine clearance is 21% higher in men and 57% higher in women. At steady state, the racemic model would therefore predict esketamine concentrations roughly 1.2 to 1.6 times too high for a given infusion rate, and an infusion rate that much too low for a given target concentration. Those margins were larger, 1.4 to 1.8, while the racemic model was Domino 1984's 55 L/h; the case for a separate drug did not change when the comparator did, and Ihmsen's own within-study ratio of 1.78 is stronger evidence for it than either cross-study comparison.
 
 ### Covariates
 

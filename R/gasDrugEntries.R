@@ -60,6 +60,17 @@ reportableGases <- function(gasDose)
   c(if (anyFlow) "oxygen", agents)
 }
 
+#' Whether the gas rows hold a ventilation above 0
+#'
+#' A ventilated patient has something to draw, the ventilation and the carbon
+#' dioxide, with no agent and no fresh gas in the table.
+#' @param gasDose the gas rows of the dose table
+#' @keywords internal
+gasVentilated <- function(gasDose)
+{
+  any(gasDose$Drug == "ventilation" & !is.na(gasDose$Dose) & gasDose$Dose > 0)
+}
+
 #' The gases that are a fresh gas flow
 #' @keywords internal
 GAS_FLOW_GASES <- c("air", "oxygen", "nitrousOxide")
@@ -103,7 +114,10 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
   if (is.null(drugDefaults)) drugDefaults <- getDrugDefaultsGlobal()
 
   report <- reportableGases(gasDose)
-  if (length(report) == 0) return(list())
+  # A ventilated patient is drawn whatever else the table holds: the
+  # ventilation and carbon dioxide panels need no gas (Shafer, 2026-11-30:
+  # "As soon as ventilation is added it should appear on the plot")
+  if (length(report) == 0 && !gasVentilated(gasDose)) return(list())
 
   # At the body's temperature (gasPropertiesAt()) and the patient's age
   # (gasTypicalBand()), so the band follows MAC.  A band is one range for the

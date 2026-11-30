@@ -200,6 +200,7 @@ lisinopril,ng,,,mg PO,"mg PO,mg PO qd",#00695C,0,0,0,0,0,IV,Antihypertensives
 olmesartan,ng,,,mg PO,"mg PO,mg PO qd",#AD1457,0,0,0,0,0,IV,Antihypertensives
 valsartan,ng,,,mg PO,"mg PO,mg PO qd",#827717,0,0,0,0,0,IV,Antihypertensives
 irbesartan,ng,,,mg PO,"mg PO,mg PO qd",#A1662F,0,0,0,0,0,IV,Antihypertensives
+amlodipine,ng,,,mg PO qd,"mg PO,mg PO qd",#8C6D1F,0,0,0,0,0,IV,Antihypertensives
 hydrochlorothiazide,ng,,,mg PO,"mg PO,mg PO qd",#3E2723,0,0,0,0,0,IV,Antihypertensives
 epinephrine,ng,mcg,mcg/kg/min,mcg/kg/min,"mcg,mcg/kg,mcg/min,mcg/kg/min",#C62828,0,0,0,0,0,IV,Vasoactive and resuscitation
 magnesiumSulfate,mmol,g,g/hr,g,"g,mg,mg/kg,g/hr,mg/min,mg/kg/hr",#00838F,0,0,0,0,0,IV,Vasoactive and resuscitation
@@ -353,6 +354,7 @@ cefuroximeSchouwenburg,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg bid,mg tid,mg
 levofloxacin,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg qd,mg bid,mg/kg qd,mg/kg bid",#6D4C41,0,0,0,0,2.9,IV,Antibiotics
 levofloxacinPreston,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg qd,mg bid,mg/kg qd,mg/kg bid",#6D4C41,0,0,0,0,0,IV,
 levofloxacinTao,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg qd,mg bid,mg/kg qd,mg/kg bid",#6D4C41,0,0,0,0,0,IV,
+moxifloxacin,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg qd,mg bid,mg/kg bid,mg PO,mg PO qd,mg PO bid,mg/kg PO,mg/kg PO bid",#4E342E,0,0,0,0,0.83,IV,Antibiotics
 treprostinil,ng,,ng/kg/min,ng/kg/min,"ng/kg/min,ng/min",#80CBC4,0,0,0,0,0,IV,Pulmonary hypertension
 sildenafil,ng,mg,,mg PO,"mg,mg tid,mg PO,mg PO tid",#4FC3F7,0,0,0,0,0,IV,Pulmonary hypertension
 sildenafilFDA,ng,mg,,mg PO,"mg,mg tid,mg PO,mg PO tid",#4FC3F7,0,0,0,0,0,IV,
@@ -381,6 +383,7 @@ emtricitabine,mcg,,,mg PO qd,"mg PO,mg PO qd,mg/kg PO,mg/kg PO qd",#AD1457,0,0,0
 tenofovirAlafenamide,ng,,,mg PO qd,"mg PO,mg PO qd",#6A1B9A,0,0,0,0,0,IV,Other
 tenofovir,ng,,,,,#AB47BC,0,0,0,0,0,IV,
 raltegravir,mcg,,,mg PO bid,"mg PO,mg PO bid",#00695C,0,0,0,0,0,IV,Other
+abacavir,mcg,,,mg PO bid,"mg PO,mg PO bid,mg PO qd,mg/kg PO,mg/kg PO bid,mg/kg PO qd",#0277BD,0,0,0,0,0,IV,Other
 doravirine,mcg,,,mg PO qd,"mg PO,mg PO qd,mg PO bid",#006064,0,0,0,0,0,IV,Other
 cabotegravir,mcg,,,mg IM,"mg PO,mg PO qd,mg IM",#4527A0,0,0,0,0,0,IV,Other
 maraviroc,ng,,,mg PO bid,"mg PO,mg PO bid",#00897B,0,0,0,0,0,IV,Other
@@ -393,6 +396,7 @@ dihydroartemisinin,ng,,,,,#81C784,0,0,0,0,0,IV,
 lumefantrine,mcg,,,,,#AD1457,0,0,0,0,0,IV,
 tamsulosin,ng,,,mg PO,"mg PO,mg PO qd",#4E7A99,0,0,0,0,0,IV,Other
 rosuvastatin,ng,,,mg PO qd,"mg PO,mg PO qd",#B23A48,0,0,0,0,0,IV,Other
+atorvastatin,ng,,,mg PO qd,"mg PO,mg PO qd",#3E6FB0,0,0,0,0,0,IV,Other
 evolocumab,mcg,,,mg SC,"mg SC",#5E8C31,0,0,0,0,0,IV,Other
 tocilizumab,mcg,mg/kg,mg/kg/hr,mg/kg,"mg/kg,mg,mg/kg/hr,mg/hr",#8E24AA,0,0,0,0,0,IV,Other
 basiliximab,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr",#00838F,0,0,0,0,0.2,IV,Other
