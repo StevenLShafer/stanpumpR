@@ -158,6 +158,7 @@ app_server <- function(input, output, session) {
       gas <- isGasDrug(DT$Drug)
       if (length(tableDrugs(DT[!gas, , drop = FALSE])) > 0) return(NULL)
       if (length(reportableGases(DT[gas, , drop = FALSE])) > 0) return(NULL)
+      if (gasVentilated(DT[gas, , drop = FALSE])) return(NULL)
     }
     NOTHING_TO_DRAW_MESSAGE
   })
