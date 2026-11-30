@@ -29,7 +29,7 @@ Antivirals,efavirenz,efavirenz,2,planned,"CYP2B6 is its main covariate, and alre
 Antivirals,dolutegravir,dolutegravir,2,in_progress,"Weekly run 2026-11-27: implemented from Zhang 2015 in a draft pull request, https://github.com/StevenLShafer/stanpumpR/pull/997 (still open on 2026-11-28)."
 Antivirals,bictegravir,bictegravir,2,done,"Ekobena 2025 (merged in #1068), drawn as a component of the product Biktarvy (with emtricitabine and tenofovir alafenamide)."
 Antivirals,raltegravir,raltegravir,2,done,"Implemented 2026-11-30 from Gurjar 2023 (PMID 36266537, NEAT001): two compartments, the Isentress 400 mg tablet, mg PO and mg PO bid; pregnancy CL x 1.41 (Blonk 2015). Isentress HD and the children's formulations not offered (papers/pending-work.csv)."
-Antivirals,cabotegravir,cabotegravir,2,planned,"Long-acting IM: flip-flop kinetics on the IM depot."
+Antivirals,cabotegravir,cabotegravir,2,done,"Implemented 2026-11-30 from Han 2022 (PMID 35695476, 1647 adults): two compartments, oral (Vocabria) and long-acting IM (Apretude, Cabenuva) on the IM depot, flip-flop; sex and BMI on the IM absorption rate; smoking, split injection and needle length held at the reference."
 Antivirals,rilpivirine,rilpivirine,2,planned,"Long-acting IM with cabotegravir."
 Antivirals,doravirine,doravirine,2,planned,
 Antivirals,nevirapine,nevirapine,2,planned,
