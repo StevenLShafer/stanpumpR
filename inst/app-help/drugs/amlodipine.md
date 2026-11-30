@@ -12,7 +12,7 @@ Age, sex, weight, the liver tests and creatinine clearance were tested and none 
 
 ### Why this model
 
-It is the only complete population model of amlodipine stanpumpR has found whose patients took the drug at home, at the age most people taking amlodipine are. Two others were considered. Lin Song's model of 1927 subjects (*Clin Pharmacol Drug Dev* 2013) is the largest and has an age term, but its volumes and absorption are in a supplement not yet read. Kyungsoo Heo's model (*Br J Clin Pharmacol* 2016) is complete, but was fitted in 48 healthy young Korean men given one dose.
+It is the only complete population model of amlodipine stanpumpR has found whose patients took the drug at home, at the age most people taking amlodipine are. Two others were considered. SaeHeum Song and colleagues' model of 1927 subjects (*Clin Pharmacol Drug Dev* 2013), healthy volunteers and adults with high blood pressure, is the largest and has an age term; its parameters, in a supplementary table, have now been read, though the table leaves out the reference weight its central volume is scaled to, and whether it should replace this model is a decision still to be made. Young-A Heo and colleagues' model (*Br J Clin Pharmacol* 2016) is complete, but was fitted in 48 healthy young Korean men given one dose.
 
 ### What to keep in mind
 
