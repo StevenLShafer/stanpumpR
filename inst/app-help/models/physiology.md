@@ -374,8 +374,8 @@ the value clinicians know: nobody knows what a tenth of sevoflurane's MAC is at
 32 °C. It moves with temperature exactly as MAC does, as it already moves with
 age, so a tenth of MAC stays a tenth of MAC. Sevoflurane's default at age 40,
 0.18 per cent at 37 °C, is 0.138 per cent at 32 °C; after half an hour at
-2 per cent in 6 L/min of oxygen (70 kg) the brain takes 12.8 minutes to fall to it, against 11.2 to 0.18 per
-cent and 10.7 at 37 °C. With a temperature event, each moment's threshold is
+2 per cent in 6 L/min of oxygen (70 kg, age 40, 6 L/min of ventilation set) the brain takes 10.6 minutes to fall to it, against 9.3 to 0.18 per
+cent and 9.0 at 37 °C. With a temperature event, each moment's threshold is
 the one at the temperature in force then. The summed MAC series and its
 threshold, 0.1 MAC, follow temperature through the MAC they divide by. (Until
 24 November 2026 a threshold was held at its typed tension whatever the
@@ -495,8 +495,8 @@ ventilation. For a 70 kg patient with the ventilation set to 6 L/min at 1:2:
 
 (The carbon dioxide is the settled value, the production, 0.8 of the oxygen
 consumed, over the alveolar ventilation. The engine reaches it over an hour
-or two, as the body's stores of carbon dioxide adjust. stanpumpR does not
-plot carbon dioxide yet.) So turning the fresh gas up hyperventilates the
+or two, as the body's stores of carbon dioxide adjust; the carbon dioxide
+panel draws it.) So turning the fresh gas up hyperventilates the
 patient, a little at ordinary flows and considerably at high ones, and the
 inhaled anesthetics wash in and out faster with it. With 2 per cent
 sevoflurane in 2 L/min of oxygen and the ventilation set to 5.7 L/min, the
