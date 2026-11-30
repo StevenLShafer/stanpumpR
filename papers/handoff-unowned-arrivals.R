@@ -78,6 +78,11 @@
 #
 # Message the Paper management session before you start:
 #
+# Address it by NAME alone, "Paper management", with no [ref].  A session's ref
+# changes -- this file said [4778e7] and the session was [f99383] by the time
+# the first reader ran it, which that reader reported back (2026-11-30).  The
+# bare name resolves, and a ref is only needed when two sessions share a name.
+#
 # This script PRINTS that message at the end, filled in from the list it just
 # computed.  Send what it prints.  It used to be written out here naming
 # lumefantrine, which the script drops from the list the moment that row is
@@ -224,10 +229,16 @@ gas <- grepl(paste0("gas-engine|advanceClosedFormGas|altitude\\.R|arterialOxygen
                     "gas-differences"),
              paste(rows$where, substr(rows$what_the_paper_would_let_us_do, 1, 300)),
              ignore.case = TRUE)
+# Matched by DRUG NAME, which is why this list can be short of a drug the same
+# session raised: "recombinant factor VIIa" was not here, and its rows say they
+# were raised by "PubMed search for the six biologics (session request)", which
+# is that session's own work (reported by the first reader, 2026-11-30).  If a
+# row you are given names a drug that smells of somebody else's area, check its
+# raised_in before you start it.
 biologics <- rows$drug %in% c("factorIX", "vonicogAlfa; humateP", "vilobelimab",
                               "anakinra", "tocilizumab", "emicizumab",
                               "antithrombin", "idarucizumab", "desmopressin",
-                              "fibrinogen")
+                              "fibrinogen", "recombinant factor VIIa")
 antimicrobial <- rows$drug %in% c("amikacin", "teicoplanin",
                                   "vancomycinKidneyTransplant", "ganciclovir",
                                   "artemether")
@@ -328,7 +339,7 @@ if (nrow(work)) {
       break
     }
   }
-  cat(sprintf(paste0('  SendMessage(to = "Paper management [4778e7]",\n',
+  cat(sprintf(paste0('  SendMessage(to = "Paper management",\n',
                      '              message = "<your session name> is up. Taking the unowned\n',
                      '                         arrivals, %d rows over %d papers today. Starting\n',
                      '                         with PMID %s (%s).\n',
@@ -341,7 +352,7 @@ if (nrow(work)) {
   # cause -- three areas are excluded by name, and if a session has ended its
   # rows are hidden rather than gone -- so this greeting asks first and reports
   # second (CodeRabbit, PR #1065).
-  cat(paste0('  SendMessage(to = "Paper management [4778e7]",\n',
+  cat(paste0('  SendMessage(to = "Paper management",\n',
              '              message = "<your session name> is up. The unowned arrivals list is\n',
              '                         EMPTY, which may mean the exclusions are stale: are the\n',
              '                         gas engine, surgical biologics and antimicrobial areas\n',
@@ -349,4 +360,4 @@ if (nrow(work)) {
              '                         still owned, is there anything else waiting?")\n'))
 }
 
-cat("\nAsk Paper management [4778e7] anything about the archive. Do not write to it.\n\n")
+cat("\nAsk Paper management anything about the archive. Do not write to it.\n\n")
