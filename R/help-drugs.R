@@ -1290,10 +1290,13 @@ helpIvDrugPageHTML <- function(drug, row, drugDefaults) {
     # exposure, the reverse of what the saturable section says
     michaelisHTML <- paste0(
       helpH2("Autoinduction"),
-      "<p>This drug induces the enzyme that clears it. Its clearance is multiplied by the amount ",
-      "of that enzyme relative to its amount before the first dose, which rises while the drug ",
-      "is present and falls back after the last dose, each at the enzyme's own turnover rate. ",
-      "Clearance therefore <strong>rises</strong> over a course of doses, and later doses are ",
+      "<p>This drug induces the enzyme that clears it. ",
+      if (isTRUE(modelOut$michaelisMenten$clLinear > 0))
+        "Part of its clearance (the induced route) is multiplied by the amount of that enzyme; the rest is a parallel clearance the enzyme does not change. "
+      else "Its clearance is multiplied by the amount of that enzyme. ",
+      "The amount is relative to its amount before the first dose, rises while the drug is present ",
+      "and returns toward that baseline as the concentration falls, at the enzyme's own turnover ",
+      "rate. Clearance therefore <strong>rises</strong> over a course of doses, and later doses are ",
       "cleared faster than the first. Because the clearance depends on the dose history, the drug ",
       "is simulated by numerical integration of the whole dose table at once rather than by ",
       "adding exponentials. The clearance in the table above is the <strong>uninduced</strong> ",
