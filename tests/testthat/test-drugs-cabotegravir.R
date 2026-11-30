@@ -75,6 +75,19 @@ test_that("a 600 mg injection is absorbed over weeks", {
   expect_gt(approx(w$Time, w$Plasma, 56 * 1440)$y, 0.166)   # above the PA-IC90 at 8 weeks
 })
 
+test_that("the engine's area after one injection is the dose over CL/F", {
+  # AUC(0-inf) = F x dose / CL whatever the absorption rate; a year holds all
+  # but exp(-ln 2 x 52 / 5.6) = 0.16% of it in a man
+  ev <- data.frame(Time = numeric(0), Event = character(0), Fill = character(0))
+  sim <- simulateDrugsWithCovariates(
+    data.frame(Drug = "cabotegravir", Time = 0, Dose = 600, Units = "mg IM",
+               stringsAsFactors = FALSE),
+    ev, 76.6, 173.66, 35, "male", 365 * 1440, FALSE, adjustToFFM = FALSE)
+  w <- sim$cabotegravir$wide
+  auc <- sum(diff(w$Time) * (head(w$Plasma, -1) + tail(w$Plasma, -1)) / 2) / 60
+  expect_equal(auc, 600 / 0.151, tolerance = 0.01)
+})
+
 test_that("the library row and the long-term list", {
   lab <- getDrugDefaultsGlobal()
   row <- lab[lab$Drug == "cabotegravir", ]
