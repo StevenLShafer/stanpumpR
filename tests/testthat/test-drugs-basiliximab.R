@@ -87,7 +87,7 @@ test_that("the library rows: a group with a Category, candidates without, thresh
   for (m in names(label)) {
     r <- dd[dd$Drug == m, ]
     expect_true(is.na(r$Category) || r$Category == "")
-    expect_equal(r$endCe, 0.2)
+    expect_equal(r$endCe, 0)  # the group carries the threshold, as teicoplanin's does
   }
   expect_true("basiliximab" %in% LONG_TERM_DRUGS)
 })
