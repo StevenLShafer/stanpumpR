@@ -19,6 +19,10 @@
 # S(+)-ketamine when the two are given together (Ihmsen 2001, PMID 11719729,
 # still to obtain).  At steady state the racemic model would predict
 # esketamine concentrations about 1.4 to 1.8 times too high for a given rate.
+# Confirmed on 2026-11-30 (Shafer: "Keep racemic ketamine separate from
+# esketamine"), the day after he chose Perez-Ruixo 2021 (PMID 33128208) for
+# esketamine's clearance: the two stay separate drugs, and the racemic model
+# is neither scaled to stand in for esketamine nor changed by it.
 #
 # STUDY.  20 healthy volunteers, 10 men and 10 women, 18-30 years, BMI below
 # 28 (Table 1: 69.4 kg, men 75.2, women 63.6; 177 cm; 21.7 years).  A 2-h
@@ -57,14 +61,22 @@
 # EFFECT SITE: tPeak 3 MINUTES, THE SAME AS THE LIBRARY'S RACEMIC KETAMINE
 # (Steven L. Shafer, 2026-11-25: "The peak effect of esketamine will be the
 # same as for ketamine if it is given IV").  Sigtermans did not estimate ke0
-# (Discussion, PDF p8); they saw the effects follow the plasma closely and
-# cite Herd's t1/2 ke0 of 11 s (racemic ketamine, children, sedation scores;
-# Herd 2008, PMID 18095964; Sigtermans quote its 95% CI as 7-20 s, Herd's
-# abstract prints 0.07-20 s) and Schuttler's S(+)-ketamine EEG data.  On this
-# model 11 s would put the peak at 0.7 min.  The library's ketamine assumes
-# 3 min (R/drugs_ketamine.R), and ke0 is solved from it here
+# (Discussion, PDF p10, printed 901); they saw the effects follow the plasma
+# closely and cite Herd's t1/2 ke0 of 11 s (racemic ketamine, children,
+# sedation scores; Herd 2008, PMID 18095964; Sigtermans quote its 95% CI as
+# 7-20 s, Herd's abstract prints 0.07-20 s) and Schuttler's S(+)-ketamine EEG
+# data.  On this model 11 s would put the peak at 0.7 min.  The library's
+# ketamine assumes 3 min (R/drugs_ketamine.R), and ke0 is solved from it here
 # (ESKETAMINE_TPEAK = KETAMINE's 3 min), so the two drugs peak together after
-# a bolus.
+# a bolus.  Reconsidered and kept on 2026-11-30 (Shafer: "Keep 3 min"), after
+# he chose Perez-Ruixo 2021 (PMID 33128208) for esketamine's clearance on
+# 2026-11-29; that paper has no pharmacodynamics either.  Re-read on the PDF
+# that day: the Discussion (PDF p10, printed 901) says the study was not
+# designed to estimate t1/2 ke0, and its pharmacodynamic models (Methods,
+# Eqs 1-5, PDF p3, printed 894) are driven by the plasma concentration
+# itself, with no effect compartment.  Herd's 11 s gives a peak at 0.71 min
+# (men) and 0.70 min (women) on this model, 0.5 to 1.0 min over 7-20 s
+# (derived, by an independent matrix solution).
 #
 # NO BAND.  The paper's C50s are for experimental pain (heat pain intensity
 # 373 ng/mL, electrical pain tolerance 2.2 mcg/mL) and a 20% rise in cardiac
