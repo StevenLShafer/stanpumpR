@@ -79,15 +79,9 @@ test_that("a newborn, a child and an adult, pinned (switch off and on)", {
                lamivudine(70, 170, 35, "male", adjustToFFM = FALSE)$PK$default)
 })
 
-test_that("pregnancy: clearance x 1.22 (Benaboud 2012), nothing else", {
-  off <- lamivudine(65, 165, 30, "female")
-  on  <- lamivudine(65, 165, 30, "female", pregnant = TRUE)
-  expect_equal(on$PK$default$cl1 / off$PK$default$cl1, 1.22)
-  for (p in c("v1", "v2", "cl2", "ka_PO")) {
-    expect_equal(on$PK$default[[p]], off$PK$default[[p]])
-  }
-  expect_match(on$reference, "pregnancy: CL/F x 1.22")
-  expect_no_match(off$reference, "pregnancy:")
+test_that("pregnancy is recorded, not applied: the model does not read the flag", {
+  expect_false("pregnant" %in% names(formals(lamivudine)))
+  expect_false("lamivudine" %in% pregnancyDrugs())
 })
 
 test_that("getDrugPK passes the gestational age, and the drug simulates", {

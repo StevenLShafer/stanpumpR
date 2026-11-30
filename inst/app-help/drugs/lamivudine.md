@@ -33,7 +33,7 @@ Weight acts on every disposition parameter by fixed allometric powers, 0.75 for 
 
 ### Pregnancy
 
-With **Pregnant** ticked, clearance is multiplied by 1.22. In a population analysis of 228 women, Benaboud and colleagues (*Antimicrob Agents Chemother* 2012;56:776-782) found apparent clearance 22% higher in pregnant women than in non-pregnant women. The Epivir label calls the pharmacokinetics in pregnancy similar to those in non-pregnant adults. That statement rests on 36 women studied in 1998, and the later and larger analysis is used here.
+Pregnancy is not applied. In a population analysis of 228 women, Benaboud and colleagues (*Antimicrob Agents Chemother* 2012;56:776-782) report in their abstract an apparent clearance 22% higher in pregnant women. The paper has not been read in full, so the factor is recorded but not used. The Epivir label says the pharmacokinetics in pregnancy are similar to those in non-pregnant adults, based on 36 women studied near term.
 
 ### Not modelled
 

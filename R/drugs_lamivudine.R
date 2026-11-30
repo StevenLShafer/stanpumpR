@@ -96,13 +96,11 @@
 #
 # PREGNANCY
 # =========
-# Applied: CL/F x 1.22 (Benaboud 2012, a population model of 228 women, of
-# whom some were pregnant; abstract read).  The Epivir label's statement that
-# pregnancy does not change the pharmacokinetics rests on 36 women at 36-38
-# weeks in South Africa (Moodley 1998); Benaboud's larger analysis is later
-# (AGENTS.md, *A label is frozen at approval*).  The model has no renal term
-# for the rise in filtration to act on, so the factor is applied to the
-# clearance directly (data-raw/pregnancyRegistry.R).
+# Recorded, not applied (data-raw/pregnancyRegistry.R).  Benaboud 2012, a
+# population model of 228 women, reports in its abstract a CL/F 22% higher
+# in pregnant women; the paper has not been read in full, so the factor is
+# not applied.  The Epivir label says pregnancy does not change the
+# pharmacokinetics (36 women at 36-38 weeks, Moodley 1998).
 #
 # NOT MODELLED
 # ============
@@ -121,8 +119,6 @@ LAMIVUDINE_KA        <- 0.432   # /h
 LAMIVUDINE_WT_REF    <- 70      # kg
 LAMIVUDINE_PMA50     <- 59      # weeks
 LAMIVUDINE_HILL      <- 3.02
-# Benaboud 2012: pregnant women's CL/F 22% above non-pregnant women's
-LAMIVUDINE_PREGNANCY_CL <- 1.22
 
 #' Lamivudine (Bouazza 2011)
 #'
@@ -134,11 +130,10 @@ LAMIVUDINE_PREGNANCY_CL <- 1.22
 #' @inheritParams cefazolin
 #' @param gestationalAge gestational age at birth in weeks, or NULL for a
 #'   term birth (40 weeks)
-#' @param pregnant third trimester or term; clearance x 1.22 (Benaboud 2012)
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @export
 lamivudine <- function(weight, height, age, sex, adjustToFFM = TRUE,
-                       gestationalAge = NULL, pregnant = FALSE)
+                       gestationalAge = NULL)
 {
   size <- pkSizeFactors(weight, height, age, sex, adjustToFFM)
   w <- if (isTRUE(adjustToFFM)) size$pkWeight else weight
@@ -146,14 +141,13 @@ lamivudine <- function(weight, height, age, sex, adjustToFFM = TRUE,
   pma <- postmenstrualAge(age, gestationalAge)
   maturation <- pma^LAMIVUDINE_HILL /
     (LAMIVUDINE_PMA50^LAMIVUDINE_HILL + pma^LAMIVUDINE_HILL)
-  pregnancyCl <- if (isTRUE(pregnant)) LAMIVUDINE_PREGNANCY_CL else 1
 
   ratio <- w / LAMIVUDINE_WT_REF
   default <- list(
     v1  = LAMIVUDINE_VC * ratio,
     v2  = LAMIVUDINE_VP * ratio,
     v3  = 1,
-    cl1 = LAMIVUDINE_CL * ratio^0.75 * maturation * pregnancyCl / 60,
+    cl1 = LAMIVUDINE_CL * ratio^0.75 * maturation / 60,
     cl2 = LAMIVUDINE_Q * ratio^0.75 / 60,
     cl3 = 0,
     ka_PO = LAMIVUDINE_KA / 60,
@@ -174,12 +168,6 @@ lamivudine <- function(weight, height, age, sex, adjustToFFM = TRUE,
     "ka 0.432 /h; PMA ", sprintf("%.1f", pma), " weeks, from ", gaNote,
     "; no renal term (the curve is that of normal renal function for age); doses in ",
     "mg of lamivudine as labelled. https://doi.org/10.1128/AAC.01622-10")
-  if (isTRUE(pregnant)) {
-    reference <- paste0(reference, "; ", pregnancyReference(
-      "CL/F x 1.22",
-      paste0("Benaboud S et al., Antimicrob Agents Chemother 2012;56:776-782. ",
-             "https://doi.org/10.1128/AAC.00370-11")))
-  }
 
   list(
     PK = PK,

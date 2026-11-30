@@ -10,8 +10,7 @@ lamivudine(
   age,
   sex,
   adjustToFFM = TRUE,
-  gestationalAge = NULL,
-  pregnant = FALSE
+  gestationalAge = NULL
 )
 }
 \arguments{
@@ -32,8 +31,6 @@ it also sets the weight the creatinine-clearance estimate uses.}
 
 \item{gestationalAge}{gestational age at birth in weeks, or NULL for a
 term birth (40 weeks)}
-
-\item{pregnant}{third trimester or term; clearance x 1.22 (Benaboud 2012)}
 }
 \value{
 a list in the shape \code{getDrugPK()} expects
