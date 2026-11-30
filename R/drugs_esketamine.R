@@ -22,10 +22,7 @@
 # Confirmed on 2026-11-30 (Shafer: "Keep racemic ketamine separate from
 # esketamine"), the day after he chose Perez-Ruixo 2021 (PMID 33128208) for
 # esketamine's clearance: the two stay separate drugs, and the racemic model
-# is neither scaled to stand in for esketamine nor changed by it.  Ihmsen 2001
-# is still only an abstract; Geisslinger 1993 (PMID 8329260) and White 1985
-# (PMID 3970799), whose abstracts found no significant difference, are now
-# in the archive with cards.
+# is neither scaled to stand in for esketamine nor changed by it.
 #
 # STUDY.  20 healthy volunteers, 10 men and 10 women, 18-30 years, BMI below
 # 28 (Table 1: 69.4 kg, men 75.2, women 63.6; 177 cm; 21.7 years).  A 2-h
