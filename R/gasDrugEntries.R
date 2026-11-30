@@ -115,6 +115,9 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
   # advanceClosedFormGas(); ChatGPT's review of PR #796, finding 9)
   xout  <- seq(from = 0, to = maximum, length.out = RESOLUTION)
   out   <- list()
+  # The blood gases as shown (alpha-stat unless phStat), for the Visualizer's
+  # graphs; NULL for a run without the carbon dioxide state
+  shownBloodGases <- gasShownBloodGases(sim, phStat)
 
   for (g in report)
   {
@@ -223,7 +226,8 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
                                 # The arterial oxygen where a tube shunts
                                 # blood (R/arterialOxygen.R), for the
                                 # Visualizer's SaO2
-                                arterialOxygen = gasRunArterialOxygen(sim))
+                                arterialOxygen = gasRunArterialOxygen(sim, phStat),
+                                bloodGases = shownBloodGases)
     }
   }
 
@@ -338,6 +342,25 @@ gasNormothermic <- function(sim)
 {
   bodies <- if (!is.null(sim$bodySteps)) sim$bodySteps$body else list(sim$body)
   all(vapply(bodies, function(b) is.null(b$temperature) || b$temperature == 37, TRUE))
+}
+
+#' The carbon dioxide and pH of a gas run as the app shows them
+#'
+#' @param sim simulateGases()'s value
+#' @param phStat the pH-stat display: the arterial values at the patient's
+#'   temperature; otherwise as read at 37 C (alpha-stat)
+#' @returns a data frame of Time, PETCO2 (0 while nothing is breathed, as a
+#'   capnograph reads), PaCO2 and pH, or NULL without the carbon dioxide state
+#' @keywords internal
+gasShownBloodGases <- function(sim, phStat = FALSE)
+{
+  co2 <- gasCarbonDioxide(sim)
+  if (is.null(co2)) return(NULL)
+  endTidal <- co2$PETCO2
+  endTidal[is.na(endTidal)] <- 0
+  data.frame(Time = co2$Time, PETCO2 = endTidal,
+             PaCO2 = if (isTRUE(phStat)) co2$PaCO2inVivo else co2$PaCO2,
+             pH = if (isTRUE(phStat)) co2$pHinVivo else co2$pH)
 }
 
 #' The blood gas entries of a gas run

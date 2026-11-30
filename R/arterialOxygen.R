@@ -393,11 +393,17 @@ gasArterialOxygen <- function(sim)
 #' Only where an endobronchial tube shunts blood at some time of the run:
 #' oxygen is not a concern with both lungs ventilated (Shafer, 2026-11-19).
 #' @param sim simulateGases()'s value
-#' @returns gasArterialOxygen()'s data frame, or NULL
+#' @param phStat the pH-stat display
+#' @returns gasArterialOxygen()'s data frame with \code{shown}, the tension
+#'   as the app shows it, or NULL
 #' @keywords internal
-gasRunArterialOxygen <- function(sim)
+gasRunArterialOxygen <- function(sim, phStat = FALSE)
 {
   bodies <- if (!is.null(sim$bodySteps)) sim$bodySteps$body else list(sim$body)
   if (!any(vapply(bodies, gasShunt, numeric(1)) > 0)) return(NULL)
-  gasArterialOxygen(sim)
+  ao <- gasArterialOxygen(sim)
+  # The tension as the app shows it: as read at 37 C (alpha-stat) unless the
+  # pH-stat display is on (R/gasDrugEntries.R)
+  if (!is.null(ao)) ao$shown <- if (isTRUE(phStat)) ao$PaO2 else ao$PaO2at37
+  ao
 }

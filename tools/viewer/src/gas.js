@@ -145,6 +145,13 @@ function gasRunProblem(r, n) {
     for (const k of ['saturation', 'paO2'])
         if (r[k] != null) { const q = arr(r[k], k, 0); if (q) return q; }
     if (r.saturation != null && r.saturation.some(x => x > 100)) return 'saturation must be at most 100.';
+    // End-tidal and arterial carbon dioxide (mmHg) and the arterial pH
+    // (2026-11-29): all three or none
+    const gases = ['etCO2', 'paCO2', 'pH'].filter(k => r[k] != null);
+    if (gases.length !== 0 && gases.length !== 3) return 'etCO2, paCO2 and pH come together.';
+    for (const k of gases) { const q = arr(r[k], k, 0); if (q) return q; }
+    // The alveolar oxygen tension, mmHg, for the trends (trends.js)
+    if (r.alveolarO2 != null) { const q = arr(r.alveolarO2, 'alveolarO2', 0); if (q) return q; }
     // One number, or one per time (physiology events, 2026-11-19)
     if (r.cardiacOutput != null) {
         const co = Array.isArray(r.cardiacOutput) ? r.cardiacOutput : [r.cardiacOutput];
@@ -261,6 +268,9 @@ Object.assign(Player, {
             arterial, venous,
             saturation: r.saturation ? lerp(r.saturation) : null,
             paO2: r.paO2 ? lerp(r.paO2) : null,
+            etCO2: r.etCO2 ? lerp(r.etCO2) : null,
+            paCO2: r.paCO2 ? lerp(r.paCO2) : null,
+            pH: r.pH ? lerp(r.pH) : null,
             // What the tissues hold is all the blood has taken from the lungs
             // since time 0: the engine's blood holds none and nothing is
             // metabolised.

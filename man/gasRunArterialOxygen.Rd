@@ -4,13 +4,16 @@
 \alias{gasRunArterialOxygen}
 \title{The arterial oxygen a gas run carries to the Visualizer}
 \usage{
-gasRunArterialOxygen(sim)
+gasRunArterialOxygen(sim, phStat = FALSE)
 }
 \arguments{
 \item{sim}{simulateGases()'s value}
+
+\item{phStat}{the pH-stat display}
 }
 \value{
-gasArterialOxygen()'s data frame, or NULL
+gasArterialOxygen()'s data frame with \code{shown}, the tension
+as the app shows it, or NULL
 }
 \description{
 Only where an endobronchial tube shunts blood at some time of the run:
