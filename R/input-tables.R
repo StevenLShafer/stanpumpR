@@ -240,6 +240,9 @@ ensureGasAir <- function(DT) {
   # (only one at or before the start: a blank air row for later must not
   # leave the circle closed until then; CodeRabbit on PR 1088)
   air <- which(drug == "air")
+  # An air setting in force at the start, 0 included, is left alone: a blank
+  # air row before the start is not filled over it (CodeRabbit on PR 1095)
+  if (!is.na(inForce[["air"]])) return(DT)
   atStart <- gasFlowsAtStart(as.character(DT$Time), start)
   blank <- air[(is.na(DT$Dose[air]) | as.character(DT$Dose[air]) == "") & atStart[air]]
   if (length(blank) > 0) {
@@ -250,7 +253,6 @@ ensureGasAir <- function(DT) {
     if (is.na(DT$Units[first]) || DT$Units[first] == "") DT$Units[first] <- "L/min"
     return(DT)
   }
-  if (!is.na(inForce[["air"]])) return(DT)
 
   for (col in c("Drug", "Time", "Dose", "Units")) DT[[col]] <- as.character(DT[[col]])
   # directly above the ventilation row, with the other gases
