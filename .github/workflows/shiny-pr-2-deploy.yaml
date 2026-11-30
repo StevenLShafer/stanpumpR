@@ -108,6 +108,16 @@ jobs:
           find.package("stanpumpR") # force a failure if package didn't install so GHA won't continue
         shell: Rscript {0}
 
+      # The Help search's full index, built here as the production deploy
+      # builds it (see shiny-deploy-production.yaml), so that a preview's
+      # search behaves as production's.  A failure deploys without it.
+      - name: Build the help search index
+        continue-on-error: true
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: stanpumpR:::helpSearchIndexWrite("help-search-index.rds", commit = Sys.getenv("HEAD_SHA"))
+        shell: Rscript {0}
+
       - name: Remove renv lockfile
         run: sudo rm renv.lock  # now that all pacakges have correct versions, remove lockfile
                                 # because deployApp() will fail if it sees this lockfile
@@ -132,9 +142,11 @@ jobs:
           )
           yaml::write_yaml(shinyConfig, "config.yml", fileEncoding = "UTF-8")
           rsconnect::setAccountInfo("${{ vars.SHINY_ACCOUNT }}", Sys.getenv("SHINY_TOKEN"), Sys.getenv("SHINY_SECRET"))
+          index <- "help-search-index.rds"
           rsconnect::deployApp(
             appName = "${{ env.SHINY_APP_NAME }}", account = "${{ vars.SHINY_ACCOUNT }}",
-            appDir = ".", appFiles = c("app.R", "config.yml"), forceUpdate = TRUE
+            appDir = ".", appFiles = c("app.R", "config.yml", if (file.exists(index)) index),
+            forceUpdate = TRUE
           )
         shell: Rscript {0}
 
