@@ -15,6 +15,8 @@ Each of the twelve antibiotics, [cefazolin](help:drugs/cefazolin), [cefalexin](h
 
 [Imipenem](help:drugs/imipenem) also has the MIC line and no band. Its line is free imipenem at 2 mg/L, the imipenem/relebactam breakpoint its source assessed, which is 2.5 mg/L of total imipenem. No imipenem MBC source has been read.
 
+[Cefuroxime](help:drugs/cefuroxime) also has the MIC line and no band. Its line is free cefuroxime at 4 mg/L, the EUCAST ECOFF for *Staphylococcus aureus*, the organism of surgical prophylaxis, as cefazolin's is. Cefuroxime is about 50% bound, so the line sits at 8 mg/L of total cefuroxime. No MBC source for cefuroxime has been read.
+
 ### The rule for the band
 
 Every antibiotic's band follows one rule:
