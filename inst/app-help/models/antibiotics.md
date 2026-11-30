@@ -17,6 +17,8 @@ Each of the twelve antibiotics, [cefazolin](help:drugs/cefazolin), [cefalexin](h
 
 [Cefuroxime](help:drugs/cefuroxime) also has the MIC line and no band. Its line is free cefuroxime at 4 mg/L, the EUCAST ECOFF for *Staphylococcus aureus*, the organism of surgical prophylaxis, as cefazolin's is. Cefuroxime is about 50% bound, so the line sits at 8 mg/L of total cefuroxime. No MBC source for cefuroxime has been read.
 
+[Levofloxacin](help:drugs/levofloxacin) also has the MIC line and no band. Its line is free levofloxacin at 2 mg/L, the top of EUCAST's range for *Streptococcus pneumoniae* treated at the high dose, the respiratory pathogen levofloxacin is given for. Levofloxacin is 24 to 38% bound, so the line sits at 2.9 mg/L of total levofloxacin. Its target is an exposure, the free area under the curve over a day divided by the MIC, not a range on the curve, and no MBC source has been read.
+
 ### The rule for the band
 
 Every antibiotic's band follows one rule:
