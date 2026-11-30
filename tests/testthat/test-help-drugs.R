@@ -153,6 +153,8 @@ plasmaOnly <- c(
     "rosuvastatin",
     # atorvastatin (Stillemans 2022, 2026-11-30): plasma only
     "atorvastatin",
+    # amlodipine (Courlet 2021, 2026-11-30): plasma only
+    "amlodipine",
     # evolocumab (Kuchimanchi 2018, 2026-11-19): plasma only, Michaelis-Menten engine
     "evolocumab",
     # tocilizumab (Moes 2022, 2026-11-28): plasma only, Michaelis-Menten engine
