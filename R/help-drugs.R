@@ -728,6 +728,13 @@ helpIvDrugPageHTML <- function(drug, row, drugDefaults) {
         paste0("<strong>This drug's binding to its target saturates</strong>, so the clearance and ",
                "half-lives above are those of the unbound drug, not of the total concentration ",
                "plotted; see <em>Saturable binding</em> below. ")
+      else if (!is.null(modelOut$michaelisMenten) &&
+               isTRUE(modelOut$michaelisMenten$vmax == 0) &&
+               !is.null(modelOut$michaelisMenten$autoinduction))
+        paste0("<strong>This drug induces its own clearance</strong>, so CL1 and the half-lives ",
+               "above are the <strong>uninduced</strong> values, before the first dose; over a ",
+               "course of doses the clearance rises and the half-lives shorten. See ",
+               "<em>Autoinduction</em> below. ")
       else if (!is.null(modelOut$michaelisMenten))
         paste0("<strong>This drug's elimination saturates</strong>, so neither CL1 nor the half-lives ",
                "above are fixed properties of it. CL1 is the central clearance approached at ",

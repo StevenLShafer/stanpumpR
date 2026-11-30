@@ -35,8 +35,15 @@
 #
 # THE AUTOINDUCTION, DERIVED FROM THE LABEL ([decision], Shafer 2026-11-30)
 # ======================================================================
-# No fitted population model of nevirapine's autoinduction was found (Ye
-# 2025, PMID 40074933, is a PBPK model).  The US label (section 12.3): "an
+# No population model of the time course of nevirapine's autoinduction was
+# found (Ye 2025, PMID 40074933, is a PBPK model).  Kappelhoff 2005 (Antivir
+# Ther 10:145-155, PMID 15751772, the 2NN trial; abstract read) fitted
+# clearance separately in an induction phase (under 14 days) and at steady
+# state (over 28 days), 2.02 and 2.81 L/h, a ratio of 1.39, but no rate of
+# induction, and its induction phase already includes partly induced
+# patients from day 3, so it understates the single-dose to steady-state
+# fold.  Its full text is wanted (papers/pending-work.csv): its 2NN cohort
+# could anchor a fitted induction and its sex term.  The US label (section 12.3): "an
 # approximately 1.5 to 2 fold increase in the apparent oral clearance of
 # nevirapine occurred as treatment continued from a single dose to two to
 # four weeks of dosing", and "the terminal phase half-life of nevirapine

@@ -12,7 +12,7 @@ The curve is total nevirapine in plasma; about 60% is bound to protein.
 
 ### Autoinduction, derived from the label
 
-Nevirapine induces the enzymes that clear it. The label says its apparent clearance rises 1.5- to 2-fold over the first two to four weeks, and its half-life falls from about 45 hours after one dose to 25 to 30 hours. No published population model describes this, so stanpumpR derives it from the label:
+Nevirapine induces the enzymes that clear it. The label says its apparent clearance rises 1.5- to 2-fold over the first two to four weeks, and its half-life falls from about 45 hours after one dose to 25 to 30 hours. No published population model describes how fast this happens. Kappelhoff 2005, in the 2NN trial, estimated clearance separately in the first 14 days (2.02 L/h) and after 28 days (2.81 L/h), a ratio of 1.39, but not the rate between them, and its first period already includes patients partly induced. So stanpumpR derives the induction from the label:
 
 - **Induced clearance:** Schipani's, measured after at least 4 weeks. With his volume its half-life is 29.6 hours, within the label's 25 to 30.
 - **Uninduced clearance:** the clearance that gives the label's 45-hour single-dose half-life at the same volume, 1/1.52 of Schipani's. The fold, 1.52, is within the label's 1.5 to 2.
