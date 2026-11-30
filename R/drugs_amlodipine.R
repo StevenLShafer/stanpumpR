@@ -174,8 +174,10 @@ AMLODIPINE_COHORT <- list(groups = list(
 #' Song et al. (2013): two compartments with lagged first-order absorption,
 #' apparent oral parameters, fitted in 1927 healthy volunteers and adults with
 #' hypertension; clearance falls with age and the central volume rises with
-#' weight, as the source fitted.  With \code{adjustToFFM = TRUE} the other
-#' parameters scale by fat-free mass, anchored at the source's cohort.
+#' weight, as the source fitted.  With \code{adjustToFFM = TRUE} the clearance,
+#' the peripheral volume and the intercompartmental clearance also scale by
+#' fat-free mass, anchored at the source's cohort; absorption and the lag do
+#' not scale.
 #' Concentration only.
 #'
 #' @inheritParams cefazolin
