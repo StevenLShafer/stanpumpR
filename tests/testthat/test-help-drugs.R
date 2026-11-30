@@ -155,6 +155,8 @@ plasmaOnly <- c(
     "evolocumab",
     # tocilizumab (Moes 2022, 2026-11-28): plasma only, Michaelis-Menten engine
     "tocilizumab",
+    # basiliximab and its three age-group candidates (Simulect label, 2026-11-30)
+    "basiliximab", "basiliximabAdults", "basiliximabChildren", "basiliximabAdolescents",
     # mirabegron (FDA review of NDA 202611, 2026-11-19): plasma only
     "mirabegron",
     # anakinra (Urien 2013, 2026-11-25): plasma only

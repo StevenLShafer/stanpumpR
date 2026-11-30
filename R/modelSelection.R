@@ -105,6 +105,17 @@ MODEL_GROUPS <- list(
     ageMin = c(30, 0.7), ageMax = c(79, 21.9),
     weightMin = c(46, NA), weightMax = c(105, NA),
     n = c(35, 39), year = c(2004, 2003)),
+  # Basiliximab (2026-11-30, Shafer: one candidate per age group the Simulect
+  # label describes, R/basiliximab.R).  The label prints n only for the
+  # children (25) and adolescents (14), the children's weights (9-37 kg), and
+  # for adults the 20-69 years over which the half-life did not change.
+  basiliximab = data.frame(
+    model = c("basiliximabChildren", "basiliximabAdolescents", "basiliximabAdults"),
+    source = c("Simulect label (children)", "Simulect label (adolescents)",
+               "Simulect label (adults)"),
+    ageMin = c(1, 12, 20), ageMax = c(11, 16, 69),
+    weightMin = c(9, NA, NA), weightMax = c(37, NA, NA),
+    n = c(25, 14, NA), year = c(1998, 1998, 1998)),
   # Quinine (2026-11-28, Shafer: "Build it, say so"): both sources are
   # malaria patients; Kloprogge's 22 women were all pregnant.  Le Jouan
   # prints its children's weight as a mean (13.6 +/- 3.8 kg), not a range.
@@ -434,6 +445,16 @@ paclitaxel <- modelGroup("paclitaxel")
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @export
 temozolomide <- modelGroup("temozolomide")
+
+#' Basiliximab: the model chosen for the patient
+#'
+#' The Simulect label's children (1-11 years), adolescents (12-16 years) or
+#' adults, chosen by \code{selectModel()}; see \code{R/modelSelection.R} and
+#' \code{R/basiliximab.R}.
+#' @inheritParams basiliximabAdults
+#' @returns a list in the shape \code{getDrugPK()} expects
+#' @export
+basiliximab <- modelGroup("basiliximab")
 
 #' Quinine, oral: the model chosen for the patient
 #'
