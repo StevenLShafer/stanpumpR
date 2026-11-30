@@ -550,7 +550,7 @@ antibioticTroughBands <- function()
 antibioticNoBands <- function()
 {
   data.frame(
-    Drug = c("colistin", "cefepime", "ceftolozane", "ceftazidime", "imipenem"),
+    Drug = c("colistin", "cefepime", "ceftolozane", "ceftazidime", "imipenem", "cefuroxime"),
     Reason = c(
       paste(
         "No MBC source for colistin has been read, so the band rule cannot be applied. The consensus",
@@ -576,7 +576,11 @@ antibioticNoBands <- function()
         "No imipenem MBC source has been read, so the band rule cannot be applied. Edwards 1989",
         "(PMID 2655530, an imipenem MBC/MIC study) is in the archive and has not been read, and no",
         "surveillance of plain imipenem against Pseudomonas aeruginosa has been read; the source's",
-        "target is a time above the MIC (30% fT > MIC; Patel 2022), not a range on the curve.")),
+        "target is a time above the MIC (30% fT > MIC; Patel 2022), not a range on the curve."),
+      paste(
+        "No MBC source for cefuroxime has been read, so the band rule cannot be applied. The",
+        "source's target is a time above the MIC (65% fT > MIC; Alqahtani 2018), not a range on the",
+        "curve.")),
     stringsAsFactors = FALSE
   )
 }
