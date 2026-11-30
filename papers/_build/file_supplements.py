@@ -126,6 +126,18 @@ SPRINGER = re.compile(r"^(\d{3,5})_(\d{4})_(\d+)_MOESM(\d+)_ESM", re.I)
 WILEY_OLD = re.compile(r"^([A-Z]{2,6})-(\d+)-(\d+)-s(\d+)", re.I)
 WILEY_LINK = re.compile(r"^downloadSupplement_doi=(10\.\d{4,9})_([^&]+)&file=", re.I)
 ELSEVIER = re.compile(r"^(?:\d-s2\.0-\S+-)?mmc(\d+)\.", re.I)
+# SAGE: sj-<ext>-<n>-<journal>-<doi with / written as _>, e.g.
+# sj-pdf-1-prf-10.1177_02676591251385838.pdf -> DOI 10.1177/02676591251385838.  The DOI is IN the
+# name, so this is an exact match like WILEY_LINK's and not a guess.  Matched loosely here (the
+# DOI suffix may itself contain dots, which an anchored extension would mis-split); from_name()
+# splits the extension off before reading the DOI.
+SAGE = re.compile(r"^sj-\w+-(\d+)-[a-z0-9]+-(10\.\d{4,9})_", re.I)
+# eLife: elife-<article>-<what>-v<version>.<ext>, e.g. elife-13410-supp1-v2.docx -> DOI
+# 10.7554/eLife.13410, label supp1.  The ARTICLE itself is elife-<article>-v<version>.pdf, which
+# this must NOT match or a paper would be filed as its own supplement; what keeps them apart is
+# that <what> cannot be empty AND the -v<version> is required, so "elife-13410-v2.pdf" leaves
+# nothing for <what>.  Do not make the version optional: then <what> would match "v2".
+ELIFE = re.compile(r"^elife-(\d{4,6})-(.+?)-v\d+\.\w+$", re.I)
 # Generic names only when the whole name says supplement: an article titled "Supplemental oxygen ..." or a journal
 # supplement issue ("9-suppl_A-33.pdf", an Eur Heart J article) is not supplementary material.
 GENERIC = re.compile(r"^(data ?sheet \d+|appendix( [a-z0-9]+)?|supplementary (data|materials?|information|files?|"
@@ -199,6 +211,21 @@ def from_name(name):
         hits = [by_doi[doi]] if doi in by_doi else queued_by_doi.get(doi, [])
         r, how, said = only(hits, "DOI %s in the download link" % doi)
         return r, "sup" + (sub.group(1) if sub else "0001"), how, said
+    m = SAGE.match(n)
+    if m:
+        stem = os.path.splitext(n)[0]
+        doi = re.sub(r"^sj-\w+-\d+-[a-z0-9]+-", "", stem, flags=re.I).replace("_", "/", 1).lower()
+        hits = [by_doi[doi]] if doi in by_doi else queued_by_doi.get(doi, [])
+        r, how, said = only(hits, "SAGE name -> DOI %s" % doi)
+        return r, "sup%04d" % int(m.group(1)), how, said
+    m = ELIFE.match(n)
+    if m:
+        doi = "10.7554/elife." + m.group(1).lower()
+        hits = [by_doi[doi]] if doi in by_doi else queued_by_doi.get(doi, [])
+        r, how, said = only(hits, "eLife name -> DOI %s" % doi)
+        # The publisher's own word for the file ("supp1", "fig1-data1"), so a re-download lands on
+        # the stem the four already-archived NCD-RisC supplements use (PMID_27458798_supp1.docx).
+        return r, re.sub(r"[^0-9a-z]+", "", m.group(2).lower()) or None, how, said
     m = WILEY.match(n)
     if m:
         k = m.group(1).lower()
@@ -228,7 +255,8 @@ def is_candidate(name, h, mapped):
     n = base_name(name)
     if os.path.splitext(n)[1].lower() not in EXTS:
         return False
-    return any(p.match(n) for p in (WILEY, SPRINGER, WILEY_OLD, WILEY_LINK, ELSEVIER)) or bool(GENERIC.search(n))
+    return (any(p.match(n) for p in (WILEY, SPRINGER, WILEY_OLD, WILEY_LINK, ELSEVIER, SAGE, ELIFE))
+            or bool(GENERIC.search(n)))
 
 
 # ------------------------------------------------------------------ text, for files whose names say nothing
@@ -349,10 +377,11 @@ for root, dirs, files in os.walk(DOWNLOADS):
                             # filed.  Since 2026-11-29 the name rules fall back to stanpumpr-queue.csv, which
                             # carries pmid and doi for everything the archive ordered, so that case is handled
                             # and this message now means the DOI is in neither (or the file came by a route
-                            # with no DOI at all).  STILL TO DO: SAGE needs a name pattern of its own --
-                            # sj-<ext>-<n>-<journal>-<doi with _ for />, e.g.
-                            # sj-pdf-1-prf-10.1177_02676591251385838 -- which no rule here matches, so
-                            # Sharabiani 2026's supplement is still unplaced.
+                            # with no DOI at all).  SAGE and eLife got name rules of their own on 2026-11-30
+                            # (SAGE, ELIFE above): until then Sharabiani 2026's supplement and the four
+                            # NCD-RisC height supplements could only be placed by hand in supplement_map.json,
+                            # which is what was done on 2026-11-29.  A hand map still WINS over a name rule,
+                            # so those entries stay correct and the already-filed copies are untouched.
                             "why": (name_how if name_said else
                                     ("article not in the reference list (%s)" % name_how) if name_how else
                                     "no article identified")})
