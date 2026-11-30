@@ -15,20 +15,22 @@ amlodipine(weight, height, age, sex, adjustToFFM = TRUE)
 
 \item{sex}{sex as a string}
 
-\item{adjustToFFM}{\code{TRUE} (the default) scales the model to the
-patient's fat-free mass as described in the
-\href{https://github.com/StevenLShafer/stanpumpR/blob/master/docs/weight-adjustment.md}{weight-adjustment guide};
-\code{FALSE} reproduces the published size scaling exactly.  Each drug
-file's header says what the switch changes for that model; for cefazolin
-it also sets the weight the creatinine-clearance estimate uses.}
+\item{adjustToFFM}{scale to fat-free mass, anchored at the source's cohort
+(\code{TRUE}), or use the published parameters (\code{FALSE}).  Either
+way the central volume keeps the source's weight term, whose reference
+weight Song et al. do not print: 91.47 kg, the pooled mean of their
+Table S1, is assumed.}
 }
 \value{
 a list in the shape \code{getDrugPK()} expects
 }
 \description{
-Courlet et al. (2021): one compartment with lagged first-order absorption,
-apparent oral parameters, fitted in adults taking amlodipine 2.5-10 mg
-daily.  None of the source's covariates is applied; with
-\code{adjustToFFM = TRUE} the parameters scale by fat-free mass, anchored
-at Courlet's cohort.  Concentration only.
+Song et al. (2013): two compartments with lagged first-order absorption,
+apparent oral parameters, fitted in 1927 healthy volunteers and adults with
+hypertension; clearance falls with age and the central volume rises with
+weight, as the source fitted.  With \code{adjustToFFM = TRUE} the clearance,
+the peripheral volume and the intercompartmental clearance also scale by
+fat-free mass, anchored at the source's cohort; absorption and the lag do
+not scale.
+Concentration only.
 }
