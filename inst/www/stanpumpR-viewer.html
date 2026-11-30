@@ -8766,7 +8766,7 @@ const Trends = {
         if (has('etCO2') && has('paCO2')) {
             const s = [{ label: 'End-tidal', v: r.etCO2, colour: C.endTidal }, { label: 'Arterial', v: r.paCO2, colour: C.arterial }];
             this.panels.push({ key: 'co2', title: 'Carbon dioxide', unit: 'mmHg', decimals: 0, series: s, lo: 0,
-                               hi: Math.max(60, top(r.etCO2, r.paCO2)), band: [35, 45] });
+                               hi: Math.max(60, top(r.etCO2, r.paCO2)), band: [34, 50] });   // 40 mmHg -15%, +25% (GAS_CO2_BAND; Shafer, 2026-11-30: "Co2 is good for you")
         }
         if (has('saturation')) {
             const lo = Math.min(80, 10 * Math.floor(Math.min(...r.saturation) / 10));
