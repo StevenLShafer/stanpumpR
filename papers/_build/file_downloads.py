@@ -221,6 +221,12 @@ def identify(path):
     # as the 13-page paper; 2026-10-19: a 4-page supplement "40262_..._MOESM1_ESM.pdf" as the 12-page Li 2024).  Such
     # a file is left for a look: one named like a supplement, or one with under half the article's published pages.
     # A print-to-PDF's page count means nothing, and a file already named PMID_ is taken as named.
+    # The page test needs the reference to PRINT a page range, and a journal that numbers articles
+    # instead does not: eLife 2016;5:e13410 gives npages 0, so for an eLife paper only the name test
+    # applies.  That is where this guard is thinnest, and it is thinnest for the publisher whose
+    # element DOIs own_doi_readings() reads (CodeRabbit, PR #1063, 2026-11-29: a related document
+    # repeating the title would pass).  Recorded rather than closed: refusing such a file would have
+    # held back the article this was built to file, and no case of the kind has been seen.
     if r and not why.startswith("named"):
         if re.search(r"MOESM|_ESM\b|_ESM\.|suppl", os.path.basename(path), re.I):
             return None, None, "named like supplementary material for %s (%s): save it as %s by hand" % (
