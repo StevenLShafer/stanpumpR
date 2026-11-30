@@ -47,13 +47,25 @@ test_that("the effect site peaks at ketamine's 3 minutes, and there is no band",
 })
 
 test_that("esketamine is cleared faster than the racemic library ketamine", {
-  # The reason it is a drug of its own: Sigtermans' S(+)-ketamine clearance
-  # is 36% (men) and 76% (women) above Domino's racemic 55 L/h at 70 kg.
+  # The reason it is a drug of its own: Sigtermans' S(+)-ketamine clearance is
+  # 21% (men) and 57% (women) above the library's racemic ketamine, 62.2 L/h at
+  # 70 kg.  The racemic figure was Domino 1984's 55 L/h until 2026-11-30, when
+  # the model moved to Ihmsen 2001 (Shafer), so the threshold here fell from
+  # 1.3 to 1.15 -- the claim is unchanged, the comparator is not.
+  #
+  # The cross-study ratio is the weaker evidence for it.  Ihmsen measured both
+  # in the SAME ten men in a crossover and found S(+)-ketamine given alone
+  # cleared at 26.3 mL/kg/min against the racemate's 14.8, a ratio of 1.78,
+  # because R(-)-ketamine inhibits the elimination of S(+)-ketamine.
   for (sex in c("male", "female")) {
     e <- getDrugPK("esketamine", 70, 170, 35, sex, adjustToFFM = FALSE)$PK$default
     k <- getDrugPK("ketamine", 70, 170, 35, sex, adjustToFFM = FALSE)$PK$default
-    expect_gt(e$cl1 / k$cl1, 1.3)
+    expect_gt(e$cl1 / k$cl1, 1.15)
   }
+  # The racemic comparator is Ihmsen's, not Domino's: if it moves again, the
+  # numbers in the comment above and in inst/app-help/drugs/esketamine.md do too.
+  k <- getDrugPK("ketamine", 70, 170, 35, "male", adjustToFFM = FALSE)$PK$default
+  expect_equal(k$cl1 * 60, 62.16, tolerance = 1e-4)
 })
 
 test_that("a day's infusion reaches the steady state its clearance sets", {

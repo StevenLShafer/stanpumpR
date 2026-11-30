@@ -512,13 +512,15 @@ study exactly where it scaled on total weight. Simulation links saved before
 the switch existed restore with it off, so their output is unchanged, except
 for a drug whose model has itself changed since the link was saved: the switch
 selects the current model's switch-off behaviour, which is neither the old
-model nor, always, the old scaling. Known cases, all from October 2026:
+model nor, always, the old scaling. Known cases, from October 2026 unless dated:
 hydrocodone, whose source's covariates were added and apply in both switch
 positions; lidocaine, moved from Schnider 1996's interim to its final
 parameter set (#610); neostigmine, moved from Calvey 1979's single patient to
 Heier 2002's population model, whose published values are fixed, so with the
 switch off it no longer scales with weight / 70; ketamine, refitted to Domino
-1984's concentrations (#602); sufentanil, whose volumes and clearances became
+1984's concentrations (#602) and then moved on 2026-11-30 to Ihmsen 2001's
+arterial racemic model, which is also per kilogram, so the switch off still
+scales with weight / 70 but from different values; sufentanil, whose volumes and clearances became
 Gepts 1995's printed values (under 0.5%); adult dexmedetomidine, whose time to
 peak effect became 14.9 min (and whose model became Morse 2020's, which the
 switch does not change, on 2026-11-17); and intranasal hydromorphone, whose

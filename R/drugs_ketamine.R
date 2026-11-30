@@ -3,62 +3,94 @@ ketamine <- function(weight, height, age, sex, adjustToFFM = TRUE)
   # Units **************
   # Time: Minutes
   # Volume: Liters
-  
-  # Domino 1984, eight healthy men, 2.2 mg/kg over 1 min, placebo arm.
-  # Refitted to Domino's measured concentrations; changed by decision of
-  # Steven L. Shafer, 2026-10-12 (applied 2026-10-28).
+
+  # Ihmsen H, Geisslinger G, Schuttler J, Clin Pharmacol Ther 2001;70:431-438
+  # (PMID 11719729), Table II, the RACEMIC KETAMINE column (printed 435, read
+  # on the rendered page image: the PDF's text layer scrambles the table, its
+  # clearance row collapsing into the volume row).  Replaces Domino 1984 by
+  # the decision of Steven L. Shafer, 2026-11-30 ("Use Ihmsen's racemic model
+  # for ketamine, replacing Domino").
   #
-  # The paper's Table IV reports MEANS of individually fitted quantities (a
-  # two-stage analysis): central volume 0.063 L/kg, clearance 0.848 L/kg/h,
-  # deep volume 1.51 L/kg, half-lives 24.1 s, 4.68 min and 2.17 h.  Means of
-  # individual parameters need not describe the data at all.  Two earlier
-  # versions of this file show it:
-  #   - until 2026-10-14, the mean rate constants (k10 0.438, k12 0.592,
-  #     k13 0.590, k21 0.247, k31 0.0146 /min): clearance 1.66 L/kg/h, twice
-  #     the paper's, and every Table I mean underpredicted, by 27-99%;
-  #   - 2026-10-14 to 2026-10-28, the five constants solved exactly to the
-  #     mean V1, clearance, V3 and three half-lives (k10 0.2243386,
-  #     k12 0.8702122, k13 0.3291103, k21 0.4417174, k31 0.01373109): right
-  #     from 20 min to 8 h, but 44-92% high at 3-10 min and 63% and 97% low
-  #     at 12 and 24 h.
-  # Shafer's preferred remedy is to simulate every subject, take the median
-  # at exponentially spaced times and fit a polyexponential to the medians.
-  # Domino does not print the individual parameters, so the next best is
-  # used: a three-exponential fit to all 16 mean plasma concentrations in
-  # Table I (n = 8, 1 min to 24 h), on the log scale, which is close to
-  # Domino's own 1/C^2 weighting.  Three exponentials fit far better than two
-  # (summed squared log error 0.67 against 3.59).  The fit has half-lives of
-  # 0.61, 25 and 288 min, a clearance of 0.79 L/kg/h (Domino 0.848) and Vss
-  # 3.1 L/kg; its root-mean-square log error against Table I is 0.21 (0.96
-  # for the solved constants above), and it is within about 30% of every mean
-  # except at 8 h (+49%).  The terminal half-life is longer than Domino's
-  # 2.25 h because the 12 and 24 h means (30.4 and 8.14 ng/mL) require it.
-  # Diazepam premedication is not represented.  (Claude Code, at the request
-  # of Steven L. Shafer.)
-  v1Ref <- 0.0583 * 70   # 0.0583 L/kg at the 70 kg reference
-  k10 <- 0.226
-  k12 <- 0.657
-  k13 <- 0.206
-  k21 <- 0.0676
-  k31 <- 0.00489
-  
+  # The study: 10 healthy young men, 21-34 years (mean 28 +/- 4), 79 +/- 11 kg,
+  # all within 60-100 kg; a double-blind crossover against S(+)-ketamine at
+  # least 14 days apart; premedication glycopyrronium 0.2 mg only.  Ketamine
+  # was given into a vein by a computer-controlled pump at a linearly
+  # increasing target (0.2 mcg/mL/min for the racemate) in two cycles, and
+  # ARTERIAL blood was sampled from the contralateral arm every 3 minutes
+  # during the infusion.  Stereoselective HPLC, precision better than 12%,
+  # limit of quantification 40 ng/mL.  NONMEM, a population analysis for each
+  # of four groups; the paper says a three-compartment model could not be
+  # estimated for the individual data, only for the populations, so these are
+  # population values.
+  #
+  # Why this source (AGENTS.md, *Arterial pharmacokinetics are preferred*,
+  # Shafer 2026-11-26): the brain, liver and kidneys see arterial blood, and
+  # Ihmsen makes the same argument himself on printed 437 -- "it is really the
+  # arterial rather than venous blood that is cleared of drug.  Therefore the
+  # use of arterial blood samples is recommended, particularly if one wants to
+  # detect differences in hepatic metabolism."  Domino sampled venous blood
+  # after a bolus, and his subjects were premedicated with diazepam, which is
+  # known to prolong ketamine's half-lives and which that model did not
+  # represent.
+  #
+  # The published values are PER KILOGRAM, so they are not anchored at the
+  # source's cohort: the source normalised them itself (docs/weight-adjustment.md,
+  # *Anchoring at the source's cohort*, "Where it does not apply").
+  v1Ref <- 0.21 * 70     # Vc 0.21 L/kg at the 70 kg reference
+  clRef <- 0.0148 * 70   # CL 14.8 mL/kg/min
+  k10 <- clRef / v1Ref   # 0.0704762 /min
+  k12 <- 0.095
+  k21 <- 0.054
+  k13 <- 0.049
+  k31 <- 0.0064
+  # These six reproduce the quantities Ihmsen prints SEPARATELY and that were
+  # not used to derive them: Vss 2.187 L/kg against the printed 2.18, and
+  # half-lives 2.85, 24.4 and 196.3 min against the printed 2.9, 24.4 and 196.
+  # test-drugs-ketamine.R checks all four, so a mistranscribed constant fails.
+  #
+  # WHERE THIS MODEL IS WEAK, and it is the opposite end from Domino's.
+  # Ihmsen's assay stopped at 40 ng/mL and sampling ended 180 minutes after
+  # the second infusion, so the 196-minute terminal half-life rests on barely
+  # one half-life of observation; an insensitive assay can only shorten a
+  # terminal half-life, never lengthen it (AGENTS.md, *Comparing sources: only
+  # clearance is real*).  Domino followed the drug to 24 hours and measured
+  # 8.14 ng/mL there.  Simulated against Domino's Table I means, this model is
+  # within 20% from 20 to 60 minutes, 1.7-2.3 times high at 3-5 minutes, and
+  # 0.19 times the 24-hour mean, for a root-mean-square log error of 0.63
+  # where the Domino refit achieved 0.21.  So a ketamine curve run out to many
+  # hours -- a chronic-pain infusion rather than an anaesthetic -- is the case
+  # where this model is least supported, and the help page says so.
+  #
+  # The two sources agree on the parameter that is real: clearance 14.8
+  # mL/kg/min here, Domino's own measured 14.1, the Domino refit 13.2.  They
+  # differ 3.6-fold on V1 (0.21 against 0.0583 L/kg), which is a construct and
+  # not a measurement: a slowly rising infusion sampled every 3 minutes cannot
+  # resolve an initial mixing volume at all, where a bolus can, and the two
+  # designs therefore cannot be reconciled by correcting either one.
+
   # Band, mcg/mL: "The ketamine analgesic effect persists for steady-state
   # plasma concentrations superior to 100-160 ng/ml" (Mion G, Villevieille T,
   # CNS Neurosci Ther 2013;19:370-380, citing Clements JA et al., J Pharm Sci
-  # 1982;71:539-542), an analgesic threshold, not a window.
+  # 1982;71:539-542), an analgesic threshold, not a window.  Not from the
+  # pharmacokinetic source, so unchanged by the move to Ihmsen.
   typical <- 0.12
   lowerTypical <- 0.1
   upperTypical <- 0.16
-  tPeak <- 3 # Assumed, not from Domino (who measured no effect): see the help
+  # Assumed, as it was under Domino.  Ihmsen measured an EEG C50 on PLASMA
+  # concentration and fitted no effect compartment, so it supplies no ke0 and
+  # no time to peak; see the help page.  ke0 is solved from this tPeak on the
+  # disposition above, so it has moved with the model.
+  tPeak <- 3
   MEAC <- 0
-  reference <- "Domino EF et al., Clin Pharmacol Ther 1984;36(5):645-653. https://pubmed.ncbi.nlm.nih.gov/6488686/"
-  
-  # Size scaling (see docs/weight-adjustment.md): the published parameters
-  # describe a 70 kg adult.  Volumes scale with fat-free mass relative to the
-  # 70 kg, 170 cm reference male, clearances with that ratio ^ 0.75
-  # (Al-Sallami 2015).  adjustToFFM = FALSE reproduces the former behaviour
-  # exactly: V1 proportional to weight with fixed rate
-  # constants, so volumes and clearances both scaled with weight/70.
+  reference <- "Ihmsen H et al., Clin Pharmacol Ther 2001;70(5):431-438. https://pubmed.ncbi.nlm.nih.gov/11719729/"
+
+  # Size scaling (see docs/weight-adjustment.md): the published parameters are
+  # per kilogram, written here at the 70 kg reference.  Volumes scale with
+  # fat-free mass relative to the 70 kg, 170 cm reference male, clearances with
+  # that ratio ^ 0.75 (Al-Sallami 2015).  adjustToFFM = FALSE gives every
+  # patient the published per-kilogram values exactly: V1 proportional to
+  # weight with fixed rate constants, so volumes and clearances both scaled
+  # with weight / 70.
   size <- pkSizeFactors(weight, height, age, sex, adjustToFFM)
   v1 <- v1Ref * size$volume
   v2 <- v1Ref * k12 / k21 * size$volume
@@ -66,7 +98,7 @@ ketamine <- function(weight, height, age, sex, adjustToFFM = TRUE)
   cl1 <- v1Ref * k10 * size$clearance
   cl2 <- v1Ref * k12 * size$clearance
   cl3 <- v1Ref * k13 * size$clearance
-  
+
   default <- list(
     v1 = v1,
     v2 = v2,
@@ -75,10 +107,10 @@ ketamine <- function(weight, height, age, sex, adjustToFFM = TRUE)
     cl2 = cl2,
     cl3 = cl3
   )
-  
+
   events <- c(PK_EVENT_DEFAULT)
   PK <- sapply(events, function(x) list(get0(x)))
-  
+
   return(
     list(
       PK = PK, 

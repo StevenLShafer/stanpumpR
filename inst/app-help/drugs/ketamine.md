@@ -1,14 +1,26 @@
 ### The model
 
-Ketamine's parameters are from Domino and colleagues (*Clin Pharmacol Ther* 1984;36:645-653), who gave 2.2 mg/kg of racemic ketamine intravenously to eight healthy men, with and without diazepam. The paper reports means of individually fitted quantities: a central volume of 0.063 L/kg, a clearance of 0.848 L/kg/h (0.99 L/min at 70 kg), a deep volume of about 1.51 L/kg and three half-lives of 24 seconds, 4.7 minutes and 2.2 hours. Means of individually fitted parameters need not describe the data, and these do not: the mean rate constants give twice the measured clearance, and a model built to reproduce all the summary values at once runs nearly twice too high at 4 to 5 minutes and far too low after 12 hours. The library's model is instead fitted to Domino's measured mean concentrations, all 16 from 1 minute to 24 hours (placebo arm). It has a central volume of 0.058 L/kg with fixed rate constants, a clearance of 0.79 L/kg/h (0.92 L/min at 70 kg), a steady-state volume of 3.1 L/kg and half-lives of 0.6, 25 and 288 minutes, and is within about 30% of every measured mean except at 8 hours (+49%). The terminal half-life is longer than Domino's 2.25 hours because his 12 and 24 hour concentrations require it. Diazepam premedication slowed redistribution and is not modelled.
+Ketamine's parameters are from Ihmsen, Geisslinger and Schuttler (*Clin Pharmacol Ther* 2001;70:431-438), the racemic column of their Table II. Ten healthy young men, aged 21 to 34 years and weighing 79 ± 11 kg, received racemic ketamine and S(+)-ketamine on two occasions at least a fortnight apart, double-blind. A computer-controlled pump raised the target concentration linearly in two cycles, and **arterial** blood was sampled every three minutes from the opposite arm. The model is a population fit in NONMEM; the paper notes that a three-compartment model could be estimated for the populations but not for the individual subjects.
+
+Its values are per kilogram: a central volume of 0.21 L/kg, a clearance of 14.8 mL/kg/min (0.89 L/kg/h, 1.04 L/min at 70 kg), a steady-state volume of 2.18 L/kg and half-lives of 2.9, 24.4 and 196 minutes.
+
+This replaced Domino and colleagues' 1984 study (*Clin Pharmacol Ther* 36:645-653) on 30 November 2026. The reason is the sampling site: the brain, liver and kidneys all see arterial blood, and stanpumpR prefers an arterial source where one exists. Ihmsen argues the same point himself, that it is "the arterial rather than venous blood that is cleared of drug". Domino drew venous blood after a bolus, and premedicated his volunteers with diazepam, which prolongs ketamine's half-lives and which the old model did not represent; Ihmsen's volunteers had only glycopyrronium, which does not interact with ketamine.
+
+#### What the two studies agree and disagree about
+
+They agree on the parameter that is a measurement of something physiological: clearance is 14.8 mL/kg/min here, against Domino's own measured 14.1 and 13.2 for the model fitted to his concentrations. Everything else is a mathematical construct that carries the marks of how each study was done, and should not be read as an anatomical volume, nor reconciled across sources.
+
+Two constructs differ sharply, each in the direction its design predicts. The central volume is 0.21 L/kg here against Domino's 0.058, more than threefold, because a slowly rising infusion sampled every three minutes cannot resolve an initial mixing volume at all, where a bolus can. And the terminal half-life is this model's weakest parameter: Ihmsen's assay could not read below 40 ng/mL and sampling stopped 180 minutes after the second infusion, barely one terminal half-life of observation, while Domino followed the drug to 24 hours and measured 8 ng/mL there. An insensitive assay can only shorten a terminal half-life, never lengthen it.
+
+Simulated against Domino's measured means after 2.2 mg/kg, this model is within 20% from 20 to 60 minutes, about twice as high at 3 to 5 minutes, and about a fifth of the 24-hour value. See *Where to be careful*.
 
 ### Covariates
 
-Size only. By default, with *Adjust weight to fat-free mass* ticked, the volumes scale with the patient's fat-free mass relative to the 70 kg, 170 cm reference man and the clearances with that ratio to the 0.75 power, so height, age and sex enter through fat-free mass ([fat-free-mass scaling](help:models/fat-free-mass)). Domino's model is per kilogram of total body weight, with fixed rate constants: unticking the box restores that, scaling the volumes and clearances linearly with weight.
+Size only. By default, with *Adjust weight to fat-free mass* ticked, the volumes scale with the patient's fat-free mass relative to the 70 kg, 170 cm reference man and the clearances with that ratio to the 0.75 power, so height, age and sex enter through fat-free mass ([fat-free-mass scaling](help:models/fat-free-mass)). Ihmsen's model is published per kilogram of total body weight, with fixed rate constants: unticking the box restores exactly that, scaling the volumes and clearances linearly with weight. Because the source normalised its own values by weight, they are not re-anchored at the study's cohort the way a model of fixed values would be.
 
 ### Effect site
 
-The time to peak effect is 3 minutes. It is an assumption: Domino measured no effect, and no separately sourced equilibration has been adopted.
+The time to peak effect is 3 minutes. It is an assumption, and it did not change when the model did. Ihmsen measured the electroencephalographic effect and fitted a half-maximal concentration to **plasma**, with no effect compartment, so the paper supplies no equilibration rate; Domino measured no effect at all. The rate constant linking plasma to the effect site is solved from this 3 minutes on the disposition above, so it did move with the model.
 
 ### Typical concentrations
 
@@ -16,4 +28,10 @@ The shaded band, 0.1 to 0.16 mcg/mL, is an **analgesic** threshold for sub-anest
 
 ### Where to be careful
 
-Norketamine, an active metabolite with about a third of ketamine's potency that accumulates during infusions, is not modelled. The S-enantiomer, used alone in many countries, has different kinetics. Domino's volunteers were young and healthy.
+**A long infusion is where this model is least supported.** Its terminal half-life rests on three hours of observation after the drug was stopped, with an assay that could not read below 40 ng/mL, so the tail is the part of the curve the data constrain least. Against Domino's 24-hour measurements it predicts about a fifth of the concentration. For an anaesthetic given over minutes to hours that hardly matters; for the days-long sub-anaesthetic infusions used in chronic pain, treat the late concentrations as uncertain and read the clearance rather than the tail.
+
+Norketamine, an active metabolite with about a third of ketamine's potency that accumulates during infusions, is not modelled.
+
+The S-enantiomer, used alone in many countries, is a drug of its own here ([esketamine](help:drugs/esketamine)) and is cleared faster. Ihmsen measured both in the same ten men: S(+)-ketamine given alone cleared at 26.3 mL/kg/min against the racemate's 14.8, because R(-)-ketamine inhibits the elimination of S(+)-ketamine, and within the racemate the S(+) enantiomer cleared at only 18.5.
+
+Ihmsen's volunteers were ten young healthy men, all between 60 and 100 kg. There is no woman, no child, no elderly or ill patient in the source, and no covariate but size.
