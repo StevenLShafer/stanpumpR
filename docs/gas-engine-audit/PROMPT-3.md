@@ -34,6 +34,7 @@ These pull requests changed the engine since round 2 (`CHANGES-SINCE-ROUND-2.dif
 | #1058 | A gas at 0 is drawn on room air (`ensureGasAir()`); the default ventilation (64 mL/kg/min) is the one that gives an arterial PCO₂ of 40 mmHg with air at the same rate (`defaultGasVentilation()`); the oxygen panel draws FiO2, EtO2, PaO2 and SpO2; ventilation and carbon dioxide panels with every gas run; graphs against time in the Visualizer's 2D view. |
 | #1074 | The carbon dioxide panel's normal band is 34 to 50 mmHg (`GAS_CO2_BAND`). |
 | #1081 | A read-through of the gas help pages against the engine; about fifty figures on the scenario pages recomputed. |
+| #1083 | `docs/gas-engine-physiology.tex`, a review of the engine's physiology for readers (Part F2). No engine change. |
 
 `AGENTS.md` (in the supplement) has a paragraph on each of these, with Dr Shafer's words where a choice was his. Read those paragraphs before the code they describe.
 
@@ -45,20 +46,20 @@ These pull requests changed the engine since round 2 (`CHANGES-SINCE-ROUND-2.dif
 
 Every line number you cite must refer to these commits:
 
-- **stanpumpR** at `f8044f12e3977134585a6ce684558c4010fa680e`:
-  https://github.com/StevenLShafer/stanpumpR/tree/f8044f12e3977134585a6ce684558c4010fa680e
+- **stanpumpR** at `c0fa3afac3fe75eaac2748ef4089854a07bdb872`:
+  https://github.com/StevenLShafer/stanpumpR/tree/c0fa3afac3fe75eaac2748ef4089854a07bdb872
 - **GasMan** (GPL-3.0, public) at `d3a2dd36f6be4582cdb7c26ccb860164d9f9983a`, the same commit as rounds 1 and 2:
   https://github.com/rasman/gasmanonline/tree/d3a2dd36f6be4582cdb7c26ccb860164d9f9983a/gasman_api/gasmanAPI
 - **Round 2** audited stanpumpR at `8c1ea1bd3610181226f087c2598ae48f5a17b0aa`.
 
 ### The attachment
 
-The attachment is `stanpumpR-gas-audit-r3-f8044f1.zip`. It contains:
+The attachment is `stanpumpR-gas-audit-r3-c0fa3af.zip`. It contains:
 
 - `stanpumpR/...`: the gas engine and the files around it, with their repository paths.
 - `gasman/...`: GasMan's API source, for the statements stanpumpR makes about GasMan. The restatement itself is not under audit this round.
 - `INDEX.md`: every file, with its line count and permalink, and every function and constant, with its line.
-- `CORE-NUMBERED.txt`: every file you must read, concatenated, each line numbered. It includes `docs/gas-engine-mathematics.tex` and, if it is in the bundle, `docs/gas-engine-physiology.tex`.
+- `CORE-NUMBERED.txt`: every file you must read, concatenated, each line numbered. It includes `docs/gas-engine-mathematics.tex` and `docs/gas-engine-physiology.tex`.
 - `SUPPLEMENT-NUMBERED.txt`: the other stanpumpR files, numbered the same way: `AGENTS.md`, `R/app_server.R`, `R/simulationPlot.R`, `R/viewerRun.R`, `R/constants.R`, the planning documents (`docs/gas-engine-expansion.md`, `docs/gas-engine-expansion-mathematics.md`), the earlier assessments and the larger tests.
 - `CHANGES-SINCE-ROUND-2.diff`: what changed in the bundled files from `8c1ea1b` to the pinned commit. Files added since round 2 (for example `R/gasCarbonDioxide.R` and most of the new tests) are in the bundle whole and not in the diff.
 
@@ -248,7 +249,7 @@ Report any non-finite value, any negative tension, any alveolar total that is no
 
 **F1. The mathematics document.** `docs/gas-engine-mathematics.tex` claims to be the mathematics as built. For every numbered equation, find the code that implements it and say whether they agree, in a table with the equation, the code's file and line, and a verdict. Report every equation with no code, every piece of the engine's physiology with no equation, and every constant whose value in the document differs from `R/`. Check its worked numbers by running the engine.
 
-**F2. The physiology review** (`docs/gas-engine-physiology.tex`, if it is in the bundle). It is a review for readers, from Eger's uptake and distribution through oxygen, carbon dioxide and the circle system. Check every number and every statement of what the engine does against the code, and every statement of physiology against its citation. Is anything in it true of textbook physiology but not of this engine, without saying so?
+**F2. The physiology review** (`docs/gas-engine-physiology.tex`). It is a review for readers, from Eger's uptake and distribution through oxygen, carbon dioxide and the circle system. Check every number and every statement of what the engine does against the code, and every statement of physiology against its citation. Is anything in it true of textbook physiology but not of this engine, without saying so?
 
 **F3. The help pages.** Dr Philip will read these. For every number, equation and claim about the gas engine in:
 
@@ -285,7 +286,7 @@ say whether the code bears it out. Recompute the numbers you can. The help read-
 # Gas engine audit, round 3: <auditor and model version>, <date>
 
 ## Scope and access
-- Commits audited: stanpumpR f8044f1, GasMan d3a2dd3
+- Commits audited: stanpumpR c0fa3af, GasMan d3a2dd3
 - Files read in full / skimmed / not read
 - Could I run R? Python? Reach stanpumpRPapers? Which papers did I open?
 
@@ -306,7 +307,7 @@ items, by ID, one line each.
 - **Severity:** S1/S2/S3, with the patient and scenario
 - **Blocking:** yes/no
 - **New since round 2:** yes (PR #) / no
-- **Location:** `stanpumpR/<path>:<lines>` at f8044f1
+- **Location:** `stanpumpR/<path>:<lines>` at c0fa3af
 - **Quoted:**
   ```r
   <the exact lines>
