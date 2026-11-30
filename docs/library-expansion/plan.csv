@@ -27,7 +27,7 @@ Antivirals,tenofovir,tenofovir,2,in_progress,"tenofovirAlafenamide (Thoueille 20
 Antivirals,emtricitabine,emtricitabine,2,in_progress,"Built 2026-11-29 (draft PR, branch claude/emtricitabine) from Valade 2014 (PMID 24995851, 179 women with HIV, read on the PDF): two compartments, ka 0.616 /h, Vc/F 100 L, Q/F 5.89 L/h, Vp/F 76.1 L, CL/F 22.3 x (CLcr/135)^0.33 L/h above a creatinine clearance of 140 mL/min; below it, on Steven L. Shafer's decision of 2026-11-29, the least-squares line through the Emtriva label's Table 7 (CL/F 2.228 + 0.1453 x CLcr L/h), Valade's term being 1.7-2.1 times the label's measured clearance below 60 mL/min. Chosen over Valade 2015 (122 men, ka fixed, CL/F 14.8 L/h)."
 Antivirals,efavirenz,efavirenz,2,planned,"CYP2B6 is its main covariate, and already a Patient Profile field."
 Antivirals,dolutegravir,dolutegravir,2,in_progress,"Weekly run 2026-11-27: implemented from Zhang 2015 in a draft pull request, https://github.com/StevenLShafer/stanpumpR/pull/997 (still open on 2026-11-28)."
-Antivirals,bictegravir,bictegravir,2,planned,
+Antivirals,bictegravir,bictegravir,2,in_progress,"Ekobena 2025, drawn as a component of the product Biktarvy (with emtricitabine and tenofovir alafenamide)."
 Antivirals,raltegravir,raltegravir,2,planned,
 Antivirals,cabotegravir,cabotegravir,2,planned,"Long-acting IM: flip-flop kinetics on the IM depot."
 Antivirals,rilpivirine,rilpivirine,2,planned,"Long-acting IM with cabotegravir."
