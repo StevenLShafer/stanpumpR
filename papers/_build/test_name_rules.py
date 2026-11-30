@@ -92,11 +92,25 @@ cases = {
     "rules_in_body_no_frontmatter": ("Intro\n---\nnot: frontmatter\n---\n" + BODY, False, False),
 }
 print("truncated-card recovery")
+# bytes, not text: a write interrupted MID-CHARACTER leaves invalid UTF-8, which must neither abort
+# digest_prep.py (a strict decode raised there, before the manifest was written) nor hide the fault
+FRAG = "---\nfile: X.pdf\ndigest_by: Claude (unattended digest_run.py), Wü".encode("utf-8")
+assert FRAG[-2:] == b"\xc3\xbc"   # 'ü' is two bytes; dropping the last leaves a lone lead byte
+raw = {
+    "fragment_cut_mid_character": (FRAG[:-1], True, False),          # ends on b"\xc3", half of 'ü'
+    "complete_with_one_bad_byte": (FULL.encode("utf-8").replace(b"Text.", b"T\xffext.", 1), False, False),
+}
 with tempfile.TemporaryDirectory() as tmp:
-    for name, (text, truncated, protected) in cases.items():
+    items = [(n, t.encode("utf-8"), tr, pr) for n, (t, tr, pr) in cases.items()]
+    items += [(n, b, tr, pr) for n, (b, tr, pr) in raw.items()]
+    for name, data, truncated, protected in items:
         p = os.path.join(tmp, name + ".md")
-        open(p, "w", encoding="utf-8", newline="").write(text)
-        check(card_truncated(p) is truncated, "%s: truncated is %s" % (name, truncated))
+        open(p, "wb").write(data)
+        try:
+            got = card_truncated(p)
+        except Exception as e:  # noqa: BLE001  -- any exception here is the regression
+            sys.exit("FAIL: %s: card_truncated raised %s" % (name, type(e).__name__))
+        check(got is truncated, "%s: truncated is %s" % (name, truncated))
         if truncated:
             # digest_run.py re-writes a non-done card only when card_author() says it is not protected
             check(card_author(p)[1] is protected,

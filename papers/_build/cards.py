@@ -192,7 +192,11 @@ def master_cards():
 def card_author(path):
     """(digest_by, protected): a card is protected from unattended rewriting unless the unattended
     runner wrote it and nobody has revised or reviewed it since."""
-    head = open(path, encoding="utf-8").read(4000).split("\n---", 1)[0]
+    # errors="replace": digest_prep.card_truncated() sends a card cut off mid-character back to the
+    # queue, and digest_run.py asks this function about it; a strict decode raised UnicodeDecodeError
+    # and stopped the runner building its queue (PR 1094).  The digest_by line survives the
+    # replacement, so the card is still judged by who wrote it.
+    head = open(path, encoding="utf-8", errors="replace").read(4000).split("\n---", 1)[0]
     by = next((l.split(":", 1)[1].strip() for l in head.splitlines() if l.startswith("digest_by:")), "")
     touched = any(l.startswith(("revised:", "reviewed:")) for l in head.splitlines())
     return by, ("unattended" not in by) or touched

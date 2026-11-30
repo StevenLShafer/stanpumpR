@@ -153,8 +153,12 @@ def card_truncated(path):
     It needs no PyYAML, unlike the format check below.  digest_run.py still rewrites only a card the
     unattended runner wrote (cards.card_author()), so a truncated hand-written card is listed for a
     person, never overwritten."""
+    # errors="replace": a write interrupted MID-CHARACTER -- exactly the fault this test exists for --
+    # leaves invalid UTF-8, and a strict decode would raise here, inside the per-PDF loop, aborting
+    # the script before the manifest and STATUS.md are written (CodeRabbit, PR 1094).  Replaced, the
+    # broken tail still leaves no closing --- and no headings, so the fragment is judged truncated.
     try:
-        text = open(path, encoding="utf-8").read().replace("\r\n", "\n")
+        text = open(path, encoding="utf-8", errors="replace").read().replace("\r\n", "\n")
     except OSError:
         return False
     # re.match anchors at the START of the file: a "---" pair somewhere in the body is not frontmatter.
