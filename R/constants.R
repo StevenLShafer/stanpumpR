@@ -691,9 +691,9 @@ scheduledUnits <- c(
   paste(quinidineSulfateUnits, c("tid", "qid", "q4h")),
   # Mycophenolate mofetil twice or three times a day (R/drugs_mycophenolate.R)
   paste(mycophenolateMofetilUnits, c("bid", "tid")),
-  # Coartem twice a day, the label's regimen after the first day
-  # (R/combination-products.R)
-  paste(coartemUnits, "bid")
+  # Coartem twice a day, the label's regimen after the first day, and
+  # Biktarvy once a day (R/combination-products.R)
+  paste(coartemUnits, c("bid", "qd"))
 )
 
 # Units for the inhaled gases (Class "gas" in drugDefaults_global.csv): carrier

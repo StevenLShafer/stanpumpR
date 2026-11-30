@@ -69,6 +69,16 @@ COMBINATION_PRODUCTS <- list(
     # artemether and 120 mg of lumefantrine."
     components = c(artemether = 20, lumefantrine = 120)
   ),
+  Biktarvy = list(
+    unit = "tablet",
+    # Biktarvy label (NDA 210251, DailyMed 2026-09-14), section 3: "50 mg of
+    # bictegravir (BIC) (equivalent to 52.5 mg of bictegravir sodium), 200 mg
+    # of emtricitabine (FTC), and 25 mg of tenofovir alafenamide (TAF)".  All
+    # three are drawn, with the tenofovir TAF forms (2026-11-30).  The
+    # children's 30/120/15 mg tablet is 0.6 of this one, component for
+    # component.
+    components = c(bictegravir = 50, emtricitabine = 200, tenofovirAlafenamide = 25)
+  ),
   Zerbaxa = list(
     # Zerbaxa label (NDA 206829, DailyMed 2026-05-28), section 2: "ZERBAXA
     # 1.5 gram (g) (ceftolozane 1 g and tazobactam 0.5 g)"; the pediatric
