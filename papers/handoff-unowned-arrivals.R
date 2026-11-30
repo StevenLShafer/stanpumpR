@@ -64,10 +64,20 @@
 #
 # Message the Paper management session before you start:
 #
-#   SendMessage(to = "Paper management [4778e7]",
-#               message = "<your session name> is up. Taking the unowned
-#                          arrivals, <n> of them today. Starting with
-#                          PMID 41152149 (lumefantrine).")
+# This script PRINTS that message at the end, filled in from the list it just
+# computed.  Send what it prints.  It used to be written out here naming
+# lumefantrine, which the script drops from the list the moment that row is
+# finished -- the greeting would then have announced a row that was not in the
+# list below it (CodeRabbit, PR #1065; the suggested order had the same fault
+# and was fixed on #1045, and this was the last hard-coded row left).
+#
+# Ask it two things in that first message, and wait for the answer to the
+# second before you start:
+#
+#   * whether the three areas this script excludes are still owned, and whether
+#     a fourth has appeared.  The exclusions are names written down on
+#     2026-11-28 and nothing can refresh them;
+#   * whether anything has been filed since the list was computed.
 #
 # That session owns the paper archive -- every PDF, the _build pipeline and the
 # FDA monographs -- and it is the ONLY session that may touch them, because
@@ -276,5 +286,31 @@ if (length(absent)) {
 }
 if (!nrow(work))
   cat("\nNothing outstanding. Tell Paper management [4778e7] the list is clear.\n")
+
+# The greeting, filled in from the list above rather than written into the
+# prose, where it would name a row that may since have been finished
+# (CodeRabbit, PR #1065).
+cat("\nSend this first:\n\n")
+if (nrow(work)) {
+  first <- work[1, ]
+  for (sug in suggestions) {
+    hit <- sug$pmids[sug$pmids %in% work$pmid]
+    if (length(hit)) {
+      first <- work[work$pmid == hit[1], ][1, ]
+      break
+    }
+  }
+  cat(sprintf(paste0('  SendMessage(to = "Paper management [4778e7]",\n',
+                     '              message = "<your session name> is up. Taking the unowned\n',
+                     '                         arrivals, %d rows over %d papers today. Starting\n',
+                     '                         with PMID %s (%s).\n',
+                     '                         Are the three excluded areas still owned,\n',
+                     '                         and has anything been filed since?")\n'),
+              nrow(work), length(unique(work$pmid)), first$pmid, first$drug))
+} else {
+  cat(paste0('  SendMessage(to = "Paper management [4778e7]",\n',
+             '              message = "<your session name> is up. The unowned arrivals list is\n',
+             '                         empty. Is there anything else waiting?")\n'))
+}
 
 cat("\nAsk Paper management [4778e7] anything about the archive. Do not write to it.\n\n")
