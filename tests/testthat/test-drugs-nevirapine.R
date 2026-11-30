@@ -59,13 +59,20 @@ test_that("weight: held to 47-132 kg, allometric below 47", {
 })
 
 test_that("switch on: the weight term at the pharmacokinetic weight, V anchored at the cohort", {
-  size <- pkSizeFactors(90, 180, 50, "female",
-                        cohort = cohortSizeFactors(groups = list(
-                          list(weight = 72.5, age = 42, men = 161, women = 0, height = 176.9),
-                          list(weight = 72.5, age = 42, men = 0, women = 114, height = 163.9))))
+  # Al-Sallami's fat-free mass, written out here; the clearance's own weight
+  # term is evaluated at the pharmacokinetic weight, pinned elsewhere
+  ffm <- function(w, h, a, male) {
+    bmi <- w / (h / 100)^2
+    if (male) (0.88 + 0.12 / (1 + (a / 13.4)^(-12.7))) * 9270 * w / (6680 + 216 * bmi)
+    else (1.11 - 0.11 / (1 + (a / 7.1)^(-1.1))) * 9270 * w / (8780 + 244 * bmi)
+  }
+  ref <- ffm(70, 170, 35, TRUE)
+  cohort <- exp((161 * log(ffm(72.5, 176.9, 42, TRUE) / ref) +
+                   114 * log(ffm(72.5, 163.9, 42, FALSE) / ref)) / 275)
   set <- nevirapine(90, 180, 50, "female")$PK$default
-  expect_equal(set$cl1 * 60 * fold, 3.51 + 0.018 * (size$pkWeight - 72.5), tolerance = 1e-12)
-  expect_equal(set$v1, 150 * size$volume, tolerance = 1e-12)
+  expect_equal(set$v1, 150 * ffm(90, 180, 50, FALSE) / ref / cohort, tolerance = 1e-10)
+  pkW <- pkSizeFactors(90, 180, 50, "female")$pkWeight
+  expect_equal(set$cl1 * 60 * fold, 3.51 + 0.018 * (pkW - 72.5), tolerance = 1e-12)
 })
 
 test_that("one 200 mg dose against the label: the volume makes the peak low", {

@@ -1275,6 +1275,22 @@ helpIvDrugPageHTML <- function(drug, row, drugDefaults) {
       "simulated by numerical integration of the whole dose table at once. The clearance in the ",
       "table above is that of the unbound drug, not of the total concentration plotted. See the ",
       "model description below.</p>")
+  } else if (!is.null(modelOut$michaelisMenten) &&
+             isTRUE(modelOut$michaelisMenten$vmax == 0) &&
+             !is.null(modelOut$michaelisMenten$autoinduction)) {
+    # Autoinduction without saturable elimination (ifosfamide,
+    # cyclophosphamide in children, nevirapine): the clearance RISES with
+    # exposure, the reverse of what the saturable section says
+    michaelisHTML <- paste0(
+      helpH2("Autoinduction"),
+      "<p>This drug induces the enzyme that clears it. Its clearance is multiplied by the amount ",
+      "of that enzyme relative to its amount before the first dose, which rises while the drug ",
+      "is present and falls back after the last dose, each at the enzyme's own turnover rate. ",
+      "Clearance therefore <strong>rises</strong> over a course of doses, and later doses are ",
+      "cleared faster than the first. Because the clearance depends on the dose history, the drug ",
+      "is simulated by numerical integration of the whole dose table at once rather than by ",
+      "adding exponentials. The clearance in the table above is the <strong>uninduced</strong> ",
+      "one, before the first dose. See the model description below.</p>")
   } else if (!is.null(modelOut$michaelisMenten)) {
     mm <- modelOut$michaelisMenten
     # Vmax is an amount per minute, in the mass that the concentration unit
