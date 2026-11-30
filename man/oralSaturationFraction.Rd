@@ -59,6 +59,13 @@ Fmin + (Fmax - Fmin) exp(-ln 2 D / D50), falling from Fmax at a small
 dose towards Fmin, halfway at D50.  Rivaroxaban (Willmann 2018, relative
 to a 10 mg dose, at which it is 0.998).  It may exceed 1: relative, not
 absolute, bioavailability.
+\item \code{form = "step"}, \code{list(form, breaks, fractions)}: the fraction is constant
+within bands of dose size, \code{fractions[1]} below \code{breaks[1]} and one more
+per break, each band including its lower break, except that the last band
+starts ABOVE the last break.  With two breaks that is the "<30 mg",
+"30-120 mg" and ">120 mg" of doravirine's relative bioavailability
+(Vaddady 2020, Supplemental Table 1).  It may exceed 1: relative, not
+absolute, bioavailability.
 }
 
 Each dose is scaled once, by its own size, and is then an independent input

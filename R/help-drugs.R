@@ -1123,7 +1123,18 @@ helpIvDrugPageHTML <- function(drug, row, drugDefaults) {
             " &times; (D &minus; ", helpFormatNumber(sat$Dref), ") with D the dose in mg, ",
             "held at its value for ", helpFormatNumber(sat$Dmin), " and ",
             helpFormatNumber(sat$Dmax), " mg outside that range, which is the range the source ",
-            "studied. It is relative to the source's reference dose and can exceed 1 below it. ")
+            "studied. It is relative to the source's reference dose and can exceed 1 below it. "),
+          step = {
+            b <- helpFormatNumber(sat$breaks); fr <- helpFormatNumber(sat$fractions)
+            n <- length(b)
+            bands <- c(paste0(fr[1], " below ", b[1], " mg"),
+                       if (n > 1) paste0(fr[2:n], " from ", b[1:(n - 1)], " to ", b[2:n], " mg"),
+                       paste0(fr[n + 1], " above ", b[n], " mg"))
+            paste0(
+              "<p>", s$route, " bioavailability <strong>steps with the size of the dose</strong>, ",
+              "relative to the bioavailability above: ", paste(bands, collapse = "; "), ". ",
+              "It is relative bioavailability on the apparent scale, and can exceed 1. ")
+          }
         )
         absorptionHTML <- paste0(
           absorptionHTML,

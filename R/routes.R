@@ -205,6 +205,13 @@ groupUnitsByRoute <- function(units) {
 #'   dose towards Fmin, halfway at D50.  Rivaroxaban (Willmann 2018, relative
 #'   to a 10 mg dose, at which it is 0.998).  It may exceed 1: relative, not
 #'   absolute, bioavailability.
+#' * `form = "step"`, `list(form, breaks, fractions)`: the fraction is constant
+#'   within bands of dose size, `fractions[1]` below `breaks[1]` and one more
+#'   per break, each band including its lower break, except that the last band
+#'   starts ABOVE the last break.  With two breaks that is the "<30 mg",
+#'   "30-120 mg" and ">120 mg" of doravirine's relative bioavailability
+#'   (Vaddady 2020, Supplemental Table 1).  It may exceed 1: relative, not
+#'   absolute, bioavailability.
 #'
 #' Each dose is scaled once, by its own size, and is then an independent input
 #' to the linear engines, so superposition still holds.  What this cannot
@@ -241,8 +248,20 @@ oralSaturationFraction <- function(doseMg, saturation)
     # source studied (lumefantrine, Ding 2026: "not suitable for
     # extrapolation beyond the dose range studied here").
     linear    = 1 + saturation$slope *
-      (pmin(pmax(doseMg, saturation$Dmin), saturation$Dmax) - saturation$Dref)
+      (pmin(pmax(doseMg, saturation$Dmin), saturation$Dmax) - saturation$Dref),
+    step      = oralSaturationStep(doseMg, saturation$breaks, saturation$fractions)
   )
+}
+
+#' The fraction of the `step` form: the band each dose falls in
+#' @keywords internal
+oralSaturationStep <- function(doseMg, breaks, fractions)
+{
+  n <- length(breaks)
+  band <- findInterval(doseMg, breaks) + 1L
+  # the last band starts above the last break, not at it
+  band[band == n + 1L & doseMg == breaks[n]] <- n
+  fractions[band]
 }
 
 #' The form of an `oralSaturation` block: "saturable" unless it says otherwise
@@ -258,9 +277,11 @@ ORAL_SATURATION_POWER     <- "power"
 ORAL_SATURATION_REDUCTION <- "reduction"
 ORAL_SATURATION_EXPONENTIAL <- "exponential"
 ORAL_SATURATION_LINEAR <- "linear"
+ORAL_SATURATION_STEP <- "step"
 ORAL_SATURATION_FORMS <- c(ORAL_SATURATION_SATURABLE, ORAL_SATURATION_RISING,
                            ORAL_SATURATION_POWER, ORAL_SATURATION_REDUCTION,
-                           ORAL_SATURATION_EXPONENTIAL, ORAL_SATURATION_LINEAR)
+                           ORAL_SATURATION_EXPONENTIAL, ORAL_SATURATION_LINEAR,
+                           ORAL_SATURATION_STEP)
 
 #' Check a drug model's dose-dependent absorption block
 #'
@@ -322,6 +343,14 @@ validateOralSaturation <- function(saturation, drug, block = "oralSaturation")
       stop("Invalid ", block, " for ", drug, ": the linear form needs a ",
            "slope per mg, a positive reference dose Dref and doses ",
            "0 <= Dmin < Dmax in mg over which the fraction stays positive.")
+  } else if (form == ORAL_SATURATION_STEP) {
+    b <- saturation$breaks; f <- saturation$fractions
+    ok <- is.numeric(b) && length(b) >= 1 && all(is.finite(b)) && all(b > 0) &&
+      !is.unsorted(b, strictly = TRUE) &&
+      is.numeric(f) && length(f) == length(b) + 1 && all(is.finite(f)) && all(f > 0)
+    if (!ok)
+      stop("Invalid ", block, " for ", drug, ": the step form needs increasing ",
+           "positive breaks in mg and one positive fraction more than breaks.")
   } else {
     ok <- is_valid_number(saturation$Fmin, 0, Inf) &&
       is_valid_number(saturation$Fmax, 0, Inf) &&
