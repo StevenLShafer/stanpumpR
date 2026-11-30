@@ -85,14 +85,3 @@ The model was fitted to monitoring samples, around doses whose times were record
 ### What is not plotted
 
 No band is drawn. A trough of 3 mcg/mL is the proposed minimum effective concentration (Schipani 2011), and 3 to 8 mcg/mL the trough range of a 2006 monitoring guideline (La Porte 2006, as quoted by Bienczak 2017). That guideline has not been read here, and its authors' range has not been validated in children.
-
-### Pregnancy
-
-Exposure may be lower late in pregnancy, but by how much is not settled:
-
-- **Capparelli 2008:** in 26 women, the third-trimester AUC was 0.90 of postpartum, a difference that was not significant.
-- **Lamorde 2010:** in 15 Ugandan women, exposure was about 20% lower.
-- **Olagunju 2016:** in Nigerian women, clearance was higher only in carriers of a CYP2B6 variant allele, by 41 to 52%.
-- **The label:** troughs range from no different to about 29% lower.
-
-Nothing is changed when **Pregnant** is ticked.
