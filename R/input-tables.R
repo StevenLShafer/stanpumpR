@@ -213,15 +213,24 @@ ensureGasAir <- function(DT) {
 
   drug <- as.character(DT$Drug)
   dose <- suppressWarnings(as.numeric(as.character(DT$Dose)))
-  vent <- which(drug == "ventilation" & !is.na(dose) & dose > 0)
+  # Only the rows the simulation will keep (cleanDoseTable()): a row with no
+  # units or time is dropped there, and must not stop a gas here
+  filled <- function(x) !is.na(x) & x != ""
+  complete <- !is.na(dose) & filled(drug) & filled(as.character(DT$Time)) &
+    filled(as.character(DT$Units))
+  vent <- which(drug == "ventilation" & complete & dose > 0)
   if (length(vent) == 0) return(DT)
+  # The EARLIEST ventilation, whatever the order of the rows (the first of
+  # two at one time); in table order where the times cannot be compared
+  when <- gasTimeValue(as.character(DT$Time[vent]))
+  if (!anyNA(when$value) && length(unique(when$clock)) == 1)
+    vent <- vent[order(when$value, seq_along(vent))]
   start <- as.character(DT$Time[vent[1]])
-  if (is.na(start) || start == "") start <- "0"
   # Each fresh gas's setting in force when the ventilation starts: its last
   # row at or before that time, as the engine reads the table, so oxygen
   # turned off before the ventilation starts is not a flow (Devin on PR 1088)
   inForce <- vapply(GAS_FLOW_GASES, function(g)
-    gasSettingAtStart(as.character(DT$Time), dose, drug == g, start), numeric(1))
+    gasSettingAtStart(as.character(DT$Time), dose, drug == g & complete, start), numeric(1))
   if (any(!is.na(inForce) & inForce > 0)) return(DT)
   # a flowmeter's 0.1 L/min (roundGasFlows()), and never 0
   rate <- as.character(max(round(dose[vent[1]], 1), 0.1))
@@ -260,12 +269,19 @@ ensureGasAir <- function(DT) {
 gasSettingAtStart <- function(time, dose, rows, start) {
   at <- which(rows & !is.na(dose) & gasFlowsAtStart(time, start))
   if (length(at) == 0) return(NA_real_)
-  t <- suppressWarnings(as.numeric(time[at]))
-  clock <- is.na(t) & grepl("^\\s*\\d{1,2}:\\d{2}\\s*$", time[at])
-  t[clock] <- vapply(strsplit(trimws(time[at][clock]), ":"),
-                     function(p) as.numeric(p[1]) * 60 + as.numeric(p[2]), numeric(1))
+  t <- gasTimeValue(time[at])$value
   t[is.na(t)] <- Inf   # a time read only as the ventilation's own: at the start
   dose[at[max(which(t == max(t)))]]
+}
+
+# A dose table time as a number for ordering: a number as it is, a clock time
+# (HH:MM) as its minutes of the day, NA for anything else.  `clock` says which.
+gasTimeValue <- function(time) {
+  value <- suppressWarnings(as.numeric(time))
+  clock <- is.na(value) & grepl("^\\s*\\d{1,2}:\\d{2}\\s*$", time)
+  value[clock] <- vapply(strsplit(trimws(time[clock]), ":"),
+                         function(p) as.numeric(p[1]) * 60 + as.numeric(p[2]), numeric(1))
+  list(value = value, clock = clock)
 }
 
 # Which rows' times are at or before the time the ventilation starts.  The
@@ -277,16 +293,9 @@ gasSettingAtStart <- function(time, dose, rows, start) {
 gasFlowsAtStart <- function(time, start) {
   time[is.na(time) | time == ""] <- "0"
   same <- trimws(time) == trimws(start)
-  value <- function(x) {
-    v <- suppressWarnings(as.numeric(x))
-    clock <- is.na(v) & grepl("^\\s*\\d{1,2}:\\d{2}\\s*$", x)
-    hm <- strsplit(trimws(x[clock]), ":")
-    v[clock] <- vapply(hm, function(p) as.numeric(p[1]) * 60 + as.numeric(p[2]), numeric(1))
-    list(v = v, clock = clock)
-  }
-  t <- value(time); s <- value(start)
-  if (is.na(s$v)) return(same)
-  same | (!is.na(t$v) & t$clock == s$clock & t$v <= s$v)
+  t <- gasTimeValue(time); s <- gasTimeValue(start)
+  if (is.na(s$value)) return(same)
+  same | (!is.na(t$value) & t$clock == s$clock & t$value <= s$value)
 }
 
 # Every rule the dose table must satisfy once a gas is in it, in the order they

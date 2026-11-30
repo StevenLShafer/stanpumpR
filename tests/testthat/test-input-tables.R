@@ -653,6 +653,14 @@ test_that("ensureGasAir: air from the moment the ventilation starts", {
   clockStopped <- ensureGasAir(mk(c("oxygen", "oxygen", "ventilation"), c("08:10", "08:20", "08:30"),
                                   c("2", "0", "4.5")))
   expect_true("air" %in% clockStopped$Drug)
+  # the earliest ventilation, whatever the order of the rows (CodeRabbit)
+  unsorted <- ensureGasAir(mk(c("ventilation", "ventilation"), c("10", "0"), c("6", "4.5")))
+  expect_equal(unsorted$Time[unsorted$Drug == "air"], "0")
+  expect_equal(unsorted$Dose[unsorted$Drug == "air"], "4.5")
+  # a row the simulation drops (no units) does not stop a gas
+  noUnits <- mk(c("oxygen", "oxygen", "ventilation"), c("0", "5", "10"), c("2", "0", "4.5"))
+  noUnits$Units[2] <- ""
+  expect_identical(ensureGasAir(noUnits), noUnits)
   # a blank air row for later is left for later; air is added at the start
   laterBlank <- ensureGasAir(mk(c("air", "ventilation"), c("10", "0"), c("", "4.5")))
   airRows <- laterBlank[laterBlank$Drug == "air", ]
