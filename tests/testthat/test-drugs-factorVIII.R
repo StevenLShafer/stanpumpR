@@ -18,12 +18,17 @@ test_that("Table 2's equations, switch off", {
 })
 
 test_that("the pharmacokinetic weight with the switch on; Q and V2 by fat-free mass", {
-  size <- pkSizeFactors(110, 170, 40, "male", TRUE)
+  # Q and V2 anchored at Allard's cohort (NCD-RisC height, R/drugs_factorVIII.R)
+  size <- pkSizeFactors(110, 170, 40, "male", TRUE,
+                        cohort = do.call(cohortSizeFactors, FACTOR_VIII_COHORT))
   pk <- factorVIII(110, 170, 40, "male", TRUE)$PK$default
   ref <- allard(size$pkWeight, 40)
   expect_equal(c(pk$cl1, pk$v1), c(ref$cl, ref$v1))
   expect_equal(pk$cl2, 0.135 / 60 * size$clearance)
   expect_equal(pk$v2, 0.339 * size$volume)
+  # the cohort's typical patient takes the published Q and V2
+  typ <- factorVIII(64, 178.8, 30, "male", TRUE)$PK$default
+  expect_equal(c(typ$cl2, typ$v2), c(0.135 / 60, 0.339))
 })
 
 test_that("the checks in the header, at the source's medians", {

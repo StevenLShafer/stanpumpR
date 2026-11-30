@@ -16,7 +16,7 @@ The shaded band is the label's target for major surgery, 80 to 120 IU/dL before 
 
 ### Covariates
 
-- **Weight**, on clearance and the central volume, as fitted; with the fat-free-mass switch on, the weight in these terms is the pharmacokinetic weight. The intercompartmental clearance and peripheral volume have no weight term in the source and are scaled by fat-free mass.
+- **Weight**, on clearance and the central volume, as fitted; with the fat-free-mass switch on, the weight in these terms is the pharmacokinetic weight. The intercompartmental clearance and peripheral volume have no weight term in the source and are scaled by fat-free mass from the source's typical patient (a man of 64 kg and 30 years, at 178.8 cm, the mean French adult height for men born in 1986 (NCD Risk Factor Collaboration, *eLife* 2016) less the small loss with age), so such a patient receives the published values.
 - **Age**, on clearance: children clear factor VIII faster per kilogram, as the label also reports. The term is held at 3 years, the youngest patient studied.
 - **Pregnancy**: no pharmacokinetics of a factor VIII concentrate in pregnancy have been reported, and nothing is applied. The patient's own activity rises in late pregnancy, which the baseline field carries.
 

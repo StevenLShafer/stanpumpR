@@ -72,13 +72,13 @@
 # BODY SIZE: the published values are absolute and carry no size covariate,
 # so they belong to the source's cohort (Steven L. Shafer, 2026-11-18;
 # docs/weight-adjustment.md, Anchoring at the source's cohort): 79 kg, 56
-# years, 9 men and 1 woman.  No height or BMI is printed.  Each sex's is
-# taken from the German heights already recorded for droperidol (NCD-RisC,
-# eLife 2016, born 1942, less the loss with age): 174.3 cm for men, 162.2 for
-# women.  Tanswell's patients were born about 1934, and NCD-RisC's 1934
-# German heights could not be reached here (papers/pending-work.csv); a
-# cohort 2 cm shorter moves the factors by 1.2% (volume) and 0.9%
-# (clearance).  With the switch off the published values are used as printed
+# years, 9 men and 1 woman, about 1990, so born about 1934.  No height or
+# BMI is printed: each sex's is NCD-RisC's mean height at 18 for Germany,
+# birth year 1934 (NCD Risk Factor Collaboration, eLife 2016;5:e13410, the
+# country-by-birth-year file read 2026-11-29: men 173.32 cm, women 161.89
+# cm), less the 0.2 cm (men) and 0.3 cm (women) per decade after 18 that the
+# same paper reports, as R/drugs_droperidol.R does: 172.6 cm and 160.8 cm.
+# With the switch off the published values are used as printed
 # (legacy factors 1).
 #
 # PREGNANCY: no pharmacokinetic study (inst/extdata/pregnancyRegistry.csv);
@@ -102,8 +102,8 @@ ALTEPLASE_V1  <- 3.4     # L
 ALTEPLASE_VSS <- 8.4     # L
 ALTEPLASE_HALF_LIFE <- 72  # min, terminal
 ALTEPLASE_COHORT <- list(groups = list(
-  list(weight = 79, height = 174.3, age = 56, men = 9, women = 0),
-  list(weight = 79, height = 162.2, age = 56, men = 0, women = 1)))
+  list(weight = 79, height = 172.6, age = 56, men = 9, women = 0),
+  list(weight = 79, height = 160.8, age = 56, men = 0, women = 1)))
 
 #' Alteplase pharmacokinetics (intravenous)
 #'

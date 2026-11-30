@@ -385,6 +385,7 @@ basiliximab,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr",#00838F,0,0,0,0,0.2,IV,Other
 basiliximabAdults,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr",#00838F,0,0,0,0,0.2,IV,
 basiliximabChildren,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr",#00838F,0,0,0,0,0.2,IV,
 basiliximabAdolescents,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr",#00838F,0,0,0,0,0.2,IV,
+vilobelimab,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr",#5E35B1,0,0,0,0,0,IV,Other
 mirabegron,ng,,,mg PO,"mg PO,mg PO qd",#8E44AD,0,0,0,0,0,IV,Other
 modafinil,mcg,,,mg PO,"mg PO,mg PO qd",#00838F,1,1.7,1.35,0,0,IV,Stimulants
 anakinra,ng,mg,mg/hr,mg SC qd,"mg SC,mg/kg SC,mg SC qd,mg/kg SC qd,mg SC bid,mg/kg SC bid,mg,mg/kg,mg/hr,mg/kg/hr",#00838F,0,0,0,0,0,IV,Other

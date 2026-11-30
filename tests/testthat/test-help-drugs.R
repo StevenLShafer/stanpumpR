@@ -157,6 +157,8 @@ plasmaOnly <- c(
     "tocilizumab",
     # basiliximab and its three age-group candidates (Simulect label, 2026-11-30)
     "basiliximab", "basiliximabAdults", "basiliximabChildren", "basiliximabAdolescents",
+    # vilobelimab (FDA EUA review, 2026-11-30): plasma only, saturable
+    "vilobelimab",
     # mirabegron (FDA review of NDA 202611, 2026-11-19): plasma only
     "mirabegron",
     # anakinra (Urien 2013, 2026-11-25): plasma only
