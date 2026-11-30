@@ -42,6 +42,9 @@ def words(s):
 
 
 SUFFIX = r"[A-Z]{1,4}|\d+(?:st|nd|rd|th)|Jr|Sr"  # initials, and generational suffixes ("Butterworth JF 4th")
+# eLife element DOIs: the article's DOI plus a numeric suffix, one stamped on each element of the
+# article.  Matched on the registrant too, so no other publisher's DOI can be shortened by accident.
+ELIFE_ELEMENT = re.compile(r"^(10\.7554/elife\.\d+)\.\d+$", re.I)
 
 
 def surname(name):
@@ -218,6 +221,12 @@ def identify(path):
     # as the 13-page paper; 2026-10-19: a 4-page supplement "40262_..._MOESM1_ESM.pdf" as the 12-page Li 2024).  Such
     # a file is left for a look: one named like a supplement, or one with under half the article's published pages.
     # A print-to-PDF's page count means nothing, and a file already named PMID_ is taken as named.
+    # The page test needs the reference to PRINT a page range, and a journal that numbers articles
+    # instead does not: eLife 2016;5:e13410 gives npages 0, so for an eLife paper only the name test
+    # applies.  That is where this guard is thinnest, and it is thinnest for the publisher whose
+    # element DOIs own_doi_readings() reads (CodeRabbit, PR #1063, 2026-11-29: a related document
+    # repeating the title would pass).  Recorded rather than closed: refusing such a file would have
+    # held back the article this was built to file, and no case of the kind has been seen.
     if r and not why.startswith("named"):
         if re.search(r"MOESM|_ESM\b|_ESM\.|suppl", os.path.basename(path), re.I):
             return None, None, "named like supplementary material for %s (%s): save it as %s by hand" % (
@@ -300,6 +309,39 @@ def requested_ref_by_doi(doi):
     pmid = _requested.get("by_doi", {}).get((doi or "").lower())
     return requested_ref(pmid) if pmid else None
 
+
+
+def own_doi_readings(doi):
+    """A page-1 DOI, and the article DOI it is an element of where the publisher stamps one.
+
+    eLife gives every element of an article the article's DOI plus a numeric suffix and prints one
+    beside the title block: page 1 of the NCD-RisC 2016 height paper begins "10.7554/eLife.13410.001"
+    and the article's own "10.7554/eLife.13410" appears lower down, in the citation line.  Reading the
+    first DOI alone found nothing, so the paper could not be filed (2026-11-29).
+
+    ONE publisher's format, matched exactly, and nothing else.  Stripping a trailing run of digits from
+    any DOI was the first attempt, and it does not hold: a shorter STRING is a prefix of the one
+    printed, which does not make it a registered DOI for the same work, and if some other paper holds
+    it the PDF is filed as that paper and its digest describes the wrong work.  10.1234/study2.7
+    shortens to 10.1234/study2, which may be somebody else's (CodeRabbit and Devin, PR #1063, both on
+    the same point).  Misfiling is worse than not filing, as the branches below say: an unfiled paper
+    is reported, a misfiled one is silently wrong.  So a publisher that does this is added here, with
+    its format, when a paper of theirs turns up unfiled -- and in the meantime the paper is REPORTED,
+    which is the failure this trades for.
+    """
+    m = ELIFE_ELEMENT.match(doi)
+    return [doi, m.group(1)] if m else [doi]
+
+
+def doi_confirmed(printed, by_title, by_author):
+    """Is a page-1 DOI reading confirmed?  The title always; the author only for the DOI AS PRINTED.
+
+    A reading own_doi_readings() shortened is weaker evidence than the string on the page, so it has to
+    carry the title.  Keeping that in one place is deliberate: it was two conditions, and a test could
+    only assert their text, which would pass if somebody added an author-only alternative beside them
+    (CodeRabbit, PR #1063).  Now the rule is a function, and the test exercises every combination.
+    """
+    return bool(by_title) or bool(printed and by_author)
 
 
 def doi_named_ref(name, path):
@@ -528,10 +570,15 @@ def identify_any(path):
 
     # 1. the article's own DOI (the first DOI printed on page 1), confirmed by its title or first author
     dois = [x.lower().rstrip(".,;)") for x in re.findall(r"10\.\d{4,9}/[^\s\"<>]+", page1)]
-    if dois and dois[0] in by_doi:
-        r = by_doi[dois[0]]
-        if on_top(r) or has_author(r):
-            return r, "own DOI %s" % dois[0], None
+    own = own_doi_readings(dois[0]) if dois else []
+    hit = next((d for d in own if d in by_doi), None)
+    if hit:
+        r = by_doi[hit]
+        # doi_confirmed(): the title always, the author only for the DOI as printed.  Since 2026-11-29
+        # the only shortened reading is an eLife element's own article, so this is belt and braces --
+        # kept because the next publisher added to ELIFE_ELEMENT will not be checked by hand.
+        if doi_confirmed(hit == dois[0], on_top(r), has_author(r)):
+            return r, "own DOI %s" % hit, None
     # The same for a paper the DOWNLOAD QUEUE asks for but no citation produced: `by_doi` is
     # built from works.json, the works the SOURCE cites, so a wanted paper is not in it and a
     # publisher-named download of one (Wiley's "Br J Clin Pharmacol - 2017 - Moffett - ...")
@@ -543,7 +590,7 @@ def identify_any(path):
     # PR #784).  Misfiling is worse than not filing: an unfiled paper is reported, a misfiled
     # one is silently wrong, and the digest written from it would describe the wrong work.
     if dois:
-        r = requested_ref_by_doi(dois[0])
+        r, via = next(((x, d) for d, x in ((d, requested_ref_by_doi(d)) for d in own) if x), (None, None))
         # Stricter than the branch above, deliberately.  has_author() searches `flat`, which
         # is pages 1 AND 2 (pdf_text's default last=2), so a commentary that prints the
         # queued article's DOI on page 1 and names its author in a reference on page 2 would
@@ -551,8 +598,10 @@ def identify_any(path):
         # page 2 is enough to be wrong).  A queue row is a bare PubMed record, with none of
         # the resolution a works.json entry has been through, so the evidence must be on
         # page 1: the title where an article prints its title, or the author in that region.
-        if r and (on_top(r) or (r["surname"] and r["surname"] in top)):
-            return r, "own DOI %s (wanted by the download queue)" % dois[0], None
+        # ... and, as above, only the DOI as printed may be confirmed by an author: a truncated
+        # reading needs the title.
+        if r and doi_confirmed(via == dois[0], on_top(r), r["surname"] and r["surname"] in top):
+            return r, "own DOI %s (wanted by the download queue)" % r["doi"], None
     # 2. the reference's title at the top of page 1 (punctuation and line breaks ignored), with its first author
     hits = [r for r in refs if on_top(r)]
     for r in hits:
@@ -671,7 +720,8 @@ import hashlib
 # 2026-10-27 "9": positive verdicts expire with the list too (see below).
 # 2026-11-09 "10": a title read from a file name must agree to the end of the shorter, not just its first 40 letters.
 # 2026-11-10 "11": an unidentified recent download is reported (unidentified_note), not passed over in silence.
-RULES = "11"
+# 2026-11-29 "12": a page-1 element DOI is read back to its article's (own_doi_readings).
+RULES = "12"
 # The download queue is part of the signature, not only the cited works.  A cached "not a
 # reference" verdict is replayed without calling identify() at all, so queueing a paper did
 # nothing for a PDF already in Downloads: it stayed unfiled until its size or mtime changed.

@@ -17,7 +17,7 @@ The paper's own finding: with the same assays, alteplase clearance was 380 mL/mi
 
 ### Covariates
 
-- **Body size**: the published values are absolute and carry no size term, so they are taken to belong to the study's typical patient (79 kg, 56 years, 9 men and 1 woman). With the fat-free-mass switch on, every volume and clearance is scaled by fat-free mass relative to that patient. With it off, the published values are used as printed. The paper gives no heights; German heights for men and women born in 1942, already recorded for another model, stand in for the cohort's.
+- **Body size**: the published values are absolute and carry no size term, so they are taken to belong to the study's typical patient (79 kg, 56 years, 9 men and 1 woman). With the fat-free-mass switch on, every volume and clearance is scaled by fat-free mass relative to that patient. With it off, the published values are used as printed. The paper gives no heights, so each sex's is the mean German adult height for people born in 1934 (NCD Risk Factor Collaboration, *eLife* 2016), less the small loss of height with age: 172.6 cm for men and 160.8 cm for women.
 - **Pregnancy**: no alteplase concentrations have been measured in pregnancy, and nothing is applied. Alteplase is cleared mainly by the liver.
 - No renal or hepatic term: none was estimated.
 

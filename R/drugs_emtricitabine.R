@@ -94,12 +94,11 @@
 # Gault, so it takes no size factor (never anchored: AGENTS.md, *Body size*).
 # Vc, Q and Vp have no size term, so they take the fat-free-mass factors
 # anchored at Valade's cohort, 179 women of median weight 69 kg and age 35 y.
-# No height is printed.  The rule is NCD-RisC's mean height at 18 for the
-# country and birth cohort (France, about 1979), which this session could not
-# reach (the network refused ncdrisc.org); 161.6 cm, the latest French women's
-# value in the library (NCD-RisC, birth cohort 1958; R/drugs_tacrolimus.R),
-# stands in, and papers/pending-work.csv asks for the 1979 value.  Two
-# centimetres move the cohort's factors by about 1%.  Thirty-one of the 179
+# No height is printed: NCD-RisC's mean height at 18 for French women born
+# in 1979 (NCD Risk Factor Collaboration, eLife 2016;5:e13410, the
+# country-by-birth-year file read 2026-11-29: 164.46 cm), less the 0.3 cm per
+# decade after 18 that the same paper reports, as R/drugs_droperidol.R does:
+# 164.0 cm.  Thirty-one of the 179
 # women were from the Ivory Coast, Cambodia and South Africa.
 #
 # POPULATION.  Women 16-72 years.  The model is offered at every age and to
@@ -128,8 +127,8 @@ EMTRICITABINE_VP        <- 76.1     # L
 # The least-squares line through the label's Table 7 (see the header)
 EMTRICITABINE_LABEL_INTERCEPT <- 2.228   # L/h
 EMTRICITABINE_LABEL_SLOPE     <- 0.1453  # L/h per mL/min
-# Valade's cohort: 179 women, median 69 kg and 35 y; height a stand-in (header)
-EMTRICITABINE_COHORT <- list(weight = 69, height = 161.6, age = 35,
+# Valade's cohort: 179 women, median 69 kg and 35 y, at their NCD-RisC height (header)
+EMTRICITABINE_COHORT <- list(weight = 69, height = 164.0, age = 35,
                              men = 0, women = 179)
 
 #' Emtricitabine apparent clearance from the creatinine clearance

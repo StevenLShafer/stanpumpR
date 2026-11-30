@@ -29,10 +29,24 @@
 # non-Hispanic woman under 65, 85 kg, with normal renal function, injected in
 # the abdomen with 1.0 mg once weekly.
 #
-# NOT APPLIED: race and ethnicity (no field), the injection site (the curve
-# is the abdomen's; thigh 1.04, upper arm 1.08), the 0.5 mg dose (1.00), and
-# renal impairment (mild 0.948, moderate 0.955, severe 0.920), whose eGFR
-# categories the paper does not say how it estimated.  All are within 8%.
+# RACE AND ETHNICITY (ESM Table S3; applied since 2026-11-29 from the Patient
+# Profile's Race and Hispanic or Latino fields, R/race.R).  The source fitted
+# them as two independent factors on CL/F, White and non-Hispanic the
+# reference: Black 0.974, Asian 0.989, Hispanic 1.06 (the exposure ratios of
+# Fig. 2 are their reciprocals: Black 1.027, Asian 1.011, Hispanic 0.943).
+# Because they are separate covariates, a Black Hispanic patient takes both,
+# multiplied.  The source has one Asian level (SUSTAIN-Japan is 100% Asian), so
+# all four Asian categories take 0.989; it has no "Other" race level (American
+# Indian/Alaska Native and unknown race were merged with White), so RACE_OTHER
+# and Not entered take the White reference, the curve the model showed before
+# the fields existed.  The factors are small (within 8%) and their intervals
+# include 1 except Hispanic's, but they are retained in the published final
+# model and the Patient Profile carries them.
+#
+# NOT APPLIED: the injection site (the curve is the abdomen's; thigh 1.04,
+# upper arm 1.08), the 0.5 mg dose (1.00), and renal impairment (mild 0.948,
+# moderate 0.955, severe 0.920), whose eGFR categories the paper does not say
+# how it estimated.  All are within 8%.
 #
 # BODY SIZE: the model has its own weight covariate on CL/F, evaluated at
 # the pharmacokinetic weight (size$pkWeight) with the switch on and at total
@@ -81,6 +95,11 @@ SEMAGLUTIDE_WEIGHT_EXPONENT <- 0.774
 SEMAGLUTIDE_CL_MALE <- 1.04
 SEMAGLUTIDE_CL_AGE_65_74 <- 0.988
 SEMAGLUTIDE_CL_AGE_75 <- 0.961
+# Race and ethnicity on CL/F (ESM Table S3); White and non-Hispanic the
+# reference.  See RACE AND ETHNICITY in the header.
+SEMAGLUTIDE_CL_BLACK    <- 0.974
+SEMAGLUTIDE_CL_ASIAN    <- 0.989
+SEMAGLUTIDE_CL_HISPANIC <- 1.06
 
 # Carlsson Petri 2018, ESM Table S1 (the supplement's docx), by trial in the
 # table's order (SUSTAIN 1, 2, 3, 6 and SUSTAIN-Japan; 1612 in all): mean
@@ -104,10 +123,20 @@ SEMAGLUTIDE_COHORT <- list(groups = list(
 #' header of the file.
 #'
 #' @inheritParams cefazolin
+#' @param race the Patient Profile's Race category (\code{RACE_VALUES}): Black
+#'   lowers CL/F (x 0.974) and Asian slightly (x 0.989); White, other and Not
+#'   entered take the reference.
+#' @param ethnicity the Patient Profile's Hispanic or Latino category
+#'   (\code{ETHNICITY_VALUES}): Hispanic raises CL/F (x 1.06).  Race and
+#'   ethnicity are independent terms; "Not entered" on both draws the White,
+#'   non-Hispanic reference.
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @export
-semaglutide <- function(weight, height, age, sex, adjustToFFM = TRUE)
+semaglutide <- function(weight, height, age, sex, adjustToFFM = TRUE,
+                        race = RACE_DEFAULT, ethnicity = ETHNICITY_DEFAULT)
 {
+  race      <- checkRace(race)
+  ethnicity <- checkEthnicity(ethnicity)
   # V/F, with no covariate, is anchored at the phase 3 cohort
   # (SEMAGLUTIDE_COHORT); CL/F carries its own weight term, read at pkWeight,
   # which does not depend on the anchor, and takes no size factor.
@@ -117,10 +146,17 @@ semaglutide <- function(weight, height, age, sex, adjustToFFM = TRUE)
   sexFactor <- if (sex == SEX_MALE) SEMAGLUTIDE_CL_MALE else 1
   ageFactor <- if (age >= 75) SEMAGLUTIDE_CL_AGE_75 else
     if (age >= 65) SEMAGLUTIDE_CL_AGE_65_74 else 1
+  # Race and ethnicity, two independent factors on CL/F (see RACE AND
+  # ETHNICITY); White and non-Hispanic the reference.
+  raceFactor <- if (identical(race, RACE_BLACK)) SEMAGLUTIDE_CL_BLACK
+    else if (raceIsAsian(race)) SEMAGLUTIDE_CL_ASIAN
+    else 1                               # White, other and Not entered
+  ethFactor <- if (ethnicityIsHispanic(ethnicity)) SEMAGLUTIDE_CL_HISPANIC else 1
 
   default <- list(
     v1  = 12.2 * size$volume, v2 = 1, v3 = 1,
-    cl1 = 0.0478 * (pkW / 85)^SEMAGLUTIDE_WEIGHT_EXPONENT * sexFactor * ageFactor / 60,
+    cl1 = 0.0478 * (pkW / 85)^SEMAGLUTIDE_WEIGHT_EXPONENT * sexFactor * ageFactor *
+      raceFactor * ethFactor / 60,
     cl2 = 0, cl3 = 0,
     ka_SC = 0.0286 / 60,
     bioavailability_SC = 1,   # apparent CL/F and V/F
@@ -135,7 +171,8 @@ semaglutide <- function(weight, height, age, sex, adjustToFFM = TRUE)
     reference = paste0(
       "Carlsson Petri 2018 (type 2 diabetes, 0.5-1 mg weekly): one compartment, ",
       "ka 0.0286/h fixed, CL/F 0.0478 L/h x (weight/85)^0.774 x 1.04 (men) x ",
-      "0.988 (65-74 y) or 0.961 (75 y and over), V/F 12.2 L; concentration only. ",
+      "0.988 (65-74 y) or 0.961 (75 y and over) x race (Black 0.974, Asian 0.989) ",
+      "x ethnicity (Hispanic 1.06), V/F 12.2 L; concentration only. ",
       "https://doi.org/10.1007/s13300-018-0458-5"
     )
   )

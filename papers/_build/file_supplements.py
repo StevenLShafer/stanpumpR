@@ -16,6 +16,10 @@ A file is a supplement when its NAME has a publisher's supplement pattern, or a 
        Wiley link   downloadSupplement_doi=10.1002_jcph.899&file=... -> 10.1002/jcph.899
   3. its own text: a reference's DOI, or its title together with its first author's surname, near the top
      (Novo Nordisk's and AstraZeneca's supplements print the article's title and authors).
+A name's DOI is looked for in the reference list (works.json) and then in the download queue
+     (stanpumpr-queue.csv, pmid and doi for everything the archive ordered), whose row counts only when
+     PMID_<pmid>.pdf is in the archive: a paper obtained for a registry row is in the queue and the
+     archive long before the next citation round puts it in works.json.
 A name match is the DOI itself and is taken as it is; a text match follows the same rules as file_downloads.py.
 It is filed as PMID_<pmid>_<label>.<ext>, keeping the publisher's own number: sup0001 (Wiley), ESM1 (Springer and
 Nature), mmc1 (Elsevier), else the next free supNNNN.  The original is copied, checked byte-identical, and sent to
@@ -26,7 +30,7 @@ prints in digests\\STATUS.md.  To place one, add {"sha256", "size", "parent", "n
 
 Usage: python file_supplements.py [--dry-run]
 """
-import datetime, hashlib, json, os, re, shutil, subprocess, sys, zipfile
+import csv, datetime, hashlib, io, json, os, re, shutil, subprocess, sys, zipfile
 from ncbi import norm
 from recycle import recycle
 
@@ -77,6 +81,45 @@ for r in refs:
     if r["doi"] and "/" in r["doi"]:
         by_squashed.setdefault(re.sub(r"[^a-z0-9]", "", r["doi"].split("/", 1)[1]), []).append(r)
 
+# ------------------------------------------------------------------ the download queue, a second DOI index
+# refs comes from works.json, which holds the works resolved at the last citation round, so a paper obtained
+# because a REGISTRY ROW asked for it -- filed by PMID, by pmc_fetch.py or by hand -- is absent from it until
+# the next round, although its PDF is in the archive.  Its supplements then had nowhere to go: the Springer or
+# Wiley name resolved the DOI correctly, the search over refs found nothing, and the file was reported as
+# "article not in the reference list" and left in the inbox.  Four were (Vuong 2025 fluconazole and
+# Sharabiani 2026, noted here on 2026-11-26; van Gendt 2024's two, 2026-11-29).  That note asked for a PubMed
+# lookup of the DOI, but stanpumpr-queue.csv already carries pmid AND doi for every paper the archive ORDERED,
+# 1,962 of them, so the answer is on disk: no network, and no guessing at Springer's check digit, which the
+# file name does not carry (40262_2024_1370 -> s40262-024-01370-7).
+# A queue row is skipped only when its DOI is ALREADY in the reference list, where the search finds it anyway.
+# It is NOT skipped merely because the PMID is: works.json keeps an entry that has a PMID and no DOI (71 of the
+# 1,250 today), and the DOI search cannot see such an entry at all, so skipping its queue row would throw away
+# the only DOI there is.  Four archived papers are of that kind (Devin's review of PR #1060, 2026-11-29, which
+# was right: 3080582, 3100765, 3354866 and 12194925, each in the reference list without a DOI and in the queue
+# with one).  A duplicate costs nothing: the two agree on the stem, and refs is searched first.
+# A supplement is FILED only when PMID_<pmid>.pdf is in the archive -- never beside an article that is not here,
+# or a paper merely ordered would collect orphans -- but a row whose PDF has not arrived is still loaded, so
+# that only() can say so: 94 queue rows have a DOI and no PDF, and reporting those as "not in the reference
+# list" would send somebody looking in the wrong place.  These pseudo-references carry no title or surname, so
+# they serve the NAME rules only -- from_text() still needs a real reference.
+queued, queued_by_doi, queued_by_squashed = [], {}, {}
+QUEUE_PATH = os.path.join(ARCHIVE, "stanpumpr-queue.csv")
+if os.path.exists(QUEUE_PATH):
+    with io.open(QUEUE_PATH, encoding="utf-8-sig") as f:
+        for row in csv.DictReader(f):
+            pmid, doi = (row.get("pmid") or "").strip(), (row.get("doi") or "").strip().lower()
+            if not (pmid and doi) or doi in by_doi:
+                continue
+            here = os.path.exists(os.path.join(ARCHIVE, "PMID_%s.pdf" % pmid))
+            r = {"pmid": pmid, "doi": doi, "title": "", "surname": "", "volume": "", "fpage": "", "queued": here,
+                 "unarchived": not here,
+                 "label": ("%s %s" % (row.get("journal") or "", row.get("year") or "")).strip(),
+                 "stem": "PMID_%s" % pmid}
+            queued.append(r)
+            queued_by_doi.setdefault(doi, []).append(r)
+            if "/" in doi:
+                queued_by_squashed.setdefault(re.sub(r"[^a-z0-9]", "", doi.split("/", 1)[1]), []).append(r)
+
 # ------------------------------------------------------------------ which files are supplements
 WILEY = re.compile(r"^([a-z]+\d+)[-_]sup[-_](\d{4})", re.I)
 SPRINGER = re.compile(r"^(\d{3,5})_(\d{4})_(\d+)_MOESM(\d+)_ESM", re.I)
@@ -106,33 +149,77 @@ def base_name(name):
     return re.sub(r" \(\d+\)$", "", stem) + ext
 
 
+def doi_match(pat):
+    """References whose DOI matches pat: the reference list first, then the download queue."""
+    return [r for r in refs if r["doi"] and pat.search(r["doi"])] or [r for r in queued if pat.search(r["doi"])]
+
+
+def only(hits, how):
+    """(reference, how, explained) for the one reference hits names; (None, how, ...) for none or several.
+
+    `explained` says that how is already a complete reason the caller can print as it stands.  A name that
+    resolves to nothing is reported as "article not in the reference list", which is right only when the DOI
+    is in neither index; the two other ways to fail have to say what they are, or they send somebody looking
+    in the wrong place (Devin and CodeRabbit on PR #1060, 2026-11-29):
+      - the article is known but its PDF has not arrived, which is a paper to fetch, not a reference to add;
+      - the DOI is on more than one row, which is a conflict to resolve in the queue, and naming the
+        candidates is the whole use of the report.
+    """
+    # Rows that agree on the ARTICLE are not an ambiguity, however many there are -- a paper ordered twice
+    # still files.  Identity is the PMID where there is one and the whole DOI otherwise, NOT the stem: a
+    # DOI_ stem maps every run of characters outside A-Za-z0-9. to "_", so 10.1111/abc-123 and
+    # 10.1111/abc_123 share one, and deduplicating by it would file a supplement under whichever came
+    # first (CodeRabbit, PR #1060, 2026-11-29; no two references collide today, and the collapse was
+    # mine, from the commit before this one).  The message names what it deduplicated by, for the same
+    # reason: a stem cannot be read back to a DOI.
+    seen = sorted({(x["pmid"] and "PMID %s" % x["pmid"]) or x["doi"] for x in hits})
+    if len(seen) > 1:
+        return None, "%s -- that name matches %d articles (%s): resolve them before this can be filed" % (
+            how, len(seen), ", ".join(seen)), True
+    r = hits[0] if hits else None
+    if r is not None and r.get("unarchived"):
+        return None, "%s -- that is PMID %s in the download queue, whose PDF is not in the archive" % (
+            how, r["pmid"]), True
+    if r is not None and r.get("queued"):
+        how += " -- in the download queue, not yet in the reference list"
+    return r, how, False
+
+
 def from_name(name):
-    """(reference, label, how) from a publisher's file name, or (None, label, None)."""
+    """(reference, label, how, explained) from a publisher's file name, or (None, label, None, False)."""
     n = base_name(name)
     m = WILEY_LINK.match(n)
     if m:
         doi = (m.group(1) + "/" + m.group(2)).lower()
         sub = re.search(r"sup[-_](\d{4})", n, re.I)
-        return by_doi.get(doi), "sup" + (sub.group(1) if sub else "0001"), "DOI %s in the download link" % doi
+        # Keyed by DOI and holding every row, so two queue rows that share a DOI are reported as an
+        # ambiguity rather than resolved to whichever came first: a supplement filed under the wrong
+        # stem cannot be repaired by correcting the queue, since the next run knows the bytes and
+        # recycles the original (CodeRabbit, PR #1060, 2026-11-29; no DOI is doubled in the queue today).
+        hits = [by_doi[doi]] if doi in by_doi else queued_by_doi.get(doi, [])
+        r, how, said = only(hits, "DOI %s in the download link" % doi)
+        return r, "sup" + (sub.group(1) if sub else "0001"), how, said
     m = WILEY.match(n)
     if m:
-        hits = by_squashed.get(m.group(1).lower(), [])
-        return (hits[0] if len(hits) == 1 else None), "sup" + m.group(2), "Wiley name -> DOI suffix %s" % m.group(1)
+        k = m.group(1).lower()
+        hits = by_squashed.get(k, []) or queued_by_squashed.get(k, [])
+        r, how, said = only(hits, "Wiley name -> DOI suffix %s" % m.group(1))
+        return r, "sup" + m.group(2), how, said
     m = SPRINGER.match(n)
     if m:
         jid, year, art, k = m.groups()
         pat = re.compile(r"/s0*%s-0*%s-0*%s-[0-9a-z]$" % (int(jid), int(year) % 1000, int(art)))
-        hits = [r for r in refs if r["doi"] and pat.search(r["doi"])]
-        return (hits[0] if len(hits) == 1 else None), "ESM" + k, "Springer name -> DOI s%s-%03d-%s" % (jid, int(year) % 1000, art)
+        r, how, said = only(doi_match(pat), "Springer name -> DOI s%s-%03d-%s" % (jid, int(year) % 1000, art))
+        return r, "ESM" + k, how, said
     m = WILEY_OLD.match(n)
     if m:
         _, vol, page, k = m.groups()
         hits = [r for r in refs if r["volume"] == vol and r["fpage"] == page]
-        return (hits[0] if len(hits) == 1 else None), "sup%04d" % int(k), "volume %s, first page %s" % (vol, page)
+        return (hits[0] if len(hits) == 1 else None), "sup%04d" % int(k), "volume %s, first page %s" % (vol, page), False
     m = ELSEVIER.match(n)
     if m:
-        return None, "mmc" + m.group(1), None
-    return None, None, None
+        return None, "mmc" + m.group(1), None, False
+    return None, None, None, False
 
 
 def is_candidate(name, h, mapped):
@@ -242,7 +329,7 @@ for root, dirs, files in os.walk(DOWNLOADS):
             recycle_original(path, arch_sha[h])
             continue
         ext = os.path.splitext(n)[1].lower()
-        r, label, how = from_name(name)
+        r, label, how, name_said = from_name(name)
         name_how = how
         if h in mapped:
             e = mapped[h]
@@ -256,22 +343,19 @@ for root, dirs, files in os.walk(DOWNLOADS):
         if r is None:
             waiting.append({"file": path, "size": os.path.getsize(path), "sha256": h,
                             "first_line": first_line(txt if txt is not None else text_of(path)),
-                            # [to do, 2026-11-26] "not in the reference list" is usually not "not in
-                            # the archive".  refs comes from works.json, which holds only the works
-                            # resolved at the last citation round (2026-10-30), so an article cited by
-                            # code merged since is absent from it even when its PDF is filed.  Both
-                            # supplements waiting tonight are of that kind: the Springer name resolves
-                            # the Vuong 2025 fluconazole DOI and the SAGE name would resolve the
-                            # Sharabiani 2026 Perfusion DOI, and PMID_41085604.pdf and PMID_41131745.pdf
-                            # are both in the archive.  THE FIX, small and the same shape as
-                            # doi_named_ref() in file_downloads.py: when from_name() yields a DOI that
-                            # refs lacks, ask PubMed for its PMID (ncbi.esearch("<doi>[DOI]"), which
-                            # returns (count, idlist)) and, if PMID_<n>.pdf is in the archive, file the
-                            # supplement beside it.  That fixes both without waiting for round W, whose
-                            # scope is itself an open decision (README.txt).  SAGE also needs a name
-                            # pattern of its own -- sj-<ext>-<n>-<journal>-<doi with _ for />, e.g.
-                            # sj-pdf-1-prf-10.1177_02676591251385838 -- which no rule here matches yet.
-                            "why": ("article not in the reference list (%s)" % name_how) if name_how else "no article identified"})
+                            # "not in the reference list" is not "not in the archive": refs comes from
+                            # works.json, which holds only the works resolved at the last citation round, so
+                            # an article obtained for a registry row is absent from it even when its PDF is
+                            # filed.  Since 2026-11-29 the name rules fall back to stanpumpr-queue.csv, which
+                            # carries pmid and doi for everything the archive ordered, so that case is handled
+                            # and this message now means the DOI is in neither (or the file came by a route
+                            # with no DOI at all).  STILL TO DO: SAGE needs a name pattern of its own --
+                            # sj-<ext>-<n>-<journal>-<doi with _ for />, e.g.
+                            # sj-pdf-1-prf-10.1177_02676591251385838 -- which no rule here matches, so
+                            # Sharabiani 2026's supplement is still unplaced.
+                            "why": (name_how if name_said else
+                                    ("article not in the reference list (%s)" % name_how) if name_how else
+                                    "no article identified")})
             continue
         label = label or free_label(r["stem"], ext)
         dst_name = "%s_%s%s" % (r["stem"], label, ext)
@@ -279,6 +363,15 @@ for root, dirs, files in os.walk(DOWNLOADS):
         if os.path.exists(dst):  # a different file already has this name: leave it for a look
             waiting.append({"file": path, "size": os.path.getsize(path), "sha256": h, "first_line": "",
                             "why": "%s already exists with different content" % dst_name})
+            continue
+        if r.get("queued") and not os.path.exists(os.path.join(ARCHIVE, r["stem"] + ".pdf")):
+            # The queue's rows were read, and their articles looked for, before this loop began.  The archive
+            # is a Google Drive folder, so another computer's sync can take a file away while a run is going;
+            # checking again costs a stat and the alternative is unrepairable, since the copy is made and the
+            # original recycled in the same breath (CodeRabbit, PR #1060, 2026-11-29).  A reference from the
+            # reference list is left as it was: it files beside a missing article deliberately, saying so.
+            waiting.append({"file": path, "size": os.path.getsize(path), "sha256": h, "first_line": "",
+                            "why": "%s.pdf left the archive while this run was going" % r["stem"]})
             continue
         if not dry:
             shutil.copy2(path, dst)

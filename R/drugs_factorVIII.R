@@ -71,11 +71,14 @@
 # weight with it off.
 #
 # BODY SIZE ANCHOR: Q and V2 have no size term and take the fat-free-mass
-# factors, anchored at the reference man rather than at the source's cohort:
-# the cohort's height is not printed and needs NCD-RisC's mean height for
-# France (birth cohort about 1986), whose file could not be reached from this
-# session (papers/pending-work.csv).  The cohort's typical patient (64 kg, 30
-# years, a man) is close to the reference man, so the difference is small.
+# factors, anchored at the source's cohort (docs/weight-adjustment.md,
+# Anchoring at the source's cohort): 258 patients with haemophilia A, taken
+# as men, median 64 kg and 30 years, France, data 2012-2019, so born about
+# 1986.  No height is printed: NCD-RisC's mean height at 18 for French men
+# born in 1986 (NCD Risk Factor Collaboration, eLife 2016;5:e13410, the
+# country-by-birth-year file read 2026-11-29: 179.04 cm), less the 0.2 cm per
+# decade after 18 that the same paper reports, as R/drugs_droperidol.R does:
+# 178.8 cm.  With the switch off Q and V2 are the published values.
 #
 # RENAL FUNCTION: none; factor VIII is not cleared by the kidney.
 #
@@ -111,6 +114,9 @@ FACTOR_VIII_BASELINE   <- 0.5      # IU/dL
 # exp(-0.394) as fast as the standard-half-life products (Table 2, EHL = 1).
 FACTOR_VIII_EHL        <- -0.394
 
+# The source's cohort, for Q and V2 (see BODY SIZE ANCHOR above).
+FACTOR_VIII_COHORT <- list(weight = 64, height = 178.8, age = 30, men = 258, women = 0)
+
 #' Factor VIII concentrate (Allard 2020)
 #'
 #' Two compartments, the seven standard-half-life concentrates of Allard
@@ -142,7 +148,8 @@ allardFactorVIII <- function(weight, height, age, sex, adjustToFFM,
                              factorVIIIBaseline, ehl)
 {
   size <- pkSizeFactors(weight, height, age, sex, adjustToFFM,
-                        legacyVolume = 1, legacyClearance = 1)
+                        legacyVolume = 1, legacyClearance = 1,
+                        cohort = do.call(cohortSizeFactors, FACTOR_VIII_COHORT))
   pkW  <- if (isTRUE(adjustToFFM)) size$pkWeight else weight
   ageTerm <- (max(age, FACTOR_VIII_MIN_AGE) / FACTOR_VIII_REF_AGE)^FACTOR_VIII_CL_AGE
 

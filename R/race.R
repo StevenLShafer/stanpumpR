@@ -118,7 +118,9 @@ checkRace <- function(x)
   if (!is.character(x) || length(x) != 1 || is.na(x) || !x %in% RACE_VALUES)
     stop("Invalid race: ", paste(x, collapse = ", "),
          ". Must be one of: ", paste(RACE_VALUES, collapse = ", "))
-  x
+  # Return an unnamed value: the models compare it with identical(), which is
+  # name-sensitive, so a named input must not slip through (Devin, PR #1059).
+  unname(x)
 }
 
 #' Check the ethnicity category
@@ -132,7 +134,7 @@ checkEthnicity <- function(x)
   if (!is.character(x) || length(x) != 1 || is.na(x) || !x %in% ETHNICITY_VALUES)
     stop("Invalid ethnicity: ", paste(x, collapse = ", "),
          ". Must be one of: ", paste(ETHNICITY_VALUES, collapse = ", "))
-  x
+  unname(x)   # name-insensitive, as checkRace (Devin, PR #1059)
 }
 
 #' Is the race one of the Asian categories?

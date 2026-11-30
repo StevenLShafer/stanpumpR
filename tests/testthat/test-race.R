@@ -47,6 +47,10 @@ test_that("checkRace() and checkEthnicity() take one category and nothing else",
     expect_error(checkRace(bad), "Invalid race")
   for (bad in list("yes", "Hispanic", "", NA, ETHNICITY_VALUES, list("hispanic")))
     expect_error(checkEthnicity(bad), "Invalid ethnicity")
+  # A named value is stripped, so the models' identical() comparisons still fire
+  # (Devin, PR #1059)
+  expect_identical(checkRace(c(x = "black")), "black")
+  expect_identical(checkEthnicity(c(y = "hispanic")), "hispanic")
 })
 
 test_that("getDrugPK() refuses an unknown category and passes a known one only to a reader", {
@@ -68,7 +72,7 @@ test_that("the 2026-11-29 batch applies each source factor and leaves Not entere
   pk <- function(drug, ...) getDrugPK(drug, 70, 170, 50, "male", ...)$PK$default
   # Not entered draws the pre-field reference for every batch drug
   for (drug in c("emicizumab", "olanzapine", "safinamide", "liraglutideOvergaard",
-                 "semaglutideOral", "opicapone", "macitentan", "ceftazidime")) {
+                 "semaglutide", "semaglutideOral", "opicapone", "macitentan", "ceftazidime")) {
     base <- pk(drug)
     expect_identical(pk(drug, race = "white"), base, info = drug)        # White is the reference
   }
@@ -112,6 +116,15 @@ test_that("the 2026-11-29 batch applies each source factor and leaves Not entere
   expect_equal(pk("aprocitentan", race = "asianChinese")$cl1, aRef$cl1 * (1 - 0.158))
   expect_equal(pk("aprocitentan", race = "asianChinese")$v1, aRef$v1 * (1 - 0.163))
 
+  # The plotted aprocitentan is formed in macitentan's engine, so race must reach
+  # the metabolite block (macitentan passes it to aprocitentan()): dropping it
+  # from the parent's call would leave the direct aprocitentan test green but the
+  # drawn curve wrong (Devin, PR #1059).
+  mMet <- function(...) getDrugPK("macitentan", 70, 170, 50, "male", ...)$michaelisMenten$metabolite
+  expect_equal(mMet(race = "asianChinese")$cl, mMet()$cl * (1 - 0.158))
+  expect_equal(mMet(race = "asianChinese")$v1, mMet()$v1 * (1 - 0.163))
+  expect_identical(mMet(race = "white")$cl, mMet()$cl)
+
   # ceftazidime: Vc for any Asian, CL by Asian subgroup (Japanese the reference)
   cRef <- pk("ceftazidime")
   expect_equal(pk("ceftazidime", race = "asianJapanese")$cl1, cRef$cl1)              # Japanese: CL ref
@@ -119,6 +132,15 @@ test_that("the 2026-11-29 batch applies each source factor and leaves Not entere
   expect_equal(pk("ceftazidime", race = "asianChinese")$cl1, cRef$cl1 * (1 - 0.0844))
   expect_equal(pk("ceftazidime", race = "asianSouth")$cl1, cRef$cl1 * (1 - 0.136))
   expect_identical(pk("ceftazidime", race = "white")$cl1, cRef$cl1)                  # non-Asian: ref
+
+  # semaglutide (weekly): race and ethnicity are independent factors on CL/F
+  sRef <- pk("semaglutide")$cl1
+  expect_equal(pk("semaglutide", race = "black")$cl1, sRef * 0.974)
+  expect_equal(pk("semaglutide", race = "asianJapanese")$cl1, sRef * 0.989)
+  expect_equal(pk("semaglutide", ethnicity = "hispanic")$cl1, sRef * 1.06)
+  expect_equal(pk("semaglutide", race = "black", ethnicity = "hispanic")$cl1, sRef * 0.974 * 1.06)
+  expect_identical(pk("semaglutide", race = "other")$cl1, sRef)   # source has no Other level
+  expect_identical(pk("semaglutide", race = "white")$cl1, sRef)
 })
 
 test_that("each field is shown, and its tip names its readers, only while a reader is in the table", {
@@ -134,7 +156,7 @@ test_that("each field is shown, and its tip names its readers, only while a read
                      "dabigatran", "edoxaban", "emicizumab", "ertugliflozin",
                      "isavuconazole", "istradefylline", "liraglutideOvergaard",
                      "macitentan", "olanzapine", "opicapone", "rocuronium",
-                     "safinamide", "semaglutideOral", "sugammadex"))
+                     "safinamide", "semaglutide", "semaglutideOral", "sugammadex"))
   expect_true("race" %in% RELEVANT_FIELDS)
   expect_true("ethnicity" %in% RELEVANT_FIELDS)
   expect_true(relevantFields(c("propofol", "isavuconazole"))[["race"]])
@@ -148,26 +170,28 @@ test_that("each field is shown, and its tip names its readers, only while a read
   expect_true(relevantFields(c("propofol", "macitentan"))[["race"]])
   expect_true(relevantFields(c("propofol", "semaglutideOral"))[["race"]])
   expect_false(relevantFields(c("propofol", "fentanyl"))[["race"]])
-  # istradefylline and liraglutideOvergaard read the ethnicity field, and race too
+  # istradefylline, liraglutideOvergaard and semaglutide read the ethnicity field, and race too
   expect_identical(patientFieldReaders("ethnicity"),
-                   c("istradefylline", "liraglutideOvergaard"))
+                   c("istradefylline", "liraglutideOvergaard", "semaglutide"))
   expect_true(relevantFields(c("propofol", "istradefylline"))[["ethnicity"]])
   expect_true(relevantFields(c("propofol", "istradefylline"))[["race"]])
   expect_true(relevantFields(c("propofol", "liraglutideOvergaard"))[["ethnicity"]])
+  expect_true(relevantFields(c("propofol", "semaglutide"))[["ethnicity"]])
   expect_false(relevantFields("isavuconazole")[["ethnicity"]])
   expect_match(patientFieldTooltip("race"),
                paste0("Read by apixaban, apixabanVTE, aprocitentan, ",
                       "ceftazidime (given as Avycaz), dabigatran, edoxaban, emicizumab, ",
                       "ertugliflozin, isavuconazole, istradefylline, liraglutideOvergaard, ",
                       "macitentan, olanzapine, opicapone, rocuronium, safinamide, ",
-                      "semaglutideOral and sugammadex; no other drug is affected."),
+                      "semaglutide, semaglutideOral and sugammadex; no other drug is affected."),
                fixed = TRUE)
   expect_match(patientFieldTooltip("ethnicity"),
-               "Read by istradefylline and liraglutideOvergaard; no other drug is affected.",
+               paste0("Read by istradefylline, liraglutideOvergaard and semaglutide; ",
+                      "no other drug is affected."),
                fixed = TRUE)
   table <- helpFieldReadersTableMarkdown()
   expect_match(table,
-               paste0("| Race | 18 | [apixaban](help:drugs/apixaban), ",
+               paste0("| Race | 19 | [apixaban](help:drugs/apixaban), ",
                       "[apixabanVTE](help:drugs/apixabanVTE), ",
                       "[aprocitentan](help:drugs/aprocitentan), ",
                       "[ceftazidime](help:drugs/ceftazidime), [dabigatran](help:drugs/dabigatran), ",
@@ -179,13 +203,15 @@ test_that("each field is shown, and its tip names its readers, only while a read
                       "[macitentan](help:drugs/macitentan), [olanzapine](help:drugs/olanzapine), ",
                       "[opicapone](help:drugs/opicapone), [rocuronium](help:drugs/rocuronium), ",
                       "[safinamide](help:drugs/safinamide), ",
+                      "[semaglutide](help:drugs/semaglutide), ",
                       "[semaglutideOral](help:drugs/semaglutideOral), ",
                       "[sugammadex](help:drugs/sugammadex) |"),
                fixed = TRUE)
   expect_match(table,
-               paste0("| Hispanic or Latino | 2 | ",
+               paste0("| Hispanic or Latino | 3 | ",
                       "[istradefylline](help:drugs/istradefylline), ",
-                      "[liraglutideOvergaard](help:drugs/liraglutideOvergaard) |"),
+                      "[liraglutideOvergaard](help:drugs/liraglutideOvergaard), ",
+                      "[semaglutide](help:drugs/semaglutide) |"),
                fixed = TRUE)
 })
 

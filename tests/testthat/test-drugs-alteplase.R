@@ -54,12 +54,12 @@ test_that("switch on: the study's typical patient takes the published values", {
     expect_equal(pk$v1, 3.4 * size$volume)
     expect_equal(pk$cl1, 0.572 * size$clearance)
   }
-  # the cohort's own men: within 2% of the published values (the anchor is
+  # the cohort's own men: within 3% of the published values (the anchor is
   # the geometric mean of 9 men and 1 woman, so a man sits a little above it)
-  pk <- alteplase(79, 174.3, 56, "male")$PK$default
-  expect_equal(pk$cl1, 0.572, tolerance = 0.02)
+  pk <- alteplase(79, 172.6, 56, "male")$PK$default
+  expect_equal(pk$cl1, 0.572, tolerance = 0.03)
   expect_gt(pk$cl1, 0.572)
-  expect_equal_rounded(c(v1 = 4.26355, cl1 = 0.677822),
+  expect_equal_rounded(c(v1 = 4.30164, cl1 = 0.682358),
                        unlist(alteplase(110, 180, 56, "male")$PK$default[c("v1", "cl1")]))
 })
 
