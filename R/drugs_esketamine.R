@@ -141,8 +141,12 @@
 # it on the two decisions above.  At 74 kg Sigtermans' clearance is 79 L/h
 # in men and 103 in women, against Perez-Ruixo's 109 for both.
 #
-# DOSE BASIS.  Doses as esketamine base, as Spravato is labelled (28 mg of
-# esketamine per device) and as the paper doses.
+# DOSE BASIS.  Doses as esketamine base, as labelled: each Spravato device
+# "delivers two sprays with a total of 32.3 mg of esketamine hydrochloride
+# (equivalent to 28 mg of esketamine)" (label section 11), and the paper's
+# nasal doses are those devices ("a 28-mg intranasal dose").  The paper
+# does not name the basis of its intravenous 28 mg; it is read the same
+# way.  Entered with no conversion.
 #
 # NO BAND.  No therapeutic concentration range is established; the paper is
 # pharmacokinetic only.
