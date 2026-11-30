@@ -482,11 +482,14 @@ def pending_work():
                         (r.get("what_the_paper_would_let_us_do") or "").strip(),
                         (r.get("where") or "").strip(), (r.get("raised_in") or "").strip()))
     if malformed:
-        print("papers/pending-work.csv: %d row(s) do not have the header's fields -- "
-              "R's read.csv mis-columns the file until they are fixed:" % len(malformed))
+        # diag(), not print(): in --tasks mode stdout carries nothing but tab-separated task
+        # records, and a consumer reading six fields cannot parse a sentence.  That is the fault
+        # diag() was added for on PR #926, and this guard reintroduced it (CodeRabbit, PR #1071).
+        diag("papers/pending-work.csv: %d row(s) do not have the header's fields -- "
+             "R's read.csv mis-columns the file until they are fixed:" % len(malformed))
         for n, drug, status in malformed:
-            print("  line %d  %-20s status %r" % (n, drug, status[:60]))
-        print()
+            diag("  line %d  %-20s status %r" % (n, drug, status[:60]))
+        diag("")
     return out
 
 
