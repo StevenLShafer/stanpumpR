@@ -736,13 +736,18 @@ test_that("the physiology panel opens on what the sliders are for (Shafer, 2026-
   controls <- regexpr('id="physiology-controls"', html, fixed = TRUE)
   expect_gt(intro, 0)
   expect_gt(controls, intro)
-  # The controls start hidden, and hold every slider and the reset
+  # The controls start hidden, and hold the multiples and the temperature;
+  # the reset and the note follow them
   expect_match(html, 'id="physiology-controls" style="display: none;"', fixed = TRUE)
   tail <- substring(html, controls)
   for (id in c(physiologyInputId(PHYSIOLOGY_FACTORS), "physiology_temperature",
-               "physiology_altitude", "endobronchialIntubation",
                "physiologyReset", "physiologyNote"))
     expect_match(tail, paste0('id="', id, '"'), fixed = TRUE)
+  # The ventilated patient's controls come before the statement, shown with
+  # a ventilation row and without the button (Shafer, 2026-11-30)
+  head <- substring(html, 1, intro)
+  for (id in c("physiology_altitude", "endobronchialIntubation", "physiology_shunt"))
+    expect_match(head, paste0('id="', id, '"'), fixed = TRUE)
   # The statement: covariates belong in the Patient Profile, and a button
   # shows the sliders
   introHtml <- substring(html, intro, controls)
@@ -762,8 +767,11 @@ test_that("the physiology panel opens on what the sliders are for (Shafer, 2026-
 test_that("a session whose physiology is off normal is shown the sliders", {
   shiny::testServer(app_server, {
     messages <- character(0)
-    session$sendCustomMessage <- function(type, message)
+    reveals <- logical(0)
+    session$sendCustomMessage <- function(type, message) {
       messages <<- c(messages, type)
+      if (type == "physiology_show") reveals <<- c(reveals, isTRUE(message$reveal))
+    }
     shown <- function() sum(messages == "physiology_show")
     session$setInputs(physiology_cardiac = 0, physiology_liver = 0,
                       physiology_renal = 0, physiology_gi = 0,
@@ -782,6 +790,16 @@ test_that("a session whose physiology is off normal is shown the sliders", {
     session$elapse(PHYSIOLOGY_DEBOUNCE_MS + 100)
     session$flushReact()
     expect_gt(shown(), before)
+    expect_true(all(reveals))
+    # A ventilated patient's control alone opens the section and leaves the
+    # statement: it is not behind the button (Devin's review of PR 1095)
+    reveals <- logical(0)
+    session$setInputs(physiology_temperature = PHYSIOLOGY_TEMPERATURE_DEFAULT,
+                      physiology_shunt = 20)
+    session$elapse(PHYSIOLOGY_DEBOUNCE_MS + 100)
+    session$flushReact()
+    expect_gte(length(reveals), 1)
+    expect_false(reveals[length(reveals)])
   })
 })
 

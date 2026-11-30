@@ -666,4 +666,8 @@ test_that("ensureGasAir: air from the moment the ventilation starts", {
   airRows <- laterBlank[laterBlank$Drug == "air", ]
   expect_equal(airRows$Dose[airRows$Time == "0"], "4.5")
   expect_equal(airRows$Dose[airRows$Time == "10"], "")
+  # air set to 0 before the start stays 0: a blank air row before the start
+  # is not filled over it (CodeRabbit on PR 1095)
+  zeroThenBlank <- mk(c("air", "air", "ventilation"), c("0", "9", "10"), c("0", "", "4.5"))
+  expect_identical(ensureGasAir(zeroThenBlank), zeroThenBlank)
 })

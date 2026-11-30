@@ -73,8 +73,8 @@
 # reaches the shunt fraction."  So the equations above are in force at 10%
 # by default, and the tube differs only in its 50% and in halving the
 # ventilated gas volume.  "One shunt slider, 10% normally, 50% with the
-# endobronchial tube": the Shunt fraction slider is shown whenever an inhaled
-# agent is in the dose table, 0 to 50%; ticking the box moves it to 50% and
+# endobronchial tube": the Shunt fraction slider is shown whenever the dose
+# table has a ventilation row (since 2026-11-30; an inhaled agent until then), 0 to 50%; ticking the box moves it to 50% and
 # unticking it back to 10% (gasShuntDefault()), a value the user had set not
 # surviving the box, which is the simplest rule to predict.  GasMan has no
 # shunt: a body built without simulateGases() carries none, and
