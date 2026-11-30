@@ -4,7 +4,7 @@ The inhaled anesthetics are simulated by a separate engine whose structure and p
 
 ## Compartments
 
-For each soluble gas (nitrous oxide, sevoflurane, isoflurane, desflurane, and nitrogen, which is always carried) the state is five gas tensions in per cent of one atmosphere: the breathing circuit, the alveolar gas, and three tissue groups (six when the cardiac-output slider is off normal and the brain and heart become a compartment of their own; see [Physiology](help:models/physiology)).
+For each soluble gas (nitrous oxide, sevoflurane, isoflurane, desflurane, and nitrogen, which is always carried) the state is five gas tensions in per cent of the dry gas of one atmosphere (7.13 mmHg per 1 per cent in the lungs; *Three volumes, three conditions* below): the breathing circuit, the alveolar gas, and three tissue groups (six when the cardiac-output slider is off normal and the brain and heart become a compartment of their own; see [Physiology](help:models/physiology)).
 
 | Compartment | Volume at 70 kg | Share of cardiac output |
 |---|---|---|

@@ -6,6 +6,7 @@
 \alias{GAS_BLOOD_GAS_COLORS}
 \alias{GAS_PH_UNITS}
 \alias{BLOOD_GAS_SITES}
+\alias{VENTILATION_SITES}
 \title{The series of the blood gases: carbon dioxide, pH and oxygen saturation}
 \usage{
 GAS_BLOOD_GAS_SERIES
@@ -17,9 +18,17 @@ GAS_BLOOD_GAS_COLORS
 GAS_PH_UNITS
 
 BLOOD_GAS_SITES
+
+VENTILATION_SITES
 }
 \description{
 Derived series, as "MAC" is: no drug, no dose.  Their internal names; the
 panels' titles are \code{GAS_BLOOD_GAS_TITLES}.
+
+The ventilatory rate, L/min (Steven L. Shafer, 2026-11-30: "the
+ventilatory rate should show up in the plot as well, since virtually
+everything else is a function of the ventilatory rate"): the ventilation
+set, the dose table's row, dashed, and the ventilation delivered, which
+the fresh gas adds to and the engine runs on, solid.
 }
 \keyword{internal}

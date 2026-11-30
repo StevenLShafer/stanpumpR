@@ -556,3 +556,40 @@ test_that("applyGasTableRules: nitrous oxide alone yields oxygen and ventilation
   expect_identical(applyGasTableRules(out, weight = 60), out)
   expect_identical(applyGasTableRules(doseTableInit, 60), doseTableInit)
 })
+
+# Steven L. Shafer, 2026-11-29: "When any gas is started, air is selected
+# automatically ... Start Air at the same rate as the ventilator."
+test_that("ensureGasAir: a gas with no fresh gas is given air at the ventilator's rate", {
+  mk <- function(drug, dose) data.frame(Drug = c(drug, ""), Time = c(rep("0", length(drug)), ""),
+                                        Dose = c(dose, ""), Units = c(rep("L/min", length(drug)), ""))
+  DT <- mk(c("sevoflurane", "ventilation"), c("0", "5.1"))
+  DT$Units[1] <- "%"
+  out <- ensureGasAir(DT)
+  expect_equal(out$Drug, c("sevoflurane", "air", "ventilation", ""))
+  expect_equal(out$Dose[2], "5.1")
+  expect_equal(out[2, c("Time", "Units")], data.frame(Time = "0", Units = "L/min"), ignore_attr = TRUE)
+  expect_true(validateDoseTableInput(out))
+  expect_identical(ensureGasAir(out), out)
+  # the whole chain from a name typed alone, and idempotent
+  typed <- data.frame(Drug = c("sevoflurane", ""), Time = "", Dose = "", Units = "")
+  ruled <- applyGasTableRules(typed, weight = 70)
+  expect_equal(ruled$Drug, c("sevoflurane", "air", "ventilation", ""))
+  expect_equal(ruled$Dose[2], ruled$Dose[3])
+  expect_identical(applyGasTableRules(ruled, weight = 70), ruled)
+
+  # Left alone: an air row already there (0 too), a carrier already flowing,
+  # no ventilation to take the rate from, no gas
+  zero <- mk(c("sevoflurane", "air", "ventilation"), c("0", "0", "5.1"))
+  expect_identical(ensureGasAir(zero), zero)
+  o2 <- mk(c("sevoflurane", "oxygen", "ventilation"), c("2", "2", "5.1"))
+  expect_identical(ensureGasAir(o2), o2)
+  noVent <- mk("sevoflurane", "0")
+  expect_identical(ensureGasAir(noVent), noVent)
+  expect_identical(ensureGasAir(doseTableInit), doseTableInit)
+  # an oxygen flow still blank or 0 is not a carrier
+  blank <- mk(c("oxygen", "sevoflurane", "ventilation"), c("", "0", "5.1"))
+  expect_true("air" %in% ensureGasAir(blank)$Drug)
+  # the smallest patient's air is a flow a flowmeter has
+  small <- applyGasTableRules(typed, weight = MIN_WEIGHT)
+  expect_gte(as.numeric(small$Dose[small$Drug == "air"]), 0.1)
+})

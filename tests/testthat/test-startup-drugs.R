@@ -104,26 +104,39 @@ test_that("every drug on the menu, all ticked at once, is a valid dose table", {
   }
 })
 
-test_that("an inhaled agent brings an oxygen row with its flow left blank", {
+# Steven L. Shafer, 2026-11-29: "When any gas is started, air is selected
+# automatically ... Start Air at the same rate as the ventilator. Set the gas
+# to 0 ... That will open the plot with a patient who is ventilated and at
+# least on room air."
+test_that("an inhaled agent starts at 0, and the gas rules add air at the ventilator's rate", {
   dt <- startupDoseTable(c("sevoflurane", "rocuronium"), dd)
   filled <- dt[dt$Drug != "", ]
-  expect_identical(filled$Drug, c("rocuronium", "oxygen", "sevoflurane"))
-  expect_identical(filled$Dose[filled$Drug == "oxygen"], "")
-  expect_identical(filled$Units[filled$Drug == "oxygen"], "L/min")
-  # The gas rules then add the ventilation, as for a gas typed in by hand
+  expect_identical(filled$Drug, c("rocuronium", "sevoflurane"))
+  expect_identical(filled$Dose[filled$Drug == "sevoflurane"], "0")
   ruled <- applyGasTableRules(dt, 70)
-  expect_true("ventilation" %in% ruled$Drug)
+  expect_identical(ruled$Drug[ruled$Drug != ""], c("rocuronium", "sevoflurane", "air", "ventilation"))
+  expect_identical(ruled$Dose[ruled$Drug == "air"], ruled$Dose[ruled$Drug == "ventilation"])
+  expect_identical(ruled$Units[ruled$Drug == "air"], "L/min")
   expect_true(validateDoseTableInput(ruled, dd))
+  # air named by hand, its flow not yet typed, is given the ventilator's rate
+  typed <- data.frame(Drug = c("air", ""), Time = "", Dose = "", Units = "")
+  air <- applyGasTableRules(typed, 70)
+  expect_identical(air$Drug, c("air", "ventilation", ""))
+  expect_identical(air$Dose[1], air$Dose[2])
+  expect_identical(air[1, c("Time", "Units")], data.frame(Time = "0", Units = "L/min"), ignore_attr = TRUE)
 })
 
-test_that("with nitrous oxide the blank oxygen flow fills in at 21%", {
+test_that("with nitrous oxide the blank oxygen flow fills in at 21%, counting the air", {
   dt <- applyGasTableRules(startupDoseTable("nitrousOxide", dd), 70)
   expect_identical(sum(dt$Drug == "oxygen"), 1L)
   expect_identical(dt$Dose[dt$Drug == "oxygen"], "")
+  expect_identical(dt$Dose[dt$Drug == "air"], dt$Dose[dt$Drug == "ventilation"])
   dt$Dose[dt$Drug == "nitrousOxide"] <- "4"
   dt <- applyGasTableRules(dt, 70)
-  # 0.21 / 0.79 * 4 = 1.06, to 0.1 L/min
-  expect_identical(dt$Dose[dt$Drug == "oxygen"], "1.1")
+  # the oxygen that takes the fresh gas to 21%, the air's own counted
+  air <- as.numeric(dt$Dose[dt$Drug == "air"])
+  expected <- round((0.21 * (4 + air) - AIR_FRACTION_O2 * air) / 0.79, 1)
+  expect_identical(dt$Dose[dt$Drug == "oxygen"], as.character(expected))
 })
 
 test_that("only a URL holding a dose table counts as a bookmark", {
