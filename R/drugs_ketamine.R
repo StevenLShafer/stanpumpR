@@ -37,7 +37,13 @@ ketamine <- function(weight, height, age, sex, adjustToFFM = TRUE)
   # entered the data it replaced.  What the old header correctly said was that
   # the diazepam arm is not represented, which is a thing that model could not
   # show, not a defect in what it did show.  Ihmsen's volunteers had
-  # glycopyrronium 0.2 mg, which does not interact with ketamine.
+  # glycopyrronium 0.2 mg, to reduce hypersalivation.  That is NOT the same as
+  # saying the two do not interact (CodeRabbit, PR #1093, rightly): an
+  # antimuscarinic blunts ketamine's hypersalivation, which is an interaction,
+  # and an earlier draft of this header claimed none.  The claim that matters
+  # here is the kinetic one, and it is narrower: nothing is reported of any
+  # effect of glycopyrronium on ketamine's DISPOSITION, where Ihmsen cites a
+  # study (his reference 22) showing diazepam prolongs ketamine's half-lives.
   #
   # DOSE BASIS (AGENTS.md, *Dose basis: the approved product, unless the paper
   # says otherwise*).  Ihmsen states none: the Methods give only the syringe
