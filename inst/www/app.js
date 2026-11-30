@@ -96,6 +96,22 @@ function showPhysiologyControls() {
   controls.trigger('shown');
   $(window).trigger('resize');
 }
+// The ventilated patient's controls (#field_ventilation) are shown by the
+// server when the dose table gains a ventilation row.  Their sliders were
+// drawn while hidden, so they are told when the field appears.
+$(document).on('shiny:connected', function() {
+  var field = document.getElementById('field_ventilation');
+  if (!field || !window.MutationObserver) return;
+  var wasShown = $(field).is(':visible');
+  new MutationObserver(function() {
+    var shown = $(field).is(':visible');
+    if (shown && !wasShown) {
+      $(field).trigger('shown');
+      $(window).trigger('resize');
+    }
+    wasShown = shown;
+  }).observe(field, { attributes: true, attributeFilter: ['style', 'class'] });
+});
 $(document).on('click', '.physiology-continue', function(e) {
   e.preventDefault();
   showPhysiologyControls();

@@ -173,7 +173,6 @@ test_that("the panel offers the I:E ratio, and the workbook records it", {
   expect_true(relevantFields(c("oxygen", "ventilation"))[["ventilation"]])
   expect_true(relevantFields(c("sevoflurane", "oxygen", "ventilation"))[["ventilation"]])
   expect_false(relevantFields(c("propofol"))[["ventilation"]])
-  expect_false(relevantFields(c("oxygen", "ventilation"))[["inhaledAgents"]])
   shiny::testServer(app_server, {
     expect_equal(ieRatio(), 2)
     session$setInputs(physiology_ie = "4")

@@ -44,7 +44,7 @@ The panel has two lines, as each agent's panel does. Its **plasma** line is the 
 ## Rules the dose table enforces
 
 - **Ventilation must be greater than zero** whenever a gas is being given; without it nothing carries gas to the alveoli. If you enter a gas and there is no ventilation row, one is added: 4.5 L/min at 70 kg, 64 mL/kg/min, in proportion to weight. That is the ventilation at which a patient given a fresh gas flow of the same rate holds an arterial carbon dioxide of 40 mmHg, where every run starts; the fresh gas adds to the ventilation delivered, so less fresh gas means more carbon dioxide and more means less.
-- **Entering a gas adds an air row** at the ventilation's rate, at time 0, when no fresh gas is flowing: no air row and no oxygen or nitrous oxide above 0. An air row you set yourself, to 0 included, is left alone.
+- **Ventilation adds an air row** at its own rate and starting time, when no fresh gas (oxygen, nitrous oxide or air) is flowing at that time. An air flow you enter yourself for that time, 0 included, is left alone.
 - **Entering nitrous oxide adds an oxygen row** at 21 per cent of the fresh gas if there is none.
 - Gas flows and ventilation are **rounded to 0.1 L/min**.
 - Inhaled agents are simulated only on plots of **7 days or less**. On a longer plot nothing is simulated, and a message asks you to remove the gas rows or choose a shorter Max time; see [Time display](help:time-display).

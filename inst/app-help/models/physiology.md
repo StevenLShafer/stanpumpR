@@ -49,6 +49,14 @@ effect, and the sliders appear once it has been read (**I understand: show
 the sliders**). A link or a scenario that changes a slider shows them at
 once.
 
+The controls of the ventilated patient are apart from that statement and need
+no button: altitude, endobronchial intubation, the shunt fraction,
+haemoglobin, metabolism, the respiratory quotient, bicarbonate and the I:E
+ratio appear at the top of the panel as soon as the dose table has a
+ventilation row, with an anesthetic or without one. A ventilation row marks a
+patient under anesthesia, and these settings shape that patient's oxygen and
+carbon dioxide whatever else is given (Steven Shafer, 30 November 2026).
+
 Do not enter one change twice. If a drug's model reads the serum
 creatinine, entering a raised creatinine already lowers its renal
 clearance; lowering the **Renal function** slider as well counts the
@@ -671,8 +679,8 @@ saturation. The pH panel's title says which reading it shows.
 
 ## Shunt under anesthesia
 
-The **Shunt fraction** slider, shown while an inhaled anesthetic is in the
-dose table, sets the share of the cardiac output that passes no ventilated
+The **Shunt fraction** slider, shown while the dose table has a ventilation
+row, sets the share of the cardiac output that passes no ventilated
 alveoli. That blood reaches the arteries as it left the tissues, mixed venous:
 it takes up no oxygen and no anesthetic, and gives none off. Steven Shafer put
 the physics so (27 November 2026): if the anesthetic is entering from the
