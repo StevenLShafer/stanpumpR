@@ -1073,6 +1073,10 @@ helpIvDrugPageHTML <- function(drug, row, drugDefaults) {
                                helpFormatNumber(doses * f), stringsAsFactors = FALSE)
         names(absorbed) <- c(sprintf("%s dose (mg)", s$route), "Fraction absorbed",
                              "Amount absorbed (mg)")
+        # a relative bioavailability can exceed 1: its product with the dose is
+        # the dose that the reference band would give the same exposure, not a mass
+        if (oralSaturationForm(sat) == ORAL_SATURATION_STEP)
+          names(absorbed)[2:3] <- c("Relative bioavailability", "Equivalent dose (mg)")
         explanation <- switch(oralSaturationForm(sat),
           saturable = paste0(
             "<p>", s$route, " absorption <strong>saturates</strong>: the fraction absorbed falls as the dose ",

@@ -5,7 +5,7 @@ The model comes from Vaddady and colleagues (*Antimicrob Agents Chemother* 2020;
 The model has one compartment with first-order absorption. Its parameters are apparent (divided by the bioavailability):
 
 - **Absorption:** ka 1.42 /h.
-- **Clearance:** CL/F 6.21 L/h at 34 years, falling 0.54% per year of age: CL/F × (1 &minus; 0.0054 × (age &minus; 34)).
+- **Clearance:** CL/F 6.21 L/h at 34 years, falling 0.54% per year of age: CL/F × (1 &minus; 0.0054 × (age &minus; 34)). Below 18 years the age term is held at its value for 18, because the source studied adults; the label reports that children of at least 35 kg have adult exposures.
 - **Volume:** V/F 159 L at 75 kg, rising 0.79% per kg: V/F × (1 + 0.00788 × (weight &minus; 75)).
 - **Relative bioavailability by dose:** 1.20 below 30 mg, 1 from 30 to 120 mg, and 0.882 above 120 mg.
 
@@ -21,7 +21,7 @@ Weight is the source's own covariate on the volume, so it is kept as fitted and 
 
 ### Checks
 
-At the source's reference patient (34 years, 75 kg), on 100 mg once daily at steady state:
+At the source's reference patient (34 years, 75 kg), on 100 mg once daily at steady state, with [the scaling switch](help:models/fat-free-mass) off so that the source's parameters are used as printed:
 
 | | This model | Pifeltro label (Table 7) |
 |---|---|---|

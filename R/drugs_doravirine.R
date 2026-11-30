@@ -44,6 +44,10 @@
 # [decision] Confirm on Yee 2019's own equation (papers/pending-work.csv),
 # which this reading would need to be changed to if it says otherwise.
 #
+# AGE.  The age term is held at 18 below 18 (ADULT_AGE_TERM_FLOOR): the
+# source fitted it in adults, and the label's children of at least 35 kg had
+# adult exposures.
+#
 # NOT APPLIED.  CYP3A inducers and inhibitors (the label's section 7 and
 # Thoueille 2024's real-world model, which found potent CYP3A4 inhibitors
 # halve the clearance; abstract read) are interactions stanpumpR does not
@@ -109,7 +113,10 @@ doravirine <- function(weight, height, age, sex, adjustToFFM = TRUE)
   size <- pkSizeFactors(weight, height, age, sex, adjustToFFM,
                         legacyVolume = 1, legacyClearance = 1)
   pkW  <- if (isTRUE(adjustToFFM)) size$pkWeight else weight
-  cl <- DORAVIRINE_CL * (1 + DORAVIRINE_AGE_CL * (age - DORAVIRINE_AGE_REF)) *
+  # the source studied adults, so the age term floors at 18 (AGENTS.md, Age
+  # terms); the size factors keep the patient's own age
+  ageTerm <- max(age, ADULT_AGE_TERM_FLOOR)
+  cl <- DORAVIRINE_CL * (1 + DORAVIRINE_AGE_CL * (ageTerm - DORAVIRINE_AGE_REF)) *
     size$clearance
   v  <- DORAVIRINE_V * (1 + DORAVIRINE_WT_V * (pkW - DORAVIRINE_WT_REF))
 

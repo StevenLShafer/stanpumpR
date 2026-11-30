@@ -24,6 +24,12 @@ test_that("switch on: the weight term at the pharmacokinetic weight, clearance b
   expect_equal(set$v1, 159 * (1 + 0.00788 * (pkW - 75)), tolerance = 1e-12)
 })
 
+test_that("the age term floors at 18", {
+  at <- function(a) doravirine(40, 150, a, "male", adjustToFFM = FALSE)$PK$default$cl1 * 60
+  expect_equal(at(12), at(18))
+  expect_equal(at(18), 6.21 * (1 - 0.0054 * (18 - 34)), tolerance = 1e-12)
+})
+
 test_that("relative bioavailability steps at 30 and 120 mg", {
   sat <- doravirine(75, 175, 34, "male")$oralSaturation
   expect_equal(oralSaturationFraction(c(10, 29.9, 30, 100, 120, 120.1, 400), sat),
