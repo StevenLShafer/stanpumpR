@@ -52,9 +52,14 @@
 # doses, 100 to 1200 mg (MARAVIROC_DOSE_RANGE): below 100 mg FABS and ka fall
 # toward 0, which no study measured.
 #
-# NOT APPLIED.  Race (Asian: EH x exp(-0.0948), and terms on Vp and CLic whose
-# form is not printed) has no Patient Profile field; the curve is a
-# non-Asian's.  Food (a high-fat meal: ka x 0.547, ABSEmax x exp(-0.258), ED50
+# NOT APPLIED.  Race (Asian) is a joint effect on three parameters -- EH x
+# exp(-0.0948), printed, and terms on Vp and CLic whose functional form the
+# paper does NOT print -- so it cannot be applied faithfully: EH alone would be
+# neither the non-Asian reference nor a correct Asian curve.  The Race field
+# (R/race.R) exists since 2026-11-29, but this model deliberately does not read
+# it, because two of its three race terms are unrecoverable from the source
+# (Shafer, 2026-11-30); the curve is a non-Asian's.  Food (a high-fat meal: ka
+# x 0.547, ABSEmax x exp(-0.258), ED50
 # x exp(0.594)) is not applied: the reference is fasted, as most of the data
 # were (93.3% of profiles), and the label lets maraviroc be taken with or
 # without food; the paper finds a high-fat meal lowers the AUC by 26 to 43%.
