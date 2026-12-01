@@ -31,7 +31,3 @@ Trazodone tablets are labelled as trazodone hydrochloride, which is what the sou
 ### The band
 
 The band is the therapeutic reference range of the AGNP consensus guideline, 650 to 1500 ng/mL of trazodone in serum 12 hours after a dose, for depression (Hart 2026, *Pharmacopsychiatry* 59:166-295, Table 5, doi [10.1055/a-2860-7861](https://doi.org/10.1055/a-2860-7861)); its laboratory alert level is 3000 ng/mL. The typical value is the midpoint. Trazodone given at low doses for sleep is not meant to reach it.
-
-### Pregnancy
-
-No study has measured trazodone's pharmacokinetics in pregnancy, so nothing is applied. One case report found cord-blood concentrations close to the mother's, so the drug crosses the placenta.
