@@ -13,7 +13,8 @@ sys.path.insert(0, os.path.dirname(HERE))
 import test_digest_queue as tdq   # noqa: E402  (build() only; its main() is guarded)
 
 TEXT = "Warfarin population pharmacokinetics in 120 patients."
-tdq.PAPERS = [(s, TEXT, False) for s in ("PMID_201", "PMID_202", "PMID_203", "PMID_204", "PMID_205")]
+tdq.PAPERS = [(s, TEXT, False) for s in ("PMID_201", "PMID_202", "PMID_203", "PMID_204", "PMID_205",
+                                         "PMID_206", "PMID_207")]
 LOG = [
     # refused alone by the default model only (an entry from before the retry: no `model` key) -> retried
     {"stem": "PMID_201", "flagged": True, "batch_size": 1},
@@ -24,7 +25,15 @@ LOG = [
     {"stem": "PMID_203", "flagged": True, "batch_size": 1, "model": "claude-opus-5"},
     # refused in a pair only -> retried alone on the default model, as before
     {"stem": "PMID_204", "flagged": True, "batch_size": 2},
-    # never refused -> ordinary
+    # never refused -> ordinary (PMID_205)
+    # refused alone by the default model, then two retries that wrote no card and were not flagged (a plain-text
+    # refusal, a timeout) -> out of tries, left for a hand digest (CodeRabbit, PR #1141)
+    {"stem": "PMID_206", "flagged": True, "batch_size": 1},
+    {"stem": "PMID_206", "flagged": False, "batch_size": 1, "model": "claude-opus-5", "card_written": False},
+    {"stem": "PMID_206", "flagged": False, "batch_size": 1, "model": "claude-opus-5", "card_written": False},
+    # ...and after ONE such retry -> still queued: one transient failure does not end it
+    {"stem": "PMID_207", "flagged": True, "batch_size": 1},
+    {"stem": "PMID_207", "flagged": False, "batch_size": 1, "model": "claude-opus-5", "card_written": False},
 ]
 fails = []
 
@@ -52,6 +61,10 @@ with tempfile.TemporaryDirectory() as tmp:
     check("PMID_203 (refused by the safeguards even alone, on the default model and on claude-opus-5; "
           "digest it by hand)" in kept, "PMID_203 is named for a hand digest, with both models")
     check("PMID_204" in queued and "PMID_205" in queued, "a pair refusal and an unrefused paper are queued as before")
+    check("PMID_206" not in queued and "PMID_206 (refused by the default model's safeguards alone, and 2 tries on "
+          "claude-opus-5 wrote no card; digest it by hand)" in kept,
+          "PMID_206, two retries with no card and no refusal, is left for a hand digest")
+    check("PMID_207" in queued, "PMID_207, one retry with no card, is still queued")
 
 print("\n%s" % ("ALL PASS" if not fails else "FAILURES:\n  " + "\n  ".join(fails)))
 sys.exit(1 if fails else 0)

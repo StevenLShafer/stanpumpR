@@ -80,10 +80,19 @@ ns = {"os": os, "time": time, "json": json, "re": re, "subprocess": subprocess, 
       "CLAUDE": "claude.exe", "BATCH_TIMEOUT": 75 * 60, "stamp": "TEST-0000", "sha": "deadbeef",
       "today": "2026-11-19", "base": "PROMPT {CHECKOUT} {SHA} {CARDS}\n", "log": [],
       "queued_at": time.time(), "cards": types.SimpleNamespace(card_author=lambda p: (None, False)),
-      "batches": [["T_LOOP_A", "T_LOOP_B"], ["T_LOOP_C", "T_LOOP_D"], ["T_LOOP_E"]],
       # T_LOOP_E was refused alone by the default model, so the loop retries it on FALLBACK_MODEL (2026-12-01)
       "on_fallback": {"T_LOOP_E"}, "FALLBACK_MODEL": "claude-opus-5",
       "FALLBACK_DIGEST_BY": "Claude Opus 5 (unattended digest_run.py, retried on claude-opus-5)"}
+# The batches come from the SHIPPED batch construction, not a hand-built list (CodeRabbit, PR #1141): a
+# mixed queue first, to check that a paper on the fallback runs alone and the others still pair, then the
+# queue whose batches the loop below runs.
+build = "if True:\n" + text[text.index("    batches, pair = [], []"):start]
+mixed = {"queue": ["P1", "F1", "P2", "P3", "R1", "P4", "F2", "P5"], "flagged_pair": {"R1"},
+         "on_fallback": {"F1", "F2"}, "BATCH": 2}
+exec(compile(build, SRC, "exec"), mixed)
+built_mixed = mixed["batches"]
+ns["queue"], ns["flagged_pair"], ns["BATCH"] = ["T_LOOP_A", "T_LOOP_B", "T_LOOP_C", "T_LOOP_D", "T_LOOP_E"], set(), 2
+exec(compile(build, SRC, "exec"), ns)
 exec(compile(saver, SRC, "exec"), ns)     # def save_log, as shipped
 exec(compile(loop, SRC, "exec"), ns)
 
@@ -121,6 +130,11 @@ check(on_disk and all(seen.get(s) for s in ("T_LOOP_C", "T_LOOP_D")),
       "not at the end of the batch (observed: %s)" % on_disk)
 check("NO CARD" in lines and "- T_LOOP_A: NO CARD (see output)" in lines, "a batch with no card still says so")
 check(lines.count("## Batch") == 3, "every batch appears in the report")
+check(built_mixed == [["F1"], ["P1", "P2"], ["R1"], ["P3", "P4"], ["F2"], ["P5"]],
+      "the shipped batch construction runs each fallback and pair-refused paper alone and pairs the rest (%s)"
+      % built_mixed)
+check(ns["batches"] == [["T_LOOP_A", "T_LOOP_B"], ["T_LOOP_C", "T_LOOP_D"], ["T_LOOP_E"]],
+      "the loop ran the batches the shipped construction built (%s)" % ns["batches"])
 # the retry on FALLBACK_MODEL (2026-12-01)
 check([c["cmd"][1:4] for c in calls] == [["-p", "--output-format", "text"], ["-p", "--output-format", "text"],
                                          ["-p", "--model", "claude-opus-5"]],

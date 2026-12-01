@@ -90,6 +90,10 @@ BATCH_TIMEOUT = 75 * 60  # seconds for one claude run
 # "change your model".  The ID was checked with a headless call that day: `claude-opus-5` answers as Opus 5;
 # `claude-opus-5-0` does not exist.  A card it writes says so in `digest_by:`, so it can be found and re-read.
 FALLBACK_MODEL = "claude-opus-5"
+# A retry that ends with no card and no recognised refusal (a plain-text refusal, a timeout, a crash) would
+# otherwise be tried again on every run, spending tokens on a paper the default model already left for a person
+# (CodeRabbit, PR #1141).  Two such tries, so one transient failure does not end it, and then a hand digest.
+FALLBACK_TRIES = 2
 FALLBACK_DIGEST_BY = ("Claude Opus 5 (unattended digest_run.py, retried on %s after the default model's "
                       "safeguards refused it)" % FALLBACK_MODEL)
 args = sys.argv[1:]
@@ -405,7 +409,13 @@ try:
     flagged_alone = {e["stem"] for e in past if e.get("flagged") and e.get("batch_size") == 1}
     flagged_fallback = {e["stem"] for e in past if e.get("flagged") and e.get("batch_size") == 1
                         and e.get("model") == FALLBACK_MODEL}
-    on_fallback = flagged_alone - flagged_fallback   # refused alone by the default model only: retry on Opus 5
+    fallback_tries = {}
+    for e in past:
+        if e.get("model") == FALLBACK_MODEL and e.get("batch_size") == 1 and not e.get("card_written"):
+            fallback_tries[e["stem"]] = fallback_tries.get(e["stem"], 0) + 1
+    fallback_spent = {s for s, n in fallback_tries.items() if n >= FALLBACK_TRIES} - flagged_fallback
+    # refused alone by the default model only, and not yet out of tries: retry on Opus 5
+    on_fallback = flagged_alone - flagged_fallback - fallback_spent
     flagged_pair = {e["stem"] for e in past if e.get("flagged") and e.get("batch_size", 2) > 1} - flagged_alone
     for m in manifest:
         if m["stem"] in ocrd:
@@ -415,6 +425,10 @@ try:
         if m["stem"] in flagged_fallback:
             kept.append("%s (refused by the safeguards even alone, on the default model and on %s; digest it "
                         "by hand)" % (m["stem"], FALLBACK_MODEL))
+            continue
+        if m["stem"] in fallback_spent:
+            kept.append("%s (refused by the default model's safeguards alone, and %d tries on %s wrote no card; "
+                        "digest it by hand)" % (m["stem"], fallback_tries[m["stem"]], FALLBACK_MODEL))
             continue
         # An unattended run writes only a missing card, or rewrites one it wrote itself that nobody has
         # revised or reviewed since.  A stale hand-written card is left for an interactive session: on
