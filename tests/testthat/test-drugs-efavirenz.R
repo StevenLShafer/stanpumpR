@@ -30,6 +30,9 @@ test_that("CYP2B6: intermediate is 516GT (x 0.636), poor 516TT (x 0.636^2)", {
   expect_equal(cl("intermediate"), 9.4 * (1 - 0.364))
   expect_equal(cl("poor"), 9.4 * (1 - 0.364)^2)
   expect_error(efavirenz(70, 170, 40, "male", cyp2b6 = "fast"), "cyp2b6")
+  # a factor is read by its label, not its integer code
+  expect_equal(efavirenz(70, 170, 40, "male", adjustToFFM = FALSE,
+                         cyp2b6 = factor("normal"))$PK$default$cl1 * 60, 9.4)
 })
 
 test_that("switch on: the fat-free-mass factors anchored at Csajka's cohort", {

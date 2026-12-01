@@ -107,7 +107,7 @@ EFAVIRENZ_COHORT <- list(weight = 66, height = 172, age = 38, men = 170, women =
 efavirenz <- function(weight, height, age, sex, adjustToFFM = TRUE,
                       cyp2b6 = CYP2B6_DEFAULT)
 {
-  g <- EFAVIRENZ_CYP2B6[cyp2b6]
+  g <- EFAVIRENZ_CYP2B6[as.character(cyp2b6)]
   if (length(cyp2b6) != 1L || is.na(g))
     stop("Invalid cyp2b6 for efavirenz: ", paste(cyp2b6, collapse = ", "))
   p <- EFAVIRENZ_CSAJKA
