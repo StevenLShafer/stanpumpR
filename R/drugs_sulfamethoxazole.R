@@ -16,5 +16,6 @@ sulfamethoxazole <- function(weight, height, age, sex, adjustToFFM = TRUE,
 {
   cotrimoxazoleComponent(weight, height, age, sex, adjustToFFM, creatinine, pregnant,
                          SULFAMETHOXAZOLE_CL, SULFAMETHOXAZOLE_EGFR_EXP,
-                         SULFAMETHOXAZOLE_V, SULFAMETHOXAZOLE_KA, "sulfamethoxazole")
+                         SULFAMETHOXAZOLE_V, SULFAMETHOXAZOLE_KA, "sulfamethoxazole",
+                         COTRIMOXAZOLE_COHORT)
 }

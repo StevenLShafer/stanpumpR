@@ -12,7 +12,7 @@ Both components are from one study: Leegwater and colleagues (2024, *Clin Pharma
 
 ### What to keep in mind
 
-- **Inpatients, not outpatients.** No population model of either component fitted in outpatients with a renal term was found. Compared with the label's healthy volunteers, the trimethoprim curve runs about 60% high; sulfamethoxazole agrees.
+- **Inpatients, not outpatients.** No population model of either component fitted in outpatients with a renal term was found. Compared with the label's healthy volunteers, the trimethoprim curve runs about 60% high; sulfamethoxazole agrees with the label's unacetylated drug.
 - **No MIC line yet.** Susceptibility to the combination is tested with the two drugs together, so a line drawn on either panel alone would not mean what it does for a single drug. How to draw one is a decision for Steven Shafer.
 - **Trimethoprim raises serum creatinine** by blocking its secretion, without changing filtration. An eGFR read during treatment therefore understates renal function, and the curve read from it runs high.
 - **Adherence.** The curves assume every dose was taken; a patient at home may take less ([cautions](help:cautions)).

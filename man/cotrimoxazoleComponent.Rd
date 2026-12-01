@@ -16,7 +16,8 @@ cotrimoxazoleComponent(
   egfrExp,
   v,
   ka,
-  name
+  name,
+  cohort
 )
 }
 \arguments{
@@ -43,6 +44,8 @@ it also sets the weight the creatinine-clearance estimate uses.}
 eGFR exponent, volume (L) and absorption rate (/h)}
 
 \item{name}{the component's name, for the reference}
+
+\item{cohort}{the component's source cohort, for the size anchor}
 }
 \value{
 a list in the shape \code{getDrugPK()} expects

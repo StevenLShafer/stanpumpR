@@ -17,12 +17,17 @@ test_that("Table 2 at eGFR 68, with the switch off", {
   expect_equal(q$cl1 / p$cl1, ratio, tolerance = 1e-9)
 })
 
-test_that("the cohort's patient takes the published volume with the switch on", {
-  co <- COTRIMOXAZOLE_COHORT
+test_that("each component's own cohort takes the published volume with the switch on", {
+  # trimethoprim: the 52 with trimethoprim levels, 33 men and 19 women
+  co <- TRIMETHOPRIM_COHORT
   m <- getDrugPK("trimethoprim", co$weight, co$height, co$age, "male")$PK$default
   f <- getDrugPK("trimethoprim", co$weight, co$height, co$age, "female")$PK$default
-  # the cohort factor is the geometric mean of its man and woman, 108 to 60
-  expect_equal(exp((108 * log(m$v1) + 60 * log(f$v1)) / 168), 134, tolerance = 1e-9)
+  expect_equal(exp((33 * log(m$v1) + 19 * log(f$v1)) / 52), 134, tolerance = 1e-9)
+  # sulfamethoxazole: all 168, 108 men and 60 women
+  co <- COTRIMOXAZOLE_COHORT
+  m <- getDrugPK("sulfamethoxazole", co$weight, co$height, co$age, "male")$PK$default
+  f <- getDrugPK("sulfamethoxazole", co$weight, co$height, co$age, "female")$PK$default
+  expect_equal(exp((108 * log(m$v1) + 60 * log(f$v1)) / 168), 37.0, tolerance = 1e-9)
 })
 
 test_that("Bactrim is dosed in mg of trimethoprim and draws both components", {
@@ -57,7 +62,7 @@ test_that("the label's steady state at 160/800 mg twice daily, as the header giv
     sum(diff(w$Time[i]) * (head(w$Plasma[i], -1) + tail(w$Plasma[i], -1)) / 2) /
       diff(range(w$Time[i]))
   }
-  # label: trimethoprim 1.72, total sulfamethoxazole 68.0 mcg/mL
+  # label: trimethoprim 1.72, sulfamethoxazole 57.4 mcg/mL unacetylated (68.0 with its metabolite)
   expect_equal(avg("trimethoprim"), 2.7, tolerance = 0.04)
   expect_equal(avg("sulfamethoxazole"), 60, tolerance = 0.04)
 })

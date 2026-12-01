@@ -47,9 +47,9 @@
 # control stream as K23 = 0.4*CL/V2 BESIDE K20 = CL/V2, under which the
 # identified total is 1.4 x 0.97 = 1.36 L/h and these curves run 40% high
 # (Devin on #1130).  The supplement is not in the archive
-# (papers/pending-work.csv); the label's healthy steady state, 68.0 mcg/mL
-# at 800 mg twice daily, is nearer this reading (about 60) than the other
-# (about 43).
+# (papers/pending-work.csv); the label's healthy steady state of the parent,
+# 57.4 mcg/mL at 800 mg twice daily, is nearer this reading (about 60) than
+# the other (about 43).
 #
 # RENAL FUNCTION.  CKD-EPI 2009 (the source says "CKD-EPI"; its data are from
 # 2016-2021, before the 2021 equation was adopted) at the entered serum
@@ -63,16 +63,20 @@
 # albumin (26.6 g/L) and retrospective dosing records.  The label's healthy
 # volunteers taking 160/800 mg twice daily reached a mean steady-state
 # trimethoprim of 1.72 mcg/mL and total sulfamethoxazole of 68.0 mcg/mL
-# (Bactrim label, Clinical Pharmacology); this model gives about 2.7 and 61
-# for the reference man (test-drugs-trimethoprim.R): sulfamethoxazole agrees,
+# (Bactrim label, Clinical Pharmacology; its 57.4 mcg/mL "free" is the
+# unacetylated parent this model plots, the 68.0 total including the acetyl
+# metabolite); this model gives about 2.7 and 60 for the reference man
+# (test-drugs-trimethoprim.R): sulfamethoxazole agrees with 57.4,
 # and trimethoprim runs about 60% high, its clearance in these inpatients
 # being lower than the label's 8-10 h half-life implies (this model's is 19
 # h).  No outpatient population model with a renal term was found.
 #
 # BODY SIZE.  No size covariate, so V and CL take pkSizeFactors() anchored at
-# the cohort (Steven L. Shafer's rule of 2026-11-18): 108 men and 60 women,
-# 58.2 years, 76.7 kg, 174.0 cm (Table 1's means, the sexes pooled; the 52
-# patients with trimethoprim levels are not described separately).  The eGFR
+# each component's own cohort (Steven L. Shafer's rule of 2026-11-18), from
+# Table 1's means (the sexes pooled): sulfamethoxazole, all 168 patients, 108
+# men and 60 women, 58.2 years, 76.7 kg, 174.0 cm; trimethoprim, the 52 with
+# trimethoprim levels, 33 men and 19 women, 60.3 years, 80.6 kg, 173.8 cm
+# (CodeRabbit on #1130).  The eGFR
 # is indexed to body surface area and carries no weight, so the anchor
 # applies to the clearances too.  ka is not scaled.
 #
@@ -105,9 +109,12 @@ SULFAMETHOXAZOLE_EGFR_EXP <- 0.27
 SULFAMETHOXAZOLE_V        <- 37.0    # L
 SULFAMETHOXAZOLE_KA       <- 0.978   # /h
 COTRIMOXAZOLE_EGFR_REF <- 68     # mL/min/1.73 m2
-# Leegwater 2024, Table 1 (see BODY SIZE)
+# Leegwater 2024, Table 1 (see BODY SIZE): all patients (sulfamethoxazole)
+# and the 52 with trimethoprim levels
 COTRIMOXAZOLE_COHORT <- list(weight = 76.7, height = 174.0, age = 58.2,
                              men = 108, women = 60)
+TRIMETHOPRIM_COHORT <- list(weight = 80.6, height = 173.8, age = 60.3,
+                            men = 33, women = 19)
 
 #' One component of cotrimoxazole (Leegwater 2024)
 #'
@@ -118,14 +125,16 @@ COTRIMOXAZOLE_COHORT <- list(weight = 76.7, height = 174.0, age = 58.2,
 #' @param cl,egfrExp,v,ka the component's clearance (L/h at eGFR 68), its
 #'   eGFR exponent, volume (L) and absorption rate (/h)
 #' @param name the component's name, for the reference
+#' @param cohort the component's source cohort, for the size anchor
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @keywords internal
 cotrimoxazoleComponent <- function(weight, height, age, sex, adjustToFFM,
-                                   creatinine, pregnant, cl, egfrExp, v, ka, name)
+                                   creatinine, pregnant, cl, egfrExp, v, ka, name,
+                                   cohort)
 {
   size <- pkSizeFactors(weight, height, age, sex, adjustToFFM,
                         legacyVolume = 1, legacyClearance = 1,
-                        cohort = do.call(cohortSizeFactors, COTRIMOXAZOLE_COHORT))
+                        cohort = do.call(cohortSizeFactors, cohort))
   scr  <- adultEquivalentCreatinine(creatinine, age, sex)
   gfrPregnancy <- pregnancyGfrFactor(pregnant, creatinine)
   egfr <- egfrCKDEPI2009(age, sex, scr) * gfrPregnancy
@@ -180,5 +189,5 @@ trimethoprim <- function(weight, height, age, sex, adjustToFFM = TRUE,
 {
   cotrimoxazoleComponent(weight, height, age, sex, adjustToFFM, creatinine, pregnant,
                          TRIMETHOPRIM_CL, TRIMETHOPRIM_EGFR_EXP, TRIMETHOPRIM_V,
-                         TRIMETHOPRIM_KA, "trimethoprim")
+                         TRIMETHOPRIM_KA, "trimethoprim", TRIMETHOPRIM_COHORT)
 }
