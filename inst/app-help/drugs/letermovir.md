@@ -1,0 +1,32 @@
+Letermovir (Prevymis) prevents cytomegalovirus (CMV) infection and disease after a hematopoietic stem cell or kidney transplant. It inhibits the viral terminase complex. It is given by mouth or as a 1-hour intravenous infusion.
+
+### The model
+
+Prohn 2021 fitted 2888 concentrations from 399 people at steady state, 363 of them recipients of an allogeneic hematopoietic stem cell transplant (HSCT), aged 18 to 75 years and weighing 35 to 142 kg. The model is the one the Prevymis label's exposures come from.
+
+- **Clearance:** 4.84 L/h. With ciclosporin it is 3.38 L/h.
+- **Volumes:** central 19.7 L, peripheral 25.8 L (39% smaller in Asian patients: enter **Race** in the Patient Profile), intercompartmental clearance 1.54 L/h.
+- **Absorption:** in transplant recipients, 35% of an oral dose reaches the circulation (85% with ciclosporin), at 0.150 /h after a lag of 0.674 h. Healthy volunteers absorb almost all of it, ten times faster; the model uses the transplant recipients' values, the patients letermovir is given to.
+- **Body size:** no parameter has a size term (weight did not improve the fit). When [the scaling switch](help:models/fat-free-mass) is on, every volume and clearance scales by fat-free mass, so that a patient like the study's typical one (75 kg, 51 years) receives the published values.
+
+### Ciclosporin is not modelled
+
+stanpumpR models no drug interactions here, so the curve is for a patient not taking ciclosporin. The label's dose with ciclosporin is 240 mg once daily, because ciclosporin lowers letermovir's clearance and raises its oral bioavailability: the label's median steady-state AUC is 60,800 ng·h/mL for 240 mg by mouth with ciclosporin, against 34,400 for 480 mg without it.
+
+### Dose
+
+The label's adult dose is 480 mg once daily by mouth or as a 1-hour intravenous infusion (240 mg with ciclosporin). Enter `480 mg PO qd` at time 0. For the intravenous form, a `480 mg/hr` infusion for 1 hour, repeated daily, matches the label; `480 mg qd` gives it as a bolus.
+
+Without ciclosporin the model gives a steady-state AUC of 34,300 ng·h/mL by mouth and 99,200 intravenously for a typical patient, against the label's medians of 34,400 and 100,000 (its Table 12, which comes from this model).
+
+### An independent check
+
+Royston 2025 measured troughs in 40 adult HSCT recipients in Geneva taking letermovir by mouth and found them about 1.8-fold lower than this model predicts (2.6-fold with ciclosporin). The curve may overstate the concentrations of patients outside the trials.
+
+### Children and other patients
+
+The label also doses children by weight and kidney transplant recipients; the model was fitted in adult HSCT recipients only, and its curve for a child is an extrapolation. Moderate and severe hepatic impairment raise exposure 1.6- and 3.8-fold, and renal impairment up to 1.9-fold (label); the model includes neither.
+
+### What is not plotted
+
+There is no concentration-response relation and no band.
