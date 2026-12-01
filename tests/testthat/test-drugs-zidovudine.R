@@ -69,7 +69,7 @@ test_that("the library row", {
   row <- lab[lab$Drug == "zidovudine", ]
   expect_setequal(unlist(row$Units), c("mg", "mg/kg", "mg/hr", "mg/kg/hr", "mg PO",
                                        "mg PO bid", "mg PO tid", "mg/kg PO",
-                                       "mg/kg PO bid", "mg/kg PO tid", "mg/kg PO qid",
+                                       "mg/kg PO bid", "mg/kg PO tid", "mg/kg PO qid", "mg/kg PO q4h",
                                        "mg/m2 PO", "mg/m2 PO bid", "mg/m2 PO tid"))
   expect_identical(row$Concentration.Units, "mcg")
   expect_identical(row$Category, "Other")
