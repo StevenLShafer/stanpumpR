@@ -82,7 +82,8 @@ ns = {"os": os, "time": time, "json": json, "re": re, "subprocess": subprocess, 
       "queued_at": time.time(), "cards": types.SimpleNamespace(card_author=lambda p: (None, False)),
       # T_LOOP_E was refused alone by the default model, so the loop retries it on FALLBACK_MODEL (2026-12-01)
       "on_fallback": {"T_LOOP_E"}, "FALLBACK_MODEL": "claude-opus-5",
-      "FALLBACK_DIGEST_BY": "Claude Opus 5 (unattended digest_run.py, retried on claude-opus-5)"}
+      "FALLBACK_DIGEST_BY": "Claude Opus 5 (unattended digest_run.py, retried on claude-opus-5)",
+      "UNTRIED_MAX_MINUTES": 1}
 # The batches come from the SHIPPED batch construction, not a hand-built list (CodeRabbit, PR #1141): a
 # mixed queue first, to check that a paper on the fallback runs alone and the others still pair, then the
 # queue whose batches the loop below runs.

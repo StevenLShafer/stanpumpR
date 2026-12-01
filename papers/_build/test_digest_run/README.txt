@@ -4,6 +4,7 @@ Tests for digest_run.py's batch deadline, per-card logging and queue ORDER (2026
     C:\Python314\python.exe -E test_loop.py           # the batch loop: timeout logged, next batch still runs
     C:\Python314\python.exe -E test_queue_order.py    # step 3: what is digested first, and that nothing starves
     C:\Python314\python.exe -E test_fallback_queue.py # step 3: a paper refused alone is retried once on Opus 5
+    C:\Python314\python.exe -E test_untried.py        # step 4: only a CLI that failed at startup is not a try
 
 All three exec the SHIPPED code straight out of ..\digest_run.py (it is a script, so it cannot be imported):
 test_run_claude.py execs class Job / read_text / run_claude and drives them with fake_claude.py, and test_loop.py

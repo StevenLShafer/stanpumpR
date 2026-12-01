@@ -94,6 +94,7 @@ FALLBACK_MODEL = "claude-opus-5"
 # otherwise be tried again on every run, spending tokens on a paper the default model already left for a person
 # (CodeRabbit, PR #1141).  Two such tries, so one transient failure does not end it, and then a hand digest.
 FALLBACK_TRIES = 2
+UNTRIED_MAX_MINUTES = 1   # a CLI that fails at startup returns in seconds; anything longer reached the model
 FALLBACK_DIGEST_BY = ("Claude Opus 5 (unattended digest_run.py, retried on %s after the default model's "
                       "safeguards refused it)" % FALLBACK_MODEL)
 args = sys.argv[1:]
@@ -620,9 +621,12 @@ try:
         note_cards()
         flagged = bool(re.search(r"safeguards flagged", out, re.I))
         # The model never saw the paper: FALLBACK_MODEL is not available, or the CLI is logged out.  Recorded so
-        # that it does not count against FALLBACK_TRIES (CodeRabbit, PR #1141).
-        untried = bool(re.search(r"issue with the selected model|Failed to authenticate|not logged in|"
-                                 r"Please run /login|OAuth session expired", out, re.I))
+        # that it does not count against FALLBACK_TRIES (CodeRabbit, PR #1141).  Only a CLI that FAILED AT STARTUP
+        # qualifies: it exits on its own, non-zero, within seconds (measured 2026-12-01).  A timeout, or a run that
+        # worked for minutes and whose output merely contains one of these phrases, is a try (CodeRabbit, PR #1141).
+        untried = (code not in (0, "timeout") and mins < UNTRIED_MAX_MINUTES
+                   and bool(re.search(r"issue with the selected model|Failed to authenticate|not logged in|"
+                                      r"Please run /login|OAuth session expired", out, re.I)))
         for s in batch:
             e = entries.get(s)
             if e is None:          # no card: the batch's exit and output are the record of why
