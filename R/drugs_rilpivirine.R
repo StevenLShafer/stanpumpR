@@ -57,7 +57,7 @@
 # The model's half-life is ln 2 x 401 / 11.7 = 23.8 h ("24 h", Results).  The
 # Edurant label gives a terminal half-life of "approximately 50 hours", and
 # the authors (Discussion) attribute the difference to their design: most of
-# their samples were drawn within 28 hours of a dose, which cannot see the
+# their samples were drawn within 28 hours of a dose (all 1.25 to 36 h), which cannot see the
 # terminal redistribution, and their V/F of 401 L is below the 1,064 L of a
 # two-compartment model fitted to the phase 3 data (their reference 1).  So
 # THE CURVE IS RIGHT OVER A DOSING INTERVAL AT STEADY STATE AND TOO FAST ON
@@ -178,8 +178,8 @@ rilpivirine <- function(weight, height, age, sex, adjustToFFM = TRUE)
       "monitoring, 25 mg once daily): one compartment with zero-order absorption ",
       "over 4 h, CL/F 11.7 L/h, V/F 401 L, no covariates; anchored at the ",
       "cohort's medians (74 kg, 175 cm, 46 years, 181 men, 68 women). The ",
-      "half-life, 24 h, is about half the label's 50 h, the sampling having ",
-      "ended by about 28 h, so accumulation and washout are drawn too fast. ",
+      "half-life, 24 h, is about half the label's 50 h, most samples having been ",
+      "drawn within 28 h of a dose (all within 36 h), so accumulation and washout are drawn too fast. ",
       "Doses in mg of rilpivirine as labelled. https://doi.org/10.1128/AAC.00899-16")
   )
 }
