@@ -620,6 +620,6 @@ METABOLITE_FORMATION_BASIS <- data.frame(
            "M6SUZ", "aprocitentan", NA_character_,
            rep(NA_character_, 3), "dihydroartemisininSet",
            "levosimendanOR1896Chain", NA_character_,
-           "esketamineParameters", NA_character_, NA_character_),
+           "esketamineParameters", NA_character_, NA_character_, NA_character_),
   stringsAsFactors = FALSE
 )
