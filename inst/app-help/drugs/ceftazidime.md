@@ -54,7 +54,3 @@ The model's healthy clearance is about 17% above the label's. The source's table
 The line is free ceftazidime at 8 mg/L. This is the susceptible breakpoint of ceftazidime-avibactam for Enterobacterales and *Pseudomonas aeruginosa*, set by the FDA, CLSI and EUCAST, and it is the source's own target (free ceftazidime above 8 mg/L for half the dosing interval). Ceftazidime is less than 10% bound to plasma proteins, so the line is drawn at 8.9 mg/L of total ceftazidime.
 
 No shaded band is drawn. stanpumpR's antibiotic band marks the expected bactericidal concentrations (MBC) of the common pathogens, and no MBC distribution for ceftazidime with avibactam has been read.
-
-### Pregnancy
-
-There is no population model or paired study of ceftazidime in pregnancy. One early study found serum levels in mid-pregnancy about half of those expected in non-pregnant people. Ceftazidime is cleared by filtration, which rises about 50% in late pregnancy, so for a pregnant patient with a blank creatinine the normalised creatinine clearance is raised by that amount. Above 100 mL/min/1.73 m² the renal term is nearly flat, so this changes the curve little.

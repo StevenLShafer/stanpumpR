@@ -35,7 +35,3 @@ Lipitor tablets are labelled as atorvastatin (a 10 mg tablet contains 10.36 mg o
 ### The band
 
 No band is drawn. Statins are dosed to the cholesterol response, not to a concentration, and no therapeutic range for atorvastatin is established; the Lipitor label states none.
-
-### Pregnancy
-
-No study has measured atorvastatin's pharmacokinetics in pregnancy, so nothing is applied. The label advises stopping atorvastatin when pregnancy is recognised.
