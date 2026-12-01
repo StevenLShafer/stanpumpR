@@ -22,7 +22,7 @@ For a 70 kg patient on 40 mg every other week, the steady-state trough is 7.0 mc
 
 ### Product and doses
 
-Humira and its biosimilars, `mg SC` with the schedules `qwk` and `q2wk`. The usual adult dose for rheumatoid arthritis is `40 mg SC q2wk`. Induction for Crohn's disease, ulcerative colitis and hidradenitis is 160 mg on day 1 and 80 mg on day 15. From day 29 the label gives 40 mg every other week in Crohn's disease and ulcerative colitis, and 40 mg weekly or 80 mg every other week in hidradenitis. Enter that as `160 mg SC` at 0, `80 mg SC` at 2 weeks, and `40 mg SC q2wk` (or, in hidradenitis, `40 mg SC qwk` or `80 mg SC q2wk`) at 4 weeks.
+Humira and its biosimilars, `mg SC` with the schedules `qwk` and `q2wk`. The usual adult dose for rheumatoid arthritis is `40 mg SC q2wk`. In adults, induction for Crohn's disease, ulcerative colitis and hidradenitis is 160 mg on day 1 and 80 mg on day 15. From day 29 the label gives 40 mg every other week in Crohn's disease and ulcerative colitis, and 40 mg weekly or 80 mg every other week in hidradenitis. Enter that as `160 mg SC` at 0, `80 mg SC` at 2 weeks, and `40 mg SC q2wk` (or, in hidradenitis, `40 mg SC qwk` or `80 mg SC q2wk`) at 4 weeks. Children are dosed by weight, at lower doses (the label's section 2: in Crohn's disease, 80 mg, 40 mg and then 20 mg every other week from 17 to under 40 kg).
 
 ### What is not plotted
 
