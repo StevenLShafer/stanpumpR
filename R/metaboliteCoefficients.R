@@ -578,7 +578,10 @@ METABOLITE_FORMATION_BASIS <- data.frame(
              # Esketamine (2026-11-30, Perez-Ruixo 2021): its hepatic
              # compartment forms noresketamine, and parent and metabolite are
              # both built by esketamineParameters() (R/drugs_esketamine.R).
-             "esketamine"),
+             "esketamine",
+             # Remdesivir (2026-12-01, Roberts 2025): one integrated fit of
+             # remdesivir and GS-441524 (R/drugs_remdesivir.R).
+             "remdesivir"),
   metabolite = c("morphine", "hydromorphone", "oxymorphone",
                  "enalaprilat", "prednisolone",
                  "desethylamiodarone", "dehydroaripiprazole", "salicylate",
@@ -590,7 +593,7 @@ METABOLITE_FORMATION_BASIS <- data.frame(
                  "nortriptyline", "doxorubicinLiposomalFree", "ACT333679", "M6SUZ",
                  "aprocitentan", "colistin",
                  "MEGX", "norpethidine", "PPX", "dihydroartemisinin", "OR1896",
-                 "tenofovir", "noresketamine"),
+                 "tenofovir", "noresketamine", "remdesivirGS441524"),
   basis = c("reads", "reads", "reads",
             "shared", "shared",
             rep("joint", 17), "reads", "joint", "joint", "shared", "shared",
@@ -599,7 +602,8 @@ METABOLITE_FORMATION_BASIS <- data.frame(
             "shared",         # artemether
             "shared",         # levosimendan
             "joint",          # tenofovirAlafenamide
-            "shared"),        # esketamine
+            "shared",         # esketamine
+            "joint"),         # remdesivir
   uses = c("libraryReferenceClearance", "hydromorphone",
            "libraryReferenceClearance",
            "enalaprilatSet", "prednisolonePairSystem",
@@ -607,6 +611,6 @@ METABOLITE_FORMATION_BASIS <- data.frame(
            "M6SUZ", "aprocitentan", NA_character_,
            rep(NA_character_, 3), "dihydroartemisininSet",
            "levosimendanOR1896Chain", NA_character_,
-           "esketamineParameters"),
+           "esketamineParameters", NA_character_),
   stringsAsFactors = FALSE
 )
