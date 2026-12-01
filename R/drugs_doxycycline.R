@@ -41,7 +41,8 @@
 # 26.7 mcg.h/mL.  At the cohort's 56.3 kg of FFM this model gives 2.69 h, 1.49
 # and 26.3; two compartments at KTR would peak at 2.0 h.
 #
-# THE STUDY EFFECTS (Claude's reading, recorded as a [decision] for Shafer).
+# THE STUDY EFFECTS (settled by Steven L. Shafer, 2026-12-01: the reference
+# values).
 # Table 3 also fits between-study differences: CL x (1 - 0.241) and V x (1 -
 # 0.245) in studies 20-80 against the reference study 10; relative F x (1 +
 # 0.516) in studies 20, 70 and 80 and x (1 - 0.146) in studies 40 and 60
@@ -49,7 +50,9 @@
 # model uses the reference values as printed.  The label settles it: its
 # MPC-120 AUC of 26.7 is study 10's design (120 mg MPC against a 100 mg
 # tablet), and the reference values reproduce it (26.3); the other studies'
-# CL and F give about twice that.
+# CL and F give about twice that.  The old capsule label's 200 mg figures
+# split (its peak matches the reference values, its 24-h level study 70's),
+# so the current MPC label decides it (Devin's review of #1120).
 #
 # THE PRODUCT.  The conventional-release capsule (the source's "Doryx
 # capsule"), as the generic doxycycline hyclate capsules are:
