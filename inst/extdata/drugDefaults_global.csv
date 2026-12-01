@@ -83,6 +83,7 @@ amiodaroneIV,mcg,mg,mg/min,mg,"mg,mg/kg,mg/min,mg/hr",#C2185B,0,0,0,0,0,IV,Other
 escitalopram,ng,,,mg PO,"mg PO,mg PO qd,mg PO bid",#00838F,20,40,30,0,0,IV,Antidepressants
 citalopram,ng,,,mg PO,"mg PO,mg PO qd,mg PO bid",#26C6DA,50,110,80,0,0,IV,Antidepressants
 sertraline,ng,,,mg PO,"mg PO,mg PO qd,mg PO bid",#558B2F,10,50,30,0,0,IV,Antidepressants
+trazodone,ng,,,mg PO,"mg PO,mg PO qd,mg PO bid,mg PO tid",#8E6C3A,650,1500,1075,0,0,IV,Antidepressants
 paroxetine,ng,,,mg PO,"mg PO,mg PO qd,mg PO bid",#9E9D24,30,80,40,0,0,IV,Antidepressants
 duloxetine,ng,,,mg PO,"mg PO,mg PO qd,mg PO bid",#EF6C00,20,120,60,0,0,IV,Antidepressants
 mirtazapine,ng,,,mg PO,"mg PO,mg PO qd,mg PO bid",#6D4C41,30,80,50,0,0,IV,Antidepressants
