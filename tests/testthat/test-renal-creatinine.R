@@ -176,6 +176,8 @@ renalDrugs <- c("mycophenolate",  # Cockcroft-Gault on CL and V1 (van Hest 2005)
                 # Cockcroft-Gault on tenofovir's CL/F (Thoueille 2023); TAF
                 # names the field so the tenofovir it forms reads it
                 "tenofovirAlafenamide", "tenofovir",
+                # Cockcroft-Gault per 1.73 m2 on clearance, a hinge at 70.1 mL/min (Chan 2023)
+                "nirmatrelvir",
                 # Cockcroft-Gault, and Schwartz under 13, on clearance as a hinge (Zuo 2020)
                 "zanamivir")
 
