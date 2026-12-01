@@ -576,20 +576,49 @@ with the sum over every soluble gas, nitrogen included, and
     \dot V'_{O_2}/\rho & F_{A,O_2} > 0,\\
     0 & \text{otherwise},
   \end{cases} \label{eq:vo2amb}\\
-  \dot V^{\text{amb}}_{CO_2} &= \frac{\gamma(T)\,\VA\,P_A}{1000}\,\frac{\kappa(T)}{\rho} .
+  \dot V^{\text{amb}}_{CO_2} &= \frac{\kappa(T)}{1000\,\rho}
+    \Bigl[(1-\sigma)\,\gamma(T)\,E\,P_A + \sigma\,B\Bigr] .
   \label{eq:vco2amb}
 \end{align}
-Equation~\eqref{eq:vco2amb} is the carbon dioxide the lungs excrete, from the
-carbon dioxide state $P_A$ and the constant $\gamma$ of
-section~\ref{sec:co2}: the other gases take the excretion, not the
-production. Without the carbon dioxide state (GasMan's mode) it is
-$\mathrm{RQ}\,\dot V^{\text{amb}}_{O_2}$. The carbon dioxide fraction of
-exhaled gas, which the absorber removes from whatever is rebreathed, is
+Equation~\eqref{eq:vco2amb} is the carbon dioxide that enters the alveolar
+gas from the blood, from the carbon dioxide state $P_A$ and the constants of
+section~\ref{sec:co2}: what is exhaled, $\gamma E P_A$, plus the change in
+what the alveolar gas holds, $\gamma V_A\,dP_A/dt$. Here $E$ is the volume
+exhaled from the alveoli per minute,
 \begin{equation}
-  c_E = \min\!\left(\frac{\dot V^{\text{amb}}_{CO_2}}{\MV},\ 0.5\right)
-  \quad(\MV > 0), \qquad c_E = 0 \quad (\MV = 0).
+  E = \VA + \max(-u,\,0),
+  \label{eq:exhaled}
+\end{equation}
+the alveolar ventilation plus any gas the blood gives back;
+$\sigma = \gamma V_A / C_L$ is the gas's share of the lung's carbon dioxide
+store $C_L$ (the alveolar gas and the arterial blood, section~\ref{sec:co2});
+and $B = C_L\,(dP_A/dt)_{E=\VA} + \gamma\,\VA\,P_A$ is what the blood brings to
+that store, with the derivative read from the first row of the carbon
+dioxide system at $E = \VA$ (the blood's delivery does not depend on $E$). While $u<0$,
+$E$ depends on $u$ and equation~\eqref{eq:u} is solved for it: with
+$a = \kappa\gamma P_A(1-\sigma)/(1000\rho)$ and $u_0$ the value of
+equation~\eqref{eq:u} at $E=\VA$, $u = u_0/(1-a)$. Without the carbon dioxide
+state (GasMan's mode) $\dot V^{\text{amb}}_{CO_2}$ is
+$\mathrm{RQ}\,\dot V^{\text{amb}}_{O_2}$.
+
+Until the round-3 audits of 2026-11-30 (Devin, ChatGPT and Gemini, each
+independently) the term was $\gamma\VA P_A$ alone. Carbon dioxide then left
+only in the ventilation, never in gas the blood gave back, and carbon
+dioxide accumulating in the alveoli displaced nothing: after 60\% nitrous
+oxide the alveolar partial pressures summed to 716~mmHg of the 713
+available with no fall in end-tidal carbon dioxide, and after 50 minutes of
+apnoea on oxygen to 797. They now hold the pressure available to the
+coupling's step error (within 2~mmHg), and end-tidal carbon dioxide falls
+by about 0.7~mmHg as the nitrous oxide pours back.
+
+The carbon dioxide fraction of exhaled gas, which the absorber removes from
+whatever is rebreathed, is
+\begin{equation}
+  c_E = \min\!\left(\frac{\kappa\,\gamma\,E\,P_A/(1000\rho)}{\MV},\ 0.5\right),
   \label{eq:ce}
 \end{equation}
+and 0 while the ventilation is 0 (apnoea), where the circuit blend rebreathes
+nothing and does not use it.
 The same $u$ and $c_E$ enter the equations of every gas, oxygen included.
 Carbon dioxide is not one of the carried tensions $F$, so in the alveoli the
 carried tensions sum to the dry gas pressure less the carbon dioxide.
@@ -792,7 +821,7 @@ $f_{\text{fat}}$ the share of cardiac output of the groups without a store
   P_a &= (1 - s)\,k\,P_A + s\,P_v && \text{arterial, as read at 37\,\degC}, \label{eq:paco2}\\
   P_v &= \sum_j f_j\,P_j + f_{\text{fat}}\,P_a && \text{mixed venous}, \label{eq:pvco2}\\
   C_j \frac{\dd P_j}{\dd t} &= \beta\,f_j\,\Qco\,(P_a - P_j) + M_j, \label{eq:co2tissue}\\
-  C_L \frac{\dd P_A}{\dd t} &= \beta\,(1 - s)\,\Qco\,(P_v - k\,P_A) - \gamma\,\VA\,P_A . \label{eq:co2lung}
+  C_L \frac{\dd P_A}{\dd t} &= \beta\,(1 - s)\,\Qco\,(P_v - k\,P_A) - \gamma\,E\,P_A . \label{eq:co2lung}
 \end{align}
 Solving equations~\eqref{eq:paco2} and \eqref{eq:pvco2} together gives the
 mixed venous tension as a linear function of the state,
@@ -834,13 +863,13 @@ state does not depend on the ventilation.
 
 \subsection{Coupling to the other gases}
 
-The carbon dioxide system depends on no other gas. The other gases take the
-carbon dioxide excreted (\code{gasCO2Excretion()}),
-\[
-  E = \gamma(T)\,\VA\,P_A\ \text{mL/min STPD},
-\]
-through equations~\eqref{eq:vco2amb} and \eqref{eq:ce}, evaluated at the
-start of each sub-step. While hyperventilation empties the stores the
+The carbon dioxide system depends on the other gases only through the
+volume exhaled, $E$ of equation~\eqref{eq:exhaled}: its alveolar row excretes
+$\gamma(T)\,E\,P_A$ mL/min STPD (\code{gasCO2Excretion()}), which is
+$\gamma\VA P_A$ unless the blood is giving gas back. The other gases take
+the carbon dioxide entering the alveolar gas through
+equations~\eqref{eq:vco2amb} and \eqref{eq:ce}, evaluated at the start of
+each sub-step. While hyperventilation empties the stores the
 excretion exceeds the production, and while they fill it is less.
 
 \subsection{What is reported}

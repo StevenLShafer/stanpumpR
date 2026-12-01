@@ -143,6 +143,8 @@ app_server <- function(input, output, session) {
     if (!is.null(start)) return(start)
     nothing <- nothingToDraw()
     if (!is.null(nothing)) return(nothing)
+    hypoxia <- tryCatch(hypoxiaNothingShown(), error = function(e) NULL)
+    if (!is.null(hypoxia)) return(hypoxia)
     plotFailure(main_plot())
   })
 
@@ -1488,33 +1490,87 @@ app_server <- function(input, output, session) {
   # and the alveolar ventilation: total fresh gas flow is the sum of the air,
   # oxygen and nitrous oxide rows, so changing any one of them changes every gas
   # trajectory.  There is deliberately no per-gas change detection.
+  # The gas engine at the session's patient and physiology, to a time
+  gasRunTo <- function(DT, maximum) {
+    simulateGases(
+      DT,
+      weight  = weight(),
+      physiology = physiology(),
+      temperature = bodyTemperature(),
+      altitude = altitude(),
+      endobronchial = endobronchial(),
+      haemoglobin = haemoglobin(),
+      shunt = shunt(),
+      ieRatio = ieRatio(),
+      metabolism = metabolism(),
+      respiratoryQuotient = respiratoryQuotient(),
+      bicarbonate = bicarbonate(),
+      physiologyEvents = physiologyEvents(),
+      age     = age(),
+      maximum = maximum,
+      # The compartments scaled by body composition (getGasBody())
+      height  = height(),
+      sex     = sex(),
+      adjustToFFM = adjustToFFM()
+    )
+  }
+  # ... to the end of the plot
+  gasRunFull <- reactive({
+    req(testCovariates(), is.null(timeUnitViolation()), is.null(gasRowsProblem()))
+    DT <- doseTableClean()
+    if (is.null(DT)) return(NULL)
+    gasRunTo(DT, plotMaximum())
+  })
+
+  # Unsustainable hypoxia (Steven L. Shafer, 2026-12-01; GAS_HYPOXIA_STOP_SATURATION
+  # in R/constants.R): the time the arterial oxygen saturation first reaches
+  # 50%, or NULL.  Nothing is simulated past it, gas or drug: every
+  # simulation runs to simulationMaximum(), while the axis keeps the plot's
+  # own length, so the curves end where the simulation stopped.  NULL too
+  # while the gas engine cannot run (which the plot area then says).
+  hypoxiaStop <- reactive({
+    sim <- tryCatch(gasRunFull(), error = function(e) NULL)
+    stop <- gasHypoxiaStop(sim)
+    if (is.null(stop) || !is.finite(stop)) return(NULL)
+    stop
+  })
+  simulationMaximum <- reactive({
+    stop <- hypoxiaStop()
+    if (is.null(stop)) plotMaximum() else min(plotMaximum(), stop)
+  })
+  # What the app says of it, the time as the plot shows time
+  hypoxiaNotice <- reactive({
+    stop <- hypoxiaStop()
+    if (is.null(stop)) return(NULL)
+    if (stop <= 0) return(hypoxiaStopMessage())
+    # As the plot shows time: a clock time in clock mode (Devin's review of
+    # PR 1126), else elapsed in the plot's unit
+    format <- timeFormat(timeUnit(), if (is.null(input$timeMode)) TIME_MODE_DEFAULT else input$timeMode)
+    start <- tryCatch(procedureStart(), error = function(e) "")
+    if (isClockFormat(format) && isValidReferenceTime(start) && round(stop) < MINS_PER_DAY)
+      return(hypoxiaStopMessage(deltaToClockTime(start, stop)))
+    hypoxiaStopMessage(paste(
+      signif(stop / TIME_UNITS[[timeUnit()]], 3), timeUnit()
+    ))
+  })
+  # The stop is at or before the start of the window drawn, so there is
+  # nothing to draw or to play: the plot area says so (plotMessage())
+  hypoxiaNothingShown <- reactive({
+    stop <- hypoxiaStop()
+    if (is.null(stop)) return(NULL)
+    minimum <- tryCatch(plotMinimum(), error = function(e) 0)
+    if (stop <= max(minimum, 0)) hypoxiaNotice() else NULL
+  })
+
   gases <- reactive({
     profileCode({
       outputComments("In gases", level = DEBUG_LEVEL_VERBOSE)
       req(testCovariates(), is.null(timeUnitViolation()), is.null(gasRowsProblem()))
       DT <- doseTableClean()
       if (is.null(DT)) return(list())
-      sim <- simulateGases(
-        DT,
-        weight  = weight(),
-        physiology = physiology(),
-        temperature = bodyTemperature(),
-        altitude = altitude(),
-        endobronchial = endobronchial(),
-        haemoglobin = haemoglobin(),
-        shunt = shunt(),
-        ieRatio = ieRatio(),
-        metabolism = metabolism(),
-        respiratoryQuotient = respiratoryQuotient(),
-        bicarbonate = bicarbonate(),
-        physiologyEvents = physiologyEvents(),
-        age     = age(),
-        maximum = plotMaximum(),
-        # The compartments scaled by body composition (getGasBody())
-        height  = height(),
-        sex     = sex(),
-        adjustToFFM = adjustToFFM()
-      )
+      # To the end of the plot, or to the hypoxia stop (hypoxiaStop())
+      stop <- hypoxiaStop()
+      sim <- if (is.null(stop)) gasRunFull() else gasRunTo(DT, stop)
       gasRows <- DT[isGasDrug(DT$Drug), , drop = FALSE]
 
       # "Time until threshold" for the gases is only worked out when it is
@@ -1534,7 +1590,7 @@ app_server <- function(input, output, session) {
         sim,
         gasRows,
         drugDefaults(),
-        plotMaximum(),
+        simulationMaximum(),
         washout = washout,
         age     = age(),
         macThreshold = macThreshold(),
@@ -1934,8 +1990,10 @@ app_server <- function(input, output, session) {
         antiseizureInteractions = antiseizureInteractions(),
         fits = bayesFitCache,
         # A level after the end of the plot is set aside, so the fit never
-        # simulates further than the plot does, whose limits are kept above
-        maximum = plotMaximum()
+        # simulates further than the plot does, whose limits are kept above;
+        # nor past the hypoxia stop, where nothing is simulated (Devin's
+        # review of PR 1126)
+        maximum = simulationMaximum()
       )
       # The failures too, so that a fit that ran out of time is not tried
       # again until its inputs change (bayesianUpdateDrugs())
@@ -1978,7 +2036,7 @@ app_server <- function(input, output, session) {
         DT,
         eventTableClean(),
         newDrugs,
-        plotMaximum(),
+        simulationMaximum(),
         plotRecovery(),
         cache = ivSimulationCache,
         plotMinimum = plotMinimum(),
@@ -2039,7 +2097,7 @@ app_server <- function(input, output, session) {
           entries <- Filter(function(e) !isAlternativeModelEntry(e), entries)
           entries <- drawnDrugEntries(entries, tableDrugs(DT))
           DTn <- DT[DT$Drug %in% names(entries), , drop = FALSE]
-          out <- processdoseTable(DTn, eventTableClean(), entries, plotMaximum(), FALSE,
+          out <- processdoseTable(DTn, eventTableClean(), entries, simulationMaximum(), FALSE,
                                   cache = nominalSimulationCache,
                                   plotMinimum = plotMinimum(),
                                   antiseizureInteractions = antiseizureInteractions())
@@ -2048,10 +2106,10 @@ app_server <- function(input, output, session) {
         }
         DTg <- doseTableClean()
         if (!is.null(DTg) && any(isGasDrug(DTg$Drug)) && is.null(gasRowsProblem())) {
-          sim <- simulateGases(DTg, weight = weight(), age = age(), maximum = plotMaximum(),
+          sim <- simulateGases(DTg, weight = weight(), age = age(), maximum = simulationMaximum(),
                                height = height(), sex = sex(), adjustToFFM = adjustToFFM())
           gasEntries <- gasDrugEntries(sim, DTg[isGasDrug(DTg$Drug), , drop = FALSE],
-                                       drugDefaults(), plotMaximum(), age = age(),
+                                       drugDefaults(), simulationMaximum(), age = age(),
                                        macThreshold = macThreshold(),
                                        bloodGases = if (isTRUE(input$showBloodGases)) TRUE else "carbonDioxide",
                                        phStat = phStat())
@@ -2525,7 +2583,9 @@ app_server <- function(input, output, session) {
         # The Bayesian update's measured concentrations, as points
         observations = bayesPoints(),
         # The drugs at normal physiology, for the physiology ribbon
-        nominal = nominalDrugs()
+        nominal = nominalDrugs(),
+        # Where the simulation stopped for unsustainable hypoxia
+        stopTime = hypoxiaStop()
       )
     }, name = "simulationPlotRetval() reactive")
   })
@@ -2792,6 +2852,14 @@ app_server <- function(input, output, session) {
 
 
   # Hover control ############################################################
+  # The simulation stopped for unsustainable hypoxia: said above the plot
+  output$hypoxiaNotice <- renderUI({
+    notice <- tryCatch(hypoxiaNotice(), error = function(e) NULL)
+    # (said in the plot area instead when nothing is drawn)
+    if (is.null(notice) || !is.null(tryCatch(hypoxiaNothingShown(), error = function(e) NULL))) return(NULL)
+    div(class = "alert alert-danger m-2 p-2", role = "alert", notice)
+  })
+
   output$hover_info <- renderUI({
     hover <- input$plot_hover
     text <- xy_str(hover) |> profileCode("xy_str() in input$plot_hover")
@@ -3517,19 +3585,21 @@ app_server <- function(input, output, session) {
       }
       blocked <- simulationBlocked()
       if (!is.null(blocked)) return(fail(blocked))
+      hypoxia <- hypoxiaNothingShown()
+      if (!is.null(hypoxia)) return(fail(hypoxia))
       run <- tryCatch({
         plotted <- drugs()
         defaults <- drugDefaults()
         category <- defaults$Category[match(drug, defaults$Drug)]
         if (isGasDrug(drug)) {
           # An inhaled anesthetic: the gas engine's own states for the plot.
-          viewerGasRun(plotted[[drug]], plotMinimum(), plotMaximum(), category = category,
+          viewerGasRun(plotted[[drug]], plotMinimum(), simulationMaximum(), category = category,
                        physiology = physiology())
         } else {
           plotted <- plotted[!isGasDrug(names(plotted))]
           entry <- viewerPlotEntry(drug, plotted[[drug]], doseTableIV(), eventTableClean(), plotted,
-                                   plotMinimum(), plotMaximum(), antiseizureInteractions())
-          viewerRun(entry, plotMinimum(), plotMaximum(), category = category,
+                                   plotMinimum(), simulationMaximum(), antiseizureInteractions())
+          viewerRun(entry, plotMinimum(), simulationMaximum(), category = category,
                     physiology = physiology(), physiologyEvents = physiologyEvents())
         }
       }, error = function(e) {
