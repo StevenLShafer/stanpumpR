@@ -51,9 +51,3 @@ The model is an adult one. The label reports exposures in children on the 400 mg
 ### What is not plotted
 
 There is no therapeutic range for plasma raltegravir. Gurjar found no relation between exposure and virological failure, the change in CD4 count or integrase resistance at 400 mg twice daily. The IMPAACT P1026s study of pregnancy used a 12-hour concentration of 0.035 mg/L, the 10th percentile in non-pregnant adults, as its target. The label reports that most children had troughs above 45 nM (0.020 mg/L). Neither is a therapeutic range, so no band is drawn.
-
-### Pregnancy
-
-Raltegravir's exposure falls in late pregnancy. Blonk and colleagues (*Clin Infect Dis* 2015;61:809-816) measured 22 women in the third trimester and again postpartum: the AUC over 12 hours fell to 0.71 of the postpartum value. Zheng and colleagues (*Antimicrob Agents Chemother* 2020;64:e00759-20) fitted a population model in 43 women and found clearance 37% higher in pregnancy. With **Pregnant** ticked, the clearance is multiplied by 1/0.71 = 1.41.
-
-Watts and colleagues (IMPAACT P1026s, *J Acquir Immune Defic Syndr* 2014;67:375-381) found a larger fall in the median AUC (5.4 against 11.6 mcg·h/mL postpartum), but their clearances did not differ significantly. Zheng also found absorption slower in pregnancy, which this model does not carry.

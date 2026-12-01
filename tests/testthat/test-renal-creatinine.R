@@ -179,7 +179,10 @@ renalDrugs <- c("mycophenolate",  # Cockcroft-Gault on CL and V1 (van Hest 2005)
                 # names the field so the tenofovir it forms reads it
                 "tenofovirAlafenamide", "tenofovir",
                 # Cockcroft-Gault per 1.73 m2 on clearance, a hinge at 70.1 mL/min (Chan 2023)
-                "nirmatrelvir")
+                "nirmatrelvir",
+                # Cockcroft-Gault on ideal weight per 1.73 m2, bedside Schwartz
+                # under 18, on the carboxylate's clearance (Kamal 2013)
+                "oseltamivirCarboxylate")
 
 # The elimination clearance of each of a drug's systems: its own and those of
 # its parallel systems (meloxicam's renal term is on its intravenous system),

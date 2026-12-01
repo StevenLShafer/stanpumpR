@@ -581,7 +581,10 @@ METABOLITE_FORMATION_BASIS <- data.frame(
              "esketamine",
              # Spironolactone (2026-12-01, Tatipalli 2021): parent and canrenone
              # are one joint fit (Table 3).
-             "spironolactone"),
+             "spironolactone",
+             # Oseltamivir (2026-12-01, Kamal 2013): the prodrug and the
+             # carboxylate it forms are one joint fit.
+             "oseltamivir"),
   metabolite = c("morphine", "hydromorphone", "oxymorphone",
                  "enalaprilat", "prednisolone",
                  "desethylamiodarone", "dehydroaripiprazole", "salicylate",
@@ -593,7 +596,7 @@ METABOLITE_FORMATION_BASIS <- data.frame(
                  "nortriptyline", "doxorubicinLiposomalFree", "ACT333679", "M6SUZ",
                  "aprocitentan", "colistin",
                  "MEGX", "norpethidine", "PPX", "dihydroartemisinin", "OR1896",
-                 "tenofovir", "noresketamine", "canrenone"),
+                 "tenofovir", "noresketamine", "canrenone", "oseltamivirCarboxylate"),
   basis = c("reads", "reads", "reads",
             "shared", "shared",
             rep("joint", 17), "reads", "joint", "joint", "shared", "shared",
@@ -603,7 +606,8 @@ METABOLITE_FORMATION_BASIS <- data.frame(
             "shared",         # levosimendan
             "joint",          # tenofovirAlafenamide
             "shared",         # esketamine
-            "joint"),         # spironolactone
+            "joint",          # spironolactone
+            "joint"),         # oseltamivir
   uses = c("libraryReferenceClearance", "hydromorphone",
            "libraryReferenceClearance",
            "enalaprilatSet", "prednisolonePairSystem",
@@ -611,6 +615,6 @@ METABOLITE_FORMATION_BASIS <- data.frame(
            "M6SUZ", "aprocitentan", NA_character_,
            rep(NA_character_, 3), "dihydroartemisininSet",
            "levosimendanOR1896Chain", NA_character_,
-           "esketamineParameters", NA_character_),
+           "esketamineParameters", NA_character_, NA_character_),
   stringsAsFactors = FALSE
 )

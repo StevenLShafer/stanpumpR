@@ -673,12 +673,23 @@ helpIvDrugPageHTML <- function(drug, row, drugDefaults) {
     } else {
       "The parameters are the same for every patient: this model has no covariates, and a dose is the same whether the patient weighs 20 kg or 120 kg. Dose in per-kilogram units if you want size taken into account."
     }
+    # Whether the switch moves the reference adult (the table's first row): it
+    # does for a model anchored at its source's cohort, whose published values
+    # belong to that cohort's typical patient rather than to a 70 kg man.
+    referenceMoves <- isTRUE(ffm) && isTRUE(
+      (abs(params$V1[1] / paramsOff$V1[1] - 1) > 0.005 ||
+         abs(params$CL1[1] / paramsOff$CL1[1] - 1) > 0.005))
+    referenceNote <- if (referenceMoves) {
+      paste0("This model's published values belong to the typical patient of its source's cohort, so it is ",
+             "scaled about that patient, and the reference adult's values differ from the published ones; ",
+             "a patient like the cohort's receives the published values. ")
+    } else "The 70 kg reference man is unchanged. "
     ffmNote <- if (isTRUE(ffm)) {
       paste0("These values are with <em>Adjust weight to fat-free mass</em> ticked, as it is by default: ",
              "the model is scaled to the patient's fat-free mass rather than total weight. For most models ",
              "that means volumes by the ratio of the patient's fat-free mass to a 70 kg, 170 cm man's, and ",
              "clearances by that ratio to the 0.75 power; a model with its own size term applies it to the ",
-             "fat-free-mass weight instead, as its notes describe. The 70 kg reference man is unchanged. ",
+             "fat-free-mass weight instead, as its notes describe. ", referenceNote,
              "Unticking the box restores the scaling the published model used. See ",
              helpPageLink("models/fat-free-mass"), ".")
     } else if (isFALSE(ffm)) {

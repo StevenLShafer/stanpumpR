@@ -18,7 +18,3 @@ Every US product is **sotalol hydrochloride**, and the doses here are milligrams
 ### No band
 
 No therapeutic plasma range is established: sotalol is started and adjusted by the QT interval, which lengthens in proportion to the concentration ("QTc prolongation is directly related to the concentration of sotalol", injection label). PEAKS measured 220 to 1900 ng/mL after intravenous loading.
-
-### Pregnancy
-
-With the Pregnant box ticked and the creatinine left blank, the creatinine clearance is raised by half, the rise in glomerular filtration of late pregnancy, which raises sotalol clearance by a third. O'Hare and colleagues (*Eur J Clin Pharmacol* 1983) measured clearance 2.4 against 1.5 mL/min/kg at 32-36 weeks against postpartum, the same direction and larger.
