@@ -12,7 +12,7 @@ For the reference man (eGFR 110) the clearance is 1.1 L/h and the half-life 23 h
 
 ### What to keep in mind
 
-- **The label's steady state agrees.** At 800 mg twice daily the label's healthy volunteers reached a mean of 57.4 mcg/mL of "free" sulfamethoxazole, the unacetylated drug this curve shows (their 68.0 mcg/mL "total" includes the acetyl metabolite); this model gives about 60 mcg/mL for the reference man. The label gives a half-life of about 10 hours, shorter than this model's 23.
+- **The label's steady state agrees.** At 800 mg twice daily the label's healthy volunteers reached a mean of 57.4 mcg/mL of "free" sulfamethoxazole, by which the label means drug that is not acetylated, protein-bound drug included: the drug this curve shows (their 68.0 mcg/mL "total" includes the acetyl metabolite); this model gives about 60 mcg/mL for the reference man. The label gives a half-life of about 10 hours, shorter than this model's 23.
 - **Its acetyl metabolite is not drawn.** About 40% of the clearance forms N-acetyl-sulfamethoxazole, which is inactive. The clearance above is the total.
 - **Renal function.** CKD-EPI 2009 at the entered serum creatinine, or an assumed normal creatinine for age and sex when the field is blank. The source's renal effect on sulfamethoxazole is small. Trimethoprim raises serum creatinine without changing filtration.
 - **Body size.** As for trimethoprim: no size effect in the source, scaled by fat-free mass from the patients' average with the switch on.

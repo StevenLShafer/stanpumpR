@@ -64,9 +64,9 @@
 # albumin (26.6 g/L) and retrospective dosing records.  The label's healthy
 # volunteers taking 160/800 mg twice daily reached a mean steady-state
 # trimethoprim of 1.72 mcg/mL and total sulfamethoxazole of 68.0 mcg/mL
-# (Bactrim label, Clinical Pharmacology; its 57.4 mcg/mL "free" is the
-# unacetylated parent this model plots, the 68.0 total including the acetyl
-# metabolite); this model gives about 2.7 and 60 for the reference man
+# (Bactrim label, Clinical Pharmacology; its 57.4 mcg/mL "free" means not
+# acetylated, protein-bound drug included: the parent this model plots; the
+# 68.0 total includes the acetyl metabolite); this model gives about 2.7 and 60 for the reference man
 # (test-drugs-trimethoprim.R): sulfamethoxazole agrees with 57.4,
 # and trimethoprim runs about 60% high, its clearance in these inpatients
 # being lower than the label's 8-10 h half-life implies (this model's is 19

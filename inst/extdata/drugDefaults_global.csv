@@ -469,3 +469,5 @@ Bactrim,mcg,mg,mg/hr,mg PO bid,"mg PO,mg PO bid,mg PO qd,mg,mg/kg,mg/hr,mg/kg/hr
 trimethoprim,mcg,,,,,#8E5A2B,0,0,0,0,0,IV,
 sulfamethoxazole,mcg,,,,,#2B6E8E,0,0,0,0,0,IV,
 molnupiravir,ng,,,mg PO bid,"mg PO,mg PO bid",#4E6E58,0,0,0,0,0,IV,Other
+Paxlovid,ng,,,mg PO bid,"mg PO,mg PO bid,mg PO qd",#8E244D,0,0,0,0,0,IV,Other
+nirmatrelvir,ng,,,,,#B2385B,0,0,0,0,0,IV,
