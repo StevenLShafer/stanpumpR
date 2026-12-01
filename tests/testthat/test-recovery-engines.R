@@ -477,6 +477,7 @@ test_that("exactly the plasma-only drugs have no effect site", {
     # candidates (Kloprogge 2014, Le Jouan 2005), 2026-11-28: plasma only
     "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan", "primaquine", "emtricitabine", "tenofovirAlafenamide", "tenofovir", "bictegravir", "raltegravir", "cabotegravir", "doravirine", "abacavir", "nevirapine", "zidovudine", "darunavir", "molnupiravir",
     "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan", "primaquine", "emtricitabine", "tenofovirAlafenamide", "tenofovir", "bictegravir", "raltegravir", "cabotegravir", "doravirine", "abacavir", "nevirapine", "zidovudine", "darunavir", "nirmatrelvir",
+    "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan", "primaquine", "emtricitabine", "tenofovirAlafenamide", "tenofovir", "bictegravir", "raltegravir", "cabotegravir", "doravirine", "abacavir", "nevirapine", "zidovudine", "darunavir", "oseltamivir", "oseltamivirCarboxylate",
     # hydroxychloroquine (Carmichael 2003, 2026-11-28): whole blood, plasma only
     "hydroxychloroquine",
     # tamsulosin (Tsuda 2010, 2026-11-19): plasma only
