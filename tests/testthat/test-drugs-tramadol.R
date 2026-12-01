@@ -442,6 +442,8 @@ test_that("exactly the drugs meant to be plasma-only lack an effect site", {
     "tafenoquine",
     # dolutegravir (Zhang 2015, 2026-11-27): plasma only
     "dolutegravir",
+    # maribavir (Sun 2025, 2026-12-01): plasma only
+    "maribavir",
     # letermovir (Prohn 2021, 2026-12-01): plasma only
     "letermovir",
     # tecovirimat (Leeds 2013), maraviroc (Chan 2008), quinine and its
