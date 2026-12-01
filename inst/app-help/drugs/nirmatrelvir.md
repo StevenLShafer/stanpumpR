@@ -18,7 +18,7 @@ The curve is plasma nirmatrelvir in ng/mL. It is drawn for a patient with COVID-
 ### Covariates
 
 - **Weight:** clearances scale with (weight/70)^0.75 and volumes with weight/70. When [the scaling switch](help:models/fat-free-mass) is on, the weight used is the one with the patient's fat-free mass.
-- **Age:** the central volume falls with age, (age/45)^−0.425. Age is held at 18 years below that, the youngest patient studied. The label doses Paxlovid from 12 years.
+- **Age:** the central volume falls with age, (age/45)^−0.425. Age is held at 18 years below that, the youngest patient studied. The label is for adults: it says the dose in children has not been established (section 8.4); use from 12 years and 40 kg was under an Emergency Use Authorization (see the Paxlovid page).
 - **Renal function:** clearance does not change above a creatinine clearance of 70.1 mL/min/1.73 m². Below that it falls in proportion, to the power 1.05. The creatinine clearance is Cockcroft-Gault, normalised to 1.73 m² of body surface area, from the Patient Profile's serum creatinine. When the creatinine is blank, an assumed normal value for the patient's age and sex is used.
 - **Dose size:** a smaller dose is relatively better absorbed: bioavailability goes as (dose/300 mg)^−0.409, so 150 mg is absorbed 1.33 times as well as 300 mg. The dose is held between 75 and 750 mg, the range studied.
 

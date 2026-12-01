@@ -51,7 +51,7 @@
 # weight when the switch is on (pkSizeFactors()$pkWeight) and at total weight
 # when it is off; every parameter but ka carries one, so nothing is anchored
 # at the cohort.  Age on V2/F is held at 18 years below, the youngest patient
-# studied (AGENTS.md, Age terms); the label doses from 12 years and 40 kg.
+# studied (AGENTS.md, Age terms); the label is for adults (section 8.4), use from 12 years and 40 kg having been under an EUA.
 #
 # The dose term.  F1 = (dose/300)^-0.409 makes a smaller dose relatively
 # better absorbed (150 mg: 1.33).  It is the power form of oralSaturation
