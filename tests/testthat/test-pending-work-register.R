@@ -643,8 +643,150 @@ test_that("the workflow's environment variables are read as the workflow sets th
                                       e$pendingWorkPushBase()), head)
   # GITHUB_BASE_REF names the base branch, whose own merges are not this
   # change's business; a name no ref matches falls through to the push base
-  # rather than bounding history by nothing.
-  expect_identical(
-    pendingWorkWithEnv(c(GITHUB_BASE_REF = "no-such-branch-here",
-                         PENDING_WORK_BASE = head), e$pendingWorkBaseSide()), head)
+  # rather than bounding history by nothing, and says which name it was.
+  side <- pendingWorkWithEnv(c(GITHUB_BASE_REF = "no-such-branch-here",
+                               PENDING_WORK_BASE = head),
+                             suppressMessages(e$pendingWorkBaseSide()))
+  expect_identical(as.character(side), head)
+  expect_identical(attr(side, "unresolved"), "no-such-branch-here")
+  # and a base branch that does resolve carries no such mark
+  expect_null(attr(pendingWorkWithEnv(c(GITHUB_BASE_REF = "master",
+                                        PENDING_WORK_BASE = ""),
+                                      e$pendingWorkBaseSide()), "unresolved"))
+})
+
+test_that("a base branch nothing resolves to fails under strict", {
+  # The fallback bound is the fork point, which examines MORE merges, so on its
+  # own it hides nothing -- but it can put more of them in range than
+  # PENDING_WORK_MAX_MERGES allows, and the ones trimmed are the OLDEST, which
+  # is where the branch's own merge sits.  So it counts as a comparison that
+  # could not be made rather than as a wider one that could (CodeRabbit, #1140).
+  if (!nzchar(Sys.which("git"))) testthat::skip("git not available")
+  e <- pendingWorkEnv()
+  dir <- file.path(tempfile("pendingWorkBaseRef"), "repo")
+  pendingWorkNoCiEnv(pendingWorkCorrectionRepo(dir))
+  run <- function(strict)
+    pendingWorkWithEnv(
+      c(GITHUB_BASE_REF = "no-such-branch-here", PENDING_WORK_BASE = ""),
+      pendingWorkInDir(dir, suppressMessages(
+        e$checkPendingWorkKeys(groups = e$pendingWorkMergeGroups(), strict = strict))))
+  expect_false(run(TRUE))
+  expect_true(run(FALSE))   # nothing was lost; it is the comparison that is short
+})
+
+test_that("the checker fails under strict on a problem the discovery reported", {
+  e <- pendingWorkEnv()
+  # The discovery hands the checker its own problems as an attribute on the
+  # groups; this is the checker's half of that.
+  rows <- pendingWorkRows(c("1", "a"))
+  groups <- pendingWorkMergeGroup(rows, list(rows, rows), rows)
+  attr(groups, "problems") <- "7 merges beyond the 40 examined"
+  expect_false(suppressMessages(e$checkPendingWorkKeys(
+    headRows = rows, groups = groups, strict = TRUE)))
+  expect_true(suppressMessages(e$checkPendingWorkKeys(
+    headRows = rows, groups = groups, strict = FALSE)))
+})
+
+# Several merges in range, so that the trimming can be reached.  The cap is
+# passed as an argument here rather than built up to: reaching
+# PENDING_WORK_MAX_MERGES for real would mean 41 merges and 80-odd commits in a
+# temporary repository on every test run, and what needs testing is that the
+# trimming is RECORDED, not the constant's value.
+pendingWorkManyMergesRepo <- function(dir, n) {
+  h <- pendingWorkGitIn(dir)
+  old <- setwd(dir)
+  on.exit(setwd(old), add = TRUE)
+  h$start()
+  h$write(pendingWorkRows(c("1", "a"))); h$must("add", "-A")
+  h$must("commit", "-qm", "M0")
+  h$must("checkout", "-q", "-b", "master-line")
+  h$must("checkout", "-q", "-b", "feature")
+  for (i in seq_len(n)) {
+    side <- paste0("side-", i)
+    h$must("checkout", "-q", "-b", side)
+    writeLines(side, paste0(side, ".txt"))
+    h$must("add", "-A"); h$must("commit", "-qm", side)
+    h$must("checkout", "-q", "feature")
+    h$must("merge", "-q", "--no-ff", "-m", paste0("merge-", side), side)
+  }
+  # the register changes once on the branch, and the merge CI would check out
+  h$write(pendingWorkRows(c("1", "a"), c("2", "b")))
+  h$must("commit", "-qam", "branch-adds-a-row")
+  h$must("checkout", "-q", "master-line")
+  h$git("merge", "--no-commit", "--no-ff", "feature")
+  h$must("checkout", "-q", "feature", "--", "papers/pending-work.csv")
+  h$must("add", "-A"); h$must("commit", "-qm", "synthetic-pull-request-merge")
+  invisible(NULL)
+}
+
+test_that("trimming the merges examined is recorded, not passed over", {
+  if (!nzchar(Sys.which("git"))) testthat::skip("git not available")
+  e <- pendingWorkEnv()
+  dir <- file.path(tempfile("pendingWorkManyMerges"), "repo")
+  pendingWorkNoCiEnv(pendingWorkManyMergesRepo(dir, 3))
+
+  # with room for all of them, nothing is reported and strict passes
+  within <- pendingWorkNoCiEnv(pendingWorkInDir(
+    dir, suppressMessages(e$pendingWorkMergeGroups(from = "", baseSide = "",
+                                                   maxMerges = 40L))))
+  expect_length(attr(within, "problems"), 0)
+  expect_true(pendingWorkNoCiEnv(pendingWorkInDir(dir, suppressMessages(
+    e$checkPendingWorkKeys(groups = within, strict = TRUE)))))
+
+  # with less, the trimming is on the groups and strict fails on it
+  trimmed <- pendingWorkNoCiEnv(pendingWorkInDir(
+    dir, suppressMessages(e$pendingWorkMergeGroups(from = "", baseSide = "",
+                                                   maxMerges = 2L))))
+  expect_true(any(grepl("beyond the 2 examined", attr(trimmed, "problems"))))
+  expect_false(pendingWorkNoCiEnv(pendingWorkInDir(dir, suppressMessages(
+    e$checkPendingWorkKeys(groups = trimmed, strict = TRUE)))))
+  # and it is only the comparison that is short: nothing was actually lost
+  expect_true(pendingWorkNoCiEnv(pendingWorkInDir(dir, suppressMessages(
+    e$checkPendingWorkKeys(groups = trimmed, strict = FALSE)))))
+})
+
+
+# CodeRabbit's second round: the push base was being put among the merge
+# PARENTS, so on a push of several commits ending in a merge it made
+# length(parents) exceed parentCount and switched the three-way count off --
+# four rows under a key at the push base, five at each parent, and a merge
+# keeping five owed six and passed.  It is an extra version now.
+pendingWorkPushMergeRepo <- function(dir, resolution) {
+  h <- pendingWorkGitIn(dir)
+  old <- setwd(dir)
+  on.exit(setwd(old), add = TRUE)
+  h$start()
+  shared <- function(n) {
+    rows <- pendingWorkRows(c("-", "-"))[rep(1L, n), , drop = FALSE]
+    rows$what_the_paper_would_let_us_do <- sprintf("want %d", seq_len(n))
+    rownames(rows) <- NULL
+    rows
+  }
+  h$write(shared(4)); h$must("add", "-A"); h$must("commit", "-qm", "four-rows")
+  before <- system2("git", c("rev-parse", "HEAD"), stdout = TRUE)[1]
+  # Named branches, never "master": git init's default branch is whatever the
+  # machine's init.defaultBranch says, and on a runner it may be main.
+  h$must("checkout", "-q", "-b", "master-line")
+  h$must("checkout", "-q", "-b", "branch1")
+  h$write(shared(5)); h$must("commit", "-qam", "branch-appends-one")
+  h$must("checkout", "-q", "master-line")
+  h$write(shared(5)); h$must("commit", "-qam", "master-appends-another")
+  h$git("merge", "--no-commit", "--no-ff", "branch1")
+  h$write(shared(if (identical(resolution, "keeps both")) 6L else 5L))
+  h$must("add", "-A"); h$must("commit", "-qm", "merge-resolution")
+  before
+}
+
+test_that("the push base is an extra version, not a third parent", {
+  if (!nzchar(Sys.which("git"))) testthat::skip("git not available")
+  e <- pendingWorkEnv()
+  for (resolution in c("keeps both", "keeps one")) {
+    dir <- file.path(tempfile("pendingWorkPushMerge"), "repo")
+    before <- pendingWorkNoCiEnv(pendingWorkPushMergeRepo(dir, resolution))
+    # the push base is neither parent of the merge the push ends with
+    parents <- pendingWorkInDir(dir, e$pendingWorkParents("HEAD"))
+    expect_false(before %in% parents)
+    expect_identical(pendingWorkNoCiEnv(pendingWorkCheckRepo(dir, e, from = before)),
+                     identical(resolution, "keeps both"))
+  }
 })

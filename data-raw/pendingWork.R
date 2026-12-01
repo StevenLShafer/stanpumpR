@@ -238,13 +238,20 @@ pendingWorkBaseSide <- function() {
   if (nzchar(ref)) {
     for (cand in c(paste0("origin/", ref), ref))
       if (pendingWorkIsCommit(cand)) return(cand)
-    # Said rather than passed over: without it the bound falls back to the fork
-    # point, the merges examined then include the base branch's OWN, and this
-    # change could be failed for a loss that landed before it was cut.
+    # Not merely said.  The fallback bound is the fork point, which examines
+    # MORE merges (the base branch's own as well), so on its own it hides
+    # nothing -- but it can put more of them in range than
+    # PENDING_WORK_MAX_MERGES allows, and the merges then trimmed are the OLDEST,
+    # which is where the branch's own merge sits.  So the caller records it and
+    # strict fails: we cannot tell which side of history is ours (CodeRabbit on
+    # #1140).
     message("GITHUB_BASE_REF names ", ref, ", which no ref here resolves to ",
-            "(the clone may not carry the base branch); falling back to the ",
-            "merge base of HEAD's parents, so the base branch's own merges may ",
-            "be examined as well.")
+            "(the clone may not carry the base branch); the bound falls back to ",
+            "the merge base of HEAD's parents, so which merges are this ",
+            "change's own cannot be told apart.")
+    out <- pendingWorkPushBase()
+    attr(out, "unresolved") <- ref
+    return(out)
   }
   pendingWorkPushBase()
 }
@@ -275,28 +282,50 @@ pendingWorkBaseRefs <- function(from = pendingWorkPushBase()) {
 #' Each is a list of the commit, the rows after it, its parents and their merge
 #' base.  HEAD's rows are the working tree's, so they are left NULL for
 #' checkPendingWorkKeys() to fill in with what it was given.
+#' `maxMerges` is PENDING_WORK_MAX_MERGES in use, and an argument only so that
+#' the testthat tests can reach the trimming with three merges instead of
+#' forty-one; nothing passes it otherwise.
 pendingWorkMergeGroups <- function(from = pendingWorkPushBase(),
-                                   baseSide = pendingWorkBaseSide()) {
+                                   baseSide = pendingWorkBaseSide(),
+                                   maxMerges = PENDING_WORK_MAX_MERGES) {
   parents <- pendingWorkParents("HEAD")
   if (!length(parents)) return(list())
   headSha <- pendingWorkGit("rev-parse", "HEAD")
   headSha <- if (length(headSha)) headSha[1] else "HEAD"
   base <- pendingWorkMergeBase(parents)
+  # `from` is an EXTRA version, never a parent.  A push of several commits
+  # ending in a merge has a push base that is neither parent, and counting it as
+  # one made length(parents) exceed parentCount, which switched the three-way
+  # count off: with four rows under a key at the push base and five at each
+  # parent, a merge keeping five owed six and passed (CodeRabbit on #1140,
+  # reproduced 2026-12-01).  pendingWorkGroupDemand() says the same thing from
+  # the other end, and this is the line that used to contradict it.
   groups <- list(list(
     sha = headSha, label = "HEAD", rows = NULL,
-    parents = as.list(unique(c(parents, from[nzchar(from)]))),
+    parents = as.list(parents), extra = as.list(from[nzchar(from)]),
     parentCount = length(parents), base = base$base, ambiguous = base$ambiguous))
 
-  bound <- if (nzchar(baseSide)) baseSide else base$base
+  problems <- character(0)
+  if (!is.null(attr(baseSide, "unresolved")))
+    problems <- c(problems, paste0("the base branch ",
+                                   attr(baseSide, "unresolved")))
+  attr(groups, "problems") <- problems
+
+  bound <- if (nzchar(baseSide)) as.character(baseSide) else base$base
   if (!nzchar(bound)) return(groups)
   merges <- setdiff(pendingWorkGit("rev-list", "--merges", "HEAD", "--not", bound),
                     headSha)
-  if (length(merges) > PENDING_WORK_MAX_MERGES) {
-    message(length(merges) - PENDING_WORK_MAX_MERGES, " further merge",
-            if (length(merges) - PENDING_WORK_MAX_MERGES == 1) "" else "s",
-            " on this side of history not examined (the newest ",
-            PENDING_WORK_MAX_MERGES, " were).")
-    merges <- merges[seq_len(PENDING_WORK_MAX_MERGES)]
+  if (length(merges) > maxMerges) {
+    over <- length(merges) - maxMerges
+    # Trimmed, and counted as a comparison that did not happen: the ones
+    # dropped are the OLDEST, and a branch's own merge is older than the base
+    # branch's recent ones, so this is exactly where a loss could hide.
+    message(over, " further merge", if (over == 1) "" else "s",
+            " on this side of history not examined (the newest ", maxMerges,
+            " were); strict counts that as a comparison that could not be made.")
+    problems <- c(problems, paste0(over, " merges beyond the ", maxMerges,
+                                   " examined"))
+    merges <- merges[seq_len(maxMerges)]
   }
   for (sha in merges) {
     mergeParents <- pendingWorkParents(sha)
@@ -307,6 +336,7 @@ pendingWorkMergeGroups <- function(from = pendingWorkPushBase(),
       parents = as.list(mergeParents), parentCount = length(mergeParents),
       base = mergeBase$base, ambiguous = mergeBase$ambiguous)
   }
+  attr(groups, "problems") <- problems
   groups
 }
 
@@ -356,7 +386,8 @@ pendingWorkGroupDemand <- function(parents, base, extra = list(),
 #'
 #' `strict = TRUE` (what CI passes) fails when a comparison could not be MADE,
 #' instead of passing: nothing to compare with, a parent or a merge base that
-#' cannot be read.  A shallow clone holds a commit's parent SHAs but not the
+#' cannot be read, a base branch GITHUB_BASE_REF names that nothing here
+#' resolves, or merges past PENDING_WORK_MAX_MERGES.  A shallow clone holds a commit's parent SHAs but not the
 #' parent objects, so the comparison would quietly find nothing to do -- and a
 #' check that passes silently when it could not run is worse than no check
 #' (AGENTS.md, on the preflight search).  The merge base used to be able to go
@@ -375,7 +406,7 @@ checkPendingWorkKeys <- function(refs = character(0),
         groups <- list(list(sha = "HEAD", label = "HEAD", rows = NULL,
                             parents = list(), parentCount = 0L,
                             base = NULL, ambiguous = FALSE))
-      groups[[1]]$extra <- as.list(refs)
+      groups[[1]]$extra <- c(groups[[1]]$extra, as.list(refs))
     } else {
       # Versions handed over directly: no git at all.
       groups <- list(list(sha = "HEAD", label = "HEAD", rows = headRows,
@@ -384,7 +415,11 @@ checkPendingWorkKeys <- function(refs = character(0),
     }
   }
 
-  problems <- character(0)
+  # Comparisons the discovery itself could not make, each already said: a base
+  # branch GITHUB_BASE_REF names and nothing resolves, and merges past
+  # PENDING_WORK_MAX_MERGES.  Both leave merges of this change's own unexamined,
+  # so strict fails on them as it does on a ref it cannot read.
+  problems <- as.character(attr(groups, "problems"))
   lost <- character(0)
   compared <- 0L
   versions <- 0L
