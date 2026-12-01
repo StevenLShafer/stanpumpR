@@ -18,7 +18,3 @@ Doses are in mg of levofloxacin, as the injection is labelled. The label gives 2
 ### Threshold, no band
 
 The threshold line is free levofloxacin at 2 mg/L, the top of the European breakpoint (EUCAST) for *Streptococcus pneumoniae* treated at the high dose, the respiratory pathogen levofloxacin is given for. Levofloxacin is 24 to 38% bound to plasma protein, so the line is drawn at 2.9 mg/L of total drug. Levofloxacin's effect follows its exposure, the free area under the curve over a day divided by the MIC (80 or more), so it has no range on the curve; no band is drawn ([Antibiotics](help:models/antibiotics)).
-
-### Pregnancy
-
-Levofloxacin is cleared mainly unchanged by the kidney. Sawe and colleagues (2025) found pregnancy raised its clearance by 38% in women treated for tuberculosis; Hughes and colleagues (2025) saw a rise in the second trimester but not the third. With **Pregnant** ticked and the serum creatinine left blank, the adult model raises the renal function by half, which raises the clearance of the reference woman by 33%.

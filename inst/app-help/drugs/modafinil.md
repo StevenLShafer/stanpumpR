@@ -33,7 +33,3 @@ Modafinil **induces CYP3A4**. It lowers the concentrations of steroidal contrace
 ### Effect site and typical range
 
 No effect site: the curve is plasma only. The shaded band, **1.0 to 1.7 mcg/mL**, is the therapeutic reference range of the AGNP consensus guidelines' 2026 update (Hart and colleagues, *Pharmacopsychiatry* 2026;59:166-295, Table 5, p. 204, doi [10.1055/a-2860-7861](https://doi.org/10.1055/a-2860-7861)). It applies to the **trough, 24 hours after a dose of 200 mg/day at steady state** (reached in about 3 days), with a laboratory alert level of 3.4 mcg/mL and a level of recommendation of 3. It comes from a pharmacokinetic study of healthy Chinese men at steady state (Xu and colleagues, 2008). It describes the concentrations that dose produces, not a window of efficacy: Hart notes that therapeutic concentrations in patients are not known, and that troughs of at least 3 mcg/mL have been suggested to sustain wakefulness and attention. The typical value, 1.35 mcg/mL, is the midpoint. On this model 200 mg once daily gives a steady-state trough of 1.43 mcg/mL. Nothing on this plot is a dose recommendation.
-
-### Pregnancy
-
-No study has measured modafinil's pharmacokinetics in pregnancy (see the registry entry below). The label reports intrauterine growth restriction and spontaneous abortion in association with modafinil and armodafinil, and maintains a pregnancy registry.

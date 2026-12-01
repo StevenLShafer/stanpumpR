@@ -33,10 +33,6 @@ Patients who also took methotrexate had a volume of distribution 1070 L larger a
 
 The model has no term for renal or hepatic function. The label says a lower dose may be needed in renal or hepatic disease and gives no number. About 16 to 30% of a dose is excreted unchanged in urine.
 
-### Pregnancy
-
-Not applied. One study of serum levels in 22 pregnancies with lupus fitted an apparent clearance about 60% higher in the third trimester than after delivery (Balevic and colleagues, *Lupus Sci Med* 2022;9:e000602). An earlier study by the same group, with paired samples from 25 women, found no change in clearance. The authors recommend no change of dose, and note that missed doses lower the level more than pregnancy does.
-
 ### No band
 
 No therapeutic range is established. The paper says so for rheumatoid arthritis, and the label says the relation between exposure and response has not been fully characterised. In lupus, a meta-analysis (Garg and colleagues, *Arthritis Care Res* 2021;73:707-716) found whole-blood levels of 750 ng/mL or more associated with less active disease. That threshold is recorded and not drawn. Blood levels are mostly used to find out whether doses are being missed, which is common: this curve [assumes every dose was taken](help:cautions).

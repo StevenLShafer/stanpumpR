@@ -14,11 +14,7 @@ Because the same women received the drug both by mouth and intravenously, the cl
 
 The half-life is 1 hour. The curve is zidovudine in plasma.
 
-### Pregnancy and labour
-
-Fauchet tested pregnancy (by trimester and by gestational age), labour, age and weight on clearance and volume, and none changed them. Pregnant women, women in labour and women who are not pregnant therefore share one set of parameters. The model is used unchanged whether or not **Pregnant** is ticked.
-
-The source also modelled cord blood, which reached 1.28 times the mother's concentration at steady state. The fetal concentration is not plotted.
+Labour changed neither clearance nor volume, so the labour infusion runs on the same parameters. The source also modelled cord blood, which reached 1.28 times the mother's concentration at steady state. The fetal concentration is not plotted.
 
 ### Body size
 

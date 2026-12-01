@@ -18,7 +18,3 @@ Doses are in mg of caspofungin, as CANCIDAS is labelled: a 50 mg vial holds casp
 ### Target concentrations
 
 No band is drawn. Both sources report exposure as the daily AUC and the trough, and Xu judges it by the ratio of the AUC to the organism's MIC, not by a concentration range. The label gives no therapeutic range.
-
-### Pregnancy
-
-No pharmacokinetic study of caspofungin in pregnancy was found. Caspofungin is slowly metabolised by hydrolysis and N-acetylation, and about 1.4% of a dose is excreted unchanged in the urine, so the rise in filtration of pregnancy does not reach it. Nothing is applied.
