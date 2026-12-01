@@ -47,7 +47,7 @@ Antivirals,molnupiravir,molnupiravir,2,in_progress,"Built 2026-12-01 (PR, branch
 Antivirals,oseltamivir,oseltamivir,2,planned,"Prodrug; oseltamivir carboxylate is the active moiety."
 Antivirals,baloxavir,baloxavir,2,planned,
 Antivirals,zanamivir,zanamivir,2,planned,
-Antivirals,acyclovir,acyclovir;aciclovir,2,planned,
+Antivirals,acyclovir,acyclovir;aciclovir,2,planned,"Waiting on adult papers (Steven L. Shafer, 2026-12-01: request an adult paper): the only population model found, Maximova 2022, is in children, with a clearance equation ambiguous as printed. Blum 1982 (PMID 7048911, clearance against creatinine clearance) and Laskin 1982 (PMID 7103443, two compartments after IV doses) requested in papers/pending-work.csv."
 Antivirals,valganciclovir,valganciclovir,2,planned,"Prodrug of ganciclovir; check stanpumpR's ganciclovir first."
 Antivirals,letermovir,letermovir,2,planned,
 Antivirals,maribavir,maribavir,2,planned,
