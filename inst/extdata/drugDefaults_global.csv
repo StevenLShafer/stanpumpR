@@ -457,3 +457,5 @@ factorX,IUdL,,,,,#795548,0,0,0,0,0,IV,
 furosemide,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg qd,mg bid,mg PO,mg PO qd,mg PO bid",#1F6F8B,0,0,0,0,0,IV,Antihypertensives
 allopurinol,mcg,,,mg PO,"mg PO,mg PO qd,mg PO bid",#7A5C99,0,0,0,0,0,IV,Other
 noresketamine,mcg,,,,,#A67C00,0,0,0,0,0,IV,
+spironolactone,ng,,,mg PO,"mg PO,mg PO qd,mg PO bid",#5D7B2E,0,0,0,0,0,IV,Antihypertensives
+canrenone,ng,,,,,#9CB86B,0,0,0,0,0,IV,

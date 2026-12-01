@@ -171,7 +171,9 @@ test_that("only the expected oral drugs carry an absorption lag", {
                     # pantoprazole's 0.444 h tablet lag (Knebel 2011); plasma only
                     "pantoprazole",
                     # trazodone's 0.0787 h lag (Oggianu 2023); plasma only
-                    "trazodone"))
+                    "trazodone",
+                    # spironolactone's 0.156 h suspension lag (Tatipalli 2021)
+                    "spironolactone"))
 })
 
 

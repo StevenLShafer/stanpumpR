@@ -166,6 +166,8 @@ plasmaOnly <- c(
     "furosemide",
     # allopurinol, plotted as oxypurinol (Hishe 2023, 2026-12-01): plasma only
     "allopurinol",
+    # spironolactone and canrenone (Tatipalli 2021, 2026-12-01): plasma only
+    "spironolactone", "canrenone",
     # evolocumab (Kuchimanchi 2018, 2026-11-19): plasma only, Michaelis-Menten engine
     "evolocumab",
     # tocilizumab (Moes 2022, 2026-11-28): plasma only, Michaelis-Menten engine
