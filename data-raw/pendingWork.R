@@ -15,9 +15,6 @@
 # resolution is an opportunity to drop another session's row, and nothing in CI
 # noticed.
 #
-# This checks that it did not happen: every (pmid, drug) key the base carried is
-# still carried, as many times as before.
-#
 # Rows are NOT DELETED (papers/PENDING-WORK.md: "a dropped row is the record
 # that the question was asked and answered"), so a row that is finished or no
 # longer wanted LEAVES BY STAYING -- its status becomes `done`/`dropped` in
@@ -25,17 +22,52 @@
 # a heuristic, and why there is no exemption list.  (If a deliberate deletion is
 # ever wanted, that is a decision for Steven L. Shafer, not a flag to add here.)
 #
-# WHAT WILL TRIP IT, from running it over master's own history (114 commits have
-# touched the register; 6 would have failed, none of which had actually lost a
-# paper -- each had kept the information in some other form):
+# THE RULE CHECKED: a MERGE never loses a key.  Every (pmid, drug) key that a
+# merge's parents carried is still carried after it, as many times over.  An
+# ordinary commit may rewrite its own branch's rows freely -- correcting a pmid
+# it added a commit ago is editing, not losing -- so only merges are judged, and
+# a merge is where the danger is: resolving a conflict in this file is the one
+# moment a session reads another session's row and decides its fate.
+#
+# WHICH MERGES.  Not just the one CI checks out.  On a pull request GitHub builds
+# a merge of the base branch and the branch head, and a loss can equally happen
+# in a merge INSIDE the branch -- a session resolving the register's conflict and
+# dropping the row IT had appended.  None of the synthetic merge's own snapshots
+# holds that row (master never had it, the branch tip no longer does, their
+# common ancestor predates it), so that loss used to pass (Devin's review of
+# PR #1140, finding 1, reproduced 2026-12-01).  So every merge on the pull
+# request's own side is judged too, bounded by the base branch, whose own merges
+# were judged by the pull requests that made them.
+#
+# COUNTS, THREE WAYS.  A key may carry several rows -- `('-','-')` carries four,
+# 27458798 appears four times under different drugs -- so the comparison is of
+# counts, not of a set.  Taking the most any parent carried is not enough either:
+# when both sides append a DIFFERENT row under one key (two papers with no
+# PubMed ID, say), each parent holds one addition and a merge that keeps only one
+# of them satisfies both parents (Devin, finding 2).  So a merge with a single
+# unambiguous base also owes the three-way count,
+# sum(parents) - (parents - 1) * base, which demands both additions; the demand
+# is the larger of the two rules.  Where the parents have more than one merge
+# base (a criss-cross), the three-way count can overshoot and is skipped, said
+# so rather than guessed at.
+#
+# WHAT WILL TRIP IT, from running it over master's own history (122 commits have
+# touched the register; 6 would have failed -- the same 6 before and after the
+# merge walk and the three-way count were added, so neither of those found a
+# class of its own there -- and none of the 6 had actually lost a paper, each
+# having kept the information in some other form):
 #
 #   * a finished row DELETED instead of marked `done` (10606836 / tolcapone, in
-#     the commit that did the work).  This is the case the check is for.
+#     the commit that did the work, c7844c58).  This is the case the check is
+#     for, and it is also the one place the new merge walk bites in real
+#     history: the row is gone again at a merge inside a later branch
+#     (f768552e, inside ead0427f).
 #   * a pmid CORRECTED in place, so the old key goes (de55d646 corrected three).
 #   * two rows for one paper CONSOLIDATED into one (37332615's vonicogAlfa and
 #     vonWillebrandFactor became one row, #1019 and #1023).
 #   * the repair of the malformed rows #1062 wrote, whose split fields made four
-#     pseudo-keys that #1071 rightly removed -- a one-off, and the shape test in
+#     pseudo-keys and two duplicated rows that #1071 rightly removed -- a
+#     one-off, and the shape test in
 #     tests/testthat/test-pending-work-register.R now stops the cause.
 #
 # The last three are legitimate work, and the check still fails them, on purpose:
@@ -47,17 +79,35 @@
 # Run from the repository root:
 #
 #   source("data-raw/pendingWork.R")
-#   checkPendingWorkKeys("origin/master")   # locally, against master
-#   checkPendingWorkKeys()                  # in CI: the bases come from git
+#   checkPendingWorkKeys()                  # what CI runs: the merges come from git
+#
+# That is also the local command, and the moment to run it is just after merging
+# master into a branch, which is when the register's conflict gets resolved: the
+# merge's parents are then both sides, and it says whether the resolution kept
+# them.  A named ref -- checkPendingWorkKeys("origin/master") -- asserts that
+# that ref's rows are ALL here as well, which is true only once master has been
+# merged in; on a branch that is merely behind master it reports every row that
+# landed meanwhile, which are not losses.
 #
 # CI runs it on every push and pull request (.github/workflows/fda-labels.yaml),
 # because R CMD check cannot: it tests the built package, which leaves papers/
 # out (.Rbuildignore), and it has no second commit to compare with either.  The
 # register's SHAPE is checked in tests/testthat/test-pending-work-register.R,
 # which also unit-tests the comparison below on data frames.
+#
+# Two environment variables, both set by that workflow and both optional:
+# PENDING_WORK_BASE, the commit a push moved the branch FROM (github.event.before),
+# so that a deletion in an earlier commit of a several-commit push is seen
+# (Devin, finding 4); and GITHUB_BASE_REF, which GitHub sets on a pull request,
+# naming the branch whose merges are not this pull request's business.
 # -----------------------------------------------------------------------------
 
 PENDING_WORK_REGISTER <- "papers/pending-work.csv"
+
+# At most this many merges on the pull request's own side are examined, newest
+# first.  A branch with more than this has something stranger wrong with it, and
+# the count that was skipped is said rather than passed over.
+PENDING_WORK_MAX_MERGES <- 40L
 
 readPendingWork <- function(path = PENDING_WORK_REGISTER) {
   x <- utils::read.csv(path, stringsAsFactors = FALSE, colClasses = "character",
@@ -101,16 +151,31 @@ pendingWorkRowLabel <- function(rows, i) {
           shown("raised_in"), shown("raised_on"), shown("status"), what)
 }
 
+#' git, or character(0) where it failed
+#'
+#' No "ref^1" or "ref^{commit}" spelling reaches git from anywhere in this file:
+#' on Windows an unquoted ^ can be eaten as an escape character before git sees
+#' it, so HEAD^1 would arrive as HEAD1.  Parents come from rev-list --parents and
+#' a ref is confirmed with cat-file -t, neither of which needs one.
+pendingWorkGit <- function(...) {
+  out <- suppressWarnings(system2("git", c(...), stdout = TRUE, stderr = FALSE))
+  st <- attr(out, "status")
+  if (!is.null(st) && !identical(as.integer(st), 0L)) return(character(0))
+  out <- trimws(out)
+  out[nzchar(out)]
+}
+
+pendingWorkIsCommit <- function(ref) {
+  if (length(ref) != 1 || is.na(ref) || !nzchar(ref)) return(FALSE)
+  identical(pendingWorkGit("cat-file", "-t", ref), "commit")
+}
+
 #' The register as a given commit held it, or NULL where that commit has none
 #' (nothing to compare with) or the ref cannot be read
 pendingWorkAtRef <- function(ref, path = PENDING_WORK_REGISTER) {
   if (length(ref) != 1 || is.na(ref) || !nzchar(ref)) return(NULL)
   tmp <- tempfile(fileext = ".csv")
   on.exit(unlink(tmp), add = TRUE)
-  # No "ref^1" spelling reaches git from here: on Windows system2() goes through
-  # cmd.exe, where an unquoted ^ is the escape character, so HEAD^1 would arrive
-  # as HEAD1.  pendingWorkBaseRefs() resolves parents with rev-list for the same
-  # reason, and every ref passed here is already a plain SHA or a branch name.
   status <- suppressWarnings(system2("git", c("show", paste0(ref, ":", path)),
                                      stdout = tmp, stderr = FALSE))
   if (!identical(as.integer(status), 0L)) return(NULL)
@@ -118,18 +183,78 @@ pendingWorkAtRef <- function(ref, path = PENDING_WORK_REGISTER) {
   tryCatch(readPendingWork(tmp), error = function(e) NULL)
 }
 
-#' The commits this one has to carry the rows of
+#' A version of the register, from a data frame as it is or from a ref
+pendingWorkVersion <- function(x) {
+  if (is.null(x)) return(NULL)
+  if (is.data.frame(x)) return(x)
+  pendingWorkAtRef(x)
+}
+
+pendingWorkParents <- function(ref = "HEAD") {
+  line <- pendingWorkGit("rev-list", "--parents", "-n", "1", ref)
+  if (!length(line)) return(character(0))
+  fields <- strsplit(line[1], " +")[[1]]   # the line is the commit, then its parents
+  if (length(fields) < 2) return(character(0))
+  fields[-1]
+}
+
+#' The parents' common ancestor, and whether there is more than one of them
 #'
-#' EVERY parent of HEAD, and their merge base.  On a pull request the checkout is
-#' the merge commit GitHub makes, so the working tree is the content that would
-#' LAND, and its parents are the base branch's tip and the pull request's head:
+#' More than one (a criss-cross merge) means no single three-way base, so the
+#' three-way count is not applied; the largest-parent rule still is.
+pendingWorkMergeBase <- function(parents) {
+  if (length(parents) < 2) return(list(base = "", ambiguous = FALSE))
+  if (length(parents) == 2) {
+    bases <- pendingWorkGit(c("merge-base", "--all", parents))
+    if (!length(bases)) return(list(base = "", ambiguous = FALSE))
+    return(list(base = bases[1], ambiguous = length(bases) > 1))
+  }
+  out <- pendingWorkGit(c("merge-base", "--octopus", parents))
+  list(base = if (length(out)) out[1] else "", ambiguous = FALSE)
+}
+
+#' The commit a push moved the branch from, where the workflow passed it
 #'
-#'   * each PARENT, so a row either side carries must survive the merge.  A row
-#'     another pull request merged after this branch was cut is on the base tip
-#'     and, after a clean merge, in the working tree too, so it raises no false
-#'     alarm -- while a row the resolution dropped is caught.
-#'   * the MERGE BASE, so a row the branch's own history lost is caught even
-#'     where neither parent still carries it.
+#' A push of several commits runs the workflow once, at the tip, whose only
+#' parent is the commit before it: a deletion two commits back is then invisible
+#' (Devin, finding 4).  github.event.before is that branch's previous tip, and is
+#' all zeroes for a branch's first push.
+pendingWorkPushBase <- function() {
+  before <- trimws(Sys.getenv("PENDING_WORK_BASE", ""))
+  if (!nzchar(before) || grepl("^0+$", before)) return("")
+  if (!pendingWorkIsCommit(before)) return("")
+  before
+}
+
+#' A ref bounding the side of history this change is responsible for
+#'
+#' On a pull request that is the base branch: its own merges were judged by the
+#' pull requests that made them, and failing this one for a loss that landed
+#' before it was cut would be someone else's defect reported here.  On a push it
+#' is the branch's previous tip.  Where neither is known the caller falls back to
+#' the merge base of HEAD's own parents.
+pendingWorkBaseSide <- function() {
+  ref <- trimws(Sys.getenv("GITHUB_BASE_REF", ""))
+  if (nzchar(ref)) {
+    for (cand in c(paste0("origin/", ref), ref))
+      if (pendingWorkIsCommit(cand)) return(cand)
+    # Said rather than passed over: without it the bound falls back to the fork
+    # point, the merges examined then include the base branch's OWN, and this
+    # change could be failed for a loss that landed before it was cut.
+    message("GITHUB_BASE_REF names ", ref, ", which no ref here resolves to ",
+            "(the clone may not carry the base branch); falling back to the ",
+            "merge base of HEAD's parents, so the base branch's own merges may ",
+            "be examined as well.")
+  }
+  pendingWorkPushBase()
+}
+
+#' Every ref HEAD itself has to carry the rows of
+#'
+#' HEAD's parents, their merge base, and the commit a push moved the branch from.
+#' On a pull request the checkout is the merge commit GitHub makes, so the
+#' working tree is the content that would LAND and the parents are the base
+#' branch's tip and the pull request's head.
 #'
 #' Do not narrow this to the first parent.  GitHub's refs/pull/N/merge has the
 #' base branch as parent 1, but a branch that merged master into ITSELF -- the
@@ -138,87 +263,203 @@ pendingWorkAtRef <- function(ref, path = PENDING_WORK_REGISTER) {
 #' dropping.  Measured on a synthetic merge (2026-11-30): a resolution that
 #' deleted master's row passed, in the one case this check exists for.  Taking
 #' every parent is order-independent and strictly stronger.
-#'
-#' On a push, the only parent is the previous tip of the branch.  A commit with
-#' no parent, or a shallow clone with none fetched, leaves nothing to compare
-#' with, which the caller reports rather than passing in silence.
-pendingWorkBaseRefs <- function() {
-  git <- function(...) {
-    out <- suppressWarnings(system2("git", c(...), stdout = TRUE, stderr = FALSE))
-    st <- attr(out, "status")
-    if (!is.null(st) && !identical(as.integer(st), 0L)) return(character(0))
-    out <- trimws(out)
-    out[nzchar(out)]
-  }
-  line <- git("rev-list", "--parents", "-n", "1", "HEAD")
-  if (!length(line)) return(character(0))
-  parents <- strsplit(line[1], " +")[[1]][-1]   # the line is HEAD then its parents
+pendingWorkBaseRefs <- function(from = pendingWorkPushBase()) {
+  parents <- pendingWorkParents("HEAD")
   if (!length(parents)) return(character(0))
-  refs <- parents
-  if (length(parents) >= 2)
-    refs <- c(refs, git(c("merge-base", "--octopus", parents)))
-  unique(refs[nzchar(refs)])
+  refs <- c(parents, pendingWorkMergeBase(parents)$base, from)
+  unique(refs[!is.na(refs) & nzchar(refs)])
 }
 
-#' Every (pmid, drug) key the base carried is still carried, as many times
+#' The merges to judge: HEAD, then every merge on this change's own side
 #'
-#' `refs` are the commits to compare with, by default the ones
-#' pendingWorkBaseRefs() finds.  `baseRowsList` takes already-read registers
-#' instead, which is how the testthat unit tests exercise this without git; pass
-#' `refs = character(0)` with it so that no git call is made at all.
+#' Each is a list of the commit, the rows after it, its parents and their merge
+#' base.  HEAD's rows are the working tree's, so they are left NULL for
+#' checkPendingWorkKeys() to fill in with what it was given.
+pendingWorkMergeGroups <- function(from = pendingWorkPushBase(),
+                                   baseSide = pendingWorkBaseSide()) {
+  parents <- pendingWorkParents("HEAD")
+  if (!length(parents)) return(list())
+  headSha <- pendingWorkGit("rev-parse", "HEAD")
+  headSha <- if (length(headSha)) headSha[1] else "HEAD"
+  base <- pendingWorkMergeBase(parents)
+  groups <- list(list(
+    sha = headSha, label = "HEAD", rows = NULL,
+    parents = as.list(unique(c(parents, from[nzchar(from)]))),
+    parentCount = length(parents), base = base$base, ambiguous = base$ambiguous))
+
+  bound <- if (nzchar(baseSide)) baseSide else base$base
+  if (!nzchar(bound)) return(groups)
+  merges <- setdiff(pendingWorkGit("rev-list", "--merges", "HEAD", "--not", bound),
+                    headSha)
+  if (length(merges) > PENDING_WORK_MAX_MERGES) {
+    message(length(merges) - PENDING_WORK_MAX_MERGES, " further merge",
+            if (length(merges) - PENDING_WORK_MAX_MERGES == 1) "" else "s",
+            " on this side of history not examined (the newest ",
+            PENDING_WORK_MAX_MERGES, " were).")
+    merges <- merges[seq_len(PENDING_WORK_MAX_MERGES)]
+  }
+  for (sha in merges) {
+    mergeParents <- pendingWorkParents(sha)
+    if (length(mergeParents) < 2) next
+    mergeBase <- pendingWorkMergeBase(mergeParents)
+    groups[[length(groups) + 1L]] <- list(
+      sha = sha, label = paste0("merge ", substr(sha, 1, 9)), rows = sha,
+      parents = as.list(mergeParents), parentCount = length(mergeParents),
+      base = mergeBase$base, ambiguous = mergeBase$ambiguous)
+  }
+  groups
+}
+
+#' How many rows each key has to have, and the rows to name if it does not
 #'
-#' `strict = TRUE` (what CI passes) fails when there was nothing to compare
-#' with, instead of passing.  A shallow clone holds a commit's parent SHAs but
-#' not the parent objects, so the comparison would quietly find nothing to do --
-#' and a check that passes silently when it could not run is worse than no check
-#' (AGENTS.md, on the preflight search).
-checkPendingWorkKeys <- function(refs = pendingWorkBaseRefs(),
+#' The largest count any parent, the base, or an extra version named by the
+#' caller carried, and -- for a merge with one unambiguous base -- the three-way
+#' count, which is what demands BOTH sides' independent additions under one key.
+#' The larger of the two.  An extra version joins the largest-count rule only: it
+#' is not a parent, and counting it as one would make the three-way arithmetic
+#' describe a merge that never happened.
+pendingWorkGroupDemand <- function(parents, base, extra = list(),
+                                   parentCount = length(parents),
+                                   ambiguous = FALSE) {
+  demand <- list()
+  for (rows in c(parents, extra, if (!is.null(base)) list(base))) {
+    keys <- pendingWorkKeys(rows)
+    for (k in unique(keys)) {
+      n <- sum(keys == k)
+      if (is.null(demand[[k]]) || n > demand[[k]]$count)
+        demand[[k]] <- list(count = n, rows = rows[keys == k, , drop = FALSE])
+    }
+  }
+  threeWay <- !is.null(base) && !isTRUE(ambiguous) && parentCount >= 2 &&
+    length(parents) == parentCount
+  if (!threeWay) return(demand)
+  baseKeys <- pendingWorkKeys(base)
+  for (k in names(demand)) {
+    n <- sum(vapply(parents, function(r) sum(pendingWorkKeys(r) == k), integer(1))) -
+      (parentCount - 1L) * sum(baseKeys == k)
+    if (n <= demand[[k]]$count) next
+    these <- do.call(rbind, lapply(parents,
+                                   function(r) r[pendingWorkKeys(r) == k, , drop = FALSE]))
+    demand[[k]] <- list(count = n, rows = unique(these))
+  }
+  demand
+}
+
+#' No merge has lost a (pmid, drug) key
+#'
+#' `refs` are extra versions HEAD must still carry, read from git by ref:
+#' `checkPendingWorkKeys("origin/master")` compares with master as well.
+#' `baseRowsList` takes already-read registers instead, and `groups` whole merge
+#' structures (parents and base as refs or as data frames); the testthat unit
+#' tests use both to exercise this without git.  Given neither, the merges come
+#' from git, which is what CI does.
+#'
+#' `strict = TRUE` (what CI passes) fails when a comparison could not be MADE,
+#' instead of passing: nothing to compare with, a parent or a merge base that
+#' cannot be read.  A shallow clone holds a commit's parent SHAs but not the
+#' parent objects, so the comparison would quietly find nothing to do -- and a
+#' check that passes silently when it could not run is worse than no check
+#' (AGENTS.md, on the preflight search).  The merge base used to be able to go
+#' missing without a word (Devin, finding 3).
+checkPendingWorkKeys <- function(refs = character(0),
                                  headRows = readPendingWork(),
-                                 baseRowsList = lapply(refs, pendingWorkAtRef),
+                                 baseRowsList = NULL,
+                                 groups = NULL,
                                  strict = FALSE) {
-  got <- !vapply(baseRowsList, function(x) is.null(x) || !nrow(x), logical(1))
-  if (length(refs) == length(got))
-    for (r in refs[!got])
-      message("Could not read ", PENDING_WORK_REGISTER, " at ", r,
-              " (a shallow clone may not hold it); not compared with.")
-  baseRowsList <- baseRowsList[got]
-  if (!length(baseRowsList)) {
+  if (is.null(groups)) {
+    if (is.null(baseRowsList)) {
+      # From git, which is what CI does.  A ref the caller named is an extra
+      # version HEAD must still carry, not a parent.
+      groups <- pendingWorkMergeGroups()
+      if (!length(groups))
+        groups <- list(list(sha = "HEAD", label = "HEAD", rows = NULL,
+                            parents = list(), parentCount = 0L,
+                            base = NULL, ambiguous = FALSE))
+      groups[[1]]$extra <- as.list(refs)
+    } else {
+      # Versions handed over directly: no git at all.
+      groups <- list(list(sha = "HEAD", label = "HEAD", rows = headRows,
+                          parents = list(), parentCount = 0L, base = NULL,
+                          ambiguous = FALSE, extra = baseRowsList))
+    }
+  }
+
+  problems <- character(0)
+  lost <- character(0)
+  compared <- 0L
+  versions <- 0L
+
+  for (g in groups) {
+    read <- function(these, what) {
+      rows <- lapply(these, pendingWorkVersion)
+      gone <- vapply(rows, function(x) is.null(x) || !nrow(x), logical(1))
+      for (i in which(gone)) {
+        ref <- if (is.character(these[[i]]) && length(these[[i]]) == 1)
+          these[[i]] else ""
+        if (!nzchar(ref)) next
+        problems <<- c(problems, ref)
+        message("Could not read ", PENDING_WORK_REGISTER, " at ", ref,
+                " (", what, " of ", g$label,
+                "; a shallow clone may not hold it).")
+      }
+      rows[!gone]
+    }
+    parentRows <- read(g$parents, "parent")
+    extraRows <- read(if (is.null(g$extra)) list() else g$extra, "a version named")
+
+    baseRows <- pendingWorkVersion(g$base)
+    if (isTRUE(g$parentCount >= 2) && is.null(baseRows)) {
+      problems <- c(problems, paste0("merge base of ", g$label))
+      message("Could not read ", PENDING_WORK_REGISTER,
+              " at the merge base of ", g$label, "'s parents",
+              if (is.character(g$base) && length(g$base) == 1 && nzchar(g$base))
+                paste0(" (", g$base, ")") else " (git gave none)",
+              "; the three-way count was not applied.")
+    }
+    if (isTRUE(g$ambiguous))
+      message(g$label, "'s parents have more than one merge base (a criss-cross ",
+              "merge); the three-way count was not applied.")
+
+    if (!length(parentRows) && !length(extraRows)) next
+    headSide <- if (is.null(g$rows)) headRows else pendingWorkVersion(g$rows)
+    if (is.null(headSide)) {
+      problems <- c(problems, paste0("the register at ", g$label))
+      message("Could not read ", PENDING_WORK_REGISTER, " at ", g$label, " itself.")
+      next
+    }
+    compared <- compared + 1L
+    versions <- versions + length(parentRows) + length(extraRows) +
+      as.integer(!is.null(baseRows))
+    demand <- pendingWorkGroupDemand(parentRows, baseRows, extraRows,
+                                     g$parentCount, g$ambiguous)
+    keys <- pendingWorkKeys(headSide)
+    for (k in names(demand)) {
+      wanted <- demand[[k]]$count
+      have <- sum(keys == k)
+      if (have >= wanted) next
+      lost <- c(lost, sprintf("  %s, lost at %s: %d row%s before it, %d after",
+                              pendingWorkKeyLabel(k), g$label, wanted,
+                              if (wanted == 1) "" else "s", have))
+      these <- demand[[k]]$rows
+      for (i in seq_len(nrow(these)))
+        lost <- c(lost, paste0("      - ", pendingWorkRowLabel(these, i)))
+    }
+  }
+
+  if (!compared) {
     message("No earlier ", PENDING_WORK_REGISTER, " to compare with; ",
             if (strict) "nothing could be checked, which is a failure here."
             else "nothing checked.")
     return(invisible(!strict))
   }
-  message("Comparing with ", length(baseRowsList), " earlier version",
-          if (length(baseRowsList) == 1) "" else "s", " of the register.")
+  message("Compared ", versions, " earlier version",
+          if (versions == 1) "" else "s", " of the register, over ",
+          compared, " commit", if (compared == 1) "" else "s", ".")
 
-  # Per key, the most rows any base version carried, and those rows, to report.
-  best <- list()
-  for (rows in baseRowsList) {
-    keys <- pendingWorkKeys(rows)
-    for (k in unique(keys)) {
-      these <- rows[keys == k, , drop = FALSE]
-      if (is.null(best[[k]]) || nrow(these) > nrow(best[[k]])) best[[k]] <- these
-    }
-  }
-
-  headKeys <- pendingWorkKeys(headRows)
-  lost <- character(0)
-  for (k in names(best)) {
-    wanted <- nrow(best[[k]])
-    have <- sum(headKeys == k)
-    if (have >= wanted) next
-    lost <- c(lost, sprintf("  %s: %d row%s at the base, %d now",
-                            pendingWorkKeyLabel(k), wanted,
-                            if (wanted == 1) "" else "s", have))
-    these <- best[[k]]
-    for (i in seq_len(nrow(these)))
-      lost <- c(lost, paste0("      - ", pendingWorkRowLabel(these, i)))
-  }
-
-  ok <- !length(lost)
-  if (!ok) {
+  ok <- !length(lost) && (!strict || !length(problems))
+  if (length(lost)) {
     message("Rows have left ", PENDING_WORK_REGISTER, ":")
-    message(paste(lost, collapse = "\n"))
+    message(paste(unique(lost), collapse = "\n"))
     message(
       "\nA row is not deleted (papers/PENDING-WORK.md): work that is finished or\n",
       "no longer wanted keeps its row and changes its status to `done <url>` or\n",
@@ -226,9 +467,15 @@ checkPendingWorkKeys <- function(refs = pendingWorkBaseRefs(),
       "resolution that dropped another session's append -- put the row back.  If a\n",
       "pmid or drug was wrong, restore the row, mark it `dropped: <reason>` and\n",
       "add the corrected row beside it, so the key is not lost either way.")
+  } else if (!ok) {
+    message("Every key survived every comparison that could be made, but ",
+            length(unique(problems)), " could not be made at all (named above).\n",
+            "That is a failure here: a check that passes when it could not run is\n",
+            "worse than no check.  In CI it means the clone does not hold what the\n",
+            "comparison needs -- deepen it in the workflow.")
   } else {
-    message(sprintf("%d rows, %d keys: every key the base carried is still here.",
-                    nrow(headRows), length(unique(headKeys))))
+    message(sprintf("%d rows, %d keys: every key survived.",
+                    nrow(headRows), length(unique(pendingWorkKeys(headRows)))))
   }
   invisible(ok)
 }

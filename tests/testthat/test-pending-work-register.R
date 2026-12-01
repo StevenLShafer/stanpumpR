@@ -245,6 +245,51 @@ test_that("the register on disk carries every key of its own earlier self", {
 })
 
 
+# CI sets GITHUB_BASE_REF on a pull request, and the tests from here on build
+# repositories of their own: left alone that variable would reach into them and
+# bound their history by whichever of their branches happened to share its name,
+# so a test would mean one thing locally and another in CI.  Both variables the
+# workflow passes are therefore controlled for anything here that reads git.
+pendingWorkWithEnv <- function(vars, expr) {
+  old <- Sys.getenv(names(vars), names = TRUE, unset = NA)
+  do.call(Sys.setenv, as.list(vars))
+  on.exit({
+    for (v in names(vars))
+      if (is.na(old[[v]])) Sys.unsetenv(v)
+      else do.call(Sys.setenv, stats::setNames(list(old[[v]]), v))
+  }, add = TRUE)
+  force(expr)
+}
+
+pendingWorkNoCiEnv <- function(expr)
+  pendingWorkWithEnv(c(GITHUB_BASE_REF = "", PENDING_WORK_BASE = ""), expr)
+
+pendingWorkInDir <- function(dir, expr) {
+  old <- setwd(dir)
+  on.exit(setwd(old), add = TRUE)
+  force(expr)
+}
+
+# Every git argument in this file, checked before git sees it.  On Unix system2()
+# pastes its arguments into one string for /bin/sh, so a space splits an
+# argument in two and an apostrophe opens a quote that never closes, which sh
+# refuses outright -- neither of which happens on Windows, where there is no sh.
+# Both have now bitten: a commit message with spaces quietly built a one-commit
+# repository, and one with an apostrophe ("drops the other side's row") would
+# have failed the Linux source-checkout step this file was added to in the same
+# pull request (CodeRabbit on #1140).  So the next argument that cannot survive
+# the trip stops the test where it is written, on any platform, instead of on
+# one of them in CI.
+pendingWorkShellSafe <- function(args) {
+  bad <- !grepl("^[A-Za-z0-9._/@:=~-]+$", args)
+  if (any(bad))
+    stop("git argument would not survive /bin/sh unquoted: ",
+         paste(sQuote(args[bad]), collapse = ", "),
+         ". Keep git arguments to one plain word; labels belong in R.")
+  args
+}
+
+
 # A real merge commit, built in a temporary repository.  This is the one thing
 # the data-frame tests above cannot reach, and it is where the first version of
 # the check was WRONG: it read only HEAD's first parent, which is the base branch
@@ -258,7 +303,17 @@ pendingWorkMergeRepo <- function(dir, mergeInto, resolution) {
   # the commit silently did not happen, and the helper quietly built a
   # one-commit repository (which is how this test first "failed" six times).
   # Hence the hyphenated messages, and `must` rather than ignoring the status.
-  git <- function(...) invisible(system2("git", c(...), stdout = FALSE, stderr = FALSE))
+  #
+  # One word is not enough either: on Unix system2() pastes the arguments into
+  # one string for /bin/sh, so an APOSTROPHE opens a quote that never closes and
+  # sh refuses the whole command ("unexpected EOF while looking for matching").
+  # The message used to be built from `resolution`, one value of which is
+  # "drops the other side's row" -- harmless on Windows, where there is no sh,
+  # and a certain failure of the Linux source-checkout step this file was added
+  # to in the same pull request (CodeRabbit on #1140, reproduced 2026-12-01).
+  # So no argument below carries text that describes anything: labels stay in R.
+  git <- function(...) invisible(system2("git", pendingWorkShellSafe(c(...)),
+                                         stdout = FALSE, stderr = FALSE))
   must <- function(...) {
     status <- git(...)
     if (!identical(as.integer(status), 0L))
@@ -290,7 +345,7 @@ pendingWorkMergeRepo <- function(dir, mergeInto, resolution) {
       if (identical(mergeInto, "feature")) "master-line" else "feature")
   write(if (identical(resolution, "keeps both"))
           pendingWorkRows(a, b, x, y) else pendingWorkRows(a, b, y))
-  must("add", "-A"); must("commit", "-qm", paste0("merge-", gsub(" ", "-", resolution)))
+  must("add", "-A"); must("commit", "-qm", "merge-resolution")
   invisible(NULL)
 }
 
@@ -303,13 +358,293 @@ test_that("a merge that drops a row is caught whichever side was merged in", {
       pendingWorkMergeRepo(dir, into, resolution)
       old <- setwd(dir)
       result <- tryCatch({
-        refs <- e$pendingWorkBaseRefs()
-        list(refs = refs,
-             ok = suppressMessages(e$checkPendingWorkKeys(refs = refs, strict = TRUE)))
+        # The environment is cleared for the same reason as in the Devin block
+        # below: CI sets GITHUB_BASE_REF, which would otherwise bound this
+        # temporary repository's history by a branch of its own.
+        list(refs = pendingWorkNoCiEnv(e$pendingWorkBaseRefs()),
+             ok = pendingWorkNoCiEnv(suppressMessages(
+               e$checkPendingWorkKeys(strict = TRUE))))
       }, finally = setwd(old))
       # Both parents AND their merge base, never just the first parent.
       expect_identical(length(result$refs), 3L)
       expect_identical(result$ok, identical(resolution, "keeps both"))
     }
   }
+})
+
+
+# ---------------------------------------------------------------------------
+# Devin's review of PR #1140: four findings, each reproduced on a10f9e04
+# before it was fixed.  Two were silent losses (a row dropped by a merge
+# INSIDE the branch; two independent additions under one shared key), and
+# two were comparisons that did not happen and did not say so (an
+# unreadable merge base; the earlier commits of a several-commit push).
+# ---------------------------------------------------------------------------
+
+# git in a temporary repository.  Every argument is one word: system2() does not
+# quote, so a commit message with a space in it is read as several arguments and
+# the commit silently does not happen.
+pendingWorkGitIn <- function(dir) {
+  git <- function(...) invisible(system2("git", pendingWorkShellSafe(c(...)),
+                                         stdout = FALSE, stderr = FALSE))
+  must <- function(...) {
+    status <- git(...)
+    if (!identical(as.integer(status), 0L))
+      stop("git ", paste(c(...), collapse = " "), " failed with status ", status)
+  }
+  dir.create(file.path(dir, "papers"), recursive = TRUE, showWarnings = FALSE)
+  list(git = git, must = must,
+       write = function(rows)
+         utils::write.csv(rows, file.path("papers", "pending-work.csv"),
+                          row.names = FALSE),
+       # Called with the working directory already inside dir, so that the
+       # repository's own path -- which may well contain a space -- is never one
+       # of git's arguments.
+       start = function() {
+         must("init", "-q", ".")
+         must("config", "user.email", "test@example.invalid")
+         must("config", "user.name", "Test")
+         must("config", "commit.gpgsign", "false")
+       })
+}
+
+test_that("a git argument that would not survive the shell stops the test", {
+  expect_error(pendingWorkShellSafe(c("commit", "-qm", "two words")),
+               "would not survive")
+  expect_error(pendingWorkShellSafe(c("commit", "-qm", "the-other-side's-row")),
+               "would not survive")
+  # and the spellings the helpers really use are all accepted
+  expect_identical(
+    pendingWorkShellSafe(c("init", "-q", ".", "checkout", "-b", "master-line~1",
+                           "--", "papers/pending-work.csv", "--no-ff",
+                           "test@example.invalid", "commit.gpgsign", "M0")),
+    c("init", "-q", ".", "checkout", "-b", "master-line~1", "--",
+      "papers/pending-work.csv", "--no-ff", "test@example.invalid",
+      "commit.gpgsign", "M0"))
+})
+
+# What CI does, with the history discovered from git rather than handed over.
+pendingWorkCheckRepo <- function(dir, e, from = "", baseSide = "", strict = TRUE) {
+  pendingWorkInDir(dir, suppressMessages(e$checkPendingWorkKeys(
+    groups = e$pendingWorkMergeGroups(from = from, baseSide = baseSide),
+    strict = strict)))
+}
+
+
+# FINDING 1.  A row the BRANCH added and the branch's own merge dropped: master
+# never had it, the branch tip no longer does, and their common ancestor
+# predates it, so NONE of the synthetic merge's own snapshots holds it.  The
+# loss passed until the check began judging the merges inside the branch too.
+pendingWorkBranchDropRepo <- function(dir, resolution) {
+  h <- pendingWorkGitIn(dir)
+  old <- setwd(dir)
+  on.exit(setwd(old), add = TRUE)
+  h$start()
+  a <- c("1", "aaa"); b <- c("2", "bbb"); x <- c("3", "xxx"); y <- c("4", "yyy")
+  h$write(pendingWorkRows(a, b)); h$must("add", "-A"); h$must("commit", "-qm", "M0")
+  h$must("checkout", "-q", "-b", "master-line")
+  h$write(pendingWorkRows(a, b, x)); h$must("commit", "-qam", "another-PR-adds-x")
+  h$must("checkout", "-q", "-b", "feature", "master-line~1")
+  h$write(pendingWorkRows(a, b, y)); h$must("commit", "-qam", "this-PR-adds-y")
+  # the session merges master in and resolves the register's conflict
+  h$git("merge", "--no-commit", "--no-ff", "master-line")
+  h$write(if (identical(resolution, "keeps both")) pendingWorkRows(a, b, x, y)
+          else pendingWorkRows(a, b, x))      # drops the row it added itself
+  h$must("add", "-A"); h$must("commit", "-qm", "branch-merge")
+  # and GitHub builds the merge CI checks out, whose content is the branch's
+  h$must("checkout", "-q", "master-line")
+  h$git("merge", "--no-commit", "--no-ff", "feature")
+  h$must("checkout", "-q", "feature", "--", "papers/pending-work.csv")
+  h$must("add", "-A"); h$must("commit", "-qm", "synthetic-pull-request-merge")
+  invisible(NULL)
+}
+
+test_that("a merge inside the branch that drops the branch's own row is caught", {
+  if (!nzchar(Sys.which("git"))) testthat::skip("git not available")
+  e <- pendingWorkEnv()
+  for (resolution in c("keeps both", "drops its own row")) {
+    dir <- file.path(tempfile("pendingWorkBranch"), "repo")
+    pendingWorkNoCiEnv(pendingWorkBranchDropRepo(dir, resolution))
+    expect_identical(pendingWorkNoCiEnv(pendingWorkCheckRepo(dir, e)),
+                     identical(resolution, "keeps both"))
+  }
+})
+
+# The deliberate asymmetry, which is what keeps the rule above from reddening
+# ordinary work: a MERGE never loses a key, but an ordinary commit may rewrite
+# its own branch's rows, so correcting a pmid a commit after adding it is
+# editing and not losing.
+pendingWorkCorrectionRepo <- function(dir) {
+  h <- pendingWorkGitIn(dir)
+  old <- setwd(dir)
+  on.exit(setwd(old), add = TRUE)
+  h$start()
+  a <- c("1", "aaa"); b <- c("2", "bbb"); x <- c("3", "xxx")
+  h$write(pendingWorkRows(a, b)); h$must("add", "-A"); h$must("commit", "-qm", "M0")
+  h$must("checkout", "-q", "-b", "master-line")
+  h$write(pendingWorkRows(a, b, x)); h$must("commit", "-qam", "another-PR-adds-x")
+  h$must("checkout", "-q", "-b", "feature", "master-line~1")
+  h$write(pendingWorkRows(a, b, c("5", "zzz-typo")))
+  h$must("commit", "-qam", "this-PR-adds-a-row")
+  h$write(pendingWorkRows(a, b, c("5", "zzz")))
+  h$must("commit", "-qam", "and-corrects-its-drug")
+  h$must("checkout", "-q", "master-line")
+  h$git("merge", "--no-commit", "--no-ff", "feature")
+  h$write(pendingWorkRows(a, b, x, c("5", "zzz")))
+  h$must("add", "-A"); h$must("commit", "-qm", "synthetic-pull-request-merge")
+  invisible(NULL)
+}
+
+test_that("an ordinary commit may still correct a key it added itself", {
+  if (!nzchar(Sys.which("git"))) testthat::skip("git not available")
+  e <- pendingWorkEnv()
+  dir <- file.path(tempfile("pendingWorkTypo"), "repo")
+  pendingWorkNoCiEnv(pendingWorkCorrectionRepo(dir))
+  expect_true(pendingWorkNoCiEnv(pendingWorkCheckRepo(dir, e)))
+})
+
+
+# FINDING 2.  Both sides append a DIFFERENT row under one key -- two papers with
+# no PubMed ID, say, which the register keys as ('-','-') or with a blank pmid.
+# Each parent then holds one addition, so a merge that keeps only one of them
+# satisfies the largest-parent rule and the other request disappears.
+pendingWorkSharedKeyRows <- function(n) {
+  rows <- pendingWorkRows(c("-", "-"))[rep(1L, n), , drop = FALSE]
+  rows$what_the_paper_would_let_us_do <- sprintf("want %d", seq_len(n))
+  rownames(rows) <- NULL
+  rows
+}
+
+pendingWorkMergeGroup <- function(head, parents, base, ambiguous = FALSE)
+  list(list(sha = "m", label = "the merge", rows = head, parents = parents,
+            parentCount = length(parents), base = base, ambiguous = ambiguous))
+
+test_that("both sides' additions under one shared key must both survive", {
+  e <- pendingWorkEnv()
+  base <- pendingWorkSharedKeyRows(4)   # four ('-','-') rows, as the register has
+  p1 <- pendingWorkSharedKeyRows(5)     # one side appends a reference book
+  p2 <- pendingWorkSharedKeyRows(5)     # the other appends a paper with no pmid
+  check <- function(head) suppressMessages(e$checkPendingWorkKeys(
+    headRows = head, groups = pendingWorkMergeGroup(head, list(p1, p2), base)))
+  expect_true(check(pendingWorkSharedKeyRows(6)))    # kept both, as the rule asks
+  expect_false(check(pendingWorkSharedKeyRows(5)))   # kept one: a request is gone
+  expect_false(check(pendingWorkSharedKeyRows(4)))   # kept neither
+})
+
+test_that("the three-way count does not demand a row the other side already had", {
+  # The arithmetic is only sound against the parents' TRUE merge base.  A branch
+  # that merged master already carries master's row, so the base, both parents
+  # and the result all hold it once: demanding two would redden an honest merge.
+  e <- pendingWorkEnv()
+  rows <- pendingWorkSharedKeyRows(5)
+  expect_true(suppressMessages(e$checkPendingWorkKeys(
+    headRows = rows, groups = pendingWorkMergeGroup(rows, list(rows, rows), rows))))
+})
+
+test_that("more than one merge base leaves the three-way count unapplied", {
+  # A criss-cross merge has no single base, so the count can overshoot.  It is
+  # skipped and said so, rather than guessed at; the largest-parent rule stands.
+  e <- pendingWorkEnv()
+  base <- pendingWorkSharedKeyRows(4)
+  p1 <- pendingWorkSharedKeyRows(5)
+  p2 <- pendingWorkSharedKeyRows(5)
+  kept <- pendingWorkSharedKeyRows(5)
+  groups <- pendingWorkMergeGroup(kept, list(p1, p2), base, ambiguous = TRUE)
+  expect_true(suppressMessages(e$checkPendingWorkKeys(headRows = kept, groups = groups)))
+  said <- testthat::capture_messages(
+    e$checkPendingWorkKeys(headRows = kept, groups = groups))
+  expect_true(any(grepl("more than one merge base", said, fixed = TRUE)))
+  # the largest-parent rule is still in force underneath it
+  fewer <- pendingWorkSharedKeyRows(4)
+  expect_false(suppressMessages(e$checkPendingWorkKeys(
+    headRows = fewer,
+    groups = pendingWorkMergeGroup(fewer, list(p1, p2), base, ambiguous = TRUE))))
+})
+
+
+# FINDING 3.  A merge base that cannot be read: the three-way count silently did
+# not happen, and with both parents present `strict` passed anyway.
+test_that("a merge base that cannot be read is said, and fails under strict", {
+  e <- pendingWorkEnv()
+  rows <- pendingWorkRows(c("1", "a"), c("2", "b"))
+  groups <- pendingWorkMergeGroup(rows, list(rows, rows), strrep("0", 40))
+  said <- testthat::capture_messages(
+    e$checkPendingWorkKeys(headRows = rows, groups = groups))
+  expect_true(any(grepl("merge base", said, fixed = TRUE)))
+  expect_false(suppressMessages(e$checkPendingWorkKeys(
+    headRows = rows, groups = groups, strict = TRUE)))
+  # without strict it is a word about the comparison, not a failure of the register
+  expect_true(suppressMessages(e$checkPendingWorkKeys(
+    headRows = rows, groups = groups, strict = FALSE)))
+})
+
+test_that("a parent that cannot be read fails under strict", {
+  # What a clone too shallow to hold a parent's object looks like.
+  e <- pendingWorkEnv()
+  rows <- pendingWorkRows(c("1", "a"))
+  groups <- list(list(sha = "m", label = "HEAD", rows = rows,
+                      parents = list(rows, strrep("0", 40)), parentCount = 2L,
+                      base = rows, ambiguous = FALSE))
+  expect_false(suppressMessages(e$checkPendingWorkKeys(
+    headRows = rows, groups = groups, strict = TRUE)))
+  expect_true(suppressMessages(e$checkPendingWorkKeys(
+    headRows = rows, groups = groups, strict = FALSE)))
+})
+
+
+# FINDING 4.  A push of several commits runs the workflow once, at the tip,
+# whose only parent is the commit before it, so a row deleted two commits back
+# is invisible unless the commit the push moved the branch FROM is compared with.
+pendingWorkPushRepo <- function(dir) {
+  h <- pendingWorkGitIn(dir)
+  old <- setwd(dir)
+  on.exit(setwd(old), add = TRUE)
+  h$start()
+  h$write(pendingWorkRows(c("1", "a"), c("2", "b")))
+  h$must("add", "-A"); h$must("commit", "-qm", "two-rows")
+  before <- system2("git", c("rev-parse", "HEAD"), stdout = TRUE)[1]
+  h$write(pendingWorkRows(c("1", "a")))          # the first commit of the push
+  h$must("commit", "-qam", "deletes-b")
+  writeLines("x", "other.txt")                   # and a second, unrelated one
+  h$must("add", "-A"); h$must("commit", "-qm", "unrelated")
+  before
+}
+
+test_that("the commit a push moved the branch from is compared with", {
+  if (!nzchar(Sys.which("git"))) testthat::skip("git not available")
+  e <- pendingWorkEnv()
+  dir <- file.path(tempfile("pendingWorkPush"), "repo")
+  before <- pendingWorkNoCiEnv(pendingWorkPushRepo(dir))
+  # the tip against its only parent says nothing: neither of them holds b
+  expect_true(pendingWorkNoCiEnv(pendingWorkCheckRepo(dir, e)))
+  # against the commit the push moved the branch from, the deletion is plain
+  expect_false(pendingWorkNoCiEnv(pendingWorkCheckRepo(dir, e, from = before)))
+  # and that is where the workflow's own variable lands, through the default path
+  expect_false(pendingWorkWithEnv(
+    c(GITHUB_BASE_REF = "", PENDING_WORK_BASE = before),
+    pendingWorkInDir(dir, suppressMessages(e$checkPendingWorkKeys(strict = TRUE)))))
+})
+
+test_that("the workflow's environment variables are read as the workflow sets them", {
+  if (!nzchar(Sys.which("git"))) testthat::skip("git not available")
+  e <- pendingWorkEnv()
+  # github.event.before is all zeroes for a branch's first push, and empty on a
+  # pull request; neither names a commit.
+  expect_identical(pendingWorkWithEnv(c(PENDING_WORK_BASE = strrep("0", 40)),
+                                      e$pendingWorkPushBase()), "")
+  expect_identical(pendingWorkWithEnv(c(PENDING_WORK_BASE = ""),
+                                      e$pendingWorkPushBase()), "")
+  # a sha this repository does not hold is not taken on trust either
+  expect_identical(pendingWorkWithEnv(c(PENDING_WORK_BASE = strrep("b", 40)),
+                                      e$pendingWorkPushBase()), "")
+  # a real commit is
+  head <- system2("git", c("rev-parse", "HEAD"), stdout = TRUE)[1]
+  expect_identical(pendingWorkWithEnv(c(PENDING_WORK_BASE = head),
+                                      e$pendingWorkPushBase()), head)
+  # GITHUB_BASE_REF names the base branch, whose own merges are not this
+  # change's business; a name no ref matches falls through to the push base
+  # rather than bounding history by nothing.
+  expect_identical(
+    pendingWorkWithEnv(c(GITHUB_BASE_REF = "no-such-branch-here",
+                         PENDING_WORK_BASE = head), e$pendingWorkBaseSide()), head)
 })

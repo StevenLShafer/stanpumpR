@@ -63,15 +63,33 @@ when you do resolve a conflict here, **keep both sides**: the file is append-onl
 resolution almost never has to choose.
 
 The check is `checkPendingWorkKeys()` in `data-raw/pendingWork.R`, which CI runs on every push and
-pull request (`.github/workflows/fda-labels.yaml`). It reads the register as each of HEAD's parents
-held it, and as their merge base did, and fails if any `(pmid, drug)` key now carries fewer rows
-than it did. Rows are not deleted, so there is nothing legitimate for it to trip on: a row that is
-finished or unwanted keeps its key and changes its status. To run it against master yourself:
+pull request (`.github/workflows/fda-labels.yaml`). The rule it enforces is that **a merge never
+loses a key**: for every merge on your side of history — the one CI checks out, and every merge
+inside your own branch — it reads the register as each parent held it and as their merge base did,
+and fails if any `(pmid, drug)` key carries fewer rows afterwards. An ordinary commit is free to
+rewrite its own branch's rows, so correcting a pmid a commit after you added it is editing and not
+losing; a merge is judged, because resolving a conflict here is the one moment you read another
+session's row and decide its fate. Rows are not deleted, so there is nothing legitimate for it to
+trip on: a row that is finished or unwanted keeps its key and changes its status.
+
+Two of its rules are about counts, because a key may carry several rows. It demands the most any
+parent carried, and — where the parents have a single merge base — also
+`sum(parents) - (parents - 1) * base`, the three-way count, which is what notices that **both**
+sides appended a different row under one key. Two papers with no PubMed ID both land under
+`('-','-')`, and keeping only one of them used to pass.
+
+To run it yourself, from the repository root:
 
 ```r
 source("data-raw/pendingWork.R")
-checkPendingWorkKeys("origin/master")
+checkPendingWorkKeys()
 ```
+
+The moment to run it is just after merging master into your branch, which is when this file's
+conflict gets resolved: the merge's parents are then both sides, and it tells you whether your
+resolution kept them. (`checkPendingWorkKeys("origin/master")` additionally asserts that *all* of
+master's rows are present, which is true only once master has been merged in; on a branch that is
+merely behind master it lists every row that landed meanwhile, and those are not losses.)
 
 If it fails, the message names the key and prints every row the base held under it, so you can see
 which one went. Put the row back. If a `pmid` or `drug` was itself wrong, restore the row, mark it

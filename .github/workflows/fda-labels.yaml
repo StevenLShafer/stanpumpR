@@ -29,15 +29,19 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-          # The pending-work register is compared with HEAD's parents, so their
-          # commits must be IN the clone: a shallow one carries their SHAs but
-          # not their objects, and the comparison would find nothing to do.
-          # 50 reaches both parents of a pull request's merge commit and, since
-          # branches here live hours, their merge base as well; the repository
-          # carries 412 label PDFs, so fetching all of it on every run is not
-          # free. checkPendingWorkKeys(strict = TRUE) fails rather than passes
-          # if the depth ever leaves it nothing to compare with.
-          fetch-depth: 50
+          # The register check compares every merge on this change's own side
+          # with its parents and their merge base, so those commits must be IN
+          # the clone, and it bounds "this change's own side" with the base
+          # branch, so origin/master must be there too. A shallow clone carries
+          # a parent's SHA without its object and a depth that was enough
+          # yesterday is not enough for a branch cut a week ago, which
+          # checkPendingWorkKeys(strict = TRUE) would (rightly) fail on rather
+          # than pass in silence. So: all of the history, and none of the
+          # historical blobs -- the repository carries 412 label PDFs and far
+          # more in its past, and blob:none leaves those behind while the
+          # working tree still gets the current ones the label check reads.
+          fetch-depth: 0
+          filter: blob:none
 
       # The archive pipeline's own regression cases.  papers/_build is not part of the built
       # package, so R CMD check never sees it; these run here, beside the other papers checks.
@@ -74,4 +78,12 @@ jobs:
       # the label check above failed: the two say nothing about each other.
       - name: No row has left the pending-work register
         if: ${{ !cancelled() }}
+        env:
+          # The commit a push moved the branch FROM. A push of several commits
+          # runs this once, at the tip, whose only parent is the commit before
+          # it, so a row deleted two commits back would otherwise be invisible.
+          # Empty on a pull request, where HEAD's own parents are both sides.
+          # GITHUB_BASE_REF, which bounds the pull request's own side, GitHub
+          # sets by itself.
+          PENDING_WORK_BASE: ${{ github.event.before }}
         run: Rscript --vanilla -e 'source("data-raw/pendingWork.R"); if (!checkPendingWorkKeys(strict = TRUE)) quit(status = 1)'
