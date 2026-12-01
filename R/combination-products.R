@@ -113,6 +113,22 @@ COMBINATION_PRODUCTS <- list(
     # entered as ordered.
     shares = c(imipenem = 0.4)
   ),
+  Bactrim = list(
+    # Bactrim (sulfamethoxazole and trimethoprim) label, NDA 017377: tablets
+    # of 80 mg trimethoprim and 400 mg sulfamethoxazole, and DS tablets of
+    # 160 and 800 mg; the injection (ANDA 212231) holds 16 mg/mL of
+    # trimethoprim and 80 mg/mL of sulfamethoxazole, and its Table 1 gives
+    # the total daily dose "based on trimethoprim content", infused over 60
+    # to 90 minutes.  Dosed in mg of trimethoprim, each bringing
+    # 5 mg of sulfamethoxazole (Steven L. Shafer, 2026-12-01: "mg of
+    # trimethoprim"); both components are drawn, each having an effect of
+    # its own.  R/drugs_trimethoprim.R.
+    shares = c(trimethoprim = 1, sulfamethoxazole = 5),
+    doseUnits = c("mg PO", "mg PO bid", "mg PO qd", "mg", "mg/kg", "mg/hr",
+                  "mg/kg/hr", "mg tid", "mg qid", "mg/kg tid", "mg/kg qid"),
+    dosedIn = "mg of trimethoprim (mg PO, mg, mg/kg, mg/hr, mg/kg/hr)",
+    shareUnit = "mg per mg of trimethoprim"
+  ),
   Kcentra = list(
     # Kcentra (four-factor prothrombin complex concentrate, BLA 125421) is
     # dosed in units of factor IX (label section 2, "units/kg of Factor IX");
