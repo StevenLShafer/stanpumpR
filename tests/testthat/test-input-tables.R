@@ -699,3 +699,31 @@ test_that("air is added when the fresh gas at the start brings less oxygen than 
   big <- applyGasTableRules(gas("oxygen", "0.3"), 100)
   expect_true("air" %in% big$Drug)
 })
+
+# Steven L. Shafer, 2026-12-01: "There should also be a minimum ventilator
+# setting that assures oxygenation on room air.  The ventilator can start
+# faster than that setting, but not slower."
+test_that("the ventilator does not start below the least ventilation that oxygenates on air", {
+  expect_equal(minimumGasVentilation(70), 3.5)
+  expect_equal(minimumGasVentilation(4), 0.2)
+  expect_lte(minimumGasVentilation(0.5), defaultGasVentilation(0.5))
+  rows <- function(time, dose) data.frame(Drug = "ventilation", Time = time, Dose = dose,
+                                          Units = "L/min", stringsAsFactors = FALSE)
+  slow <- applyGasTableRules(rows("0", "1"), 70)
+  expect_equal(slow$Dose[slow$Drug == "ventilation"], "3.5")
+  expect_equal(slow$Dose[slow$Drug == "air"], "3.5")
+  expect_identical(applyGasTableRules(slow, 70), slow)
+  # faster is left alone
+  fast <- applyGasTableRules(rows("0", "8"), 70)
+  expect_equal(fast$Dose[fast$Drug == "ventilation"], "8")
+  # only the start: a later row may go lower
+  later <- applyGasTableRules(rows(c("0", "30"), c("4.5", "1")), 70)
+  expect_equal(later$Dose[later$Drug == "ventilation"], c("4.5", "1"))
+  # the earliest row is the start, whatever the order of the rows
+  swapped <- applyGasTableRules(rows(c("30", "0"), c("4.5", "1")), 70)
+  expect_equal(swapped$Dose[swapped$Drug == "ventilation"], c("4.5", "3.5"))
+  # and the engine's patient is oxygenated there, on air at the same rate
+  sim <- simulateGases(data.frame(Drug = c("air", "ventilation"), Time = 0, Dose = 3.5),
+                       weight = 70, age = 40, maximum = 240)
+  expect_gt(min(gasArterialOxygen(sim)$SaO2), 90)
+})

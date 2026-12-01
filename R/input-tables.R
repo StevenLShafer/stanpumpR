@@ -74,7 +74,17 @@ ensureGasVentilation <- function(DT, weight = 70) {
   vent <- which(drug == "ventilation")
   dose <- suppressWarnings(as.numeric(as.character(DT$Dose[vent])))
   bad  <- vent[is.na(dose) | dose <= 0]
-  if (length(vent) > 0 && length(bad) == 0) return(DT)
+  # The ventilator may not START below the least ventilation that oxygenates
+  # the patient on room air (minimumGasVentilation(); Steven L. Shafer,
+  # 2026-12-01: "There should also be a minimum ventilator setting that
+  # assures oxygenation on room air.  The ventilator can start faster than
+  # that setting, but not slower").  Only the earliest row: a later one may
+  # go lower, and the simulation stops if the patient cannot sustain it.
+  floor <- minimumGasVentilation(weight)
+  first <- gasEarliestRow(as.character(DT$Time), vent)
+  slow <- if (length(first) == 1 && !first %in% bad &&
+              dose[match(first, vent)] < floor) first else integer(0)
+  if (length(vent) > 0 && length(bad) == 0 && length(slow) == 0) return(DT)
 
   # Something has to be written, so make sure the columns can take it.
   for (col in c("Drug", "Time", "Dose", "Units")) DT[[col]] <- as.character(DT[[col]])
@@ -88,12 +98,23 @@ ensureGasVentilation <- function(DT, weight = 70) {
     rownames(DT) <- NULL
   } else {
     DT$Dose[bad] <- default
+    DT$Dose[slow] <- as.character(floor)
     # A row with no time or units would be dropped by cleanDoseTable(), leaving
     # the patient apneic after all.
     DT$Time[bad][is.na(DT$Time[bad]) | DT$Time[bad] == ""]    <- "0"
     DT$Units[bad][is.na(DT$Units[bad]) | DT$Units[bad] == ""] <- "L/min"
   }
   DT
+}
+
+# The earliest of `rows` by its Time, the first entered of a tie; in table
+# order where the times cannot be compared (a clock time beside an offset).
+gasEarliestRow <- function(time, rows) {
+  if (length(rows) == 0) return(integer(0))
+  when <- gasTimeValue(time[rows])
+  if (!anyNA(when$value) && length(unique(when$clock)) == 1)
+    rows <- rows[order(when$value, seq_along(rows))]
+  rows[1]
 }
 
 # Guarantee an oxygen row whenever nitrous oxide is in the dose table.
