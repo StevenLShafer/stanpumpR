@@ -1,6 +1,6 @@
 ### The model
 
-The model comes from Stillemans and colleagues (*Eur J Clin Pharmacol* 2021;77:607-616, doi 10.1007/s00228-020-03036-2). They first built the model in 127 adults with HIV in Brussels (*Clin Pharmacokinet* 2021;60:177-189, doi 10.1007/s40262-020-00920-z), most taking 800 mg once daily boosted with cobicistat. They then tested it in 164 patients taking darunavir boosted with ritonavir, and refitted it to both groups together, 291 patients. stanpumpR uses that combined fit.
+The model comes from Stillemans and colleagues (*Eur J Clin Pharmacol* 2021;77:607-616, doi 10.1007/s00228-020-03036-2). They first built the model in 127 adults with HIV in Brussels (*Clin Pharmacokinet* 2021;60:177-189, doi 10.1007/s40262-020-00920-z), most taking 800 mg once daily boosted with cobicistat. They then tested it in 164 patients taking darunavir boosted with ritonavir, and refitted it to both groups together, 240 patients (51 were in both). stanpumpR uses that combined fit.
 
 The model has one compartment with first-order absorption. Its parameters are apparent (divided by the unknown bioavailability):
 
@@ -47,8 +47,9 @@ The label's trials sampled more densely, and ritonavir boosts a little more than
 
 Doses are entered in mg of darunavir, as labelled, always with the booster:
 
-- **Adults without darunavir resistance:** 800 mg once daily with ritonavir 100 mg (Prezista) or cobicistat 150 mg (Prezcobix), with food.
-- **Adults with darunavir resistance, and in pregnancy:** 600 mg twice daily with ritonavir 100 mg.
+- **Adults without darunavir resistance substitutions:** 800 mg once daily with ritonavir 100 mg (Prezista) or cobicistat 150 mg (Prezcobix), with food.
+- **Treatment-experienced adults with at least one darunavir resistance substitution, or whose baseline resistance is not known:** 600 mg twice daily with ritonavir 100 mg.
+- **In pregnancy:** 600 mg twice daily with ritonavir 100 mg. The label allows 800 mg once daily to continue in a patient already stable and virologically suppressed on it before pregnancy, if a change to twice daily might compromise tolerability or adherence.
 - **Children from 3 years and 10 kg:** by weight band, as the label's tables give.
 
 Darunavir exposure rises less than in proportion to the dose, because of its binding to alpha-1 acid glycoprotein. The model is linear and was fitted mostly at 800 mg once daily, so it predicts too little exposure at 600 mg twice daily.

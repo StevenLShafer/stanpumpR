@@ -19,8 +19,8 @@
 # underlying population pharmacokinetic model.  Eur J Clin Pharmacol
 # 2021;77:607-616 (PMID 33175180, doi 10.1007/s00228-020-03036-2).  The model
 # of Stillemans 2020 (below) was validated externally in 164 ritonavir-boosted
-# patients and refitted to the merged learning and validation sets, 291
-# patients (51 in both), with alpha-1 acid glycoprotein removed because it was
+# patients and refitted to the merged learning and validation sets, 240
+# patients (127 and 164, 51 of them in both), with alpha-1 acid glycoprotein removed because it was
 # not measured in the validation set.  Table 2, merged set (used here):
 #
 #     one compartment, first-order absorption and elimination
@@ -74,7 +74,9 @@
 # BODY SIZE.  No parameter carries a size term (weight was tested and not
 # kept, which by AGENTS.md, *Every parameter is scaled*, is no reason to leave
 # it fixed), so CL/F and V/F take the fat-free-mass factors anchored at the
-# merged cohort: the learning set 85 men and 42 women, median 55 years and 73
+# merged cohort, each set at its own counts (the 51 patients in both are
+# counted twice, the sexes of the 240 distinct patients not being printed):
+# the learning set 85 men and 42 women, median 55 years and 73
 # kg (Stillemans 2020, Table 1); the validation set 105 men and 59 women,
 # median 48 years, weight not printed (taken as 73 kg).  No height is printed:
 # NCD-RisC's mean height at 18 for Belgium, birth year 1964 (eLife
@@ -174,7 +176,7 @@ darunavir <- function(weight, height, age, sex, adjustToFFM = TRUE)
   PK <- sapply(events, function(x) list(get0(x)))
 
   reference <- paste0(
-    "Stillemans G et al., Eur J Clin Pharmacol 2021;77:607-616 (291 adults, ",
+    "Stillemans G et al., Eur J Clin Pharmacol 2021;77:607-616 (240 adults, ",
     "boosted by cobicistat or ritonavir; the model of Stillemans 2021, Clin ",
     "Pharmacokinet 60:177-189): one compartment, CL/F 12.4 L/h, 15.1% lower in ",
     "women, CYP3A5 held at *3/*3 (x 0.874); V/F 147 L; ka 0.724 /h. ",

@@ -29,8 +29,8 @@ test_that("switch off: Table 2's merged set, with the sex term", {
     expect_equal(man$bioavailability_PO, 1)
     expect_equal(man$cl2, 0)
   }
-  expect_equal(clMan, 10.8376)
-  expect_equal(clWoman, 9.2011224)
+  expect_equal_rounded(10.8376, clMan)
+  expect_equal_rounded(9.2011224, clWoman)
 })
 
 test_that("switch on: fat-free mass anchored at the source's cohort", {
@@ -74,7 +74,7 @@ test_that("800 mg once daily at steady state: AUC 800 / CL/F, against the source
   aucW <- sum(diff(lastW$Time) * (head(lastW$Plasma, -1) + tail(lastW$Plasma, -1)) / 2) / 60
   expect_equal(aucW, 800 / clWoman, tolerance = 2e-3)     # 86.9 mg.h/L
   # half-life 147 ln 2 / 10.84 = 9.4 h (the label: about 15 h)
-  expect_equal(147 * log(2) / clMan, 9.4019, tolerance = 1e-4)
+  expect_equal_rounded(9.4019, 147 * log(2) / clMan, tolerance = 1e-4)
 })
 
 test_that("the library row", {
