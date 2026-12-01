@@ -16,6 +16,8 @@ The label (revised 7/2026) gives these doses for adults:
 | Once daily | 800 mg (with 200 mg) once daily |
 | With efavirenz, nevirapine or nelfinavir | 500 mg tablets (520 mg solution) twice daily |
 
+The model was fitted to the tablets. The oral solution is entered the same way and drawn with the tablets' model, but it is not the same product: a meal raises the solution's AUC 130%, against 19% for the tablets (label, 12.3).
+
 Once-daily dosing is not recommended with three or more lopinavir resistance substitutions, with carbamazepine, phenobarbital or phenytoin, with efavirenz, nevirapine or nelfinavir, in children under 18 or in pregnancy. Children are dosed by body surface area or weight; the model was fitted in adults only.
 
 ### Interactions

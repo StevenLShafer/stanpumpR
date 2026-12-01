@@ -475,3 +475,5 @@ nirmatrelvir,ng,,,,,#B2385B,0,0,0,0,0,IV,
 Kaletra,mcg,,,mg PO bid,"mg PO,mg PO bid,mg PO qd",#6A1B9A,0,0,0,0,0,IV,Other
 lopinavir,mcg,,,,,#8E24AA,0,0,0,0,0,IV,
 maribavir,mcg,,,mg PO bid,"mg PO,mg PO bid",#6D4C41,0,0,0,0,0,IV,Other
+oseltamivir,ng,,,mg PO bid,"mg PO,mg PO bid,mg PO qd,mg/kg PO,mg/kg PO bid,mg/kg PO qd",#5C7A29,0,0,0,0,0,IV,Other
+oseltamivirCarboxylate,ng,,,,,#9BB86A,0,0,0,0,0,IV,
