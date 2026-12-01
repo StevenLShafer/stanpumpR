@@ -61,7 +61,3 @@ There is no therapeutic range for plasma cabotegravir. Han draws the protein-adj
 ### Children
 
 The labels give exposures in adolescents of at least 35 kg that are similar to adults'. The model is an adult one, and there is no children's model in the library.
-
-### Pregnancy
-
-No clearance has been measured in pregnancy. In HPTN 084 (Delany-Moretlwe 2025), women who became pregnant and stopped injecting had a tail half-life of 52.8 days, against 60.3 days in non-pregnant women, a difference that was not significant. Because the tail is the depot emptying, that says the injection is absorbed at about the same rate in pregnancy; it does not measure clearance. Cabotegravir is cleared by UGT1A1, like raltegravir, whose clearance rises in late pregnancy, so a rise is possible but unmeasured. Whether pregnancy changes cabotegravir's pharmacokinetics is unknown, and nothing is changed when **Pregnant** is ticked.

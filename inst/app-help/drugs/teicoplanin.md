@@ -24,7 +24,3 @@ The band is **not** an MBC band, as most antibiotics' are. Teicoplanin's MBCs ag
 ### No US label
 
 Teicoplanin is not approved in the United States. It is marketed in Europe and Asia as Targocid, and doses are entered as labelled there.
-
-### Pregnancy
-
-No pharmacokinetic study of teicoplanin in pregnancy was found. Teicoplanin is cleared by the kidneys, so with **Pregnant** ticked and the serum creatinine blank, the adult model's eGFR takes the 50% rise in filtration of late pregnancy.

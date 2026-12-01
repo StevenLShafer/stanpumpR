@@ -5,7 +5,3 @@ This is the adolescents' candidate of [basiliximab](help:drugs/basiliximab), the
 ### Body size
 
 The label's means carry no size term, so they belong to the group's typical patient and are scaled from there by fat-free mass. The anchor is a 14-year-old boy and girl at the mean US height and BMI for that age in 1998 (NCD Risk Factor Collaboration, *Lancet* 2020): 168.0 cm and 62.7 kg, and 160.5 cm and 58.7 kg. With the fat-free-mass switch off, the label's values are used for every patient.
-
-### Pregnancy
-
-No basiliximab concentrations have been measured in pregnancy, and nothing is applied.

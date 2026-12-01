@@ -51,7 +51,3 @@ The model is an adult one, and it reads high in children. The label gives an AUC
 ### What is not plotted
 
 The drug acts as emtricitabine triphosphate inside cells, which is not plotted. There is no therapeutic range for plasma emtricitabine. Valade compares troughs with the 50% inhibitory concentration in cell culture, 0.004 mg/L, which is a floor rather than a target, so no band is drawn.
-
-### Pregnancy
-
-Pregnancy raises emtricitabine's clearance by raising filtration. Valade found that the creatinine clearance explained it fully: the median rose from 106 to 160 mL/min, and CL/F rose 18%. With **Pregnant** ticked and the creatinine left blank, the creatinine clearance is multiplied by 1.5. A measured creatinine already carries the rise.

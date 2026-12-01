@@ -466,4 +466,11 @@ azithromycin,mcg,,,mg PO qd,"mg PO,mg PO qd",#B5651E,0,0,0,0,0.35,IV,Antibiotics
 polymyxinB,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg bid,mg/kg bid",#00838F,0,0,0,0,4.8,IV,Antibiotics
 fosfomycin,mcg,g,g/hr,g,"g,g tid,g qd,g/hr,mg,mg/kg,mg/hr,mg/kg/hr,mg tid,mg/kg tid",#6A1B9A,0,0,0,0,8,IV,Antibiotics
 clonidine,ng,,,mcg PO bid,"mcg PO,mcg PO bid,mcg PO tid",#4A5A9E,0.2,2,1.1,0,0,IV,Antihypertensives
+baclofen,ng,,,mg PO tid,"mg PO,mg PO tid,mg PO qid,mg PO q4h",#7A6A9E,0,0,0,0,0,IV,Other
+Bactrim,mcg,mg,mg/hr,mg PO bid,"mg PO,mg PO bid,mg PO qd,mg,mg/kg,mg/hr,mg/kg/hr,mg tid,mg qid,mg q4h,mg/kg tid,mg/kg qid,mg/kg q4h",#8E5A2B,0,0,0,0,0,IV,Antibiotics
+trimethoprim,mcg,,,,,#8E5A2B,0,0,0,0,0,IV,
+sulfamethoxazole,mcg,,,,,#2B6E8E,0,0,0,0,0,IV,
 molnupiravir,ng,,,mg PO bid,"mg PO,mg PO bid",#4E6E58,0,0,0,0,0,IV,Other
+Paxlovid,ng,,,mg PO bid,"mg PO,mg PO bid,mg PO qd",#8E244D,0,0,0,0,0,IV,Other
+nirmatrelvir,ng,,,,,#B2385B,0,0,0,0,0,IV,
+maribavir,mcg,,,mg PO bid,"mg PO,mg PO bid",#6D4C41,0,0,0,0,0,IV,Other
