@@ -20,6 +20,7 @@ It is the only population model of pantoprazole that covers both the intravenous
 - **The tablet's bioavailability is taken as 1.** The source fixed it at 1 and fitted one clearance to the intravenous and oral data together, so its clearance already absorbs part of the true bioavailability, which the label gives as about 77%. As published, the model reproduces the label's oral area.
 - **The terminal half-life is 3.4 hours** here, where the labels say about one hour. The slow phase carries little of the area, and the peripheral volume behind it is the source's least precise estimate.
 - **Poor metabolisers** are the least certain covariate: the source had four, three of them preterm infants. Its factor is a 14-fold fall in clearance and a terminal half-life of 16.5 hours in an adult; the label says about a 10-fold fall in children and a half-life of 3.5 to 10 hours in adult poor metabolisers.
+- **A curve assumes every dose was taken.** The source's oral doses were given in clinical trials; a patient taking tablets at home may take fewer than are entered, and then less than the curve shows ([Cautions](help:cautions), *A curve assumes the drug was taken*).
 - **The granules are not offered.** In the source they were absorbed more slowly, with a bioavailability of 0.295 against the tablet, which its authors attribute to infants not taking the whole dose; in adults the label finds the granules bioequivalent to the tablet.
 - **Liver disease** raises exposure five- to sevenfold (label) and is not represented. Kidney disease does not change the concentrations, and the model has no renal term.
 - **Before 0.025 years** (about 9 days), the youngest age studied, the maturation is held at its value at that age. The intravenous label does not cover children under 3 months.
@@ -35,7 +36,3 @@ Protonix tablets and Protonix I.V. are labelled as pantoprazole (the label's 40 
 ### The band
 
 No band is drawn. No therapeutic plasma range for pantoprazole is established; the labels dose by indication, and children by age and weight to match the adult exposure.
-
-### Pregnancy
-
-No study has measured pantoprazole's pharmacokinetics in pregnancy, so nothing is applied.
