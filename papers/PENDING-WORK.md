@@ -46,3 +46,35 @@ only trigger; nothing watches a branch.
 **Merge the row before archiving the pull request.** `arrivals.py` reads `origin/master`, so a row
 that is still on the closed branch is invisible — which would lose exactly what this file exists to
 keep.
+
+## Appending to it, and the check that no row leaves
+
+Every session appends at the end, so concurrent pull requests conflict here constantly. On
+2026-11-30 five open pull requests appended within about two hours (#1094, #1100, #1102, #1103,
+#1104) and one one-line pull request had to resolve this single file three times. **Every
+resolution is an opportunity to drop another session's row**, and until that day nothing would have
+noticed.
+
+Two things reduce it. First, **key a new row by the pair** `(pmid, drug)`: a pmid may appear several
+times under different drugs — `27458798` appears four times — and keying by the pair is what keeps
+your append from contending with another session's in-place edit of the same paper (`11719729 /
+ketamine` was added beside the existing `11719729 / esketamine` for exactly that reason). Second,
+when you do resolve a conflict here, **keep both sides**: the file is append-only in spirit, so a
+resolution almost never has to choose.
+
+The check is `checkPendingWorkKeys()` in `data-raw/pendingWork.R`, which CI runs on every push and
+pull request (`.github/workflows/fda-labels.yaml`). It reads the register as each of HEAD's parents
+held it, and as their merge base did, and fails if any `(pmid, drug)` key now carries fewer rows
+than it did. Rows are not deleted, so there is nothing legitimate for it to trip on: a row that is
+finished or unwanted keeps its key and changes its status. To run it against master yourself:
+
+```r
+source("data-raw/pendingWork.R")
+checkPendingWorkKeys("origin/master")
+```
+
+If it fails, the message names the key and prints every row the base held under it, so you can see
+which one went. Put the row back. If a `pmid` or `drug` was itself wrong, restore the row, mark it
+`dropped: <reason>`, and add the corrected row beside it — the record of the question survives
+either way, which is the whole point of the file. The register's *shape* is checked separately, in
+`tests/testthat/test-pending-work-register.R`, which also unit-tests the comparison.
