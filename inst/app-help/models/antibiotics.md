@@ -31,6 +31,8 @@ Each of the twelve antibiotics, [cefazolin](help:drugs/cefazolin), [cefalexin](h
 
 [Polymyxin B](help:drugs/polymyxinB) also has the MIC line and no band. Its line is free polymyxin B at 2 mg/L, the breakpoint for the carbapenem-resistant *Acinetobacter* and Enterobacterales it is given for. Polymyxin B is about 58% bound, so the line sits at 4.8 mg/L of total polymyxin B. Its target is an exposure, not a range on the curve, and no MBC source has been read.
 
+[Fosfomycin](help:drugs/fosfomycin) also has the MIC line and no band. Its line is fosfomycin at 8 mg/L, EUCAST's breakpoint for intravenous fosfomycin against *Escherichia coli* from the urinary tract. Fosfomycin is not bound to plasma proteins, so total and free drug are the same. Its target is an exposure, not a range on the curve, and no MBC source has been read.
+
 ### The rule for the band
 
 Every antibiotic's band follows one rule:
