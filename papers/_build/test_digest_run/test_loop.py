@@ -95,6 +95,9 @@ built_mixed = mixed["batches"]
 ns["queue"], ns["flagged_pair"], ns["BATCH"] = ["T_LOOP_A", "T_LOOP_B", "T_LOOP_C", "T_LOOP_D", "T_LOOP_E"], set(), 2
 exec(compile(build, SRC, "exec"), ns)
 exec(compile(saver, SRC, "exec"), ns)     # def save_log, as shipped
+# the startup-diagnostic pattern the loop reads, as shipped (CodeRabbit, PR #1141)
+pat = text[text.index("STARTUP_FAILURE = re.compile("):]
+exec(compile(pat[:pat.index("re.I)"+chr(10)) + len("re.I)"+chr(10))], SRC, "exec"), ns)
 exec(compile(loop, SRC, "exec"), ns)
 
 log = ns["log"]
