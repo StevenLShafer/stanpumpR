@@ -891,6 +891,10 @@ gasSettingsAt <- function(split, t, deadSpace = GAS_DEAD_SPACE_FRACTION,
   F_vap <- vapply(volatiles, function(g) settingAt(split[[g]], t), numeric(1))
 
   Q <- Q_air + Q_O2 + Q_N2O
+  # Fresh gas compensation (the ventilation row's unit, gasSplitSettings()):
+  # the ventilation is delivered as set, whatever the fresh gas
+  compensated <- settingAt(split[[GAS_COMPENSATED_SETTING]], t) > 0
+  if (compensated) inspiratory <- 0
 
   # Fresh gas adds to the delivered ventilation (Shafer, 2026-11-27; Cicman
   # 1993: the valve to the scavenger is shut through inspiration, so the
@@ -934,8 +938,38 @@ gasSettingsAt <- function(split, t, deadSpace = GAS_DEAD_SPACE_FRACTION,
   }
   for (g in volatiles) Ffgf[[g]] <- F_vap[[g]]
 
-  list(Q = Q * expansion, VA = VA, MV = MV, MVset = MVset, Ffgf = Ffgf)
+  list(Q = Q * expansion, VA = VA, MV = MV, MVset = MVset, Ffgf = Ffgf,
+       compensated = compensated)
 }
+
+
+#' The gas rows of a dose table, split by setting
+#'
+#' Time-ordered rows per setting, as \code{settingAt()} reads them.  Where
+#' the rows carry their \code{Units}, the ventilation's are read into a
+#' setting of their own, \code{GAS_COMPENSATED_SETTING}: 1 from a row in
+#' \code{GAS_VENTILATION_FGC_UNITS}, "L/min (FGC)", 0 from one in L/min.
+#' With fresh gas compensation the ventilator delivers the ventilation set
+#' and the fresh gas adds nothing to it (Steven L. Shafer, 2026-12-01: "Can
+#' 'Fresh Gas Compensation' be a switch that is turned on and off? Maybe it
+#' can be part of the 'dose' field for the ventilator ... so we don't need to
+#' add more click boxes to the UI").  Rows without units are not compensated.
+#'
+#' @param gasDose the gas rows: Time, Drug, Dose and optionally Units
+#' @returns a list of data frames named by setting
+#' @keywords internal
+gasSplitSettings <- function(gasDose)
+{
+  gasDose <- gasDose[order(gasDose$Time), , drop = FALSE]
+  by <- split(gasDose, gasDose$Drug)
+  v <- by[["ventilation"]]
+  if (!is.null(v) && nrow(v) > 0 && !is.null(v$Units)) {
+    v$Dose <- as.numeric(as.character(v$Units) %in% GAS_VENTILATION_FGC_UNITS)
+    by[[GAS_COMPENSATED_SETTING]] <- v
+  }
+  by
+}
+GAS_COMPENSATED_SETTING <- "ventilationCompensated"
 
 
 #' Vaporiser settings that together exceed 100%
@@ -1191,7 +1225,7 @@ advanceClosedFormGas <- function(
                           Dose = numeric(0), stringsAsFactors = FALSE)
   }
   gasDose <- gasDose[order(gasDose$Time), , drop = FALSE]
-  bySetting <- split(gasDose, gasDose$Drug)
+  bySetting <- gasSplitSettings(gasDose)
 
   # Change points partition the simulation into intervals over which the
   # settings, and therefore A and b, are constant.  Within an interval the
@@ -2044,6 +2078,9 @@ simulateGases <- function(doseTable, weight = 70, age = 50, maximum = 60,
     Dose = as.numeric(gasRows$Dose),
     stringsAsFactors = FALSE
   )
+  # the ventilation's unit says whether the fresh gas is compensated for
+  # (gasSplitSettings())
+  if (!is.null(gasRows$Units)) gasDose$Units <- as.character(gasRows$Units)
   gasDose <- gasDose[!is.na(gasDose$Time) & !is.na(gasDose$Dose), , drop = FALSE]
   if (nrow(gasDose) == 0) return(NULL)
 
