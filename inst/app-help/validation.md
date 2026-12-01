@@ -23,6 +23,14 @@ The gas engine was validated in three layers.
 
 The running record, including what has *not* been checked, is `inst/validation/VALIDATION.md` in the repository, with the scenario drivers and their results beside it. The deliberate differences from GasMan, which are not errors and will remain, are listed under [Where the gas engine differs from GasMan](help:models/gas-differences).
 
+## Against other readings of the same papers
+
+A model is read from its paper by hand, and a misread table is the error most likely to survive every test above, because the tests check that stanpumpR computes what it was given. So the readings are compared with independent transcriptions of the same papers.
+
+The largest of these is **nlmixr2lib**, *A Model Library for 'nlmixr2'*, by Richard Hooijmaijers, Matthew Fidler, Bill Denney and Kiranmayi Vedantham ([github.com/nlmixr2/nlmixr2lib](https://github.com/nlmixr2/nlmixr2lib)). It transcribes several thousand published population pharmacokinetic and pharmacodynamic models, each with its paper, its population and its estimates, and makes them public. stanpumpR compares every paper the two libraries share, number by number. A number that only one of them read is checked in the paper itself. The comparison has corrected stanpumpR's models: sotalol's renal and weight exponents now come from the source's own control stream, and the review moved rocuronium and lorazepam to better sources. nlmixr2lib has also led stanpumpR to the papers behind a dozen of its models, from ceftolozane to tocilizumab. stanpumpR uses nlmixr2lib's numbers only as leads, and never its code: every number in a model is read in the paper. We are grateful to its maintainers for making this work public.
+
+ChatGPT and Gemini also read the source papers independently, from a prompt that never shows them stanpumpR's numbers. A disagreement between two readings sends the number back to the PDF.
+
 ## What has not been validated
 
 - The models themselves are only as good as their papers. stanpumpR checks that it computes what the paper says, not that the paper is right for your patient.

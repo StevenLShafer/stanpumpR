@@ -25,7 +25,7 @@ test_that("every drug that can be dosed has a category the menu knows", {
                   # (R/combination-products.R)
                   "artemether", "dihydroartemisinin", "lumefantrine", "ceftolozane", "ceftazidime", "piperacillin",
                   "nirmatrelvir",
-                  "bictegravir",
+                  "bictegravir", "trimethoprim", "sulfamethoxazole",
                   "factorII", "factorVII", "factorIX", "factorX",
                   "air", "oxygen", "ventilation")
   # and the candidate models of a drug whose model the program chooses

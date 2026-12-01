@@ -8,7 +8,7 @@ The patch delivers scopolamine into the skin at a constant rate while it is worn
 
 ### The disposition
 
-Scopolamine's own pharmacokinetics come from Liem-Moolenaar and colleagues (*Br J Clin Pharmacol* 2011;71:886-898): 90 healthy men given 0.5 mg intravenously over 15 minutes, measured by LC-MS/MS. Two compartments: clearance 2.53 L/min, central volume 66.3 L, intercompartmental clearance 4.78 L/min, steady-state volume 250 L. The paper does not name the salt of its dose; read as scopolamine base, this clearance gives the patch a plateau of 91 pg/mL, against the label's average of 87 pg/mL, which settles it.
+Scopolamine's own pharmacokinetics come from Liem-Moolenaar and colleagues (*Br J Clin Pharmacol* 2011;71:886-898): 90 healthy men given 0.5 mg intravenously over 15 minutes, measured by LC-MS/MS. Two compartments: clearance 2.53 L/min, central volume 66.3 L, intercompartmental clearance 4.78 L/min, steady-state volume 250 L. The paper gives only ranges for its subjects (18-55 years, BMI 18-28.5), no typical weight, so the values are written for the library's reference man and scaled by fat-free mass rather than anchored at its cohort. The paper does not name the salt of its dose; read as scopolamine base, this clearance gives the patch a plateau of 91 pg/mL, against the label's average of 87 pg/mL, which settles it.
 
 ### No band
 
