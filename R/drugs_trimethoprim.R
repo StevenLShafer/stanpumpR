@@ -40,7 +40,16 @@
 # N-ACETYL-SULFAMETHOXAZOLE is not drawn: it is inactive, its formation
 # fraction (0.4) was assumed rather than estimated, and the card records an
 # open question about how its compartment was scaled.  Sulfamethoxazole's
-# clearance above is its total clearance, including the share converted.
+# clearance above is read as its total clearance, including the share
+# converted: the Methods (p. 186) say "40% of the total sulfamethoxazole
+# clearance was estimated to be converted to N-acetyl sulfamethoxazole".
+# [decision] for Shafer: nlmixr2lib's transcription quotes the supplement's
+# control stream as K23 = 0.4*CL/V2 BESIDE K20 = CL/V2, under which the
+# identified total is 1.4 x 0.97 = 1.36 L/h and these curves run 40% high
+# (Devin on #1130).  The supplement is not in the archive
+# (papers/pending-work.csv); the label's healthy steady state, 68.0 mcg/mL
+# at 800 mg twice daily, is nearer this reading (about 60) than the other
+# (about 43).
 #
 # RENAL FUNCTION.  CKD-EPI 2009 (the source says "CKD-EPI"; its data are from
 # 2016-2021, before the 2021 equation was adopted) at the entered serum

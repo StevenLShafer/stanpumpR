@@ -2,9 +2,9 @@
 
 Bactrim is trimethoprim and sulfamethoxazole in a ratio of 1 to 5 by weight. A double-strength (DS) tablet holds 160 mg of trimethoprim and 800 mg of sulfamethoxazole, and a single-strength tablet half that. The intravenous product holds 16 mg/mL of trimethoprim and 80 mg/mL of sulfamethoxazole, and its label gives each dose "based on trimethoprim content".
 
-Enter Bactrim in **mg of trimethoprim**, as US prescribers order it: a DS tablet twice daily is `160 mg PO bid`, and 5 mg/kg intravenously is `5 mg/kg`. Each mg of trimethoprim brings 5 mg of sulfamethoxazole. Steven Shafer chose this unit on 2026-12-01. Both components have an antibacterial effect of their own, so both are drawn, [trimethoprim](help:drugs/trimethoprim) and [sulfamethoxazole](help:drugs/sulfamethoxazole), each in its own panel. Clicking either panel opens the dose dialog for Bactrim.
+Enter Bactrim in **mg of trimethoprim**, as US prescribers order it: a DS tablet twice daily is `160 mg PO bid`. Each mg of trimethoprim brings 5 mg of sulfamethoxazole. Steven Shafer chose this unit on 2026-12-01. Both components have an antibacterial effect of their own, so both are drawn, [trimethoprim](help:drugs/trimethoprim) and [sulfamethoxazole](help:drugs/sulfamethoxazole), each in its own panel. Clicking either panel opens the dose dialog for Bactrim.
 
-The intravenous label gives every dose as an infusion over 60 to 90 minutes, never as a bolus. To enter 320 mg of trimethoprim over an hour, enter `320 mg/hr` at its start and `0 mg/hr` an hour later.
+The intravenous label gives every dose as an infusion over 60 to 90 minutes, never as a bolus, so enter an intravenous dose as a rate, not as `mg` or `mg/kg`, which stanpumpR gives at once. To enter 320 mg of trimethoprim over an hour, enter `320 mg/hr` at its start and `0 mg/hr` an hour later; for 5 mg/kg over an hour, `5 mg/kg/hr` and then `0 mg/kg/hr`.
 
 ### The model
 
