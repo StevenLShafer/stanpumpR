@@ -22,6 +22,11 @@ test_that("switch off: Table 2, with the influenza factor and the renal hinge", 
     expect_equal(z$v2, 6.52 * (p[1] / 70)^0.711)
     expect_equal(z$cl2 * 60, 4.82 * (p[1] / 70)^0.658)
   }
+  # the whole parameter set at the reference patient (70 kg, CrCL above the
+  # hinge): CL 6.82 x 0.756 L/h and Q 4.82 L/h, in L/min
+  ref <- zanamivir(70, 170, 40, "male", adjustToFFM = FALSE, creatinine = 0.9)$PK$default
+  expect_equal(ref, list(v1 = 12.3, v2 = 6.52, v3 = 1, cl1 = 6.82 * 0.756 / 60,
+                         cl2 = 4.82 / 60, cl3 = 0))
   # no clearance is left below zero: at a creatinine clearance of 0 the
   # hinge leaves 1 - 97 x 0.00929 of it
   z <- zanamivir(70, 170, 40, "male", adjustToFFM = FALSE, creatinine = 1e4)$PK$default
