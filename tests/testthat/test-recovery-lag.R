@@ -74,6 +74,7 @@ test_that("only the expected oral drugs carry an absorption lag", {
   }
   expect_setequal(unique(lagged),
                   c("mycophenolate",  # van Hest 2005's 0.21 h lag (2026-11-25)
+                    "amoxicillin",    # Dalla Rosa 2025: first-order share after 1.49 h (2026-12-01)
                     "gabapentin", "pregabalin", "acetaminophen", "ibuprofen",
                     "zolpidem", "clonazepam", "methylphenidate",
                     "lisdexamfetamine", "morphine", "sertraline",
@@ -168,7 +169,9 @@ test_that("only the expected oral drugs carry an absorption lag", {
                     # amlodipine's 0.315 h lag (Song 2013); plasma only
                     "amlodipine",
                     # pantoprazole's 0.444 h tablet lag (Knebel 2011); plasma only
-                    "pantoprazole"))
+                    "pantoprazole",
+                    # trazodone's 0.0787 h lag (Oggianu 2023); plasma only
+                    "trazodone"))
 })
 
 

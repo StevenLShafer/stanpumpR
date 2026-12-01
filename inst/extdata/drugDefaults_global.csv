@@ -9,7 +9,7 @@ pethidine,mcg,mg,mg/hr,mg,"mg,mg/hr,mg qd,mg bid,mg tid,mg qid,mg q4h",#5155FF,0
 hydromorphone,ng,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg PO,mg PO liquid,mg/kg PO liquid,mg IM,mg IN,Plasma target,Effect site target,mg qd,mg bid,mg tid,mg qid,mg q4h,mg/kg qd,mg/kg bid,mg/kg tid,mg/kg qid,mg/kg q4h,mg PO qd,mg PO bid,mg PO tid,mg PO qid,mg PO q4h,mg PO liquid qd,mg PO liquid bid,mg PO liquid tid,mg PO liquid qid,mg PO liquid q4h,mg/kg PO liquid qd,mg/kg PO liquid bid,mg/kg PO liquid tid,mg/kg PO liquid qid,mg/kg PO liquid q4h,mg IM qd,mg IM bid,mg IM tid,mg IM qid,mg IM q4h,mg IN qd,mg IN bid,mg IN tid,mg IN qid,mg IN q4h",#032FED,1.2,3,1.8,1.5,1.5,IV,Opioids
 methadone,mcg,mg,mg/hr,mg,"mg,mg/hr,mg PO,mg PO liquid,mg/kg PO liquid,mg qd,mg bid,mg tid,mg qid,mg q4h,mg PO qd,mg PO bid,mg PO tid,mg PO qid,mg PO q4h,mg PO liquid qd,mg PO liquid bid,mg PO liquid tid,mg PO liquid qid,mg PO liquid q4h,mg/kg PO liquid qd,mg/kg PO liquid bid,mg/kg PO liquid tid,mg/kg PO liquid qid,mg/kg PO liquid q4h",#71C5E8,0.048,0.12,0.072,0.06,0.06,IV,Opioids
 ketamine,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,Plasma target,Effect site target",#FFCC00,0.1,0.16,0.12,0,0.1,IV,Hypnotics and sedatives
-esketamine,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr",#D4A017,0,0,0,0,0,IV,Hypnotics and sedatives
+esketamine,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg IN",#D4A017,0,0,0,0,0,IV,Hypnotics and sedatives
 dexmedetomidine,ng,mcg,mcg/kg/hr,mcg/kg/hr,"mcg,mcg/kg,mcg/hr,mcg/kg/hr",#791AEE,0.4,0.8,0.6,0,0.4,IV,Hypnotics and sedatives
 midazolam,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr",#E36C0A,0.101,0.304,0.208,0,0.101,IV,Hypnotics and sedatives
 etomidate,mcg,mg,mg/kg/min,mg,"mg,mg/kg/min,Plasma target,Effect site target",#FFCC00,0.4,0.8,0.5,0,0.4,IV,Hypnotics and sedatives
@@ -83,6 +83,7 @@ amiodaroneIV,mcg,mg,mg/min,mg,"mg,mg/kg,mg/min,mg/hr",#C2185B,0,0,0,0,0,IV,Other
 escitalopram,ng,,,mg PO,"mg PO,mg PO qd,mg PO bid",#00838F,20,40,30,0,0,IV,Antidepressants
 citalopram,ng,,,mg PO,"mg PO,mg PO qd,mg PO bid",#26C6DA,50,110,80,0,0,IV,Antidepressants
 sertraline,ng,,,mg PO,"mg PO,mg PO qd,mg PO bid",#558B2F,10,50,30,0,0,IV,Antidepressants
+trazodone,ng,,,mg PO,"mg PO,mg PO qd,mg PO bid,mg PO tid",#8E6C3A,650,1500,1075,0,0,IV,Antidepressants
 paroxetine,ng,,,mg PO,"mg PO,mg PO qd,mg PO bid",#9E9D24,30,80,40,0,0,IV,Antidepressants
 duloxetine,ng,,,mg PO,"mg PO,mg PO qd,mg PO bid",#EF6C00,20,120,60,0,0,IV,Antidepressants
 mirtazapine,ng,,,mg PO,"mg PO,mg PO qd,mg PO bid",#6D4C41,30,80,50,0,0,IV,Antidepressants
@@ -355,6 +356,7 @@ levofloxacin,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg qd,mg bid,mg/kg qd,mg/k
 levofloxacinPreston,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg qd,mg bid,mg/kg qd,mg/kg bid",#6D4C41,0,0,0,0,0,IV,
 levofloxacinTao,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg qd,mg bid,mg/kg qd,mg/kg bid",#6D4C41,0,0,0,0,0,IV,
 moxifloxacin,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg qd,mg bid,mg/kg bid,mg PO,mg PO qd,mg PO bid,mg/kg PO,mg/kg PO bid",#4E342E,0,0,0,0,0.83,IV,Antibiotics
+amoxicillin,mcg,,,mg PO tid,"mg PO,mg/kg PO,mg PO qd,mg PO bid,mg PO tid,mg PO qid,mg PO q4h,mg/kg PO bid,mg/kg PO tid",#8D6E63,0,0,0,0,1.25,IV,Antibiotics
 treprostinil,ng,,ng/kg/min,ng/kg/min,"ng/kg/min,ng/min",#80CBC4,0,0,0,0,0,IV,Pulmonary hypertension
 sildenafil,ng,mg,,mg PO,"mg,mg tid,mg PO,mg PO tid",#4FC3F7,0,0,0,0,0,IV,Pulmonary hypertension
 sildenafilFDA,ng,mg,,mg PO,"mg,mg tid,mg PO,mg PO tid",#4FC3F7,0,0,0,0,0,IV,
@@ -453,3 +455,6 @@ factorII,IUdL,,,,,#8D6E63,0,0,0,0,0,IV,
 factorVII,IUdL,,,,,#BF360C,0,0,0,0,0,IV,
 factorIX,IUdL,,,,,#5D4037,0,0,0,0,0,IV,
 factorX,IUdL,,,,,#795548,0,0,0,0,0,IV,
+furosemide,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg qd,mg bid,mg PO,mg PO qd,mg PO bid",#1F6F8B,0,0,0,0,0,IV,Antihypertensives
+allopurinol,mcg,,,mg PO,"mg PO,mg PO qd,mg PO bid",#7A5C99,0,0,0,0,0,IV,Other
+noresketamine,mcg,,,,,#A67C00,0,0,0,0,0,IV,

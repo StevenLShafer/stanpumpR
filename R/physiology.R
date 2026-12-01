@@ -980,7 +980,9 @@ applyPhysiology <- function(X, row, physiology, ke0 = NULL)
 #' the formation would stay where it was while the parent's clearance moved,
 #' and a parent cleared less than it forms would make mass (2026-11-17, from
 #' the chemotherapy batch: doxorubicin, irinotecan, cisplatin, gemcitabine,
-#' capecitabine).  A biliary store (oxaliplatinBastian) is the same.
+#' capecitabine).  A biliary store (oxaliplatinBastian) is the same, and so
+#' is a hepatic compartment (esketamine, R/advanceTransitChain.R), whose flow
+#' and intrinsic clearance are the elimination and are not in the PK set.
 #' test-physiology.R holds the table to this.
 #' @noRd
 physiologyUnsupported <- function(X)
@@ -988,6 +990,7 @@ physiologyUnsupported <- function(X)
   !is.null(X$michaelisMenten) || !is.null(X$parallelSystems) ||
     isTRUE(X$doseDependent) || !is.null(X$inr) || !is.null(X$act) ||
     !is.null(X$dosePhase) || !is.null(X$transitChain$metabolite) ||
+    !is.null(X$transitChain$hepatic) ||
     !is.null(X$metabolite) || !is.null(X$biliaryStore)
 }
 

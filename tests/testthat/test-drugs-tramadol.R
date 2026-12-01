@@ -422,7 +422,7 @@ test_that("exactly the drugs meant to be plasma-only lack an effect site", {
     "levosimendan",  # no measured time to peak haemodynamic effect (2026-11-25)
     "OR1896",  # levosimendan's metabolite, concentration only (2026-11-27)
     # narrow-therapeutic-window drugs (2026-11-12): plasma only
-    "theophylline", "lithiumCarbonate", "tranexamicAcid", "caffeineNeonatal", "tacrolimus", "sotalol", "voriconazole", "posaconazole", "fluconazole", "micafungin", "caspofungin", "caspofunginWurthwein", "caspofunginXu", "cefuroxime", "cefuroximeAlqahtani", "cefuroximeMouton", "cefuroximeSchouwenburg", "levofloxacin", "levofloxacinPreston", "levofloxacinTao", "moxifloxacin", "isavuconazole", "micafunginJullien", "micafunginWasmann", "teicoplanin", "teicoplaninKim", "teicoplaninZhang", "clozapine", "norclozapine", "tobramycin", "amikacin", "linezolid", "ganciclovir", "sirolimus", "everolimus", "cyclosporine", "scopolamine", "flecainide", "mexiletine", "amitriptyline", "dofetilide", "quinidine", "nortriptyline", "meropenem", "piperacillin",
+    "theophylline", "lithiumCarbonate", "tranexamicAcid", "caffeineNeonatal", "tacrolimus", "sotalol", "voriconazole", "posaconazole", "fluconazole", "micafungin", "caspofungin", "caspofunginWurthwein", "caspofunginXu", "cefuroxime", "cefuroximeAlqahtani", "cefuroximeMouton", "cefuroximeSchouwenburg", "levofloxacin", "levofloxacinPreston", "levofloxacinTao", "moxifloxacin", "amoxicillin", "isavuconazole", "micafunginJullien", "micafunginWasmann", "teicoplanin", "teicoplaninKim", "teicoplaninZhang", "clozapine", "norclozapine", "tobramycin", "amikacin", "linezolid", "ganciclovir", "sirolimus", "everolimus", "cyclosporine", "scopolamine", "flecainide", "mexiletine", "amitriptyline", "dofetilide", "quinidine", "nortriptyline", "meropenem", "piperacillin",
     # pulmonary hypertension (2026-11-15): plasma only
     "treprostinil", "sildenafil", "tadalafil", "riociguat", "selexipag", "ACT333679",
     # suzetrigine and its metabolite (2026-11-16): plasma only
@@ -457,6 +457,12 @@ test_that("exactly the drugs meant to be plasma-only lack an effect site", {
     "amlodipine",
     # pantoprazole (Knebel 2011, 2026-11-30): plasma only
     "pantoprazole",
+    # trazodone (Oggianu 2023, 2026-12-01): plasma only
+    "trazodone",
+    # furosemide (Van Wart 2014, 2026-12-01): plasma only
+    "furosemide",
+    # allopurinol, plotted as oxypurinol (Hishe 2023, 2026-12-01): plasma only
+    "allopurinol",
     # evolocumab (Kuchimanchi 2018, 2026-11-19): plasma only, Michaelis-Menten engine
     "evolocumab",
     # tocilizumab (Moes 2022, 2026-11-28): plasma only, Michaelis-Menten engine
@@ -481,6 +487,9 @@ test_that("exactly the drugs meant to be plasma-only lack an effect site", {
     "thrombomodulinAlfa",
     "emicizumab",
     "tenecteplase",
+    # noresketamine (Perez-Ruixo 2021, 2026-11-30): esketamine's metabolite,
+    # plasma only; no effect of it was measured
+    "noresketamine",
     # alteplase (Tanswell 1992, 2026-11-29): plasma only, thrombolytic
     "alteplase",
     # irbesartan (Karatza 2020, 2026-11-20): plasma only, provisional

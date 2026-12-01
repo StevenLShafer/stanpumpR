@@ -170,15 +170,17 @@ test_that("each field is shown, and its tip names its readers, only while a read
   # readers (isavuconazole, rocuronium, sugammadex, the anticoagulants,
   # ertugliflozin) plus the batch (emicizumab, olanzapine, safinamide,
   # liraglutideOvergaard, semaglutideOral, opicapone, macitentan, aprocitentan,
-  # ceftazidime).  aprocitentan (macitentan's metabolite) and ceftazidime (a
-  # component of Avycaz) have a drugDefaults row and so appear, as ceftazidime
-  # already does for the Infection field.
+  # ceftazidime), and esketamine with noresketamine (Perez-Ruixo 2021,
+  # 2026-11-30).  aprocitentan (macitentan's metabolite), noresketamine
+  # (esketamine's) and ceftazidime (a component of Avycaz) have a drugDefaults
+  # row and so appear, as ceftazidime already does for the Infection field.
   expect_identical(patientFieldReaders("race"),
                    c("apixaban", "apixabanVTE", "aprocitentan", "ceftazidime",
                      "cenobamate", "dabigatran", "edoxaban", "emicizumab",
-                     "empagliflozin", "ertugliflozin", "isavuconazole", "istradefylline",
-                     "liraglutideOvergaard", "macitentan", "olanzapine", "opicapone",
-                     "pantoprazole", "rocuronium", "safinamide", "semaglutide", "semaglutideOral",
+                     "empagliflozin", "ertugliflozin", "esketamine", "isavuconazole",
+                     "istradefylline", "liraglutideOvergaard", "macitentan",
+                     "noresketamine", "olanzapine", "opicapone", "pantoprazole",
+                     "rocuronium", "safinamide", "semaglutide", "semaglutideOral",
                      "sugammadex", "tenofovir", "tenofovirAlafenamide"))
   expect_true("race" %in% RELEVANT_FIELDS)
   expect_true("ethnicity" %in% RELEVANT_FIELDS)
@@ -210,8 +212,9 @@ test_that("each field is shown, and its tip names its readers, only while a read
   expect_match(patientFieldTooltip("race"),
                paste0("Read by apixaban, apixabanVTE, aprocitentan, ",
                       "ceftazidime (given as Avycaz), cenobamate, dabigatran, edoxaban, emicizumab, ",
-                      "empagliflozin, ertugliflozin, isavuconazole, istradefylline, ",
-                      "liraglutideOvergaard, macitentan, olanzapine, opicapone, pantoprazole, rocuronium, ",
+                      "empagliflozin, ertugliflozin, esketamine, isavuconazole, istradefylline, ",
+                      "liraglutideOvergaard, macitentan, noresketamine, olanzapine, opicapone, ",
+                      "pantoprazole, rocuronium, ",
                       "safinamide, semaglutide, semaglutideOral, sugammadex, tenofovir and ",
                       "tenofovirAlafenamide (also given as Biktarvy); ",
                       "no other drug is affected."),
@@ -223,7 +226,7 @@ test_that("each field is shown, and its tip names its readers, only while a read
                fixed = TRUE)
   table <- helpFieldReadersTableMarkdown()
   expect_match(table,
-               paste0("| Race | 24 | [apixaban](help:drugs/apixaban), ",
+               paste0("| Race | 26 | [apixaban](help:drugs/apixaban), ",
                       "[apixabanVTE](help:drugs/apixabanVTE), ",
                       "[aprocitentan](help:drugs/aprocitentan), ",
                       "[ceftazidime](help:drugs/ceftazidime), [cenobamate](help:drugs/cenobamate), ",
@@ -231,10 +234,12 @@ test_that("each field is shown, and its tip names its readers, only while a read
                       "[edoxaban](help:drugs/edoxaban), [emicizumab](help:drugs/emicizumab), ",
                       "[empagliflozin](help:drugs/empagliflozin), ",
                       "[ertugliflozin](help:drugs/ertugliflozin), ",
+                      "[esketamine](help:drugs/esketamine), ",
                       "[isavuconazole](help:drugs/isavuconazole), ",
                       "[istradefylline](help:drugs/istradefylline), ",
                       "[liraglutideOvergaard](help:drugs/liraglutideOvergaard), ",
-                      "[macitentan](help:drugs/macitentan), [olanzapine](help:drugs/olanzapine), ",
+                      "[macitentan](help:drugs/macitentan), ",
+                      "[noresketamine](help:drugs/noresketamine), [olanzapine](help:drugs/olanzapine), ",
                       "[opicapone](help:drugs/opicapone), [pantoprazole](help:drugs/pantoprazole), ",
                       "[rocuronium](help:drugs/rocuronium), ",
                       "[safinamide](help:drugs/safinamide), ",

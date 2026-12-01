@@ -106,6 +106,12 @@ viewerProblem <- function(entry)
   if (!is.null(entry$endogenousActivity))
     return(paste("This drug is plotted as the patient's own clotting-factor activity plus",
                  "the activity infused, not as a drug concentration."))
+  # A hepatic compartment holds drug and eliminates it (esketamine; see
+  # R/advanceTransitChain.R), and the Visualizer has no box for it: the drug
+  # in the liver, and what returns from it, would be counted as eliminated.
+  if (!is.null(entry$transitChain$hepatic))
+    return(paste("This drug is eliminated from a hepatic compartment, which the",
+                 "Visualizer does not draw."))
   units <- if (!is.null(entry$act)) "IU" else entry$Concentration.Units
   if (is.null(VIEWER_UNITS[[units]]))
     return("The viewer draws drug concentrations (mcg/mL, ng/mL, pg/mL, IU/mL, mcU/mL, mmol/L).")

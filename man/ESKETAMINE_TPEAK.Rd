@@ -3,12 +3,12 @@
 \name{ESKETAMINE_TPEAK}
 \alias{ESKETAMINE_TPEAK}
 \title{Time to peak effect of esketamine after a bolus, minutes: the library's
-racemic ketamine's (Shafer, 2026-11-25)}
+racemic ketamine's (Shafer, 2026-11-25; kept 2026-11-30)}
 \usage{
 ESKETAMINE_TPEAK
 }
 \description{
 Time to peak effect of esketamine after a bolus, minutes: the library's
-racemic ketamine's (Shafer, 2026-11-25)
+racemic ketamine's (Shafer, 2026-11-25; kept 2026-11-30)
 }
 \keyword{internal}

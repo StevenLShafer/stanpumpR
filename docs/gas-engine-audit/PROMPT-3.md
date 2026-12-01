@@ -1,6 +1,6 @@
 # Third audit of stanpumpR's inhaled-gas engine: oxygen, carbon dioxide and the circle
 
-You are one of two independent auditors. The other is a different AI system; you will not see its report, and it will not see yours. Steven L. Shafer, who maintains stanpumpR, will ask **James H. Philip**, who built GasMan®, to review stanpumpR's gas engine, and will write to him describing every way it now departs from GasMan. That letter is written only after this audit: Dr Shafer wants the engine, its mathematics document and its help pages checked thoroughly first.
+You are one of several independent auditors. The others are different AI systems; you will not see their reports, and they will not see yours. Steven L. Shafer, who maintains stanpumpR, will ask **James H. Philip**, who built GasMan®, to review stanpumpR's gas engine, and will write to him describing every way it now departs from GasMan. That letter is written only after this audit: Dr Shafer wants the engine, its mathematics document and its help pages checked thoroughly first.
 
 Your report will be uploaded to Claude, which wrote most of stanpumpR. Claude will check every claim you make against the code and the sources before anything is changed. A claim it cannot check costs time and is set aside, so the rules on evidence in section 3 matter more than the number of findings.
 
@@ -283,7 +283,7 @@ say whether the code bears it out. Recompute the numbers you can. The help read-
 
 ## 6. What to deliver
 
-**One Markdown file**, named `gas-engine-audit-round3-<auditor>-<YYYY-MM-DD>.md` (for example `gas-engine-audit-round3-chatgpt-2026-12-01.md`). If your environment can create files, attach it; if not, put the whole report in one fenced `markdown` block so that it can be saved as it is. If you run out of room, stop at a finding's end and say so; you will be asked to continue.
+**One Markdown file**, named `gas-engine-audit-round3-<auditor>-<YYYY-MM-DD>.md` (for example `gas-engine-audit-round3-<your model's name>-2026-12-01.md`; name the model and version you are in the report's first line). If your environment can create files, attach it; if not, put the whole report in one fenced `markdown` block so that it can be saved as it is. If you run out of room, stop at a finding's end and say so; you will be asked to continue.
 
 ```markdown
 # Gas engine audit, round 3: <auditor and model version>, <date>
