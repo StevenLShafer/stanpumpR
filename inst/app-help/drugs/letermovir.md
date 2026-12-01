@@ -15,9 +15,13 @@ stanpumpR models no drug interactions here, so the curve is for a patient not ta
 
 ### Dose
 
-The label's adult dose is 480 mg once daily by mouth or as a 1-hour intravenous infusion (240 mg with ciclosporin). Enter `480 mg PO qd` at time 0. For the intravenous form, a `480 mg/hr` infusion for 1 hour, repeated daily, matches the label; `480 mg qd` gives it as a bolus.
+The label's adult dose is 480 mg once daily by mouth or as a 1-hour intravenous infusion (240 mg with ciclosporin). Enter `480 mg PO qd` at time 0. The intravenous form is infused over 1 hour and never given as a bolus (the label), so it is offered only as a rate: enter `480 mg/hr` at the start of each infusion and `0 mg/hr` an hour later.
 
 Without ciclosporin the model gives a steady-state AUC of 34,300 ng·h/mL by mouth and 99,200 intravenously for a typical patient, against the label's medians of 34,400 and 100,000 (its Table 12, which comes from this model).
+
+### Peaks
+
+The model reproduces exposure (AUC) but not peaks: Prohn found that virtually all of its predicted oral peaks were below those measured, and it does not describe the peak after an intravenous dose well either (its central volume has no between-patient variability, and the authors suggest a third compartment would be needed). Read the curve's peaks as low.
 
 ### An independent check
 

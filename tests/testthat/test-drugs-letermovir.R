@@ -3,11 +3,14 @@
 # from the paper and the Prevymis label, not from the drug file.
 
 ev <- data.frame(Time = numeric(0), Event = character(0), Fill = character(0))
-letRun <- function(units, days = 12)
-  simulateDrugsWithCovariates(
-    data.frame(Drug = "letermovir", Time = 0, Dose = 480, Units = units,
-               stringsAsFactors = FALSE),
-    ev, 70, 170, 50, "male", days * 1440, FALSE, adjustToFFM = FALSE)$letermovir$wide
+letRun <- function(dt, days = 12)
+  simulateDrugsWithCovariates(dt, ev, 70, 170, 50, "male", days * 1440, FALSE,
+                              adjustToFFM = FALSE)$letermovir$wide
+oral <- data.frame(Drug = "letermovir", Time = 0, Dose = 480, Units = "mg PO qd",
+                   stringsAsFactors = FALSE)
+# the intravenous form: 480 mg infused over 1 hour each day, as the label gives it
+iv <- data.frame(Drug = "letermovir", Time = rep((0:11) * 1440, each = 2) + c(0, 60),
+                 Dose = c(480, 0), Units = "mg/hr", stringsAsFactors = FALSE)
 aucDay <- function(w, day) {
   s <- w$Time >= (day - 1) * 1440 & w$Time <= day * 1440
   sum(diff(w$Time[s]) * (head(w$Plasma[s], -1) + tail(w$Plasma[s], -1)) / 2) / 60
@@ -45,8 +48,8 @@ test_that("switch on: the fat-free-mass factors anchored at Prohn's cohort", {
 test_that("480 mg once daily against the Prevymis label's Table 12", {
   # steady state, oral: F x dose / CL = 0.346 x 480 / 4.84 x 1000 = 34,314;
   # label median 34,400 ng.h/mL.  IV: 480 / 4.84 = 99,174; label 100,000.
-  po <- aucDay(letRun("mg PO qd"), 12)
-  iv <- aucDay(letRun("mg qd"), 12)
+  po <- aucDay(letRun(oral), 12)
+  iv <- aucDay(letRun(iv), 12)
   expect_equal(po, 0.346 * 480 / 4.84 * 1000, tolerance = 5e-3)
   expect_equal(iv, 480 / 4.84 * 1000, tolerance = 5e-3)
   expect_lt(abs(po / 34400 - 1), 0.02)
@@ -56,7 +59,7 @@ test_that("480 mg once daily against the Prevymis label's Table 12", {
 test_that("the library row", {
   lab <- getDrugDefaultsGlobal()
   row <- lab[lab$Drug == "letermovir", ]
-  expect_setequal(unlist(row$Units), c("mg", "mg qd", "mg/hr", "mg PO", "mg PO qd"))
+  expect_setequal(unlist(row$Units), c("mg/hr", "mg PO", "mg PO qd"))
   expect_identical(row$Concentration.Units, "ng")
   expect_identical(row$Category, "Other")
 })
