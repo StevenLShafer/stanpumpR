@@ -4114,6 +4114,17 @@ registry <- rbind(
       source_url = "https://doi.org/10.1016/j.ajog.2007.05.018",
       to_obtain = "",
       notes = "Intravenous studies; the oral model's apparent clearance would also carry any change in absorption, which none measured. None of the four has Gideon Koren as an author."),
+  row("ciprofloxacin", "Antibiotics", "applied",
+      finding = "No human pregnancy clearance of ciprofloxacin found (PubMed searched 2026-12-01: ciprofloxacin with pregnancy and pharmacokinetics, 22 hits). Giamarellou 1989 (abstract; PMID 2589384) gave 200 mg IV every 12 h to 20 women at 19-25 weeks before termination and reports maternal serum and amniotic fluid levels only; Noergaard 2021 (abstract; PMID 34058171) measured transfer across the perfused term placenta ex vivo; Meaney-Delman 2013 and Nahum 2006 (abstracts) are reviews that say the fluoroquinolones' pharmacokinetics change in pregnancy without quantifying ciprofloxacin's. The model's clearance is linear in the MDRD eGFR, so it takes the rise in filtration of pregnancy (applied), an assumption.",
+      applied = "eGFR x 1.5 when the serum creatinine is left blank (physiological: no ciprofloxacin data), so the renal part of clearance rises; volumes unchanged.",
+      cl_factor = NA, v_factor = NA, f_factor = NA, gfr_factor = 1.5,
+      trimester = "third", comparator = NA,
+      design = "physiological", n = NA, confidence = "low",
+      evidence_read = "abstract",
+      source = "Ansari J, Carvalho B, Shafer SL, Flood P. Anesth Analg 2016;122:786-804 (the rise in glomerular filtration of pregnancy); Giamarellou H et al. Am J Med 1989;87(5A):49S-51S (PMID 2589384); Noergaard M et al. Am J Obstet Gynecol 2021;225:670.e1-670.e9 (PMID 34058171); Meaney-Delman D et al. Obstet Gynecol 2013;122:885-900 (PMID 24084549)",
+      source_url = "https://doi.org/10.1213/ANE.0000000000001143",
+      to_obtain = "",
+      notes = "About half of ciprofloxacin's clearance is renal (filtration and tubular secretion), and the source's eGFR slope carries only part of the total, so the factor raises clearance less than 1.5-fold. None of the papers has Gideon Koren as an author."),
   row("polymyxinB", "Antibiotics", "unknown",
       finding = "No human pregnancy pharmacokinetics of polymyxin B found (PubMed searched 2026-12-01: polymyxin B with pregnancy and pharmacokinetics, no hits). The label says only that its safety in human pregnancy has not been established. Polymyxin B is cleared almost entirely by the body rather than the kidney (urinary recovery 4%, Sandri 2013), so the rise in filtration of pregnancy is not expected to change it.",
       applied = "",
@@ -4465,7 +4476,18 @@ registry <- rbind(
       source = "KCENTRA prescribing information, BLA 125421, DailyMed 2023-05-17, 8.1; Ostermann H et al. Thromb Haemost 2007;98:790-797 PMID 17938803",
       source_url = "https://doi.org/10.1160/TH07-05-0367",
       to_obtain = "",
-      notes = "A component of Kcentra (R/combination-products.R). The vitamin K-dependent factors rise in normal pregnancy (factor VII, X and others), which is a baseline the user enters, not a change in the kinetics of an infused dose. Ostermann 2007 does not have Gideon Koren as an author (PubMed author list checked).")
+      notes = "A component of Kcentra (R/combination-products.R). The vitamin K-dependent factors rise in normal pregnancy (factor VII, X and others), which is a baseline the user enters, not a change in the kinetics of an infused dose. Ostermann 2007 does not have Gideon Koren as an author (PubMed author list checked)."),
+  row("molnupiravir", "Other", "unknown",
+      finding = "No pharmacokinetics of molnupiravir or NHC in pregnant women were found (PubMed 2026-12-01: 'molnupiravir pregnancy pharmacokinetics', 5 records; 'molnupiravir pregnant women', 12 records; every record checked). What exists: microdialysis in pregnant rats given intravenous molnupiravir (Chang 2023, PMID 37544201: NHC crossed to the conceptus, AUC ratio 0.29); an ex vivo human placental perfusion of NHC (Zabek 2026, PMID 42531605, fetal-to-maternal ratio 0.48-0.57); placental cell models (Shen 2026, PMID 42497385); and reviews. The Lagevrio fact sheet (8.1, read in full, revised 6/2024) has no human data in pregnancy and does not recommend it (embryo-fetal toxicity in animals).",
+      applied = "",
+      cl_factor = NA, v_factor = NA, f_factor = NA, gfr_factor = NA,
+      trimester = NA, comparator = "none",
+      design = "none in pregnant women (animal and ex vivo studies only)", n = NA, confidence = "low",
+      evidence_read = "abstract",
+      source = "LAGEVRIO (molnupiravir) Fact Sheet for Healthcare Providers, Emergency Use Authorization, revised 6/2024, 8.1; Chang CH et al. EBioMedicine 2023;95:104748 PMID 37544201; Zabek M et al. Can J Physiol Pharmacol 2026;104:1-9 PMID 42531605",
+      source_url = "https://doi.org/10.1016/j.ebiom.2023.104748",
+      to_obtain = "",
+      notes = "NHC is eliminated by metabolism to uridine and cytidine through the pyrimidine pathways, with about 3% of a dose in urine (fact sheet 12.3), so the rise in filtration does not apply. No author of these papers is Gideon Koren (PubMed author lists checked).")
 )
 
 # The candidate models renamed when their drug's model became the program's
