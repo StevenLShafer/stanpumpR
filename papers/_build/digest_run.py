@@ -638,7 +638,7 @@ try:
             e.update(exit=code, minutes=round(mins, 1))
         say("\n```\n%s\n```\n(%.1f min, exit %s)\n" % (out.strip()[-6000:], mins, code))
         save_log(log)
-        if fallback and re.search(r"issue with the selected model", out, re.I):
+        if fallback and untried and re.search(r"issue with the selected model", out, re.I):  # untried: not a try
             say("NOTE: %s is not available to this CLI, so %s was not retried; it stays queued for the "
                 "retry. Check FALLBACK_MODEL in digest_run.py." % (FALLBACK_MODEL, batch[0]))
         # A logged-out CLI fails every batch the same way: stop, and say what to do (2026-10-29)
