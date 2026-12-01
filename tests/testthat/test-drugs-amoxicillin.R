@@ -82,3 +82,13 @@ test_that("zeroOrderPO's lag is refused on a release into the gut and when negat
                "0 or more")
   expect_equal(validateZeroOrderPO(list(duration = 60, into = "central", fraction = 0.5), X, "x")$lag, 0)
 })
+
+test_that("Mellon 2020, unfitted, obese adults: within a fifth with the switch on", {
+  h <- 100 * sqrt(109.3 / 40.6)
+  mellonClF <- 14.6 / 0.797
+  on  <- amoxicillin(109.3, h, 51.7, "female")$PK$default
+  off <- amoxicillin(109.3, h, 51.7, "female", FALSE)$PK$default
+  expect_equal_rounded(on$cl1 * 60 / on$bioavailability_PO / mellonClF, 1.17, 2)
+  expect_equal_rounded(off$cl1 * 60 / off$bioavailability_PO / mellonClF, 1.47, 2)
+  expect_equal_rounded(on$v1 / ((9.0 + 6.4) / 0.797), 1.14, 2)
+})
