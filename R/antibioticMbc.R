@@ -550,7 +550,7 @@ antibioticTroughBands <- function()
 antibioticNoBands <- function()
 {
   data.frame(
-    Drug = c("colistin", "cefepime", "ceftolozane", "ceftazidime", "imipenem", "cefuroxime", "levofloxacin", "moxifloxacin", "amoxicillin", "ciprofloxacin"),
+    Drug = c("colistin", "cefepime", "ceftolozane", "ceftazidime", "imipenem", "cefuroxime", "levofloxacin", "moxifloxacin", "amoxicillin", "doxycycline", "azithromycin", "ciprofloxacin"),
     Reason = c(
       paste(
         "No MBC source for colistin has been read, so the band rule cannot be applied. The consensus",
@@ -594,6 +594,14 @@ antibioticNoBands <- function()
         "No MBC source for amoxicillin has been read, so the band rule cannot be applied. Its",
         "target is a time above the MIC (40% fT > MIC; Dalla Rosa 2025, de Velde 2016), not a range",
         "on the curve."),
+      paste(
+        "No MBC source for doxycycline has been read, so the band rule cannot be applied. The",
+        "tetracyclines are bacteriostatic (Smilack JD, Mayo Clin Proc 1999;74:727-729), and the target",
+        "Hopkins 2017 names is an exposure, the AUC over the MIC, not a range on the curve."),
+      paste(
+        "No MBC source for azithromycin has been read, so the band rule cannot be applied.",
+        "Azithromycin is concentrated in tissues and cells at many times its serum level (Zithromax",
+        "label, sec. 12.3), and no range on the serum curve is a target."),
       paste(
         "No MBC source for ciprofloxacin has been read, so the band rule cannot be applied. Its",
         "target is an exposure, AUC over 24 h / MIC of 125 or more (Guo 2022), not a range on the",
