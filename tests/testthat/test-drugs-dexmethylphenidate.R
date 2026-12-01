@@ -12,6 +12,24 @@ test_that("the disposition and absorption are methylphenidate's; the whole dose 
   }
 })
 
+test_that("pinned values: the reference man with the switch off, a woman with it on", {
+  a <- getDrugPK("dexmethylphenidate", 70, 170, 35, "male", adjustToFFM = FALSE)$PK$default
+  expect_equal(a$v1, 97.6)
+  expect_equal(a$v2, 252)
+  expect_equal(a$cl1, 233 / 60)
+  expect_equal(a$cl2, 70.1 / 60)
+  expect_equal(a$ka_PO, 0.39782 / 60)
+  expect_equal(a$tlag_PO, 0.34871 * 60)
+  expect_equal(a$bioavailability_PO, 1)
+  b <- getDrugPK("dexmethylphenidate", 95, 160, 60, "female")$PK$default
+  expect_equal_rounded(b$v1, 89.31761)
+  expect_equal_rounded(b$v2, 230.6151)
+  expect_equal_rounded(b$cl1, 3.633458)
+  expect_equal_rounded(b$cl2, 1.093156)
+  expect_equal(b$ka_PO, 0.36607 / 60)
+  expect_equal(b$tlag_PO, 0.62925 * 60)
+})
+
 test_that("the label's equivalence: 10 mg Focalin draws 20 mg racemic", {
   run <- function(drug, dose)
     simulateDrugsWithCovariates(data.frame(Drug = drug, Time = 0, Dose = dose, Units = "mg PO"),

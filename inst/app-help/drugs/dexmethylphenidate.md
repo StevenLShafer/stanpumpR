@@ -4,13 +4,14 @@ Dexmethylphenidate (Focalin) is d-methylphenidate, the active half of racemic me
 
 The only difference is the dose. A racemic tablet is half d-methylphenidate, so the methylphenidate model takes half of each dose. A Focalin tablet is all d-methylphenidate, so the whole dose enters. The Focalin label supports this: single doses of racemic methylphenidate "in twice the total mg amount" gave "comparable plasma dexmethylphenidate levels", and the two enantiomers do not interconvert in the body. This model is derived, not fitted: no population model of dexmethylphenidate itself was found.
 
-The label gives a peak at 1 to 1.5 hours when fasting (2.9 hours after a high-fat breakfast) and a half-life of about 2.2 hours.
+The label gives a peak at 1 to 1.5 hours when fasting (2.9 hours after a high-fat breakfast) and a half-life of about 2.2 hours. Lyauk's model has a terminal half-life of 3.3 hours for the reference man, so its curve falls more slowly than the label's figure gives.
 
 ### What to keep in mind
 
 - **Immediate release only.** Focalin XR's extended-release capsules have a release of their own, which is not modelled, and they are not offered.
 - **Women.** In the label's adult study, women had 25 to 35% higher exposure per kilogram (6 women, 9 men). The model's sex term acts only on the absorption.
 - **Children.** The model was fitted in adults. The label says children's peaks were similar to adults' and their exposure somewhat lower.
+- **Adherence.** The curve assumes every dose was taken as entered; a patient at home may take less ([cautions](help:cautions)).
 - **No band.** No therapeutic range is established, and no effect site is modelled.
 
 ### Product and doses
