@@ -1321,12 +1321,47 @@ advanceClosedFormGas <- function(
     # (gasCO2Excretion()), in the same volume as VO2: more than is produced
     # while hyperventilation empties the stores, less while they fill.
     # Without the state (GasMan's mode) it is the production.
-    VCO2 <- if (is.null(co2)) gasRespiratoryQuotient(body) * VO2 else
-      gasCO2Excretion(co2[[1]], body, s$VA) / 1000 * gasStpdFactor(body$temperature) /
-        gasLungPressureRatio(body)
-    u <- u + VO2 - VCO2
-    buildProp(u, u, if (s$MV > 0) min(VCO2 / s$MV, GAS_MAX_EXHALED_CO2) else 0,
-              dt = dt)
+    if (is.null(co2)) {
+      VCO2 <- gasRespiratoryQuotient(body) * VO2
+      u <- u + VO2 - VCO2
+      return(buildProp(u, u, if (s$MV > 0) min(VCO2 / s$MV, GAS_MAX_EXHALED_CO2) else 0,
+                       dt = dt))
+    }
+    # With the state, the carbon dioxide shares the alveolar gas's volume
+    # with every other gas (the round-3 audits of 2026-11-30: Devin D-01,
+    # ChatGPT E-01, Gemini D-01; Shafer, 2026-12-01: "CO2 adds to the volume
+    # of expired gas").  Two things follow.  What enters the gas volume is
+    # the carbon dioxide leaving the BLOOD for the alveolar gas, J, the
+    # amount exhaled plus the change in what the alveolar gas holds,
+    #   J = gamma E P_A + gamma V_A dP_A/dt,
+    # not the amount exhaled alone; and it is exhaled in the volume that
+    # leaves the alveoli, E = VA + max(-u, 0), the ventilation plus the gas
+    # the blood is giving back, as every other gas is.  With
+    # C_L dP_A/dt = S - gamma E P_A (S the blood's term, gasCO2System()),
+    #   J = a E + b0,  a = c gamma P_A (1 - gamma V_A / C_L),
+    #                  b0 = c gamma V_A S / C_L,
+    # c the conversion from mL STPD to the engine's litres, and
+    # u = uptake + VO2 - J is solved with E: u0 = uptake + VO2 - a VA - b0
+    # where that is not negative, u0 / (1 - a) where it is.  The alveolar
+    # gases, carbon dioxide included, then keep the pressure available.
+    toLitres <- gasStpdFactor(body$temperature) / 1000 / gasLungPressureRatio(body)
+    system <- gasCO2System(body, s$VA, Qco, weight)
+    stores <- gasCO2Stores(body, weight)
+    gamma <- gasCO2GasCapacity(body)
+    P <- co2[[1]]
+    blood <- stores$CL * sum(system$A[1, ] * co2) + gamma * s$VA * P
+    share <- gamma * body$V_alveolar / stores$CL
+    a <- toLitres * gamma * P * (1 - share)
+    b0 <- toLitres * share * blood
+    u0 <- u + VO2 - a * s$VA - b0
+    u <- if (u0 >= 0 || a >= 1) u0 else u0 / (1 - a)
+    exhaled <- s$VA + max(-u, 0)
+    VCO2 <- toLitres * gasCO2Excretion(P, body, exhaled)
+    out <- s$MV + max(-u, 0)
+    prop <- buildProp(u, u, if (out > 0) min(VCO2 / out, GAS_MAX_EXHALED_CO2) else 0,
+                      dt = dt)
+    attr(prop, "exhaledVA") <- exhaled
+    prop
   }
 
   for (iv in seq_along(changes))
@@ -1550,10 +1585,21 @@ advanceClosedFormGas <- function(
       state <- newState
       # after the gases, which took the excretion at the sub-step's start
       if (!is.null(co2)) {
-        key <- format(steps[[k]], digits = 15)
-        if (is.null(co2Props[[key]]))
-          co2Props[[key]] <- gasPropagator(co2System$A, co2System$b, steps[[k]])
-        co2[] <- pmax(as.vector(co2Props[[key]]$P %*% co2 + co2Props[[key]]$q), 0)
+        # in the volume the alveoli exhaled over this sub-step: the
+        # ventilation, plus the gas the blood gave back (coupledProp())
+        exhaled <- attr(prop, "exhaledVA")
+        if (is.null(exhaled) || exhaled == s$VA) {
+          key <- format(steps[[k]], digits = 15)
+          if (is.null(co2Props[[key]]))
+            co2Props[[key]] <- gasPropagator(co2System$A, co2System$b, steps[[k]])
+          co2Step <- co2Props[[key]]
+        } else {
+          A <- co2System$A
+          A[1, 1] <- A[1, 1] - gasCO2GasCapacity(body) * (exhaled - s$VA) /
+            gasCO2Stores(body, weight)$CL
+          co2Step <- gasPropagator(A, co2System$b, steps[[k]])
+        }
+        co2[] <- pmax(as.vector(co2Step$P %*% co2 + co2Step$q), 0)
         stepCO2[k, ] <- co2
       }
     }

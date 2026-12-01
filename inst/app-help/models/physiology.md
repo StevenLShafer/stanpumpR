@@ -508,7 +508,7 @@ panel draws it.) So turning the fresh gas up hyperventilates the
 patient, a little at ordinary flows and considerably at high ones, and the
 inhaled anesthetics wash in and out faster with it. With 2 per cent
 sevoflurane in 2 L/min of oxygen and the ventilation set to 5.7 L/min, the
-brain at 30 minutes reads 1.524 per cent at 1:1, 1.519 at 1:2 and 1.516 at
+brain at 30 minutes reads 1.524 per cent at 1:1, 1.520 at 1:2 and 1.516 at
 1:4.
 
 **Rebreathing stops at a higher flow.** The fresh gas must now fill a breath
@@ -646,6 +646,23 @@ respiratory quotient: there is no carbon dioxide flowmeter, and the absorber
 is always in the circuit. Because fresh gas adds to the ventilation delivered
 (*Fresh gas and the delivered ventilation*, above), a higher fresh gas flow
 lowers both lines.
+
+**Diffusion hypoxia.** Carbon dioxide leaves in all the gas that leaves the
+alveoli, and it takes up room there. When nitrous oxide is turned off it pours
+back from the blood into the lungs, more gas leaves than the ventilator
+delivers, and for a few minutes it dilutes both the oxygen and the carbon
+dioxide: after an hour of 60 per cent nitrous oxide the end-tidal carbon
+dioxide falls by about 0.7 mmHg over the three minutes after a switch to
+oxygen, and after a switch to air the alveolar oxygen dips to 88 mmHg before
+settling at 93.
+Steven Shafer, 30 November 2026: "Years ago, when patients were ventilated by
+mask routinely, occasionally a patient on 80% nitrous oxide would simply have
+the mask removed, returning them to room air. They frequently turned blue
+from just this effect. It was transient, of course, but demonstrates the
+point." The same accounting holds in apnoea on oxygen, where the carbon
+dioxide that accumulates in the alveoli displaces oxygen. (Until 1 December
+2026 the engine let carbon dioxide leave only in the ventilation; three
+independent audits found it.)
 
 **Arterial pH** is computed from the arterial carbon dioxide and the plasma
 bicarbonate, pH = 6.1 + log10(HCO₃ / (0.0307 × PaCO₂)). The band is 7.35 to
