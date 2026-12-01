@@ -24,6 +24,9 @@ renalDrugs <- c("mycophenolate",  # Cockcroft-Gault on CL and V1 (van Hest 2005)
                 # fitted no body-size term either, so weight reaches it only
                 # through Cockcroft-Gault.
                 "hydrochlorothiazide",
+                # furosemide (Van Wart 2014): renal clearance linear in
+                # Cockcroft-Gault (R/drugs_furosemide.R)
+                "furosemide",
                 # Carboplatin (Duffull 1997): an adjusted Cockcroft-Gault term
                 # (R/drugs_carboplatin.R)
                 "carboplatin",
