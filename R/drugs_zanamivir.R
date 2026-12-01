@@ -31,10 +31,11 @@
 # dropped from the model.
 #
 # CRCL (Methods).  Cockcroft-Gault from 13 years, on total weight (the
-# paper names no other), the creatinine put on the adult scale
-# (adultEquivalentCreatinine()); under 13, Schwartz 1987 (the paper's
-# reference 15: k 0.45 under 1 year, 0.55 from 1, egfrSchwartz()) on the
-# child's own creatinine.  The Patient Profile's serum creatinine, or the
+# paper names no other) and on the patient's own creatinine
+# (patientCreatinine()): the source applied it to its adolescents' measured
+# values, so a 13-17-year-old's creatinine is not put on the adult scale;
+# under 13, Schwartz 1987 (the paper's reference 15: k 0.45 under 1 year,
+# 0.55 from 1, egfrSchwartz()), also on the child's own creatinine.  The Patient Profile's serum creatinine, or the
 # assumed normal value for age and sex when blank.
 # [decision] for Shafer: Schwartz gives mL/min per 1.73 m2 and Cockcroft-
 # Gault mL/min, and the paper does not say whether the children's value was
@@ -85,7 +86,7 @@ zanamivirCrcl <- function(weight, height, age, sex, creatinine)
     scr <- patientCreatinine(creatinine, age, sex)
     return(egfrSchwartz(height, age, scr) * bsaMosteller(weight, height) / 1.73)
   }
-  creatinineClearanceCG(weight, age, sex, adultEquivalentCreatinine(creatinine, age, sex))
+  creatinineClearanceCG(weight, age, sex, patientCreatinine(creatinine, age, sex))
 }
 
 #' Zanamivir, intravenous (Zuo 2020)

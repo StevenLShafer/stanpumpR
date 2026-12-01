@@ -26,6 +26,11 @@ test_that("switch off: Table 2, with the influenza factor and the renal hinge", 
   # hinge leaves 1 - 97 x 0.00929 of it
   z <- zanamivir(70, 170, 40, "male", adjustToFFM = FALSE, creatinine = 1e4)$PK$default
   expect_gt(z$cl1, 0)
+  # an adolescent: Cockcroft-Gault on his own creatinine, as the source
+  # applied it (13 years, 40 kg, 0.7 mg/dL: 101 mL/min, above the hinge)
+  z <- zanamivir(40, 155, 13, "male", adjustToFFM = FALSE, creatinine = 0.7)$PK$default
+  expect_equal(crcl(40, 155, 13, TRUE, 0.7), (140 - 13) * 40 / (72 * 0.7))
+  expect_equal(z$cl1 * 60, 6.82 * 0.756)
 })
 
 test_that("switch on: the weight terms and the creatinine clearance at pkWeight", {
