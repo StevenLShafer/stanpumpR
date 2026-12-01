@@ -17,13 +17,18 @@ test_that("Table 3 at 70 kg of fat-free mass", {
   expect_equal(f$v1, 55.2, tolerance = 1e-6)
 })
 
-test_that("fat-free mass in both switch positions", {
-  ffm <- ffmAlSallami(90, 180, 50, "male")
-  for (adj in c(TRUE, FALSE)) {
-    p <- getDrugPK("doxycycline", 90, 180, 50, "male", adjustToFFM = adj)$PK$default
-    expect_equal(p$cl1 * 60, 4.63 * (ffm / 70)^0.75, tolerance = 1e-9)
-    expect_equal(p$v2, 49.8 * ffm / 70, tolerance = 1e-9)
+test_that("fat-free mass: Al-Sallami with the switch on, Janmahasatian off", {
+  for (sex in c("male", "female")) {
+    for (adj in c(TRUE, FALSE)) {
+      ffm <- if (adj) ffmAlSallami(90, 180, 50, sex) else lbwJanmahasatian(90, 180, sex)
+      p <- getDrugPK("doxycycline", 90, 180, 50, sex, adjustToFFM = adj)$PK$default
+      expect_equal(p$v2, 49.8 * ffm / 70, tolerance = 1e-9)
+      expect_equal(p$cl2 * 60, 11.3 * (ffm / 70)^0.75, tolerance = 1e-9)
+    }
   }
+  # women differ between the two; men do not
+  expect_false(isTRUE(all.equal(ffmAlSallami(90, 180, 50, "female"),
+                                lbwJanmahasatian(90, 180, "female"))))
 })
 
 test_that("three compartments at KTR (Figure 1), on the transit-chain engine", {

@@ -16,9 +16,9 @@ The paper does not say whether canrenone was formed by mass or by molecules, whi
 
 ### What to keep in mind
 
-- **The suspension, not the tablet.** CaroSpir gives 15 to 37% higher concentrations than Aldactone tablets at the same dose (label); for a tablet the curves are high by about that much.
+- **The suspension, not the tablet.** The CaroSpir label says the suspension gives 15 to 37% higher serum concentrations than Aldactone tablets at the same dose; Tatipalli gives the same range for the area under the curve, larger at 100 mg. For a tablet the curves are high by about that much.
 - **Food** roughly doubles the suspension's exposure (label); the volunteers fasted.
-- **One population.** Healthy young men of a single ancestry, single doses. No covariate was retained, so age, sex, renal and hepatic function do not change the curve. Hepatic cirrhosis lengthens spironolactone's half-life (label).
+- **One population.** Healthy young men of a single ancestry, single doses. The study retained no covariate, so renal and hepatic function do not change the curve; weight, height, age and sex act only through stanpumpR's fat-free mass scaling (below), with the switch on. Hepatic cirrhosis lengthens spironolactone's half-life (label).
 - **Half-lives.** In the model spironolactone has half-lives of 0.8 and 7.8 hours and canrenone of 1.3 and 30 hours. The labels give about 1.4 hours for spironolactone and 10 to 35 hours for its metabolites.
 - **Adherence.** The curve assumes every dose was taken; a patient at home may take less ([cautions](help:cautions)).
 

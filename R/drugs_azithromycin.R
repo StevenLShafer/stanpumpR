@@ -13,7 +13,7 @@
 # electrocardiographic evaluation of chloroquine and azithromycin in healthy
 # volunteers.  Clin Pharmacol Ther 2022;112:824-835 (PMID 35598114, doi
 # 10.1002/cpt.2665).  Read in the full text PubMed Central serves
-# (PMC9540484), not in the archive (papers/pending-work.csv).
+# (PMC9540484), not obtained through the archive (papers/pending-work.csv).
 #
 # Pfizer's healthy-volunteer study, made available through Vivli: men and
 # women aged 18-55 years, fasted, given chloroquine with azithromycin

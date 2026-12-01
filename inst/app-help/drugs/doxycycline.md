@@ -13,7 +13,7 @@ For the reference man (54.5 kg of fat-free mass) CL/F is 3.84 L/h and the half-l
 - **Fasted.** Food delays absorption a further 0.2 hours, slows it by a fifth and lowers the amount absorbed by 10.5%. The Patient Profile has no field for food, so it is not applied.
 - **The reference study's values.** The source also estimated differences between its eight studies, as large as 52% on bioavailability and 24% on clearance. stanpumpR uses the reference study's values as printed, which the Doryx MPC label confirms (below).
 - **No renal term.** Every volunteer had normal renal function. The labels say the half-life does not change in severe renal impairment, the kidney excreting about 40% of a dose in 72 hours.
-- **Body size** is the model's own covariate, fat-free mass, with or without **Adjust weight to fat-free mass**.
+- **Body size** is the model's own covariate, fat-free mass: stanpumpR's Al-Sallami equation with **Adjust weight to fat-free mass** ticked, the source's Janmahasatian equation unticked. The two agree in men and differ by 1 to 3% in women.
 - **Adherence.** The volunteers took every dose under supervision. A patient at home may miss doses, and the curve assumes every dose entered was taken (see [Cautions](help:cautions)).
 
 ### Checks

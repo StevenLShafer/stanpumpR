@@ -47,8 +47,9 @@
 # print no canrenone concentration that could check it.
 #
 # THE PRODUCT.  The model is for the CaroSpir suspension, which gives 15-37%
-# higher concentrations than Aldactone tablets at the same dose (CaroSpir
-# label 12.3); for a tablet the curve is high by about that much.  Food
+# higher serum concentrations than Aldactone tablets at the same dose
+# (CaroSpir label 12.3; Tatipalli's Introduction gives the range for AUC,
+# larger at 100 mg); for a tablet the curve is high by about that much.  Food
 # doubles the suspension's exposure (label); the volunteers fasted.
 #
 # BODY SIZE.  No size covariate, so every parameter takes pkSizeFactors()

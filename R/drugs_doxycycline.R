@@ -59,9 +59,10 @@
 # the Patient Profile having no field for it.  The parameters are apparent
 # (oral data only), relative to the Doryx tablet.
 #
-# BODY SIZE.  The model's own covariate, fat-free mass, in both switch
-# positions, from ffmAlSallami(), which equals Janmahasatian's in men and
-# differs by 1-3% in women (see R/drugs_acetaminophen.R).  The source's
+# BODY SIZE.  The model's own covariate, fat-free mass: with the switch on
+# from ffmAlSallami(), which equals Janmahasatian's in men and differs by
+# 1-3% in women (see R/drugs_acetaminophen.R); with it off from the source's
+# own Janmahasatian equation (lbwJanmahasatian()), as published.  The source's
 # reference is 70 kg of fat-free mass, a large man; at the reference man's
 # 56.1 kg CL/F is 3.89 L/h.
 #
@@ -111,7 +112,8 @@ DOXYCYCLINE_FFM_REF <- 70      # kg
 #' @export
 doxycycline <- function(weight, height, age, sex, adjustToFFM = TRUE)
 {
-  ffm <- ffmAlSallami(weight, height, age, sex)
+  ffm <- if (isTRUE(adjustToFFM)) ffmAlSallami(weight, height, age, sex) else
+    lbwJanmahasatian(weight, height, sex)
   fv  <- ffm / DOXYCYCLINE_FFM_REF
   fcl <- fv^0.75
   female <- if (identical(sex, SEX_FEMALE)) 1 + DOXYCYCLINE_FEMALE else 1
