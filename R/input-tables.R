@@ -92,7 +92,9 @@ ensureGasVentilation <- function(DT, weight = 70) {
   kept <- vent[filled(DT$Time[vent]) & filled(DT$Units[vent])]
   first <- gasEarliestRow(as.character(DT$Time), if (length(kept) > 0) kept else vent)
   if (length(first) == 1 && fgc(first)) floor <- floorFGC
-  slow <- if (length(first) == 1 && !first %in% bad &&
+  # (only once every row is usable: a row repaired below may turn out to be
+  # the earliest, and the floor is then that row's; CodeRabbit on PR 1147)
+  slow <- if (length(bad) == 0 && length(first) == 1 &&
               dose[match(first, vent)] < floor) first else integer(0)
   if (length(vent) > 0 && length(bad) == 0 && length(slow) == 0) return(DT)
 
@@ -114,6 +116,8 @@ ensureGasVentilation <- function(DT, weight = 70) {
     # the patient apneic after all.
     DT$Time[bad][is.na(DT$Time[bad]) | DT$Time[bad] == ""]    <- "0"
     DT$Units[bad][is.na(DT$Units[bad]) | DT$Units[bad] == ""] <- "L/min"
+    # ... and with the rows repaired, the floor for the earliest of them
+    if (length(bad) > 0) return(ensureGasVentilation(DT, weight))
   }
   DT
 }

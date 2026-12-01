@@ -962,6 +962,12 @@ app_server <- function(input, output, session) {
   # the missing ventilation as 0 (CodeRabbit on PR #730)
   gasRowsProblem <- reactive({
     dt <- doseTable()
+    # the rules read the altitude and the weight, isolated: read here so that
+    # this is asked again when either changes and the table cannot take the
+    # rows they add (CodeRabbit on PR 1147)
+    input$physiology_altitude
+    tryCatch(physiologyEvents(), error = function(e) NULL)
+    tryCatch(weight(), error = function(e) NULL)
     if (is.null(dt) || !any(isGasDrug(dt$Drug))) return(NULL)
     if (identicalTable(applyGasTableRules(dt, gasVentilationWeight(), gasRuleAltitude()), dt)) return(NULL)
     sprintf(paste("An inhaled agent needs its oxygen and ventilation rows, and the dose table,",
@@ -1005,7 +1011,11 @@ app_server <- function(input, output, session) {
   # oxygen consumed follow (Devin and CodeRabbit on PR 1142).
   observeEvent(list(input$physiology_altitude,
                     tryCatch(physiologyEvents(), error = function(e) NULL),
-                    tryCatch(weight(), error = function(e) NULL)), {
+                    tryCatch(weight(), error = function(e) NULL),
+                    # ... and when unapplied grid edits are undone, so rules
+                    # put off for them run then (CodeRabbit on PR 1147)
+                    tryCatch(identicalTable(doseTableDraft(), doseTable()),
+                             error = function(e) NULL)), {
     dt <- doseTable()
     if (is.null(dt) || !identicalTable(doseTableDraft(), dt)) return()
     fixed <- applyGasTableRules(dt, gasVentilationWeight(), gasRuleAltitude())

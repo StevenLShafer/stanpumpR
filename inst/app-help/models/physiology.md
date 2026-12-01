@@ -580,8 +580,10 @@ Because it is the row's unit, compensation can be turned on or off at any
 time in a case with another ventilation row. The default for a row in that
 unit is higher, 6.2 L/min at 70 kg where the plain unit's is 4.5, because it
 is the same ventilation delivered and so the same arterial carbon dioxide of
-40 mmHg; changing the unit of a row already entered keeps its number, and the
-carbon dioxide then follows the new delivered ventilation. The time until
+40 mmHg; changing the unit of a row already entered keeps its number (except
+that the earliest ventilation row is raised to that unit's minimum start,
+4.8 L/min at 70 kg, when it is below it), and the carbon dioxide then follows
+the new delivered ventilation. The time until
 threshold washes out at the ventilation set. (Steven Shafer, 1 December 2026:
 "The user selects FGC when there is fresh gas compensation, so we don't need
 to add more click boxes to the UI.")

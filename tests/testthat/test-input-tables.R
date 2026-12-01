@@ -815,3 +815,13 @@ test_that("the starting rules read the setting the engine reads", {
                                   c("%", "L/min", "L/min")), 75)
   expect_true("air" %in% vapour$Drug)
 })
+
+# CodeRabbit's review of PR 1147
+test_that("the floor goes to the earliest row after incomplete rows are repaired", {
+  DT <- data.frame(Drug = c("ventilation", "ventilation"), Time = c("", "10"), Dose = c("0", "1"),
+                   Units = "L/min", stringsAsFactors = FALSE)
+  out <- ensureGasVentilation(DT, 70)
+  # the repaired row is the start; the later, lower setting is the user's
+  expect_equal(out$Time, c("0", "10"))
+  expect_equal(out$Dose, c(as.character(defaultGasVentilation(70)), "1"))
+})
