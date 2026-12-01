@@ -194,7 +194,7 @@ plasmaOnly <- c(
     "antithrombinMoffett",
     "thrombomodulinAlfa",
     # emicizumab (Retout 2020, 2026-11-25): plasma only, subcutaneous
-    "emicizumab", "adalimumab",
+    "emicizumab", "adalimumab", "dexmethylphenidate",
     "tenecteplase",
     # alteplase (Tanswell 1992, 2026-11-29): plasma only, thrombolytic
     "alteplase",

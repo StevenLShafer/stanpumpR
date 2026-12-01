@@ -4531,7 +4531,18 @@ registry <- rbind(
       source = "Seow CH et al. Aliment Pharmacol Ther 2017;45:1329-1338 (PMID 28318043); Flanagan E et al. Aliment Pharmacol Ther 2020;52:1551-1562 (PMID 32981127); van Gendt J et al. Clin Pharmacokinet 2024;63:589-622 (PMID 38583128); HUMIRA prescribing information (AbbVie, revised 12/2025), section 8.1",
       source_url = "https://doi.org/10.1111/apt.14040",
       to_obtain = "",
-      notes = "The model's albumin term acts on clearance, so a pregnant woman's measured albumin, entered in the Patient Profile, carries its effect; nothing pregnancy-specific is applied. Adalimumab crosses the placenta in the third trimester. None of the three has Gideon Koren as an author (author lists checked).")
+      notes = "The model's albumin term acts on clearance, so a pregnant woman's measured albumin, entered in the Patient Profile, carries its effect; nothing pregnancy-specific is applied. Adalimumab crosses the placenta in the third trimester. None of the three has Gideon Koren as an author (author lists checked)."),
+  row("dexmethylphenidate", "Stimulants", "unknown",
+      finding = "No pharmacokinetics of dexmethylphenidate or methylphenidate in pregnant women were found (PubMed 2026-12-01: 'dexmethylphenidate pregnancy', 5 records: four Medical Letter reviews of ADHD drugs and Szpunar 2023's malformation registry, PMID 37235505, with 3 women exposed to dexmethylphenidate and no concentrations; and the methylphenidate row's search). Dexmethylphenidate is d-methylphenidate, hydrolysed by carboxylesterase-1, whose activity in pregnancy is uncharacterised. The Focalin label (8.1) gives no pharmacokinetics in pregnancy.",
+      applied = "",
+      cl_factor = NA, v_factor = NA, f_factor = NA, gfr_factor = NA,
+      trimester = "third", comparator = "none",
+      design = "review", n = 0L, confidence = "low",
+      evidence_read = "abstract",
+      source = "Ornoy A. Pharm Res 2018;35(3):46 PMID 29411149; FOCALIN prescribing information, NDA 021278, revised 5/2024, section 8.1",
+      source_url = "https://doi.org/10.1007/s11095-017-2323-z",
+      to_obtain = "",
+      notes = "The model is methylphenidate's d-MPH model with the whole dose entering (R/drugs_dexmethylphenidate.R); the methylphenidate row applies. Szpunar 2023 does not have Gideon Koren as an author (author list checked).")
 )
 
 # The candidate models renamed when their drug's model became the program's
