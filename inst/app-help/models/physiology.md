@@ -463,7 +463,8 @@ from about 101 Torr at sea level to about 9 Torr at 7,000 m: the inspired
 partial pressure falls, the water vapour takes its 47 Torr, and the oxygen
 consumed takes the same partial pressure from what is left. Climbers at that
 height survive by breathing far more than 5 L/min, which the ventilation row
-can show.
+can show. (At a ventilation that leaves the arterial saturation at 50 per
+cent the app stops the simulation: *Unsustainable hypoxia*, below.)
 
 **Not modelled.** Flows are
 taken as true flows. A bobbin flowmeter calibrated at sea level delivers more
@@ -472,6 +473,34 @@ and 19 to 21% more at 10,000 ft above 4 L/min, close to the square root of 760
 over the pressure, and much less at low flows. Acclimatisation (a larger haemoglobin mass, a
 hypoxic drive to breathe) is not modelled, and cardiac output and ventilation
 keep their own controls. The intravenous drugs do not respond.
+
+## Unsustainable hypoxia: where the simulation stops
+
+stanpumpR stops simulating at the first time the arterial oxygen saturation
+reaches 50 per cent. Everything stops there, the intravenous drugs as well as
+the gases: the curves end, a red dashed line marks the time in every panel,
+and a notice above the plot says the simulation stopped for unsustainable
+hypoxia. Nothing after that time is computed, shown in the Visualizer or
+exported.
+
+The stop is hard, and it is not permanent. Change what led to it before that
+time (more oxygen, less air or nitrous oxide, more ventilation, a lower
+altitude, a smaller shunt, more haemoglobin) and the simulation proceeds for
+as long as the saturation stays above 50 per cent.
+
+Steven Shafer, 1 December 2026: "That isn't immediately lethal, but it is very
+low," and "It makes the point that stanpumpR is not intended to simulate
+death." Below it the model's assumptions no longer hold in any case: a fixed
+cardiac output and a fixed oxygen consumption do not describe a patient at
+that saturation.
+
+Two consequences. Breathing air at the default ventilation, a run stops
+within about a minute at 5,000 m and at once above about 6,000 m (at 4,000 m
+it settles at 69 per cent and continues), so at those altitudes a run needs
+supplemental oxygen. A person breathing spontaneously there hyperventilates,
+which helps materially; stanpumpR models a ventilated patient, whose
+ventilation is what was set. And the settings of
+*Where the arithmetic runs out*, above, which read zero, stop at once.
 
 ## Fresh gas and the delivered ventilation
 
@@ -863,7 +892,8 @@ taking up oxygen well before then, as it died.
 
 **Altitude.** The arterial oxygen starts from the alveolar oxygen, which falls
 with the barometric pressure, so the hypoxaemia deepens with altitude. On air
-the SaO2 is 75% at sea level, 67% at 3000 m and 46% at 5000 m; on oxygen 85%,
+the SaO2 is 75% at sea level, 67% at 3000 m and would be 46% at 5000 m, where
+the app stops the simulation (*Unsustainable hypoxia*, below); on oxygen 85%,
 82% and 80%. (The ventilation is what was set, with the fresh gas's share: the model does not
 hyperventilate at altitude as an awake person does.)
 

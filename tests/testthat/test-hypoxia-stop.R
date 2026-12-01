@@ -1,0 +1,79 @@
+# Unsustainable hypoxia (Steven L. Shafer, 2026-12-01): "Let's stop the
+# simulation at SpO2 = 50 ... it simply stops", "everything stops at that
+# time.  It makes the point that stanpumpR is not intended to simulate death."
+
+hypoxiaInputs <- list(
+  timeUnits = "minutes", timeMode = "relative", referenceTime = "08:00", maximum = "60",
+  plotWidth = 800, yaxisHeight = 200, plasmaLinetype = "solid", effectsiteLinetype = "solid",
+  weight = 70, weightUnit = "1", height = 170, heightUnit = "1", age = 40, ageUnit = "1",
+  sex = "male", showThreshold = FALSE, normalization = "none", typical = "Range", logY = FALSE,
+  bayesPKVariability = 25, bayesResidualVariability = 5
+)
+hypoxiaStart <- function(session, dt) {
+  do.call(session$setInputs, hypoxiaInputs)
+  session$env$setDoseTable(dt, timeFormat("minutes", "relative"))
+  session$flushReact()
+}
+hypoxiaTable <- function(oxygen)
+  data.frame(Drug = c("propofol", "oxygen", "ventilation"), Time = "0",
+             Dose = c("200", oxygen, "4.5"), Units = c("mg", "L/min", "L/min"),
+             stringsAsFactors = FALSE)
+
+test_that("the stop is the first time the saturation reaches 50%", {
+  patient <- list(weight = 70, age = 40, height = 170, sex = "male")
+  run <- function(oxygen, ...) do.call(simulateGases, c(
+    list(data.frame(Drug = c("oxygen", "ventilation"), Time = 0, Dose = c(oxygen, 4.5))),
+    patient, list(maximum = 60, ...)))
+  expect_null(gasHypoxiaStop(NULL))
+  # Enough oxygen: never
+  expect_null(gasHypoxiaStop(run(2)))
+  # 0.1 L/min of oxygen is less than the patient consumes
+  low <- run(0.1)
+  stop <- gasHypoxiaStop(low)
+  expect_gt(stop, 1)
+  expect_lt(stop, 30)
+  arterial <- gasArterialOxygen(low)
+  expect_equal(stats::approx(arterial$Time, arterial$SaO2, stop, ties = "ordered")$y,
+               GAS_HYPOXIA_STOP_SATURATION, tolerance = 1e-6)
+  expect_true(all(arterial$SaO2[arterial$Time < stop] > GAS_HYPOXIA_STOP_SATURATION))
+  # A run that starts there stops at 0: air at 7000 m
+  high <- do.call(simulateGases, c(
+    list(data.frame(Drug = c("air", "ventilation"), Time = 0, Dose = c(4.5, 4.5))),
+    patient, list(maximum = 60, altitude = 7000)))
+  expect_equal(gasHypoxiaStop(high), 0)
+  # GasMan's mode has no arterial oxygen to stop on ... or never reaches it
+  expect_null(gasHypoxiaStop(run(2, volumeConversion = FALSE)))
+  expect_match(hypoxiaStopMessage("12 minutes"), "unsustainable hypoxia", fixed = TRUE)
+  expect_match(hypoxiaStopMessage(), "from the start", fixed = TRUE)
+})
+
+test_that("everything stops at that time: the gases and the intravenous drugs", {
+  shiny::testServer(app_server, {
+    hypoxiaStart(session, hypoxiaTable("2"))
+    expect_null(hypoxiaStop())
+    expect_null(hypoxiaNotice())
+    expect_equal(simulationMaximum(), plotMaximum())
+    expect_equal(max(drugs()$propofol$results$Time), plotMaximum())
+
+    hypoxiaStart(session, hypoxiaTable("0.1"))
+    stop <- hypoxiaStop()
+    expect_gt(stop, 1)
+    expect_lt(stop, 30)
+    expect_equal(simulationMaximum(), stop)
+    expect_match(hypoxiaNotice(), "unsustainable hypoxia", fixed = TRUE)
+    # The axis keeps the plot's length; nothing is simulated past the stop
+    expect_gt(plotMaximum(), stop)
+    expect_equal(max(drugs()$propofol$results$Time), stop)
+    g <- gases()
+    expect_equal(max(g$oxygen$results$Time), stop)
+    shown <- simulationPlotRetval()$plotResults
+    expect_lte(max(shown$Time), stop + 1e-9)
+    # and the saturation never goes below 50 in what is shown
+    expect_gte(min(g$oxygen$arterialOxygen$SaO2), GAS_HYPOXIA_STOP_SATURATION - 1e-6)
+
+    # Turning the oxygen up lets it proceed
+    hypoxiaStart(session, hypoxiaTable("2"))
+    expect_null(hypoxiaStop())
+    expect_equal(max(drugs()$propofol$results$Time), plotMaximum())
+  })
+})

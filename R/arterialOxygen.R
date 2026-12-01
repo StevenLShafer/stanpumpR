@@ -407,3 +407,46 @@ gasRunArterialOxygen <- function(sim, phStat = FALSE)
   if (!is.null(ao)) ao$shown <- if (isTRUE(phStat)) ao$PaO2 else ao$PaO2at37
   ao
 }
+
+#' The time a gas run reaches unsustainable hypoxia
+#'
+#' The first time the arterial oxygen saturation of a simulateGases() run is
+#' at or below \code{GAS_HYPOXIA_STOP_SATURATION} (50%; Steven L. Shafer,
+#' 2026-12-01), where the app stops simulating: "stanpumpR is not intended to
+#' simulate death."  The crossing is interpolated between the engine's points.
+#' The run itself is not cut: the caller simulates again to this time.
+#' @param sim simulateGases()'s value
+#' @param threshold the saturation, per cent
+#' @returns the time, minutes (0 for a run that starts there), or NULL for a
+#'   run that never reaches it or has no arterial oxygen (no oxygen state,
+#'   GasMan's mode)
+#' @keywords internal
+gasHypoxiaStop <- function(sim, threshold = GAS_HYPOXIA_STOP_SATURATION)
+{
+  if (is.null(sim)) return(NULL)
+  arterial <- gasArterialOxygen(sim)
+  if (is.null(arterial) || nrow(arterial) == 0) return(NULL)
+  s <- arterial$SaO2
+  # A reading that cannot be computed is no better than a low one
+  s[!is.finite(s)] <- 0
+  low <- which(s <= threshold)
+  if (length(low) == 0) return(NULL)
+  i <- low[1]
+  t <- arterial$Time
+  if (i == 1 || t[i] == t[i - 1]) return(t[i])
+  t[i - 1] + (t[i] - t[i - 1]) * (s[i - 1] - threshold) / (s[i - 1] - s[i])
+}
+
+#' What the app says when the simulation has stopped for hypoxia
+#' @param time the stop, as the plot shows time (text), or NULL at time 0
+#' @keywords internal
+hypoxiaStopMessage <- function(time = NULL)
+{
+  when <- if (is.null(time)) "from the start" else paste("at", time)
+  paste0(
+    "Simulation stopped ", when, ": ", HYPOXIA_STOP_WORDS,
+    " (arterial oxygen saturation ", GAS_HYPOXIA_STOP_SATURATION, "%). ",
+    "Nothing is simulated past this time. Change the settings before it ",
+    "(more oxygen, more ventilation, a lower altitude or shunt) to continue."
+  )
+}

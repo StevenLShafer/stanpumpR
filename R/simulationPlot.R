@@ -68,7 +68,8 @@ simulationPlot <- function(
   width = 800,
   pixelRatio = 1,
   observations = NULL,
-  nominal = NULL
+  nominal = NULL,
+  stopTime = NULL
   )
 {
   # Notes on what happens below
@@ -1123,6 +1124,13 @@ simulationPlot <- function(
         )
     }
   }
+
+  # Where the simulation stopped for unsustainable hypoxia (hypoxiaStop() in
+  # app_server()): a red dashed line in every panel, the curves ending at it
+  if (!is.null(stopTime) && is.finite(stopTime) && stopTime >= minimum && stopTime < maximum)
+    plotObject <- plotObject +
+      ggplot2::geom_vline(xintercept = stopTime, color = TOXIC_LABEL_COLOUR,
+                          linetype = "dashed", linewidth = 0.8)
 
   # Step A2: add scales to plotObject
 
