@@ -433,7 +433,11 @@ simulationPlot <- function(
     opioids <- plotTable$Drug[!is.na(plotTable$MEAC) & plotTable$MEAC > 0]
     entryOf <- function(drug) purrr::detect(drugs, \(x) identical(x$drug, drug))
     derivedDrugs <- intersect(c(opioids, "propofol"), plotTable$Drug)
-    derivedTimes <- derivedSeriesTimes(lapply(derivedDrugs, entryOf), maximum)
+    # ... to where the simulation ended: the hypoxia stop, if there is one,
+    # past which a derived panel would repeat each drug's last value (Devin's
+    # review of PR 1126)
+    derivedEnd <- if (!is.null(stopTime) && is.finite(stopTime)) min(maximum, stopTime) else maximum
+    derivedTimes <- derivedSeriesTimes(lapply(derivedDrugs, entryOf), derivedEnd)
 
     # Each opioid as a percentage of its MEAC, and their sum
     resultsMEAC <- purrr::map_dfr(opioids, function(drug) {

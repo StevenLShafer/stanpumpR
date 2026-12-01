@@ -429,10 +429,21 @@ gasHypoxiaStop <- function(sim, threshold = GAS_HYPOXIA_STOP_SATURATION)
   s <- arterial$SaO2
   # A reading that cannot be computed is no better than a low one
   s[!is.finite(s)] <- 0
-  low <- which(s <= threshold)
+  t <- arterial$Time
+  # A run that starts there has GAS_HYPOXIA_START_GRACE minutes to rise above
+  # it: the lungs start on room air whatever is set at time 0, so at altitude
+  # a patient given oxygen from the start begins below the threshold and is
+  # above it within the minute (Devin's review of PR 1126).  One that does
+  # not rise in that time stops at 0.
+  from <- 1
+  if (s[1] <= threshold) {
+    up <- which(s > threshold)
+    if (length(up) == 0 || t[up[1]] > GAS_HYPOXIA_START_GRACE) return(0)
+    from <- up[1]
+  }
+  low <- which(s <= threshold & seq_along(s) > from)
   if (length(low) == 0) return(NULL)
   i <- low[1]
-  t <- arterial$Time
   if (i == 1 || t[i] == t[i - 1]) return(t[i])
   t[i - 1] + (t[i] - t[i - 1]) * (s[i - 1] - threshold) / (s[i - 1] - s[i])
 }

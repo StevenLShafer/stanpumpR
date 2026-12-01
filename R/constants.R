@@ -387,6 +387,11 @@ PLOT_FAILURE_PREFIX <- "The simulation could not be drawn. "
 # time that keeps the saturation above it lets the simulation proceed
 # (gasHypoxiaStop() in R/arterialOxygen.R, hypoxiaStop() in app_server()).
 GAS_HYPOXIA_STOP_SATURATION <- 50
+# A run that starts at or below it may take this long, minutes, to rise above
+# it before it is stopped at 0 (Claude's choice, 2026-12-01, a `[decision]`
+# for Shafer): the lungs start on room air, so at altitude a patient on
+# oxygen from time 0 starts hypoxic
+GAS_HYPOXIA_START_GRACE <- 2
 HYPOXIA_STOP_WORDS <- "unsustainable hypoxia"
 
 NOTHING_TO_DRAW_MESSAGE <-

@@ -70,7 +70,16 @@ test_that("H2.1: a closed circuit creates no gas, and conserves every gas exactl
   DT <- carbon3Rows(list(0, "sevoflurane", 2), list(0, "ventilation", 4.6), list(0, "oxygen", 0))
   sim <- simulateGases(DT, weight = 70, age = 40, maximum = 240)
   n2 <- carbon3Amount(sim, "nitrogen")
-  expect_equal(n2, rep(n2[1], length(n2)), tolerance = 1e-10)
+  # Exactly, while there is oxygen.  Once it is gone (a state past the app's
+  # stop for unsustainable hypoxia) the alveolar carbon dioxide goes on
+  # rising, 41 to 49 mmHg over four hours, and since the round-3 audits
+  # (2026-12-01) carbon dioxide takes up room in the alveoli: the gas it
+  # displaces is pushed out, and a circuit with no volume vents it.  No gas
+  # is created, and under 1% of the nitrogen is displaced.
+  breathing <- sim$state$oxygen[, 2] > 0
+  expect_equal(n2[breathing], rep(n2[1], sum(breathing)), tolerance = 1e-10)
+  expect_true(all(diff(n2) <= 1e-12))
+  expect_gt(min(n2), 0.99 * n2[1])
   expect_equal(max(abs(carbon3Amount(sim, "sevoflurane"))), 0)
   expect_equal(min(sim$state$oxygen), 0)            # consumed, and no further
 

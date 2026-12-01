@@ -41,6 +41,14 @@ test_that("the stop is the first time the saturation reaches 50%", {
     list(data.frame(Drug = c("air", "ventilation"), Time = 0, Dose = c(4.5, 4.5))),
     patient, list(maximum = 60, altitude = 7000)))
   expect_equal(gasHypoxiaStop(high), 0)
+  # ... but one that rises above it at once is not stopped: the lungs start
+  # on room air whatever is set, so oxygen from time 0 at 7000 m starts at
+  # 26% and is above 50% within seconds (Devin's review of PR 1126)
+  oxygenHigh <- do.call(simulateGases, c(
+    list(data.frame(Drug = c("oxygen", "ventilation"), Time = 0, Dose = c(4.5, 4.5))),
+    patient, list(maximum = 60, altitude = 7000)))
+  expect_lt(gasArterialOxygen(oxygenHigh)$SaO2[1], GAS_HYPOXIA_STOP_SATURATION)
+  expect_null(gasHypoxiaStop(oxygenHigh))
   # GasMan's mode has no arterial oxygen to stop on ... or never reaches it
   expect_null(gasHypoxiaStop(run(2, volumeConversion = FALSE)))
   expect_match(hypoxiaStopMessage("12 minutes"), "unsustainable hypoxia", fixed = TRUE)
@@ -70,6 +78,18 @@ test_that("everything stops at that time: the gases and the intravenous drugs", 
     expect_lte(max(shown$Time), stop + 1e-9)
     # and the saturation never goes below 50 in what is shown
     expect_gte(min(g$oxygen$arterialOxygen$SaO2), GAS_HYPOXIA_STOP_SATURATION - 1e-6)
+
+    # The derived panels end there too: the MEAC panel repeated the opioid's
+    # last value to the end of the axis (Devin's review of PR 1126)
+    withOpioid <- rbind(hypoxiaTable("0.1"),
+                        data.frame(Drug = "fentanyl", Time = "0", Dose = "100", Units = "mcg"))
+    hypoxiaStart(session, withOpioid)
+    session$setInputs(addedPlots = PLOT_ID_MEAC)
+    stop <- hypoxiaStop()
+    shown <- simulationPlotRetval()$plotResults
+    expect_true(any(grepl("MEAC", shown$Wrap)))
+    expect_lte(max(shown$Time), stop + 1e-9)
+    session$setInputs(addedPlots = character(0))
 
     # Turning the oxygen up lets it proceed
     hypoxiaStart(session, hypoxiaTable("2"))

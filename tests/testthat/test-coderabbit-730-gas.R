@@ -176,7 +176,7 @@ test_that("1: what a closed circuit vents on emergence is only its surplus", {
     if (u < 0) u <- u / (1 - a)
     exhaled <- VA + max(-u, 0)
     # what the absorber takes from the gas rebreathed
-    absorbed <- toLitres * gamma * co2[1] * exhaled * MV / (MV + max(-u, 0))
+    absorbed <- toLitres * gamma * co2[1] * exhaled
     alv <- (sim$state$nitrousOxide[i, 2] + sim$state$nitrousOxide[i + 1, 2]) / 2
     vented <- vented + max(0, -absorbed - u) * alv / 100 * (tl[i + 1] - tl[i])
   }

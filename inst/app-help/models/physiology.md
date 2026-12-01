@@ -497,7 +497,9 @@ that saturation.
 Two consequences. Breathing air at the default ventilation, a run stops
 within about a minute at 5,000 m and at once above about 6,000 m (at 4,000 m
 it settles at 69 per cent and continues), so at those altitudes a run needs
-supplemental oxygen. A person breathing spontaneously there hyperventilates,
+supplemental oxygen. (The lungs start on room air whatever is set at time 0,
+so a run that starts below 50 per cent has two minutes to rise above it,
+which oxygen from the start does within seconds.) A person breathing spontaneously there hyperventilates,
 which helps materially; stanpumpR models a ventilated patient, whose
 ventilation is what was set. And the settings of
 *Where the arithmetic runs out*, above, which read zero, stop at once.

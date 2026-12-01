@@ -264,7 +264,9 @@ test_that("H9.2: the time until threshold is not interpolated across a change of
   # the ventilation as set)
   # (7.746758976729, 8.525307060475 and 10.003053927320 until carbon dioxide
   # became a state, 2026-11-29)
-  expect_equal(raw[at], c(7.735150186208, 8.515410452973, 9.994096519319), tolerance = 1e-10)
+  # (7.735150186208, 8.515410452973 and 9.994096519319 until carbon dioxide
+  # left in all the gas exhaled, the round-3 audits, 2026-12-01)
+  expect_equal(raw[at], c(7.736266640129, 8.516491778502, 9.995165345889), tolerance = 1e-10)
   # (MAC's: 4.9887751535, 5.9116560370 and 7.7032597883 on the graded grid
   # with GasMan's MAC at 40, before Mapleson's was adopted the same day)
   # (5.7624362094, 6.8594149330 and 9.1592082535 at 30.011 and 60.007, before
@@ -276,7 +278,9 @@ test_that("H9.2: the time until threshold is not interpolated across a change of
   # ventilation as set)
   # (3.857665039286, 4.629816267027 and 6.090685444429 until carbon dioxide
   # became a state, 2026-11-29)
-  expect_equal(rawMac[at], c(3.840929703885, 4.617215914135, 6.081800942269), tolerance = 1e-10)
+  # (3.840929703885, 4.617215914135 and 6.081800942269 until 2026-12-01, as
+  # above)
+  expect_equal(rawMac[at], c(3.842386179570, 4.618865719643, 6.082884062744), tolerance = 1e-10)
   expect_equal(gasRecoveryTime(w, "sevoflurane", thr)[at[3]], raw[at[3]])
   expect_equal(macRecoveryTime(w, 40, GAS_MAC_THRESHOLD)[at[3]], rawMac[at[3]])
 })

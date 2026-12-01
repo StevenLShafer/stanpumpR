@@ -1357,8 +1357,11 @@ advanceClosedFormGas <- function(
     u <- if (u0 >= 0 || a >= 1) u0 else u0 / (1 - a)
     exhaled <- s$VA + max(-u, 0)
     VCO2 <- toLitres * gasCO2Excretion(P, body, exhaled)
-    out <- s$MV + max(-u, 0)
-    prop <- buildProp(u, u, if (out > 0) min(VCO2 / out, GAS_MAX_EXHALED_CO2) else 0,
+    # As a fraction of the minute ventilation, which is how the circuit
+    # blend counts what the absorber takes (gasCircuitBlend()): all of the
+    # carbon dioxide exhaled, that in the gas pushed out included, so a
+    # closed circuit vents only its surplus and conserves every other gas
+    prop <- buildProp(u, u, if (s$MV > 0) min(VCO2 / s$MV, GAS_MAX_EXHALED_CO2) else 0,
                       dt = dt)
     attr(prop, "exhaledVA") <- exhaled
     prop

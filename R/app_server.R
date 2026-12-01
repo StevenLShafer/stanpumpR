@@ -1974,8 +1974,10 @@ app_server <- function(input, output, session) {
         antiseizureInteractions = antiseizureInteractions(),
         fits = bayesFitCache,
         # A level after the end of the plot is set aside, so the fit never
-        # simulates further than the plot does, whose limits are kept above
-        maximum = plotMaximum()
+        # simulates further than the plot does, whose limits are kept above;
+        # nor past the hypoxia stop, where nothing is simulated (Devin's
+        # review of PR 1126)
+        maximum = simulationMaximum()
       )
       # The failures too, so that a fit that ran out of time is not tried
       # again until its inputs change (bayesianUpdateDrugs())
