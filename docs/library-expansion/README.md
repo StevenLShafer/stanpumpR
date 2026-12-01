@@ -173,3 +173,12 @@ Its prompt is `weekly-routine-prompt.md`, below the `---` line. A change to what
 - **Efavirenz was passed over**: the raltegravir pull request (#1077) records that the archive holds no complete efavirenz model and requests Csajka 2003 (PMID 12545140).
 - **Statuses brought up to date:** bictegravir (Biktarvy, #1068) and raltegravir (#1077) are `in_progress`.
 - **Pyronaridine and sulfadoxine-pyrimethamine** stay `planned` and were skipped again: neither is US-approved, and each is given only in combination (Pyramax; Fansidar), so whether to include them at all is a decision for Steven under the combination-only rule.
+
+### Weekly run, 2026-12-01
+
+- **nlmixr2lib had not moved** (e27cf73). The cross-check and candidate lists were rerun against master 8e5c9ab, which carried the 2026-11-30 run's unmerged changes (#1080) forward; this run supersedes that pull request and the 2026-11-29 one (#1051).
+- **Three papers arrived**, all filed on 2026-11-30 under `PMID_` names and all already used by drugs built from copies Shafer supplied in session: moxifloxacin's Willmann 2019 (PMID 31310051), levofloxacin's Tao 2026 (PMID 42003577) and cefuroxime's Schouwenburg 2026 (PMID 41182478). The other 46 papers marked missing were searched again by exact `PMID_` and `DOI_` file name, with `PMID_40796001.pdf` as the control (found). 22 picks and 9 report leads are still to download, all 22 picks free in PubMed Central.
+- **No drug was implemented.** The next two drugs in plan order that nobody else is on are both blocked on a decision of Steven's:
+  - **Atazanavir**: its pick, Hong 2011 (PMID 21930880, read on the PDF), does not reproduce its own Table 5 adult exposures by superposition (the steady-state peak about 40% low). The alternative is Kengo 2025 (PMID 40796001), whose supplement is not archived. The question is on Hong's card.
+  - **Kaletra**: its pick, Schipani 2012, already carries an open `[decision]` on its card about its combined clearance equation.
+- **Statuses brought up to date:** primaquine, tenofovir (as tenofovir alafenamide's metabolite), emtricitabine, nevirapine and zidovudine are in the library and `done`; darunavir (#1112), amoxicillin (#1113), furosemide and allopurinol (#1115) are `in_progress`. Pyronaridine and sulfadoxine-pyrimethamine stay `planned`, skipped again on the combination-only question; efavirenz stays waiting for Csajka 2003.
