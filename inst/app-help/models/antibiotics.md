@@ -21,6 +21,8 @@ Each of the twelve antibiotics, [cefazolin](help:drugs/cefazolin), [cefalexin](h
 
 [Moxifloxacin](help:drugs/moxifloxacin) also has the MIC line and no band. Its line is free moxifloxacin at 0.5 mg/L, EUCAST's breakpoint for *Streptococcus pneumoniae*, the respiratory pathogen moxifloxacin is given for, as levofloxacin's is. Moxifloxacin is 30 to 50% bound, so the line sits at 0.83 mg/L of total moxifloxacin. Its target is an exposure, the area under the curve over a day, not a range on the curve, and no MBC source has been read.
 
+[Amoxicillin](help:drugs/amoxicillin) also has the MIC line and no band. Its line is free amoxicillin at 1 mg/L, the top of EUCAST's range for *Streptococcus pneumoniae* treated with oral amoxicillin. Amoxicillin is about 20% bound, so the line sits at 1.25 mg/L of total amoxicillin. Its target is a time above the MIC, not a range on the curve, and no MBC source has been read.
+
 ### The rule for the band
 
 Every antibiotic's band follows one rule:

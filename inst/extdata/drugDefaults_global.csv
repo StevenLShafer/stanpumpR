@@ -356,6 +356,7 @@ levofloxacin,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg qd,mg bid,mg/kg qd,mg/k
 levofloxacinPreston,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg qd,mg bid,mg/kg qd,mg/kg bid",#6D4C41,0,0,0,0,0,IV,
 levofloxacinTao,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg qd,mg bid,mg/kg qd,mg/kg bid",#6D4C41,0,0,0,0,0,IV,
 moxifloxacin,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg qd,mg bid,mg/kg bid,mg PO,mg PO qd,mg PO bid,mg/kg PO,mg/kg PO bid",#4E342E,0,0,0,0,0.83,IV,Antibiotics
+amoxicillin,mcg,,,mg PO tid,"mg PO,mg/kg PO,mg PO qd,mg PO bid,mg PO tid,mg PO qid,mg PO q4h,mg/kg PO bid,mg/kg PO tid",#8D6E63,0,0,0,0,1.25,IV,Antibiotics
 treprostinil,ng,,ng/kg/min,ng/kg/min,"ng/kg/min,ng/min",#80CBC4,0,0,0,0,0,IV,Pulmonary hypertension
 sildenafil,ng,mg,,mg PO,"mg,mg tid,mg PO,mg PO tid",#4FC3F7,0,0,0,0,0,IV,Pulmonary hypertension
 sildenafilFDA,ng,mg,,mg PO,"mg,mg tid,mg PO,mg PO tid",#4FC3F7,0,0,0,0,0,IV,

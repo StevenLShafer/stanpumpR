@@ -26,7 +26,3 @@ The model's weight terms are its own. With **Adjust weight to fat-free mass** ti
 ### The MIC line
 
 The line is free moxifloxacin at 0.5 mg/L, EUCAST's breakpoint for *Streptococcus pneumoniae*. Moxifloxacin is 30 to 50% bound, so the line sits at 0.83 mg/L of total moxifloxacin. The target is an exposure, the area under the curve over a day (30 to 60 mg·h/L in adults given 400 mg, the range the pediatric doses were chosen to reach), so there is no band. See [Antibiotics: the MIC line and the MBC band](help:models/antibiotics).
-
-### Pregnancy
-
-Nothing is applied. One small study found exposure five times lower at caesarean section than in non-pregnant women, a single dose measured around delivery, and one case report found exposure lower in pregnancy than after it. That gives a direction, not a size.
