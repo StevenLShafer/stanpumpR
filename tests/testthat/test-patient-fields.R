@@ -33,7 +33,7 @@ test_that("the known readers are in their lists", {
   expect_setequal(patientFieldReaders("cyp2c9"),
                   c("meloxicam", "phenytoin", "warfarin",
                     "fluindione", "acenocoumarol"))
-  expect_setequal(patientFieldReaders("cyp2b6"), c("methadone", "nevirapine"))
+  expect_setequal(patientFieldReaders("cyp2b6"), c("methadone", "nevirapine", "efavirenz"))
   expect_setequal(patientFieldReaders("albumin"), c("methotrexate", "docetaxel",
                                                    "paclitaxelProteinBound", "tolcapone",
                                                    "emicizumab", "mycophenolate", "micafungin"))
@@ -67,7 +67,7 @@ test_that("the readers sentence is an English list, with a drug's note in parent
   expect_match(patientFieldReadersSentence("creatinine"), "meloxicam (intravenous only)", fixed = TRUE)
   expect_false(grepl("(", patientFieldReadersSentence("cyp2b6"), fixed = TRUE))
   expect_identical(patientFieldReadersSentence("cyp2b6"),
-                   "Read by methadone and nevirapine; no other drug is affected.")
+                   "Read by efavirenz, methadone and nevirapine; no other drug is affected.")
 
   # A field no drug reads says so rather than printing an empty list
   none <- data.frame(Drug = "propofol", stringsAsFactors = FALSE)

@@ -4487,7 +4487,18 @@ registry <- rbind(
       source = "PAXLOVID (nirmatrelvir tablets; ritonavir tablets) prescribing information, NDA 217188, revised 2/2026, 8.1; Labaye S, Djellali F, Peytavin G, Mandelbrot L. J Antimicrob Chemother 2025;80:2807-2813 PMID 40888812; Zabek M et al. Br J Clin Pharmacol 2026 PMID 42995159; Gerhart J et al. Clin Transl Sci 2026;19:e70552 PMID 42012328; Lee WH et al. Npj Viruses 2024;2:4 PMID 40295802",
       source_url = "https://doi.org/10.1093/jac/dkaf302",
       to_obtain = "",
-      notes = "A component of Paxlovid (R/combination-products.R). Nirmatrelvir with ritonavir is cleared mainly by the kidney (label: 55% of the dose unchanged in urine), so the rise in filtration might raise its clearance; but Chan 2023's clearance does not depend on the BSA-normalised creatinine clearance above 70.1 mL/min/1.73 m2, so a pregnant woman with normal renal function would not change in the model, and no factor is applied. Ritonavir's inhibition of CYP3A, which pregnancy induces, adds an unknown. No author of these papers is Gideon Koren (PubMed author lists checked).")
+      notes = "A component of Paxlovid (R/combination-products.R). Nirmatrelvir with ritonavir is cleared mainly by the kidney (label: 55% of the dose unchanged in urine), so the rise in filtration might raise its clearance; but Chan 2023's clearance does not depend on the BSA-normalised creatinine clearance above 70.1 mL/min/1.73 m2, so a pregnant woman with normal renal function would not change in the model, and no factor is applied. Ritonavir's inhibition of CYP3A, which pregnancy induces, adds an unknown. No author of these papers is Gideon Koren (PubMed author lists checked)."),
+  row("efavirenz", "Other", "unquantified",
+      finding = "Third-trimester exposure close to postpartum, with small and inconsistent changes. Cressey 2012 (IMPAACT P1026s, 25 women, abstract read): AUC and Cmax unchanged against postpartum, C24 lower (1.6 against 2.1 mcg/mL). Kreitchmann 2019 (P1026s and PANNA, 42 women, abstract read): third-trimester AUC 60 mcg.h/mL, similar to non-pregnant adults (58). Lartey 2020 (19 Ghanaian women, abstract read): pregnancy/postpartum ratios AUC 0.84, CL/F 1.20. Olagunju 2015 (25 pregnant and 19 postpartum Nigerian women, abstract read): CL/F 42.6% higher in pregnancy, all of it in CYP2B6 516GG women (CL/F 100% higher), none in heterozygotes. PubMed searched 2026-12-01 (efavirenz pharmacokinetics pregnancy; 83 hits, the pregnancy PK studies read). The label (section 8.1) advises avoiding the first trimester (neural tube defects in animal and case reports).",
+      applied = "",
+      cl_factor = NA, v_factor = NA, f_factor = NA, gfr_factor = NA,
+      trimester = "third", comparator = "postpartum",
+      design = "paired pregnant against postpartum (intensive sampling) and a pharmacogenetic comparison", n = 25L, confidence = "moderate",
+      evidence_read = "abstract",
+      source = "Cressey TR et al. J Acquir Immune Defic Syndr 2012;59:245-252 PMID 22083071; Kreitchmann R et al. Antivir Ther 2019;24:95-103 PMID 30530925; Lartey M et al. Clin Ther 2020;42:1818-1825 PMID 32811669; Olagunju A et al. Clin Pharmacol Ther 2015;97:298-306 PMID 25669165",
+      source_url = "https://doi.org/10.1097/QAI.0b013e31823ff052",
+      to_obtain = "Olagunju 2015 (PMID 25669165) in full: the CL/F ratio by CYP2B6 516G>T genotype, which could be applied through the CYP 2B6 field; Cressey 2012 (PMID 22083071) in full for the third-trimester CL/F",
+      notes = "Total plasma efavirenz plotted (Csajka 2003). Nothing applied: the paired studies find AUC changes of 0 to 16% and the larger rise is confined to one genotype.")
 )
 
 # The candidate models renamed when their drug's model became the program's

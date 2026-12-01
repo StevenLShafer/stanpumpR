@@ -467,3 +467,4 @@ clonidine,ng,,,mcg PO bid,"mcg PO,mcg PO bid,mcg PO tid",#4A5A9E,0.2,2,1.1,0,0,I
 molnupiravir,ng,,,mg PO bid,"mg PO,mg PO bid",#4E6E58,0,0,0,0,0,IV,Other
 Paxlovid,ng,,,mg PO bid,"mg PO,mg PO bid,mg PO qd",#8E244D,0,0,0,0,0,IV,Other
 nirmatrelvir,ng,,,,,#B2385B,0,0,0,0,0,IV,
+efavirenz,mcg,,,mg PO qd,"mg PO,mg PO qd",#6D4C41,1,4,2.5,0,0,IV,Other

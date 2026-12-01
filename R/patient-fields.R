@@ -148,7 +148,9 @@ patientFieldTooltip <- function(arg, drugDefaults = getDrugDefaultsGlobal()) {
     ),
     cyp2b6 = paste(
       "CYP2B6 metaboliser phenotype, the five CPIC categories.",
-      "It sets the non-renal clearance of each methadone enantiomer;",
+      "It sets the non-renal clearance of each methadone enantiomer and",
+      "the clearance of nevirapine and efavirenz (intermediate is the",
+      "516G>T heterozygote, poor the homozygote);",
       "the rapid and ultrarapid phenotypes take the normal metaboliser's",
       "values."
     ),
