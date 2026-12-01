@@ -62,6 +62,15 @@
 # applied twice.  With the switch off the published values are fixed, and the
 # source's sex terms are applied (legacyClearance).
 #
+# BODY SIZE ANCHOR (Steven L. Shafer, 2026-11-18; docs/weight-adjustment.md,
+# Anchoring at the source's cohort): fixed published values belong to the
+# source's cohort, not the reference man.  Li 2012 recorded weight and BSA but
+# prints neither: Table 1 (PDF p4, printed 1412, read 2026-11-29) gives 74 men
+# and 88 women aged 35.5 +/- 10.6 years, and no weight, BMI or BSA.  With no
+# typical weight there is no cohort patient to anchor at, so the values stay
+# at the reference man (Shafer, 2026-11-29: "Keep the reference").
+# Norclozapine, fitted jointly, stays with it.
+#
 # HELD AT THE REFERENCE
 # =====================
 # Smoking: the reference is a NONSMOKER; the app has no smoking field.
