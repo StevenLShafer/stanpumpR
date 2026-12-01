@@ -22,7 +22,7 @@ test_that("every drug that can be dosed has a category the menu knows", {
                   # the components of a combination product, given only in it
                   # (R/combination-products.R)
                   "artemether", "dihydroartemisinin", "lumefantrine", "ceftolozane", "ceftazidime", "piperacillin",
-                  "nirmatrelvir",
+                  "nirmatrelvir", "lopinavir",
                   "bictegravir", "trimethoprim", "sulfamethoxazole",
                   "factorII", "factorVII", "factorIX", "factorX",
                   "air", "oxygen", "ventilation")
