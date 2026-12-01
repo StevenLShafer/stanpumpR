@@ -376,6 +376,24 @@ PLOT_FAILURE_PREFIX <- "The simulation could not be drawn. "
 
 # What the plot area says while the dose table holds no drug (every drug in
 # it is drawn, tableDrugs(), R/drug-pipeline.R; Shafer, 2026-11-19)
+# Unsustainable hypoxia (Steven L. Shafer, 2026-12-01: "Let's stop the
+# simulation at SpO2 = 50.  That isn't immediately lethal, but it is very
+# low.  What happens is that it simply stops", "50 is a hard stop on
+# proceeding", "everything stops at that time.  It makes the point that
+# stanpumpR is not intended to simulate death", and of the wording, "Use the
+# words 'unsustainable hypoxia'").  The app simulates nothing, gas or drug,
+# past the first time the engine's arterial oxygen saturation reaches this
+# value, per cent; a change to the dose table or the physiology before that
+# time that keeps the saturation above it lets the simulation proceed
+# (gasHypoxiaStop() in R/arterialOxygen.R, hypoxiaStop() in app_server()).
+GAS_HYPOXIA_STOP_SATURATION <- 50
+# A run that starts at or below it may take this long, minutes, to rise above
+# it before it is stopped at 0 (Claude's choice, 2026-12-01, a `[decision]`
+# for Shafer): the lungs start on room air, so at altitude a patient on
+# oxygen from time 0 starts hypoxic
+GAS_HYPOXIA_START_GRACE <- 2
+HYPOXIA_STOP_WORDS <- "unsustainable hypoxia"
+
 NOTHING_TO_DRAW_MESSAGE <-
   "Add a drug to the dose table to see the simulation."
 
