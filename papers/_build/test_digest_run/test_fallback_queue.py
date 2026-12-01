@@ -14,7 +14,7 @@ import test_digest_queue as tdq   # noqa: E402  (build() only; its main() is gua
 
 TEXT = "Warfarin population pharmacokinetics in 120 patients."
 tdq.PAPERS = [(s, TEXT, False) for s in ("PMID_201", "PMID_202", "PMID_203", "PMID_204", "PMID_205",
-                                         "PMID_206", "PMID_207")]
+                                         "PMID_206", "PMID_207", "PMID_208")]
 LOG = [
     # refused alone by the default model only (an entry from before the retry: no `model` key) -> retried
     {"stem": "PMID_201", "flagged": True, "batch_size": 1},
@@ -34,6 +34,12 @@ LOG = [
     # ...and after ONE such retry -> still queued: one transient failure does not end it
     {"stem": "PMID_207", "flagged": True, "batch_size": 1},
     {"stem": "PMID_207", "flagged": False, "batch_size": 1, "model": "claude-opus-5", "card_written": False},
+    # ...and after two batches that never reached the model (unavailable, logged out) -> still queued
+    {"stem": "PMID_208", "flagged": True, "batch_size": 1},
+    {"stem": "PMID_208", "flagged": False, "batch_size": 1, "model": "claude-opus-5", "card_written": False,
+     "untried": True},
+    {"stem": "PMID_208", "flagged": False, "batch_size": 1, "model": "claude-opus-5", "card_written": False,
+     "untried": True},
 ]
 fails = []
 
@@ -65,6 +71,7 @@ with tempfile.TemporaryDirectory() as tmp:
           "claude-opus-5 wrote no card; digest it by hand)" in kept,
           "PMID_206, two retries with no card and no refusal, is left for a hand digest")
     check("PMID_207" in queued, "PMID_207, one retry with no card, is still queued")
+    check("PMID_208" in queued, "PMID_208, two batches that never reached the model, is still queued")
 
 print("\n%s" % ("ALL PASS" if not fails else "FAILURES:\n  " + "\n  ".join(fails)))
 sys.exit(1 if fails else 0)

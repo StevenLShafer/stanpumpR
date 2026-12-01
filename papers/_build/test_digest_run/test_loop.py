@@ -144,6 +144,8 @@ check("digest_by: Claude Opus 5 (unattended digest_run.py, retried on claude-opu
       "the retry's card is told to name Opus 5 in digest_by; an ordinary batch's is not")
 check(t["T_LOOP_E"]["flagged"] and t["T_LOOP_E"]["model"] == "claude-opus-5" and t["T_LOOP_E"]["batch_size"] == 1,
       "a refusal on the retry is logged as flagged, alone, on claude-opus-5 (so the next run leaves it for a person)")
+check(t["T_LOOP_E"]["untried"] is False and t["T_LOOP_A"]["untried"] is False,
+      "a refusal or a timeout is a try; only an unavailable model or a logged-out CLI is not")
 check(all(t[s]["model"] is None for s in ("T_LOOP_A", "T_LOOP_B", "T_LOOP_C", "T_LOOP_D")),
       "ordinary batches are logged with model None")
 check("## Batch 3: T_LOOP_E (on claude-opus-5)" in lines, "the report names the model a retry ran on")

@@ -411,7 +411,9 @@ try:
                         and e.get("model") == FALLBACK_MODEL}
     fallback_tries = {}
     for e in past:
-        if e.get("model") == FALLBACK_MODEL and e.get("batch_size") == 1 and not e.get("card_written"):
+        # a batch that never reached the model (FALLBACK_MODEL unavailable, the CLI logged out) is not a try
+        if (e.get("model") == FALLBACK_MODEL and e.get("batch_size") == 1 and not e.get("card_written")
+                and not e.get("untried")):
             fallback_tries[e["stem"]] = fallback_tries.get(e["stem"], 0) + 1
     fallback_spent = {s for s, n in fallback_tries.items() if n >= FALLBACK_TRIES} - flagged_fallback
     # refused alone by the default model only, and not yet out of tries: retry on Opus 5
@@ -617,12 +619,16 @@ try:
         mins = (time.time() - t0) / 60
         note_cards()
         flagged = bool(re.search(r"safeguards flagged", out, re.I))
+        # The model never saw the paper: FALLBACK_MODEL is not available, or the CLI is logged out.  Recorded so
+        # that it does not count against FALLBACK_TRIES (CodeRabbit, PR #1141).
+        untried = bool(re.search(r"issue with the selected model|Failed to authenticate|not logged in|"
+                                 r"Please run /login|OAuth session expired", out, re.I))
         for s in batch:
             e = entries.get(s)
             if e is None:          # no card: the batch's exit and output are the record of why
                 e = {"stem": s, "run": stamp, "master": sha, "exit": code, "minutes": round(mins, 1),
                      "card_written": False, "flagged": flagged, "batch_size": len(batch),
-                     "model": FALLBACK_MODEL if fallback else None}
+                     "model": FALLBACK_MODEL if fallback else None, "untried": untried}
                 log.append(e)
                 say("- %s: NO CARD (see output)" % s)
             e.update(exit=code, minutes=round(mins, 1))
