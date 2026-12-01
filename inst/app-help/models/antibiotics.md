@@ -23,6 +23,8 @@ Each of the twelve antibiotics, [cefazolin](help:drugs/cefazolin), [cefalexin](h
 
 [Amoxicillin](help:drugs/amoxicillin) also has the MIC line and no band. Its line is free amoxicillin at 1 mg/L, the top of EUCAST's range for *Streptococcus pneumoniae* treated with oral amoxicillin. Amoxicillin is about 20% bound, so the line sits at 1.25 mg/L of total amoxicillin. Its target is a time above the MIC, not a range on the curve, and no MBC source has been read.
 
+[Ciprofloxacin](help:drugs/ciprofloxacin) also has the MIC line and no band. Its line is free ciprofloxacin at 0.5 mg/L, the top of EUCAST's range for *Pseudomonas aeruginosa* treated at the high dose, the ICU pathogen its source assessed. Ciprofloxacin is 20 to 40% bound, so the line sits at 0.71 mg/L of total ciprofloxacin. Its target is an exposure, not a range on the curve, and no MBC source has been read.
+
 ### The rule for the band
 
 Every antibiotic's band follows one rule:
