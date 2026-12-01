@@ -105,6 +105,28 @@ MODEL_GROUPS <- list(
     ageMin = c(30, 0.7), ageMax = c(79, 21.9),
     weightMin = c(46, NA), weightMax = c(105, NA),
     n = c(35, 39), year = c(2004, 2003)),
+  # Cefuroxime (2026-11-30, the three papers Shafer supplied): CABG
+  # adults (Alqahtani 2018), critically ill adults (Mouton 2025) and
+  # critically ill neonates and children (Schouwenburg 2026), each with its
+  # printed ranges.  Alqahtani, fitted to more patients, is chosen for adults
+  # inside its ranges; Mouton only beyond them (over 80 years or 111.8 kg).
+  cefuroxime = data.frame(
+    model = c("cefuroximeSchouwenburg", "cefuroximeAlqahtani", "cefuroximeMouton"),
+    source = c("Schouwenburg 2026", "Alqahtani 2018", "Mouton 2025"),
+    ageMin = c(0, 18, 29), ageMax = c(16.8, 80, 86),
+    weightMin = c(2.8, 41, 55), weightMax = c(70, 111.8, 120),
+    n = c(45, 78, 20), year = c(2026, 2018, 2025)),
+  # Levofloxacin (2026-11-30, the papers Shafer supplied): children with
+  # severe Mycoplasma pneumonia (Tao 2026, 0.16-16 years, no weight range
+  # printed) and adults with community-acquired infection (Preston 1998, 18
+  # years and over, no upper age or weight range printed).  Roberts 2016 (35
+  # adults) is the adult model's check, not a candidate.
+  levofloxacin = data.frame(
+    model = c("levofloxacinTao", "levofloxacinPreston"),
+    source = c("Tao 2026", "Preston 1998"),
+    ageMin = c(0.16, 18), ageMax = c(16, Inf),
+    weightMin = c(NA, NA), weightMax = c(NA, NA),
+    n = c(191, 272), year = c(2026, 1998)),
   # Basiliximab (2026-11-30, Shafer: one candidate per age group the Simulect
   # label describes, R/basiliximab.R).  The label prints n only for the
   # children (25) and adolescents (14), the children's weights (9-37 kg), and
@@ -445,6 +467,26 @@ paclitaxel <- modelGroup("paclitaxel")
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @export
 temozolomide <- modelGroup("temozolomide")
+
+#' Cefuroxime, intravenous: the model chosen for the patient
+#'
+#' Schouwenburg 2026 (critically ill children 0-16.8 years), Alqahtani 2018
+#' (adults having cardiac surgery, 18-80 years) or Mouton 2025 (critically
+#' ill adults, 29-86 years), chosen by \code{selectModel()}; see
+#' \code{R/modelSelection.R}.
+#' @inheritParams cefuroximeAlqahtani
+#' @returns a list in the shape \code{getDrugPK()} expects
+#' @export
+cefuroxime <- modelGroup("cefuroxime")
+
+#' Levofloxacin, intravenous: the model chosen for the patient
+#'
+#' Tao 2026 (children 0.16-16 years) or Preston 1998 (adults 18 years and
+#' over), chosen by \code{selectModel()}; see \code{R/modelSelection.R}.
+#' @inheritParams levofloxacinPreston
+#' @returns a list in the shape \code{getDrugPK()} expects
+#' @export
+levofloxacin <- modelGroup("levofloxacin")
 
 #' Basiliximab: the model chosen for the patient
 #'

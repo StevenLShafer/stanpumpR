@@ -1058,6 +1058,7 @@ app_ui <- function() {
             bslib::card(
               id = "plotContainer",
               class = "overflow-hidden",
+              uiOutput("hypoxiaNotice"),
               plotOutput(
                 outputId = "PlotSimulation",
                 width = "100%",

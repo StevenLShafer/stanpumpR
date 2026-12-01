@@ -44,6 +44,11 @@ other half is generated from the code at run time (see `R/help-content.R`,
   the block (building the physiology page's blocks took most of a 36-second
   first search), so a word a reader should be able to search for belongs in
   the prose too.
+* The `##` and `###` headings are searched before anything else, and a
+  result found by a heading opens the page at it, so name a section by the
+  words a reader would search for. A heading's link is made from its words,
+  so a heading the code builds earlier on the same page with the same words
+  (a drug page's "Active metabolite") takes the link instead.
 * A page can carry a calculator that runs in the browser, as
   `models/pk-converter` does: its markup is a generated block
   (`R/help-converter.R`) and its script a file in `inst/www/` loaded by

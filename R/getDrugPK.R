@@ -437,7 +437,7 @@ getDrugPK <- function(
   {
     X$PK <- lapply(X$PK, oralReleaseToTissueDepot)
     X$zeroOrderSC <- list(fraction = zeroOrderPO$fraction, duration = zeroOrderPO$duration,
-                          into = zeroOrderPO$into)
+                          into = zeroOrderPO$into, lag = zeroOrderPO$lag)
   }
   zeroOrderSC <- validateZeroOrderSC(X$zeroOrderSC, X$PK, drug)
   # A continuous enteral infusion through the gut's absorption (the levodopa

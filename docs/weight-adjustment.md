@@ -259,7 +259,11 @@ values**, and the reference man, and everyone else, are scaled from there.
   man. At the reference anchor, the cohort printing no sex split,
   no weight, no country or a multinational population without heights: the
   eight Tham insulins (CL/F, the human insulins' dose term kept), exenatide
-  (Cl on top of its indexed eGFR, Cld, Vp and Vmax), empagliflozin (Q/F) and
+  (Cl on top of its indexed eGFR, Cld, Vp and Vmax), empagliflozin (Q/F),
+  esketamine (Perez-Ruixo 2021's 820 subjects from several countries, no
+  height: every volume and flow, the hepatic flow among them, with kel and
+  kmet by the clearance factor over the volume factor so that the
+  extraction ratio does not move; noresketamine with it) and
   dapagliflozin (Vp/F and Q/F; its CL/F, which carries the source's term for
   women, waits on a decision with apixaban's, since anchoring it at the
   reference man would count sex twice for women).
@@ -328,12 +332,13 @@ values**, and the reference man, and everyone else, are scaled from there.
   archive* (papers/pending-work.csv): duloxetine and everolimus (sirolimus,
   tacrolimus, amitriptyline, capecitabine, amikacin, ganciclovir, quinidine
   and vancomycinKidneyTransplant were anchored on 2026-11-20, their papers
-  archived). *The source, archived on 2026-11-20, prints no weight*, so the
-  reference anchor stays until Shafer decides (their pending-work rows stay
-  open): nortriptyline (Vos 2025 prints sex and age only, for 48 of the 85
-  patients modelled), clozapine (Li 2012: weight and BSA recorded, not
-  summarised) and scopolamine (Liem-Moolenaar 2011: 90 men of 18-55 years and
-  BMI 18-28.5, ranges only).
+  archived). *The source, archived on 2026-11-20, prints no central weight*,
+  so the reference anchor stays (Shafer, 2026-11-29: "Keep the reference",
+  over anchoring at the midpoint of a printed range; their pending-work rows
+  are closed): nortriptyline (Vos 2025 prints sex and age only, for 48 of the
+  85 patients modelled), clozapine and norclozapine (Li 2012: weight and BSA
+  recorded, not summarised) and scopolamine (Liem-Moolenaar 2011: 90 men of
+  18-55 years and BMI 18-28.5, ranges only).
   *The source prints no usable demographics*, so the reference anchor stays:
   daunorubicin, doxorubicinLiposomal and doxorubicinLiposomalFree (scaled
   only since 2026-11-24), droperidolIM, risperidone and hydroxyrisperidone,
@@ -512,13 +517,15 @@ study exactly where it scaled on total weight. Simulation links saved before
 the switch existed restore with it off, so their output is unchanged, except
 for a drug whose model has itself changed since the link was saved: the switch
 selects the current model's switch-off behaviour, which is neither the old
-model nor, always, the old scaling. Known cases, all from October 2026:
+model nor, always, the old scaling. Known cases, from October 2026 unless dated:
 hydrocodone, whose source's covariates were added and apply in both switch
 positions; lidocaine, moved from Schnider 1996's interim to its final
 parameter set (#610); neostigmine, moved from Calvey 1979's single patient to
 Heier 2002's population model, whose published values are fixed, so with the
 switch off it no longer scales with weight / 70; ketamine, refitted to Domino
-1984's concentrations (#602); sufentanil, whose volumes and clearances became
+1984's concentrations (#602) and then moved on 2026-11-30 to Ihmsen 2001's
+arterial racemic model, which is also per kilogram, so the switch off still
+scales with weight / 70 but from different values; sufentanil, whose volumes and clearances became
 Gepts 1995's printed values (under 0.5%); adult dexmedetomidine, whose time to
 peak effect became 14.9 min (and whose model became Morse 2020's, which the
 switch does not change, on 2026-11-17); and intranasal hydromorphone, whose

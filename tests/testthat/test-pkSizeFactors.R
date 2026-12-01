@@ -102,8 +102,11 @@ test_that("recalculatePK passes the switch through", {
   off <- recalculatePK(NULL, getDrugDefaultsGlobal(FALSE), DT,
                        age = 50, weight = 120, height = 170, sex = "male",
                        adjustToFFM = FALSE)
-  expect_equal_rounded(on$ketamine$PK$default$v1,  .0583 * 70 * 1.304907)
-  expect_equal_rounded(off$ketamine$PK$default$v1, .0583 * 120)
+  # Ihmsen 2001's Vc, 0.21 L/kg (was Domino's .0583 until 2026-11-30).  This
+  # test is about the SWITCH, not about ketamine, but it pins that drug's V1,
+  # so it has to move whenever the model does.
+  expect_equal_rounded(on$ketamine$PK$default$v1,  0.21 * 70 * 1.304907)
+  expect_equal_rounded(off$ketamine$PK$default$v1, 0.21 * 120)
 })
 
 test_that("a cohort of reference men anchors exactly where the reference does", {

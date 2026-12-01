@@ -28,14 +28,6 @@ No covariate was fitted. With **Adjust to fat-free mass** on, the values belong 
 
 The label gives the onset of the uterine effect (immediate intravenously, 2 to 5 minutes intramuscularly) but no time of peak effect, so no effect-site curve is drawn. No therapeutic concentration range is established, and the 1981 review found no apparent relation between plasma level and clinical effect, so no band is shown.
 
-### Pregnancy
-
-Methylergonovine is **contraindicated during pregnancy** because it contracts the uterus; it is used at delivery and after it. The women studied were not pregnant, and nothing is applied for pregnancy. What is reported:
-
-- **At delivery,** the label gives an intramuscular bioavailability of 78%, without saying what it is compared with or how it was measured. The model uses it for every intramuscular dose.
-- **After delivery,** the label says the peak after the tablet may be delayed to about 3 hours in postpartum women on continuous treatment. Oral doses are not simulated.
-- **Clearance and volume:** no comparison with nonpregnant women was found.
-
 ### Where to be careful
 
 The label contraindicates methylergonovine in hypertension and toxemia as well as pregnancy, warns against routine intravenous use because of sudden hypertensive and cerebrovascular accidents, and says strong and moderate CYP3A4 inhibitors should not be given with it. None of these effects or interactions is simulated. The label also advises against breastfeeding during treatment and for at least 12 hours after the last dose.

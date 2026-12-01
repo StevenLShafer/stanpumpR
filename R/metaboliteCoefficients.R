@@ -574,7 +574,17 @@ METABOLITE_FORMATION_BASIS <- data.frame(
              "levosimendan",
              # Tenofovir alafenamide (2026-11-30, Thoueille 2023): TAF and the
              # tenofovir it forms are one joint fit (supplement Table S3).
-             "tenofovirAlafenamide"),
+             "tenofovirAlafenamide",
+             # Esketamine (2026-11-30, Perez-Ruixo 2021): its hepatic
+             # compartment forms noresketamine, and parent and metabolite are
+             # both built by esketamineParameters() (R/drugs_esketamine.R).
+             "esketamine",
+             # Spironolactone (2026-12-01, Tatipalli 2021): parent and canrenone
+             # are one joint fit (Table 3).
+             "spironolactone",
+             # Oseltamivir (2026-12-01, Kamal 2013): the prodrug and the
+             # carboxylate it forms are one joint fit.
+             "oseltamivir"),
   metabolite = c("morphine", "hydromorphone", "oxymorphone",
                  "enalaprilat", "prednisolone",
                  "desethylamiodarone", "dehydroaripiprazole", "salicylate",
@@ -586,7 +596,7 @@ METABOLITE_FORMATION_BASIS <- data.frame(
                  "nortriptyline", "doxorubicinLiposomalFree", "ACT333679", "M6SUZ",
                  "aprocitentan", "colistin",
                  "MEGX", "norpethidine", "PPX", "dihydroartemisinin", "OR1896",
-                 "tenofovir"),
+                 "tenofovir", "noresketamine", "canrenone", "oseltamivirCarboxylate"),
   basis = c("reads", "reads", "reads",
             "shared", "shared",
             rep("joint", 17), "reads", "joint", "joint", "shared", "shared",
@@ -594,13 +604,17 @@ METABOLITE_FORMATION_BASIS <- data.frame(
             rep("joint", 3),  # MEGX, norpethidine, PPX
             "shared",         # artemether
             "shared",         # levosimendan
-            "joint"),         # tenofovirAlafenamide
+            "joint",          # tenofovirAlafenamide
+            "shared",         # esketamine
+            "joint",          # spironolactone
+            "joint"),         # oseltamivir
   uses = c("libraryReferenceClearance", "hydromorphone",
            "libraryReferenceClearance",
            "enalaprilatSet", "prednisolonePairSystem",
            rep(NA_character_, 17), "nortriptyline", NA_character_, NA_character_,
            "M6SUZ", "aprocitentan", NA_character_,
            rep(NA_character_, 3), "dihydroartemisininSet",
-           "levosimendanOR1896Chain", NA_character_),
+           "levosimendanOR1896Chain", NA_character_,
+           "esketamineParameters", NA_character_, NA_character_),
   stringsAsFactors = FALSE
 )

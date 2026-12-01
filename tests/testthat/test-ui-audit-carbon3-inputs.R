@@ -98,7 +98,10 @@ test_that("M5: the Help search reads one string of at most the box's length", {
     helpSearched$term <- term
     data.frame(id = character(0), title = character(0), sectionTitle = character(0),
                hits = integer(0), snippet = character(0), stringsAsFactors = FALSE)
-  })
+  },
+  # Not the full index's build in the background (R/help-content.R), which
+  # the test session's later::run_now() would run
+  helpSearchIndexBuild = function(...) invisible(FALSE))
   # A vector put a condition of length 2 in the results' if(), which showed
   # R's error in the results
   two <- helpSearchServer(c("ab", "cd"))

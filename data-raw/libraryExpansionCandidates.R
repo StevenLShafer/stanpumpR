@@ -14,7 +14,7 @@
 # paper itself (docs/nlmixr2lib/README.md, AGENTS.md).  A drug nlmixr2lib does
 # not model is listed for a PubMed search.
 #
-# Usage (base R only):  Rscript --vanilla data-raw/libraryExpansionCandidates.R [<repo>]
+# Usage (base R only):  LC_ALL=C Rscript --vanilla data-raw/libraryExpansionCandidates.R [<repo>]
 
 args <- commandArgs(trailingOnly = TRUE)
 repo <- normalizePath(if (length(args) >= 1) args[1] else ".", mustWork = TRUE)

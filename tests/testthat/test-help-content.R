@@ -45,6 +45,19 @@ test_that("every page renders", {
     expect_type(html, "character")
     expect_length(html, 1)
     expect_true(nchar(html) > 50, info = paste("page", id, "is nearly empty"))
+    # Each written heading the quick index holds opens the page at a heading
+    # of the same words: its own, or one the code built earlier on the page
+    # (a drug page's "Active metabolite")
+    toc <- helpHeadingIds(html)$toc
+    headings <- helpPageHeadings(id)
+    at <- match(headings$anchor, toc$id)
+    expect_false(anyNA(at), info = paste(id, "has a heading anchor not on the page:",
+                                         paste(headings$anchor[is.na(at)], collapse = ", ")))
+    if (!anyNA(at) && length(at) > 0) {
+      expect_identical(unname(vapply(toc$text[at], helpSlug, "")),
+                       unname(vapply(headings$text, helpSlug, "")),
+                       info = paste(id, "opens a heading at another section"))
+    }
     ui <- helpPageUI(id)
     expect_s3_class(ui, "shiny.tag")
     # A title may carry an investigator or GasMan link ("Pollak's regimen")
@@ -141,7 +154,7 @@ test_that("search finds pages and ranks title matches first", {
   expect_true(nrow(hits) > 3)
   expect_equal(hits$id[1], "drugs/propofol")
   expect_true("models/interaction" %in% hits$id)
-  expect_true(all(nzchar(hits$snippet[hits$id != "drugs/propofol"]) | hits$hits[hits$id != "drugs/propofol"] >= 100))
+  expect_true(all(nzchar(hits$snippet[hits$id != "drugs/propofol"]) | hits$tier[hits$id != "drugs/propofol"] >= 3))
 
   expect_equal(nrow(helpSearch("Eleveld", index)), nrow(helpSearch("eleveld", index)))
   expect_true("drugs/remifentanil" %in% helpSearch("Kim", index)$id)

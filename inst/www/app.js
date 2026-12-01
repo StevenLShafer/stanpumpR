@@ -96,20 +96,38 @@ function showPhysiologyControls() {
   controls.trigger('shown');
   $(window).trigger('resize');
 }
+// The ventilated patient's controls (#field_ventilation) are shown by the
+// server when the dose table gains a ventilation row.  Their sliders were
+// drawn while hidden, so they are told when the field appears.
+$(document).on('shiny:connected', function() {
+  var field = document.getElementById('field_ventilation');
+  if (!field || !window.MutationObserver) return;
+  var wasShown = $(field).is(':visible');
+  new MutationObserver(function() {
+    var shown = $(field).is(':visible');
+    if (shown && !wasShown) {
+      $(field).trigger('shown');
+      $(window).trigger('resize');
+    }
+    wasShown = shown;
+  }).observe(field, { attributes: true, attributeFilter: ['style', 'class'] });
+});
 $(document).on('click', '.physiology-continue', function(e) {
   e.preventDefault();
   showPhysiologyControls();
 });
 $(document).on('shiny:connected', function() {
   Shiny.addCustomMessageHandler('physiology_show', function(message) {
-    showPhysiologyControls();
+    // reveal is false when only a ventilated patient's control is off normal:
+    // those are not behind the statement, which then stays
+    if (!message || message.reveal !== false) showPhysiologyControls();
     // ... and the sidebar's Physiology section is opened, so that a link or
     // a scenario with physiology away from normal shows it (Steven L. Shafer,
     // 2026-11-28).  The section's own shown event tells the sliders.
     var section = $('#physiology-controls').closest('.accordion-collapse');
     if (section.length && !section.hasClass('show') && window.bootstrap && bootstrap.Collapse) {
       section.one('shown.bs.collapse', function() {
-        $('#physiology-controls').trigger('shown');
+        $('#physiology-controls, #field_ventilation').trigger('shown');
         $(window).trigger('resize');
       });
       bootstrap.Collapse.getOrCreateInstance(section[0]).show();
@@ -196,11 +214,51 @@ $(document).on('shiny:value', function(event) {
 // data-help-page attribute, and every "load this scenario" button has
 // data-help-scenario; one delegated handler each forwards them to Shiny, so
 // the help needs no per-link inputs.
+// A search result found by a heading also carries data-help-anchor, the id
+// that heading has on its page, and the page opens at it: when the page comes
+// (the shiny:value handler below), or at once if it is the page shown.
+// The heading is looked for inside the help page only: a heading's id can be
+// a control's id elsewhere in the app (the Simulator's "sex", the CYP fields),
+// which a lookup of the whole document finds first (Devin on #1075).
+var helpPendingAnchor = null;
+// With `focus`, the heading also takes the focus, as the browser's own jump
+// to a fragment moves where Tab goes next (CodeRabbit on #1075).
+function helpScrollToAnchor(anchor, focus) {
+  var content = document.getElementById('help_content');
+  var target = anchor && content ? content.querySelector('#' + CSS.escape(anchor)) : null;
+  if (target) {
+    target.scrollIntoView({block: 'start'});
+    if (focus) {
+      if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+      target.focus({preventScroll: true});
+    }
+    return true;
+  }
+  return false;
+}
+// A page's table of contents links to its headings the same way, where the
+// browser's own jump went to the control (the Covariates page's "Sex"), and
+// moves the focus there, so the keyboard carries on from the section
+$(document).on('click', '#help_content a[href^="#"]:not([data-help-page])', function(e) {
+  var anchor = $(this).attr('href').slice(1);
+  if (!anchor) return;
+  e.preventDefault();
+  helpScrollToAnchor(anchor, true);
+});
 $(document).on('click', '[data-help-page]', function(e) {
   e.preventDefault();
   // A help link inside a modal (the investigator pop-up) closes it first
   if ($(this).closest('#shiny-modal').length) $('#shiny-modal').modal('hide');
-  Shiny.setInputValue('help_goto', $(this).attr('data-help-page'), {priority: 'event'});
+  var page = $(this).attr('data-help-page');
+  var anchor = $(this).attr('data-help-anchor') || null;
+  var shown = document.querySelector('#help_content [data-help-id]');
+  helpPendingAnchor = null;
+  if (anchor && shown && shown.getAttribute('data-help-id') === page) {
+    helpScrollToAnchor(anchor);
+  } else {
+    helpPendingAnchor = anchor;
+  }
+  Shiny.setInputValue('help_goto', page, {priority: 'event'});
 });
 // An investigator's name (R/help-investigators.R) opens a pop-up about them
 $(document).on('click', '[data-investigator]', function(e) {
@@ -214,9 +272,15 @@ $(document).on('click', '[data-help-scenario]', function(e) {
 // A new help page starts at the top, whatever the scroll position of the last
 $(document).on('shiny:value', function(event) {
   if (event.target.id === 'help_content') {
+    // The page scrolls in bslib's <main>, not the window or .help-main, so a
+    // new page opened where the last was left: at its heading, after a
+    // search result opened one (Devin's QA of #1075)
     window.scrollTo(0, 0);
-    var main = document.querySelector('.help-main');
-    if (main) main.scrollTop = 0;
+    for (var el = event.target; el; el = el.parentElement) el.scrollTop = 0;
+    // The page is drawn after this event, so its headings are there a tick on
+    var anchor = helpPendingAnchor;
+    helpPendingAnchor = null;
+    if (anchor) setTimeout(function() { helpScrollToAnchor(anchor); }, 0);
   }
 });
 

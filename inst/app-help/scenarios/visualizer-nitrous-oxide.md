@@ -4,11 +4,11 @@ Nitrous oxide 4 L/min with oxygen 2 L/min, a fresh gas of two-thirds nitrous oxi
 
 **The boxes are drawn to scale.** Nitrous oxide is barely soluble anywhere: the vessel-rich group holds 2.5 L of the gas, no more than the lungs, muscle 17.8 L and fat 15.7 L, less than muscle. The largest is seven times the smallest, inside the visualizer's limit of ten, so every width is in proportion. Compare [sevoflurane](scenario:visualizer-sevoflurane-washin), whose fat holds 493 L.
 
-**Everything fills fast.** End-tidal reaches 34 per cent in 30 seconds, 48 in a minute and 58 in two, three-quarters of the inspired level within a minute (sevoflurane reaches under three-fifths). The vessel-rich group, the effect site, is within a tenth of end-tidal from 4.3 minutes. Muscle reaches three-quarters of end-tidal and fat two-fifths by the end of the hour, far nearer than any volatile agent's.
+**Everything fills fast.** End-tidal reaches 39 per cent in 30 seconds, 52 in a minute and 60 in two, four-fifths of the inspired level within a minute (sevoflurane reaches under two-thirds). The vessel-rich group, the effect site, is within a tenth of end-tidal from 4.9 minutes. Muscle reaches three-quarters of end-tidal and fat two-fifths by the end of the hour, far nearer than any volatile agent's.
 
-**The amounts are litres.** Nitrous oxide is inspired at two-thirds of an atmosphere, not 2 per cent, so the flows are hundreds of mL a minute: 549 mL/min into the vessel-rich group at one minute. By ten minutes the patient holds 6.3 L of the gas, 1.6 L of it in the lungs and 4.7 L taken up into the tissues; by the hour 16.4 L, 14.8 L of it in the tissues. That bulk uptake from the lungs into the blood is what concentrates the gases left behind in the lungs, the concentration and second gas effects.
+**The amounts are litres.** Nitrous oxide is inspired at two-thirds of an atmosphere, not 2 per cent, so the flows are hundreds of mL a minute: 484 mL/min into the vessel-rich group at one minute. By ten minutes the patient holds 5.5 L of the gas, 1.4 L of it in the lungs and 4.1 L taken up into the tissues; by the hour 14.5 L, 13.0 L of it in the tissues. That bulk uptake from the lungs into the blood is what concentrates the gases left behind in the lungs, the concentration and second gas effects.
 
-**Nitrous oxide alone is not an anesthetic.** At 66 per cent end-tidal, the readout gives 0.64 MAC: its MAC, 104 per cent at this age, is above one atmosphere.
+**Nitrous oxide alone is not an anesthetic.** At 67 per cent end-tidal, the readout gives 0.64 MAC: its MAC, 104 per cent at this age, is above one atmosphere.
 
 ## Try next
 

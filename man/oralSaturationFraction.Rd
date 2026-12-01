@@ -45,7 +45,10 @@ power of the dose on apparent clearance, CL/F x (D / Dref)^-exponent, is
 carried by a linear engine: the steady-state exposure D / CL(D) is the
 same as that of the scaled dose on the reference clearance.  Paroxetine
 (Kim 2015).  The fraction may exceed 1 above Dref; it is an exposure
-scale on apparent parameters, not a physical bioavailability.
+scale on apparent parameters, not a physical bioavailability.  An
+optional \code{doseRange = c(min, max)} holds the dose the power sees within
+the doses the source studied (nirmatrelvir, Chan 2023: 75 to 750 mg),
+so a negative exponent does not grow without bound at a small dose.
 \item \code{form = "reduction"}, \code{list(form, I50, D0, D50, exponent)}: the fraction
 is 1 at and below the anchor dose D0 and falls as a power of the dose
 above it, 1 - I50 x ((D - D0) / (D50 - D0))^exponent, so that it is
@@ -58,6 +61,13 @@ anchored at 2.5 mg, I50 the fall at 50 mg).
 Fmin + (Fmax - Fmin) exp(-ln 2 D / D50), falling from Fmax at a small
 dose towards Fmin, halfway at D50.  Rivaroxaban (Willmann 2018, relative
 to a 10 mg dose, at which it is 0.998).  It may exceed 1: relative, not
+absolute, bioavailability.
+\item \code{form = "step"}, \code{list(form, breaks, fractions)}: the fraction is constant
+within bands of dose size, \code{fractions[1]} below \code{breaks[1]} and one more
+per break, each band including its lower break, except that the last band
+starts ABOVE the last break.  With two breaks that is the "<30 mg",
+"30-120 mg" and ">120 mg" of doravirine's relative bioavailability
+(Vaddady 2020, Supplemental Table 1).  It may exceed 1: relative, not
 absolute, bioavailability.
 }
 

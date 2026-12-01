@@ -145,7 +145,55 @@ antibioticMicTable <- function()
       "MIC: 2 mg/L, the imipenem/relebactam MIC breakpoint at which the source assessed target",
       "attainment ('an IPM/REL MIC breakpoint of less than or equal to 2 ug/ml'; Patel M et al., Clin",
       "Transl Sci 2022;15:396-408, read in full), with the imipenem target 30% fT > MIC. The PRIMAXIN",
-      "and RECARBRIO labels defer to FDA's STIC page.")
+      "and RECARBRIO labels defer to FDA's STIC page."),
+    cefuroxime    = paste(
+      "MIC: EUCAST S. aureus cefuroxime ECOFF 4 mg/L (EUCAST guidance on cephalosporins for S. aureus",
+      "infections, 2025-02-24, p. 11: MSSA susceptibility inferred for cefuroxime iv 1.5 g x 3), the",
+      "surgical-prophylaxis organism, as cefazolin's line is; Alqahtani 2018 simulated 8 mg/L for",
+      "Enterobacterales (Steven L. Shafer's choice of organism is open, R/drugs_cefuroxime.R)."),
+    levofloxacin  = paste(
+      "MIC: 2 mg/L, the EUCAST Streptococcus pneumoniae levofloxacin breakpoint (Clinical Breakpoint",
+      "Tables v16.1, 2026: S <= 0.001, R > 2 mg/L, so every susceptible isolate is 'susceptible,",
+      "increased exposure' up to 2 mg/L, at the high dose of 0.5 g x 2 iv), the respiratory pathogen",
+      "levofloxacin is given for (Steven L. Shafer's choice of organism is open, R/drugs_levofloxacinPreston.R)."),
+    moxifloxacin  = paste(
+      "MIC: 0.5 mg/L, the EUCAST Streptococcus pneumoniae moxifloxacin breakpoint (Clinical Breakpoint",
+      "Tables v16.1, 2026: S <= 0.5, R > 0.5 mg/L, for 0.4 g x 1 oral or iv), the respiratory pathogen",
+      "moxifloxacin is given for, as levofloxacin's line is (Steven L. Shafer's choice of organism is",
+      "open, R/drugs_moxifloxacin.R)."),
+    amoxicillin   = paste(
+      "MIC: 1 mg/L, the EUCAST Streptococcus pneumoniae oral amoxicillin breakpoint (Clinical",
+      "Breakpoint Tables v16.1, 2026: S <= 0.5, R > 1 mg/L, so isolates up to 1 mg/L are 'susceptible,",
+      "increased exposure'), the respiratory pathogen oral amoxicillin is given for; Dalla Rosa 2025",
+      "simulated MICs of 0.125-8 mg/L (Steven L. Shafer's choice of organism is open,",
+      "R/drugs_amoxicillin.R)."),
+    doxycycline   = paste(
+      "MIC: 1 mg/L, the EUCAST doxycycline breakpoint for Streptococcus pneumoniae (Clinical Breakpoint",
+      "Tables v16.1, 2026: S <= 1, R > 1 mg/L, the same for Staphylococcus spp., Haemophilus influenzae",
+      "and Moraxella catarrhalis), the respiratory and skin pathogens oral doxycycline is given for",
+      "(Steven L. Shafer's choice of organism is open, R/drugs_doxycycline.R)."),
+    azithromycin  = paste(
+      "MIC: 0.25 mg/L, the EUCAST azithromycin breakpoint for Streptococcus pneumoniae (Clinical",
+      "Breakpoint Tables v16.1, 2026: S <= 0.25, R > 0.25 mg/L, for 0.5 g x 1 oral or iv), the",
+      "respiratory pathogen azithromycin is given for (Steven L. Shafer's choice of organism is open,",
+      "R/drugs_azithromycin.R)."),
+    ciprofloxacin = paste(
+      "MIC: 0.5 mg/L, the EUCAST Pseudomonas aeruginosa ciprofloxacin breakpoint (Clinical Breakpoint",
+      "Tables v16.1, 2026: S <= 0.001, R > 0.5 mg/L, so every susceptible isolate is 'susceptible,",
+      "increased exposure' up to 0.5 mg/L, at the high dose of 0.4 g x 3 iv), the ICU pathogen the",
+      "source assessed target attainment against (Guo 2022) (Steven L. Shafer's choice of organism is",
+      "open, R/drugs_ciprofloxacin.R)."),
+    polymyxinB    = paste(
+      "MIC: 2 mg/L, the polymyxin breakpoint for Acinetobacter and the Enterobacterales (CLSI 2016,",
+      "S <= 2 and R >= 4 mg/L, as quoted by Tsuji BT et al., Pharmacotherapy 2019;39:10-39; Tang 2023",
+      "quotes S <= 2 and R > 2 mg/L), the carbapenem-resistant pathogens polymyxin B is given for; most",
+      "of Tang's isolates had an MIC of 1 mg/L (Steven L. Shafer's choice of organism is open,",
+      "R/drugs_polymyxinB.R)."),
+    fosfomycin    = paste(
+      "MIC: 8 mg/L, the EUCAST breakpoint for intravenous fosfomycin against Escherichia coli from",
+      "infections originating in the urinary tract (Clinical Breakpoint Tables v16.1, 2026: S <= 8,",
+      "R > 8 mg/L), CONTEPO's indication, complicated urinary tract infection (Steven L. Shafer's",
+      "choice of organism is open, R/drugs_fosfomycin.R).")
   )
   bindingSource <- c(
     cefazolin     = "Free fraction: not needed, the model plots unbound cefazolin (Komatsu T et al., Antimicrob Agents Chemother 2024;68:e00267-24).",
@@ -210,13 +258,49 @@ antibioticMicTable <- function()
       "source's target-attainment simulations assumed 0.85 (Franzese 2022, Methods)."),
     imipenem      = paste(
       "Free fraction: 0.80 (PRIMAXIN label, NDA 050587, 2026, sec. 12.3: 'The binding of imipenem to",
-      "human serum proteins is approximately 20%'; RECARBRIO label, NDA 212819, the same).")
+      "human serum proteins is approximately 20%'; RECARBRIO label, NDA 212819, the same)."),
+    cefuroxime    = paste(
+      "Free fraction: 0.50 (cefuroxime for injection label, Sagent ANDA 064125, revised 3/2025:",
+      "'Cefuroxime is approximately 50% bound to serum protein'); the source assumed 40% binding",
+      "(Alqahtani 2018, Methods)."),
+    levofloxacin  = paste(
+      "Free fraction: 0.69 (levofloxacin injection label, Hospira ANDA 090343, revised 9/2024, sec.",
+      "12.3: 'levofloxacin is approximately 24 to 38% bound to serum proteins ... independent of the",
+      "drug concentration'; 0.69 is the middle of that range)."),
+    moxifloxacin  = paste(
+      "Free fraction: 0.60 (moxifloxacin injection label, Mylan Institutional ANDA 205833, revised",
+      "3/2026, sec. 12.3: 'Moxifloxacin is approximately 30-50% bound to serum proteins, independent of",
+      "drug concentration'; 0.60 is the middle of that range)."),
+    amoxicillin   = paste(
+      "Free fraction: 0.80 (amoxicillin label, Sandoz ANDA 064076, revised 11/2026, sec. 12.3: 'In",
+      "blood serum, amoxicillin is approximately 20% protein-bound'; the source assumed the same)."),
+    doxycycline   = paste(
+      "Free fraction: 0.10 (Pal A et al., Br J Clin Pharmacol 2018;84:2625-2633, abstract: 'Correcting",
+      "for plasma protein binding (~90%)'; the US labels say only that tetracyclines are bound 'in",
+      "varying degree'). At 0.10 the line sits at 10 mg/L of total doxycycline, above the whole curve",
+      "at the usual doses; the binding of the tetracyclines rises with the concentration (Portugal FR",
+      "et al., J Vet Pharmacol Ther 2023;46:112-118), so the line is uncertain (a [decision] for",
+      "Shafer, R/drugs_doxycycline.R)."),
+    azithromycin  = paste(
+      "Free fraction: saturable, falling from 51% bound at 0.02 mcg/mL to 7% at 2 mcg/mL (Zithromax",
+      "label, Pfizer, NDA 050711, revised 7/2026, sec. 12.3); one site through those two points (Kd",
+      "0.134 mg/L, capacity 0.150 mg/L, Claude's fit) gives free 0.25 mg/L at 0.35 mg/L total."),
+    ciprofloxacin = paste(
+      "Free fraction: 0.70 (CIPRO label, Bayer, 2026, sec. 12.3: 'The binding of ciprofloxacin to serum",
+      "proteins is 20% to 40%'; 0.70 is the middle of that range; the injection labels print none)."),
+    polymyxinB    = paste(
+      "Free fraction: 0.42, the median unbound fraction in plasma of 24 critically ill patients",
+      "(Sandri AM et al., Clin Infect Dis 2013;57:524-531, abstract; the label prints none)."),
+    fosfomycin    = paste(
+      "Free fraction: 1 (CONTEPO label, Meitheal, NDA 212271, 2025, sec. 12.3: 'Fosfomycin is not",
+      "bound to plasma proteins').")
   )
 
   x <- data.frame(
     Drug = c("cefazolin", "cefalexin", "ceftriaxone", "clindamycin",
              "gentamicin", "metronidazole", "tobramycin", "amikacin", "linezolid", "meropenem",
-             "piperacillin", "vancomycin", "colistin", "cefepime", "ceftolozane", "teicoplanin", "ceftazidime", "imipenem"),
+             "piperacillin", "vancomycin", "colistin", "cefepime", "ceftolozane", "teicoplanin", "ceftazidime", "imipenem",
+             "cefuroxime", "levofloxacin", "moxifloxacin", "amoxicillin", "doxycycline", "azithromycin", "ciprofloxacin", "polymyxinB", "fosfomycin"),
     Organism = c(
       "Staphylococcus aureus, methicillin-susceptible (MSSA)",
       "Staphylococcus aureus, methicillin-susceptible (MSSA)",
@@ -235,19 +319,28 @@ antibioticMicTable <- function()
       "Pseudomonas aeruginosa",
       "Staphylococcus aureus, including MRSA",
       "Enterobacterales and Pseudomonas aeruginosa",
-      "Enterobacterales and Pseudomonas aeruginosa"
+      "Enterobacterales and Pseudomonas aeruginosa",
+      "Staphylococcus aureus, methicillin-susceptible (MSSA)",
+      "Streptococcus pneumoniae",
+      "Streptococcus pneumoniae",
+      "Streptococcus pneumoniae",
+      "Streptococcus pneumoniae",
+      "Streptococcus pneumoniae",
+      "Pseudomonas aeruginosa",
+      "Acinetobacter baumannii and Enterobacterales, carbapenem-resistant",
+      "Escherichia coli (urinary tract)"
     ),
-    MIC = c(2, 4, 1, 0.5, 2, 4, 2, 4, 2, 2, 8, 1, 2, 8, 4, 2, 8, 2),
+    MIC = c(2, 4, 1, 0.5, 2, 4, 2, 4, 2, 2, 8, 1, 2, 8, 4, 2, 8, 2, 4, 2, 0.5, 1, 1, 0.25, 0.5, 2, 8),
     Plotted = c("unbound", "total", "total", "total", "total", "total", "total", "total", "total", "total", "total", "total",
-                "total", "total", "total", "total", "total", "total"),
-    FreeFraction = c(1, 0.85, 0.065, 0.096, 1, 0.96, 1, 0.82, 0.69, 0.98, 0.70, 0.70, 0.49, 0.80, 0.80, 0.10, 0.90, 0.80),
-    Saturable = c(FALSE, FALSE, TRUE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE),
+                "total", "total", "total", "total", "total", "total", "total", "total", "total", "total", "total", "total", "total", "total", "total"),
+    FreeFraction = c(1, 0.85, 0.065, 0.096, 1, 0.96, 1, 0.82, 0.69, 0.98, 0.70, 0.70, 0.49, 0.80, 0.80, 0.10, 0.90, 0.80, 0.50, 0.69, 0.60, 0.80, 0.10, 0.72, 0.70, 0.42, 1),
+    Saturable = c(FALSE, FALSE, TRUE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, TRUE, FALSE, FALSE, FALSE),
     # The one-site binding fits named in the binding sources, total = free +
     # capacity x free / (Kd + free); FreeFraction is that map's free / total
     # at the MIC, which is what puts the threshold on the curve.
-    BindingKd       = c(NA, NA, 23.7, 0.85, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA),
-    BindingCapacity = c(NA, NA, 354, 12.7, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA),
-    Threshold = c(2, 4.7, 15, 5.2, 2, 4.2, 2, 4.9, 2.9, 2, 11.4, 1.4, 4.1, 10, 5, 20, 8.9, 2.5),
+    BindingKd       = c(NA, NA, 23.7, 0.85, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, 0.134, NA, NA, NA),
+    BindingCapacity = c(NA, NA, 354, 12.7, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, 0.150, NA, NA, NA),
+    Threshold = c(2, 4.7, 15, 5.2, 2, 4.2, 2, 4.9, 2.9, 2, 11.4, 1.4, 4.1, 10, 5, 20, 8.9, 2.5, 8, 2.9, 0.83, 1.25, 10, 0.35, 0.71, 4.8, 8),
     MicSource = unname(micSource),
     BindingSource = unname(bindingSource),
     stringsAsFactors = FALSE

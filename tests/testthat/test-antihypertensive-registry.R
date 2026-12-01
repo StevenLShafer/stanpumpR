@@ -26,7 +26,8 @@ VALIDATION <- c("none", "in_population", "external_population")
 IMPLEMENTED_ANTIHYPERTENSIVES <- c(
   "clevidipine", "fenoldopamPediatric", "carvedilol", "azilsartan",
   "chlorthalidone", "hydrochlorothiazide", "lisinopril", "olmesartan",
-  "valsartan", "benazepril", "enalapril", "fosinopril", "irbesartan")
+  "valsartan", "benazepril", "enalapril", "fosinopril", "irbesartan",
+  "amlodipine", "furosemide", "spironolactone", "clonidine")
 # "observed" is a measured summary statistic -- a Cmax, a median tmax, a
 # urinary recovery -- rather than an estimate of a model parameter.  Added
 # 2026-10-20 for Kaiser 1989, where such numbers CHECK a derived vector
@@ -373,7 +374,7 @@ test_that("a number printed in its own abstract is verified against it", {
          # Table 2's own name: it is the coefficient of a power function of
          # creatinine clearance, 18.3 x (CL_CR/120)^1.38, not a clearance.
          parameter = "renal CL coefficient", value = 18.3),
-    list(id = "furosemide__tablet_and_injection__oral__pooled_adults__concentration_and_urine__popPK",
+    list(id = "furosemide__tablet_and_injection__oral__pooled_adults__concentration__vanwart2014",
          parameter = "F", value = 0.591))
   for (x in abstractVerified) {
     row <- parameters[parameters$model_id == x$id &
@@ -430,7 +431,10 @@ test_that("an uncertainty keeps the type its source names, or says it was not re
                     "standard error of the mean between subjects",
                     "standard error of the mean, %",
                     "relative standard error, %",
-                    "standard deviation between subjects"))
+                    "standard deviation between subjects",
+                    # Van Wart 2014's Table 2 (furosemide) prints only the
+                    # bootstrap's %CV of each estimate
+                    "bootstrap coefficient of variation, %"))
   named <- setdiff(unique(parameters$uncertainty_type), "not_reported")
   expect_true(all(nchar(named) > 10))
   # No label may be a snake_case or camelCase spelling of another
@@ -632,7 +636,7 @@ test_that("the antihypertensives help page names every drug in the category", {
     expect_true(grepl(paste0("(help:drugs/", drug, ")"), page, fixed = TRUE),
                 info = drug)
   words <- c("Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve",
-             "Thirteen", "Fourteen", "Fifteen")
+             "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen")
   expect_true(grepl(paste(words[length(drugs) - 5],
                           "antihypertensives are in the drug library"),
                     page, fixed = TRUE))
@@ -644,7 +648,8 @@ test_that("the antihypertensives help page names every drug in the category", {
   # Indexed by the number itself rather than by an offset, so a count that
   # falls below six (the externally checked records) cannot index backwards.
   Word <- c("One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight",
-            "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen")
+            "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen",
+            "Sixteen", "Seventeen")
   word <- tolower(Word)
   expect_true(grepl(paste(word[length(drugs)], "implemented models"),
                     page, fixed = TRUE))

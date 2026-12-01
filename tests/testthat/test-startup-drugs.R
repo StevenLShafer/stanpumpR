@@ -13,13 +13,19 @@ test_that("every drug that can be dosed has a category the menu knows", {
                   "enalaprilat", "doxorubicinol", "doxorubicinolPediatric", "doxorubicinolPerezBlanco",
                   "irinotecanSN38", "cisplatinBound", "gemcitabineDFDU", "capecitabine5FU",
                   "norclozapine", "doxorubicinLiposomalFree", "ACT333679", "M6SUZ",
-                  "aprocitentan", "colistin", "MEGX", "norpethidine", "PPX", "OR1896", "tenofovir",
+                  "aprocitentan", "colistin", "MEGX", "norpethidine", "PPX", "OR1896", "tenofovir", "canrenone",
+                  # oseltamivir's active metabolite (R/drugs_oseltamivir.R)
+                  "oseltamivirCarboxylate",
+                  # esketamine's metabolite, formed in its hepatic compartment
+                  # (R/drugs_noresketamine.R)
+                  "noresketamine",
                   # the factor VIII a VWF concentrate protects (R/vwfFactorVIII.R)
                   "factorVIIIvwf",
                   # the components of a combination product, given only in it
                   # (R/combination-products.R)
                   "artemether", "dihydroartemisinin", "lumefantrine", "ceftolozane", "ceftazidime", "piperacillin",
-                  "bictegravir",
+                  "nirmatrelvir", "lopinavir",
+                  "bictegravir", "trimethoprim", "sulfamethoxazole",
                   "factorII", "factorVII", "factorIX", "factorX",
                   "air", "oxygen", "ventilation")
   # and the candidate models of a drug whose model the program chooses
@@ -57,7 +63,7 @@ test_that("the menu lists the categories in order, each sorted by name", {
   expect_identical(choices[["Antidepressants"]],
                    c("amitriptyline", "bupropion", "citalopram", "duloxetine", "escitalopram",
                      "fluoxetine", "mirtazapine", "nortriptyline", "paroxetine",
-                     "sertraline", "venlafaxine"))
+                     "sertraline", "trazodone", "venlafaxine"))
   expect_true(all(STARTUP_DRUGS_DEFAULT %in% unlist(choices)))
   expect_false(any(c("desmetramadol", "desethylamiodarone", "hydroxybupropion", "norfluoxetine", "desvenlafaxine",
                      "air", "oxygen", "ventilation") %in% unlist(choices)))
