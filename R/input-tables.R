@@ -72,6 +72,9 @@ ensureGasVentilation <- function(DT, weight = 70) {
 
   default <- as.character(defaultGasVentilation(weight))
   vent <- which(drug == "ventilation")
+  # a row in the fresh gas compensation unit (GAS_VENTILATION_FGC_UNITS)
+  # takes that unit's default and floor
+  fgc <- function(rows) as.character(DT$Units[rows]) %in% GAS_VENTILATION_FGC_UNITS
   dose <- suppressWarnings(as.numeric(as.character(DT$Dose[vent])))
   bad  <- vent[is.na(dose) | dose <= 0]
   # The ventilator may not START below the least ventilation that oxygenates
@@ -81,12 +84,14 @@ ensureGasVentilation <- function(DT, weight = 70) {
   # that setting, but not slower").  Only the earliest row: a later one may
   # go lower, and the simulation stops if the patient cannot sustain it.
   floor <- minimumGasVentilation(weight)
+  floorFGC <- minimumGasVentilation(weight, compensated = TRUE)
   # ... the earliest the simulation will keep (a row with no time or units is
   # dropped by cleanDoseTable(); CodeRabbit on PR 1142), and of two at one
   # time the last, which is the one the engine reads (Devin and CodeRabbit)
   filled <- function(x) !is.na(x) & as.character(x) != ""
   kept <- vent[filled(DT$Time[vent]) & filled(DT$Units[vent])]
   first <- gasEarliestRow(as.character(DT$Time), if (length(kept) > 0) kept else vent)
+  if (length(first) == 1 && fgc(first)) floor <- floorFGC
   slow <- if (length(first) == 1 && !first %in% bad &&
               dose[match(first, vent)] < floor) first else integer(0)
   if (length(vent) > 0 && length(bad) == 0 && length(slow) == 0) return(DT)
@@ -102,7 +107,8 @@ ensureGasVentilation <- function(DT, weight = 70) {
     DT <- rbind(DT[seq_len(last), , drop = FALSE], new, DT[-seq_len(last), , drop = FALSE])
     rownames(DT) <- NULL
   } else {
-    DT$Dose[bad] <- default
+    DT$Dose[bad] <- ifelse(fgc(bad), as.character(defaultGasVentilation(weight, compensated = TRUE)),
+                           default)
     DT$Dose[slow] <- as.character(floor)
     # A row with no time or units would be dropped by cleanDoseTable(), leaving
     # the patient apneic after all.
@@ -205,7 +211,8 @@ gasFlowRound <- function(x) ifelse(abs(x) >= 1, round(x, 1), signif(x, 2))
 roundGasFlows <- function(DT) {
   if (!is.data.frame(DT) || !all(c("Drug", "Dose", "Units") %in% names(DT))) return(DT)
 
-  flow <- which(isGasDrug(as.character(DT$Drug)) & as.character(DT$Units) == "L/min")
+  flow <- which(isGasDrug(as.character(DT$Drug)) &
+                  as.character(DT$Units) %in% c("L/min", GAS_VENTILATION_FGC_UNITS))
   dose <- suppressWarnings(as.numeric(as.character(DT$Dose[flow])))
   change <- !is.na(dose) & abs(gasFlowRound(dose) - dose) > 1e-9 * pmax(abs(dose), 1e-6)
   if (!any(change)) return(DT)

@@ -20,7 +20,7 @@ test_that("the gas entries are registered in the drug defaults table", {
 
   # Units offered in the dose table
   expect_equal(unlist(d$Units[d$Drug == "oxygen"]), "L/min")
-  expect_equal(unlist(d$Units[d$Drug == "ventilation"]), "L/min")
+  expect_equal(unlist(d$Units[d$Drug == "ventilation"]), c("L/min", GAS_VENTILATION_FGC_UNITS))
   expect_equal(unlist(d$Units[d$Drug == "sevoflurane"]), "%")
 })
 

@@ -521,8 +521,8 @@ A ventilator's bellows deliver the breath that was set, and the fresh gas keeps
 flowing into the circuit while they do. During inspiration the valve to the
 scavenger is held shut, so the fresh gas entering then has nowhere to go but
 the patient (Cicman 1993, for the ventilators of that design; a ventilator
-with fresh gas decoupling or compliance compensation does not do this, and
-stanpumpR does not model one). The ventilation delivered is therefore the
+with fresh gas compensation or decoupling does not do this: see the end of
+this section). The ventilation delivered is therefore the
 ventilation set plus the inspiratory share of the fresh gas (Steven Shafer,
 27 November 2026: "Fresh gas adds to delivered ventilation"):
 
@@ -570,6 +570,20 @@ and 9.1 at 1:4.
 
 GasMan takes the ventilation as set (see [Differences from
 GasMan](help:models/gas-differences)).
+
+**A ventilator with fresh gas compensation.** Many current ventilators deliver
+the ventilation that was set whatever the fresh gas flow. For one of those,
+choose the ventilation row's second unit, `L/min (FGC)`: the ventilation
+delivered is then the ventilation set, and the fresh gas adds nothing to it.
+Because it is the row's unit, compensation can be turned on or off at any
+time in a case with another ventilation row. The default for a row in that
+unit is higher, 6.2 L/min at 70 kg where the plain unit's is 4.5, because it
+is the same ventilation delivered and so the same arterial carbon dioxide of
+40 mmHg; changing the unit of a row already entered keeps its number, and the
+carbon dioxide then follows the new delivered ventilation. The time until
+threshold washes out at the ventilation set. (Steven Shafer, 1 December 2026:
+"The user selects FGC when there is fresh gas compensation, so we don't need
+to add more click boxes to the UI.")
 
 ## Metabolism and the respiratory quotient
 
