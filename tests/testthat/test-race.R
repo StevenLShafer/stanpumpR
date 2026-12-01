@@ -179,7 +179,7 @@ test_that("each field is shown, and its tip names its readers, only while a read
                      "cenobamate", "dabigatran", "edoxaban", "emicizumab",
                      "empagliflozin", "ertugliflozin", "esketamine", "isavuconazole",
                      "istradefylline", "liraglutideOvergaard", "macitentan",
-                     "noresketamine", "olanzapine", "opicapone",
+                     "noresketamine", "olanzapine", "opicapone", "pantoprazole",
                      "rocuronium", "safinamide", "semaglutide", "semaglutideOral",
                      "sugammadex", "tenofovir", "tenofovirAlafenamide"))
   expect_true("race" %in% RELEVANT_FIELDS)
@@ -213,7 +213,8 @@ test_that("each field is shown, and its tip names its readers, only while a read
                paste0("Read by apixaban, apixabanVTE, aprocitentan, ",
                       "ceftazidime (given as Avycaz), cenobamate, dabigatran, edoxaban, emicizumab, ",
                       "empagliflozin, ertugliflozin, esketamine, isavuconazole, istradefylline, ",
-                      "liraglutideOvergaard, macitentan, noresketamine, olanzapine, opicapone, rocuronium, ",
+                      "liraglutideOvergaard, macitentan, noresketamine, olanzapine, opicapone, ",
+                      "pantoprazole, rocuronium, ",
                       "safinamide, semaglutide, semaglutideOral, sugammadex, tenofovir and ",
                       "tenofovirAlafenamide (also given as Biktarvy); ",
                       "no other drug is affected."),
@@ -225,7 +226,7 @@ test_that("each field is shown, and its tip names its readers, only while a read
                fixed = TRUE)
   table <- helpFieldReadersTableMarkdown()
   expect_match(table,
-               paste0("| Race | 25 | [apixaban](help:drugs/apixaban), ",
+               paste0("| Race | 26 | [apixaban](help:drugs/apixaban), ",
                       "[apixabanVTE](help:drugs/apixabanVTE), ",
                       "[aprocitentan](help:drugs/aprocitentan), ",
                       "[ceftazidime](help:drugs/ceftazidime), [cenobamate](help:drugs/cenobamate), ",
@@ -239,7 +240,8 @@ test_that("each field is shown, and its tip names its readers, only while a read
                       "[liraglutideOvergaard](help:drugs/liraglutideOvergaard), ",
                       "[macitentan](help:drugs/macitentan), ",
                       "[noresketamine](help:drugs/noresketamine), [olanzapine](help:drugs/olanzapine), ",
-                      "[opicapone](help:drugs/opicapone), [rocuronium](help:drugs/rocuronium), ",
+                      "[opicapone](help:drugs/opicapone), [pantoprazole](help:drugs/pantoprazole), ",
+                      "[rocuronium](help:drugs/rocuronium), ",
                       "[safinamide](help:drugs/safinamide), ",
                       "[semaglutide](help:drugs/semaglutide), ",
                       "[semaglutideOral](help:drugs/semaglutideOral), ",

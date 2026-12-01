@@ -165,8 +165,10 @@ test_that("only the expected oral drugs carry an absorption lag", {
                     "thioguanine",
                     # tamsulosin's 0.957 h lag (Tsuda 2010); plasma only
                     "tamsulosin",
-                    # amlodipine's 0.87 h lag (Courlet 2021); plasma only
-                    "amlodipine"))
+                    # amlodipine's 0.315 h lag (Song 2013); plasma only
+                    "amlodipine",
+                    # pantoprazole's 0.444 h tablet lag (Knebel 2011); plasma only
+                    "pantoprazole"))
 })
 
 
