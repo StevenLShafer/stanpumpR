@@ -289,7 +289,10 @@ Object.assign(Player, {
             // at, which the picture draws, and the setting is that over the
             // pressure ratio, so flow x the setting shown is the delivery
             // shown (Devin's review of PR 1154: 4.24 beside a 6% dial).
-            setting: r.fresh[j] * (r.machineScale > 0 ? r.machineScale : 1),
+            // (the run's own `setting` where it sends one; a run made before
+            // that has it from the amount scale)
+            setting: Array.isArray(r.setting) && Number.isFinite(r.setting[j]) && r.setting[j] >= 0
+                ? r.setting[j] : r.fresh[j] * (r.machineScale > 0 ? r.machineScale : 1),
             flow: {
                 // Into the circuit with the fresh gas, mL/min of vapour.
                 fresh: freshNow,

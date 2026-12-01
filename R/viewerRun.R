@@ -827,7 +827,13 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
     cardiacOutput = if (is.null(steps)) (if (is.null(gr$Qco)) body$Q_cardiac else gr$Qco)
                     else if (!is.null(gr$cardiacOutput)) gr$cardiacOutput
                     else vapply(times, function(t) bodyAt(t)$Q_cardiac, 0),
-    fresh = fresh[i], freshFlow = flow[i], ventilation = mv[i], alveolarVentilation = va[i],
+    fresh = fresh[i],
+    # the setting as entered, for the labels: a gas metered by volume enters
+    # at the pressure ratio times it, whatever scale the amounts are on
+    # (CodeRabbit on PR 1154: with the altitude stepping inside the run the
+    # labels read the partial pressure again)
+    setting = (if (byVolume) fresh / ratios else fresh)[i],
+    freshFlow = flow[i], ventilation = mv[i], alveolarVentilation = va[i],
     delivered = delivered,
     # (a litre at the machine at altitude holds fewer molecules)
     greenhouse = local({

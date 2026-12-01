@@ -642,5 +642,9 @@ test_that("a descent after the end of the run leaves the litres at the machine",
   expect_equal(utils::tail(later$delivered, 1), 1200, tolerance = 1e-9)
   # a descent within the run keeps the sea-level equivalent, one scale
   # serving the whole run
-  expect_equal(run(5)$machineScale, 1)
+  inside <- run(5)
+  expect_equal(inside$machineScale, 1)
+  # the labels' setting is the dial throughout, whatever the amounts' scale
+  expect_equal(range(inside$setting), c(6, 6))
+  expect_equal(range(later$setting), c(6, 6))
 })
