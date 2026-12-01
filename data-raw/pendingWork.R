@@ -159,7 +159,7 @@ pendingWorkRowLabel <- function(rows, i) {
 #' a ref is confirmed with cat-file -t, neither of which needs one.
 pendingWorkGit <- function(...) {
   out <- suppressWarnings(system2("git", c(...), stdout = TRUE, stderr = FALSE))
-  st <- attr(out, "status")
+  st <- attr(out, "status", exact = TRUE)
   if (!is.null(st) && !identical(as.integer(st), 0L)) return(character(0))
   out <- trimws(out)
   out[nzchar(out)]
@@ -219,10 +219,30 @@ pendingWorkMergeBase <- function(parents) {
 #' parent is the commit before it: a deletion two commits back is then invisible
 #' (Devin, finding 4).  github.event.before is that branch's previous tip, and is
 #' all zeroes for a branch's first push.
+#' The two marks are `unresolvedPushBase` here and `unresolvedBaseRef` in
+#' pendingWorkBaseSide(), and every read of either passes `exact = TRUE`.
+#' attr() MATCHES PARTIALLY by default, so while the base branch's mark was
+#' called `unresolved`, reading it returned this one's value: with only the push
+#' base unresolvable the groups carried "the base branch <sha>" as well, which
+#' says the wrong thing, and the test for the push base went on passing when the
+#' line recording it was deleted, because the other recording still fired.
+#' Found by mutation, 2026-12-01; the same trap as `PK$physiologyEvents`.
+#'
+#' A value this clone does not hold is marked rather than quietly dropped: the
+#' comparison with the previous tip is then not made, and a force push is how it
+#' happens (the removed tip is unreachable, so no fetch brings it back).  Empty
+#' and all zeroes are not marked -- they mean there is no previous tip to compare
+#' with, which is different from being unable to reach one.  The mark is its own,
+#' not the base branch's, because pendingWorkBaseSide() returns this value and
+#' one marker for both would say the wrong thing (CodeRabbit on #1140).
 pendingWorkPushBase <- function() {
   before <- trimws(Sys.getenv("PENDING_WORK_BASE", ""))
   if (!nzchar(before) || grepl("^0+$", before)) return("")
-  if (!pendingWorkIsCommit(before)) return("")
+  if (!pendingWorkIsCommit(before)) {
+    out <- ""
+    attr(out, "unresolvedPushBase") <- before
+    return(out)
+  }
   before
 }
 
@@ -242,15 +262,11 @@ pendingWorkBaseSide <- function() {
     # MORE merges (the base branch's own as well), so on its own it hides
     # nothing -- but it can put more of them in range than
     # PENDING_WORK_MAX_MERGES allows, and the merges then trimmed are the OLDEST,
-    # which is where the branch's own merge sits.  So the caller records it and
-    # strict fails: we cannot tell which side of history is ours (CodeRabbit on
-    # #1140).
-    message("GITHUB_BASE_REF names ", ref, ", which no ref here resolves to ",
-            "(the clone may not carry the base branch); the bound falls back to ",
-            "the merge base of HEAD's parents, so which merges are this ",
-            "change's own cannot be told apart.")
+    # which is where the branch's own merge sits.  So this is marked, and
+    # pendingWorkMergeGroups() records it and says it: we cannot tell which side
+    # of history is ours (CodeRabbit on #1140).
     out <- pendingWorkPushBase()
-    attr(out, "unresolved") <- ref
+    attr(out, "unresolvedBaseRef") <- ref
     return(out)
   }
   pendingWorkPushBase()
@@ -305,10 +321,27 @@ pendingWorkMergeGroups <- function(from = pendingWorkPushBase(),
     parents = as.list(parents), extra = as.list(from[nzchar(from)]),
     parentCount = length(parents), base = base$base, ambiguous = base$ambiguous))
 
+  # The marks pendingWorkBaseSide() and pendingWorkPushBase() leave, said here
+  # rather than where they are set, because both are evaluated twice over (the
+  # one calls the other) and a message in them would be printed twice.
   problems <- character(0)
-  if (!is.null(attr(baseSide, "unresolved")))
-    problems <- c(problems, paste0("the base branch ",
-                                   attr(baseSide, "unresolved")))
+  unresolvedBase <- attr(baseSide, "unresolvedBaseRef", exact = TRUE)
+  if (!is.null(unresolvedBase)) {
+    message("GITHUB_BASE_REF names ", unresolvedBase, ", which no ref here ",
+            "resolves to (the clone may not carry the base branch); the bound ",
+            "falls back to the merge base of HEAD's parents, so which merges ",
+            "are this change's own cannot be told apart.")
+    problems <- c(problems, paste0("the base branch ", unresolvedBase))
+  }
+  unresolvedPush <- unique(c(attr(from, "unresolvedPushBase", exact = TRUE),
+                             attr(baseSide, "unresolvedPushBase", exact = TRUE)))
+  if (length(unresolvedPush)) {
+    message("PENDING_WORK_BASE names ", unresolvedPush[1], ", which this clone ",
+            "does not hold (a force push removes the commit it names); the ",
+            "comparison with the tip the push moved the branch from cannot be ",
+            "made.")
+    problems <- c(problems, paste0("the previous tip ", unresolvedPush[1]))
+  }
   attr(groups, "problems") <- problems
 
   bound <- if (nzchar(baseSide)) as.character(baseSide) else base$base
@@ -387,7 +420,8 @@ pendingWorkGroupDemand <- function(parents, base, extra = list(),
 #' `strict = TRUE` (what CI passes) fails when a comparison could not be MADE,
 #' instead of passing: nothing to compare with, a parent or a merge base that
 #' cannot be read, a base branch GITHUB_BASE_REF names that nothing here
-#' resolves, or merges past PENDING_WORK_MAX_MERGES.  A shallow clone holds a commit's parent SHAs but not the
+#' resolves, a previous tip PENDING_WORK_BASE names that this clone does not
+#' hold, or merges past PENDING_WORK_MAX_MERGES.  A shallow clone holds a commit's parent SHAs but not the
 #' parent objects, so the comparison would quietly find nothing to do -- and a
 #' check that passes silently when it could not run is worse than no check
 #' (AGENTS.md, on the preflight search).  The merge base used to be able to go
@@ -419,7 +453,7 @@ checkPendingWorkKeys <- function(refs = character(0),
   # branch GITHUB_BASE_REF names and nothing resolves, and merges past
   # PENDING_WORK_MAX_MERGES.  Both leave merges of this change's own unexamined,
   # so strict fails on them as it does on a ref it cannot read.
-  problems <- as.character(attr(groups, "problems"))
+  problems <- as.character(attr(groups, "problems", exact = TRUE))
   lost <- character(0)
   compared <- 0L
   versions <- 0L

@@ -634,9 +634,18 @@ test_that("the workflow's environment variables are read as the workflow sets th
                                       e$pendingWorkPushBase()), "")
   expect_identical(pendingWorkWithEnv(c(PENDING_WORK_BASE = ""),
                                       e$pendingWorkPushBase()), "")
-  # a sha this repository does not hold is not taken on trust either
-  expect_identical(pendingWorkWithEnv(c(PENDING_WORK_BASE = strrep("b", 40)),
-                                      e$pendingWorkPushBase()), "")
+  # a sha this repository does not hold is not taken on trust -- and is marked,
+  # because the comparison with the previous tip then cannot be made at all
+  unheld <- pendingWorkWithEnv(c(PENDING_WORK_BASE = strrep("b", 40)),
+                               e$pendingWorkPushBase())
+  expect_identical(as.character(unheld), "")
+  expect_identical(attr(unheld, "unresolvedPushBase", exact = TRUE),
+                   strrep("b", 40))
+  # empty and all zeroes mean there is no previous tip, which is not the same
+  # thing as being unable to reach one, so neither is marked
+  expect_null(attr(pendingWorkWithEnv(c(PENDING_WORK_BASE = strrep("0", 40)),
+                                      e$pendingWorkPushBase()),
+                   "unresolvedPushBase", exact = TRUE))
   # a real commit is
   head <- system2("git", c("rev-parse", "HEAD"), stdout = TRUE)[1]
   expect_identical(pendingWorkWithEnv(c(PENDING_WORK_BASE = head),
@@ -648,11 +657,57 @@ test_that("the workflow's environment variables are read as the workflow sets th
                                PENDING_WORK_BASE = head),
                              suppressMessages(e$pendingWorkBaseSide()))
   expect_identical(as.character(side), head)
-  expect_identical(attr(side, "unresolved"), "no-such-branch-here")
-  # and a base branch that does resolve carries no such mark
-  expect_null(attr(pendingWorkWithEnv(c(GITHUB_BASE_REF = "master",
-                                        PENDING_WORK_BASE = ""),
-                                      e$pendingWorkBaseSide()), "unresolved"))
+  expect_identical(attr(side, "unresolvedBaseRef", exact = TRUE),
+                   "no-such-branch-here")
+})
+
+test_that("a base branch that does resolve carries no mark", {
+  # Inside a repository of its own with a branch of a known name.  Asserting
+  # this against the surrounding checkout would have reddened the required job:
+  # check-standard.yaml takes the default checkout depth, which on a pull
+  # request fetches only the merge ref, so neither master nor origin/master is
+  # there and the success case would have read as the failure case (CodeRabbit
+  # on #1140, reproduced 2026-12-01 in a repository with no master).
+  if (!nzchar(Sys.which("git"))) testthat::skip("git not available")
+  e <- pendingWorkEnv()
+  dir <- file.path(tempfile("pendingWorkBaseName"), "repo")
+  pendingWorkNoCiEnv(pendingWorkCorrectionRepo(dir))   # has a master-line branch
+  side <- pendingWorkWithEnv(
+    c(GITHUB_BASE_REF = "master-line", PENDING_WORK_BASE = ""),
+    pendingWorkInDir(dir, suppressMessages(e$pendingWorkBaseSide())))
+  expect_identical(as.character(side), "master-line")
+  expect_null(attr(side, "unresolvedBaseRef", exact = TRUE))
+})
+
+test_that("a previous tip this clone does not hold fails under strict", {
+  # What a force push leaves behind: github.event.before names a commit that is
+  # unreachable, so no fetch brings it back and the comparison with the previous
+  # tip cannot be made.  Nothing is lost -- it is the comparison that is short.
+  if (!nzchar(Sys.which("git"))) testthat::skip("git not available")
+  e <- pendingWorkEnv()
+  dir <- file.path(tempfile("pendingWorkGoneTip"), "repo")
+  pendingWorkNoCiEnv(pendingWorkCorrectionRepo(dir))
+  run <- function(strict)
+    pendingWorkWithEnv(
+      c(GITHUB_BASE_REF = "", PENDING_WORK_BASE = strrep("b", 40)),
+      pendingWorkInDir(dir, suppressMessages(
+        e$checkPendingWorkKeys(groups = e$pendingWorkMergeGroups(),
+                               strict = strict))))
+  expect_false(run(TRUE))
+  expect_true(run(FALSE))
+  # and the groups say which commit it was
+  groups <- pendingWorkWithEnv(
+    c(GITHUB_BASE_REF = "", PENDING_WORK_BASE = strrep("b", 40)),
+    pendingWorkInDir(dir, suppressMessages(e$pendingWorkMergeGroups())))
+  said <- attr(groups, "problems", exact = TRUE)
+  expect_true(any(grepl(paste0("the previous tip ", strrep("b", 40)), said,
+                        fixed = TRUE)))
+  # and ONLY that one.  attr() matches partially, so while the base branch's
+  # mark was called "unresolved" it also matched unresolvedPushBase: the groups
+  # then claimed the base branch was unresolvable as well, which is untrue
+  # here (GITHUB_BASE_REF is empty), and the deletion of the line above went
+  # unnoticed because the base-branch recording fired in its place.
+  expect_false(any(grepl("the base branch", said, fixed = TRUE)))
 })
 
 test_that("a base branch nothing resolves to fails under strict", {
