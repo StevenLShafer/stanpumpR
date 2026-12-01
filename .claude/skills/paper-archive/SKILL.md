@@ -289,7 +289,10 @@ These are pharmacokinetics papers, and the flags on them have so far all been fa
   this session, is halted on paper work. Don't redo the work in the halted session; the safeguards
   cover that conversation too.
   - Run `claude -p --model claude-opus-5` as `digest_run.py` does. Take `CLAUDE_CODE_OAUTH_TOKEN` from
-    `HKCU\Environment` and never print it.
+    `HKCU\Environment` and never print it, and remove `CLAUDECODE` from the child's environment
+    (`os.environ.pop("CLAUDECODE", None)` before `subprocess.run`): the session sets it to 1, and
+    some CLI releases refuse to start inside another session while it is set. On 2026-12-01 the
+    CLI here started with it set; removing it is harmless either way (CodeRabbit, PR #1155).
   - Give it the same `--allowedTools`: Read/Write/Edit/Glob/Grep, the archive's Python and `pdftotext`.
   - Give it a brief that stands on its own, and have it write its result to the scratchpad.
   - What it returns is a lead, like any card: confirm its numbers on the PDF.
