@@ -615,14 +615,62 @@ test_that("the commit a push moved the branch from is compared with", {
   e <- pendingWorkEnv()
   dir <- file.path(tempfile("pendingWorkPush"), "repo")
   before <- pendingWorkNoCiEnv(pendingWorkPushRepo(dir))
-  # the tip against its only parent says nothing: neither of them holds b
-  expect_true(pendingWorkNoCiEnv(pendingWorkCheckRepo(dir, e)))
+  # The tip against its only parent finds nothing -- neither of them holds b --
+  # and with no base branch and no push base there is nothing to bound the merge
+  # walk by either, so under strict that counts as a comparison that could not
+  # be made rather than as a pass.  Non-strict still says only what it found.
+  expect_false(pendingWorkNoCiEnv(pendingWorkCheckRepo(dir, e)))
+  expect_true(pendingWorkNoCiEnv(pendingWorkCheckRepo(dir, e, strict = FALSE)))
   # against the commit the push moved the branch from, the deletion is plain
   expect_false(pendingWorkNoCiEnv(pendingWorkCheckRepo(dir, e, from = before)))
   # and that is where the workflow's own variable lands, through the default path
   expect_false(pendingWorkWithEnv(
     c(GITHUB_BASE_REF = "", PENDING_WORK_BASE = before),
     pendingWorkInDir(dir, suppressMessages(e$checkPendingWorkKeys(strict = TRUE)))))
+})
+
+# A merge that dropped a row, then an unrelated ordinary commit on top, so that
+# HEAD has one parent and no merge base of its own.  With no base branch and no
+# push base there is nothing to enumerate the merges by, and the merge went
+# unexamined while HEAD-against-its-parent passed.
+pendingWorkUnboundedRepo <- function(dir) {
+  h <- pendingWorkGitIn(dir)
+  old <- setwd(dir)
+  on.exit(setwd(old), add = TRUE)
+  h$start()
+  a <- c("1", "aaa"); x <- c("3", "xxx"); y <- c("4", "yyy")
+  h$write(pendingWorkRows(a)); h$must("add", "-A"); h$must("commit", "-qm", "M0")
+  h$must("checkout", "-q", "-b", "master-line")
+  h$write(pendingWorkRows(a, x)); h$must("commit", "-qam", "adds-x")
+  h$must("checkout", "-q", "-b", "feature", "master-line~1")
+  h$write(pendingWorkRows(a, y)); h$must("commit", "-qam", "adds-y")
+  h$git("merge", "--no-commit", "--no-ff", "master-line")
+  h$write(pendingWorkRows(a, x))                 # the merge drops y
+  h$must("add", "-A"); h$must("commit", "-qm", "merge-drops-y")
+  writeLines("unrelated", "other.txt")
+  h$must("add", "-A"); h$must("commit", "-qm", "an-ordinary-commit-on-top")
+  invisible(NULL)
+}
+
+test_that("merges that cannot be enumerated are not passed over", {
+  if (!nzchar(Sys.which("git"))) testthat::skip("git not available")
+  e <- pendingWorkEnv()
+  dir <- file.path(tempfile("pendingWorkUnbounded"), "repo")
+  pendingWorkNoCiEnv(pendingWorkUnboundedRepo(dir))
+  # nothing bounds the walk, so strict refuses to call it a pass ...
+  expect_false(pendingWorkNoCiEnv(pendingWorkCheckRepo(dir, e)))
+  groups <- pendingWorkNoCiEnv(pendingWorkInDir(dir, suppressMessages(
+    e$pendingWorkMergeGroups(from = "", baseSide = ""))))
+  expect_identical(attr(groups, "problems", exact = TRUE),
+                   "the merges on this side of history")
+  expect_length(groups, 1L)   # HEAD only: no merge could be reached
+  # ... and given either bound, the merge IS examined and the loss of y found
+  bounded <- pendingWorkNoCiEnv(pendingWorkInDir(dir, suppressMessages(
+    e$pendingWorkMergeGroups(from = "", baseSide = "master-line~1"))))
+  expect_length(attr(bounded, "problems", exact = TRUE), 0L)
+  expect_true(length(bounded) > 1L)
+  expect_false(pendingWorkNoCiEnv(pendingWorkInDir(dir, suppressMessages(
+    e$checkPendingWorkKeys(groups = bounded, strict = TRUE)))))
 })
 
 test_that("the workflow's environment variables are read as the workflow sets them", {

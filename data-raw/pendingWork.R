@@ -109,7 +109,16 @@
 # That is also the local command, and the moment to run it is just after merging
 # master into a branch, which is when the register's conflict gets resolved: the
 # merge's parents are then both sides, and it says whether the resolution kept
-# them.  A named ref -- checkPendingWorkKeys("origin/master") -- asserts that
+# them.
+#
+# DO NOT pass strict = TRUE locally on a branch whose tip is an ordinary commit.
+# There is then no base branch (GITHUB_BASE_REF is a runner's variable), no push
+# base, and no merge base of HEAD's parents, so nothing bounds the merge walk,
+# which strict rightly calls a comparison it could not make -- a red herring on
+# a clean register.  CI always has one of those bounds: a pull request has the
+# base branch, a push to master has github.event.before, and master's tips are
+# merge commits.  Locally, run it without strict, or set GITHUB_BASE_REF=master
+# to see exactly what CI sees.  A named ref -- checkPendingWorkKeys("origin/master") -- asserts that
 # that ref's rows are ALL here as well, which is true only once master has been
 # merged in; on a branch that is merely behind master it reports every row that
 # landed meanwhile, which are not losses.
@@ -390,8 +399,34 @@ pendingWorkMergeGroups <- function(from = pendingWorkPushBase(),
   }
   attr(groups, "problems") <- problems
 
-  bound <- if (nzchar(baseSide)) as.character(baseSide) else base$base
+  # The base branch bounds this change's own side best; failing that the commit
+  # the push moved the branch from; failing that the parents' merge base, which
+  # a tip that is not a merge does not have.  The push base used to be left out
+  # of this, which only showed up through the tests, because in CI
+  # pendingWorkBaseSide() already falls back to it when GITHUB_BASE_REF is unset
+  # -- but a caller that passes `from` and no base branch deserves to have it
+  # used rather than silently walking nothing.
+  bound <- if (nzchar(baseSide)) as.character(baseSide)
+           else if (length(pushBase)) pushBase[1]
+           else base$base
   if (!nzchar(bound)) {
+    # Nothing to bound the walk by: no base branch, no push base, and a tip that
+    # is not a merge, so it has no parents to take a merge base of.  The merges
+    # on this side of history then cannot be enumerated at all, and a merge
+    # earlier in the pushed history that dropped a row goes unexamined while
+    # HEAD-against-its-parent passes (CodeRabbit on #1140, reproduced
+    # 2026-12-01).  Walking every merge reachable from HEAD instead was the
+    # other way out and is worse here: in this repository that is master's own
+    # 400-odd merges, which trips the cap anyway and would fail this change for
+    # losses that landed years ago.  So it is recorded as a comparison that
+    # could not be made, and strict says so.  In CI it does not arise: this
+    # workflow runs on a push to main or master, where github.event.before names
+    # the previous tip, and on a pull request, where GITHUB_BASE_REF names the
+    # base branch.
+    message("There is nothing to bound the merges by -- no base branch, no ",
+            "commit the push moved the branch from, and a tip that is not a ",
+            "merge -- so no merge on this side of history was examined.")
+    problems <- c(problems, "the merges on this side of history")
     attr(groups, "problems") <- problems
     return(groups)
   }
