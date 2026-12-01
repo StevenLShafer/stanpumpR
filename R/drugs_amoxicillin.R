@@ -76,6 +76,22 @@
 # saturable absorption (875 mg gives a dose-normalised AUC 14% below 500 mg)
 # is not in this model, whose absorption is linear.
 #
+# An UNFITTED check in obese adults: Mellon G et al., J Antimicrob Chemother
+# 2020;75:3611-3618 (PMID 32888018, read on the PDF and supplement Shafer
+# supplied 2026-12-01): 27 obese adults (median 109.3 kg, BMI 40.6, 51.7
+# years, 23 women) given co-amoxiclav intravenously and then orally; two
+# compartments, CL 14.6 L/h, V1 9.0 L, Q 4.2 L/h, V2 6.4 L, F 0.797 (Table
+# 2), so CL/F 18.3 L/h and Vss/F 19.3 L.  For their median woman (164.1 cm
+# from the BMI) this model gives an effective CL/F (CL/F over the relative F
+# 0.92) of 21.5 L/h and V/F 22.1 L with the switch on, 17% and 14% above
+# Mellon, and 26.9 L/h with it off, 47% above: the fat-free-mass reading of
+# ABW is the closer one in the very obese.  Mellon is not a candidate model:
+# its oral input is a Savic transit with about 0.6 compartments
+# (Mtt 1.0 h x Ktr 1.6 /h - 1), which the transit-chain engine (an integer
+# n) does not carry, and its absorption rate falls as weight^-3.1.  Its
+# absolute clearance does give the scale of an intravenous route, which no
+# US product has.
+#
 # PREGNANCY: unchanged (Muller 2008, 2008, 2009: intravenous clearance in
 # pregnancy 19.7-22.8 L/h, "similar to values in nonpregnant individuals").
 # THRESHOLD: R/antibioticThresholds.R (S. pneumoniae, EUCAST oral 1 mg/L

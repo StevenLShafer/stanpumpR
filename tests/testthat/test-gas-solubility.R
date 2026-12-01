@@ -61,7 +61,8 @@ test_that("Esper's coefficients slow end-tidal and the brain (the help page's nu
   # delivered ventilation, 2026-11-28)
   # (1.775 and 1.732 until carbon dioxide became a state, 2026-11-29)
   expect_equal(round(solubilityAt(sim, "Alveolar", 30), 3), 1.769)
-  expect_equal(round(solubilityAt(sim, "Brain", 30), 3), 1.725)
+  # (1.725 until carbon dioxide left in all the gas exhaled, 2026-12-01)
+  expect_equal(round(solubilityAt(sim, "Brain", 30), 3), 1.726)
   # More soluble blood carries more from the lungs: with the blood:gas
   # coefficient alone raised, end-tidal is lower at every time
   props <- getGasProperties()
