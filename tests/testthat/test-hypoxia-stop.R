@@ -97,3 +97,23 @@ test_that("everything stops at that time: the gases and the intravenous drugs", 
     expect_equal(max(drugs()$propofol$results$Time), plotMaximum())
   })
 })
+
+test_that("a run stopped at the start says so in the plot area, in the plot's time", {
+  shiny::testServer(app_server, {
+    dt <- data.frame(Drug = c("propofol", "air", "ventilation"), Time = "0",
+                     Dose = c("200", "4.5", "4.5"), Units = c("mg", "L/min", "L/min"),
+                     stringsAsFactors = FALSE)
+    hypoxiaStart(session, dt)
+    session$setInputs(physiology_altitude = 7000)
+    session$elapse(PHYSIOLOGY_DEBOUNCE_MS + 100)
+    expect_equal(hypoxiaStop(), 0)
+    expect_match(plotMessage(), "unsustainable hypoxia", fixed = TRUE)
+    expect_match(plotMessage(), "from the start", fixed = TRUE)
+    # At sea level with too little oxygen, in clock time: a clock time
+    session$setInputs(physiology_altitude = 0)
+    session$elapse(PHYSIOLOGY_DEBOUNCE_MS + 100)
+    hypoxiaStart(session, hypoxiaTable("0.1"))
+    expect_null(hypoxiaNothingShown())
+    expect_match(hypoxiaNotice(), "minutes", fixed = TRUE)
+  })
+})

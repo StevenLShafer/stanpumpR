@@ -143,6 +143,8 @@ app_server <- function(input, output, session) {
     if (!is.null(start)) return(start)
     nothing <- nothingToDraw()
     if (!is.null(nothing)) return(nothing)
+    hypoxia <- tryCatch(hypoxiaNothingShown(), error = function(e) NULL)
+    if (!is.null(hypoxia)) return(hypoxia)
     plotFailure(main_plot())
   })
 
@@ -1541,9 +1543,23 @@ app_server <- function(input, output, session) {
     stop <- hypoxiaStop()
     if (is.null(stop)) return(NULL)
     if (stop <= 0) return(hypoxiaStopMessage())
+    # As the plot shows time: a clock time in clock mode (Devin's review of
+    # PR 1126), else elapsed in the plot's unit
+    format <- timeFormat(timeUnit(), if (is.null(input$timeMode)) TIME_MODE_DEFAULT else input$timeMode)
+    start <- tryCatch(procedureStart(), error = function(e) "")
+    if (isClockFormat(format) && isValidReferenceTime(start) && round(stop) < MINS_PER_DAY)
+      return(hypoxiaStopMessage(deltaToClockTime(start, stop)))
     hypoxiaStopMessage(paste(
       signif(stop / TIME_UNITS[[timeUnit()]], 3), timeUnit()
     ))
+  })
+  # The stop is at or before the start of the window drawn, so there is
+  # nothing to draw or to play: the plot area says so (plotMessage())
+  hypoxiaNothingShown <- reactive({
+    stop <- hypoxiaStop()
+    if (is.null(stop)) return(NULL)
+    minimum <- tryCatch(plotMinimum(), error = function(e) 0)
+    if (stop <= max(minimum, 0)) hypoxiaNotice() else NULL
   })
 
   gases <- reactive({
@@ -2839,7 +2855,8 @@ app_server <- function(input, output, session) {
   # The simulation stopped for unsustainable hypoxia: said above the plot
   output$hypoxiaNotice <- renderUI({
     notice <- tryCatch(hypoxiaNotice(), error = function(e) NULL)
-    if (is.null(notice)) return(NULL)
+    # (said in the plot area instead when nothing is drawn)
+    if (is.null(notice) || !is.null(tryCatch(hypoxiaNothingShown(), error = function(e) NULL))) return(NULL)
     div(class = "alert alert-danger m-2 p-2", role = "alert", notice)
   })
 
@@ -3568,6 +3585,8 @@ app_server <- function(input, output, session) {
       }
       blocked <- simulationBlocked()
       if (!is.null(blocked)) return(fail(blocked))
+      hypoxia <- hypoxiaNothingShown()
+      if (!is.null(hypoxia)) return(fail(hypoxia))
       run <- tryCatch({
         plotted <- drugs()
         defaults <- drugDefaults()
