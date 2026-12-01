@@ -64,6 +64,8 @@ def stub_run_claude(cmd, prompt, scratch, timeout, tick=None, poll=5.0):
         return "timed out after 75 min; its process tree was ended and the run went on.\nnothing to show", "timeout"
     if n == 3:     # the retry on FALLBACK_MODEL, refused there too: no card, flagged
         return "API Error: Opus 5's safeguards flagged this session", 1
+    if n == 4:     # the next retry: FALLBACK_MODEL is unavailable, and the CLI says so at startup
+        return "There's an issue with the selected model (claude-opus-5). It may not exist.", 1
     time.sleep(0.4)    # as a real batch does: a card cannot appear within the ~1.4 ms in which a
                        # file's timestamp can still read as older than t0 (measured on this machine)
     for s in stems:
@@ -81,7 +83,7 @@ ns = {"os": os, "time": time, "json": json, "re": re, "subprocess": subprocess, 
       "today": "2026-11-19", "base": "PROMPT {CHECKOUT} {SHA} {CARDS}\n", "log": [],
       "queued_at": time.time(), "cards": types.SimpleNamespace(card_author=lambda p: (None, False)),
       # T_LOOP_E was refused alone by the default model, so the loop retries it on FALLBACK_MODEL (2026-12-01)
-      "on_fallback": {"T_LOOP_E"}, "FALLBACK_MODEL": "claude-opus-5",
+      "on_fallback": {"T_LOOP_E", "T_LOOP_F", "T_LOOP_G"}, "FALLBACK_MODEL": "claude-opus-5",
       "FALLBACK_DIGEST_BY": "Claude Opus 5 (unattended digest_run.py, retried on claude-opus-5)",
       "UNTRIED_MAX_MINUTES": 1}
 # The batches come from the SHIPPED batch construction, not a hand-built list (CodeRabbit, PR #1141): a
@@ -92,7 +94,8 @@ mixed = {"queue": ["P1", "F1", "P2", "P3", "R1", "P4", "F2", "P5"], "flagged_pai
          "on_fallback": {"F1", "F2"}, "BATCH": 2}
 exec(compile(build, SRC, "exec"), mixed)
 built_mixed = mixed["batches"]
-ns["queue"], ns["flagged_pair"], ns["BATCH"] = ["T_LOOP_A", "T_LOOP_B", "T_LOOP_C", "T_LOOP_D", "T_LOOP_E"], set(), 2
+ns["queue"], ns["flagged_pair"], ns["BATCH"] = (["T_LOOP_A", "T_LOOP_B", "T_LOOP_C", "T_LOOP_D", "T_LOOP_E",
+                                                "T_LOOP_F", "T_LOOP_G"], set(), 2)
 exec(compile(build, SRC, "exec"), ns)
 exec(compile(saver, SRC, "exec"), ns)     # def save_log, as shipped
 # the startup-diagnostic pattern the loop reads, as shipped (CodeRabbit, PR #1141)
@@ -111,10 +114,16 @@ def check(ok, msg):
 
 
 print("\nlog entries: %s" % json.dumps(log, indent=None))
-check(len(calls) == 3, "every batch ran: the timed-out batch 1 was FOLLOWED BY batches 2 and 3 (%d calls)"
-      % len(calls))
+check(len(calls) == 4, "batches 1-4 ran: the timed-out batch 1 was FOLLOWED BY the rest (%d calls)" % len(calls))
+check(not any("T_LOOP_G" in c["stems"] for c in calls) and "T_LOOP_G" not in {e["stem"] for e in log},
+      "once the fallback model was unavailable, the run's next retry was skipped, and not logged as a try")
+check("- T_LOOP_G: retry skipped, claude-opus-5 is not available this run; it stays queued" in "\n".join(said),
+      "the skipped retry is reported")
 t = {e["stem"]: e for e in log}
-check(sorted(t) == ["T_LOOP_A", "T_LOOP_B", "T_LOOP_C", "T_LOOP_D", "T_LOOP_E"], "every stem of every batch is logged")
+check(sorted(t) == ["T_LOOP_A", "T_LOOP_B", "T_LOOP_C", "T_LOOP_D", "T_LOOP_E", "T_LOOP_F"],
+      "every stem of every batch that ran is logged")
+check(t["T_LOOP_F"]["untried"] is True and not t["T_LOOP_F"]["flagged"],
+      "a retry the unavailable model never saw is logged untried, not flagged")
 check(all(t[s]["exit"] == "timeout" and not t[s]["card_written"] for s in ("T_LOOP_A", "T_LOOP_B")),
       "batch 1's stems are counted with exit 'timeout' and no card")
 check(all(t[s]["exit"] == 0 and t[s]["card_written"] for s in ("T_LOOP_C", "T_LOOP_D")),
@@ -133,15 +142,16 @@ check(on_disk and all(seen.get(s) for s in ("T_LOOP_C", "T_LOOP_D")),
       "each of batch 2's cards was on disk in the log by the time its own tick() returned, "
       "not at the end of the batch (observed: %s)" % on_disk)
 check("NO CARD" in lines and "- T_LOOP_A: NO CARD (see output)" in lines, "a batch with no card still says so")
-check(lines.count("## Batch") == 3, "every batch appears in the report")
+check(lines.count("## Batch") == 4, "every batch that ran appears in the report")
 check(built_mixed == [["F1"], ["P1", "P2"], ["R1"], ["P3", "P4"], ["F2"], ["P5"]],
       "the shipped batch construction runs each fallback and pair-refused paper alone and pairs the rest (%s)"
       % built_mixed)
-check(ns["batches"] == [["T_LOOP_A", "T_LOOP_B"], ["T_LOOP_C", "T_LOOP_D"], ["T_LOOP_E"]],
+check(ns["batches"] == [["T_LOOP_A", "T_LOOP_B"], ["T_LOOP_C", "T_LOOP_D"], ["T_LOOP_E"], ["T_LOOP_F"],
+                        ["T_LOOP_G"]],
       "the loop ran the batches the shipped construction built (%s)" % ns["batches"])
 # the retry on FALLBACK_MODEL (2026-12-01)
 check([c["cmd"][1:4] for c in calls] == [["-p", "--output-format", "text"], ["-p", "--output-format", "text"],
-                                         ["-p", "--model", "claude-opus-5"]],
+                                         ["-p", "--model", "claude-opus-5"], ["-p", "--model", "claude-opus-5"]],
       "only the retried stem's batch passes --model claude-opus-5")
 check("digest_by: Claude Opus 5 (unattended digest_run.py, retried on claude-opus-5), 2026-11-19" in calls[2]["prompt"]
       and "digest_by: Claude (unattended digest_run.py), 2026-11-19" in calls[1]["prompt"],

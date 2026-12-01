@@ -73,5 +73,15 @@ with tempfile.TemporaryDirectory() as tmp:
     check("PMID_207" in queued, "PMID_207, one retry with no card, is still queued")
     check("PMID_208" in queued, "PMID_208, two batches that never reached the model, is still queued")
 
+    # a run with a cap of 2: the retries take none of its places (CodeRabbit, PR #1141)
+    r = subprocess.run([sys.executable, "-E", os.path.join(build_dir, "digest_run.py"), "--dry", "--cap", "2"],
+                       capture_output=True, text=True, cwd=tmp)
+    q2 = next((l for l in (r.stdout + r.stderr).splitlines() if l.startswith("queue (")), "")
+    listed = q2.split(": ", 1)[1].split(", ") if ": " in q2 else []
+    retry = {"PMID_201", "PMID_202", "PMID_207", "PMID_208"}
+    check(len([s for s in listed if s not in retry]) == 2 and retry <= set(listed),
+          "at --cap 2 the queue holds two ordinary papers AND every retry, after them (%s)" % listed)
+    check(listed[2:] == sorted(retry, key=lambda s: int(s[5:])), "the retries come after the capped queue")
+
 print("\n%s" % ("ALL PASS" if not fails else "FAILURES:\n  " + "\n  ".join(fails)))
 sys.exit(1 if fails else 0)

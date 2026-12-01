@@ -503,6 +503,11 @@ try:
     # higher one, and a paper k-th in arrival order waits at most ceil(k / (cap // AGE_SLOT)) runs
     # however many papers arrive after it.  Within a lane the wait is bounded anyway, a new arrival
     # joining the BACK.
+    # A paper waiting for the retry on FALLBACK_MODEL takes none of the run's `cap` places: it runs AFTER the
+    # capped queue.  Otherwise, were FALLBACK_MODEL unavailable or retired, every such paper would stay untried,
+    # keep its place, and crowd ordinary papers out of every run (CodeRabbit, PR #1141).
+    retrying = sorted((c for c in cand if c["stem"] in on_fallback), key=lambda c: ident(c["stem"]))
+    everyone, cand = cand, [c for c in cand if c["stem"] not in on_fallback]
     AGE_SLOT = 5
     merit = sorted(cand, key=lambda c: (not c["blocked"], c["tier"], not c["stale"],
                                         c["arrived"], ident(c["stem"])))
@@ -527,6 +532,10 @@ try:
         lane_of[lane[i]["stem"]] = name
         queue.append(lane[i]["stem"])
     queued_at = time.time()
+    for c in retrying:
+        queue.append(c["stem"])
+        lane_of[c["stem"]] = "retry"
+    cand = everyone
     if kept:
         say("not queued (%d): %s" % (len(kept), "; ".join(kept)))
     say("queue (%d of %d waiting for a card, %d of which a model is waiting for): %s"
@@ -537,7 +546,7 @@ try:
         say("  %2d. %-34s tier %d  %-7s  arrived %s%s%s"
             % (n, stem, c["tier"], "stale" if c["stale"] else "missing",
                time.strftime("%Y-%m-%d", time.localtime(c["arrived"])) if c["arrived"] else "unknown   ",
-               "  [oldest waiting]" if lane_of[stem] == "age" else "",
+               {"age": "  [oldest waiting]", "retry": "  [retry on %s]" % FALLBACK_MODEL}.get(lane_of[stem], ""),
                ("  wanted by %s" % "; ".join(wanted_by(stem))) if c["blocked"] else ""))
     say("")
     if dry:
@@ -548,6 +557,7 @@ try:
     today = datetime.date.today().isoformat()
     log = past
     batches, pair = [], []
+    fallback_down = False   # set when FALLBACK_MODEL proves unavailable: the run's other retries are skipped
     for s in queue:
         if s in flagged_pair or s in on_fallback:
             batches.append([s])  # retried alone, so one refusal cannot cost another paper its card
@@ -567,6 +577,9 @@ try:
         if not batch:
             continue
         fallback = len(batch) == 1 and batch[0] in on_fallback
+        if fallback and fallback_down:
+            say("- %s: retry skipped, %s is not available this run; it stays queued" % (batch[0], FALLBACK_MODEL))
+            continue
         digest_by = FALLBACK_DIGEST_BY if fallback else "Claude (unattended digest_run.py)"
         scratch = os.path.join(LOCAL, "digest_scratch", "%s-%02d" % (stamp, i))
         os.makedirs(scratch, exist_ok=True)
@@ -646,8 +659,9 @@ try:
         say("\n```\n%s\n```\n(%.1f min, exit %s)\n" % (out.strip()[-6000:], mins, code))
         save_log(log)
         if fallback and untried and re.search(r"issue with the selected model", out, re.I):  # untried: not a try
-            say("NOTE: %s is not available to this CLI, so %s was not retried; it stays queued for the "
-                "retry. Check FALLBACK_MODEL in digest_run.py." % (FALLBACK_MODEL, batch[0]))
+            fallback_down = True
+            say("NOTE: %s is not available to this CLI, so %s was not retried, and the run's other retries are "
+                "skipped; they stay queued. Check FALLBACK_MODEL in digest_run.py." % (FALLBACK_MODEL, batch[0]))
         # A logged-out CLI fails every batch the same way: stop, and say what to do (2026-10-29)
         if re.search(r"Failed to authenticate|not logged in|Please run /login|OAuth session expired", out, re.I):
             say("STOPPED: the Claude CLI could not authenticate, so no batch can run. If the message above says the "
