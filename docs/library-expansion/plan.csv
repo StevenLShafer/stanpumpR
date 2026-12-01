@@ -46,7 +46,7 @@ Antivirals,ritonavir,ritonavir,2,planned,"Norvir. Kept as a drug of its own by S
 Antivirals,molnupiravir,molnupiravir,2,planned,
 Antivirals,oseltamivir,oseltamivir,2,planned,"Prodrug; oseltamivir carboxylate is the active moiety."
 Antivirals,baloxavir,baloxavir,2,planned,
-Antivirals,zanamivir,zanamivir,2,planned,
+Antivirals,zanamivir,zanamivir,2,in_progress,"Built 2026-12-01 (branch claude/zanamivir) from Zuo 2020 (PMID 31664778, 658 healthy adults and hospitalised adults and children, read on the PDF): intravenous, two compartments, clearance by creatinine clearance (a hinge at 97 mL/min) with the influenza factor 0.756 applied to every patient, weight on V1, V2 and Q. The US product (Relenza) is inhaled; no US label for the intravenous form. [decision] The influenza factor always applied; the children's Schwartz value de-indexed to mL/min."
 Antivirals,acyclovir,acyclovir;aciclovir,2,planned,
 Antivirals,valganciclovir,valganciclovir,2,planned,"Prodrug of ganciclovir; check stanpumpR's ganciclovir first."
 Antivirals,letermovir,letermovir,2,planned,
