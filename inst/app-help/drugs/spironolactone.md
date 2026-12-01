@@ -24,7 +24,7 @@ The paper does not say whether canrenone was formed by mass or by molecules, whi
 
 ### Body size
 
-The source fitted no size covariate. With [the scaling switch](help:models/fat-free-mass) on, every parameter of both moieties is scaled by fat-free mass from the cohort's typical man (64.1 kg, 167.2 cm, 30 years), so a patient like those studied receives the published values; with it off they are the published values for everyone.
+The source fitted no size covariate. With [the scaling switch](help:models/fat-free-mass) on, the volumes and clearances of both moieties are scaled by fat-free mass from the cohort's typical man (64.1 kg, 167.2 cm, 30 years), so a patient like those studied receives the published values; with it off they are the published values for everyone.
 
 ### Dose
 
