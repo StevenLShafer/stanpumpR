@@ -4410,7 +4410,18 @@ registry <- rbind(
       source = "KCENTRA prescribing information, BLA 125421, DailyMed 2023-05-17, 8.1; Ostermann H et al. Thromb Haemost 2007;98:790-797 PMID 17938803",
       source_url = "https://doi.org/10.1160/TH07-05-0367",
       to_obtain = "",
-      notes = "A component of Kcentra (R/combination-products.R). The vitamin K-dependent factors rise in normal pregnancy (factor VII, X and others), which is a baseline the user enters, not a change in the kinetics of an infused dose. Ostermann 2007 does not have Gideon Koren as an author (PubMed author list checked).")
+      notes = "A component of Kcentra (R/combination-products.R). The vitamin K-dependent factors rise in normal pregnancy (factor VII, X and others), which is a baseline the user enters, not a change in the kinetics of an infused dose. Ostermann 2007 does not have Gideon Koren as an author (PubMed author list checked)."),
+  row("nirmatrelvir", "Other", "unknown",
+      finding = "No pharmacokinetics of nirmatrelvir in pregnant women were found (PubMed 2026-12-01: 'nirmatrelvir pregnancy pharmacokinetics', 'nirmatrelvir pregnant', 'Paxlovid pregnancy plasma'; every record checked). What exists: microdialysis in pregnant rats given intravenous nirmatrelvir with ritonavir (Lee 2024, PMID 40295802: the unbound fraction rose in pregnancy; Sun 2024, PMID 38293424, on ritonavir); two ex vivo human placental perfusions (Labaye 2025, PMID 40888812, fetal transfer ratio 0.025, 0.06 with ritonavir; Zabek 2026, PMID 42995159, fetal-to-maternal ratio 0.34-0.42 in a closed circuit); and a study of 8 healthy lactating women at 300/100 mg twice daily (Gerhart 2026, PMID 42012328), which measured plasma and milk but compared no pregnant or postpartum group. The Paxlovid label (8.1, read in full, revised 2/2026) says the data in pregnancy are insufficient and gives no pharmacokinetics. All abstracts read.",
+      applied = "",
+      cl_factor = NA, v_factor = NA, f_factor = NA, gfr_factor = NA,
+      trimester = NA, comparator = "none",
+      design = "none in pregnant women (animal, ex vivo and lactation studies only)", n = NA, confidence = "low",
+      evidence_read = "abstract",
+      source = "PAXLOVID (nirmatrelvir tablets; ritonavir tablets) prescribing information, NDA 217188, revised 2/2026, 8.1; Labaye S, Djellali F, Peytavin G, Mandelbrot L. J Antimicrob Chemother 2025;80:2807-2813 PMID 40888812; Zabek M et al. Br J Clin Pharmacol 2026 PMID 42995159; Gerhart J et al. Clin Transl Sci 2026;19:e70552 PMID 42012328; Lee WH et al. Npj Viruses 2024;2:4 PMID 40295802",
+      source_url = "https://doi.org/10.1093/jac/dkaf302",
+      to_obtain = "",
+      notes = "A component of Paxlovid (R/combination-products.R). Nirmatrelvir with ritonavir is cleared mainly by the kidney (label: 55% of the dose unchanged in urine), so the rise in filtration might raise its clearance; but Chan 2023's clearance does not depend on the BSA-normalised creatinine clearance above 70.1 mL/min/1.73 m2, so a pregnant woman with normal renal function would not change in the model, and no factor is applied. Ritonavir's inhibition of CYP3A, which pregnancy induces, adds an unknown. No author of these papers is Gideon Koren (PubMed author lists checked).")
 )
 
 # The candidate models renamed when their drug's model became the program's
