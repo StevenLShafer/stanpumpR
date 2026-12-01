@@ -136,7 +136,7 @@ plasmaOnly <- c(
     "dolutegravir",
     # tecovirimat (Leeds 2013), maraviroc (Chan 2008), quinine and its
     # candidates (Kloprogge 2014, Le Jouan 2005), 2026-11-28: plasma only
-    "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan", "primaquine", "emtricitabine", "tenofovirAlafenamide", "tenofovir", "bictegravir", "raltegravir", "cabotegravir", "doravirine", "abacavir",
+    "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan", "primaquine", "emtricitabine", "tenofovirAlafenamide", "tenofovir", "bictegravir", "raltegravir", "cabotegravir", "doravirine", "abacavir", "nevirapine", "zidovudine",
     # hydroxychloroquine (Carmichael 2003, 2026-11-28): whole blood, plasma only
     "hydroxychloroquine",
     # Coartem's components (Ding 2026, 2026-11-24): plasma only
@@ -153,8 +153,10 @@ plasmaOnly <- c(
     "rosuvastatin",
     # atorvastatin (Stillemans 2022, 2026-11-30): plasma only
     "atorvastatin",
-    # amlodipine (Courlet 2021, 2026-11-30): plasma only
+    # amlodipine (Song 2013, 2026-11-30): plasma only
     "amlodipine",
+    # pantoprazole (Knebel 2011, 2026-11-30): plasma only
+    "pantoprazole",
     # evolocumab (Kuchimanchi 2018, 2026-11-19): plasma only, Michaelis-Menten engine
     "evolocumab",
     # tocilizumab (Moes 2022, 2026-11-28): plasma only, Michaelis-Menten engine

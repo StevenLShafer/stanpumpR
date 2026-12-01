@@ -1016,15 +1016,24 @@ sources <- rbind(sources,
       source_type = "primary_fitted",
       source_url = "https://doi.org/10.1016/j.ejps.2020.105498",
       limitations = "PROVISIONAL (Steven L. Shafer, 2026-11-20). Two compartments, apparent throughout (oral data only): CL/F 13.5 L/h, Vc/F 13.8 L, Q/F 17.7 L/h, Vp/F 85.8 L, fitted in Monolix. Weight, height, age and BMI were tested and none was retained, so there is NO SIZE COVARIATE and NO RENAL TERM; irbesartan is cleared by CYP2C9 oxidation and glucuronidation with renal clearance 3.0-3.5 mL/min on the label. The absorption is a DELAY DIFFERENTIAL EQUATION, dA0/dt = -ka A0(t - T) with ka 0.304 /h and T 1.68 h, which the authors chose to describe the double peaks of individual profiles; at the typical values the curve has one peak, at 1.9 h. The package cannot run a delay equation, so the input is DISCRETISED into 12 lagged fractions of the default oral form absorbed through a depot at 1.33987 /h, fitted minimax against the exact published curve: the worst point misses by 4.7% of the peak, the peak is 2.3% low and 0.1 h late. That is nine times the 0.53% the library otherwise meets, and no set of non-negative pulses can do better than about 3.5%, because the exact input goes negative once the gut overshoots. The terminal half-life is 8.2 h against the label\'s 11-15 h, though the label\'s own statement of under 20% accumulation fits the model better than its half-life does (6% here, peak day 7 over day 1). Single doses in young Asian men, so the label\'s higher concentrations in women, the elderly and Black subjects are not represented. Two blood-pressure models exist (Hedaya 2015, Huang 2006), each fitted on its own pharmacokinetics, with EC50s sevenfold apart; neither is used, and bp_simulation_enabled stays FALSE."),
+  rec("amlodipine__tablet__oral__volunteers_hypertensive__concentration__song2013",
+      "amlodipine", "amlodipine", "oral", "tablet (in fixed-dose combinations with olmesartan and hydrochlorothiazide)",
+      population = "1927 subjects given amlodipine 5-10 mg: 415 healthy volunteers in ten phase I studies (rich sampling; mean 31.6 years, 78.0 kg) and 1512 adults with hypertension in two phase III trials (sparse sampling, outpatients; mean 55.4 years, 95.2 kg), Supplemental Table S1",
+      endpoint = "concentration", analyte = "amlodipine",
+      matrix = "plasma", pk_evidence = FULL, pd_evidence = PRO,
+      execution_status = READY, stanpumpr_drug = "amlodipine",
+      source_type = "primary_fitted",
+      source_url = "https://doi.org/10.1002/cpdd.17",
+      limitations = "Two compartments with first-order absorption and a lag, apparent throughout (oral data only): CL/F 23.4 L/h x (age/50.9)^-0.349, Vc/F 1060 L x (weight/ref)^0.285, Vp/F 465 L, Q/F 26.6 L/h, ka 0.215 /h, ALAG 0.315 h (Supplemental Table S4; Equation 9 for the age term). The paper and both supplements were read on 2026-11-30 from the copies Shafer supplied. THE REFERENCE WEIGHT OF THE Vc TERM IS PRINTED NOWHERE: it is taken as the pooled mean weight of the 1927 subjects, 91.47 kg (Table S1), on Shafer's decision of 2026-11-30; with an exponent of 0.285 a 10% error in it moves Vc by under 3%. Chosen over Courlet 2021 (the record below) the same day: at 5 mg in a young adult it gives Cmax 3.25 ng/mL and AUC(0-144 h) 160 ng.h/mL against Sun 1994's unfitted healthy volunteers' 2.3 and 114 (Courlet 4.55 and 268), a peak at 9-10 h and a half-life of 40-51 h inside the label's 6-12 h and 30-50 h, and a 75-year-old's exposure 41% above a 28-year-old's against the label's 40-60%. Hepatic insufficiency, heart failure and interacting drugs not represented. No pharmacodynamic model is used; the paper's exposure-response model is driven by steady-state AUC, not by a concentration (Supplemental Tables S6-S7)."),
   rec("amlodipine__tablet__oral__hypertensive_plwh__concentration__courlet2021",
       "amlodipine", "amlodipine", "oral", "tablet",
       population = "55 adults living with HIV taking amlodipine 2.5-10 mg daily for hypertension (median 61 years, 79 kg, 41 men; Swiss HIV Cohort Study project 815 and the intensive study NCT03515772); 163 concentrations to 28 h after a dose, steady state",
       endpoint = "concentration", analyte = "amlodipine",
       matrix = "plasma", pk_evidence = FULL, pd_evidence = PRO,
-      execution_status = READY, stanpumpr_drug = "amlodipine",
+      execution_status = NOIMP, stanpumpr_drug = NA,
       source_type = "primary_fitted",
       source_url = "https://doi.org/10.1007/s00228-020-03060-2",
-      limitations = "One compartment with first-order absorption and a lag, apparent throughout (oral data only): CL/F 17.0 L/h, V/F 1000 L, ka 0.69 /h, ALAG 0.87 h (Table 2, read on the PDF 2026-11-30). Age, sex, weight, albumin, AST, ALT and creatinine clearance were tested and none was kept; only the antiretroviral interactions were (CL x 0.51 with a boosted CYP3A4 inhibitor, x 2.40 with efavirenz), and the drug draws a patient on neither. THERE IS NO AGE TERM although clearance falls with age: the label reports a 40-60% larger AUC in the elderly, Song 2013's Equation 9 gives CL/F 23.4 x (age/50.9)^-0.349 L/h (22.0 at 61, 28.5 at 29), Heo 2016's healthy young Korean men cleared 39.4 L/h, and Sun 1994's healthy volunteers had about 40% of this model's exposure after 5 mg. The curve therefore describes a patient of about 60 and overstates a young adult's exposure; Song 2013 is the better source once its Supplemental Table S4 (volumes and absorption) is read (papers/pending-work.csv). Sampled only to 28 h, so the two-compartment terminal phase of longer studies is not resolved, though the half-life, 40.8 h, is inside the label's 30-50 h. The peak of a single dose, 6.4 h, is inside the label's 6-12 h, and at 5 mg daily the model reproduces the paper's own simulated medians (peak 13.97 against 13.6, trough 10.33 against 10.2 ng/mL). No pharmacodynamic model was fitted; Donnelly 1993's erect-SBP slope is a separate record."),
+      limitations = "READ AND NOT DRAWN since 2026-11-30, when Shafer chose Song 2013 (the record below) for the amlodipine drug, which this record had been from PR #1098 the same day: Song carries the effect of age that this model lacks, comes closer to Sun 1994's unfitted healthy volunteers (Cmax 3.25 against 4.55 ng/mL here, measured 2.3), and was fitted to 35 times as many subjects. One compartment with first-order absorption and a lag, apparent throughout (oral data only): CL/F 17.0 L/h, V/F 1000 L, ka 0.69 /h, ALAG 0.87 h (Table 2, read on the PDF 2026-11-30). Age, sex, weight, albumin, AST, ALT and creatinine clearance were tested and none was kept; only the antiretroviral interactions were (CL x 0.51 with a boosted CYP3A4 inhibitor, x 2.40 with efavirenz), and the drug draws a patient on neither. THERE IS NO AGE TERM although clearance falls with age: the label reports a 40-60% larger AUC in the elderly, Song 2013's Equation 9 gives CL/F 23.4 x (age/50.9)^-0.349 L/h (22.0 at 61, 28.5 at 29), Heo 2016's healthy young Korean men cleared 39.4 L/h, and Sun 1994's healthy volunteers had about 40% of this model's exposure after 5 mg. Its curve described a patient of about 60 and overstated a young adult's exposure, which is why Song 2013, once its Supplemental Table S4 was read, replaced it. Sampled only to 28 h, so the two-compartment terminal phase of longer studies is not resolved, though the half-life, 40.8 h, is inside the label's 30-50 h. The peak of a single dose, 6.4 h, is inside the label's 6-12 h, and at 5 mg daily the model reproduces the paper's own simulated medians (peak 13.97 against 13.6, trough 10.33 against 10.2 ng/mL). No pharmacodynamic model was fitted; Donnelly 1993's erect-SBP slope is a separate record."),
   rec("valsartan__sacubitril_valsartan__oral__healthy_chinese__concentration__yang2022",
       "valsartan", "valsartan", "oral", "sacubitril/valsartan tablet",
       population = "healthy Chinese subjects given sacubitril/valsartan",
@@ -2390,6 +2399,36 @@ parameters <- rbind(parameters,
          url = SIN_URL))
 
 
+SONG_AML_ID  <- "amlodipine__tablet__oral__volunteers_hypertensive__concentration__song2013"
+SONG_AML_URL <- "https://doi.org/10.1002/cpdd.17"
+SONG_AML_POP <- "1927 healthy volunteers and adults with hypertension given amlodipine 5-10 mg"
+
+songAmlPar <- function(name, value, units, rse, notes, table = "Supplemental Table S4")
+  par(SONG_AML_ID, name, value, units, "fitted",
+      uncertainty = rse, uncertainty_type = "relative standard error, %",
+      matrix = "plasma", population = SONG_AML_POP, endpoint = "concentration",
+      source_url = SONG_AML_URL, source_table_or_page = table,
+      verification = "primary_full_text", notes = notes)
+
+parameters <- rbind(parameters,
+  # -- amlodipine, Song 2013 Table S4: read from the supplied copy 2026-11-30 -
+  songAmlPar("CL/F", 23.4, "L/h", 1.1,
+             "Apparent clearance at the reference age, 50.9 years (Equation 9); between-subject variability 39% CV."),
+  songAmlPar("CL/F age exponent", -0.349, "exponent", 7.2,
+             "CL/F x (age/50.9)^-0.349 (CLAGE; Equation 9, read on the page image). Floored at 18 years in the library (ADULT_AGE_TERM_FLOOR)."),
+  songAmlPar("Vc/F", 1060, "L", 1.7,
+             "Apparent central volume at the reference weight; between-subject variability 30% CV."),
+  songAmlPar("Vc/F weight exponent", 0.285, "exponent", 18,
+             "Vc/F x (weight/ref)^0.285 (Vc,WTKG). The reference weight is printed nowhere; the library takes the pooled mean weight of Table S1, 91.47 kg (Shafer's decision of 2026-11-30)."),
+  songAmlPar("Vp/F", 465, "L", 2.8,
+             "Apparent peripheral volume; between-subject variability 17% CV."),
+  songAmlPar("Q/F", 26.6, "L/h", 4.1,
+             "Apparent intercompartmental clearance."),
+  songAmlPar("ka", 0.215, "1/h", 2.6,
+             "First-order absorption rate constant; between-subject variability 38% CV."),
+  songAmlPar("ALAG", 0.315, "h", 1.7,
+             "Absorption lag."))
+
 AML_ID  <- "amlodipine__tablet__oral__hypertensive_plwh__concentration__courlet2021"
 AML_URL <- "https://doi.org/10.1007/s00228-020-03060-2"
 AML_POP <- "55 adults living with HIV taking amlodipine 2.5-10 mg daily (median 61 years)"
@@ -2404,7 +2443,7 @@ amlPar <- function(name, value, units, rse, notes)
 parameters <- rbind(parameters,
   # -- amlodipine, Courlet 2021 Table 2: read on the PDF 2026-11-30 ---------
   amlPar("CL/F", 17.0, "L/h", 9,
-         "Apparent clearance for a patient on neither a boosted CYP3A4 inhibitor nor efavirenz; between-subject variability 42% CV. The authors note it is lower than other published fits; Song 2013 gives 22.0 L/h at the same age."),
+         "Apparent clearance for a patient on neither a boosted CYP3A4 inhibitor nor efavirenz; between-subject variability 42% CV. The authors note it is lower than other published fits; Song 2013, the library's source since 2026-11-30, gives 22.0 L/h at the same age."),
   amlPar("V/F", 1000, "L", 16,
          "Apparent volume, no covariate (weight tested and not kept)."),
   amlPar("ka", 0.69, "1/h", 25,

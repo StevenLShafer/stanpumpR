@@ -386,6 +386,8 @@ tenofovir,ng,,,,,#AB47BC,0,0,0,0,0,IV,
 raltegravir,mcg,,,mg PO bid,"mg PO,mg PO bid",#00695C,0,0,0,0,0,IV,Other
 abacavir,mcg,,,mg PO bid,"mg PO,mg PO bid,mg PO qd,mg/kg PO,mg/kg PO bid,mg/kg PO qd",#0277BD,0,0,0,0,0,IV,Other
 doravirine,mcg,,,mg PO qd,"mg PO,mg PO qd,mg PO bid",#006064,0,0,0,0,0,IV,Other
+nevirapine,mcg,,,mg PO bid,"mg PO,mg PO qd,mg PO bid,mg/kg PO,mg/kg PO qd,mg/kg PO bid,mg/m2 PO,mg/m2 PO qd,mg/m2 PO bid",#5D4037,0,0,0,0,0,IV,Other
+zidovudine,mcg,mg/kg,mg/kg/hr,mg/kg/hr,"mg,mg/kg,mg/hr,mg/kg/hr,mg PO,mg PO bid,mg PO tid,mg/kg PO,mg/kg PO bid,mg/kg PO tid,mg/kg PO qid,mg/kg PO q4h,mg/m2 PO,mg/m2 PO bid,mg/m2 PO tid",#880E4F,0,0,0,0,0,IV,Other
 cabotegravir,mcg,,,mg IM,"mg PO,mg PO qd,mg IM",#4527A0,0,0,0,0,0,IV,Other
 maraviroc,ng,,,mg PO bid,"mg PO,mg PO bid",#00897B,0,0,0,0,0,IV,Other
 tecovirimat,ng,,,mg PO bid,"mg PO,mg PO bid,mg PO tid",#5D4037,0,0,0,0,0,IV,Other
@@ -398,6 +400,7 @@ lumefantrine,mcg,,,,,#AD1457,0,0,0,0,0,IV,
 tamsulosin,ng,,,mg PO,"mg PO,mg PO qd",#4E7A99,0,0,0,0,0,IV,Other
 rosuvastatin,ng,,,mg PO qd,"mg PO,mg PO qd",#B23A48,0,0,0,0,0,IV,Other
 atorvastatin,ng,,,mg PO qd,"mg PO,mg PO qd",#3E6FB0,0,0,0,0,0,IV,Other
+pantoprazole,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg qd,mg bid,mg/kg qd,mg PO,mg PO qd,mg PO bid",#4F7942,0,0,0,0,0,IV,Other
 evolocumab,mcg,,,mg SC,"mg SC",#5E8C31,0,0,0,0,0,IV,Other
 tocilizumab,mcg,mg/kg,mg/kg/hr,mg/kg,"mg/kg,mg,mg/kg/hr,mg/hr",#8E24AA,0,0,0,0,0,IV,Other
 basiliximab,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr",#00838F,0,0,0,0,0.2,IV,Other

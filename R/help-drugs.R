@@ -728,6 +728,13 @@ helpIvDrugPageHTML <- function(drug, row, drugDefaults) {
         paste0("<strong>This drug's binding to its target saturates</strong>, so the clearance and ",
                "half-lives above are those of the unbound drug, not of the total concentration ",
                "plotted; see <em>Saturable binding</em> below. ")
+      else if (!is.null(modelOut$michaelisMenten) &&
+               isTRUE(modelOut$michaelisMenten$vmax == 0) &&
+               !is.null(modelOut$michaelisMenten$autoinduction))
+        paste0("<strong>This drug induces its own clearance</strong>, so CL1 and the half-lives ",
+               "above are the <strong>uninduced</strong> values, before the first dose; over a ",
+               "course of doses the clearance rises and the half-lives shorten. See ",
+               "<em>Autoinduction</em> below. ")
       else if (!is.null(modelOut$michaelisMenten))
         paste0("<strong>This drug's elimination saturates</strong>, so neither CL1 nor the half-lives ",
                "above are fixed properties of it. CL1 is the central clearance approached at ",
@@ -1277,6 +1284,25 @@ helpIvDrugPageHTML <- function(drug, row, drugDefaults) {
       "simulated by numerical integration of the whole dose table at once. The clearance in the ",
       "table above is that of the unbound drug, not of the total concentration plotted. See the ",
       "model description below.</p>")
+  } else if (!is.null(modelOut$michaelisMenten) &&
+             isTRUE(modelOut$michaelisMenten$vmax == 0) &&
+             !is.null(modelOut$michaelisMenten$autoinduction)) {
+    # Autoinduction without saturable elimination (ifosfamide,
+    # cyclophosphamide in children, nevirapine): the clearance RISES with
+    # exposure, the reverse of what the saturable section says
+    michaelisHTML <- paste0(
+      helpH2("Autoinduction"),
+      "<p>This drug induces the enzyme that clears it. ",
+      if (isTRUE(modelOut$michaelisMenten$clLinear > 0))
+        "Part of its clearance (the induced route) is multiplied by the amount of that enzyme; the rest is a parallel clearance the enzyme does not change. "
+      else "Its clearance is multiplied by the amount of that enzyme. ",
+      "The amount is relative to its amount before the first dose, rises while the drug is present ",
+      "and returns toward that baseline as the concentration falls, at the enzyme's own turnover ",
+      "rate. Clearance therefore <strong>rises</strong> over a course of doses, and later doses are ",
+      "cleared faster than the first. Because the clearance depends on the dose history, the drug ",
+      "is simulated by numerical integration of the whole dose table at once rather than by ",
+      "adding exponentials. The clearance in the table above is the <strong>uninduced</strong> ",
+      "one, before the first dose. See the model description below.</p>")
   } else if (!is.null(modelOut$michaelisMenten)) {
     mm <- modelOut$michaelisMenten
     # Vmax is an amount per minute, in the mass that the concentration unit

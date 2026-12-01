@@ -192,9 +192,22 @@ def master_cards():
 def card_author(path):
     """(digest_by, protected): a card is protected from unattended rewriting unless the unattended
     runner wrote it and nobody has revised or reviewed it since."""
-    head = open(path, encoding="utf-8").read(4000).split("\n---", 1)[0]
-    by = next((l.split(":", 1)[1].strip() for l in head.splitlines() if l.startswith("digest_by:")), "")
-    touched = any(l.startswith(("revised:", "reviewed:")) for l in head.splitlines())
+    # errors="replace": digest_prep.card_truncated() sends a card cut off mid-character back to the
+    # queue, and digest_run.py asks this function about it; a strict decode raised UnicodeDecodeError
+    # and stopped the runner building its queue (PR 1094).  The digest_by line survives the
+    # replacement, so the card is still judged by who wrote it.  The WHOLE file is read, not the
+    # first 4000 characters: frontmatter runs to 7000, and both whether the frontmatter is closed
+    # and a `revised:` key past the cut must be seen.
+    text = open(path, encoding="utf-8", errors="replace").read()
+    head, closed, _ = text.partition("\n---")
+    lines = head.splitlines()
+    by = next((l.split(":", 1)[1].strip() for l in lines if l.startswith("digest_by:")), "")
+    touched = any(l.startswith(("revised:", "reviewed:")) for l in lines)
+    # A byte that would not decode cannot be told from a mangled `revised:` or `reviewed:` key, so it
+    # keeps the card for a person (CodeRabbit, PR 1094) -- except on the LAST line of a fragment whose
+    # frontmatter never closed, which is where a write cut off mid-character leaves one.
+    if any("�" in l for l in (lines if closed else lines[:-1])):
+        touched = True
     return by, ("unattended" not in by) or touched
 
 
