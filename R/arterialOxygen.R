@@ -438,8 +438,12 @@ gasHypoxiaStop <- function(sim, threshold = GAS_HYPOXIA_STOP_SATURATION)
   from <- 1
   if (s[1] <= threshold) {
     up <- which(s > threshold)
-    if (length(up) == 0 || t[up[1]] > GAS_HYPOXIA_START_GRACE) return(0)
+    if (length(up) == 0) return(0)
     from <- up[1]
+    # the crossing, between the engine's points, as the stop below is
+    crossed <- t[from - 1] + (t[from] - t[from - 1]) *
+      (threshold - s[from - 1]) / (s[from] - s[from - 1])
+    if (crossed > GAS_HYPOXIA_START_GRACE) return(0)
   }
   low <- which(s <= threshold & seq_along(s) > from)
   if (length(low) == 0) return(NULL)
