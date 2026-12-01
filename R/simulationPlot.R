@@ -68,7 +68,8 @@ simulationPlot <- function(
   width = 800,
   pixelRatio = 1,
   observations = NULL,
-  nominal = NULL
+  nominal = NULL,
+  stopTime = NULL
   )
 {
   # Notes on what happens below
@@ -432,7 +433,11 @@ simulationPlot <- function(
     opioids <- plotTable$Drug[!is.na(plotTable$MEAC) & plotTable$MEAC > 0]
     entryOf <- function(drug) purrr::detect(drugs, \(x) identical(x$drug, drug))
     derivedDrugs <- intersect(c(opioids, "propofol"), plotTable$Drug)
-    derivedTimes <- derivedSeriesTimes(lapply(derivedDrugs, entryOf), maximum)
+    # ... to where the simulation ended: the hypoxia stop, if there is one,
+    # past which a derived panel would repeat each drug's last value (Devin's
+    # review of PR 1126)
+    derivedEnd <- if (!is.null(stopTime) && is.finite(stopTime)) min(maximum, stopTime) else maximum
+    derivedTimes <- derivedSeriesTimes(lapply(derivedDrugs, entryOf), derivedEnd)
 
     # Each opioid as a percentage of its MEAC, and their sum
     resultsMEAC <- purrr::map_dfr(opioids, function(drug) {
@@ -698,7 +703,9 @@ simulationPlot <- function(
         for (k in rev(which(r$Bolus))) r$Rate[k] <- if (k < nrow(r)) r$Rate[k + 1] else 0
         # Hold the last rate out to the end of the plot.
         r <- rbind(r, r[nrow(r), ])
-        r$Time[nrow(r)] <- maximum
+        # ... or to the hypoxia stop, where the simulation ended (CodeRabbit
+        # on PR 1126)
+        r$Time[nrow(r)] <- if (!is.null(stopTime) && is.finite(stopTime)) min(maximum, stopTime) else maximum
         top <- max(top, r$Rate)
 
         plotResults <- rbind(plotResults, data.frame(
@@ -1378,6 +1385,15 @@ simulationPlot <- function(
   # if (plotEvents) scales_y$Events <- scale_y_continuous(labels = NULL)
   # facetToxicLabels(): a toxic metabolite's strip is drawn in red
   # (R/toxicMetabolites.R).
+  # Where the simulation stopped for unsustainable hypoxia (hypoxiaStop() in
+  # app_server()): a red dashed line in every panel, the curves ending at it.
+  # Added after the Events panel's white background, which would cover it
+  # (CodeRabbit on PR 1126)
+  if (!is.null(stopTime) && is.finite(stopTime) && stopTime >= minimum && stopTime < maximum)
+    plotObject <- plotObject +
+      ggplot2::geom_vline(xintercept = stopTime, color = TOXIC_LABEL_COLOUR,
+                          linetype = "dashed", linewidth = 0.8)
+
   plotObject <- plotObject +
     facetToxicLabels(ggplot2::facet_grid(
       Wrap ~ .,
