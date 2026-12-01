@@ -66,6 +66,12 @@ test_that("switch on: the size covariates at pkWeight, the others by fat-free ma
   expect_equal(pk$v1, 421 * size$volume, tolerance = 1e-10)
   expect_equal(pk$v2, 2800 * size$volume, tolerance = 1e-10)
   expect_equal(pk$cl2 * 60, 120 * size$clearance, tolerance = 1e-10)
+  # the carboxylate: weight terms and CLCR read at pkWeight, the age term as is
+  m <- oseltamivirCarboxylate(110, 175, 50, "female", creatinine = 1.1)$PK$default
+  w <- size$pkWeight
+  expect_equal(m$cl1 * 60, 20.7 * (w / 70)^0.560 *
+                 (crcl(w, 175, 50, FALSE, 1.1) / 95)^0.487, tolerance = 1e-10)
+  expect_equal(m$v1, 238 * (w / 70)^0.830 - 2.25 * (50 - 21), tolerance = 1e-10)
 })
 
 test_that("75 mg twice daily against the Tamiflu label", {

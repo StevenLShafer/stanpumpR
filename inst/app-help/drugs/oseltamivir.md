@@ -39,6 +39,8 @@ The label's treatment dose for adults and for children of 13 years or more is 75
 
 Enter a course as `75 mg PO bid` at time 0 and `0 mg PO bid` at 120 hours; without the 0 the schedule continues to the end of the plot.
 
+The curve assumes every dose was taken. A patient at home who misses doses will have lower concentrations than the plot shows ([cautions](help:cautions)).
+
 ### What is not plotted
 
 No band is drawn: no plasma concentration target is established for oseltamivir carboxylate.
