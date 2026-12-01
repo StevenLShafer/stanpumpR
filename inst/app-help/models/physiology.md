@@ -496,7 +496,8 @@ at which a patient on air at the same rate settles above 90 per cent
 saturation. At altitude oxygen is added with the air, in the proportion that
 gives the inspired oxygen of air at sea level: at 5,000 m, 3.4 L/min of air
 and 1.1 L/min of oxygen for a ventilation of 4.5 L/min. An air flow of 0 at
-the start is replaced; a flow you set above 0 is kept. The rules act on the
+the start is replaced; a flow you set above 0 is kept. At altitude the oxygen
+is a minimum for the start, as the ventilation is. The rules act on the
 start only: a flow or a ventilation turned down later is taken as entered.
 
 Steven Shafer, 1 December 2026: "That isn't immediately lethal, but it is very

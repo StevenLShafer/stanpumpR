@@ -1611,8 +1611,10 @@ app_server <- function(input, output, session) {
       if (isTRUE(plotRecovery()) && !is.null(sim)) {
         washout <- gasWashout(
           sim,
+          # with the units: the ventilation's say whether the fresh gas is
+          # compensated for (gasSplitSettings(); Devin on PR 1147)
           data.frame(Time = as.numeric(gasRows$Time), Drug = gasRows$Drug,
-                     Dose = as.numeric(gasRows$Dose)),
+                     Dose = as.numeric(gasRows$Dose), Units = as.character(gasRows$Units)),
           weight = weight()
         ) |> profileCode("gasWashout() in gases()")
       }

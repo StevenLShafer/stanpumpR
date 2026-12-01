@@ -752,11 +752,30 @@ test_that("at altitude the rules add oxygen with the air", {
   expect_equal(high$Drug, c("air", "oxygen", "ventilation"))
   expect_equal(high$Dose, c("3.4", "1.1", "4.5"))
   expect_identical(applyGasTableRules(high, 70, 5000), high)
-  # air already flowing: oxygen is added to it; oxygen the user set is kept
+  # air already flowing: oxygen is added to it
   onAir <- applyGasTableRules(rbind(transform(vent, Drug = "air"), vent), 70, 5000)
   expect_equal(onAir$Dose[onAir$Drug == "oxygen"], "1.4")
-  own <- rbind(transform(vent, Drug = "air"), transform(vent, Drug = "oxygen", Dose = "0.5"), vent)
-  expect_identical(applyGasTableRules(own, 70, 5000), own)
+  # The starting oxygen is a floor there: a lower flow is raised, a higher
+  # one kept (Devin on PR 1147: oxygen added at a low altitude stayed as it
+  # was when the altitude was raised)
+  low <- rbind(transform(vent, Drug = "air"), transform(vent, Drug = "oxygen", Dose = "0.5"), vent)
+  expect_equal(applyGasTableRules(low, 70, 5000)$Dose, c("4.5", "1.4", "4.5"))
+  more <- rbind(transform(vent, Drug = "air"), transform(vent, Drug = "oxygen", Dose = "3"), vent)
+  expect_identical(applyGasTableRules(more, 70, 5000), more)
+  climbed <- applyGasTableRules(applyGasTableRules(rbind(transform(vent, Drug = "air"), vent), 70, 1000),
+                                70, 7000)
+  expect_equal(climbed$Dose[climbed$Drug == "oxygen"], "3.2")
+  # nothing at a hundred metres
+  expect_false("oxygen" %in% applyGasTableRules(vent, 70, 100)$Drug)
+  # behind a vapour the oxygen is sized for the whole fresh gas, and the
+  # oxygen consumed is read at the ambient pressure
+  vapour <- applyGasTableRules(rbind(transform(vent, Drug = "sevoflurane", Dose = "4", Units = "%"), vent),
+                               70, 5000)
+  expect_gt(as.numeric(vapour$Dose[vapour$Drug == "oxygen"]), 1.1)
+  expect_equal(sum(as.numeric(vapour$Dose[vapour$Drug %in% c("air", "oxygen")])), 4.5)
+  thin <- rbind(transform(vent, Drug = "oxygen", Dose = "0.3"), vent)
+  expect_false("air" %in% applyGasTableRules(thin, 70, 0)$Drug)
+  expect_true("air" %in% applyGasTableRules(thin, 70, 5000)$Drug)
   # the engine's patient starts oxygenated and is not stopped
   for (altitude in c(3000, 5000, 7000)) {
     d <- applyGasTableRules(vent, 70, altitude)

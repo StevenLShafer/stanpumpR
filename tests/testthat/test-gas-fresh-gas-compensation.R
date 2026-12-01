@@ -62,6 +62,19 @@ test_that("the default and the least starting ventilation follow the unit", {
   expect_equal(odd$Dose, "6.2")
 })
 
+test_that("the app's time until threshold reads the ventilation's unit", {
+  # Devin on PR 1147: the app handed gasWashout() the rows without their units
+  rows <- function(units) data.frame(Time = 0, Drug = c("oxygen", "sevoflurane", "ventilation"),
+                                     Dose = c(6, 2, 6), Units = c("L/min", "%", units),
+                                     stringsAsFactors = FALSE)
+  at <- function(units) {
+    sim <- simulateGases(rows(units), weight = 70, height = 170, age = 35, sex = "male", maximum = 60)
+    w <- gasWashout(sim, rows(units), weight = 70)
+    utils::tail(gasRecoveryTime(w, "sevoflurane", 0.5), 1)
+  }
+  expect_gt(at(GAS_VENTILATION_FGC_UNITS), at("L/min"))
+})
+
 test_that("the time until threshold washes out at the ventilation set", {
   body <- getGasBody(70); body$ieRatio <- GAS_IE_DEFAULT
   expect_equal(gasWashoutVentilation(6, 0.3, body, compensated = TRUE), 6 * 0.7)

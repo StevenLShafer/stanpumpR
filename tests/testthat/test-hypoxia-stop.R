@@ -106,12 +106,14 @@ test_that("everything stops at that time: the gases and the intravenous drugs", 
 test_that("a run stopped at the start says so in the plot area, in the plot's time", {
   local_mocked_bindings(helpSearchIndexBuild = function(...) invisible(FALSE))
   shiny::testServer(app_server, {
-    # oxygen the user set, too little for 7,000 m: the rules leave it alone
-    dt <- data.frame(Drug = c("propofol", "air", "oxygen", "ventilation"), Time = "0",
-                     Dose = c("200", "4.5", "0.1", "4.5"), Units = c("mg", "L/min", "L/min", "L/min"),
+    # The rules start every run oxygenated for its altitude; a large shunt
+    # with little haemoglobin, which they do not read, still starts below 50%
+    dt <- data.frame(Drug = c("propofol", "air", "ventilation"), Time = "0",
+                     Dose = c("200", "4.5", "4.5"), Units = c("mg", "L/min", "L/min"),
                      stringsAsFactors = FALSE)
     hypoxiaStart(session, dt)
-    session$setInputs(physiology_altitude = 7000)
+    session$setInputs(endobronchialIntubation = TRUE, physiology_shunt = 50,
+                      physiology_haemoglobin = 6)
     session$elapse(PHYSIOLOGY_DEBOUNCE_MS + 100)
     expect_equal(hypoxiaStop(), 0)
     expect_match(plotMessage(), "unsustainable hypoxia", fixed = TRUE)
@@ -119,7 +121,8 @@ test_that("a run stopped at the start says so in the plot area, in the plot's ti
     # ... and there is no plot to export (Devin on PR 1142)
     expect_match(exportProblem(), "unsustainable hypoxia", fixed = TRUE)
     # At sea level with too little oxygen, in clock time: a clock time
-    session$setInputs(physiology_altitude = 0)
+    session$setInputs(endobronchialIntubation = FALSE, physiology_shunt = 10,
+                      physiology_haemoglobin = 15)
     session$elapse(PHYSIOLOGY_DEBOUNCE_MS + 100)
     hypoxiaStart(session, hypoxiaTable("0.1"))
     expect_null(hypoxiaNothingShown())

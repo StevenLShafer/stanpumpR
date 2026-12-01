@@ -295,15 +295,25 @@ ensureGasAir <- function(DT, weight = 70, altitude = 0) {
   percent <- as.character(DT$Units) == "%"
   vapour <- vapply(unique(drug[percent & complete]), function(g)
     gasSettingAtStart(as.character(DT$Time), dose, drug == g & percent & complete, start), numeric(1))
+  # (a variable-bypass vaporizer keeps its partial pressure, so at altitude
+  # its vapour is a larger share of the fresh gas; the desflurane vaporizer
+  # keeps its volume per cent: gasSettingsAt(); Devin on PR 1147)
+  ratio <- gasRulePressureRatio(altitude)
+  byVolume <- names(vapour) %in% ALTITUDE_VOLUME_PERCENT_VAPORIZERS
+  vapour[!byVolume] <- vapour[!byVolume] / ratio
   carrier <- max(0, 1 - sum(vapour, na.rm = TRUE) / 100)
   supplied <- carrier * (flow[["oxygen"]] + AIR_FRACTION_O2 * flow[["air"]])
-  consumed <- gasOxygenAtFlowmeter(weight)
+  # the flowmeters read a volume at the ambient pressure, which holds fewer
+  # molecules at altitude (Devin on PR 1147: 0.47 L/min at 5,000 m)
+  consumed <- gasOxygenAtFlowmeter(weight) / ratio
   # At altitude the fresh gas is air and oxygen in the proportion whose
   # inspired oxygen is sea-level air's (Steven L. Shafer, 2026-12-01: "Yes to
   # adding oxygen when at altitude"), the two together at the ventilation's
   # rate; at sea level the fraction is air's own and no oxygen is added.
   fraction <- gasStartOxygenFraction(altitude)
   enrich <- fraction > AIR_FRACTION_O2 + 1e-6
+  # ... of the whole fresh gas, so the carrier's share is higher behind a vapour
+  if (enrich && carrier > 0) fraction <- min(GAS_START_OXYGEN_MAX_FRACTION, fraction / carrier)
   for (col in c("Drug", "Time", "Dose", "Units")) DT[[col]] <- as.character(DT[[col]])
   original <- DT
   time <- DT$Time
@@ -349,12 +359,18 @@ ensureGasAir <- function(DT, weight = 70, altitude = 0) {
     DT <- setFlow(DT, "air", asFlow(rate))
     flow[["air"]] <- as.numeric(asFlow(rate))
   }
-  # Oxygen, at altitude, when no oxygen flow above 0 is in force and the
-  # other fresh gases' oxygen is below that fraction
-  if (enrich && flow[["oxygen"]] <= 0) {
+  # Oxygen, at altitude: at least the flow that brings the other fresh gases
+  # to that fraction.  A floor on the starting oxygen, as the ventilation has
+  # one: a flow below it is raised, the user's own included, because the rule
+  # cannot tell its own earlier row from a row the user set, and oxygen added
+  # at 100 m stayed as it was at 7,000 m (Devin on PR 1147).  Nothing below
+  # GAS_START_OXYGEN_MIN_SHARE of the other gases, a few hundred metres.
+  if (enrich) {
     others <- sum(flow[setdiff(names(flow), "oxygen")])
     need <- (fraction * others - AIR_FRACTION_O2 * flow[["air"]]) / (1 - fraction)
-    if (others > 0 && gasFlowRound(need) > 0) DT <- setFlow(DT, "oxygen", asFlow(need))
+    if (others > 0 && need > GAS_START_OXYGEN_MIN_SHARE * others &&
+        flow[["oxygen"]] < gasFlowRound(need))
+      DT <- setFlow(DT, "oxygen", asFlow(need))
   }
   if (identical(DT$Dose, original$Dose) && nrow(DT) == nrow(original)) return(unchanged)
   DT
@@ -373,6 +389,14 @@ gasStartOxygenFraction <- function(altitude = 0) {
       AIR_FRACTION_O2 * seaLevel / (barometricPressure(altitude) - WATER_VAPOUR_PRESSURE))
 }
 GAS_START_OXYGEN_MAX_FRACTION <- 0.95
+GAS_START_OXYGEN_MIN_SHARE <- 0.02
+
+# Barometric pressure at an altitude over sea level's, 1 for an unreadable one
+gasRulePressureRatio <- function(altitude = 0) {
+  altitude <- suppressWarnings(as.numeric(altitude))
+  if (length(altitude) != 1 || !is.finite(altitude) || altitude <= 0) return(1)
+  barometricPressure(min(altitude, ALTITUDE_MAX)) / barometricPressure(0)
+}
 
 # The oxygen a patient consumes, L/min as a flowmeter reads it (dry, at
 # GAS_FLOWMETER_TEMPERATURE): the fresh gas must bring at least this much.
