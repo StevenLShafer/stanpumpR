@@ -151,7 +151,7 @@ adalimumab <- function(weight, height, age, sex, adjustToFFM = TRUE, albumin = N
       "compartments, CL/F 0.0244 L/h x (weight/70)^0.75 x 0.560 (no antidrug antibodies) ",
       "x (albumin/43 g/L)^-0.693, Vc/F 2.96 L, Q/F 0.0766 L/h, Vp/F 4.27 L (x weight/70), ",
       "zero-order fill of the depot over 2.82 h then ka 0.0117/h; albumin ",
-      if (is.null(albumin)) "held at the reference 43 g/L" else
+      if (is.null(albumin)) "43 g/L, the reference, while the Serum albumin field is blank (an entered value is used, held within the studied 32-52 g/L)" else
         paste0(signif(alb, 3), " g/L (held within the studied 32-52)"),
       "; CRP and rheumatoid factor at the reference. Concentration only. ",
       "https://doi.org/10.1111/bcp.14330"
