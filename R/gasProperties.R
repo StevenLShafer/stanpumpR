@@ -829,6 +829,30 @@ defaultGasVentilation <- function(weight = 70, deadSpace = GAS_DEAD_SPACE_FRACTI
 }
 
 
+#' The least ventilation a ventilator may start at
+#'
+#' Steven L. Shafer, 2026-12-01: "There should also be a minimum ventilator
+#' setting that assures oxygenation on room air.  The ventilator can start
+#' faster than that setting, but not slower."  \code{GAS_VENTILATION_MIN_PER_KG}
+#' (50 mL/kg/min, 3.5 L/min at 70 kg) is the least at which the engine's
+#' patient, on air at the same rate, at sea level and 37 C with the 10% shunt,
+#' settles at an arterial saturation above 90% (91.2% at 70 kg, with an
+#' arterial carbon dioxide of 51 mmHg; 85.7% at 43 mL/kg/min).  The 90% and
+#' the round figure are Claude's choice, a \code{[decision]} for him.
+#' Rounded as \code{defaultGasVentilation()} is, and never above it.
+#' @param weight kg
+#' @returns L/min
+#' @keywords internal
+minimumGasVentilation <- function(weight = 70)
+{
+  if (length(weight) != 1 || !is.finite(weight) || weight <= 0) weight <- 70
+  ventilation <- GAS_VENTILATION_MIN_PER_KG * weight
+  ventilation <- if (ventilation >= 1) round(ventilation, 1) else signif(ventilation, 2)
+  min(ventilation, defaultGasVentilation(weight))
+}
+GAS_VENTILATION_MIN_PER_KG <- 0.050
+
+
 # Fresh-gas oxygen fraction the oxygen row starts at when it is added
 # automatically alongside nitrous oxide (Shafer, 2026-10-05: 21%, room air).
 GAS_INITIAL_O2_FRACTION <- 0.21
