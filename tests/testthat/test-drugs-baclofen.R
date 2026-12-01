@@ -58,7 +58,7 @@ test_that("pregnancy: the eGFR x 1.5 with a blank creatinine, not a measured one
 
 test_that("units, category, no band", {
   d <- getDrugDefaults("baclofen")
-  expect_equal(d$Units[[1]], c("mg PO", "mg PO tid", "mg PO qid"))
+  expect_equal(d$Units[[1]], c("mg PO", "mg PO tid", "mg PO qid", "mg PO q4h"))
   expect_equal(d$Category, "Other")
   PK <- baclofen(70, 170, 35, "male")
   expect_equal(c(PK$lowerTypical, PK$typical, PK$upperTypical), c(0, 0, 0))

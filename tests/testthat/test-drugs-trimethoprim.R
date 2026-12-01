@@ -30,6 +30,23 @@ test_that("each component's own cohort takes the published volume with the switc
   expect_equal(exp((108 * log(m$v1) + 60 * log(f$v1)) / 168), 37.0, tolerance = 1e-9)
 })
 
+test_that("a non-reference patient: published values with the switch off, scaled from the cohort with it on", {
+  # 95 kg, 160 cm, 72-year-old woman, creatinine 1.1 mg/dL
+  e <- egfrCKDEPI2009(72, "female", 1.1)
+  off <- getDrugPK("trimethoprim", 95, 160, 72, "female", adjustToFFM = FALSE,
+                   creatinine = 1.1)$PK$default
+  expect_equal(off$v1, 134, tolerance = 1e-9)
+  expect_equal(off$cl1 * 60, 4.21 * (e / 68)^0.317, tolerance = 1e-9)
+  # the size factors, computed here from pkSizeFactors() and the cohort
+  # rather than read back from the model
+  cohort <- do.call(cohortSizeFactors, TRIMETHOPRIM_COHORT)
+  f <- pkSizeFactors(95, 160, 72, "female", TRUE)
+  on <- getDrugPK("trimethoprim", 95, 160, 72, "female", creatinine = 1.1)$PK$default
+  expect_equal(on$v1, 134 * f$volume / cohort$volume, tolerance = 1e-9)
+  expect_equal(on$cl1 * 60, 4.21 * (e / 68)^0.317 * f$clearance / cohort$clearance,
+               tolerance = 1e-9)
+})
+
 test_that("Bactrim is dosed in mg of trimethoprim and draws both components", {
   expect_true(isCombinationProduct("Bactrim"))
   expect_setequal(combinationComponents("Bactrim"), c("trimethoprim", "sulfamethoxazole"))

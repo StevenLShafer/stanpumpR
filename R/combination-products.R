@@ -125,7 +125,8 @@ COMBINATION_PRODUCTS <- list(
     # its own.  R/drugs_trimethoprim.R.
     shares = c(trimethoprim = 1, sulfamethoxazole = 5),
     doseUnits = c("mg PO", "mg PO bid", "mg PO qd", "mg", "mg/kg", "mg/hr",
-                  "mg/kg/hr", "mg tid", "mg qid", "mg/kg tid", "mg/kg qid"),
+                  "mg/kg/hr", "mg tid", "mg qid", "mg q4h", "mg/kg tid", "mg/kg qid",
+                  "mg/kg q4h"),
     dosedIn = "mg of trimethoprim (mg PO, mg, mg/kg, mg/hr, mg/kg/hr)",
     shareUnit = "mg per mg of trimethoprim"
   ),

@@ -2,6 +2,8 @@
 # See R/renalFunction.R.
 
 renalDrugs <- c("mycophenolate",  # Cockcroft-Gault on CL and V1 (van Hest 2005)
+                "baclofen",  # CKD-EPI 2009 on CL/F (Vourc'h 2019, 2026-12-01)
+                "trimethoprim", "sulfamethoxazole",  # CKD-EPI 2009 on CL (Leegwater 2024, Bactrim)
                 "idarucizumab",  # Cockcroft-Gault on CL (derived from Glund 2017)
                 "mannitol", "vancomycin", "vancomycinKidneyTransplant", "gentamicin", "cefazolin", "sugammadex",
                 "gabapentin", "pregabalin", "oxycodone", "hydrocodone", "meloxicam",
