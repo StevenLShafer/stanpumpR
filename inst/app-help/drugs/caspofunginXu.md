@@ -28,7 +28,3 @@ The adult row shows what this children's model would give an adult. stanpumpR gi
 ### Target concentrations
 
 No band is drawn. Xu judges exposure by target attainment, using the ratio of the daily total AUC to the organism's MIC and a trough concentration, not by a concentration range. The label gives no therapeutic range.
-
-### Pregnancy
-
-No pharmacokinetic study of caspofungin in pregnancy was found. Caspofungin is slowly metabolised by hydrolysis and N-acetylation, and about 1.4% of a dose is excreted unchanged in the urine, so the rise in filtration of pregnancy does not reach it. Nothing is applied.

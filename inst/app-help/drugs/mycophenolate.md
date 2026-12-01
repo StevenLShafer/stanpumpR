@@ -35,7 +35,3 @@ The CellCept label (Table 10) gives, for 1 g twice daily less than 40 days after
 ### No band
 
 MPA is monitored by its exposure, the area under the curve over a 12-hour dosing interval (30-60 mg·h/L with ciclosporin, the target the source cites), not by a concentration range, so no band is drawn. The label states no therapeutic range.
-
-### Pregnancy
-
-Mycophenolate is teratogenic: congenital malformations have been reported in 23-27% of live births after exposure in pregnancy (CellCept label, boxed warning). Women are switched to another immunosuppressant before conceiving. No pharmacokinetic study in pregnancy was found.

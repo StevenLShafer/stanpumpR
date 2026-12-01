@@ -29,7 +29,3 @@ Antacids and supplements containing magnesium, aluminium, iron or calcium lower 
 ### Children
 
 The model is an adult one. The label reports lower troughs in adolescents than in adults. There is no children's model in the library.
-
-### Pregnancy
-
-Powis and colleagues (*J Acquir Immune Defic Syndr* 2025;98:300-307) compared 24 women in the third trimester with the same women 6 to 12 weeks after delivery. CL/F was 2.07 times higher in pregnancy, and V/F 1.30 times higher, so exposure was about half. With **Pregnant** ticked, the model applies both ratios.

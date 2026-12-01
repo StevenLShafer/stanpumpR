@@ -42,6 +42,7 @@ stanpumpR does not simulate protein binding. Each antibiotic's curve shows one f
 | Doxycycline | *Streptococcus pneumoniae* | 1 | Total drug | 0.10 | 10 |
 | Azithromycin | *Streptococcus pneumoniae* | 0.25 | Total drug | 0.72 (saturable) | 0.35 |
 | Ciprofloxacin | *Pseudomonas aeruginosa* | 0.5 | Total drug | 0.70 | 0.71 |
+| Polymyxin B | *Acinetobacter baumannii* and Enterobacterales, carbapenem-resistant | 2 | Total drug | 0.42 | 4.8 |
 | Ceftolozane | *Pseudomonas aeruginosa* | 4 | Total drug | 0.80 | 5 |
 | Teicoplanin | *S. aureus*, including MRSA | 2 | Total drug | 0.10 | 20 |
 | Ceftazidime | Enterobacterales and *Pseudomonas aeruginosa* | 8 | Total drug | 0.90 | 8.9 |

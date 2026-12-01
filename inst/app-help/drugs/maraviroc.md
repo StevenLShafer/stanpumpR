@@ -33,10 +33,6 @@ The model reproduces the paper's own derived values: the single-dose AUCs of its
 
 The trough agrees with every study. The AUC agrees with the patients' trials and is 38% below the healthy volunteers'. The peak is well below the richly sampled volunteers'. The paper's residual error was largest during absorption (74% about an hour after a dose), so the peak is the least certain part of the curve.
 
-### Pregnancy
-
-Colbers and colleagues (*Clin Infect Dis* 2015) studied 18 women with HIV in the third trimester and again after delivery. In pregnancy the AUC over a dosing interval was 0.72 times the postpartum value and the peak 0.70 times; the trough fell 15%. Because the AUC and the peak fell alike, stanpumpR applies the factor to bioavailability: with the Patient Profile's Pregnant field on, the bioavailability is multiplied by 0.72. Most of these women took maraviroc with a protease inhibitor, in both periods.
-
 ### No band
 
 The label quotes no therapeutic range. Its clinical trials related virological success to the modelled trough, and a trough target of 50 ng/mL is used in the HIV literature, but that is a guide to dosing in combination therapy, not an established therapeutic range, so no band is drawn.
