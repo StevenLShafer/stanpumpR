@@ -43,7 +43,13 @@
 # dose by (dose/50)^gamma, with gamma = ln(1.965/1.681) / ln(0.5) = -0.225, so
 # both marketed strengths have exactly the published F1; other doses are an
 # interpolation the source does not make.  Bilirubin has no Patient Profile
-# field and is held at the median, 12 umol/L; race at White.
+# field and is held at the median, 12 umol/L.
+#
+# RACE (Table 9; applied since 2026-11-29 from the Patient Profile's Race field,
+# R/race.R): an Asian patient has CL/F x (1 - 0.307) and V2/F x (1 - 0.389)
+# (OPICAPONE_CL_ASIAN, OPICAPONE_V_ASIAN), the source's single Asian level, so
+# all four Asian categories take it; every other category and Not entered take
+# the non-Asian reference, the curve the model showed before the field existed.
 #
 # WHAT IS INFERRED: THE TRANSIT COMPARTMENT
 # =========================================
@@ -104,6 +110,8 @@ OPICAPONE_F_GAMMA   <- -0.288
 OPICAPONE_F_MICRO50 <- 0.681
 OPICAPONE_F_MICRO25 <- 0.609
 OPICAPONE_CL_FEMALE <- -0.138
+OPICAPONE_CL_ASIAN  <- -0.307   # CL/F for an Asian patient, Table 9; see RACE
+OPICAPONE_V_ASIAN   <- -0.389   # V2/F for an Asian patient, Table 9; see RACE
 
 #' Opicapone's relative bioavailability at a marketed strength
 #'
@@ -121,17 +129,26 @@ opicaponeF1 <- function(dose)
 #' capsules taken at bedtime.  See the header of \code{R/drugs_opicapone.R}.
 #'
 #' @inheritParams cefazolin
+#' @param race the Patient Profile's Race category (\code{RACE_VALUES}): an
+#'   Asian patient has 30.7% lower CL/F (\code{OPICAPONE_CL_ASIAN}) and 38.9%
+#'   lower V2/F (\code{OPICAPONE_V_ASIAN}); every other category and Not entered
+#'   take the non-Asian reference.
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @export
-opicapone <- function(weight, height, age, sex, adjustToFFM = TRUE)
+opicapone <- function(weight, height, age, sex, adjustToFFM = TRUE,
+                      race = RACE_DEFAULT)
 {
+  race <- checkRace(race)
+  asian <- raceIsAsian(race)           # Race field; the source's single Asian level
   size <- pkSizeFactors(weight, height, age, sex, adjustToFFM,
                         legacyVolume = 1, legacyClearance = 1)
-  cl <- OPICAPONE_CL * (if (sex == SEX_FEMALE) 1 + OPICAPONE_CL_FEMALE else 1)
+  cl <- OPICAPONE_CL * (if (sex == SEX_FEMALE) 1 + OPICAPONE_CL_FEMALE else 1) *
+    (if (asian) 1 + OPICAPONE_CL_ASIAN else 1)
   ka <- OPICAPONE_KA * (1 + OPICAPONE_KA_MICRO) * (1 + OPICAPONE_KA_EVENING)
 
   default <- list(
-    v1 = OPICAPONE_V * size$volume, v2 = 1, v3 = 1,
+    v1 = OPICAPONE_V * size$volume * (if (asian) 1 + OPICAPONE_V_ASIAN else 1),
+    v2 = 1, v3 = 1,
     cl1 = cl * size$clearance / 60, cl2 = 0, cl3 = 0,
     ka_PO = ka / 60,
     bioavailability_PO = opicaponeF1(50),   # relative; scaled per dose below
@@ -151,8 +168,10 @@ opicapone <- function(weight, height, age, sex, adjustToFFM = TRUE)
                           on = "bioavailability"),
     reference = paste0(
       "FDA Clinical Pharmacology Review of NDA 212489 (Ongentys), Table 9: one ",
-      "compartment, CL/F 37.6 L/h (x 0.862 in women; bilirubin at 12 umol/L), ",
-      "V2/F 49.7 L, absorbed through one transit compartment at 1.24/h x 1.245 ",
+      "compartment, CL/F 37.6 L/h (x 0.862 in women, x 0.693 in Asian patients; ",
+      "bilirubin at 12 umol/L), ",
+      "V2/F 49.7 L (x 0.611 in Asian patients), absorbed through one transit ",
+      "compartment at 1.24/h x 1.245 ",
       "(micronised) x 0.405 (bedtime); relative F 1.681 at 50 mg and 1.965 at ",
       "25 mg; plasma only (COMT inhibition outlasts it by days). ",
       "https://www.accessdata.fda.gov/drugsatfda_docs/nda/2020/212489Orig1s000ClinPharmR.pdf"

@@ -106,6 +106,12 @@ viewerProblem <- function(entry)
   if (!is.null(entry$endogenousActivity))
     return(paste("This drug is plotted as the patient's own clotting-factor activity plus",
                  "the activity infused, not as a drug concentration."))
+  # A hepatic compartment holds drug and eliminates it (esketamine; see
+  # R/advanceTransitChain.R), and the Visualizer has no box for it: the drug
+  # in the liver, and what returns from it, would be counted as eliminated.
+  if (!is.null(entry$transitChain$hepatic))
+    return(paste("This drug is eliminated from a hepatic compartment, which the",
+                 "Visualizer does not draw."))
   units <- if (!is.null(entry$act)) "IU" else entry$Concentration.Units
   if (is.null(VIEWER_UNITS[[units]]))
     return("The viewer draws drug concentrations (mcg/mL, ng/mL, pg/mL, IU/mL, mcU/mL, mmol/L).")
@@ -625,8 +631,8 @@ viewerRun <- function(entry, minimum, maximum, category = NA_character_,
 #' at the start of each interval, as here). The viewer derives every flow from
 #' the amounts (player.js): into each tissue its capacity times the rise in its
 #' partial pressure, out of the lungs into the blood their sum, from the
-#' circuit into the lungs that plus the lungs' own rise, and out through the
-#' pop-off valve the agent delivered less the agent held.
+#' circuit into the lungs that plus the lungs' own rise, and vented, the
+#' agent delivered less the agent held.
 #'
 #' The blood (Shafer, 2026-11-17, from GasMan's display, which shows ART and
 #' VEN): `venous` is the mixed venous partial pressure, the tissues' tensions
@@ -725,12 +731,14 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
   p <- stats::setNames(lapply(seq_len(5), function(j) at(state[, j])), names(vol))
 
   # The settings in force: each a step that changes only at a dose row.
+  units <- gr$gasDose$Units
   rows <- gr$gasDose
   rows <- data.frame(Time = as.numeric(rows$Time), Drug = as.character(rows$Drug),
                      Dose = as.numeric(rows$Dose), stringsAsFactors = FALSE)
+  if (!is.null(units)) rows$Units <- as.character(units)
   rows <- rows[!is.na(rows$Time) & !is.na(rows$Dose), , drop = FALSE]
   rows <- rows[order(rows$Time), , drop = FALSE]
-  bySetting <- split(rows, rows$Drug)
+  bySetting <- gasSplitSettings(rows)
   knots <- sort(unique(c(0, rows$Time[rows$Time > 0], steps$time[steps$time > 0])))
   deadSpace <- if (is.null(gr$deadSpace)) GAS_DEAD_SPACE_FRACTION else gr$deadSpace
   # Partial pressures at the body's altitude (R/altitude.R), so the vapour
@@ -782,7 +790,16 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
     # The arterial saturation and PaO2 where an endobronchial tube shunts
     # blood (R/arterialOxygen.R; Shafer, 2026-11-19), shown under the title
     saturation = if (shunted && !is.null(gr$arterialOxygen)) at(gr$arterialOxygen$SaO2) else NULL,
-    paO2 = if (shunted && !is.null(gr$arterialOxygen)) at(gr$arterialOxygen$PaO2) else NULL,
+    paO2 = if (shunted && !is.null(gr$arterialOxygen))
+      at(if (is.null(gr$arterialOxygen$shown)) gr$arterialOxygen$PaO2 else gr$arterialOxygen$shown)
+    else NULL,
+    # The alveolar oxygen tension, mmHg, for the Visualizer's trends
+    alveolarO2 = if (shunted && !is.null(gr$arterialOxygen)) at(gr$arterialOxygen$PAO2) else NULL,
+    # End-tidal and arterial carbon dioxide (mmHg) and the arterial pH, as
+    # the app shows them (gasShownBloodGases()), for the trends
+    etCO2 = if (!is.null(gr$bloodGases)) at(gr$bloodGases$PETCO2) else NULL,
+    paCO2 = if (!is.null(gr$bloodGases)) at(gr$bloodGases$PaCO2) else NULL,
+    pH = if (!is.null(gr$bloodGases)) at(gr$bloodGases$pH) else NULL,
     # One number, or with physiology events the output in force at each time
     cardiacOutput = if (is.null(steps)) (if (is.null(gr$Qco)) body$Q_cardiac else gr$Qco)
                     else if (!is.null(gr$cardiacOutput)) gr$cardiacOutput

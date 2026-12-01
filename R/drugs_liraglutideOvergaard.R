@@ -42,9 +42,20 @@
 # added beside the others; which is the default liraglutide is a later
 # decision.
 #
-# NOT APPLIED: race and ethnicity (no field: Black x 0.92, Hispanic x 1.08 on
-# CL/F), the dose level (1.8 against 3.0 mg, x 1.02, its interval spanning 1)
-# and type 2 diabetes (no field): the curve is the reference subject's, the
+# RACE AND ETHNICITY (Table S1, the supplement; applied since 2026-11-29 from
+# the Patient Profile's Race and Hispanic or Latino fields, R/race.R).  The
+# source fitted them as two independent exponential terms on CL/F, White and
+# non-Hispanic the reference: Black exp(-0.09), Other race exp(-0.08), Asian
+# exp(-0.001) (effectively null, RSE 913%, so Asian takes the reference),
+# Hispanic exp(0.08).  Because they are separate covariates, a Black Hispanic
+# patient takes both factors, multiplied -- NOT a lumped "Hispanic wins" level.
+# Not entered on both draws the White, non-Hispanic reference, the curve shown
+# before the fields existed.  Smaller in effect than weight and sex, and the
+# forest plot's exposure ratios (Black 1.09, Hispanic 0.92, Fig. 2) fall within
+# or marginal to the no-effect band, but the Patient Profile carries them.
+#
+# NOT APPLIED: the dose level (1.8 against 3.0 mg, x 1.02, its interval spanning
+# 1) and type 2 diabetes (no field): the curve is the reference subject's, the
 # Saxenda population without diabetes; a patient with type 2 diabetes clears
 # 20% more (exp(0.18)).  Renal function (CKD-EPI, post hoc) and injection site
 # changed exposure by less than 5% and are not in the model.
@@ -76,6 +87,12 @@ LIRAGLUTIDE_OG_MALE     <- 0.27     # exp() on CL/F
 LIRAGLUTIDE_OG_AGE70    <- -0.10    # exp() on CL/F, age 70 or over
 LIRAGLUTIDE_OG_V        <- 24.6     # L
 LIRAGLUTIDE_OG_KA       <- 0.0806   # /h
+# Race and ethnicity, log scale on CL/F (Table S1); White and non-Hispanic the
+# reference.  See RACE AND ETHNICITY in the header.
+LIRAGLUTIDE_OG_BLACK    <- -0.09
+LIRAGLUTIDE_OG_OTHER    <- -0.08
+LIRAGLUTIDE_OG_ASIAN    <- -0.001   # effectively null; Asian takes the reference
+LIRAGLUTIDE_OG_HISPANIC <- 0.08
 
 #' Liraglutide pharmacokinetics (Overgaard 2016)
 #'
@@ -83,18 +100,35 @@ LIRAGLUTIDE_OG_KA       <- 0.0806   # /h
 #' 2016, the Saxenda trials); see the header of the file.
 #'
 #' @inheritParams cefazolin
+#' @param race the Patient Profile's Race category (\code{RACE_VALUES}): Black
+#'   and other races lower CL/F (exp(-0.09), exp(-0.08)); Asian and White take
+#'   the reference.
+#' @param ethnicity the Patient Profile's Hispanic or Latino category
+#'   (\code{ETHNICITY_VALUES}): Hispanic raises CL/F (exp(0.08)).  Race and
+#'   ethnicity are independent terms; "Not entered" on both draws the White,
+#'   non-Hispanic reference.
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @export
-liraglutideOvergaard <- function(weight, height, age, sex, adjustToFFM = TRUE)
+liraglutideOvergaard <- function(weight, height, age, sex, adjustToFFM = TRUE,
+                                 race = RACE_DEFAULT, ethnicity = ETHNICITY_DEFAULT)
 {
+  race      <- checkRace(race)
+  ethnicity <- checkEthnicity(ethnicity)
   # V/F has no size term: the library's volume factor with the switch on, the
   # published value (a factor of 1) with it off
   size <- pkSizeFactors(weight, height, age, sex, adjustToFFM,
                         legacyVolume = 1, legacyClearance = 1)
   pkW <- if (isTRUE(adjustToFFM)) size$pkWeight else weight
+  # Race and ethnicity, two independent exp() terms on CL/F (see RACE AND
+  # ETHNICITY); White and non-Hispanic the reference.
+  raceCoef <- if (identical(race, RACE_BLACK)) LIRAGLUTIDE_OG_BLACK
+    else if (identical(race, RACE_OTHER)) LIRAGLUTIDE_OG_OTHER
+    else 0                               # Asian (null) and White take the reference
+  ethCoef <- if (ethnicityIsHispanic(ethnicity)) LIRAGLUTIDE_OG_HISPANIC else 0
   cl <- LIRAGLUTIDE_OG_CL * (pkW / LIRAGLUTIDE_OG_WT_REF)^LIRAGLUTIDE_OG_WT_EXP *
     exp(LIRAGLUTIDE_OG_MALE * (sex == SEX_MALE)) *
-    exp(LIRAGLUTIDE_OG_AGE70 * (age >= 70))
+    exp(LIRAGLUTIDE_OG_AGE70 * (age >= 70)) *
+    exp(raceCoef) * exp(ethCoef)
 
   default <- list(
     v1  = LIRAGLUTIDE_OG_V * size$volume, v2 = 1, v3 = 1,
@@ -112,7 +146,8 @@ liraglutideOvergaard <- function(weight, height, age, sex, adjustToFFM = TRUE)
     reference = paste0(
       "Overgaard 2016 (2931 adults with overweight or obesity, 1.8 and 3.0 mg): one ",
       "compartment, CL/F 0.86 L/h x (weight/100)^0.68 x exp(0.27) in men x exp(-0.10) ",
-      "at 70 or over, V/F 24.6 L, ka 0.0806/h; without diabetes (x exp(0.18) with type ",
+      "at 70 or over x race (Black exp(-0.09), other exp(-0.08)) x ethnicity (Hispanic ",
+      "exp(0.08)), V/F 24.6 L, ka 0.0806/h; without diabetes (x exp(0.18) with type ",
       "2 diabetes, not applied); concentration only. ",
       "https://doi.org/10.1007/s40262-016-0410-7"
     )

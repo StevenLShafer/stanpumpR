@@ -350,6 +350,7 @@ test_that("exactly the drugs meant to be plasma-only lack an effect site", {
     "vonicogAlfa", "factorVIIIvwf", "humateP",  # Vonvendi, Humate-P and the factor VIII it protects (2026-11-28)
     "idarucizumab",  # plasma only, no band (2026-11-28)
     "eptacogAlfa",   # plasma only, no band (2026-11-28)
+    "factorII", "factorVII", "factorIX", "factorX",  # Kcentra's factors (2026-11-29)
     "ceftazidime",  # Avycaz's drawn component (2026-11-25)
     "imipenem",  # plasma only (2026-11-25)
     "codeine", "tramadol", "prednisone",
@@ -421,7 +422,7 @@ test_that("exactly the drugs meant to be plasma-only lack an effect site", {
     "levosimendan",  # no measured time to peak haemodynamic effect (2026-11-25)
     "OR1896",  # levosimendan's metabolite, concentration only (2026-11-27)
     # narrow-therapeutic-window drugs (2026-11-12): plasma only
-    "theophylline", "lithiumCarbonate", "tranexamicAcid", "caffeineNeonatal", "tacrolimus", "sotalol", "voriconazole", "posaconazole", "fluconazole", "micafungin", "caspofungin", "caspofunginWurthwein", "caspofunginXu", "isavuconazole", "micafunginJullien", "micafunginWasmann", "teicoplanin", "teicoplaninKim", "teicoplaninZhang", "clozapine", "norclozapine", "tobramycin", "amikacin", "linezolid", "ganciclovir", "sirolimus", "everolimus", "cyclosporine", "scopolamine", "flecainide", "mexiletine", "amitriptyline", "dofetilide", "quinidine", "nortriptyline", "meropenem", "piperacillin",
+    "theophylline", "lithiumCarbonate", "tranexamicAcid", "caffeineNeonatal", "tacrolimus", "sotalol", "voriconazole", "posaconazole", "fluconazole", "micafungin", "caspofungin", "caspofunginWurthwein", "caspofunginXu", "cefuroxime", "cefuroximeAlqahtani", "cefuroximeMouton", "cefuroximeSchouwenburg", "levofloxacin", "levofloxacinPreston", "levofloxacinTao", "moxifloxacin", "amoxicillin", "doxycycline", "azithromycin", "ciprofloxacin", "polymyxinB", "fosfomycin", "clonidine", "isavuconazole", "micafunginJullien", "micafunginWasmann", "teicoplanin", "teicoplaninKim", "teicoplaninZhang", "clozapine", "norclozapine", "tobramycin", "amikacin", "linezolid", "ganciclovir", "sirolimus", "everolimus", "cyclosporine", "scopolamine", "flecainide", "mexiletine", "amitriptyline", "dofetilide", "quinidine", "nortriptyline", "meropenem", "piperacillin", "baclofen", "trimethoprim", "sulfamethoxazole",
     # pulmonary hypertension (2026-11-15): plasma only
     "treprostinil", "sildenafil", "tadalafil", "riociguat", "selexipag", "ACT333679",
     # suzetrigine and its metabolite (2026-11-16): plasma only
@@ -441,9 +442,14 @@ test_that("exactly the drugs meant to be plasma-only lack an effect site", {
     "tafenoquine",
     # dolutegravir (Zhang 2015, 2026-11-27): plasma only
     "dolutegravir",
+    # maribavir (Sun 2025, 2026-12-01): plasma only
+    "maribavir",
     # tecovirimat (Leeds 2013), maraviroc (Chan 2008), quinine and its
     # candidates (Kloprogge 2014, Le Jouan 2005), 2026-11-28: plasma only
-    "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan",
+    "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan", "primaquine", "emtricitabine", "tenofovirAlafenamide", "tenofovir", "bictegravir", "raltegravir", "cabotegravir", "doravirine", "abacavir", "nevirapine", "zidovudine", "darunavir", "molnupiravir",
+    "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan", "primaquine", "emtricitabine", "tenofovirAlafenamide", "tenofovir", "bictegravir", "raltegravir", "cabotegravir", "doravirine", "abacavir", "nevirapine", "zidovudine", "darunavir", "nirmatrelvir",
+    "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan", "primaquine", "emtricitabine", "tenofovirAlafenamide", "tenofovir", "bictegravir", "raltegravir", "cabotegravir", "doravirine", "abacavir", "nevirapine", "zidovudine", "darunavir", "oseltamivir", "oseltamivirCarboxylate",
+    "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan", "primaquine", "emtricitabine", "tenofovirAlafenamide", "tenofovir", "bictegravir", "raltegravir", "cabotegravir", "doravirine", "abacavir", "nevirapine", "zidovudine", "darunavir", "nirmatrelvir", "lopinavir",
     # hydroxychloroquine (Carmichael 2003, 2026-11-28): whole blood, plasma only
     "hydroxychloroquine",
     # chloroquine (Abd-Rahman 2020, 2026-11-29): whole blood, plasma only
@@ -452,10 +458,28 @@ test_that("exactly the drugs meant to be plasma-only lack an effect site", {
     "tamsulosin",
     # rosuvastatin (Courlet 2021, 2026-11-19): plasma only
     "rosuvastatin",
+    # atorvastatin (Stillemans 2022, 2026-11-30): plasma only
+    "atorvastatin",
+    # amlodipine (Song 2013, 2026-11-30): plasma only
+    "amlodipine",
+    # pantoprazole (Knebel 2011, 2026-11-30): plasma only
+    "pantoprazole",
+    # trazodone (Oggianu 2023, 2026-12-01): plasma only
+    "trazodone",
+    # furosemide (Van Wart 2014, 2026-12-01): plasma only
+    "furosemide",
+    # allopurinol, plotted as oxypurinol (Hishe 2023, 2026-12-01): plasma only
+    "allopurinol",
+    # spironolactone and canrenone (Tatipalli 2021, 2026-12-01): plasma only
+    "spironolactone", "canrenone",
     # evolocumab (Kuchimanchi 2018, 2026-11-19): plasma only, Michaelis-Menten engine
     "evolocumab",
     # tocilizumab (Moes 2022, 2026-11-28): plasma only, Michaelis-Menten engine
     "tocilizumab",
+    # basiliximab and its three age-group candidates (Simulect label, 2026-11-30)
+    "basiliximab", "basiliximabAdults", "basiliximabChildren", "basiliximabAdolescents",
+    # vilobelimab (FDA EUA review, 2026-11-30): plasma only, saturable
+    "vilobelimab",
     # mirabegron (FDA review of NDA 202611, 2026-11-19): plasma only
     "mirabegron",
     # anakinra (Urien 2013, 2026-11-25): plasma only
@@ -472,6 +496,11 @@ test_that("exactly the drugs meant to be plasma-only lack an effect site", {
     "thrombomodulinAlfa",
     "emicizumab",
     "tenecteplase",
+    # noresketamine (Perez-Ruixo 2021, 2026-11-30): esketamine's metabolite,
+    # plasma only; no effect of it was measured
+    "noresketamine",
+    # alteplase (Tanswell 1992, 2026-11-29): plasma only, thrombolytic
+    "alteplase",
     # irbesartan (Karatza 2020, 2026-11-20): plasma only, provisional
     "irbesartan",
     # modafinil (FDA review of NDA 20-717, 2026-11-19): plasma only, R + S parallel systems

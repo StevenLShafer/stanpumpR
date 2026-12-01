@@ -34,8 +34,10 @@ test_that("pinned values: the reference man with the switch off, a heavy woman w
   )
   expect_equal_rounded(actual, expected)
   pk <- efmoroctocogAlfa(110, 165, 50, "female", TRUE)$PK$default
+  anchor <- cohortFactorsIndependent(FACTOR_VIII_COHORT)
   expect_equal_rounded(c(pk$v1, pk$v2, pk$cl1, pk$cl2),
-                       c(2.880294, 0.3443727, 0.002224342, 0.002276692))
+                       c(2.880294, 0.3443727 / anchor$volume, 0.002224342,
+                         0.002276692 / anchor$clearance))
 })
 
 test_that("the checks in the header, at the source's medians", {

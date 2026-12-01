@@ -335,10 +335,16 @@ test_that("a temperature step carries the agent in each tissue across, and MAC s
   # 11 Torr less, the dry gases 1.6% more of the pressure, and the lungs draw
   # that much gas from the circuit at the inspired composition
   # (gasStateAcrossPressure()), here raising the alveolar sevoflurane by 1%
+  # (and by 2% since carbon dioxide became a state, 2026-11-29: the
+  # capillary blood keeps its carbon dioxide content, so in the cooled lung
+  # its tension, and the alveolar gas's, is a fifth lower, and that room too
+  # is filled from the circuit)
   expect_gt(after[2], before[2])
-  expect_equal(after[2], before[2], tolerance = 1.5e-2)
+  expect_equal(after[2], before[2], tolerance = 2.5e-2)
+  co2 <- st$carbonDioxide[i, 1]
   expect_lte(after[2] - before[2],
-             (gasHumidityRatio(b1) - gasHumidityRatio(b0)) * max(before[1], after[1]) * 1.001)
+             (gasHumidityRatio(b1) - gasHumidityRatio(b0) +
+                (co2[1] - co2[2]) / GAS_ALVEOLAR_TORR) * max(before[1], after[1]) * 1.001)
   # and since the fifth piece by one part in a hundred: the cooled body
   # consumes 29% less oxygen (a Q10 of 2.0, gasMetabolicFactor()), so less
   # make-up gas is drawn from the circuit

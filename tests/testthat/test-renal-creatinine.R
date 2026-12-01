@@ -2,6 +2,8 @@
 # See R/renalFunction.R.
 
 renalDrugs <- c("mycophenolate",  # Cockcroft-Gault on CL and V1 (van Hest 2005)
+                "baclofen",  # CKD-EPI 2009 on CL/F (Vourc'h 2019, 2026-12-01)
+                "trimethoprim", "sulfamethoxazole",  # CKD-EPI 2009 on CL (Leegwater 2024, Bactrim)
                 "idarucizumab",  # Cockcroft-Gault on CL (derived from Glund 2017)
                 "mannitol", "vancomycin", "vancomycinKidneyTransplant", "gentamicin", "cefazolin", "sugammadex",
                 "gabapentin", "pregabalin", "oxycodone", "hydrocodone", "meloxicam",
@@ -24,6 +26,16 @@ renalDrugs <- c("mycophenolate",  # Cockcroft-Gault on CL and V1 (van Hest 2005)
                 # fitted no body-size term either, so weight reaches it only
                 # through Cockcroft-Gault.
                 "hydrochlorothiazide",
+                # furosemide (Van Wart 2014): renal clearance linear in
+                # Cockcroft-Gault (R/drugs_furosemide.R)
+                "furosemide",
+                # ciprofloxacin (Guo 2022): a linear MDRD eGFR term on clearance
+                "ciprofloxacin",
+                # fosfomycin (Edwina 2023): a power of the de-indexed CKD-EPI eGFR
+                "fosfomycin",
+                # allopurinol (Hishe 2023): oxypurinol CL/F a power of
+                # Cockcroft-Gault (R/drugs_allopurinol.R)
+                "allopurinol",
                 # Carboplatin (Duffull 1997): an adjusted Cockcroft-Gault term
                 # (R/drugs_carboplatin.R)
                 "carboplatin",
@@ -156,7 +168,23 @@ renalDrugs <- c("mycophenolate",  # Cockcroft-Gault on CL and V1 (van Hest 2005)
                 # Cockcroft-Gault per 1.73 m2 (Gehan-George), linear on both
                 # renal and non-renal clearance (Agerso 2004,
                 # R/drugs_desmopressin.R)
-                "desmopressin")
+                "desmopressin",
+                "emtricitabine",  # Cockcroft-Gault on CL/F: the Emtriva label's line
+                # below 140 mL/min, Valade 2014 above (R/drugs_emtricitabine.R)
+                "cefuroxime", "cefuroximeAlqahtani", "cefuroximeMouton",
+                "cefuroximeSchouwenburg", "levofloxacin", "levofloxacinPreston",
+                "levofloxacinTao",  # levofloxacin: Cockcroft-Gault (Preston), the child's own creatinine (Tao);
+                # cefuroxime: Cockcroft-Gault (Alqahtani), absolute
+                # MDRD (Mouton), bedside Schwartz (Schouwenburg); the group's
+                # signature is their union (R/modelSelection.R)
+                # Cockcroft-Gault on tenofovir's CL/F (Thoueille 2023); TAF
+                # names the field so the tenofovir it forms reads it
+                "tenofovirAlafenamide", "tenofovir",
+                # Cockcroft-Gault per 1.73 m2 on clearance, a hinge at 70.1 mL/min (Chan 2023)
+                "nirmatrelvir",
+                # Cockcroft-Gault on ideal weight per 1.73 m2, bedside Schwartz
+                # under 18, on the carboxylate's clearance (Kamal 2013)
+                "oseltamivirCarboxylate")
 
 # The elimination clearance of each of a drug's systems: its own and those of
 # its parallel systems (meloxicam's renal term is on its intravenous system),
@@ -256,6 +284,25 @@ test_that("a raised creatinine raises the bioavailability where the renal term i
 # the creatinine clearance and so raises V1.
 renalOnVolume <- c("rocuronium")
 
+# A parent that names the creatinine only so that the metabolite it forms
+# reads it: tenofovir alafenamide's own clearance is not renal, the tenofovir
+# it forms is (R/drugs_tenofovirAlafenamide.R); tenofovir is checked itself.
+renalOnMetabolite <- c("tenofovirAlafenamide")
+
+test_that("a raised creatinine lowers the metabolite's clearance where the parent forms it", {
+  for (drug in renalOnMetabolite) {
+    met <- get(drug, mode = "function")(70, 170, 50, "male")$metabolite$name
+    normal <- getDrugPK(met, 70, 170, 50, "male")
+    raised <- getDrugPK(met, 70, 170, 50, "male", creatinine = 3)
+    expect_lt(raised$PK$default$cl1, normal$PK$default$cl1, label = drug)
+    # and getDrugPK() hands the parent's creatinine on to the metabolite it
+    # forms (CodeRabbit on #1067): the formed metabolite's coefficients move
+    formed <- function(...) getDrugPK(drug, 70, 170, 50, "male", ...)$PK$default$metabolite$coefs
+    expect_false(isTRUE(all.equal(formed(creatinine = 3), formed())), label = drug)
+    expect_equal(formed(creatinine = assumedCreatinine(50, "male")), formed(), label = drug)
+  }
+})
+
 test_that("a raised creatinine raises V1 where the renal term is on the volume", {
   for (drug in renalOnVolume) {
     normal <- getDrugPK(drug, 70, 170, 50, "male")
@@ -282,7 +329,7 @@ test_that("a raised creatinine raises clearance and V1 where the source says so"
 
 test_that("a raised creatinine lowers every renal clearance", {
   for (drug in setdiff(renalDrugs, c(renalOnBioavailability, renalOnVolume,
-                                     renalRaisesClearance))) {
+                                     renalRaisesClearance, renalOnMetabolite))) {
     normal <- systemClearances(getDrugPK(drug, 70, 170, 50, "male"))
     raised <- systemClearances(getDrugPK(drug, 70, 170, 50, "male", creatinine = 3))
     expect_lt(min(raised - normal), 0, label = drug)

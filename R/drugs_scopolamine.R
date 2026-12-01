@@ -65,6 +65,14 @@
 # library's reference man and scaled by fat-free mass with the switch on,
 # fixed with it off.  The patch's delivery does not scale.
 #
+# BODY SIZE ANCHOR (Steven L. Shafer, 2026-11-18; docs/weight-adjustment.md,
+# Anchoring at the source's cohort): fixed published values belong to the
+# source's cohort, not the reference man.  Liem-Moolenaar 2011 prints only
+# ranges (Methods, PDF p2, read 2026-11-29): 90 men aged 18-55 years with a
+# BMI of 18-28.5 kg/m2, and no central weight, BMI or age.  Anchoring at a
+# range's midpoint was considered and not adopted: the values stay at the
+# reference man (Shafer, 2026-11-29: "Keep the reference").
+#
 # NOT MODELLED
 # ============
 # The effect site: Liem-Moolenaar's equilibration half-lives run from 17 min

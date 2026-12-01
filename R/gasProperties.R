@@ -779,36 +779,89 @@ GAS_DEFAULT_VA_WEIGHT_EXPO <- 0.75
 
 #' Default minute ventilation for a patient, L/min
 #'
-#' The minute ventilation whose alveolar part is GasMan's default alveolar
-#' ventilation: 4 L/min at 70 kg, scaled by \code{(weight / 70)^0.75}.  With a
-#' dead space of 30% that is 5.7 L/min at 70 kg.
+#' The ventilation to SET, per kilogram, at which a patient ventilated with a
+#' fresh gas flow of the same rate holds an arterial carbon dioxide of 40
+#' mmHg, the tension every run starts at (\code{gasCO2Start()}): 4.5 L/min at
+#' 70 kg, 64 mL/kg/min.  Steven L. Shafer, 2026-11-29: "the plot should open
+#' with CO2 of 40. The ventilator and fresh gas flow should be set to give a
+#' CO2 of 40, which is where the patient starts", and, of the scaling,
+#' "Physicians set up default ventilation per kg. After all, they don't know
+#' FFM in real time. Let's stay with per kg."
 #'
-#' DECIDED (Shafer, 2026-11-25): this default stays scaled with total
-#' weight, "That is how clinicians think about it", although the gas
-#' compartments now follow fat-free and fat mass (getGasBody()).  The
-#' question as put: a 150 kg man of 170 cm gets 10.1 L/min against 5.7 at
-#' 70 kg, and his 90% fall of brain sevoflurane after five hours at 2.5%
-#' inspired is 17 minutes against 27.5 at 70 kg (56 at a fixed 5.7 L/min; 114
-#' with the old linear compartments at 5.7); following fat-free mass would
-#' have given him about 7.5 L/min.
+#' Worked from the engine's own relations at the 70 kg standard, 37 C, sea
+#' level, a shunt of 10%, an I:E ratio of 1:2 and normal metabolism: the
+#' alveolar ventilation that excretes the production at the alveolar tension
+#' in step with an arterial 40 (\code{gasCO2Production()},
+#' \code{gasCO2GasCapacity()}), 4.3 L/min; over the dead space; and less what
+#' the fresh gas adds to the delivered ventilation when it flows at the
+#' ventilator's rate (\code{gasInspiratoryFraction()},
+#' \code{gasFreshGasExpansion()}), which is the air the dose table's rules
+#' start with (\code{ensureGasAir()}).  Then in proportion to weight, as the
+#' oxygen consumption and the carbon dioxide production are.  At another
+#' fresh gas flow the carbon dioxide differs: less flow, more carbon dioxide.
+#'
+#' Until 2026-11-29 it was GasMan's alveolar 4 L/min at 70 kg, scaled by
+#' \code{(weight / 70)^0.75}, 5.7 L/min at 70 kg, which with the air at the
+#' same rate opened at an arterial 31 mmHg.  Total weight, not fat-free mass,
+#' has been his decision since 2026-11-25 ("That is how clinicians think
+#' about it").
 #'
 #' @param weight patient weight, kg.  Falls back to 70 kg if missing or invalid.
 #' @param deadSpace dead space as a fraction of minute ventilation
+#' @param compensated TRUE for a ventilation row in \code{GAS_VENTILATION_FGC_UNITS}:
+#'   the fresh gas adds nothing, so the same ventilation delivered needs a
+#'   higher setting
 #' @returns minute ventilation in L/min, rounded so it reads cleanly in the
 #'   dose table: to 0.1 L/min from 1 L/min up, and to two significant figures
-#'   below.  Rounded to 0.1 L/min throughout, a patient under 0.126 kg (the
-#'   Patient Profile takes 0.1 kg) was given 0 L/min, the apnoea the default
-#'   exists to prevent (\code{ensureGasVentilation()}), and every patient under
-#'   about 7 kg was off by up to 30 percent (0.1 L/min for 0.14 at 0.5 kg; found by
-#'   the session that addressed Carbon's third UI audit, 2026-11-15).
+#'   below.  Rounded to 0.1 L/min throughout, the smallest patients were given
+#'   0 L/min, the apnoea the default exists to prevent
+#'   (\code{ensureGasVentilation()}; found by the session that addressed
+#'   Carbon's third UI audit, 2026-11-15).
 #' @export
-defaultGasVentilation <- function(weight = 70, deadSpace = GAS_DEAD_SPACE_FRACTION)
+defaultGasVentilation <- function(weight = 70, deadSpace = GAS_DEAD_SPACE_FRACTION,
+                                  compensated = FALSE)
 {
   if (length(weight) != 1 || !is.finite(weight) || weight <= 0) weight <- 70
-  ventilation <- GAS_DEFAULT_VA_70KG * (weight / 70)^GAS_DEFAULT_VA_WEIGHT_EXPO /
-    (1 - deadSpace)
+  body <- getGasBody(70)
+  body$shunt <- GAS_SHUNT_ANESTHESIA
+  body$ieRatio <- GAS_IE_DEFAULT
+  alveolar <- gasCO2Start(body, body$Q_cardiac, 70)[["alveolar"]]
+  VA <- gasCO2Production(body) / (gasCO2GasCapacity(body) * alveolar)
+  # what a fresh gas flow of the same rate adds to the ventilation delivered:
+  # nothing with fresh gas compensation
+  added <- if (isTRUE(compensated)) 0 else gasInspiratoryFraction(body) * gasFreshGasExpansion(body)
+  ventilation <- VA / (1 - deadSpace) / (1 + added) * weight / 70
   if (ventilation >= 1) round(ventilation, 1) else signif(ventilation, 2)
 }
+
+
+#' The least ventilation a ventilator may start at
+#'
+#' Steven L. Shafer, 2026-12-01: "There should also be a minimum ventilator
+#' setting that assures oxygenation on room air.  The ventilator can start
+#' faster than that setting, but not slower."  \code{GAS_VENTILATION_MIN_PER_KG}
+#' (50 mL/kg/min, 3.5 L/min at 70 kg) is the least at which the engine's
+#' patient, on air at the same rate, at sea level and 37 C with the 10% shunt,
+#' settles at an arterial saturation above 90% (91.2% at 70 kg, with an
+#' arterial carbon dioxide of 51 mmHg; 85.7% at 43 mL/kg/min).  The 90% and
+#' the round figure are Claude's choice, a \code{[decision]} for him.
+#' Rounded as \code{defaultGasVentilation()} is, and never above it.
+#' @param weight kg
+#' @param compensated TRUE for a ventilation row in \code{GAS_VENTILATION_FGC_UNITS}
+#' @returns L/min
+#' @keywords internal
+minimumGasVentilation <- function(weight = 70, compensated = FALSE)
+{
+  if (length(weight) != 1 || !is.finite(weight) || weight <= 0) weight <- 70
+  ventilation <- GAS_VENTILATION_MIN_PER_KG * weight
+  # With fresh gas compensation the same ventilation delivered needs a higher
+  # setting, in the ratio of the two defaults
+  if (isTRUE(compensated))
+    ventilation <- ventilation * defaultGasVentilation(70, compensated = TRUE) / defaultGasVentilation(70)
+  ventilation <- if (ventilation >= 1) round(ventilation, 1) else signif(ventilation, 2)
+  min(ventilation, defaultGasVentilation(weight, compensated = compensated))
+}
+GAS_VENTILATION_MIN_PER_KG <- 0.050
 
 
 # Fresh-gas oxygen fraction the oxygen row starts at when it is added
@@ -921,9 +974,13 @@ gasInspiratoryFraction <- function(body)
 #' @param MVset the ventilator's setting, L/min
 #' @param deadSpace dead space as a fraction of the ventilation
 #' @param body a gas body
+#' @param compensated TRUE with fresh gas compensation
+#'   (\code{gasSplitSettings()})
 #' @returns alveolar ventilation, L/min
 #' @keywords internal
-gasWashoutVentilation <- function(MVset, deadSpace, body)
+gasWashoutVentilation <- function(MVset, deadSpace, body, compensated = FALSE)
 {
+  # with fresh gas compensation the ventilation delivered is the setting
+  if (isTRUE(compensated)) return(MVset * (1 - deadSpace))
   MVset / (1 - gasInspiratoryFraction(body)) * (1 - deadSpace)
 }

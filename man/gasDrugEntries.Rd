@@ -11,7 +11,9 @@ gasDrugEntries(
   maximum = 60,
   washout = NULL,
   age = 50,
-  macThreshold = GAS_MAC_THRESHOLD
+  macThreshold = GAS_MAC_THRESHOLD,
+  bloodGases = FALSE,
+  phStat = FALSE
 )
 }
 \arguments{
@@ -32,6 +34,16 @@ MAC to fall to \code{macThreshold}.  See R/gasRecovery.R.}
 \item{age}{patient age in years, for the age-adjusted thresholds}
 
 \item{macThreshold}{threshold for the MAC series, in multiples of MAC}
+
+\item{bloodGases}{\code{"carbonDioxide"} to add the carbon dioxide panel
+alone; TRUE to add the carbon dioxide, pH and oxygen
+saturation series (\code{GAS_BLOOD_GAS_SERIES}), for a run that carries
+carbon dioxide as a state}
+
+\item{phStat}{whether the arterial carbon dioxide, pH and oxygen tension are
+shown at the patient's temperature (the pH-stat display) rather than as a
+blood gas machine reads them at 37 C (alpha-stat, the default).  It
+changes only what is shown.}
 }
 \value{
 a named list of drug-shaped entries, empty if there is nothing to

@@ -4,7 +4,15 @@
 \alias{istradefylline}
 \title{Istradefylline pharmacokinetics (oral)}
 \usage{
-istradefylline(weight, height, age, sex, adjustToFFM = TRUE)
+istradefylline(
+  weight,
+  height,
+  age,
+  sex,
+  adjustToFFM = TRUE,
+  race = RACE_DEFAULT,
+  ethnicity = ETHNICITY_DEFAULT
+)
 }
 \arguments{
 \item{weight}{weight in kg}
@@ -21,6 +29,14 @@ patient's fat-free mass as described in the
 \code{FALSE} reproduces the published size scaling exactly.  Each drug
 file's header says what the switch changes for that model; for cefazolin
 it also sets the weight the creatinine-clearance estimate uses.}
+
+\item{race}{the Patient Profile's Race category (\code{RACE_VALUES})}
+
+\item{ethnicity}{the Patient Profile's Hispanic or Latino category
+(\code{ETHNICITY_VALUES}).  The source lumps Hispanic/Latino, African
+American and other races into one CL/F factor (\code{ISTRADEFYLLINE_CL_LUMPED}),
+with Asian \code{ISTRADEFYLLINE_CL_ASIAN} and Caucasian the reference; a
+Hispanic patient of any race takes the lumped factor (Shafer, 2026-11-29).}
 }
 \value{
 a list in the shape \code{getDrugPK()} expects

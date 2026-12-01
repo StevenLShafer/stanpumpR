@@ -4,7 +4,14 @@
 \alias{semaglutideOral}
 \title{Oral semaglutide pharmacokinetics (Rybelsus), outpatient use}
 \usage{
-semaglutideOral(weight, height, age, sex, adjustToFFM = TRUE)
+semaglutideOral(
+  weight,
+  height,
+  age,
+  sex,
+  adjustToFFM = TRUE,
+  race = RACE_DEFAULT
+)
 }
 \arguments{
 \item{weight}{weight in kg}
@@ -21,6 +28,10 @@ patient's fat-free mass as described in the
 \code{FALSE} reproduces the published size scaling exactly.  Each drug
 file's header says what the switch changes for that model; for cefazolin
 it also sets the weight the creatinine-clearance estimate uses.}
+
+\item{race}{the Patient Profile's Race category (\code{RACE_VALUES}): an
+Asian patient has F 10\% higher (\code{SEMAGLUTIDE_ORAL_ASIAN_F}), every
+other category and Not entered the non-Asian reference.}
 }
 \value{
 a list in the shape \code{getDrugPK()} expects

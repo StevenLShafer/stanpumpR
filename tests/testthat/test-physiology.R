@@ -454,7 +454,7 @@ test_that("the panel note counts the inhaled agents only when cardiac output mov
   liver <- txt(c(liver = 0.5))
   # altitude and endobronchial intubation too (Carbon's second repository
   # audit, A2-F24)
-  expect_match(liver, "respond only to cardiac output, body temperature and their own settings: altitude, endobronchial intubation, shunt, haemoglobin, metabolism and the respiratory quotient.",
+  expect_match(liver, "respond only to cardiac output, body temperature and their own settings: altitude, endobronchial intubation, shunt, haemoglobin, metabolism, the respiratory quotient and bicarbonate.",
                fixed = TRUE)
   # One of those settings moved: the agents are changed, and the note says so
   # (Devin's review of PR 1039)
@@ -472,11 +472,11 @@ test_that("simulateGases() keeps its positional arguments: physiology comes last
   args <- names(formals(simulateGases))
   expect_identical(args[1:9], c("doseTable", "weight", "age", "maximum", "cardiacOutput",
                                 "uptakeEffect", "circuit", "deadSpace", "oxygenUptake"))
-  expect_identical(utils::tail(args, 14),
+  expect_identical(utils::tail(args, 15),
                    c("physiology", "temperature", "altitude", "endobronchial",
                      "physiologyEvents", "haemoglobin", "shunt", "height", "sex",
                      "adjustToFFM", "volumeConversion", "ieRatio", "metabolism",
-                     "respiratoryQuotient"))
+                     "respiratoryQuotient", "bicarbonate"))
   # The old positional call that turns the uptake coupling off still does.
   expect_equal(simulateGases(SEVO_RUN, 70, 50, 30, NULL, FALSE)$results,
                simulateGases(SEVO_RUN, 70, 50, 30, uptakeEffect = FALSE)$results)
@@ -542,8 +542,10 @@ test_that("the email workbook records the physiology sliders", {
   # The factors, the body temperature, the altitude (R/altitude.R) and
   # endobronchial intubation with its shunt fraction (R/endobronchial.R)
   # and the haemoglobin (R/arterialOxygen.R), and the I:E ratio
-  # (R/gasProperties.R), and the metabolism and the respiratory quotient
-  expect_equal(nrow(rows), length(PHYSIOLOGY_FACTORS) + 8)
+  # (R/gasProperties.R), and the metabolism and the respiratory quotient,
+  # and the bicarbonate (R/gasCarbonDioxide.R)
+  expect_equal(nrow(rows), length(PHYSIOLOGY_FACTORS) + 9)
+  expect_equal(rows$Value[grepl("Bicarbonate", rows$Covariate)], "24")
   expect_equal(rows$Value[grepl("Metabolism", rows$Covariate)], "1")
   expect_equal(rows$Value[grepl("Respiratory quotient", rows$Covariate)], "0.8")
   off <- physiologyCovariateRows(NULL, metabolism = 1.5, respiratoryQuotient = 0.9)
@@ -562,7 +564,7 @@ test_that("the email workbook records the physiology sliders", {
   expect_equal(rows$Value[rows$Covariate == "Liver function (multiple of normal)"], "normal")
   n <- length(PHYSIOLOGY_FACTORS)
   expect_true(all(physiologyCovariateRows(NULL)$Value[seq_len(n)] == "normal"))
-  expect_true(all(utils::head(physiologyCovariateRows("x", "y", "z")$Value, -6) == "unreadable"))
+  expect_true(all(utils::head(physiologyCovariateRows("x", "y", "z")$Value, -7) == "unreadable"))
 })
 
 # ---- Body temperature (Shafer, 2026-11-16) ----------------------------------
@@ -734,13 +736,18 @@ test_that("the physiology panel opens on what the sliders are for (Shafer, 2026-
   controls <- regexpr('id="physiology-controls"', html, fixed = TRUE)
   expect_gt(intro, 0)
   expect_gt(controls, intro)
-  # The controls start hidden, and hold every slider and the reset
+  # The controls start hidden, and hold the multiples and the temperature;
+  # the reset and the note follow them
   expect_match(html, 'id="physiology-controls" style="display: none;"', fixed = TRUE)
   tail <- substring(html, controls)
   for (id in c(physiologyInputId(PHYSIOLOGY_FACTORS), "physiology_temperature",
-               "physiology_altitude", "endobronchialIntubation",
                "physiologyReset", "physiologyNote"))
     expect_match(tail, paste0('id="', id, '"'), fixed = TRUE)
+  # The ventilated patient's controls come before the statement, shown with
+  # a ventilation row and without the button (Shafer, 2026-11-30)
+  head <- substring(html, 1, intro)
+  for (id in c("physiology_altitude", "endobronchialIntubation", "physiology_shunt"))
+    expect_match(head, paste0('id="', id, '"'), fixed = TRUE)
   # The statement: covariates belong in the Patient Profile, and a button
   # shows the sliders
   introHtml <- substring(html, intro, controls)
@@ -760,8 +767,11 @@ test_that("the physiology panel opens on what the sliders are for (Shafer, 2026-
 test_that("a session whose physiology is off normal is shown the sliders", {
   shiny::testServer(app_server, {
     messages <- character(0)
-    session$sendCustomMessage <- function(type, message)
+    reveals <- logical(0)
+    session$sendCustomMessage <- function(type, message) {
       messages <<- c(messages, type)
+      if (type == "physiology_show") reveals <<- c(reveals, isTRUE(message$reveal))
+    }
     shown <- function() sum(messages == "physiology_show")
     session$setInputs(physiology_cardiac = 0, physiology_liver = 0,
                       physiology_renal = 0, physiology_gi = 0,
@@ -780,6 +790,16 @@ test_that("a session whose physiology is off normal is shown the sliders", {
     session$elapse(PHYSIOLOGY_DEBOUNCE_MS + 100)
     session$flushReact()
     expect_gt(shown(), before)
+    expect_true(all(reveals))
+    # A ventilated patient's control alone opens the section and leaves the
+    # statement: it is not behind the button (Devin's review of PR 1095)
+    reveals <- logical(0)
+    session$setInputs(physiology_temperature = PHYSIOLOGY_TEMPERATURE_DEFAULT,
+                      physiology_shunt = 20)
+    session$elapse(PHYSIOLOGY_DEBOUNCE_MS + 100)
+    session$flushReact()
+    expect_gte(length(reveals), 1)
+    expect_false(reveals[length(reveals)])
   })
 })
 

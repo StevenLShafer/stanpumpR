@@ -27,7 +27,7 @@ The models fitted in healthy volunteers describe a different population. Macpher
 
 ### Body size
 
-The published parameters have no size covariate. With [the scaling switch](help:models/fat-free-mass) on they scale by fat-free mass from the 70 kg reference man; with it off they are the published values for everyone. They should be anchored at Courlet's cohort (75 kg, 55 years, mostly men), but the paper prints no height, and the population height the rule needs could not be obtained when the model was built. Anchoring would lower this model's values by 1% to 5%.
+The published parameters have no size covariate. With [the scaling switch](help:models/fat-free-mass) on they scale by fat-free mass from Courlet's cohort (57 men and 8 women, median 75 kg and 55 years), so a patient like the cohort's receives the published values; with it off they are the published values for everyone. The paper prints no height, so each sex's is the mean Swiss adult height for people born in 1963 (NCD Risk Factor Collaboration, *eLife* 2016), less the small loss of height with age: 175.5 cm for men and 163.0 cm for women.
 
 ### Dose
 
@@ -36,7 +36,3 @@ Crestor tablets are labelled as rosuvastatin (5 mg contains 5.2 mg of rosuvastat
 ### The band
 
 No band is drawn. Statins are dosed to the cholesterol response, not to a concentration, and no therapeutic range for rosuvastatin is established; the Crestor label states none.
-
-### Pregnancy
-
-Two paired studies from Ribeirão Preto measured rosuvastatin in the third trimester. Pego and colleagues (2024, healthy women) found the 24-hour area twice that 8 to 12 weeks after delivery (18.7 against 9.5 ng·h/mL); Moreira and colleagues (2023, women living with HIV) found 19.5 against 13.3 postpartum and 13.8 in nonpregnant women. The half-life did not change, so the rise is in bioavailability. Because the postpartum values were unusually low, the rise against a woman who is not pregnant lies somewhere between 1.4- and 2-fold. Only the abstracts of these studies were read, and nothing is applied. The label advises stopping rosuvastatin when pregnancy is recognised.

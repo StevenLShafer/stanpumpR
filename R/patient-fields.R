@@ -237,6 +237,21 @@ patientFieldTooltip <- function(arg, drugDefaults = getDrugDefaultsGlobal()) {
       "any concentrate. The factor IX curve is this activity plus the",
       "activity infused, so a perioperative target can be read on it."
     ),
+    factorIIBaseline = paste(
+      "The patient's own factor II activity, in IU/dL (% of normal), before",
+      "any concentrate; low in a patient taking warfarin. The factor II curve",
+      "is this activity plus the activity infused."
+    ),
+    factorVIIBaseline = paste(
+      "The patient's own factor VII activity, in IU/dL (% of normal), before",
+      "any concentrate; low in a patient taking warfarin. The factor VII curve",
+      "is this activity plus the activity infused."
+    ),
+    factorXBaseline = paste(
+      "The patient's own factor X activity, in IU/dL (% of normal), before",
+      "any concentrate; low in a patient taking warfarin. The factor X curve",
+      "is this activity plus the activity infused."
+    ),
     fibrinogenBaseline = paste(
       "The patient's own plasma fibrinogen (Clauss), in mg/dL, before any",
       "concentrate. The fibrinogen curve is this level plus the fibrinogen",
@@ -304,7 +319,7 @@ RELEVANT_FIELDS <- unname(c(
   OPIOID_SENSITIVITY_INPUT, BUPRENORPHINE_OFFSET_INPUT,
   vapply(COMPANION_MODEL_GROUPS, `[[`, character(1), "input"),
   ASM_INTERACTIONS_INPUT,
-  "inhaledAgents", "ventilation",
+  "ventilation", "showBloodGases",
   "showAdaptation", "showEffect",
   "plotMEAC", "plotInteraction"
 ))
@@ -329,8 +344,8 @@ patientFieldReaderSets <- function(drugDefaults = getDrugDefaultsGlobal()) {
 #' model's signature (as getDrugPK() passes it), the baseline osmolality when
 #' an osmotic agent is, and the opioid controls (Opioid tolerance, % MEAC, the
 #' MEAC plot) when an opioid is: a drug of the Opioids category or with a
-#' MEAC.  The altitude slider and the endobronchial intubation box act on the
-#' inhaled agents only, and show while a potent agent is in the table.  The opioid-MAC interaction needs an inhaled agent as well, and the
+#' MEAC.  The ventilated patient's physiology controls (altitude, the
+#' endobronchial box, the shunt and the rest) show with a ventilation row.  The opioid-MAC interaction needs an inhaled agent as well, and the
 #' Interaction plot propofol.  A companion model's box is relevant when a
 #' drug of its group is dosed, and the antiseizure interactions box when the
 #' table holds an interaction the model applies.
@@ -386,11 +401,14 @@ relevantFields <- function(drugs, drugDefaults = getDrugDefaultsGlobal(),
       stats::setNames(vapply(COMPANION_MODEL_GROUPS, `[[`, character(1), "input")),
     stats::setNames(nrow(activeAntiseizureInteractions(drugs)) > 0,
                     ASM_INTERACTIONS_INPUT),
-    # The physiology controls that act on the inhaled agents only: altitude
-    # and endobronchial intubation (R/altitude.R, R/endobronchial.R)
-    inhaledAgents   = gas,
-    # the I:E ratio acts on any gas run: with a ventilation row
+    # The ventilated patient's physiology controls (altitude, the tube, the
+    # shunt, haemoglobin, metabolism, respiratory quotient, bicarbonate, I:E
+    # ratio): with a ventilation row, an anesthetic or not (Shafer,
+    # 2026-11-30: "Ventilation will be a flag that we are talking about a
+    # patient undergoing anesthesia")
     ventilation     = "ventilation" %in% drugs,
+    # the blood gases are drawn for any ventilated run (gasBloodGasEntries())
+    showBloodGases  = "ventilation" %in% drugs,
     showAdaptation  = length(pdAdaptationDrugs(plotted, drugDefaults = drugDefaults)) > 0,
     showEffect      = length(pdEffectDrugs(plotted)) > 0,
     plotMEAC        = opioid,

@@ -118,7 +118,9 @@ checkRace <- function(x)
   if (!is.character(x) || length(x) != 1 || is.na(x) || !x %in% RACE_VALUES)
     stop("Invalid race: ", paste(x, collapse = ", "),
          ". Must be one of: ", paste(RACE_VALUES, collapse = ", "))
-  x
+  # Return an unnamed value: the models compare it with identical(), which is
+  # name-sensitive, so a named input must not slip through (Devin, PR #1059).
+  unname(x)
 }
 
 #' Check the ethnicity category
@@ -132,7 +134,7 @@ checkEthnicity <- function(x)
   if (!is.character(x) || length(x) != 1 || is.na(x) || !x %in% ETHNICITY_VALUES)
     stop("Invalid ethnicity: ", paste(x, collapse = ", "),
          ". Must be one of: ", paste(ETHNICITY_VALUES, collapse = ", "))
-  x
+  unname(x)   # name-insensitive, as checkRace (Devin, PR #1059)
 }
 
 #' Is the race one of the Asian categories?
@@ -145,6 +147,34 @@ checkEthnicity <- function(x)
 raceIsAsian <- function(race)
 {
   isTRUE(race %in% RACE_ASIAN)
+}
+
+#' Is the race the South Asian category?
+#'
+#' For a source whose race covariate is South Asian (India, Pakistan,
+#' Bangladesh, Sri Lanka) against everyone else (dabigatran, Liesenfeld 2011).
+#' The other Asian categories, and "Not entered", are the source's reference.
+#' @param race one of `RACE_VALUES`
+#' @returns TRUE or FALSE
+#' @keywords internal
+raceIsSouthAsian <- function(race)
+{
+  identical(race, RACE_ASIAN_SOUTH)
+}
+
+#' Is the race an East or South-East Asian category?
+#'
+#' For a source whose race covariate is East or South-East Asian (Chinese,
+#' Japanese, Korean, Thai and the like) against everyone else, South Asians
+#' included (ertugliflozin, Fediuk 2021: Japanese and patients enrolled in Hong
+#' Kong, Korea, Malaysia, the Philippines, Taiwan and Thailand).  The South
+#' Asian category, and "Not entered", are the source's reference.
+#' @param race one of `RACE_VALUES`
+#' @returns TRUE or FALSE
+#' @keywords internal
+raceIsEastSoutheastAsian <- function(race)
+{
+  isTRUE(race %in% c(RACE_ASIAN_CHINESE, RACE_ASIAN_JAPANESE, RACE_ASIAN_OTHER))
 }
 
 #' Is the patient Hispanic or Latino?

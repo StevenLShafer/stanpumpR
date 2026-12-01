@@ -20,12 +20,13 @@
 #
 #   * blood leaving the ventilated alveoli (end-capillary) is at the alveolar
 #     oxygen tension PAO2, with content
-#         Cc'O2 = 1.34 Hb S(PAO2) + 0.003 PAO2          (mL O2/dL)
-#     S() the haemoglobin saturation from Severinghaus 1979's equation 1
-#     (J Appl Physiol 46:599, PMID 35496, the abstract read 2026-11-19:
-#     S = (23400 / (PO2^3 + 150 PO2) + 1)^-1, within 0.0055 of the standard
-#     human curve at 37 C and pH 7.4), 1.34 mL O2 per g of haemoglobin, and
-#     0.003 mL/dL/mmHg dissolved;
+#         Cc'O2 = 1.34 Hb S(PAO2) + d PAO2              (mL O2/dL)
+#     S() the haemoglobin saturation, since 2026-11-29 Dash, Korman and
+#     Bassingthwaighte 2016's curve at the blood's own temperature, pH and
+#     carbon dioxide (below; until then Severinghaus 1979's equation 1,
+#     J Appl Physiol 46:599, PMID 35496, the standard curve at 37 C and pH
+#     7.4), 1.34 mL O2 per g of haemoglobin, and d the dissolved oxygen,
+#     0.00263 mL/dL/mmHg (oxygenDissolved(); 0.003 until then);
 #   * the shunt, the share s of cardiac output through the unventilated lung
 #     (gasShunt(), R/endobronchial.R: 0.5 with an endobronchial tube), leaves
 #     at the mixed venous content CvO2;
@@ -44,12 +45,12 @@
 #
 # That is the arithmetic of Shafer's sentence: doubling the ventilated lung's
 # ventilation raises its PAO2, but haemoglobin leaving it is already nearly
-# saturated, so its content barely rises (the 0.003 mL/dL/mmHg of dissolved
+# saturated, so its content barely rises (the 0.0026 mL/dL/mmHg of dissolved
 # oxygen is all that more ventilation buys), while the shunted half arrives
-# at mixed venous content.  Carbon dioxide, whose content rises nearly in
-# proportion to its tension, is not modelled here (the engine has no CO2 in
-# blood); its compensation is the reason the patient is hypoxaemic but not
-# hypercapnic.
+# at mixed venous content.  Carbon dioxide's content rises nearly in
+# proportion to its tension (R/gasCarbonDioxide.R, which carries it since
+# 2026-11-29), and its compensation is the reason the patient is hypoxaemic
+# but not hypercapnic.
 #
 # THE HAEMOGLOBIN is the Physiology panel's Haemoglobin slider, shown with
 # the endobronchial box when it is ticked (Shafer, 2026-11-19), kept in the
@@ -64,10 +65,10 @@
 #
 # NOT MODELLED.  Hypoxic pulmonary vasoconstriction, which over minutes
 # diverts blood from the unventilated lung, so the shunt falls from about
-# half (Shafer: "initially"); the dissociation curve's shift with temperature and pH
-# (Severinghaus's equations 3 and 4), so at 32 C the saturation read is the
-# 37 C curve's; and oxygen in blood feeding back into the gas engine, whose
-# oxygen uptake stays VO2.
+# half (Shafer: "initially"); and oxygen in blood feeding back into the gas
+# engine, whose oxygen uptake stays VO2.  (Until 2026-11-29 the dissociation
+# curve's shift with temperature, pH and carbon dioxide was not modelled
+# either: it is now, below.)
 # -----------------------------------------------------------------------------
 
 #' Haemoglobin used for arterial oxygen content, g/dL: the default of the
@@ -116,18 +117,113 @@ haemoglobinFromInput <- function(value)
 
 #' Oxygen carried per gram of haemoglobin, mL O2/g (Hufner's number as used
 #' clinically)
+#'
+#' Kept at the clinical 1.34 with Dash's curve (Shafer, 2026-11-28, point 8
+#' of the mathematics): Dash's own capacity is four oxygens per haemoglobin,
+#' 1.39 mL/g, and 1.34 allows for the haemoglobin that carries none.
 #' @keywords internal
 OXYGEN_HUFNER <- 1.34
 
-#' Oxygen dissolved in blood, mL O2/dL/mmHg
-#' @keywords internal
-OXYGEN_DISSOLVED <- 0.003
+# ---- The dissociation curve: Dash, Korman and Bassingthwaighte 2016 ----------
+#
+# The seventh piece of the gas engine expansion (docs/gas-engine-expansion.md;
+# the mathematics, docs/gas-engine-expansion-mathematics.md, section 8).
+# Until 2026-11-29 the saturation was Severinghaus 1979's equation 1, the
+# standard curve at 37 C and pH 7.4 whatever the patient's temperature, pH
+# and carbon dioxide (kept as oxygenSaturationSeveringhaus(), for the test
+# that holds the two together at standard conditions).  Dash, Korman and
+# Bassingthwaighte's curve (Eur J Appl Physiol 2016;116:97-113, PMID
+# 26298270; equations 6, 9a to 9d, 10 and 11 confirmed on the page image,
+# printed pages 101 and 102) is a Hill curve whose P50 moves with all three:
+#
+#   S    = (PO2 / P50)^n / (1 + (PO2 / P50)^n)                       eq 6
+#   n    = 2.82 - 1.20 x 10^(-PO2 / 29.25)                           eq 11
+#   P50  = 26.8 (P50_pH / 26.8) (P50_CO2 / 26.8) (P50_T / 26.8)      eq 10
+#   P50_pH  = 26.8 - 25.535 x + 10.646 x^2 - 1.764 x^3               eq 9a
+#             x = pH_rbc - 7.24 = 0.795 (pH - 7.4)
+#   P50_CO2 = 26.8 + 0.1273 (PCO2 - 40) + 1.083e-4 (PCO2 - 40)^2     eq 9b
+#   P50_T   = 26.8 + 1.435 (T - 37) + 0.04163 (T - 37)^2
+#             + 6.86e-4 (T - 37)^3                                   eq 9d
+#
+# with 2,3-DPG at its standard value (equation 9c's term is then 26.8).  The
+# pH of equation 9a is the red cell's, 0.795 pH + 1.357, 7.24 at a plasma pH
+# of 7.4 (settled on the sources, 2026-11-28: the mathematics, section 8.2).
+# P50 is 26.8 mmHg at 37 C, 20.6 at 32 C and 16.8 at 28 C.
+#
+# The curve is evaluated IN VIVO: at the body's temperature, with the pH and
+# the carbon dioxide tension the arterial blood has there
+# (gasCarbonDioxide()'s pHinVivo and PaCO2inVivo).  One curve serves the
+# end-capillary and the arterial blood: the end-capillary blood's own, a
+# little less carbon dioxide and a little more alkaline, is not told apart.
+#
+# DISSOLVED OXYGEN is Dash and Bassingthwaighte 2010's (Ann Biomed Eng
+# 38:1683, equations 10a and A.1, Table 1 and Appendix A read on the page
+# image): the solubility in plasma water, [1.37 - 0.0137 (T - 37) + 0.00058
+# (T - 37)^2] x 1e-6 / 0.94 M/mmHg, times the blood's water fraction,
+# (1 - Hct) 0.94 + Hct 0.65, times 22.256 L of oxygen per mole: 0.00263
+# mL/dL/mmHg at 37 C and a haematocrit of 45% (their 0.26 mL/dL at 100 mmHg),
+# where 0.003 stood without a source.  The haematocrit is three times the
+# haemoglobin (gasHaematocrit()).
+#
+# WHAT IS REPORTED.  PaO2 and SaO2 are in vivo, at the body's temperature,
+# as the alveolar oxygen beside them is.  PaO2at37 is what a blood gas
+# machine reads from the same blood warmed to 37 C (alpha-stat): the tension
+# at which the 37 C curve, at the pH and the carbon dioxide read at 37 C,
+# holds the same content.  The two are equal at 37 C.  Which of them the app
+# shows is the display's business (piece 8).
 
-#' Haemoglobin saturation from PO2 (Severinghaus 1979, equation 1)
+#' Dash's standard P50 and the fractions of water (Dash and Bassingthwaighte
+#' 2010, Table 1)
+#' @keywords internal
+OXYGEN_P50_STANDARD <- 26.8
+#' @rdname OXYGEN_P50_STANDARD
+#' @keywords internal
+OXYGEN_WATER_FRACTION <- c(plasma = 0.94, redCell = 0.65)
+#' @rdname OXYGEN_P50_STANDARD
+#' @keywords internal
+OXYGEN_MOLAR_VOLUME <- 22.256
+
+#' P50 of haemoglobin for oxygen, mmHg (Dash 2016, equations 9a, 9b, 9d, 10)
+#' @param pH plasma pH
+#' @param pco2 carbon dioxide tension, mmHg
+#' @param temperature C
+#' @returns mmHg: 26.8 at pH 7.4, 40 mmHg and 37 C
+#' @keywords internal
+oxygenP50 <- function(pH = 7.4, pco2 = 40, temperature = 37)
+{
+  x <- 0.795 * (pH - 7.4)
+  dT <- temperature - 37
+  s <- OXYGEN_P50_STANDARD
+  fromPH <- s - 25.535 * x + 10.646 * x^2 - 1.764 * x^3
+  fromCO2 <- s + 0.1273 * (pco2 - 40) + 1.083e-4 * (pco2 - 40)^2
+  fromT <- s + 1.435 * dT + 0.04163 * dT^2 + 6.86e-4 * dT^3
+  s * (fromPH / s) * (fromCO2 / s) * (fromT / s)
+}
+
+#' Haemoglobin saturation from PO2 (Dash 2016, equations 6 and 11)
 #' @param po2 oxygen tension, mmHg
+#' @param pH,pco2,temperature the blood's plasma pH, carbon dioxide tension
+#'   (mmHg) and temperature (C), all at the temperature the tension is at
 #' @returns fractional saturation, 0 to 1
 #' @keywords internal
-oxygenSaturation <- function(po2)
+oxygenSaturation <- function(po2, pH = 7.4, pco2 = 40, temperature = 37)
+{
+  po2 <- pmax(po2, 0)
+  n <- 2.82 - 1.20 * 10^(-po2 / 29.25)
+  r <- (po2 / oxygenP50(pH, pco2, temperature))^n
+  out <- r / (1 + r)
+  out[po2 == 0] <- 0
+  out
+}
+
+#' Haemoglobin saturation by Severinghaus 1979's equation 1
+#'
+#' The standard human curve at 37 C and pH 7.4, the engine's until
+#' 2026-11-29; kept as a check on Dash's at standard conditions.
+#' @param po2 oxygen tension, mmHg
+#' @returns fractional saturation
+#' @keywords internal
+oxygenSaturationSeveringhaus <- function(po2)
 {
   po2 <- pmax(po2, 0)
   out <- 1 / (23400 / (po2^3 + 150 * po2) + 1)
@@ -135,29 +231,51 @@ oxygenSaturation <- function(po2)
   out
 }
 
+#' Oxygen dissolved in blood, mL O2/dL/mmHg (Dash and Bassingthwaighte 2010)
+#' @param hb haemoglobin, g/dL (the haematocrit is three times it)
+#' @param temperature C
+#' @returns 0.00263 at 15 g/dL and 37 C
+#' @keywords internal
+oxygenDissolved <- function(hb = ARTERIAL_OXYGEN_HAEMOGLOBIN, temperature = 37)
+{
+  dT <- temperature - 37
+  alpha <- (1.37 - 0.0137 * dT + 0.00058 * dT^2) * 1e-6 / OXYGEN_WATER_FRACTION[["plasma"]]
+  hct <- pmin(pmax(3 * hb / 100, 0), 1)
+  water <- (1 - hct) * OXYGEN_WATER_FRACTION[["plasma"]] + hct * OXYGEN_WATER_FRACTION[["redCell"]]
+  # mol/L/mmHg x L of oxygen per mol = L/L/mmHg; x 100 for mL/dL
+  water * alpha * OXYGEN_MOLAR_VOLUME * 100
+}
+
 #' Blood oxygen content, mL O2/dL
 #' @param po2 oxygen tension, mmHg
 #' @param hb haemoglobin, g/dL
+#' @param pH,pco2,temperature the blood's, as \code{oxygenSaturation()}
 #' @keywords internal
-oxygenContent <- function(po2, hb = ARTERIAL_OXYGEN_HAEMOGLOBIN)
+oxygenContent <- function(po2, hb = ARTERIAL_OXYGEN_HAEMOGLOBIN, pH = 7.4, pco2 = 40,
+                          temperature = 37)
 {
-  OXYGEN_HUFNER * hb * oxygenSaturation(po2) + OXYGEN_DISSOLVED * pmax(po2, 0)
+  OXYGEN_HUFNER * hb * oxygenSaturation(po2, pH, pco2, temperature) +
+    oxygenDissolved(hb, temperature) * pmax(po2, 0)
 }
 
 #' The oxygen tension of a content
 #' @param content mL O2/dL
 #' @param hb haemoglobin, g/dL
 #' @param upper a tension known to hold at least this content, mmHg
+#' @param pH,pco2,temperature the blood's, one value or one per content
 #' @returns mmHg, 0 for a content of 0 or less
 #' @keywords internal
-oxygenTensionOfContent <- function(content, hb = ARTERIAL_OXYGEN_HAEMOGLOBIN, upper = 800)
+oxygenTensionOfContent <- function(content, hb = ARTERIAL_OXYGEN_HAEMOGLOBIN, upper = 800,
+                                   pH = 7.4, pco2 = 40, temperature = 37)
 {
+  at <- function(x, i) x[[min(i, length(x))]]
   vapply(seq_along(content), function(i) {
     c <- content[[i]]
     if (!is.finite(c) || c <= 0) return(0)
-    hi <- max(upper[[min(i, length(upper))]], 1)
-    while (oxygenContent(hi, hb) < c) hi <- hi * 2
-    stats::uniroot(function(p) oxygenContent(p, hb) - c, c(0, hi),
+    h <- at(hb, i); a <- at(pH, i); b <- at(pco2, i); t <- at(temperature, i)
+    hi <- max(at(upper, i), 1)
+    while (oxygenContent(hi, h, a, b, t) < c) hi <- hi * 2
+    stats::uniroot(function(p) oxygenContent(p, h, a, b, t) - c, c(0, hi),
                    tol = 1e-10)$root
   }, numeric(1))
 }
@@ -171,20 +289,32 @@ oxygenTensionOfContent <- function(content, hb = ARTERIAL_OXYGEN_HAEMOGLOBIN, up
 #' @param VO2 oxygen consumption at each time, L/min (a sea-level volume; 0
 #'   where the engine has stopped consuming)
 #' @param hb haemoglobin, g/dL
-#' @returns a data frame: PAO2 and PaO2 (mmHg), SaO2 (%), and arterial, the
-#'   PaO2 in the unit of the oxygen panel (\code{GAS_ALVEOLAR_TORR})
+#' @param pH,pco2,temperature the arterial blood's plasma pH and carbon
+#'   dioxide tension (mmHg) IN VIVO, at the body's temperature (C), one value
+#'   or one per time
+#' @param pH37,pco237 the same blood's as read at 37 C; NULL where the body
+#'   is at 37 C
+#' @returns a data frame: PAO2, PaO2 (mmHg, in vivo) and SaO2 (%); PaO2at37,
+#'   the arterial tension as a blood gas machine reads it at 37 C; and
+#'   arterial, the PaO2 in the unit of the oxygen panel
+#'   (\code{GAS_ALVEOLAR_TORR})
 #' @keywords internal
-arterialOxygen <- function(alveolar, shunt, Qco, VO2, hb = ARTERIAL_OXYGEN_HAEMOGLOBIN)
+arterialOxygen <- function(alveolar, shunt, Qco, VO2, hb = ARTERIAL_OXYGEN_HAEMOGLOBIN,
+                           pH = 7.4, pco2 = 40, temperature = 37, pH37 = NULL, pco237 = NULL)
 {
   n <- length(alveolar)
   shunt <- rep_len(shunt, n)
   Qco <- rep_len(Qco, n)
   VO2 <- rep_len(VO2, n)
+  hb <- rep_len(hb, n)
+  pH <- rep_len(pH, n)
+  pco2 <- rep_len(pco2, n)
+  temperature <- rep_len(temperature, n)
   PAO2 <- pmax(alveolar, 0) / 100 * GAS_ALVEOLAR_TORR
   PaO2 <- PAO2
+  content <- oxygenContent(PAO2, hb, pH, pco2, temperature)
   s <- which(shunt > 0)
   if (length(s) > 0) {
-    cc <- oxygenContent(PAO2[s], hb)
     # (s / (1 - s)) VO2 / Q, mL/min over dL/min.  Where that is more than
     # the end-capillary blood holds (a large shunt with little haemoglobin,
     # a low cardiac output or, since the Metabolism slider, a high
@@ -204,14 +334,27 @@ arterialOxygen <- function(alveolar, shunt, Qco, VO2, hb = ARTERIAL_OXYGEN_HAEMO
     # have stopped probably when the PaO2 dropped below 40.  That's a guess
     # on my part."  So 0 stays, as the bound and not as a prediction; the 40
     # mmHg is his guess, recorded here and not used or printed.
-    ca <- cc - shunt[s] / (1 - shunt[s]) * (1000 * VO2[s]) / (10 * Qco[s])
-    PaO2[s] <- oxygenTensionOfContent(ca, hb, upper = PAO2[s])
+    content[s] <- content[s] - shunt[s] / (1 - shunt[s]) * (1000 * VO2[s]) / (10 * Qco[s])
+    PaO2[s] <- oxygenTensionOfContent(content[s], hb[s], upper = PAO2[s], pH = pH[s],
+                                      pco2 = pco2[s], temperature = temperature[s])
   }
-  data.frame(PAO2 = PAO2, PaO2 = PaO2, SaO2 = 100 * oxygenSaturation(PaO2),
-             arterial = PaO2 / GAS_ALVEOLAR_TORR * 100)
+  # As a blood gas machine reads it: the same content on the 37 C curve
+  at37 <- PaO2
+  cold <- which(temperature != 37)
+  if (length(cold) > 0 && !is.null(pH37) && !is.null(pco237))
+    at37[cold] <- oxygenTensionOfContent(
+      pmax(content[cold], 0), hb[cold], upper = pmax(PaO2[cold], 1),
+      pH = rep_len(pH37, n)[cold], pco2 = rep_len(pco237, n)[cold], temperature = 37)
+  data.frame(PAO2 = PAO2, PaO2 = PaO2,
+             SaO2 = 100 * oxygenSaturation(PaO2, pH, pco2, temperature),
+             PaO2at37 = at37, arterial = PaO2 / GAS_ALVEOLAR_TORR * 100)
 }
 
 #' Arterial oxygen of a simulateGases() run, at its own times
+#'
+#' The blood's pH, carbon dioxide and temperature are the run's own
+#' (\code{gasCarbonDioxide()}); a run without the carbon dioxide state
+#' (GasMan's mode) takes pH 7.4 and 40 mmHg.
 #' @param sim simulateGases()'s value
 #' @returns arterialOxygen()'s data frame with Time, or NULL without oxygen
 #' @keywords internal
@@ -233,9 +376,14 @@ gasArterialOxygen <- function(sim)
   VO2 <- vapply(bodies, gasOxygenConsumption, numeric(1)) * (ox[, 2] > 0)
   hb <- vapply(bodies, function(b)
     if (is.null(b$haemoglobin)) ARTERIAL_OXYGEN_HAEMOGLOBIN else b$haemoglobin, numeric(1))
-  out <- do.call(rbind, lapply(split(seq_len(n), hb), function(r)
-    cbind(row = r, arterialOxygen(ox[r, 2], shunt[r], Qco[r], VO2[r], hb = hb[r][1]))))
-  out <- out[order(out$row), setdiff(names(out), "row")]
+  temperature <- vapply(bodies, function(b)
+    if (is.null(b$temperature) || isTRUE(b$volumesAsStated)) 37 else b$temperature, numeric(1))
+  co2 <- gasCarbonDioxide(sim)
+  out <- if (is.null(co2))
+    arterialOxygen(ox[, 2], shunt, Qco, VO2, hb, temperature = temperature)
+  else
+    arterialOxygen(ox[, 2], shunt, Qco, VO2, hb, pH = co2$pHinVivo, pco2 = co2$PaCO2inVivo,
+                   temperature = temperature, pH37 = co2$pH, pco237 = co2$PaCO2)
   rownames(out) <- NULL
   cbind(Time = sim$timeLine, out)
 }
@@ -245,11 +393,75 @@ gasArterialOxygen <- function(sim)
 #' Only where an endobronchial tube shunts blood at some time of the run:
 #' oxygen is not a concern with both lungs ventilated (Shafer, 2026-11-19).
 #' @param sim simulateGases()'s value
-#' @returns gasArterialOxygen()'s data frame, or NULL
+#' @param phStat the pH-stat display
+#' @returns gasArterialOxygen()'s data frame with \code{shown}, the tension
+#'   as the app shows it, or NULL
 #' @keywords internal
-gasRunArterialOxygen <- function(sim)
+gasRunArterialOxygen <- function(sim, phStat = FALSE)
 {
   bodies <- if (!is.null(sim$bodySteps)) sim$bodySteps$body else list(sim$body)
   if (!any(vapply(bodies, gasShunt, numeric(1)) > 0)) return(NULL)
-  gasArterialOxygen(sim)
+  ao <- gasArterialOxygen(sim)
+  # The tension as the app shows it: as read at 37 C (alpha-stat) unless the
+  # pH-stat display is on (R/gasDrugEntries.R)
+  if (!is.null(ao)) ao$shown <- if (isTRUE(phStat)) ao$PaO2 else ao$PaO2at37
+  ao
+}
+
+#' The time a gas run reaches unsustainable hypoxia
+#'
+#' The first time the arterial oxygen saturation of a simulateGases() run is
+#' at or below \code{GAS_HYPOXIA_STOP_SATURATION} (50%; Steven L. Shafer,
+#' 2026-12-01), where the app stops simulating: "stanpumpR is not intended to
+#' simulate death."  The crossing is interpolated between the engine's points.
+#' The run itself is not cut: the caller simulates again to this time.
+#' @param sim simulateGases()'s value
+#' @param threshold the saturation, per cent
+#' @returns the time, minutes (0 for a run that starts there), or NULL for a
+#'   run that never reaches it or has no arterial oxygen (no oxygen state,
+#'   GasMan's mode)
+#' @keywords internal
+gasHypoxiaStop <- function(sim, threshold = GAS_HYPOXIA_STOP_SATURATION)
+{
+  if (is.null(sim)) return(NULL)
+  arterial <- gasArterialOxygen(sim)
+  if (is.null(arterial) || nrow(arterial) == 0) return(NULL)
+  s <- arterial$SaO2
+  # A reading that cannot be computed is no better than a low one
+  s[!is.finite(s)] <- 0
+  t <- arterial$Time
+  # A run that starts there has GAS_HYPOXIA_START_GRACE minutes to rise above
+  # it: the lungs start on room air whatever is set at time 0, so at altitude
+  # a patient given oxygen from the start begins below the threshold and is
+  # above it within the minute (Devin's review of PR 1126).  One that does
+  # not rise in that time stops at 0.
+  from <- 1
+  if (s[1] <= threshold) {
+    up <- which(s > threshold)
+    if (length(up) == 0) return(0)
+    from <- up[1]
+    # the crossing, between the engine's points, as the stop below is
+    crossed <- t[from - 1] + (t[from] - t[from - 1]) *
+      (threshold - s[from - 1]) / (s[from] - s[from - 1])
+    if (crossed > GAS_HYPOXIA_START_GRACE) return(0)
+  }
+  low <- which(s <= threshold & seq_along(s) > from)
+  if (length(low) == 0) return(NULL)
+  i <- low[1]
+  if (i == 1 || t[i] == t[i - 1]) return(t[i])
+  t[i - 1] + (t[i] - t[i - 1]) * (s[i - 1] - threshold) / (s[i - 1] - s[i])
+}
+
+#' What the app says when the simulation has stopped for hypoxia
+#' @param time the stop, as the plot shows time (text), or NULL at time 0
+#' @keywords internal
+hypoxiaStopMessage <- function(time = NULL)
+{
+  when <- if (is.null(time)) "from the start" else paste("at", time)
+  paste0(
+    "Simulation stopped ", when, ": ", HYPOXIA_STOP_WORDS,
+    " (arterial oxygen saturation ", GAS_HYPOXIA_STOP_SATURATION, "%). ",
+    "Nothing is simulated past this time. Change the settings before it ",
+    "(more oxygen, more ventilation, a lower altitude or shunt) to continue."
+  )
 }

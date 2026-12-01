@@ -622,6 +622,38 @@ app_ui <- function() {
                     ),
                     placement = "right"
                   )),
+                  # The blood gases of a ventilated run: end-tidal and
+                  # arterial carbon dioxide, arterial pH and oxygen saturation
+                  # (gasBloodGasEntries(); Shafer, 2026-11-28)
+                  relevantField("showBloodGases", fieldHelp(
+                    checkboxInput(
+                      "showBloodGases",
+                      "Arterial pH and oxygen saturation",
+                      value = FALSE
+                    ),
+                    paste(
+                      "Add two panels to a ventilated patient's plot, beside",
+                      "the carbon dioxide panel that is always drawn: the",
+                      "arterial pH and the arterial oxygen saturation. They follow",
+                      "the ventilation, the fresh gas flow and the Physiology",
+                      "settings (metabolism, respiratory quotient,",
+                      "bicarbonate, shunt, haemoglobin, temperature)."
+                    ),
+                    placement = "right"
+                  )),
+                  # The pH-stat display, shown only while the temperature is
+                  # off 37 C (app_server()); it asks before it turns on
+                  shinyjs::hidden(div(id = "field_phStat", fieldHelp(
+                    checkboxInput("phStat", "pH-stat display", value = FALSE),
+                    paste(
+                      "Show the arterial carbon dioxide, pH and oxygen tension",
+                      "corrected to the patient's temperature, in place of the",
+                      "values a blood gas machine reads at 37 \u00b0C",
+                      "(alpha-stat, which is recommended). It changes only",
+                      "what is shown."
+                    ),
+                    placement = "right"
+                  ))),
                   # A panel under each drug with a published concentration-
                   # effect model, 0 to 100% of its maximal effect
                   # (R/pdEffect.R); shown only while such a drug is drawn.
@@ -1026,6 +1058,7 @@ app_ui <- function() {
             bslib::card(
               id = "plotContainer",
               class = "overflow-hidden",
+              uiOutput("hypoxiaNotice"),
               plotOutput(
                 outputId = "PlotSimulation",
                 width = "100%",

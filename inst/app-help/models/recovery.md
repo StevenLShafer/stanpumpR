@@ -35,6 +35,15 @@ stanpumpR does not simulate protein binding. Each antibiotic's curve shows one f
 | Vancomycin | *S. aureus*, including MRSA | 1 | Total drug | 0.70 | 1.4 |
 | Colistin | Enterobacterales and *Acinetobacter baumannii* | 2 | Total drug | 0.49 | 4.1 |
 | Cefepime | *Pseudomonas aeruginosa* | 8 | Total drug | 0.80 | 10 |
+| Cefuroxime | *S. aureus*, methicillin-susceptible | 4 | Total drug | 0.50 | 8 |
+| Levofloxacin | *Streptococcus pneumoniae* | 2 | Total drug | 0.69 | 2.9 |
+| Moxifloxacin | *Streptococcus pneumoniae* | 0.5 | Total drug | 0.60 | 0.83 |
+| Amoxicillin | *Streptococcus pneumoniae* | 1 | Total drug | 0.80 | 1.25 |
+| Doxycycline | *Streptococcus pneumoniae* | 1 | Total drug | 0.10 | 10 |
+| Azithromycin | *Streptococcus pneumoniae* | 0.25 | Total drug | 0.72 (saturable) | 0.35 |
+| Ciprofloxacin | *Pseudomonas aeruginosa* | 0.5 | Total drug | 0.70 | 0.71 |
+| Polymyxin B | *Acinetobacter baumannii* and Enterobacterales, carbapenem-resistant | 2 | Total drug | 0.42 | 4.8 |
+| Fosfomycin | *Escherichia coli* (urinary tract) | 8 | Total drug | 1 | 8 |
 | Ceftolozane | *Pseudomonas aeruginosa* | 4 | Total drug | 0.80 | 5 |
 | Teicoplanin | *S. aureus*, including MRSA | 2 | Total drug | 0.10 | 20 |
 | Ceftazidime | Enterobacterales and *Pseudomonas aeruginosa* | 8 | Total drug | 0.90 | 8.9 |

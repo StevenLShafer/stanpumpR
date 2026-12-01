@@ -65,17 +65,27 @@
 #     x0.94).  They part for women, whom the source gave no sex term (60 kg,
 #     160 cm: V1 x0.88 against x0.72), and in obesity (110 kg: V1 x1.48
 #     against x1.26), where the fat-free-mass scaling is the library's choice.
-#   - bilirubin on CL/F (units given as "IU"), African American (CL/F
-#     -14.7%, V1/F -9.35%) and Hispanic (-13.3%) ethnicity: no Patient
-#     Profile fields.  Supplemental Table 2 labels the Hispanic effect as on
-#     CL/F, but in Supplemental Table 1 it improved the fit on V1/F (run 22,
-#     dOFV -22.8) and not on CL/F (runs 19 and 23, -0.2 and -0.7), so the
-#     label is probably wrong.
+#   - bilirubin on CL/F (units given as "IU"): no Patient Profile field.
+#   - African American race and Hispanic ethnicity: APPLIED since 2026-11-30
+#     (Steven L. Shafer's decision to wire the real effects, R/race.R) from
+#     the Patient Profile's Race and Hispanic or Latino fields.  An African
+#     American patient (Race = Black or African American) has CL/F x (1 -
+#     0.147) and V1/F x (1 - 0.0935) (CENOBAMATE_AFRICAN_AMERICAN_CL/_V1); a
+#     Hispanic or Latino patient has V1/F x (1 - 0.133)
+#     (CENOBAMATE_HISPANIC_V1).  These are independent terms, so a Hispanic
+#     African American patient takes all three.  Supplemental Table 2 labels
+#     the Hispanic effect as on CL/F, but in Supplemental Table 1 it improved
+#     the fit on V1/F (run 22, dOFV -22.8) and not on CL/F (runs 19 and 23,
+#     -0.2 and -0.7), so the label is wrong and the effect is applied on V1/F.
+#     Every other race and ethnicity category, and Not entered, take the
+#     reference (non-African-American, non-Hispanic), the curve the model drew
+#     before the fields existed.  Unlike olmesartan and lisdexamfetamine, these
+#     are real, retained covariate effects, not study artifacts.
 #   - clobazam (CL/F -19%) and carbamazepine (+15%): no co-medication field.
 #     Phenytoin lowers cenobamate exposure 27-28% (label) and is not a model
-#     covariate either.  The curve is cenobamate without these drugs, in a
-#     non-Hispanic, non-African-American adult of the median size and
-#     bilirubin of the analysis population.
+#     covariate either.  The curve is cenobamate without these drugs, at the
+#     median size and bilirubin of the analysis population (race and ethnicity
+#     from the Patient Profile, the reference otherwise).
 #
 # CHECKS (reference adult)
 # ========================
@@ -275,6 +285,12 @@
 # Factors 0.967 on volume, 0.975 on clearance.
 CENOBAMATE_COHORT <- list(weight = 77, height = 171.9, age = 40, men = 1, women = 1)
 
+# Race and ethnicity (Supplemental Table 2 / Table 1); the reference is
+# non-African-American, non-Hispanic.  See COVARIATES in the header.
+CENOBAMATE_AFRICAN_AMERICAN_CL <- 1 - 0.147    # CL/F for an African American patient
+CENOBAMATE_AFRICAN_AMERICAN_V1 <- 1 - 0.0935   # V1/F for an African American patient
+CENOBAMATE_HISPANIC_V1         <- 1 - 0.133    # V1/F for a Hispanic patient (on V1/F, not CL/F)
+
 #' Cenobamate pharmacokinetics (oral)
 #'
 #' The sponsor's population model (Vashi et al., 2023), two compartments,
@@ -282,16 +298,29 @@ CENOBAMATE_COHORT <- list(weight = 77, height = 171.9, age = 40, men = 1, women 
 #' Table 2.  See the header of the file.
 #'
 #' @inheritParams cefazolin
+#' @param race the Patient Profile's Race category (\code{RACE_VALUES}): an
+#'   African American patient (Black) has CL/F x (1 - 0.147) and V1/F x
+#'   (1 - 0.0935); every other category and Not entered take the reference.
+#' @param ethnicity the Patient Profile's Hispanic or Latino category
+#'   (\code{ETHNICITY_VALUES}): a Hispanic patient has V1/F x (1 - 0.133).
+#'   Race and ethnicity are independent terms.
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @export
-cenobamate <- function(weight, height, age, sex, adjustToFFM = TRUE)
+cenobamate <- function(weight, height, age, sex, adjustToFFM = TRUE,
+                       race = RACE_DEFAULT, ethnicity = ETHNICITY_DEFAULT)
 {
+  race      <- checkRace(race)
+  ethnicity <- checkEthnicity(ethnicity)
   size <- pkSizeFactors(weight, height, age, sex, adjustToFFM, legacyVolume = 1,
                         cohort = do.call(cohortSizeFactors, CENOBAMATE_COHORT))
+  # Race and ethnicity (see COVARIATES); independent terms, the reference 1.
+  aaCl <- if (identical(race, RACE_BLACK)) CENOBAMATE_AFRICAN_AMERICAN_CL else 1
+  aaV1 <- if (identical(race, RACE_BLACK)) CENOBAMATE_AFRICAN_AMERICAN_V1 else 1
+  hiV1 <- if (ethnicityIsHispanic(ethnicity)) CENOBAMATE_HISPANIC_V1 else 1
 
   default <- list(
-    v1  = 42.4 * size$volume, v2 = 7.27 * size$volume, v3 = 1,
-    cl1 = 0.533 * size$clearance / 60, cl2 = 1.84 * size$clearance / 60, cl3 = 0,
+    v1  = 42.4 * size$volume * aaV1 * hiV1, v2 = 7.27 * size$volume, v3 = 1,
+    cl1 = 0.533 * size$clearance * aaCl / 60, cl2 = 1.84 * size$clearance / 60, cl3 = 0,
     ka_PO = 2.74 / 60,
     bioavailability_PO = 1,     # apparent (/F)
     tlag_PO = 0.240 * 60        # min
@@ -305,8 +334,11 @@ cenobamate <- function(weight, height, age, sex, adjustToFFM = TRUE)
     reference = paste0(
       "Vashi V et al., Epilepsy Res 2023;195:107185, Supplemental Table 2: two ",
       "compartments, apparent oral, lag 0.24 h, CL/F 0.533 L/h, V1/F 42.4 L, ",
-      "Q/F 1.84 L/h, V2/F 7.27 L, ka 2.74/h; dose, size, bilirubin, ",
-      "ethnicity and co-medication terms not applied. ",
+      "Q/F 1.84 L/h, V2/F 7.27 L, ka 2.74/h",
+      if (identical(race, RACE_BLACK))
+        "; African American (CL/F x 0.853, V1/F x 0.907)" else "",
+      if (ethnicityIsHispanic(ethnicity)) "; Hispanic (V1/F x 0.867)" else "",
+      "; dose, size, bilirubin and co-medication terms not applied. ",
       "https://doi.org/10.1016/j.eplepsyres.2023.107185"
     )
   )

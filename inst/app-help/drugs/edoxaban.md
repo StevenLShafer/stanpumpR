@@ -12,7 +12,7 @@ Apparent clearance is the sum of the non-renal term and a renal term that rises 
 
 ### The patient this represents
 
-The model is fixed to the phase 3, non-dose-reduced Hokusai-VTE patient, non-Asian, on no P-glycoprotein inhibitor — the clinical patient for whom edoxaban is held before surgery. The library has no input for concomitant P-gp inhibitors (which raised exposure substantially in phase 1), the protocol dose reduction, or race; an Asian patient had a 22.6% larger central volume (same steady-state exposure, lower peak). A patient on a P-gp inhibitor such as verapamil, quinidine, dronedarone, erythromycin or ketoconazole is not represented.
+The model is fixed to the phase 3, non-dose-reduced Hokusai-VTE patient on no P-glycoprotein inhibitor — the clinical patient for whom edoxaban is held before surgery. For an **Asian** patient the central volume is 22.6% larger (the same steady-state exposure, a lower peak), read from the [**Race**](help:patient-profile) field in the Patient Profile; every other race, and *Not entered*, keeps the non-Asian reference, the curve drawn before the field existed. The library has no input for concomitant P-gp inhibitors (which raised exposure substantially in phase 1) or the protocol dose reduction; a patient on a P-gp inhibitor such as verapamil, quinidine, dronedarone, erythromycin or ketoconazole is not represented.
 
 ### Covariates
 

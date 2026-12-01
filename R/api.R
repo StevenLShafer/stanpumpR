@@ -69,6 +69,7 @@ API_PATIENT_FIELDS <- c("weight", "height", "age", "sex", "weightUnit", "heightU
                         # loads after this file; test-drugs-factorVIII.R holds the two
                         # lists together)
                         "factorVIIIBaseline", "factorIXBaseline",
+                        "factorIIBaseline", "factorVIIBaseline", "factorXBaseline",
                         "fibrinogenBaseline", "igGBaseline",
                         "antithrombinBaseline", "vonWillebrandFactorBaseline")
 API_OUTPUT_FIELDS  <- c("times", "interval", "recovery", "format", "layout")

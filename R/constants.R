@@ -300,6 +300,19 @@ MAX_INPUT_TEXT <- 2000L
 # well: the browser's limit is the page's to keep, not the server's
 # (Carbon's third UI audit, 2026-11-15, M5)
 HELP_SEARCH_MAX_CHARS <- 100L
+# The Help search's full-text index takes about 20 s to build (35 s on
+# shinyapps.io), so it is built in slices of about this many seconds between
+# the server's other work (helpSearchIndexBuild()), each slice scheduled this
+# long after the last.  The gap must be above 0: later::run_now() runs every
+# callback due, so slices scheduled at 0 would all run in one call and hold
+# the worker for the whole build.
+HELP_SEARCH_SLICE_SECONDS <- 0.25
+HELP_SEARCH_SLICE_GAP_SECONDS <- 0.02
+# The full index as the deploy workflows build it, shipped beside config.yml
+# (helpSearchIndexWrite(), helpSearchIndexShipped()), and the version of its
+# layout: a file of another version is not read
+HELP_SEARCH_INDEX_FILE <- "help-search-index.rds"
+HELP_SEARCH_INDEX_FORMAT <- 1L
 MAX_PLOT_WIDTH <- 4096L
 MIN_PLOT_WIDTH <- 100L
 MAX_YAXIS_HEIGHT <- 350L
@@ -363,6 +376,24 @@ PLOT_FAILURE_PREFIX <- "The simulation could not be drawn. "
 
 # What the plot area says while the dose table holds no drug (every drug in
 # it is drawn, tableDrugs(), R/drug-pipeline.R; Shafer, 2026-11-19)
+# Unsustainable hypoxia (Steven L. Shafer, 2026-12-01: "Let's stop the
+# simulation at SpO2 = 50.  That isn't immediately lethal, but it is very
+# low.  What happens is that it simply stops", "50 is a hard stop on
+# proceeding", "everything stops at that time.  It makes the point that
+# stanpumpR is not intended to simulate death", and of the wording, "Use the
+# words 'unsustainable hypoxia'").  The app simulates nothing, gas or drug,
+# past the first time the engine's arterial oxygen saturation reaches this
+# value, per cent; a change to the dose table or the physiology before that
+# time that keeps the saturation above it lets the simulation proceed
+# (gasHypoxiaStop() in R/arterialOxygen.R, hypoxiaStop() in app_server()).
+GAS_HYPOXIA_STOP_SATURATION <- 50
+# A run that starts at or below it may take this long, minutes, to rise above
+# it before it is stopped at 0 (Claude's choice, 2026-12-01, a `[decision]`
+# for Shafer): the lungs start on room air, so at altitude a patient on
+# oxygen from time 0 starts hypoxic
+GAS_HYPOXIA_START_GRACE <- 2
+HYPOXIA_STOP_WORDS <- "unsustainable hypoxia"
+
 NOTHING_TO_DRAW_MESSAGE <-
   "Add a drug to the dose table to see the simulation."
 
@@ -691,9 +722,9 @@ scheduledUnits <- c(
   paste(quinidineSulfateUnits, c("tid", "qid", "q4h")),
   # Mycophenolate mofetil twice or three times a day (R/drugs_mycophenolate.R)
   paste(mycophenolateMofetilUnits, c("bid", "tid")),
-  # Coartem twice a day, the label's regimen after the first day
-  # (R/combination-products.R)
-  paste(coartemUnits, "bid")
+  # Coartem twice a day, the label's regimen after the first day, and
+  # Biktarvy once a day (R/combination-products.R)
+  paste(coartemUnits, c("bid", "qd"))
 )
 
 # Units for the inhaled gases (Class "gas" in drugDefaults_global.csv): carrier
@@ -701,7 +732,11 @@ scheduledUnits <- c(
 # Kept out of allUnits, which lists the mass-based units offered for
 # IV/PO/SL/IM/IN/RA
 # drugs, but they are legitimate entries in the dose table.
-gasUnits <- c("L/min", "%")
+# The ventilation row's second unit: the ventilation delivered as set, the
+# fresh gas adding nothing to it (a ventilator with fresh gas compensation or
+# decoupling; Steven L. Shafer, 2026-12-01).  R/advanceClosedFormGas.R.
+GAS_VENTILATION_FGC_UNITS <- "L/min (FGC)"
+gasUnits <- c("L/min", GAS_VENTILATION_FGC_UNITS, "%")
 
 # The startup drug menu (R/startup-drugs.R).  The categories, in the order the
 # menu lists them; each drug's is the Category column of
@@ -830,7 +865,8 @@ ACUTE_MAX_PLOT_MINUTES <- MINS_PER_WEEK
 # Drugs that are only meaningful over weeks to months.  Adding one to a plot
 # shorter than a week offers to switch the Time units to days, 365 days.
 LONG_TERM_DRUGS <- c("amiodarone", "semaglutide", "semaglutideOral", "dulaglutide",
-                     "tirzepatide", "evolocumab", "emicizumab", "tocilizumab")
+                     "tirzepatide", "evolocumab", "emicizumab", "tocilizumab",
+                     "basiliximab", "vilobelimab", "cabotegravir")
 LONG_TERM_PLOT_MINUTES <- 365 * MINS_PER_DAY
 
 # The Max time choices for each time unit: the durations (minutes) and the

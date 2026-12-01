@@ -195,8 +195,11 @@ pregnancyCoveredDrugs <- function(drugDefaults = getDrugDefaultsGlobal()) {
   # models are what a pregnancy finding applies to (R/combination-products.R).
   products <- drugDefaults$Drug[offered & isCombinationProduct(drugDefaults$Drug)]
   components <- unlist(lapply(products, combinationComponents), use.names = FALSE)
+  # A metabolite whose own model reads the flag (tenofovir, formed from
+  # tenofovir alafenamide) has a finding of its own too.
+  readers <- intersect(drugDefaults$Drug[!offered], pregnancyDrugs(drugDefaults))
   drugDefaults$Drug[(offered & !isCombinationProduct(drugDefaults$Drug)) |
-                      drugDefaults$Drug %in% c(candidates, components)]
+                      drugDefaults$Drug %in% c(candidates, components, readers)]
 }
 
 #' The rise in filtration a renal term applies in pregnancy

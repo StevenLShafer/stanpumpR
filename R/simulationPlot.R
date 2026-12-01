@@ -68,7 +68,8 @@ simulationPlot <- function(
   width = 800,
   pixelRatio = 1,
   observations = NULL,
-  nominal = NULL
+  nominal = NULL,
+  stopTime = NULL
   )
 {
   # Notes on what happens below
@@ -88,6 +89,11 @@ simulationPlot <- function(
   # E: allEquispace
 
   outputComments("Entering simulationPlot", level = DEBUG_LEVEL_VERBOSE)
+
+  # The blood gases (gasBloodGasEntries()) are not drawn under normalization:
+  # a pH as a percentage of its peak says nothing
+  if (!identical(normalization[1], NORMALIZE_NONE) && length(drugs) > 0)
+    drugs <- drugs[!isBloodGasSeries(purrr::map_chr(drugs, "drug"))]
 
   # Nothing to draw: the dose table holds no drug (tableDrugs(),
   # R/drug-pipeline.R), an empty opening table
@@ -248,6 +254,36 @@ simulationPlot <- function(
 
   # Step D3: extend plotTable
 
+  # The blood gases (gasBloodGasEntries()) have lines of their own, drawn
+  # whatever the plasma and effect-site line types: the end-tidal carbon
+  # dioxide is not a plasma concentration, and with the default blank plasma
+  # line it would not be drawn at all.  The pH and the saturation are one
+  # line each.
+  bloodGasRow <- isBloodGasSeries(allResults$Drug)
+  if (any(bloodGasRow)) {
+    # the ventilation panel's two lines (VENTILATION_SITES)
+    ventRow <- allResults$Drug == GAS_BLOOD_GAS_SERIES[["ventilation"]]
+    allResults$Site[ventRow & allResults$Site == "Plasma"] <- VENTILATION_SITES[["set"]]
+    allResults$Site[ventRow & allResults$Site == "Effect Site"] <- VENTILATION_SITES[["delivered"]]
+    co2Row <- allResults$Drug == GAS_BLOOD_GAS_SERIES[["carbonDioxide"]]
+    allResults <- allResults[!(bloodGasRow & !co2Row & allResults$Site == "Plasma"), ]
+    bloodGasRow <- isBloodGasSeries(allResults$Drug)
+    co2Row <- allResults$Drug == GAS_BLOOD_GAS_SERIES[["carbonDioxide"]]
+    allResults$Site[co2Row & allResults$Site == "Plasma"] <- BLOOD_GAS_SITES[["endTidal"]]
+    allResults$Site[co2Row & allResults$Site == "Effect Site"] <- BLOOD_GAS_SITES[["arterial"]]
+    allResults$Site[bloodGasRow & !co2Row & allResults$Site == "Effect Site"] <-
+      BLOOD_GAS_SITES[["single"]]
+  }
+
+  # Oxygen's two lines likewise (OXYGEN_SITES): with the default blank plasma
+  # line only the arterial tension was drawn, which on oxygen with the 10%
+  # shunt reads about 62% and looked like the lungs' gas.
+  oxygenRow <- allResults$Drug == "oxygen"
+  if (any(oxygenRow) && normalization == NORMALIZE_NONE) {
+    allResults$Site[oxygenRow & allResults$Site == "Plasma"] <- OXYGEN_SITES[["endTidal"]]
+    allResults$Site[oxygenRow & allResults$Site == "Effect Site"] <- OXYGEN_SITES[["arterial"]]
+  }
+
   if (plasmaLinetype == "blank")
   {
     #   cat ("removing plasma concentrations\n")
@@ -338,6 +374,9 @@ simulationPlot <- function(
   # changes through the case while MAC itself does not, so the panel says so.
   panelName <- plotTable$Drug
   panelName[panelName == "MAC"] <- "MAC equivalents"
+  # The blood gases (gasBloodGasEntries())
+  bloodGas <- isBloodGasSeries(panelName)
+  panelName[bloodGas] <- GAS_BLOOD_GAS_TITLES[panelName[bloodGas]]
   # Each drug panel's concentration unit, for the compartment panels below
   panelUnits <- NULL
 
@@ -394,7 +433,11 @@ simulationPlot <- function(
     opioids <- plotTable$Drug[!is.na(plotTable$MEAC) & plotTable$MEAC > 0]
     entryOf <- function(drug) purrr::detect(drugs, \(x) identical(x$drug, drug))
     derivedDrugs <- intersect(c(opioids, "propofol"), plotTable$Drug)
-    derivedTimes <- derivedSeriesTimes(lapply(derivedDrugs, entryOf), maximum)
+    # ... to where the simulation ended: the hypoxia stop, if there is one,
+    # past which a derived panel would repeat each drug's last value (Devin's
+    # review of PR 1126)
+    derivedEnd <- if (!is.null(stopTime) && is.finite(stopTime)) min(maximum, stopTime) else maximum
+    derivedTimes <- derivedSeriesTimes(lapply(derivedDrugs, entryOf), derivedEnd)
 
     # Each opioid as a percentage of its MEAC, and their sum
     resultsMEAC <- purrr::map_dfr(opioids, function(drug) {
@@ -660,7 +703,9 @@ simulationPlot <- function(
         for (k in rev(which(r$Bolus))) r$Rate[k] <- if (k < nrow(r)) r$Rate[k + 1] else 0
         # Hold the last rate out to the end of the plot.
         r <- rbind(r, r[nrow(r), ])
-        r$Time[nrow(r)] <- maximum
+        # ... or to the hypoxia stop, where the simulation ended (CodeRabbit
+        # on PR 1126)
+        r$Time[nrow(r)] <- if (!is.null(stopTime) && is.finite(stopTime)) min(maximum, stopTime) else maximum
         top <- max(top, r$Rate)
 
         plotResults <- rbind(plotResults, data.frame(
@@ -861,7 +906,7 @@ simulationPlot <- function(
 
   ##################################################
 
-  plotResults$Site <- factor(plotResults$Site,levels=c("Plasma", "Effect Site", PLOT_ID_EVENTS, "Recovery", "Rate", "Compartment"), ordered=TRUE)
+  plotResults$Site <- factor(plotResults$Site,levels=c("Plasma", "Effect Site", PLOT_ID_EVENTS, "Recovery", "Rate", "Compartment", unname(BLOOD_GAS_SITES), unname(OXYGEN_SITES), unname(VENTILATION_SITES)), ordered=TRUE)
   plotResults <- plotResults[!is.na(plotResults$Y),]
 
   # Convert $Drug and $Wrap to factors to preserve order from plotTable
@@ -912,6 +957,10 @@ simulationPlot <- function(
     if (!is.null(effectsiteLinetype)) "Effect Site",
     PLOT_ID_EVENTS, "Recovery", "Rate", "Compartment"
   )
+  # The blood gases' own lines (gasBloodGasEntries())
+  linetypes <- c(linetypes, stats::setNames(c("solid", "dashed", "solid"), BLOOD_GAS_SITES))
+  linetypes <- c(linetypes, stats::setNames(c("dotted", "solid", "dashed", "dotdash"), OXYGEN_SITES))
+  linetypes <- c(linetypes, stats::setNames(c("dashed", "solid"), VENTILATION_SITES))
 
   # Step A1: create plotObject with lines from `plotResults`
 
@@ -949,6 +998,14 @@ simulationPlot <- function(
   # drawn only where they are above zero.
   emptyLogPanels <- character(0)
   bands <- plotTable
+  # The band drawn about the typical value: 5% either way, except for a blood
+  # gas (gasBloodGasEntries()), whose band is its normal range (5% about a pH
+  # of 7.40 would be 7.03 to 7.77)
+  bands$midLow <- bands$typical * 0.95
+  bands$midHigh <- bands$typical * 1.05
+  normalRange <- isBloodGasSeries(bands$Drug) & normalization == NORMALIZE_NONE
+  bands$midLow[normalRange] <- bands$lowerTypical[normalRange]
+  bands$midHigh[normalRange] <- bands$upperTypical[normalRange]
   if (logY) {
     wraps <- unique(as.character(plotResults$Wrap[plotResults$Wrap != PLOT_NAME_EVENTS]))
     emptyLogPanels <- setdiff(wraps, unique(as.character(c(data$Wrap, rateData$Wrap))))
@@ -988,12 +1045,16 @@ simulationPlot <- function(
     plotObject <- plotObject +
       ggplot2::geom_ribbon(
         data = ribbons,
-        ggplot2::aes(x = Time, ymin = ymin, ymax = ymax, group = Drug),
-        fill = PHYSIOLOGY_RIBBON_FILL,
+        # the fill is mapped, to its one label, so that the legend says what
+        # the grey is (Shafer, 2026-11-29); every other filled layer keeps
+        # show.legend = FALSE, so this is the fill legend's only key
+        ggplot2::aes(x = Time, ymin = ymin, ymax = ymax, group = Drug,
+                     fill = PHYSIOLOGY_RIBBON_LABEL),
         alpha = PHYSIOLOGY_RIBBON_ALPHA,
         inherit.aes = FALSE,
-        show.legend = FALSE
+        show.legend = c(fill = TRUE, colour = FALSE, linetype = FALSE, alpha = FALSE)
       )
+  ribbonDrawn <- !is.null(ribbons) && nrow(ribbons) > 0
   plotObject <- plotObject +
     ggplot2::geom_line(
       data = data,
@@ -1080,11 +1141,21 @@ simulationPlot <- function(
       breaks = drugFactors[!grepl(" TCI$", drugFactors) &
                            is.na(compartmentSeries(drugFactors)$drug) &
                            is.na(pdAdaptationSeriesDrug(drugFactors, drugDefaults)) &
-                           is.na(pdEffectSeriesDrug(drugFactors))]
+                           is.na(pdEffectSeriesDrug(drugFactors)) &
+                           # a blood gas panel's title says what it is
+                           !isBloodGasSeries(drugFactors)]
     ) +
-    ggplot2::scale_fill_manual(values=drugColors)  +
+    ggplot2::scale_fill_manual(
+      values = c(drugColors, stats::setNames(PHYSIOLOGY_RIBBON_FILL, PHYSIOLOGY_RIBBON_LABEL)),
+      breaks = if (ribbonDrawn) PHYSIOLOGY_RIBBON_LABEL else NULL,
+      name = PHYSIOLOGY_RIBBON_TITLE) +
     ggplot2::scale_alpha_manual(values = c(plotTable$alpha, 0.5)) +
-    ggplot2::scale_linetype_manual(values=linetypes, breaks = c("Plasma", "Effect Site"))
+    ggplot2::scale_linetype_manual(
+      values = linetypes,
+      # the carbon dioxide panel's two lines are named in the legend
+      breaks = c("Plasma", "Effect Site",
+                 intersect(c(VENTILATION_SITES, OXYGEN_SITES, BLOOD_GAS_SITES[c("endTidal", "arterial")]),
+                           as.character(plotResults$Site))))
 
   # Step A3: handle logarithmic Y axis
 
@@ -1127,6 +1198,18 @@ simulationPlot <- function(
     adaptationRows <- plotTable$Concentration.Units %in% c(PD_ADAPTATION_UNITS, PD_EFFECT_UNITS)
     if (any(adaptationRows))
       yFloor <- rbind(yFloor, data.frame(Wrap = plotTable$Wrap[adaptationRows], Y = 100))
+    # The arterial pH (gasBloodGasEntries()): from zero, 7.2 to 7.6 would be
+    # a ripple along the top.  The panel holds at least 7.3 to 7.5.  And the
+    # oxygen saturation always runs to 100%.
+    if (normalization == NORMALIZE_NONE) {
+      for (i in which(plotTable$Drug == GAS_BLOOD_GAS_SERIES[["pH"]])) {
+        yFloor$Y[i] <- 7.3
+        yFloor <- rbind(yFloor, data.frame(Wrap = plotTable$Wrap[i], Y = 7.5))
+      }
+      saturationRows <- plotTable$Drug == GAS_BLOOD_GAS_SERIES[["saturation"]]
+      if (any(saturationRows))
+        yFloor <- rbind(yFloor, data.frame(Wrap = plotTable$Wrap[saturationRows], Y = 100))
+    }
     plotObject <- plotObject +
       ggplot2::geom_blank(data = yFloor, ggplot2::aes(y = Y), inherit.aes = FALSE) +
       ggplot2::scale_y_continuous()
@@ -1207,8 +1290,8 @@ simulationPlot <- function(
           mapping=ggplot2::aes(
             xmin=xmin,
             xmax=xmax,
-            ymin=typical*0.95,
-            ymax=typical*1.05,
+            ymin=midLow,
+            ymax=midHigh,
             fill=Drug
           ),
           alpha = 0.35,
@@ -1302,6 +1385,15 @@ simulationPlot <- function(
   # if (plotEvents) scales_y$Events <- scale_y_continuous(labels = NULL)
   # facetToxicLabels(): a toxic metabolite's strip is drawn in red
   # (R/toxicMetabolites.R).
+  # Where the simulation stopped for unsustainable hypoxia (hypoxiaStop() in
+  # app_server()): a red dashed line in every panel, the curves ending at it.
+  # Added after the Events panel's white background, which would cover it
+  # (CodeRabbit on PR 1126)
+  if (!is.null(stopTime) && is.finite(stopTime) && stopTime >= minimum && stopTime < maximum)
+    plotObject <- plotObject +
+      ggplot2::geom_vline(xintercept = stopTime, color = TOXIC_LABEL_COLOUR,
+                          linetype = "dashed", linewidth = 0.8)
+
   plotObject <- plotObject +
     facetToxicLabels(ggplot2::facet_grid(
       Wrap ~ .,

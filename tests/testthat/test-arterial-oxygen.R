@@ -21,8 +21,11 @@ test_that("without a shunt the arterial tension is the alveolar, to the last dig
 
 test_that("a 50% shunt makes the patient hypoxaemic whatever the inspired oxygen", {
   # By hand: content leaving the ventilated lung at PAO2 700 mmHg is
-  # 1.34 x 15 x S + 0.003 x 700; the shunt takes (0.5/0.5) x 250 / 50 = 5 mL/dL
-  cc <- 1.34 * 15 * oxygenSaturation(700) + 0.003 * 700
+  # 1.34 x 15 x S + d x 700, d the dissolved oxygen (0.00263 mL/dL/mmHg,
+  # oxygenDissolved(); 0.003 until 2026-11-29); the shunt takes
+  # (0.5/0.5) x 250 / 50 = 5 mL/dL
+  expect_equal(oxygenDissolved(), 0.00263, tolerance = 2e-3)
+  cc <- 1.34 * 15 * oxygenSaturation(700) + oxygenDissolved() * 700
   a <- arterialOxygen(700 / (GAS_ALVEOLAR_TORR / 100), shunt = 0.5, Qco = 5, VO2 = 0.25)
   expect_equal(oxygenContent(a$PaO2), cc - 5, tolerance = 1e-8)
   expect_lt(a$PaO2, 60)
@@ -43,8 +46,10 @@ test_that("the gas run carries it: the oxygen panel's second line and the hover"
   i <- which.min(abs(a$Time - 30))
   # (50.6 and 85.5 until 2026-11-24, when the alveolar tension was read at
   # 760 Torr per 100% rather than 713, Gemini's C-06)
-  expect_equal(a$PaO2[i], 49.8, tolerance = 0.01)
-  expect_equal(a$SaO2[i], 84.8, tolerance = 0.01)
+  # (49.8 and 84.8 until Dash's dissociation curve, at the blood's own pH,
+  # carbon dioxide and temperature, with Dash's dissolved oxygen, 2026-11-29)
+  expect_equal(a$PaO2[i], 47.7, tolerance = 0.01)
+  expect_equal(a$SaO2[i], 83.7, tolerance = 0.01)
   # The alveolar oxygen on oxygen stays within the dry share of the pressure
   # (it read 722.7 mmHg with no tube, above the 713 Torr there are)
   expect_lt(max(gasArterialOxygen(plain)$PAO2), GAS_ALVEOLAR_TORR)
@@ -73,15 +78,19 @@ test_that("an endobronchial physiology event steps the arterial oxygen", {
   # shunt, until 2026-11-28)
   # (478 until the fresh gas added its inspiratory share to the delivered
   # ventilation, the same day)
-  expect_equal(a$PaO2[which.min(abs(a$Time - 19))], 489, tolerance = 0.01)
+  # (489, then 487 with carbon dioxide a state, until Dash's curve and
+  # dissolved oxygen, 2026-11-29: less oxygen is dissolved per mmHg, so the
+  # same shunted deficit takes more tension)
+  expect_equal(a$PaO2[which.min(abs(a$Time - 19))], 460.6, tolerance = 0.01)
   expect_lt(a$PaO2[which.min(abs(a$Time - 30))], 60)
 })
 
 test_that("the haemoglobin moves the arterial saturation through a shunt, and not without one", {
   lo <- arterialOxygen(700 / (GAS_ALVEOLAR_TORR / 100), shunt = 0.5, Qco = 5, VO2 = 0.245, hb = 7)
   hi <- arterialOxygen(700 / (GAS_ALVEOLAR_TORR / 100), shunt = 0.5, Qco = 5, VO2 = 0.245, hb = 17)
-  expect_equal(lo$SaO2, 69.0, tolerance = 0.002)
-  expect_equal(hi$SaO2, 86.9, tolerance = 0.002)
+  # (69.0 and 86.9 on Severinghaus's curve, until 2026-11-29)
+  expect_equal(lo$SaO2, 67.96, tolerance = 0.002)
+  expect_equal(hi$SaO2, 85.80, tolerance = 0.002)
   none <- arterialOxygen(700 / (GAS_ALVEOLAR_TORR / 100), shunt = 0, Qco = 5, VO2 = 0.245, hb = 7)
   expect_identical(none$PaO2, none$PAO2)
   # The oxygen the ventilated lung loads is the body's use, whatever the haemoglobin
@@ -135,7 +144,10 @@ test_that("altitude deepens the hypoxaemia: the arterial oxygen reads the engine
   # air here, added its inspiratory share to the delivered ventilation:
   # at 5000 m that is 6 L/min set and 8.4 delivered, on the steep part of
   # the dissociation curve)
-  expect_equal(s, c(74.75, 66.83, 45.97), tolerance = 0.002)
+  # (74.75, 66.83 and 45.97 until Dash's curve, 2026-11-29: at altitude the
+  # ventilated patient is alkalotic, which holds more oxygen on the
+  # haemoglobin at the same tension)
+  expect_equal(s, c(74.56, 67.06, 46.93), tolerance = 0.002)
 })
 
 test_that("the Visualizer carries the arterial saturation only where blood is shunted", {
@@ -145,8 +157,17 @@ test_that("the Visualizer carries the arterial saturation only where blood is sh
                          DT, maximum = 60, age = 40)
   run <- viewerGasRun(tube$sevoflurane, 0, 60)
   expect_length(run$saturation, length(run$t))
-  expect_equal(run$saturation[length(run$t)], 85.5, tolerance = 0.01)
+  # (85.5 until Dash's curve, 2026-11-29)
+  expect_equal(run$saturation[length(run$t)], 83.7, tolerance = 0.01)
   expect_length(run$paO2, length(run$t))
+  # The series of the Visualizer's graphs (2026-11-30): alveolar oxygen above
+  # arterial, end-tidal carbon dioxide below arterial, the pH with them
+  for (k in c("alveolarO2", "etCO2", "paCO2", "pH")) expect_length(run[[k]], length(run$t))
+  last <- length(run$t)
+  expect_gt(run$alveolarO2[last], run$paO2[last])
+  expect_lt(run$etCO2[last], run$paCO2[last])
+  expect_gt(run$pH[last], 7)
+  expect_lt(run$pH[last], 7.8)
   # With the shunt under anesthesia too, which every run from the app has
   usual <- gasDrugEntries(simulateGases(DT, 70, 40, maximum = 60), DT, maximum = 60, age = 40)
   expect_equal(utils::tail(viewerGasRun(usual$sevoflurane, 0, 60)$saturation, 1), 100,

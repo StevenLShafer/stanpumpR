@@ -15,7 +15,3 @@ Desai described oral absorption with a Weibull function. In that function the ra
 ### Target concentrations
 
 No band is drawn. No therapeutic range of isavuconazole concentrations is established, and the label gives none.
-
-### Pregnancy
-
-No pharmacokinetic study of isavuconazole in pregnancy was found. It is metabolised by CYP3A4, CYP3A5 and glucuronidation, and less than 1% of a dose is excreted unchanged in the urine, so the rise in filtration of pregnancy does not reach it. The rise in CYP3A activity in pregnancy could raise its clearance, but nothing quantifies that, and nothing is applied.

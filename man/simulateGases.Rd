@@ -27,7 +27,8 @@ simulateGases(
   volumeConversion = TRUE,
   ieRatio = NULL,
   metabolism = NULL,
-  respiratoryQuotient = NULL
+  respiratoryQuotient = NULL,
+  bicarbonate = NULL
 )
 }
 \arguments{
@@ -104,6 +105,9 @@ too, a Q10 of 2 (\code{gasMetabolicFactor()}).  Not in GasMan's mode.}
 
 \item{respiratoryQuotient}{carbon dioxide produced per oxygen consumed, 0.7
 to 1.0; NULL for 0.8}
+
+\item{bicarbonate}{plasma bicarbonate, 20 to 32 mEq/L (24 by default), from
+which the pH that \code{gasCarbonDioxide()} reports is computed}
 }
 \value{
 \code{NULL} if the dose table contains no gases, otherwise the list

@@ -121,8 +121,12 @@ test_that("more inspiration, or more fresh gas, is more ventilation: end-tidal r
     s <- simulateGases(ventRows(flow, 5.7), weight = 70, age = 40, maximum = 30, ieRatio = ieRatio)
     round(c(ventAt(s, "Alveolar", 30), ventAt(s, "Brain", 30)), 3)
   }
-  expect_equal(at30(2), c(1.565, 1.520))
-  expect_equal(at30(2, 1), c(1.571, 1.526))
+  # (1.565 and 1.520, 1.571 and 1.526, until carbon dioxide became a state,
+  # 2026-11-29)
+  # (1.564 and 1.519, 1.568 and 1.524, until carbon dioxide left in all the
+  # gas exhaled, the round-3 audits, 2026-12-01)
+  expect_equal(at30(2), c(1.564, 1.520))
+  expect_equal(at30(2, 1), c(1.569, 1.524))
   expect_equal(at30(2, 4), c(1.561, 1.516))
 })
 
@@ -171,7 +175,6 @@ test_that("the panel offers the I:E ratio, and the workbook records it", {
   expect_true(relevantFields(c("oxygen", "ventilation"))[["ventilation"]])
   expect_true(relevantFields(c("sevoflurane", "oxygen", "ventilation"))[["ventilation"]])
   expect_false(relevantFields(c("propofol"))[["ventilation"]])
-  expect_false(relevantFields(c("oxygen", "ventilation"))[["inhaledAgents"]])
   shiny::testServer(app_server, {
     expect_equal(ieRatio(), 2)
     session$setInputs(physiology_ie = "4")

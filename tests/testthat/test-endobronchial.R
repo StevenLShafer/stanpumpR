@@ -71,17 +71,33 @@ test_that("the washout and the time until threshold run with the tube", {
   expect_true(length(entries) > 0)
 })
 
-test_that("the box shows only with an inhaled agent, and the Visualizer is told", {
-  shown <- relevantFields(c("propofol"))
-  expect_false(shown[["inhaledAgents"]])
-  expect_true(relevantFields(c("sevoflurane"))[["inhaledAgents"]])
-  expect_false(relevantFields(c("oxygen", "air"))[["inhaledAgents"]])
+# Steven L. Shafer, 2026-11-30: "the shunt slider should appear as soon as
+# ventilation starts. Ventilation will be a flag that we are talking about a
+# patient undergoing anesthesia."  Until then these needed a potent agent.
+test_that("the box shows with a ventilation row, outside the statement's button, and the Visualizer is told", {
+  expect_false(relevantFields(c("propofol"))[["ventilation"]])
+  expect_false(relevantFields(c("sevoflurane"))[["ventilation"]])
+  expect_true(relevantFields(c("air", "ventilation"))[["ventilation"]])
+  expect_false("inhaledAgents" %in% names(relevantFields(c("sevoflurane"))))
   html <- as.character(physiologyPanel())
-  field <- regexpr('id="field_inhaledAgents"', html, fixed = TRUE)
+  field <- regexpr('id="field_ventilation"', html, fixed = TRUE)
+  intro <- regexpr('id="physiology-intro"', html, fixed = TRUE)
+  gated <- regexpr('id="physiology-controls"', html, fixed = TRUE)
   expect_gt(field, 0)
+  # the ventilated patient's controls come before the statement and are not
+  # inside the block its button reveals
+  expect_lt(field, intro)
+  open <- substring(html, field, intro)
+  for (id in c("physiology_altitude", "endobronchialIntubation", "physiology_shunt",
+               "physiology_haemoglobin", "physiology_metabolism", "physiology_rq",
+               "physiology_bicarbonate", "physiology_ie"))
+    expect_match(open, sprintf('id="%s"', id), fixed = TRUE)
+  # the sliders that change the intravenous drugs stay behind the button
+  behind <- substring(html, gated)
+  expect_match(behind, 'id="physiology_liver"', fixed = TRUE)
+  expect_match(behind, 'id="physiology_temperature"', fixed = TRUE)
+  expect_false(grepl('id="physiology_liver"', open, fixed = TRUE))
   tail <- substring(html, field)
-  expect_match(tail, 'id="physiology_altitude"', fixed = TRUE)
-  expect_match(tail, 'id="endobronchialIntubation"', fixed = TRUE)
   # The run carries the panel, and with the tube its own arterial line
   sim <- gasRun("sevoflurane", 2, TRUE, altitude = 3000)
   rows <- data.frame(Drug = c("oxygen", "sevoflurane", "ventilation"), Time = 0,

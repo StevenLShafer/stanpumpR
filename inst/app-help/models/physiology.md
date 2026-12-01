@@ -1,8 +1,8 @@
 The **Physiology** panel in the left-hand column asks *what if*: what if hepatic
 function were half of normal, the kidneys shut down, or cardiac output fell
 by two thirds? It has four sliders of organ function, a fifth for body
-temperature (see *Body temperature* below), and, while an inhaled anesthetic
-is in the dose table, sliders for altitude, the shunt fraction and the
+temperature (see *Body temperature* below), and, while the dose table has a
+ventilation row, sliders for altitude, the shunt fraction and the
 haemoglobin, and a box for endobronchial intubation, which act on the inhaled
 anesthetics and the arterial oxygen only (see *Altitude*, *Shunt under
 anesthesia* and *Endobronchial intubation* below). The Visualizer shows the settings under
@@ -21,7 +21,8 @@ When the physiology is away from normal, by the sliders or by physiology
 events, each drug it changes loses its shaded band, and a **grey ribbon**
 fills the space between the drug's curve at normal physiology and its curve
 at the physiology entered. The drug's own line is the changed curve; the other
-edge of the ribbon is where the curve would be with normal physiology. A drug
+edge of the ribbon is where the curve would be with normal physiology. The legend names it,
+under **Physiology**, while one is drawn. A drug
 the physiology does not change keeps its band. The ribbon follows the line the
 panel draws: the effect-site line where it is shown, the plasma line
 otherwise. It is not drawn under normalization. (Steven Shafer, 25 November
@@ -47,6 +48,14 @@ condition. For that reason the panel opens on a short statement to this
 effect, and the sliders appear once it has been read (**I understand: show
 the sliders**). A link or a scenario that changes a slider shows them at
 once.
+
+The controls of the ventilated patient are apart from that statement and need
+no button: altitude, endobronchial intubation, the shunt fraction,
+haemoglobin, metabolism, the respiratory quotient, bicarbonate and the I:E
+ratio appear at the top of the panel as soon as the dose table has a
+ventilation row, with an anesthetic or without one. A ventilation row marks a
+patient under anesthesia, and these settings shape that patient's oxygen and
+carbon dioxide whatever else is given (Steven Shafer, 30 November 2026).
 
 Do not enter one change twice. If a drug's model reads the serum
 creatinine, entering a raised creatinine already lowers its renal
@@ -373,8 +382,8 @@ the value clinicians know: nobody knows what a tenth of sevoflurane's MAC is at
 32 °C. It moves with temperature exactly as MAC does, as it already moves with
 age, so a tenth of MAC stays a tenth of MAC. Sevoflurane's default at age 40,
 0.18 per cent at 37 °C, is 0.138 per cent at 32 °C; after half an hour at
-2 per cent in 6 L/min of oxygen (70 kg) the brain takes 12.8 minutes to fall to it, against 11.2 to 0.18 per
-cent and 10.7 at 37 °C. With a temperature event, each moment's threshold is
+2 per cent in 6 L/min of oxygen (70 kg, age 40, 6 L/min of ventilation set) the brain takes 10.6 minutes to fall to it, against 9.3 to 0.18 per
+cent and 9.0 at 37 °C. With a temperature event, each moment's threshold is
 the one at the temperature in force then. The summed MAC series and its
 threshold, 0.1 MAC, follow temperature through the MAC they divide by. (Until
 24 November 2026 a threshold was held at its typed tension whatever the
@@ -454,7 +463,8 @@ from about 101 Torr at sea level to about 9 Torr at 7,000 m: the inspired
 partial pressure falls, the water vapour takes its 47 Torr, and the oxygen
 consumed takes the same partial pressure from what is left. Climbers at that
 height survive by breathing far more than 5 L/min, which the ventilation row
-can show.
+can show. (At a ventilation that leaves the arterial saturation at 50 per
+cent the app stops the simulation: *Unsustainable hypoxia*, below.)
 
 **Not modelled.** Flows are
 taken as true flows. A bobbin flowmeter calibrated at sea level delivers more
@@ -464,14 +474,56 @@ over the pressure, and much less at low flows. Acclimatisation (a larger haemogl
 hypoxic drive to breathe) is not modelled, and cardiac output and ventilation
 keep their own controls. The intravenous drugs do not respond.
 
+## Unsustainable hypoxia: where the simulation stops
+
+stanpumpR stops simulating at the first time the arterial oxygen saturation
+reaches 50 per cent. Everything stops there, the intravenous drugs as well as
+the gases: the curves end, a red dashed line marks the time in every panel,
+and a notice above the plot says the simulation stopped for unsustainable
+hypoxia. Nothing after that time is computed, shown in the Visualizer or
+exported.
+
+The stop is hard, and it is not permanent. Change what led to it before that
+time (more oxygen, less air or nitrous oxide, more ventilation, a lower
+altitude, a smaller shunt, more haemoglobin) and the simulation proceeds for
+as long as the saturation stays above 50 per cent.
+
+The dose table's rules keep a run from starting there. When the ventilator
+is turned on, air is set to its rate unless the fresh gas already brings
+at least the oxygen the patient consumes (0.26 L/min at 70 kg), and the
+ventilator may not start below 50 mL/kg/min (3.5 L/min at 70 kg), the least
+at which a patient on air at the same rate settles above 90 per cent
+saturation. At altitude oxygen is added with the air, in the proportion that
+gives the inspired oxygen of air at sea level: at 5,000 m, 3.4 L/min of air
+and 1.1 L/min of oxygen for a ventilation of 4.5 L/min. An air flow of 0 at
+the start is replaced; a flow you set above 0 is kept. At altitude the oxygen
+is a minimum for the start, as the ventilation is. The rules act on the
+start only: a flow or a ventilation turned down later is taken as entered.
+
+Steven Shafer, 1 December 2026: "That isn't immediately lethal, but it is very
+low," and "It makes the point that stanpumpR is not intended to simulate
+death." Below it the model's assumptions no longer hold in any case: a fixed
+cardiac output and a fixed oxygen consumption do not describe a patient at
+that saturation.
+
+Two consequences. Breathing air at the default ventilation, a run stops
+within about a minute at 5,000 m and at once above about 6,000 m (at 4,000 m
+it settles at 69 per cent and continues), so at those altitudes a run needs
+supplemental oxygen. (The lungs start on room air whatever is set at time 0,
+so a run that starts below 50 per cent has two minutes to rise above it,
+which oxygen from the start does within seconds.) A person breathing spontaneously there hyperventilates,
+which helps materially; stanpumpR models a ventilated patient, whose
+ventilation is what was set. And the settings of
+*Where the arithmetic runs out*, above, which read zero, stop at once.
+
 ## Fresh gas and the delivered ventilation
 
 A ventilator's bellows deliver the breath that was set, and the fresh gas keeps
 flowing into the circuit while they do. During inspiration the valve to the
 scavenger is held shut, so the fresh gas entering then has nowhere to go but
 the patient (Cicman 1993, for the ventilators of that design; a ventilator
-with fresh gas decoupling or compliance compensation does not do this, and
-stanpumpR does not model one). The ventilation delivered is therefore the
+with fresh gas compensation or decoupling does not do this: see the end of
+this section). The ventilation delivered is therefore the
 ventilation set plus the inspiratory share of the fresh gas (Steven Shafer,
 27 November 2026: "Fresh gas adds to delivered ventilation"):
 
@@ -492,13 +544,14 @@ ventilation. For a 70 kg patient with the ventilation set to 6 L/min at 1:2:
 | 6 L/min | 8.3 L/min | 5.8 L/min | 29 mmHg |
 | 10 L/min | 9.8 L/min | 6.8 L/min | 25 mmHg |
 
-(The carbon dioxide is the steady state of the production the engine assumes,
-0.8 of the oxygen consumed, over the alveolar ventilation. stanpumpR does not
-plot carbon dioxide yet.) So turning the fresh gas up hyperventilates the
+(The carbon dioxide is the settled value, the production, 0.8 of the oxygen
+consumed, over the alveolar ventilation. The engine reaches it over an hour
+or two, as the body's stores of carbon dioxide adjust; the carbon dioxide
+panel draws it.) So turning the fresh gas up hyperventilates the
 patient, a little at ordinary flows and considerably at high ones, and the
 inhaled anesthetics wash in and out faster with it. With 2 per cent
 sevoflurane in 2 L/min of oxygen and the ventilation set to 5.7 L/min, the
-brain at 30 minutes reads 1.526 per cent at 1:1, 1.520 at 1:2 and 1.516 at
+brain at 30 minutes reads 1.524 per cent at 1:1, 1.520 at 1:2 and 1.516 at
 1:4.
 
 **Rebreathing stops at a higher flow.** The fresh gas must now fill a breath
@@ -518,6 +571,22 @@ and 9.1 at 1:4.
 
 GasMan takes the ventilation as set (see [Differences from
 GasMan](help:models/gas-differences)).
+
+**A ventilator with fresh gas compensation.** Many current ventilators deliver
+the ventilation that was set whatever the fresh gas flow. For one of those,
+choose the ventilation row's second unit, `L/min (FGC)`: the ventilation
+delivered is then the ventilation set, and the fresh gas adds nothing to it.
+Because it is the row's unit, compensation can be turned on or off at any
+time in a case with another ventilation row. The default for a row in that
+unit is higher, 6.2 L/min at 70 kg where the plain unit's is 4.5, because it
+is the same ventilation delivered and so the same arterial carbon dioxide of
+40 mmHg; changing the unit of a row already entered keeps its number (except
+that the earliest ventilation row is raised to that unit's minimum start,
+4.8 L/min at 70 kg, when it is below it), and the carbon dioxide then follows
+the new delivered ventilation. The time until
+threshold washes out at the ventilation set. (Steven Shafer, 1 December 2026:
+"The user selects FGC when there is fresh gas compensation, so we don't need
+to add more click boxes to the UI.")
 
 ## Metabolism and the respiratory quotient
 
@@ -564,20 +633,31 @@ at 1:2, with the 10 per cent shunt of anesthesia, after an hour:
 
 | Setting | Alveolar oxygen | Arterial oxygen | Saturation |
 |---|---|---|---|
-| Normal | 109 mmHg | 82 mmHg | 96.0% |
-| Metabolism x0.5 | 129 mmHg | 104 mmHg | 98.0% |
-| Metabolism x2 | 69 mmHg | 55 mmHg | 88.2% |
-| 32 °C | 123 mmHg | 94 mmHg | 97.3% |
-| 28 °C | 132 mmHg | 103 mmHg | 98.0% |
-| Respiratory quotient 0.7 | 110 mmHg | 82 mmHg | 96.0% |
-| Respiratory quotient 1.0 | 108 mmHg | 81 mmHg | 95.9% |
+| Normal | 109 mmHg | 77 mmHg | 96.3% |
+| Metabolism x0.5 | 129 mmHg | 88 mmHg | 98.7% |
+| Metabolism x2 | 69 mmHg | 59 mmHg | 83.6% |
+| 32 °C | 123 mmHg | 71 mmHg (95 as read at 37 °C) | 98.5% |
+| 28 °C | 131 mmHg | 71 mmHg (110 as read at 37 °C) | 99.3% |
+| Respiratory quotient 0.7 | 110 mmHg | 75 mmHg | 96.6% |
+| Respiratory quotient 1.0 | 108 mmHg | 80 mmHg | 95.8% |
+
+The arterial oxygen is read on the blood's own dissociation curve (*The
+dissociation curve*, below), so the settings act on it twice: through the
+alveolar oxygen, and through the carbon dioxide and pH they leave the blood
+at. At half the metabolism and this ventilation the arterial carbon dioxide
+is 19 mmHg and the pH 7.72, and haemoglobin holds its oxygen at a lower
+tension; at twice, 58 mmHg and 7.23, and the saturation is 84% at a tension
+that would give 90% at a normal pH.
 
 Metabolism matters most where oxygen is scarce: at low fresh gas flows, where
 the oxygen delivered must at least equal the oxygen consumed, on air, at
-altitude and with a shunt. The respiratory quotient changes little today,
-because carbon dioxide enters the engine only as the volume the patient
-exhales. Its larger effect is on carbon dioxide itself, which stanpumpR does
-not plot yet.
+altitude and with a shunt. The respiratory quotient acts on carbon dioxide:
+in the table's patient the arterial carbon dioxide settles at 29 mmHg and the
+pH at 7.54 with a quotient of 0.7, at 32 mmHg and 7.49 with 0.8, and at
+38 mmHg and 7.41 with 1.0. The alveolar oxygen hardly moves, and the arterial
+oxygen follows the pH along the dissociation curve. The carbon dioxide, the
+carbon dioxide is always drawn for a ventilated patient, and the pH and the
+saturation can be (*Carbon dioxide, pH and oxygen saturation*, below).
 
 The sliders set oxygen consumption and carbon dioxide production, and nothing
 flows the other way: neither changes cardiac output, ventilation or any
@@ -606,10 +686,77 @@ The table above includes it.
 GasMan has no oxygen consumption (see [Differences from
 GasMan](help:models/gas-differences)).
 
+## Carbon dioxide, pH and oxygen saturation
+
+A ventilated patient's plot always has a **ventilation** panel (the
+ventilation set and the ventilation delivered, L/min) and a **carbon dioxide** panel, because a
+change at the ventilator or in the fresh gas flow changes the carbon dioxide
+(Steven Shafer, 30 November 2026). Tick **Arterial pH and oxygen saturation**
+under Graph Options, offered while the dose table has a ventilation row, and
+two more panels join it (28 November 2026). The saturation is also the
+oxygen panel's SpO2 line.
+
+**Carbon dioxide** has two lines, in mmHg. The solid line is the end-tidal
+tension, what a capnograph reads: the alveolar tension less 10% for the
+alveolar dead space, and 0 while nothing is breathed. The dashed line is the
+arterial tension. The shaded band is 34 to 50 mmHg, 15% below to 25% above 40, wider above than below (Steven Shafer, 30 November 2026: "CO2 is good for you"). Carbon dioxide can only be
+raised by lowering the ventilation, or by raising the metabolism or the
+respiratory quotient: there is no carbon dioxide flowmeter, and the absorber
+is always in the circuit. Because fresh gas adds to the ventilation delivered
+(*Fresh gas and the delivered ventilation*, above), a higher fresh gas flow
+lowers both lines.
+
+**Diffusion hypoxia.** Carbon dioxide leaves in all the gas that leaves the
+alveoli, and it takes up room there. When nitrous oxide is turned off it pours
+back from the blood into the lungs, more gas leaves than the ventilator
+delivers, and for a few minutes it dilutes both the oxygen and the carbon
+dioxide: after an hour of 60 per cent nitrous oxide the end-tidal carbon
+dioxide falls by about 0.7 mmHg over the three minutes after a switch to
+oxygen, and after a switch to air the alveolar oxygen dips to 88 mmHg before
+settling at 93.
+Steven Shafer, 30 November 2026: "Years ago, when patients were ventilated by
+mask routinely, occasionally a patient on 80% nitrous oxide would simply have
+the mask removed, returning them to room air. They frequently turned blue
+from just this effect. It was transient, of course, but demonstrates the
+point." The same accounting holds in apnoea on oxygen, where the carbon
+dioxide that accumulates in the alveoli displaces oxygen. (Until 1 December
+2026 the engine let carbon dioxide leave only in the ventilation; three
+independent audits found it.)
+
+**Arterial pH** is computed from the arterial carbon dioxide and the plasma
+bicarbonate, pH = 6.1 + log10(HCO₃ / (0.0307 × PaCO₂)). The band is 7.35 to
+7.45, and the panel does not start at zero.
+
+**O2 saturation** is the arterial saturation, from the arterial oxygen tension
+on the dissociation curve at the blood's own pH, carbon dioxide and
+temperature (*The dissociation curve*, below). The band is 95 to 100%.
+
+These panels' lines are drawn whatever the plasma and effect-site line types,
+and their hover gives the numbers. They are not drawn under normalization.
+
+**Bicarbonate** is a slider in the Physiology panel, 20 to 32 mEq/L, 24 by
+default (Steven Shafer, 27 November 2026). It is an input and nothing else: it
+does not follow the carbon dioxide, the temperature or any drug, and it does
+not change the body's carbon dioxide stores. It moves the pH, and through the
+pH the dissociation curve. A physiology event records it with the other
+settings.
+
+**Alpha-stat and pH-stat.** A blood gas machine warms the sample to 37 °C, so
+in a cooled patient the numbers it reports are not those of the blood in the
+patient: at 32 °C the blood's own carbon dioxide tension is about a fifth
+lower, and its pH about 0.07 higher. Managing the reported values to 40 mmHg
+and 7.40 is alpha-stat, and it is what stanpumpR shows. While the
+dose table has a ventilation row and the body temperature is not 37 °C, Graph Options offers a
+**pH-stat display**, which shows the arterial carbon dioxide, pH and oxygen
+tension at the patient's temperature. Ticking it asks "Are you sure?
+Alpha-stat is recommended.", and only a yes turns it on. It changes only what
+is shown: the simulation is the same, and so are the end-tidal line and the
+saturation. The pH panel's title says which reading it shows.
+
 ## Shunt under anesthesia
 
-The **Shunt fraction** slider, shown while an inhaled anesthetic is in the
-dose table, sets the share of the cardiac output that passes no ventilated
+The **Shunt fraction** slider, shown while the dose table has a ventilation
+row, sets the share of the cardiac output that passes no ventilated
 alveoli. That blood reaches the arteries as it left the tissues, mixed venous:
 it takes up no oxygen and no anesthetic, and gives none off. Steven Shafer put
 the physics so (27 November 2026): if the anesthetic is entering from the
@@ -646,17 +793,17 @@ and haemoglobin 15 g/dL:
 
 | Shunt fraction | PaO2 on oxygen | PaO2 on oxygen 2 L/min, air 4 L/min | PaO2 on air | SaO2 on air |
 |---|---|---|---|---|
-| 0% | 670 mmHg | 295 mmHg | 107 mmHg | 98% |
-| 3% | 620 mmHg | 248 mmHg | 97 mmHg | 98% |
-| 5% | 584 mmHg | 218 mmHg | 91 mmHg | 97% |
-| 10% | 489 mmHg | 152 mmHg | 81 mmHg | 96% |
-| 15% | 384 mmHg | 111 mmHg | 72 mmHg | 94% |
-| 20% | 269 mmHg | 89 mmHg | 66 mmHg | 93% |
-| 30% | 104 mmHg | 67 mmHg | 55 mmHg | 88% |
+| 0% | 667 mmHg | 293 mmHg | 106 mmHg | 98% |
+| 3% | 610 mmHg | 241 mmHg | 94 mmHg | 98% |
+| 5% | 570 mmHg | 207 mmHg | 88 mmHg | 97% |
+| 10% | 461 mmHg | 137 mmHg | 76 mmHg | 96% |
+| 15% | 342 mmHg | 100 mmHg | 68 mmHg | 95% |
+| 20% | 217 mmHg | 81 mmHg | 62 mmHg | 93% |
+| 30% | 88 mmHg | 62 mmHg | 52 mmHg | 89% |
 
 At 0% the arterial oxygen is the alveolar. Anaemia matters little at 10% (on
 air the SaO2 is 94% at 7 g/dL and 96% at 17), and altitude a great deal: on
-air the SaO2 is 96% at sea level, 88% at 3000 m and 68% at 5000 m, at the
+air the SaO2 is 96% at sea level, 90% at 3000 m and 73% at 5000 m, at the
 ventilation set (the model does not hyperventilate as an awake person does).
 
 **The anesthetics.** During uptake the arterial partial pressure is below
@@ -664,9 +811,9 @@ end-tidal, by a tenth at the first moment, when the venous blood holds none,
 and by less as the tissues fill; during washout it is above. The brain follows
 the arterial blood, so it rises a little more slowly than without the shunt,
 and end-tidal a little faster, less being taken up. With 2% sevoflurane as
-above on oxygen, the brain reads 1.57% at 10 minutes and 1.73% at 30, where
-without the shunt it would read 1.62% and 1.77%; desflurane 6%, 5.25% and
-5.47% against 5.38% and 5.57%. GasMan has no shunt (see [Differences from
+above on oxygen, the brain reads 1.56% at 10 minutes and 1.73% at 30, where
+without the shunt it would read 1.61% and 1.76%; desflurane 6%, 5.22% and
+5.45% against 5.34% and 5.55%. GasMan has no shunt (see [Differences from
 GasMan](help:models/gas-differences)).
 
 A physiology event records the slider, so a shunt that changes during a case
@@ -674,8 +821,8 @@ can be followed.
 
 ## Endobronchial intubation
 
-The **Endobronchial intubation** box, shown with Altitude while an inhaled
-anesthetic is in the dose table, puts the tracheal tube in one main bronchus.
+The **Endobronchial intubation** box, shown with Altitude while the dose
+table has a ventilation row, puts the tracheal tube in one main bronchus.
 Eger and Shafer's chapter on inhaled anesthetic kinetics describes what
 follows: the intubated lung receives all the ventilation, twice its normal
 share, and the other lung is not ventilated but is still perfused. Its blood
@@ -707,7 +854,7 @@ ventilated lung is already nearly saturated, so the extra ventilation adds only
 the little oxygen that dissolves, while the shunted half of the blood arrives
 at mixed venous content. Hypoxaemia necessarily follows. stanpumpR computes the
 arterial oxygen from the alveolar oxygen the engine carries: the oxygen content
-of blood leaving the ventilated lung (Severinghaus's 1979 dissociation curve),
+of blood leaving the ventilated lung (*The dissociation curve*, below),
 less the shunt's share of the body's oxygen use. The oxygen the ventilated lung
 loads into its blood then equals the body's use exactly, the same oxygen the
 gas engine draws from the alveoli. The result is the oxygen panel's second
@@ -716,17 +863,17 @@ under its title while the tube is in. For a 70 kg patient at a cardiac output
 of 5 L/min and oxygen use of 0.25 L/min, breathing 2% sevoflurane in 6 L/min of
 fresh gas at a minute ventilation set to 6 L/min, half the cardiac output shunted
 gives, at 30 minutes and haemoglobin 15 g/dL (the sevoflurane dilutes the
-oxygen: without it the PaO2 at a 20% shunt is 281 mmHg, not 269):
+oxygen: without it the PaO2 at a 20% shunt is 228 mmHg, not 217):
 
 | Fresh gas (6 L/min) | End-tidal PO2 | PaO2 | SaO2 |
 |---|---|---|---|
-| Oxygen | 670 mmHg | 50 mmHg | 85% |
-| Oxygen 2 L/min, air 4 L/min | 295 mmHg | 44 mmHg | 79% |
-| Air | 107 mmHg | 40 mmHg | 75% |
+| Oxygen | 669 mmHg | 48 mmHg | 84% |
+| Oxygen 2 L/min, air 4 L/min | 294 mmHg | 43 mmHg | 79% |
+| Air | 107 mmHg | 39 mmHg | 75% |
 
-Even with pure oxygen, the PaO2 is about 50 mmHg. That is the shunt's
+Even with pure oxygen, the PaO2 is about 48 mmHg. That is the shunt's
 signature: more oxygen hardly helps, and neither does more ventilation (air at
-set to 3 L/min gives 74%, to 12 L/min 75%).
+set to 3 L/min gives 72%, to 12 L/min 76%).
 
 **Shunt fraction.** Ticking the box moves the **Shunt fraction** slider to
 50% of cardiac output, its maximum (Steven Shafer, 25 November 2026; one
@@ -737,12 +884,12 @@ table above:
 
 | Shunt fraction | PaO2 on oxygen | SaO2 on oxygen | PaO2 on air | SaO2 on air |
 |---|---|---|---|---|
-| 50% | 50 mmHg | 85% | 40 mmHg | 75% |
-| 40% | 66 mmHg | 93% | 47 mmHg | 83% |
-| 30% | 104 mmHg | 98% | 55 mmHg | 88% |
-| 20% | 269 mmHg | 100% | 66 mmHg | 93% |
-| 10% | 489 mmHg | 100% | 81 mmHg | 96% |
-| 0% | 670 mmHg | 100% | 107 mmHg | 98% |
+| 50% | 48 mmHg | 84% | 39 mmHg | 75% |
+| 40% | 61 mmHg | 92% | 45 mmHg | 83% |
+| 30% | 88 mmHg | 97% | 52 mmHg | 89% |
+| 20% | 217 mmHg | 100% | 62 mmHg | 93% |
+| 10% | 461 mmHg | 100% | 76 mmHg | 96% |
+| 0% | 667 mmHg | 100% | 106 mmHg | 98% |
 
 On oxygen the PaO2 climbs steeply below a shunt of about 30%, as the
 saturated blood from the ventilated lung comes to outweigh the shunted blood.
@@ -755,7 +902,7 @@ slider with the box.
 shown with the Shunt fraction slider. The oxygen the shunted half fails to carry is the same number
 of millilitres per decilitre whatever the haemoglobin, so it is a larger share
 of a smaller capacity, and an anaemic patient desaturates more: on pure oxygen
-the SaO2 is 68% at 7 g/dL and 87% at 17 g/dL, on air 48% and 77%. A physiology
+the SaO2 is 67% at 7 g/dL and 85% at 17 g/dL, on air 48% and 77%. A physiology
 event records it, so a transfusion or a bleed can be followed. It also sets
 the haematocrit, which moves each volatile agent's blood:gas coefficient
 (*Haematocrit changes solubility too*, above), at any shunt.
@@ -775,7 +922,8 @@ taking up oxygen well before then, as it died.
 
 **Altitude.** The arterial oxygen starts from the alveolar oxygen, which falls
 with the barometric pressure, so the hypoxaemia deepens with altitude. On air
-the SaO2 is 75% at sea level, 67% at 3000 m and 46% at 5000 m; on oxygen 85%,
+the SaO2 is 75% at sea level, 67% at 3000 m and would be 46% at 5000 m, where
+the app stops the simulation (*Unsustainable hypoxia*, below); on oxygen 85%,
 82% and 80%. (The ventilation is what was set, with the fresh gas's share: the model does not
 hyperventilate at altitude as an awake person does.)
 
@@ -786,7 +934,28 @@ fraction slider, or a physiology event that lowers it, can only step through;
 the lungs' unequal sizes; the slow absorption of the
 gas trapped in the unventilated lung; the blood's own oxygen store, so the
 arterial oxygen changes at once with the tube or the fresh gas rather than over
-a circulation time; and the dissociation curve's shift with temperature and pH.
+a circulation time.
+
+**The dissociation curve.** How much oxygen haemoglobin holds at a given
+tension depends on the blood's temperature, pH and carbon dioxide. stanpumpR
+uses the curve of Dash, Korman and Bassingthwaighte, whose half-saturation
+tension, the P50, is 26.8 mmHg at 37 °C, pH 7.4 and a carbon dioxide of
+40 mmHg, and moves with all three: 20.6 mmHg at 32 °C and 16.8 at 28 °C;
+31 mmHg at pH 7.2 and 23 at pH 7.6. The curve is read at the patient's own
+temperature, with the arterial pH and carbon dioxide the gas engine computes.
+So a hyperventilated or cooled patient, whose haemoglobin binds oxygen more
+tightly, has a lower arterial oxygen tension for the same oxygen in the
+blood, and an acidotic patient a lower saturation at the same tension.
+Dissolved oxygen is 0.0026 mL/dL for each mmHg, also Dash's; each gram of
+haemoglobin carries 1.34 mL when saturated. At standard conditions the curve
+agrees with Severinghaus's, which stanpumpR used at every temperature and pH
+until 29 November 2026, to within 0.3 of a percentage point of saturation.
+
+In a cooled patient the arterial oxygen has two readings. In vivo, at the
+patient's temperature, is what the blood has in the patient, and it is what
+stanpumpR plots beside the alveolar oxygen. A blood gas machine warms the
+sample to 37 °C, where the same blood with the same oxygen reads higher:
+71 mmHg in vivo at 32 °C is 95 mmHg in the machine.
 
 ## Body temperature and the intravenous drugs
 
@@ -1006,6 +1175,15 @@ cerebral blood flow: a systematic review of cardio-cerebral coupling.
 Cook DJ, Proper JA, Orszulak TA, Daly RC, Oliver WC. Effect of pump flow rate
 on cerebral blood flow during hypothermic cardiopulmonary bypass in adults.
 *J Cardiothorac Vasc Anesth* 1997;11:415-9. doi:10.1016/s1053-0770(97)90047-1
+
+Dash RK, Bassingthwaighte JB. Erratum to: Blood HbO2 and HbCO2 dissociation
+curves at varied O2, CO2, pH, 2,3-DPG and temperature levels. *Ann Biomed Eng*
+2010;38:1683-701. doi:10.1007/s10439-010-9948-y
+
+Dash RK, Korman B, Bassingthwaighte JB. Simple accurate mathematical models of
+blood HbO2 and HbCO2 dissociation curves at varied physiological conditions:
+evaluation and comparison with other models. *Eur J Appl Physiol*
+2016;116:97-113. doi:10.1007/s00421-015-3228-3
 
 Eger EI II, Severinghaus JW. Effect of uneven pulmonary distribution of blood
 and gas on induction with inhalation anesthetics. *Anesthesiology*

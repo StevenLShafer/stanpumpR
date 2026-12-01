@@ -101,14 +101,18 @@ test_that("Wurthwein 2013's Table 2, switch off: the linear weight term on CL an
 })
 
 test_that("Wurthwein, switch on: the weight term at the pharmacokinetic weight, Q and V2 by FFM", {
-  size <- pkSizeFactors(110, 165, 50, "female", TRUE)
+  # Q and V2 anchored at Wurthwein's cohort (NCD-RisC heights, R/drugs_caspofunginWurthwein.R)
+  size <- pkSizeFactors(110, 165, 50, "female", TRUE,
+                        cohort = do.call(cohortSizeFactors, CASPOFUNGIN_WURTHWEIN_COHORT))
+  anchor <- cohortFactorsIndependent(CASPOFUNGIN_WURTHWEIN_COHORT)
   set <- caspofunginWurthwein(110, 165, 50, "female")$PK$default
   f <- 1 + 0.0102 * (size$pkWeight - 76)
   expect_equal(set$cl1 * 60, 0.411 * f)
   expect_equal(set$v1, 5.85 * f)
   expect_equal(set$cl2 * 60, 0.843 * size$clearance)
   expect_equal(set$v2, 6.53 * size$volume)
-  expect_equal_rounded(list(v1 = 5.5581788, v2 = 6.6334926, cl1 = 0.0065082949, cl2 = 0.014216678),
+  expect_equal_rounded(list(v1 = 5.5581788, v2 = 6.6334926 / anchor$volume, cl1 = 0.0065082949,
+                            cl2 = 0.014216678 / anchor$clearance),
                        set[c("v1", "v2", "cl1", "cl2")], tolerance = 1.5e-6)
   # finite down to the smallest legal patient
   tiny <- caspofunginWurthwein(0.5, 40, 0, "female")$PK$default

@@ -143,6 +143,8 @@ app_server <- function(input, output, session) {
     if (!is.null(start)) return(start)
     nothing <- nothingToDraw()
     if (!is.null(nothing)) return(nothing)
+    hypoxia <- tryCatch(hypoxiaNothingShown(), error = function(e) NULL)
+    if (!is.null(hypoxia)) return(hypoxia)
     plotFailure(main_plot())
   })
 
@@ -158,6 +160,7 @@ app_server <- function(input, output, session) {
       gas <- isGasDrug(DT$Drug)
       if (length(tableDrugs(DT[!gas, , drop = FALSE])) > 0) return(NULL)
       if (length(reportableGases(DT[gas, , drop = FALSE])) > 0) return(NULL)
+      if (gasVentilated(DT[gas, , drop = FALSE])) return(NULL)
     }
     NOTHING_TO_DRAW_MESSAGE
   })
@@ -907,6 +910,19 @@ app_server <- function(input, output, session) {
     tryCatch(isolate(weight()), error = function(e) 70)
   }
 
+  # Altitude for the gas rules (ensureGasAir() adds oxygen with the air at
+  # altitude): that in force at time 0, which with physiology events is the
+  # event's at time 0 or sea level, and otherwise the slider's.  Never an
+  # error: sea level then.
+  gasRuleAltitude <- function() {
+    tryCatch(isolate({
+      events <- physiologyEventsFrom(eventTable())
+      if (nrow(events) == 0) altitudeFromInput(input$physiology_altitude)
+      else if (events$Time[1] <= 0) events$altitude[1]
+      else ALTITUDE_DEFAULT
+    }), error = function(e) ALTITUDE_DEFAULT)
+  }
+
   showDoseTableFull <- function() {
     showNotification(sprintf("The dose table holds at most %d doses. Delete some doses first.",
                              MAX_DOSE_ROWS - 1L), type = "error", duration = 10)
@@ -931,7 +947,7 @@ app_server <- function(input, output, session) {
       showNotification(DOSE_TABLE_UNAPPLIED_MESSAGE, type = "warning", duration = 10)
       return(FALSE)
     }
-    dt <- doseTableWithinLimit(applyGasTableRules(dt, gasVentilationWeight()))
+    dt <- doseTableWithinLimit(applyGasTableRules(dt, gasVentilationWeight(), gasRuleAltitude()))
     if (is.null(dt)) {
       showDoseTableFull()
       return(FALSE)
@@ -946,8 +962,14 @@ app_server <- function(input, output, session) {
   # the missing ventilation as 0 (CodeRabbit on PR #730)
   gasRowsProblem <- reactive({
     dt <- doseTable()
+    # the rules read the altitude and the weight, isolated: read here so that
+    # this is asked again when either changes and the table cannot take the
+    # rows they add (CodeRabbit on PR 1147)
+    input$physiology_altitude
+    tryCatch(physiologyEvents(), error = function(e) NULL)
+    tryCatch(weight(), error = function(e) NULL)
     if (is.null(dt) || !any(isGasDrug(dt$Drug))) return(NULL)
-    if (identicalTable(applyGasTableRules(dt, gasVentilationWeight()), dt)) return(NULL)
+    if (identicalTable(applyGasTableRules(dt, gasVentilationWeight(), gasRuleAltitude()), dt)) return(NULL)
     sprintf(paste("An inhaled agent needs its oxygen and ventilation rows, and the dose table,",
                   "which holds at most %d doses, has no room for them. Delete some doses."),
             MAX_DOSE_ROWS - 1L)
@@ -958,7 +980,7 @@ app_server <- function(input, output, session) {
     # Suggest Dosing, restoring a bookmark -- passes through here, so this is
     # where the gas rules (see applyGasTableRules()) are enforced.  Fixing the
     # table sets doseTable() again, which brings this observer straight back.
-    fixed <- applyGasTableRules(doseTable(), gasVentilationWeight())
+    fixed <- applyGasTableRules(doseTable(), gasVentilationWeight(), gasRuleAltitude())
     if (!identicalTable(fixed, doseTable())) {
       # The dialogs' tables arrive with the rules applied and within the row
       # limit (commitDoseTable()); a link's table (restoredDoseTable() keeps
@@ -979,6 +1001,28 @@ app_server <- function(input, output, session) {
     # history: there are no earlier drafts to step back to.
     doseTableHistory()$do(doseTable())$clear()
   })
+
+  # The gas rules read the altitude at the start (gasRuleAltitude()): when
+  # it changes, they are applied again, so that oxygen joins the air as the
+  # altitude is raised.  Not while the grid holds unapplied edits, which a
+  # write to doseTable() would discard; the rules then run when they are
+  # applied.
+  # The same when the weight changes, which the minimum ventilation and the
+  # oxygen consumed follow (Devin and CodeRabbit on PR 1142).
+  observeEvent(list(input$physiology_altitude,
+                    tryCatch(physiologyEvents(), error = function(e) NULL),
+                    tryCatch(weight(), error = function(e) NULL),
+                    # ... and when unapplied grid edits are undone, so rules
+                    # put off for them run then (CodeRabbit on PR 1147)
+                    tryCatch(identicalTable(doseTableDraft(), doseTable()),
+                             error = function(e) NULL)), {
+    dt <- doseTable()
+    if (is.null(dt) || !identicalTable(doseTableDraft(), dt)) return()
+    fixed <- applyGasTableRules(dt, gasVentilationWeight(), gasRuleAltitude())
+    if (identicalTable(fixed, dt)) return()
+    fixed <- doseTableWithinLimit(fixed)
+    if (!is.null(fixed)) doseTable(fixed)
+  }, ignoreInit = TRUE)
 
   observe({
     shinyjs::toggleState(
@@ -1038,7 +1082,7 @@ app_server <- function(input, output, session) {
 
     # As soon as a gas is entered, apply the gas rules: oxygen alongside
     # nitrous oxide, flows rounded to 0.1 L/min, and a ventilation row.
-    withVentilation <- applyGasTableRules(data, gasVentilationWeight())
+    withVentilation <- applyGasTableRules(data, gasVentilationWeight(), gasRuleAltitude())
     if (!identicalTable(withVentilation, data)) {
       # The rows the gas rules add must fit too: nitrous oxide typed into
       # the last rows took the draft past the limit, and the grid showed only
@@ -1487,32 +1531,87 @@ app_server <- function(input, output, session) {
   # and the alveolar ventilation: total fresh gas flow is the sum of the air,
   # oxygen and nitrous oxide rows, so changing any one of them changes every gas
   # trajectory.  There is deliberately no per-gas change detection.
+  # The gas engine at the session's patient and physiology, to a time
+  gasRunTo <- function(DT, maximum) {
+    simulateGases(
+      DT,
+      weight  = weight(),
+      physiology = physiology(),
+      temperature = bodyTemperature(),
+      altitude = altitude(),
+      endobronchial = endobronchial(),
+      haemoglobin = haemoglobin(),
+      shunt = shunt(),
+      ieRatio = ieRatio(),
+      metabolism = metabolism(),
+      respiratoryQuotient = respiratoryQuotient(),
+      bicarbonate = bicarbonate(),
+      physiologyEvents = physiologyEvents(),
+      age     = age(),
+      maximum = maximum,
+      # The compartments scaled by body composition (getGasBody())
+      height  = height(),
+      sex     = sex(),
+      adjustToFFM = adjustToFFM()
+    )
+  }
+  # ... to the end of the plot
+  gasRunFull <- reactive({
+    req(testCovariates(), is.null(timeUnitViolation()), is.null(gasRowsProblem()))
+    DT <- doseTableClean()
+    if (is.null(DT)) return(NULL)
+    gasRunTo(DT, plotMaximum())
+  })
+
+  # Unsustainable hypoxia (Steven L. Shafer, 2026-12-01; GAS_HYPOXIA_STOP_SATURATION
+  # in R/constants.R): the time the arterial oxygen saturation first reaches
+  # 50%, or NULL.  Nothing is simulated past it, gas or drug: every
+  # simulation runs to simulationMaximum(), while the axis keeps the plot's
+  # own length, so the curves end where the simulation stopped.  NULL too
+  # while the gas engine cannot run (which the plot area then says).
+  hypoxiaStop <- reactive({
+    sim <- tryCatch(gasRunFull(), error = function(e) NULL)
+    stop <- gasHypoxiaStop(sim)
+    if (is.null(stop) || !is.finite(stop)) return(NULL)
+    stop
+  })
+  simulationMaximum <- reactive({
+    stop <- hypoxiaStop()
+    if (is.null(stop)) plotMaximum() else min(plotMaximum(), stop)
+  })
+  # What the app says of it, the time as the plot shows time
+  hypoxiaNotice <- reactive({
+    stop <- hypoxiaStop()
+    if (is.null(stop)) return(NULL)
+    if (stop <= 0) return(hypoxiaStopMessage())
+    # As the plot shows time: a clock time in clock mode (Devin's review of
+    # PR 1126), else elapsed in the plot's unit
+    format <- timeFormat(timeUnit(), if (is.null(input$timeMode)) TIME_MODE_DEFAULT else input$timeMode)
+    start <- tryCatch(procedureStart(), error = function(e) "")
+    if (isClockFormat(format) && isValidReferenceTime(start) && round(stop) < MINS_PER_DAY)
+      return(hypoxiaStopMessage(deltaToClockTime(start, stop)))
+    hypoxiaStopMessage(paste(
+      signif(stop / TIME_UNITS[[timeUnit()]], 3), timeUnit()
+    ))
+  })
+  # The stop is at or before the start of the window drawn, so there is
+  # nothing to draw or to play: the plot area says so (plotMessage())
+  hypoxiaNothingShown <- reactive({
+    stop <- hypoxiaStop()
+    if (is.null(stop)) return(NULL)
+    minimum <- tryCatch(plotMinimum(), error = function(e) 0)
+    if (stop <= max(minimum, 0)) hypoxiaNotice() else NULL
+  })
+
   gases <- reactive({
     profileCode({
       outputComments("In gases", level = DEBUG_LEVEL_VERBOSE)
       req(testCovariates(), is.null(timeUnitViolation()), is.null(gasRowsProblem()))
       DT <- doseTableClean()
       if (is.null(DT)) return(list())
-      sim <- simulateGases(
-        DT,
-        weight  = weight(),
-        physiology = physiology(),
-        temperature = bodyTemperature(),
-        altitude = altitude(),
-        endobronchial = endobronchial(),
-        haemoglobin = haemoglobin(),
-        shunt = shunt(),
-        ieRatio = ieRatio(),
-        metabolism = metabolism(),
-        respiratoryQuotient = respiratoryQuotient(),
-        physiologyEvents = physiologyEvents(),
-        age     = age(),
-        maximum = plotMaximum(),
-        # The compartments scaled by body composition (getGasBody())
-        height  = height(),
-        sex     = sex(),
-        adjustToFFM = adjustToFFM()
-      )
+      # To the end of the plot, or to the hypoxia stop (hypoxiaStop())
+      stop <- hypoxiaStop()
+      sim <- if (is.null(stop)) gasRunFull() else gasRunTo(DT, stop)
       gasRows <- DT[isGasDrug(DT$Drug), , drop = FALSE]
 
       # "Time until threshold" for the gases is only worked out when it is
@@ -1522,8 +1621,10 @@ app_server <- function(input, output, session) {
       if (isTRUE(plotRecovery()) && !is.null(sim)) {
         washout <- gasWashout(
           sim,
+          # with the units: the ventilation's say whether the fresh gas is
+          # compensated for (gasSplitSettings(); Devin on PR 1147)
           data.frame(Time = as.numeric(gasRows$Time), Drug = gasRows$Drug,
-                     Dose = as.numeric(gasRows$Dose)),
+                     Dose = as.numeric(gasRows$Dose), Units = as.character(gasRows$Units)),
           weight = weight()
         ) |> profileCode("gasWashout() in gases()")
       }
@@ -1532,10 +1633,12 @@ app_server <- function(input, output, session) {
         sim,
         gasRows,
         drugDefaults(),
-        plotMaximum(),
+        simulationMaximum(),
         washout = washout,
         age     = age(),
-        macThreshold = macThreshold()
+        macThreshold = macThreshold(),
+        bloodGases = if (isTRUE(input$showBloodGases)) TRUE else "carbonDioxide",
+        phStat = phStat()
       )
     }, name = "gases() reactive")
   })
@@ -1595,6 +1698,55 @@ app_server <- function(input, output, session) {
   respiratoryQuotient <- debounce(reactive({
     respiratoryQuotientFromInput(input$physiology_rq)
   }), PHYSIOLOGY_DEBOUNCE_MS)
+  # The pH-stat display (R/gasDrugEntries.R; Shafer, 2026-11-27): the
+  # arterial carbon dioxide, pH and oxygen tension shown at the patient's
+  # temperature rather than as read at 37 C.  It changes only what is shown.
+  # Ticking the box asks first ("Are you sure - alpha stat is recommended"),
+  # and only a yes turns it on; a link's own tick was confirmed when it was
+  # made (ignoreInit).
+  phStatAsked <- reactiveVal(FALSE)
+  phStat <- reactive(isTRUE(input$phStat) && !phStatAsked())
+  observeEvent(input$phStat, {
+    if (!isTRUE(input$phStat)) { phStatAsked(FALSE); return() }
+    phStatAsked(TRUE)
+    showModal(modalDialog(
+      title = "pH-stat display",
+      tags$p(PH_STAT_QUESTION),
+      tags$p(class = "text-muted",
+             "With pH-stat the arterial carbon dioxide, pH and oxygen tension",
+             "are shown corrected to the patient's temperature. Nothing the",
+             "simulation computes changes."),
+      footer = tagList(actionButton("phStatNo", "No"), actionButton("phStatYes", "Yes")),
+      easyClose = FALSE
+    ))
+  }, ignoreInit = TRUE)
+  observeEvent(input$phStatYes, { phStatAsked(FALSE); removeModal() })
+  observeEvent(input$phStatNo, {
+    updateCheckboxInput(session, "phStat", value = FALSE)
+    removeModal()
+  })
+  # Shown only while the blood gases are drawn and the temperature is off
+  # 37 C, on the slider or in a physiology event (Shafer, 2026-11-28); a
+  # hidden box keeps its value, and at 37 C the two displays are the same
+  observe({
+    # (an error in an observer ends the session, and an event table being
+    # edited may not be readable yet)
+    cold <- tryCatch({
+      events <- physiologyEvents()
+      if (nrow(events) > 0) any(events$temperature != PHYSIOLOGY_TEMPERATURE_DEFAULT) else
+        bodyTemperature() != PHYSIOLOGY_TEMPERATURE_DEFAULT
+    }, error = function(e) {
+      if (inherits(e, "shiny.silent.error")) stop(e)
+      FALSE
+    })
+    # the carbon dioxide panel is drawn with every ventilated run
+    ventilated <- tryCatch("ventilation" %in% doseTable()$Drug, error = function(e) FALSE)
+    shinyjs::toggle(id = "field_phStat", condition = isTRUE(ventilated) && cold)
+  })
+  # Plasma bicarbonate (R/gasCarbonDioxide.R): the arterial pH
+  bicarbonate <- debounce(reactive({
+    bicarbonateFromInput(input$physiology_bicarbonate)
+  }), PHYSIOLOGY_DEBOUNCE_MS)
   # The shunt, a fraction of cardiac output (R/endobronchial.R): one slider
   # (Shafer, 2026-11-27), 10% under anesthesia and 50% with the endobronchial
   # tube.  Ticking the box moves the slider to 50% and unticking it back to
@@ -1641,6 +1793,7 @@ app_server <- function(input, output, session) {
     updateSelectInput(session, "physiology_ie", selected = GAS_IE_DEFAULT)
     updateSliderInput(session, "physiology_metabolism", value = GAS_METABOLISM_DEFAULT)
     updateSliderInput(session, "physiology_rq", value = GAS_RESPIRATORY_QUOTIENT)
+    updateSliderInput(session, "physiology_bicarbonate", value = GAS_BICARBONATE_DEFAULT)
     updateSliderInput(session, "physiology_shunt", value = 100 * GAS_SHUNT_ANESTHESIA)
     # ignoreInit: a link made before the click was kept out of bookmarks
     # (bookmarksToExclude) still carries it, and restores it as the input's
@@ -1654,13 +1807,20 @@ app_server <- function(input, output, session) {
   # (the haemoglobin too, which the simulation uses as restored: Devin's
   # review of PR 1036)
   observeEvent(list(physiology(), altitude(), endobronchial(), shunt(), ieRatio(),
-                    haemoglobin(), metabolism(), respiratoryQuotient()), {
-    if (!physiologyIsNormal(physiology()) || altitude() != ALTITUDE_DEFAULT ||
+                    haemoglobin(), metabolism(), respiratoryQuotient(), bicarbonate()), {
+    # The ventilated patient's controls are not behind the statement, so a
+    # change to one of them opens the section without dismissing it: only
+    # the multiples and the temperature reveal what the button reveals
+    # (Devin's review of PR 1095)
+    gated <- !physiologyIsNormal(physiology())
+    ventilated <- altitude() != ALTITUDE_DEFAULT ||
         endobronchial() || shunt() != GAS_SHUNT_ANESTHESIA || ieRatio() != GAS_IE_DEFAULT ||
         haemoglobin() != ARTERIAL_OXYGEN_HAEMOGLOBIN ||
         metabolism() != GAS_METABOLISM_DEFAULT ||
-        respiratoryQuotient() != GAS_RESPIRATORY_QUOTIENT)
-      session$sendCustomMessage("physiology_show", list())
+        respiratoryQuotient() != GAS_RESPIRATORY_QUOTIENT ||
+        bicarbonate() != GAS_BICARBONATE_DEFAULT
+    if (gated || ventilated)
+      session$sendCustomMessage("physiology_show", list(reveal = gated))
   })
 
   output$physiologyNote <- renderUI({
@@ -1673,7 +1833,8 @@ app_server <- function(input, output, session) {
                    gasSettings = shunt() != gasShuntDefault(endobronchial()) ||
                      haemoglobin() != ARTERIAL_OXYGEN_HAEMOGLOBIN ||
                      metabolism() != GAS_METABOLISM_DEFAULT ||
-                     respiratoryQuotient() != GAS_RESPIRATORY_QUOTIENT)
+                     respiratoryQuotient() != GAS_RESPIRATORY_QUOTIENT ||
+                     bicarbonate() != GAS_BICARBONATE_DEFAULT)
   })
 
   # Physiology events (R/physiologyEvents.R): the Physiology rows of the
@@ -1720,6 +1881,7 @@ app_server <- function(input, output, session) {
       haemoglobin = haemoglobinFromInput(input$physiology_haemoglobin),
       metabolism = metabolismFromInput(input$physiology_metabolism),
       respiratoryQuotient = respiratoryQuotientFromInput(input$physiology_rq),
+      bicarbonate = bicarbonateFromInput(input$physiology_bicarbonate),
       shunt = shuntFromInput(input$physiology_shunt,
                              endobronchialFromInput(input$endobronchialIntubation)))
   }
@@ -1871,8 +2033,10 @@ app_server <- function(input, output, session) {
         antiseizureInteractions = antiseizureInteractions(),
         fits = bayesFitCache,
         # A level after the end of the plot is set aside, so the fit never
-        # simulates further than the plot does, whose limits are kept above
-        maximum = plotMaximum()
+        # simulates further than the plot does, whose limits are kept above;
+        # nor past the hypoxia stop, where nothing is simulated (Devin's
+        # review of PR 1126)
+        maximum = simulationMaximum()
       )
       # The failures too, so that a fit that ran out of time is not tried
       # again until its inputs change (bayesianUpdateDrugs())
@@ -1915,7 +2079,7 @@ app_server <- function(input, output, session) {
         DT,
         eventTableClean(),
         newDrugs,
-        plotMaximum(),
+        simulationMaximum(),
         plotRecovery(),
         cache = ivSimulationCache,
         plotMinimum = plotMinimum(),
@@ -1963,7 +2127,8 @@ app_server <- function(input, output, session) {
         # which the arterial oxygen follows at any shunt (Devin, PR 1022)
         haemoglobin() != ARTERIAL_OXYGEN_HAEMOGLOBIN || ieRatio() != GAS_IE_DEFAULT ||
         metabolism() != GAS_METABOLISM_DEFAULT ||
-        respiratoryQuotient() != GAS_RESPIRATORY_QUOTIENT
+        respiratoryQuotient() != GAS_RESPIRATORY_QUOTIENT ||
+        bicarbonate() != GAS_BICARBONATE_DEFAULT
       if (!gasChanged) return(NULL)
       tryCatch({
         DT <- doseTableIV()
@@ -1975,7 +2140,7 @@ app_server <- function(input, output, session) {
           entries <- Filter(function(e) !isAlternativeModelEntry(e), entries)
           entries <- drawnDrugEntries(entries, tableDrugs(DT))
           DTn <- DT[DT$Drug %in% names(entries), , drop = FALSE]
-          out <- processdoseTable(DTn, eventTableClean(), entries, plotMaximum(), FALSE,
+          out <- processdoseTable(DTn, eventTableClean(), entries, simulationMaximum(), FALSE,
                                   cache = nominalSimulationCache,
                                   plotMinimum = plotMinimum(),
                                   antiseizureInteractions = antiseizureInteractions())
@@ -1984,11 +2149,13 @@ app_server <- function(input, output, session) {
         }
         DTg <- doseTableClean()
         if (!is.null(DTg) && any(isGasDrug(DTg$Drug)) && is.null(gasRowsProblem())) {
-          sim <- simulateGases(DTg, weight = weight(), age = age(), maximum = plotMaximum(),
+          sim <- simulateGases(DTg, weight = weight(), age = age(), maximum = simulationMaximum(),
                                height = height(), sex = sex(), adjustToFFM = adjustToFFM())
           gasEntries <- gasDrugEntries(sim, DTg[isGasDrug(DTg$Drug), , drop = FALSE],
-                                       drugDefaults(), plotMaximum(), age = age(),
-                                       macThreshold = macThreshold())
+                                       drugDefaults(), simulationMaximum(), age = age(),
+                                       macThreshold = macThreshold(),
+                                       bloodGases = if (isTRUE(input$showBloodGases)) TRUE else "carbonDioxide",
+                                       phStat = phStat())
           if (isTRUE(input$opioidMacInteraction))
             gasEntries <- applyOpioidMacInteraction(gasEntries, if (length(out)) out else drugs())
           out <- c(out, gasEntries)
@@ -2459,7 +2626,9 @@ app_server <- function(input, output, session) {
         # The Bayesian update's measured concentrations, as points
         observations = bayesPoints(),
         # The drugs at normal physiology, for the physiology ribbon
-        nominal = nominalDrugs()
+        nominal = nominalDrugs(),
+        # Where the simulation stopped for unsustainable hypoxia
+        stopTime = hypoxiaStop()
       )
     }, name = "simulationPlotRetval() reactive")
   })
@@ -2507,7 +2676,10 @@ app_server <- function(input, output, session) {
     if (is.null(error)) {
       # main_plot() is NULL, not an error, when it is still waiting
       plot <- main_plot()
-      error <- plotFailure(plot)
+      # Stopped for hypoxia before the window drawn: the screen shows the
+      # notice and no plot, so there is none to export (CodeRabbit on PR 1126)
+      error <- tryCatch(hypoxiaNothingShown(), error = function(e) NULL)
+      if (is.null(error)) error <- plotFailure(plot)
       if (is.null(error) && is.null(plot)) error <- paste0("There is no plot to ", verb, " yet.")
     }
     error
@@ -2556,6 +2728,7 @@ app_server <- function(input, output, session) {
       ieRatio = ieRatio(),
       metabolism = metabolism(),
       respiratoryQuotient = respiratoryQuotient(),
+      bicarbonate = bicarbonate(),
       physiologyEvents = physiologyEvents(),
       # Whether each companion model was actually drawn, not just its box
       # ticked (companionGroupsShown()).
@@ -2725,6 +2898,14 @@ app_server <- function(input, output, session) {
 
 
   # Hover control ############################################################
+  # The simulation stopped for unsustainable hypoxia: said above the plot
+  output$hypoxiaNotice <- renderUI({
+    notice <- tryCatch(hypoxiaNotice(), error = function(e) NULL)
+    # (said in the plot area instead when nothing is drawn)
+    if (is.null(notice) || !is.null(tryCatch(hypoxiaNothingShown(), error = function(e) NULL))) return(NULL)
+    div(class = "alert alert-danger m-2 p-2", role = "alert", notice)
+  })
+
   output$hover_info <- renderUI({
     hover <- input$plot_hover
     text <- xy_str(hover) |> profileCode("xy_str() in input$plot_hover")
@@ -2924,6 +3105,10 @@ app_server <- function(input, output, session) {
     # Read at the hovered time itself, interpolated in the drug's full series
     # rather than snapped to the nearest of 100 equispaced points, and as Cp
     # for a drug with no effect site (hoverConcentration()).
+    # The blood gases (gasBloodGasEntries()), in their own words
+    if (isBloodGasSeries(drug) && identical(normalizationInput(), NORMALIZE_NONE))
+      return(paste0("Time: ", hoverTime(e$x), ", ",
+                    bloodGasHover(drug, drugs(), e$x, phStat())))
     x <- c(sub("\\s*\\(.*$", "", yaxis),                 # the name as shown
            sub("^.*\\((.*)\\)\\s*$", "\\1", yaxis))      # the units, unbracketed
     normalization <- normalizationInput()
@@ -2934,7 +3119,7 @@ app_server <- function(input, output, session) {
     ao <- entry$arterialOxygen
     if (!is.null(ao) && identical(normalization, NORMALIZE_NONE))
       returnText <- paste0(returnText, ", PaO2 ",
-                           round(seriesStepAt(ao$Time, ao$PaO2, e$x)), " mmHg, SaO2 ",
+                           round(seriesStepAt(ao$Time, ao$shown, e$x)), " mmHg, SaO2 ",
                            round(seriesStepAt(ao$Time, ao$SaO2, e$x)), "%")
     # The same reading from each companion model drawn in this panel
     for (companion in companionsOf(drug))
@@ -2983,8 +3168,9 @@ app_server <- function(input, output, session) {
         if (!isPlotTarget(x)) return()
         DrugTimeUnits(x)
 
-        # The MAC panel is a derived series, not a drug: no dose to add.
-        if (x$drug == "MAC") return()
+        # The MAC panel is a derived series, not a drug: no dose to add.  Nor
+        # are the blood gases (gasBloodGasEntries()).
+        if (isDerivedGasSeries(x$drug)) return()
 
         if (x$drug %in% c(PLOT_ID_MEAC, PLOT_ID_INTERACTION)) {
           showRemoveAddedPlotModal(x$drug)
@@ -3006,7 +3192,7 @@ app_server <- function(input, output, session) {
         if (!isPlotTarget(x)) return()
         DrugTimeUnits(x)
 
-        if (x$drug %in% c(PLOT_ID_MEAC, PLOT_ID_INTERACTION, "MAC"))
+        if (x$drug %in% c(PLOT_ID_MEAC, PLOT_ID_INTERACTION) || isDerivedGasSeries(x$drug))
         {
           return()
         } else if (x$drug == PLOT_ID_EVENTS)
@@ -3445,19 +3631,21 @@ app_server <- function(input, output, session) {
       }
       blocked <- simulationBlocked()
       if (!is.null(blocked)) return(fail(blocked))
+      hypoxia <- hypoxiaNothingShown()
+      if (!is.null(hypoxia)) return(fail(hypoxia))
       run <- tryCatch({
         plotted <- drugs()
         defaults <- drugDefaults()
         category <- defaults$Category[match(drug, defaults$Drug)]
         if (isGasDrug(drug)) {
           # An inhaled anesthetic: the gas engine's own states for the plot.
-          viewerGasRun(plotted[[drug]], plotMinimum(), plotMaximum(), category = category,
+          viewerGasRun(plotted[[drug]], plotMinimum(), simulationMaximum(), category = category,
                        physiology = physiology())
         } else {
           plotted <- plotted[!isGasDrug(names(plotted))]
           entry <- viewerPlotEntry(drug, plotted[[drug]], doseTableIV(), eventTableClean(), plotted,
-                                   plotMinimum(), plotMaximum(), antiseizureInteractions())
-          viewerRun(entry, plotMinimum(), plotMaximum(), category = category,
+                                   plotMinimum(), simulationMaximum(), antiseizureInteractions())
+          viewerRun(entry, plotMinimum(), simulationMaximum(), category = category,
                     physiology = physiology(), physiologyEvents = physiologyEvents())
         }
       }, error = function(e) {

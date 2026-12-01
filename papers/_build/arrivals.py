@@ -182,6 +182,201 @@ def card_edition(path):
     return ""
 
 
+# A PMID that `to_obtain` names as ALREADY IN HAND is not a want, even though it is a PMID
+# inside `to_obtain`.  Two rows were reported as stale on 2026-11-28 and both were correct:
+#
+#   amantadine  "A full-text POPULATION model of immediate-release amantadine; none is known.
+#                (Aoki 1985, PMID 3967456, was obtained and digested, ... and is NOT one ...)"
+#   levodopa    "The SUPPLEMENTARY APPENDIX of Wach A et al ... PMID 42479139 -- the main text
+#                is archived and read (PMID_42479139), but it prints no parameter values; the
+#                appendix is what this row needs."
+#
+# In each the want is unmet -- no population model of immediate-release amantadine exists, and
+# the appendix is not in the archive -- while the PMID in the text is a paper the row itself
+# says is in hand, or says is NOT the thing wanted.  Reading every PMID as a want then reported
+# both as "every PMID has arrived and the row still says it is waiting", and acting on that
+# report would have cleared two honest records.
+#
+# The test is per MENTION and bounded to its own clause, not per row: a row may name one paper
+# it has and another it wants ("X was obtained and digested; we now want PMID 12345"), and only
+# the first may be dropped.  A clause is delimited by ; . -- or ), so the wording has to sit
+# beside the PMID it speaks of.
+#
+# The wording comes in two kinds, and they take opposite treatment under negation.
+#
+# IN_HAND_POSITIVE says the paper IS here.  A negation flips it, and "PMID 12345 is not already
+# in the archive" is an explicitly UNMET request: the first version of this read `already in the
+# archive` inside it and dropped the only PMID the row asked for (CodeRabbit, PR #1057).  So a
+# positive statement counts only when nothing negates it immediately before.
+IN_HAND_POSITIVE = re.compile(
+    r"was obtained and digested"
+    r"|(?:is|was|are|were)\s+(?:already\s+)?(?:archived\s+and\s+)?read\b"
+    r"|archived\s+and\s+read"
+    r"|already\s+(?:in\s+the\s+archive|digested|carded)"
+    r"|read\s+and\s+(?:are|is)\s+recorded",
+    re.I)
+
+# There is deliberately NO separate pattern for "is NOT one".  One was written -- amantadine's
+# row says "(Aoki 1985, PMID 3967456, was obtained and digested, ... and is NOT one ...)", and it
+# looked as though the "NOT" had to be exempted from the veto below or it would put that PMID
+# back as a want.  It never could: the veto reads only the text BEFORE a positive statement, and
+# amantadine's "NOT" comes after, so the row is in hand through its un-negated "was obtained and
+# digested" alone.  Keeping the pattern cost a real row instead: "PMID 12345 is not one we have
+# obtained" says the paper is NOT here, and matching "is NOT one" dropped the request
+# (CodeRabbit, PR #1057).  A phrase that means "here, but not what we want" needs no rule --
+# such a row always also says the paper is here, which is what the positive pattern reads.
+
+# A negation standing before a positive statement, with the auxiliaries and adverbs that English
+# puts between: "has not been archived and read" and "has not yet been obtained and digested"
+# are unmet requests, and anchoring on the negation alone missed both because the prefix ended
+# "been " (CodeRabbit, PR #1057).  Still anchored at the end, so the negation has to govern the
+# statement: "is not the model we need; PMID 1 is already in the archive" does not reach across
+# the `;`, which the clause bounds anyway.
+NEGATED = re.compile(
+    r"\b(?:not|never|no|neither|nor|without|cannot|can't|isn't|aren't|wasn't|weren't|"
+    r"hasn't|haven't|hadn't|don't|doesn't|didn't)\b"
+    r"(?:[\s,]+(?:been|be|being|yet|only|also|still|then|ever|once|already|previously|"
+    r"actually|really|fully|truly))*[\s,]*$",
+    re.I)
+
+# Wording that says THIS PMID is wanted.  It is read only between a mention and the next one, so
+# it speaks for its own PMID, and it overrides an in-hand statement elsewhere in the clause:
+# "PMID 12345 was obtained and digested, PMID 67890 is needed" is one clause with no `;` and no
+# WANT_BOUNDARY word, so 67890 inherited 12345's "was obtained and digested" and the row was
+# dropped (CodeRabbit, PR #1057).
+#
+# This is as far as attribution can go.  Binding each statement to its NEAREST PMID was tried
+# and is wrong: sertraline's row says "Freeman 2008 (PMID 19011433) and Sit 2008 (PMID 18426260)
+# are read", where the statement is plural and FOLLOWS both mentions, so nearest-binding would
+# stand the first PMID back up as a want; levodopa's "PMID 42479139 -- the main text is archived
+# and read (PMID_42479139)" has the same shape.  So an in-hand statement is still read from the
+# whole clause, and only an explicit want about a PMID can override it -- which can turn in-hand
+# into a want and never the other way, the safe direction.
+# It has to ABUT the mention, on one side or the other, or it speaks for the wrong paper.  A
+# forward search as far as the next mention was tried and is wrong in both directions at once:
+# in "PMID 12345 was obtained and digested, we need PMID 67890" the "we need" belongs to 67890,
+# and reading it forward from 12345 made 12345 a want AND left 67890 to inherit the in-hand
+# phrase -- so the paper in hand was reported as wanted and the wanted one was hidden, which is
+# the worst of the four outcomes (CodeRabbit, PR #1057, predicted exactly and reproduced).
+#
+# WANT_FOLLOWING is anchored at the start of the text after the mention ("PMID 67890 is needed"),
+# WANT_PRECEDING at the end of the text before it ("we need PMID 67890").
+WANT_CORE = (r"(?:is|are|was|were)\s+(?:still\s+)?(?:needed|wanted|required|missing|outstanding)"
+             r"|(?:is|are)\s+not\s+(?:here|archived|in\s+the\s+archive)"
+             r"|we\s+(?:need|want|still\s+need|still\s+want)\b"
+             r"|would\s+(?:settle|give|supply)\b")
+
+WANT_FOLLOWING = re.compile(r"^[\s,:;()\[\]-]*(?:" + WANT_CORE + r")", re.I)
+
+WANT_PRECEDING = re.compile(
+    r"\b(?:we\s+(?:still\s+)?(?:need|want|require)|still\s+(?:need|want)|wanted:?)\s*$", re.I)
+
+# "Read" said of something that is NOT the paper.  "PMID 12345: its abstract is read, but we
+# still need the full text" is the commonest `to_obtain` in this repository -- the registries
+# distinguish read_abstract from read_full_text, and a row usually exists BECAUSE only the
+# abstract was read -- and `is read` in it would otherwise mark the paper in hand and drop the
+# row, with no second PMID to restore it (CodeRabbit, PR #1057).  Anchored at the end, so the
+# abstract has to be the subject of the very statement being read.
+NOT_THE_PAPER = re.compile(
+    r"\b(?:abstract|abstracts|summary|title|citation|record)\b"
+    r"(?:'s|s')?[\s,]*(?:alone|only)?[\s,]*$",
+    re.I)
+
+
+def inHand(clause, lo=0, hi=None):
+    """Does `clause` say this PMID's paper is in hand?
+
+    True for an IN_HAND_POSITIVE statement found between `lo` and `hi` that nothing negates, and
+    that is said of the PAPER rather than of its abstract.
+
+    The two bounds do different work, and conflating them was a defect: `lo`/`hi` limit where a
+    statement may be FOUND (so wording far from the PMID is not read as being about it), while
+    the negation and the subject are judged from the whole clause before the statement.  Slicing
+    first let the window's edge fall between a negation and the phrase it negates -- "not already
+    in the archive (...94 characters...) PMID 12345" lost its "not " to the slice and read as in
+    hand (CodeRabbit, PR #1057)."""
+    for m in IN_HAND_POSITIVE.finditer(clause, lo, len(clause) if hi is None else hi):
+        before = clause[:m.start()]
+        if not NEGATED.search(before) and not NOT_THE_PAPER.search(before):
+            return True
+    return False
+
+PMID_IN_TEXT = re.compile(r"PMID[:\s_]*(\d{4,9})")
+
+# How far from a PMID the in-hand wording may sit. Every real case is within 50
+# characters; 120 leaves room without reaching across a long clause.
+IN_HAND_CHARS = 120
+
+# A clause boundary of the second kind: the words a row turns on when it stops saying what it
+# HAS and starts saying what it WANTS.  Without these, "PMID 1 was obtained and digested, but we
+# still want PMID 2" is one clause -- no `;` and no `. ` between them -- so the in-hand wording
+# reached the second PMID and the real want was dropped (Devin Review, PR #1057; the control
+# case written for this used `;` and so missed it).  Adding a boundary can only SHORTEN a
+# window, so it can only turn in-hand into a want, which is the safe direction.
+WANT_BOUNDARY = re.compile(
+    r"\bbut\b|\bhowever\b|\bwhereas\b"
+    r"|\bstill\s+(?:want|wanted|needed|missing|to\s+(?:read|obtain|get))\b"
+    r"|\bwhat\s+(?:this\s+row|we)\s+needs?\b"
+    r"|\boutstanding\b",
+    re.I)
+
+
+def pmidsWanted(text):
+    """(wants, inHand) for the PMIDs a `to_obtain` names.
+
+    A mention whose own clause says the paper is in hand, or is not what the row wants, is
+    returned as inHand and asks for nothing; everything else is a want.  A PMID named BOTH ways
+    anywhere in the text is a want: over-reporting is the safe direction, and the register's
+    only failure mode is a row nobody sees.
+
+    The test is per MENTION, over the mention's own clause (delimited by `;`, `. ` or a
+    WANT_BOUNDARY word) and within IN_HAND_CHARS of it.  Both bounds matter:
+
+      * The clause, because a row may name a paper it HAS and another it WANTS -- "Smith 2001
+        (PMID 1) was obtained and digested; we still want PMID 2" -- and only the first may be
+        dropped.
+      * The distance, because a clause can be long, and wording far from a PMID may be about a
+        different paper.  Dropping a want is the one failure this must not have.
+
+    Delimiting on parentheses was tried and is wrong: amantadine's row puts "was obtained and
+    digested" INSIDE the parenthesis after its PMID, while "(PMID 1) was obtained and digested"
+    puts it outside, so a closing paren is not a boundary either way.
+
+    A row that wants a paper's SUPPLEMENT needs no rule of its own.  levodopa's wants Wach
+    2026's supplementary appendix and says twice that the main text is read, so both mentions
+    are in hand and the row asks for no PMID -- which is the truth, the appendix having no PMID
+    the archive could match.  A `needSupplement` flag was written for it and removed: the only
+    way to spot such a row is the word "supplementary", and hydroxychloroquine's row wants
+    "Balevic 2022's supplementary table 1" AND "Balevic 2019 in full (PMID 30255310)", so the
+    flag tagged a full-text want as a supplement want.  One heuristic that mis-reads a real row
+    is worse than none."""
+    bounds = [0] + [b.start() for b in WANT_BOUNDARY.finditer(text)] + [len(text)]
+    mentions = list(PMID_IN_TEXT.finditer(text))
+    nextAt = [mentions[i + 1].start() if i + 1 < len(mentions) else len(text)
+              for i in range(len(mentions))]
+    wants, in_hand = [], []
+    for i, m in enumerate(mentions):
+        start = max([text.rfind(";", 0, m.start()), text.rfind(". ", 0, m.start())]
+                    + [b for b in bounds if b <= m.start()])
+        stop = min([i for i in (text.find(";", m.end()), text.find(". ", m.end()))
+                    if i != -1] + [b for b in bounds if b >= m.end()])
+        # The window limits where a positive statement may be FOUND; the negation and the
+        # subject are read from the whole clause before it, because the window's own edge can
+        # fall between a negation and the phrase it negates (CodeRabbit, PR #1057).
+        # An explicit want about THIS PMID settles it.  It has to abut the mention: forward only
+        # as far as the next one AND anchored to the mention, or backward anchored to it.
+        after = text[m.end():min(stop, nextAt[i])]
+        if WANT_FOLLOWING.search(after) or WANT_PRECEDING.search(text[start:m.start()]):
+            wants.append(m.group(1))
+            continue
+        clause = text[start:stop]
+        lo = max(0, (m.start() - IN_HAND_CHARS) - start)
+        hi = min(len(clause), (m.end() + IN_HAND_CHARS) - start)
+        (in_hand if inHand(clause, lo, hi) else wants).append(m.group(1))
+    wants = list(dict.fromkeys(wants))
+    return wants, [p for p in dict.fromkeys(in_hand) if p not in wants]
+
+
 def wanted():
     """Every (registry, drug, [pmids], reason) a registry row asks for under `to_obtain`.
 
@@ -189,7 +384,8 @@ def wanted():
     only when all three have arrived; see PARTLY SATISFIED above.
 
     Only `to_obtain` is read, deliberately: a PMID in `source` is the paper a row was BUILT
-    from and is not a request, and scanning free prose would report every citation."""
+    from and is not a request, and scanning free prose would report every citation.  And only
+    the PMIDs the row does not already say it has: see IN_HAND above."""
     import csv
     import io
     out = []
@@ -207,7 +403,7 @@ def wanted():
             if not t or t.upper() == "NA":
                 continue
             drug = (r.get("drug") or r.get("stanpumpr_drug") or r.get("model_id") or "").strip()
-            pmids = list(dict.fromkeys(re.findall(r"PMID[:\s]*(\d{4,9})", t)))
+            pmids, _inHand = pmidsWanted(t)
             if pmids:
                 out.append((os.path.basename(name), drug, pmids, t,
                             (r.get("model_id") or "").strip()))
@@ -266,7 +462,25 @@ def pending_work():
     if not text.strip():
         return []
     out = []
-    for r in csv.DictReader(io.StringIO(text)):
+    malformed = []
+    # reader.line_num, not enumerate(): it is the PHYSICAL line the record ended on, and the two
+    # differ as soon as a quoted field contains a newline, which is legal CSV and which this
+    # register does not use today but is not stopped from using (CodeRabbit, PR #1071).  A record
+    # number would then point at the wrong line, and a wrong line number in a diagnostic is worse
+    # than none: it sends the reader to an innocent row.
+    reader = csv.DictReader(io.StringIO(text))
+    for r in reader:
+        # A row with the WRONG NUMBER OF FIELDS is the register's quietest fault, and neither
+        # reader complains: csv.DictReader hides the surplus under a None key, and R's read.csv
+        # spreads the row across the next one.  PR #1062 wrote an unquoted
+        # "done (NCD-RisC heights PR, 2026-11-29)" into four rows on 2026-11-29; read.csv then
+        # returned 172 rows of 7 columns for a 168-row file with prose in the status column, and
+        # the session reading the register worked from it for an evening.  It surfaced only
+        # because a WRITER refused the surplus.  So say so, with the line, and keep going: the
+        # row's own fields are still read below, and a report that stops is a report nobody runs.
+        if None in r or any(v is None for v in r.values()):
+            malformed.append((reader.line_num, (r.get("drug") or "-").strip(),
+                              (r.get("status") or "").strip()))
         if DONE_STATUS.match((r.get("status") or "").strip().lower()):
             continue
         pmid = re.sub(r"\D", "", r.get("pmid") or "")
@@ -274,6 +488,15 @@ def pending_work():
             out.append((pmid, (r.get("drug") or "-").strip(),
                         (r.get("what_the_paper_would_let_us_do") or "").strip(),
                         (r.get("where") or "").strip(), (r.get("raised_in") or "").strip()))
+    if malformed:
+        # diag(), not print(): in --tasks mode stdout carries nothing but tab-separated task
+        # records, and a consumer reading six fields cannot parse a sentence.  That is the fault
+        # diag() was added for on PR #926, and this guard reintroduced it (CodeRabbit, PR #1071).
+        diag("papers/pending-work.csv: %d row(s) do not have the header's fields -- "
+             "R's read.csv mis-columns the file until they are fixed:" % len(malformed))
+        for n, drug, status in malformed:
+            diag("  ends on line %d  %-20s status %r" % (n, drug, status[:60]))
+        diag("")
     return out
 
 
@@ -286,11 +509,19 @@ def uncited(reason, pmids):
     one numbered paper arrives, and clearing it would throw the others away.  Publication
     years are the cheapest proxy for "how many works are cited here": more years than PMIDs
     means READ THE PROSE before touching the row.  A heuristic, and deliberately noisy in the
-    safe direction -- it can only ask for a second look, never clear anything itself."""
+    safe direction -- it can only ask for a second look, never clear anything itself.
+
+    The PMIDs are counted from the TEXT, not from the row's wants, because the question here is
+    how many works the text names: a mention in hand and dropped as a want is still a citation,
+    and counting only the wants would fire this warning on every row that says what it already
+    has.  The count the comparison uses is the count the MESSAGE prints -- printing `len(pmids)`
+    beside a comparison on the text's own count said "names 3 year(s) but only 1 PMID(s)" where
+    the text named two (CodeRabbit, PR #1057).  `pmids` is kept for callers and is not used."""
     years = set(re.findall(r"\b(?:19|20)\d\d\b", reason))
-    extra = len(years) - len(pmids)
+    named = set(PMID_IN_TEXT.findall(reason))
     return ("   <-- names %d publication year(s) but only %d PMID(s): READ the `to_obtain` text,"
-            " other papers may still be wanted" % (len(years), len(pmids))) if extra > 0 else ""
+            " other papers may still be wanted"
+            % (len(years), len(named))) if len(years) > len(named) else ""
 
 
 def enqueue(wanted_by):

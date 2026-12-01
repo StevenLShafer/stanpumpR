@@ -21,6 +21,16 @@ run_app <- function(config_file = "config.yml") {
   config <- c(config, DEFAULT_CONFIG[!names(DEFAULT_CONFIG) %in% names(config)])
   .sprglobals$config <- config
 
+  # The Help search's full index, which the deploy workflows build and ship
+  # beside config.yml, read now so that no search on the server builds it
+  # (R/help-content.R).  Without it the search builds its own in the
+  # background; a file that cannot be used is said on the log and set aside.
+  .sprglobals$helpSearchIndexFile <- file.path(dirname(config_file), HELP_SEARCH_INDEX_FILE)
+  if (!helpSearchIndexBuilt()) {
+    tryCatch(helpSearchIndexShipped(),
+             error = function(e) message("Help search: the shipped index was not read: ", conditionMessage(e)))
+  }
+
   ggplot2::theme_update(
     panel.background = ggplot2::element_rect(fill = "white", color = "white"),
     legend.box.background = ggplot2::element_rect(fill = "white", color = "white"),

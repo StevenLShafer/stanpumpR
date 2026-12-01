@@ -44,8 +44,11 @@ micro-constants as `k10 0.438, k12 0.592, k13 0.590, k21 0.247, k31 0.0146`. Tho
 replaced on master on 2026-10-14 (`k10 0.2243386, k12 0.8702122, k13 0.3291103,
 k21 0.4417174, k31 0.01373109`), and again on 2026-10-28 by a fit to Domino's measured
 concentrations (`V1 0.0583 L/kg; k10 0.226, k12 0.657, k13 0.206, k21 0.0676, k31 0.00489`;
-PR #602). It also quotes ketamine's `tPeak` comment
-as "Just a guess", which now reads "Assumed, not from Domino (who measured no effect)".
+PR #602), and once more on 2026-11-30 by Ihmsen 2001's arterial racemic model
+(`V1 0.21 L/kg; k10 0.0704762, k12 0.095, k13 0.049, k21 0.054, k31 0.0064`).
+It also quotes ketamine's `tPeak` comment as "Just a guess", which from
+2026-10-28 read "Assumed, not from Domino (who measured no effect)" and now
+records that Ihmsen supplies no equilibration rate either.
 The fentanyl parameters it quotes are current and correct.
 
 **There is no rectal route in this engine.** The specification refers to "limited second

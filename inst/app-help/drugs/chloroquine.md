@@ -44,10 +44,6 @@ With [the scaling switch](help:models/fat-free-mass) on, the clearances and volu
 
 The model has no term for renal or hepatic function. Slightly more than half of what appears in urine is unchanged chloroquine, and the label warns that the drug can accumulate in renal or hepatic disease, without giving a number.
 
-### Pregnancy
-
-Not applied. A population model of Papua New Guinean women (Salman and colleagues, *Int J Antimicrob Agents* 2017;50:542-551) found a 16% higher clearance and a 24% lower bioavailability in pregnancy, which together would give about two thirds of the non-pregnant exposure, and suggested a dose a third higher. A smaller study on the Thai-Myanmar border (Lee and colleagues, *Eur J Clin Pharmacol* 2008;64:987-992) found no significant difference in whole blood. Only the abstracts have been read.
-
 ### No band
 
 No therapeutic range is established. The paper's model of parasite killing has a whole-blood EC50 of about 90 ng/mL, taken from earlier work, but that is a parameter of the model, not a reference range. Chloroquine resistance, common in *P. falciparum* and present in some *P. vivax*, makes any concentration target local.

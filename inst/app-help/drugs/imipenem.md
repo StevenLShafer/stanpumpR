@@ -55,7 +55,3 @@ The label's numbers were not used in the fit. The RECARBRIO label's Table 7 give
 The line is free imipenem at 2 mg/L, the imipenem/relebactam breakpoint at which the source assessed its target (free imipenem above the MIC for 30% of the dosing interval). Imipenem is about 20% bound to plasma proteins, so the line is drawn at 2.5 mg/L of total imipenem.
 
 No shaded band is drawn. stanpumpR's antibiotic band marks the expected bactericidal concentrations (MBC) of the common pathogens, and no imipenem MBC source has been read.
-
-### Pregnancy
-
-One small study (Heikkilä 1992) found imipenem's clearance per kilogram 1.85 times higher at term than in non-pregnant women, and its volume of distribution 1.79 times larger. Only its abstract has been read, so its factors are not applied. Instead, for a pregnant patient with a blank creatinine, the creatinine clearance is raised by the 50% rise in filtration of late pregnancy, which raises clearance about 1.21-fold.

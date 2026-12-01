@@ -76,7 +76,8 @@ helpRouteInventory <- function(drugDefaults = getDrugDefaultsGlobal()) {
       rising    = "bioavailability rises with dose",
       power     = "exposure more than dose-proportional",
       reduction = "bioavailability falls with dose",
-      exponential = "bioavailability falls with dose")
+      exponential = "bioavailability falls with dose",
+      step      = "bioavailability steps with dose")
     notes <- list(PO = satNote(model$oralSaturation), SL = satNote(model$sublingualSaturation))
     byRoute <- lapply(stats::setNames(extravascular, extravascular), function(r) {
       u <- units[route == r]
@@ -618,7 +619,10 @@ HELP_FIELD_READER_ROWS <- c(
   race           = "Race",
   ethnicity      = "Hispanic or Latino",
   factorVIIIBaseline = "Factor VIII baseline",
+  factorIIBaseline = "Factor II baseline",
+  factorVIIBaseline = "Factor VII baseline",
   factorIXBaseline = "Factor IX baseline",
+  factorXBaseline = "Factor X baseline",
   fibrinogenBaseline = "Fibrinogen baseline",
   igGBaseline = "IgG baseline",
   antithrombinBaseline = "Antithrombin baseline",

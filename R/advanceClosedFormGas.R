@@ -29,7 +29,15 @@
 # THE EQUATIONS
 # =============
 #
-# State, per soluble gas i (nitrous oxide, sevoflurane, isoflurane, nitrogen),
+# (The equations of this header are the base engine's.  As built since, the
+# tissues are fed ARTERIAL blood, (1 - s) alveolar + s mixed venous for a
+# shunt s, the alveolar uptake is by (1 - s) Qco, the fresh gas carries the
+# humidity ratio, and carbon dioxide is a state: gasSystemSoluble(),
+# gasArterial(), R/gasCarbonDioxide.R, and the whole statement in
+# docs/gas-engine-mathematics.tex.)
+#
+# State, per soluble gas i (nitrous oxide, sevoflurane, isoflurane,
+# desflurane, nitrogen),
 # all as gas tensions in % of 1 atmosphere:
 #
 #     y_i = [ F_circ , F_alv , F_brain , F_muscle , F_fat ]
@@ -116,7 +124,7 @@
 #
 #     "semi-closed" -- GasMan's own default, and this engine's until that date.
 #     The whole circuit is ONE WELL-MIXED VOLUME: fresh gas enters at the
-#     flowmeter/vaporiser composition and leaves through the pop-off at circuit
+#     flowmeter/vaporiser composition and is vented at circuit
 #     composition; exhaled gas returns at alveolar composition.
 #
 #         V_circ dF_circ/dt = Q (F_fgf - F_circ) + VA (F_alv - F_circ)
@@ -883,6 +891,10 @@ gasSettingsAt <- function(split, t, deadSpace = GAS_DEAD_SPACE_FRACTION,
   F_vap <- vapply(volatiles, function(g) settingAt(split[[g]], t), numeric(1))
 
   Q <- Q_air + Q_O2 + Q_N2O
+  # Fresh gas compensation (the ventilation row's unit, gasSplitSettings()):
+  # the ventilation is delivered as set, whatever the fresh gas
+  compensated <- settingAt(split[[GAS_COMPENSATED_SETTING]], t) > 0
+  if (compensated) inspiratory <- 0
 
   # Fresh gas adds to the delivered ventilation (Shafer, 2026-11-27; Cicman
   # 1993: the valve to the scavenger is shut through inspiration, so the
@@ -926,8 +938,38 @@ gasSettingsAt <- function(split, t, deadSpace = GAS_DEAD_SPACE_FRACTION,
   }
   for (g in volatiles) Ffgf[[g]] <- F_vap[[g]]
 
-  list(Q = Q * expansion, VA = VA, MV = MV, MVset = MVset, Ffgf = Ffgf)
+  list(Q = Q * expansion, VA = VA, MV = MV, MVset = MVset, Ffgf = Ffgf,
+       compensated = compensated)
 }
+
+
+#' The gas rows of a dose table, split by setting
+#'
+#' Time-ordered rows per setting, as \code{settingAt()} reads them.  Where
+#' the rows carry their \code{Units}, the ventilation's are read into a
+#' setting of their own, \code{GAS_COMPENSATED_SETTING}: 1 from a row in
+#' \code{GAS_VENTILATION_FGC_UNITS}, "L/min (FGC)", 0 from one in L/min.
+#' With fresh gas compensation the ventilator delivers the ventilation set
+#' and the fresh gas adds nothing to it (Steven L. Shafer, 2026-12-01: "Can
+#' 'Fresh Gas Compensation' be a switch that is turned on and off? Maybe it
+#' can be part of the 'dose' field for the ventilator ... so we don't need to
+#' add more click boxes to the UI").  Rows without units are not compensated.
+#'
+#' @param gasDose the gas rows: Time, Drug, Dose and optionally Units
+#' @returns a list of data frames named by setting
+#' @keywords internal
+gasSplitSettings <- function(gasDose)
+{
+  gasDose <- gasDose[order(gasDose$Time), , drop = FALSE]
+  by <- split(gasDose, gasDose$Drug)
+  v <- by[["ventilation"]]
+  if (!is.null(v) && nrow(v) > 0 && !is.null(v$Units)) {
+    v$Dose <- as.numeric(as.character(v$Units) %in% GAS_VENTILATION_FGC_UNITS)
+    by[[GAS_COMPENSATED_SETTING]] <- v
+  }
+  by
+}
+GAS_COMPENSATED_SETTING <- "ventilationCompensated"
 
 
 #' Vaporiser settings that together exceed 100%
@@ -1183,7 +1225,7 @@ advanceClosedFormGas <- function(
                           Dose = numeric(0), stringsAsFactors = FALSE)
   }
   gasDose <- gasDose[order(gasDose$Time), , drop = FALSE]
-  bySetting <- split(gasDose, gasDose$Drug)
+  bySetting <- gasSplitSettings(gasDose)
 
   # Change points partition the simulation into intervals over which the
   # settings, and therefore A and b, are constant.  Within an interval the
@@ -1226,6 +1268,22 @@ advanceClosedFormGas <- function(
     state[[g]] <- rep(init, gasStateCount(body))
   }
   state[["oxygen"]] <- rep(AIR_FRACTION_O2 * 100 * ratio * humid, 2)
+  # Carbon dioxide, a state of its own with the body's stores
+  # (R/gasCarbonDioxide.R): the alveolar tension and each tissue group's, in
+  # mmHg.  Not in GasMan's mode or with its circuit, which keep the steady
+  # value.
+  co2 <- if (gasCO2IsState(body) && circuit != "semi-closed")
+    gasCO2Start(body, if (is.null(cardiacOutput)) body$Q_cardiac else cardiacOutput, weight)
+  else NULL
+  co2Record <- if (is.null(co2)) NULL else matrix(co2, nrow = 1, dimnames = list(NULL, names(co2)))
+  # The lungs start with alveolar gas, not room air: the carbon dioxide is
+  # there in place of that much oxygen, so that the alveolar gases sum to the
+  # pressure there is (R/gasCarbonDioxide.R, THE START)
+  if (!is.null(co2))
+    state[["oxygen"]][2] <- max(0, state[["oxygen"]][2] - 100 * co2[[1]] / GAS_ALVEOLAR_TORR)
+  # The delivered minute ventilation at each recorded row, L/min: what says
+  # whether there is an end-tidal sample to read
+  mvRecord <- NA_real_
 
   times  <- 0
   # The body in force at each recorded row (physiology events)
@@ -1293,10 +1351,54 @@ advanceClosedFormGas <- function(
     # ambient volume, and the carbon dioxide 1/r the share of the exhaled
     # gas (R/altitude.R).
     VO2  <- if (consuming) gasOxygenUptake(body) / gasLungPressureRatio(body) else 0
-    VCO2 <- gasRespiratoryQuotient(body) * VO2
-    u <- u + VO2 - VCO2
-    buildProp(u, u, if (s$MV > 0) min(VCO2 / s$MV, GAS_MAX_EXHALED_CO2) else 0,
-              dt = dt)
+    # The carbon dioxide exhaled is what the state excretes, gamma VA P_A
+    # (gasCO2Excretion()), in the same volume as VO2: more than is produced
+    # while hyperventilation empties the stores, less while they fill.
+    # Without the state (GasMan's mode) it is the production.
+    if (is.null(co2)) {
+      VCO2 <- gasRespiratoryQuotient(body) * VO2
+      u <- u + VO2 - VCO2
+      return(buildProp(u, u, if (s$MV > 0) min(VCO2 / s$MV, GAS_MAX_EXHALED_CO2) else 0,
+                       dt = dt))
+    }
+    # With the state, the carbon dioxide shares the alveolar gas's volume
+    # with every other gas (the round-3 audits of 2026-11-30: Devin D-01,
+    # ChatGPT E-01, Gemini D-01; Shafer, 2026-12-01: "CO2 adds to the volume
+    # of expired gas").  Two things follow.  What enters the gas volume is
+    # the carbon dioxide leaving the BLOOD for the alveolar gas, J, the
+    # amount exhaled plus the change in what the alveolar gas holds,
+    #   J = gamma E P_A + gamma V_A dP_A/dt,
+    # not the amount exhaled alone; and it is exhaled in the volume that
+    # leaves the alveoli, E = VA + max(-u, 0), the ventilation plus the gas
+    # the blood is giving back, as every other gas is.  With
+    # C_L dP_A/dt = S - gamma E P_A (S the blood's term, gasCO2System()),
+    #   J = a E + b0,  a = c gamma P_A (1 - gamma V_A / C_L),
+    #                  b0 = c gamma V_A S / C_L,
+    # c the conversion from mL STPD to the engine's litres, and
+    # u = uptake + VO2 - J is solved with E: u0 = uptake + VO2 - a VA - b0
+    # where that is not negative, u0 / (1 - a) where it is.  The alveolar
+    # gases, carbon dioxide included, then keep the pressure available.
+    toLitres <- gasStpdFactor(body$temperature) / 1000 / gasLungPressureRatio(body)
+    system <- gasCO2System(body, s$VA, Qco, weight)
+    stores <- gasCO2Stores(body, weight)
+    gamma <- gasCO2GasCapacity(body)
+    P <- co2[[1]]
+    blood <- stores$CL * sum(system$A[1, ] * co2) + gamma * s$VA * P
+    share <- gamma * body$V_alveolar / stores$CL
+    a <- toLitres * gamma * P * (1 - share)
+    b0 <- toLitres * share * blood
+    u0 <- u + VO2 - a * s$VA - b0
+    u <- if (u0 >= 0 || a >= 1) u0 else u0 / (1 - a)
+    exhaled <- s$VA + max(-u, 0)
+    VCO2 <- toLitres * gasCO2Excretion(P, body, exhaled)
+    # As a fraction of the minute ventilation, which is how the circuit
+    # blend counts what the absorber takes (gasCircuitBlend()): all of the
+    # carbon dioxide exhaled, that in the gas pushed out included, so a
+    # closed circuit vents only its surplus and conserves every other gas
+    prop <- buildProp(u, u, if (s$MV > 0) min(VCO2 / s$MV, GAS_MAX_EXHALED_CO2) else 0,
+                      dt = dt)
+    attr(prop, "exhaledVA") <- exhaled
+    prop
   }
 
   for (iv in seq_along(changes))
@@ -1319,6 +1421,31 @@ advanceClosedFormGas <- function(
         humid <- gasHumidityRatio(body)
         Qco <- if (is.null(cardiacOutput)) body$Q_cardiac else cardiacOutput
         bodyIndex <- k
+        # Carbon dioxide's blood and tissue tensions are as read at 37 C, so
+        # they are carried as they are.  The alveolar tension is in vivo: at
+        # a step in temperature the capillary blood keeps its content, so its
+        # tension at the new temperature, and the alveolar gas in equilibrium
+        # with it, is the old one times the ratio of the temperature factors
+        # (gasCO2TemperatureFactor()), and the arterial tension as read at
+        # 37 C is continuous across the step; at a fall in pressure the gas
+        # phase loses its share (gasCO2AcrossPressure()).  Before the gases'
+        # own step, whose inspired gas takes the excretion (CodeRabbit on
+        # PR 1047: after it, the step's row took the old tension's, 24% too
+        # much at a cooling to 32 C).
+        # What the alveolar carbon dioxide would be after the step if it
+        # went as the other alveolar gases go (gasStateAcrossPressure(): out
+        # in proportion at a fall in the lungs' dry gas pressure, unchanged
+        # at a rise), and what it is; the difference is room the other gases
+        # give up or take (below)
+        co2Room <- 0
+        if (!is.null(co2)) {
+          dryFrom <- gasPressureRatio(from) * gasHumidityRatio(from)
+          dryTo <- gasPressureRatio(body) * gasHumidityRatio(body)
+          asTheOthers <- co2[[1]] * min(1, dryTo / dryFrom)
+          co2[1] <- gasCO2AcrossPressure(co2[[1]], from, body, weight) *
+            gasCO2TemperatureFactor(from) / gasCO2TemperatureFactor(body)
+          co2Room <- asTheOthers - co2[[1]]
+        }
         # The ideal and open circuits hold no gas, so at a rise in pressure
         # the only gas there is to draw is fresh gas, in the share of the
         # inspired gas it makes up after the step (gasCircuitBlend()): all of
@@ -1345,6 +1472,27 @@ advanceClosedFormGas <- function(
           }, numeric(1))
         }
         state <- gasStateAcrossPressure(state, from, body, circuit, inspired = drawn)
+        # At a fall in pressure the alveolar gases leave at their composition,
+        # but the arterial blood then returns part of the carbon dioxide the
+        # gas lost (gasCO2AcrossPressure()), and that much more of the other
+        # gases leaves with it, so that the alveolar gases still sum to the
+        # pressure there is (CodeRabbit on PR 1047: at an ascent to 5000 m
+        # they summed to 14 mmHg more)
+        # The same holds for a step in temperature, and for both together:
+        # carbon dioxide's alveolar tension steps by its own rule, and the
+        # other gases make up the difference from the pressure there is,
+        # leaving at their composition where there is too much and drawn at
+        # the inspired composition where there is too little (CodeRabbit on
+        # PR 1047, twice)
+        if (co2Room != 0) {
+          others <- sum(vapply(state, function(y) y[[2]], numeric(1))) / 100 * GAS_ALVEOLAR_TORR
+          if (co2Room < 0 && others > -co2Room) {
+            for (g in names(state)) state[[g]][2] <- state[[g]][2] * (1 + co2Room / others)
+          } else if (co2Room > 0 && !is.null(drawn)) {
+            for (g in names(state)) if (!is.na(drawn[g]))
+              state[[g]][2] <- state[[g]][2] + unname(drawn[g]) * co2Room / GAS_ALVEOLAR_TORR
+          }
+        }
         # Their entry, the inspired gas, is set from the settings and the
         # body in force after the step, as each sub-step sets it, so the
         # step's row and a step at the end of the plot read it too
@@ -1361,6 +1509,11 @@ advanceClosedFormGas <- function(
         times <- c(times, t0)
         bodyRow <- c(bodyRow, k)
         for (g in props$gas) record[[g]] <- rbind(record[[g]], state[[g]])
+        if (!is.null(co2)) co2Record <- rbind(co2Record, co2)
+        # The ventilation after the step: its settings were read just above
+        # (a step at the very end of the plot has no interval to take it
+        # from; CodeRabbit on PR 1047)
+        mvRecord <- c(mvRecord, if (circuit != "semi-closed") s$MV else NA_real_)
       }
     }
     if (iv == length(changes)) break
@@ -1389,6 +1542,9 @@ advanceClosedFormGas <- function(
     # ramp jumped to the plot's step (CodeRabbit on PR #858: a row repeating
     # nitrous oxide at 2 minutes of a day's plot took the first half hour's
     # error from 0.43 to 4.5 per cent).
+    # (the rows recorded before this interval's settings were read, the
+    # first and a physiology step's, are at its ventilation)
+    mvRecord[is.na(mvRecord)] <- s$MV
     changed <- is.null(lastSettings) || !identical(s, lastSettings) ||
       bodyIndex != lastBody
     lastSettings <- s
@@ -1427,6 +1583,11 @@ advanceClosedFormGas <- function(
 
     stepStates <- list()
     for (g in props$gas) stepStates[[g]] <- matrix(NA_real_, nSub, length(state[[g]]))
+    # Carbon dioxide: linear over the interval (the flows are fixed), so one
+    # propagator per distinct sub-step length
+    stepCO2 <- if (is.null(co2)) NULL else matrix(NA_real_, nSub, length(co2))
+    co2System <- if (is.null(co2)) NULL else gasCO2System(body, s$VA, Qco, weight)
+    co2Props <- list()
 
     for (k in seq_len(nSub))
     {
@@ -1459,12 +1620,33 @@ advanceClosedFormGas <- function(
         stepStates[[g]][k, ] <- newState[[g]]
       }
       state <- newState
+      # after the gases, which took the excretion at the sub-step's start
+      if (!is.null(co2)) {
+        # in the volume the alveoli exhaled over this sub-step: the
+        # ventilation, plus the gas the blood gave back (coupledProp())
+        exhaled <- attr(prop, "exhaledVA")
+        if (is.null(exhaled) || exhaled == s$VA) {
+          key <- format(steps[[k]], digits = 15)
+          if (is.null(co2Props[[key]]))
+            co2Props[[key]] <- gasPropagator(co2System$A, co2System$b, steps[[k]])
+          co2Step <- co2Props[[key]]
+        } else {
+          A <- co2System$A
+          A[1, 1] <- A[1, 1] - gasCO2GasCapacity(body) * (exhaled - s$VA) /
+            gasCO2Stores(body, weight)$CL
+          co2Step <- gasPropagator(A, co2System$b, steps[[k]])
+        }
+        co2[] <- pmax(as.vector(co2Step$P %*% co2 + co2Step$q), 0)
+        stepCO2[k, ] <- co2
+      }
     }
 
     # The last sub-step's end is t1 itself, not a sum that rounding moves
     times <- c(times, t0 + cumsum(steps)[-nSub], t1)
     bodyRow <- c(bodyRow, rep(bodyIndex, nSub))
     for (g in props$gas) record[[g]] <- rbind(record[[g]], stepStates[[g]])
+    if (!is.null(co2)) co2Record <- rbind(co2Record, stepCO2)
+    mvRecord <- c(mvRecord, rep(s$MV, nSub))
   }
 
   timeLine <- times
@@ -1522,7 +1704,16 @@ advanceClosedFormGas <- function(
   list(results = results, state = out, timeLine = timeLine,
        body = body, circuit = circuit, weight = weight, age = age, Qco = Qco,
        deadSpace = deadSpace, bodySteps = bodySteps, bodyRow = bodyRow,
-       cardiacOutput = cardiacOutput)
+       cardiacOutput = cardiacOutput,
+       # The carbon dioxide state at each time (gasCarbonDioxide() reads it)
+       carbonDioxide = co2Record,
+       # The delivered minute ventilation at each time, L/min (a step at the
+       # very end of the plot keeps the last interval's)
+       ventilation = {
+         if (anyNA(mvRecord)) mvRecord[is.na(mvRecord)] <-
+           if (all(is.na(mvRecord))) 0 else utils::tail(mvRecord[!is.na(mvRecord)], 1)
+         mvRecord
+       })
 }
 
 #' Summed MAC multiples of one state of every potent agent
@@ -1594,8 +1785,8 @@ gasBrainMac <- function(sim)
 #' ventilated lung's tension (R/endobronchial.R says the trapped gas is not
 #' modelled).  Oxygen and nitrogen's tissue coefficients do not change with
 #' temperature (gasPropertiesAt() changes the volatile agents' and nitrous
-#' oxide's), so for them nothing moves.
-#'
+#' oxide's), so nitrogen's tissue tensions move only by \code{molecules},
+#' below; oxygen has no tissue states.
 #'
 #' The tissue's capacity is a volume of gas at the body's own temperature, so
 #' the same capacity times tension is fewer molecules in a warmer tissue.
@@ -1775,6 +1966,8 @@ gasBodySteps <- function(weight, events, base = getGasBody(weight),
       body$metabolism <- unname(x[["metabolism"]])
     if (x[["respiratoryQuotient"]] != GAS_RESPIRATORY_QUOTIENT)
       body$respiratoryQuotient <- unname(x[["respiratoryQuotient"]])
+    if (x[["bicarbonate"]] != GAS_BICARBONATE_DEFAULT)
+      body$bicarbonate <- unname(x[["bicarbonate"]])
     body
   })
   time <- c(0, events$Time)
@@ -1846,6 +2039,8 @@ gasBodySteps <- function(weight, events, base = getGasBody(weight),
 #' @param metabolism oxygen consumption as a multiple of normal, 0.5 to 2
 #'   (\code{checkMetabolism()}); NULL for normal.  Body temperature acts on it
 #'   too, a Q10 of 2 (\code{gasMetabolicFactor()}).  Not in GasMan's mode.
+#' @param bicarbonate plasma bicarbonate, 20 to 32 mEq/L (24 by default), from
+#'   which the pH that \code{gasCarbonDioxide()} reports is computed
 #' @param respiratoryQuotient carbon dioxide produced per oxygen consumed, 0.7
 #'   to 1.0; NULL for 0.8
 #' @param adjustToFFM FALSE for GasMan's linear scaling whatever is given
@@ -1869,7 +2064,7 @@ simulateGases <- function(doseTable, weight = 70, age = 50, maximum = 60,
                           shunt = NULL, height = NULL, sex = NULL,
                           adjustToFFM = TRUE, volumeConversion = TRUE,
                           ieRatio = NULL, metabolism = NULL,
-                          respiratoryQuotient = NULL)
+                          respiratoryQuotient = NULL, bicarbonate = NULL)
 {
   circuit <- match.arg(circuit)
   if (is.null(doseTable) || nrow(doseTable) == 0) return(NULL)
@@ -1883,6 +2078,9 @@ simulateGases <- function(doseTable, weight = 70, age = 50, maximum = 60,
     Dose = as.numeric(gasRows$Dose),
     stringsAsFactors = FALSE
   )
+  # the ventilation's unit says whether the fresh gas is compensated for
+  # (gasSplitSettings())
+  if (!is.null(gasRows$Units)) gasDose$Units <- as.character(gasRows$Units)
   gasDose <- gasDose[!is.na(gasDose$Time) & !is.na(gasDose$Dose), , drop = FALSE]
   if (nrow(gasDose) == 0) return(NULL)
 
@@ -1922,6 +2120,12 @@ simulateGases <- function(doseTable, weight = 70, age = 50, maximum = 60,
   body$ieRatio <- checkIERatio(ieRatio)
   if (!is.null(bodySteps))
     bodySteps$body <- lapply(bodySteps$body, function(b) { b$ieRatio <- body$ieRatio; b })
+  # The bicarbonate the pH is computed from (R/gasCarbonDioxide.R), and
+  # through the pH the oxygen dissociation curve; it changes no gas.  With
+  # physiology events each state carries its own (gasBodySteps()), as it does
+  # the metabolism
+  bicarbonate <- checkBicarbonate(bicarbonate)
+  if (bicarbonate != GAS_BICARBONATE_DEFAULT) body$bicarbonate <- bicarbonate
 
   sim <- advanceClosedFormGas(
     gasDose,

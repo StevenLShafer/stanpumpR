@@ -118,14 +118,16 @@ PHYSIOLOGY_EVENT_MAX <- 50L
 #' The settings one physiology event records, in order
 #' @keywords internal
 PHYSIOLOGY_EVENT_FIELDS <- c(names(PHYSIOLOGY_DEFAULT), "altitude", "endobronchial",
-                             "haemoglobin", "shunt", "metabolism", "respiratoryQuotient")
+                             "haemoglobin", "shunt", "metabolism", "respiratoryQuotient",
+                             "bicarbonate")
 
 #' Normal physiology as a physiology event's settings
 #' @keywords internal
 physiologyEventNormal <- function()
   c(PHYSIOLOGY_DEFAULT, altitude = ALTITUDE_DEFAULT, endobronchial = 0,
     haemoglobin = ARTERIAL_OXYGEN_HAEMOGLOBIN, shunt = GAS_SHUNT_ANESTHESIA,
-    metabolism = GAS_METABOLISM_DEFAULT, respiratoryQuotient = GAS_RESPIRATORY_QUOTIENT)
+    metabolism = GAS_METABOLISM_DEFAULT, respiratoryQuotient = GAS_RESPIRATORY_QUOTIENT,
+    bicarbonate = GAS_BICARBONATE_DEFAULT)
 
 #' Check one physiology event's settings
 #'
@@ -154,6 +156,8 @@ checkPhysiologyEvent <- function(x)
   # given, as in a link made before they existed, is normal
   out[["metabolism"]] <- checkMetabolism(out[["metabolism"]])
   out[["respiratoryQuotient"]] <- checkRespiratoryQuotient(out[["respiratoryQuotient"]])
+  # The plasma bicarbonate the pH is computed from (R/gasCarbonDioxide.R)
+  out[["bicarbonate"]] <- checkBicarbonate(out[["bicarbonate"]])
   # The shunt fraction (a fraction, 0 to 0.5).  One not given is the state's
   # default, 10% under anesthesia and 50% with the tube (gasShuntDefault()),
   # so a link made when the shunt existed only with the tube reads as it did
@@ -287,7 +291,8 @@ physiologyEventSummary <- function(x, gas = TRUE)
                        if (x[["endobronchial"]] == 1) "Endobronchial" else "Tracheal",
                        format(round(100 * x[["shunt"]], 1)), format(x[["haemoglobin"]])),
                sprintf("Metabolism %s, respiratory quotient %s", mult(x[["metabolism"]]),
-                       format(x[["respiratoryQuotient"]])))
+                       format(x[["respiratoryQuotient"]])),
+               sprintf("Bicarbonate %s mEq/L", format(x[["bicarbonate"]])))
   paste(parts, collapse = ", ")
 }
 

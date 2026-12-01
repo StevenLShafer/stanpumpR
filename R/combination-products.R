@@ -49,8 +49,11 @@
 #' ceftolozane and 0.5 g tazobactam) has `shares`, the fraction of the
 #' product's weight that is each drawn component; it is dosed in the
 #' ordinary mass units (g, mg/kg, g/hr, and their schedules), each of which
-#' its component receives unchanged with the dose times its share.  Either
-#' is named by the component's library name.
+#' its component receives unchanged with the dose times its share.  A
+#' product with shares may name its own `doseUnits` (Kcentra: IU/kg and IU of
+#' factor IX), with `dosedIn` and `shareUnit` for its messages and help page;
+#' its shares are then IU of each component per IU of the dosing factor.
+#' Either kind is named by the component's library name.
 #'
 #' A product with one drawn component (Zerbaxa) is still a product here: its
 #' beta-lactamase inhibitor is not drawn (docs/library-expansion/README.md,
@@ -65,6 +68,16 @@ COMBINATION_PRODUCTS <- list(
     # Coartem label, section 11: "Each Coartem Tablet contains 20 mg of
     # artemether and 120 mg of lumefantrine."
     components = c(artemether = 20, lumefantrine = 120)
+  ),
+  Biktarvy = list(
+    unit = "tablet",
+    # Biktarvy label (NDA 210251, DailyMed 2026-09-14), section 3: "50 mg of
+    # bictegravir (BIC) (equivalent to 52.5 mg of bictegravir sodium), 200 mg
+    # of emtricitabine (FTC), and 25 mg of tenofovir alafenamide (TAF)".  All
+    # three are drawn, with the tenofovir TAF forms (2026-11-30).  The
+    # children's 30/120/15 mg tablet is 0.6 of this one, component for
+    # component.
+    components = c(bictegravir = 50, emtricitabine = 200, tenofovirAlafenamide = 25)
   ),
   Zerbaxa = list(
     # Zerbaxa label (NDA 206829, DailyMed 2026-05-28), section 2: "ZERBAXA
@@ -99,6 +112,65 @@ COMBINATION_PRODUCTS <- list(
     # was added on Shafer's decision of 2026-11-28 so that RECARBRIO is
     # entered as ordered.
     shares = c(imipenem = 0.4)
+  ),
+  Bactrim = list(
+    # Bactrim (sulfamethoxazole and trimethoprim) label, NDA 017377: tablets
+    # of 80 mg trimethoprim and 400 mg sulfamethoxazole, and DS tablets of
+    # 160 and 800 mg; the injection (ANDA 212231) holds 16 mg/mL of
+    # trimethoprim and 80 mg/mL of sulfamethoxazole, and its Table 1 gives
+    # the total daily dose "based on trimethoprim content", infused over 60
+    # to 90 minutes.  Dosed in mg of trimethoprim, each bringing
+    # 5 mg of sulfamethoxazole (Steven L. Shafer, 2026-12-01: "mg of
+    # trimethoprim"); both components are drawn, each having an effect of
+    # its own.  R/drugs_trimethoprim.R.
+    shares = c(trimethoprim = 1, sulfamethoxazole = 5),
+    doseUnits = c("mg PO", "mg PO bid", "mg PO qd", "mg", "mg/kg", "mg/hr",
+                  "mg/kg/hr", "mg tid", "mg qid", "mg q4h", "mg/kg tid", "mg/kg qid",
+                  "mg/kg q4h"),
+    dosedIn = "mg of trimethoprim (mg PO, mg, mg/kg, mg/hr, mg/kg/hr)",
+    shareUnit = "mg per mg of trimethoprim"
+  ),
+  Paxlovid = list(
+    # Paxlovid label (NDA 217188, DailyMed, revised 2/2026), section 2.2:
+    # "300 mg nirmatrelvir (two 150 mg tablets) with 100 mg ritonavir (one
+    # 100 mg tablet)", twice daily for 5 days, the dose halved in moderate
+    # renal impairment.  It is prescribed and dosed by its nirmatrelvir, so
+    # a dose is entered in mg of nirmatrelvir, which nirmatrelvir receives
+    # whole.  Ritonavir, which only inhibits nirmatrelvir's metabolism, is
+    # not drawn (Steven L. Shafer, 2026-11-24: "paxlovid should only show
+    # nirmatrelvir, not ritonivir").
+    shares = c(nirmatrelvir = 1),
+    doseUnits = c("mg PO", "mg PO bid", "mg PO qd"),
+    dosedIn = "mg of nirmatrelvir (mg PO, mg PO bid, mg PO qd)",
+    shareUnit = "mg per mg of nirmatrelvir entered"
+  ),
+  Kaletra = list(
+    # Kaletra label (NDA 021906 and 021251, DailyMed, revised 7/2026),
+    # section 2.3: "400 mg/100 mg (2 tablets) twice daily" or 800 mg/200 mg
+    # once daily, and 500/125 or 520/130 mg twice daily with efavirenz,
+    # nevirapine or nelfinavir.  It is prescribed and dosed by its lopinavir,
+    # so a dose is entered in mg of lopinavir, which lopinavir receives
+    # whole.  Ritonavir, there only to block lopinavir's metabolism, is not
+    # drawn (the rule Shafer gave for Paxlovid on 2026-11-24, which
+    # docs/library-expansion/README.md states for boosters).
+    shares = c(lopinavir = 1),
+    doseUnits = c("mg PO", "mg PO bid", "mg PO qd"),
+    dosedIn = "mg of lopinavir (mg PO, mg PO bid, mg PO qd)",
+    shareUnit = "mg per mg of lopinavir entered"
+  ),
+  Kcentra = list(
+    # Kcentra (four-factor prothrombin complex concentrate, BLA 125421) is
+    # dosed in units of factor IX (label section 2, "units/kg of Factor IX");
+    # each factor receives its own IU per IU of factor IX, Table 1 of
+    # Ostermann 2007, the composition of three batches in IU/mL (Steven L.
+    # Shafer, 2026-11-29: "Ostermann Table 1"), R/prothrombinComplex.R.
+    # Proteins C and S are not drawn (Shafer, 2026-11-29).  The same numbers
+    # are PCC_COMPOSITION (R/prothrombinComplex.R, which loads after this
+    # file; test-drugs-kcentra.R holds the two together).
+    shares = c(factorII = 31.0, factorVII = 16.2, factorIX = 28.9, factorX = 40.5) / 28.9,
+    doseUnits = c("IU/kg", "IU", "IU/kg/hr", "IU/hr"),
+    dosedIn = "units of factor IX (IU/kg, IU, IU/kg/hr, IU/hr)",
+    shareUnit = "IU per IU of factor IX"
   )
 )
 
@@ -129,6 +201,16 @@ combinationMassUnits <- function()
 {
   c(bolusUnits, infusionUnits,
     as.vector(outer(bolusUnits, names(SCHEDULE_INTERVALS), paste)))
+}
+
+#' The units a product with shares is dosed in
+#' @param product a product's name, one with `shares`
+#' @returns its own `doseUnits`, or the mass units and their schedules
+#' @keywords internal
+combinationByMassUnits <- function(product)
+{
+  own <- COMBINATION_PRODUCTS[[product]]$doseUnits
+  if (is.null(own)) combinationMassUnits() else own
 }
 
 #' Is this a combination product drawn as its components?
@@ -213,7 +295,8 @@ combinationProductOf <- function(drug, doseTable)
 combinationUnitOk <- function(product, units)
 {
   if (combinationByMass(product))
-    return(as.character(units) %in% combinationMassUnits())
+    return(as.character(units) %in%
+             combinationByMassUnits(product))
   startsWith(as.character(units), paste0(COMBINATION_PRODUCTS[[product]]$unit, " "))
 }
 
@@ -223,7 +306,9 @@ combinationUnitOk <- function(product, units)
 #' @keywords internal
 combinationDosedIn <- function(product)
 {
-  if (combinationByMass(product)) "units of mass (g, mg/kg, g/hr)" else
+  if (combinationByMass(product))
+    (if (is.null(COMBINATION_PRODUCTS[[product]]$dosedIn)) "units of mass (g, mg/kg, g/hr)" else
+       COMBINATION_PRODUCTS[[product]]$dosedIn) else
     paste0(COMBINATION_PRODUCTS[[product]]$unit, "s")
 }
 
@@ -302,6 +387,27 @@ expandCombinationProducts <- function(DT)
       units <- if (combinationByMass(product)) as.character(rows$Units) else
         combinationComponentUnits(rows$Units, spec$unit)
       part$Units <- if (is.factor(rows$Units)) factor(units) else units
+      # A product's stop (a 0) at the time a standalone row of the same
+      # component restarts the same dosing stream (the same units: Biktarvy
+      # "tablet PO qd" becomes "mg PO qd", and tenofovir alafenamide alone is
+      # entered "mg PO qd") is dropped.  Switching at day 7 writes both, and
+      # the product's 0, sorted after the standalone row, was the last
+      # entered at that time and cancelled the new schedule (Devin on #1068);
+      # the standalone start already ends the product's schedule
+      # (R/scheduled.R).  A standalone row in other units (a one-off oral
+      # dose, a bolus beside an infusion) does not end the product's stream,
+      # so its stop is kept (CodeRabbit on #1068).
+      starts <- keep[!is.na(keep$Drug) & keep$Drug == component &
+                       suppressWarnings(as.numeric(keep$Dose)) > 0, , drop = FALSE]
+      sameStream <- function(t, u) {
+        a <- suppressWarnings(as.numeric(t))
+        b <- suppressWarnings(as.numeric(starts$Time))
+        at <- if (is.na(a)) as.character(starts$Time) == as.character(t) else b %in% a
+        any(at & as.character(starts$Units) == as.character(u))
+      }
+      stopped <- (suppressWarnings(as.numeric(part$Dose)) %in% 0) &
+        as.logical(mapply(sameStream, part$Time, part$Units, USE.NAMES = FALSE))
+      part <- part[!stopped, , drop = FALSE]
       pieces[[length(pieces) + 1L]] <- part
     }
   }
