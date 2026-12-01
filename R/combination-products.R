@@ -113,6 +113,20 @@ COMBINATION_PRODUCTS <- list(
     # entered as ordered.
     shares = c(imipenem = 0.4)
   ),
+  Paxlovid = list(
+    # Paxlovid label (NDA 217188, DailyMed, revised 2/2026), section 2.2:
+    # "300 mg nirmatrelvir (two 150 mg tablets) with 100 mg ritonavir (one
+    # 100 mg tablet)", twice daily for 5 days, the dose halved in moderate
+    # renal impairment.  It is prescribed and dosed by its nirmatrelvir, so
+    # a dose is entered in mg of nirmatrelvir, which nirmatrelvir receives
+    # whole.  Ritonavir, which only inhibits nirmatrelvir's metabolism, is
+    # not drawn (Steven L. Shafer, 2026-11-24: "paxlovid should only show
+    # nirmatrelvir, not ritonivir").
+    shares = c(nirmatrelvir = 1),
+    doseUnits = c("mg PO", "mg PO bid", "mg PO qd"),
+    dosedIn = "mg of nirmatrelvir (mg PO, mg PO bid, mg PO qd)",
+    shareUnit = "mg per mg of nirmatrelvir entered"
+  ),
   Kcentra = list(
     # Kcentra (four-factor prothrombin complex concentrate, BLA 125421) is
     # dosed in units of factor IX (label section 2, "units/kg of Factor IX");

@@ -161,6 +161,17 @@ groupUnitsByRoute <- function(units) {
   units[order(match(doseRoute(units), DOSE_ROUTES))]
 }
 
+#' The dose a power-form saturation sees: held within its `doseRange`
+#' @param doseMg oral doses in mg
+#' @param saturation an `oralSaturation` block of the power form
+#' @returns the doses, held within `doseRange` when the block has one
+#' @keywords internal
+oralSaturationPowerDose <- function(doseMg, saturation)
+{
+  r <- saturation$doseRange
+  if (is.null(r)) doseMg else pmin(pmax(doseMg, r[1]), r[2])
+}
+
 #' Fraction of an oral dose absorbed when it depends on the size of the dose
 #'
 #' Some drugs are absorbed by a carrier that saturates, so the fraction of an
@@ -191,7 +202,10 @@ groupUnitsByRoute <- function(units) {
 #'   carried by a linear engine: the steady-state exposure D / CL(D) is the
 #'   same as that of the scaled dose on the reference clearance.  Paroxetine
 #'   (Kim 2015).  The fraction may exceed 1 above Dref; it is an exposure
-#'   scale on apparent parameters, not a physical bioavailability.
+#'   scale on apparent parameters, not a physical bioavailability.  An
+#'   optional `doseRange = c(min, max)` holds the dose the power sees within
+#'   the doses the source studied (nirmatrelvir, Chan 2023: 75 to 750 mg),
+#'   so a negative exponent does not grow without bound at a small dose.
 #' * `form = "reduction"`, `list(form, I50, D0, D50, exponent)`: the fraction
 #'   is 1 at and below the anchor dose D0 and falls as a power of the dose
 #'   above it, 1 - I50 x ((D - D0) / (D50 - D0))^exponent, so that it is
@@ -238,7 +252,8 @@ oralSaturationFraction <- function(doseMg, saturation)
     # exponent (paroxetine's 0.363) keeps the formula, which is 0 at a dose
     # of 0.
     power     = ifelse(doseMg > 0 | saturation$exponent > 0,
-                       (doseMg / saturation$Dref)^saturation$exponent, 1),
+                       (oralSaturationPowerDose(doseMg, saturation) /
+                          saturation$Dref)^saturation$exponent, 1),
     reduction = 1 - saturation$I50 *
       (pmin(pmax(doseMg - saturation$D0, 0), saturation$D50 - saturation$D0) /
          (saturation$D50 - saturation$D0))^saturation$exponent,
@@ -317,8 +332,11 @@ validateOralSaturation <- function(saturation, drug, block = "oralSaturation")
       stop("Invalid ", block, " for ", drug, ": the rising form needs a ",
            "positive D50 in mg.")
   } else if (form == ORAL_SATURATION_POWER) {
+    r <- saturation$doseRange
     ok <- is_valid_number(saturation$exponent) &&
-      is_valid_number(saturation$Dref) && saturation$Dref > 0
+      is_valid_number(saturation$Dref) && saturation$Dref > 0 &&
+      (is.null(r) || (length(r) == 2 && all(vapply(r, is_valid_number, logical(1))) &&
+                        r[1] > 0 && r[2] >= r[1]))
     if (!ok)
       stop("Invalid ", block, " for ", drug, ": the power form needs an ",
            "exponent and a positive reference dose Dref in mg.")
