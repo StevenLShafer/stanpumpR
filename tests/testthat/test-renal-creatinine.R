@@ -173,7 +173,9 @@ renalDrugs <- c("mycophenolate",  # Cockcroft-Gault on CL and V1 (van Hest 2005)
                 # signature is their union (R/modelSelection.R)
                 # Cockcroft-Gault on tenofovir's CL/F (Thoueille 2023); TAF
                 # names the field so the tenofovir it forms reads it
-                "tenofovirAlafenamide", "tenofovir")
+                "tenofovirAlafenamide", "tenofovir",
+                # Cockcroft-Gault, and Schwartz under 13, on clearance as a hinge (Zuo 2020)
+                "zanamivir")
 
 # The elimination clearance of each of a drug's systems: its own and those of
 # its parallel systems (meloxicam's renal term is on its intravenous system),

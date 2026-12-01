@@ -40,6 +40,9 @@ test_that("switch on: the weight terms and the creatinine clearance at pkWeight"
   expect_equal(z$v1, 12.3 * (w / 70)^0.711, tolerance = 1e-10)
   expect_equal(z$cl2 * 60, 4.82 * (w / 70)^0.658, tolerance = 1e-10)
   expect_equal(z$cl1 * 60, 6.82 * 0.756 * renal(crcl(w, 175, 50, FALSE, 1.4)), tolerance = 1e-10)
+  # pinned, so a change in the fat-free-mass weight shows here as well
+  expect_equal_rounded(c(cl = 3.255966, v1 = 12.98516, q = 5.067974, v2 = 6.883191),
+                       c(cl = z$cl1 * 60, v1 = z$v1, q = z$cl2 * 60, v2 = z$v2))
 })
 
 test_that("the source's typical infected adult: CL 5.16 L/h, Vss 18.8 L, half-life about 3.2 h", {
