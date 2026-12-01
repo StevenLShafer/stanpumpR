@@ -591,3 +591,32 @@ test_that("GasMan's semi-closed circuit holds agent, and is counted", {
   held <- Reduce(`+`, lapply(names(r$capacity), function(k) r$amountScale * r$capacity[[k]] * r$p[[k]]))
   expect_gte(min(diff(r$delivered - held)), 0)
 })
+
+# Devin's round-3 audit, D-10, and ChatGPT's, G-02; Steven L. Shafer,
+# 2026-12-01: "Yes, show liters at the machine, as at sea level."
+test_that("the agent delivered is the flow times the setting at any altitude", {
+  run <- function(agent, altitude) {
+    d <- data.frame(Drug = c(agent, "oxygen", "ventilation"), Time = 0, Dose = c(6, 2, 6),
+                    Units = c("%", "L/min", "L/min"))
+    sim <- simulateGases(d, weight = 70, height = 170, age = 40, sex = "male", maximum = 10,
+                         altitude = altitude)
+    viewerGasRun(gasDrugEntries(sim, d, getDrugDefaultsGlobal(), maximum = 10, age = 40)[[agent]], 0, 10)
+  }
+  for (agent in c("desflurane", "sevoflurane")) {
+    sea <- run(agent, 0)
+    high <- run(agent, 3000)
+    # 2 L/min of 6% for 10 minutes: 1,200 mL (desflurane read 848 at 3,000 m)
+    expect_equal(utils::tail(sea$delivered, 1), 1200, tolerance = 1e-9)
+    expect_equal(utils::tail(high$delivered, 1), 1200, tolerance = 1e-9)
+    # the agent still adds up: nothing vented that was not delivered
+    held <- function(r) r$amountScale * Reduce(`+`, lapply(names(r$capacity), function(k)
+      r$capacity[[k]] * r$p[[k]]))
+    expect_gte(min(high$delivered - held(high)), -1e-6)
+  }
+  # the same molecules at altitude weigh less: the greenhouse effect of the
+  # desflurane delivered is the pressure ratio's share of sea level's
+  sea <- run("desflurane", 0); high <- run("desflurane", 3000)
+  expect_equal(high$machineScale, barometricPressure(0) / barometricPressure(3000))
+  expect_equal(high$greenhouse$kgPerLitre, sea$greenhouse$kgPerLitre / high$machineScale)
+  expect_equal(run("sevoflurane", 3000)$machineScale, 1)
+})

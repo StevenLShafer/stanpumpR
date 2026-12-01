@@ -7785,6 +7785,7 @@ function gasRunProblem(r, n) {
     if (r.mac != null && !(Number.isFinite(r.mac) && r.mac > 0)) return 'mac must be a number above 0.';
     if (r.typical != null && !(Number.isFinite(r.typical) && r.typical >= 0)) return 'typical must be a number of 0 or more.';
     if (r.amountScale != null && !(Number.isFinite(r.amountScale) && r.amountScale > 0)) return 'amountScale must be a number above 0.';
+    if (r.machineScale != null && !(Number.isFinite(r.machineScale) && r.machineScale > 0)) return 'machineScale must be a number above 0.';
     if (r.circuit != null && !['ideal', 'semi-closed', 'open'].includes(r.circuit)) return 'circuit must be "ideal", "semi-closed" or "open".';
     // The blood, the cardiac output, the alveolar ventilation and the
     // greenhouse effect (2026-11-17): optional, so an older run still loads.
@@ -7912,7 +7913,10 @@ Object.assign(Player, {
         const g = r.greenhouse, kgCO2e = mL => mL / 1000 * g.kgPerLitre * g.gwp100;
         // L/min x % x 10 is mL/min at the machine, the unit of `delivered`:
         // not the amount scale, which is for what a compartment holds.
-        const freshNow = 10 * r.freshFlow[j] * r.fresh[j];
+        // (`fresh` is the partial pressure the fresh gas enters at; where a gas
+        // is metered by volume at altitude, machineScale turns it back into
+        // the setting, R/viewerRun.R)
+        const freshNow = 10 * r.freshFlow[j] * r.fresh[j] * (r.machineScale > 0 ? r.machineScale : 1);
         return {
             t: T, gas: true, p, A, held,
             // The share of the lungs' gas that is ventilated: 1, or one lung's
