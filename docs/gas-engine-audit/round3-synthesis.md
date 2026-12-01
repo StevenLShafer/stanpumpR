@@ -61,7 +61,7 @@ decide: what the engine shows once the alveolar oxygen has reached zero.
 | Gemini F-01 | the altitude table in the help multiplies the inspired value by the humidity ratio again | not re-run |
 | Devin D-10, ChatGPT G-02 | the Visualizer's delivered desflurane at altitude is a sea-level equivalent (848 mL for 1200 mL at the machine, 3000 m) | Re-run (4.24 for a dial of 6); his decision: local litres or a labelled equivalent |
 | ChatGPT F-03 | the help says the in-vivo PaO2 is plotted; the default is the value at 37 °C | by reading |
-| Devin D-13, ChatGPT G-03, Gemini G-02 | the blood-gas hover: steps where the plot draws lines; "end-tidal 0 mmHg" during apnoea; "oxygen Ce" with PaO2 twice | D-13 confirmed by reading; the others not re-run |
+| Devin D-13, ChatGPT G-03, Gemini G-02 | the blood-gas hover: steps where the plot draws lines; "end-tidal 0 mmHg" during apnoea; "oxygen Ce" with PaO2 twice | D-13 refuted (the hover interpolates; recorded as confirmed until CodeRabbit's review of the pull request, 2026-12-01); the others not re-run |
 | Gemini G-03 | the Visualizer's physiology line omits haemoglobin, bicarbonate and the I:E ratio | `R/viewerRun.R` names none of the three |
 | Devin D-08 | end-tidal dilution by the alveolar dead space | decided: all three gases |
 
