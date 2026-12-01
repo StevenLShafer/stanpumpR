@@ -845,3 +845,183 @@ test_that("the push base is an extra version, not a third parent", {
                      identical(resolution, "keeps both"))
   }
 })
+
+
+# ---------------------------------------------------------------------------
+# CodeRabbit's fourth round: two inline findings and one of its three advisory
+# notes, each reproduced on 906f34a2 before being fixed.  All three were FALSE
+# FAILURES -- the gate refusing correct work -- which is the kind that gets a
+# check switched off rather than obeyed.
+# ---------------------------------------------------------------------------
+
+# A push of several commits whose tip is an ORDINARY commit that corrected a key
+# it had added earlier in the same push.  Holding the tip to its parent's rows
+# contradicted the rule the check is built on, and failed it.
+pendingWorkPushCorrectionRepo <- function(dir, deleteInstead = FALSE) {
+  h <- pendingWorkGitIn(dir)
+  old <- setwd(dir)
+  on.exit(setwd(old), add = TRUE)
+  h$start()
+  a <- c("1", "aaa")
+  h$write(pendingWorkRows(a)); h$must("add", "-A"); h$must("commit", "-qm", "M0")
+  before <- system2("git", c("rev-parse", "HEAD"), stdout = TRUE)[1]
+  h$write(pendingWorkRows(a, c("2", "bbb-typo")))
+  h$must("commit", "-qam", "adds-a-row-with-a-typo")
+  h$write(if (deleteInstead) pendingWorkRows(a)[0, , drop = FALSE]
+          else pendingWorkRows(a, c("2", "bbb")))
+  h$must("commit", "-qam", "the-tip-commit")
+  before
+}
+
+test_that("an ordinary push tip may correct a key it added in the same push", {
+  if (!nzchar(Sys.which("git"))) testthat::skip("git not available")
+  e <- pendingWorkEnv()
+  dir <- file.path(tempfile("pendingWorkPushFix"), "repo")
+  before <- pendingWorkNoCiEnv(pendingWorkPushCorrectionRepo(dir))
+  expect_true(pendingWorkNoCiEnv(pendingWorkCheckRepo(dir, e, from = before)))
+  # ... while a tip that DELETES a row the push started with is still caught,
+  # which is what the comparison with the previous tip is for
+  dir2 <- file.path(tempfile("pendingWorkPushDrop"), "repo")
+  before2 <- pendingWorkNoCiEnv(pendingWorkPushCorrectionRepo(dir2, deleteInstead = TRUE))
+  expect_false(pendingWorkNoCiEnv(pendingWorkCheckRepo(dir2, e, from = before2)))
+  # and with no push base to compare with, the parent is used rather than
+  # nothing at all, so the correction then does read as a loss -- said here so
+  # that the trade is on the record rather than discovered
+  expect_false(pendingWorkNoCiEnv(pendingWorkCheckRepo(dir, e, from = "")))
+})
+
+# A merge inside the branch that dropped a row, and a later commit that put it
+# back.  The merge's snapshot is immutable, so failing this is a gate no commit
+# can clear: the only answer would be to rewrite the branch.
+pendingWorkRepairedMergeRepo <- function(dir, repair) {
+  h <- pendingWorkGitIn(dir)
+  old <- setwd(dir)
+  on.exit(setwd(old), add = TRUE)
+  h$start()
+  a <- c("1", "aaa"); x <- c("3", "xxx"); y <- c("4", "yyy")
+  h$write(pendingWorkRows(a)); h$must("add", "-A"); h$must("commit", "-qm", "M0")
+  h$must("checkout", "-q", "-b", "master-line")
+  h$write(pendingWorkRows(a, x)); h$must("commit", "-qam", "another-PR-adds-x")
+  h$must("checkout", "-q", "-b", "feature", "master-line~1")
+  h$write(pendingWorkRows(a, y)); h$must("commit", "-qam", "this-PR-adds-y")
+  h$git("merge", "--no-commit", "--no-ff", "master-line")
+  h$write(pendingWorkRows(a, x))                 # the resolution drops its own y
+  h$must("add", "-A"); h$must("commit", "-qm", "branch-merge")
+  if (repair) {
+    h$write(pendingWorkRows(a, x, y))            # noticed, and fixed forward
+    h$must("commit", "-qam", "puts-y-back")
+  }
+  h$must("checkout", "-q", "master-line")
+  h$git("merge", "--no-commit", "--no-ff", "feature")
+  h$must("checkout", "-q", "feature", "--", "papers/pending-work.csv")
+  h$must("add", "-A"); h$must("commit", "-qm", "synthetic-pull-request-merge")
+  invisible(NULL)
+}
+
+# The other half of the same rule, and the reason a loss has to be visible at
+# the commit as well as at HEAD: a key added on the branch, carried THROUGH a
+# merge, and then corrected by an ordinary commit.  Judging only by HEAD would
+# read the merge's parents as having carried a key HEAD lacks and fail it, which
+# is the ordinary-edit allowance undone -- and the correction test above does
+# not catch that, because it has no merge between the add and the fix.
+pendingWorkCorrectionAcrossMergeRepo <- function(dir) {
+  h <- pendingWorkGitIn(dir)
+  old <- setwd(dir)
+  on.exit(setwd(old), add = TRUE)
+  h$start()
+  a <- c("1", "aaa"); x <- c("3", "xxx")
+  h$write(pendingWorkRows(a)); h$must("add", "-A"); h$must("commit", "-qm", "M0")
+  h$must("checkout", "-q", "-b", "master-line")
+  h$write(pendingWorkRows(a, x)); h$must("commit", "-qam", "another-PR-adds-x")
+  h$must("checkout", "-q", "-b", "feature", "master-line~1")
+  h$write(pendingWorkRows(a, c("5", "zzz-typo")))
+  h$must("commit", "-qam", "this-PR-adds-a-row")
+  h$git("merge", "--no-commit", "--no-ff", "master-line")
+  h$write(pendingWorkRows(a, x, c("5", "zzz-typo")))   # the merge keeps both sides
+  h$must("add", "-A"); h$must("commit", "-qm", "branch-merge")
+  h$write(pendingWorkRows(a, x, c("5", "zzz")))        # then an ordinary correction
+  h$must("commit", "-qam", "and-corrects-its-drug")
+  h$must("checkout", "-q", "master-line")
+  h$git("merge", "--no-commit", "--no-ff", "feature")
+  h$must("checkout", "-q", "feature", "--", "papers/pending-work.csv")
+  h$must("add", "-A"); h$must("commit", "-qm", "synthetic-pull-request-merge")
+  invisible(NULL)
+}
+
+test_that("a key carried through a merge may still be corrected afterwards", {
+  if (!nzchar(Sys.which("git"))) testthat::skip("git not available")
+  e <- pendingWorkEnv()
+  dir <- file.path(tempfile("pendingWorkAcross"), "repo")
+  pendingWorkNoCiEnv(pendingWorkCorrectionAcrossMergeRepo(dir))
+  expect_true(pendingWorkNoCiEnv(pendingWorkCheckRepo(dir, e)))
+})
+
+test_that("a merge loss a later commit repairs can be fixed forward", {
+  if (!nzchar(Sys.which("git"))) testthat::skip("git not available")
+  e <- pendingWorkEnv()
+  for (repair in c(TRUE, FALSE)) {
+    dir <- file.path(tempfile("pendingWorkRepair"), "repo")
+    pendingWorkNoCiEnv(pendingWorkRepairedMergeRepo(dir, repair))
+    expect_identical(pendingWorkNoCiEnv(pendingWorkCheckRepo(dir, e)), repair)
+  }
+})
+
+test_that("the three-way count is not applied to an octopus merge", {
+  # With three or more parents a row two of them inherited from a commit that is
+  # not the octopus base is counted once per parent.  The largest-count rule
+  # stays in force; only the same-key-additions check is given up, and only
+  # where a false failure would otherwise be unanswerable.
+  e <- pendingWorkEnv()
+  shared <- function(labels) {
+    rows <- pendingWorkRows(c("-", "-"))[rep(1L, length(labels)), , drop = FALSE]
+    rows$pmid <- "-"; rows$drug <- "-"
+    rows$what_the_paper_would_let_us_do <- labels
+    rows$raised_in <- labels
+    rownames(rows) <- NULL
+    rows
+  }
+  base <- shared(c("A", "B", "C", "D"))
+  p1 <- shared(c("A", "B", "C", "D", "X"))   # p1 and p2 share their fifth row
+  p2 <- shared(c("A", "B", "C", "D", "X"))
+  p3 <- shared(c("A", "B", "C", "D", "Y"))   # p3 adds one of its own
+  kept <- shared(c("A", "B", "C", "D", "X", "Y"))
+  octopus <- list(list(sha = "o", label = "an octopus merge", rows = kept,
+                       parents = list(p1, p2, p3), parentCount = 3L,
+                       base = base, ambiguous = FALSE))
+  expect_true(suppressMessages(e$checkPendingWorkKeys(headRows = kept,
+                                                      groups = octopus)))
+  # the largest-count rule still holds there
+  fewer <- shared(c("A", "B", "C", "D"))
+  expect_false(suppressMessages(e$checkPendingWorkKeys(
+    headRows = fewer,
+    groups = list(list(sha = "o", label = "an octopus merge", rows = fewer,
+                       parents = list(p1, p2, p3), parentCount = 3L,
+                       base = base, ambiguous = FALSE)))))
+  # and two parents keep the three-way count, which is where it is sound
+  expect_false(suppressMessages(e$checkPendingWorkKeys(
+    headRows = p1,
+    groups = list(list(sha = "m", label = "a merge", rows = p1,
+                       parents = list(p1, p3), parentCount = 2L,
+                       base = base, ambiguous = FALSE)))))
+})
+
+test_that("a merge walk that failed is not read as a walk that found nothing", {
+  # pendingWorkGit() answers an error and an empty result identically, and for a
+  # listing those mean opposite things.
+  e <- pendingWorkEnv()
+  expect_true(e$pendingWorkGitLines("rev-parse", "HEAD")$ok)
+  expect_length(e$pendingWorkGitLines("rev-parse", "HEAD")$lines, 1L)
+  failed <- e$pendingWorkGitLines("rev-list", "--merges", "no-such-ref-at-all")
+  expect_false(failed$ok)
+  expect_length(failed$lines, 0L)
+  # a walk bounded by a ref git cannot read leaves the merges unexamined, which
+  # strict counts as a comparison that could not be made
+  if (!nzchar(Sys.which("git"))) testthat::skip("git not available")
+  dir <- file.path(tempfile("pendingWorkWalk"), "repo")
+  pendingWorkNoCiEnv(pendingWorkCorrectionRepo(dir))
+  groups <- pendingWorkNoCiEnv(pendingWorkInDir(dir, suppressMessages(
+    e$pendingWorkMergeGroups(from = "", baseSide = "no-such-ref-at-all"))))
+  expect_true(any(grepl("the merges since", attr(groups, "problems"), fixed = TRUE)))
+  expect_false(pendingWorkNoCiEnv(pendingWorkInDir(dir, suppressMessages(
+    e$checkPendingWorkKeys(groups = groups, strict = TRUE)))))
+})

@@ -25,9 +25,22 @@
 # THE RULE CHECKED: a MERGE never loses a key.  Every (pmid, drug) key that a
 # merge's parents carried is still carried after it, as many times over.  An
 # ordinary commit may rewrite its own branch's rows freely -- correcting a pmid
-# it added a commit ago is editing, not losing -- so only merges are judged, and
-# a merge is where the danger is: resolving a conflict in this file is the one
-# moment a session reads another session's row and decides its fate.
+# it added a commit ago is editing, not losing, whether or not a merge sits in
+# between -- so only merges are judged, and a merge is where the danger is:
+# resolving a conflict in this file is the one moment a session reads another
+# session's row and decides its fate.  The same reasoning covers the tip of a
+# push: a tip that is not a merge is compared with the commit the push moved the
+# branch FROM, which is what the push has to carry forward, and not with its
+# parent, which may hold a key the tip itself corrected.
+#
+# AND A LOSS CAN BE FIXED FORWARD.  A key missing at a merge is reported only
+# while it is also missing from the register as it LANDS: a merge's snapshot is
+# immutable, so failing it after a later commit has put the row back would be a
+# gate no commit can clear, answerable only by rewriting the branch.  Both
+# readings have to fall short, which still catches every loss that lands.  The
+# three ways this went wrong were all FALSE FAILURES, which is the kind that
+# gets a check switched off rather than obeyed (CodeRabbit on #1140, fourth
+# round, each reproduced 2026-12-01).
 #
 # WHICH MERGES.  Not just the one CI checks out.  On a pull request GitHub builds
 # a merge of the base branch and the branch head, and a loss can equally happen
@@ -44,12 +57,24 @@
 # counts, not of a set.  Taking the most any parent carried is not enough either:
 # when both sides append a DIFFERENT row under one key (two papers with no
 # PubMed ID, say), each parent holds one addition and a merge that keeps only one
-# of them satisfies both parents (Devin, finding 2).  So a merge with a single
-# unambiguous base also owes the three-way count,
+# of them satisfies both parents (Devin, finding 2).  So a merge with EXACTLY
+# TWO parents and a single unambiguous base also owes the three-way count,
 # sum(parents) - (parents - 1) * base, which demands both additions; the demand
-# is the larger of the two rules.  Where the parents have more than one merge
-# base (a criss-cross), the three-way count can overshoot and is skipped, said
-# so rather than guessed at.
+# is the larger of the two rules.  Three conditions, each because the count
+# otherwise overshoots and fails a merge that lost nothing: more than one merge
+# base (a criss-cross) is skipped and said; more than two parents is skipped,
+# because a row two of them inherited from a commit that is not the octopus base
+# is counted once per parent; and a base that cannot be read is skipped and
+# recorded.
+#
+# ONE OVER-DEMAND IS LEFT, knowingly: if both sides append rows that are
+# identical in every field, the count asks for both and keeping one fails.  Two
+# sessions' rows differ in raised_in and raised_on, so this needs two sessions
+# to write the same row twice over; keying identity on the whole row instead
+# would make an ordinary in-place status change (pending to `done <url>`) look
+# like one row removed and another added, which is a commoner false failure than
+# the one it would fix.  The compliant answer is the register's own rule anyway:
+# keep both, and mark one `dropped: duplicate of ...`.
 #
 # WHAT WILL TRIP IT, from running it over master's own history (122 commits have
 # touched the register; 6 would have failed -- the same 6 before and after the
@@ -157,12 +182,20 @@ pendingWorkRowLabel <- function(rows, i) {
 #' on Windows an unquoted ^ can be eaten as an escape character before git sees
 #' it, so HEAD^1 would arrive as HEAD1.  Parents come from rev-list --parents and
 #' a ref is confirmed with cat-file -t, neither of which needs one.
-pendingWorkGit <- function(...) {
+pendingWorkGit <- function(...) pendingWorkGitLines(...)$lines
+
+#' git, with whether it SUCCEEDED kept apart from what it said
+#'
+#' A command that failed and a command that found nothing both come back empty,
+#' and for a listing those two mean opposite things: no merges to examine, or no
+#' idea whether there were any.  Callers that must tell them apart read $ok.
+pendingWorkGitLines <- function(...) {
   out <- suppressWarnings(system2("git", c(...), stdout = TRUE, stderr = FALSE))
   st <- attr(out, "status", exact = TRUE)
-  if (!is.null(st) && !identical(as.integer(st), 0L)) return(character(0))
+  if (!is.null(st) && !identical(as.integer(st), 0L))
+    return(list(ok = FALSE, lines = character(0)))
   out <- trimws(out)
-  out[nzchar(out)]
+  list(ok = TRUE, lines = out[nzchar(out)])
 }
 
 pendingWorkIsCommit <- function(ref) {
@@ -316,10 +349,23 @@ pendingWorkMergeGroups <- function(from = pendingWorkPushBase(),
   # parent, a merge keeping five owed six and passed (CodeRabbit on #1140,
   # reproduced 2026-12-01).  pendingWorkGroupDemand() says the same thing from
   # the other end, and this is the line that used to contradict it.
+  # An ordinary commit may rewrite its own branch's rows, and that has to hold
+  # for the tip as much as for a commit inside the branch: a push of {a} then
+  # {a, typo} then {a, corrected} has a tip whose parent carries `typo`, and
+  # holding the tip to its parent reported a lost key where no merge had lost
+  # anything (CodeRabbit on #1140, reproduced 2026-12-01).  So a tip that is NOT
+  # a merge is compared with the commit the push moved the branch FROM, which is
+  # what the push has to carry forward -- and with its parent only when there is
+  # no push base, since otherwise a push that deleted a row in its tip commit
+  # would be compared with nothing at all.
+  pushBase <- from[nzchar(from)]
+  isMerge <- length(parents) >= 2
+  compareWith <- if (isMerge || !length(pushBase)) as.list(parents) else list()
   groups <- list(list(
     sha = headSha, label = "HEAD", rows = NULL,
-    parents = as.list(parents), extra = as.list(from[nzchar(from)]),
-    parentCount = length(parents), base = base$base, ambiguous = base$ambiguous))
+    parents = compareWith, extra = as.list(pushBase),
+    parentCount = length(compareWith), base = base$base,
+    ambiguous = base$ambiguous))
 
   # The marks pendingWorkBaseSide() and pendingWorkPushBase() leave, said here
   # rather than where they are set, because both are evaluated twice over (the
@@ -345,9 +391,22 @@ pendingWorkMergeGroups <- function(from = pendingWorkPushBase(),
   attr(groups, "problems") <- problems
 
   bound <- if (nzchar(baseSide)) as.character(baseSide) else base$base
-  if (!nzchar(bound)) return(groups)
-  merges <- setdiff(pendingWorkGit("rev-list", "--merges", "HEAD", "--not", bound),
-                    headSha)
+  if (!nzchar(bound)) {
+    attr(groups, "problems") <- problems
+    return(groups)
+  }
+  # A walk that FAILED and a walk that found no merges are both an empty answer
+  # from pendingWorkGit(), and taking the first for the second would examine no
+  # merge and say nothing (CodeRabbit on #1140).  So the status is read here.
+  walk <- pendingWorkGitLines("rev-list", "--merges", "HEAD", "--not", bound)
+  if (!walk$ok) {
+    message("git rev-list could not list the merges on this side of history ",
+            "(bounded by ", bound, "); none was examined.")
+    problems <- c(problems, paste0("the merges since ", bound))
+    attr(groups, "problems") <- problems
+    return(groups)
+  }
+  merges <- setdiff(walk$lines, headSha)
   if (length(merges) > maxMerges) {
     over <- length(merges) - maxMerges
     # Trimmed, and counted as a comparison that did not happen: the ones
@@ -393,7 +452,16 @@ pendingWorkGroupDemand <- function(parents, base, extra = list(),
         demand[[k]] <- list(count = n, rows = rows[keys == k, , drop = FALSE])
     }
   }
-  threeWay <- !is.null(base) && !isTRUE(ambiguous) && parentCount >= 2 &&
+  # EXACTLY two parents.  With three or more, a row that two parents inherited
+  # from a commit that is not the octopus base is counted once per parent: base
+  # 4, two parents at 5 carrying the same fifth row, a third at 5 with its own,
+  # and the merge keeping all six distinct rows owed 5+5+5-2*4 = 7 and failed
+  # though nothing was lost (CodeRabbit on #1140, reproduced 2026-12-01).  Two
+  # parents cannot hit that, because a row they share would be in their merge
+  # base.  An octopus merge keeps the largest-count rule and loses only the
+  # same-key-additions check, which is the right way round: this repository has
+  # no octopus merges, and a false failure on one would be unanswerable.
+  threeWay <- !is.null(base) && !isTRUE(ambiguous) && parentCount == 2L &&
     length(parents) == parentCount
   if (!threeWay) return(demand)
   baseKeys <- pendingWorkKeys(base)
@@ -502,13 +570,25 @@ checkPendingWorkKeys <- function(refs = character(0),
     demand <- pendingWorkGroupDemand(parentRows, baseRows, extraRows,
                                      g$parentCount, g$ambiguous)
     keys <- pendingWorkKeys(headSide)
+    # Two readings of every key: at the commit being judged, and in the register
+    # as it now stands.  A merge inside the branch that dropped a row which a
+    # LATER commit put back has left nothing missing, and failing it would be a
+    # gate no commit can clear -- the merge's snapshot is immutable, so the only
+    # answer would be to rewrite the branch (CodeRabbit on #1140, reproduced
+    # 2026-12-01: a register holding all three rows failed on the repaired
+    # merge).  So a loss has to be visible in BOTH to be reported, which still
+    # catches every loss that lands and lets any of them be fixed forward.  For
+    # the HEAD group the two readings are the same.
+    headKeys <- if (identical(headSide, headRows)) keys else pendingWorkKeys(headRows)
     for (k in names(demand)) {
       wanted <- demand[[k]]$count
       have <- sum(keys == k)
       if (have >= wanted) next
+      nowHave <- sum(headKeys == k)
+      if (nowHave >= wanted) next
       lost <- c(lost, sprintf("  %s, lost at %s: %d row%s before it, %d after",
                               pendingWorkKeyLabel(k), g$label, wanted,
-                              if (wanted == 1) "" else "s", have))
+                              if (wanted == 1) "" else "s", nowHave))
       these <- demand[[k]]$rows
       for (i in seq_len(nrow(these)))
         lost <- c(lost, paste0("      - ", pendingWorkRowLabel(these, i)))
