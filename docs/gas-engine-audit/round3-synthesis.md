@@ -58,7 +58,7 @@ decide: what the engine shows once the alveolar oxygen has reached zero.
 |---|---|---|
 | Devin D-02, ChatGPT G-01, Gemini A-01 | FiO2 is a partial pressure on mixed references | Re-run: 14.8 at 3000 m, 42.68 at 7000 m; decided 2026-12-01, FiO2 and EtO2 as fractions, PaO2 on its own axis in mmHg |
 | ChatGPT G-01 | the first plotted FiO2 is the air the run starts from, not the setting | Re-run: 8.14 then 42.68 at 7000 m |
-| Gemini F-01 | the altitude table in the help multiplies the inspired value by the humidity ratio again | not re-run |
+| Gemini F-01 | the altitude table in the help multiplies the inspired value by the humidity ratio again | refuted 2026-12-01: the circuit's entry is counted dry (air there over the pressure ratio is 20.93% at every altitude), so the table's one multiplication is the humidification |
 | Devin D-10, ChatGPT G-02 | the Visualizer's delivered desflurane at altitude is a sea-level equivalent (848 mL for 1200 mL at the machine, 3000 m) | Re-run (4.24 for a dial of 6); his decision: local litres or a labelled equivalent |
 | ChatGPT F-03 | the help says the in-vivo PaO2 is plotted; the default is the value at 37 °C | by reading |
 | Devin D-13, ChatGPT G-03, Gemini G-02 | the blood-gas hover: steps where the plot draws lines; "end-tidal 0 mmHg" during apnoea; "oxygen Ce" with PaO2 twice | D-13 refuted (the hover interpolates; recorded as confirmed until CodeRabbit's review of the pull request, 2026-12-01); the others not re-run |

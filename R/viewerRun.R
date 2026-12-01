@@ -903,6 +903,11 @@ viewerPhysiologySteps <- function(events, start, body = NULL, end = Inf)
       # (R/gasProperties.R; the fifth piece of the gas engine expansion)
       step$metabolism <- unname(x[["metabolism"]])
       step$respiratoryQuotient <- unname(x[["respiratoryQuotient"]])
+      # Haemoglobin and bicarbonate (Gemini's round-3 audit, G-03); the I:E
+      # ratio is one setting for the run, not an event's
+      step$haemoglobin <- unname(x[["haemoglobin"]])
+      step$bicarbonate <- unname(x[["bicarbonate"]])
+      if (!is.null(body$ieRatio)) step$ieRatio <- body$ieRatio
     }
     step
   })
@@ -939,6 +944,11 @@ viewerPhysiology <- function(physiology = NULL, body = NULL)
     out$metabolism <- if (is.null(body$metabolism)) GAS_METABOLISM_DEFAULT else body$metabolism
     out$respiratoryQuotient <- if (is.null(body$respiratoryQuotient)) GAS_RESPIRATORY_QUOTIENT else
       body$respiratoryQuotient
+    # Haemoglobin, bicarbonate and the I:E ratio, which the line says only
+    # away from normal (Gemini's round-3 audit, G-03: it named none of them)
+    out$haemoglobin <- if (is.null(body$haemoglobin)) ARTERIAL_OXYGEN_HAEMOGLOBIN else body$haemoglobin
+    out$bicarbonate <- if (is.null(body$bicarbonate)) GAS_BICARBONATE_DEFAULT else body$bicarbonate
+    if (!is.null(body$ieRatio)) out$ieRatio <- body$ieRatio
   }
   out
 }
