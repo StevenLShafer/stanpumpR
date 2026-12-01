@@ -58,9 +58,12 @@ teaching purposes, but it doesn't change in real life"). A change of altitude
 within a run exists only because a physiology event records the altitude; the
 shortfall after a descent lasts about five minutes and corrects itself, and
 the engine keeps its rule that gas the fresh gas flow cannot supply does not
-exist. The step in temperature is left the same way while the temperature
-control is hidden (about 1.6% in nitrogen), to be looked at again if it
-returns. `inst/app-help/models/physiology.md` (*Physiology events*) says so. A
+exist. The step in temperature is left the same way and is not to be fixed:
+it is about 1.6% of the lungs' nitrogen at a step from 37 to 32 °C, an
+instantaneous step standing in for a cooling that takes many minutes. (The
+body temperature control is among those the Physiology panel shows after its
+statement's button, and a physiology event records it, so the step can be
+made from the app.) `inst/app-help/models/physiology.md` (*Physiology events*) says so. A
 later audit should not raise either again.
 
 ## 4. What the oxygen panel and the Visualizer show
