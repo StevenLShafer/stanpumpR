@@ -4,12 +4,20 @@
 \alias{defaultGasVentilation}
 \title{Default minute ventilation for a patient, L/min}
 \usage{
-defaultGasVentilation(weight = 70, deadSpace = GAS_DEAD_SPACE_FRACTION)
+defaultGasVentilation(
+  weight = 70,
+  deadSpace = GAS_DEAD_SPACE_FRACTION,
+  compensated = FALSE
+)
 }
 \arguments{
 \item{weight}{patient weight, kg.  Falls back to 70 kg if missing or invalid.}
 
 \item{deadSpace}{dead space as a fraction of minute ventilation}
+
+\item{compensated}{TRUE for a ventilation row in \code{GAS_VENTILATION_FGC_UNITS}:
+the fresh gas adds nothing, so the same ventilation delivered needs a
+higher setting}
 }
 \value{
 minute ventilation in L/min, rounded so it reads cleanly in the

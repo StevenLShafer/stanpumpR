@@ -4,7 +4,7 @@
 \alias{gasWashoutVentilation}
 \title{The alveolar ventilation the time until threshold runs at}
 \usage{
-gasWashoutVentilation(MVset, deadSpace, body)
+gasWashoutVentilation(MVset, deadSpace, body, compensated = FALSE)
 }
 \arguments{
 \item{MVset}{the ventilator's setting, L/min}
@@ -12,6 +12,9 @@ gasWashoutVentilation(MVset, deadSpace, body)
 \item{deadSpace}{dead space as a fraction of the ventilation}
 
 \item{body}{a gas body}
+
+\item{compensated}{TRUE with fresh gas compensation
+(\code{gasSplitSettings()})}
 }
 \value{
 alveolar ventilation, L/min
