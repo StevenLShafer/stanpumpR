@@ -43,7 +43,8 @@ rk4 <- function(dose, doses = 1, tau = 0, tend = 48 * 60, h = 0.05) {
   k10 <- cl / vc; k12 <- q / vc; k21 <- q / vp; ka <- 3.30 / 60; lag <- 0.0787 * 60
   f <- function(A) c(-ka * A[1], ka * A[1] - (k10 + k12) * A[2] + k21 * A[3],
                      k12 * A[2] - k21 * A[3])
-  tt <- seq(0, tend, by = h)
+  # the grid starts at the lag, so the first dose falls exactly on a point
+  tt <- c(0, seq(lag, tend, by = h))
   given <- lag + (seq_len(doses) - 1) * tau
   A <- c(0, 0, 0)
   cp <- numeric(length(tt))
@@ -62,7 +63,7 @@ test_that("a 50 mg tablet matches a numerical solution and the phase I study", {
   w <- simCpCe(data.frame(Drug = "trazodone", Time = 0, Dose = 50, Units = "mg PO"),
                noEvents, PK, 48 * 60, FALSE)$wide
   ref <- rk4(50)
-  expect_lt(max(abs(w$Plasma - approx(ref$t, ref$cp, w$Time)$y)) / max(ref$cp), 1e-3)
+  expect_lt(max(abs(w$Plasma - approx(ref$t, ref$cp, w$Time, rule = 2)$y)) / max(ref$cp), 1e-3)
   # the header's values: peak 635 ng/mL at 0.68 h, AUC0-48 4902 ng.h/mL
   # (observed means 692 and 4970, Oggianu 2020 Table 3)
   expect_equal(max(ref$cp), 635, tolerance = 0.003)
