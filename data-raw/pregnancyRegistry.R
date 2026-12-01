@@ -4410,7 +4410,18 @@ registry <- rbind(
       source = "KCENTRA prescribing information, BLA 125421, DailyMed 2023-05-17, 8.1; Ostermann H et al. Thromb Haemost 2007;98:790-797 PMID 17938803",
       source_url = "https://doi.org/10.1160/TH07-05-0367",
       to_obtain = "",
-      notes = "A component of Kcentra (R/combination-products.R). The vitamin K-dependent factors rise in normal pregnancy (factor VII, X and others), which is a baseline the user enters, not a change in the kinetics of an infused dose. Ostermann 2007 does not have Gideon Koren as an author (PubMed author list checked).")
+      notes = "A component of Kcentra (R/combination-products.R). The vitamin K-dependent factors rise in normal pregnancy (factor VII, X and others), which is a baseline the user enters, not a change in the kinetics of an infused dose. Ostermann 2007 does not have Gideon Koren as an author (PubMed author list checked)."),
+  row("oseltamivir", "Other", "unquantified",
+      finding = "Oseltamivir carboxylate's exposure is lower in pregnancy. Pillai 2015 (population PK at steady state, 29 pregnant and 35 non-pregnant women, abstract read): OC exposure about 30% (19-36%) lower and its CL/F about 45% (23-62%) higher, pregnancy also changing its V/F. Beigi 2011 (16 pregnant against 23 non-pregnant women, abstract read): OC AUC significantly lower and CL/F higher, the prodrug unchanged. Greer 2011 (10 women per trimester, first-dose non-compartmental, abstract read) found no significant difference by trimester except a higher OC Cmax in the third. The Tamiflu label (8.1) gives no pharmacokinetics in pregnancy.",
+      applied = "",
+      cl_factor = NA, v_factor = NA, f_factor = NA, gfr_factor = NA,
+      trimester = "mixed", comparator = "non-pregnant women",
+      design = "population PK and non-compartmental, pregnant against non-pregnant women", n = 29L, confidence = "moderate",
+      evidence_read = "abstract",
+      source = "Pillai VC, Han K, Beigi RH, et al. Population pharmacokinetics of oseltamivir in non-pregnant and pregnant women. Br J Clin Pharmacol 2015;80:1042-1050 PMID 26040405; Beigi RH, Han K, Venkataramanan R, et al. Pharmacokinetics of oseltamivir among pregnant and nonpregnant women. Am J Obstet Gynecol 2011;204:S84-88 PMID 21492826; Greer LG, Leff RD, Rogers VL, et al. Pharmacokinetics of oseltamivir according to trimester of pregnancy. Am J Obstet Gynecol 2011;204:S89-93 PMID 21492824",
+      source_url = "https://doi.org/10.1111/bcp.12691",
+      to_obtain = "Pillai 2015 (PMID 26040405) and Beigi 2011 (PMID 21492826), full texts: the oseltamivir carboxylate CL/F and V/F factors in pregnancy, by trimester, and how pregnancy entered the population model",
+      notes = "Not applied: only the abstracts were read, and the factor belongs on the metabolite (oseltamivir carboxylate is cleared entirely by the kidneys, by filtration and secretion), whose model would need to take the pregnancy flag. No author of these papers is Gideon Koren (PubMed author lists checked).")
 )
 
 # The candidate models renamed when their drug's model became the program's
