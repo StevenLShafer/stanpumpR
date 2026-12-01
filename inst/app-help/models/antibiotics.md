@@ -29,6 +29,8 @@ Each of the twelve antibiotics, [cefazolin](help:drugs/cefazolin), [cefalexin](h
 
 [Ciprofloxacin](help:drugs/ciprofloxacin) also has the MIC line and no band. Its line is free ciprofloxacin at 0.5 mg/L, the top of EUCAST's range for *Pseudomonas aeruginosa* treated at the high dose, the ICU pathogen its source assessed. Ciprofloxacin is 20 to 40% bound, so the line sits at 0.71 mg/L of total ciprofloxacin. Its target is an exposure, not a range on the curve, and no MBC source has been read.
 
+[Polymyxin B](help:drugs/polymyxinB) also has the MIC line and no band. Its line is free polymyxin B at 2 mg/L, the breakpoint for the carbapenem-resistant *Acinetobacter* and Enterobacterales it is given for. Polymyxin B is about 58% bound, so the line sits at 4.8 mg/L of total polymyxin B. Its target is an exposure, not a range on the curve, and no MBC source has been read.
+
 ### The rule for the band
 
 Every antibiotic's band follows one rule:
