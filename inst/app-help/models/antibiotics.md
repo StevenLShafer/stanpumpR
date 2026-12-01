@@ -23,6 +23,10 @@ Each of the twelve antibiotics, [cefazolin](help:drugs/cefazolin), [cefalexin](h
 
 [Amoxicillin](help:drugs/amoxicillin) also has the MIC line and no band. Its line is free amoxicillin at 1 mg/L, the top of EUCAST's range for *Streptococcus pneumoniae* treated with oral amoxicillin. Amoxicillin is about 20% bound, so the line sits at 1.25 mg/L of total amoxicillin. Its target is a time above the MIC, not a range on the curve, and no MBC source has been read.
 
+[Doxycycline](help:drugs/doxycycline) also has the MIC line and no band. Its line is free doxycycline at 1 mg/L, EUCAST's breakpoint for *Streptococcus pneumoniae* and staphylococci. Doxycycline is about 90% bound, so the line sits at 10 mg/L of total doxycycline, above the whole curve at the usual doses; its binding falls at low concentrations, so the line is uncertain. Its target is an exposure, the area under the curve over the MIC, and no MBC source has been read.
+
+[Azithromycin](help:drugs/azithromycin) also has the MIC line and no band. Its line is free azithromycin at 0.25 mg/L, EUCAST's breakpoint for *Streptococcus pneumoniae*. Its binding falls as the concentration rises (51% at 0.02 mcg/mL, 7% at 2 mcg/mL, label), and one binding site through those two points puts the line at 0.35 mg/L of total azithromycin. Azithromycin concentrates in tissues and cells, so a line on the serum curve is a weak guide.
+
 ### The rule for the band
 
 Every antibiotic's band follows one rule:
