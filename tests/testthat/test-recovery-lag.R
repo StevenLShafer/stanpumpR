@@ -177,7 +177,7 @@ test_that("only the expected oral drugs carry an absorption lag", {
                     # spironolactone's 0.156 h suspension lag (Tatipalli 2021)
                     "spironolactone",
                     # maribavir's 0.212 h lag (Sun 2025); plasma only
-                    "maribavir"))
+                    "maribavir",
                     # letermovir's 0.674 h lag (Prohn 2021); plasma only
                     "letermovir"))
 })
