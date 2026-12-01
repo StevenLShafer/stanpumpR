@@ -6,7 +6,7 @@ Prohn 2021 fitted 2888 concentrations from 399 people at steady state, 363 of th
 
 - **Clearance:** 4.84 L/h. With ciclosporin it is 3.38 L/h.
 - **Volumes:** central 19.7 L, peripheral 25.8 L (39% smaller in Asian patients: enter **Race** in the Patient Profile), intercompartmental clearance 1.54 L/h.
-- **Absorption:** in transplant recipients, 35% of an oral dose reaches the circulation (85% with ciclosporin), at 0.150 /h after a lag of 0.674 h. Healthy volunteers absorb almost all of it, ten times faster; the model uses the transplant recipients' values, the patients letermovir is given to.
+- **Absorption:** in HSCT recipients, 35% of an oral dose reaches the circulation (85% with ciclosporin), at 0.150 /h after a lag of 0.674 h. Healthy volunteers absorb almost all of it, ten times faster; the model uses the HSCT recipients' values, the patients letermovir is given to. (The label gives 56% in kidney transplant recipients without ciclosporin.)
 - **Body size:** no parameter has a size term (weight did not improve the fit). When [the scaling switch](help:models/fat-free-mass) is on, every volume and clearance scales by fat-free mass, so that a patient like the study's typical one (75 kg, 51 years) receives the published values.
 
 ### Ciclosporin is not modelled
