@@ -57,7 +57,7 @@ test_that("the menu lists the categories in order, each sorted by name", {
   expect_identical(choices[["Antidepressants"]],
                    c("amitriptyline", "bupropion", "citalopram", "duloxetine", "escitalopram",
                      "fluoxetine", "mirtazapine", "nortriptyline", "paroxetine",
-                     "sertraline", "venlafaxine"))
+                     "sertraline", "trazodone", "venlafaxine"))
   expect_true(all(STARTUP_DRUGS_DEFAULT %in% unlist(choices)))
   expect_false(any(c("desmetramadol", "desethylamiodarone", "hydroxybupropion", "norfluoxetine", "desvenlafaxine",
                      "air", "oxygen", "ventilation") %in% unlist(choices)))
