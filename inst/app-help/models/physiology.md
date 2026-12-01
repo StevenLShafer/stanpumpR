@@ -488,6 +488,14 @@ time (more oxygen, less air or nitrous oxide, more ventilation, a lower
 altitude, a smaller shunt, more haemoglobin) and the simulation proceeds for
 as long as the saturation stays above 50 per cent.
 
+The dose table's rules keep a run from starting there. When the ventilator
+is turned on, air is added at its rate unless the fresh gas already brings
+at least the oxygen the patient consumes (0.26 L/min at 70 kg), and the
+ventilator may not start below 50 mL/kg/min (3.5 L/min at 70 kg), the least
+at which a patient on air at the same rate settles above 90 per cent
+saturation. Both act on the start only: a flow or a ventilation turned down
+later is taken as entered.
+
 Steven Shafer, 1 December 2026: "That isn't immediately lethal, but it is very
 low," and "It makes the point that stanpumpR is not intended to simulate
 death." Below it the model's assumptions no longer hold in any case: a fixed

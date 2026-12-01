@@ -23,6 +23,23 @@ test_that("every narrative belongs to a drug in the library", {
   expect_true(all(files %in% drugDefaults$Drug), info = paste("orphan:", setdiff(files, drugDefaults$Drug)))
 })
 
+# Every drug page gets its Pregnancy section from the drug's row of the
+# pregnancy registry (helpDrugPregnancyHTML()), so a narrative with its own
+# Pregnancy heading shows two of them, back to back (Devin's browser QA of
+# 2026-12-01, PRs 1103, 1107 and 1113).  What a narrative would say about
+# pregnancy goes into the row, in data-raw/pregnancyRegistry.R.
+test_that("no narrative carries a Pregnancy heading of its own", {
+  dir <- system.file("app-help", "drugs", package = "stanpumpR")
+  files <- list.files(dir, pattern = "[.]md$", full.names = TRUE)
+  expect_gt(length(files), 0)
+  offending <- Filter(function(f) {
+    any(grepl("^\\s*#{1,6}\\s*Pregnan", readLines(f, warn = FALSE, encoding = "UTF-8"),
+              ignore.case = TRUE))
+  }, files)
+  expect_identical(basename(offending), character(0),
+                   info = "move the text into the drug's row of data-raw/pregnancyRegistry.R")
+})
+
 # Drugs with no effect site of their own.  codeine, tramadol and prednisone
 # are prodrugs whose effect is the metabolite's; the antibiotics, the other
 # steroids, sugammadex and glycopyrrolate are plasma-only by design, because
@@ -117,7 +134,7 @@ plasmaOnly <- c(
     # as a concentration only (R/drugs_noresketamine.R)
     "noresketamine",
     # narrow-therapeutic-window drugs (2026-11-12): plasma only
-    "theophylline", "lithiumCarbonate", "tranexamicAcid", "caffeineNeonatal", "tacrolimus", "sotalol", "voriconazole", "posaconazole", "fluconazole", "micafungin", "caspofungin", "caspofunginWurthwein", "caspofunginXu", "cefuroxime", "cefuroximeAlqahtani", "cefuroximeMouton", "cefuroximeSchouwenburg", "levofloxacin", "levofloxacinPreston", "levofloxacinTao", "moxifloxacin", "amoxicillin", "doxycycline", "azithromycin", "ciprofloxacin", "clonidine", "isavuconazole", "micafunginJullien", "micafunginWasmann", "teicoplanin", "teicoplaninKim", "teicoplaninZhang", "clozapine", "norclozapine", "tobramycin", "amikacin", "linezolid", "ganciclovir", "sirolimus", "everolimus", "cyclosporine", "scopolamine", "flecainide", "mexiletine", "amitriptyline", "dofetilide", "quinidine", "nortriptyline", "meropenem", "piperacillin", "baclofen", "trimethoprim", "sulfamethoxazole",
+    "theophylline", "lithiumCarbonate", "tranexamicAcid", "caffeineNeonatal", "tacrolimus", "sotalol", "voriconazole", "posaconazole", "fluconazole", "micafungin", "caspofungin", "caspofunginWurthwein", "caspofunginXu", "cefuroxime", "cefuroximeAlqahtani", "cefuroximeMouton", "cefuroximeSchouwenburg", "levofloxacin", "levofloxacinPreston", "levofloxacinTao", "moxifloxacin", "amoxicillin", "doxycycline", "azithromycin", "ciprofloxacin", "polymyxinB", "clonidine", "isavuconazole", "micafunginJullien", "micafunginWasmann", "teicoplanin", "teicoplaninKim", "teicoplaninZhang", "clozapine", "norclozapine", "tobramycin", "amikacin", "linezolid", "ganciclovir", "sirolimus", "everolimus", "cyclosporine", "scopolamine", "flecainide", "mexiletine", "amitriptyline", "dofetilide", "quinidine", "nortriptyline", "meropenem", "piperacillin", "baclofen", "trimethoprim", "sulfamethoxazole",
     # pulmonary hypertension (2026-11-15): plasma only
     "treprostinil", "sildenafil", "tadalafil", "riociguat", "selexipag", "ACT333679",
     # suzetrigine and its metabolite (2026-11-16): plasma only

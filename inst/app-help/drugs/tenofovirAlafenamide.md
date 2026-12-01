@@ -56,7 +56,3 @@ The model is an adult one. The label gives children of 6 to 18 years weighing at
 ### What is not plotted
 
 No therapeutic range is established for plasma TAF or tenofovir, so no band is drawn.
-
-### Pregnancy
-
-Yu and colleagues (*Clin Pharmacokinet* 2026, PMID 41222898) found that in the third trimester TAF's bioavailability was 5.1% lower than in non-pregnant women, and that tenofovir's clearance was 13.1% higher. The clearance was measured after tenofovir disoproxil fumarate. With **Pregnant** ticked, the model applies both, the clearance change only while the serum creatinine is left blank: a creatinine measured in pregnancy already carries the rise in filtration. It does not instead raise the creatinine clearance for pregnancy, which would raise tenofovir's clearance about 35%.

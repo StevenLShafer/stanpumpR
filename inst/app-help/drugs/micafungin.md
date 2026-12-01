@@ -22,7 +22,3 @@ The label says micafungin is given "by intravenous infusion only" and infused ov
 ### Target concentrations
 
 No band is drawn. Both sources judge exposure by the ratio of the daily area under the curve to the organism's MIC (above 5000 for most *Candida*, above 285 for *C. parapsilosis*), not by a concentration. The label gives no therapeutic range.
-
-### Pregnancy
-
-No pharmacokinetic study of micafungin in pregnancy was found. Micafungin is metabolized and excreted mainly in the faeces, so the rise in filtration of pregnancy does not reach it, and nothing is applied.

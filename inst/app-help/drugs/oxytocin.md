@@ -27,10 +27,6 @@ The paper estimates no effect site. The time to peak effect of 5 minutes is the 
 
 The shaded band is 0.05 to 0.2 ng/mL, a display band whose source is not recorded. For scale, 10 units (16.7 mcg) over 10 minutes peaks at about 1.3 ng/mL in the reference man. Oxytocin's uterotonic effect is the clinical end point, and the relation between concentration and uterine tone is not modelled.
 
-### Pregnancy
-
-The model comes from nonpregnant adults. Two studies of metabolic clearance found it unchanged at term (Leake 1980, Takeda 1989), so no pregnancy adjustment is applied. The paper itself notes that its results likely do not represent parturients.
-
 ### Where to be careful
 
 Oxytocin is in the library to support research on its kinetics, not as a clinical dosing tool. Its concentration-dependent hypotension and the desensitisation of the receptor during prolonged exposure are not represented. Antibody-based (ELISA) assays read about 40% lower than LC/MS in this paper, so published concentrations from such assays are not comparable with these curves.
