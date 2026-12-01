@@ -30,8 +30,8 @@ test_that("switch off: Table 2, remdesivir forming GS-441524 mole for mole", {
 })
 
 test_that("GS-441524: eGFR on CL/fm, age on V/fm, the age floored at 25", {
-  # creatinine 1.0 mg/dL, man, 68.5 years: CKD-EPI 2009 = 141 x (1/0.9)^-1.209 x 0.993^68.5
-  egfr <- 141 * (1 / 0.9)^-1.209 * 0.993^68.5
+  # creatinine 1.0 mg/dL, man, 68.5 years: CKD-EPI 2021 = 142 x (1/0.9)^-1.200 x 0.9938^68.5
+  egfr <- 142 * (1 / 0.9)^-1.200 * 0.9938^68.5
   m <- remdesivirGS441524(70, 170, 68.5, "male", adjustToFFM = FALSE, creatinine = 1)$PK$default
   expect_equal(m$cl1 * 60, 15.9 * (egfr / 80)^1.12, tolerance = 1e-10)
   expect_equal(m$v1, 429)
@@ -64,7 +64,7 @@ test_that("100 mg daily at steady state against the Veklury label, Table 13", {
   # GS-441524 AUCtau = 100 mg x 0.9 x mwRatio / CL/fm at the patient's eGFR
   w <- rdvRun(rows(0, 100, "mg qd"), 12 * day, creatinine = 1)
   m <- w$remdesivirGS441524$wide
-  egfr <- 141 * (1 / 0.9)^-1.209 * 0.993^70
+  egfr <- 142 * (1 / 0.9)^-1.200 * 0.9938^70
   clm <- 15.9 * (egfr / 80)^1.12
   a <- auc(m, 10 * day, 11 * day)
   expect_equal(a, 100 * 0.9 * mwRatio / clm * 1000, tolerance = 2e-3)   # ng.h/mL
@@ -72,13 +72,13 @@ test_that("100 mg daily at steady state against the Veklury label, Table 13", {
   expect_lt(abs(a / 2410 - 1), 0.25)
   s <- m$Time >= 10 * day & m$Time <= 11 * day
   expect_lt(abs(max(m$Plasma[s]) / 143 - 1), 0.25)
-  # the trough runs about 30% above the label's at this patient's eGFR (75)
-  expect_lt(abs(min(m$Plasma[s]) / 61.5 - 1), 0.35)
+  # the trough runs about 16% above the label's at this patient's eGFR (81)
+  expect_lt(abs(min(m$Plasma[s]) / 61.5 - 1), 0.25)
 })
 
 test_that("the source's own simulation: day-5 trough near 0.26 uM at eGFR 80 and 70 years", {
-  # licensed regimen, 60-min infusions; a creatinine giving CKD-EPI 2009 eGFR 80 at 70
-  scr <- uniroot(function(s) 141 * (s / 0.9)^-1.209 * 0.993^70 - 80, c(0.9, 3))$root
+  # licensed regimen, 60-min infusions; a creatinine giving CKD-EPI 2021 eGFR 80 at 70
+  scr <- uniroot(function(s) 142 * (s / 0.9)^-1.200 * 0.9938^70 - 80, c(0.9, 3))$root
   t <- c(0, 60, (1:4) * day, (1:4) * day + 60)
   d <- rows(t, c(200, 0, rep(100, 4), rep(0, 4)), "mg/hr")
   d <- d[order(d$Time), ]

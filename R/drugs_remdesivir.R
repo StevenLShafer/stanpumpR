@@ -50,10 +50,10 @@
 # METABOLITE_FORMATION_BASIS "joint": formation and the metabolite's apparent
 # disposition come from the one source.
 #
-# COVARIATES.  eGFR on GS-441524's clearance (CKD-EPI 2009, the Patient
-# Profile's serum creatinine, or the assumed normal creatinine for the
-# patient's age and sex when it is blank; the paper names CKD-EPI without its
-# year, and Australian laboratories reported the 2009 equation in 2021-2022).
+# COVARIATES.  eGFR on GS-441524's clearance (CKD-EPI 2021, the race-free
+# equation of Inker 2021, which the Methods cite for it, reference 13; from
+# the Patient Profile's serum creatinine, or the assumed normal creatinine for
+# the patient's age and sex when it is blank).
 # Below the studied 34 mL/min/1.73 m2 the power is extrapolated: GS-441524 is
 # cleared by filtration and secretion (label: 49% of the dose in urine), and
 # the label reports its exposure rising in severe renal impairment.  Age on
@@ -78,7 +78,8 @@
 #     with COVID-19, 100 mg over 30 min): GS-441524 AUCtau 2410 ng.h/mL, Cmax
 #     143, Ctrough 61.5 ng/mL; remdesivir Cmax 2700 ng/mL.  At steady state the
 #     metabolite's AUC is 100 x 0.9 x 291.26/602.585 / 15.9 mg.h/L = 2740
-#     ng.h/mL at eGFR 80, 14% above the label's.
+#     ng.h/mL at eGFR 80, 14% above the label's (the label's patients were
+#     younger, its eGFR not given).
 #   All pinned in tests/testthat/test-drugs-remdesivir.R.
 #
 # NOT MODELLED.  GS-704277, the intracellular triphosphate GS-443902 (the
@@ -172,7 +173,7 @@ remdesivirGS441524 <- function(weight, height, age, sex, adjustToFFM = TRUE,
 {
   p <- REMDESIVIR_ROBERTS
   size <- remdesivirSize(weight, height, age, sex, adjustToFFM)
-  egfr <- egfrCKDEPI2009(age, sex, adultEquivalentCreatinine(creatinine, age, sex))
+  egfr <- egfrCKDEPI2021(age, sex, adultEquivalentCreatinine(creatinine, age, sex))
   clm <- p$clm * (egfr / p$egfrRef)^p$egfrPower
   vm <- p$vm * (max(age, p$ageFloor) / p$ageRef)^p$agePower
   default <- list(
@@ -195,7 +196,7 @@ remdesivirGS441524 <- function(weight, height, age, sex, adjustToFFM = TRUE,
     lowerTypical = 0,
     reference = paste0(
       "Roberts JA et al., Clin Pharmacokinet 2025 (GS-441524 formed from ",
-      "remdesivir: one compartment, CL/fm 15.9 L/h x (eGFR/80)^1.12 with CKD-EPI ",
+      "remdesivir: one compartment, CL/fm 15.9 L/h x (eGFR/80)^1.12 with CKD-EPI 2021 ",
       "eGFR from the serum creatinine (an assumed normal value when blank), V/fm ",
       "429 L x (age/68.5)^-1.15, age floored at 25 years). ",
       "https://doi.org/10.1007/s40262-025-01496-2")

@@ -11,7 +11,7 @@ The curves are remdesivir and GS-441524 in plasma, in ng/mL.
 
 ### Covariates
 
-The eGFR is the CKD-EPI estimate from the Patient Profile's serum creatinine, or from an assumed normal creatinine for the patient's age and sex when it is blank. Lower kidney function lowers GS-441524's clearance. Older age lowers its volume, so older patients have higher concentrations.
+The eGFR is the CKD-EPI 2021 estimate (without race, as the source cites) from the Patient Profile's serum creatinine, or from an assumed normal creatinine for the patient's age and sex when it is blank. Lower kidney function lowers GS-441524's clearance. Older age lowers its volume, so older patients have higher concentrations.
 
 Below the studied eGFR of 34 the model extrapolates the same relation. GS-441524 is cleared by the kidneys, and the label reports its exposure rising in severe renal impairment.
 
@@ -23,13 +23,13 @@ Children, whom the label doses from birth, are an extrapolation.
 
 ### Checks
 
-These checks are against the Veklury label (section 12.3, Table 13: 147 adults with COVID-19, 100 mg daily), for a 70-year-old man with a serum creatinine of 1 mg/dL and [the scaling switch](help:models/fat-free-mass) off:
+These checks are against the Veklury label (section 12.3, Table 13: 147 adults with COVID-19, 100 mg daily), for a 70-year-old man with a serum creatinine of 1 mg/dL (eGFR 81) and [the scaling switch](help:models/fat-free-mass) off. Each dose is entered as `100 mg qd`:
 
 | GS-441524 at steady state | This model | Label |
 |---|---|---|
 | AUC over 24 h (ng·h/mL) | about 2700 | 2410 |
 | Peak (ng/mL) | about 150 | 143 |
-| Trough (ng/mL) | about 80 | 61.5 |
+| Trough (ng/mL) | about 72 | 61.5 |
 
 The source's own simulation at an eGFR of 80 and 70 years gives a day-5 trough of 0.26 µmol/L (76 ng/mL), which this model reproduces.
 
@@ -39,10 +39,10 @@ The source's own simulation at an eGFR of 80 and 70 years gives a day-5 trough o
 
 Doses are entered in mg of remdesivir, as labelled:
 
-- **Adults and children of 40 kg or more:** 200 mg intravenously on day 1, then 100 mg once daily, each over 30 to 120 minutes. Enter an infusion as a rate (for example 200 mg/hr at 0 and 0 mg/hr an hour later), or a daily dose as mg qd.
+- **Adults and children of 40 kg or more:** 200 mg intravenously on day 1, then 100 mg once daily, each over 30 to 120 minutes. Enter an infusion as a rate (for example 200 mg/hr at 0 and 0 mg/hr an hour later). A daily dose entered as `mg qd` is given as a bolus: it draws GS-441524 almost as the infusions do, but remdesivir's own brief peak comes too early and too high.
 - **Children under 40 kg:** 5 mg/kg on day 1, then 2.5 mg/kg daily; newborns and infants under 3 kg take half those doses.
 
-The course is 5 days, or 10 days on mechanical ventilation or ECMO.
+The label's courses are 3 days for a patient not in hospital at high risk of progressing; 5 days in hospital, extended up to 10 if the patient does not improve; and 10 days on invasive mechanical ventilation or ECMO.
 
 ### What is not modelled
 
