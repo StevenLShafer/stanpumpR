@@ -171,7 +171,12 @@ antibioticMicTable <- function()
       "MIC: 1 mg/L, the EUCAST doxycycline breakpoint for Streptococcus pneumoniae (Clinical Breakpoint",
       "Tables v16.1, 2026: S <= 1, R > 1 mg/L, the same for Staphylococcus spp., Haemophilus influenzae",
       "and Moraxella catarrhalis), the respiratory and skin pathogens oral doxycycline is given for",
-      "(Steven L. Shafer's choice of organism is open, R/drugs_doxycycline.R).")
+      "(Steven L. Shafer's choice of organism is open, R/drugs_doxycycline.R)."),
+    azithromycin  = paste(
+      "MIC: 0.25 mg/L, the EUCAST azithromycin breakpoint for Streptococcus pneumoniae (Clinical",
+      "Breakpoint Tables v16.1, 2026: S <= 0.25, R > 0.25 mg/L, for 0.5 g x 1 oral or iv), the",
+      "respiratory pathogen azithromycin is given for (Steven L. Shafer's choice of organism is open,",
+      "R/drugs_azithromycin.R).")
   )
   bindingSource <- c(
     cefazolin     = "Free fraction: not needed, the model plots unbound cefazolin (Komatsu T et al., Antimicrob Agents Chemother 2024;68:e00267-24).",
@@ -258,14 +263,18 @@ antibioticMicTable <- function()
       "varying degree'). At 0.10 the line sits at 10 mg/L of total doxycycline, above the whole curve",
       "at the usual doses; the binding of the tetracyclines rises with the concentration (Portugal FR",
       "et al., J Vet Pharmacol Ther 2023;46:112-118), so the line is uncertain (a [decision] for",
-      "Shafer, R/drugs_doxycycline.R).")
+      "Shafer, R/drugs_doxycycline.R)."),
+    azithromycin  = paste(
+      "Free fraction: saturable, falling from 51% bound at 0.02 mcg/mL to 7% at 2 mcg/mL (Zithromax",
+      "label, Pfizer, NDA 050711, revised 7/2026, sec. 12.3); one site through those two points (Kd",
+      "0.134 mg/L, capacity 0.150 mg/L, Claude's fit) gives free 0.25 mg/L at 0.35 mg/L total.")
   )
 
   x <- data.frame(
     Drug = c("cefazolin", "cefalexin", "ceftriaxone", "clindamycin",
              "gentamicin", "metronidazole", "tobramycin", "amikacin", "linezolid", "meropenem",
              "piperacillin", "vancomycin", "colistin", "cefepime", "ceftolozane", "teicoplanin", "ceftazidime", "imipenem",
-             "cefuroxime", "levofloxacin", "moxifloxacin", "amoxicillin", "doxycycline"),
+             "cefuroxime", "levofloxacin", "moxifloxacin", "amoxicillin", "doxycycline", "azithromycin"),
     Organism = c(
       "Staphylococcus aureus, methicillin-susceptible (MSSA)",
       "Staphylococcus aureus, methicillin-susceptible (MSSA)",
@@ -289,19 +298,20 @@ antibioticMicTable <- function()
       "Streptococcus pneumoniae",
       "Streptococcus pneumoniae",
       "Streptococcus pneumoniae",
+      "Streptococcus pneumoniae",
       "Streptococcus pneumoniae"
     ),
-    MIC = c(2, 4, 1, 0.5, 2, 4, 2, 4, 2, 2, 8, 1, 2, 8, 4, 2, 8, 2, 4, 2, 0.5, 1, 1),
+    MIC = c(2, 4, 1, 0.5, 2, 4, 2, 4, 2, 2, 8, 1, 2, 8, 4, 2, 8, 2, 4, 2, 0.5, 1, 1, 0.25),
     Plotted = c("unbound", "total", "total", "total", "total", "total", "total", "total", "total", "total", "total", "total",
-                "total", "total", "total", "total", "total", "total", "total", "total", "total", "total", "total"),
-    FreeFraction = c(1, 0.85, 0.065, 0.096, 1, 0.96, 1, 0.82, 0.69, 0.98, 0.70, 0.70, 0.49, 0.80, 0.80, 0.10, 0.90, 0.80, 0.50, 0.69, 0.60, 0.80, 0.10),
-    Saturable = c(FALSE, FALSE, TRUE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE),
+                "total", "total", "total", "total", "total", "total", "total", "total", "total", "total", "total", "total"),
+    FreeFraction = c(1, 0.85, 0.065, 0.096, 1, 0.96, 1, 0.82, 0.69, 0.98, 0.70, 0.70, 0.49, 0.80, 0.80, 0.10, 0.90, 0.80, 0.50, 0.69, 0.60, 0.80, 0.10, 0.72),
+    Saturable = c(FALSE, FALSE, TRUE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, TRUE),
     # The one-site binding fits named in the binding sources, total = free +
     # capacity x free / (Kd + free); FreeFraction is that map's free / total
     # at the MIC, which is what puts the threshold on the curve.
-    BindingKd       = c(NA, NA, 23.7, 0.85, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA),
-    BindingCapacity = c(NA, NA, 354, 12.7, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA),
-    Threshold = c(2, 4.7, 15, 5.2, 2, 4.2, 2, 4.9, 2.9, 2, 11.4, 1.4, 4.1, 10, 5, 20, 8.9, 2.5, 8, 2.9, 0.83, 1.25, 10),
+    BindingKd       = c(NA, NA, 23.7, 0.85, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, 0.134),
+    BindingCapacity = c(NA, NA, 354, 12.7, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, 0.150),
+    Threshold = c(2, 4.7, 15, 5.2, 2, 4.2, 2, 4.9, 2.9, 2, 11.4, 1.4, 4.1, 10, 5, 20, 8.9, 2.5, 8, 2.9, 0.83, 1.25, 10, 0.35),
     MicSource = unname(micSource),
     BindingSource = unname(bindingSource),
     stringsAsFactors = FALSE
