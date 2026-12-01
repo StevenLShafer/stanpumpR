@@ -41,3 +41,10 @@ test_that("library row, threshold 4.8 mg/L total, no band, pregnancy unknown", {
   reg <- pregnancyRegistry()
   expect_equal(reg$group[reg$drug == "polymyxinB"], "unknown")
 })
+
+test_that("the help page does not call the anchored reference man unchanged (Devin's QA of #1134)", {
+  h <- as.character(helpDrugPageHTML("polymyxinB"))
+  expect_false(grepl("reference man is unchanged", h, fixed = TRUE))
+  expect_true(grepl("typical patient of its source", h, fixed = TRUE))
+  expect_true(grepl("reference man is unchanged", as.character(helpDrugPageHTML("moxifloxacin")), fixed = TRUE))
+})
