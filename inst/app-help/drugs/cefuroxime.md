@@ -19,7 +19,3 @@ Doses are in mg of cefuroxime, as cefuroxime sodium for injection is labelled. G
 ### Threshold, no band
 
 The threshold line is free cefuroxime at 4 mg/L, the EUCAST epidemiological cut-off of *Staphylococcus aureus*. Cefuroxime is about half bound to plasma protein, so the line is drawn at 8 mg/L of total drug. Cefuroxime kills in proportion to the time the free concentration stays above the MIC (Alqahtani's target is 65% of the dosing interval), so the line matters more than any peak. No band is drawn: no source for cefuroxime's bactericidal concentrations has been read ([Antibiotics](help:models/antibiotics)).
-
-### Pregnancy
-
-Philipson and Stiernstedt gave 750 mg intravenously to the same seven women in late pregnancy and again outside it. Clearance was 15.5 L/h at term against 11.9 L/h outside pregnancy, 1.30 times higher. Cefuroxime is cleared by the kidney. With **Pregnant** ticked and the serum creatinine left blank, the adult models raise the renal function by half. That makes Alqahtani's clearance 1.26 times higher and Mouton's 1.5 times higher.
