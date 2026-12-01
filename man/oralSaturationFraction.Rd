@@ -45,7 +45,10 @@ power of the dose on apparent clearance, CL/F x (D / Dref)^-exponent, is
 carried by a linear engine: the steady-state exposure D / CL(D) is the
 same as that of the scaled dose on the reference clearance.  Paroxetine
 (Kim 2015).  The fraction may exceed 1 above Dref; it is an exposure
-scale on apparent parameters, not a physical bioavailability.
+scale on apparent parameters, not a physical bioavailability.  An
+optional \code{doseRange = c(min, max)} holds the dose the power sees within
+the doses the source studied (nirmatrelvir, Chan 2023: 75 to 750 mg),
+so a negative exponent does not grow without bound at a small dose.
 \item \code{form = "reduction"}, \code{list(form, I50, D0, D50, exponent)}: the fraction
 is 1 at and below the anchor dose D0 and falls as a power of the dose
 above it, 1 - I50 x ((D - D0) / (D50 - D0))^exponent, so that it is
