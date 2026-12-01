@@ -703,7 +703,9 @@ simulationPlot <- function(
         for (k in rev(which(r$Bolus))) r$Rate[k] <- if (k < nrow(r)) r$Rate[k + 1] else 0
         # Hold the last rate out to the end of the plot.
         r <- rbind(r, r[nrow(r), ])
-        r$Time[nrow(r)] <- maximum
+        # ... or to the hypoxia stop, where the simulation ended (CodeRabbit
+        # on PR 1126)
+        r$Time[nrow(r)] <- if (!is.null(stopTime) && is.finite(stopTime)) min(maximum, stopTime) else maximum
         top <- max(top, r$Rate)
 
         plotResults <- rbind(plotResults, data.frame(
@@ -1129,13 +1131,6 @@ simulationPlot <- function(
     }
   }
 
-  # Where the simulation stopped for unsustainable hypoxia (hypoxiaStop() in
-  # app_server()): a red dashed line in every panel, the curves ending at it
-  if (!is.null(stopTime) && is.finite(stopTime) && stopTime >= minimum && stopTime < maximum)
-    plotObject <- plotObject +
-      ggplot2::geom_vline(xintercept = stopTime, color = TOXIC_LABEL_COLOUR,
-                          linetype = "dashed", linewidth = 0.8)
-
   # Step A2: add scales to plotObject
 
   plotObject <- plotObject +
@@ -1390,6 +1385,15 @@ simulationPlot <- function(
   # if (plotEvents) scales_y$Events <- scale_y_continuous(labels = NULL)
   # facetToxicLabels(): a toxic metabolite's strip is drawn in red
   # (R/toxicMetabolites.R).
+  # Where the simulation stopped for unsustainable hypoxia (hypoxiaStop() in
+  # app_server()): a red dashed line in every panel, the curves ending at it.
+  # Added after the Events panel's white background, which would cover it
+  # (CodeRabbit on PR 1126)
+  if (!is.null(stopTime) && is.finite(stopTime) && stopTime >= minimum && stopTime < maximum)
+    plotObject <- plotObject +
+      ggplot2::geom_vline(xintercept = stopTime, color = TOXIC_LABEL_COLOUR,
+                          linetype = "dashed", linewidth = 0.8)
+
   plotObject <- plotObject +
     facetToxicLabels(ggplot2::facet_grid(
       Wrap ~ .,

@@ -56,6 +56,7 @@ test_that("the stop is the first time the saturation reaches 50%", {
 })
 
 test_that("everything stops at that time: the gases and the intravenous drugs", {
+  local_mocked_bindings(helpSearchIndexBuild = function(...) invisible(FALSE))
   shiny::testServer(app_server, {
     hypoxiaStart(session, hypoxiaTable("2"))
     expect_null(hypoxiaStop())
@@ -99,6 +100,7 @@ test_that("everything stops at that time: the gases and the intravenous drugs", 
 })
 
 test_that("a run stopped at the start says so in the plot area, in the plot's time", {
+  local_mocked_bindings(helpSearchIndexBuild = function(...) invisible(FALSE))
   shiny::testServer(app_server, {
     dt <- data.frame(Drug = c("propofol", "air", "ventilation"), Time = "0",
                      Dose = c("200", "4.5", "4.5"), Units = c("mg", "L/min", "L/min"),
