@@ -19,9 +19,11 @@ bgEvent <- function(time, ...)
 test_that("the blood gases are three derived series, added only when asked for", {
   sim <- bgSim()
   plain <- gasDrugEntries(sim, bgRows(), maximum = 60, age = 40)
-  expect_false(any(isBloodGasSeries(names(plain))))
+  # (the arterial oxygen tension's panel comes with the oxygen panel)
+  pa <- GAS_BLOOD_GAS_SERIES[["arterialOxygen"]]
+  expect_equal(names(plain)[isBloodGasSeries(names(plain))], pa)
   e <- gasDrugEntries(sim, bgRows(), maximum = 60, age = 40, bloodGases = TRUE)
-  expect_equal(names(e), c(names(plain), unname(GAS_BLOOD_GAS_SERIES)))
+  expect_equal(names(e), c(names(plain), setdiff(unname(GAS_BLOOD_GAS_SERIES), pa)))
   # The other entries are as they were
   expect_equal(e[names(plain)], plain)
   expect_true(all(isGasSeries(GAS_BLOOD_GAS_SERIES)))
@@ -80,8 +82,8 @@ test_that("alpha-stat is the display, and pH-stat shows the blood at the patient
   expect_equal(second(stat, "carbonDioxide"), co2$PaCO2inVivo)
   expect_equal(second(alpha, "pH"), co2$pH)
   expect_equal(second(stat, "pH"), co2$pHinVivo)
-  expect_equal(second(alpha, "oxygen"), 100 * ao$PaO2at37 / GAS_ALVEOLAR_TORR)
-  expect_equal(second(stat, "oxygen"), 100 * ao$PaO2 / GAS_ALVEOLAR_TORR)
+  expect_equal(second(alpha, "PaO2"), ao$PaO2at37)
+  expect_equal(second(stat, "PaO2"), ao$PaO2)
   # Cold blood reads a lower tension and a higher pH in vivo
   expect_true(all(second(stat, "carbonDioxide") < second(alpha, "carbonDioxide")))
   expect_true(all(second(stat, "pH") > second(alpha, "pH")))
@@ -253,15 +255,18 @@ test_that("the oxygen panel draws the end-tidal line whatever the line types", {
   o2 <- r[r$Drug == "oxygen", ]
   expect_equal(sort(unique(as.character(o2$Site))), sort(unname(OXYGEN_SITES)))
   endTidal <- o2$Y[o2$Site == OXYGEN_SITES[["endTidal"]]]
-  arterial <- o2$Y[o2$Site == OXYGEN_SITES[["arterial"]]]
+  arterial <- r$Y[r$Drug == GAS_BLOOD_GAS_SERIES[["arterialOxygen"]]]
   # all but the carbon dioxide and the agent is oxygen once the nitrogen is gone
   expect_gt(utils::tail(endTidal, 1), 90)
   expect_lt(utils::tail(endTidal, 1), 95)
-  expect_lt(utils::tail(arterial, 1), 70)
+  # the arterial tension on its own panel, in mmHg, directly under oxygen's
+  expect_lt(utils::tail(arterial, 1), 0.70 * GAS_ALVEOLAR_TORR)
+  wraps <- levels(r$Wrap)
+  expect_equal(match("Arterial oxygen\n(mmHg)", wraps), match("oxygen\n(%)", wraps) + 1)
   # the inspired oxygen, as the monitor's FiO2: the fresh gas less the 2% of
   # sevoflurane, above end-tidal throughout
   inspired <- o2$Y[o2$Site == OXYGEN_SITES[["inspired"]]]
-  expect_equal(unname(OXYGEN_SITES), c("FiO2", "EtO2", "PaO2", "SpO2"))
+  expect_equal(unname(OXYGEN_SITES), c("FiO2", "EtO2", "SpO2"))
   expect_gt(utils::tail(inspired, 1), 97)
   expect_lte(utils::tail(inspired, 1), 98.01)
   expect_gt(utils::tail(inspired, 1), utils::tail(endTidal, 1))
@@ -315,4 +320,42 @@ test_that("the ventilation panel draws the ventilation set and the ventilation d
                sort(unname(VENTILATION_SITES)))
   # none without the gas rows, and none in GasMan's mode
   expect_null(gasBloodGasEntries(sim, seq(0, 60, 1))$minuteVentilation)
+})
+
+# The round-3 audits (Devin D-02 and D-08, ChatGPT G-01 and G-03, Gemini
+# A-01), decided by Steven L. Shafer on 2026-12-01: FiO2 and EtO2 as
+# fractions of the dry gas, the end-tidal values diluted by the alveolar dead
+# space, PaO2 on its own panel.
+test_that("the oxygen panel reads fractions of the dry gas at any altitude", {
+  rows <- function(air, oxygen) data.frame(Drug = c("air", "oxygen", "ventilation"), Time = 0,
+                                           Dose = c(air, oxygen, 20), Units = "L/min")
+  lines <- function(altitude, air, oxygen) {
+    # a fresh gas flow high enough that nothing is rebreathed
+    d <- rows(air, oxygen)
+    sim <- simulateGases(d, weight = 70, height = 170, age = 35, sex = "male", maximum = 30,
+                         altitude = altitude)
+    gasDrugEntries(sim, d, maximum = 30, age = 35)$oxygen$oxygenLines
+  }
+  # air is 20.9% oxygen wherever it is breathed (it read 14.8 at 3,000 m)
+  for (altitude in c(0, 3000, 7000))
+    expect_equal(utils::tail(lines(altitude, 40, 0)$FiO2, 1), 100 * AIR_FRACTION_O2, tolerance = 1e-3)
+  expect_equal(utils::tail(lines(5000, 0, 40)$FiO2, 1), 100, tolerance = 1e-3)
+  # end-tidal: 90% alveolar with 10% of the inspired gas
+  d <- rows(40, 0)
+  sim <- simulateGases(d, weight = 70, height = 170, age = 35, sex = "male", maximum = 30)
+  ol <- gasDrugEntries(sim, d, maximum = 30, age = 35)$oxygen$oxygenLines
+  n <- nrow(ol)
+  expect_equal(ol$EtO2[n], 0.9 * sim$state$oxygen[n, 2] + 0.1 * sim$state$oxygen[n, 1])
+  expect_gt(ol$FiO2[n], ol$EtO2[n])
+})
+
+test_that("the hovers name the lines, and apnoea has no end-tidal carbon dioxide", {
+  d <- data.frame(Drug = c("oxygen", "ventilation", "ventilation"), Time = c(0, 0, 10),
+                  Dose = c(6, 6, 0), Units = "L/min")
+  sim <- simulateGases(d, weight = 70, height = 170, age = 35, sex = "male", maximum = 20)
+  e <- gasDrugEntries(sim, d, maximum = 20, age = 35, bloodGases = "carbonDioxide")
+  s <- GAS_BLOOD_GAS_SERIES
+  expect_match(bloodGasHover(s[["carbonDioxide"]], e, 5), "^end-tidal carbon dioxide \\d+ mmHg, arterial")
+  expect_match(bloodGasHover(s[["carbonDioxide"]], e, 15), "^no end-tidal carbon dioxide")
+  expect_match(bloodGasHover(s[["arterialOxygen"]], e, 5), "^arterial oxygen \\d+ mmHg, saturation \\d+%$")
 })

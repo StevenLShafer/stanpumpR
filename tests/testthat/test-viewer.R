@@ -452,12 +452,15 @@ test_that("a gas run holds the plot's partial pressures, and its capacities are 
   r <- viewerGasRun(E$sevoflurane, 0, 60, category = "Inhaled anesthetics")
   expect_equal(r$kind, "gas")
   expect_equal(range(r$t), c(0, 3600))
-  # The plot's own: end-tidal is the plotted "Plasma", the VRG its "Effect Site".
+  # The plot's own: the VRG is its "Effect Site"; the lungs are the engine's
+  # alveolar tension, of which the plotted end-tidal line is 90% with 10% of
+  # the inspired gas (gasEndTidalShown(), 2026-12-01).
   res <- E$sevoflurane$results
   tt <- c(5, 15, 30, 59.5)
   plotted <- function(site) stats::approx(res$Time[res$Site == site], res$Y[res$Site == site], tt)$y
   atRun <- function(v) stats::approx(r$t / 60, v, tt)$y
-  expect_equal(atRun(r$p$lungs), plotted("Plasma"), tolerance = 1e-9)
+  d <- GAS_CO2_ALVEOLAR_DEAD_SPACE
+  expect_equal((1 - d) * atRun(r$p$lungs) + d * atRun(r$p$circuit), plotted("Plasma"), tolerance = 1e-6)
   expect_equal(atRun(r$p$vrg), plotted("Effect Site"), tolerance = 1e-9)
   # The ideal circuit: no volume, and what is inspired is the fresh gas but
   # for the little rebreathed while the fresh gas flow (6 L/min) is short of
