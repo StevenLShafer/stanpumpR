@@ -52,6 +52,17 @@ decide: what the engine shows once the alveolar oxygen has reached zero.
 | ChatGPT A-02 | cooling a closed circle keeps the nitrogen tension, so its molecules rise 1.64% | nitrogen 78.07 on both rows of the step |
 | ChatGPT D-01, Gemini E-01 | at a cooling step the alveolar gas's share of the carbon dioxide store is not conserved (about 17 mL); in long apnoea at 7000 m the alveolar carbon dioxide alone passes the pressure available | not re-run |
 
+Declined, with the reason recorded (Steven L. Shafer, 2026-12-01: "the
+anesthesia machine is not on an airplane. One can change the altitude for
+teaching purposes, but it doesn't change in real life"). A change of altitude
+within a run exists only because a physiology event records the altitude; the
+shortfall after a descent lasts about five minutes and corrects itself, and
+the engine keeps its rule that gas the fresh gas flow cannot supply does not
+exist. The step in temperature is left the same way while the temperature
+control is hidden (about 1.6% in nitrogen), to be looked at again if it
+returns. `inst/app-help/models/physiology.md` (*Physiology events*) says so. A
+later audit should not raise either again.
+
 ## 4. What the oxygen panel and the Visualizer show
 
 | Auditor | Finding | Status |

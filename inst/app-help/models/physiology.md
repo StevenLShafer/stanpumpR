@@ -1023,7 +1023,14 @@ what it recorded. Once the event table holds any Physiology event:
   going up, gas leaves at the composition it has, so every partial pressure
   falls with the pressure; going down, the lungs draw in fresh gas, as
   much as the fresh gas flow supplies of what they inspire (with no fresh
-  gas flowing, nothing is drawn, and the vaporiser adds nothing).
+  gas flowing, nothing is drawn, and the vaporiser adds nothing). A change
+  of altitude within a run is a teaching device: an anesthesia machine is
+  not on an airplane, and the altitude does not change during a real case.
+  For a few minutes after a descent at a low fresh gas flow the lungs are
+  still refilling, so the alveolar gases add up to less than the pressure
+  there is (at 2 L/min from 3,000 m to sea level, 606 mmHg of 713 at the
+  step, and full by about five minutes); the same holds, by under 2 per
+  cent, for the lungs' gas at a step in temperature.
   Dissolved agent does not move at the step. MAC steps with the temperature;
 * the time until threshold, at each moment, assumes the physiology in force
   at that moment continues.
