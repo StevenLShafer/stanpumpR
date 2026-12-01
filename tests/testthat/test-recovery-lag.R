@@ -78,7 +78,7 @@ test_that("only the expected oral drugs carry an absorption lag", {
                     "doxycycline",    # Hopkins 2017: 0.115 h, the conventional capsule (2026-12-01)
                     "baclofen",       # Vourc'h 2019: 0.37 h, crushed tablets by feeding tube (2026-12-01)
                     "gabapentin", "pregabalin", "acetaminophen", "ibuprofen",
-                    "zolpidem", "clonazepam", "methylphenidate", "dexmethylphenidate",
+                    "zolpidem", "clonazepam", "methylphenidate", "dexmethylphenidate", "desvenlafaxineER",
                     "lisdexamfetamine", "morphine", "sertraline",
                     # both lagged oral depots (2026-10-10); meloxicam's
                     # lag is on its second depot only

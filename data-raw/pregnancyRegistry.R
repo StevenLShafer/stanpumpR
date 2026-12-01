@@ -4630,7 +4630,18 @@ registry <- rbind(
       source = "XOFLUZA (baloxavir marboxil) prescribing information, NDA 210854, revised 5/2025, 8.1; Chen Y et al. Drug Des Devel Ther 2026;20:631636 PMID 43105250",
       source_url = "https://doi.org/10.2147/DDDT.S631636",
       to_obtain = "",
-      notes = "Baloxavir is cleared by glucuronidation (UGT1A3) and CYP3A4, with 3.3% of a dose excreted unchanged in urine (label 12.3), so the rise in filtration does not apply. No author of these papers is Gideon Koren (PubMed author lists checked).")
+      notes = "Baloxavir is cleared by glucuronidation (UGT1A3) and CYP3A4, with 3.3% of a dose excreted unchanged in urine (label 12.3), so the rise in filtration does not apply. No author of these papers is Gideon Koren (PubMed author lists checked)."),
+  row("desvenlafaxineER", "Antidepressants", "applied",
+      finding = "No pharmacokinetics of desvenlafaxine dosed as the drug in pregnancy were found (PubMed 2026-12-01: 'desvenlafaxine pregnancy concentrations', 7 records: venlafaxine studies, reviews, placental transfer and breast milk). In women taking venlafaxine, its metabolite O-desmethylvenlafaxine (the same molecule) was unchanged across pregnancy against postpartum (ter Horst 2014, PMID 24989434, abstract read, 7 women), with formation also changing. Desvenlafaxine is cleared 37% renally in the model (45% unchanged in urine, label 12.3).",
+      applied = "Creatinine clearance x 1.5 when the serum creatinine is left blank (the physiological rise in filtration, on the renal term only); volume unchanged.",
+      cl_factor = NA, v_factor = NA, f_factor = NA, gfr_factor = 1.5,
+      trimester = "third", comparator = "none (physiological assumption)",
+      design = "assumption", n = NA, confidence = "low",
+      evidence_read = "abstract",
+      source = "ter Horst PGJ et al. J Clin Pharm Ther 2014;39:541-544 (PMID 24989434); PRISTIQ prescribing information, NDA 021992, revised 6/2025, sections 8.1 and 12.3",
+      source_url = "https://doi.org/10.1111/jcpt.12188",
+      to_obtain = "",
+      notes = "R/drugs_desvenlafaxineER.R. ter Horst 2014 does not have Gideon Koren as an author (author list checked).")
 )
 
 # The candidate models renamed when their drug's model became the program's

@@ -483,3 +483,5 @@ oseltamivirCarboxylate,ng,,,,,#9BB86A,0,0,0,0,0,IV,
 baloxavir,ng,,,mg PO,"mg PO,mg/kg PO",#8C6BB1,0,0,0,0,0,IV,Other
 baloxavirKoshimichi,ng,,,mg PO,"mg PO,mg/kg PO",#8C6BB1,0,0,0,0,0,IV,
 baloxavirRetout,ng,,,mg PO,"mg PO,mg/kg PO",#8C6BB1,0,0,0,0,0,IV,
+desvenlafaxineER,ng,,,mg PO qd,"mg PO,mg PO qd",#5C7A99,85,380,230,0,0,IV,Antidepressants
+Augmentin,mcg,,,mg PO bid,"mg PO,mg PO bid,mg PO tid,mg/kg PO,mg/kg PO bid,mg/kg PO tid",#9C5B2E,0,0,0,0,0,IV,Antibiotics

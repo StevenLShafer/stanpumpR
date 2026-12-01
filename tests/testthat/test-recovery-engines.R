@@ -524,7 +524,7 @@ test_that("exactly the plasma-only drugs have no effect site", {
     "antithrombinIlias",
     "antithrombinMoffett",
     "thrombomodulinAlfa",
-    "emicizumab", "adalimumab", "dexmethylphenidate",
+    "emicizumab", "adalimumab", "dexmethylphenidate", "desvenlafaxineER",
     "tenecteplase",
     # noresketamine (Perez-Ruixo 2021, 2026-11-30): esketamine's metabolite,
     # plasma only; no effect of it was measured
