@@ -776,3 +776,23 @@ test_that("flows below 1 L/min keep two significant figures", {
   expect_equal(out$Dose, c("0.064", "0.04", "0.064"))
   expect_identical(roundGasFlows(out), out)
 })
+
+# Devin's and CodeRabbit's reviews of PR 1142
+test_that("the starting rules read the setting the engine reads", {
+  mk <- function(drug, time, dose, units = "L/min")
+    data.frame(Drug = drug, Time = time, Dose = dose, Units = units, stringsAsFactors = FALSE)
+  # two ventilation rows at the start: the last is the one in force
+  tied <- ensureGasVentilation(mk(c("ventilation", "ventilation"), c("0", "0"), c("4.5", "1")), 70)
+  expect_equal(tied$Dose, c("4.5", "3.5"))
+  # a row the simulation drops (no units) is not the earliest
+  dropped <- ensureGasVentilation(mk(c("ventilation", "ventilation"), c("0", "10"), c("4.5", "1"),
+                                     c("", "L/min")), 70)
+  expect_equal(dropped$Dose[2], "3.5")
+  # the vapour displaces oxygen: 0.3 L/min is enough at 75 kg, but not behind
+  # 10% desflurane
+  plain <- applyGasTableRules(mk(c("oxygen", "ventilation"), "0", c("0.3", "4.5")), 75)
+  expect_false("air" %in% plain$Drug)
+  vapour <- applyGasTableRules(mk(c("desflurane", "oxygen", "ventilation"), "0", c("10", "0.3", "4.5"),
+                                  c("%", "L/min", "L/min")), 75)
+  expect_true("air" %in% vapour$Drug)
+})

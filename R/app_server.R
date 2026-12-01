@@ -1001,8 +1001,11 @@ app_server <- function(input, output, session) {
   # altitude is raised.  Not while the grid holds unapplied edits, which a
   # write to doseTable() would discard; the rules then run when they are
   # applied.
+  # The same when the weight changes, which the minimum ventilation and the
+  # oxygen consumed follow (Devin and CodeRabbit on PR 1142).
   observeEvent(list(input$physiology_altitude,
-                    tryCatch(physiologyEvents(), error = function(e) NULL)), {
+                    tryCatch(physiologyEvents(), error = function(e) NULL),
+                    tryCatch(weight(), error = function(e) NULL)), {
     dt <- doseTable()
     if (is.null(dt) || !identicalTable(doseTableDraft(), dt)) return()
     fixed <- applyGasTableRules(dt, gasVentilationWeight(), gasRuleAltitude())

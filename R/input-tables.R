@@ -81,7 +81,12 @@ ensureGasVentilation <- function(DT, weight = 70) {
   # that setting, but not slower").  Only the earliest row: a later one may
   # go lower, and the simulation stops if the patient cannot sustain it.
   floor <- minimumGasVentilation(weight)
-  first <- gasEarliestRow(as.character(DT$Time), vent)
+  # ... the earliest the simulation will keep (a row with no time or units is
+  # dropped by cleanDoseTable(); CodeRabbit on PR 1142), and of two at one
+  # time the last, which is the one the engine reads (Devin and CodeRabbit)
+  filled <- function(x) !is.na(x) & as.character(x) != ""
+  kept <- vent[filled(DT$Time[vent]) & filled(DT$Units[vent])]
+  first <- gasEarliestRow(as.character(DT$Time), if (length(kept) > 0) kept else vent)
   slow <- if (length(first) == 1 && !first %in% bad &&
               dose[match(first, vent)] < floor) first else integer(0)
   if (length(vent) > 0 && length(bad) == 0 && length(slow) == 0) return(DT)
@@ -107,13 +112,14 @@ ensureGasVentilation <- function(DT, weight = 70) {
   DT
 }
 
-# The earliest of `rows` by its Time, the first entered of a tie; in table
-# order where the times cannot be compared (a clock time beside an offset).
+# The earliest of `rows` by its Time, the last entered of a tie (the setting
+# the engine reads); in table order where the times cannot be compared (a
+# clock time beside an offset).
 gasEarliestRow <- function(time, rows) {
   if (length(rows) == 0) return(integer(0))
   when <- gasTimeValue(time[rows])
   if (!anyNA(when$value) && length(unique(when$clock)) == 1)
-    rows <- rows[order(when$value, seq_along(rows))]
+    rows <- rows[order(when$value, -seq_along(rows))]
   rows[1]
 }
 
@@ -255,11 +261,10 @@ ensureGasAir <- function(DT, weight = 70, altitude = 0) {
     filled(as.character(DT$Units))
   vent <- which(drug == "ventilation" & complete & dose > 0)
   if (length(vent) == 0) return(DT)
-  # The EARLIEST ventilation, whatever the order of the rows (the first of
-  # two at one time); in table order where the times cannot be compared
-  when <- gasTimeValue(as.character(DT$Time[vent]))
-  if (!anyNA(when$value) && length(unique(when$clock)) == 1)
-    vent <- vent[order(when$value, seq_along(vent))]
+  # The EARLIEST ventilation, whatever the order of the rows (the last of
+  # two at one time, which the engine reads); in table order where the times
+  # cannot be compared
+  vent <- gasEarliestRow(as.character(DT$Time), vent)
   start <- as.character(DT$Time[vent[1]])
   # Each fresh gas's setting in force when the ventilation starts: its last
   # row at or before that time, as the engine reads the table, so oxygen
@@ -277,7 +282,14 @@ ensureGasAir <- function(DT, weight = 70, altitude = 0) {
   # (Gemini's round-3 audit, G-01).  Normal metabolism: the rules do not read
   # the Physiology panel.
   flow <- ifelse(is.na(inForce), 0, inForce)
-  supplied <- flow[["oxygen"]] + AIR_FRACTION_O2 * flow[["air"]]
+  # less the share the vapours in force then displace, as the engine counts
+  # the carrier (gasSettingsAt(); Devin and CodeRabbit on PR 1142: 0.3 L/min
+  # of oxygen behind 10% desflurane is 0.27)
+  percent <- as.character(DT$Units) == "%"
+  vapour <- vapply(unique(drug[percent & complete]), function(g)
+    gasSettingAtStart(as.character(DT$Time), dose, drug == g & percent & complete, start), numeric(1))
+  carrier <- max(0, 1 - sum(vapour, na.rm = TRUE) / 100)
+  supplied <- carrier * (flow[["oxygen"]] + AIR_FRACTION_O2 * flow[["air"]])
   consumed <- gasOxygenAtFlowmeter(weight)
   # At altitude the fresh gas is air and oxygen in the proportion whose
   # inspired oxygen is sea-level air's (Steven L. Shafer, 2026-12-01: "Yes to
