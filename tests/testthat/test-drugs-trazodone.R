@@ -78,6 +78,12 @@ test_that("100 mg three times daily for a week: the header's area and peak", {
   last <- ref$t >= 6 * 24 * 60
   expect_equal(auc(ref$t[last], ref$cp[last]), 30425, tolerance = 0.003)
   expect_equal(max(ref$cp[last]), 2095, tolerance = 0.003)
+  # and the package, expanding one "mg PO tid" row into its lagged repeats,
+  # draws the same week (Devin on PR #1110)
+  PK <- getDrugPK("trazodone", 70, 170, 35, "male", adjustToFFM = FALSE)
+  w <- simCpCe(data.frame(Drug = "trazodone", Time = 0, Dose = 100, Units = "mg PO tid"),
+               noEvents, PK, 7 * 24 * 60, FALSE)$wide
+  expect_lt(max(abs(w$Plasma - approx(ref$t, ref$cp, w$Time, rule = 2)$y)) / max(ref$cp), 2e-3)
 })
 
 test_that("half-lives", {

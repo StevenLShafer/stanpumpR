@@ -14,6 +14,7 @@ It is the only population model of trazodone in adults whose parameters are publ
 
 ### What to keep in mind
 
+- **A curve assumes every dose was taken.** The source's volunteers took each dose fasting and under supervision; a patient taking trazodone at home may miss doses and reach less than the curve shows ([cautions](help:cautions)).
 - **Healthy volunteers, single doses.** At 100 mg three times daily for a week the model's daily area, 30,400 ng·h/mL, is 5% below that of an unpublished study in healthy adults, and its peak, 2090 ng/mL, is a third below; trazodone may accumulate more than a single-dose model predicts.
 - **The terminal half-life is 10 hours**, with a fast phase of 0.6 hours.
 - **Food** delays the peak to about 2 hours and may increase the amount absorbed (label); the volunteers were fasting.
