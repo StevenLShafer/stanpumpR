@@ -66,6 +66,9 @@ test_that("switch on: the size covariates at pkWeight, the others by fat-free ma
   expect_equal(pk$v1, 421 * size$volume, tolerance = 1e-10)
   expect_equal(pk$v2, 2800 * size$volume, tolerance = 1e-10)
   expect_equal(pk$cl2 * 60, 120 * size$clearance, tolerance = 1e-10)
+  # the parent pinned, so a change in the fat-free-mass factors shows here
+  expect_equal_rounded(c(cl1 = 553.2414, v1 = 454.3531, v2 = 3021.826, cl2 = 127.0617),
+                       c(cl1 = pk$cl1 * 60, v1 = pk$v1, v2 = pk$v2, cl2 = pk$cl2 * 60))
   # the carboxylate: weight terms and CLCR read at pkWeight, the age term as is
   m <- oseltamivirCarboxylate(110, 175, 50, "female", creatinine = 1.1)$PK$default
   w <- size$pkWeight
