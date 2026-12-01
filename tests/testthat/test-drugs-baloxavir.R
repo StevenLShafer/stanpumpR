@@ -50,13 +50,19 @@ test_that("Retout 2026, Table 1: switch off gives the published model", {
   expect_equal(infant$ka_PO * 60, 1.39 * (1 / 37)^0.242)
 })
 
-test_that("switch on: the weight terms are read at the fat-free-mass weight", {
-  size <- pkSizeFactors(110, 175, 40, "female", TRUE, legacyVolume = 1, legacyClearance = 1)
+test_that("switch on: every volume and clearance read at the fat-free-mass weight", {
+  w <- pkSizeFactors(110, 175, 40, "female", TRUE, legacyVolume = 1, legacyClearance = 1)$pkWeight
   k <- baloxavirKoshimichi(110, 175, 40, "female")$PK$default
-  expect_equal(k$cl1 * 60, 10.8 * (size$pkWeight / 67.7)^0.362, tolerance = 1e-10)
-  expect_equal(k$v3, 139 * (size$pkWeight / 67.7)^0.833, tolerance = 1e-10)
+  kc <- (w / 67.7)^0.362; kv <- (w / 67.7)^0.833
+  expect_equal(c(k$cl1, k$cl2, k$cl3) * 60, c(10.8, 12.4, 1.43) * kc, tolerance = 1e-10)
+  expect_equal(c(k$v1, k$v2, k$v3), c(565, 141, 139) * kv, tolerance = 1e-10)
   r <- baloxavirRetout(110, 175, 40, "female")$PK$default
-  expect_equal(r$v1, 735 * (size$pkWeight / 70)^0.887, tolerance = 1e-10)
+  expect_equal(c(r$cl1, r$cl2) * 60, c(11.02, 2.12) * (w / 70)^0.467, tolerance = 1e-10)
+  expect_equal(c(r$v1, r$v2), c(735, 260) * (w / 70)^0.887, tolerance = 1e-10)
+  expect_equal(r$cl3, 0)
+  # pinned for this patient, so a change in the fat-free-mass weight shows
+  expect_equal_rounded(c(k = 11.2485, kv = 620.456, r = 11.4341, rv = 788.345),
+                       c(k = k$cl1 * 60, kv = k$v1, r = r$cl1 * 60, rv = r$v1))
 })
 
 test_that("the group chooses Koshimichi from 12 years and Retout below", {

@@ -9,7 +9,7 @@ stanpumpR holds 2 published models of baloxavir. You do not choose between them:
 
 **The rule.** Among the models whose studied age and weight ranges include the patient, the one fitted to more patients is chosen, then the newer. If none includes the patient, the one whose ranges are nearest is chosen.
 
-**What that means for baloxavir.** Both studies include adolescents and adults, and Koshimichi's is the larger, so it is chosen from 12 years. Children under 12 get Retout's model, as do patients over 217 kg, the heaviest Koshimichi studied. Retout studied no child under 1 year, so an infant's curve is an extrapolation. The two models agree for adults: for a 70 kg non-Asian adult given 40 mg, the AUC is 3660 ng·h/mL with Koshimichi's and 3630 with Retout's.
+**What that means for baloxavir.** Both studies include adolescents and adults, and Koshimichi's is the larger, so it is chosen for a patient within the ranges it studied: 12 to 85 years and 36.0 to 217.3 kg. Outside either range Retout's model is chosen: children under 12, and also a patient over 85 years, under 36 kg or over 217.3 kg. Retout studied no child under 1 year, so an infant's curve is an extrapolation. The two models agree for adults: for a 70 kg non-Asian adult given 40 mg, the AUC is 3660 ng·h/mL with Koshimichi's and 3630 with Retout's.
 
 ### What is plotted
 
@@ -19,7 +19,7 @@ Baloxavir has a long half-life, about 79 hours (label). A single dose treats inf
 
 ### Doses
 
-The label gives a single oral dose: 2 mg/kg below 20 kg, 40 mg from 20 to under 80 kg, and 80 mg from 80 kg. Enter it as `2 mg/kg PO` or `40 mg PO` at time 0. Food lowers the peak by 48% and the AUC by 36%; neither model includes it.
+The label gives a single oral dose to patients 5 years and older: under 20 kg, 2 mg/kg of the suspension from bottles (or one 30 mg packet from 15 to under 20 kg); 40 mg from 20 to under 80 kg; and 80 mg from 80 kg. Xofluza is not indicated under 5 years, because of more treatment-emergent resistance; the model's curve for a child of 1 to 4 years describes exposure only. Enter it as `2 mg/kg PO` or `40 mg PO` at time 0. Food lowers the peak by 48% and the AUC by 36%; neither model includes it.
 
 ### Race
 
