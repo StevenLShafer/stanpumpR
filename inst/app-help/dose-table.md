@@ -96,7 +96,7 @@ At most 499 doses (the grid keeps one blank row below them, 500 rows in all). Do
 
 ## Rules for the inhaled agents
 
-Entering any gas adds a `ventilation` row if there is none, with a default minute ventilation scaled to the patient's weight. Entering nitrous oxide adds an `oxygen` row at 21 per cent of the fresh gas if there is none. Gas flows and ventilation are rounded to the nearest 0.1 L/min. See [Inhaled anesthetics](help:inhaled-agents).
+Entering any gas adds a `ventilation` row if there is none, with a default minute ventilation scaled to the patient's weight. Entering nitrous oxide adds an `oxygen` row at 21 per cent of the fresh gas if there is none. Gas flows and ventilation are rounded to the nearest 0.1 L/min, or below 1 L/min to two significant figures. See [Inhaled anesthetics](help:inhaled-agents).
 
 ## Copy and paste
 

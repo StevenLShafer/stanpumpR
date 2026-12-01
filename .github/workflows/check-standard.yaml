@@ -105,8 +105,15 @@ jobs:
         shell: Rscript {0}
         run: |
           pkgload::load_all(".", quiet = TRUE)
+          # test-pending-work-register.R joined the list on 2026-11-30: it reads
+          # papers/pending-work.csv, which .Rbuildignore keeps out too, so it had
+          # skipped under R CMD check and had never run here either -- although
+          # its own comment said "CI runs it on every pull request".  Same defect
+          # as test-agent-docs.R above, found while adding the check that no row
+          # silently leaves the register.
           for (f in c("test-agent-docs.R", "test-workflow-security.R",
-                      "test-carbon-repository-audit.R"))
+                      "test-carbon-repository-audit.R",
+                      "test-pending-work-register.R"))
             testthat::test_file(file.path("tests", "testthat", f),
                                 reporter = "summary",
                                 stop_on_failure = TRUE)

@@ -116,7 +116,7 @@ nitrousOxide,%,L/min,L/min,L/min,"L/min",#1E88E5,0,0,0,0,10,gas,Inhaled anesthet
 sevoflurane,%,%,%,%,"%",#F9A825,0,0,0,0,0.18,gas,Inhaled anesthetics
 isoflurane,%,%,%,%,"%",#8E24AA,0,0,0,0,0.117,gas,Inhaled anesthetics
 desflurane,%,%,%,%,"%",#00897B,0,0,0,0,0.66,gas,Inhaled anesthetics
-ventilation,L/min,L/min,L/min,L/min,"L/min",#546E7A,0,0,0,0,0,gas,
+ventilation,L/min,L/min,L/min,L/min,"L/min,L/min (FGC)",#546E7A,0,0,0,0,0,gas,
 phenytoin,mcg,mg,mg/min,mg PO ER,"mg,mg/kg,mg/min,mg PO ER,mg PO liquid,mg PO tablet,mg PO ER qd,mg PO ER bid,mg PO ER tid,mg PO ER qam,mg PO ER qpm,mg PO liquid bid,mg PO liquid tid,mg PO tablet bid,mg PO tablet tid,mg PE,mg/kg PE,mg PE/min,mg PE IM,mg/kg PE IM",#2E7D32,10,20,15,0,0,IV,Antiseizure
 carbamazepine,mcg,,,mg PO bid,"mg PO,mg PO ER,mg PO bid,mg PO tid,mg PO qam,mg PO qpm,mg PO ER qd,mg PO ER bid",#00695C,4,12,8,0,0,IV,Antiseizure
 valproate,mcg,mg,mg/hr,mg PO DR bid,"mg,mg/hr,mg PO DR,mg PO liquid,mg PO ER,mg PO DR bid,mg PO DR tid,mg PO DR qam,mg PO DR qpm,mg PO liquid bid,mg PO liquid tid,mg PO ER qd,mg PO ER bid",#5D4037,50,100,75,0,0,IV,Antiseizure
@@ -473,6 +473,8 @@ sulfamethoxazole,mcg,,,,,#2B6E8E,0,0,0,0,0,IV,
 molnupiravir,ng,,,mg PO bid,"mg PO,mg PO bid",#4E6E58,0,0,0,0,0,IV,Other
 Paxlovid,ng,,,mg PO bid,"mg PO,mg PO bid,mg PO qd",#8E244D,0,0,0,0,0,IV,Other
 nirmatrelvir,ng,,,,,#B2385B,0,0,0,0,0,IV,
+Kaletra,mcg,,,mg PO bid,"mg PO,mg PO bid,mg PO qd",#6A1B9A,0,0,0,0,0,IV,Other
+lopinavir,mcg,,,,,#8E24AA,0,0,0,0,0,IV,
 maribavir,mcg,,,mg PO bid,"mg PO,mg PO bid",#6D4C41,0,0,0,0,0,IV,Other
 oseltamivir,ng,,,mg PO bid,"mg PO,mg PO bid,mg PO qd,mg/kg PO,mg/kg PO bid,mg/kg PO qd",#5C7A29,0,0,0,0,0,IV,Other
 oseltamivirCarboxylate,ng,,,,,#9BB86A,0,0,0,0,0,IV,
