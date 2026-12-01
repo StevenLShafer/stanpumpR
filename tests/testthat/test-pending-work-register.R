@@ -664,13 +664,21 @@ test_that("merges that cannot be enumerated are not passed over", {
   expect_identical(attr(groups, "problems", exact = TRUE),
                    "the merges on this side of history")
   expect_length(groups, 1L)   # HEAD only: no merge could be reached
-  # ... and given either bound, the merge IS examined and the loss of y found
-  bounded <- pendingWorkNoCiEnv(pendingWorkInDir(dir, suppressMessages(
-    e$pendingWorkMergeGroups(from = "", baseSide = "master-line~1"))))
-  expect_length(attr(bounded, "problems", exact = TRUE), 0L)
-  expect_true(length(bounded) > 1L)
-  expect_false(pendingWorkNoCiEnv(pendingWorkInDir(dir, suppressMessages(
-    e$checkPendingWorkKeys(groups = bounded, strict = TRUE)))))
+  # ... and given EITHER bound the merge is examined and the loss of y found.
+  # Both are asserted because they are different lines: the base branch is the
+  # first fallback and the push base the second, and the second was missing
+  # until this round (CodeRabbit noticed this topology tested only the first).
+  start <- pendingWorkNoCiEnv(pendingWorkInDir(
+    dir, system2("git", c("rev-parse", "master-line~1"), stdout = TRUE)[1]))
+  for (bound in list(list(from = "", baseSide = start),
+                     list(from = start, baseSide = ""))) {
+    bounded <- pendingWorkNoCiEnv(pendingWorkInDir(dir, suppressMessages(
+      e$pendingWorkMergeGroups(from = bound$from, baseSide = bound$baseSide))))
+    expect_length(attr(bounded, "problems", exact = TRUE), 0L)
+    expect_true(length(bounded) > 1L)
+    expect_false(pendingWorkNoCiEnv(pendingWorkInDir(dir, suppressMessages(
+      e$checkPendingWorkKeys(groups = bounded, strict = TRUE)))))
+  }
 })
 
 test_that("the workflow's environment variables are read as the workflow sets them", {
