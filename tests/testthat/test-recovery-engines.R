@@ -484,6 +484,8 @@ test_that("exactly the plasma-only drugs have no effect site", {
     "atorvastatin",
     # amlodipine (Song 2013, 2026-11-30): plasma only
     "amlodipine",
+    # pantoprazole (Knebel 2011, 2026-11-30): plasma only
+    "pantoprazole",
     # evolocumab (Kuchimanchi 2018, 2026-11-19): plasma only, Michaelis-Menten engine
     "evolocumab",
     # tocilizumab (Moes 2022, 2026-11-28): plasma only, Michaelis-Menten engine
