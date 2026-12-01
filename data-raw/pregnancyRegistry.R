@@ -3972,7 +3972,7 @@ registry <- rbind(
       to_obtain = "",
       notes = "Contraindicated in pregnancy, so the Pregnant field changes nothing and none is expected to be measured. The model's source (Chotsiri 2024) studied men only."),
   row("letermovir", "Other", "unquantified",
-      finding = "One study of maternal exposure, without a comparison: Faure Bardon 2026 (abstract read) gave 240 or 480 mg once daily for 3 days to 7 women in the second trimester before termination of pregnancy, and measured letermovir in maternal and fetal blood, placenta and fetal organs, with a PBPK model of fetal exposure. The abstract reports adequate fetal exposure and no maternal clearance or AUC against non-pregnant women. PubMed searched 2026-12-01 (letermovir pregnancy pharmacokinetics; 1 hit). The Prevymis label (section 8.1) has no human pregnancy data.",
+      finding = "One study of maternal exposure, without a comparison: Faure Bardon 2026 (abstract read) gave 240 or 480 mg once daily for 3 days to 7 women in the second trimester before termination of pregnancy, and measured letermovir in maternal and fetal blood, placenta and fetal organs, with a PBPK model of fetal exposure. The abstract reports adequate fetal exposure and no maternal clearance or AUC against non-pregnant women. PubMed searched 2026-12-01 (letermovir pregnancy pharmacokinetics; 1 hit). The Prevymis label (section 8.1) says no adequate human data are available to establish whether letermovir poses a risk to pregnancy outcomes; Faure Bardon 2026 measured exposure, not safety.",
       applied = "",
       cl_factor = NA, v_factor = NA, f_factor = NA, gfr_factor = NA,
       trimester = "second", comparator = "none",
