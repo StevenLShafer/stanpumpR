@@ -14,9 +14,11 @@ hypoxiaStart <- function(session, dt) {
   session$env$setDoseTable(dt, timeFormat("minutes", "relative"))
   session$flushReact()
 }
+# Air entered as 0: the dose table's rules add air when the fresh gas brings
+# less oxygen than is consumed, unless the user set the air (ensureGasAir())
 hypoxiaTable <- function(oxygen)
-  data.frame(Drug = c("propofol", "oxygen", "ventilation"), Time = "0",
-             Dose = c("200", oxygen, "4.5"), Units = c("mg", "L/min", "L/min"),
+  data.frame(Drug = c("propofol", "oxygen", "air", "ventilation"), Time = "0",
+             Dose = c("200", oxygen, "0", "4.5"), Units = c("mg", "L/min", "L/min", "L/min"),
              stringsAsFactors = FALSE)
 
 test_that("the stop is the first time the saturation reaches 50%", {
@@ -83,7 +85,8 @@ test_that("everything stops at that time: the gases and the intravenous drugs", 
     # The derived panels end there too: the MEAC panel repeated the opioid's
     # last value to the end of the axis (Devin's review of PR 1126)
     withOpioid <- rbind(hypoxiaTable("0.1"),
-                        data.frame(Drug = "fentanyl", Time = "0", Dose = "100", Units = "mcg"))
+                        data.frame(Drug = "fentanyl", Time = "0", Dose = "100", Units = "mcg",
+                                   stringsAsFactors = FALSE))
     hypoxiaStart(session, withOpioid)
     session$setInputs(addedPlots = PLOT_ID_MEAC)
     stop <- hypoxiaStop()

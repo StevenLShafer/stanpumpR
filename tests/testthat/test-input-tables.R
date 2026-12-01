@@ -671,3 +671,31 @@ test_that("ensureGasAir: air from the moment the ventilation starts", {
   zeroThenBlank <- mk(c("air", "air", "ventilation"), c("0", "9", "10"), c("0", "", "4.5"))
   expect_identical(ensureGasAir(zeroThenBlank), zeroThenBlank)
 })
+
+# Steven L. Shafer, 2026-12-01: "When oxygen is on, the ventilator is on, and
+# the rules kick in.  stanpumpR does not support oxygen in the absence of
+# oxygen delivery."  Until then any fresh gas above 0 counted as a supply.
+test_that("air is added when the fresh gas at the start brings less oxygen than is consumed", {
+  gas <- function(drug, dose) data.frame(Drug = drug, Time = "0", Dose = dose, Units = "L/min",
+                                         stringsAsFactors = FALSE)
+  # 0.26 L/min consumed at 70 kg, read at the flowmeter
+  expect_equal(gasOxygenAtFlowmeter(70), 0.0035 * 70 * 293.15 / 273.15)
+  short <- applyGasTableRules(gas("oxygen", "0.2"), 70)
+  expect_equal(short$Dose[short$Drug == "air"], "4.5")
+  expect_equal(short$Dose[short$Drug == "oxygen"], "0.2")
+  # the rules settle: a second pass changes nothing
+  expect_identical(applyGasTableRules(short, 70), short)
+  # enough oxygen: no air
+  enough <- applyGasTableRules(gas("oxygen", "0.3"), 70)
+  expect_false("air" %in% enough$Drug)
+  # nitrous oxide alone at 0.1 L/min, whose 21% of oxygen rounds to 0
+  # (Gemini's round-3 audit, G-01)
+  n2o <- applyGasTableRules(gas("nitrousOxide", "0.1"), 70)
+  expect_equal(n2o$Dose[n2o$Drug == "air"], "4.5")
+  # an air flow the user entered for the start, 0 included, is left alone
+  closed <- applyGasTableRules(gas(c("oxygen", "air"), c("0.2", "0")), 70)
+  expect_equal(closed$Dose[closed$Drug == "air"], "0")
+  # a larger patient consumes more: 0.3 L/min is short at 100 kg
+  big <- applyGasTableRules(gas("oxygen", "0.3"), 100)
+  expect_true("air" %in% big$Drug)
+})

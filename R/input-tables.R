@@ -199,16 +199,17 @@ roundGasFlows <- function(DT) {
 # oxygen at 0 mmHg before it arrived (CodeRabbit and Devin on PR 1081 and
 # 1083).
 #
-# An air row is added, at the first ventilation's time and rate, when no fresh
-# gas (oxygen, nitrous oxide or air) is flowing when that ventilation starts
-# (gasFlowsAtStart()) and the table has no air row of the user's own at that
+# An air row is added, at the first ventilation's time and rate, when the
+# fresh gas flowing when that ventilation starts (gasFlowsAtStart()) brings
+# less oxygen than the patient consumes (gasOxygenAtFlowmeter(); none at all
+# included) and the table has no air row of the user's own at that
 # time; an air row named by hand with its flow still blank is given the same
 # rate.  An air flow the user entered for that time, 0 included, is left
 # alone: that is how a closed circle is asked for.  Run after
 # ensureGasVentilation(), whose rate it reads.  Like the other rules it writes
 # a visible, editable row, not a hidden engine default, and returns DT
 # untouched when there is nothing to do.
-ensureGasAir <- function(DT) {
+ensureGasAir <- function(DT, weight = 70) {
   if (!is.data.frame(DT) || !all(c("Drug", "Time", "Dose", "Units") %in% names(DT))) return(DT)
 
   drug <- as.character(DT$Drug)
@@ -231,7 +232,20 @@ ensureGasAir <- function(DT) {
   # turned off before the ventilation starts is not a flow (Devin on PR 1088)
   inForce <- vapply(GAS_FLOW_GASES, function(g)
     gasSettingAtStart(as.character(DT$Time), dose, drug == g & complete, start), numeric(1))
-  if (any(!is.na(inForce) & inForce > 0)) return(DT)
+  # ... and the oxygen those flows bring, against what the patient consumes
+  # (Steven L. Shafer, 2026-12-01: "When oxygen is on, the ventilator is on,
+  # and the rules kick in.  stanpumpR does not support oxygen in the absence
+  # of oxygen delivery", and of adding air at the start, "Yes").  Until then
+  # any flow above 0 counted, so oxygen at 0.2 L/min for a 70 kg patient
+  # (0.26 L/min consumed, read at the flowmeter) started with no air and the
+  # run stopped for unsustainable hypoxia at 4 minutes; and nitrous oxide at
+  # 0.1 L/min, whose 21% of oxygen rounds to 0, started with none at all
+  # (Gemini's round-3 audit, G-01).  Normal metabolism: the rules do not read
+  # the Physiology panel.
+  flow <- ifelse(is.na(inForce), 0, inForce)
+  supplied <- flow[["oxygen"]] + AIR_FRACTION_O2 * flow[["air"]]
+  consumed <- gasOxygenAtFlowmeter(weight)
+  if (supplied >= consumed) return(DT)
   # a flowmeter's 0.1 L/min (roundGasFlows()), and never 0
   rate <- as.character(max(round(dose[vent[1]], 1), 0.1))
 
@@ -263,6 +277,14 @@ ensureGasAir <- function(DT) {
   DT <- rbind(DT[seq_len(at - 1), , drop = FALSE], new, DT[at:nrow(DT), , drop = FALSE])
   rownames(DT) <- NULL
   DT
+}
+
+# The oxygen a patient consumes, L/min as a flowmeter reads it (dry, at
+# GAS_FLOWMETER_TEMPERATURE): the fresh gas must bring at least this much.
+gasOxygenAtFlowmeter <- function(weight = 70) {
+  weight <- suppressWarnings(as.numeric(weight))
+  if (length(weight) != 1 || !is.finite(weight) || weight <= 0) weight <- 70
+  getGasBody(weight)$VO2 * (273.15 + GAS_FLOWMETER_TEMPERATURE) / 273.15
 }
 
 # The setting of one gas in force at `start`: the dose of its last row at or
@@ -310,7 +332,7 @@ applyGasTableRules <- function(DT, weight = 70) {
   DT <- ensureGasOxygen(DT)
   DT <- roundGasFlows(DT)
   DT <- ensureGasVentilation(DT, weight)
-  ensureGasAir(DT)
+  ensureGasAir(DT, weight)
 }
 
 # The dose table held to its row limit: at most MAX_DOSE_ROWS - 1 rows, blank
