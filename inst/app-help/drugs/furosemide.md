@@ -29,7 +29,7 @@ Age, weight, heart failure and cirrhosis were tested and none was retained. In p
 
 ### Why an oral dose is drawn in pulses
 
-The source's oral input is a **Weibull** function: the gut empties as dA/dt = −(1 − e<sup>−(1.28 t)<sup>1.56</sup></sup>) A, with t in hours, a rate constant that rises from zero toward 1 per hour. This package's oral route has a constant rate constant, so each oral dose is given as 24 fractions released over the first two hours, each absorbed at 1 per hour, the Weibull's own limit. Against a numerical solution of the exact published system, the plotted curve is within 0.22% of the peak at every point and within 0.01% at the peak itself, at creatinine clearances from 15 to 150 mL/min. The pulses stand in for a published curve; they describe nothing about the tablet.
+The source's oral input is a **Weibull** function: the gut empties as dA/dt = −(1 − e<sup>−(1.28 t)<sup>1.56</sup></sup>) A, with t in hours, a rate constant that rises from zero toward 1 per hour. This package's oral route has a constant rate constant, so each oral dose is given as 88 fractions released over the first two and a half hours, each absorbed at 1 per hour, the Weibull's own limit. Against a numerical solution of the exact published system, the plotted curve is within 0.42% of the peak at every point and within 0.01% at the peak itself, at creatinine clearances from 10 to 200 mL/min. The pulses stand in for a published curve; they describe nothing about the tablet.
 
 Furosemide needs more pulses than hydrochlorothiazide's eight because its central volume is 6 L rather than 97, so the plasma curve follows the input closely.
 
@@ -50,4 +50,5 @@ Furosemide is labelled and dosed as furosemide, which is what the source dosed. 
 - **Premature infants** clear furosemide far more slowly than the model, which was fitted in adults: the injection label reports a median 8.9 mL/h/kg in the first month and 25.3 mL/h/kg after it, against the model's 96 mL/h/kg for the reference man. The model is not meant for them.
 - **Older patients** have a lower renal clearance (label); the model carries this only through the Cockcroft-Gault creatinine clearance.
 - **Protein binding** is 91-99% (label), lower in hypoalbuminaemia and the nephrotic syndrome, which the model does not represent.
+- **Adherence.** The oral curve assumes every dose was taken; a patient taking furosemide at home may miss doses and reach less than it shows ([cautions](help:cautions)).
 - **No band** is drawn: there is no therapeutic plasma range, and the dose is titrated to the diuresis.

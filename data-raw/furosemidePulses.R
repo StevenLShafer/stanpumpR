@@ -15,11 +15,11 @@
 # CLd1 1.10 L/h, Vp1 18.1 L, CLd2 2.55 L/h, Vp2 3.01 L, CLNR 2.02 L/h, and
 # CLR = 3.97 x CLCR/102 L/h.
 #
-# The fit is MINIMAX against the plasma curve POOLED over the four creatinine
-# clearances the paper tabulates (120, 80, 50, 30 mL/min), each normalised by
-# its own peak, with hydrochlorothiazide's two limits each scaled to 1: 0.53%
-# over the curve and 0.01% at the peak.  One pulse set serves every patient,
-# so it is fitted to all four.  F multiplies the exact system and the pulses
+# The fit is MINIMAX against the plasma curve POOLED over creatinine
+# clearances every 5 mL/min from 10 to 200 (CLCRS), each normalised by its own
+# peak, with hydrochlorothiazide's two limits each scaled to 1: 0.53% over the
+# curve and 0.01% at the peak.  One pulse set serves every patient, so it is
+# fitted to all of them.  F multiplies the exact system and the pulses
 # alike, so it cancels from the normalised error.
 #
 # THE METHOD, which differs from hydrochlorothiazide's and isavuconazole's
@@ -41,9 +41,16 @@
 # with each case's peak as one more row.  The offset s is searched.
 KA_W <- 1.28; GAM <- 1.56; KA <- 1      # /h, /h
 VC <- 5.97; Q1 <- 1.10; VP1 <- 18.1; Q2 <- 2.55; VP2 <- 3.01; CLNR <- 2.02
-CLCRS <- c(120, 80, 50, 30)
+# every 5 mL/min over the Patient Profile's practical range (Devin on #1115:
+# fitted at four, the peak missed by 0.033% at 100 mL/min; fitted every 10,
+# it was missed by 0.0109% at 135)
+CLCRS <- seq(10, 200, by = 5)
 TMAX <- 24
 LIM_CURVE <- 0.0053; LIM_PEAK <- 0.0001
+# The programme holds the peak to 70% of its limit at the clearances it is
+# given, because the peak (read on the package's grid) moves between them:
+# held to the full limit every 5 mL/min, it reached 0.01001% at 32.5
+PEAK_MARGIN <- 0.7
 
 clOf <- function(clcr) 3.97 * clcr / 102 + CLNR
 
@@ -118,20 +125,26 @@ stairDelays <- function(n, s) approx(GG, tt, (seq_len(n) - s) / n * GLIM, ties =
 # The minimax fractions for fixed delays: minimise t subject to
 # |A f - y| <= t (each row already divided by its limit), f >= 0, sum f = 1
 lpFractions <- function(d) {
-  n <- length(d); rows <- list(); rhs <- c()
+  n <- length(d); rows <- list(); rhs <- c(); up <- list(); uprhs <- c()
   for (cs in cases) {
     grid <- sort(unique(c(seq(0, 6, by = 0.005), seq(6, TMAX, by = 0.1),
                           unlist(lapply(d, function(x) x + c(0, 0.001, 0.0025, 0.005, 0.01, 0.02, 0.04))))))
     grid <- grid[grid <= TMAX]
     M <- sapply(d, function(x) cs$unit(grid - x)) / cs$peak / LIM_CURVE
     y <- exactAt(cs, grid) / cs$peak / LIM_CURVE
-    P <- sapply(d, function(x) cs$unit(cs$tPeak - x)) / cs$peak / LIM_PEAK
-    rows[[length(rows) + 1]] <- rbind(M, P); rhs <- c(rhs, y, 1 / LIM_PEAK)
+    P <- sapply(d, function(x) cs$unit(cs$tPeak - x)) / cs$peak / (LIM_PEAK * PEAK_MARGIN)
+    rows[[length(rows) + 1]] <- rbind(M, P); rhs <- c(rhs, y, 1 / (LIM_PEAK * PEAK_MARGIN))
+    # and nowhere within half an hour of the peak may the pulsed curve rise
+    # above the exact peak by more than the limit, so its own maximum, not
+    # only its value at the exact curve's peak time, is held (one-sided)
+    win <- seq(max(0, cs$tPeak - 0.5), cs$tPeak + 0.5, by = 0.0025)
+    U <- sapply(d, function(x) cs$unit(win - x)) / cs$peak / (LIM_PEAK * PEAK_MARGIN)
+    up[[length(up) + 1]] <- U; uprhs <- c(uprhs, rep(1 / (LIM_PEAK * PEAK_MARGIN), length(win)))
   }
-  A <- do.call(rbind, rows)
-  con <- rbind(cbind(A, -1), cbind(-A, -1), c(rep(1, n), 0))
+  A <- do.call(rbind, rows); U <- do.call(rbind, up)
+  con <- rbind(cbind(A, -1), cbind(-A, -1), cbind(U, -1), c(rep(1, n), 0))
   r <- lpSolve::lp("min", c(rep(0, n), 1), con,
-                   c(rep("<=", 2 * nrow(A)), "="), c(rhs, -rhs, 1))
+                   c(rep("<=", 2 * nrow(A) + nrow(U)), "="), c(rhs, -rhs, uprhs, 1))
   if (r$status != 0) stop("the linear programme failed")
   list(fraction = pmax(r$solution[1:n], 0), delay = d)
 }
@@ -152,10 +165,14 @@ fitPulses <- function(n, offsets = seq(0.1, 0.9, by = 0.1)) {
   best
 }
 
+# Each argument is n or n:offset; the shipped set is 96:0.5 (88 pulses kept;
+# 96:0.3 kept 88 too and scored a little worse)
 args <- commandArgs(TRUE)
-ns <- if (length(args)) as.integer(args) else c(32, 40, 44, 48)
-for (n in ns) {
-  r <- fitPulses(n)
+if (!length(args)) args <- "96:0.5"
+for (a in args) {
+  parts <- strsplit(a, ":", fixed = TRUE)[[1]]
+  n <- as.integer(parts[1])
+  r <- if (length(parts) > 1) fitPulses(n, offsets = as.numeric(parts[2])) else fitPulses(n)
   cat(sprintf("n = %d (offset %.1f, %d kept)  score %.3f  curve %.4f%%  peak %.5f%%\n",
               n, r$s, length(r$fraction), r$score,
               100 * r$errors[["curve"]], 100 * r$errors[["peak"]]))

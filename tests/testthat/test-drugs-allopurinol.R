@@ -50,6 +50,21 @@ test_that("clearance follows creatinine clearance and weight as fitted", {
                          creatinine = SCR_ASSUMED_MALE)$PK$default$cl1)
 })
 
+test_that("with the switch on, weight and Cockcroft-Gault at the pharmacokinetic weight", {
+  # a 110 kg woman of 60, creatinine 1.1 mg/dL (CodeRabbit on #1115)
+  size <- pkSizeFactors(110, 165, 60, SEX_FEMALE, TRUE,
+                        legacyVolume = 1, legacyClearance = 1)
+  pkW  <- size$pkWeight
+  crcl <- creatinineClearanceCG(pkW, 60, SEX_FEMALE, 1.1)
+  p <- getDrugPK("allopurinol", 110, 165, 60, SEX_FEMALE, creatinine = 1.1)$PK$default
+  expect_equal(p$v1, 49 * pkW / 70)
+  expect_equal(p$cl1 * 60, 0.97 * (crcl * 0.06 / 6)^0.58 * (pkW / 70)^0.34,
+               tolerance = 1e-9)
+  expect_lt(pkW, 110)                     # fat-free mass, not total weight
+  expect_lt(p$v1, getDrugPK("allopurinol", 110, 165, 60, SEX_FEMALE,
+                            adjustToFFM = FALSE, creatinine = 1.1)$PK$default$v1)
+})
+
 test_that("both switch positions give a usable set at the extremes", {
   for (ffm in c(TRUE, FALSE))
     for (pt in list(c(0.5, 40, 0), c(250, 210, 90), c(70, 170, 35)))

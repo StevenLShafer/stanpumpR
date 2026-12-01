@@ -2467,15 +2467,19 @@ its delay; e^t times the exact Weibull input is a smooth rising function.
 So the delays are placed where the exact function crosses even steps of its
 limit, and with the delays fixed the plasma curve is LINEAR in the
 fractions, which makes the minimax fit an exact linear programme: minimise
-the worst point of the four plasma curves at creatinine clearances of 120,
-80, 50 and 30 mL/min, each normalised by its own peak, with the fractions
-non-negative and summing to one. Of 48 candidate delays, at half-step
-offsets, the programme gave weight to 24. Against a fourth-order
-Runge-Kutta integration of the exact system, on the package's own output
-grid, the worst point is 0.22% of the peak at creatinine clearances from 15
-to 150 mL/min and the peak itself within 0.0085%, inside the 0.53% and
-0.01% the library's other discretisations meet. `test-drugs-furosemide.R`
-holds both limits at six renal functions.
+the worst point of the plasma curves at creatinine clearances every 5
+mL/min from 10 to 200, each normalised by its own peak, with the fractions
+non-negative and summing to one. The peak is held there to 70% of its
+limit, because the peak read on the package's grid moves between the
+fitted clearances: fitted at the paper's four (120, 80, 50, 30), 24 pulses
+missed it by 0.033% at 100 mL/min (Devin, on #1115), and fitted every 10,
+by 0.011% at 135. Of 96 candidate delays, at offset 0.5, the programme gave
+weight to 88. Against a fourth-order Runge-Kutta integration of the exact
+system every 2.5 mL/min from 10 to 200, on the package's own output grid,
+the worst point is 0.42% of the peak and the peak itself within 0.0066%,
+inside the 0.53% and 0.01% the library's other discretisations meet.
+`test-drugs-furosemide.R` holds both limits at 21 renal functions between
+the fitted ones.
 
 The same construction would serve any later Weibull input, and would
 probably have given hydrochlorothiazide fewer pulses for the same error;

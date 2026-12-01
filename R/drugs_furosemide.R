@@ -64,13 +64,16 @@
 # a step function, the exact Weibull input times e^t is smooth and rising, so
 # the delays are where it crosses even steps of its limit, and the fractions
 # are the exact minimax solution of a linear programme over the plasma curves
-# at the four creatinine clearances the paper tabulates (120, 80, 50 and 30
-# mL/min), each normalised by its own peak.  Of 48 candidate delays the
-# programme gave weight to 24.  Against a numerical integration of the exact
-# Weibull system, the worst point is 0.19% of the peak over the curve and
-# 0.0035% at the peak itself, a third of each of the limits the library's
-# other discretisations meet (0.53% and 0.01%, MDMA's).  The test file checks
-# this at those four creatinine clearances and at two outside them.  The
+# at creatinine clearances every 5 mL/min from 10 to 200, each normalised by
+# its own peak, the peak held to 70% of its limit there because the peak read
+# on the package's grid moves between them.  Of 96 candidate delays the
+# programme gave weight to 88.  (Fitted at the paper's four clearances alone,
+# 24 pulses missed the peak by 0.033% at 100 mL/min; Devin on #1115.)  Against
+# a numerical integration of the exact Weibull system every 2.5 mL/min from 10
+# to 200, the worst point is 0.42% of the peak over the curve and 0.0066% at
+# the peak itself, inside the limits the library's other discretisations meet
+# (0.53% and 0.01%, MDMA's).  The test file checks both between the fitted
+# clearances.  The
 # pulses describe nothing about the tablet; they stand in for a published
 # curve.
 #
@@ -141,15 +144,33 @@ FUROSEMIDE_WEIBULL_SCALE <- 1.28   # /h, the Weibull's ka: NOT a rate constant
 FUROSEMIDE_WEIBULL_SHAPE <- 1.56   # gamma
 FUROSEMIDE_KA            <- 1.0    # /h, exact: the limit of 1 - exp(-(ka t)^gamma)
 
-# 24 pulses: the fractions and delays the linear programme gave weight to
+# 88 pulses: the fractions and delays the linear programme gave weight to
 FUROSEMIDE_PULSE_FRACTION <- c(
-  0.044441, 0.043821, 0.056661, 0.060428, 0.006871, 0.091335, 0.078579, 0.080248,
-  0.075620, 0.033919, 0.083697, 0.001343, 0.077600, 0.000298, 0.070219, 0.033473,
-  0.055680, 0.031421, 0.030559, 0.019892, 0.003486, 0.009641, 0.004935, 0.005833)
+  0.043267, 0.017307, 0.019837, 0.016446, 0.019068, 0.015753, 0.018299, 0.015396,
+  0.017432, 0.015037, 0.016871, 0.014771, 0.016151, 0.014469, 0.015664, 0.014013,
+  0.015381, 0.013671, 0.014790, 0.013623, 0.014060, 0.013669, 0.013411, 0.013480,
+  0.013095, 0.013082, 0.012982, 0.012550, 0.012764, 0.012379, 0.012301, 0.012161,
+  0.012037, 0.011869, 0.011770, 0.011594, 0.011506, 0.011325, 0.011240, 0.011091,
+  0.010957, 0.010809, 0.010835, 0.010366, 0.010698, 0.010133, 0.010358, 0.010060,
+  0.009940, 0.009897, 0.009663, 0.009661, 0.009406, 0.009412, 0.009191, 0.009189,
+  0.008318, 0.010682, 0.005953, 0.011559, 0.034698, 0.007876, 0.007751, 0.007626,
+  0.007500, 0.007372, 0.007243, 0.007113, 0.006981, 0.006847, 0.006711, 0.006573,
+  0.006431, 0.006288, 0.006141, 0.005990, 0.005835, 0.005675, 0.005510, 0.011037,
+  0.012596, 0.004228, 0.004374, 0.003937, 0.003805, 0.003475, 0.003138, 0.004550
+)
 FUROSEMIDE_PULSE_DELAY <- c(                                              # minutes
-  3.8103, 7.5071, 12.5779, 14.6535, 16.5594, 20.0320, 24.7240, 29.0774,
-  33.2700, 36.0352, 40.2100, 43.0507, 45.9703, 49.0009, 52.1805, 57.3374,
-  63.1759, 70.1066, 78.9846, 87.0071, 92.2332, 98.9625, 108.6951, 128.1229)
+  2.4704, 6.7134, 8.2491, 9.6152, 10.8637, 12.0243, 13.1163, 14.1528,
+  15.1436, 16.0959, 17.0152, 17.9062, 18.7725, 19.6170, 20.4424, 21.2509,
+  22.0442, 22.8241, 23.5920, 24.3491, 25.0967, 25.8356, 26.5668, 27.2912,
+  28.0096, 28.7226, 29.4310, 30.1354, 30.8363, 31.5343, 32.2299, 32.9237,
+  33.6161, 34.3076, 34.9986, 35.6896, 36.3810, 37.0733, 37.7668, 38.4620,
+  39.1593, 39.8591, 40.5618, 41.2679, 41.9778, 42.6919, 43.4107, 44.1347,
+  44.8643, 45.6000, 46.3424, 47.0919, 47.8492, 48.6148, 49.3893, 50.1735,
+  50.9679, 51.7734, 52.5906, 56.8857, 57.7938, 58.7212, 59.6693, 60.6398,
+  61.6344, 62.6551, 63.7041, 64.7838, 65.8971, 67.0470, 68.2371, 69.4714,
+  70.7546, 72.0922, 73.4904, 74.9568, 76.5004, 78.1319, 79.8645, 81.7148,
+  83.7034, 90.8169, 93.7400, 97.0847, 101.0142, 105.8130, 112.0486, 139.5710
+)
 
 # Pregnancy: Vieira 2026's oral AUC ratio, pregnant against non-pregnant,
 # 1155.2 / 2189.4 = 0.5276, to three places as the registry records it
@@ -208,9 +229,9 @@ furosemide <- function(weight, height, age, sex, adjustToFFM = TRUE,
     "CLcr/102 (Cockcroft-Gault from the entered serum creatinine; a blank field ",
     "is an assumed normal value), non-renal CL 2.02 L/h, Vc 5.97 L, CLd1 1.10 L/h, ",
     "Vp1 18.1 L, CLd2 2.55 L/h, Vp2 3.01 L, oral F 0.591. The oral input is a ",
-    "Weibull (scale 1.28 /h, shape 1.56), discretised into 24 lagged fractions ",
-    "absorbed at 1 /h, its asymptotic rate, within 0.19% of the peak of the exact ",
-    "system and 0.0035% at the peak. Total plasma furosemide; no diuresis. ",
+    "Weibull (scale 1.28 /h, shape 1.56), discretised into 88 lagged fractions ",
+    "absorbed at 1 /h, its asymptotic rate, within 0.42% of the peak of the exact ",
+    "system and 0.0066% at the peak. Total plasma furosemide; no diuresis. ",
     "https://doi.org/10.1002/bdd.1874")
   if (isTRUE(pregnant))
     reference <- paste0(reference, "; ", pregnancyReference(

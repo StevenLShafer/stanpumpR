@@ -77,8 +77,8 @@ test_that("the oral dose is given as pulses of the default oral form", {
   expect_equal(sum(p$fraction), 1, tolerance = 1e-6)
   expect_true(all(p$fraction > 0))
   expect_equal(p$delay, sort(p$delay))
-  expect_length(p$fraction, 24)
-  expect_length(p$delay, 24)
+  expect_length(p$fraction, 88)
+  expect_length(p$delay, 88)
   expect_lt(max(p$delay), 180)
   expect_equal(FUROSEMIDE_WEIBULL_SCALE, 1.28)
   expect_equal(FUROSEMIDE_WEIBULL_SHAPE, 1.56)
@@ -110,11 +110,13 @@ exactCp <- function(times, clR, F = 0.591, dose = 40, h = 1 / 4000) {
 }
 
 test_that("the pulses reproduce the exact Weibull system at every renal function", {
-  # The four creatinine clearances the paper tabulates, and one either side.
+  # The pulses were fitted every 5 mL/min from 10 to 200; these are the
+  # clearances BETWEEN those, where a peak read on the package's grid can
+  # move (Devin on #1115), with the two it found missed by the earlier fits.
   # The bounds ARE the documented standard (0.53% of the peak over the curve,
   # 0.01% at the peak), read on the package's own output grid, which has a
   # point at every pulse time, where the approximation kinks.
-  for (crcl in c(150, 120, 80, 50, 30, 15)) {
+  for (crcl in c(seq(12.5, 197.5, by = 10), 100, 135)) {
     w <- simulateDrugsWithCovariates(
       data.frame(Drug = "furosemide", Time = 0, Dose = 40, Units = "mg PO"),
       events, 70, 175, 50, "male", 12 * 60, FALSE,
