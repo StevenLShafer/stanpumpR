@@ -1008,9 +1008,11 @@ helpIvDrugPageHTML <- function(drug, row, drugDefaults) {
     zero <- pkRef$zeroOrderSC
     zeroOrderNote <- if (is.null(zero)) "" else if (isTRUE(pkRef$zeroOrderPO) && zero$into == "central") sprintf(paste0(
       "Besides the depot, %s%% of each oral dose enters the circulation directly at a constant ",
-      "rate over %s minutes from the moment it is taken, and the depot absorbs the rest ",
+      "rate over %s minutes %s, and the depot absorbs the rest ",
       "(parallel zero- and first-order absorption). "),
-      helpFormatNumber(100 * zero$fraction), helpFormatNumber(zero$duration)) else if (isTRUE(pkRef$zeroOrderPO)) sprintf(paste0(
+      helpFormatNumber(100 * zero$fraction), helpFormatNumber(zero$duration),
+      if (isTRUE(zero$lag > 0)) sprintf("starting %s minutes after it is taken", helpFormatNumber(zero$lag)) else
+        "from the moment it is taken") else if (isTRUE(pkRef$zeroOrderPO)) sprintf(paste0(
       "Each oral dose is released into the gut at a constant rate over %s minutes, starting at ",
       "the lag, and absorbed from it first order (sequential zero- and first-order absorption). "),
       helpFormatNumber(zero$duration)) else if (zero$into == "central") sprintf(paste0(

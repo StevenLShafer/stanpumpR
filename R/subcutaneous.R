@@ -125,8 +125,10 @@ modelTissueRoute <- function(pkSets)
 #' `zeroOrderPO = list(duration = <minutes>)`.  The release starts at the
 #' oral lag.  With `into = "central"` and a `fraction` below 1, that share of
 #' each dose instead enters the circulation at a constant rate over the
-#' duration, from the moment of the dose, beside the first-order depot that
-#' absorbs the rest (amantadine extended-release tablets).  The engines carry it on the tissue depot (see
+#' duration, from the moment of the dose (or after an optional `lag` in
+#' minutes, which only a share into the circulation takes: amoxicillin,
+#' Dalla Rosa 2025), beside the first-order depot that absorbs the rest
+#' (amantadine extended-release tablets) after the oral lag.  The engines carry it on the tissue depot (see
 #' `oralReleaseToTissueDepot()`), so the drug may have no tissue route of its
 #' own, no second oral depot and no dose-dependent oral bioavailability.
 #'
@@ -153,6 +155,11 @@ validateZeroOrderPO <- function(block, X, drug)
     bad("a release into the gut takes the whole dose (fraction 1).")
   if (into == "central" && !(is_valid_number(fraction, 0, 1) && fraction > 0 && fraction < 1))
     bad("a share into the circulation needs a fraction between 0 and 1.")
+  lag <- if (is.null(block$lag)) 0 else block$lag
+  if (!is_valid_number(lag) || lag < 0)
+    bad("a lag must be a number of minutes, 0 or more.")
+  if (into == "depot" && lag != 0)
+    bad("a release into the gut starts at the oral lag; it takes no lag of its own.")
   for (s in X$PK)
   {
     if (!isTRUE(s$ka_PO > 0)) bad("the drug must be absorbed orally (ka_PO).")
@@ -170,6 +177,7 @@ validateZeroOrderPO <- function(block, X, drug)
     bad("not with other oral forms.")
   block$into <- into
   block$fraction <- fraction
+  block$lag <- lag
   block
 }
 
@@ -207,6 +215,10 @@ validateZeroOrderSC <- function(block, pkSets, drug)
     bad("needs a positive duration in minutes.")
   if (!is_valid_number(block$fraction, 0, 1) || block$fraction <= 0)
     bad("needs a fraction above 0 and at most 1.")
+  if (!is.null(block$lag) && (!is_valid_number(block$lag) || block$lag < 0))
+    bad("a lag must be a number of minutes, 0 or more.")
+  if (!is.null(block$lag) && block$lag > 0 && block$into != "central")
+    bad("only a share into the circulation takes a lag of its own.")
   if (block$into == "depot" && block$fraction != 1)
     bad("a release into the depot takes the whole dose (fraction 1).")
   if (block$into == "depot" && !is.null(pkSets[[1]]$ka_RA_slow))
@@ -240,8 +252,10 @@ expandZeroOrderSC <- function(dose, block, maximum)
   routeFlags <- intersect(c("Bolus", "PO", "IM", "IN", "SL", "RA", "RAslow",
                             "RArate", "PO2"), names(dose))
 
-  # Each dose's box: its start and the amount it spreads over `duration`
-  start  <- dose$Time[dose$RA]
+  # Each dose's box: its start (after the share's own lag, if it has one)
+  # and the amount it spreads over `duration`
+  lag <- if (is.null(block$lag)) 0 else block$lag
+  start  <- dose$Time[dose$RA] + lag
   amount <- dose$Dose[dose$RA] * block$share
   if (nrow(pump) > 0)
   {
@@ -256,7 +270,7 @@ expandZeroOrderSC <- function(dose, block, maximum)
       if (pump$Dose[i] <= 0 || ends[i] <= pump$Time[i]) next
       edges <- unique(c(seq(pump$Time[i], ends[i], by = ZERO_ORDER_PUMP_STEP), ends[i]))
       width <- diff(edges)
-      start  <- c(start, edges[-length(edges)] + width / 2)
+      start  <- c(start, edges[-length(edges)] + width / 2 + lag)
       amount <- c(amount, pump$Dose[i] * width * block$share)
     }
   }

@@ -86,7 +86,7 @@ Outpatient (2024 top 200),omeprazole,omeprazole,2,planned,"Rank 10 (ClinCalc 202
 Outpatient (2024 top 200),pantoprazole,pantoprazole,2,planned,Rank 16 (ClinCalc 2024). Adult IV/PO disposition needs its own validation.
 Outpatient (2024 top 200),trazodone,trazodone,2,planned,Rank 20 (ClinCalc 2024). No confirmed population fit; keep formulations separate.
 Outpatient (2024 top 200),montelukast,montelukast,2,planned,Rank 21 (ClinCalc 2024). Oral tablet/chewable/granules may differ.
-Outpatient (2024 top 200),amoxicillin,amoxicillin,2,planned,Rank 22 (ClinCalc 2024). Model amoxicillin alone and product-specific clavulanate separately.
+Outpatient (2024 top 200),amoxicillin,amoxicillin,2,done,"Built 2026-12-01 from Dalla Rosa 2025 (oral, 50 adults incl. obese; parallel zero- and first-order absorption); de Velde 2016 and the label the checks. Rank 22 (ClinCalc 2024). Model amoxicillin alone and product-specific clavulanate separately."
 Outpatient (2024 top 200),tamsulosin,tamsulosin,2,done,"Rank 24 (ClinCalc 2024). Capsule release and food. In the library on master 15cb28e (weekly run 2026-11-28)."
 Outpatient (2024 top 200),simvastatin,simvastatin,2,planned,Rank 26 (ClinCalc 2024). Lactone/active acid separation.
 Outpatient (2024 top 200),furosemide,furosemide,2,planned,"Rank 29 (ClinCalc 2024). The adult oral Weibull input requires source extraction/engine review; do not use oral apparent clearance for IV. Antihypertensive registry: a pooled popPK record, requires_source_extraction; IV and oral label rows."
