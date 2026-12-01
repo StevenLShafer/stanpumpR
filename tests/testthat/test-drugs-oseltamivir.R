@@ -72,6 +72,8 @@ test_that("switch on: the size covariates at pkWeight, the others by fat-free ma
   expect_equal(m$cl1 * 60, 20.7 * (w / 70)^0.560 *
                  (crcl(w, 175, 50, FALSE, 1.1) / 95)^0.487, tolerance = 1e-10)
   expect_equal(m$v1, 238 * (w / 70)^0.830 - 2.25 * (50 - 21), tolerance = 1e-10)
+  # pinned, so a change in the fat-free-mass weight shows here as well
+  expect_equal_rounded(c(cl = 16.91975, v1 = 188.2975), c(cl = m$cl1 * 60, v1 = m$v1))
 })
 
 test_that("75 mg twice daily against the Tamiflu label", {
