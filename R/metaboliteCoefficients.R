@@ -579,6 +579,9 @@ METABOLITE_FORMATION_BASIS <- data.frame(
              # compartment forms noresketamine, and parent and metabolite are
              # both built by esketamineParameters() (R/drugs_esketamine.R).
              "esketamine",
+             # Spironolactone (2026-12-01, Tatipalli 2021): parent and canrenone
+             # are one joint fit (Table 3).
+             "spironolactone",
              # Remdesivir (2026-12-01, Roberts 2025): one integrated fit of
              # remdesivir and GS-441524 (R/drugs_remdesivir.R).
              "remdesivir"),
@@ -593,7 +596,7 @@ METABOLITE_FORMATION_BASIS <- data.frame(
                  "nortriptyline", "doxorubicinLiposomalFree", "ACT333679", "M6SUZ",
                  "aprocitentan", "colistin",
                  "MEGX", "norpethidine", "PPX", "dihydroartemisinin", "OR1896",
-                 "tenofovir", "noresketamine", "remdesivirGS441524"),
+                 "tenofovir", "noresketamine", "canrenone", "remdesivirGS441524"),
   basis = c("reads", "reads", "reads",
             "shared", "shared",
             rep("joint", 17), "reads", "joint", "joint", "shared", "shared",
@@ -603,6 +606,7 @@ METABOLITE_FORMATION_BASIS <- data.frame(
             "shared",         # levosimendan
             "joint",          # tenofovirAlafenamide
             "shared",         # esketamine
+            "joint",          # spironolactone
             "joint"),         # remdesivir
   uses = c("libraryReferenceClearance", "hydromorphone",
            "libraryReferenceClearance",
@@ -611,6 +615,6 @@ METABOLITE_FORMATION_BASIS <- data.frame(
            "M6SUZ", "aprocitentan", NA_character_,
            rep(NA_character_, 3), "dihydroartemisininSet",
            "levosimendanOR1896Chain", NA_character_,
-           "esketamineParameters", NA_character_),
+           "esketamineParameters", NA_character_, NA_character_),
   stringsAsFactors = FALSE
 )

@@ -73,3 +73,32 @@ for the 4 L circle (`papers/pending-work.csv`).
 - Fresh gas adding to the delivered ventilation: "Our approach is correct with the
   ventilators in the United States. However, we should make a note in the
   documentation about this."
+
+## Second report, received 2026-12-01 (three further passes, the same commit)
+
+Shafer asked Devin to finish. Its second file repeats the first report and adds
+three addenda: the time until threshold (A4), the physiology review (F2), the
+drug and scenario pages (F3), the code behind each row of `gas-differences.md`
+(F4), the coefficient slopes and their readers (B1), and a run of 22 gas test
+files at `964b6fe` (210 tests, none failing). Still not read: any paper, the
+GasMan source, the fat-free-mass branch of the body, recovery's per-segment
+body, three Visualizer scenario pages. Checked by Claude Code on 2026-12-01 on
+the same worktree. Nothing changed; the fixes wait with the others.
+
+| ID | Finding | Checked here | Verdict | Fix |
+|---|---|---|---|---|
+| D-11 | The physiology review gives nitrous oxide's uptake at one minute as 0.86 L/min | 70% in 8 L/min at 4.5 L/min set, 70 kg: 0.896 at one minute, then 0.413, 0.221, 0.133 | Confirmed | 0.90, 0.41, 0.22, 0.13 |
+| D-12 | The review's "the excess is pushed out and dilutes what remains" is not true of carbon dioxide | Follows from D-01; Devin's diffusion-hypoxia case shows end-tidal carbon dioxide 28.62, 28.59, 28.52, 28.43 mmHg across the switch, no dip | Confirmed with D-01 | True once D-01 is fixed; recompute the review's numbers then |
+| D-13 | The blood-gas hover reads the series as steps (`seriesStepAt()`), the plot draws straight lines | `bloodGasHover()` does use `seriesStepAt()` | Confirmed, small: between points the hover can differ from the line by one step's change | Interpolate within an interval and step only at a repeated time |
+| D-14 | `sevoflurane-washin.md`: "about two-thirds of each breath is rebreathed" at 1 L/min | Fresh share 0.2349 at a delivered 6.376 L/min, so 76.5% rebreathed | Confirmed | "about three-quarters" |
+| D-15 | `mac-and-age.md`: 1.4532 and 1.4534 at 4 minutes, 1.78 per cent called alveolar, 0.87 MAC; `emergence-desflurane.md`: sevoflurane "about 0.96" | Alveolar 1.5186 and 1.5188 at 4 minutes (brain 1.0527); at 60 minutes alveolar 1.808, brain 1.771; 0.888 MAC alveolar at 20 | Confirmed: stale since the Esper coefficients, and missed by the read-through of #1081 | Rerun and say which line is meant |
+| D-16 | `gas-differences.md` has no row for altitude, body temperature, arterial oxygen and the dissociation curve, or pH and the alpha-stat and pH-stat readings | The table's rows are as listed | Confirmed | Add the rows; the letter to Dr Philip rests on this table |
+| D-17 | Desflurane's time until threshold at 119.9 min is 6.92 against a forward crossing of 7.20 | Not re-run; Devin's confidence is medium and it proposes no change | Open | Compare at exactly 120.0 when the fixes are built |
+
+**Also from the second report.** The gas time until threshold agrees with a
+forward simulation within 2.1% for sevoflurane (6.129 against 6.263 min), and the
+coupled recovery takes the same carbon dioxide excretion as the engine, so the
+D-01 fix belongs there too. 34 of 35 numbers in the physiology review reproduce
+(D-11 the exception). Every numerical reader of the gas properties goes through
+`gasPropertiesOf(body)`. One point left for the paper: whether Esper's patients'
+mean haematocrit was near the 45% the haematocrit slope is anchored at.

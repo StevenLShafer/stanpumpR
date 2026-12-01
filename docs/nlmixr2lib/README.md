@@ -59,7 +59,7 @@ git clone --depth 1 https://github.com/nlmixr2/nlmixr2lib /tmp/nlmixr2lib
 ```
 
 ```bash
-Rscript --vanilla data-raw/nlmixr2libCrossCheck.R /tmp/nlmixr2lib .
+LC_ALL=C Rscript --vanilla data-raw/nlmixr2libCrossCheck.R /tmp/nlmixr2lib .
 ```
 
 It takes about a minute and a half and rewrites every file here, `summary.md` included. `summary.md` records the nlmixr2lib version and commit, and stanpumpR's commit. The first run was against nlmixr2lib 0.3.2.9000 (e2b902f, 2026-11-06).

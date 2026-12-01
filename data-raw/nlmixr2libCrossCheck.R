@@ -31,7 +31,7 @@
 #
 # Usage (base R only, from any directory):
 #   git clone --depth 1 https://github.com/nlmixr2/nlmixr2lib <dir>
-#   Rscript --vanilla data-raw/nlmixr2libCrossCheck.R <dir> [<stanpumpR repo>]
+#   LC_ALL=C Rscript --vanilla data-raw/nlmixr2libCrossCheck.R <dir> [<stanpumpR repo>]
 # The repository defaults to the working directory.  The outputs are rewritten
 # in full on every run.
 

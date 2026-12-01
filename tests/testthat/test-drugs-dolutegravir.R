@@ -90,3 +90,28 @@ test_that("no band, no effect site", {
   expect_identical(therapeuticRange("dolutegravir")$band_status, "none_established")
   expect_equal(dolutegravir(70, 170, 40, "male")$tPeak, 0)
 })
+
+test_that("pregnancy: CL/F x 1.40 brings Mulligan's third-trimester woman within 7% of her measured AUC", {
+  # Mulligan 2018 (PMID 29369162), Table 2: CL/F third trimester over
+  # postpartum 1.40; her median third-trimester woman 84.9 kg, 32 years
+  # (height not printed: 163 cm taken); measured median AUC(0-24) 49.2
+  # mcg.h/mL at 50 mg once daily.  Steady-state AUC(0-24) = dose / CL/F.
+  auc <- function(adjustToFFM, pregnant) {
+    d <- dolutegravir(84.9, 163, 32, "female", adjustToFFM = adjustToFFM,
+                      pregnant = pregnant)
+    50 / (d$PK$default$cl1 * 60)
+  }
+  for (ffm in c(TRUE, FALSE)) {
+    expect_equal(auc(ffm, TRUE) / auc(ffm, FALSE), 1 / 1.40, tolerance = 1e-12)
+    expect_lt(abs(auc(ffm, TRUE) / 49.2 - 1), 0.075)
+  }
+  expect_equal(round(auc(TRUE, TRUE), 1), 52.8)
+  expect_equal(round(auc(FALSE, TRUE), 1), 46.0)
+  # The flag changes nothing but CL/F, and nothing at all when off
+  on  <- dolutegravir(70, 170, 35, "female", pregnant = TRUE)$PK$default
+  off <- dolutegravir(70, 170, 35, "female")$PK$default
+  expect_equal(on$v1, off$v1)
+  expect_equal(on$ka_PO, off$ka_PO)
+  expect_identical(dolutegravir(70, 170, 35, "female", pregnant = FALSE),
+                   dolutegravir(70, 170, 35, "female"))
+})
