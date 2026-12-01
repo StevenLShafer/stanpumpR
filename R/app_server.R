@@ -910,6 +910,19 @@ app_server <- function(input, output, session) {
     tryCatch(isolate(weight()), error = function(e) 70)
   }
 
+  # Altitude for the gas rules (ensureGasAir() adds oxygen with the air at
+  # altitude): that in force at time 0, which with physiology events is the
+  # event's at time 0 or sea level, and otherwise the slider's.  Never an
+  # error: sea level then.
+  gasRuleAltitude <- function() {
+    tryCatch(isolate({
+      events <- physiologyEventsFrom(eventTable())
+      if (nrow(events) == 0) altitudeFromInput(input$physiology_altitude)
+      else if (events$Time[1] <= 0) events$altitude[1]
+      else ALTITUDE_DEFAULT
+    }), error = function(e) ALTITUDE_DEFAULT)
+  }
+
   showDoseTableFull <- function() {
     showNotification(sprintf("The dose table holds at most %d doses. Delete some doses first.",
                              MAX_DOSE_ROWS - 1L), type = "error", duration = 10)
@@ -934,7 +947,7 @@ app_server <- function(input, output, session) {
       showNotification(DOSE_TABLE_UNAPPLIED_MESSAGE, type = "warning", duration = 10)
       return(FALSE)
     }
-    dt <- doseTableWithinLimit(applyGasTableRules(dt, gasVentilationWeight()))
+    dt <- doseTableWithinLimit(applyGasTableRules(dt, gasVentilationWeight(), gasRuleAltitude()))
     if (is.null(dt)) {
       showDoseTableFull()
       return(FALSE)
@@ -950,7 +963,7 @@ app_server <- function(input, output, session) {
   gasRowsProblem <- reactive({
     dt <- doseTable()
     if (is.null(dt) || !any(isGasDrug(dt$Drug))) return(NULL)
-    if (identicalTable(applyGasTableRules(dt, gasVentilationWeight()), dt)) return(NULL)
+    if (identicalTable(applyGasTableRules(dt, gasVentilationWeight(), gasRuleAltitude()), dt)) return(NULL)
     sprintf(paste("An inhaled agent needs its oxygen and ventilation rows, and the dose table,",
                   "which holds at most %d doses, has no room for them. Delete some doses."),
             MAX_DOSE_ROWS - 1L)
@@ -961,7 +974,7 @@ app_server <- function(input, output, session) {
     # Suggest Dosing, restoring a bookmark -- passes through here, so this is
     # where the gas rules (see applyGasTableRules()) are enforced.  Fixing the
     # table sets doseTable() again, which brings this observer straight back.
-    fixed <- applyGasTableRules(doseTable(), gasVentilationWeight())
+    fixed <- applyGasTableRules(doseTable(), gasVentilationWeight(), gasRuleAltitude())
     if (!identicalTable(fixed, doseTable())) {
       # The dialogs' tables arrive with the rules applied and within the row
       # limit (commitDoseTable()); a link's table (restoredDoseTable() keeps
@@ -982,6 +995,21 @@ app_server <- function(input, output, session) {
     # history: there are no earlier drafts to step back to.
     doseTableHistory()$do(doseTable())$clear()
   })
+
+  # The gas rules read the altitude at the start (gasRuleAltitude()): when
+  # it changes, they are applied again, so that oxygen joins the air as the
+  # altitude is raised.  Not while the grid holds unapplied edits, which a
+  # write to doseTable() would discard; the rules then run when they are
+  # applied.
+  observeEvent(list(input$physiology_altitude,
+                    tryCatch(physiologyEvents(), error = function(e) NULL)), {
+    dt <- doseTable()
+    if (is.null(dt) || !identicalTable(doseTableDraft(), dt)) return()
+    fixed <- applyGasTableRules(dt, gasVentilationWeight(), gasRuleAltitude())
+    if (identicalTable(fixed, dt)) return()
+    fixed <- doseTableWithinLimit(fixed)
+    if (!is.null(fixed)) doseTable(fixed)
+  }, ignoreInit = TRUE)
 
   observe({
     shinyjs::toggleState(
@@ -1041,7 +1069,7 @@ app_server <- function(input, output, session) {
 
     # As soon as a gas is entered, apply the gas rules: oxygen alongside
     # nitrous oxide, flows rounded to 0.1 L/min, and a ventilation row.
-    withVentilation <- applyGasTableRules(data, gasVentilationWeight())
+    withVentilation <- applyGasTableRules(data, gasVentilationWeight(), gasRuleAltitude())
     if (!identicalTable(withVentilation, data)) {
       # The rows the gas rules add must fit too: nitrous oxide typed into
       # the last rows took the draft past the limit, and the grid showed only

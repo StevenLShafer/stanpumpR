@@ -526,9 +526,10 @@ test_that("ensureGasOxygen: counts the oxygen an air flow already carries", {
   )
   out <- ensureGasOxygen(DT)
   Q_O2 <- as.numeric(out$Dose[out$Drug == "oxygen"])
-  # (0.21 * 4 - 0.2093 * 2) / 0.79 = 0.533 -> 0.5
-  expect_equal(Q_O2, 0.5)
-  # Rounding the flow to 0.1 L/min moves the fraction off 21% slightly.
+  # (0.21 * 4 - 0.2093 * 2) / 0.79 = 0.533 -> 0.53 (two significant figures
+  # below 1 L/min)
+  expect_equal(Q_O2, 0.53)
+  # Rounding the flow moves the fraction off 21% slightly.
   expect_equal((Q_O2 + AIR_FRACTION_O2 * 2) / (Q_O2 + 4), 0.21, tolerance = 0.05)
 })
 
@@ -552,7 +553,7 @@ test_that("applyGasTableRules: nitrous oxide alone yields oxygen and ventilation
   )
   out <- applyGasTableRules(DT, weight = 60)
   expect_equal(out$Drug, c("nitrousOxide", "oxygen", "ventilation", ""))
-  expect_equal(out$Dose[2], "0.5")                       # 0.21 / 0.79 * 2 = 0.53
+  expect_equal(out$Dose[2], "0.53")                      # 0.21 / 0.79 * 2 = 0.53
   expect_equal(as.numeric(out$Dose[3]), defaultGasVentilation(60))
   expect_true(validateDoseTableInput(out))
   expect_identical(applyGasTableRules(out, weight = 60), out)
@@ -579,10 +580,14 @@ test_that("ensureGasAir: a gas with no fresh gas is given air at the ventilator'
   expect_equal(ruled$Dose[2], ruled$Dose[3])
   expect_identical(applyGasTableRules(ruled, weight = 70), ruled)
 
-  # Left alone: an air row already there (0 too), a carrier already flowing,
-  # no ventilation to take the rate from, no gas
+  # An air row at 0 at the start is given the rate (Shafer, 2026-12-01: "Do
+  # not start at air = 0"); one the user set above 0 is left alone
   zero <- mk(c("sevoflurane", "air", "ventilation"), c("0", "0", "5.1"))
-  expect_identical(ensureGasAir(zero), zero)
+  expect_equal(ensureGasAir(zero)$Dose[1:3], c("0", "5.1", "5.1"))
+  set <- mk(c("sevoflurane", "air", "ventilation"), c("0", "0.5", "5.1"))
+  expect_identical(ensureGasAir(set), set)
+  # Left alone: a carrier already flowing, no ventilation to take the rate
+  # from, no gas
   o2 <- mk(c("sevoflurane", "oxygen", "ventilation"), c("2", "2", "5.1"))
   expect_identical(ensureGasAir(o2), o2)
   noVent <- mk("sevoflurane", "0")
@@ -591,9 +596,11 @@ test_that("ensureGasAir: a gas with no fresh gas is given air at the ventilator'
   # an oxygen flow still blank or 0 is not a carrier
   blank <- mk(c("oxygen", "sevoflurane", "ventilation"), c("", "0", "5.1"))
   expect_true("air" %in% ensureGasAir(blank)$Drug)
-  # the smallest patient's air is a flow a flowmeter has
+  # the smallest patient's air is the ventilation's rate, to two significant
+  # figures (Shafer, 2026-12-01), where 0.1 L/min was 16 times it
   small <- applyGasTableRules(typed, weight = MIN_WEIGHT)
-  expect_gte(as.numeric(small$Dose[small$Drug == "air"]), 0.1)
+  expect_equal(small$Dose[small$Drug == "air"], small$Dose[small$Drug == "ventilation"])
+  expect_identical(applyGasTableRules(small, weight = MIN_WEIGHT), small)
 })
 
 # Steven L. Shafer, 2026-11-30: "As soon as ventilation is added it should
@@ -627,12 +634,12 @@ test_that("ensureGasAir: air from the moment the ventilation starts", {
   expect_true("0" %in% lateAir$Time[lateAir$Drug == "air"])
   expect_identical(ensureGasAir(lateAir), lateAir)
 
-  # left alone: a fresh gas flowing when the ventilation starts, or an air
-  # flow the user entered for that time, 0 included (a closed circle, asked for)
+  # left alone: a fresh gas flowing when the ventilation starts
   o2 <- mk(c("oxygen", "ventilation"), c("0", "0"), c("2", "4.5"))
   expect_identical(ensureGasAir(o2), o2)
-  closed <- mk(c("air", "oxygen", "ventilation"), c("0", "10", "0"), c("0", "2", "4.5"))
-  expect_identical(ensureGasAir(closed), closed)
+  # air at 0 for the start, the oxygen only later: the air is set
+  closed <- ensureGasAir(mk(c("air", "oxygen", "ventilation"), c("0", "10", "0"), c("0", "2", "4.5")))
+  expect_equal(closed$Dose[1:3], c("4.5", "2", "4.5"))
   # the ventilation starts later than the fresh gas
   early <- mk(c("oxygen", "ventilation"), c("0", "5"), c("2", "4.5"))
   expect_identical(ensureGasAir(early), early)
@@ -666,10 +673,10 @@ test_that("ensureGasAir: air from the moment the ventilation starts", {
   airRows <- laterBlank[laterBlank$Drug == "air", ]
   expect_equal(airRows$Dose[airRows$Time == "0"], "4.5")
   expect_equal(airRows$Dose[airRows$Time == "10"], "")
-  # air set to 0 before the start stays 0: a blank air row before the start
-  # is not filled over it (CodeRabbit on PR 1095)
-  zeroThenBlank <- mk(c("air", "air", "ventilation"), c("0", "9", "10"), c("0", "", "4.5"))
-  expect_identical(ensureGasAir(zeroThenBlank), zeroThenBlank)
+  # air set to 0 before the start: that row is given the rate, and a blank
+  # air row beside it is not filled as well
+  zeroThenBlank <- ensureGasAir(mk(c("air", "air", "ventilation"), c("0", "9", "10"), c("0", "", "4.5")))
+  expect_equal(zeroThenBlank$Dose[1:3], c("4.5", "", "4.5"))
 })
 
 # Steven L. Shafer, 2026-12-01: "When oxygen is on, the ventilator is on, and
@@ -692,9 +699,11 @@ test_that("air is added when the fresh gas at the start brings less oxygen than 
   # (Gemini's round-3 audit, G-01)
   n2o <- applyGasTableRules(gas("nitrousOxide", "0.1"), 70)
   expect_equal(n2o$Dose[n2o$Drug == "air"], "4.5")
-  # an air flow the user entered for the start, 0 included, is left alone
+  # an air flow at 0 for the start is set; one above 0 is the user's
   closed <- applyGasTableRules(gas(c("oxygen", "air"), c("0.2", "0")), 70)
-  expect_equal(closed$Dose[closed$Drug == "air"], "0")
+  expect_equal(closed$Dose[closed$Drug == "air"], "4.5")
+  low <- applyGasTableRules(gas(c("oxygen", "air"), c("0.2", "0.1")), 70)
+  expect_equal(low$Dose[low$Drug == "air"], "0.1")
   # a larger patient consumes more: 0.3 L/min is short at 100 kg
   big <- applyGasTableRules(gas("oxygen", "0.3"), 100)
   expect_true("air" %in% big$Drug)
@@ -726,4 +735,44 @@ test_that("the ventilator does not start below the least ventilation that oxygen
   sim <- simulateGases(data.frame(Drug = c("air", "ventilation"), Time = 0, Dose = 3.5),
                        weight = 70, age = 40, maximum = 240)
   expect_gt(min(gasArterialOxygen(sim)$SaO2), 90)
+})
+
+# Steven L. Shafer, 2026-12-01: "Yes to adding oxygen when at altitude", so
+# that a run cannot start hypoxic there.
+test_that("at altitude the rules add oxygen with the air", {
+  vent <- data.frame(Drug = "ventilation", Time = "0", Dose = "4.5", Units = "L/min",
+                     stringsAsFactors = FALSE)
+  expect_equal(gasStartOxygenFraction(0), AIR_FRACTION_O2)
+  expect_equal(gasStartOxygenFraction(NA), AIR_FRACTION_O2)
+  # the inspired oxygen of air at sea level
+  f <- gasStartOxygenFraction(5000)
+  expect_equal(f * (barometricPressure(5000) - 47), AIR_FRACTION_O2 * (barometricPressure(0) - 47))
+  expect_false("oxygen" %in% applyGasTableRules(vent, 70, 0)$Drug)
+  high <- applyGasTableRules(vent, 70, 5000)
+  expect_equal(high$Drug, c("air", "oxygen", "ventilation"))
+  expect_equal(high$Dose, c("3.4", "1.1", "4.5"))
+  expect_identical(applyGasTableRules(high, 70, 5000), high)
+  # air already flowing: oxygen is added to it; oxygen the user set is kept
+  onAir <- applyGasTableRules(rbind(transform(vent, Drug = "air"), vent), 70, 5000)
+  expect_equal(onAir$Dose[onAir$Drug == "oxygen"], "1.4")
+  own <- rbind(transform(vent, Drug = "air"), transform(vent, Drug = "oxygen", Dose = "0.5"), vent)
+  expect_identical(applyGasTableRules(own, 70, 5000), own)
+  # the engine's patient starts oxygenated and is not stopped
+  for (altitude in c(3000, 5000, 7000)) {
+    d <- applyGasTableRules(vent, 70, altitude)
+    sim <- simulateGases(data.frame(Drug = d$Drug, Time = 0, Dose = as.numeric(d$Dose)),
+                         weight = 70, height = 170, age = 35, sex = "male", maximum = 30,
+                         altitude = altitude)
+    expect_null(gasHypoxiaStop(sim))
+    expect_gt(utils::tail(gasArterialOxygen(sim)$SaO2, 1), 93)
+  }
+})
+
+test_that("flows below 1 L/min keep two significant figures", {
+  expect_equal(gasFlowRound(c(4.56, 1.04, 0.964, 0.0637, 0)), c(4.6, 1, 0.96, 0.064, 0))
+  DT <- data.frame(Drug = c("air", "oxygen", "ventilation"), Time = "0",
+                   Dose = c("0.0637", "0.04", "0.0637"), Units = "L/min", stringsAsFactors = FALSE)
+  out <- roundGasFlows(DT)
+  expect_equal(out$Dose, c("0.064", "0.04", "0.064"))
+  expect_identical(roundGasFlows(out), out)
 })

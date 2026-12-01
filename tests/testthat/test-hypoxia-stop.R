@@ -14,11 +14,12 @@ hypoxiaStart <- function(session, dt) {
   session$env$setDoseTable(dt, timeFormat("minutes", "relative"))
   session$flushReact()
 }
-# Air entered as 0: the dose table's rules add air when the fresh gas brings
-# less oxygen than is consumed, unless the user set the air (ensureGasAir())
+# Air set to 0.01 L/min: the dose table's rules set the air when the fresh gas
+# brings less oxygen than is consumed, unless the user set an air flow above
+# 0 (ensureGasAir())
 hypoxiaTable <- function(oxygen)
   data.frame(Drug = c("propofol", "oxygen", "air", "ventilation"), Time = "0",
-             Dose = c("200", oxygen, "0", "4.5"), Units = c("mg", "L/min", "L/min", "L/min"),
+             Dose = c("200", oxygen, "0.01", "4.5"), Units = c("mg", "L/min", "L/min", "L/min"),
              stringsAsFactors = FALSE)
 
 test_that("the stop is the first time the saturation reaches 50%", {
@@ -105,8 +106,9 @@ test_that("everything stops at that time: the gases and the intravenous drugs", 
 test_that("a run stopped at the start says so in the plot area, in the plot's time", {
   local_mocked_bindings(helpSearchIndexBuild = function(...) invisible(FALSE))
   shiny::testServer(app_server, {
-    dt <- data.frame(Drug = c("propofol", "air", "ventilation"), Time = "0",
-                     Dose = c("200", "4.5", "4.5"), Units = c("mg", "L/min", "L/min"),
+    # oxygen the user set, too little for 7,000 m: the rules leave it alone
+    dt <- data.frame(Drug = c("propofol", "air", "oxygen", "ventilation"), Time = "0",
+                     Dose = c("200", "4.5", "0.1", "4.5"), Units = c("mg", "L/min", "L/min", "L/min"),
                      stringsAsFactors = FALSE)
     hypoxiaStart(session, dt)
     session$setInputs(physiology_altitude = 7000)

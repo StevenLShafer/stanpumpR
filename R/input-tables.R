@@ -135,7 +135,7 @@ gasEarliestRow <- function(time, rows) {
 # row is added at once with a BLANK dose, and a blank oxygen dose is filled in
 # when the nitrous oxide flow becomes known.  An oxygen dose the user has
 # entered -- including an explicit 0 -- is never overwritten.
-ensureGasOxygen <- function(DT) {
+ensureGasOxygen <- function(DT, altitude = 0) {
   if (!is.data.frame(DT) || !all(c("Drug", "Time", "Dose", "Units") %in% names(DT))) return(DT)
 
   drug <- as.character(DT$Drug)
@@ -154,9 +154,11 @@ ensureGasOxygen <- function(DT) {
   # Oxygen flow giving a fresh-gas oxygen fraction of GAS_INITIAL_O2_FRACTION:
   #   (Q_O2 + AIR_FRACTION_O2 * Q_air) / (Q_O2 + Q_N2O + Q_air) = f
   # Blank until there is a nitrous oxide flow to take 21% of.
-  f <- GAS_INITIAL_O2_FRACTION
+  # (at altitude, the fraction that gives sea-level air's inspired oxygen:
+  # gasStartOxygenFraction())
+  f <- max(GAS_INITIAL_O2_FRACTION, gasStartOxygenFraction(altitude))
   target <- if (Q_N2O > 0) {
-    as.character(max(0, round((f * (Q_N2O + Q_air) - AIR_FRACTION_O2 * Q_air) / (1 - f), 1)))
+    as.character(max(0, gasFlowRound((f * (Q_N2O + Q_air) - AIR_FRACTION_O2 * Q_air) / (1 - f))))
   } else {
     ""
   }
@@ -182,7 +184,15 @@ ensureGasOxygen <- function(DT) {
   DT
 }
 
-# Round the gas flows and the ventilation to the nearest 0.1 L/min (Shafer,
+# A gas flow as a flowmeter is set: to 0.1 L/min from 1 L/min, and to two
+# significant figures below it (Steven L. Shafer, 2026-12-01, "Yes"; the
+# default ventilation's own rounding, defaultGasVentilation()).  Until then
+# every flow was rounded to 0.1 L/min, so an infant's 0.064 L/min of air
+# became 0.1 and a flow of 0.04 became 0 (the round-3 audits).
+gasFlowRound <- function(x) ifelse(abs(x) >= 1, round(x, 1), signif(x, 2))
+
+# Round the gas flows and the ventilation to the nearest 0.1 L/min, or below
+# 1 L/min to two significant figures (gasFlowRound(); Shafer,
 # 2026-10-05).  Flowmeters and ventilators are not set more finely than that.
 # The vaporiser settings, in %, are left alone.  Only doses that actually change
 # are rewritten, so "2" stays "2" rather than becoming "2.0" or vice versa.
@@ -191,11 +201,11 @@ roundGasFlows <- function(DT) {
 
   flow <- which(isGasDrug(as.character(DT$Drug)) & as.character(DT$Units) == "L/min")
   dose <- suppressWarnings(as.numeric(as.character(DT$Dose[flow])))
-  change <- !is.na(dose) & abs(round(dose, 1) - dose) > 1e-9
+  change <- !is.na(dose) & abs(gasFlowRound(dose) - dose) > 1e-9 * pmax(abs(dose), 1e-6)
   if (!any(change)) return(DT)
 
   DT$Dose <- as.character(DT$Dose)
-  DT$Dose[flow[change]] <- as.character(round(dose[change], 1))
+  DT$Dose[flow[change]] <- as.character(gasFlowRound(dose[change]))
   DT
 }
 
@@ -225,13 +235,16 @@ roundGasFlows <- function(DT) {
 # less oxygen than the patient consumes (gasOxygenAtFlowmeter(); none at all
 # included) and the table has no air row of the user's own at that
 # time; an air row named by hand with its flow still blank is given the same
-# rate.  An air flow the user entered for that time, 0 included, is left
-# alone: that is how a closed circle is asked for.  Run after
+# rate, and so is an air flow of 0 in force at that time (Shafer, 2026-12-01:
+# "Do not start at air = 0"; until then a 0 the user entered was left alone,
+# as the way to ask for a closed circle).  An air flow above 0 the user set
+# is left alone.  At altitude oxygen is added with the air (below).  Run after
 # ensureGasVentilation(), whose rate it reads.  Like the other rules it writes
 # a visible, editable row, not a hidden engine default, and returns DT
 # untouched when there is nothing to do.
-ensureGasAir <- function(DT, weight = 70) {
+ensureGasAir <- function(DT, weight = 70, altitude = 0) {
   if (!is.data.frame(DT) || !all(c("Drug", "Time", "Dose", "Units") %in% names(DT))) return(DT)
+  unchanged <- DT
 
   drug <- as.character(DT$Drug)
   dose <- suppressWarnings(as.numeric(as.character(DT$Dose)))
@@ -266,39 +279,81 @@ ensureGasAir <- function(DT, weight = 70) {
   flow <- ifelse(is.na(inForce), 0, inForce)
   supplied <- flow[["oxygen"]] + AIR_FRACTION_O2 * flow[["air"]]
   consumed <- gasOxygenAtFlowmeter(weight)
-  if (supplied >= consumed) return(DT)
-  # a flowmeter's 0.1 L/min (roundGasFlows()), and never 0
-  rate <- as.character(max(round(dose[vent[1]], 1), 0.1))
-
-  # Air named by hand, its flow not yet typed: the same rate.  A flow the
-  # user entered for the start, 0 included, is never overwritten.
-  # (only one at or before the start: a blank air row for later must not
-  # leave the circle closed until then; CodeRabbit on PR 1088)
-  air <- which(drug == "air")
-  # An air setting in force at the start, 0 included, is left alone: a blank
-  # air row before the start is not filled over it (CodeRabbit on PR 1095)
-  if (!is.na(inForce[["air"]])) return(DT)
-  atStart <- gasFlowsAtStart(as.character(DT$Time), start)
-  blank <- air[(is.na(DT$Dose[air]) | as.character(DT$Dose[air]) == "") & atStart[air]]
-  if (length(blank) > 0) {
-    for (col in c("Drug", "Time", "Dose", "Units")) DT[[col]] <- as.character(DT[[col]])
-    first <- blank[1]
-    DT$Dose[first] <- rate
-    if (is.na(DT$Time[first]) || DT$Time[first] == "") DT$Time[first] <- start
-    if (is.na(DT$Units[first]) || DT$Units[first] == "") DT$Units[first] <- "L/min"
-    return(DT)
-  }
-
+  # At altitude the fresh gas is air and oxygen in the proportion whose
+  # inspired oxygen is sea-level air's (Steven L. Shafer, 2026-12-01: "Yes to
+  # adding oxygen when at altitude"), the two together at the ventilation's
+  # rate; at sea level the fraction is air's own and no oxygen is added.
+  fraction <- gasStartOxygenFraction(altitude)
+  enrich <- fraction > AIR_FRACTION_O2 + 1e-6
   for (col in c("Drug", "Time", "Dose", "Units")) DT[[col]] <- as.character(DT[[col]])
-  # directly above the ventilation row, with the other gases
-  at <- vent[1]
-  new <- DT[at, , drop = FALSE]
-  new$Drug <- "air"; new$Time <- start; new$Units <- "L/min"
-  new$Dose <- rate
-  DT <- rbind(DT[seq_len(at - 1), , drop = FALSE], new, DT[at:nrow(DT), , drop = FALSE])
-  rownames(DT) <- NULL
+  original <- DT
+  time <- DT$Time
+  # One gas's flow at the start: over its 0 in force then (Shafer, 2026-12-01:
+  # "Do not start at air = 0. As soon as ventilation appears, air is set per
+  # the rules described. The user can switch it, but at least it is starting
+  # at a good value"; the dose grid writes 0 for a drug just named), into its
+  # blank row for the start, or as a new row above the ventilation's.  A flow
+  # above 0 the user set is never reached here.
+  setFlow <- function(DT, gas, rate) {
+    drug <- as.character(DT$Drug)
+    dose <- suppressWarnings(as.numeric(DT$Dose))
+    filled <- function(x) !is.na(x) & x != ""
+    complete <- !is.na(dose) & filled(drug) & filled(DT$Time) & filled(DT$Units)
+    at <- gasRowAtStart(DT$Time, dose, drug == gas & complete, start)
+    if (is.na(at)) {
+      rows <- which(drug == gas)
+      blank <- rows[(is.na(DT$Dose[rows]) | DT$Dose[rows] == "") &
+                      gasFlowsAtStart(DT$Time, start)[rows]]
+      if (length(blank) > 0) at <- blank[1]
+    }
+    if (!is.na(at)) {
+      DT$Dose[at] <- rate
+      if (is.na(DT$Time[at]) || DT$Time[at] == "") DT$Time[at] <- start
+      if (is.na(DT$Units[at]) || DT$Units[at] == "") DT$Units[at] <- "L/min"
+      return(DT)
+    }
+    # directly above the earliest ventilation row, with the other gases
+    v <- which(drug == "ventilation" & DT$Time == start)[1]
+    new <- DT[v, , drop = FALSE]
+    new$Drug <- gas; new$Time <- start; new$Units <- "L/min"; new$Dose <- rate
+    DT <- rbind(DT[seq_len(v - 1), , drop = FALSE], new, DT[v:nrow(DT), , drop = FALSE])
+    rownames(DT) <- NULL
+    DT
+  }
+  # as a flowmeter is set (gasFlowRound())
+  asFlow <- function(x) as.character(gasFlowRound(x))
+
+  # Air, when the fresh gas brings less oxygen than is consumed and no air
+  # flow above 0 is in force
+  if (supplied < consumed && flow[["air"]] <= 0) {
+    rate <- dose[vent[1]] * (1 - fraction) / (1 - AIR_FRACTION_O2)
+    DT <- setFlow(DT, "air", asFlow(rate))
+    flow[["air"]] <- as.numeric(asFlow(rate))
+  }
+  # Oxygen, at altitude, when no oxygen flow above 0 is in force and the
+  # other fresh gases' oxygen is below that fraction
+  if (enrich && flow[["oxygen"]] <= 0) {
+    others <- sum(flow[setdiff(names(flow), "oxygen")])
+    need <- (fraction * others - AIR_FRACTION_O2 * flow[["air"]]) / (1 - fraction)
+    if (others > 0 && gasFlowRound(need) > 0) DT <- setFlow(DT, "oxygen", asFlow(need))
+  }
+  if (identical(DT$Dose, original$Dose) && nrow(DT) == nrow(original)) return(unchanged)
   DT
 }
+
+# The oxygen fraction of the fresh gas a ventilated patient starts on: air's
+# at sea level, and at altitude the fraction whose humidified inspired oxygen
+# is that of air at sea level, at most GAS_START_OXYGEN_MAX_FRACTION.  An
+# unreadable altitude is sea level.
+gasStartOxygenFraction <- function(altitude = 0) {
+  altitude <- suppressWarnings(as.numeric(altitude))
+  if (length(altitude) != 1 || !is.finite(altitude) || altitude <= 0) return(AIR_FRACTION_O2)
+  altitude <- min(altitude, ALTITUDE_MAX)
+  seaLevel <- barometricPressure(0) - WATER_VAPOUR_PRESSURE
+  min(GAS_START_OXYGEN_MAX_FRACTION,
+      AIR_FRACTION_O2 * seaLevel / (barometricPressure(altitude) - WATER_VAPOUR_PRESSURE))
+}
+GAS_START_OXYGEN_MAX_FRACTION <- 0.95
 
 # The oxygen a patient consumes, L/min as a flowmeter reads it (dry, at
 # GAS_FLOWMETER_TEMPERATURE): the fresh gas must bring at least this much.
@@ -312,11 +367,17 @@ gasOxygenAtFlowmeter <- function(weight = 70) {
 # before that time (of rows at one time, the last entered), NA when it has no
 # such row with a dose.  `rows` marks the gas's rows.
 gasSettingAtStart <- function(time, dose, rows, start) {
+  at <- gasRowAtStart(time, dose, rows, start)
+  if (is.na(at)) NA_real_ else dose[at]
+}
+
+# ... and the row that gives it, NA for none
+gasRowAtStart <- function(time, dose, rows, start) {
   at <- which(rows & !is.na(dose) & gasFlowsAtStart(time, start))
-  if (length(at) == 0) return(NA_real_)
+  if (length(at) == 0) return(NA_integer_)
   t <- gasTimeValue(time[at])$value
   t[is.na(t)] <- Inf   # a time read only as the ventilation's own: at the start
-  dose[at[max(which(t == max(t)))]]
+  at[max(which(t == max(t)))]
 }
 
 # A dose table time as a number for ordering: a number as it is, a clock time
@@ -349,11 +410,11 @@ gasFlowsAtStart <- function(time, start) {
 # then ventilation (which replaces a 0), then air (at the ventilation's rate).
 # Returns DT untouched when no rule applies, so callers can detect a change
 # with identicalTable().
-applyGasTableRules <- function(DT, weight = 70) {
-  DT <- ensureGasOxygen(DT)
+applyGasTableRules <- function(DT, weight = 70, altitude = 0) {
+  DT <- ensureGasOxygen(DT, altitude)
   DT <- roundGasFlows(DT)
   DT <- ensureGasVentilation(DT, weight)
-  ensureGasAir(DT, weight)
+  ensureGasAir(DT, weight, altitude)
 }
 
 # The dose table held to its row limit: at most MAX_DOSE_ROWS - 1 rows, blank
