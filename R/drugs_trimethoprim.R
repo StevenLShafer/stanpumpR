@@ -43,13 +43,14 @@
 # clearance above is read as its total clearance, including the share
 # converted: the Methods (p. 186) say "40% of the total sulfamethoxazole
 # clearance was estimated to be converted to N-acetyl sulfamethoxazole".
-# [decision] for Shafer: nlmixr2lib's transcription quotes the supplement's
-# control stream as K23 = 0.4*CL/V2 BESIDE K20 = CL/V2, under which the
-# identified total is 1.4 x 0.97 = 1.36 L/h and these curves run 40% high
-# (Devin on #1130).  The supplement is not in the archive
-# (papers/pending-work.csv); the label's healthy steady state of the parent,
-# 57.4 mcg/mL at 800 mg twice daily, is nearer this reading (about 60) than
-# the other (about 43).
+# nlmixr2lib's transcription quotes the supplement's control stream as
+# K23 = 0.4*CL/V2 BESIDE K20 = CL/V2, under which the identified total is
+# 1.4 x 0.97 = 1.36 L/h and these curves run 40% high (Devin on #1130).  The
+# supplement is not in the archive (papers/pending-work.csv); the label's
+# healthy steady state of the parent, 57.4 mcg/mL at 800 mg twice daily, is
+# nearer this reading (about 60) than the other (about 43).  Steven L.
+# Shafer, 2026-12-01: keep 0.97 L/h as the total, as the Methods say, and
+# revisit when the supplement is read.
 #
 # RENAL FUNCTION.  CKD-EPI 2009 (the source says "CKD-EPI"; its data are from
 # 2016-2021, before the 2021 equation was adopted) at the entered serum

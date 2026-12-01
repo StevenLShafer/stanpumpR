@@ -29,6 +29,8 @@ renalDrugs <- c("mycophenolate",  # Cockcroft-Gault on CL and V1 (van Hest 2005)
                 # furosemide (Van Wart 2014): renal clearance linear in
                 # Cockcroft-Gault (R/drugs_furosemide.R)
                 "furosemide",
+                # ciprofloxacin (Guo 2022): a linear MDRD eGFR term on clearance
+                "ciprofloxacin",
                 # allopurinol (Hishe 2023): oxypurinol CL/F a power of
                 # Cockcroft-Gault (R/drugs_allopurinol.R)
                 "allopurinol",
