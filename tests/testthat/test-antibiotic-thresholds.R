@@ -132,8 +132,11 @@ test_that("each antibiotic's help explains that the threshold is free drug at th
   }
   # And the general page carries the same numbers
   md <- helpReadMarkdown("models/recovery")
+  # A drug whose code name is not its display name
+  shown <- c(polymyxinB = "Polymyxin B")
   for (i in seq_len(nrow(tab))) {
-    row <- grep(paste0("^\\| ", tools::toTitleCase(tab$Drug[i]), " \\|"), strsplit(md, "\n")[[1]],
+    name <- if (tab$Drug[i] %in% names(shown)) shown[[tab$Drug[i]]] else tools::toTitleCase(tab$Drug[i])
+    row <- grep(paste0("^\\| ", name, " \\|"), strsplit(md, "\n")[[1]],
                 value = TRUE)
     expect_length(row, 1)
     # The threshold is the last column
