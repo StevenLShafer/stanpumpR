@@ -206,7 +206,7 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
     # keeps instead
     if (g == "oxygen" && !is.null(sim$state[[g]]) && !is.null(sim$timeLine)) {
       inspired <- data.frame(Drug = g, Time = sim$timeLine, Site = OXYGEN_SITES[["inspired"]],
-                             Y = gasInspiredShown(sim, g) * gasDryFraction(sim, inspired = TRUE),
+                             Y = gasInspiredShown(sim, g, basis = "dry"),
                              stringsAsFactors = FALSE)
       out[[g]]$results <- rbind(out[[g]]$results,
                                 inspired[inspired$Time <= maximum, names(out[[g]]$results)])
@@ -284,7 +284,10 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
           nrow(mac) == length(sim$timeLine)) {
         bodies <- if (is.null(sim$bodySteps)) list(sim$body) else sim$bodySteps$body
         bodyRow <- if (is.null(sim$bodyRow)) rep(1L, length(sim$timeLine)) else sim$bodyRow
+        # the inspired gas on the alveolar gas's scale (gasInspiredOn())
         inspiredState <- sim$state
+        for (g in names(inspiredState))
+          inspiredState[[g]][, 1] <- gasInspiredOn(sim, g, "alveolar")
         d <- rep(GAS_CO2_ALVEOLAR_DEAD_SPACE, nrow(mac))
         if (!is.null(sim$ventilation)) d[!(sim$ventilation > 0)] <- 0
         mac$Y <- (1 - d) * gasMacSum(sim$state, 2L, bodyRow, bodies, sim$age) +
@@ -429,6 +432,39 @@ gasDryFraction <- function(sim, inspired = FALSE)
              numeric(1))
 }
 
+#' The inspired gas of one gas on one basis
+#'
+#' The ideal circuit's entry is a blend of two gases counted differently: the
+#' fresh gas, dry at the ambient pressure, and the rebreathed alveolar gas, as
+#' it left the lungs (the engine humidifies only the fresh part as it reaches
+#' the alveoli, \code{gasSystemSoluble()}).  The two differ by the humidity
+#' ratio, 1 at sea level and 37 C, so each part is converted on its own basis
+#' (Devin's review of PR 1154: at 3,000 m a rebreathed 40 per cent read 39).
+#' The engine records the fresh part per row as \code{sim$freshEntry}; without
+#' it (the first row, an open circuit, an earlier caller) the entry is all
+#' fresh gas.
+#' @param sim simulateGases()'s value
+#' @param gas the gas
+#' @param basis "engine" for the entry as stored, "dry" for per cent of the dry
+#'   gas, "alveolar" for the tension it has once humidified in the lungs
+#' @returns a value per row
+#' @keywords internal
+gasInspiredOn <- function(sim, gas, basis = c("engine", "dry", "alveolar"))
+{
+  basis <- match.arg(basis)
+  entry <- sim$state[[gas]][, 1]
+  if (basis == "engine") return(entry)
+  fresh <- sim$freshEntry[[gas]]
+  if (is.null(fresh) || length(fresh) != length(entry)) fresh <- entry
+  fresh[is.na(fresh)] <- entry[is.na(fresh)]
+  fresh <- pmin(pmax(fresh, 0), entry)
+  rebreathed <- entry - fresh
+  ambient <- gasDryFraction(sim, inspired = TRUE)
+  lungs <- gasDryFraction(sim)
+  if (basis == "dry") fresh * ambient + rebreathed * lungs
+  else fresh * ambient / lungs + rebreathed
+}
+
 #' The inspired tension of one gas as shown
 #'
 #' The circuit's entry of the gas's state.  The run's first point is the air
@@ -437,11 +473,12 @@ gasDryFraction <- function(sim, inspired = FALSE)
 #' then 42.68 for oxygen at 7,000 m).
 #' @param sim simulateGases()'s value
 #' @param gas the gas
-#' @returns the tension per row, the engine's unit
+#' @param basis as \code{gasInspiredOn()}
+#' @returns a value per row
 #' @keywords internal
-gasInspiredShown <- function(sim, gas)
+gasInspiredShown <- function(sim, gas, basis = c("engine", "dry", "alveolar"))
 {
-  y <- sim$state[[gas]][, 1]
+  y <- gasInspiredOn(sim, gas, match.arg(basis))
   if (length(y) > 1 && isTRUE(sim$timeLine[1] == 0) && isTRUE(sim$ventilation[1] > 0)) y[1] <- y[2]
   y
 }
@@ -469,11 +506,8 @@ gasEndTidalShown <- function(sim, gas, fraction = FALSE)
   # the circuit's entry as the engine has it (the first point of the FiO2
   # line is shown as the second, gasInspiredShown(), but nothing has been
   # breathed at time 0, so an agent's end-tidal line starts at 0)
-  inspired <- state[, 1]
-  if (fraction) {
-    alveolar <- alveolar * gasDryFraction(sim)
-    inspired <- inspired * gasDryFraction(sim, inspired = TRUE)
-  }
+  inspired <- gasInspiredOn(sim, gas, if (fraction) "dry" else "alveolar")
+  if (fraction) alveolar <- alveolar * gasDryFraction(sim)
   if (isTRUE(sim$body$volumesAsStated)) return(alveolar)
   d <- rep(GAS_CO2_ALVEOLAR_DEAD_SPACE, nrow(state))
   if (!is.null(sim$ventilation)) d[!(sim$ventilation > 0)] <- 0

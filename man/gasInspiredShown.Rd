@@ -4,15 +4,17 @@
 \alias{gasInspiredShown}
 \title{The inspired tension of one gas as shown}
 \usage{
-gasInspiredShown(sim, gas)
+gasInspiredShown(sim, gas, basis = c("engine", "dry", "alveolar"))
 }
 \arguments{
 \item{sim}{simulateGases()'s value}
 
 \item{gas}{the gas}
+
+\item{basis}{as \code{gasInspiredOn()}}
 }
 \value{
-the tension per row, the engine's unit
+a value per row
 }
 \description{
 The circuit's entry of the gas's state.  The run's first point is the air

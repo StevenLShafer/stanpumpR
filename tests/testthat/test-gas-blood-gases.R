@@ -349,6 +349,38 @@ test_that("the oxygen panel reads fractions of the dry gas at any altitude", {
   expect_gt(ol$FiO2[n], ol$EtO2[n])
 })
 
+# Devin's review of PR 1154: the circuit's entry is fresh gas, dry at the
+# ambient pressure, and rebreathed alveolar gas, humidified; one factor for
+# the two read low-flow oxygen as 96.4% at 3,000 m
+test_that("the rebreathed part of the inspired gas is converted on the lungs' basis", {
+  d <- data.frame(Drug = c("oxygen", "ventilation"), Time = 0, Dose = c(0.5, 6), Units = "L/min")
+  shown <- function(altitude) {
+    sim <- simulateGases(d, weight = 70, height = 170, age = 35, sex = "male", maximum = 180,
+                         altitude = altitude)
+    ol <- gasDrugEntries(sim, d, maximum = 180, age = 35)$oxygen$oxygenLines
+    n <- nrow(ol)
+    entry <- sim$state$oxygen[n, 1]
+    fresh <- sim$freshEntry$oxygen[n]
+    list(FiO2 = ol$FiO2[n], entry = entry, fresh = fresh, body = sim$body,
+         alveolar = gasInspiredOn(sim, "oxygen", "alveolar")[n])
+  }
+  high <- shown(3000)
+  # most of the inspired gas is rebreathed
+  expect_lt(high$fresh / high$entry, 0.2)
+  expect_equal(high$FiO2, high$fresh / gasPressureRatio(high$body) +
+                 (high$entry - high$fresh) / gasLungPressureRatio(high$body))
+  # oxygen and nothing else, washed in for three hours: nearly all oxygen,
+  # at altitude as at sea level
+  expect_gt(high$FiO2, 98)
+  expect_lt(high$FiO2, 100)
+  expect_equal(high$FiO2, shown(0)$FiO2, tolerance = 0.01)
+  # on the alveolar gas's scale only the fresh part is humidified
+  expect_equal(high$alveolar, high$fresh * gasHumidityRatio(high$body) + high$entry - high$fresh)
+  # at sea level and 37 C the bases are one
+  sea <- shown(0)
+  expect_equal(sea$alveolar, sea$entry)
+})
+
 test_that("the hovers name the lines, and apnoea has no end-tidal carbon dioxide", {
   d <- data.frame(Drug = c("oxygen", "ventilation", "ventilation"), Time = c(0, 0, 10),
                   Dose = c(6, 6, 0), Units = "L/min")

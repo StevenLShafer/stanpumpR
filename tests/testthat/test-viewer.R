@@ -620,3 +620,27 @@ test_that("the agent delivered is the flow times the setting at any altitude", {
   expect_equal(high$greenhouse$kgPerLitre, sea$greenhouse$kgPerLitre / high$machineScale)
   expect_equal(run("sevoflurane", 3000)$machineScale, 1)
 })
+
+# Devin's review of PR 1154: a step in altitude after the run's end is in
+# force for none of it
+test_that("a descent after the end of the run leaves the litres at the machine", {
+  d <- data.frame(Drug = c("desflurane", "oxygen", "ventilation"), Time = 0, Dose = c(6, 2, 6),
+                  Units = c("%", "L/min", "L/min"))
+  events <- function(time) {
+    high <- checkPhysiologyEvent(c(altitude = 3000))
+    ev <- data.frame(Time = c(0, time))
+    for (f in PHYSIOLOGY_EVENT_FIELDS) ev[[f]] <- c(high[[f]], physiologyEventNormal()[[f]])
+    ev
+  }
+  run <- function(time) {
+    sim <- simulateGases(d, weight = 70, height = 170, age = 40, sex = "male", maximum = 10,
+                         physiologyEvents = events(time))
+    viewerGasRun(gasDrugEntries(sim, d, getDrugDefaultsGlobal(), maximum = 10, age = 40)$desflurane, 0, 10)
+  }
+  later <- run(30)
+  expect_equal(later$machineScale, barometricPressure(0) / barometricPressure(3000))
+  expect_equal(utils::tail(later$delivered, 1), 1200, tolerance = 1e-9)
+  # a descent within the run keeps the sea-level equivalent, one scale
+  # serving the whole run
+  expect_equal(run(5)$machineScale, 1)
+})

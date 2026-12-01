@@ -772,7 +772,13 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
   # one scale serves the whole run, and the sea-level equivalent is kept.
   ratios <- vapply(knots, function(k) gasPressureRatio(bodyAt(k)), numeric(1))
   byVolume <- g %in% c(ALTITUDE_VOLUME_PERCENT_VAPORIZERS, "nitrousOxide")
-  machineScale <- if (byVolume && length(unique(round(ratios, 12))) == 1) 1 / ratios[1] else 1
+  # Only the knots in force for some part of the run count: a step in altitude
+  # after its end changes nothing the run shows (Devin's review of PR 1154: a
+  # descent scheduled after Max time read 848 mL again).  Time 0 always does,
+  # the delivered total running from it.
+  governs <- knots == 0 | knots < maximum - 1e-9
+  machineScale <- if (byVolume && length(unique(round(ratios[governs], 12))) == 1)
+    1 / ratios[governs][1] else 1
   # mL of vapour a minute: L/min x % / 100 x 1000 mL/L.
   rate <- 10 * flow * fresh * machineScale
   i <- findInterval(times + 1e-9, knots)
