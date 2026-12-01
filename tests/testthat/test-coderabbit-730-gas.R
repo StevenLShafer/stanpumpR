@@ -151,16 +151,34 @@ test_that("1: what a closed circuit vents on emergence is only its surplus", {
   sim <- simulateGases(DT, weight = 70, age = 40, maximum = 66)
   props <- getGasProperties()
   body <- sim$body
-  VCO2 <- GAS_RESPIRATORY_QUOTIENT * gasOxygenUptake(body)
   tl <- sim$timeLine
   closed <- which(tl >= 61 - 1e-9 & sim$state$oxygen[, 2] > 0)
+  # The carbon dioxide entering the alveolar gas, and the summed uptake, as
+  # coupledProp() has them since the round-3 audits (2026-12-01): until then
+  # this reference took the steady production, which the engine no longer
+  # does (25 mL now)
+  toLitres <- gasStpdFactor(body$temperature) / 1000 / gasLungPressureRatio(body)
+  gamma <- gasCO2GasCapacity(body)
+  stores <- gasCO2Stores(body, 70)
+  share <- gamma * body$V_alveolar / stores$CL
   vented <- 0
   for (j in seq_len(length(closed) - 1)) {
     i <- closed[j]
     st <- lapply(sim$state, function(m) m[i, ])
-    u <- gasTotalUptake(st, props, body, body$Q_cardiac) + gasOxygenUptake(body) - VCO2
+    co2 <- sim$carbonDioxide[i, ]
+    MV <- sim$ventilation[i]
+    VA <- (1 - sim$deadSpace) * MV
+    system <- gasCO2System(body, VA, body$Q_cardiac, 70)
+    blood <- stores$CL * sum(system$A[1, ] * co2) + gamma * VA * co2[1]
+    a <- toLitres * gamma * co2[1] * (1 - share)
+    u <- gasTotalUptake(st, props, body, body$Q_cardiac) + gasOxygenUptake(body) -
+      a * VA - toLitres * share * blood
+    if (u < 0) u <- u / (1 - a)
+    exhaled <- VA + max(-u, 0)
+    # what the absorber takes from the gas rebreathed
+    absorbed <- toLitres * gamma * co2[1] * exhaled * MV / (MV + max(-u, 0))
     alv <- (sim$state$nitrousOxide[i, 2] + sim$state$nitrousOxide[i + 1, 2]) / 2
-    vented <- vented + max(0, -VCO2 - u) * alv / 100 * (tl[i + 1] - tl[i])
+    vented <- vented + max(0, -absorbed - u) * alv / 100 * (tl[i + 1] - tl[i])
   }
   n2o <- cr730Amount(sim, "nitrousOxide")
   lost <- n2o[closed[1]] - n2o[closed[length(closed)]]
