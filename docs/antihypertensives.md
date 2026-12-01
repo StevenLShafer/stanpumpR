@@ -2515,3 +2515,28 @@ cohort (92 men, 64.1 kg) and scaled by fat-free mass. The model is for the
 CaroSpir suspension, whose concentrations run 15-37% above Aldactone
 tablets'. The sulfur-retaining metabolites (TMS, 6-beta-hydroxy-TMS) are
 not carried, so the curves understate the drug's active moieties.
+
+## 22. Clonidine: five subjects' fits, and another study's absorption (2026-12-01)
+
+The Davies 1977 record was `requires_source_extraction`. Its Table II prints
+each of the five subjects' two-compartment fit (k12, k21, k10, V1, Vdss and
+CL per kilogram), so the model is the mean of each subject's V1, V2, CL and
+Q, as verapamil's is from Kates 1981: averaging volumes and clearances rather
+than rate constants returns the paper's own mean CL (3.05 mL/min/kg) and Vdss
+(2.09 L/kg) exactly, where the mean rate constants give a clearance of 4.1.
+The doses were 300 mcg of the hydrochloride analysed as base (Table I), so a
+labelled dose is scaled by 0.863 as well as by F 0.752.
+
+Davies prints no absorption rate, and none reproduces both numbers the text
+gives for the oral mean (1.35 ng/mL at 1 h): on this disposition the
+concentration at 1 h is at most 1.26. The rate is Keranen 1978's absorption
+half-life of 0.6 h (abstract, PMID 658114), from the same dose in 8
+volunteers, whose 7.7-h elimination half-life agrees with Davies's 8.5. The
+labels' 12-16 h elimination half-life is longer than both.
+
+The label gives the band: an antihypertensive effect between about 0.2 and
+2.0 ng/mL, no further effect above it; Davies saw the fall in pressure
+attenuate above 1.5-2 ng/mL, the reason this record's endpoint was
+`resting_bp_nonmonotone`. That relation is still not ported. Renal function
+is not applied although the kidney clears 60% of the drug (a decision for
+Shafer); pregnancy's 1.80-fold clearance (Buchanan 2009) is.
