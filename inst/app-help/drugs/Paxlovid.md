@@ -18,7 +18,7 @@ The label (revised 2/2026) gives these doses for adults:
 | Moderate renal impairment (eGFR 30 to under 60) | 150 mg twice daily for 5 days |
 | Severe renal impairment (eGFR under 30), dialysis included | 300 mg on day 1, then 150 mg once daily for 4 days |
 
-To enter the severe-impairment regimen, enter `300 mg PO` at time 0, `150 mg PO qd` at 24 hours and `0 mg PO qd` at 120 hours.
+To enter the severe-impairment regimen, enter `300 mg PO` at time 0, `150 mg PO qd` at 24 hours and `0 mg PO qd` at 120 hours. On a day of hemodialysis the label gives the dose after the session (footnote to its Table 1). The model does not remove drug by dialysis, so the curve on a dialysis day is not the patient's.
 
 The label says the optimal dose has not been established in children (section 8.4). Use in children from 12 years and 40 kg has been under a separate Emergency Use Authorization, not the label. The model was fitted in adults only.
 
