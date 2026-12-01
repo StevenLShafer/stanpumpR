@@ -2,7 +2,7 @@ test_that("doseRoute() reads the route from the units suffix", {
   expect_equal(doseRoute(c("mg", "mg/kg", "mcg/kg/min", "mg/hr")), rep("IV", 4))
   expect_equal(doseRoute(c("mg PO", "mg/kg PO", "mg IM", "mg/kg IM", "mg IN")),
                c("PO", "PO", "IM", "IM", "IN"))
-  expect_equal(doseRoute(c(tciUnits, gasUnits)), rep("IV", 4))
+  expect_equal(doseRoute(c(tciUnits, gasUnits)), rep("IV", length(c(tciUnits, gasUnits))))
   expect_equal(doseRoute(character(0)), character(0))
   expect_equal(doseRoute(factor("mg PO")), "PO")
   expect_equal(doseRoute(NA_character_), "IV")

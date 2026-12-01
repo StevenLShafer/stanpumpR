@@ -14,11 +14,12 @@ hypoxiaStart <- function(session, dt) {
   session$env$setDoseTable(dt, timeFormat("minutes", "relative"))
   session$flushReact()
 }
-# Air entered as 0: the dose table's rules add air when the fresh gas brings
-# less oxygen than is consumed, unless the user set the air (ensureGasAir())
+# Air set to 0.01 L/min: the dose table's rules set the air when the fresh gas
+# brings less oxygen than is consumed, unless the user set an air flow above
+# 0 (ensureGasAir())
 hypoxiaTable <- function(oxygen)
   data.frame(Drug = c("propofol", "oxygen", "air", "ventilation"), Time = "0",
-             Dose = c("200", oxygen, "0", "4.5"), Units = c("mg", "L/min", "L/min", "L/min"),
+             Dose = c("200", oxygen, "0.01", "4.5"), Units = c("mg", "L/min", "L/min", "L/min"),
              stringsAsFactors = FALSE)
 
 test_that("the stop is the first time the saturation reaches 50%", {
@@ -105,20 +106,50 @@ test_that("everything stops at that time: the gases and the intravenous drugs", 
 test_that("a run stopped at the start says so in the plot area, in the plot's time", {
   local_mocked_bindings(helpSearchIndexBuild = function(...) invisible(FALSE))
   shiny::testServer(app_server, {
+    # The rules start every run oxygenated for its altitude; a large shunt
+    # with little haemoglobin, which they do not read, still starts below 50%
     dt <- data.frame(Drug = c("propofol", "air", "ventilation"), Time = "0",
                      Dose = c("200", "4.5", "4.5"), Units = c("mg", "L/min", "L/min"),
                      stringsAsFactors = FALSE)
     hypoxiaStart(session, dt)
-    session$setInputs(physiology_altitude = 7000)
+    session$setInputs(endobronchialIntubation = TRUE, physiology_shunt = 50,
+                      physiology_haemoglobin = 6)
     session$elapse(PHYSIOLOGY_DEBOUNCE_MS + 100)
     expect_equal(hypoxiaStop(), 0)
     expect_match(plotMessage(), "unsustainable hypoxia", fixed = TRUE)
     expect_match(plotMessage(), "from the start", fixed = TRUE)
+    # ... and there is no plot to export (Devin on PR 1142)
+    expect_match(exportProblem(), "unsustainable hypoxia", fixed = TRUE)
     # At sea level with too little oxygen, in clock time: a clock time
-    session$setInputs(physiology_altitude = 0)
+    session$setInputs(endobronchialIntubation = FALSE, physiology_shunt = 10,
+                      physiology_haemoglobin = 15)
     session$elapse(PHYSIOLOGY_DEBOUNCE_MS + 100)
     hypoxiaStart(session, hypoxiaTable("0.1"))
     expect_null(hypoxiaNothingShown())
+    expect_null(exportProblem())
     expect_match(hypoxiaNotice(), "minutes", fixed = TRUE)
+  })
+})
+
+# Steven L. Shafer, 2026-12-01: "Yes to adding oxygen when at altitude"; and
+# the rules follow a change of weight (Devin and CodeRabbit on PR 1142)
+test_that("the starting rules are applied again when the altitude or the weight changes", {
+  local_mocked_bindings(helpSearchIndexBuild = function(...) invisible(FALSE))
+  shiny::testServer(app_server, {
+    dt <- data.frame(Drug = c("propofol", "ventilation"), Time = "0", Dose = c("200", "4.5"),
+                     Units = c("mg", "L/min"), stringsAsFactors = FALSE)
+    hypoxiaStart(session, dt)
+    expect_false("oxygen" %in% doseTable()$Drug)
+    expect_equal(doseTable()$Dose[doseTable()$Drug == "air"], "4.5")
+    session$setInputs(physiology_altitude = 5000)
+    session$flushReact()
+    expect_equal(doseTable()$Dose[doseTable()$Drug == "oxygen"], "1.4")
+    session$elapse(PHYSIOLOGY_DEBOUNCE_MS + 100)
+    expect_null(hypoxiaStop())
+    # a heavier patient: the earliest ventilation is raised to the new floor
+    session$setInputs(weight = 120)
+    session$flushReact()
+    expect_equal(doseTable()$Dose[doseTable()$Drug == "ventilation"],
+                 as.character(minimumGasVentilation(120)))
   })
 })
