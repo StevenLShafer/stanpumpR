@@ -11,7 +11,7 @@ The model has two compartments, and its parameters are apparent values (divided 
 - **Peripheral:** volume 68.3 L, intercompartmental clearance 2.99 L/h.
 - **Absorption:** the drug passes through a chain of transit compartments, with a mean transit time of 0.435 hours, and is then absorbed at 0.797 per hour.
 
-The model works in moles. One mg of molnupiravir becomes 0.787 mg of NHC, the ratio of their molecular weights (259.2 and 329.31).
+The model works in moles. One mg of molnupiravir becomes 0.787 mg of NHC, the ratio of their molecular weights (259.2 and 329.31). The bioavailability of 0.787 in the absorption table below is this conversion, not a measured fraction absorbed. The model's parameters are apparent, so the fraction absorbed is inside them.
 
 The half-lives are 0.6 and 16.5 hours. Most of each dose is gone within the 12-hour dosing interval.
 
@@ -43,7 +43,7 @@ For Bihorel's reference man (78 kg, BMI 28), the model peaks at about 11,500 nmo
 
 ### Dose
 
-Lagevrio is 800 mg (four 200-mg capsules) every 12 hours for 5 days. Enter it as `800 mg PO bid`. It is authorised in the United States under an Emergency Use Authorization for adults, not approved, and is not authorised for patients under 18 years. The fact sheet does not recommend it in pregnancy.
+Lagevrio is 800 mg (four 200-mg capsules) every 12 hours for 5 days. Enter it as `800 mg PO bid` at time 0 and `0 mg PO bid` at 120 hours to end the course; without the 0 the schedule continues to the end of the plot. It is authorised in the United States under an Emergency Use Authorization for adults, not approved, and is not authorised for patients under 18 years. The fact sheet does not recommend it in pregnancy.
 
 ### What is not plotted
 

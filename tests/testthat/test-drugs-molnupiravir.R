@@ -21,6 +21,8 @@ test_that("switch off: Table 2, molar", {
     expect_equal(set$ka_PO * 60, 0.797)
     expect_equal(set$bioavailability_PO, mw)
   }
+  ref <- molnupiravir(80, 169, 46, "female", adjustToFFM = FALSE)$PK$default
+  expect_equal_rounded(c(v1 = 42.8286, cl1 = 1.17667), c(v1 = ref$v1, cl1 = ref$cl1))
 })
 
 test_that("the transit chain: an Erlang of shape 9 with the source's mean transit time", {
