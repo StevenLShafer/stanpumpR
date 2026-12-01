@@ -731,12 +731,14 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
   p <- stats::setNames(lapply(seq_len(5), function(j) at(state[, j])), names(vol))
 
   # The settings in force: each a step that changes only at a dose row.
+  units <- gr$gasDose$Units
   rows <- gr$gasDose
   rows <- data.frame(Time = as.numeric(rows$Time), Drug = as.character(rows$Drug),
                      Dose = as.numeric(rows$Dose), stringsAsFactors = FALSE)
+  if (!is.null(units)) rows$Units <- as.character(units)
   rows <- rows[!is.na(rows$Time) & !is.na(rows$Dose), , drop = FALSE]
   rows <- rows[order(rows$Time), , drop = FALSE]
-  bySetting <- split(rows, rows$Drug)
+  bySetting <- gasSplitSettings(rows)
   knots <- sort(unique(c(0, rows$Time[rows$Time > 0], steps$time[steps$time > 0])))
   deadSpace <- if (is.null(gr$deadSpace)) GAS_DEAD_SPACE_FRACTION else gr$deadSpace
   # Partial pressures at the body's altitude (R/altitude.R), so the vapour
