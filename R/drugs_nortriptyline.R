@@ -58,6 +58,15 @@
 # on, the clearances (CLint and the hepatic flow, so F is unchanged) to the
 # 0.75 power and V in proportion; fixed with the switch off.
 #
+# BODY SIZE ANCHOR (Steven L. Shafer, 2026-11-18; docs/weight-adjustment.md,
+# Anchoring at the source's cohort): fixed published values belong to the
+# source's cohort, not the reference man.  Vos 2025 prints no body size:
+# Table 1 (PDF p4, printed 1074, read 2026-11-29) gives only sex (23 of 48
+# women) and age (42.0 +/- 13.8 years), and for 48 of the 85 patients
+# modelled.  With no typical weight there is no cohort patient to anchor at,
+# so the values stay at the reference man (Shafer, 2026-11-29: "Keep the
+# reference").
+#
 # THE BAND
 # ========
 # Hart 2026 (AGNP consensus update 2026, Table 5, read in full):
