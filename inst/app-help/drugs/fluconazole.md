@@ -24,10 +24,6 @@ Vuong's data were intravenous. Oral doses use the label's bioavailability, "over
 - **Weight** on the central volume, as fitted; the source studied 34 to 142 kg.
 - With [the scaling switch](help:models/fat-free-mass) on, the weight term reads the pharmacokinetic weight, and the clearances and the peripheral volume are scaled to fat-free mass at the 70 kg reference man. The source prints no height for its cohort, so its typical patient could not be used as the anchor.
 
-### Pregnancy
-
-No pharmacokinetic study of fluconazole in pregnancy was found. About 80% of a dose is excreted unchanged in urine, so the 50% rise in filtration of late pregnancy is applied to the eGFR when the serum creatinine is blank, raising clearance by about a quarter.
-
 ### Target concentrations
 
 No band is drawn. The antimicrobial drug-monitoring position paper of Abdul-Aziz and colleagues (*Intensive Care Med* 2020;46:1127-1153) gives targets for the ratio of the daily area under the curve to the organism's MIC, not a concentration range, and neither recommends nor discourages monitoring fluconazole. Vuong treats a trough of 80 mg/L as a toxicity threshold.

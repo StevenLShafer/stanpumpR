@@ -43,7 +43,3 @@ The label's "half-life of 2–3 hours" was measured with a microbiological assay
 ### What is plotted
 
 Plasma CMS in mg/L. CMS is inactive, so it has no line or band.
-
-### Pregnancy
-
-Pregnancy was an exclusion criterion in the source, and no pregnancy pharmacokinetics were found.

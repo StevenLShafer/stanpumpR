@@ -35,10 +35,6 @@ The source's volumes and clearances were adjusted to body weight in proportion. 
 
 Doses are entered as labelled, in micrograms of levothyroxine sodium, orally or intravenously (levothyroxine sodium for injection). Each microgram delivers 0.972 mcg of thyroxine (776.87/798.86 g/mol), which is what the curve shows.
 
-### Pregnancy
-
-Requirements rise by about 47% in the first half of pregnancy (Alexander 2004, *N Engl J Med*). That is a dose titrated to TSH, not a measured change in clearance. Thyroxine-binding globulin also rises in pregnancy, which raises total T4 for the same free T4. Nothing is applied.
-
 ### No band
 
 No band is drawn. The total T4 reference interval (6.1 to 11.2 mcg/dL in Inada's laboratory) is a normal range for the hormone, not a therapeutic range for the drug. Levothyroxine is titrated to TSH.

@@ -36,7 +36,3 @@ Crestor tablets are labelled as rosuvastatin (5 mg contains 5.2 mg of rosuvastat
 ### The band
 
 No band is drawn. Statins are dosed to the cholesterol response, not to a concentration, and no therapeutic range for rosuvastatin is established; the Crestor label states none.
-
-### Pregnancy
-
-Two paired studies from Ribeirão Preto measured rosuvastatin in the third trimester. Pego and colleagues (2024, healthy women) found the 24-hour area twice that 8 to 12 weeks after delivery (18.7 against 9.5 ng·h/mL); Moreira and colleagues (2023, women living with HIV) found 19.5 against 13.3 postpartum and 13.8 in nonpregnant women. The half-life did not change, so the rise is in bioavailability. Because the postpartum values were unusually low, the rise against a woman who is not pregnant lies somewhere between 1.4- and 2-fold. Only the abstracts of these studies were read, and nothing is applied. The label advises stopping rosuvastatin when pregnancy is recognised.
