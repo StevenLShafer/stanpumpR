@@ -20,7 +20,7 @@ The half-lives are 0.6 and 16.5 hours. Most of each dose is gone within the 12-h
 - **Weight:** clearance goes as (weight/80)^0.412.
 - **BMI:** the central volume is in proportion to BMI.
 - **Sex:** the central volume is 33% smaller in women.
-- **Other covariates:** age, race, renal function and hepatic function were tested and had no clinically important effect.
+- **Other covariates:** age, race, renal function and hepatic function were tested and had no clinically important effect, within the patients studied: mild and moderate renal impairment, and mild hepatic impairment. The fact sheet says the pharmacokinetics have not been evaluated at an eGFR below 30 mL/min/1.73 m², on dialysis, or in moderate or severe hepatic impairment; for those patients the curve is an extrapolation.
 
 When [the scaling switch](help:models/fat-free-mass) is on, weight and BMI are read with the patient's fat-free mass. The intercompartmental clearance and peripheral volume carry no size term in the source. When the switch is on they scale by fat-free mass, anchored at the source's typical patient (85 kg, 46 years, BMI 30.4).
 
