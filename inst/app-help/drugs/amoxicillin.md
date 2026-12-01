@@ -21,6 +21,7 @@ Adjusted body weight is ideal body weight plus 40% of the excess over it. The pa
 
 - **The US label:** an 875 mg tablet gives an area under the curve of 35.4 ± 8.1 mg·h/L. The model gives 32.4 for a 35.8-year-old with an adjusted body weight of 66 kg.
 - **de Velde 2016** (28 healthy men): 500 mg twice daily gave 17.2 mg·h/L per dose, an apparent clearance of 29 L/h against this model's 27. De Velde found that absorption saturates: 875 mg gave 14% less exposure per milligram than 500 mg. This model's absorption is linear, so it does not show that.
+- **Mellon 2020** (27 obese adults, median 109 kg, given co-amoxiclav by vein and by mouth; not used to build this model): an apparent clearance of 18.3 L/h and a volume of 19.3 L. For their median patient this model gives 21.5 L/h and 22.1 L with **Adjust weight to fat-free mass** ticked, 17% and 14% higher, and 26.9 L/h with it unticked, 47% higher. So the default setting is the closer one for a very obese patient.
 
 ### The MIC line
 
