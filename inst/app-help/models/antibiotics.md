@@ -27,6 +27,8 @@ Each of the twelve antibiotics, [cefazolin](help:drugs/cefazolin), [cefalexin](h
 
 [Azithromycin](help:drugs/azithromycin) also has the MIC line and no band. Its line is free azithromycin at 0.25 mg/L, EUCAST's breakpoint for *Streptococcus pneumoniae*. Its binding falls as the concentration rises (51% at 0.02 mcg/mL, 7% at 2 mcg/mL, label), and one binding site through those two points puts the line at 0.35 mg/L of total azithromycin. Azithromycin concentrates in tissues and cells, so a line on the serum curve is a weak guide.
 
+[Polymyxin B](help:drugs/polymyxinB) also has the MIC line and no band. Its line is free polymyxin B at 2 mg/L, the breakpoint for the carbapenem-resistant *Acinetobacter* and Enterobacterales it is given for. Polymyxin B is about 58% bound, so the line sits at 4.8 mg/L of total polymyxin B. Its target is an exposure, not a range on the curve, and no MBC source has been read.
+
 ### The rule for the band
 
 Every antibiotic's band follows one rule:
