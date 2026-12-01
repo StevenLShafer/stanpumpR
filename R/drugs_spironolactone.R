@@ -52,9 +52,10 @@
 # larger at 100 mg); for a tablet the curve is high by about that much.  Food
 # doubles the suspension's exposure (label); the volunteers fasted.
 #
-# BODY SIZE.  No size covariate, so every parameter takes pkSizeFactors()
-# anchored at the cohort's central values (92 men, 64.1 kg, 167.2 cm, 30.3 y;
-# Shafer's rule of 2026-11-18), the published values with the switch off.
+# BODY SIZE.  No size covariate, so the volumes and clearances (not ka or the
+# lag) take pkSizeFactors() anchored at the cohort's central values (92 men,
+# 64.1 kg, 167.2 cm, 30.3 y; Shafer's rule of 2026-11-18), the published
+# values with the switch off.
 #
 # WHAT IS NOT CARRIED.  The sulfur-retaining metabolites
 # 7-alpha-thiomethylspironolactone (TMS) and its 6-beta-hydroxy derivative,

@@ -4,7 +4,7 @@ Clozapine's parameters come from Li and colleagues (*Acta Pharmacol Sin* 2012;33
 
 ### Body size, sex and smoking
 
-The source found no effect of weight or age. The model is written for the library's reference man and scaled by fat-free mass, which also carries the source's sex difference (a woman of the same size clears 13.5% less; the source measured 17%). **Smoking is not modelled; the model is a nonsmoker.** Smoking induces CYP1A2 and raises clozapine clearance by 45% (norclozapine by 54%), so a smoker's concentration is about a third lower; when a patient **stops** smoking, as on admission to hospital, the concentration rises toward this curve, a recognised cause of clozapine toxicity. CYP1A2 inhibitors (fluvoxamine, ciprofloxacin) and inflammation also raise it.
+The source found no effect of weight or age, and prints no body weight for its patients, so the model is not anchored at its cohort: it is written for the library's reference man and scaled by fat-free mass, which also carries the source's sex difference (a woman of the same size clears 13.5% less; the source measured 17%). **Smoking is not modelled; the model is a nonsmoker.** Smoking induces CYP1A2 and raises clozapine clearance by 45% (norclozapine by 54%), so a smoker's concentration is about a third lower; when a patient **stops** smoking, as on admission to hospital, the concentration rises toward this curve, a recognised cause of clozapine toxicity. CYP1A2 inhibitors (fluvoxamine, ciprofloxacin) and inflammation also raise it.
 
 ### The band
 
