@@ -14,7 +14,7 @@ Csajka tested weight, height, age, sex, ethnicity and co-medication, and kept no
 
 ### CYP2B6
 
-Efavirenz is cleared mainly by CYP2B6, whose 516G>T variant (the \*6 allele) slows it. Csajka did not study CYP2B6, so the **CYP 2B6** field in the Patient Profile takes its effect from Vucicevic 2025 (*Cureus* 17:e88533, doi 10.7759/cureus.88533). In 89 adults, Vucicevic found clearance 36.4% lower in 516G>T heterozygotes:
+Efavirenz is cleared mainly by CYP2B6, whose 516G>T variant (the \*6 allele) slows it. Csajka did not study CYP2B6, so the **CYP 2B6** field in the Patient Profile (CPIC's phenotypes, which also count other alleles such as \*18) takes its effect from Vucicevic 2025 (*Cureus* 17:e88533, doi 10.7759/cureus.88533). In 89 adults, Vucicevic found clearance 36.4% lower in 516G>T heterozygotes:
 
 - **Intermediate** (516GT, \*1/\*6): clearance × 0.636.
 - **Poor** (516TT, \*6/\*6): clearance × 0.636² = 0.404. Vucicevic had no homozygotes, so this is extrapolated, one step per allele. The label's QT study found the steady-state peak 2.25-fold higher in \*6/\*6 than in \*1/\*1; the model gives 2.2-fold.
@@ -32,7 +32,7 @@ The adult dose is 600 mg once daily at bedtime, on an empty stomach (a high-fat 
 
 ### Checks
 
-At steady state on 600 mg daily, the model gives an AUC of 63.8 mg·h/L, a peak of 3.2 mg/L and a trough of 1.9 mg/L. The label's 35 patients had an AUC of 58.1, a peak of 4.1 and a trough of 1.8 mg/L. The trough is Csajka's own predicted population trough, 1876 µg/L.
+At steady state on 600 mg daily, with [the scaling switch](help:models/fat-free-mass) off (with it on, the values move with the patient's fat-free mass: a 70 kg, 170 cm, 40-year-old man has an AUC of about 60 mg·h/L), the model gives an AUC of 63.8 mg·h/L, a peak of 3.2 mg/L and a trough of 1.9 mg/L. The label's 35 patients had an AUC of 58.1, a peak of 4.1 and a trough of 1.8 mg/L. The trough is Csajka's own predicted population trough, 1876 µg/L.
 
 The model's half-life is 19 hours. The label gives 40 to 55 hours after multiple doses. Csajka's samples were sparse and taken mostly 8 to 20 hours after the dose: they identify the clearance well and the terminal phase poorly. Read the curve's average and trough as the model's strength, its peak and its fall after the last dose as less certain.
 
