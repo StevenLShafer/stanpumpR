@@ -1,8 +1,8 @@
 The **Physiology** panel in the left-hand column asks *what if*: what if hepatic
 function were half of normal, the kidneys shut down, or cardiac output fell
 by two thirds? It has four sliders of organ function, a fifth for body
-temperature (see *Body temperature* below), and, while an inhaled anesthetic
-is in the dose table, sliders for altitude, the shunt fraction and the
+temperature (see *Body temperature* below), and, while the dose table has a
+ventilation row, sliders for altitude, the shunt fraction and the
 haemoglobin, and a box for endobronchial intubation, which act on the inhaled
 anesthetics and the arterial oxygen only (see *Altitude*, *Shunt under
 anesthesia* and *Endobronchial intubation* below). The Visualizer shows the settings under
@@ -48,6 +48,14 @@ condition. For that reason the panel opens on a short statement to this
 effect, and the sliders appear once it has been read (**I understand: show
 the sliders**). A link or a scenario that changes a slider shows them at
 once.
+
+The controls of the ventilated patient are apart from that statement and need
+no button: altitude, endobronchial intubation, the shunt fraction,
+haemoglobin, metabolism, the respiratory quotient, bicarbonate and the I:E
+ratio appear at the top of the panel as soon as the dose table has a
+ventilation row, with an anesthetic or without one. A ventilation row marks a
+patient under anesthesia, and these settings shape that patient's oxygen and
+carbon dioxide whatever else is given (Steven Shafer, 30 November 2026).
 
 Do not enter one change twice. If a drug's model reads the serum
 creatinine, entering a raised creatinine already lowers its renal
@@ -374,8 +382,8 @@ the value clinicians know: nobody knows what a tenth of sevoflurane's MAC is at
 32 °C. It moves with temperature exactly as MAC does, as it already moves with
 age, so a tenth of MAC stays a tenth of MAC. Sevoflurane's default at age 40,
 0.18 per cent at 37 °C, is 0.138 per cent at 32 °C; after half an hour at
-2 per cent in 6 L/min of oxygen (70 kg) the brain takes 12.8 minutes to fall to it, against 11.2 to 0.18 per
-cent and 10.7 at 37 °C. With a temperature event, each moment's threshold is
+2 per cent in 6 L/min of oxygen (70 kg, age 40, 6 L/min of ventilation set) the brain takes 10.6 minutes to fall to it, against 9.3 to 0.18 per
+cent and 9.0 at 37 °C. With a temperature event, each moment's threshold is
 the one at the temperature in force then. The summed MAC series and its
 threshold, 0.1 MAC, follow temperature through the MAC they divide by. (Until
 24 November 2026 a threshold was held at its typed tension whatever the
@@ -455,7 +463,8 @@ from about 101 Torr at sea level to about 9 Torr at 7,000 m: the inspired
 partial pressure falls, the water vapour takes its 47 Torr, and the oxygen
 consumed takes the same partial pressure from what is left. Climbers at that
 height survive by breathing far more than 5 L/min, which the ventilation row
-can show.
+can show. (At a ventilation that leaves the arterial saturation at 50 per
+cent the app stops the simulation: *Unsustainable hypoxia*, below.)
 
 **Not modelled.** Flows are
 taken as true flows. A bobbin flowmeter calibrated at sea level delivers more
@@ -465,14 +474,56 @@ over the pressure, and much less at low flows. Acclimatisation (a larger haemogl
 hypoxic drive to breathe) is not modelled, and cardiac output and ventilation
 keep their own controls. The intravenous drugs do not respond.
 
+## Unsustainable hypoxia: where the simulation stops
+
+stanpumpR stops simulating at the first time the arterial oxygen saturation
+reaches 50 per cent. Everything stops there, the intravenous drugs as well as
+the gases: the curves end, a red dashed line marks the time in every panel,
+and a notice above the plot says the simulation stopped for unsustainable
+hypoxia. Nothing after that time is computed, shown in the Visualizer or
+exported.
+
+The stop is hard, and it is not permanent. Change what led to it before that
+time (more oxygen, less air or nitrous oxide, more ventilation, a lower
+altitude, a smaller shunt, more haemoglobin) and the simulation proceeds for
+as long as the saturation stays above 50 per cent.
+
+The dose table's rules keep a run from starting there. When the ventilator
+is turned on, air is set to its rate unless the fresh gas already brings
+at least the oxygen the patient consumes (0.26 L/min at 70 kg), and the
+ventilator may not start below 50 mL/kg/min (3.5 L/min at 70 kg), the least
+at which a patient on air at the same rate settles above 90 per cent
+saturation. At altitude oxygen is added with the air, in the proportion that
+gives the inspired oxygen of air at sea level: at 5,000 m, 3.4 L/min of air
+and 1.1 L/min of oxygen for a ventilation of 4.5 L/min. An air flow of 0 at
+the start is replaced; a flow you set above 0 is kept. At altitude the oxygen
+is a minimum for the start, as the ventilation is. The rules act on the
+start only: a flow or a ventilation turned down later is taken as entered.
+
+Steven Shafer, 1 December 2026: "That isn't immediately lethal, but it is very
+low," and "It makes the point that stanpumpR is not intended to simulate
+death." Below it the model's assumptions no longer hold in any case: a fixed
+cardiac output and a fixed oxygen consumption do not describe a patient at
+that saturation.
+
+Two consequences. Breathing air at the default ventilation, a run stops
+within about a minute at 5,000 m and at once above about 6,000 m (at 4,000 m
+it settles at 69 per cent and continues), so at those altitudes a run needs
+supplemental oxygen. (The lungs start on room air whatever is set at time 0,
+so a run that starts below 50 per cent has two minutes to rise above it,
+which oxygen from the start does within seconds.) A person breathing spontaneously there hyperventilates,
+which helps materially; stanpumpR models a ventilated patient, whose
+ventilation is what was set. And the settings of
+*Where the arithmetic runs out*, above, which read zero, stop at once.
+
 ## Fresh gas and the delivered ventilation
 
 A ventilator's bellows deliver the breath that was set, and the fresh gas keeps
 flowing into the circuit while they do. During inspiration the valve to the
 scavenger is held shut, so the fresh gas entering then has nowhere to go but
 the patient (Cicman 1993, for the ventilators of that design; a ventilator
-with fresh gas decoupling or compliance compensation does not do this, and
-stanpumpR does not model one). The ventilation delivered is therefore the
+with fresh gas compensation or decoupling does not do this: see the end of
+this section). The ventilation delivered is therefore the
 ventilation set plus the inspiratory share of the fresh gas (Steven Shafer,
 27 November 2026: "Fresh gas adds to delivered ventilation"):
 
@@ -495,12 +546,12 @@ ventilation. For a 70 kg patient with the ventilation set to 6 L/min at 1:2:
 
 (The carbon dioxide is the settled value, the production, 0.8 of the oxygen
 consumed, over the alveolar ventilation. The engine reaches it over an hour
-or two, as the body's stores of carbon dioxide adjust. stanpumpR does not
-plot carbon dioxide yet.) So turning the fresh gas up hyperventilates the
+or two, as the body's stores of carbon dioxide adjust; the carbon dioxide
+panel draws it.) So turning the fresh gas up hyperventilates the
 patient, a little at ordinary flows and considerably at high ones, and the
 inhaled anesthetics wash in and out faster with it. With 2 per cent
 sevoflurane in 2 L/min of oxygen and the ventilation set to 5.7 L/min, the
-brain at 30 minutes reads 1.524 per cent at 1:1, 1.519 at 1:2 and 1.516 at
+brain at 30 minutes reads 1.524 per cent at 1:1, 1.520 at 1:2 and 1.516 at
 1:4.
 
 **Rebreathing stops at a higher flow.** The fresh gas must now fill a breath
@@ -520,6 +571,22 @@ and 9.1 at 1:4.
 
 GasMan takes the ventilation as set (see [Differences from
 GasMan](help:models/gas-differences)).
+
+**A ventilator with fresh gas compensation.** Many current ventilators deliver
+the ventilation that was set whatever the fresh gas flow. For one of those,
+choose the ventilation row's second unit, `L/min (FGC)`: the ventilation
+delivered is then the ventilation set, and the fresh gas adds nothing to it.
+Because it is the row's unit, compensation can be turned on or off at any
+time in a case with another ventilation row. The default for a row in that
+unit is higher, 6.2 L/min at 70 kg where the plain unit's is 4.5, because it
+is the same ventilation delivered and so the same arterial carbon dioxide of
+40 mmHg; changing the unit of a row already entered keeps its number (except
+that the earliest ventilation row is raised to that unit's minimum start,
+4.8 L/min at 70 kg, when it is below it), and the carbon dioxide then follows
+the new delivered ventilation. The time until
+threshold washes out at the ventilation set. (Steven Shafer, 1 December 2026:
+"The user selects FGC when there is fresh gas compensation, so we don't need
+to add more click boxes to the UI.")
 
 ## Metabolism and the respiratory quotient
 
@@ -639,6 +706,23 @@ is always in the circuit. Because fresh gas adds to the ventilation delivered
 (*Fresh gas and the delivered ventilation*, above), a higher fresh gas flow
 lowers both lines.
 
+**Diffusion hypoxia.** Carbon dioxide leaves in all the gas that leaves the
+alveoli, and it takes up room there. When nitrous oxide is turned off it pours
+back from the blood into the lungs, more gas leaves than the ventilator
+delivers, and for a few minutes it dilutes both the oxygen and the carbon
+dioxide: after an hour of 60 per cent nitrous oxide the end-tidal carbon
+dioxide falls by about 0.7 mmHg over the three minutes after a switch to
+oxygen, and after a switch to air the alveolar oxygen dips to 88 mmHg before
+settling at 93.
+Steven Shafer, 30 November 2026: "Years ago, when patients were ventilated by
+mask routinely, occasionally a patient on 80% nitrous oxide would simply have
+the mask removed, returning them to room air. They frequently turned blue
+from just this effect. It was transient, of course, but demonstrates the
+point." The same accounting holds in apnoea on oxygen, where the carbon
+dioxide that accumulates in the alveoli displaces oxygen. (Until 1 December
+2026 the engine let carbon dioxide leave only in the ventilation; three
+independent audits found it.)
+
 **Arterial pH** is computed from the arterial carbon dioxide and the plasma
 bicarbonate, pH = 6.1 + log10(HCO₃ / (0.0307 × PaCO₂)). The band is 7.35 to
 7.45, and the panel does not start at zero.
@@ -671,8 +755,8 @@ saturation. The pH panel's title says which reading it shows.
 
 ## Shunt under anesthesia
 
-The **Shunt fraction** slider, shown while an inhaled anesthetic is in the
-dose table, sets the share of the cardiac output that passes no ventilated
+The **Shunt fraction** slider, shown while the dose table has a ventilation
+row, sets the share of the cardiac output that passes no ventilated
 alveoli. That blood reaches the arteries as it left the tissues, mixed venous:
 it takes up no oxygen and no anesthetic, and gives none off. Steven Shafer put
 the physics so (27 November 2026): if the anesthetic is entering from the
@@ -737,8 +821,8 @@ can be followed.
 
 ## Endobronchial intubation
 
-The **Endobronchial intubation** box, shown with Altitude while an inhaled
-anesthetic is in the dose table, puts the tracheal tube in one main bronchus.
+The **Endobronchial intubation** box, shown with Altitude while the dose
+table has a ventilation row, puts the tracheal tube in one main bronchus.
 Eger and Shafer's chapter on inhaled anesthetic kinetics describes what
 follows: the intubated lung receives all the ventilation, twice its normal
 share, and the other lung is not ventilated but is still perfused. Its blood
@@ -838,7 +922,8 @@ taking up oxygen well before then, as it died.
 
 **Altitude.** The arterial oxygen starts from the alveolar oxygen, which falls
 with the barometric pressure, so the hypoxaemia deepens with altitude. On air
-the SaO2 is 75% at sea level, 67% at 3000 m and 46% at 5000 m; on oxygen 85%,
+the SaO2 is 75% at sea level, 67% at 3000 m and would be 46% at 5000 m, where
+the app stops the simulation (*Unsustainable hypoxia*, below); on oxygen 85%,
 82% and 80%. (The ventilation is what was set, with the fresh gas's share: the model does not
 hyperventilate at altitude as an awake person does.)
 

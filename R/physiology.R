@@ -980,7 +980,9 @@ applyPhysiology <- function(X, row, physiology, ke0 = NULL)
 #' the formation would stay where it was while the parent's clearance moved,
 #' and a parent cleared less than it forms would make mass (2026-11-17, from
 #' the chemotherapy batch: doxorubicin, irinotecan, cisplatin, gemcitabine,
-#' capecitabine).  A biliary store (oxaliplatinBastian) is the same.
+#' capecitabine).  A biliary store (oxaliplatinBastian) is the same, and so
+#' is a hepatic compartment (esketamine, R/advanceTransitChain.R), whose flow
+#' and intrinsic clearance are the elimination and are not in the PK set.
 #' test-physiology.R holds the table to this.
 #' @noRd
 physiologyUnsupported <- function(X)
@@ -988,6 +990,7 @@ physiologyUnsupported <- function(X)
   !is.null(X$michaelisMenten) || !is.null(X$parallelSystems) ||
     isTRUE(X$doseDependent) || !is.null(X$inr) || !is.null(X$act) ||
     !is.null(X$dosePhase) || !is.null(X$transitChain$metabolite) ||
+    !is.null(X$transitChain$hepatic) ||
     !is.null(X$metabolite) || !is.null(X$biliaryStore)
 }
 
@@ -1071,46 +1074,19 @@ physiologyPanel <- function()
       placement = "right"
     )
   )
-  bslib::accordion_panel(
-    "Physiology",
-    value = "physiology",
-    icon = icon("heart-pulse"),
-    physiologyIntro(),
-    tags$div(
-    id = "physiology-controls",
-    style = "display: none;",
+  # The ventilated patient's controls (Steven L. Shafer, 2026-11-30: "the
+  # shunt slider should appear as soon as ventilation starts. Ventilation
+  # will be a flag that we are talking about a patient undergoing
+  # anesthesia"): shown with a ventilation row, an anesthetic or not, and
+  # without the statement's button, which stays for the sliders that change
+  # the intravenous drugs.  Until then altitude, the tube, the shunt and the
+  # haemoglobin needed a potent agent in the table, though they shape the
+  # oxygen and carbon dioxide of every ventilated run.
+  ventilated <- relevantField(
+    "ventilation",
     tags$p(class = "small text-muted",
-           "What if? Each slider is a multiple of normal function, from a",
-           "tenth to ten times, on a log scale."),
-    sliders,
-    fieldHelp(
-      sliderInput(
-        inputId = "physiology_temperature",
-        label = "Body temperature (\u00b0C)",
-        min = PHYSIOLOGY_TEMPERATURE_MIN,
-        max = PHYSIOLOGY_TEMPERATURE_MAX,
-        value = PHYSIOLOGY_TEMPERATURE_DEFAULT,
-        step = PHYSIOLOGY_TEMPERATURE_STEP,
-        ticks = FALSE
-      ),
-      paste("Core temperature. It lowers the elimination capacity of the",
-            "intravenous drugs the sliders change, about 6.4% a degree, in the",
-            "liver, the kidneys and every other route, but not blood flow.",
-            "For the inhaled anesthetics, hypothermia",
-            "raises their solubility in blood and tissue, which slows the rise",
-            "of the end-tidal and brain concentrations, and lowers their MAC,",
-            "about 4.6% a degree. It does not change",
-            "cardiac output or ventilation, which have their own controls.",
-            "Fever up to 38 \u00b0C extrapolates these relations, whose human",
-            "measurements stop at or below 37 \u00b0C. The slider stops at 38",
-            "\u00b0C because thermal stress starts around there: above it",
-            "enzymatic action starts to fail, which cannot be extrapolated."),
-      placement = "right"
-    ),
-    # Altitude and endobronchial intubation act on the inhaled agents only,
-    # so they show only while one is in the dose table (relevantFields())
-    relevantField(
-    "inhaledAgents",
+           "The ventilated patient: these settings act on the oxygen, the",
+           "carbon dioxide and the inhaled anesthetics."),
     fieldHelp(
       sliderInput(
         inputId = "physiology_altitude",
@@ -1123,7 +1099,8 @@ physiologyPanel <- function()
       ),
       paste("Height above sea level, which sets the barometric pressure",
             "(West 1996: 760 Torr at sea level, 324 Torr at 7000 m). It acts",
-            "on the inhaled anesthetics only. Their potency follows partial",
+            "on the gases only: the oxygen breathed falls with the pressure.",
+            "The anesthetics' potency follows partial",
             "pressure, so MAC and the plotted tensions, in % of a sea-level",
             "atmosphere, mean the same at every altitude. Room air and",
             "nitrous oxide from a flowmeter fall with the pressure; a",
@@ -1192,15 +1169,7 @@ physiologyPanel <- function()
             "anesthetic (Zhou 2002), so in anaemia end-tidal and the brain",
             "rise a little faster."),
       placement = "right"
-    )
     ),
-    # The I:E ratio (Shafer, 2026-11-27 and 2026-11-28): one setting for the
-    # whole run; the fresh gas's inspiratory share adds to the ventilation.
-    # Shown while the dose table has a ventilation row, an anesthetic or not:
-    # it moves the oxygen curve of a run with oxygen alone (Devin's review of
-    # PR 1029)
-    relevantField(
-    "ventilation",
     # Metabolism and the respiratory quotient (R/gasProperties.R; Shafer,
     # 2026-11-26): oxygen consumption and carbon dioxide production
     fieldHelp(
@@ -1263,6 +1232,44 @@ physiologyPanel <- function()
             "set."),
       placement = "right"
     )
+  )
+  bslib::accordion_panel(
+    "Physiology",
+    value = "physiology",
+    icon = icon("heart-pulse"),
+    ventilated,
+    physiologyIntro(),
+    tags$div(
+    id = "physiology-controls",
+    style = "display: none;",
+    tags$p(class = "small text-muted",
+           "What if? Each slider is a multiple of normal function, from a",
+           "tenth to ten times, on a log scale."),
+    sliders,
+    fieldHelp(
+      sliderInput(
+        inputId = "physiology_temperature",
+        label = "Body temperature (\u00b0C)",
+        min = PHYSIOLOGY_TEMPERATURE_MIN,
+        max = PHYSIOLOGY_TEMPERATURE_MAX,
+        value = PHYSIOLOGY_TEMPERATURE_DEFAULT,
+        step = PHYSIOLOGY_TEMPERATURE_STEP,
+        ticks = FALSE
+      ),
+      paste("Core temperature. It lowers the elimination capacity of the",
+            "intravenous drugs the sliders change, about 6.4% a degree, in the",
+            "liver, the kidneys and every other route, but not blood flow.",
+            "For the inhaled anesthetics, hypothermia",
+            "raises their solubility in blood and tissue, which slows the rise",
+            "of the end-tidal and brain concentrations, and lowers their MAC,",
+            "about 4.6% a degree. It does not change",
+            "cardiac output or ventilation, which have their own controls.",
+            "Fever up to 38 \u00b0C extrapolates these relations, whose human",
+            "measurements stop at or below 37 \u00b0C. The slider stops at 38",
+            "\u00b0C because thermal stress starts around there: above it",
+            "enzymatic action starts to fail, which cannot be extrapolated."),
+      placement = "right"
+    )
     ),
     actionLink("physiologyReset", "Reset to normal"),
     # Physiology events (R/physiologyEvents.R): these settings recorded in
@@ -1279,7 +1286,6 @@ physiologyPanel <- function()
     ),
     uiOutput("physiologyEventsNote"),
     uiOutput("physiologyNote")
-    )
   )
 }
 

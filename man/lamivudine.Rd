@@ -4,14 +4,7 @@
 \alias{lamivudine}
 \title{Lamivudine (Bouazza 2011)}
 \usage{
-lamivudine(
-  weight,
-  height,
-  age,
-  sex,
-  adjustToFFM = TRUE,
-  gestationalAge = NULL
-)
+lamivudine(weight, height, age, sex, adjustToFFM = TRUE, gestationalAge = NULL)
 }
 \arguments{
 \item{weight}{weight in kg}

@@ -1,6 +1,7 @@
 .DS_Store
 
 config.yml
+help-search-index.rds
 /ignore
 /Slides
 /rsconnect

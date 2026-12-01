@@ -16,7 +16,7 @@ Weight, sex and HIV status were tested and none was kept. stanpumpR scales every
 
 Three things in the paper are **not applied**:
 
-- **Race.** Asian subjects had a lower hepatic extraction, so a higher bioavailability and a 26.5% higher AUC. The Patient Profile has no race field, so the curve is a non-Asian's.
+- **Race.** Asian subjects had a lower hepatic extraction, so a higher bioavailability and a 26.5% higher AUC. The paper puts the Asian effect on three parameters at once — the hepatic extraction, and the peripheral volume and intercompartmental clearance, whose equations it does not print. Only the extraction term can be read, so the effect cannot be applied faithfully: it would be neither the non-Asian curve nor a correct Asian one. Maraviroc therefore does not read the Patient Profile's Race field, and the curve is a non-Asian's.
 - **Food.** A high-fat meal slows absorption and lowers the AUC by 26% to 43%, more at low doses. The curve is fasted, as most of the data were; the label lets maraviroc be taken with or without food.
 - **Drug interactions.** The label's dose depends on the other drugs: 300 mg twice daily with non-interacting drugs, 150 mg with a strong CYP3A inhibitor, 600 mg with a CYP3A inducer. The model has no interactions: a dose you enter is simulated as if maraviroc were given alone, so 150 mg entered for a patient on a boosted protease inhibitor will be drawn far too low.
 
@@ -32,10 +32,6 @@ The model reproduces the paper's own derived values: the single-dose AUCs of its
 | stanpumpR (70 kg man, 30 years) | 1815 | 345 | 39 |
 
 The trough agrees with every study. The AUC agrees with the patients' trials and is 38% below the healthy volunteers'. The peak is well below the richly sampled volunteers'. The paper's residual error was largest during absorption (74% about an hour after a dose), so the peak is the least certain part of the curve.
-
-### Pregnancy
-
-Colbers and colleagues (*Clin Infect Dis* 2015) studied 18 women with HIV in the third trimester and again after delivery. In pregnancy the AUC over a dosing interval was 0.72 times the postpartum value and the peak 0.70 times; the trough fell 15%. Because the AUC and the peak fell alike, stanpumpR applies the factor to bioavailability: with the Patient Profile's Pregnant field on, the bioavailability is multiplied by 0.72. Most of these women took maraviroc with a protease inhibitor, in both periods.
 
 ### No band
 

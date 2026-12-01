@@ -673,12 +673,23 @@ helpIvDrugPageHTML <- function(drug, row, drugDefaults) {
     } else {
       "The parameters are the same for every patient: this model has no covariates, and a dose is the same whether the patient weighs 20 kg or 120 kg. Dose in per-kilogram units if you want size taken into account."
     }
+    # Whether the switch moves the reference adult (the table's first row): it
+    # does for a model anchored at its source's cohort, whose published values
+    # belong to that cohort's typical patient rather than to a 70 kg man.
+    referenceMoves <- isTRUE(ffm) && isTRUE(
+      (abs(params$V1[1] / paramsOff$V1[1] - 1) > 0.005 ||
+         abs(params$CL1[1] / paramsOff$CL1[1] - 1) > 0.005))
+    referenceNote <- if (referenceMoves) {
+      paste0("This model's published values belong to the typical patient of its source's cohort, so it is ",
+             "scaled about that patient, and the reference adult's values differ from the published ones; ",
+             "a patient like the cohort's receives the published values. ")
+    } else "The 70 kg reference man is unchanged. "
     ffmNote <- if (isTRUE(ffm)) {
       paste0("These values are with <em>Adjust weight to fat-free mass</em> ticked, as it is by default: ",
              "the model is scaled to the patient's fat-free mass rather than total weight. For most models ",
              "that means volumes by the ratio of the patient's fat-free mass to a 70 kg, 170 cm man's, and ",
              "clearances by that ratio to the 0.75 power; a model with its own size term applies it to the ",
-             "fat-free-mass weight instead, as its notes describe. The 70 kg reference man is unchanged. ",
+             "fat-free-mass weight instead, as its notes describe. ", referenceNote,
              "Unticking the box restores the scaling the published model used. See ",
              helpPageLink("models/fat-free-mass"), ".")
     } else if (isFALSE(ffm)) {
@@ -728,6 +739,13 @@ helpIvDrugPageHTML <- function(drug, row, drugDefaults) {
         paste0("<strong>This drug's binding to its target saturates</strong>, so the clearance and ",
                "half-lives above are those of the unbound drug, not of the total concentration ",
                "plotted; see <em>Saturable binding</em> below. ")
+      else if (!is.null(modelOut$michaelisMenten) &&
+               isTRUE(modelOut$michaelisMenten$vmax == 0) &&
+               !is.null(modelOut$michaelisMenten$autoinduction))
+        paste0("<strong>This drug induces its own clearance</strong>, so CL1 and the half-lives ",
+               "above are the <strong>uninduced</strong> values, before the first dose; over a ",
+               "course of doses the clearance rises and the half-lives shorten. See ",
+               "<em>Autoinduction</em> below. ")
       else if (!is.null(modelOut$michaelisMenten))
         paste0("<strong>This drug's elimination saturates</strong>, so neither CL1 nor the half-lives ",
                "above are fixed properties of it. CL1 is the central clearance approached at ",
@@ -1008,9 +1026,11 @@ helpIvDrugPageHTML <- function(drug, row, drugDefaults) {
     zero <- pkRef$zeroOrderSC
     zeroOrderNote <- if (is.null(zero)) "" else if (isTRUE(pkRef$zeroOrderPO) && zero$into == "central") sprintf(paste0(
       "Besides the depot, %s%% of each oral dose enters the circulation directly at a constant ",
-      "rate over %s minutes from the moment it is taken, and the depot absorbs the rest ",
+      "rate over %s minutes %s, and the depot absorbs the rest ",
       "(parallel zero- and first-order absorption). "),
-      helpFormatNumber(100 * zero$fraction), helpFormatNumber(zero$duration)) else if (isTRUE(pkRef$zeroOrderPO)) sprintf(paste0(
+      helpFormatNumber(100 * zero$fraction), helpFormatNumber(zero$duration),
+      if (isTRUE(zero$lag > 0)) sprintf("starting %s minutes after it is taken", helpFormatNumber(zero$lag)) else
+        "from the moment it is taken") else if (isTRUE(pkRef$zeroOrderPO)) sprintf(paste0(
       "Each oral dose is released into the gut at a constant rate over %s minutes, starting at ",
       "the lag, and absorbed from it first order (sequential zero- and first-order absorption). "),
       helpFormatNumber(zero$duration)) else if (zero$into == "central") sprintf(paste0(
@@ -1073,6 +1093,10 @@ helpIvDrugPageHTML <- function(drug, row, drugDefaults) {
                                helpFormatNumber(doses * f), stringsAsFactors = FALSE)
         names(absorbed) <- c(sprintf("%s dose (mg)", s$route), "Fraction absorbed",
                              "Amount absorbed (mg)")
+        # a relative bioavailability can exceed 1: its product with the dose is
+        # the dose that the reference band would give the same exposure, not a mass
+        if (oralSaturationForm(sat) == ORAL_SATURATION_STEP)
+          names(absorbed)[2:3] <- c("Relative bioavailability", "Equivalent dose (mg)")
         explanation <- switch(oralSaturationForm(sat),
           saturable = paste0(
             "<p>", s$route, " absorption <strong>saturates</strong>: the fraction absorbed falls as the dose ",
@@ -1123,7 +1147,18 @@ helpIvDrugPageHTML <- function(drug, row, drugDefaults) {
             " &times; (D &minus; ", helpFormatNumber(sat$Dref), ") with D the dose in mg, ",
             "held at its value for ", helpFormatNumber(sat$Dmin), " and ",
             helpFormatNumber(sat$Dmax), " mg outside that range, which is the range the source ",
-            "studied. It is relative to the source's reference dose and can exceed 1 below it. ")
+            "studied. It is relative to the source's reference dose and can exceed 1 below it. "),
+          step = {
+            b <- helpFormatNumber(sat$breaks); fr <- helpFormatNumber(sat$fractions)
+            n <- length(b)
+            bands <- c(paste0(fr[1], " below ", b[1], " mg"),
+                       if (n > 1) paste0(fr[2:n], " from ", b[1:(n - 1)], " to ", b[2:n], " mg"),
+                       paste0(fr[n + 1], " above ", b[n], " mg"))
+            paste0(
+              "<p>", s$route, " bioavailability <strong>steps with the size of the dose</strong>, ",
+              "relative to the bioavailability above: ", paste(bands, collapse = "; "), ". ",
+              "It is relative bioavailability on the apparent scale, and can exceed 1. ")
+          }
         )
         absorptionHTML <- paste0(
           absorptionHTML,
@@ -1260,6 +1295,25 @@ helpIvDrugPageHTML <- function(drug, row, drugDefaults) {
       "simulated by numerical integration of the whole dose table at once. The clearance in the ",
       "table above is that of the unbound drug, not of the total concentration plotted. See the ",
       "model description below.</p>")
+  } else if (!is.null(modelOut$michaelisMenten) &&
+             isTRUE(modelOut$michaelisMenten$vmax == 0) &&
+             !is.null(modelOut$michaelisMenten$autoinduction)) {
+    # Autoinduction without saturable elimination (ifosfamide,
+    # cyclophosphamide in children, nevirapine): the clearance RISES with
+    # exposure, the reverse of what the saturable section says
+    michaelisHTML <- paste0(
+      helpH2("Autoinduction"),
+      "<p>This drug induces the enzyme that clears it. ",
+      if (isTRUE(modelOut$michaelisMenten$clLinear > 0))
+        "Part of its clearance (the induced route) is multiplied by the amount of that enzyme; the rest is a parallel clearance the enzyme does not change. "
+      else "Its clearance is multiplied by the amount of that enzyme. ",
+      "The amount is relative to its amount before the first dose, rises while the drug is present ",
+      "and returns toward that baseline as the concentration falls, at the enzyme's own turnover ",
+      "rate. Clearance therefore <strong>rises</strong> over a course of doses, and later doses are ",
+      "cleared faster than the first. Because the clearance depends on the dose history, the drug ",
+      "is simulated by numerical integration of the whole dose table at once rather than by ",
+      "adding exponentials. The clearance in the table above is the <strong>uninduced</strong> ",
+      "one, before the first dose. See the model description below.</p>")
   } else if (!is.null(modelOut$michaelisMenten)) {
     mm <- modelOut$michaelisMenten
     # Vmax is an amount per minute, in the mass that the concentration unit
@@ -1422,8 +1476,9 @@ helpGasPageHTML <- function(gas, row) {
       esc(if (identical(units, "%")) "Vaporizer setting, % of one atmosphere in the fresh gas"
           else if (gas == "ventilation") "Minute ventilation, L/min (30% is dead space)"
           else "Flowmeter setting, L/min of fresh gas"),
-      esc(if (gas %in% c("air", "ventilation")) "Not plotted: an input, not a result"
-          else if (gas == "oxygen") "Alveolar (end-tidal) tension as the \u201cplasma\u201d line; arterial tension as the \u201ceffect site\u201d line, below end-tidal with an endobronchial tube"
+      esc(if (gas == "air") "Not plotted: an input, not a result"
+          else if (gas == "ventilation") "A ventilation panel: the ventilation set (dashed) and the ventilation delivered (solid), L/min"
+          else if (gas == "oxygen") "An oxygen panel of four lines: FiO2 (inspired), EtO2 (end-tidal), PaO2 (arterial) and SpO2 (arterial saturation)"
           else "Alveolar (end-tidal) tension as the \u201cplasma\u201d line; vessel-rich group (brain) tension as the \u201ceffect site\u201d line"),
       esc(if (!is.na(row$endCe) && row$endCe > 0) {
         if (gas %in% ageAdjustedThresholdGases())

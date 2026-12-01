@@ -38,7 +38,3 @@ Primaquine's antimalarial activity, and its haemolysis in G6PD deficiency, are a
 ### Who it is used for
 
 Every patient. The model was fitted in adult men only. There is no children's model in the library yet: Goncalves 2017, a model of children aged 2 to 14 years, is waiting to be obtained. Its own weight terms are applied to everyone else. With [the scaling switch](help:models/fat-free-mass) on, the weight in them is the pharmacokinetic weight, as for every model with its own weight covariate.
-
-### Pregnancy
-
-Primaquine is contraindicated in pregnancy, because it can cause haemolysis in a G6PD-deficient fetus whatever the mother's G6PD status. No pharmacokinetics in pregnancy have been measured.

@@ -2,11 +2,17 @@
 % Please edit documentation in R/drugs_esketamine.R
 \name{esketamine}
 \alias{esketamine}
-\title{Esketamine (S(+)-ketamine), intravenous, Sigtermans 2009}
+\title{Esketamine (S(+)-ketamine), intravenous and nasal, Perez-Ruixo 2021}
 \usage{
-esketamine(weight, height, age, sex, adjustToFFM = TRUE)
+esketamine(weight, height, age, sex, adjustToFFM = TRUE, race = RACE_DEFAULT)
+}
+\arguments{
+\item{race}{the Patient Profile's Race category (\code{RACE_VALUES}): any Asian
+choice slows kel and noresketamine's clearance, and Asian: Japanese
+raises the nasal fraction}
 }
 \description{
-Three compartments per 70 kg in healthy volunteers, with women's clearance
-higher than men's.  See the file header.
+Three compartments and a hepatic compartment, with the Spravato nasal
+spray and noresketamine, on the transit-chain engine.  See the file
+header.
 }

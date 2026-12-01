@@ -23,6 +23,23 @@ test_that("every narrative belongs to a drug in the library", {
   expect_true(all(files %in% drugDefaults$Drug), info = paste("orphan:", setdiff(files, drugDefaults$Drug)))
 })
 
+# Every drug page gets its Pregnancy section from the drug's row of the
+# pregnancy registry (helpDrugPregnancyHTML()), so a narrative with its own
+# Pregnancy heading shows two of them, back to back (Devin's browser QA of
+# 2026-12-01, PRs 1103, 1107 and 1113).  What a narrative would say about
+# pregnancy goes into the row, in data-raw/pregnancyRegistry.R.
+test_that("no narrative carries a Pregnancy heading of its own", {
+  dir <- system.file("app-help", "drugs", package = "stanpumpR")
+  files <- list.files(dir, pattern = "[.]md$", full.names = TRUE)
+  expect_gt(length(files), 0)
+  offending <- Filter(function(f) {
+    any(grepl("^\\s*#{1,6}\\s*Pregnan", readLines(f, warn = FALSE, encoding = "UTF-8"),
+              ignore.case = TRUE))
+  }, files)
+  expect_identical(basename(offending), character(0),
+                   info = "move the text into the drug's row of data-raw/pregnancyRegistry.R")
+})
+
 # Drugs with no effect site of their own.  codeine, tramadol and prednisone
 # are prodrugs whose effect is the metabolite's; the antibiotics, the other
 # steroids, sugammadex and glycopyrrolate are plasma-only by design, because
@@ -113,8 +130,11 @@ plasmaOnly <- c(
     "methyleneBlue",
     # levosimendan (2026-11-25): no measured time to peak haemodynamic effect
     "levosimendan", "OR1896",
+    # noresketamine (2026-11-30): esketamine's metabolite, formed and drawn
+    # as a concentration only (R/drugs_noresketamine.R)
+    "noresketamine",
     # narrow-therapeutic-window drugs (2026-11-12): plasma only
-    "theophylline", "lithiumCarbonate", "tranexamicAcid", "caffeineNeonatal", "tacrolimus", "sotalol", "voriconazole", "posaconazole", "fluconazole", "micafungin", "caspofungin", "caspofunginWurthwein", "caspofunginXu", "isavuconazole", "micafunginJullien", "micafunginWasmann", "teicoplanin", "teicoplaninKim", "teicoplaninZhang", "clozapine", "norclozapine", "tobramycin", "amikacin", "linezolid", "ganciclovir", "sirolimus", "everolimus", "cyclosporine", "scopolamine", "flecainide", "mexiletine", "amitriptyline", "dofetilide", "quinidine", "nortriptyline", "meropenem", "piperacillin",
+    "theophylline", "lithiumCarbonate", "tranexamicAcid", "caffeineNeonatal", "tacrolimus", "sotalol", "voriconazole", "posaconazole", "fluconazole", "micafungin", "caspofungin", "caspofunginWurthwein", "caspofunginXu", "cefuroxime", "cefuroximeAlqahtani", "cefuroximeMouton", "cefuroximeSchouwenburg", "levofloxacin", "levofloxacinPreston", "levofloxacinTao", "moxifloxacin", "amoxicillin", "doxycycline", "azithromycin", "ciprofloxacin", "polymyxinB", "fosfomycin", "clonidine", "isavuconazole", "micafunginJullien", "micafunginWasmann", "teicoplanin", "teicoplaninKim", "teicoplaninZhang", "clozapine", "norclozapine", "tobramycin", "amikacin", "linezolid", "ganciclovir", "sirolimus", "everolimus", "cyclosporine", "scopolamine", "flecainide", "mexiletine", "amitriptyline", "dofetilide", "quinidine", "nortriptyline", "meropenem", "piperacillin", "baclofen", "trimethoprim", "sulfamethoxazole",
     # pulmonary hypertension (2026-11-15): plasma only
     "treprostinil", "sildenafil", "tadalafil", "riociguat", "selexipag", "ACT333679",
     # suzetrigine and its metabolite (2026-11-16): plasma only
@@ -134,11 +154,16 @@ plasmaOnly <- c(
     "tafenoquine",
     # dolutegravir (Zhang 2015, 2026-11-27): plasma only
     "dolutegravir",
+    # maribavir (Sun 2025, 2026-12-01): plasma only
+    "maribavir",
     # lamivudine (Bouazza 2011, 2026-11-30): plasma only
     "lamivudine",
     # tecovirimat (Leeds 2013), maraviroc (Chan 2008), quinine and its
     # candidates (Kloprogge 2014, Le Jouan 2005), 2026-11-28: plasma only
-    "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan", "primaquine", "emtricitabine", "tenofovirAlafenamide", "tenofovir", "bictegravir",
+    "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan", "primaquine", "emtricitabine", "tenofovirAlafenamide", "tenofovir", "bictegravir", "raltegravir", "cabotegravir", "doravirine", "abacavir", "nevirapine", "zidovudine", "darunavir", "molnupiravir",
+    "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan", "primaquine", "emtricitabine", "tenofovirAlafenamide", "tenofovir", "bictegravir", "raltegravir", "cabotegravir", "doravirine", "abacavir", "nevirapine", "zidovudine", "darunavir", "nirmatrelvir",
+    "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan", "primaquine", "emtricitabine", "tenofovirAlafenamide", "tenofovir", "bictegravir", "raltegravir", "cabotegravir", "doravirine", "abacavir", "nevirapine", "zidovudine", "darunavir", "oseltamivir", "oseltamivirCarboxylate",
+    "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan", "primaquine", "emtricitabine", "tenofovirAlafenamide", "tenofovir", "bictegravir", "raltegravir", "cabotegravir", "doravirine", "abacavir", "nevirapine", "zidovudine", "darunavir", "nirmatrelvir", "lopinavir",
     # hydroxychloroquine (Carmichael 2003, 2026-11-28): whole blood, plasma only
     "hydroxychloroquine",
     # Coartem's components (Ding 2026, 2026-11-24): plasma only
@@ -153,6 +178,20 @@ plasmaOnly <- c(
     "tamsulosin",
     # rosuvastatin (Courlet 2021, 2026-11-19): plasma only
     "rosuvastatin",
+    # atorvastatin (Stillemans 2022, 2026-11-30): plasma only
+    "atorvastatin",
+    # amlodipine (Song 2013, 2026-11-30): plasma only
+    "amlodipine",
+    # pantoprazole (Knebel 2011, 2026-11-30): plasma only
+    "pantoprazole",
+    # trazodone (Oggianu 2023, 2026-12-01): plasma only
+    "trazodone",
+    # furosemide (Van Wart 2014, 2026-12-01): plasma only
+    "furosemide",
+    # allopurinol, plotted as oxypurinol (Hishe 2023, 2026-12-01): plasma only
+    "allopurinol",
+    # spironolactone and canrenone (Tatipalli 2021, 2026-12-01): plasma only
+    "spironolactone", "canrenone",
     # evolocumab (Kuchimanchi 2018, 2026-11-19): plasma only, Michaelis-Menten engine
     "evolocumab",
     # tocilizumab (Moes 2022, 2026-11-28): plasma only, Michaelis-Menten engine

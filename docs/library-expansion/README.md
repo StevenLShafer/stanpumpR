@@ -27,7 +27,7 @@ The list will be revisited every week or so. Each drug is still added the ordina
 Rebuild after `plan.csv` or `archive-status.csv` changes, or after a fresh run of `data-raw/nlmixr2libCrossCheck.R`:
 
 ```bash
-Rscript --vanilla data-raw/libraryExpansionCandidates.R .
+LC_ALL=C Rscript --vanilla data-raw/libraryExpansionCandidates.R .
 ```
 
 ## The outpatient tranche
@@ -141,7 +141,7 @@ Its prompt is `weekly-routine-prompt.md`, below the `---` line. A change to what
 - **Dolutegravir was implemented** (Zhang 2015, 563 previously untreated adults with HIV-1) in its own draft pull request, #997.
 - **Three priority-1 drugs were taken up and are blocked**, each with the reason in `plan.csv`: ciprofol (Steven's choice of the population its curve describes, and a source for the time to peak effect), tocilizumab (Jamois 2025's parameters are in its supplement; Moes 2022 could be built now if Steven prefers), von Willebrand factor (Bauer 2023's equations are in its supplement).
 - **`plan.csv` was brought up to date**: 14 drugs now in the library are `done`, and the duplicate rows for emicizumab and tenecteplase were removed.
-- **Run the scripts in the default (C) locale**, as the routine's commands do. Under a UTF-8 locale `sort()` orders the model files differently, which changes which of several models of one paper each list names and rewrites hundreds of lines for no reason.
+- **Run the scripts in the C locale**: `LC_ALL=C Rscript --vanilla ...`, as the routine's commands now do (until 2026-11-29 they did not set it, and `Rscript --vanilla` does not). Under a UTF-8 locale `sort()` orders the model files differently, which changes which of several models of one paper each list names and rewrites hundreds of lines for no reason.
 
 ### Weekly run, 2026-11-28
 

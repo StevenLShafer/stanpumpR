@@ -399,7 +399,7 @@ gasWashout <- function(sim, gasDose, weight = 70, cardiacOutput = NULL,
   gases <- props$gas[props$soluble]
 
   gasDose <- gasDose[order(gasDose$Time), , drop = FALSE]
-  bySetting <- split(gasDose, gasDose$Drug)
+  bySetting <- gasSplitSettings(gasDose)
   Time <- sim$timeLine
   nT <- length(Time)
 
@@ -435,7 +435,7 @@ gasWashout <- function(sim, gasDose, weight = 70, cardiacOutput = NULL,
       # With no rebreathing the fresh gas has been turned up to the least
       # flow that stops it, and the ventilation delivered is what that flow
       # gives (gasWashoutVentilation())
-      if (!rebreathing) s$VA <- gasWashoutVentilation(s$MVset, deadSpace, body)
+      if (!rebreathing) s$VA <- gasWashoutVentilation(s$MVset, deadSpace, body, s$compensated)
       # Agent inflow off, no coupling.  "open" is the no-rebreathing limit:
       # the patient inspires fresh gas only, whatever the flow.
       #
@@ -494,7 +494,7 @@ gasWashout <- function(sim, gasDose, weight = 70, cardiacOutput = NULL,
 gasSettingChanges <- function(bySetting, times)
 {
   # The settings gasSettingsAt() and gasCoupledRecovery() read
-  read <- intersect(names(bySetting), c("air", "oxygen", "nitrousOxide", "ventilation",
+  read <- intersect(names(bySetting), c("air", "oxygen", "nitrousOxide", "ventilation", GAS_COMPENSATED_SETTING,
                                         setdiff(potentAgents(), "nitrousOxide")))
   if (length(times) < 2 || length(read) == 0) return(times)
   at <- function(t) vapply(read, function(g) as.numeric(settingAt(bySetting[[g]], t)), numeric(1))
@@ -912,7 +912,7 @@ gasCoupledRecovery <- function(washout, off, target, threshold, maxPoints = 120)
                         gasFreshGasExpansion(body), gasInspiratoryFraction(body))
     # The fresh gas is turned up to the least flow that stops rebreathing,
     # and the washout runs at the ventilation that flow delivers
-    s$VA <- gasWashoutVentilation(s$MVset, washout$deadSpace, body)
+    s$VA <- gasWashoutVentilation(s$MVset, washout$deadSpace, body, s$compensated)
 
     # Fresh gas once `off` is off.  The carrier flows that remain keep their
     # proportions (the total is turned up, not the mixture changed), the
@@ -973,8 +973,19 @@ gasCoupledRecovery <- function(washout, off, target, threshold, maxPoints = 120)
       inflow[co2Cols] <- sysC$b
       blocks[[nG + 1L]] <- sysC$A
       fastest <- max(fastest, abs(Re(eigen(sysC$A, only.values = TRUE)$values)))
-      uWeight[co2Cols[1]] <- -gasCO2GasCapacity(body) * s$VA / 1000 *
-        gasStpdFactor(body$temperature) / lungRatio
+      # The carbon dioxide entering the alveolar gas from the blood, as in
+      # the engine (coupledProp() in R/advanceClosedFormGas.R, the round-3
+      # audits of 2026-11-30): the amount exhaled plus the change in what
+      # the alveolar gas holds, J = a E + b0, with E the volume exhaled.
+      # b0 and a VA are weights on the carbon dioxide state; a itself, and
+      # the gas pushed out, are applied in uOf() and pushedCO2() below.
+      storesC <- gasCO2Stores(body, washout$weight)
+      gammaC <- gasCO2GasCapacity(body)
+      toLitres <- gasStpdFactor(body$temperature) / 1000 / lungRatio
+      co2Share <- gammaC * Va / storesC$CL
+      co2Fraction <- toLitres * gammaC * (1 - co2Share)
+      uWeight[co2Cols] <- -toLitres * co2Share * storesC$CL * sysC$A[1, ]
+      uWeight[co2Cols[1]] <- uWeight[co2Cols[1]] - toLitres * gammaC * s$VA
     }
 
     # The fastest rate of the uptake coupling.  Its derivative is the make-up
@@ -1008,24 +1019,42 @@ gasCoupledRecovery <- function(washout, off, target, threshold, maxPoints = 120)
     rate <- fastest + coupling
     etd <- list()
 
-    # The coupling and the inflow: the derivative less the linear part.
-    nonlinear <- function(Y) {
+    # The summed uptake per alveolar volume.  While it is negative the
+    # volume exhaled is the ventilation plus the gas given back, and the
+    # carbon dioxide leaves in all of it, so u = u0 / (1 - a) there.
+    uOf <- function(Y) {
       u <- as.vector(Y %*% uWeight) / Va + uOxygen
-      D <- matrix(inflow, nrow(Y), length(inflow), byrow = TRUE)
-      D <- D + outer(pmax(u, 0), FinAlv)
-      D[, alvCol] <- D[, alvCol] + pmin(u, 0) * Y[, alvCol, drop = FALSE]
+      if (nC == 0) return(u)
+      a <- co2Fraction * Y[, co2Cols[1]]
+      low <- u < 0 & a < 1
+      u[low] <- u[low] / (1 - a[low])
+      u
+    }
+    # ... and the carbon dioxide pushed out with that gas
+    pushedCO2 <- function(D, Y, u) {
+      if (nC > 0)
+        D[, co2Cols[1]] <- D[, co2Cols[1]] + pmin(u, 0) * co2Share * Y[, co2Cols[1]]
       D
     }
 
+    # The coupling and the inflow: the derivative less the linear part.
+    nonlinear <- function(Y) {
+      u <- uOf(Y)
+      D <- matrix(inflow, nrow(Y), length(inflow), byrow = TRUE)
+      D <- D + outer(pmax(u, 0), FinAlv)
+      D[, alvCol] <- D[, alvCol] + pmin(u, 0) * Y[, alvCol, drop = FALSE]
+      pushedCO2(D, Y, u)
+    }
+
     deriv <- function(Y) {
-      u <- as.vector(Y %*% uWeight) / Va + uOxygen
+      u <- uOf(Y)
       D <- Y %*% Bt
       D <- sweep(D, 2, inflow, `+`)
       # Uptake positive: make-up gas is drawn in at the fresh-gas tension.
       # Negative: alveolar gas is pushed out at the alveolar tension.
       D <- D + outer(pmax(u, 0), FinAlv)
       D[, alvCol] <- D[, alvCol] + pmin(u, 0) * Y[, alvCol, drop = FALSE]
-      D
+      pushedCO2(D, Y, u)
     }
 
     Y <- Y0[rows, , drop = FALSE]

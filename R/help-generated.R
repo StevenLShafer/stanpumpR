@@ -76,7 +76,8 @@ helpRouteInventory <- function(drugDefaults = getDrugDefaultsGlobal()) {
       rising    = "bioavailability rises with dose",
       power     = "exposure more than dose-proportional",
       reduction = "bioavailability falls with dose",
-      exponential = "bioavailability falls with dose")
+      exponential = "bioavailability falls with dose",
+      step      = "bioavailability steps with dose")
     notes <- list(PO = satNote(model$oralSaturation), SL = satNote(model$sublingualSaturation))
     byRoute <- lapply(stats::setNames(extravascular, extravascular), function(r) {
       u <- units[route == r]

@@ -4,7 +4,15 @@
 \alias{cenobamate}
 \title{Cenobamate pharmacokinetics (oral)}
 \usage{
-cenobamate(weight, height, age, sex, adjustToFFM = TRUE)
+cenobamate(
+  weight,
+  height,
+  age,
+  sex,
+  adjustToFFM = TRUE,
+  race = RACE_DEFAULT,
+  ethnicity = ETHNICITY_DEFAULT
+)
 }
 \arguments{
 \item{weight}{weight in kg}
@@ -21,6 +29,14 @@ patient's fat-free mass as described in the
 \code{FALSE} reproduces the published size scaling exactly.  Each drug
 file's header says what the switch changes for that model; for cefazolin
 it also sets the weight the creatinine-clearance estimate uses.}
+
+\item{race}{the Patient Profile's Race category (\code{RACE_VALUES}): an
+African American patient (Black) has CL/F x (1 - 0.147) and V1/F x
+(1 - 0.0935); every other category and Not entered take the reference.}
+
+\item{ethnicity}{the Patient Profile's Hispanic or Latino category
+(\code{ETHNICITY_VALUES}): a Hispanic patient has V1/F x (1 - 0.133).
+Race and ethnicity are independent terms.}
 }
 \value{
 a list in the shape \code{getDrugPK()} expects

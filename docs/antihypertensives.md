@@ -69,7 +69,7 @@ So the sources split three ways:
 
 | Reachability | Sources | Consequence |
 |---|---|---|
-| Full text read | Hammer 2008 paediatric fenoldopam; **Hwang 2023 carvedilol**; Tatipalli 2021 spironolactone (narrative only, tables stripped) | Numbers verified, or structure verified with the table missing |
+| Full text read | Hammer 2008 paediatric fenoldopam; **Hwang 2023 carvedilol**; Tatipalli 2021 spironolactone (tables stripped in PubMed Central; Table 3 read on the archive's PDF, section 21) | Numbers verified, or structure verified with the table missing |
 | Abstract only | Ericsson 1999 clevidipine; Bailey 2002 clevidipine; Campanero 2008 terazosin; Donnelly 1993 amlodipine; Sum 1983 esmolol; Tsai 2016 azilsartan/chlorthalidone; Van Wart 2013 hydrochlorothiazide and furosemide | Whatever is in the abstract is verified; the parameter tables are not |
 | Unreachable | everything else in the ledger | The handoff's transcription stands unchecked |
 
@@ -294,7 +294,7 @@ independent reported quantities, and the decomposition must also be stable.
 | Clevidipine, postoperative (Bailey) | 3C, 6 parameters | CL, one volume of unstated kind, one half-life = **3** | Underdetermined. Not implemented |
 | Nicardipine infusion (label) | 3C, 6 parameters | 3 half-lives, CL, non-compartmental Vd = 5, and the Vd is not a compartment | Underdetermined. Not implemented |
 | Hydrochlorothiazide (Van Wart) | 2C, 4 parameters | the full table: CL, V1 97.3 L, V2 178 L, Q 17.2 L/h | **Determined, internally consistent and ported.** Was blocked instead by a Weibull input, discretised in section 12 |
-| Furosemide (Van Wart) | 3C, 6 parameters | non-renal CL, renal CL, F = **3**, no half-life and no volume | Underdetermined. Not implemented |
+| Furosemide (Van Wart) | 3C, 6 parameters | ~~non-renal CL, renal CL, F = **3**, no half-life and no volume~~ the full Table 2: renal and non-renal CL, Vc 5.97 L, Vp1 18.1 L, Vp2 3.01 L, CLd1 1.10 L/h, CLd2 2.55 L/h, F | **Determined and ported** (2026-12-01), intravenous and oral, the oral Weibull discretised as hydrochlorothiazide's is (section 20) |
 
 The useful generalisation: for a two-compartment model, clearance and
 steady-state volume plus **both** half-lives is enough and plus only the
@@ -418,10 +418,9 @@ blood-pressure endpoint exists for it to optimise against.
    one this item used to carry, which was assembled before the abstracts were
    read systematically and had its priorities wrong in two places. Each paper
    unblocks a named record and none needs new modelling. Two of the three
-   Tier 1 papers have since arrived and are sections 10 to 12; **the Van Wart
-   2013 furosemide paper is now the top of the list**, and the
-   hydrochlorothiazide work makes it a better prospect than it was, since
-   furosemide's input is a Weibull too and the machinery for one now exists.
+   Tier 1 papers have since arrived and are sections 10 to 12; the Van Wart
+   furosemide paper, the third, arrived later and furosemide was ported on
+   2026-12-01 (section 20).
    Hwang 2023 has come off the list entirely: it is open access in PubMed
    Central, which the PubMed server reaches even though the publisher's own
    host is blocked, and section 8 records what its full text settled.
@@ -629,7 +628,7 @@ engine extension rather than one paper, and is section 12.**
 |---|---|---|---|
 | ~~**Tsai 2016**~~ **RECEIVED** | PMID 26632101, J Clin Pharmacol 2016;56:988-98, doi 10.1002/jcph.684 | ~~`ka`, `Q`, `V2/F` for both drugs~~ | **Both drugs ported.** Section 10.1 |
 | ~~**Van Wart 2013**, hydrochlorothiazide~~ **RECEIVED** | PMID 24123104, Biopharm Drug Dispos 2013;34:527-39, doi 10.1002/bdd.1863 | ~~one volume, V1 or Vss~~ — supplied, and the real obstacle was a Weibull input | **Ported**, once `expandOralPulses()` accepted the default oral form. Sections 10.4 and 12 |
-| **Van Wart 2013**, furosemide | PMID 24151207, doi 10.1002/bdd.1874 | the volumes and the Weibull parameters | furosemide |
+| ~~**Van Wart 2013**, furosemide~~ **RECEIVED** | PMID 24151207, Biopharm Drug Dispos 2014;35:119-33, doi 10.1002/bdd.1874 | ~~the volumes and the Weibull parameters~~ | **Ported**, 2026-12-01. Section 20 |
 
 **Tsai 2016** is the largest single block, 11 unverified numbers across five
 records. The abstract already pins azilsartan's CL/F at 1.47 L/h and V1/F at
@@ -689,9 +688,11 @@ injection route is the nearer of its two to being portable.
   decomposition per subject rather than one from rounded means, and that is a
   different and better input. Worth obtaining, for that reason and not the
   obvious one.
-- **Tatipalli 2021** (PMC8228864), the tables and Figure 1. The handoff's
-  labelling here is wrong in a way that would invert the model: it calls the
-  paper's V2 and V3 "V1/F and V2/F" when V2 is the parent's central volume.
+- ~~**Tatipalli 2021** (PMC8228864), the tables and Figure 1.~~ **READ**:
+  the archive's PDF carries Table 3, and spironolactone was ported on
+  2026-12-01 (section 21). The handoff's labelling here was wrong in a way
+  that would have inverted the model: it called the paper's V2 and V3 "V1/F
+  and V2/F" when V2 is the parent's central volume.
 
 ### Tier 3 -- not worth obtaining
 
@@ -2439,3 +2440,103 @@ week) agrees with the label's "less than 20%" better than the label's own
 half-life would.  Plasma only, no renal term, no blood pressure.  Shafer's
 proposal to plot the effect as a percentage of the maximum, which removes the
 baseline from the two published blood-pressure models, is separate work.
+
+## 20. Furosemide: the third Weibull, and a construction rather than a search (2026-12-01)
+
+Van Wart 2014 (Biopharm Drug Dispos 35:119-133, PMID 24151207) was read in
+full from the archive's PDF, Table 2 and the absorption equation on the page
+images. It supplies everything section 4 listed as missing: three
+compartments with absolute parameters, because intravenous and oral data
+were fitted together (renal clearance 3.97 L/h x Cockcroft-Gault CLcr/102,
+non-renal 2.02 L/h, Vc 5.97 L, Vp1 18.1 L, Vp2 3.01 L, CLd1 1.10 L/h, CLd2
+2.55 L/h, F 0.591). Shafer decided on 2026-12-01 to port both routes
+("Port IV and oral"). The intravenous route needs nothing new: the source's
+zero-order input is an infusion or, over a short time, a bolus.
+
+The oral input is a Weibull, scale 1.28 /h and shape 1.56, and it is
+discretised into pulses of the default oral form as hydrochlorothiazide's is
+(section 12), each absorbed at 1 /h, the Weibull's exact asymptote. What
+made furosemide harder is its central volume: 6 L against
+hydrochlorothiazide's 97, so the plasma curve follows the input closely and
+every pulse's kink shows. Eight to twelve pulses fitted by a nonlinear
+search could not get below 3.5% of the peak, and the search returned
+negative fractions.
+
+The pulses were therefore CONSTRUCTED rather than searched
+(`data-raw/furosemidePulses.R`). Pulses absorbed at 1 /h make e^t times the
+total input rate a step function of time, rising by each pulse's fraction at
+its delay; e^t times the exact Weibull input is a smooth rising function.
+So the delays are placed where the exact function crosses even steps of its
+limit, and with the delays fixed the plasma curve is LINEAR in the
+fractions, which makes the minimax fit an exact linear programme: minimise
+the worst point of the plasma curves at creatinine clearances every 5
+mL/min from 10 to 200, each normalised by its own peak, with the fractions
+non-negative and summing to one. The peak is held there to 70% of its
+limit, because the peak read on the package's grid moves between the
+fitted clearances: fitted at the paper's four (120, 80, 50, 30), 24 pulses
+missed it by 0.033% at 100 mL/min (Devin, on #1115), and fitted every 10,
+by 0.011% at 135. Of 96 candidate delays, at offset 0.5, the programme gave
+weight to 88. Against a fourth-order Runge-Kutta integration of the exact
+system every 2.5 mL/min from 10 to 200, on the package's own output grid,
+the worst point is 0.42% of the peak and the peak itself within 0.0066%,
+inside the 0.53% and 0.01% the library's other discretisations meet.
+`test-drugs-furosemide.R` holds both limits at 21 renal functions between
+the fitted ones.
+
+The same construction would serve any later Weibull input, and would
+probably have given hydrochlorothiazide fewer pulses for the same error;
+hydrochlorothiazide's eight are left as they are, since they meet the
+standard.
+
+Pregnancy: Vieira 2026 (J Clin Pharmacol 66:e70167) found the oral AUC
+halved in healthy pregnant women (0.528 of non-pregnant) with renal
+clearance and the half-life unchanged, and attributes it to absorption, so
+the model multiplies the oral F by 0.528 and nothing else.
+
+## 21. Spironolactone: the table was on the page (2026-12-01)
+
+The Tatipalli 2021 record was gated on a parameter table "that could not be
+retrieved". It was never missing: PubMed Central strips the tables, but the
+archive's PDF carries Table 3, and the card (`papers/digests/PMID_34201093.md`)
+read it on the rendered page; Chaiben 2026 (Clin Pharmacokinet 65:1193,
+PMID 42301614) reprints it, which is an independent check. The earlier
+remark in section 3 that two rows are labelled `CLM1` is a reading of the
+text layer; the rendered page reads `CLM1` (217 L/h, formation) and `CLM`
+(17 L/h, canrenone's clearance).
+
+The structure fits the closed-form metabolite engine as irinotecan's does:
+the parent's elimination rate constant is (CL x 0.3 + CLM1 x 0.7)/V2 and the
+formation rate constant CLM1 x 0.7/V2, into canrenone's two compartments.
+Two judgements were needed. Whether canrenone is formed in mass or in
+molecules is not printed (the NONMEM code is unreachable), and Shafer chose
+mass, as fitted, on 2026-12-01; the molar reading would put canrenone 18%
+lower. And no covariate was retained, so every parameter is anchored at the
+cohort (92 men, 64.1 kg) and scaled by fat-free mass. The model is for the
+CaroSpir suspension, whose concentrations run 15-37% above Aldactone
+tablets'. The sulfur-retaining metabolites (TMS, 6-beta-hydroxy-TMS) are
+not carried, so the curves understate the drug's active moieties.
+
+## 22. Clonidine: five subjects' fits, and another study's absorption (2026-12-01)
+
+The Davies 1977 record was `requires_source_extraction`. Its Table II prints
+each of the five subjects' two-compartment fit (k12, k21, k10, V1, Vdss and
+CL per kilogram), so the model is the mean of each subject's V1, V2, CL and
+Q, as verapamil's is from Kates 1981: averaging volumes and clearances rather
+than rate constants returns the paper's own mean CL (3.05 mL/min/kg) and Vdss
+(2.09 L/kg) exactly, where the mean rate constants give a clearance of 4.1.
+The doses were 300 mcg of the hydrochloride analysed as base (Table I), so a
+labelled dose is scaled by 0.863 as well as by F 0.752.
+
+Davies prints no absorption rate, and none reproduces both numbers the text
+gives for the oral mean (1.35 ng/mL at 1 h): on this disposition the
+concentration at 1 h is at most 1.26. The rate is Keranen 1978's absorption
+half-life of 0.6 h (abstract, PMID 658114), from the same dose in 8
+volunteers, whose 7.7-h elimination half-life agrees with Davies's 8.5. The
+labels' 12-16 h elimination half-life is longer than both.
+
+The label gives the band: an antihypertensive effect between about 0.2 and
+2.0 ng/mL, no further effect above it; Davies saw the fall in pressure
+attenuate above 1.5-2 ng/mL, the reason this record's endpoint was
+`resting_bp_nonmonotone`. That relation is still not ported. Renal function
+is not applied although the kidney clears 60% of the drug (a decision for
+Shafer); pregnancy's 1.80-fold clearance (Buchanan 2009) is.

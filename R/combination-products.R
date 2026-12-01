@@ -113,6 +113,51 @@ COMBINATION_PRODUCTS <- list(
     # entered as ordered.
     shares = c(imipenem = 0.4)
   ),
+  Bactrim = list(
+    # Bactrim (sulfamethoxazole and trimethoprim) label, NDA 017377: tablets
+    # of 80 mg trimethoprim and 400 mg sulfamethoxazole, and DS tablets of
+    # 160 and 800 mg; the injection (ANDA 212231) holds 16 mg/mL of
+    # trimethoprim and 80 mg/mL of sulfamethoxazole, and its Table 1 gives
+    # the total daily dose "based on trimethoprim content", infused over 60
+    # to 90 minutes.  Dosed in mg of trimethoprim, each bringing
+    # 5 mg of sulfamethoxazole (Steven L. Shafer, 2026-12-01: "mg of
+    # trimethoprim"); both components are drawn, each having an effect of
+    # its own.  R/drugs_trimethoprim.R.
+    shares = c(trimethoprim = 1, sulfamethoxazole = 5),
+    doseUnits = c("mg PO", "mg PO bid", "mg PO qd", "mg", "mg/kg", "mg/hr",
+                  "mg/kg/hr", "mg tid", "mg qid", "mg q4h", "mg/kg tid", "mg/kg qid",
+                  "mg/kg q4h"),
+    dosedIn = "mg of trimethoprim (mg PO, mg, mg/kg, mg/hr, mg/kg/hr)",
+    shareUnit = "mg per mg of trimethoprim"
+  ),
+  Paxlovid = list(
+    # Paxlovid label (NDA 217188, DailyMed, revised 2/2026), section 2.2:
+    # "300 mg nirmatrelvir (two 150 mg tablets) with 100 mg ritonavir (one
+    # 100 mg tablet)", twice daily for 5 days, the dose halved in moderate
+    # renal impairment.  It is prescribed and dosed by its nirmatrelvir, so
+    # a dose is entered in mg of nirmatrelvir, which nirmatrelvir receives
+    # whole.  Ritonavir, which only inhibits nirmatrelvir's metabolism, is
+    # not drawn (Steven L. Shafer, 2026-11-24: "paxlovid should only show
+    # nirmatrelvir, not ritonivir").
+    shares = c(nirmatrelvir = 1),
+    doseUnits = c("mg PO", "mg PO bid", "mg PO qd"),
+    dosedIn = "mg of nirmatrelvir (mg PO, mg PO bid, mg PO qd)",
+    shareUnit = "mg per mg of nirmatrelvir entered"
+  ),
+  Kaletra = list(
+    # Kaletra label (NDA 021906 and 021251, DailyMed, revised 7/2026),
+    # section 2.3: "400 mg/100 mg (2 tablets) twice daily" or 800 mg/200 mg
+    # once daily, and 500/125 or 520/130 mg twice daily with efavirenz,
+    # nevirapine or nelfinavir.  It is prescribed and dosed by its lopinavir,
+    # so a dose is entered in mg of lopinavir, which lopinavir receives
+    # whole.  Ritonavir, there only to block lopinavir's metabolism, is not
+    # drawn (the rule Shafer gave for Paxlovid on 2026-11-24, which
+    # docs/library-expansion/README.md states for boosters).
+    shares = c(lopinavir = 1),
+    doseUnits = c("mg PO", "mg PO bid", "mg PO qd"),
+    dosedIn = "mg of lopinavir (mg PO, mg PO bid, mg PO qd)",
+    shareUnit = "mg per mg of lopinavir entered"
+  ),
   Kcentra = list(
     # Kcentra (four-factor prothrombin complex concentrate, BLA 125421) is
     # dosed in units of factor IX (label section 2, "units/kg of Factor IX");

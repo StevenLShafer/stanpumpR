@@ -24,11 +24,11 @@ Do this, in order:
    ```
 
    ```bash
-   Rscript --vanilla data-raw/nlmixr2libCrossCheck.R <clone> .
+   LC_ALL=C Rscript --vanilla data-raw/nlmixr2libCrossCheck.R <clone> .
    ```
 
    ```bash
-   Rscript --vanilla data-raw/libraryExpansionCandidates.R .
+   LC_ALL=C Rscript --vanilla data-raw/libraryExpansionCandidates.R .
    ```
 
 2. **Check the archive.** Take every pick in `docs/library-expansion/candidates.csv`, and every lead `downloads.md` lists for a drug nlmixr2lib does not model (from `docs/library-expansion/outpatient-leads.csv`), that `docs/library-expansion/archive-status.csv` marks as not in the archive.

@@ -31,10 +31,6 @@ Lamivudine is not a salt: the tablets and the oral solution contain lamivudine, 
 
 Weight acts on every disposition parameter by fixed allometric powers, 0.75 for the clearances and 1 for the volumes. With [the scaling switch](help:models/fat-free-mass) on, it is the pharmacokinetic weight; with it off, total body weight.
 
-### Pregnancy
-
-Pregnancy is not applied. In a population analysis of 228 women, Benaboud and colleagues (*Antimicrob Agents Chemother* 2012;56:776-782) report in their abstract an apparent clearance 22% higher in pregnant women. The paper has not been read in full, so the factor is recorded but not used. The Epivir label says the pharmacokinetics in pregnancy are similar to those in non-pregnant adults, based on 36 women studied near term.
-
 ### Not modelled
 
 - **Lamivudine triphosphate**, the active form inside cells. Its half-life is much longer than that of plasma lamivudine.

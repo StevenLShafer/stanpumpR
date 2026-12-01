@@ -2,6 +2,8 @@
 # See R/renalFunction.R.
 
 renalDrugs <- c("mycophenolate",  # Cockcroft-Gault on CL and V1 (van Hest 2005)
+                "baclofen",  # CKD-EPI 2009 on CL/F (Vourc'h 2019, 2026-12-01)
+                "trimethoprim", "sulfamethoxazole",  # CKD-EPI 2009 on CL (Leegwater 2024, Bactrim)
                 "idarucizumab",  # Cockcroft-Gault on CL (derived from Glund 2017)
                 "mannitol", "vancomycin", "vancomycinKidneyTransplant", "gentamicin", "cefazolin", "sugammadex",
                 "gabapentin", "pregabalin", "oxycodone", "hydrocodone", "meloxicam",
@@ -24,6 +26,16 @@ renalDrugs <- c("mycophenolate",  # Cockcroft-Gault on CL and V1 (van Hest 2005)
                 # fitted no body-size term either, so weight reaches it only
                 # through Cockcroft-Gault.
                 "hydrochlorothiazide",
+                # furosemide (Van Wart 2014): renal clearance linear in
+                # Cockcroft-Gault (R/drugs_furosemide.R)
+                "furosemide",
+                # ciprofloxacin (Guo 2022): a linear MDRD eGFR term on clearance
+                "ciprofloxacin",
+                # fosfomycin (Edwina 2023): a power of the de-indexed CKD-EPI eGFR
+                "fosfomycin",
+                # allopurinol (Hishe 2023): oxypurinol CL/F a power of
+                # Cockcroft-Gault (R/drugs_allopurinol.R)
+                "allopurinol",
                 # Carboplatin (Duffull 1997): an adjusted Cockcroft-Gault term
                 # (R/drugs_carboplatin.R)
                 "carboplatin",
@@ -159,9 +171,20 @@ renalDrugs <- c("mycophenolate",  # Cockcroft-Gault on CL and V1 (van Hest 2005)
                 "desmopressin",
                 "emtricitabine",  # Cockcroft-Gault on CL/F: the Emtriva label's line
                 # below 140 mL/min, Valade 2014 above (R/drugs_emtricitabine.R)
+                "cefuroxime", "cefuroximeAlqahtani", "cefuroximeMouton",
+                "cefuroximeSchouwenburg", "levofloxacin", "levofloxacinPreston",
+                "levofloxacinTao",  # levofloxacin: Cockcroft-Gault (Preston), the child's own creatinine (Tao);
+                # cefuroxime: Cockcroft-Gault (Alqahtani), absolute
+                # MDRD (Mouton), bedside Schwartz (Schouwenburg); the group's
+                # signature is their union (R/modelSelection.R)
                 # Cockcroft-Gault on tenofovir's CL/F (Thoueille 2023); TAF
                 # names the field so the tenofovir it forms reads it
-                "tenofovirAlafenamide", "tenofovir")
+                "tenofovirAlafenamide", "tenofovir",
+                # Cockcroft-Gault per 1.73 m2 on clearance, a hinge at 70.1 mL/min (Chan 2023)
+                "nirmatrelvir",
+                # Cockcroft-Gault on ideal weight per 1.73 m2, bedside Schwartz
+                # under 18, on the carboxylate's clearance (Kamal 2013)
+                "oseltamivirCarboxylate")
 
 # The elimination clearance of each of a drug's systems: its own and those of
 # its parallel systems (meloxicam's renal term is on its intravenous system),
