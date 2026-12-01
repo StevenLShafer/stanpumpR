@@ -285,8 +285,6 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
         bodies <- if (is.null(sim$bodySteps)) list(sim$body) else sim$bodySteps$body
         bodyRow <- if (is.null(sim$bodyRow)) rep(1L, length(sim$timeLine)) else sim$bodyRow
         inspiredState <- sim$state
-        for (a in intersect(potentAgents(), names(inspiredState)))
-          inspiredState[[a]][, 1] <- gasInspiredShown(sim, a)
         d <- rep(GAS_CO2_ALVEOLAR_DEAD_SPACE, nrow(mac))
         if (!is.null(sim$ventilation)) d[!(sim$ventilation > 0)] <- 0
         mac$Y <- (1 - d) * gasMacSum(sim$state, 2L, bodyRow, bodies, sim$age) +
@@ -337,12 +335,13 @@ GAS_BLOOD_GAS_TITLES <- c(minuteVentilation = "Ventilation", carbonDioxide = "Ca
 #' @keywords internal
 GAS_BLOOD_GAS_COLORS <- c(minuteVentilation = "#3F51B5", carbonDioxide = "#8C564B",
                           pH = "#17818C", SaO2 = "#C62828", PaO2 = "#AD1457")
-#' The arterial oxygen panel's band: 80 to 100 mmHg, the tension of a healthy
-#' adult breathing air at sea level (Claude's choice of a normal range; no
-#' target under anesthesia is meant)
+#' The arterial oxygen panel's band: 75 to 100 mmHg (Steven L. Shafer,
+#' 2026-12-01: "Set the band at 75-100. That sets the saturation at 95% or
+#' higher, which is great."; 75 mmHg is 94.8% on the curve at pH 7.40, a
+#' carbon dioxide of 40 mmHg and 37 C, and 76 mmHg is 95.0%)
 #' @rdname GAS_BLOOD_GAS_SERIES
 #' @keywords internal
-GAS_PAO2_BAND <- c(lower = 80, typical = 95, upper = 100)
+GAS_PAO2_BAND <- c(lower = 75, typical = 95, upper = 100)
 #' The unit of the pH panel, which has none: what the title's bracket says
 #' @rdname GAS_BLOOD_GAS_SERIES
 #' @keywords internal
@@ -467,7 +466,10 @@ gasEndTidalShown <- function(sim, gas, fraction = FALSE)
   state <- sim$state[[gas]]
   if (is.null(state) || is.null(sim$timeLine) || ncol(state) < 2) return(NULL)
   alveolar <- state[, 2]
-  inspired <- gasInspiredShown(sim, gas)
+  # the circuit's entry as the engine has it (the first point of the FiO2
+  # line is shown as the second, gasInspiredShown(), but nothing has been
+  # breathed at time 0, so an agent's end-tidal line starts at 0)
+  inspired <- state[, 1]
   if (fraction) {
     alveolar <- alveolar * gasDryFraction(sim)
     inspired <- inspired * gasDryFraction(sim, inspired = TRUE)
