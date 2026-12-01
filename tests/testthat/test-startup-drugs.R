@@ -14,6 +14,8 @@ test_that("every drug that can be dosed has a category the menu knows", {
                   "irinotecanSN38", "cisplatinBound", "gemcitabineDFDU", "capecitabine5FU",
                   "norclozapine", "doxorubicinLiposomalFree", "ACT333679", "M6SUZ",
                   "aprocitentan", "colistin", "MEGX", "norpethidine", "PPX", "OR1896", "tenofovir", "canrenone",
+                  # oseltamivir's active metabolite (R/drugs_oseltamivir.R)
+                  "oseltamivirCarboxylate",
                   # remdesivir's nucleoside metabolite (R/drugs_remdesivir.R)
                   "remdesivirGS441524",
                   # esketamine's metabolite, formed in its hepatic compartment
