@@ -145,6 +145,20 @@ individualizeModel <- function(X, individual)
   # formed changed (Carbon's UI audit, 2026-11-14, F2).
   if (!is.null(X$transitChain$kMetabolic))
     X$transitChain$kMetabolic <- X$transitChain$kMetabolic * fCL / fV
+  # A hepatic compartment (esketamine, R/advanceTransitChain.R) is where the
+  # clearance is: its flow and its intrinsic clearance take the clearance
+  # factor (the elimination rate constants fCL / fV, its volume fV), so the
+  # well-stirred plasma clearance in the PK set's cl1 moves by exactly fCL
+  # and the extraction ratio by nothing.  Applied to the model's own
+  # parameters, the ke0 it supplied is kept, as every model's is.
+  hep <- X$transitChain$hepatic
+  if (!is.null(hep)) {
+    hep$v <- hep$v * fV
+    hep$q <- hep$q * fCL
+    hep$kel <- hep$kel * fCL / fV
+    hep$kMetabolic <- hep$kMetabolic * fCL / fV
+    X$transitChain$hepatic <- hep
+  }
   X
 }
 

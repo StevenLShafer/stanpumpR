@@ -1,141 +1,297 @@
 # -----------------------------------------------------------------------------
-# Esketamine (S(+)-ketamine), intravenous: Sigtermans 2009
+# Esketamine (S(+)-ketamine), intravenous and nasal: Perez-Ruixo 2021
 # -----------------------------------------------------------------------------
-# Sigtermans M, Dahan A, Mooren R, Bauer M, Kest B, Sarton E, Olofsen E.
-# S(+)-ketamine effect on experimental pain and cardiac output: a population
-# pharmacokinetic-pharmacodynamic modeling study in healthy volunteers.
-# Anesthesiology 2009;111:892-903.  doi:10.1097/ALN.0b013e3181b437b1, PMID
-# 19741495.  Every number below was read on the PDF (stanpumpRPapers
-# PMID_19741495.pdf; card papers/digests/PMID_19741495.md, from the digest run
-# of 2026-11-25, PR #903).
+# Perez-Ruixo C, Rossenu S, Zannikos P, Nandy P, Singh J, Drevets WC,
+# Perez-Ruixo JJ.  Population pharmacokinetics of esketamine nasal spray and
+# its metabolite noresketamine in healthy subjects and patients with
+# treatment-resistant depression.  Clin Pharmacokinet 2021;60:501-516.
+# doi:10.1007/s40262-020-00953-4, PMID 33128208.  Every number below was read
+# on the PDF (stanpumpRPapers PMID_33128208.pdf; card
+# papers/digests/PMID_33128208.md), Table 3 on the rendered page (PDF p9,
+# printed 509), whose text layer misaligns the values against their rows.
 #
-# WHY A DRUG OF ITS OWN (Steven L. Shafer, 2026-11-25: "Please see if the
-# pharmacokinetics of ketamine accurately describe Esketamine ... I don't
-# think the pharmacokinetics are very different"; then "Implement esketamine
-# from Sigtermans 2009").  They are different.  The library's ketamine is
-# racemic (Domino 1984, R/drugs_ketamine.R), with a clearance of 55 L/h at
-# 70 kg; S(+)-ketamine given alone is cleared at 75 (men) to 97 (women) L/h
-# per 70 kg here, because R(-)-ketamine inhibits the elimination of
-# S(+)-ketamine when the two are given together (Ihmsen 2001, PMID 11719729,
-# still to obtain).  At steady state the racemic model would predict
-# esketamine concentrations about 1.4 to 1.8 times too high for a given rate.
-# Confirmed on 2026-11-30 (Shafer: "Keep racemic ketamine separate from
-# esketamine"), the day after he chose Perez-Ruixo 2021 (PMID 33128208) for
-# esketamine's clearance: the two stay separate drugs, and the racemic model
-# is neither scaled to stand in for esketamine nor changed by it.
+# WHY THIS SOURCE (Steven L. Shafer, 2026-11-29: "Yes, Perez-Ruixo", on the
+# question of which source's clearance best represents the patients who
+# receive esketamine).  820 people, 564 of them with treatment-resistant
+# depression from the Spravato trials, 18-86 years, 39-170 kg; the other
+# sources are 5 to 25 young volunteers or anaesthetised surgical patients.
+# Its intravenous data are one crossover of 18 subjects (28 mg IV, 84 mg
+# nasal, 84 mg oral), the rest nasal.
 #
-# STUDY.  20 healthy volunteers, 10 men and 10 women, 18-30 years, BMI below
-# 28 (Table 1: 69.4 kg, men 75.2, women 63.6; 177 cm; 21.7 years).  A 2-h
-# stepped infusion raising the concentration by 40 ng/mL every 15 min to 320
-# ng/mL (66.5 mg in 70 kg); arterial plasma for 3 h after it; HPLC-UV, LLOQ
-# 10 ng/mL.
+# THE ENGINE (Shafer, 2026-11-30: "Use the transit-chain engine for
+# Perez-Ruixo").  The disposition is not mammillary: three compartments whose
+# central one exchanges with a hepato-portal compartment at the hepatic flow,
+# the drug eliminated only there, so a bolus gives four exponentials (at the
+# reference, half-lives 7.4, 28.9, 131 and 662 min, the fastest carrying 6%
+# of the initial amplitude) where the closed forms stop at three.  It runs
+# on R/advanceTransitChain.R, which carries the hepatic compartment, the
+# nasal spray and noresketamine exactly (its header, "A hepatic compartment,
+# and a nasal spray that is partly swallowed").
 #
-# MODEL.  Table 2, the combined S(+)-ketamine-S(+)-norketamine model (the
-# paper's final model; the ketamine-only fit beside it agrees on V1, V2, V3
-# and CL1 but swaps which peripheral compartment takes the larger
-# intercompartmental clearance, which the paper does not discuss):
-#   V1 15.4, V2 26.6, V3 121 L per 70 kg
-#   CL1 75.1 (men), 97.3 (women), CL2 80.6, CL3 146 L/h per 70 kg
-# Norketamine (S(+)-desmethylketamine) is not carried: its central volume
-# was not identifiable and was set equal to ketamine's, and the library has
-# no norketamine model; it added no consistent effect on any end point.
+# MODEL.  Table 3, typical values (rate constants printed "L/h" and Dpo "L/h";
+# read as 1/h and h, as the text's mean absorption times confirm):
+#   Vc 192, Vp1 143, Vp2 417 L; Q1 84.3, Q2 37.6 L/h
+#   Qh 151 L/h, Vh 101 L; kel 1.11 /h, kmet 2.77 /h (to noresketamine)
+#   CLint = Vh (kel + kmet) = 392 L/h; E = CLint / (Qh + CLint) = 0.722;
+#   plasma clearance Qh E = 109 L/h (derived).  The text prints E 0.71 and
+#   114 L/h; 392 x (1 - 0.71) is 114, so those are E rounded and the
+#   clearance taken from the rounded E (and 0.71 is also Fmet, kmet / (kel +
+#   kmet)).  Table 3's values are the model, so 109 is used, and the PK set's
+#   cl1 is that well-stirred clearance, for what reads a PK set outside the
+#   engine (the help tables).
+#   The text's mean absorption time of the oral solution, Dpo + 1/ka,po +
+#   Vh/Qh = 0.32 + 1.031 + 0.669 = 2.02 h, reproduces its 2.02 exactly, which
+#   confirms the reading of Table 3's misaligned text layer.
 #
-# SEX.  On CL1 only.  The abstract and Discussion say clearance is 20% higher
-# in women; that is the ketamine-only fit (98.0/81.4); the combined model's
-# Table 2 values used here give 30% (97.3/75.1).
+# THE NASAL SPRAY.  Each 28 mg device (Spravato: one device, two sprays, 28
+# mg) puts FRn into a nasal depot that empties into the central compartment
+# at ka,n 2.93 /h; the rest is swallowed, released at a constant rate over
+# Dsw 0.53 h into the gut, of which Fgut 0.64 is absorbed at ka,sw 1.45 /h
+# INTO THE HEPATIC COMPARTMENT, so first pass is the structure's.  FRn is
+# 0.54 for the first device and 0.54 x 0.62 for each one after it (Table 3
+# footnote, "reduced to 62% of the initial dose ... for the subsequent 28-mg
+# dose"): that reproduces the text's nasal bioavailabilities, 63, 54, 51 and
+# 50% at 28, 56, 84 and 112 mg (derived with the text's E of 0.71: 62.5,
+# 54.2, 51.4 and 50.0; with Table 3's 0.722, 62.2, 53.8, 50.9, 49.5).  The
+# Spravato label has the patient wait 5 minutes between devices, so a dose
+# entered as "mg IN" is given as devices 5 minutes apart from the time
+# entered (ESKETAMINE_DEVICE_INTERVAL); the paper does not say how its
+# dosing records were timed (Claude's choice, 2026-11-30).  A dose not a
+# multiple of 28 mg ends with a partial device.  The oral solution (Dpo,
+# ka,po) is not offered: there is no oral product.
 #
-# BODY SIZE (docs/weight-adjustment.md).  The doses were per 70 kg, so every
-# volume and clearance is per 70 kg, linear in weight; the weight-scaled
-# parameterisation beat the unscaled one (delta MOFV 21).  That is a size
-# term the source estimated, so it is kept as fitted: the parameters are
-# evaluated at the pharmacokinetic weight with the fat-free-mass switch on
-# (size$pkWeight) and at total body weight with it off, as landiolol's are,
-# and are not anchored at the cohort.
+# NORESKETAMINE.  Formed at kmet from the hepatic compartment; two
+# compartments, apparent (/F, the fraction formed is not identifiable):
+# Vcn/F 70.0, Vpn/F 115 L, CLn/F 38.0, Q3/F 26.1 L/h.  Drawn as
+# R/drugs_noresketamine.R.  No molecular-weight ratio: the apparent volumes
+# were fitted to measured noresketamine with this formation, which already
+# holds it (R/advanceTransitChain.R, "The parent's elimination splits").
 #
-# DOSE BASIS.  The paper gives doses as "mg S(+)-ketamine" (Fig 1A) and does
-# not name the salt.  By the library's rule (AGENTS.md, Dose basis) they are
-# read as the labelled product, esketamine base (Ketanest S is labelled as
-# esketamine; Spravato, the US product, is too), and doses are entered as
-# labelled with no conversion.
+# CHECKS (tests/testthat/test-drugs-esketamine.R).  The engine agrees with
+# an independent eigen-decomposition of the paper's equations (PDF p5) to
+# 1e-10.  Table 4's model-predicted esketamine Cmax and AUC0-24 after 28, 56
+# and 84 mg nasally, for Caucasian, Asian non-Japanese and Japanese adults
+# and at 70 years, are reproduced within 0.5% with the devices 5 minutes
+# apart (given at once, the 84 mg Cmax is 1.2% high), and noresketamine's
+# Cmax within 0.4%.  Table 4's noresketamine AUC0-24 is 29 to 36% below what
+# Table 3 gives, though its Cmax agrees; no ordering of the four
+# noresketamine values reproduces both (all 24 were tried), so the
+# inconsistency is the paper's.  So is the text's noresketamine terminal
+# half-life, 7.5 h, against 5.8 h on Table 3's values.
+# The Spravato label (papers/labels/NJ_label-spravato_211243_2026-09-24.pdf,
+# section 12.3) gives a peak 20 to 40 minutes after the last spray (here 34
+# to 36 minutes after the last device at 28, 56 and 84 mg), a mean absolute
+# bioavailability of about 48% (here 62, 54 and 51%), a mean intravenous
+# clearance of about 89 L/h and a steady-state volume of 709 L (here 109 L/h
+# and 752 L): means of individual values, against the population model's
+# typical ones.  Its section 2.4 is the 5-minute rest between devices.
 #
-# EFFECT SITE: tPeak 3 MINUTES, THE SAME AS THE LIBRARY'S RACEMIC KETAMINE
-# (Steven L. Shafer, 2026-11-25: "The peak effect of esketamine will be the
-# same as for ketamine if it is given IV").  Sigtermans did not estimate ke0
-# (Discussion, PDF p10, printed 901); they saw the effects follow the plasma
-# closely and cite Herd's t1/2 ke0 of 11 s (racemic ketamine, children,
-# sedation scores; Herd 2008, PMID 18095964; Sigtermans quote its 95% CI as
-# 7-20 s, Herd's abstract prints 0.07-20 s) and Schuttler's S(+)-ketamine EEG
-# data.  On this model 11 s would put the peak at 0.7 min.  The library's
-# ketamine assumes 3 min (R/drugs_ketamine.R), and ke0 is solved from it here
-# (ESKETAMINE_TPEAK = KETAMINE's 3 min), so the two drugs peak together after
-# a bolus.  Reconsidered and kept on 2026-11-30 (Shafer: "Keep 3 min"), after
-# he chose Perez-Ruixo 2021 (PMID 33128208) for esketamine's clearance on
-# 2026-11-29; that paper has no pharmacodynamics either.  Re-read on the PDF
-# that day: the Discussion (PDF p10, printed 901) says the study was not
-# designed to estimate t1/2 ke0, and its pharmacodynamic models (Methods,
-# Eqs 1-5, PDF p3, printed 894) are driven by the plasma concentration
-# itself, with no effect compartment.  Herd's 11 s gives a peak at 0.71 min
-# (men) and 0.70 min (women) on this model, 0.5 to 1.0 min over 7-20 s
-# (derived, by an independent matrix solution).
+# COVARIATES.  Retained by the source and applied, through the Patient
+# Profile's Race field:
+#   Asian on kel, x 0.36 (any Asian choice).  Clearance is flow-limited, so
+#     at the reference it falls only from 109 to 103 L/h.
+#   Asian on CLn/F, x 0.81.
+#   Japanese on FRn, x 1.34 (the Asian: Japanese choice only).
+#   Age on Qh, -2.19 L/h per year from 60 years ("decreased at a rate of
+#     21.9 L/h/10 years from 60 years of age onwards").  Held at the oldest
+#     age studied, 86 years (Table 2), beyond which the line is not the
+#     source's (Claude's choice, 2026-11-30).
+# Tested and not retained: sex, body weight, the liver tests, eGFR, health
+# status.
 #
-# NO BAND.  The paper's C50s are for experimental pain (heat pain intensity
-# 373 ng/mL, electrical pain tolerance 2.2 mcg/mL) and a 20% rise in cardiac
-# output (134 ng/mL), not a clinical target; they are given on the help page.
+# BODY SIZE (docs/weight-adjustment.md).  No size covariate was retained, so
+# by the standing rule the values belong to the cohort's typical patient.
+# The cohort (Table 2: median 74 kg, 45 years, 341 men and 479 women) prints
+# no height, BMI or body-surface area and is multinational (the US, Europe,
+# Japan and others), so it is not given a guessed height (the opicapone case;
+# as dapagliflozin, imipenem, ceftolozane): the values are anchored at the
+# 70 kg, 170 cm reference man.  With the switch on, volumes take the
+# fat-free-mass factor and flows and clearances its 0.75 power, Qh among
+# them; kel and kmet take the clearance factor over the volume factor, so
+# that the intrinsic clearance Vh (kel + kmet) scales as a clearance and the
+# extraction ratio does not move with size.  With it off, the published
+# values.
+#
+# EFFECT SITE: tPeak 3 MINUTES (Shafer, 2026-11-25, "The peak effect of
+# esketamine will be the same as for ketamine if it is given IV"; kept
+# 2026-11-30, "Keep 3 min").  Perez-Ruixo has no pharmacodynamics, and
+# Sigtermans 2009 estimated no ke0 (its Discussion, PDF p10, printed 901:
+# the study was not designed to; its pharmacodynamic models are driven by
+# plasma concentration).  ke0 is solved
+# on the exact four-exponential system by linearKe0FromTPeak(), so the
+# effect site peaks 3 minutes after an intravenous bolus on the curve that is
+# drawn, and supplied to getDrugPK() directly with the tPeak.
+#
+# WHY A DRUG OF ITS OWN (Shafer, 2026-11-25, then 2026-11-30: "Keep racemic
+# ketamine separate from esketamine").  The library's ketamine is racemic:
+# Ihmsen 2001's racemic model from 2026-11-30 (Shafer's decision of that
+# day, replacing Domino 1984; R/drugs_ketamine.R), cleared at 14.8
+# mL/kg/min, 62.2 L/h at 70 kg, against 109 here (1.75-fold).  Ihmsen
+# measured the difference within subject, in a crossover of the same
+# volunteers: S(+)-ketamine given alone cleared at 26.3 mL/kg/min, and the
+# S(+)-enantiomer within the racemate at 18.5, because R(-)-ketamine
+# inhibits its elimination (PMID 11719729: abstract, printed 431, and Table
+# II, printed 435).  The racemic model is neither scaled to stand in for
+# esketamine nor changed by it.
+#
+# HISTORY.  From 2026-11-25 (#916) to 2026-11-30 esketamine was intravenous
+# only, from Sigtermans 2009 (Anesthesiology 111:892-903, PMID 19741495; 20
+# volunteers, arterial; V1 15.4, V2 26.6, V3 121 L and CL1 75.1 (men) or
+# 97.3 (women), CL2 80.6, CL3 146 L/h, all per 70 kg).  Perez-Ruixo replaced
+# it on the two decisions above.  At 74 kg Sigtermans' clearance is 79 L/h
+# in men and 103 in women, against Perez-Ruixo's 109 for both.
+#
+# DOSE BASIS.  Doses as esketamine base, as labelled: each Spravato device
+# "delivers two sprays with a total of 32.3 mg of esketamine hydrochloride
+# (equivalent to 28 mg of esketamine)" (label section 11), and the paper's
+# nasal doses are those devices ("a 28-mg intranasal dose").  The paper
+# does not name the basis of its intravenous 28 mg; it is read the same
+# way.  Entered with no conversion.
+#
+# NO BAND.  No therapeutic concentration range is established; the paper is
+# pharmacokinetic only.
 #
 # PREGNANCY.  No pharmacokinetic study of esketamine in pregnancy (PubMed,
-# 2026-11-25; the 2026 review of peripartum esketamine, Zhong et al., Drug
-# Des Devel Ther, says so); recorded unknown.
+# 2026-11-25); Perez-Ruixo excluded pregnancy.  Recorded unknown.
 # -----------------------------------------------------------------------------
 
-#' Sigtermans 2009 S(+)-ketamine parameters, per 70 kg (Table 2, combined model)
+#' Perez-Ruixo 2021 esketamine and noresketamine parameters (Table 3)
 #'
-#' Volumes in L/70 kg, clearances in L/h per 70 kg.
+#' Volumes in L, flows and clearances in L/h, rate constants per hour, Dsw in
+#' hours; the covariate terms are factors except `ageQh`, L/h per year.
 #' @keywords internal
-ESKETAMINE_SIGTERMANS <- c(v1 = 15.4, v2 = 26.6, v3 = 121,
-                           cl1Male = 75.1, cl1Female = 97.3,
-                           cl2 = 80.6, cl3 = 146.0)
+ESKETAMINE_PEREZ_RUIXO <- c(
+  FRn = 0.54, doseOnFRn = 0.62, japaneseFRn = 1.34,
+  kaN = 2.93, Dsw = 0.53, kaSw = 1.45, Fgut = 0.64,
+  Vc = 192, Q1 = 84.3, Vp1 = 143, Q2 = 37.6, Vp2 = 417,
+  Qh = 151, ageQh = -2.19, Vh = 101,
+  kel = 1.11, asianKel = 0.36, kmet = 2.77,
+  Vcn = 70.0, CLn = 38.0, asianCLn = 0.81, Vpn = 115, Q3 = 26.1
+)
+
+#' The age from which esketamine's hepatic flow falls, and the oldest age it
+#' is applied at (Perez-Ruixo 2021: from 60 years; Table 2's oldest, 86)
+#' @keywords internal
+ESKETAMINE_QH_AGE <- c(start = 60, max = 86)
+
+#' One Spravato device, mg, and the minutes between devices (the label)
+#' @keywords internal
+ESKETAMINE_DEVICE_MG <- 28
+#' @rdname ESKETAMINE_DEVICE_MG
+#' @keywords internal
+ESKETAMINE_DEVICE_INTERVAL <- 5
 
 #' Time to peak effect of esketamine after a bolus, minutes: the library's
-#' racemic ketamine's (Shafer, 2026-11-25)
+#' racemic ketamine's (Shafer, 2026-11-25; kept 2026-11-30)
 #' @keywords internal
 ESKETAMINE_TPEAK <- 3
 
-#' Esketamine (S(+)-ketamine), intravenous, Sigtermans 2009
+#' Esketamine's disposition, nasal input and noresketamine for one patient
 #'
-#' Three compartments per 70 kg in healthy volunteers, with women's clearance
-#' higher than men's.  See the file header.
-#' @inheritParams ketamine
-#' @export
-esketamine <- function(weight, height, age, sex, adjustToFFM = TRUE)
+#' Shared by [esketamine()] and [noresketamine()], so the parent and the
+#' metabolite it forms are always the same patient's.  See the header of
+#' R/drugs_esketamine.R.
+#'
+#' @inheritParams esketamine
+#' @returns a list: `pk` (v1, v2, v3 in L; cl1, the well-stirred plasma
+#'   clearance, cl2, cl3 in L/min), `hepatic`, `nasal` and `metabolite`, the
+#'   transitChain block's parts, per minute
+#' @keywords internal
+esketamineParameters <- function(weight, height, age, sex, adjustToFFM = TRUE,
+                                 race = RACE_DEFAULT)
 {
-  size <- pkSizeFactors(weight, height, age, sex, adjustToFFM)
-  w70  <- (if (isTRUE(adjustToFFM)) size$pkWeight else weight) / 70
-  p    <- ESKETAMINE_SIGTERMANS
-  cl1  <- if (identical(sex, "female")) p[["cl1Female"]] else p[["cl1Male"]]
+  size <- pkSizeFactors(weight, height, age, sex, adjustToFFM,
+                        legacyVolume = 1, legacyClearance = 1)
+  fV  <- size$volume
+  fCL <- size$clearance
+  p   <- ESKETAMINE_PEREZ_RUIXO
+  asian    <- raceIsAsian(race)
+  japanese <- identical(race, RACE_ASIAN_JAPANESE)
 
-  default <- list(
-    v1  = p[["v1"]] * w70,
-    v2  = p[["v2"]] * w70,
-    v3  = p[["v3"]] * w70,
-    cl1 = cl1 / 60 * w70,
-    cl2 = p[["cl2"]] / 60 * w70,
-    cl3 = p[["cl3"]] / 60 * w70
+  ageQh <- min(max(age, ESKETAMINE_QH_AGE[["start"]]), ESKETAMINE_QH_AGE[["max"]])
+  qh  <- (p[["Qh"]] + p[["ageQh"]] * (ageQh - ESKETAMINE_QH_AGE[["start"]])) *
+    fCL / 60
+  vh  <- p[["Vh"]] * fV
+  kel <- p[["kel"]] * (if (asian) p[["asianKel"]] else 1) * fCL / fV / 60
+  kmet <- p[["kmet"]] * fCL / fV / 60
+  clint <- vh * (kel + kmet)
+
+  frn <- p[["FRn"]] * (if (japanese) p[["japaneseFRn"]] else 1)
+  vcn <- p[["Vcn"]] * fV
+  q3  <- p[["Q3"]] * fCL / 60
+
+  list(
+    pk = list(
+      v1  = p[["Vc"]] * fV,
+      v2  = p[["Vp1"]] * fV,
+      v3  = p[["Vp2"]] * fV,
+      cl1 = qh * clint / (qh + clint),     # well-stirred: Qh E
+      cl2 = p[["Q1"]] * fCL / 60,
+      cl3 = p[["Q2"]] * fCL / 60
+    ),
+    hepatic = list(v = vh, q = qh, kel = kel, kMetabolic = kmet),
+    nasal = list(
+      fraction = frn,
+      fractionLater = frn * p[["doseOnFRn"]],
+      device = ESKETAMINE_DEVICE_MG,       # mg: esketamine is reported in mcg/mL
+      interval = ESKETAMINE_DEVICE_INTERVAL,
+      ka = p[["kaN"]] / 60,
+      swallowed = list(duration = p[["Dsw"]] * 60, ka = p[["kaSw"]] / 60,
+                       bioavailability = p[["Fgut"]])
+    ),
+    metabolite = list(
+      name = "noresketamine",
+      n = 0,
+      v = vcn,
+      kel = p[["CLn"]] * (if (asian) p[["asianCLn"]] else 1) * fCL / 60 / vcn,
+      k12 = q3 / vcn,
+      k21 = q3 / (p[["Vpn"]] * fV)
+    )
   )
+}
+
+#' Esketamine (S(+)-ketamine), intravenous and nasal, Perez-Ruixo 2021
+#'
+#' Three compartments and a hepatic compartment, with the Spravato nasal
+#' spray and noresketamine, on the transit-chain engine.  See the file
+#' header.
+#' @inheritParams ketamine
+#' @param race the Patient Profile's Race category (`RACE_VALUES`): any Asian
+#'   choice slows kel and noresketamine's clearance, and Asian: Japanese
+#'   raises the nasal fraction
+#' @export
+esketamine <- function(weight, height, age, sex, adjustToFFM = TRUE,
+                       race = RACE_DEFAULT)
+{
+  ep <- esketamineParameters(weight, height, age, sex, adjustToFFM, race)
+  default <- ep$pk
 
   events <- c(PK_EVENT_DEFAULT)
   PK <- sapply(events, function(x) list(get0(x)))
 
+  # ke0 on the exact system, so the drawn effect site peaks at tPeak
+  A <- hepaticDispositionMatrix(default$v1, default$cl2 / default$v1,
+                                default$cl2 / default$v2,
+                                default$cl3 / default$v1,
+                                default$cl3 / default$v3, ep$hepatic)
+  ke0 <- linearKe0FromTPeak(A, 1L, default$v1, ESKETAMINE_TPEAK)
+
   list(
     PK = PK,
     tPeak = ESKETAMINE_TPEAK,  # the same as racemic ketamine; see the header
+    ke0 = ke0,
     MEAC = 0,
     typical = 0,
     upperTypical = 0,
     lowerTypical = 0,
+    transitChain = list(n = 0, hepatic = ep$hepatic, nasal = ep$nasal,
+                        metabolite = ep$metabolite),
     reference = paste0(
-      "Sigtermans M et al., Anesthesiology 2009;111:892-903 (S(+)-ketamine, ",
-      "20 healthy volunteers, arterial plasma; doses as esketamine base). ",
+      "Perez-Ruixo C et al., Clin Pharmacokinet 2021;60:501-516 (esketamine ",
+      "and noresketamine; 820 healthy subjects and patients with ",
+      "treatment-resistant depression; intravenous, and Spravato nasal spray as ",
+      "28 mg devices 5 minutes apart; doses as esketamine base). ",
       "Time to peak effect 3 min, as for racemic ketamine. ",
-      "https://doi.org/10.1097/ALN.0b013e3181b437b1")
+      "https://doi.org/10.1007/s40262-020-00953-4")
   )
 }

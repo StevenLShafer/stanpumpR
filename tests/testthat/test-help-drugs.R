@@ -113,6 +113,9 @@ plasmaOnly <- c(
     "methyleneBlue",
     # levosimendan (2026-11-25): no measured time to peak haemodynamic effect
     "levosimendan", "OR1896",
+    # noresketamine (2026-11-30): esketamine's metabolite, formed and drawn
+    # as a concentration only (R/drugs_noresketamine.R)
+    "noresketamine",
     # narrow-therapeutic-window drugs (2026-11-12): plasma only
     "theophylline", "lithiumCarbonate", "tranexamicAcid", "caffeineNeonatal", "tacrolimus", "sotalol", "voriconazole", "posaconazole", "fluconazole", "micafungin", "caspofungin", "caspofunginWurthwein", "caspofunginXu", "cefuroxime", "cefuroximeAlqahtani", "cefuroximeMouton", "cefuroximeSchouwenburg", "levofloxacin", "levofloxacinPreston", "levofloxacinTao", "moxifloxacin", "isavuconazole", "micafunginJullien", "micafunginWasmann", "teicoplanin", "teicoplaninKim", "teicoplaninZhang", "clozapine", "norclozapine", "tobramycin", "amikacin", "linezolid", "ganciclovir", "sirolimus", "everolimus", "cyclosporine", "scopolamine", "flecainide", "mexiletine", "amitriptyline", "dofetilide", "quinidine", "nortriptyline", "meropenem", "piperacillin",
     # pulmonary hypertension (2026-11-15): plasma only
