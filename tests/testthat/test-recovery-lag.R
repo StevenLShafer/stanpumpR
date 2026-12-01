@@ -176,6 +176,8 @@ test_that("only the expected oral drugs carry an absorption lag", {
                     "trazodone",
                     # spironolactone's 0.156 h suspension lag (Tatipalli 2021)
                     "spironolactone",
+                    # maribavir's 0.212 h lag (Sun 2025); plasma only
+                    "maribavir"))
                     # baloxavir's lags (Koshimichi 2020 0.345 h, Retout 2026
                     # 0.223 h), the group and its candidates; plasma only
                     "baloxavir", "baloxavirKoshimichi", "baloxavirRetout"))
