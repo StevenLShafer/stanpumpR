@@ -39,7 +39,3 @@ These checks have [the scaling switch](help:models/fat-free-mass) off:
 ### What is not plotted
 
 No band is drawn. The sources relate the response to the concentration 24 hours after the dose (Koshimichi: shorter symptoms from 20 ng/mL) or, for prophylaxis, 240 hours after it (Retout). These are targets for choosing a dose, not an established therapeutic range.
-
-### Pregnancy
-
-No pharmacokinetics of baloxavir in pregnancy have been published.
