@@ -247,6 +247,45 @@
 # The metabolite's own time until threshold stays NA: its threshold is not
 # this drug's, and foldMetabolites() already treats a missing set of
 # metabolite recovery states as "not reported" rather than a partial answer.
+#
+# A HEPATIC COMPARTMENT, AND A NASAL SPRAY THAT IS PARTLY SWALLOWED
+# =================================================================
+# Added 2026-11-30 for esketamine (R/drugs_esketamine.R; Perez-Ruixo 2021,
+# Clin Pharmacokinet 60:501-516), on Steven L. Shafer's decision of that day,
+# "Use the transit-chain engine for Perez-Ruixo".  Its disposition is not
+# mammillary: the central compartment exchanges with a hepato-portal
+# compartment at the hepatic flow, and the drug is eliminated only there, so
+# a bolus gives four exponentials where the closed forms stop at three.  The
+# system is linear, so this engine carries it exactly.  Both parts are
+# optional, and a block without them builds the matrix it always did.
+#
+# `hepatic = list(v, q, kel, kMetabolic)`: a compartment of volume v (L),
+# exchanging with the central compartment at the flow q (L/min) both ways
+# (q / v1 out of the central compartment, q / v back), and eliminating at
+# kel + kMetabolic (/min), of which kMetabolic forms the metabolite.  Its
+# intrinsic clearance is v (kel + kMetabolic), and the well-stirred plasma
+# clearance q CLint / (q + CLint) emerges from the structure; the PK set's
+# cl1 should be that clearance, for everything outside this engine that
+# reads one (the help tables, the ke0 of a model that does not solve its
+# own), but the engine does not use k10.  The block's own kMetabolic is then
+# refused: elimination is the hepatic compartment's.
+#
+# `nasal = list(fraction, fractionLater, device, interval, ka, swallowed =
+# list(duration, ka, bioavailability))`: an intranasal dose ("mg IN") is
+# given as devices of `device` (in the engine's amount unit, mg for a drug
+# reported in mcg/mL), `interval` minutes apart from the time entered, the
+# last one taking what is left.  Of each device, `fraction` (the first) or
+# `fractionLater` (each after it) enters a nasal depot that empties into the
+# central compartment at `ka`; the rest is swallowed, released at a constant
+# rate over `duration` minutes into a gut depot, of which `bioavailability`
+# is absorbed at `swallowed$ka`, into the hepatic compartment where there is
+# one (so first pass is the structure's, not a number), else into the
+# central compartment.  The release is a third rate held at 1 in the
+# augmented matrix, as an oral rate is.  The depot reported is the nasal and
+# gut depots and what is still to be released; the time until threshold is
+# NA from a nasal dose until its last release ends, because a release in
+# progress is drug given that the homogeneous system cannot carry, as a dose
+# inside its lag is.
 # -----------------------------------------------------------------------------
 
 #' Largest entry of a scaled matrix before the Taylor series is summed
@@ -291,6 +330,63 @@ expmScaleSquare <- function(M)
   E
 }
 
+
+#' ke0 for a time to peak effect after a bolus, on an exact linear system
+#'
+#' The closed-form engines solve ke0 from tPeak on three exponentials
+#' (`ke0FromTPeakBolus()`); a disposition with more, such as a hepatic
+#' compartment (see the header of R/advanceTransitChain.R), needs it solved
+#' on its own matrix.  At the effect site's peak its derivative is zero, so
+#' the plasma and effect-site concentrations are equal there: this finds the
+#' ke0 at which, after a unit bolus into the central compartment, they are
+#' equal at `tPeak`, by matrix exponential.  Too large a ke0 peaks early and
+#' leaves the effect site above the plasma at `tPeak`; too small leaves it
+#' below.
+#'
+#' @param A the disposition's rate matrix (per minute), amounts, with no
+#'   input or effect-site state
+#' @param iC the index of the central compartment
+#' @param V the central volume
+#' @param tPeak the time to peak effect after a bolus, minutes
+#' @param range the ke0 searched (per minute)
+#' @returns ke0, per minute
+#' @keywords internal
+linearKe0FromTPeak <- function(A, iC, V, tPeak, range = c(1e-4, 100))
+{
+  nA <- nrow(A)
+  gap <- function(logKe0) {
+    ke0 <- exp(logKe0)
+    M <- matrix(0, nA + 1L, nA + 1L)
+    M[seq_len(nA), seq_len(nA)] <- A
+    M[nA + 1L, iC] <- ke0 / V
+    M[nA + 1L, nA + 1L] <- -ke0
+    x <- expmScaleSquare(M * tPeak)[, iC]   # the response to a unit bolus
+    x[iC] / V - x[nA + 1L]
+  }
+  exp(stats::uniroot(gap, log(range), tol = 1e-12)$root)
+}
+
+#' The rate matrix of a three-compartment disposition with a hepatic compartment
+#'
+#' Central (1), the two peripheral compartments (2, 3) and the hepatic
+#' compartment (4), as `advanceTransitChain()` builds them; for
+#' `linearKe0FromTPeak()` and the tests.
+#'
+#' @param v1 the central volume, L
+#' @param k12,k21,k13,k31 the intercompartmental rate constants, per minute
+#' @param hepatic a transitChain block's `hepatic` list
+#' @returns a 4 x 4 matrix
+#' @keywords internal
+hepaticDispositionMatrix <- function(v1, k12, k21, k13, k31, hepatic)
+{
+  kch <- hepatic$q / v1
+  khc <- hepatic$q / hepatic$v
+  matrix(c(-(k12 + k13 + kch), k12,  k13,  kch,
+           k21,                -k21, 0,    0,
+           k31,                0,    -k31, 0,
+           khc,                0,    0,    -(khc + hepatic$kel + hepatic$kMetabolic)),
+         4, 4)
+}
 
 #' The route whose doses feed a transit chain
 #'
@@ -367,10 +463,52 @@ validateTransitChain <- function(tc, pkSet, drug)
   if (!(is_valid_number(kMet) && kMet >= 0))
     stop("Invalid transitChain for ", drug, ": kMetabolic must be zero or ",
          "positive (per minute).")
+
+  # A hepatic compartment does the eliminating (see the header), so the
+  # metabolite is formed there and the block's own kMetabolic is refused.
+  hep <- tc$hepatic
+  if (!is.null(hep))
+  {
+    if (!is.list(hep) || !positive(hep$v) || !positive(hep$q))
+      stop("Invalid transitChain for ", drug, ": hepatic needs a positive ",
+           "volume v (L) and flow q (L/min).")
+    hKel <- if (is.null(hep$kel)) 0 else hep$kel
+    hMet <- if (is.null(hep$kMetabolic)) 0 else hep$kMetabolic
+    if (!(is_valid_number(hKel) && hKel >= 0 && is_valid_number(hMet) && hMet >= 0) ||
+        hKel + hMet <= 0)
+      stop("Invalid transitChain for ", drug, ": hepatic kel and kMetabolic ",
+           "must be zero or positive (per minute), and not both zero.")
+    if (kMet > 0)
+      stop("Invalid transitChain for ", drug, ": with a hepatic compartment ",
+           "the metabolite is formed there (hepatic$kMetabolic), so the ",
+           "block's own kMetabolic must be absent.")
+    if (!is.null(tc$doseOccasionClearance))
+      stop("Invalid transitChain for ", drug, ": doseOccasionClearance is not ",
+           "available with a hepatic compartment.")
+    kMet <- hMet
+  }
+
+  nas <- tc$nasal
+  if (!is.null(nas))
+  {
+    unit <- function(v) is_valid_number(v) && v >= 0 && v <= 1
+    sw <- nas$swallowed
+    if (!is.list(nas) || !unit(nas$fraction) || !unit(nas$fractionLater) ||
+        !positive(nas$device) || !(is_valid_number(nas$interval) && nas$interval >= 0) ||
+        !positive(nas$ka) || !is.list(sw) ||
+        !(is_valid_number(sw$duration) && sw$duration >= 0) ||
+        !positive(sw$ka) || !unit(sw$bioavailability))
+      stop("Invalid transitChain for ", drug, ": nasal needs fractions ",
+           "between 0 and 1, a positive device size, an interval of 0 or ",
+           "more, a positive ka, and a swallowed part with a duration of 0 ",
+           "or more, a positive ka and a bioavailability between 0 and 1.")
+  }
+
   # The total elimination the clearance pays for.  A rounding slack, because
   # k10 is cl1 / v1 and a model that means "all of it" writes the same
-  # arithmetic twice.
-  if (kMet > pkSet$k10 * (1 + 1e-9))
+  # arithmetic twice.  (Not with a hepatic compartment, whose elimination is
+  # its own and not k10.)
+  if (is.null(hep) && kMet > pkSet$k10 * (1 + 1e-9))
     stop("Invalid transitChain for ", drug, ": kMetabolic (", signif(kMet, 6),
          "/min) exceeds the parent's total elimination rate constant k10 (",
          signif(pkSet$k10, 6), "/min), so the clearance does not cover it.")
@@ -479,10 +617,14 @@ advanceTransitChain <- function(dose, PK, maximum, plotRecovery = FALSE,
   ktr  <- orZero(tc$ktr)
   ka   <- orZero(pkSet[[transitChainField("ka", headRoute)]])
   V    <- pkSet$v1
-  kMet <- orZero(tc$kMetabolic)
+  # A hepatic compartment (see the header) eliminates in place of the central
+  # one, and forms the metabolite.
+  hep  <- tc$hepatic
+  nas  <- tc$nasal
+  kMet <- if (is.null(hep)) orZero(tc$kMetabolic) else orZero(hep$kMetabolic)
   # The parent's loss that does NOT form the metabolite.  max() only against
   # the rounding slack validateTransitChain() allows.
-  kOut <- max(0, pkSet$k10 - kMet)
+  kOut <- if (is.null(hep)) max(0, pkSet$k10 - kMet) else orZero(hep$kel)
   k12  <- orZero(pkSet$k12); k21 <- orZero(pkSet$k21)
   k13  <- orZero(pkSet$k13); k31 <- orZero(pkSet$k31)
   V2   <- orZero(pkSet$v2, 1); V3 <- orZero(pkSet$v3, 1)
@@ -495,6 +637,12 @@ advanceTransitChain <- function(dose, PK, maximum, plotRecovery = FALSE,
   i2 <- if (k12 > 0) iC + 1L else NA_integer_
   i3 <- if (k13 > 0) iC + (k12 > 0) + 1L else NA_integer_
   nParent <- iC + (k12 > 0) + (k13 > 0)
+  # Then the hepatic compartment, and the nasal and gut depots.
+  iH <- iN <- iG <- NA_integer_
+  if (!is.null(hep)) { nParent <- nParent + 1L; iH <- nParent }
+  if (!is.null(nas)) { iN <- nParent + 1L; iG <- nParent + 2L; nParent <- nParent + 2L }
+  # Where the parent's elimination, and so the metabolite's formation, is.
+  iElim <- if (is.null(hep)) iC else iH
   m <- if (is.null(met)) 0L else as.integer(met$n)
   iM1  <- nParent + 1L            # the first formation transit, if any
   iMC  <- nParent + m + 1L
@@ -506,6 +654,9 @@ advanceTransitChain <- function(dose, PK, maximum, plotRecovery = FALSE,
   if (ke0 > 0) nS <- nS + 1L
   iOne <- nS + 1L                 # held at 1; carries the intravenous rate
   iOneOral <- nS + 2L             # held at 1; carries the oral rate
+  # held at 1; carries a nasal dose's swallowed release, where there is one
+  iOneSw <- if (is.null(nas)) NA_integer_ else nS + 3L
+  nAll <- if (is.null(nas)) iOneOral else iOneSw
 
   mKel <- if (is.null(met)) 0 else met$kel
   mK12 <- if (is.null(met)) 0 else orZero(met$k12)
@@ -525,7 +676,7 @@ advanceTransitChain <- function(dose, PK, maximum, plotRecovery = FALSE,
   mScale <- if (is.null(met)) 1 else orZero(met$unitScale, 1) * orZero(met$mwRatio, 1)
 
   # ---- The system matrix ----
-  A <- matrix(0, iOneOral, iOneOral)
+  A <- matrix(0, nAll, nAll)
   # The chain: each compartment empties into the next, the last into the
   # central one.  All but the last at ktr; the last at ka_PO.
   chain <- c(rep(ktr, max(0L, n - 1L)), ka)
@@ -534,9 +685,32 @@ advanceTransitChain <- function(dose, PK, maximum, plotRecovery = FALSE,
     A[j, j] <- -chain[j]
     A[j + 1L, j] <- chain[j]      # the last chain state feeds the central one
   }
-  A[iC, iC] <- -(kOut + kMet + k12 + k13)
+  if (is.null(hep))
+  {
+    A[iC, iC] <- -(kOut + kMet + k12 + k13)
+  } else {
+    # The central compartment exchanges with the hepatic one at the flow,
+    # and the hepatic one eliminates (see the header).
+    kch <- hep$q / V
+    khc <- hep$q / hep$v
+    A[iC, iC] <- -(kch + k12 + k13)
+    A[iH, iC] <- kch
+    A[iC, iH] <- khc
+    A[iH, iH] <- -(khc + kOut + kMet)
+  }
   if (k12 > 0) { A[iC, i2] <- k21; A[i2, iC] <- k12; A[i2, i2] <- -k21 }
   if (k13 > 0) { A[iC, i3] <- k31; A[i3, iC] <- k13; A[i3, i3] <- -k31 }
+  if (!is.null(nas))
+  {
+    # The nasal depot empties into the central compartment; the gut depot,
+    # filled by the swallowed release (already times its bioavailability),
+    # into the hepatic compartment where there is one.
+    A[iN, iN] <- -nas$ka
+    A[iC, iN] <- nas$ka
+    A[iG, iG] <- -nas$swallowed$ka
+    A[if (is.null(hep)) iC else iH, iG] <- nas$swallowed$ka
+    A[iG, iOneSw] <- 1
+  }
   # A unit intravenous rate into the central compartment, scaled by the rate
   # in force when the propagator is applied.
   A[iC, iOne] <- 1
@@ -546,8 +720,9 @@ advanceTransitChain <- function(dose, PK, maximum, plotRecovery = FALSE,
   if (!is.null(met))
   {
     # The parent's metabolic loss enters the formation chain, or the
-    # metabolite's central compartment directly when there is no chain.
-    A[if (m > 0) iM1 else iMC, iC] <- kMet
+    # metabolite's central compartment directly when there is no chain; from
+    # the hepatic compartment where the parent has one.
+    A[if (m > 0) iM1 else iMC, iElim] <- kMet
     for (j in seq_len(m))
     {
       A[nParent + j, nParent + j] <- -mKtr
@@ -588,7 +763,34 @@ advanceTransitChain <- function(dose, PK, maximum, plotRecovery = FALSE,
   oralRate <- route %in% headRoutes & isRate
   tOralRate <- t0 + headLag
 
-  other <- !(isOral | ivBolus | ivRate | oralRate)
+  # A nasal dose, device by device (see the header): the nasal share a jump
+  # into the nasal depot, the swallowed share a constant release into the gut
+  # depot over its duration (a jump when the duration is 0).
+  isNasal <- if (is.null(nas)) rep(FALSE, length(t0)) else
+    route == ROUTE_IN & !isRate & D > 0
+  swStart <- swEnd <- swRate <- numeric(0)
+  nasalEnd <- numeric(0)          # each nasal dose's last release, for NA
+  for (k in which(isNasal))
+  {
+    nDev <- max(1L, as.integer(ceiling(D[k] / nas$device - 1e-9)))
+    amount <- c(rep(nas$device, nDev - 1L), D[k] - nas$device * (nDev - 1L))
+    frac <- c(nas$fraction, rep(nas$fractionLater, nDev - 1L))
+    at <- t0[k] + (seq_len(nDev) - 1L) * nas$interval
+    addJump(rep(TRUE, nDev), at, rep(iN, nDev), amount * frac)
+    swallowed <- amount * (1 - frac) * nas$swallowed$bioavailability
+    dur <- nas$swallowed$duration
+    if (dur > 0)
+    {
+      swStart <- c(swStart, at)
+      swEnd <- c(swEnd, at + dur)
+      swRate <- c(swRate, swallowed / dur)
+    } else {
+      addJump(rep(TRUE, nDev), at, rep(iG, nDev), swallowed)
+    }
+    nasalEnd <- c(nasalEnd, max(at) + dur)
+  }
+
+  other <- !(isOral | ivBolus | ivRate | oralRate | isNasal)
   if (any(other & D != 0))
     stop("The transit-chain engine cannot simulate units: ",
          paste(unique(units[other & D != 0]), collapse = ", "))
@@ -596,7 +798,7 @@ advanceTransitChain <- function(dose, PK, maximum, plotRecovery = FALSE,
   # ---- The time line ----
   # Every dose time and every arrival, and the instant before each, so that a
   # jump never lands inside a step.  Plasma only, so the grid starts at 0.
-  knots <- unique(c(t0, jumps$time, tOralRate[oralRate]))
+  knots <- unique(c(t0, jumps$time, tOralRate[oralRate], swStart, swEnd))
   timeLine <- simulationTimeGrid(c(knots, knots - PRE_DOSE_OFFSET), maximum,
                                  gridStart(0))
   timeLine <- timeLine[timeLine >= 0]
@@ -617,6 +819,19 @@ advanceTransitChain <- function(dose, PK, maximum, plotRecovery = FALSE,
   jumpAt <- match(jumps$time, timeLine)
   if (anyNA(jumpAt[jumps$time <= maximum]))
     stop("Internal error: a dose time is missing from the time line.")
+
+  # The swallowed release in force over each step: the sum of the releases
+  # running at its start, each over [start, end).  Their starts and ends are
+  # knots, so the rate is constant across every step.
+  swRateLine <- numeric(L)
+  for (j in seq_along(swStart))
+  {
+    on <- timeLine >= swStart[j] & timeLine < swEnd[j]
+    swRateLine[on] <- swRateLine[on] + swRate[j]
+  }
+  edges <- c(swStart, swEnd)
+  if (any(edges <= maximum & is.na(match(edges, timeLine))))
+    stop("Internal error: a swallowed release is missing from the time line.")
 
   # ---- The advance ----
   # One propagator per distinct step length, memoised: E is the leading block
@@ -653,7 +868,8 @@ advanceTransitChain <- function(dose, PK, maximum, plotRecovery = FALSE,
       E <- expmScaleSquare(occasionMatrices[[k]] * dt)
       E[E < 0] <- 0     # exact for a generator; rounding can dip below zero
       got <- list(E = E[seq_len(nS), seq_len(nS), drop = FALSE],
-                  g = E[seq_len(nS), iOne], gOral = E[seq_len(nS), iOneOral])
+                  g = E[seq_len(nS), iOne], gOral = E[seq_len(nS), iOneOral],
+                  gSw = if (is.na(iOneSw)) 0 else E[seq_len(nS), iOneSw])
       cache[[key]] <<- got
     }
     got
@@ -665,15 +881,22 @@ advanceTransitChain <- function(dose, PK, maximum, plotRecovery = FALSE,
   Cm <- C2m <- numeric(L)
   Ce <- rep(NA_real_, L)
   # The amount still to be absorbed is the whole chain; the metabolite's
-  # formation transits are not a depot -- that drug is already absorbed.
-  depotStates <- seq_len(n)
+  # formation transits are not a depot -- that drug is already absorbed.  So
+  # are the nasal and gut depots, and a swallowed release still to come.
+  depotStates <- c(seq_len(n), if (!is.null(nas)) c(iN, iG))
+  unreleased <- numeric(L)
+  for (j in seq_along(swStart))
+  {
+    on <- timeLine >= swStart[j] & timeLine < swEnd[j]
+    unreleased[on] <- unreleased[on] + swRate[j] * (swEnd[j] - timeLine[on])
+  }
   for (i in seq_len(L))
   {
     if (i > 1)
     {
       p <- propagator(timeLine[i] - timeLine[i - 1], occasionLine[i - 1])
       x <- as.vector(p$E %*% x) + p$g * rateLine[i - 1] +
-        p$gOral * oralRateLine[i - 1]
+        p$gOral * oralRateLine[i - 1] + p$gSw * swRateLine[i - 1]
     }
     for (j in which(jumpAt == i)) x[jumps$state[j]] <- x[jumps$state[j]] + jumps$amount[j]
     X[i, ] <- x
@@ -681,7 +904,7 @@ advanceTransitChain <- function(dose, PK, maximum, plotRecovery = FALSE,
     if (k12 > 0) C2[i] <- x[i2] / V2
     if (k13 > 0) C3[i] <- x[i3] / V3
     if (ke0 > 0) Ce[i] <- x[iE]
-    depot[i] <- sum(x[depotStates])
+    depot[i] <- sum(x[depotStates]) + unreleased[i]
     if (!is.null(met))
     {
       if (mPlotPeripheral)
@@ -720,6 +943,11 @@ advanceTransitChain <- function(dose, PK, maximum, plotRecovery = FALSE,
     pending <- pendingDoseTimes(t0[oralIn], t0[oralIn] + headLag,
                                 D[oralIn], timeLine)
     if (!is.null(pending)) recovery[pending] <- NA_real_
+    # A nasal dose is still being given until its last swallowed release
+    # ends (see the header).
+    nasalStart <- t0[isNasal]
+    for (k in seq_along(nasalEnd))
+      recovery[timeLine >= nasalStart[k] & timeLine < nasalEnd[k]] <- NA_real_
   }
 
   out <- data.frame(

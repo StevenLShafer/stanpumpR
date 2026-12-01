@@ -704,3 +704,37 @@ test_that("getDrugPK refuses a subcutaneous chain beside a zero-order SC share",
   expect_error(getDrugPK("insulinAspartFiasp", 75, 175, 40, "male", adjustToFFM = FALSE),
                "transitChain")
 })
+
+test_that("validateTransitChain refuses a malformed hepatic compartment or nasal input", {
+  # esketamine's block (R/drugs_esketamine.R), against its own PK set
+  X <- esketamine(70, 170, 35, "male", adjustToFFM = FALSE)
+  s <- getDrugPK("esketamine", 70, 170, 35, "male", adjustToFFM = FALSE)$PK$default
+  ok <- X$transitChain
+  expect_identical(validateTransitChain(ok, s, "esketamine")$n, 0)
+  bad <- list(
+    modifyList(ok, list(hepatic = list(v = 0))),
+    modifyList(ok, list(hepatic = list(q = -1))),
+    modifyList(ok, list(hepatic = list(kel = 0, kMetabolic = 0))),
+    modifyList(ok, list(kMetabolic = 0.01)),           # elimination is the liver's
+    modifyList(ok, list(doseOccasionClearance = list(slope = 0.1, occasions = 2))),
+    modifyList(ok, list(nasal = list(fraction = 1.2))),
+    modifyList(ok, list(nasal = list(device = 0))),
+    modifyList(ok, list(nasal = list(interval = -5))),
+    modifyList(ok, list(nasal = list(ka = 0))),
+    modifyList(ok, list(nasal = list(swallowed = list(duration = -1)))),
+    modifyList(ok, list(nasal = list(swallowed = list(bioavailability = 2))))
+  )
+  for (tc in bad)
+    expect_error(validateTransitChain(tc, s, "esketamine"), "transitChain")
+  # the metabolite's formation is the hepatic compartment's kMetabolic, which
+  # may exceed the PK set's k10: the liver's rate constant, not the body's
+  expect_gt(ok$hepatic$kMetabolic, s$k10)
+})
+
+test_that("a block without a hepatic compartment or nasal input builds the matrix it always did", {
+  # enalapril and levosimendan: their curves pinned elsewhere; here, that a
+  # nasal unit is refused without a nasal block
+  dose <- data.frame(Drug = "enalapril", Time = 0, Dose = 10, Units = "mg IN")
+  PK <- getDrugPK("enalapril", 70, 170, 35, "male", adjustToFFM = FALSE)
+  expect_error(advanceTransitChain(dose, PK, 600), "cannot simulate units")
+})

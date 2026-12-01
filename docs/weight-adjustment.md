@@ -259,7 +259,11 @@ values**, and the reference man, and everyone else, are scaled from there.
   man. At the reference anchor, the cohort printing no sex split,
   no weight, no country or a multinational population without heights: the
   eight Tham insulins (CL/F, the human insulins' dose term kept), exenatide
-  (Cl on top of its indexed eGFR, Cld, Vp and Vmax), empagliflozin (Q/F) and
+  (Cl on top of its indexed eGFR, Cld, Vp and Vmax), empagliflozin (Q/F),
+  esketamine (Perez-Ruixo 2021's 820 subjects from several countries, no
+  height: every volume and flow, the hepatic flow among them, with kel and
+  kmet by the clearance factor over the volume factor so that the
+  extraction ratio does not move; noresketamine with it) and
   dapagliflozin (Vp/F and Q/F; its CL/F, which carries the source's term for
   women, waits on a decision with apixaban's, since anchoring it at the
   reference man would count sex twice for women).
