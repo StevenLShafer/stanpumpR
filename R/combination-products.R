@@ -144,6 +144,20 @@ COMBINATION_PRODUCTS <- list(
     dosedIn = "mg of nirmatrelvir (mg PO, mg PO bid, mg PO qd)",
     shareUnit = "mg per mg of nirmatrelvir entered"
   ),
+  Kaletra = list(
+    # Kaletra label (NDA 021906 and 021251, DailyMed, revised 7/2026),
+    # section 2.3: "400 mg/100 mg (2 tablets) twice daily" or 800 mg/200 mg
+    # once daily, and 500/125 or 520/130 mg twice daily with efavirenz,
+    # nevirapine or nelfinavir.  It is prescribed and dosed by its lopinavir,
+    # so a dose is entered in mg of lopinavir, which lopinavir receives
+    # whole.  Ritonavir, there only to block lopinavir's metabolism, is not
+    # drawn (the rule Shafer gave for Paxlovid on 2026-11-24, which
+    # docs/library-expansion/README.md states for boosters).
+    shares = c(lopinavir = 1),
+    doseUnits = c("mg PO", "mg PO bid", "mg PO qd"),
+    dosedIn = "mg of lopinavir (mg PO, mg PO bid, mg PO qd)",
+    shareUnit = "mg per mg of lopinavir entered"
+  ),
   Kcentra = list(
     # Kcentra (four-factor prothrombin complex concentrate, BLA 125421) is
     # dosed in units of factor IX (label section 2, "units/kg of Factor IX");

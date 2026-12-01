@@ -399,7 +399,7 @@ gasWashout <- function(sim, gasDose, weight = 70, cardiacOutput = NULL,
   gases <- props$gas[props$soluble]
 
   gasDose <- gasDose[order(gasDose$Time), , drop = FALSE]
-  bySetting <- split(gasDose, gasDose$Drug)
+  bySetting <- gasSplitSettings(gasDose)
   Time <- sim$timeLine
   nT <- length(Time)
 
@@ -435,7 +435,7 @@ gasWashout <- function(sim, gasDose, weight = 70, cardiacOutput = NULL,
       # With no rebreathing the fresh gas has been turned up to the least
       # flow that stops it, and the ventilation delivered is what that flow
       # gives (gasWashoutVentilation())
-      if (!rebreathing) s$VA <- gasWashoutVentilation(s$MVset, deadSpace, body)
+      if (!rebreathing) s$VA <- gasWashoutVentilation(s$MVset, deadSpace, body, s$compensated)
       # Agent inflow off, no coupling.  "open" is the no-rebreathing limit:
       # the patient inspires fresh gas only, whatever the flow.
       #
@@ -494,7 +494,7 @@ gasWashout <- function(sim, gasDose, weight = 70, cardiacOutput = NULL,
 gasSettingChanges <- function(bySetting, times)
 {
   # The settings gasSettingsAt() and gasCoupledRecovery() read
-  read <- intersect(names(bySetting), c("air", "oxygen", "nitrousOxide", "ventilation",
+  read <- intersect(names(bySetting), c("air", "oxygen", "nitrousOxide", "ventilation", GAS_COMPENSATED_SETTING,
                                         setdiff(potentAgents(), "nitrousOxide")))
   if (length(times) < 2 || length(read) == 0) return(times)
   at <- function(t) vapply(read, function(g) as.numeric(settingAt(bySetting[[g]], t)), numeric(1))
@@ -912,7 +912,7 @@ gasCoupledRecovery <- function(washout, off, target, threshold, maxPoints = 120)
                         gasFreshGasExpansion(body), gasInspiratoryFraction(body))
     # The fresh gas is turned up to the least flow that stops rebreathing,
     # and the washout runs at the ventilation that flow delivers
-    s$VA <- gasWashoutVentilation(s$MVset, washout$deadSpace, body)
+    s$VA <- gasWashoutVentilation(s$MVset, washout$deadSpace, body, s$compensated)
 
     # Fresh gas once `off` is off.  The carrier flows that remain keep their
     # proportions (the total is turned up, not the mixture changed), the

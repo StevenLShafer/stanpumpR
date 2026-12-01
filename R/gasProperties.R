@@ -808,6 +808,9 @@ GAS_DEFAULT_VA_WEIGHT_EXPO <- 0.75
 #'
 #' @param weight patient weight, kg.  Falls back to 70 kg if missing or invalid.
 #' @param deadSpace dead space as a fraction of minute ventilation
+#' @param compensated TRUE for a ventilation row in \code{GAS_VENTILATION_FGC_UNITS}:
+#'   the fresh gas adds nothing, so the same ventilation delivered needs a
+#'   higher setting
 #' @returns minute ventilation in L/min, rounded so it reads cleanly in the
 #'   dose table: to 0.1 L/min from 1 L/min up, and to two significant figures
 #'   below.  Rounded to 0.1 L/min throughout, the smallest patients were given
@@ -815,7 +818,8 @@ GAS_DEFAULT_VA_WEIGHT_EXPO <- 0.75
 #'   (\code{ensureGasVentilation()}; found by the session that addressed
 #'   Carbon's third UI audit, 2026-11-15).
 #' @export
-defaultGasVentilation <- function(weight = 70, deadSpace = GAS_DEAD_SPACE_FRACTION)
+defaultGasVentilation <- function(weight = 70, deadSpace = GAS_DEAD_SPACE_FRACTION,
+                                  compensated = FALSE)
 {
   if (length(weight) != 1 || !is.finite(weight) || weight <= 0) weight <- 70
   body <- getGasBody(70)
@@ -823,8 +827,10 @@ defaultGasVentilation <- function(weight = 70, deadSpace = GAS_DEAD_SPACE_FRACTI
   body$ieRatio <- GAS_IE_DEFAULT
   alveolar <- gasCO2Start(body, body$Q_cardiac, 70)[["alveolar"]]
   VA <- gasCO2Production(body) / (gasCO2GasCapacity(body) * alveolar)
-  ventilation <- VA / (1 - deadSpace) /
-    (1 + gasInspiratoryFraction(body) * gasFreshGasExpansion(body)) * weight / 70
+  # what a fresh gas flow of the same rate adds to the ventilation delivered:
+  # nothing with fresh gas compensation
+  added <- if (isTRUE(compensated)) 0 else gasInspiratoryFraction(body) * gasFreshGasExpansion(body)
+  ventilation <- VA / (1 - deadSpace) / (1 + added) * weight / 70
   if (ventilation >= 1) round(ventilation, 1) else signif(ventilation, 2)
 }
 
@@ -841,14 +847,19 @@ defaultGasVentilation <- function(weight = 70, deadSpace = GAS_DEAD_SPACE_FRACTI
 #' the round figure are Claude's choice, a \code{[decision]} for him.
 #' Rounded as \code{defaultGasVentilation()} is, and never above it.
 #' @param weight kg
+#' @param compensated TRUE for a ventilation row in \code{GAS_VENTILATION_FGC_UNITS}
 #' @returns L/min
 #' @keywords internal
-minimumGasVentilation <- function(weight = 70)
+minimumGasVentilation <- function(weight = 70, compensated = FALSE)
 {
   if (length(weight) != 1 || !is.finite(weight) || weight <= 0) weight <- 70
   ventilation <- GAS_VENTILATION_MIN_PER_KG * weight
+  # With fresh gas compensation the same ventilation delivered needs a higher
+  # setting, in the ratio of the two defaults
+  if (isTRUE(compensated))
+    ventilation <- ventilation * defaultGasVentilation(70, compensated = TRUE) / defaultGasVentilation(70)
   ventilation <- if (ventilation >= 1) round(ventilation, 1) else signif(ventilation, 2)
-  min(ventilation, defaultGasVentilation(weight))
+  min(ventilation, defaultGasVentilation(weight, compensated = compensated))
 }
 GAS_VENTILATION_MIN_PER_KG <- 0.050
 
@@ -963,9 +974,13 @@ gasInspiratoryFraction <- function(body)
 #' @param MVset the ventilator's setting, L/min
 #' @param deadSpace dead space as a fraction of the ventilation
 #' @param body a gas body
+#' @param compensated TRUE with fresh gas compensation
+#'   (\code{gasSplitSettings()})
 #' @returns alveolar ventilation, L/min
 #' @keywords internal
-gasWashoutVentilation <- function(MVset, deadSpace, body)
+gasWashoutVentilation <- function(MVset, deadSpace, body, compensated = FALSE)
 {
+  # with fresh gas compensation the ventilation delivered is the setting
+  if (isTRUE(compensated)) return(MVset * (1 - deadSpace))
   MVset / (1 - gasInspiratoryFraction(body)) * (1 - deadSpace)
 }
