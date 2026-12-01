@@ -25,7 +25,3 @@ Adjusted body weight is ideal body weight plus 40% of the excess over it. The pa
 ### The MIC line
 
 The line is free amoxicillin at 1 mg/L, the top of EUCAST's range for *Streptococcus pneumoniae* treated with oral amoxicillin. Amoxicillin is about 20% bound, so the line sits at 1.25 mg/L of total amoxicillin. The target is a time above the MIC (40% of the dosing interval), so there is no band. See [Antibiotics: the MIC line and the MBC band](help:models/antibiotics).
-
-### Pregnancy
-
-Nothing is applied. Three intravenous studies of women in late pregnancy and labour found clearances of 19.7 to 22.8 L/h, the same as outside pregnancy.
