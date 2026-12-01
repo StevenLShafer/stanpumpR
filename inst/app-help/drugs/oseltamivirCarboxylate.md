@@ -20,10 +20,6 @@ The creatinine is the Patient Profile's, or an assumed normal value for the pati
 
 Age is held within the 1 to 78 years Kamal studied. The age term is additive, so it would leave a small elderly patient (under about 33 kg at 78 years) with no volume at all. stanpumpR therefore holds the volume at no less than a quarter of its weight term. That floor is stanpumpR's own; no patient in the source reaches it.
 
-### Pregnancy
-
-Two studies found the carboxylate's clearance about 45% higher, and its exposure about 30% lower, in pregnant women. Only their abstracts have been read, so no factor is applied.
-
 ### What is plotted
 
 Plasma oseltamivir carboxylate in ng/mL. There is no band.
