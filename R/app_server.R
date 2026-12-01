@@ -2633,7 +2633,10 @@ app_server <- function(input, output, session) {
     if (is.null(error)) {
       # main_plot() is NULL, not an error, when it is still waiting
       plot <- main_plot()
-      error <- plotFailure(plot)
+      # Stopped for hypoxia before the window drawn: the screen shows the
+      # notice and no plot, so there is none to export (CodeRabbit on PR 1126)
+      error <- tryCatch(hypoxiaNothingShown(), error = function(e) NULL)
+      if (is.null(error)) error <- plotFailure(plot)
       if (is.null(error) && is.null(plot)) error <- paste0("There is no plot to ", verb, " yet.")
     }
     error

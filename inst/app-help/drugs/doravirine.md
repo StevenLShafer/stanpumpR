@@ -46,7 +46,3 @@ See [A curve assumes the drug was taken](help:cautions).
 ### What is not plotted
 
 There is no therapeutic range for plasma doravirine. Vaddady found the response flat over the concentrations that 100 mg gives, so no band is drawn.
-
-### Pregnancy
-
-No study read here establishes a change in clearance in late pregnancy. A single-dose study gave doravirine to five women in the second and third trimesters and after delivery (Poliseno 2026), but its results have not yet been read, and a PBPK study (Bukkems 2022) is a prediction. Whether pregnancy changes doravirine's pharmacokinetics is unknown, and nothing is changed when **Pregnant** is ticked.

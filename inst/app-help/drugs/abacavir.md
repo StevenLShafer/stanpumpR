@@ -57,7 +57,3 @@ The model was fitted to concentrations measured at study visits, around doses wh
 ### What is not plotted
 
 There is no therapeutic range for plasma abacavir. The active moiety is carbovir triphosphate inside cells, which is not plotted.
-
-### Pregnancy
-
-Pregnancy does not change abacavir's total exposure. Two paired studies, Best 2006 (300 mg twice daily) and Schalkwijk 2016 (600 mg once daily), found ratios of third-trimester to postpartum AUC of 1.04 and 1.05. Best also found a peak 21% lower in the third trimester, which Schalkwijk did not (ratio 1.00). Nothing is changed when **Pregnant** is ticked.
