@@ -4,10 +4,12 @@
 \alias{minimumGasVentilation}
 \title{The least ventilation a ventilator may start at}
 \usage{
-minimumGasVentilation(weight = 70)
+minimumGasVentilation(weight = 70, compensated = FALSE)
 }
 \arguments{
 \item{weight}{kg}
+
+\item{compensated}{TRUE for a ventilation row in \code{GAS_VENTILATION_FGC_UNITS}}
 }
 \value{
 L/min
