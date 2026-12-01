@@ -114,8 +114,8 @@ maribavir <- function(weight, height, age, sex, adjustToFFM = TRUE, dose = NULL)
     reference = paste0(
       "Sun K et al., CPT Pharmacometrics Syst Pharmacol 2025;14:1346-1358 (930 healthy ",
       "volunteers and transplant recipients with CMV): two compartments, CL/F 3.94 L/h ",
-      "x (WT/70)^0.301 x 0.678 (CMV), Vc/F 17.8 L x (WT/70)^0.536, Q/F 1.24 L/h, Vp/F ",
-      "7.10 L, ka 0.697 /h x (dose/800)^-1.02 (each dose size its own system, the dose ",
+      "x (WT/70)^0.301 x 0.678 (CMV), Vc/F 17.8 L x (WT/70)^0.536, Q/F 1.24 L/h x ",
+      "(WT/70)^0.301, Vp/F 7.10 L x (WT/70)^0.536, ka 0.697 /h x (dose/800)^-1.02 (each dose size its own system, the dose ",
       "held to 50-1600 mg), lag 0.212 h; no CYP3A4 inhibitor or inducer, no proton-pump ",
       "inhibitor. https://doi.org/10.1002/psp4.70054")
   )

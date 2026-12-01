@@ -49,6 +49,26 @@ test_that("400 mg twice daily against Sun 2025's Table 3 and the Livtencity labe
   expect_lt(abs(max(w$Plasma[s]) / 20.1 - 1), 0.15)
 })
 
+test_that("each dose size is its own system, and the curves add", {
+  # 200 mg at 0 and 800 mg at 12 h: the sum of each dose run alone, each with
+  # its own ka, so the simulator must pass each dose's size to the model
+  one <- function(dose, time) simulateDrugsWithCovariates(
+    data.frame(Drug = "maribavir", Time = time, Dose = dose, Units = "mg PO",
+               stringsAsFactors = FALSE),
+    ev, 70, 170, 50, "male", 2 * 1440, FALSE, adjustToFFM = FALSE)
+  both <- simulateDrugsWithCovariates(
+    data.frame(Drug = "maribavir", Time = c(0, 720), Dose = c(200, 800),
+               Units = "mg PO", stringsAsFactors = FALSE),
+    ev, 70, 170, 50, "male", 2 * 1440, FALSE, adjustToFFM = FALSE)
+  at <- c(60, 180, 600, 780, 900, 1440, 2400)
+  cp <- function(sim) stats::approx(sim$maribavir$wide$Time, sim$maribavir$wide$Plasma, at)$y
+  expect_equal(cp(both), cp(one(200, 0)) + cp(one(800, 720)), tolerance = 1e-3)
+  # and the 800 mg dose is absorbed more slowly than the 200 mg one: its peak
+  # comes later after its own dose
+  t200 <- one(200, 0)$maribavir$wide; t800 <- one(800, 0)$maribavir$wide
+  expect_gt(t800$Time[which.max(t800$Plasma)], t200$Time[which.max(t200$Plasma)])
+})
+
 test_that("the library row", {
   lab <- getDrugDefaultsGlobal()
   row <- lab[lab$Drug == "maribavir", ]
