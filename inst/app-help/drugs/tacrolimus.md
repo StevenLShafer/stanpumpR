@@ -15,7 +15,3 @@ Weight was tested and not retained, but 73 patients of similar size cannot show 
 ### The band
 
 The Prograf label's whole-blood **trough** range for an adult kidney transplant recipient on mycophenolate and an IL-2 receptor antagonist, **4 to 11 ng/mL** in months 1 to 12. With azathioprine the label gives 7 to 20 ng/mL in months 1 to 3 and 5 to 15 ng/mL after; in liver transplantation, 5 to 20 ng/mL.
-
-### Pregnancy
-
-With the Pregnant box ticked, whole-blood clearance is multiplied by **1.39**: Zheng and colleagues (*Ther Drug Monit* 2012;34:660-670) found whole-blood CL/F 39% higher in mid and late pregnancy than postpartum. The **unbound** clearance did not change: the rise comes from the fall in albumin and red cells, so when the dose is raised to hold the whole-blood trough, the free, active concentration rises (by 112% at trough in that study).

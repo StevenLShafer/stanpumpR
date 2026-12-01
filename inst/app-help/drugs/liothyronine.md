@@ -48,10 +48,6 @@ Three limits:
 
 Van Tassell's own hypothyroid first-dose fit is not used. It was sampled for only 12 hours, and its half-life of 3.6 hours is, in the authors' words, the distribution phase.
 
-### Pregnancy
-
-No pharmacokinetic study of liothyronine in pregnancy was found, and levothyroxine, not liothyronine, is the treatment of hypothyroidism in pregnancy. Thyroxine-binding globulin rises in pregnancy, which raises total T3 for the same free T3. Nothing is applied.
-
 ### No band
 
 No band is drawn. The total T3 reference range is a normal range for the hormone, not a therapeutic range for the drug. Liothyronine is titrated to TSH.

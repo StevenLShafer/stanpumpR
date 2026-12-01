@@ -15,7 +15,3 @@ The band is the **AGNP consensus update 2026** (Hart and colleagues, *Pharmacops
 ### Renal function is not in the model
 
 Lithium is cleared by the kidney alone, but Findling's children showed no relation between lithium clearance and creatinine clearance (which the authors did not expect), and the model has no renal term. It describes **normal renal function**. In renal impairment, dehydration or sodium depletion, and with an NSAID, an ACE inhibitor, an angiotensin receptor blocker or a thiazide, the concentration will be **higher** than the curve, sometimes much higher. Adult models with a creatinine term exist (Jermain 1991, Yukawa 1993, Alqahtani 2020) but could not be read in full.
-
-### Pregnancy
-
-With the Pregnant box ticked, clearance is multiplied by **1.52**. Westin and colleagues (*BMJ Open* 2017;7:e015738) found dose-adjusted serum lithium 34% lower at 34 weeks than in the same women before pregnancy (13 women, 14 pregnancies), and Clark and colleagues (*J Clin Pharmacol* 2022;62:1385-1392) measured lithium clearance 63.5% higher by the third trimester in three women, with the volume unchanged. Clearance falls back within days of delivery, which is when toxicity is most likely; the flag describes late pregnancy only.

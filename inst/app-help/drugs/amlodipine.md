@@ -42,7 +42,3 @@ Norvasc tablets are labelled as amlodipine (a 5 mg tablet contains amlodipine be
 ### The band
 
 No band is drawn. Amlodipine is dosed to the blood pressure, not to a concentration, and no therapeutic range is established; the Norvasc label states none.
-
-### Pregnancy
-
-No study has compared amlodipine's pharmacokinetics in late pregnancy with those after it, so nothing is applied. The two studies around delivery measured it at the birth and after it: Morgan and colleagues the mother's and the cord blood concentrations at delivery and the half-life two days later, Naito and colleagues the concentrations early after the birth. Neither gives a change in clearance during the third trimester.
