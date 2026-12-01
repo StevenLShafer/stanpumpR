@@ -55,13 +55,15 @@ def stub_run_claude(cmd, prompt, scratch, timeout, tick=None, poll=5.0):
     """batch 1: nothing written, killed at the deadline.  batch 2: cards appear while it runs."""
     n = len(calls) + 1
     stems = re.findall(r"T_LOOP_\w+", prompt)   # the loop puts the batch in the prompt
-    calls.append({"n": n, "stems": stems, "timeout": timeout})
+    calls.append({"n": n, "stems": stems, "timeout": timeout, "cmd": list(cmd), "prompt": prompt})
     if n == 1:
         for _ in range(3):
             tick()                                  # no card appears, so no entry should be made
             time.sleep(0.2)
         on_disk.append(("T_LOOP_A", logged_now("T_LOOP_A")))   # still false: no card yet
         return "timed out after 75 min; its process tree was ended and the run went on.\nnothing to show", "timeout"
+    if n == 3:     # the retry on FALLBACK_MODEL, refused there too: no card, flagged
+        return "API Error: Opus 5's safeguards flagged this session", 1
     time.sleep(0.4)    # as a real batch does: a card cannot appear within the ~1.4 ms in which a
                        # file's timestamp can still read as older than t0 (measured on this machine)
     for s in stems:
@@ -78,7 +80,10 @@ ns = {"os": os, "time": time, "json": json, "re": re, "subprocess": subprocess, 
       "CLAUDE": "claude.exe", "BATCH_TIMEOUT": 75 * 60, "stamp": "TEST-0000", "sha": "deadbeef",
       "today": "2026-11-19", "base": "PROMPT {CHECKOUT} {SHA} {CARDS}\n", "log": [],
       "queued_at": time.time(), "cards": types.SimpleNamespace(card_author=lambda p: (None, False)),
-      "batches": [["T_LOOP_A", "T_LOOP_B"], ["T_LOOP_C", "T_LOOP_D"]]}
+      "batches": [["T_LOOP_A", "T_LOOP_B"], ["T_LOOP_C", "T_LOOP_D"], ["T_LOOP_E"]],
+      # T_LOOP_E was refused alone by the default model, so the loop retries it on FALLBACK_MODEL (2026-12-01)
+      "on_fallback": {"T_LOOP_E"}, "FALLBACK_MODEL": "claude-opus-5",
+      "FALLBACK_DIGEST_BY": "Claude Opus 5 (unattended digest_run.py, retried on claude-opus-5)"}
 exec(compile(saver, SRC, "exec"), ns)     # def save_log, as shipped
 exec(compile(loop, SRC, "exec"), ns)
 
@@ -93,9 +98,10 @@ def check(ok, msg):
 
 
 print("\nlog entries: %s" % json.dumps(log, indent=None))
-check(len(calls) == 2, "both batches ran: the timed-out batch 1 was FOLLOWED BY batch 2 (%d calls)" % len(calls))
+check(len(calls) == 3, "every batch ran: the timed-out batch 1 was FOLLOWED BY batches 2 and 3 (%d calls)"
+      % len(calls))
 t = {e["stem"]: e for e in log}
-check(sorted(t) == ["T_LOOP_A", "T_LOOP_B", "T_LOOP_C", "T_LOOP_D"], "every stem of both batches is logged")
+check(sorted(t) == ["T_LOOP_A", "T_LOOP_B", "T_LOOP_C", "T_LOOP_D", "T_LOOP_E"], "every stem of every batch is logged")
 check(all(t[s]["exit"] == "timeout" and not t[s]["card_written"] for s in ("T_LOOP_A", "T_LOOP_B")),
       "batch 1's stems are counted with exit 'timeout' and no card")
 check(all(t[s]["exit"] == 0 and t[s]["card_written"] for s in ("T_LOOP_C", "T_LOOP_D")),
@@ -114,7 +120,19 @@ check(on_disk and all(seen.get(s) for s in ("T_LOOP_C", "T_LOOP_D")),
       "each of batch 2's cards was on disk in the log by the time its own tick() returned, "
       "not at the end of the batch (observed: %s)" % on_disk)
 check("NO CARD" in lines and "- T_LOOP_A: NO CARD (see output)" in lines, "a batch with no card still says so")
-check(lines.count("## Batch") == 2, "both batches appear in the report")
+check(lines.count("## Batch") == 3, "every batch appears in the report")
+# the retry on FALLBACK_MODEL (2026-12-01)
+check([c["cmd"][1:4] for c in calls] == [["-p", "--output-format", "text"], ["-p", "--output-format", "text"],
+                                         ["-p", "--model", "claude-opus-5"]],
+      "only the retried stem's batch passes --model claude-opus-5")
+check("digest_by: Claude Opus 5 (unattended digest_run.py, retried on claude-opus-5), 2026-11-19" in calls[2]["prompt"]
+      and "digest_by: Claude (unattended digest_run.py), 2026-11-19" in calls[1]["prompt"],
+      "the retry's card is told to name Opus 5 in digest_by; an ordinary batch's is not")
+check(t["T_LOOP_E"]["flagged"] and t["T_LOOP_E"]["model"] == "claude-opus-5" and t["T_LOOP_E"]["batch_size"] == 1,
+      "a refusal on the retry is logged as flagged, alone, on claude-opus-5 (so the next run leaves it for a person)")
+check(all(t[s]["model"] is None for s in ("T_LOOP_A", "T_LOOP_B", "T_LOOP_C", "T_LOOP_D")),
+      "ordinary batches are logged with model None")
+check("## Batch 3: T_LOOP_E (on claude-opus-5)" in lines, "the report names the model a retry ran on")
 
 print("\n%s" % ("ALL PASS" if not fails else "FAILURES:\n  " + "\n  ".join(fails)))
 sys.exit(1 if fails else 0)
