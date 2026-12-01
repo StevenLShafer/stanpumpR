@@ -69,7 +69,7 @@ So the sources split three ways:
 
 | Reachability | Sources | Consequence |
 |---|---|---|
-| Full text read | Hammer 2008 paediatric fenoldopam; **Hwang 2023 carvedilol**; Tatipalli 2021 spironolactone (narrative only, tables stripped) | Numbers verified, or structure verified with the table missing |
+| Full text read | Hammer 2008 paediatric fenoldopam; **Hwang 2023 carvedilol**; Tatipalli 2021 spironolactone (tables stripped in PubMed Central; Table 3 read on the archive's PDF, section 21) | Numbers verified, or structure verified with the table missing |
 | Abstract only | Ericsson 1999 clevidipine; Bailey 2002 clevidipine; Campanero 2008 terazosin; Donnelly 1993 amlodipine; Sum 1983 esmolol; Tsai 2016 azilsartan/chlorthalidone; Van Wart 2013 hydrochlorothiazide and furosemide | Whatever is in the abstract is verified; the parameter tables are not |
 | Unreachable | everything else in the ledger | The handoff's transcription stands unchecked |
 
@@ -688,9 +688,11 @@ injection route is the nearer of its two to being portable.
   decomposition per subject rather than one from rounded means, and that is a
   different and better input. Worth obtaining, for that reason and not the
   obvious one.
-- **Tatipalli 2021** (PMC8228864), the tables and Figure 1. The handoff's
-  labelling here is wrong in a way that would invert the model: it calls the
-  paper's V2 and V3 "V1/F and V2/F" when V2 is the parent's central volume.
+- ~~**Tatipalli 2021** (PMC8228864), the tables and Figure 1.~~ **READ**:
+  the archive's PDF carries Table 3, and spironolactone was ported on
+  2026-12-01 (section 21). The handoff's labelling here was wrong in a way
+  that would have inverted the model: it called the paper's V2 and V3 "V1/F
+  and V2/F" when V2 is the parent's central volume.
 
 ### Tier 3 -- not worth obtaining
 
@@ -2490,3 +2492,51 @@ Pregnancy: Vieira 2026 (J Clin Pharmacol 66:e70167) found the oral AUC
 halved in healthy pregnant women (0.528 of non-pregnant) with renal
 clearance and the half-life unchanged, and attributes it to absorption, so
 the model multiplies the oral F by 0.528 and nothing else.
+
+## 21. Spironolactone: the table was on the page (2026-12-01)
+
+The Tatipalli 2021 record was gated on a parameter table "that could not be
+retrieved". It was never missing: PubMed Central strips the tables, but the
+archive's PDF carries Table 3, and the card (`papers/digests/PMID_34201093.md`)
+read it on the rendered page; Chaiben 2026 (Clin Pharmacokinet 65:1193,
+PMID 42301614) reprints it, which is an independent check. The earlier
+remark in section 3 that two rows are labelled `CLM1` is a reading of the
+text layer; the rendered page reads `CLM1` (217 L/h, formation) and `CLM`
+(17 L/h, canrenone's clearance).
+
+The structure fits the closed-form metabolite engine as irinotecan's does:
+the parent's elimination rate constant is (CL x 0.3 + CLM1 x 0.7)/V2 and the
+formation rate constant CLM1 x 0.7/V2, into canrenone's two compartments.
+Two judgements were needed. Whether canrenone is formed in mass or in
+molecules is not printed (the NONMEM code is unreachable), and Shafer chose
+mass, as fitted, on 2026-12-01; the molar reading would put canrenone 18%
+lower. And no covariate was retained, so every parameter is anchored at the
+cohort (92 men, 64.1 kg) and scaled by fat-free mass. The model is for the
+CaroSpir suspension, whose concentrations run 15-37% above Aldactone
+tablets'. The sulfur-retaining metabolites (TMS, 6-beta-hydroxy-TMS) are
+not carried, so the curves understate the drug's active moieties.
+
+## 22. Clonidine: five subjects' fits, and another study's absorption (2026-12-01)
+
+The Davies 1977 record was `requires_source_extraction`. Its Table II prints
+each of the five subjects' two-compartment fit (k12, k21, k10, V1, Vdss and
+CL per kilogram), so the model is the mean of each subject's V1, V2, CL and
+Q, as verapamil's is from Kates 1981: averaging volumes and clearances rather
+than rate constants returns the paper's own mean CL (3.05 mL/min/kg) and Vdss
+(2.09 L/kg) exactly, where the mean rate constants give a clearance of 4.1.
+The doses were 300 mcg of the hydrochloride analysed as base (Table I), so a
+labelled dose is scaled by 0.863 as well as by F 0.752.
+
+Davies prints no absorption rate, and none reproduces both numbers the text
+gives for the oral mean (1.35 ng/mL at 1 h): on this disposition the
+concentration at 1 h is at most 1.26. The rate is Keranen 1978's absorption
+half-life of 0.6 h (abstract, PMID 658114), from the same dose in 8
+volunteers, whose 7.7-h elimination half-life agrees with Davies's 8.5. The
+labels' 12-16 h elimination half-life is longer than both.
+
+The label gives the band: an antihypertensive effect between about 0.2 and
+2.0 ng/mL, no further effect above it; Davies saw the fall in pressure
+attenuate above 1.5-2 ng/mL, the reason this record's endpoint was
+`resting_bp_nonmonotone`. That relation is still not ported. Renal function
+is not applied although the kidney clears 60% of the drug (a decision for
+Shafer); pregnancy's 1.80-fold clearance (Buchanan 2009) is.
