@@ -1,6 +1,6 @@
 ### The model
 
-Nortriptyline's parameters come from Vos and colleagues (*Clin Pharmacokinet* 2025), a population analysis of 85 adults with major depression from a Dutch trial of genotype-guided dosing, using the structure of Kvist 2001's model 2: one compartment with a well-stirred liver, hepatic plasma flow 36 L/h and intrinsic clearance 42.3 L/h, so a clearance of 19.5 L/h and an oral bioavailability of 46%; volume 1,080 L; absorption 0.533 per hour (Kvist's, fixed: no samples were drawn during absorption). The half-life is 38.5 hours, so steady state takes about a week. No weight effect was found, so the values are scaled from the library's reference man.
+Nortriptyline's parameters come from Vos and colleagues (*Clin Pharmacokinet* 2025), a population analysis of 85 adults with major depression from a Dutch trial of genotype-guided dosing, using the structure of Kvist 2001's model 2: one compartment with a well-stirred liver, hepatic plasma flow 36 L/h and intrinsic clearance 42.3 L/h, so a clearance of 19.5 L/h and an oral bioavailability of 46%; volume 1,080 L; absorption 0.533 per hour (Kvist's, fixed: no samples were drawn during absorption). The half-life is 38.5 hours, so steady state takes about a week. No weight effect was found, so the values are scaled from the library's reference man; the source prints no body weight for its patients, so they are not anchored at its cohort.
 
 ### Formed from amitriptyline
 
