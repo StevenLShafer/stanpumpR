@@ -22,7 +22,7 @@ The source also modelled cord blood, which reached 1.28 times the mother's conce
 
 ### Body size
 
-The source found no effect of weight, so every parameter is scaled by fat-free mass when [the scaling switch](help:models/fat-free-mass) is on. The scaling is anchored at the source's typical woman (72 kg, 164 cm, 33 years), who gets the published values.
+The source found no effect of weight, so its clearance and volume are scaled by fat-free mass when [the scaling switch](help:models/fat-free-mass) is on. The scaling is anchored at the source's typical woman (72 kg, 164 cm, 33 years), who gets the published values.
 
 Children are an extrapolation from these adults. Fauchet's 2013 model of 247 children aged 0.15 to 18 years was fitted to oral doses only, so it cannot describe the intravenous drug, and it is not used. No model here covers neonates.
 

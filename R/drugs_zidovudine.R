@@ -39,8 +39,8 @@
 # (k1F 1.21 /h, kF1 0.946 /h, a steady-state fetal-to-maternal ratio of 1.28),
 # which does not change the mother's curve.  It is not plotted.
 #
-# BODY SIZE.  The source has no size covariate, so every parameter is scaled
-# by fat-free mass (AGENTS.md, Every parameter is scaled), anchored at the
+# BODY SIZE.  The source has no size covariate, so its clearance and volume
+# are scaled by fat-free mass (AGENTS.md, Every parameter is scaled), anchored at the
 # cohort: 195 women at the median 72 kg and 33 years, height 164.1 cm
 # (NCD-RisC, French women born in 1981, less their loss with age).  With the
 # switch off the published values are used at every weight.  Children are an
