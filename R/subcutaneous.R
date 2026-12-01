@@ -257,6 +257,11 @@ expandZeroOrderSC <- function(dose, block, maximum)
   lag <- if (is.null(block$lag)) 0 else block$lag
   start  <- dose$Time[dose$RA] + lag
   amount <- dose$Dose[dose$RA] * block$share
+  # Each injection is given at its row's time and releases its zero-order
+  # share until start + duration: the time until threshold is not reported in
+  # between (releaseWindowsUnreported()).  A pump's portions are not: a pump
+  # is delivery the user can stop, and blanking it would blank the whole run.
+  windows <- data.frame(from = dose$Time[dose$RA], to = start + duration)[amount != 0, , drop = FALSE]
   if (nrow(pump) > 0)
   {
     if (block$into == "depot")
@@ -308,6 +313,7 @@ expandZeroOrderSC <- function(dose, block, maximum)
   out <- rbind(dose, rows)
   out <- out[order(out$Time), , drop = FALSE]
   rownames(out) <- NULL
+  attr(out, "releaseWindows") <- windows
   out
 }
 

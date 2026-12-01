@@ -313,6 +313,7 @@ simCpCe <- function(dose, events, PK, maximum, plotRecovery)
     # parameters -- no absorption constant and no bioavailability, both being
     # inside the apparent scale.  See R/oral-zero-order.R.
     dose <- expandOralZeroOrder(dose, PK$oralZeroOrder, maximum)
+    releaseWindows <- attr(dose, "releaseWindows")
 
     # Convert all doses to base units.  mg_Conv/mcg_Conv/ng_Conv are the
     # factors that turn a dose given in that mass unit into the internal
@@ -593,6 +594,16 @@ simCpCe <- function(dose, events, PK, maximum, plotRecovery)
       dose$PO <- FALSE
     }
     dose <- expandZeroOrderSC(dose, PK$zeroOrderSC, maximum)
+    scWindows <- attr(dose, "releaseWindows")
+    if (!is.null(scWindows))
+    {
+      # A release into the depot starts once the depot's lag has passed (the
+      # engines add tlag_RA to its rate rows); one into the circulation does
+      # not take that lag.
+      if (identical(PK$zeroOrderSC$into, "depot"))
+        scWindows$to <- scWindows$to + max(0, PK$PK[[1]]$tlag_RA, na.rm = TRUE)
+      releaseWindows <- rbind(releaseWindows, scWindows)
+    }
 
     # Target-controlled infusion.  A "Plasma target" or "Effect site target"
     # row (Dose = the target concentration, which is already in the units Cp
@@ -1022,6 +1033,13 @@ simCpCe <- function(dose, events, PK, maximum, plotRecovery)
     attr(metaboliteSeries, "baseline") <-
       r$baseline / (1 - r$imax * r$vwfBaseline / (r$ic50 + r$vwfBaseline))
   }
+
+  # A dose given but still being released at a zero-order rate is drug the
+  # patient has already received; stopping delivery would not stop it, and the
+  # engines' recovery states do not hold it, so the time until threshold is
+  # not reported until the release ends, as through a lag.
+  if (plotRecovery && !is.null(results$Recovery))
+    results$Recovery <- releaseWindowsUnreported(results$Recovery, results$Time, releaseWindows)
 
   out <- finishDrugSeries(results, PK, maximum, plotRecovery)
   out$wide             <- results
