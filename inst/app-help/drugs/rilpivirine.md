@@ -2,7 +2,7 @@
 
 Rilpivirine's parameters come from the population model of Aouri and colleagues (*Antimicrob Agents Chemother* 2017;61:e00899-16, doi 10.1128/AAC.00899-16). It was fitted to 325 plasma concentrations from 249 adults with HIV-1 in routine therapeutic drug monitoring at six Swiss centres, all at steady state on 25 mg once daily, taken with emtricitabine and tenofovir disoproxil fumarate in one tablet. Most patients gave a single sample, drawn 1.25 to 36 hours after their last dose. The patients were 22 to 80 years old (median 46) and weighed 42 to 112 kg (median 74); 73% were men.
 
-The model has one compartment, with apparent (oral) parameters and a **zero-order absorption**: the dose enters the circulation at a constant rate for 4 hours, so the peak falls at the end of those 4 hours. First-order absorption and a lag did not fit the data better.
+The model has one compartment, with apparent (oral) parameters and a **zero-order absorption**: each dose enters the model at a constant rate for 4 hours, so the peak falls at the end of those 4 hours. The parameters are apparent, divided by a bioavailability that has never been measured, so this is the model's input, not the amount that reaches the circulation. First-order absorption and a lag did not fit the data better.
 
 - **Clearance:** CL/F 11.7 L/h.
 - **Volume:** V/F 401 L.
@@ -22,7 +22,7 @@ The authors simulated an average trough of 69 ng/mL at steady state on 25 mg onc
 
 ### Food
 
-Edurant is taken with a meal. Fasting lowers exposure by about 40%, and a protein drink alone by about 50% (label). The source recorded neither food nor whether doses were missed. Its parameters come from outpatients taking the drug as they did, but the curve assumes every dose entered was taken: a patient who misses doses has less drug than the curve shows.
+Edurant is taken with a meal. Fasting lowers exposure by about 40%, and a protein drink alone by about 50% (label). The source recorded neither food nor whether doses were missed. Its parameters come from outpatients taking the drug as they did, but the curve assumes every dose entered was taken, so a patient who misses doses may have less drug than it shows. It is the typical patient's curve: any one patient's clearance differs, and their levels may sit above or below it.
 
 ### Dose
 
