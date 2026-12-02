@@ -523,7 +523,9 @@ test_that("both sides' additions under one shared key must both survive", {
   e <- pendingWorkEnv()
   base <- pendingWorkSharedKeyRows(4)   # four ('-','-') rows, as the register has
   p1 <- pendingWorkSharedKeyRows(5)     # one side appends a reference book
-  p2 <- pendingWorkSharedKeyRows(5)     # the other appends a paper with no pmid
+  p2 <- pendingWorkSharedKeyRows(6)[-5, , drop = FALSE]  # the other appends a
+  # paper with no pmid, a DIFFERENT row ("want 6"): rows identical in both parents
+  # are one row reached two ways (the squash test below)
   check <- function(head) suppressMessages(e$checkPendingWorkKeys(
     headRows = head, groups = pendingWorkMergeGroup(head, list(p1, p2), base)))
   expect_true(check(pendingWorkSharedKeyRows(6)))    # kept both, as the rule asks
@@ -539,6 +541,38 @@ test_that("the three-way count does not demand a row the other side already had"
   rows <- pendingWorkSharedKeyRows(5)
   expect_true(suppressMessages(e$checkPendingWorkKeys(
     headRows = rows, groups = pendingWorkMergeGroup(rows, list(rows, rows), rows))))
+})
+
+# PR #1153, 2026-12-01: branch B built on branch A, A squash-merged into
+# master, master merged into B.  Both parents hold A's row identical in every
+# field (one through A's commits, one through the squash commit), and the merge
+# base predates both.  The three-way count asked for the row twice.
+test_that("a row both parents added identically is one row, not two (squash)", {
+  e <- pendingWorkEnv()
+  base <- pendingWorkSharedKeyRows(4)
+  aRow <- pendingWorkSharedKeyRows(5)        # A's row "want 5", in both parents
+  check <- function(head, p1 = aRow, p2 = aRow) suppressMessages(
+    e$checkPendingWorkKeys(headRows = head,
+                           groups = pendingWorkMergeGroup(head, list(p1, p2), base)))
+  expect_true(check(aRow))                    # kept once: nothing was lost
+  expect_false(check(base))                   # dropped A's row: still caught
+  # the same under a real (pmid, drug) key, as the failing merge had it
+  b1 <- pendingWorkRows(c("1", "x"))
+  r <- pendingWorkRows(c("1", "x"), c("37106370", "polymyxinb"))
+  expect_true(suppressMessages(e$checkPendingWorkKeys(
+    headRows = r, groups = pendingWorkMergeGroup(r, list(r, r), b1))))
+  # B also added a row of its own on top: both still demanded
+  pB <- rbind(r, pendingWorkRows(c("2", "y")))
+  expect_true(suppressMessages(e$checkPendingWorkKeys(
+    headRows = pB, groups = pendingWorkMergeGroup(pB, list(pB, r), b1))))
+  expect_false(suppressMessages(e$checkPendingWorkKeys(
+    headRows = r, groups = pendingWorkMergeGroup(r, list(pB, r), b1))))
+  # a genuine loss: the parents' rows under the key differ, keeping one fails
+  other <- aRow
+  other$what_the_paper_would_let_us_do[5] <- "want something else"
+  expect_false(check(aRow, aRow, other))
+  expect_false(check(other, aRow, other))
+  expect_true(check(rbind(aRow, other[5, , drop = FALSE]), aRow, other))
 })
 
 test_that("more than one merge base leaves the three-way count unapplied", {
@@ -881,7 +915,9 @@ pendingWorkPushMergeRepo <- function(dir, resolution) {
   h$must("checkout", "-q", "-b", "branch1")
   h$write(shared(5)); h$must("commit", "-qam", "branch-appends-one")
   h$must("checkout", "-q", "master-line")
-  h$write(shared(5)); h$must("commit", "-qam", "master-appends-another")
+  # a DIFFERENT row ("want 6"): one identical in both parents and not in the
+  # base is a single row reached two ways, counted once
+  h$write(shared(6)[-5, , drop = FALSE]); h$must("commit", "-qam", "master-appends-another")
   h$git("merge", "--no-commit", "--no-ff", "branch1")
   h$write(shared(if (identical(resolution, "keeps both")) 6L else 5L))
   h$must("add", "-A"); h$must("commit", "-qm", "merge-resolution")

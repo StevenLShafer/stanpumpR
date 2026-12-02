@@ -270,6 +270,41 @@ Lead with the arrivals, not the counts. The user orders these papers because a m
 *"Kanto 1981 arrived — `vasoactiveRegistry.csv` wants it to confirm labetalol's dose basis and assay"*
 is the sentence they are waiting for; *"filed 15, 1,295 in archive"* is bookkeeping.
 
+## When the safeguards halt a paper
+
+**A paper that Opus 5.5's safeguards halt with a `[bio]` flag goes back to Opus 5 (`claude-opus-5`).**
+This is Steven L. Shafer's standing rule (2026-12-01), so don't ask him again. It covers every piece of
+work on a paper: a card, a re-read, a screen of another reader's questions, a comparison of two cards.
+These are pharmacokinetics papers, and the flags on them have so far all been false.
+
+- **The digest batch already does this.** `digest_run.py` (`FALLBACK_MODEL`, PR #1141) handles it in
+  three steps:
+  - A paper flagged while paired with another is retried alone.
+  - A paper flagged alone is retried on `claude-opus-5`, after the capped queue, at most
+    `FALLBACK_TRIES` times.
+  - A paper flagged on both models is listed for a hand digest.
+
+  On 2026-12-01 Opus 5 wrote cards for all 12 papers Opus 5.5 had refused.
+- **In a session, run the work in a headless Opus 5 process.** This applies when a subagent, or a turn of
+  this session, is halted on paper work. Don't redo the work in the halted session; the safeguards
+  cover that conversation too.
+  - Run `claude -p --model claude-opus-5` as `digest_run.py` does. Take `CLAUDE_CODE_OAUTH_TOKEN` from
+    `HKCU\Environment` and never print it, and remove `CLAUDECODE` from the child's environment
+    (`os.environ.pop("CLAUDECODE", None)` before `subprocess.run`): the session sets it to 1, and
+    some CLI releases refuse to start inside another session while it is set. On 2026-12-01 the
+    CLI here started with it set; removing it is harmless either way (CodeRabbit, PR #1155).
+  - Give it the same `--allowedTools`: Read/Write/Edit/Glob/Grep, the archive's Python and `pdftotext`.
+  - Give it a brief that stands on its own, and have it write its result to the scratchpad.
+  - What it returns is a lead, like any card: confirm its numbers on the PDF.
+- **Don't route around a refusal any other way.** That means no rephrasing to slip past the classifier and
+  no splitting a paper into pieces.
+- **If Opus 5 refuses too**, there are two routes:
+  - a hand digest;
+  - ChatGPT, but only after Shafer has confirmed that account's retention and training settings
+    (AGENTS.md, *Retention is checked by the SENDER*).
+
+  Then say which papers were refused, so that he can report the false flags with `/feedback`.
+
 ## Reading a PDF
 
 A Drive-style text rendering and a PDF's own text layer both mangle two-column and older layouts, and
