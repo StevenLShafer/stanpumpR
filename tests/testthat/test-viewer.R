@@ -452,12 +452,15 @@ test_that("a gas run holds the plot's partial pressures, and its capacities are 
   r <- viewerGasRun(E$sevoflurane, 0, 60, category = "Inhaled anesthetics")
   expect_equal(r$kind, "gas")
   expect_equal(range(r$t), c(0, 3600))
-  # The plot's own: end-tidal is the plotted "Plasma", the VRG its "Effect Site".
+  # The plot's own: the VRG is its "Effect Site"; the lungs are the engine's
+  # alveolar tension, of which the plotted end-tidal line is 90% with 10% of
+  # the inspired gas (gasEndTidalShown(), 2026-12-01).
   res <- E$sevoflurane$results
   tt <- c(5, 15, 30, 59.5)
   plotted <- function(site) stats::approx(res$Time[res$Site == site], res$Y[res$Site == site], tt)$y
   atRun <- function(v) stats::approx(r$t / 60, v, tt)$y
-  expect_equal(atRun(r$p$lungs), plotted("Plasma"), tolerance = 1e-9)
+  d <- GAS_CO2_ALVEOLAR_DEAD_SPACE
+  expect_equal((1 - d) * atRun(r$p$lungs) + d * atRun(r$p$circuit), plotted("Plasma"), tolerance = 1e-6)
   expect_equal(atRun(r$p$vrg), plotted("Effect Site"), tolerance = 1e-9)
   # The ideal circuit: no volume, and what is inspired is the fresh gas but
   # for the little rebreathed while the fresh gas flow (6 L/min) is short of
@@ -587,4 +590,61 @@ test_that("GasMan's semi-closed circuit holds agent, and is counted", {
   expect_equal(r$capacity$circuit, getGasBody(70)$V_circuit)
   held <- Reduce(`+`, lapply(names(r$capacity), function(k) r$amountScale * r$capacity[[k]] * r$p[[k]]))
   expect_gte(min(diff(r$delivered - held)), 0)
+})
+
+# Devin's round-3 audit, D-10, and ChatGPT's, G-02; Steven L. Shafer,
+# 2026-12-01: "Yes, show liters at the machine, as at sea level."
+test_that("the agent delivered is the flow times the setting at any altitude", {
+  run <- function(agent, altitude) {
+    d <- data.frame(Drug = c(agent, "oxygen", "ventilation"), Time = 0, Dose = c(6, 2, 6),
+                    Units = c("%", "L/min", "L/min"))
+    sim <- simulateGases(d, weight = 70, height = 170, age = 40, sex = "male", maximum = 10,
+                         altitude = altitude)
+    viewerGasRun(gasDrugEntries(sim, d, getDrugDefaultsGlobal(), maximum = 10, age = 40)[[agent]], 0, 10)
+  }
+  for (agent in c("desflurane", "sevoflurane")) {
+    sea <- run(agent, 0)
+    high <- run(agent, 3000)
+    # 2 L/min of 6% for 10 minutes: 1,200 mL (desflurane read 848 at 3,000 m)
+    expect_equal(utils::tail(sea$delivered, 1), 1200, tolerance = 1e-9)
+    expect_equal(utils::tail(high$delivered, 1), 1200, tolerance = 1e-9)
+    # the agent still adds up: nothing vented that was not delivered
+    held <- function(r) r$amountScale * Reduce(`+`, lapply(names(r$capacity), function(k)
+      r$capacity[[k]] * r$p[[k]]))
+    expect_gte(min(high$delivered - held(high)), -1e-6)
+  }
+  # the same molecules at altitude weigh less: the greenhouse effect of the
+  # desflurane delivered is the pressure ratio's share of sea level's
+  sea <- run("desflurane", 0); high <- run("desflurane", 3000)
+  expect_equal(high$machineScale, barometricPressure(0) / barometricPressure(3000))
+  expect_equal(high$greenhouse$kgPerLitre, sea$greenhouse$kgPerLitre / high$machineScale)
+  expect_equal(run("sevoflurane", 3000)$machineScale, 1)
+})
+
+# Devin's review of PR 1154: a step in altitude after the run's end is in
+# force for none of it
+test_that("a descent after the end of the run leaves the litres at the machine", {
+  d <- data.frame(Drug = c("desflurane", "oxygen", "ventilation"), Time = 0, Dose = c(6, 2, 6),
+                  Units = c("%", "L/min", "L/min"))
+  events <- function(time) {
+    high <- checkPhysiologyEvent(c(altitude = 3000))
+    ev <- data.frame(Time = c(0, time))
+    for (f in PHYSIOLOGY_EVENT_FIELDS) ev[[f]] <- c(high[[f]], physiologyEventNormal()[[f]])
+    ev
+  }
+  run <- function(time) {
+    sim <- simulateGases(d, weight = 70, height = 170, age = 40, sex = "male", maximum = 10,
+                         physiologyEvents = events(time))
+    viewerGasRun(gasDrugEntries(sim, d, getDrugDefaultsGlobal(), maximum = 10, age = 40)$desflurane, 0, 10)
+  }
+  later <- run(30)
+  expect_equal(later$machineScale, barometricPressure(0) / barometricPressure(3000))
+  expect_equal(utils::tail(later$delivered, 1), 1200, tolerance = 1e-9)
+  # a descent within the run keeps the sea-level equivalent, one scale
+  # serving the whole run
+  inside <- run(5)
+  expect_equal(inside$machineScale, 1)
+  # the labels' setting is the dial throughout, whatever the amounts' scale
+  expect_equal(range(inside$setting), c(6, 6))
+  expect_equal(range(later$setting), c(6, 6))
 })

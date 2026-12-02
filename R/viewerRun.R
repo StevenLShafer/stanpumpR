@@ -757,8 +757,30 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
   fresh <- vapply(settings, function(s) unname(s$Ffgf[[g]]), numeric(1))
   mv <- vapply(settings, function(s) s$MV, numeric(1))
   va <- vapply(settings, function(s) s$VA, numeric(1))
+  # At altitude a gas metered by volume (the desflurane vaporizer, which
+  # keeps its volume per cent, and nitrous oxide from its flowmeter) enters at
+  # the pressure ratio times its setting, so flow x that partial pressure is
+  # a sea-level equivalent: 848 mL for the 1,200 mL of 2 L/min of 6%
+  # desflurane over 10 minutes at 3,000 m (Devin's round-3 audit, D-10;
+  # ChatGPT's, G-02).  Every amount of such a gas is counted in litres at the
+  # machine THERE (Steven L. Shafer, 2026-12-01: "Yes, show liters at the
+  # machine, as at sea level"), so the delivered agent is the flow times the
+  # setting at any altitude; `machineScale` tells the viewer, and the
+  # greenhouse effect takes the vapour's lower density there.  A
+  # variable-bypass vaporizer keeps its partial pressure, so its flow x
+  # setting is already that.  Not where the altitude steps within the run:
+  # one scale serves the whole run, and the sea-level equivalent is kept.
+  ratios <- vapply(knots, function(k) gasPressureRatio(bodyAt(k)), numeric(1))
+  byVolume <- g %in% c(ALTITUDE_VOLUME_PERCENT_VAPORIZERS, "nitrousOxide")
+  # Only the knots in force for some part of the run count: a step in altitude
+  # after its end changes nothing the run shows (Devin's review of PR 1154: a
+  # descent scheduled after Max time read 848 mL again).  Time 0 always does,
+  # the delivered total running from it.
+  governs <- knots == 0 | knots < maximum - 1e-9
+  machineScale <- if (byVolume && length(unique(round(ratios[governs], 12))) == 1)
+    1 / ratios[governs][1] else 1
   # mL of vapour a minute: L/min x % / 100 x 1000 mL/L.
-  rate <- 10 * flow * fresh
+  rate <- 10 * flow * fresh * machineScale
   i <- findInterval(times + 1e-9, knots)
   deliveredAtKnot <- c(0, cumsum(rate[-length(knots)] * diff(knots)))
   delivered <- deliveredAtKnot[i] + rate[i] * (times - knots[i])
@@ -771,7 +793,8 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
     category = if (length(category) == 1) category else NA_character_,
     typical = mac, mac = mac,
     units = list(conc = "%", amount = "mL", rate = "mL/min"),
-    amountScale = 10 * gasMachineLitres(body),
+    amountScale = 10 * gasMachineLitres(body) * machineScale,
+    machineScale = machineScale,
     patient = list(weight = gr$weight, age = gr$age),
     # The physiology panel; altitude, intubation, temperature and cardiac
     # output as the gas engine ran (its body)
@@ -804,9 +827,20 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
     cardiacOutput = if (is.null(steps)) (if (is.null(gr$Qco)) body$Q_cardiac else gr$Qco)
                     else if (!is.null(gr$cardiacOutput)) gr$cardiacOutput
                     else vapply(times, function(t) bodyAt(t)$Q_cardiac, 0),
-    fresh = fresh[i], freshFlow = flow[i], ventilation = mv[i], alveolarVentilation = va[i],
+    fresh = fresh[i],
+    # the setting as entered, for the labels: a gas metered by volume enters
+    # at the pressure ratio times it, whatever scale the amounts are on
+    # (CodeRabbit on PR 1154: with the altitude stepping inside the run the
+    # labels read the partial pressure again)
+    setting = (if (byVolume) fresh / ratios else fresh)[i],
+    freshFlow = flow[i], ventilation = mv[i], alveolarVentilation = va[i],
     delivered = delivered,
-    greenhouse = gasGreenhouse(g),
+    # (a litre at the machine at altitude holds fewer molecules)
+    greenhouse = local({
+      gh <- gasGreenhouse(g)
+      if (!is.null(gh) && machineScale != 1) gh$kgPerLitre <- gh$kgPerLitre / machineScale
+      gh
+    }),
     source = "stanpumpR")
 }
 
@@ -881,6 +915,11 @@ viewerPhysiologySteps <- function(events, start, body = NULL, end = Inf)
       # (R/gasProperties.R; the fifth piece of the gas engine expansion)
       step$metabolism <- unname(x[["metabolism"]])
       step$respiratoryQuotient <- unname(x[["respiratoryQuotient"]])
+      # Haemoglobin and bicarbonate (Gemini's round-3 audit, G-03); the I:E
+      # ratio is one setting for the run, not an event's
+      step$haemoglobin <- unname(x[["haemoglobin"]])
+      step$bicarbonate <- unname(x[["bicarbonate"]])
+      if (!is.null(body$ieRatio)) step$ieRatio <- body$ieRatio
     }
     step
   })
@@ -917,6 +956,11 @@ viewerPhysiology <- function(physiology = NULL, body = NULL)
     out$metabolism <- if (is.null(body$metabolism)) GAS_METABOLISM_DEFAULT else body$metabolism
     out$respiratoryQuotient <- if (is.null(body$respiratoryQuotient)) GAS_RESPIRATORY_QUOTIENT else
       body$respiratoryQuotient
+    # Haemoglobin, bicarbonate and the I:E ratio, which the line says only
+    # away from normal (Gemini's round-3 audit, G-03: it named none of them)
+    out$haemoglobin <- if (is.null(body$haemoglobin)) ARTERIAL_OXYGEN_HAEMOGLOBIN else body$haemoglobin
+    out$bicarbonate <- if (is.null(body$bicarbonate)) GAS_BICARBONATE_DEFAULT else body$bicarbonate
+    if (!is.null(body$ieRatio)) out$ieRatio <- body$ieRatio
   }
   out
 }
