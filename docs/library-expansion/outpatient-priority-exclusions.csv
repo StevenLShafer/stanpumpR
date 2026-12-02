@@ -1,0 +1,5 @@
+key,reason
+fluticasonefuroate,"The same ingredient as nlmixr2lib's fluticasone, whose row counts every fluticasone product MEPS names"
+mycophenolatemofetil,"In the library as mycophenolate (mycophenolic acid)"
+sglt,"Not a drug: nlmixr2lib's key for a class-level SGLT2 model; MEPS's SGLT matches are the drug class"
+anti,"Not a drug: nlmixr2lib's key for an antibody against tryptase; MEPS's matches are drug classes beginning anti-"
