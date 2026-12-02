@@ -121,6 +121,16 @@ MODEL_GROUPS <- list(
   # printed) and adults with community-acquired infection (Preston 1998, 18
   # years and over, no upper age or weight range printed).  Roberts 2016 (35
   # adults) is the adult model's check, not a candidate.
+  # Baloxavir (2026-12-01): Retout 2026 prints only "aged 1 year and over"
+  # (adults to the oldest of its studies, not printed: ageMax Inf); Koshimichi
+  # 2020 prints 12-85 years and 36.0-217.3 kg.  Both contain an adolescent or
+  # adult, and Koshimichi was fitted to more patients (1827 against 1795).
+  baloxavir = data.frame(
+    model = c("baloxavirKoshimichi", "baloxavirRetout"),
+    source = c("Koshimichi 2020", "Retout 2026"),
+    ageMin = c(12, 1), ageMax = c(85, Inf),
+    weightMin = c(36.0, NA), weightMax = c(217.3, NA),
+    n = c(1827, 1795), year = c(2020, 2026)),
   levofloxacin = data.frame(
     model = c("levofloxacinTao", "levofloxacinPreston"),
     source = c("Tao 2026", "Preston 1998"),
@@ -487,6 +497,16 @@ cefuroxime <- modelGroup("cefuroxime")
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @export
 levofloxacin <- modelGroup("levofloxacin")
+
+#' Baloxavir, oral (Xofluza): the model chosen for the patient
+#'
+#' Koshimichi 2020 (adolescents and adults, 12-85 years) or Retout 2026
+#' (children and adults from 1 year), chosen by \code{selectModel()}; see
+#' \code{R/modelSelection.R}.
+#' @inheritParams baloxavirKoshimichi
+#' @returns a list in the shape \code{getDrugPK()} expects
+#' @export
+baloxavir <- modelGroup("baloxavir")
 
 #' Basiliximab: the model chosen for the patient
 #'
