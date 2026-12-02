@@ -7793,6 +7793,9 @@ function gasRunProblem(r, n) {
         if (r.lungsCapacity.some(x => !(x > 0) || x > r.capacity.lungs * (1 + 1e-9)))
             return 'lungsCapacity must be above 0 and at most capacity.lungs.';
     }
+    // The agent the circle's reservoir of exhaled gas holds at each time
+    // (2026-12-02): optional, in the compartments' own capacity x pressure.
+    if (r.reservoirHeld != null) { const q = arr(r.reservoirHeld, 'reservoirHeld', 0); if (q) return q; }
     if (r.mac != null && !(Number.isFinite(r.mac) && r.mac > 0)) return 'mac must be a number above 0.';
     if (r.typical != null && !(Number.isFinite(r.typical) && r.typical >= 0)) return 'typical must be a number of 0 or more.';
     if (r.amountScale != null && !(Number.isFinite(r.amountScale) && r.amountScale > 0)) return 'amountScale must be a number above 0.';
@@ -7882,6 +7885,8 @@ Object.assign(Player, {
         for (let i = 0; i < n; i++) {
             let held = 0;
             for (const k of GAS_KEYS) held += gasCapacityAt(r, k, i) * r.p[k][i];
+            // the circle's reservoir of exhaled gas (R/viewerRun.R)
+            if (r.reservoirHeld) held += r.reservoirHeld[i];
             if (i && r.lungsCapacity) joined += (r.lungsCapacity[i] - r.lungsCapacity[i - 1]) * r.p.lungs[i];
             this.vented[i] = Math.max(i ? this.vented[i - 1] : 0, r.delivered[i] - this.scale * (held - joined));
         }
@@ -7910,6 +7915,12 @@ Object.assign(Player, {
             held += A[k];
             // The agent entering the compartment, mL/min, over this interval.
             into[k] = sc * cap * slope(r.p[k]);
+        }
+        // The agent in the circle's reservoir of exhaled gas: what the
+        // circuit holds, where the ideal circuit's bar shows what is inspired.
+        if (r.reservoirHeld) {
+            A.circuit = sc * Math.max(0, lerp(r.reservoirHeld));
+            held += A.circuit;
         }
         const blood = into.vrg + into.mg + into.fg;
         // The blood: arterial at end-tidal (or the run's own, with a shunt),
@@ -8016,7 +8027,7 @@ Object.assign(Player, {
           <div class="phead">Amounts, ${escapeHtml(this.units.amount)} of vapour <kbd>a</kbd></div>
           <table class="amounts">
             ${row('Delivered (fresh gas)', st.delivered)}
-            ${r.capacity.circuit > 0 ? row('In the circuit', st.A.circuit) : ''}
+            ${r.capacity.circuit > 0 || r.reservoirHeld ? row('In the circuit', st.A.circuit) : ''}
             ${row('In the lungs', st.A.lungs)}
             ${row('Uptake (tissues)', st.uptake)}
             ${row('VRG', st.A.vrg, true)}

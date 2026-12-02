@@ -371,9 +371,11 @@ test_that("the rebreathed part of the inspired gas is converted on the lungs' ba
                  (high$entry - high$fresh) / gasLungPressureRatio(high$body))
   # oxygen and nothing else, washed in for three hours: nearly all oxygen,
   # at altitude as at sea level
-  expect_gt(high$FiO2, 98)
+  # (the nitrogen leaves more slowly at altitude, and through the circle's
+  # reservoir, gasCircleRows(): 97.2 at 3,000 m where sea level reads 99.2)
+  expect_gt(high$FiO2, 96)
   expect_lt(high$FiO2, 100)
-  expect_equal(high$FiO2, shown(0)$FiO2, tolerance = 0.01)
+  expect_equal(high$FiO2, shown(0)$FiO2, tolerance = 0.03)
   # on the alveolar gas's scale only the fresh part is humidified
   expect_equal(high$alveolar, high$fresh * gasHumidityRatio(high$body) + high$entry - high$fresh)
   # at sea level and 37 C the bases are one

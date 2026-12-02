@@ -99,6 +99,8 @@ carbon4Flush <- function(agent = "isoflurane", pct = 2.5, flushEnd = 185) {
 
 
 test_that("H9.1: a brain under the threshold and falling is followed back above it", {
+  # the ideal circuit's own algebra: no reservoir (gasCircleRows())
+  local_mocked_bindings(GAS_CIRCLE_VOLUME = 0)
   # The flush lasts six minutes since 2026-11-28: with the 10% shunt under
   # anesthesia (R/endobronchial.R) the brain washes out a little more slowly,
   # and at five minutes it was still at 0.606%, above the threshold
@@ -195,6 +197,8 @@ test_that("H9.1: the bound that finishes a row lies above the full engine's coup
 
 
 test_that("H9.2: the time until threshold is not interpolated across a change of setting", {
+  # the ideal circuit's own algebra: no reservoir (gasCircleRows())
+  local_mocked_bindings(GAS_CIRCLE_VOLUME = 0)
   # Desflurane 6% for three hours, a flush at 25 L/min from 180 to 195, then
   # 0.4 L/min: the time is 0 to the last point of the flush and 282 minutes
   # from the change, and on 59094cf the line ran between them, 56 minutes at
@@ -304,6 +308,8 @@ test_that("H9.3: the coupled washout's step has a floor", {
 
 
 test_that("H9.3: a cardiac output of 5,000,000 L/min is timed in bounded time, and right", {
+  # the ideal circuit's own algebra: no reservoir (gasCircleRows())
+  local_mocked_bindings(GAS_CIRCLE_VOLUME = 0)
   # Through the R API: the app's cardiac output follows the weight.  On
   # 59094cf the exponential step was 1e-6 minute here and the search did not
   # end (5,000 L/min ran for more than a minute).

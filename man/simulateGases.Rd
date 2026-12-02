@@ -28,7 +28,8 @@ simulateGases(
   ieRatio = NULL,
   metabolism = NULL,
   respiratoryQuotient = NULL,
-  bicarbonate = NULL
+  bicarbonate = NULL,
+  circleVolume = NULL
 )
 }
 \arguments{
@@ -109,6 +110,11 @@ to 1.0; NULL for 0.8}
 
 \item{bicarbonate}{plasma bicarbonate, 20 to 32 mEq/L (24 by default), from
 which the pH that \code{gasCarbonDioxide()} reports is computed}
+
+\item{circleVolume}{the volume of the circle's reservoir of exhaled gas, L
+(\code{gasCircleRows()}): NULL is \code{GAS_CIRCLE_VOLUME} with the
+ideal circuit and none in GasMan's mode (\code{volumeConversion = FALSE})
+or with its circuit; 0 is the ideal circuit with no volume}
 }
 \value{
 \code{NULL} if the dose table contains no gases, otherwise the list
