@@ -134,7 +134,7 @@ plasmaOnly <- c(
     # as a concentration only (R/drugs_noresketamine.R)
     "noresketamine",
     # narrow-therapeutic-window drugs (2026-11-12): plasma only
-    "theophylline", "lithiumCarbonate", "tranexamicAcid", "caffeineNeonatal", "tacrolimus", "sotalol", "voriconazole", "posaconazole", "fluconazole", "micafungin", "caspofungin", "caspofunginWurthwein", "caspofunginXu", "cefuroxime", "cefuroximeAlqahtani", "cefuroximeMouton", "cefuroximeSchouwenburg", "levofloxacin", "levofloxacinPreston", "levofloxacinTao", "moxifloxacin", "amoxicillin", "doxycycline", "azithromycin", "ciprofloxacin", "polymyxinB", "fosfomycin", "clonidine", "isavuconazole", "micafunginJullien", "micafunginWasmann", "teicoplanin", "teicoplaninKim", "teicoplaninZhang", "clozapine", "norclozapine", "tobramycin", "amikacin", "linezolid", "ganciclovir", "sirolimus", "everolimus", "cyclosporine", "scopolamine", "flecainide", "mexiletine", "amitriptyline", "dofetilide", "quinidine", "nortriptyline", "meropenem", "piperacillin", "baclofen", "trimethoprim", "sulfamethoxazole",
+    "theophylline", "lithiumCarbonate", "tranexamicAcid", "caffeineNeonatal", "tacrolimus", "sotalol", "voriconazole", "posaconazole", "fluconazole", "micafungin", "caspofungin", "caspofunginWurthwein", "caspofunginXu", "cefuroxime", "cefuroximeAlqahtani", "cefuroximeMouton", "cefuroximeSchouwenburg", "levofloxacin", "levofloxacinPreston", "levofloxacinTao", "moxifloxacin", "amoxicillin", "doxycycline", "azithromycin", "ciprofloxacin", "polymyxinB", "fosfomycin", "clonidine", "isavuconazole", "micafunginJullien", "micafunginWasmann", "teicoplanin", "teicoplaninKim", "teicoplaninZhang", "clozapine", "norclozapine", "tobramycin", "amikacin", "linezolid", "ganciclovir", "sirolimus", "everolimus", "cyclosporine", "scopolamine", "flecainide", "mexiletine", "amitriptyline", "dofetilide", "quinidine", "nortriptyline", "meropenem", "piperacillin", "baclofen", "trimethoprim", "sulfamethoxazole", "amphotericinBLiposomal",
     # pulmonary hypertension (2026-11-15): plasma only
     "treprostinil", "sildenafil", "tadalafil", "riociguat", "selexipag", "ACT333679",
     # suzetrigine and its metabolite (2026-11-16): plasma only
@@ -156,6 +156,8 @@ plasmaOnly <- c(
     "dolutegravir",
     # maribavir (Sun 2025, 2026-12-01): plasma only
     "maribavir",
+    # letermovir (Prohn 2021, 2026-12-01): plasma only
+    "letermovir",
     "efavirenz",
     # tecovirimat (Leeds 2013), maraviroc (Chan 2008), quinine and its
     # candidates (Kloprogge 2014, Le Jouan 2005), 2026-11-28: plasma only
