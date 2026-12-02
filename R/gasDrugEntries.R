@@ -138,6 +138,13 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
     alv <- sim$results[sim$results$Drug == g & sim$results$Site == "Alveolar", ]
     brn <- sim$results[sim$results$Drug == g & sim$results$Site == "Brain", ]
     if (nrow(alv) == 0) next
+    # The end-tidal line is what a monitor samples at the end of expiration:
+    # the alveolar gas diluted by the alveolar dead space's inspired gas
+    # (gasEndTidalShown(); Devin's round-3 audit, D-08, decided by Steven L.
+    # Shafer 2026-12-01 for all three end-tidal values).  Display only.
+    shownEndTidal <- gasEndTidalShown(sim, g)
+    if (!is.null(shownEndTidal)) alv <- data.frame(Drug = g, Time = sim$timeLine, Site = "Alveolar",
+                                                   Y = shownEndTidal, stringsAsFactors = FALSE)
 
     # Oxygen has no tissue compartment.  Its second line is the ARTERIAL
     # oxygen tension (R/arterialOxygen.R; Shafer, 2026-11-19): the end-tidal
@@ -149,10 +156,17 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
         # Alpha-stat: the tension as a blood gas machine reads it at 37 C;
         # pH-stat: at the patient's temperature.  The same at 37 C.
         arterialO2$shown <- if (isTRUE(phStat)) arterialO2$PaO2 else arterialO2$PaO2at37
-        brn <- data.frame(Drug = g, Time = arterialO2$Time, Site = "Brain",
-                          Y = 100 * arterialO2$shown / GAS_ALVEOLAR_TORR,
-                          stringsAsFactors = FALSE)
       }
+      # The oxygen panel is in per cent of the dry gas, as a monitor reads
+      # FiO2 and EtO2, the same at any altitude (gasDryFraction(); the round-3
+      # audits, Devin D-02, ChatGPT G-01, Gemini A-01: the engine's partial
+      # pressure in per cent of a sea-level atmosphere read 14.8 for air at
+      # 3,000 m; decided by Shafer 2026-12-01).  The arterial tension, which
+      # shared the panel as a per cent, has a panel of its own in mmHg
+      # (gasArterialOxygenEntry()).
+      # (the alveolar and the inspired part each as its own fraction)
+      alv$Y <- gasEndTidalShown(sim, g, fraction = TRUE)
+      brn <- alv
     }
     if (nrow(brn) == 0) brn <- alv
 
@@ -192,9 +206,12 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
     # keeps instead
     if (g == "oxygen" && !is.null(sim$state[[g]]) && !is.null(sim$timeLine)) {
       inspired <- data.frame(Drug = g, Time = sim$timeLine, Site = OXYGEN_SITES[["inspired"]],
-                             Y = sim$state[[g]][, 1], stringsAsFactors = FALSE)
+                             Y = gasInspiredShown(sim, g, basis = "dry"),
+                             stringsAsFactors = FALSE)
       out[[g]]$results <- rbind(out[[g]]$results,
                                 inspired[inspired$Time <= maximum, names(out[[g]]$results)])
+      # for the hover
+      out[[g]]$oxygenLines <- data.frame(Time = sim$timeLine, FiO2 = inspired$Y, EtO2 = alv$Y)
     }
     # The arterial saturation, as the pulse oximeter shows it, a fourth line
     # (Shafer, 2026-11-30: "On the oxygen graph please add SpO2 as well")
@@ -205,6 +222,9 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
       out[[g]]$results <- rbind(out[[g]]$results,
                                 saturation[saturation$Time <= maximum, names(out[[g]]$results)])
     }
+    # The arterial oxygen tension, a panel of its own in mmHg
+    if (g == "oxygen" && !is.null(arterialO2))
+      out[[GAS_BLOOD_GAS_SERIES[["arterialOxygen"]]]] <- gasArterialOxygenEntry(sim, arterialO2, xout)
     # After a physiology event that changes the temperature, the threshold
     # line steps with it, as the time until threshold does (thresholdSteps();
     # Shafer, 2026-11-25, Gemini's gas-engine audit, C-01)
@@ -257,6 +277,22 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
     mac <- sim$results[sim$results$Drug == "MAC", ]
     if (nrow(mac) > 0)
     {
+      # The end-tidal MAC of the end-tidal tensions as shown
+      # (gasEndTidalShown()): MAC is linear in the tensions, so it is the
+      # alveolar sum with the dead space's share of the inspired sum
+      if (!isTRUE(sim$body$volumesAsStated) && !is.null(sim$timeLine) &&
+          nrow(mac) == length(sim$timeLine)) {
+        bodies <- if (is.null(sim$bodySteps)) list(sim$body) else sim$bodySteps$body
+        bodyRow <- if (is.null(sim$bodyRow)) rep(1L, length(sim$timeLine)) else sim$bodyRow
+        # the inspired gas on the alveolar gas's scale (gasInspiredOn())
+        inspiredState <- sim$state
+        for (g in names(inspiredState))
+          inspiredState[[g]][, 1] <- gasInspiredOn(sim, g, "alveolar")
+        d <- rep(GAS_CO2_ALVEOLAR_DEAD_SPACE, nrow(mac))
+        if (!is.null(sim$ventilation)) d[!(sim$ventilation > 0)] <- 0
+        mac$Y <- (1 - d) * gasMacSum(sim$state, 2L, bodyRow, bodies, sim$age) +
+          d * gasMacSum(inspiredState, 1L, bodyRow, bodies, sim$age)
+      }
       out[["MAC"]] <- gasEntry(
         drug         = "MAC",
         alveolar     = mac,
@@ -293,15 +329,22 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
 #' panels' titles are \code{GAS_BLOOD_GAS_TITLES}.
 #' @keywords internal
 GAS_BLOOD_GAS_SERIES <- c(ventilation = "minuteVentilation", carbonDioxide = "carbonDioxide",
-                          pH = "pH", saturation = "SaO2")
+                          pH = "pH", saturation = "SaO2", arterialOxygen = "PaO2")
 #' @rdname GAS_BLOOD_GAS_SERIES
 #' @keywords internal
 GAS_BLOOD_GAS_TITLES <- c(minuteVentilation = "Ventilation", carbonDioxide = "Carbon dioxide",
-                          pH = "Arterial pH", SaO2 = "O2 saturation")
+                          pH = "Arterial pH", SaO2 = "O2 saturation", PaO2 = "Arterial oxygen")
 #' @rdname GAS_BLOOD_GAS_SERIES
 #' @keywords internal
 GAS_BLOOD_GAS_COLORS <- c(minuteVentilation = "#3F51B5", carbonDioxide = "#8C564B",
-                          pH = "#17818C", SaO2 = "#C62828")
+                          pH = "#17818C", SaO2 = "#C62828", PaO2 = "#AD1457")
+#' The arterial oxygen panel's band: 75 to 100 mmHg (Steven L. Shafer,
+#' 2026-12-01: "Set the band at 75-100. That sets the saturation at 95% or
+#' higher, which is great."; 75 mmHg is 94.8% on the curve at pH 7.40, a
+#' carbon dioxide of 40 mmHg and 37 C, and 76 mmHg is 95.0%)
+#' @rdname GAS_BLOOD_GAS_SERIES
+#' @keywords internal
+GAS_PAO2_BAND <- c(lower = 75, typical = 95, upper = 100)
 #' The unit of the pH panel, which has none: what the title's bracket says
 #' @rdname GAS_BLOOD_GAS_SERIES
 #' @keywords internal
@@ -355,8 +398,138 @@ VENTILATION_SITES <- c(set = "Ventilation set", delivered = "Ventilation deliver
 #' SpO2 as well (saturation)"); it is the engine's SaO2, no oximeter being
 #' modelled, and shares the panel's 0 to 100 axis.
 #' @keywords internal
-OXYGEN_SITES <- c(inspired = "FiO2", endTidal = "EtO2", arterial = "PaO2",
-                  saturation = "SpO2")
+OXYGEN_SITES <- c(inspired = "FiO2", endTidal = "EtO2", saturation = "SpO2")
+
+#' The body in force at each row of a gas run
+#' @param sim simulateGases()'s value
+#' @returns a list of bodies, one per row of the time line
+#' @keywords internal
+gasRowBodies <- function(sim)
+{
+  bodies <- if (is.null(sim$bodySteps)) list(sim$body) else sim$bodySteps$body
+  row <- if (is.null(sim$bodyRow)) rep(1L, length(sim$timeLine)) else sim$bodyRow
+  bodies[row]
+}
+
+#' Per cent of the dry gas per unit of the engine's tension
+#'
+#' The engine's tensions are partial pressures in per cent of a sea-level
+#' atmosphere's dry share (1% is 7.13 mmHg).  A monitor reads a FRACTION of
+#' the dry gas at the pressure it is at, which is the tension over the lungs'
+#' dry gas pressure (\code{gasLungPressureRatio()}): the same number at sea
+#' level and 37 C, and air's 20.9% at any altitude.
+#'
+#' The inspired gas, the circuit's entry of a state, is counted dry at the
+#' ambient pressure (\code{gasPressureRatio()}), the humidity being applied
+#' as it reaches the alveoli; the alveolar gas is counted in the lungs.
+#' @param sim simulateGases()'s value
+#' @param inspired TRUE for the circuit's entry, FALSE for the alveolar
+#' @returns a factor per row of the time line
+#' @keywords internal
+gasDryFraction <- function(sim, inspired = FALSE)
+{
+  1 / vapply(gasRowBodies(sim), if (inspired) gasPressureRatio else gasLungPressureRatio,
+             numeric(1))
+}
+
+#' The inspired gas of one gas on one basis
+#'
+#' The ideal circuit's entry is a blend of two gases counted differently: the
+#' fresh gas, dry at the ambient pressure, and the rebreathed alveolar gas, as
+#' it left the lungs (the engine humidifies only the fresh part as it reaches
+#' the alveoli, \code{gasSystemSoluble()}).  The two differ by the humidity
+#' ratio, 1 at sea level and 37 C, so each part is converted on its own basis
+#' (Devin's review of PR 1154: at 3,000 m a rebreathed 40 per cent read 39).
+#' The engine records the fresh part per row as \code{sim$freshEntry}; without
+#' it (the first row, an open circuit, an earlier caller) the entry is all
+#' fresh gas.
+#' @param sim simulateGases()'s value
+#' @param gas the gas
+#' @param basis "engine" for the entry as stored, "dry" for per cent of the dry
+#'   gas, "alveolar" for the tension it has once humidified in the lungs
+#' @returns a value per row
+#' @keywords internal
+gasInspiredOn <- function(sim, gas, basis = c("engine", "dry", "alveolar"))
+{
+  basis <- match.arg(basis)
+  entry <- sim$state[[gas]][, 1]
+  if (basis == "engine") return(entry)
+  fresh <- sim$freshEntry[[gas]]
+  if (is.null(fresh) || length(fresh) != length(entry)) fresh <- entry
+  fresh[is.na(fresh)] <- entry[is.na(fresh)]
+  fresh <- pmin(pmax(fresh, 0), entry)
+  rebreathed <- entry - fresh
+  ambient <- gasDryFraction(sim, inspired = TRUE)
+  lungs <- gasDryFraction(sim)
+  if (basis == "dry") fresh * ambient + rebreathed * lungs
+  else fresh * ambient / lungs + rebreathed
+}
+
+#' The inspired tension of one gas as shown
+#'
+#' The circuit's entry of the gas's state.  The run's first point is the air
+#' the circuit starts on, not the setting, which the fresh gas brings from the
+#' first step: it is shown as the second (ChatGPT's round-3 audit, G-01: 8.14
+#' then 42.68 for oxygen at 7,000 m).
+#' @param sim simulateGases()'s value
+#' @param gas the gas
+#' @param basis as \code{gasInspiredOn()}
+#' @returns a value per row
+#' @keywords internal
+gasInspiredShown <- function(sim, gas, basis = c("engine", "dry", "alveolar"))
+{
+  y <- gasInspiredOn(sim, gas, match.arg(basis))
+  if (length(y) > 1 && isTRUE(sim$timeLine[1] == 0) && isTRUE(sim$ventilation[1] > 0)) y[1] <- y[2]
+  y
+}
+
+#' The end-tidal tension of one gas as a monitor samples it
+#'
+#' The gas at the end of expiration is the alveolar gas with the share of the
+#' alveolar dead space, \code{GAS_CO2_ALVEOLAR_DEAD_SPACE} (10%), which
+#' returns the inspired gas unchanged: the dilution the carbon dioxide's
+#' end-tidal value already had, now oxygen's and every agent's too (Devin's
+#' round-3 audit, D-08; Steven L. Shafer, 2026-12-01).  Display only: the
+#' engine, MAC's time until threshold and the Visualizer keep the alveolar
+#' tension.  The alveolar tension itself while nothing is breathed, and for a
+#' run in GasMan's mode.
+#' @param sim simulateGases()'s value
+#' @param gas the gas
+#' @param fraction as per cent of the dry gas (\code{gasDryFraction()})
+#' @returns the tension per row, the engine's unit; NULL without the states
+#' @keywords internal
+gasEndTidalShown <- function(sim, gas, fraction = FALSE)
+{
+  state <- sim$state[[gas]]
+  if (is.null(state) || is.null(sim$timeLine) || ncol(state) < 2) return(NULL)
+  alveolar <- state[, 2]
+  # the circuit's entry as the engine has it (the first point of the FiO2
+  # line is shown as the second, gasInspiredShown(), but nothing has been
+  # breathed at time 0, so an agent's end-tidal line starts at 0)
+  inspired <- gasInspiredOn(sim, gas, if (fraction) "dry" else "alveolar")
+  if (fraction) alveolar <- alveolar * gasDryFraction(sim)
+  if (isTRUE(sim$body$volumesAsStated)) return(alveolar)
+  d <- rep(GAS_CO2_ALVEOLAR_DEAD_SPACE, nrow(state))
+  if (!is.null(sim$ventilation)) d[!(sim$ventilation > 0)] <- 0
+  (1 - d) * alveolar + d * inspired
+}
+
+#' The arterial oxygen tension's entry: a panel of its own, in mmHg
+#' @param sim simulateGases()'s value
+#' @param arterialO2 gasArterialOxygen()'s value with `shown`
+#' @param xout the equispaced output times
+#' @keywords internal
+gasArterialOxygenEntry <- function(sim, arterialO2, xout)
+{
+  name <- GAS_BLOOD_GAS_SERIES[["arterialOxygen"]]
+  y <- data.frame(Time = arterialO2$Time, Y = arterialO2$shown)
+  e <- gasEntry(drug = name, alveolar = y, brain = y, xout = xout, drugDefaults = NULL,
+                unitLabel = "mmHg", typical = GAS_PAO2_BAND,
+                color = GAS_BLOOD_GAS_COLORS[[name]])
+  e$bloodGas <- TRUE
+  e$arterialOxygen <- arterialO2
+  e
+}
 
 #' Whether a run's temperature is 37 C throughout
 #' @param sim simulateGases()'s value
@@ -495,6 +668,11 @@ bloodGasHover <- function(series, drugs, x, phStat = FALSE)
     return(paste0("ventilation set ", signif(seriesStepAt(v$Time, v$set, x), 3),
                   " L/min, delivered ", signif(seriesStepAt(v$Time, v$delivered, x), 3), " L/min"))
   }
+  if (series == s[["arterialOxygen"]]) {
+    ao <- drugs[[s[["arterialOxygen"]]]]$arterialOxygen
+    return(paste0("arterial oxygen ", round(seriesStepAt(ao$Time, ao$shown, x)), " mmHg", how,
+                  ", saturation ", round(seriesStepAt(ao$Time, ao$SaO2, x)), "%"))
+  }
   if (series == s[["saturation"]]) {
     ao <- drugs[[s[["saturation"]]]]$results
     ao <- ao[ao$Site == "Plasma", ]
@@ -503,8 +681,12 @@ bloodGasHover <- function(series, drugs, x, phStat = FALSE)
   if (is.null(bg)) return("")
   if (series == s[["pH"]])
     return(paste0("arterial pH ", formatC(at(bg$pH), digits = 2, format = "f"), how))
-  paste0("end-tidal carbon dioxide ", round(at(bg$PETCO2)), " mmHg, arterial ",
-         round(at(bg$PaCO2)), " mmHg", how)
+  # nothing is exhaled while nothing is breathed (ChatGPT's round-3 audit,
+  # G-03: "end-tidal 0 mmHg" during apnoea)
+  endTidal <- at(bg$PETCO2)
+  paste0(if (isTRUE(endTidal > 0)) paste0("end-tidal carbon dioxide ", round(endTidal), " mmHg, ")
+         else "no end-tidal carbon dioxide (nothing is exhaled), ",
+         "arterial ", round(at(bg$PaCO2)), " mmHg", how)
 }
 
 #' Is this series one of the blood gases?

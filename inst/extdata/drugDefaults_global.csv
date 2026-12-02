@@ -392,6 +392,8 @@ doravirine,mcg,,,mg PO qd,"mg PO,mg PO qd,mg PO bid",#006064,0,0,0,0,0,IV,Other
 nevirapine,mcg,,,mg PO bid,"mg PO,mg PO qd,mg PO bid,mg/kg PO,mg/kg PO qd,mg/kg PO bid,mg/m2 PO,mg/m2 PO qd,mg/m2 PO bid",#5D4037,0,0,0,0,0,IV,Other
 zidovudine,mcg,mg/kg,mg/kg/hr,mg/kg/hr,"mg,mg/kg,mg/hr,mg/kg/hr,mg PO,mg PO bid,mg PO tid,mg/kg PO,mg/kg PO bid,mg/kg PO tid,mg/kg PO qid,mg/kg PO q4h,mg/m2 PO,mg/m2 PO bid,mg/m2 PO tid",#880E4F,0,0,0,0,0,IV,Other
 darunavir,mcg,,,mg PO qd,"mg PO,mg PO qd,mg PO bid,mg/kg PO,mg/kg PO qd,mg/kg PO bid",#283593,0,0,0,0,0,IV,Other
+remdesivir,ng,mg,mg/hr,mg/hr,"mg,mg qd,mg/kg,mg/kg qd,mg/hr,mg/kg/hr",#00838F,0,0,0,0,0,IV,Other
+remdesivirGS441524,ng,,,,,#4DD0E1,0,0,0,0,0,IV,
 cabotegravir,mcg,,,mg IM,"mg PO,mg PO qd,mg IM",#4527A0,0,0,0,0,0,IV,Other
 maraviroc,ng,,,mg PO bid,"mg PO,mg PO bid",#00897B,0,0,0,0,0,IV,Other
 tecovirimat,ng,,,mg PO bid,"mg PO,mg PO bid,mg PO tid",#5D4037,0,0,0,0,0,IV,Other

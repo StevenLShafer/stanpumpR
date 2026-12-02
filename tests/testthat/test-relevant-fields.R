@@ -49,6 +49,17 @@ test_that("a covariate field is shown exactly for the drugs whose model reads it
   }
 })
 
+test_that("a parent shows the fields its metabolite's model reads", {
+  # remdesivir does not read the serum creatinine; the GS-441524 it forms does
+  # (Devin's review of PR 1122)
+  dd <- getDrugDefaultsGlobal()
+  expect_false("remdesivir" %in% patientFieldReaders("creatinine", dd))
+  expect_true("remdesivirGS441524" %in% patientFieldReaders("creatinine", dd))
+  expect_true(relevantFields("remdesivir", dd)[["creatinine"]])
+  expect_true(relevantFields("esketamine", dd)[["race"]])
+  expect_false(relevantFields("propofol", dd)[["creatinine"]])
+})
+
 test_that("every hideable control is wrapped where the server can find it", {
   # app_ui() uses numericInput(updateOn = ), which needs shiny 1.10
   skip_if_not_installed("shiny", "1.10.0")
