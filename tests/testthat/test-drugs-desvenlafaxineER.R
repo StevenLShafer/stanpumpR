@@ -58,10 +58,11 @@ test_that("pregnancy: CrCl x 1.5 with a blank creatinine only", {
 })
 
 test_that("50 mg once daily: the steady-state trough sits below the AGNP band's floor", {
-  # 24 h after a dose, the time the band (85-380 ng/mL) is defined at.  The
-  # healthy volunteers' half-life is shorter than the patients' the band came
-  # from, so 50 mg falls below 85 and 100 mg within it; the help page says so
-  # (Devin on #1158: the test's name had promised the band, its bound 30).
+  # 24 h after a dose, the time the band (85-380 ng/mL) is defined at; the band
+  # is O-desmethylvenlafaxine in venlafaxine-treated patients (Lense 2024, via
+  # Hart 2026). On the healthy volunteers' values 50 mg falls below 85 and
+  # 100 mg within it; the help page says so (Devin on #1158: the test's name
+  # had promised the band, its bound 30).
   trough <- function(dose) {
     r <- simulateDrugsWithCovariates(
       data.frame(Drug = "desvenlafaxineER", Time = 0, Dose = dose, Units = "mg PO qd"),

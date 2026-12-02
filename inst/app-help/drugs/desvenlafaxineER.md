@@ -20,7 +20,7 @@ Creatinine clearance is Cockcroft-Gault from the entered serum creatinine, or an
 
 ### Band
 
-The shaded band is the AGNP consensus range for desvenlafaxine, 85 to 380 ng/mL in serum 24 hours after a dose (Hart 2026, Table 5), the same range drawn on the metabolite. With the healthy volunteers' values, `50 mg PO qd` in a 70 kg man settles at a trough of about 67 ng/mL, below the band's floor, and 100 mg at about 134 ng/mL, within it. The band comes from patients, whose longer half-life (above) gives higher troughs at the same dose.
+The shaded band is the AGNP consensus range for desvenlafaxine, 85 to 380 ng/mL in serum 24 hours after a dose (Hart 2026, Table 5, doi [10.1055/a-2860-7861](https://doi.org/10.1055/a-2860-7861)), the same range drawn on the metabolite. It comes from O-desmethylvenlafaxine measured in patients taking venlafaxine (Lense 2024, doi [10.1007/s00213-023-06484-7](https://doi.org/10.1007/s00213-023-06484-7)), not from patients taking the tablet. With the healthy volunteers' values, `50 mg PO qd` in a 70 kg man settles at a trough of about 67 ng/mL, below the band's floor, and 100 mg at about 134 ng/mL, within it.
 
 ### Product and doses
 
