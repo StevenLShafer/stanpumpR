@@ -412,14 +412,22 @@ expandCombinationProducts <- function(DT)
       # the standalone start already ends the product's schedule
       # (R/scheduled.R).  A standalone row in other units (a one-off oral
       # dose, a bolus beside an infusion) does not end the product's stream,
-      # so its stop is kept (CodeRabbit on #1068).
+      # so its stop is kept (CodeRabbit on #1068).  A standalone SCHEDULED
+      # start in the same lane (scheduleLane(), R/scheduled.R) restarts the
+      # stream too, in other units: Augmentin "0 mg PO bid" beside amoxicillin
+      # "500 mg PO tid" at one time share the oral regimen's lane, where the
+      # product's stop, the last row at that time, dropped the tid schedule
+      # whole (CodeRabbit on #1158).
       starts <- keep[!is.na(keep$Drug) & keep$Drug == component &
                        suppressWarnings(as.numeric(keep$Dose)) > 0, , drop = FALSE]
       sameStream <- function(t, u) {
         a <- suppressWarnings(as.numeric(t))
         b <- suppressWarnings(as.numeric(starts$Time))
         at <- if (is.na(a)) as.character(starts$Time) == as.character(t) else b %in% a
-        any(at & as.character(starts$Units) == as.character(u))
+        sameUnits <- as.character(starts$Units) == as.character(u)
+        sameLane <- isScheduledUnit(u) & isScheduledUnit(starts$Units) &
+          scheduleLane(starts$Units) == scheduleLane(u)
+        any(at & (sameUnits | sameLane))
       }
       stopped <- (suppressWarnings(as.numeric(part$Dose)) %in% 0) &
         as.logical(mapply(sameStream, part$Time, part$Units, USE.NAMES = FALSE))

@@ -161,3 +161,21 @@ test_that("a one-component product's dialog draws its component, and the index n
   html <- as.character(helpDrugIndexHTML())
   expect_match(html, "given as Zosyn")
 })
+
+test_that("a standalone scheduled start in the product's lane replaces the product's stop", {
+  # CodeRabbit on #1158: Augmentin "0 mg PO bid" and amoxicillin "500 mg PO tid"
+  # at one time share the oral regimen's lane; the stop, sorted last, dropped
+  # the tid schedule whole.
+  DT <- data.frame(Drug = c("Augmentin", "Augmentin", "amoxicillin"),
+                   Time = c(0, 1440, 1440), Dose = c(875, 0, 500),
+                   Units = c("mg PO bid", "mg PO bid", "mg PO tid"))
+  x <- expandCombinationProducts(DT)
+  expect_false(any(x$Dose == 0))
+  r <- simulateDrugsWithCovariates(x, data.frame(Time = numeric(0), Event = character(0)),
+                                   70, 170, 35, "male", maximum = 3 * 1440, plotRecovery = FALSE)
+  s <- r$amoxicillin$scheduled
+  expect_equal(s$Time[s$Time > 1440 & s$Time < 2 * 1440], 1440 + c(480, 960))
+  # a one-off dose at the same time does not end the product's schedule: the stop stays
+  DT$Units[3] <- "mg PO"
+  expect_true(any(expandCombinationProducts(DT)$Dose == 0))
+})
