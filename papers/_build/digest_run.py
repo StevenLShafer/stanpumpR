@@ -201,6 +201,19 @@ def say(msg):
         f.write(msg + "\n")
 
 
+def discard_fragment(stem):
+    """Put a card the run cut off mid-write back as it was: the card it replaced, if the worktree's HEAD
+    has one (a rewrite of an earlier unattended card), else nothing."""
+    rel = "papers/digests/%s.md" % stem
+    if cards.git("cat-file", "-e", "HEAD:" + rel).returncode == 0:
+        cards.git("checkout", "HEAD", "--", rel)
+    else:
+        try:
+            os.remove(os.path.join(CARDS, stem + ".md"))
+        except OSError:
+            pass
+
+
 def run_digest_prep():
     """Rebuild STATUS.md and the manifest. Never fatal: its output is not read, and a run that
     cannot start it must still finish its own work and report."""
@@ -505,7 +518,7 @@ try:
         step = MODEL_INDEX.get(e.get("model") or MODEL_CHAIN[0])
         if not s or step is None:
             continue                 # a model no longer in the chain says nothing about where to start now
-        if e.get("flagged"):
+        if e.get("flagged") or e.get("cut_off"):
             start_step[s] = max(start_step.get(s, 0), step + 1)
         elif not e.get("card_written") and not e.get("untried"):
             # a batch that never reached the model (it was unavailable, or the CLI was logged out) is not a try
@@ -750,6 +763,18 @@ try:
             out, code = run_claude(cmd, prompt, scratch, BATCH_TIMEOUT, tick=note_cards)
             mins = (time.time() - t0) / 60
             note_cards()
+            # A card cut off mid-write is not a card (2026-12-02).  On the night of 2026-12-01 four of
+            # Opus 5.5's writes stopped partway -- 5 to 11 lines of frontmatter, never closed -- while the
+            # CLI exited 0, so each was logged "card written" and would have been committed as a card;
+            # two of the models said in their own output that the write had been stopped.  The fragment
+            # is put back as it was (removed, or the card it replaced restored) and the paper goes to the
+            # next model at once, as a refusal does.  The test is digest_prep.py's own, shared through
+            # cards.py, so a fragment the runner keeps is one STATUS.md would also call a card.
+            cut = [s for s in entries if cards.card_truncated(os.path.join(CARDS, s + ".md"))]
+            for s in cut:
+                discard_fragment(s)
+                entries[s].update(card_written=False, cut_off=True)
+                say("- %s: the card was cut off mid-write on %s; the fragment is discarded" % (s, model))
             # A refusal is the CLI failing with the provider's safeguard error: a non-zero exit, and never a timeout,
             # whose captured output may hold anything the model wrote (CodeRabbit, PR #1169).
             flagged = code not in (0, "timeout") and bool(re.search(r"safeguards flagged", out, re.I))
@@ -791,12 +816,13 @@ try:
                            "(`claude`, then `/login`). Then run digests.bat again.")
                 say(stopped)
                 break
-            if entries or not flagged:
+            if [s for s in entries if s not in cut] or not (flagged or cut):
                 break          # a card, or a failure that is not a refusal: this paper's turn is over
-            say("- %s: the safeguards refused it on %s" % (batch[0], model))
+            if flagged:
+                say("- %s: the safeguards refused it on %s" % (batch[0], model))
             step += 1          # the safeguards refused it: the next model, at once, in this same run
             if step >= len(MODEL_CHAIN):
-                say("- %s: refused on every model (%s); digest it by hand, or hand it to ChatGPT after "
+                say("- %s: refused or cut off on every model (%s); digest it by hand, or hand it to ChatGPT after "
                     "Shafer's retention check" % (batch[0], ", ".join(MODEL_CHAIN)))
 
     # 5. refresh STATUS.md and REVIEW.md

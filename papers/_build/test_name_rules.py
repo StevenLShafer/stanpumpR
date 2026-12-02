@@ -3,8 +3,8 @@
 Two scripts here do their work at import -- file_supplements.py files the inbox, digest_prep.py
 rebuilds STATUS.md -- so neither can be imported to test. Instead the pieces under test are lifted
 out of each source file by its syntax tree and run on their own: the SAGE and ELIFE patterns and
-sage_doi() from file_supplements.py, card_truncated() and its heading list from digest_prep.py.
-cards.py does nothing at import, so card_author() is imported as it is.
+sage_doi() from file_supplements.py.  cards.py does nothing at import, so card_author(),
+card_truncated() and its heading list (moved there from digest_prep.py, 2026-12-02) are imported as they are.
 
 Asked for by Devin's review of PR 1094 (2026-11-30): nothing protected the eLife rule from taking
 an ARTICLE for a supplement -- which matters because update.bat files supplements before articles,
@@ -72,9 +72,7 @@ for name in ("mmc1.pdf", "elife-13410-supp1-v2.docx", "PMID_123.pdf"):
     check(SAGE.match(name) is None, "%s is not read as a SAGE name" % name)
 
 # ------------------------------------------------------------------ truncated-card recovery
-d = lift("digest_prep.py", {"card_truncated", "TRUNCATION_HEADINGS"})
-card_truncated, HEADINGS = d["card_truncated"], d["TRUNCATION_HEADINGS"]
-from cards import card_author   # noqa: E402  (no side effects at import)
+from cards import card_author, card_truncated, TRUNCATION_HEADINGS as HEADINGS   # noqa: E402  (no side effects)
 
 BODY = "".join("\n## %s\nText.\n" % h for h in HEADINGS) + "\n```yaml\nparameters: []\n```\n"
 FULL = "---\nfile: X.pdf\ndigest_by: Claude (unattended digest_run.py), 2026-11-30\nverification: matches\n---\n" + BODY
