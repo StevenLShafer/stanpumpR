@@ -203,3 +203,21 @@ test_that("the Visualizer counts the agent the circuit holds", {
   expect_null(viewerGasRun(gasDrugEntries(none, lowFlow, getDrugDefaultsGlobal(), maximum = 60,
                                           age = 35)$sevoflurane, 0, 60)$reservoirHeld)
 })
+
+# CodeRabbit on PR 1161: a run with physiology events is washed out segment by
+# segment, and each segment took the whole run's reservoir, so its first row
+# read the reservoir at time 0
+test_that("each physiology segment washes out from its own reservoir", {
+  d <- data.frame(Drug = c("oxygen", "sevoflurane", "ventilation"), Time = 0, Dose = c(1, 2, 6))
+  normal <- data.frame(Time = 20)
+  for (f in PHYSIOLOGY_EVENT_FIELDS) normal[[f]] <- physiologyEventNormal()[[f]]
+  plain <- simulateGases(d, weight = 70, age = 40, maximum = 40)
+  stepped <- simulateGases(d, weight = 70, age = 40, maximum = 40, physiologyEvents = normal)
+  expect_false(is.null(stepped$bodyRow))
+  time <- function(sim) gasRecoveryTime(gasWashout(sim, d, weight = 70, rebreathing = TRUE),
+                                        "sevoflurane", 0.5)
+  # the two time lines differ after the event (the steps start small again)
+  late <- which(stepped$timeLine > 20)
+  ref <- stats::approx(plain$timeLine, time(plain), stepped$timeLine[late])$y
+  expect_equal(time(stepped)[late], ref, tolerance = 1e-3)
+})

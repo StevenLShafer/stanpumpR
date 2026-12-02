@@ -378,6 +378,10 @@ gasWashout <- function(sim, gasDose, weight = 70, cardiacOutput = NULL,
       sub$state <- lapply(sim$state, function(m) m[r, , drop = FALSE])
       if (!is.null(sim$carbonDioxide))
         sub$carbonDioxide <- sim$carbonDioxide[r, , drop = FALSE]
+      # The circle's reservoir is a row per time too: left whole, a segment's
+      # first row read the reservoir at time 0 (CodeRabbit on PR 1161)
+      if (!is.null(sim$reservoir))
+        sub$reservoir <- lapply(sim$reservoir, function(v) v[r])
       sub$body <- sim$bodySteps$body[[k]]
       sub$Qco <- if (is.null(sim$cardiacOutput)) sub$body$Q_cardiac else sim$cardiacOutput
       segments[[length(segments) + 1L]] <- gasWashout(sub, gasDose, weight, cardiacOutput,

@@ -8022,13 +8022,19 @@ Object.assign(Player, {
     // greenhouse effect of the agent delivered.
     gasAmounts(st) {
         const a = x => x.toFixed(1), r = this.run;
+        // The circle's reservoir (R/advanceClosedFormGas.R, gasCircleRows())
+        // shares the lungs' row: a row of its own made the card taller, which
+        // it must not be (see gasGreenhouse(); CodeRabbit on PR 1161)
+        const reservoir = !(r.capacity.circuit > 0) && !!r.reservoirHeld;
         const row = (name, x, sub) => `<tr><td class="k${sub ? ' sub' : ''}">${name}</td><td>${a(x)}</td></tr>`;
         this.$('amounts').innerHTML = `
           <div class="phead">Amounts, ${escapeHtml(this.units.amount)} of vapour <kbd>a</kbd></div>
           <table class="amounts">
             ${row('Delivered (fresh gas)', st.delivered)}
-            ${r.capacity.circuit > 0 || r.reservoirHeld ? row('In the circuit', st.A.circuit) : ''}
-            ${row('In the lungs', st.A.lungs)}
+            ${r.capacity.circuit > 0 ? row('In the circuit', st.A.circuit) : ''}
+            ${reservoir
+              ? `<tr><td class="k">In the circuit · lungs</td><td>${a(st.A.circuit)} · ${a(st.A.lungs)}</td></tr>`
+              : row('In the lungs', st.A.lungs)}
             ${row('Uptake (tissues)', st.uptake)}
             ${row('VRG', st.A.vrg, true)}
             ${row('Muscle', st.A.mg, true)}
