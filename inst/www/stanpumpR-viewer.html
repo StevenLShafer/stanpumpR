@@ -7776,6 +7776,13 @@ function gasRunProblem(r, n) {
     for (const [k, min] of [['fresh', 0], ['freshFlow', 0], ['ventilation', 0], ['delivered', 0]]) {
         const q = arr(r[k], k, min); if (q) return q;
     }
+    // The rate the vaporizer delivers at, where the run sends it: checked as
+    // the series above are, since stateAt() takes it in place of flow x
+    // setting (CodeRabbit on PR 1171: an array of nulls passed, and the
+    // fresh-gas arrow and the greenhouse rate read 0)
+    if (r.deliveryRate !== undefined && r.deliveryRate !== null) {
+        const q = arr(r.deliveryRate, 'deliveryRate', 0); if (q) return q;
+    }
     for (const what of ['capacity', 'volume', 'partition']) {
         const o = r[what];
         if (!o || typeof o !== 'object') return `${what} must give each compartment's.`;

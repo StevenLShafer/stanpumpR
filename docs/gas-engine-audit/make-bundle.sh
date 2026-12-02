@@ -312,8 +312,15 @@ if [ "$ROUND" -ge 2 ]; then
     echo "round-$PREVIOUS commit $PREVIOUS_COMMIT is not in $REPO; fetch it first" >&2
     exit 1
   }
-  mapfile -t DIFFED < <(printf '%s\n' "${STANPUMPR_FILES[@]}" |
-    grep -v -E '\.csv$|^AGENTS\.md$|^docs/|^R/constants\.R$|^R/help-drugs\.R$')
+  # (round 4 audits the documents and the physiology table too, so their
+  # changes are in its diff: the two LaTeX documents and the table, with
+  # AGENTS.md; CodeRabbit on PR 1171)
+  if [ "$ROUND" -ge 4 ]; then
+    NOT_DIFFED='^inst/extdata/(drugDefaults_global|pregnancyRegistry)\.csv$|^inst/validation/|^docs/gas-engine-audit/|^docs/gas-engine-expansion|^docs/weight-adjustment\.md$|^R/constants\.R$|^R/help-drugs\.R$'
+  else
+    NOT_DIFFED='\.csv$|^AGENTS\.md$|^docs/|^R/constants\.R$|^R/help-drugs\.R$'
+  fi
+  mapfile -t DIFFED < <(printf '%s\n' "${STANPUMPR_FILES[@]}" | grep -v -E "$NOT_DIFFED")
   {
     echo "# Changes to the gas engine's files from round $PREVIOUS to round $ROUND"
     echo "# git diff --diff-filter=M ${PREVIOUS_COMMIT:0:7} ${STANPUMPR_COMMIT:0:7}"

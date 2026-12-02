@@ -203,3 +203,15 @@ test_that("without a reservoir the rebreathed share is of the whole breath", {
   expect_equal(gasInspiredFresh(gasCircuitBlend(6, 3.5, 5, parts = TRUE), 6), 1)
   expect_equal(gasInspiredFresh(gasCircuitBlend(0, 0, 0, parts = TRUE), 0), 1)
 })
+
+# ---- CodeRabbit's review of PR 1171 -----------------------------------------
+test_that("a washout with rebreathing runs at the flow without the vaporizer turned off", {
+  d <- gasRows(c("oxygen", "desflurane", "ventilation"), c(2, 18, 4.5))
+  sim <- simulateGases(d, 70, 40, maximum = 30)
+  w <- gasWashout(sim, d, weight = 70, rebreathing = TRUE)
+  # the same washout with the oxygen alone left flowing: the vaporizer's
+  # vapour, 22% of the fresh gas at 18%, went on being counted in the flow
+  plain <- with_mocked_bindings(gasWashout(sim, d, weight = 70, rebreathing = TRUE),
+                                gasVapourAdds = function(body) FALSE)
+  expect_equal(w$rate$desflurane, plain$rate$desflurane, tolerance = 1e-12)
+})
