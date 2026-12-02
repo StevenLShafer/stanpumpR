@@ -57,12 +57,23 @@ test_that("pregnancy: CrCl x 1.5 with a blank creatinine only", {
   expect_equal(m$cl1, n$cl1)
 })
 
-test_that("50 mg once daily: steady state within the AGNP band at 24 h", {
+test_that("50 mg once daily: the steady-state trough sits below the AGNP band's floor", {
+  # 24 h after a dose, the time the band (85-380 ng/mL) is defined at.  The
+  # healthy volunteers' half-life is shorter than the patients' the band came
+  # from, so 50 mg falls below 85 and 100 mg within it; the help page says so
+  # (Devin on #1158: the test's name had promised the band, its bound 30).
+  trough <- function(dose) {
+    r <- simulateDrugsWithCovariates(
+      data.frame(Drug = "desvenlafaxineER", Time = 0, Dose = dose, Units = "mg PO qd"),
+      events, 70, 170, 35, "male", 10 * 1440, FALSE)$desvenlafaxineER$wide
+    r$Plasma[which.min(abs(r$Time - (10 * 1440 - 1)))]
+  }
+  expect_equal(trough(50), 66.8, tolerance = 0.002)
+  expect_lt(trough(50), 85)
+  expect_gt(trough(100), 85); expect_lt(trough(100), 380)
   r <- simulateDrugsWithCovariates(
     data.frame(Drug = "desvenlafaxineER", Time = 0, Dose = 50, Units = "mg PO qd"),
     events, 70, 170, 35, "male", 10 * 1440, FALSE)$desvenlafaxineER$wide
-  trough <- r$Plasma[which.min(abs(r$Time - (10 * 1440 - 1)))]
-  expect_gt(trough, 30); expect_lt(trough, 380)
   # the curve is the closed form of one compartment with parallel inputs
   p <- getDrugPK("desvenlafaxineER", 70, 170, 35, "male")$PK$default
   k <- p$cl1 / p$v1; ka <- p$ka_PO; lag <- p$tlag_PO; D2 <- 25.6 * 60
