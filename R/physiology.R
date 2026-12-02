@@ -1501,7 +1501,7 @@ physiologyNote <- function(physiology, drugs,
              tags$strong("Inhaled agents "), "(", paste(gasAgents, collapse = ", "),
              paste(") respond only to cardiac output, body temperature and their",
                    "own settings: altitude, endobronchial intubation, shunt,",
-                   "haemoglobin, metabolism, the respiratory quotient and bicarbonate."))
+                   "haemoglobin, metabolism, the respiratory quotient and the I:E ratio."))
   )
 }
 

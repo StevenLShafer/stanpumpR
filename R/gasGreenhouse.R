@@ -142,7 +142,12 @@ helpGasGreenhouseTableMarkdown <- function(...)
   carKgPerHour <- GAS_CAR_CO2_KG_PER_YEAR / (365.25 * 24)
   rows <- vapply(c("sevoflurane", "isoflurane", "desflurane", "nitrousOxide"), function(g) {
     gh <- gasGreenhouse(g)
-    mL <- 10 * 2 * examples[[g]] * 60
+    # A vaporizer adds its vapour to the 2 L/min the flowmeters meter
+    # (gasVapourAdds(), 2026-12-02), as the Visualizer counts it: the table
+    # had kept 2 L/min as the total and read 6% low for desflurane (Gemini's
+    # round-4 audit, F-01).  Nitrous oxide is metered by its own flowmeter.
+    flow <- if (g == "nitrousOxide") 2 else 2 / (1 - examples[[g]] / 100)
+    mL <- 10 * flow * examples[[g]] * 60
     kg <- gasCO2Equivalent(g, mL)
     sprintf("| %s | %s | %s | %s | %s%% in 2 L/min | %s | %s |",
             names[[g]], format(gh$lifetime), format(gh$gwp100),

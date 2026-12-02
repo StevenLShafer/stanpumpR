@@ -36,7 +36,7 @@ test_that("CO2 equivalent: kg of agent times its 100-year GWP", {
 
 test_that("the help's table is built from the same numbers", {
   md <- helpGasGreenhouseTableMarkdown()
-  expect_match(md, "| Desflurane | 14 | 2540 | 6.99 | 6% in 2 L/min | 127.7 |", fixed = TRUE)
+  expect_match(md, "| Desflurane | 14 | 2540 | 6.99 | 6% in 2 L/min | 135.9 |", fixed = TRUE)
   expect_match(md, "| Sevoflurane | 1.1 | 130 | 8.32 | 2% in 2 L/min | 2.6 |", fixed = TRUE)
   expect_match(md, "| Nitrous oxide | 114 | 298 | 1.83 | 60% in 2 L/min | 39.3 |", fixed = TRUE)
 })

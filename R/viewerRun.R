@@ -830,6 +830,13 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
     paO2 = if (!is.null(gr$arterialOxygen))
       at(if (is.null(gr$arterialOxygen$shown)) gr$arterialOxygen$PaO2 else gr$arterialOxygen$shown)
     else NULL,
+    # TRUE where the PaO2 sent is the reading at 37 C of a patient at another
+    # temperature (alpha-stat), which the trends say beside the line: on one
+    # graph with the alveolar tension in the patient, a cooled patient's
+    # arterial line lies above the alveolar (Gemini's round-4 audit, F-02)
+    paO2At37 = if (!is.null(gr$arterialOxygen) && !is.null(gr$arterialOxygen$shown) &&
+                   isTRUE(any(abs(gr$arterialOxygen$shown - gr$arterialOxygen$PaO2) > 0.05)))
+      TRUE else NULL,
     # The alveolar oxygen tension, mmHg, for the Visualizer's trends
     alveolarO2 = if (!is.null(gr$arterialOxygen)) at(gr$arterialOxygen$PAO2) else NULL,
     # End-tidal and arterial carbon dioxide (mmHg) and the arterial pH, as

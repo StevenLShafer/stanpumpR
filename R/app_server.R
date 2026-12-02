@@ -1856,7 +1856,10 @@ app_server <- function(input, output, session) {
                      haemoglobin() != ARTERIAL_OXYGEN_HAEMOGLOBIN ||
                      metabolism() != GAS_METABOLISM_DEFAULT ||
                      respiratoryQuotient() != GAS_RESPIRATORY_QUOTIENT ||
-                     bicarbonate() != GAS_BICARBONATE_DEFAULT)
+                     # the I:E ratio moves the ventilation delivered, so every
+                     # agent; the bicarbonate moves the blood gases alone
+                     # (Gemini's round-4 audit, D-01)
+                     ieRatio() != GAS_IE_DEFAULT)
   })
 
   # Physiology events (R/physiologyEvents.R): the Physiology rows of the
@@ -2173,6 +2176,12 @@ app_server <- function(input, output, session) {
         if (!is.null(DTg) && any(isGasDrug(DTg$Drug)) && is.null(gasRowsProblem())) {
           sim <- simulateGases(DTg, weight = weight(), age = age(), maximum = simulationMaximum(),
                                height = height(), sex = sex(), adjustToFFM = adjustToFFM())
+          # A reference patient who does not survive the settings is no
+          # reference: on 0.18 L/min of oxygen a patient at 28 C lives, the
+          # same one at 37 C is below 50% saturation within minutes, and the
+          # ribbon was drawn against that run to the end of the plot
+          # (Gemini's round-4 audit, B-01).  No gas ribbon then.
+          if (!is.null(gasHypoxiaStop(sim))) return(out)
           gasEntries <- gasDrugEntries(sim, DTg[isGasDrug(DTg$Drug), , drop = FALSE],
                                        drugDefaults(), simulationMaximum(), age = age(),
                                        macThreshold = macThreshold(),
@@ -2987,6 +2996,11 @@ app_server <- function(input, output, session) {
   xy_str <- function(e) {
     e <- plotEvent(e)
     if (is.null(e)) return()
+    # Nothing was simulated past the hypoxia stop: the last values before it
+    # were read out under the pointer anywhere to its right (Gemini's round-4
+    # audit, B-02)
+    stopped <- tryCatch(hypoxiaStop(), error = function(err) NULL)
+    if (!is.null(stopped) && is.numeric(e$x) && isTRUE(e$x > stopped)) return()
     outputComments("In xy_str")
     outputComments("e$panelvar1 = ", e$panelvar1)
 

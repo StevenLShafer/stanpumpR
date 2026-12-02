@@ -454,7 +454,7 @@ test_that("the panel note counts the inhaled agents only when cardiac output mov
   liver <- txt(c(liver = 0.5))
   # altitude and endobronchial intubation too (Carbon's second repository
   # audit, A2-F24)
-  expect_match(liver, "respond only to cardiac output, body temperature and their own settings: altitude, endobronchial intubation, shunt, haemoglobin, metabolism, the respiratory quotient and bicarbonate.",
+  expect_match(liver, "respond only to cardiac output, body temperature and their own settings: altitude, endobronchial intubation, shunt, haemoglobin, metabolism, the respiratory quotient and the I:E ratio.",
                fixed = TRUE)
   # One of those settings moved: the agents are changed, and the note says so
   # (Devin's review of PR 1039)

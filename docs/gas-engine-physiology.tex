@@ -782,9 +782,12 @@ What the engine's circle leaves out:
   and the uptake or breakdown of agent by the absorbent.
 \item \textbf{Leaks, the sampling flow of the gas analyser, and the uptake of
   agent by rubber and plastic.}
-\item \textbf{Fresh gas decoupling.} Some ventilators divert the fresh gas
-  during inspiration; the engine models those that do not
-  (section~\ref{sec:fgfvent}).
+\item \textbf{Fresh gas decoupling} as a mechanism. Some ventilators divert
+  the fresh gas during inspiration; the engine models those that do not
+  (section~\ref{sec:fgfvent}), and a ventilator that holds the delivered
+  ventilation at its setting is entered with the ventilation row's unit
+  \code{L/min (FGC)}, which delivers the setting, or the fresh gas entering
+  during inspiration where that is more.
 \item \textbf{Spontaneous ventilation}, and with it the fall in ventilation as
   the anesthetic deepens.
 \end{itemize}
@@ -1068,13 +1071,17 @@ read zero, as a bound and not a prediction.
 
 \subsection{What the monitors read}
 
-The oxygen panel draws four lines, named as a monitor names them: FiO$_2$, the
-inspired oxygen; EtO$_2$, the alveolar oxygen; PaO$_2$, the arterial tension;
-and SpO$_2$, the arterial saturation. The saturation is the engine's
-calculated arterial saturation, with no model of the pulse oximeter itself:
-its averaging, its delay and its errors at low saturation are not there. The
-difference between the inspired and end-tidal oxygen, 6.6 percentage points
-at the default settings on air, is the mark of oxygen being consumed.
+The oxygen panel draws three lines, named as a monitor names them and in per
+cent of the dry gas, so that air is 20.9\% at any altitude: FiO$_2$, the
+inspired oxygen; EtO$_2$, the end-tidal oxygen, which is the alveolar gas
+with a tenth of inspired gas from the alveolar dead space, as every end-tidal
+line the plot draws is; and SpO$_2$, the arterial saturation. The arterial
+tension, PaO$_2$, has a panel of its own directly below, in mmHg. The
+saturation is the engine's calculated arterial saturation, with no model of
+the pulse oximeter itself: its averaging, its delay and its errors at low
+saturation are not there. The difference between the inspired and end-tidal
+oxygen, 5.9 percentage points at the default settings on air (6.6 between
+the inspired and the alveolar), is the mark of oxygen being consumed.
 
 \subsection{Altitude and water vapour}
 
@@ -1098,7 +1105,10 @@ Table~\ref{tab:altitude} gives the engine's values on air with the ventilation
 unchanged. They are those of a sea-level resident taken up and ventilated at
 the sea-level setting: the engine has no hypoxic ventilatory drive and no
 acclimatisation, so it shows the hypoxaemia without the hyperventilation that
-would partly correct it.
+would partly correct it. The app does not draw the last row: a run whose
+arterial saturation is at or below 50\% stops there, with the words
+``unsustainable hypoxia'' (Shafer, 1 December 2026), and at altitude the dose
+table starts a ventilated patient on air enriched with oxygen.
 
 \begin{table}[ht]
 \centering
@@ -1397,8 +1407,7 @@ and say whose.
   told apart.
 \item \textbf{Spontaneous ventilation} and its depression by the agents and by
   opioids. Controlled ventilation is assumed (Shafer, 26 November 2026).
-\item \textbf{Other breathing systems}, and a ventilator with fresh gas
-  decoupling or compensation.
+\item \textbf{Other breathing systems.}
 \item \textbf{The distribution of ventilation and perfusion.} There is one
   lung compartment and one shunt. The alveolar dead space applied to the
   displayed end-tidal carbon dioxide is a fixed 10\%.

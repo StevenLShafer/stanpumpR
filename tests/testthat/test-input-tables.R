@@ -892,3 +892,20 @@ test_that("the gas rules read offsets and clock times on one scale", {
   expect_null(gasRuleTiming(c("08:00", "09:00")))
   expect_identical(gasRuleTiming("08:00"), list(reference = "08:00", unit = "minutes"))
 })
+
+test_that("a ventilation with a rate and no time or units is completed, not dropped (Gemini round 4, C-01)", {
+  for (blank in c("Time", "Units")) {
+    dt <- data.frame(Drug = c("sevoflurane", "ventilation"), Time = c("0", "0"),
+                     Dose = c("2", "4.5"), Units = c("%", "L/min"), stringsAsFactors = FALSE)
+    dt[[blank]][2] <- ""
+    out <- cleanDoseTable(applyGasTableRules(dt, weight = 70))
+    vent <- out[out$Drug == "ventilation", ]
+    expect_equal(nrow(vent), 1)
+    expect_equal(c(vent$Time, vent$Dose, vent$Units), c("0", "4.5", "L/min"))
+    expect_true("air" %in% out$Drug)
+  }
+  # a complete row beside it is the ventilation; the unfinished one is left
+  dt <- data.frame(Drug = c("ventilation", "ventilation"), Time = c("0", ""),
+                   Dose = c("4.5", "6"), Units = "L/min", stringsAsFactors = FALSE)
+  expect_equal(ensureGasVentilation(dt, weight = 70), dt)
+})

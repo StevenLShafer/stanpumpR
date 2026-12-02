@@ -944,9 +944,11 @@ excretion exceeds the production, and while they fill it is less.
 with the alveolar dead space $a = 0.10$ of the alveolar tidal volume
 (\code{GAS_CO2_ALVEOLAR_DEAD_SPACE}), chosen to give the arterial to
 end-tidal difference of 4.6~mmHg that Nunn and Hill 1960 measured, together
-with the shunt's. The alveolar dead space changes only the displayed
-end-tidal carbon dioxide; the end-tidal oxygen and agent are the alveolar
-values.
+with the shunt's. The alveolar dead space changes only what is displayed:
+every end-tidal line the plot draws (carbon dioxide, oxygen, each agent and
+the summed MAC) is the alveolar gas with the share $a$ of inspired gas
+(\code{gasEndTidalShown()}), while the engine, the time until threshold and
+the Visualizer keep the alveolar tension itself.
 
 \section{pH}
 
