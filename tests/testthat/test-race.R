@@ -174,8 +174,10 @@ test_that("each field is shown, and its tip names its readers, only while a read
   # 2026-11-30).  aprocitentan (macitentan's metabolite), noresketamine
   # (esketamine's) and ceftazidime (a component of Avycaz) have a drugDefaults
   # row and so appear, as ceftazidime already does for the Infection field.
+  # baloxavir (Koshimichi 2020 and Retout 2026, 2026-12-01) is a model group,
+  # listed under its own name; its candidates are not offered.
   expect_identical(patientFieldReaders("race"),
-                   c("apixaban", "apixabanVTE", "aprocitentan", "ceftazidime",
+                   c("apixaban", "apixabanVTE", "aprocitentan", "baloxavir", "ceftazidime",
                      "cenobamate", "dabigatran", "edoxaban", "emicizumab",
                      "empagliflozin", "ertugliflozin", "esketamine", "isavuconazole",
                      "istradefylline", "letermovir", "liraglutideOvergaard", "macitentan",
@@ -210,7 +212,7 @@ test_that("each field is shown, and its tip names its readers, only while a read
   expect_true(relevantFields(c("propofol", "cenobamate"))[["ethnicity"]])
   expect_false(relevantFields("isavuconazole")[["ethnicity"]])
   expect_match(patientFieldTooltip("race"),
-               paste0("Read by apixaban, apixabanVTE, aprocitentan, ",
+               paste0("Read by apixaban, apixabanVTE, aprocitentan, baloxavir, ",
                       "ceftazidime (given as Avycaz), cenobamate, dabigatran, edoxaban, emicizumab, ",
                       "empagliflozin, ertugliflozin, esketamine, isavuconazole, istradefylline, ",
                       "letermovir, liraglutideOvergaard, macitentan, noresketamine, olanzapine, opicapone, ",
@@ -229,6 +231,7 @@ test_that("each field is shown, and its tip names its readers, only while a read
                paste0("| Race | 27 | [apixaban](help:drugs/apixaban), ",
                       "[apixabanVTE](help:drugs/apixabanVTE), ",
                       "[aprocitentan](help:drugs/aprocitentan), ",
+                      "[baloxavir](help:drugs/baloxavir), ",
                       "[ceftazidime](help:drugs/ceftazidime), [cenobamate](help:drugs/cenobamate), ",
                       "[dabigatran](help:drugs/dabigatran), ",
                       "[edoxaban](help:drugs/edoxaban), [emicizumab](help:drugs/emicizumab), ",
