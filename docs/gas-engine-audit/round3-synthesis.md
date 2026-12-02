@@ -101,7 +101,24 @@ sentence that the parameters and defaults are GasMan's; and missing rows
 the dissociation curve, pH, the cardiac split, the default ventilation with its
 air, the 7.13 mmHg unit, the starting alveolar oxygen).
 
+Done, 2026-12-02: every number on the page re-run (the semi-closed total 86 per
+cent at the default ventilation; 96 and 4 per cent vented; 86 per cent fresh gas
+at a fresh gas flow equal to the ventilation set; 1.25 for 1.2492; the
+`volumeConversion = FALSE` run's own 1.74 and 1.743), the opening sentence and
+the convergence claim reworded, and ten rows added (the default ventilation and
+its air, the starting alveolar oxygen, the unit of tension, altitude, body
+temperature, the cardiac split, arterial oxygen, pH, unsustainable hypoxia,
+end-tidal). The stale figures of section 7 are corrected with it.
+
 ## 7. Smaller things
+
+Done, 2026-12-02: the one-field physiology event (it runs), the semi-closed
+circuit's bicarbonate (refused), `simulateGases()`'s haemoglobin
+documentation, and the stale figures (`sevoflurane-washin.md`,
+`mac-and-age.md`, `emergence-desflurane.md`, the physiology review's nitrous
+oxide uptake, with its PDF rebuilt). Left: West's 759.51
+against 760, half a mmHg.
+
 
 - West's 759.51 against 760 (Devin D-03, Gemini A-02; re-run).
 - A physiology event with one field fails (ChatGPT D-02; re-run:
