@@ -420,10 +420,15 @@ alveolar ventilation.
 
 \subsection{The ideal circle}\label{sec:blend}
 
-The circuit is an ideal circle system with no volume. Its valves keep
-exhaled gas out of the inspiratory limb, so all the fresh gas is inspired and
-exhaled gas, with its carbon dioxide absorbed, makes up the rest. The circuit
-tension is therefore not a state: it is a blend of fresh and alveolar gas,
+The circuit is an ideal circle system. Its valves keep exhaled gas out of the
+inspiratory limb, so all the fresh gas is inspired and exhaled gas, with its
+carbon dioxide absorbed, makes up the rest. This subsection gives the balance
+of volumes at the Y-piece for a circle that holds no gas, which is the
+circuit with \code{circleVolume = 0} and the limit the application's circuit
+tends to; the application's circle holds 4~litres of exhaled gas
+(section~\ref{sec:reservoir}), which changes where the rebreathed gas comes
+from and nothing else here. With no volume the circuit tension is not a
+state: it is a blend of fresh and alveolar gas,
 \begin{equation}
   F_c = f\,F^{\text{fgf}} + g\,F_A ,
   \label{eq:blend}
@@ -474,6 +479,45 @@ Rebreathing stops when $Q \ge \MV + u^+$. By equation~\eqref{eq:mv} that is
 $Q \ge (\MV^{\text{set}} + u^+)/(1 - \phi)$: with no uptake, a flowmeter
 reading of $1/((1 - \phi)\,e) = 1.33$ times the set ventilation at an I:E
 ratio of 1:2, 37\,\degC\ and sea level.
+
+\subsection{The circle's reservoir of exhaled gas}\label{sec:reservoir}
+
+The application's circle holds $V_r = 4$~L (\code{GAS\_CIRCLE\_VOLUME};
+\code{simulateGases(circleVolume =)}, 0 to 20~L) of exhaled gas waiting to be
+rebreathed: one well-mixed volume, the exhaled gas less its carbon dioxide,
+with a tension $c$ of each gas that is one more state of that gas's system
+(\code{gasCircleRows()}). The fresh gas still goes to the patient first, so
+$k$, $R$, $\varsigma$ and $c_E$ are those of section~\ref{sec:blend}; what
+changes is that the rebreathed share and the vent draw from the reservoir and
+not from the alveoli. With $W = \MV\,(1 - c_E)$ the exhaled gas less its
+carbon dioxide and $T = Q + k\,W + R$ the volume inspired, the circuit's
+entry is
+\begin{equation}
+  F_c = w_f\,F^{\text{fgf}} + w_r\,c + w_a\,F_A, \qquad
+  w_f = \frac{Q}{T}, \quad w_r = \frac{k\,W}{T}, \quad w_a = \frac{R}{T},
+  \label{eq:entry}
+\end{equation}
+($w_f = 1$ where nothing is rebreathed). The alveoli draw
+$(\VA + u^+)\,\varsigma\,F_c$ from it, which replaces the circuit's term of
+the alveolar equations below, and the reservoir receives all the gas
+exhaled, the alveolar gas and the dead space's, which is inspired gas, and
+gives up $W$:
+\begin{equation}
+  V_r \frac{\dd c}{\dd t} = \VA\,F_A + (\MV - \VA)\,F_c - W\,c .
+  \label{eq:reservoir}
+\end{equation}
+The gas pushed out of the alveoli on emergence and not rebreathed ($-u - R$)
+goes to the vent and not into the reservoir. As $V_r \to 0$ the reservoir
+follows its inflow and $F_c$ is the blend of equation~\eqref{eq:blend}
+exactly, which the tests hold the engine to. A run starts with the
+reservoir on the room air the lungs start on. One well-mixed volume was
+compared with the same 4~L as 2, 8 and 32 volumes in series: with 2\%
+sevoflurane turned on at 0.5 to 2~L/min the inspired agent differs by at
+most 0.13\% of an atmosphere half a minute after the change, the end-tidal
+by 0.05 and the brain by 0.012. GasMan's mode has no reservoir, and neither
+has a body handed to \code{advanceClosedFormGas()} directly. The share of the
+inspired gas that is not fresh gas, $1 - Q/T$, is returned per time as
+\code{rebreathed} and drawn on the Ventilation panel.
 
 \subsection{The semi-closed circuit}
 
@@ -1207,9 +1251,9 @@ its matrix, is kept for the case with rebreathing.
 \section{What is not modelled}
 
 \begin{itemize}
-\item The circle's own volume, 3 to 5 litres, which delays a change at the
-  vaporizer by about its volume over the fresh gas flow. The ideal circle
-  holds no gas.
+\item The circle's volume as anything but one well-mixed reservoir
+  (section~\ref{sec:reservoir}): the absorber's own kinetics, the separate
+  limbs and the bag are not distinguished.
 \item Spontaneous ventilation and its depression by the agents. Ventilation
   is an input: controlled ventilation is assumed.
 \item The scatter of ventilation and perfusion in the lung. There is one

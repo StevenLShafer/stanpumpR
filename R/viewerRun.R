@@ -823,14 +823,15 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
     reservoirHeld = if (!is.null(gr$reservoir) && length(gr$reservoir) == length(gr$time) &&
                         gasCircleVolume(body) > 0)
       gasCircleVolume(body) * at(gr$reservoir) else NULL,
-    # The arterial saturation and PaO2 where an endobronchial tube shunts
-    # blood (R/arterialOxygen.R; Shafer, 2026-11-19), shown under the title
-    saturation = if (shunted && !is.null(gr$arterialOxygen)) at(gr$arterialOxygen$SaO2) else NULL,
-    paO2 = if (shunted && !is.null(gr$arterialOxygen))
+    # The arterial saturation and PaO2 (R/arterialOxygen.R; Shafer,
+    # 2026-11-19), shown under the title; with no shunt too, where the
+    # arterial blood is the end-capillary blood (Codex's round-4 audit, F-03)
+    saturation = if (!is.null(gr$arterialOxygen)) at(gr$arterialOxygen$SaO2) else NULL,
+    paO2 = if (!is.null(gr$arterialOxygen))
       at(if (is.null(gr$arterialOxygen$shown)) gr$arterialOxygen$PaO2 else gr$arterialOxygen$shown)
     else NULL,
     # The alveolar oxygen tension, mmHg, for the Visualizer's trends
-    alveolarO2 = if (shunted && !is.null(gr$arterialOxygen)) at(gr$arterialOxygen$PAO2) else NULL,
+    alveolarO2 = if (!is.null(gr$arterialOxygen)) at(gr$arterialOxygen$PAO2) else NULL,
     # End-tidal and arterial carbon dioxide (mmHg) and the arterial pH, as
     # the app shows them (gasShownBloodGases()), for the trends
     etCO2 = if (!is.null(gr$bloodGases)) at(gr$bloodGases$PETCO2) else NULL,

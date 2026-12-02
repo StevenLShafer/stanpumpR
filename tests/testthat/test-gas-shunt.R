@@ -156,8 +156,12 @@ test_that("the arterial oxygen falls with the shunt (the help page's table)", {
   expect_equal(round(ao(oxygen, shunt = 0.2)[["PaO2"]]), 217)
   expect_equal(round(ao(air, shunt = 0.03)), c(PaO2 = 95, SaO2 = 98))
   expect_equal(round(ao(air, shunt = 0.3)), c(PaO2 = 52, SaO2 = 89))
-  # No shunt, no arterial line: arterial is the alveolar
-  expect_null(gasRunArterialOxygen(simulateGases(oxygen, maximum = 5, shunt = 0)))
+  # No shunt: the arterial blood is the end-capillary blood, and the run
+  # still carries it for the Visualizer's oxygen graphs (it was NULL until
+  # Codex's round-4 audit, F-03, 2026-12-02); GasMan's mode has none
+  none <- gasRunArterialOxygen(simulateGases(oxygen, maximum = 5, shunt = 0))
+  expect_equal(none$PaO2, none$PAO2, tolerance = 1e-6)
+  expect_null(gasRunArterialOxygen(simulateGases(oxygen, maximum = 5, volumeConversion = FALSE)))
   # Haemoglobin and altitude, on air at 10%
   expect_equal(round(ao(air, haemoglobin = 7)[["SaO2"]]), 94)
   expect_equal(round(ao(air, haemoglobin = 17)[["SaO2"]]), 96)

@@ -727,7 +727,9 @@ and the fresh gas only makes up what the patient took and what was vented.
 
 \subsection{The engine's ideal circle}
 
-The engine's circuit is this circle with no volume. Its valves are perfect, so
+The engine's circuit is this circle, holding 4~litres of exhaled gas (below; the
+balance that follows is for a circle with no volume, which the engine's
+tends to as that volume goes to nothing). Its valves are perfect, so
 all the fresh gas is inspired and exhaled gas makes up the rest; its absorber
 is perfect, so rebreathed gas carries no carbon dioxide. The inspired gas is
 then a blend of fresh gas and alveolar gas, with weights that follow from a
@@ -747,7 +749,7 @@ dioxide, the coupling of every gas through the volume the patient takes up,
 and a limit on supply.
 
 \textbf{The supply limit.} If the fresh gas does not cover the uptake and the
-carbon dioxide absorbed, a real circle empties its bag. The ideal circle holds
+carbon dioxide absorbed, a real circle empties its bag. The circle holds
 no gas to give, so the engine lets the alveoli receive only what there is, and
 the volume that cannot be replaced appears as alveolar tensions that sum to
 less than an atmosphere (\emph{Mathematics}, section~4.3, case~4). No gas is
@@ -755,16 +757,27 @@ created. A run in that state is a warning, not a prediction: with oxygen at
 0.25~L/min as the only fresh gas, less than the patient consumes, the alveolar
 oxygen is exhausted within two hours.
 
-What the ideal circle leaves out:
+\textbf{The circle's volume.} A real circle holds 3 to 5 litres in its
+tubing, absorber and bag or bellows, and a change at the vaporizer reaches
+the rebreathed gas with a time constant of about that volume over the fresh
+gas flow: seconds at high flow, several minutes at 0.5~L/min. Since
+2 December 2026 the engine's circle holds 4~litres, as one well-mixed
+reservoir of exhaled gas less its carbon dioxide, a state for each gas
+(\emph{Mathematics}, section~4.4). The fresh gas goes to the patient first,
+in Shafer's words (1 December 2026): \quoted{during exhalation the fresh gas
+pushes backwards towards the ventilator \ldots\ the design is that the fresh
+gas is preferentially administered to the patient.} So the fresh gas's part
+of the inspired gas is as above, and the rebreathed part and the vent draw
+from the reservoir in place of the alveoli. Against the same 4~litres as 2, 8
+and 32 volumes in series, one volume differs by at most 0.13\% of an
+atmosphere in the inspired agent half a minute after a change, and by 0.05
+end-tidal.
+
+What the engine's circle leaves out:
 
 \begin{itemize}
-\item \textbf{Its own volume.} A real circle holds 3 to 5 litres in its
-  tubing, absorber and bag or bellows. A change at the vaporizer reaches the
-  inspired gas with a time constant of about that volume over the fresh gas
-  flow: seconds at high flow, several minutes at 0.5~L/min. The ideal circle
-  responds at once. At low flow the engine's inspired tension therefore
-  changes sooner than a real circuit's would, though it settles at the same
-  value. A circle-volume model is a proposal awaiting Shafer's decision.
+\item \textbf{The parts of that volume.} The limbs, the absorber and the bag
+  are not told apart.
 \item \textbf{The absorber's chemistry}: its exhaustion, its heat and water,
   and the uptake or breakdown of agent by the absorbent.
 \item \textbf{Leaks, the sampling flow of the gas analyser, and the uptake of
@@ -1189,7 +1202,10 @@ of 10\% that raises the arterial tension 1~mmHg above the alveolar.
 The \textbf{end-tidal} tension is below the alveolar because some ventilated
 alveoli are poorly perfused and exhale gas with little carbon dioxide in it.
 The engine has one lung compartment and cannot produce this, so it applies an
-alveolar dead space of 10\% to the displayed end-tidal carbon dioxide only,
+alveolar dead space of 10\% to what it displays as end-tidal (carbon
+dioxide, and since 1 December 2026 oxygen and each agent too; the engine's
+own states, the time until threshold and the Visualizer keep the alveolar
+tension),
 chosen to give, with the shunt, the arterial to end-tidal difference of about
 5~mmHg that Nunn and Hill 1960 measured in anesthetised patients. At the
 default settings the alveolar tension is 39.0~mmHg, the arterial 40.0 and the
@@ -1211,8 +1227,12 @@ at a fixed ventilator setting. Going from a fresh gas flow of 6~L/min for
 induction to 1~L/min for maintenance raises the arterial tension from 37 to
 50~mmHg with the ventilator untouched, which is the observation Shafer wanted
 the plot to show (30 November 2026): \quoted{Changes in the ventilator or in
-the gas flows will change CO2.} A ventilator that decouples the fresh gas, or
-compensates for it, does not behave this way, and is not modelled.
+the gas flows will change CO2.} A ventilator that decouples the fresh gas does not behave this way and is
+not modelled. One that compensates for it is chosen by the ventilation row's
+unit, \code{L/min (FGC)}: it delivers the ventilation set, or the fresh gas
+that arrives during inspiration where that is more, since a ventilator can
+take its own stroke down to nothing and no further (4.5~L/min set with
+20~L/min of oxygen at 1:2 delivers 7.5).
 
 \begin{table}[ht]
 \centering
@@ -1371,8 +1391,10 @@ ideal circuit. The following are outside it. Several are deliberate decisions
 and say whose.
 
 \begin{itemize}
-\item \textbf{The circle's volume} and the delay it adds at low flow
-  (section~\ref{sec:circle}); a proposal awaiting Shafer's decision.
+\item \textbf{The circle's volume as more than one well-mixed reservoir}
+  (section~\ref{sec:circle}): the 4~litres are in the model (Shafer,
+  2 December 2026); the absorber's kinetics, the limbs and the bag are not
+  told apart.
 \item \textbf{Spontaneous ventilation} and its depression by the agents and by
   opioids. Controlled ventilation is assumed (Shafer, 26 November 2026).
 \item \textbf{Other breathing systems}, and a ventilator with fresh gas

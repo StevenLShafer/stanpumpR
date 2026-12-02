@@ -157,7 +157,7 @@ test_that("altitude deepens the hypoxaemia: the arterial oxygen reads the engine
   expect_equal(s, c(74.61, 67.44, 48.75), tolerance = 0.002)
 })
 
-test_that("the Visualizer carries the arterial saturation only where blood is shunted", {
+test_that("the Visualizer carries the arterial saturation, with a shunt or without", {
   DT <- data.frame(Drug = c("sevoflurane", "oxygen", "air", "ventilation"), Time = 0,
                    Dose = c(2, 6, 0, 6))
   tube <- gasDrugEntries(simulateGases(DT, 70, 40, maximum = 60, endobronchial = TRUE),
@@ -181,5 +181,10 @@ test_that("the Visualizer carries the arterial saturation only where blood is sh
                tolerance = 0.001)
   plain <- gasDrugEntries(simulateGases(DT, 70, 40, maximum = 60, shunt = 0), DT,
                           maximum = 60, age = 40)
-  expect_null(viewerGasRun(plain$sevoflurane, 0, 60)$saturation)
+  # and with no shunt at all, where the arterial blood is the end-capillary
+  # blood (NULL until Codex's round-4 audit, F-03, 2026-12-02: the plot drew
+  # the arterial oxygen and the Visualizer was sent none)
+  none <- viewerGasRun(plain$sevoflurane, 0, 60)
+  expect_length(none$saturation, length(none$t))
+  expect_equal(none$paO2, none$alveolarO2, tolerance = 1e-6)
 })
