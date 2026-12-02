@@ -340,7 +340,10 @@ physiologyEventStates <- function(events)
   fields <- intersect(PHYSIOLOGY_EVENT_FIELDS, names(events))
   c(list(physiologyEventNormal()),
     lapply(seq_len(nrow(events)), function(i)
-      checkPhysiologyEvent(unlist(events[i, fields, drop = TRUE]))))
+      # by name, field by field: one field alone lost its name as a row of a
+      # one-column data frame (ChatGPT's round-3 audit, D-02)
+      checkPhysiologyEvent(stats::setNames(
+        vapply(fields, function(f) as.numeric(events[[f]][i]), numeric(1)), fields))))
 }
 
 #' The key of a clinical event's PK set in a physiology state

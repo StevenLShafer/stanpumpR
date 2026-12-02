@@ -65,3 +65,23 @@ test_that("the default ventilation on air still holds the arterial carbon dioxid
   cd <- gasCarbonDioxide(sim)
   expect_equal(cd$PaCO2[r3At(cd$Time, c(0, 30, 120))], rep(40, 3), tolerance = 5e-4)
 })
+
+# ChatGPT's round-3 audit, D-02: a physiology event with one field lost the
+# field's name and was refused
+test_that("a physiology event data frame with one field runs", {
+  d <- data.frame(Drug = c("oxygen", "ventilation"), Time = 0, Dose = c(2, 5))
+  one <- simulateGases(d, maximum = 40, physiologyEvents = data.frame(Time = 30, temperature = 32))
+  two <- simulateGases(d, maximum = 40,
+                       physiologyEvents = data.frame(Time = 30, temperature = 32, altitude = 0))
+  expect_equal(one$state$oxygen, two$state$oxygen)
+  expect_equal(one$bodySteps$body[[length(one$bodySteps$body)]]$temperature, 32)
+})
+
+# Gemini's round-3 audit, B-01: the semi-closed circuit has no carbon dioxide
+# state for a pH to be read from
+test_that("the semi-closed circuit refuses a bicarbonate", {
+  d <- data.frame(Drug = c("oxygen", "ventilation"), Time = 0, Dose = c(2, 5))
+  expect_error(simulateGases(d, maximum = 10, circuit = "semi-closed", bicarbonate = 30),
+               "bicarbonate")
+  expect_no_error(simulateGases(d, maximum = 10, circuit = "semi-closed"))
+})
