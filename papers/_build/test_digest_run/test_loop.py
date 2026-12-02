@@ -6,9 +6,10 @@ The loop's text is exec'd verbatim from the file; only run_claude is stubbed (it
 the shipped loop, not a copy.  The stub stands in for, in order: a claude that writes nothing and has to be
 killed at the deadline; one that writes the card; the whole chain on one paper (refused on Opus 5.5, refused on
 Opus 5, a card on Sonnet 5); a paper refused on all three; a Sonnet 5 that reports itself unavailable; and the
-paper after it, whose Sonnet 5 step is then skipped.
+paper after it, whose Sonnet 5 step is then skipped; and a write cut off partway on Opus 5.5 (exit 0), whose
+fragment is discarded and the paper carded by Opus 5 (2026-12-02).
 """
-import io, json, os, re, subprocess, sys, tempfile, time, types
+import io, json, os, re, shutil, subprocess, sys, tempfile, time, types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(os.path.dirname(HERE), "digest_run.py")   # the shipped script, beside us
@@ -67,8 +68,21 @@ GONE = "There's an issue with the selected model (claude-sonnet-5). It may not e
 # What each call does, in the order the chain makes them.  A, timed out on the default model; B, a card at
 # once; C, refused twice and carded by Sonnet 5; D, refused on all three; E, refused twice and then Sonnet 5
 # reports itself unavailable; F, carried over to Opus 5 by the log, refused there, its Sonnet 5 step skipped.
+# G, a write cut off partway on 5.5 (the CLI exits 0) and a card on Opus 5.  H, the same for a REWRITE of a
+# committed unattended card: the cut-off puts the old card back, and Opus 5 must still be tried (Devin, #1173).
 PLAN = {1: "timeout", 2: "card", 3: REFUSED, 4: REFUSED, 5: "card", 6: REFUSED, 7: REFUSED, 8: REFUSED,
-        9: REFUSED, 10: REFUSED, 11: GONE, 12: REFUSED}
+        9: REFUSED, 10: REFUSED, 11: GONE, 12: REFUSED, 13: "fragment", 14: "card", 15: "fragment", 16: "card",
+        17: "draft", 18: "stopped", 19: "card"}
+# K, a safety classifier stops 5.5 before it writes anything (exit 0, no file): Opus 5 is tried at once.
+STOPPED = "The card was not written. A safety classifier stopped my write, so nothing is in the worktree."
+# I, a session saves an unfinished card of its own while the model runs, which writes nothing: the draft is
+# left where it is and no other model is tried (CodeRabbit, #1173).
+DRAFT = "---\nfile: X.pdf\ndigest_by: Claude Code (digest session), 2026-12-02\nverification: \n"
+sys.path.insert(0, os.path.dirname(HERE))
+from cards import card_author, card_truncated, card_unfinished, TRUNCATION_HEADINGS   # noqa: E402
+CARD = ("---\nfile: X.pdf\ndigest_by: Claude Opus 5.5 (unattended digest_run.py), 2026-12-02\n---\n"
+        + "".join("\n## %s\nText.\n" % h for h in TRUNCATION_HEADINGS))
+FRAGMENT = "---\nfile: X.pdf\npmid: 1\ncitation: \"Hung OR, Varvel JR, Shafer SL. Thiopental pharm"
 
 
 def stub_run_claude(cmd, prompt, scratch, timeout, tick=None, poll=5.0):
@@ -88,16 +102,42 @@ def stub_run_claude(cmd, prompt, scratch, timeout, tick=None, poll=5.0):
             time.sleep(0.2)
         on_disk.append((stems[0], logged_now(stems[0])))        # still false: no card yet
         return "timed out after 75 min; its process tree was ended and the run went on.\nnothing to show", "timeout"
+    if what == "stopped":
+        return STOPPED, 0
+    if what == "draft":
+        time.sleep(0.4)
+        open(os.path.join(CARDS, stems[0] + ".md"), "w", encoding="utf-8").write(DRAFT)
+        tick()
+        return "fake: wrote nothing", 0
+    if what == "fragment":
+        time.sleep(0.4)
+        open(os.path.join(CARDS, stems[0] + ".md"), "w", encoding="utf-8").write(FRAGMENT)
+        tick()                                  # logged as a card as it appears, like any write
+        return "fake: my write of the card was stopped partway", 0
     if what != "card":
         return what, 1
     time.sleep(0.4)    # as a real batch does: a card cannot appear within the ~1.4 ms in which a
                        # file's timestamp can still read as older than t0 (measured on this machine)
     for s in stems:
-        open(os.path.join(CARDS, s + ".md"), "w", encoding="utf-8").write("card\n")
+        open(os.path.join(CARDS, s + ".md"), "w", encoding="utf-8").write(CARD)
         time.sleep(0.1)
         tick()                                      # each card is logged here, mid-batch
         on_disk.append((s, logged_now(s)))          # ...and on disk before the next one
     return "fake: wrote the card", 0
+
+
+OLD_H = CARD.replace("2026-12-02", "2026-11-01")   # T_LOOP_H's committed card, stale
+open(os.path.join(CARDS, "T_LOOP_H.md"), "w", encoding="utf-8").write(OLD_H)
+os.utime(os.path.join(CARDS, "T_LOOP_H.md"), (time.time() - 3600,) * 2)   # written before the run
+
+
+def stub_git(*args, **kw):
+    """Only T_LOOP_H has a card in HEAD; checking it out writes it back, with a NEW mtime, as git does."""
+    if args[:2] == ("cat-file", "-e"):
+        return types.SimpleNamespace(returncode=0 if "T_LOOP_H" in args[2] else 1)
+    if args[:1] == ("checkout",):
+        open(os.path.join(CARDS, "T_LOOP_H.md"), "w", encoding="utf-8").write(OLD_H)
+    return types.SimpleNamespace(returncode=0)
 
 
 CHAIN = ["claude-opus-5-5", "claude-opus-5", "claude-sonnet-5"]
@@ -106,9 +146,12 @@ ns = {"os": os, "time": time, "json": json, "re": re, "subprocess": subprocess, 
       "CARDS": CARDS, "LOG": written_log, "LOCAL": WORK, "SNAP": r"C:\snap", "ARCH": HERE,
       "CLAUDE": "claude.exe", "BATCH_TIMEOUT": 75 * 60, "stamp": "TEST-0000", "sha": "deadbeef",
       "today": "2026-11-19", "base": "PROMPT {CHECKOUT} {SHA} {CARDS}\n", "log": [],
-      "queued_at": time.time(), "cards": types.SimpleNamespace(card_author=lambda p: (None, False)),
+      "queued_at": time.time(), "cards": types.SimpleNamespace(card_author=card_author, card_truncated=card_truncated,
+                                     card_unfinished=card_unfinished,
+                                     git=stub_git),
+      "shutil": shutil,
       # T_LOOP_F was refused on 5.5 in an earlier run, so it starts this one on Opus 5 (2026-12-02)
-      "start_step": {"T_LOOP_F": 1},
+      "start_step": {"T_LOOP_F": 1}, "start_cause": {},
       "MODEL_CHAIN": CHAIN, "MODEL_NAMES": {"claude-opus-5-5": "Claude Opus 5.5",
                                             "claude-opus-5": "Claude Opus 5",
                                             "claude-sonnet-5": "Claude Sonnet 5"},
@@ -117,11 +160,13 @@ ns = {"os": os, "time": time, "json": json, "re": re, "subprocess": subprocess, 
       "LOCK": LOCK, "dry": False, "LOCK_HELD": LOCK_HELD}
 # digest_by_at() and the batch construction come from the SHIPPED file, not hand-built here, so this
 # tests what runs (CodeRabbit, PR #1141).
-ns["queue"] = ["T_LOOP_A", "T_LOOP_B", "T_LOOP_C", "T_LOOP_D", "T_LOOP_E", "T_LOOP_F"]
+ns["queue"] = ["T_LOOP_A", "T_LOOP_B", "T_LOOP_C", "T_LOOP_D", "T_LOOP_E", "T_LOOP_F", "T_LOOP_G", "T_LOOP_H",
+               "T_LOOP_I", "T_LOOP_K"]
 ns["BATCH"] = int(re.search(r"^BATCH = (\d+)$", text, re.M).group(1))
 ns["ocrd"], ns["manifest"] = set(), []   # none of these papers is a scan
 exec(compile("if True:\n" + text[text.index("    batches = [queue["):start], SRC, "exec"), ns)
-exec(compile(text[text.index("def digest_by_at(step):"):text.index("\nargs = sys.argv[1:]")], SRC, "exec"), ns)
+exec(compile(text[text.index("def digest_by_at(step"):text.index("\nargs = sys.argv[1:]")], SRC, "exec"), ns)
+exec(compile(text[text.index("def card_state(path):"):text.index("def run_digest_prep():")], SRC, "exec"), ns)
 exec(compile(saver, SRC, "exec"), ns)     # def save_log and def touch_lock, as shipped
 # the startup-diagnostic pattern the loop reads, as shipped (CodeRabbit, PR #1141)
 pat = text[text.index("STARTUP_FAILURE = re.compile("):]
@@ -153,7 +198,11 @@ check(by_call == [(["T_LOOP_A"], CHAIN[0]),                       # timed out: n
                   (["T_LOOP_C"], CHAIN[0]), (["T_LOOP_C"], CHAIN[1]), (["T_LOOP_C"], CHAIN[2]),
                   (["T_LOOP_D"], CHAIN[0]), (["T_LOOP_D"], CHAIN[1]), (["T_LOOP_D"], CHAIN[2]),
                   (["T_LOOP_E"], CHAIN[0]), (["T_LOOP_E"], CHAIN[1]), (["T_LOOP_E"], CHAIN[2]),
-                  (["T_LOOP_F"], CHAIN[1])],
+                  (["T_LOOP_F"], CHAIN[1]),
+                  (["T_LOOP_G"], CHAIN[0]), (["T_LOOP_G"], CHAIN[1]),
+                  (["T_LOOP_H"], CHAIN[0]), (["T_LOOP_H"], CHAIN[1]),
+                  (["T_LOOP_I"], CHAIN[0]),
+                  (["T_LOOP_K"], CHAIN[0]), (["T_LOOP_K"], CHAIN[1])],
       "each paper walked the chain as far as it had to, in one run (%s)" % by_call)
 check(calls[1]["cmd"][1:4] == ["-p", "--model", "claude-opus-5-5"],
       "the default model is passed explicitly, so a card always records which model wrote it")
@@ -169,15 +218,53 @@ check(len([e for e in log if e["stem"] == "T_LOOP_C"]) == 3
       "every step of a chained paper is logged, with its own model")
 check(all(e["flagged"] for e in log if e["stem"] == "T_LOOP_D") and not t["T_LOOP_D"]["card_written"],
       "a paper refused on every model is logged flagged at each step, with no card")
-check("- T_LOOP_D: refused on every model (%s); digest it by hand, or hand it to ChatGPT after Shafer's "
+check("- T_LOOP_D: refused or cut off on every model (%s); digest it by hand, or hand it to ChatGPT after Shafer's "
       "retention check" % ", ".join(CHAIN) in lines,
       "the report says a paper refused on every model needs a hand digest")
 refusals = [m for m in said if m.startswith("- T_LOOP_C: the safeguards refused")]
 check(refusals == ["- T_LOOP_C: the safeguards refused it on claude-opus-5-5",
                    "- T_LOOP_C: the safeguards refused it on claude-opus-5"],
       "the report names the model each refusal came from (%s)" % refusals)
-check(lines.count("refused on every model") == 1,
+check(lines.count("refused or cut off on every model") == 1,
       "only the paper refused on all three is announced as needing a hand digest")
+
+# 2b. a write cut off partway is not a card (2026-12-02): the fragment goes, the next model writes it
+g = [e for e in log if e["stem"] == "T_LOOP_G"]
+check([(e["model"], e["card_written"], e.get("cut_off", False)) for e in g]
+      == [(CHAIN[0], False, True), (CHAIN[1], True, False)],
+      "a cut-off card is logged not written and cut off, and Opus 5's card is the written one (%s)" % g)
+KEPT = os.path.join(WORK, "cut_off_cards", "TEST-0000")
+check("- T_LOOP_G: the card was cut off mid-write on claude-opus-5-5; the fragment is moved to %s"
+      % os.path.join(KEPT, "T_LOOP_G.claude-opus-5-5.md") in lines,
+      "the report says the card was cut off, on which model, and where the fragment went")
+check(open(os.path.join(KEPT, "T_LOOP_G.claude-opus-5-5.md"), encoding="utf-8").read() == FRAGMENT,
+      "the fragment is kept aside, never deleted: a person's draft would look the same (Devin, #1173)")
+check([c["model"] for c in calls if c["stems"] == ["T_LOOP_H"]] == CHAIN[:2],
+      "a cut-off REWRITE puts the old card back and still goes to Opus 5: the runner's own restore is not "
+      "taken for an edit made during the run (Devin, #1173)")
+check("the card it replaced restored" in [m for m in said if m.startswith("- T_LOOP_H: the card was cut")][0],
+      "the report says the committed card was restored")
+check(open(os.path.join(CARDS, "T_LOOP_H.md"), encoding="utf-8").read() == CARD,
+      "and Opus 5's card is what is left for H")
+check(open(os.path.join(CARDS, "T_LOOP_G.md"), encoding="utf-8").read() == CARD,
+      "what is left on disk is Opus 5's whole card, not the fragment")
+check("retried on claude-opus-5 after Claude Opus 5.5" in calls[13]["prompt"],
+      "the card written after a cut-off names Opus 5 as its writer")
+check(not g[0]["flagged"], "a cut-off is not logged as a refusal: the CLI exited 0")
+k = [e for e in log if e["stem"] == "T_LOOP_K"]
+check([(e["model"], e["card_written"], e.get("cut_off", False), e["flagged"]) for e in k]
+      == [(CHAIN[0], False, True, False), (CHAIN[1], True, False, False)],
+      "a classifier stop before any write is logged cut off (not flagged) and Opus 5 writes the card (%s)" % k)
+check("- T_LOOP_K: a safety classifier stopped claude-opus-5-5 before it wrote the card" in lines,
+      "...and the report says so")
+check("after Claude Opus 5.5's write was cut off), 2026-11-19" in calls[13]["prompt"],
+      "the card written after a cut-off says so in digest_by, not that the safeguards refused it (CodeRabbit, #1173)")
+check(open(os.path.join(CARDS, "T_LOOP_I.md"), encoding="utf-8").read() == DRAFT,
+      "a session's unfinished card saved during the call is left exactly where it is (CodeRabbit, #1173)")
+check("- T_LOOP_I: an unfinished card names a session as its writer; left where it is for a person" in lines,
+      "...and the report says so")
+check([e.get("cut_off", False) for e in log if e["stem"] == "T_LOOP_I"] == [False],
+      "...and it is neither a card nor a cut-off, so no later run carries it down the chain")
 
 # 3. an unavailable model ends that step for the rest of the run
 check(t["T_LOOP_E"]["untried"] is True and not t["T_LOOP_E"]["flagged"],
@@ -268,6 +355,16 @@ check(not any("not tried on" in m for m in stop_said),
       "the second paper is not reported as skipped: the run ended before it")
 check([e["stem"] for e in ns2["log"]] == ["T_STOP_A"] and ns2["log"][0]["untried"] is True,
       "the paper the CLI never ran is logged untried, so nothing counts against its tries")
+
+# 9. two fragments of one paper by one model are both kept: the second never overwrites the first, which may be a
+#    session's draft without a digest_by line (CodeRabbit, PR #1173)
+for i in range(2):
+    open(os.path.join(CARDS, "T_LOOP_J.md"), "w", encoding="utf-8").write("frag %d" % i)
+    ns["discard_fragment"]("T_LOOP_J", KEPT, "claude-opus-5")
+both = sorted(f for f in os.listdir(KEPT) if f.startswith("T_LOOP_J."))
+check(both == ["T_LOOP_J.claude-opus-5-2.md", "T_LOOP_J.claude-opus-5.md"]
+      and sorted(open(os.path.join(KEPT, f), encoding="utf-8").read() for f in both) == ["frag 0", "frag 1"],
+      "a second fragment of one paper goes to a file of its own (%s)" % both)
 
 print("\n%s" % ("ALL PASS" if not fails else "FAILURES:\n  " + "\n  ".join(fails)))
 sys.exit(1 if fails else 0)
