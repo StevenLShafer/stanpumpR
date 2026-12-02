@@ -228,7 +228,7 @@ test_that("each field is shown, and its tip names its readers, only while a read
                fixed = TRUE)
   table <- helpFieldReadersTableMarkdown()
   expect_match(table,
-               paste0("| Race | 27 | [apixaban](help:drugs/apixaban), ",
+               paste0("| Race | 28 | [apixaban](help:drugs/apixaban), ",
                       "[apixabanVTE](help:drugs/apixabanVTE), ",
                       "[aprocitentan](help:drugs/aprocitentan), ",
                       "[baloxavir](help:drugs/baloxavir), ",
