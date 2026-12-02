@@ -162,7 +162,10 @@ test_that("the Shunt fraction slider sets the tube's shunt, 0 to 50% (Shafer, 20
   # Visualizer is sent no arterial line of its own
   o0 <- gasArterialOxygen(gasRun("sevoflurane", 2, TRUE, shunt = 0))
   expect_equal(o0$PaO2, o0$PAO2)
-  expect_null(gasRunArterialOxygen(gasRun("sevoflurane", 2, TRUE, shunt = 0)))
+  # (the run's arterial oxygen is carried all the same, for the Visualizer's
+  # oxygen graphs: Codex's round-4 audit, F-03, 2026-12-02)
+  r0 <- gasRunArterialOxygen(gasRun("sevoflurane", 2, TRUE, shunt = 0))
+  expect_equal(r0$PaO2, r0$PAO2)
   # A physiology event records it, reads it back and runs on it
   s <- physiologyEventEncode(c(endobronchial = 1, shunt = 0.3))
   expect_equal(s, "endobronchial=1;shunt=0.3")

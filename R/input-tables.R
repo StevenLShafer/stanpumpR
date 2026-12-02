@@ -151,7 +151,7 @@ gasEarliestRow <- function(time, rows, reference = NULL) {
 # row is added at once with a BLANK dose, and a blank oxygen dose is filled in
 # when the nitrous oxide flow becomes known.  An oxygen dose the user has
 # entered -- including an explicit 0 -- is never overwritten.
-ensureGasOxygen <- function(DT, altitude = 0) {
+ensureGasOxygen <- function(DT, altitude = 0, reference = NULL) {
   if (!is.data.frame(DT) || !all(c("Drug", "Time", "Dose", "Units") %in% names(DT))) return(DT)
 
   drug <- as.character(DT$Drug)
@@ -159,11 +159,18 @@ ensureGasOxygen <- function(DT, altitude = 0) {
   if (length(n2o) == 0) return(DT)
 
   dose <- suppressWarnings(as.numeric(as.character(DT$Dose)))
-  firstFlow <- function(rows) {
-    d <- dose[rows]
-    d <- d[!is.na(d) & d > 0]
-    if (length(d) == 0) 0 else d[1]
+  # The first flow above 0 in TIME, as the simulation reads the table, and
+  # not in the order of its rows (Codex's round-4 audit, C-01: nitrous oxide
+  # 1 L/min at 10 entered above 4 L/min at 0 was given 0.27 L/min of oxygen
+  # from 10, and the same rows the other way round 1.1 L/min from 0).  Rows
+  # whose time cannot be read come after those that can, in table order.
+  when <- gasTimeValue(as.character(DT$Time), reference)$value
+  firstRow <- function(rows) {
+    rows <- rows[!is.na(dose[rows]) & dose[rows] > 0]
+    if (length(rows) == 0) return(NA_integer_)
+    rows[order(is.na(when[rows]), when[rows], rows)][1]
   }
+  firstFlow <- function(rows) { r <- firstRow(rows); if (is.na(r)) 0 else dose[r] }
   Q_N2O <- firstFlow(n2o)
   Q_air <- firstFlow(which(drug == "air"))
 
@@ -189,7 +196,8 @@ ensureGasOxygen <- function(DT, altitude = 0) {
     # Directly below the last nitrous oxide row, starting when it starts.
     at  <- max(n2o)
     new <- DT[at, , drop = FALSE]
-    start <- DT$Time[n2o[1]]
+    first <- firstRow(n2o)
+    start <- DT$Time[if (is.na(first)) n2o[1] else first]
     new$Drug <- "oxygen"; new$Dose <- target; new$Units <- "L/min"
     new$Time <- if (is.na(start) || start == "") "0" else start
     DT <- rbind(DT[seq_len(at), , drop = FALSE], new, DT[-seq_len(at), , drop = FALSE])
@@ -497,7 +505,7 @@ gasFlowsAtStart <- function(time, start, reference = NULL) {
 # Returns DT untouched when no rule applies, so callers can detect a change
 # with identicalTable().
 applyGasTableRules <- function(DT, weight = 70, altitude = 0, reference = NULL) {
-  DT <- ensureGasOxygen(DT, altitude)
+  DT <- ensureGasOxygen(DT, altitude, reference)
   DT <- roundGasFlows(DT)
   DT <- ensureGasVentilation(DT, weight, reference)
   ensureGasAir(DT, weight, altitude, reference)

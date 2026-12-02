@@ -215,3 +215,34 @@ test_that("a washout with rebreathing runs at the flow without the vaporizer tur
                                 gasVapourAdds = function(body) FALSE)
   expect_equal(w$rate$desflurane, plain$rate$desflurane, tolerance = 1e-12)
 })
+
+# ---- Codex's round-4 audit (2026-12-02) -------------------------------------
+test_that("F-03: at a shunt of 0 the Visualizer is sent the oxygen the plot draws", {
+  d <- gasRows(c("oxygen", "sevoflurane", "ventilation"), c(2, 2, 4.5))
+  sim <- simulateGases(d, 70, 40, maximum = 20, height = 170, sex = "male", shunt = 0)
+  e <- gasDrugEntries(sim, d, maximum = 20, age = 40)
+  run <- viewerGasRun(e$sevoflurane, 0, 20)
+  for (k in c("paO2", "alveolarO2", "saturation")) expect_length(run[[k]], length(run$t))
+  # arterial is alveolar with no shunt, and it is the plot's own arterial oxygen
+  expect_equal(run$paO2, run$alveolarO2, tolerance = 1e-6)
+  ao <- gasArterialOxygen(sim)
+  expect_equal(utils::tail(run$saturation, 1), utils::tail(ao$SaO2, 1), tolerance = 1e-6)
+})
+
+test_that("C-01: nitrous oxide's oxygen does not depend on the order of the rows", {
+  rows <- function(order) {
+    d <- data.frame(Drug = c("nitrousOxide", "nitrousOxide", "ventilation"), Time = c("10", "0", "0"),
+                    Dose = c("1", "4", "4.5"), Units = "L/min", stringsAsFactors = FALSE)[order, ]
+    rownames(d) <- NULL
+    applyGasTableRules(d, 70)
+  }
+  key <- function(d) { d <- d[order(d$Drug, as.numeric(d$Time)), ]; paste(d$Drug, d$Time, d$Dose) }
+  a <- rows(c(1, 2, 3)); b <- rows(c(2, 1, 3)); c3 <- rows(c(3, 1, 2))
+  expect_identical(key(a), key(b))
+  expect_identical(key(a), key(c3))
+  # the oxygen for the flow in force at the start, from the start
+  o2 <- a[a$Drug == "oxygen", ]
+  expect_equal(o2$Time, "0")
+  expect_equal(as.numeric(o2$Dose), 1.1)
+  expect_false("air" %in% a$Drug)
+})

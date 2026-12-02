@@ -42,6 +42,8 @@
 #   ROUND             1, 2, 3 or 4 (default 3)
 #   STANPUMPR_COMMIT  default the commit that round's prompt names
 #   GASMAN_COMMIT     default the commit both prompts name
+#   MAX_FILES         also write the bundle as NAME-part1.zip, -part2.zip, ...
+#                     of at most this many files each (100 for Antigravity)
 #   GASMAN_REPO       a local clone of rasman/gasmanonline to read from instead
 #                     of fetching (it must contain GASMAN_COMMIT)
 # -----------------------------------------------------------------------------
@@ -414,4 +416,22 @@ numbered SUPPLEMENT-NUMBERED.txt "supplementary stanpumpR files" "${SUPP[@]}"
 (cd "$DEST" && find . -type f ! -name MANIFEST.sha256 | LC_ALL=C sort | xargs sha256sum > MANIFEST.sha256)
 (cd "$OUT" && zip -qr "$NAME.zip" "$NAME")
 echo "$OUT/$NAME.zip"
+# An auditor that cannot take a zip of more than so many files (Antigravity:
+# 100; Steven L. Shafer, 2026-12-02) is given the same folder in parts,
+# MAX_FILES files at most in each: part 1 has the numbered text, the index,
+# the diff and the manifest, which are all an auditor that runs no code
+# needs, and the parts unzip into one folder.
+if [ -n "${MAX_FILES:-}" ]; then
+  LIST="$TMP/files.txt"
+  (cd "$OUT" && { find "$NAME" -maxdepth 1 -type f | LC_ALL=C sort
+                  find "$NAME" -mindepth 2 -type f | LC_ALL=C sort; }) > "$LIST"
+  rm -f "$OUT/$NAME"-part*.zip
+  split -l "$MAX_FILES" -d -a 2 "$LIST" "$TMP/part"
+  n=0
+  for part in "$TMP"/part[0-9][0-9]; do
+    n=$((n + 1))
+    (cd "$OUT" && zip -q "$NAME-part$n.zip" -@ < "$part")
+    echo "$OUT/$NAME-part$n.zip ($(wc -l < "$part") files)"
+  done
+fi
 echo "$(find "$DEST" -type f | wc -l) files; CORE-NUMBERED.txt $(wc -c < "$DEST/CORE-NUMBERED.txt") bytes, SUPPLEMENT-NUMBERED.txt $(wc -c < "$DEST/SUPPLEMENT-NUMBERED.txt") bytes"

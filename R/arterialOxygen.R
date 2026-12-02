@@ -399,8 +399,12 @@ gasArterialOxygen <- function(sim)
 #' @keywords internal
 gasRunArterialOxygen <- function(sim, phStat = FALSE)
 {
-  bodies <- if (!is.null(sim$bodySteps)) sim$bodySteps$body else list(sim$body)
-  if (!any(vapply(bodies, gasShunt, numeric(1)) > 0)) return(NULL)
+  # With no shunt too: the arterial blood is then the end-capillary blood,
+  # and the Visualizer's oxygen graphs and the plot's arterial oxygen panel
+  # show the same run (Codex's round-4 audit, F-03: at a shunt of 0 the plot
+  # drew PaO2 and SaO2 and the Visualizer was sent none of the three).  Not
+  # in GasMan's mode, which has no arterial oxygen to show.
+  if (isTRUE(sim$body$volumesAsStated)) return(NULL)
   ao <- gasArterialOxygen(sim)
   # The tension as the app shows it: as read at 37 C (alpha-stat) unless the
   # pH-stat display is on (R/gasDrugEntries.R)
