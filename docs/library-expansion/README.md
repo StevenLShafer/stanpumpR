@@ -152,3 +152,33 @@ Its prompt is `weekly-routine-prompt.md`, below the `---` line. A change to what
 - **Hydroxychloroquine was implemented** (Carmichael 2003, 123 adults with rheumatoid arthritis, whole blood) in its own draft pull request, #1020. Its steady-state average is the paper's; its one-compartment half-life of 42 hours is a middle phase, so accumulation and washout are drawn too fast, which its page says. Whether that is acceptable is a decision for Steven, in the pull request.
 - **Primaquine is blocked on a decision**: its two sources differ 2.5-fold in apparent clearance (card `papers/digests/PMID_38773528.md`, `plan.csv`). Mihaly 1985 (PMID 4027117), an intravenous-tracer study, lies between them and is free in PubMed Central.
 - **The six priority-1 biologics with no nlmixr2lib model** (recombinant factor VIIa, idarucizumab, andexanet alfa, prothrombin complex concentrate, alteplase, vilobelimab) still have no source in the archive. The leads are in the table under *Status on 2026-11-18*.
+
+### Weekly run, 2026-11-29
+
+- **nlmixr2lib had not moved** (e27cf73). The cross-check and candidate lists were rerun against master 2b038a4; dolutegravir, now in the library, drops out of `missing-drugs.md` and the picks.
+- **No pick or report lead arrived.** All 49 papers marked missing were searched again by exact `PMID_` and `DOI_` file name, with a known file as the control. Thirteen PDFs were filed on 2026-11-27 and 2026-11-28, none of them a pick. Three of them settle rows elsewhere, not in this plan: Kim 2024 (PMID 38675160, teicoplanin, already in the library), Brekkan 2016 (PMID 26806557, a plasma-derived factor IX for the BeneFIX model Shafer asked for, a row of `papers/pending-work.csv`) and Hureau 2026 (PMID 42994620, fibrinogen in postpartum haemorrhage, the fibrinogen row's `to_obtain`). 30 picks and 9 report leads are still to download, all 30 picks free in PubMed Central.
+- **Statuses brought up to date:** dolutegravir (#997), Avycaz (#933) and imipenem (#937) have merged and are `done`. Primaquine is `in_progress` in #1046 (Chotsiri 2024, Shafer's choice of 2026-11-29).
+- **Chloroquine was implemented** in its own draft pull request, #1050. The source is Abd-Rahman 2020 (PMID 32415986), its whole-blood fit, chosen over nlmixr2lib's larger Höglund 2016, whose dose basis, matrix and Table 1 cannot be settled from the paper.
+- **Amodiaquine is blocked** on a decision of Shafer's. It is given almost only with artesunate (ASAQ, not US-approved), and both picks are in pregnant women.
+- **Mefloquine is blocked** on its pick's supplement (`PMID_30455233_sup1`): the dose basis and matrix are only there. Its cohort is pregnant women.
+- **Not taken up this run:** atovaquone-proguanil, pyronaridine and sulfadoxine-pyrimethamine. They are next in plan order, and each is a two-component product, so each will meet the combination-product rule.
+
+### Weekly run, 2026-11-30
+
+- **nlmixr2lib had not moved** (e27cf73). The cross-check and candidate lists were rerun against master 59d48b6, which carried the 2026-11-29 run's unmerged changes (#1051) forward; this run supersedes that pull request.
+- **No pick or report lead arrived.** All 49 papers marked missing were searched again by exact `PMID_` and `DOI_` file name, with `PMID_40796001.pdf` as the control (found). 29 picks and 9 report leads are still to download, all 29 picks free in PubMed Central.
+- **Rilpivirine was implemented** (Aouri 2017, PMID 27799217; the oral 25 mg tablet) in its own draft pull request, #1078. Its 24-h half-life is shorter than the label's 50 h, the samples stopping by about 28 h, so washout and a missed dose are drawn too fast, which its page says.
+- **Lamivudine was implemented** (Bouazza 2011, PMID 21576443; 580 children, adults by weight) in its own draft pull request, #1079.
+- **Doravirine is blocked on papers**: its pick, Vaddady 2020, prints no parameters (they are in Table S1), and the model it re-estimates, Yee 2019 (PMID 30745394), is not in the archive; requested in `papers/pending-work.csv`.
+- **Efavirenz was passed over**: the raltegravir pull request (#1077) records that the archive holds no complete efavirenz model and requests Csajka 2003 (PMID 12545140).
+- **Statuses brought up to date:** bictegravir (Biktarvy, #1068) and raltegravir (#1077) are `in_progress`.
+- **Pyronaridine and sulfadoxine-pyrimethamine** stay `planned` and were skipped again: neither is US-approved, and each is given only in combination (Pyramax; Fansidar), so whether to include them at all is a decision for Steven under the combination-only rule.
+
+### Weekly run, 2026-12-01
+
+- **nlmixr2lib had not moved** (e27cf73). The cross-check and candidate lists were rerun against master 8e5c9ab, which carried the 2026-11-30 run's unmerged changes (#1080) forward; this run supersedes that pull request and the 2026-11-29 one (#1051).
+- **Three papers arrived**, all filed on 2026-11-30 under `PMID_` names and all already used by drugs built from copies Shafer supplied in session: moxifloxacin's Willmann 2019 (PMID 31310051), levofloxacin's Tao 2026 (PMID 42003577) and cefuroxime's Schouwenburg 2026 (PMID 41182478). The other 46 papers marked missing were searched again by exact `PMID_` and `DOI_` file name, with `PMID_40796001.pdf` as the control (found). 22 picks and 9 report leads are still to download, all 22 picks free in PubMed Central.
+- **No drug was implemented.** The next two drugs in plan order that nobody else is on are both blocked on a decision of Steven's:
+  - **Atazanavir**: its pick, Hong 2011 (PMID 21930880, read on the PDF), does not reproduce its own Table 5 adult exposures by superposition (the steady-state peak about 40% low). The alternative is Kengo 2025 (PMID 40796001), whose supplement is not archived. The question is on Hong's card.
+  - **Kaletra**: its pick, Schipani 2012, already carries an open `[decision]` on its card about its combined clearance equation.
+- **Statuses brought up to date:** primaquine, tenofovir (as tenofovir alafenamide's metabolite), emtricitabine, nevirapine and zidovudine are in the library and `done`; darunavir (#1112), amoxicillin (#1113), furosemide and allopurinol (#1115) are `in_progress`. Pyronaridine and sulfadoxine-pyrimethamine stay `planned`, skipped again on the combination-only question; efavirenz stays waiting for Csajka 2003.

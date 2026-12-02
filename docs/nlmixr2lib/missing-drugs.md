@@ -9,7 +9,7 @@ Components that are given only in a combination product are listed apart, from
 `docs/library-expansion/combination-only.csv`: they are not drugs of their own in stanpumpR.
 Whether a drug is wanted is decided in `docs/library-expansion/plan.csv`.
 
-## Candidates (1121)
+## Candidates (1096)
 
 | drug | models | largestStudyN | largestStudy | mentionedIn |
 |---|---|---|---|---|
@@ -91,7 +91,6 @@ Whether a drug is wanted is decided in `docs/library-expansion/plan.csv`.
 | elagolix |  1 |   2168 | Beck_2022_elagolix |  |
 | certolizumab |  1 |   2157 | Wade_2015_certolizumab |  |
 | lebrikizumab |  1 |   2148 | Zhu_2017_lebrikizumab |  |
-| ceftazidime | 19 |   2130 | Franzese_2022_ceftazidime |  |
 | eptinezumab |  1 |   2123 | Baker_2020_eptinezumab |  |
 | serplulimab |  2 |   2110 | Wang_2026_serplulimab |  |
 | sarilumab |  3 |   2082 | Ma_2020_sarilumab_das28crp |  |
@@ -102,7 +101,6 @@ Whether a drug is wanted is decided in `docs/library-expansion/plan.csv`.
 | bevacizumab | 14 |   1963 | Schneider_2025_bevacizumab_nsclc_tgi |  |
 | ritlecitinib | 12 |   1958 | Huh_2025_ritlecitinib_lymphocytes |  |
 | omalizumab |  7 |   1928 | Lowe_2009_omalizumab |  |
-| amlodipine |  3 |   1927 | Song_2013_amlodipine | antihypertensiveRegistry |
 | lenvatinib |  9 |   1921 | Majid_2024_lenvatinib |  |
 | ligelizumab |  1 |   1907 | Bienczak_2025_ligelizumab |  |
 | risankizumab |  4 |   1899 | Suleiman_2019_risankizumab |  |
@@ -111,12 +109,9 @@ Whether a drug is wanted is decided in `docs/library-expansion/plan.csv`.
 | galcanezumab |  1 |   1889 | Kielbasa_2020_galcanezumab |  |
 | ribavirin |  2 |   1841 | Mensing_2017_ribavirin |  |
 | baloxavir |  2 |   1827 | Koshimichi_2020_baloxavir |  |
-| moxifloxacin | 11 |   1821 | You_2026_moxifloxacin_ttp14d | pregnancyRegistry |
 | palivizumab |  1 |   1800 | Robbie_2012_palivizumab |  |
-| doravirine |  3 |   1743 | Vaddady_2020_doravirine |  |
 | roflumilast |  2 |   1699 | Facius_2018_roflumilast |  |
 | niraparib |  1 |   1686 | Gaffney_2026_niraparib |  |
-| cabotegravir |  4 |   1647 | Han_2022_cabotegravir |  |
 | ramucirumab |  1 |   1639 | OBrien_2017_ramucirumab |  |
 | sugemalimab |  5 |   1628 | Wang_2024_sugemalimab |  |
 | gefapixant |  1 |   1618 | Chawla_2023_gefapixant |  |
@@ -141,7 +136,6 @@ Whether a drug is wanted is decided in `docs/library-expansion/plan.csv`.
 | asunaprevir |  2 |   1239 | Zhu_2018_asunaprevir |  |
 | molnupiravir |  1 |   1207 | Bihorel_2023_molnupiravir |  |
 | telavancin |  1 |   1205 | VanWart_2025_telavancin |  |
-| imipenem | 24 |   1197 | Patel_2022_imipenem |  |
 | entinostat |  1 |   1196 | Wang_2020_entinostat_nivolumab_ipilimumab_qsp |  |
 | nintedanib |  4 |   1191 | Schmid_2017_nintedanib |  |
 | nemolizumab |  4 |   1170 | Takechi_2025_nemolizumab_mbma_iga |  |
@@ -211,7 +205,7 @@ Whether a drug is wanted is decided in `docs/library-expansion/plan.csv`.
 | tebipenem |  3 |    746 | Ganesan_2023_tebipenem |  |
 | delamanid |  4 |    744 | Wang_2020_delamanid |  |
 | daratumumab |  3 |    742 | Luo_2021_daratumumab |  |
-| efavirenz | 22 |    742 | Vujkovic_2018_efavirenz |  |
+| efavirenz | 20 |    742 | Vujkovic_2018_efavirenz | antihypertensiveRegistry |
 | paliperidone |  2 |    741 | PillaReddy_2013_paliperidone_panss_subscales | pregnancyRegistry |
 | ziprasidone |  2 |    741 | PillaReddy_2013_ziprasidone_panss_subscales |  |
 | febuxostat |  4 |    735 | Hirai_2016_febuxostat |  |
@@ -262,7 +256,6 @@ Whether a drug is wanted is decided in `docs/library-expansion/plan.csv`.
 | darbepoetinalfa |  3 |    573 | Agoram_2006_darbepoetin_alfa_cia_hemoglobin |  |
 | taranabant |  1 |    572 | Li_2010_taranabant |  |
 | plazomicin |  1 |    564 | Trang_2019_plazomicin |  |
-| dolutegravir | 11 |    563 | Zhang_2015_dolutegravir | antidiabeticRegistry |
 | iohexol |  3 |    563 | Taubert_2018_iohexol |  |
 | asenapine |  1 |    561 | Dogterom_2018_asenapine |  |
 | dutogliptin |  1 |    561 | Marier_2014_dutogliptin |  |
@@ -288,7 +281,6 @@ Whether a drug is wanted is decided in `docs/library-expansion/plan.csv`.
 | pertuzumab |  2 |    489 | Wang_2021_pertuzumab |  |
 | clesacostat |  1 |    487 | Hughes_2025_clesacostat |  |
 | oxcarbazepine |  4 |    487 | Jang_2021_oxcarbazepine | antiseizureRegistry;pregnancyRegistry |
-| tenofovir | 25 |    486 | Thoueille_2023_tenofovir_alafenamide | pregnancyRegistry |
 | bepirovirsen |  1 |    479 | Youssef_2024_bepirovirsen |  |
 | teduglutide |  3 |    478 | Marier_2021_teduglutide |  |
 | isatuximab |  3 |    476 | Fau_2020_isatuximab |  |
@@ -318,7 +310,7 @@ Whether a drug is wanted is decided in `docs/library-expansion/plan.csv`.
 | brigatinib | 23 |    442 | Gupta_2021_brigatinib |  |
 | elotuzumab |  2 |    440 | Ide_2022_elotuzumab |  |
 | ontamalimab |  1 |    440 | Wang_2020_ontamalimab |  |
-| rifampicin | 29 |    440 | Gafar_2026_rifampicin |  |
+| rifampicin | 29 |    440 | Gafar_2026_rifampicin | pregnancyRegistry |
 | amlitelimab |  1 |    439 | Tiraboschi_2025_amlitelimab |  |
 | mosunetuzumab | 13 |    439 | Bender_2024_mosunetuzumab |  |
 | sonidegib |  1 |    436 | Goel_2016_Sonidegib |  |
@@ -330,8 +322,6 @@ Whether a drug is wanted is decided in `docs/library-expansion/plan.csv`.
 | valbenazine |  2 |    425 | Nguyen_2025_valbenazine |  |
 | imetelstat |  1 |    424 | GonzalezSales_2024_imetelstat |  |
 | pixavir |  1 |    423 | Yang_2026_pixavir |  |
-| isavuconazole |  6 |    421 | Desai_2016_isavuconazole_secure |  |
-| nevirapine |  6 |    414 | Bienczak_2016_nevirapine |  |
 | rocatinlimab |  1 |    413 | Okada_2025_rocatinlimab |  |
 | danicopan |  1 |    407 | Chen_2026_danicopan |  |
 | rifapentine |  4 |    405 | Savic_2017_rifapentine |  |
@@ -358,7 +348,6 @@ Whether a drug is wanted is decided in `docs/library-expansion/plan.csv`.
 | bevurogant |  2 |    353 | Ooi_2023_bevurogant |  |
 | sotatercept |  1 |    350 | AitOudhia_2024_sotatercept |  |
 | pyronaridine |  1 |    349 | Ayyoub_2016_pyronaridine |  |
-| raltegravir |  6 |    349 | Gurjar_2023_raltegravir | pregnancyRegistry |
 | batefenterol |  2 |    347 | Ambery_2015_batefenterol_fev1 |  |
 | pevonedistat |  1 |    346 | Faessel_2019_pevonedistat |  |
 | levocetirizine |  2 |    343 | Hussein_2005_levocetirizine |  |
@@ -384,7 +373,6 @@ Whether a drug is wanted is decided in `docs/library-expansion/plan.csv`.
 | ticagrelor |  2 |    303 | Astrand_2019_ticagrelor |  |
 | oxypurinol |  2 |    300 | Hishe_2023_oxypurinol |  |
 | pemigatinibphosphate |  1 |    300 | Gong_2023_pemigatinib_phosphate |  |
-| caspofungin | 11 |    299 | Yang_2022_caspofungin |  |
 | avadomide |  4 |    298 | Cheng_2021_avadomide |  |
 | sifalimumab |  2 |    298 | Zheng_2016_sifalimumab |  |
 | olaparib |  2 |    296 | Richardson_2025_olaparib |  |
@@ -419,10 +407,9 @@ Whether a drug is wanted is decided in `docs/library-expansion/plan.csv`.
 | tusamitamab |  2 |    254 | Pouzin_2022_tusamitamab |  |
 | ivosidenib |  2 |    253 | Jiang_2021_ivosidenib |  |
 | gepotidacin |  1 |    249 | Nguyen_2022_gepotidacin |  |
-| rilpivirine |  3 |    249 | Aouri_2017_rilpivirine |  |
+| rilpivirine |  3 |    249 | Aouri_2017_rilpivirine | pregnancyRegistry |
 | panitumumab |  3 |    248 | Baaz_2023_panitumumab_folfox |  |
 | cycloserine |  3 |    247 | Alghamdi_2019_cycloserine |  |
-| zidovudine |  2 |    247 | Fauchet_2013_zidovudine | pregnancyRegistry |
 | mosnodenvir |  3 |    246 | Goeyvaerts_2026_mosnodenvir |  |
 | biapenem |  1 |    245 | Chen_2024_biapenem |  |
 | cafedrine |  1 |    243 | Dings_2026_cafedrine_theodrenaline_ephedrine |  |
@@ -439,7 +426,6 @@ Whether a drug is wanted is decided in `docs/library-expansion/plan.csv`.
 | isoniazid | 20 |    235 | Wilkins_2011_isoniazid |  |
 | venetoclax | 20 |    232 | Samineni_2022_venetoclax |  |
 | turoctocogalfa |  1 |    231 | Tiede_2021_turoctocogAlfa |  |
-| abacavir |  6 |    230 | Tikiso_2021_abacavir |  |
 | angiotensin |  1 |    228 | BuchwalderCsajka_1999_angiotensin | antihypertensiveRegistry;pregnancyRegistry |
 | nipocalimab |  2 |    228 | Valenzuela_2025_nipocalimab |  |
 | atazanavir | 12 |    227 | Hong_2011_atazanavir |  |
@@ -460,7 +446,6 @@ Whether a drug is wanted is decided in `docs/library-expansion/plan.csv`.
 | cofetuzumabpelidotin |  7 |    202 | Biesdorf_2026_cofetuzumabPelidotin |  |
 | inotersen |  1 |    202 | Yu_2020_inotersen |  |
 | nitroprusside |  1 |    202 | Barrett_2015_nitroprusside | antihypertensiveRegistry;vasoactiveRegistry |
-| pantoprazole |  2 |    202 | Knebel_2011_pantoprazole |  |
 | benznidazole |  5 |    201 | Assmus_2025_benznidazole_qpcr |  |
 | cloxacillin |  1 |    200 | Beijer_2026_cloxacillin |  |
 | propyleneglycol |  3 |    200 | Olafuyi_2025_propyleneGlycol_adult |  |
@@ -474,7 +459,6 @@ Whether a drug is wanted is decided in `docs/library-expansion/plan.csv`.
 | molibresib |  1 |    193 | Krishnatry_2021_molibresib |  |
 | tribendimidine |  2 |    193 | Meister_2019_tribendimidine |  |
 | neonatalhypothermia |  1 |    192 | Favie_2020_neonatalHypothermia |  |
-| levofloxacin | 11 |    191 | Tao_2026_levofloxacin | pregnancyRegistry |
 | anthracycline |  1 |    190 | deVriesSchultink_2018_anthracycline_troponinT | pregnancyRegistry |
 | dsm265 |  1 |    190 | CherkaouiRbati_2023_dsm265 |  |
 | amyloid |  1 |    188 | vanMaanen_2025_amyloid |  |
@@ -486,7 +470,6 @@ Whether a drug is wanted is decided in `docs/library-expansion/plan.csv`.
 | ixekizumab |  3 |    184 | Jackson_2022_ixekizumab |  |
 | bay81 |  1 |    183 | Garmann_2017_BAY81_8973 |  |
 | simnotrelvir |  2 |    182 | Yao_2025_simnotrelvir |  |
-| emtricitabine |  4 |    179 | Valade_2014_emtricitabine |  |
 | colistinsulfate |  6 |    178 | Sun_2025_colistinSulfate |  |
 | doxycycline |  1 |    178 | Hopkins_2017_doxycycline |  |
 | donidalorsen |  2 |    177 | Diep_2026_donidalorsen |  |
@@ -523,7 +506,6 @@ Whether a drug is wanted is decided in `docs/library-expansion/plan.csv`.
 | siremadlin |  1 |    153 | Sou_2026_siremadlin |  |
 | ornithinephenylacetate |  1 |    152 | Wang_2022_ornithinePhenylacetate |  |
 | perampanel |  2 |    151 | Yu_2025_perampanel | antiseizureRegistry |
-| atorvastatin |  6 |    149 | Kakara_2014_atorvastatin |  |
 | nedosiran |  3 |    148 | Zhang_2025_nedosiran |  |
 | olodaterol |  1 |    148 | Borghardt_2016_olodaterol |  |
 | tapentadol |  3 |    148 | Khalil_2020_tapentadol_allometryEstimated |  |
@@ -563,7 +545,6 @@ Whether a drug is wanted is decided in `docs/library-expansion/plan.csv`.
 | glecaprevir |  1 |    126 | Thakre_2026_glecaprevir |  |
 | pibrentasvir |  1 |    126 | Thakre_2026_pibrentasvir |  |
 | epinastine |  1 |    124 | Sarashina_2005_epinastine |  |
-| hydroxychloroquine |  3 |    123 | Carmichael_2003_hydroxychloroquine |  |
 | somapacitan |  1 |    123 | Juul_2019_somapacitan |  |
 | avalglucosidasealfa |  4 |    121 | Rachedi_2025_avalglucosidaseAlfa_gmfm88 |  |
 | acyclovir |  3 |    120 | Maximova_2022_acyclovir |  |
@@ -608,7 +589,6 @@ Whether a drug is wanted is decided in `docs/library-expansion/plan.csv`.
 | tbm |  1 |    100 | Panjasawatwong_2020_tbm_mortality |  |
 | ganitumab |  1 |     99 | Zhu_2013_ganitumab |  |
 | s33138 |  1 |     99 | Bertrand_2011_S33138 |  |
-| cefuroxime |  5 |     97 | Viberg_2006_cefuroxime |  |
 | hydroxyurea |  5 |     97 | Paule_2011_hydroxyurea |  |
 | lenalidomide |  3 |     97 | Ma_2025_lenalidomide |  |
 | biib023 |  1 |     96 | Galluppi_2016_BIIB023 |  |
@@ -658,7 +638,6 @@ Whether a drug is wanted is decided in `docs/library-expansion/plan.csv`.
 | dapivirine |  1 |     79 | Kay_2018_dapivirine_pbpk |  |
 | farletuzumab |  1 |     79 | Farrell_2012_farletuzumab |  |
 | trimethoprim |  2 |     79 | Chen_2025_trimethoprim |  |
-| vonicogalfa |  1 |     79 | Bauer_2023_vonicogAlfa |  |
 | drugs |  1 |     78 | Tessier_2016_drugS | antihypertensiveRegistry;chemotherapyRegistry;chemotherapySources;pregnancyRegistry;vasoactiveRegistry |
 | ranitidine |  1 |     78 | Hawwa_2013_ranitidine |  |
 | losmapimod |  1 |     77 | Yang_2013_losmapimod |  |
@@ -740,7 +719,6 @@ Whether a drug is wanted is decided in `docs/library-expansion/plan.csv`.
 | cd123nkce |  3 |     53 | Choi_2024_cd123nkce_nhp |  |
 | dapsone |  2 |     53 | Gatti_1996_dapsone | pregnancyRegistry |
 | loperamide |  2 |     53 | Valenzuela_2025_loperamide_QTcF_M1 |  |
-| primaquine |  6 |     53 | Sridharan_2019_primaquine |  |
 | reboxetine |  2 |     53 | Benson_2010_reboxetine_apparent_qsp |  |
 | cap256v2ls |  1 |     52 | Mahomed_2025_CAP256V2LS |  |
 | cenicriviroc |  2 |     52 | Marier_2011_cenicriviroc_hiv1rna |  |
@@ -827,7 +805,6 @@ Whether a drug is wanted is decided in `docs/library-expansion/plan.csv`.
 | sumatriptan |  2 |     38 | Ohk_2022_sumatriptan |  |
 | tiapride |  1 |     38 | Huang_2026_tiapride |  |
 | doripenem |  4 |     37 | Lee_2017_doripenem |  |
-| factorix |  2 |     37 | Koopman_2023_factorix |  |
 | borneol |  1 |     36 | Zhu_2024_borneol_human_pbpk |  |
 | glenzocimab |  1 |     36 | Renaud_2020_glenzocimab |  |
 | ilofotasealfa |  1 |     36 | Peters_2016_ilofotaseAlfa |  |
@@ -919,7 +896,6 @@ Whether a drug is wanted is decided in `docs/library-expansion/plan.csv`.
 | cefmetazole |  1 |     23 | Tomizawa_2017_cefmetazole |  |
 | roscovitine |  1 |     23 | Leven_2020_roscovitine |  |
 | somatropin |  2 |     23 | Papathanasiou_2021_somatropin |  |
-| trazodone |  1 |     23 | Oggianu_2023_trazodone_human |  |
 | vestronidasealfa |  1 |     23 | Qi_2019_vestronidaseAlfa |  |
 | tamibarotene |  1 |     22 | Azechi_2024_tamibarotene_pediatric |  |
 | iminobiotin |  2 |     21 | Admiraal_2023_iminobiotin |  |
@@ -931,7 +907,6 @@ Whether a drug is wanted is decided in `docs/library-expansion/plan.csv`.
 | mavoglurant |  1 |     20 | Elmokadem_2023_mavoglurant_pbpk |  |
 | nimotuzumab |  1 |     20 | deCastroSuarez_2020_nimotuzumab |  |
 | tubocurarine |  1 |     20 | Sheiner_1979_tubocurarine |  |
-| vwffviii |  1 |     20 | Bauer_2023_vwfFviii_humateP |  |
 | clarithromycin |  2 |     19 | Shah_2025_clarithromycin | parkinsonsProducts |
 | ibritumomabtiuxetan |  2 |     19 | Morschhauser_2018_ibritumomabTiuxetan_fraction1 |  |
 | temocillin |  1 |     19 | NgougniPokem_2022_temocillin |  |
@@ -1135,7 +1110,7 @@ Whether a drug is wanted is decided in `docs/library-expansion/plan.csv`.
 | xzp5610 |  1 |      0 | Zhang_2024_XZP5610 |  |
 | zika |  1 |      0 | PiresdeMello_2018_zika_FAV_HFIM |  |
 
-## Combination-only components (18)
+## Combination-only components (17)
 
 `not_included`: no single-ingredient US product, so not a drug of its own. `decision`: labelled alone but useful only with another drug; Shafer decides.
 
@@ -1152,7 +1127,6 @@ Whether a drug is wanted is decided in `docs/library-expansion/plan.csv`.
 | piperaquine | not_included | 16 |  1000 | Wattanakul_2020_piperaquine |
 | tazobactam | not_included | 18 |  1000 | Xiao_2016_tazobactam_pneumonia |
 | taniborbactam | not_included |  1 |   607 | Fouad_2025_taniborbactam |
-| bictegravir | not_included |  3 |   572 | Ekobena_2025_bictegravir |
 | samidorphan | not_included |  1 |   521 | Sun_2021_samidorphan |
 | vaborbactam | not_included |  2 |   414 | Trang_2021_vaborbactam |
 | lopinavir | not_included | 12 |   375 | Schipani_2012_lopinavir |
