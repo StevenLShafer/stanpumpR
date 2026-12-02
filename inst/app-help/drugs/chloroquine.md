@@ -16,6 +16,8 @@ These are apparent values (divided by the bioavailability, which the oral data c
 
 **The 3-day course is right. Months of prophylaxis are not.** Sampling ended at 20 days, so the model sees the drug's distribution and a middle phase, with a half-life of 154 hours (the paper's own median is 156 hours). Chloroquine's terminal half-life is one to two months. So over a treatment course and the weeks after it the curve is the cohort's, but with weekly prophylaxis over months it settles too soon and too low, and after the last dose it falls too fast.
 
+**The curve assumes every dose was taken.** The study's doses were given under supervision; a patient taking chloroquine at home, above all weekly prophylaxis over months, may miss doses and have less drug than the curve shows.
+
 For the paper's own course the model gives a first peak of 802 ng/mL at 4.0 hours (the paper's median time to peak is also 4.0 hours) and an area under the curve of 541 µmol·h/L (the paper's median is 509).
 
 **The subjects were healthy.** They had a small, induced infection treated early. Patients with clinical malaria, and children, were not studied.
