@@ -185,6 +185,8 @@ renalDrugs <- c("mycophenolate",  # Cockcroft-Gault on CL and V1 (van Hest 2005)
                 # Cockcroft-Gault on ideal weight per 1.73 m2, bedside Schwartz
                 # under 18, on the carboxylate's clearance (Kamal 2013)
                 "oseltamivirCarboxylate",
+                # CKD-EPI 2021 eGFR on GS-441524's clearance (Roberts 2024)
+                "remdesivirGS441524",
                 # Cockcroft-Gault, and Schwartz under 13, on clearance as a hinge (Zuo 2020)
                 "zanamivir")
 

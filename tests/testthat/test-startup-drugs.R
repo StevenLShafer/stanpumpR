@@ -16,6 +16,8 @@ test_that("every drug that can be dosed has a category the menu knows", {
                   "aprocitentan", "colistin", "MEGX", "norpethidine", "PPX", "OR1896", "tenofovir", "canrenone",
                   # oseltamivir's active metabolite (R/drugs_oseltamivir.R)
                   "oseltamivirCarboxylate",
+                  # remdesivir's nucleoside metabolite (R/drugs_remdesivir.R)
+                  "remdesivirGS441524",
                   # esketamine's metabolite, formed in its hepatic compartment
                   # (R/drugs_noresketamine.R)
                   "noresketamine",

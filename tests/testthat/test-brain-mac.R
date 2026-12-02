@@ -31,7 +31,15 @@ test_that("the MAC panel draws the brain MAC as its effect site, the threshold o
   m <- entries[["MAC"]]$results
   b <- gasBrainMac(r$sim)
   expect_equal(m$Y[m$Site == "Effect Site"], b$Y)
-  expect_equal(m$Y[m$Site == "Plasma"], r$sim$results$Y[r$sim$results$Drug == "MAC"])
+  # the end-tidal MAC as a monitor samples it: the engine's alveolar MAC with
+  # the alveolar dead space's tenth of the inspired gas (gasEndTidalShown())
+  bodies <- if (is.null(r$sim$bodySteps)) list(r$sim$body) else r$sim$bodySteps$body
+  rows <- if (is.null(r$sim$bodyRow)) rep(1L, length(r$sim$timeLine)) else r$sim$bodyRow
+  inspired <- gasMacSum(r$sim$state, 1L, rows, bodies, r$sim$age)
+  alveolar <- r$sim$results$Y[r$sim$results$Drug == "MAC"]
+  d <- GAS_CO2_ALVEOLAR_DEAD_SPACE
+  expect_equal(m$Y[m$Site == "Plasma"], (1 - d) * alveolar + d * inspired)
+  expect_equal(m$Y[m$Site == "Plasma"][1], 0)
   expect_false(isTRUE(all.equal(m$Y[m$Site == "Effect Site"], m$Y[m$Site == "Plasma"])))
 })
 
