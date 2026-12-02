@@ -182,3 +182,23 @@ Its prompt is `weekly-routine-prompt.md`, below the `---` line. A change to what
   - **Atazanavir**: its pick, Hong 2011 (PMID 21930880, read on the PDF), does not reproduce its own Table 5 adult exposures by superposition (the steady-state peak about 40% low). The alternative is Kengo 2025 (PMID 40796001), whose supplement is not archived. The question is on Hong's card.
   - **Kaletra**: its pick, Schipani 2012, already carries an open `[decision]` on its card about its combined clearance equation.
 - **Statuses brought up to date:** primaquine, tenofovir (as tenofovir alafenamide's metabolite), emtricitabine, nevirapine and zidovudine are in the library and `done`; darunavir (#1112), amoxicillin (#1113), furosemide and allopurinol (#1115) are `in_progress`. Pyronaridine and sulfadoxine-pyrimethamine stay `planned`, skipped again on the combination-only question; efavirenz stays waiting for Csajka 2003.
+
+### Weekly run, 2026-12-02
+
+- **nlmixr2lib has not moved** (e27cf73). The cross-check was rerun against master 4f50bbb, which this run's branch merges with the 2026-12-01 run's #1117 (still open; superseded by this run's pull request).
+- **Eight papers arrived**, all filed on 2026-12-01 under `PMID_` names. The control file, `PMID_40796001.pdf`, was found.
+  - Picks: ritonavir's Mensing 2017 (PMID 27662429) and Tsirizani 2025 (PMID 41004270), ciprofloxacin's Guo 2022 (PMID 35262847), polymyxin B's Tang 2023 (PMID 37106370) and atazanavir's van Dyk 2026 (PMID 42467063).
+  - Report leads: PMIDs 1976063, 8513955 and 8888072.
+  - Ciprofloxacin and polymyxin B were already built from copies read in PubMed Central.
+  - A new pick, amphotericin B deoxycholate's Le 2019, was given PMID 30420478 (PMC6355582).
+- **Clopidogrel was implemented** from Danielak 2017 (PMID 28914344), plotted with its active H4 thiol metabolite, in #1163.
+  - CYP2C19 intermediate and poor metabolisers take the source's *2 carrier factor.
+  - Its H4 peak runs 2.8-fold below the Plavix label's at 75 mg daily, though its AUC is its source's. That is a `[decision]` on the card.
+- **Ritonavir is blocked** on a decision for Steven. Both new picks are booster-dose fits: 100 mg with paritaprevir in hepatitis C, whose covariate sizes are in an unarchived supplement; and children whose ritonavir exposure depends on the companion protease inhibitor. Neither describes Norvir's own disposition.
+- **Mefloquine and amodiaquine are blocked** on decisions for Steven:
+  - **Mefloquine:** pregnant women with the dose basis only in a supplement, or young children on a non-US combination.
+  - **Amodiaquine:** whether a non-US combination component is included at all.
+- **Statuses brought up to date:**
+  - `done`: 18 drugs now on master.
+  - `in_progress`: atazanavir #1159, efavirenz #1144, zanamivir #1133, rilpivirine #1078, chloroquine #1050, and Augmentin and desvenlafaxine #1158.
+  - `blocked`: tigecycline, daptomycin, ertapenem, aztreonam, flucytosine and acyclovir, each on the paper recorded in `papers/pending-work.csv` or its request.
