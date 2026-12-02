@@ -79,6 +79,23 @@ COMBINATION_PRODUCTS <- list(
     # component.
     components = c(bictegravir = 50, emtricitabine = 200, tenofovirAlafenamide = 25)
   ),
+  Yaz = list(
+    unit = "tablet",
+    # Yaz label (NDA 021676, DailyMed 2025-08-14), section 3: "24 light pink
+    # tablets, each containing 3 mg drospirenone and 0.02 mg ethinyl
+    # estradiol" and four inert tablets.  Both are drawn, each having an
+    # effect of its own (R/drugs_ethinylEstradiol.R, Reif 2013; 2026-12-02).
+    # An inert tablet is a day with no row, or a 0 that ends the schedule.
+    components = c(drospirenone = 3, ethinylEstradiol = 0.02)
+  ),
+  Yasmin = list(
+    unit = "tablet",
+    # Yasmin label (NDA 021098, DailyMed 2024-11-22), section 3: 21 active
+    # tablets "each containing 3 mg drospirenone and 0.03 mg ethinyl
+    # estradiol" and seven inert tablets.  The same models as Yaz, which were
+    # fitted at 0.02 mg of ethinyl estradiol and are linear.
+    components = c(drospirenone = 3, ethinylEstradiol = 0.03)
+  ),
   Zerbaxa = list(
     # Zerbaxa label (NDA 206829, DailyMed 2026-05-28), section 2: "ZERBAXA
     # 1.5 gram (g) (ceftolozane 1 g and tazobactam 0.5 g)"; the pediatric
