@@ -2473,6 +2473,14 @@ app_server <- function(input, output, session) {
     )
   })
 
+  # The prompt has no timeout, so it is taken down once the plot is a week or
+  # longer by any route (Max time, the Time panel, a scenario); it said "this
+  # plot is 3 hours" over a 26-week plot (Devin's QA of PR #1145).
+  observe({
+    maximum <- tryCatch(plotMaximum(), error = function(e) NULL)
+    if (!is.null(maximum) && maximum >= MINS_PER_WEEK) removeNotification("longTermPrompt")
+  })
+
   observeEvent(input$showLongTermTime, {
     # The notification sits above any open dialog (Shiny's notification panel
     # is drawn over Bootstrap's modals), so this can be clicked while the
