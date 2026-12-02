@@ -29,7 +29,7 @@ test_that("the known readers are in their lists", {
                     "amitriptyline") %in%
                     patientFieldReaders("cyp2d6")))
   expect_setequal(patientFieldReaders("cyp2c19"), c("citalopram", "escitalopram", "voriconazole",
-                                                    "amitriptyline", "pantoprazole"))
+                                                    "amitriptyline", "pantoprazole", "clopidogrel"))
   expect_setequal(patientFieldReaders("cyp2c9"),
                   c("meloxicam", "phenytoin", "warfarin",
                     "fluindione", "acenocoumarol"))
