@@ -4652,7 +4652,18 @@ registry <- rbind(
       source = "XOFLUZA (baloxavir marboxil) prescribing information, NDA 210854, revised 5/2025, 8.1; Chen Y et al. Drug Des Devel Ther 2026;20:631636 PMID 43105250",
       source_url = "https://doi.org/10.2147/DDDT.S631636",
       to_obtain = "",
-      notes = "Baloxavir is cleared by glucuronidation (UGT1A3) and CYP3A4, with 3.3% of a dose excreted unchanged in urine (label 12.3), so the rise in filtration does not apply. No author of these papers is Gideon Koren (PubMed author lists checked).")
+      notes = "Baloxavir is cleared by glucuronidation (UGT1A3) and CYP3A4, with 3.3% of a dose excreted unchanged in urine (label 12.3), so the rise in filtration does not apply. No author of these papers is Gideon Koren (PubMed author lists checked)."),
+  row("letermovir", "Other", "unquantified",
+      finding = "One study of maternal exposure, without a comparison: Faure Bardon 2026 (abstract read) gave 240 or 480 mg once daily for 3 days to 7 women in the second trimester before termination of pregnancy, and measured letermovir in maternal and fetal blood, placenta and fetal organs, with a PBPK model of fetal exposure. The abstract reports adequate fetal exposure and no maternal clearance or AUC against non-pregnant women. PubMed searched 2026-12-01 (letermovir pregnancy pharmacokinetics; 1 hit). The Prevymis label (section 8.1) says no adequate human data are available to establish whether letermovir poses a risk to pregnancy outcomes; Faure Bardon 2026 measured exposure, not safety.",
+      applied = "",
+      cl_factor = NA, v_factor = NA, f_factor = NA, gfr_factor = NA,
+      trimester = "second", comparator = "none",
+      design = "maternal and fetal sampling at termination, with a PBPK model", n = 7L, confidence = "low",
+      evidence_read = "abstract",
+      source = "Faure Bardon V et al. J Infect Dis 2026;233:848-857 PMID 41403238",
+      source_url = "https://doi.org/10.1093/infdis/jiaf619",
+      to_obtain = "Faure Bardon 2026 in full (PMID 41403238): whether its maternal concentrations or its PBPK model give a maternal clearance against non-pregnant adults",
+      notes = "Plasma letermovir plotted (Prohn 2021, HSCT recipients). Nothing to apply until a maternal clearance is reported.")
 )
 
 # The candidate models renamed when their drug's model became the program's
