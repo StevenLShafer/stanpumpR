@@ -180,7 +180,7 @@ test_that("each field is shown, and its tip names its readers, only while a read
                    c("apixaban", "apixabanVTE", "aprocitentan", "baloxavir", "ceftazidime",
                      "cenobamate", "dabigatran", "edoxaban", "emicizumab",
                      "empagliflozin", "ertugliflozin", "esketamine", "isavuconazole",
-                     "istradefylline", "liraglutideOvergaard", "macitentan",
+                     "istradefylline", "letermovir", "liraglutideOvergaard", "macitentan",
                      "noresketamine", "olanzapine", "opicapone", "pantoprazole",
                      "rocuronium", "safinamide", "semaglutide", "semaglutideOral",
                      "sugammadex", "tenofovir", "tenofovirAlafenamide"))
@@ -215,7 +215,7 @@ test_that("each field is shown, and its tip names its readers, only while a read
                paste0("Read by apixaban, apixabanVTE, aprocitentan, baloxavir, ",
                       "ceftazidime (given as Avycaz), cenobamate, dabigatran, edoxaban, emicizumab, ",
                       "empagliflozin, ertugliflozin, esketamine, isavuconazole, istradefylline, ",
-                      "liraglutideOvergaard, macitentan, noresketamine, olanzapine, opicapone, ",
+                      "letermovir, liraglutideOvergaard, macitentan, noresketamine, olanzapine, opicapone, ",
                       "pantoprazole, rocuronium, ",
                       "safinamide, semaglutide, semaglutideOral, sugammadex, tenofovir and ",
                       "tenofovirAlafenamide (also given as Biktarvy); ",
@@ -228,7 +228,7 @@ test_that("each field is shown, and its tip names its readers, only while a read
                fixed = TRUE)
   table <- helpFieldReadersTableMarkdown()
   expect_match(table,
-               paste0("| Race | 27 | [apixaban](help:drugs/apixaban), ",
+               paste0("| Race | 28 | [apixaban](help:drugs/apixaban), ",
                       "[apixabanVTE](help:drugs/apixabanVTE), ",
                       "[aprocitentan](help:drugs/aprocitentan), ",
                       "[baloxavir](help:drugs/baloxavir), ",
@@ -240,6 +240,7 @@ test_that("each field is shown, and its tip names its readers, only while a read
                       "[esketamine](help:drugs/esketamine), ",
                       "[isavuconazole](help:drugs/isavuconazole), ",
                       "[istradefylline](help:drugs/istradefylline), ",
+                      "[letermovir](help:drugs/letermovir), ",
                       "[liraglutideOvergaard](help:drugs/liraglutideOvergaard), ",
                       "[macitentan](help:drugs/macitentan), ",
                       "[noresketamine](help:drugs/noresketamine), [olanzapine](help:drugs/olanzapine), ",
