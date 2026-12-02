@@ -857,8 +857,9 @@ arterial oxygen from the alveolar oxygen the engine carries: the oxygen content
 of blood leaving the ventilated lung (*The dissociation curve*, below),
 less the shunt's share of the body's oxygen use. The oxygen the ventilated lung
 loads into its blood then equals the body's use exactly, the same oxygen the
-gas engine draws from the alveoli. The result is the oxygen panel's second
-line; the hover gives the PaO2 and the SaO2, and the Visualizer shows them
+gas engine draws from the alveoli. The result is the **Arterial oxygen**
+panel, in mmHg, directly under the oxygen panel; the hover gives the PaO2 and
+the SaO2, and the Visualizer shows them
 under its title while the tube is in. For a 70 kg patient at a cardiac output
 of 5 L/min and oxygen use of 0.25 L/min, breathing 2% sevoflurane in 6 L/min of
 fresh gas at a minute ventilation set to 6 L/min, half the cardiac output shunted
@@ -952,10 +953,11 @@ agrees with Severinghaus's, which stanpumpR used at every temperature and pH
 until 29 November 2026, to within 0.3 of a percentage point of saturation.
 
 In a cooled patient the arterial oxygen has two readings. In vivo, at the
-patient's temperature, is what the blood has in the patient, and it is what
-stanpumpR plots beside the alveolar oxygen. A blood gas machine warms the
-sample to 37 °C, where the same blood with the same oxygen reads higher:
-71 mmHg in vivo at 32 °C is 95 mmHg in the machine.
+patient's temperature, is what the blood has in the patient. A blood gas
+machine warms the sample to 37 °C, where the same blood with the same oxygen
+reads higher: 71 mmHg in vivo at 32 °C is 95 mmHg in the machine. stanpumpR
+plots the reading at 37 °C (alpha-stat), and the in-vivo value only with the
+pH-stat display chosen in Graph Options.
 
 ## Body temperature and the intravenous drugs
 
@@ -1021,7 +1023,14 @@ what it recorded. Once the event table holds any Physiology event:
   going up, gas leaves at the composition it has, so every partial pressure
   falls with the pressure; going down, the lungs draw in fresh gas, as
   much as the fresh gas flow supplies of what they inspire (with no fresh
-  gas flowing, nothing is drawn, and the vaporiser adds nothing).
+  gas flowing, nothing is drawn, and the vaporiser adds nothing). A change
+  of altitude within a run is a teaching device: an anesthesia machine is
+  not on an airplane, and the altitude does not change during a real case.
+  For a few minutes after a descent at a low fresh gas flow the lungs are
+  still refilling, so the alveolar gases add up to less than the pressure
+  there is (at 2 L/min from 3,000 m to sea level, 606 mmHg of 713 at the
+  step, and full by about five minutes); the same holds, by under 2 per
+  cent, for the lungs' gas at a step in temperature.
   Dissolved agent does not move at the step. MAC steps with the temperature;
 * the time until threshold, at each moment, assumes the physiology in force
   at that moment continues.
