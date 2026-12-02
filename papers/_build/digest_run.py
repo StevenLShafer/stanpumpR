@@ -847,12 +847,19 @@ try:
             # worked for minutes and whose output merely contains one of these phrases, is a try (CodeRabbit, PR #1141).
             untried = (code not in (0, "timeout") and mins < UNTRIED_MAX_MINUTES
                        and any(STARTUP_FAILURE.match(line) for line in out.splitlines()[:2]))
+            # Stopped before it wrote anything: the CLI exits 0, no card exists, and the model says a safety
+            # classifier stopped it.  Run 20261202-1018: PMID_2135015 (Lehmann 1990) was logged "NO CARD" and
+            # never offered to the next model, while the same classifier, a little later in a write, makes the
+            # cut-off above.  Treated as a cut-off: the next model at once, carried over by the log.  The words
+            # are the model's, so this is a trigger to try the next model, never a refusal's record (flagged).
+            stopped_mid = (code == 0 and not entries
+                           and bool(re.search(r"safety classifier", out, re.I)))
             for s in batch:
                 e = entries.get(s)
                 if e is None:          # no card: the batch's exit and output are the record of why
                     e = {"stem": s, "run": stamp, "master": sha, "exit": code, "minutes": round(mins, 1),
                          "card_written": False, "flagged": flagged, "batch_size": len(batch),
-                         "model": model, "untried": untried}
+                         "model": model, "untried": untried, "cut_off": stopped_mid}
                     log.append(e)
                     say("- %s: NO CARD (see output)" % s)
                 e.update(exit=code, minutes=round(mins, 1))
@@ -879,7 +886,10 @@ try:
                            "(`claude`, then `/login`). Then run digests.bat again.")
                 say(stopped)
                 break
-            if [s for s in entries if s not in cut and s not in drafts] or drafts or not (flagged or cut):
+            if stopped_mid:
+                say("- %s: a safety classifier stopped %s before it wrote the card" % (batch[0], model))
+            if ([s for s in entries if s not in cut and s not in drafts] or drafts
+                    or not (flagged or cut or stopped_mid)):
                 break          # a card, or a failure that is not a refusal: this paper's turn is over
             if flagged:
                 say("- %s: the safeguards refused it on %s" % (batch[0], model))

@@ -72,7 +72,9 @@ GONE = "There's an issue with the selected model (claude-sonnet-5). It may not e
 # committed unattended card: the cut-off puts the old card back, and Opus 5 must still be tried (Devin, #1173).
 PLAN = {1: "timeout", 2: "card", 3: REFUSED, 4: REFUSED, 5: "card", 6: REFUSED, 7: REFUSED, 8: REFUSED,
         9: REFUSED, 10: REFUSED, 11: GONE, 12: REFUSED, 13: "fragment", 14: "card", 15: "fragment", 16: "card",
-        17: "draft"}
+        17: "draft", 18: "stopped", 19: "card"}
+# K, a safety classifier stops 5.5 before it writes anything (exit 0, no file): Opus 5 is tried at once.
+STOPPED = "The card was not written. A safety classifier stopped my write, so nothing is in the worktree."
 # I, a session saves an unfinished card of its own while the model runs, which writes nothing: the draft is
 # left where it is and no other model is tried (CodeRabbit, #1173).
 DRAFT = "---\nfile: X.pdf\ndigest_by: Claude Code (digest session), 2026-12-02\nverification: \n"
@@ -100,6 +102,8 @@ def stub_run_claude(cmd, prompt, scratch, timeout, tick=None, poll=5.0):
             time.sleep(0.2)
         on_disk.append((stems[0], logged_now(stems[0])))        # still false: no card yet
         return "timed out after 75 min; its process tree was ended and the run went on.\nnothing to show", "timeout"
+    if what == "stopped":
+        return STOPPED, 0
     if what == "draft":
         time.sleep(0.4)
         open(os.path.join(CARDS, stems[0] + ".md"), "w", encoding="utf-8").write(DRAFT)
@@ -157,7 +161,7 @@ ns = {"os": os, "time": time, "json": json, "re": re, "subprocess": subprocess, 
 # digest_by_at() and the batch construction come from the SHIPPED file, not hand-built here, so this
 # tests what runs (CodeRabbit, PR #1141).
 ns["queue"] = ["T_LOOP_A", "T_LOOP_B", "T_LOOP_C", "T_LOOP_D", "T_LOOP_E", "T_LOOP_F", "T_LOOP_G", "T_LOOP_H",
-               "T_LOOP_I"]
+               "T_LOOP_I", "T_LOOP_K"]
 ns["BATCH"] = int(re.search(r"^BATCH = (\d+)$", text, re.M).group(1))
 ns["ocrd"], ns["manifest"] = set(), []   # none of these papers is a scan
 exec(compile("if True:\n" + text[text.index("    batches = [queue["):start], SRC, "exec"), ns)
@@ -197,7 +201,8 @@ check(by_call == [(["T_LOOP_A"], CHAIN[0]),                       # timed out: n
                   (["T_LOOP_F"], CHAIN[1]),
                   (["T_LOOP_G"], CHAIN[0]), (["T_LOOP_G"], CHAIN[1]),
                   (["T_LOOP_H"], CHAIN[0]), (["T_LOOP_H"], CHAIN[1]),
-                  (["T_LOOP_I"], CHAIN[0])],
+                  (["T_LOOP_I"], CHAIN[0]),
+                  (["T_LOOP_K"], CHAIN[0]), (["T_LOOP_K"], CHAIN[1])],
       "each paper walked the chain as far as it had to, in one run (%s)" % by_call)
 check(calls[1]["cmd"][1:4] == ["-p", "--model", "claude-opus-5-5"],
       "the default model is passed explicitly, so a card always records which model wrote it")
@@ -246,6 +251,12 @@ check(open(os.path.join(CARDS, "T_LOOP_G.md"), encoding="utf-8").read() == CARD,
 check("retried on claude-opus-5 after Claude Opus 5.5" in calls[13]["prompt"],
       "the card written after a cut-off names Opus 5 as its writer")
 check(not g[0]["flagged"], "a cut-off is not logged as a refusal: the CLI exited 0")
+k = [e for e in log if e["stem"] == "T_LOOP_K"]
+check([(e["model"], e["card_written"], e.get("cut_off", False), e["flagged"]) for e in k]
+      == [(CHAIN[0], False, True, False), (CHAIN[1], True, False, False)],
+      "a classifier stop before any write is logged cut off (not flagged) and Opus 5 writes the card (%s)" % k)
+check("- T_LOOP_K: a safety classifier stopped claude-opus-5-5 before it wrote the card" in lines,
+      "...and the report says so")
 check("after Claude Opus 5.5's write was cut off), 2026-11-19" in calls[13]["prompt"],
       "the card written after a cut-off says so in digest_by, not that the safeguards refused it (CodeRabbit, #1173)")
 check(open(os.path.join(CARDS, "T_LOOP_I.md"), encoding="utf-8").read() == DRAFT,
