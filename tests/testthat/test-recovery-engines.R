@@ -480,6 +480,7 @@ test_that("exactly the plasma-only drugs have no effect site", {
     "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan", "primaquine", "emtricitabine", "tenofovirAlafenamide", "tenofovir", "bictegravir", "raltegravir", "cabotegravir", "doravirine", "abacavir", "nevirapine", "zidovudine", "darunavir", "nirmatrelvir",
     "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan", "primaquine", "emtricitabine", "tenofovirAlafenamide", "tenofovir", "bictegravir", "raltegravir", "cabotegravir", "doravirine", "abacavir", "nevirapine", "zidovudine", "darunavir", "oseltamivir", "oseltamivirCarboxylate",
     "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan", "primaquine", "emtricitabine", "tenofovirAlafenamide", "tenofovir", "bictegravir", "raltegravir", "cabotegravir", "doravirine", "abacavir", "nevirapine", "zidovudine", "darunavir", "nirmatrelvir", "lopinavir",
+    "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan", "primaquine", "emtricitabine", "tenofovirAlafenamide", "tenofovir", "bictegravir", "raltegravir", "cabotegravir", "doravirine", "abacavir", "nevirapine", "zidovudine", "darunavir", "baloxavir", "baloxavirKoshimichi", "baloxavirRetout",
     # hydroxychloroquine (Carmichael 2003, 2026-11-28): whole blood, plasma only
     "hydroxychloroquine",
     # tamsulosin (Tsuda 2010, 2026-11-19): plasma only
