@@ -1,5 +1,4 @@
 key,meps_key,drug,scope,definitive,best_model,stanpumpr_status,product_pattern,product_note
-ethinylestradiol,ethinylestradiol,ethinyl estradiol,systemic,Yes,"Reif_2013 (n=1109, women 19-34 y, with drospirenone)",Blocked as norethindrone and norgestimate combinations (plan.csv); Reif 2013 not yet reviewed,,
 simvastatin,simvastatin,simvastatin,systemic,Partial,"Jin_2014 (n=133, healthy Korean men)",Blocked: Jin 2014 prints two conflicting sets of final estimates (plan.csv),,
 dextroamphetamine,dextroamphetamine,dextroamphetamine,systemic,Yes,"Castelli_2022 (n=156, 6-62 y)",Not reviewed; amphetamine-dextroamphetamine (Adderall) and lisdexamfetamine are already in the library,,
 losartan,losartan,losartan,systemic,No,Tensil_2026 (PBPK only),"Blocked: only usable fit is Karatza 2020, n=31 (plan.csv)",,
@@ -9,7 +8,7 @@ pravastatin,pravastatin,pravastatin,systemic,Partial,"Ide_2009 (n=57, healthy Ja
 nitrofurantoin,nitrofurantoin,nitrofurantoin,systemic,No,Sharma_2023 (PBPK only),Blocked: no population model found (plan.csv),,
 ritonavir,ritonavir,ritonavir,systemic,Yes,"Mensing_2017 (n=2348, adults 18-71 y, HIV)","Planned (Antivirals, plan.csv); Paxlovid in the library draws nirmatrelvir only, ritonavir being a booster",,
 dextromethorphan,dextromethorphan,dextromethorphan,systemic,Partial,"TerHeine_2014 (n=39, 22-71 y)",Not reviewed,,
-estradiol,estradiol,estradiol,systemic,No,Sier_2017 (PBPK virtual population only),Blocked: no compartmental model of exogenous estradiol found (plan.csv),,
+estradiol,estradiol;estradioltopical,estradiol,systemic,No,Sier_2017 (PBPK virtual population only),Blocked: no compartmental model of exogenous estradiol found (plan.csv),,
 fenofibrate,fenofibrate,fenofibrate,systemic,No,"Back_2018 (n=24, mechanistic food model, Korean capsule)",Blocked (plan.csv),,
 testosteronecypionate,testosterone,testosterone,systemic,Partial,"Bi_2018 (n=31, IM testosterone cypionate, men 21-39 y)",Blocked: Bi 2018 and Pastuszak 2021 requested (plan.csv); endogenous baseline,CYP|DEPO-TEST,"people not yet modelled counts only fills MEPS names as testosterone cypionate (TESTOST CYP, TESTOSTERONE CYP, DEPO-TESTOST, TEST CYP/TEST PROP), the product Bi 2018 modelled; the gels, enanthate, Jatenzo and fills named only TESTOSTERONE are left unallocated"
 sumatriptan,sumatriptan,sumatriptan,systemic,Partial,"Ohk_2022 (n=38); Lee_2015 (n=26), healthy young adults","Blocked: Ohk 2022 needs a non-integer transit chain; Cosson and Fuseau 1999 (n=358, not in nlmixr2lib) requested (plan.csv)",,
@@ -22,7 +21,6 @@ donepezil,donepezil,donepezil,systemic,Partial,"Jung_2023 (n=44); Khwarg_2024 (n
 atomoxetine,atomoxetine,atomoxetine,systemic,No,"Tobin_2026 (n=86, children 6-17 y)",Blocked: no adult model (plan.csv),,
 colchicine,colchicine,colchicine,systemic,Partial,"Wright_2025 (n=91, gout patients 27-90 y)",Not reviewed,,
 ropinirole,ropinirole,ropinirole,systemic,Partial,"Kaikousidis_2024 (n=30, 19-44 y)",Not reviewed (Parkinson registry: Tompson 2009 printed no estimates),,
-drospirenone,drospirenone,drospirenone,systemic,Yes,"Reif_2013 (n=1096, women 19-34 y)",Not reviewed,,
 fexofenadine,fexofenadine,fexofenadine,systemic,Yes,"Gaspar_2025 (n=459, 20-97 y)",Not reviewed,,
 mesalamine,mesalamine,mesalamine,systemic,No,"Cuffari_2016 (n=52, children 5-17 y)",Not reviewed,,
 torsemide,torsemide,torsemide,systemic,Yes,"Jeong_2022 (n=112, healthy Korean adults 19-29 y)",Not reviewed,,
@@ -54,5 +52,5 @@ olopatadine,olopatadineophthalmic;olopatadinenasal,olopatadine,ophthalmic,Yes,"F
 bepotastine,bepotastineophthalmic,bepotastine,ophthalmic,Partial,"Yoon_2024 (n=62, 2-37 y, systemic dosing)",Excluded: MEPS reports only ophthalmic bepotastine,,
 ivermectin,ivermectintopical,ivermectin,topical,Yes,"Fimbo_2023 (n=468, 5-78 y, oral)",Excluded: MEPS reports only topical ivermectin; oral use below MEPS reporting,,
 dapsone,dapsonetopical,dapsone,topical,Partial,"Gatti_1996 (n=53, oral)",Excluded: MEPS reports only topical dapsone; oral use below MEPS reporting,,
-mometasonefuroate,mometasone;mometasonenasal;mometasonetopical,mometasone,inhaled,Yes,"Bartels_2021 (n=698, 11-79 y, inhaled with indacaterol and glycopyrronium)","Excluded by the 2026-11-15 rule (inhaled, nasal and topical); the nlmixr2lib model is of the inhaled product, while most MEPS users take the nasal spray or the cream",,
+mometasonefuroate,mometasone;mometasonenasal;mometasonetopical,mometasone,inhaled,Yes,"Bartels_2021 (n=698, 11-79 y, inhaled with indacaterol and glycopyrronium)","Excluded by the 2026-11-15 rule (inhaled, nasal and topical); the nlmixr2lib model is of the inhaled product, while most MEPS users take the nasal spray or the cream",INHAL|ASMANEX|DULERA,"the nlmixr2lib model is of the inhaled product (Bartels 2021); MEPS 2024 names no inhaled mometasone (its users filled the nasal spray or the cream), which is a limit of the survey's reporting, not a finding of no use"
 clobetasolpropionate,clobetasoltopical,clobetasol,topical,No,"Duong_2025 (n=6, healthy men, topical)",Excluded by the 2026-11-15 rule (topical),,

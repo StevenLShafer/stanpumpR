@@ -122,7 +122,12 @@ out <- data.frame(
   us_patients_2024_single_ingredient = round(m$single),
   meps_sample_persons = m$n,
   estimate_precision = ifelse(m$n < 100, "imprecise (fewer than 100 MEPS sample persons)", "adequate"),
-  clincalc_rank_2024 = top$rank[match(vapply(keysOf, `[`, "", 1), top$key)],
+  # ClinCalc ranks ingredients, so the drug's own name first (clobetasol, not
+  # its MEPS key clobetasoltopical: Devin's review of PR 1179), then its
+  # first MEPS key
+  clincalc_rank_2024 = ifelse(is.na(match(keyOf(j$drug), top$key)),
+                              top$rank[match(vapply(keysOf, `[`, "", 1), top$key)],
+                              top$rank[match(keyOf(j$drug), top$key)]),
   main_meps_products = m$products, main_dosage_forms = m$form,
   scope = j$scope, definitive_population_pk_model = j$definitive,
   best_nlmixr2lib_model = j$best_model,
