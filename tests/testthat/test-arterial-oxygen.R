@@ -58,9 +58,12 @@ test_that("the gas run carries it: the oxygen panel's second line and the hover"
   entries <- gasDrugEntries(tube, DT, maximum = 60, age = 40)
   ox <- entries$oxygen
   expect_false(is.null(ox$arterialOxygen))
-  brain <- ox$results[ox$results$Site == "Effect Site", ]
+  # the arterial tension has a panel of its own, in mmHg (2026-12-01); the
+  # oxygen panel's line is the end-tidal oxygen
+  pa <- entries[[GAS_BLOOD_GAS_SERIES[["arterialOxygen"]]]]$results
+  pa <- pa[pa$Site == "Effect Site", ]
   plasma <- ox$results[ox$results$Site == "Plasma", ]
-  expect_lt(max(brain$Y[brain$Time > 1]), 10)
+  expect_lt(max(pa$Y[pa$Time > 1]), 0.10 * GAS_ALVEOLAR_TORR)
   expect_gt(min(plasma$Y[plasma$Time > 5]), 80)
 })
 

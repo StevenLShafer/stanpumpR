@@ -419,7 +419,7 @@ Object.assign(View, {
         } else {
             const f = st.flow[k];
             let name, into;
-            if (k === 'fresh') { name = `Fresh gas, ${st.freshFlow.toFixed(1)} L/min at ${st.fresh.toFixed(st.dp)} ${escapeHtml(u.conc)}`; into = true; }
+            if (k === 'fresh') { name = `Fresh gas, ${st.freshFlow.toFixed(1)} L/min at ${st.setting.toFixed(st.dp)} ${escapeHtml(u.conc)}`; into = true; }
             else if (k === 'vented') { name = 'Vented'; into = false; }
             else if (k === 'vent') { into = f >= 0; name = into ? 'Breathed in, net' : 'Breathed out, net'; }
             else { into = f < 0; name = into ? `${GAS_NAMES[k]} → blood → lungs` : `Lungs → blood → ${GAS_NAMES[k]}`; }

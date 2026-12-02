@@ -75,9 +75,8 @@ physiologyRibbons <- function(data, nominal, drugs, wraps, maximum = Inf)
     shown <- data[data$Drug == d & as.character(data$Wrap) == wrap & !is.na(data$Y), ,
                   drop = FALSE]
     # Oxygen's lines are drawn under names of their own (OXYGEN_SITES): the
-    # arterial tension is its effect-site series and the end-tidal its plasma
+    # end-tidal is its plasma series (the arterial tension has its own panel)
     shown$Site <- as.character(shown$Site)
-    shown$Site[shown$Site == OXYGEN_SITES[["arterial"]]] <- "Effect Site"
     shown$Site[shown$Site == OXYGEN_SITES[["endTidal"]]] <- "Plasma"
     site <- if (any(shown$Site == "Effect Site")) "Effect Site" else
       if (any(shown$Site == "Plasma")) "Plasma" else next

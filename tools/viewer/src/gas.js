@@ -132,6 +132,7 @@ function gasRunProblem(r, n) {
     if (r.mac != null && !(Number.isFinite(r.mac) && r.mac > 0)) return 'mac must be a number above 0.';
     if (r.typical != null && !(Number.isFinite(r.typical) && r.typical >= 0)) return 'typical must be a number of 0 or more.';
     if (r.amountScale != null && !(Number.isFinite(r.amountScale) && r.amountScale > 0)) return 'amountScale must be a number above 0.';
+    if (r.machineScale != null && !(Number.isFinite(r.machineScale) && r.machineScale > 0)) return 'machineScale must be a number above 0.';
     if (r.circuit != null && !['ideal', 'semi-closed', 'open'].includes(r.circuit)) return 'circuit must be "ideal", "semi-closed" or "open".';
     // The blood, the cardiac output, the alveolar ventilation and the
     // greenhouse effect (2026-11-17): optional, so an older run still loads.
@@ -259,7 +260,10 @@ Object.assign(Player, {
         const g = r.greenhouse, kgCO2e = mL => mL / 1000 * g.kgPerLitre * g.gwp100;
         // L/min x % x 10 is mL/min at the machine, the unit of `delivered`:
         // not the amount scale, which is for what a compartment holds.
-        const freshNow = 10 * r.freshFlow[j] * r.fresh[j];
+        // (`fresh` is the partial pressure the fresh gas enters at; where a gas
+        // is metered by volume at altitude, machineScale turns it back into
+        // the setting, R/viewerRun.R)
+        const freshNow = 10 * r.freshFlow[j] * r.fresh[j] * (r.machineScale > 0 ? r.machineScale : 1);
         return {
             t: T, gas: true, p, A, held,
             // The share of the lungs' gas that is ventilated: 1, or one lung's
@@ -280,6 +284,15 @@ Object.assign(Player, {
             cardiacOutput: r.cardiacOutput == null ? null : Array.isArray(r.cardiacOutput) ? r.cardiacOutput[j] : r.cardiacOutput,
             alveolarVentilation: r.alveolarVentilation ? r.alveolarVentilation[j] : null,
             fresh: r.fresh[j], freshFlow: r.freshFlow[j], ventilation: r.ventilation[j],
+            // The setting as entered, for the labels: where a gas is metered
+            // by volume at altitude `fresh` is the partial pressure it enters
+            // at, which the picture draws, and the setting is that over the
+            // pressure ratio, so flow x the setting shown is the delivery
+            // shown (Devin's review of PR 1154: 4.24 beside a 6% dial).
+            // (the run's own `setting` where it sends one; a run made before
+            // that has it from the amount scale)
+            setting: Array.isArray(r.setting) && Number.isFinite(r.setting[j]) && r.setting[j] >= 0
+                ? r.setting[j] : r.fresh[j] * (r.machineScale > 0 ? r.machineScale : 1),
             flow: {
                 // Into the circuit with the fresh gas, mL/min of vapour.
                 fresh: freshNow,
@@ -318,7 +331,7 @@ Object.assign(Player, {
         this.$('readout').innerHTML =
             `<div><span class="drug">${escapeHtml(name)}</span>${r.model ? ` <span class="model" title="${escapeHtml(r.model)}">· ${escapeHtml(shortModel(r.model))}</span>` : ''}</div>` +
             `<div class="time">${hms(this.T)}</div>` +
-            `<div><span class="k">Fresh gas</span> ${L(st.freshFlow)} L/min at <span class="tgt">${c(st.fresh)}</span> ${u.conc}` +
+            `<div><span class="k">Fresh gas</span> ${L(st.freshFlow)} L/min at <span class="tgt">${c(st.setting)}</span> ${u.conc}` +
             ` · <span class="k">Ventilation</span> ${L(st.ventilation)}${va} L/min</div>` +
             `<div><span class="k">Inspired</span> ${c(st.p.circuit)} · <span class="k">End-tidal</span> ${c(st.p.lungs)}${blood} ${u.conc}</div>` +
             `<div><span class="k">VRG (effect site)</span> <span class="ce">${c(st.p.vrg)}</span> · <span class="k">Muscle</span> ${c(st.p.mg)}` +
@@ -532,7 +545,7 @@ Object.assign(Flat, {
         // the agent at 0 read "Fresh gas 0 mL/min" beside 10 L/min of air;
         // Shafer, 2026-11-30: "The visualizer says there is no fresh gas flow".)
         const ghg = st.co2eRate != null ? ` · ${e(gasCO2eRateText(st))}` : '';
-        label(lx, yTop - 56, 'start', `Fresh gas ${e(st.freshFlow.toFixed(1))} L/min at ${e(fmt(st.fresh))} ${e(u.conc)}${ghg}`, 'in');
+        label(lx, yTop - 56, 'start', `Fresh gas ${e(st.freshFlow.toFixed(1))} L/min at ${e(fmt(st.setting))} ${e(u.conc)}${ghg}`, 'in');
         label(lx, yTop - 40, 'start', `${e(gasName(r.drug))} in ${fIn ? rateTxt(st.flow.fresh) : `0 ${e(u.rate)}`}`, 'in');
         label(lx, yTop - 24, 'start', `Vented ${fOut ? rateTxt(st.flow.vented) : `0 ${e(u.rate)}`}`, 'out');
 
