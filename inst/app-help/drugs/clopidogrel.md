@@ -20,10 +20,11 @@ The curves are plasma clopidogrel and H4, in ng/mL. H4 was measured as the mass 
 
 Danielak found one covariate: carrying a CYP2C19*2 allele cut the share forming H4 by 45%. stanpumpR reads it from the Patient Profile's **CYP 2C19** field:
 
-- **Intermediate or poor:** the share forming H4 falls to 0.55 of normal.
+- **Intermediate:** the share forming H4 falls to 0.55 of normal, Danielak's value.
+- **Poor:** the share forming H4 falls to a third of normal, from the label.
 - **Normal, rapid or ultrarapid:** no change. Danielak tested *17 and did not keep it.
 
-Every carrier in the study was *1/*2. No poor metaboliser was studied, so a poor metaboliser is given a carrier's value. The label's healthy poor metabolisers had about a third of normal metabolisers' peak H4, so the model probably overstates H4 in a poor metaboliser.
+Every carrier in the study was *1/*2, and no poor metaboliser was studied. The poor metaboliser's third comes from the Plavix label's Table 3: in ten healthy poor metabolisers, peak H4 was 0.31 to 0.39 of the normal metabolisers' after loading doses of 300 and 600 mg and on day 5 of 75 and 150 mg daily. The label's intermediate metabolisers had 0.72 to 0.95 of normal, higher than Danielak's 0.55; the model keeps Danielak's fitted value.
 
 ### Body size
 

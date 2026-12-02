@@ -72,12 +72,18 @@
 # ==========
 # CYP2C19.  The source fitted the presence of a *2 allele (20 carriers, all
 # *1/*2; no poor metaboliser was studied, Table 1) on FM.  The Patient
-# Profile's CYP 2C19 field is a phenotype: "intermediate" and "poor" take
-# the carrier factor 0.55, and "normal", "rapid" and "ultrarapid" none (*17
-# was tested and not retained).  A poor metaboliser (two non-functional
-# alleles) is therefore given a carrier's FM, which the source cannot tell
-# apart from one *2; the label's Table 3 has poor metabolisers' Cmax at
-# about a third of the normal metabolisers', where this gives 0.55.
+# Profile's CYP 2C19 field is a phenotype: "intermediate" takes the carrier
+# factor 0.55, and "normal", "rapid" and "ultrarapid" none (*17 was tested
+# and not retained).  A poor metaboliser (two non-functional alleles), whom
+# the source did not study, takes a third of the normal FM, from the label
+# (Steven L. Shafer, 2026-12-02: "Give poor metabolisers a third, as the
+# label says"): PLAVIX Table 3, ten healthy subjects per phenotype, has the
+# poor metabolisers' active-metabolite Cmax at 11/32, 17/44, 4/13 and 7/19
+# of the normal metabolisers' (0.34, 0.39, 0.31, 0.37) after 300 and 600 mg
+# loading doses and on day 5 of 75 and 150 mg.  H4's own disposition is
+# taken as unchanged, so a third of FM is a third of the H4 peak and AUC.
+# The label's intermediate metabolisers sit at 0.72 to 0.95 of normal, above
+# Danielak's 0.55, which is kept as the fitted value.
 #
 # BODY SIZE ANCHOR.  No size covariate was retained (age, weight, BMI and
 # sex were tested), so every volume and clearance takes the fat-free-mass
@@ -107,6 +113,7 @@ CLOPIDOGREL_V       <- 7660     # L, V2/F
 CLOPIDOGREL_CL      <- 14500    # L/h, CL/F
 CLOPIDOGREL_FM      <- 0.045    # fraction of CL/F forming H4
 CLOPIDOGREL_FM_CYP2C19_STAR2 <- -0.45   # FM x (1 + COV) in a *2 carrier
+CLOPIDOGREL_FM_CYP2C19_POOR  <- 1 / 3   # FM x 1/3 in a poor metaboliser (label)
 CLOPIDOGREL_H4_V    <- 4.89     # L, V3/F
 CLOPIDOGREL_H4_CL   <- 252      # L/h, Q2/F
 
@@ -124,14 +131,15 @@ clopidogrelSize <- function(weight, height, age, sex, adjustToFFM)
 #'
 #' One compartment of clopidogrel with first-order absorption, 4.5\% of
 #' whose clearance forms the H4 thiol metabolite (\code{clopidogrelH4}),
-#' less in a carrier of CYP2C19*2.  See the header of
+#' less in an intermediate or poor CYP2C19 metaboliser.  See the header of
 #' \code{R/drugs_clopidogrel.R}.
 #'
 #' @inheritParams cefazolin
 #' @param adjustToFFM when \code{TRUE}, scale the volumes and clearances by
 #'   fat-free mass, anchored at the source's cohort
 #' @param cyp2c19 CYP2C19 phenotype, one of \code{CYP2C19_VALUES};
-#'   "intermediate" and "poor" take the source's CYP2C19*2 carrier factor
+#'   "intermediate" takes the source's CYP2C19*2 carrier factor (0.55),
+#'   "poor" a third, from the label
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @export
 clopidogrel <- function(weight, height, age, sex, adjustToFFM = TRUE,
@@ -140,8 +148,10 @@ clopidogrel <- function(weight, height, age, sex, adjustToFFM = TRUE,
   if (!(length(cyp2c19) == 1 && cyp2c19 %in% CYP2C19_VALUES))
     stop("Invalid cyp2c19 for clopidogrel: ", paste(cyp2c19, collapse = ", "))
   size <- clopidogrelSize(weight, height, age, sex, adjustToFFM)
-  carrier <- cyp2c19 %in% c(CYP2C19_POOR, CYP2C19_INTERMEDIATE)
-  fm <- CLOPIDOGREL_FM * (if (carrier) 1 + CLOPIDOGREL_FM_CYP2C19_STAR2 else 1)
+  fm <- CLOPIDOGREL_FM * (
+    if (identical(cyp2c19, CYP2C19_POOR)) CLOPIDOGREL_FM_CYP2C19_POOR
+    else if (identical(cyp2c19, CYP2C19_INTERMEDIATE)) 1 + CLOPIDOGREL_FM_CYP2C19_STAR2
+    else 1)
 
   v1  <- CLOPIDOGREL_V * size$volume
   cl1 <- CLOPIDOGREL_CL * size$clearance / 60
@@ -171,7 +181,8 @@ clopidogrel <- function(weight, height, age, sex, adjustToFFM = TRUE,
       "before coronarography or PCI on clopidogrel 75 mg daily): one compartment, ",
       "ka 0.592 /h, CL/F 14,500 L/h, V/F 7660 L; FM ", sprintf("%.4g", fm),
       " of CL/F forms the H4 thiol metabolite (0.045, x 0.55 in a carrier of ",
-      "CYP2C19*2; intermediate and poor metabolisers taken as carriers); volumes ",
+      "CYP2C19*2, taken for intermediate metabolisers; x 1/3 in poor metabolisers, ",
+      "from the Plavix label); volumes ",
       "and clearances anchored at the cohort by fat-free mass. ",
       "https://doi.org/10.1007/s00228-017-2334-z"),
     metabolite = list(

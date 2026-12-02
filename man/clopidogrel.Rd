@@ -26,7 +26,8 @@ clopidogrel(
 fat-free mass, anchored at the source's cohort}
 
 \item{cyp2c19}{CYP2C19 phenotype, one of \code{CYP2C19_VALUES};
-"intermediate" and "poor" take the source's CYP2C19*2 carrier factor}
+"intermediate" takes the source's CYP2C19*2 carrier factor (0.55),
+"poor" a third, from the label}
 }
 \value{
 a list in the shape \code{getDrugPK()} expects
@@ -34,6 +35,6 @@ a list in the shape \code{getDrugPK()} expects
 \description{
 One compartment of clopidogrel with first-order absorption, 4.5\\% of
 whose clearance forms the H4 thiol metabolite (\code{clopidogrelH4}),
-less in a carrier of CYP2C19*2.  See the header of
+less in an intermediate or poor CYP2C19 metaboliser.  See the header of
 \code{R/drugs_clopidogrel.R}.
 }

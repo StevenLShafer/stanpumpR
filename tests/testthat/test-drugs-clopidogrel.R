@@ -43,10 +43,12 @@ test_that("switch off: Table 2 as printed", {
   expect_equal(m$v1, Vm)
 })
 
-test_that("CYP2C19: a *2 carrier's FM for intermediate and poor, none otherwise", {
+test_that("CYP2C19: a *2 carrier's FM for intermediate, a third for poor, none otherwise", {
   k <- function(ph) clopidogrel(70, 170, 35, "male", cyp2c19 = ph)$metabolite$kFormation
   for (ph in c("normal", "rapid", "ultrarapid")) expect_equal(k(ph), k("normal"), info = ph)
-  for (ph in c("intermediate", "poor")) expect_equal(k(ph), k("normal") * 0.55, info = ph)
+  expect_equal(k("intermediate"), k("normal") * 0.55)
+  # poor: a third of normal, the Plavix label's Table 3 (Shafer, 2026-12-02)
+  expect_equal(k("poor"), k("normal") / 3)
   # the parent's own disposition does not change
   expect_identical(clopidogrel(70, 170, 35, "male", cyp2c19 = "poor")$PK,
                    clopidogrel(70, 170, 35, "male")$PK)
@@ -116,4 +118,10 @@ test_that("the library rows", {
   m <- lab[lab$Drug == "clopidogrelH4", ]
   expect_identical(m$Concentration.Units, "ng")
   expect_true(is.na(m$Category) || m$Category == "")
+})
+
+test_that("a poor metaboliser's H4 is a third of a normal metaboliser's (the label)", {
+  h4 <- function(ph) clopRun(75, "mg PO qd", 5 * 1440, cyp2c19 = ph)$clopidogrelH4$wide
+  n <- h4("normal"); p <- h4("poor")
+  expect_equal(max(p[, 2]), max(n[, 2]) / 3, tolerance = 1e-6)
 })
