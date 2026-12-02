@@ -64,6 +64,8 @@ test_that("H2.1: no fresh gas on the ideal circuit plots over a week, and nothin
 
 
 test_that("H2.1: a closed circuit creates no gas, and conserves every gas exactly", {
+  # the ideal circuit's own algebra: no reservoir (gasCircleRows())
+  local_mocked_bindings(GAS_CIRCLE_VOLUME = 0)
   # No fresh gas at all: the circuit and the patient are one closed system.
   # Each gas's amount is what it was (oxygen apart, which is consumed); the
   # sevoflurane dial delivers nothing, there being no flow to carry it.

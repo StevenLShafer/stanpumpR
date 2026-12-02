@@ -480,3 +480,28 @@ pendingDoseTimes <- function(given, started, amount, times)
     out <- out | (times >= given[i] & times < started[i])
   if (!any(out)) NULL else out
 }
+
+#' Blank the time until threshold while a zero-order release is under way
+#'
+#' A dose that a model releases at a constant rate (a \code{zeroOrderSC} box,
+#' an \code{oralZeroOrder} release) reaches the engines as rate rows, which
+#' the recovery states treat as delivery that stopping would cancel.  The
+#' drug is already given, so from the time a dose is given until its release
+#' ends the time until threshold is not reported (NA), as it is not through
+#' a lag (\code{pendingDoseTimes()}).  Half open, as there: at the end of the
+#' release the remaining drug is all in the states again.
+#'
+#' @param recovery the time until threshold at each time
+#' @param times the times, minutes
+#' @param windows a data frame of \code{from} and \code{to} (minutes), or NULL
+#' @returns \code{recovery}, NA inside any window
+#' @keywords internal
+releaseWindowsUnreported <- function(recovery, times, windows)
+{
+  if (is.null(windows) || nrow(windows) == 0) return(recovery)
+  inside <- logical(length(times))
+  for (i in seq_len(nrow(windows)))
+    inside <- inside | (times >= windows$from[i] & times < windows$to[i])
+  recovery[inside] <- NA_real_
+  recovery
+}
