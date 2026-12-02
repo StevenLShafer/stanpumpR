@@ -425,7 +425,8 @@ inspiratory limb, so all the fresh gas is inspired and exhaled gas, with its
 carbon dioxide absorbed, makes up the rest. This subsection gives the balance
 of volumes at the Y-piece for a circle that holds no gas, which is the
 circuit with \code{circleVolume = 0} and the limit the application's circuit
-tends to; the application's circle holds 4~litres of exhaled gas
+tends to while the summed uptake is not negative (section~\ref{sec:reservoir}
+says how the two differ on emergence); the application's circle holds 4~litres of exhaled gas
 (section~\ref{sec:reservoir}), which changes where the rebreathed gas comes
 from and nothing else here. With no volume the circuit tension is not a
 state: it is a blend of fresh and alveolar gas,
@@ -503,13 +504,21 @@ the alveolar equations below, and the reservoir receives all the gas
 exhaled, the alveolar gas and the dead space's, which is inspired gas, and
 gives up $W$:
 \begin{equation}
-  V_r \frac{\dd c}{\dd t} = \VA\,F_A + (\MV - \VA)\,F_c - W\,c .
+  V_r \frac{\dd c}{\dd t} = (\VA + P - R)\,F_A + (\MV - \VA)\,F_c
+    - (W + P - R)\,c .
   \label{eq:reservoir}
 \end{equation}
-The gas pushed out of the alveoli on emergence and not rebreathed ($-u - R$)
-goes to the vent and not into the reservoir. As $V_r \to 0$ the reservoir
-follows its inflow and $F_c$ is the blend of equation~\eqref{eq:blend}
-exactly, which the tests hold the engine to. A run starts with the
+$P = \max(-u, 0)$ is the gas pushed out of the alveoli while the summed
+uptake is negative, on emergence, and $R$ the part of it a closed circuit
+sends straight back: the rest is exhaled into the reservoir with the
+alveolar gas, and as much more leaves it. (Until 2 December 2026 it passed
+the reservoir by while its carbon dioxide was still taken from $W$, and the
+reservoir's gases summed to 100.4\% of the pressure available after nitrous
+oxide.) As $V_r \to 0$ the reservoir follows its inflow, and while the summed
+uptake is not negative $F_c$ is the blend of equation~\eqref{eq:blend}
+exactly, which the tests hold the engine to; while it is negative the two
+differ a little, the blend venting the gas pushed out unmixed where the
+reservoir mixes it with the rest of the exhaled gas. A run starts with the
 reservoir on the room air the lungs start on. One well-mixed volume was
 compared with the same 4~L as 2, 8 and 32 volumes in series: with 2\%
 sevoflurane turned on at 0.5 to 2~L/min the inspired agent differs by at
@@ -944,9 +953,13 @@ excretion exceeds the production, and while they fill it is less.
 with the alveolar dead space $a = 0.10$ of the alveolar tidal volume
 (\code{GAS_CO2_ALVEOLAR_DEAD_SPACE}), chosen to give the arterial to
 end-tidal difference of 4.6~mmHg that Nunn and Hill 1960 measured, together
-with the shunt's. The alveolar dead space changes only the displayed
-end-tidal carbon dioxide; the end-tidal oxygen and agent are the alveolar
-values.
+with the shunt's. The alveolar dead space changes only what is displayed:
+every end-tidal line the plot draws (carbon dioxide, oxygen, each agent and
+the summed MAC) is the alveolar gas with the share $a$ of inspired gas
+(\code{gasEndTidalShown()}), while the engine, the time until threshold and
+the Visualizer's compartments keep the alveolar tension itself (the
+Visualizer's graph of carbon dioxide against time shows the end-tidal value,
+as the plot does).
 
 \section{pH}
 

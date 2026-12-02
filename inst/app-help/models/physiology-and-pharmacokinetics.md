@@ -395,8 +395,9 @@ output the model is unchanged and its agreement with GasMan holds.
 Hypothermia changes the inhaled agents in two directions. Solubility
 rises: the blood:gas partition coefficients of desflurane, sevoflurane and
 isoflurane rise by 3.0, 3.0 and 3.8% per degree as human blood cools from
-37 to 17 °C (Zhou and colleagues 2002), and tissue:gas coefficients rise in
-proportion, leaving tissue:blood unchanged (Zhou and Liu 2001). More agent
+37 to 17 °C (Zhou and colleagues 2002), and each tissue:gas coefficient rises by its own
+tissue's slope, so tissue:blood moves a little too (Zhou and Liu 2001; see
+[Physiology](help:models/physiology)). More agent
 is carried from the lungs, so the alveolar concentration rises more
 slowly. Potency rises too: isoflurane MAC in children falls by 4.6% of its
 normothermic value per degree (Liu and colleagues 2001, from their own

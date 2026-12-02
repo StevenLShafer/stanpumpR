@@ -393,3 +393,30 @@ test_that("the hovers name the lines, and apnoea has no end-tidal carbon dioxide
   expect_match(bloodGasHover(s[["carbonDioxide"]], e, 15), "^no end-tidal carbon dioxide")
   expect_match(bloodGasHover(s[["arterialOxygen"]], e, 5), "^arterial oxygen \\d+ mmHg, saturation \\d+%$")
 })
+
+test_that("the ventilation set beside a row is the setting that row ran at (Gemini round 4, E-01)", {
+  dt <- data.frame(Drug = c("oxygen", "ventilation", "ventilation"), Time = c(0, 0, 30),
+                   Dose = c(4.5, 4.5, 8), Units = "L/min")
+  s <- simulateGases(dt, weight = 70, age = 40, maximum = 60, height = 170, sex = "male")
+  v <- gasDrugEntries(s, dt, maximum = 60, age = 40, bloodGases = TRUE)[["minuteVentilation"]]$ventilation
+  at <- which(v$Time == 30)
+  expect_equal(v$set[at], 4.5)        # the row that ends the first setting
+  expect_equal(v$set[max(at) + 1], 8)
+  expect_equal(v$set[1], 4.5)
+  # uncompensated, the ventilation delivered is never below the setting
+  expect_true(all(v$delivered >= v$set - 1e-9))
+})
+
+test_that("a ventilation change at a physiology event: each of the two rows has its own setting (Devin, PR 1176)", {
+  dt <- data.frame(Drug = c("oxygen", "ventilation", "ventilation"), Time = c(0, 0, 30),
+                   Dose = c(4.5, 4.5, 8), Units = "L/min")
+  events <- data.frame(Time = 30, Event = "Physiology",
+                       Settings = physiologyEventEncode(list(cardiac = 0.5)), stringsAsFactors = FALSE)
+  s <- simulateGases(dt, weight = 70, age = 40, maximum = 60, height = 170, sex = "male",
+                     physiologyEvents = events)
+  v <- gasDrugEntries(s, dt, maximum = 60, age = 40, bloodGases = TRUE)[["minuteVentilation"]]$ventilation
+  at <- which(v$Time == 30)
+  expect_length(at, 2)
+  expect_equal(v$set[at], c(4.5, 8))
+  expect_true(all(v$delivered >= v$set - 1e-9))
+})

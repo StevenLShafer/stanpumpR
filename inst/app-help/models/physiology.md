@@ -866,7 +866,7 @@ loads into its blood then equals the body's use exactly, the same oxygen the
 gas engine draws from the alveoli. The result is the **Arterial oxygen**
 panel, in mmHg, directly under the oxygen panel; the hover gives the PaO2 and
 the SaO2, and the Visualizer shows them
-under its title while the tube is in. For a 70 kg patient at a cardiac output
+under its title, with a tube or without. For a 70 kg patient at a cardiac output
 of 5 L/min and oxygen use of 0.25 L/min, breathing 2% sevoflurane in 6 L/min of
 fresh gas at a minute ventilation set to 6 L/min, half the cardiac output shunted
 gives, at 30 minutes and haemoglobin 15 g/dL (the sevoflurane dilutes the
@@ -1119,7 +1119,8 @@ physiology.
 **The remaining anaesthetic drugs** (2026-11-18): fentanyl, hydromorphone,
 ketamine, rocuronium and vecuronium now have computed extraction ratios
 (0.39, 0.48, 0.54, 0.50 and 0.46; rocuronium's 0.21 since its model became
-Kleijn 2011 on 2026-11-23), and sufentanil has Lange's measured 0.92
+Kleijn 2011 on 2026-11-23, and ketamine's 0.60 since its model became Ihmsen
+2001 on 2026-11-30), and sufentanil has Lange's measured 0.92
 with 62% of its clearance hepatic. Hydromorphone's blood-to-plasma ratio is
 1.35. Rocuronium and vecuronium were measured in plasma and are quaternary
 amines, which stay out of red cells, so their ratio is taken as
