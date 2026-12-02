@@ -1478,7 +1478,7 @@ helpGasPageHTML <- function(gas, row) {
           else "Flowmeter setting, L/min of fresh gas"),
       esc(if (gas == "air") "Not plotted: an input, not a result"
           else if (gas == "ventilation") "A ventilation panel: the ventilation set (dashed) and the ventilation delivered (solid), L/min"
-          else if (gas == "oxygen") "An oxygen panel of four lines: FiO2 (inspired), EtO2 (end-tidal), PaO2 (arterial) and SpO2 (arterial saturation)"
+          else if (gas == "oxygen") "An oxygen panel of three lines, FiO2 (inspired), EtO2 (end-tidal) and SpO2 (arterial saturation), with the arterial oxygen tension, PaO2, on a panel of its own in mmHg"
           else "Alveolar (end-tidal) tension as the \u201cplasma\u201d line; vessel-rich group (brain) tension as the \u201ceffect site\u201d line"),
       esc(if (!is.na(row$endCe) && row$endCe > 0) {
         if (gas %in% ageAdjustedThresholdGases())

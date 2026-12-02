@@ -216,6 +216,14 @@ function physiologyLine(ph) {
     if (ph.metabolism != null && Math.abs(ph.metabolism - 1) >= 1e-9) mult('Metabolism', ph.metabolism);
     if (ph.respiratoryQuotient != null && Math.abs(ph.respiratoryQuotient - 0.8) >= 1e-9)
         items.push(['RQ', String(ph.respiratoryQuotient), true]);
+    // Haemoglobin, bicarbonate and the I:E ratio, likewise only away from
+    // normal (15 g/dL, 24 mEq/L, 1:2), so a normal run's line did not grow
+    if (ph.haemoglobin != null && Math.abs(ph.haemoglobin - 15) >= 1e-9)
+        items.push(['Hb', `${ph.haemoglobin} g/dL`, true]);
+    if (ph.bicarbonate != null && Math.abs(ph.bicarbonate - 24) >= 1e-9)
+        items.push(['Bicarbonate', `${ph.bicarbonate} mEq/L`, true]);
+    if (ph.ieRatio != null && Math.abs(ph.ieRatio - 2) >= 1e-9)
+        items.push(['I:E', `1:${ph.ieRatio}`, true]);
     return items.map(([k, v, off]) => `<span class="${off ? 'off' : ''}">${escapeHtml(k)} ${escapeHtml(v)}</span>`).join(' · ');
 }
 
@@ -230,7 +238,10 @@ function physiologyOff(ph) {
         (ph.endobronchial === false && ph.shunt != null && ph.shunt !== 10) ||
         // metabolism or the respiratory quotient away from normal (2026-11-28)
         (ph.metabolism != null && Math.abs(ph.metabolism - 1) >= 1e-9) ||
-        (ph.respiratoryQuotient != null && Math.abs(ph.respiratoryQuotient - 0.8) >= 1e-9);
+        (ph.respiratoryQuotient != null && Math.abs(ph.respiratoryQuotient - 0.8) >= 1e-9) ||
+        (ph.haemoglobin != null && Math.abs(ph.haemoglobin - 15) >= 1e-9) ||
+        (ph.bicarbonate != null && Math.abs(ph.bicarbonate - 24) >= 1e-9) ||
+        (ph.ieRatio != null && Math.abs(ph.ieRatio - 2) >= 1e-9);
 }
 
 // The drug's liquid colour, from the run.
