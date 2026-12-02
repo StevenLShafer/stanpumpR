@@ -4674,7 +4674,18 @@ registry <- rbind(
       source = "Faure Bardon V et al. J Infect Dis 2026;233:848-857 PMID 41403238",
       source_url = "https://doi.org/10.1093/infdis/jiaf619",
       to_obtain = "Faure Bardon 2026 in full (PMID 41403238): whether its maternal concentrations or its PBPK model give a maternal clearance against non-pregnant adults",
-      notes = "Plasma letermovir plotted (Prohn 2021, HSCT recipients). Nothing to apply until a maternal clearance is reported.")
+      notes = "Plasma letermovir plotted (Prohn 2021, HSCT recipients). Nothing to apply until a maternal clearance is reported."),
+  row("lamivudine", "Other", "unquantified",
+      finding = "Benaboud 2012 (abstract read; full text not in PubMed Central): a population model of 228 HIV-infected women, non-pregnant and pregnant, from therapeutic drug monitoring in Paris, two compartments, CL/F 23.6 L/h; pregnant women had a 22% higher apparent clearance than non-pregnant and parturient women, which the authors judged not to need a dose change. The Epivir label (revised 8/2024, sections 8.1 and 12.3, read) summarises two South African trials, 36 women at 36-38 weeks, as pharmacokinetics 'similar to those seen in non-pregnant adults and in postpartum women' (Moodley 1998, abstract read: 'similar to those in nonpregnant adults'). A PBPK model (De Sousa Mendes 2015, abstract read) predicted a rise in clearance of up to 29% from filtration and secretion following renal plasma flow.",
+      applied = "",
+      cl_factor = NA, v_factor = NA, f_factor = NA, gfr_factor = NA,
+      trimester = "pregnancy (trimesters not stated in the abstract)", comparator = "non-pregnant and parturient women",
+      design = "population pharmacokinetic covariate", n = 228L, confidence = "moderate",
+      evidence_read = "abstract",
+      source = "Benaboud S, Treluyer JM, Urien S, Blanche S, Bouazza N, Chappuy H, Rey E, Pannier E, Firtion G, Launay O, Hirt D. Pregnancy-related effects on lamivudine pharmacokinetics in a population study with 228 women. Antimicrob Agents Chemother 2012;56:776-782 PMID 22106227; Moodley J, Moodley D, Pillay K, et al. Pharmacokinetics and antiretroviral activity of lamivudine alone or when coadministered with zidovudine in human immunodeficiency virus type 1-infected pregnant women and their offspring. J Infect Dis 1998;178:1327-1333 PMID 9780252; De Sousa Mendes M, Hirt D, Urien S, et al. Physiologically-based pharmacokinetic modeling of renally excreted antiretroviral drugs in pregnant women. Br J Clin Pharmacol 2015;80:1031-1041 PMID 26011128",
+      source_url = "https://doi.org/10.1128/AAC.00370-11",
+      to_obtain = "Benaboud 2012 (Antimicrob Agents Chemother 56:776-782, PMID 22106227), full text: the gestational ages of the pregnant samples and the covariate's standard error, to confirm the 1.22 applies to the third trimester",
+      notes = "Not applied: Benaboud 2012 (PMID 22106227) reports CL/F x 1.22 for pregnant against non-pregnant women in its abstract, but the paper has not been read in full, and every number in a model is read in the paper itself. The Epivir label says pharmacokinetics in pregnancy are similar to non-pregnant adults (36 women at 36-38 weeks, Moodley 1998). If the full text confirms the factor and its trimester, it can be applied to CL/F directly, the model having no renal term. No author of these papers is excluded by the Koren rule (author lists checked in PubMed).")
 )
 
 # The candidate models renamed when their drug's model became the program's
