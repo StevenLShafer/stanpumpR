@@ -69,7 +69,7 @@ Q <  MV + U:  F_circuit = f F_fresh + g F_alveolar
               f = Q / D,   g = k VA / D
 ```
 
-These are the circle with no volume. With the 4 litre reservoir the fresh gas's part is unchanged and the rebreathed part is drawn from the reservoir's tension c in place of the alveolar tension, the dead space's gas mixing into it: V_r dc/dt = VA F_alveolar + (MV − VA) F_circuit − MV (1 − c_E) c, and as V_r goes to 0 the two are the same.
+These are the circle with no volume. With the 4 litre reservoir the fresh gas's part is unchanged and the rebreathed part is drawn from the reservoir's tension c in place of the alveolar tension, the dead space's gas mixing into it: V_r dc/dt = (VA + P − R) F_alveolar + (MV − VA) F_circuit − (MV (1 − c_E) + P − R) c, with P the gas the alveoli push out on emergence and R the part of it a closed circuit sends straight back (both below; zero while gas is being taken up). As V_r goes to 0 the two are the same while the total uptake is not negative; on emergence they differ a little, the reservoir mixing the pushed-out gas with the rest of the exhaled gas where the circle with no volume vents it unmixed.
 
 Here c_E is the carbon dioxide fraction of exhaled gas (the carbon dioxide the patient excretes over the minute ventilation delivered), which the absorber removes from whatever is rebreathed. With no uptake and no carbon dioxide this reduces to f = Q / (VA + 0.3 Q), g = 1 − f, and the threshold is the familiar Q = MV; the uptake raises it slightly, by about 0.05 L/min on oxygen and sevoflurane and by up to about 0.9 L/min early in an induction with 4 L/min of nitrous oxide in 6 L/min. See [Carbon dioxide](help:models/gas-differences) on the comparison page.
 

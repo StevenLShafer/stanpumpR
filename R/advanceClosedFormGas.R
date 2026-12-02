@@ -654,11 +654,15 @@ gasCircleVolume <- function(body)
 #' volume inspired, the inspired gas in the lungs is
 #'   I = (Q F_fgf h + k W c + pushedBack F_alv) / T,
 #' the alveoli receive the volume \code{Vin} of it, and
-#'   Vr dc/dt = VA F_alv + VD I - W c:
+#'   Vr dc/dt = (VA + p) F_alv + VD I - (W + p) c:
 #' the alveolar gas and the dead space's unchanged inspired gas come in, and
-#' W leaves, k of it to the patient and the rest to the scavenger.  As
-#' Vr goes to 0, c = (VA F_alv + VD I) / W and the inspired gas is the ideal
-#' circuit's (\code{gasCircuitBlend()}), which the tests hold it to.
+#' W leaves, k of it to the patient and the rest to the scavenger; p is the
+#' gas pushed out of the alveoli while the summed uptake is negative, less
+#' what a closed circuit sends straight back (0 otherwise).  As Vr goes to
+#' 0 with p = 0, c = (VA F_alv + VD I) / W and the inspired gas is the ideal
+#' circuit's (\code{gasCircuitBlend()}), which the tests hold it to; with
+#' p > 0 the two differ a little, the ideal circuit venting the pushed-out
+#' gas unmixed (CodeRabbit on PR 1176).
 #'
 #' @param bl \code{gasCircuitBlend()}'s value
 #' @param Q,VA,MV fresh gas, alveolar and minute ventilation, L/min
