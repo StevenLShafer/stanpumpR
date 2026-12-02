@@ -575,6 +575,31 @@ test_that("a row both parents added identically is one row, not two (squash)", {
   expect_true(check(rbind(aRow, other[5, , drop = FALSE]), aRow, other))
 })
 
+# `min` and not `max` in pendingWorkSharedAdditions(): the discount is only what
+# BOTH parents provably hold.  With one distinct shared row the two agree, since
+# c1 + c2 - min(c1, c2) is max(c1, c2), which the largest-parent rule already
+# demands -- which is why no test caught `max`.  The difference shows only where
+# one parent carries a second identical copy AND each parent has its own row
+# under the key, so the three-way sum binds above the largest parent.
+test_that("the shared discount is the smaller of the two parents' counts", {
+  e <- pendingWorkEnv()
+  rows <- pendingWorkSharedKeyRows(3)       # three ('-','-') rows, distinct text
+  shared <- rows[1, , drop = FALSE]         # the row a squash put on both sides
+  own1 <- rows[2, , drop = FALSE]           # parent 1's own addition
+  own2 <- rows[3, , drop = FALSE]           # parent 2's own
+  base <- rows[0, , drop = FALSE]           # the base has no row under the key
+  p1 <- rbind(shared, own1)                 # 2 rows
+  p2 <- rbind(shared, shared, own2)         # 3 rows, the shared one twice over
+  check <- function(head) suppressMessages(e$checkPendingWorkKeys(
+    headRows = head, groups = pendingWorkMergeGroup(head, list(p1, p2), base)))
+  # 2 + 3 - 0 - min(1, 2) = 4: both copies of the shared row and both own rows
+  expect_true(check(rbind(shared, shared, own1, own2)))
+  # Keeping one copy drops parent 2's second row.  max(1, 2) would discount 2,
+  # demand 3, and let this head pass, so this assertion is what pins min.
+  expect_false(check(rbind(shared, own1, own2)))
+})
+
+
 test_that("more than one merge base leaves the three-way count unapplied", {
   # A criss-cross merge has no single base, so the count can overshoot.  It is
   # skipped and said so, rather than guessed at; the largest-parent rule stands.

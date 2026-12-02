@@ -496,8 +496,12 @@ pendingWorkGroupDemand <- function(parents, base, extra = list(),
   # 4, two parents at 5 carrying the same fifth row, a third at 5 with its own,
   # and the merge keeping all six distinct rows owed 5+5+5-2*4 = 7 and failed
   # though nothing was lost (CodeRabbit on #1140, reproduced 2026-12-01).  Two
-  # parents cannot hit that, because a row they share would be in their merge
-  # base.  An octopus merge keeps the largest-count rule and loses only the
+  # parents cannot INHERIT their way into it, because a row they both took from
+  # an ancestor is in their merge base -- but a squash commit puts a textually
+  # identical row on both sides with no ancestry at all, which is what
+  # pendingWorkSharedAdditions() is for (#1153), so do not read this as saying
+  # two parents never share a row the base lacks.  An octopus merge keeps the
+  # largest-count rule and loses only the
   # same-key-additions check, which is the right way round: this repository has
   # no octopus merges, and a false failure on one would be unanswerable.
   threeWay <- !is.null(base) && !isTRUE(ambiguous) && parentCount == 2L &&
