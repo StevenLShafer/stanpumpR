@@ -463,6 +463,8 @@ test_that("exactly the drugs meant to be plasma-only lack an effect site", {
     "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan", "primaquine", "emtricitabine", "tenofovirAlafenamide", "tenofovir", "bictegravir", "raltegravir", "cabotegravir", "doravirine", "abacavir", "nevirapine", "zidovudine", "darunavir", "remdesivir", "remdesivirGS441524",
     # hydroxychloroquine (Carmichael 2003, 2026-11-28): whole blood, plasma only
     "hydroxychloroquine",
+    # chloroquine (Abd-Rahman 2020, 2026-11-29): whole blood, plasma only
+    "chloroquine",
     # tamsulosin (Tsuda 2010, 2026-11-19): plasma only
     "tamsulosin",
     # rosuvastatin (Courlet 2021, 2026-11-19): plasma only
@@ -503,7 +505,7 @@ test_that("exactly the drugs meant to be plasma-only lack an effect site", {
     "antithrombinIlias",
     "antithrombinMoffett",
     "thrombomodulinAlfa",
-    "emicizumab", "adalimumab", "dexmethylphenidate",
+    "emicizumab", "adalimumab", "dexmethylphenidate", "desvenlafaxineER",
     "tenecteplase",
     # noresketamine (Perez-Ruixo 2021, 2026-11-30): esketamine's metabolite,
     # plasma only; no effect of it was measured

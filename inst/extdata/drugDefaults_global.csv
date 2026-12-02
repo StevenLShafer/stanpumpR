@@ -380,6 +380,7 @@ quinine,mcg,,,mg PO tid,"mg PO,mg PO tid,mg/kg PO,mg/kg PO tid",#6D4C41,0,0,0,0,
 quinineKloprogge,mcg,,,mg PO tid,"mg PO,mg PO tid,mg/kg PO,mg/kg PO tid",#6D4C41,0,0,0,0,0,IV,
 quinineLeJouan,mcg,,,mg PO tid,"mg PO,mg PO tid,mg/kg PO,mg/kg PO tid",#6D4C41,0,0,0,0,0,IV,
 primaquine,ng,,,mg PO qd,"mg PO,mg PO qd,mg/kg PO,mg/kg PO qd",#8E24AA,0,0,0,0,0,IV,Other
+chloroquine,ng,,,mg PO,"mg PO,mg PO qd",#33691E,0,0,0,0,0,IV,Other
 tafenoquine,ng,,,mg PO,"mg PO,mg PO qd",#7B5EA7,0,0,0,0,0,IV,Other
 dolutegravir,mcg,,,mg PO qd,"mg PO,mg PO qd,mg PO bid",#00838F,0,0,0,0,0,IV,Other
 rilpivirine,ng,,,mg PO qd,"mg PO,mg PO qd",#6D4C41,0,0,0,0,0,IV,Other
@@ -490,6 +491,7 @@ oseltamivirCarboxylate,ng,,,,,#9BB86A,0,0,0,0,0,IV,
 baloxavir,ng,,,mg PO,"mg PO,mg/kg PO",#8C6BB1,0,0,0,0,0,IV,Other
 baloxavirKoshimichi,ng,,,mg PO,"mg PO,mg/kg PO",#8C6BB1,0,0,0,0,0,IV,
 baloxavirRetout,ng,,,mg PO,"mg PO,mg/kg PO",#8C6BB1,0,0,0,0,0,IV,
+desvenlafaxineER,ng,,,mg PO qd,"mg PO,mg PO qd",#5C7A99,85,380,230,0,0,IV,Antidepressants
 letermovir,ng,,mg/hr,mg PO qd,"mg/hr,mg PO,mg PO qd",#455A64,0,0,0,0,0,IV,Other
 efavirenz,mcg,,,mg PO qd,"mg PO,mg PO qd",#6D4C41,1,4,2.5,0,0,IV,Other
 zanamivir,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg bid,mg/kg bid",#00838F,0,0,0,0,0,IV,Other
