@@ -14,7 +14,7 @@ No covariate was retained. Women's clearance was 13% lower, but the difference w
 
 The model's half-life is 24 hours. The Edurant label gives about 50 hours. The authors explain the difference by their design: most samples were drawn within 28 hours of a dose, which cannot show the slow return of drug from the tissues. A two-compartment model of the phase 3 trials had a volume of 1,064 L, against 401 L here.
 
-So the curve is right over a dosing interval at steady state, and too fast on either side of it. Accumulation over the first week and the fall after the last dose are drawn too quickly. A missed dose lowers the trough further here than it would in a patient.
+So for the typical patient the curve fits a dosing interval at steady state and is too fast on either side of it. Accumulation over the first week and the fall after the last dose are drawn too quickly, and a missed dose lowers the typical trough further than the label's longer half-life implies. Clearance varies between patients (33% in the source), so any one patient may sit above or below the curve.
 
 ### Checks
 
