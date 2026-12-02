@@ -262,3 +262,20 @@ test_that("nitrous oxide's oxygen follows the setting in force at a time, not on
                               row("nitrousOxide", "0", "2")))
   expect_equal(as.numeric(on$Dose[on$Drug == "oxygen"]), gasFlowRound(0.21 / 0.79 * 2))
 })
+
+test_that("nitrous oxide's oxygen counts the air flowing when it starts (Devin, PR 1174)", {
+  row <- function(drug, time, dose) data.frame(Drug = drug, Time = time, Dose = dose,
+                                               Units = "L/min", stringsAsFactors = FALSE)
+  f <- gasStartOxygenFraction(3000)
+  want <- function(air) gasFlowRound((f * (4 + air) - AIR_FRACTION_O2 * air) / (1 - f))
+  oxygen <- function(DT) {
+    out <- ensureGasOxygen(DT, altitude = 3000)
+    as.numeric(out$Dose[out$Drug == "oxygen"])
+  }
+  # Air falls from 6 to 1 L/min as the nitrous oxide starts at 5.
+  expect_equal(oxygen(rbind(row("air", "5", "1"), row("air", "0", "6"),
+                            row("nitrousOxide", "5", "4"))), want(1))
+  expect_false(isTRUE(all.equal(want(1), want(6))))
+  # Air that starts only after the nitrous oxide is not counted.
+  expect_equal(oxygen(rbind(row("air", "10", "6"), row("nitrousOxide", "5", "4"))), want(0))
+})

@@ -179,7 +179,21 @@ ensureGasOxygen <- function(DT, altitude = 0, reference = NULL) {
   }
   firstFlow <- function(rows) { r <- firstRow(rows); if (is.na(r)) 0 else dose[r] }
   Q_N2O <- firstFlow(n2o)
-  Q_air <- firstFlow(which(drug == "air"))
+  # The air flowing when the nitrous oxide starts: the air setting in force
+  # at that time, the last entered of several at one time, and none before
+  # air's first row (Devin's review of PR 1174: air's first flow was used
+  # whenever it ran, so 6 L/min at 0 sized the oxygen for nitrous oxide
+  # started at 5 beside 1 L/min of air).  Where a time cannot be read,
+  # air's first flow, as before.
+  airAt <- function(rows, at) {
+    rows <- rows[!is.na(dose[rows])]
+    if (is.na(at) || anyNA(when[rows])) return(firstFlow(rows))
+    rows <- rows[when[rows] <= at]
+    if (length(rows) == 0) return(0)
+    dose[rows[order(when[rows], rows)][length(rows)]]
+  }
+  startRow <- firstRow(n2o)
+  Q_air <- airAt(which(drug == "air"), if (is.na(startRow)) NA_real_ else when[startRow])
 
   # Oxygen flow giving a fresh-gas oxygen fraction of GAS_INITIAL_O2_FRACTION:
   #   (Q_O2 + AIR_FRACTION_O2 * Q_air) / (Q_O2 + Q_N2O + Q_air) = f
