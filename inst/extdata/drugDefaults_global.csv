@@ -497,3 +497,7 @@ desvenlafaxineER,ng,,,mg PO qd,"mg PO,mg PO qd",#5C7A99,85,380,230,0,0,IV,Antide
 letermovir,ng,,mg/hr,mg PO qd,"mg/hr,mg PO,mg PO qd",#455A64,0,0,0,0,0,IV,Other
 efavirenz,mcg,,,mg PO qd,"mg PO,mg PO qd",#6D4C41,1,4,2.5,0,0,IV,Other
 zanamivir,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg bid,mg/kg bid",#00838F,0,0,0,0,0,IV,Other
+Yaz,pg,,,tablet PO qd,"tablet PO qd,tablet PO",#D81B60,0,0,0,0,0,IV,Other
+Yasmin,pg,,,tablet PO qd,"tablet PO qd,tablet PO",#F9A825,0,0,0,0,0,IV,Other
+ethinylEstradiol,pg,,,,,#AD1457,0,0,0,0,0,IV,
+drospirenone,ng,,,,,#6A1B9A,0,0,0,0,0,IV,

@@ -377,6 +377,7 @@ test_that("exactly the plasma-only drugs have no effect site", {
   expect_setequal(noCe, c(
     "MEGX", "norpethidine", "PPX",  # toxic metabolites, no ke0 (2026-11-13)
     "artemether", "dihydroartemisinin", "lumefantrine",  # Coartem's components (2026-11-24)
+    "ethinylEstradiol", "drospirenone",  # Yaz's and Yasmin's components (2026-12-02)
     "mycophenolate",  # concentration only, no ke0 (2026-11-25)
     "ceftolozane",  # Zerbaxa's drawn component (2026-11-25)
     "ceftazidime",  # Avycaz's drawn component (2026-11-25)

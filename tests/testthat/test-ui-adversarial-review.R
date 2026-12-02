@@ -555,7 +555,9 @@ test_that("a cut table or an unknown drug is refused in the targets and threshol
     sent <- recordNotices(session)
     startReview(session, reviewTable(list("propofol", "0", "100", "mg")))
     before <- drugDefaults()
-    rows <- rep(list(list("propofol", "3")), MAX_DOSE_ROWS)
+    # more rows than the dialog draws (one per library drug, plus one): the
+    # library outgrew MAX_DOSE_ROWS on 2026-12-02
+    rows <- rep(list(list("propofol", "3")), nrow(before) + 2L)
     session$setInputs(editThresholdsTable = tableGridInputValue(rows), thresholdEditsOK = 1)
     expect_identical(drugDefaults(), before)
     expect_match(tail(errorsShown(sent), 1), "more rows than the library has drugs")

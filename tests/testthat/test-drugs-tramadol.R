@@ -345,6 +345,7 @@ test_that("exactly the drugs meant to be plasma-only lack an effect site", {
   expect_setequal(blank, c(
     "MEGX", "norpethidine", "PPX",  # toxic metabolites, no ke0 (2026-11-13)
     "artemether", "dihydroartemisinin", "lumefantrine",  # Coartem's components (2026-11-24)
+    "ethinylEstradiol", "drospirenone",  # Yaz's and Yasmin's components (2026-12-02)
     "mycophenolate",  # concentration only, no ke0 (2026-11-25)
     "ceftolozane",  # Zerbaxa's drawn component (2026-11-25)
     "vonicogAlfa", "factorVIIIvwf", "humateP",  # Vonvendi, Humate-P and the factor VIII it protects (2026-11-28)
