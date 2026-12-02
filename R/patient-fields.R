@@ -291,6 +291,7 @@ patientFieldTooltip <- function(arg, drugDefaults = getDrugDefaultsGlobal()) {
     "Leave blank to hold each model's reference albumin (4 g/dL in the",
     "adult methotrexate model, a normal albumin in the children's, 3.9 g/dL",
     "for nab-paclitaxel, 4.4 g/dL for tolcapone, 4.5 g/dL for emicizumab,",
+    "4.3 g/dL for adalimumab,",
     "3.0 g/dL for mycophenolate, above 2.5 g/dL for micafungin);",
     "hypoalbuminaemia is then",
     "not represented."
