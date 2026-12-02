@@ -442,6 +442,25 @@ test_that("a long-term drug on a short plot offers a year", {
   })
 })
 
+test_that("a plot lengthened past a week by another route takes the long-term prompt down", {
+  # The prompt has no timeout; it said "this plot is 3 hours" over a 26-week
+  # plot (Devin's QA of PR #1145)
+  local_mocked_bindings(LONG_TERM_DRUGS = "morphine")
+  shiny::testServer(app_server, {
+    sent <- recordMessages(session)
+    startApp(session, timeMode = "relative")
+    dt <- doseTableInit[c(1, 7:12), ]
+    dt[1, ] <- list("morphine", "0", "10", "mg")
+    doseTable(dt)
+    session$flushReact()
+    expect_equal(notified(sent, "longTermPrompt")$type, "show")
+    timeApi$showTimeSettings("weeks", "relative", 26 * MINS_PER_WEEK)
+    echo(session, sent)
+    expect_equal(plotInfo()$plotMaximum, 26 * MINS_PER_WEEK)
+    expect_equal(notified(sent, "longTermPrompt")$type, "remove")
+  })
+})
+
 test_that("Show 365 days closes an open dialog before converting the table", {
   # The notification is drawn above any open dialog, so it can be clicked
   # while, say, the add-dose dialog shows a time in minutes; that time would
