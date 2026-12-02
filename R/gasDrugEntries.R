@@ -625,6 +625,11 @@ gasBloodGasEntries <- function(sim, xout, phStat = FALSE, carbonDioxideOnly = FA
       # (Gemini's round-4 audit, E-01).  The first row is the start.
       i <- findInterval(sim$timeLine, rows$Time, left.open = TRUE)
       i[1] <- findInterval(sim$timeLine[1], rows$Time)
+      # ... and the second row of a time recorded twice (a physiology step)
+      # is the start of the next interval, at its own setting (Devin's review
+      # of PR 1176)
+      again <- duplicated(sim$timeLine)
+      i[again] <- findInterval(sim$timeLine[again], rows$Time)
       set <- c(0, rows$Dose)[i + 1]
       usual <- defaultGasVentilation(sim$weight)
       vent <- function(y) data.frame(Time = sim$timeLine, Y = y)

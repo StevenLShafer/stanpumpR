@@ -406,3 +406,17 @@ test_that("the ventilation set beside a row is the setting that row ran at (Gemi
   # uncompensated, the ventilation delivered is never below the setting
   expect_true(all(v$delivered >= v$set - 1e-9))
 })
+
+test_that("a ventilation change at a physiology event: each of the two rows has its own setting (Devin, PR 1176)", {
+  dt <- data.frame(Drug = c("oxygen", "ventilation", "ventilation"), Time = c(0, 0, 30),
+                   Dose = c(4.5, 4.5, 8), Units = "L/min")
+  events <- data.frame(Time = 30, Event = "Physiology",
+                       Settings = physiologyEventEncode(list(cardiac = 0.5)), stringsAsFactors = FALSE)
+  s <- simulateGases(dt, weight = 70, age = 40, maximum = 60, height = 170, sex = "male",
+                     physiologyEvents = events)
+  v <- gasDrugEntries(s, dt, maximum = 60, age = 40, bloodGases = TRUE)[["minuteVentilation"]]$ventilation
+  at <- which(v$Time == 30)
+  expect_length(at, 2)
+  expect_equal(v$set[at], c(4.5, 8))
+  expect_true(all(v$delivered >= v$set - 1e-9))
+})

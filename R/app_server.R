@@ -2996,11 +2996,6 @@ app_server <- function(input, output, session) {
   xy_str <- function(e) {
     e <- plotEvent(e)
     if (is.null(e)) return()
-    # Nothing was simulated past the hypoxia stop: the last values before it
-    # were read out under the pointer anywhere to its right (Gemini's round-4
-    # audit, B-02)
-    stopped <- tryCatch(hypoxiaStop(), error = function(err) NULL)
-    if (!is.null(stopped) && is.numeric(e$x) && isTRUE(e$x > stopped)) return()
     outputComments("In xy_str")
     outputComments("e$panelvar1 = ", e$panelvar1)
 
@@ -3013,6 +3008,13 @@ app_server <- function(input, output, session) {
     # 2026-11-15, C1)
     plotResults <- plotResultsOrNull()$plot
     if (is.null(plotResults)) return()
+    # Nothing was simulated past the hypoxia stop: the last values before it
+    # were read out under the pointer anywhere to its right (Gemini's round-4
+    # audit, B-02).  Not on the Events panel, whose hover reads the event's
+    # own record and not the simulation (Devin's review of PR 1176).
+    stopped <- tryCatch(hypoxiaStop(), error = function(err) NULL)
+    if (yaxis != PLOT_NAME_EVENTS && !is.null(stopped) && is.numeric(e$x) &&
+        isTRUE(e$x > stopped)) return()
     if (yaxis == PLOT_NAME_MEAC)
     {
       TO <- plotResults$Drug == "total opioid"
