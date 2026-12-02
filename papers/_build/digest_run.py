@@ -201,17 +201,36 @@ def say(msg):
         f.write(msg + "\n")
 
 
-def discard_fragment(stem):
-    """Put a card the run cut off mid-write back as it was: the card it replaced, if the worktree's HEAD
-    has one (a rewrite of an earlier unattended card), else nothing."""
+def card_state(path):
+    """A card file as it stands, to tell the runner's own restore from a later edit: (mtime_ns, size)."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    return st.st_mtime_ns, st.st_size
+
+
+def discard_fragment(stem, keep_dir):
+    """Take a card cut off mid-write out of the cards, as it was before: the card it replaced if the
+    worktree's HEAD has one (a rewrite of an earlier unattended card), else none.
+
+    The fragment is MOVED to `keep_dir`, never deleted: the worktree is shared with sessions writing cards
+    by hand, and a draft a person saved for the same paper while the model ran looks exactly like a
+    fragment, author line or not (Devin's review of PR #1173).  Returns (where it was kept, the restored
+    card's card_state() or None), the second so that the restore is not taken for an edit made during the
+    run, which would stop the next model (Devin, PR #1173)."""
     rel = "papers/digests/%s.md" % stem
+    path = os.path.join(CARDS, stem + ".md")
+    os.makedirs(keep_dir, exist_ok=True)
+    kept = os.path.join(keep_dir, stem + ".md")
+    try:
+        shutil.move(path, kept)
+    except OSError:
+        kept = None
     if cards.git("cat-file", "-e", "HEAD:" + rel).returncode == 0:
         cards.git("checkout", "HEAD", "--", rel)
-    else:
-        try:
-            os.remove(os.path.join(CARDS, stem + ".md"))
-        except OSError:
-            pass
+        return kept, card_state(path)
+    return kept, None
 
 
 def run_digest_prep():
@@ -681,10 +700,13 @@ try:
         # advances only on a SAFEGUARD REFUSAL: a card, a timeout or any other failure ends the paper's turn.
         step = start_step.get(batch[0], 0)
         first_step = step
+        restored = {}          # stem -> card_state() of a card this run put back after a cut-off
         while step < len(MODEL_CHAIN):
             card_path = os.path.join(CARDS, batch[0] + ".md")
-            if step != first_step and os.path.exists(card_path) and (cards.card_author(card_path)[1]
-                                                                     or os.path.getmtime(card_path) >= queued_at):
+            if step != first_step and os.path.exists(card_path) and (
+                    cards.card_author(card_path)[1]
+                    or (os.path.getmtime(card_path) >= queued_at
+                        and card_state(card_path) != restored.get(batch[0]))):
                 # a session wrote or protected the card while the last model was refused: the next one may not
                 # overwrite it (CodeRabbit, PR #1169)
                 say("- %s: a card appeared or was protected during the run; not retried on %s"
@@ -772,9 +794,12 @@ try:
             # cards.py, so a fragment the runner keeps is one STATUS.md would also call a card.
             cut = [s for s in entries if cards.card_truncated(os.path.join(CARDS, s + ".md"))]
             for s in cut:
-                discard_fragment(s)
+                kept, state = discard_fragment(s, os.path.join(LOCAL, "cut_off_cards", stamp))
+                if state:
+                    restored[s] = state
                 entries[s].update(card_written=False, cut_off=True)
-                say("- %s: the card was cut off mid-write on %s; the fragment is discarded" % (s, model))
+                say("- %s: the card was cut off mid-write on %s; the fragment is moved to %s%s"
+                    % (s, model, kept, ", and the card it replaced restored" if state else ""))
             # A refusal is the CLI failing with the provider's safeguard error: a non-zero exit, and never a timeout,
             # whose captured output may hold anything the model wrote (CodeRabbit, PR #1169).
             flagged = code not in (0, "timeout") and bool(re.search(r"safeguards flagged", out, re.I))
