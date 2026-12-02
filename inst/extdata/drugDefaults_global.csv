@@ -116,7 +116,7 @@ nitrousOxide,%,L/min,L/min,L/min,"L/min",#1E88E5,0,0,0,0,10,gas,Inhaled anesthet
 sevoflurane,%,%,%,%,"%",#F9A825,0,0,0,0,0.18,gas,Inhaled anesthetics
 isoflurane,%,%,%,%,"%",#8E24AA,0,0,0,0,0.117,gas,Inhaled anesthetics
 desflurane,%,%,%,%,"%",#00897B,0,0,0,0,0.66,gas,Inhaled anesthetics
-ventilation,L/min,L/min,L/min,L/min,"L/min",#546E7A,0,0,0,0,0,gas,
+ventilation,L/min,L/min,L/min,L/min,"L/min,L/min (FGC)",#546E7A,0,0,0,0,0,gas,
 phenytoin,mcg,mg,mg/min,mg PO ER,"mg,mg/kg,mg/min,mg PO ER,mg PO liquid,mg PO tablet,mg PO ER qd,mg PO ER bid,mg PO ER tid,mg PO ER qam,mg PO ER qpm,mg PO liquid bid,mg PO liquid tid,mg PO tablet bid,mg PO tablet tid,mg PE,mg/kg PE,mg PE/min,mg PE IM,mg/kg PE IM",#2E7D32,10,20,15,0,0,IV,Antiseizure
 carbamazepine,mcg,,,mg PO bid,"mg PO,mg PO ER,mg PO bid,mg PO tid,mg PO qam,mg PO qpm,mg PO ER qd,mg PO ER bid",#00695C,4,12,8,0,0,IV,Antiseizure
 valproate,mcg,mg,mg/hr,mg PO DR bid,"mg,mg/hr,mg PO DR,mg PO liquid,mg PO ER,mg PO DR bid,mg PO DR tid,mg PO DR qam,mg PO DR qpm,mg PO liquid bid,mg PO liquid tid,mg PO ER qd,mg PO ER bid",#5D4037,50,100,75,0,0,IV,Antiseizure
@@ -391,6 +391,8 @@ doravirine,mcg,,,mg PO qd,"mg PO,mg PO qd,mg PO bid",#006064,0,0,0,0,0,IV,Other
 nevirapine,mcg,,,mg PO bid,"mg PO,mg PO qd,mg PO bid,mg/kg PO,mg/kg PO qd,mg/kg PO bid,mg/m2 PO,mg/m2 PO qd,mg/m2 PO bid",#5D4037,0,0,0,0,0,IV,Other
 zidovudine,mcg,mg/kg,mg/kg/hr,mg/kg/hr,"mg,mg/kg,mg/hr,mg/kg/hr,mg PO,mg PO bid,mg PO tid,mg/kg PO,mg/kg PO bid,mg/kg PO tid,mg/kg PO qid,mg/kg PO q4h,mg/m2 PO,mg/m2 PO bid,mg/m2 PO tid",#880E4F,0,0,0,0,0,IV,Other
 darunavir,mcg,,,mg PO qd,"mg PO,mg PO qd,mg PO bid,mg/kg PO,mg/kg PO qd,mg/kg PO bid",#283593,0,0,0,0,0,IV,Other
+remdesivir,ng,mg,mg/hr,mg/hr,"mg,mg qd,mg/kg,mg/kg qd,mg/hr,mg/kg/hr",#00838F,0,0,0,0,0,IV,Other
+remdesivirGS441524,ng,,,,,#4DD0E1,0,0,0,0,0,IV,
 cabotegravir,mcg,,,mg IM,"mg PO,mg PO qd,mg IM",#4527A0,0,0,0,0,0,IV,Other
 maraviroc,ng,,,mg PO bid,"mg PO,mg PO bid",#00897B,0,0,0,0,0,IV,Other
 tecovirimat,ng,,,mg PO bid,"mg PO,mg PO bid,mg PO tid",#5D4037,0,0,0,0,0,IV,Other
@@ -464,6 +466,8 @@ canrenone,ng,,,,,#9CB86B,0,0,0,0,0,IV,
 doxycycline,mcg,,,mg PO bid,"mg PO,mg PO qd,mg PO bid",#8B5A2B,0,0,0,0,10,IV,Antibiotics
 azithromycin,mcg,,,mg PO qd,"mg PO,mg PO qd",#B5651E,0,0,0,0,0.35,IV,Antibiotics
 polymyxinB,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg bid,mg/kg bid",#00838F,0,0,0,0,4.8,IV,Antibiotics
+fosfomycin,mcg,g,g/hr,g,"g,g tid,g qd,g/hr,mg,mg/kg,mg/hr,mg/kg/hr,mg tid,mg/kg tid",#6A1B9A,0,0,0,0,8,IV,Antibiotics
+amphotericinBLiposomal,mcg,mg/kg,mg/kg/hr,mg/kg/hr,"mg,mg/kg,mg/hr,mg/kg/hr,mg qd,mg/kg qd",#F9A825,0,0,0,0,0,IV,Other
 clonidine,ng,,,mcg PO bid,"mcg PO,mcg PO bid,mcg PO tid",#4A5A9E,0.2,2,1.1,0,0,IV,Antihypertensives
 baclofen,ng,,,mg PO tid,"mg PO,mg PO tid,mg PO qid,mg PO q4h",#7A6A9E,0,0,0,0,0,IV,Other
 Bactrim,mcg,mg,mg/hr,mg PO bid,"mg PO,mg PO bid,mg PO qd,mg,mg/kg,mg/hr,mg/kg/hr,mg tid,mg qid,mg q4h,mg/kg tid,mg/kg qid,mg/kg q4h",#8E5A2B,0,0,0,0,0,IV,Antibiotics
@@ -472,4 +476,13 @@ sulfamethoxazole,mcg,,,,,#2B6E8E,0,0,0,0,0,IV,
 molnupiravir,ng,,,mg PO bid,"mg PO,mg PO bid",#4E6E58,0,0,0,0,0,IV,Other
 Paxlovid,ng,,,mg PO bid,"mg PO,mg PO bid,mg PO qd",#8E244D,0,0,0,0,0,IV,Other
 nirmatrelvir,ng,,,,,#B2385B,0,0,0,0,0,IV,
+adalimumab,mcg,,,mg SC q2wk,"mg SC,mg SC qwk,mg SC q2wk",#3E6E8E,0,0,0,0,0,IV,Other
+dexmethylphenidate,ng,,,mg PO,"mg PO,mg PO bid",#6A4FA3,0,0,0,0,0,IV,Stimulants
+Kaletra,mcg,,,mg PO bid,"mg PO,mg PO bid,mg PO qd",#6A1B9A,0,0,0,0,0,IV,Other
+lopinavir,mcg,,,,,#8E24AA,0,0,0,0,0,IV,
 maribavir,mcg,,,mg PO bid,"mg PO,mg PO bid",#6D4C41,0,0,0,0,0,IV,Other
+oseltamivir,ng,,,mg PO bid,"mg PO,mg PO bid,mg PO qd,mg/kg PO,mg/kg PO bid,mg/kg PO qd",#5C7A29,0,0,0,0,0,IV,Other
+oseltamivirCarboxylate,ng,,,,,#9BB86A,0,0,0,0,0,IV,
+baloxavir,ng,,,mg PO,"mg PO,mg/kg PO",#8C6BB1,0,0,0,0,0,IV,Other
+baloxavirKoshimichi,ng,,,mg PO,"mg PO,mg/kg PO",#8C6BB1,0,0,0,0,0,IV,
+baloxavirRetout,ng,,,mg PO,"mg PO,mg/kg PO",#8C6BB1,0,0,0,0,0,IV,

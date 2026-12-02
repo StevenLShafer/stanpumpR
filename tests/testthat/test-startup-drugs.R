@@ -14,6 +14,10 @@ test_that("every drug that can be dosed has a category the menu knows", {
                   "irinotecanSN38", "cisplatinBound", "gemcitabineDFDU", "capecitabine5FU",
                   "norclozapine", "doxorubicinLiposomalFree", "ACT333679", "M6SUZ",
                   "aprocitentan", "colistin", "MEGX", "norpethidine", "PPX", "OR1896", "tenofovir", "canrenone",
+                  # oseltamivir's active metabolite (R/drugs_oseltamivir.R)
+                  "oseltamivirCarboxylate",
+                  # remdesivir's nucleoside metabolite (R/drugs_remdesivir.R)
+                  "remdesivirGS441524",
                   # esketamine's metabolite, formed in its hepatic compartment
                   # (R/drugs_noresketamine.R)
                   "noresketamine",
@@ -22,7 +26,7 @@ test_that("every drug that can be dosed has a category the menu knows", {
                   # the components of a combination product, given only in it
                   # (R/combination-products.R)
                   "artemether", "dihydroartemisinin", "lumefantrine", "ceftolozane", "ceftazidime", "piperacillin",
-                  "nirmatrelvir",
+                  "nirmatrelvir", "lopinavir",
                   "bictegravir", "trimethoprim", "sulfamethoxazole",
                   "factorII", "factorVII", "factorIX", "factorX",
                   "air", "oxygen", "ventilation")

@@ -78,7 +78,7 @@ test_that("only the expected oral drugs carry an absorption lag", {
                     "doxycycline",    # Hopkins 2017: 0.115 h, the conventional capsule (2026-12-01)
                     "baclofen",       # Vourc'h 2019: 0.37 h, crushed tablets by feeding tube (2026-12-01)
                     "gabapentin", "pregabalin", "acetaminophen", "ibuprofen",
-                    "zolpidem", "clonazepam", "methylphenidate",
+                    "zolpidem", "clonazepam", "methylphenidate", "dexmethylphenidate",
                     "lisdexamfetamine", "morphine", "sertraline",
                     # both lagged oral depots (2026-10-10); meloxicam's
                     # lag is on its second depot only
@@ -177,7 +177,10 @@ test_that("only the expected oral drugs carry an absorption lag", {
                     # spironolactone's 0.156 h suspension lag (Tatipalli 2021)
                     "spironolactone",
                     # maribavir's 0.212 h lag (Sun 2025); plasma only
-                    "maribavir"))
+                    "maribavir",
+                    # baloxavir's lags (Koshimichi 2020 0.345 h, Retout 2026
+                    # 0.223 h), the group and its candidates; plasma only
+                    "baloxavir", "baloxavirKoshimichi", "baloxavirRetout"))
 })
 
 

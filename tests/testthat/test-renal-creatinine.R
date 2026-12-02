@@ -31,6 +31,8 @@ renalDrugs <- c("mycophenolate",  # Cockcroft-Gault on CL and V1 (van Hest 2005)
                 "furosemide",
                 # ciprofloxacin (Guo 2022): a linear MDRD eGFR term on clearance
                 "ciprofloxacin",
+                # fosfomycin (Edwina 2023): a power of the de-indexed CKD-EPI eGFR
+                "fosfomycin",
                 # allopurinol (Hishe 2023): oxypurinol CL/F a power of
                 # Cockcroft-Gault (R/drugs_allopurinol.R)
                 "allopurinol",
@@ -179,7 +181,12 @@ renalDrugs <- c("mycophenolate",  # Cockcroft-Gault on CL and V1 (van Hest 2005)
                 # names the field so the tenofovir it forms reads it
                 "tenofovirAlafenamide", "tenofovir",
                 # Cockcroft-Gault per 1.73 m2 on clearance, a hinge at 70.1 mL/min (Chan 2023)
-                "nirmatrelvir")
+                "nirmatrelvir",
+                # Cockcroft-Gault on ideal weight per 1.73 m2, bedside Schwartz
+                # under 18, on the carboxylate's clearance (Kamal 2013)
+                "oseltamivirCarboxylate",
+                # CKD-EPI 2021 eGFR on GS-441524's clearance (Roberts 2024)
+                "remdesivirGS441524")
 
 # The elimination clearance of each of a drug's systems: its own and those of
 # its parallel systems (meloxicam's renal term is on its intravenous system),

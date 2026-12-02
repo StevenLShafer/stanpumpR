@@ -489,12 +489,16 @@ altitude, a smaller shunt, more haemoglobin) and the simulation proceeds for
 as long as the saturation stays above 50 per cent.
 
 The dose table's rules keep a run from starting there. When the ventilator
-is turned on, air is added at its rate unless the fresh gas already brings
+is turned on, air is set to its rate unless the fresh gas already brings
 at least the oxygen the patient consumes (0.26 L/min at 70 kg), and the
 ventilator may not start below 50 mL/kg/min (3.5 L/min at 70 kg), the least
 at which a patient on air at the same rate settles above 90 per cent
-saturation. Both act on the start only: a flow or a ventilation turned down
-later is taken as entered.
+saturation. At altitude oxygen is added with the air, in the proportion that
+gives the inspired oxygen of air at sea level: at 5,000 m, 3.4 L/min of air
+and 1.1 L/min of oxygen for a ventilation of 4.5 L/min. An air flow of 0 at
+the start is replaced; a flow you set above 0 is kept. At altitude the oxygen
+is a minimum for the start, as the ventilation is. The rules act on the
+start only: a flow or a ventilation turned down later is taken as entered.
 
 Steven Shafer, 1 December 2026: "That isn't immediately lethal, but it is very
 low," and "It makes the point that stanpumpR is not intended to simulate
@@ -518,8 +522,8 @@ A ventilator's bellows deliver the breath that was set, and the fresh gas keeps
 flowing into the circuit while they do. During inspiration the valve to the
 scavenger is held shut, so the fresh gas entering then has nowhere to go but
 the patient (Cicman 1993, for the ventilators of that design; a ventilator
-with fresh gas decoupling or compliance compensation does not do this, and
-stanpumpR does not model one). The ventilation delivered is therefore the
+with fresh gas compensation or decoupling does not do this: see the end of
+this section). The ventilation delivered is therefore the
 ventilation set plus the inspiratory share of the fresh gas (Steven Shafer,
 27 November 2026: "Fresh gas adds to delivered ventilation"):
 
@@ -567,6 +571,22 @@ and 9.1 at 1:4.
 
 GasMan takes the ventilation as set (see [Differences from
 GasMan](help:models/gas-differences)).
+
+**A ventilator with fresh gas compensation.** Many current ventilators deliver
+the ventilation that was set whatever the fresh gas flow. For one of those,
+choose the ventilation row's second unit, `L/min (FGC)`: the ventilation
+delivered is then the ventilation set, and the fresh gas adds nothing to it.
+Because it is the row's unit, compensation can be turned on or off at any
+time in a case with another ventilation row. The default for a row in that
+unit is higher, 6.2 L/min at 70 kg where the plain unit's is 4.5, because it
+is the same ventilation delivered and so the same arterial carbon dioxide of
+40 mmHg; changing the unit of a row already entered keeps its number (except
+that the earliest ventilation row is raised to that unit's minimum start,
+4.8 L/min at 70 kg, when it is below it), and the carbon dioxide then follows
+the new delivered ventilation. The time until
+threshold washes out at the ventilation set. (Steven Shafer, 1 December 2026:
+"The user selects FGC when there is fresh gas compensation, so we don't need
+to add more click boxes to the UI.")
 
 ## Metabolism and the respiratory quotient
 
@@ -837,8 +857,9 @@ arterial oxygen from the alveolar oxygen the engine carries: the oxygen content
 of blood leaving the ventilated lung (*The dissociation curve*, below),
 less the shunt's share of the body's oxygen use. The oxygen the ventilated lung
 loads into its blood then equals the body's use exactly, the same oxygen the
-gas engine draws from the alveoli. The result is the oxygen panel's second
-line; the hover gives the PaO2 and the SaO2, and the Visualizer shows them
+gas engine draws from the alveoli. The result is the **Arterial oxygen**
+panel, in mmHg, directly under the oxygen panel; the hover gives the PaO2 and
+the SaO2, and the Visualizer shows them
 under its title while the tube is in. For a 70 kg patient at a cardiac output
 of 5 L/min and oxygen use of 0.25 L/min, breathing 2% sevoflurane in 6 L/min of
 fresh gas at a minute ventilation set to 6 L/min, half the cardiac output shunted
@@ -932,10 +953,11 @@ agrees with Severinghaus's, which stanpumpR used at every temperature and pH
 until 29 November 2026, to within 0.3 of a percentage point of saturation.
 
 In a cooled patient the arterial oxygen has two readings. In vivo, at the
-patient's temperature, is what the blood has in the patient, and it is what
-stanpumpR plots beside the alveolar oxygen. A blood gas machine warms the
-sample to 37 °C, where the same blood with the same oxygen reads higher:
-71 mmHg in vivo at 32 °C is 95 mmHg in the machine.
+patient's temperature, is what the blood has in the patient. A blood gas
+machine warms the sample to 37 °C, where the same blood with the same oxygen
+reads higher: 71 mmHg in vivo at 32 °C is 95 mmHg in the machine. stanpumpR
+plots the reading at 37 °C (alpha-stat), and the in-vivo value only with the
+pH-stat display chosen in Graph Options.
 
 ## Body temperature and the intravenous drugs
 
@@ -1001,7 +1023,14 @@ what it recorded. Once the event table holds any Physiology event:
   going up, gas leaves at the composition it has, so every partial pressure
   falls with the pressure; going down, the lungs draw in fresh gas, as
   much as the fresh gas flow supplies of what they inspire (with no fresh
-  gas flowing, nothing is drawn, and the vaporiser adds nothing).
+  gas flowing, nothing is drawn, and the vaporiser adds nothing). A change
+  of altitude within a run is a teaching device: an anesthesia machine is
+  not on an airplane, and the altitude does not change during a real case.
+  For a few minutes after a descent at a low fresh gas flow the lungs are
+  still refilling, so the alveolar gases add up to less than the pressure
+  there is (at 2 L/min from 3,000 m to sea level, 606 mmHg of 713 at the
+  step, and full by about five minutes); the same holds, by under 2 per
+  cent, for the lungs' gas at a step in temperature.
   Dissolved agent does not move at the step. MAC steps with the temperature;
 * the time until threshold, at each moment, assumes the physiology in force
   at that moment continues.

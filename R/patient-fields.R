@@ -288,6 +288,7 @@ patientFieldTooltip <- function(arg, drugDefaults = getDrugDefaultsGlobal()) {
     "Leave blank to hold each model's reference albumin (4 g/dL in the",
     "adult methotrexate model, a normal albumin in the children's, 3.9 g/dL",
     "for nab-paclitaxel, 4.4 g/dL for tolcapone, 4.5 g/dL for emicizumab,",
+    "4.3 g/dL for adalimumab,",
     "3.0 g/dL for mycophenolate, above 2.5 g/dL for micafungin);",
     "hypoalbuminaemia is then",
     "not represented."
@@ -376,7 +377,14 @@ relevantFields <- function(drugs, drugDefaults = getDrugDefaultsGlobal(),
   }
   rows <- drugDefaults[drugDefaults$Drug %in% drugs, , drop = FALSE]
   readers <- patientFieldReaderSets(drugDefaults)
-  reads <- function(arg) any(drugs %in% readers[[arg]])
+  # A metabolite drawn from a dosed parent reads the Patient Profile through
+  # its own model (getDrugPK() passes it the covariates), so its fields are
+  # shown with the parent: remdesivir's GS-441524 reads the serum creatinine,
+  # esketamine's noresketamine the race.  METABOLITE_FORMATION_BASIS names
+  # every parent that forms a library metabolite (test-metabolite-consistency.R).
+  formed <- METABOLITE_FORMATION_BASIS$metabolite[METABOLITE_FORMATION_BASIS$parent %in% drugs]
+  readingDrugs <- unique(c(drugs, formed))
+  reads <- function(arg) any(readingDrugs %in% readers[[arg]])
   opioid <- any(rows$Category %in% "Opioids" |
                 (!is.na(rows$MEAC) & rows$MEAC > 0))
   # a potent agent, not a carrier gas: only an agent has a MAC to interact with

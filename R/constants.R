@@ -732,7 +732,11 @@ scheduledUnits <- c(
 # Kept out of allUnits, which lists the mass-based units offered for
 # IV/PO/SL/IM/IN/RA
 # drugs, but they are legitimate entries in the dose table.
-gasUnits <- c("L/min", "%")
+# The ventilation row's second unit: the ventilation delivered as set, the
+# fresh gas adding nothing to it (a ventilator with fresh gas compensation or
+# decoupling; Steven L. Shafer, 2026-12-01).  R/advanceClosedFormGas.R.
+GAS_VENTILATION_FGC_UNITS <- "L/min (FGC)"
+gasUnits <- c("L/min", GAS_VENTILATION_FGC_UNITS, "%")
 
 # The startup drug menu (R/startup-drugs.R).  The categories, in the order the
 # menu lists them; each drug's is the Category column of
@@ -862,7 +866,7 @@ ACUTE_MAX_PLOT_MINUTES <- MINS_PER_WEEK
 # shorter than a week offers to switch the Time units to days, 365 days.
 LONG_TERM_DRUGS <- c("amiodarone", "semaglutide", "semaglutideOral", "dulaglutide",
                      "tirzepatide", "evolocumab", "emicizumab", "tocilizumab",
-                     "basiliximab", "vilobelimab", "cabotegravir")
+                     "basiliximab", "vilobelimab", "cabotegravir", "adalimumab")
 LONG_TERM_PLOT_MINUTES <- 365 * MINS_PER_DAY
 
 # The Max time choices for each time unit: the durations (minutes) and the
