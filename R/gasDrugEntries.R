@@ -252,6 +252,10 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
                                 circuit = sim$circuit, weight = sim$weight, age = sim$age,
                                 Qco = sim$Qco, deadSpace = sim$deadSpace,
                                 gasDose = gasDose,
+                                # The circle's reservoir of exhaled gas:
+                                # its tension of this agent, for the agent
+                                # the circuit holds (gasCircleRows())
+                                reservoir = sim$reservoir[[g]],
                                 # Physiology events: the bodies, the body of
                                 # each row, and the events themselves
                                 bodySteps = sim$bodySteps, bodyRow = sim$bodyRow,

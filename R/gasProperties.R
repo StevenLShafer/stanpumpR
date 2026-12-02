@@ -984,3 +984,30 @@ gasWashoutVentilation <- function(MVset, deadSpace, body, compensated = FALSE)
   if (isTRUE(compensated)) return(MVset * (1 - deadSpace))
   MVset / (1 - gasInspiratoryFraction(body)) * (1 - deadSpace)
 }
+
+
+#' The volume of the circle's reservoir of exhaled gas, L
+#'
+#' A circle system holds 3 to 5 L (bag or bellows, absorber and tubing).  It
+#' is the machine's, so it does not scale with the patient.  The fresh gas
+#' goes to the patient first; the volume holds the exhaled gas waiting to be
+#' rebreathed (\code{gasCircleRows()}; Steven L. Shafer, 2026-12-01).  The
+#' value is Claude's choice within that range, a [decision] for him.
+#' @keywords internal
+GAS_CIRCLE_VOLUME <- 4
+
+#' The largest reservoir \code{simulateGases()} takes, L
+#' @keywords internal
+GAS_CIRCLE_VOLUME_MAX <- 20
+
+#' Check a circle reservoir volume
+#' @param x L; NULL or NA is none
+#' @returns the volume, 0 for none
+#' @keywords internal
+checkCircleVolume <- function(x)
+{
+  if (is.null(x) || length(x) != 1 || is.na(x)) return(0)
+  if (!is.numeric(x) || !is.finite(x) || x < 0 || x > GAS_CIRCLE_VOLUME_MAX)
+    stop("The circle's volume must be between 0 and ", GAS_CIRCLE_VOLUME_MAX, " L.", call. = FALSE)
+  x
+}

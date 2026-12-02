@@ -349,8 +349,9 @@ restoreThresholds <- function(drugDefaults, endCe = NULL, macThreshold = NULL)
 #' @returns a list with \code{Time}, \code{rate} (per gas, an nT x K matrix of
 #'   positive decay rates per minute) and \code{amplitude} (per gas, an
 #'   nT x 5 x K array: time point, compartment, exponential), where K is 5 for
-#'   rebreathing in a semi-closed circuit and 4 otherwise; or NULL if there is
-#'   no simulation.
+#'   rebreathing in a semi-closed circuit, or in the ideal circuit with its
+#'   reservoir of exhaled gas (\code{gasCircleRows()}), and 4 otherwise; or
+#'   NULL if there is no simulation.
 #'   Compartments are numbered as in the engine: 1 circuit, 2 alveolar,
 #'   3 vessel-rich group, 4 muscle, 5 fat.
 #' @export
@@ -377,6 +378,10 @@ gasWashout <- function(sim, gasDose, weight = 70, cardiacOutput = NULL,
       sub$state <- lapply(sim$state, function(m) m[r, , drop = FALSE])
       if (!is.null(sim$carbonDioxide))
         sub$carbonDioxide <- sim$carbonDioxide[r, , drop = FALSE]
+      # The circle's reservoir is a row per time too: left whole, a segment's
+      # first row read the reservoir at time 0 (CodeRabbit on PR 1161)
+      if (!is.null(sim$reservoir))
+        sub$reservoir <- lapply(sim$reservoir, function(v) v[r])
       sub$body <- sim$bodySteps$body[[k]]
       sub$Qco <- if (is.null(sim$cardiacOutput)) sub$body$Q_cardiac else sim$cardiacOutput
       segments[[length(segments) + 1L]] <- gasWashout(sub, gasDose, weight, cardiacOutput,
@@ -410,7 +415,16 @@ gasWashout <- function(sim, gasDose, weight = 70, cardiacOutput = NULL,
   washoutCircuit <- if (!rebreathing) "open" else circuit
   nS <- gasStateCount(body)
   keep <- if (washoutCircuit == "semi-closed") seq_len(nS) else 2:nS
-  K <- length(keep)
+  # The circle's reservoir of exhaled gas (gasCircleRows()) IS a state: with
+  # rebreathing the agent it holds comes back to the lungs, so it is carried
+  # as one more exponential, after the body's (Devin's review of PR 1161:
+  # dropped, the washout lost agent at the whole alveolar ventilation where
+  # only the fresh gas flow's worth leaves).  Without rebreathing nothing
+  # returns from it.
+  reservoir <- washoutCircuit == "ideal" && gasCircleVolume(body) > 0 &&
+    !is.null(sim$reservoir)
+  rows <- if (reservoir) c(keep, nS + 1L) else keep
+  K <- length(rows)
 
   # Settings are constant between change points, so A is too.  Index each time
   # point by the interval it falls in; a point exactly on a change takes the
@@ -456,7 +470,7 @@ gasWashout <- function(sim, gasDose, weight = 70, cardiacOutput = NULL,
       }
       A <- gasSystemSoluble(props[props$gas == g, ], body, s$Q, s$VA, Qco,
                             Ffgf = 0, totUptake = uO2, circuit = washoutCircuit,
-                            MV = s$MV, cE = cE)$A[keep, keep, drop = FALSE]
+                            MV = s$MV, cE = cE)$A[rows, rows, drop = FALSE]
       e <- eigen(A)
       # A is similar to a symmetric matrix, so its eigenvalues are real; any
       # imaginary part is rounding.
@@ -465,9 +479,13 @@ gasWashout <- function(sim, gasDose, weight = 70, cardiacOutput = NULL,
       Vinv <- solve(V)
 
       use <- which(interval == iv)
-      cf  <- y[use, keep, drop = FALSE] %*% t(Vinv)        # nUse x K: V^-1 y0
+      y0 <- y[use, keep, drop = FALSE]
+      if (reservoir) y0 <- cbind(y0, sim$reservoir[[g]][use])
+      cf  <- y0 %*% t(Vinv)                                # nUse x K: V^-1 y0
       rate[[g]][use, ] <- matrix(lam, length(use), K, byrow = TRUE)
-      for (j in seq_len(K))
+      # (the reservoir's own amplitudes are not kept: it is not a compartment
+      # anything reads)
+      for (j in seq_along(keep))
         amplitude[[g]][use, keep[j], ] <- sweep(cf, 2, V[j, ], `*`)
     }
   }

@@ -4,7 +4,15 @@
 \alias{gasCircuitBlend}
 \title{Inspired gas in the ideal circuit, as a blend of fresh and alveolar gas}
 \usage{
-gasCircuitBlend(Q, VA, MV = VA, circuit = "ideal", u = 0, cE = 0)
+gasCircuitBlend(
+  Q,
+  VA,
+  MV = VA,
+  circuit = "ideal",
+  u = 0,
+  cE = 0,
+  parts = FALSE
+)
 }
 \arguments{
 \item{Q}{total fresh gas flow, L/min}

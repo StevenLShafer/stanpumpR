@@ -554,18 +554,23 @@ gasFreshFraction <- function(Q, VA, circuit = "ideal", MV = VA)
 #'   \code{u}) does not make up the difference (see THE CLOSED CIRCUIT in the
 #'   file header)
 #' @keywords internal
-gasCircuitBlend <- function(Q, VA, MV = VA, circuit = "ideal", u = 0, cE = 0)
+gasCircuitBlend <- function(Q, VA, MV = VA, circuit = "ideal", u = 0, cE = 0, parts = FALSE)
 {
+  # the three weights alone unless the reservoir's parts are asked for
+  if (!parts) return(gasCircuitBlend(Q, VA, MV, circuit, u, cE, parts = TRUE)[c("fresh", "alveolar", "supply")])
   inspired <- MV + max(u, 0)
   if (circuit == "open" || Q >= inspired)
-    return(list(fresh = 1, alveolar = 0, supply = 1))
+    return(list(fresh = 1, alveolar = 0, supply = 1, k = 0,
+                W = MV * (1 - min(max(cE, 0), GAS_MAX_EXHALED_CO2)), pushedBack = 0,
+                total = inspired))
   # Apnoea: nothing is exhaled, so the uptake is drawn from the fresh gas,
   # and only as far as it goes.  Until 2026-11-15 the whole uptake was drawn
   # at the fresh gas's composition whatever the flow, so with no flow a
   # vaporiser's setting was drawn into the lungs from nowhere (Carbon's third
   # UI audit, 2026-11-15, H2).
   if (MV <= 0)
-    return(list(fresh = 1, alveolar = 0, supply = Q / inspired))
+    return(list(fresh = 1, alveolar = 0, supply = Q / inspired, k = 0, W = 0,
+                pushedBack = 0, total = Q))
   cE <- min(max(cE, 0), GAS_MAX_EXHALED_CO2)
   k <- (inspired - Q) / (MV * (1 - cE))
   supply <- 1
@@ -593,7 +598,79 @@ gasCircuitBlend <- function(Q, VA, MV = VA, circuit = "ideal", u = 0, cE = 0)
   # is positive; this is a guard against a future change to either, not a
   # branch that runs.
   if (D <= 0) stop("ventilation and dead space do not permit a physical circuit blend")
-  list(fresh = Q / D, alveolar = (k * VA + pushedBack) / D, supply = supply)
+  # `k`, `W` (the exhaled gas less its carbon dioxide, L/min), `pushedBack`
+  # and `total` (the volume inspired, Q + k W + pushedBack) are the parts the
+  # circle's reservoir is built from (gasCircleRows())
+  W <- MV * (1 - cE)
+  list(fresh = Q / D, alveolar = (k * VA + pushedBack) / D, supply = supply,
+       k = k, W = W, pushedBack = pushedBack, total = Q + k * W + pushedBack)
+}
+
+#' The volume of the circle's reservoir of exhaled gas, L
+#'
+#' @param body a gas body
+#' @returns \code{body$circleVolume}, 0 without one
+#' @keywords internal
+gasCircleVolume <- function(body)
+{
+  v <- body$circleVolume
+  if (is.null(v) || !is.finite(v) || v <= 0) 0 else v
+}
+
+#' The alveolar and reservoir rows of a circle with a reservoir
+#'
+#' THE RESERVOIR (Steven L. Shafer, 2026-12-01: "during exhalation the fresh
+#' gas pushes backwards towards the ventilator.  Gas in the ventilator is
+#' therefore pushed out ... The net effect is that fresh gas isn't exactly
+#' 'mixed'.  Rather, the design is that the fresh gas is preferentially
+#' administered to the patient").  The fresh gas goes to the patient first,
+#' exactly as in the ideal circuit; what the circle's volume holds is the
+#' exhaled gas waiting to be rebreathed, a well-mixed reservoir of volume
+#' \code{Vr} that the rebreathed share and the vent both draw from.  So a
+#' change at the vaporizer still reaches the inspired gas at once through the
+#' fresh gas, and the rebreathed part follows with a time constant of the
+#' reservoir's volume over the exhaled flow.
+#'
+#' With c the reservoir's tension (as it left the lungs, less its carbon
+#' dioxide), W the exhaled gas less its carbon dioxide, k the share of it
+#' rebreathed, VD the dead space ventilation and T = Q + k W + pushedBack the
+#' volume inspired, the inspired gas in the lungs is
+#'   I = (Q F_fgf h + k W c + pushedBack F_alv) / T,
+#' the alveoli receive the volume \code{Vin} of it, and
+#'   Vr dc/dt = VA F_alv + VD I - W c:
+#' the alveolar gas and the dead space's unchanged inspired gas come in, and
+#' W leaves, k of it to the patient and the rest to the scavenger.  As
+#' Vr goes to 0, c = (VA F_alv + VD I) / W and the inspired gas is the ideal
+#' circuit's (\code{gasCircuitBlend()}), which the tests hold it to.
+#'
+#' @param bl \code{gasCircuitBlend()}'s value
+#' @param Q,VA,MV fresh gas, alveolar and minute ventilation, L/min
+#' @param u the summed uptake, L/min
+#' @param Ffgf the fresh gas's tension of this gas
+#' @param h the humidity ratio
+#' @param Va,Vr the alveolar and the reservoir volume, L
+#' @returns the weights of the circuit's entry (\code{fresh}, \code{reservoir},
+#'   \code{alveolar}) and the coefficients of the alveolar row
+#'   (\code{a22}, \code{a2r}, \code{b2}) and the reservoir row (\code{ar2},
+#'   \code{arr}, \code{br})
+#' @keywords internal
+gasCircleRows <- function(bl, Q, VA, MV, u, Ffgf, h, Va, Vr)
+{
+  VD <- MV - VA
+  Vin <- (VA + max(u, 0)) * bl$supply
+  rebreathed <- bl$k * bl$W
+  if (rebreathed <= 0 && bl$pushedBack <= 0) {
+    w <- c(fresh = 1, reservoir = 0, alveolar = 0)
+  } else {
+    w <- c(fresh = Q, reservoir = rebreathed, alveolar = bl$pushedBack) / bl$total
+  }
+  list(fresh = w[["fresh"]], reservoir = w[["reservoir"]], alveolar = w[["alveolar"]],
+       a22 = Vin * w[["alveolar"]] / Va,
+       a2r = Vin * w[["reservoir"]] / Va,
+       b2  = Vin * w[["fresh"]] * Ffgf * h / Va,
+       ar2 = (VA + VD * w[["alveolar"]]) / Vr,
+       arr = (VD * w[["reservoir"]] - bl$W) / Vr,
+       br  = VD * w[["fresh"]] * Ffgf * h / Vr)
 }
 
 
@@ -701,7 +778,23 @@ gasSystemSoluble <- function(props, body, Q, VA, Qco, Ffgf, totUptake = 0,
   # When the fresh gas falls short of the uptake the circuit is closed, and the
   # alveoli receive only the share `supply` of what they draw: the rest does
   # not exist (THE CLOSED CIRCUIT in the file header).
-  bl <- gasCircuitBlend(Q, VA, MV, circuit, totUptake, cE)
+  bl <- gasCircuitBlend(Q, VA, MV, circuit, totUptake, cE, parts = TRUE)
+  # The circle's reservoir of exhaled gas (gasCircleRows()): one more state,
+  # the last, which the rebreathed gas is drawn from in place of the alveoli
+  Vr <- if (circuit == "ideal") gasCircleVolume(body) else 0
+  if (Vr > 0) {
+    rows <- gasCircleRows(bl, Q, VA, MV, totUptake, Ffgf, gasHumidityRatio(body), Va, Vr)
+    A[1, ] <- 0
+    A[, 1] <- 0
+    A <- rbind(cbind(A, 0), 0)
+    r <- n + 1L
+    A[2, 2] <- A[2, 2] + rows$a22
+    A[2, r] <- rows$a2r
+    A[r, 2] <- rows$ar2
+    A[r, r] <- rows$arr
+    return(list(A = A, b = c(0, rows$b2, rep(0, n - 2), rows$br),
+                fresh = rows$fresh, alveolar = rows$alveolar, reservoir = rows$reservoir))
+  }
   fromCircuit <- A[2, 1] * bl$supply
   A[2, 2] <- A[2, 2] + fromCircuit * bl$alveolar
   A[1, ] <- 0
@@ -751,10 +844,21 @@ gasSystemOxygen <- function(body, Q, VA, Ffgf,
     # Below Q = MV the rebreathed share returns the patient's own oxygen-poor
     # gas.  With no dead space the steady state is F_fgf - 100 VO2 / Q: what is
     # delivered less what is consumed, as it must be.
-    bl <- gasCircuitBlend(Q, VA, MV, circuit, totUptake, cE)
+    bl <- gasCircuitBlend(Q, VA, MV, circuit, totUptake, cE, parts = TRUE)
     # A closed circuit gives the alveoli only what it has (`supply`, THE
     # CLOSED CIRCUIT in the file header): oxygen then gains what the fresh
     # gas brings and loses what is consumed, and no more.
+    Vr <- if (circuit == "ideal") gasCircleVolume(body) else 0
+    if (Vr > 0) {
+      rows <- gasCircleRows(bl, Q, VA, MV, totUptake, Ffgf, gasHumidityRatio(body), Va, Vr)
+      A <- matrix(0, 3, 3)
+      A[2, 2] <- -VA / Va + rows$a22 + pushedOut
+      A[2, 3] <- rows$a2r
+      A[3, 2] <- rows$ar2
+      A[3, 3] <- rows$arr
+      return(list(A = A, b = c(0, rows$b2 - 100 * gasOxygenUptake(body) / Va, rows$br),
+                  fresh = rows$fresh, alveolar = rows$alveolar, reservoir = rows$reservoir))
+    }
     fromCircuit <- fromCircuit * bl$supply
     A <- matrix(0, 2, 2)
     A[2, 2] <- -VA / Va + fromCircuit * bl$alveolar + pushedOut
@@ -1297,6 +1401,16 @@ advanceClosedFormGas <- function(
   # review of PR 1154).  NA where the entry is all one kind.
   freshRecord <- list()
   for (g in props$gas) freshRecord[[g]] <- NA_real_
+  # The circle's reservoir of exhaled gas (gasCircleRows()), one tension per
+  # gas, starting on the room air the circuit holds; NULL without one
+  reservoir <- NULL
+  if (circuit == "ideal" && gasCircleVolume(body) > 0)
+    reservoir <- stats::setNames(lapply(props$gas, function(g) record[[g]][1, 1]), props$gas)
+  reservoirRecord <- if (is.null(reservoir)) NULL else lapply(reservoir, function(x) x)
+  # The circuit's entry from a propagator's weights
+  entryOf <- function(p, alveolar, held)
+    p$fresh * p$Ffgf + p$alveolar * alveolar +
+      (if (is.null(p$reservoir)) 0 else p$reservoir * held)
 
   # The last change point is the end of the plot: no interval starts there,
   # but a physiology step at it is still taken, below, so the plot's last
@@ -1330,6 +1444,7 @@ advanceClosedFormGas <- function(
       # a function of the alveolar tension rather than a state.
       pr[[g]]$fresh    <- sys$fresh
       pr[[g]]$alveolar <- sys$alveolar
+      pr[[g]]$reservoir <- sys$reservoir
       pr[[g]]$Ffgf     <- s$Ffgf[[g]]
     }
     pr
@@ -1479,6 +1594,18 @@ advanceClosedFormGas <- function(
           }, numeric(1))
         }
         state <- gasStateAcrossPressure(state, from, body, circuit, inspired = drawn)
+        # The reservoir at a step in the lungs' dry gas pressure, as the
+        # lungs are taken (gasStateAcrossPressure()): where the pressure
+        # falls, gas leaves at its composition and every tension falls with
+        # it; where it rises the reservoir keeps what it holds, since
+        # nothing has been delivered to fill it (Devin's review of PR 1161:
+        # scaled up, a descent added 19 mL of sevoflurane to 40 with the
+        # vaporizer off).  The exhaled gas refills it over the next minutes.
+        if (!is.null(reservoir)) {
+          dry <- gasPressureRatio(body) * gasHumidityRatio(body) /
+            (gasPressureRatio(from) * gasHumidityRatio(from))
+          if (dry < 1) for (g in names(reservoir)) reservoir[[g]] <- reservoir[[g]] * dry
+        }
         # At a fall in pressure the alveolar gases leave at their composition,
         # but the arterial blood then returns part of the carbon dioxide the
         # gas lost (gasCO2AcrossPressure()), and that much more of the other
@@ -1509,13 +1636,14 @@ advanceClosedFormGas <- function(
           p0 <- stepProp(state)
           for (g in props$gas)
             if (!is.null(p0[[g]]$fresh))
-              state[[g]][1] <- p0[[g]]$fresh * p0[[g]]$Ffgf +
-                p0[[g]]$alveolar * state[[g]][2]
+              state[[g]][1] <- entryOf(p0[[g]], state[[g]][2], reservoir[[g]])
         }
         # The record shows the step: the same time, the carried state
         times <- c(times, t0)
         bodyRow <- c(bodyRow, k)
         for (g in props$gas) record[[g]] <- rbind(record[[g]], state[[g]])
+        if (!is.null(reservoir))
+          for (g in props$gas) reservoirRecord[[g]] <- c(reservoirRecord[[g]], reservoir[[g]])
         for (g in props$gas) freshRecord[[g]] <- c(freshRecord[[g]],
           if (circuit != "semi-closed" && !is.null(p0[[g]]$fresh)) p0[[g]]$fresh * p0[[g]]$Ffgf
           else NA_real_)
@@ -1594,6 +1722,7 @@ advanceClosedFormGas <- function(
     stepStates <- list()
     for (g in props$gas) stepStates[[g]] <- matrix(NA_real_, nSub, length(state[[g]]))
     stepFresh <- stats::setNames(lapply(props$gas, function(g) rep(NA_real_, nSub)), props$gas)
+    stepReservoir <- stats::setNames(lapply(props$gas, function(g) rep(NA_real_, nSub)), props$gas)
     # Carbon dioxide: linear over the interval (the flows are fixed), so one
     # propagator per distinct sub-step length
     stepCO2 <- if (is.null(co2)) NULL else matrix(NA_real_, nSub, length(co2))
@@ -1610,14 +1739,22 @@ advanceClosedFormGas <- function(
       newState <- state
       for (g in props$gas)
       {
-        newState[[g]] <- as.vector(prop[[g]]$P %*% state[[g]] + prop[[g]]$q)
+        if (is.null(reservoir)) {
+          newState[[g]] <- as.vector(prop[[g]]$P %*% state[[g]] + prop[[g]]$q)
+        } else {
+          # with the reservoir as the last state (gasCircleRows())
+          y <- as.vector(prop[[g]]$P %*% c(state[[g]], reservoir[[g]]) + prop[[g]]$q)
+          m <- length(state[[g]])
+          newState[[g]] <- y[seq_len(m)]
+          reservoir[[g]] <- max(y[m + 1L], 0)
+          stepReservoir[[g]][k] <- reservoir[[g]]
+        }
 
         # Ideal circuit: F_circ = f F_fgf + (1 - f) F_alv, set from the new
         # alveolar tension.
         if (!is.null(prop[[g]]$fresh))
         {
-          newState[[g]][1] <- prop[[g]]$fresh * prop[[g]]$Ffgf +
-            prop[[g]]$alveolar * newState[[g]][2]
+          newState[[g]][1] <- entryOf(prop[[g]], newState[[g]][2], reservoir[[g]])
           stepFresh[[g]][k] <- prop[[g]]$fresh * prop[[g]]$Ffgf
         }
 
@@ -1660,6 +1797,8 @@ advanceClosedFormGas <- function(
     bodyRow <- c(bodyRow, rep(bodyIndex, nSub))
     for (g in props$gas) record[[g]] <- rbind(record[[g]], stepStates[[g]])
     for (g in props$gas) freshRecord[[g]] <- c(freshRecord[[g]], stepFresh[[g]])
+    if (!is.null(reservoir))
+      for (g in props$gas) reservoirRecord[[g]] <- c(reservoirRecord[[g]], stepReservoir[[g]])
     if (!is.null(co2)) co2Record <- rbind(co2Record, stepCO2)
     mvRecord <- c(mvRecord, rep(s$MV, nSub))
   }
@@ -1717,6 +1856,9 @@ advanceClosedFormGas <- function(
     Qco <- if (is.null(cardiacOutput)) body$Q_cardiac else cardiacOutput
   }
   list(results = results, state = out, timeLine = timeLine, freshEntry = freshRecord,
+       # the circle's reservoir of exhaled gas at each time, by gas (NULL
+       # without one)
+       reservoir = reservoirRecord,
        body = body, circuit = circuit, weight = weight, age = age, Qco = Qco,
        deadSpace = deadSpace, bodySteps = bodySteps, bodyRow = bodyRow,
        cardiacOutput = cardiacOutput,
@@ -2059,6 +2201,10 @@ gasBodySteps <- function(weight, events, base = getGasBody(weight),
 #' @param metabolism oxygen consumption as a multiple of normal, 0.5 to 2
 #'   (\code{checkMetabolism()}); NULL for normal.  Body temperature acts on it
 #'   too, a Q10 of 2 (\code{gasMetabolicFactor()}).  Not in GasMan's mode.
+#' @param circleVolume the volume of the circle's reservoir of exhaled gas, L
+#'   (\code{gasCircleRows()}): NULL is \code{GAS_CIRCLE_VOLUME} with the
+#'   ideal circuit and none in GasMan's mode (\code{volumeConversion = FALSE})
+#'   or with its circuit; 0 is the ideal circuit with no volume
 #' @param bicarbonate plasma bicarbonate, 20 to 32 mEq/L (24 by default), from
 #'   which the pH that \code{gasCarbonDioxide()} reports is computed
 #' @param respiratoryQuotient carbon dioxide produced per oxygen consumed, 0.7
@@ -2084,7 +2230,8 @@ simulateGases <- function(doseTable, weight = 70, age = 50, maximum = 60,
                           shunt = NULL, height = NULL, sex = NULL,
                           adjustToFFM = TRUE, volumeConversion = TRUE,
                           ieRatio = NULL, metabolism = NULL,
-                          respiratoryQuotient = NULL, bicarbonate = NULL)
+                          respiratoryQuotient = NULL, bicarbonate = NULL,
+                          circleVolume = NULL)
 {
   circuit <- match.arg(circuit)
   if (is.null(doseTable) || nrow(doseTable) == 0) return(NULL)
@@ -2140,6 +2287,19 @@ simulateGases <- function(doseTable, weight = 70, age = 50, maximum = 60,
   body$ieRatio <- checkIERatio(ieRatio)
   if (!is.null(bodySteps))
     bodySteps$body <- lapply(bodySteps$body, function(b) { b$ieRatio <- body$ieRatio; b })
+  # The circle's reservoir of exhaled gas (gasCircleRows()): the app's ideal
+  # circuit has GAS_CIRCLE_VOLUME; GasMan's mode and its circuit have none
+  circleVolume <- checkCircleVolume(
+    if (is.null(circleVolume))
+      (if (circuit == "ideal" && isTRUE(volumeConversion)) GAS_CIRCLE_VOLUME else 0)
+    else circleVolume)
+  if (circleVolume > 0 && circuit != "ideal")
+    stop("The circle's reservoir is the ideal circuit's.", call. = FALSE)
+  if (circleVolume > 0) {
+    body$circleVolume <- circleVolume
+    if (!is.null(bodySteps))
+      bodySteps$body <- lapply(bodySteps$body, function(b) { b$circleVolume <- circleVolume; b })
+  }
   # The bicarbonate the pH is computed from (R/gasCarbonDioxide.R), and
   # through the pH the oxygen dissociation curve; it changes no gas.  With
   # physiology events each state carries its own (gasBodySteps()), as it does

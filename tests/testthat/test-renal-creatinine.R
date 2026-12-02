@@ -3,6 +3,7 @@
 
 renalDrugs <- c("mycophenolate",  # Cockcroft-Gault on CL and V1 (van Hest 2005)
                 "baclofen",  # CKD-EPI 2009 on CL/F (Vourc'h 2019, 2026-12-01)
+                "desvenlafaxineER",  # Cockcroft-Gault on the renal part of CL/F (Nichols 2018)
                 "trimethoprim", "sulfamethoxazole",  # CKD-EPI 2009 on CL (Leegwater 2024, Bactrim)
                 "idarucizumab",  # Cockcroft-Gault on CL (derived from Glund 2017)
                 "mannitol", "vancomycin", "vancomycinKidneyTransplant", "gentamicin", "cefazolin", "sugammadex",
@@ -186,7 +187,9 @@ renalDrugs <- c("mycophenolate",  # Cockcroft-Gault on CL and V1 (van Hest 2005)
                 # under 18, on the carboxylate's clearance (Kamal 2013)
                 "oseltamivirCarboxylate",
                 # CKD-EPI 2021 eGFR on GS-441524's clearance (Roberts 2024)
-                "remdesivirGS441524")
+                "remdesivirGS441524",
+                # Cockcroft-Gault, and Schwartz under 13, on clearance as a hinge (Zuo 2020)
+                "zanamivir")
 
 # The elimination clearance of each of a drug's systems: its own and those of
 # its parallel systems (meloxicam's renal term is on its intravenous system),

@@ -212,5 +212,9 @@ expandOralZeroOrder <- function(dose, zeroOrder, maximum)
   }
   out <- out[order(as.numeric(out$Time)), , drop = FALSE]
   rownames(out) <- NULL
+  # Each dose is given at its row's time and released until stop_: the time
+  # until threshold is not reported in between (releaseWindowsUnreported()).
+  given <- as.numeric(dose$Time[isZero])
+  attr(out, "releaseWindows") <- data.frame(from = given, to = stop_)[amount != 0, , drop = FALSE]
   out
 }

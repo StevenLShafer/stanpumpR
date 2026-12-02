@@ -51,7 +51,8 @@ test_that("GasMan's mode has no shunt unless one is asked for", {
   expect_error(simulateGases(shuntTable(), maximum = 5, circuit = "semi-closed", shunt = 0.1),
                "a shunt")
   # simulateGases(shunt = 0) is the engine handed GasMan's body
-  a <- simulateGases(shuntTable(), weight = 70, age = 40, maximum = 20, shunt = 0)
+  a <- simulateGases(shuntTable(), weight = 70, age = 40, maximum = 20, shunt = 0,
+                     circleVolume = 0)
   # (the engine handed a body adds no fresh gas to the ventilation, so it is
   # given the delivered one: the setting plus a third of the fresh gas)
   delivered <- 6 + 6 * gasFreshGasExpansion(getGasBody(70)) / 3
@@ -81,7 +82,7 @@ test_that("the shunt delays the brain and leaves a little more in the alveoli", 
   # more than is made while the stores settle, which dilutes the alveolar
   # gas a little, R/gasCarbonDioxide.R)
   expect_equal(round(at(ten, "Brain", 10), 2), 1.56)
-  expect_equal(round(at(none, "Brain", 10), 2), 1.61)
+  expect_equal(round(at(none, "Brain", 10), 2), 1.60)
   expect_equal(round(at(ten, "Brain", 30), 2), 1.73)
   expect_equal(round(at(none, "Brain", 30), 2), 1.76)
   expect_equal(round(at(ten, "Alveolar", 30), 3), 1.769)
