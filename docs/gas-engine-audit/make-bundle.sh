@@ -425,7 +425,14 @@ if [ -n "${MAX_FILES:-}" ]; then
   LIST="$TMP/files.txt"
   (cd "$OUT" && { find "$NAME" -maxdepth 1 -type f | LC_ALL=C sort
                   find "$NAME" -mindepth 2 -type f | LC_ALL=C sort; }) > "$LIST"
-  rm -f "$OUT/$NAME"-part*.zip
+  # Only the numbered parts this script writes, never a copy saved under
+  # another name beside them (Devin on PR 1174).
+  for old in "$OUT/$NAME"-part*.zip; do
+    case "${old##*-part}" in
+      *[!0-9]*.zip|.zip) ;;
+      *) rm -f "$old" ;;
+    esac
+  done
   split -l "$MAX_FILES" -d -a 2 "$LIST" "$TMP/part"
   n=0
   for part in "$TMP"/part[0-9][0-9]; do
