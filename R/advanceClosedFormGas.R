@@ -1682,6 +1682,13 @@ advanceClosedFormGas <- function(
       # uptake of this sub-step with the end-capillary content held: the
       # consumption plus what the pool gains (gasVenousOxygenStep()), bounded
       # however long the step.  The oxygen row itself is solved with the pool.
+      # (With the pool held empty this is the consumption, though the lungs
+      # then give up less, what the blood can carry.  The carbon dioxide
+      # produced is still the metabolism's, so counting less oxygen than
+      # that against the gas volume made a closed circuit with no fresh gas
+      # vent nitrogen: tried on CodeRabbit's suggestion in PR 1180 and taken
+      # back.  The state is past the hypoxia stop, where the app simulates
+      # nothing.)
       sink <- gasOxygenUptake(body) * gasVenousOxygenStep(o2v, c0, body, Qco, dt)$uptake / VO2ml
       VO2 <- sink / gasLungPressureRatio(body)
     }

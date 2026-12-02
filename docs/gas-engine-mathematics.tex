@@ -1003,9 +1003,11 @@ oxygen dissociation curve of the next section.
 
 \section{Oxygen in blood}
 
-The engine carries oxygen as gas. The blood's oxygen is read off the alveolar
-oxygen at each time (\code{R/arterialOxygen.R}); it does not feed back into
-the gas equations. The alveolar tension in mmHg is
+The engine carries oxygen as gas and, in the application's runs, in one pool
+of venous blood (section~\ref{sec:o2store}), whose uptake from the lungs
+enters the gas equations. The arterial oxygen is read off the alveolar oxygen
+and that pool at each time (\code{R/arterialOxygen.R}); without the pool it
+is a steady state that does not feed back. The alveolar tension in mmHg is
 $P_{AO_2} = 7.13\,\max(F_{A,O_2}, 0)$.
 
 \subsection{The dissociation curve}
@@ -1346,9 +1348,6 @@ its matrix, is kept for the case with rebreathing.
 \item A ventilator with fresh gas decoupling; a heated humidifier.
 \item The flowmeters' calibration at altitude; acclimatisation to altitude.
 \item Argon and the other 1\% of air.
-\item Oxygen stores in blood and tissue: the lungs are taken to load the
-  oxygen consumed at every moment, and blood oxygen does not feed back into
-  the gas equations.
 \item Carbon dioxide stores in fat and bone, which a run of days would see;
   the nonlinearity of blood's carbon dioxide content outside 30 to 80~mmHg;
   buffering, the bicarbonate being fixed.

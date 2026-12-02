@@ -967,9 +967,11 @@ diverts part of the blood from the unventilated lung over minutes, so the shunt
 is about half only at first and the hypoxaemia then eases, which the Shunt
 fraction slider, or a physiology event that lowers it, can only step through;
 the lungs' unequal sizes; the slow absorption of the
-gas trapped in the unventilated lung; the blood's own oxygen store, so the
-arterial oxygen changes at once with the tube or the fresh gas rather than over
-a circulation time.
+gas trapped in the unventilated lung; and oxygen stores other than the venous
+blood's (arterial blood as a store, tissue oxygen and myoglobin), so the
+arterial oxygen follows the tube or the fresh gas over a minute or two, as the
+venous blood fills or empties, and not also over the longer time those stores
+would add.
 
 **The dissociation curve.** How much oxygen haemoglobin holds at a given
 tension depends on the blood's temperature, pH and carbon dioxide. stanpumpR
