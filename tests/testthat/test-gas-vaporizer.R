@@ -167,3 +167,39 @@ test_that("the dose-table rules count the oxygen the flowmeters meter as all arr
   short <- mk(c("oxygen", "desflurane", "ventilation"), c("0.25", "10", "4.5"), c("L/min", "%", "L/min"))
   expect_true("air" %in% ensureGasAir(short)$Drug)
 })
+
+# ---- Devin's review of PR 1171 ----------------------------------------------
+test_that("settings that are all vapour are reported before the engine refuses them", {
+  all <- gasRows(c("oxygen", "sevoflurane", "isoflurane", "ventilation"), c(2, 60, 40, 4.5))
+  expect_error(simulateGases(all, 70, 40, maximum = 10), "cannot be all vapour")
+  # (the check said nothing, and the app dropped the gas curves with no reason)
+  expect_match(gasVaporiserProblems(all), "cannot be all vapour")
+  # GasMan's reading has the vapour displace the carrier, so all vapour stands
+  expect_length(gasVaporiserProblems(all, vapourAdds = FALSE), 0)
+  # with no carrier flowing nothing leaves the vaporizer, and nothing is refused
+  none <- gasRows(c("oxygen", "sevoflurane", "isoflurane", "ventilation"), c(0, 60, 40, 4.5))
+  expect_length(gasVaporiserProblems(none), 0)
+  expect_false(is.null(simulateGases(none, 70, 40, maximum = 10)))
+  # the carrier started later: reported at the time it starts
+  later <- rbind(none, none[1, ]); later$Time[nrow(later)] <- 5; later$Dose[nrow(later)] <- 2
+  expect_match(gasVaporiserProblems(later), "^At 5 min")
+  # at altitude the desflurane vaporizer's 100% is all of the ambient gas
+  des <- gasRows(c("oxygen", "desflurane", "ventilation"), c(2, 100, 4.5))
+  expect_match(gasVaporiserProblems(des, altitude = 3000), "cannot be all vapour")
+  expect_error(simulateGases(des, 70, 40, maximum = 10, altitude = 3000), "cannot be all vapour")
+})
+
+test_that("without a reservoir the rebreathed share is of the whole breath", {
+  d <- gasRows(c("oxygen", "ventilation"), c(2, 4.5))
+  with <- simulateGases(d, 70, 40, maximum = 30)
+  none <- simulateGases(d, 70, 40, maximum = 30, circleVolume = 0)
+  # the same breath, with the reservoir or without (the dead space's gas was
+  # left out of the breath without one: 48 per cent for 57)
+  expect_equal(utils::tail(none$rebreathed, 1), utils::tail(with$rebreathed, 1), tolerance = 1e-3)
+  bl <- gasCircuitBlend(2.26, 0.7 * 5.25, 5.25, parts = TRUE)
+  expect_equal(1 - gasInspiredFresh(bl, 2.26), 1 - 2.26 / 5.25, tolerance = 1e-12)
+  expect_lt(1 - bl$fresh, 1 - gasInspiredFresh(bl, 2.26))
+  # nothing rebreathed at a flow that covers the breath, and none inspired in apnoea
+  expect_equal(gasInspiredFresh(gasCircuitBlend(6, 3.5, 5, parts = TRUE), 6), 1)
+  expect_equal(gasInspiredFresh(gasCircuitBlend(0, 0, 0, parts = TRUE), 0), 1)
+})

@@ -4,7 +4,7 @@
 \alias{gasVaporiserProblems}
 \title{Vaporiser settings that together exceed 100\%}
 \usage{
-gasVaporiserProblems(doseTable, altitude = ALTITUDE_DEFAULT)
+gasVaporiserProblems(doseTable, altitude = ALTITUDE_DEFAULT, vapourAdds = TRUE)
 }
 \arguments{
 \item{doseTable}{a dose table with \code{Drug}, \code{Time} (minutes, or
@@ -18,6 +18,11 @@ variable-bypass vaporiser's dial is its partial pressure in \% of a
 sea-level atmosphere, the desflurane vaporiser's dial is a volume percent
 and is scaled by the pressure ratio (\code{pressureRatio()}), and the sum
 may not exceed the ambient pressure, 100\% times that ratio.}
+
+\item{vapourAdds}{TRUE (the app's engine) to report settings that are all
+of the fresh gas while a carrier flows, which a vaporizer that adds its
+vapour to the carrier cannot make; FALSE for GasMan's reading, in which
+the vapour displaces the carrier}
 }
 \value{
 a character vector of messages, one per offending time, empty when
