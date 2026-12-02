@@ -236,7 +236,8 @@ gasCircleSeries <- function(n, flow, setting = 2, gas = "sevoflurane", ventilati
   sim <- simulateGases(d, weight = weight, age = age, maximum = 1)
   body <- sim$body
   s <- gasSettingsAt(gasSplitSettings(d), 0, sim$deadSpace, gasPressureRatio(body),
-                     gasFreshGasExpansion(body), gasInspiratoryFraction(body))
+                     gasFreshGasExpansion(body), gasInspiratoryFraction(body),
+                     gasVapourAdds(body))
   VO2 <- gasOxygenUptake(body) / gasLungPressureRatio(body)
   rq <- gasRespiratoryQuotient(body)
   u <- VO2 * (1 - rq); cE <- min(rq * VO2 / s$MV, GAS_MAX_EXHALED_CO2)
@@ -266,3 +267,10 @@ gasCircleSeries <- function(n, flow, setting = 2, gas = "sevoflurane", ventilati
        inspired = sys$fresh * setting * h + sys$reservoir * out[, last] + sys$alveolar * out[, 2],
        rebreathed = sys$reservoir, tau = Vr / bl$W)
 }
+
+# The total fresh gas a vaporizer set to `percent` makes of the flowmeters'
+# `flow`: it adds its vapour to the carrier, so the flow leaving it is the
+# flowmeters' over the carrier's share (gasSettingsAt(vapourAdds = TRUE),
+# since 2026-12-02; sea level, where the setting is the fraction of the gas)
+gasWithVapour <- function(flow, percent)
+  flow / (1 - percent / 100)

@@ -143,7 +143,9 @@ test_that("the engine carries the state, and it settles at the alveolar ventilat
   # The delivered alveolar ventilation: 70% of 6 L/min set plus a third of
   # the fresh gas in the lungs' litres
   body <- sim$body
-  VA <- (1 - GAS_DEAD_SPACE_FRACTION) * (6 + 2 * gasFreshGasExpansion(body) / 3)
+  # (2 L/min at the flowmeters and the 2% of vapour the vaporizer adds)
+  VA <- (1 - GAS_DEAD_SPACE_FRACTION) *
+    (6 + gasWithVapour(2, 2) * gasFreshGasExpansion(body) / 3)
   last <- cd[nrow(cd), ]
   expect_equal(last$PACO2, gasCO2Production(body) / (gasCO2GasCapacity(body) * VA),
                tolerance = 1e-4)
@@ -152,7 +154,9 @@ test_that("the engine carries the state, and it settles at the alveolar ventilat
   expect_true(all(diff(cd$PaCO2) <= 1e-9))
   # 70 kg, 2 L/min of fresh gas, 6 L/min set (2026-11-29)
   expect_equal(c(co2At(sim, 5)$PaCO2, co2At(sim, 60)$PaCO2, last$PaCO2),
-               c(38.845, 37.370, 36.755), tolerance = 2e-4)
+               c(38.815, 37.302, 36.673), tolerance = 2e-4)
+  # (38.845, 37.370 and 36.755 until 2026-12-02, when the vaporizer's vapour
+  # was added to the fresh gas: 2% more of it, so a little more ventilation)
   # The end-tidal is the alveolar less the alveolar dead space, and the
   # arterial is above it by about Nunn and Hill's 4.6 mmHg
   expect_equal(cd$PETCO2, 0.9 * cd$PACO2)
@@ -171,7 +175,7 @@ test_that("hypoventilation fills the stores over hours, and apnoea raises the te
   expect_gt(co2At(sim, 90)$PaCO2, co2At(sim, 65)$PaCO2 + 5)
   expect_gt(co2At(sim, 180)$PaCO2, co2At(sim, 90)$PaCO2 + 5)
   expect_equal(c(co2At(sim, 65)$PaCO2, co2At(sim, 90)$PaCO2, co2At(sim, 180)$PaCO2),
-               c(43.88, 52.10, 61.05), tolerance = 3e-4)
+               c(43.795, 51.972, 60.841), tolerance = 3e-4)
   # and the pH falls with it
   expect_lt(co2At(sim, 180)$pH, co2At(sim, 59.9)$pH - 0.15)
   # Apnoea: the alveolar tension rises toward the mixed venous within a
@@ -211,7 +215,7 @@ test_that("cooling: the arterial as read at 37 C and in vivo, and the pH", {
   warm <- gasCarbonDioxide(co2Run())
   expect_lt(cd$PaCO2[nrow(cd)], warm$PaCO2[nrow(warm)])
   expect_equal(c(cd$PaCO2[nrow(cd)], cd$PaCO2inVivo[nrow(cd)], cd$pH[nrow(cd)]),
-               c(31.891, 25.625, 7.4894), tolerance = 2e-4)
+               c(31.823, 25.570, 7.4903), tolerance = 2e-4)
   # A step in temperature: the arterial tension as read at 37 C is continuous
   # across it, the alveolar tension in vivo steps down
   events <- physiologyEventsFrom(eventTableRows(
@@ -365,7 +369,9 @@ test_that("there is no end-tidal sample without a breath", {
   expect_false(anyNA(cd$PACO2))
   expect_false(anyNA(cd$PaCO2))
   # The delivered ventilation: the set 6 L/min plus a third of the fresh gas
-  expect_equal(sim$ventilation[2], 6 + 6 * gasFreshGasExpansion(sim$body) / 3)
+  # (with the 2% the vaporizer adds to it)
+  expect_equal(sim$ventilation[2],
+               6 + gasWithVapour(6, 2) * gasFreshGasExpansion(sim$body) / 3)
 })
 
 # ---- From CodeRabbit's review of PR 1047 ------------------------------------

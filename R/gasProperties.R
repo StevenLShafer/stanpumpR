@@ -986,6 +986,23 @@ gasWashoutVentilation <- function(MVset, deadSpace, body, compensated = FALSE)
 }
 
 
+#' Whether a body's vaporizers add their vapour to the carrier gas
+#'
+#' A vaporizer is downstream of the flowmeters: the carrier they meter passes
+#' through it and leaves with the vapour added, so the fresh gas is the
+#' flowmeters' total over the carrier's share, 2% more at 2% sevoflurane, 6%
+#' at 6% desflurane and 22% at 18% (Steven L. Shafer, 2026-12-02: "Do both:
+#' the FGC limit and the physical vaporizer"; from ChatGPT's audit of the
+#' APSF low-flow simulator, which adds its vapour so).  Until then the
+#' flowmeters' total was the fresh gas and the vapour displaced carrier
+#' within it, as in GasMan, which a body in GasMan's mode
+#' (\code{body$volumesAsStated}) keeps.
+#' @param body the gas body
+#' @returns TRUE or FALSE
+#' @keywords internal
+gasVapourAdds <- function(body) !is.null(body) && !isTRUE(body$volumesAsStated)
+
+
 #' The volume of the circle's reservoir of exhaled gas, L
 #'
 #' A circle system holds 3 to 5 L (bag or bellows, absorber and tubing).  It

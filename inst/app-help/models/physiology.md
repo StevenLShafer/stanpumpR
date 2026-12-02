@@ -456,7 +456,7 @@ and so is the volume the oxygen consumed takes. The carbon dioxide is a
 larger share of the exhaled gas, so at low flows the absorber, by removing it,
 concentrates the rebreathed agent more. At 2 L/min of oxygen with 2%
 sevoflurane and a minute ventilation of 5 L/min, the end-tidal tension after
-an hour is 1.60% at sea level and 1.65% at 7,000 m, the absorber's
+an hour is 1.63% at sea level and 1.73% at 7,000 m, the absorber's
 concentration slightly outweighing the humidification.
 
 **Oxygen.** Breathing air at 5 L/min, the alveolar oxygen after 30 minutes falls
@@ -552,7 +552,7 @@ panel draws it.) So turning the fresh gas up hyperventilates the
 patient, a little at ordinary flows and considerably at high ones, and the
 inhaled anesthetics wash in and out faster with it. With 2 per cent
 sevoflurane in 2 L/min of oxygen and the ventilation set to 5.7 L/min, the
-brain at 30 minutes reads 1.524 per cent at 1:1, 1.520 at 1:2 and 1.516 at
+brain at 30 minutes reads 1.519 per cent at 1:1, 1.515 at 1:2 and 1.512 at
 1:4.
 
 **Rebreathing stops at a higher flow.** The fresh gas must now fill a breath
@@ -584,7 +584,12 @@ is the same ventilation delivered and so the same arterial carbon dioxide of
 40 mmHg; changing the unit of a row already entered keeps its number (except
 that the earliest ventilation row is raised to that unit's minimum start,
 4.8 L/min at 70 kg, when it is below it), and the carbon dioxide then follows
-the new delivered ventilation. The time until
+the new delivered ventilation. Compensation has a limit: the ventilator
+can take its own stroke down to nothing and no further, so the patient
+receives at least the fresh gas that arrives during inspiration. At an I:E
+ratio of 1:2 that is a third of the fresh gas flow in the lungs' litres, so
+with 4.5 L/min set and 15 L/min of fresh gas the ventilation delivered is
+5.6 L/min, not 4.5 (since 2 December 2026). The time until
 threshold washes out at the ventilation set. (Steven Shafer, 1 December 2026:
 "The user selects FGC when there is fresh gas compensation, so we don't need
 to add more click boxes to the UI.")
@@ -794,17 +799,17 @@ and haemoglobin 15 g/dL:
 
 | Shunt fraction | PaO2 on oxygen | PaO2 on oxygen 2 L/min, air 4 L/min | PaO2 on air | SaO2 on air |
 |---|---|---|---|---|
-| 0% | 667 mmHg | 293 mmHg | 106 mmHg | 98% |
-| 3% | 610 mmHg | 241 mmHg | 94 mmHg | 98% |
+| 0% | 667 mmHg | 294 mmHg | 107 mmHg | 99% |
+| 3% | 610 mmHg | 241 mmHg | 95 mmHg | 98% |
 | 5% | 570 mmHg | 207 mmHg | 88 mmHg | 97% |
-| 10% | 461 mmHg | 137 mmHg | 76 mmHg | 96% |
+| 10% | 462 mmHg | 138 mmHg | 76 mmHg | 96% |
 | 15% | 342 mmHg | 100 mmHg | 68 mmHg | 95% |
 | 20% | 217 mmHg | 81 mmHg | 62 mmHg | 93% |
 | 30% | 88 mmHg | 62 mmHg | 52 mmHg | 89% |
 
 At 0% the arterial oxygen is the alveolar. Anaemia matters little at 10% (on
 air the SaO2 is 94% at 7 g/dL and 96% at 17), and altitude a great deal: on
-air the SaO2 is 96% at sea level, 90% at 3000 m and 73% at 5000 m, at the
+air the SaO2 is 96% at sea level, 90% at 3000 m and 74% at 5000 m, at the
 ventilation set (the model does not hyperventilate as an awake person does).
 
 **The anesthetics.** During uptake the arterial partial pressure is below
@@ -813,8 +818,8 @@ and by less as the tissues fill; during washout it is above. The brain follows
 the arterial blood, so it rises a little more slowly than without the shunt,
 and end-tidal a little faster, less being taken up. With 2% sevoflurane as
 above on oxygen, the brain reads 1.56% at 10 minutes and 1.73% at 30, where
-without the shunt it would read 1.61% and 1.76%; desflurane 6%, 5.22% and
-5.45% against 5.34% and 5.55%. GasMan has no shunt (see [Differences from
+without the shunt it would read 1.61% and 1.76%; desflurane 6%, 5.23% and
+5.46% against 5.36% and 5.56%. GasMan has no shunt (see [Differences from
 GasMan](help:models/gas-differences)).
 
 A physiology event records the slider, so a shunt that changes during a case
@@ -869,8 +874,8 @@ oxygen: without it the PaO2 at a 20% shunt is 228 mmHg, not 217):
 
 | Fresh gas (6 L/min) | End-tidal PO2 | PaO2 | SaO2 |
 |---|---|---|---|
-| Oxygen | 669 mmHg | 48 mmHg | 84% |
-| Oxygen 2 L/min, air 4 L/min | 294 mmHg | 43 mmHg | 79% |
+| Oxygen | 670 mmHg | 48 mmHg | 84% |
+| Oxygen 2 L/min, air 4 L/min | 295 mmHg | 42 mmHg | 79% |
 | Air | 107 mmHg | 39 mmHg | 75% |
 
 Even with pure oxygen, the PaO2 is about 48 mmHg. That is the shunt's
@@ -887,11 +892,11 @@ table above:
 | Shunt fraction | PaO2 on oxygen | SaO2 on oxygen | PaO2 on air | SaO2 on air |
 |---|---|---|---|---|
 | 50% | 48 mmHg | 84% | 39 mmHg | 75% |
-| 40% | 61 mmHg | 92% | 45 mmHg | 83% |
+| 40% | 60 mmHg | 92% | 45 mmHg | 83% |
 | 30% | 88 mmHg | 97% | 52 mmHg | 89% |
 | 20% | 217 mmHg | 100% | 62 mmHg | 93% |
-| 10% | 461 mmHg | 100% | 76 mmHg | 96% |
-| 0% | 667 mmHg | 100% | 106 mmHg | 98% |
+| 10% | 462 mmHg | 100% | 76 mmHg | 96% |
+| 0% | 667 mmHg | 100% | 107 mmHg | 99% |
 
 On oxygen the PaO2 climbs steeply below a shunt of about 30%, as the
 saturated blood from the ventilated lung comes to outweigh the shunted blood.
@@ -924,9 +929,9 @@ taking up oxygen well before then, as it died.
 
 **Altitude.** The arterial oxygen starts from the alveolar oxygen, which falls
 with the barometric pressure, so the hypoxaemia deepens with altitude. On air
-the SaO2 is 75% at sea level, 67% at 3000 m and would be 46% at 5000 m, where
-the app stops the simulation (*Unsustainable hypoxia*, below); on oxygen 85%,
-82% and 80%. (The ventilation is what was set, with the fresh gas's share: the model does not
+the SaO2 is 75% at sea level, 67% at 3000 m and would be 49% at 5000 m, where
+the app stops the simulation (*Unsustainable hypoxia*, below); on oxygen 84%,
+81% and 79%. (The ventilation is what was set, with the fresh gas's share: the model does not
 hyperventilate at altitude as an awake person does.)
 
 **Not modelled.** Hypoxic pulmonary vasoconstriction as a process: it

@@ -747,14 +747,19 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
   settings <- lapply(knots, function(k) gasSettingsAt(bySetting, k, deadSpace,
                                                       gasPressureRatio(bodyAt(k)),
                                                       gasFreshGasExpansion(bodyAt(k)),
-                                                      gasInspiratoryFraction(bodyAt(k))))
+                                                      gasInspiratoryFraction(bodyAt(k)),
+                                                      gasVapourAdds(bodyAt(k))))
   # `flow` is what the flowmeters read: the engine takes the fresh gas in the
   # lungs' litres (gasFreshGasExpansion()), but the Visualizer shows the
   # setting, and counts every amount of vapour in litres at the machine
-  # (gasMachineLitres(), the run's amountScale), so that the agent delivered
-  # is the flow times the vaporiser's setting, as a clinician reckons it
+  # (gasMachineLitres(), the run's amountScale).  `total` is the fresh gas
+  # with the vapour the vaporizers add to it (gasSettingsAt(vapourAdds =);
+  # Shafer, 2026-12-02), and the agent delivered is that times the
+  # vaporiser's setting: 2 L/min at the flowmeters with 2% set is 2.04 L/min
+  # of fresh gas and 40.8 mL of vapour a minute.
   expansion <- vapply(knots, function(k) gasFreshGasExpansion(bodyAt(k)), numeric(1))
-  flow <- vapply(settings, function(s) s$Q, numeric(1)) / expansion
+  flow <- vapply(settings, function(s) s$flowmeters, numeric(1)) / expansion
+  total <- vapply(settings, function(s) s$Q, numeric(1)) / expansion
   fresh <- vapply(settings, function(s) unname(s$Ffgf[[g]]), numeric(1))
   mv <- vapply(settings, function(s) s$MV, numeric(1))
   va <- vapply(settings, function(s) s$VA, numeric(1))
@@ -781,7 +786,7 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
   machineScale <- if (byVolume && length(unique(round(ratios[governs], 12))) == 1)
     1 / ratios[governs][1] else 1
   # mL of vapour a minute: L/min x % / 100 x 1000 mL/L.
-  rate <- 10 * flow * fresh * machineScale
+  rate <- 10 * total * fresh * machineScale
   i <- findInterval(times + 1e-9, knots)
   deliveredAtKnot <- c(0, cumsum(rate[-length(knots)] * diff(knots)))
   delivered <- deliveredAtKnot[i] + rate[i] * (times - knots[i])
@@ -843,6 +848,11 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
     setting = (if (byVolume) fresh / ratios else fresh)[i],
     freshFlow = flow[i], ventilation = mv[i], alveolarVentilation = va[i],
     delivered = delivered,
+    # mL of vapour a minute leaving the vaporizer at each time, the slope of
+    # `delivered`: the viewer's fresh-gas arrow and its greenhouse rate (the
+    # flowmeters' flow times the setting is short of it by the vapour the
+    # vaporizer adds)
+    deliveryRate = rate[i],
     # (a litre at the machine at altitude holds fewer molecules)
     greenhouse = local({
       gh <- gasGreenhouse(g)

@@ -274,7 +274,10 @@ Object.assign(Player, {
         // (`fresh` is the partial pressure the fresh gas enters at; where a gas
         // is metered by volume at altitude, machineScale turns it back into
         // the setting, R/viewerRun.R)
-        const freshNow = 10 * r.freshFlow[j] * r.fresh[j] * (r.machineScale > 0 ? r.machineScale : 1);
+        // The run's own rate where it sends one (the vaporizer adds its vapour
+        // to the flowmeters' flow, so flow x setting is a little short of it)
+        const freshNow = Array.isArray(r.deliveryRate) && r.deliveryRate.length === r.t.length ? r.deliveryRate[j]
+            : 10 * r.freshFlow[j] * r.fresh[j] * (r.machineScale > 0 ? r.machineScale : 1);
         return {
             t: T, gas: true, p, A, held,
             // The share of the lungs' gas that is ventilated: 1, or one lung's

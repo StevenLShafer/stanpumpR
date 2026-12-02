@@ -809,13 +809,15 @@ test_that("the starting rules read the setting the engine reads", {
   dropped <- ensureGasVentilation(mk(c("ventilation", "ventilation"), c("0", "10"), c("4.5", "1"),
                                      c("", "L/min")), 70)
   expect_equal(dropped$Dose[2], "3.5")
-  # the vapour displaces oxygen: 0.3 L/min is enough at 75 kg, but not behind
-  # 10% desflurane
+  # 0.3 L/min of oxygen is enough at 75 kg, behind 10% desflurane too: the
+  # vaporizer adds its vapour to the carrier and takes none of the oxygen
+  # away (until 2026-12-02 the vapour displaced a tenth of it, and air was
+  # added)
   plain <- applyGasTableRules(mk(c("oxygen", "ventilation"), "0", c("0.3", "4.5")), 75)
   expect_false("air" %in% plain$Drug)
   vapour <- applyGasTableRules(mk(c("desflurane", "oxygen", "ventilation"), "0", c("10", "0.3", "4.5"),
                                   c("%", "L/min", "L/min")), 75)
-  expect_true("air" %in% vapour$Drug)
+  expect_false("air" %in% vapour$Drug)
 })
 
 # CodeRabbit's review of PR 1147

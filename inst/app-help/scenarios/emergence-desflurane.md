@@ -14,4 +14,4 @@ The MAC-equivalents panel shows about 0.9 MAC during the case; sevoflurane at 2 
 
 ## Background
 
-[Desflurane](help:drugs/desflurane) has the parameters. The model has no vaporizer: the setting is taken as delivered, and the sympathetic response to a rapid rise in desflurane is not represented.
+[Desflurane](help:drugs/desflurane) has the parameters. The vaporizer is ideal: the setting is taken as delivered, and the sympathetic response to a rapid rise in desflurane is not represented.

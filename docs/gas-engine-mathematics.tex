@@ -356,7 +356,9 @@ per cent of a sea-level atmosphere, is
   \end{cases}
 \]
 and the settings are refused if $\sum_v F_{\text{vap},v} > 100\,r$. The
-vapour displaces carrier gas within $Q_f$; it does not add to it. With the
+vaporizers are downstream of the flowmeters and add their vapour to the
+carrier gas (\code{gasVapourAdds()}; Steven L. Shafer, 2 December 2026), so
+the vapour is a share of the fresh gas and the carrier the rest. With the
 carrier's share $\chi = 1 - \sum_v F_{\text{vap},v}/(100\,r)$ the fresh gas
 tensions are (\code{gasSettingsAt()})
 \begin{align}
@@ -370,11 +372,16 @@ and the three carrier tensions are 0 when $Q_f = 0$. The air fractions are
 \code{AIR_FRACTION_O2} (0.2093) and \code{AIR_FRACTION_N2} (0.7807); the
 remaining 1\% of air, mostly argon, is not carried, so an air flow counts in
 full in $Q_f$ and puts 99\% of itself into the carried tensions. The fresh
-gas flow in the lungs' litres is
+gas is the carrier the flowmeters meter with the vapour added to it, and in
+the lungs' litres it is
 \[
-  Q = e\,Q_f ,
+  Q = e\,\frac{Q_f}{\chi} ,
 \]
-with $e$ of equation~\eqref{eq:expansion}. $Q$ is the fresh gas flow in every
+with $e$ of equation~\eqref{eq:expansion}: 2\% more than the flowmeters'
+total at 2\% sevoflurane, 6\% at 6\% desflurane and 22\% at 18\%. Settings
+that leave the carrier no share ($\chi = 0$) are refused. In GasMan's mode
+the vapour displaces carrier gas within $Q_f$ and $Q = e\,Q_f$, as it was
+for every run until that date. $Q$ is the fresh gas flow in every
 equation below.
 
 \subsection{Delivered ventilation and dead space}
@@ -400,7 +407,14 @@ alveolar ventilation are
   \label{eq:mv}
 \end{equation}
 with the dead-space fraction $d = 0.3$ (\code{GAS_DEAD_SPACE_FRACTION}) of the
-delivered ventilation. A body that carries no I:E ratio, and a body in
+delivered ventilation. While a ventilation row with fresh gas compensation is
+in force the ventilator takes the fresh gas off its own stroke, which it can
+reduce to nothing and no further, so
+\[
+  \MV = \max\bigl(\MV^{\text{set}},\ \phi\,Q\bigr)
+\]
+(Shafer, 2 December 2026): the ventilation set, until the fresh gas entering
+during inspiration is more than it. A body that carries no I:E ratio, and a body in
 GasMan's mode, have $\phi = 0$. GasMan has no dead space: its ventilation is
 alveolar ventilation.
 
@@ -727,7 +741,7 @@ fraction meets a partial pressure:
 \item the flowmeter gases and room air enter at $r$ times their fraction,
   and the desflurane vaporizer at $r$ times its dial
   (equation~\eqref{eq:fgf});
-\item the vapour displaces carrier gas by its fraction of the ambient
+\item the vapour's share of the fresh gas is its fraction of the ambient
   pressure, $F_{\text{vap}}/(100\,r)$;
 \item the uptake, the oxygen consumed and the carbon dioxide exhaled take
   $1/\rho$ of their sea-level volume (equations~\eqref{eq:u} to

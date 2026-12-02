@@ -312,7 +312,7 @@ test_that("the ventilation panel draws the ventilation set and the ventilation d
   # the fresh gas adds to what is delivered
   expect_gt(v$delivered[2], 6)
   expect_match(bloodGasHover("minuteVentilation", e, 10),
-               "^ventilation set 4.5 L/min, delivered 6\\.\\d+ L/min$")
+               "^ventilation set 4.5 L/min, delivered 6\\.\\d+ L/min, rebreathed \\d\\.\\d L/min \\(\\d+% of the inspired gas\\)$")
   p <- simulationPlot(e, events = NULL, drugDefaults = getDrugDefaultsGlobal(),
                       eventDefaults = NULL, plasmaLinetype = "blank",
                       effectsiteLinetype = "blank")$plotResults

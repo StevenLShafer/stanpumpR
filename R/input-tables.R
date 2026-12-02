@@ -293,9 +293,8 @@ ensureGasAir <- function(DT, weight = 70, altitude = 0, reference = NULL) {
   # (Gemini's round-3 audit, G-01).  Normal metabolism: the rules do not read
   # the Physiology panel.
   flow <- ifelse(is.na(inForce), 0, inForce)
-  # less the share the vapours in force then displace, as the engine counts
-  # the carrier (gasSettingsAt(); Devin and CodeRabbit on PR 1142: 0.3 L/min
-  # of oxygen behind 10% desflurane is 0.27)
+  # The vapours in force then: their share of the fresh gas sets the oxygen
+  # fraction the carrier must have at altitude (below)
   percent <- as.character(DT$Units) == "%"
   vapour <- vapply(unique(drug[percent & complete]), function(g)
     gasSettingAtStart(as.character(DT$Time), dose, drug == g & percent & complete, start, reference), numeric(1))
@@ -306,7 +305,10 @@ ensureGasAir <- function(DT, weight = 70, altitude = 0, reference = NULL) {
   byVolume <- names(vapour) %in% ALTITUDE_VOLUME_PERCENT_VAPORIZERS
   vapour[!byVolume] <- vapour[!byVolume] / ratio
   carrier <- max(0, 1 - sum(vapour, na.rm = TRUE) / 100)
-  supplied <- carrier * (flow[["oxygen"]] + AIR_FRACTION_O2 * flow[["air"]])
+  # The vaporizers add their vapour to the carrier (gasSettingsAt(vapourAdds
+  # =); Shafer, 2026-12-02), so the oxygen the flowmeters meter all arrives;
+  # until then the vapour displaced its share of it
+  supplied <- flow[["oxygen"]] + AIR_FRACTION_O2 * flow[["air"]]
   # the flowmeters read a volume at the ambient pressure, which holds fewer
   # molecules at altitude (Devin on PR 1147: 0.47 L/min at 5,000 m)
   consumed <- gasOxygenAtFlowmeter(weight) / ratio

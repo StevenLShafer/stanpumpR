@@ -55,7 +55,8 @@ test_that("GasMan's mode has no shunt unless one is asked for", {
                      circleVolume = 0)
   # (the engine handed a body adds no fresh gas to the ventilation, so it is
   # given the delivered one: the setting plus a third of the fresh gas)
-  delivered <- 6 + 6 * gasFreshGasExpansion(getGasBody(70)) / 3
+  # (of the 6 L/min at the flowmeters and the 2% the vaporizer adds)
+  delivered <- 6 + gasWithVapour(6, 2) * gasFreshGasExpansion(getGasBody(70)) / 3
   b <- advanceClosedFormGas(
     data.frame(Time = 0, Drug = c("sevoflurane", "oxygen", "ventilation"),
                Dose = c(2, 6, delivered)),
@@ -81,12 +82,14 @@ test_that("the shunt delays the brain and leaves a little more in the alveoli", 
   # state, 2026-11-29: the patient starts at an arterial 40 mmHg and exhales
   # more than is made while the stores settle, which dilutes the alveolar
   # gas a little, R/gasCarbonDioxide.R)
+  # (1.60, 1.769 and 1.764 where 1.61, 1.771 and 1.766 are now, until
+  # 2026-12-02, when the vaporizer's vapour was added to the fresh gas)
   expect_equal(round(at(ten, "Brain", 10), 2), 1.56)
-  expect_equal(round(at(none, "Brain", 10), 2), 1.60)
+  expect_equal(round(at(none, "Brain", 10), 2), 1.61)
   expect_equal(round(at(ten, "Brain", 30), 2), 1.73)
   expect_equal(round(at(none, "Brain", 30), 2), 1.76)
-  expect_equal(round(at(ten, "Alveolar", 30), 3), 1.769)
-  expect_equal(round(at(none, "Alveolar", 30), 3), 1.764)
+  expect_equal(round(at(ten, "Alveolar", 30), 3), 1.771)
+  expect_equal(round(at(none, "Alveolar", 30), 3), 1.766)
 })
 
 test_that("arterial blood is (1 - s) alveolar + s mixed venous for every gas", {
@@ -145,10 +148,13 @@ test_that("the arterial oxygen falls with the shunt (the help page's table)", {
   # (487; 80 and 96; 267; 96 and 97; 55 and 88; then 93, 88 and 67, until
   # Dash's dissociation curve at the blood's own pH, carbon dioxide and
   # temperature, with Dash's dissolved oxygen, 2026-11-29)
-  expect_equal(round(ao(oxygen)[["PaO2"]]), 461)
+  # (461, 94 with a 3% shunt and 73 at 5000 m, until the vaporizer's vapour
+  # was added to the fresh gas, 2026-12-02: 2% more fresh gas, so a little
+  # more ventilation, and each was near a rounding)
+  expect_equal(round(ao(oxygen)[["PaO2"]]), 462)
   expect_equal(round(ao(air)), c(PaO2 = 76, SaO2 = 96))
   expect_equal(round(ao(oxygen, shunt = 0.2)[["PaO2"]]), 217)
-  expect_equal(round(ao(air, shunt = 0.03)), c(PaO2 = 94, SaO2 = 98))
+  expect_equal(round(ao(air, shunt = 0.03)), c(PaO2 = 95, SaO2 = 98))
   expect_equal(round(ao(air, shunt = 0.3)), c(PaO2 = 52, SaO2 = 89))
   # No shunt, no arterial line: arterial is the alveolar
   expect_null(gasRunArterialOxygen(simulateGases(oxygen, maximum = 5, shunt = 0)))
@@ -156,7 +162,7 @@ test_that("the arterial oxygen falls with the shunt (the help page's table)", {
   expect_equal(round(ao(air, haemoglobin = 7)[["SaO2"]]), 94)
   expect_equal(round(ao(air, haemoglobin = 17)[["SaO2"]]), 96)
   expect_equal(round(ao(air, altitude = 3000)[["SaO2"]]), 90)
-  expect_equal(round(ao(air, altitude = 5000)[["SaO2"]]), 73)
+  expect_equal(round(ao(air, altitude = 5000)[["SaO2"]]), 74)
 })
 
 test_that("a physiology event records the shunt only away from its state's default", {

@@ -487,7 +487,9 @@ test_that("a gas run holds the plot's partial pressures, and its capacities are 
   expect_equal(r$freshFlow[r$t == 1200], 1)
   expect_equal(unique(r$fresh), 2)
   expect_equal(unique(r$ventilation), 6)
-  expect_equal(tail(r$delivered, 1), 2700, tolerance = 1e-9)
+  # (2,755 mL since 2026-12-02: the vaporizer adds its vapour to the
+  # flowmeters' flow, so 2% of 6/0.98 and of 1/0.98 L/min)
+  expect_equal(tail(r$delivered, 1), 2700 / 0.98, tolerance = 1e-9)
 })
 
 test_that("the agent adds up: nothing is vented that was not delivered, and each tissue takes what its blood brings", {
@@ -581,7 +583,8 @@ test_that("a gas run from Min time counts the agent delivered from time 0", {
   E <- gasPlot(WASHIN, 60)
   r <- viewerGasRun(E$sevoflurane, 10, 60)
   expect_equal(r$t[1], 600)
-  expect_equal(r$delivered[1], 10 * 6 * 2 * 10, tolerance = 1e-9)
+  # (6 L/min at the flowmeters and the 2% the vaporizer adds to it)
+  expect_equal(r$delivered[1], 10 * gasWithVapour(6, 2) * 2 * 10, tolerance = 1e-9)
 })
 
 test_that("GasMan's semi-closed circuit holds agent, and is counted", {
@@ -594,7 +597,7 @@ test_that("GasMan's semi-closed circuit holds agent, and is counted", {
 
 # Devin's round-3 audit, D-10, and ChatGPT's, G-02; Steven L. Shafer,
 # 2026-12-01: "Yes, show liters at the machine, as at sea level."
-test_that("the agent delivered is the flow times the setting at any altitude", {
+test_that("the agent delivered is the vaporizer's flow times the setting at any altitude", {
   run <- function(agent, altitude) {
     d <- data.frame(Drug = c(agent, "oxygen", "ventilation"), Time = 0, Dose = c(6, 2, 6),
                     Units = c("%", "L/min", "L/min"))
@@ -605,9 +608,18 @@ test_that("the agent delivered is the flow times the setting at any altitude", {
   for (agent in c("desflurane", "sevoflurane")) {
     sea <- run(agent, 0)
     high <- run(agent, 3000)
-    # 2 L/min of 6% for 10 minutes: 1,200 mL (desflurane read 848 at 3,000 m)
-    expect_equal(utils::tail(sea$delivered, 1), 1200, tolerance = 1e-9)
-    expect_equal(utils::tail(high$delivered, 1), 1200, tolerance = 1e-9)
+    # 2 L/min at the flowmeters and 6% for 10 minutes: the vaporizer adds its
+    # vapour, so 6% of 2/0.94 L/min, 1,277 mL (1,200 until 2026-12-02;
+    # desflurane had read 848 at 3,000 m before the litres at the machine).
+    # Desflurane's vaporizer keeps volume per cent, so the same at altitude;
+    # a variable-bypass vaporizer keeps the partial pressure, which is a
+    # larger share of thinner gas, so it adds more vapour there (8.5% of the
+    # gas at 3,000 m, 1,311 mL)
+    ratio <- barometricPressure(3000) / barometricPressure(0)
+    share <- if (agent == "desflurane") 6 else 6 / ratio
+    expect_equal(utils::tail(sea$delivered, 1), 10 * gasWithVapour(2, 6) * 6 * 10, tolerance = 1e-9)
+    expect_equal(utils::tail(high$delivered, 1), 10 * gasWithVapour(2, share) * 6 * 10,
+                 tolerance = 1e-9)
     # the agent still adds up: nothing vented that was not delivered
     held <- function(r) r$amountScale * Reduce(`+`, lapply(names(r$capacity), function(k)
       r$capacity[[k]] * r$p[[k]]))
@@ -639,7 +651,7 @@ test_that("a descent after the end of the run leaves the litres at the machine",
   }
   later <- run(30)
   expect_equal(later$machineScale, barometricPressure(0) / barometricPressure(3000))
-  expect_equal(utils::tail(later$delivered, 1), 1200, tolerance = 1e-9)
+  expect_equal(utils::tail(later$delivered, 1), 10 * gasWithVapour(2, 6) * 6 * 10, tolerance = 1e-9)
   # a descent within the run keeps the sea-level equivalent, one scale
   # serving the whole run
   inside <- run(5)

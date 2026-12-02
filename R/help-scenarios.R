@@ -1164,7 +1164,7 @@ helpScenarioDefinitions <- function() {
       "visualizer-sevoflurane-overpressure",
       "Watching an overpressure induction, then low flow",
       "Seeing the compartments",
-      "Sevoflurane 8 per cent at 6 L/min for three minutes, then 3 per cent at 1 L/min, made to be watched in the Visualizer: the brain overshoots, gives agent back to the blood for half an hour, and the inspired level rises above the vaporizer setting while the rebreathed gas is the richer.",
+      "Sevoflurane 8 per cent at 6 L/min for three minutes, then 3 per cent at 1 L/min, made to be watched in the Visualizer: the brain overshoots, gives agent back to the blood for twenty minutes, and the inspired level rises above the vaporizer setting while the rebreathed gas is the richer.",
       doses = helpDoses(
         c("oxygen", 0, 6, "L/min"),
         c("sevoflurane", 0, 8, "%"),

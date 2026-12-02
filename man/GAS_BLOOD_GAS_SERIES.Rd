@@ -32,6 +32,12 @@ The ventilatory rate, L/min (Steven L. Shafer, 2026-11-30: "the
 ventilatory rate should show up in the plot as well, since virtually
 everything else is a function of the ventilatory rate"): the ventilation
 set, the dose table's row, dashed, and the ventilation delivered, which
-the fresh gas adds to and the engine runs on, solid.
+the fresh gas adds to and the engine runs on, solid.  A third, dotted
+line is the part of the delivered ventilation that is gas the patient has
+already exhaled, L/min (Shafer, 2026-12-02: "Add the rebreathed fraction
+line"): the engine's rebreathed share of the inspired gas
+(\code{sim$rebreathed}) times the ventilation delivered, so its height
+against the solid line is the rebreathed fraction, which the hover gives
+in per cent.
 }
 \keyword{internal}

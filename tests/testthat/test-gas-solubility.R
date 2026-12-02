@@ -60,9 +60,9 @@ test_that("Esper's coefficients slow end-tidal and the brain (the help page's nu
   # (1.726 and 1.684 until the fresh gas added its inspiratory share to the
   # delivered ventilation, 2026-11-28)
   # (1.775 and 1.732 until carbon dioxide became a state, 2026-11-29)
-  expect_equal(round(solubilityAt(sim, "Alveolar", 30), 3), 1.769)
+  expect_equal(round(solubilityAt(sim, "Alveolar", 30), 3), 1.771)
   # (1.725 until carbon dioxide left in all the gas exhaled, 2026-12-01)
-  expect_equal(round(solubilityAt(sim, "Brain", 30), 3), 1.725)
+  expect_equal(round(solubilityAt(sim, "Brain", 30), 3), 1.728)
   # More soluble blood carries more from the lungs: with the blood:gas
   # coefficient alone raised, end-tidal is lower at every time
   props <- getGasProperties()
@@ -108,8 +108,8 @@ test_that("the Haemoglobin slider reaches the agents through the body", {
   expect_gt(solubilityAt(anaemic, "Alveolar", 30), solubilityAt(usual, "Alveolar", 30))
   # (1.771 and 1.725 at the ventilation as set, until 2026-11-28)
   # (1.815 and 1.769 until carbon dioxide became a state, 2026-11-29)
-  expect_equal(round(solubilityAt(anaemic, "Alveolar", 30), 3), 1.808)
-  expect_equal(round(solubilityAt(anaemic, "Brain", 30), 3), 1.762)
+  expect_equal(round(solubilityAt(anaemic, "Alveolar", 30), 3), 1.810)
+  expect_equal(round(solubilityAt(anaemic, "Brain", 30), 3), 1.764)
   # The time until threshold reads the same table
   d <- solubilityTable()
   w <- gasWashout(anaemic, d)
