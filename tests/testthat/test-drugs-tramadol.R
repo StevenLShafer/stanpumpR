@@ -450,6 +450,7 @@ test_that("exactly the drugs meant to be plasma-only lack an effect site", {
     "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan", "primaquine", "emtricitabine", "tenofovirAlafenamide", "tenofovir", "bictegravir", "raltegravir", "cabotegravir", "doravirine", "abacavir", "nevirapine", "zidovudine", "darunavir", "nirmatrelvir",
     "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan", "primaquine", "emtricitabine", "tenofovirAlafenamide", "tenofovir", "bictegravir", "raltegravir", "cabotegravir", "doravirine", "abacavir", "nevirapine", "zidovudine", "darunavir", "oseltamivir", "oseltamivirCarboxylate",
     "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan", "primaquine", "emtricitabine", "tenofovirAlafenamide", "tenofovir", "bictegravir", "raltegravir", "cabotegravir", "doravirine", "abacavir", "nevirapine", "zidovudine", "darunavir", "nirmatrelvir", "lopinavir",
+    "tecovirimat", "maraviroc", "quinine", "quinineKloprogge", "quinineLeJouan", "primaquine", "emtricitabine", "tenofovirAlafenamide", "tenofovir", "bictegravir", "raltegravir", "cabotegravir", "doravirine", "abacavir", "nevirapine", "zidovudine", "darunavir", "baloxavir", "baloxavirKoshimichi", "baloxavirRetout",
     # hydroxychloroquine (Carmichael 2003, 2026-11-28): whole blood, plasma only
     "hydroxychloroquine",
     # tamsulosin (Tsuda 2010, 2026-11-19): plasma only
@@ -492,7 +493,7 @@ test_that("exactly the drugs meant to be plasma-only lack an effect site", {
     "antithrombinIlias",
     "antithrombinMoffett",
     "thrombomodulinAlfa",
-    "emicizumab",
+    "emicizumab", "adalimumab", "dexmethylphenidate",
     "tenecteplase",
     # noresketamine (Perez-Ruixo 2021, 2026-11-30): esketamine's metabolite,
     # plasma only; no effect of it was measured
