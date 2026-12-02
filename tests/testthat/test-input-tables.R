@@ -772,7 +772,9 @@ test_that("at altitude the rules add oxygen with the air", {
   vapour <- applyGasTableRules(rbind(transform(vent, Drug = "sevoflurane", Dose = "4", Units = "%"), vent),
                                70, 5000)
   expect_gt(as.numeric(vapour$Dose[vapour$Drug == "oxygen"]), 1.1)
-  expect_equal(sum(as.numeric(vapour$Dose[vapour$Drug %in% c("air", "oxygen")])), 4.5)
+  # (each flow is rounded to 0.1 L/min as a flowmeter is set; with sea level
+  # at 760 Torr, 2026-12-02, the air is 3.2 where it was 3.3)
+  expect_equal(sum(as.numeric(vapour$Dose[vapour$Drug %in% c("air", "oxygen")])), 4.5, tolerance = 0.03)
   thin <- rbind(transform(vent, Drug = "oxygen", Dose = "0.3"), vent)
   expect_false("air" %in% applyGasTableRules(thin, 70, 0)$Drug)
   expect_true("air" %in% applyGasTableRules(thin, 70, 5000)$Drug)
@@ -824,4 +826,33 @@ test_that("the floor goes to the earliest row after incomplete rows are repaired
   # the repaired row is the start; the later, lower setting is the user's
   expect_equal(out$Time, c("0", "10"))
   expect_equal(out$Dose, c(as.character(defaultGasVentilation(70)), "1"))
+})
+
+# Steven L. Shafer, 2026-12-02: the rules order clock times from the Procedure
+# start, as the simulation does, so a gas started before midnight is running
+# when the ventilation starts after it.  Until then they were compared by the
+# time of day, and this table was given air it did not need.
+test_that("the gas rules order clock times from the Procedure start, across midnight", {
+  mk <- function(drug, time, dose, units = "L/min")
+    data.frame(Drug = c(drug, ""), Time = c(time, ""), Dose = c(dose, ""),
+               Units = c(rep(units, length.out = length(drug)), ""))
+  over <- mk(c("oxygen", "ventilation"), c("23:50", "00:10"), c("2", "4.5"))
+  expect_identical(applyGasTableRules(over, 70, 0, reference = "23:00"), over)
+  # without the start, by the time of day, as before
+  expect_true("air" %in% applyGasTableRules(over, 70)$Drug)
+  # oxygen that starts only after the ventilation, across midnight: air at the start
+  late <- applyGasTableRules(mk(c("oxygen", "ventilation"), c("00:10", "23:50"), c("2", "4.5")),
+                             70, 0, reference = "23:00")
+  expect_equal(late$Time[late$Drug == "air"], "23:50")
+  # the earliest ventilation row is the one before midnight, and it is the
+  # one held to the minimum
+  two <- applyGasTableRules(mk(c("oxygen", "ventilation", "ventilation"), c("23:30", "00:10", "23:50"),
+                               c("2", "1", "1")), 70, 0, reference = "23:00")
+  expect_equal(two$Dose[two$Drug == "ventilation"], c("1", as.character(minimumGasVentilation(70))))
+  # a start that cannot be read, or none: the time of day
+  expect_identical(gasTimeValue("00:10", "")$value, 10)
+  expect_identical(gasTimeValue("00:10", NULL)$value, 10)
+  expect_identical(gasTimeValue(c("23:50", "00:10", "5"), "23:00")$value, c(50, 70, 5))
+  expect_identical(applyGasTableRules(over, 70, 0, reference = "23:00"),
+                   applyGasTableRules(applyGasTableRules(over, 70, 0, reference = "23:00"), 70, 0, reference = "23:00"))
 })

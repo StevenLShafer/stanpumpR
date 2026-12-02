@@ -116,8 +116,9 @@ Done, 2026-12-02: the one-field physiology event (it runs), the semi-closed
 circuit's bicarbonate (refused), `simulateGases()`'s haemoglobin
 documentation, and the stale figures (`sevoflurane-washin.md`,
 `mac-and-age.md`, `emergence-desflurane.md`, the physiology review's nitrous
-oxide uptake, with its PDF rebuilt). Left: West's 759.51
-against 760, half a mmHg.
+oxide uptake, with its PDF rebuilt). West's 759.51 against 760: sea level
+is 760 since 2026-12-02 (Shafer: "Use 760 for sea level pressure"),
+`barometricPressure()` keeping West's fall with altitude.
 
 
 - West's 759.51 against 760 (Devin D-03, Gemini A-02; re-run).

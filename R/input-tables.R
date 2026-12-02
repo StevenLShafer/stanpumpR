@@ -61,7 +61,7 @@ tickedRows <- function(x) {
 # row it adds is visible and editable in the table rather than being a hidden
 # engine default.  Returns DT untouched when there is nothing to do, so callers
 # can use identicalTable() to see whether anything changed.
-ensureGasVentilation <- function(DT, weight = 70) {
+ensureGasVentilation <- function(DT, weight = 70, reference = NULL) {
   if (!is.data.frame(DT) || !all(c("Drug", "Time", "Dose", "Units") %in% names(DT))) return(DT)
 
   drug <- as.character(DT$Drug)
@@ -90,7 +90,7 @@ ensureGasVentilation <- function(DT, weight = 70) {
   # time the last, which is the one the engine reads (Devin and CodeRabbit)
   filled <- function(x) !is.na(x) & as.character(x) != ""
   kept <- vent[filled(DT$Time[vent]) & filled(DT$Units[vent])]
-  first <- gasEarliestRow(as.character(DT$Time), if (length(kept) > 0) kept else vent)
+  first <- gasEarliestRow(as.character(DT$Time), if (length(kept) > 0) kept else vent, reference)
   if (length(first) == 1 && fgc(first)) floor <- floorFGC
   # (only once every row is usable: a row repaired below may turn out to be
   # the earliest, and the floor is then that row's; CodeRabbit on PR 1147)
@@ -117,7 +117,7 @@ ensureGasVentilation <- function(DT, weight = 70) {
     DT$Time[bad][is.na(DT$Time[bad]) | DT$Time[bad] == ""]    <- "0"
     DT$Units[bad][is.na(DT$Units[bad]) | DT$Units[bad] == ""] <- "L/min"
     # ... and with the rows repaired, the floor for the earliest of them
-    if (length(bad) > 0) return(ensureGasVentilation(DT, weight))
+    if (length(bad) > 0) return(ensureGasVentilation(DT, weight, reference))
   }
   DT
 }
@@ -125,9 +125,9 @@ ensureGasVentilation <- function(DT, weight = 70) {
 # The earliest of `rows` by its Time, the last entered of a tie (the setting
 # the engine reads); in table order where the times cannot be compared (a
 # clock time beside an offset).
-gasEarliestRow <- function(time, rows) {
+gasEarliestRow <- function(time, rows, reference = NULL) {
   if (length(rows) == 0) return(integer(0))
-  when <- gasTimeValue(time[rows])
+  when <- gasTimeValue(time[rows], reference)
   if (!anyNA(when$value) && length(unique(when$clock)) == 1)
     rows <- rows[order(when$value, -seq_along(rows))]
   rows[1]
@@ -259,7 +259,7 @@ roundGasFlows <- function(DT) {
 # ensureGasVentilation(), whose rate it reads.  Like the other rules it writes
 # a visible, editable row, not a hidden engine default, and returns DT
 # untouched when there is nothing to do.
-ensureGasAir <- function(DT, weight = 70, altitude = 0) {
+ensureGasAir <- function(DT, weight = 70, altitude = 0, reference = NULL) {
   if (!is.data.frame(DT) || !all(c("Drug", "Time", "Dose", "Units") %in% names(DT))) return(DT)
   unchanged <- DT
 
@@ -275,13 +275,13 @@ ensureGasAir <- function(DT, weight = 70, altitude = 0) {
   # The EARLIEST ventilation, whatever the order of the rows (the last of
   # two at one time, which the engine reads); in table order where the times
   # cannot be compared
-  vent <- gasEarliestRow(as.character(DT$Time), vent)
+  vent <- gasEarliestRow(as.character(DT$Time), vent, reference)
   start <- as.character(DT$Time[vent[1]])
   # Each fresh gas's setting in force when the ventilation starts: its last
   # row at or before that time, as the engine reads the table, so oxygen
   # turned off before the ventilation starts is not a flow (Devin on PR 1088)
   inForce <- vapply(GAS_FLOW_GASES, function(g)
-    gasSettingAtStart(as.character(DT$Time), dose, drug == g & complete, start), numeric(1))
+    gasSettingAtStart(as.character(DT$Time), dose, drug == g & complete, start, reference), numeric(1))
   # ... and the oxygen those flows bring, against what the patient consumes
   # (Steven L. Shafer, 2026-12-01: "When oxygen is on, the ventilator is on,
   # and the rules kick in.  stanpumpR does not support oxygen in the absence
@@ -298,7 +298,7 @@ ensureGasAir <- function(DT, weight = 70, altitude = 0) {
   # of oxygen behind 10% desflurane is 0.27)
   percent <- as.character(DT$Units) == "%"
   vapour <- vapply(unique(drug[percent & complete]), function(g)
-    gasSettingAtStart(as.character(DT$Time), dose, drug == g & percent & complete, start), numeric(1))
+    gasSettingAtStart(as.character(DT$Time), dose, drug == g & percent & complete, start, reference), numeric(1))
   # (a variable-bypass vaporizer keeps its partial pressure, so at altitude
   # its vapour is a larger share of the fresh gas; the desflurane vaporizer
   # keeps its volume per cent: gasSettingsAt(); Devin on PR 1147)
@@ -332,11 +332,11 @@ ensureGasAir <- function(DT, weight = 70, altitude = 0) {
     dose <- suppressWarnings(as.numeric(DT$Dose))
     filled <- function(x) !is.na(x) & x != ""
     complete <- !is.na(dose) & filled(drug) & filled(DT$Time) & filled(DT$Units)
-    at <- gasRowAtStart(DT$Time, dose, drug == gas & complete, start)
+    at <- gasRowAtStart(DT$Time, dose, drug == gas & complete, start, reference)
     if (is.na(at)) {
       rows <- which(drug == gas)
       blank <- rows[(is.na(DT$Dose[rows]) | DT$Dose[rows] == "") &
-                      gasFlowsAtStart(DT$Time, start)[rows]]
+                      gasFlowsAtStart(DT$Time, start, reference)[rows]]
       if (length(blank) > 0) at <- blank[1]
     }
     if (!is.na(at)) {
@@ -413,40 +413,49 @@ gasOxygenAtFlowmeter <- function(weight = 70) {
 # The setting of one gas in force at `start`: the dose of its last row at or
 # before that time (of rows at one time, the last entered), NA when it has no
 # such row with a dose.  `rows` marks the gas's rows.
-gasSettingAtStart <- function(time, dose, rows, start) {
-  at <- gasRowAtStart(time, dose, rows, start)
+gasSettingAtStart <- function(time, dose, rows, start, reference = NULL) {
+  at <- gasRowAtStart(time, dose, rows, start, reference)
   if (is.na(at)) NA_real_ else dose[at]
 }
 
 # ... and the row that gives it, NA for none
-gasRowAtStart <- function(time, dose, rows, start) {
-  at <- which(rows & !is.na(dose) & gasFlowsAtStart(time, start))
+gasRowAtStart <- function(time, dose, rows, start, reference = NULL) {
+  at <- which(rows & !is.na(dose) & gasFlowsAtStart(time, start, reference))
   if (length(at) == 0) return(NA_integer_)
-  t <- gasTimeValue(time[at])$value
+  t <- gasTimeValue(time[at], reference)$value
   t[is.na(t)] <- Inf   # a time read only as the ventilation's own: at the start
   at[max(which(t == max(t)))]
 }
 
 # A dose table time as a number for ordering: a number as it is, a clock time
 # (HH:MM) as its minutes of the day, NA for anything else.  `clock` says which.
-gasTimeValue <- function(time) {
+# With `reference`, the Procedure start of a table in clock time, a clock time
+# is its minutes since that start, as the simulation reads it
+# (clockTimeToDelta()), so 00:10 after a start of 23:00 is later than 23:50
+# (Steven L. Shafer, 2026-12-02: "Do both ... the midnight fix").
+gasTimeValue <- function(time, reference = NULL) {
   value <- suppressWarnings(as.numeric(time))
   clock <- is.na(value) & grepl("^\\s*\\d{1,2}:\\d{2}\\s*$", time)
   value[clock] <- vapply(strsplit(trimws(time[clock]), ":"),
                          function(p) as.numeric(p[1]) * 60 + as.numeric(p[2]), numeric(1))
+  from <- if (is.null(reference)) NA_real_ else suppressWarnings(referenceMinutes(reference))
+  if (length(from) == 1 && is.finite(from))
+    value[clock] <- (value[clock] - from) %% MINS_PER_DAY
   list(value = value, clock = clock)
 }
 
 # Which rows' times are at or before the time the ventilation starts.  The
-# dose table holds its times as typed, in a format this rule is not told:
-# numbers (minutes, hours, days) are compared as numbers and clock times
-# (HH:MM) by the time of day, which is right except across midnight, where a
-# gas started before midnight reads as later and air is added that the user
-# can remove.  Anything else counts only when it is the ventilation's own text.
-gasFlowsAtStart <- function(time, start) {
+# dose table holds its times as typed: numbers (minutes, hours, days) are
+# compared as numbers and clock times (HH:MM) by their minutes since the
+# Procedure start, `reference`, so a gas started before midnight is running
+# when the ventilation starts after it.  Without a readable start (a caller
+# that gives none) clock times are compared by the time of day, which is
+# right except across midnight.  Anything else counts only when it is the
+# ventilation's own text.
+gasFlowsAtStart <- function(time, start, reference = NULL) {
   time[is.na(time) | time == ""] <- "0"
   same <- trimws(time) == trimws(start)
-  t <- gasTimeValue(time); s <- gasTimeValue(start)
+  t <- gasTimeValue(time, reference); s <- gasTimeValue(start, reference)
   if (is.na(s$value)) return(same)
   same | (!is.na(t$value) & t$clock == s$clock & t$value <= s$value)
 }
@@ -457,11 +466,11 @@ gasFlowsAtStart <- function(time, start) {
 # then ventilation (which replaces a 0), then air (at the ventilation's rate).
 # Returns DT untouched when no rule applies, so callers can detect a change
 # with identicalTable().
-applyGasTableRules <- function(DT, weight = 70, altitude = 0) {
+applyGasTableRules <- function(DT, weight = 70, altitude = 0, reference = NULL) {
   DT <- ensureGasOxygen(DT, altitude)
   DT <- roundGasFlows(DT)
-  DT <- ensureGasVentilation(DT, weight)
-  ensureGasAir(DT, weight, altitude)
+  DT <- ensureGasVentilation(DT, weight, reference)
+  ensureGasAir(DT, weight, altitude, reference)
 }
 
 # The dose table held to its row limit: at most MAX_DOSE_ROWS - 1 rows, blank

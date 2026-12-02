@@ -7,10 +7,13 @@ lastState <- function(sim, gas, state = 2)
   sim$state[[gas]][length(sim$timeLine), state]
 
 test_that("West 1996's model atmosphere sets the barometric pressure", {
-  expect_equal(barometricPressure(0), exp(6.63268))
+  # Sea level is exactly 760 Torr (Shafer, 2026-12-02); West's own equation
+  # reads 759.5 there, and its fall with altitude is kept
+  expect_identical(barometricPressure(0), 760)
   # 7000 m: 324 Torr (the ICAO standard atmosphere's 308 reads too low)
-  expect_equal(round(barometricPressure(7000), 1), 324.2)
-  expect_equal(round(barometricPressure(3000), 1), exp(6.63268 - 0.3336 - 0.01341) |> round(1))
+  expect_equal(round(barometricPressure(7000), 1), 324.4)
+  expect_equal(barometricPressure(3000), 760 * exp(-0.3336 - 0.01341))
+  expect_equal(barometricPressure(3000) / 760, exp(6.63268 - 0.3336 - 0.01341) / exp(6.63268))
   expect_identical(pressureRatio(0), 1)
   expect_equal(pressureRatio(7000), barometricPressure(7000) / barometricPressure(0))
   expect_identical(gasPressureRatio(getGasBody(70)), 1)

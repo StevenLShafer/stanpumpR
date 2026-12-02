@@ -235,8 +235,6 @@ test_that("C-06: the alveolar oxygen never exceeds the dry share of the pressure
   # Dalton's law says (at 760 Torr per 100% it read 6.6% high)
   air <- simulateGases(data.frame(Drug = c("air", "ventilation"), Time = 0, Dose = c(6, 6)),
                        70, 40, maximum = 10, altitude = 7000)
-  # (to West's model atmosphere, whose sea level is 759.5 Torr, not 760:
-  # 0.07%)
   # (less, since 2026-11-29, the carbon dioxide the lungs start with, in
   # whose place that much oxygen is not: R/gasCarbonDioxide.R, THE START)
   expect_equal(gasArterialOxygen(air)$PAO2[1] + air$carbonDioxide[[1, 1]],

@@ -2,11 +2,15 @@
 % Please edit documentation in R/altitude.R
 \name{ALTITUDE_WEST_COEFFICIENTS}
 \alias{ALTITUDE_WEST_COEFFICIENTS}
-\title{West 1996's model atmosphere: ln P_B (Torr) = a + b h + c h^2, h in km}
+\title{West 1996's model atmosphere: ln P_B (Torr) = a + b h + c h^2, h in km
+(\code{a} is West's own sea level, 759.5 Torr, kept as printed and not
+used: \code{barometricPressure()} is anchored at \code{SEA_LEVEL_PRESSURE})}
 \usage{
 ALTITUDE_WEST_COEFFICIENTS
 }
 \description{
 West 1996's model atmosphere: ln P_B (Torr) = a + b h + c h^2, h in km
+(\code{a} is West's own sea level, 759.5 Torr, kept as printed and not
+used: \code{barometricPressure()} is anchored at \code{SEA_LEVEL_PRESSURE})
 }
 \keyword{internal}

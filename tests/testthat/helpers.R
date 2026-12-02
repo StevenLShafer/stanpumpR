@@ -219,3 +219,50 @@ gasAtSetVentilation <- function(code)
 {
   testthat::with_mocked_bindings(code, gasInspiratoryFraction = function(body) 0)
 }
+
+# The circle's reservoir as n well-mixed volumes in series, for the measure of
+# what one well-mixed box loses (Steven L. Shafer, 2026-12-01: "can we document
+# how much accuracy we lose? I think it is trivial, but it would be worth
+# saying that in the documentation").  One agent turned on at time 0 at
+# constant settings, the engine's own system (gasSystemSoluble(), with the
+# oxygen consumed and the carbon dioxide absorbed as gasWashout() takes them)
+# with its single reservoir state replaced by n of Vr/n: the exhaled gas
+# enters the first, the flow W passes from each to the next, and the
+# rebreathed share and the vent draw from the last.  n = 1 is the engine's
+# reservoir.  Exact, by matrix exponential.
+gasCircleSeries <- function(n, flow, setting = 2, gas = "sevoflurane", ventilation = 6,
+                            weight = 70, age = 40, times = seq(0, 60, by = 0.05)) {
+  d <- data.frame(Drug = c("oxygen", gas, "ventilation"), Time = 0, Dose = c(flow, setting, ventilation))
+  sim <- simulateGases(d, weight = weight, age = age, maximum = 1)
+  body <- sim$body
+  s <- gasSettingsAt(gasSplitSettings(d), 0, sim$deadSpace, gasPressureRatio(body),
+                     gasFreshGasExpansion(body), gasInspiratoryFraction(body))
+  VO2 <- gasOxygenUptake(body) / gasLungPressureRatio(body)
+  rq <- gasRespiratoryQuotient(body)
+  u <- VO2 * (1 - rq); cE <- min(rq * VO2 / s$MV, GAS_MAX_EXHALED_CO2)
+  props <- gasPropertiesOf(body); props <- props[props$gas == gas, ]
+  sys <- gasSystemSoluble(props, body, s$Q, s$VA, sim$Qco, Ffgf = setting, totUptake = u,
+                          circuit = "ideal", MV = s$MV, cE = cE)
+  bl <- gasCircuitBlend(s$Q, s$VA, s$MV, "ideal", u, cE, parts = TRUE)
+  Vr <- gasCircleVolume(body)
+  A1 <- sys$A; b1 <- sys$b; m <- nrow(A1); r <- m
+  through <- A1[r, r] * Vr + bl$W          # VD x the reservoir's share of the inspired gas
+  N <- m - 1 + n
+  A <- matrix(0, N, N); b <- numeric(N)
+  A[1:(m-1), 1:(m-1)] <- A1[1:(m-1), 1:(m-1)]; b[1:(m-1)] <- b1[1:(m-1)]
+  box <- (m - 1) + seq_len(n); last <- box[n]; v <- Vr / n
+  A[2, last] <- A1[2, r]
+  A[box[1], 2] <- A1[r, 2] * Vr / v
+  b[box[1]] <- b1[r] * Vr / v
+  A[box[1], last] <- A[box[1], last] + through / v
+  A[box[1], box[1]] <- A[box[1], box[1]] - bl$W / v
+  for (j in seq_len(n)[-1]) { A[box[j], box[j-1]] <- bl$W / v; A[box[j], box[j]] <- -bl$W / v }
+  M <- rbind(cbind(A, b), 0)
+  dt <- diff(times)[1]; P <- expmPade(M * dt)
+  x <- c(numeric(N), 1); out <- matrix(0, length(times), N)
+  for (i in seq_along(times)[-1]) { x <- as.vector(P %*% x); out[i, ] <- x[1:N] }
+  h <- gasHumidityRatio(body)
+  list(time = times, endTidal = out[, 2], brain = out[, 3],
+       inspired = sys$fresh * setting * h + sys$reservoir * out[, last] + sys$alveolar * out[, 2],
+       rebreathed = sys$reservoir, tau = Vr / bl$W)
+}

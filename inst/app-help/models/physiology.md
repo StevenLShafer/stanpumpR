@@ -402,8 +402,9 @@ its source code mentions temperature only in the vaporiser's vapour pressure.
 ## Altitude and the inhaled anesthetics
 
 **Altitude** (0 to 7,000 m) sets the barometric pressure from West's model
-atmosphere, P = exp(6.63268 − 0.1112 h − 0.00149 h²) Torr with h in km:
-760 Torr at sea level, 604 at 2,000 m, 475 at 4,000 m and 324 at 7,000 m.
+atmosphere, anchored at a sea level of exactly 760 Torr,
+P = 760 exp(−0.1112 h − 0.00149 h²) Torr with h in km (West's own equation
+reads 759.5 at sea level): 760 Torr at sea level, 605 at 2,000 m, 476 at 4,000 m and 324 at 7,000 m.
 West built it for high mountain sites: it predicted the measured pressure at
 14 of them, from 3,094 m to the summit of Everest, to within 1%, where the
 aviation standard atmosphere (308 Torr at 7,000 m) reads too low. West warns
