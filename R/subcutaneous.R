@@ -296,7 +296,12 @@ expandZeroOrderSC <- function(dose, block, maximum)
     # The whole dose is released into the depot: the SC rows are replaced.
     dose <- dose[!dose$RA, , drop = FALSE]
   }
-  if (length(start) == 0) return(dose)
+  # A release that starts after the end of the run still blanks the time
+  # until threshold from its dose on (CodeRabbit on #1158)
+  if (length(start) == 0) {
+    attr(dose, "releaseWindows") <- windows
+    return(dose)
+  }
 
   # The boxes add to one piecewise-constant rate
   stop_ <- start + duration

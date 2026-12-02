@@ -37,8 +37,14 @@ test_that("covariates: creatinine clearance on the renal part, sex, weight", {
   expect_equal(h$v1 / a$v1, 2^0.872, tolerance = 1e-12)
   # with the switch on, the weight terms read the pharmacokinetic weight
   s <- pkSizeFactors(95, 160, 60, "female", TRUE)
-  on <- getDrugPK("desvenlafaxineER", 95, 160, 60, "female")$PK$default
+  on <- getDrugPK("desvenlafaxineER", 95, 160, 60, "female", creatinine = 1)$PK$default
   expect_equal(on$v1, 282 * (s$pkWeight / 70)^0.872, tolerance = 1e-12)
+  # and so does Cockcroft-Gault, as in the library's other CG models
+  # (CodeRabbit on #1158: total weight gave a 120 kg man 12% more clearance)
+  scr <- adultEquivalentCreatinine(1, 60, "female")
+  cg <- creatinineClearanceCG(s$pkWeight, 60, "female", scr)
+  expect_equal(on$cl1, ((7.23 * cg / 110 + 12.3) * (s$pkWeight / 70)^0.219 *
+                          0.5^0.063 * (1 - 0.169)) / 60, tolerance = 1e-9)
 })
 
 test_that("pregnancy: CrCl x 1.5 with a blank creatinine only", {

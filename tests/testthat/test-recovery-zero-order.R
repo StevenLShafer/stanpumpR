@@ -86,3 +86,14 @@ test_that("releaseWindowsUnreported() is half open and leaves other times alone"
   expect_equal(out, c(1, NA, NA, 4, 5, 6))
   expect_identical(releaseWindowsUnreported(rec, 0:5, NULL), rec)
 })
+
+test_that("a release that starts after the end of the run still blanks from its dose", {
+  # CodeRabbit on #1158: with every box past the end, the windows were lost
+  dose <- data.frame(Time = 0, Dose = 1, Units = "U SC", Bolus = FALSE, PO = FALSE,
+                     IM = FALSE, IN = FALSE, SL = FALSE, RA = TRUE, RAslow = FALSE,
+                     RArate = FALSE, PO2 = FALSE)
+  block <- list(fraction = 0.3, duration = 60, into = "central", share = 0.3, lag = 900)
+  out <- expandZeroOrderSC(dose, block, 600)
+  expect_equal(nrow(out), 1)
+  expect_equal(attr(out, "releaseWindows"), data.frame(from = 0, to = 960))
+})

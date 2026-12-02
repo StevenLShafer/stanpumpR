@@ -28,7 +28,8 @@
 #   ka 0.486 /h, F1 0.727 (first-order share), D2 25.6 h (the zero-order
 #   share, 27.3%, at a constant rate), Tlag 0.177 h; ka, F1 and D2 fixed.
 #
-# CrCl is Cockcroft-Gault on total weight, x 0.85 for a woman (Methods), from
+# CrCl is Cockcroft-Gault (the source's on total weight, here at the
+# pharmacokinetic weight; see BODY SIZE), x 0.85 for a woman (Methods), from
 # the entered serum creatinine on the adult scale (adultEquivalentCreatinine())
 # or an assumed normal one for age and sex.
 #
@@ -52,8 +53,9 @@
 #
 # BODY SIZE: the source's own weight terms, kept as fitted, evaluated at the
 # pharmacokinetic weight with the switch on and at total weight with it off.
-# The Cockcroft-Gault term keeps total weight (a renal term with weight inside
-# takes no size factor).
+# The Cockcroft-Gault term takes the same weight, as the library's other
+# Cockcroft-Gault models do (docs/adding-a-drug.md; CodeRabbit on #1158), and
+# no size factor beside it.
 #
 # CHECKS (test-drugs-desvenlafaxineER.R).  At 70 kg, CrCl 110, a man, 100 mg:
 # CL/F 19.53 L/h and V/F 282 L, the paper's reference; the half-life 10.0 h.
@@ -108,7 +110,7 @@ desvenlafaxineER <- function(weight, height, age, sex, adjustToFFM = TRUE,
 
   gfrPregnancy <- pregnancyGfrFactor(pregnant, creatinine)
   scr  <- adultEquivalentCreatinine(creatinine, age, sex)
-  crcl <- creatinineClearanceCG(weight, age, sex, scr) * gfrPregnancy
+  crcl <- creatinineClearanceCG(pkW, age, sex, scr) * gfrPregnancy
 
   cl <- (DESVENLAFAXINE_ER_CLR * crcl / DESVENLAFAXINE_ER_CRCL_REF + DESVENLAFAXINE_ER_CLM) *
     w^DESVENLAFAXINE_ER_CL_WT *

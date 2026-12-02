@@ -77,6 +77,19 @@ scheduleInterval <- function(units) {
 # "mg PO qam" -> "qam"
 scheduleFrequency <- function(units) sub("^.* ", "", as.character(units))
 
+# The "lane" a scheduled unit occupies, for same-time replacement.  On the
+# oral and sublingual routes (counted as one) each slot (qam, qpm) is its own
+# lane and every whole-day frequency shares the lane "PO:regimen"; the other
+# routes keep the route as the lane.
+scheduleLane <- function(units) {
+  route <- doseRoute(units)
+  freq <- scheduleFrequency(units)
+  oral <- route %in% c(ROUTE_PO, ROUTE_SL)
+  ifelse(oral,
+         ifelse(freq %in% names(SLOT_SCHEDULE_INTERVALS), paste0("PO:", freq), "PO:regimen"),
+         route)
+}
+
 # The running schedules in one drug's rows: one row per non-zero scheduled
 # row not overridden at its own time, with the time its schedule ends.
 #
@@ -98,15 +111,10 @@ scheduledSequences <- function(dose) {
   slots <- names(SLOT_SCHEDULE_INTERVALS)             # c("qam", "qpm")
   oral <- route %in% c(ROUTE_PO, ROUTE_SL)
 
-  # The "lane" a scheduled row occupies, for same-time replacement.  On the
-  # oral and sublingual routes (counted as one) each slot (qam, qpm) is its
-  # own lane and every whole-day frequency shares the lane "PO:regimen"; the
-  # other routes keep the route as the lane.  Same lane, same time: the last
-  # entered wins; the losers are dropped entirely, first dose included -- so a
-  # qam and a qpm at the same time both stand.
-  lane <- ifelse(oral,
-                 ifelse(freq %in% slots, paste0("PO:", freq), "PO:regimen"),
-                 route)
+  # Same lane (scheduleLane()), same time: the last entered wins; the losers
+  # are dropped entirely, first dose included -- so a qam and a qpm at the
+  # same time both stand.
+  lane <- scheduleLane(dose$Units[rows])
   loser <- duplicated(data.frame(lane, time), fromLast = TRUE)
   dropped <- rows[loser]
   rows <- rows[!loser]; route <- route[!loser]; time <- time[!loser]
