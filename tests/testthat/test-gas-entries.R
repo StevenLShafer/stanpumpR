@@ -52,7 +52,7 @@ test_that("gas entries carry every field simulationPlot's Step D1 reads", {
   sim <- simulateGases(DT, weight = 70, age = 40, maximum = 60)
   ent <- gasDrugEntries(sim, DT, getDrugDefaultsGlobal(FALSE), 60)
 
-  expect_setequal(names(ent), c("oxygen", "sevoflurane", "MAC"))
+  expect_setequal(names(ent), c("oxygen", "PaO2", "sevoflurane", "MAC"))
 
   needed <- c("drug", "Color", "Concentration.Units", "typical",
               "lowerTypical", "upperTypical", "MEAC", "endCe",
@@ -165,7 +165,7 @@ test_that("gases and IV drugs plot together", {
   sim   <- simulateGases(DT, weight = 70, age = 50, maximum = 60)
   drugs <- c(ivDrugs, gasDrugEntries(sim, gasDT, getDrugDefaultsGlobal(FALSE), 60))
 
-  expect_setequal(names(drugs), c("propofol", "oxygen", "sevoflurane", "MAC"))
+  expect_setequal(names(drugs), c("propofol", "oxygen", "PaO2", "sevoflurane", "MAC"))
 
   p <- simulationPlot(
     drugs         = drugs,
@@ -220,5 +220,5 @@ test_that("a ventilation row alone is drawn: the ventilation and carbon dioxide 
     data.frame(Drug = c("ventilation", ""), Time = "", Dose = "", Units = ""), 70))
   sim <- simulateGases(ruled, weight = 70, age = 40, maximum = 10, height = 170, sex = "male")
   e <- gasDrugEntries(sim, ruled, maximum = 10, age = 40, bloodGases = "carbonDioxide")
-  expect_setequal(names(e), c("oxygen", "minuteVentilation", "carbonDioxide"))
+  expect_setequal(names(e), c("oxygen", "PaO2", "minuteVentilation", "carbonDioxide"))
 })

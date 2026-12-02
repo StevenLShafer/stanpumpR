@@ -204,11 +204,12 @@ test_that("the ribbon is named in the plot's legend, and only while it is drawn"
 
 test_that("oxygen keeps its ribbon under its own line names", {
   d <- data.frame(Drug = "oxygen", Wrap = "oxygen\n(%)",
-                  Site = rep(unname(OXYGEN_SITES[c("endTidal", "arterial")]), each = 3), Time = rep(0:2, 2),
-                  Y = c(90, 91, 92, 60, 61, 62))
+                  Site = rep(unname(OXYGEN_SITES[c("endTidal", "inspired")]), each = 3), Time = rep(0:2, 2),
+                  Y = c(60, 61, 62, 96, 97, 98))
   nom <- list(oxygen = list(results = data.frame(
     Time = rep(0:2, 2), Site = rep(c("Plasma", "Effect Site"), each = 3),
-    Y = c(90, 91, 92, 65, 66, 67))))
+    Y = c(65, 66, 67, 65, 66, 67))))
+  # on the end-tidal line, the nominal run's plasma series
   r <- physiologyRibbons(d, nom, "oxygen", "oxygen\n(%)")
   expect_equal(r$ymin, c(60, 61, 62))
   expect_equal(r$ymax, c(65, 66, 67))

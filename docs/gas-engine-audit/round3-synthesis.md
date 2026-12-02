@@ -52,13 +52,27 @@ decide: what the engine shows once the alveolar oxygen has reached zero.
 | ChatGPT A-02 | cooling a closed circle keeps the nitrogen tension, so its molecules rise 1.64% | nitrogen 78.07 on both rows of the step |
 | ChatGPT D-01, Gemini E-01 | at a cooling step the alveolar gas's share of the carbon dioxide store is not conserved (about 17 mL); in long apnoea at 7000 m the alveolar carbon dioxide alone passes the pressure available | not re-run |
 
+Declined, with the reason recorded (Steven L. Shafer, 2026-12-01: "the
+anesthesia machine is not on an airplane. One can change the altitude for
+teaching purposes, but it doesn't change in real life"). A change of altitude
+within a run exists only because a physiology event records the altitude; the
+shortfall after a descent lasts about five minutes and corrects itself, and
+the engine keeps its rule that gas the fresh gas flow cannot supply does not
+exist. The step in temperature is left the same way and is not to be fixed:
+it is about 1.6% of the lungs' nitrogen at a step from 37 to 32 °C, an
+instantaneous step standing in for a cooling that takes many minutes. (The
+body temperature control is among those the Physiology panel shows after its
+statement's button, and a physiology event records it, so the step can be
+made from the app.) `inst/app-help/models/physiology.md` (*Physiology events*) says so. A
+later audit should not raise either again.
+
 ## 4. What the oxygen panel and the Visualizer show
 
 | Auditor | Finding | Status |
 |---|---|---|
 | Devin D-02, ChatGPT G-01, Gemini A-01 | FiO2 is a partial pressure on mixed references | Re-run: 14.8 at 3000 m, 42.68 at 7000 m; decided 2026-12-01, FiO2 and EtO2 as fractions, PaO2 on its own axis in mmHg |
 | ChatGPT G-01 | the first plotted FiO2 is the air the run starts from, not the setting | Re-run: 8.14 then 42.68 at 7000 m |
-| Gemini F-01 | the altitude table in the help multiplies the inspired value by the humidity ratio again | not re-run |
+| Gemini F-01 | the altitude table in the help multiplies the inspired value by the humidity ratio again | refuted 2026-12-01: the circuit's entry is counted dry (air there over the pressure ratio is 20.93% at every altitude), so the table's one multiplication is the humidification |
 | Devin D-10, ChatGPT G-02 | the Visualizer's delivered desflurane at altitude is a sea-level equivalent (848 mL for 1200 mL at the machine, 3000 m) | Re-run (4.24 for a dial of 6); his decision: local litres or a labelled equivalent |
 | ChatGPT F-03 | the help says the in-vivo PaO2 is plotted; the default is the value at 37 °C | by reading |
 | Devin D-13, ChatGPT G-03, Gemini G-02 | the blood-gas hover: steps where the plot draws lines; "end-tidal 0 mmHg" during apnoea; "oxygen Ce" with PaO2 twice | D-13 refuted (the hover interpolates; recorded as confirmed until CodeRabbit's review of the pull request, 2026-12-01); the others not re-run |
