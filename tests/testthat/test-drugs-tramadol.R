@@ -449,6 +449,8 @@ test_that("exactly the drugs meant to be plasma-only lack an effect site", {
     # lamivudine (Bouazza 2011, 2026-11-30): plasma only
     "lamivudine",
     "efavirenz",
+    # zanamivir (Zuo 2020, 2026-12-01): serum only
+    "zanamivir",
     # rilpivirine (Aouri 2017, 2026-11-30): plasma only
     "rilpivirine",
     # tecovirimat (Leeds 2013), maraviroc (Chan 2008), quinine and its
