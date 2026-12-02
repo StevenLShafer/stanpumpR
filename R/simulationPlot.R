@@ -280,8 +280,11 @@ simulationPlot <- function(
   # shunt reads about 62% and looked like the lungs' gas.
   oxygenRow <- allResults$Drug == "oxygen"
   if (any(oxygenRow) && normalization == NORMALIZE_NONE) {
+    # (its "effect site" rows repeat the end-tidal line: the arterial tension
+    # has a panel of its own, in mmHg)
+    allResults <- allResults[!(oxygenRow & allResults$Site == "Effect Site"), ]
+    oxygenRow <- allResults$Drug == "oxygen"
     allResults$Site[oxygenRow & allResults$Site == "Plasma"] <- OXYGEN_SITES[["endTidal"]]
-    allResults$Site[oxygenRow & allResults$Site == "Effect Site"] <- OXYGEN_SITES[["arterial"]]
   }
 
   if (plasmaLinetype == "blank")
@@ -925,6 +928,11 @@ simulationPlot <- function(
                    "total opioid", PLOT_NAME_INTERACTION, "Recovery", PLOT_NAME_EVENTS)
   # (pdEffectPanelNames() pads with NA for a drug with fewer endpoints)
   drugFactors <- drugFactors[!is.na(drugFactors)]
+  # The arterial oxygen tension directly under the oxygen panel (Steven L.
+  # Shafer, 2026-12-01: "Put the PaO2 panel directly under oxygen")
+  if ("oxygen" %in% drugFactors)
+    drugFactors <- append(drugFactors, GAS_BLOOD_GAS_SERIES[["arterialOxygen"]],
+                          after = match("oxygen", drugFactors))
   plotTable$Factor <- factor(plotTable$Drug, levels = drugFactors, ordered = TRUE)
   plotTable <- plotTable[order(plotTable$Factor),]
 
@@ -959,7 +967,7 @@ simulationPlot <- function(
   )
   # The blood gases' own lines (gasBloodGasEntries())
   linetypes <- c(linetypes, stats::setNames(c("solid", "dashed", "solid"), BLOOD_GAS_SITES))
-  linetypes <- c(linetypes, stats::setNames(c("dotted", "solid", "dashed", "dotdash"), OXYGEN_SITES))
+  linetypes <- c(linetypes, stats::setNames(c("dotted", "solid", "dotdash"), OXYGEN_SITES))
   linetypes <- c(linetypes, stats::setNames(c("dashed", "solid"), VENTILATION_SITES))
 
   # Step A1: create plotObject with lines from `plotResults`

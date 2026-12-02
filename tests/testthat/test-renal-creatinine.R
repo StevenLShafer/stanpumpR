@@ -185,7 +185,9 @@ renalDrugs <- c("mycophenolate",  # Cockcroft-Gault on CL and V1 (van Hest 2005)
                 "nirmatrelvir",
                 # Cockcroft-Gault on ideal weight per 1.73 m2, bedside Schwartz
                 # under 18, on the carboxylate's clearance (Kamal 2013)
-                "oseltamivirCarboxylate")
+                "oseltamivirCarboxylate",
+                # CKD-EPI 2021 eGFR on GS-441524's clearance (Roberts 2024)
+                "remdesivirGS441524")
 
 # The elimination clearance of each of a drug's systems: its own and those of
 # its parallel systems (meloxicam's renal term is on its intravenous system),
