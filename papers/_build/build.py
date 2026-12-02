@@ -1,5 +1,6 @@
 """Build the stanpumpR reference archive: workbook, download queue CSV, and PDF copies."""
 import csv, glob, html, json, os, re, shutil, urllib.parse
+import cards                                 # the one place that says where the digest cards live
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
@@ -81,6 +82,42 @@ def _pmc_log():
 
 
 PMC_LOG = _pmc_log()
+# WHICH MODEL WROTE EACH CARD (Shafer, 2026-12-02): the workbook's "Digest LLM" column, so that the less
+# capable models' cards can be found and handed to outside auditors first.  digest_run.py walks a paper down
+# MODEL_CHAIN when the safeguards refuse it, and the card it writes names the model in `digest_by:`; this
+# reads that one field out of the card.  Two traps.  The order of the names matters: "Claude Opus 5.5" must be
+# tested before "Claude Opus 5", of which it is an extension.  And only the LEADING name counts, up to the
+# first "(" or ",": a fallback card's digest_by also names the model that refused it ("retried on
+# claude-sonnet-5 after Claude Opus 5's safeguards refused it"), so reading the whole line reported every
+# Sonnet 5 card as an Opus 5 one.  Robust by construction otherwise -- a card that names no model (every
+# unattended card written before 2026-12-02 says only "Claude") is "NA", an unreadable one is "NA" too, and
+# no paper's row can stop the rebuild over a card.
+DIGEST_CARDS = cards.CARDS
+DIGEST_LLMS = ["Claude Opus 5.5", "Claude Opus 5", "Claude Sonnet 5", "ChatGPT", "Gemini"]
+
+
+def digest_llm_label(text):
+    """The model a card's own `digest_by:` names FIRST; "NA" when it names none we know."""
+    head = text.partition("\n---")[0]        # the frontmatter, as cards.card_author() reads it
+    by = next((l.split(":", 1)[1] for l in head.splitlines() if l.startswith("digest_by:")), "")
+    lead = by.split("(")[0].split(",")[0].lower()    # the author, before the run's note and the date
+    return next((name for name in DIGEST_LLMS if name.lower() in lead), "NA")
+
+
+def digest_llm(stem):
+    """The Digest LLM cell for an archived file: "" when it has no card at all."""
+    try:
+        if not stem:
+            return ""
+        path = os.path.join(DIGEST_CARDS, stem + ".md")
+        if not os.path.exists(path):
+            return ""
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return digest_llm_label(f.read())
+    except OSError:
+        return "NA"
+
+
 FILED = {e["to"]: e["from"] for e in json.load(open(os.path.join(SP, "filing_log.json"), encoding="utf-8"))} if os.path.exists(os.path.join(SP, "filing_log.json")) else {}
 NJ_MAN = json.load(open(os.path.join(SP, "nonjournal_manifest.json"), encoding="utf-8")) if os.path.exists(os.path.join(SP, "nonjournal_manifest.json")) else {}
 DOI_FILL = json.load(open(os.path.join(SP, "doi_fill.json"), encoding="utf-8"))
@@ -181,6 +218,8 @@ for w in W:
         "First author": fa, "Year": str(yr or ""), "Title": ti, "Journal / source": jo, "Volume": vo, "Issue": iss, "Pages": pg,
         "PMID": pmid, "DOI": doi, "PMCID": pm.get("pmcid", ""),
         "Archive status": status, "Local copy found": local, "Archive file": archive_name if in_archive or pmid or doi else "",
+        # the stem of the archived file is the card's name; a row with several (an NJ group) is read by its first
+        "Digest LLM": digest_llm(os.path.splitext(archive_name.split("; ")[0])[0] if in_archive else ""),
         "Confidence": conf, "How identified": "; ".join(w["methods"]), "Kind": kind,
         "Drugs / topics": ", ".join(w["drugs"]), "Used for": " | ".join(w["used_for"]),
         "Cited at (file:line)": "\n".join(w["locations"]), "Citation as written in repo": w["citation_text"],
@@ -238,6 +277,7 @@ summary.title = "Summary"
 # References sheet
 ref_hdr = ["Ref", "Archive status", "Confidence", "First author", "Year", "Title", "Journal / source", "Volume", "Issue", "Pages",
            "PMID", "DOI", "PMCID", "PubMed", "DOI link", "Lane proxy", "Free full text / source URL", "Local copy found", "Archive file",
+           "Digest LLM",
            "Drugs / topics", "Used for", "Cited at (file:line)", "Citation as written in repo", "How identified", "Kind", "Authors", "Notes"]
 for r in rows:
     r["PubMed"] = "https://pubmed.ncbi.nlm.nih.gov/%s/" % r["PMID"] if r["PMID"] else ""
@@ -246,7 +286,7 @@ for r in rows:
     r["Free full text / source URL"] = ("https://pmc.ncbi.nlm.nih.gov/articles/%s/" % r["PMCID"]) if r["PMCID"] else r["_url"]
 ws = wb.create_sheet("References")
 sheet(ws, ref_hdr, rows,
-      [6, 16, 18, 16, 6, 50, 22, 7, 6, 10, 10, 26, 11, 14, 14, 14, 18, 26, 18, 18, 40, 28, 45, 26, 16, 30, 45],
+      [6, 16, 18, 16, 6, 50, 22, 7, 6, 10, 10, 26, 11, 14, 14, 14, 18, 26, 18, 15, 18, 40, 28, 45, 26, 16, 30, 45],
       wrap_cols={"Title", "Used for", "Cited at (file:line)", "Citation as written in repo", "Notes", "How identified", "Authors", "Journal / source", "Drugs / topics"},
       link_cols={"PubMed", "DOI link", "Lane proxy", "Free full text / source URL"}, table_name="References")
 for ri in range(2, ws.max_row + 1):

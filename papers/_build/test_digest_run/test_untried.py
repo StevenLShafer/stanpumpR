@@ -1,22 +1,22 @@
-r"""Which no-card batches are NOT a try on the fallback model (CodeRabbit, PR #1141).
+r"""Which no-card calls are NOT a try on the model they were made on (CodeRabbit, PR #1141).
 
 Only a CLI that failed at startup -- the model unavailable, or logged out -- is "untried": it exits on its own,
 non-zero, within seconds.  A timeout, a clean exit, or a long run whose output merely contains one of the
-phrases is a try, so it counts against FALLBACK_TRIES.  The expression is taken by TEXT from the shipped
-digest_run.py (STARTUP_FAILURE, and the lines from "untried = (" to its close), so this tests the file as it
-stands.
+phrases is a try, so it counts against MODEL_TRIES.  The expression is taken by TEXT from the shipped
+digest_run.py (STARTUP_FAILURE, and the lines from "untried = (" to its close) and dedented, so this tests the
+file as it stands wherever in the chain loop the expression sits.
 
     C:\Python314\python.exe -E test_untried.py
 """
-import io, os, re, sys
+import io, os, re, sys, textwrap
 
 SRC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "digest_run.py")
 text = io.open(SRC, encoding="utf-8").read()
 pat_start = text.index("STARTUP_FAILURE = re.compile(")
 pat_end = text.index("re.I)\n", pat_start) + len("re.I)\n")
-start = text.index("        untried = (")
+start = text.rindex("\n", 0, text.index("untried = (")) + 1   # the start of the line, whatever its indent
 end = text.index("[:2]))\n", start) + len("[:2]))\n")
-expr = text[pat_start:pat_end] + "if True:\n" + text[start:end]
+expr = text[pat_start:pat_end] + "if True:\n" + textwrap.indent(textwrap.dedent(text[start:end]), "    ")
 fails = []
 CASES = [
     # (what, code, minutes, output, untried?)

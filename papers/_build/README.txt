@@ -139,11 +139,11 @@ unpaywall_fetch.py   every not-yet-archived work with a DOI, through the Unpaywa
                      Failures are held in unpaywall_tmp\.  Most publishers (Wiley, ASPET, Elsevier...), PMC and Europe
                      PMC answer scripts with 403: those links go on the Lane page as "free at PMC" / "open, publisher".
 
-Digests, unattended (added 2026-10-28): update.bat ends by starting ..\digests.bat 20 in its own minimized window.
+Digests, unattended (added 2026-10-28): update.bat ends by starting ..\digests.bat all in its own minimized window (the whole backlog, 2026-12-02).
 digest_run.py        takes a lock (digest_run.lock), exports origin/master with git archive into master_snapshot\,
                      orders the STATUS.md queue (drug-model sources first, labels last; scans, OCR'd scans and
                      accepted manuscripts no model depends on are skipped), and runs `claude -p` (Claude Code headless)
-                     on two papers at a time with digest_agent_prompt.md plus the unattended rules: never guess, put
+                     on one paper at a time with digest_agent_prompt.md plus the unattended rules: never guess, put
                      what cannot be settled in the card's `open_questions` ([decision] / [source] / [check]), and
                      confirm every number stanpumpR uses on a rendered page.  Reports: digest_runs\<time>.md and
                      digest_run_log.json.  It then reruns digest_prep.py, which writes ..\digests\REVIEW.md: the open

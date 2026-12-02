@@ -1,21 +1,38 @@
-Tests for digest_run.py's batch deadline, per-card logging and queue ORDER (2026-11-19).
+Tests for digest_run.py's batch deadline, per-card logging, queue ORDER (2026-11-19) and the model chain
+(2026-12-02).
 
     C:\Python314\python.exe -E test_run_claude.py     # the deadline, and the tree it kills
-    C:\Python314\python.exe -E test_loop.py           # the batch loop: timeout logged, next batch still runs
+    C:\Python314\python.exe -E test_loop.py           # the batch loop: one paper per call, the chain, the lock
     C:\Python314\python.exe -E test_queue_order.py    # step 3: what is digested first, and that nothing starves
-    C:\Python314\python.exe -E test_fallback_queue.py # step 3: a paper refused alone is retried once on Opus 5
+    C:\Python314\python.exe -E test_fallback_queue.py # step 3: where the log makes a refused paper START
+    C:\Python314\python.exe -E test_cap_all.py        # --cap all: the whole backlog, and a numeric cap still caps
     C:\Python314\python.exe -E test_untried.py        # step 4: only a CLI that failed at startup is not a try
+    C:\Python314\python.exe -E test_digest_llm.py     # build.py's "Digest LLM" column, against digest_by_at()
 
-All three exec the SHIPPED code straight out of ..\digest_run.py (it is a script, so it cannot be imported):
+They all exec the SHIPPED code straight out of ..\digest_run.py (it is a script, so it cannot be imported):
 test_run_claude.py execs class Job / read_text / run_claude and drives them with fake_claude.py, and test_loop.py
-execs the real batch loop with run_claude stubbed, and the real save_log() beside it, which the loop calls.
-So they test the file as it stands, not a copy -- but they find it by TEXT, so if someone renames those
-helpers or the "# 0. hold:", "# 5. refresh STATUS.md", "def save_log(entries):" or "# THIS interpreter"
-markers the slices are taken from, the tests fail on an index error and the slice bounds need updating.
+execs the real batch loop with run_claude stubbed, and the real save_log() and touch_lock() beside it, which the
+loop calls.  So they test the file as it stands, not a copy -- but they find it by TEXT, so if someone renames
+those helpers or the "# 0. hold:", "# 5. refresh STATUS.md", "def save_log(entries):", "# THIS interpreter",
+"def digest_by_at(step):", "MODEL_NAMES = {", "args = sys.argv[1:]" or "    batches = [queue[" markers the
+slices are taken from, the tests fail on an index error and the slice bounds need updating.  test_digest_llm.py
+slices build.py the same way, between its "DIGEST_LLMS = [" and "FILED = {" lines, and runs build.py's reader
+against digest_run.py's own digest_by_at() rather than against a literal -- which is how the fallback cards'
+digest_by was caught reporting the model that REFUSED the paper (it names both).
 A name the loop STARTS calling is the other way this goes stale, and it is quieter: on 2026-11-21 the loop
 moved from json.dump to the atomic save_log() (CodeRabbit, PR #844) and test_loop.py died with a NameError
 attributed to an unrelated line of digest_run.py, because compile() was given that file's name.
 Nothing here touches the archive, the repository or the real claude CLI: no tokens, about 40 seconds.
+
+How the lock refresh is observed in test_loop.py (2026-12-02): the stub DELETES digest_run.lock on every
+call, so the next call finds it only because the loop rewrote it after the paper before.  An mtime would not
+do -- the whole fake run takes under a second, so two writes can share a timestamp.  The refresh exists
+because `--cap all` makes a run far longer than LOCK_FOREIGN_HOURS, after which another computer reads an
+untouched lock as a dead run's and starts digesting the same queue.
+
+test_fallback_queue.py and test_cap_all.py instead RUN the shipped script, with --dry, over the synthetic
+archive test_digest_queue.build() makes, and read the queue it prints; both take MODEL_CHAIN and MODEL_TRIES
+out of the file, so a change to the chain shows up here rather than leaving them asserting yesterday's models.
 
 test_queue_order.py does the same for step 3, slicing the helpers (arrived / ident / wanted_by) and the two-lane
 selection on the "PMID_STEM = re.compile", "ocr_log = os.path.join", "AGE_SLOT = 5" and "queued_at = time.time()"
