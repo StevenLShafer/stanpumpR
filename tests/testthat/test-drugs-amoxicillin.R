@@ -54,7 +54,7 @@ test_that("the label's 875 mg AUC and de Velde's 500 mg exposure", {
   tbw <- ibw + (66 - ibw) / 0.4
   pk <- amoxicillin(tbw, 175, 35.7727, "male", FALSE)$PK$default
   expect_equal(pk$cl1 * 60, 27.01)
-  expect_equal_rounded(875 / 27.01, 32.4, 1)
+  expect_equal(round(875 / 27.01, 1), 32.4)
   expect_true(abs(875 / 27.01 - 35.4) < 8.1)       # label, 35.4 +/- 8.1
   expect_true(abs(500 / 27.01 - 34.33 / 2) / (34.33 / 2) < 0.1)   # de Velde Table 2
 })
@@ -88,7 +88,7 @@ test_that("Mellon 2020, unfitted, obese adults: within a fifth with the switch o
   mellonClF <- 14.6 / 0.797
   on  <- amoxicillin(109.3, h, 51.7, "female")$PK$default
   off <- amoxicillin(109.3, h, 51.7, "female", FALSE)$PK$default
-  expect_equal_rounded(on$cl1 * 60 / on$bioavailability_PO / mellonClF, 1.17, 2)
-  expect_equal_rounded(off$cl1 * 60 / off$bioavailability_PO / mellonClF, 1.47, 2)
-  expect_equal_rounded(on$v1 / ((9.0 + 6.4) / 0.797), 1.14, 2)
+  expect_equal(round(on$cl1 * 60 / on$bioavailability_PO / mellonClF, 2), 1.17)
+  expect_equal(round(off$cl1 * 60 / off$bioavailability_PO / mellonClF, 2), 1.47)
+  expect_equal(round(on$v1 / ((9.0 + 6.4) / 0.797), 2), 1.14)
 })

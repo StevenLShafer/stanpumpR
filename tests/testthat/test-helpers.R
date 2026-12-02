@@ -14,6 +14,15 @@ test_that("fails if rounding does not produce the same values", {
   expect_failure(expect_equal_rounded(1.11, 1.12, 1e-3))
 })
 
+test_that("refuses a number of decimal places passed as the tolerance", {
+  # expect_equal_rounded(x, 19.1, 1) once passed for anything within 100%
+  expect_error(expect_equal_rounded(19.1, 30, 1), "relative tolerance")
+  expect_error(expect_equal_rounded(1.17, 1.9, 2), "relative tolerance")
+  expect_error(expect_equal_rounded(1, 1, 0.1), "relative tolerance")
+  expect_error(expect_equal_rounded(1, 1, NA), "relative tolerance")
+  expect_success(expect_equal_rounded(10.9, 11.3, tolerance = 0.05))
+})
+
 test_that("is_valid_number correctly validates numbers and boundaries", {
   expect_true(is_valid_number(10, 0, 100))
   expect_true(is_valid_number(0, 0, 100))

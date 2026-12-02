@@ -13,9 +13,9 @@ test_that("Equations 3-6 and Table 2, switch off", {
 
 test_that("the reference man: eGFR 96, CL 19.1 L/h, 65% above the label's 31.5 L/h exposure", {
   pk <- ciprofloxacin(70, 170, 35, "male")$PK$default
-  expect_equal_rounded(pk$cl1 * 60, 19.1, 1)
+  expect_equal(round(pk$cl1 * 60, 1), 19.1)
   # label: 400 mg q12h, AUC0-24 25.4 mg h/L at steady state
-  expect_equal_rounded(800 / 25.4 / (pk$cl1 * 60), 1.65, 2)
+  expect_equal(round(800 / 25.4 / (pk$cl1 * 60), 2), 1.65)
 })
 
 test_that("the switch: weight terms on the pharmacokinetic weight on, total weight off", {

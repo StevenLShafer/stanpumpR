@@ -23,9 +23,9 @@ test_that("the switch: pharmacokinetic weight on, total weight off", {
 test_that("adult check at 70 kg: CL 10.9 L/h, Vss 2.25 L/kg, within the label's 1.7-2.7", {
   pk <- moxifloxacin(70, 170, 35, "male")$PK$default
   expect_equal(pk$cl1 * 60, 0.45 * 70^0.75, tolerance = 1e-12)
-  expect_equal_rounded(pk$cl1 * 60, 10.89, 2)
+  expect_equal(round(pk$cl1 * 60, 2), 10.89)
   vss <- (pk$v1 + pk$v2 + pk$v3) / 70
-  expect_equal_rounded(vss, 2.253, 3)
+  expect_equal(round(vss, 3), 2.253)
   expect_true(vss > 1.7 && vss < 2.7)
 })
 
@@ -42,9 +42,9 @@ test_that("400 mg IV over 1 h and 400 mg PO against the label's Tables 7 and 8",
   expect_equal(iv$auc, 400 / (pk$cl1 * 60), tolerance = 0.01)
   expect_equal(po$auc, 0.866 * 400 / (pk$cl1 * 60), tolerance = 0.01)
   # label: IV Cmax 3.9 +/- 0.9, AUC 39.3 +/- 8.6; PO Cmax 3.1 +/- 1, AUC 36.1 +/- 9.1
-  expect_equal_rounded(iv$cmax, 4.53, 2)
+  expect_equal(round(iv$cmax, 2), 4.53)
   expect_true(abs(iv$auc - 39.3) < 8.6)
-  expect_equal_rounded(po$cmax, 2.02, 2)
+  expect_equal(round(po$cmax, 2), 2.02)
   expect_true(abs(po$auc - 36.1) < 9.1)
   expect_true(po$tmax > 120 && po$tmax < 200)
 })
@@ -53,8 +53,8 @@ test_that("Colin 2014, the post-bypass cross-check, clears a fifth less than the
   lbm <- lbmJames(70, 170, "male")
   colinCL <- 8.60 * (lbm / 60)^0.75
   labelCL <- 400 / 39.3
-  expect_equal_rounded(colinCL / labelCL, 0.79, 2)
-  expect_equal_rounded(moxifloxacin(70, 170, 35, "male")$PK$default$cl1 * 60 / labelCL, 1.07, 2)
+  expect_equal(round(colinCL / labelCL, 2), 0.79)
+  expect_equal(round(moxifloxacin(70, 170, 35, "male")$PK$default$cl1 * 60 / labelCL, 2), 1.07)
 })
 
 test_that("library row, threshold 0.83 mg/L total, no band, pregnancy unquantified", {
