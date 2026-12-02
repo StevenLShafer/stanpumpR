@@ -991,8 +991,11 @@ gasWashoutVentilation <- function(MVset, deadSpace, body, compensated = FALSE)
 #' A circle system holds 3 to 5 L (bag or bellows, absorber and tubing).  It
 #' is the machine's, so it does not scale with the patient.  The fresh gas
 #' goes to the patient first; the volume holds the exhaled gas waiting to be
-#' rebreathed (\code{gasCircleRows()}; Steven L. Shafer, 2026-12-01).  The
-#' value is Claude's choice within that range, a [decision] for him.
+#' rebreathed (\code{gasCircleRows()}; Steven L. Shafer, 2026-12-01), and
+#' the dead space's gas is exhaled into it with the alveolar gas.  Both the
+#' 4 L and the dead space's mixing were confirmed by him on 2026-12-02 ("The
+#' circuit volume is 4 L volume and dead-space gas mixes into the
+#' reservoir"); do not change either without his decision.
 #' @keywords internal
 GAS_CIRCLE_VOLUME <- 4
 

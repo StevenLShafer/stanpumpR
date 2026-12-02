@@ -92,8 +92,11 @@
 # where the ICAO standard atmosphere gives 308.  Its 14 measured sites, 3,094
 # to 8,848 m, were all within 1%.  West warns that other models should be
 # used at latitudes of 45 degrees and above: in the Alps (46 N) the equation
-# read 3 Torr high.  pressureRatio() divides by the equation's own sea
-# level, so the ratio is exactly 1 at 0 m.
+# read 3 Torr high.  Sea level is 760 Torr (Steven L. Shafer, 2026-12-02:
+# "Use 760 for sea level pressure"): barometricPressure() keeps West's fall
+# with altitude and anchors it at SEA_LEVEL_PRESSURE, 760 exp(-0.1112 h -
+# 0.00149 h^2), which is West's own figure times 760/759.5, 0.2 Torr more at
+# 7 km.  Until then sea level read 759.5 and every ratio was taken to that.
 # -----------------------------------------------------------------------------
 
 #' Altitude range, step and default, metres
@@ -110,6 +113,8 @@ ALTITUDE_STEP <- 100
 ALTITUDE_DEFAULT <- 0
 
 #' West 1996's model atmosphere: ln P_B (Torr) = a + b h + c h^2, h in km
+#' (\code{a} is West's own sea level, 759.5 Torr, kept as printed and not
+#' used: \code{barometricPressure()} is anchored at \code{SEA_LEVEL_PRESSURE})
 #' @keywords internal
 ALTITUDE_WEST_COEFFICIENTS <- c(a = 6.63268, b = -0.1112, c = -0.00149)
 
@@ -138,6 +143,9 @@ checkAltitude <- function(altitude)
 
 #' Barometric pressure at an altitude (West 1996)
 #'
+#' West's fall of pressure with altitude from a sea level of exactly 760 Torr
+#' (Steven L. Shafer, 2026-12-02); West's own equation reads 759.5 there.
+#'
 #' @param altitude metres above sea level
 #' @returns the barometric pressure, Torr
 #' @export
@@ -145,17 +153,16 @@ barometricPressure <- function(altitude = ALTITUDE_DEFAULT)
 {
   h <- checkAltitude(altitude) / 1000
   k <- ALTITUDE_WEST_COEFFICIENTS
-  exp(k[["a"]] + k[["b"]] * h + k[["c"]] * h^2)
+  SEA_LEVEL_PRESSURE * exp(k[["b"]] * h + k[["c"]] * h^2)
 }
 
 #' The barometric pressure as a fraction of a sea-level atmosphere
 #'
-#' West's equation gives 759.5 Torr at sea level, not exactly 760, so the
-#' fraction is taken relative to the equation's own sea level: exactly 1 at
-#' 0 m, so that nothing changes there.
+#' Sea level is 760 Torr (\code{barometricPressure()}), so the fraction is
+#' exactly 1 at 0 m.
 #'
 #' @param altitude metres above sea level
-#' @returns P_B(altitude) / P_B(0)
+#' @returns P_B(altitude) / 760
 #' @keywords internal
 pressureRatio <- function(altitude = ALTITUDE_DEFAULT)
 {

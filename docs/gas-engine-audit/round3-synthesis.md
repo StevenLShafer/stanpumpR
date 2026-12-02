@@ -7,7 +7,14 @@ with `PROMPT-3.md`. The reports are kept out of the repository. ChatGPT and
 Gemini read the cited papers on their PDFs and found the constants as coded;
 Devin read none. Every claim is a lead (AGENTS.md, *Adversarial review by
 another LLM*); those marked *re-run* were reproduced by Claude Code on
-2026-12-01 on a worktree at `964b6fe` (R 4.3.3). **Nothing has been changed.**
+2026-12-01 on a worktree at `964b6fe` (R 4.3.3).
+
+**Status, 2026-12-02: closed.** Every finding below is fixed, decided by
+Steven L. Shafer, declined with his reason, or refuted on re-running; each
+section ends with what was done and the pull request. The tables keep the
+findings and the numbers as they were re-run at `964b6fe`, before any fix, so
+they do not describe the engine now. A later audit should not raise again
+what a section records as declined.
 
 The three largely agree, which is the strong signal: no auditor found a wrong
 constant or a misread source, and all three found the same four weaknesses.
@@ -31,6 +38,13 @@ holds); and Devin's is its other half, that carbon dioxide leaves in the volume
 actually exhaled. Shafer agreed the physics on 2026-12-01 (the Devin
 assessment, D-01). The coupled recovery (`R/gasRecovery.R`) has the same term.
 
+Fixed (PR 1126): carbon dioxide leaves in all the gas exhaled, E = VA +
+max(-u, 0), plus the change in what the alveolar gas holds, in `coupledProp()`
+and in `gasCoupledRecovery()`. The alveolar partial pressures now hold the
+pressure available within the coupling's step error, 2 mmHg, which
+`test-gas-audit-round3.R` checks (Devin's and Gemini's T-01, that no test
+did).
+
 ## 2. When the oxygen runs out (blocking, all three)
 
 | Auditor | Finding | Re-run here |
@@ -41,8 +55,15 @@ assessment, D-01). The coupled recovery (`R/gasRecovery.R`) has the same term.
 | ChatGPT G-04, Gemini G-01, Devin D-09 | nitrous oxide with oxygen entered as 0, or air entered as 0: no warning | as stated; Devin's "nitrous oxide alone" was wrong, the others' "oxygen entered as 0" is right |
 | Gemini G-01 | an agent at 0 with the ventilation starting at 10: no ventilation for ten minutes | the air row is added at 10 |
 
-Shafer, 2026-12-01: "Yes, warn when there is no oxygen source." Still his to
-decide: what the engine shows once the alveolar oxygen has reached zero.
+Shafer, 2026-12-01: "Yes, warn when there is no oxygen source."
+
+Decided and built. What the engine shows once the oxygen is exhausted is
+nothing: the simulation stops at an arterial saturation of 50%, "unsustainable
+hypoxia" (PR 1126, `gasHypoxiaStop()`), so the states of ChatGPT's A-01 and
+C-01 are past the stop. A ventilated patient starts oxygenated (PRs 1142 and
+1147): air is added when the fresh gas at the start brings less oxygen than is
+consumed, a 0 included; oxygen with it at altitude; nitrous oxide's oxygen at
+that fraction; and the earliest ventilation is held to a minimum.
 
 ## 3. Steps in temperature and altitude (blocking for ChatGPT and Gemini)
 
@@ -50,7 +71,7 @@ decide: what the engine shows once the alveolar oxygen has reached zero.
 |---|---|---|
 | Gemini E-01 | a descent from 3000 m to sea level at 2 L/min leaves the lungs short of gas | alveolar total 605.5 mmHg against 712.5 at the step, 659 a minute later, full by about 5 min |
 | ChatGPT A-02 | cooling a closed circle keeps the nitrogen tension, so its molecules rise 1.64% | nitrogen 78.07 on both rows of the step |
-| ChatGPT D-01, Gemini E-01 | at a cooling step the alveolar gas's share of the carbon dioxide store is not conserved (about 17 mL); in long apnoea at 7000 m the alveolar carbon dioxide alone passes the pressure available | not re-run |
+| ChatGPT D-01, Gemini E-01 | at a cooling step the alveolar gas's share of the carbon dioxide store is not conserved (about 17 mL); in long apnoea at 7000 m the alveolar carbon dioxide alone passes the pressure available | re-run 2026-12-02 on the engine as fixed, below |
 
 Declined, with the reason recorded (Steven L. Shafer, 2026-12-01: "the
 anesthesia machine is not on an airplane. One can change the altitude for
@@ -66,6 +87,24 @@ statement's button, and a physiology event records it, so the step can be
 made from the app.) `inst/app-help/models/physiology.md` (*Physiology events*) says so. A
 later audit should not raise either again.
 
+The two leads of the table's last row, re-run on 2026-12-02 (after the fixes;
+70 kg, 40 years):
+
+- **The cooling step.** Oxygen at 2 L/min, ventilation 4.5 L/min, 37 to 32 °C
+  at 30 minutes: the alveolar tension steps from 43.4 to 34.9 mmHg and the
+  carbon dioxide in the alveolar gas from 126 to 103 mL STPD, 23 mL less (25 at
+  0.3 L/min of oxygen), as reported. The arterial blood's content and every
+  tissue store are continuous, and so is the arterial tension as read at
+  37 °C (44.29 on both rows). The 23 mL are 0.26% of the body's 8,900 mL
+  store, seven seconds of production. It is the temperature step's artefact
+  for carbon dioxide, and is left with it.
+- **Apnoea at 7,000 m.** Oxygen at 10 L/min, ventilation 4.5 L/min stopped at
+  10 minutes. The simulation stops for unsustainable hypoxia at 98.6 minutes,
+  with the alveolar carbon dioxide at 161 mmHg of the 277 available; run on in
+  R, it reaches 276 mmHg at four hours and has not passed the pressure
+  available, and the alveolar gases sum to 276 to 277 mmHg throughout. The
+  finding does not occur in a run the app shows.
+
 ## 4. What the oxygen panel and the Visualizer show
 
 | Auditor | Finding | Status |
@@ -79,6 +118,16 @@ later audit should not raise either again.
 | Gemini G-03 | the Visualizer's physiology line omits haemoglobin, bicarbonate and the I:E ratio | `R/viewerRun.R` names none of the three |
 | Devin D-08 | end-tidal dilution by the alveolar dead space | decided: all three gases |
 
+Done (PR 1154, and PR 1126 for the end-tidal dilution's decision): the oxygen
+panel is in per cent of the dry gas (FiO2, EtO2, SpO2), each part of the
+inspired gas converted on its own basis; PaO2 has a panel of its own in mmHg;
+the first inspired point is shown as the second; every end-tidal line is
+diluted by the alveolar dead space; the hovers say what the lines are; the
+help says the reading at 37 °C is plotted, the in-vivo value with pH-stat; the
+Visualizer counts a gas metered by volume in litres at the machine at
+altitude, and its physiology line says the haemoglobin, the bicarbonate and
+the I:E ratio away from normal.
+
 ## 5. The dose table for small patients (Gemini D-02)
 
 Re-run: for a 4 kg infant the default ventilation is 0.26 L/min, the air row
@@ -86,6 +135,9 @@ added is 0.3, and a second pass of the rules rounds the ventilation itself to
 0.3 (the rules are not idempotent); a 0.5 kg patient gets 0.1 L/min of air
 against 0.032 of ventilation. Flows under 1 L/min need two significant figures,
 as `defaultGasVentilation()` already gives.
+
+Done (PR 1147): a flow below 1 L/min keeps two significant figures
+(`gasFlowRound()`), and the rules are idempotent for the small patients.
 
 ## 6. `gas-differences.md`, the page the letter rests on (blocking for ChatGPT and Gemini)
 
@@ -116,20 +168,20 @@ Done, 2026-12-02: the one-field physiology event (it runs), the semi-closed
 circuit's bicarbonate (refused), `simulateGases()`'s haemoglobin
 documentation, and the stale figures (`sevoflurane-washin.md`,
 `mac-and-age.md`, `emergence-desflurane.md`, the physiology review's nitrous
-oxide uptake, with its PDF rebuilt). Left: West's 759.51
-against 760, half a mmHg.
+oxide uptake, with its PDF rebuilt). West's 759.51 against 760: sea level
+is 760 since 2026-12-02 (Shafer: "Use 760 for sea level pressure"),
+`barometricPressure()` keeping West's fall with altitude.
 
 
-- West's 759.51 against 760 (Devin D-03, Gemini A-02; re-run).
-- A physiology event with one field fails (ChatGPT D-02; re-run:
-  `data.frame(Time = 30, temperature = 32)` is refused, and runs with a second
-  column).
-- The semi-closed circuit accepts a bicarbonate (Gemini B-01; re-run).
-- `simulateGases()`'s documentation says the engine does not read the
-  haemoglobin (Gemini F-03; the line is there).
-- Stale figures: Devin D-11, D-14, D-15; Gemini F-04 (not re-run).
-- The default ventilation holds 40 only at 70 kg (all three; decided, stays per kg).
-- No test checks the alveolar total against the pressure available (Devin, Gemini T-01).
+Also from this section: the default ventilation holds an arterial carbon
+dioxide of 40 only at 70 kg (all three auditors), which stays, the default
+being per kg by his decision ("Physicians set up default ventilation per
+kg"); and the test of the alveolar total against the pressure available
+(Devin, Gemini T-01) is in `test-gas-audit-round3.R` since PR 1126.
+
+From PR 1142's review and settled on 2026-12-02 (PR 1167): the gas rules
+order clock times from the Procedure start, so a gas entered before midnight
+is flowing when a ventilation entered after it starts.
 
 ## What the auditors confirmed
 

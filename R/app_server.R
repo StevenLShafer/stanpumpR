@@ -914,6 +914,20 @@ app_server <- function(input, output, session) {
   # altitude): that in force at time 0, which with physiology events is the
   # event's at time 0 or sea level, and otherwise the slider's.  Never an
   # error: sea level then.
+  # How the gas rules read the table's times (gasTimeValue()): the format
+  # the table was typed in and, in clock time, the Procedure start, so that
+  # they order the rows as doseTableClean() does
+  gasRuleReference <- function() {
+    tryCatch(isolate({
+      format <- doseTableFormat()
+      list(reference = referenceFor(format), unit = format[["unit"]])
+    }), error = function(e) NULL)
+  }
+  # The Procedure start once it has stopped changing: the rules are applied
+  # again when it moves (below), and not at each start read on the way while
+  # one is typed, which could each add a row
+  gasRuleStart <- debounce(reactive(tryCatch(procedureStart(), error = function(e) NULL)), 1000)
+
   gasRuleAltitude <- function() {
     tryCatch(isolate({
       events <- physiologyEventsFrom(eventTable())
@@ -947,7 +961,7 @@ app_server <- function(input, output, session) {
       showNotification(DOSE_TABLE_UNAPPLIED_MESSAGE, type = "warning", duration = 10)
       return(FALSE)
     }
-    dt <- doseTableWithinLimit(applyGasTableRules(dt, gasVentilationWeight(), gasRuleAltitude()))
+    dt <- doseTableWithinLimit(applyGasTableRules(dt, gasVentilationWeight(), gasRuleAltitude(), gasRuleReference()))
     if (is.null(dt)) {
       showDoseTableFull()
       return(FALSE)
@@ -968,8 +982,11 @@ app_server <- function(input, output, session) {
     input$physiology_altitude
     tryCatch(physiologyEvents(), error = function(e) NULL)
     tryCatch(weight(), error = function(e) NULL)
+    # ... and the Procedure start, which in clock time orders the rows
+    # (Devin's review of PR 1167)
+    gasRuleStart()
     if (is.null(dt) || !any(isGasDrug(dt$Drug))) return(NULL)
-    if (identicalTable(applyGasTableRules(dt, gasVentilationWeight(), gasRuleAltitude()), dt)) return(NULL)
+    if (identicalTable(applyGasTableRules(dt, gasVentilationWeight(), gasRuleAltitude(), gasRuleReference()), dt)) return(NULL)
     sprintf(paste("An inhaled agent needs its oxygen and ventilation rows, and the dose table,",
                   "which holds at most %d doses, has no room for them. Delete some doses."),
             MAX_DOSE_ROWS - 1L)
@@ -980,7 +997,7 @@ app_server <- function(input, output, session) {
     # Suggest Dosing, restoring a bookmark -- passes through here, so this is
     # where the gas rules (see applyGasTableRules()) are enforced.  Fixing the
     # table sets doseTable() again, which brings this observer straight back.
-    fixed <- applyGasTableRules(doseTable(), gasVentilationWeight(), gasRuleAltitude())
+    fixed <- applyGasTableRules(doseTable(), gasVentilationWeight(), gasRuleAltitude(), gasRuleReference())
     if (!identicalTable(fixed, doseTable())) {
       # The dialogs' tables arrive with the rules applied and within the row
       # limit (commitDoseTable()); a link's table (restoredDoseTable() keeps
@@ -1012,13 +1029,18 @@ app_server <- function(input, output, session) {
   observeEvent(list(input$physiology_altitude,
                     tryCatch(physiologyEvents(), error = function(e) NULL),
                     tryCatch(weight(), error = function(e) NULL),
+                    # ... and the Procedure start, which in clock time decides
+                    # which rows come before the ventilation's (Devin's review
+                    # of PR 1167: moved from 23:58 to 00:00, oxygen at 23:59
+                    # is no longer flowing when a ventilation at 00:01 starts)
+                    gasRuleStart(),
                     # ... and when unapplied grid edits are undone, so rules
                     # put off for them run then (CodeRabbit on PR 1147)
                     tryCatch(identicalTable(doseTableDraft(), doseTable()),
                              error = function(e) NULL)), {
     dt <- doseTable()
     if (is.null(dt) || !identicalTable(doseTableDraft(), dt)) return()
-    fixed <- applyGasTableRules(dt, gasVentilationWeight(), gasRuleAltitude())
+    fixed <- applyGasTableRules(dt, gasVentilationWeight(), gasRuleAltitude(), gasRuleReference())
     if (identicalTable(fixed, dt)) return()
     fixed <- doseTableWithinLimit(fixed)
     if (!is.null(fixed)) doseTable(fixed)
@@ -1082,7 +1104,7 @@ app_server <- function(input, output, session) {
 
     # As soon as a gas is entered, apply the gas rules: oxygen alongside
     # nitrous oxide, flows rounded to 0.1 L/min, and a ventilation row.
-    withVentilation <- applyGasTableRules(data, gasVentilationWeight(), gasRuleAltitude())
+    withVentilation <- applyGasTableRules(data, gasVentilationWeight(), gasRuleAltitude(), gasRuleReference())
     if (!identicalTable(withVentilation, data)) {
       # The rows the gas rules add must fit too: nitrous oxide typed into
       # the last rows took the draft past the limit, and the grid showed only

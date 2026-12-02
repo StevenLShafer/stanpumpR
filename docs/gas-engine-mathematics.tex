@@ -673,10 +673,11 @@ $\kappa = 1$ and RQ is 0.8.
 At an altitude of $h$ km, 0 to 7 (\code{barometricPressure()}; West 1996,
 \code{ALTITUDE_WEST_COEFFICIENTS}),
 \[
-  P_B(h) = \exp\bigl(6.63268 - 0.1112\,h - 0.00149\,h^2\bigr)\ \text{mmHg},
+  P_B(h) = 760\,\exp\bigl(- 0.1112\,h - 0.00149\,h^2\bigr)\ \text{mmHg},
 \]
-and the pressure ratio is taken relative to the equation's own sea level
-(\code{pressureRatio()}),
+West's fall with altitude from a sea level of exactly 760 mmHg (his own
+equation reads 759.5 there), and the pressure ratio
+(\code{pressureRatio()}) is
 \begin{equation}
   r = \frac{P_B(h)}{P_B(0)} ,
   \label{eq:ratio}

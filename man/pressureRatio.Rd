@@ -10,11 +10,10 @@ pressureRatio(altitude = ALTITUDE_DEFAULT)
 \item{altitude}{metres above sea level}
 }
 \value{
-P_B(altitude) / P_B(0)
+P_B(altitude) / 760
 }
 \description{
-West's equation gives 759.5 Torr at sea level, not exactly 760, so the
-fraction is taken relative to the equation's own sea level: exactly 1 at
-0 m, so that nothing changes there.
+Sea level is 760 Torr (\code{barometricPressure()}), so the fraction is
+exactly 1 at 0 m.
 }
 \keyword{internal}

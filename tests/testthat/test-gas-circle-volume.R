@@ -221,3 +221,35 @@ test_that("each physiology segment washes out from its own reservoir", {
   ref <- stats::approx(plain$timeLine, time(plain), stepped$timeLine[late])$y
   expect_equal(time(stepped)[late], ref, tolerance = 1e-3)
 })
+
+# Steven L. Shafer, 2026-12-01, of the circuit volume: "can we document how
+# much accuracy we lose? I think it is trivial, but it would be worth saying
+# that in the documentation".  The reservoir as 2, 8 and 32 volumes in series
+# (gasCircleSeries(), helpers.R; 32 is close to a pipe) against the one
+# well-mixed volume the engine carries.  The help page quotes these figures.
+test_that("one well-mixed reservoir loses little against volumes in series", {
+  d <- data.frame(Drug = c("oxygen", "sevoflurane", "ventilation"), Time = 0, Dose = c(1, 2, 6))
+  engine <- simulateGases(d, weight = 70, age = 40, maximum = 60)
+  one <- gasCircleSeries(1, 1)
+  # the reference with one volume is the engine (its uptake coupling apart)
+  at <- c(2, 10, 30, 60)
+  expect_equal(stats::approx(one$time, one$endTidal, at)$y,
+               stats::approx(engine$timeLine, engine$state$sevoflurane[, 2], at, ties = "ordered")$y,
+               tolerance = 5e-3)
+  worst <- c(inspired = 0, endTidal = 0, brain = 0, late = 0)
+  for (flow in c(0.5, 1, 2)) {
+    one <- gasCircleSeries(1, flow)
+    for (n in c(2, 8, 32)) {
+      k <- gasCircleSeries(n, flow)
+      late <- one$time >= 10
+      worst <- pmax(worst, c(max(abs(k$inspired - one$inspired)), max(abs(k$endTidal - one$endTidal)),
+                             max(abs(k$brain - one$brain)),
+                             max(abs(k$endTidal - one$endTidal)[late])))
+    }
+  }
+  # per cent of an atmosphere, of a 2 per cent setting
+  expect_lt(worst[["inspired"]], 0.15)
+  expect_lt(worst[["endTidal"]], 0.06)
+  expect_lt(worst[["brain"]], 0.015)
+  expect_lt(worst[["late"]], 0.003)
+})

@@ -13,5 +13,6 @@ barometricPressure(altitude = ALTITUDE_DEFAULT)
 the barometric pressure, Torr
 }
 \description{
-Barometric pressure at an altitude (West 1996)
+West's fall of pressure with altitude from a sea level of exactly 760 Torr
+(Steven L. Shafer, 2026-12-02); West's own equation reads 759.5 there.
 }
