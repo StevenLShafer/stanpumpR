@@ -475,6 +475,8 @@ sulfamethoxazole,mcg,,,,,#2B6E8E,0,0,0,0,0,IV,
 molnupiravir,ng,,,mg PO bid,"mg PO,mg PO bid",#4E6E58,0,0,0,0,0,IV,Other
 Paxlovid,ng,,,mg PO bid,"mg PO,mg PO bid,mg PO qd",#8E244D,0,0,0,0,0,IV,Other
 nirmatrelvir,ng,,,,,#B2385B,0,0,0,0,0,IV,
+adalimumab,mcg,,,mg SC q2wk,"mg SC,mg SC qwk,mg SC q2wk",#3E6E8E,0,0,0,0,0,IV,Other
+dexmethylphenidate,ng,,,mg PO,"mg PO,mg PO bid",#6A4FA3,0,0,0,0,0,IV,Stimulants
 Kaletra,mcg,,,mg PO bid,"mg PO,mg PO bid,mg PO qd",#6A1B9A,0,0,0,0,0,IV,Other
 lopinavir,mcg,,,,,#8E24AA,0,0,0,0,0,IV,
 maribavir,mcg,,,mg PO bid,"mg PO,mg PO bid",#6D4C41,0,0,0,0,0,IV,Other
