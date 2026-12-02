@@ -623,8 +623,9 @@ viewerRun <- function(entry, minimum, maximum, category = NA_character_,
 #' compartment's capacity is its volume times its tissue:gas partition
 #' coefficient (the gas phase's is its volume), so the agent it holds, in mL
 #' of vapour at one atmosphere, is 10 x capacity (L) x partial pressure (%):
-#' the run's `amountScale`. The ideal circuit, stanpumpR's, has no volume and
-#' holds none; GasMan's semi-closed circuit holds its 8 L.
+#' the run's `amountScale`. The ideal circuit, stanpumpR's, is drawn as a bar; the
+#' agent its reservoir of exhaled gas holds is sent as `reservoirHeld`;
+#' GasMan's semi-closed circuit holds its 8 L.
 #'
 #' `delivered` is the agent the fresh gas has carried into the circuit since
 #' time 0, in mL of vapour, from the settings in force (the engine reads them
@@ -810,6 +811,13 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
     # (their volume: the gas phase's coefficient is 1); else NULL, and
     # `capacity$lungs` holds throughout
     lungsCapacity = if (alveolarSteps) alveolar else NULL,
+    # The agent in the circle's reservoir of exhaled gas (gasCircleRows()),
+    # as capacity x partial pressure, the unit of the compartments' own: the
+    # ideal circuit's bar shows what is inspired, and this is what the
+    # circuit holds, so that delivered less held is still what was vented
+    reservoirHeld = if (!is.null(gr$reservoir) && length(gr$reservoir) == length(gr$time) &&
+                        gasCircleVolume(body) > 0)
+      gasCircleVolume(body) * at(gr$reservoir) else NULL,
     # The arterial saturation and PaO2 where an endobronchial tube shunts
     # blood (R/arterialOxygen.R; Shafer, 2026-11-19), shown under the title
     saturation = if (shunted && !is.null(gr$arterialOxygen)) at(gr$arterialOxygen$SaO2) else NULL,

@@ -105,12 +105,14 @@ test_that("more inspiration, or more fresh gas, is more ventilation: end-tidal r
   run <- function(...) simulateGases(ventRows(...), weight = 70, age = 40, maximum = 30)
   ie <- function(x) simulateGases(ventRows(), weight = 70, age = 40, maximum = 30, ieRatio = x)
   # A longer inspiratory share delivers more of the fresh gas
-  early <- vapply(c(1, 1.5, 2, 3, 4), function(x) ventAt(ie(x), "Alveolar", 2), 0)
+  # (at 10 minutes: in the first minutes the larger breath also brings more
+  # of the room air the circle's reservoir starts on, gasCircleRows())
+  early <- vapply(c(1, 1.5, 2, 3, 4), function(x) ventAt(ie(x), "Alveolar", 10), 0)
   expect_true(all(diff(early) < 0))
   # The engine with the coupling is the engine at the delivered ventilation
   # without it: 6 L/min set with 2 L/min of fresh gas at 1:2 is 6 + 2x/3
   x <- gasFreshGasExpansion(getGasBody(70))
-  coupled <- simulateGases(ventRows(), weight = 70, age = 40, maximum = 30)
+  coupled <- simulateGases(ventRows(), weight = 70, age = 40, maximum = 30, circleVolume = 0)
   body <- gasShuntBody(70)
   same <- advanceClosedFormGas(
     data.frame(Time = 0, Drug = c("sevoflurane", "oxygen", "ventilation"),
@@ -125,9 +127,11 @@ test_that("more inspiration, or more fresh gas, is more ventilation: end-tidal r
   # 2026-11-29)
   # (1.564 and 1.519, 1.568 and 1.524, until carbon dioxide left in all the
   # gas exhaled, the round-3 audits, 2026-12-01)
-  expect_equal(at30(2), c(1.564, 1.520))
-  expect_equal(at30(2, 1), c(1.569, 1.524))
-  expect_equal(at30(2, 4), c(1.561, 1.516))
+  # (1.564 and 1.520, 1.569 and 1.524, 1.561 and 1.516, until the circle had
+  # its reservoir of exhaled gas, 2026-12-02)
+  expect_equal(at30(2), c(1.556, 1.509))
+  expect_equal(at30(2, 1), c(1.560, 1.513))
+  expect_equal(at30(2, 4), c(1.552, 1.506))
 })
 
 test_that("the time until threshold runs at the ventilation the least flow without rebreathing delivers", {
@@ -145,7 +149,9 @@ test_that("the time until threshold runs at the ventilation the least flow witho
     utils::tail(gasRecoveryTime(gasWashout(s, d), "sevoflurane", 0.18), 1)
   }, 0)
   expect_true(all(diff(time) > 0))
-  expect_equal(round(time, 1), c(7.8, 8.5, 9.1))
+  # (7.8 until the circle had its reservoir of exhaled gas, 2026-12-02: the
+  # state the washout starts from is a little lower)
+  expect_equal(round(time, 1), c(7.7, 8.5, 9.1))
   # ... and it does not depend on the fresh gas flow in use at the time,
   # only through the state it left
   s <- simulateGases(d, weight = 70, age = 40, maximum = 30)

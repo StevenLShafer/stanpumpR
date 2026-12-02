@@ -110,6 +110,8 @@ test_that("1: below the closed circuit the blend is unchanged, to the bit", {
 
 
 test_that("1: a nitrous oxide washout into a closed circuit conserves every gas", {
+  # the ideal circuit's own algebra: no reservoir (gasCircleRows())
+  local_mocked_bindings(GAS_CIRCLE_VOLUME = 0)
   # Nitrous oxide 2 L/min in 6 for 20 minutes, the lungs flushed with oxygen
   # for a minute, then the fresh gas closed.  The tissues give back nitrous
   # oxide while the patient consumes oxygen; the summed uptake starts at
@@ -138,6 +140,8 @@ test_that("1: a nitrous oxide washout into a closed circuit conserves every gas"
 
 
 test_that("1: what a closed circuit vents on emergence is only its surplus", {
+  # the ideal circuit's own algebra: no reservoir (gasCircleRows())
+  local_mocked_bindings(GAS_CIRCLE_VOLUME = 0)
   # Nitrous oxide for an hour, a minute's flush, then no fresh gas: at first
   # the tissues give back more than the oxygen consumed and the carbon
   # dioxide absorbed take, so the circuit has a surplus and vents it, and
