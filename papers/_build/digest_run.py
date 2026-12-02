@@ -225,7 +225,7 @@ def session_draft(path):
     return bool(by) or bool(re.search(r"^(revised|reviewed):", text, re.M))
 
 
-def discard_fragment(stem, keep_dir):
+def discard_fragment(stem, keep_dir, model=""):
     """Take a card cut off mid-write out of the cards, as it was before: the card it replaced if the
     worktree's HEAD has one (a rewrite of an earlier unattended card), else none.
 
@@ -237,7 +237,13 @@ def discard_fragment(stem, keep_dir):
     rel = "papers/digests/%s.md" % stem
     path = os.path.join(CARDS, stem + ".md")
     os.makedirs(keep_dir, exist_ok=True)
-    kept = os.path.join(keep_dir, stem + ".md")
+    # one file per attempt, never overwritten: two models' fragments of one paper, or a draft and a fragment,
+    # must both survive (CodeRabbit, PR #1173)
+    base = os.path.join(keep_dir, "%s.%s" % (stem, model) if model else stem)
+    kept, n = base + ".md", 1
+    while os.path.exists(kept):
+        n += 1
+        kept = "%s-%d.md" % (base, n)
     try:
         shutil.move(path, kept)
     except OSError:
@@ -822,7 +828,7 @@ try:
                 entries[s].update(card_written=False)
                 say("- %s: an unfinished card names a session as its writer; left where it is for a person" % s)
             for s in cut:
-                kept, state = discard_fragment(s, os.path.join(LOCAL, "cut_off_cards", stamp))
+                kept, state = discard_fragment(s, os.path.join(LOCAL, "cut_off_cards", stamp), model)
                 if state:
                     restored[s] = state
                 entries[s].update(card_written=False, cut_off=True)

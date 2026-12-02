@@ -139,7 +139,7 @@ reextracted, changed = [], []
 
 # card_truncated() and TRUNCATION_HEADINGS live in cards.py, so that digest_run.py can test a card the
 # moment a model writes it (2026-12-02); this script works at import and so cannot be imported.
-from cards import card_truncated, TRUNCATION_HEADINGS   # noqa: E402
+from cards import card_author, card_truncated, card_unfinished, TRUNCATION_HEADINGS   # noqa: E402
 
 
 def card_write_times():
@@ -239,7 +239,11 @@ for fn in sorted(os.listdir(ARCH)):
     json.dump(ctx, open(os.path.join(CTX, stem + ".json"), "w", encoding="utf-8"), indent=1, ensure_ascii=False)
     dig = os.path.join(CARDS, stem + ".md")
     state = "missing"
-    if os.path.exists(dig) and card_truncated(dig):
+    # An UNATTENDED card cut off in its body is re-queued too (CodeRabbit, PR #1173): one the runner could not
+    # move aside, and the two on master that stopped mid-body (PMID_11719729, PMID_28819726).  A hand-written
+    # card keeps the narrow test, since it may follow an older template.
+    if os.path.exists(dig) and (card_truncated(dig)
+                                or (card_unfinished(dig) and not card_author(dig)[1])):
         state = "truncated"
     elif os.path.exists(dig):
         # git's record of when the card was written, not the checkout's file time (card_write_times())

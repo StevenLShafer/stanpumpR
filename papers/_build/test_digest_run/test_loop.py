@@ -230,9 +230,9 @@ check([(e["model"], e["card_written"], e.get("cut_off", False)) for e in g]
       "a cut-off card is logged not written and cut off, and Opus 5's card is the written one (%s)" % g)
 KEPT = os.path.join(WORK, "cut_off_cards", "TEST-0000")
 check("- T_LOOP_G: the card was cut off mid-write on claude-opus-5-5; the fragment is moved to %s"
-      % os.path.join(KEPT, "T_LOOP_G.md") in lines,
+      % os.path.join(KEPT, "T_LOOP_G.claude-opus-5-5.md") in lines,
       "the report says the card was cut off, on which model, and where the fragment went")
-check(open(os.path.join(KEPT, "T_LOOP_G.md"), encoding="utf-8").read() == FRAGMENT,
+check(open(os.path.join(KEPT, "T_LOOP_G.claude-opus-5-5.md"), encoding="utf-8").read() == FRAGMENT,
       "the fragment is kept aside, never deleted: a person's draft would look the same (Devin, #1173)")
 check([c["model"] for c in calls if c["stems"] == ["T_LOOP_H"]] == CHAIN[:2],
       "a cut-off REWRITE puts the old card back and still goes to Opus 5: the runner's own restore is not "
@@ -344,6 +344,16 @@ check(not any("not tried on" in m for m in stop_said),
       "the second paper is not reported as skipped: the run ended before it")
 check([e["stem"] for e in ns2["log"]] == ["T_STOP_A"] and ns2["log"][0]["untried"] is True,
       "the paper the CLI never ran is logged untried, so nothing counts against its tries")
+
+# 9. two fragments of one paper by one model are both kept: the second never overwrites the first, which may be a
+#    session's draft without a digest_by line (CodeRabbit, PR #1173)
+for i in range(2):
+    open(os.path.join(CARDS, "T_LOOP_J.md"), "w", encoding="utf-8").write("frag %d" % i)
+    ns["discard_fragment"]("T_LOOP_J", KEPT, "claude-opus-5")
+both = sorted(f for f in os.listdir(KEPT) if f.startswith("T_LOOP_J."))
+check(both == ["T_LOOP_J.claude-opus-5-2.md", "T_LOOP_J.claude-opus-5.md"]
+      and sorted(open(os.path.join(KEPT, f), encoding="utf-8").read() for f in both) == ["frag 0", "frag 1"],
+      "a second fragment of one paper goes to a file of its own (%s)" % both)
 
 print("\n%s" % ("ALL PASS" if not fails else "FAILURES:\n  " + "\n  ".join(fails)))
 sys.exit(1 if fails else 0)

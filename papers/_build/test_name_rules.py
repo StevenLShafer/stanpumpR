@@ -128,7 +128,9 @@ with tempfile.TemporaryDirectory() as tmp:
         open(p, "w", encoding="utf-8").write(text)
         check(card_unfinished(p) is unfinished, "%s: unfinished is %s" % (name, unfinished))
         if name == "cut off in the body":
-            check(card_truncated(p) is False, "...which digest_prep's narrow test does not re-queue")
+            check(card_truncated(p) is False, "...which card_truncated() alone does not see")
+            check(card_author(p)[1] is False,
+                  "...and, being unattended, digest_prep re-queues it through card_unfinished() (#1173)")
 
 print("card_author() on complete cards")
 with tempfile.TemporaryDirectory() as tmp:
