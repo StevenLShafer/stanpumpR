@@ -80,6 +80,18 @@ def touch_lock(first=False):
     """
     if dry:
         return                      # a --dry run takes no lock, so it has none to refresh
+    if not first:
+        # Never take back a lock another run holds now: after a takeover by another computer, a run that was
+        # paused would otherwise overwrite its successor's lock and its cleanup could then delete it
+        # (CodeRabbit, PR #1169).  It stops instead; what it wrote so far is already saved.
+        try:
+            now = json.load(open(LOCK, encoding="utf-8"))
+        except (OSError, ValueError):
+            now = LOCK_HELD
+        if (now.get("pid"), now.get("host")) != (LOCK_HELD["pid"], LOCK_HELD["host"]):
+            say("STOPPED: the lock now names another run (%s, pid %s, started %s); this run ends here"
+                % (now.get("host"), now.get("pid"), now.get("started")))
+            raise SystemExit(0)
     tmp = LOCK + ".tmp"
     try:
         with open(tmp, "w", encoding="utf-8") as f:
@@ -655,7 +667,16 @@ try:
         # THE CHAIN, within this run (Shafer, 2026-12-02).  `step` starts where the log left this paper and
         # advances only on a SAFEGUARD REFUSAL: a card, a timeout or any other failure ends the paper's turn.
         step = start_step.get(batch[0], 0)
+        first_step = step
         while step < len(MODEL_CHAIN):
+            card_path = os.path.join(CARDS, batch[0] + ".md")
+            if step != first_step and os.path.exists(card_path) and (cards.card_author(card_path)[1]
+                                                                     or os.path.getmtime(card_path) >= queued_at):
+                # a session wrote or protected the card while the last model was refused: the next one may not
+                # overwrite it (CodeRabbit, PR #1169)
+                say("- %s: a card appeared or was protected during the run; not retried on %s"
+                    % (batch[0], MODEL_CHAIN[step]))
+                break
             model = MODEL_CHAIN[step]
             if model in model_down:
                 say("- %s: not tried on %s, which is not available this run; it stays queued at that step"
@@ -729,7 +750,9 @@ try:
             out, code = run_claude(cmd, prompt, scratch, BATCH_TIMEOUT, tick=note_cards)
             mins = (time.time() - t0) / 60
             note_cards()
-            flagged = bool(re.search(r"safeguards flagged", out, re.I))
+            # A refusal is the CLI failing with the provider's safeguard error: a non-zero exit, and never a timeout,
+            # whose captured output may hold anything the model wrote (CodeRabbit, PR #1169).
+            flagged = code not in (0, "timeout") and bool(re.search(r"safeguards flagged", out, re.I))
             # The model never saw the paper: this model is not available, or the CLI is logged out.  Recorded so
             # that it does not count against MODEL_TRIES (CodeRabbit, PR #1141).  Only a CLI that FAILED AT STARTUP
             # qualifies: it exits on its own, non-zero, within seconds (measured 2026-12-01).  A timeout, or a run that

@@ -252,7 +252,11 @@ stop_said = []
 ns2 = dict(ns, run_claude=stub_default_gone, log=[], say=stop_said.append, start_step={},
            queue=["T_STOP_A", "T_STOP_B"], LOG=os.path.join(WORK, "stop_log.json"))
 exec(compile("if True:\n" + text[text.index("    batches = [queue["):start], SRC, "exec"), ns2)
+exec(compile(saver, SRC, "exec"), ns2)     # save_log() and touch_lock() bound to ns2's log and LOG
 exec(compile(loop, SRC, "exec"), ns2)
+check(any(e.get("stem") == "T_STOP_A" and e.get("untried") for e in
+          json.load(io.open(os.path.join(WORK, "stop_log.json"), encoding="utf-8"))),
+      "the untried paper is saved to stop_log.json when the default model is unavailable (CodeRabbit, PR #1169)")
 check(stop_calls == ["claude-opus-5-5"],
       "the run stopped after the first call: the default model being gone is not retried paper by paper (%s)"
       % stop_calls)
