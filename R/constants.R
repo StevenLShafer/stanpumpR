@@ -866,7 +866,7 @@ ACUTE_MAX_PLOT_MINUTES <- MINS_PER_WEEK
 # shorter than a week offers to switch the Time units to days, 365 days.
 LONG_TERM_DRUGS <- c("amiodarone", "semaglutide", "semaglutideOral", "dulaglutide",
                      "tirzepatide", "evolocumab", "emicizumab", "tocilizumab",
-                     "basiliximab", "vilobelimab", "cabotegravir")
+                     "basiliximab", "vilobelimab", "cabotegravir", "adalimumab")
 LONG_TERM_PLOT_MINUTES <- 365 * MINS_PER_DAY
 
 # The Max time choices for each time unit: the durations (minutes) and the
