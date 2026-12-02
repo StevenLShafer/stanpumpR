@@ -856,3 +856,37 @@ test_that("the gas rules order clock times from the Procedure start, across midn
   expect_identical(applyGasTableRules(over, 70, 0, reference = "23:00"),
                    applyGasTableRules(applyGasTableRules(over, 70, 0, reference = "23:00"), 70, 0, reference = "23:00"))
 })
+
+# Devin's review of PR 1167: a clock table also takes offsets ("1", a minute
+# after the start), and the rules compared only like with like, so an oxygen
+# shut off at "1" was not seen from a ventilation started at 00:00.  With the
+# table's format every time is on the simulation's scale.
+test_that("the gas rules read offsets and clock times on one scale", {
+  mk <- function(drug, time, dose, units = "L/min")
+    data.frame(Drug = c(drug, ""), Time = c(time, ""), Dose = c(dose, ""),
+               Units = c(rep(units, length.out = length(drug)), ""))
+  how <- list(reference = "23:59", unit = "minutes")
+  off <- mk(c("oxygen", "oxygen", "ventilation"), c("23:59", "1", "00:00"), c("2", "0", "4.5"))
+  out <- applyGasTableRules(off, 70, 0, reference = how)
+  expect_equal(out$Time[out$Drug == "air"], "00:00")
+  expect_identical(applyGasTableRules(out, 70, 0, reference = how), out)
+  # the shut-off a minute later than the ventilation's start: still flowing
+  on <- mk(c("oxygen", "oxygen", "ventilation"), c("23:59", "2", "00:00"), c("2", "0", "4.5"))
+  expect_identical(applyGasTableRules(on, 70, 0, reference = how), on)
+  # a clock time and its offset are one time; the last entered is in force
+  tie <- mk(c("oxygen", "oxygen", "ventilation"), c("00:00", "1", "00:00"), c("2", "0", "4.5"))
+  expect_true("air" %in% applyGasTableRules(tie, 70, 0, reference = how)$Drug)
+  # hours: 0.5 is 30 minutes after the start
+  hours <- list(reference = "23:00", unit = "hours")
+  expect_identical(gasTimeValue(c("23:50", "0.5", "00:10"), hours)$value, c(50, 30, 70))
+  # elapsed time in hours: "1:30" and "1.5" are one time
+  elapsed <- list(reference = REFERENCE_TIME_NONE, unit = "hours")
+  expect_identical(gasTimeValue(c("1:30", "1.5"), elapsed)$value, c(90, 90))
+  expect_identical(gasTimeValue(c("1:30", "1.5"), elapsed)$clock, c(FALSE, FALSE))
+  # a clock table whose start cannot be read: by kind, as without a format
+  expect_identical(gasTimeValue(c("00:10", "5"), list(reference = "", unit = "minutes")),
+                   gasTimeValue(c("00:10", "5")))
+  expect_null(gasRuleTiming(list(reference = NA_character_, unit = "minutes")))
+  expect_null(gasRuleTiming(c("08:00", "09:00")))
+  expect_identical(gasRuleTiming("08:00"), list(reference = "08:00", unit = "minutes"))
+})

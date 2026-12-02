@@ -153,3 +153,27 @@ test_that("the starting rules are applied again when the altitude or the weight 
                  as.character(minimumGasVentilation(120)))
   })
 })
+
+# Devin's review of PR 1167: in clock time the Procedure start decides which
+# rows come before the ventilation's, so the rules are applied again when it
+# moves (once it has stopped changing)
+test_that("the starting rules are applied again when the Procedure start moves", {
+  local_mocked_bindings(helpSearchIndexBuild = function(...) invisible(FALSE))
+  shiny::testServer(app_server, {
+    do.call(session$setInputs, utils::modifyList(hypoxiaInputs,
+                                                 list(timeMode = "clock", referenceTime = "23:58")))
+    dt <- data.frame(Drug = c("oxygen", "ventilation"), Time = c("23:59", "00:01"), Dose = c("2", "4.5"),
+                     Units = "L/min", stringsAsFactors = FALSE)
+    session$env$setDoseTable(dt, timeFormat("minutes", "clock"))
+    session$flushReact()
+    session$elapse(1100)
+    expect_false("air" %in% doseTable()$Drug)
+    # the start typed on its way to 00:00: nothing is added at a start read on
+    # the way, and air once it has settled, the oxygen now starting last
+    for (typed in c("", "0", "00", "00:", "00:0", "00:00")) session$setInputs(referenceTime = typed)
+    session$flushReact()
+    expect_false("air" %in% doseTable()$Drug)
+    session$elapse(1100)
+    expect_equal(doseTable()$Time[doseTable()$Drug == "air"], "00:01")
+  })
+})

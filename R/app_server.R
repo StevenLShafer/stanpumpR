@@ -914,13 +914,19 @@ app_server <- function(input, output, session) {
   # altitude): that in force at time 0, which with physiology events is the
   # event's at time 0 or sea level, and otherwise the slider's.  Never an
   # error: sea level then.
-  # The Procedure start for the gas rules, which order clock times from it
-  # (gasTimeValue()); NULL while the table is not in clock time
+  # How the gas rules read the table's times (gasTimeValue()): the format
+  # the table was typed in and, in clock time, the Procedure start, so that
+  # they order the rows as doseTableClean() does
   gasRuleReference <- function() {
     tryCatch(isolate({
-      if (isClockFormat(doseTableFormat())) procedureStart() else NULL
+      format <- doseTableFormat()
+      list(reference = referenceFor(format), unit = format[["unit"]])
     }), error = function(e) NULL)
   }
+  # The Procedure start once it has stopped changing: the rules are applied
+  # again when it moves (below), and not at each start read on the way while
+  # one is typed, which could each add a row
+  gasRuleStart <- debounce(reactive(tryCatch(procedureStart(), error = function(e) NULL)), 1000)
 
   gasRuleAltitude <- function() {
     tryCatch(isolate({
@@ -976,6 +982,9 @@ app_server <- function(input, output, session) {
     input$physiology_altitude
     tryCatch(physiologyEvents(), error = function(e) NULL)
     tryCatch(weight(), error = function(e) NULL)
+    # ... and the Procedure start, which in clock time orders the rows
+    # (Devin's review of PR 1167)
+    gasRuleStart()
     if (is.null(dt) || !any(isGasDrug(dt$Drug))) return(NULL)
     if (identicalTable(applyGasTableRules(dt, gasVentilationWeight(), gasRuleAltitude(), gasRuleReference()), dt)) return(NULL)
     sprintf(paste("An inhaled agent needs its oxygen and ventilation rows, and the dose table,",
@@ -1020,6 +1029,11 @@ app_server <- function(input, output, session) {
   observeEvent(list(input$physiology_altitude,
                     tryCatch(physiologyEvents(), error = function(e) NULL),
                     tryCatch(weight(), error = function(e) NULL),
+                    # ... and the Procedure start, which in clock time decides
+                    # which rows come before the ventilation's (Devin's review
+                    # of PR 1167: moved from 23:58 to 00:00, oxygen at 23:59
+                    # is no longer flowing when a ventilation at 00:01 starts)
+                    gasRuleStart(),
                     # ... and when unapplied grid edits are undone, so rules
                     # put off for them run then (CodeRabbit on PR 1147)
                     tryCatch(identicalTable(doseTableDraft(), doseTable()),

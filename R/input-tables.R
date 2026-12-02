@@ -427,31 +427,59 @@ gasRowAtStart <- function(time, dose, rows, start, reference = NULL) {
   at[max(which(t == max(t)))]
 }
 
-# A dose table time as a number for ordering: a number as it is, a clock time
-# (HH:MM) as its minutes of the day, NA for anything else.  `clock` says which.
-# With `reference`, the Procedure start of a table in clock time, a clock time
-# is its minutes since that start, as the simulation reads it
-# (clockTimeToDelta()), so 00:10 after a start of 23:00 is later than 23:50
-# (Steven L. Shafer, 2026-12-02: "Do both ... the midnight fix").
+# A dose table time as a number for ordering.  `clock` marks the values that
+# can only be compared with one another.
+#
+# With `reference`, how the table's times are read -- list(reference =, unit =),
+# the Procedure start (or REFERENCE_TIME_NONE) and the table's unit, or the
+# Procedure start alone for a table in minutes -- every time is its minutes
+# since the start exactly as the simulation reads it (displayTimeToMinutes()),
+# on one scale: 00:10 after a start of 23:00 is later than 23:50, and an
+# offset typed beside clock times ("1", a minute after the start) is compared
+# with them (Steven L. Shafer, 2026-12-02: "Do both ... the midnight fix";
+# Devin's review of PR 1167, where an oxygen shut off at "1" was not seen
+# from a ventilation started at 00:00).
+#
+# Without it, or with a Procedure start that cannot be read: a number as it
+# is, a clock time (HH:MM) as its minutes of the day, NA for anything else,
+# and the two kinds are not compared with each other.
 gasTimeValue <- function(time, reference = NULL) {
+  how <- gasRuleTiming(reference)
+  if (!is.null(how)) {
+    value <- displayTimeToMinutes(time, how$reference, how$unit)
+    return(list(value = value, clock = rep(FALSE, length(value))))
+  }
   value <- suppressWarnings(as.numeric(time))
   clock <- is.na(value) & grepl("^\\s*\\d{1,2}:\\d{2}\\s*$", time)
   value[clock] <- vapply(strsplit(trimws(time[clock]), ":"),
                          function(p) as.numeric(p[1]) * 60 + as.numeric(p[2]), numeric(1))
-  from <- if (is.null(reference)) NA_real_ else suppressWarnings(referenceMinutes(reference))
-  if (length(from) == 1 && is.finite(from))
-    value[clock] <- (value[clock] - from) %% MINS_PER_DAY
   list(value = value, clock = clock)
 }
 
+# How the gas rules are to read the table's times: list(reference, unit), or
+# NULL for the reading by kind (no timing given, or a clock table whose
+# Procedure start cannot be read).
+gasRuleTiming <- function(reference = NULL) {
+  if (is.null(reference)) return(NULL)
+  unit <- TIME_UNIT_DEFAULT
+  if (is.list(reference)) {
+    if (!is.null(reference$unit)) unit <- reference$unit
+    reference <- reference$reference
+  }
+  if (!is.character(reference) || length(reference) != 1 || is.na(reference)) return(NULL)
+  if (!identical(reference, REFERENCE_TIME_NONE) && !isValidReferenceTime(reference)) return(NULL)
+  if (!is.character(unit) || length(unit) != 1 || !unit %in% names(TIME_UNITS)) unit <- TIME_UNIT_DEFAULT
+  list(reference = reference, unit = unit)
+}
+
 # Which rows' times are at or before the time the ventilation starts.  The
-# dose table holds its times as typed: numbers (minutes, hours, days) are
-# compared as numbers and clock times (HH:MM) by their minutes since the
-# Procedure start, `reference`, so a gas started before midnight is running
-# when the ventilation starts after it.  Without a readable start (a caller
-# that gives none) clock times are compared by the time of day, which is
-# right except across midnight.  Anything else counts only when it is the
-# ventilation's own text.
+# dose table holds its times as typed, and with `reference` (gasTimeValue())
+# they are compared as the simulation reads them, in minutes since the
+# Procedure start, so a gas started before midnight is running when the
+# ventilation starts after it.  Without it (a caller that gives none, or a
+# start that cannot be read) numbers are compared as numbers and clock times
+# by the time of day, which is right except across midnight.  Anything else
+# counts only when it is the ventilation's own text.
 gasFlowsAtStart <- function(time, start, reference = NULL) {
   time[is.na(time) | time == ""] <- "0"
   same <- trimws(time) == trimws(start)
