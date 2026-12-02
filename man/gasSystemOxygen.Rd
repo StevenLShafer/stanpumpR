@@ -13,7 +13,8 @@ gasSystemOxygen(
   MV = VA,
   totUptake = 0,
   cE = 0,
-  sink = NULL
+  sink = NULL,
+  store = NULL
 )
 }
 \arguments{
@@ -40,6 +41,10 @@ positive, alveolar gas pushed out when it is negative.}
 consumption (\code{gasOxygenUptake()}), which it is at a steady state.
 With the venous oxygen store the engine passes what the blood takes over
 the sub-step (\code{gasVenousOxygenStep()})}
+
+\item{store}{NULL, or the venous pool to solve with the lungs
+(\code{gasOxygenWithStore()}), which then replaces \code{sink} in the
+alveolar row}
 }
 \value{
 a list with \code{A} (2x2), \code{b} (length 2), \code{fresh} and

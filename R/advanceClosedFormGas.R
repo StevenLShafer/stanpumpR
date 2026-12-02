@@ -856,12 +856,15 @@ gasSystemSoluble <- function(props, body, Q, VA, Qco, Ffgf, totUptake = 0,
 #'   consumption (\code{gasOxygenUptake()}), which it is at a steady state.
 #'   With the venous oxygen store the engine passes what the blood takes over
 #'   the sub-step (\code{gasVenousOxygenStep()})
+#' @param store NULL, or the venous pool to solve with the lungs
+#'   (\code{gasOxygenWithStore()}), which then replaces \code{sink} in the
+#'   alveolar row
 #' @returns a list with \code{A} (2x2), \code{b} (length 2), \code{fresh} and
 #'   \code{alveolar}, as for \code{gasSystemSoluble()}
 #' @keywords internal
 gasSystemOxygen <- function(body, Q, VA, Ffgf,
                             circuit = c("ideal", "semi-closed", "open"),
-                            MV = VA, totUptake = 0, cE = 0, sink = NULL)
+                            MV = VA, totUptake = 0, cE = 0, sink = NULL, store = NULL)
 {
   circuit <- match.arg(circuit)
   Vc <- body$V_circuit
@@ -893,16 +896,18 @@ gasSystemOxygen <- function(body, Q, VA, Ffgf,
       A[2, 3] <- rows$a2r
       A[3, 2] <- rows$ar2
       A[3, 3] <- rows$arr
-      return(list(A = A, b = c(0, rows$b2 - 100 * sink / Va, rows$br),
-                  fresh = rows$fresh, alveolar = rows$alveolar, reservoir = rows$reservoir))
+      sys <- list(A = A, b = c(0, rows$b2 - 100 * sink / Va, rows$br),
+                  fresh = rows$fresh, alveolar = rows$alveolar, reservoir = rows$reservoir)
+      return(gasOxygenWithStore(sys, store, sink, Va))
     }
     fromCircuit <- fromCircuit * bl$supply
     A <- matrix(0, 2, 2)
     A[2, 2] <- -VA / Va + fromCircuit * bl$alveolar + pushedOut
     b <- c(0, fromCircuit * bl$fresh * Ffgf * gasHumidityRatio(body) -
              100 * sink / Va)
-    return(list(A = A, b = b, fresh = bl$fresh, alveolar = bl$alveolar,
-                inspiredFresh = gasInspiredFresh(bl, Q)))
+    return(gasOxygenWithStore(
+      list(A = A, b = b, fresh = bl$fresh, alveolar = bl$alveolar,
+           inspiredFresh = gasInspiredFresh(bl, Q)), store, sink, Va))
   }
 
   A <- matrix(0, 2, 2)
@@ -916,6 +921,57 @@ gasSystemOxygen <- function(body, Q, VA, Ffgf,
   b <- c(Q * Ffgf / Vc, -100 * sink / Va)
 
   list(A = A, b = b, fresh = NULL, alveolar = NULL)
+}
+
+
+#' The oxygen system with the venous pool as one more state
+#'
+#' The lungs' oxygen and the venous pool's are solved TOGETHER over a
+#' sub-step.  The blood takes \code{flow (Cc - Cv)} from the lungs, with the
+#' end-capillary content linear in the alveolar oxygen about its value at
+#' the start, \code{Cc = c0 + slope (F - F0)}: the alveolar row loses that
+#' in place of the constant sink, and the pool, the last state, gains it and
+#' loses the consumption.  Held explicitly over the step, as the first
+#' version did (the end-capillary content fixed, the pool's mean uptake as
+#' the lungs' sink), the two overcorrected each other once the step passed
+#' about a minute on the steep part of the dissociation curve: on air at
+#' 4,000 m a 12-hour plot swung between 0 and 80% saturation and stopped
+#' for hypoxia at settings a 4-hour plot settled at 69% (Devin's review of
+#' PR 1180).  Solved together the linear system is stable at any step.
+#' @param sys the oxygen system without the pool
+#' @param store NULL, or a list: \code{flow} (dL/min through the ventilated
+#'   lung), \code{volume} (the pool's, dL), \code{c0} and \code{slope} (the
+#'   end-capillary content at the alveolar oxygen \code{F0}, mL/dL, and its
+#'   slope per unit of the engine's tension), \code{VO2} (mL/min),
+#'   \code{litres} (the engine's litres per mL of oxygen), and
+#'   \code{emptied}: TRUE for a pool held at 0, the tissues taking all the
+#'   blood brings
+#' @param sink the constant sink the system was built with, L/min
+#' @param Va the alveolar volume, L
+#' @returns the system, with one more state where there is a store
+#' @keywords internal
+gasOxygenWithStore <- function(sys, store, sink, Va)
+{
+  if (is.null(store)) return(sys)
+  n <- nrow(sys$A)
+  A <- rbind(cbind(sys$A, 0), 0)
+  b <- c(sys$b, 0)
+  v <- n + 1L
+  gain <- 100 * store$litres * store$flow / Va     # tension per (mL/dL) per min
+  fixed <- store$c0 - store$slope * store$F0
+  # the alveolar row: the constant sink out, the blood's uptake in its place
+  b[2] <- b[2] + 100 * sink / Va - gain * fixed
+  A[2, 2] <- A[2, 2] - gain * store$slope
+  if (!isTRUE(store$emptied)) {
+    A[2, v] <- gain
+    A[v, 2] <- store$flow * store$slope / store$volume
+    A[v, v] <- -store$flow / store$volume
+    b[v] <- (store$flow * fixed - store$VO2) / store$volume
+  }
+  sys$A <- A
+  sys$b <- b
+  sys$store <- TRUE
+  sys
 }
 
 
@@ -1484,7 +1540,9 @@ advanceClosedFormGas <- function(
   # with the lungs.  With the carbon dioxide state only, whose arterial
   # tension the dissociation curve is read at.
   arterialCO2 <- function() sum(gasCO2System(body, 0, Qco, weight)$arterial * co2)
-  o2v <- if (!is.null(co2) && oxygenUptake && gasOxygenIsStored(body))
+  # (and with the uptake coupling: uncoupled, the engine keeps its constant
+  # sink and the steady-state arterial oxygen; Devin's review of PR 1180)
+  o2v <- if (!is.null(co2) && oxygenUptake && uptakeEffect && gasOxygenIsStored(body))
     gasVenousOxygenStart(gasEndCapillaryContent(state[["oxygen"]][2], body, arterialCO2()),
                          body, Qco)
   else NULL
@@ -1550,15 +1608,16 @@ advanceClosedFormGas <- function(
   # coupledProp() from the state at the sub-step's start.  Each reads the
   # settings `s` and the body, properties and flows in force when it is
   # called (the loop below sets them).
-  buildProp <- function(totUptake, oxygenTotUptake = 0, cE = 0, dt, oxygenSink = NULL)
+  buildProp <- function(totUptake, oxygenTotUptake = 0, cE = 0, dt, oxygenSink = NULL,
+                        oxygenStore = NULL, only = props$gas)
   {
     pr <- list()
-    for (g in props$gas)
+    for (g in only)
     {
       if (g == "oxygen")
       {
         sys <- gasSystemOxygen(body, s$Q, s$VA, s$Ffgf[["oxygen"]], circuit, s$MV,
-                               oxygenTotUptake, cE, sink = oxygenSink)
+                               oxygenTotUptake, cE, sink = oxygenSink, store = oxygenStore)
       } else {
         sys <- gasSystemSoluble(props[props$gas == g, ], body,
                                 s$Q, s$VA, Qco, s$Ffgf[[g]], totUptake, circuit,
@@ -1571,13 +1630,14 @@ advanceClosedFormGas <- function(
       pr[[g]]$inspiredFresh <- sys$inspiredFresh
       pr[[g]]$alveolar <- sys$alveolar
       pr[[g]]$reservoir <- sys$reservoir
+      pr[[g]]$store <- sys$store
       pr[[g]]$Ffgf     <- s$Ffgf[[g]]
     }
     pr
   }
 
   # The propagators for one sub-step, from the state at its start.
-  coupledProp <- function(state, dt)
+  coupledProp <- function(state, dt, emptied = FALSE)
   {
     u <- gasTotalUptake(state, props, body, Qco)
     if (!oxygenUptake) return(buildProp(u, dt = dt))
@@ -1605,12 +1665,24 @@ advanceClosedFormGas <- function(
     # state; it may be negative, venous blood giving oxygen back to lungs
     # that hold less.
     sink <- NULL
-    venousAfter <- NULL
+    store <- NULL
     if (!is.null(o2v)) {
-      pool <- gasVenousOxygenStep(
-        o2v, gasEndCapillaryContent(state[["oxygen"]][2], body, arterialCO2()), body, Qco, dt)
-      venousAfter <- pool$venous
-      sink <- gasOxygenUptake(body) * pool$uptake / (1000 * gasOxygenConsumption(body))
+      paco2 <- arterialCO2()
+      F0 <- state[["oxygen"]][2]
+      c0 <- gasEndCapillaryContent(F0, body, paco2)
+      # the content curve's slope at the alveolar oxygen, per unit of tension
+      h <- max(1e-3, 1e-4 * F0)
+      slope <- (gasEndCapillaryContent(F0 + h, body, paco2) -
+                  gasEndCapillaryContent(max(F0 - h, 0), body, paco2)) / (F0 + h - max(F0 - h, 0))
+      VO2ml <- 1000 * gasOxygenConsumption(body)
+      store <- list(flow = 10 * Qco * (1 - gasShunt(body)), volume = gasVenousBloodVolume(body),
+                    c0 = c0, slope = max(slope, 0), F0 = F0, VO2 = VO2ml,
+                    litres = gasOxygenUptake(body) / VO2ml, emptied = emptied)
+      # For the volume the other gases share (the summed uptake), the mean
+      # uptake of this sub-step with the end-capillary content held: the
+      # consumption plus what the pool gains (gasVenousOxygenStep()), bounded
+      # however long the step.  The oxygen row itself is solved with the pool.
+      sink <- gasOxygenUptake(body) * gasVenousOxygenStep(o2v, c0, body, Qco, dt)$uptake / VO2ml
       VO2 <- sink / gasLungPressureRatio(body)
     }
     # The carbon dioxide exhaled is what the state excretes, gamma VA P_A
@@ -1640,6 +1712,9 @@ advanceClosedFormGas <- function(
     # u = uptake + VO2 - J is solved with E: u0 = uptake + VO2 - a VA - b0
     # where that is not negative, u0 / (1 - a) where it is.  The alveolar
     # gases, carbon dioxide included, then keep the pressure available.
+    uAgents <- u
+    finish <- function(VO2, sink, only = props$gas) {
+    u <- uAgents
     toLitres <- gasStpdFactor(body$temperature) / 1000 / gasLungPressureRatio(body)
     system <- gasCO2System(body, s$VA, Qco, weight)
     stores <- gasCO2Stores(body, weight)
@@ -1658,10 +1733,24 @@ advanceClosedFormGas <- function(
     # carbon dioxide exhaled, that in the gas pushed out included, so a
     # closed circuit vents only its surplus and conserves every other gas
     prop <- buildProp(u, u, if (s$MV > 0) min(VCO2 / s$MV, GAS_MAX_EXHALED_CO2) else 0,
-                      dt = dt, oxygenSink = sink)
+                      dt = dt, oxygenSink = sink, oxygenStore = store, only = only)
     attr(prop, "exhaledVA") <- exhaled
-    attr(prop, "venousOxygen") <- venousAfter
     prop
+    }
+    if (is.null(store) || emptied || !(dt > 0)) return(finish(VO2, sink))
+    # Two passes, so that the volume the other gases share is the oxygen the
+    # lungs really give up over this sub-step.  The first, with the estimate
+    # above, advances oxygen and the pool alone; what the pool gained and the
+    # consumption are the uptake, and the second builds every gas with it.
+    # (With the estimate alone the oxygen removed and the volume replaced
+    # differed, and at 5,000 m and 0.5 L/min the alveolar gases summed 0.008%
+    # of an atmosphere short of the pressure available.)
+    first <- finish(VO2, sink, only = "oxygen")[["oxygen"]]
+    y <- c(state[["oxygen"]], if (!is.null(reservoir)) reservoir[["oxygen"]], o2v)
+    after <- max(as.vector(first$P %*% y + first$q)[length(y)], 0)
+    taken <- store$VO2 + store$volume * (after - o2v) / dt       # mL/min
+    sink <- store$litres * taken
+    finish(sink / gasLungPressureRatio(body), sink)
   }
 
   for (iv in seq_along(changes))
@@ -1734,6 +1823,16 @@ advanceClosedFormGas <- function(
             else p$fresh * p$Ffgf / ratio
           }, numeric(1))
         }
+        # Before the ventilator starts the patient is breathing room air, not
+        # the machine's gas: a rise in the lungs' dry gas pressure draws room
+        # air, whatever the flowmeters and the vaporizer are set to (Devin's
+        # review of PR 1180: a cooling at 2 minutes drew 2% sevoflurane into
+        # lungs whose ventilator started at 5)
+        unventilated <- !is.null(ventilatorStart) && t0 < ventilatorStart
+        roomAir <- stats::setNames(rep(0, length(props$gas)), props$gas)
+        roomAir[["nitrogen"]] <- AIR_FRACTION_N2 * 100
+        roomAir[["oxygen"]] <- AIR_FRACTION_O2 * 100
+        if (unventilated) drawn <- roomAir
         state <- gasStateAcrossPressure(state, from, body, circuit, inspired = drawn)
         # The reservoir at a step in the lungs' dry gas pressure, as the
         # lungs are taken (gasStateAcrossPressure()): where the pressure
@@ -1777,7 +1876,9 @@ advanceClosedFormGas <- function(
           p0 <- stepProp(state)
           for (g in props$gas)
             if (!is.null(p0[[g]]$fresh))
-              state[[g]][1] <- entryOf(p0[[g]], state[[g]][2], reservoir[[g]])
+              state[[g]][1] <- if (unventilated)
+                roomAir[[g]] * gasPressureRatio(body) * gasHumidityRatio(body)
+              else entryOf(p0[[g]], state[[g]][2], reservoir[[g]])
         }
         # The record shows the step: the same time, the carried state
         times <- c(times, t0)
@@ -1888,6 +1989,20 @@ advanceClosedFormGas <- function(
         next
       }
       if (uptakeEffect) prop <- coupledProp(state, steps[[k]])
+      # The venous pool cannot go below empty.  Where the step would take it
+      # there (the tissues consuming more than the blood brings), the step is
+      # taken again with the pool held empty and the lungs giving up only
+      # what the blood can carry, flow x end-capillary content (Devin's
+      # review of PR 1180: the lungs were charged the whole consumption).
+      if (!is.null(o2v) && isTRUE(prop[["oxygen"]]$store)) {
+        po <- prop[["oxygen"]]
+        y <- c(state[["oxygen"]], if (!is.null(reservoir)) reservoir[["oxygen"]], o2v)
+        if (as.vector(po$P %*% y + po$q)[length(y)] < 0) {
+          prop <- coupledProp(state, steps[[k]], emptied = TRUE)
+          # ... and the pool ends the step empty
+          o2v <- 0
+        }
+      }
 
       # Every gas advances from the state at the start of the sub-step, so the
       # update is simultaneous rather than sequential and no gas sees another's
@@ -1895,15 +2010,22 @@ advanceClosedFormGas <- function(
       newState <- state
       for (g in props$gas)
       {
+        # oxygen's venous pool rides as its last state (gasOxygenWithStore())
+        pooled <- g == "oxygen" && isTRUE(prop[[g]]$store)
+        tail <- if (pooled) o2v else NULL
         if (is.null(reservoir)) {
-          newState[[g]] <- as.vector(prop[[g]]$P %*% state[[g]] + prop[[g]]$q)
+          y <- as.vector(prop[[g]]$P %*% c(state[[g]], tail) + prop[[g]]$q)
+          m <- length(state[[g]])
+          newState[[g]] <- y[seq_len(m)]
+          if (pooled) o2v <- max(y[m + 1L], 0)
         } else {
-          # with the reservoir as the last state (gasCircleRows())
-          y <- as.vector(prop[[g]]$P %*% c(state[[g]], reservoir[[g]]) + prop[[g]]$q)
+          # with the reservoir as the state after the gas's own (gasCircleRows())
+          y <- as.vector(prop[[g]]$P %*% c(state[[g]], reservoir[[g]], tail) + prop[[g]]$q)
           m <- length(state[[g]])
           newState[[g]] <- y[seq_len(m)]
           reservoir[[g]] <- max(y[m + 1L], 0)
           stepReservoir[[g]][k] <- reservoir[[g]]
+          if (pooled) o2v <- max(y[m + 2L], 0)
         }
 
         # Ideal circuit: F_circ = f F_fgf + (1 - f) F_alv, set from the new
@@ -1928,11 +2050,7 @@ advanceClosedFormGas <- function(
         stepStates[[g]][k, ] <- newState[[g]]
       }
       state <- newState
-      if (!is.null(o2v)) {
-        after <- attr(prop, "venousOxygen")
-        if (!is.null(after)) o2v <- after
-        stepO2v[k] <- o2v
-      }
+      if (!is.null(o2v)) stepO2v[k] <- o2v
       # after the gases, which took the excretion at the sub-step's start
       if (!is.null(co2)) {
         # in the volume the alveoli exhaled over this sub-step: the

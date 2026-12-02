@@ -260,3 +260,54 @@ test_that("an emptied venous pool reads an arterial saturation of 0", {
   expect_equal(gasArterialOxygen(sim)$SaO2[1], 0)
   expect_equal(gasHypoxiaStop(sim), 0)
 })
+
+# ── Devin's review of PR 1180 ────────────────────────────────────────────
+
+test_that("the plot's length does not turn a sustainable run into a hypoxia stop", {
+  # On air at 4,000 m the saturation settles at 69%.  With the lungs' sink
+  # and the pool advanced separately a 12-hour plot (steps of 1.2 min) swung
+  # between 0 and 80% and stopped at 39 minutes.
+  for (maximum in c(240, 720, 2880)) {
+    sim <- storeRun(AIR, maximum, altitude = 4000)
+    a <- gasArterialOxygen(sim)
+    late <- sim$timeLine > maximum / 2
+    expect_equal(range(a$SaO2[late]), c(68.8, 68.8), tolerance = 2e-3)
+    expect_null(gasHypoxiaStop(sim))
+  }
+})
+
+test_that("an emptied pool takes from the lungs only what the blood can carry", {
+  # 1 L/min of cardiac output, no shunt: 10 dL/min at 20 mL/dL carries 200
+  # mL/min, less than the 245 consumed
+  sys <- list(A = matrix(c(0, 0, 0, -1), 2, 2), b = c(0, 0))
+  store <- list(flow = 10, volume = 42, c0 = 20, slope = 0, F0 = 13, VO2 = 245,
+                litres = 1e-3, emptied = TRUE)
+  out <- gasOxygenWithStore(sys, store, sink = 0.245, Va = 2.5)
+  # the alveolar row loses flow x content, in the engine's litres, and the
+  # constant sink it was built with is taken back
+  expect_equal(out$b[2], 100 * 0.245 / 2.5 - 100 * 1e-3 * 10 * 20 / 2.5)
+  expect_true(all(out$A[3, ] == 0))
+  # a run that empties its pool stays at 0 and never below
+  sim <- storeRun(AIR, 10, endobronchial = TRUE, shunt = 0.5, haemoglobin = 6)
+  expect_true(all(sim$venousOxygen >= 0))
+})
+
+test_that("with the uptake coupling off there is no venous pool", {
+  sim <- storeRun(AIR, 20, uptakeEffect = FALSE)
+  expect_null(sim$venousOxygen)
+  expect_equal(tail(gasArterialOxygen(sim)$SaO2, 1),
+               tail(gasArterialOxygen(storeRun(AIR, 20, uptakeEffect = FALSE,
+                                               oxygenStore = FALSE))$SaO2, 1))
+})
+
+test_that("before the ventilator starts a cooling draws room air, not the machine's gas", {
+  dt <- data.frame(Drug = c("air", "sevoflurane", "ventilation"), Time = c(0, 0, 5),
+                   Dose = c(4.5, 2, 4.5), Units = c("L/min", "%", "L/min"), stringsAsFactors = FALSE)
+  events <- data.frame(Time = 2, Event = "Physiology",
+                       Settings = physiologyEventEncode(list(temperature = 32)), stringsAsFactors = FALSE)
+  sim <- simulateGases(dt, weight = 70, age = 40, maximum = 20, height = 170, sex = "male",
+                       physiologyEvents = events)
+  before <- sim$timeLine < 5
+  expect_true(all(sim$state$sevoflurane[before, ] == 0))
+  expect_gt(tail(sim$state$sevoflurane[, 2], 1), 1)
+})

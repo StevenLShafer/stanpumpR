@@ -215,8 +215,14 @@ test_that("exact MAC: air in the fresh gas, low flow, a change of settings, a he
   # are off, and the ventilation and cardiac output are not the 70 kg ones.
   gasDose <- gasRows(list(0, "oxygen", 1), list(0, "air", 1), list(0, "nitrousOxide", 2),
                      list(0, "ventilation", 5.2), list(0, "desflurane", 6),
-                     list(20, "oxygen", 0.3), list(20, "nitrousOxide", 0.5), list(20, "air", 0.2))
+                     # (oxygen 0.5, not 0.3: with 0.3 L/min and 0.2 of air a 100 kg
+                     # patient is given less oxygen than is consumed, and from 37
+                     # minutes the run is past the hypoxia stop, where the app
+                     # computes nothing and the washout's steady consumption and
+                     # the engine's emptied venous blood no longer agree)
+                     list(20, "oxygen", 0.5), list(20, "nitrousOxide", 0.5), list(20, "air", 0.2))
   sim <- simulateGases(gasDose, weight = 100, age = 65, maximum = 180)
+  expect_null(gasHypoxiaStop(sim))
   w <- gasWashout(sim, gasDose, weight = 100)
   mac <- macRecoveryTime(w, 65, 0.1)
   for (t in c(10, 21, 179)) {

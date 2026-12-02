@@ -83,7 +83,11 @@ test_that("H2.1: a closed circuit creates no gas, and conserves every gas exactl
   expect_true(all(diff(n2) <= 1e-12))
   expect_gt(min(n2), 0.99 * n2[1])
   expect_equal(max(abs(carbon3Amount(sim, "sevoflurane"))), 0)
-  expect_equal(min(sim$state$oxygen), 0)            # consumed, and no further
+  # consumed, and no further (to a trace since the venous oxygen store,
+  # 2026-12-02: the blood takes what the lungs hold in proportion, so they
+  # approach empty and do not reach it)
+  expect_gte(min(sim$state$oxygen), 0)
+  expect_lt(min(sim$state$oxygen), 1e-6)
 
   # Oxygen below the patient's consumption (0.245 L/min at 70 kg) carrying 2%
   # sevoflurane: the circuit is closed until the oxygen runs out, so every

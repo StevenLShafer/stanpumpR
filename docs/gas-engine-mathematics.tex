@@ -621,8 +621,8 @@ consumption in the engine's unit (equation~\eqref{eq:vo2prime}),
 After each sub-step the oxygen tensions are held at zero or above:
 consumption stops when nothing is left. With the oxygen stored in venous
 blood (section~\ref{sec:o2store}), which the application's runs carry, the
-last term is not the consumption but what the blood takes from the lungs
-over the sub-step, $100\,U'_{O_2}$, equation~\eqref{eq:o2uptake}: the
+last term is not the consumption but what the blood takes from the lungs,
+solved with the venous pool (section~\ref{sec:o2store}): the
 consumption at a steady state, more while the venous blood is filling and
 less while it is being drawn on.
 
@@ -1066,23 +1066,31 @@ dL/min and $\dot V_{O_2}$ in mL/min,
   \label{eq:o2store}
 \end{equation}
 which is $\Qco (C_a - C_v) - \dot V_{O_2}$ with $C_a$ of
-equation~\eqref{eq:fick2}. Over a sub-step $C_{c'}$ is held at its value at
-the start, as the uptake of every gas is, and $C_v$ is advanced exactly
-(\code{gasVenousOxygenStep()}): it relaxes toward
-$C_{c'} - \dot V_{O_2}/\phi_b$ with the time constant $V_v/\phi_b$, about a
-minute. The lungs give up the mean of $\phi_b (C_{c'} - C_v)$ over the
-sub-step,
+equation~\eqref{eq:fick2}. The lungs give up $U_{O_2} = \phi_b (C_{c'} - C_v)$,
+which replaces the consumption in equation~\eqref{eq:oxygen}. Over a
+sub-step the alveolar oxygen and the pool are solved together
+(\code{gasOxygenWithStore()}): the end-capillary content is taken as linear
+in the alveolar oxygen about its value at the start of the step,
+$C_{c'} = C_0 + \beta\,(F_{A,O_2} - F_0)$ with $\beta$ the slope of the content
+curve there, so that equations~\eqref{eq:oxygen} and~\eqref{eq:o2store} are
+one linear system with $C_v$ as its last state, advanced exactly like every
+other. (Advanced separately, the lungs with a held uptake and the pool with a
+held $C_{c'}$, the two overcorrected each other once the sub-step passed
+about a minute on the steep part of the curve, and a 12-hour plot on air at
+4{,}000~m swung between 0 and 80\% saturation where a 4-hour plot settled at
+69\%; Devin's review of pull request 1180.) The summed uptake $u$, which
+every gas shares, takes the mean uptake of the sub-step,
 \begin{equation}
-  U_{O_2} = \dot V_{O_2} + V_v\,\frac{C_v(t + h) - C_v(t)}{h},
-  \qquad U'_{O_2} = \dot V'_{O_2}\,\frac{U_{O_2}}{\dot V_{O_2}},
+  \bar U_{O_2} = \dot V_{O_2} + V_v\,\frac{C_v(t + h) - C_v(t)}{h},
+  \qquad U'_{O_2} = \dot V'_{O_2}\,\frac{\bar U_{O_2}}{\dot V_{O_2}},
   \label{eq:o2uptake}
 \end{equation}
-so that the lungs lose exactly what the blood and the tissues take; $U_{O_2}$
-replaces the consumption in equation~\eqref{eq:oxygen} and in the summed
-uptake $u$. It is negative when the lungs hold less than the venous blood
-would give them. $C_v$ is not let below 0: the tissues cannot take what the
-blood does not hold. At a steady state $U_{O_2} = \dot V_{O_2}$ and nothing
-of the earlier equations changes. Carbon dioxide production is the
+found by a first pass over oxygen alone, so that the oxygen removed and the
+volume replaced agree. $U_{O_2}$ is negative when the lungs hold less than
+the venous blood would give them. $C_v$ is not let below 0: where a step
+would take it there, the step is taken with the pool empty and the lungs
+giving up only what the blood can carry, $\phi_b\,C_{c'}$. At a steady state
+$U_{O_2} = \dot V_{O_2}$ and nothing of the earlier equations changes. Carbon dioxide production is the
 metabolism's, not the uptake's. The time until threshold
 (section~\ref{sec:recovery}) and GasMan's mode take the consumption itself.
 
