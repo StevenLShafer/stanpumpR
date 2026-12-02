@@ -288,6 +288,8 @@ def commit_and_push(stamp, stems, sha, say=print):
     for p in pending:
         full = os.path.join(TREE, p)
         ours = stem_of(p) in stems or (os.path.exists(full) and not card_author(full)[1])
+        if os.path.exists(full) and card_truncated(full):
+            ours = False       # a card cut off mid-write is never committed, whoever wrote it (PR #1173)
         (mine if ours and p.endswith(".md") and os.path.basename(p) != "README.md" else left).append(p)
     if left:
         say("cards: leaving %d uncommitted file(s) this run did not write: %s" % (len(left), ", ".join(left[:8])))

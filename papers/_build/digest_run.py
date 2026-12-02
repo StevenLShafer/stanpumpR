@@ -161,19 +161,21 @@ STARTUP_FAILURE = re.compile(r"\s*(\[stderr\]\s*)?(There's an issue with the sel
                              re.I)
 
 
-def digest_by_at(step):
+def digest_by_at(step, cause="refused"):
     """What a card written at this step of the chain must say in `digest_by:`.
 
     Every card names the model that wrote it (Shafer, 2026-12-02), so that the less capable models'
     cards can be found, re-read and handed to an outside auditor first; build.py puts the same thing
     in the workbook's "Digest LLM" column.  The word "unattended" must stay in it: cards.card_author()
-    reads it to decide whether a later run may rewrite the card.
+    reads it to decide whether a later run may rewrite the card.  `cause` is why the paper left the model
+    before: "refused" (the safeguards) or "cut" (its write stopped partway, 2026-12-02).
     """
     model = MODEL_CHAIN[step]
     if not step:
         return "%s (unattended digest_run.py)" % MODEL_NAMES[model]
-    return ("%s (unattended digest_run.py, retried on %s after %s's safeguards refused it)"
-            % (MODEL_NAMES[model], model, MODEL_NAMES[MODEL_CHAIN[step - 1]]))
+    why = "'s write was cut off" if cause == "cut" else "'s safeguards refused it"
+    return ("%s (unattended digest_run.py, retried on %s after %s%s)"
+            % (MODEL_NAMES[model], model, MODEL_NAMES[MODEL_CHAIN[step - 1]], why))
 
 
 args = sys.argv[1:]
@@ -210,6 +212,19 @@ def card_state(path):
     return st.st_mtime_ns, st.st_size
 
 
+def session_draft(path):
+    """True for an unfinished card a person is writing: it names a writer that is not the unattended
+    runner, or carries a revised: or reviewed: key.  A fragment with no digest_by line is not one."""
+    by, protected = cards.card_author(path)
+    if not protected:
+        return False
+    try:
+        text = open(path, encoding="utf-8", errors="replace").read()
+    except OSError:
+        return False
+    return bool(by) or bool(re.search(r"^(revised|reviewed):", text, re.M))
+
+
 def discard_fragment(stem, keep_dir):
     """Take a card cut off mid-write out of the cards, as it was before: the card it replaced if the
     worktree's HEAD has one (a rewrite of an earlier unattended card), else none.
@@ -226,9 +241,10 @@ def discard_fragment(stem, keep_dir):
     try:
         shutil.move(path, kept)
     except OSError:
-        kept = None
+        return None, None      # left in place; cards.commit_and_push() never commits a fragment (#1173)
     if cards.git("cat-file", "-e", "HEAD:" + rel).returncode == 0:
-        cards.git("checkout", "HEAD", "--", rel)
+        if cards.git("checkout", "HEAD", "--", rel).returncode != 0:
+            return kept, None  # the earlier card is still in git; the worktree shows it deleted
         return kept, card_state(path)
     return kept, None
 
@@ -532,12 +548,15 @@ try:
             "model's safeguards refused before, so a refused one may be tried again" % exc.__class__.__name__)
         past = []
     start_step, tries = {}, {}       # stem -> where in MODEL_CHAIN to start; (stem, model) -> no-card tries
+    start_cause = {}                 # stem -> "refused" or "cut": why it left the model before start_step
     for e in past:
         s = e.get("stem")
         step = MODEL_INDEX.get(e.get("model") or MODEL_CHAIN[0])
         if not s or step is None:
             continue                 # a model no longer in the chain says nothing about where to start now
         if e.get("flagged") or e.get("cut_off"):
+            if step + 1 >= start_step.get(s, 0):
+                start_cause[s] = "refused" if e.get("flagged") else "cut"
             start_step[s] = max(start_step.get(s, 0), step + 1)
         elif not e.get("card_written") and not e.get("untried"):
             # a batch that never reached the model (it was unavailable, or the CLI was logged out) is not a try
@@ -701,6 +720,7 @@ try:
         step = start_step.get(batch[0], 0)
         first_step = step
         restored = {}          # stem -> card_state() of a card this run put back after a cut-off
+        cause = start_cause.get(batch[0], "refused")
         while step < len(MODEL_CHAIN):
             card_path = os.path.join(CARDS, batch[0] + ".md")
             if step != first_step and os.path.exists(card_path) and (
@@ -717,7 +737,7 @@ try:
                 say("- %s: not tried on %s, which is not available this run; it stays queued at that step"
                     % (batch[0], model))
                 break
-            digest_by = digest_by_at(step)
+            digest_by = digest_by_at(step, cause)
             is_scan = batch[0] in ocrd or any(m.get("scan") for m in manifest if m["stem"] == batch[0])
             if is_scan:
                 digest_by += ", from an OCR'd scan"
@@ -793,13 +813,25 @@ try:
             # next model at once, as a refusal does.  The test is digest_prep.py's own, shared through
             # cards.py, so a fragment the runner keeps is one STATUS.md would also call a card.
             cut = [s for s in entries if cards.card_truncated(os.path.join(CARDS, s + ".md"))]
+            # An unfinished card that names a session as its writer, or was revised or reviewed, is a person's
+            # draft saved while the model ran: left where it is, and the paper's turn ends (CodeRabbit, #1173).
+            # A fragment cut off before its digest_by line names nobody, which is why the line is required.
+            drafts = [s for s in cut if session_draft(os.path.join(CARDS, s + ".md"))]
+            cut = [s for s in cut if s not in drafts]
+            for s in drafts:
+                entries[s].update(card_written=False)
+                say("- %s: an unfinished card names a session as its writer; left where it is for a person" % s)
             for s in cut:
                 kept, state = discard_fragment(s, os.path.join(LOCAL, "cut_off_cards", stamp))
                 if state:
                     restored[s] = state
                 entries[s].update(card_written=False, cut_off=True)
-                say("- %s: the card was cut off mid-write on %s; the fragment is moved to %s%s"
-                    % (s, model, kept, ", and the card it replaced restored" if state else ""))
+                if kept:
+                    say("- %s: the card was cut off mid-write on %s; the fragment is moved to %s%s"
+                        % (s, model, kept, ", and the card it replaced restored" if state else ""))
+                else:
+                    say("- %s: the card was cut off mid-write on %s, and the fragment could not be moved; it is "
+                        "left in place, and the run's commit leaves it out" % (s, model))
             # A refusal is the CLI failing with the provider's safeguard error: a non-zero exit, and never a timeout,
             # whose captured output may hold anything the model wrote (CodeRabbit, PR #1169).
             flagged = code not in (0, "timeout") and bool(re.search(r"safeguards flagged", out, re.I))
@@ -841,10 +873,11 @@ try:
                            "(`claude`, then `/login`). Then run digests.bat again.")
                 say(stopped)
                 break
-            if [s for s in entries if s not in cut] or not (flagged or cut):
+            if [s for s in entries if s not in cut and s not in drafts] or drafts or not (flagged or cut):
                 break          # a card, or a failure that is not a refusal: this paper's turn is over
             if flagged:
                 say("- %s: the safeguards refused it on %s" % (batch[0], model))
+            cause = "refused" if flagged else "cut"
             step += 1          # the safeguards refused it: the next model, at once, in this same run
             if step >= len(MODEL_CHAIN):
                 say("- %s: refused or cut off on every model (%s); digest it by hand, or hand it to ChatGPT after "

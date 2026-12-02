@@ -71,9 +71,13 @@ GONE = "There's an issue with the selected model (claude-sonnet-5). It may not e
 # G, a write cut off partway on 5.5 (the CLI exits 0) and a card on Opus 5.  H, the same for a REWRITE of a
 # committed unattended card: the cut-off puts the old card back, and Opus 5 must still be tried (Devin, #1173).
 PLAN = {1: "timeout", 2: "card", 3: REFUSED, 4: REFUSED, 5: "card", 6: REFUSED, 7: REFUSED, 8: REFUSED,
-        9: REFUSED, 10: REFUSED, 11: GONE, 12: REFUSED, 13: "fragment", 14: "card", 15: "fragment", 16: "card"}
+        9: REFUSED, 10: REFUSED, 11: GONE, 12: REFUSED, 13: "fragment", 14: "card", 15: "fragment", 16: "card",
+        17: "draft"}
+# I, a session saves an unfinished card of its own while the model runs, which writes nothing: the draft is
+# left where it is and no other model is tried (CodeRabbit, #1173).
+DRAFT = "---\nfile: X.pdf\ndigest_by: Claude Code (digest session), 2026-12-02\nverification: \n"
 sys.path.insert(0, os.path.dirname(HERE))
-from cards import card_truncated, TRUNCATION_HEADINGS   # noqa: E402  (no side effects at import)
+from cards import card_author, card_truncated, TRUNCATION_HEADINGS   # noqa: E402  (no side effects at import)
 CARD = ("---\nfile: X.pdf\ndigest_by: Claude Opus 5.5 (unattended digest_run.py), 2026-12-02\n---\n"
         + "".join("\n## %s\nText.\n" % h for h in TRUNCATION_HEADINGS))
 FRAGMENT = "---\nfile: X.pdf\npmid: 1\ncitation: \"Hung OR, Varvel JR, Shafer SL. Thiopental pharm"
@@ -96,6 +100,11 @@ def stub_run_claude(cmd, prompt, scratch, timeout, tick=None, poll=5.0):
             time.sleep(0.2)
         on_disk.append((stems[0], logged_now(stems[0])))        # still false: no card yet
         return "timed out after 75 min; its process tree was ended and the run went on.\nnothing to show", "timeout"
+    if what == "draft":
+        time.sleep(0.4)
+        open(os.path.join(CARDS, stems[0] + ".md"), "w", encoding="utf-8").write(DRAFT)
+        tick()
+        return "fake: wrote nothing", 0
     if what == "fragment":
         time.sleep(0.4)
         open(os.path.join(CARDS, stems[0] + ".md"), "w", encoding="utf-8").write(FRAGMENT)
@@ -133,11 +142,11 @@ ns = {"os": os, "time": time, "json": json, "re": re, "subprocess": subprocess, 
       "CARDS": CARDS, "LOG": written_log, "LOCAL": WORK, "SNAP": r"C:\snap", "ARCH": HERE,
       "CLAUDE": "claude.exe", "BATCH_TIMEOUT": 75 * 60, "stamp": "TEST-0000", "sha": "deadbeef",
       "today": "2026-11-19", "base": "PROMPT {CHECKOUT} {SHA} {CARDS}\n", "log": [],
-      "queued_at": time.time(), "cards": types.SimpleNamespace(card_author=lambda p: (None, False), card_truncated=card_truncated,
+      "queued_at": time.time(), "cards": types.SimpleNamespace(card_author=card_author, card_truncated=card_truncated,
                                      git=stub_git),
       "shutil": shutil,
       # T_LOOP_F was refused on 5.5 in an earlier run, so it starts this one on Opus 5 (2026-12-02)
-      "start_step": {"T_LOOP_F": 1},
+      "start_step": {"T_LOOP_F": 1}, "start_cause": {},
       "MODEL_CHAIN": CHAIN, "MODEL_NAMES": {"claude-opus-5-5": "Claude Opus 5.5",
                                             "claude-opus-5": "Claude Opus 5",
                                             "claude-sonnet-5": "Claude Sonnet 5"},
@@ -146,11 +155,12 @@ ns = {"os": os, "time": time, "json": json, "re": re, "subprocess": subprocess, 
       "LOCK": LOCK, "dry": False, "LOCK_HELD": LOCK_HELD}
 # digest_by_at() and the batch construction come from the SHIPPED file, not hand-built here, so this
 # tests what runs (CodeRabbit, PR #1141).
-ns["queue"] = ["T_LOOP_A", "T_LOOP_B", "T_LOOP_C", "T_LOOP_D", "T_LOOP_E", "T_LOOP_F", "T_LOOP_G", "T_LOOP_H"]
+ns["queue"] = ["T_LOOP_A", "T_LOOP_B", "T_LOOP_C", "T_LOOP_D", "T_LOOP_E", "T_LOOP_F", "T_LOOP_G", "T_LOOP_H",
+               "T_LOOP_I"]
 ns["BATCH"] = int(re.search(r"^BATCH = (\d+)$", text, re.M).group(1))
 ns["ocrd"], ns["manifest"] = set(), []   # none of these papers is a scan
 exec(compile("if True:\n" + text[text.index("    batches = [queue["):start], SRC, "exec"), ns)
-exec(compile(text[text.index("def digest_by_at(step):"):text.index("\nargs = sys.argv[1:]")], SRC, "exec"), ns)
+exec(compile(text[text.index("def digest_by_at(step"):text.index("\nargs = sys.argv[1:]")], SRC, "exec"), ns)
 exec(compile(text[text.index("def card_state(path):"):text.index("def run_digest_prep():")], SRC, "exec"), ns)
 exec(compile(saver, SRC, "exec"), ns)     # def save_log and def touch_lock, as shipped
 # the startup-diagnostic pattern the loop reads, as shipped (CodeRabbit, PR #1141)
@@ -185,7 +195,8 @@ check(by_call == [(["T_LOOP_A"], CHAIN[0]),                       # timed out: n
                   (["T_LOOP_E"], CHAIN[0]), (["T_LOOP_E"], CHAIN[1]), (["T_LOOP_E"], CHAIN[2]),
                   (["T_LOOP_F"], CHAIN[1]),
                   (["T_LOOP_G"], CHAIN[0]), (["T_LOOP_G"], CHAIN[1]),
-                  (["T_LOOP_H"], CHAIN[0]), (["T_LOOP_H"], CHAIN[1])],
+                  (["T_LOOP_H"], CHAIN[0]), (["T_LOOP_H"], CHAIN[1]),
+                  (["T_LOOP_I"], CHAIN[0])],
       "each paper walked the chain as far as it had to, in one run (%s)" % by_call)
 check(calls[1]["cmd"][1:4] == ["-p", "--model", "claude-opus-5-5"],
       "the default model is passed explicitly, so a card always records which model wrote it")
@@ -234,6 +245,14 @@ check(open(os.path.join(CARDS, "T_LOOP_G.md"), encoding="utf-8").read() == CARD,
 check("retried on claude-opus-5 after Claude Opus 5.5" in calls[13]["prompt"],
       "the card written after a cut-off names Opus 5 as its writer")
 check(not g[0]["flagged"], "a cut-off is not logged as a refusal: the CLI exited 0")
+check("after Claude Opus 5.5's write was cut off), 2026-11-19" in calls[13]["prompt"],
+      "the card written after a cut-off says so in digest_by, not that the safeguards refused it (CodeRabbit, #1173)")
+check(open(os.path.join(CARDS, "T_LOOP_I.md"), encoding="utf-8").read() == DRAFT,
+      "a session's unfinished card saved during the call is left exactly where it is (CodeRabbit, #1173)")
+check("- T_LOOP_I: an unfinished card names a session as its writer; left where it is for a person" in lines,
+      "...and the report says so")
+check([e.get("cut_off", False) for e in log if e["stem"] == "T_LOOP_I"] == [False],
+      "...and it is neither a card nor a cut-off, so no later run carries it down the chain")
 
 # 3. an unavailable model ends that step for the rest of the run
 check(t["T_LOOP_E"]["untried"] is True and not t["T_LOOP_E"]["flagged"],
