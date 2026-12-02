@@ -112,7 +112,7 @@ test_that("the library rows", {
   row <- lab[lab$Drug == "clopidogrel", ]
   expect_setequal(unlist(row$Units), c("mg PO", "mg PO qd"))
   expect_identical(row$Concentration.Units, "ng")
-  expect_identical(row$Category, "Other")
+  expect_identical(row$Category, "Anticoagulants")
   m <- lab[lab$Drug == "clopidogrelH4", ]
   expect_identical(m$Concentration.Units, "ng")
   expect_true(is.na(m$Category) || m$Category == "")

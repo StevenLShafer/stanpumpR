@@ -1,3 +1,7 @@
+### Research model — not for clinical dosing
+
+This is a research and teaching model of plasma concentration, listed with the anticoagulants as an antiplatelet drug. It is **not** validated clinical decision support: a simulated concentration is not a measure of platelet inhibition, a bleeding risk, or a safe time to operate or to place a neuraxial block. Those decisions follow published perioperative interval guidance, not a simulated curve. Clopidogrel's effect lasts for the life of the platelets it reaches, about a week, long after the drug and H4 have gone.
+
 ### The model
 
 Clopidogrel (Plavix) is a prodrug. Most of an oral dose is hydrolysed by esterases to an inactive carboxylic acid. A small share is oxidised by cytochrome P450 enzymes, mostly CYP2C19, to the active thiol metabolite [H4](help:drugs/clopidogrelH4). H4 binds irreversibly to the platelet P2Y12 receptor and is drawn on its own panel.

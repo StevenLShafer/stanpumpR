@@ -488,7 +488,7 @@ lopinavir,mcg,,,,,#8E24AA,0,0,0,0,0,IV,
 maribavir,mcg,,,mg PO bid,"mg PO,mg PO bid",#6D4C41,0,0,0,0,0,IV,Other
 oseltamivir,ng,,,mg PO bid,"mg PO,mg PO bid,mg PO qd,mg/kg PO,mg/kg PO bid,mg/kg PO qd",#5C7A29,0,0,0,0,0,IV,Other
 oseltamivirCarboxylate,ng,,,,,#9BB86A,0,0,0,0,0,IV,
-clopidogrel,ng,,,mg PO qd,"mg PO,mg PO qd",#7B5EA7,0,0,0,0,0,IV,Other
+clopidogrel,ng,,,mg PO qd,"mg PO,mg PO qd",#7B5EA7,0,0,0,0,0,IV,Anticoagulants
 clopidogrelH4,ng,,,,,#B9A3D6,0,0,0,0,0,IV,
 baloxavir,ng,,,mg PO,"mg PO,mg/kg PO",#8C6BB1,0,0,0,0,0,IV,Other
 baloxavirKoshimichi,ng,,,mg PO,"mg PO,mg/kg PO",#8C6BB1,0,0,0,0,0,IV,

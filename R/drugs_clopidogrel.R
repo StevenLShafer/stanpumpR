@@ -88,6 +88,10 @@
 # cohort's mean age of 65.4 years.  The absorption rate and FM are not
 # scaled.  With the switch off the published values are used as printed.
 #
+# CATEGORY.  Listed with the anticoagulants as an antiplatelet drug (Steven
+# L. Shafer, 2026-12-02), so it carries their research-use caution and a row
+# in inst/extdata/anticoagulantRegistry.csv (data-raw/anticoagulantRegistry.R).
+#
 # PREGNANCY.  No pharmacokinetic study of clopidogrel in pregnant women was
 # found; nothing is applied (pregnancyRegistry).
 #

@@ -3839,7 +3839,7 @@ registry <- rbind(
       source_url = "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=342832b5-1a32-4bea-bc49-ab0fd152154e",
       to_obtain = "",
       notes = "Oxypurinol is cleared by the kidney, filtered and largely reabsorbed like urate (label), and the model's clearance is a power (0.58) of Cockcroft-Gault creatinine clearance, so the rise in filtration of pregnancy would be expected to raise it; how much depends on tubular reabsorption, which is not measured in pregnancy, so it is recorded, not applied. The label gives Pregnancy Category C and no human pharmacokinetic data."),
-  row("clopidogrel", "Other", "unknown",
+  row("clopidogrel", "Anticoagulants", "unknown",
       finding = "No pharmacokinetics of clopidogrel or its active thiol metabolite in pregnant women were found (PubMed searched 2026-12-02: 'clopidogrel pregnancy pharmacokinetics', 6 records, every one checked). They are a case series of transfer into human milk at 7 to 14 months postpartum (Van Neste 2025, PMID 40235546) and reviews of antiplatelet drugs in pregnancy, neuraxial anaesthesia and cardiovascular pharmacotherapy in women; none measures maternal clearance or active-metabolite formation in pregnancy.",
       applied = "",
       cl_factor = NA, v_factor = NA, f_factor = NA, gfr_factor = NA,
