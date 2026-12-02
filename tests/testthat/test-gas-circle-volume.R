@@ -137,24 +137,53 @@ test_that("nothing is vented that was not delivered, at any flow", {
   expect_gt(min(diff(vented)), -1e-6)
 })
 
-test_that("at a step in altitude the reservoir keeps its composition", {
-  d <- circleRows(list("oxygen", 0, 1, "L/min"), list("air", 0, 1, "L/min"),
-                  list("ventilation", 0, 5, "L/min"))
-  events <- function(altitude) {
+test_that("at a step in altitude the reservoir gains nothing that was not delivered", {
+  d <- circleRows(list("oxygen", 0, 1, "L/min"), list("sevoflurane", 0, 2, "%"),
+                  list("ventilation", 0, 5, "L/min"), list("sevoflurane", 15, 0, "%"))
+  events <- function(first, second) {
     ev <- data.frame(Time = c(0, 20))
-    high <- checkPhysiologyEvent(c(altitude = altitude))
-    for (f in PHYSIOLOGY_EVENT_FIELDS) ev[[f]] <- c(physiologyEventNormal()[[f]], high[[f]])
+    a <- checkPhysiologyEvent(c(altitude = first)); b <- checkPhysiologyEvent(c(altitude = second))
+    for (f in PHYSIOLOGY_EVENT_FIELDS) ev[[f]] <- c(a[[f]], b[[f]])
     ev
   }
-  sim <- circleRun(d, maximum = 30, physiologyEvents = events(3000))
-  i <- which(diff(sim$timeLine) == 0 & sim$timeLine[-1] == 20)
-  expect_length(i, 1)
-  before <- vapply(sim$reservoir, function(x) x[i], numeric(1))
-  after <- vapply(sim$reservoir, function(x) x[i + 1], numeric(1))
-  expect_equal(after / sum(after), before / sum(before), tolerance = 1e-10)
-  ratio <- gasLungPressureRatio(sim$bodySteps$body[[sim$bodyRow[i + 1]]]) /
-    gasLungPressureRatio(sim$bodySteps$body[[sim$bodyRow[i]]])
-  expect_equal(sum(after) / sum(before), ratio, tolerance = 1e-10)
+  across <- function(first, second) {
+    sim <- circleRun(d, maximum = 30, physiologyEvents = events(first, second))
+    i <- which(diff(sim$timeLine) == 0 & sim$timeLine[-1] == 20)
+    list(before = vapply(sim$reservoir, function(x) x[i], numeric(1)),
+         after = vapply(sim$reservoir, function(x) x[i + 1], numeric(1)),
+         ratio = gasLungPressureRatio(sim$bodySteps$body[[sim$bodyRow[i + 1]]]) /
+           gasLungPressureRatio(sim$bodySteps$body[[sim$bodyRow[i]]]))
+  }
+  # a descent, the vaporizer off: the reservoir holds what it held (Devin's
+  # review of PR 1161)
+  down <- across(3000, 0)
+  expect_gt(down$ratio, 1.3)
+  expect_gt(down$before[["sevoflurane"]], 0.1)
+  expect_equal(down$after, down$before, tolerance = 1e-12)
+  # an ascent: gas leaves at its composition
+  up <- across(0, 3000)
+  expect_equal(up$after, up$before * up$ratio, tolerance = 1e-10)
+})
+
+# Devin's review of PR 1161: with rebreathing the agent in the reservoir comes
+# back, and the washout that dropped it lost agent at the whole alveolar
+# ventilation
+test_that("the rebreathing washout carries the reservoir", {
+  d <- data.frame(Drug = c("oxygen", "sevoflurane", "ventilation"), Time = 0, Dose = c(1, 2, 6))
+  sim <- simulateGases(d, weight = 70, age = 40, maximum = 30)
+  w <- gasWashout(sim, d, weight = 70, rebreathing = TRUE)
+  expect_equal(ncol(w$rate$sevoflurane), 5)
+  # the washout's brain at 5 and 20 minutes after the agent is turned off at
+  # 30 is the engine's with the vaporizer off and nothing else changed, the
+  # uptake coupling apart (the washout has none)
+  n <- length(sim$timeLine)
+  brain <- function(after) sum(w$amplitude$sevoflurane[n, 3, ] * exp(-w$rate$sevoflurane[n, ] * after))
+  off <- rbind(d, data.frame(Drug = "sevoflurane", Time = 30, Dose = 0))
+  forward <- simulateGases(off, weight = 70, age = 40, maximum = 60)
+  ref <- function(t) stats::approx(forward$timeLine, forward$state$sevoflurane[, 3], t, ties = "ordered")$y
+  expect_equal(brain(5), ref(35), tolerance = 0.02)
+  expect_equal(brain(20), ref(50), tolerance = 0.03)
+  expect_equal(sum(w$amplitude$sevoflurane[n, 3, ]), sim$state$sevoflurane[n, 3], tolerance = 1e-8)
 })
 
 test_that("the Visualizer counts the agent the circuit holds", {

@@ -87,8 +87,6 @@ test_that("a volatile agent alone: matches turning it off with no rebreathing", 
 
 
 test_that("no rebreathing: the answer does not depend on the fresh gas flow in use", {
-  # the ideal circuit's own algebra: no reservoir (gasCircleRows())
-  local_mocked_bindings(GAS_CIRCLE_VOLUME = 0)
   # Same vaporiser, same ventilation, same brain tension reached by different
   # routes is not available, so compare the WASHOUT instead: once the flow is
   # turned up, what it was before does not matter.  Low flow slows the
@@ -212,8 +210,6 @@ test_that("a tissue still filling when the agent is turned off is followed over 
 
 
 test_that("exact MAC: air in the fresh gas, low flow, a change of settings, a heavy patient", {
-  # the ideal circuit's own algebra: no reservoir (gasCircleRows())
-  local_mocked_bindings(GAS_CIRCLE_VOLUME = 0)
   # Desflurane and nitrous oxide in oxygen and air at 100 kg, turned down to a
   # low flow at 20 minutes.  Nitrogen goes on being inspired after the agents
   # are off, and the ventilation and cardiac output are not the 70 kg ones.

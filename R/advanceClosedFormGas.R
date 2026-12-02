@@ -1594,12 +1594,17 @@ advanceClosedFormGas <- function(
           }, numeric(1))
         }
         state <- gasStateAcrossPressure(state, from, body, circuit, inspired = drawn)
-        # The reservoir is a bag: it keeps its composition, so each tension
-        # goes with the lungs' dry gas pressure
+        # The reservoir at a step in the lungs' dry gas pressure, as the
+        # lungs are taken (gasStateAcrossPressure()): where the pressure
+        # falls, gas leaves at its composition and every tension falls with
+        # it; where it rises the reservoir keeps what it holds, since
+        # nothing has been delivered to fill it (Devin's review of PR 1161:
+        # scaled up, a descent added 19 mL of sevoflurane to 40 with the
+        # vaporizer off).  The exhaled gas refills it over the next minutes.
         if (!is.null(reservoir)) {
           dry <- gasPressureRatio(body) * gasHumidityRatio(body) /
             (gasPressureRatio(from) * gasHumidityRatio(from))
-          for (g in names(reservoir)) reservoir[[g]] <- reservoir[[g]] * dry
+          if (dry < 1) for (g in names(reservoir)) reservoir[[g]] <- reservoir[[g]] * dry
         }
         # At a fall in pressure the alveolar gases leave at their composition,
         # but the arterial blood then returns part of the carbon dioxide the

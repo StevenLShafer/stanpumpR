@@ -43,8 +43,9 @@ circuit to model.}
 a list with \code{Time}, \code{rate} (per gas, an nT x K matrix of
 positive decay rates per minute) and \code{amplitude} (per gas, an
 nT x 5 x K array: time point, compartment, exponential), where K is 5 for
-rebreathing in a semi-closed circuit and 4 otherwise; or NULL if there is
-no simulation.
+rebreathing in a semi-closed circuit, or in the ideal circuit with its
+reservoir of exhaled gas (\code{gasCircleRows()}), and 4 otherwise; or
+NULL if there is no simulation.
 Compartments are numbered as in the engine: 1 circuit, 2 alveolar,
 3 vessel-rich group, 4 muscle, 5 fat.
 }

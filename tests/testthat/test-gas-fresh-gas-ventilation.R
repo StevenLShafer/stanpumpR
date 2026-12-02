@@ -135,8 +135,6 @@ test_that("more inspiration, or more fresh gas, is more ventilation: end-tidal r
 })
 
 test_that("the time until threshold runs at the ventilation the least flow without rebreathing delivers", {
-  # the ideal circuit's own algebra: no reservoir (gasCircleRows())
-  local_mocked_bindings(GAS_CIRCLE_VOLUME = 0)
   body <- gasShuntBody(70)
   expect_equal(gasWashoutVentilation(6, 0.3, body), 6 * 0.7)
   body$ieRatio <- 2
@@ -151,7 +149,9 @@ test_that("the time until threshold runs at the ventilation the least flow witho
     utils::tail(gasRecoveryTime(gasWashout(s, d), "sevoflurane", 0.18), 1)
   }, 0)
   expect_true(all(diff(time) > 0))
-  expect_equal(round(time, 1), c(7.8, 8.5, 9.1))
+  # (7.8 until the circle had its reservoir of exhaled gas, 2026-12-02: the
+  # state the washout starts from is a little lower)
+  expect_equal(round(time, 1), c(7.7, 8.5, 9.1))
   # ... and it does not depend on the fresh gas flow in use at the time,
   # only through the state it left
   s <- simulateGases(d, weight = 70, age = 40, maximum = 30)
