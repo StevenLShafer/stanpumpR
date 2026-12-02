@@ -77,7 +77,7 @@ PLAN = {1: "timeout", 2: "card", 3: REFUSED, 4: REFUSED, 5: "card", 6: REFUSED, 
 # left where it is and no other model is tried (CodeRabbit, #1173).
 DRAFT = "---\nfile: X.pdf\ndigest_by: Claude Code (digest session), 2026-12-02\nverification: \n"
 sys.path.insert(0, os.path.dirname(HERE))
-from cards import card_author, card_truncated, TRUNCATION_HEADINGS   # noqa: E402  (no side effects at import)
+from cards import card_author, card_truncated, card_unfinished, TRUNCATION_HEADINGS   # noqa: E402
 CARD = ("---\nfile: X.pdf\ndigest_by: Claude Opus 5.5 (unattended digest_run.py), 2026-12-02\n---\n"
         + "".join("\n## %s\nText.\n" % h for h in TRUNCATION_HEADINGS))
 FRAGMENT = "---\nfile: X.pdf\npmid: 1\ncitation: \"Hung OR, Varvel JR, Shafer SL. Thiopental pharm"
@@ -143,6 +143,7 @@ ns = {"os": os, "time": time, "json": json, "re": re, "subprocess": subprocess, 
       "CLAUDE": "claude.exe", "BATCH_TIMEOUT": 75 * 60, "stamp": "TEST-0000", "sha": "deadbeef",
       "today": "2026-11-19", "base": "PROMPT {CHECKOUT} {SHA} {CARDS}\n", "log": [],
       "queued_at": time.time(), "cards": types.SimpleNamespace(card_author=card_author, card_truncated=card_truncated,
+                                     card_unfinished=card_unfinished,
                                      git=stub_git),
       "shutil": shutil,
       # T_LOOP_F was refused on 5.5 in an earlier run, so it starts this one on Opus 5 (2026-12-02)

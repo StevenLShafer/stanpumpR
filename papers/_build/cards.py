@@ -226,6 +226,25 @@ TRUNCATION_HEADINGS = ["Study", "Model and parameters", "Pharmacodynamics and en
                        "Caveats", "Used by stanpumpR", "Verification against stanpumpR"]
 
 
+def card_unfinished(path):
+    """True for a card the unattended runner must not count as written: a fragment (card_truncated()),
+    or a card whose frontmatter closed but whose body stops before its last section, "Verification against
+    stanpumpR", which the runner's prompt requires of every card.
+
+    Wider than card_truncated() on purpose, and used only for the runner's own cards: of the 121 cards of
+    run 20261202-0404, four stopped in the frontmatter and three in the body (PMID_3094407 and
+    PMID_30601144_aam after "Pharmacodynamics and end points", PMID_2135015 inside "Caveats"), every one with
+    the CLI exiting 0.  digest_prep.py keeps the narrow test, because what it re-queues gets overwritten and
+    a hand-written card may follow an older template."""
+    if card_truncated(path):
+        return True
+    try:
+        text = open(path, encoding="utf-8", errors="replace").read().replace("\r\n", "\n")
+    except OSError:
+        return False
+    return re.search(r"^## Verification against stanpumpR\b", text, re.M) is None
+
+
 def card_author(path):
     """(digest_by, protected): a card is protected from unattended rewriting unless the unattended
     runner wrote it and nobody has revised or reviewed it since."""
@@ -288,8 +307,8 @@ def commit_and_push(stamp, stems, sha, say=print):
     for p in pending:
         full = os.path.join(TREE, p)
         ours = stem_of(p) in stems or (os.path.exists(full) and not card_author(full)[1])
-        if os.path.exists(full) and card_truncated(full):
-            ours = False       # a card cut off mid-write is never committed, whoever wrote it (PR #1173)
+        if ours and os.path.exists(full) and card_unfinished(full):
+            ours = False       # a card cut off mid-write is never committed (PR #1173)
         (mine if ours and p.endswith(".md") and os.path.basename(p) != "README.md" else left).append(p)
     if left:
         say("cards: leaving %d uncommitted file(s) this run did not write: %s" % (len(left), ", ".join(left[:8])))

@@ -812,7 +812,7 @@ try:
             # is put back as it was (removed, or the card it replaced restored) and the paper goes to the
             # next model at once, as a refusal does.  The test is digest_prep.py's own, shared through
             # cards.py, so a fragment the runner keeps is one STATUS.md would also call a card.
-            cut = [s for s in entries if cards.card_truncated(os.path.join(CARDS, s + ".md"))]
+            cut = [s for s in entries if cards.card_unfinished(os.path.join(CARDS, s + ".md"))]
             # An unfinished card that names a session as its writer, or was revised or reviewed, is a person's
             # draft saved while the model ran: left where it is, and the paper's turn ends (CodeRabbit, #1173).
             # A fragment cut off before its digest_by line names nobody, which is why the line is required.

@@ -118,6 +118,18 @@ with tempfile.TemporaryDirectory() as tmp:
             check(card_author(p)[1] is protected,
                   "%s: %s" % (name, "kept for a person" if protected else "retried by the unattended run"))
 
+print("card_unfinished(): what the runner will not count as a card")
+from cards import card_unfinished   # noqa: E402
+with tempfile.TemporaryDirectory() as tmp:
+    body_cut = FULL[:FULL.index("\n## Covariates")] + "\n- a line cut off mid"
+    for name, text, unfinished in [("complete", FULL, False), ("fragment", FRAG.decode("utf-8"), True),
+                                   ("cut off in the body", body_cut, True)]:
+        p = os.path.join(tmp, name + ".md")
+        open(p, "w", encoding="utf-8").write(text)
+        check(card_unfinished(p) is unfinished, "%s: unfinished is %s" % (name, unfinished))
+        if name == "cut off in the body":
+            check(card_truncated(p) is False, "...which digest_prep's narrow test does not re-queue")
+
 print("card_author() on complete cards")
 with tempfile.TemporaryDirectory() as tmp:
     for name, data, protected in [
