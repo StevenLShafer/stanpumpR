@@ -272,19 +272,31 @@ is the sentence they are waiting for; *"filed 15, 1,295 in archive"* is bookkeep
 
 ## When the safeguards halt a paper
 
-**A paper that Opus 5.5's safeguards halt with a `[bio]` flag goes back to Opus 5 (`claude-opus-5`).**
-This is Steven L. Shafer's standing rule (2026-12-01), so don't ask him again. It covers every piece of
-work on a paper: a card, a re-read, a screen of another reader's questions, a comparison of two cards.
-These are pharmacokinetics papers, and the flags on them have so far all been false.
+**A paper that Opus 5.5's safeguards halt with a `[bio]` flag goes back to Opus 5 (`claude-opus-5`), and
+then to Sonnet 5 (`claude-sonnet-5`).** This is Steven L. Shafer's standing rule (2026-12-01, the chain
+extended 2026-12-02), so don't ask him again. It covers every piece of work on a paper: a card, a re-read,
+a screen of another reader's questions, a comparison of two cards. These are pharmacokinetics papers, and
+the flags on them have so far all been false.
 
-- **The digest batch already does this.** `digest_run.py` (`FALLBACK_MODEL`, PR #1141) handles it in
-  three steps:
-  - A paper flagged while paired with another is retried alone.
-  - A paper flagged alone is retried on `claude-opus-5`, after the capped queue, at most
-    `FALLBACK_TRIES` times.
-  - A paper flagged on both models is listed for a hand digest.
+- **The digest batch already does this.** `digest_run.py` (`MODEL_CHAIN`; PR #1141, extended 2026-12-02) runs
+  **one paper per call** (`BATCH` is 1) and walks each paper down the chain **within the same run**:
+  - `claude-opus-5-5`, passed explicitly, so every card records the model that wrote it;
+  - on a refusal, `claude-opus-5` at once;
+  - on a refusal there, `claude-sonnet-5` at once;
+  - refused on all three: listed for a hand digest (or ChatGPT after the retention check) and never
+    retried automatically.
 
+  A run can end between the steps, so the log says where each paper resumes. A fallback step that wrote no
+  card and was not refused counts against `MODEL_TRIES` (2), and then the paper goes to the hand list; a
+  model the CLI reports unavailable is skipped for the rest of that run, and the paper stays queued at that
+  step. Carried-over papers run after the capped queue. `update.bat` and `digests.bat` now process the
+  **whole backlog** by default (`--cap all`, Shafer, 2026-12-02); `digests.bat 20` still does twenty.
   On 2026-12-01 Opus 5 wrote cards for all 12 papers Opus 5.5 had refused.
+- **Which model wrote a card is in the workbook.** The References sheet's **Digest LLM** column
+  (`build.py`) reads each card's `digest_by:`: "Claude Opus 5.5", "Claude Opus 5", "Claude Sonnet 5",
+  ChatGPT or Gemini where one is named, "NA" for a card that names none (every unattended card written
+  before 2026-12-02 says only "Claude"), and empty where the paper has no card. Shafer hands the less
+  capable models' cards to outside auditors first, so a card written on a fallback must say so.
 - **In a session, run the work in a headless Opus 5 process.** This applies when a subagent, or a turn of
   this session, is halted on paper work. Don't redo the work in the halted session; the safeguards
   cover that conversation too.

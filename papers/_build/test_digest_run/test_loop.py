@@ -1,9 +1,12 @@
-"""Test the real batch loop out of _build\\digest_run.py: a batch that times out must be logged, counted and
-followed by the next batch, and a card must be logged the moment it appears rather than when the batch returns.
+"""Test the real batch loop out of _build\\digest_run.py: one paper per call, each paper walked down the model
+chain within the run, a batch that times out logged, counted and followed by the next, and a card logged the
+moment it appears rather than when the batch returns.
 
 The loop's text is exec'd verbatim from the file; only run_claude is stubbed (it has its own tests), so this is
-the shipped loop, not a copy.  The stub stands in for: batch 1, a claude that writes nothing and has to be
-killed at the deadline; batch 2, a claude that writes both cards while it runs and exits 0.
+the shipped loop, not a copy.  The stub stands in for, in order: a claude that writes nothing and has to be
+killed at the deadline; one that writes the card; the whole chain on one paper (refused on Opus 5.5, refused on
+Opus 5, a card on Sonnet 5); a paper refused on all three; a Sonnet 5 that reports itself unavailable; and the
+paper after it, whose Sonnet 5 step is then skipped.
 """
 import io, json, os, re, subprocess, sys, tempfile, time, types
 
@@ -19,12 +22,16 @@ text = io.open(SRC, encoding="utf-8").read()
 start = text.index("    for i, planned in enumerate(batches):")
 end = text.index("    # 5. refresh STATUS.md")
 loop = "if True:\n" + text[start:end]
-# The loop calls save_log() (atomic since 2026-11-21, CodeRabbit PR #844), so the namespace needs
-# it.  Taken from the file rather than stubbed, so the log writing under test is the shipped one.
+# The loop calls save_log() (atomic since 2026-11-21, CodeRabbit PR #844) and touch_lock() (the lock
+# refresh, 2026-12-02), so the namespace needs both.  Taken from the file rather than stubbed, so the
+# log writing and the lock refresh under test are the shipped ones.
 saver = text[text.index("def save_log(entries):"):text.index("\n# THIS interpreter")]
-print("exec'ing %d lines of the real batch loop, plus save_log()" % loop.count("\n"))
+print("exec'ing %d lines of the real batch loop, plus save_log() and touch_lock()" % loop.count("\n"))
 
 said, written_log = [], os.path.join(WORK, "loop_log.json")
+LOCK = os.path.join(WORK, "loop.lock")
+LOCK_HELD = {"pid": 4242, "host": "TESTHOST", "started": "TEST-0000"}
+json.dump(LOCK_HELD, io.open(LOCK, "w", encoding="utf-8"))    # the run takes the lock in section 1
 
 
 def say(msg):
@@ -34,6 +41,10 @@ def say(msg):
 
 calls = []
 on_disk = []      # (stem, was its entry already ON DISK when tick() returned?) -- checked below
+lock_seen = []    # the calls that FOUND the lock file; each one then deletes it, so the next call
+                  # finds it again only if the loop rewrote it after the paper (touch_lock(), 2026-12-02).
+                  # Deleting it is how the refresh is observed without reading an mtime: the whole run
+                  # takes under a second here, so two writes could share a timestamp.
 
 
 def logged_now(stem):
@@ -51,21 +62,34 @@ def logged_now(stem):
         return False
 
 
+REFUSED = "API Error: this request's safeguards flagged the conversation"
+GONE = "There's an issue with the selected model (claude-sonnet-5). It may not exist."
+# What each call does, in the order the chain makes them.  A, timed out on the default model; B, a card at
+# once; C, refused twice and carded by Sonnet 5; D, refused on all three; E, refused twice and then Sonnet 5
+# reports itself unavailable; F, carried over to Opus 5 by the log, refused there, its Sonnet 5 step skipped.
+PLAN = {1: "timeout", 2: "card", 3: REFUSED, 4: REFUSED, 5: "card", 6: REFUSED, 7: REFUSED, 8: REFUSED,
+        9: REFUSED, 10: REFUSED, 11: GONE, 12: REFUSED}
+
+
 def stub_run_claude(cmd, prompt, scratch, timeout, tick=None, poll=5.0):
-    """batch 1: nothing written, killed at the deadline.  batch 2: cards appear while it runs."""
+    """One call per paper per model.  The cmd says which model, the prompt which paper."""
     n = len(calls) + 1
     stems = re.findall(r"T_LOOP_\w+", prompt)   # the loop puts the batch in the prompt
-    calls.append({"n": n, "stems": stems, "timeout": timeout, "cmd": list(cmd), "prompt": prompt})
-    if n == 1:
+    model = cmd[cmd.index("--model") + 1]
+    calls.append({"n": n, "stems": stems, "model": model, "timeout": timeout, "cmd": list(cmd),
+                  "prompt": prompt})
+    if os.path.exists(LOCK):
+        lock_seen.append(n)
+        os.remove(LOCK)
+    what = PLAN.get(n, REFUSED)
+    if what == "timeout":
         for _ in range(3):
-            tick()                                  # no card appears, so no entry should be made
+            tick()                              # no card appears, so no entry should be made
             time.sleep(0.2)
-        on_disk.append(("T_LOOP_A", logged_now("T_LOOP_A")))   # still false: no card yet
+        on_disk.append((stems[0], logged_now(stems[0])))        # still false: no card yet
         return "timed out after 75 min; its process tree was ended and the run went on.\nnothing to show", "timeout"
-    if n == 3:     # the retry on FALLBACK_MODEL, refused there too: no card, flagged
-        return "API Error: Opus 5's safeguards flagged this session", 1
-    if n == 4:     # the next retry: FALLBACK_MODEL is unavailable, and the CLI says so at startup
-        return "There's an issue with the selected model (claude-opus-5). It may not exist.", 1
+    if what != "card":
+        return what, 1
     time.sleep(0.4)    # as a real batch does: a card cannot appear within the ~1.4 ms in which a
                        # file's timestamp can still read as older than t0 (measured on this machine)
     for s in stems:
@@ -73,34 +97,36 @@ def stub_run_claude(cmd, prompt, scratch, timeout, tick=None, poll=5.0):
         time.sleep(0.1)
         tick()                                      # each card is logged here, mid-batch
         on_disk.append((s, logged_now(s)))          # ...and on disk before the next one
-    return "fake: wrote the cards", 0
+    return "fake: wrote the card", 0
 
 
+CHAIN = ["claude-opus-5-5", "claude-opus-5", "claude-sonnet-5"]
 ns = {"os": os, "time": time, "json": json, "re": re, "subprocess": subprocess, "sys": sys,
       "say": say, "run_claude": stub_run_claude,
       "CARDS": CARDS, "LOG": written_log, "LOCAL": WORK, "SNAP": r"C:\snap", "ARCH": HERE,
       "CLAUDE": "claude.exe", "BATCH_TIMEOUT": 75 * 60, "stamp": "TEST-0000", "sha": "deadbeef",
       "today": "2026-11-19", "base": "PROMPT {CHECKOUT} {SHA} {CARDS}\n", "log": [],
       "queued_at": time.time(), "cards": types.SimpleNamespace(card_author=lambda p: (None, False)),
-      # T_LOOP_E was refused alone by the default model, so the loop retries it on FALLBACK_MODEL (2026-12-01)
-      "on_fallback": {"T_LOOP_E", "T_LOOP_F", "T_LOOP_G"}, "FALLBACK_MODEL": "claude-opus-5",
-      "FALLBACK_DIGEST_BY": "Claude Opus 5 (unattended digest_run.py, retried on claude-opus-5)",
-      "UNTRIED_MAX_MINUTES": 1}
-# The batches come from the SHIPPED batch construction, not a hand-built list (CodeRabbit, PR #1141): a
-# mixed queue first, to check that a paper on the fallback runs alone and the others still pair, then the
-# queue whose batches the loop below runs.
-build = "if True:\n" + text[text.index("    batches, pair = [], []"):start]
-mixed = {"queue": ["P1", "F1", "P2", "P3", "R1", "P4", "F2", "P5"], "flagged_pair": {"R1"},
-         "on_fallback": {"F1", "F2"}, "BATCH": 2}
-exec(compile(build, SRC, "exec"), mixed)
-built_mixed = mixed["batches"]
-ns["queue"], ns["flagged_pair"], ns["BATCH"] = (["T_LOOP_A", "T_LOOP_B", "T_LOOP_C", "T_LOOP_D", "T_LOOP_E",
-                                                "T_LOOP_F", "T_LOOP_G"], set(), 2)
-exec(compile(build, SRC, "exec"), ns)
-exec(compile(saver, SRC, "exec"), ns)     # def save_log, as shipped
+      # T_LOOP_F was refused on 5.5 in an earlier run, so it starts this one on Opus 5 (2026-12-02)
+      "start_step": {"T_LOOP_F": 1},
+      "MODEL_CHAIN": CHAIN, "MODEL_NAMES": {"claude-opus-5-5": "Claude Opus 5.5",
+                                            "claude-opus-5": "Claude Opus 5",
+                                            "claude-sonnet-5": "Claude Sonnet 5"},
+      "UNTRIED_MAX_MINUTES": 1,
+      # touch_lock() reads these; `dry` is False, so the lock really is rewritten after every call
+      "LOCK": LOCK, "dry": False, "LOCK_HELD": LOCK_HELD}
+# digest_by_at() and the batch construction come from the SHIPPED file, not hand-built here, so this
+# tests what runs (CodeRabbit, PR #1141).
+ns["queue"] = ["T_LOOP_A", "T_LOOP_B", "T_LOOP_C", "T_LOOP_D", "T_LOOP_E", "T_LOOP_F"]
+ns["BATCH"] = int(re.search(r"^BATCH = (\d+)$", text, re.M).group(1))
+ns["ocrd"], ns["manifest"] = set(), []   # none of these papers is a scan
+exec(compile("if True:\n" + text[text.index("    batches = [queue["):start], SRC, "exec"), ns)
+exec(compile(text[text.index("def digest_by_at(step):"):text.index("\nargs = sys.argv[1:]")], SRC, "exec"), ns)
+exec(compile(saver, SRC, "exec"), ns)     # def save_log and def touch_lock, as shipped
 # the startup-diagnostic pattern the loop reads, as shipped (CodeRabbit, PR #1141)
 pat = text[text.index("STARTUP_FAILURE = re.compile("):]
 exec(compile(pat[:pat.index("re.I)"+chr(10)) + len("re.I)"+chr(10))], SRC, "exec"), ns)
+built = ns["batches"]
 exec(compile(loop, SRC, "exec"), ns)
 
 log = ns["log"]
@@ -114,55 +140,134 @@ def check(ok, msg):
 
 
 print("\nlog entries: %s" % json.dumps(log, indent=None))
-check(len(calls) == 4, "batches 1-4 ran: the timed-out batch 1 was FOLLOWED BY the rest (%d calls)" % len(calls))
-check(not any("T_LOOP_G" in c["stems"] for c in calls) and "T_LOOP_G" not in {e["stem"] for e in log},
-      "once the fallback model was unavailable, the run's next retry was skipped, and not logged as a try")
-check("- T_LOOP_G: retry skipped, claude-opus-5 is not available this run; it stays queued" in "\n".join(said),
-      "the skipped retry is reported")
-t = {e["stem"]: e for e in log}
-check(sorted(t) == ["T_LOOP_A", "T_LOOP_B", "T_LOOP_C", "T_LOOP_D", "T_LOOP_E", "T_LOOP_F"],
-      "every stem of every batch that ran is logged")
-check(t["T_LOOP_F"]["untried"] is True and not t["T_LOOP_F"]["flagged"],
-      "a retry the unavailable model never saw is logged untried, not flagged")
-check(all(t[s]["exit"] == "timeout" and not t[s]["card_written"] for s in ("T_LOOP_A", "T_LOOP_B")),
-      "batch 1's stems are counted with exit 'timeout' and no card")
-check(all(t[s]["exit"] == 0 and t[s]["card_written"] for s in ("T_LOOP_C", "T_LOOP_D")),
-      "batch 2's stems are counted with exit 0 and a card")
-check(not any(e["exit"] == "running" for e in log), "no entry is left at the provisional 'running'")
-check(all(isinstance(e["minutes"], float) or isinstance(e["minutes"], int) for e in log), "every entry has minutes")
-# the whole point of item 4: the card line is in the report BEFORE the batch's output block
 lines = "\n".join(said)
-i_card = lines.index("- T_LOOP_C: card written")
-i_out = lines.index("fake: wrote the cards")
+by_call = [(c["stems"], c["model"]) for c in calls]
+
+# 1. one paper per call, and the chain within the run
+check(ns["BATCH"] == 1, "the shipped BATCH is 1: one paper per call to Claude")
+check(built == [[s] for s in ns["queue"]],
+      "the shipped batch construction gives one paper per batch (%s)" % built)
+check(all(len(c["stems"]) == 1 for c in calls), "every call carried exactly one paper")
+check(by_call == [(["T_LOOP_A"], CHAIN[0]),                       # timed out: no chain
+                  (["T_LOOP_B"], CHAIN[0]),                       # card on the default model
+                  (["T_LOOP_C"], CHAIN[0]), (["T_LOOP_C"], CHAIN[1]), (["T_LOOP_C"], CHAIN[2]),
+                  (["T_LOOP_D"], CHAIN[0]), (["T_LOOP_D"], CHAIN[1]), (["T_LOOP_D"], CHAIN[2]),
+                  (["T_LOOP_E"], CHAIN[0]), (["T_LOOP_E"], CHAIN[1]), (["T_LOOP_E"], CHAIN[2]),
+                  (["T_LOOP_F"], CHAIN[1])],
+      "each paper walked the chain as far as it had to, in one run (%s)" % by_call)
+check(calls[1]["cmd"][1:4] == ["-p", "--model", "claude-opus-5-5"],
+      "the default model is passed explicitly, so a card always records which model wrote it")
+
+# 2. a card on a fallback model ends the paper's turn; a refusal on all three does not retry
+t = {}
+for e in log:                      # the last entry per stem is its outcome
+    t[e["stem"]] = e
+check(t["T_LOOP_C"]["card_written"] and t["T_LOOP_C"]["model"] == "claude-sonnet-5",
+      "a paper refused twice got its card from Sonnet 5, and the log says so")
+check(len([e for e in log if e["stem"] == "T_LOOP_C"]) == 3
+      and [e["model"] for e in log if e["stem"] == "T_LOOP_C"] == CHAIN,
+      "every step of a chained paper is logged, with its own model")
+check(all(e["flagged"] for e in log if e["stem"] == "T_LOOP_D") and not t["T_LOOP_D"]["card_written"],
+      "a paper refused on every model is logged flagged at each step, with no card")
+check("- T_LOOP_D: refused on every model (%s); digest it by hand, or hand it to ChatGPT after Shafer's "
+      "retention check" % ", ".join(CHAIN) in lines,
+      "the report says a paper refused on every model needs a hand digest")
+refusals = [m for m in said if m.startswith("- T_LOOP_C: the safeguards refused")]
+check(refusals == ["- T_LOOP_C: the safeguards refused it on claude-opus-5-5",
+                   "- T_LOOP_C: the safeguards refused it on claude-opus-5"],
+      "the report names the model each refusal came from (%s)" % refusals)
+check(lines.count("refused on every model") == 1,
+      "only the paper refused on all three is announced as needing a hand digest")
+
+# 3. an unavailable model ends that step for the rest of the run
+check(t["T_LOOP_E"]["untried"] is True and not t["T_LOOP_E"]["flagged"],
+      "a step the unavailable model never saw is logged untried, not flagged")
+check("NOTE: claude-sonnet-5 is not available to this CLI" in lines,
+      "the unavailable model is named in the report")
+check((["T_LOOP_F"], CHAIN[2]) not in by_call,
+      "the next paper's Sonnet 5 step was skipped, not tried again")
+check("- T_LOOP_F: not tried on claude-sonnet-5, which is not available this run; it stays queued at "
+      "that step" in lines, "the skipped step is reported")
+check(not any(e["stem"] == "T_LOOP_F" and e["model"] == "claude-sonnet-5" for e in log),
+      "the skipped step is not logged, so it counts as no try at all")
+
+# 4. a paper carried over from the log starts at its own step
+check([c["model"] for c in calls if c["stems"] == ["T_LOOP_F"]] == ["claude-opus-5"],
+      "a paper the log left on Opus 5 started there, and was not tried on Opus 5.5 again")
+
+# 5. digest_by names the model, and says why for a fallback
+check("digest_by: Claude Opus 5.5 (unattended digest_run.py), 2026-11-19" in calls[1]["prompt"],
+      "the default model's card is told to say Claude Opus 5.5")
+check("digest_by: Claude Opus 5 (unattended digest_run.py, retried on claude-opus-5 after Claude Opus 5.5's "
+      "safeguards refused it), 2026-11-19" in calls[3]["prompt"],
+      "the first fallback's card names Opus 5 and what refused it")
+check("digest_by: Claude Sonnet 5 (unattended digest_run.py, retried on claude-sonnet-5 after Claude Opus 5's "
+      "safeguards refused it), 2026-11-19" in calls[4]["prompt"],
+      "the second fallback's card names Sonnet 5 and Opus 5 before it")
+check(all("unattended" in c["prompt"].split("digest_by: ", 1)[1].split("\n")[0] for c in calls),
+      "every digest_by still says 'unattended', which cards.card_author() reads")
+
+# 6. what the earlier tests covered, unchanged by the chain
+check(all(t[s]["exit"] == "timeout" and not t[s]["card_written"] for s in ("T_LOOP_A",)),
+      "a timed-out paper is counted with exit 'timeout' and no card")
+check(t["T_LOOP_A"]["untried"] is False and t["T_LOOP_D"]["untried"] is False,
+      "a refusal or a timeout is a try; only an unavailable model or a logged-out CLI is not")
+check(by_call.count((["T_LOOP_A"], CHAIN[1])) == 0,
+      "a timeout does NOT descend the chain: only a safeguard refusal does")
+check(not any(e["exit"] == "running" for e in log), "no entry is left at the provisional 'running'")
+check(all(isinstance(e["minutes"], (float, int)) for e in log), "every entry has minutes")
+i_card = lines.index("- T_LOOP_B: card written")
+i_out = lines.index("fake: wrote the card")
 check(i_card < i_out, "the card was reported as it appeared, before the batch's output block")
 check(json.load(open(written_log))[0]["stem"] == "T_LOOP_A", "digest_run_log.json was written during the run")
 seen = dict(on_disk)
-check(seen.get("T_LOOP_A") is False, "batch 1's stem is NOT logged as carded while no card exists")
-check(on_disk and all(seen.get(s) for s in ("T_LOOP_C", "T_LOOP_D")),
-      "each of batch 2's cards was on disk in the log by the time its own tick() returned, "
-      "not at the end of the batch (observed: %s)" % on_disk)
-check("NO CARD" in lines and "- T_LOOP_A: NO CARD (see output)" in lines, "a batch with no card still says so")
-check(lines.count("## Batch") == 4, "every batch that ran appears in the report")
-check(built_mixed == [["F1"], ["P1", "P2"], ["R1"], ["P3", "P4"], ["F2"], ["P5"]],
-      "the shipped batch construction runs each fallback and pair-refused paper alone and pairs the rest (%s)"
-      % built_mixed)
-check(ns["batches"] == [["T_LOOP_A", "T_LOOP_B"], ["T_LOOP_C", "T_LOOP_D"], ["T_LOOP_E"], ["T_LOOP_F"],
-                        ["T_LOOP_G"]],
-      "the loop ran the batches the shipped construction built (%s)" % ns["batches"])
-# the retry on FALLBACK_MODEL (2026-12-01)
-check([c["cmd"][1:4] for c in calls] == [["-p", "--output-format", "text"], ["-p", "--output-format", "text"],
-                                         ["-p", "--model", "claude-opus-5"], ["-p", "--model", "claude-opus-5"]],
-      "only the retried stem's batch passes --model claude-opus-5")
-check("digest_by: Claude Opus 5 (unattended digest_run.py, retried on claude-opus-5), 2026-11-19" in calls[2]["prompt"]
-      and "digest_by: Claude (unattended digest_run.py), 2026-11-19" in calls[1]["prompt"],
-      "the retry's card is told to name Opus 5 in digest_by; an ordinary batch's is not")
-check(t["T_LOOP_E"]["flagged"] and t["T_LOOP_E"]["model"] == "claude-opus-5" and t["T_LOOP_E"]["batch_size"] == 1,
-      "a refusal on the retry is logged as flagged, alone, on claude-opus-5 (so the next run leaves it for a person)")
-check(t["T_LOOP_E"]["untried"] is False and t["T_LOOP_A"]["untried"] is False,
-      "a refusal or a timeout is a try; only an unavailable model or a logged-out CLI is not")
-check(all(t[s]["model"] is None for s in ("T_LOOP_A", "T_LOOP_B", "T_LOOP_C", "T_LOOP_D")),
-      "ordinary batches are logged with model None")
-check("## Batch 3: T_LOOP_E (on claude-opus-5)" in lines, "the report names the model a retry ran on")
+check(seen.get("T_LOOP_A") is False, "a paper with no card is NOT logged as carded")
+check(seen.get("T_LOOP_B") and seen.get("T_LOOP_C"),
+      "each card was on disk in the log by the time its own tick() returned, not at the end of the batch "
+      "(observed: %s)" % on_disk)
+check("- T_LOOP_A: NO CARD (see output)" in lines, "a batch with no card still says so")
+check(lines.count("## Batch") == len(calls), "every call appears in the report")
+check(lines.count("## Batch 3: T_LOOP_C (on claude-opus-5)") == 1, "the report names the model each call ran on")
+
+# 7. the lock is refreshed after every paper (2026-12-02): a whole-backlog run outlives LOCK_FOREIGN_HOURS
+check(lock_seen == list(range(1, len(calls) + 1)),
+      "every call found the lock file, though the call before it deleted one: the loop rewrites it after "
+      "every paper (found it on calls %s of %d)" % (lock_seen, len(calls)))
+check(os.path.exists(LOCK), "the lock is in place when the run ends")
+held = json.load(io.open(LOCK, encoding="utf-8"))
+check(held == LOCK_HELD, "the refreshed lock still names the same pid, host and started (%s)" % held)
+
+# 8. the DEFAULT model unavailable stops the run, rather than skipping its step paper by paper: nothing
+#    could be digested anyway, and a run that kept going would log a try against every paper in the queue.
+#    The same loop again, in a namespace of its own.
+stop_calls = []
+
+
+def stub_default_gone(cmd, prompt, scratch, timeout, tick=None, poll=5.0):
+    stop_calls.append(cmd[cmd.index("--model") + 1])
+    return "There's an issue with the selected model (claude-opus-5-5). It may not exist.", 1
+
+
+stop_said = []
+ns2 = dict(ns, run_claude=stub_default_gone, log=[], say=stop_said.append, start_step={},
+           queue=["T_STOP_A", "T_STOP_B"], LOG=os.path.join(WORK, "stop_log.json"))
+exec(compile("if True:\n" + text[text.index("    batches = [queue["):start], SRC, "exec"), ns2)
+exec(compile(saver, SRC, "exec"), ns2)     # save_log() and touch_lock() bound to ns2's log and LOG
+exec(compile(loop, SRC, "exec"), ns2)
+check(any(e.get("stem") == "T_STOP_A" and e.get("untried") for e in
+          json.load(io.open(os.path.join(WORK, "stop_log.json"), encoding="utf-8"))),
+      "the untried paper is saved to stop_log.json when the default model is unavailable (CodeRabbit, PR #1169)")
+check(stop_calls == ["claude-opus-5-5"],
+      "the run stopped after the first call: the default model being gone is not retried paper by paper (%s)"
+      % stop_calls)
+check(any(m.startswith("STOPPED: the default model claude-opus-5-5 is not available") for m in stop_said),
+      "the report says why the run stopped, and which constant to check")
+check(bool(ns2["stopped"]) and not ns2["model_down"],
+      "the run is STOPPED rather than the default model's step being marked down and every paper skipped")
+check(not any("not tried on" in m for m in stop_said),
+      "the second paper is not reported as skipped: the run ended before it")
+check([e["stem"] for e in ns2["log"]] == ["T_STOP_A"] and ns2["log"][0]["untried"] is True,
+      "the paper the CLI never ran is logged untried, so nothing counts against its tries")
 
 print("\n%s" % ("ALL PASS" if not fails else "FAILURES:\n  " + "\n  ".join(fails)))
 sys.exit(1 if fails else 0)

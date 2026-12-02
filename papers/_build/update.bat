@@ -53,6 +53,8 @@ rem A bundle, not a mirror, and deliberately STALE: the credible threat is tampe
 rem synced mirror would mirror it. Several generations are kept. Outside the && chain.
 
 popd
-rem Then write up to 20 missing digests unattended, in a separate minimized window so update.bat returns at once
-rem (digests.bat -> _build\digest_run.py; it exits immediately if a run is already going). Added 2026-10-28.
-start "stanpumpR digests" /min cmd /c call "%~dp0digests.bat" 20
+rem Then write EVERY missing digest unattended, in a separate minimized window so update.bat returns at once
+rem (digests.bat -> _build\digest_run.py; it exits immediately if a run is already going). Added 2026-10-28;
+rem the whole backlog rather than 20 since 2026-12-02, Shafer's decision, now that a paper the safeguards
+rem refuse goes down the model chain within the same run instead of waiting for the next one.
+start "stanpumpR digests" /min cmd /c call "%~dp0digests.bat" all
