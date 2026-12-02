@@ -119,6 +119,7 @@ ns = {"os": os, "time": time, "json": json, "re": re, "subprocess": subprocess, 
 # tests what runs (CodeRabbit, PR #1141).
 ns["queue"] = ["T_LOOP_A", "T_LOOP_B", "T_LOOP_C", "T_LOOP_D", "T_LOOP_E", "T_LOOP_F"]
 ns["BATCH"] = int(re.search(r"^BATCH = (\d+)$", text, re.M).group(1))
+ns["ocrd"], ns["manifest"] = set(), []   # none of these papers is a scan
 exec(compile("if True:\n" + text[text.index("    batches = [queue["):start], SRC, "exec"), ns)
 exec(compile(text[text.index("def digest_by_at(step):"):text.index("\nargs = sys.argv[1:]")], SRC, "exec"), ns)
 exec(compile(saver, SRC, "exec"), ns)     # def save_log and def touch_lock, as shipped

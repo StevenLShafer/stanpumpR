@@ -172,6 +172,11 @@ cap_text = (args[args.index("--cap") + 1] if "--cap" in args else "20").strip()
 cap_all = cap_text.lower() == "all"
 cap = None if cap_all else int(cap_text)
 dry = "--dry" in args
+# --scans: also take the OCR'd scans and the lower-tier accepted manuscripts, which a run leaves to an interactive
+# session by default (digest session's rule, 2026-10-28).  Steven L. Shafer, 2026-12-02: he wanted the digests caught
+# up overnight, and 90 of the 108 waiting were scans.  Such a card is told to read every number from the rendered
+# page, never the OCR text, and says in digest_by that it came from a scan, so it can be found and checked.
+with_scans = "--scans" in args
 os.makedirs(RUNS, exist_ok=True)
 stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M")
 report = os.path.join(RUNS, stamp + ".md")
@@ -500,7 +505,7 @@ try:
     on_fallback = {s for s, k in start_step.items()
                    if 0 < k < len(MODEL_CHAIN) and s not in spent}       # carried over, mid-chain
     for m in manifest:
-        if m["stem"] in ocrd:
+        if m["stem"] in ocrd and not with_scans:
             continue
         if m["digest"] == "done":
             continue
@@ -528,9 +533,9 @@ try:
             kept.append("%s (on master, not in this worktree)" % m["stem"])
             continue
         t = tier(m)
-        if m.get("edition") == "accepted_manuscript" and t > 2:
+        if m.get("edition") == "accepted_manuscript" and t > 2 and not with_scans:
             continue
-        if m.get("scan"):  # no usable text layer: OCR transcription errors are likeliest and least visible there,
+        if m.get("scan") and not with_scans:  # no usable text layer: OCR transcription errors are likeliest and least visible there,
             continue       # so scans are left to an interactive session (digest session's rule, 2026-10-28)
         # The LAST line of defence, and the one that matters most: a card is the thing that can
         # become public, so even a paper that reached the archive is not carded if it looks like
@@ -657,11 +662,18 @@ try:
                     % (batch[0], model))
                 break
             digest_by = digest_by_at(step)
+            is_scan = batch[0] in ocrd or any(m.get("scan") for m in manifest if m["stem"] == batch[0])
+            if is_scan:
+                digest_by += ", from an OCR'd scan"
             scratch = os.path.join(LOCAL, "digest_scratch", "%s-%02d-%d" % (stamp, i, step))
             os.makedirs(scratch, exist_ok=True)
             prompt = (base.replace("{CHECKOUT}", SNAP).replace("{SHA}", sha).replace("{CARDS}", CARDS)
                       + "\n" + "\n".join(batch) + "\n\n"
-                      "UNATTENDED RUN (_build\\digest_run.py). Nobody can answer a question during this run, so:\n"
+                      + ("THIS PDF IS A SCAN WITH AN OCR TEXT LAYER. Use the text layer only to find your place: read EVERY number, "
+                         "symbol and table cell from the rendered page image (render the page and look at it), never from the OCR "
+                         "text. List every value you could not read with certainty as a `[check]` open question naming the page. "
+                         "`source_read:` must say which pages you rendered.\n\n" if is_scan else "")
+                      + "UNATTENDED RUN (_build\\digest_run.py). Nobody can answer a question during this run, so:\n"
                       "- Never guess. Anything the paper and the code cannot settle (an ambiguous unit or dose basis, which paper a "
                       "citation means, a number that may be misprinted or misread, a value the repo uses that the paper does not "
                       "state) goes in the frontmatter list `open_questions:`, one string per question, citing the PDF page or "
