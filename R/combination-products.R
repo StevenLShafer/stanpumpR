@@ -159,19 +159,19 @@ COMBINATION_PRODUCTS <- list(
     shareUnit = "mg per mg of lopinavir entered"
   ),
   Augmentin = list(
-    # Augmentin (amoxicillin and clavulanate potassium) label, NDA 050564
-    # (tablets): strengths named by their amoxicillin (500/125, 875/125), and
-    # 12.3: "Amoxicillin serum concentrations achieved with AUGMENTIN are
-    # similar to those produced by the oral administration of equivalent
-    # doses of amoxicillin alone."  Dosed in mg of amoxicillin, which
-    # amoxicillin receives whole; clavulanate, a beta-lactamase inhibitor with
-    # no effect of its own, is not drawn (Steven L. Shafer, 2026-11-23:
-    # "Clavulanate isn't given as a drug by itself, so it should not be
-    # included in stanpumpR").  Augmentin XR (extended release) is not offered.
+    # Augmentin (amoxicillin/clavulanate potassium) label (USAntibiotics, NDA
+    # 050575, rev. 9/2026): adults 500/125 mg every 12 or 8 hours, or
+    # 875/125 mg every 12 hours; children by weight in mg/kg of amoxicillin.
+    # Prescribed and dosed by its amoxicillin, so a dose is entered in mg of
+    # amoxicillin, which amoxicillin receives whole.  Clavulanate, which only
+    # protects amoxicillin from beta-lactamases, is not drawn (Steven L.
+    # Shafer, 2026-11-23: "Clavulanate isn't given as a drug by itself, so it
+    # should not be included in stanpumpR").  R/drugs_amoxicillin.R, whose
+    # oral model serves both products.
     shares = c(amoxicillin = 1),
     doseUnits = c("mg PO", "mg PO bid", "mg PO tid", "mg/kg PO", "mg/kg PO bid",
                   "mg/kg PO tid"),
-    dosedIn = "mg of amoxicillin (mg PO, mg/kg PO, bid or tid)",
+    dosedIn = "mg of amoxicillin (mg PO, mg PO bid, mg PO tid, mg/kg PO, mg/kg PO bid, mg/kg PO tid)",
     shareUnit = "mg per mg of amoxicillin entered"
   ),
   Kcentra = list(
