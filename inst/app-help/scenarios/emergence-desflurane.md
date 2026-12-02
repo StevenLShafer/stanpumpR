@@ -4,7 +4,7 @@ The same anesthetic as [emergence from sevoflurane](scenario:emergence-sevoflura
 
 Desflurane's blood:gas partition coefficient is 0.57 and its tissue solubilities are low, so the alveolar tension approaches the inspired tension faster during the anesthetic and the brain tension falls faster after it. The **time until threshold** line, to 0.1 MAC (0.66 per cent at this age), is lower than sevoflurane's at every moment and climbs less through the two hours.
 
-The MAC-equivalents panel shows about 0.9 MAC during the case; sevoflurane at 2 per cent gave about 0.96. To compare the two agents fairly, compare the time-until-threshold lines at the same MAC equivalents.
+The MAC-equivalents panel shows about 0.9 MAC during the case; sevoflurane at 2 per cent gave about 0.98. To compare the two agents fairly, compare the time-until-threshold lines at the same MAC equivalents.
 
 ## Try next
 
