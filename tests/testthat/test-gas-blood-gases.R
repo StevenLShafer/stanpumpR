@@ -172,7 +172,10 @@ test_that("bicarbonate is a slider and a field of a physiology event", {
   expect_equal(a$pH[early], b$pH[early])
   late <- a$Time > 30
   expect_equal(a$pH[late] - b$pH[late], rep(log10(28 / 24), sum(late)), tolerance = 1e-9)
-  expect_equal(stepped$state$sevoflurane, plain$state$sevoflurane, tolerance = 1e-12)
+  # (since the venous oxygen store, 2026-12-02, the pH moves the oxygen the
+  # blood takes from the lungs while it is changing, and through the summed
+  # uptake every gas a very little: no longer to the last digit)
+  expect_equal(stepped$state$sevoflurane, plain$state$sevoflurane, tolerance = 1e-3)
   expect_equal(a$PaCO2, b$PaCO2, tolerance = 1e-12)
   # The workbook records it
   rows <- physiologyCovariateRows(PHYSIOLOGY_DEFAULT, bicarbonate = 28)

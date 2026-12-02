@@ -412,7 +412,10 @@ test_that("the Visualizer draws an intubation that steps, with the lungs' capaci
   expect_true(all(run$arterial[late] < run$p$lungs[late]))
   expect_true(all(run$arterial[late] > 0.9 * run$p$lungs[late]))
   expect_true(all(run$saturation[early] < 90))
-  expect_true(all(run$saturation[late] > 99))
+  # (the venous blood takes a few minutes to fill again once both lungs are
+  # ventilated: the oxygen stored in venous blood, 2026-12-02)
+  expect_true(all(run$saturation[late] > 90))
+  expect_true(all(run$saturation[run$t > 600] > 99))
   # The steps the viewer shows: endobronchial from the start, tracheal at 5 min
   expect_length(run$physiologySteps, 2)
   expect_true(run$physiologySteps[[1]]$endobronchial)

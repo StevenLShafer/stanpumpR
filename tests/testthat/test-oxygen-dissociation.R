@@ -116,7 +116,10 @@ test_that("a run reads the curve at its own carbon dioxide, pH and temperature",
   # More bicarbonate, more alkaline, more held at the same content: a lower
   # tension, and no gas moved
   more <- run(bicarbonate = 32)
-  expect_identical(more$state, sim$state)
+  # (since the venous oxygen store, 2026-12-02, the pH moves the oxygen the
+  # blood takes from the lungs while it is changing, and through the summed
+  # uptake every gas a very little: no longer to the last digit)
+  for (g in names(sim$state)) expect_equal(more$state[[g]], sim$state[[g]], tolerance = 1e-3)
   expect_lt(gasArterialOxygen(more)$PaO2[n], a$PaO2[n])
   # Cooled: lower in vivo than as read at 37 C
   cold <- gasArterialOxygen(run(temperature = 32))

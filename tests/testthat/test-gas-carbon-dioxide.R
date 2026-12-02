@@ -237,7 +237,12 @@ test_that("the pH is Henderson-Hasselbalch's, from the bicarbonate set", {
   # The bicarbonate moves the pH and no gas
   usual <- co2Run(maximum = 30)
   more <- co2Run(maximum = 30, bicarbonate = 32)
-  expect_identical(more$state, usual$state)
+  # (since the venous oxygen store, 2026-12-02, the pH moves the oxygen the
+  # blood takes from the lungs while it is changing, and through the summed
+  # uptake every gas a very little: no longer to the last digit)
+  for (g in names(usual$state)) expect_equal(more$state[[g]], usual$state[[g]], tolerance = 1e-3)
+  expect_identical(co2Run(maximum = 30, bicarbonate = 32, oxygenStore = FALSE)$state,
+                   co2Run(maximum = 30, oxygenStore = FALSE)$state)
   expect_identical(more$carbonDioxide, usual$carbonDioxide)
   expect_equal(more$body$bicarbonate, 32)
   expect_null(usual$body$bicarbonate)

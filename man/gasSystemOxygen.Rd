@@ -12,7 +12,8 @@ gasSystemOxygen(
   circuit = c("ideal", "semi-closed", "open"),
   MV = VA,
   totUptake = 0,
-  cE = 0
+  cE = 0,
+  sink = NULL
 )
 }
 \arguments{
@@ -34,6 +35,11 @@ positive, alveolar gas pushed out when it is negative.}
 
 \item{cE}{carbon dioxide as a fraction of exhaled gas; see
 \code{gasCircuitBlend()}}
+
+\item{sink}{the oxygen the lungs give up to the blood, L/min; NULL for the
+consumption (\code{gasOxygenUptake()}), which it is at a steady state.
+With the venous oxygen store the engine passes what the blood takes over
+the sub-step (\code{gasVenousOxygenStep()})}
 }
 \value{
 a list with \code{A} (2x2), \code{b} (length 2), \code{fresh} and
