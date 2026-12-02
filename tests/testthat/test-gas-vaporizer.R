@@ -246,3 +246,19 @@ test_that("C-01: nitrous oxide's oxygen does not depend on the order of the rows
   expect_equal(as.numeric(o2$Dose), 1.1)
   expect_false("air" %in% a$Drug)
 })
+
+test_that("nitrous oxide's oxygen follows the setting in force at a time, not one a later row replaced (Devin, PR 1174)", {
+  row <- function(drug, time, dose) data.frame(Drug = drug, Time = time, Dose = dose,
+                                               Units = "L/min", stringsAsFactors = FALSE)
+  # 0.1 L/min at 0 is replaced by 0 at the same time: the first flow is 4 at 5.
+  off <- ensureGasOxygen(rbind(row("nitrousOxide", "5", "4"),
+                               row("nitrousOxide", "0", "0.1"),
+                               row("nitrousOxide", "0", "0")))
+  o2 <- off[off$Drug == "oxygen", ]
+  expect_equal(o2$Time, "5")
+  expect_equal(as.numeric(o2$Dose), gasFlowRound(0.21 / 0.79 * 4))
+  # Replaced by another flow at the same time: that flow is the first.
+  on <- ensureGasOxygen(rbind(row("nitrousOxide", "0", "0.1"),
+                              row("nitrousOxide", "0", "2")))
+  expect_equal(as.numeric(on$Dose[on$Drug == "oxygen"]), gasFlowRound(0.21 / 0.79 * 2))
+})

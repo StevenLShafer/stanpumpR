@@ -166,7 +166,14 @@ ensureGasOxygen <- function(DT, altitude = 0, reference = NULL) {
   # whose time cannot be read come after those that can, in table order.
   when <- gasTimeValue(as.character(DT$Time), reference)$value
   firstRow <- function(rows) {
-    rows <- rows[!is.na(dose[rows]) & dose[rows] > 0]
+    # Of several settings at one time the last entered is in force, as the
+    # engine reads them (settingAt()), so a flow a later row at the same
+    # time replaced, with 0 or another flow, never ran (Devin's review of
+    # PR 1174).
+    rows <- rows[!is.na(dose[rows])]
+    timed <- !is.na(when[rows])
+    rows <- rows[!timed | !duplicated(when[rows], fromLast = TRUE)]
+    rows <- rows[dose[rows] > 0]
     if (length(rows) == 0) return(NA_integer_)
     rows[order(is.na(when[rows]), when[rows], rows)][1]
   }
