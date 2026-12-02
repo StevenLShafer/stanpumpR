@@ -18,7 +18,7 @@ IMPLEMENTED <- c("heparin", "bivalirudin", "apixaban", "rivaroxaban", "warfarin"
                  "edoxaban", "dabigatran", "argatroban", "enoxaparin", "fondaparinux",
                  "fluindione", "acenocoumarol", "dabigatranHip", "apixabanVTE",
                  "heparinCPB", "tenecteplase", "thrombomodulinAlfa", "tinzaparin",
-                 "alteplase")
+                 "alteplase", "clopidogrel")
 
 test_that("every registry row is fully classified with a clickable source", {
   for (col in c("model_id", "drug_class", "context", "analyte", "assay",

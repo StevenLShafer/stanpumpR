@@ -52,6 +52,12 @@ registry <- rbind(
       "IV", "research_ready", "alteplase",
       "Not a population model: two compartments derived from the means of ten individual fits (CL, V1, Vss, terminal half-life). Clearance depended on the regimen (572 mL/min accelerated, 380 standard, p < 0.001, unexplained), so the slower regimens are under-predicted by up to a third. Tanswell 1989 (healthy men, CL 620 mL/min) agrees. No fibrinogen, plasminogen or lysis endpoint (Shafer, 2026-11-29).",
       "https://doi.org/10.1016/0735-1097(92)90297-z"),
+  reg("clop_danielak_2017_pci", "antiplatelet (P2Y12 inhibitor, thienopyridine prodrug)",
+      "oral, 75 mg daily, patients before coronarography or PCI", "clopidogrel and its active H4 thiol metabolite, plasma",
+      "HPLC-MS/MS; H4 derivatised and reported in clopidogrel mass equivalents",
+      "PO", "research_ready", "clopidogrel",
+      "Concentration only: the irreversible P2Y12 inhibition and the platelet turnover that ends it are not modelled. The H4 peaks run 1.7-2.8-fold below the Plavix label's (Table 3, healthy normal metabolisers); no CYP2C19 poor metaboliser was studied, so poor metabolisers take the *2 carrier factor. Filed here as an antiplatelet drug (Shafer, 2026-12-02).",
+      "https://doi.org/10.1007/s00228-017-2334-z"),
   reg("ufh_jia_2015_cpb", "unfractionated heparin",
       "IV, cardiopulmonary bypass", "anti-IIa activity", "chromogenic anti-IIa (IU/mL)",
       "IV", "research_ready", "heparin",
@@ -219,9 +225,16 @@ VERF <- "24 healthy White subjects (two 20 mg doses 24 h apart), Verstuyft 2012"
 VERA <- "24 healthy White subjects (two 4 mg doses 24 h apart), Verstuyft 2012"
 MOUK <- "24 healthy volunteers and 368 adults with sepsis and suspected DIC, Mouksassi 2015"
 TANSWELL <- "10 patients with acute myocardial infarction (9 men, 1 woman; 79 kg, 56 years), accelerated regimen, Tanswell 1992"
+DANIELAK <- "63 patients before coronarography or PCI on 75 mg daily (42 men, 21 women; 65 years, 79 kg), Danielak 2017"
 TANG <- "103 patients with acute myocardial infarction (TIMI 10B), Tang 2023"
 
 parameters <- rbind(
+  par("clopidogrel", "ka", 0.592, "1/h (k12)", "estimated", DANIELAK, "https://doi.org/10.1007/s00228-017-2334-z"),
+  par("clopidogrel", "V/F", 7660, "L (V2/F)", "estimated", DANIELAK, "https://doi.org/10.1007/s00228-017-2334-z"),
+  par("clopidogrel", "CL/F", 14500, "L/h", "estimated", DANIELAK, "https://doi.org/10.1007/s00228-017-2334-z"),
+  par("clopidogrel", "FM", 0.045, "fraction of CL/F forming H4 (x (1 - 0.45) in a CYP2C19*2 carrier)", "estimated", DANIELAK, "https://doi.org/10.1007/s00228-017-2334-z"),
+  par("clopidogrel", "H4 V/F", 4.89, "L (V3/F)", "estimated", DANIELAK, "https://doi.org/10.1007/s00228-017-2334-z"),
+  par("clopidogrel", "H4 CL/F", 252, "L/h (Q2/F)", "estimated", DANIELAK, "https://doi.org/10.1007/s00228-017-2334-z"),
   par("thrombomodulinAlfa", "CL", 0.14, "L/h (x (WT/68)^0.56 x (CrCl/72.6)^0.27)", "estimated", MOUK, "https://doi.org/10.1002/cpdd.163"),
   par("thrombomodulinAlfa", "V", 5.47, "L (x (WT/68)^0.50)", "estimated", MOUK, "https://doi.org/10.1002/cpdd.163"),
   par("alteplase", "CL", 572, "mL/min (antigen, at the cohort's 79 kg)", "estimated", TANSWELL, "https://doi.org/10.1016/0735-1097(92)90297-z"),

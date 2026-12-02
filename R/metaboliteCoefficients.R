@@ -587,7 +587,10 @@ METABOLITE_FORMATION_BASIS <- data.frame(
              "oseltamivir",
              # Remdesivir (2026-12-01, Roberts 2025): one integrated fit of
              # remdesivir and GS-441524 (R/drugs_remdesivir.R).
-             "remdesivir"),
+             "remdesivir",
+             # Clopidogrel (2026-12-02, Danielak 2017): the parent and its H4
+             # thiol metabolite are one joint fit (Table 2).
+             "clopidogrel"),
   metabolite = c("morphine", "hydromorphone", "oxymorphone",
                  "enalaprilat", "prednisolone",
                  "desethylamiodarone", "dehydroaripiprazole", "salicylate",
@@ -600,7 +603,7 @@ METABOLITE_FORMATION_BASIS <- data.frame(
                  "aprocitentan", "colistin",
                  "MEGX", "norpethidine", "PPX", "dihydroartemisinin", "OR1896",
                  "tenofovir", "noresketamine", "canrenone", "oseltamivirCarboxylate",
-                 "remdesivirGS441524"),
+                 "remdesivirGS441524", "clopidogrelH4"),
   basis = c("reads", "reads", "reads",
             "shared", "shared",
             rep("joint", 17), "reads", "joint", "joint", "shared", "shared",
@@ -612,7 +615,8 @@ METABOLITE_FORMATION_BASIS <- data.frame(
             "shared",         # esketamine
             "joint",          # spironolactone
             "joint",          # oseltamivir
-            "joint"),         # remdesivir
+            "joint",          # remdesivir
+            "joint"),         # clopidogrel
   uses = c("libraryReferenceClearance", "hydromorphone",
            "libraryReferenceClearance",
            "enalaprilatSet", "prednisolonePairSystem",
@@ -620,6 +624,7 @@ METABOLITE_FORMATION_BASIS <- data.frame(
            "M6SUZ", "aprocitentan", NA_character_,
            rep(NA_character_, 3), "dihydroartemisininSet",
            "levosimendanOR1896Chain", NA_character_,
-           "esketamineParameters", NA_character_, NA_character_, NA_character_),
+           "esketamineParameters", NA_character_, NA_character_, NA_character_,
+           NA_character_),
   stringsAsFactors = FALSE
 )

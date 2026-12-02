@@ -18,6 +18,8 @@ test_that("every drug that can be dosed has a category the menu knows", {
                   "oseltamivirCarboxylate",
                   # remdesivir's nucleoside metabolite (R/drugs_remdesivir.R)
                   "remdesivirGS441524",
+                  # clopidogrel's active thiol metabolite (R/drugs_clopidogrel.R)
+                  "clopidogrelH4",
                   # esketamine's metabolite, formed in its hepatic compartment
                   # (R/drugs_noresketamine.R)
                   "noresketamine",
