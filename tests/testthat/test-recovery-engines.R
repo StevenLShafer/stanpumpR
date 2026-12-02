@@ -475,6 +475,8 @@ test_that("exactly the plasma-only drugs have no effect site", {
     "maribavir",
     # letermovir (Prohn 2021, 2026-12-01): plasma only
     "letermovir",
+    # lamivudine (Bouazza 2011, 2026-11-30): plasma only
+    "lamivudine",
     # rilpivirine (Aouri 2017, 2026-11-30): plasma only
     "rilpivirine",
     # tecovirimat (Leeds 2013), maraviroc (Chan 2008), quinine and its

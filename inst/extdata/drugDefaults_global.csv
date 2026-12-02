@@ -384,6 +384,7 @@ tafenoquine,ng,,,mg PO,"mg PO,mg PO qd",#7B5EA7,0,0,0,0,0,IV,Other
 dolutegravir,mcg,,,mg PO qd,"mg PO,mg PO qd,mg PO bid",#00838F,0,0,0,0,0,IV,Other
 rilpivirine,ng,,,mg PO qd,"mg PO,mg PO qd",#6D4C41,0,0,0,0,0,IV,Other
 emtricitabine,mcg,,,mg PO qd,"mg PO,mg PO qd,mg/kg PO,mg/kg PO qd",#AD1457,0,0,0,0,0,IV,Other
+lamivudine,mcg,,,mg PO qd,"mg PO,mg PO qd,mg PO bid,mg/kg PO,mg/kg PO qd,mg/kg PO bid",#558B2F,0,0,0,0,0,IV,Other
 tenofovirAlafenamide,ng,,,mg PO qd,"mg PO,mg PO qd",#6A1B9A,0,0,0,0,0,IV,Other
 tenofovir,ng,,,,,#AB47BC,0,0,0,0,0,IV,
 raltegravir,mcg,,,mg PO bid,"mg PO,mg PO bid",#00695C,0,0,0,0,0,IV,Other
