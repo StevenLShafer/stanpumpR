@@ -1933,6 +1933,10 @@ gasNotGasMansBody <- function(body)
     out <- c(out, "the metabolism slider")
   if (!is.null(body$respiratoryQuotient) && body$respiratoryQuotient != GAS_RESPIRATORY_QUOTIENT)
     out <- c(out, "a respiratory quotient")
+  # no carbon dioxide state there for a pH to be read from (Gemini's round-3
+  # audit, B-01)
+  if (!is.null(body$bicarbonate) && body$bicarbonate != GAS_BICARBONATE_DEFAULT)
+    out <- c(out, "a bicarbonate")
   if (!is.null(body$composition) &&
       !isTRUE(all.equal(unname(body$composition), c(1, 1))))
     out <- c(out, "body composition (GasMan scales linearly with weight)")
@@ -2034,8 +2038,9 @@ gasBodySteps <- function(weight, events, base = getGasBody(weight),
 #'   \code{shunt} are not used
 #' @param haemoglobin NULL (15 g/dL), or the haemoglobin, g/dL, of the
 #'   arterial oxygen read off the run (\code{gasArterialOxygen()},
-#'   R/arterialOxygen.R), kept in the body as \code{haemoglobin}; the engine
-#'   does not read it
+#'   R/arterialOxygen.R), kept in the body as \code{haemoglobin}.  The engine
+#'   reads it too: three times it is the haematocrit, with which each volatile
+#'   agent's blood:gas coefficient moves (\code{gasPropertiesOf()})
 #' @param shunt the share of cardiac output that passes no ventilated
 #'   alveoli, 0 to 0.5, for every gas (R/endobronchial.R).  NULL is the
 #'   default: 0.1, the shunt under anesthesia, without an endobronchial tube

@@ -158,6 +158,22 @@ COMBINATION_PRODUCTS <- list(
     dosedIn = "mg of lopinavir (mg PO, mg PO bid, mg PO qd)",
     shareUnit = "mg per mg of lopinavir entered"
   ),
+  Augmentin = list(
+    # Augmentin (amoxicillin/clavulanate potassium) label (USAntibiotics, NDA
+    # 050575, rev. 9/2026): adults 500/125 mg every 12 or 8 hours, or
+    # 875/125 mg every 12 hours; children by weight in mg/kg of amoxicillin.
+    # Prescribed and dosed by its amoxicillin, so a dose is entered in mg of
+    # amoxicillin, which amoxicillin receives whole.  Clavulanate, which only
+    # protects amoxicillin from beta-lactamases, is not drawn (Steven L.
+    # Shafer, 2026-11-23: "Clavulanate isn't given as a drug by itself, so it
+    # should not be included in stanpumpR").  R/drugs_amoxicillin.R, whose
+    # oral model serves both products.
+    shares = c(amoxicillin = 1),
+    doseUnits = c("mg PO", "mg PO bid", "mg PO tid", "mg/kg PO", "mg/kg PO bid",
+                  "mg/kg PO tid"),
+    dosedIn = "mg of amoxicillin (mg PO, mg PO bid, mg PO tid, mg/kg PO, mg/kg PO bid, mg/kg PO tid)",
+    shareUnit = "mg per mg of amoxicillin entered"
+  ),
   Kcentra = list(
     # Kcentra (four-factor prothrombin complex concentrate, BLA 125421) is
     # dosed in units of factor IX (label section 2, "units/kg of Factor IX");
@@ -396,14 +412,22 @@ expandCombinationProducts <- function(DT)
       # the standalone start already ends the product's schedule
       # (R/scheduled.R).  A standalone row in other units (a one-off oral
       # dose, a bolus beside an infusion) does not end the product's stream,
-      # so its stop is kept (CodeRabbit on #1068).
+      # so its stop is kept (CodeRabbit on #1068).  A standalone SCHEDULED
+      # start in the same lane (scheduleLane(), R/scheduled.R) restarts the
+      # stream too, in other units: Augmentin "0 mg PO bid" beside amoxicillin
+      # "500 mg PO tid" at one time share the oral regimen's lane, where the
+      # product's stop, the last row at that time, dropped the tid schedule
+      # whole (CodeRabbit on #1158).
       starts <- keep[!is.na(keep$Drug) & keep$Drug == component &
                        suppressWarnings(as.numeric(keep$Dose)) > 0, , drop = FALSE]
       sameStream <- function(t, u) {
         a <- suppressWarnings(as.numeric(t))
         b <- suppressWarnings(as.numeric(starts$Time))
         at <- if (is.na(a)) as.character(starts$Time) == as.character(t) else b %in% a
-        any(at & as.character(starts$Units) == as.character(u))
+        sameUnits <- as.character(starts$Units) == as.character(u)
+        sameLane <- isScheduledUnit(u) & isScheduledUnit(starts$Units) &
+          scheduleLane(starts$Units) == scheduleLane(u)
+        any(at & (sameUnits | sameLane))
       }
       stopped <- (suppressWarnings(as.numeric(part$Dose)) %in% 0) &
         as.logical(mapply(sameStream, part$Time, part$Units, USE.NAMES = FALSE))

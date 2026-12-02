@@ -74,8 +74,9 @@ carried across each step, and \code{physiology}, \code{temperature},
 
 \item{haemoglobin}{NULL (15 g/dL), or the haemoglobin, g/dL, of the
 arterial oxygen read off the run (\code{gasArterialOxygen()},
-R/arterialOxygen.R), kept in the body as \code{haemoglobin}; the engine
-does not read it}
+R/arterialOxygen.R), kept in the body as \code{haemoglobin}.  The engine
+reads it too: three times it is the haematocrit, with which each volatile
+agent's blood:gas coefficient moves (\code{gasPropertiesOf()})}
 
 \item{shunt}{the share of cardiac output that passes no ventilated
 alveoli, 0 to 0.5, for every gas (R/endobronchial.R).  NULL is the
