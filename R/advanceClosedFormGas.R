@@ -1290,6 +1290,13 @@ advanceClosedFormGas <- function(
   bodyRow <- 1L
   record <- list()
   for (g in props$gas) record[[g]] <- matrix(state[[g]], nrow = 1)
+  # The fresh gas's own part of each row's circuit entry (ideal circuit: the
+  # entry is f F_fgf + (1 - f) F_alv, the first counted dry at the ambient
+  # pressure and the second as it left the lungs, humidified), for a reader
+  # that shows the inspired gas on one basis (gasInspiredParts(); Devin's
+  # review of PR 1154).  NA where the entry is all one kind.
+  freshRecord <- list()
+  for (g in props$gas) freshRecord[[g]] <- NA_real_
 
   # The last change point is the end of the plot: no interval starts there,
   # but a physiology step at it is still taken, below, so the plot's last
@@ -1509,6 +1516,9 @@ advanceClosedFormGas <- function(
         times <- c(times, t0)
         bodyRow <- c(bodyRow, k)
         for (g in props$gas) record[[g]] <- rbind(record[[g]], state[[g]])
+        for (g in props$gas) freshRecord[[g]] <- c(freshRecord[[g]],
+          if (circuit != "semi-closed" && !is.null(p0[[g]]$fresh)) p0[[g]]$fresh * p0[[g]]$Ffgf
+          else NA_real_)
         if (!is.null(co2)) co2Record <- rbind(co2Record, co2)
         # The ventilation after the step: its settings were read just above
         # (a step at the very end of the plot has no interval to take it
@@ -1583,6 +1593,7 @@ advanceClosedFormGas <- function(
 
     stepStates <- list()
     for (g in props$gas) stepStates[[g]] <- matrix(NA_real_, nSub, length(state[[g]]))
+    stepFresh <- stats::setNames(lapply(props$gas, function(g) rep(NA_real_, nSub)), props$gas)
     # Carbon dioxide: linear over the interval (the flows are fixed), so one
     # propagator per distinct sub-step length
     stepCO2 <- if (is.null(co2)) NULL else matrix(NA_real_, nSub, length(co2))
@@ -1604,8 +1615,11 @@ advanceClosedFormGas <- function(
         # Ideal circuit: F_circ = f F_fgf + (1 - f) F_alv, set from the new
         # alveolar tension.
         if (!is.null(prop[[g]]$fresh))
+        {
           newState[[g]][1] <- prop[[g]]$fresh * prop[[g]]$Ffgf +
             prop[[g]]$alveolar * newState[[g]][2]
+          stepFresh[[g]][k] <- prop[[g]]$fresh * prop[[g]]$Ffgf
+        }
 
         # Oxygen cannot go negative (Shafer, 2026-10-05).  Metabolic consumption
         # is modelled as a constant sink, which is right while there is oxygen
@@ -1645,6 +1659,7 @@ advanceClosedFormGas <- function(
     times <- c(times, t0 + cumsum(steps)[-nSub], t1)
     bodyRow <- c(bodyRow, rep(bodyIndex, nSub))
     for (g in props$gas) record[[g]] <- rbind(record[[g]], stepStates[[g]])
+    for (g in props$gas) freshRecord[[g]] <- c(freshRecord[[g]], stepFresh[[g]])
     if (!is.null(co2)) co2Record <- rbind(co2Record, stepCO2)
     mvRecord <- c(mvRecord, rep(s$MV, nSub))
   }
@@ -1701,7 +1716,7 @@ advanceClosedFormGas <- function(
     body <- bodySteps$body[[max(1L, findInterval(0, bodySteps$time))]]
     Qco <- if (is.null(cardiacOutput)) body$Q_cardiac else cardiacOutput
   }
-  list(results = results, state = out, timeLine = timeLine,
+  list(results = results, state = out, timeLine = timeLine, freshEntry = freshRecord,
        body = body, circuit = circuit, weight = weight, age = age, Qco = Qco,
        deadSpace = deadSpace, bodySteps = bodySteps, bodyRow = bodyRow,
        cardiacOutput = cardiacOutput,

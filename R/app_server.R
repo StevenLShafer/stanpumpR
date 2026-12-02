@@ -2473,6 +2473,14 @@ app_server <- function(input, output, session) {
     )
   })
 
+  # The prompt has no timeout, so it is taken down once the plot is a week or
+  # longer by any route (Max time, the Time panel, a scenario); it said "this
+  # plot is 3 hours" over a 26-week plot (Devin's QA of PR #1145).
+  observe({
+    maximum <- tryCatch(plotMaximum(), error = function(e) NULL)
+    if (!is.null(maximum) && maximum >= MINS_PER_WEEK) removeNotification("longTermPrompt")
+  })
+
   observeEvent(input$showLongTermTime, {
     # The notification sits above any open dialog (Shiny's notification panel
     # is drawn over Bootstrap's modals), so this can be clicked while the
@@ -3109,18 +3117,23 @@ app_server <- function(input, output, session) {
     if (isBloodGasSeries(drug) && identical(normalizationInput(), NORMALIZE_NONE))
       return(paste0("Time: ", hoverTime(e$x), ", ",
                     bloodGasHover(drug, drugs(), e$x, phStat())))
+    # The oxygen panel's own lines, as a monitor names them (the round-3
+    # audits: "oxygen Ce" beside the arterial tension given twice)
+    if (identical(drug, "oxygen") && !is.null(entry$oxygenLines) &&
+        identical(normalizationInput(), NORMALIZE_NONE)) {
+      ol <- entry$oxygenLines
+      ao <- entry$arterialOxygen
+      return(paste0("Time: ", hoverTime(e$x),
+                    ", FiO2 ", signif(seriesStepAt(ol$Time, ol$FiO2, e$x), 3),
+                    "%, EtO2 ", signif(seriesStepAt(ol$Time, ol$EtO2, e$x), 3), "%",
+                    if (!is.null(ao)) paste0(", SpO2 ", round(seriesStepAt(ao$Time, ao$SaO2, e$x)), "%")))
+    }
     x <- c(sub("\\s*\\(.*$", "", yaxis),                 # the name as shown
            sub("^.*\\((.*)\\)\\s*$", "\\1", yaxis))      # the units, unbracketed
     normalization <- normalizationInput()
     conc <- hoverConcentration(entry$results, e$x, normalization)
     returnText <- paste0("Time: ", hoverTime(e$x), ", ", x[1], " ", conc$label, ": ",
                          signif(conc$value, 2), " ", x[2])
-    # Oxygen: the arterial blood under the line (R/arterialOxygen.R)
-    ao <- entry$arterialOxygen
-    if (!is.null(ao) && identical(normalization, NORMALIZE_NONE))
-      returnText <- paste0(returnText, ", PaO2 ",
-                           round(seriesStepAt(ao$Time, ao$shown, e$x)), " mmHg, SaO2 ",
-                           round(seriesStepAt(ao$Time, ao$SaO2, e$x)), "%")
     # The same reading from each companion model drawn in this panel
     for (companion in companionsOf(drug))
     {
