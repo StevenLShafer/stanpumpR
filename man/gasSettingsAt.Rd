@@ -10,7 +10,8 @@ gasSettingsAt(
   deadSpace = GAS_DEAD_SPACE_FRACTION,
   ratio = 1,
   expansion = 1,
-  inspiratory = 0
+  inspiratory = 0,
+  vapourAdds = FALSE
 )
 }
 \arguments{
@@ -39,12 +40,29 @@ fractions being unchanged}
 during inspiration goes to the patient with the ventilator's tidal
 volume, so the delivered minute ventilation is the ventilation row plus
 this share of the fresh gas flow.  0, the default, is no coupling, as in
-GasMan.}
+GasMan.  With fresh gas compensation (a ventilation row in
+\code{GAS_VENTILATION_FGC_UNITS}) the ventilation is delivered as set,
+but never less than this share of the fresh gas: a ventilator can take
+its own stroke down to nothing and no further, so the fresh gas that
+arrives during inspiration is the least it can deliver (Steven L.
+Shafer, 2026-12-02, "Do both: the FGC limit and the physical
+vaporizer").}
+
+\item{vapourAdds}{if TRUE the vaporizers add their vapour to the carrier
+gas the flowmeters meter, as a vaporizer downstream of the flowmeters
+does, so the fresh gas is the flowmeters' total over the carrier's share
+of it, Q / (1 - g) with g the vapours' fraction (\code{gasVapourAdds()};
+Shafer, 2026-12-02).  FALSE, the default, is GasMan's reading and the
+engine's until then: the flowmeters' total is the fresh gas and the
+vapour displaces carrier within it.  The fresh gas's composition is the
+same either way.}
 }
 \value{
 a list with total fresh gas flow \code{Q}, the delivered minute
 ventilation \code{MV}, the alveolar ventilation \code{VA} it gives, the
-ventilator's setting \code{MVset}, and the fresh-gas partial pressures
+ventilator's setting \code{MVset}, the fresh-gas partial pressures, and
+\code{flowmeters}, the carrier flow the flowmeters read (in the same
+litres as \code{Q})
 }
 \description{
 Collects the six dose-table settings and turns the three flowmeter rows plus

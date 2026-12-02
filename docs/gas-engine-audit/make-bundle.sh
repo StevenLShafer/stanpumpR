@@ -2,14 +2,20 @@
 # -----------------------------------------------------------------------------
 # Build the attachment for the external audit of the inhaled-gas engine:
 # round 1 (docs/gas-engine-audit/PROMPT.md, stanpumpR c90c33e, 2026-11-23),
-# round 2 (PROMPT-2.md, stanpumpR 8c1ea1b, 2026-11-26) or round 3 (PROMPT-3.md,
-# 2026-11-30, after the gas engine expansion), chosen by ROUND.
+# round 2 (PROMPT-2.md, stanpumpR 8c1ea1b, 2026-11-26), round 3 (PROMPT-3.md,
+# 2026-11-30, after the gas engine expansion) or round 4 (PROMPT-4.md,
+# 2026-12-02, the whole of it: engine, physiology controls, Visualizer and
+# documents), chosen by ROUND.
 # Round 2 adds the files the changes since round 1 touched and
 # CHANGES-SINCE-ROUND-1.diff, the diff of the gas engine's code and pages from
 # c90c33e to the round-2 commit.  Round 3 adds the expansion's files (carbon
 # dioxide, the volume conversions, the blood gas panels, the mathematics
 # document and, where the commit has it, the physiology review) and
-# CHANGES-SINCE-ROUND-2.diff, from 8c1ea1b to the round-3 commit.
+# CHANGES-SINCE-ROUND-2.diff, from 8c1ea1b to the round-3 commit.  Round 4 adds
+# the Visualizer's JavaScript, the greenhouse calculation, the physiology
+# table, the round-3 record and CHANGES-SINCE-ROUND-3.diff, and moves the
+# Visualizer's R side and the dose-table rules into CORE-NUMBERED.txt.  Round 4
+# has no default commit: give STANPUMPR_COMMIT, the commit its prompt names.
 #
 # Writes, from PINNED commits so that every line number the auditors cite can
 # be checked against the same text:
@@ -33,7 +39,7 @@
 # Usage:
 #   docs/gas-engine-audit/make-bundle.sh OUTDIR [EGER_CHAPTER.pdf]
 # Environment:
-#   ROUND             1, 2 or 3 (default 3)
+#   ROUND             1, 2, 3 or 4 (default 3)
 #   STANPUMPR_COMMIT  default the commit that round's prompt names
 #   GASMAN_COMMIT     default the commit both prompts name
 #   GASMAN_REPO       a local clone of rasman/gasmanonline to read from instead
@@ -49,9 +55,15 @@ case "$ROUND" in
   1) DEFAULT_COMMIT="$ROUND1_COMMIT" ;;
   2) DEFAULT_COMMIT="$ROUND2_COMMIT" ;;
   3) DEFAULT_COMMIT="$ROUND3_COMMIT" ;;
-  *) echo "ROUND must be 1, 2 or 3" >&2; exit 1 ;;
+  4) DEFAULT_COMMIT="" ;;
+  *) echo "ROUND must be 1, 2, 3 or 4" >&2; exit 1 ;;
 esac
 STANPUMPR_COMMIT="${STANPUMPR_COMMIT:-$DEFAULT_COMMIT}"
+if [ -z "$STANPUMPR_COMMIT" ]; then
+  echo "round $ROUND has no default commit: set STANPUMPR_COMMIT" >&2
+  exit 1
+fi
+STANPUMPR_COMMIT="$(git -C "$(dirname "$0")" rev-parse "${STANPUMPR_COMMIT}^{commit}")"
 GASMAN_COMMIT="${GASMAN_COMMIT:-d3a2dd36f6be4582cdb7c26ccb860164d9f9983a}"
 GASMAN_URL="https://github.com/rasman/gasmanonline"
 STANPUMPR_URL="https://github.com/StevenLShafer/stanpumpR"
@@ -211,6 +223,35 @@ if [ "$ROUND" -ge 3 ]; then
     fi
   done
 fi
+# Round 4: the Visualizer's JavaScript, the greenhouse calculation, the
+# physiology table, the record of round 3, and the tests since
+if [ "$ROUND" -ge 4 ]; then
+  STANPUMPR_FILES+=(
+    R/gasGreenhouse.R
+    inst/extdata/physiologyParameters.csv
+    inst/app-help/models/compartments.md
+    tools/viewer/README.md
+    tools/viewer/tests/viewer-injection.test.mjs
+    docs/gas-engine-audit/PROMPT-3.md
+    docs/gas-engine-audit/devin-2026-11-30-round3-assessment.md
+    docs/gas-engine-audit/round3-synthesis.md
+    tests/testthat/test-gas-audit-round3.R
+    tests/testthat/test-gas-circle-volume.R
+    tests/testthat/test-gas-fresh-gas-compensation.R
+    tests/testthat/test-gas-greenhouse.R
+    tests/testthat/test-hypoxia-stop.R
+    tests/testthat/test-ui-audit-carbon3-viewer.R
+  )
+  mapfile -t VIEWER < <(git -C "$REPO" ls-tree -r --name-only "$STANPUMPR_COMMIT" -- tools/viewer/src |
+    grep -E '\.js$')
+  STANPUMPR_FILES+=("${VIEWER[@]}")
+  # In the bundle only where the commit has it
+  for f in tests/testthat/test-gas-vaporizer.R; do
+    if git -C "$REPO" cat-file -e "$STANPUMPR_COMMIT:$f" 2>/dev/null; then
+      STANPUMPR_FILES+=("$f")
+    fi
+  done
+fi
 # Whole directories
 mapfile -t VALIDATION < <(git -C "$REPO" ls-tree -r --name-only "$STANPUMPR_COMMIT" -- inst/validation)
 STANPUMPR_FILES+=("${VALIDATION[@]}")
@@ -262,13 +303,24 @@ fi
 # the fixes and the features since round 1 changed.
 if [ "$ROUND" -ge 2 ]; then
   PREVIOUS=$((ROUND - 1))
-  if [ "$ROUND" = 2 ]; then PREVIOUS_COMMIT="$ROUND1_COMMIT"; else PREVIOUS_COMMIT="$ROUND2_COMMIT"; fi
+  case "$ROUND" in
+    2) PREVIOUS_COMMIT="$ROUND1_COMMIT" ;;
+    3) PREVIOUS_COMMIT="$ROUND2_COMMIT" ;;
+    *) PREVIOUS_COMMIT="$ROUND3_COMMIT" ;;
+  esac
   git -C "$REPO" cat-file -e "${PREVIOUS_COMMIT}^{commit}" 2>/dev/null || {
     echo "round-$PREVIOUS commit $PREVIOUS_COMMIT is not in $REPO; fetch it first" >&2
     exit 1
   }
-  mapfile -t DIFFED < <(printf '%s\n' "${STANPUMPR_FILES[@]}" |
-    grep -v -E '\.csv$|^AGENTS\.md$|^docs/|^R/constants\.R$|^R/help-drugs\.R$')
+  # (round 4 audits the documents and the physiology table too, so their
+  # changes are in its diff: the two LaTeX documents and the table, with
+  # AGENTS.md; CodeRabbit on PR 1171)
+  if [ "$ROUND" -ge 4 ]; then
+    NOT_DIFFED='^inst/extdata/(drugDefaults_global|pregnancyRegistry)\.csv$|^inst/validation/|^docs/gas-engine-audit/|^docs/gas-engine-expansion|^docs/weight-adjustment\.md$|^R/constants\.R$|^R/help-drugs\.R$'
+  else
+    NOT_DIFFED='\.csv$|^AGENTS\.md$|^docs/|^R/constants\.R$|^R/help-drugs\.R$'
+  fi
+  mapfile -t DIFFED < <(printf '%s\n' "${STANPUMPR_FILES[@]}" | grep -v -E "$NOT_DIFFED")
   {
     echo "# Changes to the gas engine's files from round $PREVIOUS to round $ROUND"
     echo "# git diff --diff-filter=M ${PREVIOUS_COMMIT:0:7} ${STANPUMPR_COMMIT:0:7}"
@@ -324,6 +376,13 @@ permalink() {  # bundle path -> permalink at the pinned commit
 # They are in the zip, in INDEX.md and, for stanpumpR, in SUPPLEMENT-NUMBERED.txt.
 SUPPLEMENT_RE='^stanpumpR/(AGENTS\.md|R/app_server\.R|R/viewerRun\.R|R/constants\.R|R/help-drugs\.R|R/simulationPlot\.R|R/help-scenarios\.R|R/input-tables\.R|R/startup-drugs\.R|R/patient-fields\.R|docs/gas-engine-audit/.*|docs/gas-engine-expansion.*\.md|inst/app-help/references\.md|inst/app-help/graph-options\.md|tests/testthat/test-input-tables\.R|tests/testthat/test-startup-drugs\.R|tests/testthat/test-draw-dosed-drugs\.R|tests/testthat/test-viewer\.R|inst/extdata/drugDefaults_global\.csv|inst/extdata/pregnancyRegistry\.csv|inst/validation/.*\.csv|inst/app-help/models/physiology-and-pharmacokinetics\.md|docs/weight-adjustment\.md|tests/testthat/test-physiology\.R|tests/testthat/test-physiology-events\.R|tests/testthat/helpers\.R)$'
 # GasMan files never numbered: the licence text, build tooling, examples
+# Round 4 reads the Visualizer's R side and the dose-table rules as core, and
+# keeps the tests, the physiology table and the long viewer test as supplement
+if [ "$ROUND" -ge 4 ]; then
+  SUPPLEMENT_RE="${SUPPLEMENT_RE/R\/viewerRun\\.R|/}"
+  SUPPLEMENT_RE="${SUPPLEMENT_RE/R\/input-tables\\.R|/}"
+  SUPPLEMENT_RE="${SUPPLEMENT_RE%)\$}|tests/testthat/.*|tools/viewer/tests/.*|inst/extdata/physiologyParameters\.csv)\$"
+fi
 UNNUMBERED_RE='^gasman/(LICENSE|gasman_api/(examples|run|convert|GasManWeb)/.*|.*CMake.*|.*Makefile)$'
 
 numbered() {  # $1 output file, $2 title, then the bundle paths

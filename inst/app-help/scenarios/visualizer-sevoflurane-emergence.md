@@ -2,13 +2,13 @@
 
 Two hours of sevoflurane 2 per cent at 2 L/min of oxygen, then the vaporizer off and the oxygen up to 8 L/min, in a 70 kg, 40-year-old man (MAC 1.8 per cent). Press **Visualizer** under the plot, drag the time to 2:00:00 and press **Play**.
 
-**At two hours the tissues are far from level.** End-tidal is at 1.76 per cent (0.98 MAC) and the vessel-rich group, the effect site, at 1.73 (0.96 MAC). Muscle is at 1.02 per cent, nearly three-fifths, and fat at 0.08 per cent, a twenty-first. But the amounts card shows where the agent is: 101 mL of vapour in the vessel-rich group, 716 in muscle and 360 in fat.
+**At two hours the tissues are far from level.** End-tidal is at 1.76 per cent (0.98 MAC) and the vessel-rich group, the effect site, at 1.73 (0.96 MAC). Muscle is at 1.01 per cent, nearly three-fifths, and fat at 0.08 per cent, a twenty-first. But the amounts card shows where the agent is: 101 mL of vapour in the vessel-rich group, 712 in muscle and 358 in fat.
 
 **At the vaporizer's turning off, the lungs empty first, and everything turns round.** At 8 L/min nothing is rebreathed and the circuit is empty of agent. End-tidal falls to 0.49 per cent in a minute. The vessel-rich group, now far above the lungs, gives agent back to the blood at 21 mL/min, and muscle, above the lungs too, starts giving agent back within half a minute. The arrows on the blood line under the vessel-rich group and muscle turn red.
 
 **Fat goes on taking agent up.** The blood reaching every tissue is a little above the end-tidal level during a washout (a tenth of it is shunted past the lungs), and fat's level, 0.08 per cent, is far below it: agent the brain and muscle give back is carried on to fat. Fat keeps filling until 2:45, 45 minutes after the vaporizer was turned off, when the arterial blood at last falls below it. Its green arrow is the last to turn.
 
-**The brain empties fast; muscle and fat hold the tail.** From 2:02 muscle is the highest box. The vessel-rich group falls below 0.1 MAC at 2:11, 11 minutes after the vaporizer went off, but at four hours the body still holds 665 mL of vapour: 298 in muscle and 363 in fat, which holds more than muscle from 3:33. Those are what keep a trace of agent in the brain for hours.
+**The brain empties fast; muscle and fat hold the tail.** From 2:02 muscle is the highest box. The vessel-rich group falls below 0.1 MAC at 2:11, 11 minutes after the vaporizer went off, but at four hours the body still holds 662 mL of vapour: 297 in muscle and 361 in fat, which holds more than muscle from 3:33. Those are what keep a trace of agent in the brain for hours.
 
 ## Making a video
 

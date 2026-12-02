@@ -85,8 +85,8 @@ test_that("the fresh gas reaches the patient at once and the rebreathed gas lags
   # and the two come together again
   expect_lt(abs(circleAt(none, "sevoflurane", 2, 60) - circleAt(with, "sevoflurane", 2, 60)), 0.05)
   # (the numbers the help page quotes)
-  expect_equal(round(circleAt(with, "sevoflurane", 2, 31), 2), 1.72)
-  expect_equal(round(circleAt(none, "sevoflurane", 2, 31), 2), 1.86)
+  expect_equal(round(circleAt(with, "sevoflurane", 2, 31), 2), 1.74)
+  expect_equal(round(circleAt(none, "sevoflurane", 2, 31), 2), 1.88)
 })
 
 test_that("the gases still fill the pressure there is, and the reservoir too", {
@@ -120,7 +120,8 @@ test_that("a closed circle conserves every gas, the reservoir's included", {
   d <- circleRows(list("oxygen", 0, 0.2, "L/min"), list("sevoflurane", 0, 2, "%"),
                   list("ventilation", 0, 4.6, "L/min"))
   sim <- circleRun(d, maximum = 60)
-  delivered <- 0.2 * gasFreshGasExpansion(sim$body) * 0.02 * sim$timeLine
+  # (2% of the oxygen and the vapour the vaporizer adds to it)
+  delivered <- gasWithVapour(0.2, 2) * gasFreshGasExpansion(sim$body) * 0.02 * sim$timeLine
   held <- circleAmount(sim, "sevoflurane")
   closed <- sim$state$oxygen[, 2] > 0
   expect_true(all(held <= delivered * (1 + 1e-8) + 1e-10))
@@ -131,7 +132,9 @@ test_that("nothing is vented that was not delivered, at any flow", {
   sim <- circleRun(lowFlow, maximum = 60)
   flow <- ifelse(sim$timeLine < 15, 6, 1) * gasFreshGasExpansion(sim$body)
   setting <- ifelse(sim$timeLine < 30, 2, 4) / 100
-  delivered <- c(0, cumsum(utils::head(flow * setting, -1) * diff(sim$timeLine)))
+  # (the vaporizer adds its vapour to the flowmeters' flow)
+  delivered <- c(0, cumsum(utils::head(gasWithVapour(flow, 100 * setting) * setting, -1) *
+                             diff(sim$timeLine)))
   vented <- delivered - circleAmount(sim, "sevoflurane")
   expect_gt(min(vented), -1e-6)
   expect_gt(min(diff(vented)), -1e-6)

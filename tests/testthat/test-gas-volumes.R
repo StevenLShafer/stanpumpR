@@ -119,10 +119,13 @@ test_that("the Visualizer shows the machine's flow and vapour, and its amounts b
   sim <- simulateGases(DT, weight = 70, age = 50, maximum = 60)
   E <- gasDrugEntries(sim, DT, getDrugDefaultsGlobal(), 60, age = 50)
   r <- viewerGasRun(E$sevoflurane, 0, 60)
-  # What the clinician set: 2 L/min of 2% for 60 min is 2.4 L of vapour
+  # What the clinician set: 2 L/min at the flowmeters and 2%.  The vaporizer
+  # adds its vapour to that flow, so 60 min of it is 2% of 2/0.98 L/min,
+  # 2.45 L of vapour (2.4 L until 2026-12-02, when the vapour displaced its
+  # share of the carrier)
   expect_equal(unique(r$freshFlow), 2)
   expect_equal(unique(r$fresh), 2)
-  expect_equal(utils::tail(r$delivered, 1), 10 * 2 * 2 * 60)
+  expect_equal(utils::tail(r$delivered, 1), 10 * gasWithVapour(2, 2) * 2 * 60)
   expect_equal(r$greenhouse$kgPerLitre, gasGreenhouse("sevoflurane")$kgPerLitre)
   # Every amount is in the machine's litres: the lungs' litres over the
   # expansion, whatever the altitude
@@ -148,7 +151,10 @@ test_that("at altitude the alveolar gases sum to the dry pressure there, at low 
                          weight = 70, age = 40, maximum = 1440, altitude = altitude)
     b <- sim$body
     last <- function(g) utils::tail(sim$state[[g]][, 2], 1)
-    delivered <- 5.7 + gasInspiratoryFraction(b) * Q * gasFreshGasExpansion(b)
+    # (the fresh gas with the vapour the vaporizer adds: 0.5% of the lungs'
+    # pressure is a larger share of the ambient gas at altitude)
+    total <- Q / (1 - 0.5 / (100 * gasPressureRatio(b)))
+    delivered <- 5.7 + gasInspiratoryFraction(b) * total * gasFreshGasExpansion(b)
     co2 <- 100 * GAS_RESPIRATORY_QUOTIENT * gasOxygenUptake(b) /
       (delivered * (1 - GAS_DEAD_SPACE_FRACTION))
     expect_equal(last("oxygen") + last("nitrogen") + last("sevoflurane") + co2,

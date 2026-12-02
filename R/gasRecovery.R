@@ -444,8 +444,17 @@ gasWashout <- function(sim, gasDose, weight = 70, cardiacOutput = NULL,
     y <- sim$state[[g]]
     for (iv in unique(interval))
     {
-      s <- gasSettingsAt(bySetting, changes[iv], deadSpace, gasPressureRatio(body),
-                         gasFreshGasExpansion(body), gasInspiratoryFraction(body))
+      # With rebreathing the flows left running matter, and a vaporizer
+      # turned off adds no vapour to them: its own share of the fresh gas
+      # goes with it, the other vaporizers' stays (CodeRabbit on PR 1171:
+      # 2 L/min of oxygen behind 18% desflurane went on as 2/0.82 L/min)
+      settings <- bySetting
+      if (rebreathing && gasVapourAdds(body) && !is.null(settings[[g]]) &&
+          g %in% setdiff(potentAgents(), "nitrousOxide"))
+        settings[[g]]$Dose <- 0 * settings[[g]]$Dose
+      s <- gasSettingsAt(settings, changes[iv], deadSpace, gasPressureRatio(body),
+                         gasFreshGasExpansion(body), gasInspiratoryFraction(body),
+                         gasVapourAdds(body))
       # With no rebreathing the fresh gas has been turned up to the least
       # flow that stops it, and the ventilation delivered is what that flow
       # gives (gasWashoutVentilation())
@@ -927,7 +936,8 @@ gasCoupledRecovery <- function(washout, off, target, threshold, maxPoints = 120)
     if (length(rows) == 0) next
     t0 <- washout$changes[iv]
     s  <- gasSettingsAt(washout$bySetting, t0, washout$deadSpace, ratio,
-                        gasFreshGasExpansion(body), gasInspiratoryFraction(body))
+                        gasFreshGasExpansion(body), gasInspiratoryFraction(body),
+                        gasVapourAdds(body))
     # The fresh gas is turned up to the least flow that stops rebreathing,
     # and the washout runs at the ventilation that flow delivers
     s$VA <- gasWashoutVentilation(s$MVset, washout$deadSpace, body, s$compensated)

@@ -150,7 +150,11 @@ test_that("altitude deepens the hypoxaemia: the arterial oxygen reads the engine
   # (74.75, 66.83 and 45.97 until Dash's curve, 2026-11-29: at altitude the
   # ventilated patient is alkalotic, which holds more oxygen on the
   # haemoglobin at the same tension)
-  expect_equal(s, c(74.56, 67.06, 46.93), tolerance = 0.002)
+  # (74.56, 67.06 and 46.93 until 2026-12-02, when the vaporizer's vapour was
+  # added to the fresh gas: 2% of a sea-level atmosphere is 3.7% of the gas at
+  # 5000 m, so the fresh gas and the delivered ventilation are that much
+  # larger, on the steep part of the curve)
+  expect_equal(s, c(74.61, 67.44, 48.75), tolerance = 0.002)
 })
 
 test_that("the Visualizer carries the arterial saturation only where blood is shunted", {

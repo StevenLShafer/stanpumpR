@@ -376,10 +376,17 @@ GAS_CO2_BAND <- c(lower = 0.85, typical = 40, upper = 1.25)
 #' ventilatory rate should show up in the plot as well, since virtually
 #' everything else is a function of the ventilatory rate"): the ventilation
 #' set, the dose table's row, dashed, and the ventilation delivered, which
-#' the fresh gas adds to and the engine runs on, solid.
+#' the fresh gas adds to and the engine runs on, solid.  A third, dotted
+#' line is the part of the delivered ventilation that is gas the patient has
+#' already exhaled, L/min (Shafer, 2026-12-02: "Add the rebreathed fraction
+#' line"): the engine's rebreathed share of the inspired gas
+#' (\code{sim$rebreathed}) times the ventilation delivered, so its height
+#' against the solid line is the rebreathed fraction, which the hover gives
+#' in per cent.
 #' @rdname GAS_BLOOD_GAS_SERIES
 #' @keywords internal
-VENTILATION_SITES <- c(set = "Ventilation set", delivered = "Ventilation delivered")
+VENTILATION_SITES <- c(set = "Ventilation set", delivered = "Ventilation delivered",
+                       rebreathed = "Rebreathed")
 
 #' The lines of the oxygen panel, as the plot's legend names them
 #'
@@ -621,6 +628,18 @@ gasBloodGasEntries <- function(sim, xout, phStat = FALSE, carbonDioxideOnly = FA
                     color = GAS_BLOOD_GAS_COLORS[[s[["ventilation"]]]])
       e$bloodGas <- TRUE
       e$ventilation <- data.frame(Time = sim$timeLine, set = set, delivered = sim$ventilation)
+      # The rebreathed part of it (VENTILATION_SITES); nothing is rebreathed
+      # while nothing is breathed
+      share <- sim$rebreathed
+      if (!is.null(share) && length(share) == length(sim$timeLine) && !all(is.na(share))) {
+        share[is.na(share) | !(sim$ventilation > 0)] <- 0
+        rebreathed <- data.frame(Drug = s[["ventilation"]], Time = sim$timeLine,
+                                 Site = VENTILATION_SITES[["rebreathed"]],
+                                 Y = share * sim$ventilation, stringsAsFactors = FALSE)
+        last <- max(e$results$Time, na.rm = TRUE)
+        e$results <- rbind(e$results, rebreathed[rebreathed$Time <= last, names(e$results)])
+        e$ventilation$rebreathed <- share
+      }
       out[[s[["ventilation"]]]] <- e
     }
   }
@@ -669,8 +688,13 @@ bloodGasHover <- function(series, drugs, x, phStat = FALSE)
   how <- if (identical(how, GAS_PH_UNITS[["plain"]])) "" else paste0(" (", how, ")")
   if (series == s[["ventilation"]]) {
     v <- drugs[[s[["ventilation"]]]]$ventilation
+    delivered <- seriesStepAt(v$Time, v$delivered, x)
+    share <- if (is.null(v$rebreathed)) NA_real_ else seriesStepAt(v$Time, v$rebreathed, x)
     return(paste0("ventilation set ", signif(seriesStepAt(v$Time, v$set, x), 3),
-                  " L/min, delivered ", signif(seriesStepAt(v$Time, v$delivered, x), 3), " L/min"))
+                  " L/min, delivered ", signif(delivered, 3), " L/min",
+                  if (isTRUE(is.finite(share)) && isTRUE(delivered > 0))
+                    paste0(", rebreathed ", signif(share * delivered, 2), " L/min (",
+                           round(100 * share), "% of the inspired gas)") else ""))
   }
   if (series == s[["arterialOxygen"]]) {
     ao <- drugs[[s[["arterialOxygen"]]]]$arterialOxygen

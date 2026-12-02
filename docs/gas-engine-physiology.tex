@@ -204,14 +204,15 @@ alone would put it, because at 70\% it concentrates itself
 \cmidrule(lr){2-6}
 Agent (inspired) & 1 & 5 & 10 & 30 & 60 & at 30 min \\
 \midrule
-Nitrous oxide (70\%) & 0.81 & 0.97 & 0.98 & 0.99 & 1.00 & 0.97 \\
+Nitrous oxide (70\%) & 0.82 & 0.97 & 0.98 & 0.99 & 1.00 & 0.97 \\
 Desflurane (6\%) & 0.69 & 0.87 & 0.90 & 0.93 & 0.95 & 0.91 \\
-Sevoflurane (2\%) & 0.62 & 0.79 & 0.85 & 0.89 & 0.90 & 0.86 \\
-Isoflurane (1\%) & 0.48 & 0.65 & 0.73 & 0.79 & 0.82 & 0.77 \\
+Sevoflurane (2\%) & 0.63 & 0.79 & 0.85 & 0.89 & 0.90 & 0.86 \\
+Isoflurane (1\%) & 0.48 & 0.66 & 0.73 & 0.79 & 0.82 & 0.77 \\
 \bottomrule
 \end{tabular}
 \caption{The rise of the alveolar toward the inspired tension. Fresh gas
-8~L/min, ventilation set 4.5~L/min (7.5~L/min delivered), shunt 10\%.}
+8~L/min, ventilation set 4.5~L/min (7.5 to 7.7~L/min delivered, the
+vaporizer adding its vapour to the fresh gas), shunt 10\%.}
 \label{tab:fafi}
 \end{table}
 
@@ -236,7 +237,7 @@ anesthetic, because the fat is still filling.
 \textbf{Ventilation.} Ventilation is the delivery that uptake opposes, so
 raising it raises $\FAFI$, and again more for the soluble agent, whose
 alveolar tension is further from the inspired. With 16~L/min of fresh gas, at
-a delivered ventilation of 8.3 and of 15.0~L/min, $\FAFI$ at 10 minutes is 0.75 and 0.85 for isoflurane,
+a delivered ventilation of about 8.4 and 15.1~L/min, $\FAFI$ at 10 minutes is 0.76 and 0.85 for isoflurane,
 and 0.91 and 0.94 for desflurane.
 
 \subsection{The tissue groups}\label{sec:tissues}
@@ -359,12 +360,12 @@ The \textbf{concentration effect}: the gas drawn in carries more of the agent,
 so the higher the inspired concentration, the faster $\FAFI$ rises. In the
 limit of 100\% inspired, uptake cannot lower the alveolar concentration at
 all. The engine gives $\FAFI$ for nitrous oxide at 1, 2 and 5 minutes of 0.72,
-0.82 and 0.90 at 10\% inspired, and 0.81, 0.92 and 0.97 at 70\%.
+0.82 and 0.90 at 10\% inspired, and 0.82, 0.92 and 0.97 at 70\%.
 
 The \textbf{second gas effect}: the same inflow carries whatever else is in
 the inspired gas, so a volatile agent given with nitrous oxide rises faster
 than the same agent in oxygen. Sevoflurane's $\FAFI$ at 1, 2 and 5 minutes is
-0.62, 0.69 and 0.79 in oxygen and 0.72, 0.80 and 0.86 in 70\% nitrous oxide.
+0.63, 0.70 and 0.79 in oxygen and 0.72, 0.80 and 0.86 in 70\% nitrous oxide.
 
 The engine produces both from one quantity, the \emph{total uptake} $u$: the
 net volume per minute that the alveolar gas loses to blood, summed over every
@@ -804,7 +805,9 @@ The conversion is internal. \quoted{Show the flowmeter settings, and keep the
 actual delivered concentrations what the user set. Otherwise clinicians will
 be confused and think it is a program bug} (Shafer, 28 November 2026).
 Amounts of vapour are displayed in litres at the machine, so that the agent
-delivered is the flow times the setting.
+delivered is the vaporizer's setting times the flow leaving it: the
+flowmeters' flow with the vapour the vaporizer adds, 2\% more than the flow
+times the setting at 2\% sevoflurane.
 
 \subsection{Fresh gas adds to the delivered ventilation}\label{sec:fgfvent}
 
@@ -844,8 +847,8 @@ reading of
   \frac{1}{(1 - \phi) \times 1.128} = 1.33
 \]
 times the ventilation set, at 1:2. At a fresh gas flow equal to the
-ventilation set, about a tenth of the inspired gas is still exhaled gas: with
-6~L/min of each and the vaporizer at 2\%, the inspired sevoflurane is 1.93\%
+ventilation set, about a sixth of the inspired gas is still exhaled gas: with
+6~L/min of each and the vaporizer at 2\%, the inspired sevoflurane is 1.91\%
 at 2 minutes and 1.98\% at 30.
 
 \subsection{Low flow and the closed circuit}
@@ -854,7 +857,7 @@ As the fresh gas flow is lowered, the inspired gas is increasingly the
 patient's own exhaled gas, and the vaporizer's setting says less and less
 about what is inspired. Table~\ref{tab:lowflow} shows sevoflurane with the
 vaporizer at 2\% throughout. At 0.5~L/min the inspired tension at 30 minutes
-is 1.2\% and the end-tidal 1.0\%: the vaporizer delivers 10~mL of vapour a
+is 1.2\% and the end-tidal 0.9\%: the vaporizer delivers 10~mL of vapour a
 minute, and uptake at that time is of the same order. This is why low-flow
 anesthesia begins with a period of high flow, or with the vaporizer set well
 above the tension wanted.
@@ -867,10 +870,10 @@ above the tension wanted.
 \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
 Fresh gas (L/min) & $F_I$ & $F_A$ & $F_I$ & $F_A$ & $F_I$ & $F_A$ \\
 \midrule
-0.5 & 0.79 & 0.52 & 1.22 & 1.00 & 1.36 & 1.15 \\
-1 & 1.21 & 0.82 & 1.59 & 1.32 & 1.68 & 1.44 \\
-2 & 1.62 & 1.14 & 1.83 & 1.55 & 1.87 & 1.62 \\
-8 & 2.00 & 1.58 & 2.00 & 1.77 & 2.00 & 1.81 \\
+0.5 & 0.62 & 0.40 & 1.17 & 0.95 & 1.34 & 1.13 \\
+1 & 1.05 & 0.69 & 1.57 & 1.30 & 1.67 & 1.43 \\
+2 & 1.54 & 1.07 & 1.83 & 1.55 & 1.87 & 1.62 \\
+8 & 2.00 & 1.59 & 2.00 & 1.77 & 2.00 & 1.81 \\
 \bottomrule
 \end{tabular}
 \caption{Inspired and alveolar sevoflurane (\%) with the vaporizer at 2\% in
@@ -899,7 +902,7 @@ nowhere to go.
 \subsection{From the flowmeters to the alveoli}
 
 Oxygen enters with the fresh gas, 20.93\% of an air flow and all of an oxygen
-flow, displaced a little by any vapour. It is carried through the circuit and
+flow, diluted a little by any vapour the vaporizers add. It is carried through the circuit and
 into the alveoli by the same equations as every other gas, with the same
 rebreathing and the same total uptake. It differs in one respect: it is not
 taken up in proportion to a solubility. Metabolism removes it at a rate set by

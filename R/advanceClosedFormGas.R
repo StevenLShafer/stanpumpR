@@ -606,7 +606,24 @@ gasCircuitBlend <- function(Q, VA, MV = VA, circuit = "ideal", u = 0, cE = 0, pa
        k = k, W = W, pushedBack = pushedBack, total = Q + k * W + pushedBack)
 }
 
-#' The volume of the circle's reservoir of exhaled gas, L
+#' The fresh gas's share of the whole breath, without a reservoir
+#'
+#' \code{gasCircuitBlend()}'s \code{fresh} is the weight of the fresh gas in
+#' the alveolar balance, the dead space's rebreathed gas eliminated from its
+#' denominator, so with dead space it is more than the fresh gas's share of
+#' the volume inspired; with the circle's reservoir \code{gasCircleRows()}'s
+#' weight is already that share.  The Ventilation panel's rebreathed line is
+#' one less this (Devin's review of PR 1171: 48 per cent was reported where
+#' 57 per cent of the breath was rebreathed, at 2.26 of 5.25 L/min and a dead
+#' space of 30 per cent with no reservoir).
+#'
+#' @param bl \code{gasCircuitBlend(parts = TRUE)}'s value
+#' @param Q the fresh gas flow, L/min
+#' @returns the share, 0 to 1; 1 where nothing is inspired
+#' @keywords internal
+gasInspiredFresh <- function(bl, Q)
+  if (is.null(bl$total) || !is.finite(bl$total) || bl$total <= 0) 1 else min(Q / bl$total, 1)
+
 #'
 #' @param body a gas body
 #' @returns \code{body$circleVolume}, 0 without one
@@ -803,7 +820,8 @@ gasSystemSoluble <- function(props, body, Q, VA, Qco, Ffgf, totUptake = 0,
   # (gasHumidityRatio(), R/altitude.R; exactly 1 at sea level)
   b <- c(0, fromCircuit * bl$fresh * Ffgf * gasHumidityRatio(body), rep(0, n - 2))
 
-  list(A = A, b = b, fresh = bl$fresh, alveolar = bl$alveolar)
+  list(A = A, b = b, fresh = bl$fresh, alveolar = bl$alveolar,
+       inspiredFresh = gasInspiredFresh(bl, Q))
 }
 
 
@@ -864,7 +882,8 @@ gasSystemOxygen <- function(body, Q, VA, Ffgf,
     A[2, 2] <- -VA / Va + fromCircuit * bl$alveolar + pushedOut
     b <- c(0, fromCircuit * bl$fresh * Ffgf * gasHumidityRatio(body) -
              100 * gasOxygenUptake(body) / Va)
-    return(list(A = A, b = b, fresh = bl$fresh, alveolar = bl$alveolar))
+    return(list(A = A, b = b, fresh = bl$fresh, alveolar = bl$alveolar,
+                inspiredFresh = gasInspiredFresh(bl, Q)))
   }
 
   A <- matrix(0, 2, 2)
@@ -973,13 +992,29 @@ settingAt <- function(doseRows, t)
 #'   during inspiration goes to the patient with the ventilator's tidal
 #'   volume, so the delivered minute ventilation is the ventilation row plus
 #'   this share of the fresh gas flow.  0, the default, is no coupling, as in
-#'   GasMan.
+#'   GasMan.  With fresh gas compensation (a ventilation row in
+#'   \code{GAS_VENTILATION_FGC_UNITS}) the ventilation is delivered as set,
+#'   but never less than this share of the fresh gas: a ventilator can take
+#'   its own stroke down to nothing and no further, so the fresh gas that
+#'   arrives during inspiration is the least it can deliver (Steven L.
+#'   Shafer, 2026-12-02, "Do both: the FGC limit and the physical
+#'   vaporizer").
+#' @param vapourAdds if TRUE the vaporizers add their vapour to the carrier
+#'   gas the flowmeters meter, as a vaporizer downstream of the flowmeters
+#'   does, so the fresh gas is the flowmeters' total over the carrier's share
+#'   of it, Q / (1 - g) with g the vapours' fraction (\code{gasVapourAdds()};
+#'   Shafer, 2026-12-02).  FALSE, the default, is GasMan's reading and the
+#'   engine's until then: the flowmeters' total is the fresh gas and the
+#'   vapour displaces carrier within it.  The fresh gas's composition is the
+#'   same either way.
 #' @returns a list with total fresh gas flow \code{Q}, the delivered minute
 #'   ventilation \code{MV}, the alveolar ventilation \code{VA} it gives, the
-#'   ventilator's setting \code{MVset}, and the fresh-gas partial pressures
+#'   ventilator's setting \code{MVset}, the fresh-gas partial pressures, and
+#'   \code{flowmeters}, the carrier flow the flowmeters read (in the same
+#'   litres as \code{Q})
 #' @keywords internal
 gasSettingsAt <- function(split, t, deadSpace = GAS_DEAD_SPACE_FRACTION,
-                          ratio = 1, expansion = 1, inspiratory = 0)
+                          ratio = 1, expansion = 1, inspiratory = 0, vapourAdds = FALSE)
 {
   Q_air  <- settingAt(split[["air"]],          t)
   Q_O2   <- settingAt(split[["oxygen"]],       t)
@@ -998,17 +1033,6 @@ gasSettingsAt <- function(split, t, deadSpace = GAS_DEAD_SPACE_FRACTION,
   # Fresh gas compensation (the ventilation row's unit, gasSplitSettings()):
   # the ventilation is delivered as set, whatever the fresh gas
   compensated <- settingAt(split[[GAS_COMPENSATED_SETTING]], t) > 0
-  if (compensated) inspiratory <- 0
-
-  # Fresh gas adds to the delivered ventilation (Shafer, 2026-11-27; Cicman
-  # 1993: the valve to the scavenger is shut through inspiration, so the
-  # fresh gas entering then goes to the patient with the bellows' tidal
-  # volume).  Both in the lungs' litres.
-  # Only while the ventilator is cycling: before its first row, or with the
-  # ventilation set to 0, there is no inspiration for the fresh gas to join
-  # (Devin's review of PR 1029)
-  MV <- if (MVset > 0) MVset + inspiratory * Q * expansion else MVset
-  VA <- MV * (1 - deadSpace)
 
   # Vapour displaces carrier gas.  At 2% sevoflurane this is a 2% correction;
   # small, but free to include and it keeps the fractions summing to 100.
@@ -1030,12 +1054,38 @@ gasSettingsAt <- function(split, t, deadSpace = GAS_DEAD_SPACE_FRACTION,
   carrier <- 1 - sum(F_vap) / (100 * ratio)
   if (carrier < 0) carrier <- 0
 
-  if (Q > 0)
+  # The vaporizers add their vapour to the carrier (vapourAdds): the fresh
+  # gas is the flowmeters' total over the carrier's share of it.  Vaporizers
+  # that leave the carrier no share have no fresh gas flow to give.
+  flowmeters <- Q
+  if (vapourAdds && Q > 0) {
+    if (carrier < 1e-6)
+      stop(sprintf("the vaporisers together are set to %s%% at %s min; the fresh gas cannot be all vapour",
+                   format(sum(F_vap)), format(t)))
+    Q <- Q / carrier
+  }
+
+  # Fresh gas adds to the delivered ventilation (Shafer, 2026-11-27; Cicman
+  # 1993: the valve to the scavenger is shut through inspiration, so the
+  # fresh gas entering then goes to the patient with the bellows' tidal
+  # volume).  Both in the lungs' litres.
+  # Only while the ventilator is cycling: before its first row, or with the
+  # ventilation set to 0, there is no inspiration for the fresh gas to join
+  # (Devin's review of PR 1029)
+  # With fresh gas compensation the ventilator takes that much off its own
+  # stroke, down to nothing: the ventilation is the setting, or the fresh
+  # gas entering during inspiration where that is more
+  joins <- inspiratory * Q * expansion
+  MV <- if (MVset <= 0) MVset else if (compensated) max(MVset, joins) else MVset + joins
+  VA <- MV * (1 - deadSpace)
+
+  # (each flowmeter gas's share of the carrier the flowmeters meter)
+  if (flowmeters > 0)
   {
     Ffgf <- c(
-      oxygen       = 100 * ratio * carrier * (Q_O2 + AIR_FRACTION_O2 * Q_air) / Q,
-      nitrogen     = 100 * ratio * carrier * (AIR_FRACTION_N2 * Q_air) / Q,
-      nitrousOxide = 100 * ratio * carrier * Q_N2O / Q
+      oxygen       = 100 * ratio * carrier * (Q_O2 + AIR_FRACTION_O2 * Q_air) / flowmeters,
+      nitrogen     = 100 * ratio * carrier * (AIR_FRACTION_N2 * Q_air) / flowmeters,
+      nitrousOxide = 100 * ratio * carrier * Q_N2O / flowmeters
     )
   } else {
     Ffgf <- c(oxygen = 0, nitrogen = 0, nitrousOxide = 0)
@@ -1043,7 +1093,7 @@ gasSettingsAt <- function(split, t, deadSpace = GAS_DEAD_SPACE_FRACTION,
   for (g in volatiles) Ffgf[[g]] <- F_vap[[g]]
 
   list(Q = Q * expansion, VA = VA, MV = MV, MVset = MVset, Ffgf = Ffgf,
-       compensated = compensated)
+       compensated = compensated, flowmeters = flowmeters * expansion)
 }
 
 
@@ -1095,10 +1145,14 @@ GAS_COMPENSATED_SETTING <- "ventilationCompensated"
 #'   sea-level atmosphere, the desflurane vaporiser's dial is a volume percent
 #'   and is scaled by the pressure ratio (\code{pressureRatio()}), and the sum
 #'   may not exceed the ambient pressure, 100% times that ratio.
+#' @param vapourAdds TRUE (the app's engine) to report settings that are all
+#'   of the fresh gas while a carrier flows, which a vaporizer that adds its
+#'   vapour to the carrier cannot make; FALSE for GasMan's reading, in which
+#'   the vapour displaces the carrier
 #' @returns a character vector of messages, one per offending time, empty when
 #'   the settings are possible
 #' @export
-gasVaporiserProblems <- function(doseTable, altitude = ALTITUDE_DEFAULT)
+gasVaporiserProblems <- function(doseTable, altitude = ALTITUDE_DEFAULT, vapourAdds = TRUE)
 {
   # At altitude the engine holds the vapour to the ambient pressure, a
   # desflurane vaporizer's dial scaled by it (gasSettingsAt()), so the check
@@ -1121,12 +1175,33 @@ gasVaporiserProblems <- function(doseTable, altitude = ALTITUDE_DEFAULT)
   if (nrow(rows) == 0) return(character(0))
   rows <- rows[order(rows$Time), , drop = FALSE]
   split <- split(rows, rows$Drug)
+  # The flowmeters' rows, read the same way: whether a carrier is flowing
+  flows <- doseTable[drug %in% c("oxygen", "air", "nitrousOxide"), , drop = FALSE]
+  flows <- data.frame(
+    Time = suppressWarnings(as.numeric(as.character(flows$Time))),
+    Drug = as.character(flows$Drug),
+    Dose = suppressWarnings(as.numeric(as.character(flows$Dose))),
+    stringsAsFactors = FALSE
+  )
+  flows <- flows[!is.na(flows$Time) & !is.na(flows$Dose), , drop = FALSE]
+  flows <- flows[order(flows$Time), , drop = FALSE]
+  carriers <- split(flows, flows$Drug)
   problems <- character(0)
-  for (t in sort(unique(rows$Time))) {
+  for (t in sort(unique(c(rows$Time, if (vapourAdds) flows$Time)))) {
     dial <- vapply(split, function(d) settingAt(d, t), numeric(1))
     vpv <- names(dial) %in% ALTITUDE_VOLUME_PERCENT_VAPORIZERS
     total <- sum(dial[!vpv]) + sum(dial[vpv]) * ratio
-    if (total > 100 * ratio + 1e-9) {
+    # All vapour with a carrier flowing is refused too: the vaporizers add
+    # their vapour to the carrier, which would then be no share of an
+    # infinite flow (gasSettingsAt(vapourAdds = TRUE); Devin's review of PR
+    # 1171: the engine refused it and this check did not, so the gas curves
+    # went with no reason given)
+    flowing <- vapourAdds && any(vapply(carriers, function(d) settingAt(d, t), numeric(1)) > 0)
+    if (flowing && abs(total - 100 * ratio) <= 1e-4 * ratio) {
+      problems <- c(problems, sprintf(
+        "At %s min the vaporisers together are set to all of the fresh gas; a vaporizer adds its vapour to the carrier gas, so the fresh gas cannot be all vapour, and the gases are not simulated until one of them is lowered.",
+        format(t)))
+    } else if (total > 100 * ratio + 1e-9) {
       problems <- c(problems, if (ratio == 1) sprintf(
         "At %s min the vaporisers together are set to %s%%; the fresh gas cannot be more than 100%% vapour, so the gases are not simulated until one of them is lowered.",
         format(t), format(sum(dial))) else sprintf(
@@ -1388,6 +1463,12 @@ advanceClosedFormGas <- function(
   # The delivered minute ventilation at each recorded row, L/min: what says
   # whether there is an end-tidal sample to read
   mvRecord <- NA_real_
+  # The share of the inspired gas that is gas already exhaled (the circle's
+  # reservoir and what the alveoli push back), the rest being fresh gas
+  rebreathedRecord <- NA_real_
+  rebreathedOf <- function(p)
+    if (circuit == "semi-closed" || is.null(p) || is.null(p$fresh)) NA_real_
+    else min(max(1 - (if (is.null(p$inspiredFresh)) p$fresh else p$inspiredFresh), 0), 1)
 
   times  <- 0
   # The body in force at each recorded row (physiology events)
@@ -1443,6 +1524,7 @@ advanceClosedFormGas <- function(
       # Ideal circuit: remember how to fill in the circuit tension, which is
       # a function of the alveolar tension rather than a state.
       pr[[g]]$fresh    <- sys$fresh
+      pr[[g]]$inspiredFresh <- sys$inspiredFresh
       pr[[g]]$alveolar <- sys$alveolar
       pr[[g]]$reservoir <- sys$reservoir
       pr[[g]]$Ffgf     <- s$Ffgf[[g]]
@@ -1582,7 +1664,7 @@ advanceClosedFormGas <- function(
           if (uptakeEffect) coupledProp(st, 1) else buildProp(0, dt = 1)
         if (circuit != "semi-closed") {
           s <- gasSettingsAt(bySetting, t0, deadSpace, ratio, gasFreshGasExpansion(body),
-                             gasInspiratoryFraction(body))
+                             gasInspiratoryFraction(body), gasVapourAdds(body))
           p0 <- stepProp(state)
           drawn <- vapply(props$gas, function(g) {
             p <- p0[[g]]
@@ -1647,6 +1729,7 @@ advanceClosedFormGas <- function(
         for (g in props$gas) freshRecord[[g]] <- c(freshRecord[[g]],
           if (circuit != "semi-closed" && !is.null(p0[[g]]$fresh)) p0[[g]]$fresh * p0[[g]]$Ffgf
           else NA_real_)
+        rebreathedRecord <- c(rebreathedRecord, rebreathedOf(p0[[props$gas[1]]]))
         if (!is.null(co2)) co2Record <- rbind(co2Record, co2)
         # The ventilation after the step: its settings were read just above
         # (a step at the very end of the plot has no interval to take it
@@ -1672,7 +1755,7 @@ advanceClosedFormGas <- function(
     # is what makes the interval linear -- apart from the uptake coupling,
     # which is linearised per sub-step below.
     s <- gasSettingsAt(bySetting, t0, deadSpace, ratio, gasFreshGasExpansion(body),
-                       gasInspiratoryFraction(body))
+                       gasInspiratoryFraction(body), gasVapourAdds(body))
 
     # The sub-steps restart short only where something changed: a row that
     # repeats the settings in force carries on where the steps were, inside
@@ -1723,6 +1806,7 @@ advanceClosedFormGas <- function(
     for (g in props$gas) stepStates[[g]] <- matrix(NA_real_, nSub, length(state[[g]]))
     stepFresh <- stats::setNames(lapply(props$gas, function(g) rep(NA_real_, nSub)), props$gas)
     stepReservoir <- stats::setNames(lapply(props$gas, function(g) rep(NA_real_, nSub)), props$gas)
+    stepRebreathed <- rep(NA_real_, nSub)
     # Carbon dioxide: linear over the interval (the flows are fixed), so one
     # propagator per distinct sub-step length
     stepCO2 <- if (is.null(co2)) NULL else matrix(NA_real_, nSub, length(co2))
@@ -1756,6 +1840,7 @@ advanceClosedFormGas <- function(
         {
           newState[[g]][1] <- entryOf(prop[[g]], newState[[g]][2], reservoir[[g]])
           stepFresh[[g]][k] <- prop[[g]]$fresh * prop[[g]]$Ffgf
+          if (g == props$gas[1]) stepRebreathed[k] <- rebreathedOf(prop[[g]])
         }
 
         # Oxygen cannot go negative (Shafer, 2026-10-05).  Metabolic consumption
@@ -1797,6 +1882,7 @@ advanceClosedFormGas <- function(
     bodyRow <- c(bodyRow, rep(bodyIndex, nSub))
     for (g in props$gas) record[[g]] <- rbind(record[[g]], stepStates[[g]])
     for (g in props$gas) freshRecord[[g]] <- c(freshRecord[[g]], stepFresh[[g]])
+    rebreathedRecord <- c(rebreathedRecord, stepRebreathed)
     if (!is.null(reservoir))
       for (g in props$gas) reservoirRecord[[g]] <- c(reservoirRecord[[g]], stepReservoir[[g]])
     if (!is.null(co2)) co2Record <- rbind(co2Record, stepCO2)
@@ -1859,6 +1945,14 @@ advanceClosedFormGas <- function(
        # the circle's reservoir of exhaled gas at each time, by gas (NULL
        # without one)
        reservoir = reservoirRecord,
+       # the share of the inspired gas that was already exhaled, 0 to 1, at
+       # each time (the first row takes the second's; NA with the semi-closed
+       # circuit, whose inspired gas is its box's)
+       rebreathed = {
+         if (length(rebreathedRecord) > 1 && is.na(rebreathedRecord[1]))
+           rebreathedRecord[1] <- rebreathedRecord[2]
+         rebreathedRecord
+       },
        body = body, circuit = circuit, weight = weight, age = age, Qco = Qco,
        deadSpace = deadSpace, bodySteps = bodySteps, bodyRow = bodyRow,
        cardiacOutput = cardiacOutput,

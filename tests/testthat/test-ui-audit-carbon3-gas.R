@@ -96,7 +96,8 @@ test_that("H2.1: a closed circuit creates no gas, and conserves every gas exactl
     sim <- simulateGases(DT, weight = 70, age = 40, maximum = 240)
     # (the oxygen in the lungs' litres, as the amounts are counted:
     # gasFreshGasExpansion(), 2026-11-28)
-    delivered <- o2 * gasFreshGasExpansion(sim$body) * 0.02 * sim$timeLine
+    # (and with the vapour the vaporizer adds to it, 2026-12-02)
+    delivered <- gasWithVapour(o2, 2) * gasFreshGasExpansion(sim$body) * 0.02 * sim$timeLine
     held <- carbon3Amount(sim, "sevoflurane")
     expect_true(all(held <= delivered * (1 + 1e-9) + 1e-12), info = paste("oxygen", o2))
     closed <- sim$state$oxygen[, 2] > 0

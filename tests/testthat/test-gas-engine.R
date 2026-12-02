@@ -130,8 +130,11 @@ test_that("the system is linear in the vaporiser setting", {
   )
   # Linearity holds only with the gases UNCOUPLED.  The uptake term makes the
   # system nonlinear on purpose -- see the second expectation below.
-  a <- advanceClosedFormGas(mk(1), maximum = 30, uptakeEffect = FALSE)
-  b <- advanceClosedFormGas(mk(2), maximum = 30, uptakeEffect = FALSE)
+  # (and with the volumes as stated: since 2026-12-02 the vaporizer adds its
+  # vapour to the carrier, gasVapourAdds(), so a higher setting is also a
+  # slightly larger fresh gas flow, 0.8% more brain at 2% than twice 1%)
+  a <- advanceClosedFormGas(mk(1), maximum = 30, uptakeEffect = FALSE, volumeConversion = FALSE)
+  b <- advanceClosedFormGas(mk(2), maximum = 30, uptakeEffect = FALSE, volumeConversion = FALSE)
 
   ga <- a$results[a$results$Drug == "sevoflurane" & a$results$Site == "Brain", "Y"]
   gb <- b$results[b$results$Drug == "sevoflurane" & b$results$Site == "Brain", "Y"]
@@ -733,16 +736,22 @@ test_that("vaporiser settings that together exceed 100% are reported and refused
   ok <- data.frame(
     Drug  = c("oxygen", "sevoflurane", "isoflurane", "ventilation"),
     Time  = c(0, 0, 0, 0),
-    Dose  = c(2, 60, 40, 4),
+    Dose  = c(2, 55, 40, 4),
     Units = c("L/min", "%", "%", "L/min"),
     stringsAsFactors = FALSE
   )
   expect_length(gasVaporiserProblems(ok), 0)
   s <- gasSettingsAt(split(ok[ok$Drug != "ventilation", ], ok$Drug[ok$Drug != "ventilation"]), 0)
   expect_equal(sum(s$Ffgf), 100)
+  # (55 + 40 since 2026-12-02; it was 60 + 40, a fresh gas of vapour alone,
+  # which a vaporizer that adds its vapour to the carrier cannot make: the
+  # carrier's 2 L/min would be 0% of an infinite flow)
+  all <- ok; all$Dose[2] <- 60
+  expect_error(simulateGases(all, maximum = 30), "cannot be all vapour")
+  expect_false(is.null(simulateGases(all, maximum = 30, volumeConversion = FALSE)))
 
-  # 60 + 40 + 5: the third agent, started later, pushes the sum past 100
-  bad <- rbind(ok, data.frame(Drug = "desflurane", Time = 10, Dose = 5, Units = "%"))
+  # 55 + 40 + 10: the third agent, started later, pushes the sum past 100
+  bad <- rbind(ok, data.frame(Drug = "desflurane", Time = 10, Dose = 10, Units = "%"))
   problems <- gasVaporiserProblems(bad)
   expect_length(problems, 1)
   expect_match(problems, "At 10 min")
@@ -750,7 +759,7 @@ test_that("vaporiser settings that together exceed 100% are reported and refused
   expect_error(simulateGases(bad, maximum = 30), "105%", fixed = TRUE)
 
   # lowering sevoflurane at the same time makes it possible again
-  fixed <- rbind(bad, data.frame(Drug = "sevoflurane", Time = 10, Dose = 50, Units = "%"))
+  fixed <- rbind(bad, data.frame(Drug = "sevoflurane", Time = 10, Dose = 45, Units = "%"))
   expect_length(gasVaporiserProblems(fixed), 0)
   sim <- simulateGases(fixed, maximum = 30)
   expect_false(is.null(sim))
