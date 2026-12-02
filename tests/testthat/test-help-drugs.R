@@ -158,6 +158,8 @@ plasmaOnly <- c(
     "maribavir",
     # letermovir (Prohn 2021, 2026-12-01): plasma only
     "letermovir",
+    # lamivudine (Bouazza 2011, 2026-11-30): plasma only
+    "lamivudine",
     # zanamivir (Zuo 2020, 2026-12-01): serum only
     "zanamivir",
     # tecovirimat (Leeds 2013), maraviroc (Chan 2008), quinine and its
