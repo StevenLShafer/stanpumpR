@@ -75,6 +75,9 @@ test_that("a physiology event data frame with one field runs", {
                        physiologyEvents = data.frame(Time = 30, temperature = 32, altitude = 0))
   expect_equal(one$state$oxygen, two$state$oxygen)
   expect_equal(one$bodySteps$body[[length(one$bodySteps$body)]]$temperature, 32)
+  # a factor column is read by its label, not its level number
+  asFactor <- physiologyEventStates(data.frame(Time = 30, endobronchial = factor("0")))
+  expect_equal(asFactor[[2]][["endobronchial"]], 0)
 })
 
 # Gemini's round-3 audit, B-01: the semi-closed circuit has no carbon dioxide

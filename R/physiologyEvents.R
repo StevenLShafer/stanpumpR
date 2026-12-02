@@ -343,7 +343,12 @@ physiologyEventStates <- function(events)
       # by name, field by field: one field alone lost its name as a row of a
       # one-column data frame (ChatGPT's round-3 audit, D-02)
       checkPhysiologyEvent(stats::setNames(
-        vapply(fields, function(f) as.numeric(events[[f]][i]), numeric(1)), fields))))
+        vapply(fields, function(f) {
+          v <- events[[f]][i]
+          # a factor by its label, never its level number (Devin on PR 1160)
+          if (is.factor(v)) v <- as.character(v)
+          suppressWarnings(as.numeric(v))
+        }, numeric(1)), fields))))
 }
 
 #' The key of a clinical event's PK set in a physiology state
