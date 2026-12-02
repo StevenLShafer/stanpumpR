@@ -22,7 +22,7 @@ The authors simulated an average trough of 69 ng/mL at steady state on 25 mg onc
 
 ### Food
 
-Edurant is taken with a meal. Fasting lowers exposure by about 40%, and a protein drink alone by about 50% (label). The source recorded neither food nor whether doses were missed, so the curve describes its outpatients as they took the drug.
+Edurant is taken with a meal. Fasting lowers exposure by about 40%, and a protein drink alone by about 50% (label). The source recorded neither food nor whether doses were missed. Its parameters come from outpatients taking the drug as they did, but the curve assumes every dose entered was taken: a patient who misses doses has less drug than the curve shows.
 
 ### Dose
 

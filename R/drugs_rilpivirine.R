@@ -85,8 +85,9 @@
 # ====
 # The label: exposure is about 40% lower fasting than with a meal, and 50%
 # lower with only a protein drink; Edurant is to be taken with a meal.  The
-# source recorded neither food nor adherence (Discussion), so the curve is
-# that of its outpatients as they took it.
+# source recorded neither food nor adherence (Discussion); its parameters are
+# its outpatients' as they took the drug, but the curve assumes every dose
+# entered was taken (AGENTS.md, *Adherence*).
 #
 # DOSE
 # ====
