@@ -1,9 +1,8 @@
 # Fourth audit of stanpumpR's inhaled-gas model: the engine, the physiology sliders, the Visualizer and the documents
 
-> **For the sender, before this is uploaded (delete this box afterwards).**
+> **For the sender, before this is uploaded (delete this box from the copy you send).**
 > 1. Confirm, on the account you are using, that the provider does not retain uploads or train on them. That check is yours and it comes before the upload.
-> 2. Replace `<STANPUMPR_COMMIT>` everywhere with the full SHA of the commit to be audited, and `<SHORT>` with its first seven characters.
-> 3. Attach the bundle `docs/gas-engine-audit/make-bundle.sh` builds for that commit (`ROUND=4`).
+> 2. Attach `stanpumpR-gas-audit-r4-7259ecd.zip`, built by `ROUND=4 STANPUMPR_COMMIT=7259ecd68a85ca325a96a78da98e1622b32c9888 docs/gas-engine-audit/make-bundle.sh OUTDIR`.
 
 You are one of several independent auditors. The others are different AI systems; you will not see their reports, and they will not see yours. Steven L. Shafer, who maintains stanpumpR, will ask **James H. Philip**, who built GasMan®, to review stanpumpR's gas engine. This is the last audit before that request. Since the third audit the engine has had about a dozen changes, most of them small, made quickly and one on top of another. Dr Shafer wants the whole of it read once more as one piece: the engine, the physiology controls that drive it, the Visualizer that draws it, and every document that describes it.
 
@@ -49,15 +48,15 @@ These pull requests changed the gas model since round 3 (`CHANGES-SINCE-ROUND-3.
 
 Every line number you cite must refer to these commits:
 
-- **stanpumpR** at `<STANPUMPR_COMMIT>`:
-  https://github.com/StevenLShafer/stanpumpR/tree/<STANPUMPR_COMMIT>
+- **stanpumpR** at `7259ecd68a85ca325a96a78da98e1622b32c9888`:
+  https://github.com/StevenLShafer/stanpumpR/tree/7259ecd68a85ca325a96a78da98e1622b32c9888
 - **GasMan** (GPL-3.0, public) at `d3a2dd36f6be4582cdb7c26ccb860164d9f9983a`, the same commit as every earlier round:
   https://github.com/rasman/gasmanonline/tree/d3a2dd36f6be4582cdb7c26ccb860164d9f9983a/gasman_api/gasmanAPI
 - **Round 3** audited stanpumpR at `964b6feba251e86a814abd22f209cbc6ead3d2fb`.
 
 ### The attachment
 
-The attachment is `stanpumpR-gas-audit-r4-<SHORT>.zip`. It contains:
+The attachment is `stanpumpR-gas-audit-r4-7259ecd.zip`. It contains:
 
 - `stanpumpR/...`: the gas engine and the files around it, with their repository paths.
 - `gasman/...`: GasMan's API source, for the statements stanpumpR makes about GasMan.
@@ -276,7 +275,7 @@ say whether the code bears it out, and recompute the numbers you can. **Stale nu
 # Gas engine audit, round 4: <auditor and model version>, <date>
 
 ## Scope and access
-- Commits audited: stanpumpR <SHORT>, GasMan d3a2dd3
+- Commits audited: stanpumpR 7259ecd, GasMan d3a2dd3
 - Files read in full / skimmed / not read
 - Could I run R? JavaScript? Reach stanpumpRPapers? Which papers did I open?
 
@@ -297,7 +296,7 @@ items, by ID, one line each.
 - **Severity:** S1/S2/S3, with the patient and scenario
 - **Blocking:** yes/no
 - **New since round 3:** yes (PR #) / no
-- **Location:** `stanpumpR/<path>:<lines>` at <SHORT>
+- **Location:** `stanpumpR/<path>:<lines>` at 7259ecd
 - **Quoted:**
   ```r
   <the exact lines>
