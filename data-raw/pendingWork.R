@@ -67,14 +67,18 @@
 # is counted once per parent; and a base that cannot be read is skipped and
 # recorded.
 #
-# ONE OVER-DEMAND IS LEFT, knowingly: if both sides append rows that are
-# identical in every field, the count asks for both and keeping one fails.  Two
-# sessions' rows differ in raised_in and raised_on, so this needs two sessions
-# to write the same row twice over; keying identity on the whole row instead
-# would make an ordinary in-place status change (pending to `done <url>`) look
-# like one row removed and another added, which is a commoner false failure than
-# the one it would fix.  The compliant answer is the register's own rule anyway:
-# keep both, and mark one `dropped: duplicate of ...`.
+# A ROW BOTH PARENTS HOLD IDENTICALLY, and the base does not, is counted once
+# in the three-way sum (pendingWorkSharedAdditions()).  That is a stacked
+# branch: B built on A, A squash-merged into master, master merged into B, and
+# A's rows reach the merge through both parents, identical in every field.
+# Counting them twice failed every such merge though nothing was lost (PR
+# #1153, 2026-12-01), and a merge snapshot cannot be changed, so the branch had
+# to be rewritten.  Only the three-way sum changes: identity is still the key
+# everywhere else, because keying identity on the whole row would make an
+# ordinary in-place status change (pending to `done <url>`) look like one row
+# removed and another added.  Rows that differ in any field are still demanded
+# from both sides.  What this gives up is two sessions appending the SAME row
+# word for word, which keeping one copy of loses nothing.
 #
 # WHAT WILL TRIP IT, from running it over master's own history (122 commits have
 # touched the register; 6 would have failed -- the same 6 before and after the
@@ -502,13 +506,42 @@ pendingWorkGroupDemand <- function(parents, base, extra = list(),
   baseKeys <- pendingWorkKeys(base)
   for (k in names(demand)) {
     n <- sum(vapply(parents, function(r) sum(pendingWorkKeys(r) == k), integer(1))) -
-      (parentCount - 1L) * sum(baseKeys == k)
+      (parentCount - 1L) * sum(baseKeys == k) -
+      pendingWorkSharedAdditions(parents, base, k)
     if (n <= demand[[k]]$count) next
     these <- do.call(rbind, lapply(parents,
                                    function(r) r[pendingWorkKeys(r) == k, , drop = FALSE]))
     demand[[k]] <- list(count = n, rows = unique(these))
   }
   demand
+}
+
+#' Rows under one key that both parents added identically
+#'
+#' A row identical in every field in BOTH parents and absent from their merge
+#' base is one row reached two ways, not two additions.  The case is a stacked
+#' branch: B built on A, A squash-merged into master, then master merged into B.
+#' One parent holds A's row through A's own commits, the other through the
+#' squash commit, and the base predates both, so the three-way count asked for
+#' it twice and a merge that kept the one row failed (PR #1153, 2026-12-01:
+#' "37106370 / polymyxinb ... 2 rows before it, 1 after").  Counted per distinct
+#' row as the smaller of the two parents' counts, only where the base has none
+#' of it.  Rows that differ in any field are untouched, so two different
+#' additions under one key are still both demanded.
+pendingWorkSharedAdditions <- function(parents, base, key) {
+  if (length(parents) != 2L) return(0L)
+  sig <- function(rows) {
+    rows <- rows[pendingWorkKeys(rows) == key, , drop = FALSE]
+    if (!nrow(rows)) return(character(0))
+    cols <- sort(names(rows))
+    do.call(paste, c(lapply(rows[cols], as.character), sep = PENDING_WORK_KEY_SEP))
+  }
+  s1 <- sig(parents[[1]])
+  s2 <- sig(parents[[2]])
+  sb <- if (is.null(base)) character(0) else sig(base)
+  shared <- setdiff(intersect(s1, s2), sb)
+  as.integer(sum(vapply(shared, function(r) min(sum(s1 == r), sum(s2 == r)),
+                        integer(1))))
 }
 
 #' No merge has lost a (pmid, drug) key
