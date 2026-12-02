@@ -158,6 +158,22 @@ COMBINATION_PRODUCTS <- list(
     dosedIn = "mg of lopinavir (mg PO, mg PO bid, mg PO qd)",
     shareUnit = "mg per mg of lopinavir entered"
   ),
+  Augmentin = list(
+    # Augmentin (amoxicillin/clavulanate potassium) label (USAntibiotics, NDA
+    # 050575, rev. 9/2026): adults 500/125 mg every 12 or 8 hours, or
+    # 875/125 mg every 12 hours; children by weight in mg/kg of amoxicillin.
+    # Prescribed and dosed by its amoxicillin, so a dose is entered in mg of
+    # amoxicillin, which amoxicillin receives whole.  Clavulanate, which only
+    # protects amoxicillin from beta-lactamases, is not drawn (Steven L.
+    # Shafer, 2026-11-23: "Clavulanate isn't given as a drug by itself, so it
+    # should not be included in stanpumpR").  R/drugs_amoxicillin.R, whose
+    # oral model serves both products.
+    shares = c(amoxicillin = 1),
+    doseUnits = c("mg PO", "mg PO bid", "mg PO tid", "mg/kg PO", "mg/kg PO bid",
+                  "mg/kg PO tid"),
+    dosedIn = "mg of amoxicillin (mg PO, mg PO bid, mg PO tid, mg/kg PO, mg/kg PO bid, mg/kg PO tid)",
+    shareUnit = "mg per mg of amoxicillin entered"
+  ),
   Kcentra = list(
     # Kcentra (four-factor prothrombin complex concentrate, BLA 125421) is
     # dosed in units of factor IX (label section 2, "units/kg of Factor IX");

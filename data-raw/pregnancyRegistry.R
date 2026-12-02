@@ -4707,7 +4707,18 @@ registry <- rbind(
       source = "Cressey TR et al. J Acquir Immune Defic Syndr 2012;59:245-252 PMID 22083071; Kreitchmann R et al. Antivir Ther 2019;24:95-103 PMID 30530925; Lartey M et al. Clin Ther 2020;42:1818-1825 PMID 32811669; Olagunju A et al. Clin Pharmacol Ther 2015;97:298-306 PMID 25669165",
       source_url = "https://doi.org/10.1097/QAI.0b013e31823ff052",
       to_obtain = "Olagunju 2015 (PMID 25669165) in full: the CL/F ratio by CYP2B6 516G>T genotype, which could be applied through the CYP 2B6 field; Cressey 2012 (PMID 22083071) in full for the third-trimester CL/F",
-      notes = "Total plasma efavirenz plotted (Csajka 2003). Nothing applied: the paired studies find AUC changes of 0 to 16% and the larger rise is confined to one genotype.")
+      notes = "Total plasma efavirenz plotted (Csajka 2003). Nothing applied: the paired studies find AUC changes of 0 to 16% and the larger rise is confined to one genotype."),
+  row("zanamivir", "Other", "unknown",
+      finding = "No pharmacokinetics of zanamivir in pregnancy were found (PubMed searched 2026-12-01: zanamivir pregnancy pharmacokinetics; 2 hits, both reviews of influenza antivirals (Ghulmiyyah 2015, Ison 2013), neither with maternal zanamivir concentrations). Zuo 2020, the model's source, included no pregnant women.",
+      applied = "",
+      cl_factor = NA, v_factor = NA, f_factor = NA, gfr_factor = NA,
+      trimester = "none", comparator = "none",
+      design = "none found", n = NA_integer_, confidence = "low",
+      evidence_read = "abstract",
+      source = "Ghulmiyyah LM et al. J Neonatal Perinatal Med 2015;8:297-306 PMID 26836818; Ison MG. Influenza Other Respir Viruses 2013;7 Suppl 1:7-13 PMID 23279892",
+      source_url = "https://doi.org/10.1111/irv.12046",
+      to_obtain = "",
+      notes = "Serum zanamivir plotted (Zuo 2020). Zanamivir is cleared by the kidneys, but the model's clearance is flat above a creatinine clearance of 97 mL/min, so the rise in filtration of pregnancy would change nothing for a woman with normal kidneys; a measured pregnant creatinine reaches the model through the Patient Profile. Nothing to apply.")
 )
 
 # The candidate models renamed when their drug's model became the program's
