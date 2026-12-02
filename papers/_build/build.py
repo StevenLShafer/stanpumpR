@@ -219,7 +219,9 @@ for w in W:
         "PMID": pmid, "DOI": doi, "PMCID": pm.get("pmcid", ""),
         "Archive status": status, "Local copy found": local, "Archive file": archive_name if in_archive or pmid or doi else "",
         # the stem of the archived file is the card's name; a row with several (an NJ group) is read by its first
-        "Digest LLM": digest_llm(os.path.splitext(archive_name.split("; ")[0])[0] if in_archive else ""),
+        # with only the accepted manuscript archived, its card is <stem>_aam (Devin, PR #1169)
+        "Digest LLM": digest_llm(os.path.splitext(archive_name.split("; ")[0])[0] if in_archive else "")
+                      or (digest_llm(os.path.splitext(archive_name.split("; ")[0])[0] + "_aam") if archive_name else ""),
         "Confidence": conf, "How identified": "; ".join(w["methods"]), "Kind": kind,
         "Drugs / topics": ", ".join(w["drugs"]), "Used for": " | ".join(w["used_for"]),
         "Cited at (file:line)": "\n".join(w["locations"]), "Citation as written in repo": w["citation_text"],

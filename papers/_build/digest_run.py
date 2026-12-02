@@ -65,22 +65,30 @@ def save_log(entries):
     os.replace(tmp, LOG)
 
 
-def touch_lock():
-    """Take the lock, or say it is still held, by rewriting it with the same pid, host and started.
+def touch_lock(first=False):
+    """Take the lock (first=True), or say it is still held, by rewriting it with the same pid, host and started.
 
     Another computer reads this archive through Google Drive and treats a lock older than
     LOCK_FOREIGN_HOURS, BY FILE MTIME, as a dead run's (section 1).  A run of the whole backlog
     can last far longer than that, so the lock is rewritten after every paper rather than once at
     the start: otherwise a long run would be taken for abandoned and a second machine would start
-    digesting the same queue (Shafer's `--cap all`, 2026-12-02).  Never fatal: a Drive sync holding
-    the file open for a moment must not end a run that is doing its work.
+    digesting the same queue (Shafer's `--cap all`, 2026-12-02).  The file is written whole and then
+    swapped in (os.replace), so a reader never sees half a lock, which section 1 would take for a dead
+    run's and clear (Devin, PR #1169).  Taking it is fatal if it fails: a run without its lock could
+    overlap another.  A later refresh is not: a Drive sync holding the file for a moment must not end a
+    run that is doing its work.
     """
     if dry:
         return                      # a --dry run takes no lock, so it has none to refresh
+    tmp = LOCK + ".tmp"
     try:
-        with open(LOCK, "w", encoding="utf-8") as f:
+        with open(tmp, "w", encoding="utf-8") as f:
             json.dump(LOCK_HELD, f)
+        os.replace(tmp, LOCK)
     except OSError as exc:
+        if first:
+            print("digest_run: could not take the lock %s (%s); not starting" % (LOCK, exc.__class__.__name__))
+            sys.exit(1)
         say("NOTE: could not refresh the lock %s (%s); another computer may read this run as dead"
             % (LOCK, exc.__class__.__name__))
 # THIS interpreter, not a hard-coded path. digests.bat launches this script with
@@ -370,7 +378,7 @@ if os.path.exists(LOCK):
                % (held.get("host", HOST), held.get("pid"), held.get("started")))
     print("digest_run: " + cleared)
     os.remove(LOCK)
-touch_lock()        # takes the lock (a no-op on --dry); refreshed after every paper in section 4
+touch_lock(first=True)   # takes the lock (a no-op on --dry); refreshed after every paper in section 4
 try:
     # 2. the cards worktree on current origin/master, and a read-only copy of master to verify against
     #    (the worktree is where cards are WRITTEN; the snapshot is what the agent READS, so a run cannot
