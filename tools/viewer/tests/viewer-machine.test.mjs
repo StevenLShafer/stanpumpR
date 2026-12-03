@@ -357,6 +357,12 @@ test('a run whose machine part lacks the screen\'s series offers no machine scre
     const run = withMachine(GAS); run.machine[field] = bad;
     assert.equal(await page.evaluate(r => Machine.canShow(r), run), false, `shown with ${field} = ${JSON.stringify(bad)}`);
   }
+  for (const field of ['flows', 'vaporizers', 'loss']) {
+    const run = withMachine(GAS), key = field === 'vaporizers' ? 'setting' : 'flow';
+    if (!run.machine[field].length) continue;
+    run.machine[field][0][key][0] = null;
+    assert.equal(await page.evaluate(r => Machine.canShow(r), run), false, `shown with a null in ${field}`);
+  }
   assert.equal(await page.evaluate(r => Machine.canShow(r), MACHINE), true);
   assertClean(page);
 });

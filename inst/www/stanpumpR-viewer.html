@@ -9432,7 +9432,8 @@ const Machine = {
         // temperature passed and then threw in draw() (CodeRabbit on #1189).
         const series = v => Array.isArray(v) && v.length === n && n > 0 && v.every(x => x == null || typeof x === 'number');
         const setting = v => Array.isArray(v) ? v.length === n && n > 0 && v.every(Number.isFinite) : Number.isFinite(v);
-        const list = (v, k) => Array.isArray(v) && v.every(x => x && series(x[k]));
+        // flows, vaporizer settings and losses are formatted with toFixed(): no null among them
+        const list = (v, k) => Array.isArray(v) && v.every(x => x && series(x[k]) && x[k].every(Number.isFinite));
         return !!(m && series(m.etCO2) && series(m.ventilation) && Array.isArray(m.gases) &&
             m.gases.every(g => g && series(g.inspired) && series(g.expired)) &&
             list(m.flows, 'flow') && list(m.vaporizers, 'setting') && list(m.loss, 'flow') &&
