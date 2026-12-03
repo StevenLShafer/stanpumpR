@@ -51,7 +51,7 @@ test_that("the series are the engine's own carbon dioxide, pH and saturation", {
   expect_equal(e$carbonDioxide$unitLabel, "mmHg")
   expect_equal(e$pH$unitLabel, "arterial")
   expect_equal(c(e$pH$lowerTypical, e$pH$upperTypical), c(7.35, 7.45))
-  expect_equal(c(e$carbonDioxide$lowerTypical, e$carbonDioxide$upperTypical), c(34, 50))
+  expect_equal(c(e$carbonDioxide$lowerTypical, e$carbonDioxide$upperTypical), c(35, 50))   # 34 to 50 until 2026-12-02
   # No threshold, so no time until threshold
   expect_equal(e$pH$endCe, 0)
 })

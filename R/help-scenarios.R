@@ -740,17 +740,32 @@ helpScenarioDefinitions <- function() {
       ),
       maximum = 240, normalization = "Peak effect site", typical = "none"
     ),
+    # The three emergence scenarios (this one, emergence-desflurane and
+    # visualizer-sevoflurane-emergence) turn the ventilator DOWN as they turn
+    # the flow up (2026-12-02).  Until then the flow went to 8 L/min with the
+    # ventilator left at 6 L/min, which hyperventilated the patient to an
+    # end-tidal carbon dioxide of 26 mmHg.  Steven L. Shafer, 2026-12-02:
+    # "Yes, change the emergence scenario. I'm glad we caught this. It does
+    # exactly what I teach residents to not do."  His recipe: "The trick is
+    # take two steps. the first step is to adjust ventilation to an end-tidal
+    # CO2 of 35, and then adjust the gas flows so there is no rebreathing.
+    # (Then, of course, tweak both because fresh gas flow changes also result
+    # in small changes in ventilation)."  So: 5.5 L/min set with 2 L/min of
+    # oxygen through the case, then 4 L/min set with 6 L/min of oxygen, which
+    # rebreathes nothing and keeps the end-tidal carbon dioxide at 34.8 mmHg
+    # throughout.
     helpScenario(
       "emergence-sevoflurane",
       "Emergence from sevoflurane",
       "Recovery and emergence",
-      "Two hours of sevoflurane, then the vaporizer off and the flow up: how long until 0.1 MAC?",
+      "Two hours of sevoflurane, then the vaporizer off, the flow up and the ventilator down, so that nothing is rebreathed and the patient is not hyperventilated: how long until 0.1 MAC?",
       doses = helpDoses(
         c("oxygen", 0, 2, "L/min"),
         c("sevoflurane", 0, 2, "%"),
-        c("ventilation", 0, 6, "L/min"),
+        c("ventilation", 0, 5.5, "L/min"),
         c("sevoflurane", 120, 0, "%"),
-        c("oxygen", 120, 8, "L/min")
+        c("oxygen", 120, 6, "L/min"),
+        c("ventilation", 120, 4, "L/min")
       ),
       maximum = 240, showThreshold = TRUE
     ),
@@ -762,9 +777,10 @@ helpScenarioDefinitions <- function() {
       doses = helpDoses(
         c("oxygen", 0, 2, "L/min"),
         c("desflurane", 0, 6, "%"),
-        c("ventilation", 0, 6, "L/min"),
+        c("ventilation", 0, 5.5, "L/min"),
         c("desflurane", 120, 0, "%"),
-        c("oxygen", 120, 8, "L/min")
+        c("oxygen", 120, 6, "L/min"),
+        c("ventilation", 120, 4, "L/min")
       ),
       maximum = 240, showThreshold = TRUE
     ),
@@ -1178,13 +1194,14 @@ helpScenarioDefinitions <- function() {
       "visualizer-sevoflurane-emergence",
       "Watching sevoflurane leave the body",
       "Seeing the compartments",
-      "Two hours of sevoflurane, then the vaporizer off and the flow up, made to be watched in the Visualizer: the vessel-rich group and muscle give agent back at once, while fat goes on taking it up for more than an hour.",
+      "Two hours of sevoflurane, then the vaporizer off, the flow up and the ventilator down, made to be watched in the Visualizer: the vessel-rich group and muscle give agent back at once, while fat goes on taking it up for more than an hour.",
       doses = helpDoses(
         c("oxygen", 0, 2, "L/min"),
         c("sevoflurane", 0, 2, "%"),
-        c("ventilation", 0, 6, "L/min"),
+        c("ventilation", 0, 5.5, "L/min"),
         c("sevoflurane", 120, 0, "%"),
-        c("oxygen", 120, 8, "L/min")
+        c("oxygen", 120, 6, "L/min"),
+        c("ventilation", 120, 4, "L/min")
       ),
       maximum = 240, showCompartments = TRUE
     ),

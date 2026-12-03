@@ -361,14 +361,19 @@ GAS_PH_UNITS <- c(plain = "arterial", alpha = "as read at 37 \u00b0C",
 #' @keywords internal
 BLOOD_GAS_SITES <- c(endTidal = "End-tidal CO2", arterial = "Arterial CO2", single = "Blood gas")
 
-#' The carbon dioxide panel's band: 15% below to 25% above 40 mmHg
+#' The carbon dioxide panel's band: 35 to 50 mmHg
 #'
-#' 34 to 50 mmHg, wider above than below (Steven L. Shafer, 2026-11-30: "Set
-#' band at - 15%, +25%. 'Co2 is good for you'. Quote me."), where it was the
-#' laboratory's normal range, 35 to 45.  The Visualizer's carbon dioxide
+#' Wider above 40 than below (Steven L. Shafer, 2026-11-30: "Set band at
+#' - 15%, +25%. 'Co2 is good for you'. Quote me."; and 2026-12-02: "let's
+#' mark the band for end CO2 as 35-50. High CO2 is OK during anesthesia. It
+#' speeds recovery through increased cerebral blood flow. It also speeds the
+#' onset of spontaneous ventilation. Low CO2 is a problem"), where it was the
+#' laboratory's normal range, 35 to 45, and then 34 to 50.  Its lower edge is
+#' the end-tidal tension the time until threshold does not ventilate below
+#' (\code{GAS_WASHOUT_END_TIDAL_CO2}).  The Visualizer's carbon dioxide
 #' graph draws the same band (tools/viewer/src/trends.js).
 #' @keywords internal
-GAS_CO2_BAND <- c(lower = 0.85, typical = 40, upper = 1.25)
+GAS_CO2_BAND <- c(lower = 0.875, typical = 40, upper = 1.25)
 
 #' The lines of the ventilation panel, as the plot's legend names them
 #'

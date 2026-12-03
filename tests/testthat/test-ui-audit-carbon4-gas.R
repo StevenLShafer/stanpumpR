@@ -63,7 +63,7 @@ carbon4Engine <- function(gasDose, weight, t, gas, threshold, horizon,
   vap <- intersect(off, c("sevoflurane", "isoflurane", "desflurane"))
   d <- rbind(d, data.frame(Time = t, Drug = c(flows, vap), Dose = c(now, rep(0, length(vap))),
                            stringsAsFactors = FALSE))
-  b <- gasFlushEngine(d, t, weight, age = 40, maximum = t + horizon,
+  b <- gasFlushEngine(d, t, weight, age = 40, maximum = t + horizon, original = gasDose,
                             resolution = round((t + horizon) * perMin) + 1,
                             cardiacOutput = cardiacOutput)
   y <- if (gas == "MAC") b$results$Y[b$results$Drug == "MAC"] else b$state[[gas]][, 3]
@@ -90,11 +90,16 @@ carbon4Within <- function(seconds, expr) {
 }
 
 # Isoflurane 2.5% for three hours; then the vaporiser off and the lungs
-# flushed (25 L/min, 30 L/min of oxygen) until `flushEnd`; then 0.4 L/min.
+# flushed (25 L/min, 30 L/min of oxygen) until `flushEnd`; then 0.4 L/min of
+# ventilation and 0.3 L/min of oxygen.  (The oxygen stayed at 30 L/min until
+# 2026-12-02: the washout now runs at the ventilation being delivered where
+# that is more than the least flow without rebreathing gives, and a third of
+# 30 L/min added to 0.4 is a washout with no rebound to follow.  At 0.3 L/min
+# the washout's ventilation is 1.5 times the 0.4 set, as it was.)
 carbon4Flush <- function(agent = "isoflurane", pct = 2.5, flushEnd = 185) {
   carbon4Rows(list(0, agent, pct), list(0, "oxygen", 6), list(0, "ventilation", 6),
               list(180, agent, 0), list(180, "ventilation", 25), list(180, "oxygen", 30),
-              list(flushEnd, "ventilation", 0.4))
+              list(flushEnd, "ventilation", 0.4), list(flushEnd, "oxygen", 0.3))
 }
 
 
@@ -135,7 +140,11 @@ test_that("H9.1: a brain under the threshold and falling is followed back above 
   expect_lt(abs(app[at] - ref$cross), 0.01)
   # Through the flush, at the far higher ventilation, it falls for good
   before <- which(w$Time > 182 & w$Time < 186)
-  expect_true(all(raw[before] < 3.1))
+  # (under 3.1 minutes until 2026-12-02: the washout no longer ventilates
+  # below an end-tidal carbon dioxide of 35 mmHg, so from inside the flush it
+  # runs at 4.35 L/min of alveolar ventilation, not at the flush's 26)
+  expect_true(all(raw[before] < 6))
+  expect_true(all(diff(raw[before]) <= 1e-9))
 })
 
 
@@ -270,7 +279,12 @@ test_that("H9.2: the time until threshold is not interpolated across a change of
   # became a state, 2026-11-29)
   # (7.735150186208, 8.515410452973 and 9.994096519319 until carbon dioxide
   # left in all the gas exhaled, the round-3 audits, 2026-12-01)
-  expect_equal(raw[at], c(7.709018826, 8.499760816, 9.979705888), tolerance = 1e-10)
+  # (7.709033585, 8.499767864 and 9.979712557 until 2026-12-02: the washout
+  # no longer ventilates below an end-tidal carbon dioxide of 35 mmHg)
+  # (8.828329700, 9.999709307 and 12.564830727 until the same day, when the
+  # scenario's ventilation became 5.5 L/min set in place of 6: Shafer's
+  # two-step emergence, the ventilator down as the flow goes up)
+  expect_equal(raw[at], c(8.811857041, 9.977461994, 12.523435851), tolerance = 1e-10)
   # (MAC's: 4.9887751535, 5.9116560370 and 7.7032597883 on the graded grid
   # with GasMan's MAC at 40, before Mapleson's was adopted the same day)
   # (5.7624362094, 6.8594149330 and 9.1592082535 at 30.011 and 60.007, before
@@ -284,7 +298,10 @@ test_that("H9.2: the time until threshold is not interpolated across a change of
   # became a state, 2026-11-29)
   # (3.840929703885, 4.617215914135 and 6.081800942269 until 2026-12-01, as
   # above)
-  expect_equal(rawMac[at], c(3.815373425, 4.602429549, 6.067616079), tolerance = 1e-10)
+  # (3.815388130, 4.602436746 and 6.067622678 until 2026-12-02, as above)
+  # (5.467532031, 6.699017259 and 9.479680600 until the scenario's
+  # ventilation became 5.5 L/min set the same day, as above)
+  expect_equal(rawMac[at], c(5.451085855, 6.676251533, 9.435302848), tolerance = 1e-10)
   expect_equal(gasRecoveryTime(w, "sevoflurane", thr)[at[3]], raw[at[3]])
   expect_equal(macRecoveryTime(w, 40, GAS_MAC_THRESHOLD)[at[3]], rawMac[at[3]])
 })

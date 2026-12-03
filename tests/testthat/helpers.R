@@ -191,11 +191,14 @@ gasShuntBody <- function(weight = 70) gasBodyEndobronchial(getGasBody(weight))
 # the agent turned off and the fresh gas raised at `t`.  Until `t` the body is
 # simulateGases()'s (the 10% shunt, the fresh gas adding its inspiratory share
 # to the ventilation at the default I:E).  From `t` the ventilation row is the
-# ventilation the least flow that stops rebreathing delivers, the setting /
-# (1 - I/(I + E)) (gasWashoutVentilation()), on a body that adds no fresh gas
+# ventilation the washout runs at (gasWashoutVentilation(): what the least
+# flow that stops rebreathing delivers, the setting / (1 - I/(I + E)), or
+# what was being delivered where that is more, held to an end-tidal carbon
+# dioxide of 35 mmHg), on a body that adds no fresh gas
 # to it, so that the flush flow, whatever its size, changes nothing but the
 # rebreathing.
-gasFlushEngine <- function(d, t, weight, ..., ieRatio = GAS_IE_DEFAULT, flush = TRUE) {
+gasFlushEngine <- function(d, t, weight, ..., ieRatio = GAS_IE_DEFAULT, flush = TRUE,
+                           original = NULL) {
   before <- gasShuntBody(weight); before$ieRatio <- ieRatio
   # the circle's reservoir of exhaled gas, as simulateGases() gives the
   # app's circuit (gasCircleRows())
@@ -209,8 +212,21 @@ gasFlushEngine <- function(d, t, weight, ..., ieRatio = GAS_IE_DEFAULT, flush = 
   after$circleVolume <- before$circleVolume
   after$oxygenStore <- TRUE
   set <- settingAt(d[d$Drug == "ventilation", , drop = FALSE], t)
+  # The washout's ventilation by the rule (gasWashoutVentilation(),
+  # 2026-12-02): what the least flow that stops rebreathing delivers, or
+  # what the settings in force at `t` were delivering where that is more,
+  # and no more than gives an end-tidal carbon dioxide of 35 mmHg.  Those
+  # settings are read from `original`, the dose table before the agent was
+  # turned off and the fresh gas raised (without it, from the rows before t)
+  earlier <- if (!is.null(original)) original[original$Time <= t, c("Time", "Drug", "Dose"), drop = FALSE]
+             else d[d$Time < t, , drop = FALSE]
+  current <- if (nrow(earlier) == 0) NULL else
+    gasSettingsAt(gasSplitSettings(earlier), t, GAS_DEAD_SPACE_FRACTION, gasPressureRatio(before),
+                  gasFreshGasExpansion(before), gasInspiratoryFraction(before),
+                  gasVapourAdds(before))$VA
+  alveolar <- gasWashoutVentilation(set, GAS_DEAD_SPACE_FRACTION, before, current = current)
   d <- rbind(d, data.frame(Time = t, Drug = "ventilation",
-                           Dose = set / (1 - gasInspiratoryFraction(before)),
+                           Dose = alveolar / (1 - GAS_DEAD_SPACE_FRACTION),
                            stringsAsFactors = FALSE)[, names(d), drop = FALSE])
   advanceClosedFormGas(d, weight = weight, body = before,
                        bodySteps = list(time = c(0, t), body = list(before, after)), ...)
