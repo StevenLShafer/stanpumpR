@@ -501,3 +501,6 @@ Yaz,pg,,,tablet PO qd,"tablet PO qd,tablet PO",#D81B60,0,0,0,0,0,IV,Other
 Yasmin,pg,,,tablet PO qd,"tablet PO qd,tablet PO",#F9A825,0,0,0,0,0,IV,Other
 ethinylEstradiol,pg,,,,,#AD1457,0,0,0,0,0,IV,
 drospirenone,ng,,,,,#6A1B9A,0,0,0,0,0,IV,
+cetirizine,ng,mg,,mg PO,"mg,mg PO,mg PO qd,mg PO bid",#7CB342,0,0,0,0,0,IV,Other
+cetirizineFDA,ng,mg,,mg PO,"mg,mg PO,mg PO qd,mg PO bid",#7CB342,0,0,0,0,0,IV,
+cetirizinePitsiu,ng,mg,,mg PO,"mg,mg PO,mg PO qd,mg PO bid",#7CB342,0,0,0,0,0,IV,
