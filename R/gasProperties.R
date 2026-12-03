@@ -976,13 +976,54 @@ gasInspiratoryFraction <- function(body)
 #' @param body a gas body
 #' @param compensated TRUE with fresh gas compensation
 #'   (\code{gasSplitSettings()})
+#' @param current the alveolar ventilation being delivered at the settings in
+#'   force, L/min: the washout runs at it where the fresh gas already running
+#'   delivers more than the least flow that stops rebreathing would (Gemini's
+#'   round-4 audit, A-02), and never above
+#'   \code{gasWashoutVentilationLimit()}
 #' @returns alveolar ventilation, L/min
 #' @keywords internal
-gasWashoutVentilation <- function(MVset, deadSpace, body, compensated = FALSE)
+gasWashoutVentilation <- function(MVset, deadSpace, body, compensated = FALSE,
+                                  current = NULL)
 {
   # with fresh gas compensation the ventilation delivered is the setting
-  if (isTRUE(compensated)) return(MVset * (1 - deadSpace))
-  MVset / (1 - gasInspiratoryFraction(body)) * (1 - deadSpace)
+  VA <- if (isTRUE(compensated)) MVset * (1 - deadSpace)
+        else MVset / (1 - gasInspiratoryFraction(body)) * (1 - deadSpace)
+  if (!is.null(current) && is.finite(current) && current > VA) VA <- current
+  min(VA, gasWashoutVentilationLimit(body))
+}
+
+#' The end-tidal carbon dioxide the time until threshold does not go below
+#'
+#' Steven L. Shafer, 2026-12-02: "High CO2 is OK during anesthesia. It speeds
+#' recovery through increased cerebral blood flow. It also speeds the onset
+#' of spontaneous ventilation. Low CO2 is a problem ... at the end of the case
+#' if the ventilator is below the rebreathing rate, turn it up so that there
+#' is no rebreathing. If the ventilator is hyperventilating the patient to an
+#' End-tidal CO2 < 35, turn it down so that the end-tidal CO2 asymptotically
+#' goes to 35. Obviously it won't happen instantly, but it should approach
+#' that. Otherwise, the increased exhalation of the anesthetic is offset by
+#' cerebral blood flow."  The engine has no cerebral blood flow that follows
+#' carbon dioxide, so the rule is how the washout respects it.
+#' @keywords internal
+GAS_WASHOUT_END_TIDAL_CO2 <- 35
+
+#' The most alveolar ventilation the time until threshold washes out at
+#'
+#' The alveolar ventilation at which the end-tidal carbon dioxide settles at
+#' \code{GAS_WASHOUT_END_TIDAL_CO2}: the production over the alveolar tension
+#' that end-tidal value goes with (the alveolar dead space's dilution undone;
+#' Fenn, Rahn and Otis's alveolar ventilation equation,
+#' R/gasCarbonDioxide.R).  None in GasMan's mode, which has no carbon
+#' dioxide.
+#' @param body a gas body
+#' @returns alveolar ventilation, L/min; Inf with no limit
+#' @keywords internal
+gasWashoutVentilationLimit <- function(body)
+{
+  if (is.null(body) || isTRUE(body$volumesAsStated)) return(Inf)
+  alveolar <- GAS_WASHOUT_END_TIDAL_CO2 / (1 - GAS_CO2_ALVEOLAR_DEAD_SPACE)
+  gasCO2Production(body) / (gasCO2GasCapacity(body) * alveolar)
 }
 
 

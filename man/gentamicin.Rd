@@ -33,9 +33,9 @@ peripheral parameters.}
 \item{creatinine}{the patient's serum creatinine in mg/dL, or NULL for the
 assumed normal value for the patient's age and sex (R/renalFunction.R)}
 
-\item{pregnant}{is the patient pregnant?  \code{TRUE} multiplies the eGFR
-the clearance reads by 1.5, the rise in glomerular filtration of
-pregnancy (Ansari 2016; see the file's header).}
+\item{pregnant}{is the patient pregnant?  \code{TRUE} multiplies both
+volumes by 0.751 and, when the creatinine is blank, the clearance by
+1.056 (Popovic 2007; see the file's header).}
 }
 \value{
 a list in the shape \code{getDrugPK()} expects

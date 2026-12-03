@@ -1282,8 +1282,19 @@ rebreathing ($f = 1$, $g = 0$, $\varsigma = 1$):
   \[
     \VA^{*} = (1 - d)\,\frac{\MV^{\text{set}}}{1 - \phi},
   \]
-  a minute ventilation of 1.5 times the setting at an I:E ratio of 1:2. No
-  uptake term is added;
+  a minute ventilation of 1.5 times the setting at an I:E ratio of 1:2 (the
+  setting itself with fresh gas compensation), or the alveolar ventilation
+  being delivered at the settings in force where that is more. No uptake
+  term is added. It is then held to at most the alveolar ventilation at
+  which the end-tidal carbon dioxide settles at
+  $P_{ET}^{\min} = 35$~mmHg (\code{gasWashoutVentilationLimit()}),
+  \[
+    \VA^{\max} = \frac{\dot V_{CO_2}}{\gamma\,P_{ET}^{\min}/(1 - a)},
+  \]
+  4.35~L/min at 70~kg, with $\dot V_{CO_2}$ the production, $\gamma$ the gas
+  phase's capacity and $a$ the alveolar dead space of
+  section~\ref{sec:co2}: the washout does not hyperventilate the patient
+  (Shafer, 2 December 2026). GasMan's mode has no such limit;
 \item the gases turned off are inspired at 0, the others at their fresh gas
   tensions times $w$, the remaining carrier flows keeping their proportions
   (oxygen if none remains);

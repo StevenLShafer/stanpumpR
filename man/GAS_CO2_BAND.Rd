@@ -2,14 +2,21 @@
 % Please edit documentation in R/gasDrugEntries.R
 \name{GAS_CO2_BAND}
 \alias{GAS_CO2_BAND}
-\title{The carbon dioxide panel's band: 15\% below to 25\% above 40 mmHg}
+\title{The carbon dioxide panel's band: 35 to 50 mmHg}
 \usage{
 GAS_CO2_BAND
 }
 \description{
-34 to 50 mmHg, wider above than below (Steven L. Shafer, 2026-11-30: "Set
-band at - 15\%, +25\%. 'Co2 is good for you'. Quote me."), where it was the
-laboratory's normal range, 35 to 45.  The Visualizer's carbon dioxide
+Wider above 40 than below (Steven L. Shafer, 2026-11-30: "Set band at
+\itemize{
+\item 15\%, +25\%. 'Co2 is good for you'. Quote me."; and 2026-12-02: "let's
+mark the band for end CO2 as 35-50. High CO2 is OK during anesthesia. It
+speeds recovery through increased cerebral blood flow. It also speeds the
+onset of spontaneous ventilation. Low CO2 is a problem"), where it was the
+laboratory's normal range, 35 to 45, and then 34 to 50.  Its lower edge is
+the end-tidal tension the time until threshold does not ventilate below
+(\code{GAS_WASHOUT_END_TIDAL_CO2}).  The Visualizer's carbon dioxide
 graph draws the same band (tools/viewer/src/trends.js).
+}
 }
 \keyword{internal}

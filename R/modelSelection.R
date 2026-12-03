@@ -137,6 +137,19 @@ MODEL_GROUPS <- list(
     ageMin = c(0.16, 18), ageMax = c(16, Inf),
     weightMin = c(NA, NA), weightMax = c(NA, NA),
     n = c(191, 272), year = c(2026, 1998)),
+  # Cetirizine (2026-12-03, Shafer: "Derive an adult cetirizine model from
+  # IV and oral data").  Children 0.5-12 years get Pitsiu 2004; adults get the
+  # model derived from the FDA review of intravenous cetirizine, whose 24
+  # healthy adults' ages and weights are not printed (taken as 18 and over).
+  # Between 12 and 18 the nearer range wins: Pitsiu to 15 years (the larger
+  # study at the tie, unless the child is over its heaviest, 53 kg), the adult
+  # model after 15.
+  cetirizine = data.frame(
+    model = c("cetirizinePitsiu", "cetirizineFDA"),
+    source = c("Pitsiu 2004", "FDA review of NDA 211415"),
+    ageMin = c(0.5, 18), ageMax = c(12, Inf),
+    weightMin = c(7.3, NA), weightMax = c(53, NA),
+    n = c(112, 24), year = c(2004, 2019)),
   # Basiliximab (2026-11-30, Shafer: one candidate per age group the Simulect
   # label describes, R/basiliximab.R).  The label prints n only for the
   # children (25) and adolescents (14), the children's weights (9-37 kg), and
@@ -507,6 +520,16 @@ levofloxacin <- modelGroup("levofloxacin")
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @export
 baloxavir <- modelGroup("baloxavir")
+
+#' Cetirizine: the model chosen for the patient
+#'
+#' Pitsiu 2004 (children 0.5-12 years) or the model derived from the FDA
+#' review of intravenous cetirizine (adults), chosen by \code{selectModel()};
+#' see \code{R/modelSelection.R}.
+#' @inheritParams cetirizineFDA
+#' @returns a list in the shape \code{getDrugPK()} expects
+#' @export
+cetirizine <- modelGroup("cetirizine")
 
 #' Basiliximab: the model chosen for the patient
 #'
