@@ -3,9 +3,11 @@
 # Build the attachment for the external audit of the inhaled-gas engine:
 # round 1 (docs/gas-engine-audit/PROMPT.md, stanpumpR c90c33e, 2026-11-23),
 # round 2 (PROMPT-2.md, stanpumpR 8c1ea1b, 2026-11-26), round 3 (PROMPT-3.md,
-# 2026-11-30, after the gas engine expansion) or round 4 (PROMPT-4.md,
+# 2026-11-30, after the gas engine expansion), round 4 (PROMPT-4.md,
 # 2026-12-02, the whole of it: engine, physiology controls, Visualizer and
-# documents), chosen by ROUND.
+# documents) or round 5 (PROMPT-5.md, 2026-12-03: the Visualizer in every
+# view, the mathematics, the events and the teaching scenarios), chosen by
+# ROUND.
 # Round 2 adds the files the changes since round 1 touched and
 # CHANGES-SINCE-ROUND-1.diff, the diff of the gas engine's code and pages from
 # c90c33e to the round-2 commit.  Round 3 adds the expansion's files (carbon
@@ -16,6 +18,14 @@
 # table, the round-3 record and CHANGES-SINCE-ROUND-3.diff, and moves the
 # Visualizer's R side and the dose-table rules into CORE-NUMBERED.txt.  Round 4
 # has no default commit: give STANPUMPR_COMMIT, the commit its prompt names.
+# Round 5 adds the whole of the Visualizer's source (JavaScript, CSS, HTML, its
+# build script and every browser test), the machine screen's run and plan where
+# the commit has them, the code an event passes through for the intravenous
+# drugs (the event engine, convertState(), the PK rebuild, the bookmark, the
+# workbook), every teaching scenario's page, the help's pictures (in the zip
+# only: a binary file is never numbered), every test-gas-*.R the commit has,
+# the round-4 record and CHANGES-SINCE-ROUND-4.diff, and reads the plot, the
+# scenarios and the event path as core.  It has no default commit either.
 #
 # Writes, from PINNED commits so that every line number the auditors cite can
 # be checked against the same text:
@@ -39,7 +49,7 @@
 # Usage:
 #   docs/gas-engine-audit/make-bundle.sh OUTDIR [EGER_CHAPTER.pdf]
 # Environment:
-#   ROUND             1, 2, 3 or 4 (default 3)
+#   ROUND             1, 2, 3, 4 or 5 (default 3)
 #   STANPUMPR_COMMIT  default the commit that round's prompt names
 #   GASMAN_COMMIT     default the commit both prompts name
 #   MAX_FILES         also write the bundle as NAME-part1.zip, -part2.zip, ...
@@ -53,12 +63,13 @@ ROUND="${ROUND:-3}"
 ROUND1_COMMIT="c90c33e50346380960d5d86c5a991ca1bf35a1ff"
 ROUND2_COMMIT="8c1ea1bd3610181226f087c2598ae48f5a17b0aa"
 ROUND3_COMMIT="964b6feba251e86a814abd22f209cbc6ead3d2fb"
+ROUND4_COMMIT="7259ecd68a85ca325a96a78da98e1622b32c9888"
 case "$ROUND" in
   1) DEFAULT_COMMIT="$ROUND1_COMMIT" ;;
   2) DEFAULT_COMMIT="$ROUND2_COMMIT" ;;
   3) DEFAULT_COMMIT="$ROUND3_COMMIT" ;;
-  4) DEFAULT_COMMIT="" ;;
-  *) echo "ROUND must be 1, 2, 3 or 4" >&2; exit 1 ;;
+  4|5) DEFAULT_COMMIT="" ;;
+  *) echo "ROUND must be 1, 2, 3, 4 or 5" >&2; exit 1 ;;
 esac
 STANPUMPR_COMMIT="${STANPUMPR_COMMIT:-$DEFAULT_COMMIT}"
 if [ -z "$STANPUMPR_COMMIT" ]; then
@@ -254,6 +265,46 @@ if [ "$ROUND" -ge 4 ]; then
     fi
   done
 fi
+# Round 5: the Visualizer whole (every view, the windows that play in step,
+# the build and the browser tests), the path of an event through the
+# intravenous drugs, the plot, the bookmark and the workbook, the teaching
+# scenarios with their pages and pictures, the record of round 4, and every
+# gas test the commit has
+if [ "$ROUND" -ge 5 ]; then
+  STANPUMPR_FILES+=(
+    R/advanceClosedForm1.R
+    R/convertState.R
+    R/simCpCe.R
+    R/getDrugPK.R
+    R/drug-pipeline.R
+    R/bookmark-restore.R
+    R/sendSlide.R
+    R/utils-time.R
+    R/help-server.R
+    R/deep-links.R
+    tools/viewer/build/build.mjs
+    docs/visualizer-machine-screen/README.md
+    docs/gas-engine-audit/PROMPT-4.md
+    docs/gas-engine-audit/round4-assessment.md
+    tests/testthat/test-help-scenarios.R
+    tests/testthat/test-deep-links.R
+  )
+  # Whole directories and patterns, whatever the commit holds of them
+  mapfile -t ROUND5 < <(
+    git -C "$REPO" ls-tree -r --name-only "$STANPUMPR_COMMIT" -- \
+      tools/viewer/src tools/viewer/tests inst/app-help/scenarios inst/www/help tests/testthat |
+      grep -E '^tools/viewer/src/.*\.(js|css|html)$|^tools/viewer/tests/|^inst/app-help/scenarios/.*\.md$|^inst/www/help/.*\.png$|^tests/testthat/test-gas-.*\.R$')
+  STANPUMPR_FILES+=("${ROUND5[@]}")
+  # In the bundle only where the commit has it: the machine screen was being
+  # built while the round-5 prompt was written.
+  for f in R/gasMachine.R tests/testthat/test-gas-machine.R; do
+    if git -C "$REPO" cat-file -e "$STANPUMPR_COMMIT:$f" 2>/dev/null; then
+      STANPUMPR_FILES+=("$f")
+    fi
+  done
+  # A file an earlier round listed and a pattern here both name is taken once
+  mapfile -t STANPUMPR_FILES < <(printf '%s\n' "${STANPUMPR_FILES[@]}" | awk '!seen[$0]++')
+fi
 # Whole directories
 mapfile -t VALIDATION < <(git -C "$REPO" ls-tree -r --name-only "$STANPUMPR_COMMIT" -- inst/validation)
 STANPUMPR_FILES+=("${VALIDATION[@]}")
@@ -308,7 +359,8 @@ if [ "$ROUND" -ge 2 ]; then
   case "$ROUND" in
     2) PREVIOUS_COMMIT="$ROUND1_COMMIT" ;;
     3) PREVIOUS_COMMIT="$ROUND2_COMMIT" ;;
-    *) PREVIOUS_COMMIT="$ROUND3_COMMIT" ;;
+    4) PREVIOUS_COMMIT="$ROUND3_COMMIT" ;;
+    *) PREVIOUS_COMMIT="$ROUND4_COMMIT" ;;
   esac
   git -C "$REPO" cat-file -e "${PREVIOUS_COMMIT}^{commit}" 2>/dev/null || {
     echo "round-$PREVIOUS commit $PREVIOUS_COMMIT is not in $REPO; fetch it first" >&2
@@ -321,6 +373,11 @@ if [ "$ROUND" -ge 2 ]; then
     NOT_DIFFED='^inst/extdata/(drugDefaults_global|pregnancyRegistry)\.csv$|^inst/validation/|^docs/gas-engine-audit/|^docs/gas-engine-expansion|^docs/weight-adjustment\.md$|^R/constants\.R$|^R/help-drugs\.R$'
   else
     NOT_DIFFED='\.csv$|^AGENTS\.md$|^docs/|^R/constants\.R$|^R/help-drugs\.R$'
+  fi
+  # (round 5: a picture has no diff to read, and getDrugPK.R and the scenario
+  # list change with every drug added)
+  if [ "$ROUND" -ge 5 ]; then
+    NOT_DIFFED="$NOT_DIFFED"'|\.png$|^R/getDrugPK\.R$'
   fi
   mapfile -t DIFFED < <(printf '%s\n' "${STANPUMPR_FILES[@]}" | grep -v -E "$NOT_DIFFED")
   {
@@ -355,7 +412,10 @@ permalink() {  # bundle path -> permalink at the pinned commit
   echo "| File | Lines | Permalink |"
   echo "|---|---|---|"
   (cd "$DEST" && find stanpumpR gasman -type f | LC_ALL=C sort) | while read -r p; do
-    echo "| \`$p\` | $(wc -l < "$DEST/$p") | $(permalink "$p") |"
+    case "$p" in
+      *.png) echo "| \`$p\` | binary, $(wc -c < "$DEST/$p") bytes | $(permalink "$p") |" ;;
+      *)     echo "| \`$p\` | $(wc -l < "$DEST/$p") | $(permalink "$p") |" ;;
+    esac
   done
   echo
   echo "## stanpumpR functions and constants (file:line: definition)"
@@ -377,7 +437,6 @@ permalink() {  # bundle path -> permalink at the pinned commit
 # Files left out of CORE-NUMBERED.txt: large, or read only for one check.
 # They are in the zip, in INDEX.md and, for stanpumpR, in SUPPLEMENT-NUMBERED.txt.
 SUPPLEMENT_RE='^stanpumpR/(AGENTS\.md|R/app_server\.R|R/viewerRun\.R|R/constants\.R|R/help-drugs\.R|R/simulationPlot\.R|R/help-scenarios\.R|R/input-tables\.R|R/startup-drugs\.R|R/patient-fields\.R|docs/gas-engine-audit/.*|docs/gas-engine-expansion.*\.md|inst/app-help/references\.md|inst/app-help/graph-options\.md|tests/testthat/test-input-tables\.R|tests/testthat/test-startup-drugs\.R|tests/testthat/test-draw-dosed-drugs\.R|tests/testthat/test-viewer\.R|inst/extdata/drugDefaults_global\.csv|inst/extdata/pregnancyRegistry\.csv|inst/validation/.*\.csv|inst/app-help/models/physiology-and-pharmacokinetics\.md|docs/weight-adjustment\.md|tests/testthat/test-physiology\.R|tests/testthat/test-physiology-events\.R|tests/testthat/helpers\.R)$'
-# GasMan files never numbered: the licence text, build tooling, examples
 # Round 4 reads the Visualizer's R side and the dose-table rules as core, and
 # keeps the tests, the physiology table and the long viewer test as supplement
 if [ "$ROUND" -ge 4 ]; then
@@ -385,7 +444,30 @@ if [ "$ROUND" -ge 4 ]; then
   SUPPLEMENT_RE="${SUPPLEMENT_RE/R\/input-tables\\.R|/}"
   SUPPLEMENT_RE="${SUPPLEMENT_RE%)\$}|tests/testthat/.*|tools/viewer/tests/.*|inst/extdata/physiologyParameters\.csv)\$"
 fi
-UNNUMBERED_RE='^gasman/(LICENSE|gasman_api/(examples|run|convert|GasManWeb)/.*|.*CMake.*|.*Makefile)$'
+# Round 5 audits the events, the scenarios and the Visualizer's own tests, so
+# the plot, the scenario list and the browser tests are core; the intravenous
+# code an event passes through is core too, except getDrugPK.R (large, read
+# for one function, pkRebuildArgs()), the workbook and the time helpers
+if [ "$ROUND" -ge 5 ]; then
+  SUPPLEMENT_RE="${SUPPLEMENT_RE/R\/simulationPlot\\.R|/}"
+  SUPPLEMENT_RE="${SUPPLEMENT_RE/R\/help-scenarios\\.R|/}"
+  SUPPLEMENT_RE="${SUPPLEMENT_RE/|tools\/viewer\/tests\/.\*/}"
+  SUPPLEMENT_RE="${SUPPLEMENT_RE%)\$}|R/getDrugPK\.R|R/sendSlide\.R|R/utils-time\.R|R/simCpCe\.R|R/drug-pipeline\.R|R/help-server\.R|R/deep-links\.R|tools/viewer/build/.*)\$"
+fi
+# Round 5 has no GasMan part and no interaction part, so what only those
+# read moves to the supplement, with the pages of the scenarios that have no
+# inhaled agent and no ventilator (found by their text), to keep
+# CORE-NUMBERED.txt near round 4's size
+SUPPLEMENT_EXTRA=()
+if [ "$ROUND" -ge 5 ]; then
+  SUPPLEMENT_RE="${SUPPLEMENT_RE%)\$}|R/advanceGasManBaseline\.R|R/opioidMacInteraction\.R|R/modelInteraction\.R|R/pkSizeFactors\.R|R/lbmJames\.R|R/derivedSeries\.R|inst/validation/.*|inst/app-help/validation\.md|inst/app-help/patient-profile\.md|inst/app-help/models/(overview|opioid-mac|interaction|meac|fat-free-mass)\.md)\$|^gasman/"
+  mapfile -t SUPPLEMENT_EXTRA < <(cd "$DEST" &&
+    grep -L -i -E 'sevoflurane|isoflurane|desflurane|nitrous|ventilat' \
+      stanpumpR/inst/app-help/scenarios/*.md || true)
+fi
+# Never numbered: GasMan's licence text, build tooling and examples, and any
+# binary file (round 5's pictures are in the zip and in INDEX.md only)
+UNNUMBERED_RE='^gasman/(LICENSE|gasman_api/(examples|run|convert|GasManWeb)/.*|.*CMake.*|.*Makefile)$|\.(png|jpg|jpeg|gif|pdf)$'
 
 numbered() {  # $1 output file, $2 title, then the bundle paths
   local out="$1" title="$2"; shift 2
@@ -406,11 +488,17 @@ mapfile -t ALLPATHS < <(cd "$DEST" && find stanpumpR gasman -type f | LC_ALL=C s
 CORE=(); SUPP=()
 for p in "${ALLPATHS[@]}"; do
   if [[ "$p" =~ $UNNUMBERED_RE ]]; then continue
-  elif [[ "$p" =~ $SUPPLEMENT_RE ]]; then SUPP+=("$p")
+  elif [[ "$p" =~ $SUPPLEMENT_RE ]] ||
+       [[ " ${SUPPLEMENT_EXTRA[*]} " == *" $p "* ]]; then SUPP+=("$p")
   else CORE+=("$p"); fi
 done
-numbered CORE-NUMBERED.txt "core files (engine, GasMan source, documentation, gas tests)" "${CORE[@]}"
-numbered SUPPLEMENT-NUMBERED.txt "supplementary stanpumpR files" "${SUPP[@]}"
+if [ "$ROUND" -ge 5 ]; then
+  numbered CORE-NUMBERED.txt "core files (engine, events, plot, Visualizer, scenarios, documentation)" "${CORE[@]}"
+  numbered SUPPLEMENT-NUMBERED.txt "supplementary files (the rest of stanpumpR, the tests, GasMan's source)" "${SUPP[@]}"
+else
+  numbered CORE-NUMBERED.txt "core files (engine, GasMan source, documentation, gas tests)" "${CORE[@]}"
+  numbered SUPPLEMENT-NUMBERED.txt "supplementary stanpumpR files" "${SUPP[@]}"
+fi
 
 # --- Manifest and zip --------------------------------------------------------
 (cd "$DEST" && find . -type f ! -name MANIFEST.sha256 | LC_ALL=C sort | xargs sha256sum > MANIFEST.sha256)
