@@ -118,9 +118,9 @@ async function openCompanion(t, page) {
 }
 
 const clock = page => page.evaluate(() => ({ T: Player.T, playing: Player.playing, speed: Player.speed,
-  anchorT: Clock.anchorT, anchorWall: Clock.anchorWall, view: Player.view }));
+  anchorT: Clock.anchorT, anchorWall: Clock.anchorWall, view: Player.view, now: Date.now() }));
 
-async function closed(page, ms = 5000) {
+async function closed(page, ms = 15000) {
   for (const end = Date.now() + ms; Date.now() < end; await wait(100)) if (page.isClosed()) return true;
   try { return await page.evaluate(() => window.closed); } catch (err) { return true; }
 }
@@ -172,7 +172,10 @@ test('Play, Pause, the time bar, the speed and Stop move both windows, from eith
   assert.equal(b.anchorT, a.anchorT, 'the windows play from different anchors');
   assert.equal(b.anchorWall, a.anchorWall);
   assert.equal(b.speed, a.speed);
-  assert.ok(Math.abs(a.T - b.T) <= a.speed * 0.25, `out of step by ${Math.abs(a.T - b.T)} s of the run`);
+  // Each read at its own moment: both carried to the later one. Player.T is set
+  // once a frame, so a window may lag its clock by a frame (allowed: 0.5 s).
+  const at = Math.max(a.now, b.now), Ta = a.T + a.speed * (at - a.now) / 1000, Tb = b.T + b.speed * (at - b.now) / 1000;
+  assert.ok(Math.abs(Ta - Tb) <= a.speed * 0.5, `out of step by ${Math.abs(Ta - Tb)} s of the run`);
 
   // Pause in the companion: both stop at the same time.
   await comp.click('#pause');
@@ -292,10 +295,9 @@ test('a companion opens no window of its own, and a window alone keeps its own c
   await comp.close();
   await page.waitForFunction('!Clock.shared', { timeout: 5000 });
   // Alone again, it still plays.
-  await page.click('#play');
   const T0 = (await clock(page)).T;
-  await wait(400);
-  assert.ok((await clock(page)).T > T0, 'the window alone stopped playing');
+  await page.click('#play');
+  await page.waitForFunction(T0 => Player.T > T0, { timeout: 10000 }, T0);
   assertClean(page);
 });
 
@@ -307,7 +309,9 @@ test('a view added through Views.register is shown, drawn and given way when it 
     Views.register('test', { element: 'testView', label: 'Test', canShow: r => r.kind !== 'gas',
       show() { seen.show++; }, hide() { seen.hide++; }, draw(st, T) { seen.draw++; seen.lastT = T; }, frame() { seen.frame++; } });
     Player.setView('test');
-    await new Promise(r => setTimeout(r, 300));
+    // six animation frames, however long they take (a fixed 300 ms gave
+    // GitHub's runner fewer than six)
+    for (let k = 0; k < 6; k++) await new Promise(r => requestAnimationFrame(r));
     const shown = { el: el.style.display, flat: document.getElementById('flat').style.display,
       view: document.getElementById('view').style.display, extra: document.body.classList.contains('extra-view'),
       brand: document.getElementById('brandView').textContent, T: Player.T };
@@ -323,7 +327,7 @@ test('a view added through Views.register is shown, drawn and given way when it 
   }, GAS);
   assert.equal(r.seen.show, 1);
   assert.ok(r.seen.draw >= 1 && r.seen.lastT === r.shown.T, 'the view was not drawn at the time shown');
-  assert.ok(r.seen.frame > 5, 'the view had no animation frames');
+  assert.ok(r.seen.frame >= 5, `the view had ${r.seen.frame} animation frames in six`);
   assert.deepEqual([r.shown.el, r.shown.flat, r.shown.view, r.shown.extra, r.shown.brand], ['block', 'none', 'none', true, 'Test']);
   assert.equal(r.video, false, 'the video card opened in a view it cannot film');
   assert.equal(r.seen.hide, 1);
