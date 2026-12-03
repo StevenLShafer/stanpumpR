@@ -1855,8 +1855,13 @@ pkRebuildArgs <- function(PK)
        metaboliteIndividual = PK$metaboliteIndividual,
        drugDefaults = if (is.null(PK$drugDefaults)) getDrugDefaults(pkModelDrug(PK)) else PK$drugDefaults,
        libraryDefaults = PK$libraryDefaults,
-       # The physiology sliders the PK was built at (R/physiology.R)
-       physiology = PK$physiology$factors)
+       # The physiology sliders the PK was built at (R/physiology.R).  By its
+       # whole name: at normal physiology a PK has no `physiology`, and with a
+       # physiology event "$physiology" then reached `physiologyStepsSkipped`,
+       # a sentence, whose "$factors" stopped the simulation of every drug
+       # rebuilt per dose size (the human insulins, lixisenatide, maraviroc,
+       # maribavir) and with it the whole plot (2026-12-03)
+       physiology = PK[["physiology"]]$factors)
 }
 
 #' A drug's row of the drug library

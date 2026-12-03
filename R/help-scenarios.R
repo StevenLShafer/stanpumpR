@@ -106,7 +106,9 @@ helpScenarioDefaultOptions <- function() {
 #'   Latino ethnicity (ETHNICITY_VALUES); read only by the models with such a
 #'   term (R/race.R)
 #' @param doses data frame with Drug, Time (minutes), Dose, Units
-#' @param events data frame with Time (minutes) and Event, or NULL
+#' @param events data frame with Time (minutes) and Event, or NULL; a
+#'   Settings column (helpEvents() writes it) carries the settings of the
+#'   Physiology events, encoded as the event table holds them
 #' @param measurements measured concentrations for the Bayesian update: a
 #'   data frame with Drug, Time (minutes) and Concentration (in the units of
 #'   the drug's plot), or NULL for none (helpMeasurements())
@@ -133,8 +135,12 @@ helpScenario <- function(id, title, group, summary,
     stringsAsFactors = FALSE
   )
   if (!is.null(events)) {
+    settings <- events$Settings
     events <- data.frame(Time = as.numeric(events$Time), Event = as.character(events$Event),
                          stringsAsFactors = FALSE)
+    # Only a scenario with a physiology event carries the column, so the
+    # others' event tables are what they were
+    if (!is.null(settings)) events$Settings <- as.character(settings)
   }
   # Always a table, empty when there are none: loading a scenario then clears
   # the previous session's measurements as it replaces everything else
@@ -190,13 +196,23 @@ helpMeasurements <- function(...) {
   )
 }
 
+# Events, compactly: rows of c(time in minutes, event).  A physiology event
+# (R/physiologyEvents.R) is list(time, "Physiology", settings), the settings
+# a named vector of what is off normal from that time, c(cardiac = 0.5), or
+# physiologyEventNormal() for a return to normal; they are encoded as the
+# event table holds them, so the scenario loads what Create event would write.
 helpEvents <- function(...) {
   rows <- list(...)
-  data.frame(
-    Time = as.numeric(vapply(rows, `[[`, character(1), 1)),
-    Event = vapply(rows, `[[`, character(1), 2),
+  settings <- vapply(rows, function(r) {
+    if (length(r) < 3) "" else physiologyEventEncode(r[[3]])
+  }, character(1))
+  out <- data.frame(
+    Time = as.numeric(vapply(rows, function(r) as.character(r[[1]]), character(1))),
+    Event = vapply(rows, function(r) as.character(r[[2]]), character(1)),
     stringsAsFactors = FALSE
   )
+  if (any(nzchar(settings))) out$Settings <- settings
+  out
 }
 
 #' The teaching scenarios
@@ -868,6 +884,120 @@ helpScenarioDefinitions <- function() {
       ),
       maximum = 60
     ),
+    # Six scenarios that exercise the parts of the gas engine the ones above
+    # do not (Steven L. Shafer, 2026-12-03: "several teaching scenarios that
+    # fully exercise the gas engine"): the circle at low flow, nitrous oxide
+    # leaving, and four with physiology events.  Each holds the end-tidal
+    # carbon dioxide at 35 mmHg or above over the whole run, and where an
+    # event lowers it (the tube, the fall in cardiac output, nitrous oxide
+    # washing out) the ventilator is set a little lower from the start, so
+    # the patient is never hyperventilated.
+    helpScenario(
+      "low-flow-anesthesia",
+      "Low-flow anesthesia: what the circle gives back",
+      "Inhaled anesthetics",
+      "Ten minutes at 6 L/min, then 1 L/min and then 0.5 L/min: nine-tenths of each breath is rebreathed, the vaporizer has to be turned up to hold the same end-tidal sevoflurane, and the inspired oxygen drifts down.",
+      doses = helpDoses(
+        c("ventilation", 0, 6.2, "L/min (FGC)"),
+        c("oxygen", 0, 2, "L/min"),
+        c("air", 0, 4, "L/min"),
+        c("sevoflurane", 0, 2.5, "%"),
+        c("oxygen", 10, 0.5, "L/min"),
+        c("air", 10, 0.5, "L/min"),
+        c("sevoflurane", 10, 3, "%"),
+        c("oxygen", 40, 0.3, "L/min"),
+        c("air", 40, 0.2, "L/min"),
+        c("sevoflurane", 40, 3.5, "%")
+      ),
+      maximum = 120, plasmaLinetype = "dashed"
+    ),
+    helpScenario(
+      "diffusion-hypoxia",
+      "Diffusion hypoxia: nitrous oxide leaving on room air",
+      "Inhaled anesthetics",
+      "Desflurane with two-thirds nitrous oxide for 45 minutes, then room air: the nitrous oxide pouring back into the lungs dilutes the oxygen and the carbon dioxide there for the first few minutes.",
+      doses = helpDoses(
+        c("ventilation", 0, 6, "L/min (FGC)"),
+        c("oxygen", 0, 2, "L/min"),
+        c("nitrousOxide", 0, 4, "L/min"),
+        c("desflurane", 0, 4, "%"),
+        c("desflurane", 45, 0, "%"),
+        c("nitrousOxide", 45, 0, "L/min"),
+        c("oxygen", 45, 0, "L/min"),
+        c("air", 45, 8, "L/min")
+      ),
+      maximum = 60, plasmaLinetype = "dashed"
+    ),
+    helpScenario(
+      "endobronchial-intubation",
+      "An endobronchial tube: a shunt that oxygen does not fix",
+      "Inhaled anesthetics",
+      "The tube slips into one main bronchus at 20 minutes and is pulled back at 30: the saturation falls to 80 per cent on 56 per cent oxygen, the end-tidal carbon dioxide falls while the arterial rises, and the brain's sevoflurane stops rising.",
+      doses = helpDoses(
+        c("ventilation", 0, 5, "L/min (FGC)"),
+        c("oxygen", 0, 1, "L/min"),
+        c("air", 0, 1, "L/min"),
+        c("sevoflurane", 0, 2, "%")
+      ),
+      events = helpEvents(
+        list(20, PHYSIOLOGY_EVENT_NAME, c(endobronchial = 1)),
+        list(30, PHYSIOLOGY_EVENT_NAME, physiologyEventNormal())
+      ),
+      maximum = 60, plasmaLinetype = "dashed", addedPlots = PLOT_ID_EVENTS
+    ),
+    helpScenario(
+      "low-cardiac-output",
+      "Cardiac output halves: the capnogram and the anesthetic",
+      "Inhaled anesthetics",
+      "Cardiac output falls to half at 40 minutes and recovers at 70: the end-tidal carbon dioxide drops at once, and with less blood carrying sevoflurane away the end-tidal and brain concentrations rise with the vaporizer untouched.",
+      doses = helpDoses(
+        c("ventilation", 0, 5.2, "L/min (FGC)"),
+        c("oxygen", 0, 1, "L/min"),
+        c("air", 0, 1, "L/min"),
+        c("sevoflurane", 0, 2, "%")
+      ),
+      events = helpEvents(
+        list(40, PHYSIOLOGY_EVENT_NAME, c(cardiac = 0.5)),
+        list(70, PHYSIOLOGY_EVENT_NAME, physiologyEventNormal())
+      ),
+      maximum = 120, plasmaLinetype = "dashed", addedPlots = PLOT_ID_EVENTS
+    ),
+    helpScenario(
+      "desflurane-at-altitude",
+      "Desflurane at 3,000 m: the same dial, less anesthetic",
+      "Inhaled anesthetics",
+      "At 3,000 m the desflurane vaporizer's 6 per cent is 6 per cent of a thinner atmosphere, 0.59 MAC where it is 0.86 at sea level, and the fresh gas needs added oxygen to give what room air gives at sea level.",
+      doses = helpDoses(
+        c("ventilation", 0, 6.2, "L/min (FGC)"),
+        c("air", 0, 5.3, "L/min"),
+        c("oxygen", 0, 0.9, "L/min"),
+        c("desflurane", 0, 6, "%")
+      ),
+      events = helpEvents(
+        list(0, PHYSIOLOGY_EVENT_NAME, c(altitude = 3000))
+      ),
+      maximum = 60, plasmaLinetype = "dashed", addedPlots = PLOT_ID_EVENTS
+    ),
+    helpScenario(
+      "rising-metabolism",
+      "Metabolism doubles: carbon dioxide the ventilator did not cause",
+      "Inhaled anesthetics",
+      "Oxygen consumption and carbon dioxide production double at 30 minutes with the ventilator unchanged; at 40 minutes the vaporizer is turned off, the oxygen up to 10 L/min and the ventilation doubled to match the production.",
+      doses = helpDoses(
+        c("ventilation", 0, 6.2, "L/min (FGC)"),
+        c("oxygen", 0, 1, "L/min"),
+        c("air", 0, 1, "L/min"),
+        c("sevoflurane", 0, 2, "%"),
+        c("sevoflurane", 40, 0, "%"),
+        c("oxygen", 40, 10, "L/min"),
+        c("air", 40, 0, "L/min"),
+        c("ventilation", 40, 12, "L/min (FGC)")
+      ),
+      events = helpEvents(
+        list(30, PHYSIOLOGY_EVENT_NAME, c(metabolism = 2))
+      ),
+      maximum = 120, plasmaLinetype = "dashed", addedPlots = PLOT_ID_EVENTS
+    ),
 
     # --- Regional anesthesia -------------------------------------------------
     helpScenario(
@@ -1421,6 +1551,15 @@ helpScenarioCheck <- function(s, drugDefaults = getDrugDefaultsGlobal(),
     bad <- setdiff(e$Event, eventDefaults$Event)
     if (length(bad)) say("unknown events: ", paste(bad, collapse = ", "))
     if (!PLOT_ID_EVENTS %in% o$addedPlots) say("events are given but the Events panel is not shown")
+    # A physiology event carries settings the event table can read back, and
+    # no other event carries any (physiologyEventsProblem())
+    if (PHYSIOLOGY_EVENT_NAME %in% e$Event && is.null(e$Settings)) {
+      say("a Physiology event has no settings")
+    } else if (!is.null(e$Settings)) {
+      problem <- physiologyEventsProblem(eventTableRows(e$Time, e$Event, e$Settings))
+      if (!is.null(problem)) say(problem)
+      if (anyDuplicated(e$Time[e$Event == PHYSIOLOGY_EVENT_NAME])) say("two Physiology events at one time")
+    }
   }
 
   problems
@@ -1500,7 +1639,69 @@ helpScenarioDoseTable <- function(s, blankRows = 3) {
 
 helpScenarioEventTable <- function(s) {
   if (is.null(s$events) || nrow(s$events) == 0) return(eventTableInit)
+  if (!is.null(s$events$Settings))
+    return(eventTableRows(s$events$Time, s$events$Event, s$events$Settings))
   data.frame(Time = s$events$Time, Event = s$events$Event, stringsAsFactors = FALSE)
+}
+
+#' A scenario's physiology events in words, for its page
+#'
+#' Only what the event sets away from normal, since physiologyEventSummary()
+#' lists every setting.
+#' @param settings one encoded Settings string
+#' @returns one string, "" for an event that is not a physiology event
+#' @noRd
+helpPhysiologyEventText <- function(settings) {
+  if (!nzchar(settings)) return("")
+  x <- physiologyEventDecode(settings)
+  if (is.null(x)) return(settings)
+  normal <- physiologyEventNormal()
+  tube <- x[["endobronchial"]] == 1
+  mult <- function(v) paste0(signif(v, 3), " times normal")
+  parts <- c(
+    if (x[["liver"]] != 1) paste("liver function", mult(x[["liver"]])),
+    if (x[["renal"]] != 1) paste("kidney function", mult(x[["renal"]])),
+    if (x[["cardiac"]] != 1) paste("cardiac output", mult(x[["cardiac"]])),
+    if (x[["gi"]] != 1) paste("GI absorption", mult(x[["gi"]])),
+    if (x[["temperature"]] != normal[["temperature"]])
+      sprintf("body temperature %s \u00b0C", format(x[["temperature"]])),
+    if (x[["altitude"]] > 0)
+      sprintf("altitude %s m (%.0f mmHg)", format(x[["altitude"]], big.mark = ","),
+              barometricPressure(x[["altitude"]])),
+    if (tube) sprintf("endobronchial intubation, shunt %s%%", format(round(100 * x[["shunt"]], 1)))
+    else if (x[["shunt"]] != gasShuntDefault(FALSE))
+      sprintf("shunt %s%%", format(round(100 * x[["shunt"]], 1))),
+    if (x[["haemoglobin"]] != normal[["haemoglobin"]])
+      sprintf("haemoglobin %s g/dL", format(x[["haemoglobin"]])),
+    if (x[["metabolism"]] != normal[["metabolism"]]) paste("metabolism", mult(x[["metabolism"]])),
+    if (x[["respiratoryQuotient"]] != normal[["respiratoryQuotient"]])
+      sprintf("respiratory quotient %s", format(x[["respiratoryQuotient"]])),
+    if (x[["bicarbonate"]] != normal[["bicarbonate"]])
+      sprintf("bicarbonate %s mEq/L", format(x[["bicarbonate"]]))
+  )
+  if (!length(parts)) return("Normal physiology")
+  out <- paste(parts, collapse = ", ")
+  paste0(toupper(substr(out, 1, 1)), substring(out, 2))
+}
+
+#' A scenario's gases through the engine, as the app runs them
+#'
+#' The patient's weight, age, height and sex and the scenario's physiology
+#' events; the Physiology panel is at normal, where loading a scenario puts it.
+#' The tests of the scenarios and the script that makes their Visualizer
+#' pictures (data-raw/help-scenario-visualizers.R) both use it, so each runs
+#' what the app would.
+#' @param s a scenario
+#' @returns simulateGases()'s result, or NULL for a scenario with no gas
+#' @noRd
+helpScenarioGasRun <- function(s) {
+  doses <- s$doses[isGasDrug(s$doses$Drug), , drop = FALSE]
+  if (!nrow(doses)) return(NULL)
+  events <- physiologyEventsFrom(helpScenarioEventTable(s))
+  simulateGases(doses, weight = s$patient$weight, age = s$patient$age,
+                maximum = s$options$maximum, height = s$patient$height,
+                sex = s$patient$sex, adjustToFFM = s$patient$adjustToFFM,
+                physiologyEvents = if (is.null(events) || !nrow(events)) NULL else events)
 }
 
 #' Put a scenario into the running app
@@ -1770,6 +1971,9 @@ helpScenarioPageHTML <- function(id) {
   if (!is.null(s$events) && nrow(s$events) > 0) {
     ev <- data.frame(Time = minutesToDisplayTime(s$events$Time, o$timeUnits), Event = s$events$Event,
                      check.names = FALSE, stringsAsFactors = FALSE)
+    # What each physiology event sets, in words
+    if (!is.null(s$events$Settings))
+      ev$Settings <- vapply(s$events$Settings, helpPhysiologyEventText, character(1), USE.NAMES = FALSE)
     names(ev)[1] <- timeHeader
     eventsHTML <- helpTableHTML(ev, "Events")
   }

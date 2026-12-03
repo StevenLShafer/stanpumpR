@@ -620,3 +620,126 @@ test_that("finding 10: a Settings string with an empty field is refused", {
   expect_null(physiologyEventDecode(""))
   expect_false(is.null(physiologyEventDecode("cardiac=0.5;liver=1")))
 })
+
+# --- Events that did not appear (Shafer, 2026-12-03) ---------------------------
+
+test_that("a drug rebuilt per dose size is still simulated with a physiology event", {
+  # pkRebuildArgs() read "PK$physiology", which at normal physiology is not
+  # there and so reached `physiologyStepsSkipped`, a sentence: "$ operator is
+  # invalid for atomic vectors", and the plot area said only that
+  s <- physiologyEventNormal(); s[["cardiac"]] <- 0.5
+  for (time in c(0, 30)) {
+    ET <- eventTableRows(time, "Physiology", physiologyEventEncode(s))
+    for (drug in list(c("insulinRegular", "U SC"), c("lixisenatide", "mcg SC"),
+                      c("maraviroc", "mg PO"), c("maribavir", "mg PO"))) {
+      DT <- data.frame(Drug = drug[1], Time = c(0, 45), Dose = c(10, 20), Units = drug[2])
+      with <- simulateDrugsWithCovariates(DT, ET, 70, 170, 50, "male", maximum = 120,
+                                          plotRecovery = FALSE)[[drug[1]]]
+      # These models cannot switch physiology during a run
+      # (physiologyEventsBlocked()), so the drug is held at normal physiology
+      without <- simulateDrugsWithCovariates(DT, eventTableInit, 70, 170, 50, "male",
+                                             maximum = 120, plotRecovery = FALSE)[[drug[1]]]
+      expect_equal(with$wide$Plasma, without$wide$Plasma, info = drug[1])
+    }
+  }
+  # The rebuild's physiology is the PK's own, and none where it has none
+  PK <- list(drug = "insulinRegular", physiologyStepsSkipped = "its model cannot switch")
+  expect_null(pkRebuildArgs(PK)$physiology)
+  PK[["physiology"]] <- list(factors = c(liver = 0.5))
+  expect_equal(pkRebuildArgs(PK)$physiology, c(liver = 0.5))
+})
+
+test_that("the hover tip is shown anywhere on the event's label, on its own row", {
+  s <- physiologyEventNormal(); s[["liver"]] <- 0.2
+  t <- physiologyEventNormal(); t[["renal"]] <- 0.3
+  ET <- eventTableRows(c(10, 60, 70), c("Intubation", "Physiology", "Physiology"),
+                       c("", physiologyEventEncode(s), physiologyEventEncode(t)))
+  # The label runs to the right of the event's time: 66 pixels of a panel 381
+  # wide, 31 minutes of 180.  Only its first 2% answered
+  share <- eventLabelShare(list(range = list(left = 100, right = 481)))
+  expect_equal(share, PHYSIOLOGY_EVENT_LABEL_PIXELS / 381)
+  y <- eventLabelY(3)
+  expect_equal(y, c(0.875, 0.625, 0.375))
+  for (x in c(58, 60, 65, 80, 90))
+    expect_equal(physiologyEventHover(ET, x, 180, gas = FALSE, y = y[2], label = share)$time, 60,
+                 info = x)
+  expect_null(physiologyEventHover(ET, 55, 180, y = y[2], label = share))
+  expect_null(physiologyEventHover(ET, 93, 180, y = y[2], label = share))
+  # The second label, a row lower, overlaps the first in time: the row decides
+  tip <- physiologyEventHover(ET, 80, 180, gas = FALSE, y = y[3], label = share)
+  expect_equal(tip$time, 70)
+  expect_match(tip$text, "Kidney x0.3")
+  # ... and on a row with no Physiology label there is none
+  expect_null(physiologyEventHover(ET, 80, 180, y = y[1], label = share))
+  # Without the pointer's height, the label that starts last
+  expect_equal(physiologyEventHover(ET, 80, 180, label = share)$time, 70)
+  # Drawn at twice the pixels, the label is twice as many of them
+  expect_equal(eventLabelShare(list(range = list(left = 200, right = 962)), 2), share)
+  # What the browser sends is untrusted: anything else is the narrow share
+  for (e in list(NULL, "x", list(), list(range = "a"), list(range = list(left = 5)),
+                 list(range = list(left = 9, right = 3)), list(range = list(left = list(1), right = 2))))
+    expect_equal(eventLabelShare(e), PHYSIOLOGY_EVENT_HOVER_SHARE)
+  expect_equal(eventLabelShare(list(range = list(left = 0, right = 381)), "x"), share)
+  expect_null(physiologyEventHover(ET, 80, 180, y = "a", label = "b"))
+  # The Events panel draws its labels at eventLabelY()
+  plot <- simulationPlot(
+    drugs = simulateDrugsWithCovariates(
+      data.frame(Drug = "propofol", Time = 0, Dose = 100, Units = "mg"), ET, 70, 170, 50, "male",
+      maximum = 180, plotRecovery = FALSE),
+    events = ET, drugDefaults = getDrugDefaultsGlobal(), eventDefaults = getEventDefaults(),
+    xBreaks = seq(0, 180, 30), xLabels = seq(0, 180, 30), xAxisLabel = "Time (minutes)",
+    xMaximum = 180, plotEvents = TRUE)
+  drawn <- plot$plotResults[plot$plotResults$Wrap == PLOT_NAME_EVENTS, ]
+  expect_equal(drawn$Time, ET$Time)
+  expect_equal(drawn$Y, y)
+})
+
+test_that("the app still draws a dose-size drug once a physiology event is created", {
+  local_mocked_bindings(outputComments = function(...) {})
+  oldConfig <- .sprglobals$config
+  .sprglobals$config <- DEFAULT_CONFIG
+  withr::defer(.sprglobals$config <- oldConfig)
+  shiny::testServer(app_server, {
+    session$setInputs(
+      timeUnits = "minutes", timeMode = "relative", referenceTime = "08:00", maximum = 180,
+      minimum = 0, plotWidth = 800, yaxisHeight = 200, plasmaLinetype = "solid",
+      effectsiteLinetype = "solid", weight = 70, weightUnit = "1", height = 170,
+      heightUnit = "1", age = 40, ageUnit = "1", sex = "male", showThreshold = FALSE,
+      normalization = "none", typical = "Range", logY = FALSE, physiology_liver = 0,
+      physiology_renal = 0, physiology_cardiac = 0, physiology_gi = 0,
+      physiology_temperature = 37, addedPlots = character(0))
+    session$env$setDoseTable(
+      data.frame(Drug = c("propofol", "insulinRegular"), Time = "0", Dose = c("100", "10"),
+                 Units = c("mg", "U SC")), timeFormat("minutes", "relative"))
+    session$elapse(1000)
+    expect_null(plotMessage())
+    session$setInputs(physiology_cardiac = log10(0.5))
+    session$elapse(1000)
+    session$setInputs(physiologyCreateEvent = 1)
+    session$setInputs(physiologyEventTime = "30", physiologyCreateEventBtn = 1)
+    session$setInputs(addedPlots = PLOT_ID_EVENTS)
+    session$elapse(1000)
+    expect_equal(eventTable()$Time, 30)
+    # It said "The simulation could not be drawn. $ operator is invalid for
+    # atomic vectors" in place of the plot, the Events panel included
+    expect_null(plotMessage())
+    drawn <- simulationPlotRetval()$plotResults
+    expect_equal(drawn$Time[drawn$Wrap == PLOT_NAME_EVENTS], 30)
+    expect_true("insulinRegular" %in% names(drugs()))
+    expect_false(is.null(drugs()$insulinRegular$physiologyStepsSkipped))
+    # The pointer on the label's middle, as the browser reports it
+    hover <- list(x = 45, y = 0.87, panelvar1 = PLOT_NAME_EVENTS,
+                  range = list(left = 100, right = 481))
+    expect_match(xy_str(hover), "Physiology at 30 minutes: .*Cardiac output x0.5")
+    hover$y <- 0.4
+    expect_match(xy_str(hover), "Click to enter events")
+  })
+})
+
+test_that("an event before the window drawn has no label to hover on (CodeRabbit, PR 1188)", {
+  ET <- data.frame(Time = 50, Event = "Physiology",
+                   Settings = physiologyEventEncode(c(cardiac = 0.5)), stringsAsFactors = FALSE)
+  expect_false(is.null(physiologyEventHover(ET, 55, 120, label = 0.17)))
+  expect_null(physiologyEventHover(ET, 65, 120, label = 0.17, minimum = 60))
+  expect_false(is.null(physiologyEventHover(ET, 55, 120, label = 0.17, minimum = 50)))
+})

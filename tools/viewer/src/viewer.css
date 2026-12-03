@@ -136,7 +136,7 @@ table.perf td:nth-child(3) { opacity: 0.6; text-align: right; }
    patient lines. (ChatGPT, 38e0f3a: at 360 x 260 the switch was off-screen.) */
 /* A companion window (companions.js) opens no windows of its own; a further
    view (Views.register) draws its own page, without the cards or the trends. */
-body.companion #newWindow { display: none; }
+body.companion #newWindow, body.companion #machineWindow { display: none; }
 body.extra-view #readout, body.extra-view #amounts, body.extra-view #trends { display: none !important; }
 
 @media (max-width: 640px) {
@@ -171,6 +171,14 @@ body.compact.swap:not(.nocards) #amounts:not(:empty) { display: block !important
   font: 600 16px/1 system-ui, sans-serif; color: var(--ink); background: rgba(12, 20, 28, 0.7);
   border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
 #newWindow:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+/* The machine screen in a window of its own (machine.js): beside it, and only
+   for a run the machine screen can show (the hidden attribute otherwise). */
+#machineWindow { position: fixed; right: 52px; top: 12px; z-index: 4; width: 32px; height: 32px;
+  font: 600 14px/1 system-ui, sans-serif; color: var(--ink); background: rgba(12, 20, 28, 0.7);
+  border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
+#machineWindow:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+#machineWindow[hidden] { display: none; }
+body.machine-view #brand { display: none; }
 
 /* ── no run yet, or a run that cannot be read ────────────── */
 #message { position: fixed; inset: 0; z-index: 3; display: none; place-items: center; pointer-events: none; }
@@ -261,3 +269,76 @@ body.over #message .card { border-color: var(--accent); }
 /* ── the trends: time against value, between the 2D view's cards (trends.js) ── */
 #trends { position: fixed; inset: 0; z-index: 1; pointer-events: none; display: none; }
 body.trends.flat #trends { display: block; }
+
+/* ── the machine screen (machine.js): laid out at 1200 × 800 and scaled as
+   one piece to fill the room above the controls ── */
+#machine { position: fixed; inset: 0 0 calc(var(--ctl-h, 28px) + 18px) 0; display: none; overflow: hidden;
+  background: #0e1a24; z-index: 4;
+  --m-ink-3: #5d6f82; --m-line: rgba(255,255,255,0.10); --m-card: rgba(255,255,255,0.035); }
+#machine.on { display: block; }
+#machine .mpage { position: absolute; left: 0; top: 0; transform-origin: 0 0; color: var(--ink); }
+#machine .mnum { font-variant-numeric: tabular-nums; }
+#machine header { height: 52px; display: flex; align-items: center; justify-content: space-between; padding: 0 22px;
+  border-bottom: 1px solid var(--m-line); }
+#machine .mtitle { font-size: 18px; font-weight: 600; letter-spacing: 0.2px; }
+#machine .mtitle span { color: var(--ink-2); font-weight: 400; font-size: 15px; margin-left: 10px; }
+#machine .mclock { font-size: 22px; font-weight: 300; }
+#machine .mclock span { color: var(--ink-2); font-size: 15px; margin-right: 8px; }
+#machine .mclock b { font-weight: 300; }
+#machine main { display: grid; grid-template-columns: 500px minmax(0, 1fr); gap: 14px; padding: 14px 18px 0; height: 726px; }
+#machine .mcol { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+#machine .mcard { background: var(--m-card); border: 1px solid var(--m-line); border-radius: 10px; padding: 12px 16px; position: relative; }
+#machine .mcard.mtop { flex: none; height: 296px; }
+#machine .mcard h2 { margin: 0 0 6px; font-size: 13px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink-2); }
+#machine .mcard h2.plain { text-transform: none; }
+#machine .mchip { display: inline-block; min-width: 58px; text-align: center; border-radius: 6px; padding: 3px 10px;
+  font-weight: 700; font-size: 15px; color: #0e1a24; }
+#machine table.mgases { width: 100%; border-collapse: collapse; }
+#machine table.mgases th { font-size: 14px; font-weight: 500; color: var(--ink-2); text-align: right; padding: 0 6px 4px; }
+#machine table.mgases td { padding: 5px 6px; text-align: right; font-size: 40px; font-weight: 300; line-height: 1.1; }
+#machine table.mgases.rows2 td { padding: 12px 6px; }
+#machine table.mgases.rows4 td { font-size: 30px; padding: 3px 6px; }
+#machine table.mgases.rows5 td { font-size: 24px; padding: 2px 6px; }
+#machine table.mgases td.g { text-align: left; width: 90px; font-size: 15px; }
+#machine table.mgases td.u { font-size: 15px; color: var(--ink-2); width: 26px; text-align: left; }
+#machine .mmac { position: absolute; left: 16px; right: 16px; bottom: 8px; display: flex; align-items: baseline;
+  justify-content: space-between; border-top: 1px solid var(--m-line); padding-top: 8px; }
+#machine .mmac .k { font-size: 20px; font-weight: 600; }
+#machine .mmac .k span { font-size: 16px; color: var(--ink-2); font-weight: 400; margin-left: 12px; white-space: pre; }
+#machine .mmac .v { font-size: 46px; font-weight: 400; line-height: 1; }
+#machine .mfresh { flex: 1; display: flex; flex-direction: column; }
+#machine .mtubes { display: flex; gap: 8px; align-items: flex-end; }
+#machine .mtube { text-align: center; }
+#machine .mtube .val, #machine .mvap .val { font-size: 30px; font-weight: 300; margin-top: 4px; }
+#machine .mvap { margin-left: auto; text-align: center; padding-left: 10px; border-left: 1px solid var(--m-line); width: 122px; }
+#machine .mvap.none { visibility: hidden; }
+#machine .mvap .val small { font-size: 14px; color: var(--ink-2); margin-left: 3px; }
+#machine .mtotal { margin-top: auto; border-top: 1px solid var(--m-line); padding-top: 8px; color: var(--ink-2); font-size: 17px; }
+#machine .mtotal b { color: var(--ink); font-size: 32px; font-weight: 400; margin: 0 5px 0 10px; }
+#machine .mcapno { display: flex; gap: 10px; }
+#machine .mcapno svg { flex: 1; }
+#machine .mbig { text-align: right; min-width: 132px; align-self: center; }
+#machine .mbig .k { font-size: 18px; font-weight: 600; }
+#machine .mbig .v { font-size: 64px; font-weight: 300; line-height: 1; margin-top: 6px; }
+#machine .mbig .u { color: var(--ink-2); font-size: 15px; }
+#machine .minco2 { margin-top: 18px; color: var(--ink-2); font-size: 16px; font-weight: 600; }
+#machine .minco2 b { color: var(--ink); font-size: 30px; font-weight: 300; margin-left: 10px; }
+#machine .mnote { color: var(--m-ink-3); font-size: 12.5px; }
+#machine .mtiles { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; flex: none; height: 187px; }
+#machine .mtile { display: flex; flex-direction: column; }
+#machine .mtile .body { margin: auto 0; }
+#machine .mtile .v { font-size: 68px; font-weight: 300; line-height: 1.0; }
+#machine .mtile.spo2 .v { font-size: 86px; }
+#machine .mtile .v small { font-size: 19px; color: var(--ink-2); margin-left: 6px; }
+#machine .mtile .sub { color: var(--ink-2); font-size: 18px; margin-top: 6px; white-space: pre; }
+#machine .mtile .sub b { color: var(--ink); font-weight: 500; }
+#machine .muse { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+#machine .muse svg { margin: auto 0 0; flex: none; }
+#machine .muse .row { display: flex; align-items: baseline; gap: 22px; white-space: nowrap; }
+#machine .muse .row .k { font-size: 17px; color: var(--ink-2); }
+#machine .muse .row .k b { color: var(--ink); font-size: 31px; font-weight: 400; margin: 0 4px 0 7px; }
+#machine .mstatus { margin-left: auto; align-self: center; border: 1.5px solid var(--ink); border-radius: 999px;
+  padding: 5px 18px; font-weight: 600; font-size: 18px; }
+#machine .mstatus.little { border-color: var(--in); color: var(--in); }
+#machine .mparts { color: var(--ink-2); font-size: 15px; margin-top: 2px; }
+#machine footer { position: absolute; right: 18px; bottom: 6px; color: var(--m-ink-3); font-size: 11px; }

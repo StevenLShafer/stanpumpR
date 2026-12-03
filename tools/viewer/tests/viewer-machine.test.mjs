@@ -1,0 +1,305 @@
+// stanpumpR viewer — the machine screen (machine.js)
+//
+// Written for stanpumpR by Claude Code (Anthropic), 2026-12-03.
+//
+// Copyright (c) 2026 Charles Minto and Thomas Schnider
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+//
+// The built viewer, inst/www/stanpumpR-viewer.html, is served over HTTP from
+// this process and driven in headless Chrome or Edge, as the companion tests
+// are. A gas run that carries the whole-machine series (run.machine,
+// R/gasMachine.R) offers the machine screen: the M button and the m key open
+// it in a window of its own, which shows the run's own numbers at the time
+// shown and follows the first window's clock. Any other run offers nothing.
+//
+// Run them with:  cd tools/viewer/build; npm install; npm test
+// The browser is env CHROME_PATH if set, else the first of Chrome, Edge or a
+// Linux Chrome/Chromium that exists; with none the suite skips.
+
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { existsSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const require = createRequire(path.resolve(fileURLToPath(import.meta.url), '../../build/package.json'));
+const puppeteer = require('puppeteer-core');
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const VIEWER = process.env.VIEWER_HTML
+  ? path.resolve(process.env.VIEWER_HTML)
+  : path.resolve(HERE, '..', '..', '..', 'inst', 'www', 'stanpumpR-viewer.html');
+const DRUG = JSON.parse(readFileSync(path.resolve(HERE, '..', 'examples', 'propofol-tci-e.json'), 'utf8'));
+const GAS = JSON.parse(readFileSync(path.resolve(HERE, '..', 'examples', 'sevoflurane-washin.json'), 'utf8'));
+
+// The example gas run with a whole-machine part of the shape viewerMachine()
+// (R/viewerRun.R) sends: series that change with time, so that a number read
+// at one time cannot be another time's, and settings that step half way.
+function withMachine(run) {
+  const n = run.t.length, half = n >> 1;
+  const ramp = (a, b) => run.t.map((_, i) => a + (b - a) * i / (n - 1));
+  const step = (a, b) => run.t.map((_, i) => i < half ? a : b);
+  const loss = [{ gas: 'oxygen', flow: ramp(0.26, 0.26) }, { gas: 'carbonDioxide', flow: ramp(0.20, 0.22) },
+                { gas: 'nitrousOxide', flow: ramp(0, 0) }, { gas: 'sevoflurane', flow: ramp(0.08, 0.02) }];
+  const lossTotal = run.t.map((_, i) => loss.reduce((s, l) => s + l.flow[i], 0));
+  const freshGas = step(6, 1);
+  return { ...run, machine: {
+    gases: [{ gas: 'oxygen', label: 'O2', inspired: ramp(21, 49), expired: ramp(15, 43) },
+            { gas: 'nitrousOxide', label: 'N2O', inspired: ramp(0, 0), expired: ramp(0, 0) },
+            { gas: 'sevoflurane', label: 'Sevo', inspired: ramp(0, 2.4), expired: ramp(0, 1.8) }],
+    mac: ramp(0, 1.4), age: 40, temperature: ramp(37, 37),
+    etCO2: ramp(30, 38), inCO2: 0, spo2: ramp(95, 99), paO2: ramp(90, 180),
+    ventilation: ramp(6.2, 6.2), ventilationSet: step(6.2, 6.2), compensated: step(true, true), ieRatio: 2,
+    flows: [{ gas: 'nitrousOxide', label: 'N2O', flow: step(0, 0) }, { gas: 'air', label: 'Air', flow: step(3, 0.25) },
+            { gas: 'oxygen', label: 'O2', flow: step(3, 0.75) }],
+    freshGas, vaporizers: [{ gas: 'sevoflurane', label: 'Sevo', setting: step(3, 2.5) }],
+    loss, lossTotal, surplus: 1,
+    status: freshGas.map((f, i) => f > lossTotal[i] + 1 ? 1 : f < lossTotal[i] ? -1 : 0) } };
+}
+const MACHINE = withMachine(GAS);
+
+const BROWSERS = [
+  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium',
+];
+const executablePath = process.env.CHROME_PATH || BROWSERS.find(existsSync);
+const skip = executablePath ? false : 'no Chrome or Edge found (set CHROME_PATH)';
+
+let browser, server, base;
+before(async () => {
+  if (skip) return;
+  const html = readFileSync(VIEWER);
+  server = createServer((req, res) => {
+    if (req.url.split('?')[0] === '/viewer.html') { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(html); }
+    else { res.writeHead(404); res.end(); }
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  base = `http://127.0.0.1:${server.address().port}/viewer.html`;
+  browser = await puppeteer.launch({
+    executablePath, headless: true,
+    args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
+  });
+});
+after(async () => {
+  if (browser) await browser.close();
+  if (server) await new Promise(r => server.close(r));
+});
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+function watch(page) {
+  page.errors = [];
+  page.on('pageerror', e => page.errors.push('pageerror: ' + e.message));
+  page.on('console', m => {
+    if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) page.errors.push('console error: ' + m.text());
+  });
+  return page;
+}
+const assertClean = (...pages) => { for (const p of pages) assert.deepEqual(p.errors, [], 'page errors'); };
+
+// A window as stanpumpR's pop-up is; with a run once it arrives.
+async function open(t, run, query = '?t=1') {
+  const page = watch(await browser.newPage());
+  await page.setViewport({ width: 1280, height: 800 });
+  await page.goto(base + query, { waitUntil: 'load' });
+  await page.waitForFunction('typeof Player !== "undefined" && typeof Companions !== "undefined" && typeof Machine !== "undefined"');
+  if (run) assert.equal(await page.evaluate(r => Player.load(r), run), true);
+  t.after(() => page.close().catch(() => {}));
+  return page;
+}
+
+// Press m (a key is a user gesture, so the window is not blocked) and take the machine window.
+async function openMachine(t, page, how = 'key') {
+  const opened = browser.waitForTarget(x => x.opener() === page.target(), { timeout: 10000 });
+  await page.bringToFront();
+  if (how === 'key') await page.keyboard.press('m'); else await page.click('#machineWindow');
+  const comp = watch(await (await opened).page());
+  await comp.setViewport({ width: 1280, height: 800 });
+  await comp.waitForFunction('typeof Player !== "undefined" && Player.run && Clock.shared && Machine.built', { timeout: 10000 });
+  await page.waitForFunction('Clock.shared && Companions.list.some(c => c.ready)');
+  t.after(() => comp.close().catch(() => {}));
+  return comp;
+}
+
+const button = page => page.evaluate(() => getComputedStyle(document.getElementById('machineWindow')).display !== 'none');
+
+// What the screen says, as text
+const screen = page => page.evaluate(() => {
+  const M = Machine, text = e => e.textContent;
+  return { clock: text(M.clock), gases: M.gasCells.map(c => [text(c.insp), text(c.exp)]), mac: text(M.macValue), macLabel: text(M.macLabel),
+    et: text(M.etValue), inCO2: text(M.inValue), spo2: text(M.spo2Value), paO2: text(M.paO2Value),
+    vent: text(M.ventValue), ventSet: text(M.ventSet), flows: M.tubes.map(t => text(t.value)), total: text(M.totalValue),
+    dial: text(M.dial.value), dialGas: text(M.dial.chip), loss: text(M.lossValue), status: text(M.status), parts: text(M.parts),
+    title: text(M.page.querySelector('.mtitle')) };
+});
+
+test('a gas run with the whole-machine series offers the machine screen; any other run does not', { skip }, async t => {
+  const page = await open(t, MACHINE);
+  assert.equal(await button(page), true, 'no M button for a run the machine screen can show');
+  const b = await page.evaluate(() => { const e = document.getElementById('machineWindow');
+    return { tag: e.tagName, tab: e.tabIndex, label: e.getAttribute('aria-label'), title: e.title }; });
+  assert.equal(b.tag, 'BUTTON');
+  assert.ok(b.tab >= 0, 'the button cannot be reached with the keyboard');
+  assert.match(b.label, /machine/i);
+  assert.match(b.title, /\(m\)/);
+  // The cards of the 2D view are as tall as they are without it: the button is in the corner.
+  for (const run of [GAS, DRUG]) {
+    await page.evaluate(r => Player.load(r), run);
+    assert.equal(await button(page), false, `an M button for ${run.kind === 'gas' ? 'a gas run without the machine series' : 'a drug'}`);
+    const before = (await browser.pages()).length;
+    await page.bringToFront();
+    await page.keyboard.press('m');
+    await page.evaluate(() => Machine.open());
+    await wait(400);
+    assert.equal((await browser.pages()).length, before, 'm opened a window for a run the machine screen cannot show');
+    assert.equal(await page.evaluate(() => Views.get('machine').canShow(Player.run)), false);
+  }
+  await page.evaluate(r => Player.load(r), MACHINE);
+  assert.equal(await button(page), true, 'the button did not come back with a run the screen can show');
+  assertClean(page);
+});
+
+test('m opens the machine screen in a window of its own, which shows the run\'s numbers at the time shown', { skip }, async t => {
+  const page = await open(t, MACHINE);
+  const comp = await openMachine(t, page);
+  const c = await comp.evaluate(() => ({ role: Companions.role, view: Player.view, extra: document.body.classList.contains('extra-view'),
+    shown: getComputedStyle(document.getElementById('machine')).display, flat: getComputedStyle(document.getElementById('flat')).display,
+    readout: getComputedStyle(document.getElementById('readout')).display, own: getComputedStyle(document.getElementById('machineWindow')).display }));
+  assert.deepEqual(c, { role: 'companion', view: 'machine', extra: true, shown: 'block', flat: 'none', readout: 'none', own: 'none' });
+  assert.equal(await page.evaluate(() => Player.view), '2d', 'the first window left its view');
+
+  // A time on the run's own grid, in the first half, set in the first window.
+  const m = MACHINE.machine, i = Math.floor(MACHINE.t.length / 4), T = MACHINE.t[i];
+  await page.evaluate(T => { const s = document.getElementById('t'); s.value = T; s.dispatchEvent(new Event('input')); }, T);
+  await comp.waitForFunction(T => Math.abs(Player.T - T) < 1e-9, {}, T);
+  let s = await screen(comp);
+  const hms = T => { const sec = Math.round(T); return `${Math.floor(sec / 3600)}:${String(Math.floor(sec / 60) % 60).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`; };
+  assert.equal(s.clock, hms(T));
+  assert.deepEqual(s.gases, [[m.gases[0].inspired[i].toFixed(0), m.gases[0].expired[i].toFixed(0)], ['0', '0'],
+    [m.gases[2].inspired[i].toFixed(1), m.gases[2].expired[i].toFixed(1)]]);
+  assert.equal(s.mac, m.mac[i].toFixed(1));
+  assert.match(s.macLabel, /^Age 40\s+Temp 37$/);
+  assert.equal(s.et, m.etCO2[i].toFixed(0));
+  assert.equal(s.inCO2, '0');
+  assert.equal(s.spo2, m.spo2[i].toFixed(0));
+  assert.equal(s.paO2, m.paO2[i].toFixed(0));
+  assert.equal(s.vent, '6.2');
+  assert.equal(s.ventSet, '6.2 L/min (FGC)');
+  // The flowmeters and the vaporizer as set
+  assert.deepEqual(s.flows, ['0.00', '3.00', '3.00']);
+  assert.equal(s.total, '6.00');
+  assert.deepEqual([s.dialGas, s.dial], ['Sevo', '3.0']);
+  assert.equal(s.loss, m.lossTotal[i].toFixed(2));
+  assert.equal(s.status, 'Too much');
+  assert.match(s.parts, /O₂ consumed 0\.26 · CO₂ absorbed 0\.2\d · sevoflurane taken up 0\.0\d/);
+  assert.match(s.title, /sevoflurane in air and oxygen/);
+
+  // The second half: the settings in force then.
+  const j = Math.floor(MACHINE.t.length * 3 / 4), T2 = MACHINE.t[j];
+  await page.evaluate(T => { const s = document.getElementById('t'); s.value = T; s.dispatchEvent(new Event('input')); }, T2);
+  await comp.waitForFunction(T => Math.abs(Player.T - T) < 1e-9, {}, T2);
+  s = await screen(comp);
+  assert.deepEqual(s.flows, ['0.00', '0.25', '0.75']);
+  assert.equal(s.total, '1.00');
+  assert.equal(s.dial, '2.5');
+  assert.equal(s.status, 'Efficient');
+  assert.equal(s.et, m.etCO2[j].toFixed(0));
+  assert.equal(s.spo2, m.spo2[j].toFixed(0));
+
+  // Again: the same window comes to the front, not a second one.
+  const before = (await browser.pages()).length;
+  await page.bringToFront();
+  await page.keyboard.press('m');
+  await wait(500);
+  assert.equal((await browser.pages()).length, before, 'a second m opened another window');
+  assertClean(page, comp);
+});
+
+test('the machine window follows the first window\'s clock, and the capnogram sweeps only while it plays', { skip }, async t => {
+  const page = await open(t, MACHINE);
+  const comp = await openMachine(t, page, 'button');
+  const clock = p => p.evaluate(() => ({ T: Player.T, playing: Player.playing, speed: Player.speed,
+    anchorT: Clock.anchorT, anchorWall: Clock.anchorWall, now: Date.now(), sweep: Machine.sweepT }));
+  const still = await clock(comp);
+  await comp.bringToFront();        // a window behind another has no animation frames
+  await wait(300);
+  assert.equal((await clock(comp)).sweep, still.sweep, 'the capnogram swept while paused');
+  await page.evaluate(() => Player.userPlay());
+  await comp.waitForFunction('Player.playing');
+  await comp.waitForFunction(s => Machine.sweepT > s + 0.2, { timeout: 10000 }, still.sweep);
+  const a = await clock(page), b = await clock(comp);
+  assert.equal(b.anchorT, a.anchorT, 'the windows play from different anchors');
+  assert.equal(b.anchorWall, a.anchorWall);
+  assert.equal(b.speed, a.speed);
+  // Pause from the machine window: both stop at one time, and its clock says it.
+  await comp.click('#pause');
+  await page.waitForFunction('!Player.playing');
+  const pa = await clock(page), pb = await clock(comp);
+  assert.equal(pa.T, pb.T, 'paused at different times');
+  const text = await comp.evaluate(() => [Machine.clock.textContent, document.getElementById('now').textContent]);
+  assert.equal(text[0], text[1], 'the screen\'s clock is not the time bar\'s');
+  // Stop in the first window: the machine window is back at the start.
+  await page.click('#stop');
+  await comp.waitForFunction(t0 => !Player.playing && Player.T === t0, {}, MACHINE.t[0]);
+  assert.equal((await screen(comp)).clock, '0:00:00');
+  assertClean(page, comp);
+});
+
+test('the machine view shown before any run does not throw, takes the run when it comes, and gives way to a run it cannot show', { skip }, async t => {
+  // ?view=machine, as a companion's address has it, with no run yet
+  const page = await open(t, null, '?t=1&view=machine');
+  await wait(200);
+  let s = await page.evaluate(() => ({ view: Player.view, run: !!Player.run, built: Machine.built, shown: Machine.shown,
+    brand: document.getElementById('brandView').textContent }));
+  assert.deepEqual(s, { view: 'machine', run: false, built: false, shown: true, brand: 'Machine' });
+  // show(), resize(), draw() and frame() with no run
+  await page.evaluate(async () => { const v = Views.get('machine'); v.show(); v.resize(); v.draw(null, 0); v.frame(0, true); v.frame(16, false);
+    window.dispatchEvent(new Event('resize')); await new Promise(r => requestAnimationFrame(r)); });
+  assertClean(page);
+  // The run arrives: the screen is built and drawn at its first time.
+  assert.equal(await page.evaluate(r => Player.load(r), MACHINE), true);
+  s = await page.evaluate(() => ({ view: Player.view, built: Machine.built }));
+  assert.deepEqual(s, { view: 'machine', built: true });
+  const first = await screen(page);
+  assert.equal(first.et, MACHINE.machine.etCO2[0].toFixed(0));
+  assert.deepEqual(first.flows, ['0.00', '3.00', '3.00']);
+  // The page fills its element without leaving it.
+  const box = await page.evaluate(() => { const r = Machine.page.getBoundingClientRect(), e = document.getElementById('machine').getBoundingClientRect();
+    return { in: r.left >= e.left - 0.5 && r.right <= e.right + 0.5 && r.top >= e.top - 0.5 && r.bottom <= e.bottom + 0.5,
+             fills: Math.abs(r.width - e.width) < 1 || Math.abs(r.height - e.height) < 1 }; });
+  assert.deepEqual(box, { in: true, fills: true });
+  // The video card films only the 2D or 3D view.
+  assert.equal(await page.evaluate(() => { Video.open(); return Video.shown(); }), false);
+  // A run without the machine series, then a drug: the 2D view takes over.
+  for (const run of [GAS, DRUG]) {
+    await page.evaluate(r => Player.load(r), MACHINE);
+    await page.evaluate(() => Player.setView('machine'));
+    await page.evaluate(r => Player.load(r), run);
+    s = await page.evaluate(() => ({ view: Player.view, shown: Machine.shown, el: getComputedStyle(document.getElementById('machine')).display,
+      brand: getComputedStyle(document.getElementById('brand')).display }));
+    assert.deepEqual(s, { view: '2d', shown: false, el: 'none', brand: 'block' });
+  }
+  assertClean(page);
+});

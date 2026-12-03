@@ -1,8 +1,9 @@
 # Synced Visualizer windows and the anesthesia machine screen
 
 Planned 2026-12-02 with Steven L. Shafer. The windows that play in step and the
-hook for further views are built (pull request #1182, `tools/viewer/src/companions.js`);
-the machine screen and the fresh gas compensation default are not yet.
+hook for further views are built (pull request #1182, `tools/viewer/src/companions.js`),
+the fresh gas compensation default is built (pull request #1186), and the machine
+screen is built (2026-12-03; *What is built*, below).
 
 **The use.** Plan a whole anesthetic (say two hours), open the Visualizer on a
 gas run, and on three monitors show the 2D view in the centre (it has the most
@@ -92,6 +93,48 @@ to the front), hands it the run and keeps it in step; a page opened with
 the file list of `tools/viewer/build/build.mjs`, its marker and element in
 `tools/viewer/src/viewer.html`, and a control that calls `Companions.open`.
 The whole-machine data belong in the gas run that `viewerGasRun()` sends.
+
+## What is built (2026-12-03)
+
+- **The whole-machine run**: `gasMachineRun()` (`R/gasMachine.R`) reads every
+  series from the gas engine's own run, `gasDrugEntries()` keeps it in the gas
+  run, and `viewerMachine()` (`R/viewerRun.R`) sends it as the run's `machine`
+  part with the settings in force (`gasMachineSettings()`). A run in GasMan's
+  mode has none. Tests `tests/testthat/test-gas-machine.R`.
+- **The screen**: `tools/viewer/src/machine.js`, registered through the hook;
+  the four cards of the mockup, laid out at 1200 × 800 and scaled to its window.
+- **Its control**: the **M** button at the top right of the first window, and
+  the **m** key, shown only for a gas run with the `machine` part; each calls
+  `Companions.open('machine')`. `?view=machine` opens in the view.
+- **Tests**: `tools/viewer/tests/viewer-machine.test.mjs`.
+- The flowmeters' flows and the vaporizer's setting are shown as entered; the
+  ventilation shows the delivered value and the setting, with "(FGC)" for a
+  compensated row (delivered as set, or the fresh gas entering during
+  inspiration where that is more).
+
+Not built: breathing-system leakage (stanpumpR's circle has none), a second
+vaporizer dial, a capnogram in a saved video (Video saves only 2D or 3D).
+
+### Open decisions
+
+Chosen in the build, for Shafer to confirm or change:
+
+1. **The capnogram sweeps only while the run plays.** Paused, it stands still.
+   (A real monitor never stops; a paused case with a moving waveform seemed
+   more confusing.)
+2. **The gases' numbers**: nitrous oxide and the agents as the plot shows them
+   (partial pressure in per cent of a sea-level atmosphere, the expired value
+   with the alveolar dead space's tenth of inspired gas), oxygen in per cent of
+   the dry gas, as the plot's oxygen panel is.
+3. **One vaporizer dial**, of the agent open at the time shown (the higher
+   setting if two are open; the one last open while all are closed).
+4. **The status line** compares the flowmeters' total as set with the gas loss
+   in the flowmeters' litres (dry, 20 °C). The vapour the vaporizer adds is not
+   counted in the total fresh gas shown.
+5. **The control**: an **M** button and the **m** key, and the screen only in a
+   window of its own; the first window keeps its 2D or 3D view.
+6. **inCO₂ is 0** throughout: the engine's absorber takes all of it.
+7. **The screen's clock** is the time since the run's start, as the time bar's.
 
 ## Performance
 

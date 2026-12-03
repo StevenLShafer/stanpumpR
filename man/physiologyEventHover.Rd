@@ -4,22 +4,46 @@
 \alias{physiologyEventHover}
 \title{The Physiology event under the pointer on the Events panel}
 \usage{
-physiologyEventHover(ET, x, span, gas = TRUE)
+physiologyEventHover(
+  ET,
+  x,
+  span,
+  gas = TRUE,
+  y = NULL,
+  label = PHYSIOLOGY_EVENT_HOVER_SHARE,
+  minimum = -Inf
+)
 }
 \arguments{
-\item{ET}{the event table (minutes)}
+\item{ET}{the event table (minutes), in the order the Events panel draws
+it (eventLabelY())}
 
 \item{x}{the pointer's time, minutes}
 
 \item{span}{the plot's width, minutes; an event within
-PHYSIOLOGY_EVENT_HOVER_SHARE of it is under the pointer}
+PHYSIOLOGY_EVENT_HOVER_SHARE of it before the pointer is under it}
 
 \item{gas}{whether to describe the altitude and the intubation}
+
+\item{y}{the pointer's height on the panel (0 to 1), or NULL when it is
+not known: then the labels of every row count}
+
+\item{label}{the share of the plot's width the label covers
+(eventLabelShare()); by default no more than the share before it}
+
+\item{minimum}{the start of the window drawn (Min time), minutes: an
+event before it has no label to be on}
 }
 \value{
-list(time, text) for the nearest such event, or NULL
+list(time, text) for the event whose label is under the pointer
+(of several, the one starting last), or NULL
 }
 \description{
-The Physiology event under the pointer on the Events panel
+An event's label is drawn from its time to the right (simulationPlot()),
+so the pointer is on the event from a little before its time to the end
+of its label, on the label's own row.  Until 2026-12-03 it was on the
+event only within PHYSIOLOGY_EVENT_HOVER_SHARE of its time, the label's
+first few pixels: over the rest of the word "Physiology" the record did
+not appear.
 }
 \keyword{internal}

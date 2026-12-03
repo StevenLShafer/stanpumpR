@@ -132,6 +132,10 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
   # The blood gases as shown (alpha-stat unless phStat), for the Visualizer's
   # graphs; NULL for a run without the carbon dioxide state
   shownBloodGases <- gasShownBloodGases(sim, phStat)
+  # The whole machine, for the Visualizer's machine screen (R/gasMachine.R)
+  # (the machine screen is optional: a failure there must not cost the plot;
+  # CodeRabbit on PR 1188)
+  machine <- tryCatch(gasMachineRun(sim, phStat), error = function(e) NULL)
 
   for (g in report)
   {
@@ -265,7 +269,8 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
                                 # blood (R/arterialOxygen.R), for the
                                 # Visualizer's SaO2
                                 arterialOxygen = gasRunArterialOxygen(sim, phStat),
-                                bloodGases = shownBloodGases)
+                                bloodGases = shownBloodGases,
+                                machine = machine)
     }
   }
 
@@ -285,18 +290,8 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
       # (gasEndTidalShown()): MAC is linear in the tensions, so it is the
       # alveolar sum with the dead space's share of the inspired sum
       if (!isTRUE(sim$body$volumesAsStated) && !is.null(sim$timeLine) &&
-          nrow(mac) == length(sim$timeLine)) {
-        bodies <- if (is.null(sim$bodySteps)) list(sim$body) else sim$bodySteps$body
-        bodyRow <- if (is.null(sim$bodyRow)) rep(1L, length(sim$timeLine)) else sim$bodyRow
-        # the inspired gas on the alveolar gas's scale (gasInspiredOn())
-        inspiredState <- sim$state
-        for (g in names(inspiredState))
-          inspiredState[[g]][, 1] <- gasInspiredOn(sim, g, "alveolar")
-        d <- rep(GAS_CO2_ALVEOLAR_DEAD_SPACE, nrow(mac))
-        if (!is.null(sim$ventilation)) d[!(sim$ventilation > 0)] <- 0
-        mac$Y <- (1 - d) * gasMacSum(sim$state, 2L, bodyRow, bodies, sim$age) +
-          d * gasMacSum(inspiredState, 1L, bodyRow, bodies, sim$age)
-      }
+          nrow(mac) == length(sim$timeLine))
+        mac$Y <- gasEndTidalMac(sim)
       out[["MAC"]] <- gasEntry(
         drug         = "MAC",
         alveolar     = mac,
