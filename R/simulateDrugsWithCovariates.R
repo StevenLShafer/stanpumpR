@@ -201,6 +201,9 @@ simulateDrugsWithCovariates <- function (dose, events, weight, height, age, sex,
     output[[drug]]$scheduled           <- X$scheduled
     # Why the physiology events were not applied to this dose table (simCpCe())
     output[[drug]]$physiologyEventsIgnored <- X$physiologyEventsIgnored
+    # Why the drug keeps normal physiology through the events
+    # (physiologyEventsBlocked(); Gemini's round-5 audit, E-05)
+    output[[drug]]$physiologyStepsSkipped <- PK[["physiologyStepsSkipped"]]
     # The peripheral concentrations and the depot; see R/compartments.R.
     output[[drug]]$compartmentsOwn        <- X$compartments
     output[[drug]]$compartments           <- X$compartments

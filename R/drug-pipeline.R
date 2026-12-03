@@ -221,8 +221,13 @@ recalculatePK <- function(drugs, drugDefaults, doseTable,
     # the metabolite (getDrugPK(metaboliteIndividual =)); its name is known
     # once the parent is resolved
     formed <- resolved$metaboliteName
+    # (through the events too: built at the panel's sliders it lost the
+    # events and the note of why they do not apply; Gemini's round-5 audit,
+    # E-05)
     if (!is.null(formed) && !is.null(individual[[formed]]))
-      resolved <- pk(individual[[formed]])
+      resolved <- if (!is.null(physiologyEvents) && nrow(physiologyEvents) > 0)
+        physiologyEventPK(function(p) pk(individual[[formed]], phys = p), physiologyEvents)
+      else pk(individual[[formed]])
     drugs[[drug]] <- utils::modifyList(drugs[[drug]], resolved)
     drugs
   }

@@ -1973,3 +1973,46 @@ test('Endobronchial tube: the arterial saturation shows under the title, amber b
     assert.equal(await loadRun(page, b), false);
   }
 });
+
+// Gemini's round-5 audit, E-04: the I:E ratio is one setting for the whole run,
+// not an event's, so normal physiology at the start is said as normal whatever
+// the ratio, which the line still shows.
+test('gas: an I:E ratio away from 1:2 is shown, and is not an event at the start', { skip }, async t => {
+  const page = await viewerPage(t);
+  const r = clone(GAS);
+  const ph = { liver: 1, renal: 1, cardiac: 1, gi: 1, temperature: 37, altitude: 0, pressure: 760, ieRatio: 1 };
+  r.physiology = { ...ph };
+  r.physiologySteps = [{ ...ph, time: 0 }, { ...ph, time: 300, cardiac: 0.5 }];
+  assert.equal(await loadRun(page, r), true);
+  const at = T => page.evaluate(T => { Player.seek(T); const e = document.getElementById('physio');
+    return { text: e.innerText, off: [...e.querySelectorAll('span.off')].map(s => s.textContent) }; }, T);
+  const first = await at(100), later = await at(400);
+  assert.match(first.text, /physiology events: normal/, 'normal physiology with I:E 1:1 read as an event: ' + first.text);
+  assert.ok(first.off.includes('I:E 1:1'), 'the I:E ratio is not shown as off normal: ' + first.off.join('|'));
+  assert.match(later.text, /physiology event at 0:05:00/);
+  assertClean(page);
+});
+
+// Gemini's round-5 audit, V-03: with the brain split from the vessel-rich
+// group (run.vrgSplit) the group drawn is not the effect site, and is not
+// captioned as one in either view.
+test('gas: the vessel-rich group is captioned "effect site" only where it is the effect site', { skip }, async t => {
+  const page = await viewerPage(t);
+  await page.setViewport({ width: 1280, height: 720 });
+  const said = async run => {
+    assert.equal(await loadRun(page, run), true);
+    return page.evaluate(async () => {
+      Player.setView('2d'); Player.seek(600);
+      const flat = [...document.querySelectorAll('#flat svg text')].map(e => e.textContent), readout = document.getElementById('readout').innerText;
+      Player.setView('3d'); Player.seek(600);
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      return { flat: flat.includes('effect site'), readout: /effect site/.test(readout), vrg: /VRG/.test(readout),
+               labels: [...document.querySelectorAll('.lbl')].some(e => /effect site/.test(e.textContent)),
+               endTidal: flat.includes('end-tidal') };
+    });
+  };
+  assert.deepEqual(await said(clone(GAS)), { flat: true, readout: true, vrg: true, labels: true, endTidal: true });
+  const split = clone(GAS); split.vrgSplit = true;
+  assert.deepEqual(await said(split), { flat: false, readout: false, vrg: true, labels: false, endTidal: true });
+  assertClean(page);
+});

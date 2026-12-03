@@ -26,7 +26,16 @@ const Machine = {
     sweepT: 0, lastTs: null, bins: null, binsLast: null, lastBin: -1, pass: -1, etNow: 0, breathing: true,
     $: () => document.getElementById('machine'),
 
-    canShow: run => !!(run && run.kind === 'gas' && run.machine && Array.isArray(run.machine.etCO2)),
+    // Only a run whose machine part has everything the screen reads: a
+    // hand-made run file with machine: { etCO2: [...] } alone showed the M
+    // button and then threw in build() (Gemini's round-5 audit, V-09).
+    canShow(run) {
+        const m = run && run.kind === 'gas' && run.machine, list = (v, k) => Array.isArray(v) && v.every(x => x && Array.isArray(x[k]));
+        return !!(m && Array.isArray(m.etCO2) && Array.isArray(m.ventilation) && Array.isArray(m.gases) &&
+            m.gases.every(g => g && Array.isArray(g.inspired) && Array.isArray(g.expired)) &&
+            list(m.flows, 'flow') && list(m.vaporizers, 'setting') && list(m.loss, 'flow') &&
+            m.freshGas != null && m.ventilationSet != null && m.mac != null && m.temperature != null && Number.isFinite(m.surplus));
+    },
 
     // The screen's own control in the first window: the M button, top right,
     // and the m key open it in a window of its own that plays in step
@@ -145,7 +154,8 @@ const Machine = {
         const spo2 = this.html('section', 'mcard mtile spo2', tiles); this.html('h2', 'plain', spo2, 'SpO₂');
         const sb = this.html('div', 'body', spo2), sv = this.html('div', 'v mnum', sb);
         this.spo2Value = this.html('span', '', sv); this.html('small', '', sv, '%');
-        const ss = this.html('div', 'sub', sb, 'PaO₂ '); this.paO2Value = this.html('b', '', ss); ss.append(' mmHg');
+        // (a cooled patient's is the reading at 37 °C, as the trends say: run.paO2At37; Gemini's round-5 audit, S-02)
+        const ss = this.html('div', 'sub', sb, 'PaO₂ '); this.paO2Value = this.html('b', '', ss); ss.append(' mmHg' + (this.run.paO2At37 ? ' (37 °C)' : ''));
         const vent = this.html('section', 'mcard mtile', tiles); this.html('h2', '', vent, 'Ventilation');
         const vb = this.html('div', 'body', vent), vv = this.html('div', 'v mnum', vb);
         this.ventValue = this.html('span', '', vv); this.html('small', '', vv, 'L/min');
@@ -380,7 +390,7 @@ const Machine = {
         this.svg('line', { x1: 0, x2: 0, y1: u.Y - 3, y2: u.Y + u.h + 3, stroke: '#e6edf5', 'stroke-width': 2.5 }, u.needle);
     },
     drawUse(loss, total, surplus) {
-        const u = this.use, a = u.x(Math.max(loss, 0)), b = u.x(Math.max(loss, 0) + surplus);
+        const u = this.use, a = u.x(loss), b = u.x(loss + surplus);
         u.little.setAttribute('width', Math.max(0, a - u.L));
         u.efficient.setAttribute('x', a); u.efficient.setAttribute('width', Math.max(0, b - a));
         // a label is shown only where its part of the bar has room for it
@@ -427,7 +437,9 @@ const Machine = {
         this.etValue.textContent = this.breathing ? num(et, 0) : '–';
         this.inValue.textContent = num(this.at(m.inCO2, k), 0);
         const need = et > 75 ? 120 : et > 45 ? 80 : 50;
-        if (need !== this.capno.ymax) this.capnoScale(need);
+        // (and the trace on the new scale: paused, nothing else redraws it, and it
+        // stood at the old scale's heights under the new grid; Gemini's round-5 audit, V-08)
+        if (need !== this.capno.ymax) { this.capnoScale(need); if (this.lastBin >= 0) this.drawCapnogram(); }
         this.spo2Value.textContent = m.spo2 ? num(this.at(m.spo2, k), 0) : '–';
         this.paO2Value.textContent = m.paO2 ? num(this.at(m.paO2, k), 0) : '–';
         this.ventValue.textContent = num(vent, 1);
@@ -438,7 +450,11 @@ const Machine = {
         // held the carbon dioxide reads as the screen now counts it: Devin's
         // review of PR 1189)
         const loss = m.loss.reduce((s, l) => s + (l.gas === 'carbonDioxide' ? 0 : this.at(l.flow, k)), 0);
-        const status = total > loss + m.surplus ? 1 : total < loss ? -1 : 0;
+        // The status by the loss the bar draws, which is never below 0: while
+        // nitrous oxide is given back at low flow the pill said "Too much" with
+        // the needle in the efficient part (Gemini's round-5 audit, V-07).
+        const drawn = Math.max(loss, 0);
+        const status = total > drawn + m.surplus ? 1 : total < drawn ? -1 : 0;
         this.lossValue.textContent = num(loss, 2);
         this.status.textContent = status > 0 ? 'Too much' : status < 0 ? 'Too little' : 'Efficient';
         this.status.classList.toggle('little', status < 0);
@@ -452,7 +468,7 @@ const Machine = {
             else if (Math.abs(v) >= 0.005) parts.push(`${MACHINE_NAMES[l.gas] || l.gas} ${v < 0 ? 'given back' : 'taken up'} ${Math.abs(v).toFixed(2)}`);
         }
         this.parts.textContent = parts.join(' · ') + (absorbed ? ` (${absorbed})` : '');
-        this.drawUse(loss, total, m.surplus);
+        this.drawUse(drawn, total, m.surplus);
         if (this.lastBin < 0) { this.advance(0); this.drawCapnogram(); }
     },
 

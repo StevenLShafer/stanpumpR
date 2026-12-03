@@ -4,12 +4,14 @@
 \alias{gasMachineRun}
 \title{The whole-machine series of a gas run, at the engine's own times}
 \usage{
-gasMachineRun(sim, phStat = FALSE)
+gasMachineRun(sim, phStat = FALSE, agents = NULL)
 }
 \arguments{
 \item{sim}{\code{simulateGases()}'s value}
 
 \item{phStat}{TRUE to show the arterial oxygen in vivo}
+
+\item{agents}{the gases with a row in the dose table, shown at a setting of 0 too}
 }
 \value{
 a list of series, each one value per row of \code{sim$timeLine};

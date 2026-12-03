@@ -303,3 +303,55 @@ test('the machine view shown before any run does not throw, takes the run when i
   }
   assertClean(page);
 });
+
+// Gemini's round-5 audit, V-05: the machine screen covered the message.
+test('the message is seen over the machine screen', { skip }, async t => {
+  const page = await open(t, null, '?t=1&view=machine');
+  await page.waitForFunction('document.getElementById("message").classList.contains("show")');
+  const seen = () => page.evaluate(() => { const card = document.querySelector('#message .card'), b = card.getBoundingClientRect();
+    const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    return { on: document.getElementById('machine').classList.contains('on'), top: !!top && card.contains(top), text: card.textContent }; });
+  let s = await seen();
+  assert.equal(s.on, true);
+  assert.equal(s.top, true, 'the machine screen covers "Waiting for a run"');
+  assert.match(s.text, /Waiting for a run/);
+  // with the screen built, a note (the video card's refusal) is seen too
+  assert.equal(await page.evaluate(r => Player.load(r), MACHINE), true);
+  await page.evaluate(() => Video.open());
+  s = await seen();
+  assert.equal(s.top, true, 'the machine screen covers a note');
+  assert.match(s.text, /Video saves the 2D or the 3D view/);
+  assertClean(page);
+});
+
+// Gemini's round-5 audit, V-07: the status by the loss the bar draws.
+test('gas given back does not make an efficient flow read "Too much"', { skip }, async t => {
+  const run = withMachine(GAS), m = run.machine, n = run.t.length;
+  // nitrous oxide washing out at low flow: a loss of 0.26 - 0.80, drawn as 0
+  m.loss.find(l => l.gas === 'nitrousOxide').flow = run.t.map(() => -0.8);
+  m.loss.find(l => l.gas === 'sevoflurane').flow = run.t.map(() => 0);
+  m.freshGas = run.t.map(() => 0.9);
+  const page = await open(t, run, '?t=1&view=machine');
+  await page.evaluate(T => Player.seek(T), run.t[n >> 1]);
+  const s = await screen(page);
+  assert.equal(s.loss, '-0.54');
+  assert.equal(s.status, 'Efficient', '0.9 L/min with the needle in the efficient part of the bar');
+  const bar = await page.evaluate(() => { const u = Machine.use, x = +u.efficient.getAttribute('x');
+    return { from: x, to: x + +u.efficient.getAttribute('width'), needle: +u.needle.getAttribute('transform').match(/translate\(([-\d.]+)/)[1] }; });
+  assert.ok(bar.needle >= bar.from && bar.needle <= bar.to, 'the needle is outside the efficient part');
+  assertClean(page);
+});
+
+// Gemini's round-5 audit, V-09: a machine part without what the screen reads.
+test('a run whose machine part lacks the screen\'s series offers no machine screen and does not throw', { skip }, async t => {
+  // loaded in a window that opened in the machine view: the 2D view takes over
+  const page = await open(t, { ...GAS, machine: { etCO2: GAS.t.map(() => 35) } }, '?t=1&view=machine');
+  assert.equal(await button(page), false, 'an M button for a machine part the screen cannot draw');
+  assert.equal(await page.evaluate(() => Player.view), '2d');
+  for (const drop of ['gases', 'flows', 'vaporizers', 'loss', 'freshGas', 'ventilation']) {
+    const run = withMachine(GAS); delete run.machine[drop];
+    assert.equal(await page.evaluate(r => Machine.canShow(r), run), false, 'shown without ' + drop);
+  }
+  assert.equal(await page.evaluate(r => Machine.canShow(r), MACHINE), true);
+  assertClean(page);
+});

@@ -240,8 +240,10 @@ function physiologyOff(ph) {
         (ph.metabolism != null && Math.abs(ph.metabolism - 1) >= 1e-9) ||
         (ph.respiratoryQuotient != null && Math.abs(ph.respiratoryQuotient - 0.8) >= 1e-9) ||
         (ph.haemoglobin != null && Math.abs(ph.haemoglobin - 15) >= 1e-9) ||
-        (ph.bicarbonate != null && Math.abs(ph.bicarbonate - 24) >= 1e-9) ||
-        (ph.ieRatio != null && Math.abs(ph.ieRatio - 2) >= 1e-9);
+        (ph.bicarbonate != null && Math.abs(ph.bicarbonate - 24) >= 1e-9);
+    // Not the I:E ratio: it is one setting for the whole run, not an event's,
+    // so a run at 1:1 whose only event is at 30 minutes read "(physiology
+    // event at 0:00)" (Gemini's round-5 audit, E-04). The line still shows it.
 }
 
 // The drug's liquid colour, from the run.
@@ -696,10 +698,12 @@ const Player = {
                 (phys.index >= 0 ? ` <span class="step">(physiology event${phys.index > 0 || physiologyOff(phys.ph) ? ' at ' + hms(phys.ph.time) : 's: normal'})</span>` : '');
         }
         // Arterial oxygen under the title with an endobronchial tube, amber
-        // below 90% (Shafer, 2026-11-19); the cards do not grow
+        // below 90% (Shafer, 2026-11-19); the cards do not grow. A cooled
+        // patient's PaO2 is the reading at 37 °C, as the trends say (run.paO2At37;
+        // Gemini's round-5 audit, S-02)
         const ox = this.$('oxygen');
         if (ox) ox.innerHTML = st.saturation != null && Number.isFinite(st.saturation)
-            ? `<span class="${st.saturation < 90 ? 'off' : ''}">SaO₂ ${Math.round(st.saturation)}% · PaO₂ ${Math.round(st.paO2)} mmHg</span>`
+            ? `<span class="${st.saturation < 90 ? 'off' : ''}">SaO₂ ${Math.round(st.saturation)}% · PaO₂ ${Math.round(st.paO2)} mmHg${r.paO2At37 ? ' (37 °C)' : ''}</span>`
             : '';
         this.readout(st);
         this.amounts(st);
@@ -814,7 +818,9 @@ const Player = {
     // end, a video being saved) are not, so a companion receiving its run
     // does not pause the others.
     userPlay() { this.play(); Clock.announce(); },
-    userPause() { this.pause(); Clock.announce(); },
+    // (the time carried forward first, so the others are sent the time the
+    // wall clock has reached, not the last frame's: Gemini's round-5 audit, V-09)
+    userPause() { Clock.carry(); this.pause(); Clock.announce(); },
     userStop() { this.stop(); Clock.announce(); },
     userToggle() { if (this.playing) this.userPause(); else this.userPlay(); },
     userNextSpeed(dir) { Clock.carry(); this.nextSpeed(dir); Clock.announce(); },

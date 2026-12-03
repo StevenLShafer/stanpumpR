@@ -96,7 +96,9 @@ table.amounts td.k.sub { padding-left: 16px; }
 #amounts .note { max-width: 190px; margin-top: 6px; font-size: 11px; opacity: 0.7; }
 
 /* ── performance, top right (key p, perf.js) ───────────── */
-#perf { position: fixed; top: 14px; right: 16px; width: 300px; z-index: 2; display: none;
+/* Above the machine screen (z-index 4), which covered it, and below the
+   window's own buttons as before (Gemini's round-5 audit, V-05). */
+#perf { position: fixed; top: 14px; right: 16px; width: 300px; z-index: 5; display: none;
   background: var(--view-card); color: var(--view-ink); border: 1px solid var(--view-line); border-radius: 10px;
   padding: 9px 12px 8px; font-variant-numeric: tabular-nums; backdrop-filter: blur(6px); }
 #perf.show { display: block; }
@@ -161,19 +163,19 @@ body.compact.swap:not(.nocards) #amounts:not(:empty) { display: block !important
 }
 
 /* ── closes the window, upper left ───────────────────────── */
-#close { position: fixed; left: 12px; top: 12px; z-index: 4; width: 32px; height: 32px;
+#close { position: fixed; left: 12px; top: 12px; z-index: 6; width: 32px; height: 32px;
   font: 600 16px/1 system-ui, sans-serif; color: var(--ink); background: rgba(12, 20, 28, 0.7);
   border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
 #close:hover { background: #b3261e; border-color: #b3261e; color: #fff; }
 /* The other view in a window of its own (companions.js): the top-right corner, as the
    close button has the top-left, so the control bar keeps its size. */
-#newWindow { position: fixed; right: 12px; top: 12px; z-index: 4; width: 32px; height: 32px;
+#newWindow { position: fixed; right: 12px; top: 12px; z-index: 6; width: 32px; height: 32px;
   font: 600 16px/1 system-ui, sans-serif; color: var(--ink); background: rgba(12, 20, 28, 0.7);
   border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
 #newWindow:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
 /* The machine screen in a window of its own (machine.js): beside it, and only
    for a run the machine screen can show (the hidden attribute otherwise). */
-#machineWindow { position: fixed; right: 52px; top: 12px; z-index: 4; width: 32px; height: 32px;
+#machineWindow { position: fixed; right: 52px; top: 12px; z-index: 6; width: 32px; height: 32px;
   font: 600 14px/1 system-ui, sans-serif; color: var(--ink); background: rgba(12, 20, 28, 0.7);
   border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
 #machineWindow:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -181,7 +183,11 @@ body.compact.swap:not(.nocards) #amounts:not(:empty) { display: block !important
 body.machine-view #brand { display: none; }
 
 /* ── no run yet, or a run that cannot be read ────────────── */
-#message { position: fixed; inset: 0; z-index: 3; display: none; place-items: center; pointer-events: none; }
+/* Above the machine screen (z-index 4): in ?view=machine "Waiting for a
+   run…", an error and a note were drawn under it and never seen (Gemini's
+   round-5 audit, V-05). The order is otherwise as it was: the performance
+   card, this, the window's buttons and the keys, and the video card over all. */
+#message { position: fixed; inset: 0; z-index: 5; display: none; place-items: center; pointer-events: none; }
 #message.show { display: grid; }
 #message .card { pointer-events: auto; max-width: 460px; background: rgba(12, 20, 28, 0.94); border: 1px solid var(--card-line);
   border-radius: 12px; padding: 16px 20px; font-size: 13.5px; line-height: 1.5; }
@@ -189,7 +195,7 @@ body.machine-view #brand { display: none; }
 body.over #message .card { border-color: var(--accent); }
 
 /* ── the keys, on h ──────────────────────────────────────── */
-#help { position: fixed; inset: 0; z-index: 4; display: none; place-items: center; background: rgba(0,0,0,0.35); }
+#help { position: fixed; inset: 0; z-index: 6; display: none; place-items: center; background: rgba(0,0,0,0.35); }
 #help.show { display: grid; }
 #help .card { background: rgba(12, 20, 28, 0.94); color: var(--ink); border: 1px solid var(--card-line); border-radius: 12px;
   padding: 16px 20px; font-size: 13px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); backdrop-filter: blur(6px); }
@@ -234,7 +240,7 @@ body.over #message .card { border-color: var(--accent); }
 #brand #physio span.off { color: var(--target); font-weight: 600; }
 
 /* ── saving a video (video.js) ────────────────────────────── */
-#videoCard { position: fixed; inset: 0; z-index: 5; display: none; place-items: center; background: rgba(0,0,0,0.35); }
+#videoCard { position: fixed; inset: 0; z-index: 7; display: none; place-items: center; background: rgba(0,0,0,0.35); }
 #videoCard.show { display: grid; }
 #videoCard .card { max-width: min(480px, calc(100vw - 32px)); background: rgba(12, 20, 28, 0.96); color: var(--ink);
   border: 1px solid var(--card-line); border-radius: 12px; padding: 14px 18px; font-size: 13px; line-height: 1.5; }

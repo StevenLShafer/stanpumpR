@@ -1864,6 +1864,19 @@ advanceClosedFormGas <- function(
           keep <- min(dry, 1) * min(molecules, 1)
           if (keep < 1) for (g in names(reservoir)) reservoir[[g]] <- reservoir[[g]] * keep
         }
+        # The venous pool at a step in the haemoglobin.  Its state is a
+        # CONTENT (mL/dL), and the Haemoglobin slider is the blood diluted or
+        # concentrated: the saturation is what the blood keeps, so the content
+        # goes with the haemoglobin.  Carried unchanged from 15 to 7 g/dL the
+        # pool held 15.6 mL/dL in blood that can carry 9.4, the shunted blood
+        # brought more oxygen than the end-capillary blood has, and the
+        # arterial tension read 540 mmHg at a 10% shunt and 1,266 with an
+        # endobronchial tube, above the alveolar 349 (Gemini's round-5 audit,
+        # E-01).  The dissolved part, under 1% of it, is scaled with the rest.
+        if (!is.null(o2v)) {
+          hbOf <- function(b) if (is.null(b$haemoglobin)) ARTERIAL_OXYGEN_HAEMOGLOBIN else b$haemoglobin
+          if (hbOf(body) != hbOf(from)) o2v <- o2v * hbOf(body) / hbOf(from)
+        }
         # At a fall in pressure the alveolar gases leave at their composition,
         # but the arterial blood then returns part of the carbon dioxide the
         # gas lost (gasCO2AcrossPressure()), and that much more of the other

@@ -267,3 +267,12 @@ test_that("a step at the run's last sample reads the interval that ends on it (C
   expect_true(all(is.finite(m$lossTotal)))
   expect_identical(max(last), n)
 })
+
+test_that("a vaporizer set to 0 is on the screen (Gemini's round-5 audit, V-06)", {
+  DT <- data.frame(Drug = c("ventilation", "air", "sevoflurane"), Time = 0, Dose = c(6.2, 6.2, 0),
+                   Units = c("L/min (FGC)", "L/min", "%"))
+  sim <- simulateGases(DT, weight = 70, maximum = 10, age = 40, height = 170, sex = "male")
+  expect_false("sevoflurane" %in% names(gasMachineRun(sim)$gases))
+  expect_true("sevoflurane" %in% names(gasMachineRun(sim, agents = DT$Drug)$gases))
+  expect_false("desflurane" %in% names(gasMachineRun(sim, agents = DT$Drug)$gases))
+})

@@ -133,7 +133,9 @@ table.amounts td.k.sub { padding-left: 16px; }
 #amounts .note { max-width: 190px; margin-top: 6px; font-size: 11px; opacity: 0.7; }
 
 /* ── performance, top right (key p, perf.js) ───────────── */
-#perf { position: fixed; top: 14px; right: 16px; width: 300px; z-index: 2; display: none;
+/* Above the machine screen (z-index 4), which covered it, and below the
+   window's own buttons as before (Gemini's round-5 audit, V-05). */
+#perf { position: fixed; top: 14px; right: 16px; width: 300px; z-index: 5; display: none;
   background: var(--view-card); color: var(--view-ink); border: 1px solid var(--view-line); border-radius: 10px;
   padding: 9px 12px 8px; font-variant-numeric: tabular-nums; backdrop-filter: blur(6px); }
 #perf.show { display: block; }
@@ -198,19 +200,19 @@ body.compact.swap:not(.nocards) #amounts:not(:empty) { display: block !important
 }
 
 /* ── closes the window, upper left ───────────────────────── */
-#close { position: fixed; left: 12px; top: 12px; z-index: 4; width: 32px; height: 32px;
+#close { position: fixed; left: 12px; top: 12px; z-index: 6; width: 32px; height: 32px;
   font: 600 16px/1 system-ui, sans-serif; color: var(--ink); background: rgba(12, 20, 28, 0.7);
   border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
 #close:hover { background: #b3261e; border-color: #b3261e; color: #fff; }
 /* The other view in a window of its own (companions.js): the top-right corner, as the
    close button has the top-left, so the control bar keeps its size. */
-#newWindow { position: fixed; right: 12px; top: 12px; z-index: 4; width: 32px; height: 32px;
+#newWindow { position: fixed; right: 12px; top: 12px; z-index: 6; width: 32px; height: 32px;
   font: 600 16px/1 system-ui, sans-serif; color: var(--ink); background: rgba(12, 20, 28, 0.7);
   border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
 #newWindow:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
 /* The machine screen in a window of its own (machine.js): beside it, and only
    for a run the machine screen can show (the hidden attribute otherwise). */
-#machineWindow { position: fixed; right: 52px; top: 12px; z-index: 4; width: 32px; height: 32px;
+#machineWindow { position: fixed; right: 52px; top: 12px; z-index: 6; width: 32px; height: 32px;
   font: 600 14px/1 system-ui, sans-serif; color: var(--ink); background: rgba(12, 20, 28, 0.7);
   border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
 #machineWindow:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -218,7 +220,11 @@ body.compact.swap:not(.nocards) #amounts:not(:empty) { display: block !important
 body.machine-view #brand { display: none; }
 
 /* ── no run yet, or a run that cannot be read ────────────── */
-#message { position: fixed; inset: 0; z-index: 3; display: none; place-items: center; pointer-events: none; }
+/* Above the machine screen (z-index 4): in ?view=machine "Waiting for a
+   run…", an error and a note were drawn under it and never seen (Gemini's
+   round-5 audit, V-05). The order is otherwise as it was: the performance
+   card, this, the window's buttons and the keys, and the video card over all. */
+#message { position: fixed; inset: 0; z-index: 5; display: none; place-items: center; pointer-events: none; }
 #message.show { display: grid; }
 #message .card { pointer-events: auto; max-width: 460px; background: rgba(12, 20, 28, 0.94); border: 1px solid var(--card-line);
   border-radius: 12px; padding: 16px 20px; font-size: 13.5px; line-height: 1.5; }
@@ -226,7 +232,7 @@ body.machine-view #brand { display: none; }
 body.over #message .card { border-color: var(--accent); }
 
 /* ── the keys, on h ──────────────────────────────────────── */
-#help { position: fixed; inset: 0; z-index: 4; display: none; place-items: center; background: rgba(0,0,0,0.35); }
+#help { position: fixed; inset: 0; z-index: 6; display: none; place-items: center; background: rgba(0,0,0,0.35); }
 #help.show { display: grid; }
 #help .card { background: rgba(12, 20, 28, 0.94); color: var(--ink); border: 1px solid var(--card-line); border-radius: 12px;
   padding: 16px 20px; font-size: 13px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); backdrop-filter: blur(6px); }
@@ -271,7 +277,7 @@ body.over #message .card { border-color: var(--accent); }
 #brand #physio span.off { color: var(--target); font-weight: 600; }
 
 /* ── saving a video (video.js) ────────────────────────────── */
-#videoCard { position: fixed; inset: 0; z-index: 5; display: none; place-items: center; background: rgba(0,0,0,0.35); }
+#videoCard { position: fixed; inset: 0; z-index: 7; display: none; place-items: center; background: rgba(0,0,0,0.35); }
 #videoCard.show { display: grid; }
 #videoCard .card { max-width: min(480px, calc(100vw - 32px)); background: rgba(12, 20, 28, 0.96); color: var(--ink);
   border: 1px solid var(--card-line); border-radius: 12px; padding: 14px 18px; font-size: 13px; line-height: 1.5; }
@@ -7078,8 +7084,10 @@ function physiologyOff(ph) {
         (ph.metabolism != null && Math.abs(ph.metabolism - 1) >= 1e-9) ||
         (ph.respiratoryQuotient != null && Math.abs(ph.respiratoryQuotient - 0.8) >= 1e-9) ||
         (ph.haemoglobin != null && Math.abs(ph.haemoglobin - 15) >= 1e-9) ||
-        (ph.bicarbonate != null && Math.abs(ph.bicarbonate - 24) >= 1e-9) ||
-        (ph.ieRatio != null && Math.abs(ph.ieRatio - 2) >= 1e-9);
+        (ph.bicarbonate != null && Math.abs(ph.bicarbonate - 24) >= 1e-9);
+    // Not the I:E ratio: it is one setting for the whole run, not an event's,
+    // so a run at 1:1 whose only event is at 30 minutes read "(physiology
+    // event at 0:00)" (Gemini's round-5 audit, E-04). The line still shows it.
 }
 
 // The drug's liquid colour, from the run.
@@ -7534,10 +7542,12 @@ const Player = {
                 (phys.index >= 0 ? ` <span class="step">(physiology event${phys.index > 0 || physiologyOff(phys.ph) ? ' at ' + hms(phys.ph.time) : 's: normal'})</span>` : '');
         }
         // Arterial oxygen under the title with an endobronchial tube, amber
-        // below 90% (Shafer, 2026-11-19); the cards do not grow
+        // below 90% (Shafer, 2026-11-19); the cards do not grow. A cooled
+        // patient's PaO2 is the reading at 37 °C, as the trends say (run.paO2At37;
+        // Gemini's round-5 audit, S-02)
         const ox = this.$('oxygen');
         if (ox) ox.innerHTML = st.saturation != null && Number.isFinite(st.saturation)
-            ? `<span class="${st.saturation < 90 ? 'off' : ''}">SaO₂ ${Math.round(st.saturation)}% · PaO₂ ${Math.round(st.paO2)} mmHg</span>`
+            ? `<span class="${st.saturation < 90 ? 'off' : ''}">SaO₂ ${Math.round(st.saturation)}% · PaO₂ ${Math.round(st.paO2)} mmHg${r.paO2At37 ? ' (37 °C)' : ''}</span>`
             : '';
         this.readout(st);
         this.amounts(st);
@@ -7652,7 +7662,9 @@ const Player = {
     // end, a video being saved) are not, so a companion receiving its run
     // does not pause the others.
     userPlay() { this.play(); Clock.announce(); },
-    userPause() { this.pause(); Clock.announce(); },
+    // (the time carried forward first, so the others are sent the time the
+    // wall clock has reached, not the last frame's: Gemini's round-5 audit, V-09)
+    userPause() { Clock.carry(); this.pause(); Clock.announce(); },
     userStop() { this.stop(); Clock.announce(); },
     userToggle() { if (this.playing) this.userPause(); else this.userPlay(); },
     userNextSpeed(dir) { Clock.carry(); this.nextSpeed(dir); Clock.announce(); },
@@ -8174,6 +8186,13 @@ const GAS_KEYS = ['circuit', 'lungs', 'vrg', 'mg', 'fg'];
 const GAS_NAMES = { circuit: 'Circuit', lungs: 'Lungs', vrg: 'VRG', mg: 'Muscle', fg: 'Fat' };
 const GAS_LONG = { circuit: 'Circuit (inspired)', lungs: 'Lungs (end-tidal)', vrg: 'Vessel-rich group (effect site)',
                    mg: 'Muscle group', fg: 'Fat group' };
+// Whether the vessel-rich group drawn is the effect site. With the cardiac
+// output off normal the engine splits the brain from the rest of the group
+// (run.vrgSplit, R/viewerRun.R) and the run carries the whole group's
+// volume-weighted tension, which is then not the brain's (1.7% apart in one
+// scenario), so the caption is dropped and the group named alone (Gemini's
+// round-5 audit, V-03).
+function gasEffectSite(r) { return !(r && r.vrgSplit === true); }
 const GAS_CIRCUIT_W = 22;        // px: the ideal circuit, which holds no agent, and each blood bar
 // The blood: arterial (at end-tidal) and mixed venous, neither holding agent.
 const GAS_BLOOD_KEYS = ['art', 'ven'];
@@ -8467,7 +8486,7 @@ Object.assign(Player, {
             `<div><span class="k">Fresh gas</span> ${L(st.freshFlow)} L/min at <span class="tgt">${c(st.setting)}</span> ${u.conc}` +
             ` · <span class="k">Ventilation</span> ${L(st.ventilation)}${va} L/min</div>` +
             `<div><span class="k">Inspired</span> ${c(st.p.circuit)} · <span class="k">End-tidal</span> ${c(st.p.lungs)}${blood} ${u.conc}</div>` +
-            `<div><span class="k">VRG (effect site)</span> <span class="ce">${c(st.p.vrg)}</span> · <span class="k">Muscle</span> ${c(st.p.mg)}` +
+            `<div><span class="k">VRG${gasEffectSite(r) ? ' (effect site)' : ''}</span> <span class="ce">${c(st.p.vrg)}</span> · <span class="k">Muscle</span> ${c(st.p.mg)}` +
             ` · <span class="k">Fat</span> ${c(st.p.fg)} ${u.conc}</div>` +
             (mac || co ? `<div>${mac}${mac && co ? ' · ' : ''}${co}</div>` : '') +
             (this.ui.notToScale ? `<div class="scale">Glasses not to scale: the largest capacity is drawn ${SIZE_RATIO_MAX}× the smallest. Heights are partial pressure.</div>` : '') +
@@ -8659,8 +8678,8 @@ Object.assign(Flat, {
             out.push(`<text x="${(cx('art') + cx('ven')) / 2}" y="${yTop - 6}" text-anchor="middle" class="sub">blood</text>`);
         }
         // What each partial pressure is, over its box.
-        out.push(`<text x="${cx('lungs')}" y="${yTop - 6}" text-anchor="middle" class="sub">end-tidal</text>`,
-                 `<text x="${cx('vrg')}" y="${yTop - 6}" text-anchor="middle" class="sub ce">effect site</text>`);
+        out.push(`<text x="${cx('lungs')}" y="${yTop - 6}" text-anchor="middle" class="sub">end-tidal</text>`);
+        if (gasEffectSite(r)) out.push(`<text x="${cx('vrg')}" y="${yTop - 6}" text-anchor="middle" class="sub ce">effect site</text>`);
         // The fresh gas's own partial pressure (the vaporiser), on the circuit.
         {
             const y = yOf(st.fresh);
@@ -8836,6 +8855,9 @@ const GAS_GAP = 11;
 const GAS_ARROW_MAX = 1;         // the thickest arrow, in ARROW_R: a fresh gas flow far above the rest
 const GAS_MAC_INK = '#c7d2de';
 const GAS_CAPTION = { circuit: 'inspired', lungs: 'end-tidal', vrg: 'effect site' };
+// (none for the vessel-rich group of a run whose brain the engine split from
+// it: gasEffectSite(), gas.js)
+const gasCaption = (k, r) => k === 'vrg' && !gasEffectSite(r) ? undefined : GAS_CAPTION[k];
 // Below this window size the glasses' labels are one line, name and number:
 // the unit and what each compartment is stay in the readout and the cards.
 const GAS_COMPACT_W = 1000, GAS_COMPACT_H = 700;
@@ -8942,8 +8964,8 @@ Object.assign(View, {
         // the longest it can be (name, partial pressure and unit; caption).
         const small = gasCompact();
         const label = k => small ? { w: GAS_NAMES[k].length * 8.5 + 50, h: 26 }
-            : { w: Math.max(GAS_NAMES[k].length * 8.5 + 64, GAS_CAPTION[k] ? GAS_CAPTION[k].length * 6.5 : 0) + 18,
-                h: GAS_CAPTION[k] ? 40 : 26 };
+            : { w: Math.max(GAS_NAMES[k].length * 8.5 + 64, gasCaption(k, r) ? gasCaption(k, r).length * 6.5 : 0) + 18,
+                h: gasCaption(k, r) ? 40 : 26 };
         // The floor arrows, as three points each across their gap.
         const arrows = ['circuit', 'vrg', 'mg', 'fg'].map(k => {
             const u = G.c[k].clone().setY(0).normalize();
@@ -9124,7 +9146,7 @@ Object.assign(View, {
             }
             const value = escapeHtml(st.p[k].toFixed(ui.concDecimals));
             this.gasLabels[k].set(G.c[k].clone().setY(H + 0.3), gasCompact() ? `<b>${GAS_NAMES[k]}</b> ${value}`
-                : `<b>${GAS_NAMES[k]}</b> ${value} <i>${escapeHtml(ui.units.conc)}</i>${GAS_CAPTION[k] ? `<br><i>${GAS_CAPTION[k]}</i>` : ''}`);
+                : `<b>${GAS_NAMES[k]}</b> ${value} <i>${escapeHtml(ui.units.conc)}</i>${gasCaption(k, Player.run) ? `<br><i>${gasCaption(k, Player.run)}</i>` : ''}`);
         }
         // Mixed venous blood, a ring on the lungs' glass.
         {
@@ -9186,7 +9208,7 @@ Object.assign(View, {
             // mixed venous blood arrives at the blue ring's.
             const blood = k === 'lungs' && st.venous != null
                 ? `<div class="a"><span class="k">Arterial</span> ${st.arterial.toFixed(st.dp)} · <span class="k">mixed venous (ring)</span> ${st.venous.toFixed(st.dp)} <i>${escapeHtml(u.conc)}</i></div>` : '';
-            html = `<div class="k">${GAS_LONG[k]}, ${size}</div>` +
+            html = `<div class="k">${k === 'vrg' && !gasEffectSite(r) ? 'Vessel-rich group' : GAS_LONG[k]}, ${size}</div>` +
                 `<div class="v">${st.p[k].toFixed(st.dp)} <i>${escapeHtml(u.conc)}</i></div>` + (cap > 0 || reservoir ? vapour(st.A[k]) : '') + blood;
         } else {
             const f = st.flow[k];
@@ -9400,7 +9422,16 @@ const Machine = {
     sweepT: 0, lastTs: null, bins: null, binsLast: null, lastBin: -1, pass: -1, etNow: 0, breathing: true,
     $: () => document.getElementById('machine'),
 
-    canShow: run => !!(run && run.kind === 'gas' && run.machine && Array.isArray(run.machine.etCO2)),
+    // Only a run whose machine part has everything the screen reads: a
+    // hand-made run file with machine: { etCO2: [...] } alone showed the M
+    // button and then threw in build() (Gemini's round-5 audit, V-09).
+    canShow(run) {
+        const m = run && run.kind === 'gas' && run.machine, list = (v, k) => Array.isArray(v) && v.every(x => x && Array.isArray(x[k]));
+        return !!(m && Array.isArray(m.etCO2) && Array.isArray(m.ventilation) && Array.isArray(m.gases) &&
+            m.gases.every(g => g && Array.isArray(g.inspired) && Array.isArray(g.expired)) &&
+            list(m.flows, 'flow') && list(m.vaporizers, 'setting') && list(m.loss, 'flow') &&
+            m.freshGas != null && m.ventilationSet != null && m.mac != null && m.temperature != null && Number.isFinite(m.surplus));
+    },
 
     // The screen's own control in the first window: the M button, top right,
     // and the m key open it in a window of its own that plays in step
@@ -9519,7 +9550,8 @@ const Machine = {
         const spo2 = this.html('section', 'mcard mtile spo2', tiles); this.html('h2', 'plain', spo2, 'SpO₂');
         const sb = this.html('div', 'body', spo2), sv = this.html('div', 'v mnum', sb);
         this.spo2Value = this.html('span', '', sv); this.html('small', '', sv, '%');
-        const ss = this.html('div', 'sub', sb, 'PaO₂ '); this.paO2Value = this.html('b', '', ss); ss.append(' mmHg');
+        // (a cooled patient's is the reading at 37 °C, as the trends say: run.paO2At37; Gemini's round-5 audit, S-02)
+        const ss = this.html('div', 'sub', sb, 'PaO₂ '); this.paO2Value = this.html('b', '', ss); ss.append(' mmHg' + (this.run.paO2At37 ? ' (37 °C)' : ''));
         const vent = this.html('section', 'mcard mtile', tiles); this.html('h2', '', vent, 'Ventilation');
         const vb = this.html('div', 'body', vent), vv = this.html('div', 'v mnum', vb);
         this.ventValue = this.html('span', '', vv); this.html('small', '', vv, 'L/min');
@@ -9754,7 +9786,7 @@ const Machine = {
         this.svg('line', { x1: 0, x2: 0, y1: u.Y - 3, y2: u.Y + u.h + 3, stroke: '#e6edf5', 'stroke-width': 2.5 }, u.needle);
     },
     drawUse(loss, total, surplus) {
-        const u = this.use, a = u.x(Math.max(loss, 0)), b = u.x(Math.max(loss, 0) + surplus);
+        const u = this.use, a = u.x(loss), b = u.x(loss + surplus);
         u.little.setAttribute('width', Math.max(0, a - u.L));
         u.efficient.setAttribute('x', a); u.efficient.setAttribute('width', Math.max(0, b - a));
         // a label is shown only where its part of the bar has room for it
@@ -9801,7 +9833,9 @@ const Machine = {
         this.etValue.textContent = this.breathing ? num(et, 0) : '–';
         this.inValue.textContent = num(this.at(m.inCO2, k), 0);
         const need = et > 75 ? 120 : et > 45 ? 80 : 50;
-        if (need !== this.capno.ymax) this.capnoScale(need);
+        // (and the trace on the new scale: paused, nothing else redraws it, and it
+        // stood at the old scale's heights under the new grid; Gemini's round-5 audit, V-08)
+        if (need !== this.capno.ymax) { this.capnoScale(need); if (this.lastBin >= 0) this.drawCapnogram(); }
         this.spo2Value.textContent = m.spo2 ? num(this.at(m.spo2, k), 0) : '–';
         this.paO2Value.textContent = m.paO2 ? num(this.at(m.paO2, k), 0) : '–';
         this.ventValue.textContent = num(vent, 1);
@@ -9812,7 +9846,11 @@ const Machine = {
         // held the carbon dioxide reads as the screen now counts it: Devin's
         // review of PR 1189)
         const loss = m.loss.reduce((s, l) => s + (l.gas === 'carbonDioxide' ? 0 : this.at(l.flow, k)), 0);
-        const status = total > loss + m.surplus ? 1 : total < loss ? -1 : 0;
+        // The status by the loss the bar draws, which is never below 0: while
+        // nitrous oxide is given back at low flow the pill said "Too much" with
+        // the needle in the efficient part (Gemini's round-5 audit, V-07).
+        const drawn = Math.max(loss, 0);
+        const status = total > drawn + m.surplus ? 1 : total < drawn ? -1 : 0;
         this.lossValue.textContent = num(loss, 2);
         this.status.textContent = status > 0 ? 'Too much' : status < 0 ? 'Too little' : 'Efficient';
         this.status.classList.toggle('little', status < 0);
@@ -9826,7 +9864,7 @@ const Machine = {
             else if (Math.abs(v) >= 0.005) parts.push(`${MACHINE_NAMES[l.gas] || l.gas} ${v < 0 ? 'given back' : 'taken up'} ${Math.abs(v).toFixed(2)}`);
         }
         this.parts.textContent = parts.join(' · ') + (absorbed ? ` (${absorbed})` : '');
-        this.drawUse(loss, total, m.surplus);
+        this.drawUse(drawn, total, m.surplus);
         if (this.lastBin < 0) { this.advance(0); this.drawCapnogram(); }
     },
 
@@ -9938,6 +9976,8 @@ const Video = {
         // A further view (companions.js) has no video yet: this films the 2D or 3D view.
         if (Views.get(Player.view)) { Player.note('Video saves the 2D or the 3D view: switch to one (v).'); return; }
         // Saving holds this window's page, so every window playing in step pauses.
+        // (at the time the wall clock has reached: Gemini's round-5 audit, V-09)
+        Clock.carry();
         Player.pause();
         Clock.announce();
         const c = this.card;

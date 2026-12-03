@@ -21,7 +21,12 @@
 #   * The fresh gas flow is turned up so that there is NO REBREATHING.  "If one
 #     wants to awaken the patient, the fresh gas flow is increased so that no
 #     rebreathing occurs.  That is the clinically important number."
-#   * Ventilation stays what it was.
+#   * Ventilation is what the least fresh gas flow that stops rebreathing
+#     delivers, or the one being delivered where that is more, held to no
+#     more than settles the end-tidal carbon dioxide at 35 mmHg
+#     (gasWashoutVentilation(); Shafer, 2026-12-02; the Physiology help
+#     page, "It does not hyperventilate the patient").  Until then it stayed
+#     what it was.
 #
 # In the ideal circuit, the engine's default, no rebreathing is what any fresh
 # gas flow at or above the minute ventilation gives.

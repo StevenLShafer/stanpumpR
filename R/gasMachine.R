@@ -59,10 +59,11 @@ GAS_MACHINE_LABELS <- c(oxygen = "O2", nitrousOxide = "N2O", air = "Air",
 #'
 #' @param sim \code{simulateGases()}'s value
 #' @param phStat TRUE to show the arterial oxygen in vivo
+#' @param agents the gases with a row in the dose table, shown at a setting of 0 too
 #' @returns a list of series, each one value per row of \code{sim$timeLine};
 #'   NULL in GasMan's mode or without the carbon dioxide state
 #' @keywords internal
-gasMachineRun <- function(sim, phStat = FALSE)
+gasMachineRun <- function(sim, phStat = FALSE, agents = NULL)
 {
   if (is.null(sim) || is.null(sim$timeLine) || isTRUE(sim$body$volumesAsStated) ||
       is.null(sim$carbonDioxide) || is.null(sim$ventilation)) return(NULL)
@@ -71,7 +72,10 @@ gasMachineRun <- function(sim, phStat = FALSE)
   # (the engine carries a state for every volatile agent; the screen shows
   # the ones this run gave)
   volatile <- setdiff(intersect(potentAgents(), names(sim$state)), "nitrousOxide")
-  volatile <- volatile[vapply(volatile, function(g) any(sim$state[[g]] > 0), logical(1))]
+  # (or has a row for, at 0 too: a vaporizer set to 0, as sevoflurane chosen
+  # at the startup menu is, had no dial; Gemini's round-5 audit, V-06)
+  volatile <- volatile[vapply(volatile, function(g) g %in% agents || any(sim$state[[g]] > 0),
+                              logical(1))]
   shown <- c(intersect(c("oxygen", "nitrousOxide"), names(sim$state)), volatile)
   gases <- lapply(stats::setNames(shown, shown), function(g) {
     if (g == "oxygen")

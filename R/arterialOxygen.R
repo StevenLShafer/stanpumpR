@@ -357,6 +357,15 @@ arterialOxygen <- function(alveolar, shunt, Qco, VO2, hb = ARTERIAL_OXYGEN_HAEMO
                                       pco2 = pco2[s], temperature = temperature[s])
   }
   # As a blood gas machine reads it: the same content on the 37 C curve
+  # The emptied pool reads 0 at a shunt of 0 too.  The rule above was applied
+  # only to the rows with a shunt, so the same unsustainable settings (a tenth
+  # of the cardiac output) read 0 at a shunt of 1% and an arterial saturation
+  # of 100% at 0, with no stop for hypoxia (Gemini's round-5 audit, M-01).
+  if (!is.null(venous)) {
+    empty <- which(rep_len(venous, n) <= 0)
+    content[empty] <- 0
+    PaO2[empty] <- 0
+  }
   at37 <- PaO2
   cold <- which(temperature != 37)
   if (length(cold) > 0 && !is.null(pH37) && !is.null(pco237))
