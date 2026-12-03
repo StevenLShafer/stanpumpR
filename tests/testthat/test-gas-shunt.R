@@ -52,7 +52,7 @@ test_that("GasMan's mode has no shunt unless one is asked for", {
                "a shunt")
   # simulateGases(shunt = 0) is the engine handed GasMan's body
   a <- simulateGases(shuntTable(), weight = 70, age = 40, maximum = 20, shunt = 0,
-                     circleVolume = 0)
+                     circleVolume = 0, oxygenStore = FALSE)
   # (the engine handed a body adds no fresh gas to the ventilation, so it is
   # given the delivered one: the setting plus a third of the fresh gas)
   # (of the 6 L/min at the flowmeters and the 2% the vaporizer adds)

@@ -112,8 +112,8 @@ is always a volume per minute.
 
 Figure~\ref{fig:model} shows the compartments. For each soluble gas the state
 is its partial pressure in the circuit, the alveolar gas, and three tissue
-groups. Oxygen is carried in the gas phase only; its fate in blood is read off
-the alveolar oxygen. Carbon dioxide has a system of its own, with stores in
+groups. Oxygen is carried in the gas phase and in one pool of venous blood;
+the arterial oxygen is read off the alveolar oxygen and that pool. Carbon dioxide has a system of its own, with stores in
 the lungs and in two of the tissue groups.
 
 \begin{figure}[ht]
@@ -1062,12 +1062,38 @@ excretion of carbon dioxide, which blood carries in proportion to its partial
 pressure, but it cannot make up for oxygen, which the ventilated lung's blood
 already carries at close to capacity.
 
-Equation~\eqref{eq:fick} is a steady state. The engine does not follow the
-oxygen stored in blood and tissue, so the arterial oxygen responds to a change
-in the alveolar oxygen at once, where in a patient the venous blood takes a
-circulation time or more to follow. Where the equation has no solution,
-because the shunted blood would need a negative content, the arterial values
-read zero, as a bound and not a prediction.
+Equation~\eqref{eq:fick} is a steady state, and until 2 December 2026 the
+engine applied it at every moment: oxygen was stored in the lungs' gas alone,
+so in apnoea on air the saturation reached 50\% in under a minute (Devin's
+round-4 audit). The blood holds more oxygen than the lungs do. Shafer, 2
+December 2026: ``The apnea question is both real and clinically relevant. I
+believe that on room air, and end-expiration the blood holds nearly 4 times
+more oxygen than the lungs''; ``one venous pool. That is where most of the
+blood lives. Leave out myoglobin. I only care about the brain stores, and
+myoglobin isn't going to give up oxygen to the brain.'' So the engine now
+carries the oxygen content of the venous blood as a state: a pool of 4.2
+litres at the reference man (four fifths of 75~mL/kg; the two figures are
+Claude's and await his confirmation), scaled with fat-free mass as the lungs
+are, holding about 600~mL of oxygen on air against the lungs' 335~mL (about
+275~mL at standard conditions). The lungs give up what the blood takes, which
+is the consumption at a steady state, more while the venous blood is filling
+and less while it is being drawn on; the shunted blood is the pool's own. No
+settled value moves. In apnoea on air the saturation now passes 90\% at about
+20 seconds and 50\% at 1.6 minutes, where it was 0.8; on oxygen at 8.7
+minutes, where it was 7.5. The lung volume is the engine's end-expiratory
+volume: apnoea in a ventilated patient is a disconnection or a ventilator
+turned off, and the chest has recoiled (Shafer, the same day). An emptied
+venous pool, from which the tissues have taken all there is, reads an
+arterial saturation of zero, as a bound and not a prediction.
+
+\textbf{Before the ventilator starts} the patient is breathing room air
+(Shafer, 2 December 2026: ``That was the whole idea of starting with arterial
+CO2 = 40''). The engine has no spontaneous ventilation, so until the first
+ventilation row it holds the lungs, the blood and the carbon dioxide stores
+as the run starts them, and an agent set before then is not taken up. Until
+then a ventilator started at five minutes left the patient apnoeic before
+it, and the whole simulation stopped for hypoxia within the minute (Gemini's
+round-4 audit).
 
 \subsection{What the monitors read}
 
@@ -1425,9 +1451,9 @@ and say whose.
 \item \textbf{Any feedback from oxygen, carbon dioxide or pH} to cardiac
   output, ventilation, cerebral blood flow or drug clearance, and any coupling
   of temperature to cardiac output (Shafer, 16 November 2026).
-\item \textbf{Oxygen stores} in blood and tissue, and so the time course of
-  desaturation in apnoea; the arterial oxygen is a steady state of the alveolar
-  oxygen at each moment.
+\item \textbf{Oxygen stores other than the venous blood's}: arterial blood
+  as a store of its own, tissue oxygen and myoglobin. The venous pool is
+  followed, and with it the time course of desaturation in apnoea.
 \item \textbf{Carbon dioxide stores in fat and bone}, which a run of days
   would see; the curvature of blood's carbon dioxide content outside 30 to
   80~mmHg; and buffering, the bicarbonate being a setting.

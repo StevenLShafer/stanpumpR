@@ -29,7 +29,8 @@ simulateGases(
   metabolism = NULL,
   respiratoryQuotient = NULL,
   bicarbonate = NULL,
-  circleVolume = NULL
+  circleVolume = NULL,
+  oxygenStore = TRUE
 )
 }
 \arguments{
@@ -115,6 +116,9 @@ which the pH that \code{gasCarbonDioxide()} reports is computed}
 (\code{gasCircleRows()}): NULL is \code{GAS_CIRCLE_VOLUME} with the
 ideal circuit and none in GasMan's mode (\code{volumeConversion = FALSE})
 or with its circuit; 0 is the ideal circuit with no volume}
+
+\item{oxygenStore}{FALSE for a run without the oxygen stored in venous
+blood, the lungs giving up the consumption alone}
 }
 \value{
 \code{NULL} if the dose table contains no gases, otherwise the list

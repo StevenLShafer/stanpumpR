@@ -112,7 +112,8 @@ test_that("more inspiration, or more fresh gas, is more ventilation: end-tidal r
   # The engine with the coupling is the engine at the delivered ventilation
   # without it: 6 L/min set with 2 L/min of fresh gas at 1:2 is 6 + 2x/3
   x <- gasFreshGasExpansion(getGasBody(70))
-  coupled <- simulateGases(ventRows(), weight = 70, age = 40, maximum = 30, circleVolume = 0)
+  coupled <- simulateGases(ventRows(), weight = 70, age = 40, maximum = 30, circleVolume = 0,
+                           oxygenStore = FALSE)   # the engine handed a body has no venous store
   body <- gasShuntBody(70)
   same <- advanceClosedFormGas(
     data.frame(Time = 0, Drug = c("sevoflurane", "oxygen", "ventilation"),

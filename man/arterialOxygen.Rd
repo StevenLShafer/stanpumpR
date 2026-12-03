@@ -14,7 +14,8 @@ arterialOxygen(
   pco2 = 40,
   temperature = 37,
   pH37 = NULL,
-  pco237 = NULL
+  pco237 = NULL,
+  venous = NULL
 )
 }
 \arguments{
@@ -36,6 +37,10 @@ or one per time}
 
 \item{pH37, pco237}{the same blood's as read at 37 C; NULL where the body
 is at 37 C}
+
+\item{venous}{the venous pool's oxygen content at each time, mL/dL
+(\code{sim$venousOxygen}); NULL without the store, when the shunted
+blood is the steady state's}
 }
 \value{
 a data frame: PAO2, PaO2 (mmHg, in vivo) and SaO2 (\%); PaO2at37,

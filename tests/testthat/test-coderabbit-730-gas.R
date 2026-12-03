@@ -121,7 +121,9 @@ test_that("1: a nitrous oxide washout into a closed circuit conserves every gas"
   # Before, 8.9 mL of nitrous oxide and 0.24 mL of nitrogen went nowhere.
   DT <- cr730Rows(list(0, "nitrousOxide", 2), list(0, "oxygen", 4), list(0, "ventilation", 4.6),
                   list(20, "nitrousOxide", 0), list(20, "oxygen", 6), list(21, "oxygen", 0))
-  sim <- simulateGases(DT, weight = 70, age = 40, maximum = 35)
+  sim <- simulateGases(DT, weight = 70, age = 40, maximum = 35,
+                       # the circuit's algebra: the lungs give up the consumption alone
+                       oxygenStore = FALSE)
   body <- sim$body
   VCO2 <- GAS_RESPIRATORY_QUOTIENT * gasOxygenUptake(body)
   closed <- which(sim$timeLine >= 21 - 1e-9 & sim$state$oxygen[, 2] > 0)
@@ -152,7 +154,9 @@ test_that("1: what a closed circuit vents on emergence is only its surplus", {
   # Before, all of -u was vented, and 115 mL was lost.
   DT <- cr730Rows(list(0, "nitrousOxide", 4), list(0, "oxygen", 2), list(0, "ventilation", 4.6),
                   list(60, "nitrousOxide", 0), list(60, "oxygen", 6), list(61, "oxygen", 0))
-  sim <- simulateGases(DT, weight = 70, age = 40, maximum = 66)
+  sim <- simulateGases(DT, weight = 70, age = 40, maximum = 66,
+                       # the circuit's algebra: the lungs give up the consumption alone
+                       oxygenStore = FALSE)
   props <- getGasProperties()
   body <- sim$body
   tl <- sim$timeLine

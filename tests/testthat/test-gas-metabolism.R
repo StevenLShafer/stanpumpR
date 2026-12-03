@@ -125,7 +125,7 @@ test_that("more metabolism lowers the alveolar and the arterial oxygen", {
   # moves with the pH)
   expect_equal(c(half$PAO2, half$PaO2, half$SaO2), c(128.67, 88.44, 98.73), tolerance = 2e-4)
   expect_equal(c(usual$PAO2, usual$PaO2, usual$SaO2), c(109.06, 76.59, 96.33), tolerance = 2e-4)
-  expect_equal(c(twice$PAO2, twice$PaO2, twice$SaO2), c(68.96, 58.83, 83.63), tolerance = 2e-4)
+  expect_equal(c(twice$PAO2, twice$PaO2, twice$SaO2), c(68.99, 58.85, 83.64), tolerance = 2e-4)   # 68.96, 58.83, 83.63 before the venous store, which is a little short of settled here
 })
 
 test_that("the arterial oxygen content takes the consumption in force", {
@@ -140,8 +140,10 @@ test_that("the arterial oxygen content takes the consumption in force", {
   direct <- arterialOxygen(ox[n, 2], gasShunt(body), body$Q_cardiac, 2 * body$VO2,
                            hb = ARTERIAL_OXYGEN_HAEMOGLOBIN, pH = co2$pHinVivo,
                            pco2 = co2$PaCO2inVivo)
-  expect_equal(metabolismEnd(sim)$PaO2, direct$PaO2)
-  expect_equal(metabolismEnd(sim)$SaO2, direct$SaO2)
+  # (the run's arterial blood mixes the venous pool's own content, a state
+  # since 2026-12-02, which is within a few parts in 100,000 of settled)
+  expect_equal(metabolismEnd(sim)$PaO2, direct$PaO2, tolerance = 1e-3)
+  expect_equal(metabolismEnd(sim)$SaO2, direct$SaO2, tolerance = 1e-3)
   # and not the body's own
   own <- arterialOxygen(ox[n, 2], gasShunt(body), body$Q_cardiac, body$VO2,
                         hb = ARTERIAL_OXYGEN_HAEMOGLOBIN, pH = co2$pHinVivo,

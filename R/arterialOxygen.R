@@ -294,13 +294,17 @@ oxygenTensionOfContent <- function(content, hb = ARTERIAL_OXYGEN_HAEMOGLOBIN, up
 #'   or one per time
 #' @param pH37,pco237 the same blood's as read at 37 C; NULL where the body
 #'   is at 37 C
+#' @param venous the venous pool's oxygen content at each time, mL/dL
+#'   (\code{sim$venousOxygen}); NULL without the store, when the shunted
+#'   blood is the steady state's
 #' @returns a data frame: PAO2, PaO2 (mmHg, in vivo) and SaO2 (%); PaO2at37,
 #'   the arterial tension as a blood gas machine reads it at 37 C; and
 #'   arterial, the PaO2 in the unit of the oxygen panel
 #'   (\code{GAS_ALVEOLAR_TORR})
 #' @keywords internal
 arterialOxygen <- function(alveolar, shunt, Qco, VO2, hb = ARTERIAL_OXYGEN_HAEMOGLOBIN,
-                           pH = 7.4, pco2 = 40, temperature = 37, pH37 = NULL, pco237 = NULL)
+                           pH = 7.4, pco2 = 40, temperature = 37, pH37 = NULL, pco237 = NULL,
+                           venous = NULL)
 {
   n <- length(alveolar)
   shunt <- rep_len(shunt, n)
@@ -314,7 +318,21 @@ arterialOxygen <- function(alveolar, shunt, Qco, VO2, hb = ARTERIAL_OXYGEN_HAEMO
   PaO2 <- PAO2
   content <- oxygenContent(PAO2, hb, pH, pco2, temperature)
   s <- which(shunt > 0)
-  if (length(s) > 0) {
+  if (!is.null(venous) && length(s) > 0) {
+    # With the venous oxygen store (below) the shunted blood is the venous
+    # pool's own, a state: Ca = (1 - s) Cc + s Cv, which at a steady state is
+    # the expression of the other branch, and which always has a solution.
+    venous <- rep_len(venous, n)
+    content[s] <- (1 - shunt[s]) * content[s] + shunt[s] * venous[s]
+    # An emptied venous pool is blood from which the tissues have taken all
+    # there is, and still less than they consume: the settings cannot be
+    # sustained, and the arterial values read 0 as they do where the steady
+    # state has no solution (Shafer, 2026-11-28, quoted below: "Let the
+    # reading show 0, which is obviously the lower bound")
+    content[s][venous[s] <= 0] <- 0
+    PaO2[s] <- oxygenTensionOfContent(content[s], hb[s], upper = pmax(PAO2[s], 1) * 2, pH = pH[s],
+                                      pco2 = pco2[s], temperature = temperature[s])
+  } else if (length(s) > 0) {
     # (s / (1 - s)) VO2 / Q, mL/min over dL/min.  Where that is more than
     # the end-capillary blood holds (a large shunt with little haemoglobin,
     # a low cardiac output or, since the Metabolism slider, a high
@@ -383,7 +401,8 @@ gasArterialOxygen <- function(sim)
     arterialOxygen(ox[, 2], shunt, Qco, VO2, hb, temperature = temperature)
   else
     arterialOxygen(ox[, 2], shunt, Qco, VO2, hb, pH = co2$pHinVivo, pco2 = co2$PaCO2inVivo,
-                   temperature = temperature, pH37 = co2$pH, pco237 = co2$PaCO2)
+                   temperature = temperature, pH37 = co2$pH, pco237 = co2$PaCO2,
+                   venous = if (length(sim$venousOxygen) == n) sim$venousOxygen else NULL)
   rownames(out) <- NULL
   cbind(Time = sim$timeLine, out)
 }
@@ -468,4 +487,103 @@ hypoxiaStopMessage <- function(time = NULL)
     "Nothing is simulated past this time. Change the settings before it ",
     "(more oxygen, more ventilation, a lower altitude or shunt) to continue."
   )
+}
+
+# ── The oxygen stored in venous blood ────────────────────────────────────
+#
+# Provenance: written by Claude Code (Claude Fable 5.2), 2026-12-02, at the
+# request of Steven L. Shafer, after Devin's round-4 audit (L-02) found that
+# apnoea on air reached a saturation of 50% in a minute: the engine held
+# oxygen in the lungs' gas alone.  Shafer, 2026-12-02: "The apnea question is
+# both real and clinically relevant.  I believe that on room air, and
+# end-expiration the blood holds nearly 4 times more oxygen than the lungs",
+# "Yes, one venous pool.  That is where most of the blood lives.  Leave out
+# myoglobin.  I only care about the brain stores, and myoglobin isn't going
+# to give up oxygen to the brain."
+#
+# One state, the oxygen content of the venous pool, Cv (mL/dL).  With Vv the
+# pool's volume, Q the cardiac output, s the shunt, Cc the end-capillary
+# content (the alveolar oxygen on the blood's own dissociation curve) and
+# VO2 the consumption,
+#   Vv dCv/dt = Q (Ca - Cv) - VO2,   Ca = (1 - s) Cc + s Cv,
+# so the lungs give up U = Q (1 - s) (Cc - Cv), which is VO2 at a steady
+# state: every settled number is as it was, and only transients move.  The
+# arterial blood holds no store of its own (it is in step with the lungs).
+#
+# [decision] The two volumes are Claude's, put to Shafer on 2026-12-02 and
+# not yet confirmed: 75 mL/kg of blood at the reference man, and four fifths
+# of it in the venous pool.
+GAS_BLOOD_VOLUME_PER_KG <- 75      # mL/kg at the reference man
+GAS_VENOUS_BLOOD_SHARE <- 0.8
+
+#' The venous pool's volume, dL
+#'
+#' Scaled as the engine's lean compartments are (the muscle group's volume
+#' over the reference man's 33 L): with fat-free mass by body composition,
+#' with weight without it.
+#' @param body a gas body
+#' @keywords internal
+gasVenousBloodVolume <- function(body)
+{
+  GAS_VENOUS_BLOOD_SHARE * GAS_BLOOD_VOLUME_PER_KG * 70 / 100 * body$V_muscle / 33
+}
+
+#' Whether a body carries the venous oxygen store
+#' @param body a gas body
+#' @keywords internal
+gasOxygenIsStored <- function(body)
+  isTRUE(body$oxygenStore) && !isTRUE(body$volumesAsStated)
+
+#' The end-capillary oxygen content of a body's blood, mL/dL
+#'
+#' @param alveolar the alveolar oxygen, % of a sea-level atmosphere
+#' @param body a gas body
+#' @param paco2 the arterial carbon dioxide as read at 37 C, mmHg
+#' @keywords internal
+gasEndCapillaryContent <- function(alveolar, body, paco2 = 40)
+{
+  temperature <- if (is.null(body$temperature)) 37 else body$temperature
+  hb <- if (is.null(body$haemoglobin)) ARTERIAL_OXYGEN_HAEMOGLOBIN else body$haemoglobin
+  bicarbonate <- if (is.null(body$bicarbonate)) GAS_BICARBONATE_DEFAULT else body$bicarbonate
+  pH <- gasPH(paco2, bicarbonate) + GAS_PH_TEMPERATURE_SLOPE * (37 - temperature)
+  oxygenContent(max(alveolar, 0) / 100 * GAS_ALVEOLAR_TORR, hb, pH,
+                paco2 / gasCO2TemperatureFactor(body), temperature)
+}
+
+#' The venous pool over one sub-step, the end-capillary content held
+#'
+#' Exact for the content held: Cv relaxes toward Cc - VO2 / (Q (1 - s)) with
+#' the time constant Vv / (Q (1 - s)).  The uptake returned is the mean over
+#' the step, VO2 plus what the pool gained, so the lungs lose exactly what
+#' the blood and the tissues take.
+#' @param venous the pool's content at the start, mL/dL
+#' @param endCapillary the end-capillary content, mL/dL
+#' @param body a gas body
+#' @param Qco cardiac output, L/min
+#' @param dt the step, min (0 for the rate at the start)
+#' @returns \code{venous}, the content at the end, and \code{uptake}, the
+#'   oxygen the lungs give up, mL/min STPD
+#' @keywords internal
+gasVenousOxygenStep <- function(venous, endCapillary, body, Qco, dt)
+{
+  flow <- 10 * Qco * (1 - gasShunt(body))            # dL/min through the lungs
+  VO2 <- 1000 * gasOxygenConsumption(body)           # mL/min
+  if (!(flow > 0)) return(list(venous = max(venous - VO2 * dt / gasVenousBloodVolume(body), 0),
+                               uptake = 0))
+  if (!(dt > 0)) return(list(venous = venous, uptake = flow * (endCapillary - venous)))
+  Vv <- gasVenousBloodVolume(body)
+  target <- endCapillary - VO2 / flow
+  after <- target + (venous - target) * exp(-dt * flow / Vv)
+  # the tissues cannot take what the blood does not hold
+  if (after < 0) after <- 0
+  list(venous = after, uptake = VO2 + Vv * (after - venous) / dt)
+}
+
+#' The venous pool in step with an alveolar oxygen: where a run starts
+#' @inheritParams gasVenousOxygenStep
+#' @keywords internal
+gasVenousOxygenStart <- function(endCapillary, body, Qco)
+{
+  flow <- 10 * Qco * (1 - gasShunt(body))
+  max(endCapillary - 1000 * gasOxygenConsumption(body) / flow, 0)
 }
