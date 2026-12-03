@@ -129,6 +129,11 @@ test_that("an inhaled agent starts at 0, and the gas rules add air at the ventil
   expect_identical(ruled$Drug[ruled$Drug != ""], c("rocuronium", "sevoflurane", "air", "ventilation"))
   expect_identical(ruled$Dose[ruled$Drug == "air"], ruled$Dose[ruled$Drug == "ventilation"])
   expect_identical(ruled$Units[ruled$Drug == "air"], "L/min")
+  # the ventilation in its default unit, fresh gas compensation, at 6.2 L/min
+  # for 70 kg (Shafer, 2026-12-02; the default since 2026-12-03)
+  expect_identical(ruled$Dose[ruled$Drug == "ventilation"], "6.2")
+  expect_identical(ruled$Units[ruled$Drug == "ventilation"], GAS_VENTILATION_FGC_UNITS)
+  expect_identical(dd$Default.Units[dd$Drug == "ventilation"], GAS_VENTILATION_FGC_UNITS)
   expect_true(validateDoseTableInput(ruled, dd))
   # air named by hand, its flow not yet typed, is given the ventilator's rate
   typed <- data.frame(Drug = c("air", ""), Time = "", Dose = "", Units = "")

@@ -250,7 +250,9 @@ test_that("H9.2: the time until threshold is not interpolated across a change of
   # across it, 11.31.  The answers themselves, from every point, are
   # unchanged to the last digit.
   s <- helpScenarioById("emergence-sevoflurane")
-  d <- s$doses[, c("Time", "Drug", "Dose")]
+  # (with its Units since 2026-12-03, the scenario's ventilation being in
+  # L/min (FGC): without them the row would be read as L/min, not as set)
+  d <- s$doses[, c("Time", "Drug", "Dose", "Units")]
   sim <- simulateGases(d, weight = 70, age = 40, maximum = 240)
   w <- gasWashout(sim, d, weight = 70)
   thr <- gasThresholdForAge("sevoflurane", 0.21, 40)
@@ -284,7 +286,11 @@ test_that("H9.2: the time until threshold is not interpolated across a change of
   # (8.828329700, 9.999709307 and 12.564830727 until the same day, when the
   # scenario's ventilation became 5.5 L/min set in place of 6: Shafer's
   # two-step emergence, the ventilator down as the flow goes up)
-  expect_equal(raw[at], c(8.811857041, 9.977461994, 12.523435851), tolerance = 1e-10)
+  # (8.811857041, 9.977461994 and 12.523435851 until 2026-12-03, when the
+  # scenario's ventilation became 6.2 L/min with fresh gas compensation, the
+  # row's default unit: 6.2 L/min delivered through the case where 5.5 L/min
+  # set with 2 L/min of oxygen delivered 6.27)
+  expect_equal(raw[at], c(8.817066077, 9.984564903, 12.537226826), tolerance = 1e-10)
   # (MAC's: 4.9887751535, 5.9116560370 and 7.7032597883 on the graded grid
   # with GasMan's MAC at 40, before Mapleson's was adopted the same day)
   # (5.7624362094, 6.8594149330 and 9.1592082535 at 30.011 and 60.007, before
@@ -301,7 +307,8 @@ test_that("H9.2: the time until threshold is not interpolated across a change of
   # (3.815388130, 4.602436746 and 6.067622678 until 2026-12-02, as above)
   # (5.467532031, 6.699017259 and 9.479680600 until the scenario's
   # ventilation became 5.5 L/min set the same day, as above)
-  expect_equal(rawMac[at], c(5.451085855, 6.676251533, 9.435302848), tolerance = 1e-10)
+  # (5.451085855, 6.676251533 and 9.435302848 until 2026-12-03, as above)
+  expect_equal(rawMac[at], c(5.459164382, 6.686768801, 9.454700837), tolerance = 1e-10)
   expect_equal(gasRecoveryTime(w, "sevoflurane", thr)[at[3]], raw[at[3]])
   expect_equal(macRecoveryTime(w, 40, GAS_MAC_THRESHOLD)[at[3]], rawMac[at[3]])
 })

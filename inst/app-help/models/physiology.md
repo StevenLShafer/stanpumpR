@@ -492,11 +492,13 @@ as long as the saturation stays above 50 per cent.
 The dose table's rules keep a run from starting there. When the ventilator
 is turned on, air is set to its rate unless the fresh gas already brings
 at least the oxygen the patient consumes (0.26 L/min at 70 kg), and the
-ventilator may not start below 50 mL/kg/min (3.5 L/min at 70 kg), the least
-at which a patient on air at the same rate settles above 90 per cent
-saturation. At altitude oxygen is added with the air, in the proportion that
-gives the inspired oxygen of air at sea level: at 5,000 m, 3.4 L/min of air
-and 1.1 L/min of oxygen for a ventilation of 4.5 L/min. An air flow of 0 at
+ventilator may not start below 4.8 L/min at 70 kg in its default unit,
+`L/min (FGC)`, or below 50 mL/kg/min (3.5 L/min at 70 kg) in `L/min`, where
+the air adds to the breath: at either, a patient on air at the same rate
+settles above 90 per cent saturation. At altitude oxygen is added with the
+air, in the proportion that gives the inspired oxygen of air at sea level:
+at 5,000 m, 4.7 L/min of air and 1.5 L/min of oxygen for a ventilation of
+6.2 L/min. An air flow of 0 at
 the start is replaced; a flow you set above 0 is kept. At altitude the oxygen
 is a minimum for the start, as the ventilation is. The rules act on the
 start only: a flow or a ventilation turned down later is taken as entered.
@@ -507,11 +509,15 @@ death." Below it the model's assumptions no longer hold in any case: a fixed
 cardiac output and a fixed oxygen consumption do not describe a patient at
 that saturation.
 
-Two consequences. Breathing air at the default ventilation, a run stops
-after about nine minutes at 5,000 m (it is heading for 46 per cent, and the
-venous blood's oxygen slows the fall) and within seconds from about 6,000 m (at 4,000 m
-it settles at 69 per cent and continues), so at those altitudes a run needs
-supplemental oxygen. (The lungs start on room air whatever is set at time 0,
+Two consequences. Breathing air at the default ventilation, 6.2 L/min (FGC)
+at 70 kg with air at the same rate, a run settles at 76 per cent at 4,000 m
+and at 57 per cent at 5,000 m and continues; it stops after about eight
+minutes at 5,400 m (it is heading for 47 per cent, and the venous blood's
+oxygen slows the fall) and within seconds at 6,000 m, so at those altitudes
+a run needs supplemental oxygen. (With less air more is rebreathed and the
+oxygen is lower: on 4.5 L/min of air with 4.5 L/min set in `L/min`, the same
+ventilation delivered, a run settles at 69 per cent at 4,000 m and stops
+after about nine minutes at 5,000 m.) (The lungs start on room air whatever is set at time 0,
 so a run that starts below 50 per cent has two minutes to rise above it,
 which oxygen from the start does within seconds.) A person breathing spontaneously there hyperventilates,
 which helps materially; stanpumpR models a ventilated patient, whose
@@ -519,6 +525,13 @@ ventilation is what was set. And the settings of
 *Where the arithmetic runs out*, above, which read zero, stop at once.
 
 ## Fresh gas and the delivered ventilation
+
+The ventilation row has two units, for two kinds of ventilator. `L/min (FGC)`,
+the default, is a ventilator with fresh gas compensation or decoupling, which
+delivers the ventilation that was set whatever the fresh gas flow (*A
+ventilator with fresh gas compensation*, at the end of this section). `L/min`
+is a ventilator without it, where the fresh gas adds to each breath; the
+paragraphs from here to that one describe it.
 
 A ventilator's bellows deliver the breath that was set, and the fresh gas keeps
 flowing into the circuit while they do. During inspiration the valve to the
@@ -563,13 +576,16 @@ share, E / (I + E): 1.33 times the set ventilation at 1:2 (8.0 L/min for
 6 L/min set), 1.77 times at 1:1 and 1.11 times at 1:4.
 
 **The time until threshold** turns the fresh gas up to that flow, the least
-that stops rebreathing, and runs the washout at the ventilation it delivers:
+that stops rebreathing, and runs the washout at the ventilation it delivers.
+For a ventilation in `L/min` that is
 the set ventilation over the expiratory share, 1.5 times the setting at 1:2
 (Steven Shafer, 27 November 2026: "It should use the higher ventilation as
 well. The effect of fresh gas flow in a circle system is often modest, but at
 high flows it can be considerable."). Where the fresh gas already running
 delivers more ventilation than that, the washout starts from what is being
-delivered.
+delivered. For a ventilation in `L/min (FGC)` the fresh gas adds nothing below the
+limit of compensation, and the washout runs at the ventilation set, or at
+the ventilation being delivered where that is more.
 
 **It does not hyperventilate the patient.** Whatever those give, the washout
 runs at no more than the alveolar ventilation at which the end-tidal carbon
@@ -601,14 +617,23 @@ GasMan takes the ventilation as set (see [Differences from
 GasMan](help:models/gas-differences)).
 
 **A ventilator with fresh gas compensation.** Many current ventilators deliver
-the ventilation that was set whatever the fresh gas flow. For one of those,
-choose the ventilation row's second unit, `L/min (FGC)`: the ventilation
-delivered is then the ventilation set, and the fresh gas adds nothing to it.
-Because it is the row's unit, compensation can be turned on or off at any
-time in a case with another ventilation row. The default for a row in that
-unit is higher, 6.2 L/min at 70 kg where the plain unit's is 4.5, because it
-is the same ventilation delivered and so the same arterial carbon dioxide of
-40 mmHg; changing the unit of a row already entered keeps its number (except
+the ventilation that was set whatever the fresh gas flow. That is the
+ventilation row's default unit, `L/min (FGC)` (since 3 December 2026; Steven
+Shafer, 2 December 2026, because the Dräger Primus at Stanford has a fresh
+gas decoupling valve): the ventilation delivered is the ventilation set, and the
+fresh gas adds nothing to it. A ventilation row the dose table adds is in
+that unit, and for a ventilator without compensation you choose `L/min`
+instead. Because it is the row's unit, compensation can be turned on or off
+at any time in a case with another ventilation row. The default for a row in
+`L/min (FGC)` is 6.2 L/min at 70 kg, 89 mL/kg/min, where the plain unit's is
+4.5, because with air at the ventilation's rate it is the same ventilation
+delivered and so the same arterial carbon dioxide of 40 mmHg. Nothing is
+rebreathed once the flowmeters read the ventilation set (plus any uptake)
+divided by 1.128, 0.89 times the setting: 5.5 L/min for 6.2 L/min set, so
+the air the dose table starts with, at the ventilation's own rate, is
+not rebreathed at all (Steven Shafer, 2 December 2026, of the fresh gas at
+the start: "you need to have close to 0 rebreathing at the start of the case
+simply to get the inhaled anesthetic into the patient"). Changing the unit of a row already entered keeps its number (except
 that the earliest ventilation row is raised to that unit's minimum start,
 4.8 L/min at 70 kg, when it is below it), and the carbon dioxide then follows
 the new delivered ventilation. Compensation has a limit: the ventilator
@@ -617,8 +642,9 @@ receives at least the fresh gas that arrives during inspiration. At an I:E
 ratio of 1:2 that is a third of the fresh gas flow in the lungs' litres, so
 with 4.5 L/min set and 15 L/min of fresh gas the ventilation delivered is
 5.6 L/min, not 4.5 (since 2 December 2026). The time until
-threshold washes out at the ventilation set, or at less where that would take
-the end-tidal carbon dioxide below 35 mmHg. (Steven Shafer, 1 December 2026:
+threshold washes out at the greater of the ventilation set and the
+ventilation delivered, or at less where that would take the end-tidal carbon
+dioxide below 35 mmHg. (Steven Shafer, 1 December 2026:
 "The user selects FGC when there is fresh gas compensation, so we don't need
 to add more click boxes to the UI.")
 

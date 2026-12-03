@@ -1,6 +1,6 @@
 ## What to look for
 
-The same anesthetic as [emergence from sevoflurane](scenario:emergence-sevoflurane) with desflurane at 6 per cent, about 0.9 MAC at age 40, for two hours at a low flow, then the vaporizer off, the flow up to 6 L/min and the ventilator down from 5.5 to 4 L/min, so that nothing is rebreathed and the end-tidal carbon dioxide stays at 35 mmHg.
+The same anesthetic as [emergence from sevoflurane](scenario:emergence-sevoflurane) with desflurane at 6 per cent, about 0.9 MAC at age 40, for two hours at a low flow with the ventilator at 6.2 L/min (FGC), then the vaporizer off and the flow up to 6 L/min, so that nothing is rebreathed. The ventilator, which has fresh gas compensation, is left alone, and the end-tidal carbon dioxide stays at 35 mmHg.
 
 Desflurane's blood:gas partition coefficient is 0.57 and its tissue solubilities are low, so the alveolar tension approaches the inspired tension faster during the anesthetic and the brain tension falls faster after it. The **time until threshold** line, to 0.1 MAC (0.66 per cent at this age), is lower than sevoflurane's at every moment and climbs less through the two hours: 6.1 minutes at 30 minutes, 7.1 at 60 and 9.2 at 120, against sevoflurane's 9.6, 11.0 and 14.6. When the vaporizer is turned off the brain tension reaches the threshold in 9.2 minutes, as the line predicted.
 

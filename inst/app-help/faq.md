@@ -40,7 +40,7 @@ MAC is a property of an agent, the alveolar concentration at which half of patie
 
 ## A ventilation row appeared that I did not enter
 
-Entering any gas adds a ventilation row if there is none, because the engine needs a ventilation to carry gas to the alveoli. Entering nitrous oxide also adds an oxygen row. You can edit both. See [Inhaled anesthetics](help:inhaled-agents).
+Entering any gas adds a ventilation row if there is none, because the engine needs a ventilation to carry gas to the alveoli. It is in the unit `L/min (FGC)`, a ventilator with fresh gas compensation; choose `L/min` for one without. Entering nitrous oxide also adds an oxygen row. You can edit both. See [Inhaled anesthetics](help:inhaled-agents).
 
 ## Does the age field really stop at 90?
 

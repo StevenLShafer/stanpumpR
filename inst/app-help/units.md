@@ -46,7 +46,8 @@ Internally, doses of a drug plotted in mcg/mL are converted to milligrams, doses
 | Phenytoin equivalents | mg PE, mg PE IM, mg PE/min; and per kg | Fosphenytoin, prescribed in phenytoin sodium equivalents (see [phenytoin](help:drugs/phenytoin)) |
 | Target | Plasma target, Effect site target | A target concentration in the plotted unit; see [Target-controlled infusion](help:tci) |
 | Scheduled | a bolus, PO (including the oral forms), SL, IM, IN or SC unit followed by qd, bid, tid, qid or q4h, or an SC unit followed by qwk | Repeated every 24, 12, 8, 6 or 4 hours, or every week; see [The dose table](help:dose-table) |
-| Gas flow | L/min | A flowmeter or ventilation setting |
+| Gas flow | L/min | A flowmeter setting, or the ventilation set on a ventilator without fresh gas compensation |
+| Ventilation | L/min (FGC) | The ventilation set on a ventilator with fresh gas compensation, which delivers what is set; the ventilation row's default (see [Inhaled anesthetics](help:inhaled-agents)) |
 | Vaporizer | % | A vaporizer setting |
 
 Which of these a given drug offers is set in the drug library and shown on its page. Per-kilogram units use the weight in the Patient Profile. Per-m2 units use the body surface area computed from the Patient Profile's weight and height by Mosteller's formula, sqrt(weight in kg x height in cm / 3600), so a 70 kg, 170 cm patient has 1.82 m2 and 400 mg/m2 is 727 mg. Like per-kilogram doses, they use total body weight whether or not **Adjust weight to fat-free mass** is ticked.

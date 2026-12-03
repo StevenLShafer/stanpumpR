@@ -788,6 +788,13 @@ GAS_DEFAULT_VA_WEIGHT_EXPO <- 0.75
 #' "Physicians set up default ventilation per kg. After all, they don't know
 #' FFM in real time. Let's stay with per kg."
 #'
+#' With \code{compensated = TRUE}, the ventilation row's default unit since
+#' 2026-12-03 (\code{GAS_VENTILATION_FGC_UNITS}; Shafer, 2026-12-02), the
+#' setting is the ventilation delivered, 6.2 L/min at 70 kg, 89 mL/kg/min:
+#' the same ventilation delivered and the same arterial 40 mmHg, which is
+#' what the dose table's rules give a ventilation row they add
+#' (\code{ensureGasVentilation()}).
+#'
 #' Worked from the engine's own relations at the 70 kg standard, 37 C, sea
 #' level, a shunt of 10%, an I:E ratio of 1:2 and normal metabolism: the
 #' alveolar ventilation that excretes the production at the alveolar tension

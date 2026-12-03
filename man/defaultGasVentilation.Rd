@@ -38,6 +38,13 @@ CO2 of 40, which is where the patient starts", and, of the scaling,
 FFM in real time. Let's stay with per kg."
 }
 \details{
+With \code{compensated = TRUE}, the ventilation row's default unit since
+2026-12-03 (\code{GAS_VENTILATION_FGC_UNITS}; Shafer, 2026-12-02), the
+setting is the ventilation delivered, 6.2 L/min at 70 kg, 89 mL/kg/min:
+the same ventilation delivered and the same arterial 40 mmHg, which is
+what the dose table's rules give a ventilation row they add
+(\code{ensureGasVentilation()}).
+
 Worked from the engine's own relations at the 70 kg standard, 37 C, sea
 level, a shunt of 10\%, an I:E ratio of 1:2 and normal metabolism: the
 alveolar ventilation that excretes the production at the alveolar tension
