@@ -1331,7 +1331,9 @@ simulationPlot <- function(
         show.legend = FALSE
       )
 
-    plotLabels <- subset(plotResults, Label != "" & Time >= minimum)
+    # (nor one after the window: drawn leftwards it would come back into the
+    # panel; Devin's review of PR 1189)
+    plotLabels <- subset(plotResults, Label != "" & Time >= minimum & Time <= maximum)
     crows <- match(plotLabels$Label, eventDefaults$Event)
     plotLabels$Color <- eventDefaults$Color[crows]
 

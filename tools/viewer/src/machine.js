@@ -434,7 +434,10 @@ const Machine = {
         this.ventSet.textContent = `${+this.step(m.ventilationSet, k).toFixed(2)} L/min${this.step(m.compensated, k) ? ' (FGC)' : ''}`;
         // fresh gas use
         // (from the readings shown, not the sample before them: CodeRabbit on PR 1188)
-        const loss = this.at(m.lossTotal, k);
+        // (summed here from its parts, so that a run saved when the total still
+        // held the carbon dioxide reads as the screen now counts it: Devin's
+        // review of PR 1189)
+        const loss = m.loss.reduce((s, l) => s + (l.gas === 'carbonDioxide' ? 0 : this.at(l.flow, k)), 0);
         const status = total > loss + m.surplus ? 1 : total < loss ? -1 : 0;
         this.lossValue.textContent = num(loss, 2);
         this.status.textContent = status > 0 ? 'Too much' : status < 0 ? 'Too little' : 'Efficient';

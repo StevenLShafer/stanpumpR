@@ -760,4 +760,7 @@ test_that("every event under the pointer answers, and a label at the right edge 
                      Settings = physiologyEventEncode(c(cardiac = 0.5)), stringsAsFactors = FALSE)
   expect_false(is.null(physiologyEventHover(late, 160, 180, label = 0.11, minimum = 0)))
   expect_null(physiologyEventHover(late, 179, 180, label = 0.11, minimum = 0))
+  # an event after the window drawn has no label
+  after <- late; after$Time <- 185
+  expect_null(physiologyEventHover(after, 175, 180, label = 0.11, minimum = 0))
 })

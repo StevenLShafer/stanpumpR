@@ -223,6 +223,10 @@ test_that("the oxygen lost is what the lungs give the blood, and nothing before 
   expect_identical(m$lossTotal[at(4)], 0)                      # breathing room air
   expect_equal(m$loss$oxygen[at(19.9)], consumed, tolerance = 0.01)
   expect_lt(m$loss$oxygen[at(20.1)], 0.8 * consumed)           # the pool gives oxygen up
+  # the two rows at the step: the one before it keeps its own side's rate
+  step <- which(t == 20)
+  expect_equal(m$loss$oxygen[step[[1]]], consumed, tolerance = 0.01)
+  expect_lt(m$loss$oxygen[step[[2]]], 0.8 * consumed)
   expect_equal(m$loss$oxygen[at(59)], consumed, tolerance = 0.02)
 })
 

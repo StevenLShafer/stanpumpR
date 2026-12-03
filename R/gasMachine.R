@@ -43,14 +43,16 @@ GAS_MACHINE_LABELS <- c(oxygen = "O2", nitrousOxide = "N2O", air = "Air",
 #'   L/min as the FLOWMETERS count litres (dry, at
 #'   \code{GAS_FLOWMETER_TEMPERATURE}; the lungs' litres over
 #'   \code{gasFreshGasExpansion()}), so that it can be set against the
-#'   flowmeters' total: the oxygen consumed (\code{gasOxygenUptake()}), the
+#'   flowmeters' total: the oxygen the lungs give the blood (the consumption,
+#'   \code{gasOxygenUptake()}, plus what the venous pool gains, the two
+#'   differing only in a transient), the
 #'   carbon dioxide the absorber takes (the engine's excretion: the alveolar
 #'   tension in all the gas leaving the alveoli, the alveolar ventilation
 #'   delivered plus the gas pushed out while the blood gives gas back), and the nitrous oxide
 #'   and each agent the blood takes up (negative while it gives agent back).
 #'   stanpumpR's circle has no leak.}
-#' \item{lossTotal}{the gas the fresh gas must replace: the oxygen consumed
-#'   and the nitrous oxide and agents taken up.  The carbon dioxide absorbed
+#' \item{lossTotal}{the gas the fresh gas must replace: the oxygen the
+#'   blood takes and the nitrous oxide and agents taken up.  The carbon dioxide absorbed
 #'   is NOT in it: the patient exhaled it into the circle, so absorbing it
 #'   is no net loss.}
 #' }
@@ -96,7 +98,9 @@ gasMachineRun <- function(sim, phStat = FALSE)
     t <- sim$timeLine
     gain <- c(diff(sim$venousOxygen) / diff(t), 0)        # mL/dL per minute
     gain[!is.finite(gain)] <- NA                         # a step: two rows at one time
-    for (i in which(is.na(gain))) gain[[i]] <- if (i < n && is.finite(gain[[i + 1]])) gain[[i + 1]] else 0
+    # (the row before a step keeps its own side's rate, the interval that ends
+    # on it: Devin's review of PR 1189)
+    for (i in which(is.na(gain))) gain[[i]] <- if (i > 1 && is.finite(gain[[i - 1]])) gain[[i - 1]] else 0
     gain[[n]] <- gain[[n - 1]]
     pool <- perRow(function(i) gasVenousBloodVolume(bodies[[i]]) * gain[[i]] /
                      (1000 * gasOxygenConsumption(bodies[[i]])))

@@ -495,7 +495,7 @@ physiologyEventHover <- function(ET, x, span, gas = TRUE, y = NULL,
   after <- ifelse(flipped, PHYSIOLOGY_EVENT_HOVER_SHARE, label)
   on <- on & x >= time - before * span & x <= time + after * span
   # An event before the window drawn has no label (CodeRabbit on PR 1188)
-  if (is.finite(minimum)) on <- on & time >= minimum
+  if (is.finite(minimum)) on <- on & time >= minimum & time <= minimum + span
   y <- asScalarNumeric(y)
   if (is.finite(y)) on <- on & abs(eventLabelY(nrow(ET)) - y) <= EVENT_LABEL_ROW_SPACING / 2
   if (!any(on, na.rm = TRUE)) return(NULL)
