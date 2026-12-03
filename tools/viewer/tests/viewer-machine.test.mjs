@@ -213,7 +213,7 @@ test('m opens the machine screen in a window of its own, which shows the run\'s 
   assert.deepEqual([s.dialGas, s.dial], ['Sevo', '3.0']);
   assert.equal(s.loss, m.lossTotal[i].toFixed(2));
   assert.equal(s.status, 'Too much');
-  assert.match(s.parts, /O₂ consumed 0\.26 · sevoflurane taken up 0\.0\d \(CO₂ absorbed 0\.2\d, not counted\)/);
+  assert.match(s.parts, /O₂ taken up 0\.26 · sevoflurane taken up 0\.0\d \(CO₂ absorbed 0\.2\d, not counted\)/);
   assert.match(s.title, /sevoflurane in air and oxygen/);
 
   // The second half: the settings in force then.
