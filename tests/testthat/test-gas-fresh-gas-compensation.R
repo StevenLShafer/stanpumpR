@@ -98,6 +98,13 @@ test_that("the Ventilation panel's band follows the starting row's unit", {
   }
   expect_equal(band(GAS_VENTILATION_FGC_UNITS, 6.2), c(0.9, 1, 1.1) * 6.2)
   expect_equal(band("L/min", 4.5), c(0.9, 1, 1.1) * 4.5)
+  # Of two rows at the starting time the engine reads the last, and the
+  # band is that row's (CodeRabbit on PR 1186: it was the first row's)
+  d <- data.frame(Drug = c("air", "ventilation", "ventilation"), Time = 0, Dose = c(4.5, 6.2, 4.5),
+                  Units = c("L/min", GAS_VENTILATION_FGC_UNITS, "L/min"), stringsAsFactors = FALSE)
+  sim <- simulateGases(d, weight = 70, height = 170, age = 35, sex = "male", maximum = 60)
+  e <- gasDrugEntries(sim, d, maximum = 60, age = 35, bloodGases = "carbonDioxide")[["minuteVentilation"]]
+  expect_equal(e$typical, 4.5)
   expect_equal(defaultGasVentilation(70, compensated = TRUE), 6.2)
   expect_equal(defaultGasVentilation(70), 4.5)
 })

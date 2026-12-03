@@ -583,8 +583,9 @@ the set ventilation over the expiratory share, 1.5 times the setting at 1:2
 well. The effect of fresh gas flow in a circle system is often modest, but at
 high flows it can be considerable."). Where the fresh gas already running
 delivers more ventilation than that, the washout starts from what is being
-delivered. For a ventilation in `L/min (FGC)` the fresh gas adds nothing, and
-the washout runs at the ventilation set.
+delivered. For a ventilation in `L/min (FGC)` the fresh gas adds nothing below the
+limit of compensation, and the washout runs at the ventilation set, or at
+the ventilation being delivered where that is more.
 
 **It does not hyperventilate the patient.** Whatever those give, the washout
 runs at no more than the alveolar ventilation at which the end-tidal carbon

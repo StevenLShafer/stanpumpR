@@ -644,7 +644,10 @@ gasBloodGasEntries <- function(sim, xout, phStat = FALSE, carbonDioxideOnly = FA
       # starts in: 6.2 L/min at 70 kg with fresh gas compensation, the
       # ventilation row's default unit since 2026-12-03, and 4.5 L/min
       # without it, where the fresh gas adds the rest
-      usual <- defaultGasVentilation(sim$weight, compensated = rows$Compensated[1])
+      # (of several rows at the starting time the engine reads the last,
+      # CodeRabbit on PR 1186)
+      first <- max(which(rows$Time == rows$Time[1]))
+      usual <- defaultGasVentilation(sim$weight, compensated = rows$Compensated[first])
       vent <- function(y) data.frame(Time = sim$timeLine, Y = y)
       e <- gasEntry(drug = s[["ventilation"]], alveolar = vent(set), brain = vent(sim$ventilation),
                     xout = xout, drugDefaults = NULL, unitLabel = "L/min",
