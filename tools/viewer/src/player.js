@@ -380,8 +380,13 @@ const Player = {
                 this.message(`stanpumpR could not make this run. ${escapeHtml(String(d.message))}`, true);
         });
         this.setSpeed(PLAYER_SPEED);
-        // The 3D view fits its cards to a resized window (the 2D view's draw does).
-        window.addEventListener('resize', () => { if (this.run && this.view === '3d') Cards.fit('3d'); });
+        // The 3D view fits its cards to a resized window (the 2D view's draw does);
+        // a further view is told.
+        window.addEventListener('resize', () => {
+            if (this.run && this.view === '3d') Cards.fit('3d');
+            const spec = Views.get(this.view);
+            if (spec) spec.resize();
+        });
         requestAnimationFrame(ts => this.frame(ts));
         this.empty();
         if (window.STANPUMPR_VIEWER_RUN) this.load(window.STANPUMPR_VIEWER_RUN);
@@ -448,6 +453,11 @@ const Player = {
         else this.ivSetup(r);
         Flat.setRun(r, this.ui, T => this.stateAt(T));
         Trends.setRun(r);
+        // Every further view (companions.js) takes the run before it is drawn.
+        for (const s of Object.values(Views.extra)) s.setRun(r);
+        // A further view that cannot draw this run gives way to the 2D view, before anything is drawn.
+        const spec = Views.get(this.view);
+        if (spec && !spec.canShow(r)) this.setView('2d');
         const slider = this.$('t');
         slider.min = r.t[0]; slider.max = r.t[r.t.length - 1]; slider.step = 'any';
         this.$('end').textContent = hms(r.t[r.t.length - 1]);
@@ -456,9 +466,6 @@ const Player = {
         this.setSpeed(SPEEDS.find(v => span / v <= PLAY_SECONDS) || SPEEDS[SPEEDS.length - 1]);
         this.seek(r.t[0]);
         View.resetView();
-        // A further view that cannot draw this run gives way to the 2D view.
-        const spec = Views.get(this.view);
-        if (spec && !spec.canShow(r)) this.setView('2d');
         // The video card, if open, describes the run now shown (CodeRabbit, #688).
         if (typeof Video !== 'undefined' && Video.card && Video.shown() && !Video.busy) Video.describe();
         return true;
@@ -825,7 +832,7 @@ const Player = {
         if (left) left.hide();
         this.showView(v);
         const spec = Views.get(v);
-        if (spec) spec.show();
+        if (spec) { spec.show(); spec.resize(); }
         if (v === '3d') View.resize();
         // The performance card starts again: the two views' frames differ.
         Perf.restart();

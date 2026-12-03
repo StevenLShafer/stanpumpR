@@ -331,3 +331,31 @@ test('a view added through Views.register is shown, drawn and given way when it 
   assert.match(r.bad, /not a name a view can have/);
   assertClean(page);
 });
+
+test('a view takes every run before it is drawn, and is told when it is shown or resized', { skip }, async t => {
+  const page = await hub(t);
+  const r = await page.evaluate(async other => {
+    const el = document.createElement('div'); el.id = 'logView'; document.body.appendChild(el);
+    const log = [];
+    let run = null;
+    Views.register('logged', { element: 'logView', label: 'Logged',
+      setRun(x) { run = x; log.push('setRun:' + x.drug); }, show() { log.push('show'); }, resize() { log.push('resize'); },
+      draw(st, T) { log.push(run ? 'draw' : 'draw-without-run'); } });
+    const atRegister = log.slice();
+    Player.setView('logged');
+    const onShow = log.slice(atRegister.length);
+    log.length = 0;
+    window.dispatchEvent(new Event('resize'));
+    const onResize = log.slice();
+    log.length = 0;
+    Player.load(other);
+    return { atRegister, onShow, onResize, onLoad: log.slice(), T: Player.T, t0: other.t[0] };
+  }, { ...DRUG, drug: 'another' });
+  assert.deepEqual(r.atRegister, ['setRun:' + DRUG.drug], 'a view registered after a run did not take it');
+  assert.deepEqual(r.onShow.slice(0, 3), ['show', 'resize', 'draw']);
+  assert.deepEqual(r.onResize, ['resize']);
+  assert.equal(r.onLoad[0], 'setRun:another', 'a new run was drawn before the view had it');
+  assert.ok(!r.onLoad.includes('draw-without-run'));
+  assert.ok(r.onLoad.includes('draw'));
+  assertClean(page);
+});

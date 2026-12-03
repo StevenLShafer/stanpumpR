@@ -70,12 +70,21 @@ views, so the machine screen is one new file and never touches the clock code:
 Views.register('machine', {
   element: 'machine',                  // id of the view's element in viewer.html
   label: 'Machine',                    // shown on the brand line when the view is shown
-  canShow: run => run.kind === 'gas',  // whether this run can be drawn in the view
+  canShow: run => run.kind === 'gas' && !!run.machine,  // whether this run can be drawn in the view
+  setRun(run) {},                      // every run loaded, before the view is drawn
   show() {}, hide() {},                // the view shown or hidden
-  draw(state, T) {},                   // at every change of the time shown, as the 2D view is drawn
+  resize() {},                         // after show(), and whenever the window changes size
+  draw(state, T) {},                   // at every change of the time shown; T in the run's seconds (run.t)
   frame(ts, playing) {}                // every animation frame (the sweep runs in screen time)
 });
 ```
+
+`show()` can come before any run: a companion opens in its view before its run
+arrives. A view registered after a run was loaded is handed that run at once.
+A view that cannot show a newly loaded run gives way to the 2D view before
+anything is drawn. Video saves only the 2D or 3D view and says so in another.
+The w key opens only the other of 2D and 3D; the machine view needs its own
+control calling `Companions.open('machine')`.
 
 `Companions.open('machine')` opens the view in a companion window (or brings it
 to the front), hands it the run and keeps it in step; a page opened with

@@ -54,7 +54,12 @@
 // ═══════════════════════════════════════════════════════════════
 
 // ── further views ─────────────────────────────────────────────
-// spec: { element (id), label, canShow(run), show(), hide(), draw(state, T), frame(ts, playing) }
+// spec: { element (id), label, canShow(run), setRun(run), show(), hide(), resize(),
+//         draw(state, T), frame(ts, playing) }
+// setRun is called on every view whenever a run is loaded, before anything is
+// drawn; show() can come first, with no run, in a companion that opens in its
+// view before its run arrives. draw's T is the time shown, in the run's own
+// seconds (run.t). resize() follows show() and every change of the window's size.
 const Views = {
     extra: Object.create(null),
     register(name, spec) {
@@ -66,9 +71,12 @@ const Views = {
         this.extra[name] = {
             element: spec.element, label: spec.label,
             canShow: typeof spec.canShow === 'function' ? spec.canShow : () => true,
-            show: spec.show || none, hide: spec.hide || none,
+            setRun: spec.setRun || none,
+            show: spec.show || none, hide: spec.hide || none, resize: spec.resize || none,
             draw: spec.draw || none, frame: spec.frame || none
         };
+        // Registered after a run was loaded: it takes that run now.
+        if (typeof Player !== 'undefined' && Player.run) this.extra[name].setRun(Player.run);
     },
     get(name) { return Object.prototype.hasOwnProperty.call(this.extra, name) ? this.extra[name] : null; },
     known(name) { return name === '2d' || name === '3d' || !!this.get(name); }
