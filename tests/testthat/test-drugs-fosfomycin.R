@@ -15,8 +15,8 @@ test_that("the cohort's typical man gets the published volumes", {
 
 test_that("the reference man, and the CONTEPO label's 8.5 L/h", {
   pk <- fosfomycin(70, 170, 35, "male")$PK$default
-  expect_equal_rounded(pk$cl1 * 60, 6.1, 1)
-  expect_equal_rounded(6000 / 734, 8.2, 1)                     # the label's 6 g AUC
+  expect_equal(round(pk$cl1 * 60, 1), 6.1)
+  expect_equal(round(6000 / 734, 1), 8.2)                     # the label's 6 g AUC
   expect_true(pk$cl1 * 60 / 8.5 > 0.7 && pk$cl1 * 60 / 8.5 < 0.8)
 })
 

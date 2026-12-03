@@ -17,8 +17,8 @@ test_that("anchored at the cohort: its typical man and woman get close to the pu
 
 test_that("the reference man, and Sandri 2013's total-weight clearance", {
   pk <- polymyxinB(70, 170, 35, "male")$PK$default
-  expect_equal_rounded(pk$cl1 * 60, 1.86, 2)
-  expect_equal_rounded(0.0276 * 55, 1.52, 2)                 # Sandri at Tang's median 55 kg
+  expect_equal(round(pk$cl1 * 60, 2), 1.86)
+  expect_equal(round(0.0276 * 55, 2), 1.52)                 # Sandri at Tang's median 55 kg
   expect_true(abs(pk$cl1 * 60 / (0.0276 * 70) - 1) < 0.05)   # within 5% at 70 kg
 })
 

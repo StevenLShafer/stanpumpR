@@ -1,6 +1,18 @@
 # https://www.rdocumentation.org/packages/base/versions/3.6.2/topics/all.equal
 # Default tolerance is 1.5e-8
+#
+# The third argument is a RELATIVE tolerance, not a number of decimal places:
+# expect_equal_rounded(x, 19.1, 1) passes for anything within 100% of 19.1.
+# Sixteen pins were written that way and checked almost nothing (2026-12-02),
+# so a tolerance of 0.1 or more is refused. To pin a value to the digits a
+# source printed, write expect_equal(round(x, 2), 1.17).
 expect_equal_rounded <- function (expected, actual, tolerance = 1.5e-6) {
+  if (!is.numeric(tolerance) || length(tolerance) != 1L || !is.finite(tolerance) ||
+      tolerance < 0 || tolerance >= 0.1)
+    stop("expect_equal_rounded(): tolerance is a relative tolerance, not a ",
+         "number of decimal places (got ", deparse(tolerance), "); ",
+         "use expect_equal(round(x, d), value) to pin printed digits",
+         call. = FALSE)
   expect_equal(actual, expected, tolerance = tolerance)
 }
 

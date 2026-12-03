@@ -954,8 +954,11 @@ test_that("scales to fat-free mass for a 120 kg man", {
 })
 ```
 
-`expect_equal_rounded` is defined in `tests/testthat/helpers.R`. Work the scaled pins out from
-the published numbers and the factors above, not by running the code under test.
+`expect_equal_rounded` is defined in `tests/testthat/helpers.R`. Its third argument is a
+RELATIVE tolerance (default 1.5e-6), not a number of decimal places, and it refuses one of 0.1
+or more: to pin a value to the digits a source printed, write `expect_equal(round(x, 2), 1.17)`.
+Work the scaled pins out from the published numbers and the factors above, not by running the
+code under test.
 
 ## 4. The help page — `inst/app-help/drugs/<name>.md`
 
