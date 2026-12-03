@@ -138,33 +138,52 @@ test_that("more inspiration, or more fresh gas, is more ventilation: end-tidal r
 })
 
 test_that("the time until threshold runs at the ventilation the least flow without rebreathing delivers", {
+  # Below the ventilation that gives an end-tidal carbon dioxide of 35 mmHg
+  # (gasWashoutVentilationLimit(), 2026-12-02), 4.35 L/min at 70 kg: a
+  # setting of 3 L/min, where the test took 6 until then
   body <- gasShuntBody(70)
-  expect_equal(gasWashoutVentilation(6, 0.3, body), 6 * 0.7)
+  limit <- gasWashoutVentilationLimit(body)
+  expect_equal(gasWashoutVentilation(3, 0.3, body), 3 * 0.7)
   body$ieRatio <- 2
   # 1.5 times the setting at 1:2
-  expect_equal(gasWashoutVentilation(6, 0.3, body), 1.5 * 6 * 0.7)
+  expect_equal(gasWashoutVentilation(3, 0.3, body), 1.5 * 3 * 0.7)
   body$ieRatio <- 1
-  expect_equal(gasWashoutVentilation(6, 0.3, body), 2 * 6 * 0.7)
-  # So a longer inspiratory share is a shorter time until threshold
+  expect_equal(gasWashoutVentilation(3, 0.3, body), 2 * 3 * 0.7)
+  # ... and at 6 L/min set the washout is held to the limit at either ratio
+  expect_equal(gasWashoutVentilation(6, 0.3, body), limit)
+  body$ieRatio <- 2
+  expect_equal(gasWashoutVentilation(6, 0.3, body), limit)
+  # So below the limit a longer inspiratory share is a shorter time until
+  # threshold
+  low <- ventRows(1, 2.5)
+  time <- vapply(c(1, 2, 4), function(x) {
+    s <- simulateGases(low, weight = 70, age = 40, maximum = 30, ieRatio = x)
+    utils::tail(gasRecoveryTime(gasWashout(s, low), "sevoflurane", 0.18), 1)
+  }, 0)
+  expect_true(all(diff(time) > 0))
+  # ... and at 5.7 L/min set, where every ratio's washout is held to the
+  # limit, the ratio moves the time only through the state it left
+  # (7.8, 8.5 and 9.1 minutes until 2026-12-02, at 1.5 times the setting and
+  # the like: the washout no longer ventilates below an end-tidal carbon
+  # dioxide of 35 mmHg)
   d <- ventRows(2, 5.7)
   time <- vapply(c(1, 2, 4), function(x) {
     s <- simulateGases(d, weight = 70, age = 40, maximum = 30, ieRatio = x)
     utils::tail(gasRecoveryTime(gasWashout(s, d), "sevoflurane", 0.18), 1)
   }, 0)
-  expect_true(all(diff(time) > 0))
-  # (7.8 until the circle had its reservoir of exhaled gas, 2026-12-02: the
-  # state the washout starts from is a little lower)
-  # (7.7 for a few hours that day, until the vaporizer's vapour was added to
-  # the fresh gas, which starts it a little higher again)
-  expect_equal(round(time, 1), c(7.8, 8.5, 9.1))
-  # ... and it does not depend on the fresh gas flow in use at the time,
-  # only through the state it left
+  expect_equal(round(time, 1), c(9.6, 9.6, 9.6))
+  # The washout starts from the ventilation being delivered where the fresh
+  # gas in use delivers more than the least flow without rebreathing would
+  # (Gemini's round-4 audit, A-02), and is held to the limit
   s <- simulateGases(d, weight = 70, age = 40, maximum = 30)
-  w <- gasWashout(s, d)
   bySetting <- split(d, d$Drug)
   set <- gasSettingsAt(bySetting, 0, GAS_DEAD_SPACE_FRACTION, 1, gasFreshGasExpansion(s$body),
                        gasInspiratoryFraction(s$body))
-  expect_gt(gasWashoutVentilation(set$MVset, GAS_DEAD_SPACE_FRACTION, s$body), set$VA)
+  expect_gt(set$VA, gasWashoutVentilationLimit(s$body))
+  expect_equal(gasWashoutVentilation(set$MVset, GAS_DEAD_SPACE_FRACTION, s$body, current = set$VA),
+               gasWashoutVentilationLimit(s$body))
+  expect_equal(gasWashoutVentilation(2, GAS_DEAD_SPACE_FRACTION, s$body, current = 3), 3)
+  expect_equal(gasWashoutVentilation(2, GAS_DEAD_SPACE_FRACTION, s$body, current = 1), 1.5 * 2 * 0.7)
 })
 
 test_that("the panel offers the I:E ratio, and the workbook records it", {

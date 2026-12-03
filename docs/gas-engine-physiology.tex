@@ -489,7 +489,18 @@ stanpumpR's \emph{time until threshold} asks the same question at every moment
 of a run: were the agent turned off now, how long until the brain reaches the
 threshold, by default a tenth of MAC. It is computed with the fresh gas turned
 up to the least flow that stops rebreathing (\emph{Mathematics},
-section~14).
+section~14), and the ventilation held to no more than gives an end-tidal
+carbon dioxide of 35~mmHg. That limit is Shafer's (2 December 2026):
+\quoted{High CO2 is OK during anesthesia. It speeds recovery through increased
+cerebral blood flow. It also speeds the onset of spontaneous ventilation. Low
+CO2 is a problem \ldots{} If the ventilator is hyperventilating the patient to
+an End-tidal CO2 $<$ 35, turn it down so that the end-tidal CO2 asymptotically
+goes to 35 \ldots{} Otherwise, the increased exhalation of the anesthetic is
+offset by cerebral blood flow}, and \quoted{we don't want hyperventilated
+patients. Many anesthesiologists ignore this, and then wonder why their
+patients take a long time to emerge from anesthesia.} The engine has no
+cerebral blood flow that follows the carbon dioxide; the limit is how the
+time until threshold respects it.
 
 \textbf{Diffusion hypoxia} is the concentration effect in reverse. When
 nitrous oxide is stopped, the volume returning from blood to the alveoli
@@ -1417,9 +1428,12 @@ an oxygen panel, on Shafer's reasoning that \quoted{virtually everything else
 is a function of the ventilatory rate.} Arterial pH and a separate saturation
 panel are drawn on request.
 
-The carbon dioxide panel's band is 34 to 50~mmHg: 15\% below and 25\% above
-40. The asymmetry is deliberate and is Shafer's (30 November 2026): \quoted{Set
-band at - 15\%, +25\%. `Co2 is good for you'. Quote me.}
+The carbon dioxide panel's band is 35 to 50~mmHg, wider above 40 than below.
+The asymmetry is deliberate and is Shafer's (30 November 2026): \quoted{Set
+band at - 15\%, +25\%. `Co2 is good for you'. Quote me.}; the lower edge
+became 35 on 2 December 2026 (\quoted{High CO2 is OK during anesthesia
+\ldots{} Low CO2 is a problem}), the end-tidal value the time until threshold
+does not ventilate below.
 
 \section{What is not modelled}
 

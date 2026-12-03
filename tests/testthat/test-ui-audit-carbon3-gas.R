@@ -196,7 +196,7 @@ carbon3Brute <- function(gasDose, weight, t, gas, threshold, horizon = 12) {
   vap <- intersect(off, c("sevoflurane", "isoflurane", "desflurane"))
   d <- rbind(d, data.frame(Time = t, Drug = c(flows, vap), Dose = c(now, rep(0, length(vap))),
                            stringsAsFactors = FALSE))
-  b <- gasFlushEngine(d, t, weight, age = 40, maximum = t + horizon,
+  b <- gasFlushEngine(d, t, weight, age = 40, maximum = t + horizon, original = gasDose,
                             resolution = round((t + horizon) * 50) + 1)
   y <- if (gas == "MAC") b$results$Y[b$results$Drug == "MAC"] else b$state[[gas]][, 3]
   time <- b$timeLine
@@ -236,6 +236,12 @@ test_that("H2.3: where the Runge-Kutta step would not serve, the answer matches 
   # Brute force, at a step of 0.02 minute, agrees with the time until
   # threshold to within a few seconds (the crossing of MAC, inside the first
   # 0.1-minute step, is interpolated across it).
+  # Since 2026-12-02 the washout is held to the ventilation that gives an
+  # end-tidal carbon dioxide of 35 mmHg (gasWashoutVentilationLimit()), at
+  # which no washout from the app is this stiff: the limit is lifted here, in
+  # the time until threshold and in the reference engine alike, so that the
+  # step these cases were written for is still the one tested.
+  local_mocked_bindings(gasWashoutVentilationLimit = function(body) Inf)
   dd <- getDrugDefaultsGlobal()
   cases <- list(
     list(w = 3, DT = carbon3Rows(list(0, "oxygen", 2), list(0, "nitrousOxide", 4),

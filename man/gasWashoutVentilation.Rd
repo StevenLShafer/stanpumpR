@@ -4,7 +4,13 @@
 \alias{gasWashoutVentilation}
 \title{The alveolar ventilation the time until threshold runs at}
 \usage{
-gasWashoutVentilation(MVset, deadSpace, body, compensated = FALSE)
+gasWashoutVentilation(
+  MVset,
+  deadSpace,
+  body,
+  compensated = FALSE,
+  current = NULL
+)
 }
 \arguments{
 \item{MVset}{the ventilator's setting, L/min}
@@ -15,6 +21,12 @@ gasWashoutVentilation(MVset, deadSpace, body, compensated = FALSE)
 
 \item{compensated}{TRUE with fresh gas compensation
 (\code{gasSplitSettings()})}
+
+\item{current}{the alveolar ventilation being delivered at the settings in
+force, L/min: the washout runs at it where the fresh gas already running
+delivers more than the least flow that stops rebreathing would (Gemini's
+round-4 audit, A-02), and never above
+\code{gasWashoutVentilationLimit()}}
 }
 \value{
 alveolar ventilation, L/min

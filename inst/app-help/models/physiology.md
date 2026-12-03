@@ -382,8 +382,8 @@ the value clinicians know: nobody knows what a tenth of sevoflurane's MAC is at
 32 °C. It moves with temperature exactly as MAC does, as it already moves with
 age, so a tenth of MAC stays a tenth of MAC. Sevoflurane's default at age 40,
 0.18 per cent at 37 °C, is 0.138 per cent at 32 °C; after half an hour at
-2 per cent in 6 L/min of oxygen (70 kg, age 40, 6 L/min of ventilation set) the brain takes 10.6 minutes to fall to it, against 9.3 to 0.18 per
-cent and 9.0 at 37 °C. With a temperature event, each moment's threshold is
+2 per cent in 6 L/min of oxygen (70 kg, age 40, 6 L/min of ventilation set) the brain takes 15.2 minutes to fall to it, against 12.9 to 0.18 per
+cent and 10.4 at 37 °C (a cold patient makes less carbon dioxide, so the washout, which does not ventilate below an end-tidal carbon dioxide of 35 mmHg, runs at 3.0 L/min of alveolar ventilation where it runs at 4.3 at 37 °C). With a temperature event, each moment's threshold is
 the one at the temperature in force then. The summed MAC series and its
 threshold, 0.1 MAC, follow temperature through the MAC they divide by. (Until
 24 November 2026 a threshold was held at its typed tension whatever the
@@ -567,9 +567,35 @@ that stops rebreathing, and runs the washout at the ventilation it delivers:
 the set ventilation over the expiratory share, 1.5 times the setting at 1:2
 (Steven Shafer, 27 November 2026: "It should use the higher ventilation as
 well. The effect of fresh gas flow in a circle system is often modest, but at
-high flows it can be considerable."). In the sevoflurane example above the
-time until the brain falls to 0.18 per cent is 7.8 minutes at 1:1, 8.5 at 1:2
-and 9.1 at 1:4.
+high flows it can be considerable."). Where the fresh gas already running
+delivers more ventilation than that, the washout starts from what is being
+delivered.
+
+**It does not hyperventilate the patient.** Whatever those give, the washout
+runs at no more than the alveolar ventilation at which the end-tidal carbon
+dioxide settles at 35 mmHg, 4.3 L/min at 70 kg, which follows the
+metabolism and the temperature. Steven Shafer, 2 December 2026: "High CO2 is
+OK during anesthesia. It speeds recovery through increased cerebral blood
+flow. It also speeds the onset of spontaneous ventilation. Low CO2 is a
+problem. Among other things, low CO2 makes it a challenge to turn up
+ventilation at the end of the case. Thus, at the end of the case if the
+ventilator is below the rebreathing rate, turn it up so that there is no
+rebreathing. If the ventilator is hyperventilating the patient to an
+End-tidal CO2 < 35, turn it down so that the end-tidal CO2 asymptotically
+goes to 35. Obviously it won't happen instantly, but it should approach
+that. Otherwise, the increased exhalation of the anesthetic is offset by
+cerebral blood flow." And: "we don't want hyperventilated patients. Many
+anesthesiologists ignore this, and then wonder why their patients take a
+long time to emerge from anesthesia." stanpumpR has no cerebral blood flow
+that follows the carbon dioxide, so this rule is how the time until
+threshold respects it. A patient ventilated less than that is left as set.
+The rule that preceded it, 1.5 times the setting at 1:2, would have taken
+the default patient's end-tidal carbon dioxide from 35 toward 32 mmHg. In
+the sevoflurane example above, 6 L/min of fresh gas for 6 L/min set, the
+patient is hyperventilated to an end-tidal carbon dioxide of 27 mmHg, and
+the time until the brain falls to 0.18 per cent is 11.9 minutes at any I:E
+ratio; before the rule it was 7.8 minutes at 1:1, 8.5 at 1:2 and 9.1 at
+1:4.
 
 GasMan takes the ventilation as set (see [Differences from
 GasMan](help:models/gas-differences)).
@@ -591,7 +617,8 @@ receives at least the fresh gas that arrives during inspiration. At an I:E
 ratio of 1:2 that is a third of the fresh gas flow in the lungs' litres, so
 with 4.5 L/min set and 15 L/min of fresh gas the ventilation delivered is
 5.6 L/min, not 4.5 (since 2 December 2026). The time until
-threshold washes out at the ventilation set. (Steven Shafer, 1 December 2026:
+threshold washes out at the ventilation set, or at less where that would take
+the end-tidal carbon dioxide below 35 mmHg. (Steven Shafer, 1 December 2026:
 "The user selects FGC when there is fresh gas compensation, so we don't need
 to add more click boxes to the UI.")
 
@@ -706,7 +733,7 @@ oxygen panel's SpO2 line.
 **Carbon dioxide** has two lines, in mmHg. The solid line is the end-tidal
 tension, what a capnograph reads: the alveolar tension less 10% for the
 alveolar dead space, and 0 while nothing is breathed. The dashed line is the
-arterial tension. The shaded band is 34 to 50 mmHg, 15% below to 25% above 40, wider above than below (Steven Shafer, 30 November 2026: "CO2 is good for you"). Carbon dioxide can only be
+arterial tension. The shaded band is 35 to 50 mmHg, wider above 40 than below (Steven Shafer, 30 November 2026: "CO2 is good for you"; 2 December 2026: "High CO2 is OK during anesthesia ... Low CO2 is a problem"). Carbon dioxide can only be
 raised by lowering the ventilation, or by raising the metabolism or the
 respiratory quotient: there is no carbon dioxide flowmeter, and the absorber
 is always in the circuit. Because fresh gas adds to the ventilation delivered

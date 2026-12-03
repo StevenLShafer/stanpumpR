@@ -458,7 +458,8 @@ gasWashout <- function(sim, gasDose, weight = 70, cardiacOutput = NULL,
       # With no rebreathing the fresh gas has been turned up to the least
       # flow that stops it, and the ventilation delivered is what that flow
       # gives (gasWashoutVentilation())
-      if (!rebreathing) s$VA <- gasWashoutVentilation(s$MVset, deadSpace, body, s$compensated)
+      if (!rebreathing) s$VA <- gasWashoutVentilation(s$MVset, deadSpace, body, s$compensated,
+                                                      current = s$VA)
       # Agent inflow off, no coupling.  "open" is the no-rebreathing limit:
       # the patient inspires fresh gas only, whatever the flow.
       #
@@ -940,7 +941,8 @@ gasCoupledRecovery <- function(washout, off, target, threshold, maxPoints = 120)
                         gasVapourAdds(body))
     # The fresh gas is turned up to the least flow that stops rebreathing,
     # and the washout runs at the ventilation that flow delivers
-    s$VA <- gasWashoutVentilation(s$MVset, washout$deadSpace, body, s$compensated)
+    s$VA <- gasWashoutVentilation(s$MVset, washout$deadSpace, body, s$compensated,
+                                  current = s$VA)
 
     # Fresh gas once `off` is off.  The carrier flows that remain keep their
     # proportions (the total is turned up, not the mixture changed), the

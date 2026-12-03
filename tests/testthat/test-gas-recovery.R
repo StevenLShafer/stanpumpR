@@ -54,7 +54,7 @@ bruteGas <- function(gasDose, weight, age, t, gas, threshold, off = gas,
                      flush = TRUE, horizon = 240) {
   if (identical(off, "MAC")) off <- potentAgents()
   b <- gasFlushEngine(turnedOff(gasDose, t, off, flush), t, weight, flush = flush, age = age,
-                            maximum = t + horizon,
+                            original = gasDose, maximum = t + horizon,
                             resolution = round((t + horizon) * 10) + 1)
   if (gas == "MAC") {
     m <- b$results[b$results$Drug == "MAC", ]
@@ -444,4 +444,38 @@ test_that("an opioid lengthens the time until the opioid-adjusted MAC reaches th
   expect_equal(out$MAC$max$Recovery,
                max(macRecoveryTime(w, 40, GAS_MAC_THRESHOLD * (1 - R))))
   expect_equal(out$MAC$endCe, GAS_MAC_THRESHOLD)
+})
+
+
+# The washout does not hyperventilate the patient (Steven L. Shafer,
+# 2026-12-02; gasWashoutVentilation(), gasWashoutVentilationLimit())
+test_that("the washout is held to the ventilation that gives an end-tidal carbon dioxide of 35 mmHg", {
+  body <- gasShuntBody(70); body$ieRatio <- GAS_IE_DEFAULT
+  limit <- gasWashoutVentilationLimit(body)
+  expect_equal(limit, 4.35, tolerance = 1e-3)
+  expect_equal(limit, gasCO2Production(body) /
+                 (gasCO2GasCapacity(body) * GAS_WASHOUT_END_TIDAL_CO2 / (1 - GAS_CO2_ALVEOLAR_DEAD_SPACE)))
+  # The rule's value below the limit; what is being delivered where that is
+  # more; the limit above it
+  expect_equal(gasWashoutVentilation(3, 0.3, body), 1.5 * 3 * 0.7)
+  expect_equal(gasWashoutVentilation(3, 0.3, body, current = 4), 4)
+  expect_equal(gasWashoutVentilation(3, 0.3, body, current = 2), 1.5 * 3 * 0.7)
+  expect_equal(gasWashoutVentilation(3, 0.3, body, current = 9), limit)
+  expect_equal(gasWashoutVentilation(6, 0.3, body), limit)
+  expect_equal(gasWashoutVentilation(6, 0.3, body, compensated = TRUE), 6 * 0.7)
+  expect_equal(gasWashoutVentilation(8, 0.3, body, compensated = TRUE), limit)
+  # It follows the metabolism: twice the carbon dioxide, twice the ventilation
+  fast <- body; fast$metabolism <- 2
+  expect_equal(gasWashoutVentilationLimit(fast), 2 * limit)
+  # GasMan's mode has no carbon dioxide and no limit
+  gasMans <- body; gasMans$volumesAsStated <- TRUE
+  expect_equal(gasWashoutVentilationLimit(gasMans), Inf)
+  expect_equal(gasWashoutVentilation(60, 0.3, gasMans, current = 100), 100)
+  # At the limit the end-tidal carbon dioxide settles at 35 mmHg: the
+  # alveolar ventilation equation, less the alveolar dead space
+  settled <- function(VA) (1 - GAS_CO2_ALVEOLAR_DEAD_SPACE) * gasCO2Production(body) /
+    (gasCO2GasCapacity(body) * VA)
+  expect_equal(settled(gasWashoutVentilation(6, 0.3, body)), 35)
+  expect_lt(settled(1.5 * 6 * 0.7), 35)          # the rule before it: 24 mmHg
+  expect_gt(settled(gasWashoutVentilation(3, 0.3, body)), 35)   # a patient ventilated less is left alone
 })
