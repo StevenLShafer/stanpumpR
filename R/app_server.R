@@ -2994,6 +2994,9 @@ app_server <- function(input, output, session) {
   # ("3.47 weeks"), or as HH:MM in clock mode -- the MEAC and interaction
   # panels used to say "minutes" even then.  See utils-time-display.R.
   xy_str <- function(e) {
+    # as sent, for the Events panel, which reads the pointer's height and the
+    # panel's width from it (untrusted: asScalarNumeric(), eventLabelShare())
+    sent <- e
     e <- plotEvent(e)
     if (is.null(e)) return()
     outputComments("In xy_str")
@@ -3044,8 +3047,14 @@ app_server <- function(input, output, session) {
       # A Physiology event under the pointer shows what it recorded
       # (Shafer, 2026-11-19: the label is "Physiology"; a hover tip reveals
       # the sliders, the elevation and the intubation)
+      # anywhere on its label, which runs to the right of its time, where
+      # only the label's first few pixels answered (2026-12-03)
+      pixelRatio <- session$clientData$pixelratio
       tip <- physiologyEventHover(eventTableClean(), e$x, plotMaximum() - plotMinimum(),
-                                  gas = any(isGasDrug(doseTableClean()$Drug)))
+                                  gas = any(isGasDrug(doseTableClean()$Drug)),
+                                  y = asScalarNumeric(sent[["y"]]),
+                                  label = eventLabelShare(
+                                    sent, if (is.null(pixelRatio)) 1 else pixelRatio))
       if (!is.null(tip)) return(paste0("Physiology at ", hoverTime(tip$time), ": ", tip$text))
       return("Click to enter events, Double click to edit events")
     }

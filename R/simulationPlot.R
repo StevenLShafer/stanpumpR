@@ -633,7 +633,8 @@ simulationPlot <- function(
       resultsEvents <- data.frame(
         Drug = PLOT_NAME_EVENTS,
         Time = events$Time,
-        Y =   0.875 - ((1:nrow(events) - 1) %% 4)/4,
+        # (eventLabelY(), which the hover reads too: physiologyEventHover())
+        Y = eventLabelY(nrow(events)),
         Site = PLOT_ID_EVENTS,
         Wrap = PLOT_NAME_EVENTS,
         Label = events$Event

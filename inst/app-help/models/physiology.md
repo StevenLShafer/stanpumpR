@@ -1089,8 +1089,8 @@ far below anything the curves can show, and it is not an error.
 The sliders describe one physiology for the whole plot. To let it change
 during a case, set the sliders and click **Create event**, below them, and
 enter a time in the plot's time units. The settings are recorded as an event
-labelled **Physiology** in the Events panel; resting the pointer on it shows
-what it recorded. Once the event table holds any Physiology event:
+labelled **Physiology** in the Events panel; resting the pointer anywhere on
+that label shows what it recorded. Once the event table holds any Physiology event:
 
 * physiology is **normal from time 0** (every slider at 1, 37 °C, sea level,
   a tracheal tube), and steps to each event's settings at its time, as a

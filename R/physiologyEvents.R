@@ -450,27 +450,89 @@ physiologyEventTimeline <- function(clinical, physiology)
 
 #' The Physiology event under the pointer on the Events panel
 #'
-#' @param ET the event table (minutes)
+#' An event's label is drawn from its time to the right (simulationPlot()),
+#' so the pointer is on the event from a little before its time to the end
+#' of its label, on the label's own row.  Until 2026-12-03 it was on the
+#' event only within PHYSIOLOGY_EVENT_HOVER_SHARE of its time, the label's
+#' first few pixels: over the rest of the word "Physiology" the record did
+#' not appear.
+#'
+#' @param ET the event table (minutes), in the order the Events panel draws
+#'   it (eventLabelY())
 #' @param x the pointer's time, minutes
 #' @param span the plot's width, minutes; an event within
-#'   PHYSIOLOGY_EVENT_HOVER_SHARE of it is under the pointer
+#'   PHYSIOLOGY_EVENT_HOVER_SHARE of it before the pointer is under it
 #' @param gas whether to describe the altitude and the intubation
-#' @returns list(time, text) for the nearest such event, or NULL
+#' @param y the pointer's height on the panel (0 to 1), or NULL when it is
+#'   not known: then the labels of every row count
+#' @param label the share of the plot's width the label covers
+#'   (eventLabelShare()); by default no more than the share before it
+#' @returns list(time, text) for the event whose label is under the pointer
+#'   (of several, the one starting last), or NULL
 #' @keywords internal
-physiologyEventHover <- function(ET, x, span, gas = TRUE)
+physiologyEventHover <- function(ET, x, span, gas = TRUE, y = NULL,
+                                 label = PHYSIOLOGY_EVENT_HOVER_SHARE)
 {
-  events <- physiologyEventsFrom(ET)
-  if (nrow(events) == 0 || length(x) != 1 || !is.finite(x) || !isTRUE(span > 0)) return(NULL)
-  d <- abs(events$Time - x)
-  i <- which.min(d)
-  if (d[i] > PHYSIOLOGY_EVENT_HOVER_SHARE * span) return(NULL)
-  list(time = events$Time[i],
-       text = physiologyEventSummary(unlist(events[i, PHYSIOLOGY_EVENT_FIELDS]), gas = gas))
+  if (!is.data.frame(ET) || nrow(ET) == 0 || is.null(ET$Event) || is.null(ET$Time) ||
+      length(x) != 1 || !is.finite(x) || !isTRUE(span > 0)) return(NULL)
+  time <- suppressWarnings(as.numeric(as.character(ET$Time)))
+  settings <- lapply(eventTableSettings(ET), physiologyEventDecode)
+  event <- as.character(ET$Event)
+  on <- !is.na(event) & event == PHYSIOLOGY_EVENT_NAME & is.finite(time) &
+    !vapply(settings, is.null, logical(1))
+  label <- asScalarNumeric(label)
+  if (!is.finite(label) || label < PHYSIOLOGY_EVENT_HOVER_SHARE) label <- PHYSIOLOGY_EVENT_HOVER_SHARE
+  on <- on & x >= time - PHYSIOLOGY_EVENT_HOVER_SHARE * span & x <= time + label * span
+  y <- asScalarNumeric(y)
+  if (is.finite(y)) on <- on & abs(eventLabelY(nrow(ET)) - y) <= EVENT_LABEL_ROW_SPACING / 2
+  if (!any(on, na.rm = TRUE)) return(NULL)
+  rows <- which(on)
+  # Of two at one time the later row, the one in force (physiologyEventsFrom())
+  i <- max(rows[time[rows] == max(time[rows])])
+  list(time = time[i], text = physiologyEventSummary(settings[[i]], gas = gas))
 }
 
 #' Share of the plot's width within which the pointer is on an event
 #' @keywords internal
 PHYSIOLOGY_EVENT_HOVER_SHARE <- 0.02
+
+#' The height (0 to 1) of each event's label on the Events panel
+#'
+#' Four rows, taken in turn, so that events close in time do not cover each
+#' other.
+#'
+#' @param n the number of events
+#' @returns the heights of events 1 to n, in the event table's order
+#' @keywords internal
+eventLabelY <- function(n) 0.875 - ((seq_len(n) - 1) %% 4) * EVENT_LABEL_ROW_SPACING
+
+#' The distance between the Events panel's rows of labels
+#' @keywords internal
+EVENT_LABEL_ROW_SPACING <- 0.25
+
+#' The width of the label "Physiology" on the Events panel, in pixels of a
+#' plot drawn at 72 dpi (measured: 62), with a little to spare
+#' @keywords internal
+PHYSIOLOGY_EVENT_LABEL_PIXELS <- 66
+
+#' The share of the Events panel's width the label "Physiology" covers
+#'
+#' @param e the plot's hover event as the browser sent it (untrusted): its
+#'   `range` is the panel's left and right edges in the image's pixels
+#' @param pixelRatio the screen's pixel ratio the plot was drawn at
+#' @returns a share, at least PHYSIOLOGY_EVENT_HOVER_SHARE (which it is when
+#'   the panel's width cannot be read)
+#' @keywords internal
+eventLabelShare <- function(e, pixelRatio = 1)
+{
+  range <- if (is.list(e)) e[["range"]] else NULL
+  width <- if (is.list(range))
+    asScalarNumeric(range[["right"]]) - asScalarNumeric(range[["left"]]) else NA_real_
+  pixelRatio <- asScalarNumeric(pixelRatio)
+  if (!is.finite(pixelRatio) || pixelRatio <= 0) pixelRatio <- 1
+  if (!is.finite(width) || width <= 0) return(PHYSIOLOGY_EVENT_HOVER_SHARE)
+  min(1, max(PHYSIOLOGY_EVENT_HOVER_SHARE, PHYSIOLOGY_EVENT_LABEL_PIXELS * pixelRatio / width))
+}
 
 #' The PK a TCI pump plans on, with physiology events
 #'
