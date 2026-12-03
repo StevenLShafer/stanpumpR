@@ -386,3 +386,41 @@ test_that("a scenario's pregnancy flag is validated against the patient", {
   s$patient$pregnant <- NA
   expect_true(any(grepl("pregnant is not a single logical", helpScenarioCheck(s))))
 })
+
+# Steven L. Shafer, 2026-12-02: fresh gas compensation is the ventilation
+# row's default unit (since 2026-12-03), and the teaching scenarios with a
+# ventilator are in it.
+test_that("every scenario with a ventilator is in L/min (FGC)", {
+  n <- 0
+  for (s in helpScenarios()) {
+    vent <- s$doses[s$doses$Drug == "ventilation", , drop = FALSE]
+    if (!nrow(vent)) next
+    n <- n + 1
+    expect_true(all(vent$Units == GAS_VENTILATION_FGC_UNITS), info = s$id)
+  }
+  expect_gte(n, 10)
+})
+
+# The emergence scenarios set the ventilator once, for an end-tidal carbon
+# dioxide of 35 mmHg, and at emergence turn the flow up until nothing is
+# rebreathed: with fresh gas compensation the flow no longer changes the
+# ventilation, so the ventilator is left alone (in L/min it had to come down).
+test_that("the emergence scenarios hold the end-tidal carbon dioxide at 35 and stop rebreathing", {
+  for (id in c("emergence-sevoflurane", "emergence-desflurane", "visualizer-sevoflurane-emergence")) {
+    s <- helpScenarioById(id)
+    doses <- s$doses[isGasDrug(s$doses$Drug), ]
+    vent <- doses[doses$Drug == "ventilation", ]
+    expect_equal(nrow(vent), 1, info = id)
+    sim <- simulateGases(doses, weight = s$patient$weight, age = s$patient$age,
+                         maximum = s$options$maximum, height = s$patient$height,
+                         sex = s$patient$sex)
+    expect_equal(range(sim$ventilation), rep(as.numeric(vent$Dose), 2), tolerance = 1e-8, info = id)
+    co2 <- gasCarbonDioxide(sim)
+    settled <- co2$Time >= 10
+    expect_gte(min(co2$PETCO2[settled]), 35)
+    expect_lte(max(co2$PETCO2[settled]), 36)
+    after <- sim$timeLine > 121
+    expect_gt(max(sim$rebreathed[sim$timeLine > 60 & sim$timeLine < 120]), 0.5)
+    expect_equal(max(sim$rebreathed[after]), 0, info = id)
+  }
+})

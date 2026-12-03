@@ -83,3 +83,21 @@ test_that("the time until threshold washes out at the ventilation set", {
   expect_equal(gasWashoutVentilation(6, 0.3, body, compensated = TRUE), 6 * 0.7)
   expect_gt(gasWashoutVentilation(6, 0.3, body), 6 * 0.7)
 })
+
+# Since 2026-12-03 fresh gas compensation is the ventilation row's default
+# unit (Shafer, 2026-12-02).  The Ventilation panel's band is 10% about the
+# default of the unit the ventilation starts in, so the default table's line
+# sits in the middle of its band in either unit.
+test_that("the Ventilation panel's band follows the starting row's unit", {
+  band <- function(units, dose) {
+    d <- data.frame(Drug = c("air", "ventilation"), Time = 0, Dose = dose,
+                    Units = c("L/min", units), stringsAsFactors = FALSE)
+    sim <- simulateGases(d, weight = 70, height = 170, age = 35, sex = "male", maximum = 60)
+    e <- gasDrugEntries(sim, d, maximum = 60, age = 35, bloodGases = "carbonDioxide")[["minuteVentilation"]]
+    c(e$lowerTypical, e$typical, e$upperTypical)
+  }
+  expect_equal(band(GAS_VENTILATION_FGC_UNITS, 6.2), c(0.9, 1, 1.1) * 6.2)
+  expect_equal(band("L/min", 4.5), c(0.9, 1, 1.1) * 4.5)
+  expect_equal(defaultGasVentilation(70, compensated = TRUE), 6.2)
+  expect_equal(defaultGasVentilation(70), 4.5)
+})

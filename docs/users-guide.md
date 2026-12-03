@@ -513,9 +513,10 @@ space, so the alveolar ventilation, which is what exchanges gas, is 70% of what
 you enter.
 
 Ventilation must be greater than zero whenever a gas is being given. If you
-enter a gas without a ventilation row, one is added for you: 4.5 L/min at 70 kg,
-in proportion to weight, with air at the same rate unless a fresh gas is
-already flowing. Together they hold the arterial carbon dioxide at 40 mmHg. Entering
+enter a gas without a ventilation row, one is added for you: 6.2 L/min at 70 kg,
+in proportion to weight, in the unit `L/min (FGC)` (a ventilator with fresh gas
+compensation, which delivers what is set; choose `L/min` for one without),
+with air at the same rate unless a fresh gas is already flowing. Together they hold the arterial carbon dioxide at 40 mmHg. Entering
 nitrous oxide also adds an oxygen row, starting at 21% of the fresh gas. Gas
 flows and ventilation are rounded to the nearest 0.1 L/min.
 

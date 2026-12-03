@@ -71,6 +71,12 @@ ensureGasVentilation <- function(DT, weight = 70, reference = NULL) {
   if (!any(drug %in% gasDrugNames())) return(DT)
 
   default <- as.character(defaultGasVentilation(weight))
+  # A ventilation row the rules add, or complete, is in the fresh gas
+  # compensation unit, the ventilation row's default since 2026-12-03 (Steven
+  # L. Shafer, 2026-12-02: the Stanford Primus has a fresh gas decoupling
+  # valve).  A row that has a unit, the user's or a link's, keeps it.
+  defaultUnits <- GAS_VENTILATION_FGC_UNITS
+  defaultFGC <- as.character(defaultGasVentilation(weight, compensated = TRUE))
   vent <- which(drug == "ventilation")
   # a row in the fresh gas compensation unit (GAS_VENTILATION_FGC_UNITS)
   # takes that unit's default and floor
@@ -93,13 +99,13 @@ ensureGasVentilation <- function(DT, weight = 70, reference = NULL) {
   # A ventilation with a rate and no time or no units, and no complete row
   # beside it, would be dropped whole by cleanDoseTable() and the patient
   # left apnoeic, the simulation stopping for hypoxia within the minute: it
-  # is given the time 0 and L/min, as a row with no usable rate is below
-  # (Gemini's round-4 audit, C-01)
+  # is given the time 0 and the default unit, as a row with no usable rate is
+  # below (Gemini's round-4 audit, C-01)
   unfinished <- setdiff(vent[!(is.na(dose) | dose <= 0)], kept)
   if (length(kept) == 0 && length(unfinished) > 0) {
     for (col in c("Time", "Units")) DT[[col]] <- as.character(DT[[col]])
     DT$Time[unfinished][!filled(DT$Time[unfinished])]   <- "0"
-    DT$Units[unfinished][!filled(DT$Units[unfinished])] <- "L/min"
+    DT$Units[unfinished][!filled(DT$Units[unfinished])] <- defaultUnits
     return(ensureGasVentilation(DT, weight, reference))
   }
   first <- gasEarliestRow(as.character(DT$Time), if (length(kept) > 0) kept else vent, reference)
@@ -117,17 +123,16 @@ ensureGasVentilation <- function(DT, weight = 70, reference = NULL) {
     # Insert directly below the last filled row, above the trailing blank rows.
     last <- max(which(drug != ""))
     new  <- DT[last, , drop = FALSE]
-    new$Drug <- "ventilation"; new$Time <- "0"; new$Dose <- default; new$Units <- "L/min"
+    new$Drug <- "ventilation"; new$Time <- "0"; new$Dose <- defaultFGC; new$Units <- defaultUnits
     DT <- rbind(DT[seq_len(last), , drop = FALSE], new, DT[-seq_len(last), , drop = FALSE])
     rownames(DT) <- NULL
   } else {
-    DT$Dose[bad] <- ifelse(fgc(bad), as.character(defaultGasVentilation(weight, compensated = TRUE)),
-                           default)
-    DT$Dose[slow] <- as.character(floor)
     # A row with no time or units would be dropped by cleanDoseTable(), leaving
-    # the patient apneic after all.
+    # the patient apneic after all.  The unit first: it decides the default.
     DT$Time[bad][is.na(DT$Time[bad]) | DT$Time[bad] == ""]    <- "0"
-    DT$Units[bad][is.na(DT$Units[bad]) | DT$Units[bad] == ""] <- "L/min"
+    DT$Units[bad][is.na(DT$Units[bad]) | DT$Units[bad] == ""] <- defaultUnits
+    DT$Dose[bad] <- ifelse(fgc(bad), defaultFGC, default)
+    DT$Dose[slow] <- as.character(floor)
     # ... and with the rows repaired, the floor for the earliest of them
     if (length(bad) > 0) return(ensureGasVentilation(DT, weight, reference))
   }

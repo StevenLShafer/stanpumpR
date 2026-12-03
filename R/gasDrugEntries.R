@@ -363,8 +363,8 @@ BLOOD_GAS_SITES <- c(endTidal = "End-tidal CO2", arterial = "Arterial CO2", sing
 
 #' The carbon dioxide panel's band: 35 to 50 mmHg
 #'
-#' Wider above 40 than below (Steven L. Shafer, 2026-11-30: "Set band at
-#' - 15%, +25%. 'Co2 is good for you'. Quote me."; and 2026-12-02: "let's
+#' Wider above 40 than below (Steven L. Shafer, 2026-11-30:
+#' "Set band at - 15%, +25%. 'Co2 is good for you'. Quote me."; and 2026-12-02: "let's
 #' mark the band for end CO2 as 35-50. High CO2 is OK during anesthesia. It
 #' speeds recovery through increased cerebral blood flow. It also speeds the
 #' onset of spontaneous ventilation. Low CO2 is a problem"), where it was the
@@ -619,7 +619,11 @@ gasBloodGasEntries <- function(sim, xout, phStat = FALSE, carbonDioxideOnly = FA
   if (!is.null(gasDose) && !is.null(sim$ventilation) && !is.null(sim$timeLine)) {
     rows <- gasDose[gasDose$Drug == "ventilation", , drop = FALSE]
     rows <- data.frame(Time = suppressWarnings(as.numeric(rows$Time)),
-                       Dose = suppressWarnings(as.numeric(rows$Dose)))
+                       Dose = suppressWarnings(as.numeric(rows$Dose)),
+                       # the row's unit says which default its band is about
+                       # (rows without a Units column are not compensated)
+                       Compensated = if (is.null(rows$Units)) rep(FALSE, nrow(rows)) else
+                         as.character(rows$Units) %in% GAS_VENTILATION_FGC_UNITS)
     rows <- rows[!is.na(rows$Time) & !is.na(rows$Dose), , drop = FALSE]
     rows <- rows[order(rows$Time), , drop = FALSE]
     if (nrow(rows) > 0) {
@@ -636,7 +640,11 @@ gasBloodGasEntries <- function(sim, xout, phStat = FALSE, carbonDioxideOnly = FA
       again <- duplicated(sim$timeLine)
       i[again] <- findInterval(sim$timeLine[again], rows$Time)
       set <- c(0, rows$Dose)[i + 1]
-      usual <- defaultGasVentilation(sim$weight)
+      # The band is 10% about the default for the unit the ventilation
+      # starts in: 6.2 L/min at 70 kg with fresh gas compensation, the
+      # ventilation row's default unit since 2026-12-03, and 4.5 L/min
+      # without it, where the fresh gas adds the rest
+      usual <- defaultGasVentilation(sim$weight, compensated = rows$Compensated[1])
       vent <- function(y) data.frame(Time = sim$timeLine, Y = y)
       e <- gasEntry(drug = s[["ventilation"]], alveolar = vent(set), brain = vent(sim$ventilation),
                     xout = xout, drugDefaults = NULL, unitLabel = "L/min",

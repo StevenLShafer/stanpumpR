@@ -33,7 +33,8 @@ A regimen written in days goes in most easily with the Time units set to days. D
 | `mg PE` and its rate and IM forms | **fosphenytoin**, in phenytoin sodium equivalents | `mg PE`, `mg PE/min`, `mg PE IM` (phenytoin) |
 | `Plasma target`, `Effect site target` | **target-controlled infusion**: the dose is the target concentration | see [Target-controlled infusion](help:tci) |
 | a bolus, oral, sublingual, intramuscular or intranasal dose followed by `qd`, `bid`, `tid`, `qid` or `q4h`; an oral or sublingual antiseizure dose followed by `qam` or `qpm` | **scheduled dose**, repeated | `mg bid`, `mg PO tid`, `mg PO qpm` |
-| `L/min` | fresh gas flow or ventilation setting | inhaled agents |
+| `L/min` | fresh gas flow, or the ventilation set on a ventilator without fresh gas compensation | inhaled agents |
+| `L/min (FGC)` | the ventilation set on a ventilator with fresh gas compensation, the ventilation row's default; see [Inhaled anesthetics](help:inhaled-agents) | ventilation |
 | `%` | vaporizer setting | inhaled agents |
 
 ## Entries that cannot be read

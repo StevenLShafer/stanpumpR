@@ -42,8 +42,14 @@ section).
 Every number in this document was computed with the engine as it stands, for
 the reference patient unless another is named: a 70~kg, 170~cm man, at
 37\,\degC\ and sea level, with a haemoglobin of 15~g/dL, a shunt of 10\%, an
-I:E ratio of 1:2, and a ventilation set at 4.5~L/min. The worked examples take
-MAC at 40 years. Where this text and the R code differ, the R code is the
+I:E ratio of 1:2, and a ventilation set at 4.5~L/min on a ventilator without
+fresh gas compensation (the ventilation row's unit \code{L/min}), which with
+4.5~L/min of fresh gas delivers 6.2~L/min. The application's own default,
+since 3 December 2026, is a ventilator with fresh gas compensation set to
+that 6.2~L/min (the unit \code{L/min (FGC)},
+section~\ref{sec:defaultvent}); the worked examples keep the ventilator
+without it, because the fresh gas's effect on the ventilation is part of
+what they show. The worked examples take MAC at 40 years. Where this text and the R code differ, the R code is the
 authority.
 
 \tableofcontents
@@ -796,9 +802,9 @@ What the engine's circle leaves out:
 \item \textbf{Fresh gas decoupling} as a mechanism. Some ventilators divert
   the fresh gas during inspiration; the engine models those that do not
   (section~\ref{sec:fgfvent}), and a ventilator that holds the delivered
-  ventilation at its setting is entered with the ventilation row's unit
-  \code{L/min (FGC)}, which delivers the setting, or the fresh gas entering
-  during inspiration where that is more.
+  ventilation at its setting is entered with the ventilation row's default
+  unit, \code{L/min (FGC)}, which delivers the setting, or the fresh gas
+  entering during inspiration where that is more.
 \item \textbf{Spontaneous ventilation}, and with it the fall in ventilation as
   the anesthetic deepens.
 \end{itemize}
@@ -1275,9 +1281,12 @@ at a fixed ventilator setting. Going from a fresh gas flow of 6~L/min for
 induction to 1~L/min for maintenance raises the arterial tension from 37 to
 50~mmHg with the ventilator untouched, which is the observation Shafer wanted
 the plot to show (30 November 2026): \quoted{Changes in the ventilator or in
-the gas flows will change CO2.} A ventilator that decouples the fresh gas does not behave this way and is
-not modelled. One that compensates for it is chosen by the ventilation row's
-unit, \code{L/min (FGC)}: it delivers the ventilation set, or the fresh gas
+the gas flows will change CO2.} A ventilator that decouples the fresh gas, or compensates for it, does not
+behave this way. Its mechanism is not modelled, but its result is: it is the
+ventilation row's default unit, \code{L/min (FGC)} (the default since
+3 December 2026, on Shafer's decision of 2 December, the Dr\"ager Primus at
+Stanford having a fresh gas decoupling valve), and the table here is for the
+row's other unit, \code{L/min}. In \code{L/min (FGC)} the ventilator delivers the ventilation set, or the fresh gas
 that arrives during inspiration where that is more, since a ventilator can
 take its own stroke down to nothing and no further (4.5~L/min set with
 20~L/min of oxygen at 1:2 delivers 7.5).
@@ -1402,7 +1411,7 @@ taken out that a steady state requires. It settles within about five minutes:
 99~mmHg at one minute, 96 at five, with the arterial saturation going from
 95.8\% to 94.8\%. Shafer accepted the start as it is (30 November 2026).
 
-\subsection{The default ventilation}
+\subsection{The default ventilation}\label{sec:defaultvent}
 
 The plot opens on a patient who is ventilated and on air. Shafer (29 November
 2026): \quoted{the plot should open with CO2 of 40. The ventilator and fresh
@@ -1419,6 +1428,21 @@ ventilated and at least on room air.}
 
 The fresh gas adds 1.7~L/min to it: the patient receives 6.2~L/min,
 88~mL/kg/min.
+
+That is the default of a ventilation row in the unit \code{L/min}, a
+ventilator without fresh gas compensation. Since 3 December 2026 the row's
+default unit is \code{L/min (FGC)}, a ventilator with fresh gas compensation
+or decoupling (Shafer, 2 December 2026), which delivers what is set. Its
+default is the ventilation delivered itself, 6.2~L/min at 70~kg, and the air
+the dose table adds is at that rate, 6.2~L/min: the same ventilation
+delivered and the same arterial 40~mmHg, with nothing rebreathed (the
+flowmeters stop rebreathing at 0.89 times the setting), where 4.5~L/min of
+air on the ventilator without compensation leaves nearly a fifth of each
+breath rebreathed. Shafer, of the fresh gas at the start (2 December 2026):
+\quoted{you need to have close to 0 rebreathing at the start of the case
+simply to get the inhaled anesthetic into the patient.} With less rebreathed
+the alveolar oxygen on air settles at 103~mmHg in place of 96, and the
+saturation at 95.3\% in place of 94.8\%.
 
 \subsection{The panels and their normal ranges}
 

@@ -732,9 +732,13 @@ scheduledUnits <- c(
 # Kept out of allUnits, which lists the mass-based units offered for
 # IV/PO/SL/IM/IN/RA
 # drugs, but they are legitimate entries in the dose table.
-# The ventilation row's second unit: the ventilation delivered as set, the
-# fresh gas adding nothing to it (a ventilator with fresh gas compensation or
-# decoupling; Steven L. Shafer, 2026-12-01).  R/advanceClosedFormGas.R.
+# The ventilation row's unit for a ventilator with fresh gas compensation or
+# decoupling: the ventilation delivered as set, the fresh gas adding nothing
+# to it (Steven L. Shafer, 2026-12-01; R/advanceClosedFormGas.R).  The row's
+# DEFAULT unit since 2026-12-03 (Shafer, 2026-12-02: the Stanford Primus has
+# a fresh gas decoupling valve): Default.Units in drugDefaults_global.csv,
+# and what ensureGasVentilation() gives a row it adds or completes.  "L/min",
+# the fresh gas adding to the breath, stays the row's other unit.
 GAS_VENTILATION_FGC_UNITS <- "L/min (FGC)"
 gasUnits <- c("L/min", GAS_VENTILATION_FGC_UNITS, "%")
 

@@ -1,6 +1,6 @@
 ## What to look for
 
-Nitrous oxide 4 L/min with oxygen 2 L/min, a fresh gas of two-thirds nitrous oxide, at a minute ventilation of 6 L/min, for an hour, in a 70 kg, 40-year-old man. Press **Visualizer** under the plot and **Play**.
+Nitrous oxide 4 L/min with oxygen 2 L/min, a fresh gas of two-thirds nitrous oxide, with the ventilator at 8.3 L/min (FGC), for an hour, in a 70 kg, 40-year-old man. Press **Visualizer** under the plot and **Play**.
 
 **The boxes are drawn to scale.** Nitrous oxide is barely soluble anywhere: the vessel-rich group holds 2.5 L of the gas, no more than the lungs, muscle 17.8 L and fat 15.7 L, less than muscle. The largest is seven times the smallest, inside the visualizer's limit of ten, so every width is in proportion. Compare [sevoflurane](scenario:visualizer-sevoflurane-washin), whose fat holds 493 L.
 

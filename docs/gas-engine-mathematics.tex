@@ -195,7 +195,17 @@ I:E ratio of 1:2 and $e$ the fresh gas's expansion
 \]
 rounded to 0.1~L/min from 1~L/min and to two significant figures below it.
 It is in proportion to total weight, as the oxygen consumption is, in both
-cases. The dose table starts a gas with air at the same rate.
+cases. The dose table starts a gas with air at the same rate. That is the
+default of a ventilation row in the unit \code{L/min}. A row in the unit
+\code{L/min (FGC)}, fresh gas compensation (section~\ref{sec:circuit}), which
+is the unit of a row the dose table adds (since 3 December 2026; Shafer,
+2 December 2026), is delivered as set, so its default is the same expression
+without the fresh gas's term,
+\[
+  \MV^{\text{set}} = \frac{\VA^{40}}{1 - d}\;\frac{W}{70}
+  = 6.2\;\frac{W}{70}\ \text{L/min},
+\]
+the same ventilation delivered.
 
 \subsection{Cardiac output off normal}\label{sec:cardiac}
 
@@ -479,7 +489,9 @@ circuit can give.
 Rebreathing stops when $Q \ge \MV + u^+$. By equation~\eqref{eq:mv} that is
 $Q \ge (\MV^{\text{set}} + u^+)/(1 - \phi)$: with no uptake, a flowmeter
 reading of $1/((1 - \phi)\,e) = 1.33$ times the set ventilation at an I:E
-ratio of 1:2, 37\,\degC\ and sea level.
+ratio of 1:2, 37\,\degC\ and sea level. With fresh gas compensation
+$\MV = \MV^{\text{set}}$ and it is $Q \ge \MV^{\text{set}} + u^+$, a
+flowmeter reading of $1/e = 0.89$ times the set ventilation.
 
 \subsection{The circle's reservoir of exhaled gas}\label{sec:reservoir}
 

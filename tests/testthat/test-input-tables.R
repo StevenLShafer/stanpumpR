@@ -134,8 +134,10 @@ test_that("ensureGasVentilation: adds a ventilation row as soon as a gas is name
   # Inserted below the last filled row, above the trailing blanks.
   expect_equal(out$Drug, c("propofol", "nitrousOxide", "ventilation", "", ""))
   expect_equal(out[3, "Time"], "0")
-  expect_equal(out[3, "Units"], "L/min")
-  expect_equal(as.numeric(out[3, "Dose"]), defaultGasVentilation(60))
+  # in the row's default unit, fresh gas compensation, at that unit's default
+  # (Shafer, 2026-12-02; the default since 2026-12-03)
+  expect_equal(out[3, "Units"], GAS_VENTILATION_FGC_UNITS)
+  expect_equal(as.numeric(out[3, "Dose"]), defaultGasVentilation(60, compensated = TRUE))
   expect_gt(as.numeric(out[3, "Dose"]), 0)
   expect_true(validateDoseTableInput(out))
   # Idempotent: a second pass changes nothing.
@@ -153,9 +155,15 @@ test_that("ensureGasVentilation: replaces a zero, blank or negative ventilation,
     expect_equal(as.numeric(out$Dose[2]), defaultGasVentilation(70))
   }
   # Blank time and units are filled in too, or the row would be dropped on cleaning.
+  # A row with no unit takes the default unit, fresh gas compensation, and
+  # that unit's default rate; a row in L/min keeps L/min and its 4.5
   out <- ensureGasVentilation(mk("", time = "", units = ""), weight = 70)
   expect_equal(out[2, "Time"], "0")
-  expect_equal(out[2, "Units"], "L/min")
+  expect_equal(out[2, "Units"], GAS_VENTILATION_FGC_UNITS)
+  expect_equal(out[2, "Dose"], "6.2")
+  out <- ensureGasVentilation(mk("", time = "", units = "L/min"), weight = 70)
+  expect_equal(out[2, c("Time", "Dose", "Units")],
+               data.frame(Time = "0", Dose = "4.5", Units = "L/min"), ignore_attr = TRUE)
 
   expect_identical(ensureGasVentilation(mk("6"), weight = 70), mk("6"))
 })
@@ -554,7 +562,8 @@ test_that("applyGasTableRules: nitrous oxide alone yields oxygen and ventilation
   out <- applyGasTableRules(DT, weight = 60)
   expect_equal(out$Drug, c("nitrousOxide", "oxygen", "ventilation", ""))
   expect_equal(out$Dose[2], "0.53")                      # 0.21 / 0.79 * 2 = 0.53
-  expect_equal(as.numeric(out$Dose[3]), defaultGasVentilation(60))
+  expect_equal(as.numeric(out$Dose[3]), defaultGasVentilation(60, compensated = TRUE))
+  expect_equal(out$Units[3], GAS_VENTILATION_FGC_UNITS)
   expect_true(validateDoseTableInput(out))
   expect_identical(applyGasTableRules(out, weight = 60), out)
   expect_identical(applyGasTableRules(doseTableInit, 60), doseTableInit)
@@ -687,8 +696,10 @@ test_that("air is added when the fresh gas at the start brings less oxygen than 
                                          stringsAsFactors = FALSE)
   # 0.26 L/min consumed at 70 kg, read at the flowmeter
   expect_equal(gasOxygenAtFlowmeter(70), 0.0035 * 70 * 293.15 / 273.15)
+  # the air is at the ventilation's rate, 6.2 L/min in the default unit,
+  # L/min (FGC), since 2026-12-03 (it was 4.5 with the row in L/min)
   short <- applyGasTableRules(gas("oxygen", "0.2"), 70)
-  expect_equal(short$Dose[short$Drug == "air"], "4.5")
+  expect_equal(short$Dose[short$Drug == "air"], "6.2")
   expect_equal(short$Dose[short$Drug == "oxygen"], "0.2")
   # the rules settle: a second pass changes nothing
   expect_identical(applyGasTableRules(short, 70), short)
@@ -698,10 +709,10 @@ test_that("air is added when the fresh gas at the start brings less oxygen than 
   # nitrous oxide alone at 0.1 L/min, whose 21% of oxygen rounds to 0
   # (Gemini's round-3 audit, G-01)
   n2o <- applyGasTableRules(gas("nitrousOxide", "0.1"), 70)
-  expect_equal(n2o$Dose[n2o$Drug == "air"], "4.5")
+  expect_equal(n2o$Dose[n2o$Drug == "air"], "6.2")
   # an air flow at 0 for the start is set; one above 0 is the user's
   closed <- applyGasTableRules(gas(c("oxygen", "air"), c("0.2", "0")), 70)
-  expect_equal(closed$Dose[closed$Drug == "air"], "4.5")
+  expect_equal(closed$Dose[closed$Drug == "air"], "6.2")
   low <- applyGasTableRules(gas(c("oxygen", "air"), c("0.2", "0.1")), 70)
   expect_equal(low$Dose[low$Drug == "air"], "0.1")
   # a larger patient consumes more: 0.3 L/min is short at 100 kg
@@ -901,11 +912,65 @@ test_that("a ventilation with a rate and no time or units is completed, not drop
     out <- cleanDoseTable(applyGasTableRules(dt, weight = 70))
     vent <- out[out$Drug == "ventilation", ]
     expect_equal(nrow(vent), 1)
-    expect_equal(c(vent$Time, vent$Dose, vent$Units), c("0", "4.5", "L/min"))
+    # with no unit the row takes the default unit, fresh gas compensation
+    # (since 2026-12-03), whose floor at 70 kg is 4.8 L/min, so the 4.5 typed
+    # is raised to it; with its unit and no time it is kept as typed
+    expect_equal(c(vent$Time, vent$Dose, vent$Units),
+                 if (blank == "Units") c("0", "4.8", GAS_VENTILATION_FGC_UNITS) else c("0", "4.5", "L/min"))
     expect_true("air" %in% out$Drug)
   }
   # a complete row beside it is the ventilation; the unfinished one is left
   dt <- data.frame(Drug = c("ventilation", "ventilation"), Time = c("0", ""),
                    Dose = c("4.5", "6"), Units = "L/min", stringsAsFactors = FALSE)
   expect_equal(ensureGasVentilation(dt, weight = 70), dt)
+})
+
+
+# Steven L. Shafer, 2026-12-02: fresh gas compensation is the default unit of
+# the ventilation row (the default since 2026-12-03).  The Stanford Draeger
+# Primus has a fresh gas decoupling valve.  Air still starts at the
+# ventilation's rate, and a row that already carries a unit keeps it.
+test_that("the rules add the ventilation in L/min (FGC), with air at its rate", {
+  dt <- data.frame(Drug = c("sevoflurane", ""), Time = c("0", ""), Dose = c("0", ""),
+                   Units = c("%", ""), stringsAsFactors = FALSE)
+  out <- applyGasTableRules(dt, weight = 70)
+  vent <- out[out$Drug == "ventilation", ]
+  expect_equal(c(vent$Time, vent$Dose, vent$Units), c("0", "6.2", GAS_VENTILATION_FGC_UNITS))
+  air <- out[out$Drug == "air", ]
+  expect_equal(c(air$Time, air$Dose, air$Units), c("0", "6.2", "L/min"))
+  expect_true(validateDoseTableInput(out))
+  expect_identical(applyGasTableRules(out, weight = 70), out)
+  # the library's own default unit, offered first
+  d <- getDrugDefaultsGlobal()
+  expect_equal(d$Default.Units[d$Drug == "ventilation"], GAS_VENTILATION_FGC_UNITS)
+  expect_equal(unlist(d$Units[d$Drug == "ventilation"])[1], GAS_VENTILATION_FGC_UNITS)
+
+  # the plot opens where it did: the same ventilation delivered and an
+  # arterial carbon dioxide of 40 mmHg, with nothing rebreathed
+  sim <- simulateGases(cleanDoseTable(out), weight = 70, age = 40, maximum = 60,
+                       height = 170, sex = "male")
+  expect_equal(max(sim$ventilation), 6.2, tolerance = 1e-8)
+  expect_equal(max(sim$rebreathed, na.rm = TRUE), 0)
+  co2 <- gasCarbonDioxide(sim)
+  expect_equal(co2$PaCO2[1], 40, tolerance = 1e-6)
+  expect_equal(co2$PaCO2[nrow(co2)], 40, tolerance = 0.005)
+})
+
+test_that("a ventilation row in L/min, as an earlier link carries it, is read as before", {
+  link <- data.frame(Drug = c("sevoflurane", "air", "ventilation"), Time = "0",
+                     Dose = c("2", "4.5", "4.5"), Units = c("%", "L/min", "L/min"),
+                     stringsAsFactors = FALSE)
+  expect_identical(applyGasTableRules(link, weight = 70), link)
+  # its own default and its own floor, not fresh gas compensation's
+  zero <- link
+  zero$Dose[3] <- "0"
+  expect_identical(applyGasTableRules(zero, weight = 70), link)
+  low <- link
+  low$Dose[3] <- "1"
+  out <- applyGasTableRules(low, weight = 70)
+  expect_equal(c(out$Dose[3], out$Units[3]), c("3.5", "L/min"))
+  # and one in L/min (FGC) below its floor is raised to that unit's
+  low$Units[3] <- GAS_VENTILATION_FGC_UNITS
+  out <- applyGasTableRules(low, weight = 70)
+  expect_equal(c(out$Dose[3], out$Units[3]), c("4.8", GAS_VENTILATION_FGC_UNITS))
 })
