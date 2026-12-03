@@ -189,8 +189,10 @@ test_that("every scenario runs through the simulation engine", {
     }
     gas <- d[isGasDrug(d$Drug), ]
     if (nrow(gas) > 0) {
-      sim <- simulateGases(gas, weight = p$weight, age = p$age, maximum = s$options$maximum)
+      # As the app runs it: the patient and the scenario's physiology events
+      sim <- helpScenarioGasRun(s)
       expect_false(is.null(sim), info = s$id)
+      expect_null(gasHypoxiaStop(sim), info = s$id)
     }
   }
 })
@@ -410,21 +412,149 @@ test_that("every scenario with a ventilator is in L/min (FGC)", {
 # being a round number of L/min: 6.2 L/min at 70 kg settles at 35.08, and
 # 6.3 at 34.5, which this refuses.  A scenario cannot set the Physiology
 # panel (loading one puts it back to normal), so the patient's weight,
-# height, age and sex are all the run needs.
+# height, age and sex and the scenario's physiology events are all the run
+# needs (helpScenarioGasRun()).  A scenario whose event lowers the end-tidal
+# carbon dioxide (the endobronchial tube, a fall in cardiac output) sets its
+# ventilator lower from the start, and is held to the same 34.9.
 test_that("no scenario with a ventilator takes the end-tidal carbon dioxide below 35 mmHg", {
   n <- 0
   for (s in helpScenarios()) {
     doses <- s$doses[isGasDrug(s$doses$Drug), , drop = FALSE]
     if (!any(doses$Drug == "ventilation")) next
     n <- n + 1
-    o <- s$options
-    sim <- simulateGases(doses, weight = s$patient$weight, age = s$patient$age,
-                         maximum = o$maximum, height = s$patient$height,
-                         sex = s$patient$sex)
+    sim <- helpScenarioGasRun(s)
     co2 <- gasCarbonDioxide(sim)
     expect_gte(min(co2$PETCO2), 34.9, label = paste(s$id, "lowest end-tidal carbon dioxide"))
   }
-  expect_gte(n, 10)
+  expect_gte(n, 16)
+})
+
+# Steven L. Shafer, 2026-12-03: "several teaching scenarios that fully
+# exercise the gas engine".  A scenario can carry physiology events, which
+# load as the rows Create event writes.
+test_that("a scenario carries physiology events as the event table holds them", {
+  s <- helpScenarioById("endobronchial-intubation")
+  et <- helpScenarioEventTable(s)
+  expect_equal(names(et), names(eventTableInit))
+  expect_equal(et$Event, rep(PHYSIOLOGY_EVENT_NAME, 2))
+  expect_equal(et$Settings, c("endobronchial=1", PHYSIOLOGY_EVENT_NORMAL_TEXT))
+  expect_null(physiologyEventsProblem(et))
+  ev <- physiologyEventsFrom(et)
+  expect_equal(ev$Time, c(20, 30))
+  expect_equal(ev$endobronchial, c(1, 0))
+  expect_equal(ev$shunt, c(ENDOBRONCHIAL_SHUNT_FRACTION, GAS_SHUNT_ANESTHESIA))
+
+  # The page says what each event sets, in words
+  html <- helpScenarioPageHTML(s$id)
+  expect_match(html, "Endobronchial intubation, shunt 50%", fixed = TRUE)
+  expect_match(html, "Normal physiology", fixed = TRUE)
+  expect_equal(helpPhysiologyEventText(""), "")
+  expect_equal(helpPhysiologyEventText("cardiac=0.5;metabolism=2"),
+               "Cardiac output 0.5 times normal, metabolism 2 times normal")
+
+  # An ordinary event beside a physiology event carries no settings
+  mixed <- helpEvents(c(2, "Intubation"), list(20, PHYSIOLOGY_EVENT_NAME, c(cardiac = 0.5)))
+  expect_equal(mixed$Settings, c("", "cardiac=0.5"))
+  # A scenario with ordinary events only is as it was
+  expect_null(helpEvents(c(2, "Intubation"))$Settings)
+})
+
+test_that("helpScenarioCheck refuses a physiology event it cannot load", {
+  base <- function(events) helpScenario(
+    "x", "X", "Inhaled anesthetics", "x",
+    doses = helpDoses(c("ventilation", 0, 6.2, "L/min (FGC)"), c("oxygen", 0, 2, "L/min"),
+                      c("sevoflurane", 0, 2, "%")),
+    events = events, maximum = 60, addedPlots = PLOT_ID_EVENTS)
+  good <- base(helpEvents(list(10, PHYSIOLOGY_EVENT_NAME, c(cardiac = 0.5))))
+  expect_length(helpScenarioCheck(good), 0)
+  # no settings at all
+  expect_true(any(grepl("no settings", helpScenarioCheck(
+    base(data.frame(Time = 10, Event = PHYSIOLOGY_EVENT_NAME))))))
+  # settings the event table cannot read
+  bad <- good
+  bad$events$Settings <- "cardiac=fast"
+  expect_gt(length(helpScenarioCheck(bad)), 0)
+  # two at one time
+  twice <- base(helpEvents(list(10, PHYSIOLOGY_EVENT_NAME, c(cardiac = 0.5)),
+                           list(10, PHYSIOLOGY_EVENT_NAME, c(cardiac = 2))))
+  expect_true(any(grepl("at one time", helpScenarioCheck(twice))))
+  # an out-of-range setting is refused where the scenario is written
+  expect_error(helpEvents(list(10, PHYSIOLOGY_EVENT_NAME, c(cardiac = 100))))
+})
+
+# The six gas scenarios of 2026-12-03, each run as the app runs it: the dose
+# table is one the rules leave alone, nothing stops for hypoxia, and the
+# numbers their pages quote are the engine's.
+test_that("the gas scenarios of 2026-12-03 show what their pages say", {
+  at <- function(sim, minute) which.min(abs(sim$timeLine - minute))
+  ids <- c("low-flow-anesthesia", "diffusion-hypoxia", "endobronchial-intubation",
+           "low-cardiac-output", "desflurane-at-altitude", "rising-metabolism")
+  sims <- list()
+  for (id in ids) {
+    s <- helpScenarioById(id)
+    events <- physiologyEventsFrom(helpScenarioEventTable(s))
+    altitude <- if (nrow(events) && events$Time[1] <= 0) events$altitude[1] else 0
+    DT <- data.frame(Drug = s$doses$Drug, Time = as.character(s$doses$Time),
+                     Dose = as.character(s$doses$Dose), Units = s$doses$Units,
+                     stringsAsFactors = FALSE)
+    ruled <- applyGasTableRules(DT, s$patient$weight, altitude)
+    expect_equal(ruled[ruled$Drug != "", ], DT, ignore_attr = TRUE, info = id)
+    sims[[id]] <- helpScenarioGasRun(s)
+    expect_null(gasHypoxiaStop(sims[[id]]), info = id)
+  }
+
+  # Low flow: the rebreathed share, and the inspired oxygen drifting down
+  sim <- sims[["low-flow-anesthesia"]]
+  expect_equal(round(sim$rebreathed[c(at(sim, 5), at(sim, 20), at(sim, 60))], 2), c(0, 0.81, 0.91))
+  fio2 <- gasInspiredShown(sim, "oxygen", basis = "dry")
+  expect_equal(round(fio2[c(at(sim, 5), at(sim, 60), at(sim, 119))]), c(46, 40, 36))
+
+  # Nitrous oxide leaving on air: the arterial oxygen dips and recovers
+  sim <- sims[["diffusion-hypoxia"]]
+  ox <- gasRunArterialOxygen(sim)
+  after <- sim$timeLine > 45
+  expect_equal(round(min(ox$SaO2[after]), 1), 94.6)
+  expect_gt(utils::tail(ox$shown, 1), min(ox$shown[after]) + 1)
+
+  # The tube: saturation, and end-tidal against arterial carbon dioxide
+  sim <- sims[["endobronchial-intubation"]]
+  ox <- gasRunArterialOxygen(sim)
+  co2 <- gasCarbonDioxide(sim)
+  expect_equal(round(min(ox$SaO2), 1), 79.5)
+  before <- at(sim, 19.9); during <- at(sim, 29.9)
+  expect_lt(co2$PETCO2[during], co2$PETCO2[before])
+  expect_gt(co2$PaCO2[during], co2$PaCO2[before])
+  expect_gt(ox$SaO2[at(sim, 31)], 98.9)
+
+  # Cardiac output: the capnogram falls, the end-tidal agent rises
+  sim <- sims[["low-cardiac-output"]]
+  co2 <- gasCarbonDioxide(sim)
+  expect_equal(round(co2$PETCO2[c(at(sim, 39.8), at(sim, 43))]), c(40, 36))
+  sevo <- gasEndTidalShown(sim, "sevoflurane")
+  expect_equal(round(sevo[c(at(sim, 39.8), at(sim, 69.8))], 2), c(1.60, 1.90))
+
+  # Altitude: the same dial, less anesthetic
+  sim <- sims[["desflurane-at-altitude"]]
+  expect_equal(round(utils::tail(gasEndTidalMac(sim), 1), 2), 0.59)
+  expect_equal(round(gasInspiredShown(sim, "oxygen", basis = "dry")[at(sim, 30)]), 30)
+
+  # Metabolism: the carbon dioxide rises, and the ventilation brings it back
+  sim <- sims[["rising-metabolism"]]
+  co2 <- gasCarbonDioxide(sim)
+  expect_equal(round(co2$PETCO2[at(sim, 39.8)], 1), 46.9)
+  expect_equal(round(utils::tail(co2$PETCO2, 1), 1), 36.0)
+})
+
+# The scenarios' Visualizer pictures (data-raw/help-scenario-visualizers.R)
+# are in the package, and each page shows its own.
+test_that("each gas scenario of 2026-12-03 has its Visualizer picture", {
+  for (id in c("low-flow-anesthesia", "diffusion-hypoxia", "endobronchial-intubation",
+               "low-cardiac-output", "desflurane-at-altitude", "rising-metabolism")) {
+    file <- sprintf("scenario-%s-visualizer.png", id)
+    expect_true(file.exists(system.file("www", "help", file, package = "stanpumpR")), info = id)
+    page <- readLines(system.file("app-help", "scenarios", paste0(id, ".md"), package = "stanpumpR"))
+    expect_true(any(grepl(paste0("stanpumpr-assets/help/", file), page, fixed = TRUE)), info = id)
+  }
 })
 
 # The emergence scenarios set the ventilator once, for an end-tidal carbon
