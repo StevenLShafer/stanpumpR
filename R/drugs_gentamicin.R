@@ -75,29 +75,33 @@
 #
 # PREGNANCY
 # =========
-# Ansari, Carvalho, Shafer and Flood (Anesth Analg 2016;122:786-804, Table 7
-# and text, from Zaske 1980 and others): "Increased volume of distribution
-# and increased clearance result in low peak concentrations", so that "the
-# typical dosing interval should be 6 hours, not 8 hours".  The review
-# prints no factor for gentamicin itself; its physiological statement is
-# that renal blood flow and glomerular filtration are "increased 50% by the
-# second trimester".  With the Patient Profile's Pregnant field on, the
-# de-indexed eGFR the published clearance reads is multiplied by
-# PREGNANCY_GFR_FACTOR = 1.5 (R/constants.R), and Smit's clearance is linear
-# in it, so CL rises by 1.5.  The larger volume is NOT applied, as the review
-# gives no figure, so the simulated peak in a parturient is too high and the
-# trough about right.
-# The factor is applied only when the serum creatinine is left blank
-# (pregnancyGfrFactor()): a pregnant woman's measured creatinine is already
-# low, and the renal estimate made from it already carries the rise.
+# Popovic, Grujic and Sabo (J Clin Pharm Ther 2007;32:595-602, Table 2, read
+# on the page image; papers/digests/PMID_18021337.md): 4 mg/kg IV at
+# induction, 18 women at caesarean section at term against 4 non-pregnant
+# women at gynaecological surgery, one-compartment analysis of two samples
+# each.  Clearance 3.6 against 3.41 L/h (x 1.056) and Vd 9.05 against 12.05 L
+# (x 0.751), so with the Patient Profile's Pregnant field on the clearance is
+# multiplied by GENTAMICIN_PREGNANCY_CL and both volumes by
+# GENTAMICIN_PREGNANCY_V.  Chosen by Steven L. Shafer on 2026-12-02 ("Most
+# recent model usually wins") over the rise in filtration the library applied
+# until then (eGFR x 1.5, so CL x 1.5, from Lazebnik 1985's shorter half-life
+# at 28-34 weeks and Ansari 2016's physiology), and over Zaske 1980, whose
+# patients were postpartum.
+# The clearance factor is applied only when the serum creatinine is left blank,
+# as the rise in filtration was (pregnancyGfrFactor()): a measured creatinine
+# already carries what pregnancy does to the renal estimate.  The volume
+# factor does not depend on the creatinine and is applied whenever the field
+# is on.  The groups were not matched (81 against 66 kg, a larger weight-based
+# dose in the pregnant women), the ratios are of absolute values, and the
+# non-pregnant group is 4 women, so the factors are uncertain.
 # See R/pregnancy.R.
 #
 # References
 # ----------
 # Smit C et al., J Antimicrob Chemother 2020;75:3286-3292.
 #   https://doi.org/10.1093/jac/dkaa312
-# Ansari J, Carvalho B, Shafer SL, Flood P.  Anesth Analg 2016;122:786-804.
-#   https://doi.org/10.1213/ANE.0000000000001143 (pregnancy)
+# Popovic J, Grujic Z, Sabo A.  J Clin Pharm Ther 2007;32:595-602.
+#   https://doi.org/10.1111/j.1365-2710.2007.00864.x (pregnancy)
 # Kashuba ADM et al., Antimicrob Agents Chemother 1999;43:623-629.
 #   https://doi.org/10.1128/AAC.43.3.623
 # Sader HS et al., Open Forum Infect Dis 2023;10:ofad058.
@@ -117,6 +121,11 @@
 # 2026-11-19, after Carbon's second repository audit, A2-F4; see the header).
 GENTAMICIN_COHORT <- list(weight = 90, height = 175, age = 69.5, men = 347, women = 195)
 
+# Popovic 2007, Table 2: caesarean at term (n = 18) over non-pregnant (n = 4),
+# clearance and one-compartment volume (see the header; Shafer, 2026-12-02).
+GENTAMICIN_PREGNANCY_CL <- 3.6 / 3.41
+GENTAMICIN_PREGNANCY_V  <- 9.05 / 12.05
+
 #' Gentamicin pharmacokinetics
 #'
 #' @inheritParams cefazolin
@@ -126,9 +135,9 @@ GENTAMICIN_COHORT <- list(weight = 90, height = 175, age = 69.5, men = 347, wome
 #'   scale the peripheral volume and intercompartmental clearance to fat-free
 #'   mass; when \code{FALSE}, use total body weight and the published fixed
 #'   peripheral parameters.
-#' @param pregnant is the patient pregnant?  \code{TRUE} multiplies the eGFR
-#'   the clearance reads by 1.5, the rise in glomerular filtration of
-#'   pregnancy (Ansari 2016; see the file's header).
+#' @param pregnant is the patient pregnant?  \code{TRUE} multiplies both
+#'   volumes by 0.751 and, when the creatinine is blank, the clearance by
+#'   1.056 (Popovic 2007; see the file's header).
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @export
 gentamicin <- function(weight, height, age, sex, adjustToFFM = TRUE,
@@ -148,15 +157,16 @@ gentamicin <- function(weight, height, age, sex, adjustToFFM = TRUE,
 
   G <- egfrDeindexed(pkW, height, age, sex,         # mL/min
                      adultEquivalentCreatinine(creatinine, age, sex))
-  # Pregnancy (see the header): the renal term alone.
-  gfrPregnancy <- pregnancyGfrFactor(pregnant, creatinine)
-  G <- G * gfrPregnancy
+  # Pregnancy (see the header): Popovic 2007's ratios, the clearance's only
+  # when the creatinine is blank.
+  clPregnancy <- if (isTRUE(pregnant) && is.null(creatinine)) GENTAMICIN_PREGNANCY_CL else 1
+  vPregnancy  <- if (isTRUE(pregnant)) GENTAMICIN_PREGNANCY_V else 1
   ICU <- 0                                         # not an input; not in ICU
 
-  cl1 <- 3.53 * (G / 74) * 0.751^ICU / 60          # L/min
-  v1  <- 16.6 * size$volume
+  cl1 <- 3.53 * (G / 74) * 0.751^ICU / 60 * clPregnancy   # L/min
+  v1  <- 16.6 * size$volume * vPregnancy
   cl2 <- 1.48 / 60 * sizeFree$clearance
-  v2  <- 13.4 * sizeFree$volume
+  v2  <- 13.4 * sizeFree$volume * vPregnancy
   v3  <- 1                                         # no third compartment
   cl3 <- 0
 
@@ -188,9 +198,11 @@ gentamicin <- function(weight, height, age, sex, adjustToFFM = TRUE,
     "from the entered creatinine or an assumed normal one; not in ICU. ",
     "https://doi.org/10.1093/jac/dkaa312"
   )
-  if (gfrPregnancy != 1) {
+  if (isTRUE(pregnant)) {
     reference <- paste0(reference, "; ", pregnancyReference(
-      paste0("eGFR x ", PREGNANCY_GFR_FACTOR)))
+      paste0(if (clPregnancy != 1) sprintf("CL x %.3f, ", clPregnancy),
+             sprintf("V1 and V2 x %.3f", vPregnancy)),
+      "Popovic J et al., J Clin Pharm Ther 2007;32:595-602"))
   }
 
   return(

@@ -155,10 +155,9 @@ test_that("the rise in filtration reaches a renal term only when the creatinine 
                  info = drug)
     expect_no_match(pkOf(drug, TRUE, creatinine = 0.6)$reference, "pregnancy:", info = drug)
   }
-  # The three antibiotics the review names: gentamicin linear in its eGFR,
-  # cefazolin a power of 0.586, vancomycin linear with an intercept
-  expect_equal(setOf(pkOf("gentamicin", TRUE))$cl1 / setOf(pkOf("gentamicin", FALSE))$cl1,
-               PREGNANCY_GFR_FACTOR, tolerance = 1e-6)
+  # Two of the antibiotics the review names: cefazolin a power of 0.586,
+  # vancomycin linear with an intercept.  Gentamicin, the third, follows
+  # Popovic 2007's measured ratios since 2026-12-02 (test-drugs-gentamicin.R).
   expect_equal(setOf(pkOf("cefazolin", TRUE))$cl1 / setOf(pkOf("cefazolin", FALSE))$cl1,
                PREGNANCY_GFR_FACTOR^0.586, tolerance = 1e-6)
   # Vancomycin: Thomson's term at 1.5 x the creatinine clearance it reads
@@ -295,7 +294,7 @@ test_that("the help's pregnancy table is built from the models", {
   rowOf <- function(drug) grep(sprintf("help:drugs/%s)", drug), strsplit(md, "\n")[[1]],
                                value = TRUE, fixed = TRUE)[1]
   expect_match(rowOf("morphine"), "\\| 1\\.7 \\| 1 \\|")
-  expect_match(rowOf("gentamicin"), "\\| 1\\.5 \\| 1 \\|")
+  expect_match(rowOf("gentamicin"), "\\| 1\\.06 \\| 0\\.751 \\|")   # Popovic 2007
   expect_match(rowOf("lamotrigine"), "\\| 2\\.3 \\| 1 \\|")
   expect_match(rowOf("lamotrigine"), "](https://doi.org/", fixed = TRUE)
   expect_match(md, "**Adjusted when Pregnant is ticked**", fixed = TRUE)

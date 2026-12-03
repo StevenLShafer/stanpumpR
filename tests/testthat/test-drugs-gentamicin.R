@@ -52,38 +52,47 @@ test_that("Smit's equations are reproduced with de-indexed eGFR", {
   expect_equal(y$v1, 33.2); expect_equal(y$v2, 13.4); expect_equal(y$cl2, x$cl2)
 })
 
-test_that("the Pregnant field applies the review's factor (R/pregnancy.R)", {
-  # A woman of 30 years, 70 kg, 165 cm, fat-free-mass scaling on.  eGFR x 1.5, so CL x 1.5.
-  # The values are those the model gives with the flag on; test-pregnancy.R
-  # checks the ratio against the flag off and that nothing else moves.
+test_that("the Pregnant field applies Popovic 2007's ratios (R/pregnancy.R)", {
+  # A woman of 30 years, 70 kg, 165 cm, fat-free-mass scaling on.  CL x 3.6/3.41
+  # and V1, V2 x 9.05/12.05 (Shafer, 2026-12-02; until then eGFR x 1.5, which
+  # gave V1 13.38117788 and CL 0.1102026358).  test-pregnancy.R checks the
+  # ratios against the flag off.
   actual <- gentamicin(70, 165, 30, "female", pregnant = TRUE)$PK$default
-  expect_equal_rounded(13.38117788, actual$v1)
-  expect_equal_rounded(10.80167371 / cohortFactorsIndependent(GENTAMICIN_COHORT)$volume,
+  expect_equal(GENTAMICIN_PREGNANCY_CL, 3.6 / 3.41)
+  expect_equal(GENTAMICIN_PREGNANCY_V, 9.05 / 12.05)
+  expect_equal_rounded(10.0497643, actual$v1)
+  expect_equal_rounded(10.80167371 * GENTAMICIN_PREGNANCY_V /
+                         cohortFactorsIndependent(GENTAMICIN_COHORT)$volume,
                        actual$v2)    # Vp anchored at Smit's cohort (A2-F4)
   expect_equal_rounded(1, actual$v3)
-  expect_equal_rounded(0.1102026358, actual$cl1)
+  expect_equal_rounded(0.07756197238, actual$cl1)
   expect_equal_rounded(0.02098457399 / cohortFactorsIndependent(GENTAMICIN_COHORT)$clearance,
                        actual$cl2)   # Q anchored at Smit's cohort (A2-F4)
   expect_equal_rounded(0, actual$cl3)
   expect_equal(gentamicin(70, 165, 30, "female")$PK$default,
                gentamicin(70, 165, 30, "female", pregnant = FALSE)$PK$default)
-  expect_match(gentamicin(70, 165, 30, "female", pregnant = TRUE)$reference, "Ansari", fixed = TRUE)
-  expect_no_match(gentamicin(70, 165, 30, "female")$reference, "Ansari")
+  expect_match(gentamicin(70, 165, 30, "female", pregnant = TRUE)$reference, "Popovic", fixed = TRUE)
+  expect_no_match(gentamicin(70, 165, 30, "female")$reference, "Popovic")
 })
 
-test_that("pregnancy: a measured creatinine gives no pregnancy change", {
-  # The rise in filtration is applied only when the creatinine is blank
-  # (pregnancyGfrFactor()): a pregnant woman's measured creatinine is already
-  # low, and the renal estimate made from it already carries the rise.
-  m1 <- gentamicin(70, 165, 30, "female", creatinine = 0.6, pregnant = TRUE)
-  m0 <- gentamicin(70, 165, 30, "female", creatinine = 0.6, pregnant = FALSE)
-  expect_identical(m1, m0)
-  expect_no_match(m1$reference, "Ansari")
+test_that("pregnancy: a measured creatinine keeps the clearance and still takes the volumes", {
+  # The clearance factor is applied only when the creatinine is blank: a
+  # pregnant woman's measured creatinine already carries what pregnancy does
+  # to the renal estimate.  The volume factor does not depend on it.
+  m1 <- gentamicin(70, 165, 30, "female", creatinine = 0.6, pregnant = TRUE)$PK$default
+  m0 <- gentamicin(70, 165, 30, "female", creatinine = 0.6, pregnant = FALSE)$PK$default
+  expect_identical(m1$cl1, m0$cl1)
+  expect_identical(m1$cl2, m0$cl2)
+  expect_equal(m1$v1 / m0$v1, GENTAMICIN_PREGNANCY_V)
+  expect_equal(m1$v2 / m0$v2, GENTAMICIN_PREGNANCY_V)
+  expect_no_match(gentamicin(70, 165, 30, "female", creatinine = 0.6, pregnant = TRUE)$reference,
+                  "CL x", fixed = TRUE)
   # and through getDrugPK(), as the app calls it
-  expect_identical(
-    getDrugPK("gentamicin", 70, 165, 30, SEX_FEMALE, creatinine = 0.6, pregnant = TRUE),
-    getDrugPK("gentamicin", 70, 165, 30, SEX_FEMALE, creatinine = 0.6))
-  # with the creatinine blank the factor is applied
+  p1 <- getDrugPK("gentamicin", 70, 165, 30, SEX_FEMALE, creatinine = 0.6, pregnant = TRUE)
+  p0 <- getDrugPK("gentamicin", 70, 165, 30, SEX_FEMALE, creatinine = 0.6)
+  expect_equal(p1$PK[[PK_EVENT_DEFAULT]]$v1 / p0$PK[[PK_EVENT_DEFAULT]]$v1, GENTAMICIN_PREGNANCY_V)
+  expect_equal(p1$PK[[PK_EVENT_DEFAULT]]$cl1, p0$PK[[PK_EVENT_DEFAULT]]$cl1)
+  # with the creatinine blank the clearance factor is applied
   expect_gt(gentamicin(70, 165, 30, "female", pregnant = TRUE)$PK$default$cl1,
             gentamicin(70, 165, 30, "female")$PK$default$cl1)
 })

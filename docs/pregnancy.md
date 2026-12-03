@@ -44,9 +44,10 @@ series; a PBPK prediction; a review.
   2026-11-01, against which Heinonen 2021, Freeman 2008, Stika 2022 and the inverse-variance meta-analysis of
   Schoretsanitis 2020 point the other way or nowhere (`R/drugs_sertraline.R`).
 - **Filtration.** A drug cleared mostly unchanged by filtration whose model reads renal function
-  takes the 50% rise in GFR on that renal term (cefazolin, gentamicin, vancomycin, sugammadex,
+  takes the 50% rise in GFR on that renal term (cefazolin, vancomycin, sugammadex,
   digoxin, fondaparinux, mannitol, hydrochlorothiazide, procainamide), unless drug-specific data
-  contradict it (gabapentin's one peripartum study) or the model's structure caps it
+  contradict it (gabapentin's one peripartum study; gentamicin, which since 2026-12-02 follows Popovic
+  2007's measured ratios, clearance x 1.056 and volumes x 0.751, on Shafer's decision) or the model's structure caps it
   (pregabalin). **New in this change:** the rise is applied only when the serum creatinine is
   blank (`pregnancyGfrFactor()`); a measured pregnant creatinine (about 0.5 to 0.6 mg/dL) already
   carries it, and multiplying again counted it twice. This changes cefazolin, gentamicin and
@@ -80,7 +81,7 @@ bioavailability, and the renal-function estimate; phenytoin's are on Km and Vmax
 | cefazolin |  |  |  | 1.5 | Philipson 1987 | moderate |
 | cefalexin | 1.500 |  |  |  | Philipson 1987 | low |
 | vancomycin |  |  |  | 1.5 | Goyal 2022 | moderate |
-| gentamicin |  |  |  | 1.5 | Groen 2023 | low |
+| gentamicin | 1.056 | 0.751 |  |  | Popovic 2007 | low |
 | dexamethasone | 2.000 | 2.00 |  |  | Tsuei 1980 | moderate |
 | sugammadex |  |  |  | 1.5 | Hodge 2026 | moderate |
 | glycopyrrolate | 1.900 |  |  |  | Ali-Melkkila 1990 | low |
@@ -354,6 +355,9 @@ paywalled. The first list matters most, since each would check a factor the libr
    caesarean-vs-non-pregnant table. Cefazolin unchanged (ke 0.110 vs 0.111/h); gentamicin ke 1.29
    times but total clearance only 5% higher (volume lower); ceftriaxone clearance halved. Confirms
    cefazolin's GFR term, gentamicin's GFR term, and ceftriaxone's `unchanged` classification.
+   (Superseded for gentamicin on 2026-12-02: Steven L. Shafer chose Popovic's ratios over the GFR
+   term, "Most recent model usually wins", so `R/drugs_gentamicin.R` now applies clearance x 1.056
+   and V1 and V2 x 0.751.)
  - **Pacheco LD et al.** *Am J Perinatol* 2007;24:79-82 (PMID 17260328): a narrative corticosteroid
    review; confirms no quantified hydrocortisone pregnancy PK exists and restates the
    betamethasone/dexamethasone pattern (clearance and volume both rise, half-life unchanged).
