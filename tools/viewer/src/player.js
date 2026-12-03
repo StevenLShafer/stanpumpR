@@ -411,6 +411,8 @@ const Player = {
     },
 
     readFile(f) {
+        // A companion shows its hub's run (companions.js; Devin's review of #1182).
+        if (Companions.refusesRuns()) { this.note('Open a run in the first Visualizer window: this window plays in step with it.'); return; }
         f.text().then(s => {
             let r; try { r = JSON.parse(s); } catch (err) { this.message(`${escapeHtml(f.name)} is not JSON: ${escapeHtml(err.message)}`, true); return; }
             this.load(r);
@@ -468,6 +470,8 @@ const Player = {
         View.resetView();
         // The video card, if open, describes the run now shown (CodeRabbit, #688).
         if (typeof Video !== 'undefined' && Video.card && Video.shown() && !Video.busy) Video.describe();
+        // A hub's companions showed the run before this one: they close.
+        Companions.runLoaded();
         return true;
     },
 
@@ -830,7 +834,9 @@ const Player = {
     setView(v) {
         const left = this.view !== v ? Views.get(this.view) : null;
         if (left) left.hide();
+        const changed = this.view !== v;
         this.showView(v);
+        if (changed) Companions.viewChanged(v);
         const spec = Views.get(v);
         if (spec) { spec.show(); spec.resize(); }
         if (v === '3d') View.resize();
@@ -872,7 +878,8 @@ const Player = {
     },
     frame(ts) {
         const t0 = performance.now();
-        if (this.playing && this.run) {
+        // While a video is saved its frames set the time shown, and nothing else.
+        if (this.playing && this.run && !Video.busy) {
             const end = this.run.t[this.run.t.length - 1];
             if (Clock.shared) {
                 // In step with other windows: the time from the shared anchor

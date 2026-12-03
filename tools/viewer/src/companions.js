@@ -90,12 +90,18 @@ const Clock = {
     shared: false,
     anchorT: 0, anchorWall: 0,
     applying: false,    // applying a partner's message: not to be posted back
-    pending: null,      // a partner's state that arrived while a video was being saved
+    pending: null,      // a partner's state that arrived while the video card was open
     now() { return this.anchorT + Player.speed * (Date.now() - this.anchorWall) / 1000; },
+    // The video card holds this window's clock from the moment it opens, not
+    // only while it saves: a Play from another window while the card was open
+    // set this one playing behind it, and the save then filmed a drawing and a
+    // readout from two different times (Devin's review of #1182). What the
+    // others did meanwhile is applied when the card closes (Video.close()).
+    held() { return typeof Video !== 'undefined' && (Video.busy || (!!Video.card && Video.shown())); },
     state() { return { type: 'stanpumpR-viewer-clock', T: Player.T, wall: Date.now(), speed: Player.speed, playing: Player.playing }; },
     // The user changed the clock in this window: tell the others.
     announce() {
-        if (!this.shared || this.applying || Video.busy || !Player.run) return;
+        if (!this.shared || this.applying || this.held() || !Player.run) return;
         const s = this.state();
         this.anchorT = s.T; this.anchorWall = s.wall;
         Companions.post(s, null);
@@ -103,7 +109,7 @@ const Clock = {
     // A partner's clock. Every field is checked: it is another window's word.
     apply(s) {
         if (!s || !Number.isFinite(s.T) || !Number.isFinite(s.wall) || !SPEEDS.includes(s.speed) || typeof s.playing !== 'boolean') return false;
-        if (!Player.run || Video.busy) { this.pending = s; return true; }
+        if (!Player.run || this.held()) { this.pending = s; return true; }
         const r = Player.run, end = r.t[r.t.length - 1];
         this.applying = true;
         try {
@@ -119,7 +125,7 @@ const Clock = {
         } finally { this.applying = false; }
         return true;
     },
-    // After a video is saved: the latest state a partner sent meanwhile.
+    // When the video card closes, or a held run arrives: the latest state a partner sent meanwhile.
     flush() { const s = this.pending; this.pending = null; if (s) this.apply(s); }
 };
 
@@ -127,7 +133,9 @@ const Clock = {
 const COMPANION_POLL_MS = 500;
 const Companions = {
     role: 'hub',            // 'companion' in a window a hub opened
-    windows: Object.create(null),   // view -> { win, token, ready }
+    // The hub's companions: { win, token, ready, view }, view being the view
+    // the window shows now, which its user can change (Devin's review of #1182).
+    list: [],
     openerSearch: null,     // the hub's address as the companion found it
     params: new URLSearchParams(location.search),
 
@@ -157,28 +165,53 @@ const Companions = {
         const spec = Views.get(view);
         if (spec && !spec.canShow(Player.run)) { Player.note(`The ${spec.label} view cannot show this run.`); return; }
         if (location.origin === 'null') { Player.note('Windows that play in step need the Visualizer opened from stanpumpR.'); return; }
-        const c = this.windows[view];
-        if (c && !c.win.closed) { c.win.focus(); return; }
+        // A companion showing that view now, whatever it opened in, is brought to the front.
+        const c = this.list.find(x => x.view === view && !x.win.closed);
+        if (c) { c.win.focus(); return; }
         const token = String(Date.now());
         const url = location.href.split(/[?#]/)[0] + `?t=${token}&companion=1&view=${encodeURIComponent(view)}`;
         const w = window.outerWidth || 1200, h = window.outerHeight || 800;
-        const win = window.open(url, 'stanpumpRViewer-' + view,
+        // A name of its own: a name by view would send this address to a
+        // companion that had opened in that view and since changed to another.
+        const win = window.open(url, 'stanpumpRViewer-' + token,
             `width=${w},height=${h},left=${(window.screenX || 0) + 40},top=${(window.screenY || 0) + 40}`);
         if (!win || win.closed) { Player.note('The browser stopped the new window: allow pop-ups for stanpumpR to open it.'); return; }
         win.focus();
-        this.windows[view] = { win, token, ready: false };
+        this.list.push({ win, token, ready: false, view });
     },
 
     // Every window this one talks to: the hub's open companions, or the companion's hub.
     partners() {
         if (this.role === 'companion') return window.opener && !window.opener.closed ? [window.opener] : [];
-        return Object.values(this.windows).filter(c => c.ready && !c.win.closed).map(c => c.win);
+        return this.list.filter(c => c.ready && !c.win.closed).map(c => c.win);
     },
     post(msg, except) {
         for (const w of this.partners()) if (w !== except) {
             try { w.postMessage(msg, location.origin); } catch (err) { /* a window going away */ }
         }
     },
+
+    // A companion changed its view (Player.setView): its hub keeps track, so
+    // that New window brings it forward for the view it shows now.
+    viewChanged(view) {
+        if (this.role !== 'companion' || !window.opener) return;
+        try { window.opener.postMessage({ type: 'stanpumpR-viewer-view', view }, location.origin); } catch (err) { /* the hub is gone */ }
+    },
+
+    // The hub loaded a run of its own (a run file opened or dropped): its
+    // companions show the run it showed before, so they close, as they do
+    // when the app sends a new run (Devin's review of #1182).
+    runLoaded() {
+        if (this.role !== 'hub' || !this.list.length) return;
+        for (const c of this.list) {
+            try { c.win.postMessage({ type: 'stanpumpR-viewer-closing' }, location.origin); } catch (err) { /* gone */ }
+            try { c.win.close(); } catch (err) { /* gone */ }
+        }
+        this.list = [];
+        Clock.shared = false; Clock.pending = null; Player.last = null;
+    },
+    // A companion shows its hub's run and opens none of its own.
+    refusesRuns() { return this.role === 'companion'; },
 
     onMessage(e) {
         if (e.origin !== location.origin || !e.data) return;
@@ -189,7 +222,7 @@ const Companions = {
             else if (d.type === 'stanpumpR-viewer-closing') window.close();
             return;                                  // a run comes through Player's own handler
         }
-        const c = Object.values(this.windows).find(x => x.win === e.source);
+        const c = this.list.find(x => x.win === e.source);
         if (!c) return;
         if (d.type === 'stanpumpR-viewer-ready' && d.token === c.token && Player.run) {
             try {
@@ -202,6 +235,8 @@ const Companions = {
             } catch (err) { /* it closed */ }
         } else if (d.type === 'stanpumpR-viewer-clock' && c.ready) {
             if (Clock.apply(d)) this.post(d, e.source);
+        } else if (d.type === 'stanpumpR-viewer-view' && typeof d.view === 'string' && Views.known(d.view)) {
+            c.view = d.view;
         }
     },
 
@@ -216,7 +251,7 @@ const Companions = {
     },
     // Hub: forget closed companions; alone again, the clock is its own.
     prune() {
-        for (const [v, c] of Object.entries(this.windows)) if (c.win.closed) delete this.windows[v];
-        if (Clock.shared && !Object.values(this.windows).some(c => c.ready)) { Clock.shared = false; Player.last = null; }
+        this.list = this.list.filter(c => !c.win.closed);
+        if (Clock.shared && !this.list.some(c => c.ready)) { Clock.shared = false; Player.last = null; }
     }
 };

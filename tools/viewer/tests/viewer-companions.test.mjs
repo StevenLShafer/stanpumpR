@@ -112,7 +112,7 @@ async function openCompanion(t, page) {
   const comp = watch(await target.page());
   await comp.setViewport({ width: 1000, height: 700 });
   await comp.waitForFunction('typeof Player !== "undefined" && Player.run && Clock.shared', { timeout: 10000 });
-  await page.waitForFunction('Clock.shared && Object.values(Companions.windows).some(c => c.ready)');
+  await page.waitForFunction('Clock.shared && Companions.list.some(c => c.ready)');
   t.after(() => comp.close().catch(() => {}));
   return comp;
 }
@@ -225,6 +225,84 @@ test('saving a video pauses every window', { skip }, async t => {
   const a = await clock(page), b = await clock(comp);
   assert.equal(a.T, b.T);
   assertClean(page, comp);
+});
+
+// Devin's review of #1182: a Play from the other window set this one playing
+// behind its open video card, and the save then filmed two different times.
+test('a window with its video card open stays paused while the other plays, and joins it when the card closes', { skip }, async t => {
+  const page = await hub(t);
+  const comp = await openCompanion(t, page);
+  await page.click('#saveVideo');
+  await comp.waitForFunction('!Player.playing');
+  const T0 = (await clock(page)).T;
+  await comp.click('#play');
+  await comp.waitForFunction(T0 => Player.T > T0 + 1, { timeout: 10000 }, T0);
+  const held = await page.evaluate(() => ({ playing: Player.playing, T: Player.T, pending: !!Clock.pending }));
+  assert.deepEqual(held, { playing: false, T: T0, pending: true }, 'the window behind the video card moved');
+  // Closed, the card lets the window join the one playing.
+  await page.keyboard.press('Escape');
+  await page.waitForFunction('Player.playing && !Clock.pending', { timeout: 5000 });
+  // Both readings carried to one moment (each playing at its speed).
+  const a = await clock(page), b = await clock(comp);
+  const aThen = a.T + (b.now - a.now) / 1000 * a.speed;
+  assert.ok(Math.abs(aThen - b.T) <= b.speed * 0.5, `the windows are out of step: ${aThen} and ${b.T}`);
+  // While a video is saved, its frames alone set the time shown.
+  const still = await page.evaluate(async () => {
+    Player.play(); Video.busy = true;      // playing as a save begins (play() itself refuses during one)
+    const T = Player.T;
+    for (let k = 0; k < 6; k++) await new Promise(r => requestAnimationFrame(r));
+    const moved = Player.T !== T;
+    Video.busy = false; Player.pause();
+    return moved;
+  });
+  assert.equal(still, false, 'the player moved the time while a video was saved');
+  assertClean(page, comp);
+});
+
+// Devin's review of #1182: a run file dropped into either window split the pair.
+test('a companion refuses a run file; a run loaded in the first window closes its companions', { skip }, async t => {
+  const page = await hub(t);
+  const comp = await openCompanion(t, page);
+  const drop = (p, text) => p.evaluate(text => Player.readFile(new File([text], 'run.json', { type: 'application/json' })), text);
+  await drop(comp, JSON.stringify(GAS));
+  await wait(300);
+  assert.equal(await comp.evaluate(() => Player.run.drug), DRUG.drug, 'the companion took a run of its own');
+  // A file that is not a run leaves the pair as it was.
+  await drop(page, '{ not json');
+  await wait(300);
+  assert.equal(comp.isClosed(), false, 'a failed import closed the companion');
+  assert.equal(await page.evaluate(() => Clock.shared), true);
+  // A run the first window takes is a new run: the companion closes.
+  await drop(page, JSON.stringify(GAS));
+  assert.equal(await closed(comp), true, 'the companion outlived the run it was showing');
+  assert.deepEqual(await page.evaluate(() => ({ gas: Player.gas, shared: Clock.shared, companions: Companions.list.length })),
+    { gas: true, shared: false, companions: 0 });
+  assertClean(page);
+});
+
+// Devin's review of #1182: a companion switched to 2D was brought forward for the 3D view.
+test('a companion that changed its view is brought forward for the view it shows now', { skip }, async t => {
+  const page = await hub(t);
+  const comp = await openCompanion(t, page);
+  await comp.bringToFront();
+  await comp.keyboard.press('v');
+  await page.waitForFunction('Companions.list[0].view === "2d"', { timeout: 5000 });
+  // The first window asks for the 3D view again: no window shows it now, so one opens, in 3D.
+  const opened = browser.waitForTarget(x => x.opener() === page.target() && x !== comp.target(), { timeout: 10000 });
+  await page.bringToFront();
+  await page.keyboard.press('w');
+  const third = watch(await (await opened).page());
+  t.after(() => third.close().catch(() => {}));
+  await third.waitForFunction('typeof Player !== "undefined" && Player.run && Clock.shared', { timeout: 10000 });
+  assert.equal(await third.evaluate(() => Player.view), '3d');
+  assert.equal(await comp.evaluate(() => Player.view), '2d', 'the companion was sent back to 3D');
+  // In 3D, the first window's w brings forward the companion that shows 2D, opening nothing.
+  await page.keyboard.press('v');
+  const before = (await browser.pages()).length;
+  await page.keyboard.press('w');
+  await wait(500);
+  assert.equal((await browser.pages()).length, before, 'a window opened for a view a companion shows');
+  assertClean(page, comp, third);
 });
 
 test('the companion closes when the first window reloads for a new run', { skip }, async t => {

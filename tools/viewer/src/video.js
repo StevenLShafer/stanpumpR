@@ -105,13 +105,17 @@ const Video = {
         return !(tooLong || unsupported);
     },
     shown() { return this.card.classList.contains('show'); },
-    close() { this.card.classList.remove('show', 'working'); },
+    // Closed, the card lets go of this window's clock: what the windows
+    // playing in step did while it was open is applied now (companions.js).
+    close() { this.card.classList.remove('show', 'working'); Clock.flush(); },
 
     async save() {
         if (this.busy || !this.describe()) return;      // and the card says why
         const p = this.plan();
         const c = this.card, q = s => c.querySelector(s);
         const withPatient = q('.patient').checked;
+        // The save owns the time shown: nothing plays behind it (Devin's review of #1182).
+        Player.pause();
         this.busy = true; this.cancelled = false;
         c.classList.add('working');
         q('.why').textContent = '';
