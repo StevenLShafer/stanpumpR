@@ -136,7 +136,7 @@ The screen, laid out at 1200 × 800 and scaled as one piece to fill its window:
 - **CO₂**: a schematic capnogram, 10 breaths per minute at the run's I:E ratio, its height the simulated end-tidal carbon dioxide, with etCO₂ and inCO₂ (0: the absorber takes it all).
 - **Fresh gas**: a pair of Thorpe tubes (0 to 1 and 0 to 10 L/min) for nitrous oxide, air and oxygen, the vaporizer's dial, and the flowmeters' total.
 - **SpO₂** with PaO₂; **Ventilation**: the minute ventilation delivered, the setting, with "(FGC)" for a row in `L/min (FGC)`, and the I:E ratio.
-- **Fresh gas use**: the gas loss (oxygen consumed, carbon dioxide absorbed, nitrous oxide and agent taken up) and the flowmeters' total against it, "Too little" below the loss, "Too much" more than 1 L/min above it, "Efficient" between (the Dräger Primus's econometer rule).
+- **Fresh gas use**: the gas loss (oxygen consumed, nitrous oxide and agent taken up; the carbon dioxide absorbed is shown and not counted, the patient having exhaled it into the circle) and the flowmeters' total against it, "Too little" below the loss, "Too much" more than 1 L/min above it, "Efficient" between (the Dräger Primus's econometer rule).
 
 **What the screen shows is what the user set**: each flowmeter's flow and the vaporizer's setting are the dose table's own numbers, never multiplied by the engine's expansion or by the vapour the vaporizer adds. The gas loss is counted in the flowmeters' litres so that it can be set against their total.
 

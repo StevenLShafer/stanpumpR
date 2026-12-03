@@ -3056,7 +3056,8 @@ app_server <- function(input, output, session) {
                                   label = eventLabelShare(
                                     sent, if (is.null(pixelRatio)) 1 else pixelRatio),
                                   minimum = plotMinimum())
-      if (!is.null(tip)) return(paste0("Physiology at ", hoverTime(tip$time), ": ", tip$text))
+      if (!is.null(tip)) return(paste(vapply(tip$events, function(ev)
+        paste0("Physiology at ", hoverTime(ev$time), ": ", ev$text), ""), collapse = ","))
       return("Click to enter events, Double click to edit events")
     }
 

@@ -469,8 +469,9 @@ physiologyEventTimeline <- function(clinical, physiology)
 #'   (eventLabelShare()); by default no more than the share before it
 #' @param minimum the start of the window drawn (Min time), minutes: an
 #'   event before it has no label to be on
-#' @returns list(time, text) for the event whose label is under the pointer
-#'   (of several, the one starting last), or NULL
+#' @returns list(time, text, events) for the event whose label is under the
+#'   pointer (of several, the one starting last; `events` lists every one,
+#'   each a list(time, text), in time order), or NULL
 #' @keywords internal
 physiologyEventHover <- function(ET, x, span, gas = TRUE, y = NULL,
                                  label = PHYSIOLOGY_EVENT_HOVER_SHARE,
@@ -485,9 +486,15 @@ physiologyEventHover <- function(ET, x, span, gas = TRUE, y = NULL,
     !vapply(settings, is.null, logical(1))
   label <- asScalarNumeric(label)
   if (!is.finite(label) || label < PHYSIOLOGY_EVENT_HOVER_SHARE) label <- PHYSIOLOGY_EVENT_HOVER_SHARE
-  on <- on & x >= time - PHYSIOLOGY_EVENT_HOVER_SHARE * span & x <= time + label * span
-  # An event before the window drawn has no label (CodeRabbit on PR 1188)
+  # A label near the right-hand edge is drawn to the LEFT of its time
+  # (eventLabelFlipped()), so its room is before the time
   minimum <- asScalarNumeric(minimum)
+  flipped <- if (is.finite(minimum)) eventLabelFlipped(time, minimum, minimum + span) else rep(FALSE, length(time))
+  flipped[is.na(flipped)] <- FALSE
+  before <- ifelse(flipped, label, PHYSIOLOGY_EVENT_HOVER_SHARE)
+  after <- ifelse(flipped, PHYSIOLOGY_EVENT_HOVER_SHARE, label)
+  on <- on & x >= time - before * span & x <= time + after * span
+  # An event before the window drawn has no label (CodeRabbit on PR 1188)
   if (is.finite(minimum)) on <- on & time >= minimum
   y <- asScalarNumeric(y)
   if (is.finite(y)) on <- on & abs(eventLabelY(nrow(ET)) - y) <= EVENT_LABEL_ROW_SPACING / 2
@@ -495,8 +502,34 @@ physiologyEventHover <- function(ET, x, span, gas = TRUE, y = NULL,
   rows <- which(on)
   # Of two at one time the later row, the one in force (physiologyEventsFrom())
   i <- max(rows[time[rows] == max(time[rows])])
-  list(time = time[i], text = physiologyEventSummary(settings[[i]], gas = gas))
+  # Every event whose label is under the pointer, in time order (of a tie the
+  # later row): labels close in time lie on one another, and the record of
+  # each must still be readable (ChatGPT's round-5 audit, E-01: of five
+  # events within half a minute only the last answered)
+  rows <- rows[order(time[rows], rows)]
+  rows <- rows[!duplicated(time[rows], fromLast = TRUE)]
+  list(time = time[i], text = physiologyEventSummary(settings[[i]], gas = gas),
+       events = lapply(rows, function(k)
+         list(time = time[k], text = physiologyEventSummary(settings[[k]], gas = gas))))
 }
+
+#' Whether an event's label is drawn to the left of its time
+#'
+#' A label runs to the right of its event's time, and one in the last
+#' EVENT_LABEL_FLIP_SHARE of the plot's width would run off the panel and over
+#' the legend (on a phone, where the panel is narrow; ChatGPT's round-5 audit,
+#' E-02), so it is drawn ending at its time instead.
+#'
+#' @param time the events' times
+#' @param minimum,maximum the window drawn
+#' @returns a logical vector
+#' @keywords internal
+eventLabelFlipped <- function(time, minimum, maximum)
+  time > maximum - EVENT_LABEL_FLIP_SHARE * (maximum - minimum)
+
+#' The share of the plot's width, at its right, whose labels are drawn leftwards
+#' @keywords internal
+EVENT_LABEL_FLIP_SHARE <- 0.25
 
 #' Share of the plot's width within which the pointer is on an event
 #' @keywords internal

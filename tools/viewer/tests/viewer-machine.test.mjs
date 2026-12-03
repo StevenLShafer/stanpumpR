@@ -60,7 +60,7 @@ function withMachine(run) {
   const step = (a, b) => run.t.map((_, i) => i < half ? a : b);
   const loss = [{ gas: 'oxygen', flow: ramp(0.26, 0.26) }, { gas: 'carbonDioxide', flow: ramp(0.20, 0.22) },
                 { gas: 'nitrousOxide', flow: ramp(0, 0) }, { gas: 'sevoflurane', flow: ramp(0.08, 0.02) }];
-  const lossTotal = run.t.map((_, i) => loss.reduce((s, l) => s + l.flow[i], 0));
+  const lossTotal = run.t.map((_, i) => loss.reduce((s, l) => s + (l.gas === 'carbonDioxide' ? 0 : l.flow[i]), 0));
   const freshGas = step(6, 1);
   return { ...run, machine: {
     gases: [{ gas: 'oxygen', label: 'O2', inspired: ramp(21, 49), expired: ramp(15, 43) },
@@ -213,7 +213,7 @@ test('m opens the machine screen in a window of its own, which shows the run\'s 
   assert.deepEqual([s.dialGas, s.dial], ['Sevo', '3.0']);
   assert.equal(s.loss, m.lossTotal[i].toFixed(2));
   assert.equal(s.status, 'Too much');
-  assert.match(s.parts, /O₂ consumed 0\.26 · CO₂ absorbed 0\.2\d · sevoflurane taken up 0\.0\d/);
+  assert.match(s.parts, /O₂ consumed 0\.26 · sevoflurane taken up 0\.0\d \(CO₂ absorbed 0\.2\d, not counted\)/);
   assert.match(s.title, /sevoflurane in air and oxygen/);
 
   // The second half: the settings in force then.

@@ -1851,7 +1851,18 @@ advanceClosedFormGas <- function(
         if (!is.null(reservoir)) {
           dry <- gasPressureRatio(body) * gasHumidityRatio(body) /
             (gasPressureRatio(from) * gasHumidityRatio(from))
-          if (dry < 1) for (g in names(reservoir)) reservoir[[g]] <- reservoir[[g]] * dry
+          # A step in temperature changes the litres the reservoir's volume
+          # is counted in (gasMachineLitres(): its tensions are the lungs'
+          # unit).  Cooling makes a litre hold more, so a tension held would
+          # be agent that was never delivered (0.85 mL of sevoflurane, 1.6%
+          # of what a reservoir held, at 37 to 32 C with the vaporizer off:
+          # ChatGPT's round-5 audit, M-02); the reservoir keeps its
+          # molecules, as the tissues do (gasStateAcrossBodies()), and the
+          # exhaled gas refills it.  Warming, gas leaves at its composition
+          # and the tensions stay.
+          molecules <- gasMachineLitres(from) / gasMachineLitres(body)
+          keep <- min(dry, 1) * min(molecules, 1)
+          if (keep < 1) for (g in names(reservoir)) reservoir[[g]] <- reservoir[[g]] * keep
         }
         # At a fall in pressure the alveolar gases leave at their composition,
         # but the arterial blood then returns part of the carbon dioxide the

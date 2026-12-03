@@ -743,3 +743,21 @@ test_that("an event before the window drawn has no label to hover on (CodeRabbit
   expect_null(physiologyEventHover(ET, 65, 120, label = 0.17, minimum = 60))
   expect_false(is.null(physiologyEventHover(ET, 55, 120, label = 0.17, minimum = 50)))
 })
+
+test_that("every event under the pointer answers, and a label at the right edge is drawn leftwards (ChatGPT's round-5 audit, E-01, E-02)", {
+  times <- c(30, 30.1, 30.2, 30.3, 30.4)
+  ET <- data.frame(Time = times, Event = "Physiology",
+                   Settings = vapply(c(0.5, 0.6, 0.7, 0.8, 0.9), function(x)
+                     physiologyEventEncode(c(cardiac = x)), ""), stringsAsFactors = FALSE)
+  # the first and the fifth share a row: both answer, in time order
+  tip <- physiologyEventHover(ET, 31, 180, y = 0.875, label = 66 / 600)
+  expect_identical(vapply(tip$events, function(e) e$time, 0), c(30, 30.4))
+  expect_identical(tip$time, 30.4)
+  expect_false(identical(tip$events[[1]]$text, tip$events[[2]]$text))
+  # a label in the last quarter of the window ends at its time
+  expect_identical(eventLabelFlipped(c(30, 134, 136, 170), 0, 180), c(FALSE, FALSE, TRUE, TRUE))
+  late <- data.frame(Time = 170, Event = "Physiology",
+                     Settings = physiologyEventEncode(c(cardiac = 0.5)), stringsAsFactors = FALSE)
+  expect_false(is.null(physiologyEventHover(late, 160, 180, label = 0.11, minimum = 0)))
+  expect_null(physiologyEventHover(late, 179, 180, label = 0.11, minimum = 0))
+})

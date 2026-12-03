@@ -1348,7 +1348,8 @@ simulationPlot <- function(
             ),
           color = "black",
           fill = plotLabels$Color[i],
-          hjust = 0,
+          # (leftwards near the right-hand edge: eventLabelFlipped())
+          hjust = if (isTRUE(eventLabelFlipped(plotLabels$Time[i], minimum, maximum))) 1 else 0,
           alpha = 0.25,
           show.legend = FALSE,
           inherit.aes=FALSE,

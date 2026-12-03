@@ -1440,7 +1440,7 @@ getDrugPK <- function(
   out$metaboliteName <- metaboliteName
   # What the physiology sliders did to this drug (R/physiology.R), for the
   # help and the notification; NULL at normal physiology or without a row.
-  out$physiology <- X$physiology
+  out$physiology <- X[["physiology"]]
   out$slidersSkipped <- if (slidersSkipped) TRUE else NULL
   # The library rows the PK was built with, so that a rebuild from the model
   # (pkRebuildArgs(): doseSizePK(), asmSegmentPK()) builds it with them again

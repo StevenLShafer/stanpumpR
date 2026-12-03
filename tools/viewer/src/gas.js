@@ -254,7 +254,9 @@ Object.assign(Player, {
             // The capacity in force over this interval (the lungs' steps with
             // the intubation; gasCapacityAt()).
             const cap = gasCapacityAt(r, k, i);
-            A[k] = sc * cap * p[k];
+            // (the amount at the run's last sample is on that sample's capacity:
+            // ChatGPT's round-5 audit, V-04)
+            A[k] = sc * gasCapacityAt(r, k, j) * p[k];
             held += A[k];
             // The agent entering the compartment, mL/min, over this interval.
             into[k] = sc * cap * slope(r.p[k]);
@@ -289,7 +291,7 @@ Object.assign(Player, {
             t: T, gas: true, p, A, held,
             // The share of the lungs' gas that is ventilated: 1, or one lung's
             // while the tube is endobronchial.
-            lungsShare: gasCapacityAt(r, 'lungs', i) / r.capacity.lungs,
+            lungsShare: gasCapacityAt(r, 'lungs', j) / r.capacity.lungs,
             arterial, venous,
             saturation: r.saturation ? lerp(r.saturation) : null,
             paO2: r.paO2 ? lerp(r.paO2) : null,

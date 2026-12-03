@@ -60,7 +60,7 @@ test_that("the settings are the dose table's own, a step at each row", {
   expect_identical(m$ieRatio, GAS_IE_DEFAULT)
 })
 
-test_that("the gas loss is the oxygen consumed, the carbon dioxide absorbed and the agent taken up", {
+test_that("the gas loss is the oxygen consumed and the agent taken up; the carbon dioxide absorbed is shown, not added", {
   case <- machineCase(maximum = 180)
   m <- case$run$machine
   body <- case$sim$body
@@ -69,7 +69,8 @@ test_that("the gas loss is the oxygen consumed, the carbon dioxide absorbed and 
   # Oxygen: 3.5 mL/kg/min STPD, in litres dry at 20 C at the flowmeters
   expect_equal(last(loss("oxygen")), 0.245 * 293.15 / 273.15, tolerance = 1e-3)
   expect_equal(last(loss("oxygen")),
-               gasOxygenUptake(body) / gasLungPressureRatio(body) / gasFreshGasExpansion(body))
+               gasOxygenUptake(body) / gasLungPressureRatio(body) / gasFreshGasExpansion(body),
+               tolerance = 1e-4)   # (settled: the venous pool's gain is all but 0)
   # Settled, the absorber takes the respiratory quotient's share of it
   expect_equal(last(loss("carbonDioxide")) / last(loss("oxygen")), GAS_RESPIRATORY_QUOTIENT,
                tolerance = 0.01)
@@ -78,8 +79,10 @@ test_that("the gas loss is the oxygen consumed, the carbon dioxide absorbed and 
   t <- case$run$t / 60
   expect_gt(iso[which.min(abs(t - 30))], iso[which.min(abs(t - 170))])
   expect_gt(last(iso), 0)
-  expect_equal(m$lossTotal, Reduce(`+`, lapply(m$loss, function(l) l$flow)))
-  # 12.4 L/min at the start is too much; 1.6 L/min against 0.49 is too much
+  # (the absorbed carbon dioxide was exhaled into the circle by the patient:
+  # Devin's round-5 audit, V-01)
+  expect_equal(m$lossTotal, loss("oxygen") + iso)
+  # 12.4 L/min at the start is too much; 1.6 L/min against 0.28 is too much
   # by the 1 L/min rule (1.6 > 0.49 + 1)
   expect_identical(m$surplus, GAS_MACHINE_SURPLUS)
   expect_true(all(m$status[t > 0] == 1))
@@ -170,7 +173,7 @@ test_that("the absorber takes the carbon dioxide in the gas pushed out of the lu
   alone <- gasStpdFactor(body$temperature) / 1000 *
     gasCO2Excretion(sim$carbonDioxide[, 1], body, (1 - sim$deadSpace) * sim$ventilation) /
     gasLungPressureRatio(body) / gasFreshGasExpansion(body)
-  net <- (m$lossTotal - m$loss$carbonDioxide) - alone
+  net <- m$lossTotal - alone
   giving <- net < -0.01
   taking <- net > 0.01
   expect_true(any(giving) && any(taking))
@@ -184,4 +187,56 @@ test_that("the absorber takes the carbon dioxide in the gas pushed out of the lu
   expect_equal(m$loss$carbonDioxide[giving],
                alone[giving] - perLitre[giving] * u / expansion)
   expect_gt(max(m$loss$carbonDioxide[giving] / alone[giving]), 1.05)
+})
+
+test_that("the gas loss is the flow below which the circuit runs short (Devin's round-5 audit, V-01)", {
+  run <- function(q) {
+    DT <- data.frame(Drug = c("ventilation", "oxygen", "sevoflurane", "oxygen"), Time = c(0, 0, 0, 40),
+                     Dose = c(6.2, 6, 2, q), Units = c("L/min (FGC)", "L/min", "%", "L/min"))
+    sim <- simulateGases(DT, weight = 70, age = 40, maximum = 120, height = 170, sex = "male")
+    m <- gasMachineRun(sim)
+    n <- length(sim$timeLine)
+    list(loss = m$lossTotal[[n]], inspired = m$gases$oxygen$inspired[[n]])
+  }
+  above <- run(0.30)
+  below <- run(0.22)
+  # 0.30 L/min of oxygen is more than the loss, and the circuit holds its oxygen
+  expect_lt(above$loss, 0.30)
+  expect_gt(above$inspired, 90)
+  # 0.22 L/min is less than the loss, and the circuit does not
+  expect_gt(below$loss, 0.22)
+  expect_lt(below$inspired, 60)
+})
+
+test_that("the oxygen lost is what the lungs give the blood, and nothing before the ventilator starts (ChatGPT's round-5 audit, V-01)", {
+  DT <- data.frame(Drug = c("ventilation", "oxygen", "air"), Time = c(5, 0, 0), Dose = c(6.2, 1, 1),
+                   Units = c("L/min (FGC)", "L/min", "L/min"))
+  ET <- data.frame(Time = 20, Event = "Physiology",
+                   Settings = physiologyEventEncode(c(endobronchial = 1, shunt = 0.5)),
+                   stringsAsFactors = FALSE)
+  sim <- simulateGases(DT, weight = 70, age = 40, maximum = 60, height = 170, sex = "male",
+                       physiologyEvents = physiologyEventsFrom(ET))
+  m <- gasMachineRun(sim)
+  t <- sim$timeLine
+  at <- function(x) max(which(t <= x))
+  consumed <- gasOxygenUptake(sim$body) / gasLungPressureRatio(sim$body) / gasFreshGasExpansion(sim$body)
+  expect_identical(m$lossTotal[at(4)], 0)                      # breathing room air
+  expect_equal(m$loss$oxygen[at(19.9)], consumed, tolerance = 0.01)
+  expect_lt(m$loss$oxygen[at(20.1)], 0.8 * consumed)           # the pool gives oxygen up
+  expect_equal(m$loss$oxygen[at(59)], consumed, tolerance = 0.02)
+})
+
+test_that("a cooling step adds no agent to the circle's reservoir (ChatGPT's round-5 audit, M-02)", {
+  DT <- data.frame(Drug = c("ventilation", "oxygen", "sevoflurane", "sevoflurane"), Time = c(0, 0, 0, 10),
+                   Dose = c(6.2, 2, 2, 0), Units = c("L/min (FGC)", "L/min", "%", "%"))
+  ET <- data.frame(Time = 10, Event = "Physiology", Settings = physiologyEventEncode(c(temperature = 32)),
+                   stringsAsFactors = FALSE)
+  sim <- simulateGases(DT, weight = 70, age = 40, maximum = 20, height = 170, sex = "male",
+                       physiologyEvents = physiologyEventsFrom(ET))
+  rows <- which(sim$timeLine == 10)
+  expect_length(rows, 2L)
+  amount <- vapply(rows, function(i)
+    sim$reservoir$sevoflurane[[i]] * gasMachineLitres(sim$bodySteps$body[[sim$bodyRow[[i]]]]), 0)
+  expect_gt(amount[[1]], 0)
+  expect_equal(amount[[2]], amount[[1]])
 })

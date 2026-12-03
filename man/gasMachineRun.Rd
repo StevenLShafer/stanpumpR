@@ -38,6 +38,10 @@ tension in all the gas leaving the alveoli, the alveolar ventilation
 delivered plus the gas pushed out while the blood gives gas back), and the nitrous oxide
 and each agent the blood takes up (negative while it gives agent back).
 stanpumpR's circle has no leak.}
+\item{lossTotal}{the gas the fresh gas must replace: the oxygen consumed
+and the nitrous oxide and agents taken up.  The carbon dioxide absorbed
+is NOT in it: the patient exhaled it into the circle, so absorbing it
+is no net loss.}
 }
 }
 \keyword{internal}

@@ -440,13 +440,15 @@ const Machine = {
         this.status.textContent = status > 0 ? 'Too much' : status < 0 ? 'Too little' : 'Efficient';
         this.status.classList.toggle('little', status < 0);
         const parts = [];
+        let absorbed = '';
         for (const l of m.loss) {
             const v = this.at(l.flow, k);
             if (l.gas === 'oxygen') parts.push('O₂ consumed ' + v.toFixed(2));
-            else if (l.gas === 'carbonDioxide') parts.push('CO₂ absorbed ' + v.toFixed(2));
+            // shown, and not part of the loss: the patient exhaled it into the circle
+            else if (l.gas === 'carbonDioxide') absorbed = `CO₂ absorbed ${v.toFixed(2)}, not counted`;
             else if (Math.abs(v) >= 0.005) parts.push(`${MACHINE_NAMES[l.gas] || l.gas} ${v < 0 ? 'given back' : 'taken up'} ${Math.abs(v).toFixed(2)}`);
         }
-        this.parts.textContent = parts.join(' · ');
+        this.parts.textContent = parts.join(' · ') + (absorbed ? ` (${absorbed})` : '');
         this.drawUse(loss, total, m.surplus);
         if (this.lastBin < 0) { this.advance(0); this.drawCapnogram(); }
     },

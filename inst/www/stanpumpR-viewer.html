@@ -8364,7 +8364,9 @@ Object.assign(Player, {
             // The capacity in force over this interval (the lungs' steps with
             // the intubation; gasCapacityAt()).
             const cap = gasCapacityAt(r, k, i);
-            A[k] = sc * cap * p[k];
+            // (the amount at the run's last sample is on that sample's capacity:
+            // ChatGPT's round-5 audit, V-04)
+            A[k] = sc * gasCapacityAt(r, k, j) * p[k];
             held += A[k];
             // The agent entering the compartment, mL/min, over this interval.
             into[k] = sc * cap * slope(r.p[k]);
@@ -8399,7 +8401,7 @@ Object.assign(Player, {
             t: T, gas: true, p, A, held,
             // The share of the lungs' gas that is ventilated: 1, or one lung's
             // while the tube is endobronchial.
-            lungsShare: gasCapacityAt(r, 'lungs', i) / r.capacity.lungs,
+            lungsShare: gasCapacityAt(r, 'lungs', j) / r.capacity.lungs,
             arterial, venous,
             saturation: r.saturation ? lerp(r.saturation) : null,
             paO2: r.paO2 ? lerp(r.paO2) : null,
@@ -9812,13 +9814,15 @@ const Machine = {
         this.status.textContent = status > 0 ? 'Too much' : status < 0 ? 'Too little' : 'Efficient';
         this.status.classList.toggle('little', status < 0);
         const parts = [];
+        let absorbed = '';
         for (const l of m.loss) {
             const v = this.at(l.flow, k);
             if (l.gas === 'oxygen') parts.push('O₂ consumed ' + v.toFixed(2));
-            else if (l.gas === 'carbonDioxide') parts.push('CO₂ absorbed ' + v.toFixed(2));
+            // shown, and not part of the loss: the patient exhaled it into the circle
+            else if (l.gas === 'carbonDioxide') absorbed = `CO₂ absorbed ${v.toFixed(2)}, not counted`;
             else if (Math.abs(v) >= 0.005) parts.push(`${MACHINE_NAMES[l.gas] || l.gas} ${v < 0 ? 'given back' : 'taken up'} ${Math.abs(v).toFixed(2)}`);
         }
-        this.parts.textContent = parts.join(' · ');
+        this.parts.textContent = parts.join(' · ') + (absorbed ? ` (${absorbed})` : '');
         this.drawUse(loss, total, m.surplus);
         if (this.lastBin < 0) { this.advance(0); this.drawCapnogram(); }
     },

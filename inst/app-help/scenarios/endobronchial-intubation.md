@@ -22,7 +22,7 @@ Press **Visualizer** under the plot and choose sevoflurane. The picture is at 25
 ## Try next
 
 - Give oxygen alone (oxygen 2 L/min, no air): at 30 minutes PaO2 is 53 mmHg and SpO2 83.5 per cent on an inspired oxygen of 98 per cent. Oxygen does little for a shunt.
-- Open the Physiology panel, lower the **Shunt fraction** with the endobronchial box ticked and press **Create event** at 20 minutes in place of the scenario's: a smaller shunt stands in for hypoxic pulmonary vasoconstriction, which the engine does not model.
+- Open the Physiology panel, lower the **Shunt fraction** with the endobronchial box ticked and press **Create event** at 20 minutes: the new event takes the place of the scenario's at that time (whose row stays in Edit events). A smaller shunt stands in for hypoxic pulmonary vasoconstriction, which the engine does not model.
 - Lower the **Haemoglobin** slider and create the event again: the same shunt desaturates an anemic patient further.
 
 ## Background

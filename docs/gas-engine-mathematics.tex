@@ -726,8 +726,10 @@ alveolar oxygen (equation~\eqref{eq:o2store} at rest).
 \subsection{Before the ventilator starts}
 
 The engine has no spontaneous ventilation. Until the first ventilation row
-above 0 the patient is taken to be breathing room air, and every state is
-held as the run starts it: the lungs on room air, the arterial carbon
+above 0 the patient is taken to be breathing room air, and no state moves
+with time (a physiology event before then still takes its step: the readings
+that depend on the body, and a gas phase across a change of pressure, which
+draws room air), each held as the run starts it: the lungs on room air, the arterial carbon
 dioxide at 40~mmHg, the venous oxygen in step (Shafer, 2 December 2026:
 ``the patient is breathing room air whenever the ventilator starts. That was
 the whole idea of starting with arterial CO2 = 40''). A dose table with no
@@ -1079,7 +1081,7 @@ dL/min and $\dot V_{O_2}$ in mL/min,
   V_v \frac{\dd C_v}{\dd t} = \phi_b\,(C_{c'} - C_v) - \dot V_{O_2},
   \label{eq:o2store}
 \end{equation}
-which is $\Qco (C_a - C_v) - \dot V_{O_2}$ with $C_a$ of
+which is $10\,\Qco\,(C_a - C_v) - \dot V_{O_2}$ ($\Qco$ in L/min, the contents in mL/dL) with $C_a$ of
 equation~\eqref{eq:fick2}. The lungs give up $U_{O_2} = \phi_b (C_{c'} - C_v)$,
 which replaces the consumption in equation~\eqref{eq:oxygen}. Over a
 sub-step the alveolar oxygen and the pool are solved together
@@ -1113,7 +1115,8 @@ metabolism's, not the uptake's. The time until threshold
 Blood leaving the ventilated alveoli has the content $C_{c'} = C(P_{AO_2})$.
 Arterial blood is its mixture with the shunt's mixed venous blood,
 $C_a = (1 - s)\,C_{c'} + s\,C_{\bar v}$, and the tissues take the oxygen
-consumed, $C_{\bar v} = C_a - \dot V_{O_2}/\Qco$ (Fick). With the venous
+consumed, $C_{\bar v} = C_a - \dot V_{O_2}/(10\,\Qco)$ (Fick; $\dot V_{O_2}$ in
+mL/min, $\Qco$ in L/min, the contents in mL/dL). With the venous
 store the shunted blood is the pool's own,
 \begin{equation}
   C_a = (1 - s)\,C_{c'} + s\,C_v ,
@@ -1201,7 +1204,13 @@ leaves at its composition; where it rises, the alveoli draw gas in:
 \]
 with $f$ and $F^{\text{fgf}}$ the fresh share and fresh gas tension of the
 settings and body in force after the step, and $\eta = 0$ at no fresh gas
-flow: the ideal circuit holds no gas, so only fresh gas can be drawn.
+flow: the ideal circuit holds no gas, so only fresh gas can be drawn. The
+circle's reservoir is taken likewise where the dry gas pressure falls (each
+tension times $\alpha^{+}/\alpha^{-}$) and keeps what it holds where it rises;
+and at a step in temperature that makes a litre of its volume hold more
+(cooling: the volumes are counted at body temperature) each tension is
+multiplied by the same ratio of litres the tissues take in item~1, so that it
+keeps its molecules and gains no agent that was never delivered.
 
 \textbf{4. Room for carbon dioxide.} Carbon dioxide's alveolar tension steps
 by its own rule (item 2), not as the other alveolar gases do. With
