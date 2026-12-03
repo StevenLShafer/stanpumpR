@@ -529,6 +529,19 @@ test_that("Create event records the panel's settings in the event table", {
     expect_equal(x[["temperature"]], 34)
     expect_equal(nrow(physiologyEvents()), 1)
     expect_true(PLOT_ID_EVENTS %in% shown)
+    # An empty time is not time 0 (Gemini's round-5 audit, E-02)
+    for (blank in list("", "  "))  {
+      session$setInputs(physiologyEventTime = blank,
+                        physiologyCreateEventBtn = input$physiologyCreateEventBtn + 1)
+      expect_equal(eventTable()$Time, 30)
+    }
+    # A second event at the same time takes the first's place (E-03)
+    session$setInputs(physiology_cardiac = log10(2))
+    session$setInputs(physiologyEventTime = "30",
+                      physiologyCreateEventBtn = input$physiologyCreateEventBtn + 1)
+    ET <- eventTable()
+    expect_equal(ET$Time, 30)
+    expect_equal(physiologyEventDecode(ET$Settings)[["cardiac"]], 2, tolerance = 1e-9)
     # Add event never offers Physiology, which has no settings to record
     session$setInputs(clickTimeEvent = "50", clickEvent = "Physiology", addEventBtn = 1)
     expect_equal(nrow(eventTable()), 1)
@@ -742,4 +755,49 @@ test_that("an event before the window drawn has no label to hover on (CodeRabbit
   expect_false(is.null(physiologyEventHover(ET, 55, 120, label = 0.17)))
   expect_null(physiologyEventHover(ET, 65, 120, label = 0.17, minimum = 60))
   expect_false(is.null(physiologyEventHover(ET, 55, 120, label = 0.17, minimum = 50)))
+})
+
+test_that("every event under the pointer answers, and a label at the right edge is drawn leftwards (ChatGPT's round-5 audit, E-01, E-02)", {
+  times <- c(30, 30.1, 30.2, 30.3, 30.4)
+  ET <- data.frame(Time = times, Event = "Physiology",
+                   Settings = vapply(c(0.5, 0.6, 0.7, 0.8, 0.9), function(x)
+                     physiologyEventEncode(c(cardiac = x)), ""), stringsAsFactors = FALSE)
+  # the first and the fifth share a row: both answer, in time order
+  tip <- physiologyEventHover(ET, 31, 180, y = 0.875, label = 66 / 600)
+  expect_identical(vapply(tip$events, function(e) e$time, 0), c(30, 30.4))
+  expect_identical(tip$time, 30.4)
+  expect_false(identical(tip$events[[1]]$text, tip$events[[2]]$text))
+  # a label in the last quarter of the window ends at its time
+  expect_identical(eventLabelFlipped(c(30, 134, 136, 170), 0, 180), c(FALSE, FALSE, TRUE, TRUE))
+  late <- data.frame(Time = 170, Event = "Physiology",
+                     Settings = physiologyEventEncode(c(cardiac = 0.5)), stringsAsFactors = FALSE)
+  expect_false(is.null(physiologyEventHover(late, 160, 180, label = 0.11, minimum = 0)))
+  expect_null(physiologyEventHover(late, 179, 180, label = 0.11, minimum = 0))
+  # an event after the window drawn has no label
+  after <- late; after$Time <- 185
+  expect_null(physiologyEventHover(after, 175, 180, label = 0.11, minimum = 0))
+})
+
+test_that("the scripting entry point says why a drug keeps normal physiology through the events (Gemini's round-5 audit, E-05)", {
+  DT <- data.frame(Drug = "phenytoin", Time = 0, Dose = 300, Units = "mg", stringsAsFactors = FALSE)
+  ET <- data.frame(Time = 30, Event = "Physiology",
+                   Settings = physiologyEventEncode(c(liver = 0.5)), stringsAsFactors = FALSE)
+  out <- simulateDrugsWithCovariates(DT, ET, 70, 170, 50, "male", maximum = 120,
+                                     plotRecovery = FALSE)
+  expect_type(out$phenytoin$physiologyStepsSkipped, "character")
+})
+
+test_that("a parent rebuilt for its metabolite's estimate keeps the physiology events (Gemini's round-5 audit, E-05)", {
+  DT <- data.frame(Drug = "codeine", Time = 0, Dose = 60, Units = "mg PO", stringsAsFactors = FALSE)
+  pe <- physiologyEventsFrom(data.frame(Time = 30, Event = "Physiology",
+                                        Settings = physiologyEventEncode(c(liver = 0.3)),
+                                        stringsAsFactors = FALSE))
+  dd <- getDrugDefaultsGlobal()
+  args <- list(drugs = list(), drugDefaults = dd, doseTable = DT, age = 40, weight = 70,
+               height = 170, sex = "male", physiologyEvents = pe)
+  plain <- suppressMessages(do.call(recalculatePK, args))
+  fitted <- suppressMessages(do.call(recalculatePK, c(args, list(
+    individual = list(morphine = list(clearance = 1, volume = 1))))))
+  expect_identical(fitted$codeine$physiologyStepsSkipped, plain$codeine$physiologyStepsSkipped)
+  expect_identical(is.null(fitted$codeine[["physiologyEvents"]]), is.null(plain$codeine[["physiologyEvents"]]))
 })

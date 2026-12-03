@@ -135,7 +135,7 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
   # The whole machine, for the Visualizer's machine screen (R/gasMachine.R)
   # (the machine screen is optional: a failure there must not cost the plot;
   # CodeRabbit on PR 1188)
-  machine <- tryCatch(gasMachineRun(sim, phStat), error = function(e) NULL)
+  machine <- tryCatch(gasMachineRun(sim, phStat, agents = unique(as.character(gasDose$Drug))), error = function(e) NULL)
 
   for (g in report)
   {

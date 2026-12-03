@@ -181,7 +181,7 @@ asking what changes uptake.
 Uptake from the alveoli is the product of three factors: the solubility of the
 agent in blood, the blood flow through ventilated lung, and the difference in
 partial pressure between the alveoli and the mixed venous blood returning to
-them. In the engine's notation (\emph{Mathematics}, equation~10), for a gas
+them. In the engine's notation (\emph{Mathematics}, equation~12), for a gas
 with blood:gas partition coefficient $\lambda_b$,
 \begin{equation}
   U = \lambda_b\,(1 - s)\,\Qco\,\frac{F_A - F_{\bar v}}{100},
@@ -211,9 +211,9 @@ alone would put it, because at 70\% it concentrates itself
 Agent (inspired) & 1 & 5 & 10 & 30 & 60 & at 30 min \\
 \midrule
 Nitrous oxide (70\%) & 0.82 & 0.97 & 0.98 & 0.99 & 1.00 & 0.97 \\
-Desflurane (6\%) & 0.69 & 0.87 & 0.90 & 0.93 & 0.95 & 0.91 \\
+Desflurane (6\%) & 0.70 & 0.87 & 0.90 & 0.93 & 0.95 & 0.91 \\
 Sevoflurane (2\%) & 0.63 & 0.79 & 0.85 & 0.89 & 0.90 & 0.86 \\
-Isoflurane (1\%) & 0.48 & 0.66 & 0.73 & 0.79 & 0.82 & 0.77 \\
+Isoflurane (1\%) & 0.49 & 0.66 & 0.73 & 0.79 & 0.82 & 0.77 \\
 \bottomrule
 \end{tabular}
 \caption{The rise of the alveolar toward the inspired tension. Fresh gas
@@ -276,7 +276,7 @@ Fat & 14.5 & 0.06 & 0.021 \\
 Each group is a single well-stirred compartment whose venous blood leaves at
 the tissue's own tension: uptake is limited by perfusion, not by diffusion.
 For group $j$ with volume $V_j$, tissue:gas coefficient $\lambda_j$ and share
-$f_j$ of the cardiac output (\emph{Mathematics}, equation~8),
+$f_j$ of the cardiac output (\emph{Mathematics}, equation~10),
 \[
   V_j\,\lambda_j\,\frac{\dd F_j}{\dd t} = f_j\,\Qco\,\lambda_b\,(F_a - F_j),
 \]
@@ -468,7 +468,7 @@ what went before. The time to fall by 90\% is neither. Table~\ref{tab:decrement}
 gives the engine's times for the brain to fall by 50, 80 and 90\% after 30
 minutes and after 4 hours at a constant inspired tension. After 4 hours of
 isoflurane the 90\% time is an hour and a half, seven times the time after 30
-minutes; desflurane's doubles. These are context-sensitive decrement times in
+minutes; desflurane's is not quite twice. These are context-sensitive decrement times in
 the sense used for the intravenous drugs, and they are the reason a required
 fall of 90\% separates the agents where a fall of 50\% does not.
 
@@ -480,9 +480,9 @@ fall of 90\% separates the agents where a fall of 50\% does not.
 \cmidrule(lr){2-4}\cmidrule(lr){5-7}
 Agent & 50\% & 80\% & 90\% & 50\% & 80\% & 90\% \\
 \midrule
-Desflurane & 2.0 & 4.4 & 6.5 & 2.2 & 5.4 & 12.8 \\
-Sevoflurane & 3.0 & 7.2 & 10.6 & 3.6 & 8.7 & 21.1 \\
-Isoflurane & 3.6 & 8.7 & 12.7 & 4.4 & 14.1 & 90.8 \\
+Desflurane & 2.0 & 4.4 & 6.5 & 2.2 & 5.3 & 11.7 \\
+Sevoflurane & 3.0 & 6.7 & 9.8 & 3.3 & 8.6 & 21.0 \\
+Isoflurane & 3.4 & 8.1 & 12.5 & 4.2 & 13.9 & 90.0 \\
 \bottomrule
 \end{tabular}
 \caption{Minutes for the brain's tension to fall by the stated fraction after
@@ -511,8 +511,8 @@ time until threshold respects it.
 \textbf{Diffusion hypoxia} is the concentration effect in reverse. When
 nitrous oxide is stopped, the volume returning from blood to the alveoli
 dilutes the oxygen there. After 30 minutes of 70\% nitrous oxide (4.2~L/min with 1.8 of oxygen, ventilation set 6~L/min), on
-changing to 6~L/min of air the alveolar oxygen falls to 14.0\% two minutes later, against the
-14.9\% it has ten minutes later, when most of the nitrous oxide has gone. The
+changing to 6~L/min of air the alveolar oxygen falls to 14.4\% two minutes later, against the
+14.8\% it has ten minutes later, when most of the nitrous oxide has gone. The
 engine needs nothing added for this: it is the total uptake turning negative.
 
 \subsection{The size and composition of the body}
@@ -926,9 +926,9 @@ The \textbf{closed circuit} is the limit: the fresh gas exactly replaces what
 the patient takes up, and nothing is vented. In the engine the circuit closes
 of its own accord whenever the fresh gas falls below the uptake plus the
 carbon dioxide absorbed. With oxygen at 0.3~L/min as the only fresh gas, the
-inspired oxygen four hours later is 94\%, the rest being nitrogen still
-leaving the tissues (5.9\% in the alveoli), which in a closed circuit has
-nowhere to go.
+inspired oxygen four hours later is 82\%, the rest being nitrogen, what the
+lungs and the circuit held at the start and what has left the tissues since
+(18.6\% in the alveoli), which in a closed circuit has nowhere to go.
 
 \section{Oxygen}\label{sec:oxygen}
 
@@ -941,7 +941,7 @@ rebreathing and the same total uptake. It differs in one respect: it is not
 taken up in proportion to a solubility. Metabolism removes it at a rate set by
 the body and not by its partial pressure, so the engine removes the oxygen
 consumed from the alveolar gas at a constant rate (\emph{Mathematics},
-equation~11), and carries no oxygen in tissue compartments.
+equation~13), and carries no oxygen in tissue compartments.
 
 The textbook's alveolar gas equation is the steady state of this balance. On
 room air it gives an alveolar oxygen tension of about 100~mmHg. The engine
@@ -1023,11 +1023,13 @@ Blood leaving ventilated alveoli (end-capillary blood) is taken to be in
 equilibrium with the alveolar oxygen; there is no diffusion limit. Arterial
 blood is that blood mixed with the shunt's mixed venous blood, and the mixed
 venous content is the arterial content less what the tissues took, by Fick's
-principle. Solving the two together (\emph{Mathematics}, section~11.3),
+principle. Solving the two together (\emph{Mathematics}, section~11.4),
 \begin{equation}
-  C_a = C_{c'} - \frac{s}{1 - s}\;\frac{\dot V_{O_2}}{\Qco} .
+  C_a = C_{c'} - \frac{s}{1 - s}\;\frac{\dot V_{O_2}}{10\,\Qco} ,
   \label{eq:fick}
 \end{equation}
+with the contents in mL/dL, $\dot V_{O_2}$ in mL/min and $\Qco$ in L/min; the
+10 is the decilitres in a litre.
 The arterial tension and saturation are then read back from the content on
 the dissociation curve. Three things follow from the equation's form.
 
@@ -1101,13 +1103,18 @@ minutes, where it was 7.5. The lung volume is the engine's end-expiratory
 volume: apnoea in a ventilated patient is a disconnection or a ventilator
 turned off, and the chest has recoiled (Shafer, the same day). An emptied
 venous pool, from which the tissues have taken all there is, reads an
-arterial saturation of zero, as a bound and not a prediction.
+arterial saturation of zero, as a bound and not a prediction. The pool's
+state is a content, so at a step in the haemoglobin, which is the blood
+diluted or concentrated, the content is multiplied by the ratio of the new
+haemoglobin to the old and the blood keeps its saturation.
 
 \textbf{Before the ventilator starts} the patient is breathing room air
 (Shafer, 2 December 2026: ``That was the whole idea of starting with arterial
 CO2 = 40''). The engine has no spontaneous ventilation, so until the first
 ventilation row it holds the lungs, the blood and the carbon dioxide stores
-as the run starts them, and an agent set before then is not taken up. Until
+as the run starts them, and an agent set before then is not taken up (a
+physiology event before then still takes its step, and nothing moves between
+steps). Until
 then a ventilator started at five minutes left the patient apnoeic before
 it, and the whole simulation stopped for hypoxia within the minute (Gemini's
 round-4 audit).
@@ -1410,7 +1417,7 @@ alveolar oxygen is room air's less the alveolar carbon dioxide, 110~mmHg
 That last figure is higher than the 96~mmHg at which the run settles, because
 it is room air with carbon dioxide added to it and not yet with the oxygen
 taken out that a steady state requires. It settles within about five minutes:
-99~mmHg at one minute, 96 at five, with the arterial saturation going from
+102~mmHg at one minute, 96 at five, with the arterial saturation going from
 95.8\% to 94.8\%. Shafer accepted the start as it is (30 November 2026).
 
 \subsection{The default ventilation}\label{sec:defaultvent}

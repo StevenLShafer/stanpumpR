@@ -43,20 +43,27 @@ GAS_MACHINE_LABELS <- c(oxygen = "O2", nitrousOxide = "N2O", air = "Air",
 #'   L/min as the FLOWMETERS count litres (dry, at
 #'   \code{GAS_FLOWMETER_TEMPERATURE}; the lungs' litres over
 #'   \code{gasFreshGasExpansion()}), so that it can be set against the
-#'   flowmeters' total: the oxygen consumed (\code{gasOxygenUptake()}), the
+#'   flowmeters' total: the oxygen the lungs give the blood (the consumption,
+#'   \code{gasOxygenUptake()}, plus what the venous pool gains, the two
+#'   differing only in a transient), the
 #'   carbon dioxide the absorber takes (the engine's excretion: the alveolar
 #'   tension in all the gas leaving the alveoli, the alveolar ventilation
 #'   delivered plus the gas pushed out while the blood gives gas back), and the nitrous oxide
 #'   and each agent the blood takes up (negative while it gives agent back).
 #'   stanpumpR's circle has no leak.}
+#' \item{lossTotal}{the gas the fresh gas must replace: the oxygen the
+#'   blood takes and the nitrous oxide and agents taken up.  The carbon dioxide absorbed
+#'   is NOT in it: the patient exhaled it into the circle, so absorbing it
+#'   is no net loss.}
 #' }
 #'
 #' @param sim \code{simulateGases()}'s value
 #' @param phStat TRUE to show the arterial oxygen in vivo
+#' @param agents the gases with a row in the dose table, shown at a setting of 0 too
 #' @returns a list of series, each one value per row of \code{sim$timeLine};
 #'   NULL in GasMan's mode or without the carbon dioxide state
 #' @keywords internal
-gasMachineRun <- function(sim, phStat = FALSE)
+gasMachineRun <- function(sim, phStat = FALSE, agents = NULL)
 {
   if (is.null(sim) || is.null(sim$timeLine) || isTRUE(sim$body$volumesAsStated) ||
       is.null(sim$carbonDioxide) || is.null(sim$ventilation)) return(NULL)
@@ -65,7 +72,10 @@ gasMachineRun <- function(sim, phStat = FALSE)
   # (the engine carries a state for every volatile agent; the screen shows
   # the ones this run gave)
   volatile <- setdiff(intersect(potentAgents(), names(sim$state)), "nitrousOxide")
-  volatile <- volatile[vapply(volatile, function(g) any(sim$state[[g]] > 0), logical(1))]
+  # (or has a row for, at 0 too: a vaporizer set to 0, as sevoflurane chosen
+  # at the startup menu is, had no dial; Gemini's round-5 audit, V-06)
+  volatile <- volatile[vapply(volatile, function(g) g %in% agents || any(sim$state[[g]] > 0),
+                              logical(1))]
   shown <- c(intersect(c("oxygen", "nitrousOxide"), names(sim$state)), volatile)
   gases <- lapply(stats::setNames(shown, shown), function(g) {
     if (g == "oxygen")
@@ -83,6 +93,23 @@ gasMachineRun <- function(sim, phStat = FALSE)
   toFlowmeter <- perRow(function(i) 1 / gasFreshGasExpansion(bodies[[i]]))
   lungs <- perRow(function(i) gasLungPressureRatio(bodies[[i]]))
   oxygenUsed <- perRow(function(i) gasOxygenUptake(bodies[[i]])) / lungs
+  # What the lungs give the blood is the consumption plus what the venous
+  # pool gains (R/arterialOxygen.R), the consumption alone only at a steady
+  # state: after a step in the shunt or the inspired oxygen the two differ
+  # (0.30 against 0.21 L/min as a tube enters a bronchus; ChatGPT's round-5
+  # audit, V-01).  The pool's gain is read off its own state, row to row.
+  if (!is.null(sim$venousOxygen) && n > 1) {
+    t <- sim$timeLine
+    gain <- c(diff(sim$venousOxygen) / diff(t), 0)        # mL/dL per minute
+    gain[!is.finite(gain)] <- NA                         # a step: two rows at one time
+    # (the row before a step keeps its own side's rate, the interval that ends
+    # on it: Devin's review of PR 1189)
+    for (i in which(is.na(gain))) gain[[i]] <- if (i > 1 && is.finite(gain[[i - 1]])) gain[[i - 1]] else 0
+    gain[[n]] <- gain[[n - 1]]
+    pool <- perRow(function(i) gasVenousBloodVolume(bodies[[i]]) * gain[[i]] /
+                     (1000 * gasOxygenConsumption(bodies[[i]])))
+    oxygenUsed <- oxygenUsed * (1 + pool)
+  }
   Qco <- perRow(function(i)
     if (!is.null(sim$cardiacOutput) && length(sim$cardiacOutput) == 1) sim$cardiacOutput
     else if (is.null(sim$bodySteps) && !is.null(sim$Qco)) sim$Qco else bodies[[i]]$Q_cardiac)
@@ -112,6 +139,10 @@ gasMachineRun <- function(sim, phStat = FALSE)
   })
   taken <- lapply(taken, function(x) x * toFlowmeter)
   loss <- c(list(oxygen = oxygenUsed * toFlowmeter, carbonDioxide = absorbed * toFlowmeter), taken)
+  # Nothing leaves a circle the patient is not breathing from: before the
+  # ventilator starts, or with the ventilation at 0 (the same audit)
+  still <- !(sim$ventilation > 0)
+  loss <- lapply(loss, function(x) { x[still] <- 0; x })
 
   list(time = sim$timeLine, gases = gases,
        mac = if (length(setdiff(shown, "oxygen")) > 0) gasEndTidalMac(sim) else rep(0, n),
@@ -121,7 +152,16 @@ gasMachineRun <- function(sim, phStat = FALSE)
        spo2 = if (is.null(oxygen)) NULL else oxygen$SaO2,
        paO2 = if (is.null(oxygen)) NULL else oxygen$shown,
        ventilation = sim$ventilation,
-       loss = loss, lossTotal = Reduce(`+`, loss))
+       # The carbon dioxide the absorber takes is not a loss from the circle:
+       # the patient put it there.  The patient's net uptake is the oxygen and
+       # the agents less the carbon dioxide excreted, the absorber takes that
+       # carbon dioxide, and the two cancel, so what the fresh gas must
+       # replace is the oxygen consumed and the agents taken up.  That is the
+       # flow below which the engine's circuit runs short (gasCircuitBlend():
+       # Q < u + MV cE), 0.27 L/min where the sum with the carbon dioxide read
+       # 0.48 (Devin's round-5 audit, V-01).  The carbon dioxide absorbed
+       # stays among the parts, shown and not added.
+       loss = loss, lossTotal = Reduce(`+`, loss[names(loss) != "carbonDioxide"]))
 }
 
 #' The summed end-tidal MAC of a run, as the plot's MAC panel shows it

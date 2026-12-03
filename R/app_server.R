@@ -1913,8 +1913,13 @@ app_server <- function(input, output, session) {
 
   observeEvent(input$physiologyCreateEventBtn, {
     format <- doseTableFormat()
-    time <- displayTimeToMinutes(validateEntry(input$physiologyEventTime, validateTime),
-                                 referenceFor(format), format[["unit"]])
+    # An empty box is not a time: validateTime() reads "" as 0, the dose
+    # grid's rule for a blank cell, and Create with nothing typed recorded an
+    # event at time 0 without a word (Gemini's round-5 audit, E-02)
+    typed <- asScalarString(input$physiologyEventTime)
+    time <- if (is.null(typed) || is.na(typed) || !nzchar(trimws(typed))) NA else
+      displayTimeToMinutes(validateEntry(typed, validateTime),
+                           referenceFor(format), format[["unit"]])
     if (length(time) != 1 || is.na(time) || time < 0) {
       showNotification(paste0("That time could not be read: enter it as ",
                               timeEntryUnitText(format), "."), type = "error")
@@ -1927,6 +1932,11 @@ app_server <- function(input, output, session) {
       return()
     }
     ET <- eventTable()
+    # A physiology event at a time that already has one takes its place, as
+    # the simulation reads them (physiologyEventsFrom() keeps the last):
+    # appended, both were drawn, and the hover on the upper label gave the
+    # one the simulation had dropped (Gemini's round-5 audit, E-03)
+    ET <- ET[!(as.character(ET$Event) == PHYSIOLOGY_EVENT_NAME & ET$Time == time), , drop = FALSE]
     if (nrow(ET) >= MAX_EVENT_ROWS) {
       showNotification(sprintf("The event table holds at most %d events.", MAX_EVENT_ROWS),
                        type = "error")
@@ -3056,7 +3066,8 @@ app_server <- function(input, output, session) {
                                   label = eventLabelShare(
                                     sent, if (is.null(pixelRatio)) 1 else pixelRatio),
                                   minimum = plotMinimum())
-      if (!is.null(tip)) return(paste0("Physiology at ", hoverTime(tip$time), ": ", tip$text))
+      if (!is.null(tip)) return(paste(vapply(tip$events, function(ev)
+        paste0("Physiology at ", hoverTime(ev$time), ": ", ev$text), ""), collapse = ","))
       return("Click to enter events, Double click to edit events")
     }
 

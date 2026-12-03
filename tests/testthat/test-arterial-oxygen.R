@@ -311,3 +311,38 @@ test_that("before the ventilator starts a cooling draws room air, not the machin
   expect_true(all(sim$state$sevoflurane[before, ] == 0))
   expect_gt(tail(sim$state$sevoflurane[, 2], 1), 1)
 })
+
+test_that("the venous pool's content goes with the haemoglobin at a step (Gemini's round-5 audit, E-01)", {
+  DT <- data.frame(Drug = c("ventilation", "oxygen", "air"), Time = 0, Dose = c(6.2, 1, 1),
+                   Units = c("L/min (FGC)", "L/min", "L/min"))
+  for (set in list(c(haemoglobin = 7), c(endobronchial = 1, shunt = 0.5, haemoglobin = 7),
+                   c(haemoglobin = 18))) {
+    ET <- data.frame(Time = 20, Event = "Physiology", Settings = physiologyEventEncode(set),
+                     stringsAsFactors = FALSE)
+    sim <- simulateGases(DT, weight = 70, age = 40, maximum = 30, height = 170, sex = "male",
+                         physiologyEvents = physiologyEventsFrom(ET))
+    ao <- gasArterialOxygen(sim)
+    # shunted venous blood never raises the arterial tension above the alveolar
+    expect_true(all(ao$PaO2 <= ao$PAO2 + 1e-6))
+    step <- which(sim$timeLine == 20)
+    expect_length(step, 2)
+    expect_equal(sim$venousOxygen[step[[2]]] / sim$venousOxygen[step[[1]]],
+                 set[["haemoglobin"]] / 15, tolerance = 1e-8)
+  }
+})
+
+test_that("an emptied venous pool reads 0 and stops the run at a shunt of 0 too (Gemini's round-5 audit, M-01)", {
+  expect_equal(arterialOxygen(60, shunt = 0, Qco = 5, VO2 = 0.25, venous = 0)$SaO2, 0)
+  expect_equal(arterialOxygen(60, shunt = 0, Qco = 5, VO2 = 0.25, venous = 0)$PaO2, 0)
+  expect_gt(arterialOxygen(60, shunt = 0, Qco = 5, VO2 = 0.25, venous = 15)$SaO2, 99)
+  DT <- data.frame(Drug = c("ventilation", "oxygen", "air"), Time = 0, Dose = c(6.2, 1, 1),
+                   Units = c("L/min (FGC)", "L/min", "L/min"))
+  ET <- data.frame(Time = 5, Event = "Physiology",
+                   Settings = physiologyEventEncode(c(cardiac = 0.1, shunt = 0)), stringsAsFactors = FALSE)
+  sim <- simulateGases(DT, weight = 70, age = 40, maximum = 20, height = 170, sex = "male",
+                       physiologyEvents = physiologyEventsFrom(ET), shunt = 0)
+  expect_true(any(sim$venousOxygen <= 0))
+  stop <- gasHypoxiaStop(sim)
+  expect_false(is.null(stop))
+  expect_gt(stop, 5)
+})

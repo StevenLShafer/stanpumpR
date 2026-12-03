@@ -2,7 +2,7 @@
 
 Sevoflurane 2 per cent in oxygen 1 L/min and air 1 L/min, in a 70 kg, 40-year-old man ventilated at 6.2 L/min (FGC). At 30 minutes a physiology event doubles the metabolism: oxygen consumption and carbon dioxide production are twice normal from then on. This is the gas exchange of a hypermetabolic crisis such as malignant hyperthermia or thyroid storm; body temperature is left at 37 °C. At 40 minutes the anesthetist responds: the vaporizer is turned off, the oxygen up to 10 L/min, the air off, and the ventilator from 6.2 to 12 L/min.
 
-**End-tidal carbon dioxide climbs with nothing changed on the machine.** It is 35.1 mmHg before the event, 39.5 at three minutes, 42.1 at five and 46.9 at ten, and still rising: with no response it reaches 65 mmHg by the end of the two hours. The arterial pH falls from 7.39 to 7.27. A rising end-tidal carbon dioxide at a constant ventilation, with no carbon dioxide inspired, is carbon dioxide the patient is making.
+**End-tidal carbon dioxide climbs with nothing changed on the machine.** It is 35.1 mmHg before the event, 39.5 at three minutes, 42.1 at five and 47.1 at ten, and still rising: with no response it reaches 65 mmHg by the end of the two hours. The arterial pH falls from 7.39 to 7.26. A rising end-tidal carbon dioxide at a constant ventilation, with no carbon dioxide inspired, is carbon dioxide the patient is making.
 
 **The oxygen falls as well.** At 2 L/min of fresh gas 63 to 65 per cent of each breath is rebreathed, and the patient now consumes 0.53 L/min of oxygen. FiO2 falls from 56 to 51 per cent and PaO2 from 178 to 106 mmHg in ten minutes.
 
@@ -18,8 +18,8 @@ Press **Visualizer** under the plot, choose sevoflurane and press **M**. The pic
 ## Try next
 
 - Remove the four rows at 40 minutes and watch where the carbon dioxide goes with no response.
-- Leave the fresh gas at 2 L/min and only double the ventilation: the carbon dioxide is corrected, and the inspired oxygen keeps falling.
-- What not to do: set the ventilator above 12 L/min. The end-tidal carbon dioxide then falls below 35 mmHg, and the patient is hyperventilated.
+- Leave the fresh gas at 2 L/min and only double the ventilation: the carbon dioxide is corrected, and the inspired oxygen, 51 per cent before, settles at 48.
+- What not to do: set the ventilator to 13 L/min or more. The end-tidal carbon dioxide then falls below 35 mmHg, and the patient is hyperventilated.
 
 ## Background
 

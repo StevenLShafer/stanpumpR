@@ -35,8 +35,9 @@ not known: then the labels of every row count}
 event before it has no label to be on}
 }
 \value{
-list(time, text) for the event whose label is under the pointer
-(of several, the one starting last), or NULL
+list(time, text, events) for the event whose label is under the
+pointer (of several, the one starting last; \code{events} lists every one,
+each a list(time, text), in time order), or NULL
 }
 \description{
 An event's label is drawn from its time to the right (simulationPlot()),

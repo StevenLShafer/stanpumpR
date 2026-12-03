@@ -68,6 +68,9 @@ const GAS_GAP = 11;
 const GAS_ARROW_MAX = 1;         // the thickest arrow, in ARROW_R: a fresh gas flow far above the rest
 const GAS_MAC_INK = '#c7d2de';
 const GAS_CAPTION = { circuit: 'inspired', lungs: 'end-tidal', vrg: 'effect site' };
+// (none for the vessel-rich group of a run whose brain the engine split from
+// it: gasEffectSite(), gas.js)
+const gasCaption = (k, r) => k === 'vrg' && !gasEffectSite(r) ? undefined : GAS_CAPTION[k];
 // Below this window size the glasses' labels are one line, name and number:
 // the unit and what each compartment is stay in the readout and the cards.
 const GAS_COMPACT_W = 1000, GAS_COMPACT_H = 700;
@@ -174,8 +177,8 @@ Object.assign(View, {
         // the longest it can be (name, partial pressure and unit; caption).
         const small = gasCompact();
         const label = k => small ? { w: GAS_NAMES[k].length * 8.5 + 50, h: 26 }
-            : { w: Math.max(GAS_NAMES[k].length * 8.5 + 64, GAS_CAPTION[k] ? GAS_CAPTION[k].length * 6.5 : 0) + 18,
-                h: GAS_CAPTION[k] ? 40 : 26 };
+            : { w: Math.max(GAS_NAMES[k].length * 8.5 + 64, gasCaption(k, r) ? gasCaption(k, r).length * 6.5 : 0) + 18,
+                h: gasCaption(k, r) ? 40 : 26 };
         // The floor arrows, as three points each across their gap.
         const arrows = ['circuit', 'vrg', 'mg', 'fg'].map(k => {
             const u = G.c[k].clone().setY(0).normalize();
@@ -356,7 +359,7 @@ Object.assign(View, {
             }
             const value = escapeHtml(st.p[k].toFixed(ui.concDecimals));
             this.gasLabels[k].set(G.c[k].clone().setY(H + 0.3), gasCompact() ? `<b>${GAS_NAMES[k]}</b> ${value}`
-                : `<b>${GAS_NAMES[k]}</b> ${value} <i>${escapeHtml(ui.units.conc)}</i>${GAS_CAPTION[k] ? `<br><i>${GAS_CAPTION[k]}</i>` : ''}`);
+                : `<b>${GAS_NAMES[k]}</b> ${value} <i>${escapeHtml(ui.units.conc)}</i>${gasCaption(k, Player.run) ? `<br><i>${gasCaption(k, Player.run)}</i>` : ''}`);
         }
         // Mixed venous blood, a ring on the lungs' glass.
         {
@@ -418,7 +421,7 @@ Object.assign(View, {
             // mixed venous blood arrives at the blue ring's.
             const blood = k === 'lungs' && st.venous != null
                 ? `<div class="a"><span class="k">Arterial</span> ${st.arterial.toFixed(st.dp)} · <span class="k">mixed venous (ring)</span> ${st.venous.toFixed(st.dp)} <i>${escapeHtml(u.conc)}</i></div>` : '';
-            html = `<div class="k">${GAS_LONG[k]}, ${size}</div>` +
+            html = `<div class="k">${k === 'vrg' && !gasEffectSite(r) ? 'Vessel-rich group' : GAS_LONG[k]}, ${size}</div>` +
                 `<div class="v">${st.p[k].toFixed(st.dp)} <i>${escapeHtml(u.conc)}</i></div>` + (cap > 0 || reservoir ? vapour(st.A[k]) : '') + blood;
         } else {
             const f = st.flow[k];

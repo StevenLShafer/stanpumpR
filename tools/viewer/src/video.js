@@ -80,6 +80,8 @@ const Video = {
         // A further view (companions.js) has no video yet: this films the 2D or 3D view.
         if (Views.get(Player.view)) { Player.note('Video saves the 2D or the 3D view: switch to one (v).'); return; }
         // Saving holds this window's page, so every window playing in step pauses.
+        // (at the time the wall clock has reached: Gemini's round-5 audit, V-09)
+        Clock.carry();
         Player.pause();
         Clock.announce();
         const c = this.card;

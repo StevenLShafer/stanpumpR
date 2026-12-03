@@ -64,6 +64,13 @@ const GAS_KEYS = ['circuit', 'lungs', 'vrg', 'mg', 'fg'];
 const GAS_NAMES = { circuit: 'Circuit', lungs: 'Lungs', vrg: 'VRG', mg: 'Muscle', fg: 'Fat' };
 const GAS_LONG = { circuit: 'Circuit (inspired)', lungs: 'Lungs (end-tidal)', vrg: 'Vessel-rich group (effect site)',
                    mg: 'Muscle group', fg: 'Fat group' };
+// Whether the vessel-rich group drawn is the effect site. With the cardiac
+// output off normal the engine splits the brain from the rest of the group
+// (run.vrgSplit, R/viewerRun.R) and the run carries the whole group's
+// volume-weighted tension, which is then not the brain's (1.7% apart in one
+// scenario), so the caption is dropped and the group named alone (Gemini's
+// round-5 audit, V-03).
+function gasEffectSite(r) { return !(r && r.vrgSplit === true); }
 const GAS_CIRCUIT_W = 22;        // px: the ideal circuit, which holds no agent, and each blood bar
 // The blood: arterial (at end-tidal) and mixed venous, neither holding agent.
 const GAS_BLOOD_KEYS = ['art', 'ven'];
@@ -254,7 +261,9 @@ Object.assign(Player, {
             // The capacity in force over this interval (the lungs' steps with
             // the intubation; gasCapacityAt()).
             const cap = gasCapacityAt(r, k, i);
-            A[k] = sc * cap * p[k];
+            // (the amount at the run's last sample is on that sample's capacity:
+            // ChatGPT's round-5 audit, V-04)
+            A[k] = sc * gasCapacityAt(r, k, j) * p[k];
             held += A[k];
             // The agent entering the compartment, mL/min, over this interval.
             into[k] = sc * cap * slope(r.p[k]);
@@ -289,7 +298,7 @@ Object.assign(Player, {
             t: T, gas: true, p, A, held,
             // The share of the lungs' gas that is ventilated: 1, or one lung's
             // while the tube is endobronchial.
-            lungsShare: gasCapacityAt(r, 'lungs', i) / r.capacity.lungs,
+            lungsShare: gasCapacityAt(r, 'lungs', j) / r.capacity.lungs,
             arterial, venous,
             saturation: r.saturation ? lerp(r.saturation) : null,
             paO2: r.paO2 ? lerp(r.paO2) : null,
@@ -355,7 +364,7 @@ Object.assign(Player, {
             `<div><span class="k">Fresh gas</span> ${L(st.freshFlow)} L/min at <span class="tgt">${c(st.setting)}</span> ${u.conc}` +
             ` · <span class="k">Ventilation</span> ${L(st.ventilation)}${va} L/min</div>` +
             `<div><span class="k">Inspired</span> ${c(st.p.circuit)} · <span class="k">End-tidal</span> ${c(st.p.lungs)}${blood} ${u.conc}</div>` +
-            `<div><span class="k">VRG (effect site)</span> <span class="ce">${c(st.p.vrg)}</span> · <span class="k">Muscle</span> ${c(st.p.mg)}` +
+            `<div><span class="k">VRG${gasEffectSite(r) ? ' (effect site)' : ''}</span> <span class="ce">${c(st.p.vrg)}</span> · <span class="k">Muscle</span> ${c(st.p.mg)}` +
             ` · <span class="k">Fat</span> ${c(st.p.fg)} ${u.conc}</div>` +
             (mac || co ? `<div>${mac}${mac && co ? ' · ' : ''}${co}</div>` : '') +
             (this.ui.notToScale ? `<div class="scale">Glasses not to scale: the largest capacity is drawn ${SIZE_RATIO_MAX}× the smallest. Heights are partial pressure.</div>` : '') +
@@ -547,8 +556,8 @@ Object.assign(Flat, {
             out.push(`<text x="${(cx('art') + cx('ven')) / 2}" y="${yTop - 6}" text-anchor="middle" class="sub">blood</text>`);
         }
         // What each partial pressure is, over its box.
-        out.push(`<text x="${cx('lungs')}" y="${yTop - 6}" text-anchor="middle" class="sub">end-tidal</text>`,
-                 `<text x="${cx('vrg')}" y="${yTop - 6}" text-anchor="middle" class="sub ce">effect site</text>`);
+        out.push(`<text x="${cx('lungs')}" y="${yTop - 6}" text-anchor="middle" class="sub">end-tidal</text>`);
+        if (gasEffectSite(r)) out.push(`<text x="${cx('vrg')}" y="${yTop - 6}" text-anchor="middle" class="sub ce">effect site</text>`);
         // The fresh gas's own partial pressure (the vaporiser), on the circuit.
         {
             const y = yOf(st.fresh);

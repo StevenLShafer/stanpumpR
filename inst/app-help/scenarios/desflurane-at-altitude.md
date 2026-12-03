@@ -19,7 +19,7 @@ Press **Visualizer** under the plot and choose desflurane. The picture is at 30 
 
 - Turn the vaporizer up to 8.5 per cent: 0.84 MAC at the end of the hour, about what 6 per cent gives at sea level.
 - Change desflurane to sevoflurane 2 per cent and compare the MAC panel.
-- Edit the event to 5,000 m with the Physiology panel's **Altitude** slider and **Create event** at time 0, and apply the dose table again: the rules add more oxygen.
+- Edit the event to 5,000 m with the Physiology panel's **Altitude** slider and **Create event** at time 0 (a new event at the same time takes the earlier one's place; the earlier row stays in Edit events), and apply the dose table again: the rules add more oxygen.
 
 ## Background
 

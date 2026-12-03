@@ -510,13 +510,20 @@ entry is
   w_f = \frac{Q}{T}, \quad w_r = \frac{k\,W}{T}, \quad w_a = \frac{R}{T},
   \label{eq:entry}
 \end{equation}
-($w_f = 1$ where nothing is rebreathed). The alveoli draw
-$(\VA + u^+)\,\varsigma\,F_c$ from it, which replaces the circuit's term of
-the alveolar equations below, and the reservoir receives all the gas
-exhaled, the alveolar gas and the dead space's, which is inspired gas, and
-gives up $W$:
+($w_f = 1$ where nothing is rebreathed). That is the entry as the engine
+reports it, the fresh gas counted dry. What reaches the lungs is humidified,
+so there the fresh gas's part carries the humidity ratio $w$ of
+equation~\eqref{eq:humidity}, as it does in equation~\eqref{eq:alveolar},
+and the rebreathed parts do not:
+\[
+  \tilde F_c = w_f\,w\,F^{\text{fgf}} + w_r\,c + w_a\,F_A .
+\]
+The alveoli draw $(\VA + u^+)\,\varsigma\,\tilde F_c$ from it, which replaces
+the circuit's term of the alveolar equations below, and the reservoir
+receives all the gas exhaled, the alveolar gas and the dead space's, which
+is inspired gas as it reached the lungs, and gives up $W$:
 \begin{equation}
-  V_r \frac{\dd c}{\dd t} = (\VA + P - R)\,F_A + (\MV - \VA)\,F_c
+  V_r \frac{\dd c}{\dd t} = (\VA + P - R)\,F_A + (\MV - \VA)\,\tilde F_c
     - (W + P - R)\,c .
   \label{eq:reservoir}
 \end{equation}
@@ -726,8 +733,10 @@ alveolar oxygen (equation~\eqref{eq:o2store} at rest).
 \subsection{Before the ventilator starts}
 
 The engine has no spontaneous ventilation. Until the first ventilation row
-above 0 the patient is taken to be breathing room air, and every state is
-held as the run starts it: the lungs on room air, the arterial carbon
+above 0 the patient is taken to be breathing room air, and no state moves
+with time (a physiology event before then still takes its step: the readings
+that depend on the body, and a gas phase across a change of pressure, which
+draws room air), each held as the run starts it: the lungs on room air, the arterial carbon
 dioxide at 40~mmHg, the venous oxygen in step (Shafer, 2 December 2026:
 ``the patient is breathing room air whenever the ventilator starts. That was
 the whole idea of starting with arterial CO2 = 40''). A dose table with no
@@ -1079,7 +1088,7 @@ dL/min and $\dot V_{O_2}$ in mL/min,
   V_v \frac{\dd C_v}{\dd t} = \phi_b\,(C_{c'} - C_v) - \dot V_{O_2},
   \label{eq:o2store}
 \end{equation}
-which is $\Qco (C_a - C_v) - \dot V_{O_2}$ with $C_a$ of
+which is $10\,\Qco\,(C_a - C_v) - \dot V_{O_2}$ ($\Qco$ in L/min, the contents in mL/dL) with $C_a$ of
 equation~\eqref{eq:fick2}. The lungs give up $U_{O_2} = \phi_b (C_{c'} - C_v)$,
 which replaces the consumption in equation~\eqref{eq:oxygen}. Over a
 sub-step the alveolar oxygen and the pool are solved together
@@ -1113,13 +1122,20 @@ metabolism's, not the uptake's. The time until threshold
 Blood leaving the ventilated alveoli has the content $C_{c'} = C(P_{AO_2})$.
 Arterial blood is its mixture with the shunt's mixed venous blood,
 $C_a = (1 - s)\,C_{c'} + s\,C_{\bar v}$, and the tissues take the oxygen
-consumed, $C_{\bar v} = C_a - \dot V_{O_2}/\Qco$ (Fick). With the venous
+consumed, $C_{\bar v} = C_a - \dot V_{O_2}/(10\,\Qco)$ (Fick; $\dot V_{O_2}$ in
+mL/min, $\Qco$ in L/min, the contents in mL/dL). With the venous
 store the shunted blood is the pool's own,
 \begin{equation}
   C_a = (1 - s)\,C_{c'} + s\,C_v ,
   \label{eq:fick2}
 \end{equation}
-and an emptied pool ($C_v = 0$) reads $C_a = 0$. Without the store, and at
+and an emptied pool ($C_v = 0$) reads an arterial content, tension and
+saturation of 0 at any shunt, $s = 0$ included, where
+equation~\eqref{eq:fick2} alone would give $C_{c'}$: the settings that
+emptied it cannot be sustained, whatever the shunt. (The application stops
+a run when the arterial saturation reaches 50\%, which the physiology
+document describes, so it does not show these states.) Without the store,
+and at
 any steady state (\code{arterialOxygen()}),
 \begin{equation}
   C_a = C_{c'} - \frac{s}{1 - s}\;\frac{1000\,\dot V_{O_2}}{10\,\Qco},
@@ -1201,7 +1217,13 @@ leaves at its composition; where it rises, the alveoli draw gas in:
 \]
 with $f$ and $F^{\text{fgf}}$ the fresh share and fresh gas tension of the
 settings and body in force after the step, and $\eta = 0$ at no fresh gas
-flow: the ideal circuit holds no gas, so only fresh gas can be drawn.
+flow: the circle's reservoir is not drawn on at a rise in pressure, so only
+fresh gas can be drawn. The reservoir's own tensions are taken likewise where the dry gas pressure falls (each
+tension times $\alpha^{+}/\alpha^{-}$) and keeps what it holds where it rises;
+and at a step in temperature that makes a litre of its volume hold more
+(cooling: the volumes are counted at body temperature) each tension is
+multiplied by the same ratio of litres the tissues take in item~1, so that it
+keeps its molecules and gains no agent that was never delivered.
 
 \textbf{4. Room for carbon dioxide.} Carbon dioxide's alveolar tension steps
 by its own rule (item 2), not as the other alveolar gases do. With
@@ -1212,7 +1234,17 @@ $1 + \Delta/\Sigma$; if $\Delta > 0$, each gains $\eta_i\,\Delta/713$. The
 alveolar gases then still sum to the pressure there is.
 
 \textbf{5. Circuit.} The circuit entry is set from
-equation~\eqref{eq:blend} with the settings and body after the step.
+equation~\eqref{eq:entry} (equation~\eqref{eq:blend} for a circle with no
+volume) with the settings and body after the step.
+
+\textbf{6. The venous oxygen pool.} The pool's state is a content
+(section~\ref{sec:o2store}), and a step in the haemoglobin is the blood
+diluted or concentrated, which keeps its saturation. So the content goes
+with the haemoglobin,
+\[
+  C_v^{+} = C_v^{-}\;\frac{\mathrm{Hb}^{+}}{\mathrm{Hb}^{-}} ,
+\]
+the dissolved part, under 1\% of it, scaled with the rest.
 
 An endobronchial tube changes the alveolar volume the engine ventilates. The
 alveolar tensions are unchanged across that step: the gas of the lung that
