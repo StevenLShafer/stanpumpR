@@ -401,6 +401,32 @@ test_that("every scenario with a ventilator is in L/min (FGC)", {
   expect_gte(n, 10)
 })
 
+# No teaching scenario hyperventilates its patient (Steven L. Shafer,
+# 2026-12-03: "Revise the teaching scenarios so that patients do not have
+# end-tidal CO2 below 35").  The end-tidal carbon dioxide is held to 35 mmHg
+# over the WHOLE run, from time 0, with no exemption for a transient: the
+# run starts at 35.1, and nitrous oxide's uptake and washout move it by less
+# than 0.1 mmHg.  The 34.9 is room for rounding, the default ventilation
+# being a round number of L/min: 6.2 L/min at 70 kg settles at 35.08, and
+# 6.3 at 34.5, which this refuses.  A scenario cannot set the Physiology
+# panel (loading one puts it back to normal), so the patient's weight,
+# height, age and sex are all the run needs.
+test_that("no scenario with a ventilator takes the end-tidal carbon dioxide below 35 mmHg", {
+  n <- 0
+  for (s in helpScenarios()) {
+    doses <- s$doses[isGasDrug(s$doses$Drug), , drop = FALSE]
+    if (!any(doses$Drug == "ventilation")) next
+    n <- n + 1
+    o <- s$options
+    sim <- simulateGases(doses, weight = s$patient$weight, age = s$patient$age,
+                         maximum = o$maximum, height = s$patient$height,
+                         sex = s$patient$sex)
+    co2 <- gasCarbonDioxide(sim)
+    expect_gte(min(co2$PETCO2), 34.9, label = paste(s$id, "lowest end-tidal carbon dioxide"))
+  }
+  expect_gte(n, 10)
+})
+
 # The emergence scenarios set the ventilator once, for an end-tidal carbon
 # dioxide of 35 mmHg, and at emergence turn the flow up until nothing is
 # rebreathed: with fresh gas compensation the flow no longer changes the

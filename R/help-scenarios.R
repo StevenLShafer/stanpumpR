@@ -590,7 +590,7 @@ helpScenarioDefinitions <- function() {
       doses = helpDoses(
         c("oxygen", 0, 4, "L/min"),
         c("sevoflurane", 0, 1.5, "%"),
-        c("ventilation", 0, 7.5, "L/min (FGC)"),
+        c("ventilation", 0, 6.2, "L/min (FGC)"),
         c("remifentanil", 0, 1, "mcg/kg"),
         c("remifentanil", 0, 0.1, "mcg/kg/min")
       ),
@@ -762,11 +762,16 @@ helpScenarioDefinitions <- function() {
     # throughout.  The scenario's page says what a machine without the
     # compensation needs.
     #
-    # The other gas scenarios (2026-12-03): each ventilation row is the
-    # ventilation its old "L/min" row DELIVERED with the fresh gas in force
-    # at time 0, to 0.1 L/min, so each teaches what it taught: 6 L/min set
-    # with 6 L/min of fresh gas was 8.3 L/min delivered, and with 4 L/min,
-    # 7.5.
+    # The other gas scenarios are at 6.2 L/min (FGC) too, since 2026-12-03
+    # (Steven L. Shafer, that day: "Revise the teaching scenarios so that
+    # patients do not have end-tidal CO2 below 35").  For some hours they had
+    # been at the ventilation their old "L/min" rows DELIVERED (6 L/min set
+    # with 6 L/min of fresh gas was 8.3 L/min, and with 4 L/min, 7.5), which
+    # settled the end-tidal carbon dioxide at 27.5 and 30.0 mmHg.  Every
+    # scenario's patient is 70 kg at normal temperature and metabolism, so
+    # each has the default, which holds 35.1 mmHg; test-help-scenarios.R
+    # holds every ventilated scenario to 35.  A scenario for another patient
+    # takes the ventilation that settles that patient at 35 or just above.
     helpScenario(
       "emergence-sevoflurane",
       "Emergence from sevoflurane",
@@ -805,7 +810,7 @@ helpScenarioDefinitions <- function() {
       doses = helpDoses(
         c("oxygen", 0, 6, "L/min"),
         c("sevoflurane", 0, 2, "%"),
-        c("ventilation", 0, 8.3, "L/min (FGC)"),
+        c("ventilation", 0, 6.2, "L/min (FGC)"),
         c("oxygen", 15, 1, "L/min")
       ),
       maximum = 60, plasmaLinetype = "dashed"
@@ -819,7 +824,7 @@ helpScenarioDefinitions <- function() {
         c("oxygen", 0, 2, "L/min"),
         c("nitrousOxide", 0, 4, "L/min"),
         c("sevoflurane", 0, 2, "%"),
-        c("ventilation", 0, 8.3, "L/min (FGC)")
+        c("ventilation", 0, 6.2, "L/min (FGC)")
       ),
       maximum = 60, plasmaLinetype = "dashed"
     ),
@@ -859,7 +864,7 @@ helpScenarioDefinitions <- function() {
       doses = helpDoses(
         c("oxygen", 0, 6, "L/min"),
         c("sevoflurane", 0, 2, "%"),
-        c("ventilation", 0, 8.3, "L/min (FGC)")
+        c("ventilation", 0, 6.2, "L/min (FGC)")
       ),
       maximum = 60
     ),
@@ -1183,7 +1188,7 @@ helpScenarioDefinitions <- function() {
       doses = helpDoses(
         c("oxygen", 0, 6, "L/min"),
         c("sevoflurane", 0, 2.5, "%"),
-        c("ventilation", 0, 8.3, "L/min (FGC)")
+        c("ventilation", 0, 6.2, "L/min (FGC)")
       ),
       maximum = 60, showCompartments = TRUE
     ),
@@ -1195,7 +1200,7 @@ helpScenarioDefinitions <- function() {
       doses = helpDoses(
         c("oxygen", 0, 6, "L/min"),
         c("sevoflurane", 0, 8, "%"),
-        c("ventilation", 0, 8.3, "L/min (FGC)"),
+        c("ventilation", 0, 6.2, "L/min (FGC)"),
         c("oxygen", 3, 1, "L/min"),
         c("sevoflurane", 3, 3, "%")
       ),
@@ -1223,7 +1228,7 @@ helpScenarioDefinitions <- function() {
       doses = helpDoses(
         c("oxygen", 0, 2, "L/min"),
         c("nitrousOxide", 0, 4, "L/min"),
-        c("ventilation", 0, 8.3, "L/min (FGC)")
+        c("ventilation", 0, 6.2, "L/min (FGC)")
       ),
       maximum = 60, showCompartments = TRUE
     )
