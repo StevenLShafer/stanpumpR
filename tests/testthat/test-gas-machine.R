@@ -244,3 +244,26 @@ test_that("a cooling step adds no agent to the circle's reservoir (ChatGPT's rou
   expect_gt(amount[[1]], 0)
   expect_equal(amount[[2]], amount[[1]])
 })
+
+test_that("a step at the run's last sample reads the interval that ends on it (CodeRabbit, PR 1189)", {
+  DT <- data.frame(Drug = c("ventilation", "oxygen", "air"), Time = c(0, 0, 0), Dose = c(6.2, 1, 1),
+                   Units = c("L/min (FGC)", "L/min", "L/min"))
+  ET <- data.frame(Time = c(20, 22), Event = "Physiology",
+                   Settings = c(physiologyEventEncode(c(endobronchial = 1, shunt = 0.5)),
+                                physiologyEventEncode(c(cardiac = 0.5))),
+                   stringsAsFactors = FALSE)
+  sim <- simulateGases(DT, weight = 70, age = 40, maximum = 22, height = 170, sex = "male",
+                       physiologyEvents = physiologyEventsFrom(ET))
+  m <- gasMachineRun(sim)
+  t <- sim$timeLine
+  n <- length(t)
+  consumed <- gasOxygenUptake(sim$body) / gasLungPressureRatio(sim$body) / gasFreshGasExpansion(sim$body)
+  last <- which(t == 22)
+  before <- max(which(t < 22))
+  # the pool is still giving oxygen up two minutes after the tube moved, so
+  # the last rows read less than the consumption, as the row before them does
+  expect_lt(m$loss$oxygen[before], 0.95 * consumed)
+  expect_equal(m$loss$oxygen[last], rep(m$loss$oxygen[before], length(last)), tolerance = 0.05)
+  expect_true(all(is.finite(m$lossTotal)))
+  expect_identical(max(last), n)
+})
