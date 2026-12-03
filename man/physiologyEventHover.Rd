@@ -10,7 +10,8 @@ physiologyEventHover(
   span,
   gas = TRUE,
   y = NULL,
-  label = PHYSIOLOGY_EVENT_HOVER_SHARE
+  label = PHYSIOLOGY_EVENT_HOVER_SHARE,
+  minimum = -Inf
 )
 }
 \arguments{
@@ -29,6 +30,9 @@ not known: then the labels of every row count}
 
 \item{label}{the share of the plot's width the label covers
 (eventLabelShare()); by default no more than the share before it}
+
+\item{minimum}{the start of the window drawn (Min time), minutes: an
+event before it has no label to be on}
 }
 \value{
 list(time, text) for the event whose label is under the pointer

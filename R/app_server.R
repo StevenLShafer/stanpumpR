@@ -3054,7 +3054,8 @@ app_server <- function(input, output, session) {
                                   gas = any(isGasDrug(doseTableClean()$Drug)),
                                   y = asScalarNumeric(sent[["y"]]),
                                   label = eventLabelShare(
-                                    sent, if (is.null(pixelRatio)) 1 else pixelRatio))
+                                    sent, if (is.null(pixelRatio)) 1 else pixelRatio),
+                                  minimum = plotMinimum())
       if (!is.null(tip)) return(paste0("Physiology at ", hoverTime(tip$time), ": ", tip$text))
       return("Click to enter events, Double click to edit events")
     }

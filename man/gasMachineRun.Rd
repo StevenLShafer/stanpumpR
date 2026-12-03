@@ -33,8 +33,9 @@ L/min as the FLOWMETERS count litres (dry, at
 \code{GAS_FLOWMETER_TEMPERATURE}; the lungs' litres over
 \code{gasFreshGasExpansion()}), so that it can be set against the
 flowmeters' total: the oxygen consumed (\code{gasOxygenUptake()}), the
-carbon dioxide the absorber takes (the engine's excretion, the alveolar
-ventilation delivered times the alveolar tension), and the nitrous oxide
+carbon dioxide the absorber takes (the engine's excretion: the alveolar
+tension in all the gas leaving the alveoli, the alveolar ventilation
+delivered plus the gas pushed out while the blood gives gas back), and the nitrous oxide
 and each agent the blood takes up (negative while it gives agent back).
 stanpumpR's circle has no leak.}
 }

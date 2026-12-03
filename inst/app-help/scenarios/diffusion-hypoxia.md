@@ -1,6 +1,6 @@
 ## What to look for
 
-Desflurane 4 per cent in oxygen 2 L/min and nitrous oxide 4 L/min for 45 minutes, in a 70 kg, 40-year-old man ventilated at 6 L/min (FGC). At 45 minutes the desflurane, the nitrous oxide and the oxygen are turned off and the patient is ventilated with room air at 8 L/min.
+Desflurane 4 per cent in oxygen 2 L/min and nitrous oxide 4 L/min for 45 minutes, in a 70 kg, 40-year-old man ventilated at 6 L/min (FGC). At 45 minutes the desflurane, the nitrous oxide and the oxygen are turned off and the fresh gas becomes room air at 8 L/min; the ventilator stays at 6 L/min.
 
 **Nitrous oxide comes back in bulk.** Two minutes after the change the patient's tissues still hold 9.8 L of nitrous oxide, end-tidal nitrous oxide is still 11 per cent with none inspired, and the Visualizer shows 390 mL/min of it leaving the blood for the lungs. That gas takes up room in the alveoli.
 

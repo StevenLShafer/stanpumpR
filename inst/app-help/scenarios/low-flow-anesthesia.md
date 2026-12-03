@@ -18,7 +18,7 @@ Press **Visualizer** under the plot, choose sevoflurane, and press **M** for the
 ## Try next
 
 - Leave the vaporizer at 2.5 per cent when the flow is turned down, and watch the end-tidal concentration: the smaller flow brings less sevoflurane.
-- Replace the air with nitrous oxide at the same flows and watch FiO2: the oxygen is consumed and the nitrous oxide is not.
+- Replace the air with nitrous oxide at the same flows and watch FiO2: the oxygen is consumed at a steady rate, while the uptake of nitrous oxide falls with time, so nitrous oxide gathers in the circuit and the inspired oxygen falls further.
 - Turn the fresh gas back up to 6 L/min at 90 minutes: nothing is rebreathed, and the inspired sevoflurane is the vaporizer's setting again.
 
 ## Background

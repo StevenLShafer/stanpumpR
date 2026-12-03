@@ -158,3 +158,30 @@ test_that("the ventilation delivered follows the ventilation row's unit", {
   expect_equal(round(last(machineAt(GAS_VENTILATION_FGC_UNITS, 2)$m$ventilation), 3), 4.5)
   expect_equal(round(last(machineAt(GAS_VENTILATION_FGC_UNITS, 15)$m$ventilation), 3), 5.754)
 })
+
+test_that("the absorber takes the carbon dioxide in the gas pushed out of the lungs (Devin, PR 1188)", {
+  DT <- data.frame(Drug = c("ventilation", "oxygen", "nitrousOxide", "oxygen", "nitrousOxide"),
+                   Time = c(0, 0, 0, 30, 30), Dose = c(6.2, 2, 4, 6, 0),
+                   Units = c("L/min (FGC)", "L/min", "L/min", "L/min", "L/min"))
+  sim <- simulateGases(DT, weight = 70, age = 40, maximum = 60, height = 170, sex = "male")
+  m <- gasMachineRun(sim)
+  body <- sim$body
+  # what the alveolar ventilation alone carries, in the flowmeters' litres
+  alone <- gasStpdFactor(body$temperature) / 1000 *
+    gasCO2Excretion(sim$carbonDioxide[, 1], body, (1 - sim$deadSpace) * sim$ventilation) /
+    gasLungPressureRatio(body) / gasFreshGasExpansion(body)
+  net <- (m$lossTotal - m$loss$carbonDioxide) - alone
+  giving <- net < -0.01
+  taking <- net > 0.01
+  expect_true(any(giving) && any(taking))
+  # while the blood takes gas up, the ventilation's share is all of it
+  expect_equal(m$loss$carbonDioxide[taking], alone[taking])
+  # while it gives gas back, the gas pushed out carries its share too: the
+  # exhaled volume is VA - u, with u the net uptake solved with it
+  expansion <- gasFreshGasExpansion(body)
+  perLitre <- alone * expansion / ((1 - sim$deadSpace) * sim$ventilation)
+  u <- net[giving] * expansion / (1 - perLitre[giving])
+  expect_equal(m$loss$carbonDioxide[giving],
+               alone[giving] - perLitre[giving] * u / expansion)
+  expect_gt(max(m$loss$carbonDioxide[giving] / alone[giving]), 1.05)
+})

@@ -219,7 +219,7 @@ Files: `R/viewerRun.R`, `R/gasMachine.R`, `tools/viewer/src/*.js` (`player.js`, 
 
 **V1. One number, every view.** For one gas run with everything on (a volatile agent with nitrous oxide at low flow, a physiology event at 30 minutes, the agent off at 60), list every number the 2D view, the 3D view, the machine screen and the main plot each show at 29, 31, 59.99, 60.01 and 90 minutes, and say whether they agree with each other and with the engine. Repeat at 3,000 m, and with the ventilation in `L/min` and in `L/min (FGC)`. An honest difference of basis (alveolar against diluted end-tidal; in vivo against as read at 37 °C) must be one the documents explain.
 
-**V2. Conservation.** Agent delivered = held (tissues, lungs, reservoir) + vented + taken up or metabolised, at every time, and the vented agent never runs backwards. Check across a physiology event that changes the body and one that pulls the tube back.
+**V2. Conservation.** Agent delivered = held (tissues, blood, lungs, reservoir) + vented, at every time (the engine metabolises no agent, and uptake into the tissues is a transfer within what is held, not a term of its own), and the vented agent never runs backwards. Check across a physiology event that changes the body and one that pulls the tube back.
 
 **V3. What the user set is what is shown.** Flows and vaporizer settings as entered, in every view; no flow or delivered amount multiplied by the fresh gas expansion; the ventilation set shown with "(FGC)" when compensated.
 
@@ -249,7 +249,7 @@ Files: `R/viewerRun.R`, `R/gasMachine.R`, `tools/viewer/src/*.js` (`player.js`, 
 - the washout ventilation and its limit at an end-tidal carbon dioxide of 35 mmHg;
 - **the default ventilation for both units, 4.5 L/min (`L/min`) and 6.2 L/min (`L/min (FGC)`) at 70 kg**, from an arterial carbon dioxide of 40 mmHg: derive both numbers yourself.
 
-**M3. Numerical checks**, if you can run code: the mass balance of every gas over a run (delivered, held, vented, taken up), with the largest imbalance; the sum of the alveolar partial pressures against the pressure available; the settled alveolar carbon dioxide against production over alveolar ventilation; the settled arterial oxygen against Fick; the settled venous pool against arterial content less consumption over cardiac output. Use one run with many settings off normal in preference to many runs with one.
+**M3. Numerical checks**, if you can run code: the mass balance of every gas over a run (delivered = held + vented; for oxygen, also consumed; for carbon dioxide, produced = held + absorbed), with the largest imbalance; the sum of the alveolar partial pressures against the pressure available; the settled alveolar carbon dioxide against production over alveolar ventilation; the settled arterial oxygen against Fick; the settled venous pool against arterial content less consumption over cardiac output. Use one run with many settings off normal in preference to many runs with one.
 
 **M4. The physiology review** (`docs/gas-engine-physiology.tex`): every number and every statement of what the engine does, against the code. Anything true of textbook physiology but not of this engine, without saying so? Anything that still describes the engine before #1180, #1183 or #1186?
 

@@ -467,11 +467,14 @@ physiologyEventTimeline <- function(clinical, physiology)
 #'   not known: then the labels of every row count
 #' @param label the share of the plot's width the label covers
 #'   (eventLabelShare()); by default no more than the share before it
+#' @param minimum the start of the window drawn (Min time), minutes: an
+#'   event before it has no label to be on
 #' @returns list(time, text) for the event whose label is under the pointer
 #'   (of several, the one starting last), or NULL
 #' @keywords internal
 physiologyEventHover <- function(ET, x, span, gas = TRUE, y = NULL,
-                                 label = PHYSIOLOGY_EVENT_HOVER_SHARE)
+                                 label = PHYSIOLOGY_EVENT_HOVER_SHARE,
+                                 minimum = -Inf)
 {
   if (!is.data.frame(ET) || nrow(ET) == 0 || is.null(ET$Event) || is.null(ET$Time) ||
       length(x) != 1 || !is.finite(x) || !isTRUE(span > 0)) return(NULL)
@@ -483,6 +486,9 @@ physiologyEventHover <- function(ET, x, span, gas = TRUE, y = NULL,
   label <- asScalarNumeric(label)
   if (!is.finite(label) || label < PHYSIOLOGY_EVENT_HOVER_SHARE) label <- PHYSIOLOGY_EVENT_HOVER_SHARE
   on <- on & x >= time - PHYSIOLOGY_EVENT_HOVER_SHARE * span & x <= time + label * span
+  # An event before the window drawn has no label (CodeRabbit on PR 1188)
+  minimum <- asScalarNumeric(minimum)
+  if (is.finite(minimum)) on <- on & time >= minimum
   y <- asScalarNumeric(y)
   if (is.finite(y)) on <- on & abs(eventLabelY(nrow(ET)) - y) <= EVENT_LABEL_ROW_SPACING / 2
   if (!any(on, na.rm = TRUE)) return(NULL)

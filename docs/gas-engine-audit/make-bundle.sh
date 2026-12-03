@@ -374,10 +374,10 @@ if [ "$ROUND" -ge 2 ]; then
   else
     NOT_DIFFED='\.csv$|^AGENTS\.md$|^docs/|^R/constants\.R$|^R/help-drugs\.R$'
   fi
-  # (round 5: a picture has no diff to read, and getDrugPK.R and the scenario
-  # list change with every drug added)
+  # (round 5: a picture has no diff to read; getDrugPK.R is diffed, its
+  # pkRebuildArgs() fix being one of Part E's two, CodeRabbit on PR 1188)
   if [ "$ROUND" -ge 5 ]; then
-    NOT_DIFFED="$NOT_DIFFED"'|\.png$|^R/getDrugPK\.R$'
+    NOT_DIFFED="$NOT_DIFFED"'|\.png$'
   fi
   mapfile -t DIFFED < <(printf '%s\n' "${STANPUMPR_FILES[@]}" | grep -v -E "$NOT_DIFFED")
   {

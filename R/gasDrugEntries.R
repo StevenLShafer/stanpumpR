@@ -133,7 +133,9 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
   # graphs; NULL for a run without the carbon dioxide state
   shownBloodGases <- gasShownBloodGases(sim, phStat)
   # The whole machine, for the Visualizer's machine screen (R/gasMachine.R)
-  machine <- gasMachineRun(sim, phStat)
+  # (the machine screen is optional: a failure there must not cost the plot;
+  # CodeRabbit on PR 1188)
+  machine <- tryCatch(gasMachineRun(sim, phStat), error = function(e) NULL)
 
   for (g in report)
   {

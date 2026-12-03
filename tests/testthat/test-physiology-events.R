@@ -735,3 +735,11 @@ test_that("the app still draws a dose-size drug once a physiology event is creat
     expect_match(xy_str(hover), "Click to enter events")
   })
 })
+
+test_that("an event before the window drawn has no label to hover on (CodeRabbit, PR 1188)", {
+  ET <- data.frame(Time = 50, Event = "Physiology",
+                   Settings = physiologyEventEncode(c(cardiac = 0.5)), stringsAsFactors = FALSE)
+  expect_false(is.null(physiologyEventHover(ET, 55, 120, label = 0.17)))
+  expect_null(physiologyEventHover(ET, 65, 120, label = 0.17, minimum = 60))
+  expect_false(is.null(physiologyEventHover(ET, 55, 120, label = 0.17, minimum = 50)))
+})

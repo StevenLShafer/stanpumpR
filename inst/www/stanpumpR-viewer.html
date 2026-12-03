@@ -9805,7 +9805,9 @@ const Machine = {
         this.ventValue.textContent = num(vent, 1);
         this.ventSet.textContent = `${+this.step(m.ventilationSet, k).toFixed(2)} L/min${this.step(m.compensated, k) ? ' (FGC)' : ''}`;
         // fresh gas use
-        const loss = this.at(m.lossTotal, k), status = this.step(m.status, k);
+        // (from the readings shown, not the sample before them: CodeRabbit on PR 1188)
+        const loss = this.at(m.lossTotal, k);
+        const status = total > loss + m.surplus ? 1 : total < loss ? -1 : 0;
         this.lossValue.textContent = num(loss, 2);
         this.status.textContent = status > 0 ? 'Too much' : status < 0 ? 'Too little' : 'Efficient';
         this.status.classList.toggle('little', status < 0);

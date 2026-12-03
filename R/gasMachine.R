@@ -44,8 +44,9 @@ GAS_MACHINE_LABELS <- c(oxygen = "O2", nitrousOxide = "N2O", air = "Air",
 #'   \code{GAS_FLOWMETER_TEMPERATURE}; the lungs' litres over
 #'   \code{gasFreshGasExpansion()}), so that it can be set against the
 #'   flowmeters' total: the oxygen consumed (\code{gasOxygenUptake()}), the
-#'   carbon dioxide the absorber takes (the engine's excretion, the alveolar
-#'   ventilation delivered times the alveolar tension), and the nitrous oxide
+#'   carbon dioxide the absorber takes (the engine's excretion: the alveolar
+#'   tension in all the gas leaving the alveoli, the alveolar ventilation
+#'   delivered plus the gas pushed out while the blood gives gas back), and the nitrous oxide
 #'   and each agent the blood takes up (negative while it gives agent back).
 #'   stanpumpR's circle has no leak.}
 #' }
@@ -82,10 +83,6 @@ gasMachineRun <- function(sim, phStat = FALSE)
   toFlowmeter <- perRow(function(i) 1 / gasFreshGasExpansion(bodies[[i]]))
   lungs <- perRow(function(i) gasLungPressureRatio(bodies[[i]]))
   oxygenUsed <- perRow(function(i) gasOxygenUptake(bodies[[i]])) / lungs
-  absorbed <- perRow(function(i)
-    gasStpdFactor(bodies[[i]]$temperature) / 1000 *
-      gasCO2Excretion(sim$carbonDioxide[i, 1], bodies[[i]],
-                      (1 - deadSpace) * sim$ventilation[[i]])) / lungs
   Qco <- perRow(function(i)
     if (!is.null(sim$cardiacOutput) && length(sim$cardiacOutput) == 1) sim$cardiacOutput
     else if (is.null(sim$bodySteps) && !is.null(sim$Qco)) sim$Qco else bodies[[i]]$Q_cardiac)
@@ -95,8 +92,25 @@ gasMachineRun <- function(sim, phStat = FALSE)
       props <- gasPropertiesOf(bodies[[i]])
       props$lambda_blood[props$gas == g] * (1 - gasShunt(bodies[[i]])) * Qco[[i]] *
         (y[i, 2] - gasMixedVenous(y[i, ], bodies[[i]])) / 100
-    }) / lungs * toFlowmeter
+    }) / lungs
   })
+  # The carbon dioxide leaves in ALL the gas exhaled, E = VA + max(-u, 0)
+  # (coupledProp() in R/advanceClosedFormGas.R): while the blood gives back
+  # more gas than it takes (u < 0, nitrous oxide's washout) the gas pushed
+  # out of the alveoli carries carbon dioxide to the absorber too.  u is the
+  # agents' uptake plus the oxygen consumed less the carbon dioxide excreted,
+  # solved with E as the engine solves it, the change in what the alveolar
+  # gas holds left out (Devin's review of PR 1188).
+  agents <- if (length(taken) > 0) Reduce(`+`, taken) else rep(0, n)
+  absorbed <- perRow(function(i) {
+    VA <- (1 - deadSpace) * sim$ventilation[[i]]
+    perLitre <- gasStpdFactor(bodies[[i]]$temperature) / 1000 / lungs[[i]] *
+      gasCO2Excretion(sim$carbonDioxide[i, 1], bodies[[i]], 1)
+    u0 <- agents[[i]] + oxygenUsed[[i]] - perLitre * VA
+    u <- if (u0 >= 0 || perLitre >= 1) u0 else u0 / (1 - perLitre)
+    perLitre * (VA + max(-u, 0))
+  })
+  taken <- lapply(taken, function(x) x * toFlowmeter)
   loss <- c(list(oxygen = oxygenUsed * toFlowmeter, carbonDioxide = absorbed * toFlowmeter), taken)
 
   list(time = sim$timeLine, gases = gases,
