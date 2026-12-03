@@ -28,14 +28,36 @@ const Machine = {
 
     canShow: run => !!(run && run.kind === 'gas' && run.machine && Array.isArray(run.machine.etCO2)),
 
+    // The screen's own control in the first window: the M button, top right,
+    // and the m key open it in a window of its own that plays in step
+    // (Companions.open, companions.js), as w does the other of 2D and 3D. The
+    // button is there only for a run the screen can show; a companion window
+    // opens none (viewer.css).
+    init() {
+        const b = document.getElementById('machineWindow');
+        if (b) b.addEventListener('click', () => this.open());
+        window.addEventListener('keydown', e => {
+            if (e.ctrlKey || e.metaKey || e.altKey || (e.key !== 'm' && e.key !== 'M')) return;
+            if (typeof Video !== 'undefined' && Video.shown()) return;      // the video card holds the keys
+            this.open();
+        });
+    },
+    open() {
+        if (!this.m || typeof Companions === 'undefined' || Companions.role === 'companion') return;
+        Companions.open('machine');
+    },
+
     setRun(run) {
         this.run = run; this.m = this.canShow(run) ? run.machine : null; this.built = false;
+        const b = document.getElementById('machineWindow'); if (b) b.hidden = !this.m;
         const el = this.$(); if (el) el.replaceChildren();
         this.resetSweep();
         if (this.shown && this.m) { this.build(); this.draw(null, this.T); }
     },
-    show() { this.shown = true; const el = this.$(); if (el) el.classList.add('on'); if (this.m) { if (!this.built) this.build(); this.fit(); this.draw(null, this.T); } },
-    hide() { this.shown = false; const el = this.$(); if (el) el.classList.remove('on'); this.lastTs = null; },
+    // The screen has a title line of its own, so the page's brand line (with the
+    // physiology and the oxygen under it) gives way while it is shown.
+    show() { this.shown = true; document.body.classList.add('machine-view'); const el = this.$(); if (el) el.classList.add('on'); if (this.m) { if (!this.built) this.build(); this.fit(); this.draw(null, this.T); } },
+    hide() { this.shown = false; document.body.classList.remove('machine-view'); const el = this.$(); if (el) el.classList.remove('on'); this.lastTs = null; },
     resize() { if (this.shown && this.built) this.fit(); },
 
     // ── reading a series at T seconds ──
@@ -158,7 +180,15 @@ const Machine = {
         const root = this.$(); if (!root || !this.page) return;
         const w = root.clientWidth, h = root.clientHeight; if (!(w > 0 && h > 0)) return;
         const k = Math.min(w / MACHINE_W, h / MACHINE_H);
-        this.page.style.transform = `translate(${(w - MACHINE_W * k) / 2}px, ${(h - MACHINE_H * k) / 2}px) scale(${k})`;
+        const x = (w - MACHINE_W * k) / 2;
+        this.page.style.transform = `translate(${x}px, ${(h - MACHINE_H * k) / 2}px) scale(${k})`;
+        // The header keeps clear of the window's own buttons, which are not
+        // scaled: Close at the left, and in the first window M and New window
+        // at the right.
+        const head = this.page.querySelector('header');
+        const companion = document.body.classList.contains('companion');
+        head.style.paddingLeft = Math.max(22, (56 - x) / k) + 'px';
+        head.style.paddingRight = Math.max(22, ((companion ? 0 : 96) - x) / k) + 'px';
     },
 
     // ── dual Thorpe tubes, 0-1 and 0-10 L/min: at 1 L/min or less the low
@@ -354,15 +384,21 @@ const Machine = {
         u.little.setAttribute('width', Math.max(0, a - u.L));
         u.efficient.setAttribute('x', a); u.efficient.setAttribute('width', Math.max(0, b - a));
         // a label is shown only where its part of the bar has room for it
+        // and clear of the needle: in the part the needle stands in, on the wider side of it
+        const nx = u.x(total);
         [[u.L, a, 62], [a, b, 62], [b, u.R, 66]].forEach(([from, to, need], i) => {
+            if (nx > from - 10 && nx < to + 10) {
+                if (nx - from >= to - nx) to = Math.min(to, nx - 10); else from = Math.max(from, nx + 10);
+            }
             u.labels[i].setAttribute('x', (from + to) / 2);
             u.labels[i].style.display = to - from >= need ? '' : 'none';
         });
-        u.needle.setAttribute('transform', `translate(${u.x(total)},0)`);
+        u.needle.setAttribute('transform', `translate(${nx},0)`);
     },
 
     clockText(T) {
-        const sec = Math.max(0, Math.floor(T)), h = Math.floor(sec / 3600), mm = Math.floor(sec / 60) % 60, ss = sec % 60;
+        // rounded as the time bar's own clock is (hms(), player.js), so the two read alike
+        const sec = Math.max(0, Math.round(T)), h = Math.floor(sec / 3600), mm = Math.floor(sec / 60) % 60, ss = sec % 60;
         return `${h}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
     },
 
@@ -425,7 +461,8 @@ const Machine = {
 
 if (typeof window !== 'undefined') window.Machine = Machine;
 // The Visualizer's registry of further views (the synced-windows hook)
-if (typeof Views !== 'undefined' && Views.register)
+if (typeof Views !== 'undefined' && Views.register) {
+    Machine.init();
     Views.register('machine', {
         element: 'machine', label: 'Machine',
         canShow: run => Machine.canShow(run),
@@ -434,3 +471,4 @@ if (typeof Views !== 'undefined' && Views.register)
         draw: (state, T) => Machine.draw(state, T),
         frame: (ts, playing) => Machine.frame(ts, playing)
     });
+}

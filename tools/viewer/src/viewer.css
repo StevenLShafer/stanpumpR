@@ -136,7 +136,7 @@ table.perf td:nth-child(3) { opacity: 0.6; text-align: right; }
    patient lines. (ChatGPT, 38e0f3a: at 360 x 260 the switch was off-screen.) */
 /* A companion window (companions.js) opens no windows of its own; a further
    view (Views.register) draws its own page, without the cards or the trends. */
-body.companion #newWindow { display: none; }
+body.companion #newWindow, body.companion #machineWindow { display: none; }
 body.extra-view #readout, body.extra-view #amounts, body.extra-view #trends { display: none !important; }
 
 @media (max-width: 640px) {
@@ -171,6 +171,14 @@ body.compact.swap:not(.nocards) #amounts:not(:empty) { display: block !important
   font: 600 16px/1 system-ui, sans-serif; color: var(--ink); background: rgba(12, 20, 28, 0.7);
   border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
 #newWindow:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+/* The machine screen in a window of its own (machine.js): beside it, and only
+   for a run the machine screen can show (the hidden attribute otherwise). */
+#machineWindow { position: fixed; right: 52px; top: 12px; z-index: 4; width: 32px; height: 32px;
+  font: 600 14px/1 system-ui, sans-serif; color: var(--ink); background: rgba(12, 20, 28, 0.7);
+  border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
+#machineWindow:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+#machineWindow[hidden] { display: none; }
+body.machine-view #brand { display: none; }
 
 /* ── no run yet, or a run that cannot be read ────────────── */
 #message { position: fixed; inset: 0; z-index: 3; display: none; place-items: center; pointer-events: none; }
