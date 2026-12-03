@@ -77,7 +77,11 @@ const Video = {
 
     open() {
         if (!Player.run || this.busy) return;
+        // A further view (companions.js) has no video yet: this films the 2D or 3D view.
+        if (Views.get(Player.view)) { Player.note('Video saves the 2D or the 3D view: switch to one (v).'); return; }
+        // Saving holds this window's page, so every window playing in step pauses.
         Player.pause();
+        Clock.announce();
         const c = this.card;
         c.querySelector('.bar').style.setProperty('--pct', '0%');
         c.classList.remove('working');
@@ -101,13 +105,20 @@ const Video = {
         return !(tooLong || unsupported);
     },
     shown() { return this.card.classList.contains('show'); },
-    close() { this.card.classList.remove('show', 'working'); },
+    // Closed, the card lets go of this window's clock: what the windows
+    // playing in step did while it was open is applied now (companions.js).
+    close() { this.card.classList.remove('show', 'working'); Clock.flush(); },
 
     async save() {
         if (this.busy || !this.describe()) return;      // and the card says why
         const p = this.plan();
         const c = this.card, q = s => c.querySelector(s);
         const withPatient = q('.patient').checked;
+        // The save owns the time shown: nothing plays behind it (Devin's review of
+        // #1182), and every window playing in step pauses with it, one that began
+        // playing while the card was open included (CodeRabbit on #1182).
+        Player.pause();
+        Clock.announce(true);
         this.busy = true; this.cancelled = false;
         c.classList.add('working');
         q('.why').textContent = '';
@@ -143,6 +154,8 @@ const Video = {
             if (this.pending) { const next = this.pending; this.pending = null; Player.load(next); }
             if (this.refused) { Player.message(this.refused, true); this.refused = null; }
             if (this.shown() && this.describe() && said) why.textContent = said;
+            // What the windows playing in step did meanwhile (companions.js).
+            Clock.flush();
         }
     },
 

@@ -337,16 +337,22 @@ const Player = {
     $: id => document.getElementById(id),
 
     init() {
-        this.$('play').addEventListener('click', () => this.play());
-        this.$('pause').addEventListener('click', () => this.pause());
-        this.$('stop').addEventListener('click', () => this.stop());
+        // Play, Pause, Stop, the time bar and the speed are the user's, so a
+        // window playing in step with others tells them (companions.js).
+        this.$('play').addEventListener('click', () => this.userPlay());
+        this.$('pause').addEventListener('click', () => this.userPause());
+        this.$('stop').addEventListener('click', () => this.userStop());
         this.$('close').addEventListener('click', () => this.close());
         this.$('viewToggle').addEventListener('click', () => this.setView(this.view === '2d' ? '3d' : '2d'));
+        this.$('newWindow').addEventListener('click', () => Companions.openOther());
+        // A companion window opens in the view its address names.
+        const asked = new URLSearchParams(location.search).get('view');
+        if (asked && Views.known(asked)) this.view = asked;
         this.setView(this.view);
         const sp = this.$('speedSlider');
         sp.max = SPEEDS.length - 1;
-        sp.addEventListener('input', () => this.setSpeed(SPEEDS[+sp.value]));
-        this.$('t').addEventListener('input', () => { this.pause(); this.seek(+this.$('t').value); View.kick(); });
+        sp.addEventListener('input', () => { Clock.carry(); this.setSpeed(SPEEDS[+sp.value]); Clock.announce(); });
+        this.$('t').addEventListener('input', () => { this.pause(); this.seek(+this.$('t').value); View.kick(); Clock.announce(); });
         this.$('open').addEventListener('click', () => this.$('file').click());
         // Opened by stanpumpR (its address carries the click's token): the run
         // comes from the app, which has no way to save one, so there is nothing
@@ -374,8 +380,13 @@ const Player = {
                 this.message(`stanpumpR could not make this run. ${escapeHtml(String(d.message))}`, true);
         });
         this.setSpeed(PLAYER_SPEED);
-        // The 3D view fits its cards to a resized window (the 2D view's draw does).
-        window.addEventListener('resize', () => { if (this.run && this.view === '3d') Cards.fit('3d'); });
+        // The 3D view fits its cards to a resized window (the 2D view's draw does);
+        // a further view is told.
+        window.addEventListener('resize', () => {
+            if (this.run && this.view === '3d') Cards.fit('3d');
+            const spec = Views.get(this.view);
+            if (spec) spec.resize();
+        });
         requestAnimationFrame(ts => this.frame(ts));
         this.empty();
         if (window.STANPUMPR_VIEWER_RUN) this.load(window.STANPUMPR_VIEWER_RUN);
@@ -400,6 +411,8 @@ const Player = {
     },
 
     readFile(f) {
+        // A companion shows its hub's run (companions.js; Devin's review of #1182).
+        if (Companions.refusesRuns()) { this.note('Open a run in the first Visualizer window: this window plays in step with it.'); return; }
         f.text().then(s => {
             let r; try { r = JSON.parse(s); } catch (err) { this.message(`${escapeHtml(f.name)} is not JSON: ${escapeHtml(err.message)}`, true); return; }
             this.load(r);
@@ -442,6 +455,11 @@ const Player = {
         else this.ivSetup(r);
         Flat.setRun(r, this.ui, T => this.stateAt(T));
         Trends.setRun(r);
+        // Every further view (companions.js) takes the run before it is drawn.
+        for (const s of Object.values(Views.extra)) s.setRun(r);
+        // A further view that cannot draw this run gives way to the 2D view, before anything is drawn.
+        const spec = Views.get(this.view);
+        if (spec && !spec.canShow(r)) this.setView('2d');
         const slider = this.$('t');
         slider.min = r.t[0]; slider.max = r.t[r.t.length - 1]; slider.step = 'any';
         this.$('end').textContent = hms(r.t[r.t.length - 1]);
@@ -452,6 +470,8 @@ const Player = {
         View.resetView();
         // The video card, if open, describes the run now shown (CodeRabbit, #688).
         if (typeof Video !== 'undefined' && Video.card && Video.shown() && !Video.busy) Video.describe();
+        // A hub's companions showed the run before this one: they close.
+        Companions.runLoaded();
         return true;
     },
 
@@ -691,6 +711,9 @@ const Player = {
         Trends.place(this.view);
         Flat.draw(st);
         Trends.draw(this.T);
+        // A further view (Views.register, companions.js), if it is the one shown.
+        const spec = Views.get(this.view);
+        if (spec) spec.draw(st, this.T);
     },
 
     // The amounts card, bottom right (key a): administered, then in the
@@ -701,7 +724,7 @@ const Player = {
     // while none does, it says so: the key always does something visible
     // (ChatGPT, 6b52133: at 800 x 600 it seemed to do nothing).
     toggleAmounts() {
-        if (!this.run) return;
+        if (!this.run || Views.get(this.view)) return;      // a further view has no cards
         if (Cards.level === 1) {
             if (!Cards.canSwap) { this.note('Only one card fits in this window: enlarge it to see the other.'); return; }
             Cards.swap = !Cards.swap; this.refit(); return;
@@ -785,6 +808,16 @@ const Player = {
     },
 
     togglePlay() { if (this.playing) this.pause(); else this.play(); },
+    // The user's own Play, Pause, Stop, play/pause key and speed keys: as
+    // play() and the rest, then told to the windows playing in step with this
+    // one (companions.js). The player's own pauses (a run loaded, the run's
+    // end, a video being saved) are not, so a companion receiving its run
+    // does not pause the others.
+    userPlay() { this.play(); Clock.announce(); },
+    userPause() { this.pause(); Clock.announce(); },
+    userStop() { this.stop(); Clock.announce(); },
+    userToggle() { if (this.playing) this.userPause(); else this.userPlay(); },
+    userNextSpeed(dir) { Clock.carry(); this.nextSpeed(dir); Clock.announce(); },
     play() {
         const r = this.run; if (!r || Video.busy) return;
         if (this.T >= r.t[r.t.length - 1]) this.seek(r.t[0]);
@@ -797,8 +830,15 @@ const Player = {
     },
     // Show the 2D view or the 3D scene; the run, the time and the controls
     // are the same in both.
+    // A further view registered by Views.register (companions.js) is shown the same way.
     setView(v) {
+        const left = this.view !== v ? Views.get(this.view) : null;
+        if (left) left.hide();
+        const changed = this.view !== v;
         this.showView(v);
+        if (changed) Companions.viewChanged(v);
+        const spec = Views.get(v);
+        if (spec) { spec.show(); spec.resize(); }
         if (v === '3d') View.resize();
         // The performance card starts again: the two views' frames differ.
         Perf.restart();
@@ -807,11 +847,19 @@ const Player = {
     // The view's element, its button and the brand, for view v; drawing nothing.
     showView(v) {
         this.view = v;
+        const spec = Views.get(v);
         document.getElementById('flat').style.display = v === '2d' ? 'block' : 'none';
         document.getElementById('view').style.display = v === '3d' ? 'block' : 'none';
+        for (const [name, s] of Object.entries(Views.extra)) {
+            const el = document.getElementById(s.element);
+            if (el) el.style.display = name === v ? 'block' : 'none';
+        }
         this.$('viewToggle').textContent = v === '2d' ? '3D view' : '2D view';
-        this.$('brandView').textContent = v === '2d' ? '2D' : '3D';
+        this.$('brandView').textContent = v === '2d' ? '2D' : v === '3d' ? '3D' : spec.label;
         document.body.classList.toggle('flat', v === '2d');
+        document.body.classList.toggle('extra-view', !!spec);
+        const other = Companions.otherView() === '3d' ? '3D' : '2D';
+        this.$('newWindow').title = `Open the ${other} view in a window of its own, playing in step with this one (w)`;
     },
     // Stop: pause and go back to the start.
     stop() {
@@ -830,15 +878,25 @@ const Player = {
     },
     frame(ts) {
         const t0 = performance.now();
-        if (this.playing && this.run) {
-            if (this.last != null) {
-                const end = this.run.t[this.run.t.length - 1];
+        // While a video is saved its frames set the time shown, and nothing else.
+        if (this.playing && this.run && !Video.busy) {
+            const end = this.run.t[this.run.t.length - 1];
+            if (Clock.shared) {
+                // In step with other windows: the time from the shared anchor
+                // on the wall clock, so a dropped frame skips and never lags.
+                const T = Clock.now();
+                if (T >= end) { this.seek(end); this.pause(); } else this.seek(T);
+                this.buttons();
+            } else if (this.last != null) {
                 const T = this.T + Math.min(0.1, (ts - this.last) / 1000) * this.speed;
                 if (T >= end) { this.seek(end); this.pause(); } else this.seek(T);
                 this.buttons();
             }
             this.last = ts;
         } else this.last = null;
+        // A further view's own animation (the machine screen's sweep runs in screen time).
+        const spec = Views.get(this.view);
+        if (spec) spec.frame(ts, this.playing);
         Perf.addJs(performance.now() - t0);
         requestAnimationFrame(t => this.frame(t));
     }
@@ -884,11 +942,13 @@ const Keys = {
             if (e.key === 'a' || e.key === 'A') { Player.toggleAmounts(); return; }
             // v: the 2D or the 3D view.
             if (e.key === 'v' || e.key === 'V') { Player.setView(Player.view === '2d' ? '3d' : '2d'); return; }
+            // w: the other view in a window of its own, playing in step (companions.js).
+            if (e.key === 'w' || e.key === 'W') { Companions.openOther(); return; }
             // + and - (= and _ on the same keys, unshifted or shifted): faster or slower play.
-            if (e.key === '+' || e.key === '=') { Player.nextSpeed(1); e.preventDefault(); return; }
-            if (e.key === '-' || e.key === '_') { Player.nextSpeed(-1); e.preventDefault(); return; }
+            if (e.key === '+' || e.key === '=') { Player.userNextSpeed(1); e.preventDefault(); return; }
+            if (e.key === '-' || e.key === '_') { Player.userNextSpeed(-1); e.preventDefault(); return; }
             // space: play / pause (a focused button takes its own space press).
-            if (e.key === ' ' && !(e.target && e.target.tagName === 'BUTTON')) { Player.togglePlay(); e.preventDefault(); return; }
+            if (e.key === ' ' && !(e.target && e.target.tagName === 'BUTTON')) { Player.userToggle(); e.preventDefault(); return; }
             if (e.shiftKey) return;
             // Its own keys only: a key event named "constructor" or
             // "toString" (none a keyboard sends, but any script can) found

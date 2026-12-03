@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Anesthesia machine (mockup)</title>
+<style>
+:root {
+  --ink: #e6edf5; --ink-2: #8a9cb0; --ink-3: #5d6f82;
+  --line: rgba(255,255,255,0.10); --card: rgba(255,255,255,0.035);
+  --n2o: #4aa8f0; --air: #f2c14e; --o2: #3fb25f; --iso: #b483dc;
+  --warn: #f8857a;
+  font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 1200px; height: 800px; overflow: hidden; background: #0e1a24; color: var(--ink); }
+.num { font-variant-numeric: tabular-nums; }
+header { height: 52px; display: flex; align-items: center; justify-content: space-between; padding: 0 22px;
+  border-bottom: 1px solid var(--line); }
+header .title { font-size: 18px; font-weight: 600; letter-spacing: 0.2px; }
+header .title span { color: var(--ink-2); font-weight: 400; font-size: 15px; margin-left: 10px; }
+header .clock { font-size: 22px; font-weight: 300; }
+header .clock span { color: var(--ink-2); font-size: 15px; margin-right: 8px; }
+main { display: grid; grid-template-columns: 500px minmax(0, 1fr); gap: 14px; padding: 14px 18px 0; height: 712px; }
+.col { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+.col > .card:first-child { flex: none; height: 296px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; position: relative; }
+.card h2 { margin: 0 0 6px; font-size: 13px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink-2); }
+.chip { display: inline-block; min-width: 58px; text-align: center; border-radius: 6px; padding: 3px 10px;
+  font-weight: 700; font-size: 15px; color: #0e1a24; }
+.chip.o2 { background: var(--o2); } .chip.n2o { background: var(--n2o); } .chip.air { background: var(--air); } .chip.iso { background: var(--iso); }
+
+/* gases */
+table.gases { width: 100%; border-collapse: collapse; }
+table.gases th { font-size: 14px; font-weight: 500; color: var(--ink-2); text-align: right; padding: 0 6px 4px; }
+table.gases td { padding: 5px 6px; text-align: right; font-size: 40px; font-weight: 300; line-height: 1.1; }
+table.gases td.g { text-align: left; width: 90px; }
+table.gases td.u { font-size: 15px; color: var(--ink-2); width: 26px; text-align: left; }
+.mac { display: flex; align-items: baseline; justify-content: space-between; border-top: 1px solid var(--line);
+  margin-top: 6px; padding-top: 8px; }
+.mac .k { font-size: 20px; font-weight: 600; }
+.mac .k span { font-size: 16px; color: var(--ink-2); font-weight: 400; margin-left: 12px; }
+.mac .v { font-size: 46px; font-weight: 400; }
+
+/* fresh gas */
+.fresh { flex: 1; display: flex; flex-direction: column; }
+.tubes { display: flex; gap: 8px; align-items: flex-end; }
+.tube { text-align: center; }
+.tube .val { font-size: 30px; font-weight: 300; margin-top: 4px; }
+.vap { margin-left: auto; text-align: center; padding-left: 10px; border-left: 1px solid var(--line); width: 120px; }
+.vap .val { font-size: 30px; font-weight: 300; margin-top: 4px; }
+.vap .val small { font-size: 14px; color: var(--ink-2); margin-left: 3px; }
+.vap .lbl { font-size: 12px; color: var(--ink-2); margin-top: 2px; }
+.total { margin-top: auto; display: flex; justify-content: space-between; align-items: baseline;
+  border-top: 1px solid var(--line); padding-top: 8px; color: var(--ink-2); font-size: 17px; }
+.total .aside { font-size: 13px; }
+.total b { color: var(--ink); font-size: 32px; font-weight: 400; margin: 0 5px 0 10px; }
+
+/* capnogram */
+.capno { display: flex; gap: 10px; }
+.capno svg { flex: 1; }
+.big { text-align: right; min-width: 132px; align-self: center; }
+.big .k { font-size: 18px; font-weight: 600; }
+.big .v { font-size: 64px; font-weight: 300; line-height: 1; margin-top: 6px; }
+.big .u { color: var(--ink-2); font-size: 15px; }
+.inco2 { margin-top: 18px; color: var(--ink-2); font-size: 16px; font-weight: 600; }
+.inco2 b { color: var(--ink); font-size: 30px; font-weight: 300; margin-left: 10px; }
+.note { color: var(--ink-3); font-size: 12.5px; }
+
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; flex: none; height: 187px; }
+.tile { display: flex; flex-direction: column; }
+.tile .body { margin: auto 0; }
+.tile.spo2 .v { font-size: 86px; }
+.tile .v { font-size: 68px; font-weight: 300; line-height: 1.0; }
+.tile .v small { font-size: 19px; color: var(--ink-2); margin-left: 6px; }
+.tile .sub { color: var(--ink-2); font-size: 18px; margin-top: 6px; }
+.tile .sub b { color: var(--ink); font-weight: 500; }
+
+/* fresh gas use */
+.use { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.use svg { margin: auto 0 0; }
+.use .row { display: flex; align-items: baseline; gap: 22px; white-space: nowrap; }
+.use .row .status { margin-left: auto; align-self: center; }
+.use .row .k { font-size: 17px; color: var(--ink-2); }
+.use .row .k b { color: var(--ink); font-size: 31px; font-weight: 400; margin: 0 4px 0 7px; }
+.status { border: 1.5px solid var(--ink); border-radius: 999px; padding: 5px 18px; font-weight: 600; font-size: 18px; }
+.parts { font-size: 15px !important; margin-top: 2px; }
+.parts { color: var(--ink-2); font-size: 12px; margin-top: 2px; }
+footer { position: absolute; left: 18px; right: 18px; bottom: 8px; color: var(--ink-3); font-size: 11px; display: flex; justify-content: space-between; }
+</style></head>
+<body>
+<header>
+  <div class="title">Anesthesia machine<span>stanpumpR · isoflurane in air and oxygen</span></div>
+  <div class="clock num"><span>Time</span>0:45:00</div>
+</header>
+<main>
+  <div class="col">
+    <section class="card">
+      <h2>Gases</h2>
+      <table class="gases num">
+        <tr><th></th><th>Insp</th><th>Exp</th><th></th></tr>
+        <tr><td class="g"><span class="chip o2">O₂</span></td><td>54</td><td>48</td><td class="u">%</td></tr>
+        <tr><td class="g"><span class="chip n2o">N₂O</span></td><td>0</td><td>0</td><td class="u">%</td></tr>
+        <tr><td class="g"><span class="chip iso">Iso</span></td><td>1.8</td><td>1.3</td><td class="u">%</td></tr>
+      </table>
+      <div class="mac"><div class="k">MAC<span>Age 50 &nbsp;Temp 37</span></div><div class="v num">1.2</div></div>
+    </section>
+    <section class="card fresh">
+      <h2>Fresh gas</h2>
+      <div class="tubes" id="tubes"></div>
+      <div class="total"><span>Total fresh gas<b class="num">1.60</b>L/min</span></div>
+    </section>
+  </div>
+  <div class="col">
+    <section class="card">
+      <h2>CO₂</h2>
+      <div class="capno">
+        <svg id="capno" width="452" height="226" viewBox="0 0 452 226"></svg>
+        <div class="big"><div class="k">etCO₂</div><div class="v num">34</div><div class="u">mmHg</div><div class="inco2"><span>inCO₂</span><b class="num">0</b></div></div>
+      </div>
+      <div class="note">Schematic: 10 breaths per minute at the run's I:E ratio, its height the simulated etCO₂.</div>
+    </section>
+    <div class="tiles">
+      <section class="card tile spo2">
+        <h2 style="text-transform: none">SpO₂</h2>
+        <div class="body">
+        <div class="v num">99<small>%</small></div>
+        <div class="sub">PaO₂ <b>224</b> mmHg</div>
+        </div>
+      </section>
+      <section class="card tile">
+        <h2>Ventilation</h2>
+        <div class="body">
+        <div class="v num">5.9<small>L/min</small></div>
+        <div class="sub">Set <b>5.9 L/min (FGC)</b> &nbsp;·&nbsp; I:E <b>1:2</b></div>
+        </div>
+      </section>
+    </div>
+    <section class="card use">
+      <h2>Fresh gas use</h2>
+      <div class="row">
+        <div class="k">Gas loss<b class="num">0.49</b>L/min</div>
+        <div class="status">Too much</div>
+      </div>
+      <div class="parts">O₂ consumed 0.26 · CO₂ absorbed 0.21 · isoflurane taken up 0.02</div>
+      <svg id="use" width="614" height="72" viewBox="0 0 614 72"></svg>
+    </section>
+  </div>
+</main>
+<footer><span>Mockup. Illustrative values from the Stanford screenshot (MAC with stanpumpR's values; vaporizer, SpO₂ and gas loss invented). Not built.</span>
+<span>stanpumpR is an advisory simulator; it does not control drug delivery.</span></footer>
+
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+// ── dual Thorpe tubes: 0-1 L/min and 0-10 L/min; above 1 the low tube's bob is pinned at the top
+function tubePair(label, cls, color, flow) {
+  const W = 106, H = 222, top = 8, bot = 198, tw = 22;
+  const div = document.createElement('div'); div.className = 'tube';
+  const s = el('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}` }, div);
+  const defs = el('defs', {}, s);
+  const g = el('linearGradient', { id: 'glass' + cls, x1: 0, x2: 1, y1: 0, y2: 0 }, defs);
+  el('stop', { offset: '0', 'stop-color': '#ffffff', 'stop-opacity': 0.10 }, g);
+  el('stop', { offset: '0.35', 'stop-color': '#ffffff', 'stop-opacity': 0.03 }, g);
+  el('stop', { offset: '1', 'stop-color': '#ffffff', 'stop-opacity': 0.07 }, g);
+  const tubes = [
+    { x: 30, max: 1, ticks: [0, 0.2, 0.4, 0.6, 0.8, 1], fmt: v => v === 0 || v === 1 ? String(v) : String(v).replace(/^0/, '') },
+    { x: 80, max: 10, ticks: [0, 2, 4, 6, 8, 10], fmt: v => String(v) }
+  ];
+  tubes.forEach((t, i) => {
+    const y = v => bot - (bot - top) * v / t.max;
+    for (let k = 0; k <= 10; k++) {
+      const v = t.max * k / 10, major = k % 2 === 0;
+      el('line', { x1: t.x - (major ? 7 : 4), x2: t.x - 1, y1: y(v), y2: y(v), stroke: '#8a9cb0', 'stroke-opacity': major ? 0.7 : 0.35 }, s);
+    }
+    t.ticks.forEach(v => el('text', { x: t.x - 10, y: y(v) + 4, 'text-anchor': 'end', 'font-size': 12, fill: '#8a9cb0' }, s, t.fmt(v)));
+    el('rect', { x: t.x, y: top - 2, width: tw, height: bot - top + 4, rx: 4, fill: '#0b151e', stroke: 'rgba(255,255,255,0.16)' }, s);
+    // the flow this tube shows
+    const shown = i === 0 ? Math.min(flow, 1) : (flow > 1 ? flow : 0);
+    const h = (bot - top) * Math.min(shown, t.max) / t.max;
+    if (h > 0) el('rect', { x: t.x + 2, y: bot - h, width: tw - 4, height: h, rx: 2, fill: color, 'fill-opacity': 0.88 }, s);
+    // the bob: at the top of the column, or resting at the bottom
+    const by = bot - h;
+    el('rect', { x: t.x + 1, y: Math.max(top - 1, by - 7), width: tw - 2, height: 7, rx: 3.5,
+      fill: h > 0 ? color : '#3a4a5a', stroke: '#0e1a24', 'stroke-width': 1 }, s);
+    el('rect', { x: t.x, y: top - 2, width: tw, height: bot - top + 4, rx: 4, fill: `url(#glass${cls})` }, s);
+  });
+  el('text', { x: W / 2, y: H - 3, 'text-anchor': 'middle', 'font-size': 12.5, fill: '#8a9cb0' }, s, 'L/min');
+  const chip = document.createElement('span'); chip.className = 'chip ' + cls; chip.textContent = label; div.appendChild(chip);
+  const val = document.createElement('div'); val.className = 'val num'; val.textContent = flow.toFixed(2); div.appendChild(val);
+  return div;
+}
+const tubes = document.getElementById('tubes');
+tubes.appendChild(tubePair('N₂O', 'n2o', '#4aa8f0', 0.00));
+tubes.appendChild(tubePair('Air', 'air', '#f2c14e', 0.80));
+tubes.appendChild(tubePair('O₂', 'o2', '#3fb25f', 0.80));
+// the vaporizer: a dial, 0-5 %, above its chip and setting like the tubes
+(function () {
+  const d = document.createElement('div'); d.className = 'vap';
+  const s = el('svg', { width: 112, height: 222, viewBox: '0 0 112 222' }, d);
+  const cx = 56, cy = 122, r = 34, a0 = 135, a1 = 405, max = 5, set = 2.5;
+  const pt = (a, rr) => [cx + rr * Math.cos(a * Math.PI / 180), cy + rr * Math.sin(a * Math.PI / 180)];
+  const arc = (from, to, rr) => { const [x0, y0] = pt(from, rr), [x2, y2] = pt(to, rr);
+    return `M${x0},${y0} A${rr},${rr} 0 ${to - from > 180 ? 1 : 0} 1 ${x2},${y2}`; };
+  el('text', { x: cx, y: 54, 'text-anchor': 'middle', 'font-size': 13, fill: '#8a9cb0' }, s, 'Vaporizer');
+  el('path', { d: arc(a0, a1, r), fill: 'none', stroke: 'rgba(255,255,255,0.12)', 'stroke-width': 8, 'stroke-linecap': 'round' }, s);
+  const aSet = a0 + (a1 - a0) * set / max;
+  el('path', { d: arc(a0, aSet, r), fill: 'none', stroke: '#b483dc', 'stroke-width': 8, 'stroke-linecap': 'round' }, s);
+  const [kx, ky] = pt(aSet, r);
+  el('circle', { cx: kx, cy: ky, r: 6, fill: '#e6edf5', stroke: '#0e1a24', 'stroke-width': 2 }, s);
+  for (let v = 0; v <= max; v++) { const a = a0 + (a1 - a0) * v / max, [x, y] = pt(a, r + 13);
+    el('text', { x, y: y + 4, 'text-anchor': 'middle', 'font-size': 12, fill: '#8a9cb0' }, s, String(v)); }
+  const chip = document.createElement('span'); chip.className = 'chip iso'; chip.textContent = 'Iso'; d.appendChild(chip);
+  const v = document.createElement('div'); v.className = 'val num'; v.innerHTML = '2.5<small>%</small>'; d.appendChild(v);
+  tubes.appendChild(d);
+})();
+
+// ── the schematic capnogram, animated: a sweep of 15 s moving left to right at real time, a narrow erase gap
+//    ahead of it; left of the gap this pass, right of it the last pass (the same breathing, 15 s earlier).
+//    Shape from the Primus video frames Dr Shafer supplied (2026-12-02): 10 breaths/min at the run's I:E (1:2),
+//    a rounded rise to a slowly rising plateau, then at inspiration a near-vertical fall to zero.
+//    drawCapnogram(t) draws the screen at t seconds; the page animates it, the video renderer calls it per frame.
+const Capno = (function () {
+  const s = document.getElementById('capno'), W = 452, H = 226, L = 34, R = 448, T = 10, B = 214;
+  const et = 34, ymax = 50, span = 15, gap = 0.4;
+  const rate = 10, ie = [1, 2];
+  const period = 60 / rate, insp = period * ie[0] / (ie[0] + ie[1]), exp = period - insp;
+  const x = w => L + (R - L) * w / span, y = v => B - (B - T) * v / ymax;
+  [0, 20, 40].forEach(v => {
+    el('line', { x1: L, x2: R, y1: y(v), y2: y(v), stroke: 'rgba(255,255,255,0.08)' }, s);
+    el('text', { x: L - 8, y: y(v) + 4, 'text-anchor': 'end', 'font-size': 12.5, fill: '#8a9cb0' }, s, String(v));
+  });
+  const dead = 0.5;
+  const rise = u => 1 - 0.4 * Math.exp(-u / 0.2) - 0.6 * Math.exp(-u / 1.0);
+  const fall = u => 0.85 * Math.exp(-u / 0.08) + 0.15 * Math.exp(-u / 0.25);
+  const peak = rise(exp - dead);
+  const level = c => et * rise(c - dead) / peak;
+  function co2(c) {
+    if (c >= exp) return et * fall(c - exp);
+    const tail = et * fall(insp + c);
+    return c < dead ? tail : tail + (level(c) - tail) * (1 - Math.exp(-(c - dead) / 0.02));
+  }
+  const signal = t => co2(((t + 0.8) % period + period) % period);
+  const style = { fill: '#b8c4d1', 'fill-opacity': 0.78, stroke: '#d6dee8', 'stroke-width': 1 };
+  const now = el('path', style, s), last = el('path', style, s);
+  function area(a, b, shift, t0) {                 // the screen from a to b seconds, drawn at times t0 + w - shift
+    if (b - a < 0.01) return '';
+    let d = '';
+    for (let w = a; w <= b + 1e-9; w += 0.02) d += (d ? ' L' : 'M') + x(w).toFixed(1) + ',' + y(signal(t0 + w - shift)).toFixed(1);
+    return d + ` L${x(b).toFixed(1)},${B} L${x(a).toFixed(1)},${B} Z`;
+  }
+  function draw(t) {
+    const pass = Math.floor(t / span), t0 = pass * span, sweep = t - t0;   // where the sweep is on the screen
+    now.setAttribute('d', area(0, sweep, 0, t0));
+    last.setAttribute('d', area(Math.min(span, sweep + gap), span, span, t0));
+  }
+  return { draw };
+})();
+window.drawCapnogram = Capno.draw;
+
+// the clock: 0:45:00 and on
+const clockEl = document.querySelector('header .clock');
+function drawClock(t) {
+  const sec = 45 * 60 + Math.floor(t), h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, ss = sec % 60;
+  clockEl.innerHTML = `<span>Time</span>${h}:${String(m).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+}
+window.drawAt = t => { Capno.draw(t); drawClock(t); };
+// live unless a renderer drives it (?frames)
+if (!/[?&]frames/.test(location.search)) {
+  const start = performance.now() - 3000;          // start mid-sweep, as in the still
+  const tick = ts => { window.drawAt((ts - start) / 1000); requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+} else window.drawAt(3);
+
+// ── fresh gas use: a log scale, gas loss to gas loss + 1 L/min efficient
+(function () {
+  const s = document.getElementById('use'), L = 14, R = 600, Y = 24, h = 20;
+  const lo = 0.1, hi = 16, loss = 0.49, total = 1.60;
+  const x = v => L + (R - L) * Math.log(v / lo) / Math.log(hi / lo);
+  el('rect', { x: L, y: Y, width: R - L, height: h, rx: 8, fill: 'rgba(255,255,255,0.06)' }, s);
+  el('rect', { x: L, y: Y, width: x(loss) - L, height: h, rx: 8, fill: '#f8857a', 'fill-opacity': 0.35 }, s);
+  el('rect', { x: x(loss), y: Y, width: x(loss + 1) - x(loss), height: h, fill: 'rgba(255,255,255,0.22)' }, s);
+  [['too little', (L + x(loss)) / 2], ['efficient', (x(loss) + x(loss + 1)) / 2], ['too much', (x(loss + 1) + R) / 2]]
+    .forEach(([t, cx]) => el('text', { x: cx, y: Y - 8, 'text-anchor': 'middle', 'font-size': 14.5, fill: '#8a9cb0' }, s, t));
+  [0.25, 0.5, 1, 2, 4, 8, 16].forEach(v => {
+    el('line', { x1: x(v), x2: x(v), y1: Y + h + 2, y2: Y + h + 7, stroke: '#5d6f82' }, s);
+    el('text', { x: x(v), y: Y + h + 21, 'text-anchor': 'middle', 'font-size': 14.5, fill: '#8a9cb0' }, s, String(v));
+  });
+  el('text', { x: R, y: Y + h + 21, 'text-anchor': 'end', 'font-size': 12, fill: '#5d6f82' }, s, '');
+  // the needle: total fresh gas
+  el('path', { d: `M${x(total)},${Y - 3} L${x(total) - 6},${Y - 13} L${x(total) + 6},${Y - 13} Z`, fill: '#e6edf5' }, s);
+  el('line', { x1: x(total), x2: x(total), y1: Y - 3, y2: Y + h + 3, stroke: '#e6edf5', 'stroke-width': 2.5 }, s);
+  
+})();
+</script>
+</body></html>

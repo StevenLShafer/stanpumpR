@@ -134,6 +134,11 @@ table.perf td:nth-child(3) { opacity: 0.6; text-align: right; }
    out (h still lists the keys), so the controls take two rows, the view
    switch on the first. A short one: the readout without its model and
    patient lines. (ChatGPT, 38e0f3a: at 360 x 260 the switch was off-screen.) */
+/* A companion window (companions.js) opens no windows of its own; a further
+   view (Views.register) draws its own page, without the cards or the trends. */
+body.companion #newWindow { display: none; }
+body.extra-view #readout, body.extra-view #amounts, body.extra-view #trends { display: none !important; }
+
 @media (max-width: 640px) {
   #controls .speedctl { font-size: 0; }
   #controls .btxt, #controls .tip, #controls #open { display: none; }
@@ -160,6 +165,12 @@ body.compact.swap:not(.nocards) #amounts:not(:empty) { display: block !important
   font: 600 16px/1 system-ui, sans-serif; color: var(--ink); background: rgba(12, 20, 28, 0.7);
   border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
 #close:hover { background: #b3261e; border-color: #b3261e; color: #fff; }
+/* The other view in a window of its own (companions.js): the top-right corner, as the
+   close button has the top-left, so the control bar keeps its size. */
+#newWindow { position: fixed; right: 12px; top: 12px; z-index: 4; width: 32px; height: 32px;
+  font: 600 16px/1 system-ui, sans-serif; color: var(--ink); background: rgba(12, 20, 28, 0.7);
+  border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
+#newWindow:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
 
 /* ── no run yet, or a run that cannot be read ────────────── */
 #message { position: fixed; inset: 0; z-index: 3; display: none; place-items: center; pointer-events: none; }

@@ -117,6 +117,17 @@ async function probe(page) {
 const loadRun = (page, run) =>
   page.evaluate(r => Player.load(JSON.parse(JSON.stringify(r))), run);
 
+// A resize, waited for rather than timed: the window takes its new size, and
+// two frames later its resize handlers (run before a frame's callbacks) have
+// redrawn it. A fixed 300 ms passed on this machine and failed on GitHub's
+// slower runner, where the trend graphs drawn at the larger size were still
+// there (2026-12-03, PR #1182, when these tests first ran in CI).
+async function resizeTo(page, width, height) {
+  await page.setViewport({ width, height });
+  await page.waitForFunction((w, h) => window.innerWidth === w && window.innerHeight === h, {}, width, height);
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+}
+
 function assertNoInjection(probeResult) {
   assert.equal(probeResult.pwned, 0, 'payload handler ran');
   assert.deepEqual(probeResult.imgs, [], 'injected element in a card: ' + probeResult.imgs);
@@ -384,8 +395,7 @@ test('2D: in a 360 x 260 window the controls and the view switch show and the dr
   assert.ok(small.scrolls, 'the drawing does not fit and cannot be scrolled');
   assert.deepEqual((await flatGeometry(page)).off, [], 'drawn outside the drawing');
   // A large window: the drawing ends above the cards.
-  await page.setViewport({ width: 1200, height: 800 });
-  await new Promise(r => setTimeout(r, 200));
+  await resizeTo(page, 1200, 800);
   const big = await underCards(page);
   assert.notEqual(big.cards, null, 'no card shows in a 1200 x 800 window');
   assert.ok(clearOfCards(big), `the drawing reaches ${big.low}, the cards start at ${big.cards}`);
@@ -409,13 +419,11 @@ const clearOfCards = g => g.cards == null || g.low <= g.cards;
 
 test('2D: the first frame after a load is laid out around the cards', { skip }, async t => {
   const page = await viewerPage(t);
-  await page.setViewport({ width: 1200, height: 800 });
-  await new Promise(r => setTimeout(r, 200));
+  await resizeTo(page, 1200, 800);
   assert.equal(await loadRun(page, RUN), true);          // no second seek
   const big = await underCards(page);
   assert.ok(clearOfCards(big), `first frame reaches ${big.low}, the cards start at ${big.cards}`);
-  await page.setViewport({ width: 360, height: 260 });
-  await new Promise(r => setTimeout(r, 200));
+  await resizeTo(page, 360, 260);
   assert.equal(await loadRun(page, RUN), true);
   assert.equal((await underCards(page)).compact, true, 'the cards cover a 360 x 260 window on the first frame');
   assertClean(page);
@@ -431,9 +439,9 @@ test('2D: the amounts card (a) and a resize across sizes never leave the cards o
   let g = await underCards(page);
   assert.ok(clearOfCards(g), `after a, the drawing reaches ${g.low}, the cards ${g.cards}`);
   for (const [w0, h0, w1, h1] of [[800, 500, 800, 580], [1200, 400, 1200, 800], [800, 580, 800, 500]]) {
-    await page.setViewport({ width: w0, height: h0 }); await new Promise(r => setTimeout(r, 150));
+    await resizeTo(page, w0, h0);
     await page.evaluate(() => Player.seek(1500));
-    await page.setViewport({ width: w1, height: h1 }); await new Promise(r => setTimeout(r, 150));
+    await resizeTo(page, w1, h1);
     const a = await underCards(page);
     assert.ok(a.compact || clearOfCards(a), `${w0}x${h0} -> ${w1}x${h1}: drawing ${a.low}, cards ${a.cards}`);
     await page.evaluate(() => Player.seek(1501));
@@ -1398,8 +1406,7 @@ test('gas 2D: the oxygen and carbon dioxide graphs are drawn between the cards, 
   await page.keyboard.press('v');
   assert.match((await seen()).text, /Carbon dioxide/);
   // none in a window with no room between the cards
-  await page.setViewport({ width: 800, height: 600 });
-  await new Promise(done => setTimeout(done, 300));
+  await resizeTo(page, 800, 600);
   assert.equal((await seen()).text, '');
   // a run without the series draws none, and half of them is refused
   await page.setViewport({ width: 1673, height: 1126 });
@@ -1761,8 +1768,7 @@ async function gasHomeAfterResize(page, first) {
     if (first === 'home') { View.fly('out', 10); View.flyEnd(); }
     return { eye: View.persp.position.toArray(), offset: View.gasHome.offset };
   }, first);
-  await page.setViewport({ width: 800, height: 600 });
-  await new Promise(r => setTimeout(r, 300));
+  await resizeTo(page, 800, 600);
   return page.evaluate(old => {
     View.fly('out', 10); View.flyEnd();
     const h = View.container.clientHeight;
