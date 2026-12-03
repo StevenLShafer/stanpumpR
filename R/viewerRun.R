@@ -867,7 +867,64 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
       if (!is.null(gh) && machineScale != 1) gh$kgPerLitre <- gh$kgPerLitre / machineScale
       gh
     }),
+    # The whole machine at each time, for the machine screen
+    # (R/gasMachine.R): every gas, MAC, carbon dioxide, SpO2, the
+    # ventilation, the flowmeters and vaporizers as set, and the gas loss
+    machine = viewerMachine(gr, bySetting, times, at),
     source = "stanpumpR")
+}
+
+#' The whole-machine part of a gas run, at the viewer's times
+#'
+#' The engine's series (\code{gasMachineRun()}, kept in the gas run)
+#' interpolated as the rest of the run is, and the settings in force
+#' (\code{gasMachineSettings()}), each a step.  \code{status} is the Primus
+#' econometer's rule on the flowmeters' total against the gas loss: 1, too
+#' much, more than \code{GAS_MACHINE_SURPLUS} above it; -1, too little,
+#' below it; 0, efficient.
+#'
+#' @param gr the gas run
+#' @param split the gas rows by setting
+#' @param times the viewer's times, minutes
+#' @param at the run's interpolation onto them
+#' @returns a list, or NULL where the run has no machine series
+#' @noRd
+viewerMachine <- function(gr, split, times, at)
+{
+  m <- gr$machine
+  if (is.null(m) || length(m$time) != length(gr$time)) return(NULL)
+  volatile <- setdiff(names(m$gases), c("oxygen", "nitrousOxide"))
+  set <- gasMachineSettings(split, times, volatile)
+  # A series with a step in it (the loss at a change of setting) or one that
+  # may be negative (agent given back): interpolated without the floor at 0
+  signed <- function(v) stats::approx(gr$time, v, times, rule = 2, ties = "ordered")$y
+  loss <- lapply(m$loss, signed)
+  lossTotal <- signed(m$lossTotal)
+  label <- function(g) unname(GAS_MACHINE_LABELS[[g]])
+  list(
+    gases = lapply(names(m$gases), function(g)
+      list(gas = g, label = label(g), inspired = at(m$gases[[g]]$inspired),
+           expired = at(m$gases[[g]]$expired))),
+    mac = at(m$mac), age = gr$age,
+    temperature = stats::approx(gr$time, m$temperature, times, method = "constant",
+                                rule = 2, ties = "ordered")$y,
+    etCO2 = at(m$etCO2), inCO2 = 0,
+    spo2 = if (is.null(m$spo2)) NULL else at(m$spo2),
+    paO2 = if (is.null(m$paO2)) NULL else at(m$paO2),
+    ventilation = at(m$ventilation), ventilationSet = set$ventilationSet,
+    compensated = set$compensated,
+    ieRatio = if (is.null(gr$body$ieRatio)) NULL else gr$body$ieRatio,
+    flows = lapply(names(set$flows), function(g)
+      list(gas = g, label = label(g), flow = set$flows[[g]])),
+    freshGas = set$freshGas,
+    vaporizers = lapply(names(set$vaporizers), function(g)
+      list(gas = g, label = label(g), setting = set$vaporizers[[g]])),
+    loss = lapply(names(loss), function(g)
+      list(gas = g, flow = loss[[g]])),
+    lossTotal = lossTotal,
+    surplus = GAS_MACHINE_SURPLUS,
+    status = ifelse(set$freshGas > lossTotal + GAS_MACHINE_SURPLUS, 1,
+                    ifelse(set$freshGas < lossTotal, -1, 0)))
 }
 
 #' The plot's Visualizer button
