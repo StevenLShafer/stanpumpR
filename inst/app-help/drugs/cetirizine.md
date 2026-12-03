@@ -9,7 +9,7 @@ stanpumpR holds 2 models of cetirizine. You do not choose between them: stanpump
 
 **The rule.** Among the models whose studied age and weight ranges include the patient, the one fitted to more patients is chosen, then the newer. If none includes the patient, the one whose ranges are nearest is chosen.
 
-**What that means for cetirizine.** Children to 15 years get Pitsiu's model and patients from 16 the adult model. Between 12 and 18 the nearer range wins, and at 15 both are three years away, so the larger study, Pitsiu's, is chosen.
+**What that means for cetirizine.** Children to 15 years get Pitsiu's model and patients from 16 the adult model. Between 12 and 18 the nearer range wins. At 15 both are three years away, and Pitsiu's, the larger study, is chosen unless the child weighs more than 53 kg, the heaviest it studied.
 
 No adult population model of cetirizine has been published. The adult model is derived from one study's intravenous and oral exposures, as its page explains.
 

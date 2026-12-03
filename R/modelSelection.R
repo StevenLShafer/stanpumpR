@@ -142,7 +142,8 @@ MODEL_GROUPS <- list(
   # model derived from the FDA review of intravenous cetirizine, whose 24
   # healthy adults' ages and weights are not printed (taken as 18 and over).
   # Between 12 and 18 the nearer range wins: Pitsiu to 15 years (the larger
-  # study at the tie), the adult model from 15.
+  # study at the tie, unless the child is over its heaviest, 53 kg), the adult
+  # model after 15.
   cetirizine = data.frame(
     model = c("cetirizinePitsiu", "cetirizineFDA"),
     source = c("Pitsiu 2004", "FDA review of NDA 211415"),

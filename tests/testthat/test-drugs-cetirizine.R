@@ -88,7 +88,9 @@ test_that("Pitsiu 2004: Table 5's typical values", {
 test_that("the group: Pitsiu to 15 years, the adult model from 15, and it says so", {
   expect_identical(selectModel("cetirizine", 0.2, 6)$model, "cetirizinePitsiu")
   expect_identical(selectModel("cetirizine", 7, 25)$model, "cetirizinePitsiu")
-  expect_identical(selectModel("cetirizine", 15, 55)$model, "cetirizinePitsiu")
+  expect_identical(selectModel("cetirizine", 15, 50)$model, "cetirizinePitsiu")
+  # at the tie, a child heavier than Pitsiu's heaviest (53 kg) is nearer the adults
+  expect_identical(selectModel("cetirizine", 15, 55)$model, "cetirizineFDA")
   expect_identical(selectModel("cetirizine", 16, 60)$model, "cetirizineFDA")
   expect_identical(selectModel("cetirizine", 40, 70)$model, "cetirizineFDA")
   child <- cetirizine(25, 125, 7, "female")
