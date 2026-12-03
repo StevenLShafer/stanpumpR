@@ -1,0 +1,71 @@
+# The Visualizer's browser tests (tools/viewer/tests), in headless Chrome.
+#
+# Until 2026-12-03 these ran only by hand (cd tools/viewer/build; npm install;
+# npm test), so a change to the Visualizer could merge with them red, and the
+# committed build could drift from its sources (Carbon's second repository
+# audit, A2-F19, left this). This job rebuilds inst/www/stanpumpR-viewer.html
+# from tools/viewer/src and fails if it differs from the committed file, then
+# runs every test file: the injection tests and the windows that play in step.
+# It runs only this repository's own code, with read-only permissions and no
+# secrets.
+name: Visualizer tests
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'tools/viewer/**'
+      - 'inst/www/stanpumpR-viewer.html'
+      - '.github/workflows/viewer-tests.yaml'
+  pull_request:
+    paths:
+      - 'tools/viewer/**'
+      - 'inst/www/stanpumpR-viewer.html'
+      - '.github/workflows/viewer-tests.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: viewer-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  viewer-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # The tests need Node 22.12 or later (tools/viewer/README.md). The
+      # runner keeps Node 22 in its tool cache, so no third-party action is
+      # needed to reach it.
+      - name: Node 22 from the runner's tool cache
+        run: |
+          dir=$(ls -d /opt/hostedtoolcache/node/22.*/x64 2>/dev/null | sort -V | tail -1)
+          if [ -n "$dir" ]; then echo "$dir/bin" >> "$GITHUB_PATH"; fi
+
+      - name: Node is new enough
+        run: |
+          node --version
+          node -e 'const [a, b] = process.versions.node.split(".").map(Number); if (a < 22 || (a === 22 && b < 12)) { console.error("::error::the viewer tests need Node 22.12 or later, and this runner has " + process.version); process.exit(1); }'
+
+      - name: Install the build's packages
+        working-directory: tools/viewer/build
+        run: npm ci --no-audit --no-fund
+
+      - name: The committed viewer is the build of its sources
+        working-directory: tools/viewer/build
+        run: |
+          node build.mjs .. "$RUNNER_TEMP/stanpumpR-viewer.html"
+          if ! cmp -s "$RUNNER_TEMP/stanpumpR-viewer.html" ../../../inst/www/stanpumpR-viewer.html; then
+            echo "::error file=inst/www/stanpumpR-viewer.html::not the build of tools/viewer/src: run node tools/viewer/build/build.mjs and commit the result"
+            exit 1
+          fi
+
+      - name: Browser tests
+        working-directory: tools/viewer/build
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: npm test

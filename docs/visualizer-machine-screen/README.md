@@ -1,7 +1,8 @@
 # Synced Visualizer windows and the anesthesia machine screen
 
-Planned 2026-12-02 with Steven L. Shafer. Nothing here is built yet, except what
-the pull request that adds this folder builds (the synced windows).
+Planned 2026-12-02 with Steven L. Shafer. The windows that play in step and the
+hook for further views are built (pull request #1182, `tools/viewer/src/companions.js`);
+the machine screen and the fresh gas compensation default are not yet.
 
 **The use.** Plan a whole anesthetic (say two hours), open the Visualizer on a
 gas run, and on three monitors show the 2D view in the centre (it has the most

@@ -1,0 +1,333 @@
+// stanpumpR viewer — windows that play in step (companions.js)
+//
+// Written for stanpumpR by Claude Code (Anthropic), 2026-12-03.
+//
+// Copyright (c) 2026 Charles Minto and Thomas Schnider
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+//
+// The built viewer, inst/www/stanpumpR-viewer.html, is served over HTTP from
+// this process (the windows talk on the page's own origin, which a file://
+// page does not have) and driven in headless Chrome or Edge: the first window
+// opens a companion with w or its button, hands it the run, and the two play
+// in step until the first closes or reloads. Messages from any other window
+// are refused. A view added through Views.register is shown and drawn.
+//
+// Run them with:  cd tools/viewer/build; npm install; npm test
+// The browser is env CHROME_PATH if set, else the first of Chrome, Edge or a
+// Linux Chrome/Chromium that exists; with none the suite skips.
+
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { existsSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const require = createRequire(path.resolve(fileURLToPath(import.meta.url), '../../build/package.json'));
+const puppeteer = require('puppeteer-core');
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const VIEWER = process.env.VIEWER_HTML
+  ? path.resolve(process.env.VIEWER_HTML)
+  : path.resolve(HERE, '..', '..', '..', 'inst', 'www', 'stanpumpR-viewer.html');
+const DRUG = JSON.parse(readFileSync(path.resolve(HERE, '..', 'examples', 'propofol-tci-e.json'), 'utf8'));
+const GAS = JSON.parse(readFileSync(path.resolve(HERE, '..', 'examples', 'sevoflurane-washin.json'), 'utf8'));
+
+const BROWSERS = [
+  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium',
+];
+const executablePath = process.env.CHROME_PATH || BROWSERS.find(existsSync);
+const skip = executablePath ? false : 'no Chrome or Edge found (set CHROME_PATH)';
+
+let browser, server, base;
+before(async () => {
+  if (skip) return;
+  const html = readFileSync(VIEWER);
+  server = createServer((req, res) => {
+    if (req.url.split('?')[0] === '/viewer.html') { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(html); }
+    else { res.writeHead(404); res.end(); }
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  base = `http://127.0.0.1:${server.address().port}/viewer.html`;
+  browser = await puppeteer.launch({
+    executablePath, headless: true,
+    args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
+  });
+});
+after(async () => {
+  if (browser) await browser.close();
+  if (server) await new Promise(r => server.close(r));
+});
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+function watch(page) {
+  page.errors = [];
+  page.on('pageerror', e => page.errors.push('pageerror: ' + e.message));
+  page.on('console', m => {
+    if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) page.errors.push('console error: ' + m.text());
+  });
+  return page;
+}
+
+// The first window, with a run, as stanpumpR's pop-up is once its run arrives.
+async function hub(t, run = DRUG) {
+  const page = watch(await browser.newPage());
+  await page.setViewport({ width: 1000, height: 700 });
+  await page.goto(base + '?t=1', { waitUntil: 'load' });
+  await page.waitForFunction('typeof Player !== "undefined" && typeof Companions !== "undefined"');
+  assert.equal(await page.evaluate(r => Player.load(r), run), true);
+  t.after(() => page.close().catch(() => {}));
+  return page;
+}
+
+// Press w (a key is a user gesture, so the window is not blocked) and take the companion.
+async function openCompanion(t, page) {
+  const opened = browser.waitForTarget(x => x.opener() === page.target(), { timeout: 10000 });
+  await page.bringToFront();
+  await page.keyboard.press('w');
+  const target = await opened;
+  const comp = watch(await target.page());
+  await comp.setViewport({ width: 1000, height: 700 });
+  await comp.waitForFunction('typeof Player !== "undefined" && Player.run && Clock.shared', { timeout: 10000 });
+  await page.waitForFunction('Clock.shared && Object.values(Companions.windows).some(c => c.ready)');
+  t.after(() => comp.close().catch(() => {}));
+  return comp;
+}
+
+const clock = page => page.evaluate(() => ({ T: Player.T, playing: Player.playing, speed: Player.speed,
+  anchorT: Clock.anchorT, anchorWall: Clock.anchorWall, view: Player.view }));
+
+async function closed(page, ms = 5000) {
+  for (const end = Date.now() + ms; Date.now() < end; await wait(100)) if (page.isClosed()) return true;
+  try { return await page.evaluate(() => window.closed); } catch (err) { return true; }
+}
+
+const assertClean = (...pages) => { for (const p of pages) assert.deepEqual(p.errors, [], 'page errors'); };
+
+test('w opens the other view in a window of its own, which gets the run', { skip }, async t => {
+  const page = await hub(t);
+  const comp = await openCompanion(t, page);
+  const c = await comp.evaluate(() => ({ role: Companions.role, view: Player.view, drug: Player.run.drug,
+    button: getComputedStyle(document.getElementById('newWindow')).display, brand: document.getElementById('brandView').textContent }));
+  assert.equal(c.role, 'companion');
+  assert.equal(c.view, '3d', 'the 2D window opens the 3D view');
+  assert.equal(c.drug, DRUG.drug);
+  assert.equal(c.button, 'none', 'a companion opens no windows of its own');
+  assert.equal(c.brand, '3D');
+  assert.equal((await clock(page)).view, '2d', 'the first window keeps its view');
+  // Again: the same window comes to the front, not a second one.
+  const before = (await browser.pages()).length;
+  await page.keyboard.press('w');
+  await wait(500);
+  assert.equal((await browser.pages()).length, before, 'a second w opened another window');
+  assertClean(page, comp);
+});
+
+test('the button opens it too, and the companion opens in 2D from a window showing 3D', { skip }, async t => {
+  const page = await hub(t);
+  await page.evaluate(() => Player.setView('3d'));
+  const opened = browser.waitForTarget(x => x.opener() === page.target(), { timeout: 10000 });
+  await page.click('#newWindow');
+  const comp = watch(await (await opened).page());
+  t.after(() => comp.close().catch(() => {}));
+  await comp.waitForFunction('typeof Player !== "undefined" && Player.run && Clock.shared', { timeout: 10000 });
+  assert.equal((await clock(comp)).view, '2d');
+  assertClean(page, comp);
+});
+
+test('Play, Pause, the time bar, the speed and Stop move both windows, from either', { skip }, async t => {
+  const page = await hub(t);
+  const comp = await openCompanion(t, page);
+  const end = DRUG.t[DRUG.t.length - 1];
+
+  // Play in the first window: both play, on one anchor.
+  await page.click('#play');
+  await comp.waitForFunction('Player.playing');
+  await wait(600);
+  let a = await clock(page), b = await clock(comp);
+  assert.equal(b.playing, true);
+  assert.equal(b.anchorT, a.anchorT, 'the windows play from different anchors');
+  assert.equal(b.anchorWall, a.anchorWall);
+  assert.equal(b.speed, a.speed);
+  assert.ok(Math.abs(a.T - b.T) <= a.speed * 0.25, `out of step by ${Math.abs(a.T - b.T)} s of the run`);
+
+  // Pause in the companion: both stop at the same time.
+  await comp.click('#pause');
+  await page.waitForFunction('!Player.playing');
+  a = await clock(page); b = await clock(comp);
+  assert.equal(a.T, b.T, 'paused at different times');
+
+  // The time bar in the first window.
+  const T = DRUG.t[0] + 0.4 * (end - DRUG.t[0]);
+  await page.evaluate(T => { const s = document.getElementById('t'); s.value = T; s.dispatchEvent(new Event('input')); }, T);
+  await comp.waitForFunction(T => Math.abs(Player.T - T) < 1e-9, {}, T);
+
+  // Faster in the companion (the + key): the first window follows.
+  const speed0 = a.speed;
+  await comp.bringToFront();
+  await comp.keyboard.press('+');
+  await page.waitForFunction(s => Player.speed > s, {}, speed0);
+  assert.equal((await clock(page)).speed, (await clock(comp)).speed);
+
+  // Play from the companion, then Stop in the first window: both back at the start, paused.
+  await comp.click('#play');
+  await page.waitForFunction('Player.playing');
+  await page.click('#stop');
+  await comp.waitForFunction(t0 => !Player.playing && Player.T === t0, {}, DRUG.t[0]);
+  assertClean(page, comp);
+});
+
+test('a run played to its end stops at the end in both windows', { skip }, async t => {
+  const page = await hub(t);
+  const comp = await openCompanion(t, page);
+  const end = DRUG.t[DRUG.t.length - 1];
+  await page.evaluate(end => { const s = document.getElementById('t'); s.value = end - 0.5; s.dispatchEvent(new Event('input')); }, end);
+  await comp.waitForFunction(T => Math.abs(Player.T - T) < 1e-9, {}, end - 0.5);
+  await page.click('#play');
+  await page.waitForFunction(e => !Player.playing && Player.T === e, { timeout: 10000 }, end);
+  await comp.waitForFunction(e => !Player.playing && Player.T === e, { timeout: 10000 }, end);
+  assertClean(page, comp);
+});
+
+test('saving a video pauses every window', { skip }, async t => {
+  const page = await hub(t);
+  const comp = await openCompanion(t, page);
+  await page.click('#play');
+  await comp.waitForFunction('Player.playing');
+  await comp.click('#saveVideo');
+  await page.waitForFunction('!Player.playing');
+  const a = await clock(page), b = await clock(comp);
+  assert.equal(a.T, b.T);
+  assertClean(page, comp);
+});
+
+test('the companion closes when the first window reloads for a new run', { skip }, async t => {
+  const page = await hub(t);
+  const comp = await openCompanion(t, page);
+  await page.goto(base + '?t=2', { waitUntil: 'load' });       // what stanpumpR does with a new run
+  assert.equal(await closed(comp), true, 'the companion outlived its first window\'s run');
+});
+
+test('the companion closes when the first window closes', { skip }, async t => {
+  const page = await hub(t);
+  const comp = await openCompanion(t, page);
+  await page.close();
+  assert.equal(await closed(comp), true, 'the companion outlived its first window');
+});
+
+test('a gas run opens its 3D view in a companion', { skip }, async t => {
+  const page = await hub(t, GAS);
+  const comp = await openCompanion(t, page);
+  const c = await comp.evaluate(() => ({ kind: Player.run.kind, gas: Player.gas, view: Player.view }));
+  assert.deepEqual(c, { kind: 'gas', gas: true, view: '3d' });
+  await page.click('#play');
+  await comp.waitForFunction('Player.playing');
+  await page.click('#pause');
+  await comp.waitForFunction('!Player.playing');
+  assert.equal((await clock(page)).T, (await clock(comp)).T);
+  assertClean(page, comp);
+});
+
+test('only the windows that belong together are heard', { skip }, async t => {
+  const page = await hub(t);
+  const comp = await openCompanion(t, page);
+  const T0 = (await clock(page)).T;
+  const forged = { type: 'stanpumpR-viewer-clock', T: T0 + 100, wall: Date.now(), speed: (await clock(page)).speed, playing: false };
+  // From a frame inside the first window, and inside the companion: neither is the other's window.
+  for (const p of [page, comp]) {
+    await p.evaluate(m => {
+      const f = document.createElement('iframe');
+      document.body.appendChild(f);
+      f.contentWindow.eval(`parent.postMessage(${JSON.stringify(m)}, parent.location.origin)`);
+    }, forged);
+  }
+  // And the companion's own hub cannot be told to close it by anyone else.
+  await comp.evaluate(() => { const f = document.createElement('iframe'); document.body.appendChild(f);
+    f.contentWindow.eval("parent.postMessage({ type: 'stanpumpR-viewer-closing' }, parent.location.origin)"); });
+  await wait(500);
+  assert.equal((await clock(page)).T, T0, 'the first window took a clock from a frame');
+  assert.equal((await clock(comp)).T, T0, 'the companion took a clock from a frame');
+  assert.equal(comp.isClosed(), false, 'the companion closed on a frame\'s word');
+  // A clock with a value no window sends is refused.
+  const refused = await page.evaluate(() => [
+    Clock.apply({ T: NaN, wall: 0, speed: 1, playing: false }),
+    Clock.apply({ T: 0, wall: 0, speed: 0.123, playing: false }),
+    Clock.apply({ T: 0, wall: 0, speed: SPEEDS[0], playing: 'yes' })]);
+  assert.deepEqual(refused, [false, false, false]);
+  assertClean(page, comp);
+});
+
+test('a companion opens no window of its own, and a window alone keeps its own clock', { skip }, async t => {
+  const page = await hub(t);
+  assert.equal(await page.evaluate(() => Clock.shared), false, 'a window alone shares its clock');
+  const comp = await openCompanion(t, page);
+  const before = (await browser.pages()).length;
+  await comp.bringToFront();
+  await comp.keyboard.press('w');
+  await wait(500);
+  assert.equal((await browser.pages()).length, before);
+  await comp.close();
+  await page.waitForFunction('!Clock.shared', { timeout: 5000 });
+  // Alone again, it still plays.
+  await page.click('#play');
+  const T0 = (await clock(page)).T;
+  await wait(400);
+  assert.ok((await clock(page)).T > T0, 'the window alone stopped playing');
+  assertClean(page);
+});
+
+test('a view added through Views.register is shown, drawn and given way when it cannot draw a run', { skip }, async t => {
+  const page = await hub(t);
+  const r = await page.evaluate(async run => {
+    const el = document.createElement('div'); el.id = 'testView'; document.body.appendChild(el);
+    const seen = { show: 0, hide: 0, draw: 0, frame: 0, lastT: null };
+    Views.register('test', { element: 'testView', label: 'Test', canShow: r => r.kind !== 'gas',
+      show() { seen.show++; }, hide() { seen.hide++; }, draw(st, T) { seen.draw++; seen.lastT = T; }, frame() { seen.frame++; } });
+    Player.setView('test');
+    await new Promise(r => setTimeout(r, 300));
+    const shown = { el: el.style.display, flat: document.getElementById('flat').style.display,
+      view: document.getElementById('view').style.display, extra: document.body.classList.contains('extra-view'),
+      brand: document.getElementById('brandView').textContent, T: Player.T };
+    // The video films only 2D or 3D.
+    Video.open();
+    const video = Video.shown();
+    // A run this view cannot draw: the 2D view takes over.
+    Player.load(run);
+    const after = { view: Player.view, el: el.style.display };
+    let bad = null;
+    try { Views.register('3d', { element: 'x', label: 'x' }); } catch (e) { bad = e.message; }
+    return { seen, shown, video, after, bad };
+  }, GAS);
+  assert.equal(r.seen.show, 1);
+  assert.ok(r.seen.draw >= 1 && r.seen.lastT === r.shown.T, 'the view was not drawn at the time shown');
+  assert.ok(r.seen.frame > 5, 'the view had no animation frames');
+  assert.deepEqual([r.shown.el, r.shown.flat, r.shown.view, r.shown.extra, r.shown.brand], ['block', 'none', 'none', true, 'Test']);
+  assert.equal(r.video, false, 'the video card opened in a view it cannot film');
+  assert.equal(r.seen.hide, 1);
+  assert.deepEqual(r.after, { view: '2d', el: 'none' });
+  assert.match(r.bad, /not a name a view can have/);
+  assertClean(page);
+});
