@@ -114,8 +114,11 @@ const Video = {
         const p = this.plan();
         const c = this.card, q = s => c.querySelector(s);
         const withPatient = q('.patient').checked;
-        // The save owns the time shown: nothing plays behind it (Devin's review of #1182).
+        // The save owns the time shown: nothing plays behind it (Devin's review of
+        // #1182), and every window playing in step pauses with it, one that began
+        // playing while the card was open included (CodeRabbit on #1182).
         Player.pause();
+        Clock.announce(true);
         this.busy = true; this.cancelled = false;
         c.classList.add('working');
         q('.why').textContent = '';

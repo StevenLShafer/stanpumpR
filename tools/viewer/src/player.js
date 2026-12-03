@@ -351,7 +351,7 @@ const Player = {
         this.setView(this.view);
         const sp = this.$('speedSlider');
         sp.max = SPEEDS.length - 1;
-        sp.addEventListener('input', () => { this.setSpeed(SPEEDS[+sp.value]); Clock.announce(); });
+        sp.addEventListener('input', () => { Clock.carry(); this.setSpeed(SPEEDS[+sp.value]); Clock.announce(); });
         this.$('t').addEventListener('input', () => { this.pause(); this.seek(+this.$('t').value); View.kick(); Clock.announce(); });
         this.$('open').addEventListener('click', () => this.$('file').click());
         // Opened by stanpumpR (its address carries the click's token): the run
@@ -817,7 +817,7 @@ const Player = {
     userPause() { this.pause(); Clock.announce(); },
     userStop() { this.stop(); Clock.announce(); },
     userToggle() { if (this.playing) this.userPause(); else this.userPlay(); },
-    userNextSpeed(dir) { this.nextSpeed(dir); Clock.announce(); },
+    userNextSpeed(dir) { Clock.carry(); this.nextSpeed(dir); Clock.announce(); },
     play() {
         const r = this.run; if (!r || Video.busy) return;
         if (this.T >= r.t[r.t.length - 1]) this.seek(r.t[0]);

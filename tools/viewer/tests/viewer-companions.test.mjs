@@ -120,9 +120,16 @@ async function openCompanion(t, page) {
 const clock = page => page.evaluate(() => ({ T: Player.T, playing: Player.playing, speed: Player.speed,
   anchorT: Clock.anchorT, anchorWall: Clock.anchorWall, view: Player.view, now: Date.now() }));
 
+// Whether the window closed, as the browser saw it: an evaluate that fails
+// while the page is still open (a navigation) is not taken for a close
+// (CodeRabbit on #1182).
 async function closed(page, ms = 15000) {
-  for (const end = Date.now() + ms; Date.now() < end; await wait(100)) if (page.isClosed()) return true;
-  try { return await page.evaluate(() => window.closed); } catch (err) { return true; }
+  for (const end = Date.now() + ms; Date.now() < end; await wait(100)) {
+    if (page.isClosed()) return true;
+    try { if (await page.evaluate(() => window.closed)) return true; }
+    catch (err) { if (page.isClosed()) return true; }
+  }
+  return page.isClosed();
 }
 
 const assertClean = (...pages) => { for (const p of pages) assert.deepEqual(p.errors, [], 'page errors'); };
@@ -256,6 +263,100 @@ test('a window with its video card open stays paused while the other plays, and 
     return moved;
   });
   assert.equal(still, false, 'the player moved the time while a video was saved');
+  assertClean(page, comp);
+});
+
+// CodeRabbit on #1182: a partner playing while the card was open kept playing
+// through the save; now the save pauses every window, holds this one while it
+// runs whatever the others do, and lets it join them once the card closes.
+test('a save pauses every window and holds its own until its card closes', { skip }, async t => {
+  const page = await hub(t);
+  const comp = await openCompanion(t, page);
+  await page.click('#saveVideo');
+  await comp.click('#play');
+  await comp.waitForFunction('Player.playing');
+  // A recorder that waits until the test lets it finish (cancelled: null).
+  await page.evaluate(() => {
+    if (!('VideoEncoder' in window)) window.VideoEncoder = function () {};
+    Video.record = () => new Promise(r => { window.finishSave = r; });
+    Video.save();
+  });
+  await page.waitForFunction('Video.busy');
+  await comp.waitForFunction('!Player.playing', { timeout: 5000 });
+  const T0 = (await clock(page)).T;
+  assert.equal((await clock(comp)).T, T0, 'the save paused the other window elsewhere');
+  // The other window plays on during the save; this one does not move.
+  await comp.click('#play');
+  await comp.waitForFunction(T0 => Player.T > T0 + 1, { timeout: 10000 }, T0);
+  const during = await page.evaluate(async () => {
+    for (let k = 0; k < 6; k++) await new Promise(r => requestAnimationFrame(r));
+    return { playing: Player.playing, T: Player.T };
+  });
+  assert.deepEqual(during, { playing: false, T: T0 }, 'the window moved during its save');
+  // The save ends (cancelled): the card stays, and still holds the window.
+  await page.evaluate(() => window.finishSave(null));
+  await page.waitForFunction('!Video.busy');
+  assert.equal(await page.evaluate(() => Player.playing), false);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction('Player.playing', { timeout: 5000 });
+  assertClean(page, comp);
+});
+
+// CodeRabbit on #1182: a seek in each window at once left them apart.
+test('two changes that cross in flight end at the later one in both windows', { skip }, async t => {
+  const page = await hub(t);
+  const comp = await openCompanion(t, page);
+  const speed = (await clock(page)).speed;
+  // The first window moves the time bar to 20 s ...
+  await page.evaluate(() => { const b = document.getElementById('t'); b.value = 20; b.dispatchEvent(new Event('input')); });
+  await comp.waitForFunction('Player.T === 20');
+  const w = await page.evaluate(() => Clock.lastWall);
+  // ... while a move to 40 s, made just before it, is still on its way from the other.
+  await comp.evaluate((w, speed) => opener.postMessage({ type: 'stanpumpR-viewer-clock', T: 40, wall: w - 50, speed, playing: false }, location.origin), w, speed);
+  // And the same the other way: the first window's older word reaches the other late.
+  await page.evaluate((w, speed) => Companions.post({ type: 'stanpumpR-viewer-clock', T: 30, wall: w - 50, speed, playing: false }, null), w, speed);
+  await wait(500);
+  assert.equal((await clock(page)).T, 20, 'the first window took an older change');
+  assert.equal((await clock(comp)).T, 20, 'the other window took an older change');
+  assertClean(page, comp);
+});
+
+// CodeRabbit on #1182: a second companion re-anchored every window to the first window's last frame.
+test('a window that joins later plays from the anchor the others play from', { skip }, async t => {
+  const page = await hub(t);
+  const comp = await openCompanion(t, page);
+  await page.click('#play');
+  await comp.waitForFunction('Player.playing');
+  const before = await page.evaluate(() => ({ T: Clock.anchorT, wall: Clock.anchorWall }));
+  await page.keyboard.press('v');               // the first window in 3D: w opens a 2D window
+  const opened = browser.waitForTarget(x => x.opener() === page.target() && x !== comp.target(), { timeout: 10000 });
+  await page.keyboard.press('w');
+  const third = watch(await (await opened).page());
+  t.after(() => third.close().catch(() => {}));
+  await third.waitForFunction('typeof Player !== "undefined" && Player.run && Player.playing', { timeout: 10000 });
+  await page.waitForFunction('Companions.list.filter(c => c.ready).length === 2');
+  assert.deepEqual(await page.evaluate(() => ({ T: Clock.anchorT, wall: Clock.anchorWall })), before, 'the anchor moved when a window joined');
+  assert.deepEqual(await third.evaluate(() => ({ T: Clock.anchorT, wall: Clock.anchorWall })), before);
+  assertClean(page, comp, third);
+});
+
+// CodeRabbit on #1182: a speed change announced the last frame's time, a frame behind.
+test('a change of speed while playing in step carries the time forward, never back', { skip }, async t => {
+  const page = await hub(t);
+  const comp = await openCompanion(t, page);
+  await page.click('#play');
+  await comp.waitForFunction('Player.playing');
+  // A frame that lags the shared time (as a stalled one does), then a change of speed, at once.
+  for (const how of ['key', 'slider']) {
+    const r = await page.evaluate(how => {
+      const shared = Clock.now();
+      Player.seek(Player.T - 10);
+      if (how === 'key') Player.userNextSpeed(-1);
+      else { const sp = document.getElementById('speedSlider'); sp.value = Math.max(0, +sp.value - 1); sp.dispatchEvent(new Event('input')); }
+      return { shared, anchor: Clock.anchorT };
+    }, how);
+    assert.ok(r.anchor >= r.shared, `${how}: the speed change moved the time back from ${r.shared} to ${r.anchor}`);
+  }
   assertClean(page, comp);
 });
 

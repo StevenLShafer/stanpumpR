@@ -91,6 +91,7 @@ const Clock = {
     anchorT: 0, anchorWall: 0,
     applying: false,    // applying a partner's message: not to be posted back
     pending: null,      // a partner's state that arrived while the video card was open
+    lastWall: 0,        // the wall time of the latest state announced or applied here
     now() { return this.anchorT + Player.speed * (Date.now() - this.anchorWall) / 1000; },
     // The video card holds this window's clock from the moment it opens, not
     // only while it saves: a Play from another window while the card was open
@@ -99,17 +100,41 @@ const Clock = {
     // others did meanwhile is applied when the card closes (Video.close()).
     held() { return typeof Video !== 'undefined' && (Video.busy || (!!Video.card && Video.shown())); },
     state() { return { type: 'stanpumpR-viewer-clock', T: Player.T, wall: Date.now(), speed: Player.speed, playing: Player.playing }; },
-    // The user changed the clock in this window: tell the others.
-    announce() {
-        if (!this.shared || this.applying || this.held() || !Player.run) return;
+    // The user changed the clock in this window: tell the others. A save
+    // starting announces its pause through the card's hold (force).
+    announce(force) {
+        if (!this.shared || this.applying || (this.held() && !force) || !Player.run) return;
         const s = this.state();
-        this.anchorT = s.T; this.anchorWall = s.wall;
+        this.anchorT = s.T; this.anchorWall = s.wall; this.lastWall = s.wall;
         Companions.post(s, null);
     },
+    // What a companion that has just become ready is told: the anchor the
+    // others play from, not this window's last frame, which can lag it by a
+    // frame (CodeRabbit on #1182). Paused, the time shown is exact.
+    current() {
+        if (Player.playing) return { type: 'stanpumpR-viewer-clock', T: this.anchorT, wall: this.anchorWall, speed: Player.speed, playing: true };
+        return this.state();
+    },
+    // Before the user changes the speed while playing in step: the time shown
+    // carried forward at the old speed, so the anchor the change announces is
+    // not a frame behind (CodeRabbit on #1182).
+    carry() {
+        if (!this.shared || !Player.playing || !Player.run) return;
+        const r = Player.run, end = r.t[r.t.length - 1];
+        Player.seek(Math.min(end, this.now()));
+    },
     // A partner's clock. Every field is checked: it is another window's word.
+    // A state older than the latest one this window announced or applied is
+    // dropped and not passed on: two changes that crossed in flight (a seek in
+    // each window at once) then end at the later one in every window, as they
+    // share one machine's clock (CodeRabbit on #1182). An echo of each change
+    // back to its sender would do it too, and pull a dragged time bar back
+    // under the pointer.
     apply(s) {
         if (!s || !Number.isFinite(s.T) || !Number.isFinite(s.wall) || !SPEEDS.includes(s.speed) || typeof s.playing !== 'boolean') return false;
+        if (s.wall < this.lastWall) return false;
         if (!Player.run || this.held()) { this.pending = s; return true; }
+        this.lastWall = s.wall;
         const r = Player.run, end = r.t[r.t.length - 1];
         this.applying = true;
         try {
@@ -125,7 +150,8 @@ const Clock = {
         } finally { this.applying = false; }
         return true;
     },
-    // When the video card closes, or a held run arrives: the latest state a partner sent meanwhile.
+    // When the video card closes: the latest state a partner sent meanwhile,
+    // unless this window has announced a later one since (the save's pause).
     flush() { const s = this.pending; this.pending = null; if (s) this.apply(s); }
 };
 
@@ -228,10 +254,13 @@ const Companions = {
             try {
                 c.win.postMessage({ type: 'stanpumpR-viewer-run', run: Player.run }, location.origin);
                 c.ready = true;
-                if (!Clock.shared) { Clock.shared = true; Player.last = null; }
-                const s = Clock.state();
-                Clock.anchorT = s.T; Clock.anchorWall = s.wall;
-                c.win.postMessage(s, location.origin);
+                // The first companion starts the shared anchor; a later one joins it.
+                if (!Clock.shared) {
+                    Clock.shared = true; Player.last = null;
+                    const s = Clock.state();
+                    Clock.anchorT = s.T; Clock.anchorWall = s.wall; Clock.lastWall = s.wall;
+                }
+                c.win.postMessage(Clock.current(), location.origin);
             } catch (err) { /* it closed */ }
         } else if (d.type === 'stanpumpR-viewer-clock' && c.ready) {
             if (Clock.apply(d)) this.post(d, e.source);
