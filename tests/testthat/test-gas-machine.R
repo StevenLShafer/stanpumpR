@@ -118,3 +118,43 @@ test_that("a run in GasMan's mode has no machine series", {
   sim <- simulateGases(DT, weight = 70, maximum = 10, volumeConversion = FALSE)
   expect_null(gasMachineRun(sim))
 })
+
+test_that("the ventilation delivered follows the ventilation row's unit", {
+  # 2% sevoflurane in oxygen at a set ventilation of 4.5 L/min, at a fresh gas
+  # below and above the limit of compensation
+  machineAt <- function(units, freshGas) {
+    DT <- data.frame(Drug = c("ventilation", "oxygen", "sevoflurane"), Time = 0,
+                     Dose = c(4.5, freshGas, 2), Units = c(units, "L/min", "%"),
+                     stringsAsFactors = FALSE)
+    sim <- simulateGases(DT, weight = 70, maximum = 20, age = 40, height = 170, sex = "male")
+    entries <- gasDrugEntries(sim, DT, maximum = 20, age = 40, bloodGases = "carbonDioxide")
+    list(sim = sim, m = viewerGasRun(entries$sevoflurane, 0, 20)$machine)
+  }
+  last <- function(v) v[[length(v)]]
+  for (freshGas in c(2, 15)) {
+    plain <- machineAt("L/min", freshGas)
+    fgc <- machineAt(GAS_VENTILATION_FGC_UNITS, freshGas)
+    body <- plain$sim$body
+    # the fresh gas entering during inspiration, in the lungs' litres: the
+    # flowmeters' total, the vaporizer's vapour added, at body conditions
+    inspired <- gasInspiratoryFraction(body) * gasWithVapour(freshGas, 2) * gasFreshGasExpansion(body)
+    # L/min: the fresh gas adds to the ventilation set
+    expect_false(any(plain$m$compensated))
+    expect_equal(last(plain$m$ventilation), 4.5 + inspired, tolerance = 1e-8)
+    # L/min (FGC): delivered as set, until the fresh gas alone is more
+    expect_true(all(fgc$m$compensated))
+    expect_equal(last(fgc$m$ventilation), max(4.5, inspired), tolerance = 1e-8)
+    # what is shown as set is what was entered, in either unit
+    for (m in list(plain$m, fgc$m)) {
+      expect_true(all(m$ventilationSet == 4.5))
+      expect_true(all(m$freshGas == freshGas))
+      expect_true(all(m$flows[[3]]$flow == freshGas))
+      expect_true(all(m$vaporizers[[1]]$setting == 2))
+    }
+  }
+  # pinned from the engine, 2026-12-03: 4.5 L/min set with 2 and 15 L/min of oxygen
+  expect_equal(round(last(machineAt("L/min", 2)$m$ventilation), 3), 5.267)
+  expect_equal(round(last(machineAt("L/min", 15)$m$ventilation), 3), 10.254)
+  expect_equal(round(last(machineAt(GAS_VENTILATION_FGC_UNITS, 2)$m$ventilation), 3), 4.5)
+  expect_equal(round(last(machineAt(GAS_VENTILATION_FGC_UNITS, 15)$m$ventilation), 3), 5.754)
+})
