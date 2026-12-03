@@ -3,7 +3,6 @@ simvastatin,simvastatin,simvastatin,systemic,Partial,"Jin_2014 (n=133, healthy K
 dextroamphetamine,dextroamphetamine,dextroamphetamine,systemic,Yes,"Castelli_2022 (n=156, 6-62 y)",Not reviewed; amphetamine-dextroamphetamine (Adderall) and lisdexamfetamine are already in the library,,
 losartan,losartan,losartan,systemic,No,Tensil_2026 (PBPK only),"Blocked: only usable fit is Karatza 2020, n=31 (plan.csv)",,
 omeprazole,omeprazole,omeprazole,systemic,No,"Zhao_2018 (n=51, neonates and young infants); Solana_2014 (n=40, critically ill children)","Blocked: adult model is Chen 2022 (n=101), paper requested (plan.csv)",,
-cetirizine,cetirizine,cetirizine,systemic,Partial,"Liu_2024 (n=63, children); Melander_2025 (n=35, adults 22-40 y)",Blocked on children's model Pitsiu 2004 (plan.csv); Melander 2025 adult model not yet reviewed,,
 pravastatin,pravastatin,pravastatin,systemic,Partial,"Ide_2009 (n=57, healthy Japanese men; enterohepatic loop)",Blocked: Ide 2009 needs an Erlang chain with a gallbladder loop (plan.csv),,
 nitrofurantoin,nitrofurantoin,nitrofurantoin,systemic,No,Sharma_2023 (PBPK only),Blocked: no population model found (plan.csv),,
 ritonavir,ritonavir,ritonavir,systemic,Yes,"Mensing_2017 (n=2348, adults 18-71 y, HIV)","Planned (Antivirals, plan.csv); Paxlovid in the library draws nirmatrelvir only, ritonavir being a booster",,
