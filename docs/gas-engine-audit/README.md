@@ -134,7 +134,7 @@ The prompt is generic: the same text for an auditor that can run R and a browser
 ### Running it
 
 1. **Check retention first, before anything is uploaded**, as for round 3. The bundle now also holds the help's pictures; it holds no paper.
-2. **Fill in the prompt's placeholders.** `STANPUMPR_COMMIT_PLACEHOLDER` is the full SHA of the commit audited, `SHORT_PLACEHOLDER` its first seven characters, and `SCENARIO_LIST_PLACEHOLDER` the table of scenarios with a ventilator at that commit. Every line number an auditor cites is read against that commit.
+2. **Fill in the prompt's placeholders.** `STANPUMPR_COMMIT_PLACEHOLDER` is the full SHA of the commit audited, `SHORT_PLACEHOLDER` its first seven characters (the table of scenarios in Part S is already filled in). Every line number an auditor cites is read against that commit.
 3. **The attachment.** Round 5 has no default commit:
 
    ```bash

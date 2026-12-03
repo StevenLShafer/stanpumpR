@@ -92,6 +92,8 @@ s$venousOxygen           # the venous oxygen pool
 gasCarbonDioxide(s); gasArterialOxygen(s); gasHypoxiaStop(s)
 ```
 
+This example is a test case, not a teaching scenario: after its event the end-tidal carbon dioxide falls to about 32 mmHg and ends near 34, which is the engine's answer to a lower cardiac output at an unchanged ventilation and is not a finding.
+
 `physiologyEventEncode()` takes the settings off normal (`physiologyEventNormal()` names the fields; `cardiac`, `liver`, `renal` and `gi` are multiples of normal). What the app draws is `gasDrugEntries()`; what the Visualizer receives is `viewerGasRun()` (a drug: `viewerRun()`). For the intravenous drugs the Shiny-free entry is `simulateDrugsWithCovariates(..., events = ET)`, and a drug's PK across events is `physiologyEventPK()`. `tests/testthat/test-physiology-events.R`, `test-physiology-ribbon.R`, `test-viewer.R`, `test-help-scenarios.R` and the `test-gas-*.R` files show how the rest is called. The scenarios are `helpScenarios()`, a list whose elements each carry `id`, `patient`, `doses`, `events` and `options`.
 
 **The app.** `run_app()` starts it locally (copy `config.yml.sample` to `config.yml` first); `?scenario=<id>` opens a scenario. The deployed app is https://stanpumpr.io. **If you use the deployed app, hover over its Source link and report the commit the tooltip shows**: it may not be the pinned commit, and a behaviour seen there is evidence about that commit only.
@@ -255,7 +257,16 @@ Files: `R/viewerRun.R`, `R/gasMachine.R`, `tools/viewer/src/*.js` (`player.js`, 
 
 Every scenario with a ventilator in `R/help-scenarios.R`, with its page in `inst/app-help/scenarios/` and its pictures in `inst/www/help/`:
 
-SCENARIO_LIST_PLACEHOLDER
+| Scenario id | What it exercises | Ventilation set, L/min (FGC) | Physiology events | Three-view picture |
+|---|---|---|---|---|
+| `low-flow-anesthesia` | 6 L/min, then 1, then 0.5 L/min of fresh gas: the reservoir, the rebreathed share, the vaporizer adding its vapour, inspired against set | 6.2 | none | `inst/www/help/scenario-low-flow-anesthesia-visualizer.png` (60 min) |
+| `diffusion-hypoxia` | desflurane with nitrous oxide, then air: the washout of nitrous oxide, negative uptake, carbon dioxide in all the gas exhaled | 6.0 | none | `scenario-diffusion-hypoxia-visualizer.png` (47 min, nitrous oxide) |
+| `endobronchial-intubation` | the tube in a bronchus at 20 min and pulled back at 30: the shunt, the lungs' capacity stepping, arterial oxygen | 5.0 | 20 and 30 min | `scenario-endobronchial-intubation-visualizer.png` (25 min) |
+| `low-cardiac-output` | cardiac output halved at 40 min, normal at 70: the protected brain and heart, the carbon dioxide stores | 5.2 | 40 and 70 min | `scenario-low-cardiac-output-visualizer.png` (45 min) |
+| `desflurane-at-altitude` | 3,000 m: the desflurane vaporizer's volume per cent, the oxygen the dose-table rules add | 6.2 | at 0 | `scenario-desflurane-at-altitude-visualizer.png` (30 min) |
+| `rising-metabolism` | metabolism doubled at 30 min, answered at 40 with oxygen and a ventilation of 12 L/min: production, pH, oxygen consumption | 6.2, then 12 | 30 min | `scenario-rising-metabolism-visualizer.png` (39 min) |
+
+These six were written on 2026-12-03, the night before this audit, and nobody but their author has read them: read them hardest. The ten older ventilated scenarios are `opioid-mac-interaction`, `sevoflurane-washin`, `mac-and-age`, `second-gas-effect`, `emergence-sevoflurane`, `emergence-desflurane`, `visualizer-sevoflurane-washin`, `visualizer-sevoflurane-overpressure`, `visualizer-nitrous-oxide` and `visualizer-sevoflurane-emergence`, all at 6.2 L/min (FGC). Three of the new ones set the ventilator below 6.2 L/min from the start so that the fall in end-tidal carbon dioxide their event causes does not pass below 35 mmHg, at the cost of a PaCO2 up to 49 mmHg; whether that is the right way to keep the rule is an open decision of Dr Shafer's, and you may say what you would do. There is no hypothermia scenario, because a cooling step lowers the end-tidal carbon dioxide read in vivo by about a fifth at once and the Visualizer refuses a run whose temperature steps. Each picture is made by `data-raw/help-scenario-visualizers.R` and `.mjs`.
 
 For each:
 
