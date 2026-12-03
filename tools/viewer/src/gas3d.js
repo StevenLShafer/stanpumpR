@@ -407,7 +407,11 @@ Object.assign(View, {
             // The lungs' ventilated gas: one lung's while a tube is endobronchial.
             const one = k === 'lungs' && st.lungsShare < 1;
             const vol = r.volume[k] * (one ? st.lungsShare : 1), cap = r.capacity[k];
-            const size = k === 'circuit' && !(cap > 0) ? 'holds no agent'
+            // stanpumpR's circle: no capacity of its own, but a reservoir of
+            // exhaled gas that holds agent (the run's reservoirHeld)
+            const reservoir = k === 'circuit' && !(cap > 0) && !!r.reservoirHeld;
+            const size = reservoir ? 'reservoir of exhaled gas'
+                : k === 'circuit' && !(cap > 0) ? 'holds no agent'
                 : k === 'lungs' || k === 'circuit' ? `${vol.toFixed(2)} L of gas${one ? ' (one lung ventilated)' : ''}`
                 : `${vol.toFixed(1)} L × ${sig3(r.partition[k])} = ${sig3(cap)} L of gas`;
             // The lungs: arterial blood leaves at their partial pressure, and
@@ -415,7 +419,7 @@ Object.assign(View, {
             const blood = k === 'lungs' && st.venous != null
                 ? `<div class="a"><span class="k">Arterial</span> ${st.arterial.toFixed(st.dp)} · <span class="k">mixed venous (ring)</span> ${st.venous.toFixed(st.dp)} <i>${escapeHtml(u.conc)}</i></div>` : '';
             html = `<div class="k">${GAS_LONG[k]}, ${size}</div>` +
-                `<div class="v">${st.p[k].toFixed(st.dp)} <i>${escapeHtml(u.conc)}</i></div>` + (cap > 0 ? vapour(st.A[k]) : '') + blood;
+                `<div class="v">${st.p[k].toFixed(st.dp)} <i>${escapeHtml(u.conc)}</i></div>` + (cap > 0 || reservoir ? vapour(st.A[k]) : '') + blood;
         } else {
             const f = st.flow[k];
             let name, into;

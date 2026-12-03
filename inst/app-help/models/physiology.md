@@ -508,7 +508,8 @@ cardiac output and a fixed oxygen consumption do not describe a patient at
 that saturation.
 
 Two consequences. Breathing air at the default ventilation, a run stops
-within about a minute at 5,000 m and at once above about 6,000 m (at 4,000 m
+after about nine minutes at 5,000 m (it is heading for 46 per cent, and the
+venous blood's oxygen slows the fall) and within seconds from about 6,000 m (at 4,000 m
 it settles at 69 per cent and continues), so at those altitudes a run needs
 supplemental oxygen. (The lungs start on room air whatever is set at time 0,
 so a run that starts below 50 per cent has two minutes to rise above it,
@@ -866,7 +867,7 @@ loads into its blood then equals the body's use exactly, the same oxygen the
 gas engine draws from the alveoli. The result is the **Arterial oxygen**
 panel, in mmHg, directly under the oxygen panel; the hover gives the PaO2 and
 the SaO2, and the Visualizer shows them
-under its title while the tube is in. For a 70 kg patient at a cardiac output
+under its title, with a tube or without. For a 70 kg patient at a cardiac output
 of 5 L/min and oxygen use of 0.25 L/min, breathing 2% sevoflurane in 6 L/min of
 fresh gas at a minute ventilation set to 6 L/min, half the cardiac output shunted
 gives, at 30 minutes and haemoglobin 15 g/dL (the sevoflurane dilutes the
@@ -914,14 +915,41 @@ event records it, so a transfusion or a bleed can be followed. It also sets
 the haematocrit, which moves each volatile agent's blood:gas coefficient
 (*Haematocrit changes solubility too*, above), at any shunt.
 
-**Where the arithmetic runs out.** The arterial oxygen is a steady state: the
-blood that passes the ventilated lung must carry all the oxygen the body
-consumes. With a large shunt, little haemoglobin, a low cardiac output or a
+**Oxygen is stored in blood as well as in the lungs.** Since 2 December 2026
+the engine follows the oxygen in the venous blood, where most of the blood
+is (Steven Shafer: "The apnea question is both real and clinically relevant.
+I believe that on room air, and end-expiration the blood holds nearly 4 times
+more oxygen than the lungs"; "one venous pool. That is where most of the
+blood lives. Leave out myoglobin. I only care about the brain stores, and
+myoglobin isn't going to give up oxygen to the brain"). At 70 kg the pool is
+4.2 litres and holds about 600 mL of oxygen on air, against 335 mL in the
+lungs; it scales with fat-free mass as the lungs do. At a steady state
+nothing changes: the lungs give the blood what the body consumes. When the
+alveolar oxygen changes, the blood fills or empties over a minute or two, and
+the arterial oxygen follows more slowly than the alveolar. In apnoea on air
+(a disconnection, or the ventilator turned off, with the lungs at their
+end-expiratory volume) the saturation passes 90 per cent in about 20 seconds
+and 50 per cent in 1.6 minutes; after breathing oxygen, in 8.7 minutes.
+Before the store it was 0.8 and 7.5 minutes. The time until threshold does
+not use the store (its high fresh gas flow keeps the oxygen plentiful).
+
+**Before the ventilator starts, the patient is breathing room air** (Steven
+Shafer, 2 December 2026: "That was the whole idea of starting with arterial
+CO2 = 40"). stanpumpR has no spontaneous ventilation, so until the first
+ventilation row the lungs, the blood and the carbon dioxide are held as the
+run starts them, on room air at an arterial carbon dioxide of 40 mmHg, and
+an anesthetic set before then is not taken up. A dose table with gases and
+no ventilation row at all cannot arise in the app, which adds one.
+
+**Where the arithmetic runs out.** The blood that passes the ventilated lung
+must carry all the oxygen the body consumes. With a large shunt, little haemoglobin, a low cardiac output or a
 high metabolism together, it cannot. At a 50 per cent shunt, 4 g/dL, 5 L/min
 and twice the normal metabolism, the body needs 9.8 mL of oxygen from each
 decilitre of blood, and the blood can hold 7.5 even on pure oxygen. stanpumpR
 then shows an arterial oxygen and saturation of zero, the lower bound (Steven
-Shafer, 28 November 2026). There is no steady state at these settings. A
+Shafer, 28 November 2026): the venous blood has been emptied, the tissues
+taking all there is and still less than they consume. There is no steady
+state at these settings. A
 real arterial sample would not read quite zero, because oxygen moves from
 blood to tissue only down a gradient, and the tissues would have to go
 negative for the arterial blood to reach zero. Tissue would also have stopped
@@ -939,9 +967,11 @@ diverts part of the blood from the unventilated lung over minutes, so the shunt
 is about half only at first and the hypoxaemia then eases, which the Shunt
 fraction slider, or a physiology event that lowers it, can only step through;
 the lungs' unequal sizes; the slow absorption of the
-gas trapped in the unventilated lung; the blood's own oxygen store, so the
-arterial oxygen changes at once with the tube or the fresh gas rather than over
-a circulation time.
+gas trapped in the unventilated lung; and oxygen stores other than the venous
+blood's (arterial blood as a store, tissue oxygen and myoglobin), so the
+arterial oxygen follows the tube or the fresh gas over a minute or two, as the
+venous blood fills or empties, and not also over the longer time those stores
+would add.
 
 **The dissociation curve.** How much oxygen haemoglobin holds at a given
 tension depends on the blood's temperature, pH and carbon dioxide. stanpumpR
@@ -1119,7 +1149,8 @@ physiology.
 **The remaining anaesthetic drugs** (2026-11-18): fentanyl, hydromorphone,
 ketamine, rocuronium and vecuronium now have computed extraction ratios
 (0.39, 0.48, 0.54, 0.50 and 0.46; rocuronium's 0.21 since its model became
-Kleijn 2011 on 2026-11-23), and sufentanil has Lange's measured 0.92
+Kleijn 2011 on 2026-11-23, and ketamine's 0.60 since its model became Ihmsen
+2001 on 2026-11-30), and sufentanil has Lange's measured 0.92
 with 62% of its clearance hepatic. Hydromorphone's blood-to-plasma ratio is
 1.35. Rocuronium and vecuronium were measured in plasma and are quaternary
 amines, which stay out of red cells, so their ratio is taken as

@@ -14,7 +14,7 @@ test_run_claude.py execs class Job / read_text / run_claude and drives them with
 execs the real batch loop with run_claude stubbed, and the real save_log() and touch_lock() beside it, which the
 loop calls.  So they test the file as it stands, not a copy -- but they find it by TEXT, so if someone renames
 those helpers or the "# 0. hold:", "# 5. refresh STATUS.md", "def save_log(entries):", "# THIS interpreter",
-"def digest_by_at(step):", "MODEL_NAMES = {", "args = sys.argv[1:]" or "    batches = [queue[" markers the
+"def digest_by_at(step", "MODEL_NAMES = {", "args = sys.argv[1:]" or "    batches = [queue[" markers the
 slices are taken from, the tests fail on an index error and the slice bounds need updating.  test_digest_llm.py
 slices build.py the same way, between its "DIGEST_LLMS = [" and "FILED = {" lines, and runs build.py's reader
 against digest_run.py's own digest_by_at() rather than against a literal -- which is how the fallback cards'

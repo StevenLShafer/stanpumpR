@@ -188,3 +188,126 @@ test_that("the Visualizer carries the arterial saturation, with a shunt or witho
   expect_length(none$saturation, length(none$t))
   expect_equal(none$paO2, none$alveolarO2, tolerance = 1e-6)
 })
+
+# ── The oxygen stored in venous blood (2026-12-02) ───────────────────────
+
+storeRun <- function(rows, maximum, ...) {
+  dt <- do.call(rbind, lapply(rows, function(r)
+    data.frame(Drug = r[[2]], Time = r[[1]], Dose = r[[3]], Units = "L/min", stringsAsFactors = FALSE)))
+  simulateGases(dt, weight = 70, age = 40, maximum = maximum, height = 170, sex = "male", ...)
+}
+AIR <- list(list(0, "air", 4.5), list(0, "ventilation", 4.5))
+
+test_that("the venous store changes no settled value", {
+  with <- storeRun(AIR, 60)
+  without <- storeRun(AIR, 60, oxygenStore = FALSE)
+  n <- length(with$timeLine)
+  expect_null(without$venousOxygen)
+  expect_length(with$venousOxygen, n)
+  expect_equal(with$state$oxygen[n, 2], without$state$oxygen[n, 2], tolerance = 1e-5)
+  expect_equal(gasArterialOxygen(with)$SaO2[n], gasArterialOxygen(without)$SaO2[n], tolerance = 1e-5)
+  # the pool is in step with the lungs: Cc - VO2 / (Q (1 - s))
+  body <- with$body
+  settled <- gasVenousOxygenStart(
+    gasEndCapillaryContent(with$state$oxygen[n, 2], body, gasCarbonDioxide(with)$PaCO2[n]),
+    body, with$Qco)
+  expect_equal(with$venousOxygen[n], settled, tolerance = 1e-4)
+  # about 600 mL of oxygen at the reference man, against 335 mL in the lungs
+  expect_equal(gasVenousBloodVolume(body), 42, tolerance = 1e-5)
+  expect_equal(with$venousOxygen[n] * gasVenousBloodVolume(body), 605, tolerance = 0.02)
+})
+
+test_that("in apnoea the blood's oxygen is drawn on, and the lungs lose what blood and tissues take", {
+  apnoea <- c(AIR, list(list(10, "air", 0), list(10, "ventilation", 0)))
+  with <- storeRun(apnoea, 20)
+  without <- storeRun(apnoea, 20, oxygenStore = FALSE)
+  # the saturation reaches 50% later: 0.77 min into apnoea without, 1.59 with
+  expect_equal(gasHypoxiaStop(without) - 10, 0.77, tolerance = 0.02)
+  expect_equal(gasHypoxiaStop(with) - 10, 1.59, tolerance = 0.02)
+  # Oxygen is conserved through the first minute of apnoea: what leaves the
+  # lungs and the venous pool is what the tissues consumed
+  t <- with$timeLine
+  i <- max(which(t <= 10)); j <- max(which(t <= 11))
+  body <- with$body
+  lungs <- function(k) with$state$oxygen[k, 2] / 100 * body$V_alveolar /
+    gasOxygenUptake(body) * (1000 * gasOxygenConsumption(body))     # mL STPD
+  pool <- function(k) with$venousOxygen[k] * gasVenousBloodVolume(body)
+  # (the reservoir's oxygen is not drawn on in apnoea: nothing is breathed)
+  consumed <- 1000 * gasOxygenConsumption(body) * (t[j] - t[i])
+  expect_equal((lungs(i) + pool(i)) - (lungs(j) + pool(j)), consumed, tolerance = 0.02)
+})
+
+test_that("before the ventilator's first row the patient breathes room air: nothing moves", {
+  late <- list(list(5, "air", 4.5), list(5, "ventilation", 4.5))
+  sim <- storeRun(late, 30)
+  before <- sim$timeLine < 5
+  expect_true(all(sim$state$oxygen[before, 2] == sim$state$oxygen[1, 2]))
+  expect_true(all(sim$venousOxygen[before] == sim$venousOxygen[1]))
+  expect_true(all(gasCarbonDioxide(sim)$PaCO2[before] == 40))
+  expect_null(gasHypoxiaStop(sim))
+  # ... and from then on it is the run that starts ventilated at 0, 5 minutes later
+  from0 <- storeRun(AIR, 25)
+  at <- function(s, x) stats::approx(s$timeLine, s$state$oxygen[, 2], x, ties = "ordered")$y
+  expect_equal(at(sim, c(6, 10, 30)), at(from0, c(1, 5, 25)), tolerance = 1e-4)
+  # a table with no ventilation at all is apnoea, as before
+  none <- storeRun(list(list(0, "air", 4.5)), 10)
+  expect_false(is.null(gasHypoxiaStop(none)))
+})
+
+test_that("an emptied venous pool reads an arterial saturation of 0", {
+  sim <- storeRun(AIR, 10, endobronchial = TRUE, shunt = 0.5, haemoglobin = 6)
+  expect_equal(sim$venousOxygen[1], 0)
+  expect_equal(gasArterialOxygen(sim)$SaO2[1], 0)
+  expect_equal(gasHypoxiaStop(sim), 0)
+})
+
+# ── Devin's review of PR 1180 ────────────────────────────────────────────
+
+test_that("the plot's length does not turn a sustainable run into a hypoxia stop", {
+  # On air at 4,000 m the saturation settles at 69%.  With the lungs' sink
+  # and the pool advanced separately a 12-hour plot (steps of 1.2 min) swung
+  # between 0 and 80% and stopped at 39 minutes.
+  for (maximum in c(240, 720, 2880)) {
+    sim <- storeRun(AIR, maximum, altitude = 4000)
+    a <- gasArterialOxygen(sim)
+    late <- sim$timeLine > maximum / 2
+    expect_equal(range(a$SaO2[late]), c(68.8, 68.8), tolerance = 2e-3)
+    expect_null(gasHypoxiaStop(sim))
+  }
+})
+
+test_that("an emptied pool takes from the lungs only what the blood can carry", {
+  # 1 L/min of cardiac output, no shunt: 10 dL/min at 20 mL/dL carries 200
+  # mL/min, less than the 245 consumed
+  sys <- list(A = matrix(c(0, 0, 0, -1), 2, 2), b = c(0, 0))
+  store <- list(flow = 10, volume = 42, c0 = 20, slope = 0, F0 = 13, VO2 = 245,
+                litres = 1e-3, emptied = TRUE)
+  out <- gasOxygenWithStore(sys, store, sink = 0.245, Va = 2.5)
+  # the alveolar row loses flow x content, in the engine's litres, and the
+  # constant sink it was built with is taken back
+  expect_equal(out$b[2], 100 * 0.245 / 2.5 - 100 * 1e-3 * 10 * 20 / 2.5)
+  expect_true(all(out$A[3, ] == 0))
+  # a run that empties its pool stays at 0 and never below
+  sim <- storeRun(AIR, 10, endobronchial = TRUE, shunt = 0.5, haemoglobin = 6)
+  expect_true(all(sim$venousOxygen >= 0))
+})
+
+test_that("with the uptake coupling off there is no venous pool", {
+  sim <- storeRun(AIR, 20, uptakeEffect = FALSE)
+  expect_null(sim$venousOxygen)
+  expect_equal(tail(gasArterialOxygen(sim)$SaO2, 1),
+               tail(gasArterialOxygen(storeRun(AIR, 20, uptakeEffect = FALSE,
+                                               oxygenStore = FALSE))$SaO2, 1))
+})
+
+test_that("before the ventilator starts a cooling draws room air, not the machine's gas", {
+  dt <- data.frame(Drug = c("air", "sevoflurane", "ventilation"), Time = c(0, 0, 5),
+                   Dose = c(4.5, 2, 4.5), Units = c("L/min", "%", "L/min"), stringsAsFactors = FALSE)
+  events <- data.frame(Time = 2, Event = "Physiology",
+                       Settings = physiologyEventEncode(list(temperature = 32)), stringsAsFactors = FALSE)
+  sim <- simulateGases(dt, weight = 70, age = 40, maximum = 20, height = 170, sex = "male",
+                       physiologyEvents = events)
+  before <- sim$timeLine < 5
+  expect_true(all(sim$state$sevoflurane[before, ] == 0))
+  expect_gt(tail(sim$state$sevoflurane[, 2], 1), 1)
+})

@@ -161,19 +161,21 @@ STARTUP_FAILURE = re.compile(r"\s*(\[stderr\]\s*)?(There's an issue with the sel
                              re.I)
 
 
-def digest_by_at(step):
+def digest_by_at(step, cause="refused"):
     """What a card written at this step of the chain must say in `digest_by:`.
 
     Every card names the model that wrote it (Shafer, 2026-12-02), so that the less capable models'
     cards can be found, re-read and handed to an outside auditor first; build.py puts the same thing
     in the workbook's "Digest LLM" column.  The word "unattended" must stay in it: cards.card_author()
-    reads it to decide whether a later run may rewrite the card.
+    reads it to decide whether a later run may rewrite the card.  `cause` is why the paper left the model
+    before: "refused" (the safeguards) or "cut" (its write stopped partway, 2026-12-02).
     """
     model = MODEL_CHAIN[step]
     if not step:
         return "%s (unattended digest_run.py)" % MODEL_NAMES[model]
-    return ("%s (unattended digest_run.py, retried on %s after %s's safeguards refused it)"
-            % (MODEL_NAMES[model], model, MODEL_NAMES[MODEL_CHAIN[step - 1]]))
+    why = "'s write was cut off" if cause == "cut" else "'s safeguards refused it"
+    return ("%s (unattended digest_run.py, retried on %s after %s%s)"
+            % (MODEL_NAMES[model], model, MODEL_NAMES[MODEL_CHAIN[step - 1]], why))
 
 
 args = sys.argv[1:]
@@ -199,6 +201,58 @@ def say(msg):
     print(msg, flush=True)
     with open(report, "a", encoding="utf-8") as f:
         f.write(msg + "\n")
+
+
+def card_state(path):
+    """A card file as it stands, to tell the runner's own restore from a later edit: (mtime_ns, size)."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    return st.st_mtime_ns, st.st_size
+
+
+def session_draft(path):
+    """True for an unfinished card a person is writing: it names a writer that is not the unattended
+    runner, or carries a revised: or reviewed: key.  A fragment with no digest_by line is not one."""
+    by, protected = cards.card_author(path)
+    if not protected:
+        return False
+    try:
+        text = open(path, encoding="utf-8", errors="replace").read()
+    except OSError:
+        return False
+    return bool(by) or bool(re.search(r"^(revised|reviewed):", text, re.M))
+
+
+def discard_fragment(stem, keep_dir, model=""):
+    """Take a card cut off mid-write out of the cards, as it was before: the card it replaced if the
+    worktree's HEAD has one (a rewrite of an earlier unattended card), else none.
+
+    The fragment is MOVED to `keep_dir`, never deleted: the worktree is shared with sessions writing cards
+    by hand, and a draft a person saved for the same paper while the model ran looks exactly like a
+    fragment, author line or not (Devin's review of PR #1173).  Returns (where it was kept, the restored
+    card's card_state() or None), the second so that the restore is not taken for an edit made during the
+    run, which would stop the next model (Devin, PR #1173)."""
+    rel = "papers/digests/%s.md" % stem
+    path = os.path.join(CARDS, stem + ".md")
+    os.makedirs(keep_dir, exist_ok=True)
+    # one file per attempt, never overwritten: two models' fragments of one paper, or a draft and a fragment,
+    # must both survive (CodeRabbit, PR #1173)
+    base = os.path.join(keep_dir, "%s.%s" % (stem, model) if model else stem)
+    kept, n = base + ".md", 1
+    while os.path.exists(kept):
+        n += 1
+        kept = "%s-%d.md" % (base, n)
+    try:
+        shutil.move(path, kept)
+    except OSError:
+        return None, None      # left in place; cards.commit_and_push() never commits a fragment (#1173)
+    if cards.git("cat-file", "-e", "HEAD:" + rel).returncode == 0:
+        if cards.git("checkout", "HEAD", "--", rel).returncode != 0:
+            return kept, None  # the earlier card is still in git; the worktree shows it deleted
+        return kept, card_state(path)
+    return kept, None
 
 
 def run_digest_prep():
@@ -500,12 +554,15 @@ try:
             "model's safeguards refused before, so a refused one may be tried again" % exc.__class__.__name__)
         past = []
     start_step, tries = {}, {}       # stem -> where in MODEL_CHAIN to start; (stem, model) -> no-card tries
+    start_cause = {}                 # stem -> "refused" or "cut": why it left the model before start_step
     for e in past:
         s = e.get("stem")
         step = MODEL_INDEX.get(e.get("model") or MODEL_CHAIN[0])
         if not s or step is None:
             continue                 # a model no longer in the chain says nothing about where to start now
-        if e.get("flagged"):
+        if e.get("flagged") or e.get("cut_off"):
+            if step + 1 >= start_step.get(s, 0):
+                start_cause[s] = "refused" if e.get("flagged") else "cut"
             start_step[s] = max(start_step.get(s, 0), step + 1)
         elif not e.get("card_written") and not e.get("untried"):
             # a batch that never reached the model (it was unavailable, or the CLI was logged out) is not a try
@@ -668,10 +725,14 @@ try:
         # advances only on a SAFEGUARD REFUSAL: a card, a timeout or any other failure ends the paper's turn.
         step = start_step.get(batch[0], 0)
         first_step = step
+        restored = {}          # stem -> card_state() of a card this run put back after a cut-off
+        cause = start_cause.get(batch[0], "refused")
         while step < len(MODEL_CHAIN):
             card_path = os.path.join(CARDS, batch[0] + ".md")
-            if step != first_step and os.path.exists(card_path) and (cards.card_author(card_path)[1]
-                                                                     or os.path.getmtime(card_path) >= queued_at):
+            if step != first_step and os.path.exists(card_path) and (
+                    cards.card_author(card_path)[1]
+                    or (os.path.getmtime(card_path) >= queued_at
+                        and card_state(card_path) != restored.get(batch[0]))):
                 # a session wrote or protected the card while the last model was refused: the next one may not
                 # overwrite it (CodeRabbit, PR #1169)
                 say("- %s: a card appeared or was protected during the run; not retried on %s"
@@ -682,7 +743,7 @@ try:
                 say("- %s: not tried on %s, which is not available this run; it stays queued at that step"
                     % (batch[0], model))
                 break
-            digest_by = digest_by_at(step)
+            digest_by = digest_by_at(step, cause)
             is_scan = batch[0] in ocrd or any(m.get("scan") for m in manifest if m["stem"] == batch[0])
             if is_scan:
                 digest_by += ", from an OCR'd scan"
@@ -750,6 +811,33 @@ try:
             out, code = run_claude(cmd, prompt, scratch, BATCH_TIMEOUT, tick=note_cards)
             mins = (time.time() - t0) / 60
             note_cards()
+            # A card cut off mid-write is not a card (2026-12-02).  On the night of 2026-12-01 four of
+            # Opus 5.5's writes stopped partway -- 5 to 11 lines of frontmatter, never closed -- while the
+            # CLI exited 0, so each was logged "card written" and would have been committed as a card;
+            # two of the models said in their own output that the write had been stopped.  The fragment
+            # is put back as it was (removed, or the card it replaced restored) and the paper goes to the
+            # next model at once, as a refusal does.  The test is digest_prep.py's own, shared through
+            # cards.py, so a fragment the runner keeps is one STATUS.md would also call a card.
+            cut = [s for s in entries if cards.card_unfinished(os.path.join(CARDS, s + ".md"))]
+            # An unfinished card that names a session as its writer, or was revised or reviewed, is a person's
+            # draft saved while the model ran: left where it is, and the paper's turn ends (CodeRabbit, #1173).
+            # A fragment cut off before its digest_by line names nobody, which is why the line is required.
+            drafts = [s for s in cut if session_draft(os.path.join(CARDS, s + ".md"))]
+            cut = [s for s in cut if s not in drafts]
+            for s in drafts:
+                entries[s].update(card_written=False)
+                say("- %s: an unfinished card names a session as its writer; left where it is for a person" % s)
+            for s in cut:
+                kept, state = discard_fragment(s, os.path.join(LOCAL, "cut_off_cards", stamp), model)
+                if state:
+                    restored[s] = state
+                entries[s].update(card_written=False, cut_off=True)
+                if kept:
+                    say("- %s: the card was cut off mid-write on %s; the fragment is moved to %s%s"
+                        % (s, model, kept, ", and the card it replaced restored" if state else ""))
+                else:
+                    say("- %s: the card was cut off mid-write on %s, and the fragment could not be moved; it is "
+                        "left in place, and the run's commit leaves it out" % (s, model))
             # A refusal is the CLI failing with the provider's safeguard error: a non-zero exit, and never a timeout,
             # whose captured output may hold anything the model wrote (CodeRabbit, PR #1169).
             flagged = code not in (0, "timeout") and bool(re.search(r"safeguards flagged", out, re.I))
@@ -759,12 +847,19 @@ try:
             # worked for minutes and whose output merely contains one of these phrases, is a try (CodeRabbit, PR #1141).
             untried = (code not in (0, "timeout") and mins < UNTRIED_MAX_MINUTES
                        and any(STARTUP_FAILURE.match(line) for line in out.splitlines()[:2]))
+            # Stopped before it wrote anything: the CLI exits 0, no card exists, and the model says a safety
+            # classifier stopped it.  Run 20261202-1018: PMID_2135015 (Lehmann 1990) was logged "NO CARD" and
+            # never offered to the next model, while the same classifier, a little later in a write, makes the
+            # cut-off above.  Treated as a cut-off: the next model at once, carried over by the log.  The words
+            # are the model's, so this is a trigger to try the next model, never a refusal's record (flagged).
+            stopped_mid = (code == 0 and not entries
+                           and bool(re.search(r"safety classifier", out, re.I)))
             for s in batch:
                 e = entries.get(s)
                 if e is None:          # no card: the batch's exit and output are the record of why
                     e = {"stem": s, "run": stamp, "master": sha, "exit": code, "minutes": round(mins, 1),
                          "card_written": False, "flagged": flagged, "batch_size": len(batch),
-                         "model": model, "untried": untried}
+                         "model": model, "untried": untried, "cut_off": stopped_mid}
                     log.append(e)
                     say("- %s: NO CARD (see output)" % s)
                 e.update(exit=code, minutes=round(mins, 1))
@@ -791,12 +886,17 @@ try:
                            "(`claude`, then `/login`). Then run digests.bat again.")
                 say(stopped)
                 break
-            if entries or not flagged:
+            if stopped_mid:
+                say("- %s: a safety classifier stopped %s before it wrote the card" % (batch[0], model))
+            if ([s for s in entries if s not in cut and s not in drafts] or drafts
+                    or not (flagged or cut or stopped_mid)):
                 break          # a card, or a failure that is not a refusal: this paper's turn is over
-            say("- %s: the safeguards refused it on %s" % (batch[0], model))
+            if flagged:
+                say("- %s: the safeguards refused it on %s" % (batch[0], model))
+            cause = "refused" if flagged else "cut"
             step += 1          # the safeguards refused it: the next model, at once, in this same run
             if step >= len(MODEL_CHAIN):
-                say("- %s: refused on every model (%s); digest it by hand, or hand it to ChatGPT after "
+                say("- %s: refused or cut off on every model (%s); digest it by hand, or hand it to ChatGPT after "
                     "Shafer's retention check" % (batch[0], ", ".join(MODEL_CHAIN)))
 
     # 5. refresh STATUS.md and REVIEW.md

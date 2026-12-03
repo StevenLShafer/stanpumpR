@@ -618,7 +618,18 @@ gasBloodGasEntries <- function(sim, xout, phStat = FALSE, carbonDioxideOnly = FA
     rows <- rows[!is.na(rows$Time) & !is.na(rows$Dose), , drop = FALSE]
     rows <- rows[order(rows$Time), , drop = FALSE]
     if (nrow(rows) > 0) {
-      i <- findInterval(sim$timeLine, rows$Time)
+      # The engine's row at the time of a change is the end of the interval
+      # before it (its ventilation delivered is the earlier setting's), so
+      # the setting beside it is the earlier one too: the line was drawn at
+      # the new setting one point early, 8 L/min set beside 6.2 delivered
+      # (Gemini's round-4 audit, E-01).  The first row is the start.
+      i <- findInterval(sim$timeLine, rows$Time, left.open = TRUE)
+      i[1] <- findInterval(sim$timeLine[1], rows$Time)
+      # ... and the second row of a time recorded twice (a physiology step)
+      # is the start of the next interval, at its own setting (Devin's review
+      # of PR 1176)
+      again <- duplicated(sim$timeLine)
+      i[again] <- findInterval(sim$timeLine[again], rows$Time)
       set <- c(0, rows$Dose)[i + 1]
       usual <- defaultGasVentilation(sim$weight)
       vent <- function(y) data.frame(Time = sim$timeLine, Y = y)

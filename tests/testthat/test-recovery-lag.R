@@ -78,6 +78,7 @@ test_that("only the expected oral drugs carry an absorption lag", {
                     "doxycycline",    # Hopkins 2017: 0.115 h, the conventional capsule (2026-12-01)
                     "baclofen",       # Vourc'h 2019: 0.37 h, crushed tablets by feeding tube (2026-12-01)
                     "atazanavir",     # Hong 2011: 0.913 h (2026-12-01)
+                    "ethinylEstradiol", "drospirenone",  # Reif 2013: 0.353 and 0.372 h (2026-12-02)
                     "gabapentin", "pregabalin", "acetaminophen", "ibuprofen",
                     "zolpidem", "clonazepam", "methylphenidate", "dexmethylphenidate", "desvenlafaxineER",
                     "lisdexamfetamine", "morphine", "sertraline",

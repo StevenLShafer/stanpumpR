@@ -256,3 +256,16 @@ test_that("one well-mixed reservoir loses little against volumes in series", {
   expect_lt(worst[["brain"]], 0.015)
   expect_lt(worst[["late"]], 0.003)
 })
+
+test_that("the reservoir's gases sum to the pressure available while nitrous oxide washes out (Gemini round 4, A-01)", {
+  dt <- data.frame(Drug = c("oxygen", "nitrousOxide", "ventilation", "oxygen", "nitrousOxide"),
+                   Time = c(0, 0, 0, 30, 30), Dose = c(2, 4, 4.5, 8, 0), Units = "L/min")
+  s <- simulateGases(dt, weight = 70, age = 40, maximum = 60, height = 170, sex = "male")
+  total <- Reduce(`+`, s$reservoir) / gasLungPressureRatio(s$body)
+  after <- s$timeLine > 30
+  # the gas pushed out of the alveoli passed the reservoir by, and its
+  # carbon dioxide was still taken from what left: 100.42% until 2026-12-02.
+  # What is left is the alveolar gas's own excess, the coupling's step error.
+  expect_lt(max(total[after]), 100.2)
+  expect_equal(tail(total, 1), 100, tolerance = 1e-4)
+})

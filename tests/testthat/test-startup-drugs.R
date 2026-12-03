@@ -30,6 +30,7 @@ test_that("every drug that can be dosed has a category the menu knows", {
                   "artemether", "dihydroartemisinin", "lumefantrine", "ceftolozane", "ceftazidime", "piperacillin",
                   "nirmatrelvir", "lopinavir",
                   "bictegravir", "trimethoprim", "sulfamethoxazole",
+                  "ethinylEstradiol", "drospirenone",
                   "factorII", "factorVII", "factorIX", "factorX",
                   "air", "oxygen", "ventilation")
   # and the candidate models of a drug whose model the program chooses

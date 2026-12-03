@@ -425,7 +425,8 @@ inspiratory limb, so all the fresh gas is inspired and exhaled gas, with its
 carbon dioxide absorbed, makes up the rest. This subsection gives the balance
 of volumes at the Y-piece for a circle that holds no gas, which is the
 circuit with \code{circleVolume = 0} and the limit the application's circuit
-tends to; the application's circle holds 4~litres of exhaled gas
+tends to while the summed uptake is not negative (section~\ref{sec:reservoir}
+says how the two differ on emergence); the application's circle holds 4~litres of exhaled gas
 (section~\ref{sec:reservoir}), which changes where the rebreathed gas comes
 from and nothing else here. With no volume the circuit tension is not a
 state: it is a blend of fresh and alveolar gas,
@@ -503,13 +504,21 @@ the alveolar equations below, and the reservoir receives all the gas
 exhaled, the alveolar gas and the dead space's, which is inspired gas, and
 gives up $W$:
 \begin{equation}
-  V_r \frac{\dd c}{\dd t} = \VA\,F_A + (\MV - \VA)\,F_c - W\,c .
+  V_r \frac{\dd c}{\dd t} = (\VA + P - R)\,F_A + (\MV - \VA)\,F_c
+    - (W + P - R)\,c .
   \label{eq:reservoir}
 \end{equation}
-The gas pushed out of the alveoli on emergence and not rebreathed ($-u - R$)
-goes to the vent and not into the reservoir. As $V_r \to 0$ the reservoir
-follows its inflow and $F_c$ is the blend of equation~\eqref{eq:blend}
-exactly, which the tests hold the engine to. A run starts with the
+$P = \max(-u, 0)$ is the gas pushed out of the alveoli while the summed
+uptake is negative, on emergence, and $R$ the part of it a closed circuit
+sends straight back: the rest is exhaled into the reservoir with the
+alveolar gas, and as much more leaves it. (Until 2 December 2026 it passed
+the reservoir by while its carbon dioxide was still taken from $W$, and the
+reservoir's gases summed to 100.4\% of the pressure available after nitrous
+oxide.) As $V_r \to 0$ the reservoir follows its inflow, and while the summed
+uptake is not negative $F_c$ is the blend of equation~\eqref{eq:blend}
+exactly, which the tests hold the engine to; while it is negative the two
+differ a little, the blend venting the gas pushed out unmixed where the
+reservoir mixes it with the rest of the exhaled gas. A run starts with the
 reservoir on the room air the lungs start on. One well-mixed volume was
 compared with the same 4~L as 2, 8 and 32 volumes in series: with 2\%
 sevoflurane turned on at 0.5 to 2~L/min the inspired agent differs by at
@@ -610,7 +619,12 @@ consumption in the engine's unit (equation~\eqref{eq:vo2prime}),
   \label{eq:oxygen}
 \end{equation}
 After each sub-step the oxygen tensions are held at zero or above:
-consumption stops when nothing is left.
+consumption stops when nothing is left. With the oxygen stored in venous
+blood (section~\ref{sec:o2store}), which the application's runs carry, the
+last term is not the consumption but what the blood takes from the lungs,
+solved with the venous pool (section~\ref{sec:o2store}): the
+consumption at a steady state, more while the venous blood is filling and
+less while it is being drawn on.
 
 \subsection{Total uptake}
 
@@ -694,7 +708,19 @@ nitrogen at $78.07\,r\,w$ per cent in every state, oxygen at
 $20.93\,r\,w$ per cent, every other gas at 0. With carbon dioxide a state,
 the alveolar oxygen starts lower by the alveolar carbon dioxide,
 $100\,P_A(0)/713$ per cent (not below 0), so that the alveolar gases sum to
-the pressure there is.
+the pressure there is. The venous blood's oxygen starts in step with that
+alveolar oxygen (equation~\eqref{eq:o2store} at rest).
+
+\subsection{Before the ventilator starts}
+
+The engine has no spontaneous ventilation. Until the first ventilation row
+above 0 the patient is taken to be breathing room air, and every state is
+held as the run starts it: the lungs on room air, the arterial carbon
+dioxide at 40~mmHg, the venous oxygen in step (Shafer, 2 December 2026:
+``the patient is breathing room air whenever the ventilator starts. That was
+the whole idea of starting with arterial CO2 = 40''). A dose table with no
+ventilation row at all is apnoea from time 0, and GasMan's mode is as it
+was.
 
 \section{Metabolism}
 
@@ -944,9 +970,13 @@ excretion exceeds the production, and while they fill it is less.
 with the alveolar dead space $a = 0.10$ of the alveolar tidal volume
 (\code{GAS_CO2_ALVEOLAR_DEAD_SPACE}), chosen to give the arterial to
 end-tidal difference of 4.6~mmHg that Nunn and Hill 1960 measured, together
-with the shunt's. The alveolar dead space changes only the displayed
-end-tidal carbon dioxide; the end-tidal oxygen and agent are the alveolar
-values.
+with the shunt's. The alveolar dead space changes only what is displayed:
+every end-tidal line the plot draws (carbon dioxide, oxygen, each agent and
+the summed MAC) is the alveolar gas with the share $a$ of inspired gas
+(\code{gasEndTidalShown()}), while the engine, the time until threshold and
+the Visualizer's compartments keep the alveolar tension itself (the
+Visualizer's graph of carbon dioxide against time shows the end-tidal value,
+as the plot does).
 
 \section{pH}
 
@@ -973,9 +1003,11 @@ oxygen dissociation curve of the next section.
 
 \section{Oxygen in blood}
 
-The engine carries oxygen as gas. The blood's oxygen is read off the alveolar
-oxygen at each time (\code{R/arterialOxygen.R}); it does not feed back into
-the gas equations. The alveolar tension in mmHg is
+The engine carries oxygen as gas and, in the application's runs, in one pool
+of venous blood (section~\ref{sec:o2store}), whose uptake from the lungs
+enters the gas equations. The arterial oxygen is read off the alveolar oxygen
+and that pool at each time (\code{R/arterialOxygen.R}); without the pool it
+is a steady state that does not feed back. The alveolar tension in mmHg is
 $P_{AO_2} = 7.13\,\max(F_{A,O_2}, 0)$.
 
 \subsection{The dissociation curve}
@@ -1019,20 +1051,70 @@ with 1.34 mL per gram of haemoglobin (\code{OXYGEN_HUFNER}). The haemoglobin
 is a setting, 4 to 20 g/dL, 15 by default
 (\code{ARTERIAL_OXYGEN_HAEMOGLOBIN}).
 
+\subsection{The oxygen stored in venous blood}\label{sec:o2store}
+
+The lungs' gas is not the body's only oxygen: the blood holds more. One
+state carries it, the oxygen content $C_v$ (mL/dL) of a venous pool of
+volume $V_v$ (\code{gasVenousBloodVolume()}: four fifths of a blood volume
+of 75~mL/kg at the reference man, 42~dL, scaled as the lean compartments
+are; both figures are Claude's and await Shafer's confirmation). Arterial
+blood holds no store of its own; myoglobin and tissue oxygen are left out
+(Shafer, 2 December 2026: ``I only care about the brain stores, and
+myoglobin isn't going to give up oxygen to the brain''). With
+$\phi_b = 10\,\Qco\,(1 - s)$ the blood flow through the ventilated lung in
+dL/min and $\dot V_{O_2}$ in mL/min,
+\begin{equation}
+  V_v \frac{\dd C_v}{\dd t} = \phi_b\,(C_{c'} - C_v) - \dot V_{O_2},
+  \label{eq:o2store}
+\end{equation}
+which is $\Qco (C_a - C_v) - \dot V_{O_2}$ with $C_a$ of
+equation~\eqref{eq:fick2}. The lungs give up $U_{O_2} = \phi_b (C_{c'} - C_v)$,
+which replaces the consumption in equation~\eqref{eq:oxygen}. Over a
+sub-step the alveolar oxygen and the pool are solved together
+(\code{gasOxygenWithStore()}): the end-capillary content is taken as linear
+in the alveolar oxygen about its value at the start of the step,
+$C_{c'} = C_0 + \beta\,(F_{A,O_2} - F_0)$ with $\beta$ the slope of the content
+curve there, so that equations~\eqref{eq:oxygen} and~\eqref{eq:o2store} are
+one linear system with $C_v$ as its last state, advanced exactly like every
+other. (Advanced separately, the lungs with a held uptake and the pool with a
+held $C_{c'}$, the two overcorrected each other once the sub-step passed
+about a minute on the steep part of the curve, and a 12-hour plot on air at
+4{,}000~m swung between 0 and 80\% saturation where a 4-hour plot settled at
+69\%; Devin's review of pull request 1180.) The summed uptake $u$, which
+every gas shares, takes the mean uptake of the sub-step,
+\begin{equation}
+  \bar U_{O_2} = \dot V_{O_2} + V_v\,\frac{C_v(t + h) - C_v(t)}{h},
+  \qquad U'_{O_2} = \dot V'_{O_2}\,\frac{\bar U_{O_2}}{\dot V_{O_2}},
+  \label{eq:o2uptake}
+\end{equation}
+found by a first pass over oxygen alone, so that the oxygen removed and the
+volume replaced agree. $U_{O_2}$ is negative when the lungs hold less than
+the venous blood would give them. $C_v$ is not let below 0: where a step
+would take it there, the step is taken with the pool empty and the lungs
+giving up only what the blood can carry, $\phi_b\,C_{c'}$. At a steady state
+$U_{O_2} = \dot V_{O_2}$ and nothing of the earlier equations changes. Carbon dioxide production is the
+metabolism's, not the uptake's. The time until threshold
+(section~\ref{sec:recovery}) and GasMan's mode take the consumption itself.
+
 \subsection{Arterial oxygen}
 
 Blood leaving the ventilated alveoli has the content $C_{c'} = C(P_{AO_2})$.
 Arterial blood is its mixture with the shunt's mixed venous blood,
 $C_a = (1 - s)\,C_{c'} + s\,C_{\bar v}$, and the tissues take the oxygen
-consumed, $C_{\bar v} = C_a - \dot V_{O_2}/\Qco$ (Fick). Together
-(\code{arterialOxygen()}),
+consumed, $C_{\bar v} = C_a - \dot V_{O_2}/\Qco$ (Fick). With the venous
+store the shunted blood is the pool's own,
+\begin{equation}
+  C_a = (1 - s)\,C_{c'} + s\,C_v ,
+  \label{eq:fick2}
+\end{equation}
+and an emptied pool ($C_v = 0$) reads $C_a = 0$. Without the store, and at
+any steady state (\code{arterialOxygen()}),
 \begin{equation}
   C_a = C_{c'} - \frac{s}{1 - s}\;\frac{1000\,\dot V_{O_2}}{10\,\Qco},
 \end{equation}
 with $\dot V_{O_2}$ in L/min STPD from equation~\eqref{eq:vo2} (0 once the
 alveoli hold no oxygen) and $\Qco$ in L/min, so the fraction is in mL/dL.
-This is the steady state: the blood's own oxygen store is not followed. The
-oxygen the ventilated lung loads, $(1 - s)\,\Qco\,(C_{c'} - C_{\bar v})$,
+The oxygen the ventilated lung loads at a steady state, $(1 - s)\,\Qco\,(C_{c'} - C_{\bar v})$,
 equals $\dot V_{O_2}$.
 
 The arterial tension $P_{aO_2}$ is the tension whose content is $C_a$, found
@@ -1185,7 +1267,7 @@ is no ramp and every step is one of the equal steps. A dose-table row
 that repeats the settings in force does not restart the ramp. Every sub-step
 is a recorded time of the run.
 
-\section{The time until threshold}
+\section{The time until threshold}\label{sec:recovery}
 
 For a time $t$ of a run, the time until threshold answers: if this agent
 were turned off now, how long until it falls to its threshold
@@ -1256,6 +1338,9 @@ its matrix, is kept for the case with rebreathing.
   limbs and the bag are not distinguished.
 \item Spontaneous ventilation and its depression by the agents. Ventilation
   is an input: controlled ventilation is assumed.
+\item Oxygen in arterial blood as a store, in tissue and on myoglobin: the
+  venous pool is the only store beside the lungs' gas
+  (section~\ref{sec:o2store}).
 \item The scatter of ventilation and perfusion in the lung. There is one
   well-mixed lung and one shunt.
 \item Hypoxic pulmonary vasoconstriction; the lungs' unequal sizes; the gas
@@ -1263,9 +1348,6 @@ its matrix, is kept for the case with rebreathing.
 \item A ventilator with fresh gas decoupling; a heated humidifier.
 \item The flowmeters' calibration at altitude; acclimatisation to altitude.
 \item Argon and the other 1\% of air.
-\item Oxygen stores in blood and tissue: the lungs are taken to load the
-  oxygen consumed at every moment, and blood oxygen does not feed back into
-  the gas equations.
 \item Carbon dioxide stores in fat and bone, which a run of days would see;
   the nonlinearity of blood's carbon dioxide content outside 30 to 80~mmHg;
   buffering, the bicarbonate being fixed.

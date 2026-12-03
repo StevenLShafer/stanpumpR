@@ -454,7 +454,7 @@ test_that("the panel note counts the inhaled agents only when cardiac output mov
   liver <- txt(c(liver = 0.5))
   # altitude and endobronchial intubation too (Carbon's second repository
   # audit, A2-F24)
-  expect_match(liver, "respond only to cardiac output, body temperature and their own settings: altitude, endobronchial intubation, shunt, haemoglobin, metabolism, the respiratory quotient and bicarbonate.",
+  expect_match(liver, "respond only to cardiac output, body temperature and their own settings: altitude, endobronchial intubation, shunt, haemoglobin, metabolism, the respiratory quotient and the I:E ratio.",
                fixed = TRUE)
   # One of those settings moved: the agents are changed, and the note says so
   # (Devin's review of PR 1039)
@@ -472,11 +472,11 @@ test_that("simulateGases() keeps its positional arguments: physiology comes last
   args <- names(formals(simulateGases))
   expect_identical(args[1:9], c("doseTable", "weight", "age", "maximum", "cardiacOutput",
                                 "uptakeEffect", "circuit", "deadSpace", "oxygenUptake"))
-  expect_identical(utils::tail(args, 16),
+  expect_identical(utils::tail(args, 17),
                    c("physiology", "temperature", "altitude", "endobronchial",
                      "physiologyEvents", "haemoglobin", "shunt", "height", "sex",
                      "adjustToFFM", "volumeConversion", "ieRatio", "metabolism",
-                     "respiratoryQuotient", "bicarbonate", "circleVolume"))
+                     "respiratoryQuotient", "bicarbonate", "circleVolume", "oxygenStore"))
   # The old positional call that turns the uptake coupling off still does.
   expect_equal(simulateGases(SEVO_RUN, 70, 50, 30, NULL, FALSE)$results,
                simulateGases(SEVO_RUN, 70, 50, 30, uptakeEffect = FALSE)$results)

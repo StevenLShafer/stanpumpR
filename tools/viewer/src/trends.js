@@ -23,7 +23,10 @@ const Trends = {
         const C = TRENDS_COLOURS, has = k => Array.isArray(r[k]) && r[k].length === r.t.length;
         const top = (...vs) => { let m = 0; for (const v of vs) for (const x of v) if (x > m) m = x; return niceTop(m > 0 ? m : 1); };
         if (has('alveolarO2') && has('paO2')) {
-            const s = [{ label: 'Alveolar', v: r.alveolarO2, colour: C.alveolar }, { label: 'Arterial', v: r.paO2, colour: C.arterial }];
+            const s = [{ label: 'Alveolar', v: r.alveolarO2, colour: C.alveolar }, { label: r.paO2At37 ? 'Arterial at 37 °C' : 'Arterial', v: r.paO2, colour: C.arterial }];
+            // (a cooled patient's arterial tension as a blood gas machine
+            // reads it, at 37 °C, lies above the alveolar tension in the
+            // patient, so the line says which it is)
             this.panels.push({ key: 'oxygen', title: 'Oxygen', unit: 'mmHg', decimals: 0, series: s, lo: 0,
                                hi: top(r.alveolarO2, r.paO2) });
         }
@@ -34,7 +37,7 @@ const Trends = {
         }
         if (has('saturation')) {
             const lo = Math.min(80, 10 * Math.floor(Math.min(...r.saturation) / 10));
-            this.panels.push({ key: 'sao2', title: 'SaO₂', unit: '%', decimals: 0, lo: Math.max(0, lo), hi: 100, band: [90, 100],
+            this.panels.push({ key: 'sao2', title: 'SaO₂', unit: '%', decimals: 0, lo: Math.max(0, lo), hi: 100, band: [95, 100],   // the main plot's saturation band
                                series: [{ label: '', v: r.saturation, colour: C.arterial }] });
         }
         if (has('pH')) {

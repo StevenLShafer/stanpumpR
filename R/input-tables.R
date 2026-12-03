@@ -90,6 +90,18 @@ ensureGasVentilation <- function(DT, weight = 70, reference = NULL) {
   # time the last, which is the one the engine reads (Devin and CodeRabbit)
   filled <- function(x) !is.na(x) & as.character(x) != ""
   kept <- vent[filled(DT$Time[vent]) & filled(DT$Units[vent])]
+  # A ventilation with a rate and no time or no units, and no complete row
+  # beside it, would be dropped whole by cleanDoseTable() and the patient
+  # left apnoeic, the simulation stopping for hypoxia within the minute: it
+  # is given the time 0 and L/min, as a row with no usable rate is below
+  # (Gemini's round-4 audit, C-01)
+  unfinished <- setdiff(vent[!(is.na(dose) | dose <= 0)], kept)
+  if (length(kept) == 0 && length(unfinished) > 0) {
+    for (col in c("Time", "Units")) DT[[col]] <- as.character(DT[[col]])
+    DT$Time[unfinished][!filled(DT$Time[unfinished])]   <- "0"
+    DT$Units[unfinished][!filled(DT$Units[unfinished])] <- "L/min"
+    return(ensureGasVentilation(DT, weight, reference))
+  }
   first <- gasEarliestRow(as.character(DT$Time), if (length(kept) > 0) kept else vent, reference)
   if (length(first) == 1 && fgc(first)) floor <- floorFGC
   # (only once every row is usable: a row repaired below may turn out to be

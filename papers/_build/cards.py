@@ -22,6 +22,7 @@ it.  The digest session also commits hand-written cards here, on digests/working
 neither function may assume the worktree's commits or uncommitted files are the runner's.
 """
 import os
+import re
 import subprocess
 import time
 
@@ -189,6 +190,61 @@ def master_cards():
     return {stem_of(p) for p in names if p.endswith(".md") and os.path.basename(p) != "README.md"}
 
 
+def card_truncated(path):
+    """True for a card cut off before it was finished: a fragment that is not a card.
+
+    A file in papers/digests counted as a digest merely by existing, so a card cut off mid-write
+    counted as DONE: it was listed under "Card format problems" in STATUS.md on every run and never
+    went back into the queue.  PMID_28811141.md (Strange 2017) sat like that from the unattended run
+    of 2026-11-18 until 2026-11-30: eight lines, ending mid-field at "digest_by: ...," with no closing
+    frontmatter and no body.
+
+    The test is deliberately NARROW, because the queue's next step overwrites the card: a card is
+    truncated only when its frontmatter is never closed AND it has none of the template's section
+    headings.  A card with a template nit (a missing section) or a YAML quoting error in a hand edit
+    still has its closing --- and its body, and is NOT re-queued; rewriting it would destroy work.
+    It needs no PyYAML, unlike the format check below.  digest_run.py still rewrites only a card the
+    unattended runner wrote (cards.card_author()), so a truncated hand-written card is listed for a
+    person, never overwritten."""
+    # errors="replace": a write interrupted MID-CHARACTER -- exactly the fault this test exists for --
+    # leaves invalid UTF-8, and a strict decode would raise here, inside the per-PDF loop, aborting
+    # the script before the manifest and STATUS.md are written (CodeRabbit, PR 1094).  Replaced, the
+    # broken tail still leaves no closing --- and no headings, so the fragment is judged truncated.
+    try:
+        text = open(path, encoding="utf-8", errors="replace").read().replace("\r\n", "\n")
+    except OSError:
+        return False
+    # re.match anchors at the START of the file: a "---" pair somewhere in the body is not frontmatter.
+    closed = re.match(r"---\n.*?\n---\n", text, re.S) is not None
+    headed = any(re.search(r"^## " + re.escape(h) + r"\b", text, re.M) for h in TRUNCATION_HEADINGS)
+    return not closed and not headed
+
+
+# The template's section headings, for card_truncated(); the format check further down keeps its own
+# REQUIRED_HEADINGS, which must name the same sections.
+TRUNCATION_HEADINGS = ["Study", "Model and parameters", "Pharmacodynamics and end points", "Covariates",
+                       "Caveats", "Used by stanpumpR", "Verification against stanpumpR"]
+
+
+def card_unfinished(path):
+    """True for a card the unattended runner must not count as written: a fragment (card_truncated()),
+    or a card whose frontmatter closed but whose body stops before its last section, "Verification against
+    stanpumpR", which the runner's prompt requires of every card.
+
+    Wider than card_truncated() on purpose, and used only for the runner's own cards: of the 121 cards of
+    run 20261202-0404, four stopped in the frontmatter and three in the body (PMID_3094407 and
+    PMID_30601144_aam after "Pharmacodynamics and end points", PMID_2135015 inside "Caveats"), every one with
+    the CLI exiting 0.  digest_prep.py keeps the narrow test, because what it re-queues gets overwritten and
+    a hand-written card may follow an older template."""
+    if card_truncated(path):
+        return True
+    try:
+        text = open(path, encoding="utf-8", errors="replace").read().replace("\r\n", "\n")
+    except OSError:
+        return False
+    return re.search(r"^## Verification against stanpumpR\b", text, re.M) is None
+
+
 def card_author(path):
     """(digest_by, protected): a card is protected from unattended rewriting unless the unattended
     runner wrote it and nobody has revised or reviewed it since."""
@@ -251,6 +307,8 @@ def commit_and_push(stamp, stems, sha, say=print):
     for p in pending:
         full = os.path.join(TREE, p)
         ours = stem_of(p) in stems or (os.path.exists(full) and not card_author(full)[1])
+        if ours and os.path.exists(full) and card_unfinished(full):
+            ours = False       # a card cut off mid-write is never committed (PR #1173)
         (mine if ours and p.endswith(".md") and os.path.basename(p) != "README.md" else left).append(p)
     if left:
         say("cards: leaving %d uncommitted file(s) this run did not write: %s" % (len(left), ", ".join(left[:8])))
