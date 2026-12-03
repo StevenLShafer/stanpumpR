@@ -9426,11 +9426,18 @@ const Machine = {
     // hand-made run file with machine: { etCO2: [...] } alone showed the M
     // button and then threw in build() (Gemini's round-5 audit, V-09).
     canShow(run) {
-        const m = run && run.kind === 'gas' && run.machine, list = (v, k) => Array.isArray(v) && v.every(x => x && Array.isArray(x[k]));
-        return !!(m && Array.isArray(m.etCO2) && Array.isArray(m.ventilation) && Array.isArray(m.gases) &&
-            m.gases.every(g => g && Array.isArray(g.inspired) && Array.isArray(g.expired)) &&
+        const m = run && run.kind === 'gas' && run.machine, n = run && Array.isArray(run.t) ? run.t.length : 0;
+        // A series has a value per time of the run, and a setting read with
+        // toFixed() is a finite number or a series of them: an empty
+        // temperature passed and then threw in draw() (CodeRabbit on #1189).
+        const series = v => Array.isArray(v) && v.length === n && n > 0 && v.every(x => x == null || typeof x === 'number');
+        const setting = v => Array.isArray(v) ? v.length === n && n > 0 && v.every(Number.isFinite) : Number.isFinite(v);
+        const list = (v, k) => Array.isArray(v) && v.every(x => x && series(x[k]));
+        return !!(m && series(m.etCO2) && series(m.ventilation) && Array.isArray(m.gases) &&
+            m.gases.every(g => g && series(g.inspired) && series(g.expired)) &&
             list(m.flows, 'flow') && list(m.vaporizers, 'setting') && list(m.loss, 'flow') &&
-            m.freshGas != null && m.ventilationSet != null && m.mac != null && m.temperature != null && Number.isFinite(m.surplus));
+            setting(m.freshGas) && setting(m.ventilationSet) && (series(m.mac) || Number.isFinite(m.mac)) &&
+            setting(m.temperature) && Number.isFinite(m.surplus));
     },
 
     // The screen's own control in the first window: the M button, top right,

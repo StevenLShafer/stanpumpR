@@ -352,6 +352,11 @@ test('a run whose machine part lacks the screen\'s series offers no machine scre
     const run = withMachine(GAS); delete run.machine[drop];
     assert.equal(await page.evaluate(r => Machine.canShow(r), run), false, 'shown without ' + drop);
   }
+  // a series that is there and empty, short or not numbers (CodeRabbit on #1189)
+  for (const [field, bad] of [['temperature', []], ['temperature', 'warm'], ['freshGas', []], ['etCO2', []], ['ventilation', [5]], ['mac', ['x']]]) {
+    const run = withMachine(GAS); run.machine[field] = bad;
+    assert.equal(await page.evaluate(r => Machine.canShow(r), run), false, `shown with ${field} = ${JSON.stringify(bad)}`);
+  }
   assert.equal(await page.evaluate(r => Machine.canShow(r), MACHINE), true);
   assertClean(page);
 });

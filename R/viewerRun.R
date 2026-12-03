@@ -886,7 +886,7 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
 #' (\code{gasMachineSettings()}), each a step.  \code{status} is the Primus
 #' econometer's rule on the flowmeters' total against the gas loss: 1, too
 #' much, more than \code{GAS_MACHINE_SURPLUS} above it; -1, too little,
-#' below it; 0, efficient.
+#' below it; 0, efficient; the loss taken as never below 0, as the screen draws it.
 #'
 #' @param gr the gas run
 #' @param split the gas rows by setting
@@ -928,8 +928,10 @@ viewerMachine <- function(gr, split, times, at)
       list(gas = g, flow = loss[[g]])),
     lossTotal = lossTotal,
     surplus = GAS_MACHINE_SURPLUS,
-    status = ifelse(set$freshGas > lossTotal + GAS_MACHINE_SURPLUS, 1,
-                    ifelse(set$freshGas < lossTotal, -1, 0)))
+    # by the loss the screen's bar draws, never below 0, so that the status
+    # sent and the status shown are one rule (CodeRabbit on #1189)
+    status = ifelse(set$freshGas > pmax(lossTotal, 0) + GAS_MACHINE_SURPLUS, 1,
+                    ifelse(set$freshGas < pmax(lossTotal, 0), -1, 0)))
 }
 
 #' The plot's Visualizer button

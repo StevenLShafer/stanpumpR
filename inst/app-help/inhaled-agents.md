@@ -4,7 +4,7 @@ The inhaled anesthetics are entered in the dose table like any other drug. Seven
 |---|---|---|
 | air, oxygen, nitrousOxide | L/min | Fresh gas flows at the flowmeters |
 | sevoflurane, isoflurane, desflurane | % | Vaporizer settings |
-| ventilation | `L/min (FGC)`, the default, or `L/min` | Minute ventilation: with fresh gas compensation, delivered as set; without, the setting plus what the fresh gas adds |
+| ventilation | `L/min (FGC)`, the default, or `L/min` | Minute ventilation: with fresh gas compensation, delivered as set (or the fresh gas entering during inspiration, where that is more); without, the setting plus what the fresh gas adds |
 
 Set the flows, the vaporizer and the ventilation, and the program simulates alveolar and brain tensions for each agent, the inspired, alveolar and arterial oxygen, the ventilation delivered, the carbon dioxide, and a **MAC equivalents** panel. Nitrogen is carried implicitly and washes out; you do not enter it.
 
@@ -23,7 +23,7 @@ An agent in the dose table is drawn at 0 too. As soon as a gas is named, the dos
 
 ## The other panels
 
-A **ventilation** panel shows the ventilatory rate in L/min, since nearly everything else follows from it: the ventilation set (the dose table's row, dashed) and the ventilation delivered (solid), which is the same as the setting for a row in the default unit, `L/min (FGC)`, and higher by what the fresh gas adds to each breath for a row in `L/min`; its band is 10 per cent either side of the default for the patient's weight.
+A **ventilation** panel shows the ventilatory rate in L/min, since nearly everything else follows from it: the ventilation set (the dose table's row, dashed) and the ventilation delivered (solid), which is the same as the setting for a row in the default unit, `L/min (FGC)`, unless the fresh gas entering during inspiration is already more than the setting (4.5 L/min set with 15 L/min of fresh gas at an I:E ratio of 1:2 delivers 5.6), and higher by what the fresh gas adds to each breath for a row in `L/min`; its band is 10 per cent either side of the default for the patient's weight.
 
 A **carbon dioxide** panel shows the end-tidal tension (solid) and the arterial (dashed), in mmHg, whenever the patient is ventilated: a change at the ventilator or in the fresh gas flow moves it (see [Physiology](help:models/physiology)).
 
