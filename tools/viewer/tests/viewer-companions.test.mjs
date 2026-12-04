@@ -188,9 +188,10 @@ test('Play, Pause, the time bar, the speed and Stop move both windows, from eith
   assert.ok(Math.abs(Ta - Tb) <= a.speed * 0.1, `out of step by ${Math.abs(Ta - Tb)} s of the run`);
   // ... and the window in front draws the time its clock gives, a frame
   // behind at most (allowed: 0.5 s)
-  await comp.bringToFront(); await wait(300);
-  b = await clock(comp);
-  assert.ok(Math.abs(b.T - b.clockT) <= b.speed * 0.5, `drawn ${Math.abs(b.T - b.clockT)} s of the run from its clock`);
+  // (waited for: a window just brought to the front draws its next frame when
+  // the browser gives it one, which on CI took more than 300 ms)
+  await comp.bringToFront();
+  await comp.waitForFunction(() => Math.abs(Player.T - Clock.now()) <= Player.speed * 0.5, { timeout: 10000 });
 
   // Pause in the companion: both stop at the same time.
   await comp.click('#pause');

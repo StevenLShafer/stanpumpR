@@ -277,12 +277,7 @@ body.over #message .card { border-color: var(--accent); }
 /* the physiology panel the run was drawn at, under the name (player.js) */
 #physio { font-weight: 400; font-size: 11.5px; color: var(--ink-2); margin-top: 3px; max-width: calc(100vw - 128px); }
 #physio:empty { display: none; }
-/* beside the machine button too, which it ran under (Antigravity's
-   round-6 audit, V-04): 54 px in from the left, 10 px clear of the buttons */
-body:not(.companion):has(#machineWindow:not([hidden])) #physio { max-width: calc(100vw - 300px); }
-@media (max-width: 640px) {
-  body:not(.companion):has(#machineWindow:not([hidden])) #physio { max-width: calc(100vw - 230px); }
-}
+/* the width is set to the buttons' own positions (fitPhysioLine(), player.js) */
 #oxygen { font-size: 11.5px; margin-top: 2px; }
 #oxygen:empty { display: none; }
 #brand #oxygen span { font-size: 11.5px; font-weight: 400; margin-left: 0; color: var(--ink-2); }
@@ -6529,6 +6524,7 @@ const FLAT_PHYSIO_GAP = 5;
 // bottom of the lower one, px from the top of the window; 0 with neither
 // (an empty line is display: none).
 function underTitle() {
+    if (typeof fitPhysioLine === 'function') fitPhysioLine();
     let bottom = 0;
     for (const id of ['physio', 'oxygen']) {
         const el = document.getElementById(id);
@@ -7221,6 +7217,25 @@ const TINY_FRACTION = 1e-9;
 // still frames from as far as it goes (the orbit's maxDistance, 1500).
 const HEIGHT_MAX = 1500;
 
+// The physiology line under the title stops 10 px short of the buttons at
+// the top right, measured where they are: a width reserved in CSS for the
+// named buttons (Shafer, 2026-12-04) was too little in another font, and the
+// line ran under "Anesthesia Machine" (CI's viewer tests). Called before
+// anything measures the line (underTitle(), flat.js).
+function fitPhysioLine() {
+    const el = document.getElementById('physio');
+    if (!el) return;
+    const left = el.getBoundingClientRect().left;
+    let edge = window.innerWidth;
+    for (const id of ['machineWindow', 'newWindow']) {
+        const b = document.getElementById(id);
+        if (!b || b.hidden || getComputedStyle(b).display === 'none') continue;
+        const r = b.getBoundingClientRect();
+        if (r.width > 0) edge = Math.min(edge, r.left);
+    }
+    el.style.maxWidth = Math.max(80, edge - left - 10) + 'px';
+}
+
 const VIEWER_RUN_WAIT_MS = 90000;   // how long a window waits for its run before saying so
 
 const Player = {
@@ -7277,6 +7292,7 @@ const Player = {
         // The 3D view fits its cards to a resized window (the 2D view's draw does);
         // a further view is told.
         window.addEventListener('resize', () => {
+            fitPhysioLine();
             if (this.run && this.view === '3d') Cards.fit('3d');
             const spec = Views.get(this.view);
             if (spec) spec.resize();
@@ -7351,6 +7367,7 @@ const Player = {
         // With physiology events the line follows the clock (seek())
         this.physioIndex = null;
         this.$('physio').innerHTML = physiologyLine(physiologyAt(r, r.t[0]).ph);
+        fitPhysioLine();
         this.units = microUnits(r.units);
         // Concentration x volume (L) x scale is the amount in units.amount.
         this.scale = r.amountScale != null ? r.amountScale : 1;
@@ -7598,6 +7615,7 @@ const Player = {
             this.physioIndex = phys.index;
             this.$('physio').innerHTML = physiologyLine(phys.ph) +
                 (phys.index >= 0 ? ` <span class="step">(physiology event${phys.index > 0 || physiologyOff(phys.ph) ? ' at ' + hms(phys.ph.time) : 's: normal'})</span>` : '');
+            fitPhysioLine();
         }
         // Arterial oxygen under the title with an endobronchial tube, amber
         // below 90% (Shafer, 2026-11-19); the cards do not grow. A cooled
@@ -9582,6 +9600,7 @@ const Machine = {
     setRun(run) {
         this.run = run; this.m = this.canShow(run) ? run.machine : null; this.built = false;
         const b = document.getElementById('machineWindow'); if (b) b.hidden = !this.m;
+        if (typeof fitPhysioLine === 'function') fitPhysioLine();
         const el = this.$(); if (el) el.replaceChildren();
         this.resetSweep();
         if (this.shown && this.m) { this.build(); this.draw(null, this.T); }

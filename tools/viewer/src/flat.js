@@ -67,6 +67,7 @@ const FLAT_PHYSIO_GAP = 5;
 // bottom of the lower one, px from the top of the window; 0 with neither
 // (an empty line is display: none).
 function underTitle() {
+    if (typeof fitPhysioLine === 'function') fitPhysioLine();
     let bottom = 0;
     for (const id of ['physio', 'oxygen']) {
         const el = document.getElementById(id);

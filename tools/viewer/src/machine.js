@@ -89,6 +89,7 @@ const Machine = {
     setRun(run) {
         this.run = run; this.m = this.canShow(run) ? run.machine : null; this.built = false;
         const b = document.getElementById('machineWindow'); if (b) b.hidden = !this.m;
+        if (typeof fitPhysioLine === 'function') fitPhysioLine();
         const el = this.$(); if (el) el.replaceChildren();
         this.resetSweep();
         if (this.shown && this.m) { this.build(); this.draw(null, this.T); }
