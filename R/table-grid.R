@@ -134,7 +134,9 @@ editEventsGridColumns <- function(events) {
   list(
     tableColumn("Delete", type = "checkbox", width = 55),
     tableColumn("Time", type = "time", width = 70),
-    tableColumn("Event", type = "select", options = events),
+    # wide enough for "Physiology" on one line: it was drawn a letter to a
+    # line in the small dialog (Shafer, 2026-12-04)
+    tableColumn("Event", type = "select", options = events, width = 190),
     # A Physiology row's recorded settings (R/physiologyEvents.R), shown and
     # carried back; made only by the Physiology panel's Create event
     tableColumn("Settings", type = "readonly", width = 160)

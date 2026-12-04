@@ -146,6 +146,8 @@ function gasRunProblem(r, n) {
     // The agent the circle's reservoir of exhaled gas holds at each time
     // (2026-12-02): optional, in the compartments' own capacity x pressure.
     if (r.reservoirHeld != null) { const q = arr(r.reservoirHeld, 'reservoirHeld', 0); if (q) return q; }
+    // The agent a lung joining or leaving brought before the window (2026-12-04): optional, one number.
+    if (r.lungsJoined != null && !Number.isFinite(r.lungsJoined)) return 'lungsJoined must be a number.';
     if (r.mac != null && !(Number.isFinite(r.mac) && r.mac > 0)) return 'mac must be a number above 0.';
     if (r.typical != null && !(Number.isFinite(r.typical) && r.typical >= 0)) return 'typical must be a number of 0 or more.';
     if (r.amountScale != null && !(Number.isFinite(r.amountScale) && r.amountScale > 0)) return 'amountScale must be a number above 0.';
@@ -231,7 +233,9 @@ Object.assign(Player, {
         // set against the agent held.
         const n = r.t.length;
         this.vented = new Float64Array(n);
-        let joined = 0;
+        // (from what a lung joining or leaving brought before the window, which
+        // `delivered`, running from time 0, holds: Antigravity's round-6 audit, V-05)
+        let joined = r.lungsJoined || 0;
         for (let i = 0; i < n; i++) {
             let held = 0;
             for (const k of GAS_KEYS) held += gasCapacityAt(r, k, i) * r.p[k][i];
@@ -516,6 +520,15 @@ Object.assign(Flat, {
         // The value labels sit above the floor's arrow (circuit to lungs) when a box is nearly empty.
         const band = flows(st.flow.vent) ? Math.max(14, thick(st.flow.vent) / 2 + 6) + thick(st.flow.vent) / 2 + 20 : 0;
         const valY = y => Math.min(y, yBase - 4) - 8 > yBase - band - 4 ? yBase - band - 4 : Math.min(y, yBase - 4) - 8;
+        // A value under a caption over its box ("end-tidal", "effect site",
+        // "blood") is kept below it: near the scale's top its line ran into the
+        // caption (Antigravity's round-6 audit, V-04). Held inside the box's top
+        // instead, as the circuit's bar is, on a halo so it reads over the fill.
+        const captioned = k => k === 'lungs' || k === 'art' || k === 'ven' || (k === 'vrg' && gasEffectSite(r));
+        const valAt = (k, y) => {
+            const v = valY(y);
+            return captioned(k) && v < yTop + 12 ? { y: yTop + 12, cls: ' in' } : { y: v, cls: '' };
+        };
         const tint = `rgb(${this.ui.drugRgb.map(c => Math.round(c * 255)).join(',')})`;
         const box = k => {
             const y = yOf(st.p[k]), ce = k === 'vrg', bar = k === 'circuit' && !(r.capacity.circuit > 0);
@@ -538,7 +551,7 @@ Object.assign(Flat, {
                      `<text x="${cx(k)}" y="${yBase + 34}" text-anchor="middle" class="sub">${size}</text>`,
                      // The bar's value beside it, clear of the arrows over it.
                      bar ? `<text x="${x[k] + w[k] + 5}" y="${Math.max(yTop + 12, valY(y))}" class="val">${e(fmt(st.p[k]))}</text>`
-                         : `<text x="${cx(k)}" y="${valY(y)}" text-anchor="middle" class="val${ce ? ' ce' : ''}">${e(fmt(st.p[k]))}</text>`);
+                         : `<text x="${cx(k)}" y="${valAt(k, y).y}" text-anchor="middle" class="val${ce ? ' ce' : ''}${valAt(k, y).cls}">${e(fmt(st.p[k]))}</text>`);
             if (!bar) out.push(`<text x="${cx(k)}" y="${yBase + 50}" text-anchor="middle" class="sub">${e(amt(st.A[k]))} ${e(u.amount)}</text>`);
         };
         for (const k of GAS_KEYS) box(k);
@@ -551,7 +564,7 @@ Object.assign(Flat, {
                 out.push(`<rect x="${x[k]}" y="${y}" width="${w[k]}" height="${yBase - y}" fill="${GAS_BLOOD_COLOURS[k]}" fill-opacity="0.85"/>`,
                          `<rect x="${x[k]}" y="${yTop}" width="${w[k]}" height="${ph}" fill="none" stroke="${FLAT_COLOURS.box}" stroke-dasharray="2 3"/>`,
                          `<text x="${cx(k)}" y="${yBase + 18}" text-anchor="middle" class="nm">${GAS_BLOOD_NAMES[k]}</text>`,
-                         `<text x="${cx(k)}" y="${valY(y)}" text-anchor="middle" class="val">${e(fmt(v))}</text>`);
+                         `<text x="${cx(k)}" y="${valAt(k, y).y}" text-anchor="middle" class="val${valAt(k, y).cls}">${e(fmt(v))}</text>`);
             }
             out.push(`<text x="${(cx('art') + cx('ven')) / 2}" y="${yTop - 6}" text-anchor="middle" class="sub">blood</text>`);
         }

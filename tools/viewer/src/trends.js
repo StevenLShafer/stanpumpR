@@ -21,6 +21,11 @@ const Trends = {
         this.run = r; this.cache = {}; this.panels = [];
         if (!r || r.kind !== 'gas') return;
         const C = TRENDS_COLOURS, has = k => Array.isArray(r[k]) && r[k].length === r.t.length;
+        // the least and most of a series by a loop: Math.min(...v) passes every
+        // sample as an argument, and a run of 150,000 overflowed the stack
+        // (Antigravity's round-6 audit, V-08)
+        const least = v => { let m = Infinity; for (const x of v) if (x < m) m = x; return m; };
+        const most = v => { let m = -Infinity; for (const x of v) if (x > m) m = x; return m; };
         const top = (...vs) => { let m = 0; for (const v of vs) for (const x of v) if (x > m) m = x; return niceTop(m > 0 ? m : 1); };
         if (has('alveolarO2') && has('paO2')) {
             const s = [{ label: 'Alveolar', v: r.alveolarO2, colour: C.alveolar }, { label: r.paO2At37 ? 'Arterial at 37 °C' : 'Arterial', v: r.paO2, colour: C.arterial }];
@@ -36,12 +41,12 @@ const Trends = {
                                hi: Math.max(60, top(r.etCO2, r.paCO2)), band: [35, 50] });   // GAS_CO2_BAND (Shafer, 2026-11-30: "Co2 is good for you"; 2026-12-02: "35-50")
         }
         if (has('saturation')) {
-            const lo = Math.min(80, 10 * Math.floor(Math.min(...r.saturation) / 10));
+            const lo = Math.min(80, 10 * Math.floor(least(r.saturation) / 10));
             this.panels.push({ key: 'sao2', title: 'SaO₂', unit: '%', decimals: 0, lo: Math.max(0, lo), hi: 100, band: [95, 100],   // the main plot's saturation band
                                series: [{ label: '', v: r.saturation, colour: C.arterial }] });
         }
         if (has('pH')) {
-            const lo = Math.min(7.2, Math.floor(10 * Math.min(...r.pH)) / 10), hi = Math.max(7.6, Math.ceil(10 * Math.max(...r.pH)) / 10);
+            const lo = Math.min(7.2, Math.floor(10 * least(r.pH)) / 10), hi = Math.max(7.6, Math.ceil(10 * most(r.pH)) / 10);
             this.panels.push({ key: 'ph', title: 'Arterial pH', unit: '', decimals: 2, lo, hi, band: [7.35, 7.45],
                                series: [{ label: '', v: r.pH, colour: C.single }] });
         }

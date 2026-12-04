@@ -377,5 +377,71 @@ test('a machine window keeps the machine screen: no 2D/3D switch, and v does not
   await comp.keyboard.press('v');
   await wait(200);
   assert.equal(await comp.evaluate(() => Player.view), 'machine');
+  // Antigravity's round-6 audit, V-03: Video there said to press v, which it ignores.
+  const said = await comp.evaluate(() => { Video.open(); return { shown: Video.shown(), text: document.getElementById('message').textContent }; });
+  assert.equal(said.shown, false);
+  assert.match(said.text, /save it from the first Visualizer window/);
+  assert.doesNotMatch(said.text, /\(v\)/);
   assertClean(page, comp);
+});
+
+// Antigravity's round-6 audit, V-06: a 0.5 kg neonate's 0.044 L/min of
+// ventilation read 0.0 beside its setting, its loss 0.00, and its age 0.
+test('a neonate\'s small flows keep two significant figures, and an infant\'s age is in months', { skip }, async t => {
+  const run = withMachine(GAS), m = run.machine, n = run.t.length;
+  m.ventilation = run.t.map(() => 0.044); m.ventilationSet = 0.044; m.age = 0.1;
+  m.freshGas = run.t.map(() => 0.044); m.flows = [{ gas: 'air', label: 'Air', flow: run.t.map(() => 0.044) }];
+  m.loss = [{ gas: 'oxygen', flow: run.t.map(() => 0.0023) }, { gas: 'carbonDioxide', flow: run.t.map(() => 0.0019) }];
+  const page = await open(t, run, '?t=1&view=machine');
+  await page.evaluate(T => Player.seek(T), run.t[n >> 1]);
+  const s = await screen(page);
+  assert.equal(s.vent, '0.044');
+  assert.equal(s.ventSet, '0.044 L/min (FGC)');
+  assert.deepEqual(s.flows, ['0.044']);
+  assert.equal(s.total, '0.044');
+  assert.equal(s.loss, '0.0023');
+  assert.match(s.parts, /O₂ taken up 0\.0023 \(CO₂ absorbed 0\.0019, not counted\)/);
+  assert.match(s.macLabel, /^Age 1 mo\s+Temp 37$/);
+  assertClean(page);
+});
+
+// The same audit, V-08: a machine part with a value of the wrong kind (a
+// string, Infinity) in a series draw() formats threw there, or read "Infinity".
+test('a machine part with a value draw() cannot format offers no machine screen', { skip }, async t => {
+  const page = await open(t, MACHINE);
+  // (each applied in the page: Infinity does not survive the trip there)
+  const bad = ['m.gases[0].inspired[3] = Infinity', 'm.etCO2[2] = -Infinity', "m.inCO2 = 'zero'",
+    "m.inCO2 = m.etCO2.map(() => 'x')", "m.spo2 = m.etCO2.map(() => '99')", 'm.paO2 = 90', "m.age = '40'",
+    "m.ieRatio = 'two'", "m.compensated = 'yes'", 'm.compensated = [true]'];
+  for (const f of bad) {
+    const shown = await page.evaluate((r, f) => { new Function('m', f)(r.machine); return Machine.canShow(r); }, withMachine(GAS), f);
+    assert.equal(shown, false, `shown with ${f}`);
+  }
+  // what a run may leave out
+  const run = withMachine(GAS);
+  delete run.machine.inCO2; delete run.machine.spo2; delete run.machine.paO2; delete run.machine.age;
+  delete run.machine.compensated; delete run.machine.ieRatio;
+  assert.equal(await page.evaluate(r => Machine.canShow(r), run), true);
+  assertClean(page);
+});
+
+// The same audit, V-04 (a): the physiology line ran 18 px under the M button.
+test('the physiology line stops short of the M button', { skip }, async t => {
+  const run = withMachine(GAS);
+  run.physiology = { liver: 0.5, renal: 0.5, cardiac: 0.7, gi: 1.5, temperature: 34, altitude: 2000, pressure: 596,
+                     endobronchial: true, shunt: 35, haemoglobin: 9, metabolism: 1.6, respiratoryQuotient: 0.9,
+                     bicarbonate: 18, ieRatio: 1 };
+  const page = await open(t, run);
+  for (const [w, h] of [[1280, 720], [800, 600]]) {
+    await page.setViewport({ width: w, height: h });
+    await page.waitForFunction((w, h) => window.innerWidth === w && window.innerHeight === h, {}, w, h);
+    for (const v of ['2d', '3d']) {
+      const g = await page.evaluate(v => { Player.setView(v);
+        const p = document.getElementById('physio').getBoundingClientRect(), m = document.getElementById('machineWindow').getBoundingClientRect();
+        return { right: p.right, left: m.left, shown: getComputedStyle(document.getElementById('machineWindow')).display !== 'none' }; }, v);
+      assert.equal(g.shown, true);
+      assert.ok(g.right <= g.left - 8, `${w} x ${h} ${v}: the line reaches ${g.right}, the M button starts at ${g.left}`);
+    }
+  }
+  assertClean(page);
 });

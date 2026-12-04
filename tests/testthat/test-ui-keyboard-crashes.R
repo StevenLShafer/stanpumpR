@@ -166,16 +166,20 @@ test_that("Suggest Dosing for a drug not in the table keeps the draft and its un
       setDoseTable(dt, timeFormat("minutes", "relative"))
       session$flushReact()
       committed <- doseTable()
-      # an edit not yet applied
+      # an edit not yet applied.  Since Gemini's round-6 UI audit (U-01)
+      # such an edit stops Suggest Dosing before suggest() runs, so the
+      # first outcome runs without one, to see what suggest() is handed
       edited <- committed
-      edited$Dose[1] <- "75"
-      doseTableHistory()$do(edited)
-      session$flushReact()
+      if (i > 1) {
+        edited$Dose[1] <- "75"
+        doseTableHistory()$do(edited)
+        session$flushReact()
+      }
       suggestInputs(session)
       expect_no_error(session$setInputs(targetOK = i))
       expect_identical(doseTable(), committed)
       expect_identical(doseTableDraft(), edited)
-      expect_true(doseTableHistory()$can_undo)
+      if (i > 1) expect_true(doseTableHistory()$can_undo)
     })
   }
   # suggest() was handed the targeted drug's own PK, built without a dose row

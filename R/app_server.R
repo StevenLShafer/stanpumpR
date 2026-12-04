@@ -1811,6 +1811,11 @@ app_server <- function(input, output, session) {
   }, ignoreInit = TRUE, priority = 10)
 
   observeEvent(input$physiologyReset, {
+    # The pH-stat display is unticked too: hidden at 37 C, it stayed ticked,
+    # and the next cooling showed pH-stat without the question
+    # (PH_STAT_QUESTION; Gemini's round-6 UI audit, P-01).  Unticking asks
+    # nothing (the input$phStat observer).
+    updateCheckboxInput(session, "phStat", value = FALSE)
     for (f in PHYSIOLOGY_FACTORS)
       updateSliderInput(session, physiologyInputId(f), value = 0)
     updateSliderInput(session, "physiology_temperature",
@@ -1966,6 +1971,18 @@ app_server <- function(input, output, session) {
       updateCheckboxGroupInput(session, "addedPlots",
                                selected = union(input$addedPlots, PLOT_ID_EVENTS))
     removeModal()
+  })
+
+  # Every event deleted: the Events panel, ticked for them (above), goes
+  # too; it stayed drawn empty (Shafer, 2026-12-04). It can be ticked again
+  # under Additional plots to add an event by clicking it.
+  eventRowsBefore <- 0L
+  observeEvent(eventTable(), {
+    rows <- tryCatch(nrow(eventTable()), error = function(e) 0L)
+    if (rows == 0 && eventRowsBefore > 0 && PLOT_ID_EVENTS %in% input$addedPlots)
+      updateCheckboxGroupInput(session, "addedPlots",
+                               selected = setdiff(input$addedPlots, PLOT_ID_EVENTS))
+    eventRowsBefore <<- rows
   })
 
   output$physiologyEventsNote <- renderUI({
@@ -3711,6 +3728,11 @@ app_server <- function(input, output, session) {
       if (!is.null(blocked)) return(fail(blocked))
       hypoxia <- hypoxiaNothingShown()
       if (!is.null(hypoxia)) return(fail(hypoxia))
+      # The Visualizer draws the plot, which is the applied dose table: with
+      # edits in the dose grid not yet applied it opens without them, and
+      # says so here, without stopping it (Gemini's round-6 UI audit, V-07)
+      if (!identicalTable(doseTableDraft(), doseTable()))
+        showNotification(VIEWER_UNAPPLIED_MESSAGE, type = "warning", duration = 10)
       run <- tryCatch({
         plotted <- drugs()
         defaults <- drugDefaults()
@@ -3815,8 +3837,19 @@ app_server <- function(input, output, session) {
 
   observeEvent(input$deleteAllDosesBtn, {
     drug <- clickedDrug()
+    if (is.null(drug)) {
+      removeModal()
+      return()
+    }
+    # Nothing is deleted while the dose grid holds unapplied edits: the write
+    # would reset the draft and lose them with their undo history.  Said
+    # here, before the confirmation, and the Edit doses dialog stays open
+    # (Gemini's round-6 UI audit, U-01).
+    if (!identicalTable(doseTableDraft(), doseTable())) {
+      showNotification(DOSE_TABLE_UNAPPLIED_MESSAGE, type = "warning", duration = 10)
+      return()
+    }
     removeModal()
-    if (is.null(drug)) return()
     if (drugHasNonZeroDoses(doseTable(), drug)) {
       showModal(
         modalDialog(
@@ -3842,9 +3875,10 @@ app_server <- function(input, output, session) {
   })
 
   observeEvent(input$confirmDeleteAllDoses, {
-    removeModal()
     drug <- clickedDrug()
-    if (!is.null(drug)) deleteDrugDoses(drug)
+    # The confirmation stays open when the write is refused (the grid was
+    # edited while it was up), so the refusal is seen beside what it refused
+    if (is.null(drug) || deleteDrugDoses(drug)) removeModal()
   })
 
   # The Edit doses dialog's grid, drawn into the dialog as it opens (as Edit
@@ -3918,7 +3952,6 @@ app_server <- function(input, output, session) {
                                   paste(drugUnits, collapse = ", "), "."), type = "error")
           return()
         }
-        removeModal()
         outputComments("In ObserveEvent for editDosesOK")
         TT$Drug <- drug
         outputComments("TT:")
@@ -3953,8 +3986,11 @@ app_server <- function(input, output, session) {
         outputComments("doseTable after update:")
         outputComments(dt)
         # The check above counts the doses; this counts the rows the gas
-        # rules add as well
-        commitDoseTable(dt)
+        # rules add as well.  The dialog closes only when the table was
+        # written: closed first, a refusal (unapplied edits in the dose grid,
+        # a full table) lost what was typed in it (Gemini's round-6 UI audit,
+        # U-01).
+        if (commitDoseTable(dt)) removeModal()
       }, name = "input$editDosesOK observer")
     })
 
@@ -4079,7 +4115,7 @@ app_server <- function(input, output, session) {
         ),
         footer = NULL,
         easyClose = TRUE,
-        size = "s"
+        size = "m"
       )
     )
   }
@@ -4167,10 +4203,14 @@ app_server <- function(input, output, session) {
       }, name = "input$editEventsOK observer")
     })
 
+  # Through commitDoseTable(), as every dialog's write is: written directly,
+  # Delete All Doses reset the draft, losing the dose grid's unapplied edits
+  # and the undo history without a word (Gemini's round-6 UI audit, U-01).
+  # TRUE when the table was written.
   deleteDrugDoses <- function(drug) {
     dt <- doseTable()
     dt <- dt[!dt$Drug %in% drug, ]
-    doseTable(dt)
+    isTRUE(commitDoseTable(dt))
   }
 
   # Target Drug Dosing (TCI Like) ###########################################
@@ -4337,7 +4377,15 @@ app_server <- function(input, output, session) {
         targetTimes[typed] <- minutesToDisplayTime(targetMinutes, "minutes")
         targetTable$Time <- targetTimes
 
-        removeModal()
+        # Nothing suggested can be written while the dose grid holds
+        # unapplied edits (commitDoseTable()), so that is said before the
+        # regression runs, and the dialog stays open with its targets: it
+        # closed first, and a refusal at the end lost them (Gemini's round-6
+        # UI audit, U-01).  Every refusal below leaves it open too.
+        if (!identicalTable(doseTableDraft(), doseTable())) {
+          showNotification(DOSE_TABLE_UNAPPLIED_MESSAGE, type = "warning", duration = 10)
+          return()
+        }
         # suggest() reads only the drug's PK set and simulates its own
         # regimens.  A drug the simulation does not yet carry has its PK built
         # here, from a 0 dose, rather than written into the dose table as a
@@ -4419,7 +4467,7 @@ app_server <- function(input, output, session) {
                                  "Choose lower targets."), type = "error", duration = 10)
           return()
         }
-        commitDoseTable(dt)
+        if (commitDoseTable(dt)) removeModal()
       }, name = "input$targetOK observer")
     })
 

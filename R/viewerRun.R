@@ -372,9 +372,16 @@ viewerRun <- function(entry, minimum, maximum, category = NA_character_,
   # A drug the physiology events do not change is drawn at normal physiology
   # throughout, and says so (ChatGPT's review of PR #796, finding 7: the run
   # showed the events of a drug they had not changed)
-  if (is.data.frame(physiologyEvents) && nrow(physiologyEvents) > 0 &&
-      !viewerFollowsPhysiologyEvents(entry)) {
-    physiologyEvents <- NULL
+  if (is.data.frame(physiologyEvents) && nrow(physiologyEvents) > 0) {
+    if (!viewerFollowsPhysiologyEvents(entry)) {
+      physiologyEvents <- NULL
+      physiology <- NULL
+    }
+  } else if (!viewerChangedByPhysiology(entry)) {
+    # Likewise a drug the sliders do not change: the app says "Not changed"
+    # and draws its normal curve, which the Visualizer drew under the sliders'
+    # settings in amber (Antigravity's round-6 audit, V-07); its line now says
+    # normal, as it does for a drug the events do not change
     physiology <- NULL
   }
   times <- viewerTimes(minimum, maximum)
@@ -704,6 +711,25 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
   # (both lungs, where the tube is tracheal at any time in the window).
   alveolar <- if (is.null(steps)) NULL else vapply(times, function(t) bodyAt(t)$V_alveolar, 0)
   alveolarSteps <- !is.null(alveolar) && diff(range(alveolar)) > 0
+  # The agent the lung that joined or left the ventilated gas brought or took
+  # BEFORE the window, which the viewer counts against the agent held from
+  # there (gas.js, the agent vented): `delivered` runs from time 0, and from
+  # a Min time inside a tube's interval vented read 19 mL high at the end
+  # (Antigravity's round-6 audit, V-05).  In the units of the held agent,
+  # capacity x partial pressure, at the lungs' partial pressure after the step.
+  lungsJoined <- 0
+  if (!is.null(steps)) {
+    for (j in seq_along(steps$time)[-1]) {
+      tt <- steps$time[[j]]
+      if (!(tt > 0 && tt <= minimum + 1e-9)) next
+      dV <- steps$body[[j]]$V_alveolar - steps$body[[j - 1]]$V_alveolar
+      if (dV == 0) next
+      rows <- which(abs(gr$time - tt) < 1e-9)
+      pl <- if (length(rows)) state[max(rows), 2] else
+        stats::approx(gr$time, state[, 2], tt, rule = 2, ties = "ordered")$y
+      lungsJoined <- lungsJoined + dV * max(0, pl)
+    }
+  }
   shunted <- gasShunt(body) > 0 ||
     (!is.null(steps) && any(vapply(steps$body[inWindow], gasShunt, 0) > 0))
   # The cardiac-output slider splits the brain and heart (state 3) from the
@@ -828,6 +854,8 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
     # (their volume: the gas phase's coefficient is 1); else NULL, and
     # `capacity$lungs` holds throughout
     lungsCapacity = if (alveolarSteps) alveolar else NULL,
+    # The lung's share of the agent joined before the window (above); NULL at none
+    lungsJoined = if (lungsJoined != 0) lungsJoined else NULL,
     # The agent in the circle's reservoir of exhaled gas (gasCircleRows()),
     # as capacity x partial pressure, the unit of the compartments' own: the
     # ideal circuit's bar shows what is inspired, and this is what the
@@ -978,6 +1006,19 @@ viewerFollowsPhysiologyEvents <- function(entry)
   e <- entry[["physiologyEvents"]]
   is.data.frame(e) && nrow(e) > 0 && is.null(entry$physiologyEventsIgnored) &&
     is.null(entry$interactionEvents)
+}
+
+#' Whether the physiology sliders change a drug's run
+#'
+#' As the Physiology panel's note decides it (physiologyNote()): a drug with
+#' an applied row of the physiology table, unless the model chosen for this
+#' patient is one the sliders cannot scale (getDrugPK()'s slidersSkipped).
+#'
+#' @param entry the drug's entry
+#' @keywords internal
+viewerChangedByPhysiology <- function(entry)
+{
+  isTRUE(entry$drug %in% physiologyDrugs()) && !isTRUE(entry$slidersSkipped)
 }
 
 #' The physiology steps a run carries with physiology events

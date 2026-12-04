@@ -231,3 +231,10 @@ appendDebugLog <- function(log, lines)
   if (startsWith(tail, dropped)) tail <- substring(tail, nchar(dropped) + 1)
   paste0(head, dropped, tail)
 }
+
+# Said when the Visualizer is opened while the dose grid holds edits not yet
+# applied: it draws the plot, which is the applied dose table (launchViewer()
+# in app_server(); Gemini's round-6 UI audit, V-07)
+VIEWER_UNAPPLIED_MESSAGE <- paste(
+  "The Visualizer shows the last applied dose table.",
+  "Click Apply Changes to include your edits, and open it again.")

@@ -103,7 +103,7 @@ The whole-machine data belong in the gas run that `viewerGasRun()` sends.
   mode has none. Tests `tests/testthat/test-gas-machine.R`.
 - **The screen**: `tools/viewer/src/machine.js`, registered through the hook;
   the four cards of the mockup, laid out at 1200 × 800 and scaled to its window.
-- **Its control**: the **M** button at the top right of the first window, and
+- **Its control**: the **Anesthesia Machine** button (the **M** button until 2026-12-04) at the top right of the first window, and
   the **m** key, shown only for a gas run with the `machine` part; each calls
   `Companions.open('machine')`. `?view=machine` opens in the view.
 - **Tests**: `tools/viewer/tests/viewer-machine.test.mjs`.

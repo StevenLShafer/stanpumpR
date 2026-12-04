@@ -69,6 +69,19 @@ helpScenarioDefaultOptions <- function() {
     # (R/antiseizureInteractions.R); needs an interacting pair, or
     # carbamazepine, dosed
     antiseizureInteractions = FALSE,
+    # The other Graph Options a scenario replaces with the rest (Gemini's
+    # round-6 UI audit, P-01: each kept the previous session's value): the
+    # tolerance and tachyphylaxis panels (R/pdAdaptation.R), the arterial pH
+    # and oxygen saturation of a ventilated run, % effect (R/pdEffect.R), and
+    # the buprenorphine / opioid-receptor panels with their two sliders
+    # (R/opioidReceptorInteraction.R).  The pH-stat display is always
+    # unticked: it is asked for, never loaded.
+    showAdaptation = FALSE,
+    showBloodGases = FALSE,
+    showEffect = FALSE,
+    opioidReceptorInteraction = FALSE,
+    opioidSensitivity = OPIOID_SENSITIVITY_DEFAULT,
+    buprenorphineOffset = BUPRENORPHINE_OFFSET_DEFAULT,
     # The Bayesian Updating panel's two variabilities, coefficients of
     # variation in percent (R/bayesian.R); read only when the scenario has
     # measured concentrations, but always set, so that a load leaves nothing
@@ -1450,7 +1463,8 @@ helpScenarioCheck <- function(s, drugDefaults = getDrugDefaultsGlobal(),
   if (o$logY && (o$showThreshold || o$showMEAC || any(c(PLOT_ID_EVENTS, PLOT_ID_INTERACTION) %in% o$addedPlots))) {
     say("logY is unavailable with the threshold, % MEAC, events or interaction panels")
   }
-  for (name in c("showThreshold", "showMEAC", "showCompartments", "logY", "opioidMacInteraction", "mintoSchnider", "hamberg", "antiseizureInteractions")) {
+  for (name in c("showThreshold", "showMEAC", "showCompartments", "logY", "opioidMacInteraction", "mintoSchnider", "hamberg", "antiseizureInteractions",
+                 "showAdaptation", "showBloodGases", "showEffect", "opioidReceptorInteraction")) {
     if (!is.logical(o[[name]]) || length(o[[name]]) != 1) say(name, " is not a single logical")
   }
   # In range and on the slider's step, which the browser would snap to
@@ -1463,6 +1477,10 @@ helpScenarioCheck <- function(s, drugDefaults = getDrugDefaultsGlobal(),
                 BAYES_RESIDUAL_VARIABILITY_MAX, BAYES_RESIDUAL_VARIABILITY_STEP))
     say("bayesResidualVariability out of range or off the slider's step: ",
         o$bayesResidualVariability)
+  if (!onSlider(o$opioidSensitivity, OPIOID_SENSITIVITY_MIN, OPIOID_SENSITIVITY_MAX, 0.1))
+    say("opioidSensitivity out of range or off the slider's step: ", o$opioidSensitivity)
+  if (!onSlider(o$buprenorphineOffset, BUPRENORPHINE_OFFSET_MIN, BUPRENORPHINE_OFFSET_MAX, 0.1))
+    say("buprenorphineOffset out of range or off the slider's step: ", o$buprenorphineOffset)
 
   d <- s$doses
   if (!is.data.frame(d) || nrow(d) == 0) {
@@ -1835,6 +1853,13 @@ applyHelpScenario <- function(session, s, doseTable, eventTable, timeApi = NULL,
   updateCheckboxInput(session, "mintoSchnider", value = o$mintoSchnider)
   updateCheckboxInput(session, "hamberg", value = o$hamberg)
   updateCheckboxInput(session, ASM_INTERACTIONS_INPUT, value = o$antiseizureInteractions)
+  updateCheckboxInput(session, "showAdaptation", value = o$showAdaptation)
+  updateCheckboxInput(session, "showBloodGases", value = o$showBloodGases)
+  updateCheckboxInput(session, "phStat", value = FALSE)
+  updateCheckboxInput(session, "showEffect", value = o$showEffect)
+  updateCheckboxInput(session, OPIOID_RECEPTOR_INPUT, value = o$opioidReceptorInteraction)
+  updateSliderInput(session, OPIOID_SENSITIVITY_INPUT, value = o$opioidSensitivity)
+  updateSliderInput(session, BUPRENORPHINE_OFFSET_INPUT, value = o$buprenorphineOffset)
   updateSliderInput(session, "bayesPKVariability", value = o$bayesPKVariability)
   updateSliderInput(session, "bayesResidualVariability", value = o$bayesResidualVariability)
 

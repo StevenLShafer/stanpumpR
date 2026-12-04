@@ -188,9 +188,10 @@ test('Play, Pause, the time bar, the speed and Stop move both windows, from eith
   assert.ok(Math.abs(Ta - Tb) <= a.speed * 0.1, `out of step by ${Math.abs(Ta - Tb)} s of the run`);
   // ... and the window in front draws the time its clock gives, a frame
   // behind at most (allowed: 0.5 s)
-  await comp.bringToFront(); await wait(300);
-  b = await clock(comp);
-  assert.ok(Math.abs(b.T - b.clockT) <= b.speed * 0.5, `drawn ${Math.abs(b.T - b.clockT)} s of the run from its clock`);
+  // (waited for: a window just brought to the front draws its next frame when
+  // the browser gives it one, which on CI took more than 300 ms)
+  await comp.bringToFront();
+  await comp.waitForFunction(() => Math.abs(Player.T - Clock.now()) <= Player.speed * 0.5, { timeout: 10000 });
 
   // Pause in the companion: both stop at the same time.
   await comp.click('#pause');
@@ -412,6 +413,28 @@ test('a companion that changed its view is brought forward for the view it shows
   await wait(500);
   assert.equal((await browser.pages()).length, before, 'a window opened for a view a companion shows');
   assertClean(page, comp, third);
+});
+
+// Antigravity's round-6 audit, V-02: a companion that changed its view and
+// was then reloaded came back in its address's view, while its first window
+// still took it for the view it had changed to, so w opened a second window
+// for a view a companion already showed.
+test('a reloaded companion tells its first window the view it shows again', { skip }, async t => {
+  const page = await hub(t);
+  const comp = await openCompanion(t, page);
+  await comp.bringToFront();
+  await comp.keyboard.press('v');
+  await page.waitForFunction('Companions.list[0].view === "2d"', { timeout: 5000 });
+  await comp.reload({ waitUntil: 'load' });
+  await comp.waitForFunction('typeof Player !== "undefined" && Player.run && Clock.shared', { timeout: 10000 });
+  assert.equal(await comp.evaluate(() => Player.view), '3d');
+  await page.waitForFunction('Companions.list[0].view === "3d"', { timeout: 5000 });
+  const before = (await browser.pages()).length;
+  await page.bringToFront();
+  await page.keyboard.press('w');
+  await wait(500);
+  assert.equal((await browser.pages()).length, before, 'w opened a second window for the view the reloaded companion shows');
+  assertClean(page, comp);
 });
 
 test('the companion closes when the first window reloads for a new run', { skip }, async t => {

@@ -139,6 +139,12 @@ function runProblem(r) {
     return runTextProblem(r);
 }
 
+// The physiology panel's numbers, every one physiologyLine() formats: the
+// last five were not checked, and a string there threw in toFixed
+// (Antigravity's round-6 audit, V-08).
+const PHYSIOLOGY_NUMBERS = ['liver', 'renal', 'cardiac', 'gi', 'temperature', 'altitude', 'pressure', 'shunt',
+    'metabolism', 'respiratoryQuotient', 'haemoglobin', 'bicarbonate', 'ieRatio'];
+
 // The run's text and patient, checked for every kind of run: what the page
 // shows of them is then a checked number or plain text.
 function runTextProblem(r) {
@@ -156,7 +162,7 @@ function runTextProblem(r) {
     const ph = r.physiology;
     if (ph != null) {
         if (typeof ph !== 'object') return 'physiology must give the panel\'s settings.';
-        for (const k of ['liver', 'renal', 'cardiac', 'gi', 'temperature', 'altitude', 'pressure', 'shunt'])
+        for (const k of PHYSIOLOGY_NUMBERS)
             if (ph[k] != null && !(Number.isFinite(ph[k]) && ph[k] >= 0)) return `physiology.${k} must be a number of 0 or more.`;
         if (ph.endobronchial != null && typeof ph.endobronchial !== 'boolean') return 'physiology.endobronchial must be true or false.';
     }
@@ -167,7 +173,7 @@ function runTextProblem(r) {
         if (!Array.isArray(steps) || steps.length > 60) return 'physiologySteps must be a list of at most 60 settings.';
         for (const s of steps) {
             if (!s || typeof s !== 'object' || !Number.isFinite(s.time)) return 'each of physiologySteps needs a time.';
-            for (const k of ['liver', 'renal', 'cardiac', 'gi', 'temperature', 'altitude', 'pressure', 'shunt'])
+            for (const k of PHYSIOLOGY_NUMBERS)
                 if (s[k] != null && !(Number.isFinite(s[k]) && s[k] >= 0)) return `physiologySteps.${k} must be a number of 0 or more.`;
             if (s.endobronchial != null && typeof s.endobronchial !== 'boolean') return 'physiologySteps.endobronchial must be true or false.';
         }
@@ -332,6 +338,25 @@ const TINY_FRACTION = 1e-9;
 // still frames from as far as it goes (the orbit's maxDistance, 1500).
 const HEIGHT_MAX = 1500;
 
+// The physiology line under the title stops 10 px short of the buttons at
+// the top right, measured where they are: a width reserved in CSS for the
+// named buttons (Shafer, 2026-12-04) was too little in another font, and the
+// line ran under "Anesthesia Machine" (CI's viewer tests). Called before
+// anything measures the line (underTitle(), flat.js).
+function fitPhysioLine() {
+    const el = document.getElementById('physio');
+    if (!el) return;
+    const left = el.getBoundingClientRect().left;
+    let edge = window.innerWidth;
+    for (const id of ['machineWindow', 'newWindow']) {
+        const b = document.getElementById(id);
+        if (!b || b.hidden || getComputedStyle(b).display === 'none') continue;
+        const r = b.getBoundingClientRect();
+        if (r.width > 0) edge = Math.min(edge, r.left);
+    }
+    el.style.maxWidth = Math.max(80, edge - left - 10) + 'px';
+}
+
 const VIEWER_RUN_WAIT_MS = 90000;   // how long a window waits for its run before saying so
 
 const Player = {
@@ -388,6 +413,7 @@ const Player = {
         // The 3D view fits its cards to a resized window (the 2D view's draw does);
         // a further view is told.
         window.addEventListener('resize', () => {
+            fitPhysioLine();
             if (this.run && this.view === '3d') Cards.fit('3d');
             const spec = Views.get(this.view);
             if (spec) spec.resize();
@@ -408,7 +434,9 @@ const Player = {
         // Ready, with the token in this page's address, to this origin only.
         if (window.opener) {
             const token = new URLSearchParams(location.search).get('t');
-            try { window.opener.postMessage({ type: 'stanpumpR-viewer-ready', token }, location.origin); } catch (err) { /* opener elsewhere */ }
+            // The view shown, so that a companion reloaded after changing its
+            // view is known again by its hub (Antigravity's round-6 audit, V-02).
+            try { window.opener.postMessage({ type: 'stanpumpR-viewer-ready', token, view: this.view }, location.origin); } catch (err) { /* opener elsewhere */ }
         }
     },
 
@@ -460,6 +488,7 @@ const Player = {
         // With physiology events the line follows the clock (seek())
         this.physioIndex = null;
         this.$('physio').innerHTML = physiologyLine(physiologyAt(r, r.t[0]).ph);
+        fitPhysioLine();
         this.units = microUnits(r.units);
         // Concentration x volume (L) x scale is the amount in units.amount.
         this.scale = r.amountScale != null ? r.amountScale : 1;
@@ -707,6 +736,7 @@ const Player = {
             this.physioIndex = phys.index;
             this.$('physio').innerHTML = physiologyLine(phys.ph) +
                 (phys.index >= 0 ? ` <span class="step">(physiology event${phys.index > 0 || physiologyOff(phys.ph) ? ' at ' + hms(phys.ph.time) : 's: normal'})</span>` : '');
+            fitPhysioLine();
         }
         // Arterial oxygen under the title with an endobronchial tube, amber
         // below 90% (Shafer, 2026-11-19); the cards do not grow. A cooled
@@ -884,6 +914,7 @@ const Player = {
         document.body.classList.toggle('extra-view', !!spec);
         const other = Companions.otherView() === '3d' ? '3D' : '2D';
         this.$('newWindow').title = `Open the ${other} view in a window of its own, playing in step with this one (w)`;
+        this.$('newWindow').textContent = other;
     },
     // Stop: pause and go back to the start.
     stop() {

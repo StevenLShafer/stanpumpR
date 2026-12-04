@@ -149,7 +149,7 @@ Chosen in the build without Shafer's decision, each open for him:
 - The agents and nitrous oxide are shown as the plot shows them (the partial pressure in per cent of a sea-level atmosphere, the expired value diluted by the alveolar dead space) and oxygen in per cent of the dry gas, as a monitor reads FiO2 and EtO2.
 - One vaporizer dial: the agent whose vaporizer is open at the time shown (the higher setting if two are), or the one last open while all are closed. Its full scale is 5% for isoflurane, 8% for sevoflurane and 18% for desflurane.
 - The status compares the flowmeters' total (as set) with the circuit's loss (in the flowmeters' litres); the vapour the vaporizer adds is not counted in the total.
-- The **M** button and the **m** key as the control, and the screen opening only in a window of its own (the first window keeps 2D or 3D).
+- The **Anesthesia Machine** button (**M** until 2026-12-04, when Shafer asked for named buttons that look like buttons) and the **m** key as the control, and the screen opening only in a window of its own (the first window keeps 2D or 3D).
 - The time on the screen is the run's time since its start, as the time bar shows it.
 
 ## Rebuilding after changing `src/`
