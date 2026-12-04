@@ -278,14 +278,13 @@ simulationPlot <- function(
   # Oxygen's two lines likewise (OXYGEN_SITES): with the default blank plasma
   # line only the arterial tension was drawn, which on oxygen with the 10%
   # shunt reads about 62% and looked like the lungs' gas.
+  # Since 2026-12-04 the panel draws the inspired oxygen alone (Shafer: "just
+  # inspired"): its plasma and effect-site rows, the end-tidal oxygen, are
+  # not drawn.
   oxygenRow <- allResults$Drug == "oxygen"
-  if (any(oxygenRow) && normalization == NORMALIZE_NONE) {
-    # (its "effect site" rows repeat the end-tidal line: the arterial tension
-    # has a panel of its own, in mmHg)
-    allResults <- allResults[!(oxygenRow & allResults$Site == "Effect Site"), ]
-    oxygenRow <- allResults$Drug == "oxygen"
-    allResults$Site[oxygenRow & allResults$Site == "Plasma"] <- OXYGEN_SITES[["endTidal"]]
-  }
+  if (any(oxygenRow) && normalization == NORMALIZE_NONE &&
+      any(oxygenRow & allResults$Site == OXYGEN_SITES[["inspired"]]))
+    allResults <- allResults[!(oxygenRow & allResults$Site %in% c("Plasma", "Effect Site")), ]
 
   if (plasmaLinetype == "blank")
   {
@@ -380,6 +379,12 @@ simulationPlot <- function(
   # The blood gases (gasBloodGasEntries())
   bloodGas <- isBloodGasSeries(panelName)
   panelName[bloodGas] <- GAS_BLOOD_GAS_TITLES[panelName[bloodGas]]
+  # The oxygen panel draws the inspired oxygen alone (OXYGEN_SITES), except
+  # under normalization, which keeps its end-tidal line
+  if (normalization == NORMALIZE_NONE)
+    panelName[panelName == "oxygen" &
+              plotTable$Drug %in% allResults$Drug[allResults$Site == OXYGEN_SITES[["inspired"]]]] <-
+      GAS_OXYGEN_PANEL_TITLE
   # Each drug panel's concentration unit, for the compartment panels below
   panelUnits <- NULL
 
@@ -920,22 +925,40 @@ simulationPlot <- function(
   # drug added below once pushed the pump away from the curve it ran.  The
   # compartment panels go between the two, directly under the drug's own
   # (propofol, propofol V2, propofol V3, propofol TCI).
-  drugFactors <- c(do.call(rbind, c(list(drugDefaults$Drug),
-                                    lapply(COMPARTMENT_PANELS, \(comp) paste(drugDefaults$Drug, comp)),
-                                    list(paste(drugDefaults$Drug, "tolerance"),
-                                         paste(drugDefaults$Drug, "tachyphylaxis")),
-                                    pdEffectPanelNames(drugDefaults$Drug),
-                                    list(paste(drugDefaults$Drug, "TCI")))),
-                   "total opioid", PLOT_NAME_INTERACTION, "Recovery", PLOT_NAME_EVENTS)
   # (pdEffectPanelNames() pads with NA for a drug with fewer endpoints)
-  drugFactors <- drugFactors[!is.na(drugFactors)]
-  # The arterial oxygen tension directly under the oxygen panel (Steven L.
-  # Shafer, 2026-12-01: "Put the PaO2 panel directly under oxygen")
-  if ("oxygen" %in% drugFactors)
-    drugFactors <- append(drugFactors, GAS_BLOOD_GAS_SERIES[["arterialOxygen"]],
-                          after = match("oxygen", drugFactors))
+  drugPanels <- function(d) {
+    if (length(d) == 0) return(character(0))
+    p <- c(do.call(rbind, c(list(d),
+                            lapply(COMPARTMENT_PANELS, \(comp) paste(d, comp)),
+                            list(paste(d, "tolerance"), paste(d, "tachyphylaxis")),
+                            pdEffectPanelNames(d),
+                            list(paste(d, "TCI")))))
+    p[!is.na(p)]
+  }
+  # The gas engine's panels come first, before any drug (Steven L. Shafer,
+  # 2026-12-04: "When the gas engine appears, it will always appear at the
+  # top of the graphs, before any drugs are given. The rationale is that for
+  # the gas engine to work, you need both ventilation and a gas (air and/or
+  # oxygen). Those appear at the top. Then the gas and the resulting MAC
+  # value. Then the oxygen results, then the CO2 results."): the ventilation,
+  # the flowmeters (air, oxygen, nitrous oxide), each inhaled agent's
+  # concentration with its compartments, MAC, the inspired oxygen, the
+  # arterial oxygen tension, SpO2, carbon dioxide and the pH (until then the
+  # derived panels, MAC and the blood gases, had no place here and were
+  # drawn after every drug and the Events panel).
+  bg <- GAS_BLOOD_GAS_SERIES
+  agents <- drugDefaults$Drug[drugDefaults$Drug %in% potentAgents()]
+  gasPanelOrder <- c(bg[["ventilation"]], unname(GAS_FLOW_SERIES), drugPanels(agents), "MAC",
+                     drugPanels("oxygen"), bg[["arterialOxygen"]], bg[["saturation"]],
+                     bg[["carbonDioxide"]], bg[["pH"]])
+  others <- drugDefaults$Drug[!isGasDrug(drugDefaults$Drug)]
+  drugFactors <- unique(c(gasPanelOrder, drugPanels(others),
+                          "total opioid", PLOT_NAME_INTERACTION, "Recovery", PLOT_NAME_EVENTS))
   plotTable$Factor <- factor(plotTable$Drug, levels = drugFactors, ordered = TRUE)
-  plotTable <- plotTable[order(plotTable$Factor),]
+  # ... and the Events panel last of all (Shafer, 2026-12-04: "Events will
+  # appear last"), after the panels with no place above (the opioid
+  # receptor's), which are ordered after every named one
+  plotTable <- plotTable[order(plotTable$Drug == PLOT_ID_EVENTS, plotTable$Factor), ]
 
   # Each panel's own series, followed by its companions', so that the legend
   # lists "propofol (Schnider)" under propofol and the colour scale knows
@@ -968,7 +991,7 @@ simulationPlot <- function(
   )
   # The blood gases' own lines (gasBloodGasEntries())
   linetypes <- c(linetypes, stats::setNames(c("solid", "dashed", "solid"), BLOOD_GAS_SITES))
-  linetypes <- c(linetypes, stats::setNames(c("dotted", "solid", "dotdash"), OXYGEN_SITES))
+  linetypes <- c(linetypes, stats::setNames("solid", OXYGEN_SITES))
   linetypes <- c(linetypes, stats::setNames(c("dashed", "solid", "dotted"), VENTILATION_SITES))
 
   # Step A1: create plotObject with lines from `plotResults`
@@ -1218,15 +1241,21 @@ simulationPlot <- function(
       yFloor <- rbind(yFloor, data.frame(Wrap = plotTable$Wrap[adaptationRows], Y = 100))
     # The arterial pH (gasBloodGasEntries()): from zero, 7.2 to 7.6 would be
     # a ripple along the top.  The panel holds at least 7.3 to 7.5.  And the
-    # oxygen saturation always runs to 100%.
+    # oxygen saturation (SpO2) runs from 80 to 100%, lower only to show a
+    # desaturation below 80, in steps of 5 and never below 50, where the
+    # simulation stops (Shafer, 2026-12-04: "the sat panel should probably be
+    # drawn from 80 to 100%, only dropping lower to accommodate a
+    # desaturation down to 50%"; gasSaturationAxis())
     if (normalization == NORMALIZE_NONE) {
       for (i in which(plotTable$Drug == GAS_BLOOD_GAS_SERIES[["pH"]])) {
         yFloor$Y[i] <- 7.3
         yFloor <- rbind(yFloor, data.frame(Wrap = plotTable$Wrap[i], Y = 7.5))
       }
-      saturationRows <- plotTable$Drug == GAS_BLOOD_GAS_SERIES[["saturation"]]
-      if (any(saturationRows))
-        yFloor <- rbind(yFloor, data.frame(Wrap = plotTable$Wrap[saturationRows], Y = 100))
+      for (i in which(plotTable$Drug == GAS_BLOOD_GAS_SERIES[["saturation"]])) {
+        yFloor$Y[i] <- gasSaturationAxis(data$Y[as.character(data$Wrap) ==
+                                                  as.character(plotTable$Wrap[i])])[1]
+        yFloor <- rbind(yFloor, data.frame(Wrap = plotTable$Wrap[i], Y = 100))
+      }
     }
     plotObject <- plotObject +
       ggplot2::geom_blank(data = yFloor, ggplot2::aes(y = Y), inherit.aes = FALSE) +

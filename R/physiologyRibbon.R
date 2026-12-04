@@ -74,12 +74,13 @@ physiologyRibbons <- function(data, nominal, drugs, wraps, maximum = Inf)
     wrap <- as.character(wraps[match(d, drugs)])
     shown <- data[data$Drug == d & as.character(data$Wrap) == wrap & !is.na(data$Y), ,
                   drop = FALSE]
-    # Oxygen's lines are drawn under names of their own (OXYGEN_SITES): the
-    # end-tidal is its plasma series (the arterial tension has its own panel)
+    # Oxygen's line is drawn under a name of its own (OXYGEN_SITES): the
+    # inspired oxygen, which the nominal entry carries under the same name
+    # (until 2026-12-04 the panel drew the end-tidal, its plasma series)
     shown$Site <- as.character(shown$Site)
-    shown$Site[shown$Site == OXYGEN_SITES[["endTidal"]]] <- "Plasma"
     site <- if (any(shown$Site == "Effect Site")) "Effect Site" else
-      if (any(shown$Site == "Plasma")) "Plasma" else next
+      if (any(shown$Site == "Plasma")) "Plasma" else
+        if (any(shown$Site == OXYGEN_SITES[["inspired"]])) OXYGEN_SITES[["inspired"]] else next
     a <- shown[shown$Site == site, c("Time", "Y"), drop = FALSE]
     n <- nominal[[d]]$results
     if (is.null(n)) next

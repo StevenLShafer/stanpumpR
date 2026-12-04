@@ -52,7 +52,7 @@ test_that("gas entries carry every field simulationPlot's Step D1 reads", {
   sim <- simulateGases(DT, weight = 70, age = 40, maximum = 60)
   ent <- gasDrugEntries(sim, DT, getDrugDefaultsGlobal(FALSE), 60)
 
-  expect_setequal(names(ent), c("oxygen", "PaO2", "sevoflurane", "MAC"))
+  expect_setequal(names(ent), c("oxygen", "PaO2", "SaO2", "sevoflurane", "MAC", "oxygen flow"))
 
   needed <- c("drug", "Color", "Concentration.Units", "typical",
               "lowerTypical", "upperTypical", "MEAC", "endCe",
@@ -80,7 +80,7 @@ test_that("gas Site values stay inside the plot's factor levels", {
   # (and the oxygen panel's inspired line, a level of its own, OXYGEN_SITES)
   expect_true(all(sites %in% c("Plasma", "Effect Site",
                                "CpNormCp", "CeNormCp", "CpNormCe", "CeNormCe",
-                               OXYGEN_SITES[c("inspired", "saturation")])))
+                               OXYGEN_SITES[["inspired"]])))
   expect_true(OXYGEN_SITES[["inspired"]] %in% ent$oxygen$results$Site)
 
   # Alveolar became Plasma and brain became Effect Site
@@ -165,7 +165,7 @@ test_that("gases and IV drugs plot together", {
   sim   <- simulateGases(DT, weight = 70, age = 50, maximum = 60)
   drugs <- c(ivDrugs, gasDrugEntries(sim, gasDT, getDrugDefaultsGlobal(FALSE), 60))
 
-  expect_setequal(names(drugs), c("propofol", "oxygen", "PaO2", "sevoflurane", "MAC"))
+  expect_setequal(names(drugs), c("propofol", "oxygen", "PaO2", "SaO2", "sevoflurane", "MAC", "oxygen flow"))
 
   p <- simulationPlot(
     drugs         = drugs,
@@ -220,5 +220,5 @@ test_that("a ventilation row alone is drawn: the ventilation and carbon dioxide 
     data.frame(Drug = c("ventilation", ""), Time = "", Dose = "", Units = ""), 70))
   sim <- simulateGases(ruled, weight = 70, age = 40, maximum = 10, height = 170, sex = "male")
   e <- gasDrugEntries(sim, ruled, maximum = 10, age = 40, bloodGases = "carbonDioxide")
-  expect_setequal(names(e), c("oxygen", "PaO2", "minuteVentilation", "carbonDioxide"))
+  expect_setequal(names(e), c("oxygen", "PaO2", "SaO2", "minuteVentilation", "carbonDioxide", "air flow"))
 })

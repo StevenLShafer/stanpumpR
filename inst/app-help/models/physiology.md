@@ -728,8 +728,8 @@ in the table's patient the arterial carbon dioxide settles at 29 mmHg and the
 pH at 7.54 with a quotient of 0.7, at 32 mmHg and 7.49 with 0.8, and at
 38 mmHg and 7.41 with 1.0. The alveolar oxygen hardly moves, and the arterial
 oxygen follows the pH along the dissociation curve. The carbon dioxide, the
-carbon dioxide is always drawn for a ventilated patient, and the pH and the
-saturation can be (*Carbon dioxide, pH and oxygen saturation*, below).
+carbon dioxide and the saturation are always drawn for a ventilated patient,
+and the pH can be (*Carbon dioxide, pH and oxygen saturation*, below).
 
 The sliders set oxygen consumption and carbon dioxide production, and nothing
 flows the other way: neither changes cardiac output, ventilation or any
@@ -763,10 +763,15 @@ GasMan](help:models/gas-differences)).
 A ventilated patient's plot always has a **ventilation** panel (the
 ventilation set and the ventilation delivered, L/min) and a **carbon dioxide** panel, because a
 change at the ventilator or in the fresh gas flow changes the carbon dioxide
-(Steven Shafer, 30 November 2026). Tick **Arterial pH and oxygen saturation**
-under Graph Options, offered while the dose table has a ventilation row, and
-two more panels join it (28 November 2026). The saturation is also the
-oxygen panel's SpO2 line.
+(Steven Shafer, 30 November 2026), and with oxygen in the gas an **SpO2**
+panel, the arterial saturation, under the arterial oxygen tension's (Steven
+Shafer, 4 December 2026: "SpO2 (it needs it's own graph - this reverses my
+earlier call)"; from 30 November it was a line on the oxygen panel). Tick
+**Arterial pH** under Graph Options, offered while the dose table has a
+ventilation row, and the pH panel joins them under the carbon dioxide's (28
+November 2026; until 4 December 2026 the box also added the saturation).
+The gas engine's panels are at the top of the plot, in the order given on
+[Inhaled agents](help:inhaled-agents).
 
 **Carbon dioxide** has two lines, in mmHg. The solid line is the end-tidal
 tension, what a capnograph reads: the alveolar tension less 10% for the
@@ -799,9 +804,13 @@ independent audits found it.)
 bicarbonate, pH = 6.1 + log10(HCO₃ / (0.0307 × PaCO₂)). The band is 7.35 to
 7.45, and the panel does not start at zero.
 
-**O2 saturation** is the arterial saturation, from the arterial oxygen tension
-on the dissociation curve at the blood's own pH, carbon dioxide and
-temperature (*The dissociation curve*, below). The band is 95 to 100%.
+**SpO2** is the arterial saturation, from the arterial oxygen tension on the
+dissociation curve at the blood's own pH, carbon dioxide and temperature
+(*The dissociation curve*, below); no pulse oximeter is modelled. The band is
+95 to 100%. The axis runs from 80 to 100%, and lower only to show a
+desaturation below 80, never below 50, where the simulation stops (Steven
+Shafer, 4 December 2026: "the sat panel should probably be drawn from 80 to
+100%, only dropping lower to accommodate a desaturation down to 50%").
 
 These panels' lines are drawn whatever the plasma and effect-site line types,
 and their hover gives the numbers. They are not drawn under normalization.
@@ -930,7 +939,7 @@ of blood leaving the ventilated lung (*The dissociation curve*, below),
 less the shunt's share of the body's oxygen use. The oxygen the ventilated lung
 loads into its blood then equals the body's use exactly, the same oxygen the
 gas engine draws from the alveoli. The result is the **Arterial oxygen**
-panel, in mmHg, directly under the oxygen panel; the hover gives the PaO2 and
+panel, in mmHg, directly under the inspired oxygen panel, with SpO2 under it; the hover gives the PaO2 and
 the SaO2, and the Visualizer shows them
 under its title, with a tube or without. For a 70 kg patient at a cardiac output
 of 5 L/min and oxygen use of 0.25 L/min, breathing 2% sevoflurane in 6 L/min of

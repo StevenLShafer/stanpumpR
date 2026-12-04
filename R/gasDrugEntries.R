@@ -95,9 +95,11 @@ GAS_FLOW_GASES <- c("air", "oxygen", "nitrousOxide")
 #' @param age patient age in years, for the age-adjusted thresholds
 #' @param macThreshold threshold for the MAC series, in multiples of MAC
 #' @param bloodGases \code{"carbonDioxide"} to add the carbon dioxide panel
-#'   alone; TRUE to add the carbon dioxide, pH and oxygen
-#'   saturation series (\code{GAS_BLOOD_GAS_SERIES}), for a run that carries
-#'   carbon dioxide as a state
+#'   alone; TRUE to add the carbon dioxide and pH series
+#'   (\code{GAS_BLOOD_GAS_SERIES}), for a run that carries carbon dioxide as
+#'   a state.  The arterial oxygen tension and saturation (SpO2) come with
+#'   the oxygen panel whatever this is, and each fresh gas in the dose table
+#'   has a flowmeter's panel (\code{gasFlowEntries()}).
 #' @param phStat whether the arterial carbon dioxide, pH and oxygen tension are
 #'   shown at the patient's temperature (the pH-stat display) rather than as a
 #'   blood gas machine reads them at 37 C (alpha-stat, the default).  It
@@ -217,18 +219,15 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
       # for the hover
       out[[g]]$oxygenLines <- data.frame(Time = sim$timeLine, FiO2 = inspired$Y, EtO2 = alv$Y)
     }
-    # The arterial saturation, as the pulse oximeter shows it, a fourth line
-    # (Shafer, 2026-11-30: "On the oxygen graph please add SpO2 as well")
+    # The arterial oxygen tension, a panel of its own in mmHg, and the
+    # arterial saturation, as the pulse oximeter shows it, a panel of its own
+    # in per cent (Shafer, 2026-12-04: "SpO2 (it needs it's own graph - this
+    # reverses my earlier call)"; from 2026-11-30 to 2026-12-04 it was a line
+    # on the oxygen panel)
     if (g == "oxygen" && !is.null(arterialO2)) {
-      saturation <- data.frame(Drug = g, Time = arterialO2$Time,
-                               Site = OXYGEN_SITES[["saturation"]],
-                               Y = arterialO2$SaO2, stringsAsFactors = FALSE)
-      out[[g]]$results <- rbind(out[[g]]$results,
-                                saturation[saturation$Time <= maximum, names(out[[g]]$results)])
-    }
-    # The arterial oxygen tension, a panel of its own in mmHg
-    if (g == "oxygen" && !is.null(arterialO2))
       out[[GAS_BLOOD_GAS_SERIES[["arterialOxygen"]]]] <- gasArterialOxygenEntry(sim, arterialO2, xout)
+      out[[GAS_BLOOD_GAS_SERIES[["saturation"]]]] <- gasSaturationEntry(arterialO2, xout)
+    }
     # After a physiology event that changes the temperature, the threshold
     # line steps with it, as the time until threshold does (thresholdSteps();
     # Shafer, 2026-11-25, Gemini's gas-engine audit, C-01)
@@ -315,12 +314,124 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
 
   # The carbon dioxide panel alone ("carbonDioxide", what the app draws with
   # every gas run; Shafer, 2026-11-30: "When the gas engine is started, we
-  # should add End tidal CO2 as well"), or with the pH and the saturation
+  # should add End tidal CO2 as well"), or with the pH
   if (isTRUE(bloodGases) || identical(bloodGases, "carbonDioxide"))
     out <- c(out, gasBloodGasEntries(sim, xout, phStat,
                                      carbonDioxideOnly = !isTRUE(bloodGases),
                                      gasDose = gasDose))
+  # The flowmeters' settings, a panel per fresh gas in the dose table
+  # (gasFlowEntries(); Shafer, 2026-12-04)
+  c(out, gasFlowEntries(sim, gasDose, xout, drugDefaults))
+}
+
+#' The flowmeters' panels: air, oxygen and nitrous oxide, L/min
+#'
+#' Steven L. Shafer, 2026-12-04: "the order of the plots should be:
+#' Ventilatory rate, air (if it appears in the dose table, in l/m), oxygen (if
+#' it appears in the dose table, in l/min) ... for the gas engine to work, you
+#' need both ventilation and a gas (air and/or oxygen). Those appear at the
+#' top", and "I forgot about nitrous. It would be a panel also, after air and
+#' oxygen if it appears in the dose table."  Each is the setting in force, as
+#' entered at the flowmeter (a step at each row of the dose table, read as the
+#' ventilation set is, \code{gasSettingAtRows()}), with no band and no
+#' threshold.  Drawn as the blood gases are (\code{isBloodGasSeries()}), but
+#' not a derived series: a click on it is a click on its gas
+#' (\code{gasFlowSeriesGas()}).
+#' @param sim simulateGases()'s value
+#' @param gasDose the gas rows of the dose table
+#' @param xout the equispaced output times
+#' @param drugDefaults the drug defaults table, for the gases' colours
+#' @returns a named list of entries, one per fresh gas in the dose table
+#' @keywords internal
+gasFlowEntries <- function(sim, gasDose, xout, drugDefaults = NULL)
+{
+  if (is.null(sim$timeLine) || is.null(gasDose) || nrow(gasDose) == 0) return(list())
+  if (is.null(drugDefaults)) drugDefaults <- getDrugDefaultsGlobal()
+  out <- list()
+  for (g in names(GAS_FLOW_SERIES)) {
+    rows <- gasDose[as.character(gasDose$Drug) == g, , drop = FALSE]
+    if (nrow(rows) == 0) next
+    set <- gasSettingAtRows(sim, rows)
+    if (is.null(set)) next
+    name <- GAS_FLOW_SERIES[[g]]
+    y <- data.frame(Time = sim$timeLine, Y = set)
+    color <- drugDefaults$Color[match(g, drugDefaults$Drug)]
+    e <- gasEntry(drug = name, alveolar = y, brain = y, xout = xout, drugDefaults = NULL,
+                  unitLabel = "L/min", typical = c(lower = 0, typical = 0, upper = 0),
+                  color = if (length(color) == 1 && !is.na(color)) color else "#666666")
+    e$bloodGas <- TRUE
+    e$flow <- data.frame(Time = sim$timeLine, set = set)
+    out[[name]] <- e
+  }
   out
+}
+
+#' The setting of a dose-table row in force at each point of a gas run
+#'
+#' The engine's row at the time of a change is the end of the interval before
+#' it (its value is the earlier setting's), so the setting beside it is the
+#' earlier one too (Gemini's round-4 audit, E-01); the first row is the
+#' start, and the second row of a time recorded twice (a physiology step) is
+#' the start of the next interval (Devin's review of PR 1176).  Before the
+#' first row the setting is 0.
+#' @param sim simulateGases()'s value
+#' @param rows the dose-table rows of one setting (Time in minutes, Dose)
+#' @returns a value per point of \code{sim$timeLine}, or NULL without a row
+#' @keywords internal
+gasSettingAtRows <- function(sim, rows)
+{
+  rows <- data.frame(Time = suppressWarnings(as.numeric(rows$Time)),
+                     Dose = suppressWarnings(as.numeric(rows$Dose)))
+  rows <- rows[!is.na(rows$Time) & !is.na(rows$Dose), , drop = FALSE]
+  # (of several rows at one time the engine reads the last)
+  rows <- rows[order(rows$Time, seq_len(nrow(rows))), , drop = FALSE]
+  if (nrow(rows) == 0) return(NULL)
+  i <- findInterval(sim$timeLine, rows$Time, left.open = TRUE)
+  i[1] <- findInterval(sim$timeLine[1], rows$Time)
+  again <- duplicated(sim$timeLine)
+  i[again] <- findInterval(sim$timeLine[again], rows$Time)
+  c(0, rows$Dose)[i + 1]
+}
+
+#' The SpO2 panel's axis
+#'
+#' 80 to 100\% (\code{GAS_SPO2_AXIS_FLOOR}), lower only to show a
+#' desaturation below 80: then from the run's lowest value, rounded down to
+#' a multiple of 5, never below 50, where the simulation stops
+#' (\code{GAS_HYPOXIA_STOP_SATURATION}).  A geom_blank floor: a value drawn
+#' below it (a run that starts below 50 at altitude) still widens the axis.
+#' @param y the saturations drawn, per cent
+#' @returns the axis's bottom and top
+#' @keywords internal
+gasSaturationAxis <- function(y)
+{
+  y <- y[is.finite(y)]
+  lowest <- if (length(y) == 0) 100 else min(y)
+  bottom <- if (lowest >= GAS_SPO2_AXIS_FLOOR) GAS_SPO2_AXIS_FLOOR else
+    max(GAS_HYPOXIA_STOP_SATURATION, 5 * floor(lowest / 5))
+  c(bottom, 100)
+}
+
+#' The arterial oxygen saturation's entry: a panel of its own, per cent
+#'
+#' Named SpO2 as the pulse oximeter names it; it is the engine's SaO2, no
+#' oximeter being modelled.  Its band is \code{GAS_SPO2_BAND}, its axis 80 to
+#' 100\% unless the run desaturates below 80 (\code{simulationPlot()};
+#' Shafer, 2026-12-04: "the sat panel should probably be drawn from 80 to
+#' 100\%, only dropping lower to accommodate a desaturation down to 50\%").
+#' @param arterialO2 gasArterialOxygen()'s value
+#' @param xout the equispaced output times
+#' @keywords internal
+gasSaturationEntry <- function(arterialO2, xout)
+{
+  name <- GAS_BLOOD_GAS_SERIES[["saturation"]]
+  y <- data.frame(Time = arterialO2$Time, Y = arterialO2$SaO2)
+  e <- gasEntry(drug = name, alveolar = y, brain = y, xout = xout, drugDefaults = NULL,
+                unitLabel = "%", typical = GAS_SPO2_BAND,
+                color = GAS_BLOOD_GAS_COLORS[[name]])
+  e$bloodGas <- TRUE
+  e$arterialOxygen <- arterialO2
+  e
 }
 
 #' The series of the blood gases: carbon dioxide, pH and oxygen saturation
@@ -333,7 +444,30 @@ GAS_BLOOD_GAS_SERIES <- c(ventilation = "minuteVentilation", carbonDioxide = "ca
 #' @rdname GAS_BLOOD_GAS_SERIES
 #' @keywords internal
 GAS_BLOOD_GAS_TITLES <- c(minuteVentilation = "Ventilation", carbonDioxide = "Carbon dioxide",
-                          pH = "Arterial pH", SaO2 = "O2 saturation", PaO2 = "Arterial oxygen")
+                          pH = "Arterial pH", SaO2 = "SpO2", PaO2 = "Arterial oxygen",
+                          `air flow` = "Air", `oxygen flow` = "Oxygen",
+                          `nitrousOxide flow` = "Nitrous oxide")
+#' The flowmeters' panels (\code{gasFlowEntries()}), by gas: the setting of
+#' each fresh gas in the dose table, L/min
+#' @rdname GAS_BLOOD_GAS_SERIES
+#' @keywords internal
+GAS_FLOW_SERIES <- c(air = "air flow", oxygen = "oxygen flow", nitrousOxide = "nitrousOxide flow")
+#' The SpO2 panel's band, 95 to 100\% (Claude's choice of 2026-12-04, a
+#' \code{[decision]} for Steven L. Shafer: the saturation the arterial
+#' oxygen panel's band, 75 to 100 mmHg, gives), and the floor of its axis,
+#' 80\%, which the axis passes only to show a desaturation below it
+#' @rdname GAS_BLOOD_GAS_SERIES
+#' @keywords internal
+GAS_SPO2_BAND <- c(lower = 95, typical = 97.5, upper = 100)
+#' @rdname GAS_BLOOD_GAS_SERIES
+#' @keywords internal
+GAS_SPO2_AXIS_FLOOR <- 80
+#' The title of the oxygen panel, which draws the inspired oxygen alone
+#' (Shafer, 2026-12-04: "inspired Oxygen \% (remove end-tidal, just
+#' inspired)")
+#' @rdname GAS_BLOOD_GAS_SERIES
+#' @keywords internal
+GAS_OXYGEN_PANEL_TITLE <- "Inspired oxygen"
 #' @rdname GAS_BLOOD_GAS_SERIES
 #' @keywords internal
 GAS_BLOOD_GAS_COLORS <- c(minuteVentilation = "#3F51B5", carbonDioxide = "#8C564B",
@@ -409,8 +543,15 @@ VENTILATION_SITES <- c(set = "Ventilation set", delivered = "Ventilation deliver
 #' oximeter names it (Shafer, 2026-11-30: "On the oxygen graph please add
 #' SpO2 as well (saturation)"); it is the engine's SaO2, no oximeter being
 #' modelled, and shares the panel's 0 to 100 axis.
+#'
+#' Since 2026-12-04 the panel draws the inspired oxygen alone, solid, and is
+#' titled "Inspired oxygen" (Shafer, that day: "inspired Oxygen \% (remove
+#' end-tidal, just inspired), Arterial oxygen, SpO2 (it needs it's own graph
+#' - this reverses my earlier call)"): the end-tidal oxygen is no longer
+#' drawn, and the saturation is a panel of its own
+#' (\code{gasSaturationEntry()}).
 #' @keywords internal
-OXYGEN_SITES <- c(inspired = "FiO2", endTidal = "EtO2", saturation = "SpO2")
+OXYGEN_SITES <- c(inspired = "FiO2")
 
 #' The body in force at each row of a gas run
 #' @param sim simulateGases()'s value
@@ -681,10 +822,8 @@ gasBloodGasEntries <- function(sim, xout, phStat = FALSE, carbonDioxideOnly = FA
                             if (gasNormothermic(sim)) GAS_PH_UNITS[["plain"]] else
                               if (phStat) GAS_PH_UNITS[["phStat"]] else GAS_PH_UNITS[["alpha"]],
                             c(lower = 7.35, typical = 7.40, upper = 7.45))
-  ao <- gasArterialOxygen(sim)
-  if (!is.null(ao))
-    out[[s[["saturation"]]]] <- entry(s[["saturation"]], ao$SaO2, ao$SaO2, "%",
-                                      c(lower = 95, typical = 97.5, upper = 100))
+  # (the saturation is a panel of every oxygen run since 2026-12-04,
+  # gasSaturationEntry())
   out
 }
 
@@ -727,7 +866,15 @@ bloodGasHover <- function(series, drugs, x, phStat = FALSE)
   if (series == s[["saturation"]]) {
     ao <- drugs[[s[["saturation"]]]]$results
     ao <- ao[ao$Site == "Plasma", ]
-    return(paste0("arterial oxygen saturation ", signif(seriesStepAt(ao$Time, ao$Y, x), 3), "%"))
+    return(paste0("SpO2 ", signif(seriesStepAt(ao$Time, ao$Y, x), 3),
+                  "% (the arterial oxygen saturation)"))
+  }
+  # A flowmeter's panel (gasFlowEntries()): the setting in force
+  if (series %in% GAS_FLOW_SERIES) {
+    f <- drugs[[series]]$flow
+    if (is.null(f)) return("")
+    return(paste0(tolower(GAS_BLOOD_GAS_TITLES[[series]]), " ",
+                  signif(seriesStepAt(f$Time, f$set, x), 3), " L/min at the flowmeter"))
   }
   if (is.null(bg)) return("")
   if (series == s[["pH"]])
@@ -740,17 +887,51 @@ bloodGasHover <- function(series, drugs, x, phStat = FALSE)
          "arterial ", round(at(bg$PaCO2)), " mmHg", how)
 }
 
-#' Is this series one of the blood gases?
+#' What the hover says on the oxygen panel: the inspired oxygen
+#'
+#' The panel draws the inspired oxygen alone since 2026-12-04
+#' (\code{OXYGEN_SITES}); the end-tidal oxygen, which it no longer draws, and
+#' the saturation, which has a panel of its own, are not said.
+#' @param entry the oxygen entry
+#' @param x the time, minutes
+#' @returns one string, without the time; NULL without the lines
+#' @keywords internal
+oxygenPanelHover <- function(entry, x)
+{
+  ol <- entry$oxygenLines
+  if (is.null(ol)) return(NULL)
+  paste0("FiO2 ", signif(seriesStepAt(ol$Time, ol$FiO2, x), 3), "%")
+}
+
+#' Is this series one of the blood gases, or a flowmeter's panel?
+#'
+#' What the plot draws as a blood gas: lines of its own, its band its normal
+#' range, its title from \code{GAS_BLOOD_GAS_TITLES}, not in the colour
+#' legend and not under normalization.  The flowmeters' panels
+#' (\code{GAS_FLOW_SERIES}) are drawn so too.
 #' @param drug one or more series names
 #' @returns logical vector
 #' @keywords internal
-isBloodGasSeries <- function(drug) drug %in% GAS_BLOOD_GAS_SERIES
+isBloodGasSeries <- function(drug) drug %in% c(GAS_BLOOD_GAS_SERIES, GAS_FLOW_SERIES)
 
 #' Is this series derived, with no dose of its own (MAC, the blood gases)?
+#'
+#' A flowmeter's panel is not: a click on it is a click on its gas
+#' (\code{gasFlowSeriesGas()}).
 #' @param drug one or more series names
 #' @returns logical vector
 #' @keywords internal
 isDerivedGasSeries <- function(drug) drug %in% c("MAC", GAS_BLOOD_GAS_SERIES)
+
+#' The gas a flowmeter's panel is the setting of
+#' @param drug one or more series names
+#' @returns the gas for a flowmeter's panel, the name unchanged otherwise
+#' @keywords internal
+gasFlowSeriesGas <- function(drug)
+{
+  i <- match(drug, GAS_FLOW_SERIES)
+  ifelse(is.na(i), drug, names(GAS_FLOW_SERIES)[i])
+}
 
 
 #' Typical-range band for a gas facet
@@ -887,5 +1068,5 @@ gasEntry <- function(drug, alveolar, brain, xout, drugDefaults,
 #' @export
 isGasSeries <- function(drug)
 {
-  drug %in% c(gasDrugNames(), "MAC", GAS_BLOOD_GAS_SERIES)
+  drug %in% c(gasDrugNames(), "MAC", GAS_BLOOD_GAS_SERIES, GAS_FLOW_SERIES)
 }

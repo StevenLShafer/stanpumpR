@@ -13,6 +13,7 @@ isDerivedGasSeries(drug)
 logical vector
 }
 \description{
-Is this series derived, with no dose of its own (MAC, the blood gases)?
+A flowmeter's panel is not: a click on it is a click on its gas
+(\code{gasFlowSeriesGas()}).
 }
 \keyword{internal}

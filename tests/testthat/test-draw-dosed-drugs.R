@@ -138,7 +138,8 @@ test_that("an inhaled agent chosen at startup is drawn at 0, on air", {
     expect_gt(min(o2$Y[o2$Site == "Plasma"]), 11)
     # with the ventilation and the carbon dioxide every gas run draws
     expect_setequal(plottedDrugs(simulationPlotRetval()),
-                    c("oxygen", "PaO2", "sevoflurane", "MAC", "minuteVentilation", "carbonDioxide"))
+                    c("oxygen", "PaO2", "SaO2", "sevoflurane", "MAC", "minuteVentilation",
+                      "carbonDioxide", GAS_FLOW_SERIES[["air"]]))
   })
 })
 

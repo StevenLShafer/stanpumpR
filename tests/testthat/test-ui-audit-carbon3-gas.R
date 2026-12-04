@@ -53,7 +53,10 @@ test_that("H2.1: no fresh gas on the ideal circuit plots over a week, and nothin
       # Nitrogen stays what the patient held: nothing is breathed in or out.
       expect_lte(max(sim$state$nitrogen[, 2]), 100 * AIR_FRACTION_N2 + 1e-9)
       entries <- gasDrugEntries(sim, DT, getDrugDefaultsGlobal(), maximum, age = 40)
-      expect_setequal(names(entries), c("sevoflurane", "MAC"))
+      # (an oxygen row at 0 has its flowmeter's panel at 0, as every gas in
+      # the dose table is drawn, Shafer 2026-12-04)
+      expect_setequal(names(entries), c("sevoflurane", "MAC",
+                                        if ("oxygen" %in% DT$Drug) GAS_FLOW_SERIES[["oxygen"]]))
     }
   }
   # The plots that did not fail were wrong too: alveolar nitrogen reached

@@ -26,5 +26,14 @@ oxygen saturation, per cent of haemoglobin, named SpO2 as the pulse
 oximeter names it (Shafer, 2026-11-30: "On the oxygen graph please add
 SpO2 as well (saturation)"); it is the engine's SaO2, no oximeter being
 modelled, and shares the panel's 0 to 100 axis.
+
+Since 2026-12-04 the panel draws the inspired oxygen alone, solid, and is
+titled "Inspired oxygen" (Shafer, that day: "inspired Oxygen \\% (remove
+end-tidal, just inspired), Arterial oxygen, SpO2 (it needs it's own graph
+\itemize{
+\item this reverses my earlier call)"): the end-tidal oxygen is no longer
+drawn, and the saturation is a panel of its own
+(\code{gasSaturationEntry()}).
+}
 }
 \keyword{internal}

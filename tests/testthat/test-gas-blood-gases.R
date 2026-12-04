@@ -16,19 +16,28 @@ bgEvent <- function(time, ...)
   physiologyEventsFrom(eventTableRows(Time = time, Event = PHYSIOLOGY_EVENT_NAME,
                                       Settings = physiologyEventEncode(c(...))))
 
-test_that("the blood gases are three derived series, added only when asked for", {
+test_that("the blood gases are derived series, the pH added only when asked for", {
   sim <- bgSim()
   plain <- gasDrugEntries(sim, bgRows(), maximum = 60, age = 40)
-  # (the arterial oxygen tension's panel comes with the oxygen panel)
-  pa <- GAS_BLOOD_GAS_SERIES[["arterialOxygen"]]
-  expect_equal(names(plain)[isBloodGasSeries(names(plain))], pa)
+  # (the arterial oxygen tension's and the saturation's panels come with the
+  # oxygen panel, since 2026-12-04 the saturation too; the oxygen flowmeter's
+  # panel with oxygen in the dose table)
+  withOxygen <- unname(GAS_BLOOD_GAS_SERIES[c("arterialOxygen", "saturation")])
+  expect_setequal(names(plain)[isBloodGasSeries(names(plain))],
+                  c(withOxygen, GAS_FLOW_SERIES[["oxygen"]]))
   e <- gasDrugEntries(sim, bgRows(), maximum = 60, age = 40, bloodGases = TRUE)
-  expect_equal(names(e), c(names(plain), setdiff(unname(GAS_BLOOD_GAS_SERIES), pa)))
+  expect_setequal(names(e), c(names(plain), setdiff(unname(GAS_BLOOD_GAS_SERIES), withOxygen)))
   # The other entries are as they were
   expect_equal(e[names(plain)], plain)
-  expect_true(all(isGasSeries(GAS_BLOOD_GAS_SERIES)))
+  expect_true(all(isGasSeries(c(GAS_BLOOD_GAS_SERIES, GAS_FLOW_SERIES))))
   expect_true(all(isDerivedGasSeries(c("MAC", GAS_BLOOD_GAS_SERIES))))
   expect_false(isDerivedGasSeries("oxygen"))
+  # A flowmeter's panel is drawn as a blood gas is, but a click on it is a
+  # click on its gas
+  expect_true(all(isBloodGasSeries(GAS_FLOW_SERIES)))
+  expect_false(any(isDerivedGasSeries(GAS_FLOW_SERIES)))
+  expect_equal(gasFlowSeriesGas(c(unname(GAS_FLOW_SERIES), "propofol")),
+               c("air", "oxygen", "nitrousOxide", "propofol"))
   # None for a run without the carbon dioxide state (GasMan's mode)
   gm <- bgSim(volumeConversion = FALSE)
   expect_equal(names(gasDrugEntries(gm, bgRows(), maximum = 60, age = 40, bloodGases = TRUE)),
@@ -114,7 +123,7 @@ test_that("the hover reads the panel in its own words", {
                        round(at(co2$PETCO2)), round(at(co2$PaCO2))))
   expect_equal(bloodGasHover("pH", e, 30),
                sprintf("arterial pH %.2f (as read at 37 °C)", at(co2$pH)))
-  expect_match(bloodGasHover("SaO2", e, 30), "^arterial oxygen saturation [0-9.]+%$")
+  expect_match(bloodGasHover("SaO2", e, 30), "^SpO2 [0-9.]+% \\(the arterial oxygen saturation\\)$")
   stat <- gasDrugEntries(sim, bgRows(), maximum = 60, age = 40, bloodGases = TRUE, phStat = TRUE)
   expect_match(bloodGasHover("pH", stat, 30, TRUE), "(in vivo)", fixed = TRUE)
   # At 37 C there is one reading, and nothing to say about which
@@ -128,7 +137,7 @@ test_that("the plot draws the three panels, pH off zero, with their normal range
   p <- simulationPlot(e, events = NULL, drugDefaults = getDrugDefaultsGlobal(),
                       eventDefaults = NULL)
   wraps <- unique(as.character(p$plotResults$Wrap))
-  expect_true(all(c("Carbon dioxide\n(mmHg)", "Arterial pH\n(arterial)", "O2 saturation\n(%)") %in%
+  expect_true(all(c("Carbon dioxide\n(mmHg)", "Arterial pH\n(arterial)", "SpO2\n(%)") %in%
                     wraps))
   built <- ggplot2::ggplot_build(p$plotObject)
   panels <- built$layout$layout
@@ -140,7 +149,7 @@ test_that("the plot draws the three panels, pH off zero, with their normal range
   expect_gt(ph[1], 7)
   expect_lt(ph[2], 7.8)
   expect_lte(range("Carbon dioxide\n(mmHg)")[1], 0)
-  expect_gte(range("O2 saturation\n(%)")[2], 100)
+  expect_gte(range("SpO2\n(%)")[2], 100)
   # Not in the legend: the panel's title says what it is
   breaks <- built$plot$scales$get_scales("colour")$get_breaks()
   expect_false(any(GAS_BLOOD_GAS_SERIES %in% breaks))
@@ -227,6 +236,7 @@ test_that("the blood gas lines are drawn whatever the line types, and not under 
   expect_equal(sites("carbonDioxide"), sort(unname(BLOOD_GAS_SITES[c("endTidal", "arterial")])))
   expect_equal(sites("pH"), BLOOD_GAS_SITES[["single"]])
   expect_equal(sites("SaO2"), BLOOD_GAS_SITES[["single"]])
+  expect_equal(sites("oxygen flow"), BLOOD_GAS_SITES[["single"]])
   expect_equal(sites("sevoflurane"), "Effect Site")
   # ... and named in the legend
   built <- ggplot2::ggplot_build(p$plotObject)
@@ -247,37 +257,45 @@ test_that("the blood gas lines are drawn whatever the line types, and not under 
 # asymptotically approach 100%."  The engine's alveolar oxygen did; the panel
 # drew only the arterial tension (the 10% shunt), the end-tidal line being the
 # plasma line, blank by default.
-test_that("the oxygen panel draws the end-tidal line whatever the line types", {
+# Since 2026-12-04 (Shafer: "inspired Oxygen % (remove end-tidal, just
+# inspired), Arterial oxygen, SpO2 (it needs it's own graph - this reverses
+# my earlier call)") the panel draws the inspired oxygen alone, and the
+# saturation is a panel of its own.
+test_that("the oxygen panel draws the inspired oxygen alone, whatever the line types", {
   DT <- data.frame(Drug = c("oxygen", "sevoflurane", "ventilation"), Time = 0,
                    Dose = c(2, 2, 5.1), Units = c("L/min", "%", "L/min"))
   sim <- simulateGases(DT, weight = 60, maximum = 180, height = 170, age = 50, sex = "male")
   e <- gasDrugEntries(sim, DT, maximum = 180, age = 50)
-  p <- simulationPlot(e, events = NULL, drugDefaults = getDrugDefaultsGlobal(),
-                      eventDefaults = NULL, plasmaLinetype = "blank",
-                      effectsiteLinetype = "solid")
-  r <- p$plotResults
-  o2 <- r[r$Drug == "oxygen", ]
-  expect_equal(sort(unique(as.character(o2$Site))), sort(unname(OXYGEN_SITES)))
-  endTidal <- o2$Y[o2$Site == OXYGEN_SITES[["endTidal"]]]
+  for (lines in list(c("blank", "solid"), c("solid", "dashed"), c("blank", "blank"))) {
+    p <- simulationPlot(e, events = NULL, drugDefaults = getDrugDefaultsGlobal(),
+                        eventDefaults = NULL, plasmaLinetype = lines[1],
+                        effectsiteLinetype = lines[2])
+    r <- p$plotResults
+    o2 <- r[r$Drug == "oxygen", ]
+    expect_equal(unique(as.character(o2$Site)), OXYGEN_SITES[["inspired"]])
+    expect_true(GAS_OXYGEN_PANEL_TITLE %in% sub("\n.*$", "", levels(r$Wrap)))
+  }
+  expect_equal(unname(OXYGEN_SITES), "FiO2")
   arterial <- r$Y[r$Drug == GAS_BLOOD_GAS_SERIES[["arterialOxygen"]]]
-  # all but the carbon dioxide and the agent is oxygen once the nitrogen is gone
-  expect_gt(utils::tail(endTidal, 1), 90)
-  expect_lt(utils::tail(endTidal, 1), 95)
-  # the arterial tension on its own panel, in mmHg, directly under oxygen's
+  # the arterial tension on its own panel, in mmHg, directly under oxygen's,
+  # and SpO2 under it
   expect_lt(utils::tail(arterial, 1), 0.70 * GAS_ALVEOLAR_TORR)
   wraps <- levels(r$Wrap)
-  expect_equal(match("Arterial oxygen\n(mmHg)", wraps), match("oxygen\n(%)", wraps) + 1)
+  expect_equal(match("Arterial oxygen\n(mmHg)", wraps), match("Inspired oxygen\n(%)", wraps) + 1)
+  expect_equal(match("SpO2\n(%)", wraps), match("Inspired oxygen\n(%)", wraps) + 2)
   # the inspired oxygen, as the monitor's FiO2: the fresh gas less the 2% of
   # sevoflurane, above end-tidal throughout
-  inspired <- o2$Y[o2$Site == OXYGEN_SITES[["inspired"]]]
-  expect_equal(unname(OXYGEN_SITES), c("FiO2", "EtO2", "SpO2"))
+  inspired <- o2$Y
+  endTidal <- e$oxygen$oxygenLines$EtO2
   expect_gt(utils::tail(inspired, 1), 97)
   expect_lte(utils::tail(inspired, 1), 98.01)
   expect_gt(utils::tail(inspired, 1), utils::tail(endTidal, 1))
   # the saturation, as the pulse oximeter's SpO2: the engine's SaO2
-  saturation <- o2$Y[o2$Site == OXYGEN_SITES[["saturation"]]]
+  saturation <- r$Y[r$Drug == GAS_BLOOD_GAS_SERIES[["saturation"]]]
   expect_equal(utils::tail(saturation, 1), utils::tail(e$oxygen$arterialOxygen$SaO2, 1))
   expect_gt(utils::tail(saturation, 1), 99)
+  # the hover says the inspired oxygen alone
+  expect_match(oxygenPanelHover(e$oxygen, 90), "^FiO2 [0-9.]+%$")
   # the other gases keep the ordinary sites
   expect_true(all(as.character(r$Site[r$Drug == "sevoflurane"]) %in% c("Plasma", "Effect Site")))
   # under normalization oxygen is drawn as it was
