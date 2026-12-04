@@ -117,7 +117,11 @@ async function openCompanion(t, page) {
   return comp;
 }
 
-const clock = page => page.evaluate(() => ({ T: Player.T, playing: Player.playing, speed: Player.speed,
+// clockT: the time the window's clock gives now, which it draws at its next
+// frame. Player.T is set only when a frame is drawn, and the browser draws no
+// frames in a window behind another, so read alone it lagged by up to 65 s
+// of the run in CI while the two clocks agreed.
+const clock = page => page.evaluate(() => ({ T: Player.T, clockT: Clock.now(), playing: Player.playing, speed: Player.speed,
   anchorT: Clock.anchorT, anchorWall: Clock.anchorWall, view: Player.view, now: Date.now() }));
 
 // Whether the window closed, as the browser saw it: an evaluate that fails
@@ -179,10 +183,14 @@ test('Play, Pause, the time bar, the speed and Stop move both windows, from eith
   assert.equal(b.anchorT, a.anchorT, 'the windows play from different anchors');
   assert.equal(b.anchorWall, a.anchorWall);
   assert.equal(b.speed, a.speed);
-  // Each read at its own moment: both carried to the later one. Player.T is set
-  // once a frame, so a window may lag its clock by a frame (allowed: 0.5 s).
-  const at = Math.max(a.now, b.now), Ta = a.T + a.speed * (at - a.now) / 1000, Tb = b.T + b.speed * (at - b.now) / 1000;
-  assert.ok(Math.abs(Ta - Tb) <= a.speed * 0.5, `out of step by ${Math.abs(Ta - Tb)} s of the run`);
+  // Each read at its own moment: both carried to the later one.
+  const at = Math.max(a.now, b.now), Ta = a.clockT + a.speed * (at - a.now) / 1000, Tb = b.clockT + b.speed * (at - b.now) / 1000;
+  assert.ok(Math.abs(Ta - Tb) <= a.speed * 0.1, `out of step by ${Math.abs(Ta - Tb)} s of the run`);
+  // ... and the window in front draws the time its clock gives, a frame
+  // behind at most (allowed: 0.5 s)
+  await comp.bringToFront(); await wait(300);
+  b = await clock(comp);
+  assert.ok(Math.abs(b.T - b.clockT) <= b.speed * 0.5, `drawn ${Math.abs(b.T - b.clockT)} s of the run from its clock`);
 
   // Pause in the companion: both stop at the same time.
   await comp.click('#pause');
