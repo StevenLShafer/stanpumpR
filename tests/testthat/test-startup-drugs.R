@@ -70,8 +70,13 @@ test_that("the menu lists the categories in order, each sorted by name", {
                      "fluoxetine", "mirtazapine", "nortriptyline", "paroxetine",
                      "sertraline", "trazodone", "venlafaxine"))
   expect_true(all(STARTUP_DRUGS_DEFAULT %in% unlist(choices)))
-  expect_false(any(c("desmetramadol", "desethylamiodarone", "hydroxybupropion", "norfluoxetine", "desvenlafaxine",
-                     "air", "oxygen", "ventilation") %in% unlist(choices)))
+  expect_false(any(c("desmetramadol", "desethylamiodarone", "hydroxybupropion", "norfluoxetine", "desvenlafaxine")
+                   %in% unlist(choices)))
+  # The carrier gases and the ventilator are offered with the inhaled agents,
+  # though they have no category in the library (Shafer, 2026-12-04)
+  expect_true(all(c("air", "oxygen", "ventilation", "nitrousOxide", "sevoflurane") %in%
+                    choices[["Inhaled anesthetics"]]))
+  expect_identical(sum(unlist(choices) == "ventilation"), 1L)
   # A library without the column (an old edited copy) offers nothing, quietly
   expect_identical(startupDrugChoices(dd[, names(dd) != "Category"]), list())
 })
@@ -91,7 +96,7 @@ test_that("nothing ticked gives the empty table the session starts with", {
 
 test_that("names the menu does not offer are dropped, and duplicates collapse", {
   dt <- startupDoseTable(c("cefazolin", "notADrug", "desmetramadol", "cefazolin",
-                           "ventilation", "<script>"), dd)
+                           "enalaprilat", "<script>"), dd)
   expect_identical(dt$Drug[dt$Drug != ""], "cefazolin")
 })
 
@@ -189,6 +194,7 @@ test_that("a real bookmark URL is recognised, through Shiny's own decoding", {
 
 test_that("the menu's inputs are kept out of the bookmark URL", {
   expect_true(all(startupDrugInputId(DRUG_CATEGORIES) %in% bookmarksToExclude))
+  expect_true(STARTUP_ALL_DRUGS_INPUT %in% bookmarksToExclude)
   expect_true(all(c("startup_ok", "startup_tour", "show_intro_modal") %in% bookmarksToExclude))
 })
 
@@ -220,4 +226,55 @@ test_that("a category with a drug ticked opens and says so", {
   # propofol; fentanyl and remifentanil; rocuronium
   expect_identical(lengths(regmatches(html, gregexpr("<details[^>]* open", html))), 3L)
   expect_match(html, 'class="startup-drug-ticked">2 ticked<', fixed = TRUE)
+})
+
+# Steven L. Shafer, 2026-12-04: three buttons at the top, Drugs by Category
+# (the default), All Drugs (every drug in alphabetical order, because some are
+# hidden in "Other") and Start.
+test_that("the menu has Drugs by Category, All Drugs and Start at the top", {
+  choices <- startupDrugChoices(dd)
+  html <- as.character(startupDrugModal(choices))
+  buttons <- regexpr('class="startup-drug-buttons"', html, fixed = TRUE)
+  lead <- regexpr('class="startup-drug-lead"', html, fixed = TRUE)
+  expect_true(buttons > 0 && buttons < lead)
+  top <- substr(html, buttons, lead)
+  expect_match(top, ">Drugs by Category<", fixed = TRUE)
+  expect_match(top, ">All Drugs<", fixed = TRUE)
+  expect_match(top, 'id="startup_ok"', fixed = TRUE)
+  # the category view is shown first, the list hidden
+  expect_match(html, 'class="btn btn-outline-primary startup-view-button active" data-startup-view="category"',
+               fixed = TRUE)
+  expect_match(html, 'data-startup-view="all" style="display: none;"', fixed = TRUE)
+  # no footer: Start is at the top
+  expect_false(grepl("modal-footer", html, fixed = TRUE))
+})
+
+test_that("All Drugs lists every drug the categories offer, once, alphabetically", {
+  choices <- startupDrugChoices(dd)
+  all <- startupAllDrugs(choices)
+  expect_setequal(all, unlist(choices, use.names = FALSE))
+  expect_false(anyDuplicated(all) > 0)
+  titles <- tolower(helpDrugTitle(all))
+  expect_identical(titles, sort(titles))
+  expect_true(all(c("air", "oxygen", "ventilation", "nitrousOxide") %in% all))
+  expect_true(all(choices[["Other"]] %in% all))
+  expect_false("diamorphine" %in% all)
+  html <- as.character(startupDrugModal(choices))
+  expect_match(html, sprintf('id="%s"', STARTUP_ALL_DRUGS_INPUT), fixed = TRUE)
+  allHtml <- sub('.*class="startup-drug-all', "", html)
+  expect_identical(lengths(regmatches(allHtml, gregexpr('type="checkbox"', allHtml, fixed = TRUE))),
+                   length(all))
+})
+
+test_that("a drug ticked in either view is started, once", {
+  input <- list(startupDrugs_all = c("ventilation", "propofol"))
+  input[[startupDrugInputId("Hypnotics and sedatives")]] <- "propofol"
+  expect_setequal(startupChosenDrugs(input), c("ventilation", "propofol"))
+  dt <- startupDoseTable(startupChosenDrugs(input), dd)
+  expect_identical(sum(dt$Drug == "propofol"), 2L)  # its bolus and infusion rows
+  expect_identical(sum(dt$Drug == "ventilation"), 1L)
+  # the ventilator chosen at the menu starts at its default rate, with air
+  ruled <- applyGasTableRules(startupDoseTable(c("ventilation", "oxygen", "air"), dd), 70)
+  expect_identical(ruled$Dose[ruled$Drug == "ventilation"], "6.2")
+  expect_true(validateDoseTableInput(ruled, dd))
 })

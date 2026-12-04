@@ -144,6 +144,32 @@ function startupDrugTickedCount(group) {
 $(document).on('change', '.startup-drug-group input[type=checkbox]', function() {
   startupDrugTickedCount($(this).closest('.startup-drug-group'));
 });
+// Its two views, Drugs by Category and All Drugs (Shafer, 2026-12-04), are
+// two sets of boxes, one shown at a time; a drug's box in one view is kept in
+// step with its box in the other (the server reads both).
+$(document).on('click', '.startup-view-button', function() {
+  var view = $(this).data('startup-view');
+  var modal = $(this).closest('.modal');
+  modal.find('.startup-view-button').each(function() {
+    var on = $(this).data('startup-view') === view;
+    $(this).toggleClass('active', on).attr('aria-pressed', on ? 'true' : 'false');
+  });
+  modal.find('.startup-drug-view').each(function() {
+    $(this).toggle($(this).data('startup-view') === view);
+  });
+});
+$(document).on('change', '.startup-drug-view input[type=checkbox]', function() {
+  var box = this;
+  var modal = $(box).closest('.modal');
+  modal.find('.startup-drug-view input[type=checkbox]').each(function() {
+    // the same drug's box in the other view, changed only when it differs,
+    // so the change it sets off ends there
+    if (this !== box && this.value === box.value && this.checked !== box.checked) {
+      this.checked = box.checked;
+      $(this).trigger('change');
+    }
+  });
+});
 
 // Track mouse position so hover tooltip can be positioned correctly when scrolled
 let lastMouseX = 0, lastMouseY = 0;

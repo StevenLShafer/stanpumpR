@@ -438,6 +438,26 @@ a.investigator-link:hover {
   margin-bottom: 1rem;
   border-radius: 4px;
 }
+.startup-drug-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+.startup-drug-all .shiny-input-container {
+  margin: 0;
+  width: auto;
+}
+.startup-drug-all .shiny-options-group {
+  column-width: 13rem;
+  column-gap: 1.5rem;
+}
+.startup-drug-all .checkbox {
+  break-inside: avoid;
+  margin-top: 0;
+}
 .startup-drug-groups {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
