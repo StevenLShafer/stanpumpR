@@ -207,9 +207,14 @@ test_that("the panel offers the I:E ratio, and the workbook records it", {
   expect_false(relevantFields(c("propofol"))[["ventilation"]])
   shiny::testServer(app_server, {
     expect_equal(ieRatio(), 2)
+    # staged until Apply, which applies it to the whole run with no event
+    # (R/physiologyApply.R)
     session$setInputs(physiology_ie = "4")
+    expect_equal(ieRatio(), 2)
+    applyPhysiologyInputs(session, physiology_ie = "4")
     expect_equal(ieRatio(), 4)
-    session$setInputs(physiology_ie = "nonsense")
+    expect_equal(nrow(eventTable()), 0)
+    applyPhysiologyInputs(session, physiology_ie = "nonsense")
     expect_equal(ieRatio(), 2)
   })
 })

@@ -114,17 +114,14 @@ test_that("the app simulates the nominal drugs only while the physiology is off 
     dt[1, ] <- list("propofol", "0", "2", "mg/kg")
     rownames(dt) <- NULL
     session$env$setDoseTable(dt, timeFormat("minutes", "relative"))
-    session$elapse(PHYSIOLOGY_DEBOUNCE_MS + 100)
     session$flushReact()
     expect_null(nominalDrugs())
-    session$setInputs(physiology_liver = log10(0.3))
-    session$elapse(PHYSIOLOGY_DEBOUNCE_MS + 100)
+    applyPhysiologyInputs(session, physiology_liver = log10(0.3))
     session$flushReact()
     n <- nominalDrugs()
     expect_true("propofol" %in% names(n))
     # Its curve is the normal one: the same as the drawn curve at normal
-    session$setInputs(physiology_liver = 0)
-    session$elapse(PHYSIOLOGY_DEBOUNCE_MS + 100)
+    applyPhysiologyInputs(session, physiology_liver = 0)
     session$flushReact()
     normal <- drugs()$propofol$results
     site <- n$propofol$results$Site == "Effect Site"

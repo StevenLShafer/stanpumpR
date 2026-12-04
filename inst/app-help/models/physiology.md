@@ -8,9 +8,21 @@ anesthetics and the arterial oxygen only (see *Altitude*, *Shunt under
 anesthesia* and *Endobronchial intubation* below). The Visualizer shows the settings under
 its title. Each of the four is a multiple of
 normal function, on a log scale from a tenth (0.1) to ten times (10). All four
-start at 1, which is normal and changes nothing. **Reset to normal** puts them
-back, the temperature to 37 °C, the altitude to sea level and the tube to the
-trachea.
+start at 1, which is normal and changes nothing.
+
+**Nothing on the panel changes the plot until you click Apply.** The controls
+only stage a change, as the dose table's edits wait for *Apply Changes*. Under
+them is a **Time** field, in the dose table's time units, which starts at 0,
+and the **Apply** button, which is enabled while the settings shown differ
+from those in force at that time. Apply records the settings as a
+**Physiology event** at that time (see *Physiology events* below): at 0, the
+physiology from the start of the plot; at a later time, a change during the
+case. Every physiology change is an event, and with no event the physiology
+is normal. **Reset to normal** puts the controls back (every multiple to 1,
+the temperature to 37 °C, the altitude to sea level, the tube to the trachea,
+the shunt to 10%, the I:E ratio to 1:2); click Apply to make it so. The
+**I:E ratio** is one setting for the whole run, not part of an event: Apply
+applies it whatever the time.
 
 For the reasoning behind each rule and the evidence for it, see
 [Physiology and pharmacokinetics: the evidence](help:models/physiology-and-pharmacokinetics).
@@ -1086,18 +1098,23 @@ far below anything the curves can show, and it is not an error.
 
 ## Physiology events: physiology that changes during a case
 
-The sliders describe one physiology for the whole plot. To let it change
-during a case, set the sliders and click **Create event**, below them, and
-enter a time in the plot's time units. The settings are recorded as an event
-labelled **Physiology** in the Events panel; resting the pointer anywhere on
-that label shows what it recorded. Once the event table holds any Physiology event:
+Every physiology change is an event (Steven Shafer, 4 December 2026: "If we
+add a time field, then physiological changes are ALWAYS events. I think that
+is easier to understand."). Set the controls, type a time beside **Apply** in
+the plot's time units, and click Apply. The settings are recorded as an event
+labelled **Physiology** in the Events panel, which Apply turns on; resting the
+pointer anywhere on that label shows what it recorded. An event already at
+that time is replaced. Apply is enabled only while the settings shown differ
+from those in force at the time typed, so to return to normal at 60 minutes,
+click Reset to normal, type 60 and click Apply. Loading a link or a teaching
+scenario puts the physiology in force at time 0 on the controls.
 
-* physiology is **normal from time 0** (every slider at 1, 37 °C, sea level,
-  a tracheal tube), and steps to each event's settings at its time, as a
-  step, not a ramp. For a gradual change, create several events, a few
-  minutes apart;
-* the sliders no longer set the plot; they set the next event to be created,
-  and the panel says so;
+* physiology is **normal until the first event** (every multiple at 1,
+  37 °C, sea level, a tracheal tube), and steps to each event's settings at
+  its time, as a step, not a ramp. An event at time 0 is the physiology from
+  the start. For a gradual change, create several events, a few minutes
+  apart;
+* moving a control changes nothing until Apply;
 * at each step **the drug in each compartment stays where it is**. Volumes,
   clearances and flows change; amounts do not move from one compartment to
   another. A central volume that halves therefore doubles the plasma
@@ -1138,8 +1155,7 @@ antiseizure interactions, whose own segments take precedence; and a dose
 table with a rate into the tissue depot (a regional-anaesthesia infusion, or
 an extended-release oral form the program releases that way), which keeps
 normal physiology throughout and is named in the panel. A TCI pump plans on
-the physiology in force at time 0 (an event at time 0 included, as the
-sliders are without events); a later event is one the pump does not know of,
+the physiology in force at time 0 (an event at time 0 included); a later event is one the pump does not know of,
 so the concentration drifts from the target, as it would in a patient. The Visualizer shows the physiology in force as the run plays, an
 endobronchial tube pulled back (or slipping in) during the run included: the
 unventilated lung is greyed in the 2D view until the tube is tracheal. It
@@ -1149,12 +1165,11 @@ run.
 ## The sliders and the Bayesian update
 
 When measured concentrations update a drug ([Bayesian updating](help:models/bayesian)),
-the fit is made at normal physiology, and the sliders are applied to the
-patient it finds. The measurements describe the patient as they found them, so
-moving a slider afterwards asks what would happen to that patient, and does not
-refit. The model's own line, "(population)", is drawn at the sliders too.
-With physiology events the same holds: the fit is made at normal physiology
-throughout, and the events are applied to the patient it finds.
+the fit is made at normal physiology throughout, and the physiology events are
+applied to the patient it finds. The measurements describe the patient as
+they found them, so applying a change afterwards asks what would happen to
+that patient, and does not refit. The model's own line, "(population)", is
+drawn at the physiology applied too.
 
 ## Which drugs respond
 

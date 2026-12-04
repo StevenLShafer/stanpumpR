@@ -1010,10 +1010,6 @@ physiologyUnaffected <- function(drugs)
 #' @noRd
 physiologyInputId <- function(factor) paste0("physiology_", factor)
 
-#' How long the sliders must rest before the PK is resolved again (ms)
-#' @noRd
-PHYSIOLOGY_DEBOUNCE_MS <- 400
-
 #' Slider step, in log10 units (about 2.3% per step)
 #'
 #' NOT A DEFECT (Shafer's decision of 2026-11-19, after ChatGPT's review of
@@ -1272,17 +1268,22 @@ physiologyPanel <- function()
     )
     ),
     actionLink("physiologyReset", "Reset to normal"),
-    # Physiology events (R/physiologyEvents.R): these settings recorded in
-    # the event table at a time, physiology normal before the first
+    # Apply (R/physiologyApply.R; Shafer, 2026-12-04): the controls above
+    # only stage a change, and Apply records them as a Physiology event at
+    # the time typed here, 0 by default.  Physiology is always events.
     tags$div(
-      class = "mt-2",
-      actionButton("physiologyCreateEvent", "Create event",
-                   class = "btn-sm btn-outline-primary"),
+      class = "mt-2 physiology-apply",
+      textInput("physiologyTime", label = timeEntryLabel(timeFormat()), value = "0"),
+      actionButton("physiologyApply", "Apply", icon = icon("circle-check"),
+                   class = "btn-primary"),
       tags$p(class = "small text-muted mt-1",
-             "Records these settings as a Physiology event at a time you",
-             "enter. With any Physiology event, physiology is normal from",
-             "time 0 and steps to each event's settings at its time. Edit or",
-             "delete it with the other events (double-click the Events panel).")
+             "Nothing above changes the plot until Apply, which records these",
+             "settings as a Physiology event at this time (0 is from the",
+             "start), replacing one already at that time. Physiology is",
+             "normal until the first event and steps to each event's",
+             "settings at its time. The I:E ratio is applied to the whole",
+             "run. Edit or delete events with the other events (double-click",
+             "the Events panel).")
     ),
     uiOutput("physiologyEventsNote"),
     uiOutput("physiologyNote")
@@ -1368,16 +1369,17 @@ physiologyCovariateRows <- function(physiology, temperature = NULL,
                                     metabolism = NULL, respiratoryQuotient = NULL,
                                     bicarbonate = NULL)
 {
-  # With physiology events (R/physiologyEvents.R) the simulation ran at
-  # normal physiology from time 0 and each event's settings from its time;
-  # the panel's settings only set the next event
+  # With physiology events after time 0 (R/physiologyEvents.R) the
+  # simulation ran at normal physiology until the first event and each
+  # event's settings from its time; with none, or one at time 0 alone, at the
+  # settings given here, those in force from time 0 (R/physiologyApply.R)
   if (is.data.frame(events) && nrow(events) > 0)
     return(data.frame(
       Covariate = c("Physiology events",
                     sprintf("Physiology from %s min", format(events$Time)),
                     # not part of an event: one setting for the whole run
                     "I:E ratio, inhaled anesthetics"),
-      Value = c(sprintf("%d; normal physiology from time 0, the panel's settings not applied",
+      Value = c(sprintf("%d; normal physiology until the first",
                         nrow(events)),
                 vapply(seq_len(nrow(events)), function(i)
                   physiologyEventSummary(unlist(events[i, PHYSIOLOGY_EVENT_FIELDS])), ""),

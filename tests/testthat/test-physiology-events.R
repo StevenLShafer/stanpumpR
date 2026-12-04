@@ -444,8 +444,8 @@ test_that("a Physiology row needs readable settings wherever an event table is r
   good <- eventTableRows(c(10, 20), c("Intubation", "Physiology"), c("", physiologyEventEncode(s)))
   expect_true(validateEventTableInput(good))
   bad <- eventTableRows(20, "Physiology", "cardiac=99")
-  expect_error(validateEventTableInput(bad), "Create event")
-  expect_error(validateEventTableInput(eventTableRows(20, "Physiology", "")), "Create event")
+  expect_error(validateEventTableInput(bad), "Apply in the Physiology panel")
+  expect_error(validateEventTableInput(eventTableRows(20, "Physiology", "")), "Apply in the Physiology panel")
   # A table with no Settings column (a scenario, the API) is still read
   expect_true(validateEventTableInput(data.frame(Time = 10, Event = "Intubation")))
   # A link: an unreadable Physiology row is dropped, a readable one kept,
@@ -479,7 +479,7 @@ test_that("the workbook records the physiology events in place of the panel", {
   # (and the I:E ratio, which is no part of an event: one setting for the
   # run, 2026-11-28)
   expect_equal(nrow(rows), 3)
-  expect_match(rows$Value[1], "normal physiology from time 0")
+  expect_match(rows$Value[1], "normal physiology until the first")
   expect_match(rows$Value[2], "Kidney x0.3")
   expect_equal(rows$Value[3], "1:2")
 })
@@ -501,7 +501,7 @@ test_that("the Visualizer of an intravenous drug follows the physiology events",
   expect_equal(steps[[2]]$cardiac, 0.5)
 })
 
-test_that("Create event records the panel's settings in the event table", {
+test_that("Apply records the panel's settings in the event table (Shafer, 2026-12-04)", {
   local_mocked_bindings(outputComments = function(...) {})
   # The Events panel is switched on, so that the event is seen (Shafer,
   # 2026-11-19: "I triggered events, but the event plot did not appear")
@@ -516,11 +516,14 @@ test_that("Create event records the panel's settings in the event table", {
     session$setInputs(timeUnits = "minutes", timeMode = "relative", referenceTime = "08:00",
                       maximum = "240", weight = 70, weightUnit = "1", height = 170,
                       heightUnit = "1", age = 40, ageUnit = "1", sex = "male")
+    # A staged change reaches nothing until Apply
     session$setInputs(physiology_cardiac = log10(0.5), physiology_temperature = 34)
-    session$setInputs(physiologyCreateEvent = 1)
-    session$setInputs(physiologyEventTime = "abc", physiologyCreateEventBtn = 1)
     expect_equal(nrow(eventTable()), 0)
-    session$setInputs(physiologyEventTime = "30", physiologyCreateEventBtn = 2)
+    expect_equal(physiology()[["cardiac"]], 1)
+    expect_equal(bodyTemperature(), 37)
+    session$setInputs(physiologyTime = "abc", physiologyApply = 1)
+    expect_equal(nrow(eventTable()), 0)
+    session$setInputs(physiologyTime = "30", physiologyApply = 2)
     ET <- eventTable()
     expect_equal(ET$Time, 30)
     expect_equal(ET$Event, "Physiology")
@@ -528,24 +531,174 @@ test_that("Create event records the panel's settings in the event table", {
     expect_equal(x[["cardiac"]], 0.5, tolerance = 1e-9)
     expect_equal(x[["temperature"]], 34)
     expect_equal(nrow(physiologyEvents()), 1)
+    # normal until the event
+    expect_equal(physiology()[["cardiac"]], 1)
     expect_true(PLOT_ID_EVENTS %in% shown)
-    # An empty time is not time 0 (Gemini's round-5 audit, E-02)
-    for (blank in list("", "  "))  {
-      session$setInputs(physiologyEventTime = blank,
-                        physiologyCreateEventBtn = input$physiologyCreateEventBtn + 1)
+    # An empty or negative time is not time 0 (Gemini's round-5 audit, E-02)
+    session$setInputs(physiology_cardiac = log10(2))
+    for (blank in list("", "  ", "-5"))  {
+      session$setInputs(physiologyTime = blank, physiologyApply = input$physiologyApply + 1)
       expect_equal(eventTable()$Time, 30)
     }
     # A second event at the same time takes the first's place (E-03)
-    session$setInputs(physiology_cardiac = log10(2))
-    session$setInputs(physiologyEventTime = "30",
-                      physiologyCreateEventBtn = input$physiologyCreateEventBtn + 1)
+    session$setInputs(physiologyTime = "30", physiologyApply = input$physiologyApply + 1)
     ET <- eventTable()
     expect_equal(ET$Time, 30)
     expect_equal(physiologyEventDecode(ET$Settings)[["cardiac"]], 2, tolerance = 1e-9)
+    # At time 0, the default, the physiology is in force from the start, as
+    # the sliders were without events, and the engines are handed it as the
+    # sliders' settings (physiologyEventsAfterStart())
+    session$setInputs(physiologyTime = "0", physiologyApply = input$physiologyApply + 1)
+    expect_equal(eventTable()$Time, c(0, 30))
+    expect_equal(physiology()[["cardiac"]], 2, tolerance = 1e-9)
+    expect_equal(bodyTemperature(), 34)
     # Add event never offers Physiology, which has no settings to record
     session$setInputs(clickTimeEvent = "50", clickEvent = "Physiology", addEventBtn = 1)
-    expect_equal(nrow(eventTable()), 1)
+    expect_equal(nrow(eventTable()), 2)
   })
+})
+
+test_that("Apply is enabled only while a staged change differs from what is in force, and Reset needs Apply", {
+  local_mocked_bindings(outputComments = function(...) {})
+  states <- list()
+  local_mocked_bindings(toggleState = function(id = NULL, condition, ...) {
+    if (identical(id, "physiologyApply")) states[[length(states) + 1]] <<- isTRUE(condition)
+  }, .package = "shinyjs")
+  oldConfig <- .sprglobals$config
+  .sprglobals$config <- DEFAULT_CONFIG
+  withr::defer(.sprglobals$config <- oldConfig)
+  shiny::testServer(app_server, {
+    enabled <- function() { session$flushReact(); states[[length(states)]] }
+    session$setInputs(timeUnits = "minutes", timeMode = "relative", referenceTime = "08:00",
+                      maximum = "240", weight = 70, weightUnit = "1", height = 170,
+                      heightUnit = "1", age = 40, ageUnit = "1", sex = "male",
+                      physiologyTime = "0", physiology_cardiac = 0, physiology_ie = "2")
+    expect_false(enabled())
+    session$setInputs(physiology_cardiac = log10(0.5))
+    expect_true(enabled())
+    session$setInputs(physiologyApply = 1)
+    expect_false(enabled())
+    # At 20 minutes the event at 0 is in force: the same settings are no change
+    session$setInputs(physiologyTime = "20")
+    expect_false(enabled())
+    # ... and normal there is: back to normal at 20 minutes
+    session$setInputs(physiology_cardiac = 0)
+    expect_true(enabled())
+    session$setInputs(physiologyApply = 2)
+    expect_equal(eventTable()$Time, c(0, 20))
+    expect_equal(physiologyEventDecode(eventTable()$Settings[2]), physiologyEventNormal())
+    expect_false(enabled())
+    # The I:E ratio is one setting for the run, applied with no event
+    session$setInputs(physiology_ie = "3")
+    expect_true(enabled())
+    expect_equal(ieRatio(), GAS_IE_DEFAULT)
+    session$setInputs(physiologyApply = 3)
+    expect_equal(ieRatio(), 3)
+    expect_equal(nrow(eventTable()), 2)
+    expect_false(enabled())
+    # Reset to normal stages normal physiology; nothing changes until Apply
+    session$setInputs(physiologyTime = "0", physiology_cardiac = log10(0.5))
+    expect_false(enabled())
+    session$setInputs(physiologyReset = 1)
+    expect_equal(physiology()[["cardiac"]], 0.5, tolerance = 1e-2)
+    # (the browser reports the controls Reset moved)
+    session$setInputs(physiology_cardiac = 0, physiology_ie = "2")
+    expect_true(enabled())
+    expect_equal(physiology()[["cardiac"]], 0.5, tolerance = 1e-2)
+    session$setInputs(physiologyApply = 4)
+    expect_equal(physiology()[["cardiac"]], 1)
+    expect_equal(ieRatio(), GAS_IE_DEFAULT)
+  })
+})
+
+test_that("an event at time 0 alone draws what the sliders drew (propofol at half cardiac output)", {
+  DT <- data.frame(Drug = "propofol", Time = c(0, 0), Dose = c(150, 100),
+                   Units = c("mg", "mcg/kg/min"))
+  phys <- PHYSIOLOGY_DEFAULT
+  phys[["cardiac"]] <- 0.5
+  ET <- physiologyEventRecord(eventTableInit, 0, c(cardiac = 0.5))$table
+  events <- physiologyEventsFrom(ET)
+  # what the app hands the engines (R/physiologyApply.R)
+  expect_equal(nrow(physiologyEventsAfterStart(events)), 0)
+  start <- physiologyEventInForce(events, 0)
+  expect_equal(start[names(PHYSIOLOGY_DEFAULT)], phys)
+  slider <- simulateDrugsWithCovariates(DT, eventTableInit, 70, 170, 50, "male", maximum = 60,
+                                        plotRecovery = FALSE, physiology = phys)$propofol$wide
+  applied <- simulateDrugsWithCovariates(DT, eventTableInit, 70, 170, 50, "male", maximum = 60,
+                                         plotRecovery = FALSE,
+                                         physiology = start[names(PHYSIOLOGY_DEFAULT)])$propofol$wide
+  expect_identical(applied, slider)
+  # the pinned values, at half cardiac output
+  at <- function(w, t, site = "Plasma") seriesStepAt(w$Time, w[[site]], t)
+  normal <- simulateDrugsWithCovariates(DT, eventTableInit, 70, 170, 50, "male", maximum = 60,
+                                        plotRecovery = FALSE)$propofol$wide
+  expect_gt(at(applied, 1), at(normal, 1))
+  # The event engine, had the event at 0 gone to it, differs by a few tenths
+  # of a per cent in the first minutes (26.60 against 26.65 mcg/mL at 1
+  # minute), which is why the app hands an event at 0 alone to the engines
+  # as the sliders' settings (R/physiologyApply.R)
+  ev <- simulateDrugsWithCovariates(DT, ET, 70, 170, 50, "male", maximum = 60,
+                                    plotRecovery = FALSE)$propofol$wide
+  expect_equal(at(ev, c(1, 10, 60)), at(applied, c(1, 10, 60)), tolerance = 5e-3)
+  expect_equal(at(ev, c(1, 10, 60), "Effect Site"), at(applied, c(1, 10, 60), "Effect Site"),
+               tolerance = 1e-2)
+})
+
+test_that("an event at time 0 alone gives the gas run the sliders gave (32 C)", {
+  DT <- data.frame(Drug = c("sevoflurane", "oxygen", "ventilation"), Time = 0,
+                   Dose = c(2, 2, 6.2), Units = c("%", "L/min", "L/min (FGC)"))
+  ET <- physiologyEventRecord(eventTableInit, 0, c(temperature = 32))$table
+  start <- physiologyEventInForce(physiologyEventsFrom(ET), 0)
+  slider <- simulateGases(DT, weight = 70, age = 40, maximum = 30, temperature = 32,
+                          physiology = c(PHYSIOLOGY_DEFAULT[names(PHYSIOLOGY_DEFAULT) != "temperature"],
+                                         temperature = 32))
+  applied <- simulateGases(DT, weight = 70, age = 40, maximum = 30,
+                           temperature = start[["temperature"]],
+                           physiology = start[names(PHYSIOLOGY_DEFAULT)],
+                           altitude = start[["altitude"]],
+                           endobronchial = start[["endobronchial"]] == 1,
+                           haemoglobin = start[["haemoglobin"]], shunt = start[["shunt"]],
+                           metabolism = start[["metabolism"]],
+                           respiratoryQuotient = start[["respiratoryQuotient"]],
+                           bicarbonate = start[["bicarbonate"]])
+  expect_equal(applied$results, slider$results)
+  # the event machinery, had it been handed the event at 0, steps nowhere
+  ev <- simulateGases(DT, weight = 70, age = 40, maximum = 30,
+                      physiologyEvents = physiologyEventsFrom(ET))
+  expect_equal(ev$results$brain, applied$results$brain, tolerance = 1e-6)
+})
+
+test_that("a link from before Apply with the controls off normal and no events reads as an event at time 0", {
+  input <- list(physiology_cardiac = log10(0.5), physiology_temperature = 34,
+                endobronchialIntubation = FALSE, physiology_shunt = 50)
+  # no shuntRule: from before the shunt under anesthesia, so 50% without the
+  # tube was hidden and never applied
+  x <- physiologyLinkEvent(input, list(), eventTableInit)
+  expect_equal(x[["cardiac"]], 0.5, tolerance = 1e-2)
+  expect_equal(x[["temperature"]], 34)
+  expect_equal(x[["shunt"]], GAS_SHUNT_ANESTHESIA)
+  # with the rule, the slider stands
+  x <- physiologyLinkEvent(input, list(shuntRule = SHUNT_BOOKMARK_RULE), eventTableInit)
+  expect_equal(x[["shunt"]], 0.5)
+  # at normal, nothing to add
+  expect_null(physiologyLinkEvent(list(physiology_cardiac = 0), list(), eventTableInit))
+  # with a physiology event the controls only set the next event: nothing added
+  ET <- physiologyEventRecord(eventTableInit, 40, c(cardiac = 2))$table
+  expect_null(physiologyLinkEvent(input, list(), ET))
+  # untrusted values are read as normal
+  expect_null(physiologyLinkEvent(list(physiology_cardiac = list(1, 2), physiology_temperature = "x"),
+                                  list(), eventTableInit))
+})
+
+test_that("a link carries no staged control and no Apply press, but the applied I:E ratio", {
+  expect_true(all(c("physiologyApply", "physiologyTime", "physiology_cardiac",
+                    "physiology_temperature", "physiology_ie", "endobronchialIntubation")
+                  %in% PHYSIOLOGY_CONTROL_INPUTS))
+  src <- gsub("\\s+", "", paste(deparse(app_server), collapse = ""))
+  expect_match(src, "PHYSIOLOGY_CONTROL_INPUTS", fixed = TRUE)
+  expect_match(src, "state$values$ieRatio<-ieRatio()", fixed = TRUE)
+  # and onRestored() reads a link from before Apply as an event at time 0
+  expect_match(src, "physiologyLinkEvent(state$input,state$values,ET)", fixed = TRUE)
 })
 
 # --- ChatGPT's adversarial review of PR #796 (at 1f8a80e), each failing there --
@@ -728,8 +881,7 @@ test_that("the app still draws a dose-size drug once a physiology event is creat
     expect_null(plotMessage())
     session$setInputs(physiology_cardiac = log10(0.5))
     session$elapse(1000)
-    session$setInputs(physiologyCreateEvent = 1)
-    session$setInputs(physiologyEventTime = "30", physiologyCreateEventBtn = 1)
+    session$setInputs(physiologyTime = "30", physiologyApply = 1)
     session$setInputs(addedPlots = PLOT_ID_EVENTS)
     session$elapse(1000)
     expect_equal(eventTable()$Time, 30)
@@ -800,4 +952,62 @@ test_that("a parent rebuilt for its metabolite's estimate keeps the physiology e
     individual = list(morphine = list(clearance = 1, volume = 1))))))
   expect_identical(fitted$codeine$physiologyStepsSkipped, plain$codeine$physiologyStepsSkipped)
   expect_identical(is.null(fitted$codeine[["physiologyEvents"]]), is.null(plain$codeine[["physiologyEvents"]]))
+})
+
+test_that("one Apply draws the plot once, and a gas-only table's PK does not follow it (Shafer, 2026-12-04)", {
+  local_mocked_bindings(outputComments = function(...) {})
+  oldConfig <- .sprglobals$config
+  .sprglobals$config <- DEFAULT_CONFIG
+  withr::defer(.sprglobals$config <- oldConfig)
+  n <- new.env()
+  n$plots <- 0L
+  n$pks <- 0L
+  realPlot <- simulationPlot
+  realPK <- recalculatePK
+  local_mocked_bindings(
+    simulationPlot = function(...) { n$plots <- n$plots + 1L; realPlot(...) },
+    recalculatePK = function(...) { n$pks <- n$pks + 1L; realPK(...) })
+  shiny::testServer(app_server, {
+    session$setInputs(
+      timeUnits = "minutes", timeMode = "relative", referenceTime = "08:00", maximum = 60,
+      minimum = 0, plotWidth = 800, yaxisHeight = 200, plasmaLinetype = "solid",
+      effectsiteLinetype = "solid", weight = 70, weightUnit = "1", height = 170,
+      heightUnit = "1", age = 40, ageUnit = "1", sex = "male", showThreshold = FALSE,
+      normalization = "none", typical = "Range", logY = FALSE, addedPlots = character(0),
+      physiologyTime = "0")
+    session$env$setDoseTable(
+      data.frame(Drug = c("sevoflurane", "oxygen", "ventilation"), Time = "0",
+                 Dose = c("2", "2", "6.2"), Units = c("%", "L/min", "L/min (FGC)")),
+      timeFormat("minutes", "relative"))
+    session$elapse(1000)
+    invisible(simulationPlotRetval())
+    expect_null(plotMessage())
+    n$plots <- 0L
+    n$pks <- 0L
+    # A staged temperature draws nothing
+    session$setInputs(physiology_temperature = 32)
+    session$elapse(1000)
+    invisible(simulationPlotRetval())
+    expect_equal(n$plots, 0L)
+    session$setInputs(physiologyApply = 1)
+    session$elapse(1000)
+    invisible(simulationPlotRetval())
+    expect_equal(n$plots, 1L)
+    expect_equal(n$pks, 0L)
+    expect_equal(bodyTemperature(), 32)
+  })
+})
+
+test_that("a scenario's controls show the physiology in force at time 0", {
+  session <- shiny::MockShinySession$new()
+  sent <- list()
+  unlockBinding("sendInputMessage", session)
+  session$sendInputMessage <- function(inputId, message) sent[[inputId]] <<- message
+  lockBinding("sendInputMessage", session)
+  s <- helpScenarioById("desflurane-at-altitude")
+  start <- physiologyEventInForce(physiologyEventsFrom(helpScenarioEventTable(s)), 0)
+  expect_gt(start[["altitude"]], 0)
+  applyHelpScenario(session, s, shiny::reactiveVal(doseTableInit), shiny::reactiveVal(eventTableInit))
+  expect_equal(as.numeric(sent$physiology_altitude$value), start[["altitude"]])
+  expect_equal(sent$physiologyTime$value, "0")
 })

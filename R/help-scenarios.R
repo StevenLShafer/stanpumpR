@@ -213,7 +213,7 @@ helpMeasurements <- function(...) {
 # (R/physiologyEvents.R) is list(time, "Physiology", settings), the settings
 # a named vector of what is off normal from that time, c(cardiac = 0.5), or
 # physiologyEventNormal() for a return to normal; they are encoded as the
-# event table holds them, so the scenario loads what Create event would write.
+# event table holds them, so the scenario loads what the Physiology panel's Apply would write.
 helpEvents <- function(...) {
   rows <- list(...)
   settings <- vapply(rows, function(r) {
@@ -1793,20 +1793,15 @@ applyHelpScenario <- function(session, s, doseTable, eventTable, timeApi = NULL,
   # silently changed every curve, ke0 and MEAC the scenario describes
   # (Carbon's repository audit, 2026-11-18).
   updateSelectInput(session, "opioidTolerance", selected = OPIOID_TOLERANCE_DEFAULT)
-  for (f in PHYSIOLOGY_FACTORS)
-    updateSliderInput(session, physiologyInputId(f), value = 0)
-  updateSliderInput(session, "physiology_temperature", value = PHYSIOLOGY_TEMPERATURE_DEFAULT)
-  updateSliderInput(session, "physiology_altitude", value = ALTITUDE_DEFAULT)
-  updateCheckboxInput(session, "endobronchialIntubation", value = FALSE)
-  updateSliderInput(session, "physiology_shunt", value = 100 * GAS_SHUNT_ANESTHESIA)
-  # The haemoglobin too: with the shunt under anesthesia it moves the arterial
-  # oxygen of every gas run, not only one with the tube (Devin's review of
-  # PR 1022)
-  updateSliderInput(session, "physiology_haemoglobin", value = ARTERIAL_OXYGEN_HAEMOGLOBIN)
-  updateSelectInput(session, "physiology_ie", selected = GAS_IE_DEFAULT)
-  updateSliderInput(session, "physiology_metabolism", value = GAS_METABOLISM_DEFAULT)
-  updateSliderInput(session, "physiology_rq", value = GAS_RESPIRATORY_QUOTIENT)
-  updateSliderInput(session, "physiology_bicarbonate", value = GAS_BICARBONATE_DEFAULT)
+  # The Physiology panel shows the physiology in force at time 0, which
+  # is the scenario's physiology event at 0 or normal: since 2026-12-04 the
+  # panel only stages a change that Apply records as an event
+  # (R/physiologyApply.R), and the scenario's events are its physiology.
+  # Every control is sent, the haemoglobin too (Devin's review of PR 1022),
+  # with the default I:E ratio, which app_server()'s onLoad applies.
+  physiologyControlsShow(session, physiologyEventInForce(
+    physiologyEventsFrom(helpScenarioEventTable(s)), 0), GAS_IE_DEFAULT)
+  updateTextInput(session, "physiologyTime", value = "0")
   # Blank, a term birth, unless the scenario names a gestational age: sent
   # explicitly, as the creatinine is, so a previous patient's does not survive
   if (is.null(p$gestationalAge)) {
