@@ -202,15 +202,15 @@ test_that("the ribbon is named in the plot's legend, and only while it is drawn"
   expect_equal(unique(built$data[[ribbonLayer]]$fill), PHYSIOLOGY_RIBBON_FILL)
 })
 
-test_that("oxygen keeps its ribbon under its own line names", {
-  d <- data.frame(Drug = "oxygen", Wrap = "oxygen\n(%)",
-                  Site = rep(unname(OXYGEN_SITES[c("endTidal", "inspired")]), each = 3), Time = rep(0:2, 2),
-                  Y = c(60, 61, 62, 96, 97, 98))
+test_that("oxygen keeps its ribbon under its own line name", {
+  # (since 2026-12-04 the panel draws the inspired oxygen alone)
+  d <- data.frame(Drug = "oxygen", Wrap = "Inspired oxygen\n(%)",
+                  Site = OXYGEN_SITES[["inspired"]], Time = 0:2, Y = c(60, 61, 62))
   nom <- list(oxygen = list(results = data.frame(
-    Time = rep(0:2, 2), Site = rep(c("Plasma", "Effect Site"), each = 3),
-    Y = c(65, 66, 67, 65, 66, 67))))
-  # on the end-tidal line, the nominal run's plasma series
-  r <- physiologyRibbons(d, nom, "oxygen", "oxygen\n(%)")
+    Time = rep(0:2, 3), Site = rep(c("Plasma", "Effect Site", OXYGEN_SITES[["inspired"]]), each = 3),
+    Y = c(90, 90, 90, 90, 90, 90, 65, 66, 67))))
+  # on the inspired line, the nominal run's inspired series
+  r <- physiologyRibbons(d, nom, "oxygen", "Inspired oxygen\n(%)")
   expect_equal(r$ymin, c(60, 61, 62))
   expect_equal(r$ymax, c(65, 66, 67))
 })

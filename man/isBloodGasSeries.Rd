@@ -2,7 +2,7 @@
 % Please edit documentation in R/gasDrugEntries.R
 \name{isBloodGasSeries}
 \alias{isBloodGasSeries}
-\title{Is this series one of the blood gases?}
+\title{Is this series one of the blood gases, or a flowmeter's panel?}
 \usage{
 isBloodGasSeries(drug)
 }
@@ -13,6 +13,9 @@ isBloodGasSeries(drug)
 logical vector
 }
 \description{
-Is this series one of the blood gases?
+What the plot draws as a blood gas: lines of its own, its band its normal
+range, its title from \code{GAS_BLOOD_GAS_TITLES}, not in the colour
+legend and not under normalization.  The flowmeters' panels
+(\code{GAS_FLOW_SERIES}) are drawn so too.
 }
 \keyword{internal}

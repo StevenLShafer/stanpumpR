@@ -28,4 +28,4 @@ Unticking Events hides the panel but keeps the events, which still apply to the 
 
 ## Panels that appear on their own
 
-Three kinds of panel are not checkboxes. The **MAC equivalents** panel appears whenever a potent inhaled agent (sevoflurane, isoflurane, desflurane or nitrous oxide) is running, and the **oxygen** panel whenever any gas flow is running; see [Inhaled anesthetics](help:inhaled-agents). A **TCI rate** panel appears for each drug with a *Plasma target* or *Effect site target* row; see [Target-controlled infusion](help:tci).
+Three kinds of panel are not checkboxes. The **MAC equivalents** panel appears whenever a potent inhaled agent (sevoflurane, isoflurane, desflurane or nitrous oxide) is running,, the **inspired oxygen**, **arterial oxygen** and **SpO2** panels whenever any gas flow is running, and a flowmeter's panel for each of air, oxygen and nitrous oxide in the dose table; the gas engine's panels are at the top of the plot and the Events panel is last. See [Inhaled anesthetics](help:inhaled-agents). A **TCI rate** panel appears for each drug with a *Plasma target* or *Effect site target* row; see [Target-controlled infusion](help:tci).

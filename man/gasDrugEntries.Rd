@@ -36,9 +36,11 @@ MAC to fall to \code{macThreshold}.  See R/gasRecovery.R.}
 \item{macThreshold}{threshold for the MAC series, in multiples of MAC}
 
 \item{bloodGases}{\code{"carbonDioxide"} to add the carbon dioxide panel
-alone; TRUE to add the carbon dioxide, pH and oxygen
-saturation series (\code{GAS_BLOOD_GAS_SERIES}), for a run that carries
-carbon dioxide as a state}
+alone; TRUE to add the carbon dioxide and pH series
+(\code{GAS_BLOOD_GAS_SERIES}), for a run that carries carbon dioxide as
+a state.  The arterial oxygen tension and saturation (SpO2) come with
+the oxygen panel whatever this is, and each fresh gas in the dose table
+has a flowmeter's panel (\code{gasFlowEntries()}).}
 
 \item{phStat}{whether the arterial carbon dioxide, pH and oxygen tension are
 shown at the patient's temperature (the pH-stat display) rather than as a

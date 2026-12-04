@@ -3199,17 +3199,10 @@ app_server <- function(input, output, session) {
     if (isBloodGasSeries(drug) && identical(normalizationInput(), NORMALIZE_NONE))
       return(paste0("Time: ", hoverTime(e$x), ", ",
                     bloodGasHover(drug, drugs(), e$x, phStat())))
-    # The oxygen panel's own lines, as a monitor names them (the round-3
-    # audits: "oxygen Ce" beside the arterial tension given twice)
+    # The oxygen panel's own line, as a monitor names it (oxygenPanelHover())
     if (identical(drug, "oxygen") && !is.null(entry$oxygenLines) &&
-        identical(normalizationInput(), NORMALIZE_NONE)) {
-      ol <- entry$oxygenLines
-      ao <- entry$arterialOxygen
-      return(paste0("Time: ", hoverTime(e$x),
-                    ", FiO2 ", signif(seriesStepAt(ol$Time, ol$FiO2, e$x), 3),
-                    "%, EtO2 ", signif(seriesStepAt(ol$Time, ol$EtO2, e$x), 3), "%",
-                    if (!is.null(ao)) paste0(", SpO2 ", round(seriesStepAt(ao$Time, ao$SaO2, e$x)), "%")))
-    }
+        identical(normalizationInput(), NORMALIZE_NONE))
+      return(paste0("Time: ", hoverTime(e$x), ", ", oxygenPanelHover(entry, e$x)))
     x <- c(sub("\\s*\\(.*$", "", yaxis),                 # the name as shown
            sub("^.*\\((.*)\\)\\s*$", "\\1", yaxis))      # the units, unbracketed
     normalization <- normalizationInput()
@@ -3349,6 +3342,8 @@ app_server <- function(input, output, session) {
       # A click on a drug's TCI rate panel is a click on that drug, and a
       # click on a companion's line (R/alternativeModels.R) on its parent.
       drug <- sub(" TCI$", "", drug)
+      # And a click on a flowmeter's panel on its gas (gasFlowEntries())
+      drug <- gasFlowSeriesGas(drug)
       # And a click on one of its compartment panels (R/compartments.R)
       compartment <- compartmentSeries(drug)
       if (!is.na(compartment$drug)) drug <- compartment$drug

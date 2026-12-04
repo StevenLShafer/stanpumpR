@@ -2,7 +2,7 @@
 
 Sevoflurane 2 per cent in oxygen 1 L/min and air 1 L/min, in a 70 kg, 40-year-old man ventilated at 5 L/min (FGC). The Events panel holds two physiology events: at 20 minutes the tube is in one main bronchus, and at 30 minutes it has been pulled back. With the tube in a bronchus one lung is ventilated and both are perfused, so half the cardiac output passes the lungs without meeting gas.
 
-**The saturation falls on 56 per cent oxygen.** Before the event FiO2 is 56 per cent, PaO2 179 mmHg and SpO2 99 per cent. Half a minute after it SpO2 is 87 per cent, and by 30 minutes 79.5 per cent with a PaO2 of 49 mmHg, while the end-tidal oxygen has not fallen at all (50 per cent). The oxygen analyser shows nothing wrong; the pulse oximeter does.
+**The saturation falls on 56 per cent oxygen.** Before the event FiO2 is 56 per cent, PaO2 179 mmHg and SpO2 99 per cent. Half a minute after it SpO2 is 87 per cent, and by 30 minutes 79.5 per cent with a PaO2 of 49 mmHg, while the end-tidal oxygen has not fallen at all (50 per cent; the plot draws only the inspired oxygen, and the Visualizer's anesthesia machine screen shows the expired). The oxygen analyser shows nothing wrong; the SpO2 panel does.
 
 **End-tidal carbon dioxide falls while arterial carbon dioxide rises.** End-tidal carbon dioxide falls from 39.6 to 36.0 mmHg in two minutes and the arterial rises from 44.9 to 47 and then 48.6 mmHg: the gradient between them opens from 5 to 12 mmHg. A falling capnogram here does not mean the patient is being overventilated.
 
