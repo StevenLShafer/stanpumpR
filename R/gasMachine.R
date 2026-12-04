@@ -69,6 +69,15 @@ gasMachineRun <- function(sim, phStat = FALSE, agents = NULL)
       is.null(sim$carbonDioxide) || is.null(sim$ventilation)) return(NULL)
   n <- length(sim$timeLine)
   bodies <- gasRowBodies(sim)
+  # What depends on the body alone, once per body: per row it was most of
+  # the time this took (Codex's round-6 audit, P-01)
+  bodyList <- if (is.null(sim$bodySteps)) list(sim$body) else sim$bodySteps$body
+  bodyRow <- if (is.null(sim$bodyRow)) rep(1L, n) else sim$bodyRow
+  perBody <- function(f) {
+    js <- unique(bodyRow)
+    v <- vapply(js, function(j) f(bodyList[[j]]), numeric(1))
+    v[match(bodyRow, js)]
+  }
   # (the engine carries a state for every volatile agent; the screen shows
   # the ones this run gave)
   volatile <- setdiff(intersect(potentAgents(), names(sim$state)), "nitrousOxide")
@@ -90,9 +99,9 @@ gasMachineRun <- function(sim, phStat = FALSE, agents = NULL)
   # The gas loss, in the lungs' litres and then the flowmeters'
   deadSpace <- if (is.null(sim$deadSpace)) GAS_DEAD_SPACE_FRACTION else sim$deadSpace
   perRow <- function(f) vapply(seq_len(n), f, numeric(1))
-  toFlowmeter <- perRow(function(i) 1 / gasFreshGasExpansion(bodies[[i]]))
-  lungs <- perRow(function(i) gasLungPressureRatio(bodies[[i]]))
-  oxygenUsed <- perRow(function(i) gasOxygenUptake(bodies[[i]])) / lungs
+  toFlowmeter <- perBody(function(b) 1 / gasFreshGasExpansion(b))
+  lungs <- perBody(gasLungPressureRatio)
+  oxygenUsed <- perBody(gasOxygenUptake) / lungs
   # What the lungs give the blood is the consumption plus what the venous
   # pool gains (R/arterialOxygen.R), the consumption alone only at a steady
   # state: after a step in the shunt or the inspired oxygen the two differ
@@ -106,8 +115,7 @@ gasMachineRun <- function(sim, phStat = FALSE, agents = NULL)
     # on it: Devin's review of PR 1189)
     for (i in which(is.na(gain))) gain[[i]] <- if (i > 1 && is.finite(gain[[i - 1]])) gain[[i - 1]] else 0
     gain[[n]] <- gain[[n - 1]]
-    pool <- perRow(function(i) gasVenousBloodVolume(bodies[[i]]) * gain[[i]] /
-                     (1000 * gasOxygenConsumption(bodies[[i]])))
+    pool <- perBody(function(b) gasVenousBloodVolume(b) / (1000 * gasOxygenConsumption(b))) * gain
     oxygenUsed <- oxygenUsed * (1 + pool)
   }
   Qco <- perRow(function(i)
@@ -115,11 +123,11 @@ gasMachineRun <- function(sim, phStat = FALSE, agents = NULL)
     else if (is.null(sim$bodySteps) && !is.null(sim$Qco)) sim$Qco else bodies[[i]]$Q_cardiac)
   taken <- lapply(stats::setNames(setdiff(shown, "oxygen"), setdiff(shown, "oxygen")), function(g) {
     y <- sim$state[[g]]
-    perRow(function(i) {
-      props <- gasPropertiesOf(bodies[[i]])
-      props$lambda_blood[props$gas == g] * (1 - gasShunt(bodies[[i]])) * Qco[[i]] *
-        (y[i, 2] - gasMixedVenous(y[i, ], bodies[[i]])) / 100
-    }) / lungs
+    blood <- perBody(function(b) {
+      props <- gasPropertiesOf(b)
+      props$lambda_blood[props$gas == g] * (1 - gasShunt(b))
+    })
+    blood * Qco * perRow(function(i) (y[i, 2] - gasMixedVenous(y[i, ], bodies[[i]])) / 100) / lungs
   })
   # The carbon dioxide leaves in ALL the gas exhaled, E = VA + max(-u, 0)
   # (coupledProp() in R/advanceClosedFormGas.R): while the blood gives back

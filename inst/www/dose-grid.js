@@ -480,7 +480,13 @@
     } else {
       var hasDrug = !isBlank(row[COLS.DRUG]);
       if (!hasDrug) {
-        // a time or a dose beside no drug is not kept, as the old grid did
+        // a time or a dose beside no drug is not kept, as the old grid did,
+        // and now said: it vanished without a word (Devin's round-6 audit, L-7)
+        if (trimEntry(text) !== '' && window.Shiny && Shiny.notifications &&
+            typeof Shiny.notifications.show === 'function') {
+          Shiny.notifications.show({ html: escapeHtml('Choose the drug first: a time or a dose beside no drug is not kept.'),
+                                     type: 'warning', duration: 6000, id: 'doseEntryRefused' });
+        }
         ctl.value = '';
         return false;
       }

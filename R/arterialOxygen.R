@@ -268,16 +268,37 @@ oxygenContent <- function(po2, hb = ARTERIAL_OXYGEN_HAEMOGLOBIN, pH = 7.4, pco2 
 oxygenTensionOfContent <- function(content, hb = ARTERIAL_OXYGEN_HAEMOGLOBIN, upper = 800,
                                    pH = 7.4, pco2 = 40, temperature = 37)
 {
-  at <- function(x, i) x[[min(i, length(x))]]
-  vapply(seq_along(content), function(i) {
-    c <- content[[i]]
-    if (!is.finite(c) || c <= 0) return(0)
-    h <- at(hb, i); a <- at(pH, i); b <- at(pco2, i); t <- at(temperature, i)
-    hi <- max(at(upper, i), 1)
-    while (oxygenContent(hi, h, a, b, t) < c) hi <- hi * 2
-    stats::uniroot(function(p) oxygenContent(p, h, a, b, t) - c, c(0, hi),
-                   tol = 1e-10)$root
-  }, numeric(1))
+  # By bisection on every content at once: the content rises with the
+  # tension, so the root is unique. A uniroot() per row took about a third
+  # of the time a gas run took to draw, and a change of body temperature
+  # held the deployed app for more than 30 s (Codex's round-6 audit, P-01).
+  n <- length(content)
+  out <- numeric(n)
+  if (n == 0) return(out)
+  # a value per content, the last one carried on, as each row read it before
+  ext <- function(x) if (length(x) >= n) x[seq_len(n)] else c(x, rep(x[[length(x)]], n - length(x)))
+  ok <- which(is.finite(content) & content > 0)
+  if (!length(ok)) return(out)
+  c <- content[ok]; h <- ext(hb)[ok]; a <- ext(pH)[ok]; b <- ext(pco2)[ok]; t <- ext(temperature)[ok]
+  f <- function(p) oxygenContent(p, h, a, b, t)
+  hi <- pmax(ext(upper)[ok], 1)
+  for (k in 1:60) {
+    low <- f(hi) < c
+    low[is.na(low)] <- FALSE
+    if (!any(low)) break
+    hi[low] <- hi[low] * 2
+  }
+  lo <- numeric(length(hi))
+  for (k in 1:100) {
+    mid <- (lo + hi) / 2
+    below <- f(mid) < c
+    below[is.na(below)] <- FALSE
+    lo[below] <- mid[below]
+    hi[!below] <- mid[!below]
+    if (max(hi - lo) < 1e-11) break
+  }
+  out[ok] <- (lo + hi) / 2
+  out
 }
 
 #' Arterial oxygen at each time of a gas run

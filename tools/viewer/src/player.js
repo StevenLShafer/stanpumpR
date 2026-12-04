@@ -332,6 +332,8 @@ const TINY_FRACTION = 1e-9;
 // still frames from as far as it goes (the orbit's maxDistance, 1500).
 const HEIGHT_MAX = 1500;
 
+const VIEWER_RUN_WAIT_MS = 90000;   // how long a window waits for its run before saying so
+
 const Player = {
     run: null, ui: null, T: 0, playing: false, last: null, speed: PLAYER_SPEED,
     // The view shown: '2d' (flat.js, the first, Shafer 2026-11-06) or '3d' (the scene).
@@ -377,6 +379,7 @@ const Player = {
             // (Carbon's repository audit, 2026-11-18).
             if (e.origin !== location.origin || e.source !== window.opener) return;
             const d = e.data;
+            if (d && (d.type === 'stanpumpR-viewer-run' || d.type === 'stanpumpR-viewer-error')) this.heard = true;
             if (d && d.type === 'stanpumpR-viewer-run') this.load(d.run);
             else if (d && d.type === 'stanpumpR-viewer-error')
                 this.message(`stanpumpR could not make this run. ${escapeHtml(String(d.message))}`, true);
@@ -393,6 +396,14 @@ const Player = {
         this.empty();
         if (window.STANPUMPR_VIEWER_RUN) this.load(window.STANPUMPR_VIEWER_RUN);
         else if (window.opener) this.message('<b>Loading data</b> — this may take 30–45 seconds.');
+        // A run that never comes (the first window reloaded after its run was
+        // delivered, the app's page closed): said, where it promised 30-45
+        // seconds for ever (Devin's round-6 audit, F-01).
+        if (window.opener && !window.STANPUMPR_VIEWER_RUN)
+            setTimeout(() => {
+                if (!this.run && !this.heard)
+                    this.message('No run arrived. Press <b>Visualizer</b> in stanpumpR again to open it.', true);
+            }, VIEWER_RUN_WAIT_MS);
         else this.message('Waiting for a run from stanpumpR. You can also <b>Open run…</b> or drop a run file (.json) here.');
         // Ready, with the token in this page's address, to this origin only.
         if (window.opener) {
@@ -838,6 +849,10 @@ const Player = {
     // are the same in both.
     // A further view registered by Views.register (companions.js) is shown the same way.
     setView(v) {
+        if (v === '3d' && View.failed) {
+            this.note('The 3D view needs WebGL, which this browser has turned off. The 2D view and the machine screen work without it.');
+            if (this.view === '3d' || !this.view) v = '2d'; else return;
+        }
         const left = this.view !== v ? Views.get(this.view) : null;
         if (left) left.hide();
         const changed = this.view !== v;
@@ -861,6 +876,9 @@ const Player = {
             if (el) el.style.display = name === v ? 'block' : 'none';
         }
         this.$('viewToggle').textContent = v === '2d' ? '3D view' : '2D view';
+        // A companion showing the machine screen has no 2D/3D switch: it turned
+        // the window into a 2D one with no way back (Devin's round-6 audit, F-04).
+        this.$('viewToggle').style.display = spec && Companions.role === 'companion' ? 'none' : '';
         this.$('brandView').textContent = v === '2d' ? '2D' : v === '3d' ? '3D' : spec.label;
         document.body.classList.toggle('flat', v === '2d');
         document.body.classList.toggle('extra-view', !!spec);
@@ -947,7 +965,7 @@ const Keys = {
             // a: the amounts card.
             if (e.key === 'a' || e.key === 'A') { Player.toggleAmounts(); return; }
             // v: the 2D or the 3D view.
-            if (e.key === 'v' || e.key === 'V') { Player.setView(Player.view === '2d' ? '3d' : '2d'); return; }
+            if (e.key === 'v' || e.key === 'V') { if (!(Views.get(Player.view) && Companions.role === 'companion')) Player.setView(Player.view === '2d' ? '3d' : '2d'); return; }
             // w: the other view in a window of its own, playing in step (companions.js).
             if (e.key === 'w' || e.key === 'W') { Companions.openOther(); return; }
             // + and - (= and _ on the same keys, unshifted or shifted): faster or slower play.

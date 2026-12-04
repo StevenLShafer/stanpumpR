@@ -169,3 +169,8 @@ test_that("a drug table value of </script> cannot close the inline script", {
   expect_match(script, "\\u003c\\/script>\\u003cb id=x>", fixed = TRUE)
   expect_false(grepl("<b id=x>", html, fixed = TRUE))
 })
+
+# Devin's round-6 audit, L-5: a link carried the Visualizer's last click
+test_that("the Visualizer's buttons are not saved in a link", {
+  expect_true(all(c("openViewer", "openViewerDrug", "viewerBlocked") %in% bookmarksToExclude))
+})

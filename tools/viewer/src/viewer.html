@@ -177,7 +177,7 @@
 </script>
 <script>
   Perf.init(document.getElementById('perf'));
-  View.init(document.getElementById('view'));
+  try { View.init(document.getElementById('view')); } catch (err) { View.disable(err); }
   Flat.init(document.getElementById('flat'));
   Keys.init();
   Companions.init();

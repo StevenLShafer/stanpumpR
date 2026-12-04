@@ -60,11 +60,14 @@
     //   click, is not taken for this one (Gemini's audit, 2026-11-06).
     // pending: the run, or the server's reason there is none, for the window.
     // building: a run has been asked for and has not arrived.
-    let win = null, ready = false, pending = null, building = false, token = null;
+    // last: the message the window was last sent, sent again if the window
+    //   reloads and asks for it (Devin's round-6 audit, F-01: it waited for ever).
+    let win = null, ready = false, pending = null, building = false, token = null, last = null;
 
     function send() {
         if (win && !win.closed && ready && pending) {
             win.postMessage(pending, location.origin);
+            last = pending;
             pending = null;
         }
     }
@@ -79,7 +82,7 @@
         if (building && win && !win.closed) { win.focus(); return; }
         if (!(window.Shiny && Shiny.setInputValue)) return;   // not connected yet
         token = String(Date.now());
-        ready = false; pending = null; building = false;
+        ready = false; pending = null; building = false; last = null;
         win = window.open(URL + '?t=' + token, 'stanpumpRViewer', 'width=1200,height=800');
         if (!win || win.closed) {
             // The browser blocked the window; the app says so.
@@ -96,7 +99,9 @@
     window.addEventListener('message', function (e) {
         if (e.origin !== location.origin || e.source !== win || !e.data ||
             e.data.type !== 'stanpumpR-viewer-ready' || e.data.token !== token) return;
-        ready = true; send();
+        ready = true;
+        if (!pending && !building && last) pending = last;
+        send();
     });
 
     $(document).on('shiny:connected', function () {

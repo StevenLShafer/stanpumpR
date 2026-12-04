@@ -255,6 +255,7 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
         out[[g]]$gasRun <- list(time = sim$timeLine, state = state, body = sim$body,
                                 circuit = sim$circuit, weight = sim$weight, age = sim$age,
                                 Qco = sim$Qco, deadSpace = sim$deadSpace,
+                                ventilation = sim$ventilation,
                                 gasDose = gasDose,
                                 # The circle's reservoir of exhaled gas:
                                 # its tension of this agent, for the agent

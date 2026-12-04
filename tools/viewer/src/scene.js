@@ -98,6 +98,31 @@ const View = {
     recording: false,   // set while a video is saved (video.js): the loop stands aside
     dirty: true,        // the scene has changed since it was last drawn (invalidate())
 
+    // No 3D view in a browser without WebGL: every method does nothing and
+    // every object it holds takes any call, so the 2D view and the machine
+    // screen still work. Before, the renderer's error stopped the page's
+    // start and the pop-up stayed empty with no word (Codex's round-6 audit,
+    // V-01).
+    failed: false,
+    disable(err) {
+        this.failed = true;
+        this.failure = err && err.message ? err.message : String(err);
+        const inert = new Proxy(function () {}, {
+            get: (t, k) => (k === Symbol.iterator ? undefined : k === Symbol.toPrimitive ? () => 0 : inert),
+            apply: () => inert,
+            set: () => true,
+        });
+        for (const k of Object.keys(this)) {
+            if (k === 'failed' || k === 'failure' || k === 'disable') continue;
+            if (typeof this[k] === 'function') this[k] = () => undefined;
+        }
+        this.vessels = [inert, inert, inert, inert];
+        this.arrows = {};
+        this.ribbon = inert; this.bolusLabel = inert; this.renderer = inert;
+        this.gasShown = false; this.playing = false; this.recording = false;
+        if (this.container) this.container.replaceChildren();
+    },
+
     init(container) {
         const T = THREE;
         this.container = container;

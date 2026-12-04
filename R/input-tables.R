@@ -1,3 +1,23 @@
+#' What the gas rules changed, in words
+#'
+#' The rows of `after` that `before` does not hold, as a sentence for a
+#' notification: the rules write into a table the user built when the
+#' altitude, the weight or the Procedure start changes, and they did so
+#' without a word (Devin's round-6 audit, F-02: oxygen 2 became 3.4 L/min
+#' when the altitude reached 7,000 m, and stayed 3.4 at sea level again).
+#' @param before,after dose tables
+#' @returns a string, or NULL when no row is new
+#' @noRd
+gasRulesChangeText <- function(before, after)
+{
+  key <- function(d) paste(d$Drug, d$Time, d$Dose, d$Units, sep = "\r")
+  new <- after[!(key(after) %in% key(before)), , drop = FALSE]
+  if (is.null(new) || !nrow(new)) return(NULL)
+  rows <- sprintf("%s %s %s at %s", new$Drug, new$Dose, new$Units, new$Time)
+  paste0("For the new settings the gas rules set ", paste(rows, collapse = "; "),
+         ". Moving the setting back does not undo this: change the dose table to undo it.")
+}
+
 #####
 # Functions that span the three input tables: dose table, events table, target table
 #####

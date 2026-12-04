@@ -117,7 +117,11 @@ async function openCompanion(t, page) {
   return comp;
 }
 
-const clock = page => page.evaluate(() => ({ T: Player.T, playing: Player.playing, speed: Player.speed,
+// clockT: the time the window's clock gives now, which it draws at its next
+// frame. Player.T is set only when a frame is drawn, and the browser draws no
+// frames in a window behind another, so read alone it lagged by up to 65 s
+// of the run in CI while the two clocks agreed.
+const clock = page => page.evaluate(() => ({ T: Player.T, clockT: Clock.now(), playing: Player.playing, speed: Player.speed,
   anchorT: Clock.anchorT, anchorWall: Clock.anchorWall, view: Player.view, now: Date.now() }));
 
 // Whether the window closed, as the browser saw it: an evaluate that fails
@@ -179,10 +183,14 @@ test('Play, Pause, the time bar, the speed and Stop move both windows, from eith
   assert.equal(b.anchorT, a.anchorT, 'the windows play from different anchors');
   assert.equal(b.anchorWall, a.anchorWall);
   assert.equal(b.speed, a.speed);
-  // Each read at its own moment: both carried to the later one. Player.T is set
-  // once a frame, so a window may lag its clock by a frame (allowed: 0.5 s).
-  const at = Math.max(a.now, b.now), Ta = a.T + a.speed * (at - a.now) / 1000, Tb = b.T + b.speed * (at - b.now) / 1000;
-  assert.ok(Math.abs(Ta - Tb) <= a.speed * 0.5, `out of step by ${Math.abs(Ta - Tb)} s of the run`);
+  // Each read at its own moment: both carried to the later one.
+  const at = Math.max(a.now, b.now), Ta = a.clockT + a.speed * (at - a.now) / 1000, Tb = b.clockT + b.speed * (at - b.now) / 1000;
+  assert.ok(Math.abs(Ta - Tb) <= a.speed * 0.1, `out of step by ${Math.abs(Ta - Tb)} s of the run`);
+  // ... and the window in front draws the time its clock gives, a frame
+  // behind at most (allowed: 0.5 s)
+  await comp.bringToFront(); await wait(300);
+  b = await clock(comp);
+  assert.ok(Math.abs(b.T - b.clockT) <= b.speed * 0.5, `drawn ${Math.abs(b.T - b.clockT)} s of the run from its clock`);
 
   // Pause in the companion: both stop at the same time.
   await comp.click('#pause');
@@ -411,6 +419,43 @@ test('the companion closes when the first window reloads for a new run', { skip 
   const comp = await openCompanion(t, page);
   await page.goto(base + '?t=2', { waitUntil: 'load' });       // what stanpumpR does with a new run
   assert.equal(await closed(comp), true, 'the companion outlived its first window\'s run');
+});
+
+// Devin's round-6 audit, F-01: a reload keeps the address, so the companion
+// went on playing an old run beside a first window that waited for ever.
+test('the companion closes when the first window reloads at the same address', { skip }, async t => {
+  const page = await hub(t);
+  const comp = await openCompanion(t, page);
+  await page.reload({ waitUntil: 'load' });
+  assert.equal(await closed(comp), true, 'the companion outlived its first window\'s reload');
+});
+
+// Codex's round-6 audit, V-01: without WebGL the renderer's error stopped the
+// page's start, and even the 2D view stayed empty with no word.
+test('without WebGL the 2D view plays and the 3D view says why it is not there', { skip }, async t => {
+  const page = watch(await browser.newPage());
+  t.after(() => page.close().catch(() => {}));
+  await page.evaluateOnNewDocument(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+      return /webgl/i.test(String(type)) ? null : get.call(this, type, ...rest);
+    };
+  });
+  await page.setViewport({ width: 1000, height: 700 });
+  await page.goto(base + '?t=1', { waitUntil: 'load' });
+  await page.waitForFunction('typeof Player !== "undefined" && typeof Companions !== "undefined"');
+  page.errors = page.errors.filter(e => !/WebGL/i.test(e));      // three.js's own report of the failure
+  assert.equal(await page.evaluate(() => View.failed), true);
+  assert.equal(await page.evaluate(r => Player.load(r), GAS), true);
+  assert.equal(await page.evaluate(() => Player.view), '2d');
+  assert.ok(await page.evaluate(() => document.querySelectorAll('#flat svg *').length) > 20, 'the 2D view drew nothing');
+  await page.keyboard.press('v');
+  assert.equal(await page.evaluate(() => Player.view), '2d');
+  assert.match(await page.evaluate(() => document.body.innerText), /3D view needs WebGL/);
+  await page.click('#play'); await wait(500);
+  assert.ok(await page.evaluate(() => Player.T) > 0, 'the 2D view did not play');
+  page.errors = page.errors.filter(e => !/WebGL/i.test(e));
+  assertClean(page);
 });
 
 test('the companion closes when the first window closes', { skip }, async t => {
