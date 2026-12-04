@@ -138,7 +138,7 @@ editEventsGridColumns <- function(events) {
     # line in the small dialog (Shafer, 2026-12-04)
     tableColumn("Event", type = "select", options = events, width = 190),
     # A Physiology row's recorded settings (R/physiologyEvents.R), shown and
-    # carried back; made only by the Physiology panel's Create event
+    # carried back; made only by the Physiology panel's Apply
     tableColumn("Settings", type = "readonly", width = 160)
   )
 }

@@ -17,11 +17,14 @@
 # event's label is "Physiology"; a hover tip gives the settings.  Drafted by
 # Claude Code, 2026-11-19.
 #
-# SO THE TIME LINE IS: without a physiology event, the panel's settings apply
-# from time 0, as before.  With one or more, physiology is NORMAL from time 0
+# SO THE TIME LINE IS: physiology is NORMAL from time 0
 # (PHYSIOLOGY_STATE_NORMAL) until the first event, and each event's recorded
-# settings from its time until the next; the panel's sliders then set the next
-# event to be recorded.
+# settings from its time until the next.  Since 2026-12-04 physiology is
+# always events (R/physiologyApply.R): the panel's controls only stage a
+# change, which its Apply button records as an event at the time typed
+# beside it (0 by default), and with no event the physiology is normal.
+# Until then, without an event the sliders applied from time 0 as they
+# moved, and with one they only set the next event to be created.
 #
 # WHERE THE SETTINGS LIVE.  In the event table, as the `Settings` column of a
 # row whose Event is "Physiology": one string, physiologyEventEncode(), so the
@@ -61,13 +64,12 @@
 # OPEN QUESTIONS, put to Shafer on 2026-11-19 and not yet answered (recorded
 # here so a later session meets the question rather than its consequences):
 #
-#   [decision] The sliders once an event exists.  As built, the first event
-#   makes physiology normal from time 0, and the sliders only set the NEXT
-#   event to be recorded, so moving a slider no longer changes the plot.  In
-#   his own testing (2026-11-19) this read as "the sliders do nothing".  The
-#   alternative: the sliders set physiology from time 0 until the first
-#   event, so they keep acting on the plot.  That departs from his rule above
-#   ("At time 0 the sliders are all set to 1"), so it is his to decide.
+#   DECIDED (Shafer, 2026-12-04): the sliders once an event exists.  As
+#   built, the first event made physiology normal from time 0, and the
+#   sliders only set the NEXT event to be recorded, so moving a slider no
+#   longer changed the plot, which in his testing read as "the sliders do
+#   nothing".  His answer: an Apply button and a time field, so that
+#   physiological changes are ALWAYS events (R/physiologyApply.R).
 #
 #   DECIDED (Shafer, 2026-11-25; the question put as above, Gemini's
 #   gas-engine audit C-01): the MAC band at a temperature event, and every
@@ -232,8 +234,8 @@ physiologyEventsProblem <- function(ET)
     return(sprintf("The event table holds at most %d physiology events.", PHYSIOLOGY_EVENT_MAX))
   unreadable <- physiology & vapply(settings, function(x) is.null(physiologyEventDecode(x)), TRUE)
   if (any(unreadable))
-    return(paste("A Physiology event records the physiology panel's settings: create it with",
-                 "Create event in the Physiology panel."))
+    return(paste("A Physiology event records the physiology panel's settings: record it with",
+                 "Apply in the Physiology panel."))
   NULL
 }
 

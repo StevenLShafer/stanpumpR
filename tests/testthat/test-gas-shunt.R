@@ -215,24 +215,30 @@ test_that("the Visualizer says the shunt only away from its state's default", {
 })
 
 test_that("one shunt slider: 10% normally, 50% with the tube (Shafer, 2026-11-27)", {
+  # The box moves the slider on the panel, which stages it; Apply applies it
+  # (R/physiologyApply.R, 2026-12-04)
+  moved <- NULL
+  local_mocked_bindings(updateSliderInput = function(session, inputId, ..., value = NULL) {
+    if (identical(inputId, "physiology_shunt")) moved <<- value
+  })
   shiny::testServer(app_server, {
-    session$setInputs(endobronchialIntubation = FALSE, physiology_shunt = 10)
-    session$elapse(PHYSIOLOGY_DEBOUNCE_MS + 100)
+    applyPhysiologyInputs(session, endobronchialIntubation = FALSE, physiology_shunt = 10)
     expect_equal(shunt(), 0.10)
-    # Ticking the box moves it to 50% at once, with no wait for the slider
+    # Ticking the box moves the slider to 50%
     session$setInputs(endobronchialIntubation = TRUE)
+    expect_equal(moved, 50)
+    # ... which the browser reports, and Apply applies
+    applyPhysiologyInputs(session, physiology_shunt = 50)
     expect_equal(shunt(), 0.5)
     # The slider lowers it, standing in for hypoxic vasoconstriction
-    session$setInputs(physiology_shunt = 30)
-    session$elapse(PHYSIOLOGY_DEBOUNCE_MS + 100)
+    applyPhysiologyInputs(session, physiology_shunt = 30)
     expect_equal(shunt(), 0.3)
     expect_equal(physiologyPanelSettings()[["shunt"]], 0.3)
     # Unticking moves it back to 10%
     session$setInputs(endobronchialIntubation = FALSE)
-    expect_equal(shunt(), 0.10)
+    expect_equal(moved, 10)
     # Without the tube the slider is the shunt under anesthesia
-    session$setInputs(physiology_shunt = 20)
-    session$elapse(PHYSIOLOGY_DEBOUNCE_MS + 100)
+    applyPhysiologyInputs(session, physiology_shunt = 20)
     expect_equal(shunt(), 0.2)
     expect_equal(physiologyPanelSettings()[["shunt"]], 0.2)
   })

@@ -741,7 +741,7 @@ test_that("the physiology panel opens on what the sliders are for (Shafer, 2026-
   expect_match(html, 'id="physiology-controls" style="display: none;"', fixed = TRUE)
   tail <- substring(html, controls)
   for (id in c(physiologyInputId(PHYSIOLOGY_FACTORS), "physiology_temperature",
-               "physiologyReset", "physiologyNote"))
+               "physiologyReset", "physiologyTime", "physiologyApply", "physiologyNote"))
     expect_match(tail, paste0('id="', id, '"'), fixed = TRUE)
   # The ventilated patient's controls come before the statement, shown with
   # a ventilation row and without the button (Shafer, 2026-11-30)
@@ -773,30 +773,27 @@ test_that("a session whose physiology is off normal is shown the sliders", {
       if (type == "physiology_show") reveals <<- c(reveals, isTRUE(message$reveal))
     }
     shown <- function() sum(messages == "physiology_show")
-    session$setInputs(physiology_cardiac = 0, physiology_liver = 0,
-                      physiology_renal = 0, physiology_gi = 0,
-                      physiology_temperature = PHYSIOLOGY_TEMPERATURE_DEFAULT)
-    session$elapse(PHYSIOLOGY_DEBOUNCE_MS + 100)
+    applyPhysiologyInputs(session, physiology_cardiac = 0, physiology_liver = 0,
+                          physiology_renal = 0, physiology_gi = 0,
+                          physiology_temperature = PHYSIOLOGY_TEMPERATURE_DEFAULT)
     session$flushReact()
     expect_equal(shown(), 0)
-    # A link or a scenario setting cardiac output to half
-    session$setInputs(physiology_cardiac = log10(0.5))
-    session$elapse(PHYSIOLOGY_DEBOUNCE_MS + 100)
+    # A link or a scenario setting cardiac output to half (an event, since
+    # 2026-12-04: R/physiologyApply.R)
+    applyPhysiologyInputs(session, physiology_cardiac = log10(0.5))
     session$flushReact()
     expect_gte(shown(), 1)
     # Body temperature alone is a change too
     before <- shown()
-    session$setInputs(physiology_cardiac = 0, physiology_temperature = 32)
-    session$elapse(PHYSIOLOGY_DEBOUNCE_MS + 100)
+    applyPhysiologyInputs(session, physiology_cardiac = 0, physiology_temperature = 32)
     session$flushReact()
     expect_gt(shown(), before)
     expect_true(all(reveals))
     # A ventilated patient's control alone opens the section and leaves the
     # statement: it is not behind the button (Devin's review of PR 1095)
     reveals <- logical(0)
-    session$setInputs(physiology_temperature = PHYSIOLOGY_TEMPERATURE_DEFAULT,
-                      physiology_shunt = 20)
-    session$elapse(PHYSIOLOGY_DEBOUNCE_MS + 100)
+    applyPhysiologyInputs(session, physiology_temperature = PHYSIOLOGY_TEMPERATURE_DEFAULT,
+                          physiology_shunt = 20)
     session$flushReact()
     expect_gte(length(reveals), 1)
     expect_false(reveals[length(reveals)])

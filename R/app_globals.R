@@ -73,7 +73,9 @@ bookmarksToExclude <- c(
   "addEventBtn",
   # The physiology panel's Create event dialog (R/physiologyEvents.R): a
   # bookmark restored the button press and created the event again
-  # (ChatGPT's review of PR #796, finding 3)
+  # (ChatGPT's review of PR #796, finding 3).  Replaced by Apply on
+  # 2026-12-04 (R/physiologyApply.R, whose controls are excluded with
+  # PHYSIOLOGY_CONTROL_INPUTS); kept, since an older link may carry them
   "physiologyCreateEvent",
   "physiologyCreateEventBtn",
   "physiologyEventTime",

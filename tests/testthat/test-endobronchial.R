@@ -113,9 +113,9 @@ test_that("the box shows with a ventilation row, outside the statement's button,
   expect_false(is.null(run$arterial))
   expect_true(all(run$arterial <= run$p$lungs + 1e-9))
   shiny::testServer(app_server, {
-    session$setInputs(endobronchialIntubation = TRUE)
+    applyPhysiologyInputs(session, endobronchialIntubation = TRUE)
     expect_true(endobronchial())
-    session$setInputs(endobronchialIntubation = "yes")
+    applyPhysiologyInputs(session, endobronchialIntubation = "yes")
     expect_false(endobronchial())
   })
 })
@@ -191,8 +191,7 @@ test_that("the Shunt fraction slider sets the tube's shunt, 0 to 50% (Shafer, 20
   # The server reads the slider, and an event records it (test-gas-shunt.R
   # for the box moving the slider)
   shiny::testServer(app_server, {
-    session$setInputs(endobronchialIntubation = TRUE, physiology_shunt = 25)
-    session$elapse(PHYSIOLOGY_DEBOUNCE_MS + 100)
+    applyPhysiologyInputs(session, endobronchialIntubation = TRUE, physiology_shunt = 25)
     expect_equal(shunt(), 0.25)
     expect_equal(physiologyPanelSettings()[["shunt"]], 0.25)
   })

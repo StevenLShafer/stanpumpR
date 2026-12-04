@@ -71,6 +71,20 @@ the options' arrow comes later in the page, so it stays on top and clickable. */
   color: #444;
 }
 
+/* The Physiology panel's Apply (R/physiologyApply.R), styled as the dose
+table's Apply Changes: enabled only while a staged change differs from what
+is in force at the time typed. */
+#physiologyApply {
+  width: 100%;
+  color: white;
+}
+
+#physiologyApply[disabled] {
+  background: #b7c0c9;
+  border-color: #ccc;
+  color: #444;
+}
+
 #dosetable_undo[disabled],
 #dosetable_redo[disabled] {
   background: #ddd;

@@ -112,18 +112,16 @@ test_that("a run stopped at the start says so in the plot area, in the plot's ti
                      Dose = c("200", "4.5", "4.5"), Units = c("mg", "L/min", "L/min"),
                      stringsAsFactors = FALSE)
     hypoxiaStart(session, dt)
-    session$setInputs(endobronchialIntubation = TRUE, physiology_shunt = 50,
-                      physiology_haemoglobin = 6)
-    session$elapse(PHYSIOLOGY_DEBOUNCE_MS + 100)
+    applyPhysiologyInputs(session, endobronchialIntubation = TRUE, physiology_shunt = 50,
+                          physiology_haemoglobin = 6)
     expect_equal(hypoxiaStop(), 0)
     expect_match(plotMessage(), "unsustainable hypoxia", fixed = TRUE)
     expect_match(plotMessage(), "from the start", fixed = TRUE)
     # ... and there is no plot to export (Devin on PR 1142)
     expect_match(exportProblem(), "unsustainable hypoxia", fixed = TRUE)
     # At sea level with too little oxygen, in clock time: a clock time
-    session$setInputs(endobronchialIntubation = FALSE, physiology_shunt = 10,
-                      physiology_haemoglobin = 15)
-    session$elapse(PHYSIOLOGY_DEBOUNCE_MS + 100)
+    applyPhysiologyInputs(session, endobronchialIntubation = FALSE, physiology_shunt = 10,
+                          physiology_haemoglobin = 15)
     hypoxiaStart(session, hypoxiaTable("0.1"))
     expect_null(hypoxiaNothingShown())
     expect_null(exportProblem())
@@ -141,10 +139,9 @@ test_that("the starting rules are applied again when the altitude or the weight 
     hypoxiaStart(session, dt)
     expect_false("oxygen" %in% doseTable()$Drug)
     expect_equal(doseTable()$Dose[doseTable()$Drug == "air"], "4.5")
-    session$setInputs(physiology_altitude = 5000)
+    applyPhysiologyInputs(session, physiology_altitude = 5000)
     session$flushReact()
     expect_equal(doseTable()$Dose[doseTable()$Drug == "oxygen"], "1.4")
-    session$elapse(PHYSIOLOGY_DEBOUNCE_MS + 100)
     expect_null(hypoxiaStop())
     # a heavier patient: the earliest ventilation is raised to the new floor
     session$setInputs(weight = 120)
