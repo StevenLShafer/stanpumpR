@@ -1158,7 +1158,16 @@ simulationPlot <- function(
       values = c(drugColors, stats::setNames(PHYSIOLOGY_RIBBON_FILL, PHYSIOLOGY_RIBBON_LABEL)),
       breaks = if (ribbonDrawn) PHYSIOLOGY_RIBBON_LABEL else NULL,
       name = PHYSIOLOGY_RIBBON_TITLE) +
-    ggplot2::scale_alpha_manual(values = c(plotTable$alpha, 0.5)) +
+    # by name: an unnamed vector is read in the order of the bands drawn,
+    # which the physiology ribbon shortens, and a band then took the Events
+    # panel's 1 and hid its panel's lines (the Ventilation panel at 32 C;
+    # Shafer, 2026-12-04)
+    # (unnamed where no band is drawn, as with every drug's band given way to
+    # its ribbon, where named values warn that no level is shared)
+    ggplot2::scale_alpha_manual(values = {
+      v <- stats::setNames(plotTable$alpha, as.character(plotTable$Drug))
+      if (any(as.character(bands$Drug) %in% names(v))) v else unname(v)
+    }) +
     ggplot2::scale_linetype_manual(
       values = linetypes,
       # the carbon dioxide panel's two lines are named in the legend

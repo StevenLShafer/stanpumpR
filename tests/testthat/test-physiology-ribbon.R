@@ -214,3 +214,30 @@ test_that("oxygen keeps its ribbon under its own line names", {
   expect_equal(r$ymin, c(60, 61, 62))
   expect_equal(r$ymax, c(65, 66, 67))
 })
+
+# Shafer, 2026-12-04: at 32 C, with the Events panel ticked and no events,
+# the Ventilation panel's band was drawn solid over its lines. The bands'
+# alpha was an unnamed vector, read in the order of the bands drawn; the
+# ribbon removed the changed drugs' bands, and a blood gas band took the
+# Events panel's alpha of 1.
+test_that("every band keeps its own transparency beside a ribbon and the Events panel", {
+  dt <- applyGasTableRules(data.frame(Drug = c("sevoflurane", "ventilation"), Time = c(0, 0),
+                                      Dose = c(2, NA), Units = c("%", "L/min (FGC)")), 60)
+  g <- function(temperature) {
+    s <- simulateGases(dt, weight = 60, age = 50, maximum = 60, height = 167.64, sex = "female",
+                       temperature = temperature)
+    gasDrugEntries(s, dt, maximum = 60, age = 50, bloodGases = "carbonDioxide")
+  }
+  ev <- data.frame(Time = numeric(0), Event = character(0))
+  p <- suppressMessages(simulationPlot(g(32), ev, getDrugDefaultsGlobal(), getEventDefaults(),
+                                       xBreaks = seq(0, 60, 10), xLabels = seq(0, 60, 10),
+                                       plasmaLinetype = "blank", effectsiteLinetype = "solid",
+                                       typical = "Range", nominal = g(37), plotEvents = TRUE))
+  built <- ggplot2::ggplot_build(p$plotObject)
+  bandLayer <- which(vapply(p$plotObject$layers, function(l)
+    inherits(l$geom, "GeomRect") && "lowerTypical" %in% names(l$data), TRUE))[1]
+  drugs <- as.character(p$plotObject$layers[[bandLayer]]$data$Drug)
+  a <- stats::setNames(built$data[[bandLayer]]$alpha, drugs)
+  expect_true(all(c("minuteVentilation", "carbonDioxide") %in% drugs))
+  expect_true(all(a[drugs != PLOT_ID_EVENTS] == 0.2))
+})
