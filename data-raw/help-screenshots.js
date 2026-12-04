@@ -1,5 +1,6 @@
 // Recapture the screenshots of the help's five-minute tour
-// (inst/app-help/quick-start.md -> inst/www/help/quick-start-*.png).
+// (inst/app-help/quick-start.md -> inst/www/help/quick-start-*.png), the
+// Physiology panel's included.
 //
 // The pictures drift as the interface changes, so they are made by this script
 // rather than by hand, from the teaching scenario the tour describes
@@ -137,6 +138,23 @@ async function visualizer(browser, scenario, T, name) {
     await openPanel(page, 'Graph Options');
     await openPanel(page, 'time');
     await sidebar.screenshot({ path: out('time') });
+
+    // The Physiology panel, cardiac output at half of normal and applied
+    // (Apply records it as a Physiology event at time 0), so the note under
+    // it names the drug it changed; a window tall enough for the whole panel.
+    await openPanel(page, 'time');
+    await page.setViewportSize({ width: VIEWPORT.width, height: 1600 });
+    await openPanel(page, 'physiology');
+    await page.locator('.physiology-continue').click();
+    await page.waitForSelector('#physiology-controls', { state: 'visible' });
+    await page.evaluate(() => {
+      $('#physiology_cardiac').data('ionRangeSlider').update({ from: -0.30 });
+      $('#physiology_cardiac').trigger('change');
+    });
+    await settle(page, 800);
+    await page.locator('#physiologyApply').click();
+    await settle(page, 3000);
+    await sidebar.screenshot({ path: out('physiology') });
     await page.close();
   }
 
