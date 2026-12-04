@@ -258,6 +258,9 @@ const Companions = {
         const c = this.list.find(x => x.win === e.source);
         if (!c) return;
         if (d.type === 'stanpumpR-viewer-ready' && d.token === c.token && Player.run) {
+            // A companion reloaded opens in its address's view, not the one it
+            // had changed to (Antigravity's round-6 audit, V-02).
+            if (typeof d.view === 'string' && Views.known(d.view)) c.view = d.view;
             try {
                 c.win.postMessage({ type: 'stanpumpR-viewer-run', run: Player.run }, location.origin);
                 c.ready = true;

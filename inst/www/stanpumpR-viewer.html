@@ -204,18 +204,25 @@ body.compact.swap:not(.nocards) #amounts:not(:empty) { display: block !important
   font: 600 16px/1 system-ui, sans-serif; color: var(--ink); background: rgba(12, 20, 28, 0.7);
   border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
 #close:hover { background: #b3261e; border-color: #b3261e; color: #fff; }
-/* The other view in a window of its own (companions.js): the top-right corner, as the
-   close button has the top-left, so the control bar keeps its size. */
-#newWindow { position: fixed; right: 12px; top: 12px; z-index: 6; width: 32px; height: 32px;
-  font: 600 16px/1 system-ui, sans-serif; color: var(--ink); background: rgba(12, 20, 28, 0.7);
-  border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
-#newWindow:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
-/* The machine screen in a window of its own (machine.js): beside it, and only
-   for a run the machine screen can show (the hidden attribute otherwise). */
-#machineWindow { position: fixed; right: 52px; top: 12px; z-index: 6; width: 32px; height: 32px;
-  font: 600 14px/1 system-ui, sans-serif; color: var(--ink); background: rgba(12, 20, 28, 0.7);
-  border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
-#machineWindow:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+/* The other view, and the machine screen, in windows of their own
+   (companions.js, machine.js): the top-right corner, as the close button has
+   the top-left, so the control bar keeps its size. Raised buttons with their
+   names on them (Shafer, 2026-12-04: "M" did not read as the machine, and
+   neither looked like a button); the machine button only for a run the
+   machine screen can show (the hidden attribute otherwise). */
+#newWindow, #machineWindow { position: fixed; top: 12px; z-index: 6; height: 32px; padding: 0 14px;
+  font: 600 13px/1 system-ui, "Segoe UI", sans-serif; color: #fff; white-space: nowrap; cursor: pointer;
+  background: linear-gradient(#5b9cf8, #2563eb); border: 1px solid #1d4ed8; border-radius: 16px;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.35); }
+#newWindow:hover, #machineWindow:hover { background: linear-gradient(#74adfa, #3b82f6); }
+#newWindow:active, #machineWindow:active { box-shadow: inset 0 2px 4px rgba(0,0,0,0.4); }
+#newWindow { right: 12px; width: 52px; padding: 0; }
+#machineWindow { right: 72px; }
+#machineWindow .short { display: none; }
+@media (max-width: 640px) {
+  #machineWindow .long { display: none; }
+  #machineWindow .short { display: inline; }
+}
 #machineWindow[hidden] { display: none; }
 body.machine-view #brand { display: none; }
 
@@ -259,6 +266,7 @@ body.over #message .card { border-color: var(--accent); }
 #flat .sub { fill: #8a9cb0; font-size: 11.5px; }
 #flat .val { fill: #e6edf5; font-size: 13px; font-variant-numeric: tabular-nums; }
 #flat .val.ce, #flat .sub.ce { fill: #8db8ff; }
+#flat .val.in { paint-order: stroke; stroke: #0e1a24; stroke-width: 3px; stroke-linejoin: round; }   /* a value held inside its box's top (gas.js) */
 #flat .fl { font-size: 12px; font-variant-numeric: tabular-nums; }
 #flat .fl.in { fill: #ff9a90; } #flat .fl.out { fill: #7fe3a6; } #flat .fl.sub { fill: #8a9cb0; }
 
@@ -267,8 +275,14 @@ body.over #message .card { border-color: var(--accent); }
   letter-spacing: 0.2px; pointer-events: none; }
 #brand span { color: var(--ink-2); font-weight: 500; font-size: 13px; margin-left: 4px; }
 /* the physiology panel the run was drawn at, under the name (player.js) */
-#physio { font-weight: 400; font-size: 11.5px; color: var(--ink-2); margin-top: 3px; max-width: calc(100vw - 120px); }
+#physio { font-weight: 400; font-size: 11.5px; color: var(--ink-2); margin-top: 3px; max-width: calc(100vw - 128px); }
 #physio:empty { display: none; }
+/* beside the machine button too, which it ran under (Antigravity's
+   round-6 audit, V-04): 54 px in from the left, 10 px clear of the buttons */
+body:not(.companion):has(#machineWindow:not([hidden])) #physio { max-width: calc(100vw - 300px); }
+@media (max-width: 640px) {
+  body:not(.companion):has(#machineWindow:not([hidden])) #physio { max-width: calc(100vw - 230px); }
+}
 #oxygen { font-size: 11.5px; margin-top: 2px; }
 #oxygen:empty { display: none; }
 #brand #oxygen span { font-size: 11.5px; font-weight: 400; margin-left: 0; color: var(--ink-2); }
@@ -399,8 +413,8 @@ body.trends.flat #trends { display: block; }
 <div id="perf"></div>
 
 <button id="close" title="Close the visualizer" aria-label="Close the visualizer">&#x2715;</button>
-<button id="newWindow" title="Open the other view in a window of its own, playing in step with this one (w)" aria-label="Open the other view in a new window">&#x29C9;</button>
-<button id="machineWindow" hidden title="Open the anesthesia machine screen in a window of its own, playing in step with this one (m)" aria-label="Open the anesthesia machine screen in a new window">M</button>
+<button id="newWindow" title="Open the other view in a window of its own, playing in step with this one (w)" aria-label="Open the other view in a new window">3D</button>
+<button id="machineWindow" hidden title="Open the anesthesia machine screen in a window of its own, playing in step with this one (m)" aria-label="Open the anesthesia machine screen in a new window"><span class="long">Anesthesia Machine</span><span class="short">Machine</span></button>
 <div id="brand">Visualizer <span id="brandView">2D</span><div id="physio"></div><div id="oxygen"></div></div>
 
 <div id="controls">
@@ -460,8 +474,8 @@ body.trends.flat #trends { display: block; }
       <tbody>
       <tr><td><kbd>space</kbd></td><td>play / pause</td></tr>
       <tr><td><kbd>v</kbd></td><td>2D / 3D view (the keys above turn the 3D scene)</td></tr>
-      <tr><td><kbd>w</kbd></td><td>the other view in a window of its own (or the <b>&#x29C9;</b> button, top right), to put on another monitor: it plays in step with this one, and closes when this one closes or stanpumpR sends a new run</td></tr>
-      <tr><td><kbd>m</kbd></td><td>an inhaled anesthetic: the anesthesia machine screen in a window of its own (or the <b>M</b> button, top right), playing in step as the other view does: the gases inspired and expired, MAC, carbon dioxide, SpO<sub>2</sub>, the ventilation, the flowmeters and the vaporizer as set, and the fresh gas against what the circuit loses</td></tr>
+      <tr><td><kbd>w</kbd></td><td>the other view in a window of its own (or the <b>3D</b> or <b>2D</b> button, top right), to put on another monitor: it plays in step with this one, and closes when this one closes or stanpumpR sends a new run</td></tr>
+      <tr><td><kbd>m</kbd></td><td>an inhaled anesthetic: the anesthesia machine screen in a window of its own (or the <b>Anesthesia Machine</b> button, top right), playing in step as the other view does: the gases inspired and expired, MAC, carbon dioxide, SpO<sub>2</sub>, the ventilation, the flowmeters and the vaporizer as set, and the fresh gas against what the circuit loses</td></tr>
       <tr><td><b>Video</b></td><td>save the whole run, in the view shown, as an MP4 (made in this window; nothing is sent anywhere)</td></tr>
       <tr><td><kbd>+</kbd> <kbd>−</kbd></td><td>faster / slower play (or the Speed slider)</td></tr>
       </tbody>
@@ -7008,6 +7022,12 @@ function runProblem(r) {
     return runTextProblem(r);
 }
 
+// The physiology panel's numbers, every one physiologyLine() formats: the
+// last five were not checked, and a string there threw in toFixed
+// (Antigravity's round-6 audit, V-08).
+const PHYSIOLOGY_NUMBERS = ['liver', 'renal', 'cardiac', 'gi', 'temperature', 'altitude', 'pressure', 'shunt',
+    'metabolism', 'respiratoryQuotient', 'haemoglobin', 'bicarbonate', 'ieRatio'];
+
 // The run's text and patient, checked for every kind of run: what the page
 // shows of them is then a checked number or plain text.
 function runTextProblem(r) {
@@ -7025,7 +7045,7 @@ function runTextProblem(r) {
     const ph = r.physiology;
     if (ph != null) {
         if (typeof ph !== 'object') return 'physiology must give the panel\'s settings.';
-        for (const k of ['liver', 'renal', 'cardiac', 'gi', 'temperature', 'altitude', 'pressure', 'shunt'])
+        for (const k of PHYSIOLOGY_NUMBERS)
             if (ph[k] != null && !(Number.isFinite(ph[k]) && ph[k] >= 0)) return `physiology.${k} must be a number of 0 or more.`;
         if (ph.endobronchial != null && typeof ph.endobronchial !== 'boolean') return 'physiology.endobronchial must be true or false.';
     }
@@ -7036,7 +7056,7 @@ function runTextProblem(r) {
         if (!Array.isArray(steps) || steps.length > 60) return 'physiologySteps must be a list of at most 60 settings.';
         for (const s of steps) {
             if (!s || typeof s !== 'object' || !Number.isFinite(s.time)) return 'each of physiologySteps needs a time.';
-            for (const k of ['liver', 'renal', 'cardiac', 'gi', 'temperature', 'altitude', 'pressure', 'shunt'])
+            for (const k of PHYSIOLOGY_NUMBERS)
                 if (s[k] != null && !(Number.isFinite(s[k]) && s[k] >= 0)) return `physiologySteps.${k} must be a number of 0 or more.`;
             if (s.endobronchial != null && typeof s.endobronchial !== 'boolean') return 'physiologySteps.endobronchial must be true or false.';
         }
@@ -7277,7 +7297,9 @@ const Player = {
         // Ready, with the token in this page's address, to this origin only.
         if (window.opener) {
             const token = new URLSearchParams(location.search).get('t');
-            try { window.opener.postMessage({ type: 'stanpumpR-viewer-ready', token }, location.origin); } catch (err) { /* opener elsewhere */ }
+            // The view shown, so that a companion reloaded after changing its
+            // view is known again by its hub (Antigravity's round-6 audit, V-02).
+            try { window.opener.postMessage({ type: 'stanpumpR-viewer-ready', token, view: this.view }, location.origin); } catch (err) { /* opener elsewhere */ }
         }
     },
 
@@ -7753,6 +7775,7 @@ const Player = {
         document.body.classList.toggle('extra-view', !!spec);
         const other = Companions.otherView() === '3d' ? '3D' : '2D';
         this.$('newWindow').title = `Open the ${other} view in a window of its own, playing in step with this one (w)`;
+        this.$('newWindow').textContent = other;
     },
     // Stop: pause and go back to the start.
     stop() {
@@ -8134,6 +8157,9 @@ const Companions = {
         const c = this.list.find(x => x.win === e.source);
         if (!c) return;
         if (d.type === 'stanpumpR-viewer-ready' && d.token === c.token && Player.run) {
+            // A companion reloaded opens in its address's view, not the one it
+            // had changed to (Antigravity's round-6 audit, V-02).
+            if (typeof d.view === 'string' && Views.known(d.view)) c.view = d.view;
             try {
                 c.win.postMessage({ type: 'stanpumpR-viewer-run', run: Player.run }, location.origin);
                 c.ready = true;
@@ -8321,6 +8347,8 @@ function gasRunProblem(r, n) {
     // The agent the circle's reservoir of exhaled gas holds at each time
     // (2026-12-02): optional, in the compartments' own capacity x pressure.
     if (r.reservoirHeld != null) { const q = arr(r.reservoirHeld, 'reservoirHeld', 0); if (q) return q; }
+    // The agent a lung joining or leaving brought before the window (2026-12-04): optional, one number.
+    if (r.lungsJoined != null && !Number.isFinite(r.lungsJoined)) return 'lungsJoined must be a number.';
     if (r.mac != null && !(Number.isFinite(r.mac) && r.mac > 0)) return 'mac must be a number above 0.';
     if (r.typical != null && !(Number.isFinite(r.typical) && r.typical >= 0)) return 'typical must be a number of 0 or more.';
     if (r.amountScale != null && !(Number.isFinite(r.amountScale) && r.amountScale > 0)) return 'amountScale must be a number above 0.';
@@ -8406,7 +8434,9 @@ Object.assign(Player, {
         // set against the agent held.
         const n = r.t.length;
         this.vented = new Float64Array(n);
-        let joined = 0;
+        // (from what a lung joining or leaving brought before the window, which
+        // `delivered`, running from time 0, holds: Antigravity's round-6 audit, V-05)
+        let joined = r.lungsJoined || 0;
         for (let i = 0; i < n; i++) {
             let held = 0;
             for (const k of GAS_KEYS) held += gasCapacityAt(r, k, i) * r.p[k][i];
@@ -8691,6 +8721,15 @@ Object.assign(Flat, {
         // The value labels sit above the floor's arrow (circuit to lungs) when a box is nearly empty.
         const band = flows(st.flow.vent) ? Math.max(14, thick(st.flow.vent) / 2 + 6) + thick(st.flow.vent) / 2 + 20 : 0;
         const valY = y => Math.min(y, yBase - 4) - 8 > yBase - band - 4 ? yBase - band - 4 : Math.min(y, yBase - 4) - 8;
+        // A value under a caption over its box ("end-tidal", "effect site",
+        // "blood") is kept below it: near the scale's top its line ran into the
+        // caption (Antigravity's round-6 audit, V-04). Held inside the box's top
+        // instead, as the circuit's bar is, on a halo so it reads over the fill.
+        const captioned = k => k === 'lungs' || k === 'art' || k === 'ven' || (k === 'vrg' && gasEffectSite(r));
+        const valAt = (k, y) => {
+            const v = valY(y);
+            return captioned(k) && v < yTop + 12 ? { y: yTop + 12, cls: ' in' } : { y: v, cls: '' };
+        };
         const tint = `rgb(${this.ui.drugRgb.map(c => Math.round(c * 255)).join(',')})`;
         const box = k => {
             const y = yOf(st.p[k]), ce = k === 'vrg', bar = k === 'circuit' && !(r.capacity.circuit > 0);
@@ -8713,7 +8752,7 @@ Object.assign(Flat, {
                      `<text x="${cx(k)}" y="${yBase + 34}" text-anchor="middle" class="sub">${size}</text>`,
                      // The bar's value beside it, clear of the arrows over it.
                      bar ? `<text x="${x[k] + w[k] + 5}" y="${Math.max(yTop + 12, valY(y))}" class="val">${e(fmt(st.p[k]))}</text>`
-                         : `<text x="${cx(k)}" y="${valY(y)}" text-anchor="middle" class="val${ce ? ' ce' : ''}">${e(fmt(st.p[k]))}</text>`);
+                         : `<text x="${cx(k)}" y="${valAt(k, y).y}" text-anchor="middle" class="val${ce ? ' ce' : ''}${valAt(k, y).cls}">${e(fmt(st.p[k]))}</text>`);
             if (!bar) out.push(`<text x="${cx(k)}" y="${yBase + 50}" text-anchor="middle" class="sub">${e(amt(st.A[k]))} ${e(u.amount)}</text>`);
         };
         for (const k of GAS_KEYS) box(k);
@@ -8726,7 +8765,7 @@ Object.assign(Flat, {
                 out.push(`<rect x="${x[k]}" y="${y}" width="${w[k]}" height="${yBase - y}" fill="${GAS_BLOOD_COLOURS[k]}" fill-opacity="0.85"/>`,
                          `<rect x="${x[k]}" y="${yTop}" width="${w[k]}" height="${ph}" fill="none" stroke="${FLAT_COLOURS.box}" stroke-dasharray="2 3"/>`,
                          `<text x="${cx(k)}" y="${yBase + 18}" text-anchor="middle" class="nm">${GAS_BLOOD_NAMES[k]}</text>`,
-                         `<text x="${cx(k)}" y="${valY(y)}" text-anchor="middle" class="val">${e(fmt(v))}</text>`);
+                         `<text x="${cx(k)}" y="${valAt(k, y).y}" text-anchor="middle" class="val${valAt(k, y).cls}">${e(fmt(v))}</text>`);
             }
             out.push(`<text x="${(cx('art') + cx('ven')) / 2}" y="${yTop - 6}" text-anchor="middle" class="sub">blood</text>`);
         }
@@ -9335,6 +9374,11 @@ const Trends = {
         this.run = r; this.cache = {}; this.panels = [];
         if (!r || r.kind !== 'gas') return;
         const C = TRENDS_COLOURS, has = k => Array.isArray(r[k]) && r[k].length === r.t.length;
+        // the least and most of a series by a loop: Math.min(...v) passes every
+        // sample as an argument, and a run of 150,000 overflowed the stack
+        // (Antigravity's round-6 audit, V-08)
+        const least = v => { let m = Infinity; for (const x of v) if (x < m) m = x; return m; };
+        const most = v => { let m = -Infinity; for (const x of v) if (x > m) m = x; return m; };
         const top = (...vs) => { let m = 0; for (const v of vs) for (const x of v) if (x > m) m = x; return niceTop(m > 0 ? m : 1); };
         if (has('alveolarO2') && has('paO2')) {
             const s = [{ label: 'Alveolar', v: r.alveolarO2, colour: C.alveolar }, { label: r.paO2At37 ? 'Arterial at 37 °C' : 'Arterial', v: r.paO2, colour: C.arterial }];
@@ -9350,12 +9394,12 @@ const Trends = {
                                hi: Math.max(60, top(r.etCO2, r.paCO2)), band: [35, 50] });   // GAS_CO2_BAND (Shafer, 2026-11-30: "Co2 is good for you"; 2026-12-02: "35-50")
         }
         if (has('saturation')) {
-            const lo = Math.min(80, 10 * Math.floor(Math.min(...r.saturation) / 10));
+            const lo = Math.min(80, 10 * Math.floor(least(r.saturation) / 10));
             this.panels.push({ key: 'sao2', title: 'SaO₂', unit: '%', decimals: 0, lo: Math.max(0, lo), hi: 100, band: [95, 100],   // the main plot's saturation band
                                series: [{ label: '', v: r.saturation, colour: C.arterial }] });
         }
         if (has('pH')) {
-            const lo = Math.min(7.2, Math.floor(10 * Math.min(...r.pH)) / 10), hi = Math.max(7.6, Math.ceil(10 * Math.max(...r.pH)) / 10);
+            const lo = Math.min(7.2, Math.floor(10 * least(r.pH)) / 10), hi = Math.max(7.6, Math.ceil(10 * most(r.pH)) / 10);
             this.panels.push({ key: 'ph', title: 'Arterial pH', unit: '', decimals: 2, lo, hi, band: [7.35, 7.45],
                                series: [{ label: '', v: r.pH, colour: C.single }] });
         }
@@ -9470,6 +9514,21 @@ const MACHINE_CAPNO = { span: 15, gap: 0.4, rate: 10, dead: 0.5, step: 0.02 };  
 const MACHINE_USE = { lo: 0.1, hi: 16 };                                      // the fresh gas use bar, L/min, a log scale
 const MACHINE_NS = 'http://www.w3.org/2000/svg';
 
+// A flow in L/min to d decimals, or to two significant figures where d would
+// leave fewer (at most four decimals): a 0.5 kg neonate's 0.044 L/min of
+// ventilation read 0.0 beside its setting, and its loss 0.00 (Antigravity's
+// round-6 audit, V-06). From 0.1 L/min (d = 2) or 1 L/min (d = 1) nothing changes.
+function machineFlow(v, d) {
+    if (v == null || v !== v) return '–';
+    const a = Math.abs(v);
+    return v.toFixed(a > 0 && a < 1 ? Math.min(4, Math.max(d, Math.ceil(-Math.log10(a)) + 1)) : d);
+}
+// The patient's age on the MAC tile: years, or months below a year ("Age 0" for a neonate)
+function machineAge(age) {
+    if (!Number.isFinite(age)) return '–';
+    return age >= 1 ? String(Math.round(age)) : `${Math.round(12 * age)} mo`;
+}
+
 const Machine = {
     run: null, m: null, built: false, shown: false, T: 0,
     sweepT: 0, lastTs: null, bins: null, binsLast: null, lastBin: -1, pass: -1, etNow: 0, breathing: true,
@@ -9483,15 +9542,22 @@ const Machine = {
         // A series has a value per time of the run, and a setting read with
         // toFixed() is a finite number or a series of them: an empty
         // temperature passed and then threw in draw() (CodeRabbit on #1189).
-        const series = v => Array.isArray(v) && v.length === n && n > 0 && v.every(x => x == null || typeof x === 'number');
+        // (finite: Infinity read "Infinity" on a tile; Antigravity's round-6 audit, V-08)
+        const series = v => Array.isArray(v) && v.length === n && n > 0 && v.every(x => x == null || Number.isFinite(x));
         const setting = v => Array.isArray(v) ? v.length === n && n > 0 && v.every(Number.isFinite) : Number.isFinite(v);
         // flows, vaporizer settings and losses are formatted with toFixed(): no null among them
         const list = (v, k) => Array.isArray(v) && v.every(x => x && series(x[k]) && x[k].every(Number.isFinite));
+        // what draw() reads beside them, each optional, never the wrong kind
+        // (a string in inCO2 or spo2 threw in toFixed; the same audit, V-08)
+        const optional = v => v == null || series(v);
+        const flag = v => v == null || typeof v === 'boolean' || (Array.isArray(v) && v.length === n && v.every(x => typeof x === 'boolean'));
         return !!(m && series(m.etCO2) && series(m.ventilation) && Array.isArray(m.gases) &&
             m.gases.every(g => g && series(g.inspired) && series(g.expired)) &&
             list(m.flows, 'flow') && list(m.vaporizers, 'setting') && list(m.loss, 'flow') &&
             setting(m.freshGas) && setting(m.ventilationSet) && (series(m.mac) || Number.isFinite(m.mac)) &&
-            setting(m.temperature) && Number.isFinite(m.surplus));
+            setting(m.temperature) && Number.isFinite(m.surplus) &&
+            (optional(m.inCO2) || Number.isFinite(m.inCO2)) && optional(m.spo2) && optional(m.paO2) &&
+            (m.age == null || Number.isFinite(m.age)) && (m.ieRatio == null || Number.isFinite(m.ieRatio)) && flag(m.compensated));
     },
 
     // The screen's own control in the first window: the M button, top right,
@@ -9699,7 +9765,7 @@ const Machine = {
             p.bob.setAttribute('y', Math.max(tube.top - 1, tube.bot - h - 7));
             p.bob.setAttribute('fill', h > 0 ? tube.colour : '#3a4a5a');
         });
-        tube.value.textContent = flow.toFixed(2);
+        tube.value.textContent = machineFlow(flow, 2);
     },
 
     // ── the vaporizer: one dial, of the agent whose vaporizer is open at the
@@ -9881,13 +9947,13 @@ const Machine = {
             c.insp.textContent = num(Math.max(0, this.at(g.inspired, k)), c.decimals);
             c.exp.textContent = num(Math.max(0, this.at(g.expired, k)), c.decimals);
         });
-        this.macLabel.textContent = `Age ${Math.round(m.age)}  Temp ${+this.step(m.temperature, k).toFixed(1)}`;
+        this.macLabel.textContent = `Age ${machineAge(m.age)}  Temp ${+this.step(m.temperature, k).toFixed(1)}`;
         this.macValue.textContent = num(this.at(m.mac, k), 1);
         // fresh gas, as set
         this.tubes.forEach(t => this.drawTube(t, this.step(t.f.flow, k)));
         this.drawDial(k);
         const total = this.step(m.freshGas, k);
-        this.totalValue.textContent = total.toFixed(2);
+        this.totalValue.textContent = machineFlow(total, 2);
         // carbon dioxide; no breath, no end-tidal value
         const vent = this.at(m.ventilation, k), et = this.at(m.etCO2, k);
         this.breathing = vent > 0; this.etNow = et;
@@ -9899,8 +9965,8 @@ const Machine = {
         if (need !== this.capno.ymax) { this.capnoScale(need); if (this.lastBin >= 0) this.drawCapnogram(); }
         this.spo2Value.textContent = m.spo2 ? num(this.at(m.spo2, k), 0) : '–';
         this.paO2Value.textContent = m.paO2 ? num(this.at(m.paO2, k), 0) : '–';
-        this.ventValue.textContent = num(vent, 1);
-        this.ventSet.textContent = `${+this.step(m.ventilationSet, k).toFixed(2)} L/min${this.step(m.compensated, k) ? ' (FGC)' : ''}`;
+        this.ventValue.textContent = machineFlow(vent, 1);
+        this.ventSet.textContent = `${+machineFlow(this.step(m.ventilationSet, k), 2)} L/min${this.step(m.compensated, k) ? ' (FGC)' : ''}`;
         // fresh gas use
         // (from the readings shown, not the sample before them: CodeRabbit on PR 1188)
         // (summed here from its parts, so that a run saved when the total still
@@ -9912,16 +9978,16 @@ const Machine = {
         // the needle in the efficient part (Gemini's round-5 audit, V-07).
         const drawn = Math.max(loss, 0);
         const status = total > drawn + m.surplus ? 1 : total < drawn ? -1 : 0;
-        this.lossValue.textContent = num(loss, 2);
+        this.lossValue.textContent = machineFlow(loss, 2);
         this.status.textContent = status > 0 ? 'Too much' : status < 0 ? 'Too little' : 'Efficient';
         this.status.classList.toggle('little', status < 0);
         const parts = [];
         let absorbed = '';
         for (const l of m.loss) {
             const v = this.at(l.flow, k);
-            if (l.gas === 'oxygen') parts.push('O₂ taken up ' + v.toFixed(2));
+            if (l.gas === 'oxygen') parts.push('O₂ taken up ' + machineFlow(v, 2));
             // shown, and not part of the loss: the patient exhaled it into the circle
-            else if (l.gas === 'carbonDioxide') absorbed = `CO₂ absorbed ${v.toFixed(2)}, not counted`;
+            else if (l.gas === 'carbonDioxide') absorbed = `CO₂ absorbed ${machineFlow(v, 2)}, not counted`;
             else if (Math.abs(v) >= 0.005) parts.push(`${MACHINE_NAMES[l.gas] || l.gas} ${v < 0 ? 'given back' : 'taken up'} ${Math.abs(v).toFixed(2)}`);
         }
         this.parts.textContent = parts.join(' · ') + (absorbed ? ` (${absorbed})` : '');
@@ -10035,7 +10101,14 @@ const Video = {
     open() {
         if (!Player.run || this.busy) return;
         // A further view (companions.js) has no video yet: this films the 2D or 3D view.
-        if (Views.get(Player.view)) { Player.note('Video saves the 2D or the 3D view: switch to one (v).'); return; }
+        // A companion showing one has no switch (player.js), so it is told where
+        // to save one, not to press a key it ignores (Antigravity's round-6 audit, V-03).
+        if (Views.get(Player.view)) {
+            Player.note(Companions.role === 'companion'
+                ? 'Video saves the 2D or the 3D view: save it from the first Visualizer window.'
+                : 'Video saves the 2D or the 3D view: switch to one (v).');
+            return;
+        }
         // Saving holds this window's page, so every window playing in step pauses.
         // (at the time the wall clock has reached: Gemini's round-5 audit, V-09)
         Clock.carry();

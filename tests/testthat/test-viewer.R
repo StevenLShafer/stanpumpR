@@ -660,3 +660,64 @@ test_that("a descent after the end of the run leaves the litres at the machine",
   expect_equal(range(inside$setting), c(6, 6))
   expect_equal(range(later$setting), c(6, 6))
 })
+
+# Antigravity's round-6 audit, V-05: from a Min time inside an endobronchial
+# tube's interval the lung that left the ventilated gas before the window was
+# not counted, and Vented read 19 mL too high at the end (delivered running
+# from time 0, the agent held from the window's start)
+test_that("a window that starts inside a tube's interval vents what a window from 0 does", {
+  ev <- function(times, settings)
+    data.frame(Time = times, do.call(rbind, lapply(settings, physiologyEventDecode)))
+  dt <- data.frame(Drug = c("oxygen", "sevoflurane", "ventilation"), Time = 0, Dose = c(6, 2, 6))
+  sim <- simulateGases(dt, age = 40, maximum = 60,
+                       physiologyEvents = ev(c(20, 30), c("endobronchial=1", "endobronchial=0")))
+  entry <- gasDrugEntries(sim, dt, maximum = 60, age = 40)$sevoflurane
+  # The viewer's own reckoning (gasSetup(), tools/viewer/src/gas.js)
+  vented <- function(r) {
+    n <- length(r$t); v <- numeric(n)
+    joined <- if (is.null(r$lungsJoined)) 0 else r$lungsJoined
+    for (i in seq_len(n)) {
+      held <- sum(vapply(c("circuit", "lungs", "vrg", "mg", "fg"), function(k)
+        (if (k == "lungs" && !is.null(r$lungsCapacity)) r$lungsCapacity[i] else r$capacity[[k]]) * r$p[[k]][i], 0))
+      if (!is.null(r$reservoirHeld)) held <- held + r$reservoirHeld[i]
+      if (i > 1 && !is.null(r$lungsCapacity))
+        joined <- joined + (r$lungsCapacity[i] - r$lungsCapacity[i - 1]) * r$p$lungs[i]
+      v[i] <- max(if (i > 1) v[i - 1] else 0, r$delivered[i] - r$amountScale * (held - joined))
+      if (i == n) attr(v, "held") <- r$amountScale * (held - joined)
+    }
+    v
+  }
+  whole <- viewerGasRun(entry, 0, 60)
+  expect_null(whole$lungsJoined)
+  for (m in c(25, 35)) {
+    r <- viewerGasRun(entry, m, 60)
+    expect_false(is.null(r$lungsJoined))
+    v <- vented(r)
+    # held + vented = delivered at the last sample, and the same as from 0
+    expect_equal(utils::tail(v, 1) + attr(v, "held"), utils::tail(r$delivered, 1), tolerance = 1e-9)
+    expect_equal(utils::tail(v, 1), utils::tail(vented(whole), 1), tolerance = 1e-9)
+  }
+})
+
+# Antigravity's round-6 audit, V-07 (B): with the sliders off normal and no
+# physiology events, a drug the sliders do not change (the app's "Not changed")
+# was drawn under the sliders' settings in amber
+test_that("the physiology line is sent only for a drug the sliders change", {
+  off <- c(liver = 0.1, renal = 1, cardiac = 1, gi = 1, temperature = 28)
+  run <- function(drug, units = "mg") {
+    doses <- data.frame(Drug = drug, Time = 0, Dose = 100, Units = units, stringsAsFactors = FALSE)
+    viewerRun(viewerEntry(doses, 60), 0, 60, physiology = off)
+  }
+  expect_false("lidocaine" %in% physiologyDrugs())
+  # drawn at normal physiology, and its line says so, as for a drug the
+  # physiology events do not change (viewerFollowsPhysiologyEvents())
+  normal <- run("lidocaine")$physiology
+  expect_equal(normal$liver, 1)
+  expect_equal(normal$temperature, 37)
+  expect_true("propofol" %in% physiologyDrugs())
+  shown <- run("propofol")$physiology
+  expect_equal(shown$liver, 0.1)
+  expect_equal(shown$temperature, 28)
+  # a model chosen for this patient that the sliders cannot scale
+  expect_false(viewerChangedByPhysiology(list(drug = "propofol", slidersSkipped = TRUE)))
+})

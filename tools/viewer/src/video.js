@@ -78,7 +78,14 @@ const Video = {
     open() {
         if (!Player.run || this.busy) return;
         // A further view (companions.js) has no video yet: this films the 2D or 3D view.
-        if (Views.get(Player.view)) { Player.note('Video saves the 2D or the 3D view: switch to one (v).'); return; }
+        // A companion showing one has no switch (player.js), so it is told where
+        // to save one, not to press a key it ignores (Antigravity's round-6 audit, V-03).
+        if (Views.get(Player.view)) {
+            Player.note(Companions.role === 'companion'
+                ? 'Video saves the 2D or the 3D view: save it from the first Visualizer window.'
+                : 'Video saves the 2D or the 3D view: switch to one (v).');
+            return;
+        }
         // Saving holds this window's page, so every window playing in step pauses.
         // (at the time the wall clock has reached: Gemini's round-5 audit, V-09)
         Clock.carry();

@@ -21,6 +21,21 @@ const MACHINE_CAPNO = { span: 15, gap: 0.4, rate: 10, dead: 0.5, step: 0.02 };  
 const MACHINE_USE = { lo: 0.1, hi: 16 };                                      // the fresh gas use bar, L/min, a log scale
 const MACHINE_NS = 'http://www.w3.org/2000/svg';
 
+// A flow in L/min to d decimals, or to two significant figures where d would
+// leave fewer (at most four decimals): a 0.5 kg neonate's 0.044 L/min of
+// ventilation read 0.0 beside its setting, and its loss 0.00 (Antigravity's
+// round-6 audit, V-06). From 0.1 L/min (d = 2) or 1 L/min (d = 1) nothing changes.
+function machineFlow(v, d) {
+    if (v == null || v !== v) return '–';
+    const a = Math.abs(v);
+    return v.toFixed(a > 0 && a < 1 ? Math.min(4, Math.max(d, Math.ceil(-Math.log10(a)) + 1)) : d);
+}
+// The patient's age on the MAC tile: years, or months below a year ("Age 0" for a neonate)
+function machineAge(age) {
+    if (!Number.isFinite(age)) return '–';
+    return age >= 1 ? String(Math.round(age)) : `${Math.round(12 * age)} mo`;
+}
+
 const Machine = {
     run: null, m: null, built: false, shown: false, T: 0,
     sweepT: 0, lastTs: null, bins: null, binsLast: null, lastBin: -1, pass: -1, etNow: 0, breathing: true,
@@ -34,15 +49,22 @@ const Machine = {
         // A series has a value per time of the run, and a setting read with
         // toFixed() is a finite number or a series of them: an empty
         // temperature passed and then threw in draw() (CodeRabbit on #1189).
-        const series = v => Array.isArray(v) && v.length === n && n > 0 && v.every(x => x == null || typeof x === 'number');
+        // (finite: Infinity read "Infinity" on a tile; Antigravity's round-6 audit, V-08)
+        const series = v => Array.isArray(v) && v.length === n && n > 0 && v.every(x => x == null || Number.isFinite(x));
         const setting = v => Array.isArray(v) ? v.length === n && n > 0 && v.every(Number.isFinite) : Number.isFinite(v);
         // flows, vaporizer settings and losses are formatted with toFixed(): no null among them
         const list = (v, k) => Array.isArray(v) && v.every(x => x && series(x[k]) && x[k].every(Number.isFinite));
+        // what draw() reads beside them, each optional, never the wrong kind
+        // (a string in inCO2 or spo2 threw in toFixed; the same audit, V-08)
+        const optional = v => v == null || series(v);
+        const flag = v => v == null || typeof v === 'boolean' || (Array.isArray(v) && v.length === n && v.every(x => typeof x === 'boolean'));
         return !!(m && series(m.etCO2) && series(m.ventilation) && Array.isArray(m.gases) &&
             m.gases.every(g => g && series(g.inspired) && series(g.expired)) &&
             list(m.flows, 'flow') && list(m.vaporizers, 'setting') && list(m.loss, 'flow') &&
             setting(m.freshGas) && setting(m.ventilationSet) && (series(m.mac) || Number.isFinite(m.mac)) &&
-            setting(m.temperature) && Number.isFinite(m.surplus));
+            setting(m.temperature) && Number.isFinite(m.surplus) &&
+            (optional(m.inCO2) || Number.isFinite(m.inCO2)) && optional(m.spo2) && optional(m.paO2) &&
+            (m.age == null || Number.isFinite(m.age)) && (m.ieRatio == null || Number.isFinite(m.ieRatio)) && flag(m.compensated));
     },
 
     // The screen's own control in the first window: the M button, top right,
@@ -250,7 +272,7 @@ const Machine = {
             p.bob.setAttribute('y', Math.max(tube.top - 1, tube.bot - h - 7));
             p.bob.setAttribute('fill', h > 0 ? tube.colour : '#3a4a5a');
         });
-        tube.value.textContent = flow.toFixed(2);
+        tube.value.textContent = machineFlow(flow, 2);
     },
 
     // ── the vaporizer: one dial, of the agent whose vaporizer is open at the
@@ -432,13 +454,13 @@ const Machine = {
             c.insp.textContent = num(Math.max(0, this.at(g.inspired, k)), c.decimals);
             c.exp.textContent = num(Math.max(0, this.at(g.expired, k)), c.decimals);
         });
-        this.macLabel.textContent = `Age ${Math.round(m.age)}  Temp ${+this.step(m.temperature, k).toFixed(1)}`;
+        this.macLabel.textContent = `Age ${machineAge(m.age)}  Temp ${+this.step(m.temperature, k).toFixed(1)}`;
         this.macValue.textContent = num(this.at(m.mac, k), 1);
         // fresh gas, as set
         this.tubes.forEach(t => this.drawTube(t, this.step(t.f.flow, k)));
         this.drawDial(k);
         const total = this.step(m.freshGas, k);
-        this.totalValue.textContent = total.toFixed(2);
+        this.totalValue.textContent = machineFlow(total, 2);
         // carbon dioxide; no breath, no end-tidal value
         const vent = this.at(m.ventilation, k), et = this.at(m.etCO2, k);
         this.breathing = vent > 0; this.etNow = et;
@@ -450,8 +472,8 @@ const Machine = {
         if (need !== this.capno.ymax) { this.capnoScale(need); if (this.lastBin >= 0) this.drawCapnogram(); }
         this.spo2Value.textContent = m.spo2 ? num(this.at(m.spo2, k), 0) : '–';
         this.paO2Value.textContent = m.paO2 ? num(this.at(m.paO2, k), 0) : '–';
-        this.ventValue.textContent = num(vent, 1);
-        this.ventSet.textContent = `${+this.step(m.ventilationSet, k).toFixed(2)} L/min${this.step(m.compensated, k) ? ' (FGC)' : ''}`;
+        this.ventValue.textContent = machineFlow(vent, 1);
+        this.ventSet.textContent = `${+machineFlow(this.step(m.ventilationSet, k), 2)} L/min${this.step(m.compensated, k) ? ' (FGC)' : ''}`;
         // fresh gas use
         // (from the readings shown, not the sample before them: CodeRabbit on PR 1188)
         // (summed here from its parts, so that a run saved when the total still
@@ -463,16 +485,16 @@ const Machine = {
         // the needle in the efficient part (Gemini's round-5 audit, V-07).
         const drawn = Math.max(loss, 0);
         const status = total > drawn + m.surplus ? 1 : total < drawn ? -1 : 0;
-        this.lossValue.textContent = num(loss, 2);
+        this.lossValue.textContent = machineFlow(loss, 2);
         this.status.textContent = status > 0 ? 'Too much' : status < 0 ? 'Too little' : 'Efficient';
         this.status.classList.toggle('little', status < 0);
         const parts = [];
         let absorbed = '';
         for (const l of m.loss) {
             const v = this.at(l.flow, k);
-            if (l.gas === 'oxygen') parts.push('O₂ taken up ' + v.toFixed(2));
+            if (l.gas === 'oxygen') parts.push('O₂ taken up ' + machineFlow(v, 2));
             // shown, and not part of the loss: the patient exhaled it into the circle
-            else if (l.gas === 'carbonDioxide') absorbed = `CO₂ absorbed ${v.toFixed(2)}, not counted`;
+            else if (l.gas === 'carbonDioxide') absorbed = `CO₂ absorbed ${machineFlow(v, 2)}, not counted`;
             else if (Math.abs(v) >= 0.005) parts.push(`${MACHINE_NAMES[l.gas] || l.gas} ${v < 0 ? 'given back' : 'taken up'} ${Math.abs(v).toFixed(2)}`);
         }
         this.parts.textContent = parts.join(' · ') + (absorbed ? ` (${absorbed})` : '');

@@ -13,7 +13,7 @@ Sevoflurane 2 per cent in oxygen 1 L/min and air 1 L/min, in a 70 kg, 40-year-ol
 <figcaption>The Visualizer's three views of this scenario at one time: the 2D view, the 3D view and the machine screen.</figcaption>
 </figure>
 
-Press **Visualizer** under the plot, choose sevoflurane and press **M**. The picture is at 39 minutes, just before the response: the machine screen reads an end-tidal carbon dioxide of 46 mmHg and an oxygen consumption of 0.53 L/min.
+Press **Visualizer** under the plot, choose sevoflurane and press **Anesthesia Machine**. The picture is at 39 minutes, just before the response: the machine screen reads an end-tidal carbon dioxide of 46 mmHg and an oxygen consumption of 0.53 L/min.
 
 ## Try next
 

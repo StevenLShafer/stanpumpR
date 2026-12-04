@@ -414,6 +414,28 @@ test('a companion that changed its view is brought forward for the view it shows
   assertClean(page, comp, third);
 });
 
+// Antigravity's round-6 audit, V-02: a companion that changed its view and
+// was then reloaded came back in its address's view, while its first window
+// still took it for the view it had changed to, so w opened a second window
+// for a view a companion already showed.
+test('a reloaded companion tells its first window the view it shows again', { skip }, async t => {
+  const page = await hub(t);
+  const comp = await openCompanion(t, page);
+  await comp.bringToFront();
+  await comp.keyboard.press('v');
+  await page.waitForFunction('Companions.list[0].view === "2d"', { timeout: 5000 });
+  await comp.reload({ waitUntil: 'load' });
+  await comp.waitForFunction('typeof Player !== "undefined" && Player.run && Clock.shared', { timeout: 10000 });
+  assert.equal(await comp.evaluate(() => Player.view), '3d');
+  await page.waitForFunction('Companions.list[0].view === "3d"', { timeout: 5000 });
+  const before = (await browser.pages()).length;
+  await page.bringToFront();
+  await page.keyboard.press('w');
+  await wait(500);
+  assert.equal((await browser.pages()).length, before, 'w opened a second window for the view the reloaded companion shows');
+  assertClean(page, comp);
+});
+
 test('the companion closes when the first window reloads for a new run', { skip }, async t => {
   const page = await hub(t);
   const comp = await openCompanion(t, page);

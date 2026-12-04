@@ -13,7 +13,7 @@ A 70 kg, 40-year-old man, ventilated at 6.2 L/min (FGC). For ten minutes the fre
 <figcaption>The Visualizer's three views of this scenario at one time: the 2D view, the 3D view and the machine screen.</figcaption>
 </figure>
 
-Press **Visualizer** under the plot, choose sevoflurane, and press **M** for the machine screen. The picture is at one hour: 0.5 L/min of fresh gas against a gas loss of 0.28 L/min, which the screen marks as efficient.
+Press **Visualizer** under the plot, choose sevoflurane, and press **Anesthesia Machine** for the machine screen. The picture is at one hour: 0.5 L/min of fresh gas against a gas loss of 0.28 L/min, which the screen marks as efficient.
 
 ## Try next
 

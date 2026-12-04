@@ -2016,3 +2016,67 @@ test('gas: the vessel-rich group is captioned "effect site" only where it is the
   assert.deepEqual(await said(split), { flat: false, readout: false, vrg: true, labels: false, endTidal: true });
   assertClean(page);
 });
+
+// Antigravity's round-6 audit, V-08: a long run file (150,000 samples) threw
+// a RangeError in the trends' Math.min(...series), and a physiology number
+// that is not a number threw in physiologyLine()'s toFixed.
+test('gas: a run of 150,000 samples loads, and the physiology line\'s numbers are checked', { skip }, async t => {
+  const page = await viewerPage(t);
+  const ok = await page.evaluate(g => {
+    const n = g.t.length, N = 150000, T = g.t[n - 1];
+    const map = v => Array.from({ length: N }, (_, i) => v[Math.floor(i * n / N)]);
+    const r = JSON.parse(JSON.stringify(g));
+    for (const k of Object.keys(r)) if (Array.isArray(r[k]) && r[k].length === n) r[k] = map(r[k]);
+    for (const k of Object.keys(r.p)) r.p[k] = map(r.p[k]);
+    r.t = Array.from({ length: N }, (_, i) => i * T / (N - 1));
+    r.saturation = r.t.map((_, i) => 90 + 9 * i / N);
+    r.paO2 = r.t.map(() => 100); r.etCO2 = r.t.map(() => 35); r.paCO2 = r.t.map(() => 40);
+    r.pH = r.t.map((_, i) => 7.3 + 0.1 * i / N);
+    const loaded = Player.load(r);
+    return loaded || (document.querySelector('#message .card') || {}).innerText;
+  }, GAS);
+  assert.equal(ok, true);
+  assert.deepEqual(await page.evaluate(() => Trends.panels.map(p => [p.key, p.lo, p.hi])),
+    [['co2', 0, 60], ['sao2', 80, 100], ['ph', 7.2, 7.6]]);
+  for (const k of ['metabolism', 'respiratoryQuotient', 'haemoglobin', 'bicarbonate', 'ieRatio']) {
+    for (const where of ['physiology', 'physiologySteps']) {
+      const bad = clone(GAS), ph = { liver: 1, renal: 1, cardiac: 1, gi: 1, temperature: 37, [k]: '2' };
+      if (where === 'physiology') bad.physiology = ph; else bad.physiologySteps = [{ ...ph, time: 0 }];
+      assert.equal(await loadRun(page, bad), false, `${where}.${k} as a string loaded`);
+      assert.ok((await probe(page)).message.includes(`${where}.${k}`));
+    }
+  }
+  const good = clone(GAS);
+  good.physiology = { liver: 1, renal: 1, cardiac: 1, gi: 1, temperature: 37, metabolism: 1.6, respiratoryQuotient: 0.9,
+                      haemoglobin: 9, bicarbonate: 18, ieRatio: 1 };
+  assert.equal(await loadRun(page, good), true);
+  assert.match(await page.evaluate(() => document.getElementById('physio').innerText), /Metabolism ×1\.6.*RQ 0\.9.*Hb 9 g\/dL.*Bicarbonate 18.*I:E 1:1/);
+  assertClean(page);
+});
+
+// Antigravity's round-6 audit, V-04 (b): near the scale's top the lungs' value
+// ran into the "end-tidal" caption over the box, and the effect site's into
+// "effect site"
+test('gas 2D: a value near the top of its box stays clear of the caption over it', { skip }, async t => {
+  const page = await viewerPage(t);
+  for (const [w, h] of [[1280, 720], [800, 600]]) {
+    await resizeTo(page, w, h);
+    const r = clone(GAS), n = r.t.length;
+    // the lungs and the vessel-rich group at the scale's top at the end
+    r.fresh = r.fresh.map(() => 2);
+    r.p.lungs[n - 1] = 2; r.p.vrg[n - 1] = 1.98;
+    assert.equal(await loadRun(page, r), true);
+    const hits = await page.evaluate(T => {
+      Player.setView('2d'); Player.seek(T);
+      const text = [...document.querySelectorAll('#flat svg text')];
+      const caps = text.filter(e => e.classList.contains('sub') && /^(end-tidal|effect site|blood)$/.test(e.textContent));
+      const vals = text.filter(e => e.classList.contains('val'));
+      const meet = (a, b) => { const p = a.getBoundingClientRect(), q = b.getBoundingClientRect();
+        return p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom; };
+      return { caps: caps.length, hits: caps.flatMap(c => vals.filter(v => meet(c, v)).map(v => `${c.textContent} / ${v.textContent}`)) };
+    }, r.t[n - 1]);
+    assert.ok(hits.caps >= 2, 'no captions drawn');
+    assert.deepEqual(hits.hits, [], `${w} x ${h}`);
+  }
+  assertClean(page);
+});

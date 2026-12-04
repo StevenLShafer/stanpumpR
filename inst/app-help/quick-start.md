@@ -103,7 +103,7 @@ It opens in the **2D view**: each compartment is a box whose fill height is the 
 
 **3D view** (or the **v** key) shows the same moment as Charles Minto's glasses: each compartment a glass whose floor area is its volume and whose liquid is as tall as the concentration. Drag to turn the scene; point at a glass or an arrow for its numbers.
 
-On a computer with more than one monitor, the **⧉** button at the top right of the Visualizer (or the **w** key) opens the other view in a window of its own, to drag onto another monitor. The two windows play in step: **Play**, **Pause**, the time bar and the speed in either one move both. The second window closes when you close the first, or when you open the Visualizer again on a new simulation.
+On a computer with more than one monitor, the **3D** button at the top right of the Visualizer (**2D** while the 3D view is shown) (or the **w** key) opens the other view in a window of its own, to drag onto another monitor. The two windows play in step: **Play**, **Pause**, the time bar and the speed in either one move both. The second window closes when you close the first, or when you open the Visualizer again on a new simulation.
 
 <figure class="help-figure">
 <img src="stanpumpr-assets/help/quick-start-visualizer-propofol-3d.png" alt="The Visualizer's 3D view of the same moment: V1 as a tall glass in the middle with the blue effect-site ribbon beside it, V2 and V3 as wider, shallower glasses behind on either side, green arrows from V1 to each and down from its base">
