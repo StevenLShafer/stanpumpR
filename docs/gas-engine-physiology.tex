@@ -563,7 +563,9 @@ minutes is 0.72 of the inspired at half the normal output, 0.67 at normal and
 
 Temperature and cardiac output are deliberately not coupled: fever and cold
 change the output by different mechanisms, and the clinician sets each
-(Shafer, 16 November 2026).
+(Shafer, 16 November 2026). The Metabolism slider does move it, the output
+following the oxygen consumption the slider adds, but the temperature's own
+effect on consumption does not.
 
 \section{Solubility and potency}\label{sec:solubility}
 
@@ -967,7 +969,16 @@ Resting oxygen consumption is 3.5~mL/kg/min STPD, 245~mL/min at 70~kg. Two
 settings change it.
 
 The \textbf{Metabolism} slider multiplies it, from 0.5 to 2 times normal, for
-fever, shivering, sepsis, thyroid disease or deep anesthesia.
+fever, shivering, sepsis, thyroid disease or deep anesthesia. The cardiac
+output follows it (Shafer, 4 December 2026: \quoted{Let cardiac output follow
+oxygen consumption, so that a raised metabolism raises the output}): it
+rises by 5.5~L/min for each L/min of oxygen consumption the slider adds, the
+slope of cardiac output on oxygen uptake in exercise, so twice the normal
+metabolism takes a 70~kg patient's 5~L/min to 6.35 and half to 4.33, every
+tissue's flow in proportion. The slope is Claude's choice and awaits
+Shafer's confirmation. Without it, twice the metabolism with 7~g/dL of
+haemoglobin pumped less oxygen than the tissues consumed, and the run
+stopped at once with the lungs full of oxygen.
 
 \textbf{Body temperature} changes it with a $Q_{10}$ of 2.0: consumption is
 71\% of normal at 32\,\degC\ and 54\% at 28\,\degC. Shafer (27 November 2026):
@@ -979,8 +990,9 @@ splits the difference between Harris and Kirlin.}
 Carbon dioxide production is the consumption times the respiratory quotient,
 0.8 by default and adjustable from 0.7 to 1.0, a matter of what is being
 metabolised: \quoted{I think RQ is only dependent on what you eat, not body
-habitus.} The sliders drive oxygen and carbon dioxide; nothing feeds back from
-them to cardiac output, ventilation or the clearance of any drug.
+habitus.} The sliders drive oxygen and carbon dioxide, and the Metabolism
+slider the gas engine's cardiac output; nothing feeds back from them to
+ventilation or the clearance of any drug.
 
 \subsection{Oxygen in blood}
 
@@ -1102,8 +1114,12 @@ settled value moves. In apnoea on air the saturation now passes 90\% at about
 minutes, where it was 7.5. The lung volume is the engine's end-expiratory
 volume: apnoea in a ventilated patient is a disconnection or a ventilator
 turned off, and the chest has recoiled (Shafer, the same day). An emptied
-venous pool, from which the tissues have taken all there is, reads an
-arterial saturation of zero, as a bound and not a prediction. The pool's
+venous pool, from which the tissues have taken all there is, shunts blood
+that carries no oxygen: the arterial blood is the end-capillary blood with
+the shunted share at zero, and the application says \quoted{Oxygen delivery is
+below consumption} as a warning of its own, which stops nothing (Shafer,
+4 December 2026, in place of a saturation of zero, which had stopped a run
+with the lungs full of oxygen). The pool's
 state is a content, so at a step in the haemoglobin, which is the blood
 diluted or concentrated, the content is multiplied by the ratio of the new
 haemoglobin to the old and the blood keeps its saturation.

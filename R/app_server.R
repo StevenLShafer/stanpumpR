@@ -1650,20 +1650,35 @@ app_server <- function(input, output, session) {
     stop <- hypoxiaStop()
     if (is.null(stop)) plotMaximum() else min(plotMaximum(), stop)
   })
+  # A time as the plot shows time, for the notices above the plot: a clock
+  # time in clock mode (Devin's review of PR 1126), else elapsed in the
+  # plot's unit; NULL at time 0
+  noticeTime <- function(time) {
+    if (time <= 0) return(NULL)
+    format <- timeFormat(timeUnit(), if (is.null(input$timeMode)) TIME_MODE_DEFAULT else input$timeMode)
+    start <- tryCatch(procedureStart(), error = function(e) "")
+    if (isClockFormat(format) && isValidReferenceTime(start) && round(time) < MINS_PER_DAY)
+      return(deltaToClockTime(start, time))
+    paste(signif(time / TIME_UNITS[[timeUnit()]], 3), timeUnit())
+  }
   # What the app says of it, the time as the plot shows time
   hypoxiaNotice <- reactive({
     stop <- hypoxiaStop()
     if (is.null(stop)) return(NULL)
-    if (stop <= 0) return(hypoxiaStopMessage())
-    # As the plot shows time: a clock time in clock mode (Devin's review of
-    # PR 1126), else elapsed in the plot's unit
-    format <- timeFormat(timeUnit(), if (is.null(input$timeMode)) TIME_MODE_DEFAULT else input$timeMode)
-    start <- tryCatch(procedureStart(), error = function(e) "")
-    if (isClockFormat(format) && isValidReferenceTime(start) && round(stop) < MINS_PER_DAY)
-      return(hypoxiaStopMessage(deltaToClockTime(start, stop)))
-    hypoxiaStopMessage(paste(
-      signif(stop / TIME_UNITS[[timeUnit()]], 3), timeUnit()
-    ))
+    hypoxiaStopMessage(noticeTime(stop))
+  })
+  # Oxygen delivery below consumption (Steven L. Shafer, 2026-12-04): the
+  # first time the venous blood's oxygen is exhausted, said as a warning of
+  # its own and not as arterial desaturation (gasOxygenDeliveryShortfall()).
+  # It stops nothing.  Only before the hypoxia stop, past which nothing is
+  # simulated.
+  oxygenDeliveryNotice <- reactive({
+    sim <- tryCatch(gasRunFull(), error = function(e) NULL)
+    short <- gasOxygenDeliveryShortfall(sim)
+    if (is.null(short) || !is.finite(short)) return(NULL)
+    stop <- hypoxiaStop()
+    if (!is.null(stop) && short >= stop && short > 0) return(NULL)
+    oxygenDeliveryMessage(noticeTime(short))
   })
   # The stop is at or before the start of the window drawn, so there is
   # nothing to draw or to play: the plot area says so (plotMessage())
@@ -2961,9 +2976,18 @@ app_server <- function(input, output, session) {
   # The simulation stopped for unsustainable hypoxia: said above the plot
   output$hypoxiaNotice <- renderUI({
     notice <- tryCatch(hypoxiaNotice(), error = function(e) NULL)
+    delivery <- tryCatch(oxygenDeliveryNotice(), error = function(e) NULL)
     # (said in the plot area instead when nothing is drawn)
-    if (is.null(notice) || !is.null(tryCatch(hypoxiaNothingShown(), error = function(e) NULL))) return(NULL)
-    div(class = "alert alert-danger m-2 p-2", role = "alert", notice)
+    if (!is.null(tryCatch(hypoxiaNothingShown(), error = function(e) NULL))) return(NULL)
+    if (is.null(notice) && is.null(delivery)) return(NULL)
+    tagList(
+      if (!is.null(notice)) div(class = "alert alert-danger m-2 p-2", role = "alert", notice),
+      # Oxygen delivery below consumption: a warning of its own, which stops
+      # nothing (oxygenDeliveryNotice())
+      if (!is.null(delivery))
+        div(class = "alert alert-warning m-2 p-2", role = "alert", id = "oxygenDeliveryNotice",
+            delivery)
+    )
   })
 
   output$hover_info <- renderUI({

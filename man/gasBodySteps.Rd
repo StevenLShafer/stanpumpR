@@ -8,7 +8,8 @@ gasBodySteps(
   weight,
   events,
   base = getGasBody(weight),
-  anesthesiaShunt = GAS_SHUNT_ANESTHESIA
+  anesthesiaShunt = GAS_SHUNT_ANESTHESIA,
+  metabolicOutput = TRUE
 )
 }
 \arguments{
@@ -23,6 +24,9 @@ default GasMan's linear scaling of \code{weight}}
 is the default: 10\%, or 0 in GasMan's mode (Devin's review of PR 1022:
 with events the zero-shunt default reached only the body the events
 replace)}
+
+\item{metabolicOutput}{whether a state's cardiac output follows its
+metabolism (gasBodyMetabolism(); FALSE in GasMan's mode)}
 }
 \value{
 list(time, body): normal physiology from 0 and each event's from

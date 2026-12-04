@@ -344,13 +344,19 @@ arterialOxygen <- function(alveolar, shunt, Qco, VO2, hb = ARTERIAL_OXYGEN_HAEMO
     # pool's own, a state: Ca = (1 - s) Cc + s Cv, which at a steady state is
     # the expression of the other branch, and which always has a solution.
     venous <- rep_len(venous, n)
+    # An emptied venous pool (venous 0) contributes its 0 through the shunt
+    # and the end-capillary blood its own, so the arterial blood is (1 - s)
+    # of the end-capillary content.  Until 2026-12-04 an emptied pool set the
+    # arterial content and tension to 0 (Shafer, 2026-11-28, "Let the
+    # reading show 0", and Gemini's round-5 audit, M-01), which stopped a run
+    # for hypoxia at time 0 with the lungs full of oxygen (6 L/min of oxygen,
+    # 7 g/dL, a 10% shunt, twice normal metabolism).  Steven L. Shafer,
+    # 2026-12-04, accepting Claude's recommendation: "Compute the arterial
+    # reading as usual, the shunted share at the empty pool's 0 and the rest
+    # saturated, and say 'oxygen delivery below consumption' as a warning of
+    # its own rather than as arterial desaturation"
+    # (gasOxygenDeliveryShortfall()).
     content[s] <- (1 - shunt[s]) * content[s] + shunt[s] * venous[s]
-    # An emptied venous pool is blood from which the tissues have taken all
-    # there is, and still less than they consume: the settings cannot be
-    # sustained, and the arterial values read 0 as they do where the steady
-    # state has no solution (Shafer, 2026-11-28, quoted below: "Let the
-    # reading show 0, which is obviously the lower bound")
-    content[s][venous[s] <= 0] <- 0
     PaO2[s] <- oxygenTensionOfContent(content[s], hb[s], upper = pmax(PAO2[s], 1) * 2, pH = pH[s],
                                       pco2 = pco2[s], temperature = temperature[s])
   } else if (length(s) > 0) {
@@ -377,16 +383,11 @@ arterialOxygen <- function(alveolar, shunt, Qco, VO2, hb = ARTERIAL_OXYGEN_HAEMO
     PaO2[s] <- oxygenTensionOfContent(content[s], hb[s], upper = PAO2[s], pH = pH[s],
                                       pco2 = pco2[s], temperature = temperature[s])
   }
+  # At a shunt of 0 the arterial blood is the end-capillary blood, emptied
+  # pool or not; the emptied pool is said by gasOxygenDeliveryShortfall()
+  # (Shafer, 2026-12-04; until then it read 0 here too, Gemini's round-5
+  # audit, M-01).
   # As a blood gas machine reads it: the same content on the 37 C curve
-  # The emptied pool reads 0 at a shunt of 0 too.  The rule above was applied
-  # only to the rows with a shunt, so the same unsustainable settings (a tenth
-  # of the cardiac output) read 0 at a shunt of 1% and an arterial saturation
-  # of 100% at 0, with no stop for hypoxia (Gemini's round-5 audit, M-01).
-  if (!is.null(venous)) {
-    empty <- which(rep_len(venous, n) <= 0)
-    content[empty] <- 0
-    PaO2[empty] <- 0
-  }
   at37 <- PaO2
   cold <- which(temperature != 37)
   if (length(cold) > 0 && !is.null(pH37) && !is.null(pco237))
@@ -503,6 +504,39 @@ gasHypoxiaStop <- function(sim, threshold = GAS_HYPOXIA_STOP_SATURATION)
   i <- low[1]
   if (i == 1 || t[i] == t[i - 1]) return(t[i])
   t[i - 1] + (t[i] - t[i - 1]) * (s[i - 1] - threshold) / (s[i - 1] - s[i])
+}
+
+#' The time a gas run's oxygen delivery falls below its consumption
+#'
+#' The first time the venous oxygen pool (\code{sim$venousOxygen}) is empty:
+#' the blood pumped carries less oxygen than the tissues are set to consume,
+#' and they have taken all the venous blood holds (Steven L. Shafer,
+#' 2026-12-04: said "as a warning of its own rather than as arterial
+#' desaturation").  It does not stop the simulation; the arterial reading
+#' is computed as usual (\code{arterialOxygen()}), and the hypoxia stop is
+#' still the arterial saturation's (\code{gasHypoxiaStop()}).
+#' @param sim simulateGases()'s value
+#' @returns the time, minutes, or NULL where the pool never empties or the
+#'   run has none (GasMan's mode, \code{oxygenStore = FALSE})
+#' @keywords internal
+gasOxygenDeliveryShortfall <- function(sim)
+{
+  if (is.null(sim) || is.null(sim$timeLine)) return(NULL)
+  v <- sim$venousOxygen
+  if (is.null(v) || length(v) != length(sim$timeLine)) return(NULL)
+  empty <- which(is.finite(v) & v <= 0)
+  if (length(empty) == 0) return(NULL)
+  sim$timeLine[empty[1]]
+}
+
+#' What the app says when oxygen delivery falls below consumption
+#' @param time the time, as the plot shows time (text), or NULL at time 0
+#' @keywords internal
+oxygenDeliveryMessage <- function(time = NULL)
+{
+  when <- if (is.null(time)) "from the start" else paste("from", time)
+  paste0("Oxygen delivery is below consumption ", when,
+         ": the venous blood's oxygen is exhausted.")
 }
 
 #' What the app says when the simulation has stopped for hypoxia

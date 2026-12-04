@@ -254,11 +254,39 @@ test_that("before the ventilator's first row the patient breathes room air: noth
   expect_false(is.null(gasHypoxiaStop(none)))
 })
 
-test_that("an emptied venous pool reads an arterial saturation of 0", {
+test_that("an emptied venous pool shunts its 0 and is said as a shortfall in delivery", {
+  # Until 2026-12-04 an emptied pool read an arterial saturation of 0 and
+  # stopped the run at 0.  Shafer, 2026-12-04: the arterial reading is
+  # computed as usual, the shunted half at the empty pool's 0, and the empty
+  # pool is said as a warning of its own (gasOxygenDeliveryShortfall()).
   sim <- storeRun(AIR, 10, endobronchial = TRUE, shunt = 0.5, haemoglobin = 6)
   expect_equal(sim$venousOxygen[1], 0)
-  expect_equal(gasArterialOxygen(sim)$SaO2[1], 0)
-  expect_equal(gasHypoxiaStop(sim), 0)
+  expect_equal(gasOxygenDeliveryShortfall(sim), 0)
+  a <- gasArterialOxygen(sim)
+  # half of the end-capillary content: about half saturated
+  expect_equal(a$SaO2[1], 50.4, tolerance = 2e-3)
+  # which on air with half the output shunted falls below 50% within the minute
+  expect_gt(gasHypoxiaStop(sim), 0)
+  expect_lt(gasHypoxiaStop(sim), 2)
+})
+
+test_that("an emptied pool with a 10% shunt gives 0.9 of the end-capillary content, not 0", {
+  hb <- 15
+  cc <- oxygenContent(300, hb)
+  a <- arterialOxygen(300 / GAS_ALVEOLAR_TORR * 100, shunt = 0.1, Qco = 5, VO2 = 0.25,
+                      hb = hb, venous = 0)
+  expect_equal(oxygenContent(a$PaO2, hb), 0.9 * cc, tolerance = 1e-6)
+  expect_gt(a$SaO2, 90)
+})
+
+test_that("the shortfall in delivery is NULL without a store and where the pool never empties", {
+  expect_null(gasOxygenDeliveryShortfall(NULL))
+  expect_null(gasOxygenDeliveryShortfall(storeRun(AIR, 10)))
+  expect_null(gasOxygenDeliveryShortfall(storeRun(AIR, 10, oxygenStore = FALSE)))
+  expect_match(oxygenDeliveryMessage("12 minutes"),
+               "Oxygen delivery is below consumption from 12 minutes: the venous blood's oxygen is exhausted.",
+               fixed = TRUE)
+  expect_match(oxygenDeliveryMessage(), "from the start", fixed = TRUE)
 })
 
 # ── Devin's review of PR 1180 ────────────────────────────────────────────
@@ -331,9 +359,13 @@ test_that("the venous pool's content goes with the haemoglobin at a step (Gemini
   }
 })
 
-test_that("an emptied venous pool reads 0 and stops the run at a shunt of 0 too (Gemini's round-5 audit, M-01)", {
-  expect_equal(arterialOxygen(60, shunt = 0, Qco = 5, VO2 = 0.25, venous = 0)$SaO2, 0)
-  expect_equal(arterialOxygen(60, shunt = 0, Qco = 5, VO2 = 0.25, venous = 0)$PaO2, 0)
+test_that("an emptied venous pool at a shunt of 0 reads the end-capillary blood and is said as a shortfall", {
+  # Gemini's round-5 audit (M-01) found the emptied pool read 0 at a 1%
+  # shunt and 100% at 0; the rule then read 0 at both.  Since 2026-12-04
+  # (Shafer) the arterial reading is computed as usual at both, and the
+  # emptied pool is said as a shortfall in delivery, which stops nothing.
+  expect_equal(arterialOxygen(60, shunt = 0, Qco = 5, VO2 = 0.25, venous = 0)$SaO2,
+               arterialOxygen(60, shunt = 0, Qco = 5, VO2 = 0.25, venous = 15)$SaO2)
   expect_gt(arterialOxygen(60, shunt = 0, Qco = 5, VO2 = 0.25, venous = 15)$SaO2, 99)
   DT <- data.frame(Drug = c("ventilation", "oxygen", "air"), Time = 0, Dose = c(6.2, 1, 1),
                    Units = c("L/min (FGC)", "L/min", "L/min"))
@@ -342,7 +374,10 @@ test_that("an emptied venous pool reads 0 and stops the run at a shunt of 0 too 
   sim <- simulateGases(DT, weight = 70, age = 40, maximum = 20, height = 170, sex = "male",
                        physiologyEvents = physiologyEventsFrom(ET), shunt = 0)
   expect_true(any(sim$venousOxygen <= 0))
-  stop <- gasHypoxiaStop(sim)
-  expect_false(is.null(stop))
-  expect_gt(stop, 5)
+  # a tenth of the output from 5 minutes: the pool empties within minutes
+  expect_gt(gasOxygenDeliveryShortfall(sim), 5)
+  expect_lt(gasOxygenDeliveryShortfall(sim), 15)
+  # and the arterial blood, the end-capillary blood at a shunt of 0, stays
+  # saturated: no stop
+  expect_null(gasHypoxiaStop(sim))
 })

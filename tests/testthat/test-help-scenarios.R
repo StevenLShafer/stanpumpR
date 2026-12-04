@@ -541,8 +541,10 @@ test_that("the gas scenarios of 2026-12-03 show what their pages say", {
   # Metabolism: the carbon dioxide rises, and the ventilation brings it back
   sim <- sims[["rising-metabolism"]]
   co2 <- gasCarbonDioxide(sim)
-  expect_equal(round(co2$PETCO2[at(sim, 39.8)], 1), 46.9)
-  expect_equal(round(utils::tail(co2$PETCO2, 1), 1), 36.0)
+  # (46.9 and 36.0 until the cardiac output followed the metabolism,
+  # 2026-12-04)
+  expect_equal(round(co2$PETCO2[at(sim, 39.8)], 1), 47.8)
+  expect_equal(round(utils::tail(co2$PETCO2, 1), 1), 36.2)
 })
 
 # The scenarios' Visualizer pictures (data-raw/help-scenario-visualizers.R)

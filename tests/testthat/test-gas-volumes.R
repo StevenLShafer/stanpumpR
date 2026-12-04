@@ -112,12 +112,16 @@ test_that("a closed circuit's oxygen: 0.25 L/min on the flowmeter is 0.233 L/min
     weight = 70, age = 40, maximum = 1440)
   # (with the venous oxygen store, 2026-12-02, the lungs do not empty: the
   # blood takes what they hold in proportion, so they settle low, with the
-  # venous blood emptied and the arterial saturation reading 0.  Without the
-  # store the constant consumption empties them.)
+  # venous blood emptied.  Since 2026-12-04 the arterial saturation is read
+  # off the end-capillary blood and the shunt as usual, not as 0: about 23%,
+  # past the hypoxia stop, which comes first.  Without the store the
+  # constant consumption empties them.)
   short <- run(0.25)
   expect_lt(utils::tail(short$state$oxygen[, 2], 1), 5)
   expect_equal(utils::tail(short$venousOxygen, 1), 0)
-  expect_equal(utils::tail(gasArterialOxygen(short)$SaO2, 1), 0)
+  expect_lt(utils::tail(gasArterialOxygen(short)$SaO2, 1), 30)
+  expect_false(is.null(gasHypoxiaStop(short)))
+  expect_false(is.null(gasOxygenDeliveryShortfall(short)))
   expect_lt(utils::tail(simulateGases(
     volumeRows(list(0, "oxygen", 0.25), list(0, "ventilation", 5.7)),
     weight = 70, age = 40, maximum = 1440, oxygenStore = FALSE)$state$oxygen[, 2], 1), 1)

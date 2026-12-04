@@ -628,6 +628,45 @@ gasOxygenUptake <- function(body)
 # nothing the engine computes for carbon dioxide feeds back on metabolism,
 # cardiac output or a drug's clearance.
 #
+# CARDIAC OUTPUT FOLLOWS THE METABOLISM SLIDER (Steven L. Shafer, 2026-12-04:
+# "Let cardiac output follow oxygen consumption, so that a raised metabolism
+# raises the output", Claude's recommendation, accepted).  Until then the
+# output was fixed whatever the consumption, so at twice normal metabolism,
+# 7 g/dL of haemoglobin and a 10% shunt the blood pumped carried less oxygen
+# than the tissues were set to take, the venous pool emptied at once, and
+# the run stopped for hypoxia at time 0 with the lungs full of oxygen.  Now
+#   Q = cardiac x (Q0 + k (VO2 - VO2_normal)),
+# Q0 the body's normal output, VO2 - VO2_normal = (metabolism - 1) body$VO2
+# (STPD L/min) the oxygen consumption the SLIDER adds, k =
+# GAS_CARDIAC_OUTPUT_PER_VO2 (5.5 L/min of output per L/min of oxygen), and
+# `cardiac` the Cardiac output slider, which multiplies (gasBodyMetabolism()).
+# At 70 kg twice normal metabolism adds 1.35 L/min to 5 (27%), half removes
+# 0.67.  Every tissue's flow is scaled by the same ratio (the flows are
+# shares of Q_cardiac), so the compartments and their shares are unchanged;
+# the cardiac slider's redistribution to the brain and heart is not used,
+# being a model of a failing circulation, not of a raised demand.
+# The temperature's Q10 is NOT applied to the output: temperature and cardiac
+# output are deliberately not coupled (Shafer, 2026-11-16: fever and cold
+# have different mechanisms; the clinician sets each).  GasMan's mode takes
+# no metabolism and so no change.
+#
+# [decision] k = 5.5 is Claude's choice of the classic exercise relation,
+# that cardiac output rises about 5 to 6 L/min for each L/min of added oxygen
+# uptake (the textbook statement, e.g. Rowell, Human Circulation: Regulation
+# During Physical Stress, 1986, and Astrand, Cuddy, Saltin and Stenberg 1964,
+# J Appl Physiol 19:268, cardiac output during submaximal work); neither has
+# been read for this, and the value is for Shafer to confirm.  Exercise is
+# the measured case; whether a raised metabolism under anaesthesia (sepsis,
+# hyperthermia, thyroid storm) raises the output in the same proportion is
+# an assumption.
+
+#' Cardiac output per added oxygen consumption, L/min per L/min STPD
+#'
+#' The slope of cardiac output on oxygen uptake in submaximal exercise, a
+#' decision for Shafer to confirm (see the header above).
+#' @keywords internal
+GAS_CARDIAC_OUTPUT_PER_VO2 <- 5.5
+#
 # GasMan has neither: a body in GasMan's mode (body$volumesAsStated) takes
 # body$VO2 and 0.8 as they are.
 
@@ -716,6 +755,51 @@ gasMetabolicFactor <- function(body)
   metabolism <- if (is.null(body$metabolism)) GAS_METABOLISM_DEFAULT else body$metabolism
   temperature <- if (is.null(body$temperature)) 37 else body$temperature
   metabolism * GAS_METABOLIC_Q10^((temperature - 37) / 10)
+}
+
+#' Cardiac output's multiple for the Metabolism slider
+#'
+#' \code{1 + k (metabolism - 1) VO2 / Q0}, with \code{k}
+#' \code{GAS_CARDIAC_OUTPUT_PER_VO2}, \code{VO2} the body's normal oxygen
+#' consumption (STPD) and \code{Q0} its normal cardiac output, before the
+#' Cardiac output slider.  The slider's part of the metabolism only, never
+#' the temperature's Q10.  Held at 0.1 or more, which no legal patient
+#' approaches (at half normal metabolism the 70 kg man keeps 0.87).
+#' @param body a gas body (getGasBody(), and gasBodyPhysiology())
+#' @param metabolism the Metabolism slider, a multiple of normal
+#' @returns the multiple
+#' @keywords internal
+gasMetabolicCardiacFactor <- function(body, metabolism)
+{
+  if (is.null(metabolism) || metabolism == GAS_METABOLISM_DEFAULT) return(1)
+  cardiac <- if (is.null(body$cardiac)) 1 else body$cardiac
+  normal <- body$Q_cardiac / cardiac
+  max(1 + GAS_CARDIAC_OUTPUT_PER_VO2 * (metabolism - 1) * body$VO2 / normal, 0.1)
+}
+
+#' A gas body at a Metabolism slider setting
+#'
+#' Records the metabolism on the body and scales its cardiac output by
+#' \code{gasMetabolicCardiacFactor()}, every tissue's flow with it (the flows
+#' are shares of \code{Q_cardiac}), so composing with the Cardiac output
+#' slider by multiplication.  Not applied twice: the factor is kept as
+#' \code{body$metabolicCardiac}.
+#' @param body a gas body
+#' @param metabolism the multiple of normal oxygen consumption
+#' @param output whether the cardiac output follows (FALSE in GasMan's mode,
+#'   which takes no metabolism)
+#' @returns the body
+#' @keywords internal
+gasBodyMetabolism <- function(body, metabolism, output = TRUE)
+{
+  if (is.null(metabolism) || metabolism == GAS_METABOLISM_DEFAULT) return(body)
+  body$metabolism <- unname(metabolism)
+  if (isTRUE(output) && is.null(body$metabolicCardiac)) {
+    factor <- gasMetabolicCardiacFactor(body, metabolism)
+    body$Q_cardiac <- body$Q_cardiac * factor
+    body$metabolicCardiac <- factor
+  }
+  body
 }
 
 #' Oxygen consumption in force, L/min STPD

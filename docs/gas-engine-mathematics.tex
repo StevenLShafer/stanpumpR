@@ -840,6 +840,30 @@ feeds back from carbon dioxide to metabolism, cardiac output, ventilation or
 the clearance of any drug. In GasMan's mode $M = 1$, there is no $Q_{10}$,
 $\kappa = 1$ and RQ is 0.8.
 
+\subsection{Cardiac output follows the Metabolism slider}
+
+The cardiac output the gas engine runs on rises with the oxygen consumption
+the Metabolism slider adds (Steven L. Shafer, 4 December 2026: ``Let cardiac
+output follow oxygen consumption, so that a raised metabolism raises the
+output''; \code{gasBodyMetabolism()}, \code{gasMetabolicCardiacFactor()}):
+\begin{equation}
+  \Qco = c\,\bigl(Q_0 + k\,(M - 1)\,\dot V_{O_2,0}\bigr),
+  \qquad k = 5.5,
+  \label{eq:qmetabolism}
+\end{equation}
+with $Q_0$ the body's normal output, $c$ the Cardiac output slider's
+multiple, $\dot V_{O_2,0} = 0.0035\,W$ the normal consumption (L/min STPD) and
+$k$ (\code{GAS_CARDIAC_OUTPUT_PER_VO2}) the slope of cardiac output on oxygen
+uptake in submaximal exercise, about 5 to 6~L/min per L/min, Claude's choice
+and a decision for Shafer. Only the slider's part of the consumption enters:
+the $Q_{10}$ of temperature does not, temperature and cardiac output being
+deliberately not coupled (Shafer, 16 November 2026). Every tissue flow is a
+share of $\Qco$, so all scale by the same ratio and the shares, and with them
+the compartments, are unchanged; the cardiac slider's redistribution to the
+brain and heart is not used. At 70~kg, $M = 2$ gives 6.35~L/min and $M = 0.5$
+4.33. With physiology events each body takes its own $M$. In GasMan's mode
+there is no metabolism and no change. At $M = 1$ nothing changes.
+
 \section{Water vapour, altitude and pressure}\label{sec:pressure}
 
 \subsection{Barometric pressure}
@@ -1199,12 +1223,17 @@ store the shunted blood is the pool's own,
   C_a = (1 - s)\,C_{c'} + s\,C_v ,
   \label{eq:fick2}
 \end{equation}
-and an emptied pool ($C_v = 0$) reads an arterial content, tension and
-saturation of 0 at any shunt, $s = 0$ included, where
-equation~\eqref{eq:fick2} alone would give $C_{c'}$: the settings that
-emptied it cannot be sustained, whatever the shunt. (The application stops
-a run when the arterial saturation reaches 50\%,
-section~\ref{sec:hypoxia}, so it does not show these states.) Without the store,
+and an emptied pool ($C_v = 0$) gives $C_a = (1 - s)\,C_{c'}$: the shunted
+blood carries none, the rest is the end-capillary blood. The settings that
+emptied it cannot be sustained, and the application says so as a warning of
+its own, ``oxygen delivery is below consumption'', from the first time
+$C_v \le 0$ (\code{gasOxygenDeliveryShortfall()}; Steven L. Shafer,
+4 December 2026: ``say `oxygen delivery below consumption' as a warning of
+its own rather than as arterial desaturation''), which stops nothing; the
+hypoxia stop (section~\ref{sec:hypoxia}) is still the arterial saturation's.
+Until then an emptied pool read an arterial content, tension and saturation
+of 0 at any shunt, which stopped a run with the lungs full of oxygen.
+Without the store,
 and at
 any steady state (\code{arterialOxygen()}),
 \begin{equation}
@@ -1683,8 +1712,10 @@ that a ventilated patient starts oxygenated (\code{applyGasTableRules()} in
 \item Carbon dioxide stores in fat and bone, which a run of days would see;
   the nonlinearity of blood's carbon dioxide content outside 30 to 80~mmHg;
   buffering, the bicarbonate being fixed.
-\item Any effect of carbon dioxide, pH or metabolism on cardiac output or
-  ventilation; any coupling of temperature to cardiac output.
+\item Any effect of carbon dioxide or pH on cardiac output or ventilation, of
+  metabolism on ventilation, and any coupling of temperature to cardiac
+  output (the Metabolism slider's effect on cardiac output is
+  equation~\eqref{eq:qmetabolism}).
 \item Metabolism of the agents: their elimination is by the lungs.
 \item MAC measured in infants below Mapleson's fitted range, and any change
   of MAC in pregnancy.

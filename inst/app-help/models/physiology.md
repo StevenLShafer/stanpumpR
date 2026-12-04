@@ -517,9 +517,9 @@ start only: a flow or a ventilation turned down later is taken as entered.
 
 Steven Shafer, 1 December 2026: "That isn't immediately lethal, but it is very
 low," and "It makes the point that stanpumpR is not intended to simulate
-death." Below it the model's assumptions no longer hold in any case: a fixed
-cardiac output and a fixed oxygen consumption do not describe a patient at
-that saturation.
+death." Below it the model's assumptions no longer hold in any case: a cardiac
+output and an oxygen consumption that follow only the sliders do not
+describe a patient at that saturation.
 
 Two consequences. Breathing air at the default ventilation, 6.2 L/min (FGC)
 at 70 kg with air at the same rate, a run settles at 76 per cent at 4,000 m
@@ -533,8 +533,10 @@ after about nine minutes at 5,000 m.) (The lungs start on room air whatever is s
 so a run that starts below 50 per cent has two minutes to rise above it,
 which oxygen from the start does within seconds.) A person breathing spontaneously there hyperventilates,
 which helps materially; stanpumpR models a ventilated patient, whose
-ventilation is what was set. And the settings of
-*Where the arithmetic runs out*, above, which read zero, stop at once.
+ventilation is what was set. The settings of *Where the arithmetic runs
+out*, above, no longer read zero: the emptied venous blood is a warning of
+its own, and the simulation stops only if the arterial saturation reaches
+50 per cent.
 
 ## Fresh gas and the delivered ventilation
 
@@ -672,6 +674,30 @@ whose oxygen consumption is not the usual one, a shivering patient for
 example. stanpumpR does not choose a value for any condition; the slider is
 the user's estimate.
 
+**Cardiac output follows the Metabolism slider** (Steven Shafer, 4 December
+2026: "Let cardiac output follow oxygen consumption, so that a raised
+metabolism raises the output"). The gas engine raises the cardiac output by
+5.5 L/min for each L/min of oxygen consumption the slider adds, the slope of
+cardiac output on oxygen uptake in exercise (about 5 to 6 L/min per L/min):
+
+```
+cardiac output = Cardiac output slider x (normal output + 5.5 x (Metabolism - 1) x 3.5 mL/kg/min)
+```
+
+For a 70 kg patient twice the metabolism raises 5 L/min to 6.35, and half
+lowers it to 4.33. Every tissue's blood flow moves in the same proportion, so
+the compartments keep their shares. The two sliders multiply. The slope is a
+provisional choice, awaiting Steven Shafer's confirmation, and it is measured
+in exercise: whether a raised metabolism under anesthesia (sepsis,
+hyperthermia, a thyroid storm) raises the output as much is an assumption.
+Body temperature does not move the output, although it moves the oxygen
+consumed: temperature and cardiac output are deliberately not coupled
+(Steven Shafer, 16 November 2026), and the cardiac output slider is there
+for a cooled patient whose output has fallen. Until 4 December 2026 the
+output stayed where the cardiac output slider put it, whatever the
+consumption, so twice the metabolism with 7 g/dL of haemoglobin pumped less
+oxygen than the tissues were set to take, and the run stopped at once.
+
 **Body temperature moves oxygen consumption too** (Steven Shafer, 27 November
 2026: "Oxygen consumption absolutely follows the temperature slider. That is
 why patients are cooled during cardiovascular and brain surgery"). The engine
@@ -706,8 +732,8 @@ at 1:2, with the 10 per cent shunt of anesthesia, after an hour:
 | Setting | Alveolar oxygen | Arterial oxygen | Saturation |
 |---|---|---|---|
 | Normal | 109 mmHg | 77 mmHg | 96.3% |
-| Metabolism x0.5 | 129 mmHg | 88 mmHg | 98.7% |
-| Metabolism x2 | 69 mmHg | 59 mmHg | 83.6% |
+| Metabolism x0.5 | 129 mmHg | 85 mmHg | 98.6% |
+| Metabolism x2 | 69 mmHg | 61 mmHg | 84.8% |
 | 32 °C | 123 mmHg | 71 mmHg (95 as read at 37 °C) | 98.5% |
 | 28 °C | 131 mmHg | 71 mmHg (110 as read at 37 °C) | 99.3% |
 | Respiratory quotient 0.7 | 110 mmHg | 75 mmHg | 96.6% |
@@ -718,8 +744,10 @@ dissociation curve*, below), so the settings act on it twice: through the
 alveolar oxygen, and through the carbon dioxide and pH they leave the blood
 at. At half the metabolism and this ventilation the arterial carbon dioxide
 is 19 mmHg and the pH 7.72, and haemoglobin holds its oxygen at a lower
-tension; at twice, 58 mmHg and 7.23, and the saturation is 84% at a tension
-that would give 90% at a normal pH.
+tension; at twice, 57 mmHg and 7.24, and the saturation is 85% at a tension
+that would give 91% at a normal pH. With the cardiac output following the
+metabolism, the shunted blood is diluted by more blood at twice and by less
+at half, which moves the arterial oxygen a little the other way.
 
 Metabolism matters most where oxygen is scarce: at low fresh gas flows, where
 the oxygen delivered must at least equal the oxygen consumed, on air, at
@@ -731,9 +759,11 @@ oxygen follows the pH along the dissociation curve. The carbon dioxide, the
 carbon dioxide and the saturation are always drawn for a ventilated patient,
 and the pH can be (*Carbon dioxide, pH and oxygen saturation*, below).
 
-The sliders set oxygen consumption and carbon dioxide production, and nothing
-flows the other way: neither changes cardiac output, ventilation or any
-drug's clearance, each of which has its own control. Both are recorded by a
+The sliders set oxygen consumption and carbon dioxide production, and the
+Metabolism slider the gas engine's cardiac output with them (above). Nothing
+flows the other way: neither changes ventilation or any drug's clearance,
+each of which has its own control, and the cardiac output of the
+intravenous drugs is the cardiac output slider's alone. Both are recorded by a
 physiology event (*Physiology events*, below).
 **Water vapour and body temperature.** The gas in the lungs is saturated with
 water at the patient's temperature, and the patient supplies the water
@@ -1015,19 +1045,29 @@ run starts them, on room air at an arterial carbon dioxide of 40 mmHg, and
 an anesthetic set before then is not taken up. A dose table with gases and
 no ventilation row at all cannot arise in the app, which adds one.
 
-**Where the arithmetic runs out.** The blood that passes the ventilated lung
-must carry all the oxygen the body consumes. With a large shunt, little haemoglobin, a low cardiac output or a
-high metabolism together, it cannot. At a 50 per cent shunt, 4 g/dL, 5 L/min
-and twice the normal metabolism, the body needs 9.8 mL of oxygen from each
-decilitre of blood, and the blood can hold 7.5 even on pure oxygen. stanpumpR
-then shows an arterial oxygen and saturation of zero, the lower bound (Steven
-Shafer, 28 November 2026): the venous blood has been emptied, the tissues
-taking all there is and still less than they consume. There is no steady
-state at these settings. A
-real arterial sample would not read quite zero, because oxygen moves from
-blood to tissue only down a gradient, and the tissues would have to go
-negative for the arterial blood to reach zero. Tissue would also have stopped
-taking up oxygen well before then, as it died.
+**Where the arithmetic runs out: oxygen delivery below consumption.** The
+blood that passes the ventilated lung must carry all the oxygen the body
+consumes. With a large shunt, little haemoglobin, a low cardiac output or a
+high metabolism together, it cannot. At a 50 per cent shunt, 4 g/dL and
+twice the normal metabolism, a 70 kg patient consumes 490 mL/min, and the
+6.35 L/min of cardiac output (raised by the metabolism, above), half of it
+through the ventilated lung, carries 7.4 mL in each decilitre even on pure
+oxygen: 235 mL/min. The venous blood is then emptied, the tissues taking
+all there is and still less than they consume, and there is no steady
+state. stanpumpR says so in a warning of its own above the plot, "Oxygen
+delivery is below consumption from" the time the venous blood's oxygen is
+exhausted (Steven Shafer, 4 December 2026: "say 'oxygen delivery below
+consumption' as a warning of its own rather than as arterial
+desaturation"). The warning stops nothing. The arterial oxygen is computed
+as usual: the blood from the ventilated lung, saturated, mixed with the
+shunted blood, which carries none, so here half the end-capillary content,
+a saturation of 66 per cent. If that falls to 50 per cent the simulation
+stops for unsustainable hypoxia (below), as it would for any other cause.
+Until 4 December 2026 an emptied venous pool read an arterial oxygen and
+saturation of zero, the lower bound (Steven Shafer, 28 November 2026), which
+stopped the simulation at once though the lungs were full of oxygen. A real
+patient would not go on consuming more oxygen than is delivered: the tissues
+would take less, and would be dying.
 
 **Altitude.** The arterial oxygen starts from the alveolar oxygen, which falls
 with the barometric pressure, so the hypoxaemia deepens with altitude. On air

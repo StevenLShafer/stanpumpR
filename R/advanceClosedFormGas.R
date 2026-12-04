@@ -2415,6 +2415,8 @@ gasNotGasMansBody <- function(body)
 #' @param events physiologyEventsFrom()'s data frame, at least one row
 #' @param base the patient's body before physiology (getGasBody()), by
 #'   default GasMan's linear scaling of \code{weight}
+#' @param metabolicOutput whether a state's cardiac output follows its
+#'   metabolism (gasBodyMetabolism(); FALSE in GasMan's mode)
 #' @param anesthesiaShunt the shunt of a state without the tube whose shunt
 #'   is the default: 10%, or 0 in GasMan's mode (Devin's review of PR 1022:
 #'   with events the zero-shunt default reached only the body the events
@@ -2432,7 +2434,7 @@ gasNotGasMansBody <- function(body)
 #'   gas-engine audit of 2026-11-23, C-07).
 #' @keywords internal
 gasBodySteps <- function(weight, events, base = getGasBody(weight),
-                         anesthesiaShunt = GAS_SHUNT_ANESTHESIA)
+                         anesthesiaShunt = GAS_SHUNT_ANESTHESIA, metabolicOutput = TRUE)
 {
   states <- physiologyEventStates(events)
   split <- any(vapply(states, function(x) x[["cardiac"]] != 1, TRUE))
@@ -2447,8 +2449,9 @@ gasBodySteps <- function(weight, events, base = getGasBody(weight),
     body <- gasBodyEndobronchial(body, tube, shunt)
     if (x[["haemoglobin"]] != ARTERIAL_OXYGEN_HAEMOGLOBIN)
       body$haemoglobin <- unname(x[["haemoglobin"]])
-    if (x[["metabolism"]] != GAS_METABOLISM_DEFAULT)
-      body$metabolism <- unname(x[["metabolism"]])
+    # each state's metabolism, and with it its cardiac output
+    # (gasBodyMetabolism())
+    body <- gasBodyMetabolism(body, x[["metabolism"]], output = metabolicOutput)
     if (x[["respiratoryQuotient"]] != GAS_RESPIRATORY_QUOTIENT)
       body$respiratoryQuotient <- unname(x[["respiratoryQuotient"]])
     if (x[["bicarbonate"]] != GAS_BICARBONATE_DEFAULT)
@@ -2598,8 +2601,11 @@ simulateGases <- function(doseTable, weight = 70, age = 50, maximum = 60,
   if (haemoglobin != ARTERIAL_OXYGEN_HAEMOGLOBIN) body$haemoglobin <- haemoglobin
   # Metabolism and the respiratory quotient (R/gasProperties.R): oxygen
   # consumption and carbon dioxide production
+  # and, with the slider's metabolism, the cardiac output
+  # (gasBodyMetabolism(); not in GasMan's mode, which takes no metabolism)
   metabolism <- checkMetabolism(metabolism)
-  if (metabolism != GAS_METABOLISM_DEFAULT) body$metabolism <- metabolism
+  asStated <- circuit == "semi-closed" || !isTRUE(volumeConversion)
+  body <- gasBodyMetabolism(body, metabolism, output = !asStated)
   respiratoryQuotient <- checkRespiratoryQuotient(respiratoryQuotient)
   if (respiratoryQuotient != GAS_RESPIRATORY_QUOTIENT) body$respiratoryQuotient <- respiratoryQuotient
   # With physiology events, normal physiology from 0 and each event's from
@@ -2607,7 +2613,8 @@ simulateGases <- function(doseTable, weight = 70, age = 50, maximum = 60,
   # (R/physiologyEvents.R)
   bodySteps <- if (is.data.frame(physiologyEvents) && nrow(physiologyEvents) > 0)
     gasBodySteps(weight, physiologyEvents, base,
-                 anesthesiaShunt = if (gasMans) 0 else GAS_SHUNT_ANESTHESIA)
+                 anesthesiaShunt = if (gasMans) 0 else GAS_SHUNT_ANESTHESIA,
+                 metabolicOutput = !asStated)
   # The I:E ratio, one for the whole run: the fresh gas's inspiratory share
   # adds to the delivered ventilation (gasInspiratoryFraction())
   body$ieRatio <- checkIERatio(ieRatio)
