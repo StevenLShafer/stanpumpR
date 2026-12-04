@@ -123,9 +123,14 @@ test_that("more metabolism lowers the alveolar and the arterial oxygen", {
   # Dash's dissociation curve, 2026-11-29: at half the metabolism and this
   # ventilation the patient is alkalotic, at twice acidotic, and the curve
   # moves with the pH)
-  expect_equal(c(half$PAO2, half$PaO2, half$SaO2), c(128.67, 88.44, 98.73), tolerance = 2e-4)
+  # (half 128.67, 88.44 and 98.73, twice 68.99, 58.85 and 83.64, until the
+  # cardiac output followed the metabolism, 2026-12-04: at half normal the
+  # output falls 13%, so the shunt's Fick difference is wider and the
+  # arterial tension lower; at twice it rises 27%, and the arterial tension
+  # is higher.  The alveolar oxygen hardly moves.)
+  expect_equal(c(half$PAO2, half$PaO2, half$SaO2), c(128.69, 84.76, 98.56), tolerance = 2e-4)
   expect_equal(c(usual$PAO2, usual$PaO2, usual$SaO2), c(109.06, 76.59, 96.33), tolerance = 2e-4)
-  expect_equal(c(twice$PAO2, twice$PaO2, twice$SaO2), c(68.99, 58.85, 83.64), tolerance = 2e-4)   # 68.96, 58.83, 83.63 before the venous store, which is a little short of settled here
+  expect_equal(c(twice$PAO2, twice$PaO2, twice$SaO2), c(68.98, 60.58, 84.85), tolerance = 2e-4)   # 68.96, 58.83, 83.63 before the venous store, which is a little short of settled here
 })
 
 test_that("the arterial oxygen content takes the consumption in force", {
@@ -348,4 +353,76 @@ test_that("an event table saved before the new fields is read as normal for them
   expect_equal(physiologyEventStates(old), physiologyEventStates(events))
   expect_equal(metabolismRun(physiologyEvents = old, maximum = 40)$state,
                metabolismRun(physiologyEvents = events, maximum = 40)$state)
+})
+
+# Steven L. Shafer, 2026-12-04: "Let cardiac output follow oxygen consumption,
+# so that a raised metabolism raises the output" (gasBodyMetabolism())
+test_that("cardiac output follows the Metabolism slider, and composes with the cardiac slider", {
+  body <- getGasBody(70, height = 170, age = 35, sex = "male")
+  q0 <- body$Q_cardiac
+  # Normal: nothing changes, the run bit for bit (above) and the output
+  expect_identical(gasBodyMetabolism(body, 1), body)
+  expect_equal(metabolismRun(maximum = 1)$body$Q_cardiac, q0)
+  expect_equal(metabolismRun(maximum = 1, metabolism = 1)$body$Q_cardiac, q0)
+  # Q = Q0 + k (VO2 - VO2 normal), the slider's part of VO2 only
+  for (m in c(0.5, 1.5, 2)) {
+    expected <- q0 + GAS_CARDIAC_OUTPUT_PER_VO2 * (m - 1) * body$VO2
+    expect_equal(metabolismRun(maximum = 1, metabolism = m)$body$Q_cardiac, expected)
+  }
+  # 70 kg at twice normal: 5 L/min plus 5.5 x 0.245
+  expect_equal(gasBodyMetabolism(getGasBody(70), 2)$Q_cardiac, 5 + 5.5 * 0.245)
+  # the tissue flows are shares of the output, unchanged, so every flow
+  # scales with it
+  twice <- gasBodyMetabolism(body, 2)
+  expect_equal(c(twice$f_brain, twice$f_muscle, twice$f_fat),
+               c(body$f_brain, body$f_muscle, body$f_fat))
+  # not applied twice
+  expect_equal(gasBodyMetabolism(twice, 2)$Q_cardiac, twice$Q_cardiac)
+  # With the cardiac slider: the two multiply
+  half <- metabolismRun(maximum = 1, metabolism = 2, physiology = c(cardiac = 0.5))
+  expect_equal(half$body$Q_cardiac, 0.5 * (q0 + GAS_CARDIAC_OUTPUT_PER_VO2 * body$VO2))
+  # Not the temperature's Q10 (Shafer, 2026-11-16: temperature and cardiac
+  # output are not coupled)
+  expect_equal(metabolismRun(maximum = 1, temperature = 32)$body$Q_cardiac, q0)
+  expect_equal(metabolismRun(maximum = 1, temperature = 32, metabolism = 2)$body$Q_cardiac,
+               q0 + GAS_CARDIAC_OUTPUT_PER_VO2 * body$VO2)
+  # GasMan's mode takes no metabolism, and so no change
+  expect_equal(metabolismRun(maximum = 1, metabolism = 2, volumeConversion = FALSE)$body$Q_cardiac, q0)
+  # A physiology event: each state's own output
+  events <- physiologyEventsFrom(data.frame(
+    Time = 10, Event = "Physiology", Settings = physiologyEventEncode(c(metabolism = 2)),
+    stringsAsFactors = FALSE))
+  stepped <- metabolismRun(maximum = 20, physiologyEvents = events)
+  expect_equal(stepped$bodySteps$body[[1]]$Q_cardiac, q0)
+  expect_equal(stepped$bodySteps$body[[2]]$Q_cardiac, q0 + GAS_CARDIAC_OUTPUT_PER_VO2 * body$VO2)
+})
+
+test_that("a raised metabolism with little haemoglobin no longer stops at time 0 (Shafer, 2026-12-04)", {
+  # 6 L/min of oxygen, 7 g/dL, the default 10% shunt, twice normal
+  # metabolism, a 60 kg woman of 50: at a fixed output the blood pumped
+  # carried less oxygen than the tissues were set to consume, the venous
+  # pool was empty from the start, the arterial reading was forced to 0 and
+  # the run stopped at 0.  The output now rises 4.08 to 5.23 L/min, the pool
+  # settles, and the arterial blood is saturated.
+  vent <- defaultGasVentilation(60, compensated = TRUE)
+  dt <- data.frame(Drug = c("ventilation", "oxygen"), Time = 0, Dose = c(vent, 6),
+                   Units = c("L/min (FGC)", "L/min"), stringsAsFactors = FALSE)
+  run <- function() simulateGases(dt, weight = 60, age = 50, height = 165, sex = "female",
+                                  haemoglobin = 7, metabolism = 2, maximum = 60)
+  sim <- run()
+  expect_equal(sim$body$Q_cardiac, 5.231, tolerance = 1e-3)
+  expect_null(gasHypoxiaStop(sim))
+  expect_null(gasOxygenDeliveryShortfall(sim))
+  a <- gasArterialOxygen(sim)
+  expect_gt(min(a$SaO2), 89)
+  expect_gt(tail(a$SaO2, 1), 99)
+  expect_gt(tail(sim$venousOxygen, 1), 1)
+  # at the output of before, the pool stays empty: said as a shortfall in
+  # delivery, and the arterial blood still saturated, not 0
+  local_mocked_bindings(GAS_CARDIAC_OUTPUT_PER_VO2 = 0)
+  fixed <- run()
+  expect_equal(fixed$body$Q_cardiac, 4.076, tolerance = 1e-3)
+  expect_equal(gasOxygenDeliveryShortfall(fixed), 0)
+  expect_null(gasHypoxiaStop(fixed))
+  expect_gt(tail(gasArterialOxygen(fixed)$SaO2, 1), 99)
 })

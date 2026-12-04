@@ -622,22 +622,22 @@ app_ui <- function() {
                     ),
                     placement = "right"
                   )),
-                  # The blood gases of a ventilated run: end-tidal and
-                  # arterial carbon dioxide, arterial pH and oxygen saturation
-                  # (gasBloodGasEntries(); Shafer, 2026-11-28)
+                  # The arterial pH of a ventilated run (gasBloodGasEntries();
+                  # Shafer, 2026-11-28).  Until 2026-12-04 it added the oxygen
+                  # saturation too, which is now always drawn (SpO2)
                   relevantField("showBloodGases", fieldHelp(
                     checkboxInput(
                       "showBloodGases",
-                      "Arterial pH and oxygen saturation",
+                      "Arterial pH",
                       value = FALSE
                     ),
                     paste(
-                      "Add two panels to a ventilated patient's plot, beside",
-                      "the carbon dioxide panel that is always drawn: the",
-                      "arterial pH and the arterial oxygen saturation. They follow",
-                      "the ventilation, the fresh gas flow and the Physiology",
-                      "settings (metabolism, respiratory quotient,",
-                      "bicarbonate, shunt, haemoglobin, temperature)."
+                      "Add a panel to a ventilated patient's plot, under the",
+                      "carbon dioxide panel that is always drawn: the arterial",
+                      "pH. It follows the ventilation, the fresh gas flow and",
+                      "the Physiology settings (metabolism, respiratory",
+                      "quotient, bicarbonate, shunt, haemoglobin, temperature).",
+                      "SpO2 has a panel of its own whenever oxygen is drawn."
                     ),
                     placement = "right"
                   )),

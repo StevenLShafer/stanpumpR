@@ -8,9 +8,21 @@ anesthetics and the arterial oxygen only (see *Altitude*, *Shunt under
 anesthesia* and *Endobronchial intubation* below). The Visualizer shows the settings under
 its title. Each of the four is a multiple of
 normal function, on a log scale from a tenth (0.1) to ten times (10). All four
-start at 1, which is normal and changes nothing. **Reset to normal** puts them
-back, the temperature to 37 °C, the altitude to sea level and the tube to the
-trachea.
+start at 1, which is normal and changes nothing.
+
+**Nothing on the panel changes the plot until you click Apply.** The controls
+only stage a change, as the dose table's edits wait for *Apply Changes*. Under
+them is a **Time** field, in the dose table's time units, which starts at 0,
+and the **Apply** button, which is enabled while the settings shown differ
+from those in force at that time. Apply records the settings as a
+**Physiology event** at that time (see *Physiology events* below): at 0, the
+physiology from the start of the plot; at a later time, a change during the
+case. Every physiology change is an event, and with no event the physiology
+is normal. **Reset to normal** puts the controls back (every multiple to 1,
+the temperature to 37 °C, the altitude to sea level, the tube to the trachea,
+the shunt to 10%, the I:E ratio to 1:2); click Apply to make it so. The
+**I:E ratio** is one setting for the whole run, not part of an event: Apply
+applies it whatever the time.
 
 For the reasoning behind each rule and the evidence for it, see
 [Physiology and pharmacokinetics: the evidence](help:models/physiology-and-pharmacokinetics).
@@ -505,9 +517,9 @@ start only: a flow or a ventilation turned down later is taken as entered.
 
 Steven Shafer, 1 December 2026: "That isn't immediately lethal, but it is very
 low," and "It makes the point that stanpumpR is not intended to simulate
-death." Below it the model's assumptions no longer hold in any case: a fixed
-cardiac output and a fixed oxygen consumption do not describe a patient at
-that saturation.
+death." Below it the model's assumptions no longer hold in any case: a cardiac
+output and an oxygen consumption that follow only the sliders do not
+describe a patient at that saturation.
 
 Two consequences. Breathing air at the default ventilation, 6.2 L/min (FGC)
 at 70 kg with air at the same rate, a run settles at 76 per cent at 4,000 m
@@ -521,8 +533,10 @@ after about nine minutes at 5,000 m.) (The lungs start on room air whatever is s
 so a run that starts below 50 per cent has two minutes to rise above it,
 which oxygen from the start does within seconds.) A person breathing spontaneously there hyperventilates,
 which helps materially; stanpumpR models a ventilated patient, whose
-ventilation is what was set. And the settings of
-*Where the arithmetic runs out*, above, which read zero, stop at once.
+ventilation is what was set. The settings of *Where the arithmetic runs
+out*, above, no longer read zero: the emptied venous blood is a warning of
+its own, and the simulation stops only if the arterial saturation reaches
+50 per cent.
 
 ## Fresh gas and the delivered ventilation
 
@@ -660,6 +674,30 @@ whose oxygen consumption is not the usual one, a shivering patient for
 example. stanpumpR does not choose a value for any condition; the slider is
 the user's estimate.
 
+**Cardiac output follows the Metabolism slider** (Steven Shafer, 4 December
+2026: "Let cardiac output follow oxygen consumption, so that a raised
+metabolism raises the output"). The gas engine raises the cardiac output by
+5.5 L/min for each L/min of oxygen consumption the slider adds, the slope of
+cardiac output on oxygen uptake in exercise (about 5 to 6 L/min per L/min):
+
+```
+cardiac output = Cardiac output slider x (normal output + 5.5 x (Metabolism - 1) x 3.5 mL/kg/min)
+```
+
+For a 70 kg patient twice the metabolism raises 5 L/min to 6.35, and half
+lowers it to 4.33. Every tissue's blood flow moves in the same proportion, so
+the compartments keep their shares. The two sliders multiply. The slope is a
+provisional choice, awaiting Steven Shafer's confirmation, and it is measured
+in exercise: whether a raised metabolism under anesthesia (sepsis,
+hyperthermia, a thyroid storm) raises the output as much is an assumption.
+Body temperature does not move the output, although it moves the oxygen
+consumed: temperature and cardiac output are deliberately not coupled
+(Steven Shafer, 16 November 2026), and the cardiac output slider is there
+for a cooled patient whose output has fallen. Until 4 December 2026 the
+output stayed where the cardiac output slider put it, whatever the
+consumption, so twice the metabolism with 7 g/dL of haemoglobin pumped less
+oxygen than the tissues were set to take, and the run stopped at once.
+
 **Body temperature moves oxygen consumption too** (Steven Shafer, 27 November
 2026: "Oxygen consumption absolutely follows the temperature slider. That is
 why patients are cooled during cardiovascular and brain surgery"). The engine
@@ -694,8 +732,8 @@ at 1:2, with the 10 per cent shunt of anesthesia, after an hour:
 | Setting | Alveolar oxygen | Arterial oxygen | Saturation |
 |---|---|---|---|
 | Normal | 109 mmHg | 77 mmHg | 96.3% |
-| Metabolism x0.5 | 129 mmHg | 88 mmHg | 98.7% |
-| Metabolism x2 | 69 mmHg | 59 mmHg | 83.6% |
+| Metabolism x0.5 | 129 mmHg | 85 mmHg | 98.6% |
+| Metabolism x2 | 69 mmHg | 61 mmHg | 84.8% |
 | 32 °C | 123 mmHg | 71 mmHg (95 as read at 37 °C) | 98.5% |
 | 28 °C | 131 mmHg | 71 mmHg (110 as read at 37 °C) | 99.3% |
 | Respiratory quotient 0.7 | 110 mmHg | 75 mmHg | 96.6% |
@@ -706,8 +744,10 @@ dissociation curve*, below), so the settings act on it twice: through the
 alveolar oxygen, and through the carbon dioxide and pH they leave the blood
 at. At half the metabolism and this ventilation the arterial carbon dioxide
 is 19 mmHg and the pH 7.72, and haemoglobin holds its oxygen at a lower
-tension; at twice, 58 mmHg and 7.23, and the saturation is 84% at a tension
-that would give 90% at a normal pH.
+tension; at twice, 57 mmHg and 7.24, and the saturation is 85% at a tension
+that would give 91% at a normal pH. With the cardiac output following the
+metabolism, the shunted blood is diluted by more blood at twice and by less
+at half, which moves the arterial oxygen a little the other way.
 
 Metabolism matters most where oxygen is scarce: at low fresh gas flows, where
 the oxygen delivered must at least equal the oxygen consumed, on air, at
@@ -716,12 +756,14 @@ in the table's patient the arterial carbon dioxide settles at 29 mmHg and the
 pH at 7.54 with a quotient of 0.7, at 32 mmHg and 7.49 with 0.8, and at
 38 mmHg and 7.41 with 1.0. The alveolar oxygen hardly moves, and the arterial
 oxygen follows the pH along the dissociation curve. The carbon dioxide, the
-carbon dioxide is always drawn for a ventilated patient, and the pH and the
-saturation can be (*Carbon dioxide, pH and oxygen saturation*, below).
+carbon dioxide and the saturation are always drawn for a ventilated patient,
+and the pH can be (*Carbon dioxide, pH and oxygen saturation*, below).
 
-The sliders set oxygen consumption and carbon dioxide production, and nothing
-flows the other way: neither changes cardiac output, ventilation or any
-drug's clearance, each of which has its own control. Both are recorded by a
+The sliders set oxygen consumption and carbon dioxide production, and the
+Metabolism slider the gas engine's cardiac output with them (above). Nothing
+flows the other way: neither changes ventilation or any drug's clearance,
+each of which has its own control, and the cardiac output of the
+intravenous drugs is the cardiac output slider's alone. Both are recorded by a
 physiology event (*Physiology events*, below).
 **Water vapour and body temperature.** The gas in the lungs is saturated with
 water at the patient's temperature, and the patient supplies the water
@@ -751,10 +793,15 @@ GasMan](help:models/gas-differences)).
 A ventilated patient's plot always has a **ventilation** panel (the
 ventilation set and the ventilation delivered, L/min) and a **carbon dioxide** panel, because a
 change at the ventilator or in the fresh gas flow changes the carbon dioxide
-(Steven Shafer, 30 November 2026). Tick **Arterial pH and oxygen saturation**
-under Graph Options, offered while the dose table has a ventilation row, and
-two more panels join it (28 November 2026). The saturation is also the
-oxygen panel's SpO2 line.
+(Steven Shafer, 30 November 2026), and with oxygen in the gas an **SpO2**
+panel, the arterial saturation, under the arterial oxygen tension's (Steven
+Shafer, 4 December 2026: "SpO2 (it needs it's own graph - this reverses my
+earlier call)"; from 30 November it was a line on the oxygen panel). Tick
+**Arterial pH** under Graph Options, offered while the dose table has a
+ventilation row, and the pH panel joins them under the carbon dioxide's (28
+November 2026; until 4 December 2026 the box also added the saturation).
+The gas engine's panels are at the top of the plot, in the order given on
+[Inhaled agents](help:inhaled-agents).
 
 **Carbon dioxide** has two lines, in mmHg. The solid line is the end-tidal
 tension, what a capnograph reads: the alveolar tension less 10% for the
@@ -787,9 +834,13 @@ independent audits found it.)
 bicarbonate, pH = 6.1 + log10(HCO₃ / (0.0307 × PaCO₂)). The band is 7.35 to
 7.45, and the panel does not start at zero.
 
-**O2 saturation** is the arterial saturation, from the arterial oxygen tension
-on the dissociation curve at the blood's own pH, carbon dioxide and
-temperature (*The dissociation curve*, below). The band is 95 to 100%.
+**SpO2** is the arterial saturation, from the arterial oxygen tension on the
+dissociation curve at the blood's own pH, carbon dioxide and temperature
+(*The dissociation curve*, below); no pulse oximeter is modelled. The band is
+95 to 100%. The axis runs from 80 to 100%, and lower only to show a
+desaturation below 80, never below 50, where the simulation stops (Steven
+Shafer, 4 December 2026: "the sat panel should probably be drawn from 80 to
+100%, only dropping lower to accommodate a desaturation down to 50%").
 
 These panels' lines are drawn whatever the plasma and effect-site line types,
 and their hover gives the numbers. They are not drawn under normalization.
@@ -918,7 +969,7 @@ of blood leaving the ventilated lung (*The dissociation curve*, below),
 less the shunt's share of the body's oxygen use. The oxygen the ventilated lung
 loads into its blood then equals the body's use exactly, the same oxygen the
 gas engine draws from the alveoli. The result is the **Arterial oxygen**
-panel, in mmHg, directly under the oxygen panel; the hover gives the PaO2 and
+panel, in mmHg, directly under the inspired oxygen panel, with SpO2 under it; the hover gives the PaO2 and
 the SaO2, and the Visualizer shows them
 under its title, with a tube or without. For a 70 kg patient at a cardiac output
 of 5 L/min and oxygen use of 0.25 L/min, breathing 2% sevoflurane in 6 L/min of
@@ -994,19 +1045,29 @@ run starts them, on room air at an arterial carbon dioxide of 40 mmHg, and
 an anesthetic set before then is not taken up. A dose table with gases and
 no ventilation row at all cannot arise in the app, which adds one.
 
-**Where the arithmetic runs out.** The blood that passes the ventilated lung
-must carry all the oxygen the body consumes. With a large shunt, little haemoglobin, a low cardiac output or a
-high metabolism together, it cannot. At a 50 per cent shunt, 4 g/dL, 5 L/min
-and twice the normal metabolism, the body needs 9.8 mL of oxygen from each
-decilitre of blood, and the blood can hold 7.5 even on pure oxygen. stanpumpR
-then shows an arterial oxygen and saturation of zero, the lower bound (Steven
-Shafer, 28 November 2026): the venous blood has been emptied, the tissues
-taking all there is and still less than they consume. There is no steady
-state at these settings. A
-real arterial sample would not read quite zero, because oxygen moves from
-blood to tissue only down a gradient, and the tissues would have to go
-negative for the arterial blood to reach zero. Tissue would also have stopped
-taking up oxygen well before then, as it died.
+**Where the arithmetic runs out: oxygen delivery below consumption.** The
+blood that passes the ventilated lung must carry all the oxygen the body
+consumes. With a large shunt, little haemoglobin, a low cardiac output or a
+high metabolism together, it cannot. At a 50 per cent shunt, 4 g/dL and
+twice the normal metabolism, a 70 kg patient consumes 490 mL/min, and the
+6.35 L/min of cardiac output (raised by the metabolism, above), half of it
+through the ventilated lung, carries 7.4 mL in each decilitre even on pure
+oxygen: 235 mL/min. The venous blood is then emptied, the tissues taking
+all there is and still less than they consume, and there is no steady
+state. stanpumpR says so in a warning of its own above the plot, "Oxygen
+delivery is below consumption from" the time the venous blood's oxygen is
+exhausted (Steven Shafer, 4 December 2026: "say 'oxygen delivery below
+consumption' as a warning of its own rather than as arterial
+desaturation"). The warning stops nothing. The arterial oxygen is computed
+as usual: the blood from the ventilated lung, saturated, mixed with the
+shunted blood, which carries none, so here half the end-capillary content,
+a saturation of 66 per cent. If that falls to 50 per cent the simulation
+stops for unsustainable hypoxia (below), as it would for any other cause.
+Until 4 December 2026 an emptied venous pool read an arterial oxygen and
+saturation of zero, the lower bound (Steven Shafer, 28 November 2026), which
+stopped the simulation at once though the lungs were full of oxygen. A real
+patient would not go on consuming more oxygen than is delivered: the tissues
+would take less, and would be dying.
 
 **Altitude.** The arterial oxygen starts from the alveolar oxygen, which falls
 with the barometric pressure, so the hypoxaemia deepens with altitude. On air
@@ -1086,18 +1147,23 @@ far below anything the curves can show, and it is not an error.
 
 ## Physiology events: physiology that changes during a case
 
-The sliders describe one physiology for the whole plot. To let it change
-during a case, set the sliders and click **Create event**, below them, and
-enter a time in the plot's time units. The settings are recorded as an event
-labelled **Physiology** in the Events panel; resting the pointer anywhere on
-that label shows what it recorded. Once the event table holds any Physiology event:
+Every physiology change is an event (Steven Shafer, 4 December 2026: "If we
+add a time field, then physiological changes are ALWAYS events. I think that
+is easier to understand."). Set the controls, type a time beside **Apply** in
+the plot's time units, and click Apply. The settings are recorded as an event
+labelled **Physiology** in the Events panel, which Apply turns on; resting the
+pointer anywhere on that label shows what it recorded. An event already at
+that time is replaced. Apply is enabled only while the settings shown differ
+from those in force at the time typed, so to return to normal at 60 minutes,
+click Reset to normal, type 60 and click Apply. Loading a link or a teaching
+scenario puts the physiology in force at time 0 on the controls.
 
-* physiology is **normal from time 0** (every slider at 1, 37 °C, sea level,
-  a tracheal tube), and steps to each event's settings at its time, as a
-  step, not a ramp. For a gradual change, create several events, a few
-  minutes apart;
-* the sliders no longer set the plot; they set the next event to be created,
-  and the panel says so;
+* physiology is **normal until the first event** (every multiple at 1,
+  37 °C, sea level, a tracheal tube), and steps to each event's settings at
+  its time, as a step, not a ramp. An event at time 0 is the physiology from
+  the start. For a gradual change, create several events, a few minutes
+  apart;
+* moving a control changes nothing until Apply;
 * at each step **the drug in each compartment stays where it is**. Volumes,
   clearances and flows change; amounts do not move from one compartment to
   another. A central volume that halves therefore doubles the plasma
@@ -1138,8 +1204,7 @@ antiseizure interactions, whose own segments take precedence; and a dose
 table with a rate into the tissue depot (a regional-anaesthesia infusion, or
 an extended-release oral form the program releases that way), which keeps
 normal physiology throughout and is named in the panel. A TCI pump plans on
-the physiology in force at time 0 (an event at time 0 included, as the
-sliders are without events); a later event is one the pump does not know of,
+the physiology in force at time 0 (an event at time 0 included); a later event is one the pump does not know of,
 so the concentration drifts from the target, as it would in a patient. The Visualizer shows the physiology in force as the run plays, an
 endobronchial tube pulled back (or slipping in) during the run included: the
 unventilated lung is greyed in the 2D view until the tube is tracheal. It
@@ -1149,12 +1214,11 @@ run.
 ## The sliders and the Bayesian update
 
 When measured concentrations update a drug ([Bayesian updating](help:models/bayesian)),
-the fit is made at normal physiology, and the sliders are applied to the
-patient it finds. The measurements describe the patient as they found them, so
-moving a slider afterwards asks what would happen to that patient, and does not
-refit. The model's own line, "(population)", is drawn at the sliders too.
-With physiology events the same holds: the fit is made at normal physiology
-throughout, and the events are applied to the patient it finds.
+the fit is made at normal physiology throughout, and the physiology events are
+applied to the patient it finds. The measurements describe the patient as
+they found them, so applying a change afterwards asks what would happen to
+that patient, and does not refit. The model's own line, "(population)", is
+drawn at the physiology applied too.
 
 ## Which drugs respond
 

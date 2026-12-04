@@ -305,3 +305,13 @@ gasCircleSeries <- function(n, flow, setting = 2, gas = "sevoflurane", ventilati
 # since 2026-12-02; sea level, where the setting is the fraction of the gas)
 gasWithVapour <- function(flow, percent)
   flow / (1 - percent / 100)
+
+# The Physiology panel's controls set and then applied, as a physiology event
+# at `time` (R/physiologyApply.R; Shafer, 2026-12-04: the controls only stage
+# a change, and nothing reaches the simulation until Apply).  In testServer().
+applyPhysiologyInputs <- function(session, ..., time = "0") {
+  session$setInputs(...)
+  pressed <- session$input$physiologyApply
+  session$setInputs(physiologyTime = time,
+                    physiologyApply = if (is.null(pressed)) 1 else pressed + 1)
+}

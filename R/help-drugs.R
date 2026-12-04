@@ -1476,9 +1476,10 @@ helpGasPageHTML <- function(gas, row) {
       esc(if (identical(units, "%")) "Vaporizer setting, % of one atmosphere in the fresh gas"
           else if (gas == "ventilation") "Minute ventilation, L/min (30% is dead space)"
           else "Flowmeter setting, L/min of fresh gas"),
-      esc(if (gas == "air") "Not plotted: an input, not a result"
-          else if (gas == "ventilation") "A ventilation panel: the ventilation set (dashed) and the ventilation delivered (solid), L/min"
-          else if (gas == "oxygen") "An oxygen panel of three lines, FiO2 (inspired), EtO2 (end-tidal) and SpO2 (arterial saturation), with the arterial oxygen tension, PaO2, on a panel of its own in mmHg"
+      esc(if (gas == "air") "The flowmeter's setting, a panel of its own in L/min under the ventilation"
+          else if (gas == "ventilation") "A ventilation panel, the first of the gas panels: the ventilation set (dashed), the ventilation delivered (solid) and the part rebreathed (dotted), L/min"
+          else if (gas == "oxygen") "The flowmeter's setting, a panel in L/min under the ventilation; the inspired oxygen, FiO2, a panel in per cent under MAC, followed by the arterial oxygen tension, PaO2, in mmHg and the arterial saturation, SpO2, in per cent"
+          else if (gas == "nitrousOxide") "The flowmeter's setting, a panel in L/min under air and oxygen; then the alveolar (end-tidal) tension as the \u201cplasma\u201d line and the vessel-rich group (brain) tension as the \u201ceffect site\u201d line"
           else "Alveolar (end-tidal) tension as the \u201cplasma\u201d line; vessel-rich group (brain) tension as the \u201ceffect site\u201d line"),
       esc(if (!is.na(row$endCe) && row$endCe > 0) {
         if (gas %in% ageAdjustedThresholdGases())

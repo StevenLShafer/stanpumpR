@@ -104,30 +104,44 @@ test_that("everything stops at that time: the gases and the intravenous drugs", 
 })
 
 test_that("a run stopped at the start says so in the plot area, in the plot's time", {
+  # Until 2026-12-04 a large shunt with little haemoglobin stopped the run at
+  # 0: its venous pool was empty from the start, and an emptied pool read an
+  # arterial saturation of 0.  Since then (Shafer, 2026-12-04) the arterial
+  # reading is the end-capillary blood with the shunted half at the empty
+  # pool's 0, about 50% on air, so that run stops within the first minute
+  # and the empty pool is said as a warning of its own.  A stop at 0, which
+  # the rules and a shunt of at most 50% no longer reach at sea level, is
+  # taken from a mocked gasHypoxiaStop().
   local_mocked_bindings(helpSearchIndexBuild = function(...) invisible(FALSE))
   shiny::testServer(app_server, {
-    # The rules start every run oxygenated for its altitude; a large shunt
-    # with little haemoglobin, which they do not read, still starts below 50%
     dt <- data.frame(Drug = c("propofol", "air", "ventilation"), Time = "0",
                      Dose = c("200", "4.5", "4.5"), Units = c("mg", "L/min", "L/min"),
                      stringsAsFactors = FALSE)
     hypoxiaStart(session, dt)
-    session$setInputs(endobronchialIntubation = TRUE, physiology_shunt = 50,
-                      physiology_haemoglobin = 6)
-    session$elapse(PHYSIOLOGY_DEBOUNCE_MS + 100)
+    applyPhysiologyInputs(session, endobronchialIntubation = TRUE, physiology_shunt = 50,
+                          physiology_haemoglobin = 6)
+    expect_gt(hypoxiaStop(), 0)
+    expect_lt(hypoxiaStop(), 2)
+    expect_match(oxygenDeliveryNotice(), "below consumption from the start", fixed = TRUE)
+    # At sea level with too little oxygen, in clock time: a clock time
+    applyPhysiologyInputs(session, endobronchialIntubation = FALSE, physiology_shunt = 10,
+                          physiology_haemoglobin = 15)
+    hypoxiaStart(session, hypoxiaTable("0.1"))
+    expect_null(hypoxiaNothingShown())
+    expect_null(exportProblem())
+    expect_match(hypoxiaNotice(), "minutes", fixed = TRUE)
+  })
+  local_mocked_bindings(gasHypoxiaStop = function(sim, ...) if (is.null(sim)) NULL else 0)
+  shiny::testServer(app_server, {
+    dt <- data.frame(Drug = c("propofol", "air", "ventilation"), Time = "0",
+                     Dose = c("200", "4.5", "4.5"), Units = c("mg", "L/min", "L/min"),
+                     stringsAsFactors = FALSE)
+    hypoxiaStart(session, dt)
     expect_equal(hypoxiaStop(), 0)
     expect_match(plotMessage(), "unsustainable hypoxia", fixed = TRUE)
     expect_match(plotMessage(), "from the start", fixed = TRUE)
     # ... and there is no plot to export (Devin on PR 1142)
     expect_match(exportProblem(), "unsustainable hypoxia", fixed = TRUE)
-    # At sea level with too little oxygen, in clock time: a clock time
-    session$setInputs(endobronchialIntubation = FALSE, physiology_shunt = 10,
-                      physiology_haemoglobin = 15)
-    session$elapse(PHYSIOLOGY_DEBOUNCE_MS + 100)
-    hypoxiaStart(session, hypoxiaTable("0.1"))
-    expect_null(hypoxiaNothingShown())
-    expect_null(exportProblem())
-    expect_match(hypoxiaNotice(), "minutes", fixed = TRUE)
   })
 })
 
@@ -141,10 +155,9 @@ test_that("the starting rules are applied again when the altitude or the weight 
     hypoxiaStart(session, dt)
     expect_false("oxygen" %in% doseTable()$Drug)
     expect_equal(doseTable()$Dose[doseTable()$Drug == "air"], "4.5")
-    session$setInputs(physiology_altitude = 5000)
+    applyPhysiologyInputs(session, physiology_altitude = 5000)
     session$flushReact()
     expect_equal(doseTable()$Dose[doseTable()$Drug == "oxygen"], "1.4")
-    session$elapse(PHYSIOLOGY_DEBOUNCE_MS + 100)
     expect_null(hypoxiaStop())
     # a heavier patient: the earliest ventilation is raised to the new floor
     session$setInputs(weight = 120)
@@ -175,5 +188,32 @@ test_that("the starting rules are applied again when the Procedure start moves",
     expect_false("air" %in% doseTable()$Drug)
     session$elapse(1100)
     expect_equal(doseTable()$Time[doseTable()$Drug == "air"], "00:01")
+  })
+})
+
+# Steven L. Shafer, 2026-12-04: "say 'oxygen delivery below consumption' as a
+# warning of its own rather than as arterial desaturation"
+test_that("oxygen delivery below consumption is a warning of its own above the plot, and stops nothing", {
+  local_mocked_bindings(helpSearchIndexBuild = function(...) invisible(FALSE))
+  shiny::testServer(app_server, {
+    dt <- data.frame(Drug = c("propofol", "oxygen", "ventilation"), Time = "0",
+                     Dose = c("200", "6", "6.2"), Units = c("mg", "L/min", "L/min (FGC)"),
+                     stringsAsFactors = FALSE)
+    hypoxiaStart(session, dt)
+    expect_null(oxygenDeliveryNotice())
+    # A tenth of the cardiac output: the blood pumped carries less oxygen
+    # than the tissues consume from 10 minutes, and the venous pool empties
+    # within minutes
+    applyPhysiologyInputs(session, physiology_cardiac = log10(0.1), time = "10")
+    notice <- oxygenDeliveryNotice()
+    expect_match(notice, "^Oxygen delivery is below consumption from [0-9.]+ minutes: ")
+    expect_match(notice, "the venous blood's oxygen is exhausted.", fixed = TRUE)
+    # It stops nothing: on oxygen the arterial blood stays saturated
+    expect_null(hypoxiaStop())
+    expect_equal(max(drugs()$propofol$results$Time), plotMaximum())
+    html <- as.character(output$hypoxiaNotice$html)
+    expect_match(html, "alert-warning", fixed = TRUE)
+    expect_match(html, "below consumption", fixed = TRUE)
+    expect_false(grepl("alert-danger", html, fixed = TRUE))
   })
 })

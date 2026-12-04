@@ -21,7 +21,7 @@ Press **Visualizer** under the plot and choose sevoflurane. The picture is at 45
 
 - Add propofol at 100 mcg/kg/min from time 0 and see what the same two events do to an intravenous drug.
 - Turn the vaporizer down to 1.5 per cent at 42 minutes, as an anesthetist who had read the capnogram would.
-- Make the event a cardiac output of 0.25 times normal with the Physiology panel's **Create event** at 40 minutes, which takes the place of the scenario's event at that time. End-tidal carbon dioxide falls to 31 mmHg, and the blood can no longer carry the oxygen the patient consumes: the simulation stops for unsustainable hypoxia at about 52 minutes.
+- Make the event a cardiac output of 0.25 times normal with the Physiology panel's **Apply** at 40 minutes, which takes the place of the scenario's event at that time. End-tidal carbon dioxide falls to 31 mmHg, and the blood can no longer carry the oxygen the patient consumes: the simulation stops for unsustainable hypoxia at about 52 minutes.
 
 ## Background
 

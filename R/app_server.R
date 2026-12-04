@@ -490,6 +490,25 @@ app_server <- function(input, output, session) {
     result = function() bayesUpdate()
   )
 
+  # The I:E ratio (R/gasProperties.R): the fresh gas's inspiratory share adds
+  # to the delivered ventilation.  One setting for the whole run and not a
+  # field of an event: the panel stages it and Apply applies it.
+  ieRatio <- reactiveVal(GAS_IE_DEFAULT)
+  # The Physiology panel's controls set by the program (a link, a scenario,
+  # Reset to normal; R/physiologyApply.R).  Ticking the endobronchial box
+  # moves the shunt slider (the observer below, with the physiology), but not
+  # when the box was moved here, whose settings carry their own shunt.
+  tubeShown <- NULL
+  notePhysiologyShown <- function(settings) {
+    tube <- checkPhysiologyEvent(settings)[["endobronchial"]] == 1
+    if (!identical(tube, endobronchialFromInput(isolate(input$endobronchialIntubation))))
+      tubeShown <<- tube
+  }
+  showPhysiologyControls <- function(settings, ie = NULL) {
+    notePhysiologyShown(settings)
+    physiologyControlsShow(session, settings, ie)
+  }
+
   # A scenario is a new patient, whose measured concentrations are not the
   # last one's: they are cleared and the variabilities reset, and then the
   # scenario's own, if it has any, are put in.
@@ -500,9 +519,17 @@ app_server <- function(input, output, session) {
                         # the time until threshold drew another threshold's
                         # curves (Carbon's second repository audit,
                         # 2026-11-19, A2-F17)
-                        onLoad = function() {
+                        onLoad = function(s = NULL) {
                           bayes$clear()
                           macThreshold(GAS_MAC_THRESHOLD)
+                          # The I:E ratio applied goes back to the default,
+                          # which applyHelpScenario() puts on the panel with
+                          # the physiology in force at time 0
+                          # (R/physiologyApply.R)
+                          ieRatio(GAS_IE_DEFAULT)
+                          if (!is.null(s))
+                            notePhysiologyShown(physiologyEventInForce(
+                              physiologyEventsFrom(helpScenarioEventTable(s)), 0))
                         },
                         restoreMeasurements = bayes$restore)
 
@@ -654,6 +681,9 @@ app_server <- function(input, output, session) {
   # which reads the exclusions before it calls onBookmark().
   excludeFromBookmark <- function(names)
     setBookmarkExclude(c(bookmarksToExclude,
+                         # what the Physiology panel stages until Apply
+                         # (R/physiologyApply.R): a link carries the events
+                         PHYSIOLOGY_CONTROL_INPUTS,
                          grep(paste0("^", PAPER_REVIEW_MODULE_ID, "-"), names, value = TRUE)))
 
   # Every time an input changes, and every time a table onBookmark() saves
@@ -687,6 +717,9 @@ app_server <- function(input, output, session) {
       # endobronchial.R, 2026-11-28): a link without this was made when the
       # slider acted only with the tube and sat hidden at 50%
       state$values$shuntRule <- SHUNT_BOOKMARK_RULE
+      # The I:E ratio applied, one setting for the run: the panel's control
+      # stages it and is not in the link (R/physiologyApply.R)
+      state$values$ieRatio <- ieRatio()
       state$values$endCe <- changedThresholds(drugDefaults())
       # And the Drug Library's changes, which the dose table's units, targets
       # and measured levels are in: a link without them reopened a drug moved
@@ -812,7 +845,22 @@ app_server <- function(input, output, session) {
       outputComments("doseTable:")
       outputComments(DT)
       ET <- restoredET$table
+      # A link from before Apply (2026-12-04) drew its Physiology panel's
+      # settings from time 0 when it had no physiology event: they are read
+      # as an event at time 0, so it draws what it drew (R/physiologyApply.R)
+      linkPhysiology <- physiologyLinkEvent(state$input, state$values, ET)
+      if (!is.null(linkPhysiology)) {
+        made <- physiologyEventRecord(ET, 0, linkPhysiology)
+        if (!is.null(made$table)) ET <- made$table
+      }
       eventTable(ET)
+      # The I:E ratio applied: the link's own, or, in a link from before
+      # Apply, its control's, which acted on the whole run
+      ieRatio(tryCatch(ieRatioFromInput(
+        if (!is.null(state$values$ieRatio)) state$values$ieRatio else state$input$physiology_ie),
+        error = function(e) GAS_IE_DEFAULT))
+      # The panel shows the physiology in force at time 0, and nothing staged
+      showPhysiologyControls(physiologyEventInForce(physiologyEventsFrom(ET), 0), ieRatio())
       # The link's events are in minutes after the link's own start, which
       # is the box's now: a later edit moves them from there
       if (isValidReferenceTime(procedureStart())) lastProcedureStart <<- procedureStart()
@@ -913,8 +961,8 @@ app_server <- function(input, output, session) {
   }
 
   # Altitude for the gas rules (ensureGasAir() adds oxygen with the air at
-  # altitude): that in force at time 0, which with physiology events is the
-  # event's at time 0 or sea level, and otherwise the slider's.  Never an
+  # altitude): that in force at time 0, the physiology event's at time 0 or
+  # sea level (physiology is always events, R/physiologyApply.R).  Never an
   # error: sea level then.
   # How the gas rules read the table's times (gasTimeValue()): the format
   # the table was typed in and, in clock time, the Procedure start, so that
@@ -932,10 +980,7 @@ app_server <- function(input, output, session) {
 
   gasRuleAltitude <- function() {
     tryCatch(isolate({
-      events <- physiologyEventsFrom(eventTable())
-      if (nrow(events) == 0) altitudeFromInput(input$physiology_altitude)
-      else if (events$Time[1] <= 0) events$altitude[1]
-      else ALTITUDE_DEFAULT
+      physiologyEventInForce(physiologyEventsFrom(eventTable()), 0)[["altitude"]]
     }), error = function(e) ALTITUDE_DEFAULT)
   }
 
@@ -981,8 +1026,7 @@ app_server <- function(input, output, session) {
     # the rules read the altitude and the weight, isolated: read here so that
     # this is asked again when either changes and the table cannot take the
     # rows they add (CodeRabbit on PR 1147)
-    input$physiology_altitude
-    tryCatch(physiologyEvents(), error = function(e) NULL)
+    tryCatch(physiologyEventsAll(), error = function(e) NULL)
     tryCatch(weight(), error = function(e) NULL)
     # ... and the Procedure start, which in clock time orders the rows
     # (Devin's review of PR 1167)
@@ -1028,8 +1072,7 @@ app_server <- function(input, output, session) {
   # applied.
   # The same when the weight changes, which the minimum ventilation and the
   # oxygen consumed follow (Devin and CodeRabbit on PR 1142).
-  observeEvent(list(input$physiology_altitude,
-                    tryCatch(physiologyEvents(), error = function(e) NULL),
+  observeEvent(list(tryCatch(physiologyEventsAll(), error = function(e) NULL),
                     tryCatch(weight(), error = function(e) NULL),
                     # ... and the Procedure start, which in clock time decides
                     # which rows come before the ventilation's (Devin's review
@@ -1607,20 +1650,35 @@ app_server <- function(input, output, session) {
     stop <- hypoxiaStop()
     if (is.null(stop)) plotMaximum() else min(plotMaximum(), stop)
   })
+  # A time as the plot shows time, for the notices above the plot: a clock
+  # time in clock mode (Devin's review of PR 1126), else elapsed in the
+  # plot's unit; NULL at time 0
+  noticeTime <- function(time) {
+    if (time <= 0) return(NULL)
+    format <- timeFormat(timeUnit(), if (is.null(input$timeMode)) TIME_MODE_DEFAULT else input$timeMode)
+    start <- tryCatch(procedureStart(), error = function(e) "")
+    if (isClockFormat(format) && isValidReferenceTime(start) && round(time) < MINS_PER_DAY)
+      return(deltaToClockTime(start, time))
+    paste(signif(time / TIME_UNITS[[timeUnit()]], 3), timeUnit())
+  }
   # What the app says of it, the time as the plot shows time
   hypoxiaNotice <- reactive({
     stop <- hypoxiaStop()
     if (is.null(stop)) return(NULL)
-    if (stop <= 0) return(hypoxiaStopMessage())
-    # As the plot shows time: a clock time in clock mode (Devin's review of
-    # PR 1126), else elapsed in the plot's unit
-    format <- timeFormat(timeUnit(), if (is.null(input$timeMode)) TIME_MODE_DEFAULT else input$timeMode)
-    start <- tryCatch(procedureStart(), error = function(e) "")
-    if (isClockFormat(format) && isValidReferenceTime(start) && round(stop) < MINS_PER_DAY)
-      return(hypoxiaStopMessage(deltaToClockTime(start, stop)))
-    hypoxiaStopMessage(paste(
-      signif(stop / TIME_UNITS[[timeUnit()]], 3), timeUnit()
-    ))
+    hypoxiaStopMessage(noticeTime(stop))
+  })
+  # Oxygen delivery below consumption (Steven L. Shafer, 2026-12-04): the
+  # first time the venous blood's oxygen is exhausted, said as a warning of
+  # its own and not as arterial desaturation (gasOxygenDeliveryShortfall()).
+  # It stops nothing.  Only before the hypoxia stop, past which nothing is
+  # simulated.
+  oxygenDeliveryNotice <- reactive({
+    sim <- tryCatch(gasRunFull(), error = function(e) NULL)
+    short <- gasOxygenDeliveryShortfall(sim)
+    if (is.null(short) || !is.finite(short)) return(NULL)
+    stop <- hypoxiaStop()
+    if (!is.null(stop) && short >= stop && short > 0) return(NULL)
+    oxygenDeliveryMessage(noticeTime(short))
   })
   # The stop is at or before the start of the window drawn, so there is
   # nothing to draw or to play: the plot area says so (plotMessage())
@@ -1682,50 +1740,42 @@ app_server <- function(input, output, session) {
   # the table as a placeholder row -- and a write to doseTable() discards the
   # unapplied edits and the undo history, so a suggestion that then failed
   # lost them (CodeRabbit on #674, fixed 2026-11-04).
-  # The physiology sliders (R/physiology.R), as multiples of normal function.
-  # Debounced, so a slider dragged across its range resolves the PK once it
-  # rests rather than at every step.
-  physiology <- debounce(reactive({
-    out <- physiologyFromInputs(stats::setNames(
-      lapply(PHYSIOLOGY_FACTORS, function(f) input[[physiologyInputId(f)]]),
-      PHYSIOLOGY_FACTORS
-    ))
-    # Body temperature lowers the intravenous drugs' elimination capacity too
-    # (physiologyTemperatureFactor())
-    out[["temperature"]] <- bodyTemperatureFromInput(input$physiology_temperature)
-    out
-  }), PHYSIOLOGY_DEBOUNCE_MS)
+  # Physiology (R/physiology.R, R/physiologyEvents.R, R/physiologyApply.R).
+  # Physiology is always events (Shafer, 2026-12-04): the Physiology panel's
+  # controls only stage a change, and Apply records it as a physiology event
+  # at the time typed beside it.  Nothing reads the controls but Apply and
+  # Apply's own state.  With no event the physiology is normal; an event at
+  # time 0 is the physiology from the start, which is handed to the engines as
+  # the sliders were (physiologyStart()), and the events go to the event
+  # machinery only when one is after time 0 (physiologyEvents()).
+  physiologyEventsAll <- reactive(physiologyEventsFrom(eventTableClean()))
+  physiologyStart <- reactive(physiologyEventInForce(physiologyEventsAll(), 0))
+  physiologyEvents <- reactive(physiologyEventsAfterStart(physiologyEventsAll()))
 
-  # Body temperature, C (R/physiology.R): the inhaled agents' solubility and
-  # MAC.  An unreadable value is 37.
-  bodyTemperature <- debounce(reactive({
-    bodyTemperatureFromInput(input$physiology_temperature)
-  }), PHYSIOLOGY_DEBOUNCE_MS)
-
+  # The settings in force from time 0, as multiples of normal function and
+  # the body temperature (getDrugPK()'s physiology)
+  physiology <- reactive(physiologyStart()[names(PHYSIOLOGY_DEFAULT)])
+  # Body temperature, C: the inhaled agents' solubility and MAC
+  bodyTemperature <- reactive(physiologyStart()[["temperature"]])
   # Altitude, metres (R/altitude.R): the barometric pressure the inhaled
-  # anesthetics are given at.  An unreadable value is sea level.
-  altitude <- debounce(reactive({
-    altitudeFromInput(input$physiology_altitude)
-  }), PHYSIOLOGY_DEBOUNCE_MS)
-
+  # anesthetics are given at
+  altitude <- reactive(physiologyStart()[["altitude"]])
   # Endobronchial intubation (R/endobronchial.R): one lung ventilated
-  endobronchial <- reactive(endobronchialFromInput(input$endobronchialIntubation))
+  endobronchial <- reactive(physiologyStart()[["endobronchial"]] == 1)
   # Haemoglobin, g/dL (R/arterialOxygen.R): the arterial oxygen through the
   # shunt
-  haemoglobin <- debounce(reactive({
-    haemoglobinFromInput(input$physiology_haemoglobin)
-  }), PHYSIOLOGY_DEBOUNCE_MS)
-  # The I:E ratio (R/gasProperties.R): the fresh gas's inspiratory share adds
-  # to the delivered ventilation.  One setting for the whole run.
-  ieRatio <- reactive(ieRatioFromInput(input$physiology_ie))
+  haemoglobin <- reactive(physiologyStart()[["haemoglobin"]])
   # Metabolism and the respiratory quotient (R/gasProperties.R): oxygen
   # consumption and carbon dioxide production
-  metabolism <- debounce(reactive({
-    metabolismFromInput(input$physiology_metabolism)
-  }), PHYSIOLOGY_DEBOUNCE_MS)
-  respiratoryQuotient <- debounce(reactive({
-    respiratoryQuotientFromInput(input$physiology_rq)
-  }), PHYSIOLOGY_DEBOUNCE_MS)
+  metabolism <- reactive(physiologyStart()[["metabolism"]])
+  respiratoryQuotient <- reactive(physiologyStart()[["respiratoryQuotient"]])
+  # Plasma bicarbonate (R/gasCarbonDioxide.R): the arterial pH
+  bicarbonate <- reactive(physiologyStart()[["bicarbonate"]])
+  # The shunt, a fraction of cardiac output (R/endobronchial.R)
+  shunt <- reactive(physiologyStart()[["shunt"]])
+  # The I:E ratio applied, ieRatio(), is defined before helpServer(), whose
+  # scenario sets it (a ?scenario= link loads while app_server() runs)
+
   # The pH-stat display (R/gasDrugEntries.R; Shafer, 2026-11-27): the
   # arterial carbon dioxide, pH and oxygen tension shown at the patient's
   # temperature rather than as read at 37 C.  It changes only what is shown.
@@ -1754,15 +1804,14 @@ app_server <- function(input, output, session) {
     removeModal()
   })
   # Shown only while the blood gases are drawn and the temperature is off
-  # 37 C, on the slider or in a physiology event (Shafer, 2026-11-28); a
-  # hidden box keeps its value, and at 37 C the two displays are the same
+  # 37 C in a physiology event (Shafer, 2026-11-28); a hidden box keeps its
+  # value, and at 37 C the two displays are the same
   observe({
     # (an error in an observer ends the session, and an event table being
     # edited may not be readable yet)
     cold <- tryCatch({
-      events <- physiologyEvents()
-      if (nrow(events) > 0) any(events$temperature != PHYSIOLOGY_TEMPERATURE_DEFAULT) else
-        bodyTemperature() != PHYSIOLOGY_TEMPERATURE_DEFAULT
+      events <- physiologyEventsAll()
+      any(events$temperature != PHYSIOLOGY_TEMPERATURE_DEFAULT)
     }, error = function(e) {
       if (inherits(e, "shiny.silent.error")) stop(e)
       FALSE
@@ -1771,63 +1820,31 @@ app_server <- function(input, output, session) {
     ventilated <- tryCatch("ventilation" %in% doseTable()$Drug, error = function(e) FALSE)
     shinyjs::toggle(id = "field_phStat", condition = isTRUE(ventilated) && cold)
   })
-  # Plasma bicarbonate (R/gasCarbonDioxide.R): the arterial pH
-  bicarbonate <- debounce(reactive({
-    bicarbonateFromInput(input$physiology_bicarbonate)
-  }), PHYSIOLOGY_DEBOUNCE_MS)
-  # The shunt, a fraction of cardiac output (R/endobronchial.R): one slider
-  # (Shafer, 2026-11-27), 10% under anesthesia and 50% with the endobronchial
-  # tube.  Ticking the box moves the slider to 50% and unticking it back to
-  # 10%.  The value is held in a reactiveVal, which tells its readers only of
-  # a value that differs, and is set to the box's default at once: otherwise
-  # the gases were simulated for the new box with the old shunt while the
-  # slider's update was on its way back from the browser, and then again.
-  # A restored link's box is not a change (ignoreInit), so its own slider
-  # value stands.
-  shuntSlider <- debounce(reactive(input$physiology_shunt), PHYSIOLOGY_DEBOUNCE_MS)
-  shunt <- reactiveVal(GAS_SHUNT_ANESTHESIA)
-  # A link from before the shunt under anesthesia (it records no shuntRule):
-  # without the tube its slider's value, hidden then at 50% and never
-  # applied, is not a shunt the user chose.  Noted before the first flush
-  # (onRestore()), so that the link is not first simulated at 50%.
-  shuntFromOldLink <- FALSE
-  onRestore(function(state) {
-    shuntFromOldLink <<- isBookmarkRestore(state$values) &&
-      !identical(state$values$shuntRule, SHUNT_BOOKMARK_RULE) &&
-      !endobronchialFromInput(state$input$endobronchialIntubation)
-  })
-  observeEvent(shuntSlider(), {
-    if (shuntFromOldLink) {
-      shuntFromOldLink <<- FALSE
-      shunt(GAS_SHUNT_ANESTHESIA)
-      updateSliderInput(session, "physiology_shunt", value = 100 * GAS_SHUNT_ANESTHESIA)
-      return()
-    }
-    shunt(shuntFromInput(shuntSlider(), endobronchial()))
-  }, ignoreNULL = FALSE, priority = 10)
+
+  # Ticking the endobronchial box moves the shunt slider to 50% and unticking
+  # it back to 10% (Shafer, 2026-11-28), on the panel: what is staged.  Not
+  # when the box was moved by physiologyControlsShow() (a link, a scenario,
+  # Reset), whose settings carry their own shunt.
+  # (tubeShown and showPhysiologyControls() are defined before helpServer())
   observeEvent(input$endobronchialIntubation, {
-    shunt(gasShuntDefault(endobronchial()))
-    updateSliderInput(session, "physiology_shunt", value = 100 * shunt())
+    tube <- endobronchialFromInput(input$endobronchialIntubation)
+    if (!is.null(tubeShown)) {
+      shown <- tubeShown
+      tubeShown <<- NULL
+      if (identical(tube, shown)) return()
+    }
+    updateSliderInput(session, "physiology_shunt", value = 100 * gasShuntDefault(tube))
   }, ignoreInit = TRUE, priority = 10)
 
+  # Reset to normal stages normal physiology and the default I:E ratio; it
+  # takes effect on Apply
   observeEvent(input$physiologyReset, {
     # The pH-stat display is unticked too: hidden at 37 C, it stayed ticked,
     # and the next cooling showed pH-stat without the question
     # (PH_STAT_QUESTION; Gemini's round-6 UI audit, P-01).  Unticking asks
     # nothing (the input$phStat observer).
     updateCheckboxInput(session, "phStat", value = FALSE)
-    for (f in PHYSIOLOGY_FACTORS)
-      updateSliderInput(session, physiologyInputId(f), value = 0)
-    updateSliderInput(session, "physiology_temperature",
-                      value = PHYSIOLOGY_TEMPERATURE_DEFAULT)
-    updateSliderInput(session, "physiology_altitude", value = ALTITUDE_DEFAULT)
-    updateCheckboxInput(session, "endobronchialIntubation", value = FALSE)
-    updateSliderInput(session, "physiology_haemoglobin", value = ARTERIAL_OXYGEN_HAEMOGLOBIN)
-    updateSelectInput(session, "physiology_ie", selected = GAS_IE_DEFAULT)
-    updateSliderInput(session, "physiology_metabolism", value = GAS_METABOLISM_DEFAULT)
-    updateSliderInput(session, "physiology_rq", value = GAS_RESPIRATORY_QUOTIENT)
-    updateSliderInput(session, "physiology_bicarbonate", value = GAS_BICARBONATE_DEFAULT)
-    updateSliderInput(session, "physiology_shunt", value = 100 * GAS_SHUNT_ANESTHESIA)
+    showPhysiologyControls(physiologyEventNormal(), GAS_IE_DEFAULT)
     # ignoreInit: a link made before the click was kept out of bookmarks
     # (bookmarksToExclude) still carries it, and restores it as the input's
     # first value, which must not reset the physiology the link saved
@@ -1836,22 +1853,25 @@ app_server <- function(input, output, session) {
 
   # A link or a scenario that sets the physiology away from normal shows the
   # sliders, which otherwise wait behind physiologyIntro() (Shafer,
-  # 2026-11-17): a changed slider is never hidden.
-  # (the haemoglobin too, which the simulation uses as restored: Devin's
-  # review of PR 1036)
-  observeEvent(list(physiology(), altitude(), endobronchial(), shunt(), ieRatio(),
-                    haemoglobin(), metabolism(), respiratoryQuotient(), bicarbonate()), {
+  # 2026-11-17): a changed slider is never hidden.  Read from the events, in
+  # force at any time.
+  # (an error in an observer ends the session: an event table that cannot be
+  # read shows nothing)
+  physiologyEventsRead <- reactive(tryCatch(physiologyEventsAll(), error = function(e) {
+    if (inherits(e, "shiny.silent.error")) stop(e)
+    physiologyEventsFrom(NULL)
+  }))
+  observeEvent(list(physiologyEventsRead(), ieRatio()), {
+    states <- physiologyEventStates(physiologyEventsRead())
     # The ventilated patient's controls are not behind the statement, so a
     # change to one of them opens the section without dismissing it: only
     # the multiples and the temperature reveal what the button reveals
     # (Devin's review of PR 1095)
-    gated <- !physiologyIsNormal(physiology())
-    ventilated <- altitude() != ALTITUDE_DEFAULT ||
-        endobronchial() || shunt() != GAS_SHUNT_ANESTHESIA || ieRatio() != GAS_IE_DEFAULT ||
-        haemoglobin() != ARTERIAL_OXYGEN_HAEMOGLOBIN ||
-        metabolism() != GAS_METABOLISM_DEFAULT ||
-        respiratoryQuotient() != GAS_RESPIRATORY_QUOTIENT ||
-        bicarbonate() != GAS_BICARBONATE_DEFAULT
+    normal <- physiologyEventNormal()
+    gated <- any(vapply(states, function(x)
+      !physiologyIsNormal(x[names(PHYSIOLOGY_DEFAULT)]), TRUE))
+    ventilated <- ieRatio() != GAS_IE_DEFAULT ||
+      any(vapply(states, function(x) !physiologyEventSame(x, normal), TRUE))
     if (gated || ventilated)
       session$sendCustomMessage("physiology_show", list(reveal = gated))
   })
@@ -1873,120 +1893,90 @@ app_server <- function(input, output, session) {
                      ieRatio() != GAS_IE_DEFAULT)
   })
 
-  # Physiology events (R/physiologyEvents.R): the Physiology rows of the
-  # event table.  With any, physiology is normal from time 0 and each event's
-  # from its time, and the sliders only set the next event to be recorded.
-  physiologyEvents <- reactive(physiologyEventsFrom(eventTableClean()))
+  # The panel's staged settings, read from the inputs
+  physiologyPanelSettings <- function() physiologyPanelSettingsFrom(input)
 
-  observeEvent(input$physiologyCreateEvent, {
+  # The time typed beside Apply, in minutes; NA when it cannot be read.  An
+  # empty box is not a time: validateTime() reads "" as 0, the dose grid's
+  # rule for a blank cell (Gemini's round-5 audit, E-02)
+  physiologyApplyTime <- function() {
     format <- doseTableFormat()
-    showModal(
-      modalDialog(
-        `data-submit-btn` = "physiologyCreateEventBtn",
-        title = "Create a physiology event",
-        tags$p(class = "small",
-               "The physiology panel's settings are recorded at this time:"),
-        tags$p(class = "small text-muted",
-               physiologyEventSummary(physiologyPanelSettings(),
-                                      gas = any(isGasDrug(doseTableClean()$Drug)))),
-        textInput(
-          inputId = "physiologyEventTime",
-          label = timeEntryLabel(format),
-          value = ""
-        ) |> modalFocus(),
-        actionButton("physiologyCreateEventBtn", "Create", class = "btn-primary"),
-        tags$button(type = "button", class = "btn float-right",
-                    `data-bs-dismiss` = "modal", "Cancel"),
-        footer = NULL,
-        easyClose = TRUE,
-        size = "s"
-      )
-    )
-  })
-
-  # The panel's settings as a physiology event records them, read from the
-  # inputs directly (not the debounced reactives, which may lag the slider)
-  physiologyPanelSettings <- function() {
-    p <- physiologyFromInputs(stats::setNames(
-      lapply(PHYSIOLOGY_FACTORS, function(f) input[[physiologyInputId(f)]]),
-      PHYSIOLOGY_FACTORS))
-    c(p[PHYSIOLOGY_FACTORS],
-      temperature = bodyTemperatureFromInput(input$physiology_temperature),
-      altitude = altitudeFromInput(input$physiology_altitude),
-      endobronchial = as.numeric(endobronchialFromInput(input$endobronchialIntubation)),
-      haemoglobin = haemoglobinFromInput(input$physiology_haemoglobin),
-      metabolism = metabolismFromInput(input$physiology_metabolism),
-      respiratoryQuotient = respiratoryQuotientFromInput(input$physiology_rq),
-      bicarbonate = bicarbonateFromInput(input$physiology_bicarbonate),
-      shunt = shuntFromInput(input$physiology_shunt,
-                             endobronchialFromInput(input$endobronchialIntubation)))
-  }
-
-  observeEvent(input$physiologyCreateEventBtn, {
-    format <- doseTableFormat()
-    # An empty box is not a time: validateTime() reads "" as 0, the dose
-    # grid's rule for a blank cell, and Create with nothing typed recorded an
-    # event at time 0 without a word (Gemini's round-5 audit, E-02)
-    typed <- asScalarString(input$physiologyEventTime)
+    typed <- asScalarString(input$physiologyTime)
     time <- if (is.null(typed) || is.na(typed) || !nzchar(trimws(typed))) NA else
       displayTimeToMinutes(validateEntry(typed, validateTime),
                            referenceFor(format), format[["unit"]])
-    if (length(time) != 1 || is.na(time) || time < 0) {
+    if (length(time) != 1 || is.na(time) || !is.finite(time) || time < 0) NA_real_ else time
+  }
+
+  # The time field's label follows the dose table's format, as a dialog's does
+  observeEvent(doseTableFormat(), {
+    updateTextInput(session, "physiologyTime", label = timeEntryLabel(doseTableFormat()))
+  })
+
+  # Apply is enabled while the staged settings differ from those in force at
+  # the time typed (the last event at or before it, else normal; at time 0
+  # when the time cannot be read, so that a click says why), or the staged
+  # I:E ratio from the one applied
+  observe({
+    changed <- tryCatch({
+      time <- physiologyApplyTime()
+      inForce <- physiologyEventInForce(physiologyEventsAll(), if (is.na(time)) 0 else time)
+      !physiologyEventSame(physiologyPanelSettings(), inForce) ||
+        ieRatioFromInput(input$physiology_ie) != ieRatio()
+    }, error = function(e) {
+      if (inherits(e, "shiny.silent.error")) stop(e)
+      FALSE
+    })
+    shinyjs::toggleState("physiologyApply", condition = isTRUE(changed))
+  })
+
+  observeEvent(input$physiologyApply, {
+    time <- physiologyApplyTime()
+    if (is.na(time)) {
       showNotification(paste0("That time could not be read: enter it as ",
-                              timeEntryUnitText(format), "."), type = "error")
+                              timeEntryUnitText(doseTableFormat()), "."), type = "error")
       return()
     }
-    settings <- tryCatch(physiologyEventEncode(physiologyPanelSettings()),
-                         error = function(e) NULL)
+    settings <- tryCatch(physiologyPanelSettings(), error = function(e) NULL)
     if (is.null(settings)) {
       showNotification("The physiology panel's settings could not be read.", type = "error")
       return()
     }
-    ET <- eventTable()
-    # A physiology event at a time that already has one takes its place, as
-    # the simulation reads them (physiologyEventsFrom() keeps the last):
-    # appended, both were drawn, and the hover on the upper label gave the
-    # one the simulation had dropped (Gemini's round-5 audit, E-03)
-    ET <- ET[!(as.character(ET$Event) == PHYSIOLOGY_EVENT_NAME & ET$Time == time), , drop = FALSE]
-    if (nrow(ET) >= MAX_EVENT_ROWS) {
-      showNotification(sprintf("The event table holds at most %d events.", MAX_EVENT_ROWS),
-                       type = "error")
-      return()
+    staged <- ieRatioFromInput(input$physiology_ie)
+    record <- !physiologyEventSame(settings, physiologyEventInForce(physiologyEventsRead(), time))
+    if (record) {
+      made <- physiologyEventRecord(eventTable(), time, settings)
+      if (!is.null(made$problem)) {
+        showNotification(made$problem, type = "error")
+        return()
+      }
     }
-    ET <- eventTableRows(c(ET$Time, time), c(as.character(ET$Event), PHYSIOLOGY_EVENT_NAME),
-                         c(eventTableSettings(ET), settings))
-    problem <- physiologyEventsProblem(ET)
-    if (!is.null(problem)) {
-      showNotification(problem, type = "error")
-      return()
-    }
-    ET <- ET[order(ET$Time, ET$Event), ]
-    rownames(ET) <- NULL
-    eventTable(ET)
+    if (staged != ieRatio()) ieRatio(staged)
+    if (!record) return()
+    eventTable(made$table)
     # Show the Events panel, where the event is drawn and its hover reads its
     # settings: it is drawn only while "Events" is ticked under Additional
-    # plots, and a created event that appeared nowhere looked like a failure
+    # plots, and an event that appeared nowhere looked like a failure
     # (Shafer, 2026-11-19)
     if (!PLOT_ID_EVENTS %in% input$addedPlots)
       updateCheckboxGroupInput(session, "addedPlots",
                                selected = union(input$addedPlots, PLOT_ID_EVENTS))
-    removeModal()
   })
 
   # Every event deleted: the Events panel, ticked for them (above), goes
   # too; it stayed drawn empty (Shafer, 2026-12-04). It can be ticked again
-  # under Additional plots to add an event by clicking it.
-  eventRowsBefore <- 0L
-  observeEvent(eventTable(), {
-    rows <- tryCatch(nrow(eventTable()), error = function(e) 0L)
-    if (rows == 0 && eventRowsBefore > 0 && PLOT_ID_EVENTS %in% input$addedPlots)
+  # under Additional plots to add an event by clicking it. Only the user's
+  # own deletions untick it: an observer of the event table also fired on
+  # a scenario's load and sent the earlier selection back over the
+  # scenario's own (Devin's review of PR 1192)
+  eventsDeleted <- function(table) {
+    if (nrow(table) == 0 && PLOT_ID_EVENTS %in% input$addedPlots)
       updateCheckboxGroupInput(session, "addedPlots",
                                selected = setdiff(input$addedPlots, PLOT_ID_EVENTS))
-    eventRowsBefore <<- rows
-  })
+  }
 
   output$physiologyEventsNote <- renderUI({
-    events <- physiologyEvents()
+    events <- physiologyEventsAll()
     if (nrow(events) == 0) return(NULL)
     # The drugs in the plot that do not follow them (physiologyEventsBlocked())
     # (drugs(), which carries what the simulation found too: a rate into the
@@ -2000,9 +1990,11 @@ app_server <- function(input, output, session) {
     tagList(
       tags$p(class = "small text-muted mt-2",
              sprintf(paste("%d physiology event%s in the event table: physiology is",
-                           "normal from time 0 and steps to each event's settings",
-                           "at its time. The sliders set the next event to be",
-                           "created."),
+                           "normal until the first and steps to each event's settings",
+                           "at its time. Apply records the settings above as the",
+                           "event at the time typed, replacing one already there;",
+                           "edit or delete events with the other events",
+                           "(double-click the Events panel)."),
                      nrow(events), if (nrow(events) == 1) "" else "s")),
       if (length(held) > 0)
         tags$p(class = "small text-muted",
@@ -2014,6 +2006,7 @@ app_server <- function(input, output, session) {
   # `normalPhysiology`: build at normal physiology, whatever the sliders say
   # (the Bayesian update's fit, bayesUpdate())
   drugPK <- function(doseTable, individual = NULL, normalPhysiology = FALSE) {
+    noIV <- !is.data.frame(doseTable) || nrow(doseTable) == 0
     recalculatePK(
         NULL,
         drugDefaults(),
@@ -2050,8 +2043,11 @@ app_server <- function(input, output, session) {
         alternativeModels = companionGroupsOn(),
         antiseizureInteractions = antiseizureInteractions(),
         individual = individual,
-        physiology = if (normalPhysiology) NULL else physiology(),
-        physiologyEvents = if (normalPhysiology) NULL else physiologyEvents()
+        # Not read without an intravenous drug: a gas-only table's PK must
+        # not be invalidated by an Apply, which the gases follow on their own
+        # (Shafer, 2026-12-04: one Apply, one redraw)
+        physiology = if (normalPhysiology || noIV) NULL else physiology(),
+        physiologyEvents = if (normalPhysiology || noIV) NULL else physiologyEvents()
       )
   }
 
@@ -2065,6 +2061,11 @@ app_server <- function(input, output, session) {
   # "<drug> (population)".  Without measurements, the drugs' PK as it was.
   bayesUpdate <- reactive({
     profileCode({
+      # No intravenous drug, no PK: read first, so that a gas-only table's
+      # intravenous path is not invalidated by what it does not use (an
+      # Apply in the Physiology panel, an event; Shafer, 2026-12-04: one
+      # Apply, one redraw).  drugs() asks the same req() itself.
+      if (is.null(doseTableIV())) return(list(drugs = NULL, fits = list(), problems = character(0)))
       req(testCovariates(), doseTableClean(), is.null(timeUnitViolation()), is.null(scheduleProblem()))
       DT <- doseTableIV()
       observations <- bayes$observations()
@@ -2790,7 +2791,9 @@ app_server <- function(input, output, session) {
       vkorc1 = genotypes()$vkorc1,
       cyp4f2 = genotypes()$cyp4f2,
       cyp2b6 = genotypes()$cyp2b6,
-      # The physiology sliders the simulation was run at (R/physiology.R)
+      # The physiology the simulation was run at (R/physiology.R): that in
+      # force from time 0, and the events when one is later
+      # (R/physiologyApply.R)
       physiology = physiology(),
       temperature = bodyTemperature(),
       altitude = altitude(),
@@ -2973,9 +2976,18 @@ app_server <- function(input, output, session) {
   # The simulation stopped for unsustainable hypoxia: said above the plot
   output$hypoxiaNotice <- renderUI({
     notice <- tryCatch(hypoxiaNotice(), error = function(e) NULL)
+    delivery <- tryCatch(oxygenDeliveryNotice(), error = function(e) NULL)
     # (said in the plot area instead when nothing is drawn)
-    if (is.null(notice) || !is.null(tryCatch(hypoxiaNothingShown(), error = function(e) NULL))) return(NULL)
-    div(class = "alert alert-danger m-2 p-2", role = "alert", notice)
+    if (!is.null(tryCatch(hypoxiaNothingShown(), error = function(e) NULL))) return(NULL)
+    if (is.null(notice) && is.null(delivery)) return(NULL)
+    tagList(
+      if (!is.null(notice)) div(class = "alert alert-danger m-2 p-2", role = "alert", notice),
+      # Oxygen delivery below consumption: a warning of its own, which stops
+      # nothing (oxygenDeliveryNotice())
+      if (!is.null(delivery))
+        div(class = "alert alert-warning m-2 p-2", role = "alert", id = "oxygenDeliveryNotice",
+            delivery)
+    )
   })
 
   output$hover_info <- renderUI({
@@ -3199,17 +3211,10 @@ app_server <- function(input, output, session) {
     if (isBloodGasSeries(drug) && identical(normalizationInput(), NORMALIZE_NONE))
       return(paste0("Time: ", hoverTime(e$x), ", ",
                     bloodGasHover(drug, drugs(), e$x, phStat())))
-    # The oxygen panel's own lines, as a monitor names them (the round-3
-    # audits: "oxygen Ce" beside the arterial tension given twice)
+    # The oxygen panel's own line, as a monitor names it (oxygenPanelHover())
     if (identical(drug, "oxygen") && !is.null(entry$oxygenLines) &&
-        identical(normalizationInput(), NORMALIZE_NONE)) {
-      ol <- entry$oxygenLines
-      ao <- entry$arterialOxygen
-      return(paste0("Time: ", hoverTime(e$x),
-                    ", FiO2 ", signif(seriesStepAt(ol$Time, ol$FiO2, e$x), 3),
-                    "%, EtO2 ", signif(seriesStepAt(ol$Time, ol$EtO2, e$x), 3), "%",
-                    if (!is.null(ao)) paste0(", SpO2 ", round(seriesStepAt(ao$Time, ao$SaO2, e$x)), "%")))
-    }
+        identical(normalizationInput(), NORMALIZE_NONE))
+      return(paste0("Time: ", hoverTime(e$x), ", ", oxygenPanelHover(entry, e$x)))
     x <- c(sub("\\s*\\(.*$", "", yaxis),                 # the name as shown
            sub("^.*\\((.*)\\)\\s*$", "\\1", yaxis))      # the units, unbracketed
     normalization <- normalizationInput()
@@ -3349,6 +3354,8 @@ app_server <- function(input, output, session) {
       # A click on a drug's TCI rate panel is a click on that drug, and a
       # click on a companion's line (R/alternativeModels.R) on its parent.
       drug <- sub(" TCI$", "", drug)
+      # And a click on a flowmeter's panel on its gas (gasFlowEntries())
+      drug <- gasFlowSeriesGas(drug)
       # And a click on one of its compartment panels (R/compartments.R)
       compartment <- compartmentSeries(drug)
       if (!is.na(compartment$drug)) drug <- compartment$drug
@@ -4011,7 +4018,7 @@ app_server <- function(input, output, session) {
           inputId = "clickEvent",
           label = "Event",
           # A Physiology event records the panel's settings, so it is made
-          # there (Create event), not here
+          # there (Apply, R/physiologyApply.R), not here
           choices = setdiff(eventDefaults()$Event, PHYSIOLOGY_EVENT_NAME)
         ),
         actionButton("addEventBtn", "Add", class = "btn-primary"),
@@ -4142,12 +4149,14 @@ app_server <- function(input, output, session) {
       )
     } else {
       eventTable(eventTableInit)
+      eventsDeleted(eventTableInit)
     }
   })
 
   observeEvent(input$confirmDeleteAllEvents, {
     removeModal()
     eventTable(eventTableInit)
+    eventsDeleted(eventTableInit)
   })
 
   observeEvent(
@@ -4200,6 +4209,7 @@ app_server <- function(input, output, session) {
         ET <- edited
         ET <- ET[order(ET$Time,ET$Event),]
         eventTable(ET)
+        eventsDeleted(ET)
       }, name = "input$editEventsOK observer")
     })
 
