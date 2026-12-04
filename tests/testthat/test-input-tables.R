@@ -974,3 +974,16 @@ test_that("a ventilation row in L/min, as an earlier link carries it, is read as
   out <- applyGasTableRules(low, weight = 70)
   expect_equal(c(out$Dose[3], out$Units[3]), c("4.8", GAS_VENTILATION_FGC_UNITS))
 })
+
+# Devin's round-6 audit, F-02: the gas rules wrote into the user's table when
+# the altitude changed, without a word
+test_that("what the gas rules changed is said in words", {
+  before <- data.frame(Drug = c("ventilation", "air", "oxygen", "sevoflurane"), Time = "0",
+                       Dose = c("6.2", "4", "2", "2.5"),
+                       Units = c("L/min (FGC)", "L/min", "L/min", "%"), stringsAsFactors = FALSE)
+  after <- applyGasTableRules(before, 70, 7000)
+  said <- gasRulesChangeText(before, after)
+  expect_match(said, "oxygen [0-9.]+ L/min at 0")
+  expect_match(said, "does not undo")
+  expect_null(gasRulesChangeText(before, before))
+})

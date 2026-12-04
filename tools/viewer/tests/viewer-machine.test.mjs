@@ -366,3 +366,16 @@ test('a run whose machine part lacks the screen\'s series offers no machine scre
   assert.equal(await page.evaluate(r => Machine.canShow(r), MACHINE), true);
   assertClean(page);
 });
+
+// Devin's round-6 audit, F-04: v, or the view button, turned a machine
+// window into a 2D one with no way back.
+test('a machine window keeps the machine screen: no 2D/3D switch, and v does nothing', { skip }, async t => {
+  const page = await open(t, MACHINE);
+  const comp = await openMachine(t, page);
+  assert.equal(await comp.evaluate(() => getComputedStyle(document.getElementById('viewToggle')).display), 'none');
+  await comp.bringToFront();
+  await comp.keyboard.press('v');
+  await wait(200);
+  assert.equal(await comp.evaluate(() => Player.view), 'machine');
+  assertClean(page, comp);
+});

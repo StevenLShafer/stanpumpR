@@ -276,3 +276,31 @@ test_that("a vaporizer set to 0 is on the screen (Gemini's round-5 audit, V-06)"
   expect_true("sevoflurane" %in% names(gasMachineRun(sim, agents = DT$Drug)$gases))
   expect_false("desflurane" %in% names(gasMachineRun(sim, agents = DT$Drug)$gases))
 })
+
+# Devin's round-6 audit, F-03: at time 0 the 2D view's circuit read 0.00
+# beside the machine screen's 2.5%; the first inspired point is the second,
+# as the plot shows it (gasInspiredShown())
+test_that("the circuit and the machine screen show one inspired value at time 0", {
+  run <- machineCase(maximum = 20)$run
+  iso <- run$machine$gases[[which(vapply(run$machine$gases, function(g) g$gas, "") == "isoflurane")]]
+  expect_equal(run$t[[1]], 0)
+  expect_gt(run$p$circuit[[1]], 2)
+  expect_equal(run$p$circuit[[1]], iso$inspired[[1]], tolerance = 1e-9)
+})
+
+# Codex's round-6 audit, P-01: the arterial oxygen and the carbon dioxide
+# read a row at a time held a change of temperature for over 30 s; read at
+# once, they are the same numbers
+test_that("the tension of a content is the inverse of the content, row by row or at once", {
+  p <- c(0, 5, 27, 40, 95, 160, 600, 2000)
+  hb <- c(15, 7, 15, 20, 15, 4, 15, 15)
+  pH <- c(7.4, 7.2, 7.5, 7.4, 7.3, 7.4, 7.4, 7.6)
+  content <- oxygenContent(p, hb, pH, 40, 37)
+  expect_equal(oxygenTensionOfContent(content, hb, pH = pH), p, tolerance = 1e-8)
+  # one value carried on for every row after it, as each row read it
+  expect_equal(oxygenTensionOfContent(content[1:3], hb[1:2], pH = pH[1]),
+               c(0, oxygenTensionOfContent(content[2], hb[2], pH = 7.4),
+                 oxygenTensionOfContent(content[3], hb[2], pH = 7.4)))
+  expect_identical(oxygenTensionOfContent(c(NA, -1, 0)), c(0, 0, 0))
+  expect_identical(oxygenTensionOfContent(numeric(0)), numeric(0))
+})

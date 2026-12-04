@@ -413,6 +413,43 @@ test('the companion closes when the first window reloads for a new run', { skip 
   assert.equal(await closed(comp), true, 'the companion outlived its first window\'s run');
 });
 
+// Devin's round-6 audit, F-01: a reload keeps the address, so the companion
+// went on playing an old run beside a first window that waited for ever.
+test('the companion closes when the first window reloads at the same address', { skip }, async t => {
+  const page = await hub(t);
+  const comp = await openCompanion(t, page);
+  await page.reload({ waitUntil: 'load' });
+  assert.equal(await closed(comp), true, 'the companion outlived its first window\'s reload');
+});
+
+// Codex's round-6 audit, V-01: without WebGL the renderer's error stopped the
+// page's start, and even the 2D view stayed empty with no word.
+test('without WebGL the 2D view plays and the 3D view says why it is not there', { skip }, async t => {
+  const page = watch(await browser.newPage());
+  t.after(() => page.close().catch(() => {}));
+  await page.evaluateOnNewDocument(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+      return /webgl/i.test(String(type)) ? null : get.call(this, type, ...rest);
+    };
+  });
+  await page.setViewport({ width: 1000, height: 700 });
+  await page.goto(base + '?t=1', { waitUntil: 'load' });
+  await page.waitForFunction('typeof Player !== "undefined" && typeof Companions !== "undefined"');
+  page.errors = page.errors.filter(e => !/WebGL/i.test(e));      // three.js's own report of the failure
+  assert.equal(await page.evaluate(() => View.failed), true);
+  assert.equal(await page.evaluate(r => Player.load(r), GAS), true);
+  assert.equal(await page.evaluate(() => Player.view), '2d');
+  assert.ok(await page.evaluate(() => document.querySelectorAll('#flat svg *').length) > 20, 'the 2D view drew nothing');
+  await page.keyboard.press('v');
+  assert.equal(await page.evaluate(() => Player.view), '2d');
+  assert.match(await page.evaluate(() => document.body.innerText), /3D view needs WebGL/);
+  await page.click('#play'); await wait(500);
+  assert.ok(await page.evaluate(() => Player.T) > 0, 'the 2D view did not play');
+  page.errors = page.errors.filter(e => !/WebGL/i.test(e));
+  assertClean(page);
+});
+
 test('the companion closes when the first window closes', { skip }, async t => {
   const page = await hub(t);
   const comp = await openCompanion(t, page);

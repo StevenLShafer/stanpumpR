@@ -43,6 +43,9 @@ bookmarksToExclude <- c(
   "editThresholdsTable",
   "showThresholdModal",
   "editEventsTableHTML",
+  # The Visualizer's buttons: a click, not a state (Devin's round-6 audit,
+  # L-5: a link carried openViewerDrug)
+  "openViewer", "openViewerDrug", "viewerBlocked",
   "doseGrid",
   "doseGrid_history",
   "setTarget",

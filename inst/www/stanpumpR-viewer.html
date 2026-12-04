@@ -5778,6 +5778,31 @@ const View = {
     recording: false,   // set while a video is saved (video.js): the loop stands aside
     dirty: true,        // the scene has changed since it was last drawn (invalidate())
 
+    // No 3D view in a browser without WebGL: every method does nothing and
+    // every object it holds takes any call, so the 2D view and the machine
+    // screen still work. Before, the renderer's error stopped the page's
+    // start and the pop-up stayed empty with no word (Codex's round-6 audit,
+    // V-01).
+    failed: false,
+    disable(err) {
+        this.failed = true;
+        this.failure = err && err.message ? err.message : String(err);
+        const inert = new Proxy(function () {}, {
+            get: (t, k) => (k === Symbol.iterator ? undefined : k === Symbol.toPrimitive ? () => 0 : inert),
+            apply: () => inert,
+            set: () => true,
+        });
+        for (const k of Object.keys(this)) {
+            if (k === 'failed' || k === 'failure' || k === 'disable') continue;
+            if (typeof this[k] === 'function') this[k] = () => undefined;
+        }
+        this.vessels = [inert, inert, inert, inert];
+        this.arrows = {};
+        this.ribbon = inert; this.bolusLabel = inert; this.renderer = inert;
+        this.gasShown = false; this.playing = false; this.recording = false;
+        if (this.container) this.container.replaceChildren();
+    },
+
     init(container) {
         const T = THREE;
         this.container = container;
@@ -7176,6 +7201,8 @@ const TINY_FRACTION = 1e-9;
 // still frames from as far as it goes (the orbit's maxDistance, 1500).
 const HEIGHT_MAX = 1500;
 
+const VIEWER_RUN_WAIT_MS = 90000;   // how long a window waits for its run before saying so
+
 const Player = {
     run: null, ui: null, T: 0, playing: false, last: null, speed: PLAYER_SPEED,
     // The view shown: '2d' (flat.js, the first, Shafer 2026-11-06) or '3d' (the scene).
@@ -7221,6 +7248,7 @@ const Player = {
             // (Carbon's repository audit, 2026-11-18).
             if (e.origin !== location.origin || e.source !== window.opener) return;
             const d = e.data;
+            if (d && (d.type === 'stanpumpR-viewer-run' || d.type === 'stanpumpR-viewer-error')) this.heard = true;
             if (d && d.type === 'stanpumpR-viewer-run') this.load(d.run);
             else if (d && d.type === 'stanpumpR-viewer-error')
                 this.message(`stanpumpR could not make this run. ${escapeHtml(String(d.message))}`, true);
@@ -7237,6 +7265,14 @@ const Player = {
         this.empty();
         if (window.STANPUMPR_VIEWER_RUN) this.load(window.STANPUMPR_VIEWER_RUN);
         else if (window.opener) this.message('<b>Loading data</b> — this may take 30–45 seconds.');
+        // A run that never comes (the first window reloaded after its run was
+        // delivered, the app's page closed): said, where it promised 30-45
+        // seconds for ever (Devin's round-6 audit, F-01).
+        if (window.opener && !window.STANPUMPR_VIEWER_RUN)
+            setTimeout(() => {
+                if (!this.run && !this.heard)
+                    this.message('No run arrived. Press <b>Visualizer</b> in stanpumpR again to open it.', true);
+            }, VIEWER_RUN_WAIT_MS);
         else this.message('Waiting for a run from stanpumpR. You can also <b>Open run…</b> or drop a run file (.json) here.');
         // Ready, with the token in this page's address, to this origin only.
         if (window.opener) {
@@ -7682,6 +7718,10 @@ const Player = {
     // are the same in both.
     // A further view registered by Views.register (companions.js) is shown the same way.
     setView(v) {
+        if (v === '3d' && View.failed) {
+            this.note('The 3D view needs WebGL, which this browser has turned off. The 2D view and the machine screen work without it.');
+            if (this.view === '3d' || !this.view) v = '2d'; else return;
+        }
         const left = this.view !== v ? Views.get(this.view) : null;
         if (left) left.hide();
         const changed = this.view !== v;
@@ -7705,6 +7745,9 @@ const Player = {
             if (el) el.style.display = name === v ? 'block' : 'none';
         }
         this.$('viewToggle').textContent = v === '2d' ? '3D view' : '2D view';
+        // A companion showing the machine screen has no 2D/3D switch: it turned
+        // the window into a 2D one with no way back (Devin's round-6 audit, F-04).
+        this.$('viewToggle').style.display = spec && Companions.role === 'companion' ? 'none' : '';
         this.$('brandView').textContent = v === '2d' ? '2D' : v === '3d' ? '3D' : spec.label;
         document.body.classList.toggle('flat', v === '2d');
         document.body.classList.toggle('extra-view', !!spec);
@@ -7791,7 +7834,7 @@ const Keys = {
             // a: the amounts card.
             if (e.key === 'a' || e.key === 'A') { Player.toggleAmounts(); return; }
             // v: the 2D or the 3D view.
-            if (e.key === 'v' || e.key === 'V') { Player.setView(Player.view === '2d' ? '3d' : '2d'); return; }
+            if (e.key === 'v' || e.key === 'V') { if (!(Views.get(Player.view) && Companions.role === 'companion')) Player.setView(Player.view === '2d' ? '3d' : '2d'); return; }
             // w: the other view in a window of its own, playing in step (companions.js).
             if (e.key === 'w' || e.key === 'W') { Companions.openOther(); return; }
             // + and - (= and _ on the same keys, unshifted or shifted): faster or slower play.
@@ -7996,6 +8039,7 @@ const Companions = {
     // the window shows now, which its user can change (Devin's review of #1182).
     list: [],
     openerSearch: null,     // the hub's address as the companion found it
+    openerLoad: null,       // the hub's load as the companion found it (a reload is a new one)
     params: new URLSearchParams(location.search),
 
     init() {
@@ -8005,8 +8049,13 @@ const Companions = {
         if (this.role === 'companion') {
             Clock.shared = true;
             try { this.openerSearch = window.opener.location.search; } catch (err) { this.openerSearch = null; }
+            try { this.openerLoad = window.opener.stanpumpRViewerLoad; } catch (err) { this.openerLoad = null; }
             setInterval(() => this.checkHub(), COMPANION_POLL_MS);
         } else {
+            // This load of the hub, which a companion checks: a reload keeps the
+            // address, and the closing message sent as the page went did not
+            // close them (Devin's round-6 audit, F-01).
+            window.stanpumpRViewerLoad = String(Date.now()) + Math.random();
             // The hub going (closed, or reloaded for a new run) takes its companions with it.
             window.addEventListener('pagehide', () => this.post({ type: 'stanpumpR-viewer-closing' }, null));
             setInterval(() => this.prune(), COMPANION_POLL_MS);
@@ -8020,6 +8069,7 @@ const Companions = {
     open(view) {
         if (this.role === 'companion') { Player.note('Open new windows from the first Visualizer window.'); return; }
         if (!Views.known(view)) return;
+        if (view === '3d' && View.failed) { Player.note('The 3D view needs WebGL, which this browser has turned off.'); return; }
         if (!Player.run) { Player.note('A new window shows the run shown here: there is no run yet.'); return; }
         const spec = Views.get(view);
         if (spec && !spec.canShow(Player.run)) { Player.note(`The ${spec.label} view cannot show this run.`); return; }
@@ -8108,6 +8158,9 @@ const Companions = {
         let gone = !o || o.closed;
         if (!gone && this.openerSearch != null) {
             try { gone = o.location.search !== this.openerSearch; } catch (err) { gone = true; }
+        }
+        if (!gone && this.openerLoad != null) {
+            try { gone = o.stanpumpRViewerLoad !== this.openerLoad; } catch (err) { gone = true; }
         }
         if (gone) window.close();
     },
@@ -10343,7 +10396,7 @@ function mp4(chunks, description, w, h, fps) {
 </script>
 <script>
   Perf.init(document.getElementById('perf'));
-  View.init(document.getElementById('view'));
+  try { View.init(document.getElementById('view')); } catch (err) { View.disable(err); }
   Flat.init(document.getElementById('flat'));
   Keys.init();
   Companions.init();

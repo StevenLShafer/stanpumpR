@@ -534,7 +534,9 @@ app_server <- function(input, output, session) {
   }
   for (problem in deepLink$problems) {
     outputComments("Link:", problem)
-    showNotification(problem, type = "warning", duration = 10)
+    # held until closed: at 10 s it was gone before anyone read it behind
+    # the startup menu (Devin's round-6 audit, L-6)
+    showNotification(problem, type = "warning", duration = NULL)
   }
 
   # app.js asks for the welcome on a first visit, or when a week has passed
@@ -1043,7 +1045,11 @@ app_server <- function(input, output, session) {
     fixed <- applyGasTableRules(dt, gasVentilationWeight(), gasRuleAltitude(), gasRuleReference())
     if (identicalTable(fixed, dt)) return()
     fixed <- doseTableWithinLimit(fixed)
-    if (!is.null(fixed)) doseTable(fixed)
+    if (!is.null(fixed)) {
+      said <- gasRulesChangeText(dt, fixed)
+      doseTable(fixed)
+      if (!is.null(said)) showNotification(said, type = "message", duration = 15)
+    }
   }, ignoreInit = TRUE)
 
   observe({

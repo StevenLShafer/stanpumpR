@@ -163,6 +163,7 @@ const Companions = {
     // the window shows now, which its user can change (Devin's review of #1182).
     list: [],
     openerSearch: null,     // the hub's address as the companion found it
+    openerLoad: null,       // the hub's load as the companion found it (a reload is a new one)
     params: new URLSearchParams(location.search),
 
     init() {
@@ -172,8 +173,13 @@ const Companions = {
         if (this.role === 'companion') {
             Clock.shared = true;
             try { this.openerSearch = window.opener.location.search; } catch (err) { this.openerSearch = null; }
+            try { this.openerLoad = window.opener.stanpumpRViewerLoad; } catch (err) { this.openerLoad = null; }
             setInterval(() => this.checkHub(), COMPANION_POLL_MS);
         } else {
+            // This load of the hub, which a companion checks: a reload keeps the
+            // address, and the closing message sent as the page went did not
+            // close them (Devin's round-6 audit, F-01).
+            window.stanpumpRViewerLoad = String(Date.now()) + Math.random();
             // The hub going (closed, or reloaded for a new run) takes its companions with it.
             window.addEventListener('pagehide', () => this.post({ type: 'stanpumpR-viewer-closing' }, null));
             setInterval(() => this.prune(), COMPANION_POLL_MS);
@@ -187,6 +193,7 @@ const Companions = {
     open(view) {
         if (this.role === 'companion') { Player.note('Open new windows from the first Visualizer window.'); return; }
         if (!Views.known(view)) return;
+        if (view === '3d' && View.failed) { Player.note('The 3D view needs WebGL, which this browser has turned off.'); return; }
         if (!Player.run) { Player.note('A new window shows the run shown here: there is no run yet.'); return; }
         const spec = Views.get(view);
         if (spec && !spec.canShow(Player.run)) { Player.note(`The ${spec.label} view cannot show this run.`); return; }
@@ -275,6 +282,9 @@ const Companions = {
         let gone = !o || o.closed;
         if (!gone && this.openerSearch != null) {
             try { gone = o.location.search !== this.openerSearch; } catch (err) { gone = true; }
+        }
+        if (!gone && this.openerLoad != null) {
+            try { gone = o.stanpumpRViewerLoad !== this.openerLoad; } catch (err) { gone = true; }
         }
         if (gone) window.close();
     },

@@ -733,6 +733,13 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
 
   # Linear between the engine's own points, as the plot draws them.
   at <- function(v) pmax(0, stats::approx(gr$time, v, times, rule = 2, ties = "ordered")$y)
+  # The first inspired point as the second, as the plot and the machine
+  # screen show it (gasInspiredShown()): at time 0 the circuit read 0.00 beside
+  # the machine screen's 2.5% (Devin's round-6 audit, F-03).  The ideal
+  # circuit holds no agent, so no amount moves.
+  if (capacity[["circuit"]] == 0 && nrow(state) > 1 && isTRUE(gr$time[1] == 0) &&
+      isTRUE(gr$ventilation[1] > 0))
+    state[1, 1] <- state[2, 1]
   p <- stats::setNames(lapply(seq_len(5), function(j) at(state[, j])), names(vol))
 
   # The settings in force: each a step that changes only at a dose row.

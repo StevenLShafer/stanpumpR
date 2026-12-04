@@ -827,11 +827,13 @@ helpSearchResultsUI <- function(term, hits, searching = FALSE) {
   if (nrow(hits) == 0) {
     if (searching) {
       return(tags$div(class = "help-search-results small text-muted",
-                      "No page title or heading holds \u201C", htmltools::htmlEscape(term),
+                      "No page title or heading holds \u201C", term,
                       "\u201D; searching the text of the help\u2026"))
     }
+    # (the term as text: the tag escapes it once, and escaped here as well it
+    # read "&lt;" on the page; Devin's round-6 audit, F-05)
     return(tags$div(class = "help-search-results small text-muted",
-                    "Nothing found for \u201C", htmltools::htmlEscape(term), "\u201D."))
+                    "Nothing found for \u201C", term, "\u201D."))
   }
   anchors <- if (is.null(hits$anchor)) rep(NA_character_, nrow(hits)) else hits$anchor
   items <- lapply(seq_len(nrow(hits)), function(i) {

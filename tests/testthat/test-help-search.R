@@ -266,3 +266,13 @@ test_that("the Help tab answers from the quick index, then from the full text", 
     expect_false(grepl("searching the text", html, fixed = TRUE))
   })
 })
+
+# Devin's round-6 audit, F-05: a search holding <, > or & came back as
+# "&lt;img"; escaped once by the tag, not twice
+test_that("a search that finds nothing is said back as typed, escaped once", {
+  hits <- data.frame(id = character(0), title = character(0), snippet = character(0))
+  ui <- as.character(helpSearchResultsUI("<b> & sevo", hits))
+  expect_match(ui, "&lt;b&gt; &amp; sevo", fixed = TRUE)
+  expect_no_match(ui, "&amp;lt;", fixed = TRUE)
+  expect_no_match(ui, "<b>", fixed = TRUE)
+})

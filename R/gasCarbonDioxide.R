@@ -409,26 +409,35 @@ gasCarbonDioxide <- function(sim)
   y <- sim$carbonDioxide
   if (is.null(y)) return(NULL)
   n <- nrow(y)
-  bodies <- if (!is.null(sim$bodySteps) && !is.null(sim$bodyRow))
-    sim$bodySteps$body[sim$bodyRow] else rep(list(sim$body), n)
-  out <- do.call(rbind, lapply(seq_len(n), function(i) {
-    body <- bodies[[i]]
+  # Each body's system once, its rows together: a body per row took a
+  # data frame per row, a large share of the time a gas run took to draw
+  # (Codex's round-6 audit, P-01)
+  stepped <- !is.null(sim$bodySteps) && !is.null(sim$bodyRow)
+  bodyList <- if (stepped) sim$bodySteps$body else list(sim$body)
+  row <- if (stepped) sim$bodyRow else rep(1L, n)
+  PaCO2 <- PvCO2 <- k <- temperature <- bicarbonate <- numeric(n)
+  for (j in unique(row)) {
+    rows <- which(row == j)
+    body <- bodyList[[j]]
     Qco <- if (!is.null(sim$cardiacOutput)) sim$cardiacOutput
     else if (is.null(sim$bodySteps) && !is.null(sim$Qco)) sim$Qco else body$Q_cardiac
     sys <- gasCO2System(body, 0, Qco, sim$weight)
-    k <- gasCO2TemperatureFactor(body)
-    temperature <- if (is.null(body$temperature)) 37 else body$temperature
-    arterial <- sum(sys$arterial * y[i, ])
-    bicarbonate <- if (is.null(body$bicarbonate)) GAS_BICARBONATE_DEFAULT else body$bicarbonate
-    pH <- gasPH(arterial, bicarbonate)
-    # No breath, no end-tidal sample (Devin's review of PR 1047)
-    breathing <- is.null(sim$ventilation) || isTRUE(sim$ventilation[[i]] > 0)
-    data.frame(PACO2 = y[i, 1],
-               PETCO2 = if (breathing) (1 - GAS_CO2_ALVEOLAR_DEAD_SPACE) * y[i, 1] else NA_real_,
-               PaCO2 = arterial, PaCO2inVivo = arterial / k,
-               PvCO2 = sum(sys$venous * y[i, ]),
-               pH = pH, pHinVivo = pH + GAS_PH_TEMPERATURE_SLOPE * (37 - temperature))
-  }))
+    yj <- y[rows, , drop = FALSE]
+    PaCO2[rows] <- as.vector(yj %*% sys$arterial)
+    PvCO2[rows] <- as.vector(yj %*% sys$venous)
+    k[rows] <- gasCO2TemperatureFactor(body)
+    temperature[rows] <- if (is.null(body$temperature)) 37 else body$temperature
+    bicarbonate[rows] <- if (is.null(body$bicarbonate)) GAS_BICARBONATE_DEFAULT else body$bicarbonate
+  }
+  pH <- gasPH(PaCO2, bicarbonate)
+  # No breath, no end-tidal sample (Devin's review of PR 1047)
+  breathing <- if (is.null(sim$ventilation)) rep(TRUE, n) else sim$ventilation > 0
+  breathing[is.na(breathing)] <- FALSE
+  out <- data.frame(PACO2 = y[, 1],
+                    PETCO2 = ifelse(breathing, (1 - GAS_CO2_ALVEOLAR_DEAD_SPACE) * y[, 1], NA_real_),
+                    PaCO2 = PaCO2, PaCO2inVivo = PaCO2 / k,
+                    PvCO2 = PvCO2,
+                    pH = pH, pHinVivo = pH + GAS_PH_TEMPERATURE_SLOPE * (37 - temperature))
   cbind(Time = sim$timeLine, out)
 }
 
