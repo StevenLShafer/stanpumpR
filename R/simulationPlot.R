@@ -1185,11 +1185,11 @@ simulationPlot <- function(
     # which the physiology ribbon shortens, and a band then took the Events
     # panel's 1 and hid its panel's lines (the Ventilation panel at 32 C;
     # Shafer, 2026-12-04)
-    # (unnamed where no band is drawn, as with every drug's band given way to
-    # its ribbon, where named values warn that no level is shared)
+    # (unnamed where no band maps it: the "Mid" bands, or every drug's band
+    # given way to its ribbon, where named values warn that no level is shared)
     ggplot2::scale_alpha_manual(values = {
       v <- stats::setNames(plotTable$alpha, as.character(plotTable$Drug))
-      if (any(as.character(bands$Drug) %in% names(v))) v else unname(v)
+      if (identical(typical, "Range") && any(as.character(bands$Drug) %in% names(v))) v else unname(v)
     }) +
     ggplot2::scale_linetype_manual(
       values = linetypes,

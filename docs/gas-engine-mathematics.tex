@@ -17,7 +17,7 @@
 
 \title{The mathematics of stanpumpR's inhaled gas engine}
 \author{stanpumpR}
-\date{29 November 2026}
+\date{4 December 2026}
 
 \begin{document}
 \maketitle
@@ -32,8 +32,13 @@ conversions, metabolism and ventilation), \code{R/physiology.R} (cardiac
 output, and the effect of temperature and haematocrit on solubility and MAC),
 \code{R/altitude.R} (barometric pressure and water vapour),
 \code{R/endobronchial.R} (the shunt), \code{R/gasCarbonDioxide.R} (carbon
-dioxide and pH), \code{R/arterialOxygen.R} (oxygen in blood) and
-\code{R/gasRecovery.R} (the time until threshold). Each constant is given
+dioxide and pH), \code{R/arterialOxygen.R} (oxygen in blood and the hypoxia
+stop), \code{R/gasRecovery.R} (the time until threshold),
+\code{R/physiologyEvents.R} and \code{R/physiologyApply.R} (steps in
+physiology), \code{R/opioidMacInteraction.R} (the opioid-MAC interaction),
+\code{R/gasDrugEntries.R} (what the plot displays), \code{R/gasMachine.R}
+(the anesthesia machine screen) and \code{R/input-tables.R} (the rules the
+dose table applies). Each constant is given
 with the name it has in the code. Sources are cited as the repository cites
 them.
 
@@ -323,31 +328,95 @@ Fat & 0.0325 & 0.0378 & 0.0434 \\
 Because blood and each tissue have their own slopes, the tissue:blood ratios
 move with temperature.
 
-\subsection{MAC}
+\subsection{MAC}\label{sec:mac}
 
-MAC at age $a$ years is Mapleson's relation (\code{macForAge()}),
+MAC at 40 years, $\mathrm{MAC}_{40}$, is Mapleson 1996's for each potent
+agent: nitrous oxide 104, sevoflurane 1.80, isoflurane 1.17 and desflurane
+6.6\% of an atmosphere (Table~\ref{tab:lambda}; \code{getGasProperties()}).
+MAC at age $a$ years is Mapleson's relation, the same meta-analysis's slope,
+applied to every potent agent, nitrous oxide included
+(\code{macForAge()}):
 \[
-  \mathrm{MAC}(a) = \mathrm{MAC}_{40} \times 10^{-0.00269\,(a - 40)} .
+  \mathrm{MAC}(a) = \mathrm{MAC}_{40} \times 10^{-0.00269\,(a - 40)} ,
 \]
-At body temperature $T$ the MAC is multiplied by
-(\code{gasMacTemperatureFactor()})
+6.0\% less per decade. At body temperature $T$
+(\code{gasMacTemperatureFactor()}) the MAC is multiplied by
 \[
   \frac{T - T_0}{37 - T_0},
 \]
 with $T_0 = 1.203/0.0784 = 15.3$\,\degC\ for the volatile agents
-(\code{GAS_MAC_ZERO_TEMPERATURE}; the regression of Liu 2001) and
-$T_0 = -0.3836/0.03827 = -10.0$\,\degC\ for nitrous oxide
-(\code{GAS_MAC_N2O_ZERO_TEMPERATURE}; the regression of Antognini 1994, in
-rats). MAC does not change with altitude: it is a partial pressure.
+(\code{GAS_MAC_ZERO_TEMPERATURE}; Liu 2001's regression in children on
+isoflurane, $\mathrm{MAC} = 0.0784\,T - 1.203$, which is 4.6\% per \degC\ at
+37\,\degC) and $T_0 = -0.3836/0.03827 = -10.0$\,\degC\ for nitrous oxide
+(\code{GAS_MAC_N2O_ZERO_TEMPERATURE}; Antognini 1994's regression in rats,
+$\mathrm{MAC} = 0.03827\,T + 0.3836$~atm, 2.1\% per \degC, applied to people
+because no human data exist). So
+\[
+  \mathrm{MAC}_i(a, T) = \mathrm{MAC}_{40,i}\; 10^{-0.00269\,(a - 40)}\;
+  \frac{T - T_{0,i}}{37 - T_{0,i}} ,
+\]
+with $T$ the temperature in force at each recorded time. MAC does not change
+with altitude: it is a partial pressure, and the engine's tensions are
+partial pressures. Nitrogen's 200\% is GasMan's and is not summed.
 
-The summed MAC of a run is
+The summed MAC of a run, the MAC equivalents, is
 \[
   \mathrm{MAC}_{\text{total}}(t) = \sum_{i\ \text{potent}} \frac{F_{A,i}(t)}{\mathrm{MAC}_i(a, T)},
 \]
 over nitrous oxide and the three volatile agents, with the alveolar tension
-(\code{gasMacSum()}); the same sum over the brain tensions $F_{1,i}$ is the
-MAC panel's effect-site line (\code{gasBrainMac()}). GasMan reports each
-agent's MAC separately, without an age term.
+(\code{gasMacSum()}): MAC is defined as an alveolar concentration, and the
+sum treats the agents as additive. The same sum over the brain tensions
+$F_{1,i}$ is the MAC panel's effect-site line (\code{gasBrainMac()}). What
+the panel draws as its end-tidal line is the alveolar sum diluted by the
+alveolar dead space as every end-tidal value is (section~\ref{sec:display};
+\code{gasEndTidalMac()}): MAC is linear in the tensions, so it is
+$(1 - d_A)\,\mathrm{MAC}_{\text{total}} + d_A\,\sum_i F^{\text{insp}}_{i}/\mathrm{MAC}_i$, with $d_A = 0.10$ and $F^{\text{insp}}_i$ the inspired tension.
+The time until threshold follows the undiluted alveolar sum
+(section~\ref{sec:recovery}). GasMan reports each agent's MAC separately,
+without an age or temperature term; the sum and both terms are stanpumpR's.
+
+\subsection{Opioids and MAC}\label{sec:opioidmac}
+
+With the Graph Option \emph{Include opioid - MAC interaction}, the MAC panel
+reports the MAC equivalents relative to a MAC lowered by the opioids on board
+(\code{R/opioidMacInteraction.R}). The opioids are put on one scale by
+dividing each one's effect-site concentration by its MEAC (the value the
+plot's \% MEAC uses) and adding (\code{totalOpioidMEAC()}):
+\[
+  U(t) = \sum_i \frac{C_{e,i}(t)}{\mathrm{MEAC}_i} .
+\]
+The fractional reduction in MAC is a sigmoid in $U$
+(\code{opioidMacReduction()}),
+\[
+  R(U) = E_{\max}\,\frac{U^{\gamma_o}}{U_{50}^{\gamma_o} + U^{\gamma_o}},
+  \qquad E_{\max} = 0.9,\quad U_{50} = 1.76,\quad \gamma_o = 1
+\]
+(\code{OPIOID_MAC_EMAX}, \code{OPIOID_MAC_U50}, \code{OPIOID_MAC_GAMMA}), so
+the MAC in force is $\mathrm{MAC}_0\,(1 - R)$ and the panel's two lines, the
+end-tidal and the brain MAC equivalents, are each divided by $1 - R(U(t))$
+(\code{applyOpioidMacInteraction()}). This gives a 50\% reduction at about
+$U = 2.2$. Nitrous oxide needs no term of its own: it is already in the sum
+as a fraction of its own MAC. The gas tensions do not change; only what they
+are worth does. Only the opioids enter: dexmedetomidine, the
+benzodiazepines, ketamine and propofol, which also lower MAC, are not
+modelled, and each opioid enters only through its MEAC.
+
+\textbf{This is a provisional model.} The published studies of opioid MAC
+reduction do not agree well with one another, and the three parameters are a
+rough fit to nine published points (McEwan 1993 as cited by Brunner 1994;
+Katoh 1999; Brunner 1994; Lang 1996; Westmoreland 1994; Sebel 1992), adopted
+in October 2026 as a placeholder to be replaced, not the result of a formal
+analysis (\code{inst/app-help/models/opioid-mac.md}). It falls short at low
+opioid levels and for alfentanil and remifentanil, part of which is the MEAC
+each is scaled by.
+
+For the MAC time until threshold the reduction is held at its value at the
+moment the agents are turned off, $R(U(t))$, and the threshold followed is
+$\mathrm{threshold} \times (1 - R)$ on the unadjusted sum, though the opioid's
+effect-site concentration goes on changing. The error has no fixed sign: with
+remifentanil 0.2~mcg/kg/min and 2\% sevoflurane for 60 minutes, both
+stopped, at a threshold of 0.1 MAC, the time reads 24.6 minutes where with the
+remifentanil washing out alongside it is 22.5.
 
 \section{The breathing circuit and ventilation}\label{sec:circuit}
 
@@ -495,19 +564,19 @@ flowmeter reading of $1/e = 0.89$ times the set ventilation.
 
 \subsection{The circle's reservoir of exhaled gas}\label{sec:reservoir}
 
-The application's circle holds $V_r = 4$~L (\code{GAS\_CIRCLE\_VOLUME};
+The application's circle holds $V_r = 4$~L (\code{GAS_CIRCLE_VOLUME};
 \code{simulateGases(circleVolume =)}, 0 to 20~L) of exhaled gas waiting to be
 rebreathed: one well-mixed volume, the exhaled gas less its carbon dioxide,
 with a tension $c$ of each gas that is one more state of that gas's system
 (\code{gasCircleRows()}). The fresh gas still goes to the patient first, so
 $k$, $R$, $\varsigma$ and $c_E$ are those of section~\ref{sec:blend}; what
 changes is that the rebreathed share and the vent draw from the reservoir and
-not from the alveoli. With $W = \MV\,(1 - c_E)$ the exhaled gas less its
-carbon dioxide and $T = Q + k\,W + R$ the volume inspired, the circuit's
+not from the alveoli. With $G = \MV\,(1 - c_E)$ the exhaled gas less its
+carbon dioxide and $\Theta = Q + k\,G + R$ the volume inspired, the circuit's
 entry is
 \begin{equation}
   F_c = w_f\,F^{\text{fgf}} + w_r\,c + w_a\,F_A, \qquad
-  w_f = \frac{Q}{T}, \quad w_r = \frac{k\,W}{T}, \quad w_a = \frac{R}{T},
+  w_f = \frac{Q}{\Theta}, \quad w_r = \frac{k\,G}{\Theta}, \quad w_a = \frac{R}{\Theta},
   \label{eq:entry}
 \end{equation}
 ($w_f = 1$ where nothing is rebreathed). That is the entry as the engine
@@ -521,17 +590,17 @@ and the rebreathed parts do not:
 The alveoli draw $(\VA + u^+)\,\varsigma\,\tilde F_c$ from it, which replaces
 the circuit's term of the alveolar equations below, and the reservoir
 receives all the gas exhaled, the alveolar gas and the dead space's, which
-is inspired gas as it reached the lungs, and gives up $W$:
+is inspired gas as it reached the lungs, and gives up $G$:
 \begin{equation}
   V_r \frac{\dd c}{\dd t} = (\VA + P - R)\,F_A + (\MV - \VA)\,\tilde F_c
-    - (W + P - R)\,c .
+    - (G + P - R)\,c .
   \label{eq:reservoir}
 \end{equation}
 $P = \max(-u, 0)$ is the gas pushed out of the alveoli while the summed
 uptake is negative, on emergence, and $R$ the part of it a closed circuit
 sends straight back: the rest is exhaled into the reservoir with the
 alveolar gas, and as much more leaves it. (Until 2 December 2026 it passed
-the reservoir by while its carbon dioxide was still taken from $W$, and the
+the reservoir by while its carbon dioxide was still taken from $G$, and the
 reservoir's gases summed to 100.4\% of the pressure available after nitrous
 oxide.) As $V_r \to 0$ the reservoir follows its inflow, and while the summed
 uptake is not negative $F_c$ is the blend of equation~\eqref{eq:blend}
@@ -544,7 +613,7 @@ sevoflurane turned on at 0.5 to 2~L/min the inspired agent differs by at
 most 0.13\% of an atmosphere half a minute after the change, the end-tidal
 by 0.05 and the brain by 0.012. GasMan's mode has no reservoir, and neither
 has a body handed to \code{advanceClosedFormGas()} directly. The share of the
-inspired gas that is not fresh gas, $1 - Q/T$, is returned per time as
+inspired gas that is not fresh gas, $1 - Q/\Theta$, is returned per time as
 \code{rebreathed} and drawn on the Ventilation panel.
 
 \subsection{The semi-closed circuit}
@@ -578,8 +647,8 @@ GasMan has no shunt, and the comparisons with GasMan run at $s = 0$.
 
 \subsection{State equations}
 
-For soluble gas $i$ with blood:gas coefficient $\lambda_b$ and tissue:gas
-coefficients $\lambda_j$ (\code{gasSystemSoluble()}):
+For soluble gas $i$ (\code{gasSystemSoluble()}), with blood:gas
+coefficient $\lambda_b$ and tissue:gas coefficients $\lambda_j$:
 
 \textbf{Tissues}, perfusion-limited and fed by arterial blood,
 \begin{equation}
@@ -668,7 +737,7 @@ with the sum over every soluble gas, nitrogen included, and
     0 & \text{otherwise},
   \end{cases} \label{eq:vo2amb}\\
   \dot V^{\text{amb}}_{CO_2} &= \frac{\kappa(T)}{1000\,\rho}
-    \Bigl[(1-\sigma)\,\gamma(T)\,E\,P_A + \sigma\,B\Bigr] .
+    \Bigl[(1-\psi)\,\gamma(T)\,E\,P_A + \psi\,B\Bigr] .
   \label{eq:vco2amb}
 \end{align}
 Equation~\eqref{eq:vco2amb} is the carbon dioxide that enters the alveolar
@@ -681,14 +750,14 @@ exhaled from the alveoli per minute,
   \label{eq:exhaled}
 \end{equation}
 the alveolar ventilation plus any gas the blood gives back;
-$\sigma = \gamma V_A / C_L$ is the gas's share of the lung's carbon dioxide
+$\psi = \gamma V_A / C_L$ is the gas's share of the lung's carbon dioxide
 store $C_L$ (the alveolar gas and the arterial blood, section~\ref{sec:co2});
 and $B = C_L\,(dP_A/dt)_{E=\VA} + \gamma\,\VA\,P_A$ is what the blood brings to
 that store, with the derivative read from the first row of the carbon
 dioxide system at $E = \VA$ (the blood's delivery does not depend on $E$). While $u<0$,
 $E$ depends on $u$ and equation~\eqref{eq:u} is solved for it: with
-$a = \kappa\gamma P_A(1-\sigma)/(1000\rho)$ and $u_0$ the value of
-equation~\eqref{eq:u} at $E=\VA$, $u = u_0/(1-a)$. Without the carbon dioxide
+$a_E = \kappa\gamma P_A(1-\psi)/(1000\rho)$ and $u_0$ the value of
+equation~\eqref{eq:u} at $E=\VA$, $u = u_0/(1-a_E)$. Without the carbon dioxide
 state (GasMan's mode) $\dot V^{\text{amb}}_{CO_2}$ is
 $\mathrm{RQ}\,\dot V^{\text{amb}}_{O_2}$.
 
@@ -983,17 +1052,18 @@ excretion exceeds the production, and while they fill it is less.
 \code{gasCarbonDioxide()} reports, at each time:
 \begin{align*}
   P_{A CO_2} &= P_A && \text{alveolar, in vivo},\\
-  P_{ET CO_2} &= (1 - a)\,P_A && \text{end-tidal; not reported while $\MV = 0$},\\
+  P_{ET CO_2} &= (1 - d_A)\,P_A && \text{end-tidal; not reported while $\MV = 0$},\\
   P_{a CO_2} &= P_a && \text{arterial as read at 37\,\degC},\\
   P_{a CO_2}^{\text{in vivo}} &= P_a / k(T) && \text{arterial at body temperature},\\
   P_{\bar v CO_2} &= P_v && \text{mixed venous as read at 37\,\degC},
 \end{align*}
-with the alveolar dead space $a = 0.10$ of the alveolar tidal volume
+with the alveolar dead space $d_A = 0.10$ of the alveolar tidal volume
 (\code{GAS_CO2_ALVEOLAR_DEAD_SPACE}), chosen to give the arterial to
 end-tidal difference of 4.6~mmHg that Nunn and Hill 1960 measured, together
 with the shunt's. The alveolar dead space changes only what is displayed:
-every end-tidal line the plot draws (carbon dioxide, oxygen, each agent and
-the summed MAC) is the alveolar gas with the share $a$ of inspired gas
+every end-tidal value displayed (carbon dioxide, each agent and the summed
+MAC on the plot; oxygen in the oxygen panel's hover and on the machine screen,
+section~\ref{sec:machine}) is the alveolar gas with the share $d_A$ of inspired gas
 (\code{gasEndTidalShown()}), while the engine, the time until threshold and
 the Visualizer's compartments keep the alveolar tension itself (the
 Visualizer's graph of carbon dioxide against time shows the end-tidal value,
@@ -1094,7 +1164,7 @@ which replaces the consumption in equation~\eqref{eq:oxygen}. Over a
 sub-step the alveolar oxygen and the pool are solved together
 (\code{gasOxygenWithStore()}): the end-capillary content is taken as linear
 in the alveolar oxygen about its value at the start of the step,
-$C_{c'} = C_0 + \beta\,(F_{A,O_2} - F_0)$ with $\beta$ the slope of the content
+$C_{c'} = C_0 + m_c\,(F_{A,O_2} - F_0)$ with $m_c$ the slope of the content
 curve there, so that equations~\eqref{eq:oxygen} and~\eqref{eq:o2store} are
 one linear system with $C_v$ as its last state, advanced exactly like every
 other. (Advanced separately, the lungs with a held uptake and the pool with a
@@ -1133,8 +1203,8 @@ and an emptied pool ($C_v = 0$) reads an arterial content, tension and
 saturation of 0 at any shunt, $s = 0$ included, where
 equation~\eqref{eq:fick2} alone would give $C_{c'}$: the settings that
 emptied it cannot be sustained, whatever the shunt. (The application stops
-a run when the arterial saturation reaches 50\%, which the physiology
-document describes, so it does not show these states.) Without the store,
+a run when the arterial saturation reaches 50\%,
+section~\ref{sec:hypoxia}, so it does not show these states.) Without the store,
 and at
 any steady state (\code{arterialOxygen()}),
 \begin{equation}
@@ -1146,8 +1216,11 @@ The oxygen the ventilated lung loads at a steady state, $(1 - s)\,\Qco\,(C_{c'} 
 equals $\dot V_{O_2}$.
 
 The arterial tension $P_{aO_2}$ is the tension whose content is $C_a$, found
-numerically (\code{oxygenTensionOfContent()}, by \code{uniroot()} to a
-tolerance of $10^{-10}$), and the saturation is $S_{aO_2} = 100\,S(P_{aO_2})$.
+numerically (\code{oxygenTensionOfContent()}): the content rises with the
+tension, so the root is unique, and it is found by bisection on every row at
+once, the upper bound doubled until it holds the content and the bracket then
+halved until it is narrower than $10^{-11}$~mmHg.
+The saturation is $S_{aO_2} = 100\,S(P_{aO_2})$.
 With no shunt $P_{aO_2} = P_{AO_2}$. Where $C_a \le 0$ the steady state has
 no solution and the tension and saturation read 0, as a bound and not a
 prediction.
@@ -1166,7 +1239,45 @@ $\mathrm{pH}_{37}$ and the $P_{aCO_2}$ read at 37\,\degC, holds the same
 content $\max(C_a, 0)$, with $\delta$ at 37\,\degC. At 37\,\degC\ the two are
 equal.
 
+\subsection{Unsustainable hypoxia: the stop}\label{sec:hypoxia}
+
+stanpumpR does not simulate death (Steven L. Shafer, 1 December 2026: ``50 is
+a hard stop on proceeding''). The stop time $t_s$ of a run is the first time
+the arterial saturation $S_{aO_2}(t)$ is at or below
+$S_s = 50\%$ (\code{GAS_HYPOXIA_STOP_SATURATION}; \code{gasHypoxiaStop()}),
+interpolated linearly between the engine's recorded times $t_{i-1}, t_i$:
+\[
+  t_s = t_{i-1} + (t_i - t_{i-1})\,\frac{S_{i-1} - S_s}{S_{i-1} - S_i},
+\]
+with a saturation that cannot be computed counted as 0. Because the lungs
+start on room air whatever is set, a run that starts at or below $S_s$ (at
+altitude, say) has a grace of \code{GAS_HYPOXIA_START_GRACE} (2~min) to
+rise above it: if its upward crossing, interpolated in the same way, is
+later than that, or never comes, $t_s = 0$; otherwise the stop is the first
+crossing to or below $S_s$ after it. A run in GasMan's mode, which has no
+arterial oxygen, has no stop. The engine itself does not cut a run; the
+application runs every simulation (the gases, the intravenous drugs, the
+reference run of the physiology ribbon and the Visualizer's run) to
+$\min(t_s, t_{\text{end}})$, draws a red dashed line at $t_s$ on every panel
+and says ``unsustainable hypoxia'' above the plot. The time axis keeps the
+plot's length.
+
 \section{Steps in physiology}\label{sec:steps}
+
+\textbf{Physiology is always a sequence of events} (Steven L. Shafer,
+4 December 2026; \code{R/physiologyApply.R}). The Physiology panel's controls
+(cardiac output, temperature, altitude, the endobronchial tube, shunt,
+haemoglobin, metabolism, respiratory quotient and bicarbonate, with the
+intravenous drugs' liver, renal and gastrointestinal multiples) only stage a
+change; \emph{Apply} records them as a physiology event at the time typed,
+0 by default, replacing an event already at that time. Physiology is normal
+until the first event and each event's settings hold from its time to the
+next. An event at time 0 and no other is the physiology of the whole run, and
+reaches the engine as a single body, exactly as the panel's settings did
+before events existed; with any event after time 0 the engine receives the
+list of bodies (\code{gasBodySteps()}), the first that in force at time 0,
+and steps between them as below. The I:E ratio is applied by the same button
+but is one setting for the whole run, not a field of an event.
 
 A physiology event replaces the body at a time $t_0$: cardiac output,
 temperature, altitude, the shunt and intubation, haemoglobin, metabolism,
@@ -1192,9 +1303,8 @@ are unchanged. With $\alpha = r\,w$ the lungs' dry gas pressure ratio before
   \;\frac{k(T^{-})}{k(T^{+})},
   \qquad \theta = \frac{\gamma(T^+)\,V_A^{+}}{C_L^{+}},
 \]
-where the bracket is replaced by 1 unless the pressure falls
-($\alpha^+ < \alpha^-$)
-(\code{gasCO2AcrossPressure()}): where it falls, the gas phase loses its
+(\code{gasCO2AcrossPressure()}), where the bracket is replaced by 1
+unless the pressure falls, $\alpha^+ < \alpha^-$. Where it falls, the gas phase loses its
 share and the arterial blood in equilibrium with it loses none. The ratio of
 temperature factors keeps the capillary blood's content, so across a step in
 temperature the alveolar tension steps and the arterial tension as read at
@@ -1281,8 +1391,10 @@ state at the start of the sub-step, so the update is simultaneous. The
 circuit entry is then set from equation~\eqref{eq:blend} and oxygen is held
 at zero or above. Carbon dioxide is advanced after the gases, by the same
 method with the matrix of equations~\eqref{eq:co2tissue} and
-\eqref{eq:co2lung}, which is constant over the interval, and is held at zero
-or above.
+\eqref{eq:co2lung}, which is constant over the interval except that, in a
+sub-step where the summed uptake is negative, the alveolar row excretes in
+that sub-step's $E$ of equation~\eqref{eq:exhaled} rather than in $\VA$; it
+is held at zero or above.
 
 Propagation within a sub-step is exact. The coupling between sub-steps is
 frozen at each start, an approximation of first order in $h$, so the result
@@ -1333,10 +1445,10 @@ rebreathing ($f = 1$, $g = 0$, $\varsigma = 1$):
   which the end-tidal carbon dioxide settles at
   $P_{ET}^{\min} = 35$~mmHg (\code{gasWashoutVentilationLimit()}),
   \[
-    \VA^{\max} = \frac{\dot V_{CO_2}}{\gamma\,P_{ET}^{\min}/(1 - a)},
+    \VA^{\max} = \frac{\dot V_{CO_2}}{\gamma\,P_{ET}^{\min}/(1 - d_A)},
   \]
   4.35~L/min at 70~kg, with $\dot V_{CO_2}$ the production, $\gamma$ the gas
-  phase's capacity and $a$ the alveolar dead space of
+  phase's capacity and $d_A$ the alveolar dead space of
   section~\ref{sec:co2}: the washout does not hyperventilate the patient
   (Shafer, 2 December 2026). GasMan's mode has no such limit;
 \item the gases turned off are inspired at 0, the others at their fresh gas
@@ -1385,6 +1497,168 @@ threshold there reads one day. An uncoupled form (\code{exact = FALSE}), in
 which each gas's washout is a sum of exponentials from the eigenvalues of
 its matrix, is kept for the case with rebreathing.
 
+\section{What is displayed}\label{sec:display}
+
+The engine carries partial pressures in the unit of section~1 and the
+alveolar tension itself. What the plot, the hover and the machine screen
+show is computed from them as follows (\code{R/gasDrugEntries.R}); none of
+it feeds back into the engine, the time until threshold or the Visualizer's
+compartments.
+
+\textbf{End-tidal values.} A monitor samples the end of expiration, which is
+alveolar gas mixed with the alveolar dead space's inspired gas. Every
+end-tidal value shown is (\code{gasEndTidalShown()})
+\[
+  F_{ET} = (1 - d_A)\,F_A + d_A\,F^{\text{insp}},
+  \qquad d_A = 0.10\ \text{(\code{GAS_CO2_ALVEOLAR_DEAD_SPACE})},
+\]
+with $d_A = 0$ while the ventilation is 0 and in GasMan's mode. For carbon
+dioxide $F^{\text{insp}} = 0$ and this is $P_{ETCO_2}$ of
+section~\ref{sec:co2}; with the shunt it gives the arterial to end-tidal
+difference. The inspired value is taken on the alveolar gas's basis
+(\code{gasInspiredOn(basis = "alveolar")}): its fresh gas part times the
+humidity ratio $w$, its rebreathed part as it left the lungs.
+
+\textbf{Oxygen as a monitor reads it.} FiO$_2$, and EtO$_2$ where it is shown
+(the oxygen panel's hover and the machine screen), are per cent of the dry
+gas at the pressure there is, so that air reads 20.9\% at any altitude
+(\code{gasDryFraction()}, \code{gasInspiredOn(basis = "dry")}). The alveolar
+tension is divided by the lungs' dry gas pressure ratio $\rho = r\,w$; the
+inspired gas is a blend of fresh gas, counted dry at the ambient pressure,
+and rebreathed gas, counted as it left the lungs, so each part is converted
+on its own basis,
+\[
+  \mathrm{FiO_2} = \frac{F^{\text{fresh}}_{c}}{r} + \frac{F_c - F^{\text{fresh}}_{c}}{\rho},
+  \qquad
+  \mathrm{EtO_2} = (1 - d_A)\,\frac{F_A}{\rho} + d_A\,\mathrm{FiO_2},
+\]
+with $F^{\text{fresh}}_c = w_f F^{\text{fgf}}$ the fresh gas's own part of
+the circuit's entry, which the engine records per time (\code{freshEntry}).
+The agents are shown in the engine's unit, per cent of a sea-level
+atmosphere, which is volume per cent at sea level and the unit MAC is
+defined in.
+
+\textbf{The first inspired point.} At time 0 the circuit holds the room air
+the run starts on, not the setting, which the fresh gas brings from the first
+step; so the inspired value at time 0 is shown as the value at the next
+recorded time (\code{gasInspiredShown()}), while the ventilation is above 0.
+The rise that follows in the alveolar values, the lungs' starting gas being
+washed out, is real and is shown.
+
+\textbf{Alpha-stat and pH-stat.} The arterial carbon dioxide, pH and oxygen
+tension are shown as a blood gas machine reports them at 37\,\degC\
+(alpha-stat): $P_{aCO_2}$, $\mathrm{pH}_{37}$ and \code{PaO2at37}. When the
+body temperature is off 37\,\degC\ the user may choose the pH-stat display,
+after confirming a question that recommends alpha-stat; it shows
+$P_{aCO_2}^{\text{in vivo}}$, $\mathrm{pH}_T$ and the in-vivo $P_{aO_2}$
+instead. The saturation, $S_{aO_2}$, is the blood's own either way. The
+choice changes only what is shown. At 37\,\degC\ the two are identical.
+
+\textbf{The panels.} Ventilation (set, delivered $\MV$, and the rebreathed
+volume $(1 - Q/\Theta)\,\MV$); the flowmeters as entered; each agent's
+end-tidal and brain tensions; MAC (section~\ref{sec:mac}); inspired oxygen
+(FiO$_2$); arterial oxygen tension in mmHg; SpO$_2$, which is $S_{aO_2}$;
+carbon dioxide (end-tidal and arterial); and, if asked for, arterial pH. A
+flow, a setting or a delivered amount is never shown multiplied by the
+expansion $e$ or by the vapour the vaporizer adds: what the user sees is what
+the user set.
+
+\textbf{The physiology ribbon.} While any physiology is off normal the
+application also simulates the same dose table at normal physiology and
+draws a grey ribbon between the two curves of each drug whose curve
+differs, the gases included; no gas ribbon is drawn where that reference run
+itself reaches the hypoxia stop.
+
+\section{The anesthesia machine screen}\label{sec:machine}
+
+The Visualizer's machine screen shows what an anesthesia machine shows
+(\code{gasMachineRun()}, \code{gasMachineSettings()}, \code{viewerMachine()}).
+It solves nothing: every number is read off the engine's run or the dose
+rows.
+
+\textbf{Gases and monitors.} For oxygen, nitrous oxide and each volatile
+agent given (a vaporizer at 0 included), the inspired and expired values of
+section~\ref{sec:display}: oxygen as per cent of the dry gas, the others in
+the engine's unit; the summed end-tidal MAC (\code{gasEndTidalMac()}); the
+end-tidal carbon dioxide; $S_{aO_2}$ as SpO$_2$ and the arterial oxygen
+tension as displayed; and the delivered minute ventilation $\MV$, which with
+fresh gas compensation is the setting, or $\phi Q$ where that is more. The
+capnogram is drawn, not simulated: a waveform at 10 breaths per minute at the
+run's I:E ratio, its height the end-tidal carbon dioxide. The flowmeters,
+the vaporizers and the ventilation are shown as entered.
+
+\textbf{The gas loss.} What leaves the circle other than through the relief
+valve, in litres as the flowmeters count them (dry, at 20\,\degC: the lungs'
+litres divided by $e$ of equation~\eqref{eq:expansion}), so that it can be set
+against the flowmeters' total $Q_f$. For each recorded time,
+\begin{align*}
+  L_{O_2} &= \frac{1}{e\,\rho}\Bigl(\dot V'_{O_2} + \kappa\,\frac{V_v}{1000}\,\frac{\dd C_v}{\dd t}\Bigr),
+    && \text{the oxygen the lungs give the blood},\\
+  L_i &= \frac{U_i}{e\,\rho},
+    && \text{nitrous oxide and each agent (eq.~\ref{eq:uptake})},\\
+  L_{CO_2} &= \frac{\kappa\,\gamma\,E\,P_A}{1000\,e\,\rho},
+    && \text{the carbon dioxide the absorber takes},
+\end{align*}
+with $L_i$ negative while the blood gives agent back, $\dd C_v/\dd t$ read off the venous pool's recorded contents from row to
+row (section~\ref{sec:o2store}; at a steady state the oxygen term is the
+consumption), and $E$ of equation~\eqref{eq:exhaled}, with $u$ solved from the
+agents' uptake, the oxygen term and the excretion as in
+section~\ref{sec:coupling} but without the change in what the alveolar gas
+holds. Every loss is 0 while the ventilation is 0. The total the fresh gas
+must replace is
+\[
+  L = L_{O_2} + \sum_i L_i ,
+\]
+over nitrous oxide and the agents shown. $L_{CO_2}$ is displayed and
+\emph{not} added: the patient exhaled that carbon dioxide into the circle, so
+absorbing it is no net loss; $L$ is then the flow below which the engine's
+circuit runs short (section~\ref{sec:blend}). Nitrogen's exchange is not
+counted. stanpumpR's circle has no leak.
+
+\textbf{The econometer.} The status follows the rule of the Dr\"ager Primus
+(its instructions for use, p.~152), with $L^+ = \max(L, 0)$:
+\begin{align*}
+  &\text{too much} && \text{if } Q_f > L^{+} + 1~\text{L/min (\code{GAS_MACHINE_SURPLUS})},\\
+  &\text{too little} && \text{if } Q_f < L^{+},\\
+  &\text{efficient} && \text{otherwise.}
+\end{align*}
+A run in GasMan's mode has no machine screen.
+
+\section{Rules the dose table applies}\label{sec:rules}
+
+Before a dose table reaches the engine the application completes it, so
+that a ventilated patient starts oxygenated (\code{applyGasTableRules()} in
+\code{R/input-tables.R}). These rules change the inputs, not the equations.
+
+\begin{itemize}
+\item A ventilation row typed without a rate takes the default of
+  section~\ref{sec:circuit} for its unit (4.5~L/min at 70~kg in
+  \code{L/min}, 6.2 in \code{L/min (FGC)}, the unit of a row the rules add),
+  in proportion to weight. The earliest ventilation row is raised to at
+  least $\MV^{\min} = 0.050\,W$~L/min in \code{L/min}
+  (\code{GAS_VENTILATION_MIN_PER_KG}; 3.5~L/min at 70~kg, at which a patient
+  on air settles at a saturation of about 91\%), and $6.2/4.5$ times that in
+  \code{L/min (FGC)} (4.8~L/min), never more than the default; later rows
+  may go lower.
+\item If the fresh gas in force when the ventilation starts brings less
+  oxygen than the patient consumes, $Q_{O_2} + 0.2093\,Q_{\text{air}} <
+  0.0035\,W\,(293.15/273.15)/r$ L/min at the flowmeters
+  (\code{gasOxygenAtFlowmeter()}), and the user has set no air flow above 0,
+  air is added at the ventilation's rate (at altitude, air and oxygen
+  together at that rate, in the proportion of the next item).
+\item At altitude the oxygen at the start is a floor: the fresh gas's oxygen
+  fraction is raised to the one whose humidified inspired oxygen is sea-level
+  air's,
+  \[
+    x_{O_2}(h) = \min\!\left(0.95,\ 0.2093\,\frac{760 - 47}{P_B(h) - 47}\right)
+  \]
+  (\code{gasStartOxygenFraction()}; 0.40 at 5000~m), taken as a fraction of
+  the carrier behind any vapour, by adding oxygen to the air; a higher oxygen
+  flow is kept, and nothing is added below a share of
+  \code{GAS_START_OXYGEN_MIN_SHARE} (2\%). Nitrous oxide's added oxygen
+  takes the same fraction.
+\end{itemize}
+
 \section{What is not modelled}
 
 \begin{itemize}
@@ -1400,7 +1674,10 @@ its matrix, is kept for the case with rebreathing.
   well-mixed lung and one shunt.
 \item Hypoxic pulmonary vasoconstriction; the lungs' unequal sizes; the gas
   trapped in an unventilated lung.
-\item A ventilator with fresh gas decoupling; a heated humidifier.
+\item The mechanism of fresh gas compensation or decoupling: a row in
+  \code{L/min (FGC)} delivers the ventilation set (section~\ref{sec:circuit}),
+  but where the fresh gas goes during inspiration is not followed. A heated
+  humidifier.
 \item The flowmeters' calibration at altitude; acclimatisation to altitude.
 \item Argon and the other 1\% of air.
 \item Carbon dioxide stores in fat and bone, which a run of days would see;
@@ -1411,6 +1688,9 @@ its matrix, is kept for the case with rebreathing.
 \item Metabolism of the agents: their elimination is by the lungs.
 \item MAC measured in infants below Mapleson's fitted range, and any change
   of MAC in pregnancy.
+\item The lowering of MAC by any drug but the opioids (dexmedetomidine, the
+  benzodiazepines, ketamine, propofol), and the opioids' own washout in the
+  MAC time until threshold (section~\ref{sec:opioidmac}).
 \end{itemize}
 
 \section*{References}
@@ -1430,6 +1710,8 @@ The references are given as the repository gives them.
 \item Beck DH, Doepfmer UR, Sinemus C, Bloch A, Schenk MR, Kox WJ. Effects
   of sevoflurane and propofol on pulmonary shunt fraction during one-lung
   ventilation for thoracic surgery. \emph{Br J Anaesth} 2001;86:38--43.
+\item Brunner MD, Braithwaite P, Jhaveri R, et al. MAC reduction of
+  isoflurane by sufentanil. \emph{Br J Anaesth} 1994;72:42--46.
 \item Buck AL. New equations for computing vapor pressure and enhancement
   factor. \emph{J Appl Meteorol} 1981;20:1527--32.
 \item Cicman JH, Skibo VF, Yoder JM. Anesthesia systems. Part II: operating
@@ -1443,6 +1725,8 @@ The references are given as the repository gives them.
   models of blood HbO2 and HbCO2 dissociation curves at varied physiological
   conditions: evaluation and comparison with other models. \emph{Eur J Appl
   Physiol} 2016;116:97--113.
+\item Dr\"ager. Instructions for use, Primus Infinity Empowered, SW 4.5n
+  (9053434), p.~152: the econometer.
 \item Eger EI II, Shafer SL. The evolution of pharmacokinetics. Chapter 8 of
   Eger's scientific autobiography, manuscript, 2017.
 \item Esper T, Wehner M, Meinecke CD, Rueffert H. Blood/gas partition
@@ -1456,9 +1740,15 @@ The references are given as the repository gives them.
   the alveolar air at altitude. \emph{Am J Physiol} 1946;146:637--53.
 \item Hedenstierna G. Airway closure, atelectasis and gas exchange during
   anaesthesia. \emph{Minerva Anestesiol} 2002;68:332--6.
+\item Katoh T, Kobayashi S, Suzuki A, Iwamoto T, Bito H, Ikeda K. The effect
+  of fentanyl on sevoflurane requirements for somatic and sympathetic
+  responses to surgical incision. \emph{Anesthesiology} 1999;90:398--405.
 \item Kelman GR, Nunn JF. Nomograms for correction of blood Po2, Pco2, pH,
   and base excess for time and temperature. \emph{J Appl Physiol}
   1966;21:1484--90.
+\item Lang E, Kapila A, Shlugman D, Hoke JF, Sebel PS, Glass PSA. Reduction
+  of isoflurane minimal alveolar concentration by remifentanil.
+  \emph{Anesthesiology} 1996;85:721--728.
 \item Liu M, Hu X, Liu J. The effect of hypothermia on isoflurane MAC in
   children. \emph{Anesthesiology} 2001;94:429--32.
 \item Mapleson WW. Effect of age on MAC in humans: a meta-analysis.
@@ -1471,6 +1761,9 @@ The references are given as the repository gives them.
   1986;3:165--173.
 \item Rosenthal TB. The effect of temperature on the pH of blood and plasma
   in vitro. \emph{J Biol Chem} 1948;173:25--30.
+\item Sebel PS, Glass PSA, Fletcher JE, Murphy MR, Gallagher C, Quill T.
+  Reduction of the MAC of desflurane with fentanyl. \emph{Anesthesiology}
+  1992;76:52--59.
 \item Severinghaus JW. Simple, accurate equations for human blood O2
   dissociation computations. \emph{J Appl Physiol} 1979;46:599--602.
 \item Tveita T, Sieck GC. Physiological impact of hypothermia: the good, the
@@ -1479,6 +1772,9 @@ The references are given as the repository gives them.
   Context-sensitive decrement times for inhaled anesthetics in obese
   patients explored with GasMan. \emph{J Clin Monit Comput}
   2021;35:343--354.
+\item Westmoreland CL, Sebel PS, Gropper A. Fentanyl or alfentanil decreases
+  the minimum alveolar anesthetic concentration of isoflurane in surgical
+  patients. \emph{Anesth Analg} 1994;78:23--28.
 \item West JB. Prediction of barometric pressures at high altitude with the
   use of model atmospheres. \emph{J Appl Physiol} 1996;81:1850--4.
 \item Williams LR, Leggett RW. Reference values for resting blood flow to
