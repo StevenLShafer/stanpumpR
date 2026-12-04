@@ -1965,15 +1965,15 @@ app_server <- function(input, output, session) {
 
   # Every event deleted: the Events panel, ticked for them (above), goes
   # too; it stayed drawn empty (Shafer, 2026-12-04). It can be ticked again
-  # under Additional plots to add an event by clicking it.
-  eventRowsBefore <- 0L
-  observeEvent(eventTable(), {
-    rows <- tryCatch(nrow(eventTable()), error = function(e) 0L)
-    if (rows == 0 && eventRowsBefore > 0 && PLOT_ID_EVENTS %in% input$addedPlots)
+  # under Additional plots to add an event by clicking it. Only the user's
+  # own deletions untick it: an observer of the event table also fired on
+  # a scenario's load and sent the earlier selection back over the
+  # scenario's own (Devin's review of PR 1192)
+  eventsDeleted <- function(table) {
+    if (nrow(table) == 0 && PLOT_ID_EVENTS %in% input$addedPlots)
       updateCheckboxGroupInput(session, "addedPlots",
                                selected = setdiff(input$addedPlots, PLOT_ID_EVENTS))
-    eventRowsBefore <<- rows
-  })
+  }
 
   output$physiologyEventsNote <- renderUI({
     events <- physiologyEventsAll()
@@ -4149,12 +4149,14 @@ app_server <- function(input, output, session) {
       )
     } else {
       eventTable(eventTableInit)
+      eventsDeleted(eventTableInit)
     }
   })
 
   observeEvent(input$confirmDeleteAllEvents, {
     removeModal()
     eventTable(eventTableInit)
+    eventsDeleted(eventTableInit)
   })
 
   observeEvent(
@@ -4207,6 +4209,7 @@ app_server <- function(input, output, session) {
         ET <- edited
         ET <- ET[order(ET$Time,ET$Event),]
         eventTable(ET)
+        eventsDeleted(ET)
       }, name = "input$editEventsOK observer")
     })
 

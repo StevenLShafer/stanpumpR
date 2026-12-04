@@ -201,9 +201,26 @@ test_that("deleting the last event unticks the Events panel", {
     eventTable(eventTableRows(10, "Physiology", physiologyEventEncode(c(temperature = 32))))
     session$flushReact()
     expect_null(sent$addedPlots)
-    eventTable(eventTable()[0, , drop = FALSE])
-    session$flushReact()
+    session$setInputs(confirmDeleteAllEvents = 1)
+    expect_equal(nrow(eventTable()), 0)
     expect_false(PLOT_ID_EVENTS %in% unlist(sent$addedPlots$value))
     expect_false(is.null(sent$addedPlots))
+  })
+})
+
+# Devin's review of PR 1192: an observer of the event table also fired on a
+# scenario's load and sent the earlier selection back over the scenario's own
+test_that("a scenario without events keeps its own Additional plots", {
+  shiny::testServer(app_server, {
+    sent <- list()
+    session$sendInputMessage <- function(inputId, message) sent[[inputId]] <<- message
+    session$setInputs(addedPlots = PLOT_ID_EVENTS)
+    eventTable(eventTableRows(10, "Physiology", physiologyEventEncode(c(temperature = 32))))
+    session$flushReact()
+    s <- helpScenarioById("opioid-mac-interaction")
+    applyHelpScenario(session, s, doseTable, eventTable)
+    session$flushReact()
+    expect_equal(nrow(eventTable()), 0)
+    expect_true(PLOT_ID_MEAC %in% unlist(sent$addedPlots$value))
   })
 })
