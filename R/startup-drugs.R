@@ -67,10 +67,38 @@ startupDrugChoices <- function(drugDefaults = getDrugDefaultsGlobal()) {
   category <- as.character(drugDefaults$Category)
   choices <- lapply(categories, function(cat) {
     drugs <- drugDefaults$Drug[!is.na(category) & category == cat]
+    extra <- STARTUP_EXTRA_CHOICES[[cat]]
+    drugs <- c(drugs, extra[extra %in% drugDefaults$Drug])
     drugs[order(tolower(helpDrugTitle(drugs)))]
   })
   names(choices) <- categories
   choices[lengths(choices) > 0]
+}
+
+#' Every drug the startup menu offers, in one alphabetical list
+#'
+#' The "All drugs" view of the menu (Steven L. Shafer, 2026-12-04: some drugs
+#' are hidden in the "Other" category, and one list in alphabetical order
+#' makes them easier to find).  The same drugs as the categories, by displayed
+#' name.
+#' @param choices startupDrugChoices()
+#' @noRd
+startupAllDrugs <- function(choices) {
+  drugs <- unique(unlist(choices, use.names = FALSE))
+  if (length(drugs) == 0) return(character(0))
+  drugs[order(tolower(helpDrugTitle(drugs)))]
+}
+
+#' The drugs ticked in the startup menu, from either view
+#'
+#' The two views' boxes are kept in step by app.js, so either holds the
+#' choice; their union is read, so a tick still counts if the script did not
+#' copy it across.
+#' @param input the session's input
+#' @noRd
+startupChosenDrugs <- function(input) {
+  ids <- c(startupDrugInputId(DRUG_CATEGORIES), STARTUP_ALL_DRUGS_INPUT)
+  unique(unlist(lapply(ids, function(id) input[[id]]), use.names = FALSE))
 }
 
 #' The dose table for the drugs chosen in the startup menu
@@ -90,7 +118,7 @@ startupDrugChoices <- function(drugDefaults = getDrugDefaultsGlobal()) {
 #' @returns a dose table with character columns, as the app holds it
 #' @noRd
 startupDoseTable <- function(drugs, drugDefaults = getDrugDefaultsGlobal()) {
-  offered <- unlist(startupDrugChoices(drugDefaults), use.names = FALSE)
+  offered <- unique(unlist(startupDrugChoices(drugDefaults), use.names = FALSE))
   drugs <- offered[offered %in% drugs]
 
   rows <- lapply(drugs, function(drug) {
@@ -126,9 +154,15 @@ welcomeText <- function() {
 
 #' The startup menu
 #'
-#' One collapsed section per category, its summary giving the category and how
-#' many drugs it holds; app.js adds how many are ticked
-#' (startupDrugTickedCount()), which the menu does without.
+#' Three buttons at the top (Steven L. Shafer, 2026-12-04): **Drugs by
+#' category**, the view it opens in, **All drugs**, every drug it offers in
+#' one alphabetical list of checkboxes, and **Start**.  The two views are two
+#' sets of checkboxes, one shown at a time (app.js switches them and keeps a
+#' drug's boxes in step); the server reads both (startupChosenDrugs()).
+#'
+#' In the category view, one collapsed section per category, its summary
+#' giving the category and how many drugs it holds; app.js adds how many are
+#' ticked (startupDrugTickedCount()), which the menu does without.
 #'
 #' @param choices startupDrugChoices()
 #' @param selected the drugs ticked when it opens: none, unless a caller says
@@ -159,18 +193,49 @@ startupDrugModal <- function(choices, selected = character(0)) {
     )
   })
 
+  allDrugs <- startupAllDrugs(choices)
+  viewButton <- function(view, label, active) {
+    tags$button(
+      type = "button",
+      class = paste("btn btn-outline-primary startup-view-button", if (active) "active"),
+      `data-startup-view` = view,
+      `aria-pressed` = if (active) "true" else "false",
+      label
+    )
+  }
+
   modalDialog(
     title = "Welcome to stanpumpR",
+    div(
+      class = "startup-drug-buttons",
+      div(
+        class = "btn-group", role = "group", `aria-label` = "How the drugs are listed",
+        viewButton("category", "Drugs by Category", TRUE),
+        viewButton("all", "All Drugs", FALSE)
+      ),
+      actionButton("startup_ok", "Start", class = "btn-primary")
+    ),
     uiOutput("startup_welcome"),
     p(
       class = "startup-drug-lead",
       tags$strong("Choose the drugs to display."),
-      "Open a category to tick its drugs. Each starts with a dose of 0 at time
-      0, ready to edit. Any drug can be added to the dose table later, and
-      Start with nothing ticked gives an empty dose table."
+      "Open a category to tick its drugs, or choose All Drugs for one
+      alphabetical list. Each starts with a dose of 0 at time 0, ready to
+      edit. Any drug can be added to the dose table later, and Start with
+      nothing ticked gives an empty dose table."
     ),
-    div(class = "startup-drug-groups", groups),
-    footer = actionButton("startup_ok", "Start", class = "btn-primary"),
+    div(class = "startup-drug-groups startup-drug-view", `data-startup-view` = "category", groups),
+    div(
+      class = "startup-drug-all startup-drug-view", `data-startup-view` = "all",
+      style = "display: none;",
+      checkboxGroupInput(
+        inputId = STARTUP_ALL_DRUGS_INPUT,
+        label = NULL,
+        choices = stats::setNames(allDrugs, helpDrugTitle(allDrugs)),
+        selected = intersect(allDrugs, selected)
+      )
+    ),
+    footer = NULL,
     easyClose = FALSE,
     size = "l"
   )
