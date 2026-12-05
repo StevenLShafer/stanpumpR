@@ -823,6 +823,18 @@ STARTUP_UNITS <- list(
 )
 # Blank rows below the chosen drugs, to type into
 STARTUP_BLANK_ROWS <- 6L
+# Entries the startup menu offers in a category although they have none in the
+# library (Steven L. Shafer, 2026-12-04: "in 'all drugs' please include
+# ventilation (yes, I know it's not a drug, but it is available in the drug
+# menu), oxygen, air, and nitrous oxide. These should also be added to the
+# 'Inhaled anesthetic' drugs").  Menu only: given a Category in
+# drugDefaults_global.csv they would need a pregnancy row, a therapeutic range
+# and an FDA label, which a carrier gas and the ventilator do not have.
+STARTUP_EXTRA_CHOICES <- list(
+  "Inhaled anesthetics" = c("air", "oxygen", "ventilation")
+)
+# The startup menu's alphabetical list of every drug it offers
+STARTUP_ALL_DRUGS_INPUT <- "startupDrugs_all"
 
 MINS_PER_HOUR <- 60
 MINS_PER_DAY  <- 60 * 24

@@ -588,9 +588,7 @@ app_server <- function(input, output, session) {
     if (!startupMenuOpen) return(FALSE)
     startupMenuOpen <<- FALSE
     removeModal()
-    chosen <- unlist(lapply(DRUG_CATEGORIES, function(category) {
-      input[[startupDrugInputId(category)]]
-    }), use.names = FALSE)
+    chosen <- startupChosenDrugs(input)
     outputComments("Starting with:", paste(chosen, collapse = ", "))
     # Its times are all "0", the same in every format: written in the
     # format the table already has.
