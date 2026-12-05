@@ -1695,6 +1695,7 @@ helpPhysiologyKe0Table <- function()
 #' @noRd
 helpPhysiologyPropofolTable <- function()
 {
+  if (!is.null(.physiologyCache$propofolTable)) return(.physiologyCache$propofolTable)
   if (is.null(physiologyRow("propofol"))) return("")
   dose <- data.frame(Drug = "propofol", Time = 0, Dose = 2, Units = "mg/kg",
                      stringsAsFactors = FALSE)
@@ -1712,11 +1713,46 @@ helpPhysiologyPropofolTable <- function()
             helpFormatNumber(max(e$Y)),
             helpFormatNumber(e$Time[which.max(e$Y)]))
   }, character(1))
-  paste(c(
+  .physiologyCache$propofolTable <- paste(c(
     "| Cardiac output | ke0 (/min) | Plasma at 1 min (mcg/mL) | Peak effect site (mcg/mL) | Time of peak (min) |",
     "|---|---|---|---|---|",
     rows
   ), collapse = "\n")
+}
+
+#' The simulated tables of the Physiology help page, built once
+#'
+#' The four tables the page simulates with fixed inputs (about a minute
+#' together, three quarters of it the gas engine) are kept for the R process
+#' in .physiologyCache.  The deploy workflows build them with the help search
+#' index and ship them in the same file (helpSearchIndexWrite()), and
+#' helpSearchIndexShipped() puts them back as the worker starts, so the first
+#' visitor to the page does not wait for them.
+#' @returns the four tables, named by their key in .physiologyCache
+#' @noRd
+helpPhysiologyTablesBuild <- function()
+{
+  list(propofolTable = helpPhysiologyPropofolTable(),
+       gasTable = helpPhysiologyGasTable(),
+       temperatureTable = helpPhysiologyTemperatureTable(),
+       altitudeTable = helpPhysiologyAltitudeTable())
+}
+
+#' Put shipped Physiology tables into the cache
+#' @param tables a list as helpPhysiologyTablesBuild() returns, untrusted in
+#'   shape: only its four names, each one string, are taken
+#' @returns the names put back, invisibly
+#' @noRd
+helpPhysiologyTablesRestore <- function(tables)
+{
+  keys <- c("propofolTable", "gasTable", "temperatureTable", "altitudeTable")
+  if (!is.list(tables)) return(invisible(character(0)))
+  ok <- keys[vapply(keys, function(k) {
+    x <- tables[[k]]
+    is.character(x) && length(x) == 1 && !is.na(x)
+  }, logical(1))]
+  for (k in ok) assign(k, tables[[k]], envir = .physiologyCache)
+  invisible(ok)
 }
 
 #' The generated help block `physiology-gas-table`: sevoflurane and nitrous

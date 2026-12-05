@@ -272,7 +272,11 @@ helpLinkInvestigators <- function(html, context = c("prose", "citation"), exclud
   html <- enc2utf8(html)
 
   # Tags and text, alternating; text inside a link or code is left alone
-  tokens <- regmatches(html, gregexpr("<[^>]*>|[^<]+", html, perl = TRUE))[[1]]
+  # (matched in bytes: regmatches() counts characters in a UTF-8 string from
+  # its start for every piece, 2.5 s for the Physiology page's 330,000
+  # characters, where bytes take a few milliseconds and give the same pieces)
+  tokens <- regmatches(html, gregexpr("<[^>]*>|[^<]+", html, perl = TRUE, useBytes = TRUE))[[1]]
+  Encoding(tokens) <- "UTF-8"
   isTag <- startsWith(tokens, "<")
   # An <a> is not valid inside an SVG <text>, so a figure's labels are left alone
   skipTags <- "(a|code|pre|script|style|svg)"
@@ -288,8 +292,13 @@ helpLinkInvestigators <- function(html, context = c("prose", "citation"), exclud
   reg <- reg[!reg$key %in% exclude, ]
   # Only the surnames that occur at all are worth a regular expression
   lastWord <- sub(".* ", "", reg$surname)
-  present <- vapply(lastWord, function(w) any(grepl(w, text, fixed = TRUE)), logical(1))
+  # Which text pieces hold each surname's last word: a name's patterns are run
+  # on those alone, which gives the same text (a match contains its surname,
+  # which the placeholders below keep) and a fifth less time over every page
+  holds <- lapply(lastWord, function(w) grepl(w, text, fixed = TRUE))
+  present <- vapply(holds, any, logical(1))
   reg <- reg[present, ]
+  holds <- holds[present]
   patterns <- lapply(seq_len(nrow(reg)), function(i) helpNamePatterns(reg$surname[i], reg$initial[i]))
 
   # Placeholders keep a match from being matched again by a later pattern;
@@ -298,11 +307,13 @@ helpLinkInvestigators <- function(html, context = c("prose", "citation"), exclud
   # First the full forms (given names or initials), so that "James" in
   # "James R. Jacobs" is Jacobs's given name before it can be W. P. T. James.
   for (i in seq_len(nrow(reg))) {
-    text <- gsub(paste0("(", patterns[[i]]$full, ")"), mark(reg$key[i]), text, perl = TRUE)
+    h <- holds[[i]]
+    text[h] <- gsub(paste0("(", patterns[[i]]$full, ")"), mark(reg$key[i]), text[h], perl = TRUE)
   }
   for (i in seq_len(nrow(reg))) {
     if (reg$ambiguous[i] || is.null(patterns[[i]]$bare)) next
-    text <- gsub(paste0("(", patterns[[i]]$bare, ")"), mark(reg$key[i]), text, perl = TRUE)
+    h <- holds[[i]]
+    text[h] <- gsub(paste0("(", patterns[[i]]$bare, ")"), mark(reg$key[i]), text[h], perl = TRUE)
   }
   for (term in terms) {
     text <- gsub(paste0("((?<!\\p{L})", term$pattern, "(?!\\p{L})(?![^\\x01\\x03\\x04\\x06]*[\\x03\\x06]))"),

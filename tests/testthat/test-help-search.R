@@ -173,7 +173,17 @@ test_that("the index the deploy ships is read only for the commit it was built f
   local_mocked_bindings(helpSearchIndex = function(...) {
     index <- fakeFullIndex()
     index
+  },
+  # The Physiology page's simulated tables ship in the same file
+  helpPhysiologyTablesBuild = function() list(gasTable = "| shipped gas table |",
+                                              altitudeTable = 7))
+  keys <- c("propofolTable", "gasTable", "temperatureTable", "altitudeTable")
+  saved <- mget(keys, envir = .physiologyCache, ifnotfound = list(NULL))
+  withr::defer({
+    suppressWarnings(rm(list = keys, envir = .physiologyCache))
+    for (k in keys) if (!is.null(saved[[k]])) assign(k, saved[[k]], envir = .physiologyCache)
   })
+  suppressWarnings(rm(list = keys, envir = .physiologyCache))
   dir <- withr::local_tempdir()
   path <- file.path(dir, HELP_SEARCH_INDEX_FILE)
   expect_error(helpSearchIndexWrite(path, commit = ""), "needs the commit")
@@ -192,8 +202,12 @@ test_that("the index the deploy ships is read only for the commit it was built f
   expect_message(expect_false(helpSearchIndexShipped(path, NA_character_)), "not used")
   expect_false(helpSearchIndexBuilt())
 
+  expect_null(.physiologyCache$gasTable)
   expect_true(helpSearchIndexShipped(path, "abc1234def"))
   expect_true(helpSearchIndexBuilt())
+  # the shipped table is put back, and one that is not a string is not
+  expect_equal(.physiologyCache$gasTable, "| shipped gas table |")
+  expect_null(.physiologyCache$altitudeTable)
   expect_equal(helpSearch("text of drugs/propofol")$id[1], "drugs/propofol")
 
   # another layout, or other pages, are set aside
@@ -212,6 +226,7 @@ test_that("the index the deploy ships is read only for the commit it was built f
 test_that("run_app() reads the index shipped beside its config file", {
   localSearchState()
   local_mocked_bindings(helpSearchIndex = function(...) fakeFullIndex(),
+                        helpPhysiologyTablesBuild = function() list(),
                         app_ui = function(...) shiny::tags$div())
   dir <- withr::local_tempdir()
   config <- file.path(dir, "config.yml")
