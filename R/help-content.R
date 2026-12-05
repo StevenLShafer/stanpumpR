@@ -590,9 +590,11 @@ helpSearchIndexWrite <- function(path = HELP_SEARCH_INDEX_FILE, commit) {
   # fails leaves no file for the deploy to send (CodeRabbit on #1075)
   partial <- tempfile(".help-search-index-", tmpdir = dirname(path), fileext = ".rds")
   on.exit(unlink(partial), add = TRUE)
+  # The Physiology page's simulated tables, which its first visitor would
+  # otherwise wait a minute for (helpPhysiologyTablesBuild())
   saveRDS(list(format = HELP_SEARCH_INDEX_FORMAT, commit = commit,
                version = as.character(utils::packageVersion("stanpumpR")),
-               index = index),
+               index = index, physiologyTables = helpPhysiologyTablesBuild()),
           partial, compress = "xz")
   if (file.exists(path)) unlink(path)
   if (!file.rename(partial, path)) stop("helpSearchIndexWrite() could not write ", path)
@@ -630,6 +632,7 @@ helpSearchIndexShipped <- function(path = .sprglobals$helpSearchIndexFile,
     return(refuse("its pages are not this build's"))
   }
   .sprglobals$helpSearchIndex <- helpIndexWithText(index, index$text)
+  helpPhysiologyTablesRestore(shipped$physiologyTables)
   TRUE
 }
 

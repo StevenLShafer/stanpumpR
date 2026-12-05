@@ -221,3 +221,23 @@ test_that("the pop-up collects what the page says about the person", {
   expect_null(helpInvestigatorModal(NULL, data))
   expect_null(helpInvestigatorModal(c("eleveld-d", "kim-t"), data))
 })
+
+# The Physiology help page (330,000 characters, with degree signs) spent 2.5 s
+# splitting its HTML into tags and text, regmatches() counting UTF-8
+# characters from the start of the string for every piece; split in bytes it
+# takes milliseconds and the pieces are the same.
+test_that("a long page with non-ASCII text is linked quickly and intact", {
+  reg <- helpInvestigatorsCached()$registry
+  someone <- reg[!reg$citationOnly & !reg$ambiguous & !is.na(reg$initial), ][1, ]
+  para <- paste0("<p>At 37 °C (", someone$surname, ") the résumé says ",
+                 "<code>", someone$surname, "</code>.</p>")
+  html <- paste(rep(para, 6000), collapse = "\n")
+  elapsed <- system.time(out <- helpLinkInvestigators(html))[["elapsed"]]
+  expect_lt(elapsed, 5)
+  expect_equal(Encoding(out), "UTF-8")
+  expect_true(grepl("37 °C", out, fixed = TRUE))
+  expect_true(grepl("résumé", out, fixed = TRUE))
+  # the text is the same once the links are taken out, and code is left alone
+  expect_equal(gsub("<a [^>]*>|</a>", "", out), html)
+  expect_true(grepl(paste0("<code>", someone$surname, "</code>"), out, fixed = TRUE))
+})
