@@ -41,14 +41,18 @@ stanpumpR's pharmacokinetics: it takes an effect-site concentration and
 returns probabilities.
 
 Both drugs are read in ng/mL, which is not what the library plots for
-morphine.  Oliceridine's \code{Concentration.Units} is \code{ng} and
-morphine's is \code{mcg}, so a morphine series taken from a simulation is
-in mcg/mL and must be multiplied by 1000 before it comes here.  Scale it
-with \code{mcgPerMlScale()}, as the tolerance and percent-effect panels do,
-rather than by hand.
+morphine.  Oliceridine's \code{Concentration.Units} is \code{ng}, so a
+simulated oliceridine series arrives in ng/mL already.  Morphine's is
+\code{mcg}, so a simulated morphine series is in mcg/mL and has to be
+multiplied by 1000 first: \code{opioidUtility(ce * 1000, "morphine")}.  A
+morphine effect-site concentration of 0.02 mcg/mL is 20 ng/mL, where the
+utility is -0.31; passed as 0.02 it reads as nearly zero.
 }
 \examples{
 opioidUtility(c(5, 10, 20), "oliceridine")
+
+# Morphine is plotted in mcg/mL, so scale a simulated series to ng/mL.
+opioidUtility(c(0.005, 0.02) * 1000, "morphine")
 
 }
 \references{

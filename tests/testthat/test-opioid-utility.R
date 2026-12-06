@@ -62,8 +62,15 @@ test_that("the ng/mL convention is the one the library plots for oliceridine", {
   lib <- getDrugDefaultsGlobal()
   expect_equal(lib$Concentration.Units[lib$Drug == "oliceridine"], "ng")
   expect_equal(lib$Concentration.Units[lib$Drug == "morphine"], "mcg")
+  # ng and mcg are a thousandfold apart in the library's own reckoning, which
+  # is the fact the help page's conversion rests on.  mcgPerMlScale() converts
+  # TO mcg/mL, so it is not the conversion this function wants: a morphine
+  # series has to be multiplied by 1000 to reach ng/mL.
   expect_equal(mcgPerMlScale("ng"), 1e-3)
   expect_equal(mcgPerMlScale("mcg"), 1)
+  expect_equal(opioidUtility(0.02 * 1000, "morphine")$utility, -0.31,
+               tolerance = 0.01)
+  expect_lt(opioidUtility(0.02, "morphine")$utility, 1e-6)
   # The paper's parameters are the library's oliceridine band, in ng/mL.
   expect_equal(OPIOID_UTILITY_PARAMETERS$oliceridine$cx,
                lib$Typical[lib$Drug == "oliceridine"])
