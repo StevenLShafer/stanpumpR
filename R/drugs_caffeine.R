@@ -67,9 +67,9 @@
 # (3) The Discussion compares the oral clearance with other studies' on a base
 # basis and finds agreement.  And the study-2 report itself, Haller 2004 (ref
 # 14; Clin Pharmacol Ther 75:259-273, PMID 15060505), says in its abstract
-# that its subjects ingested "200 mg caffeine".  [decision] If Haller 2004's
-# Methods show a citrate dose entered as citrate, every volume and clearance
-# halves; its full text is a row of papers/pending-work.csv.
+# that its subjects ingested "200 mg caffeine".  Blanchard and Sawers 1983,
+# which no fit here saw, settles it (below): on the citrate reading the
+# oral AUC would be 2.3 times theirs, on the base reading 1.14.
 #
 # THE INTRAVENOUS ROUTE (Lammers 2017)
 # ====================================
@@ -120,7 +120,7 @@
 # bioavailability, which Lammers measured at 0.97.  [decision] Shafer may
 # prefer one model for both routes (Lammers' with its F 0.97 and the fixed
 # ka, or its disposition with Csajka's ka), which would give every dose one
-# clearance.
+# clearance; Blanchard and Sawers 1983 (below) lies midway between the two.
 #
 # Doses by vein are entered as caffeine (mg, mg/kg, mg/hr, mg/kg/hr), as
 # caffeine citrate (mg citrate, mg/kg citrate: half caffeine, the Cafcit
@@ -129,10 +129,43 @@
 # mg/mL Caffeine)", American Regent's label, a product marketed without FDA
 # approval); the doseProducts block converts the last two to caffeine.
 #
-# Blanchard and Sawers 1983 (Eur J Clin Pharmacol 24:93-98, PMID 6832208;
-# intravenous infusion and oral solution, 5 mg/kg, in the same 10 young men;
-# F 108.3 +/- 3.6% in its abstract) would check this route against an
-# unfitted study, and is a row of papers/pending-work.csv.
+# CHECKED AGAINST A STUDY NEITHER FIT SAW
+# =======================================
+# Blanchard J, Sawers SJA.  The absolute bioavailability of caffeine in man.
+# Eur J Clin Pharmacol 1983;24:93-98 (doi 10.1007/BF00613933; read on the PDF
+# Steven L. Shafer supplied on 2026-12-06, Table 1 on the page image).  Ten
+# healthy young men (21.8 years, 79.5 kg, 64-106; no height printed), 9
+# nonsmokers, caffeine abstinent for 72 h, crossover: 5 mg/kg (assayed,
+# 385.5 mg, 4.85 mg/kg) of Caffeine and Sodium Benzoate Injection USP
+# diluted in saline and infused over 30 minutes, and 393.3 mg (4.94 mg/kg)
+# of caffeine in 200 mL of water by mouth; HPLC plasma, 0.5 mcg/mL limit,
+# to 24 h.  Table 1, normalized to exactly 5 mg/kg: AUC 4213.8 mcg.min/mL
+# intravenously (clearance 1.19 mL/min/kg, 5.66 L/h at 79.5 kg) and 4188.2
+# by mouth; F 108.3 +/- 3.6%; oral Cmax 10.0 mcg/mL at 29.8 min.  At 79.5
+# kg and 5 mg/kg, with the published values (the switch off, there being no
+# height), this file gives:
+#
+#     intravenous, over 30 min    AUC 3576, 0.85 of Blanchard's (Lammers' CL
+#                                 6.67 L/h against 5.66)
+#     by mouth                    AUC 4789, 1.14 of Blanchard's (Csajka's
+#                                 CL/F 4.98 L/h); Cmax 9.1 against 10.0,
+#                                 at 55 min against 29.8 (an aqueous solution;
+#                                 Csajka does not say what form the 200 mg
+#                                 was)
+#
+# so Blanchard's men lie between the two fits, each within 15%, well inside
+# either source's 35-38% between-subject variability.  It also settles the
+# oral DOSE BASIS above: read as caffeine citrate, Csajka's doses would halve
+# CL/F and V/F and put the oral AUC at 2.3 times Blanchard's.  Two limits.
+# Five of Blanchard's ten intravenous curves, sampled every 5 minutes during
+# the infusion of about 390 mg, needed two compartments, so a distribution
+# phase is there in some people, which Lammers' one compartment (a 50 mg
+# dose, 2-minute sampling) could not separate; the first minutes after a
+# large fast bolus may be higher than drawn.  And Blanchard's Table 1 gives
+# the mean intravenous beta as 0.00228 /min (5.1 h), where the Results give
+# a harmonic mean half-life of 4.1 h, which needs 0.00282: one of the two is
+# misprinted (the oral pair agree, 0.00258 and 4.5 h); the areas do not
+# depend on it.
 #
 # caffeineNeonatal (Lee 2002, preterm neonates) is a different population,
 # so the program's model selection (R/modelSelection.R) has nothing to choose

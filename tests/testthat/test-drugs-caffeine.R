@@ -132,6 +132,33 @@ test_that("an intravenous dose follows the one-compartment solution, an oral dos
                tolerance = 1e-8)
 })
 
+test_that("both routes agree with Blanchard and Sawers 1983, which neither fit saw", {
+  # Blanchard J, Sawers SJA, Eur J Clin Pharmacol 1983;24:93-98, Table 1: ten
+  # men of 79.5 kg given 5 mg/kg by vein (infused over 30 min) and by mouth;
+  # areas normalized to exactly 5 mg/kg.  No height printed, so the published
+  # values (switch off).
+  w <- 79.5
+  auc <- function(dt, k) {
+    r <- simulateDrugsWithCovariates(dt, events, w, 180, 21.8, "male", 6000, FALSE,
+                                     adjustToFFM = FALSE)$caffeine$wide
+    sum(diff(r$Time) * (head(r$Plasma, -1) + tail(r$Plasma, -1)) / 2) +
+      r$Plasma[nrow(r)] / k
+  }
+  iv <- auc(data.frame(Drug = "caffeine", Time = c(0, 30), Dose = c(5 * w * 2, 0),
+                       Units = "mg/hr"), 6.67 / 50.5 / 60)
+  po <- auc(data.frame(Drug = "caffeine", Time = 0, Dose = 5 * w, Units = "mg PO"),
+            0.083 / 38.6)
+  # the exact areas, dose over clearance
+  expect_equal(iv, 5 * w / (6.67 / 60), tolerance = 1e-3)   # trapezoids
+  expect_equal(po, 5 * w / 0.083, tolerance = 1e-3)
+  # within 15% of the measured 4213.8 and 4188.2 mcg.min/mL, one each side
+  expect_equal(round(iv / 4213.8, 2), 0.85)
+  expect_equal(round(po / 4188.2, 2), 1.14)
+  # and the dose basis: read as caffeine citrate, Csajka's CL/F would halve
+  # and the oral area would be 2.3 times the measured one
+  expect_gt(2 * po / 4188.2, 2.2)
+})
+
 test_that("caffeine citrate and caffeine and sodium benzoate are half caffeine", {
   run <- function(dose, units) max(simulateDrugsWithCovariates(
     data.frame(Drug = "caffeine", Time = 0, Dose = dose, Units = units),

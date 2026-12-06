@@ -30,7 +30,21 @@ By vein, enter whichever form is given; stanpumpR converts it to caffeine:
 - **mg caffeine and sodium benzoate** is the US injection for adults, ordered by the weight of the pair: each mL holds 250 mg of caffeine and sodium benzoate, 125 mg of it caffeine. So 500 mg caffeine and sodium benzoate is 250 mg of caffeine. Its label says to give it by slow intravenous injection, and that the product has not been approved by the FDA.
 - **mg citrate** and **mg/kg citrate** are caffeine citrate, which is half caffeine (20 mg of caffeine citrate is 10 mg of caffeine). It is the form given to premature infants (see [caffeine in preterm neonates](help:drugs/caffeineNeonatal)).
 
-The oral study does not say plainly which form its doses were. Its Methods call the 200 mg "caffeine sulphate" and its Results call it "caffeine citrate". stanpumpR reads them as caffeine for three reasons. The herbal dose was assayed as caffeine and was fitted together with the 200 mg. A citrate dose read as caffeine would have made the herbal product look about twice as available, and it was not. And the volume, 0.5 to 0.7 L/kg over the subjects' weights, is caffeine's familiar volume of total body water.
+The oral study does not say plainly which form its doses were. Its Methods call the 200 mg "caffeine sulphate" and its Results call it "caffeine citrate". stanpumpR reads them as caffeine. The herbal dose was assayed as caffeine and was fitted together with the 200 mg, and a citrate dose read as caffeine would have made the herbal product look about twice as available, which it did not. The volume, 0.5 to 0.7 L/kg over the subjects' weights, is caffeine's familiar volume of total body water. And a study neither model saw (next section) measured an oral exposure within 14% of what this reading predicts; the citrate reading would predict 2.3 times it.
+
+### Checked against a study neither model saw
+
+Blanchard and Sawers (*Eur J Clin Pharmacol* 1983;24:93-98) gave ten young men, averaging 79.5 kg, caffeine 5 mg/kg both ways a week apart: by vein as caffeine and sodium benzoate injection infused over 30 minutes, and by mouth in 200 mL of water. Neither model was fitted to their data. For their average man and dose:
+
+| | Measured (Blanchard and Sawers) | stanpumpR |
+|---|---|---|
+| Area under the curve by vein | 4214 mcg·min/mL | 3576 (15% lower) |
+| Area under the curve by mouth | 4188 mcg·min/mL | 4789 (14% higher) |
+| Peak by mouth | 10.0 mcg/mL at 30 minutes | 9.1 mcg/mL at 55 minutes |
+
+Their men fall between the two studies stanpumpR uses, each within 15%, far inside the 35 to 38% by which people differ in either study. Caffeine dissolved in water was absorbed faster than in the oral study.
+
+Five of their ten intravenous curves, sampled every 5 minutes during the infusion of about 390 mg, needed two compartments. So caffeine does distribute in some people over the first minutes, which the one-compartment model, fitted to a 50 mg dose, could not separate. After a large dose given quickly, the first minutes may be higher than drawn.
 
 ### What the model leaves out
 
