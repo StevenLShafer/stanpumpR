@@ -66,6 +66,7 @@ OPIOID_UTILITY_PARAMETERS <- list(
 #' A 50% rise in the cold-pressor withdrawal latency, and a 25% fall in the
 #' hypercapnic ventilatory response.  Dahan 2020 tested analgesia thresholds
 #' from 10% to 200% and presents the 50% one.
+#' @aliases OPIOID_UTILITY_DEPRESSION
 #' @keywords internal
 OPIOID_UTILITY_ANALGESIA <- 0.50
 OPIOID_UTILITY_DEPRESSION <- 0.25
@@ -84,7 +85,14 @@ OPIOID_UTILITY_DEPRESSION <- 0.25
 #' stanpumpR's pharmacokinetics: it takes an effect-site concentration and
 #' returns probabilities.
 #'
-#' @param ce effect-site concentration, ng/mL
+#' Both drugs are read in ng/mL, which is not what the library plots for
+#' morphine.  Oliceridine's \code{Concentration.Units} is \code{ng} and
+#' morphine's is \code{mcg}, so a morphine series taken from a simulation is
+#' in mcg/mL and must be multiplied by 1000 before it comes here.  Scale it
+#' with \code{mcgPerMlScale()}, as the tolerance and percent-effect panels do,
+#' rather than by hand.
+#'
+#' @param ce effect-site concentration, ng/mL, for either drug
 #' @param drug \code{"oliceridine"} or \code{"morphine"}
 #' @param analgesia the rise in withdrawal latency that counts as analgesia
 #' @param depression the fall in the hypercapnic ventilatory response that

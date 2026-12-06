@@ -2,6 +2,7 @@
 % Please edit documentation in R/opioidUtility.R
 \name{OPIOID_UTILITY_ANALGESIA}
 \alias{OPIOID_UTILITY_ANALGESIA}
+\alias{OPIOID_UTILITY_DEPRESSION}
 \title{The thresholds the utility function is defined at}
 \usage{
 OPIOID_UTILITY_ANALGESIA

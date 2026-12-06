@@ -54,3 +54,17 @@ test_that("a bad argument is refused and zero gives zero", {
   expect_error(opioidUtility(1, "morphine", depression = 1), "between 0 and 1")
   expect_equal(opioidUtility(0, "morphine")$utility, 0)
 })
+
+test_that("the ng/mL convention is the one the library plots for oliceridine", {
+  # opioidUtility() reads both drugs in ng/mL, which is oliceridine's own
+  # plotted unit and a thousandfold away from morphine's.  A row that changes
+  # should fail here rather than silently move a caller's curve.
+  lib <- getDrugDefaultsGlobal()
+  expect_equal(lib$Concentration.Units[lib$Drug == "oliceridine"], "ng")
+  expect_equal(lib$Concentration.Units[lib$Drug == "morphine"], "mcg")
+  expect_equal(mcgPerMlScale("ng"), 1e-3)
+  expect_equal(mcgPerMlScale("mcg"), 1)
+  # The paper's parameters are the library's oliceridine band, in ng/mL.
+  expect_equal(OPIOID_UTILITY_PARAMETERS$oliceridine$cx,
+               lib$Typical[lib$Drug == "oliceridine"])
+})

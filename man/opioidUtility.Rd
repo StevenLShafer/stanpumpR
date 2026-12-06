@@ -12,7 +12,7 @@ opioidUtility(
 )
 }
 \arguments{
-\item{ce}{effect-site concentration, ng/mL}
+\item{ce}{effect-site concentration, ng/mL, for either drug}
 
 \item{drug}{\code{"oliceridine"} or \code{"morphine"}}
 
@@ -39,6 +39,13 @@ venous sampling, and the thresholds were chosen by the authors.  The
 function is a property of the published pharmacodynamic model, not of
 stanpumpR's pharmacokinetics: it takes an effect-site concentration and
 returns probabilities.
+
+Both drugs are read in ng/mL, which is not what the library plots for
+morphine.  Oliceridine's \code{Concentration.Units} is \code{ng} and
+morphine's is \code{mcg}, so a morphine series taken from a simulation is
+in mcg/mL and must be multiplied by 1000 before it comes here.  Scale it
+with \code{mcgPerMlScale()}, as the tolerance and percent-effect panels do,
+rather than by hand.
 }
 \examples{
 opioidUtility(c(5, 10, 20), "oliceridine")
