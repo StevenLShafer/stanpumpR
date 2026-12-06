@@ -2,7 +2,7 @@
 % Please edit documentation in R/drugs_caffeine.R
 \name{caffeine}
 \alias{caffeine}
-\title{Caffeine in adults, oral (Csajka 2005) and intravenous (Lammers 2017)}
+\title{Caffeine in adults, intravenous and oral (Lammers 2017, Csajka 2005)}
 \usage{
 caffeine(weight, height, age, sex, adjustToFFM = TRUE)
 }
@@ -26,9 +26,8 @@ it also sets the weight the creatinine-clearance estimate uses.}
 a list in the shape \code{getDrugPK()} expects
 }
 \description{
-One compartment for each route, each from its own fit: by mouth with
-first-order absorption and apparent oral parameters, by vein from a joint
-intravenous and oral fit.  Dosed as caffeine (base), or by vein as caffeine
-citrate or caffeine and sodium benzoate; see the header of
-\code{R/drugs_caffeine.R}.
+One compartment: Lammers' systemic disposition and oral bioavailability
+for every route, with Csajka's oral absorption rate.  Dosed as caffeine
+(base), or by vein as caffeine citrate or caffeine and sodium benzoate; see
+the header of \code{R/drugs_caffeine.R}.
 }

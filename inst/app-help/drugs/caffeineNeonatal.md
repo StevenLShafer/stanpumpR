@@ -9,7 +9,7 @@ At 1.1 kg that is a clearance of 6.2 mL/h, a volume of 0.95 L (0.87 L/kg) and a 
 
 ### Who it describes
 
-Preterm neonates in the first weeks of treatment, from about 0.7 to 1.8 kg. Caffeine clearance rises steeply over the first months as the liver's CYP1A2 matures (by 9 months it approximates the adult's, the label says), and postnatal age was not available in this study, so the model reads neither age nor gestational age, and in an older infant, a child or an adult it is far too slow. It is named for its population so that it cannot be mistaken for an adult model. For adults, see [caffeine](help:drugs/caffeine), by mouth.
+Preterm neonates in the first weeks of treatment, from about 0.7 to 1.8 kg. Caffeine clearance rises steeply over the first months as the liver's CYP1A2 matures (by 9 months it approximates the adult's, the label says), and postnatal age was not available in this study, so the model reads neither age nor gestational age, and in an older infant, a child or an adult it is far too slow. It is named for its population so that it cannot be mistaken for an adult model. For adults, see [caffeine](help:drugs/caffeine), by mouth and by vein.
 
 ### Dose
 
