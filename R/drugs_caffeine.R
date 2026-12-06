@@ -144,7 +144,23 @@
 # between today.  [decision] Shafer may want the two folded into one caffeine
 # group chosen by age, as the chemotherapy drugs are; caffeineNeonatal reads
 # no age, and the nearest-population rule would hand a child the neonatal
-# model, which is far too slow for a child.
+# model, which is far too slow for a child.  No published model spans
+# neonates to adults (PubMed, searched 2026-12-06).  At the same patient the
+# two models' clearances differ 42-fold at 1.1 kg and 34-fold at 3 months,
+# with Adjust weight to fat-free mass ticked.  The bridge proposed to Shafer
+# on 2026-12-06 is a third, derived candidate, caffeinePediatric.  Its
+# clearance would be this model's scaled clearance times a sigmoid in
+# postmenstrual age (reading Gestational age at birth), fitted to the
+# neonatal and infant studies whose rows in papers/pending-work.csv carry
+# the drug key caffeine.  From their abstracts alone, half-maturation falls
+# near 58 weeks with a Hill coefficient near 7.  He deferred it on
+# 2026-12-06 ("For now I mostly need the adult model").  [decision] Four
+# questions for him: (1) build it at all; (2) postmenstrual age alone, or
+# with postnatal age, since Charles 2008 and Engbers 2021 show clearance
+# rising after birth faster than postmenstrual age predicts; (3) an age term
+# on volume (Lee 2002's printed volume is 0.87 L/kg at 1.1 kg, Charles
+# 2008's 0.84, this model's 0.77); (4) three candidates chosen by age, or
+# one continuous model for every age.
 #
 # WHAT IS NOT IN THE MODEL
 # ========================
