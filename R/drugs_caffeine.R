@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# Caffeine in adults, oral (Csajka 2005): one compartment, first-order absorption
+# Caffeine in adults, oral (Csajka 2005) and intravenous (Lammers 2017)
 # -----------------------------------------------------------------------------
 # Units: time in minutes, volumes in liters, clearances in L/min; amounts in
 # mg of caffeine base, so the plotted concentration is mg/L (mcg/mL).
@@ -7,13 +7,14 @@
 # Drafted by Claude Code, 2026-12-06, at the request of Steven L. Shafer ("Add
 # oral and iv caffeine if not already there").  The library held only
 # caffeineNeonatal (Lee 2002: intravenous caffeine citrate in preterm
-# neonates).  This file adds the adult oral drug.  Every number below was read
-# on the PDF of the source (PMID_15752380.pdf in the archive): the Methods
-# (equations 1-4), the Results, Table 1 and Table 3 (printed p. 344, confirmed
-# on the page image).
+# neonates).  This file adds caffeine for adults, by mouth and by vein, each
+# route from its own fit.  Every number below was read on the PDF of its
+# source: for the oral route PMID_15752380.pdf in the archive (the Methods,
+# equations 1-4, the Results, Table 1 and Table 3, printed p. 344, confirmed
+# on the page image); for the intravenous route PMID_28229374.pdf (below).
 #
-# THE SOURCE
-# ==========
+# THE ORAL ROUTE (Csajka 2005)
+# ============================
 # Csajka C, Haller CA, Benowitz NL, Verotta D.  Mechanistic pharmacokinetic
 # modelling of ephedrine, norephedrine and caffeine in healthy subjects.
 # Br J Clin Pharmacol 2005;59:335-345 (doi 10.1111/j.1365-2125.2005.02254.x).
@@ -40,8 +41,8 @@
 #
 # The parameters are APPARENT (CL/F, V/F): "Since no intravenous drug
 # concentration data were available, the absolute bioavailability could not be
-# estimated".  The model is offered only by mouth, so the apparent values are
-# used with F = 1 inside them, and no intravenous dose is offered (below).
+# estimated".  The fit takes oral doses only, so the apparent values are used
+# with F = 1 inside them; intravenous doses go to the intravenous fit (below).
 #
 # Checked against what the fit did not see, in the Discussion: "the t1/2 of 5.4
 # h and the oral clearance of 5.0 l h-1 in subjects not taking oral
@@ -70,26 +71,75 @@
 # Methods show a citrate dose entered as citrate, every volume and clearance
 # halves; its full text is a row of papers/pending-work.csv.
 #
-# NO INTRAVENOUS ROUTE
-# ====================
-# Oral data cannot show a distribution phase, so a model fitted to them is
-# wrong in exactly the minutes after an intravenous bolus (Steven L. Shafer's
-# decision on ephedrine, 2026-10-28, AGENTS.md).  No adult intravenous caffeine
-# study could be read in full for this file: Blanchard and Sawers 1983 (Eur J
-# Clin Pharmacol 24:93-98, PMID 6832208; intravenous infusion and oral
-# solution, 5 mg/kg, in the same 10 young men; F 108.3 +/- 3.6% in its
-# abstract) is the source to build the adult intravenous route from, and it is
-# a row of papers/pending-work.csv.  Its abstract (and Newton 1981, PMID
-# 7333346: "completely available at all doses") says oral caffeine is
-# completely absorbed, which is why apparent and absolute are near each other
-# here; that is context, not a number this model uses.
+# THE INTRAVENOUS ROUTE (Lammers 2017)
+# ====================================
+# Intravenous doses are disposed of by a model fitted to intravenous data,
+# never by the oral fit: oral data cannot show a distribution phase, so a
+# model fitted to them alone would be wrong in exactly the minutes after an
+# intravenous bolus (Steven L. Shafer's decision on ephedrine, 2026-10-28,
+# AGENTS.md).  The source is the paper the library's metoprolol already
+# comes from, read on its PDF (PMID_28229374.pdf in the archive; Table 3,
+# printed p. 1237, on the page image, the text layer scrambling it):
 #
-# caffeineNeonatal and this drug are different routes and populations, so the
-# program's model selection (R/modelSelection.R) has nothing to choose between
-# today.  [decision] When the adult intravenous route arrives, Shafer may want
-# the two folded into one caffeine group chosen by age, as the chemotherapy
-# drugs are; caffeineNeonatal reads no age, and the nearest-population rule
-# would hand a child the neonatal model, which is far too slow for a child.
+# Lammers LA, Achterbergh R, van Schaik RHN, Romijn JA, Mathot RAA.  Effect
+# of short-term fasting on systemic cytochrome P450-mediated drug metabolism
+# in healthy subjects: a randomized, controlled, crossover study using a
+# cocktail approach.  Clin Pharmacokinet 2017;56:1231-1244
+# (doi 10.1007/s40262-017-0515-7).  Twelve healthy white men (Table 1:
+# median 23 years, 19-33; 186 cm; 80 kg, 68-103), nonsmokers, no caffeine for
+# a day before, given caffeine 50 mg intravenously and 100 mg by mouth as part
+# of a five-drug probe cocktail, after an overnight fast and after 36 hours
+# of fasting; LC-MS/MS plasma (limit 50 ng/mL), sampled 2, 11.5, 15, 29,
+# 41.5, 60, 90 ... minutes and to 9 hours after the intravenous dose.
+# NONMEM, oral and intravenous fitted together; one, two and three
+# compartments were tried and caffeine took one, so even with a sample at 2
+# minutes no distribution phase could be told apart.  Table 3, control:
+#
+#     CL 6.67 L/h (95% CI 5.32-8.02, IIV 34.6%)     V 50.5 L (44.2-56.8)
+#     F  0.97 (0.87-1.07)     ka FIXED at 6 /h (not estimable)
+#
+# 36 hours of fasting raised CL x 1.17 and lowered V x 0.91; neither is
+# applied.  The control is an overnight fast, which is the state of a patient
+# before surgery.  The rate of the intravenous injection is not stated.
+# Caffeine is a probe of CYP1A2 in a cocktail validated for no interaction
+# among its drugs (Turpault et al., the paper's ref 9).  The doses are read as
+# caffeine itself, as the paper writes them ("caffeine 50 mg"); a volume of
+# 0.63 L/kg, total body water, says the same.
+#
+# The two routes are run as parallel systems (parallelSystems, getDrugPK(),
+# as meloxicam's are): the oral fit, Csajka's, is the drug's own system and
+# takes only oral doses (routes = PO), Lammers' fit takes only intravenous
+# ones, and the plotted concentration is their sum, each dose disposed of by
+# the model fitted to its route.  Lammers' oral arm is not used: its ka was
+# fixed, its first oral sample being at 1 hour, so it does not describe
+# absorption, and Csajka fitted more subjects (24, women and men, against 12
+# men).  The two clearances differ: Csajka's CL/F 4.98 L/h at the reference
+# man against Lammers' CL 6.67 L/h at his cohort's 80 kg man (5.94 L/h at the
+# reference man after the anchor below), a difference between studies well
+# inside either's 35-38% between-subject variability, and not a
+# bioavailability, which Lammers measured at 0.97.  [decision] Shafer may
+# prefer one model for both routes (Lammers' with its F 0.97 and the fixed
+# ka, or its disposition with Csajka's ka), which would give every dose one
+# clearance.
+#
+# Doses by vein are entered as caffeine (mg, mg/kg, mg/hr, mg/kg/hr), as
+# caffeine citrate (mg citrate, mg/kg citrate: half caffeine, the Cafcit
+# label, CAFFEINE_BASE_PER_CITRATE), or as caffeine and sodium benzoate, the
+# US injection for adults (mg caffeine and sodium benzoate: "250 mg/mL (125
+# mg/mL Caffeine)", American Regent's label, a product marketed without FDA
+# approval); the doseProducts block converts the last two to caffeine.
+#
+# Blanchard and Sawers 1983 (Eur J Clin Pharmacol 24:93-98, PMID 6832208;
+# intravenous infusion and oral solution, 5 mg/kg, in the same 10 young men;
+# F 108.3 +/- 3.6% in its abstract) would check this route against an
+# unfitted study, and is a row of papers/pending-work.csv.
+#
+# caffeineNeonatal (Lee 2002, preterm neonates) is a different population,
+# so the program's model selection (R/modelSelection.R) has nothing to choose
+# between today.  [decision] Shafer may want the two folded into one caffeine
+# group chosen by age, as the chemotherapy drugs are; caffeineNeonatal reads
+# no age, and the nearest-population rule would hand a child the neonatal
+# model, which is far too slow for a child.
 #
 # WHAT IS NOT IN THE MODEL
 # ========================
@@ -118,6 +168,13 @@
 # decided for ranges-only sources on 2026-11-29 (docs/weight-adjustment.md).
 # The cohort was 14 women and 10 men.
 #
+# The intravenous fit has no size covariate either, and Lammers printed his
+# cohort's medians (80 kg, 186 cm, 23 years, 12 men), so with the switch on
+# it is anchored at that man (cohortSizeFactors(), as metoprolol from the same
+# paper is): the reference man's volume is the published one divided by
+# 1.166, his clearance divided by 1.122.  With the switch off the published
+# values hold for everyone.
+#
 # PREGNANCY
 # =========
 # Caffeine's half-life rises two- to threefold late in pregnancy (Knutti 1981,
@@ -142,10 +199,28 @@ CAFFEINE_KA <- 0.064   # /min
 CAFFEINE_OC_DECREASE <- 0.54
 CAFFEINE_HERBAL_LAG  <- 22.2   # min
 
-#' Caffeine in adults, oral (Csajka 2005)
+# Lammers 2017, Table 3 (printed p. 1237), caffeine, control (overnight fast)
+CAFFEINE_IV_CL <- 6.67   # L/h
+CAFFEINE_IV_V  <- 50.5   # L
+# Recorded and not applied (header): Lammers' oral bioavailability, and the
+# 36-hour fast's factors on CL and V
+CAFFEINE_IV_F          <- 0.97
+CAFFEINE_FASTING_CL    <- 1.17
+CAFFEINE_FASTING_V     <- 0.91
+# Lammers 2017, Table 1: the 12 men's medians
+CAFFEINE_IV_COHORT <- list(weight = 80, height = 186, age = 23, men = 12, women = 0)
+
+# Mass of caffeine in one mass of caffeine and sodium benzoate injection: "250
+# mg/mL (125 mg/mL Caffeine)" (American Regent's label)
+CAFFEINE_PER_SODIUM_BENZOATE <- 0.5
+
+#' Caffeine in adults, oral (Csajka 2005) and intravenous (Lammers 2017)
 #'
-#' One compartment with first-order absorption, apparent oral parameters,
-#' dosed as caffeine (base); see the header of \code{R/drugs_caffeine.R}.
+#' One compartment for each route, each from its own fit: by mouth with
+#' first-order absorption and apparent oral parameters, by vein from a joint
+#' intravenous and oral fit.  Dosed as caffeine (base), or by vein as caffeine
+#' citrate or caffeine and sodium benzoate; see the header of
+#' \code{R/drugs_caffeine.R}.
 #'
 #' @inheritParams cefazolin
 #' @returns a list in the shape \code{getDrugPK()} expects
@@ -154,38 +229,69 @@ caffeine <- function(weight, height, age, sex, adjustToFFM = TRUE)
 {
   size <- pkSizeFactors(weight, height, age, sex, adjustToFFM,
                         legacyVolume = 1, legacyClearance = 1)
+  ivSize <- pkSizeFactors(weight, height, age, sex, adjustToFFM,
+                          legacyVolume = 1, legacyClearance = 1,
+                          cohort = do.call(cohortSizeFactors, CAFFEINE_IV_COHORT))
 
-  default <- list(
-    v1  = CAFFEINE_V * size$volume,
-    v2  = 1,                          # placeholders: one compartment
-    v3  = 1,
-    cl1 = CAFFEINE_CL * size$clearance,
-    cl2 = 0,
-    cl3 = 0,
+  # The oral absorption, carried by both systems so that they run on one
+  # time line; the intravenous system receives no oral dose.
+  oral <- list(
     ka_PO = CAFFEINE_KA,
     bioavailability_PO = 1,           # apparent parameters: F is inside them
     tlag_PO = 0
   )
 
+  default <- c(list(
+    v1  = CAFFEINE_V * size$volume,
+    v2  = 1,                          # placeholders: one compartment
+    v3  = 1,
+    cl1 = CAFFEINE_CL * size$clearance,
+    cl2 = 0,
+    cl3 = 0
+  ), oral)
+
+  ivSet <- c(list(
+    v1  = CAFFEINE_IV_V * ivSize$volume,
+    v2  = 1,
+    v3  = 1,
+    cl1 = CAFFEINE_IV_CL / 60 * ivSize$clearance,
+    cl2 = 0,
+    cl3 = 0
+  ), oral)
+
   events <- c(PK_EVENT_DEFAULT)
   PK <- sapply(events, function(x) list(get0(x)))
 
+  scaled <- if (isTRUE(adjustToFFM)) ", scaled by fat-free mass" else ""
   reference <- paste0(
-    "Csajka C et al., Br J Clin Pharmacol 2005;59:335-345: one compartment with ",
+    "Oral: Csajka C et al., Br J Clin Pharmacol 2005;59:335-345: one compartment with ",
     "first-order absorption in 24 healthy adults (22-39 years) given oral caffeine, ",
     "CL/F 0.083 L/min, V/F 38.6 L, ka 0.064 /min (no oral contraceptives)",
     if (isTRUE(adjustToFFM)) ", scaled by fat-free mass about the 70 kg reference man" else "",
-    ". Doses are caffeine (base), by mouth only. ",
-    "https://doi.org/10.1111/j.1365-2125.2005.02254.x"
+    ". https://doi.org/10.1111/j.1365-2125.2005.02254.x ",
+    "Intravenous: Lammers LA et al., Clin Pharmacokinet 2017;56:1231-1244: one ",
+    "compartment in 12 healthy men (50 mg IV), CL 6.67 L/h, V 50.5 L",
+    if (isTRUE(adjustToFFM)) paste0(scaled, " about the cohort's 80 kg man") else "",
+    ". https://doi.org/10.1007/s40262-017-0515-7 ",
+    "Each route uses its own fit; their concentrations are added. Doses are caffeine ",
+    "(base); caffeine citrate and caffeine and sodium benzoate are half caffeine."
   )
 
   list(
     PK = PK,
+    routes = ROUTE_PO,
+    parallelSystems = list(
+      list(name = "Intravenous (Lammers 2017)", routes = ROUTE_IV,
+           PK = list(default = ivSet))
+    ),
     tPeak = 0,          # no effect site
     MEAC = 0,
     typical = 0,
     upperTypical = 0,
     lowerTypical = 0,
-    reference = reference
+    reference = reference,
+    doseProducts = c(stats::setNames(CAFFEINE_BASE_PER_CITRATE, CAFFEINE_SALT),
+                     stats::setNames(CAFFEINE_PER_SODIUM_BENZOATE,
+                                     CAFFEINE_SODIUM_BENZOATE_PRODUCT))
   )
 }

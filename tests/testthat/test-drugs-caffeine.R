@@ -1,7 +1,11 @@
-# Caffeine in adults, oral (R/drugs_caffeine.R): Csajka 2005's one-compartment
-# model with first-order absorption, apparent oral parameters, dosed as
-# caffeine (base).  Drafted by Claude Code, 2026-12-06.  Expectations from the
-# source's Table 3 and Results (PMID_15752380.pdf), not from the drug file.
+# Caffeine in adults (R/drugs_caffeine.R): by mouth, Csajka 2005's
+# one-compartment model with first-order absorption and apparent oral
+# parameters; by vein, Lammers 2017's one compartment, run as a parallel
+# system that takes only intravenous doses.  Dosed as caffeine (base), or by
+# vein as caffeine citrate or caffeine and sodium benzoate.  Drafted by Claude
+# Code, 2026-12-06.  Expectations from the sources' tables (Csajka Table 3,
+# PMID_15752380.pdf; Lammers Tables 1 and 3, PMID_28229374.pdf) and the
+# labels, not from the drug file.
 
 events <- data.frame(Time = double(), Event = character())
 
@@ -74,14 +78,86 @@ test_that("200 mg every 6 hours (qid) accumulates as the half-life predicts", {
   expect_equal(avg, 200 / tau / 0.083, tolerance = 0.01)
 })
 
-test_that("caffeine is offered by mouth only, in mg of caffeine, with no band", {
+test_that("the intravenous fit: CL 6.67 L/h and V 50.5 L at Lammers' cohort man", {
+  iv <- function(...) getDrugPK("caffeine", ...)$parallelSystems[[1]]
+  sys <- iv(70, 170, 35, "male", adjustToFFM = FALSE)
+  expect_equal(sys$routes, ROUTE_IV)
+  # switch off: the published values for everyone
+  for (p in list(c(70, 170, 35), c(50, 160, 60), c(110, 185, 25))) {
+    for (s in c("male", "female")) {
+      set <- iv(p[1], p[2], p[3], s, adjustToFFM = FALSE)$PK$default
+      expect_equal(c(set$cl1 * 60, set$v1), c(6.67, 50.5))
+    }
+  }
+  # switch on: the cohort's median man (80 kg, 186 cm, 23 years) gets them,
+  # anyone else the fat-free-mass ratio to him
+  cohort <- iv(80, 186, 23, "male")$PK$default
+  expect_equal(c(cohort$cl1 * 60, cohort$v1), c(6.67, 50.5))
+  f  <- pkSizeFactors(60, 165, 30, "female", TRUE)
+  f0 <- pkSizeFactors(80, 186, 23, "male", TRUE)
+  set <- iv(60, 165, 30, "female")$PK$default
+  expect_equal(set$v1, 50.5 * f$volume / f0$volume)
+  expect_equal(set$cl1, 6.67 / 60 * f$clearance / f0$clearance)
+  # the reference man, pinned: 43.3 L and 5.94 L/h
+  ref <- iv(70, 170, 35, "male")$PK$default
+  expect_equal_rounded(43.31362, ref$v1, tolerance = 1e-5)
+  expect_equal_rounded(5.944641, ref$cl1 * 60, tolerance = 1e-5)
+  # the oral system is untouched by the intravenous one
+  expect_equal(getDrugPK("caffeine", 70, 170, 35, "male", adjustToFFM = FALSE)$PK$default$cl1,
+               0.083)
+})
+
+test_that("an intravenous dose follows the one-compartment solution, an oral dose the oral fit", {
+  run <- function(dt) simulateDrugsWithCovariates(dt, events, 80, 186, 23, "male", 600, FALSE,
+                                                  adjustToFFM = FALSE)$caffeine$wide
+  k <- 6.67 / 50.5 / 60
+  w <- run(data.frame(Drug = "caffeine", Time = 0, Dose = 50, Units = "mg"))
+  t <- w$Time[w$Time > 0]
+  ref <- 50 / 50.5 * exp(-k * t)
+  expect_lt(max(abs(w$Plasma[w$Time > 0] - ref)) / max(ref), 1e-6)
+  # an infusion: 250 mg over an hour, the exact constant-rate solution
+  wi <- run(data.frame(Drug = "caffeine", Time = c(0, 60), Dose = c(250, 0),
+                       Units = "mg/hr"))
+  r <- 250 / 60
+  inf <- ifelse(wi$Time <= 60, r / (k * 50.5) * (1 - exp(-k * wi$Time)),
+                r / (k * 50.5) * (1 - exp(-k * 60)) * exp(-k * (wi$Time - 60)))
+  expect_lt(max(abs(wi$Plasma - inf)) / max(inf), 1e-6)
+  # oral and intravenous together: the sum of the two runs
+  po <- data.frame(Drug = "caffeine", Time = 30, Dose = 200, Units = "mg PO")
+  both <- run(rbind(data.frame(Drug = "caffeine", Time = 0, Dose = 50, Units = "mg"), po))
+  alone <- run(po)
+  common <- intersect(both$Time, intersect(alone$Time, w$Time))
+  expect_equal(both$Plasma[match(common, both$Time)],
+               alone$Plasma[match(common, alone$Time)] + w$Plasma[match(common, w$Time)],
+               tolerance = 1e-8)
+})
+
+test_that("caffeine citrate and caffeine and sodium benzoate are half caffeine", {
+  run <- function(dose, units) max(simulateDrugsWithCovariates(
+    data.frame(Drug = "caffeine", Time = 0, Dose = dose, Units = units),
+    events, 70, 170, 35, "male", 600, FALSE)$caffeine$wide$Plasma)
+  base <- run(250, "mg")
+  # the Cafcit label: 20 mg of caffeine citrate is 10 mg of caffeine base
+  expect_equal(run(500, "mg citrate"), base, tolerance = 1e-10)
+  # American Regent's label: 250 mg/mL, 125 mg/mL caffeine
+  expect_equal(run(500, "mg caffeine and sodium benzoate"), base, tolerance = 1e-10)
+  expect_equal(run(500 / 70, "mg/kg citrate"), base, tolerance = 1e-10)
+  expect_true(caffeineSodiumBenzoateUnits %in% allUnits)
+  expect_equal(doseRoute(caffeineSodiumBenzoateUnits), ROUTE_IV)
+  expect_false(isRateUnit(caffeineSodiumBenzoateUnits))
+})
+
+test_that("caffeine is offered by mouth and by vein, in mg of caffeine or a named salt, with no band", {
   dd <- getDrugDefaultsGlobal()
   row <- dd[dd$Drug == "caffeine", ]
   expect_equal(row$Category, "Stimulants")
   u <- unlist(row$Units)
-  expect_true(all(grepl(" PO", u)))
-  expect_true(all(doseRoute(u) == ROUTE_PO))
-  expect_false(any(grepl("citrate", u)))
+  expect_setequal(unique(doseRoute(u)), c(ROUTE_IV, ROUTE_PO))
+  iv <- u[doseRoute(u) == ROUTE_IV]
+  expect_setequal(iv, c("mg", "mg/kg", "mg/hr", "mg/kg/hr", caffeineCitrateUnits,
+                        caffeineSodiumBenzoateUnits))
+  # an oral salt is not offered: oral caffeine is labelled as caffeine
+  expect_false(any(grepl("citrate|benzoate", u[doseRoute(u) == ROUTE_PO])))
   expect_equal(c(row$Lower, row$Upper, row$Typical, row$MEAC), c(0, 0, 0, 0))
   pk <- caffeine(70, 170, 35, "male")
   expect_equal(c(pk$tPeak, pk$MEAC, pk$typical), c(0, 0, 0))
