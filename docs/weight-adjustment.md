@@ -338,7 +338,12 @@ values**, and the reference man, and everyone else, are scaled from there.
   are closed): nortriptyline (Vos 2025 prints sex and age only, for 48 of the
   85 patients modelled), clozapine and norclozapine (Li 2012: weight and BSA
   recorded, not summarised) and scopolamine (Liem-Moolenaar 2011: 90 men of
-  18-55 years and BMI 18-28.5, ranges only).
+  18-55 years and BMI 18-28.5, ranges only). Caffeine (Csajka 2005, added
+  2026-12-06: 14 women and 10 men, 22-39 years and 52-91.5 kg, ranges only)
+  was built at the reference anchor under the same decision, and the same day
+  took Lammers 2017's disposition for every route instead, anchored at that
+  source's printed cohort, as metoprolol from the same paper is; Csajka now
+  supplies only the oral ka, which is not scaled.
   *The source prints no usable demographics*, so the reference anchor stays:
   daunorubicin, doxorubicinLiposomal and doxorubicinLiposomalFree (scaled
   only since 2026-11-24), droperidolIM, risperidone and hydroxyrisperidone,

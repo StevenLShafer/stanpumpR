@@ -354,6 +354,7 @@ test_that("exactly the drugs meant to be plasma-only lack an effect site", {
     "factorII", "factorVII", "factorIX", "factorX",  # Kcentra's factors (2026-11-29)
     "ceftazidime",  # Avycaz's drawn component (2026-11-25)
     "imipenem",  # plasma only (2026-11-25)
+    "caffeine",  # adult caffeine, plasma only, intravenous since 2026-12-06
     "codeine", "tramadol", "prednisone",
     "cefazolin", "clindamycin", "cefalexin", "ceftriaxone", "vancomycin",
     "vancomycinKidneyTransplant",

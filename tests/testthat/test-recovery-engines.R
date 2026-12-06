@@ -382,6 +382,7 @@ test_that("exactly the plasma-only drugs have no effect site", {
     "ceftolozane",  # Zerbaxa's drawn component (2026-11-25)
     "ceftazidime",  # Avycaz's drawn component (2026-11-25)
     "imipenem",  # plasma only (2026-11-25)
+    "caffeine",  # adult caffeine, plasma only, intravenous since 2026-12-06
     "codeine", "tramadol", "prednisone",
     "cefazolin", "clindamycin", "cefalexin", "ceftriaxone", "vancomycin",
     "vancomycinKidneyTransplant",

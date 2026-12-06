@@ -581,6 +581,15 @@ aminophyllineUnits <- paste(c("mg", "mg/kg", "mg/hr", "mg/kg/hr"), AMINOPHYLLINE
 # Intravenous; the daily maintenance dose may be scheduled qd.
 CAFFEINE_SALT <- "citrate"
 caffeineCitrateUnits <- paste(c("mg", "mg/kg"), CAFFEINE_SALT)
+# Caffeine and sodium benzoate injection (R/drugs_caffeine.R), the US
+# injection of caffeine for adults: "250 mg/mL (125 mg/mL Caffeine)", ordered
+# by the weight of the pair ("500 mg of the drug (about 250 mg of anhydrous
+# caffeine)", American Regent's label, a product marketed without FDA
+# approval).  The curve is caffeine, so the unit names the product and the
+# drug's `doseProducts` block halves it.  Intravenous ("slow intravenous
+# injection"); no intramuscular model.
+CAFFEINE_SODIUM_BENZOATE_PRODUCT <- "caffeine and sodium benzoate"
+caffeineSodiumBenzoateUnits <- paste("mg", CAFFEINE_SODIUM_BENZOATE_PRODUCT)
 
 # Valganciclovir (R/drugs_ganciclovir.R): the oral prodrug of ganciclovir,
 # labelled and dosed as valganciclovir (Valcyte: tablets of 450 mg
@@ -634,6 +643,7 @@ allUnits <- c(bolusUnits, infusionUnits, poUnits, poRateUnits, enteralRateUnits,
               slUnits, inUnits, imUnits, raUnits, raRateUnits, peUnits, calciumUnits,
               iuUnits, scUnits, iuScUnits, ghbUnits, insulinUnits, insulinRateUnits,
               ivPotencyUnits, ivPotencyBodySizeUnits, milliunitRateUnits, aminophyllineUnits, caffeineCitrateUnits,
+              caffeineSodiumBenzoateUnits,
               valganciclovirUnits, quinidineSulfateUnits, mycophenolateMofetilUnits, tdRateUnits,
               isavuconazoniumUnits, coartemUnits)
 

@@ -311,6 +311,7 @@ theophylline,mcg,mg/kg aminophylline,mg/kg/hr aminophylline,mg/kg aminophylline,
 lithiumCarbonate,mmol,,,mg PO,"mg PO,mg PO qd,mg PO bid,mg PO tid",#00897B,0.4,0.8,0.6,0,1.2,IV,Other
 tranexamicAcid,mcg,g,mg/kg/hr,g,"g,mg,mg/kg,g/hr,mg/hr,mg/kg/hr",#AD1457,0,0,0,0,10,IV,Other
 caffeineNeonatal,mcg,mg/kg citrate,,mg/kg citrate,"mg/kg citrate,mg citrate,mg/kg citrate qd,mg citrate qd",#795548,5,20,12.5,0,0,IV,Other
+caffeine,mcg,mg,mg/hr,mg PO,"mg,mg/kg,mg/hr,mg/kg/hr,mg citrate,mg/kg citrate,mg caffeine and sodium benzoate,mg PO,mg/kg PO,mg PO qd,mg PO bid,mg PO tid,mg PO qid,mg PO q4h",#5D4037,0,0,0,0,0,IV,Stimulants
 tacrolimus,ng,,,mg PO bid,"mg PO,mg PO bid",#6A1B9A,4,11,7.5,0,0,IV,Other
 sotalol,ng,mg,mg/hr,mg PO,"mg,mg/hr,mg PO,mg PO bid",#455A64,0,0,0,0,0,IV,Other
 voriconazole,mcg,mg/kg,mg/kg/hr,mg/kg,"mg,mg/kg,mg/hr,mg/kg/hr,mg PO,mg PO bid",#00695C,2,6,4,0,0,IV,Other
