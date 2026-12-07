@@ -161,6 +161,8 @@ const Video = {
             // included, keeping the word on why the save ended (CodeRabbit, #688).
             const why = this.card.querySelector('.why'), said = why.textContent;
             if (this.pending) { const next = this.pending; this.pending = null; Player.load(next); }
+            // and the extensions of a live run that arrived meanwhile, in order
+            if (this.extensions) { const more = this.extensions; this.extensions = null; for (const x of more) Player.extend(x); }
             if (this.refused) { Player.message(this.refused, true); this.refused = null; }
             if (this.shown() && this.describe() && said) why.textContent = said;
             // What the windows playing in step did meanwhile (companions.js).

@@ -109,10 +109,18 @@ const Machine = {
         Companions.open('machine');
     },
 
-    setRun(run) {
+    setRun(run, extended) {
         this.run = run; this.m = this.canShow(run) ? run.machine : null; this.built = false;
-        // A setting asked for is shown until the run that carries it arrives
-        this.pending = {};
+        // A setting asked for is shown until the run that carries it arrives:
+        // an extension keeps each one its run does not yet carry at the time it
+        // was asked for (CodeRabbit on PR 1207), a new run none
+        if (!extended || !this.m) { this.pending = {}; this.pendingAt = {}; }
+        else for (const key of Object.keys(this.pending || {})) {
+            const at = (this.pendingAt || {})[key] ?? this.T, want = this.pending[key];
+            delete this.pending[key];
+            const have = this.current(key === 'ventilation' ? 'ventilation' : this.kindOf(key), key, this.index(at));
+            if (Math.abs(have - want) > 1e-9) this.pending[key] = want; else if (this.pendingAt) delete this.pendingAt[key];
+        }
         const b = document.getElementById('machineWindow'); if (b) b.hidden = !this.m;
         if (typeof fitPhysioLine === 'function') fitPhysioLine();
         const el = this.$(); if (el) el.replaceChildren();
@@ -159,12 +167,20 @@ const Machine = {
         if (kind === 'vaporizer') { const v = m.vaporizers.find(x => x.gas === gas); return v ? this.step(v.setting, k) : 0; }
         const f = m.flows.find(x => x.gas === gas); return f ? this.step(f.flow, k) : 0;
     },
+    // The kind of control a pending setting belongs to
+    kindOf(key) {
+        if (key === 'ventilation') return 'ventilation';
+        return this.m && this.m.vaporizers.some(v => v.gas === key) ? 'vaporizer' : 'flow';
+    },
     // A step of a setting, asked of the host at the time shown
     nudge(kind, gas, dir) {
         if (!this.m || !this.live()) return;
         const k = this.index(this.T);
         if (kind === 'vaporizer') {
-            gas = this.agent || (this.dial && this.dial.gas);
+            // (an agent chosen before this run is used only where the run has it;
+            // CodeRabbit on PR 1207)
+            const chosen = this.agent && this.m.vaporizers.some(v => v.gas === this.agent) ? this.agent : null;
+            gas = chosen || (this.dial && this.dial.gas);
             if (!gas) return;
             // Opening one vaporizer closes another that is open (the interlock)
             if (dir > 0) for (const v of this.m.vaporizers)
@@ -176,6 +192,7 @@ const Machine = {
     send(kind, gas, value) {
         const control = { setting: kind === 'ventilation' ? 'ventilation' : gas, kind, value, time: this.T };
         this.pending[control.setting] = value;
+        (this.pendingAt = this.pendingAt || {})[control.setting] = this.T;
         this.lastControl = control;
         const host = typeof viewerHost === 'function' ? viewerHost() : null;
         const token = new URLSearchParams(location.search).get('t');
@@ -617,7 +634,7 @@ if (typeof Views !== 'undefined' && Views.register) {
     Views.register('machine', {
         element: 'machine', label: 'Machine',
         canShow: run => Machine.canShow(run),
-        setRun: run => Machine.setRun(run),
+        setRun: (run, extended) => Machine.setRun(run, extended),
         show: () => Machine.show(), hide: () => Machine.hide(), resize: () => Machine.resize(),
         draw: (state, T) => Machine.draw(state, T),
         frame: (ts, playing) => Machine.frame(ts, playing)

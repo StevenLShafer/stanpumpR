@@ -314,6 +314,18 @@ function viewerHost() {
 // item; anything else (a scalar, the physiology steps, the capacities) is b's.
 function joinRuns(a, b, keep) {
     const n = a.t.length, m = b.t.length;
+    // A value sent as one number or one per time (the cardiac output,
+    // R/viewerRun.R) is joined as a series either way, so the history keeps
+    // its own value (CodeRabbit on PR 1207)
+    const num = v => typeof v === 'number';
+    const series = (x, y) => {
+        const xs = num(x) ? new Array(n).fill(x) : x, ys = num(y) ? new Array(m).fill(y) : y;
+        if (Array.isArray(xs) && Array.isArray(ys) && xs.length === n && ys.length === m) {
+            const out = xs.slice(0, keep).concat(ys);
+            return out.every(v => v === out[0]) ? out[0] : out;
+        }
+        return y;
+    };
     const join = (x, y) => {
         if (Array.isArray(x) && Array.isArray(y)) {
             if (x.length === n && y.length === m && x.every(v => v === null || typeof v !== 'object'))
@@ -324,7 +336,7 @@ function joinRuns(a, b, keep) {
         }
         if (x && y && typeof x === 'object' && typeof y === 'object' && !Array.isArray(x) && !Array.isArray(y)) {
             const out = {};
-            for (const k of Object.keys(y)) out[k] = k in x ? join(x[k], y[k]) : y[k];
+            for (const k of Object.keys(y)) out[k] = !(k in x) ? y[k] : k === 'cardiacOutput' ? series(x[k], y[k]) : join(x[k], y[k]);
             return out;
         }
         return y;
@@ -581,6 +593,13 @@ const Player = {
         const r = this.run;
         if (!r || !r.live || !this.gas) { this.note('Only a live gas run is extended.'); return false; }
         if (!more || !Array.isArray(more.t) || more.t.length < 2) { this.note('An extension must have at least two times.'); return false; }
+        // (a gas run only: another kind would pass its own checks and then fail
+        // in the gas views; CodeRabbit on PR 1207)
+        if (more.kind !== 'gas') { this.note('Only a gas run extends a gas run.'); return false; }
+        // Saving a video: the run being filmed stays until the save ends, and
+        // the extensions are joined then, in order (Video.close(); CodeRabbit
+        // on PR 1207)
+        if (typeof Video !== 'undefined' && Video.busy) { (Video.extensions = Video.extensions || []).push(more); return true; }
         const T0 = more.t[0];
         if (!(T0 >= r.t[0] && T0 <= r.t[r.t.length - 1])) { this.note('An extension must start within the run shown.'); return false; }
         const keep = r.t.findIndex(t => t >= T0);
@@ -588,13 +607,16 @@ const Player = {
         joined.live = r.live;
         const p = runProblem(joined);
         if (p) { this.note(`The extension cannot be shown. ${p}`); return false; }
-        const T = this.T, playing = this.playing;
+        // A run the player stopped itself at its old end plays on (CodeRabbit
+        // on PR 1207); one the user paused stays paused
+        const T = this.T, playing = this.playing || this.stalled;
+        this.stalled = false;
         this.run = joined;
         this.gasSetup(joined);
         View.gasSetup(joined, this.ui);
         Flat.setRun(joined, this.ui, t => this.stateAt(t));
         Trends.setRun(joined);
-        for (const s of Object.values(Views.extra)) s.setRun(joined);
+        for (const s of Object.values(Views.extra)) s.setRun(joined, true);
         // The hub's companions show the same run: they take the same extension
         if (Companions.role === 'hub') Companions.post({ type: 'stanpumpR-viewer-extend', run: more }, null);
         const slider = this.$('t');
@@ -973,7 +995,8 @@ const Player = {
         this.buttons();
     },
     pause() {
-        this.playing = false; View.playing = false;
+        // (any pause ends a stop at a live run's end; frame() sets it after)
+        this.playing = false; View.playing = false; this.stalled = false;
         this.buttons();
     },
     // Show the 2D view or the 3D scene; the run, the time and the controls
@@ -1044,11 +1067,11 @@ const Player = {
                 // In step with other windows: the time from the shared anchor
                 // on the wall clock, so a dropped frame skips and never lags.
                 const T = Clock.now();
-                if (T >= end) { this.seek(end); this.pause(); } else this.seek(T);
+                if (T >= end) { this.seek(end); this.pause(); this.stalled = !!this.run.live; } else this.seek(T);
                 this.buttons();
             } else if (this.last != null) {
                 const T = this.T + Math.min(0.1, (ts - this.last) / 1000) * this.speed;
-                if (T >= end) { this.seek(end); this.pause(); } else this.seek(T);
+                if (T >= end) { this.seek(end); this.pause(); this.stalled = !!this.run.live; } else this.seek(T);
                 this.buttons();
             }
             this.last = ts;

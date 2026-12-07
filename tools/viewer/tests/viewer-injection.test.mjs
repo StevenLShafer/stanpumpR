@@ -1497,6 +1497,47 @@ test('gas: a live run is extended from a time within it, its time and scales kep
   assertClean(page);
 });
 
+test('gas: a live run\'s extension: the wrong kind refused, a scalar cardiac output joined, a video kept, a stop at the end resumed', { skip }, async t => {
+  // CodeRabbit on PR 1207
+  const page = await viewerPage(t);
+  await page.setViewport({ width: 1280, height: 720 });
+  const r = liveRun();
+  r.cardiacOutput = 5;
+  assert.equal(await loadRun(page, r), true);
+  await page.evaluate(() => Player.pause());
+  const j = Math.floor(r.t.length / 2), n = r.t.length;
+  // A run of another kind is refused and the run kept
+  const iv = runFrom(r, j, 1); iv.kind = 'iv';
+  assert.equal(await page.evaluate(m => Player.extend(m), iv), false);
+  assert.equal(await page.evaluate(() => Player.run.kind), 'gas');
+  // One cardiac output for the run, then one per time from the extension on
+  const more = runFrom(r, j, 1); more.cardiacOutput = more.t.map(() => 6);
+  assert.equal(await page.evaluate(m => Player.extend(m), more), true);
+  const co = await page.evaluate(() => Player.run.cardiacOutput);
+  assert.equal(co.length, n);
+  assert.equal(co[j - 1], 5);
+  assert.equal(co[j], 6);
+  // While a video is saved the extension waits, and is joined in order after
+  const later = runFrom(r, j, 0.5);
+  const queued = await page.evaluate(m => { Video.busy = true; const ok = Player.extend(m);
+    const lungs = Player.run.p.lungs.slice(); Video.busy = false; return { ok, same: lungs[lungs.length - 1], waiting: (Video.extensions || []).length }; }, later);
+  assert.equal(queued.ok, true);
+  assert.equal(queued.waiting, 1);
+  assert.equal(queued.same, r.p.lungs[n - 1]);
+  await page.evaluate(() => { const x = Video.extensions; Video.extensions = null; for (const m of x) Player.extend(m); });
+  assert.ok(Math.abs(await page.evaluate(() => Player.run.p.lungs[Player.run.p.lungs.length - 1]) - 0.5 * r.p.lungs[n - 1]) < 1e-12);
+  // Played to its end, the run stops itself; a continuation then plays on.
+  // Paused by the user, it stays paused.
+  await page.evaluate(() => { Player.seek(Player.run.t[Player.run.t.length - 1] - 0.05); Player.play(); });
+  await page.waitForFunction('!Player.playing && Player.stalled === true');
+  assert.equal(await page.evaluate(m => Player.extend(m), runFrom(r, j, 1)), true);
+  assert.equal(await page.evaluate(() => Player.playing), true);
+  await page.evaluate(() => Player.userPause());
+  assert.equal(await page.evaluate(m => Player.extend(m), runFrom(r, j, 1)), true);
+  assert.equal(await page.evaluate(() => Player.playing), false);
+  assertClean(page);
+});
+
 test('gas: a live run asks its host for more before it plays past its end', { skip }, async t => {
   const page = await viewerPage(t);
   const r = liveRun();

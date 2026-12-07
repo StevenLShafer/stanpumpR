@@ -537,9 +537,13 @@ test('a live run\'s machine screen, in a frame, sends its settings to the host a
     return true;
   }, live, 100);
   assert.equal(ok, true);
-  await frame.waitForFunction('Object.keys(Machine.pending).length === 0');
-  const after = await frame.evaluate(() => { Player.seek(100); return Machine.tubes.find(x => x.f.gas === 'oxygen').value.textContent; });
-  assert.equal(after, '3.50');
+  // Only what the continuation carries leaves the pending settings: oxygen's
+  // 3.5 is in it, air's 2.5 is not yet (CodeRabbit on PR 1207)
+  await frame.waitForFunction('!("oxygen" in Machine.pending)');
+  assert.equal(await frame.evaluate(() => Machine.pending.air), 2.5);
+  const after = await frame.evaluate(() => { Player.seek(100); return [Machine.tubes.find(x => x.f.gas === 'oxygen').value.textContent,
+    Machine.tubes.find(x => x.f.gas === 'air').value.textContent]; });
+  assert.deepEqual(after, ['3.50', '2.50']);
   // The steps land on the marks and stop at the limits
   const steps = await frame.evaluate(() => [machineStep(0.9, 1, 'flow'), machineStep(1, 1, 'flow'), machineStep(1, -1, 'flow'),
     machineStep(0, -1, 'flow'), machineStep(15, 1, 'flow'), machineStep(17, 1, 'vaporizer', 'desflurane'),
