@@ -8311,6 +8311,15 @@ const Companions = {
             if (Clock.apply(d)) this.post(d, e.source);
         } else if (d.type === 'stanpumpR-viewer-view' && typeof d.view === 'string' && Views.known(d.view)) {
             c.view = d.view;
+        } else if (d.type === 'stanpumpR-viewer-control' && c.ready && d.token === c.token &&
+                   d.control && typeof d.control === 'object') {
+            // A machine screen in a companion window: its host is this window,
+            // so its settings are passed on to this window's own host, with
+            // this window's token (Devin's review of PR 1207: the controls
+            // changed on screen and reached nothing)
+            const host = typeof viewerHost === 'function' ? viewerHost() : null;
+            const token = new URLSearchParams(location.search).get('t');
+            if (host) try { host.postMessage({ type: 'stanpumpR-viewer-control', token, control: d.control }, location.origin); } catch (err) { /* host gone */ }
         }
     },
 
@@ -10114,7 +10123,8 @@ const Machine = {
                     this.agent = vs[(i + 1) % vs.length].gas; this.draw(null, this.T);
                 };
                 dial.chip.addEventListener('click', next);
-                dial.chip.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); next(); } });
+                // (stopped here: the window's own Space would also play or pause; Devin on PR 1207)
+                dial.chip.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); next(); } });
             }
         }
         return dial;

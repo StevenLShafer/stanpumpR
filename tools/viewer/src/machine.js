@@ -386,7 +386,8 @@ const Machine = {
                     this.agent = vs[(i + 1) % vs.length].gas; this.draw(null, this.T);
                 };
                 dial.chip.addEventListener('click', next);
-                dial.chip.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); next(); } });
+                // (stopped here: the window's own Space would also play or pause; Devin on PR 1207)
+                dial.chip.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); next(); } });
             }
         }
         return dial;

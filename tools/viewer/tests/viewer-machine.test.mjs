@@ -451,6 +451,35 @@ test('the physiology line stops short of the M button', { skip }, async t => {
 // arrows)"): the machine screen, shown in a frame by its host page, steps each
 // flowmeter, the vaporizer and the ventilation, tells the host, and takes the
 // run's continuation the host sends back.
+test('a machine screen opened in a window of its own passes its settings through the first window to the host', { skip }, async t => {
+  // Devin's review of PR 1207: the companion's host is the first window,
+  // which passed nothing on, so its controls changed only the screen
+  const live = { ...MACHINE, live: { top: 8, flow: 50 } };
+  live.machine = { ...MACHINE.machine,
+    vaporizers: [{ gas: 'sevoflurane', label: 'Sevo', setting: MACHINE.machine.vaporizers[0].setting },
+                 { gas: 'desflurane', label: 'Des', setting: MACHINE.t.map(() => 0) }] };
+  const page = await open(t, live);
+  await page.evaluate(() => { window.sent = []; window.viewerHost = () => ({ postMessage: m => window.sent.push(m) }); });
+  const comp = await openMachine(t, page);
+  // paused in every window, as the Pause button pauses them
+  await comp.evaluate(() => { if (Player.playing) Player.userToggle(); });
+  await page.waitForFunction('!Player.playing');
+  await comp.evaluate(() => document.querySelector('#machine .mctl button[data-kind="flow"][data-gas="oxygen"][data-dir="1"]').click());
+  await page.waitForFunction('window.sent.some(m => m.type === "stanpumpR-viewer-control")');
+  const sent = await page.evaluate(() => window.sent.filter(m => m.type === 'stanpumpR-viewer-control'));
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].control.setting, 'oxygen');
+  assert.equal(sent[0].token, new URL(page.url()).searchParams.get('t'));
+  // Space on the agent's chip changes the agent and leaves play alone
+  const before = await comp.evaluate(() => [Player.playing, Machine.dial.gas]);
+  await comp.evaluate(() => Machine.dial.chip.focus());
+  assert.equal(await comp.evaluate(() => document.activeElement === Machine.dial.chip), true);
+  await comp.keyboard.press(' ');
+  const after = await comp.evaluate(() => [Player.playing, Machine.dial.gas]);
+  assert.equal(after[0], before[0]);
+  assert.notEqual(after[1], before[1]);
+});
+
 test('a live run\'s machine screen, in a frame, sends its settings to the host and takes the continuation', { skip }, async t => {
   const page = await open(t, null);
   const live = { ...MACHINE, live: { top: 8, flow: 50 } };
