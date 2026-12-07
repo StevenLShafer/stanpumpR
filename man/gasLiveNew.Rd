@@ -11,7 +11,8 @@ gasLiveNew(
   sex = "male",
   agent = "sevoflurane",
   horizon = GAS_LIVE_HORIZON,
-  step = GAS_LIVE_STEP
+  step = GAS_LIVE_STEP,
+  adjustToFFM = TRUE
 )
 }
 \arguments{
@@ -22,6 +23,9 @@ gasLiveNew(
 \item{horizon}{minutes run ahead of each change}
 
 \item{step}{the engine's plot step, minutes}
+
+\item{adjustToFFM}{the gas compartments by body composition (TRUE) or
+GasMan's linear scaling (FALSE), as simulateGases()'s}
 }
 \value{
 an environment: the dose table (\code{DT}), the physiology events

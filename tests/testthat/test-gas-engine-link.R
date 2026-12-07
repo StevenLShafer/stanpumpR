@@ -1,0 +1,259 @@
+# A case moved between GasEngineR and stanpumpR (R/gasEngineLink.R)
+
+liveCase <- function() {
+  s <- gasLiveNew(weight = 80, age = 55, height = 180, sex = "female")
+  invisible(gasLiveStart(s))
+  invisible(gasLiveSet(s, "oxygen", 2, 1))
+  invisible(gasLiveSet(s, "air", 0, 1))
+  invisible(gasLiveSet(s, "sevoflurane", 2, 2))
+  invisible(gasLivePhysiology(s, c(cardiac = 0.5), 4))
+  s
+}
+queryOf <- function(url) sub("^[^?]*", "", url)
+
+test_that("a live session is a stanpumpR link that stanpumpR restores", {
+  s <- liveCase()
+  url <- gasEngineStanpumpRLink(s, 5, "https://example.org/app/")
+  expect_true(startsWith(url, "https://example.org/app/?_inputs_&"))
+  rc <- shiny:::RestoreContext$new(queryOf(url))
+  expect_true(isBookmarkRestore(rc$values))
+  restored <- restoredDoseTable(rc$values$DT, getDrugDefaultsGlobal())
+  expect_false(restored$changed)
+  DT <- restored$table
+  # Every flowmeter and vaporizer used, the ventilator; nitrous oxide and
+  # the agents never opened are left out
+  expect_setequal(unique(DT$Drug), c("ventilation", "air", "oxygen", "sevoflurane"))
+  expect_equal(DT$Dose[DT$Drug == "sevoflurane" & DT$Time == "2"], "2")
+  expect_equal(rc$values$doseTableFormat, "minutes/relative")
+  ET <- restoredEventTable(rc$values$ET, getEventDefaults(), eventTableInit)$table
+  expect_equal(ET$Event, "Physiology")
+  expect_equal(physiologyEventDecode(ET$Settings)[["cardiac"]], 0.5)
+  inputs <- rc$input$asList()
+  expect_equal(inputs$weight, 80)
+  expect_equal(inputs$sex, "female")
+  expect_gte(inputs$maximum, 35)
+})
+
+test_that("what is set after the time shown is left out", {
+  s <- liveCase()
+  rc <- shiny:::RestoreContext$new(queryOf(gasEngineStanpumpRLink(s, 1.5)))
+  expect_false("sevoflurane" %in% rc$values$DT$Drug)
+  expect_length(rc$values$ET$Event, 0)
+})
+
+test_that("a stanpumpR link is a GasEngineR session, and back again", {
+  s <- liveCase()
+  back <- gasLiveFromLink(queryOf(gasEngineStanpumpRLink(s, 5)))
+  expect_length(back$notes, 0)
+  t <- back$session
+  expect_equal(t$patient, s$patient)
+  expect_equal(t$agent, "sevoflurane")
+  expect_equal(t$agents$agent, "sevoflurane")
+  # The machine has every flowmeter and vaporizer from time 0
+  expect_true(all(gasLiveDrugs() %in% t$DT$Drug[t$DT$Time == 0]))
+  key <- function(D) {
+    D <- D[order(D$Drug, D$Time), c("Drug", "Time", "Dose", "Units")]
+    D <- D[D$Dose > 0 | D$Drug %in% c("ventilation", "air", "oxygen") | D$Time > 0, ]
+    rownames(D) <- NULL
+    D
+  }
+  expect_equal(key(t$DT), key(s$DT))
+  expect_equal(t$events$Time, 4)
+  expect_equal(t$events$cardiac, 0.5)
+  # And it runs
+  run <- gasLiveStart(t)
+  expect_equal(run$kind, "load")
+  expect_true(is.list(run$run))
+})
+
+test_that("other drugs, clinical events and clock time are left out and said", {
+  DT <- data.frame(Drug = c("propofol", "ventilation", "desflurane"), Time = c("0", "0", "3"),
+                   Dose = c("2", "6", "6"), Units = c("mg/kg", "L/min (FGC)", "%"))
+  ET <- list(Time = c(1, 2), Event = c("Intubation", "Physiology"), Settings = c("", "temperature=34"))
+  json <- function(x) utils::URLencode(as.character(jsonlite::toJSON(x, auto_unbox = TRUE)), reserved = TRUE)
+  q <- paste0("?_inputs_&weight=60&_values_&DT=", json(as.list(DT)), "&ET=", json(ET),
+              "&doseTableFormat=", json("minutes/relative"))
+  x <- gasLiveFromLink(q)
+  expect_match(paste(x$notes, collapse = " "), "propofol")
+  expect_match(paste(x$notes, collapse = " "), "clinical events")
+  expect_false("propofol" %in% x$session$DT$Drug)
+  expect_equal(x$session$agent, "desflurane")
+  expect_equal(x$session$patient$weight, 60)
+  expect_equal(x$session$events$temperature, 34)
+  # Desflurane is at 0 until the link opens it
+  d <- x$session$DT[x$session$DT$Drug == "desflurane", ]
+  expect_equal(d$Dose, c(0, 6))
+  # In clock time nothing is carried
+  q2 <- sub("minutes%2Frelative", "minutes%2Fclock", q)
+  y <- gasLiveFromLink(q2)
+  expect_match(paste(y$notes, collapse = " "), "clock time")
+  expect_false("desflurane" %in% y$session$DT$Drug[y$session$DT$Dose > 0])
+})
+
+test_that("an unreadable link is no session, and hostile values are held", {
+  expect_null(gasLiveFromLink(""))
+  expect_null(gasLiveFromLink("?help=sharing"))
+  expect_null(gasLiveFromLink(NA_character_))
+  expect_null(gasLiveFromLink(c("a", "b")))
+  json <- function(x) utils::URLencode(as.character(jsonlite::toJSON(x, auto_unbox = TRUE)), reserved = TRUE)
+  q <- paste0("?_inputs_&weight=1e9&age=%22x%22&sex=%5B1%2C2%5D&_values_&DT=",
+              json(list(Drug = c("ventilation", "oxygen"), Time = c("0", "abc"), Dose = c("-5", "2"),
+                        Units = c("L/min", "L/min"))),
+              "&ET=", json(list(Time = c(-1, 5), Event = c("Physiology", "Physiology"),
+                                Settings = c("cardiac=0.5", "cardiac=;;"))))
+  x <- gasLiveFromLink(q)
+  expect_equal(x$session$patient$weight, GAS_LIVE_PATIENT_LIMITS$weight[2])
+  expect_equal(x$session$patient$age, 40)
+  expect_equal(x$session$patient$sex, SEX_MALE)
+  expect_true(all(x$session$DT$Dose >= 0))
+  expect_null(x$session$events)
+})
+
+# Devin's review of PR 1209
+linkOf <- function(DT, ET = NULL, inputs = list(weight = 70, weightUnit = 1)) {
+  enc <- function(x) utils::URLencode(as.character(jsonlite::toJSON(x, auto_unbox = TRUE, digits = NA)),
+                                      reserved = TRUE)
+  values <- list(DT = enc(DT), doseTableFormat = enc("minutes/relative"))
+  if (!is.null(ET)) values$ET <- enc(ET)
+  paste0("?_inputs_&", paste(names(inputs), vapply(inputs, enc, ""), sep = "=", collapse = "&"),
+         "&_values_&", paste(names(values), unlist(values), sep = "=", collapse = "&"))
+}
+
+test_that("a case on oxygen alone is not given the starting air", {
+  DT <- list(Drug = c("ventilation", "oxygen", "sevoflurane"), Time = c("0", "0", "0"),
+             Dose = c("6.2", "2", "2"), Units = c(GAS_VENTILATION_FGC_UNITS, "L/min", "%"))
+  s <- gasLiveFromLink(linkOf(DT))$session
+  at0 <- s$DT[s$DT$Time == 0, ]
+  expect_equal(at0$Dose[at0$Drug == "air"], 0)
+  expect_equal(at0$Dose[at0$Drug == "oxygen"], 2)
+  expect_equal(sum(at0$Dose[at0$Drug %in% GAS_LIVE_FLOWS]), 2)
+})
+
+test_that("the fat-free-mass switch goes both ways, off for a link made without it", {
+  s <- gasLiveNew(weight = 120, adjustToFFM = FALSE)
+  rc <- shiny:::RestoreContext$new(queryOf(gasEngineStanpumpRLink(s, 0)))
+  expect_false(rc$input$asList()$adjustToFFM)
+  expect_false(gasLiveFromLink(queryOf(gasEngineStanpumpRLink(s, 0)))$session$patient$adjustToFFM)
+  on <- gasLiveNew(weight = 120)
+  expect_true(gasLiveFromLink(queryOf(gasEngineStanpumpRLink(on, 0)))$session$patient$adjustToFFM)
+  DT <- list(Drug = "ventilation", Time = "0", Dose = "6.2", Units = GAS_VENTILATION_FGC_UNITS)
+  expect_false(gasLiveFromLink(linkOf(DT))$session$patient$adjustToFFM)
+  # and the engine is given it
+  seen <- NULL
+  local_mocked_bindings(simulateGases = function(...) { seen <<- list(...)$adjustToFFM; stop("x") })
+  try(gasLiveSimulate(s, 0, 1), silent = TRUE)
+  expect_false(seen)
+})
+
+test_that("a ventilator change keeps the unit in force, after a link switches it", {
+  DT <- list(Drug = c("ventilation", "air", "ventilation"), Time = c("0", "0", "5"),
+             Dose = c("6.2", "6.2", "5"), Units = c(GAS_VENTILATION_FGC_UNITS, "L/min", "L/min"))
+  s <- gasLiveFromLink(linkOf(DT))$session
+  expect_equal(gasLiveVentilationUnits(s$DT, 3), GAS_VENTILATION_FGC_UNITS)
+  expect_equal(gasLiveVentilationUnits(s$DT, 8), "L/min")
+  s$end <- 20
+  local_mocked_bindings(gasLiveRun = function(s, from, to) list())
+  invisible(gasLiveSet(s, "ventilation", 6, 8))
+  expect_equal(s$DT$Units[s$DT$Drug == "ventilation" & s$DT$Time == 8], "L/min")
+  # two rows at one time: the later in the table, as the engine reads them
+  D <- data.frame(Drug = "ventilation", Time = c(0, 0), Dose = 1,
+                  Units = c("L/min", GAS_VENTILATION_FGC_UNITS))
+  expect_equal(gasLiveVentilationUnits(D, 0), GAS_VENTILATION_FGC_UNITS)
+})
+
+test_that("Apply changes only the controls moved, the rest as in force", {
+  inForce <- physiologyEventNormal()
+  inForce[c("temperature", "respiratoryQuotient", "altitude")] <- c(34, 0.9, 6500)
+  shown <- gasLiveControlValues(inForce)
+  # the slider holds altitude to its range and every value to its step
+  expect_equal(shown[["gasAltitude"]], 6500)
+  controls <- as.list(shown)
+  controls$gasCardiac <- 0.5
+  out <- gasLiveAppliedSettings(inForce, controls, shown)
+  expect_equal(out[["cardiac"]], 0.5)
+  expect_equal(out[["temperature"]], 34)
+  expect_equal(out[["respiratoryQuotient"]], 0.9)
+  expect_equal(out[["altitude"]], 6500)
+  # a value off a slider's step is kept unless the slider is moved
+  inForce[["haemoglobin"]] <- 12.3
+  shown <- gasLiveControlValues(inForce)
+  controls <- as.list(shown)
+  expect_equal(gasLiveAppliedSettings(inForce, controls, shown)[["haemoglobin"]], 12.3)
+  controls$gasShunt <- 30
+  expect_equal(gasLiveAppliedSettings(inForce, controls, shown)[["shunt"]], 0.3)
+})
+
+test_that("the app shows an imported case's physiology, and Apply keeps it", {
+  s <- gasLiveNew()
+  invisible(gasLivePhysiology(s, c(temperature = 34, haemoglobin = 12.3), 0))
+  imported <- gasLiveFromLink(queryOf(gasEngineStanpumpRLink(s, 5)))
+  applied <- NULL
+  with_mocked_bindings(
+    gasLiveFromLink = function(query) imported,
+    gasLiveStart = function(s) NULL,
+    gasLivePhysiology = function(s, settings, T) { applied <<- settings; NULL },
+    shiny::testServer(gasEngineServer, {
+      session$setInputs(gasReady = 1)
+      # the controls as the panel now shows the imported event, but for
+      # cardiac output; the haemoglobin, 12.3, is shown on the slider's step
+      session$setInputs(gasCardiac = 0.5, gasTemperature = 34, gasAltitude = 0,
+                        gasHaemoglobin = 12.5, gasMetabolism = 1, gasShunt = 10,
+                        gasEndobronchial = FALSE)
+      session$setInputs(gasApplyAt = list(time = 600))
+      expect_equal(applied[["cardiac"]], 0.5)
+      expect_equal(applied[["temperature"]], 34)
+      expect_equal(applied[["haemoglobin"]], 12.3)
+    }))
+})
+
+# CodeRabbit's review of PR 1209
+test_that("a link's unreadable rows and tables are left out and said", {
+  # a dose table that is not JSON is no case
+  expect_null(gasLiveFromLink("?_inputs_&weight=70&_values_&DT=%7Bnot%20json"))
+  # a row without a unit is not run, as stanpumpR does not run it
+  DT <- list(Drug = c("ventilation", "oxygen", "oxygen"), Time = c("0", "0", "5"),
+             Dose = c("6.2", "2", "4"), Units = c(GAS_VENTILATION_FGC_UNITS, "L/min", ""))
+  s <- gasLiveFromLink(linkOf(DT))$session
+  expect_false(any(s$DT$Drug == "oxygen" & s$DT$Time == 5))
+  # an event table whose columns differ in length
+  DT <- list(Drug = "ventilation", Time = "0", Dose = "6.2", Units = GAS_VENTILATION_FGC_UNITS)
+  ET <- list(Time = c(0, 10), Event = c("Physiology", "Physiology"),
+             Settings = physiologyEventEncode(c(cardiac = 0.5)))
+  out <- gasLiveFromLink(linkOf(DT, ET))
+  expect_equal(nrow(out$session$events), 1)
+  expect_match(out$notes, "event table could not be read", all = FALSE)
+})
+
+test_that("the GasEngineR link goes only to https, or to this machine", {
+  expect_true(gasEngineUrlAccepted("https://gas.example/"))
+  expect_true(gasEngineUrlAccepted("http://127.0.0.1:4321/"))
+  expect_true(gasEngineUrlAccepted("http://localhost:4321"))
+  expect_false(gasEngineUrlAccepted("http://gas.example/"))
+  expect_false(gasEngineUrlAccepted("http://localhost.evil.example/"))
+  expect_false(gasEngineUrlAccepted("http://localhost:x@external.example/"))
+  expect_false(gasEngineUrlAccepted("http://localhost:80@external.example/"))
+  expect_false(gasEngineUrlAccepted("javascript:alert(1)"))
+  expect_false(gasEngineUrlAccepted(NULL))
+  expect_false(gasEngineUrlAccepted(c("https://a/", "https://b/")))
+})
+
+test_that("app.js carries the bookmark as the query, before a fragment, and only a bookmark", {
+  skip_if(Sys.which("node") == "")
+  js <- readLines(system.file("www", "app.js", package = "stanpumpR"))
+  start <- grep("^function gasEngineHref", js)
+  end <- start + which(js[start:length(js)] == "}")[1] - 1
+  f <- tempfile(fileext = ".js")
+  writeLines(c("var window = {location: {search: process.argv[2]}};",
+               js[start:end],
+               "var a = {getAttribute: function() { return process.argv[3]; }};",
+               "console.log(String(gasEngineHref(a)));"), f)
+  run <- function(search, base) system2("node", c(f, shQuote(search), shQuote(base)), stdout = TRUE)
+  expect_equal(run("?_inputs_&_values_&DT=x", "https://gas.example/app/#live"),
+               "https://gas.example/app/?_inputs_&_values_&DT=x#live")
+  expect_equal(run("?debug=1", "https://gas.example/"), "null")
+  expect_equal(run("?_inputs_&_values_&DT=x", "http://gas.example/"), "null")
+  expect_equal(run("?_inputs_&_values_&DT=x", "http://localhost:x@external.example/"), "null")
+  expect_equal(run("?_inputs_&_values_&DT=x", "https://user@gas.example/"), "null")
+  expect_equal(run("?_inputs_&_values_&DT=x", "http://127.0.0.1:4321/"),
+               "http://127.0.0.1:4321/?_inputs_&_values_&DT=x")
+})

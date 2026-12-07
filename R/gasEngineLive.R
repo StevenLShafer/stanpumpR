@@ -43,6 +43,8 @@ GAS_LIVE_TOP <- c(sevoflurane = 8, desflurane = 18, isoflurane = 5)
 #' @param agent the agent the Visualizer draws first
 #' @param horizon minutes run ahead of each change
 #' @param step the engine's plot step, minutes
+#' @param adjustToFFM the gas compartments by body composition (TRUE) or
+#'   GasMan's linear scaling (FALSE), as simulateGases()'s
 #' @returns an environment: the dose table (`DT`), the physiology events
 #'   (`events`, NULL for none), the saved states (`saved`, a list of
 #'   `endState`s with their times in `savedTimes`), the agent drawn, the
@@ -50,10 +52,14 @@ GAS_LIVE_TOP <- c(sevoflurane = 8, desflurane = 18, isoflurane = 5)
 #' @keywords internal
 gasLiveNew <- function(weight = 70, age = 40, height = 170, sex = "male",
                        agent = "sevoflurane", horizon = GAS_LIVE_HORIZON,
-                       step = GAS_LIVE_STEP)
+                       step = GAS_LIVE_STEP, adjustToFFM = TRUE)
 {
   s <- new.env(parent = emptyenv())
-  s$patient <- list(weight = weight, age = age, height = height, sex = sex)
+  # adjustToFFM: the compartments by body composition (getGasBody()), the
+  # Patient Profile's switch in stanpumpR, carried both ways by a link
+  # (Devin's review of PR 1209)
+  s$patient <- list(weight = weight, age = age, height = height, sex = sex,
+                    adjustToFFM = isTRUE(adjustToFFM))
   s$agent <- match.arg(agent, GAS_LIVE_AGENTS)
   s$horizon <- horizon
   s$step <- step
@@ -93,6 +99,7 @@ gasLiveSimulate <- function(s, from, to)
   p <- s$patient
   sim <- simulateGases(s$DT, weight = p$weight, age = p$age, maximum = to,
                        height = p$height, sex = p$sex,
+                       adjustToFFM = !isFALSE(p$adjustToFFM),
                        physiologyEvents = s$events, start = start, step = s$step)
   gasLiveSave(s, sim$endState)
   sim
@@ -266,7 +273,7 @@ gasLiveSetUnkept <- function(s, setting, value, T)
   T <- gasLiveTime(s, T)
   gasLiveRewind(s, T)
   units <- if (setting %in% GAS_LIVE_AGENTS) "%" else if (setting == "ventilation")
-    s$DT$Units[s$DT$Drug == "ventilation"][[1]] else "L/min"
+    gasLiveVentilationUnits(s$DT, T) else "L/min"
   s$DT <- s$DT[!(s$DT$Drug == setting & abs(s$DT$Time - T) < 1e-9), , drop = FALSE]
   s$DT <- rbind(s$DT, data.frame(Drug = setting, Time = T, Dose = value, Units = units,
                                  stringsAsFactors = FALSE))
@@ -281,6 +288,20 @@ gasLiveSetUnkept <- function(s, setting, value, T)
     s$whole <- TRUE
   }
   gasLiveExtend(gasLiveRun(s, gasLiveAt(s, T), T + s$horizon), T)
+}
+
+# The ventilation row's unit in force at T (L/min, or L/min (FGC) with fresh
+# gas compensation): the last row at or before T, of two at one time the
+# later in the table, as the engine reads them; a link may switch units
+# within a case (Devin's review of PR 1209)
+gasLiveVentilationUnits <- function(DT, T)
+{
+  v <- DT[DT$Drug == "ventilation", , drop = FALSE]
+  if (nrow(v) == 0) return(GAS_VENTILATION_FGC_UNITS)
+  at <- which(v$Time <= T + 1e-9)
+  if (length(at) == 0) return(v$Units[[which.min(v$Time)]])
+  latest <- at[v$Time[at] >= max(v$Time[at]) - 1e-9]
+  v$Units[[latest[[length(latest)]]]]
 }
 
 # The state at time T saved, the engine run to it from the latest state

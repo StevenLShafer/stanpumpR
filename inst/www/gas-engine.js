@@ -46,6 +46,23 @@
     });
   });
 
+  // Open in stanpumpR: the window is opened at the click, where a browser
+  // allows it, and sent to the link the server writes for the time shown
+  var opened = null;
+  $(document).on('click', '#gasToStanpumpR', function () {
+    var f = frame(), T = 0;
+    try { T = f.contentWindow.Player.T || 0; } catch (err) { T = 0; }
+    opened = window.open('about:blank', '_blank');
+    Shiny.setInputValue('gasExportAt', { time: T, at: Date.now() }, { priority: 'event' });
+  });
+  $(document).on('shiny:connected', function () {
+    Shiny.addCustomMessageHandler('gas-open', function (m) {
+      if (m.token !== token() || typeof m.url !== 'string' || !/^https?:\/\//.test(m.url)) return;
+      if (opened && !opened.closed) { opened.location.href = m.url; } else { window.open(m.url, '_blank'); }
+      opened = null;
+    });
+  });
+
   // Apply the physiology at the time the machine shows
   $(document).on('click', '#gasApply', function () {
     var f = frame(), T = 0;

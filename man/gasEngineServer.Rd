@@ -4,7 +4,7 @@
 \alias{gasEngineServer}
 \title{GasEngineR's server}
 \usage{
-gasEngineServer(input, output, session)
+gasEngineServer(input, output, session, stanpumpRUrl = "https://stanpumpr.io/")
 }
 \description{
 GasEngineR's server

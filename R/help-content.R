@@ -68,6 +68,7 @@ helpStaticPages <- function() {
     "graph-options",            "Graph options",                   "simulator",
     "additional-plots",         "Additional plots",                "simulator",
     "inhaled-agents",           "Inhaled anesthetics",             "simulator",
+    "gas-engine-r",             "GasEngineR: the anesthesia machine in real time", "simulator",
     "tci",                      "Target-controlled infusion",      "simulator",
     "suggest-dosing",           "Suggest Dosing",                  "simulator",
     "drug-library",             "Drug Library and Drug Thresholds","simulator",

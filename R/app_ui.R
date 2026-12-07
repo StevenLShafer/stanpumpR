@@ -996,6 +996,24 @@ app_ui <- function() {
                   downloadButton("exportImage", "Image (.png)",
                                  icon = icon("file-image"), class = "btn-outline-primary btn-sm text-start")
                 ),
+                # The case in GasEngineR, the real-time gas simulator
+                # (R/gasEngineLink.R): this page's own query string, which
+                # is its bookmark, carried to GasEngineR's address
+                # (app.js), shown where config.yml names that address
+                if (gasEngineUrlAccepted(config$gas_engine_url)) {
+                  tagList(
+                    tags$h6("GasEngineR", class = "mb-2"),
+                    div(
+                      class = "d-grid gap-2 mb-1",
+                      tags$a(id = "gasEngineLink", href = config$gas_engine_url, target = "_blank",
+                             rel = "noopener", `data-base` = config$gas_engine_url,
+                             class = "btn btn-outline-primary btn-sm text-start",
+                             icon("lungs"), "Continue in GasEngineR")
+                    ),
+                    p(class = "small text-muted mb-3",
+                      "The patient, the gases and the physiology events, run live on an anesthesia machine.")
+                  )
+                },
                 tags$h6("Email", class = "mb-2"),
                 if (is.null(config$email_username) || is.null(config$email_password)) {
                   div(

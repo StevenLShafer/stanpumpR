@@ -1,0 +1,230 @@
+# A case moved between GasEngineR and stanpumpR (Steven L. Shafer,
+# 2026-12-07: "It would be great if the live session could become a dose
+# table and vice versa").
+#
+# Both directions use stanpumpR's own bookmark, the query string its address
+# bar holds after every change (`?_inputs_&weight=70&...&_values_&DT=...`,
+# Shiny's URL bookmarking, each value JSON): the dose table (`DT`), the format
+# its times are in (`doseTableFormat`), the event table (`ET`) with its
+# physiology events, and the patient.
+#
+# From GasEngineR, gasEngineStanpumpRLink() writes the session up to the time
+# shown as such a link, which stanpumpR opens as it opens any link: read as
+# untrusted input (R/bookmark-restore.R), its gas rules applied.  From
+# stanpumpR, the Export panel's GasEngineR link carries the page's own query
+# string to GasEngineR, and gasLiveFromLink() reads it into a new session:
+# the patient, the gas rows and the physiology events, every other drug and
+# event left out and said.  The link is untrusted there too: the dose table
+# goes through restoredDoseTable(), and the physiology settings through
+# physiologyEventDecode().
+
+# GasEngineR's address, where config.yml names one: https only, since the
+# link carries the case (the patient among it) in its query string, or http
+# to this machine for a local run (CodeRabbit on PR 1209); inst/www/app.js
+# holds the same rule
+gasEngineUrlAccepted <- function(url)
+  is.character(url) && length(url) == 1 && !is.na(url) &&
+    (grepl("^https://", url) ||
+       # the host and an optional port and nothing else before the path, so
+       # "http://localhost:x@elsewhere/" is not taken for this machine
+       # (CodeRabbit on PR 1209)
+       grepl("^http://(localhost|127\\.0\\.0\\.1)(:[0-9]+)?(/|$)", url))
+
+# GasEngineR's patient limits (its own inputs, R/gasEngineApp.R)
+GAS_LIVE_PATIENT_LIMITS <- list(weight = c(1, 250), height = c(40, 230), age = c(0, 100))
+
+# The drugs a live session carries
+gasLiveDrugs <- function() c("ventilation", GAS_LIVE_FLOWS, GAS_LIVE_AGENTS)
+
+# One value of a query string, as JSON (Shiny writes every bookmarked value
+# so); NULL where it is absent or unreadable
+gasLinkValue <- function(fields, name)
+{
+  x <- fields[[name]]
+  if (is.null(x)) return(NULL)
+  tryCatch(jsonlite::fromJSON(x, simplifyVector = TRUE), error = function(e) NULL)
+}
+
+# A query string's `_inputs_` and `_values_` fields, each a named list of the
+# raw (URL-decoded) strings
+gasLinkFields <- function(query)
+{
+  if (!is.character(query) || length(query) != 1 || is.na(query)) return(NULL)
+  query <- sub("^\\?", "", query)
+  parts <- strsplit(query, "&", fixed = TRUE)[[1]]
+  section <- NULL
+  out <- list(inputs = list(), values = list())
+  for (p in parts) {
+    if (p == "_inputs_") { section <- "inputs"; next }
+    if (p == "_values_") { section <- "values"; next }
+    if (is.null(section)) next
+    eq <- regexpr("=", p, fixed = TRUE)
+    if (eq < 2) next
+    key <- utils::URLdecode(substr(p, 1, eq - 1))
+    value <- utils::URLdecode(gsub("+", " ", substr(p, eq + 1, nchar(p)), fixed = TRUE))
+    out[[section]][[key]] <- value
+  }
+  out
+}
+
+#' A GasEngineR session as a stanpumpR link
+#'
+#' The session's dose table up to the time shown, its physiology events and
+#' its patient, as the query string of a stanpumpR bookmark.
+#'
+#' @param s the session (gasLiveNew())
+#' @param T minutes, the time shown: what is set after it is left out, and
+#'   the plot runs past it
+#' @param base stanpumpR's address
+#' @returns the address, a string
+#' @keywords internal
+gasEngineStanpumpRLink <- function(s, T, base = "https://stanpumpr.io/")
+{
+  T <- as.numeric(T)
+  if (!(length(T) == 1 && is.finite(T) && T >= 0)) T <- 0
+  DT <- s$DT[s$DT$Time <= T + 1e-9, , drop = FALSE]
+  # A flowmeter or vaporizer never opened is not drawn in stanpumpR, where it
+  # would be a panel at 0; the ventilator and the carrier gases are kept
+  used <- vapply(split(DT$Dose, DT$Drug), function(d) any(d > 0), logical(1))
+  keep <- DT$Drug %in% c("ventilation", "air", "oxygen") | DT$Drug %in% names(used)[used]
+  DT <- DT[keep, , drop = FALSE]
+  DT <- DT[order(DT$Time), , drop = FALSE]
+  doses <- list(Drug = DT$Drug, Time = minutesToDisplayTime(DT$Time, "minutes"),
+                Dose = as.character(signif(DT$Dose, 6)), Units = DT$Units)
+
+  ev <- s$events
+  if (!is.null(ev)) ev <- ev[ev$Time <= T + 1e-9, , drop = FALSE]
+  events <- if (is.null(ev) || nrow(ev) == 0)
+    list(Time = numeric(0), Event = character(0), Settings = character(0))
+  else list(Time = ev$Time, Event = rep("Physiology", nrow(ev)),
+            Settings = vapply(seq_len(nrow(ev)), function(i)
+              physiologyEventEncode(unlist(ev[i, PHYSIOLOGY_EVENT_FIELDS])), ""))
+
+  p <- s$patient
+  json <- function(x) as.character(jsonlite::toJSON(x, auto_unbox = TRUE, digits = NA))
+  enc <- function(x) utils::URLencode(json(x), reserved = TRUE)
+  maximum <- snapMaximum(max(T + 30, 60), "minutes")
+  inputs <- c(weight = enc(p$weight), weightUnit = enc(UNIT_KG),
+              height = enc(p$height), heightUnit = enc(UNIT_CM),
+              age = enc(p$age), ageUnit = enc(UNIT_YEAR), sex = enc(p$sex),
+              adjustToFFM = enc(!isFALSE(p$adjustToFFM)),
+              timeUnits = enc("minutes"), timeMode = enc("relative"),
+              maximum = enc(maximum), minimum = enc(0))
+  values <- c(DT = utils::URLencode(as.character(jsonlite::toJSON(doses)), reserved = TRUE),
+              doseTableFormat = enc("minutes/relative"),
+              ET = utils::URLencode(as.character(jsonlite::toJSON(events, digits = NA)), reserved = TRUE))
+  paste0(base, "?_inputs_&", paste(names(inputs), inputs, sep = "=", collapse = "&"),
+         "&_values_&", paste(names(values), values, sep = "=", collapse = "&"))
+}
+
+#' A GasEngineR session from a stanpumpR link
+#'
+#' @param query the link's query string (from `?`)
+#' @returns a list: `session` (gasLiveNew()'s, with the link's patient, gas
+#'   rows and physiology events) and `notes`, what was left out, in words;
+#'   NULL where the query is not a stanpumpR bookmark with a dose table
+#' @keywords internal
+gasLiveFromLink <- function(query)
+{
+  f <- gasLinkFields(query)
+  if (is.null(f) || is.null(f$values$DT)) return(NULL)
+  notes <- character(0)
+  number <- function(name, unitName, limits, default) {
+    x <- suppressWarnings(as.numeric(gasLinkValue(f$inputs, name)))
+    u <- suppressWarnings(as.numeric(gasLinkValue(f$inputs, unitName)))
+    if (length(u) != 1 || !is.finite(u) || u <= 0) u <- 1
+    if (length(x) != 1 || !is.finite(x)) return(default)
+    min(max(x * u, limits[1]), limits[2])
+  }
+  L <- GAS_LIVE_PATIENT_LIMITS
+  sex <- gasLinkValue(f$inputs, "sex")
+  # A link without the fat-free-mass switch was made before it existed and
+  # is read with it off, as stanpumpR reads it (onRestored())
+  s <- gasLiveNew(weight = number("weight", "weightUnit", L$weight, 70),
+                  age = number("age", "ageUnit", L$age, 40),
+                  height = number("height", "heightUnit", L$height, 170),
+                  sex = if (identical(sex, SEX_FEMALE)) SEX_FEMALE else SEX_MALE,
+                  adjustToFFM = isTRUE(gasLinkValue(f$inputs, "adjustToFFM")))
+
+  # A dose table that cannot be read at all is no case: GasEngineR starts
+  # on its own patient inputs; one read in part says so (CodeRabbit on PR
+  # 1209)
+  raw <- gasLinkValue(f$values, "DT")
+  if (is.null(raw)) return(NULL)
+  restored <- restoredDoseTable(raw, getDrugDefaultsGlobal())
+  DT <- restored$table
+  if (isTRUE(restored$changed))
+    notes <- c(notes, "Part of the link's dose table could not be read and was left out.")
+  format <- parseTimeFormat(gasLinkValue(f$values, "doseTableFormat"))
+  if (is.null(format)) format <- timeFormat(TIME_UNIT_DEFAULT, "relative")
+  if (isClockFormat(format)) {
+    notes <- c(notes, paste("The link's dose table is in clock time, which GasEngineR does not read;",
+                            "open it in stanpumpR in elapsed time first."))
+    DT <- DT[0, , drop = FALSE]
+  }
+  DT$Time <- displayTimeToMinutes(DT$Time, unit = format[["unit"]])
+  DT$Dose <- suppressWarnings(as.numeric(DT$Dose))
+  # A row stanpumpR would not simulate (cleanDoseTable()), with no unit
+  # among others, is not run here either (CodeRabbit on PR 1209)
+  DT <- DT[nzchar(DT$Drug) & nzchar(DT$Units) & is.finite(DT$Time) & is.finite(DT$Dose) &
+             DT$Dose >= 0, , drop = FALSE]
+  other <- setdiff(unique(DT$Drug), gasLiveDrugs())
+  if (length(other) > 0)
+    notes <- c(notes, paste0("Left out, as GasEngineR runs only the gases: ",
+                             paste(other, collapse = ", "), "."))
+  DT <- DT[DT$Drug %in% gasLiveDrugs(), , drop = FALSE]
+  # A link's gas rows replace the session's starting rows: every flowmeter
+  # and vaporizer the link does not set at 0 starts at 0, so the machine has
+  # it and a case on oxygen alone is not given the starting air (Devin's
+  # review of PR 1209; the link's table is stanpumpR's after its own rules);
+  # only a link with no ventilator keeps the machine's starting ventilator
+  # and air
+  if (nrow(DT) > 0) {
+    zero <- s$DT
+    starter <- !("ventilation" %in% DT$Drug) & zero$Drug %in% c("ventilation", "air")
+    zero$Dose[!starter] <- 0
+    zero <- zero[!(zero$Drug %in% DT$Drug[DT$Time <= 1e-9]), , drop = FALSE]
+    if (any(zero$Drug == "ventilation") && any(DT$Drug == "ventilation")) {
+      v <- DT[DT$Drug == "ventilation", , drop = FALSE]
+      zero$Units[zero$Drug == "ventilation"] <- v$Units[[which.min(v$Time)]]
+    }
+    s$DT <- rbind(zero, DT[, c("Drug", "Time", "Dose", "Units")])
+    s$DT <- s$DT[order(s$DT$Time), , drop = FALSE]
+    rownames(s$DT) <- NULL
+    given <- DT$Drug[DT$Drug %in% GAS_LIVE_AGENTS & DT$Dose > 0]
+    if (length(given) > 0) {
+      # drawn from the start of the case (gasLiveStart())
+      s$agent <- given[[1]]
+      s$agents <- data.frame(Time = 0, agent = s$agent, stringsAsFactors = FALSE)
+    }
+  }
+
+  ET <- gasLinkValue(f$values, "ET")
+  if (is.list(ET) && !is.null(ET$Event) && length(ET$Event) > 0) {
+    time <- suppressWarnings(as.numeric(ET$Time))
+    event <- as.character(ET$Event)
+    settings <- if (is.null(ET$Settings)) rep("", length(event)) else as.character(ET$Settings)
+    # columns of different lengths are not a table: only the rows every
+    # column has are read (CodeRabbit on PR 1209)
+    n <- min(length(time), length(event), length(settings))
+    if (n < max(length(time), length(event), length(settings)))
+      notes <- c(notes, "Part of the link's event table could not be read and was left out.")
+    time <- time[seq_len(n)]; event <- event[seq_len(n)]; settings <- settings[seq_len(n)]
+    rows <- list()
+    for (i in which(event == "Physiology" & is.finite(time) & time >= 0)) {
+      x <- physiologyEventDecode(settings[[i]])
+      if (is.null(x)) next
+      row <- data.frame(Time = time[[i]])
+      for (k in PHYSIOLOGY_EVENT_FIELDS) row[[k]] <- x[[k]]
+      rows[[length(rows) + 1]] <- row
+    }
+    if (length(rows) > 0) {
+      ev <- do.call(rbind, rows)
+      ev <- ev[!duplicated(ev$Time, fromLast = TRUE), , drop = FALSE]
+      s$events <- ev[order(ev$Time), , drop = FALSE]
+    }
+    if (any(event != "Physiology"))
+      notes <- c(notes, "The link's clinical events were left out.")
+  }
+  list(session = s, notes = notes)
+}
