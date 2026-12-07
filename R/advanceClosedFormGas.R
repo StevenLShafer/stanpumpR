@@ -1902,7 +1902,7 @@ advanceClosedFormGas <- function(
         stepProp <- function(st)
           if (uptakeEffect) coupledProp(st, 1) else buildProp(0, dt = 1)
         if (circuit != "semi-closed") {
-          s <- gasSettingsAt(bySetting, t0, deadSpace, ratio, gasFreshGasExpansion(body),
+          s <- gasSettingsAt(bySetting, t0, gasDeadSpace(body, deadSpace), ratio, gasFreshGasExpansion(body),
                              gasInspiratoryFraction(body), gasVapourAdds(body))
           p0 <- stepProp(state)
           drawn <- vapply(props$gas, function(g) {
@@ -2030,7 +2030,7 @@ advanceClosedFormGas <- function(
     # Settings are read at the START of the interval and held across it, which
     # is what makes the interval linear -- apart from the uptake coupling,
     # which is linearised per sub-step below.
-    s <- gasSettingsAt(bySetting, t0, deadSpace, ratio, gasFreshGasExpansion(body),
+    s <- gasSettingsAt(bySetting, t0, gasDeadSpace(body, deadSpace), ratio, gasFreshGasExpansion(body),
                        gasInspiratoryFraction(body), gasVapourAdds(body))
 
     # The sub-steps restart short only where something changed: a row that
@@ -2498,6 +2498,7 @@ gasNotGasMansBody <- function(body)
   # audit, B-01)
   if (!is.null(body$bicarbonate) && body$bicarbonate != GAS_BICARBONATE_DEFAULT)
     out <- c(out, "a bicarbonate")
+  if (!is.null(body$deadSpace)) out <- c(out, "a dead space")
   if (!is.null(body$composition) &&
       !isTRUE(all.equal(unname(body$composition), c(1, 1))))
     out <- c(out, "body composition (GasMan scales linearly with weight)")
@@ -2551,6 +2552,9 @@ gasBodySteps <- function(weight, events, base = getGasBody(weight),
       body$respiratoryQuotient <- unname(x[["respiratoryQuotient"]])
     if (x[["bicarbonate"]] != GAS_BICARBONATE_DEFAULT)
       body$bicarbonate <- unname(x[["bicarbonate"]])
+    # the dead space (gasDeadSpace(); Shafer, 2026-12-07)
+    if (abs(x[["deadSpace"]] - GAS_DEAD_SPACE_FRACTION) > 1e-12)
+      body$deadSpace <- unname(x[["deadSpace"]])
     body
   })
   time <- c(0, events$Time)

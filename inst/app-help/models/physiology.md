@@ -496,6 +496,29 @@ over the pressure, and much less at low flows. Acclimatisation (a larger haemogl
 hypoxic drive to breathe) is not modelled, and cardiac output and ventilation
 keep their own controls. The intravenous drugs do not respond.
 
+## Dead space
+
+The **Dead space** slider (Steven Shafer, 7 December 2026, after Richard
+Epstein's review) sets the share of each breath that exchanges no gas: 30 per
+cent normally (Nunn and Hill 1960), from 20 to 70 per cent. Above 30 per cent
+the excess is alveolar dead space, lungs that are ventilated and not
+perfused, which is what Trendelenburg or reverse Trendelenburg, a pulmonary
+embolism or a fall in cardiac output adds. It does three things:
+
+- the alveolar ventilation falls, (1 - dead space) times the ventilation
+  delivered, so the arterial carbon dioxide rises and the agent washes in and
+  out more slowly;
+- the dead alveoli breathe out inspired gas beside the perfused alveoli's, so
+  the end-tidal carbon dioxide falls further below the arterial: at 50 per
+  cent, from 20 minutes, the arterial carbon dioxide is 49.6 mmHg at 60
+  minutes and still rising, the end-tidal 31.3;
+- the oxygen falls a little with the alveolar ventilation.
+
+Below 30 per cent the anatomical dead space is less (a short circuit), and
+the end-tidal sample keeps its usual 10 per cent of inspired gas. Like the
+other controls, it is applied at a time, so a change of position at 40
+minutes is a physiology event at 40.
+
 ## Unsustainable hypoxia: where the simulation stops
 
 stanpumpR stops simulating at the first time the arterial oxygen saturation
@@ -581,7 +604,7 @@ The **I:E ratio** in the Physiology panel sets the share: 1:1, 1:1.5, 1:2
 (the default, a third of the fresh gas), 1:3 or 1:4, one setting for the whole
 run. The fresh gas is counted in the lungs' litres, 1.128 per litre on the
 flowmeter at 37 °C and sea level. Dead space is 30 per cent of the delivered
-ventilation. For a 70 kg patient with the ventilation set to 6 L/min at 1:2:
+ventilation unless the **Dead space** slider sets it (below). For a 70 kg patient with the ventilation set to 6 L/min at 1:2:
 
 | Fresh gas flow | Delivered ventilation | Alveolar ventilation | Alveolar carbon dioxide |
 |---|---|---|---|

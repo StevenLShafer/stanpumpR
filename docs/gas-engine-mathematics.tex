@@ -551,6 +551,23 @@ equation below.
 
 \subsection{Delivered ventilation and dead space}
 
+The dead space $d$ is 30\% of the ventilation delivered
+(\code{GAS_DEAD_SPACE_FRACTION}; Nunn and Hill 1960) unless a physiology
+event sets it, from 20\% to 70\% (\code{gasDeadSpace()}; Steven Shafer,
+7 December 2026, after Richard Epstein's review, for a change of position, a
+pulmonary embolism or a low cardiac output). Above 30\% the excess is
+alveolar dead space, ventilated and not perfused: it takes alveolar
+ventilation away, $\VA = (1 - d)\,\MV$, and its inspired gas joins the
+perfused alveoli's in the end-tidal sample, so the displayed end-tidal
+values take the share (\code{gasAlveolarDeadSpace()})
+\[
+  d_A = \begin{cases} 0.10 & d \le 0.3,\\
+  1 - 0.9\,\dfrac{1 - d}{0.7} & d > 0.3, \end{cases}
+\]
+0.36 at $d = 0.5$, which widens the arterial to end-tidal carbon dioxide
+difference. Below 30\% the anatomical dead space is less and $d_A$ stays
+0.10.
+
 The ventilation row of the dose table is the ventilation set, $\MV^{\text{set}}$.
 The I:E ratio is $1{:}E$ with $E$ one of 1, 1.5, 2, 3, 4 (\code{GAS_IE_RATIOS};
 default 2, \code{GAS_IE_DEFAULT}), one value for the whole run, and the
@@ -1185,7 +1202,7 @@ excretion exceeds the production, and while they fill it is less.
   P_{\bar v CO_2} &= P_v && \text{mixed venous as read at 37\,\degC},
 \end{align*}
 with the alveolar dead space $d_A = 0.10$ of the alveolar tidal volume
-(\code{GAS_CO2_ALVEOLAR_DEAD_SPACE}), chosen to give the arterial to
+at the normal dead space (\code{GAS_CO2_ALVEOLAR_DEAD_SPACE}), chosen to give the arterial to
 end-tidal difference of 4.6~mmHg that Nunn and Hill 1960 measured, together
 with the shunt's. The alveolar dead space changes only what is displayed:
 every end-tidal value displayed (carbon dioxide, each agent and the summed
@@ -1836,8 +1853,6 @@ that a ventilated patient starts oxygenated (\code{applyGasTableRules()} in
 \item Cerebral blood flow that follows the carbon dioxide: hypocapnia
   slows the brain's washout, which is why the time until threshold is
   reckoned at an end-tidal 35~mmHg (section~\ref{sec:recovery}).
-\item A dead space that changes with position (Trendelenburg and reverse
-  Trendelenburg); it is 30\% of the ventilation delivered throughout.
 \item An exhausted or channeled absorber: inspired carbon dioxide is 0.
 \item Circuits other than the circle (the Mapleson systems).
 \item The hematocrit other than as three times the hemoglobin, which fails

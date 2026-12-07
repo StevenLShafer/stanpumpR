@@ -475,6 +475,82 @@ macForAge <- function(MAC40, age)
 # space: what it calls ventilation is alveolar ventilation.
 GAS_DEAD_SPACE_FRACTION <- 0.3
 
+# The dead space a physiology event may set (Steven L. Shafer, 2026-12-07,
+# taking Claude's recommendation on Richard Epstein's review: "make dead space
+# adjustable; it rises in Trendelenburg and reverse Trendelenburg"): the
+# Physiology panel's **Dead space** slider, in per cent of each breath, 20 to
+# 70, 30 by default.  Above 30% the excess is ALVEOLAR dead space, ventilated
+# and not perfused, which is what a change of position, a pulmonary embolism
+# or a fall in cardiac output adds: it takes alveolar ventilation away and,
+# breathed out with the perfused alveoli's gas, dilutes the end-tidal sample
+# (gasAlveolarDeadSpace()), so the arterial carbon dioxide rises while the
+# end-tidal falls behind it.  Below 30% the anatomical dead space is less
+# (a short circuit), and the end-tidal dilution keeps its 10%.
+GAS_DEAD_SPACE_MIN <- 0.2
+GAS_DEAD_SPACE_MAX <- 0.7
+GAS_DEAD_SPACE_STEP <- 0.05
+
+#' A body's dead space, a fraction of the ventilation delivered
+#' @param body a gas body
+#' @param fallback the run's own (simulateGases()'s argument)
+#' @keywords internal
+gasDeadSpace <- function(body, fallback = GAS_DEAD_SPACE_FRACTION)
+  if (!is.null(body) && !is.null(body$deadSpace)) body$deadSpace else fallback
+
+#' The alveolar dead space's share of the gas the end-tidal sample is
+#'
+#' 10\% (\code{GAS_CO2_ALVEOLAR_DEAD_SPACE}) at the normal dead space and
+#' below; above it the excess dead space is alveolar, its gas the inspired
+#' gas, so of the gas leaving the alveoli the share from perfused alveoli
+#' falls from 0.9 in proportion to the alveolar ventilation, 0.9 (1 - d)/0.7:
+#' 36\% of the sample at a dead space of 50\%.
+#' @param d the dead space, a fraction (a vector)
+#' @returns the fraction of the end-tidal sample that is inspired gas
+#' @keywords internal
+gasAlveolarDeadSpace <- function(d)
+{
+  normal <- GAS_DEAD_SPACE_FRACTION
+  ifelse(d <= normal, GAS_CO2_ALVEOLAR_DEAD_SPACE,
+         1 - (1 - GAS_CO2_ALVEOLAR_DEAD_SPACE) * (1 - d) / (1 - normal))
+}
+
+#' The dead space each row of a gas run had (its body's)
+#' @param sim simulateGases()'s value
+#' @returns one fraction per row of the run
+#' @keywords internal
+gasDeadSpaceRows <- function(sim)
+{
+  n <- length(sim$timeLine)
+  fallback <- if (is.null(sim$deadSpace)) GAS_DEAD_SPACE_FRACTION else sim$deadSpace
+  if (!is.null(sim$bodySteps) && !is.null(sim$bodyRow))
+    return(vapply(sim$bodySteps$body, gasDeadSpace, numeric(1), fallback = fallback)[sim$bodyRow])
+  rep(gasDeadSpace(sim$body, fallback), n)
+}
+
+#' Check a dead space setting
+#' @param x a fraction
+#' @returns x; an error if it is not one number in range
+#' @keywords internal
+checkDeadSpace <- function(x)
+{
+  if (!(is.numeric(x) && length(x) == 1 && is.finite(x) &&
+        x >= GAS_DEAD_SPACE_MIN - 1e-9 && x <= GAS_DEAD_SPACE_MAX + 1e-9))
+    stop("Invalid dead space: ", format(x), " (", GAS_DEAD_SPACE_MIN, " to ",
+         GAS_DEAD_SPACE_MAX, " of each breath)", call. = FALSE)
+  x
+}
+
+#' The dead space from the Physiology panel's slider (per cent), untrusted
+#' @param value the slider's value, per cent
+#' @returns a fraction, the default for anything unreadable, held to range
+#' @keywords internal
+deadSpaceFromInput <- function(value)
+{
+  x <- suppressWarnings(as.numeric(value))
+  if (length(x) != 1 || !is.finite(x)) return(GAS_DEAD_SPACE_FRACTION)
+  min(max(x / 100, GAS_DEAD_SPACE_MIN), GAS_DEAD_SPACE_MAX)
+}
+
 
 # Respiratory quotient: litres of carbon dioxide produced per litre of oxygen
 # consumed.  0.8 is the usual figure for a mixed diet.
@@ -1180,7 +1256,7 @@ GAS_WASHOUT_END_TIDAL_CO2 <- 35
 gasWashoutVentilationLimit <- function(body)
 {
   if (is.null(body) || isTRUE(body$volumesAsStated)) return(Inf)
-  alveolar <- GAS_WASHOUT_END_TIDAL_CO2 / (1 - GAS_CO2_ALVEOLAR_DEAD_SPACE)
+  alveolar <- GAS_WASHOUT_END_TIDAL_CO2 / (1 - gasAlveolarDeadSpace(gasDeadSpace(body)))
   gasCO2Production(body) / (gasCO2GasCapacity(body) * alveolar)
 }
 

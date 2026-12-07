@@ -434,7 +434,7 @@ gasCarbonDioxide <- function(sim)
   breathing <- if (is.null(sim$ventilation)) rep(TRUE, n) else sim$ventilation > 0
   breathing[is.na(breathing)] <- FALSE
   out <- data.frame(PACO2 = y[, 1],
-                    PETCO2 = ifelse(breathing, (1 - GAS_CO2_ALVEOLAR_DEAD_SPACE) * y[, 1], NA_real_),
+                    PETCO2 = ifelse(breathing, (1 - gasAlveolarDeadSpace(gasDeadSpaceRows(sim))) * y[, 1], NA_real_),
                     PaCO2 = PaCO2, PaCO2inVivo = PaCO2 / k,
                     PvCO2 = PvCO2,
                     pH = pH, pHinVivo = pH + GAS_PH_TEMPERATURE_SLOPE * (37 - temperature))

@@ -138,7 +138,7 @@ gasMachineRun <- function(sim, phStat = FALSE, agents = NULL)
   # gas holds left out (Devin's review of PR 1188).
   agents <- if (length(taken) > 0) Reduce(`+`, taken) else rep(0, n)
   absorbed <- perRow(function(i) {
-    VA <- (1 - deadSpace) * sim$ventilation[[i]]
+    VA <- (1 - gasDeadSpace(bodies[[i]], deadSpace)) * sim$ventilation[[i]]
     perLitre <- gasStpdFactor(bodies[[i]]$temperature) / 1000 / lungs[[i]] *
       gasCO2Excretion(sim$carbonDioxide[i, 1], bodies[[i]], 1)
     u0 <- agents[[i]] + oxygenUsed[[i]] - perLitre * VA
@@ -191,7 +191,7 @@ gasEndTidalMac <- function(sim)
   inspiredState <- sim$state
   for (g in names(inspiredState))
     inspiredState[[g]][, 1] <- gasInspiredOn(sim, g, "alveolar")
-  d <- rep(GAS_CO2_ALVEOLAR_DEAD_SPACE, n)
+  d <- gasAlveolarDeadSpace(gasDeadSpaceRows(sim))
   if (!is.null(sim$ventilation)) d[!(sim$ventilation > 0)] <- 0
   (1 - d) * alveolar + d * gasMacSum(inspiredState, 1L, bodyRow, bodies, sim$age)
 }

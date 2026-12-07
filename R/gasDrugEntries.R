@@ -662,7 +662,7 @@ gasEndTidalShown <- function(sim, gas, fraction = FALSE)
   inspired <- gasInspiredOn(sim, gas, if (fraction) "dry" else "alveolar")
   if (fraction) alveolar <- alveolar * gasDryFraction(sim)
   if (isTRUE(sim$body$volumesAsStated)) return(alveolar)
-  d <- rep(GAS_CO2_ALVEOLAR_DEAD_SPACE, nrow(state))
+  d <- gasAlveolarDeadSpace(gasDeadSpaceRows(sim))
   if (!is.null(sim$ventilation)) d[!(sim$ventilation > 0)] <- 0
   (1 - d) * alveolar + d * inspired
 }
