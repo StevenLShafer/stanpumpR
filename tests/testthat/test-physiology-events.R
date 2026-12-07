@@ -1108,4 +1108,8 @@ test_that("a temperature step at the window's end is drawn on the body after it"
   expect_false(is.null(run$tissueCapacity))
   expect_gt(run$tissueCapacity$fg[[n]], run$tissueCapacity$fg[[1]])
   expect_lt(run$macAt[[n]], run$macAt[[1]])
+  # and the physiology line says so on the last frame (CodeRabbit on PR 1204)
+  last <- run$physiologySteps[[length(run$physiologySteps)]]
+  expect_equal(last$time, 20 * 60)
+  expect_equal(last$temperature, 32)
 })

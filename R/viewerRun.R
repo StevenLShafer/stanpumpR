@@ -704,6 +704,17 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
     temperatureSteps <- !all(vapply(steps$body[sampled], temperatureOf, 0) == temperatureOf(body))
     rowBody <- function(i) steps$body[[gr$bodyRow[[i]]]]
   }
+  # The physiology line's last step: an event at the window's very end is
+  # left out (ChatGPT's round-2 gas audit, E-01), except one that changes the
+  # temperature, whose body the last sample is drawn on (above), so that the
+  # line says what is drawn (CodeRabbit on PR 1204)
+  physiologyEnd <- maximum
+  if (!is.null(steps) && temperatureSteps) {
+    atEnd <- which(abs(steps$time - maximum) < 1e-9)
+    if (length(atEnd) && atEnd[[1]] > 1 &&
+        temperatureOf(steps$body[[atEnd[[1]]]]) != temperatureOf(steps$body[[atEnd[[1]] - 1]]))
+      physiologyEnd <- maximum + 1e-9
+  }
   # The tissues' capacities at the temperature of the window's start
   props <- gasPropertiesOf(body)
   pr <- props[props$gas == g, ]
@@ -886,7 +897,7 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
     physiology = viewerPhysiology(physiology, body = body),
     # With physiology events, the settings in force from each time (seconds)
     physiologySteps = if (!is.null(steps))
-      viewerPhysiologySteps(gr$physiologyEvents, minimum, body = body, end = maximum),
+      viewerPhysiologySteps(gr$physiologyEvents, minimum, body = body, end = physiologyEnd),
     circuit = gr$circuit,
     volume = as.list(vol), partition = as.list(lambda), capacity = as.list(capacity),
     t = times * 60, p = p, venous = at(venous),
