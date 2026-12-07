@@ -457,12 +457,28 @@ test_that("gas-engine.js keeps the new case's time while the frame loads it", {
     "var $ = () => ({ on: function () { var fn = arguments[arguments.length - 1]; if (arguments[0] === 'shiny:connected') fn(); } });",
     readLines(js),
     "var kept = () => JSON.parse(store.gasEngineCase);",
-    "handlers['gas-case']({ token: 'tok', query: '?new' });",
+    "handlers['gas-case']({ token: 'tok', query: '?new', t: 0 });",
+    "var caseFirst = JSON.parse(store.gasEngineCase).t;",
     "handlers['gas-run']({ token: 'tok', kind: 'load', run: {} });",
     "ticks.forEach(t => t());",
     "var before = kept().t;",
     "player.run = B; player.T = 5;",
     "ticks.forEach(t => t());",
-    "console.log(before + ' ' + kept().t + ' ' + kept().query + ' ' + posted[0].type);"), f)
-  expect_equal(system2("node", f, stdout = TRUE), "0 5 ?new stanpumpR-viewer-run")
+    "console.log(caseFirst + ' ' + before + ' ' + kept().t + ' ' + kept().query + ' ' + posted[0].type);"), f)
+  # the case carries its own start, before any run arrives (a connection
+  # lost between the two messages), then the poll leaves it alone until the
+  # frame shows the new run
+  expect_equal(system2("node", f, stdout = TRUE), "0 0 5 ?new stanpumpR-viewer-run")
+})
+
+test_that("a case loaded afresh is sent with the time it opens at", {
+  msgs <- list()
+  with_mocked_bindings(
+    gasLiveStart = function(s, at = 0) list(run = list(), kind = "load", seek = 7),
+    shiny::testServer(gasEngineServer, {
+      session$sendCustomMessage <- function(type, message) msgs[[length(msgs) + 1]] <<- list(type, message)
+      session$setInputs(gasReady = 1)
+    }))
+  case <- Filter(function(m) m[[1]] == "gas-case", msgs)[[1]][[2]]
+  expect_equal(case$t, 420)
 })

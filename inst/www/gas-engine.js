@@ -65,7 +65,9 @@
       var x = kept();
       // the time shown, or, while a restored case is still loading, the time
       // it is being restored to
-      var t = shown();
+      // a case loaded afresh carries the time it opens at, which the frame,
+      // still showing the old run, cannot give (CodeRabbit on PR 1212)
+      var t = typeof m.t === 'number' && isFinite(m.t) ? m.t : shown();
       if (t === null) t = x && x.from === location.search && typeof x.t === 'number' ? x.t : 0;
       keep({ query: m.query, from: location.search, t: t });
     });

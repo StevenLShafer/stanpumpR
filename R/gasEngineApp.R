@@ -183,8 +183,15 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
     if (is.null(x)) return(invisible())
     # The page keeps the case, so a reload opens it where it was
     # (gasLiveCaseQuery(); step 7)
-    if (!is.null(live))
-      session$sendCustomMessage("gas-case", list(token = token, query = gasLiveCaseQuery(live)))
+    # (with a run loaded afresh, the time it opens at goes in the same
+    # message, so a connection lost before the run arrives cannot leave the
+    # new case kept at the old run's time; CodeRabbit on PR 1212)
+    if (!is.null(live)) {
+      fresh <- identical(x$kind, "load")
+      at <- if (isTRUE(x$pause)) 60 * x$stopped else if (is.null(x$seek)) 0 else 60 * x$seek
+      session$sendCustomMessage("gas-case", list(token = token, query = gasLiveCaseQuery(live),
+                                                 t = if (fresh) at else NULL))
+    }
     status(if (!is.null(x$stopped)) hypoxiaStopMessage(round(x$stopped, 1)) else NULL)
     # Stopped where it started: the message alone
     if (is.null(x$run)) return(invisible())
