@@ -18,7 +18,7 @@ Time runs forward. But the time bar can be moved back, and a change made at an e
 
 ## The patient and the physiology
 
-The panel beside the machine holds the patient (weight, height, age and sex: **Start again with this patient** starts a new case) and the physiology: cardiac output, body temperature, altitude, hemoglobin, metabolism, shunt and endobronchial intubation. **Apply at the time shown** applies them from the time the machine shows, as a [physiology event](help:models/physiology) does in stanpumpR.
+The panel beside the machine holds the patient (weight, height, age and sex: **Start again with this patient** starts a new case) and the physiology: cardiac output, body temperature, altitude, hemoglobin, metabolism, shunt, endobronchial intubation, the respiratory quotient, bicarbonate and the I:E ratio. **Apply at the time shown** applies them from the time the machine shows, as a [physiology event](help:models/physiology) does in stanpumpR. Only the controls you moved change: the rest stay as they were at that time. The I:E ratio is one setting for the whole case, as in stanpumpR, so a new ratio runs the case again from the start; an Apply that changes only the ratio records no event.
 
 The simulation stops for **unsustainable hypoxia** at an arterial saturation of 50%, as stanpumpR's does. GasEngineR has no time until threshold, which is stanpumpR's alone.
 
@@ -26,8 +26,8 @@ The simulation stops for **unsustainable hypoxia** at an arterial saturation of 
 
 A case moves both ways, through stanpumpR's own [link](help:sharing):
 
-- **Open in stanpumpR**, in GasEngineR's panel, opens stanpumpR on the case up to the time shown: the patient, the ventilator, every flowmeter and vaporizer that was used, and the physiology events, as a dose table and an event table you can edit. stanpumpR reads it as it reads any link, and applies its own rules for the gases.
-- **Continue in GasEngineR**, in stanpumpR's [Export](help:export) panel, opens GasEngineR on the case on the screen: the patient, the gas rows of the dose table and the physiology events. Every other drug and event is left out, and GasEngineR says so. A dose table in clock time cannot be carried: switch the time display to elapsed time first. GasEngineR runs at an I:E ratio of 1:2, so a case set to another ratio in stanpumpR is carried at 1:2, which changes the ventilation delivered while fresh gas flows without fresh gas compensation, and with it once the fresh gas entering during inspiration is more than the ventilation set (the limit of compensation). The link is shown only where GasEngineR has been deployed beside stanpumpR.
+- **Open in stanpumpR**, in GasEngineR's panel, opens stanpumpR on the case up to the time shown: the patient, the ventilator, every flowmeter and vaporizer that was used, the physiology events and the I:E ratio, as a dose table and an event table you can edit. stanpumpR reads it as it reads any link, and applies its own rules for the gases.
+- **Continue in GasEngineR**, in stanpumpR's [Export](help:export) panel, opens GasEngineR on the case on the screen: the patient, the gas rows of the dose table, the physiology events and the I:E ratio. Every other drug and event is left out, and GasEngineR says so. A dose table in clock time cannot be carried: switch the time display to elapsed time first. The link is shown only where GasEngineR has been deployed beside stanpumpR.
 
 ## Running it yourself
 

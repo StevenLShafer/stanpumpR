@@ -19,8 +19,8 @@ a named vector of PHYSIOLOGY_EVENT_FIELDS
 \description{
 The settings in force at the time shown, with only the controls the user
 moved since the panel last showed them: an imported or earlier event's
-setting that no control moved, or that no control has (the respiratory
-quotient, the bicarbonate, a value past a slider's range), is kept
+setting that no control moved, or that no control has (the liver, renal
+and GI multiples, a value past a slider's range), is kept
 (Devin's review of PR 1209).
 }
 \keyword{internal}

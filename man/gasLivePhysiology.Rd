@@ -4,7 +4,7 @@
 \alias{gasLivePhysiology}
 \title{A physiology change at the time shown}
 \usage{
-gasLivePhysiology(s, settings, T)
+gasLivePhysiology(s, settings, T, ieRatio = NULL)
 }
 \arguments{
 \item{s}{the session}
@@ -12,6 +12,9 @@ gasLivePhysiology(s, settings, T)
 \item{settings}{a named vector of PHYSIOLOGY_EVENT_FIELDS (others normal)}
 
 \item{T}{minutes, the time shown when it was changed}
+
+\item{ieRatio}{the I:E ratio applied with them (NULL: unchanged); a new
+one runs the case again from 0}
 }
 \description{
 A physiology change at the time shown

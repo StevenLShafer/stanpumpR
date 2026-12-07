@@ -60,6 +60,9 @@ gasLiveNew <- function(weight = 70, age = 40, height = 170, sex = "male",
   # (Devin's review of PR 1209)
   s$patient <- list(weight = weight, age = age, height = height, sex = sex,
                     adjustToFFM = isTRUE(adjustToFFM))
+  # The I:E ratio, one setting for the whole run as in stanpumpR
+  # (gasInspiratoryFraction()): a change runs the case again from 0
+  s$ieRatio <- GAS_IE_DEFAULT
   s$agent <- match.arg(agent, GAS_LIVE_AGENTS)
   s$horizon <- horizon
   s$step <- step
@@ -99,7 +102,7 @@ gasLiveSimulate <- function(s, from, to)
   p <- s$patient
   sim <- simulateGases(s$DT, weight = p$weight, age = p$age, maximum = to,
                        height = p$height, sex = p$sex,
-                       adjustToFFM = !isFALSE(p$adjustToFFM),
+                       adjustToFFM = !isFALSE(p$adjustToFFM), ieRatio = checkIERatio(s$ieRatio),
                        physiologyEvents = s$events, start = start, step = s$step)
   gasLiveSave(s, sim$endState)
   sim
@@ -220,7 +223,7 @@ gasLiveRun <- function(s, from, to)
 # (CodeRabbit on PR 1208): `expr` is evaluated lazily, after the session's
 # fields are copied
 GAS_LIVE_FIELDS <- c("DT", "events", "saved", "savedTimes", "stopped", "agent",
-                     "agents", "end", "whole")
+                     "agents", "end", "whole", "ieRatio")
 gasLiveKept <- function(s, expr)
 {
   was <- mget(GAS_LIVE_FIELDS, envir = s, ifnotfound = list(NULL))
@@ -326,16 +329,19 @@ gasLiveExtend <- function(x, T)
 #' A physiology change at the time shown
 #'
 #' @param settings a named vector of PHYSIOLOGY_EVENT_FIELDS (others normal)
+#' @param ieRatio the I:E ratio applied with them (NULL: unchanged); a new
+#'   one runs the case again from 0
 #' @inheritParams gasLiveSet
 #' @keywords internal
-gasLivePhysiology <- function(s, settings, T)
-  gasLiveKept(s, gasLivePhysiologyUnkept(s, settings, T))
+gasLivePhysiology <- function(s, settings, T, ieRatio = NULL)
+  gasLiveKept(s, gasLivePhysiologyUnkept(s, settings, T, ieRatio))
 
-gasLivePhysiologyUnkept <- function(s, settings, T)
+gasLivePhysiologyUnkept <- function(s, settings, T, ieRatio = NULL)
 {
   T <- gasLiveTime(s, T)
   x <- checkPhysiologyEvent(settings)
   gasLiveRewind(s, T)
+  gasLiveIERatioSet(s, ieRatio)
   # A state saved at T was saved after the event it replaces took its step
   # (Devin's review of PR 1208): only the states before T are kept
   keep <- s$savedTimes < T - 1e-9
@@ -355,6 +361,39 @@ gasLivePhysiologyUnkept <- function(s, settings, T)
   if (first) { s$saved <- list(); s$savedTimes <- numeric(0) }
   gasLiveExtend(gasLiveRun(s, gasLiveAt(s, T), T + s$horizon), T)
 }
+
+# The I:E ratio set: one setting for the whole run, so a new one runs the
+# case again from 0 and no state saved under the old one is resumed
+gasLiveIERatioSet <- function(s, ieRatio)
+{
+  if (is.null(ieRatio)) return(invisible())
+  ieRatio <- checkIERatio(ieRatio)
+  if (isTRUE(ieRatio == s$ieRatio)) return(invisible())
+  s$ieRatio <- ieRatio
+  s$whole <- TRUE
+  s$saved <- list()
+  s$savedTimes <- numeric(0)
+  invisible()
+}
+
+#' A change of the I:E ratio at the time shown
+#'
+#' The ratio is one setting for the whole run, as in stanpumpR, so the case
+#' is run again from 0 with it, what was set after the time shown being
+#' dropped as for any change.
+#'
+#' @param ieRatio the expiratory part to one of inspiration, one of
+#'   GAS_IE_RATIOS
+#' @inheritParams gasLiveSet
+#' @returns the Visualizer's run from 0 (`kind` "extend")
+#' @keywords internal
+gasLiveIERatio <- function(s, ieRatio, T)
+  gasLiveKept(s, {
+    T <- gasLiveTime(s, T)
+    gasLiveRewind(s, T)
+    gasLiveIERatioSet(s, ieRatio)
+    gasLiveExtend(gasLiveRun(s, gasLiveAt(s, T), T + s$horizon), T)
+  })
 
 #' More of the run, from its end
 #'

@@ -236,3 +236,58 @@ test_that("the app tells the machine a refused setting, and the tube moves the s
     expect_equal(last$message$id, 7)
   })
 })
+
+# Step 6: the I:E ratio, the respiratory quotient and the bicarbonate
+test_that("the I:E ratio is the session's, runs the case again from 0, and reaches the engine", {
+  s <- gasLiveNew()
+  expect_equal(s$ieRatio, GAS_IE_DEFAULT)
+  seen <- NULL
+  local_mocked_bindings(simulateGases = function(...) { seen <<- list(...)$ieRatio; stop("x") })
+  try(gasLiveSimulate(s, 0, 1), silent = TRUE)
+  expect_equal(seen, GAS_IE_DEFAULT)
+  s$saved <- list(list(time = 5)); s$savedTimes <- 5; s$end <- 20
+  from <- NULL
+  local_mocked_bindings(gasLiveRun = function(s, f, to) { from <<- f; list() })
+  out <- gasLiveIERatio(s, 4, 8)
+  expect_equal(s$ieRatio, 4)
+  expect_equal(from, 0)
+  expect_length(s$savedTimes, 0)
+  expect_equal(out$kind, "extend")
+  expect_null(s$events)
+  # the same ratio again changes nothing
+  s$saved <- list(list(time = 5)); s$savedTimes <- 5; s$whole <- FALSE
+  invisible(gasLiveIERatio(s, 4, 8))
+  expect_equal(s$savedTimes, 5)
+  # a ratio that is not one of GAS_IE_RATIOS is refused, the session kept
+  expect_error(gasLiveIERatio(s, 7, 8))
+  expect_equal(s$ieRatio, 4)
+})
+
+test_that("a physiology Apply carries its I:E ratio", {
+  s <- gasLiveNew(); s$end <- 20
+  local_mocked_bindings(gasLiveRun = function(s, f, to) list())
+  invisible(gasLivePhysiology(s, c(respiratoryQuotient = 0.9, bicarbonate = 28), 5, ieRatio = 3))
+  expect_equal(s$ieRatio, 3)
+  expect_equal(s$events$respiratoryQuotient, 0.9)
+  expect_equal(s$events$bicarbonate, 28)
+})
+
+test_that("the app applies the I:E ratio alone without an event", {
+  called <- NULL
+  with_mocked_bindings(
+    gasLiveFromLink = function(query) NULL,
+    gasLiveStart = function(s) NULL,
+    gasLiveIERatio = function(s, ratio, T) { called <<- c("ie", ratio); NULL },
+    gasLivePhysiology = function(s, settings, T, ieRatio = NULL) { called <<- c("phys", ieRatio); NULL },
+    shiny::testServer(gasEngineServer, {
+      session$setInputs(gasReady = 1)
+      v <- gasLiveControlValues(physiologyEventNormal())
+      do.call(session$setInputs, c(as.list(v[names(v) != "gasEndobronchial"]),
+                                   list(gasEndobronchial = FALSE, gasIE = "3")))
+      session$setInputs(gasApplyAt = list(time = 60))
+      expect_equal(called, c("ie", "3"))
+      session$setInputs(gasRQ = 0.9)
+      session$setInputs(gasApplyAt = list(time = 120))
+      expect_equal(called, c("phys", "3"))
+    }))
+})
