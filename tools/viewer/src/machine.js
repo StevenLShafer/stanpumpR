@@ -20,6 +20,29 @@ const MACHINE_DIAL_MAX = { isoflurane: 5, sevoflurane: 8, desflurane: 18 };
 const MACHINE_CAPNO = { span: 15, gap: 0.4, rate: 10, dead: 0.5, step: 0.02 };   // seconds; breaths per minute
 const MACHINE_USE = { lo: 0.1, hi: 16 };                                      // the fresh gas use bar, L/min, a log scale
 const MACHINE_NS = 'http://www.w3.org/2000/svg';
+// The controls of a live run (the real-time gas simulator, step 3; Steven L.
+// Shafer, 2026-12-07: "reactive controls that could be set by the user
+// (probably with up/down arrows)"): the limits each setting is held to.
+const MACHINE_FLOW_MAX = 15;            // L/min, each flowmeter
+const MACHINE_VENTILATION_MAX = 30;     // L/min
+
+// The next setting up (dir 1) or down (-1) from v: a flowmeter or the
+// ventilation by 0.1 L/min below 1 and by 0.5 from there, a vaporizer by its
+// dial's own step (1% for desflurane, 0.5% for the others); held to [0, max]
+// and rounded, so repeated steps land on the marks.
+function machineStep(v, dir, kind, gas) {
+    let x;
+    if (kind === 'vaporizer') {
+        const d = gas === 'desflurane' ? 1 : 0.5;
+        x = Math.round((v + dir * d) / d) * d;
+    } else {
+        const d = (dir > 0 ? v < 1 - 1e-9 : v <= 1 + 1e-9) ? 0.1 : 0.5;
+        x = Math.round((v + dir * d) / d) * d;
+    }
+    const max = kind === 'vaporizer' ? (MACHINE_DIAL_MAX[gas] || 5)
+        : kind === 'ventilation' ? MACHINE_VENTILATION_MAX : MACHINE_FLOW_MAX;
+    return Math.round(Math.min(max, Math.max(0, x)) * 100) / 100;
+}
 
 // A flow in L/min to d decimals, or to two significant figures where d would
 // leave fewer (at most four decimals): a 0.5 kg neonate's 0.044 L/min of
@@ -86,8 +109,18 @@ const Machine = {
         Companions.open('machine');
     },
 
-    setRun(run) {
+    setRun(run, extended) {
         this.run = run; this.m = this.canShow(run) ? run.machine : null; this.built = false;
+        // A setting asked for is shown until the run that carries it arrives:
+        // an extension keeps each one its run does not yet carry at the time it
+        // was asked for (CodeRabbit on PR 1207), a new run none
+        if (!extended || !this.m) { this.pending = {}; this.pendingAt = {}; }
+        else for (const key of Object.keys(this.pending || {})) {
+            const at = (this.pendingAt || {})[key] ?? this.T, want = this.pending[key];
+            delete this.pending[key];
+            const have = this.current(key === 'ventilation' ? 'ventilation' : this.kindOf(key), key, this.index(at));
+            if (Math.abs(have - want) > 1e-9) this.pending[key] = want; else if (this.pendingAt) delete this.pendingAt[key];
+        }
         const b = document.getElementById('machineWindow'); if (b) b.hidden = !this.m;
         if (typeof fitPhysioLine === 'function') fitPhysioLine();
         const el = this.$(); if (el) el.replaceChildren();
@@ -111,6 +144,61 @@ const Machine = {
     },
     at(v, k) { if (!Array.isArray(v)) return v; const a = v[k.i]; return k.f > 0 && k.i + 1 < v.length ? a + (v[k.i + 1] - a) * k.f : a; },
     step(v, k) { return Array.isArray(v) ? v[k.i] : v; },      // a setting: the one in force
+
+    // ── the controls of a live run ──
+    live() { return !!(this.run && this.run.live); },
+    // A pair of buttons that step a setting down and up
+    arrows(parent, kind, gas, label) {
+        const box = this.html('div', 'mctl', parent);
+        for (const [dir, text, word] of [[-1, '▼', 'Lower'], [1, '▲', 'Raise']]) {
+            const b = this.html('button', '', box, text);
+            b.type = 'button'; b.dataset.kind = kind; b.dataset.dir = dir;
+            if (gas) b.dataset.gas = gas;
+            b.setAttribute('aria-label', `${word} ${label}`);
+            b.addEventListener('click', () => this.nudge(kind, gas, dir));
+        }
+    },
+    // The setting in force at the time shown, or the one asked for since
+    current(kind, gas, k) {
+        const key = kind === 'ventilation' ? 'ventilation' : gas;
+        if (this.pending && key in this.pending) return this.pending[key];
+        const m = this.m;
+        if (kind === 'ventilation') return this.step(m.ventilationSet, k);
+        if (kind === 'vaporizer') { const v = m.vaporizers.find(x => x.gas === gas); return v ? this.step(v.setting, k) : 0; }
+        const f = m.flows.find(x => x.gas === gas); return f ? this.step(f.flow, k) : 0;
+    },
+    // The kind of control a pending setting belongs to
+    kindOf(key) {
+        if (key === 'ventilation') return 'ventilation';
+        return this.m && this.m.vaporizers.some(v => v.gas === key) ? 'vaporizer' : 'flow';
+    },
+    // A step of a setting, asked of the host at the time shown
+    nudge(kind, gas, dir) {
+        if (!this.m || !this.live()) return;
+        const k = this.index(this.T);
+        if (kind === 'vaporizer') {
+            // (an agent chosen before this run is used only where the run has it;
+            // CodeRabbit on PR 1207)
+            const chosen = this.agent && this.m.vaporizers.some(v => v.gas === this.agent) ? this.agent : null;
+            gas = chosen || (this.dial && this.dial.gas);
+            if (!gas) return;
+            // Opening one vaporizer closes another that is open (the interlock)
+            if (dir > 0) for (const v of this.m.vaporizers)
+                if (v.gas !== gas && this.current('vaporizer', v.gas, k) > 0) this.send('vaporizer', v.gas, 0);
+        }
+        const now = this.current(kind, gas, k), next = machineStep(now, dir, kind, gas);
+        if (next !== now) this.send(kind, gas, next);
+    },
+    send(kind, gas, value) {
+        const control = { setting: kind === 'ventilation' ? 'ventilation' : gas, kind, value, time: this.T };
+        this.pending[control.setting] = value;
+        (this.pendingAt = this.pendingAt || {})[control.setting] = this.T;
+        this.lastControl = control;
+        const host = typeof viewerHost === 'function' ? viewerHost() : null;
+        const token = new URLSearchParams(location.search).get('t');
+        if (host) try { host.postMessage({ type: 'stanpumpR-viewer-control', token, control }, location.origin); } catch (err) { /* host gone */ }
+        this.draw(null, this.T);
+    },
 
     // ── the page ──
     svg(tag, attrs, parent, text) {
@@ -138,6 +226,7 @@ const Machine = {
         const root = this.$(), m = this.m; if (!root || !m) return;
         root.replaceChildren();
         const page = this.page = this.html('div', 'mpage', root);
+        if (this.live()) page.classList.add('live');
         page.style.width = MACHINE_W + 'px'; page.style.height = MACHINE_H + 'px';
         const head = this.html('header', '', page);
         const title = this.html('div', 'mtitle', head, 'Anesthesia machine');
@@ -191,6 +280,7 @@ const Machine = {
         const vb = this.html('div', 'body', vent), vv = this.html('div', 'v mnum', vb);
         this.ventValue = this.html('span', '', vv); this.html('small', '', vv, 'L/min');
         const vs = this.html('div', 'sub', vb, 'Set '); this.ventSet = this.html('b', '', vs);
+        if (this.live()) this.arrows(vb, 'ventilation', null, 'the ventilation');
         if (m.ieRatio != null) { vs.append('  ·  I:E '); this.html('b', '', vs, '1:' + m.ieRatio); }
 
         // Fresh gas use
@@ -261,6 +351,7 @@ const Machine = {
         this.svg('text', { x: W / 2, y: H - 3, 'text-anchor': 'middle', 'font-size': 12.5, fill: '#8a9cb0' }, s, 'L/min');
         this.chip(div, f.gas, f.label);
         const value = this.html('div', 'val mnum', div);
+        if (this.live()) this.arrows(div, 'flow', f.gas, f.label);
         return { f, parts, value, top, bot, colour, last: null };
     },
     drawTube(tube, flow) {
@@ -296,12 +387,35 @@ const Machine = {
         const v = this.html('div', 'val mnum', d); dial.value = this.html('span', '', v); this.html('small', '', v, '%');
         dial.box = d;
         if (!this.m.vaporizers.length) d.classList.add('none');
+        if (this.live() && this.m.vaporizers.length) {
+            this.arrows(d, 'vaporizer', null, 'the vaporizer');
+            // The agent the arrows set, one vaporizer at a time as the
+            // interlock on a real machine allows: a click on the agent's
+            // label moves to the next agent (a row of the agents' own labels
+            // did not fit the card)
+            if (this.m.vaporizers.length > 1) {
+                dial.chip.classList.add('pick');
+                dial.chip.setAttribute('role', 'button');
+                dial.chip.tabIndex = 0;
+                dial.chip.title = 'Choose the agent';
+                const next = () => {
+                    const vs = this.m.vaporizers, i = vs.findIndex(v => v.gas === dial.gas);
+                    this.agent = vs[(i + 1) % vs.length].gas; this.draw(null, this.T);
+                };
+                dial.chip.addEventListener('click', next);
+                // (stopped here: the window's own Space would also play or pause; Devin on PR 1207)
+                dial.chip.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); next(); } });
+            }
+        }
         return dial;
     },
     drawDial(k) {
         const dial = this.dial, vs = this.m.vaporizers; if (!vs.length) return;
         let open = null;
-        for (const v of vs) { const s = this.step(v.setting, k); if (s > 0 && (!open || s > open.s)) open = { v, s }; }
+        const setting = v => this.live() ? this.current('vaporizer', v.gas, k) : this.step(v.setting, k);
+        for (const v of vs) { const s = setting(v); if (s > 0 && (!open || s > open.s)) open = { v, s }; }
+        // A live run's dial shows the agent chosen, whatever is open
+        if (this.live() && this.agent) { const v = vs.find(x => x.gas === this.agent); if (v) open = { v, s: setting(v) }; }
         if (!open) {      // all closed: the one most lately open before the time shown, else the first the run opens
             let best = -1, pick = vs[0];
             for (const v of vs) { let j = k.i; while (j >= 0 && !(v.setting[j] > 0)) j--; if (j > best) { best = j; pick = v; } }
@@ -458,7 +572,7 @@ const Machine = {
         this.macLabel.textContent = `Age ${machineAge(m.age)}  Temp ${+this.step(m.temperature, k).toFixed(1)}`;
         this.macValue.textContent = num(this.at(m.mac, k), 1);
         // fresh gas, as set
-        this.tubes.forEach(t => this.drawTube(t, this.step(t.f.flow, k)));
+        this.tubes.forEach(t => this.drawTube(t, this.live() ? this.current('flow', t.f.gas, k) : this.step(t.f.flow, k)));
         this.drawDial(k);
         const total = this.step(m.freshGas, k);
         this.totalValue.textContent = machineFlow(total, 2);
@@ -474,7 +588,7 @@ const Machine = {
         this.spo2Value.textContent = m.spo2 ? num(this.at(m.spo2, k), 0) : '–';
         this.paO2Value.textContent = m.paO2 ? num(this.at(m.paO2, k), 0) : '–';
         this.ventValue.textContent = machineFlow(vent, 1);
-        this.ventSet.textContent = `${+machineFlow(this.step(m.ventilationSet, k), 2)} L/min${this.step(m.compensated, k) ? ' (FGC)' : ''}`;
+        this.ventSet.textContent = `${+machineFlow(this.live() ? this.current('ventilation', null, k) : this.step(m.ventilationSet, k), 2)} L/min${this.step(m.compensated, k) ? ' (FGC)' : ''}`;
         // fresh gas use
         // (from the readings shown, not the sample before them: CodeRabbit on PR 1188)
         // (summed here from its parts, so that a run saved when the total still
@@ -520,7 +634,7 @@ if (typeof Views !== 'undefined' && Views.register) {
     Views.register('machine', {
         element: 'machine', label: 'Machine',
         canShow: run => Machine.canShow(run),
-        setRun: run => Machine.setRun(run),
+        setRun: (run, extended) => Machine.setRun(run, extended),
         show: () => Machine.show(), hide: () => Machine.hide(), resize: () => Machine.resize(),
         draw: (state, T) => Machine.draw(state, T),
         frame: (ts, playing) => Machine.frame(ts, playing)

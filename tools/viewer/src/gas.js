@@ -159,7 +159,23 @@ function gasRunProblem(r, n) {
                 return `tissueCapacity.${k} must be above 0 and at most capacity.${k}.`;
         }
         const q = arr(r.capacityScale, 'capacityScale'); if (q) return q;
-        if (r.capacityScale.some(x => !(x > 0))) return 'capacityScale must be above 0.';
+        // The ratio of two body temperatures' liters at the machine: within a
+        // few per cent of 1 (28 to 38 °C is 0.97 to 1.03), held to 0.8-1.25
+        // so that a hand-made run cannot reach a non-finite amount
+        // (CodeRabbit on PR 1204)
+        if (r.capacityScale.some(x => !(x >= 0.8 && x <= 1.25))) return 'capacityScale must be between 0.8 and 1.25.';
+    }
+    // Version 3 is a run whose temperature steps: it carries all three of
+    // its series, and an earlier version none (CodeRabbit on PR 1204)
+    const stepped = r.tissueCapacity != null || r.capacityScale != null || r.macAt != null;
+    if (r.version === 3 && !(r.tissueCapacity != null && r.capacityScale != null && r.macAt != null))
+        return 'A version 3 run carries tissueCapacity, capacityScale and macAt.';
+    if (r.version !== 3 && stepped) return 'tissueCapacity, capacityScale and macAt need a version 3 run.';
+    // A live run's fixed scales (Player.extend()): optional
+    if (r.live != null) {
+        if (typeof r.live !== 'object') return 'live must give top and flow.';
+        for (const k of ['top', 'flow'])
+            if (!(Number.isFinite(r.live[k]) && r.live[k] > 0)) return `live.${k} must be a number above 0.`;
     }
     // The MAC in force at each time, where the temperature steps: optional
     if (r.macAt != null) {
@@ -258,6 +274,8 @@ Object.assign(Player, {
         // third UI audit, 2026-11-15, M7).
         let top = peak;
         for (const x of r.fresh) if (x > top) top = x;
+        // a live run's, fixed in advance (Player.extend())
+        if (r.live) top = Math.max(top, r.live.top);
         const level3d = r.mac > 0 && top > 0 ? Math.min(r.mac, top) : level;
         this.ui = { gas: true, showCe: false, units: this.units, drugRgb: hexRgb(GAS_TINT),
                     ceRgb: hexRgb(FLAT_COLOURS.ce), concDecimals: Math.max(0, 2 - mag), concScale: 6 / level3d };
@@ -290,8 +308,9 @@ Object.assign(Player, {
                 (r.capacityScale ? r.capacityScale[i] : 1);
             this.vented[i] = Math.max(i ? this.vented[i - 1] : 0, r.delivered[i] - this.scale * (held - joined));
         }
-        // The arrows' scale, for both views: the run's 95th-percentile flow.
-        this.ui.gasFlowScale = gasFlowScale(r, T => this.gasStateAt(T));
+        // The arrows' scale, for both views: the run's 95th-percentile flow,
+        // or a live run's, fixed in advance (Player.extend()).
+        this.ui.gasFlowScale = r.live ? r.live.flow : gasFlowScale(r, T => this.gasStateAt(T));
         const keys = r.capacity.circuit > 0 ? GAS_KEYS : GAS_KEYS.slice(1);
         this.ui.notToScale = displayVolumes(keys.map(k => r.capacity[k])).a < 1;
     },
@@ -517,6 +536,9 @@ Object.assign(Flat, {
         for (const k of GAS_KEYS) up(r.p[k]);
         if (r.venous) up(r.venous);
         up(r.fresh);
+        // A live run's scale is fixed in advance (Player.extend()), its
+        // samples only ever below it.
+        if (r.live) top = Math.max(top, r.live.top);
         // The flows' scale, as for a drug: the run's 95th-percentile flow.
         this.scale = { top: niceTop(top > 0 ? top : 1), fMax: ui.gasFlowScale };
     },

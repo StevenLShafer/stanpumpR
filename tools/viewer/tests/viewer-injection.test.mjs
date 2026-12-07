@@ -1421,12 +1421,141 @@ test('gas: a patient cooled during the run is drawn at the capacity in force, th
   assert.equal(d3.warm.lungs, d3.cold.lungs);
   // One without the other, a capacity beyond the largest, or of the wrong length, is refused
   for (const mutate of [x => { delete x.capacityScale; }, x => { x.tissueCapacity.mg[5] = 1e6; },
-                        x => { x.tissueCapacity.fg = x.tissueCapacity.fg.slice(1); }, x => { x.capacityScale[3] = 0; }]) {
+                        x => { x.tissueCapacity.fg = x.tissueCapacity.fg.slice(1); }, x => { x.capacityScale[3] = 0; },
+                        x => { x.capacityScale[3] = 1e300; }, x => { delete x.macAt; }, x => { x.version = 2; }]) {
     const bad = steppedTemperature(); mutate(bad);
     assert.equal(await loadRun(page, bad), false);
-    assert.match((await probe(page)).message, /tissueCapacity|capacityScale/);
+    assert.match((await probe(page)).message, /tissueCapacity|capacityScale|macAt/);
   }
   assertClean(page);
+});
+
+// A LIVE run (the real-time gas simulator, step 2; 2026-12-07): the player
+// extends the run shown from a time within it, keeping the time shown and its
+// scales, which a live run fixes in advance.
+function liveRun() {
+  const r = clone(GAS);
+  r.live = { top: 8, flow: 50 };
+  return r;
+}
+// The part of a run from sample j on, every series cut there, as a server
+// would send it, with the lungs' partial pressure changed so that it shows
+function runFrom(r, j, factor) {
+  const n = r.t.length;
+  const cut = x => Array.isArray(x)
+    ? (x.length === n && x.every(v => v === null || typeof v !== 'object') ? x.slice(j)
+       : x.map(v => (v && typeof v === 'object') ? cut(v) : v))
+    : (x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, cut(v)])) : x);
+  const f = cut(r);
+  f.p.lungs = f.p.lungs.map(x => x * factor);
+  return f;
+}
+
+test('gas: a live run is extended from a time within it, its time and scales kept', { skip }, async t => {
+  const page = await viewerPage(t);
+  await page.setViewport({ width: 1280, height: 720 });
+  const r = liveRun();
+  assert.equal(await loadRun(page, r), true);
+  // A live run plays from the start, in real time
+  assert.deepEqual(await page.evaluate(() => [Player.playing, Player.speed]), [true, 1]);
+  await page.evaluate(() => Player.pause());
+  const j = Math.floor(r.t.length / 2), T0 = r.t[j];
+  const before = await page.evaluate(T => { Player.setView('2d'); Player.seek(T);
+    return { T: Player.T, top: Flat.scale.top, flow: Player.ui.gasFlowScale, n: Player.run.t.length }; }, T0 + 5);
+  assert.equal(before.flow, 50);
+  // The extension: the same run from sample j, its lungs' partial pressure halved
+  const ok = await page.evaluate(m => Player.extend(m), runFrom(r, j, 0.5));
+  assert.equal(ok, true);
+  const after = await page.evaluate(T => ({ T: Player.T, top: Flat.scale.top, flow: Player.ui.gasFlowScale,
+    n: Player.run.t.length, lungs: Player.gasStateAt(T).p.lungs, early: Player.gasStateAt(1).p.lungs }), T0 + 5);
+  assert.equal(after.T, before.T);
+  assert.equal(after.top, before.top);
+  assert.equal(after.flow, before.flow);
+  assert.equal(after.n, before.n);
+  // From T0 on the extension's values, before it the run's own
+  const i = r.t.findIndex(x => x > T0 + 5) - 1;
+  const a = (T0 + 5 - r.t[i]) / (r.t[i + 1] - r.t[i]);
+  const expected = 0.5 * (r.p.lungs[i] + (r.p.lungs[i + 1] - r.p.lungs[i]) * a);
+  assert.ok(Math.abs(after.lungs - expected) < 1e-9 * Math.max(1, expected), `${after.lungs} against ${expected}`);
+  const i1 = r.t.findIndex(x => x > 1) - 1;
+  const e1 = r.p.lungs[i1] + (r.p.lungs[i1 + 1] - r.p.lungs[i1]) * (1 - r.t[i1]) / (r.t[i1 + 1] - r.t[i1]);
+  assert.ok(Math.abs(after.early - e1) < 1e-9 * Math.max(1, e1));
+  // A run that grows: an extension past the run's end
+  const longer = runFrom(r, j, 1);
+  const shift = r.t[r.t.length - 1] - T0;
+  longer.t = longer.t.map(x => x + shift);
+  assert.equal(await page.evaluate(m => Player.extend(m), longer), true);
+  assert.equal(await page.evaluate(() => Player.run.t[Player.run.t.length - 1]), r.t[r.t.length - 1] + shift);
+  // Refused: an extension starting beyond the run, and any for a run that is not live
+  const late = runFrom(r, j, 1); late.t = late.t.map(x => x + 1e6);
+  assert.equal(await page.evaluate(m => Player.extend(m), late), false);
+  assert.equal(await loadRun(page, clone(GAS)), true);
+  assert.equal(await page.evaluate(m => Player.extend(m), runFrom(r, j, 1)), false);
+  // A live run with no usable scales is refused
+  const bad = liveRun(); bad.live = { top: 0, flow: 50 };
+  assert.equal(await loadRun(page, bad), false);
+  assertClean(page);
+});
+
+test('gas: a live run\'s extension: the wrong kind refused, a scalar cardiac output joined, a video kept, a stop at the end resumed', { skip }, async t => {
+  // CodeRabbit on PR 1207
+  const page = await viewerPage(t);
+  await page.setViewport({ width: 1280, height: 720 });
+  const r = liveRun();
+  r.cardiacOutput = 5;
+  assert.equal(await loadRun(page, r), true);
+  await page.evaluate(() => Player.pause());
+  const j = Math.floor(r.t.length / 2), n = r.t.length;
+  // A run of another kind is refused and the run kept
+  const iv = runFrom(r, j, 1); iv.kind = 'iv';
+  assert.equal(await page.evaluate(m => Player.extend(m), iv), false);
+  assert.equal(await page.evaluate(() => Player.run.kind), 'gas');
+  // One cardiac output for the run, then one per time from the extension on
+  const more = runFrom(r, j, 1); more.cardiacOutput = more.t.map(() => 6);
+  assert.equal(await page.evaluate(m => Player.extend(m), more), true);
+  const co = await page.evaluate(() => Player.run.cardiacOutput);
+  assert.equal(co.length, n);
+  assert.equal(co[j - 1], 5);
+  assert.equal(co[j], 6);
+  // While a video is saved the extension waits, and is joined in order after
+  const later = runFrom(r, j, 0.5);
+  const queued = await page.evaluate(m => { Video.busy = true; const ok = Player.extend(m);
+    const lungs = Player.run.p.lungs.slice(); Video.busy = false; return { ok, same: lungs[lungs.length - 1], waiting: (Video.extensions || []).length }; }, later);
+  assert.equal(queued.ok, true);
+  assert.equal(queued.waiting, 1);
+  assert.equal(queued.same, r.p.lungs[n - 1]);
+  await page.evaluate(() => { const x = Video.extensions; Video.extensions = null; for (const m of x) Player.extend(m); });
+  assert.ok(Math.abs(await page.evaluate(() => Player.run.p.lungs[Player.run.p.lungs.length - 1]) - 0.5 * r.p.lungs[n - 1]) < 1e-12);
+  // Played to its end, the run stops itself; a continuation then plays on.
+  // Paused by the user, it stays paused.
+  await page.evaluate(() => { Player.seek(Player.run.t[Player.run.t.length - 1] - 0.05); Player.play(); });
+  await page.waitForFunction('!Player.playing && Player.stalled === true');
+  assert.equal(await page.evaluate(m => Player.extend(m), runFrom(r, j, 1)), true);
+  assert.equal(await page.evaluate(() => Player.playing), true);
+  await page.evaluate(() => Player.userPause());
+  assert.equal(await page.evaluate(m => Player.extend(m), runFrom(r, j, 1)), true);
+  assert.equal(await page.evaluate(() => Player.playing), false);
+  assertClean(page);
+});
+
+test('gas: a live run asks its host for more before it plays past its end', { skip }, async t => {
+  const page = await viewerPage(t);
+  const r = liveRun();
+  assert.equal(await loadRun(page, r), true);
+  const end = r.t[r.t.length - 1];
+  // No host (a page opened on its own): nothing is asked, and nothing fails
+  await page.evaluate(e => { Player.pause(); Player.seek(e - 30); Player.askMore(e); }, end);
+  assert.equal(await page.evaluate(() => Player.asked), null);
+  // A host that records what it is sent
+  await page.evaluate(() => { window.sent = []; window.viewerHost = () => ({ postMessage: m => window.sent.push(m) }); });
+  // Far from the end at the speed set: not yet
+  await page.evaluate(e => { Player.seek(e - 3600); Player.setSpeed(1); Player.askMore(e); }, end);
+  assert.equal(await page.evaluate(() => window.sent.length), 0);
+  // Within a minute of play of the end: asked once, from the end
+  const sent = await page.evaluate(e => { Player.seek(e - 30); Player.askMore(e); Player.askMore(e); return window.sent; }, end);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].type, 'stanpumpR-viewer-more');
+  assert.equal(sent[0].time, end);
 });
 
 test('gas: the shunt fraction a tube was run at is named under the title (2026-11-25)', { skip }, async t => {

@@ -445,3 +445,113 @@ test('the physiology line stops short of the M button', { skip }, async t => {
   }
   assertClean(page);
 });
+
+// A LIVE run (the real-time gas simulator, step 3; Shafer, 2026-12-07:
+// "reactive controls that could be set by the user (probably with up/down
+// arrows)"): the machine screen, shown in a frame by its host page, steps each
+// flowmeter, the vaporizer and the ventilation, tells the host, and takes the
+// run's continuation the host sends back.
+test('a machine screen opened in a window of its own passes its settings through the first window to the host', { skip }, async t => {
+  // Devin's review of PR 1207: the companion's host is the first window,
+  // which passed nothing on, so its controls changed only the screen
+  const live = { ...MACHINE, live: { top: 8, flow: 50 } };
+  live.machine = { ...MACHINE.machine,
+    vaporizers: [{ gas: 'sevoflurane', label: 'Sevo', setting: MACHINE.machine.vaporizers[0].setting },
+                 { gas: 'desflurane', label: 'Des', setting: MACHINE.t.map(() => 0) }] };
+  const page = await open(t, live);
+  await page.evaluate(() => { window.sent = []; window.viewerHost = () => ({ postMessage: m => window.sent.push(m) }); });
+  const comp = await openMachine(t, page);
+  // paused in every window, as the Pause button pauses them
+  await comp.evaluate(() => { if (Player.playing) Player.userToggle(); });
+  await page.waitForFunction('!Player.playing');
+  await comp.evaluate(() => document.querySelector('#machine .mctl button[data-kind="flow"][data-gas="oxygen"][data-dir="1"]').click());
+  await page.waitForFunction('window.sent.some(m => m.type === "stanpumpR-viewer-control")');
+  const sent = await page.evaluate(() => window.sent.filter(m => m.type === 'stanpumpR-viewer-control'));
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].control.setting, 'oxygen');
+  assert.equal(sent[0].token, new URL(page.url()).searchParams.get('t'));
+  // Space on the agent's chip changes the agent and leaves play alone
+  const before = await comp.evaluate(() => [Player.playing, Machine.dial.gas]);
+  await comp.evaluate(() => Machine.dial.chip.focus());
+  assert.equal(await comp.evaluate(() => document.activeElement === Machine.dial.chip), true);
+  await comp.keyboard.press(' ');
+  const after = await comp.evaluate(() => [Player.playing, Machine.dial.gas]);
+  assert.equal(after[0], before[0]);
+  assert.notEqual(after[1], before[1]);
+});
+
+test('a live run\'s machine screen, in a frame, sends its settings to the host and takes the continuation', { skip }, async t => {
+  const page = await open(t, null);
+  const live = { ...MACHINE, live: { top: 8, flow: 50 } };
+  live.machine = { ...MACHINE.machine,
+    vaporizers: [{ gas: 'sevoflurane', label: 'Sevo', setting: MACHINE.machine.vaporizers[0].setting },
+                 { gas: 'desflurane', label: 'Des', setting: MACHINE.t.map(() => 0) }] };
+  // The host: this page, with the machine screen in a frame of its own origin
+  await page.evaluate(run => new Promise(resolve => {
+    window.controls = [];
+    window.addEventListener('message', e => {
+      const f = document.getElementById('live');
+      if (!f || e.source !== f.contentWindow) return;
+      if (e.data.type === 'stanpumpR-viewer-ready') { f.contentWindow.postMessage({ type: 'stanpumpR-viewer-run', run }, location.origin); resolve(); }
+      if (e.data.type === 'stanpumpR-viewer-control') window.controls.push(e.data.control);
+    });
+    const f = document.createElement('iframe');
+    f.id = 'live'; f.style.width = '1250px'; f.style.height = '780px';
+    f.src = location.pathname + '?t=7&view=machine';
+    document.body.appendChild(f);
+  }), live);
+  const frame = page.frames().find(f => f.url().includes('view=machine'));
+  await frame.waitForFunction('Player.run && Machine.built');
+  await frame.evaluate(() => { Player.pause(); Player.seek(100); });
+  const half = MACHINE.t[MACHINE.t.length >> 1];
+  // Oxygen at 3 L/min up one step, to 3.5; air down to 2.5
+  const click = (kind, gas, dir) => frame.evaluate((kind, gas, dir) =>
+    document.querySelector(`#machine .mctl button[data-kind="${kind}"][data-dir="${dir}"]${gas ? `[data-gas="${gas}"]` : ''}`).click(), kind, gas, dir);
+  await click('flow', 'oxygen', 1);
+  await click('flow', 'air', -1);
+  await click('ventilation', null, 1);
+  // The vaporizer: sevoflurane at 3% up to 3.5; then desflurane chosen and opened, which closes sevoflurane
+  await click('vaporizer', null, 1);
+  await frame.evaluate(() => Machine.dial.chip.click());
+  await click('vaporizer', null, 1);
+  await page.waitForFunction('window.controls.length >= 6');
+  const sent = await page.evaluate(() => window.controls.map(c => [c.setting, c.value, Math.round(c.time)]));
+  assert.deepEqual(sent, [['oxygen', 3.5, 100], ['air', 2.5, 100], ['ventilation', 6.5, 100],
+                          ['sevoflurane', 3.5, 100], ['sevoflurane', 0, 100], ['desflurane', 1, 100]]);
+  // What was asked for shows at once
+  const shown = await frame.evaluate(() => ({ flows: Machine.tubes.map(x => [x.f.gas, x.value.textContent]),
+    vent: Machine.ventSet.textContent, dial: Machine.dial.value.textContent, gas: Machine.dial.gas }));
+  assert.equal(Object.fromEntries(shown.flows).oxygen, '3.50');
+  assert.match(shown.vent, /^6\.5 L\/min/);
+  assert.equal(shown.gas, 'desflurane');
+  assert.equal(shown.dial, '1.0');
+  // The host's continuation from that time replaces what was asked for
+  const ok = await page.evaluate((run, T0) => {
+    const n = run.t.length, j = run.t.findIndex(x => x >= T0);
+    const cut = x => Array.isArray(x)
+      ? (x.length === n && x.every(v => v === null || typeof v !== 'object') ? x.slice(j) : x.map(v => (v && typeof v === 'object') ? cut(v) : v))
+      : (x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, cut(v)])) : x);
+    const more = cut(run);
+    more.machine.flows.find(f => f.gas === 'oxygen').flow = more.machine.flows.find(f => f.gas === 'oxygen').flow.map(() => 3.5);
+    document.getElementById('live').contentWindow.postMessage({ type: 'stanpumpR-viewer-extend', run: more }, location.origin);
+    return true;
+  }, live, 100);
+  assert.equal(ok, true);
+  // Only what the continuation carries leaves the pending settings: oxygen's
+  // 3.5 is in it, air's 2.5 is not yet (CodeRabbit on PR 1207)
+  await frame.waitForFunction('!("oxygen" in Machine.pending)');
+  assert.equal(await frame.evaluate(() => Machine.pending.air), 2.5);
+  const after = await frame.evaluate(() => { Player.seek(100); return [Machine.tubes.find(x => x.f.gas === 'oxygen').value.textContent,
+    Machine.tubes.find(x => x.f.gas === 'air').value.textContent]; });
+  assert.deepEqual(after, ['3.50', '2.50']);
+  // The steps land on the marks and stop at the limits
+  const steps = await frame.evaluate(() => [machineStep(0.9, 1, 'flow'), machineStep(1, 1, 'flow'), machineStep(1, -1, 'flow'),
+    machineStep(0, -1, 'flow'), machineStep(15, 1, 'flow'), machineStep(17, 1, 'vaporizer', 'desflurane'),
+    machineStep(18, 1, 'vaporizer', 'desflurane'), machineStep(8, 1, 'vaporizer', 'sevoflurane')]);
+  assert.deepEqual(steps, [1, 1.5, 0.9, 0, 15, 18, 18, 8]);
+  // A run that is not live has no controls
+  await frame.evaluate(run => Player.load(run), MACHINE);
+  await frame.evaluate(() => { Machine.build(); });
+  assert.equal(await frame.evaluate(() => document.querySelectorAll('#machine .mctl').length), 0);
+  void half;
+});
