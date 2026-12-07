@@ -166,7 +166,7 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
       # The oxygen panel is in per cent of the dry gas, as a monitor reads
       # FiO2 and EtO2, the same at any altitude (gasDryFraction(); the round-3
       # audits, Devin D-02, ChatGPT G-01, Gemini A-01: the engine's partial
-      # pressure in per cent of a sea-level atmosphere read 14.8 for air at
+      # pressure in per cent of a standard atmosphere read 14.8 for air at
       # 3,000 m; decided by Shafer 2026-12-01).  The arterial tension, which
       # shared the panel as a per cent, has a panel of its own in mmHg
       # (gasArterialOxygenEntry()).

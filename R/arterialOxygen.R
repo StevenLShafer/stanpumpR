@@ -303,7 +303,7 @@ oxygenTensionOfContent <- function(content, hb = ARTERIAL_OXYGEN_HAEMOGLOBIN, up
 
 #' Arterial oxygen at each time of a gas run
 #'
-#' @param alveolar the engine's alveolar oxygen, % of a sea-level atmosphere
+#' @param alveolar the engine's alveolar oxygen, % of a standard atmosphere (760 mmHg)
 #'   (state 2 of oxygen)
 #' @param shunt the shunt fraction at each time (gasShunt())
 #' @param Qco cardiac output at each time, L/min
@@ -600,7 +600,7 @@ gasOxygenIsStored <- function(body)
 
 #' The end-capillary oxygen content of a body's blood, mL/dL
 #'
-#' @param alveolar the alveolar oxygen, % of a sea-level atmosphere
+#' @param alveolar the alveolar oxygen, % of a standard atmosphere (760 mmHg)
 #' @param body a gas body
 #' @param paco2 the arterial carbon dioxide as read at 37 C, mmHg
 #' @keywords internal

@@ -354,7 +354,12 @@ Nitrous oxide and the tissues' coefficients do not move. This is one person's
 blood diluted with saline: between people the haematocrit does not predict
 solubility (Esper 2015; Hu, Zhou and Liu 2001), and replacing red cells with
 the person's own plasma moved isoflurane's the other way (Lerman, Gregory and
-Eger 1984).
+Eger 1984). Oxygen carriage depends on the hemoglobin alone; the hematocrit
+enters only this solubility, because it is what Zhou measured against. Three
+times the hemoglobin is an assumption, and it does not hold in microcytic
+or macrocytic anemia, thalassemia, hereditary spherocytosis or sickle cell
+disease (Richard Epstein's review, 7 December 2026); given how small the
+effect is, the error matters little.
 
 **MAC falls.** Liu, Hu and Liu measured isoflurane MAC in children at 37, 34
 and 31 °C. Their regression, MAC = 0.0784 T − 1.203, falls by 4.6% of the
@@ -424,7 +429,7 @@ that it reads a few Torr high at latitudes of 45° and above. Altitude acts on
 the inhaled anesthetics only.
 
 **Potency follows partial pressure.** The tensions stanpumpR plots, and MAC,
-are partial pressures in % of a sea-level atmosphere, so 1 MAC means the same
+are partial pressures in % of a standard atmosphere (760 mmHg), so 1 MAC means the same
 at every altitude. James and White proposed calling MAC the minimum alveolar
 partial pressure for this reason. James and colleagues found that 50% nitrous
 oxide raised the pain threshold by 71.5% at a sea-level pressure, 40% at
@@ -433,7 +438,7 @@ pressure.
 
 **What the machine delivers.** Room air, and every gas from a flowmeter, is a
 fraction of the ambient pressure. So 67% nitrous oxide at 7,000 m is 29% of a
-sea-level atmosphere. A variable-bypass vaporizer (sevoflurane, isoflurane)
+standard atmosphere. A variable-bypass vaporizer (sevoflurane, isoflurane)
 delivers about its dial's sea-level partial pressure at any altitude, because
 the agent's saturated vapour pressure does not depend on the barometric
 pressure: James and White found that halothane vaporizers in a pressure
@@ -442,7 +447,10 @@ sea level, within 0.1 kPa. The desflurane vaporizer is a heated, pressurised
 blender that delivers its dial's volume percent, which is a lower partial
 pressure at altitude: to keep the same depth, turn the dial up by 760 over the
 pressure. Andrews and Johnston's example turns it from 10% to 12.8% at
-2,000 m.
+2,000 m. So in Denver, at about 1,600 m, 2% sevoflurane on the dial gives the
+same partial pressure, and the same MAC, as at sea level, although a monitor
+that reads volume per cent shows about 2.4%; only desflurane's dial has to be
+turned up.
 
 Simulated by stanpumpR (70 kg, age 40, ventilation 6 L/min, fresh gas
 6 L/min):
@@ -618,7 +626,11 @@ cerebral blood flow." And: "we don't want hyperventilated patients. Many
 anesthesiologists ignore this, and then wonder why their patients take a
 long time to emerge from anesthesia." stanpumpR has no cerebral blood flow
 that follows the carbon dioxide, so this rule is how the time until
-threshold respects it. A patient ventilated less than that is left as set.
+threshold respects it. So the time until threshold is a time at an
+end-tidal carbon dioxide of about 35 mmHg: a patient hyperventilated at
+emergence takes longer than it says, because the low carbon dioxide narrows
+the cerebral vessels and slows the washout of the brain (and delays the
+return of spontaneous ventilation), which the engine does not model. A patient ventilated less than that is left as set.
 The rule that preceded it, 1.5 times the setting at 1:2, would have taken
 the default patient's end-tidal carbon dioxide from 35 toward 32 mmHg. In
 the sevoflurane example above, 6 L/min of fresh gas for 6 L/min set, the
@@ -631,7 +643,11 @@ GasMan takes the ventilation as set (see [Differences from
 GasMan](help:models/gas-differences)).
 
 **A ventilator with fresh gas compensation.** Many current ventilators deliver
-the ventilation that was set whatever the fresh gas flow. That is the
+the ventilation that was set whatever the fresh gas flow: the Dräger Primus
+with a fresh gas decoupling valve, and the GE Aisys, which measures the
+fresh gas entering during inspiration and shortens the ventilator's stroke to
+match. The mechanisms differ; the ventilation delivered, which is all the
+engine reads, is the same. That is the
 ventilation row's default unit, `L/min (FGC)` (since 3 December 2026; Steven
 Shafer, 2 December 2026, because the Dräger Primus at Stanford has a fresh
 gas decoupling valve): the ventilation delivered is the ventilation set, and the
@@ -750,7 +766,12 @@ burn: the oxidation of glucose makes one molecule of carbon dioxide for each
 molecule of oxygen, a quotient of 1.0, and that of a fat such as palmitate 16
 for every 23, a quotient of 0.7. A mixed diet gives about 0.8. It does not
 depend on body habitus (Steven Shafer, 27 November 2026: "I think RQ is only
-dependent on what you eat, not body habitus").
+dependent on what you eat, not body habitus"). What the patient has not
+eaten counts too: fasting lowers it, as fat is burned, and so does a
+propofol infusion, whose lipid emulsion is fat; a dextrose infusion raises
+it (Richard Epstein's review, 7 December 2026). The slider is set by hand:
+stanpumpR does not move it for a propofol or dextrose infusion in the dose
+table.
 
 For a 70 kg patient breathing air at 6 L/min, the ventilation set to 6 L/min
 at 1:2, with the 10 per cent shunt of anesthesia, after an hour:

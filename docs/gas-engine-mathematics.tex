@@ -17,7 +17,7 @@
 
 \title{The mathematics of stanpumpR's inhaled gas engine}
 \author{stanpumpR}
-\date{4 December 2026}
+\date{7 December 2026}
 
 \begin{document}
 \maketitle
@@ -44,13 +44,53 @@ them.
 
 \tableofcontents
 
+\section*{Symbols and abbreviations}
+\addcontentsline{toc}{section}{Symbols and abbreviations}
+
+\begin{tabular}{@{}ll@{}}
+\toprule
+$F$ & a gas tension, per cent of a standard atmosphere (section~\ref{sec:unit})\\
+$P_B$ & barometric pressure, mmHg \\
+$P_{\text{std}}$ & the standard atmosphere, 760 mmHg \\
+$r$ & $P_B/P_{\text{std}}$, the pressure ratio (equation~\eqref{eq:ratio}) \\
+$p_w(T)$ & water vapor pressure at body temperature $T$ \\
+$w$ & the humidity ratio (equation~\eqref{eq:humidity}) \\
+$\rho$ & $r\,w$, the lungs' dry gas pressure over the standard atmosphere's dry share \\
+$e$ & liters in the lungs per liter at the flowmeters (equation~\eqref{eq:expansion}) \\
+$\kappa$ & liters in the engine's unit per liter STPD (equation~\eqref{eq:kappa}) \\
+$\MV$, $\MV^{\text{set}}$ & minute ventilation delivered, and as set, L/min \\
+$\VA$ & alveolar ventilation, L/min \\
+$d$ & dead space, a fraction of the minute ventilation \\
+$\phi$ & the inspiratory fraction of the breath, from the I:E ratio \\
+$Q$ & fresh gas flow, L/min \\
+$\Qco$ & cardiac output, L/min \\
+$s$ & shunt fraction \\
+$u$ & the summed uptake from the alveolar gas, L/min \\
+$\lambda$ & a partition coefficient (blood:gas or tissue:gas) \\
+$\dot V_{O_2}$, $\dot V_{CO_2}$ & oxygen consumption, carbon dioxide production \\
+BTPS & body temperature and pressure, saturated with water vapor \\
+STPD & standard temperature (0\,\degC) and pressure (760 mmHg), dry \\
+FGC & fresh gas compensation (a ventilator that delivers what is set) \\
+FFM & fat-free mass (Al-Sallami) \\
+MAC & minimum alveolar concentration \\
+MEAC & minimum effective analgesic concentration (an opioid's) \\
+RQ & respiratory quotient, $\dot V_{CO_2}/\dot V_{O_2}$ \\
+I:E & inspiratory to expiratory time \\
+VRG, MRG, FG & vessel-rich, muscle and fat groups \\
+Hb, Hct & hemoglobin (g/dL) and hematocrit (\%) \\
+PaO$_2$, SaO$_2$, SpO$_2$ & arterial oxygen tension and saturation; the pulse oximeter's reading \\
+PaCO$_2$, PETCO$_2$ & arterial and end-tidal carbon dioxide tension \\
+\bottomrule
+\end{tabular}
+
 \section{Notation, units and conditions}
 
-\subsection{The unit of tension}
+\subsection{The unit of tension}\label{sec:unit}
 
 Every gas tension in the engine is a partial pressure, written $F$ and
-expressed in per cent of a sea-level atmosphere. In the alveoli and in every
-tissue, 100\% is the dry share of a sea-level atmosphere at 37\,\degC,
+expressed in per cent of a standard atmosphere, $P_{\text{std}} = 760$~mmHg.
+In the alveoli and in every
+tissue, 100\% is the dry share of a standard atmosphere at 37\,\degC,
 \[
   P_{100} = 760 - 47 = 713\ \text{mmHg}
 \]
@@ -59,6 +99,14 @@ tissue, 100\% is the dry share of a sea-level atmosphere at 37\,\degC,
 with altitude. An alveolar tension $F$ is read in mmHg as $7.13\,F$. The
 circuit's gas is dry, and there 100\% is 760~mmHg. Carbon dioxide is the
 exception: its tensions are carried in mmHg (section~\ref{sec:co2}).
+
+The 760 and the 713 are the unit, not an assumption that the patient is at
+sea level. The standard atmosphere is a constant; the pressure at sea level is
+not (it falls in a hurricane), and the patient's own barometric pressure $P_B$
+enters through the ratio $r = P_B/P_{\text{std}}$ wherever a volume or a
+fraction meets a partial pressure (section~\ref{sec:pressure}). The engine is
+therefore the same in Miami and in Denver; only $P_B$ differs. In the code
+and the app the altitude is set, and $P_B$ follows from it (equation~\eqref{eq:ratio}).
 
 Time is in minutes, flows are in L/min and volumes in litres. The amount of a
 gas in a gas phase of volume $V$ at tension $F$ is $V F/100$, in litres at
@@ -108,7 +156,7 @@ at the machine: the engine's amounts times
 stanpumpR's engine was first validated against GasMan, and the comparisons
 with GasMan are still run. For them a body carries the flag
 \code{volumesAsStated}, set by \code{advanceClosedFormGas(volumeConversion =
-FALSE)} and always with the semi-closed circuit. In that mode every volume is
+FALSE)} and always with GasMan's well-mixed circuit. In that mode every volume is
 taken litre for litre ($e = 1$, $\kappa = 1$, $m = 1$), as GasMan takes them;
 the blood:gas coefficients are GasMan's; the fresh gas adds nothing to the
 ventilation ($\phi = 0$); the metabolic factor is 1 and the respiratory
@@ -146,7 +194,7 @@ Alveolar gas, $V_A$ & 2.5 & \\
 Vessel-rich group, $V_1$ & 6.0 & 0.76 \\
 Muscle group, $V_2$ & 33.0 & 0.18 \\
 Fat group, $V_3$ & 14.5 & 0.06 \\
-Circuit, $V_c$ (semi-closed circuit only) & 8 & \\
+Circuit, $V_c$ (GasMan's well-mixed circuit only) & 8 & \\
 \bottomrule
 \end{tabular}
 \caption{The 70 kg standard body.}
@@ -188,7 +236,7 @@ and $f_j = Q_j/\Qco$. The exponent is \code{GAS_DEFAULT_VA_WEIGHT_EXPO}
 The reference man is the 70 kg standard exactly.
 
 \textbf{Linearly}, otherwise, as GasMan does: every alveolar and tissue volume is the
-standard times $W/70$ (the semi-closed circuit's 8~L is the machine's and is
+standard times $W/70$ (GasMan's well-mixed circuit's 8~L is the machine's and is
 not scaled, in either case), $\Qco = 5\,(W/70)^{0.75}$, and the shares are those of
 Table~\ref{tab:body}. With this scaling the oxygen consumption is
 $0.245\,(W/70)^{0.75}$ L/min, $10.0\,W^{0.75}$ mL/min, Brody's and Kleiber's
@@ -308,6 +356,11 @@ with $c_i$ = 0.0094 (desflurane), 0.0092 (sevoflurane) and 0.0154
 (isoflurane) per percentage point
 (\code{GAS_HAEMATOCRIT_SOLUBILITY_SLOPE}; Zhou 2002). Tissue:gas
 coefficients, nitrous oxide and nitrogen do not change with haematocrit.
+The hematocrit enters nothing else: oxygen carriage is computed from the
+hemoglobin (section~\ref{sec:o2store} and the content equations). It is
+needed here only because Zhou measured solubility against hematocrit, and
+three times the hemoglobin is an assumption that fails in microcytic and
+macrocytic anemias, thalassemia and hereditary spherocytosis.
 
 \subsection{Temperature}
 
@@ -445,9 +498,12 @@ remifentanil washing out alongside it is 22.5.
 
 Let $Q_{\text{air}}$, $Q_{O_2}$ and $Q_{N_2O}$ be the flowmeter settings,
 $Q_f$ their sum, and $D_v$ the dial of the vaporizer of volatile agent $v$,
-in per cent. Let $r$ be the barometric pressure as a fraction of sea level's
-(equation~\eqref{eq:ratio}). The partial pressure a vaporizer delivers, in
-per cent of a sea-level atmosphere, is
+in per cent. Let $r = P_B/P_{\text{std}}$ be the barometric pressure as a
+fraction of the standard atmosphere (equation~\eqref{eq:ratio}), and $w$
+the humidity ratio, the share of the inspired gas left dry once it is
+humidified in the airway, over that share at 760~mmHg and 37\,\degC\
+(equation~\eqref{eq:humidity}). The partial pressure a vaporizer delivers, in
+per cent of a standard atmosphere, is
 \[
   F_{\text{vap},v} =
   \begin{cases}
@@ -455,6 +511,13 @@ per cent of a sea-level atmosphere, is
     r\,D_v & \text{desflurane (\code{ALTITUDE_VOLUME_PERCENT_VAPORIZERS})},
   \end{cases}
 \]
+A variable-bypass vaporizer delivers nearly the same partial pressure at any
+altitude, because the saturated vapor pressure in its chamber depends only on
+temperature: 2\% sevoflurane on its dial in Denver is the same partial
+pressure, and so the same MAC, as at sea level, although it is 2.4\% of
+Denver's atmosphere by volume. Only the desflurane vaporizer, which delivers
+volume per cent, has to be turned up at altitude, by $1/r$.
+
 and the settings are refused if $\sum_v F_{\text{vap},v} > 100\,r$. The
 vaporizers are downstream of the flowmeters and add their vapour to the
 carrier gas (\code{gasVapourAdds()}; Steven L. Shafer, 2 December 2026), so
@@ -524,9 +587,9 @@ The circuit is an ideal circle system. Its valves keep exhaled gas out of the
 inspiratory limb, so all the fresh gas is inspired and exhaled gas, with its
 carbon dioxide absorbed, makes up the rest. This subsection gives the balance
 of volumes at the Y-piece for a circle that holds no gas, which is the
-circuit with \code{circleVolume = 0} and the limit the application's circuit
+circuit with \code{circleVolume = 0} and the limit stanpumpR's circuit
 tends to while the summed uptake is not negative (section~\ref{sec:reservoir}
-says how the two differ on emergence); the application's circle holds 4~litres of exhaled gas
+says how the two differ on emergence); stanpumpR's circle holds 4~litres of exhaled gas
 (section~\ref{sec:reservoir}), which changes where the rebreathed gas comes
 from and nothing else here. With no volume the circuit tension is not a
 state: it is a blend of fresh and alveolar gas,
@@ -576,6 +639,15 @@ circuit can give.
   sum to less than an atmosphere.
 \end{enumerate}
 
+Closed, low-flow and high-flow anesthesia are therefore not separate
+circuits but one circle at different fresh gas flows: closed where the fresh
+gas covers no more than the uptake and the carbon dioxide absorbed,
+semi-closed (partial rebreathing) between that and the flow at which
+rebreathing stops, and non-rebreathing above it. Circuits without valves and
+an absorber (the Mapleson systems) are not modeled. The carbon dioxide
+absorber is taken to be perfect: an exhausted or channeled absorber, which
+returns carbon dioxide to the inspired gas, is not modeled.
+
 Rebreathing stops when $Q \ge \MV + u^+$. By equation~\eqref{eq:mv} that is
 $Q \ge (\MV^{\text{set}} + u^+)/(1 - \phi)$: with no uptake, a flowmeter
 reading of $1/((1 - \phi)\,e) = 1.33$ times the set ventilation at an I:E
@@ -585,7 +657,7 @@ flowmeter reading of $1/e = 0.89$ times the set ventilation.
 
 \subsection{The circle's reservoir of exhaled gas}\label{sec:reservoir}
 
-The application's circle holds $V_r = 4$~L (\code{GAS_CIRCLE_VOLUME};
+stanpumpR's circle holds $V_r = 4$~L (\code{GAS_CIRCLE_VOLUME};
 \code{simulateGases(circleVolume =)}, 0 to 20~L) of exhaled gas waiting to be
 rebreathed: one well-mixed volume, the exhaled gas less its carbon dioxide,
 with a tension $c$ of each gas that is one more state of that gas's system
@@ -620,10 +692,11 @@ is inspired gas as it reached the lungs, and gives up $G$:
 $P = \max(-u, 0)$ is the gas pushed out of the alveoli while the summed
 uptake is negative, on emergence, and $R$ the part of it a closed circuit
 sends straight back: the rest is exhaled into the reservoir with the
-alveolar gas, and as much more leaves it. (Until 2 December 2026 it passed
-the reservoir by while its carbon dioxide was still taken from $G$, and the
-reservoir's gases summed to 100.4\% of the pressure available after nitrous
-oxide.) As $V_r \to 0$ the reservoir follows its inflow, and while the summed
+alveolar gas, and as much more leaves it. (Until 2 December 2026 the gas
+pushed out of the alveoli, $P$, bypassed the reservoir while its carbon
+dioxide was still taken from $G$, and the reservoir's gases summed to 100.4\%
+of the pressure available after nitrous oxide. Equation~\eqref{eq:reservoir}
+is the corrected balance, in which $P$ passes through the reservoir.) As $V_r \to 0$ the reservoir follows its inflow, and while the summed
 uptake is not negative $F_c$ is the blend of equation~\eqref{eq:blend}
 exactly, which the tests hold the engine to; while it is negative the two
 differ a little, the blend venting the gas pushed out unmixed where the
@@ -637,10 +710,12 @@ has a body handed to \code{advanceClosedFormGas()} directly. The share of the
 inspired gas that is not fresh gas, $1 - Q/\Theta$, is returned per time as
 \code{rebreathed} and drawn on the Ventilation panel.
 
-\subsection{The semi-closed circuit}
+\subsection{GasMan's well-mixed circuit}
 
-GasMan's semi-closed circuit, one well-mixed volume $V_c = 8$~L, is kept only
-for the comparison with GasMan and is never run by the application. There
+GasMan's default circuit, one well-mixed volume $V_c = 8$~L, which GasMan
+calls ``semi-closed'' (as a clinical name, semi-closed describes the circle
+of this document at partial rebreathing, which is what stanpumpR models), is kept only
+for the comparison with GasMan and is never run by stanpumpR's app. There
 the circuit tension is a state,
 \[
   V_c \frac{\dd F_c}{\dd t} = Q\,(F^{\text{fgf}} - F_c) + \VA\,(F_A - F_c) - u^{-} F_A ,
@@ -729,7 +804,7 @@ consumption in the engine's unit (equation~\eqref{eq:vo2prime}),
 \end{equation}
 After each sub-step the oxygen tensions are held at zero or above:
 consumption stops when nothing is left. With the oxygen stored in venous
-blood (section~\ref{sec:o2store}), which the application's runs carry, the
+blood (section~\ref{sec:o2store}), which stanpumpR's runs carry, the
 last term is not the consumption but what the blood takes from the lungs,
 solved with the venous pool (section~\ref{sec:o2store}): the
 consumption at a steady state, more while the venous blood is filling and
@@ -742,7 +817,7 @@ The gases are coupled through the volume the alveolar gas loses
 \[
   \rho = r\,w
 \]
-be the dry gas pressure in the lungs as a fraction of sea level's
+be the dry gas pressure in the lungs as a fraction of the standard atmosphere's
 (\code{gasLungPressureRatio()}; $\rho = r$ in GasMan's mode). An amount in
 the engine's unit occupies $1/\rho$ of it as a volume in the lungs. The total
 uptake is
@@ -782,8 +857,7 @@ equation~\eqref{eq:u} at $E=\VA$, $u = u_0/(1-a_E)$. Without the carbon dioxide
 state (GasMan's mode) $\dot V^{\text{amb}}_{CO_2}$ is
 $\mathrm{RQ}\,\dot V^{\text{amb}}_{O_2}$.
 
-Until the round-3 audits of 2026-11-30 (Devin, ChatGPT and Gemini, each
-independently) the term was $\gamma\VA P_A$ alone. Carbon dioxide then left
+Until 30 November 2026 the term was $\gamma\VA P_A$ alone. Carbon dioxide then left
 only in the ventilation, never in gas the blood gave back, and carbon
 dioxide accumulating in the alveoli displaced nothing: after 60\% nitrous
 oxide the alveolar partial pressures summed to 716~mmHg of the 713
@@ -814,7 +888,10 @@ are independent.
 
 At time 0 every compartment is in equilibrium with humidified room air:
 nitrogen at $78.07\,r\,w$ per cent in every state, oxygen at
-$20.93\,r\,w$ per cent, every other gas at 0. With carbon dioxide a state,
+$20.93\,r\,w$ per cent, every other gas at 0. The rest of dry air, 0.93\%
+argon, 0.04\% carbon dioxide and traces, is not carried, here or in the
+fresh gas, so the carried gases of room air sum to 99\% of it; argon is
+inert and poorly soluble, and leaving it out moves no other gas. With carbon dioxide a state,
 the alveolar oxygen starts lower by the alveolar carbon dioxide,
 $100\,P_A(0)/713$ per cent (not below 0), so that the alveolar gases sum to
 the pressure there is. The venous blood's oxygen starts in step with that
@@ -875,8 +952,9 @@ output''; \code{gasBodyMetabolism()}, \code{gasMetabolicCardiacFactor()}):
 with $Q_0$ the body's normal output, $c$ the Cardiac output slider's
 multiple, $\dot V_{O_2,0} = \dot V_{O_2}^{0}$ the normal consumption (L/min STPD) and
 $k$ (\code{GAS_CARDIAC_OUTPUT_PER_VO2}) the slope of cardiac output on oxygen
-uptake in submaximal exercise, about 5 to 6~L/min per L/min, Claude's choice
-and a decision for Shafer. Only the slider's part of the consumption enters:
+uptake in submaximal exercise, about 5 to 6~L/min per L/min, a provisional
+figure. Whether a raised metabolism under anesthesia raises the output as
+exercise does is an assumption. Only the slider's part of the consumption enters:
 the $Q_{10}$ of temperature does not, temperature and cardiac output being
 deliberately not coupled (Shafer, 16 November 2026). Every tissue flow is a
 share of $\Qco$, so all scale by the same ratio and the shares, and with them
@@ -894,14 +972,16 @@ At an altitude of $h$ km, 0 to 7 (\code{barometricPressure()}; West 1996,
 \[
   P_B(h) = 760\,\exp\bigl(- 0.1112\,h - 0.00149\,h^2\bigr)\ \text{mmHg},
 \]
-West's fall with altitude from a sea level of exactly 760 mmHg (his own
-equation reads 759.5 there), and the pressure ratio
+West's fall with altitude, anchored at the standard atmosphere, exactly
+760~mmHg, at an altitude of 0 (his own equation reads 759.5 there), and the
+pressure ratio
 (\code{pressureRatio()}) is
 \begin{equation}
   r = \frac{P_B(h)}{P_B(0)} ,
   \label{eq:ratio}
 \end{equation}
-exactly 1 at sea level.
+exactly 1 at an altitude of 0. A barometric pressure other than West's, a
+storm's for example, is the altitude that gives it.
 
 \subsection{Water vapour}
 
@@ -933,7 +1013,7 @@ level and 32\,\degC. It multiplies what the fresh gas brings to the alveoli
 (equations~\eqref{eq:alveolar} and \eqref{eq:oxygen}) and the starting room
 air, and it enters the fresh gas's expansion
 (equation~\eqref{eq:expansion}). Rebreathed gas was humidified, dried and
-humidified again, so the factor cancels for it. The semi-closed circuit's
+humidified again, so the factor cancels for it. GasMan's well-mixed circuit's
 fresh gas takes no such factor; it runs only at sea level and 37\,\degC,
 where $w = 1$.
 
@@ -949,7 +1029,7 @@ fraction meets a partial pressure:
 \item the vapour's share of the fresh gas is its fraction of the ambient
   pressure, $F_{\text{vap}}/(100\,r)$;
 \item the uptake, the oxygen consumed and the carbon dioxide exhaled take
-  $1/\rho$ of their sea-level volume (equations~\eqref{eq:u} to
+  $1/\rho$ of their volume at the standard atmosphere (equations~\eqref{eq:u} to
   \eqref{eq:vco2amb});
 \item the fresh gas brings its tension times $w$ to the alveoli, and one
   litre of it is $e$ litres there.
@@ -961,7 +1041,7 @@ taken as true ambient flows.
 
 Carbon dioxide is a state of its own with the body's stores
 (\code{R/gasCarbonDioxide.R}), after Farhi and Rahn 1960. It is not carried
-in GasMan's mode or with the semi-closed circuit.
+in GasMan's mode or with GasMan's well-mixed circuit.
 
 \subsection{Conversions}
 
@@ -1133,13 +1213,13 @@ temperature,
 (\code{GAS_PH_TEMPERATURE_SLOPE}; Rosenthal 1948). Both pairs of values are
 computed for every run: the values as read at 37\,\degC\ are the alpha-stat
 reading and the in-vivo values the pH-stat reading. Which pair the
-application shows is a choice of display and changes nothing in the engine.
+app shows is a choice of display and changes nothing in the engine.
 Carbon dioxide and pH enter the engine's other results only through the
 oxygen dissociation curve of the next section.
 
 \section{Oxygen in blood}
 
-The engine carries oxygen as gas and, in the application's runs, in one pool
+The engine carries oxygen as gas and, in stanpumpR's runs, in one pool
 of venous blood (section~\ref{sec:o2store}), whose uptake from the lungs
 enters the gas equations. The arterial oxygen is read off the alveolar oxygen
 and that pool at each time (\code{R/arterialOxygen.R}); without the pool it
@@ -1193,7 +1273,7 @@ The lungs' gas is not the body's only oxygen: the blood holds more. One
 state carries it, the oxygen content $C_v$ (mL/dL) of a venous pool of
 volume $V_v$ (\code{gasVenousBloodVolume()}: four fifths of a blood volume
 of 75~mL/kg at the reference man, 42~dL, scaled as the lean compartments
-are; both figures are Claude's and await Shafer's confirmation). Arterial
+are; both figures are provisional). Arterial
 blood holds no store of its own; myoglobin and tissue oxygen are left out
 (Shafer, 2 December 2026: ``I only care about the brain stores, and
 myoglobin isn't going to give up oxygen to the brain''). With
@@ -1216,7 +1296,7 @@ other. (Advanced separately, the lungs with a held uptake and the pool with a
 held $C_{c'}$, the two overcorrected each other once the sub-step passed
 about a minute on the steep part of the curve, and a 12-hour plot on air at
 4{,}000~m swung between 0 and 80\% saturation where a 4-hour plot settled at
-69\%; Devin's review of pull request 1180.) The summed uptake $u$, which
+69\%.) The summed uptake $u$, which
 every gas shares, takes the mean uptake of the sub-step,
 \begin{equation}
   \bar U_{O_2} = \dot V_{O_2} + V_v\,\frac{C_v(t + h) - C_v(t)}{h},
@@ -1246,7 +1326,7 @@ store the shunted blood is the pool's own,
 \end{equation}
 and an emptied pool ($C_v = 0$) gives $C_a = (1 - s)\,C_{c'}$: the shunted
 blood carries none, the rest is the end-capillary blood. The settings that
-emptied it cannot be sustained, and the application says so as a warning of
+emptied it cannot be sustained, and stanpumpR says so as a warning of
 its own, ``oxygen delivery is below consumption'', from the first time
 $C_v \le 0$ (\code{gasOxygenDeliveryShortfall()}; Steven L. Shafer,
 4 December 2026: ``say `oxygen delivery below consumption' as a warning of
@@ -1306,7 +1386,7 @@ rise above it: if its upward crossing, interpolated in the same way, is
 later than that, or never comes, $t_s = 0$; otherwise the stop is the first
 crossing to or below $S_s$ after it. A run in GasMan's mode, which has no
 arterial oxygen, has no stop. The engine itself does not cut a run; the
-application runs every simulation (the gases, the intravenous drugs, the
+app runs every simulation (the gases, the intravenous drugs, the
 reference run of the physiology ribbon and the Visualizer's run) to
 $\min(t_s, t_{\text{end}})$, draws a red dashed line at $t_s$ on every panel
 and says ``unsustainable hypoxia'' above the plot. The time axis keeps the
@@ -1473,6 +1553,20 @@ is no ramp and every step is one of the equal steps. A dose-table row
 that repeats the settings in force does not restart the ramp. Every sub-step
 is a recorded time of the run.
 
+The sub-step has nothing to do with breaths. The engine has no breaths:
+ventilation is a continuous flow in L/min, and the ventilatory rate in breaths
+per minute appears nowhere (the capnogram on the machine screen is drawn,
+not simulated). GasMan, by contrast, advances its equations once per
+\emph{breath}, a tick it chooses from the patient's weight and not from the
+ventilator's rate, which is easily mistaken for one. Here the sub-step is a
+numerical choice only: within a sub-step every gas is advanced exactly, and
+the coupling between gases is what depends on it. For a two-hour plot, 1~L/min
+of oxygen and 1~L/min of nitrous oxide with 2\% sevoflurane, the vaporizer and
+nitrous oxide off at 60 minutes and the oxygen raised to 6~L/min, the run at
+the app's resolution (647 recorded times) differs from one at a fixed
+0.01-minute step (12{,}000 times) by at most 0.07\% of the peak in alveolar
+sevoflurane and 0.09\% in alveolar nitrous oxide, and less in the brain.
+
 \section{The time until threshold}\label{sec:recovery}
 
 For a time $t$ of a run, the time until threshold answers: if this agent
@@ -1584,7 +1678,7 @@ on its own basis,
 \]
 with $F^{\text{fresh}}_c = w_f F^{\text{fgf}}$ the fresh gas's own part of
 the circuit's entry, which the engine records per time (\code{freshEntry}).
-The agents are shown in the engine's unit, per cent of a sea-level
+The agents are shown in the engine's unit, per cent of a standard
 atmosphere, which is volume per cent at sea level and the unit MAC is
 defined in.
 
@@ -1614,7 +1708,7 @@ expansion $e$ or by the vapour the vaporizer adds: what the user sees is what
 the user set.
 
 \textbf{The physiology ribbon.} While any physiology is off normal the
-application also simulates the same dose table at normal physiology and
+app also simulates the same dose table at normal physiology and
 draws a grey ribbon between the two curves of each drug whose curve
 differs, the gases included; no gas ribbon is drawn where that reference run
 itself reaches the hypoxia stop.
@@ -1676,7 +1770,7 @@ A run in GasMan's mode has no machine screen.
 
 \section{Rules the dose table applies}\label{sec:rules}
 
-Before a dose table reaches the engine the application completes it, so
+Before a dose table reaches the engine stanpumpR completes it, so
 that a ventilated patient starts oxygenated (\code{applyGasTableRules()} in
 \code{R/input-tables.R}). These rules change the inputs, not the equations.
 
@@ -1737,6 +1831,18 @@ that a ventilated patient starts oxygenated (\code{applyGasTableRules()} in
   metabolism on ventilation, and any coupling of temperature to cardiac
   output (the Metabolism slider's effect on cardiac output is
   equation~\eqref{eq:qmetabolism}).
+\item Cerebral blood flow that follows the carbon dioxide: hypocapnia
+  slows the brain's washout, which is why the time until threshold is
+  reckoned at an end-tidal 35~mmHg (section~\ref{sec:recovery}).
+\item A dead space that changes with position (Trendelenburg and reverse
+  Trendelenburg); it is 30\% of the ventilation delivered throughout.
+\item An exhausted or channeled absorber: inspired carbon dioxide is 0.
+\item Circuits other than the circle (the Mapleson systems).
+\item The hematocrit other than as three times the hemoglobin, which fails
+  in microcytic and macrocytic anemias and the hemoglobinopathies; it enters
+  only the volatile agents' blood solubility (section~\ref{sec:solubility}).
+\item The respiratory quotient's response to fasting, to a propofol
+  infusion's lipid or to dextrose: it is set by hand.
 \item Metabolism of the agents: their elimination is by the lungs.
 \item MAC measured in infants below Mapleson's fitted range, and any change
   of MAC in pregnancy.

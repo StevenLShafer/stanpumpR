@@ -496,7 +496,7 @@ GAS_RESPIRATORY_QUOTIENT <- 0.8
 #'
 #' Oxygen consumption and carbon dioxide production are STPD volumes by
 #' convention (0 C, 760 mmHg, dry).  The engine counts gas in the alveoli at
-#' body temperature, and its unit of tension, 1\% of a sea-level atmosphere, is
+#' body temperature, and its unit of tension, 1\% of a standard atmosphere (760 mmHg), is
 #' \code{GAS_ALVEOLAR_TORR / 100} = 7.13 mmHg, the dry share of that
 #' atmosphere.  One litre STPD is therefore
 #' \code{(760 / 713) (273.15 + T) / 273.15} litres there: 1.2103 at 37 C.  Its

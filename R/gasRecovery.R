@@ -895,7 +895,7 @@ gasCoupledRecovery <- function(washout, off, target, threshold, maxPoints = 120)
   m      <- nS - 1L
   alvCol <- (seq_len(nG) - 1) * m + 1          # alveolar column of each gas
   volatiles <- setdiff(potentAgents(), "nitrousOxide")
-  # The barometric pressure as a fraction of a sea-level atmosphere
+  # The barometric pressure as a fraction of a standard atmosphere
   # (R/altitude.R): the tensions are partial pressures, the uptake an ambient
   # volume.
   ratio  <- gasPressureRatio(body)

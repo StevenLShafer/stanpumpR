@@ -1160,10 +1160,14 @@ physiologyPanel <- function()
             "carry is a larger share of a smaller capacity, so an anaemic",
             "patient desaturates more: with half the output shunted, on pure",
             "oxygen the arterial saturation is about 69% at 7 g/dL and 87%",
-            "at 17 g/dL. It also sets the haematocrit, at three times the",
-            "haemoglobin, and diluted blood dissolves less of a volatile",
-            "anesthetic (Zhou 2002), so in anaemia end-tidal and the brain",
-            "rise a little faster."),
+            "at 17 g/dL. Oxygen carriage depends on the hemoglobin alone. The",
+            "hematocrit enters only the volatile agents' blood solubility,",
+            "which Zhou 2002 measured against hematocrit: diluted blood",
+            "dissolves less, so in anemia end-tidal and the brain rise a",
+            "little faster. The hematocrit is taken as three times the",
+            "hemoglobin, which does not hold in microcytic or macrocytic",
+            "anemia, thalassemia or spherocytosis; the effect on solubility",
+            "is small either way."),
       placement = "right"
     ),
     # Metabolism and the respiratory quotient (R/gasProperties.R; Shafer,
@@ -1193,8 +1197,10 @@ physiologyPanel <- function()
         value = GAS_RESPIRATORY_QUOTIENT, step = GAS_RQ_STEP
       ),
       paste("Carbon dioxide produced per oxygen consumed. It follows the",
-            "fuel being oxidised: about 0.7 for fat, 0.8 for a mixed diet,",
-            "1.0 for carbohydrate. It does not depend on body habitus."),
+            "fuel being oxidized: about 0.7 for fat, 0.8 for a mixed diet,",
+            "1.0 for carbohydrate. Fasting lowers it, as does a propofol",
+            "infusion, whose lipid emulsion is fat; a dextrose infusion",
+            "raises it. It does not depend on body habitus."),
       placement = "right"
     ),
     # Plasma bicarbonate (R/gasCarbonDioxide.R; Shafer, 2026-11-27): an input
