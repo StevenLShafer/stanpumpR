@@ -464,8 +464,9 @@ const Player = {
             // A setting the host refused: the machine shows the one in force
             // again, as do the hub's companions (CodeRabbit on PR 1208)
             else if (d && d.type === 'stanpumpR-viewer-refuse' && typeof d.setting === 'string') {
-                if (typeof Machine !== 'undefined') Machine.refuse(d.setting);
-                if (Companions.role === 'hub') Companions.post({ type: 'stanpumpR-viewer-refuse', setting: d.setting }, null);
+                const id = Number.isFinite(d.id) ? d.id : null;
+                if (typeof Machine !== 'undefined') Machine.refuse(d.setting, id);
+                if (Companions.role === 'hub') Companions.post({ type: 'stanpumpR-viewer-refuse', setting: d.setting, id }, null);
             }
             else if (d && d.type === 'stanpumpR-viewer-error')
                 this.message(`stanpumpR could not make this run. ${escapeHtml(String(d.message))}`, true);

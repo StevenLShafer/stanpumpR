@@ -41,7 +41,8 @@
     Shiny.addCustomMessageHandler('gas-refuse', function (m) {
       var f = frame();
       if (!f || m.token !== token() || typeof m.setting !== 'string') return;
-      f.contentWindow.postMessage({ type: 'stanpumpR-viewer-refuse', setting: m.setting }, location.origin);
+      f.contentWindow.postMessage({ type: 'stanpumpR-viewer-refuse', setting: m.setting,
+        id: typeof m.id === 'number' ? m.id : null }, location.origin);
     });
   });
 

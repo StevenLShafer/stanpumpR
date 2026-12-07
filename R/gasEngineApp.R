@@ -128,7 +128,8 @@ gasEngineServer <- function(input, output, session)
       shiny::showNotification(conditionMessage(e), type = "warning", duration = 8)
       # The machine shows the setting in force again (CodeRabbit on PR 1208)
       if (is.character(c$setting) && length(c$setting) == 1)
-        session$sendCustomMessage("gas-refuse", list(token = token, setting = c$setting))
+        session$sendCustomMessage("gas-refuse", list(token = token, setting = c$setting,
+          id = if (is.numeric(c$id) && length(c$id) == 1) c$id else NULL))
     })
   })
   # The endobronchial tube moves the shunt to its default, 50% with the tube

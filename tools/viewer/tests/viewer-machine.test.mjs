@@ -549,7 +549,13 @@ test('a live run\'s machine screen, in a frame, sends its settings to the host a
   assert.deepEqual(after, ['3.50', '2.50']);
   // A setting the host refuses: the machine shows the one in force again
   // (CodeRabbit on PR 1208)
-  await page.evaluate(() => document.getElementById('live').contentWindow.postMessage({ type: 'stanpumpR-viewer-refuse', setting: 'air' }, location.origin));
+  // A refusal of an earlier request leaves a newer one for the same setting
+  // pending; the refusal of the newer one clears it
+  const airId = await frame.evaluate(() => Machine.pendingId.air);
+  await page.evaluate(id => document.getElementById('live').contentWindow.postMessage({ type: 'stanpumpR-viewer-refuse', setting: 'air', id: id - 1 }, location.origin), airId);
+  await page.evaluate(() => new Promise(r => setTimeout(r, 100)));
+  assert.equal(await frame.evaluate(() => Machine.pending.air), 2.5);
+  await page.evaluate(id => document.getElementById('live').contentWindow.postMessage({ type: 'stanpumpR-viewer-refuse', setting: 'air', id }, location.origin), airId);
   await frame.waitForFunction('!("air" in Machine.pending)');
   assert.notEqual(await frame.evaluate(() => Machine.tubes.find(x => x.f.gas === 'air').value.textContent), '2.50');
   // The steps land on the marks and stop at the limits

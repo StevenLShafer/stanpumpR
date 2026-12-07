@@ -227,9 +227,10 @@ test_that("the app tells the machine a refused setting, and the tube moves the s
     sent <- list()
     session$sendCustomMessage <- function(type, message) sent[[length(sent) + 1]] <<- list(type = type, message = message)
     session$setInputs(gasWeight = 70, gasAge = 40, gasHeight = 170, gasSex = "male", gasReady = 1)
-    session$setInputs(gasControl = list(setting = "oxygen", value = 2, time = 1e6))
+    session$setInputs(gasControl = list(setting = "oxygen", value = 2, time = 1e6, id = 7))
     last <- sent[[length(sent)]]
     expect_equal(last$type, "gas-refuse")
     expect_equal(last$message$setting, "oxygen")
+    expect_equal(last$message$id, 7)
   })
 })
