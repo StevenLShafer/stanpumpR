@@ -152,6 +152,10 @@ Chosen in the build without Shafer's decision, each open for him:
 - The **Anesthesia Machine** button (**M** until 2026-12-04, when Shafer asked for named buttons that look like buttons) and the **m** key as the control, and the screen opening only in a window of its own (the first window keeps 2D or 3D).
 - The time on the screen is the run's time since its start, as the time bar shows it.
 
+## The graphs (2026-12-07)
+
+`src/graphs.js` registers a further view, `graphs`, through `Views.register()`: every series a gas run carries against time (the agent's inspired, expired and brain tension, MAC, SpO2, the alveolar and arterial oxygen, the end-tidal and arterial carbon dioxide, the ventilation delivered and set, pH), drawn by `trends.js`'s panel code into the whole window above the controls, two columns where it is wide enough. The **Graphs** button, beside the machine's, and the **g** key open it in a companion window; Shafer, 2026-12-07 (GasEngineR step 8, after Richard Epstein's review): the graphs get a window of their own, turned on and off at whim, so the machine screen and the 2D and 3D views keep their room. In a live run the part past the time shown is covered by a faint rect (`rect.ahead`). The corner's buttons are placed from the right by `placeWindowButtons()`. Tests: the last two of `tests/viewer-machine.test.mjs`.
+
 ## Rebuilding after changing `src/`
 
 You need Node.js (22.12 or later for the tests). In `tools/viewer/build/`:

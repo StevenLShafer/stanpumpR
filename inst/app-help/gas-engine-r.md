@@ -10,7 +10,7 @@ The screen is the Visualizer's anesthesia machine (see [Inhaled anesthetics](hel
 
 A change takes effect at the time the screen shows. The case runs in real time from the moment the page opens and keeps running until **Pause** is pressed; the speed and Pause are under the screen. Opening a different agent's vaporizer draws the run again for that agent, and closes any 2D or 3D window open beside it.
 
-The **3D** button opens the gases' 3D view in a window of its own, playing in step with the machine; in that window, the **v** key switches between the 3D and 2D views.
+The **3D** button opens the gases' 3D view in a window of its own, playing in step with the machine; in that window, the **v** key switches between the 3D and 2D views. The **Graphs** button (or the **g** key) opens the graphs against time in a window of their own: the agent inspired, expired and in the brain, MAC, SpO<sub>2</sub>, oxygen, carbon dioxide, ventilation and pH, the case so far with a cursor at the time shown, and, drawn fainter, the minutes the engine has already worked out ahead, which is where the case goes unless something is changed. Close the window to put them away.
 
 ## Time runs one way, and can be rewound
 

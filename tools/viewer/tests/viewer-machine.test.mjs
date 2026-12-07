@@ -593,3 +593,47 @@ test('a host\'s seek and pause go with the run', { skip }, async t => {
   assert.equal(await frame.evaluate(() => Player.playing), false);
   assertClean(page);
 });
+
+// GasEngineR step 8 (Steven L. Shafer, 2026-12-07): the graphs against time in
+// a window of their own, opened by the Graphs button beside the machine's, or
+// g, in stanpumpR's Visualizer and in GasEngineR alike
+test('the Graphs button opens the graphs in a window that plays in step', { skip }, async t => {
+  const page = await open(t, MACHINE);
+  // beside the machine button, to its left, for a gas run; none for a drug
+  const box = id => page.evaluate(i => { const b = document.getElementById(i).getBoundingClientRect(); return { l: b.left, r: b.right, w: b.width }; }, id);
+  const g = await box('graphsWindow'), m = await box('machineWindow');
+  assert.ok(g.w > 0, 'the Graphs button is shown');
+  assert.ok(g.r <= m.l, 'it is to the left of the machine button, not over it');
+  const drug = await open(t, DRUG);
+  assert.equal(await drug.evaluate(() => document.getElementById('graphsWindow').hidden), true);
+  // opened by its button
+  const opened = browser.waitForTarget(x => x.opener() === page.target(), { timeout: 10000 });
+  await page.bringToFront();
+  await page.click('#graphsWindow');
+  const comp = watch(await (await opened).page());
+  await comp.setViewport({ width: 1280, height: 800 });
+  await comp.waitForFunction('typeof Player !== "undefined" && Player.run && Clock.shared && Graphs.shown', { timeout: 10000 });
+  // every quantity the run carries: the agent, MAC, SpO2, oxygen, CO2, ventilation, pH
+  const titles = await comp.evaluate(() => Graphs.trends.panels.map(p => p.key));
+  assert.deepEqual(titles.filter(k => ['agent', 'mac', 'spo2', 'co2', 'vent'].includes(k)), ['agent', 'mac', 'spo2', 'co2', 'vent']);
+  assert.equal(await comp.$$eval('#graphs svg polyline', e => e.length > 0), true);
+  // the agent's values are the machine's, at the time shown
+  await page.evaluate(() => { Player.pause(); Player.seek(Player.run.t[Player.run.t.length - 1] / 2); Clock.announce(); });
+  await comp.waitForFunction(() => Math.abs(Graphs.T - Player.run.t[Player.run.t.length - 1] / 2) < 1, { timeout: 10000 });
+  const text = await comp.$eval('#graphs', e => e.textContent);
+  assert.match(text, /MAC/);
+  assert.match(text, /Ventilation/);
+  // no window buttons in the companion
+  assert.equal(await comp.evaluate(() => getComputedStyle(document.getElementById('graphsWindow')).display), 'none');
+  assertClean(page, comp);
+});
+
+test('a live run draws what lies ahead of the time shown fainter', { skip }, async t => {
+  const live = { ...MACHINE, live: { top: 8, flow: 500 } };
+  const page = await open(t, live, '?t=1&view=graphs');
+  await page.waitForFunction('Graphs.shown && Graphs.trends');
+  await page.evaluate(() => { Player.pause(); Player.seek(Player.run.t[Player.run.t.length - 1] / 4); });
+  await page.waitForFunction('document.querySelectorAll("#graphs rect.ahead").length > 0');
+  assert.match(await page.$eval('#graphs .gtitle', e => e.textContent), /worked out ahead/);
+  assertClean(page);
+});
