@@ -458,6 +458,7 @@ test_that("gas-engine.js keeps the new case's time while the frame loads it", {
     readLines(js),
     "var kept = () => JSON.parse(store.gasEngineCase);",
     "handlers['gas-case']({ token: 'tok', query: '?new', t: 0 });",
+    "ticks.forEach(t => t());",
     "var caseFirst = JSON.parse(store.gasEngineCase).t;",
     "handlers['gas-run']({ token: 'tok', kind: 'load', run: {} });",
     "ticks.forEach(t => t());",
@@ -466,8 +467,8 @@ test_that("gas-engine.js keeps the new case's time while the frame loads it", {
     "ticks.forEach(t => t());",
     "console.log(caseFirst + ' ' + before + ' ' + kept().t + ' ' + kept().query + ' ' + posted[0].type);"), f)
   # the case carries its own start, before any run arrives (a connection
-  # lost between the two messages), then the poll leaves it alone until the
-  # frame shows the new run
+  # lost between the two messages), a poll between the two messages keeps
+  # it, and so does one after the run until the frame shows the new run
   expect_equal(system2("node", f, stdout = TRUE), "0 0 5 ?new stanpumpR-viewer-run")
 })
 

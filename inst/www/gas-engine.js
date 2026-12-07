@@ -38,6 +38,13 @@
   // not be kept for the new case (CodeRabbit on PR 1212).  `replaced` is the
   // run the frame showed when the new one was posted.
   var awaiting = false, replaced = null;
+  // from now until the frame shows a run other than the one it shows now
+  // (set once: the case's message and the run's both start it)
+  var await_ = function () {
+    if (awaiting) return;
+    try { var P = frame().contentWindow.Player; replaced = P ? P.run : null; } catch (err) { replaced = null; }
+    awaiting = true;
+  };
   // the time shown, or null while the frame has no run (loading), or still
   // shows the run a fresh load replaces
   var shown = function () {
@@ -67,7 +74,12 @@
       // it is being restored to
       // a case loaded afresh carries the time it opens at, which the frame,
       // still showing the old run, cannot give (CodeRabbit on PR 1212)
-      var t = typeof m.t === 'number' && isFinite(m.t) ? m.t : shown();
+      var fresh = typeof m.t === 'number' && isFinite(m.t);
+      // ... and from then until the frame shows the new run, the poll keeps
+      // nothing (CodeRabbit on PR 1212: a poll between this message and the
+      // run's kept the old run's time)
+      if (fresh) await_();
+      var t = fresh ? m.t : shown();
       if (t === null) t = x && x.from === location.search && typeof x.t === 'number' ? x.t : 0;
       keep({ query: m.query, from: location.search, t: t });
     });
@@ -75,7 +87,7 @@
       var f = frame();
       if (!f || m.token !== token()) return;
       var w = f.contentWindow;
-      if (m.kind === 'load') { try { replaced = w.Player ? w.Player.run : null; } catch (err) { replaced = null; } awaiting = true; }
+      if (m.kind === 'load') await_();
       // the time to show, and a pause at a stop, go with the run, and the
       // Visualizer applies them once it has loaded it (CodeRabbit on PR 1212:
       // sent after it, a seek could arrive while the frame had no run)
