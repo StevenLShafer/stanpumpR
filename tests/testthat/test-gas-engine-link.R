@@ -436,3 +436,33 @@ test_that("a reloaded case shows the physiology in force where it opens", {
     }))
   expect_equal(panel[[length(panel)]][["temperature"]], 37)
 })
+
+# CodeRabbit on PR 1212: between a fresh run posted to the frame and the frame
+# loading it, the page's poll must not keep the old run's time for the new case
+test_that("gas-engine.js keeps the new case's time while the frame loads it", {
+  skip_if(Sys.which("node") == "")
+  js <- system.file("www", "gas-engine.js", package = "stanpumpR")
+  f <- tempfile(fileext = ".js")
+  writeLines(c(
+    "var store = {}, ticks = [], handlers = {}, posted = [];",
+    "var sessionStorage = { getItem: k => k in store ? store[k] : null, setItem: (k, v) => { store[k] = v; } };",
+    "var A = { id: 'A' }, B = { id: 'B' };",
+    "var player = { run: A, T: 600, pause() {}, seek() {} };",
+    "var frameEl = { getAttribute: () => 'tok', contentWindow: { Player: player, postMessage: m => posted.push(m) } };",
+    "var location = { origin: 'o', search: '?x' };",
+    "var window = { addEventListener() {}, Shiny: {} };",
+    "var document = { getElementById: () => frameEl };",
+    "var setInterval = fn => ticks.push(fn);",
+    "var Shiny = { addCustomMessageHandler: (n, h) => { handlers[n] = h; }, setInputValue() {} };",
+    "var $ = () => ({ on: function () { var fn = arguments[arguments.length - 1]; if (arguments[0] === 'shiny:connected') fn(); } });",
+    readLines(js),
+    "var kept = () => JSON.parse(store.gasEngineCase);",
+    "handlers['gas-case']({ token: 'tok', query: '?new' });",
+    "handlers['gas-run']({ token: 'tok', kind: 'load', run: {} });",
+    "ticks.forEach(t => t());",
+    "var before = kept().t;",
+    "player.run = B; player.T = 5;",
+    "ticks.forEach(t => t());",
+    "console.log(before + ' ' + kept().t + ' ' + kept().query + ' ' + posted[0].type);"), f)
+  expect_equal(system2("node", f, stdout = TRUE), "0 5 ?new stanpumpR-viewer-run")
+})

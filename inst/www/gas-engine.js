@@ -33,10 +33,17 @@
     catch (err) { return null; }
   };
   var keep = function (x) { try { sessionStorage.setItem(KEY, JSON.stringify(x)); } catch (err) { /* full or off */ } };
-  // the time shown, or null while the frame has no run (loading)
+  // A run loaded afresh is posted to the frame, which loads it in a task of
+  // its own: until it has, the frame still shows the old run, whose time must
+  // not be kept for the new case (CodeRabbit on PR 1212).  `replaced` is the
+  // run the frame showed when the new one was posted.
+  var awaiting = false, replaced = null;
+  // the time shown, or null while the frame has no run (loading), or still
+  // shows the run a fresh load replaces
   var shown = function () {
     try {
       var P = frame().contentWindow.Player;
+      if (awaiting) { if (P.run === replaced) return null; awaiting = false; replaced = null; }
       return P.run && typeof P.T === 'number' && isFinite(P.T) ? P.T : null;
     } catch (err) { return null; }
   };
@@ -66,6 +73,7 @@
       var f = frame();
       if (!f || m.token !== token()) return;
       var w = f.contentWindow;
+      if (m.kind === 'load') { try { replaced = w.Player ? w.Player.run : null; } catch (err) { replaced = null; } awaiting = true; }
       // the time to show, and a pause at a stop, go with the run, and the
       // Visualizer applies them once it has loaded it (CodeRabbit on PR 1212:
       // sent after it, a seek could arrive while the frame had no run)
