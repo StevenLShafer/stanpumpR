@@ -84,7 +84,10 @@ const MODES = ['manual', 'plasma', 'effect'];
 function runProblem(r) {
     if (!r || typeof r !== 'object') return 'The run is not a JSON object.';
     if (r.format !== 'stanpumpR-viewer') return 'This is not a stanpumpR viewer run (format is not "stanpumpR-viewer").';
-    if (r.version !== 1 && r.version !== 2) return `This viewer reads version 1 and 2 runs; this one says version ${typeof r.version === 'number' ? r.version : 'not a number'}.`;
+    // (version 3: a gas run whose temperature steps, with per-time capacities
+    // an older viewer would ignore and draw wrongly, so it refuses one;
+    // CodeRabbit on PR 1204)
+    if (r.version !== 1 && r.version !== 2 && r.version !== 3) return `This viewer reads version 1, 2 and 3 runs; this one says version ${typeof r.version === 'number' ? r.version : 'not a number'}.`;
     const n = Array.isArray(r.t) ? r.t.length : 0;
     if (n < 2) return 't must be an array of at least two times.';
     for (let i = 0; i < n; i++) {

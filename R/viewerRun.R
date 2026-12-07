@@ -869,7 +869,9 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
 
   mac <- macForAge(pr$MAC40, gr$age)
   list(
-    format = "stanpumpR-viewer", version = 2, kind = "gas",
+    # version 3 where the temperature steps, which an older viewer refuses
+    # rather than draws on fixed capacities (CodeRabbit on PR 1204)
+    format = "stanpumpR-viewer", version = if (temperatureSteps) 3 else 2, kind = "gas",
     vrgSplit = if (vrgSplit) TRUE else NULL,
     drug = g,
     model = "GasMan (Philip 1986), as stanpumpR solves it",

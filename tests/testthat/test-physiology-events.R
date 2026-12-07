@@ -376,6 +376,7 @@ test_that("the Visualizer draws a cardiac-output step", {
   expect_equal(run$physiologySteps[[2]]$cardiac, 0.5)
   expect_null(run$tissueCapacity)
   expect_null(run$capacityScale)
+  expect_equal(run$version, 2)
 })
 
 # A patient cooled at 20 minutes and rewarmed at 40 (Steven L. Shafer,
@@ -390,6 +391,7 @@ test_that("the Visualizer draws a patient cooled and rewarmed, the agent conserv
   entries <- gasDrugEntries(cold, gasDT, maximum = 60, age = 40)
   run <- viewerGasRun(entries$sevoflurane, 0, 60)
   n <- length(run$t)
+  expect_equal(run$version, 3)
   expect_named(run$tissueCapacity, c("vrg", "mg", "fg"))
   for (k in names(run$tissueCapacity)) expect_length(run$tissueCapacity[[k]], n)
   expect_length(run$capacityScale, n)

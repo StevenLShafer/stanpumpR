@@ -216,7 +216,7 @@ function gasRunProblem(r, n) {
 // that time (lungsCapacity).
 function gasCapacityAt(r, k, i) {
     const c = k === 'lungs' && r.lungsCapacity ? r.lungsCapacity[i]
-        : r.tissueCapacity && r.tissueCapacity[k] ? r.tissueCapacity[k][i] : r.capacity[k];
+        : gasTissueStepped(r, k) ? r.tissueCapacity[k][i] : r.capacity[k];
     // Where the temperature steps, in the run's liters (capacityScale)
     return r.capacityScale ? c * r.capacityScale[i] : c;
 }
@@ -227,8 +227,15 @@ function gasCapacityAt(r, k, i) {
 // floor area (3D) from.
 function gasShareAt(r, k, i) {
     if (k === 'lungs') return r.lungsCapacity ? r.lungsCapacity[i] / r.capacity.lungs : 1;
-    if (r.tissueCapacity && r.tissueCapacity[k]) return r.tissueCapacity[k][i] / r.capacity[k];
+    if (gasTissueStepped(r, k)) return r.tissueCapacity[k][i] / r.capacity[k];
     return 1;
+}
+
+// Whether compartment k's capacity steps with the temperature: only the
+// tissues gasRunProblem() checks (CodeRabbit on PR 1204: a run's
+// tissueCapacity.circuit or .lungs was read unchecked).
+function gasTissueStepped(r, k) {
+    return !!r.tissueCapacity && GAS_TISSUE_KEYS.includes(k) && Array.isArray(r.tissueCapacity[k]);
 }
 
 // ── the player, for a gas run ──────────────────────────────────
@@ -304,7 +311,7 @@ Object.assign(Player, {
             // that on the capacity in force, since across a step the partial
             // pressure jumps and the agent does not (interpolating the
             // partial pressure dipped the agent within the interval).
-            const stepped = r.tissueCapacity && r.tissueCapacity[k];
+            const stepped = gasTissueStepped(r, k);
             const x = Math.max(0, stepped
                 ? (gasCapacityAt(r, k, i) * r.p[k][i] + (gasCapacityAt(r, k, i + 1) * r.p[k][i + 1] - gasCapacityAt(r, k, i) * r.p[k][i]) * a) / gasCapacityAt(r, k, j)
                 : lerp(r.p[k]));
@@ -321,7 +328,7 @@ Object.assign(Player, {
             // in the agent it holds, which the step itself does not change
             // (the engine carries the agent across it, and the partial
             // pressure jumps).
-            into[k] = r.tissueCapacity && r.tissueCapacity[k]
+            into[k] = gasTissueStepped(r, k)
                 ? sc * (gasCapacityAt(r, k, i + 1) * r.p[k][i + 1] - gasCapacityAt(r, k, i) * r.p[k][i]) / dt
                 : sc * cap * slope(r.p[k]);
         }

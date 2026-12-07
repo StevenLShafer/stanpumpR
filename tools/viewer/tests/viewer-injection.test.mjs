@@ -1374,6 +1374,7 @@ function steppedTemperature() {
   }
   r.capacityScale = r.t.map(t => t < 300 ? 1 : scale);
   r.macAt = r.t.map(t => t < 300 ? r.mac : r.mac * 0.8);
+  r.version = 3;
   return r;
 }
 
