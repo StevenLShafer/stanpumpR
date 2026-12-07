@@ -61,6 +61,8 @@
 
 // The compartments, left to right, and what each partial pressure is.
 const GAS_KEYS = ['circuit', 'lungs', 'vrg', 'mg', 'fg'];
+// The tissues whose capacity may change with the temperature (tissueCapacity).
+const GAS_TISSUE_KEYS = ['vrg', 'mg', 'fg'];
 const GAS_NAMES = { circuit: 'Circuit', lungs: 'Lungs', vrg: 'VRG', mg: 'Muscle', fg: 'Fat' };
 const GAS_LONG = { circuit: 'Circuit (inspired)', lungs: 'Lungs (end-tidal)', vrg: 'Vessel-rich group (effect site)',
                    mg: 'Muscle group', fg: 'Fat group' };
@@ -143,6 +145,22 @@ function gasRunProblem(r, n) {
         if (r.lungsCapacity.some(x => !(x > 0) || x > r.capacity.lungs * (1 + 1e-9)))
             return 'lungsCapacity must be above 0 and at most capacity.lungs.';
     }
+    // Where the body temperature steps during the run (2026-12-07): each
+    // tissue's capacity at each time (capacity.vrg, .mg and .fg the largest),
+    // and the machine's liters per liter of every compartment at each time
+    // over the run's, which every amount takes. Optional, both or neither.
+    if ((r.tissueCapacity == null) !== (r.capacityScale == null)) return 'tissueCapacity and capacityScale come together.';
+    if (r.tissueCapacity != null) {
+        if (typeof r.tissueCapacity !== 'object') return 'tissueCapacity must give vrg, mg and fg.';
+        for (const k of GAS_TISSUE_KEYS) {
+            const v = r.tissueCapacity[k];
+            const q = arr(v, `tissueCapacity.${k}`); if (q) return q;
+            if (v.some(x => !(x > 0) || x > r.capacity[k] * (1 + 1e-9)))
+                return `tissueCapacity.${k} must be above 0 and at most capacity.${k}.`;
+        }
+        const q = arr(r.capacityScale, 'capacityScale'); if (q) return q;
+        if (r.capacityScale.some(x => !(x > 0))) return 'capacityScale must be above 0.';
+    }
     // The agent the circle's reservoir of exhaled gas holds at each time
     // (2026-12-02): optional, in the compartments' own capacity x pressure.
     if (r.reservoirHeld != null) { const q = arr(r.reservoirHeld, 'reservoirHeld', 0); if (q) return q; }
@@ -192,7 +210,20 @@ function gasRunProblem(r, n) {
 // for the lungs of a run whose intubation steps, the ventilated gas volume at
 // that time (lungsCapacity).
 function gasCapacityAt(r, k, i) {
-    return k === 'lungs' && r.lungsCapacity ? r.lungsCapacity[i] : r.capacity[k];
+    const c = k === 'lungs' && r.lungsCapacity ? r.lungsCapacity[i]
+        : r.tissueCapacity && r.tissueCapacity[k] ? r.tissueCapacity[k][i] : r.capacity[k];
+    // Where the temperature steps, in the run's liters (capacityScale)
+    return r.capacityScale ? c * r.capacityScale[i] : c;
+}
+
+// The share of a compartment's largest capacity in force from sample i: the
+// ventilated lung's share with an endobronchial tube, a tissue's where the
+// temperature steps; 1 otherwise. What the views draw the width (2D) or the
+// floor area (3D) from.
+function gasShareAt(r, k, i) {
+    if (k === 'lungs') return r.lungsCapacity ? r.lungsCapacity[i] / r.capacity.lungs : 1;
+    if (r.tissueCapacity && r.tissueCapacity[k]) return r.tissueCapacity[k][i] / r.capacity[k];
+    return 1;
 }
 
 // ── the player, for a gas run ──────────────────────────────────
@@ -270,7 +301,13 @@ Object.assign(Player, {
             A[k] = sc * gasCapacityAt(r, k, j) * p[k];
             held += A[k];
             // The agent entering the compartment, mL/min, over this interval.
-            into[k] = sc * cap * slope(r.p[k]);
+            // A tissue whose capacity steps with the temperature: the change
+            // in the agent it holds, which the step itself does not change
+            // (the engine carries the agent across it, and the partial
+            // pressure jumps).
+            into[k] = r.tissueCapacity && r.tissueCapacity[k]
+                ? sc * (gasCapacityAt(r, k, i + 1) * r.p[k][i + 1] - gasCapacityAt(r, k, i) * r.p[k][i]) / dt
+                : sc * cap * slope(r.p[k]);
         }
         // The agent in the circle's reservoir of exhaled gas: what the
         // circuit holds, where the ideal circuit's bar shows what is inspired.
@@ -302,7 +339,10 @@ Object.assign(Player, {
             t: T, gas: true, p, A, held,
             // The share of the lungs' gas that is ventilated: 1, or one lung's
             // while the tube is endobronchial.
-            lungsShare: gasCapacityAt(r, 'lungs', j) / r.capacity.lungs,
+            lungsShare: gasShareAt(r, 'lungs', j),
+            // Each tissue's share of its largest capacity, where the
+            // temperature steps: the width (2D) or floor area (3D) drawn.
+            share: { vrg: gasShareAt(r, 'vrg', j), mg: gasShareAt(r, 'mg', j), fg: gasShareAt(r, 'fg', j) },
             arterial, venous,
             saturation: r.saturation ? lerp(r.saturation) : null,
             paO2: r.paO2 ? lerp(r.paO2) : null,
@@ -535,10 +575,13 @@ Object.assign(Flat, {
             // With an endobronchial tube only one lung is ventilated: its
             // share of the lungs' box is filled, and the rest is greyed.
             const share = k === 'lungs' && st.lungsShare < 1 ? st.lungsShare : 1, wf = w[k] * share;
-            const vol = r.volume[k] * share, lam = r.partition[k];
+            // A tissue whose capacity steps with the temperature is drawn at
+            // the capacity in force, inside the room the run's largest takes.
+            const tShare = st.share && st.share[k] != null ? st.share[k] : 1, wt = w[k] * tShare;
+            const vol = r.volume[k] * share, lam = r.partition[k] * tShare;
             const size = bar ? 'inspired' : k === 'lungs' || k === 'circuit' ? `${fixedOrSig(vol, vol < 10 ? 2 : 1)} L gas`
                 : `${fixedOrSig(vol, vol < 10 ? 2 : 1)} L × ${e(sig3(lam))}`;
-            out.push(`<rect x="${x[k]}" y="${y}" width="${wf}" height="${yBase - y}" fill="${ce ? FLAT_COLOURS.ce : tint}" fill-opacity="0.85"/>`);
+            out.push(`<rect x="${x[k]}" y="${y}" width="${wf * tShare}" height="${yBase - y}" fill="${ce ? FLAT_COLOURS.ce : tint}" fill-opacity="0.85"/>`);
             if (share < 1) {
                 const xu = x[k] + wf, wu = w[k] - wf;
                 out.push(`<rect x="${xu}" y="${yTop}" width="${wu}" height="${ph}" fill="${FLAT_COLOURS.axis}" fill-opacity="0.3"/>`,
@@ -546,7 +589,7 @@ Object.assign(Flat, {
                 // Read upward from the floor, clear of the end-tidal value at the liquid's level.
                 if (wu >= 12) out.push(`<text transform="translate(${xu + wu / 2 + 4},${yBase - 6}) rotate(-90)" class="sub">not ventilated</text>`);
             }
-            out.push(`<rect x="${x[k]}" y="${yTop}" width="${w[k]}" height="${ph}" fill="none" stroke="${FLAT_COLOURS.box}"${bar ? ' stroke-dasharray="2 3"' : ''}/>`,
+            out.push(`<rect x="${x[k]}" y="${yTop}" width="${wt}" height="${ph}" fill="none" stroke="${FLAT_COLOURS.box}"${bar ? ' stroke-dasharray="2 3"' : ''}/>`,
                      `<text x="${cx(k)}" y="${yBase + 18}" text-anchor="middle" class="nm">${GAS_NAMES[k]}</text>`,
                      `<text x="${cx(k)}" y="${yBase + 34}" text-anchor="middle" class="sub">${size}</text>`,
                      // The bar's value beside it, clear of the arrows over it.

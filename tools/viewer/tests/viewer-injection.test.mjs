@@ -1359,6 +1359,55 @@ test('gas: an intubation that steps is drawn with the lungs\' capacity in force,
   assertClean(page);
 });
 
+// A patient cooled during the run (a physiology event; Shafer, 2026-12-07):
+// every tissue's capacity is carried per time (tissueCapacity), the largest in
+// capacity, and the machine's liters per liter (capacityScale). Here the
+// tissues hold 1/1.2 of their largest capacity before 300 s and all of it
+// after, and each partial pressure falls at the step so that the agent does
+// not change, as the engine carries it.
+function steppedTemperature() {
+  const r = clone(GAS), scale = 1.0164;
+  r.tissueCapacity = {};
+  for (const k of ['vrg', 'mg', 'fg']) {
+    r.tissueCapacity[k] = r.t.map(t => t < 300 ? r.capacity[k] / 1.2 : r.capacity[k]);
+    r.p[k] = r.p[k].map((p, i) => r.t[i] < 300 ? p : p / (1.2 * scale));
+  }
+  r.capacityScale = r.t.map(t => t < 300 ? 1 : scale);
+  return r;
+}
+
+test('gas: a patient cooled during the run is drawn at the capacity in force, the agent conserved at the step', { skip }, async t => {
+  const page = await viewerPage(t);
+  await page.setViewport({ width: 1280, height: 720 });
+  const r = steppedTemperature();
+  assert.equal(await loadRun(page, r), true);
+  const o = await page.evaluate(() => {
+    const at = T => { Player.seek(T); const st = Player.gasStateAt(T);
+      const box = [...document.querySelectorAll('#flat svg rect')].map(e => +e.getAttribute('width'));
+      return { share: st.share.mg, mg: st.A.mg, uptake: st.uptake, into: st.flow.mg, vented: st.vented, widths: box }; };
+    return { warm: at(100), before: at(299.5), after: at(300.5), cold: at(400) };
+  });
+  assert.ok(Math.abs(o.warm.share - 1 / 1.2) < 1e-12);
+  assert.equal(o.cold.share, 1);
+  // The agent held does not jump at the step, nor does the flow into a tissue
+  assert.ok(Math.abs(o.after.uptake - o.before.uptake) < 5, `the tissues' agent jumped at the step: ${o.before.uptake} then ${o.after.uptake}`);
+  assert.ok(Math.abs(o.after.into) < 3 * Math.abs(o.before.into) + 5, `a burst of flow at the step: ${o.before.into} then ${o.after.into}`);
+  assert.ok(o.after.vented - o.before.vented < 5, `the step was counted as vented: ${o.before.vented} then ${o.after.vented}`);
+  // The boxes are narrower before the cooling than after it
+  assert.ok(Math.max(...o.warm.widths) <= Math.max(...o.cold.widths));
+  // The 3D view draws it too
+  const d3 = await page.evaluate(() => { Player.setView('3d'); Player.seek(100); return Object.keys(View.gasVessels).length; });
+  assert.equal(d3, 5);
+  // One without the other, a capacity beyond the largest, or of the wrong length, is refused
+  for (const mutate of [x => { delete x.capacityScale; }, x => { x.tissueCapacity.mg[5] = 1e6; },
+                        x => { x.tissueCapacity.fg = x.tissueCapacity.fg.slice(1); }, x => { x.capacityScale[3] = 0; }]) {
+    const bad = steppedTemperature(); mutate(bad);
+    assert.equal(await loadRun(page, bad), false);
+    assert.match((await probe(page)).message, /tissueCapacity|capacityScale/);
+  }
+  assertClean(page);
+});
+
 test('gas: the shunt fraction a tube was run at is named under the title (2026-11-25)', { skip }, async t => {
   const page = await viewerPage(t);
   const physio = async shunt => {
