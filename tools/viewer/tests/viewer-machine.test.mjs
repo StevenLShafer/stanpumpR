@@ -503,6 +503,9 @@ test('a live run\'s machine screen, in a frame, sends its settings to the host a
   const frame = page.frames().find(f => f.url().includes('view=machine'));
   await frame.waitForFunction('Player.run && Machine.built');
   await frame.evaluate(() => { Player.pause(); Player.seek(100); });
+  // The host reads the time shown and seeks through the window (GasEngineR's
+  // inst/www/gas-engine.js): a top-level const is not a property of the window
+  assert.equal(await page.evaluate(() => document.getElementById('live').contentWindow.Player.T), 100);
   const half = MACHINE.t[MACHINE.t.length >> 1];
   // Oxygen at 3 L/min up one step, to 3.5; air down to 2.5
   const click = (kind, gas, dir) => frame.evaluate((kind, gas, dir) =>

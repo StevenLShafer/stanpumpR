@@ -1083,6 +1083,9 @@ const Player = {
         requestAnimationFrame(t => this.frame(t));
     }
 };
+// The page a window is framed in (GasEngineR, inst/www/gas-engine.js) reads
+// the time shown and seeks: a top-level const is not a property of the window
+window.Player = Player;
 
 // ── the camera keys: held, the view moving once a frame ──────────
 // How far each moves the view per second held.
