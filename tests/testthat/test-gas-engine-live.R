@@ -139,6 +139,7 @@ test_that("a stop at the run's end is a stop, and a stop where the run starts se
   local_mocked_bindings(gasLiveStop = function(sim, from) GAS_LIVE_HORIZON)
   x <- gasLiveStart(s)
   expect_equal(x$stopped, GAS_LIVE_HORIZON)
+  expect_equal(x$run$live$stop, 60 * GAS_LIVE_HORIZON)
   expect_null(gasLiveMore(s, GAS_LIVE_HORIZON))
   s2 <- gasLiveNew()
   local_mocked_bindings(gasLiveStop = function(sim, from) 0)
@@ -147,6 +148,7 @@ test_that("a stop at the run's end is a stop, and a stop where the run starts se
   # One engine step, which replaces what the Visualizer had, paused at the stop
   expect_true(y$pause)
   expect_equal(range(y$run$t), c(0, 60 * GAS_LIVE_STEP))
+  expect_equal(y$run$live$stop, 0)
 })
 
 test_that("a stop where the run starts pauses the Visualizer at the stop", {

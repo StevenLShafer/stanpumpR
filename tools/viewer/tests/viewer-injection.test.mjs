@@ -1497,6 +1497,28 @@ test('gas: a live run is extended from a time within it, its time and scales kep
   assertClean(page);
 });
 
+test('gas: a live run stopped for hypoxia is neither played nor sought past the stop', { skip }, async t => {
+  // CodeRabbit on PR 1208
+  const page = await viewerPage(t);
+  await page.setViewport({ width: 1280, height: 720 });
+  const r = liveRun();
+  const stop = r.t[Math.floor(r.t.length / 3)] + 1;
+  r.live.stop = stop;
+  assert.equal(await loadRun(page, r), true);
+  await page.evaluate(() => Player.pause());
+  // The time bar and seek stop at it
+  assert.equal(await page.evaluate(T => { Player.seek(T); return Player.T; }, r.t[r.t.length - 1]), stop);
+  // Play from the stop starts again from the beginning, and play stops at the stop
+  await page.evaluate(() => { Player.play(); Player.speed = 1e6; });
+  await page.waitForFunction('!Player.playing');
+  assert.equal(await page.evaluate(() => [Player.T, Player.stalled]).then(x => x[0]), stop);
+  assert.equal(await page.evaluate(() => Player.stalled), false);
+  // A stop that is not a number is refused
+  const bad = liveRun(); bad.live.stop = 'x';
+  assert.equal(await loadRun(page, bad), false);
+  assertClean(page);
+});
+
 test('gas: an extension from 0 replaces the whole live run, its time and pause kept', { skip }, async t => {
   // Devin's review of PR 1208: a physiology change or another agent sends the
   // whole case again, whose optional series and scales differ from the run's

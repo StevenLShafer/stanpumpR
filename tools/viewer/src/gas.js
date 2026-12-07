@@ -176,6 +176,8 @@ function gasRunProblem(r, n) {
         if (typeof r.live !== 'object') return 'live must give top and flow.';
         for (const k of ['top', 'flow'])
             if (!(Number.isFinite(r.live[k]) && r.live[k] > 0)) return `live.${k} must be a number above 0.`;
+        // the hypoxia stop, seconds: optional
+        if (r.live.stop != null && !(Number.isFinite(r.live.stop) && r.live.stop >= 0)) return 'live.stop must be a number of 0 or more.';
     }
     // The MAC in force at each time, where the temperature steps: optional
     if (r.macAt != null) {

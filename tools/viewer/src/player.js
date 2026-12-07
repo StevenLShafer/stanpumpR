@@ -851,9 +851,15 @@ const Player = {
         };
     },
 
+    // The last time a run may be shown: its end, or, for a live run stopped
+    // for hypoxia, the stop (`live.stop`, seconds; CodeRabbit on PR 1208)
+    endOf(r) {
+        const end = r.t[r.t.length - 1];
+        return r.live && Number.isFinite(r.live.stop) ? Math.max(r.t[0], Math.min(end, r.live.stop)) : end;
+    },
     seek(T) {
         const r = this.run; if (!r) return;
-        this.T = Math.min(r.t[r.t.length - 1], Math.max(r.t[0], T));
+        this.T = Math.min(this.endOf(r), Math.max(r.t[0], T));
         const st = this.stateAt(this.T);
         // Only the view shown is drawn (Gemini, 6b52133: the hidden 3D scene
         // was rebuilt every 2D frame); setView() draws the other on a switch.
@@ -999,7 +1005,7 @@ const Player = {
     userNextSpeed(dir) { Clock.carry(); this.nextSpeed(dir); Clock.announce(); },
     play() {
         const r = this.run; if (!r || Video.busy) return;
-        if (this.T >= r.t[r.t.length - 1]) this.seek(r.t[0]);
+        if (this.T >= this.endOf(r)) this.seek(r.t[0]);
         this.playing = true; View.playing = true; this.last = null;
         this.buttons();
     },
@@ -1068,19 +1074,20 @@ const Player = {
         const t0 = performance.now();
         // While a video is saved its frames set the time shown, and nothing else.
         if (this.playing && this.run && !Video.busy) {
-            const end = this.run.t[this.run.t.length - 1];
+            const end = this.endOf(this.run);
+            const stopped = !!(this.run.live && Number.isFinite(this.run.live.stop));
             // A live run asks its host for more before it plays past its end:
             // once a minute of play remains at the speed set (askMore())
-            if (this.run.live) this.askMore(end);
+            if (this.run.live && !stopped) this.askMore(end);
             if (Clock.shared) {
                 // In step with other windows: the time from the shared anchor
                 // on the wall clock, so a dropped frame skips and never lags.
                 const T = Clock.now();
-                if (T >= end) { this.seek(end); this.pause(); this.stalled = !!this.run.live; } else this.seek(T);
+                if (T >= end) { this.seek(end); this.pause(); this.stalled = !!this.run.live && !stopped; } else this.seek(T);
                 this.buttons();
             } else if (this.last != null) {
                 const T = this.T + Math.min(0.1, (ts - this.last) / 1000) * this.speed;
-                if (T >= end) { this.seek(end); this.pause(); this.stalled = !!this.run.live; } else this.seek(T);
+                if (T >= end) { this.seek(end); this.pause(); this.stalled = !!this.run.live && !stopped; } else this.seek(T);
                 this.buttons();
             }
             this.last = ts;

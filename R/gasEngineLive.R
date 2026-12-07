@@ -202,6 +202,9 @@ gasLiveRun <- function(s, from, to)
   run$live <- list(top = unname(GAS_LIVE_TOP[[s$agent]]),
                    # the arrows: 4 L/min of fresh gas at one MAC, mL/min of vapour
                    flow = 10 * 4 * mac)
+  # the hypoxia stop, seconds: the Visualizer neither plays nor seeks past
+  # it (CodeRabbit on PR 1208)
+  if (!is.null(s$stopped)) run$live$stop <- 60 * s$stopped
   run$patient <- c(run$patient, list(height = p$height, sex = p$sex))
   c(list(run = run), out)
 }
