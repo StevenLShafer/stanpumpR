@@ -1407,8 +1407,11 @@ test('gas: a patient cooled during the run is drawn at the capacity in force, th
       return Object.fromEntries(['vrg', 'mg', 'fg'].map(k => [k, Flat.lastWidths ? Flat.lastWidths[k] : null])); };
     return { warm: at(100), cold: at(400) };
   });
-  for (const k of ['vrg', 'mg', 'fg'])
+  for (const k of ['vrg', 'mg', 'fg']) {
+    for (const x of [outlines.warm[k], outlines.cold[k]])
+      assert.ok(Number.isFinite(x) && x > 0, `${k}'s drawn width was not recorded: ${x}`);
     assert.ok(Math.abs(outlines.warm[k] * 1.2 - outlines.cold[k]) < 1e-6, `${k} drawn ${outlines.warm[k]} then ${outlines.cold[k]}`);
+  }
   // The 3D view draws each tissue's glass at its floor area in force
   const d3 = await page.evaluate(() => { Player.setView('3d');
     const r = T => { Player.seek(T); return { mg: View.gasVessels.mg.r, lungs: View.gasVessels.lungs.r }; };
