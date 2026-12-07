@@ -143,8 +143,29 @@ test_that("a stop at the run's end is a stop, and a stop where the run starts se
   s2 <- gasLiveNew()
   local_mocked_bindings(gasLiveStop = function(sim, from) 0)
   y <- gasLiveStart(s2)
-  expect_null(y$run)
   expect_equal(y$stopped, 0)
+  # One engine step, which replaces what the Visualizer had, paused at the stop
+  expect_true(y$pause)
+  expect_equal(range(y$run$t), c(0, 60 * GAS_LIVE_STEP))
+})
+
+test_that("a stop where the run starts pauses the Visualizer at the stop", {
+  # CodeRabbit on PR 1208: the run already loaded must not play past it
+  shiny::testServer(gasEngineServer, {
+    sent <- list()
+    session$sendCustomMessage <- function(type, message) sent[[length(sent) + 1]] <<- list(type = type, message = message)
+    session$setInputs(gasWeight = 70, gasAge = 40, gasHeight = 170, gasSex = "male", gasReady = 1)
+    with_mocked_bindings(
+      session$setInputs(gasCardiac = 1, gasTemperature = 37, gasAltitude = 7000, gasHaemoglobin = 15,
+                        gasMetabolism = 1, gasShunt = 10, gasEndobronchial = FALSE,
+                        gasApplyAt = list(time = 0, at = 1)),
+      gasLiveStop = function(sim, from) 0)
+    last <- sent[[length(sent)]]
+    expect_equal(last$type, "gas-run")
+    expect_true(last$message$pause)
+    expect_equal(last$message$seek, 0)
+    expect_equal(max(last$message$run$t), 60 * GAS_LIVE_STEP)
+  })
 })
 
 test_that("a time past the run the server issued is refused, and a case has a longest", {

@@ -179,17 +179,25 @@ gasLiveRun <- function(s, from, to)
     gasLiveSimulate(s, 0, to)
   })
   stop <- gasLiveStop(sim, from)
+  simulated <- to
   if (!is.null(stop) && stop <= to + 1e-9) {
     s$stopped <- stop
     to <- stop
   }
   s$end <- to
   out <- list(from = from, to = to, stopped = s$stopped, restarted = restarted)
-  # Stopped where it starts: nothing more to draw
-  if (to - from < 1e-9) return(c(list(run = NULL), out))
+  # Stopped where it starts: the Visualizer is sent one engine step from
+  # there, replacing what it had, and paused at the stop (`pause`), so the
+  # run it had is not played past the stop (CodeRabbit on PR 1208)
+  drawTo <- to
+  if (to - from < 1e-9) {
+    drawTo <- min(from + s$step, simulated)
+    out$pause <- TRUE
+    if (drawTo - from < 1e-9) return(c(list(run = NULL), out))
+  }
   p <- s$patient
-  entries <- gasDrugEntries(sim, s$DT, maximum = to, age = p$age)
-  run <- viewerGasRun(entries[[s$agent]], from, to)
+  entries <- gasDrugEntries(sim, s$DT, maximum = drawTo, age = p$age)
+  run <- viewerGasRun(entries[[s$agent]], from, drawTo)
   mac <- if (is.null(run$mac)) 1 else run$mac
   run$live <- list(top = unname(GAS_LIVE_TOP[[s$agent]]),
                    # the arrows: 4 L/min of fresh gas at one MAC, mL/min of vapour

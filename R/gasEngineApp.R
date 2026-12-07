@@ -106,7 +106,8 @@ gasEngineServer <- function(input, output, session)
     if (is.null(x$run)) return(invisible())
     session$sendCustomMessage("gas-run", list(
       token = token, kind = x$kind, run = x$run,
-      seek = if (is.null(x$seek)) NULL else 60 * x$seek))
+      seek = if (isTRUE(x$pause)) 60 * x$stopped else if (is.null(x$seek)) NULL else 60 * x$seek,
+      pause = isTRUE(x$pause)))
   }
   attempt <- function(f) tryCatch(f(), error = function(e)
     shiny::showNotification(conditionMessage(e), type = "warning", duration = 8))

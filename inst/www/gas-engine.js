@@ -29,8 +29,12 @@
       w.postMessage({ type: m.kind === 'load' ? 'stanpumpR-viewer-run' : 'stanpumpR-viewer-extend', run: m.run }, location.origin);
       // A run loaded again (a new agent, or the engine started over) is shown
       // at the time it was asked for, still playing
-      if (m.seek != null) setTimeout(function () {
-        try { w.Player.seek(m.seek); } catch (err) { /* the frame went away */ }
+      // A case stopped where its run starts is paused at the stop
+      if (m.seek != null || m.pause) setTimeout(function () {
+        try {
+          if (m.pause) w.Player.pause();
+          if (m.seek != null) w.Player.seek(m.seek);
+        } catch (err) { /* the frame went away */ }
       }, 0);
     });
     // A setting the server refused: the machine shows the one in force again
