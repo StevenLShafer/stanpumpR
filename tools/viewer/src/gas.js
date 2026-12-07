@@ -291,7 +291,15 @@ Object.assign(Player, {
         const p = {}, A = {}, into = {};
         let held = 0;
         for (const k of GAS_KEYS) {
-            const x = Math.max(0, lerp(r.p[k]));
+            // A tissue whose capacity steps with the temperature: the agent
+            // it holds is interpolated, and its partial pressure read from
+            // that on the capacity in force, since across a step the partial
+            // pressure jumps and the agent does not (interpolating the
+            // partial pressure dipped the agent within the interval).
+            const stepped = r.tissueCapacity && r.tissueCapacity[k];
+            const x = Math.max(0, stepped
+                ? (gasCapacityAt(r, k, i) * r.p[k][i] + (gasCapacityAt(r, k, i + 1) * r.p[k][i + 1] - gasCapacityAt(r, k, i) * r.p[k][i]) * a) / gasCapacityAt(r, k, j)
+                : lerp(r.p[k]));
             p[k] = x < this.tiny ? 0 : x;
             // The capacity in force over this interval (the lungs' steps with
             // the intubation; gasCapacityAt()).
