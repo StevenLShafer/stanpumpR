@@ -159,8 +159,18 @@ function gasRunProblem(r, n) {
                 return `tissueCapacity.${k} must be above 0 and at most capacity.${k}.`;
         }
         const q = arr(r.capacityScale, 'capacityScale'); if (q) return q;
-        if (r.capacityScale.some(x => !(x > 0))) return 'capacityScale must be above 0.';
+        // The ratio of two body temperatures' liters at the machine: within a
+        // few per cent of 1 (28 to 38 °C is 0.97 to 1.03), held to 0.8-1.25
+        // so that a hand-made run cannot reach a non-finite amount
+        // (CodeRabbit on PR 1204)
+        if (r.capacityScale.some(x => !(x >= 0.8 && x <= 1.25))) return 'capacityScale must be between 0.8 and 1.25.';
     }
+    // Version 3 is a run whose temperature steps: it carries all three of
+    // its series, and an earlier version none (CodeRabbit on PR 1204)
+    const stepped = r.tissueCapacity != null || r.capacityScale != null || r.macAt != null;
+    if (r.version === 3 && !(r.tissueCapacity != null && r.capacityScale != null && r.macAt != null))
+        return 'A version 3 run carries tissueCapacity, capacityScale and macAt.';
+    if (r.version !== 3 && stepped) return 'tissueCapacity, capacityScale and macAt need a version 3 run.';
     // A live run's fixed scales (Player.extend()): optional
     if (r.live != null) {
         if (typeof r.live !== 'object') return 'live must give top and flow.';

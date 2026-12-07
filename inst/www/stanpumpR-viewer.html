@@ -395,6 +395,20 @@ body.trends.flat #trends { display: block; }
 #machine .mparts { color: var(--ink-2); font-size: 15px; margin-top: 2px; }
 #machine footer { position: absolute; right: 18px; bottom: 6px; color: var(--m-ink-3); font-size: 11px; }
 
+/* The controls of a live run (machine.js; the real-time gas simulator): the
+   arrows stand beside each value, stacked, so the fresh gas card keeps its
+   height */
+#machine .mctl { display: flex; justify-content: center; gap: 6px; margin-top: 4px; }
+#machine .mctl button { width: 34px; height: 26px; border-radius: 6px; border: 1px solid var(--m-line);
+  background: #1b2a38; color: #e6edf5; font-size: 14px; cursor: pointer; }
+#machine .mctl button:hover { background: #26394b; }
+#machine .mpage.live .mtube .val, #machine .mpage.live .mvap .val { display: inline-block; font-size: 24px; vertical-align: middle; }
+#machine .mpage.live .mtube .mctl, #machine .mpage.live .mvap .mctl {
+  display: inline-flex; flex-direction: column-reverse; gap: 2px; margin: 4px 0 0 4px; vertical-align: middle; }
+#machine .mpage.live .mtube .mctl button, #machine .mpage.live .mvap .mctl button { width: 26px; height: 20px; font-size: 10px; }
+#machine .mvap .mchip.pick { cursor: pointer; }
+#machine .mvap .mchip.pick::after { content: ' ▸'; }
+
 </style>
 </head>
 <body>
@@ -6949,6 +6963,7 @@ function fmtTick(x) {
 const SPEEDS = [1, 2, 5, 10, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 21600, 43200, 86400];
 const PLAYER_SPEED = 1;                  // real time, before a run
 const PLAY_SECONDS = 120;                // a run first plays in at most this long
+const LIVE_ASK_SECONDS = 60;             // a live run asks for more this long before its end (seconds of play)
 function speedLabel(v) {
     return v === 1 ? 'Real time' : v < 60 ? `1 s = ${v} s` : v < 3600 ? `1 s = ${v / 60} min`
         : v < 86400 ? `1 s = ${v / 3600} hr` : '1 s = 1 day';
@@ -7176,6 +7191,15 @@ function hms(sec) {
 // CARD_SCENE_SHARE of the height above the controls. Decided every frame,
 // the cards' text changing their size, in the task that draws, so nothing is
 // painted while they are measured.
+// The page that hands this one its runs and hears its controls: the page that
+// opened it (stanpumpR's Visualizer button, or a hub for its companions), or
+// the page that shows it in a frame (GasEngineR); none for a page opened on
+// its own.
+function viewerHost() {
+    if (window.opener) return window.opener;
+    return window.parent && window.parent !== window ? window.parent : null;
+}
+
 // A run joined from the first `keep` samples of `a` and every sample of `b`
 // (Player.extend()): each series of a's length, at any depth (the partial
 // pressures by compartment, the machine screen's gases), is a's first `keep`
@@ -7309,10 +7333,15 @@ const Player = {
             // run: a page elsewhere that opened it is an opener too.  And only
             // the page that opened this one, not another window of the origin
             // (Carbon's repository audit, 2026-11-18).
-            if (e.origin !== location.origin || e.source !== window.opener) return;
+            // A page that shows this one in a frame (the real-time gas
+            // simulator, GasEngineR) is its host too (viewerHost()).
+            if (e.origin !== location.origin || !e.source || e.source !== viewerHost()) return;
             const d = e.data;
             if (d && (d.type === 'stanpumpR-viewer-run' || d.type === 'stanpumpR-viewer-error')) this.heard = true;
             if (d && d.type === 'stanpumpR-viewer-run') this.load(d.run);
+            // A live run's continuation (Player.extend()), from the host or,
+            // in a companion, from the hub that extended its own
+            else if (d && d.type === 'stanpumpR-viewer-extend') this.extend(d.run);
             else if (d && d.type === 'stanpumpR-viewer-error')
                 this.message(`stanpumpR could not make this run. ${escapeHtml(String(d.message))}`, true);
         });
@@ -7339,11 +7368,13 @@ const Player = {
             }, VIEWER_RUN_WAIT_MS);
         else this.message('Waiting for a run from stanpumpR. You can also <b>Open run…</b> or drop a run file (.json) here.');
         // Ready, with the token in this page's address, to this origin only.
-        if (window.opener) {
+        // (or to the page showing this one in a frame: viewerHost())
+        const host = viewerHost();
+        if (host) {
             const token = new URLSearchParams(location.search).get('t');
             // The view shown, so that a companion reloaded after changing its
             // view is known again by its hub (Antigravity's round-6 audit, V-02).
-            try { window.opener.postMessage({ type: 'stanpumpR-viewer-ready', token, view: this.view }, location.origin); } catch (err) { /* opener elsewhere */ }
+            try { host.postMessage({ type: 'stanpumpR-viewer-ready', token, view: this.view }, location.origin); } catch (err) { /* host elsewhere */ }
         }
     },
 
@@ -7412,10 +7443,15 @@ const Player = {
         const slider = this.$('t');
         slider.min = r.t[0]; slider.max = r.t[r.t.length - 1]; slider.step = 'any';
         this.$('end').textContent = hms(r.t[r.t.length - 1]);
-        // The first speed plays the whole run in at most PLAY_SECONDS.
+        // The first speed plays the whole run in at most PLAY_SECONDS; a live
+        // run plays in real time, and starts playing (Steven L. Shafer,
+        // 2026-12-07: "Now would keep running, unless the pause button is
+        // pressed").
         const span = r.t[r.t.length - 1] - r.t[0];
-        this.setSpeed(SPEEDS.find(v => span / v <= PLAY_SECONDS) || SPEEDS[SPEEDS.length - 1]);
+        this.setSpeed(r.live ? 1 : SPEEDS.find(v => span / v <= PLAY_SECONDS) || SPEEDS[SPEEDS.length - 1]);
+        this.asked = null;
         this.seek(r.t[0]);
+        if (r.live) this.play();
         View.resetView();
         // The video card, if open, describes the run now shown (CodeRabbit, #688).
         if (typeof Video !== 'undefined' && Video.card && Video.shown() && !Video.busy) Video.describe();
@@ -7452,6 +7488,8 @@ const Player = {
         Flat.setRun(joined, this.ui, t => this.stateAt(t));
         Trends.setRun(joined);
         for (const s of Object.values(Views.extra)) s.setRun(joined);
+        // The hub's companions show the same run: they take the same extension
+        if (Companions.role === 'hub') Companions.post({ type: 'stanpumpR-viewer-extend', run: more }, null);
         const slider = this.$('t');
         slider.max = joined.t[joined.t.length - 1];
         this.$('end').textContent = hms(joined.t[joined.t.length - 1]);
@@ -7459,6 +7497,18 @@ const Player = {
         this.seek(Math.min(T, joined.t[joined.t.length - 1]));
         if (playing && !this.playing) this.play();
         return true;
+    },
+
+    // A live run's host is asked once for more of it, from its end, when
+    // less than LIVE_ASK_SECONDS of play remain (the hub only; a companion
+    // takes its hub's extensions).
+    askMore(end) {
+        if (Companions.role !== 'hub' || this.asked === end) return;
+        if ((end - this.T) / Math.max(this.speed, 1) > LIVE_ASK_SECONDS) return;
+        const host = viewerHost(); if (!host) return;
+        this.asked = end;
+        const token = new URLSearchParams(location.search).get('t');
+        try { host.postMessage({ type: 'stanpumpR-viewer-more', token, time: end }, location.origin); } catch (err) { /* host gone */ }
     },
 
     // A drug's run's setup, from load(): the scales, the mass balance, the
@@ -7880,6 +7930,9 @@ const Player = {
         // While a video is saved its frames set the time shown, and nothing else.
         if (this.playing && this.run && !Video.busy) {
             const end = this.run.t[this.run.t.length - 1];
+            // A live run asks its host for more before it plays past its end:
+            // once a minute of play remains at the speed set (askMore())
+            if (this.run.live) this.askMore(end);
             if (Clock.shared) {
                 // In step with other windows: the time from the shared anchor
                 // on the wall clock, so a dropped frame skips and never lags.
@@ -8443,8 +8496,18 @@ function gasRunProblem(r, n) {
                 return `tissueCapacity.${k} must be above 0 and at most capacity.${k}.`;
         }
         const q = arr(r.capacityScale, 'capacityScale'); if (q) return q;
-        if (r.capacityScale.some(x => !(x > 0))) return 'capacityScale must be above 0.';
+        // The ratio of two body temperatures' liters at the machine: within a
+        // few per cent of 1 (28 to 38 °C is 0.97 to 1.03), held to 0.8-1.25
+        // so that a hand-made run cannot reach a non-finite amount
+        // (CodeRabbit on PR 1204)
+        if (r.capacityScale.some(x => !(x >= 0.8 && x <= 1.25))) return 'capacityScale must be between 0.8 and 1.25.';
     }
+    // Version 3 is a run whose temperature steps: it carries all three of
+    // its series, and an earlier version none (CodeRabbit on PR 1204)
+    const stepped = r.tissueCapacity != null || r.capacityScale != null || r.macAt != null;
+    if (r.version === 3 && !(r.tissueCapacity != null && r.capacityScale != null && r.macAt != null))
+        return 'A version 3 run carries tissueCapacity, capacityScale and macAt.';
+    if (r.version !== 3 && stepped) return 'tissueCapacity, capacityScale and macAt need a version 3 run.';
     // A live run's fixed scales (Player.extend()): optional
     if (r.live != null) {
         if (typeof r.live !== 'object') return 'live must give top and flow.';
@@ -9685,6 +9748,29 @@ const MACHINE_DIAL_MAX = { isoflurane: 5, sevoflurane: 8, desflurane: 18 };
 const MACHINE_CAPNO = { span: 15, gap: 0.4, rate: 10, dead: 0.5, step: 0.02 };   // seconds; breaths per minute
 const MACHINE_USE = { lo: 0.1, hi: 16 };                                      // the fresh gas use bar, L/min, a log scale
 const MACHINE_NS = 'http://www.w3.org/2000/svg';
+// The controls of a live run (the real-time gas simulator, step 3; Steven L.
+// Shafer, 2026-12-07: "reactive controls that could be set by the user
+// (probably with up/down arrows)"): the limits each setting is held to.
+const MACHINE_FLOW_MAX = 15;            // L/min, each flowmeter
+const MACHINE_VENTILATION_MAX = 30;     // L/min
+
+// The next setting up (dir 1) or down (-1) from v: a flowmeter or the
+// ventilation by 0.1 L/min below 1 and by 0.5 from there, a vaporizer by its
+// dial's own step (1% for desflurane, 0.5% for the others); held to [0, max]
+// and rounded, so repeated steps land on the marks.
+function machineStep(v, dir, kind, gas) {
+    let x;
+    if (kind === 'vaporizer') {
+        const d = gas === 'desflurane' ? 1 : 0.5;
+        x = Math.round((v + dir * d) / d) * d;
+    } else {
+        const d = (dir > 0 ? v < 1 - 1e-9 : v <= 1 + 1e-9) ? 0.1 : 0.5;
+        x = Math.round((v + dir * d) / d) * d;
+    }
+    const max = kind === 'vaporizer' ? (MACHINE_DIAL_MAX[gas] || 5)
+        : kind === 'ventilation' ? MACHINE_VENTILATION_MAX : MACHINE_FLOW_MAX;
+    return Math.round(Math.min(max, Math.max(0, x)) * 100) / 100;
+}
 
 // A flow in L/min to d decimals, or to two significant figures where d would
 // leave fewer (at most four decimals): a 0.5 kg neonate's 0.044 L/min of
@@ -9753,6 +9839,8 @@ const Machine = {
 
     setRun(run) {
         this.run = run; this.m = this.canShow(run) ? run.machine : null; this.built = false;
+        // A setting asked for is shown until the run that carries it arrives
+        this.pending = {};
         const b = document.getElementById('machineWindow'); if (b) b.hidden = !this.m;
         if (typeof fitPhysioLine === 'function') fitPhysioLine();
         const el = this.$(); if (el) el.replaceChildren();
@@ -9776,6 +9864,52 @@ const Machine = {
     },
     at(v, k) { if (!Array.isArray(v)) return v; const a = v[k.i]; return k.f > 0 && k.i + 1 < v.length ? a + (v[k.i + 1] - a) * k.f : a; },
     step(v, k) { return Array.isArray(v) ? v[k.i] : v; },      // a setting: the one in force
+
+    // ── the controls of a live run ──
+    live() { return !!(this.run && this.run.live); },
+    // A pair of buttons that step a setting down and up
+    arrows(parent, kind, gas, label) {
+        const box = this.html('div', 'mctl', parent);
+        for (const [dir, text, word] of [[-1, '▼', 'Lower'], [1, '▲', 'Raise']]) {
+            const b = this.html('button', '', box, text);
+            b.type = 'button'; b.dataset.kind = kind; b.dataset.dir = dir;
+            if (gas) b.dataset.gas = gas;
+            b.setAttribute('aria-label', `${word} ${label}`);
+            b.addEventListener('click', () => this.nudge(kind, gas, dir));
+        }
+    },
+    // The setting in force at the time shown, or the one asked for since
+    current(kind, gas, k) {
+        const key = kind === 'ventilation' ? 'ventilation' : gas;
+        if (this.pending && key in this.pending) return this.pending[key];
+        const m = this.m;
+        if (kind === 'ventilation') return this.step(m.ventilationSet, k);
+        if (kind === 'vaporizer') { const v = m.vaporizers.find(x => x.gas === gas); return v ? this.step(v.setting, k) : 0; }
+        const f = m.flows.find(x => x.gas === gas); return f ? this.step(f.flow, k) : 0;
+    },
+    // A step of a setting, asked of the host at the time shown
+    nudge(kind, gas, dir) {
+        if (!this.m || !this.live()) return;
+        const k = this.index(this.T);
+        if (kind === 'vaporizer') {
+            gas = this.agent || (this.dial && this.dial.gas);
+            if (!gas) return;
+            // Opening one vaporizer closes another that is open (the interlock)
+            if (dir > 0) for (const v of this.m.vaporizers)
+                if (v.gas !== gas && this.current('vaporizer', v.gas, k) > 0) this.send('vaporizer', v.gas, 0);
+        }
+        const now = this.current(kind, gas, k), next = machineStep(now, dir, kind, gas);
+        if (next !== now) this.send(kind, gas, next);
+    },
+    send(kind, gas, value) {
+        const control = { setting: kind === 'ventilation' ? 'ventilation' : gas, kind, value, time: this.T };
+        this.pending[control.setting] = value;
+        this.lastControl = control;
+        const host = typeof viewerHost === 'function' ? viewerHost() : null;
+        const token = new URLSearchParams(location.search).get('t');
+        if (host) try { host.postMessage({ type: 'stanpumpR-viewer-control', token, control }, location.origin); } catch (err) { /* host gone */ }
+        this.draw(null, this.T);
+    },
 
     // ── the page ──
     svg(tag, attrs, parent, text) {
@@ -9803,6 +9937,7 @@ const Machine = {
         const root = this.$(), m = this.m; if (!root || !m) return;
         root.replaceChildren();
         const page = this.page = this.html('div', 'mpage', root);
+        if (this.live()) page.classList.add('live');
         page.style.width = MACHINE_W + 'px'; page.style.height = MACHINE_H + 'px';
         const head = this.html('header', '', page);
         const title = this.html('div', 'mtitle', head, 'Anesthesia machine');
@@ -9856,6 +9991,7 @@ const Machine = {
         const vb = this.html('div', 'body', vent), vv = this.html('div', 'v mnum', vb);
         this.ventValue = this.html('span', '', vv); this.html('small', '', vv, 'L/min');
         const vs = this.html('div', 'sub', vb, 'Set '); this.ventSet = this.html('b', '', vs);
+        if (this.live()) this.arrows(vb, 'ventilation', null, 'the ventilation');
         if (m.ieRatio != null) { vs.append('  ·  I:E '); this.html('b', '', vs, '1:' + m.ieRatio); }
 
         // Fresh gas use
@@ -9926,6 +10062,7 @@ const Machine = {
         this.svg('text', { x: W / 2, y: H - 3, 'text-anchor': 'middle', 'font-size': 12.5, fill: '#8a9cb0' }, s, 'L/min');
         this.chip(div, f.gas, f.label);
         const value = this.html('div', 'val mnum', div);
+        if (this.live()) this.arrows(div, 'flow', f.gas, f.label);
         return { f, parts, value, top, bot, colour, last: null };
     },
     drawTube(tube, flow) {
@@ -9961,12 +10098,34 @@ const Machine = {
         const v = this.html('div', 'val mnum', d); dial.value = this.html('span', '', v); this.html('small', '', v, '%');
         dial.box = d;
         if (!this.m.vaporizers.length) d.classList.add('none');
+        if (this.live() && this.m.vaporizers.length) {
+            this.arrows(d, 'vaporizer', null, 'the vaporizer');
+            // The agent the arrows set, one vaporizer at a time as the
+            // interlock on a real machine allows: a click on the agent's
+            // label moves to the next agent (a row of the agents' own labels
+            // did not fit the card)
+            if (this.m.vaporizers.length > 1) {
+                dial.chip.classList.add('pick');
+                dial.chip.setAttribute('role', 'button');
+                dial.chip.tabIndex = 0;
+                dial.chip.title = 'Choose the agent';
+                const next = () => {
+                    const vs = this.m.vaporizers, i = vs.findIndex(v => v.gas === dial.gas);
+                    this.agent = vs[(i + 1) % vs.length].gas; this.draw(null, this.T);
+                };
+                dial.chip.addEventListener('click', next);
+                dial.chip.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); next(); } });
+            }
+        }
         return dial;
     },
     drawDial(k) {
         const dial = this.dial, vs = this.m.vaporizers; if (!vs.length) return;
         let open = null;
-        for (const v of vs) { const s = this.step(v.setting, k); if (s > 0 && (!open || s > open.s)) open = { v, s }; }
+        const setting = v => this.live() ? this.current('vaporizer', v.gas, k) : this.step(v.setting, k);
+        for (const v of vs) { const s = setting(v); if (s > 0 && (!open || s > open.s)) open = { v, s }; }
+        // A live run's dial shows the agent chosen, whatever is open
+        if (this.live() && this.agent) { const v = vs.find(x => x.gas === this.agent); if (v) open = { v, s: setting(v) }; }
         if (!open) {      // all closed: the one most lately open before the time shown, else the first the run opens
             let best = -1, pick = vs[0];
             for (const v of vs) { let j = k.i; while (j >= 0 && !(v.setting[j] > 0)) j--; if (j > best) { best = j; pick = v; } }
@@ -10123,7 +10282,7 @@ const Machine = {
         this.macLabel.textContent = `Age ${machineAge(m.age)}  Temp ${+this.step(m.temperature, k).toFixed(1)}`;
         this.macValue.textContent = num(this.at(m.mac, k), 1);
         // fresh gas, as set
-        this.tubes.forEach(t => this.drawTube(t, this.step(t.f.flow, k)));
+        this.tubes.forEach(t => this.drawTube(t, this.live() ? this.current('flow', t.f.gas, k) : this.step(t.f.flow, k)));
         this.drawDial(k);
         const total = this.step(m.freshGas, k);
         this.totalValue.textContent = machineFlow(total, 2);
@@ -10139,7 +10298,7 @@ const Machine = {
         this.spo2Value.textContent = m.spo2 ? num(this.at(m.spo2, k), 0) : '–';
         this.paO2Value.textContent = m.paO2 ? num(this.at(m.paO2, k), 0) : '–';
         this.ventValue.textContent = machineFlow(vent, 1);
-        this.ventSet.textContent = `${+machineFlow(this.step(m.ventilationSet, k), 2)} L/min${this.step(m.compensated, k) ? ' (FGC)' : ''}`;
+        this.ventSet.textContent = `${+machineFlow(this.live() ? this.current('ventilation', null, k) : this.step(m.ventilationSet, k), 2)} L/min${this.step(m.compensated, k) ? ' (FGC)' : ''}`;
         // fresh gas use
         // (from the readings shown, not the sample before them: CodeRabbit on PR 1188)
         // (summed here from its parts, so that a run saved when the total still

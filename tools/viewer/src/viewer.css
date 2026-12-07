@@ -357,3 +357,17 @@ body.trends.flat #trends { display: block; }
 #machine .mstatus.little { border-color: var(--in); color: var(--in); }
 #machine .mparts { color: var(--ink-2); font-size: 15px; margin-top: 2px; }
 #machine footer { position: absolute; right: 18px; bottom: 6px; color: var(--m-ink-3); font-size: 11px; }
+
+/* The controls of a live run (machine.js; the real-time gas simulator): the
+   arrows stand beside each value, stacked, so the fresh gas card keeps its
+   height */
+#machine .mctl { display: flex; justify-content: center; gap: 6px; margin-top: 4px; }
+#machine .mctl button { width: 34px; height: 26px; border-radius: 6px; border: 1px solid var(--m-line);
+  background: #1b2a38; color: #e6edf5; font-size: 14px; cursor: pointer; }
+#machine .mctl button:hover { background: #26394b; }
+#machine .mpage.live .mtube .val, #machine .mpage.live .mvap .val { display: inline-block; font-size: 24px; vertical-align: middle; }
+#machine .mpage.live .mtube .mctl, #machine .mpage.live .mvap .mctl {
+  display: inline-flex; flex-direction: column-reverse; gap: 2px; margin: 4px 0 0 4px; vertical-align: middle; }
+#machine .mpage.live .mtube .mctl button, #machine .mpage.live .mvap .mctl button { width: 26px; height: 20px; font-size: 10px; }
+#machine .mvap .mchip.pick { cursor: pointer; }
+#machine .mvap .mchip.pick::after { content: ' ▸'; }

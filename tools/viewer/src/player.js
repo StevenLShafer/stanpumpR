@@ -70,6 +70,7 @@
 const SPEEDS = [1, 2, 5, 10, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 21600, 43200, 86400];
 const PLAYER_SPEED = 1;                  // real time, before a run
 const PLAY_SECONDS = 120;                // a run first plays in at most this long
+const LIVE_ASK_SECONDS = 60;             // a live run asks for more this long before its end (seconds of play)
 function speedLabel(v) {
     return v === 1 ? 'Real time' : v < 60 ? `1 s = ${v} s` : v < 3600 ? `1 s = ${v / 60} min`
         : v < 86400 ? `1 s = ${v / 3600} hr` : '1 s = 1 day';
@@ -297,6 +298,15 @@ function hms(sec) {
 // CARD_SCENE_SHARE of the height above the controls. Decided every frame,
 // the cards' text changing their size, in the task that draws, so nothing is
 // painted while they are measured.
+// The page that hands this one its runs and hears its controls: the page that
+// opened it (stanpumpR's Visualizer button, or a hub for its companions), or
+// the page that shows it in a frame (GasEngineR); none for a page opened on
+// its own.
+function viewerHost() {
+    if (window.opener) return window.opener;
+    return window.parent && window.parent !== window ? window.parent : null;
+}
+
 // A run joined from the first `keep` samples of `a` and every sample of `b`
 // (Player.extend()): each series of a's length, at any depth (the partial
 // pressures by compartment, the machine screen's gases), is a's first `keep`
@@ -430,10 +440,15 @@ const Player = {
             // run: a page elsewhere that opened it is an opener too.  And only
             // the page that opened this one, not another window of the origin
             // (Carbon's repository audit, 2026-11-18).
-            if (e.origin !== location.origin || e.source !== window.opener) return;
+            // A page that shows this one in a frame (the real-time gas
+            // simulator, GasEngineR) is its host too (viewerHost()).
+            if (e.origin !== location.origin || !e.source || e.source !== viewerHost()) return;
             const d = e.data;
             if (d && (d.type === 'stanpumpR-viewer-run' || d.type === 'stanpumpR-viewer-error')) this.heard = true;
             if (d && d.type === 'stanpumpR-viewer-run') this.load(d.run);
+            // A live run's continuation (Player.extend()), from the host or,
+            // in a companion, from the hub that extended its own
+            else if (d && d.type === 'stanpumpR-viewer-extend') this.extend(d.run);
             else if (d && d.type === 'stanpumpR-viewer-error')
                 this.message(`stanpumpR could not make this run. ${escapeHtml(String(d.message))}`, true);
         });
@@ -460,11 +475,13 @@ const Player = {
             }, VIEWER_RUN_WAIT_MS);
         else this.message('Waiting for a run from stanpumpR. You can also <b>Open run…</b> or drop a run file (.json) here.');
         // Ready, with the token in this page's address, to this origin only.
-        if (window.opener) {
+        // (or to the page showing this one in a frame: viewerHost())
+        const host = viewerHost();
+        if (host) {
             const token = new URLSearchParams(location.search).get('t');
             // The view shown, so that a companion reloaded after changing its
             // view is known again by its hub (Antigravity's round-6 audit, V-02).
-            try { window.opener.postMessage({ type: 'stanpumpR-viewer-ready', token, view: this.view }, location.origin); } catch (err) { /* opener elsewhere */ }
+            try { host.postMessage({ type: 'stanpumpR-viewer-ready', token, view: this.view }, location.origin); } catch (err) { /* host elsewhere */ }
         }
     },
 
@@ -533,10 +550,15 @@ const Player = {
         const slider = this.$('t');
         slider.min = r.t[0]; slider.max = r.t[r.t.length - 1]; slider.step = 'any';
         this.$('end').textContent = hms(r.t[r.t.length - 1]);
-        // The first speed plays the whole run in at most PLAY_SECONDS.
+        // The first speed plays the whole run in at most PLAY_SECONDS; a live
+        // run plays in real time, and starts playing (Steven L. Shafer,
+        // 2026-12-07: "Now would keep running, unless the pause button is
+        // pressed").
         const span = r.t[r.t.length - 1] - r.t[0];
-        this.setSpeed(SPEEDS.find(v => span / v <= PLAY_SECONDS) || SPEEDS[SPEEDS.length - 1]);
+        this.setSpeed(r.live ? 1 : SPEEDS.find(v => span / v <= PLAY_SECONDS) || SPEEDS[SPEEDS.length - 1]);
+        this.asked = null;
         this.seek(r.t[0]);
+        if (r.live) this.play();
         View.resetView();
         // The video card, if open, describes the run now shown (CodeRabbit, #688).
         if (typeof Video !== 'undefined' && Video.card && Video.shown() && !Video.busy) Video.describe();
@@ -573,6 +595,8 @@ const Player = {
         Flat.setRun(joined, this.ui, t => this.stateAt(t));
         Trends.setRun(joined);
         for (const s of Object.values(Views.extra)) s.setRun(joined);
+        // The hub's companions show the same run: they take the same extension
+        if (Companions.role === 'hub') Companions.post({ type: 'stanpumpR-viewer-extend', run: more }, null);
         const slider = this.$('t');
         slider.max = joined.t[joined.t.length - 1];
         this.$('end').textContent = hms(joined.t[joined.t.length - 1]);
@@ -580,6 +604,18 @@ const Player = {
         this.seek(Math.min(T, joined.t[joined.t.length - 1]));
         if (playing && !this.playing) this.play();
         return true;
+    },
+
+    // A live run's host is asked once for more of it, from its end, when
+    // less than LIVE_ASK_SECONDS of play remain (the hub only; a companion
+    // takes its hub's extensions).
+    askMore(end) {
+        if (Companions.role !== 'hub' || this.asked === end) return;
+        if ((end - this.T) / Math.max(this.speed, 1) > LIVE_ASK_SECONDS) return;
+        const host = viewerHost(); if (!host) return;
+        this.asked = end;
+        const token = new URLSearchParams(location.search).get('t');
+        try { host.postMessage({ type: 'stanpumpR-viewer-more', token, time: end }, location.origin); } catch (err) { /* host gone */ }
     },
 
     // A drug's run's setup, from load(): the scales, the mass balance, the
@@ -1001,6 +1037,9 @@ const Player = {
         // While a video is saved its frames set the time shown, and nothing else.
         if (this.playing && this.run && !Video.busy) {
             const end = this.run.t[this.run.t.length - 1];
+            // A live run asks its host for more before it plays past its end:
+            // once a minute of play remains at the speed set (askMore())
+            if (this.run.live) this.askMore(end);
             if (Clock.shared) {
                 // In step with other windows: the time from the shared anchor
                 // on the wall clock, so a dropped frame skips and never lags.
