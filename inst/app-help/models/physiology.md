@@ -354,8 +354,9 @@ Nitrous oxide and the tissues' coefficients do not move. This is one person's
 blood diluted with saline: between people the haematocrit does not predict
 solubility (Esper 2015; Hu, Zhou and Liu 2001), and replacing red cells with
 the person's own plasma moved isoflurane's the other way (Lerman, Gregory and
-Eger 1984). Oxygen carriage depends on the hemoglobin alone; the hematocrit
-enters only this solubility, because it is what Zhou measured against. Three
+Eger 1984). The oxygen bound to hemoglobin depends on the hemoglobin alone; the
+hematocrit enters this solubility, because it is what Zhou measured against,
+and, a little, the oxygen dissolved in the blood, through its water fraction. Three
 times the hemoglobin is an assumption, and it does not hold in microcytic
 or macrocytic anemia, thalassemia, hereditary spherocytosis or sickle cell
 disease (Richard Epstein's review, 7 December 2026); given how small the

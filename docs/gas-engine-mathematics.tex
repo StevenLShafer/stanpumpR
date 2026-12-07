@@ -356,8 +356,10 @@ with $c_i$ = 0.0094 (desflurane), 0.0092 (sevoflurane) and 0.0154
 (isoflurane) per percentage point
 (\code{GAS_HAEMATOCRIT_SOLUBILITY_SLOPE}; Zhou 2002). Tissue:gas
 coefficients, nitrous oxide and nitrogen do not change with haematocrit.
-The hematocrit enters nothing else: oxygen carriage is computed from the
-hemoglobin (section~\ref{sec:o2store} and the content equations). It is
+In oxygen carriage the hematocrit enters only the dissolved oxygen, whose
+coefficient takes the blood's water fraction, which the hematocrit sets
+(\code{oxygenDissolved()}); the oxygen bound to hemoglobin is computed from
+the hemoglobin (section~\ref{sec:o2store} and the content equations). It is
 needed here only because Zhou measured solubility against hematocrit, and
 three times the hemoglobin is an assumption that fails in microcytic and
 macrocytic anemias, thalassemia and hereditary spherocytosis.
@@ -1840,7 +1842,8 @@ that a ventilated patient starts oxygenated (\code{applyGasTableRules()} in
 \item Circuits other than the circle (the Mapleson systems).
 \item The hematocrit other than as three times the hemoglobin, which fails
   in microcytic and macrocytic anemias and the hemoglobinopathies; it enters
-  only the volatile agents' blood solubility (section~\ref{sec:solubility}).
+  the volatile agents' blood solubility (section~\ref{sec:solubility}) and,
+  through the blood's water fraction, the dissolved oxygen.
 \item The respiratory quotient's response to fasting, to a propofol
   infusion's lipid or to dextrose: it is set by hand.
 \item Metabolism of the agents: their elimination is by the lungs.
