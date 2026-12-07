@@ -278,7 +278,7 @@ test_that("the app applies the I:E ratio alone without an event", {
   called <- NULL
   with_mocked_bindings(
     gasLiveFromLink = function(query) NULL,
-    gasLiveStart = function(s) NULL,
+    gasLiveStart = function(s, at = 0) NULL,
     gasLiveIERatio = function(s, ratio, T) { called <<- c("ie", ratio); NULL },
     gasLivePhysiology = function(s, settings, T, ieRatio = NULL) { called <<- c("phys", ieRatio); NULL },
     shiny::testServer(gasEngineServer, {

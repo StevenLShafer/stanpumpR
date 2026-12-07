@@ -288,7 +288,11 @@ gasLiveSetUnkept <- function(s, setting, value, T)
   value <- as.numeric(value)
   if (!(length(value) == 1 && is.finite(value) && value >= 0)) stop("Invalid setting.")
   T <- gasLiveTime(s, T)
-  if (nrow(s$DT[s$DT$Time < T - 1e-9, , drop = FALSE]) >= GAS_LIVE_MAX_ROWS - 1L)
+  # the rows the table will hold: those kept by the rewind, less this
+  # setting's row at T, which it replaces, and the new one (CodeRabbit on
+  # PR 1212)
+  kept <- s$DT$Time <= T + 1e-9 & !(s$DT$Drug == setting & abs(s$DT$Time - T) < 1e-9)
+  if (sum(kept) + 1L > GAS_LIVE_MAX_ROWS)
     stop(sprintf("A case holds at most %d settings. Start again, or rewind and change it there.",
                  GAS_LIVE_MAX_ROWS))
   gasLiveRewind(s, T)

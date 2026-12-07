@@ -222,10 +222,15 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
         shiny::updateNumericInput(session, "gasAge", value = p$age)
         shiny::updateSelectInput(session, "gasSex", selected = p$sex)
         shiny::updateCheckboxInput(session, "gasAdjustToFFM", value = !isFALSE(p$adjustToFFM))
-        showPhysiology(physiologyEventInForce(live$events, 0), live$ieRatio)
+        out <- gasLiveStart(live, at)
+        # the physiology in force at the time the case opens at, the start's
+        # cap or a hypoxia stop applied (CodeRabbit on PR 1212: a case
+        # reloaded at 25 minutes after a cooling at 20 showed 37 degrees)
+        shownAt <- if (isTRUE(out$pause) && !is.null(out$stopped)) out$stopped else if (is.null(out$seek)) 0 else out$seek
+        showPhysiology(physiologyEventInForce(live$events, shownAt), live$ieRatio)
         if (length(linked$notes) > 0)
           shiny::showNotification(paste(linked$notes, collapse = " "), type = "warning", duration = 15)
-        return(send(gasLiveStart(live, at)))
+        return(send(out))
       }
     }
     L <- GAS_LIVE_PATIENT_LIMITS

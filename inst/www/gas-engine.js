@@ -67,6 +67,13 @@
       if (!f || m.token !== token()) return;
       var w = f.contentWindow;
       w.postMessage({ type: m.kind === 'load' ? 'stanpumpR-viewer-run' : 'stanpumpR-viewer-extend', run: m.run }, location.origin);
+      // A run loaded afresh is shown from the time it is sent to: the case
+      // kept for a reload takes that time at once, not the old run's until
+      // the next poll (CodeRabbit on PR 1212)
+      if (m.kind === 'load') {
+        var x = kept();
+        if (x && x.from === location.search) { x.t = typeof m.seek === 'number' && isFinite(m.seek) ? m.seek : 0; keep(x); }
+      }
       // A run loaded again (a new agent, or the engine started over) is shown
       // at the time it was asked for, still playing
       // A case stopped where its run starts is paused at the stop

@@ -190,7 +190,7 @@ test_that("the app shows an imported case's physiology, and Apply keeps it", {
   applied <- NULL
   with_mocked_bindings(
     gasLiveFromLink = function(query) imported,
-    gasLiveStart = function(s) NULL,
+    gasLiveStart = function(s, at = 0) NULL,
     gasLivePhysiology = function(s, settings, T, ieRatio = NULL) { applied <<- settings; NULL },
     shiny::testServer(gasEngineServer, {
       session$setInputs(gasReady = 1)
@@ -392,4 +392,47 @@ test_that("the app keeps the case, and opens a kept case where it was", {
       expect_equal(started$weight, 60)
       expect_equal(started$at, 0)
     }))
+})
+
+# CodeRabbit on PR 1212: the limit counts the table the change leaves, and a
+# reloaded case's physiology panel shows the settings in force where it opens
+test_that("the row limit counts the table the change leaves", {
+  local_mocked_bindings(gasLiveRun = function(s, from, to) { s$end <- 100; list() },
+                        GAS_LIVE_MAX_ROWS = 9L)
+  s <- gasLiveNew()          # 7 rows at 0
+  s$end <- 100
+  invisible(gasLiveSet(s, "oxygen", 1, 5))           # 8
+  invisible(gasLiveSet(s, "air", 1, 5))              # 9: the limit, accepted
+  invisible(gasLiveSet(s, "air", 2, 5))              # replaces air at 5: still 9
+  expect_equal(nrow(s$DT), 9)
+  expect_error(gasLiveSet(s, "nitrousOxide", 1, 5), "at most 9 settings")
+  # a change before them drops them first
+  invisible(gasLiveSet(s, "oxygen", 2, 3))
+  expect_equal(nrow(s$DT), 8)
+})
+
+test_that("a reloaded case shows the physiology in force where it opens", {
+  s <- gasLiveNew()
+  s$end <- 60
+  local_mocked_bindings(gasLiveRun = function(s, from, to) { s$end <- 100; list() })
+  invisible(gasLivePhysiology(s, c(temperature = 35), 20))
+  kept <- gasLiveCaseQuery(s)
+  real <- gasLiveControlValues
+  panel <- list()
+  with_mocked_bindings(
+    gasLiveStart = function(s, at = 0) list(run = list(), kind = "load", seek = at),
+    gasLiveControlValues = function(event) { panel[[length(panel) + 1]] <<- event; real(event) },
+    shiny::testServer(gasEngineServer, {
+      session$setInputs(gasReady = list(at = 1, query = kept, t = 1500))
+    }))
+  expect_equal(panel[[length(panel)]][["temperature"]], 35)
+  # a fresh case still opens on the panel at time 0
+  panel <- list()
+  with_mocked_bindings(
+    gasLiveStart = function(s, at = 0) list(run = list(), kind = "load", seek = if (at > 0) at else NULL),
+    gasLiveControlValues = function(event) { panel[[length(panel) + 1]] <<- event; real(event) },
+    shiny::testServer(gasEngineServer, {
+      session$setInputs(gasReady = list(at = 1, query = kept, t = 0))
+    }))
+  expect_equal(panel[[length(panel)]][["temperature"]], 37)
 })
