@@ -161,6 +161,11 @@ function gasRunProblem(r, n) {
         const q = arr(r.capacityScale, 'capacityScale'); if (q) return q;
         if (r.capacityScale.some(x => !(x > 0))) return 'capacityScale must be above 0.';
     }
+    // The MAC in force at each time, where the temperature steps: optional
+    if (r.macAt != null) {
+        const q = arr(r.macAt, 'macAt'); if (q) return q;
+        if (r.macAt.some(x => !(x > 0))) return 'macAt must be above 0.';
+    }
     // The agent the circle's reservoir of exhaled gas holds at each time
     // (2026-12-02): optional, in the compartments' own capacity x pressure.
     if (r.reservoirHeld != null) { const q = arr(r.reservoirHeld, 'reservoirHeld', 0); if (q) return q; }
@@ -272,7 +277,10 @@ Object.assign(Player, {
             for (const k of GAS_KEYS) held += gasCapacityAt(r, k, i) * r.p[k][i];
             // the circle's reservoir of exhaled gas (R/viewerRun.R)
             if (r.reservoirHeld) held += r.reservoirHeld[i];
-            if (i && r.lungsCapacity) joined += (r.lungsCapacity[i] - r.lungsCapacity[i - 1]) * r.p.lungs[i];
+            // (in the run's liters where the temperature steps, as held is:
+            // Devin's review of PR 1204)
+            if (i && r.lungsCapacity) joined += (r.lungsCapacity[i] - r.lungsCapacity[i - 1]) * r.p.lungs[i] *
+                (r.capacityScale ? r.capacityScale[i] : 1);
             this.vented[i] = Math.max(i ? this.vented[i - 1] : 0, r.delivered[i] - this.scale * (held - joined));
         }
         // The arrows' scale, for both views: the run's 95th-percentile flow.
@@ -348,6 +356,8 @@ Object.assign(Player, {
             // The share of the lungs' gas that is ventilated: 1, or one lung's
             // while the tube is endobronchial.
             lungsShare: gasShareAt(r, 'lungs', j),
+            // The MAC in force (it moves with the temperature)
+            mac: Array.isArray(r.macAt) ? r.macAt[j] : r.mac,
             // Each tissue's share of its largest capacity, where the
             // temperature steps: the width (2D) or floor area (3D) drawn.
             share: { vrg: gasShareAt(r, 'vrg', j), mg: gasShareAt(r, 'mg', j), fg: gasShareAt(r, 'fg', j) },
@@ -395,7 +405,7 @@ Object.assign(Player, {
         const p = r.patient || {};
         const pat = [p.weight != null && `${p.weight} kg`, p.height != null && `${p.height} cm`,
                      p.age != null && `${p.age} y`, p.sex].filter(Boolean).join(' · ');
-        const mac = r.mac > 0 ? `<span class="k">MAC</span> end-tidal ${(st.p.lungs / r.mac).toFixed(2)} · VRG ${(st.p.vrg / r.mac).toFixed(2)}` : '';
+        const mac = st.mac > 0 ? `<span class="k">MAC</span> end-tidal ${(st.p.lungs / st.mac).toFixed(2)} · VRG ${(st.p.vrg / st.mac).toFixed(2)}` : '';
         const L = x => escapeHtml(fixedOrSig(x, 1));
         // The circuit, by name; GasMan's semi-closed circuit with its volume.
         const circuit = r.circuit ? GAS_CIRCUIT_NAMES[r.circuit] + (r.capacity.circuit > 0 ? `, ${L(r.volume.circuit)} L` : '') : '';
@@ -559,8 +569,8 @@ Object.assign(Flat, {
                  `<text x="${x0 - 10}" y="${yTop - 14}" text-anchor="end" class="tk">${e(u.conc)}</text>`);
 
         // One MAC (age-adjusted), across the patient's compartments.
-        if (r.mac > 0 && r.mac <= this.scale.top) {
-            const y = yOf(r.mac), xa = x.lungs - 4, xb = x.fg + w.fg + 4;
+        if (st.mac > 0 && st.mac <= this.scale.top) {
+            const y = yOf(st.mac), xa = x.lungs - 4, xb = x.fg + w.fg + 4;
             out.push(`<line x1="${xa}" y1="${y}" x2="${xb}" y2="${y}" stroke="${FLAT_COLOURS.axis}" stroke-dasharray="5 4"/>`,
                      `<text x="${xb + 4}" y="${y + 4}" class="sub">1 MAC</text>`);
         }

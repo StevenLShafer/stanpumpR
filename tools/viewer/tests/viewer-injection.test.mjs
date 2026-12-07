@@ -1373,6 +1373,7 @@ function steppedTemperature() {
     r.p[k] = r.p[k].map((p, i) => r.t[i] < 300 ? p : p / (1.2 * scale));
   }
   r.capacityScale = r.t.map(t => t < 300 ? 1 : scale);
+  r.macAt = r.t.map(t => t < 300 ? r.mac : r.mac * 0.8);
   return r;
 }
 
@@ -1393,6 +1394,11 @@ test('gas: a patient cooled during the run is drawn at the capacity in force, th
   assert.ok(Math.abs(o.after.uptake - o.before.uptake) < 5, `the tissues' agent jumped at the step: ${o.before.uptake} then ${o.after.uptake}`);
   assert.ok(Math.abs(o.after.into) < 3 * Math.abs(o.before.into) + 5, `a burst of flow at the step: ${o.before.into} then ${o.after.into}`);
   assert.ok(o.after.vented - o.before.vented < 5, `the step was counted as vented: ${o.before.vented} then ${o.after.vented}`);
+  // The MAC in force, in the readout and the 1 MAC line (Devin's review of PR 1204)
+  const mac = await page.evaluate(() => { Player.setView('2d'); Player.seek(400);
+    return { st: Player.gasStateAt(400).mac, run: Player.run.mac,
+             line: [...document.querySelectorAll('#flat svg text')].some(e => e.textContent === '1 MAC') }; });
+  assert.ok(Math.abs(mac.st - 0.8 * mac.run) < 1e-12);
   // The boxes are narrower before the cooling than after it
   assert.ok(Math.max(...o.warm.widths) <= Math.max(...o.cold.widths));
   // The 3D view draws it too

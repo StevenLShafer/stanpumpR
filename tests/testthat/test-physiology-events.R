@@ -412,6 +412,14 @@ test_that("the Visualizer draws a patient cooled and rewarmed, the agent conserv
   expect_equal(run$capacityScale[i20],
                gasMachineLitres(bodies[[2]]) / gasMachineLitres(bodies[[1]]))
   expect_equal(run$capacityScale[c(1, i40)], c(1, 1))
+  # The MAC in force at each time, as the plot's MAC panel takes it
+  # (Devin's review of PR 1204)
+  macOf <- function(b) {
+    q <- gasPropertiesOf(b)
+    macForAge(q$MAC40[q$gas == "sevoflurane"], 40)
+  }
+  expect_equal(run$macAt[c(1, i20, i40)], c(macOf(bodies[[1]]), macOf(bodies[[2]]), macOf(bodies[[3]])))
+  expect_lt(run$macAt[i20], run$macAt[1])
   # The largest capacity is the one reserved for the glass or box
   for (k in names(run$tissueCapacity))
     expect_equal(run$capacity[[k]], max(run$tissueCapacity[[k]]))
@@ -1062,4 +1070,25 @@ test_that("a scenario's controls show the physiology in force at time 0", {
   applyHelpScenario(session, s, shiny::reactiveVal(doseTableInit), shiny::reactiveVal(eventTableInit))
   expect_equal(as.numeric(sent$physiology_altitude$value), start[["altitude"]])
   expect_equal(sent$physiologyTime$value, "0")
+})
+
+# A tube pulled back out of a bronchus while the patient was cold, before a
+# window that starts warm: the agent the joining lung brought is counted in
+# the window's liters (Devin's review of PR 1204)
+test_that("a lung that joined while the patient was cold is counted in the window's liters", {
+  ev <- rbind({ e <- gasEventTable(endobronchial = 1); e$Time <- 0; e },
+              { e <- gasEventTable(endobronchial = 1, temperature = 32); e$Time <- 10; e },
+              { e <- gasEventTable(temperature = 32); e$Time <- 20; e },
+              { e <- gasEventTable(); e$Time <- 30; e })
+  st <- simulateGases(gasDT, weight = 70, age = 40, maximum = 60, physiologyEvents = ev)
+  entries <- gasDrugEntries(st, gasDT, maximum = 60, age = 40)
+  run <- viewerGasRun(entries$sevoflurane, 35, 60)
+  b <- st$bodySteps$body
+  k <- which(st$bodySteps$time == 20)
+  dV <- b[[k]]$V_alveolar - b[[k - 1]]$V_alveolar
+  rows <- which(abs(st$timeLine - 20) < 1e-9)
+  pl <- st$state$sevoflurane[max(rows), 2]
+  expect_gt(dV, 0)
+  expect_equal(run$lungsJoined, dV * pl * gasMachineLitres(b[[k]]) / gasMachineLitres(b[[length(b)]]))
+  expect_false(isTRUE(all.equal(gasMachineLitres(b[[k]]), gasMachineLitres(b[[length(b)]]))))
 })

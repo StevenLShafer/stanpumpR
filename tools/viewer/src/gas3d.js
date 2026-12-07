@@ -356,7 +356,7 @@ Object.assign(View, {
             v.setLiquid(st.p[k], st.p[k] * hs, L, k === 'vrg' ? ui.ceRgb : ui.drugRgb, ui.concDecimals);
             const ring = this.gasMacRings[k];
             if (ring) {
-                const y = Player.run.mac > 0 ? Player.run.mac * hs : 0;
+                const y = st.mac > 0 ? st.mac * hs : 0;   // the MAC in force (temperature)
                 ring.visible = y > 0 && y <= H;
                 ring.scale.set(glassRadius(rk), 1, glassRadius(rk));
                 ring.position.y = y;

@@ -728,7 +728,10 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
       rows <- which(abs(gr$time - tt) < 1e-9)
       pl <- if (length(rows)) state[max(rows), 2] else
         stats::approx(gr$time, state[, 2], tt, rule = 2, ties = "ordered")$y
-      lungsJoined <- lungsJoined + dV * max(0, pl)
+      # in the window's start's liters (a tube moved while the patient was
+      # at another temperature; Devin's review of PR 1204)
+      lungsJoined <- lungsJoined + dV * max(0, pl) *
+        gasMachineLitres(steps$body[[j]]) / gasMachineLitres(body)
     }
   }
   shunted <- gasShunt(body) > 0 ||
@@ -765,6 +768,7 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
   # every amount takes.
   tissueCapacity <- NULL
   capacityScale <- NULL
+  macAt <- NULL
   if (temperatureSteps) {
     bodyIndex <- pmax(1L, findInterval(times, steps$time))
     perBody <- lapply(unique(bodyIndex), function(j) {
@@ -772,12 +776,17 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
       q <- gasPropertiesOf(b)
       l <- gasPartitionTissueGas(q[q$gas == g, ])
       list(j = j, cap = vol[c("vrg", "mg", "fg")] * c(l[["brain"]], l[["muscle"]], l[["fat"]]),
-           scale = gasMachineLitres(b) / gasMachineLitres(body))
+           scale = gasMachineLitres(b) / gasMachineLitres(body),
+           mac = macForAge(q$MAC40[q$gas == g], gr$age))
     })
     pick <- match(bodyIndex, vapply(perBody, function(x) x$j, 0L))
     tissueCapacity <- lapply(c(vrg = 1, mg = 2, fg = 3), function(k)
       vapply(perBody, function(x) unname(x$cap[[k]]), 0)[pick])
     capacityScale <- vapply(perBody, function(x) x$scale, 0)[pick]
+    # MAC moves with the temperature too (gasMacTemperatureFactor()), as the
+    # plot's MAC panel takes it (gasMacSum(); Devin's review of PR 1204: the
+    # readout read 0.77 MAC at one MAC after a cooling to 32 C)
+    macAt <- vapply(perBody, function(x) x$mac, 0)[pick]
     for (k in names(tissueCapacity)) {
       capacity[[k]] <- max(tissueCapacity[[k]])
       lambda[[k]] <- capacity[[k]] / vol[[k]]
@@ -887,6 +896,9 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
     # NULL (above)
     tissueCapacity = tissueCapacity,
     capacityScale = capacityScale,
+    # and the age-adjusted MAC in force at each time (`mac`, the window's
+    # start's, sizes the 3D glasses)
+    macAt = macAt,
     # The lung's share of the agent joined before the window (above); NULL at none
     lungsJoined = if (lungsJoined != 0) lungsJoined else NULL,
     # The agent in the circle's reservoir of exhaled gas (gasCircleRows()),
