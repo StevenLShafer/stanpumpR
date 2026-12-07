@@ -488,6 +488,14 @@ simulationPlot <- function(
       newplotTable$Wrap <- PLOT_NAME_MEAC
       newplotTable$endCe <- 0
       # don't care about MEAC, maxCp, or maxCe
+      # The row is a copy of the FIRST drug's, and the band is computed from
+      # typical later (bands$midLow is typical * 0.95), so a row left as it was
+      # copied carries that drug's band into a panel that has none.  The band
+      # is drawn in the panel's own colour and may not be visible, but it still
+      # sets the panel's scale.  The TCI rate panels below already clear it.
+      newplotTable$typical <- 0
+      newplotTable$lowerTypical <- 0
+      newplotTable$upperTypical <- 0
       plotTable <- rbind(plotTable, newplotTable)
 
       if (length(opioids) > 1)
@@ -533,6 +541,14 @@ simulationPlot <- function(
       newplotTable$ymin <- 0
       newplotTable$ymax <- 0
       newplotTable$Wrap <- PLOT_NAME_INTERACTION
+      # The row is a copy of the FIRST drug's, so every field the band is
+      # computed from has to be cleared: bands$midLow is typical * 0.95, so a
+      # row left at propofol's typical of 3 is given a band from 2.85 to 3.15.
+      # It is drawn in white and cannot be seen, but it still sets the panel's
+      # scale, which is how a probability panel came to run from 0 to 3.
+      newplotTable$typical <- 0
+      newplotTable$lowerTypical <- 0
+      newplotTable$upperTypical <- 0
       plotTable <- rbind(plotTable, newplotTable)
 
       # Add in propofol data.  Exact name, not x$pNRprop: that reads as a
@@ -574,6 +590,9 @@ simulationPlot <- function(
         newplotTable$ymin <- 0
         newplotTable$ymax <- 0
         newplotTable$Wrap <- PLOT_NAME_INTERACTION
+        newplotTable$typical <- 0
+        newplotTable$lowerTypical <- 0
+        newplotTable$upperTypical <- 0
         plotTable <- rbind(plotTable, newplotTable)
       }
     }
@@ -592,6 +611,7 @@ simulationPlot <- function(
       np <- plotTable[1, ]
       np$Drug <- drug; np$drugColor <- color; np$Concentration.Units <- units
       np$y <- 0; np$ymin <- 0; np$ymax <- 0; np$Wrap <- wrap; np$endCe <- 0
+      np$typical <- 0; np$lowerTypical <- 0; np$upperTypical <- 0
       np
     }
     # Occupancy panel: one line per ligand (physical occupancy, %) + free.  The
@@ -661,6 +681,13 @@ simulationPlot <- function(
     newplotTable$Wrap <- PLOT_NAME_EVENTS
     newplotTable$alpha <- 1
     newplotTable$endCe <- 0
+    # As for the interaction panel above: left at the first drug's typical the
+    # Events panel ran from 0 to 3.15, and the four rows of event labels
+    # (eventLabelY(), 0.875 down to 0.125) were squeezed into its bottom third,
+    # where they overlapped one another.
+    newplotTable$typical <- 0
+    newplotTable$lowerTypical <- 0
+    newplotTable$upperTypical <- 0
     plotTable <- rbind(plotTable, newplotTable)
 
   }
