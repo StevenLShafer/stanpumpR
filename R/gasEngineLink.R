@@ -95,6 +95,7 @@ gasEngineStanpumpRLink <- function(s, T, base = "https://stanpumpr.io/")
   inputs <- c(weight = enc(p$weight), weightUnit = enc(UNIT_KG),
               height = enc(p$height), heightUnit = enc(UNIT_CM),
               age = enc(p$age), ageUnit = enc(UNIT_YEAR), sex = enc(p$sex),
+              adjustToFFM = enc(!isFALSE(p$adjustToFFM)),
               timeUnits = enc("minutes"), timeMode = enc("relative"),
               maximum = enc(maximum), minimum = enc(0))
   values <- c(DT = utils::URLencode(as.character(jsonlite::toJSON(doses)), reserved = TRUE),
@@ -125,10 +126,13 @@ gasLiveFromLink <- function(query)
   }
   L <- GAS_LIVE_PATIENT_LIMITS
   sex <- gasLinkValue(f$inputs, "sex")
+  # A link without the fat-free-mass switch was made before it existed and
+  # is read with it off, as stanpumpR reads it (onRestored())
   s <- gasLiveNew(weight = number("weight", "weightUnit", L$weight, 70),
                   age = number("age", "ageUnit", L$age, 40),
                   height = number("height", "heightUnit", L$height, 170),
-                  sex = if (identical(sex, SEX_FEMALE)) SEX_FEMALE else SEX_MALE)
+                  sex = if (identical(sex, SEX_FEMALE)) SEX_FEMALE else SEX_MALE,
+                  adjustToFFM = isTRUE(gasLinkValue(f$inputs, "adjustToFFM")))
 
   raw <- gasLinkValue(f$values, "DT")
   DT <- restoredDoseTable(raw, getDrugDefaultsGlobal())$table
@@ -147,16 +151,22 @@ gasLiveFromLink <- function(query)
     notes <- c(notes, paste0("Left out, as GasEngineR runs only the gases: ",
                              paste(other, collapse = ", "), "."))
   DT <- DT[DT$Drug %in% gasLiveDrugs(), , drop = FALSE]
-  # A link's gas rows replace the session's starting rows drug by drug; a
-  # drug the link sets first after 0 starts at 0, so the machine has it
+  # A link's gas rows replace the session's starting rows: every flowmeter
+  # and vaporizer the link does not set at 0 starts at 0, so the machine has
+  # it and a case on oxygen alone is not given the starting air (Devin's
+  # review of PR 1209; the link's table is stanpumpR's after its own rules);
+  # only a link with no ventilator keeps the machine's starting ventilator
+  # and air
   if (nrow(DT) > 0) {
-    keep <- s$DT[!(s$DT$Drug %in% DT$Drug), , drop = FALSE]
-    zero <- s$DT[s$DT$Drug %in% DT$Drug, , drop = FALSE]
-    zero$Dose <- 0
+    zero <- s$DT
+    starter <- !("ventilation" %in% DT$Drug) & zero$Drug %in% c("ventilation", "air")
+    zero$Dose[!starter] <- 0
     zero <- zero[!(zero$Drug %in% DT$Drug[DT$Time <= 1e-9]), , drop = FALSE]
-    if (nrow(zero) > 0 && any(zero$Drug == "ventilation"))
-      zero$Units[zero$Drug == "ventilation"] <- DT$Units[DT$Drug == "ventilation"][[1]]
-    s$DT <- rbind(keep, zero, DT[, c("Drug", "Time", "Dose", "Units")])
+    if (any(zero$Drug == "ventilation") && any(DT$Drug == "ventilation")) {
+      v <- DT[DT$Drug == "ventilation", , drop = FALSE]
+      zero$Units[zero$Drug == "ventilation"] <- v$Units[[which.min(v$Time)]]
+    }
+    s$DT <- rbind(zero, DT[, c("Drug", "Time", "Dose", "Units")])
     s$DT <- s$DT[order(s$DT$Time), , drop = FALSE]
     rownames(s$DT) <- NULL
     given <- DT$Drug[DT$Drug %in% GAS_LIVE_AGENTS & DT$Dose > 0]

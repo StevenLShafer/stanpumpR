@@ -108,3 +108,100 @@ test_that("an unreadable link is no session, and hostile values are held", {
   expect_true(all(x$session$DT$Dose >= 0))
   expect_null(x$session$events)
 })
+
+# Devin's review of PR 1209
+linkOf <- function(DT, ET = NULL, inputs = list(weight = 70, weightUnit = 1)) {
+  enc <- function(x) utils::URLencode(as.character(jsonlite::toJSON(x, auto_unbox = TRUE, digits = NA)),
+                                      reserved = TRUE)
+  values <- list(DT = enc(DT), doseTableFormat = enc("minutes/relative"))
+  if (!is.null(ET)) values$ET <- enc(ET)
+  paste0("?_inputs_&", paste(names(inputs), vapply(inputs, enc, ""), sep = "=", collapse = "&"),
+         "&_values_&", paste(names(values), unlist(values), sep = "=", collapse = "&"))
+}
+
+test_that("a case on oxygen alone is not given the starting air", {
+  DT <- list(Drug = c("ventilation", "oxygen", "sevoflurane"), Time = c("0", "0", "0"),
+             Dose = c("6.2", "2", "2"), Units = c(GAS_VENTILATION_FGC_UNITS, "L/min", "%"))
+  s <- gasLiveFromLink(linkOf(DT))$session
+  at0 <- s$DT[s$DT$Time == 0, ]
+  expect_equal(at0$Dose[at0$Drug == "air"], 0)
+  expect_equal(at0$Dose[at0$Drug == "oxygen"], 2)
+  expect_equal(sum(at0$Dose[at0$Drug %in% GAS_LIVE_FLOWS]), 2)
+})
+
+test_that("the fat-free-mass switch goes both ways, off for a link made without it", {
+  s <- gasLiveNew(weight = 120, adjustToFFM = FALSE)
+  rc <- shiny:::RestoreContext$new(queryOf(gasEngineStanpumpRLink(s, 0)))
+  expect_false(rc$input$asList()$adjustToFFM)
+  expect_false(gasLiveFromLink(queryOf(gasEngineStanpumpRLink(s, 0)))$session$patient$adjustToFFM)
+  on <- gasLiveNew(weight = 120)
+  expect_true(gasLiveFromLink(queryOf(gasEngineStanpumpRLink(on, 0)))$session$patient$adjustToFFM)
+  DT <- list(Drug = "ventilation", Time = "0", Dose = "6.2", Units = GAS_VENTILATION_FGC_UNITS)
+  expect_false(gasLiveFromLink(linkOf(DT))$session$patient$adjustToFFM)
+  # and the engine is given it
+  seen <- NULL
+  local_mocked_bindings(simulateGases = function(...) { seen <<- list(...)$adjustToFFM; stop("x") })
+  try(gasLiveSimulate(s, 0, 1), silent = TRUE)
+  expect_false(seen)
+})
+
+test_that("a ventilator change keeps the unit in force, after a link switches it", {
+  DT <- list(Drug = c("ventilation", "air", "ventilation"), Time = c("0", "0", "5"),
+             Dose = c("6.2", "6.2", "5"), Units = c(GAS_VENTILATION_FGC_UNITS, "L/min", "L/min"))
+  s <- gasLiveFromLink(linkOf(DT))$session
+  expect_equal(gasLiveVentilationUnits(s$DT, 3), GAS_VENTILATION_FGC_UNITS)
+  expect_equal(gasLiveVentilationUnits(s$DT, 8), "L/min")
+  s$end <- 20
+  local_mocked_bindings(gasLiveRun = function(s, from, to) list())
+  invisible(gasLiveSet(s, "ventilation", 6, 8))
+  expect_equal(s$DT$Units[s$DT$Drug == "ventilation" & s$DT$Time == 8], "L/min")
+  # two rows at one time: the later in the table, as the engine reads them
+  D <- data.frame(Drug = "ventilation", Time = c(0, 0), Dose = 1,
+                  Units = c("L/min", GAS_VENTILATION_FGC_UNITS))
+  expect_equal(gasLiveVentilationUnits(D, 0), GAS_VENTILATION_FGC_UNITS)
+})
+
+test_that("Apply changes only the controls moved, the rest as in force", {
+  inForce <- physiologyEventNormal()
+  inForce[c("temperature", "respiratoryQuotient", "altitude")] <- c(34, 0.9, 6500)
+  shown <- gasLiveControlValues(inForce)
+  # the slider holds altitude to its range and every value to its step
+  expect_equal(shown[["gasAltitude"]], 6500)
+  controls <- as.list(shown)
+  controls$gasCardiac <- 0.5
+  out <- gasLiveAppliedSettings(inForce, controls, shown)
+  expect_equal(out[["cardiac"]], 0.5)
+  expect_equal(out[["temperature"]], 34)
+  expect_equal(out[["respiratoryQuotient"]], 0.9)
+  expect_equal(out[["altitude"]], 6500)
+  # a value off a slider's step is kept unless the slider is moved
+  inForce[["haemoglobin"]] <- 12.3
+  shown <- gasLiveControlValues(inForce)
+  controls <- as.list(shown)
+  expect_equal(gasLiveAppliedSettings(inForce, controls, shown)[["haemoglobin"]], 12.3)
+  controls$gasShunt <- 30
+  expect_equal(gasLiveAppliedSettings(inForce, controls, shown)[["shunt"]], 0.3)
+})
+
+test_that("the app shows an imported case's physiology, and Apply keeps it", {
+  s <- gasLiveNew()
+  invisible(gasLivePhysiology(s, c(temperature = 34, haemoglobin = 12.3), 0))
+  imported <- gasLiveFromLink(queryOf(gasEngineStanpumpRLink(s, 5)))
+  applied <- NULL
+  with_mocked_bindings(
+    gasLiveFromLink = function(query) imported,
+    gasLiveStart = function(s) NULL,
+    gasLivePhysiology = function(s, settings, T) { applied <<- settings; NULL },
+    shiny::testServer(gasEngineServer, {
+      session$setInputs(gasReady = 1)
+      # the controls as the panel now shows the imported event, but for
+      # cardiac output; the haemoglobin, 12.3, is shown on the slider's step
+      session$setInputs(gasCardiac = 0.5, gasTemperature = 34, gasAltitude = 0,
+                        gasHaemoglobin = 12.5, gasMetabolism = 1, gasShunt = 10,
+                        gasEndobronchial = FALSE)
+      session$setInputs(gasApplyAt = list(time = 600))
+      expect_equal(applied[["cardiac"]], 0.5)
+      expect_equal(applied[["temperature"]], 34)
+      expect_equal(applied[["haemoglobin"]], 12.3)
+    }))
+})
