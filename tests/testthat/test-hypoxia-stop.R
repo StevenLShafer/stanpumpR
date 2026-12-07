@@ -186,6 +186,16 @@ test_that("a blank height does not raise the ventilation the patient's body sets
     session$env$setDoseTable(dt, timeFormat("minutes", "relative"))
     session$flushReact()
     expect_equal(doseTable()$Dose[doseTable()$Drug == "ventilation"], rate)
+    # ... nor a grid edit (CodeRabbit's follow-up on PR 1214): the draft keeps
+    # the rate, and keeps it once Height is filled again
+    edited <- dt
+    edited$Dose[edited$Drug == "propofol"] <- "150"
+    session$setInputs(doseGrid = doseGridInputValue(
+      lapply(seq_len(nrow(edited)), function(i) as.list(unname(unlist(edited[i, ])))),
+      "minutes/relative", seq = 2))
+    session$flushReact()
+    expect_equal(doseTableDraft()$Dose[doseTableDraft()$Drug == "propofol"], "150")
+    expect_equal(doseTableDraft()$Dose[doseTableDraft()$Drug == "ventilation"], rate)
     session$setInputs(height = NA)
     session$flushReact()
     expect_equal(doseTable()$Dose[doseTable()$Drug == "ventilation"], rate)
@@ -197,6 +207,7 @@ test_that("a blank height does not raise the ventilation the patient's body sets
     session$setInputs(height = 170)
     session$flushReact()
     expect_equal(doseTable()$Dose[doseTable()$Drug == "ventilation"], rate)
+    expect_equal(doseTableDraft()$Dose[doseTableDraft()$Drug == "ventilation"], rate)
   })
 })
 
