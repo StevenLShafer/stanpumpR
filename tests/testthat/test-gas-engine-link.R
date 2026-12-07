@@ -190,7 +190,7 @@ test_that("the app shows an imported case's physiology, and Apply keeps it", {
   applied <- NULL
   with_mocked_bindings(
     gasLiveFromLink = function(query) imported,
-    gasLiveStart = function(s) NULL,
+    gasLiveStart = function(s, at = 0) NULL,
     gasLivePhysiology = function(s, settings, T, ieRatio = NULL) { applied <<- settings; NULL },
     shiny::testServer(gasEngineServer, {
       session$setInputs(gasReady = 1)
@@ -275,4 +275,211 @@ test_that("the I:E ratio goes with a case both ways", {
   expect_equal(gasLiveFromLink(bad)$session$ieRatio, GAS_IE_DEFAULT)
   expect_equal(ieRatioFromInput(list(a = c(3, 4))), GAS_IE_DEFAULT)
   expect_equal(ieRatioFromInput(list(3)), 3)
+})
+
+# Step 7: the case kept across a reload
+test_that("the case the page keeps is the whole case, and opens as it was", {
+  s <- gasLiveNew(weight = 80, adjustToFFM = FALSE)
+  s$end <- 60
+  local_mocked_bindings(gasLiveRun = function(s, from, to) { s$end <- 100; list() })
+  invisible(gasLiveSet(s, "oxygen", 2, 1))
+  invisible(gasLiveSet(s, "isoflurane", 1, 10))
+  invisible(gasLivePhysiology(s, c(temperature = 35), 20, ieRatio = 3))
+  invisible(gasLiveSet(s, "ventilation", 5, 40))
+  q <- gasLiveCaseQuery(s)
+  expect_true(startsWith(q, "?_inputs_&"))
+  t <- gasLiveFromLink(q)$session
+  expect_equal(t$patient, s$patient)
+  expect_equal(t$agent, "isoflurane")
+  expect_equal(t$ieRatio, 3)
+  expect_equal(t$events$temperature, 35)
+  expect_equal(t$events$Time, 20)
+  # every row, the last change at 40 minutes included
+  key <- function(D) { D <- D[D$Dose > 0, c("Drug", "Time", "Dose", "Units")]
+                       D <- D[order(D$Drug, D$Time), ]; rownames(D) <- NULL; D }
+  expect_equal(key(t$DT), key(s$DT))
+  # a kept agent that is not an agent is not taken
+  bad <- sub("gasAgent=[^&]*", "gasAgent=%22propofol%22", q)
+  expect_equal(gasLiveFromLink(bad)$session$agent, "isoflurane")
+})
+
+# Devin's review of PR 1212: the agent timeline survives the reload, so a
+# rewind after it draws the agent of that time
+test_that("a reloaded case keeps when each agent was opened", {
+  s <- gasLiveNew()
+  s$end <- 60
+  local_mocked_bindings(gasLiveRun = function(s, from, to) { s$end <- 100; list() })
+  invisible(gasLiveSet(s, "sevoflurane", 2, 1))
+  invisible(gasLiveSet(s, "desflurane", 6, 5))
+  expect_equal(s$agent, "desflurane")
+  t <- gasLiveFromLink(gasLiveCaseQuery(s), local = TRUE)$session
+  expect_equal(t$agents, s$agents)
+  expect_equal(t$agent, "desflurane")
+  # rewound to 4 minutes, the case draws sevoflurane again
+  t$end <- 60
+  invisible(gasLiveSet(t, "oxygen", 3, 4))
+  expect_equal(t$agent, "sevoflurane")
+  # a stanpumpR link starts on one agent, whatever a timeline says
+  expect_equal(nrow(gasLiveFromLink(gasLiveCaseQuery(s))$session$agents), 1)
+  # an unreadable timeline is not taken
+  expect_null(gasLiveAgentTimeline(list(Time = c(0, 5), agent = c("sevoflurane", "propofol"))))
+  expect_null(gasLiveAgentTimeline(list(Time = c(1, 5), agent = c("sevoflurane", "desflurane"))))
+  expect_null(gasLiveAgentTimeline(list(Time = c(0, -5), agent = c("sevoflurane", "desflurane"))))
+  expect_null(gasLiveAgentTimeline("sevoflurane"))
+})
+
+# Devin's review of PR 1212: the tab's own case keeps more rows than the dose
+# grid's 499, and a live case refuses a setting past its own limit
+test_that("a reloaded case keeps every row the live case held", {
+  s <- gasLiveNew()
+  s$end <- 700
+  local_mocked_bindings(gasLiveRun = function(s, from, to) { s$end <- 720; list() })
+  extra <- data.frame(Drug = "oxygen", Time = seq(0.5, by = 0.5, length.out = 600),
+                      Dose = 2, Units = "L/min", stringsAsFactors = FALSE)
+  extra$Dose[600] <- 0.5
+  s$DT <- rbind(s$DT, extra)
+  q <- gasLiveCaseQuery(s)
+  local <- gasLiveFromLink(q, local = TRUE)$session
+  oxygen <- local$DT[local$DT$Drug == "oxygen", ]
+  expect_equal(utils::tail(oxygen$Dose, 1), 0.5)
+  expect_equal(nrow(local$DT), nrow(s$DT))
+  # a stanpumpR link keeps the grid's limit, and says so
+  linked <- gasLiveFromLink(q)
+  expect_lt(nrow(linked$session$DT), nrow(s$DT))
+  expect_true(any(grepl("could not be read", linked$notes)))
+  # the live case's own limit
+  local_mocked_bindings(GAS_LIVE_MAX_ROWS = 10L)
+  expect_error(gasLiveSet(s, "oxygen", 1, 650), "at most 10 settings")
+})
+
+test_that("a case restored at a time is run to it and shown there", {
+  s <- gasLiveNew()
+  to <- NULL
+  local_mocked_bindings(gasLiveRun = function(s, from, t) { to <<- t; s$end <- t; list(run = list()) })
+  out <- gasLiveStart(s, 25)
+  expect_equal(to, 25 + s$horizon)
+  expect_equal(out$seek, 25)
+  expect_equal(out$kind, "load")
+  out <- gasLiveStart(s, NA)
+  expect_null(out$seek)
+  expect_equal(to, s$horizon)
+  invisible(gasLiveStart(s, 1e9))
+  expect_equal(to, GAS_LIVE_MAX_MINUTES + s$horizon)
+})
+
+test_that("the app keeps the case, and opens a kept case where it was", {
+  s <- gasLiveNew(weight = 90)
+  kept <- gasLiveCaseQuery(s)
+  msgs <- list(); started <- NULL
+  with_mocked_bindings(
+    gasLiveStart = function(s, at = 0) { started <<- list(weight = s$patient$weight, at = at); list(run = list(), kind = "load") },
+    shiny::testServer(gasEngineServer, {
+      session$sendCustomMessage <- function(type, message) msgs[[length(msgs) + 1]] <<- list(type, message)
+      session$setInputs(gasReady = list(at = 1, query = kept, t = 1500))
+      expect_equal(started$weight, 90)
+      expect_equal(started$at, 25)
+      types <- vapply(msgs, `[[`, "", 1)
+      expect_true("gas-case" %in% types)
+      q <- msgs[[which(types == "gas-case")[1]]][[2]]$query
+      expect_equal(gasLiveFromLink(q)$session$patient$weight, 90)
+    }))
+  # an unreadable kept case is no case: the inputs' patient starts
+  with_mocked_bindings(
+    gasLiveStart = function(s, at = 0) { started <<- list(weight = s$patient$weight, at = at); list(run = list(), kind = "load") },
+    shiny::testServer(gasEngineServer, {
+      session$setInputs(gasWeight = 60)
+      session$setInputs(gasReady = list(at = 1, query = "?garbage", t = 1500))
+      expect_equal(started$weight, 60)
+      expect_equal(started$at, 0)
+    }))
+})
+
+# CodeRabbit on PR 1212: the limit counts the table the change leaves, and a
+# reloaded case's physiology panel shows the settings in force where it opens
+test_that("the row limit counts the table the change leaves", {
+  local_mocked_bindings(gasLiveRun = function(s, from, to) { s$end <- 100; list() },
+                        GAS_LIVE_MAX_ROWS = 9L)
+  s <- gasLiveNew()          # 7 rows at 0
+  s$end <- 100
+  invisible(gasLiveSet(s, "oxygen", 1, 5))           # 8
+  invisible(gasLiveSet(s, "air", 1, 5))              # 9: the limit, accepted
+  invisible(gasLiveSet(s, "air", 2, 5))              # replaces air at 5: still 9
+  expect_equal(nrow(s$DT), 9)
+  expect_error(gasLiveSet(s, "nitrousOxide", 1, 5), "at most 9 settings")
+  # a change before them drops them first
+  invisible(gasLiveSet(s, "oxygen", 2, 3))
+  expect_equal(nrow(s$DT), 8)
+})
+
+test_that("a reloaded case shows the physiology in force where it opens", {
+  s <- gasLiveNew()
+  s$end <- 60
+  local_mocked_bindings(gasLiveRun = function(s, from, to) { s$end <- 100; list() })
+  invisible(gasLivePhysiology(s, c(temperature = 35), 20))
+  kept <- gasLiveCaseQuery(s)
+  real <- gasLiveControlValues
+  panel <- list()
+  with_mocked_bindings(
+    gasLiveStart = function(s, at = 0) list(run = list(), kind = "load", seek = at),
+    gasLiveControlValues = function(event) { panel[[length(panel) + 1]] <<- event; real(event) },
+    shiny::testServer(gasEngineServer, {
+      session$setInputs(gasReady = list(at = 1, query = kept, t = 1500))
+    }))
+  expect_equal(panel[[length(panel)]][["temperature"]], 35)
+  # a fresh case still opens on the panel at time 0
+  panel <- list()
+  with_mocked_bindings(
+    gasLiveStart = function(s, at = 0) list(run = list(), kind = "load", seek = if (at > 0) at else NULL),
+    gasLiveControlValues = function(event) { panel[[length(panel) + 1]] <<- event; real(event) },
+    shiny::testServer(gasEngineServer, {
+      session$setInputs(gasReady = list(at = 1, query = kept, t = 0))
+    }))
+  expect_equal(panel[[length(panel)]][["temperature"]], 37)
+})
+
+# CodeRabbit on PR 1212: between a fresh run posted to the frame and the frame
+# loading it, the page's poll must not keep the old run's time for the new case
+test_that("gas-engine.js keeps the new case's time while the frame loads it", {
+  skip_if(Sys.which("node") == "")
+  js <- system.file("www", "gas-engine.js", package = "stanpumpR")
+  f <- tempfile(fileext = ".js")
+  writeLines(c(
+    "var store = {}, ticks = [], handlers = {}, posted = [];",
+    "var sessionStorage = { getItem: k => k in store ? store[k] : null, setItem: (k, v) => { store[k] = v; } };",
+    "var A = { id: 'A' }, B = { id: 'B' };",
+    "var player = { run: A, T: 600, pause() {}, seek() {} };",
+    "var frameEl = { getAttribute: () => 'tok', contentWindow: { Player: player, postMessage: m => posted.push(m) } };",
+    "var location = { origin: 'o', search: '?x' };",
+    "var window = { addEventListener() {}, Shiny: {} };",
+    "var document = { getElementById: () => frameEl };",
+    "var setInterval = fn => ticks.push(fn);",
+    "var Shiny = { addCustomMessageHandler: (n, h) => { handlers[n] = h; }, setInputValue() {} };",
+    "var $ = () => ({ on: function () { var fn = arguments[arguments.length - 1]; if (arguments[0] === 'shiny:connected') fn(); } });",
+    readLines(js),
+    "var kept = () => JSON.parse(store.gasEngineCase);",
+    "handlers['gas-case']({ token: 'tok', query: '?new', t: 0 });",
+    "ticks.forEach(t => t());",
+    "var caseFirst = JSON.parse(store.gasEngineCase).t;",
+    "handlers['gas-run']({ token: 'tok', kind: 'load', run: {} });",
+    "ticks.forEach(t => t());",
+    "var before = kept().t;",
+    "player.run = B; player.T = 5;",
+    "ticks.forEach(t => t());",
+    "console.log(caseFirst + ' ' + before + ' ' + kept().t + ' ' + kept().query + ' ' + posted[0].type);"), f)
+  # the case carries its own start, before any run arrives (a connection
+  # lost between the two messages), a poll between the two messages keeps
+  # it, and so does one after the run until the frame shows the new run
+  expect_equal(system2("node", f, stdout = TRUE), "0 0 5 ?new stanpumpR-viewer-run")
+})
+
+test_that("a case loaded afresh is sent with the time it opens at", {
+  msgs <- list()
+  with_mocked_bindings(
+    gasLiveStart = function(s, at = 0) list(run = list(), kind = "load", seek = 7),
+    shiny::testServer(gasEngineServer, {
+      session$sendCustomMessage <- function(type, message) msgs[[length(msgs) + 1]] <<- list(type, message)
+      session$setInputs(gasReady = 1)
+    }))
+  case <- Filter(function(m) m[[1]] == "gas-case", msgs)[[1]][[2]]
+  expect_equal(case$t, 420)
 })

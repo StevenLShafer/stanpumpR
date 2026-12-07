@@ -31,6 +31,10 @@ GAS_LIVE_STEP <- 0.1            # minutes, the engine's plot step (advanceClosed
 # The longest case, minutes: every run is from a time the server issued, and
 # no further (Devin's review of PR 1208: a time the page sends is untrusted)
 GAS_LIVE_MAX_MINUTES <- 720
+# The most rows a case's dose table may hold: every setting at every time it
+# was changed, which a long case may take past the dose grid's 499, and what
+# a reload restores (gasLiveFromLink(local = TRUE); Devin's review of PR 1212)
+GAS_LIVE_MAX_ROWS <- 5000L
 GAS_LIVE_AGENTS <- c("sevoflurane", "desflurane", "isoflurane")
 GAS_LIVE_FLOWS <- c("oxygen", "air", "nitrousOxide")
 # The highest partial pressure a live run's Visualizer is scaled for, %:
@@ -244,12 +248,22 @@ gasLiveTime <- function(s, T)
 }
 
 #' Start a live session's run
-#' @returns a list: `run`, the Visualizer's run from 0 to the horizon
+#' @param s the session
+#' @param at minutes, the time to show: a case restored after a reload is run
+#'   to it and shown there (0, the start)
+#' @returns a list: `run`, the Visualizer's run from 0 to the horizon past
+#'   `at`, and `seek`, `at`, where it is above 0
 #' @keywords internal
-gasLiveStart <- function(s)
+gasLiveStart <- function(s, at = 0)
 {
   s$saved <- list(); s$savedTimes <- numeric(0); s$stopped <- NULL; s$whole <- FALSE
-  c(gasLiveRun(s, 0, s$horizon), list(kind = "load"))
+  # A case restored after a reload runs to the time it was at, and is shown
+  # there (gasLiveCaseQuery())
+  at <- suppressWarnings(as.numeric(at))
+  at <- if (length(at) == 1 && is.finite(at) && at > 0) min(at, GAS_LIVE_MAX_MINUTES) else 0
+  out <- c(gasLiveRun(s, 0, at + s$horizon), list(kind = "load"))
+  if (at > 0) out$seek <- min(at, s$end)
+  out
 }
 
 #' A setting changed on the machine screen
@@ -274,6 +288,13 @@ gasLiveSetUnkept <- function(s, setting, value, T)
   value <- as.numeric(value)
   if (!(length(value) == 1 && is.finite(value) && value >= 0)) stop("Invalid setting.")
   T <- gasLiveTime(s, T)
+  # the rows the table will hold: those kept by the rewind, less this
+  # setting's row at T, which it replaces, and the new one (CodeRabbit on
+  # PR 1212)
+  kept <- s$DT$Time <= T + 1e-9 & !(s$DT$Drug == setting & abs(s$DT$Time - T) < 1e-9)
+  if (sum(kept) + 1L > GAS_LIVE_MAX_ROWS)
+    stop(sprintf("A case holds at most %d settings. Start again, or rewind and change it there.",
+                 GAS_LIVE_MAX_ROWS))
   gasLiveRewind(s, T)
   units <- if (setting %in% GAS_LIVE_AGENTS) "%" else if (setting == "ventilation")
     gasLiveVentilationUnits(s$DT, T) else "L/min"

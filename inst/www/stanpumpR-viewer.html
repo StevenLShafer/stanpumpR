@@ -7350,10 +7350,10 @@ const Player = {
             if (e.origin !== location.origin || !e.source || e.source !== viewerHost()) return;
             const d = e.data;
             if (d && (d.type === 'stanpumpR-viewer-run' || d.type === 'stanpumpR-viewer-error')) this.heard = true;
-            if (d && d.type === 'stanpumpR-viewer-run') this.load(d.run);
+            if (d && d.type === 'stanpumpR-viewer-run') { this.load(d.run); this.hostPlace(d); }
             // A live run's continuation (Player.extend()), from the host or,
             // in a companion, from the hub that extended its own
-            else if (d && d.type === 'stanpumpR-viewer-extend') this.extend(d.run);
+            else if (d && d.type === 'stanpumpR-viewer-extend') { this.extend(d.run); this.hostPlace(d); }
             // A setting the host refused: the machine shows the one in force
             // again, as do the hub's companions (CodeRabbit on PR 1208)
             else if (d && d.type === 'stanpumpR-viewer-refuse' && typeof d.setting === 'string') {
@@ -7489,6 +7489,15 @@ const Player = {
     // partial pressure it can reach, %; flow: the arrows' scale, mL/min}),
     // since a scale taken from the samples would move each time it grew.
     // Returns false, with the run unchanged, where `more` cannot be joined.
+    // The time a host asks the run to be shown at, and whether paused there,
+    // carried in the run's own message, so that it takes effect after the run
+    // is loaded: a seek the host sent separately could reach this page first,
+    // while it had no run, and be lost (CodeRabbit on PR 1212). In seconds.
+    hostPlace(d) {
+        if (!this.run) return;
+        if (d.pause === true) this.pause();
+        if (typeof d.seek === 'number' && Number.isFinite(d.seek)) this.seek(d.seek);
+    },
     extend(more) {
         const r = this.run;
         if (!r || !r.live || !this.gas) { this.note('Only a live gas run is extended.'); return false; }

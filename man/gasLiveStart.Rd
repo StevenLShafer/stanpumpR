@@ -4,10 +4,17 @@
 \alias{gasLiveStart}
 \title{Start a live session's run}
 \usage{
-gasLiveStart(s)
+gasLiveStart(s, at = 0)
+}
+\arguments{
+\item{s}{the session}
+
+\item{at}{minutes, the time to show: a case restored after a reload is run
+to it and shown there (0, the start)}
 }
 \value{
-a list: \code{run}, the Visualizer's run from 0 to the horizon
+a list: \code{run}, the Visualizer's run from 0 to the horizon past
+\code{at}, and \code{seek}, \code{at}, where it is above 0
 }
 \description{
 Start a live session's run
