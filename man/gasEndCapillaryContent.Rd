@@ -7,7 +7,7 @@
 gasEndCapillaryContent(alveolar, body, paco2 = 40)
 }
 \arguments{
-\item{alveolar}{the alveolar oxygen, \% of a sea-level atmosphere}
+\item{alveolar}{the alveolar oxygen, \% of a standard atmosphere (760 mmHg)}
 
 \item{body}{a gas body}
 

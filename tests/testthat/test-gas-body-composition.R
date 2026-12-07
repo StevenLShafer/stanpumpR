@@ -46,8 +46,10 @@ test_that("lean volumes and the lungs follow fat-free mass, fat follows fat mass
     expect_equal(b$f_muscle * b$Q_cardiac, 5 * 0.18 * lean^0.75)
     expect_equal(b$f_fat * b$Q_cardiac, 0.3 * (b$V_fat / 14.5)^0.75)
     expect_equal(b$f_brain + b$f_muscle + b$f_fat, 1)
-    # Oxygen consumption stays per kilogram of weight
-    expect_equal(b$VO2, 0.0035 * w)
+    # Oxygen consumption follows the cardiac output (Richard Epstein's
+    # review, 2026-12-07), so the share of the oxygen delivered consumed is
+    # the reference man's at every size
+    expect_equal(b$VO2, 0.245 * b$Q_cardiac / 5)
   }
 })
 

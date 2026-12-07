@@ -4,12 +4,14 @@
 \alias{minimumGasVentilation}
 \title{The least ventilation a ventilator may start at}
 \usage{
-minimumGasVentilation(weight = 70, compensated = FALSE)
+minimumGasVentilation(weight = 70, compensated = FALSE, body = NULL)
 }
 \arguments{
 \item{weight}{kg}
 
 \item{compensated}{TRUE for a ventilation row in \code{GAS_VENTILATION_FGC_UNITS}}
+
+\item{body}{the patient's \code{getGasBody()}, or NULL}
 }
 \value{
 L/min
@@ -17,8 +19,10 @@ L/min
 \description{
 Steven L. Shafer, 2026-12-01: "There should also be a minimum ventilator
 setting that assures oxygenation on room air.  The ventilator can start
-faster than that setting, but not slower."  \code{GAS_VENTILATION_MIN_PER_KG}
-(50 mL/kg/min, 3.5 L/min at 70 kg) is the least at which the engine's
+faster than that setting, but not slower."  \code{GAS_VENTILATION_MIN_70KG}
+(3.5 L/min at 70 kg, 50 mL/kg/min, and in proportion to the oxygen
+consumption, \code{gasMetabolicSize()}, since 2026-12-07; it was 50
+mL/kg/min at every weight) is the least at which the engine's
 patient, on air at the same rate, at sea level and 37 C with the 10\% shunt,
 settles at an arterial saturation above 90\% (91.2\% at 70 kg, with an
 arterial carbon dioxide of 51 mmHg; 85.7\% at 43 mL/kg/min).  The 90\% and

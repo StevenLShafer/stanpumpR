@@ -15,7 +15,7 @@ blank rows are ignored}
 0, by default; outside that range is an error).  The settings are checked
 as the engine applies them at that altitude (\code{gasSettingsAt()}): a
 variable-bypass vaporiser's dial is its partial pressure in \% of a
-sea-level atmosphere, the desflurane vaporiser's dial is a volume percent
+standard atmosphere, the desflurane vaporiser's dial is a volume percent
 and is scaled by the pressure ratio (\code{pressureRatio()}), and the sum
 may not exceed the ambient pressure, 100\% times that ratio.}
 

@@ -60,9 +60,9 @@ fat's flow alone, as Weber 2021 built its obese GasMan models (Table 2: at
 100 kg, 44.87 L of fat; Equation 1 gives 0.70 L/min where its table, with
 its shares rounded to whole per cent, prints 0.77).  Weber kept the lean
 volumes unchanged and so does this; it did not scale a child, which the
-lean terms here do.  Oxygen consumption stays 3.5 mL/kg/min of total
-weight, and the default ventilation stays allometric in weight
-(\code{defaultGasVentilation()}): neither is a compartment.  With
+lean terms here do.  Oxygen consumption is in proportion to the
+cardiac output, and the default ventilation to the oxygen consumption
+(\code{defaultGasVentilation()}): see OXYGEN CONSUMPTION below.  With
 \code{adjustToFFM} FALSE (the Patient Profile's fat-free-mass switch off),
 or without height, age or sex, the scaling is GasMan's, which the
 validation against GasMan at other weights uses.
@@ -85,6 +85,21 @@ Weber 2021 scaled it, anchored so that the 70 kg, 170 cm, 35-year-old man
 is GasMan's standard exactly, with a GasMan-scaling option kept for the
 validation cases at other weights.  Shafer: "Ted Eger would have approved."
 Built 2026-11-25, as above.
+OXYGEN CONSUMPTION (Steven L. Shafer, 2026-12-07, after Richard Epstein's
+review of the gas engine: "Scale oxygen consumption allometrically").
+\code{VO2} is \code{GAS_VO2_70KG} (245 mL/min STPD, 3.5 mL/kg/min at 70 kg)
+times the cardiac output over the reference man's 5 L/min: with GasMan's
+scaling \code{(weight / 70)^0.75}, 10.0 W^0.75 mL/min, Brody's and
+Kleiber's allometric metabolic rate; by body composition, following the
+lean and fat flows, so the fat adds little.  The share of the delivered
+oxygen the body consumes is then the same at every size.  Until then it
+was 3.5 mL/kg/min of total weight while the cardiac output was
+allometric, so a 3.5 kg neonate consumed 12 mL/min (measured: about 6 to
+7 mL/kg/min) and took 11\\% of the oxygen delivered, and a 200 kg patient
+took 44\\%, which desaturated the venous blood and, through the shunt, the
+arterial.  GasMan has no oxygen, so the validation against it is
+unchanged.
+
 Cardiac output is returned here as a single covariate-derived constant, but
 \code{advanceClosedFormGas()} accepts it per segment, so making it
 time-varying later requires no change to the engine.

@@ -2,7 +2,7 @@
 % Please edit documentation in R/altitude.R
 \name{pressureRatio}
 \alias{pressureRatio}
-\title{The barometric pressure as a fraction of a sea-level atmosphere}
+\title{The barometric pressure as a fraction of a standard atmosphere}
 \usage{
 pressureRatio(altitude = ALTITUDE_DEFAULT)
 }
