@@ -191,7 +191,7 @@ test_that("the app shows an imported case's physiology, and Apply keeps it", {
   with_mocked_bindings(
     gasLiveFromLink = function(query) imported,
     gasLiveStart = function(s) NULL,
-    gasLivePhysiology = function(s, settings, T) { applied <<- settings; NULL },
+    gasLivePhysiology = function(s, settings, T, ieRatio = NULL) { applied <<- settings; NULL },
     shiny::testServer(gasEngineServer, {
       session$setInputs(gasReady = 1)
       # the controls as the panel now shows the imported event, but for
@@ -256,4 +256,18 @@ test_that("app.js carries the bookmark as the query, before a fragment, and only
   expect_equal(run("?_inputs_&_values_&DT=x", "https://user@gas.example/"), "null")
   expect_equal(run("?_inputs_&_values_&DT=x", "http://127.0.0.1:4321/"),
                "http://127.0.0.1:4321/?_inputs_&_values_&DT=x")
+})
+
+test_that("the I:E ratio goes with a case both ways", {
+  s <- gasLiveNew()
+  s$ieRatio <- 3
+  q <- queryOf(gasEngineStanpumpRLink(s, 0))
+  rc <- shiny:::RestoreContext$new(q)
+  expect_equal(ieRatioFromInput(rc$values$ieRatio), 3)
+  expect_equal(gasLiveFromLink(q)$session$ieRatio, 3)
+  # an older link's control, and an unreadable value
+  DT <- list(Drug = "ventilation", Time = "0", Dose = "6.2", Units = GAS_VENTILATION_FGC_UNITS)
+  expect_equal(gasLiveFromLink(linkOf(DT, inputs = list(weight = 70, physiology_ie = 4)))$session$ieRatio, 4)
+  expect_equal(gasLiveFromLink(linkOf(DT, inputs = list(weight = 70, physiology_ie = 7)))$session$ieRatio,
+               GAS_IE_DEFAULT)
 })

@@ -104,17 +104,28 @@ gasLiveControls <- function() list(
   gasMetabolism = list(field = "metabolism", label = "Metabolism (multiple of normal)",
                        scale = 1, min = GAS_METABOLISM_MIN, max = GAS_METABOLISM_MAX, step = 0.1),
   gasShunt = list(field = "shunt", label = "Shunt (%)", scale = 100, min = 0, max = 50, step = 1),
+  # the two stanpumpR's Physiology panel has for a ventilated patient
+  # (R/physiology.R), so a case carried either way keeps them (step 6)
+  gasRQ = list(field = "respiratoryQuotient", label = "Respiratory quotient",
+               scale = 1, min = GAS_RQ_MIN, max = GAS_RQ_MAX, step = GAS_RQ_STEP),
+  gasBicarbonate = list(field = "bicarbonate", label = "Bicarbonate (mEq/L)",
+                        scale = 1, min = GAS_BICARBONATE_MIN, max = GAS_BICARBONATE_MAX,
+                        step = GAS_BICARBONATE_STEP),
   gasEndobronchial = list(field = "endobronchial", label = "Endobronchial intubation",
                           scale = 1, min = 0, max = 1, step = 1))
 
 gasLiveControlInputs <- function()
 {
   normal <- gasLiveControlValues(physiologyEventNormal())
-  lapply(names(gasLiveControls()), function(id) {
+  c(lapply(names(gasLiveControls()), function(id) {
     k <- gasLiveControls()[[id]]
     if (id == "gasEndobronchial") shiny::checkboxInput(id, k$label, FALSE)
     else shiny::sliderInput(id, shiny::HTML(k$label), k$min, k$max, normal[[id]], step = k$step)
-  })
+  }),
+  # One setting for the whole run, as in stanpumpR (gasInspiratoryFraction())
+  list(shiny::selectInput("gasIE", "I:E ratio",
+                          stats::setNames(unname(GAS_IE_RATIOS), names(GAS_IE_RATIOS)),
+                          selected = GAS_IE_DEFAULT)))
 }
 
 # A physiology event's settings as the controls show them: scaled, held to
@@ -132,8 +143,8 @@ gasLiveControlValues <- function(event)
 #'
 #' The settings in force at the time shown, with only the controls the user
 #' moved since the panel last showed them: an imported or earlier event's
-#' setting that no control moved, or that no control has (the respiratory
-#' quotient, the bicarbonate, a value past a slider's range), is kept
+#' setting that no control moved, or that no control has (the liver, renal
+#' and GI multiples, a value past a slider's range), is kept
 #' (Devin's review of PR 1209).
 #'
 #' @param inForce the settings in force (physiologyEventInForce())
@@ -196,7 +207,7 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
         shiny::updateNumericInput(session, "gasAge", value = p$age)
         shiny::updateSelectInput(session, "gasSex", selected = p$sex)
         shiny::updateCheckboxInput(session, "gasAdjustToFFM", value = !isFALSE(p$adjustToFFM))
-        showPhysiology(physiologyEventInForce(live$events, 0))
+        showPhysiology(physiologyEventInForce(live$events, 0), live$ieRatio)
         if (length(linked$notes) > 0)
           shiny::showNotification(paste(linked$notes, collapse = " "), type = "warning", duration = 15)
         return(send(gasLiveStart(live)))
@@ -238,7 +249,8 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
   shown <- gasLiveControlValues(physiologyEventNormal())
   tubeSet <- FALSE
   # The panel shows a physiology event's settings
-  showPhysiology <- function(event) {
+  showPhysiology <- function(event, ieRatio = GAS_IE_DEFAULT) {
+    shiny::updateSelectInput(session, "gasIE", selected = checkIERatio(ieRatio))
     shown <<- gasLiveControlValues(event)
     for (id in setdiff(names(shown), "gasEndobronchial"))
       shiny::updateSliderInput(session, id, value = shown[[id]])
@@ -262,9 +274,15 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
     T <- as.numeric(input$gasApplyAt$time) / 60
     controls <- lapply(stats::setNames(nm = names(gasLiveControls())), function(id)
       if (id == "gasEndobronchial") as.numeric(isTRUE(input[[id]])) else input[[id]])
-    settings <- gasLiveAppliedSettings(physiologyEventInForce(live$events, T), controls, shown)
-    send(gasLivePhysiology(live, settings, T))
-    showPhysiology(settings)
+    inForce <- physiologyEventInForce(live$events, T)
+    settings <- gasLiveAppliedSettings(inForce, controls, shown)
+    ratio <- ieRatioFromInput(input$gasIE)
+    # An Apply that changes only the I:E ratio records no event, as in
+    # stanpumpR (R/physiologyApply.R)
+    same <- isTRUE(all(abs(settings - unlist(inForce)[PHYSIOLOGY_EVENT_FIELDS]) < 1e-12))
+    send(if (same && ratio != live$ieRatio) gasLiveIERatio(live, ratio, T)
+         else gasLivePhysiology(live, settings, T, ieRatio = ratio))
+    showPhysiology(settings, live$ieRatio)
   }))
   invisible()
 }

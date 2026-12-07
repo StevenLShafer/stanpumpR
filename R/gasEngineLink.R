@@ -112,7 +112,9 @@ gasEngineStanpumpRLink <- function(s, T, base = "https://stanpumpr.io/")
               maximum = enc(maximum), minimum = enc(0))
   values <- c(DT = utils::URLencode(as.character(jsonlite::toJSON(doses)), reserved = TRUE),
               doseTableFormat = enc("minutes/relative"),
-              ET = utils::URLencode(as.character(jsonlite::toJSON(events, digits = NA)), reserved = TRUE))
+              ET = utils::URLencode(as.character(jsonlite::toJSON(events, digits = NA)), reserved = TRUE),
+              # the I:E ratio applied, as stanpumpR's bookmark keeps it
+              ieRatio = enc(checkIERatio(s$ieRatio)))
   paste0(base, "?_inputs_&", paste(names(inputs), inputs, sep = "=", collapse = "&"),
          "&_values_&", paste(names(values), values, sep = "=", collapse = "&"))
 }
@@ -151,6 +153,11 @@ gasLiveFromLink <- function(query)
   # 1209)
   raw <- gasLinkValue(f$values, "DT")
   if (is.null(raw)) return(NULL)
+  # The I:E ratio applied (stanpumpR's onRestored(): the bookmark's value, or
+  # an older link's control), read as untrusted input
+  ie <- gasLinkValue(f$values, "ieRatio")
+  if (is.null(ie)) ie <- gasLinkValue(f$inputs, "physiology_ie")
+  s$ieRatio <- ieRatioFromInput(ie)
   restored <- restoredDoseTable(raw, getDrugDefaultsGlobal())
   DT <- restored$table
   if (isTRUE(restored$changed))
