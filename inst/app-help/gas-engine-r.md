@@ -25,6 +25,10 @@ Like a real machine, the screen raises alarms in its header, the reading that ra
 
 They are not silenced and have no limits to set: they are there to be noticed, and to be fixed at the machine. The same alarms show on the machine screen of stanpumpR's own Visualizer.
 
+## On a phone or a tablet
+
+GasEngineR works on a phone and a tablet. Held upright, the machine is at the top, as wide as the screen, and the panel is below it, to scroll to; on a phone the machine is small that way, so turn it sideways, where the machine fills the height and the panel is beside it. The arrows on the machine take a tap as they take a click.
+
 ## Time runs one way, and can be rewound
 
 Time runs forward. But the time bar can be moved back, and a change made at an earlier time is a change from there: what was set after it is dropped, and the case runs on from the change. The engine keeps the state of the patient at every change, so it does not run the whole case again.

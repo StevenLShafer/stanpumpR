@@ -351,22 +351,36 @@ const Machine = {
     fit() {
         const root = this.$(); if (!root || !this.page) return;
         const w = root.clientWidth, h = root.clientHeight; if (!(w > 0 && h > 0)) return;
-        const k = Math.min(w / MACHINE_W, h / MACHINE_H);
+        const companion = document.body.classList.contains('companion');
+        // The corner's buttons (not scaled): how far they reach in from the
+        // right, and down from the top
+        let corner = 0, below = 0;
+        if (!companion) for (const id of ['newWindow', 'machineWindow', 'graphsWindow']) {
+            const b = document.getElementById(id);
+            if (!b || b.hidden || getComputedStyle(b).display === 'none') continue;
+            const r = b.getBoundingClientRect();
+            corner = Math.max(corner, w - r.left + 8); below = Math.max(below, r.bottom + 6);
+        }
+        let k = Math.min(w / MACHINE_W, h / MACHINE_H);
+        // On a narrow window (a phone; GasEngineR step 13) the buttons would
+        // take most of a header scaled that small and lie over the screen:
+        // the screen is drawn below them instead
+        let top = (h - MACHINE_H * k) / 2, under = false;
+        if (corner > 0.4 * w && top < below) {
+            under = true;
+            k = Math.min(w / MACHINE_W, (h - below) / MACHINE_H);
+            top = below;
+            corner = 0;
+        }
         const x = (w - MACHINE_W * k) / 2;
-        this.page.style.transform = `translate(${x}px, ${(h - MACHINE_H * k) / 2}px) scale(${k})`;
+        this.page.style.transform = `translate(${x}px, ${top}px) scale(${k})`;
         // The header keeps clear of the window's own buttons, which are not
         // scaled: Close at the left, and in the first window M and New window
         // at the right.
         const head = this.page.querySelector('header');
-        const companion = document.body.classList.contains('companion');
-        head.style.paddingLeft = Math.max(22, (56 - x) / k) + 'px';
         // (the corner buttons measured, not a fixed 96 px: with Graphs beside
         // Anesthesia Machine and 3D they covered the clock; GasEngineR step 11)
-        let corner = 0;
-        if (!companion) for (const id of ['newWindow', 'machineWindow', 'graphsWindow']) {
-            const b = document.getElementById(id);
-            if (b && !b.hidden && getComputedStyle(b).display !== 'none') corner = Math.max(corner, w - b.getBoundingClientRect().left + 8);
-        }
+        head.style.paddingLeft = Math.max(22, (under ? 0 : 56 - x) / k) + 'px';
         head.style.paddingRight = Math.max(22, (corner - x) / k) + 'px';
     },
 

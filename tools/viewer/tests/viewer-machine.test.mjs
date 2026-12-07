@@ -687,3 +687,25 @@ test('the machine screen\'s clock is not under the window buttons', { skip }, as
   }
   assertClean(page);
 });
+
+// GasEngineR step 13: on a phone the window buttons would lie over the screen
+// scaled that small, so it is drawn below them
+test('on a narrow window the machine screen is drawn below the window buttons', { skip }, async t => {
+  const page = await open(t, MACHINE, '?t=1&view=machine');
+  await page.waitForFunction('Machine.built');
+  for (const [width, height] of [[390, 330], [844, 380], [1280, 800]]) {
+    await page.setViewport({ width, height });
+    await wait(200);
+    const overlap = await page.evaluate(() => {
+      const p = Machine.page.querySelector('header').getBoundingClientRect();
+      const boxes = ['newWindow', 'machineWindow', 'graphsWindow'].map(id => document.getElementById(id))
+        .filter(b => !b.hidden && getComputedStyle(b).display !== 'none').map(b => b.getBoundingClientRect());
+      const clock = Machine.page.querySelector('.mclock').getBoundingClientRect();
+      // the header's clock and title are not under a button
+      const hit = r => boxes.some(b => r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top);
+      return hit(clock) || hit(Machine.page.querySelector('.mtitle').getBoundingClientRect());
+    });
+    assert.equal(overlap, false, `the header lies under the buttons at ${width} x ${height}`);
+  }
+  assertClean(page);
+});
