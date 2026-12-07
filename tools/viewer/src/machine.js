@@ -167,6 +167,16 @@ const Machine = {
         if (kind === 'vaporizer') { const v = m.vaporizers.find(x => x.gas === gas); return v ? this.step(v.setting, k) : 0; }
         const f = m.flows.find(x => x.gas === gas); return f ? this.step(f.flow, k) : 0;
     },
+    // A setting the host refused: no longer pending
+    // (only the request it names, where it names one: a newer request for the
+    // same setting stays pending; CodeRabbit on PR 1208)
+    refuse(setting, id) {
+        if (!this.pending || !(setting in this.pending)) return;
+        if (id != null && this.pendingId && this.pendingId[setting] !== id) return;
+        delete this.pending[setting];
+        if (this.pendingAt) delete this.pendingAt[setting];
+        if (this.shown && this.m && this.built) this.draw(null, this.T);
+    },
     // The kind of control a pending setting belongs to
     kindOf(key) {
         if (key === 'ventilation') return 'ventilation';
@@ -190,8 +200,10 @@ const Machine = {
         if (next !== now) this.send(kind, gas, next);
     },
     send(kind, gas, value) {
-        const control = { setting: kind === 'ventilation' ? 'ventilation' : gas, kind, value, time: this.T };
+        this.requests = (this.requests || 0) + 1;
+        const control = { setting: kind === 'ventilation' ? 'ventilation' : gas, kind, value, time: this.T, id: this.requests };
         this.pending[control.setting] = value;
+        (this.pendingId = this.pendingId || {})[control.setting] = control.id;
         (this.pendingAt = this.pendingAt || {})[control.setting] = this.T;
         this.lastControl = control;
         const host = typeof viewerHost === 'function' ? viewerHost() : null;

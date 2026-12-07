@@ -1,0 +1,238 @@
+# GasEngineR's session (R/gasEngineLive.R): the real-time gas simulator,
+# whose machine-screen settings are dose-table rows at the time shown and
+# whose runs resume from saved engine states (Steven L. Shafer, 2026-12-07).
+
+test_that("a session starts ventilated on air, with every flowmeter and vaporizer on the machine", {
+  s <- gasLiveNew()
+  x <- gasLiveStart(s)
+  expect_equal(x$kind, "load")
+  expect_equal(range(x$run$t), c(0, 60 * GAS_LIVE_HORIZON))
+  expect_equal(x$run$live, list(top = 8, flow = 10 * 4 * x$run$mac))
+  expect_setequal(vapply(x$run$machine$vaporizers, function(v) v$gas, ""), GAS_LIVE_AGENTS)
+  expect_setequal(vapply(x$run$machine$flows, function(f) f$gas, ""), GAS_LIVE_FLOWS)
+  expect_equal(s$savedTimes, GAS_LIVE_HORIZON)
+})
+
+test_that("a setting changed at the time shown extends the run from there, and the next resumes from it", {
+  s <- gasLiveNew()
+  gasLiveStart(s)
+  a <- gasLiveSet(s, "sevoflurane", 2, 4)
+  expect_equal(a$kind, "extend")
+  expect_equal(a$from, 4)
+  expect_equal(a$to, 4 + GAS_LIVE_HORIZON)
+  expect_true(4 %in% s$savedTimes)
+  b <- gasLiveSet(s, "oxygen", 6, 6)
+  expect_equal(b$from, 6)
+  # The extension is the uninterrupted run of the same table, to the engine's step error
+  whole <- simulateGases(s$DT, weight = 70, age = 40, maximum = 6 + GAS_LIVE_HORIZON,
+                         height = 170, sex = "male", step = GAS_LIVE_STEP)
+  t <- b$run$t / 60
+  mid <- t > 8
+  expect_equal(b$run$p$lungs[mid],
+               stats::approx(whole$timeLine, whole$state$sevoflurane[, 2], t[mid], ties = "ordered")$y,
+               tolerance = 1e-3)
+  # More, from the end of the run the Visualizer has
+  m <- gasLiveMore(s, 6 + GAS_LIVE_HORIZON)
+  expect_equal(m$kind, "extend")
+  expect_equal(m$from, 6 + GAS_LIVE_HORIZON)
+  expect_null(gasLiveMore(s, 3))
+})
+
+test_that("a change at an earlier time rewinds the case to it", {
+  s <- gasLiveNew()
+  gasLiveStart(s)
+  gasLiveSet(s, "sevoflurane", 2, 4)
+  gasLiveSet(s, "oxygen", 6, 8)
+  x <- gasLiveSet(s, "air", 3, 5)
+  expect_false(any(s$DT$Drug == "oxygen" & s$DT$Time == 8))
+  expect_true(all(s$savedTimes <= 5 + GAS_LIVE_HORIZON + 1e-9))
+  expect_equal(x$from, 5)
+})
+
+test_that("another agent opened is drawn from the start; physiology resumes from the time shown", {
+  s <- gasLiveNew()
+  gasLiveStart(s)
+  gasLiveSet(s, "sevoflurane", 2, 3)
+  # The whole run from 0, as an extension, so the Visualizer keeps its time,
+  # pause and companion windows (Devin's review of PR 1208)
+  d <- gasLiveSet(s, "desflurane", 6, 5)
+  expect_equal(d$kind, "extend")
+  expect_equal(d$from, 0)
+  expect_null(d$seek)
+  expect_equal(d$run$drug, "desflurane")
+  expect_equal(s$agent, "desflurane")
+  # With physiology events every run is the whole case from 0: a run's
+  # scales, capacities and physiology steps are its window's
+  p1 <- gasLivePhysiology(s, c(temperature = 34), 7)
+  expect_equal(p1$kind, "extend")
+  expect_equal(p1$from, 0)
+  p2 <- gasLivePhysiology(s, c(temperature = 33), 9)
+  expect_equal(p2$from, 0)
+  expect_equal(nrow(s$events), 2)
+  expect_equal(length(p2$run$physiologySteps), 3)
+  p3 <- gasLivePhysiology(s, c(temperature = 33, cardiac = 0.5), 11)
+  expect_equal(p3$from, 0)
+  expect_equal(gasLiveSet(s, "oxygen", 2, 12)$from, 0)
+  expect_equal(gasLiveMore(s, 12 + GAS_LIVE_HORIZON)$from, 0)
+})
+
+test_that("unsustainable hypoxia stops the case; a change before the stop rescues it", {
+  s <- gasLiveNew()
+  gasLiveStart(s)
+  a <- gasLiveSet(s, "ventilation", 0, 3)
+  expect_false(is.null(a$stopped))
+  expect_gt(a$stopped, 3)
+  expect_equal(max(a$run$t) / 60, a$stopped, tolerance = 1e-6)
+  expect_null(gasLiveMore(s, a$stopped))
+  expect_error(gasLiveSet(s, "oxygen", 6, a$stopped + 1), "hypoxia")
+  b <- gasLiveSet(s, "ventilation", 6.2, a$stopped - 0.2)
+  expect_null(b$stopped)
+})
+
+test_that("a setting the machine does not have, or a value it cannot take, is refused", {
+  s <- gasLiveNew()
+  gasLiveStart(s)
+  expect_error(gasLiveSet(s, "propofol", 1, 1), "Unknown setting")
+  expect_error(gasLiveSet(s, "oxygen", -1, 1), "Invalid setting")
+  expect_error(gasLiveSet(s, "oxygen", 1, NA), "Invalid time")
+})
+
+test_that("a physiology change replaced at the same time is the change alone", {
+  # Devin's review of PR 1208: the state saved at the time of the replaced
+  # event had already taken its step
+  a <- gasLiveNew()
+  gasLiveStart(a)
+  gasLiveSet(a, "sevoflurane", 2, 1)
+  gasLivePhysiology(a, c(temperature = 32), 5)
+  x <- gasLivePhysiology(a, c(temperature = 35), 5)
+  b <- gasLiveNew()
+  gasLiveStart(b)
+  gasLiveSet(b, "sevoflurane", 2, 1)
+  y <- gasLivePhysiology(b, c(temperature = 35), 5)
+  expect_equal(x$run$p, y$run$p, tolerance = 1e-10)
+  expect_equal(x$run$t, y$run$t)
+})
+
+test_that("a shunt taken to 0 and back is one coherent run", {
+  # Devin's review of PR 1208: the arterial series is sent only where a
+  # shunt is in force, so a run from a later time could not be joined
+  s <- gasLiveNew()
+  gasLiveStart(s)
+  gasLiveSet(s, "sevoflurane", 2, 1)
+  a <- gasLivePhysiology(s, c(shunt = 0), 3)
+  b <- gasLivePhysiology(s, c(shunt = 0.1), 5)
+  expect_equal(b$from, 0)
+  expect_length(b$run$arterial, length(b$run$t))
+})
+
+test_that("a resumed run that starts below the threshold stops where it starts", {
+  # Devin's review of PR 1208: gasHypoxiaStop() gives a new case its grace
+  local_mocked_bindings(gasArterialOxygen = function(sim) data.frame(Time = c(5, 5.1, 9), SaO2 = c(40, 45, 60)))
+  expect_equal(gasLiveStop(list(), 5), 5)
+  expect_equal(gasLiveStop(list(), 0), 0)
+  local_mocked_bindings(gasArterialOxygen = function(sim) data.frame(Time = c(5, 6, 7), SaO2 = c(90, 70, 50)))
+  expect_equal(gasLiveStop(list(), 5), 7)
+})
+
+test_that("a stop at the run's end is a stop, and a stop where the run starts sends no run", {
+  s <- gasLiveNew()
+  local_mocked_bindings(gasLiveStop = function(sim, from) GAS_LIVE_HORIZON)
+  x <- gasLiveStart(s)
+  expect_equal(x$stopped, GAS_LIVE_HORIZON)
+  expect_equal(x$run$live$stop, 60 * GAS_LIVE_HORIZON)
+  expect_null(gasLiveMore(s, GAS_LIVE_HORIZON))
+  s2 <- gasLiveNew()
+  local_mocked_bindings(gasLiveStop = function(sim, from) 0)
+  y <- gasLiveStart(s2)
+  expect_equal(y$stopped, 0)
+  # One engine step, which replaces what the Visualizer had, paused at the stop
+  expect_true(y$pause)
+  expect_equal(range(y$run$t), c(0, 60 * GAS_LIVE_STEP))
+  expect_equal(y$run$live$stop, 0)
+})
+
+test_that("a stop where the run starts pauses the Visualizer at the stop", {
+  # CodeRabbit on PR 1208: the run already loaded must not play past it
+  shiny::testServer(gasEngineServer, {
+    sent <- list()
+    session$sendCustomMessage <- function(type, message) sent[[length(sent) + 1]] <<- list(type = type, message = message)
+    session$setInputs(gasWeight = 70, gasAge = 40, gasHeight = 170, gasSex = "male", gasReady = 1)
+    with_mocked_bindings(
+      session$setInputs(gasCardiac = 1, gasTemperature = 37, gasAltitude = 7000, gasHaemoglobin = 15,
+                        gasMetabolism = 1, gasShunt = 10, gasEndobronchial = FALSE,
+                        gasApplyAt = list(time = 0, at = 1)),
+      gasLiveStop = function(sim, from) 0)
+    last <- sent[[length(sent)]]
+    expect_equal(last$type, "gas-run")
+    expect_true(last$message$pause)
+    expect_equal(last$message$seek, 0)
+    expect_equal(max(last$message$run$t), 60 * GAS_LIVE_STEP)
+  })
+})
+
+test_that("a time past the run the server issued is refused, and a case has a longest", {
+  # Devin's review of PR 1208: the page's times are untrusted
+  s <- gasLiveNew()
+  gasLiveStart(s)
+  expect_error(gasLiveSet(s, "oxygen", 2, GAS_LIVE_HORIZON + 1), "past the run")
+  expect_error(gasLivePhysiology(s, c(temperature = 34), 1e6), "past the run")
+  expect_null(gasLiveMore(s, 1e6))
+  expect_null(gasLiveMore(s, GAS_LIVE_HORIZON / 2))
+  local_mocked_bindings(GAS_LIVE_MAX_MINUTES = 15)
+  s2 <- gasLiveNew()
+  gasLiveStart(s2)
+  m <- gasLiveMore(s2, GAS_LIVE_HORIZON)
+  expect_equal(m$to, 15)
+  expect_null(gasLiveMore(s2, 15))
+})
+
+test_that("the app's server starts the case, takes the machine's settings and sends the runs", {
+  shiny::testServer(gasEngineServer, {
+    sent <- list()
+    session$sendCustomMessage <- function(type, message) sent[[length(sent) + 1]] <<- list(type = type, message = message)
+    session$setInputs(gasWeight = 70, gasAge = 40, gasHeight = 170, gasSex = "male", gasReady = 1)
+    expect_equal(sent[[1]]$type, "gas-run")
+    expect_equal(sent[[1]]$message$kind, "load")
+    session$setInputs(gasControl = list(setting = "sevoflurane", value = 2, time = 120))
+    expect_equal(sent[[2]]$message$kind, "extend")
+    session$setInputs(gasMore = sent[[2]]$message$run$t[length(sent[[2]]$message$run$t)])
+    expect_equal(sent[[3]]$message$kind, "extend")
+  })
+})
+
+test_that("a rewind before an agent was opened draws the agent in force then", {
+  # CodeRabbit on PR 1208
+  s <- gasLiveNew()
+  gasLiveStart(s)
+  gasLiveSet(s, "sevoflurane", 2, 1)
+  expect_equal(gasLiveSet(s, "desflurane", 6, 5)$run$drug, "desflurane")
+  x <- gasLiveSet(s, "oxygen", 2, 4)
+  expect_equal(s$agent, "sevoflurane")
+  expect_equal(x$from, 0)
+  expect_equal(x$run$drug, "sevoflurane")
+})
+
+test_that("a change the engine refuses leaves the session as it was", {
+  # CodeRabbit on PR 1208: the vaporizers together past 100%
+  s <- gasLiveNew()
+  gasLiveStart(s)
+  gasLiveSet(s, "sevoflurane", 2, 3)
+  before <- mget(GAS_LIVE_FIELDS, envir = s, ifnotfound = list(NULL))
+  expect_error(gasLiveSet(s, "isoflurane", 99, 5))
+  after <- mget(GAS_LIVE_FIELDS, envir = s, ifnotfound = list(NULL))
+  expect_identical(after, before)
+  expect_equal(gasLiveSet(s, "oxygen", 2, 6)$from, 6)
+})
+
+test_that("the app tells the machine a refused setting, and the tube moves the shunt", {
+  shiny::testServer(gasEngineServer, {
+    sent <- list()
+    session$sendCustomMessage <- function(type, message) sent[[length(sent) + 1]] <<- list(type = type, message = message)
+    session$setInputs(gasWeight = 70, gasAge = 40, gasHeight = 170, gasSex = "male", gasReady = 1)
+    session$setInputs(gasControl = list(setting = "oxygen", value = 2, time = 1e6, id = 7))
+    last <- sent[[length(sent)]]
+    expect_equal(last$type, "gas-refuse")
+    expect_equal(last$message$setting, "oxygen")
+    expect_equal(last$message$id, 7)
+  })
+})

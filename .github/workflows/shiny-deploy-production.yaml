@@ -224,3 +224,27 @@ jobs:
             forceUpdate = TRUE
           )
         shell: Rscript {0}
+
+      # GasEngineR, the real-time gas simulator (R/gasEngineApp.R; Steven L.
+      # Shafer, 2026-12-07): a second app of the same package, at its own
+      # address, deployed from the same commit only once the Actions variable
+      # GASENGINE_APP_NAME names it on shinyapps.io.  It reads no secret and no
+      # config.yml.
+      - name: Deploy GasEngineR
+        if: steps.tip.outputs.current == 'true' && vars.GASENGINE_APP_NAME != ''
+        env:
+          SHINY_TOKEN: ${{ secrets.SHINY_TOKEN }}
+          SHINY_SECRET: ${{ secrets.SHINY_SECRET }}
+          GASENGINE_APP_NAME: ${{ vars.GASENGINE_APP_NAME }}
+          SHINY_ACCOUNT: ${{ vars.SHINY_ACCOUNT }}
+        run: |
+          dir.create("gasengine", showWarnings = FALSE)
+          file.copy(system.file("gasengine", "app.R", package = "stanpumpR"), "gasengine/app.R", overwrite = TRUE)
+          rsconnect::setAccountInfo(Sys.getenv("SHINY_ACCOUNT"), Sys.getenv("SHINY_TOKEN"), Sys.getenv("SHINY_SECRET"))
+          rsconnect::deployApp(
+            appName = Sys.getenv("GASENGINE_APP_NAME"), account = Sys.getenv("SHINY_ACCOUNT"),
+            appDir = "gasengine", appFiles = "app.R", forceUpdate = TRUE
+          )
+          cat("GasEngineR: deployed as ", Sys.getenv("GASENGINE_APP_NAME"), "\n",
+              file = Sys.getenv("GITHUB_STEP_SUMMARY"), append = TRUE, sep = "")
+        shell: Rscript {0}

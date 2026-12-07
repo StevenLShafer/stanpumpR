@@ -503,6 +503,9 @@ test('a live run\'s machine screen, in a frame, sends its settings to the host a
   const frame = page.frames().find(f => f.url().includes('view=machine'));
   await frame.waitForFunction('Player.run && Machine.built');
   await frame.evaluate(() => { Player.pause(); Player.seek(100); });
+  // The host reads the time shown and seeks through the window (GasEngineR's
+  // inst/www/gas-engine.js): a top-level const is not a property of the window
+  assert.equal(await page.evaluate(() => document.getElementById('live').contentWindow.Player.T), 100);
   const half = MACHINE.t[MACHINE.t.length >> 1];
   // Oxygen at 3 L/min up one step, to 3.5; air down to 2.5
   const click = (kind, gas, dir) => frame.evaluate((kind, gas, dir) =>
@@ -544,6 +547,17 @@ test('a live run\'s machine screen, in a frame, sends its settings to the host a
   const after = await frame.evaluate(() => { Player.seek(100); return [Machine.tubes.find(x => x.f.gas === 'oxygen').value.textContent,
     Machine.tubes.find(x => x.f.gas === 'air').value.textContent]; });
   assert.deepEqual(after, ['3.50', '2.50']);
+  // A setting the host refuses: the machine shows the one in force again
+  // (CodeRabbit on PR 1208)
+  // A refusal of an earlier request leaves a newer one for the same setting
+  // pending; the refusal of the newer one clears it
+  const airId = await frame.evaluate(() => Machine.pendingId.air);
+  await page.evaluate(id => document.getElementById('live').contentWindow.postMessage({ type: 'stanpumpR-viewer-refuse', setting: 'air', id: id - 1 }, location.origin), airId);
+  await page.evaluate(() => new Promise(r => setTimeout(r, 100)));
+  assert.equal(await frame.evaluate(() => Machine.pending.air), 2.5);
+  await page.evaluate(id => document.getElementById('live').contentWindow.postMessage({ type: 'stanpumpR-viewer-refuse', setting: 'air', id }, location.origin), airId);
+  await frame.waitForFunction('!("air" in Machine.pending)');
+  assert.notEqual(await frame.evaluate(() => Machine.tubes.find(x => x.f.gas === 'air').value.textContent), '2.50');
   // The steps land on the marks and stop at the limits
   const steps = await frame.evaluate(() => [machineStep(0.9, 1, 'flow'), machineStep(1, 1, 'flow'), machineStep(1, -1, 'flow'),
     machineStep(0, -1, 'flow'), machineStep(15, 1, 'flow'), machineStep(17, 1, 'vaporizer', 'desflurane'),
