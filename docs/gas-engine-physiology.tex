@@ -965,7 +965,16 @@ rest is carbon dioxide.
 
 \subsection{Oxygen consumption}\label{sec:vo2}
 
-Resting oxygen consumption is 3.5~mL/kg/min STPD, 245~mL/min at 70~kg. Two
+Resting oxygen consumption is 245~mL/min STPD at 70~kg, 3.5~mL/kg/min, and
+for any other patient in proportion to the cardiac output, which scales
+allometrically: $10\,W^{0.75}$~mL/min with the weight alone (Brody and
+Kleiber's metabolic rate), and following the lean and fat flows by body
+composition, so that excess fat adds little. The share of the delivered
+oxygen the body takes is then the same at every size. Until 7 December 2026
+it was 3.5~mL/kg/min of total weight: a 3.5~kg neonate consumed 12~mL/min,
+half of what neonates do, and took 11\% of the oxygen delivered, while a
+200~kg patient took 44\% (Richard Epstein's review of the engine; Shafer,
+7 December 2026: \quoted{Scale oxygen consumption allometrically}). Two
 settings change it.
 
 The \textbf{Metabolism} slider multiplies it, from 0.5 to 2 times normal, for
@@ -1448,14 +1457,19 @@ starts.} The default ventilation is therefore not a convention but the
 solution of the engine's own relations: the ventilation set at which, with a
 fresh gas flow of the same rate, the alveolar ventilation excretes the
 production at the alveolar tension that goes with an arterial 40. At 70~kg
-that is 4.5~L/min, and it is in proportion to weight, 64~mL/kg/min, because
-\quoted{Physicians set up default ventilation per kg.} When a gas is started,
+that is 4.5~L/min, and it is in proportion to the oxygen consumption, so
+that the carbon dioxide opens at 40~mmHg at every size: 0.5~L/min at
+3.5~kg, 6.4 for a man of 150~kg. It is still read from the weight the
+clinician enters (\quoted{Physicians set up default ventilation per kg});
+from 29 November to 7 December 2026 it was 64~mL/kg/min, which with the
+allometric consumption would have opened a 150~kg man at an arterial
+carbon dioxide near 28~mmHg. When a gas is started,
 the dose table adds air at the same rate as the ventilator, unless a carrier
 is already flowing: \quoted{That will open the plot with a patient who is
 ventilated and at least on room air.}
 
-The fresh gas adds 1.7~L/min to it: the patient receives 6.2~L/min,
-88~mL/kg/min.
+The fresh gas adds 1.7~L/min to it: the patient receives 6.2~L/min at
+70~kg.
 
 That is the default of a ventilation row in the unit \code{L/min}, a
 ventilator without fresh gas compensation. Since 3 December 2026 the row's

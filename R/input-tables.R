@@ -81,7 +81,7 @@ tickedRows <- function(x) {
 # row it adds is visible and editable in the table rather than being a hidden
 # engine default.  Returns DT untouched when there is nothing to do, so callers
 # can use identicalTable() to see whether anything changed.
-ensureGasVentilation <- function(DT, weight = 70, reference = NULL) {
+ensureGasVentilation <- function(DT, weight = 70, reference = NULL, body = NULL) {
   if (!is.data.frame(DT) || !all(c("Drug", "Time", "Dose", "Units") %in% names(DT))) return(DT)
 
   drug <- as.character(DT$Drug)
@@ -90,13 +90,13 @@ ensureGasVentilation <- function(DT, weight = 70, reference = NULL) {
   # writes for a drug just named
   if (!any(drug %in% gasDrugNames())) return(DT)
 
-  default <- as.character(defaultGasVentilation(weight))
+  default <- as.character(defaultGasVentilation(weight, body = body))
   # A ventilation row the rules add, or complete, is in the fresh gas
   # compensation unit, the ventilation row's default since 2026-12-03 (Steven
   # L. Shafer, 2026-12-02: the Stanford Primus has a fresh gas decoupling
   # valve).  A row that has a unit, the user's or a link's, keeps it.
   defaultUnits <- GAS_VENTILATION_FGC_UNITS
-  defaultFGC <- as.character(defaultGasVentilation(weight, compensated = TRUE))
+  defaultFGC <- as.character(defaultGasVentilation(weight, compensated = TRUE, body = body))
   vent <- which(drug == "ventilation")
   # a row in the fresh gas compensation unit (GAS_VENTILATION_FGC_UNITS)
   # takes that unit's default and floor
@@ -109,8 +109,8 @@ ensureGasVentilation <- function(DT, weight = 70, reference = NULL) {
   # assures oxygenation on room air.  The ventilator can start faster than
   # that setting, but not slower").  Only the earliest row: a later one may
   # go lower, and the simulation stops if the patient cannot sustain it.
-  floor <- minimumGasVentilation(weight)
-  floorFGC <- minimumGasVentilation(weight, compensated = TRUE)
+  floor <- minimumGasVentilation(weight, body = body)
+  floorFGC <- minimumGasVentilation(weight, compensated = TRUE, body = body)
   # ... the earliest the simulation will keep (a row with no time or units is
   # dropped by cleanDoseTable(); CodeRabbit on PR 1142), and of two at one
   # time the last, which is the one the engine reads (Devin and CodeRabbit)
@@ -126,7 +126,7 @@ ensureGasVentilation <- function(DT, weight = 70, reference = NULL) {
     for (col in c("Time", "Units")) DT[[col]] <- as.character(DT[[col]])
     DT$Time[unfinished][!filled(DT$Time[unfinished])]   <- "0"
     DT$Units[unfinished][!filled(DT$Units[unfinished])] <- defaultUnits
-    return(ensureGasVentilation(DT, weight, reference))
+    return(ensureGasVentilation(DT, weight, reference, body))
   }
   first <- gasEarliestRow(as.character(DT$Time), if (length(kept) > 0) kept else vent, reference)
   if (length(first) == 1 && fgc(first)) floor <- floorFGC
@@ -154,7 +154,7 @@ ensureGasVentilation <- function(DT, weight = 70, reference = NULL) {
     DT$Dose[bad] <- ifelse(fgc(bad), defaultFGC, default)
     DT$Dose[slow] <- as.character(floor)
     # ... and with the rows repaired, the floor for the earliest of them
-    if (length(bad) > 0) return(ensureGasVentilation(DT, weight, reference))
+    if (length(bad) > 0) return(ensureGasVentilation(DT, weight, reference, body))
   }
   DT
 }
@@ -325,7 +325,7 @@ roundGasFlows <- function(DT) {
 # ensureGasVentilation(), whose rate it reads.  Like the other rules it writes
 # a visible, editable row, not a hidden engine default, and returns DT
 # untouched when there is nothing to do.
-ensureGasAir <- function(DT, weight = 70, altitude = 0, reference = NULL) {
+ensureGasAir <- function(DT, weight = 70, altitude = 0, reference = NULL, body = NULL) {
   if (!is.data.frame(DT) || !all(c("Drug", "Time", "Dose", "Units") %in% names(DT))) return(DT)
   unchanged <- DT
 
@@ -377,7 +377,7 @@ ensureGasAir <- function(DT, weight = 70, altitude = 0, reference = NULL) {
   supplied <- flow[["oxygen"]] + AIR_FRACTION_O2 * flow[["air"]]
   # the flowmeters read a volume at the ambient pressure, which holds fewer
   # molecules at altitude (Devin on PR 1147: 0.47 L/min at 5,000 m)
-  consumed <- gasOxygenAtFlowmeter(weight) / ratio
+  consumed <- gasOxygenAtFlowmeter(weight, body) / ratio
   # At altitude the fresh gas is air and oxygen in the proportion whose
   # inspired oxygen is sea-level air's (Steven L. Shafer, 2026-12-01: "Yes to
   # adding oxygen when at altitude"), the two together at the ventilation's
@@ -472,10 +472,10 @@ gasRulePressureRatio <- function(altitude = 0) {
 
 # The oxygen a patient consumes, L/min as a flowmeter reads it (dry, at
 # GAS_FLOWMETER_TEMPERATURE): the fresh gas must bring at least this much.
-gasOxygenAtFlowmeter <- function(weight = 70) {
+gasOxygenAtFlowmeter <- function(weight = 70, body = NULL) {
   weight <- suppressWarnings(as.numeric(weight))
   if (length(weight) != 1 || !is.finite(weight) || weight <= 0) weight <- 70
-  getGasBody(weight)$VO2 * (273.15 + GAS_FLOWMETER_TEMPERATURE) / 273.15
+  GAS_VO2_70KG * gasMetabolicSize(weight, body) * (273.15 + GAS_FLOWMETER_TEMPERATURE) / 273.15
 }
 
 # The setting of one gas in force at `start`: the dose of its last row at or
@@ -562,11 +562,11 @@ gasFlowsAtStart <- function(time, start, reference = NULL) {
 # then ventilation (which replaces a 0), then air (at the ventilation's rate).
 # Returns DT untouched when no rule applies, so callers can detect a change
 # with identicalTable().
-applyGasTableRules <- function(DT, weight = 70, altitude = 0, reference = NULL) {
+applyGasTableRules <- function(DT, weight = 70, altitude = 0, reference = NULL, body = NULL) {
   DT <- ensureGasOxygen(DT, altitude, reference)
   DT <- roundGasFlows(DT)
-  DT <- ensureGasVentilation(DT, weight, reference)
-  ensureGasAir(DT, weight, altitude, reference)
+  DT <- ensureGasVentilation(DT, weight, reference, body)
+  ensureGasAir(DT, weight, altitude, reference, body)
 }
 
 # The dose table held to its row limit: at most MAX_DOSE_ROWS - 1 rows, blank

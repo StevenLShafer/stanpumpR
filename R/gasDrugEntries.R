@@ -784,7 +784,8 @@ gasBloodGasEntries <- function(sim, xout, phStat = FALSE, carbonDioxideOnly = FA
       # (of several rows at the starting time the engine reads the last,
       # CodeRabbit on PR 1186)
       first <- max(which(rows$Time == rows$Time[1]))
-      usual <- defaultGasVentilation(sim$weight, compensated = rows$Compensated[first])
+      usual <- defaultGasVentilation(sim$weight, compensated = rows$Compensated[first],
+                                     body = sim$body)
       vent <- function(y) data.frame(Time = sim$timeLine, Y = y)
       e <- gasEntry(drug = s[["ventilation"]], alveolar = vent(set), brain = vent(sim$ventilation),
                     xout = xout, drugDefaults = NULL, unitLabel = "L/min",

@@ -1175,7 +1175,8 @@ physiologyPanel <- function()
         min = GAS_METABOLISM_MIN, max = GAS_METABOLISM_MAX,
         value = GAS_METABOLISM_DEFAULT, step = GAS_METABOLISM_STEP
       ),
-      paste("Oxygen consumption as a multiple of normal, 3.5 mL/kg/min.",
+      paste("Oxygen consumption as a multiple of normal: 245 mL/min at",
+            "70 kg, and in proportion to the cardiac output at other sizes.",
             "Body temperature acts on it as well: it falls 6.9% per degree",
             "(a Q10 of 2.0, Tveita and Sieck 2022), to 71% of normal at",
             "32 \u00b0C, which is why patients are cooled for cardiac and",

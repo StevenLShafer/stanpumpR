@@ -155,10 +155,16 @@ Circuit, $V_c$ (semi-closed circuit only) & 8 & \\
 
 Cardiac output at 70 kg is 5 L/min (\code{GAS_DEFAULT_CO_70KG}).
 
-Oxygen consumption at rest is $\dot V_{O_2}^{0} = 0.0035\,W$ L/min STPD
-(3.5 mL/kg/min of total weight $W$, \code{body$VO2}).
+Oxygen consumption at rest is 0.245 L/min STPD at 70~kg
+(\code{GAS_VO2_70KG}, 3.5 mL/kg/min) and, for any other patient, in
+proportion to the cardiac output (section~\ref{sec:scaling}):
+\[
+  \dot V_{O_2}^{0} = 0.245\,\frac{\Qco}{5}\ \text{L/min}
+\]
+(\code{body$VO2}), so the share of the delivered oxygen the body takes is
+the same at every size.
 
-\subsection{Scaling to the patient}
+\subsection{Scaling to the patient}\label{sec:scaling}
 
 \textbf{By body composition}, when the patient's height, age and sex are
 given and the fat-free-mass switch is on. Let FFM be the Al-Sallami fat-free
@@ -184,7 +190,19 @@ The reference man is the 70 kg standard exactly.
 \textbf{Linearly}, otherwise, as GasMan does: every alveolar and tissue volume is the
 standard times $W/70$ (the semi-closed circuit's 8~L is the machine's and is
 not scaled, in either case), $\Qco = 5\,(W/70)^{0.75}$, and the shares are those of
-Table~\ref{tab:body}.
+Table~\ref{tab:body}. With this scaling the oxygen consumption is
+$0.245\,(W/70)^{0.75}$ L/min, $10.0\,W^{0.75}$ mL/min, Brody's and Kleiber's
+allometric metabolic rate; by body composition it follows the lean and fat
+flows, so excess fat adds little.
+
+Until 7 December 2026 the oxygen consumption was 3.5~mL/kg/min of total
+weight while the cardiac output was allometric, so the share of the
+delivered oxygen consumed was 0.11 at 3.5~kg and 0.44 at 200~kg against 0.24
+at 70~kg; a neonate consumed half of what neonates do, and a very large
+patient's venous blood was desaturated, and through the shunt his arterial
+blood. Richard Epstein pointed this out in his review of the engine
+(Shafer, 7 December 2026: ``Scale oxygen consumption allometrically''). GasMan
+has no oxygen, so the validation against it is unchanged.
 
 The default minute ventilation to set (\code{defaultGasVentilation()}) is
 the one at which a fresh gas flow of the same rate holds the arterial carbon
@@ -195,20 +213,23 @@ and with $d$ the dead-space fraction, $\phi$ the inspiratory fraction at an
 I:E ratio of 1:2 and $e$ the fresh gas's expansion
 (section~\ref{sec:circuit})
 \[
-  \MV^{\text{set}} = \frac{\VA^{40}}{(1 - d)\,(1 + \phi\,e)}\;\frac{W}{70}
-  = 4.5\;\frac{W}{70}\ \text{L/min},
+  \MV^{\text{set}} = \frac{\VA^{40}}{(1 - d)\,(1 + \phi\,e)}\;\frac{\dot V_{O_2}^{0}}{0.245}
+  = 4.5\;\frac{\dot V_{O_2}^{0}}{0.245}\ \text{L/min},
 \]
-rounded to 0.1~L/min from 1~L/min and to two significant figures below it.
-It is in proportion to total weight, as the oxygen consumption is, in both
-cases. The dose table starts a gas with air at the same rate. That is the
+rounded to 0.1~L/min from 1~L/min and to two significant figures below it
+(\code{gasMetabolicSize()} is the ratio). It is in proportion to the oxygen
+consumption, and so to the carbon dioxide production, which holds the
+arterial 40 at every size: the patient's own consumption where the app
+knows the patient, otherwise $(W/70)^{0.75}$. From 29 November to 7 December
+2026 it was in proportion to total weight, as the consumption then was. The dose table starts a gas with air at the same rate. That is the
 default of a ventilation row in the unit \code{L/min}. A row in the unit
 \code{L/min (FGC)}, fresh gas compensation (section~\ref{sec:circuit}), which
 is the unit of a row the dose table adds (since 3 December 2026; Shafer,
 2 December 2026), is delivered as set, so its default is the same expression
 without the fresh gas's term,
 \[
-  \MV^{\text{set}} = \frac{\VA^{40}}{1 - d}\;\frac{W}{70}
-  = 6.2\;\frac{W}{70}\ \text{L/min},
+  \MV^{\text{set}} = \frac{\VA^{40}}{1 - d}\;\frac{\dot V_{O_2}^{0}}{0.245}
+  = 6.2\;\frac{\dot V_{O_2}^{0}}{0.245}\ \text{L/min},
 \]
 the same ventilation delivered.
 
@@ -817,7 +838,7 @@ was.
 Oxygen consumption in force, in L/min STPD (\code{gasOxygenConsumption()}),
 is
 \begin{equation}
-  \dot V_{O_2} = 0.0035\,W \times M \times 2.0^{(T - 37)/10},
+  \dot V_{O_2} = \dot V_{O_2}^{0} \times M \times 2.0^{(T - 37)/10},
   \label{eq:vo2}
 \end{equation}
 with $M$ the Metabolism multiple, 0.5 to 2 (\code{GAS_METABOLISM_MIN},
@@ -852,7 +873,7 @@ output''; \code{gasBodyMetabolism()}, \code{gasMetabolicCardiacFactor()}):
   \label{eq:qmetabolism}
 \end{equation}
 with $Q_0$ the body's normal output, $c$ the Cardiac output slider's
-multiple, $\dot V_{O_2,0} = 0.0035\,W$ the normal consumption (L/min STPD) and
+multiple, $\dot V_{O_2,0} = \dot V_{O_2}^{0}$ the normal consumption (L/min STPD) and
 $k$ (\code{GAS_CARDIAC_OUTPUT_PER_VO2}) the slope of cardiac output on oxygen
 uptake in submaximal exercise, about 5 to 6~L/min per L/min, Claude's choice
 and a decision for Shafer. Only the slider's part of the consumption enters:
@@ -1663,15 +1684,15 @@ that a ventilated patient starts oxygenated (\code{applyGasTableRules()} in
 \item A ventilation row typed without a rate takes the default of
   section~\ref{sec:circuit} for its unit (4.5~L/min at 70~kg in
   \code{L/min}, 6.2 in \code{L/min (FGC)}, the unit of a row the rules add),
-  in proportion to weight. The earliest ventilation row is raised to at
-  least $\MV^{\min} = 0.050\,W$~L/min in \code{L/min}
-  (\code{GAS_VENTILATION_MIN_PER_KG}; 3.5~L/min at 70~kg, at which a patient
+  in proportion to the oxygen consumption. The earliest ventilation row is raised to at
+  least $\MV^{\min} = 3.5\,\dot V_{O_2}^{0}/0.245$~L/min in \code{L/min}
+  (\code{GAS_VENTILATION_MIN_70KG}; 3.5~L/min at 70~kg, at which a patient
   on air settles at a saturation of about 91\%), and $6.2/4.5$ times that in
   \code{L/min (FGC)} (4.8~L/min), never more than the default; later rows
   may go lower.
 \item If the fresh gas in force when the ventilation starts brings less
   oxygen than the patient consumes, $Q_{O_2} + 0.2093\,Q_{\text{air}} <
-  0.0035\,W\,(293.15/273.15)/r$ L/min at the flowmeters
+  \dot V_{O_2}^{0}\,(293.15/273.15)/r$ L/min at the flowmeters
   (\code{gasOxygenAtFlowmeter()}), and the user has set no air flow above 0,
   air is added at the ventilation's rate (at altitude, air and oxygen
   together at that rate, in the proportion of the next item).

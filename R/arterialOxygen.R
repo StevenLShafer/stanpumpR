@@ -61,7 +61,7 @@
 # the same VO2 the gas engine draws from the alveoli, so the gas and the
 # blood agree; the alveolar oxygen itself is the engine's balance of the
 # inspired oxygen, the alveolar ventilation (after dead space) and VO2
-# (3.5 mL/kg/min, getGasBody()), with the cardiac output allometric in weight.
+# (245 mL/min at 70 kg, in proportion to the cardiac output, getGasBody()).
 #
 # NOT MODELLED.  Hypoxic pulmonary vasoconstriction, which over minutes
 # diverts blood from the unventilated lung, so the shunt falls from about

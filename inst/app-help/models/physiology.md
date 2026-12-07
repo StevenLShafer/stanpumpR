@@ -505,7 +505,7 @@ The dose table's rules keep a run from starting there. When the ventilator
 is turned on, air is set to its rate unless the fresh gas already brings
 at least the oxygen the patient consumes (0.26 L/min at 70 kg), and the
 ventilator may not start below 4.8 L/min at 70 kg in its default unit,
-`L/min (FGC)`, or below 50 mL/kg/min (3.5 L/min at 70 kg) in `L/min`, where
+`L/min (FGC)`, or below 3.5 L/min at 70 kg in `L/min` (both in proportion to the oxygen consumption at other sizes), where
 the air adds to the breath: at either, a patient on air at the same rate
 settles above 90 per cent saturation. At altitude oxygen is added with the
 air, in the proportion that gives the inspired oxygen of air at sea level:
@@ -639,7 +639,7 @@ fresh gas adds nothing to it. A ventilation row the dose table adds is in
 that unit, and for a ventilator without compensation you choose `L/min`
 instead. Because it is the row's unit, compensation can be turned on or off
 at any time in a case with another ventilation row. The default for a row in
-`L/min (FGC)` is 6.2 L/min at 70 kg, 89 mL/kg/min, where the plain unit's is
+`L/min (FGC)` is 6.2 L/min at 70 kg, where the plain unit's is
 4.5, because with air at the ventilation's rate it is the same ventilation
 delivered and so the same arterial carbon dioxide of 40 mmHg. Nothing is
 rebreathed once the flowmeters read the ventilation set (plus any uptake)
@@ -669,10 +669,36 @@ both from the lungs' gas. Two sliders in the Physiology panel set them, shown
 while the dose table has a ventilation row (Steven Shafer, 26 November 2026).
 
 **Metabolism** (0.5 to 2 times normal) multiplies the oxygen consumed, which
-is 3.5 mL/kg/min at 1: 245 mL/min for a 70 kg patient. Use it for a patient
+at 1 is 245 mL/min for a 70 kg patient (3.5 mL/kg/min) and, for any other
+patient, in proportion to the cardiac output, which scales allometrically
+(below). Use it for a patient
 whose oxygen consumption is not the usual one, a shivering patient for
 example. stanpumpR does not choose a value for any condition; the slider is
 the user's estimate.
+
+**Oxygen consumption scales with size as the cardiac output does**
+(Steven Shafer, 7 December 2026, after Richard Epstein's review of the gas
+engine: "Scale oxygen consumption allometrically"). The normal oxygen
+consumption is 245 mL/min at 70 kg and, for any other patient, 245 mL/min
+times the patient's cardiac output over 5 L/min. With the weight alone that
+is 10 x weight^0.75 mL/min, the allometric metabolic rate of Brody and
+Kleiber; by body composition (the Patient Profile's fat-free mass switch on)
+it follows the lean and fat flows, so excess fat adds little. The body then
+takes the same share of the oxygen delivered at every size. Until 7
+December 2026 it was 3.5 mL/kg/min of total weight, while the cardiac output
+was already allometric: a 3.5 kg neonate consumed 12 mL/min, half of what
+neonates do, and a 200 kg patient took 44 per cent of the oxygen delivered,
+against 24 per cent at 70 kg, which desaturated his venous blood and,
+through the shunt, his arterial blood. The default ventilation follows the
+oxygen consumption, so the carbon dioxide still opens at 40 mmHg at every
+size:
+
+| Patient | Oxygen consumption (mL/min) | Default ventilation, `L/min (FGC)` |
+|---|---|---|
+| 3.5 kg neonate | 27 (was 12) | 0.65 L/min (was 0.31) |
+| 20 kg child | 97 (was 70) | 2.4 L/min (was 1.8) |
+| 70 kg man, 170 cm, 35 years | 245 | 6.2 L/min |
+| 150 kg man, 170 cm, 35 years | 347 (was 525) | 8.8 L/min (was 13.3) |
 
 **Cardiac output follows the Metabolism slider** (Steven Shafer, 4 December
 2026: "Let cardiac output follow oxygen consumption, so that a raised
@@ -681,7 +707,7 @@ metabolism raises the output"). The gas engine raises the cardiac output by
 cardiac output on oxygen uptake in exercise (about 5 to 6 L/min per L/min):
 
 ```
-cardiac output = Cardiac output slider x (normal output + 5.5 x (Metabolism - 1) x 3.5 mL/kg/min)
+cardiac output = Cardiac output slider x (normal output + 5.5 x (Metabolism - 1) x normal oxygen consumption)
 ```
 
 For a 70 kg patient twice the metabolism raises 5 L/min to 6.35, and half
@@ -704,7 +730,7 @@ why patients are cooled during cardiovascular and brain surgery"). The engine
 uses a Q10 of 2.0, so consumption halves for every 10 °C of cooling:
 
 ```
-oxygen consumption = 3.5 mL/kg/min x Metabolism x 2.0 ^ ((T - 37) / 10)
+oxygen consumption = normal oxygen consumption x Metabolism x 2.0 ^ ((T - 37) / 10)
 ```
 
 That is 6.9 per cent a degree: 71 per cent of normal at 32 °C, 54 per cent at
