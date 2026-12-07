@@ -451,12 +451,13 @@ gasBodyComposition <- function(weight, height = NULL, age = NULL, sex = NULL,
 #' (isoflurane 1.87% at 1-6 months, Cameron 1984; desflurane 9.92% at 6-12
 #' months, Taylor and Lerman 1991), and lower in preterm neonates (isoflurane
 #' 1.28% under 32 weeks' gestation and 1.41% at 32-37 weeks, LeDez and Lerman
-#' 1987, against 1.50% here at birth): figures from the PubMed abstracts, not
-#' yet read.  Whether measured
-#' infant MAC replaces this relation below 1 year was put to Shafer on
-#' 2026-11-25 (Gemini's gas-engine audit, B-03 and F-03) and DEFERRED until
-#' the papers are read; they need interlibrary loan (PMIDs 8024136, 1741518,
-#' 6703367 and, for preterm neonates, 3631603; \code{papers/pending-work.csv}).
+#' 1987, against 1.50% here at birth): each figure checked against the
+#' paper's digest card on 2026-12-07, the four papers being in the archive.
+#' Whether measured infant MAC replaces this relation below 1 year was put to
+#' Shafer on 2026-11-25 (Gemini's gas-engine audit, B-03 and F-03) and
+#' DEFERRED until the papers were read; they are, and the decision is his
+#' (PMIDs 8024136, 1741518 and 6703367; \code{papers/pending-work.csv}). He
+#' decided on 2026-12-02 against a preterm term (3631603).
 #'
 #' @param MAC40 MAC at age 40, % of 1 atm
 #' @param age patient age in years
