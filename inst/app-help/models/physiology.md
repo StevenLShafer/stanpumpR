@@ -505,6 +505,14 @@ and a notice above the plot says the simulation stopped for unsustainable
 hypoxia. Nothing after that time is computed, shown in the Visualizer or
 exported.
 
+Why it stops rather than going on: below that saturation the tissues'
+respiration fails, and the model's oxygen consumption, carbon dioxide
+production and cardiac output, each held at what the patient's size and
+settings give, no longer describe the patient. stanpumpR does not know what
+they become there, so it does not simulate it (Steven Shafer, 7 December
+2026, keeping the stop after Richard Epstein asked for the run to go on with
+a warning: "I don't know the physiology when respiration stops").
+
 The stop is hard, and it is not permanent. Change what led to it before that
 time (more oxygen, less air or nitrous oxide, more ventilation, a lower
 altitude, a smaller shunt, more haemoglobin) and the simulation proceeds for
