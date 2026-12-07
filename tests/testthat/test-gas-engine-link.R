@@ -270,4 +270,9 @@ test_that("the I:E ratio goes with a case both ways", {
   expect_equal(gasLiveFromLink(linkOf(DT, inputs = list(weight = 70, physiology_ie = 4)))$session$ieRatio, 4)
   expect_equal(gasLiveFromLink(linkOf(DT, inputs = list(weight = 70, physiology_ie = 7)))$session$ieRatio,
                GAS_IE_DEFAULT)
+  # a JSON object holding an array (CodeRabbit on PR 1210)
+  bad <- linkOf(DT, inputs = list(weight = 70, physiology_ie = list(a = c(3, 4))))
+  expect_equal(gasLiveFromLink(bad)$session$ieRatio, GAS_IE_DEFAULT)
+  expect_equal(ieRatioFromInput(list(a = c(3, 4))), GAS_IE_DEFAULT)
+  expect_equal(ieRatioFromInput(list(3)), 3)
 })

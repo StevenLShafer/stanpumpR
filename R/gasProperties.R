@@ -1027,8 +1027,13 @@ checkIERatio <- function(x)
 #' @keywords internal
 ieRatioFromInput <- function(value)
 {
-  x <- suppressWarnings(as.numeric(if (length(value) == 1) value else NA))
-  tryCatch(checkIERatio(if (is.na(x)) NULL else x), error = function(e) GAS_IE_DEFAULT)
+  # the coercion inside the handler: a link's value may be a list holding a
+  # vector, which as.numeric() refuses (CodeRabbit on PR 1210)
+  tryCatch({
+    x <- suppressWarnings(as.numeric(if (length(value) == 1) value else NA))
+    if (length(x) != 1) stop("not one value")
+    checkIERatio(if (is.na(x)) NULL else x)
+  }, error = function(e) GAS_IE_DEFAULT)
 }
 
 #' The share of the breath that is inspiration, I / (I + E)
