@@ -53,6 +53,33 @@ function machineFlow(v, d) {
     const a = Math.abs(v);
     return v.toFixed(a > 0 && a < 1 ? Math.min(4, Math.max(d, Math.ceil(-Math.log10(a)) + 1)) : d);
 }
+// The machine's alarms (GasEngineR step 11; Steven L. Shafer, 2026-12-07,
+// who accepted alarms on the machine screen as "cheap to build and a good
+// teaching hook"). The limits are Claude's, from common anesthesia-machine
+// defaults, and a [decision] for him: high priority for apnea, SpO2 below 90%
+// and an inspired oxygen below 18%; medium for end-tidal carbon dioxide above
+// 50 or below 30 mmHg, inspired carbon dioxide above 5 mmHg and a MAC above 2.
+// Each reads what the screen shows; a value it lacks raises nothing.
+const MACHINE_ALARMS = [
+    { key: 'apnea', level: 'high', text: 'Apnea', test: v => v.vent != null && !(v.vent > 0) },
+    { key: 'spo2', level: 'high', text: 'SpO₂ low', test: v => v.spo2 < 90 },
+    { key: 'fio2', level: 'high', text: 'FiO₂ low', test: v => v.fio2 < 18 },
+    { key: 'etco2High', level: 'medium', text: 'etCO₂ high', test: v => v.vent > 0 && v.et > 50 },
+    { key: 'etco2Low', level: 'medium', text: 'etCO₂ low', test: v => v.vent > 0 && v.et < 30 },
+    { key: 'inco2', level: 'medium', text: 'inCO₂ high', test: v => v.inco2 > 5 },
+    { key: 'mac', level: 'medium', text: 'MAC high', test: v => v.mac > 2 }
+];
+// The alarms the readings raise, high priority first
+function machineAlarms(v) {
+    const n = x => (typeof x === 'number' && x === x) ? x : null;
+    const r = { vent: n(v.vent), spo2: n(v.spo2), fio2: n(v.fio2), et: n(v.et), inco2: n(v.inco2), mac: n(v.mac) };
+    const raised = MACHINE_ALARMS.filter(a => {
+        const keys = { apnea: 'vent', spo2: 'spo2', fio2: 'fio2', etco2High: 'et', etco2Low: 'et', inco2: 'inco2', mac: 'mac' };
+        return r[keys[a.key]] != null && a.test(r);
+    });
+    return raised.filter(a => a.level === 'high').concat(raised.filter(a => a.level !== 'high'));
+}
+
 // The patient's age on the MAC tile: years, or months below a year ("Age 0" for a neonate)
 function machineAge(age) {
     if (!Number.isFinite(age)) return '–';
@@ -243,6 +270,8 @@ const Machine = {
         const head = this.html('header', '', page);
         const title = this.html('div', 'mtitle', head, 'Anesthesia machine');
         this.html('span', '', title, 'stanpumpR · ' + this.describe());
+        this.alarmBox = this.html('div', 'malarms', head);
+        this.alarmBox.setAttribute('role', 'status'); this.alarmBox.setAttribute('aria-live', 'polite');
         const clock = this.html('div', 'mclock mnum', head); this.html('span', '', clock, 'Time');
         this.clock = this.html('b', '', clock, '0:00:00');
         const main = this.html('main', '', page);
@@ -331,7 +360,14 @@ const Machine = {
         const head = this.page.querySelector('header');
         const companion = document.body.classList.contains('companion');
         head.style.paddingLeft = Math.max(22, (56 - x) / k) + 'px';
-        head.style.paddingRight = Math.max(22, ((companion ? 0 : 96) - x) / k) + 'px';
+        // (the corner buttons measured, not a fixed 96 px: with Graphs beside
+        // Anesthesia Machine and 3D they covered the clock; GasEngineR step 11)
+        let corner = 0;
+        if (!companion) for (const id of ['newWindow', 'machineWindow', 'graphsWindow']) {
+            const b = document.getElementById(id);
+            if (b && !b.hidden && getComputedStyle(b).display !== 'none') corner = Math.max(corner, w - b.getBoundingClientRect().left + 8);
+        }
+        head.style.paddingRight = Math.max(22, (corner - x) / k) + 'px';
     },
 
     // ── dual Thorpe tubes, 0-1 and 0-10 L/min: at 1 L/min or less the low
@@ -626,7 +662,31 @@ const Machine = {
         }
         this.parts.textContent = parts.join(' · ') + (absorbed ? ` (${absorbed})` : '');
         this.drawUse(drawn, total, m.surplus);
+        // the alarms the readings shown raise, and those readings in the alarm's colour
+        const oxygen = m.gases.findIndex(g => g.gas === 'oxygen');
+        this.drawAlarms(machineAlarms({
+            vent, spo2: m.spo2 ? this.at(m.spo2, k) : null,
+            fio2: oxygen >= 0 ? this.at(m.gases[oxygen].inspired, k) : null,
+            et: this.breathing ? et : null, inco2: this.at(m.inCO2, k), mac: this.at(m.mac, k)
+        }), oxygen);
         if (this.lastBin < 0) { this.advance(0); this.drawCapnogram(); }
+    },
+
+    drawAlarms(alarms, oxygen) {
+        const shown = alarms.map(a => a.key).join(' ');
+        if (shown !== this.alarmsShown) {
+            this.alarmsShown = shown;
+            this.alarmBox.replaceChildren();
+            for (const a of alarms) this.html('span', 'a ' + a.level, this.alarmBox, a.text);
+        }
+        const on = key => alarms.find(a => a.key === key);
+        const mark = (el, a) => { if (!el) return; el.classList.toggle('alarm-high', !!a && a.level === 'high'); el.classList.toggle('alarm-medium', !!a && a.level !== 'high'); };
+        mark(this.spo2Value, on('spo2'));
+        mark(this.etValue, on('etco2High') || on('etco2Low'));
+        mark(this.inValue, on('inco2'));
+        mark(this.macValue, on('mac'));
+        mark(this.ventValue, on('apnea'));
+        mark(oxygen >= 0 ? this.gasCells[oxygen].insp : null, on('fio2'));
     },
 
     // Every animation frame: the sweep, in screen time, while the run plays
@@ -639,7 +699,7 @@ const Machine = {
     }
 };
 
-if (typeof window !== 'undefined') window.Machine = Machine;
+if (typeof window !== 'undefined') { window.Machine = Machine; window.machineAlarms = machineAlarms; }
 // The Visualizer's registry of further views (the synced-windows hook)
 if (typeof Views !== 'undefined' && Views.register) {
     Machine.init();

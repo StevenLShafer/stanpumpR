@@ -308,6 +308,14 @@ body.trends.flat #trends { display: block; }
 #machine .mtitle { font-size: 18px; font-weight: 600; letter-spacing: 0.2px; }
 #machine .mtitle span { color: var(--ink-2); font-weight: 400; font-size: 15px; margin-left: 10px; }
 #machine .mclock { font-size: 22px; font-weight: 300; }
+#machine .malarms { flex: 1; display: flex; gap: 8px; justify-content: center; align-items: center; margin: 0 16px; }
+#machine .malarms .a { padding: 4px 12px; border-radius: 6px; font-size: 15px; font-weight: 600; }
+#machine .malarms .a.high { background: #d32f2f; color: #fff; animation: malarm 1s steps(2, start) infinite; }
+#machine .malarms .a.medium { background: #f2c14e; color: #111; }
+@keyframes malarm { to { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { #machine .malarms .a.high { animation: none; } }
+#machine .alarm-high { color: #ff5a5a !important; }
+#machine .alarm-medium { color: #f2c14e !important; }
 #machine .mclock span { color: var(--ink-2); font-size: 15px; margin-right: 8px; }
 #machine .mclock b { font-weight: 300; }
 #machine main { display: grid; grid-template-columns: 500px minmax(0, 1fr); gap: 14px; padding: 14px 18px 0; height: 726px; }

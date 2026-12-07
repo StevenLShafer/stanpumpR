@@ -637,3 +637,53 @@ test('a live run draws what lies ahead of the time shown fainter', { skip }, asy
   assert.match(await page.$eval('#graphs .gtitle', e => e.textContent), /worked out ahead/);
   assertClean(page);
 });
+
+// GasEngineR step 11 (Steven L. Shafer, 2026-12-07): the machine's alarms
+test('the machine raises its alarms from the readings it shows', { skip }, async t => {
+  const page = await open(t, MACHINE, '?t=1&view=machine');
+  await page.waitForFunction('Machine.built');
+  // the rule itself
+  const alarms = v => page.evaluate(x => machineAlarms(x).map(a => a.key), v);
+  const normal = { vent: 6, spo2: 98, fio2: 50, et: 35, inco2: 0, mac: 1 };
+  assert.deepEqual(await alarms(normal), []);
+  assert.deepEqual(await alarms({ ...normal, spo2: 85, et: 55 }), ['spo2', 'etco2High']);
+  // apnea: high priority first, and no end-tidal alarm without a breath
+  assert.deepEqual(await alarms({ ...normal, vent: 0, et: 10, mac: 2.5 }), ['apnea', 'mac']);
+  assert.deepEqual(await alarms({ ...normal, fio2: 15, et: 25, inco2: 7 }), ['fio2', 'etco2Low', 'inco2']);
+  // a reading the run lacks raises nothing
+  assert.deepEqual(await alarms({ vent: 6, spo2: null, fio2: undefined, et: NaN, inco2: 'x', mac: null }), []);
+  // on the screen: a run whose saturation falls below 90 shows the alarm in the
+  // header and the reading in its colour, and not while it is above
+  await page.evaluate(() => {
+    const r = JSON.parse(JSON.stringify(Player.run));
+    r.machine.spo2 = r.machine.spo2.map((v, i) => i < r.machine.spo2.length / 2 ? 98 : 84);
+    Player.load(r); Player.pause();
+  });
+  await page.waitForFunction('Machine.built');
+  await page.evaluate(() => { Player.seek(Player.run.t[1]); });
+  assert.equal(await page.$eval('#machine .malarms', e => e.textContent.includes('SpO₂ low')), false);
+  await page.evaluate(() => { Player.seek(Player.run.t[Player.run.t.length - 1]); });
+  assert.equal(await page.$eval('#machine .malarms', e => e.textContent.includes('SpO₂ low')), true);
+  assert.equal(await page.evaluate(() => Machine.spo2Value.classList.contains('alarm-high')), true);
+  assertClean(page);
+});
+
+// The header's clock keeps clear of the corner's buttons, measured: with
+// Graphs beside Anesthesia Machine and 3D it lay under them (found with the
+// alarms, GasEngineR step 11)
+test('the machine screen\'s clock is not under the window buttons', { skip }, async t => {
+  const page = await open(t, MACHINE, '?t=1&view=machine');
+  await page.waitForFunction('Machine.built');
+  for (const width of [1280, 900]) {
+    await page.setViewport({ width, height: 800 });
+    await wait(200);
+    const gap = await page.evaluate(() => {
+      const c = Machine.page.querySelector('.mclock').getBoundingClientRect();
+      const lefts = ['newWindow', 'machineWindow', 'graphsWindow'].map(id => document.getElementById(id))
+        .filter(b => !b.hidden && getComputedStyle(b).display !== 'none').map(b => b.getBoundingClientRect().left);
+      return Math.min(...lefts) - c.right;
+    });
+    assert.ok(gap >= 0, `the clock runs ${-gap} px under the buttons at ${width} px`);
+  }
+  assertClean(page);
+});

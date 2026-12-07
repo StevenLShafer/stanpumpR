@@ -144,6 +144,8 @@ function placeWindowButtons() {
         right += b.getBoundingClientRect().width + 8;
     }
     if (typeof fitPhysioLine === 'function') fitPhysioLine();
+    // the machine screen's header keeps clear of them
+    if (typeof Machine !== 'undefined') Machine.resize();
 }
 window.addEventListener('resize', () => placeWindowButtons());
 

@@ -16,6 +16,15 @@ A change takes effect at the time the screen shows. The case runs in real time f
 
 The **3D** button opens the gases' 3D view in a window of its own, playing in step with the machine; in that window, the **v** key switches between the 3D and 2D views. The **Graphs** button (or the **g** key) opens the graphs against time in a window of their own: the agent inspired, expired and in the brain, MAC, SpO<sub>2</sub>, oxygen, carbon dioxide, ventilation and pH, the case so far with a cursor at the time shown, and, drawn fainter, the minutes the engine has already worked out ahead, which is where the case goes unless something is changed. Close the window to put them away.
 
+## Alarms
+
+Like a real machine, the screen raises alarms in its header, the reading that raised each one in the same color:
+
+- **High priority**, flashing red: **Apnea** (no ventilation), **SpO<sub>2</sub> low** (below 90%), **FiO<sub>2</sub> low** (inspired oxygen below 18%).
+- **Medium priority**, yellow: **etCO<sub>2</sub> high** (above 50 mmHg) and **etCO<sub>2</sub> low** (below 30 mmHg) while the patient is ventilated, **inCO<sub>2</sub> high** (above 5 mmHg) and **MAC high** (above 2).
+
+They are not silenced and have no limits to set: they are there to be noticed, and to be fixed at the machine. The same alarms show on the machine screen of stanpumpR's own Visualizer.
+
 ## Time runs one way, and can be rewound
 
 Time runs forward. But the time bar can be moved back, and a change made at an earlier time is a change from there: what was set after it is dropped, and the case runs on from the change. The engine keeps the state of the patient at every change, so it does not run the whole case again.
