@@ -206,7 +206,7 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
     if (!linkRead) {
       linkRead <<- TRUE
       kept <- if (is.list(ready) && is.character(ready$query) && length(ready$query) == 1)
-        gasLiveFromLink(ready$query) else NULL
+        gasLiveFromLink(ready$query, local = TRUE) else NULL
       at <- 0
       if (!is.null(kept)) {
         linked <<- kept

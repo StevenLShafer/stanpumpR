@@ -14,9 +14,10 @@ the query string, from \verb{?}
 }
 \description{
 The whole case, every setting and physiology event whatever the time
-shown, as a stanpumpR link's query string with the agent drawn: the page
-keeps it in its session storage after every change, so a reload or a
-dropped connection opens the case where it was (gasLiveFromLink(); Steven
-L. Shafer, 2026-12-07, step 7).
+shown, as a stanpumpR link's query string with the agents drawn and when
+each was opened (the session's agent timeline, which a rewind reads): the
+page keeps it in its session storage after every change, so a reload,
+after a dropped connection too, opens the case where it was
+(gasLiveFromLink(local = TRUE); Steven L. Shafer, 2026-12-07, step 7).
 }
 \keyword{internal}

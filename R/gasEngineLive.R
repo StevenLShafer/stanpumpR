@@ -31,6 +31,10 @@ GAS_LIVE_STEP <- 0.1            # minutes, the engine's plot step (advanceClosed
 # The longest case, minutes: every run is from a time the server issued, and
 # no further (Devin's review of PR 1208: a time the page sends is untrusted)
 GAS_LIVE_MAX_MINUTES <- 720
+# The most rows a case's dose table may hold: every setting at every time it
+# was changed, which a long case may take past the dose grid's 499, and what
+# a reload restores (gasLiveFromLink(local = TRUE); Devin's review of PR 1212)
+GAS_LIVE_MAX_ROWS <- 5000L
 GAS_LIVE_AGENTS <- c("sevoflurane", "desflurane", "isoflurane")
 GAS_LIVE_FLOWS <- c("oxygen", "air", "nitrousOxide")
 # The highest partial pressure a live run's Visualizer is scaled for, %:
@@ -284,6 +288,9 @@ gasLiveSetUnkept <- function(s, setting, value, T)
   value <- as.numeric(value)
   if (!(length(value) == 1 && is.finite(value) && value >= 0)) stop("Invalid setting.")
   T <- gasLiveTime(s, T)
+  if (nrow(s$DT[s$DT$Time < T - 1e-9, , drop = FALSE]) >= GAS_LIVE_MAX_ROWS - 1L)
+    stop(sprintf("A case holds at most %d settings. Start again, or rewind and change it there.",
+                 GAS_LIVE_MAX_ROWS))
   gasLiveRewind(s, T)
   units <- if (setting %in% GAS_LIVE_AGENTS) "%" else if (setting == "ventilation")
     gasLiveVentilationUnits(s$DT, T) else "L/min"

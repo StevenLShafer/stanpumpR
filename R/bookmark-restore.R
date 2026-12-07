@@ -23,12 +23,14 @@
 #'
 #' @param x the link's `DT` value, as Shiny parsed it (anything)
 #' @param drugDefaults the session's drug table
+#' @param limit the most rows kept: the dose grid's, MAX_DOSE_ROWS - 1, but
+#'   for GasEngineR's own saved case (gasLiveFromLink(local = TRUE))
 #' @returns list(table = a dose table of character columns Drug, Time, Dose,
 #'   Units with at least one row, changed = TRUE when anything was blanked or
 #'   dropped, notes = sentences saying what a renamed drug's rows became,
 #'   which the caller shows as they are)
 #' @noRd
-restoredDoseTable <- function(x, drugDefaults)
+restoredDoseTable <- function(x, drugDefaults, limit = MAX_DOSE_ROWS - 1L)
 {
   columns <- c("Drug", "Time", "Dose", "Units")
   blank <- data.frame(Drug = "", Time = "", Dose = "", Units = "", stringsAsFactors = FALSE)
@@ -48,7 +50,7 @@ restoredDoseTable <- function(x, drugDefaults)
   # one the new grid keeps below 499 doses) are dropped without a word; only
   # a row that held something is said (the external review of 2026-11-06,
   # Gemini's final pass: every table of 499 doses was said to be cut).
-  keep <- MAX_DOSE_ROWS - 1L
+  keep <- limit
   if (nrow(table) > keep) {
     extra <- table[-seq_len(keep), , drop = FALSE]
     if (any(vapply(columns, function(cl) any(nzchar(trimws(text(extra[[cl]])))), logical(1)))) changed <- TRUE

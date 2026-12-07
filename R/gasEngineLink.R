@@ -122,10 +122,11 @@ gasEngineStanpumpRLink <- function(s, T, base = "https://stanpumpr.io/")
 #' A GasEngineR session as the query its page keeps
 #'
 #' The whole case, every setting and physiology event whatever the time
-#' shown, as a stanpumpR link's query string with the agent drawn: the page
-#' keeps it in its session storage after every change, so a reload or a
-#' dropped connection opens the case where it was (gasLiveFromLink(); Steven
-#' L. Shafer, 2026-12-07, step 7).
+#' shown, as a stanpumpR link's query string with the agents drawn and when
+#' each was opened (the session's agent timeline, which a rewind reads): the
+#' page keeps it in its session storage after every change, so a reload,
+#' after a dropped connection too, opens the case where it was
+#' (gasLiveFromLink(local = TRUE); Steven L. Shafer, 2026-12-07, step 7).
 #'
 #' @param s the session (gasLiveNew())
 #' @returns the query string, from `?`
@@ -133,18 +134,40 @@ gasEngineStanpumpRLink <- function(s, T, base = "https://stanpumpr.io/")
 gasLiveCaseQuery <- function(s)
 {
   q <- sub("^[^?]*", "", gasEngineStanpumpRLink(s, GAS_LIVE_MAX_MINUTES, base = ""))
+  agents <- list(Time = as.numeric(s$agents$Time), agent = as.character(s$agents$agent))
   paste0(q, "&gasAgent=", utils::URLencode(as.character(jsonlite::toJSON(s$agent, auto_unbox = TRUE)),
-                                           reserved = TRUE))
+                                           reserved = TRUE),
+         "&gasAgents=", utils::URLencode(as.character(jsonlite::toJSON(agents, digits = NA)),
+                                         reserved = TRUE))
+}
+
+# The agent timeline of a saved case, list(Time, agent) as gasLiveCaseQuery()
+# writes it, read as untrusted input: NULL unless the times are finite,
+# start at 0, never fall, and every agent is one GasEngineR draws
+gasLiveAgentTimeline <- function(x)
+{
+  if (!is.list(x)) return(NULL)
+  time <- suppressWarnings(as.numeric(unlist(x$Time)))
+  agent <- unlist(x$agent)
+  n <- length(time)
+  if (n < 1 || n > GAS_LIVE_MAX_ROWS || !is.character(agent) || length(agent) != n) return(NULL)
+  if (any(!is.finite(time)) || abs(time[1]) > 1e-9 || any(diff(time) < 0) ||
+      any(time > GAS_LIVE_MAX_MINUTES) || !all(agent %in% GAS_LIVE_AGENTS)) return(NULL)
+  data.frame(Time = time, agent = agent, stringsAsFactors = FALSE)
 }
 
 #' A GasEngineR session from a stanpumpR link
 #'
 #' @param query the link's query string (from `?`)
+#' @param local TRUE for the case GasEngineR's own tab saved
+#'   (gasLiveCaseQuery()): its dose table may hold up to GAS_LIVE_MAX_ROWS rows
+#'   and its agent timeline is read; a link from stanpumpR keeps the dose
+#'   grid's limit and starts on one agent
 #' @returns a list: `session` (gasLiveNew()'s, with the link's patient, gas
 #'   rows and physiology events) and `notes`, what was left out, in words;
 #'   NULL where the query is not a stanpumpR bookmark with a dose table
 #' @keywords internal
-gasLiveFromLink <- function(query)
+gasLiveFromLink <- function(query, local = FALSE)
 {
   f <- gasLinkFields(query)
   if (is.null(f) || is.null(f$values$DT)) return(NULL)
@@ -176,7 +199,11 @@ gasLiveFromLink <- function(query)
   ie <- gasLinkValue(f$values, "ieRatio")
   if (is.null(ie)) ie <- gasLinkValue(f$inputs, "physiology_ie")
   s$ieRatio <- ieRatioFromInput(ie)
-  restored <- restoredDoseTable(raw, getDrugDefaultsGlobal())
+  # The tab's own saved case keeps every row the live case held, which
+  # setting by setting may pass the dose grid's 499 (Devin's review of PR
+  # 1212); a link from stanpumpR keeps the grid's limit
+  restored <- restoredDoseTable(raw, getDrugDefaultsGlobal(),
+                                limit = if (isTRUE(local)) GAS_LIVE_MAX_ROWS else MAX_DOSE_ROWS - 1L)
   DT <- restored$table
   if (isTRUE(restored$changed))
     notes <- c(notes, "Part of the link's dose table could not be read and was left out.")
@@ -224,6 +251,14 @@ gasLiveFromLink <- function(query)
       # drawn from the start of the case (gasLiveStart())
       s$agent <- given[[1]]
       s$agents <- data.frame(Time = 0, agent = s$agent, stringsAsFactors = FALSE)
+    }
+    # ... and, in the tab's own saved case, when each agent was opened, which
+    # a rewind reads to draw the agent of that time (gasLiveRewind(); Devin's
+    # review of PR 1212)
+    timeline <- if (isTRUE(local)) gasLiveAgentTimeline(gasLinkValue(f$values, "gasAgents")) else NULL
+    if (!is.null(timeline)) {
+      s$agents <- timeline
+      s$agent <- utils::tail(timeline$agent, 1)
     }
   }
 

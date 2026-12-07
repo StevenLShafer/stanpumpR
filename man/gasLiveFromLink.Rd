@@ -4,10 +4,15 @@
 \alias{gasLiveFromLink}
 \title{A GasEngineR session from a stanpumpR link}
 \usage{
-gasLiveFromLink(query)
+gasLiveFromLink(query, local = FALSE)
 }
 \arguments{
 \item{query}{the link's query string (from \verb{?})}
+
+\item{local}{TRUE for the case GasEngineR's own tab saved
+(gasLiveCaseQuery()): its dose table may hold up to GAS_LIVE_MAX_ROWS rows
+and its agent timeline is read; a link from stanpumpR keeps the dose
+grid's limit and starts on one agent}
 }
 \value{
 a list: \code{session} (gasLiveNew()'s, with the link's patient, gas

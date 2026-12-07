@@ -18,7 +18,7 @@ Time runs forward. But the time bar can be moved back, and a change made at an e
 
 ## A reload keeps the case
 
-The browser tab keeps the case: the patient, every setting of the machine at every time, the physiology events and the I:E ratio, and the time shown. Reloading the page, or a connection to the server that drops and comes back, reopens the case where it was. **Start again with this patient** starts a new case, and opening GasEngineR from a link (stanpumpR's **Continue in GasEngineR**) opens that link's case. The case is kept only in that tab, which forgets it when it is closed; nothing is kept on the server.
+The browser tab keeps the case: the patient, every setting of the machine at every time, the physiology events and the I:E ratio, and the time shown. Reloading the page reopens the case where it was, with the agent each part of it was drawing. That is also how to recover from a dropped connection: when the page says it has lost the server, reload it. A case holds up to 5,000 settings. **Start again with this patient** starts a new case, and opening GasEngineR from a link (stanpumpR's **Continue in GasEngineR**) opens that link's case. The case is kept only in that tab, which forgets it when it is closed; nothing is kept on the server.
 
 ## The patient and the physiology
 

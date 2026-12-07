@@ -303,6 +303,55 @@ test_that("the case the page keeps is the whole case, and opens as it was", {
   expect_equal(gasLiveFromLink(bad)$session$agent, "isoflurane")
 })
 
+# Devin's review of PR 1212: the agent timeline survives the reload, so a
+# rewind after it draws the agent of that time
+test_that("a reloaded case keeps when each agent was opened", {
+  s <- gasLiveNew()
+  s$end <- 60
+  local_mocked_bindings(gasLiveRun = function(s, from, to) { s$end <- 100; list() })
+  invisible(gasLiveSet(s, "sevoflurane", 2, 1))
+  invisible(gasLiveSet(s, "desflurane", 6, 5))
+  expect_equal(s$agent, "desflurane")
+  t <- gasLiveFromLink(gasLiveCaseQuery(s), local = TRUE)$session
+  expect_equal(t$agents, s$agents)
+  expect_equal(t$agent, "desflurane")
+  # rewound to 4 minutes, the case draws sevoflurane again
+  t$end <- 60
+  invisible(gasLiveSet(t, "oxygen", 3, 4))
+  expect_equal(t$agent, "sevoflurane")
+  # a stanpumpR link starts on one agent, whatever a timeline says
+  expect_equal(nrow(gasLiveFromLink(gasLiveCaseQuery(s))$session$agents), 1)
+  # an unreadable timeline is not taken
+  expect_null(gasLiveAgentTimeline(list(Time = c(0, 5), agent = c("sevoflurane", "propofol"))))
+  expect_null(gasLiveAgentTimeline(list(Time = c(1, 5), agent = c("sevoflurane", "desflurane"))))
+  expect_null(gasLiveAgentTimeline(list(Time = c(0, -5), agent = c("sevoflurane", "desflurane"))))
+  expect_null(gasLiveAgentTimeline("sevoflurane"))
+})
+
+# Devin's review of PR 1212: the tab's own case keeps more rows than the dose
+# grid's 499, and a live case refuses a setting past its own limit
+test_that("a reloaded case keeps every row the live case held", {
+  s <- gasLiveNew()
+  s$end <- 700
+  local_mocked_bindings(gasLiveRun = function(s, from, to) { s$end <- 720; list() })
+  extra <- data.frame(Drug = "oxygen", Time = seq(0.5, by = 0.5, length.out = 600),
+                      Dose = 2, Units = "L/min", stringsAsFactors = FALSE)
+  extra$Dose[600] <- 0.5
+  s$DT <- rbind(s$DT, extra)
+  q <- gasLiveCaseQuery(s)
+  local <- gasLiveFromLink(q, local = TRUE)$session
+  oxygen <- local$DT[local$DT$Drug == "oxygen", ]
+  expect_equal(utils::tail(oxygen$Dose, 1), 0.5)
+  expect_equal(nrow(local$DT), nrow(s$DT))
+  # a stanpumpR link keeps the grid's limit, and says so
+  linked <- gasLiveFromLink(q)
+  expect_lt(nrow(linked$session$DT), nrow(s$DT))
+  expect_true(any(grepl("could not be read", linked$notes)))
+  # the live case's own limit
+  local_mocked_bindings(GAS_LIVE_MAX_ROWS = 10L)
+  expect_error(gasLiveSet(s, "oxygen", 1, 650), "at most 10 settings")
+})
+
 test_that("a case restored at a time is run to it and shown there", {
   s <- gasLiveNew()
   to <- NULL
