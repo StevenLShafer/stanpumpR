@@ -32,6 +32,10 @@ with a more accurate model.
 | He could not find where to change the physiology or the carbon dioxide. | The *Inhaled anesthetics* help page now has *Where the controls are*: the machine is the dose table; the end-tidal carbon dioxide follows the ventilation, as on a ventilator; the patient's physiology is the sidebar's Physiology section, shown once the dose table has a ventilation row, and a change is applied at the time typed beside **Apply**. |
 | Hyperventilation and cerebral blood flow; V/Q mismatch (a pulmonary embolism, reverse Trendelenburg); dead space that changes with position; an exhausted or channeled absorber. | Each is now listed under *What the engine does not model* (help, gas engine page) and *What is not modelled* (mathematics document), with the shunt slider named as the stand-in for every cause of venous admixture. |
 
+## The graphs and the Visualizer
+
+He found the anesthesia machine screen "cute" but "a 1D view of a slice in time", and wrote that "the graphs are more informative". The graphs are stanpumpR itself: its main plot, the default view, is every quantity against time (the ventilation, the flowmeters, each agent's end-tidal and brain tension, MAC, the inspired and arterial oxygen, SpO2 and the end-tidal carbon dioxide), and until the Visualizer was added it was the only picture stanpumpR drew. The Visualizer's three views are additions for teaching, opened from a button under the plot. GasEngineR, the real-time simulator whose controls are the machine screen, is getting the same graphs beside the machine (its step 8).
+
 ## For Shafer to decide
 
 | His point | Where it stands |
