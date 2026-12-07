@@ -569,3 +569,27 @@ test('a live run\'s machine screen, in a frame, sends its settings to the host a
   assert.equal(await frame.evaluate(() => document.querySelectorAll('#machine .mctl').length), 0);
   void half;
 });
+
+// CodeRabbit on PR 1212: the time a host asks for, and a pause at a stop, come
+// in the run's own message and take effect once the run is loaded
+test('a host\'s seek and pause go with the run', { skip }, async t => {
+  const page = await open(t, null);
+  const live = { ...MACHINE, live: { top: 8, flow: 50 } };
+  await page.evaluate(run => new Promise(resolve => {
+    window.addEventListener('message', e => {
+      const f = document.getElementById('live');
+      if (!f || e.source !== f.contentWindow || e.data.type !== 'stanpumpR-viewer-ready') return;
+      f.contentWindow.postMessage({ type: 'stanpumpR-viewer-run', run, seek: 300, pause: true }, location.origin);
+      resolve();
+    });
+    const f = document.createElement('iframe');
+    f.id = 'live'; f.style.width = '1250px'; f.style.height = '780px';
+    f.src = location.pathname + '?t=8&view=machine';
+    document.body.appendChild(f);
+  }), live);
+  const frame = page.frames().find(f => f.url().includes('t=8'));
+  await frame.waitForFunction('Player.run && Machine.built');
+  assert.equal(await frame.evaluate(() => Player.T), 300);
+  assert.equal(await frame.evaluate(() => Player.playing), false);
+  assertClean(page);
+});

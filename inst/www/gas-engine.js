@@ -66,7 +66,11 @@
       var f = frame();
       if (!f || m.token !== token()) return;
       var w = f.contentWindow;
-      w.postMessage({ type: m.kind === 'load' ? 'stanpumpR-viewer-run' : 'stanpumpR-viewer-extend', run: m.run }, location.origin);
+      // the time to show, and a pause at a stop, go with the run, and the
+      // Visualizer applies them once it has loaded it (CodeRabbit on PR 1212:
+      // sent after it, a seek could arrive while the frame had no run)
+      w.postMessage({ type: m.kind === 'load' ? 'stanpumpR-viewer-run' : 'stanpumpR-viewer-extend', run: m.run,
+                      seek: typeof m.seek === 'number' ? m.seek : null, pause: m.pause === true }, location.origin);
       // A run loaded afresh is shown from the time it is sent to: the case
       // kept for a reload takes that time at once, not the old run's until
       // the next poll (CodeRabbit on PR 1212)
@@ -74,15 +78,6 @@
         var x = kept();
         if (x && x.from === location.search) { x.t = typeof m.seek === 'number' && isFinite(m.seek) ? m.seek : 0; keep(x); }
       }
-      // A run loaded again (a new agent, or the engine started over) is shown
-      // at the time it was asked for, still playing
-      // A case stopped where its run starts is paused at the stop
-      if (m.seek != null || m.pause) setTimeout(function () {
-        try {
-          if (m.pause) w.Player.pause();
-          if (m.seek != null) w.Player.seek(m.seek);
-        } catch (err) { /* the frame went away */ }
-      }, 0);
     });
     // A setting the server refused: the machine shows the one in force again
     Shiny.addCustomMessageHandler('gas-refuse', function (m) {
