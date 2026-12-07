@@ -1422,11 +1422,20 @@ gasSubSteps <- function(len, dtNominal, graded = TRUE,
 #'   ventilation is that times \code{1 - deadSpace}.  Pass 0 to treat the rows
 #'   as alveolar ventilation, as GasMan does.
 #'
+#' @param start NULL, or the \code{endState} an earlier run returned: the run
+#'   resumes from it, at its time, on the same dose table and physiology
+#'   events.  It is the uninterrupted run exactly where that time is one of
+#'   the uninterrupted run's change points (a dose row or a physiology step)
+#'   and both runs take the same \code{step}.
+#' @param step the plot's step, minutes, which the sub-steps grow to; NULL
+#'   for \code{maximum / resolution}.  Two runs to be joined take the same.
+#'
 #' @returns a list with \code{results}, a tidy data frame of
 #'   \code{Drug, Time, Site, Y} matching the shape returned by
 #'   \code{simCpCe()}, where \code{Site} is "Alveolar" or "Brain" and MAC
-#'   appears as \code{Drug == "MAC"}; and \code{state}, the full state
-#'   trajectory as a matrix, for testing.
+#'   appears as \code{Drug == "MAC"}; \code{state}, the full state
+#'   trajectory as a matrix, for testing; and \code{endState}, everything the
+#'   engine carries at the run's end, for a later run's \code{start}.
 #'
 #' @export
 advanceClosedFormGas <- function(
@@ -1442,7 +1451,9 @@ advanceClosedFormGas <- function(
   deadSpace = GAS_DEAD_SPACE_FRACTION,
   oxygenUptake = TRUE,
   bodySteps = NULL,
-  volumeConversion = TRUE
+  volumeConversion = TRUE,
+  start = NULL,
+  step = NULL
 )
 {
   circuit <- match.arg(circuit)
@@ -1760,6 +1771,79 @@ advanceClosedFormGas <- function(
     finish(sink / gasLungPressureRatio(body), sink)
   }
 
+  # The plot's step, which the sub-steps grow to (gasSubSteps())
+  dtNominal <- if (is.null(step)) maximum / resolution else step
+  # A run of no length (the hypoxia stop at time 0, simulationMaximum())
+  # advances no interval, so its derived step of 0 is not refused; a step
+  # given is (Devin's and CodeRabbit's reviews of PR 1206)
+  if (!is.null(step) || maximum > 0) {
+    if (!(is.numeric(dtNominal) && length(dtNominal) == 1 && is.finite(dtNominal) && dtNominal > 0))
+      stop("step must be one number above 0.", call. = FALSE)
+  }
+
+  # RESUMING FROM A SAVED STATE (Steven L. Shafer, 2026-12-07, the first step
+  # of the real-time gas simulator: "Go ahead with step 1").  `start` is the
+  # `endState` an earlier run returned: everything the engine carries from
+  # one interval to the next (each gas's states, the circle's reservoir, the
+  # carbon dioxide stores, the venous oxygen pool, the body in force, the
+  # settings last read and how far the step ramp had grown), at the time
+  # that run ended.  The run then starts there, on the same dose table and
+  # physiology events, and is the uninterrupted run's exactly where the
+  # resumed time is one of the uninterrupted run's change points (a dose row
+  # or a physiology step) and both take the same `step`: the sub-steps of
+  # an interval depend on the interval, so resuming inside one splits it.
+  if (!is.null(start)) {
+    if (!inherits(start, "gasEngineState"))
+      stop("start must be the endState of an earlier run.", call. = FALSE)
+    if (!identical(start$circuit, circuit))
+      stop("start was saved with the ", start$circuit, " circuit.", call. = FALSE)
+    if (!(start$time >= 0 && start$time < maximum))
+      stop("start's time must be before maximum.", call. = FALSE)
+    if (!is.null(bodySteps) != !is.null(start$bodyIndex) ||
+        (!is.null(bodySteps) && start$bodyIndex > length(bodySteps$body)))
+      stop("start was saved with other physiology events.", call. = FALSE)
+    if (!is.null(bodySteps)) {
+      bodyIndex <- start$bodyIndex
+      body <- bodySteps$body[[bodyIndex]]
+      if (!isTRUE(volumeConversion) || circuit == "semi-closed") body$volumesAsStated <- TRUE
+      props <- gasPropertiesOf(body)
+      ratio <- gasPressureRatio(body)
+      humid <- gasHumidityRatio(body)
+      Qco <- if (is.null(cardiacOutput)) body$Q_cardiac else cardiacOutput
+    }
+    # (each gas's states as many as this run's: a step in cardiac output
+    # splits the vessel-rich group in every body, gasBodySteps())
+    if (!setequal(names(start$state), props$gas) ||
+        any(vapply(props$gas, function(g) length(start$state[[g]]) != length(state[[g]]), TRUE)) ||
+        (!is.null(start$co2) && length(start$co2) != length(co2)) ||
+        is.null(start$co2) != is.null(co2) || is.null(start$o2v) != is.null(o2v) ||
+        is.null(start$reservoir) != is.null(reservoir))
+      stop("start was saved from a different run (its gases or states differ).", call. = FALSE)
+    state <- start$state[props$gas]
+    co2 <- start$co2
+    o2v <- start$o2v
+    reservoir <- start$reservoir
+    lastSettings <- start$lastSettings
+    lastBody <- start$lastBody
+    rampStep <- start$rampStep
+    # The record starts with the state saved
+    times <- start$time
+    bodyRow <- bodyIndex
+    for (g in props$gas) record[[g]] <- matrix(state[[g]], nrow = 1)
+    # The saved sample's own readings: its fresh gas's part of the circuit's
+    # entry, the share rebreathed and the ventilation delivered, which the
+    # next interval's settings do not give (Devin's and CodeRabbit's reviews
+    # of PR 1206)
+    saved <- function(x) if (is.numeric(x) && length(x) == 1) x else NA_real_
+    for (g in props$gas) freshRecord[[g]] <- saved(start$fresh[[g]])
+    rebreathedRecord <- saved(start$rebreathed)
+    mvRecord <- saved(start$mv)
+    co2Record <- if (is.null(co2)) NULL else matrix(co2, nrow = 1, dimnames = list(NULL, names(co2)))
+    o2vRecord <- o2v
+    reservoirRecord <- if (is.null(reservoir)) NULL else lapply(reservoir, function(x) x)
+    changes <- c(start$time, changes[changes > start$time])
+  }
+
   for (iv in seq_along(changes))
   {
     t0  <- changes[iv]
@@ -1963,7 +2047,7 @@ advanceClosedFormGas <- function(
     lastSettings <- s
     lastBody <- bodyIndex
     if (changed) rampStep <- GAS_STEP_FIRST
-    steps <- gasSubSteps(len, maximum / resolution,
+    steps <- gasSubSteps(len, dtNominal,
                          graded = uptakeEffect && !is.null(rampStep),
                          first = if (is.null(rampStep)) GAS_STEP_FIRST else rampStep)
     rampStep <- attr(steps, "nextStep")
@@ -2168,7 +2252,18 @@ advanceClosedFormGas <- function(
     body <- bodySteps$body[[max(1L, findInterval(0, bodySteps$time))]]
     Qco <- if (is.null(cardiacOutput)) body$Q_cardiac else cardiacOutput
   }
+  # Everything the engine carries from one interval to the next, at the run's
+  # end, for a later run to resume from (`start`, above)
+  endState <- structure(list(
+    time = utils::tail(timeLine, 1), circuit = circuit,
+    state = state, co2 = co2, o2v = o2v, reservoir = reservoir,
+    bodyIndex = if (is.null(bodySteps)) NULL else bodyIndex,
+    lastSettings = lastSettings, lastBody = lastBody, rampStep = rampStep,
+    fresh = lapply(freshRecord, function(x) utils::tail(x, 1)),
+    rebreathed = utils::tail(rebreathedRecord, 1), mv = utils::tail(mvRecord, 1)),
+    class = "gasEngineState")
   list(results = results, state = out, timeLine = timeLine, freshEntry = freshRecord,
+       endState = endState,
        # the circle's reservoir of exhaled gas at each time, by gas (NULL
        # without one)
        reservoir = reservoirRecord,
@@ -2540,7 +2635,7 @@ gasBodySteps <- function(weight, events, base = getGasBody(weight),
 #'   to 1.0; NULL for 0.8
 #' @param adjustToFFM FALSE for GasMan's linear scaling whatever is given
 #'   (the Patient Profile's fat-free-mass switch)
-#' @param uptakeEffect,circuit,deadSpace,oxygenUptake passed to
+#' @param uptakeEffect,circuit,deadSpace,oxygenUptake,start,step passed to
 #'   \code{advanceClosedFormGas()}
 #'
 #' @returns \code{NULL} if the dose table contains no gases, otherwise the list
@@ -2560,7 +2655,8 @@ simulateGases <- function(doseTable, weight = 70, age = 50, maximum = 60,
                           adjustToFFM = TRUE, volumeConversion = TRUE,
                           ieRatio = NULL, metabolism = NULL,
                           respiratoryQuotient = NULL, bicarbonate = NULL,
-                          circleVolume = NULL, oxygenStore = TRUE)
+                          circleVolume = NULL, oxygenStore = TRUE,
+                          start = NULL, step = NULL)
 {
   circuit <- match.arg(circuit)
   if (is.null(doseTable) || nrow(doseTable) == 0) return(NULL)
@@ -2659,7 +2755,9 @@ simulateGases <- function(doseTable, weight = 70, age = 50, maximum = 60,
     deadSpace     = deadSpace,
     oxygenUptake  = oxygenUptake,
     bodySteps     = bodySteps,
-    volumeConversion = volumeConversion
+    volumeConversion = volumeConversion,
+    start         = start,
+    step          = step
   )
   if (!is.null(bodySteps)) sim$physiologyEvents <- physiologyEvents
   sim

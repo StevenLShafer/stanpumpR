@@ -17,7 +17,9 @@ advanceClosedFormGas(
   deadSpace = GAS_DEAD_SPACE_FRACTION,
   oxygenUptake = TRUE,
   bodySteps = NULL,
-  volumeConversion = TRUE
+  volumeConversion = TRUE,
+  start = NULL,
+  step = NULL
 )
 }
 \arguments{
@@ -93,13 +95,23 @@ flowmeters' conditions to the lungs' and converts the oxygen consumed
 from STPD (\code{gasFreshGasExpansion()}, \code{gasStpdFactor()}); FALSE
 takes every volume litre for litre, as GasMan does and as this engine did
 until 2026-11-28.  The semi-closed circuit is always FALSE.}
+
+\item{start}{NULL, or the \code{endState} an earlier run returned: the run
+resumes from it, at its time, on the same dose table and physiology
+events.  It is the uninterrupted run exactly where that time is one of
+the uninterrupted run's change points (a dose row or a physiology step)
+and both runs take the same \code{step}.}
+
+\item{step}{the plot's step, minutes, which the sub-steps grow to; NULL
+for \code{maximum / resolution}.  Two runs to be joined take the same.}
 }
 \value{
 a list with \code{results}, a tidy data frame of
 \code{Drug, Time, Site, Y} matching the shape returned by
 \code{simCpCe()}, where \code{Site} is "Alveolar" or "Brain" and MAC
-appears as \code{Drug == "MAC"}; and \code{state}, the full state
-trajectory as a matrix, for testing.
+appears as \code{Drug == "MAC"}; \code{state}, the full state
+trajectory as a matrix, for testing; and \code{endState}, everything the
+engine carries at the run's end, for a later run's \code{start}.
 }
 \description{
 Closed-form solution of the GasMan(R)-style model documented at the top of
