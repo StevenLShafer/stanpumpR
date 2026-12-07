@@ -564,10 +564,15 @@ $(document).on('shiny:disconnected', hideWorkingCover);
 // gasEngineUrlAccepted() rules.
 function gasEngineHref(a) {
   var base = a.getAttribute('data-base') || '';
-  if (!/^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)([:\/]|$))/.test(base)) return null;
   if (!/[?&]DT=/.test(window.location.search)) return null;
   try {
     var url = new URL(base);
+    // judged on the parsed address: no user information, and http only to
+    // this machine
+    if (url.username || url.password) return null;
+    if (url.protocol !== 'https:' &&
+        !(url.protocol === 'http:' && (url.hostname === 'localhost' || url.hostname === '127.0.0.1')))
+      return null;
     url.search = window.location.search;
     return url.toString();
   } catch (err) {

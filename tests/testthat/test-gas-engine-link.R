@@ -230,6 +230,8 @@ test_that("the GasEngineR link goes only to https, or to this machine", {
   expect_true(gasEngineUrlAccepted("http://localhost:4321"))
   expect_false(gasEngineUrlAccepted("http://gas.example/"))
   expect_false(gasEngineUrlAccepted("http://localhost.evil.example/"))
+  expect_false(gasEngineUrlAccepted("http://localhost:x@external.example/"))
+  expect_false(gasEngineUrlAccepted("http://localhost:80@external.example/"))
   expect_false(gasEngineUrlAccepted("javascript:alert(1)"))
   expect_false(gasEngineUrlAccepted(NULL))
   expect_false(gasEngineUrlAccepted(c("https://a/", "https://b/")))
@@ -250,4 +252,8 @@ test_that("app.js carries the bookmark as the query, before a fragment, and only
                "https://gas.example/app/?_inputs_&_values_&DT=x#live")
   expect_equal(run("?debug=1", "https://gas.example/"), "null")
   expect_equal(run("?_inputs_&_values_&DT=x", "http://gas.example/"), "null")
+  expect_equal(run("?_inputs_&_values_&DT=x", "http://localhost:x@external.example/"), "null")
+  expect_equal(run("?_inputs_&_values_&DT=x", "https://user@gas.example/"), "null")
+  expect_equal(run("?_inputs_&_values_&DT=x", "http://127.0.0.1:4321/"),
+               "http://127.0.0.1:4321/?_inputs_&_values_&DT=x")
 })

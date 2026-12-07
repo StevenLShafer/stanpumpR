@@ -24,7 +24,11 @@
 # holds the same rule
 gasEngineUrlAccepted <- function(url)
   is.character(url) && length(url) == 1 && !is.na(url) &&
-    grepl("^(https://|http://(localhost|127\\.0\\.0\\.1)([:/]|$))", url)
+    (grepl("^https://", url) ||
+       # the host and an optional port and nothing else before the path, so
+       # "http://localhost:x@elsewhere/" is not taken for this machine
+       # (CodeRabbit on PR 1209)
+       grepl("^http://(localhost|127\\.0\\.0\\.1)(:[0-9]+)?(/|$)", url))
 
 # GasEngineR's patient limits (its own inputs, R/gasEngineApp.R)
 GAS_LIVE_PATIENT_LIMITS <- list(weight = c(1, 250), height = c(40, 230), age = c(0, 100))
