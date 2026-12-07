@@ -138,6 +138,8 @@ Object.assign(View, {
         for (const k of GAS_KEYS) for (const x of r.p[k]) if (x > top) top = x;
         if (r.venous) for (const x of r.venous) if (x > top) top = x;
         for (const x of r.fresh) if (x > top) top = x;
+        // a live run's, fixed in advance (Player.extend())
+        if (r.live) top = Math.max(top, r.live.top);
         const glassH = Math.max(GLASS_MIN, Math.ceil((top * ui.concScale * 1.08 + 0.4) / 2) * 2);
         // Arrows in proportion to the scene: nitrous oxide's glasses are a
         // third the size of sevoflurane's, and full-size arrows dwarfed them.

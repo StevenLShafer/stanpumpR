@@ -297,6 +297,31 @@ function hms(sec) {
 // CARD_SCENE_SHARE of the height above the controls. Decided every frame,
 // the cards' text changing their size, in the task that draws, so nothing is
 // painted while they are measured.
+// A run joined from the first `keep` samples of `a` and every sample of `b`
+// (Player.extend()): each series of a's length, at any depth (the partial
+// pressures by compartment, the machine screen's gases), is a's first `keep`
+// values then b's; a list of objects of one length in both is joined item by
+// item; anything else (a scalar, the physiology steps, the capacities) is b's.
+function joinRuns(a, b, keep) {
+    const n = a.t.length, m = b.t.length;
+    const join = (x, y) => {
+        if (Array.isArray(x) && Array.isArray(y)) {
+            if (x.length === n && y.length === m && x.every(v => v === null || typeof v !== 'object'))
+                return x.slice(0, keep).concat(y);
+            if (x.length === y.length && x.every(v => v && typeof v === 'object'))
+                return x.map((v, i) => join(v, y[i]));
+            return y;
+        }
+        if (x && y && typeof x === 'object' && typeof y === 'object' && !Array.isArray(x) && !Array.isArray(y)) {
+            const out = {};
+            for (const k of Object.keys(y)) out[k] = k in x ? join(x[k], y[k]) : y[k];
+            return out;
+        }
+        return y;
+    };
+    return join(a, b);
+}
+
 const CARD_SCENE_SHARE = 0.5;
 const CARD_GAP = 8;             // px between the two cards, side by side
 const Cards = {
@@ -517,6 +542,43 @@ const Player = {
         if (typeof Video !== 'undefined' && Video.card && Video.shown() && !Video.busy) Video.describe();
         // A hub's companions showed the run before this one: they close.
         Companions.runLoaded();
+        return true;
+    },
+
+    // A LIVE gas run (the real-time gas simulator, GasEngineR; Steven L.
+    // Shafer, 2026-12-07, step 2): the run shown is extended while it plays.
+    // `more` is a gas run from time more.t[0] on, which must lie within the
+    // run shown: everything from that time on is replaced by it (the user
+    // changed a setting there, or the server ran further ahead). The time
+    // shown, the speed, the view and the camera are kept. A live run
+    // carries `live`, its scales fixed in advance ({ top: the highest
+    // partial pressure it can reach, %; flow: the arrows' scale, mL/min}),
+    // since a scale taken from the samples would move each time it grew.
+    // Returns false, with the run unchanged, where `more` cannot be joined.
+    extend(more) {
+        const r = this.run;
+        if (!r || !r.live || !this.gas) { this.note('Only a live gas run is extended.'); return false; }
+        if (!more || !Array.isArray(more.t) || more.t.length < 2) { this.note('An extension must have at least two times.'); return false; }
+        const T0 = more.t[0];
+        if (!(T0 >= r.t[0] && T0 <= r.t[r.t.length - 1])) { this.note('An extension must start within the run shown.'); return false; }
+        const keep = r.t.findIndex(t => t >= T0);
+        const joined = joinRuns(r, more, keep < 0 ? r.t.length : keep);
+        joined.live = r.live;
+        const p = runProblem(joined);
+        if (p) { this.note(`The extension cannot be shown. ${p}`); return false; }
+        const T = this.T, playing = this.playing;
+        this.run = joined;
+        this.gasSetup(joined);
+        View.gasSetup(joined, this.ui);
+        Flat.setRun(joined, this.ui, t => this.stateAt(t));
+        Trends.setRun(joined);
+        for (const s of Object.values(Views.extra)) s.setRun(joined);
+        const slider = this.$('t');
+        slider.max = joined.t[joined.t.length - 1];
+        this.$('end').textContent = hms(joined.t[joined.t.length - 1]);
+        this.physioIndex = null;
+        this.seek(Math.min(T, joined.t[joined.t.length - 1]));
+        if (playing && !this.playing) this.play();
         return true;
     },
 

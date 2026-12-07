@@ -1429,6 +1429,70 @@ test('gas: a patient cooled during the run is drawn at the capacity in force, th
   assertClean(page);
 });
 
+// A LIVE run (the real-time gas simulator, step 2; 2026-12-07): the player
+// extends the run shown from a time within it, keeping the time shown and its
+// scales, which a live run fixes in advance.
+function liveRun() {
+  const r = clone(GAS);
+  r.live = { top: 8, flow: 50 };
+  return r;
+}
+// The part of a run from sample j on, every series cut there, as a server
+// would send it, with the lungs' partial pressure changed so that it shows
+function runFrom(r, j, factor) {
+  const n = r.t.length;
+  const cut = x => Array.isArray(x)
+    ? (x.length === n && x.every(v => v === null || typeof v !== 'object') ? x.slice(j)
+       : x.map(v => (v && typeof v === 'object') ? cut(v) : v))
+    : (x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, cut(v)])) : x);
+  const f = cut(r);
+  f.p.lungs = f.p.lungs.map(x => x * factor);
+  return f;
+}
+
+test('gas: a live run is extended from a time within it, its time and scales kept', { skip }, async t => {
+  const page = await viewerPage(t);
+  await page.setViewport({ width: 1280, height: 720 });
+  const r = liveRun();
+  assert.equal(await loadRun(page, r), true);
+  const j = Math.floor(r.t.length / 2), T0 = r.t[j];
+  const before = await page.evaluate(T => { Player.setView('2d'); Player.seek(T);
+    return { T: Player.T, top: Flat.scale.top, flow: Player.ui.gasFlowScale, n: Player.run.t.length }; }, T0 + 5);
+  assert.equal(before.flow, 50);
+  // The extension: the same run from sample j, its lungs' partial pressure halved
+  const ok = await page.evaluate(m => Player.extend(m), runFrom(r, j, 0.5));
+  assert.equal(ok, true);
+  const after = await page.evaluate(T => ({ T: Player.T, top: Flat.scale.top, flow: Player.ui.gasFlowScale,
+    n: Player.run.t.length, lungs: Player.gasStateAt(T).p.lungs, early: Player.gasStateAt(1).p.lungs }), T0 + 5);
+  assert.equal(after.T, before.T);
+  assert.equal(after.top, before.top);
+  assert.equal(after.flow, before.flow);
+  assert.equal(after.n, before.n);
+  // From T0 on the extension's values, before it the run's own
+  const i = r.t.findIndex(x => x > T0 + 5) - 1;
+  const a = (T0 + 5 - r.t[i]) / (r.t[i + 1] - r.t[i]);
+  const expected = 0.5 * (r.p.lungs[i] + (r.p.lungs[i + 1] - r.p.lungs[i]) * a);
+  assert.ok(Math.abs(after.lungs - expected) < 1e-9 * Math.max(1, expected), `${after.lungs} against ${expected}`);
+  const i1 = r.t.findIndex(x => x > 1) - 1;
+  const e1 = r.p.lungs[i1] + (r.p.lungs[i1 + 1] - r.p.lungs[i1]) * (1 - r.t[i1]) / (r.t[i1 + 1] - r.t[i1]);
+  assert.ok(Math.abs(after.early - e1) < 1e-9 * Math.max(1, e1));
+  // A run that grows: an extension past the run's end
+  const longer = runFrom(r, j, 1);
+  const shift = r.t[r.t.length - 1] - T0;
+  longer.t = longer.t.map(x => x + shift);
+  assert.equal(await page.evaluate(m => Player.extend(m), longer), true);
+  assert.equal(await page.evaluate(() => Player.run.t[Player.run.t.length - 1]), r.t[r.t.length - 1] + shift);
+  // Refused: an extension starting beyond the run, and any for a run that is not live
+  const late = runFrom(r, j, 1); late.t = late.t.map(x => x + 1e6);
+  assert.equal(await page.evaluate(m => Player.extend(m), late), false);
+  assert.equal(await loadRun(page, clone(GAS)), true);
+  assert.equal(await page.evaluate(m => Player.extend(m), runFrom(r, j, 1)), false);
+  // A live run with no usable scales is refused
+  const bad = liveRun(); bad.live = { top: 0, flow: 50 };
+  assert.equal(await loadRun(page, bad), false);
+  assertClean(page);
+});
+
 test('gas: the shunt fraction a tube was run at is named under the title (2026-11-25)', { skip }, async t => {
   const page = await viewerPage(t);
   const physio = async shunt => {
