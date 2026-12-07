@@ -697,8 +697,11 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
     last <- max(first, findInterval(maximum, steps$time, left.open = TRUE))
     inWindow <- first:last
     body <- steps$body[[first]]
+    # The bodies the viewer's own times read (a step at the window's end
+    # included, which its last sample is drawn after; CodeRabbit on PR 1204)
     temperatureOf <- function(b) if (is.null(b$temperature)) 37 else b$temperature
-    temperatureSteps <- !all(vapply(steps$body[inWindow], temperatureOf, 0) == temperatureOf(body))
+    sampled <- unique(c(inWindow, pmax(1L, findInterval(viewerTimes(minimum, maximum), steps$time))))
+    temperatureSteps <- !all(vapply(steps$body[sampled], temperatureOf, 0) == temperatureOf(body))
     rowBody <- function(i) steps$body[[gr$bodyRow[[i]]]]
   }
   # The tissues' capacities at the temperature of the window's start

@@ -1384,8 +1384,7 @@ test('gas: a patient cooled during the run is drawn at the capacity in force, th
   assert.equal(await loadRun(page, r), true);
   const o = await page.evaluate(() => {
     const at = T => { Player.seek(T); const st = Player.gasStateAt(T);
-      const box = [...document.querySelectorAll('#flat svg rect')].map(e => +e.getAttribute('width'));
-      return { share: st.share.mg, mg: st.A.mg, uptake: st.uptake, into: st.flow.mg, vented: st.vented, widths: box }; };
+      return { share: st.share.mg, mg: st.A.mg, uptake: st.uptake, into: st.flow.mg, vented: st.vented }; };
     return { warm: at(100), before: at(299.5), after: at(300.5), cold: at(400) };
   });
   assert.ok(Math.abs(o.warm.share - 1 / 1.2) < 1e-12);
@@ -1399,11 +1398,23 @@ test('gas: a patient cooled during the run is drawn at the capacity in force, th
     return { st: Player.gasStateAt(400).mac, run: Player.run.mac,
              line: [...document.querySelectorAll('#flat svg text')].some(e => e.textContent === '1 MAC') }; });
   assert.ok(Math.abs(mac.st - 0.8 * mac.run) < 1e-12);
-  // The boxes are narrower before the cooling than after it
-  assert.ok(Math.max(...o.warm.widths) <= Math.max(...o.cold.widths));
-  // The 3D view draws it too
-  const d3 = await page.evaluate(() => { Player.setView('3d'); Player.seek(100); return Object.keys(View.gasVessels).length; });
-  assert.equal(d3, 5);
+  // The tissues' boxes are drawn at their capacity in force: their outlines,
+  // which only the tissues change, are 1/1.2 as wide before the cooling as
+  // after it, less the boxes that do not change (CodeRabbit on PR 1204)
+  const outlines = await page.evaluate(() => {
+    const at = T => { Player.setView('2d'); Player.seek(T);
+      return Object.fromEntries(['vrg', 'mg', 'fg'].map(k => [k, Flat.lastWidths ? Flat.lastWidths[k] : null])); };
+    return { warm: at(100), cold: at(400) };
+  });
+  for (const k of ['vrg', 'mg', 'fg'])
+    assert.ok(Math.abs(outlines.warm[k] * 1.2 - outlines.cold[k]) < 1e-6, `${k} drawn ${outlines.warm[k]} then ${outlines.cold[k]}`);
+  // The 3D view draws each tissue's glass at its floor area in force
+  const d3 = await page.evaluate(() => { Player.setView('3d');
+    const r = T => { Player.seek(T); return { mg: View.gasVessels.mg.r, lungs: View.gasVessels.lungs.r }; };
+    return { n: Object.keys(View.gasVessels).length, warm: r(100), cold: r(400) }; });
+  assert.equal(d3.n, 5);
+  assert.ok(Math.abs(d3.warm.mg / d3.cold.mg - Math.sqrt(1 / 1.2)) < 1e-9, `mg glass ${d3.warm.mg} then ${d3.cold.mg}`);
+  assert.equal(d3.warm.lungs, d3.cold.lungs);
   // One without the other, a capacity beyond the largest, or of the wrong length, is refused
   for (const mutate of [x => { delete x.capacityScale; }, x => { x.tissueCapacity.mg[5] = 1e6; },
                         x => { x.tissueCapacity.fg = x.tissueCapacity.fg.slice(1); }, x => { x.capacityScale[3] = 0; }]) {

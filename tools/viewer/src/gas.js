@@ -596,6 +596,8 @@ Object.assign(Flat, {
             // A tissue whose capacity steps with the temperature is drawn at
             // the capacity in force, inside the room the run's largest takes.
             const tShare = st.share && st.share[k] != null ? st.share[k] : 1, wt = w[k] * tShare;
+            // (the width drawn, which the browser tests read)
+            if (k === 'vrg' || k === 'mg' || k === 'fg') (this.lastWidths = this.lastWidths || {})[k] = wt;
             const vol = r.volume[k] * share, lam = r.partition[k] * tShare;
             const size = bar ? 'inspired' : k === 'lungs' || k === 'circuit' ? `${fixedOrSig(vol, vol < 10 ? 2 : 1)} L gas`
                 : `${fixedOrSig(vol, vol < 10 ? 2 : 1)} L × ${e(sig3(lam))}`;

@@ -1092,3 +1092,18 @@ test_that("a lung that joined while the patient was cold is counted in the windo
   expect_equal(run$lungsJoined, dV * pl * gasMachineLitres(b[[k]]) / gasMachineLitres(b[[length(b)]]))
   expect_false(isTRUE(all.equal(gasMachineLitres(b[[k]]), gasMachineLitres(b[[length(b)]]))))
 })
+
+# A cooling at the window's very end: the engine's last row is after the step,
+# so the last sample is drawn on the cold body's capacities and MAC
+# (CodeRabbit on PR 1204)
+test_that("a temperature step at the window's end is drawn on the body after it", {
+  cold <- simulateGases(gasDT, weight = 70, age = 40, maximum = 60,
+                        physiologyEvents = gasEventTable(temperature = 32))
+  entries <- gasDrugEntries(cold, gasDT, maximum = 60, age = 40)
+  run <- viewerGasRun(entries$sevoflurane, 0, 20)
+  n <- length(run$t)
+  expect_equal(run$t[[n]], 20 * 60)
+  expect_false(is.null(run$tissueCapacity))
+  expect_gt(run$tissueCapacity$fg[[n]], run$tissueCapacity$fg[[1]])
+  expect_lt(run$macAt[[n]], run$macAt[[1]])
+})
