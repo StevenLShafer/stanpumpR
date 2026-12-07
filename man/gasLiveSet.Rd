@@ -17,9 +17,9 @@ gasLiveSet(s, setting, value, T)
 \item{T}{minutes, the time shown when it was changed}
 }
 \value{
-the Visualizer's run from the latest saved state at or before T
-(\code{kind} "extend"), or the whole run again from 0 where the agent drawn
-changes (\code{kind} "load", \code{seek} T)
+the Visualizer's run from the latest saved state at or before T,
+or the whole run from 0 where the agent drawn changes or physiology
+events are set (\code{kind} "extend" either way)
 }
 \description{
 A setting changed on the machine screen
