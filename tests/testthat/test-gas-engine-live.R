@@ -293,3 +293,35 @@ test_that("the app applies the I:E ratio alone without an event", {
       expect_equal(called, c("phys", "3"))
     }))
 })
+
+test_that("at a faster speed more of the run is run ahead (step 10)", {
+  ends <- function(speed) {
+    s <- gasLiveNew()
+    gasLiveStart(s)
+    gasLiveMore(s, s$end, speed = speed)
+    s$end
+  }
+  h <- GAS_LIVE_HORIZON
+  expect_equal(ends(1), 2 * h)
+  # twice what plays in the minute of play before the end: 1 s = 30 s
+  expect_equal(ends(30), h + 60)
+  # at most GAS_LIVE_MAX_AHEAD, at the fastest live speed
+  expect_equal(ends(120), h + GAS_LIVE_MAX_AHEAD)
+  # an unreadable speed is real time
+  for (bad in list(NULL, NA, -5, "fast", c(1, 2), Inf)) expect_equal(ends(bad), 2 * h)
+})
+
+test_that("a request for more carries the speed, and an older page's time alone still works", {
+  local_mocked_bindings(helpSearchIndexBuild = function(...) invisible(FALSE))
+  shiny::testServer(gasEngineServer, {
+    sent <- list()
+    session$sendCustomMessage <- function(type, message) sent[[length(sent) + 1]] <<- list(type = type, message = message)
+    runs <- function() Filter(function(m) m$type == "gas-run", sent)
+    session$setInputs(gasWeight = 70, gasAge = 40, gasHeight = 170, gasSex = "male", gasReady = 1)
+    end <- function(k) { t <- runs()[[k]]$message$run$t; t[length(t)] }
+    session$setInputs(gasMore = list(time = end(1), speed = 30))
+    expect_equal(end(2) / 60, GAS_LIVE_HORIZON + 60)
+    session$setInputs(gasMore = end(2))
+    expect_equal(end(3) / 60, GAS_LIVE_HORIZON + 60 + GAS_LIVE_HORIZON)
+  })
+})

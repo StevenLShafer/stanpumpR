@@ -4,10 +4,13 @@
 \alias{gasLiveMore}
 \title{More of the run, from its end}
 \usage{
-gasLiveMore(s, end)
+gasLiveMore(s, end, speed = 1)
 }
 \arguments{
 \item{end}{minutes, the end of the run the Visualizer has}
+
+\item{speed}{the Visualizer's play speed, seconds of the run per second:
+a faster speed runs further ahead (to \code{GAS_LIVE_MAX_AHEAD})}
 }
 \description{
 More of the run, from its end

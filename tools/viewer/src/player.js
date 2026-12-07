@@ -71,6 +71,7 @@ const SPEEDS = [1, 2, 5, 10, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 2160
 const PLAYER_SPEED = 1;                  // real time, before a run
 const PLAY_SECONDS = 120;                // a run first plays in at most this long
 const LIVE_ASK_SECONDS = 60;             // a live run asks for more this long before its end (seconds of play)
+const LIVE_MAX_SPEED = 120;              // a live run plays at most 1 s = 2 min, which the host can run ahead of
 function speedLabel(v) {
     return v === 1 ? 'Real time' : v < 60 ? `1 s = ${v} s` : v < 3600 ? `1 s = ${v / 60} min`
         : v < 86400 ? `1 s = ${v / 3600} hr` : '1 s = 1 day';
@@ -655,7 +656,7 @@ const Player = {
         const host = viewerHost(); if (!host) return;
         this.asked = end;
         const token = new URLSearchParams(location.search).get('t');
-        try { host.postMessage({ type: 'stanpumpR-viewer-more', token, time: end }, location.origin); } catch (err) { /* host gone */ }
+        try { host.postMessage({ type: 'stanpumpR-viewer-more', token, time: end, speed: this.speed }, location.origin); } catch (err) { /* host gone */ }
     },
 
     // A drug's run's setup, from load(): the scales, the mass balance, the
@@ -989,6 +990,9 @@ const Player = {
     },
 
     setSpeed(v) {
+        // A live run is worked out as it plays: no faster than its host can
+        // run ahead (GasEngineR step 10)
+        if (this.run && this.run.live && v > LIVE_MAX_SPEED) v = LIVE_MAX_SPEED;
         this.speed = v;
         this.$('speed').textContent = speedLabel(v);
         this.$('speedSlider').value = Math.max(0, SPEEDS.indexOf(v));

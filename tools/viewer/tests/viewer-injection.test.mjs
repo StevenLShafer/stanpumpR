@@ -1606,6 +1606,20 @@ test('gas: a live run asks its host for more before it plays past its end', { sk
   assert.equal(sent.length, 1);
   assert.equal(sent[0].type, 'stanpumpR-viewer-more');
   assert.equal(sent[0].time, end);
+  // ... with the speed it plays at, which the host runs ahead for (GasEngineR
+  // step 10)
+  assert.equal(sent[0].speed, 1);
+});
+
+test('gas: a live run plays no faster than its host can run ahead (GasEngineR step 10)', { skip }, async t => {
+  const page = await viewerPage(t);
+  assert.equal(await loadRun(page, liveRun()), true);
+  assert.equal(await page.evaluate(() => { Player.setSpeed(3600); return Player.speed; }), 120);
+  assert.equal(await page.evaluate(() => { Player.setSpeed(60); return Player.speed; }), 60);
+  assert.equal(await page.evaluate(() => { Player.nextSpeed(+1); Player.nextSpeed(+1); return Player.speed; }), 120);
+  // a run that is not live keeps every speed
+  assert.equal(await loadRun(page, clone(GAS)), true);
+  assert.equal(await page.evaluate(() => { Player.setSpeed(3600); return Player.speed; }), 3600);
 });
 
 test('gas: the shunt fraction a tube was run at is named under the title (2026-11-25)', { skip }, async t => {

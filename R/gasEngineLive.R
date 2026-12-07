@@ -27,6 +27,8 @@
 # (stanpumpR's alone); time runs until Pause is pressed.
 
 GAS_LIVE_HORIZON <- 10          # minutes the engine runs ahead of a change (a 30-minute run took 2 s here)
+GAS_LIVE_MAX_AHEAD <- 60       # minutes, the most a request for more runs ahead (at the fastest live speed)
+GAS_LIVE_ASK_SECONDS <- 60     # seconds of play before its end at which the Visualizer asks for more (LIVE_ASK_SECONDS)
 GAS_LIVE_STEP <- 0.1            # minutes, the engine's plot step (advanceClosedFormGas(step =))
 # The longest case, minutes: every run is from a time the server issued, and
 # no further (Devin's review of PR 1208: a time the page sends is untrusted)
@@ -423,14 +425,23 @@ gasLiveIERatio <- function(s, ieRatio, T)
 #' More of the run, from its end
 #'
 #' @param end minutes, the end of the run the Visualizer has
+#' @param speed the Visualizer's play speed, seconds of the run per second:
+#'   a faster speed runs further ahead (to \code{GAS_LIVE_MAX_AHEAD})
 #' @keywords internal
-gasLiveMore <- function(s, end)
+gasLiveMore <- function(s, end, speed = 1)
 {
-  end <- as.numeric(end)
+  end <- suppressWarnings(as.numeric(end))
+  # At a faster speed the run is asked for more sooner, so it is run further
+  # ahead: twice what plays in the time the Visualizer asks before its end,
+  # from the usual horizon to GAS_LIVE_MAX_AHEAD (GasEngineR step 10; the
+  # speed is the page's, untrusted)
+  speed <- suppressWarnings(as.numeric(speed))
+  if (!(length(speed) == 1 && is.finite(speed) && speed > 0)) speed <- 1
+  ahead <- min(max(s$horizon, 2 * speed * GAS_LIVE_ASK_SECONDS / 60), GAS_LIVE_MAX_AHEAD)
   if (!(length(end) == 1 && is.finite(end))) return(NULL)
   if (!is.null(s$stopped)) return(NULL)
   # Only from the end the server issued, and not past the longest case
   if (abs(end - s$end) > 1e-6 || end >= GAS_LIVE_MAX_MINUTES - 1e-9) return(NULL)
   if (!any(abs(s$savedTimes - end) < 1e-9)) return(NULL)
-  gasLiveExtend(gasLiveRun(s, end, end + s$horizon), end)
+  gasLiveExtend(gasLiveRun(s, end, end + ahead), end)
 }

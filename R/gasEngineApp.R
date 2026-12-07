@@ -323,7 +323,12 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
                              value = 100 * gasShuntDefault(isTRUE(input$gasEndobronchial)))
   })
   shiny::observeEvent(input$gasMore, attempt(function() {
-    if (!is.null(live)) send(gasLiveMore(live, as.numeric(input$gasMore) / 60))
+    # the run's end in seconds and the play speed (an older page sends the
+    # time alone)
+    m <- input$gasMore
+    time <- if (is.list(m)) m$time else m
+    if (!is.null(live)) send(gasLiveMore(live, suppressWarnings(as.numeric(time)) / 60,
+                                         speed = if (is.list(m)) m$speed else 1))
   }))
   shiny::observeEvent(input$gasApplyAt, attempt(function() {
     if (is.null(live)) return()

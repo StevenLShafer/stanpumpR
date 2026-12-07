@@ -18,7 +18,7 @@
     if (!d || typeof d !== 'object' || d.token !== token() || !window.Shiny) return;
     if (d.type === 'stanpumpR-viewer-ready') Shiny.setInputValue('gasReady', ready(), { priority: 'event' });
     else if (d.type === 'stanpumpR-viewer-control' && d.control) Shiny.setInputValue('gasControl', d.control, { priority: 'event' });
-    else if (d.type === 'stanpumpR-viewer-more') Shiny.setInputValue('gasMore', d.time, { priority: 'event' });
+    else if (d.type === 'stanpumpR-viewer-more') Shiny.setInputValue('gasMore', { time: d.time, speed: d.speed }, { priority: 'event' });
   });
 
   // The case kept across a reload (step 7): the server sends the whole case
