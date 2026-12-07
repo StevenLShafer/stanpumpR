@@ -189,6 +189,11 @@ test_that("a blank height does not raise the ventilation the patient's body sets
     session$setInputs(height = NA)
     session$flushReact()
     expect_equal(doseTable()$Dose[doseTable()$Drug == "ventilation"], rate)
+    # ... nor a table written while it is blank (CodeRabbit on PR 1214: every
+    # path that writes the table)
+    session$env$setDoseTable(dt, timeFormat("minutes", "relative"))
+    session$flushReact()
+    expect_equal(doseTable()$Dose[doseTable()$Drug == "ventilation"], rate)
     session$setInputs(height = 170)
     session$flushReact()
     expect_equal(doseTable()$Dose[doseTable()$Drug == "ventilation"], rate)
