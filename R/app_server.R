@@ -1100,8 +1100,14 @@ app_server <- function(input, output, session) {
                              error = function(e) NULL)), {
     dt <- doseTable()
     if (is.null(dt) || !identicalTable(doseTableDraft(), dt)) return()
+    # Only once the patient can be read: with a field blank the rules would
+    # fall back to the weight alone, and a floor raised on it stays after the
+    # field is filled again, the rules only raising a rate (Devin's review of
+    # PR 1214)
+    body <- gasVentilationBody()
+    if (is.null(body)) return()
     fixed <- applyGasTableRules(dt, gasVentilationWeight(), gasRuleAltitude(), gasRuleReference(),
-                         body = gasVentilationBody())
+                         body = body)
     if (identicalTable(fixed, dt)) return()
     fixed <- doseTableWithinLimit(fixed)
     if (!is.null(fixed)) {
