@@ -7,7 +7,8 @@
 defaultGasVentilation(
   weight = 70,
   deadSpace = GAS_DEAD_SPACE_FRACTION,
-  compensated = FALSE
+  compensated = FALSE,
+  body = NULL
 )
 }
 \arguments{
@@ -18,6 +19,9 @@ defaultGasVentilation(
 \item{compensated}{TRUE for a ventilation row in \code{GAS_VENTILATION_FGC_UNITS}:
 the fresh gas adds nothing, so the same ventilation delivered needs a
 higher setting}
+
+\item{body}{the patient's \code{getGasBody()}, whose oxygen consumption
+the ventilation follows; NULL for \code{getGasBody(weight)}}
 }
 \value{
 minute ventilation in L/min, rounded so it reads cleanly in the
@@ -28,19 +32,31 @@ below.  Rounded to 0.1 L/min throughout, the smallest patients were given
 Carbon's third UI audit, 2026-11-15).
 }
 \description{
-The ventilation to SET, per kilogram, at which a patient ventilated with a
+The ventilation to SET at which a patient ventilated with a
 fresh gas flow of the same rate holds an arterial carbon dioxide of 40
 mmHg, the tension every run starts at (\code{gasCO2Start()}): 4.5 L/min at
-70 kg, 64 mL/kg/min.  Steven L. Shafer, 2026-11-29: "the plot should open
+70 kg.  Steven L. Shafer, 2026-11-29: "the plot should open
 with CO2 of 40. The ventilator and fresh gas flow should be set to give a
-CO2 of 40, which is where the patient starts", and, of the scaling,
-"Physicians set up default ventilation per kg. After all, they don't know
-FFM in real time. Let's stay with per kg."
+CO2 of 40, which is where the patient starts".
 }
 \details{
+It is in proportion to the patient's oxygen consumption, and so to the
+carbon dioxide production, which is what holds the arterial 40 at every
+size (Shafer, 2026-12-07, with the oxygen consumption made allometric
+after Richard Epstein's review, \code{getGasBody()}): with \code{body},
+the patient's own (by body composition), otherwise \code{(weight /
+70)^0.75}.  From 2026-11-29 to 2026-12-07 it was per kilogram, as the
+oxygen consumption then was (Shafer, 2026-11-29: "Physicians set up
+default ventilation per kg"); the default is still read from the weight
+the clinician enters, never from a fat-free mass they would have to know.
+With fresh gas compensation the default is 0.65 L/min at 3.5 kg (it was
+0.31) and 8.8 L/min for a man of 150 kg, 170 cm and 35 years (it was
+13.3, which at his new oxygen consumption would settle his arterial
+carbon dioxide at 28 mmHg).
+
 With \code{compensated = TRUE}, the ventilation row's default unit since
 2026-12-03 (\code{GAS_VENTILATION_FGC_UNITS}; Shafer, 2026-12-02), the
-setting is the ventilation delivered, 6.2 L/min at 70 kg, 89 mL/kg/min:
+setting is the ventilation delivered, 6.2 L/min at 70 kg:
 the same ventilation delivered and the same arterial 40 mmHg, which is
 what the dose table's rules give a ventilation row they add
 (\code{ensureGasVentilation()}).
@@ -53,8 +69,8 @@ in step with an arterial 40 (\code{gasCO2Production()},
 the fresh gas adds to the delivered ventilation when it flows at the
 ventilator's rate (\code{gasInspiratoryFraction()},
 \code{gasFreshGasExpansion()}), which is the air the dose table's rules
-start with (\code{ensureGasAir()}).  Then in proportion to weight, as the
-oxygen consumption and the carbon dioxide production are.  At another
+start with (\code{ensureGasAir()}).  Then in proportion to the oxygen
+consumption and the carbon dioxide production.  At another
 fresh gas flow the carbon dioxide differs: less flow, more carbon dioxide.
 
 Until 2026-11-29 it was GasMan's alveolar 4 L/min at 70 kg, scaled by

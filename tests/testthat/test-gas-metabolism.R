@@ -402,15 +402,17 @@ test_that("a raised metabolism with little haemoglobin no longer stops at time 0
   # metabolism, a 60 kg woman of 50: at a fixed output the blood pumped
   # carried less oxygen than the tissues were set to consume, the venous
   # pool was empty from the start, the arterial reading was forced to 0 and
-  # the run stopped at 0.  The output now rises 4.08 to 5.23 L/min, the pool
-  # settles, and the arterial blood is saturated.
+  # the run stopped at 0.  The output now rises 4.08 to 5.18 L/min, the pool
+  # settles, and the arterial blood is saturated (5.23 until her oxygen
+  # consumption followed her cardiac output, Richard Epstein's review of
+  # 2026-12-07: 0.200 L/min where 3.5 mL/kg/min gave 0.210).
   vent <- defaultGasVentilation(60, compensated = TRUE)
   dt <- data.frame(Drug = c("ventilation", "oxygen"), Time = 0, Dose = c(vent, 6),
                    Units = c("L/min (FGC)", "L/min"), stringsAsFactors = FALSE)
   run <- function() simulateGases(dt, weight = 60, age = 50, height = 165, sex = "female",
                                   haemoglobin = 7, metabolism = 2, maximum = 60)
   sim <- run()
-  expect_equal(sim$body$Q_cardiac, 5.231, tolerance = 1e-3)
+  expect_equal(sim$body$Q_cardiac, 5.175, tolerance = 1e-3)
   expect_null(gasHypoxiaStop(sim))
   expect_null(gasOxygenDeliveryShortfall(sim))
   a <- gasArterialOxygen(sim)

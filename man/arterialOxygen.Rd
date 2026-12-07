@@ -19,7 +19,7 @@ arterialOxygen(
 )
 }
 \arguments{
-\item{alveolar}{the engine's alveolar oxygen, \% of a sea-level atmosphere
+\item{alveolar}{the engine's alveolar oxygen, \% of a standard atmosphere (760 mmHg)
 (state 2 of oxygen)}
 
 \item{shunt}{the shunt fraction at each time (gasShunt())}

@@ -23,7 +23,7 @@ NULL in GasMan's mode or without the carbon dioxide state
 \code{inspired} and \code{expired}, as the plot shows them
 (\code{gasInspiredShown()}, \code{gasEndTidalShown()}): oxygen in per
 cent of the dry gas, as a monitor reads FiO2 and EtO2; the others the
-partial pressure in per cent of a sea-level atmosphere, which is volume
+partial pressure in per cent of a standard atmosphere, which is volume
 per cent at sea level and what MAC is defined in.}
 \item{mac}{the summed end-tidal MAC of the expired values, each agent's
 MAC Mapleson's for the patient's age at the body temperature in force

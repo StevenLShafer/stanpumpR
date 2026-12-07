@@ -163,7 +163,51 @@ test_that("the starting rules are applied again when the altitude or the weight 
     session$setInputs(weight = 120)
     session$flushReact()
     expect_equal(doseTable()$Dose[doseTable()$Drug == "ventilation"],
-                 as.character(minimumGasVentilation(120)))
+                 as.character(minimumGasVentilation(120, body = getGasBody(
+                   120, height = 170, age = 40, sex = "male", adjustToFFM = TRUE))))
+  })
+})
+
+# Devin's review of PR 1214: a blank field must not commit a floor reckoned
+# on the weight alone, which the rules, only raising a rate, would leave after
+# the field is filled again
+test_that("a blank height does not raise the ventilation the patient's body sets", {
+  local_mocked_bindings(helpSearchIndexBuild = function(...) invisible(FALSE))
+  shiny::testServer(app_server, {
+    do.call(session$setInputs, utils::modifyList(hypoxiaInputs, list(weight = 150, age = 35)))
+    body <- getGasBody(150, height = 170, age = 35, sex = "male", adjustToFFM = TRUE)
+    floorBody <- minimumGasVentilation(150, compensated = TRUE, body = body)
+    floorWeight <- minimumGasVentilation(150, compensated = TRUE)
+    expect_lt(floorBody, floorWeight)
+    rate <- as.character(round((floorBody + floorWeight) / 2, 1))
+    dt <- data.frame(Drug = c("propofol", "oxygen", "ventilation"), Time = "0",
+                     Dose = c("200", "6", rate), Units = c("mg", "L/min", "L/min (FGC)"),
+                     stringsAsFactors = FALSE)
+    session$env$setDoseTable(dt, timeFormat("minutes", "relative"))
+    session$flushReact()
+    expect_equal(doseTable()$Dose[doseTable()$Drug == "ventilation"], rate)
+    # ... nor a grid edit (CodeRabbit's follow-up on PR 1214): the draft keeps
+    # the rate, and keeps it once Height is filled again
+    edited <- dt
+    edited$Dose[edited$Drug == "propofol"] <- "150"
+    session$setInputs(doseGrid = doseGridInputValue(
+      lapply(seq_len(nrow(edited)), function(i) as.list(unname(unlist(edited[i, ])))),
+      "minutes/relative", seq = 2))
+    session$flushReact()
+    expect_equal(doseTableDraft()$Dose[doseTableDraft()$Drug == "propofol"], "150")
+    expect_equal(doseTableDraft()$Dose[doseTableDraft()$Drug == "ventilation"], rate)
+    session$setInputs(height = NA)
+    session$flushReact()
+    expect_equal(doseTable()$Dose[doseTable()$Drug == "ventilation"], rate)
+    # ... nor a table written while it is blank (CodeRabbit on PR 1214: every
+    # path that writes the table)
+    session$env$setDoseTable(dt, timeFormat("minutes", "relative"))
+    session$flushReact()
+    expect_equal(doseTable()$Dose[doseTable()$Drug == "ventilation"], rate)
+    session$setInputs(height = 170)
+    session$flushReact()
+    expect_equal(doseTable()$Dose[doseTable()$Drug == "ventilation"], rate)
+    expect_equal(doseTableDraft()$Dose[doseTableDraft()$Drug == "ventilation"], rate)
   })
 })
 

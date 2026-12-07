@@ -12,7 +12,7 @@ gasArterial(y, body)
 \item{body}{a gas body}
 }
 \value{
-arterial tension, percent of a sea-level atmosphere
+arterial tension, percent of a standard atmosphere
 }
 \description{
 The ventilated alveoli's blood, at the alveolar tension, mixed with the

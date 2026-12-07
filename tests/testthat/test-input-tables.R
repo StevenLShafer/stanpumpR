@@ -725,7 +725,9 @@ test_that("air is added when the fresh gas at the start brings less oxygen than 
 # faster than that setting, but not slower."
 test_that("the ventilator does not start below the least ventilation that oxygenates on air", {
   expect_equal(minimumGasVentilation(70), 3.5)
-  expect_equal(minimumGasVentilation(4), 0.2)
+  # in proportion to the oxygen consumption, (4 / 70)^0.75 of 3.5 (Richard
+  # Epstein's review, 2026-12-07; 50 mL/kg/min, 0.2 L/min, until then)
+  expect_equal(minimumGasVentilation(4), 0.41)
   expect_lte(minimumGasVentilation(0.5), defaultGasVentilation(0.5))
   rows <- function(time, dose) data.frame(Drug = "ventilation", Time = time, Dose = dose,
                                           Units = "L/min", stringsAsFactors = FALSE)
@@ -986,4 +988,21 @@ test_that("what the gas rules changed is said in words", {
   expect_match(said, "oxygen [0-9.]+ L/min at 0")
   expect_match(said, "does not undo")
   expect_null(gasRulesChangeText(before, before))
+})
+
+# Richard Epstein's review, 2026-12-07: the oxygen consumption, and with it
+# the default and least ventilation and the oxygen the rules supply, follow
+# the patient's cardiac output, by body composition where the patient is known
+test_that("the gas rules follow the patient's own oxygen consumption", {
+  vent <- data.frame(Drug = c("sevoflurane", "ventilation"), Time = "0", Dose = c("2", ""),
+                     Units = c("%", ""), stringsAsFactors = FALSE)
+  body <- getGasBody(150, height = 170, age = 35, sex = "male")
+  own <- applyGasTableRules(vent, 150, body = body)
+  weightOnly <- applyGasTableRules(vent, 150)
+  expect_equal(own$Dose[own$Drug == "ventilation"], "8.8")
+  expect_equal(weightOnly$Dose[weightOnly$Drug == "ventilation"], "11")
+  expect_equal(gasMetabolicSize(150, body), body$VO2 / 0.245)
+  expect_equal(gasMetabolicSize(70), 1)
+  # the oxygen the rules count as consumed, read at the flowmeters
+  expect_equal(gasOxygenAtFlowmeter(150, body), body$VO2 * 293.15 / 273.15)
 })

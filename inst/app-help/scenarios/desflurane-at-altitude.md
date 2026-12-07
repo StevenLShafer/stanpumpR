@@ -2,7 +2,7 @@
 
 Desflurane with the vaporizer at 6 per cent, in a 70 kg, 40-year-old man ventilated at 6.2 L/min (FGC), at 3,000 m, where the barometric pressure is 537 mmHg. The altitude is a physiology event at time 0 in the Events panel. The fresh gas is air 5.3 L/min and oxygen 0.9 L/min.
 
-**Six per cent on the dial is not six per cent of an atmosphere.** The desflurane vaporizer delivers a volume per cent, and at 3,000 m a volume per cent holds fewer molecules. The inspired partial pressure is 4.2 per cent of a sea-level atmosphere, end-tidal reaches 3.9, and the patient is at 0.59 MAC at the end of the hour. The same setting at sea level gives 0.86 MAC. MAC is a partial pressure and does not change with altitude; what the dial delivers does.
+**Six per cent on the dial is not six per cent of an atmosphere.** The desflurane vaporizer delivers a volume per cent, and at 3,000 m a volume per cent holds fewer molecules. The inspired partial pressure is 4.2 per cent of a standard atmosphere, end-tidal reaches 3.9, and the patient is at 0.59 MAC at the end of the hour. The same setting at sea level gives 0.86 MAC. MAC is a partial pressure and does not change with altitude; what the dial delivers does.
 
 **A variable-bypass vaporizer does not have this problem.** Sevoflurane at 2 per cent with the same fresh gas gives 0.98 MAC at 3,000 m and 1.00 at sea level, because that kind of vaporizer delivers a partial pressure.
 
@@ -13,7 +13,7 @@ Desflurane with the vaporizer at 6 per cent, in a 70 kg, 40-year-old man ventila
 <figcaption>The Visualizer's three views of this scenario at one time: the 2D view, the 3D view and the machine screen.</figcaption>
 </figure>
 
-Press **Visualizer** under the plot and choose desflurane. The picture is at 30 minutes. The Visualizer's concentrations are partial pressures in per cent of a sea-level atmosphere, which is why the circuit reads 4.24 under a setting of 6.
+Press **Visualizer** under the plot and choose desflurane. The picture is at 30 minutes. The Visualizer's concentrations are partial pressures in per cent of a standard atmosphere, which is why the circuit reads 4.24 under a setting of 6.
 
 ## Try next
 

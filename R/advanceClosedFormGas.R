@@ -1055,7 +1055,7 @@ settingAt <- function(doseRows, t)
 #'   ventilation, as it is in GasMan.
 #' @param ratio the barometric pressure as a fraction of a sea-level
 #'   atmosphere (\code{gasPressureRatio()}, R/altitude.R).  The fresh gas is
-#'   returned as partial pressures in % of a sea-level atmosphere: a flowmeter
+#'   returned as partial pressures in % of a standard atmosphere (760 mmHg): a flowmeter
 #'   gas at \code{ratio} times its fraction, a variable-bypass vaporizer at its
 #'   dial, and the desflurane vaporizer, which delivers volume percent, at
 #'   \code{ratio} times its dial.
@@ -1217,7 +1217,7 @@ GAS_COMPENSATED_SETTING <- "ventilationCompensated"
 #'   0, by default; outside that range is an error).  The settings are checked
 #'   as the engine applies them at that altitude (\code{gasSettingsAt()}): a
 #'   variable-bypass vaporiser's dial is its partial pressure in % of a
-#'   sea-level atmosphere, the desflurane vaporiser's dial is a volume percent
+#'   standard atmosphere, the desflurane vaporiser's dial is a volume percent
 #'   and is scaled by the pressure ratio (\code{pressureRatio()}), and the sum
 #'   may not exceed the ambient pressure, 100% times that ratio.
 #' @param vapourAdds TRUE (the app's engine) to report settings that are all
@@ -1280,7 +1280,7 @@ gasVaporiserProblems <- function(doseTable, altitude = ALTITUDE_DEFAULT, vapourA
       problems <- c(problems, if (ratio == 1) sprintf(
         "At %s min the vaporisers together are set to %s%%; the fresh gas cannot be more than 100%% vapour, so the gases are not simulated until one of them is lowered.",
         format(t), format(sum(dial))) else sprintf(
-        "At %s min the vaporisers together give a partial pressure of %s%% of a sea-level atmosphere, above the ambient %s%% at %s m; the fresh gas cannot be more than 100%% vapour, so the gases are not simulated until one of them is lowered.",
+        "At %s min the vaporisers together give a partial pressure of %s%% of a standard atmosphere (760 mmHg), above the ambient %s%% at %s m; the fresh gas cannot be more than 100%% vapour, so the gases are not simulated until one of them is lowered.",
         format(t), format(signif(total, 3)), format(signif(100 * ratio, 3)), format(altitude)))
     }
   }
@@ -2400,7 +2400,7 @@ gasStateAcrossBodies <- function(state, from, to, molecules = 1)
 #'
 #' The circuit's and the alveoli's tensions are partial pressures relative to
 #' sea level (R/altitude.R): the circuit's dry gas totals \code{100 r}, r the
-#' barometric pressure over a sea-level atmosphere (\code{gasPressureRatio()}),
+#' barometric pressure over a standard atmosphere (\code{gasPressureRatio()}),
 #' and the alveoli's, humidified, \code{100 r h} (\code{gasHumidityRatio()}),
 #' that is \code{100 (P - 47) / (760 - 47)}.  At a step in altitude the
 #' lungs and the circuit keep their volume.  Where the pressure falls, gas
@@ -2422,7 +2422,7 @@ gasStateAcrossBodies <- function(state, from, to, molecules = 1)
 #' Dissolved agent does not move at the step (tissue tensions are
 #' unchanged).  Until 2026-11-24 the gas phases kept their tensions, so just
 #' after a step from sea level to 5000 m the alveolar gases summed to 94% of
-#' a sea-level atmosphere where at most 52% fits, and the alveolar oxygen read
+#' a standard atmosphere where at most 52% fits, and the alveolar oxygen read
 #' twice what the new pressure allows (Gemini's gas-engine audit of
 #' 2026-11-23, C-07).
 #'

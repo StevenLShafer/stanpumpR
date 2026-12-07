@@ -187,7 +187,7 @@ gasShunt <- function(body)
 #'
 #' @param y state vector for one soluble gas
 #' @param body a gas body
-#' @returns arterial tension, percent of a sea-level atmosphere
+#' @returns arterial tension, percent of a standard atmosphere
 #' @keywords internal
 gasArterial <- function(y, body)
 {

@@ -8,14 +8,14 @@
 # WHAT ALTITUDE DOES.  The barometric pressure falls; nothing about the drug or
 # the patient changes.  The gas engine (R/advanceClosedFormGas.R) carries every
 # tension as a PARTIAL PRESSURE relative to sea level (in the alveoli, % of
-# the dry share of a sea-level atmosphere, 713 Torr, GAS_ALVEOLAR_TORR; in the
+# the dry share of a standard atmosphere, 713 Torr, GAS_ALVEOLAR_TORR; in the
 # dry circuit, % of 760 Torr), and in those units its mass balance does not
 # depend on the barometric
 # pressure at all: ventilation, cardiac output and the tissue capacities move
 # amounts in proportion to partial pressure (C = P / RT in gas, lambda P / RT in
 # blood and tissue), so the RT cancels and the barometric pressure never
 # enters.  Anesthetic potency follows partial pressure too, so MAC, in % of a
-# sea-level atmosphere, is the same at every altitude (James and White 1984,
+# standard atmosphere, is the same at every altitude (James and White 1984,
 # PMID 6239572, who proposed calling it the minimum alveolar PARTIAL PRESSURE;
 # James 1982, PMID 7091603, read in full: 50% nitrous oxide raised the pain
 # threshold of 20 volunteers by 71.5% at a sea-level pressure (100 kPa), 40%
@@ -26,7 +26,7 @@
 #   1. Room air, and every carrier gas from a flowmeter, is a FRACTION of the
 #      ambient pressure: oxygen, nitrogen and nitrous oxide enter at r times
 #      their fraction.  70% nitrous oxide at 7000 m is about 32% of a
-#      sea-level atmosphere.
+#      standard atmosphere.
 #   2. A variable-bypass vaporizer (sevoflurane, isoflurane) delivers about the
 #      dial's sea-level PARTIAL PRESSURE at any altitude: the saturated vapour
 #      pressure does not depend on the barometric pressure, so the vapour's
@@ -156,7 +156,7 @@ barometricPressure <- function(altitude = ALTITUDE_DEFAULT)
   SEA_LEVEL_PRESSURE * exp(k[["b"]] * h + k[["c"]] * h^2)
 }
 
-#' The barometric pressure as a fraction of a sea-level atmosphere
+#' The barometric pressure as a fraction of a standard atmosphere
 #'
 #' Sea level is 760 Torr (\code{barometricPressure()}), so the fraction is
 #' exactly 1 at 0 m.
@@ -342,7 +342,7 @@ altitudeFromInput <- function(value)
 #' The generated help block `physiology-altitude-table`
 #'
 #' Each agent at four altitudes, simulated: the barometric pressure, the
-#' inspired partial pressure (% of a sea-level atmosphere), the brain at 10
+#' inspired partial pressure (% of a standard atmosphere), the brain at 10
 #' minutes as a multiple of MAC, and the alveolar oxygen.  Fresh gas equals the
 #' minute ventilation, 6 L/min, so nothing is rebreathed.
 #' @returns markdown table
@@ -373,7 +373,7 @@ helpPhysiologyAltitudeTable <- function()
                             sim$state$oxygen[n, 2] * GAS_ALVEOLAR_TORR / 100))
   }
   .physiologyCache$altitudeTable <- paste(c(
-    "| Fresh gas | Altitude (m) | Barometric pressure (Torr) | Inspired, humidified (% of a sea-level atmosphere) | Brain at 10 min (MAC) | Alveolar oxygen at 10 min (Torr) |",
+    "| Fresh gas | Altitude (m) | Barometric pressure (Torr) | Inspired, humidified (% of a standard atmosphere) | Brain at 10 min (MAC) | Alveolar oxygen at 10 min (Torr) |",
     "|---|---|---|---|---|---|",
     rows
   ), collapse = "\n")

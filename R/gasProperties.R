@@ -284,9 +284,9 @@ gasPartitionTissueGas <- function(props)
 #' 100 kg, 44.87 L of fat; Equation 1 gives 0.70 L/min where its table, with
 #' its shares rounded to whole per cent, prints 0.77).  Weber kept the lean
 #' volumes unchanged and so does this; it did not scale a child, which the
-#' lean terms here do.  Oxygen consumption stays 3.5 mL/kg/min of total
-#' weight, and the default ventilation stays allometric in weight
-#' (\code{defaultGasVentilation()}): neither is a compartment.  With
+#' lean terms here do.  Oxygen consumption is in proportion to the
+#' cardiac output, and the default ventilation to the oxygen consumption
+#' (\code{defaultGasVentilation()}): see OXYGEN CONSUMPTION below.  With
 #' \code{adjustToFFM} FALSE (the Patient Profile's fat-free-mass switch off),
 #' or without height, age or sex, the scaling is GasMan's, which the
 #' validation against GasMan at other weights uses.
@@ -309,6 +309,21 @@ gasPartitionTissueGas <- function(props)
 #' is GasMan's standard exactly, with a GasMan-scaling option kept for the
 #' validation cases at other weights.  Shafer: "Ted Eger would have approved."
 #' Built 2026-11-25, as above.
+#' OXYGEN CONSUMPTION (Steven L. Shafer, 2026-12-07, after Richard Epstein's
+#' review of the gas engine: "Scale oxygen consumption allometrically").
+#' \code{VO2} is \code{GAS_VO2_70KG} (245 mL/min STPD, 3.5 mL/kg/min at 70 kg)
+#' times the cardiac output over the reference man's 5 L/min: with GasMan's
+#' scaling \code{(weight / 70)^0.75}, 10.0 W^0.75 mL/min, Brody's and
+#' Kleiber's allometric metabolic rate; by body composition, following the
+#' lean and fat flows, so the fat adds little.  The share of the delivered
+#' oxygen the body consumes is then the same at every size.  Until then it
+#' was 3.5 mL/kg/min of total weight while the cardiac output was
+#' allometric, so a 3.5 kg neonate consumed 12 mL/min (measured: about 6 to
+#' 7 mL/kg/min) and took 11\% of the oxygen delivered, and a 200 kg patient
+#' took 44\%, which desaturated the venous blood and, through the shunt, the
+#' arterial.  GasMan has no oxygen, so the validation against it is
+#' unchanged.
+#'
 #' Cardiac output is returned here as a single covariate-derived constant, but
 #' \code{advanceClosedFormGas()} accepts it per segment, so making it
 #' time-varying later requires no change to the engine.
@@ -366,13 +381,14 @@ getGasBody <- function(weight = 70, circuitVolume = 8, height = NULL, age = NULL
     f_muscle   = 0.18,
     f_fat      = 0.06,
 
-    # Oxygen consumption, L/min STPD.  3.5 mL/kg/min -> 245 mL/min at 70 kg.
+    # Oxygen consumption, L/min STPD: 245 mL/min at 70 kg (3.5 mL/kg/min),
+    # and elsewhere in proportion to the cardiac output (below).
     # This is a constant volume sink in the gas phase and exists whether or not
     # nitrous oxide is present.  It is an STPD volume, as oxygen consumption
     # is by convention; the gas balance takes gasOxygenUptake(body), the same
     # oxygen at body temperature in the engine's unit of pressure, and the
     # arterial oxygen content (mL O2/dL, also STPD) takes this value.
-    VO2        = 0.0035 * weight
+    VO2        = GAS_VO2_70KG * scale^GAS_DEFAULT_VA_WEIGHT_EXPO
   )
   if (is.null(composition)) return(body)
 
@@ -388,6 +404,9 @@ getGasBody <- function(weight = 70, circuitVolume = 8, height = NULL, age = NULL
                                   muscle = 0.18 * lean^GAS_DEFAULT_VA_WEIGHT_EXPO,
                                   fat = 0.06 * fat^GAS_DEFAULT_VA_WEIGHT_EXPO)
   body$Q_cardiac <- sum(flow)
+  # Oxygen consumption follows the cardiac output, so the share of the
+  # delivered oxygen the body takes is the reference man's at any size
+  body$VO2 <- GAS_VO2_70KG * body$Q_cardiac / GAS_DEFAULT_CO_70KG
   body$f_brain <- unname(flow[["brain"]] / body$Q_cardiac)
   body$f_muscle <- unname(flow[["muscle"]] / body$Q_cardiac)
   body$f_fat <- unname(flow[["fat"]] / body$Q_cardiac)
@@ -477,7 +496,7 @@ GAS_RESPIRATORY_QUOTIENT <- 0.8
 #'
 #' Oxygen consumption and carbon dioxide production are STPD volumes by
 #' convention (0 C, 760 mmHg, dry).  The engine counts gas in the alveoli at
-#' body temperature, and its unit of tension, 1\% of a sea-level atmosphere, is
+#' body temperature, and its unit of tension, 1\% of a standard atmosphere (760 mmHg), is
 #' \code{GAS_ALVEOLAR_TORR / 100} = 7.13 mmHg, the dry share of that
 #' atmosphere.  One litre STPD is therefore
 #' \code{(760 / 713) (273.15 + T) / 273.15} litres there: 1.2103 at 37 C.  Its
@@ -593,7 +612,8 @@ gasOxygenUptake <- function(body)
 # Steven L. Shafer, 2026-11-26: "a slider for respiratory quotient ... The
 # engine should also include the slider on changes in metabolism."
 #
-# OXYGEN CONSUMPTION is the body's 3.5 mL/kg/min (body$VO2, STPD) times two
+# OXYGEN CONSUMPTION is the body's own (body$VO2, STPD; 245 mL/min at 70 kg,
+# in proportion to the cardiac output, getGasBody()) times two
 # factors:
 #
 #   the Metabolism slider, GAS_METABOLISM_MIN to GAS_METABOLISM_MAX times
@@ -859,22 +879,37 @@ GAS_MAX_EXHALED_CO2 <- 0.5
 GAS_DEFAULT_VA_70KG        <- 4     # ALVEOLAR, as in GasMan
 GAS_DEFAULT_CO_70KG        <- 5     # gasman.ini [Defaults] CO=5, same scaling
 GAS_DEFAULT_VA_WEIGHT_EXPO <- 0.75
+# Oxygen consumption of the 70 kg reference man, L/min STPD (3.5 mL/kg/min);
+# elsewhere in proportion to the cardiac output (getGasBody())
+GAS_VO2_70KG <- 0.245
 
 
 #' Default minute ventilation for a patient, L/min
 #'
-#' The ventilation to SET, per kilogram, at which a patient ventilated with a
+#' The ventilation to SET at which a patient ventilated with a
 #' fresh gas flow of the same rate holds an arterial carbon dioxide of 40
 #' mmHg, the tension every run starts at (\code{gasCO2Start()}): 4.5 L/min at
-#' 70 kg, 64 mL/kg/min.  Steven L. Shafer, 2026-11-29: "the plot should open
+#' 70 kg.  Steven L. Shafer, 2026-11-29: "the plot should open
 #' with CO2 of 40. The ventilator and fresh gas flow should be set to give a
-#' CO2 of 40, which is where the patient starts", and, of the scaling,
-#' "Physicians set up default ventilation per kg. After all, they don't know
-#' FFM in real time. Let's stay with per kg."
+#' CO2 of 40, which is where the patient starts".
+#'
+#' It is in proportion to the patient's oxygen consumption, and so to the
+#' carbon dioxide production, which is what holds the arterial 40 at every
+#' size (Shafer, 2026-12-07, with the oxygen consumption made allometric
+#' after Richard Epstein's review, \code{getGasBody()}): with \code{body},
+#' the patient's own (by body composition), otherwise \code{(weight /
+#' 70)^0.75}.  From 2026-11-29 to 2026-12-07 it was per kilogram, as the
+#' oxygen consumption then was (Shafer, 2026-11-29: "Physicians set up
+#' default ventilation per kg"); the default is still read from the weight
+#' the clinician enters, never from a fat-free mass they would have to know.
+#' With fresh gas compensation the default is 0.65 L/min at 3.5 kg (it was
+#' 0.31) and 8.8 L/min for a man of 150 kg, 170 cm and 35 years (it was
+#' 13.3, which at his new oxygen consumption would settle his arterial
+#' carbon dioxide at 28 mmHg).
 #'
 #' With \code{compensated = TRUE}, the ventilation row's default unit since
 #' 2026-12-03 (\code{GAS_VENTILATION_FGC_UNITS}; Shafer, 2026-12-02), the
-#' setting is the ventilation delivered, 6.2 L/min at 70 kg, 89 mL/kg/min:
+#' setting is the ventilation delivered, 6.2 L/min at 70 kg:
 #' the same ventilation delivered and the same arterial 40 mmHg, which is
 #' what the dose table's rules give a ventilation row they add
 #' (\code{ensureGasVentilation()}).
@@ -887,8 +922,8 @@ GAS_DEFAULT_VA_WEIGHT_EXPO <- 0.75
 #' the fresh gas adds to the delivered ventilation when it flows at the
 #' ventilator's rate (\code{gasInspiratoryFraction()},
 #' \code{gasFreshGasExpansion()}), which is the air the dose table's rules
-#' start with (\code{ensureGasAir()}).  Then in proportion to weight, as the
-#' oxygen consumption and the carbon dioxide production are.  At another
+#' start with (\code{ensureGasAir()}).  Then in proportion to the oxygen
+#' consumption and the carbon dioxide production.  At another
 #' fresh gas flow the carbon dioxide differs: less flow, more carbon dioxide.
 #'
 #' Until 2026-11-29 it was GasMan's alveolar 4 L/min at 70 kg, scaled by
@@ -902,6 +937,8 @@ GAS_DEFAULT_VA_WEIGHT_EXPO <- 0.75
 #' @param compensated TRUE for a ventilation row in \code{GAS_VENTILATION_FGC_UNITS}:
 #'   the fresh gas adds nothing, so the same ventilation delivered needs a
 #'   higher setting
+#' @param body the patient's \code{getGasBody()}, whose oxygen consumption
+#'   the ventilation follows; NULL for \code{getGasBody(weight)}
 #' @returns minute ventilation in L/min, rounded so it reads cleanly in the
 #'   dose table: to 0.1 L/min from 1 L/min up, and to two significant figures
 #'   below.  Rounded to 0.1 L/min throughout, the smallest patients were given
@@ -910,9 +947,10 @@ GAS_DEFAULT_VA_WEIGHT_EXPO <- 0.75
 #'   Carbon's third UI audit, 2026-11-15).
 #' @export
 defaultGasVentilation <- function(weight = 70, deadSpace = GAS_DEAD_SPACE_FRACTION,
-                                  compensated = FALSE)
+                                  compensated = FALSE, body = NULL)
 {
   if (length(weight) != 1 || !is.finite(weight) || weight <= 0) weight <- 70
+  size <- gasMetabolicSize(weight, body)
   body <- getGasBody(70)
   body$shunt <- GAS_SHUNT_ANESTHESIA
   body$ieRatio <- GAS_IE_DEFAULT
@@ -921,8 +959,28 @@ defaultGasVentilation <- function(weight = 70, deadSpace = GAS_DEAD_SPACE_FRACTI
   # what a fresh gas flow of the same rate adds to the ventilation delivered:
   # nothing with fresh gas compensation
   added <- if (isTRUE(compensated)) 0 else gasInspiratoryFraction(body) * gasFreshGasExpansion(body)
-  ventilation <- VA / (1 - deadSpace) / (1 + added) * weight / 70
+  ventilation <- VA / (1 - deadSpace) / (1 + added) * size
   if (ventilation >= 1) round(ventilation, 1) else signif(ventilation, 2)
+}
+
+#' The patient's oxygen consumption over the reference man's
+#'
+#' What the default and the least ventilation, and the oxygen the dose
+#' table's rules supply, scale with: \code{body$VO2 / GAS_VO2_70KG}, with
+#' \code{getGasBody(weight)} when \code{body} is NULL, \code{(weight /
+#' 70)^0.75}.
+#' @param weight kg
+#' @param body a \code{getGasBody()}, or NULL
+#' @returns a multiple, 1 at 70 kg
+#' @keywords internal
+gasMetabolicSize <- function(weight = 70, body = NULL)
+{
+  vo2 <- if (is.list(body)) suppressWarnings(as.numeric(body$VO2)) else NA_real_
+  if (length(vo2) != 1 || !is.finite(vo2) || vo2 <= 0) {
+    if (length(weight) != 1 || !is.finite(weight) || weight <= 0) weight <- 70
+    vo2 <- getGasBody(weight)$VO2
+  }
+  vo2 / GAS_VO2_70KG
 }
 
 
@@ -930,8 +988,10 @@ defaultGasVentilation <- function(weight = 70, deadSpace = GAS_DEAD_SPACE_FRACTI
 #'
 #' Steven L. Shafer, 2026-12-01: "There should also be a minimum ventilator
 #' setting that assures oxygenation on room air.  The ventilator can start
-#' faster than that setting, but not slower."  \code{GAS_VENTILATION_MIN_PER_KG}
-#' (50 mL/kg/min, 3.5 L/min at 70 kg) is the least at which the engine's
+#' faster than that setting, but not slower."  \code{GAS_VENTILATION_MIN_70KG}
+#' (3.5 L/min at 70 kg, 50 mL/kg/min, and in proportion to the oxygen
+#' consumption, \code{gasMetabolicSize()}, since 2026-12-07; it was 50
+#' mL/kg/min at every weight) is the least at which the engine's
 #' patient, on air at the same rate, at sea level and 37 C with the 10% shunt,
 #' settles at an arterial saturation above 90% (91.2% at 70 kg, with an
 #' arterial carbon dioxide of 51 mmHg; 85.7% at 43 mL/kg/min).  The 90% and
@@ -939,20 +999,21 @@ defaultGasVentilation <- function(weight = 70, deadSpace = GAS_DEAD_SPACE_FRACTI
 #' Rounded as \code{defaultGasVentilation()} is, and never above it.
 #' @param weight kg
 #' @param compensated TRUE for a ventilation row in \code{GAS_VENTILATION_FGC_UNITS}
+#' @param body the patient's \code{getGasBody()}, or NULL
 #' @returns L/min
 #' @keywords internal
-minimumGasVentilation <- function(weight = 70, compensated = FALSE)
+minimumGasVentilation <- function(weight = 70, compensated = FALSE, body = NULL)
 {
   if (length(weight) != 1 || !is.finite(weight) || weight <= 0) weight <- 70
-  ventilation <- GAS_VENTILATION_MIN_PER_KG * weight
+  ventilation <- GAS_VENTILATION_MIN_70KG * gasMetabolicSize(weight, body)
   # With fresh gas compensation the same ventilation delivered needs a higher
   # setting, in the ratio of the two defaults
   if (isTRUE(compensated))
     ventilation <- ventilation * defaultGasVentilation(70, compensated = TRUE) / defaultGasVentilation(70)
   ventilation <- if (ventilation >= 1) round(ventilation, 1) else signif(ventilation, 2)
-  min(ventilation, defaultGasVentilation(weight, compensated = compensated))
+  min(ventilation, defaultGasVentilation(weight, compensated = compensated, body = body))
 }
-GAS_VENTILATION_MIN_PER_KG <- 0.050
+GAS_VENTILATION_MIN_70KG <- 3.5
 
 
 # Fresh-gas oxygen fraction the oxygen row starts at when it is added

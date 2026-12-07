@@ -354,7 +354,13 @@ Nitrous oxide and the tissues' coefficients do not move. This is one person's
 blood diluted with saline: between people the haematocrit does not predict
 solubility (Esper 2015; Hu, Zhou and Liu 2001), and replacing red cells with
 the person's own plasma moved isoflurane's the other way (Lerman, Gregory and
-Eger 1984).
+Eger 1984). The oxygen bound to hemoglobin depends on the hemoglobin alone; the
+hematocrit enters this solubility, because it is what Zhou measured against,
+and, a little, the oxygen dissolved in the blood, through its water fraction. Three
+times the hemoglobin is an assumption, and it does not hold in microcytic
+or macrocytic anemia, thalassemia, hereditary spherocytosis or sickle cell
+disease (Richard Epstein's review, 7 December 2026); given how small the
+effect is, the error matters little.
 
 **MAC falls.** Liu, Hu and Liu measured isoflurane MAC in children at 37, 34
 and 31 °C. Their regression, MAC = 0.0784 T − 1.203, falls by 4.6% of the
@@ -424,7 +430,7 @@ that it reads a few Torr high at latitudes of 45° and above. Altitude acts on
 the inhaled anesthetics only.
 
 **Potency follows partial pressure.** The tensions stanpumpR plots, and MAC,
-are partial pressures in % of a sea-level atmosphere, so 1 MAC means the same
+are partial pressures in % of a standard atmosphere (760 mmHg), so 1 MAC means the same
 at every altitude. James and White proposed calling MAC the minimum alveolar
 partial pressure for this reason. James and colleagues found that 50% nitrous
 oxide raised the pain threshold by 71.5% at a sea-level pressure, 40% at
@@ -433,7 +439,7 @@ pressure.
 
 **What the machine delivers.** Room air, and every gas from a flowmeter, is a
 fraction of the ambient pressure. So 67% nitrous oxide at 7,000 m is 29% of a
-sea-level atmosphere. A variable-bypass vaporizer (sevoflurane, isoflurane)
+standard atmosphere. A variable-bypass vaporizer (sevoflurane, isoflurane)
 delivers about its dial's sea-level partial pressure at any altitude, because
 the agent's saturated vapour pressure does not depend on the barometric
 pressure: James and White found that halothane vaporizers in a pressure
@@ -442,7 +448,10 @@ sea level, within 0.1 kPa. The desflurane vaporizer is a heated, pressurised
 blender that delivers its dial's volume percent, which is a lower partial
 pressure at altitude: to keep the same depth, turn the dial up by 760 over the
 pressure. Andrews and Johnston's example turns it from 10% to 12.8% at
-2,000 m.
+2,000 m. So in Denver, at about 1,600 m, 2% sevoflurane on the dial gives the
+same partial pressure, and the same MAC, as at sea level, although a monitor
+that reads volume per cent shows about 2.4%; only desflurane's dial has to be
+turned up.
 
 Simulated by stanpumpR (70 kg, age 40, ventilation 6 L/min, fresh gas
 6 L/min):
@@ -505,7 +514,7 @@ The dose table's rules keep a run from starting there. When the ventilator
 is turned on, air is set to its rate unless the fresh gas already brings
 at least the oxygen the patient consumes (0.26 L/min at 70 kg), and the
 ventilator may not start below 4.8 L/min at 70 kg in its default unit,
-`L/min (FGC)`, or below 50 mL/kg/min (3.5 L/min at 70 kg) in `L/min`, where
+`L/min (FGC)`, or below 3.5 L/min at 70 kg in `L/min` (both in proportion to the oxygen consumption at other sizes), where
 the air adds to the breath: at either, a patient on air at the same rate
 settles above 90 per cent saturation. At altitude oxygen is added with the
 air, in the proportion that gives the inspired oxygen of air at sea level:
@@ -618,7 +627,11 @@ cerebral blood flow." And: "we don't want hyperventilated patients. Many
 anesthesiologists ignore this, and then wonder why their patients take a
 long time to emerge from anesthesia." stanpumpR has no cerebral blood flow
 that follows the carbon dioxide, so this rule is how the time until
-threshold respects it. A patient ventilated less than that is left as set.
+threshold respects it. So the time until threshold is a time at an
+end-tidal carbon dioxide of about 35 mmHg: a patient hyperventilated at
+emergence takes longer than it says, because the low carbon dioxide narrows
+the cerebral vessels and slows the washout of the brain (and delays the
+return of spontaneous ventilation), which the engine does not model. A patient ventilated less than that is left as set.
 The rule that preceded it, 1.5 times the setting at 1:2, would have taken
 the default patient's end-tidal carbon dioxide from 35 toward 32 mmHg. In
 the sevoflurane example above, 6 L/min of fresh gas for 6 L/min set, the
@@ -631,7 +644,11 @@ GasMan takes the ventilation as set (see [Differences from
 GasMan](help:models/gas-differences)).
 
 **A ventilator with fresh gas compensation.** Many current ventilators deliver
-the ventilation that was set whatever the fresh gas flow. That is the
+the ventilation that was set whatever the fresh gas flow: the Dräger Primus
+with a fresh gas decoupling valve, and the GE Aisys, which measures the
+fresh gas entering during inspiration and shortens the ventilator's stroke to
+match. The mechanisms differ; the ventilation delivered, which is all the
+engine reads, is the same. That is the
 ventilation row's default unit, `L/min (FGC)` (since 3 December 2026; Steven
 Shafer, 2 December 2026, because the Dräger Primus at Stanford has a fresh
 gas decoupling valve): the ventilation delivered is the ventilation set, and the
@@ -639,7 +656,7 @@ fresh gas adds nothing to it. A ventilation row the dose table adds is in
 that unit, and for a ventilator without compensation you choose `L/min`
 instead. Because it is the row's unit, compensation can be turned on or off
 at any time in a case with another ventilation row. The default for a row in
-`L/min (FGC)` is 6.2 L/min at 70 kg, 89 mL/kg/min, where the plain unit's is
+`L/min (FGC)` is 6.2 L/min at 70 kg, where the plain unit's is
 4.5, because with air at the ventilation's rate it is the same ventilation
 delivered and so the same arterial carbon dioxide of 40 mmHg. Nothing is
 rebreathed once the flowmeters read the ventilation set (plus any uptake)
@@ -669,10 +686,36 @@ both from the lungs' gas. Two sliders in the Physiology panel set them, shown
 while the dose table has a ventilation row (Steven Shafer, 26 November 2026).
 
 **Metabolism** (0.5 to 2 times normal) multiplies the oxygen consumed, which
-is 3.5 mL/kg/min at 1: 245 mL/min for a 70 kg patient. Use it for a patient
+at 1 is 245 mL/min for a 70 kg patient (3.5 mL/kg/min) and, for any other
+patient, in proportion to the cardiac output, which scales allometrically
+(below). Use it for a patient
 whose oxygen consumption is not the usual one, a shivering patient for
 example. stanpumpR does not choose a value for any condition; the slider is
 the user's estimate.
+
+**Oxygen consumption scales with size as the cardiac output does**
+(Steven Shafer, 7 December 2026, after Richard Epstein's review of the gas
+engine: "Scale oxygen consumption allometrically"). The normal oxygen
+consumption is 245 mL/min at 70 kg and, for any other patient, 245 mL/min
+times the patient's cardiac output over 5 L/min. With the weight alone that
+is 10 x weight^0.75 mL/min, the allometric metabolic rate of Brody and
+Kleiber; by body composition (the Patient Profile's fat-free mass switch on)
+it follows the lean and fat flows, so excess fat adds little. The body then
+takes the same share of the oxygen delivered at every size. Until 7
+December 2026 it was 3.5 mL/kg/min of total weight, while the cardiac output
+was already allometric: a 3.5 kg neonate consumed 12 mL/min, half of what
+neonates do, and a 200 kg patient took 44 per cent of the oxygen delivered,
+against 24 per cent at 70 kg, which desaturated his venous blood and,
+through the shunt, his arterial blood. The default ventilation follows the
+oxygen consumption, so the carbon dioxide still opens at 40 mmHg at every
+size:
+
+| Patient | Oxygen consumption (mL/min) | Default ventilation, `L/min (FGC)` |
+|---|---|---|
+| 3.5 kg neonate | 27 (was 12) | 0.65 L/min (was 0.31) |
+| 20 kg child | 97 (was 70) | 2.4 L/min (was 1.8) |
+| 70 kg man, 170 cm, 35 years | 245 | 6.2 L/min |
+| 150 kg man, 170 cm, 35 years | 347 (was 525) | 8.8 L/min (was 13.3) |
 
 **Cardiac output follows the Metabolism slider** (Steven Shafer, 4 December
 2026: "Let cardiac output follow oxygen consumption, so that a raised
@@ -681,7 +724,7 @@ metabolism raises the output"). The gas engine raises the cardiac output by
 cardiac output on oxygen uptake in exercise (about 5 to 6 L/min per L/min):
 
 ```
-cardiac output = Cardiac output slider x (normal output + 5.5 x (Metabolism - 1) x 3.5 mL/kg/min)
+cardiac output = Cardiac output slider x (normal output + 5.5 x (Metabolism - 1) x normal oxygen consumption)
 ```
 
 For a 70 kg patient twice the metabolism raises 5 L/min to 6.35, and half
@@ -704,7 +747,7 @@ why patients are cooled during cardiovascular and brain surgery"). The engine
 uses a Q10 of 2.0, so consumption halves for every 10 °C of cooling:
 
 ```
-oxygen consumption = 3.5 mL/kg/min x Metabolism x 2.0 ^ ((T - 37) / 10)
+oxygen consumption = normal oxygen consumption x Metabolism x 2.0 ^ ((T - 37) / 10)
 ```
 
 That is 6.9 per cent a degree: 71 per cent of normal at 32 °C, 54 per cent at
@@ -724,7 +767,12 @@ burn: the oxidation of glucose makes one molecule of carbon dioxide for each
 molecule of oxygen, a quotient of 1.0, and that of a fat such as palmitate 16
 for every 23, a quotient of 0.7. A mixed diet gives about 0.8. It does not
 depend on body habitus (Steven Shafer, 27 November 2026: "I think RQ is only
-dependent on what you eat, not body habitus").
+dependent on what you eat, not body habitus"). What the patient has not
+eaten counts too: fasting lowers it, as fat is burned, and so does a
+propofol infusion, whose lipid emulsion is fat; a dextrose infusion raises
+it (Richard Epstein's review, 7 December 2026). The slider is set by hand:
+stanpumpR does not move it for a propofol or dextrose infusion in the dose
+table.
 
 For a 70 kg patient breathing air at 6 L/min, the ventilation set to 6 L/min
 at 1:2, with the 10 per cent shunt of anesthesia, after an hour:

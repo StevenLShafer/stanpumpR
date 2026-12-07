@@ -61,7 +61,7 @@
 # the same VO2 the gas engine draws from the alveoli, so the gas and the
 # blood agree; the alveolar oxygen itself is the engine's balance of the
 # inspired oxygen, the alveolar ventilation (after dead space) and VO2
-# (3.5 mL/kg/min, getGasBody()), with the cardiac output allometric in weight.
+# (245 mL/min at 70 kg, in proportion to the cardiac output, getGasBody()).
 #
 # NOT MODELLED.  Hypoxic pulmonary vasoconstriction, which over minutes
 # diverts blood from the unventilated lung, so the shunt falls from about
@@ -303,7 +303,7 @@ oxygenTensionOfContent <- function(content, hb = ARTERIAL_OXYGEN_HAEMOGLOBIN, up
 
 #' Arterial oxygen at each time of a gas run
 #'
-#' @param alveolar the engine's alveolar oxygen, % of a sea-level atmosphere
+#' @param alveolar the engine's alveolar oxygen, % of a standard atmosphere (760 mmHg)
 #'   (state 2 of oxygen)
 #' @param shunt the shunt fraction at each time (gasShunt())
 #' @param Qco cardiac output at each time, L/min
@@ -600,7 +600,7 @@ gasOxygenIsStored <- function(body)
 
 #' The end-capillary oxygen content of a body's blood, mL/dL
 #'
-#' @param alveolar the alveolar oxygen, % of a sea-level atmosphere
+#' @param alveolar the alveolar oxygen, % of a standard atmosphere (760 mmHg)
 #' @param body a gas body
 #' @param paco2 the arterial carbon dioxide as read at 37 C, mmHg
 #' @keywords internal

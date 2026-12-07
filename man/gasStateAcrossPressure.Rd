@@ -26,7 +26,7 @@ the state after the step
 \description{
 The circuit's and the alveoli's tensions are partial pressures relative to
 sea level (R/altitude.R): the circuit's dry gas totals \code{100 r}, r the
-barometric pressure over a sea-level atmosphere (\code{gasPressureRatio()}),
+barometric pressure over a standard atmosphere (\code{gasPressureRatio()}),
 and the alveoli's, humidified, \code{100 r h} (\code{gasHumidityRatio()}),
 that is \code{100 (P - 47) / (760 - 47)}.  At a step in altitude the
 lungs and the circuit keep their volume.  Where the pressure falls, gas
@@ -48,7 +48,7 @@ one row at a descent from 5000 m; CodeRabbit on PR #864).
 Dissolved agent does not move at the step (tissue tensions are
 unchanged).  Until 2026-11-24 the gas phases kept their tensions, so just
 after a step from sea level to 5000 m the alveolar gases summed to 94\% of
-a sea-level atmosphere where at most 52\% fits, and the alveolar oxygen read
+a standard atmosphere where at most 52\% fits, and the alveolar oxygen read
 twice what the new pressure allows (Gemini's gas-engine audit of
 2026-11-23, C-07).
 }

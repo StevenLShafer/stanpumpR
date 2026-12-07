@@ -26,7 +26,7 @@ ventilation, as it is in GasMan.}
 
 \item{ratio}{the barometric pressure as a fraction of a sea-level
 atmosphere (\code{gasPressureRatio()}, R/altitude.R).  The fresh gas is
-returned as partial pressures in \% of a sea-level atmosphere: a flowmeter
+returned as partial pressures in \% of a standard atmosphere (760 mmHg): a flowmeter
 gas at \code{ratio} times its fraction, a variable-bypass vaporizer at its
 dial, and the desflurane vaporizer, which delivers volume percent, at
 \code{ratio} times its dial.}

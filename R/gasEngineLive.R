@@ -74,7 +74,11 @@ gasLiveNew <- function(weight = 70, age = 40, height = 170, sex = "male",
   # with fresh gas compensation; air at the ventilator's rate, as stanpumpR's
   # rules start a ventilated patient on room air (ensureGasAir()); every
   # other flowmeter and vaporizer at 0, so the machine screen has them all
-  vent <- defaultGasVentilation(weight, compensated = TRUE)
+  # (in proportion to the patient's oxygen consumption, getGasBody())
+  vent <- defaultGasVentilation(weight, compensated = TRUE,
+                                body = tryCatch(getGasBody(weight, height = height, age = age, sex = sex,
+                                                           adjustToFFM = isTRUE(adjustToFFM)),
+                                                error = function(e) NULL))
   s$DT <- data.frame(
     Drug = c("ventilation", "air", "oxygen", "nitrousOxide", GAS_LIVE_AGENTS),
     Time = 0,

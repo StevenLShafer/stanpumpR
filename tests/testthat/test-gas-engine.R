@@ -470,23 +470,27 @@ test_that("oxygen never goes negative, even with no ventilation", {
 test_that("the default ventilation, with fresh gas at the same rate, holds the arterial CO2 at 40", {
   expect_equal(GAS_DEAD_SPACE_FRACTION, 0.3)
   expect_equal(defaultGasVentilation(70), 4.5)
-  # per kilogram
-  expect_equal(defaultGasVentilation(60), 3.9)
-  expect_equal(defaultGasVentilation(140), 9)
-  expect_equal(defaultGasVentilation(140) / defaultGasVentilation(70), 2)
+  # in proportion to the oxygen consumption, (weight / 70)^0.75 with the
+  # weight alone (Richard Epstein's review, 2026-12-07; per kilogram until
+  # then)
+  expect_equal(defaultGasVentilation(60), 4.0)
+  expect_equal(defaultGasVentilation(140), 7.6)
+  expect_equal(defaultGasVentilation(140) / defaultGasVentilation(70), 7.6 / 4.5)
   # Missing or invalid weight falls back to the 70 kg standard.
   expect_equal(defaultGasVentilation(NA), 4.5)
   expect_equal(defaultGasVentilation(-5), 4.5)
   # Below 1 L/min, two significant figures: never 0, which is apnoea
   for (w in c(MIN_WEIGHT, 0.12, 0.5, 1, 3, 6.8)) expect_gt(defaultGasVentilation(w), 0)
-  expect_equal(defaultGasVentilation(MIN_WEIGHT), 0.0064)
-  expect_equal(defaultGasVentilation(7), 0.45)
+  expect_equal(defaultGasVentilation(MIN_WEIGHT), 0.033)
+  expect_equal(defaultGasVentilation(7), 0.80)
 
   # What it is for: on air at the ventilator's rate the arterial carbon
   # dioxide stays where the run starts, whoever the patient
   for (p in list(list(70, 170, "male", 35), list(100, 180, "male", 40),
                  list(55, 160, "female", 30), list(20, 115, "male", 6))) {
-    v <- defaultGasVentilation(p[[1]])
+    # the patient's own oxygen consumption, by body composition
+    v <- defaultGasVentilation(p[[1]], body = getGasBody(p[[1]], height = p[[2]],
+                                                         sex = p[[3]], age = p[[4]]))
     DT <- data.frame(Drug = c("sevoflurane", "air", "ventilation"), Time = 0,
                      Dose = c(0, v, v), Units = c("%", "L/min", "L/min"))
     sim <- simulateGases(DT, weight = p[[1]], maximum = 300, height = p[[2]],
@@ -669,10 +673,12 @@ test_that("ideal circuit: the closed-form advance matches an independent RK4 int
 
 test_that("oxygen consumed shrinks the gas volume, and the fractions add up", {
   # The case that showed the problem (Shafer, 2026-10-05): 0.3 L/min of oxygen
-  # with 1 L/min of nitrous oxide at 60 kg.  Oxygen consumption is 3.5 mL/kg/min,
-  # 0.21 L/min, so only 0.09 L/min of oxygen is left over.
+  # with 1 L/min of nitrous oxide at 60 kg.  Oxygen consumption is 245 mL/min
+  # at 70 kg, allometric (Richard Epstein's review, 2026-12-07), 0.218 L/min
+  # at 60 kg, so only 0.082 L/min of oxygen is left over.
   body <- getGasBody(60)
-  expect_equal(body$VO2, 0.0035 * 60)
+  expect_equal(body$VO2, 0.245 * (60 / 70)^0.75)
+  left <- 0.3 - body$VO2
   dose <- data.frame(Time = 0, Drug = c("nitrousOxide", "oxygen", "ventilation"),
                      Dose = c(1, 0.3, 5.1))
   sim <- gasAsStated(dose, weight = 60, maximum = 1440, resolution = 2881)
@@ -684,16 +690,16 @@ test_that("oxygen consumed shrinks the gas volume, and the fractions add up", {
   # Alveolar gas sums to 100 with its carbon dioxide, 100 VCO2 / VA.
   VA <- 5.1 * (1 - GAS_DEAD_SPACE_FRACTION)
   co2 <- 100 * GAS_RESPIRATORY_QUOTIENT * body$VO2 / VA
-  expect_equal(co2, 4.7, tolerance = 0.01)
+  expect_equal(co2, 4.89, tolerance = 0.01)
   expect_equal(sum(vapply(gases, last, numeric(1), j = 2)) + co2, 100, tolerance = 1e-6)
 
   # Mass balance.  What is vented is exhaled gas, and with the nitrous oxide
   # equilibrated it carries away the fresh gas less the oxygen consumed:
-  # 1.09 L/min, 0.09 of it oxygen.
+  # 1 + left L/min, `left` of it oxygen.
   exhaled <- vapply(gases, function(g)
     (1 - GAS_DEAD_SPACE_FRACTION) * last(g, 2) + GAS_DEAD_SPACE_FRACTION * last(g, 1), numeric(1))
-  expect_equal(100 * exhaled[["oxygen"]] / sum(exhaled), 100 * 0.09 / 1.09, tolerance = 0.01)
-  expect_equal(100 * exhaled[["nitrousOxide"]] / sum(exhaled), 100 * 1 / 1.09, tolerance = 0.01)
+  expect_equal(100 * exhaled[["oxygen"]] / sum(exhaled), 100 * left / (1 + left), tolerance = 0.01)
+  expect_equal(100 * exhaled[["nitrousOxide"]] / sum(exhaled), 100 * 1 / (1 + left), tolerance = 0.01)
 
   # Without it, as before today, the fractions do not add up: most of the
   # volume the oxygen left behind is simply missing.
