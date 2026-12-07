@@ -1,6 +1,6 @@
 # CodeRabbit configuration for stanpumpR.
 #
-# This file exists for TWO reasons and nothing else: to keep the paper digest
+# This file existed for TWO reasons, and now has a third (section 3): to keep the paper digest
 # cards OUT of CodeRabbit's review, so its budget is spent on code, and to put
 # the hand-maintained CSV registers back IN, CodeRabbit blocking every .csv by
 # default.  Everything else is left at CodeRabbit's defaults deliberately -- do
@@ -130,8 +130,40 @@
 #
 # If the quota stops being the binding constraint, the honest thing is to
 # delete section 1 rather than let an unexplained exclusion persist.
+#
+# ===========================================================================
+# 3.  ONE REVIEW PER PULL REQUEST, AND NONE FOR A DIGEST RUN  (Steven L.
+#     Shafer, 2026-12-07)
+# ===========================================================================
+# The limit that binds is the number of review ATTEMPTS, not their size: 86
+# attempts in a week cut the allowance to one review an hour (section 1), and
+# the week of 2026-11-30 hit it more than once.  Two settings spend fewer
+# attempts without reviewing less code.
+#
+# `auto_incremental_review: false`.  Every push to a reviewed pull request
+# was another attempt, so a pull request that took three rounds of fixes cost
+# four.  Now CodeRabbit reviews a pull request once, when it is opened or
+# marked ready for review (a draft is not reviewed, CodeRabbit's default); a
+# later look is asked for with a comment, `@coderabbitai review`, where the
+# fixes are worth one.  The habit that goes with it: build a pull request as a
+# draft, mark it ready once it is complete, and answer the review in one push.
+#
+# `ignore_title_keywords: ["Paper digests"]`.  The unattended digest runs
+# (`_build/digest_run.py`) title every pull request "Paper digests: unattended
+# run <time>" or "Paper digests from the unattended run <time>", and change
+# only `papers/digests/`, which section 1 already filters out; the filter left
+# nothing to review but still let the run start.  A title keyword stops it
+# before it starts.  A digest pull request that changes code as well then has
+# that code read by Devin Review alone (REVIEW.md reviews a digest pull
+# request's other files), so a change to code belongs in a pull request of its
+# own, whose title does not say "Paper digests".
 
 reviews:
+  # Section 3
+  auto_review:
+    auto_incremental_review: false
+    ignore_title_keywords:
+      - "Paper digests"
   path_filters:
     # Paper evidence cards: section 1.
     - "!papers/digests/**"
