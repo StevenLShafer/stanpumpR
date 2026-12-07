@@ -555,9 +555,38 @@ $(document).on('shiny:idle', hideWorkingCover);
 $(document).on('shiny:disconnected', hideWorkingCover);
 
 // Continue in GasEngineR (the Export panel, R/app_ui.R): the page's query
-// string is its bookmark, which GasEngineR reads (R/gasEngineLink.R)
-$(document).on('click', '#gasEngineLink', function() {
-  var base = this.getAttribute('data-base') || '';
-  if (!/^https?:\/\//.test(base)) return;
-  this.href = base.replace(/\?.*$/, '') + window.location.search;
+// string is its bookmark, which GasEngineR reads (R/gasEngineLink.R).  The
+// link's address follows the bookmark before any way of opening it (a
+// middle click, the context menu, a copy), its query set before any
+// fragment the address has; with no bookmark in the address bar (one too
+// long to carry, or none yet) the link opens nothing and says why
+// (CodeRabbit on PR 1209).  https only, or http to this machine, as
+// gasEngineUrlAccepted() rules.
+function gasEngineHref(a) {
+  var base = a.getAttribute('data-base') || '';
+  if (!/^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)([:\/]|$))/.test(base)) return null;
+  if (!/[?&]DT=/.test(window.location.search)) return null;
+  try {
+    var url = new URL(base);
+    url.search = window.location.search;
+    return url.toString();
+  } catch (err) {
+    return null;
+  }
+}
+function gasEngineSync(a) {
+  var href = gasEngineHref(a);
+  if (href) a.setAttribute('href', href);
+  else a.removeAttribute('href');
+  return href;
+}
+$(document).on('mouseenter focus mousedown contextmenu touchstart', '#gasEngineLink', function() {
+  gasEngineSync(this);
+});
+$(document).on('click auxclick', '#gasEngineLink', function(e) {
+  if (gasEngineSync(this)) return;
+  e.preventDefault();
+  if (e.type === 'click')
+    window.alert('This case has no link to carry to GasEngineR: its address is too long ' +
+                 'to share, or nothing has been entered yet.');
 });

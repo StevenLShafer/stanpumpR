@@ -205,3 +205,49 @@ test_that("the app shows an imported case's physiology, and Apply keeps it", {
       expect_equal(applied[["haemoglobin"]], 12.3)
     }))
 })
+
+# CodeRabbit's review of PR 1209
+test_that("a link's unreadable rows and tables are left out and said", {
+  # a dose table that is not JSON is no case
+  expect_null(gasLiveFromLink("?_inputs_&weight=70&_values_&DT=%7Bnot%20json"))
+  # a row without a unit is not run, as stanpumpR does not run it
+  DT <- list(Drug = c("ventilation", "oxygen", "oxygen"), Time = c("0", "0", "5"),
+             Dose = c("6.2", "2", "4"), Units = c(GAS_VENTILATION_FGC_UNITS, "L/min", ""))
+  s <- gasLiveFromLink(linkOf(DT))$session
+  expect_false(any(s$DT$Drug == "oxygen" & s$DT$Time == 5))
+  # an event table whose columns differ in length
+  DT <- list(Drug = "ventilation", Time = "0", Dose = "6.2", Units = GAS_VENTILATION_FGC_UNITS)
+  ET <- list(Time = c(0, 10), Event = c("Physiology", "Physiology"),
+             Settings = physiologyEventEncode(c(cardiac = 0.5)))
+  out <- gasLiveFromLink(linkOf(DT, ET))
+  expect_equal(nrow(out$session$events), 1)
+  expect_match(out$notes, "event table could not be read", all = FALSE)
+})
+
+test_that("the GasEngineR link goes only to https, or to this machine", {
+  expect_true(gasEngineUrlAccepted("https://gas.example/"))
+  expect_true(gasEngineUrlAccepted("http://127.0.0.1:4321/"))
+  expect_true(gasEngineUrlAccepted("http://localhost:4321"))
+  expect_false(gasEngineUrlAccepted("http://gas.example/"))
+  expect_false(gasEngineUrlAccepted("http://localhost.evil.example/"))
+  expect_false(gasEngineUrlAccepted("javascript:alert(1)"))
+  expect_false(gasEngineUrlAccepted(NULL))
+  expect_false(gasEngineUrlAccepted(c("https://a/", "https://b/")))
+})
+
+test_that("app.js carries the bookmark as the query, before a fragment, and only a bookmark", {
+  skip_if(Sys.which("node") == "")
+  js <- readLines(system.file("www", "app.js", package = "stanpumpR"))
+  start <- grep("^function gasEngineHref", js)
+  end <- start + which(js[start:length(js)] == "}")[1] - 1
+  f <- tempfile(fileext = ".js")
+  writeLines(c("var window = {location: {search: process.argv[2]}};",
+               js[start:end],
+               "var a = {getAttribute: function() { return process.argv[3]; }};",
+               "console.log(String(gasEngineHref(a)));"), f)
+  run <- function(search, base) system2("node", c(f, shQuote(search), shQuote(base)), stdout = TRUE)
+  expect_equal(run("?_inputs_&_values_&DT=x", "https://gas.example/app/#live"),
+               "https://gas.example/app/?_inputs_&_values_&DT=x#live")
+  expect_equal(run("?debug=1", "https://gas.example/"), "null")
+  expect_equal(run("?_inputs_&_values_&DT=x", "http://gas.example/"), "null")
+})

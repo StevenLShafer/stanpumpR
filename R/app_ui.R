@@ -1000,8 +1000,7 @@ app_ui <- function() {
                 # (R/gasEngineLink.R): this page's own query string, which
                 # is its bookmark, carried to GasEngineR's address
                 # (app.js), shown where config.yml names that address
-                if (is.character(config$gas_engine_url) && length(config$gas_engine_url) == 1 &&
-                    grepl("^https?://", config$gas_engine_url)) {
+                if (gasEngineUrlAccepted(config$gas_engine_url)) {
                   tagList(
                     tags$h6("GasEngineR", class = "mb-2"),
                     div(

@@ -18,6 +18,14 @@
 # goes through restoredDoseTable(), and the physiology settings through
 # physiologyEventDecode().
 
+# GasEngineR's address, where config.yml names one: https only, since the
+# link carries the case (the patient among it) in its query string, or http
+# to this machine for a local run (CodeRabbit on PR 1209); inst/www/app.js
+# holds the same rule
+gasEngineUrlAccepted <- function(url)
+  is.character(url) && length(url) == 1 && !is.na(url) &&
+    grepl("^(https://|http://(localhost|127\\.0\\.0\\.1)([:/]|$))", url)
+
 # GasEngineR's patient limits (its own inputs, R/gasEngineApp.R)
 GAS_LIVE_PATIENT_LIMITS <- list(weight = c(1, 250), height = c(40, 230), age = c(0, 100))
 
@@ -134,8 +142,15 @@ gasLiveFromLink <- function(query)
                   sex = if (identical(sex, SEX_FEMALE)) SEX_FEMALE else SEX_MALE,
                   adjustToFFM = isTRUE(gasLinkValue(f$inputs, "adjustToFFM")))
 
+  # A dose table that cannot be read at all is no case: GasEngineR starts
+  # on its own patient inputs; one read in part says so (CodeRabbit on PR
+  # 1209)
   raw <- gasLinkValue(f$values, "DT")
-  DT <- restoredDoseTable(raw, getDrugDefaultsGlobal())$table
+  if (is.null(raw)) return(NULL)
+  restored <- restoredDoseTable(raw, getDrugDefaultsGlobal())
+  DT <- restored$table
+  if (isTRUE(restored$changed))
+    notes <- c(notes, "Part of the link's dose table could not be read and was left out.")
   format <- parseTimeFormat(gasLinkValue(f$values, "doseTableFormat"))
   if (is.null(format)) format <- timeFormat(TIME_UNIT_DEFAULT, "relative")
   if (isClockFormat(format)) {
@@ -145,7 +160,10 @@ gasLiveFromLink <- function(query)
   }
   DT$Time <- displayTimeToMinutes(DT$Time, unit = format[["unit"]])
   DT$Dose <- suppressWarnings(as.numeric(DT$Dose))
-  DT <- DT[nzchar(DT$Drug) & is.finite(DT$Time) & is.finite(DT$Dose) & DT$Dose >= 0, , drop = FALSE]
+  # A row stanpumpR would not simulate (cleanDoseTable()), with no unit
+  # among others, is not run here either (CodeRabbit on PR 1209)
+  DT <- DT[nzchar(DT$Drug) & nzchar(DT$Units) & is.finite(DT$Time) & is.finite(DT$Dose) &
+             DT$Dose >= 0, , drop = FALSE]
   other <- setdiff(unique(DT$Drug), gasLiveDrugs())
   if (length(other) > 0)
     notes <- c(notes, paste0("Left out, as GasEngineR runs only the gases: ",
@@ -182,6 +200,12 @@ gasLiveFromLink <- function(query)
     time <- suppressWarnings(as.numeric(ET$Time))
     event <- as.character(ET$Event)
     settings <- if (is.null(ET$Settings)) rep("", length(event)) else as.character(ET$Settings)
+    # columns of different lengths are not a table: only the rows every
+    # column has are read (CodeRabbit on PR 1209)
+    n <- min(length(time), length(event), length(settings))
+    if (n < max(length(time), length(event), length(settings)))
+      notes <- c(notes, "Part of the link's event table could not be read and was left out.")
+    time <- time[seq_len(n)]; event <- event[seq_len(n)]; settings <- settings[seq_len(n)]
     rows <- list()
     for (i in which(event == "Physiology" & is.finite(time) & time >= 0)) {
       x <- physiologyEventDecode(settings[[i]])

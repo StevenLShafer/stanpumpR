@@ -10,7 +10,7 @@ The screen is the Visualizer's anesthesia machine (see [Inhaled anesthetics](hel
 
 A change takes effect at the time the screen shows. The case runs in real time from the moment the page opens and keeps running until **Pause** is pressed; the speed and Pause are under the screen. Opening a different agent's vaporizer draws the run again for that agent, and closes any 2D or 3D window open beside it.
 
-The **3D** button opens the 2D and 3D views of the gases in windows of their own, playing in step with the machine.
+The **3D** button opens the gases' 3D view in a window of its own, playing in step with the machine; in that window, the **v** key switches between the 3D and 2D views.
 
 ## Time runs one way, and can be rewound
 
@@ -27,7 +27,7 @@ The simulation stops for **unsustainable hypoxia** at an arterial saturation of 
 A case moves both ways, through stanpumpR's own [link](help:sharing):
 
 - **Open in stanpumpR**, in GasEngineR's panel, opens stanpumpR on the case up to the time shown: the patient, the ventilator, every flowmeter and vaporizer that was used, and the physiology events, as a dose table and an event table you can edit. stanpumpR reads it as it reads any link, and applies its own rules for the gases.
-- **Continue in GasEngineR**, in stanpumpR's [Export](help:export) panel, opens GasEngineR on the case on the screen: the patient, the gas rows of the dose table and the physiology events. Every other drug and event is left out, and GasEngineR says so. A dose table in clock time cannot be carried: switch the time display to elapsed time first. The link is shown only where GasEngineR has been deployed beside stanpumpR.
+- **Continue in GasEngineR**, in stanpumpR's [Export](help:export) panel, opens GasEngineR on the case on the screen: the patient, the gas rows of the dose table and the physiology events. Every other drug and event is left out, and GasEngineR says so. A dose table in clock time cannot be carried: switch the time display to elapsed time first. GasEngineR runs at an I:E ratio of 1:2, so a case set to another ratio in stanpumpR is carried at 1:2, which changes the ventilation delivered while fresh gas flows without fresh gas compensation. The link is shown only where GasEngineR has been deployed beside stanpumpR.
 
 ## Running it yourself
 
@@ -39,4 +39,4 @@ stanpumpR::run_gas_app()
 
 `run_gas_app(stanpumpRUrl = ...)` names the stanpumpR that **Open in stanpumpR** opens; by default, stanpumpr.io.
 
-Like stanpumpR, GasEngineR is an advisory simulator intended to facilitate perioperative patient care, teaching and research. It does not control drug delivery, and it has not been reviewed or cleared by any regulatory agency.
+Like stanpumpR, GasEngineR is an advisory simulator intended to facilitate perioperative patient care, teaching and research. It does not control drug delivery, it has not been reviewed or cleared by any regulatory agency, and how its predictions apply to a patient is a matter of clinical judgment.
