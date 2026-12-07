@@ -30,7 +30,9 @@ simulateGases(
   respiratoryQuotient = NULL,
   bicarbonate = NULL,
   circleVolume = NULL,
-  oxygenStore = TRUE
+  oxygenStore = TRUE,
+  start = NULL,
+  step = NULL
 )
 }
 \arguments{
@@ -45,7 +47,7 @@ minutes, and \code{Dose}.  Non-gas rows are ignored.}
 
 \item{cardiacOutput}{optional override in L/min; defaults to GasMan's 5 L/min at 70 kg, scaled by (weight/70)^0.75}
 
-\item{uptakeEffect, circuit, deadSpace, oxygenUptake}{passed to
+\item{uptakeEffect, circuit, deadSpace, oxygenUptake, start, step}{passed to
 \code{advanceClosedFormGas()}}
 
 \item{physiology}{NULL, or the physiology sliders' factors (see
