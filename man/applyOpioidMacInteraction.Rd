@@ -4,7 +4,7 @@
 \alias{applyOpioidMacInteraction}
 \title{Apply the opioid interaction to the MAC series}
 \usage{
-applyOpioidMacInteraction(gasEntries, drugs)
+applyOpioidMacInteraction(gasEntries, drugs, hypnotic = FALSE)
 }
 \arguments{
 \item{gasEntries}{output of \code{gasDrugEntries()}}

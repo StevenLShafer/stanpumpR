@@ -1714,6 +1714,17 @@ app_server <- function(input, output, session) {
     if (!is.null(stop) && short >= stop && short > 0) return(NULL)
     oxygenDeliveryMessage(noticeTime(short))
   })
+  # The MAC-awake warning (macAwakeRisk(); Shafer, 2026-12-07): only before
+  # the hypoxia stop
+  macAwakeNotice <- reactive({
+    mac <- tryCatch(drugs()[["MAC"]], error = function(e) NULL)
+    t <- macAwakeRisk(mac)
+    if (is.null(t)) return(NULL)
+    stop <- hypoxiaStop()
+    if (!is.null(stop) && t >= stop) return(NULL)
+    w <- mac$macAwake
+    macAwakeMessage(noticeTime(t), w$unadjusted[match(t, w$Time)])
+  })
   # The stop is at or before the start of the window drawn, so there is
   # nothing to draw or to play: the plot area says so (plotMessage())
   hypoxiaNothingShown <- reactive({
@@ -2199,7 +2210,9 @@ app_server <- function(input, output, session) {
       # the first place both are in hand; it also keeps the gas simulation from
       # re-running when only the tick box or an opioid dose changes.
       if (isTRUE(input$opioidMacInteraction)) {
-        gasEntries <- applyOpioidMacInteraction(gasEntries, newDrugs)
+        gasEntries <- applyOpioidMacInteraction(
+          gasEntries, newDrugs,
+          hypnotic = any(MAC_AWAKE_HYPNOTICS %in% positiveDoseDrugs(doseTableClean())))
       }
 
       c(newDrugs, gasEntries)
@@ -3018,8 +3031,11 @@ app_server <- function(input, output, session) {
     delivery <- tryCatch(oxygenDeliveryNotice(), error = function(e) NULL)
     # (said in the plot area instead when nothing is drawn)
     if (!is.null(tryCatch(hypoxiaNothingShown(), error = function(e) NULL))) return(NULL)
-    if (is.null(notice) && is.null(delivery)) return(NULL)
+    awake <- tryCatch(macAwakeNotice(), error = function(e) NULL)
+    if (is.null(notice) && is.null(delivery) && is.null(awake)) return(NULL)
     tagList(
+      if (!is.null(awake))
+        div(class = "alert alert-warning m-2 p-2", role = "alert", id = "macAwakeNotice", awake),
       if (!is.null(notice)) div(class = "alert alert-danger m-2 p-2", role = "alert", notice),
       # Oxygen delivery below consumption: a warning of its own, which stops
       # nothing (oxygenDeliveryNotice())
