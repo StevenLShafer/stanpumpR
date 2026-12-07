@@ -19,13 +19,19 @@
 #' from the machine screen and play in step.  It runs stanpumpR's own gas
 #' engine.
 #'
+#' A stanpumpR link opens a case in it: the patient, the gas rows of the
+#' dose table and the physiology events.  Its \emph{Open in stanpumpR}
+#' button writes the case up to the time shown as a stanpumpR link.
+#'
+#' @param stanpumpRUrl stanpumpR's address, which that button opens
 #' @param ... passed to \code{shiny::shinyApp()}'s options
 #' @returns a Shiny app object
 #' @export
-run_gas_app <- function(...)
+run_gas_app <- function(stanpumpRUrl = "https://stanpumpr.io/", ...)
 {
   shiny::addResourcePath("stanpumpr-assets", system.file("www", package = "stanpumpR"))
-  shiny::shinyApp(gasEngineUI(), gasEngineServer, options = list(...))
+  server <- function(input, output, session) gasEngineServer(input, output, session, stanpumpRUrl)
+  shiny::shinyApp(gasEngineUI(), server, options = list(...))
 }
 
 #' GasEngineR's page
@@ -61,6 +67,9 @@ gasEngineUI <- function()
         shiny::numericInput("gasAge", "Age (years)", 40, min = 0, max = 100),
         shiny::selectInput("gasSex", "Sex", c(Male = "male", Female = "female")),
         shiny::actionButton("gasRestart", "Start again with this patient"),
+        shiny::tags$button(id = "gasToStanpumpR", type = "button", class = "btn btn-default",
+                           style = "margin-top: 6px;", "Open in stanpumpR"),
+        shiny::p(class = "small", "The case to the time shown, as a stanpumpR plot."),
         shiny::h3("Physiology"),
         shiny::sliderInput("gasCardiac", "Cardiac output (multiple of normal)", 0.25, 2, 1, step = 0.05),
         shiny::sliderInput("gasTemperature", shiny::HTML("Body temperature (&deg;C)"), PHYSIOLOGY_TEMPERATURE_MIN,
@@ -77,8 +86,10 @@ gasEngineUI <- function()
                  "starts the case again from there."),
         shiny::uiOutput("gasStatus"),
         shiny::p(class = "small", style = "margin-top: 16px;",
-                 "An advisory simulator for teaching and research; it does not control drug delivery ",
-                 "and has not been reviewed or cleared by any regulatory agency.")
+                 "An advisory simulator intended to facilitate perioperative patient care, teaching ",
+                 "and research. It does not control drug delivery, has not been reviewed or cleared by ",
+                 "any regulatory agency, and how its predictions apply to a patient is a matter of ",
+                 "clinical judgment.")
       )
     )
   )
@@ -86,7 +97,7 @@ gasEngineUI <- function()
 
 #' GasEngineR's server
 #' @keywords internal
-gasEngineServer <- function(input, output, session)
+gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stanpumpr.io/")
 {
   token <- paste(sample(c(letters, 0:9), 20, replace = TRUE), collapse = "")
   output$gasViewerFrame <- shiny::renderUI(shiny::tags$iframe(
@@ -111,15 +122,41 @@ gasEngineServer <- function(input, output, session)
   }
   attempt <- function(f) tryCatch(f(), error = function(e)
     shiny::showNotification(conditionMessage(e), type = "warning", duration = 8))
+  # A stanpumpR link opens its case (R/gasEngineLink.R), read once, at the
+  # first start; Start again takes the patient from the inputs
+  linked <- NULL
+  linkRead <- FALSE
   start <- function() attempt(function() {
-    num <- function(x, lo, hi, d) if (is.numeric(x) && length(x) == 1 && is.finite(x)) min(max(x, lo), hi) else d
-    live <<- gasLiveNew(weight = num(input$gasWeight, 1, 250, 70), age = num(input$gasAge, 0, 100, 40),
-                        height = num(input$gasHeight, 40, 230, 170),
+    if (!linkRead) {
+      linkRead <<- TRUE
+      linked <<- gasLiveFromLink(shiny::isolate(session$clientData$url_search))
+      if (!is.null(linked)) {
+        live <<- linked$session
+        p <- live$patient
+        shiny::updateNumericInput(session, "gasWeight", value = p$weight)
+        shiny::updateNumericInput(session, "gasHeight", value = p$height)
+        shiny::updateNumericInput(session, "gasAge", value = p$age)
+        shiny::updateSelectInput(session, "gasSex", selected = p$sex)
+        if (length(linked$notes) > 0)
+          shiny::showNotification(paste(linked$notes, collapse = " "), type = "warning", duration = 15)
+        return(send(gasLiveStart(live)))
+      }
+    }
+    L <- GAS_LIVE_PATIENT_LIMITS
+    num <- function(x, lim, d) if (is.numeric(x) && length(x) == 1 && is.finite(x)) min(max(x, lim[1]), lim[2]) else d
+    live <<- gasLiveNew(weight = num(input$gasWeight, L$weight, 70), age = num(input$gasAge, L$age, 40),
+                        height = num(input$gasHeight, L$height, 170),
                         sex = if (identical(input$gasSex, "female")) "female" else "male")
     send(gasLiveStart(live))
   })
 
   shiny::observeEvent(input$gasReady, start())
+  # Open in stanpumpR: the page has opened a window, which this addresses
+  shiny::observeEvent(input$gasExportAt, attempt(function() {
+    if (is.null(live)) return()
+    session$sendCustomMessage("gas-open", list(
+      token = token, url = gasEngineStanpumpRLink(live, as.numeric(input$gasExportAt$time) / 60, stanpumpRUrl)))
+  }))
   shiny::observeEvent(input$gasRestart, start())
   shiny::observeEvent(input$gasControl, {
     c <- input$gasControl

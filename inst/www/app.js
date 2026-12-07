@@ -553,3 +553,11 @@ $(document).on('shiny:idle', hideWorkingCover);
 // A session that ended while busy shows Shiny's own reload prompt, which must
 // not be covered
 $(document).on('shiny:disconnected', hideWorkingCover);
+
+// Continue in GasEngineR (the Export panel, R/app_ui.R): the page's query
+// string is its bookmark, which GasEngineR reads (R/gasEngineLink.R)
+$(document).on('click', '#gasEngineLink', function() {
+  var base = this.getAttribute('data-base') || '';
+  if (!/^https?:\/\//.test(base)) return;
+  this.href = base.replace(/\?.*$/, '') + window.location.search;
+});

@@ -4,9 +4,11 @@
 \alias{run_gas_app}
 \title{Run GasEngineR, the real-time gas simulator}
 \usage{
-run_gas_app(...)
+run_gas_app(stanpumpRUrl = "https://stanpumpr.io/", ...)
 }
 \arguments{
+\item{stanpumpRUrl}{stanpumpR's address, which that button opens}
+
 \item{...}{passed to \code{shiny::shinyApp()}'s options}
 }
 \value{
@@ -18,4 +20,9 @@ vaporizers and ventilator are set while the case runs in real time (or
 faster), with a panel of physiology beside it.  The 2D and 3D views open
 from the machine screen and play in step.  It runs stanpumpR's own gas
 engine.
+}
+\details{
+A stanpumpR link opens a case in it: the patient, the gas rows of the
+dose table and the physiology events.  Its \emph{Open in stanpumpR}
+button writes the case up to the time shown as a stanpumpR link.
 }

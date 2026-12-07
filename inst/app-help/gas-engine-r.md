@@ -1,0 +1,42 @@
+GasEngineR is a real-time gas simulator built on stanpumpR's own gas engine. Its controlling screen is the anesthesia machine: you set the flowmeters, the vaporizer and the ventilator while the case runs, as you would in the operating room, and the end-tidal gases, the MAC, the oxygen and the carbon dioxide answer as they would in a patient. It is a second app of the stanpumpR package, at an address of its own, so that it can be used where a plot against time is not what is wanted: at the head of the table, in a simulation center, or in a lecture.
+
+## The machine screen
+
+The screen is the Visualizer's anesthesia machine (see [Inhaled anesthetics](help:inhaled-agents)). Beside each setting are arrows:
+
+- **Flowmeters**: oxygen, air and nitrous oxide, in L/min, up to 15 L/min each.
+- **Vaporizer**: the agent shown on its chip; a click on the chip changes the agent. Only one vaporizer can be on at a time, as on a real machine.
+- **Ventilator**: the ventilation set, in L/min, with fresh gas compensation, the default in stanpumpR.
+
+A change takes effect at the time the screen shows. The case runs in real time from the moment the page opens and keeps running until **Pause** is pressed; the speed and Pause are under the screen. Opening a different agent's vaporizer draws the run again for that agent, and closes any 2D or 3D window open beside it.
+
+The **3D** button opens the 2D and 3D views of the gases in windows of their own, playing in step with the machine.
+
+## Time runs one way, and can be rewound
+
+Time runs forward. But the time bar can be moved back, and a change made at an earlier time is a change from there: what was set after it is dropped, and the case runs on from the change. The engine keeps the state of the patient at every change, so it does not run the whole case again.
+
+## The patient and the physiology
+
+The panel beside the machine holds the patient (weight, height, age and sex: **Start again with this patient** starts a new case) and the physiology: cardiac output, body temperature, altitude, hemoglobin, metabolism, shunt and endobronchial intubation. **Apply at the time shown** applies them from the time the machine shows, as a [physiology event](help:models/physiology) does in stanpumpR.
+
+The simulation stops for **unsustainable hypoxia** at an arterial saturation of 50%, as stanpumpR's does. GasEngineR has no time until threshold, which is stanpumpR's alone.
+
+## Moving a case between GasEngineR and stanpumpR
+
+A case moves both ways, through stanpumpR's own [link](help:sharing):
+
+- **Open in stanpumpR**, in GasEngineR's panel, opens stanpumpR on the case up to the time shown: the patient, the ventilator, every flowmeter and vaporizer that was used, and the physiology events, as a dose table and an event table you can edit. stanpumpR reads it as it reads any link, and applies its own rules for the gases.
+- **Continue in GasEngineR**, in stanpumpR's [Export](help:export) panel, opens GasEngineR on the case on the screen: the patient, the gas rows of the dose table and the physiology events. Every other drug and event is left out, and GasEngineR says so. A dose table in clock time cannot be carried: switch the time display to elapsed time first. The link is shown only where GasEngineR has been deployed beside stanpumpR.
+
+## Running it yourself
+
+GasEngineR runs from R with the package installed:
+
+```r
+stanpumpR::run_gas_app()
+```
+
+`run_gas_app(stanpumpRUrl = ...)` names the stanpumpR that **Open in stanpumpR** opens; by default, stanpumpr.io.
+
+Like stanpumpR, GasEngineR is an advisory simulator intended to facilitate perioperative patient care, teaching and research. It does not control drug delivery, and it has not been reviewed or cleared by any regulatory agency.
