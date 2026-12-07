@@ -214,7 +214,7 @@ jobs:
               else "the shared key is every user's default", "\n",
               file = Sys.getenv("GITHUB_STEP_SUMMARY"), append = TRUE, sep = "")
           rm(key)
-          if (grepl("^https?://", Sys.getenv("GASENGINE_URL")))
+          if (grepl("^https://", Sys.getenv("GASENGINE_URL")))
             shinyConfig$default$gas_engine_url <- Sys.getenv("GASENGINE_URL")
           yaml::write_yaml(shinyConfig, "config.yml", fileEncoding = "UTF-8")
           # The help search index, beside config.yml, if its step built it
