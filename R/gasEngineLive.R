@@ -28,6 +28,9 @@
 
 GAS_LIVE_HORIZON <- 10          # minutes the engine runs ahead of a change (a 30-minute run took 2 s here)
 GAS_LIVE_STEP <- 0.1            # minutes, the engine's plot step (advanceClosedFormGas(step =))
+# The longest case, minutes: every run is from a time the server issued, and
+# no further (Devin's review of PR 1208: a time the page sends is untrusted)
+GAS_LIVE_MAX_MINUTES <- 720
 GAS_LIVE_AGENTS <- c("sevoflurane", "desflurane", "isoflurane")
 GAS_LIVE_FLOWS <- c("oxygen", "air", "nitrousOxide")
 # The highest partial pressure a live run's Visualizer is scaled for, %:
@@ -69,6 +72,8 @@ gasLiveNew <- function(weight = 70, age = 40, height = 170, sex = "male",
   s$saved <- list()
   s$savedTimes <- numeric(0)
   s$stopped <- NULL
+  s$end <- 0
+  s$whole <- FALSE
   s
 }
 
@@ -105,7 +110,9 @@ gasLiveRewind <- function(s, T)
 {
   s$DT <- s$DT[s$DT$Time <= T + 1e-9, , drop = FALSE]
   if (!is.null(s$events)) {
+    n <- nrow(s$events)
     s$events <- s$events[s$events$Time <= T + 1e-9, , drop = FALSE]
+    if (nrow(s$events) < n) s$whole <- TRUE
     if (nrow(s$events) == 0) s$events <- NULL
   }
   keep <- s$savedTimes <= T + 1e-9
@@ -121,10 +128,38 @@ gasLiveFrom <- function(s, T)
   if (length(t)) max(t) else 0
 }
 
+# The time a live run stops for hypoxia, or NULL.  A run resumed from a
+# saved state is not a new case: gasHypoxiaStop() gives a run that starts
+# below the threshold its starting grace, so a resumed run that starts there
+# stops where it starts (Devin's review of PR 1208)
+gasLiveStop <- function(sim, from)
+{
+  if (from > 0) {
+    a <- gasArterialOxygen(sim)
+    if (!is.null(a) && nrow(a) > 0) {
+      s1 <- a$SaO2[[1]]
+      if (!is.finite(s1) || s1 <= GAS_HYPOXIA_STOP_SATURATION) return(from)
+    }
+  }
+  gasHypoxiaStop(sim)
+}
+
 # The Visualizer's run of the session from `from` to `to`: the engine's, for
-# the agent drawn, live, and cut at the hypoxia stop
+# the agent drawn, live, and cut at the hypoxia stop.  With physiology events
+# (or after a rewind dropped some) the run is the whole case from 0, which
+# the Visualizer takes as an extension from 0, the whole run replaced with
+# its time, speed, pause and companion windows kept: a run's scales,
+# capacities, physiology steps and optional series are those of its window's
+# start and its events, which a run from a later time would replace for the
+# whole history (Devin's review of PR 1208).  A case of
+# GAS_LIVE_MAX_MINUTES took 2 to 5 s from 0 here, against 2.4 s for ten
+# minutes from a saved state, most of it outside the engine.
 gasLiveRun <- function(s, from, to)
 {
+  to <- min(to, GAS_LIVE_MAX_MINUTES)
+  if (!is.null(s$events) || isTRUE(s$whole)) from <- 0
+  s$whole <- FALSE
+  from <- min(from, to)
   restarted <- FALSE
   sim <- tryCatch(gasLiveSimulate(s, from, to), error = function(e) {
     # A saved state another body no longer fits (a change of cardiac output
@@ -135,11 +170,15 @@ gasLiveRun <- function(s, from, to)
     restarted <<- TRUE
     gasLiveSimulate(s, 0, to)
   })
-  stop <- gasHypoxiaStop(sim)
-  if (!is.null(stop) && stop > from && stop < to) {
+  stop <- gasLiveStop(sim, from)
+  if (!is.null(stop) && stop <= to + 1e-9) {
     s$stopped <- stop
     to <- stop
   }
+  s$end <- to
+  out <- list(from = from, to = to, stopped = s$stopped, restarted = restarted)
+  # Stopped where it starts: nothing more to draw
+  if (to - from < 1e-9) return(c(list(run = NULL), out))
   p <- s$patient
   entries <- gasDrugEntries(sim, s$DT, maximum = to, age = p$age)
   run <- viewerGasRun(entries[[s$agent]], from, to)
@@ -148,7 +187,17 @@ gasLiveRun <- function(s, from, to)
                    # the arrows: 4 L/min of fresh gas at one MAC, mL/min of vapour
                    flow = 10 * 4 * mac)
   run$patient <- c(run$patient, list(height = p$height, sex = p$sex))
-  list(run = run, from = from, to = to, stopped = s$stopped, restarted = restarted)
+  c(list(run = run), out)
+}
+
+# A time the page sends: within the run the server issued
+gasLiveTime <- function(s, T)
+{
+  T <- as.numeric(T)
+  if (!(length(T) == 1 && is.finite(T) && T >= 0)) stop("Invalid time.")
+  if (!is.null(s$stopped) && T >= s$stopped) stop("The simulation stopped for unsustainable hypoxia.")
+  if (T > s$end + 1e-6) stop("That time is past the run shown.")
+  T
 }
 
 #' Start a live session's run
@@ -156,7 +205,7 @@ gasLiveRun <- function(s, from, to)
 #' @keywords internal
 gasLiveStart <- function(s)
 {
-  s$saved <- list(); s$savedTimes <- numeric(0); s$stopped <- NULL
+  s$saved <- list(); s$savedTimes <- numeric(0); s$stopped <- NULL; s$whole <- FALSE
   c(gasLiveRun(s, 0, s$horizon), list(kind = "load"))
 }
 
@@ -167,9 +216,9 @@ gasLiveStart <- function(s)
 #'   (an agent) or "ventilation"
 #' @param value its new setting (L/min, or % for a vaporizer)
 #' @param T minutes, the time shown when it was changed
-#' @returns the Visualizer's run from the latest saved state at or before T
-#'   (`kind` "extend"), or the whole run again from 0 where the agent drawn
-#'   changes (`kind` "load", `seek` T)
+#' @returns the Visualizer's run from the latest saved state at or before T,
+#'   or the whole run from 0 where the agent drawn changes or physiology
+#'   events are set (`kind` "extend" either way)
 #' @keywords internal
 gasLiveSet <- function(s, setting, value, T)
 {
@@ -177,10 +226,8 @@ gasLiveSet <- function(s, setting, value, T)
   if (!(setting %in% c(GAS_LIVE_FLOWS, GAS_LIVE_AGENTS, "ventilation")))
     stop("Unknown setting: ", setting)
   value <- as.numeric(value)
-  T <- as.numeric(T)
   if (!(length(value) == 1 && is.finite(value) && value >= 0)) stop("Invalid setting.")
-  if (!(length(T) == 1 && is.finite(T) && T >= 0)) stop("Invalid time.")
-  if (!is.null(s$stopped) && T >= s$stopped) stop("The simulation stopped for unsustainable hypoxia.")
+  T <- gasLiveTime(s, T)
   gasLiveRewind(s, T)
   units <- if (setting %in% GAS_LIVE_AGENTS) "%" else if (setting == "ventilation")
     s$DT$Units[s$DT$Drug == "ventilation"][[1]] else "L/min"
@@ -188,10 +235,12 @@ gasLiveSet <- function(s, setting, value, T)
   s$DT <- rbind(s$DT, data.frame(Drug = setting, Time = T, Dose = value, Units = units,
                                  stringsAsFactors = FALSE))
   s$DT <- s$DT[order(s$DT$Time), , drop = FALSE]
-  # A vaporizer opened for an agent not drawn: the Visualizer draws it now
+  # A vaporizer opened for an agent not drawn: the Visualizer draws it now,
+  # the whole run from 0 as an extension, so its time, pause and companion
+  # windows are kept (Devin's review of PR 1208)
   if (setting %in% GAS_LIVE_AGENTS && value > 0 && setting != s$agent) {
     s$agent <- setting
-    return(c(gasLiveRun(s, 0, T + s$horizon), list(kind = "load", seek = T)))
+    return(gasLiveExtend(gasLiveRun(s, 0, T + s$horizon), T))
   }
   gasLiveExtend(gasLiveRun(s, gasLiveAt(s, T), T + s$horizon), T)
 }
@@ -202,16 +251,18 @@ gasLiveSet <- function(s, setting, value, T)
 # start.  Returns T, or 0 where the engine had to start again.
 gasLiveAt <- function(s, T)
 {
+  # (with physiology events every run is from 0: gasLiveRun())
+  if (!is.null(s$events) || isTRUE(s$whole)) return(0)
   from <- gasLiveFrom(s, T)
   if (T <= 0 || abs(from - T) < 1e-9) return(from)
   ok <- tryCatch({ gasLiveSimulate(s, from, T); TRUE }, error = function(e) FALSE)
   if (ok) T else 0
 }
 
-# A run from a saved state extends the Visualizer's; one the engine had to
-# start again from 0 replaces it, at the time shown
+# A run extends the Visualizer's from its first time; one from 0 replaces
+# the whole run, the Visualizer keeping its time, pause and companions
 gasLiveExtend <- function(x, T)
-  c(x, if (isTRUE(x$restarted)) list(kind = "load", seek = T) else list(kind = "extend"))
+  c(x, list(kind = "extend"))
 
 #' A physiology change at the time shown
 #'
@@ -220,11 +271,13 @@ gasLiveExtend <- function(x, T)
 #' @keywords internal
 gasLivePhysiology <- function(s, settings, T)
 {
-  T <- as.numeric(T)
-  if (!(length(T) == 1 && is.finite(T) && T >= 0)) stop("Invalid time.")
-  if (!is.null(s$stopped) && T >= s$stopped) stop("The simulation stopped for unsustainable hypoxia.")
+  T <- gasLiveTime(s, T)
   x <- checkPhysiologyEvent(settings)
   gasLiveRewind(s, T)
+  # A state saved at T was saved after the event it replaces took its step
+  # (Devin's review of PR 1208): only the states before T are kept
+  keep <- s$savedTimes < T - 1e-9
+  s$saved <- s$saved[keep]; s$savedTimes <- s$savedTimes[keep]
   ev <- data.frame(Time = T)
   for (f in PHYSIOLOGY_EVENT_FIELDS) ev[[f]] <- x[[f]]
   old <- s$events
@@ -248,7 +301,10 @@ gasLivePhysiology <- function(s, settings, T)
 gasLiveMore <- function(s, end)
 {
   end <- as.numeric(end)
+  if (!(length(end) == 1 && is.finite(end))) return(NULL)
   if (!is.null(s$stopped)) return(NULL)
+  # Only from the end the server issued, and not past the longest case
+  if (abs(end - s$end) > 1e-6 || end >= GAS_LIVE_MAX_MINUTES - 1e-9) return(NULL)
   if (!any(abs(s$savedTimes - end) < 1e-9)) return(NULL)
   gasLiveExtend(gasLiveRun(s, end, end + s$horizon), end)
 }

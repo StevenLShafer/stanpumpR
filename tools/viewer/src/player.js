@@ -604,7 +604,9 @@ const Player = {
         if (!(T0 >= r.t[0] && T0 <= r.t[r.t.length - 1])) { this.note('An extension must start within the run shown.'); return false; }
         const keep = r.t.findIndex(t => t >= T0);
         const joined = joinRuns(r, more, keep < 0 ? r.t.length : keep);
-        joined.live = r.live;
+        // (an extension from 0 replaces the whole run, a new agent's scales
+        // with it; Devin's review of PR 1208)
+        joined.live = more.live && typeof more.live === 'object' ? more.live : r.live;
         const p = runProblem(joined);
         if (p) { this.note(`The extension cannot be shown. ${p}`); return false; }
         // A run the player stopped itself at its old end plays on (CodeRabbit

@@ -53,24 +53,27 @@ test_that("another agent opened is drawn from the start; physiology resumes from
   s <- gasLiveNew()
   gasLiveStart(s)
   gasLiveSet(s, "sevoflurane", 2, 3)
+  # The whole run from 0, as an extension, so the Visualizer keeps its time,
+  # pause and companion windows (Devin's review of PR 1208)
   d <- gasLiveSet(s, "desflurane", 6, 5)
-  expect_equal(d$kind, "load")
-  expect_equal(d$seek, 5)
+  expect_equal(d$kind, "extend")
+  expect_equal(d$from, 0)
+  expect_null(d$seek)
   expect_equal(d$run$drug, "desflurane")
   expect_equal(s$agent, "desflurane")
-  # A physiology event extends the run from the time shown, nothing before
-  # it changing
+  # With physiology events every run is the whole case from 0: a run's
+  # scales, capacities and physiology steps are its window's
   p1 <- gasLivePhysiology(s, c(temperature = 34), 7)
   expect_equal(p1$kind, "extend")
-  expect_equal(p1$from, 7)
+  expect_equal(p1$from, 0)
   p2 <- gasLivePhysiology(s, c(temperature = 33), 9)
-  expect_equal(p2$kind, "extend")
-  expect_equal(p2$from, 9)
+  expect_equal(p2$from, 0)
   expect_equal(nrow(s$events), 2)
-  # A change of cardiac output splits the vessel-rich group: the engine
-  # starts again, and the whole run is replaced
+  expect_equal(length(p2$run$physiologySteps), 3)
   p3 <- gasLivePhysiology(s, c(temperature = 33, cardiac = 0.5), 11)
   expect_equal(p3$from, 0)
+  expect_equal(gasLiveSet(s, "oxygen", 2, 12)$from, 0)
+  expect_equal(gasLiveMore(s, 12 + GAS_LIVE_HORIZON)$from, 0)
 })
 
 test_that("unsustainable hypoxia stops the case; a change before the stop rescues it", {
@@ -92,6 +95,72 @@ test_that("a setting the machine does not have, or a value it cannot take, is re
   expect_error(gasLiveSet(s, "propofol", 1, 1), "Unknown setting")
   expect_error(gasLiveSet(s, "oxygen", -1, 1), "Invalid setting")
   expect_error(gasLiveSet(s, "oxygen", 1, NA), "Invalid time")
+})
+
+test_that("a physiology change replaced at the same time is the change alone", {
+  # Devin's review of PR 1208: the state saved at the time of the replaced
+  # event had already taken its step
+  a <- gasLiveNew()
+  gasLiveStart(a)
+  gasLiveSet(a, "sevoflurane", 2, 1)
+  gasLivePhysiology(a, c(temperature = 32), 5)
+  x <- gasLivePhysiology(a, c(temperature = 35), 5)
+  b <- gasLiveNew()
+  gasLiveStart(b)
+  gasLiveSet(b, "sevoflurane", 2, 1)
+  y <- gasLivePhysiology(b, c(temperature = 35), 5)
+  expect_equal(x$run$p, y$run$p, tolerance = 1e-10)
+  expect_equal(x$run$t, y$run$t)
+})
+
+test_that("a shunt taken to 0 and back is one coherent run", {
+  # Devin's review of PR 1208: the arterial series is sent only where a
+  # shunt is in force, so a run from a later time could not be joined
+  s <- gasLiveNew()
+  gasLiveStart(s)
+  gasLiveSet(s, "sevoflurane", 2, 1)
+  a <- gasLivePhysiology(s, c(shunt = 0), 3)
+  b <- gasLivePhysiology(s, c(shunt = 0.1), 5)
+  expect_equal(b$from, 0)
+  expect_length(b$run$arterial, length(b$run$t))
+})
+
+test_that("a resumed run that starts below the threshold stops where it starts", {
+  # Devin's review of PR 1208: gasHypoxiaStop() gives a new case its grace
+  local_mocked_bindings(gasArterialOxygen = function(sim) data.frame(Time = c(5, 5.1, 9), SaO2 = c(40, 45, 60)))
+  expect_equal(gasLiveStop(list(), 5), 5)
+  expect_equal(gasLiveStop(list(), 0), 0)
+  local_mocked_bindings(gasArterialOxygen = function(sim) data.frame(Time = c(5, 6, 7), SaO2 = c(90, 70, 50)))
+  expect_equal(gasLiveStop(list(), 5), 7)
+})
+
+test_that("a stop at the run's end is a stop, and a stop where the run starts sends no run", {
+  s <- gasLiveNew()
+  local_mocked_bindings(gasLiveStop = function(sim, from) GAS_LIVE_HORIZON)
+  x <- gasLiveStart(s)
+  expect_equal(x$stopped, GAS_LIVE_HORIZON)
+  expect_null(gasLiveMore(s, GAS_LIVE_HORIZON))
+  s2 <- gasLiveNew()
+  local_mocked_bindings(gasLiveStop = function(sim, from) 0)
+  y <- gasLiveStart(s2)
+  expect_null(y$run)
+  expect_equal(y$stopped, 0)
+})
+
+test_that("a time past the run the server issued is refused, and a case has a longest", {
+  # Devin's review of PR 1208: the page's times are untrusted
+  s <- gasLiveNew()
+  gasLiveStart(s)
+  expect_error(gasLiveSet(s, "oxygen", 2, GAS_LIVE_HORIZON + 1), "past the run")
+  expect_error(gasLivePhysiology(s, c(temperature = 34), 1e6), "past the run")
+  expect_null(gasLiveMore(s, 1e6))
+  expect_null(gasLiveMore(s, GAS_LIVE_HORIZON / 2))
+  local_mocked_bindings(GAS_LIVE_MAX_MINUTES = 15)
+  s2 <- gasLiveNew()
+  gasLiveStart(s2)
+  m <- gasLiveMore(s2, GAS_LIVE_HORIZON)
+  expect_equal(m$to, 15)
+  expect_null(gasLiveMore(s2, 15))
 })
 
 test_that("the app's server starts the case, takes the machine's settings and sends the runs", {

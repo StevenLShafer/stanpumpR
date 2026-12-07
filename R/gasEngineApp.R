@@ -102,6 +102,8 @@ gasEngineServer <- function(input, output, session)
   send <- function(x) {
     if (is.null(x)) return(invisible())
     status(if (!is.null(x$stopped)) hypoxiaStopMessage(round(x$stopped, 1)) else NULL)
+    # Stopped where it started: the message alone
+    if (is.null(x$run)) return(invisible())
     session$sendCustomMessage("gas-run", list(
       token = token, kind = x$kind, run = x$run,
       seek = if (is.null(x$seek)) NULL else 60 * x$seek))
