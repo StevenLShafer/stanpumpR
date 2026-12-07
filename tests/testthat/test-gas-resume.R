@@ -101,6 +101,13 @@ test_that("a start that does not belong to the run is refused", {
   expect_error(simulateGases(resumeDT, maximum = 60, start = first$endState,
                              physiologyEvents = resumeEvents(list(time = 10, set = list(cardiac = 0.5)))),
                "physiology events")
+  # A state saved before a change of cardiac output split the vessel-rich
+  # group has fewer states than the run it would resume
+  split <- resumeEvents(list(time = 10, set = list(cardiac = 0.5)))
+  normalEvents <- resumeEvents(list(time = 10, set = list(temperature = 36)))
+  saved <- simulateGases(resumeDT, maximum = 20, step = 0.1, physiologyEvents = normalEvents)$endState
+  expect_error(simulateGases(resumeDT, maximum = 60, step = 0.1, physiologyEvents = split,
+                             start = saved), "different run")
   # GasMan's mode carries no carbon dioxide state
   expect_error(simulateGases(resumeDT, maximum = 60, start = first$endState,
                              volumeConversion = FALSE), "different run")

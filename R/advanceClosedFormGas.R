@@ -1806,7 +1806,11 @@ advanceClosedFormGas <- function(
       humid <- gasHumidityRatio(body)
       Qco <- if (is.null(cardiacOutput)) body$Q_cardiac else cardiacOutput
     }
+    # (each gas's states as many as this run's: a step in cardiac output
+    # splits the vessel-rich group in every body, gasBodySteps())
     if (!setequal(names(start$state), props$gas) ||
+        any(vapply(props$gas, function(g) length(start$state[[g]]) != length(state[[g]]), TRUE)) ||
+        (!is.null(start$co2) && length(start$co2) != length(co2)) ||
         is.null(start$co2) != is.null(co2) || is.null(start$o2v) != is.null(o2v) ||
         is.null(start$reservoir) != is.null(reservoir))
       stop("start was saved from a different run (its gases or states differ).", call. = FALSE)
