@@ -61,6 +61,10 @@ gasEngineUI <- function()
                  "Set the flowmeters, the vaporizer and the ventilator with the arrows on the machine. ",
                  "The case runs in real time; Pause and the speed are under the screen. ",
                  "The 3D button opens the other views in windows that play in step."),
+        shiny::h3("Teaching cases"),
+        shiny::selectInput("gasCase", NULL, gasLiveCaseChoices(), width = "100%"),
+        shiny::uiOutput("gasCaseSummary"),
+        shiny::actionButton("gasCaseOpen", "Open this case"),
         shiny::h3("Patient"),
         shiny::numericInput("gasWeight", "Weight (kg)", 70, min = 1, max = 250),
         shiny::numericInput("gasHeight", "Height (cm)", 170, min = 40, max = 230),
@@ -223,12 +227,7 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
       }
       if (!is.null(linked)) {
         live <<- linked$session
-        p <- live$patient
-        shiny::updateNumericInput(session, "gasWeight", value = p$weight)
-        shiny::updateNumericInput(session, "gasHeight", value = p$height)
-        shiny::updateNumericInput(session, "gasAge", value = p$age)
-        shiny::updateSelectInput(session, "gasSex", selected = p$sex)
-        shiny::updateCheckboxInput(session, "gasAdjustToFFM", value = !isFALSE(p$adjustToFFM))
+        showPatient(live$patient)
         out <- gasLiveStart(live, at)
         # the physiology in force at the time the case opens at, the start's
         # cap or a hypoxia stop applied (CodeRabbit on PR 1212: a case
@@ -250,6 +249,36 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
     showPhysiology(physiologyEventNormal())
     send(gasLiveStart(live))
   })
+
+  # The Patient inputs show a case's patient
+  showPatient <- function(p) {
+    shiny::updateNumericInput(session, "gasWeight", value = p$weight)
+    shiny::updateNumericInput(session, "gasHeight", value = p$height)
+    shiny::updateNumericInput(session, "gasAge", value = p$age)
+    shiny::updateSelectInput(session, "gasSex", selected = p$sex)
+    shiny::updateCheckboxInput(session, "gasAdjustToFFM", value = !isFALSE(p$adjustToFFM))
+  }
+
+  # A teaching case (R/gasEngineCases.R): its summary as it is chosen, and
+  # its patient, machine and physiology from 0 when it is opened
+  output$gasCaseSummary <- shiny::renderUI({
+    x <- gasLiveFromScenario(input$gasCase)
+    if (is.null(x)) return(NULL)
+    shiny::p(class = "small", x$scenario$summary, " ",
+             shiny::a("Its page in stanpumpR", target = "_blank", rel = "noopener",
+                      href = paste0(stanpumpRUrl, "?help=scenarios/", x$scenario$id)))
+  })
+  shiny::observeEvent(input$gasCaseOpen, attempt(function() {
+    x <- gasLiveFromScenario(input$gasCase)
+    if (is.null(x)) {
+      shiny::showNotification("Choose a teaching case first.", type = "warning", duration = 5)
+      return()
+    }
+    live <<- x$session
+    showPatient(live$patient)
+    showPhysiology(physiologyEventInForce(live$events, 0), live$ieRatio)
+    send(gasLiveStart(live))
+  }))
 
   shiny::observeEvent(input$gasReady, start(input$gasReady))
   # Open in stanpumpR: the page has opened a window, which this addresses

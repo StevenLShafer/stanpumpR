@@ -232,26 +232,7 @@ gasLiveFromLink <- function(query, local = FALSE)
   # only a link with no ventilator keeps the machine's starting ventilator
   # and air
   if (nrow(DT) > 0) {
-    zero <- s$DT
-    starter <- !("ventilation" %in% DT$Drug) & zero$Drug %in% c("ventilation", "air")
-    zero$Dose[!starter] <- 0
-    zero <- zero[!(zero$Drug %in% DT$Drug[DT$Time <= 1e-9]), , drop = FALSE]
-    if (any(zero$Drug == "ventilation") && any(DT$Drug == "ventilation")) {
-      v <- DT[DT$Drug == "ventilation", , drop = FALSE]
-      zero$Units[zero$Drug == "ventilation"] <- v$Units[[which.min(v$Time)]]
-    }
-    s$DT <- rbind(zero, DT[, c("Drug", "Time", "Dose", "Units")])
-    s$DT <- s$DT[order(s$DT$Time), , drop = FALSE]
-    rownames(s$DT) <- NULL
-    given <- DT$Drug[DT$Drug %in% GAS_LIVE_AGENTS & DT$Dose > 0]
-    # the agent the case was drawing, where it kept one (gasLiveCaseQuery())
-    kept <- gasLinkValue(f$values, "gasAgent")
-    if (is.character(kept) && length(kept) == 1 && kept %in% GAS_LIVE_AGENTS) given <- kept
-    if (length(given) > 0) {
-      # drawn from the start of the case (gasLiveStart())
-      s$agent <- given[[1]]
-      s$agents <- data.frame(Time = 0, agent = s$agent, stringsAsFactors = FALSE)
-    }
+    gasLiveTakeTable(s, DT, kept = gasLinkValue(f$values, "gasAgent"))
     # ... and, in the tab's own saved case, when each agent was opened, which
     # a rewind reads to draw the agent of that time (gasLiveRewind(); Devin's
     # review of PR 1212)
@@ -273,21 +254,61 @@ gasLiveFromLink <- function(query, local = FALSE)
     if (n < max(length(time), length(event), length(settings)))
       notes <- c(notes, "Part of the link's event table could not be read and was left out.")
     time <- time[seq_len(n)]; event <- event[seq_len(n)]; settings <- settings[seq_len(n)]
-    rows <- list()
-    for (i in which(event == "Physiology" & is.finite(time) & time >= 0)) {
-      x <- physiologyEventDecode(settings[[i]])
-      if (is.null(x)) next
-      row <- data.frame(Time = time[[i]])
-      for (k in PHYSIOLOGY_EVENT_FIELDS) row[[k]] <- x[[k]]
-      rows[[length(rows) + 1]] <- row
-    }
-    if (length(rows) > 0) {
-      ev <- do.call(rbind, rows)
-      ev <- ev[!duplicated(ev$Time, fromLast = TRUE), , drop = FALSE]
-      s$events <- ev[order(ev$Time), , drop = FALSE]
-    }
+    ev <- gasLiveEventRows(time[event == "Physiology"], settings[event == "Physiology"])
+    if (!is.null(ev)) s$events <- ev
     if (any(event != "Physiology"))
       notes <- c(notes, "The link's clinical events were left out.")
   }
   list(session = s, notes = notes)
+}
+
+# A dose table's gas rows (minutes, numbers) taken into a new session: they
+# replace the session's starting rows, every flowmeter and vaporizer the
+# table does not set at 0 starting at 0, so the machine has it and a case on
+# oxygen alone is not given the starting air (Devin's review of PR 1209); only
+# a table with no ventilator keeps the machine's starting ventilator and air.
+# `kept`, the agent the case was drawing, where it kept one
+# (gasLiveCaseQuery()).  Shared by a link and a teaching case
+# (gasLiveFromScenario()).
+gasLiveTakeTable <- function(s, DT, kept = NULL)
+{
+  zero <- s$DT
+  starter <- !("ventilation" %in% DT$Drug) & zero$Drug %in% c("ventilation", "air")
+  zero$Dose[!starter] <- 0
+  zero <- zero[!(zero$Drug %in% DT$Drug[DT$Time <= 1e-9]), , drop = FALSE]
+  if (any(zero$Drug == "ventilation") && any(DT$Drug == "ventilation")) {
+    v <- DT[DT$Drug == "ventilation", , drop = FALSE]
+    zero$Units[zero$Drug == "ventilation"] <- v$Units[[which.min(v$Time)]]
+  }
+  s$DT <- rbind(zero, DT[, c("Drug", "Time", "Dose", "Units")])
+  s$DT <- s$DT[order(s$DT$Time), , drop = FALSE]
+  rownames(s$DT) <- NULL
+  given <- DT$Drug[DT$Drug %in% GAS_LIVE_AGENTS & DT$Dose > 0]
+  if (is.character(kept) && length(kept) == 1 && kept %in% GAS_LIVE_AGENTS) given <- kept
+  if (length(given) > 0) {
+    # drawn from the start of the case (gasLiveStart())
+    s$agent <- given[[1]]
+    s$agents <- data.frame(Time = 0, agent = s$agent, stringsAsFactors = FALSE)
+  }
+  invisible(s)
+}
+
+# Physiology events from their times and encoded settings
+# (physiologyEventEncode()), read as untrusted input: one that cannot be
+# decoded is left out, and of two at one time the later is kept.  NULL for
+# none.
+gasLiveEventRows <- function(time, settings)
+{
+  rows <- list()
+  for (i in which(is.finite(time) & time >= 0)) {
+    x <- physiologyEventDecode(settings[[i]])
+    if (is.null(x)) next
+    row <- data.frame(Time = time[[i]])
+    for (k in PHYSIOLOGY_EVENT_FIELDS) row[[k]] <- x[[k]]
+    rows[[length(rows) + 1]] <- row
+  }
+  if (length(rows) == 0) return(NULL)
+  ev <- do.call(rbind, rows)
+  ev <- ev[!duplicated(ev$Time, fromLast = TRUE), , drop = FALSE]
+  ev[order(ev$Time), , drop = FALSE]
 }

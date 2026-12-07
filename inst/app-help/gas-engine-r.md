@@ -1,5 +1,9 @@
 GasEngineR is a real-time gas simulator built on stanpumpR's own gas engine. Its controlling screen is the anesthesia machine: you set the flowmeters, the vaporizer and the ventilator while the case runs, as you would in the operating room, and the end-tidal gases, the MAC, the oxygen and the carbon dioxide answer as they would in a patient. It is a second app of the stanpumpR package, at an address of its own, so that it can be used where a plot against time is not what is wanted: at the head of the table, in a simulation center, or in a lecture.
 
+## Teaching cases
+
+**Teaching cases**, at the top of the panel beside the machine, opens a case ready to teach from: low-flow anesthesia, diffusion hypoxia, an endobronchial tube, a fall in cardiac output, desflurane at altitude, a doubled metabolism, wash-in and emergence. They are stanpumpR's own [teaching scenarios](help:scenarios) that run on the gas engine alone, so each has a page of its own in stanpumpR, linked under the menu, that explains what it shows. A case opens with its patient, its settings and its physiology events, and what the scenario does later (turning the flows down at 10 minutes, a tube slipping at 20) happens as the case reaches it. Change anything on the machine and the case is yours from that time on: what the scenario would have done after it is dropped, as with any change made at an earlier time.
+
 ## The machine screen
 
 The screen is the Visualizer's anesthesia machine (see [Inhaled anesthetics](help:inhaled-agents)). Beside each setting are arrows:
