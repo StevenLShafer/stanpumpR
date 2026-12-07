@@ -120,11 +120,23 @@ gasEngineServer <- function(input, output, session)
 
   shiny::observeEvent(input$gasReady, start())
   shiny::observeEvent(input$gasRestart, start())
-  shiny::observeEvent(input$gasControl, attempt(function() {
+  shiny::observeEvent(input$gasControl, {
     c <- input$gasControl
     if (is.null(live) || !is.list(c)) return()
-    send(gasLiveSet(live, c$setting, c$value, as.numeric(c$time) / 60))
-  }))
+    tryCatch(send(gasLiveSet(live, c$setting, c$value, as.numeric(c$time) / 60)), error = function(e) {
+      shiny::showNotification(conditionMessage(e), type = "warning", duration = 8)
+      # The machine shows the setting in force again (CodeRabbit on PR 1208)
+      if (is.character(c$setting) && length(c$setting) == 1)
+        session$sendCustomMessage("gas-refuse", list(token = token, setting = c$setting))
+    })
+  })
+  # The endobronchial tube moves the shunt to its default, 50% with the tube
+  # and 10% without, as stanpumpR's Physiology panel does (R/endobronchial.R;
+  # CodeRabbit on PR 1208)
+  shiny::observeEvent(input$gasEndobronchial, ignoreInit = TRUE, {
+    shiny::updateSliderInput(session, "gasShunt",
+                             value = 100 * gasShuntDefault(isTRUE(input$gasEndobronchial)))
+  })
   shiny::observeEvent(input$gasMore, attempt(function() {
     if (!is.null(live)) send(gasLiveMore(live, as.numeric(input$gasMore) / 60))
   }))

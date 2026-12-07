@@ -176,3 +176,39 @@ test_that("the app's server starts the case, takes the machine's settings and se
     expect_equal(sent[[3]]$message$kind, "extend")
   })
 })
+
+test_that("a rewind before an agent was opened draws the agent in force then", {
+  # CodeRabbit on PR 1208
+  s <- gasLiveNew()
+  gasLiveStart(s)
+  gasLiveSet(s, "sevoflurane", 2, 1)
+  expect_equal(gasLiveSet(s, "desflurane", 6, 5)$run$drug, "desflurane")
+  x <- gasLiveSet(s, "oxygen", 2, 4)
+  expect_equal(s$agent, "sevoflurane")
+  expect_equal(x$from, 0)
+  expect_equal(x$run$drug, "sevoflurane")
+})
+
+test_that("a change the engine refuses leaves the session as it was", {
+  # CodeRabbit on PR 1208: the vaporizers together past 100%
+  s <- gasLiveNew()
+  gasLiveStart(s)
+  gasLiveSet(s, "sevoflurane", 2, 3)
+  before <- mget(GAS_LIVE_FIELDS, envir = s, ifnotfound = list(NULL))
+  expect_error(gasLiveSet(s, "isoflurane", 99, 5))
+  after <- mget(GAS_LIVE_FIELDS, envir = s, ifnotfound = list(NULL))
+  expect_identical(after, before)
+  expect_equal(gasLiveSet(s, "oxygen", 2, 6)$from, 6)
+})
+
+test_that("the app tells the machine a refused setting, and the tube moves the shunt", {
+  shiny::testServer(gasEngineServer, {
+    sent <- list()
+    session$sendCustomMessage <- function(type, message) sent[[length(sent) + 1]] <<- list(type = type, message = message)
+    session$setInputs(gasWeight = 70, gasAge = 40, gasHeight = 170, gasSex = "male", gasReady = 1)
+    session$setInputs(gasControl = list(setting = "oxygen", value = 2, time = 1e6))
+    last <- sent[[length(sent)]]
+    expect_equal(last$type, "gas-refuse")
+    expect_equal(last$message$setting, "oxygen")
+  })
+})

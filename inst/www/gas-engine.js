@@ -33,6 +33,12 @@
         try { w.Player.seek(m.seek); } catch (err) { /* the frame went away */ }
       }, 0);
     });
+    // A setting the server refused: the machine shows the one in force again
+    Shiny.addCustomMessageHandler('gas-refuse', function (m) {
+      var f = frame();
+      if (!f || m.token !== token() || typeof m.setting !== 'string') return;
+      f.contentWindow.postMessage({ type: 'stanpumpR-viewer-refuse', setting: m.setting }, location.origin);
+    });
   });
 
   // Apply the physiology at the time the machine shows

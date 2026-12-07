@@ -547,6 +547,11 @@ test('a live run\'s machine screen, in a frame, sends its settings to the host a
   const after = await frame.evaluate(() => { Player.seek(100); return [Machine.tubes.find(x => x.f.gas === 'oxygen').value.textContent,
     Machine.tubes.find(x => x.f.gas === 'air').value.textContent]; });
   assert.deepEqual(after, ['3.50', '2.50']);
+  // A setting the host refuses: the machine shows the one in force again
+  // (CodeRabbit on PR 1208)
+  await page.evaluate(() => document.getElementById('live').contentWindow.postMessage({ type: 'stanpumpR-viewer-refuse', setting: 'air' }, location.origin));
+  await frame.waitForFunction('!("air" in Machine.pending)');
+  assert.notEqual(await frame.evaluate(() => Machine.tubes.find(x => x.f.gas === 'air').value.textContent), '2.50');
   // The steps land on the marks and stop at the limits
   const steps = await frame.evaluate(() => [machineStep(0.9, 1, 'flow'), machineStep(1, 1, 'flow'), machineStep(1, -1, 'flow'),
     machineStep(0, -1, 'flow'), machineStep(15, 1, 'flow'), machineStep(17, 1, 'vaporizer', 'desflurane'),

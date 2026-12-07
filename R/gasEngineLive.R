@@ -74,6 +74,9 @@ gasLiveNew <- function(weight = 70, age = 40, height = 170, sex = "male",
   s$stopped <- NULL
   s$end <- 0
   s$whole <- FALSE
+  # The agent drawn from each time: a rewind restores the one in force
+  # (CodeRabbit on PR 1208)
+  s$agents <- data.frame(Time = 0, agent = s$agent, stringsAsFactors = FALSE)
   s
 }
 
@@ -114,6 +117,11 @@ gasLiveRewind <- function(s, T)
     s$events <- s$events[s$events$Time <= T + 1e-9, , drop = FALSE]
     if (nrow(s$events) < n) s$whole <- TRUE
     if (nrow(s$events) == 0) s$events <- NULL
+  }
+  if (!is.null(s$agents)) {
+    s$agents <- s$agents[s$agents$Time <= T + 1e-9, , drop = FALSE]
+    was <- utils::tail(s$agents$agent, 1)
+    if (!identical(was, s$agent)) { s$agent <- was; s$whole <- TRUE }
   }
   keep <- s$savedTimes <= T + 1e-9
   s$saved <- s$saved[keep]
@@ -190,6 +198,20 @@ gasLiveRun <- function(s, from, to)
   c(list(run = run), out)
 }
 
+# A change the engine refuses leaves the session as it was, its run usable
+# (CodeRabbit on PR 1208): `expr` is evaluated lazily, after the session's
+# fields are copied
+GAS_LIVE_FIELDS <- c("DT", "events", "saved", "savedTimes", "stopped", "agent",
+                     "agents", "end", "whole")
+gasLiveKept <- function(s, expr)
+{
+  was <- mget(GAS_LIVE_FIELDS, envir = s, ifnotfound = list(NULL))
+  tryCatch(expr, error = function(e) {
+    for (f in GAS_LIVE_FIELDS) assign(f, was[[f]], envir = s)
+    stop(e)
+  })
+}
+
 # A time the page sends: within the run the server issued
 gasLiveTime <- function(s, T)
 {
@@ -221,6 +243,9 @@ gasLiveStart <- function(s)
 #'   events are set (`kind` "extend" either way)
 #' @keywords internal
 gasLiveSet <- function(s, setting, value, T)
+  gasLiveKept(s, gasLiveSetUnkept(s, setting, value, T))
+
+gasLiveSetUnkept <- function(s, setting, value, T)
 {
   setting <- as.character(setting)
   if (!(setting %in% c(GAS_LIVE_FLOWS, GAS_LIVE_AGENTS, "ventilation")))
@@ -240,7 +265,9 @@ gasLiveSet <- function(s, setting, value, T)
   # windows are kept (Devin's review of PR 1208)
   if (setting %in% GAS_LIVE_AGENTS && value > 0 && setting != s$agent) {
     s$agent <- setting
-    return(gasLiveExtend(gasLiveRun(s, 0, T + s$horizon), T))
+    s$agents <- rbind(s$agents[s$agents$Time < T - 1e-9, , drop = FALSE],
+                      data.frame(Time = T, agent = setting, stringsAsFactors = FALSE))
+    s$whole <- TRUE
   }
   gasLiveExtend(gasLiveRun(s, gasLiveAt(s, T), T + s$horizon), T)
 }
@@ -270,6 +297,9 @@ gasLiveExtend <- function(x, T)
 #' @inheritParams gasLiveSet
 #' @keywords internal
 gasLivePhysiology <- function(s, settings, T)
+  gasLiveKept(s, gasLivePhysiologyUnkept(s, settings, T))
+
+gasLivePhysiologyUnkept <- function(s, settings, T)
 {
   T <- gasLiveTime(s, T)
   x <- checkPhysiologyEvent(settings)

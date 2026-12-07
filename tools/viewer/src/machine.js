@@ -167,6 +167,13 @@ const Machine = {
         if (kind === 'vaporizer') { const v = m.vaporizers.find(x => x.gas === gas); return v ? this.step(v.setting, k) : 0; }
         const f = m.flows.find(x => x.gas === gas); return f ? this.step(f.flow, k) : 0;
     },
+    // A setting the host refused: no longer pending
+    refuse(setting) {
+        if (!this.pending || !(setting in this.pending)) return;
+        delete this.pending[setting];
+        if (this.pendingAt) delete this.pendingAt[setting];
+        if (this.shown && this.m && this.built) this.draw(null, this.T);
+    },
     // The kind of control a pending setting belongs to
     kindOf(key) {
         if (key === 'ventilation') return 'ventilation';
