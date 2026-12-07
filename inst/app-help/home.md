@@ -7,6 +7,7 @@ stanpumpR predicts drug concentrations. You describe a patient and a dosing regi
 - **New here?** Take [the five-minute tour](help:quick-start). It covers everything you need to produce your first simulation.
 - **Teaching or learning?** The [teaching scenarios](help:scenarios/index) are complete simulations, each making one pharmacokinetic point. Open one and press *Load* to put it in the simulator.
 - **Which model is this?** Every drug has a page under [Drug library](help:drugs/index) recording the model the program actually computes: its parameters at reference patients, its citation, its units, and notes on where it came from and where it should not be trusted.
+- **Where does a number come from?** Most papers behind the models have an evidence card in [the paper digests](https://github.com/StevenLShafer/stanpumpR/tree/master/papers/digests), one file per paper, most named by the paper's PubMed ID (`PMID_30185446.md`). Each card records the paper's model, its parameters and covariates as printed, and how stanpumpR uses them. The papers themselves are copyrighted and are not posted. GitHub lists only the first 1,000 files of the folder, so to find a paper, add its file name to the address or press **t** on the repository page and type the PMID.
 - **How does it work?** [Models and methods](help:models/overview) explains the three-compartment model, the effect site, the interaction surface, the inhaled-gas engine, and the rest.
 
 ## What is on the screen
