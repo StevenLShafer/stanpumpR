@@ -259,7 +259,10 @@ gasLiveFromLink <- function(query, local = FALSE)
     if (any(event != "Physiology"))
       notes <- c(notes, "The link's clinical events were left out.")
   }
-  list(session = s, notes = notes)
+  # The time a shared link opens at (gasEngineShareLink()), held to the case
+  at <- suppressWarnings(as.numeric(gasLinkValue(f$values, "gasAt")))
+  at <- if (length(at) == 1 && is.finite(at) && at > 0) min(at, GAS_LIVE_MAX_MINUTES) else 0
+  list(session = s, notes = notes, at = at)
 }
 
 # A dose table's gas rows (minutes, numbers) taken into a new session: they
@@ -311,4 +314,58 @@ gasLiveEventRows <- function(time, settings)
   ev <- do.call(rbind, rows)
   ev <- ev[!duplicated(ev$Time, fromLast = TRUE), , drop = FALSE]
   ev[order(ev$Time), , drop = FALSE]
+}
+
+#' A link to a GasEngineR case, to share
+#'
+#' The case to the time shown, as GasEngineR reads a stanpumpR link
+#' (gasLiveFromLink()), opening at that time (`gasAt`; step 12, Steven L.
+#' Shafer, 2026-12-07: a link of GasEngineR's own).  A case's later
+#' settings, which the time bar had moved back over, are not in it.
+#'
+#' @param s the session (gasLiveNew())
+#' @param T minutes, the time shown
+#' @param base GasEngineR's own address
+#' @returns the link
+#' @keywords internal
+gasEngineShareLink <- function(s, T, base)
+{
+  T <- suppressWarnings(as.numeric(T))
+  if (!(length(T) == 1 && is.finite(T) && T >= 0)) T <- 0
+  paste0(gasEngineStanpumpRLink(s, T, base = base), "&gasAt=",
+         utils::URLencode(as.character(jsonlite::toJSON(signif(T, 8), auto_unbox = TRUE, digits = NA)),
+                          reserved = TRUE))
+}
+
+# The page's own address, without its query, from the session's client data
+# (where GasEngineR is served: a shared link must come back to it)
+gasEngineOwnAddress <- function(clientData)
+{
+  protocol <- clientData$url_protocol
+  host <- clientData$url_hostname
+  port <- clientData$url_port
+  path <- clientData$url_pathname
+  if (!is.character(protocol) || !is.character(host) || !nzchar(host)) return(NULL)
+  paste0(protocol, "//", host,
+         if (is.character(port) && nzchar(port) && !port %in% c("80", "443")) paste0(":", port) else "",
+         if (is.character(path)) path else "/")
+}
+
+#' The case GasEngineR's own address opens
+#'
+#' A teaching case's link, `?case=<id>` (gasLiveFromScenario()), or a case's
+#' (a stanpumpR link, or GasEngineR's own, gasEngineShareLink()); untrusted,
+#' as every link is.
+#'
+#' @param search the address's query string
+#' @returns list(session, notes, at, case), or NULL for none
+#' @keywords internal
+gasLiveFromAddress <- function(search)
+{
+  if (!is.character(search) || length(search) != 1 || is.na(search)) return(NULL)
+  id <- tryCatch(shiny::parseQueryString(search)$case, error = function(e) NULL)
+  teaching <- gasLiveFromScenario(id)
+  if (!is.null(teaching))
+    return(list(session = teaching$session, notes = character(0), at = 0, case = id))
+  gasLiveFromLink(search)
 }

@@ -46,6 +46,12 @@ A case moves both ways, through stanpumpR's own [link](help:sharing):
 - **Open in stanpumpR**, in GasEngineR's panel, opens stanpumpR on the case up to the time shown: the patient, the ventilator, every flowmeter and vaporizer that was used, the physiology events and the I:E ratio, as a dose table and an event table you can edit. stanpumpR reads it as it reads any link, and applies its own rules for the gases.
 - **Continue in GasEngineR**, in stanpumpR's [Export](help:export) panel, opens GasEngineR on the case on the screen: the patient, the gas rows of the dose table, the physiology events and the I:E ratio. Every other drug and event is left out, and GasEngineR says so. A dose table in clock time cannot be carried: switch the time display to elapsed time first. The link is shown only where GasEngineR has been deployed beside stanpumpR.
 
+## Sharing a case
+
+**Copy a link to this case** writes a link to GasEngineR that opens the case as it stands at the time shown, and at that time: the patient, the machine's settings, the physiology events and the I:E ratio. It is copied where the browser allows it, and shown under the button to copy by hand. Whoever opens it gets a copy of the case to run on their own; nothing is kept on the server, and changes on either side are not shared. Settings past the time shown, which the time bar had been moved back over, are not in the link.
+
+A teaching case has a link of its own: GasEngineR's address followed by `?case=` and the case's name, as in `?case=low-flow-anesthesia`, opens that case from the start. The names are those of the scenarios' pages in stanpumpR.
+
 ## Running it yourself
 
 GasEngineR runs from R with the package installed:

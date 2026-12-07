@@ -75,6 +75,12 @@ gasEngineUI <- function()
         shiny::tags$button(id = "gasToStanpumpR", type = "button", class = "btn btn-default",
                            style = "margin-top: 6px;", "Open in stanpumpR"),
         shiny::p(class = "small", "The case to the time shown, as a stanpumpR plot."),
+        shiny::tags$button(id = "gasShare", type = "button", class = "btn btn-default",
+                           "Copy a link to this case"),
+        shiny::tags$input(id = "gasShareLink", type = "text", readonly = NA, class = "form-control",
+                          `aria-label` = "Link to this case", style = "display: none; margin-top: 6px;",
+                          `data-shiny-no-bind-input` = NA),
+        shiny::p(class = "small", "The case to the time shown, opening there, for anyone to open in GasEngineR."),
         shiny::h3("Physiology"),
         gasLiveControlInputs(),
         shiny::actionButton("gasApply", "Apply at the time shown"),
@@ -219,11 +225,14 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
       kept <- if (is.list(ready) && is.character(ready$query) && length(ready$query) == 1)
         gasLiveFromLink(ready$query, local = TRUE) else NULL
       at <- 0
+      search <- shiny::isolate(session$clientData$url_search)
       if (!is.null(kept)) {
         linked <<- kept
         at <- suppressWarnings(as.numeric(ready$t)) / 60
       } else {
-        linked <<- gasLiveFromLink(shiny::isolate(session$clientData$url_search))
+        linked <<- gasLiveFromAddress(search)
+        if (!is.null(linked$case)) shiny::updateSelectInput(session, "gasCase", selected = linked$case)
+        if (!is.null(linked$at)) at <- linked$at
       }
       if (!is.null(linked)) {
         live <<- linked$session
@@ -286,6 +295,20 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
     if (is.null(live)) return()
     session$sendCustomMessage("gas-open", list(
       token = token, url = gasEngineStanpumpRLink(live, as.numeric(input$gasExportAt$time) / 60, stanpumpRUrl)))
+  }))
+  # Copy a link to this case (step 12): the page shows and copies it
+  shiny::observeEvent(input$gasShareAt, attempt(function() {
+    if (is.null(live)) return()
+    base <- gasEngineOwnAddress(session$clientData)
+    if (is.null(base)) return()
+    url <- gasEngineShareLink(live, as.numeric(input$gasShareAt$time) / 60, base)
+    if (nchar(url) > MAX_BOOKMARK_URL_CHARS) {
+      shiny::showNotification(paste("This case is too long for a link; open it in stanpumpR and",
+                                    "share that, or share it at an earlier time."),
+                              type = "warning", duration = 10)
+      return()
+    }
+    session$sendCustomMessage("gas-share", list(token = token, url = url))
   }))
   shiny::observeEvent(input$gasRestart, start())
   shiny::observeEvent(input$gasControl, {

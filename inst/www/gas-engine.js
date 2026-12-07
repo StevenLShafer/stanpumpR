@@ -127,6 +127,27 @@
     });
   });
 
+  // Copy a link to this case at the time shown (step 12): shown in the field
+  // under the button, selected, and copied where the browser allows it
+  $(document).on('click', '#gasShare', function () {
+    var f = frame(), T = 0;
+    try { T = f.contentWindow.Player.T || 0; } catch (err) { T = 0; }
+    Shiny.setInputValue('gasShareAt', { time: T, at: Date.now() }, { priority: 'event' });
+  });
+  $(document).on('shiny:connected', function () {
+    Shiny.addCustomMessageHandler('gas-share', function (m) {
+      if (m.token !== token() || typeof m.url !== 'string' || !/^https?:\/\//.test(m.url)) return;
+      var field = document.getElementById('gasShareLink'), button = document.getElementById('gasShare');
+      if (!field) return;
+      field.value = m.url; field.style.display = '';
+      field.focus(); field.select();
+      var said = function (text) { if (button) { button.textContent = text; setTimeout(function () { button.textContent = 'Copy a link to this case'; }, 2500); } };
+      try {
+        navigator.clipboard.writeText(m.url).then(function () { said('Copied'); }, function () { said('Copy it from the box below'); });
+      } catch (err) { said('Copy it from the box below'); }
+    });
+  });
+
   // Apply the physiology at the time the machine shows
   $(document).on('click', '#gasApply', function () {
     var f = frame(), T = 0;
