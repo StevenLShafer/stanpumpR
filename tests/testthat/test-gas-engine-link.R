@@ -276,3 +276,71 @@ test_that("the I:E ratio goes with a case both ways", {
   expect_equal(ieRatioFromInput(list(a = c(3, 4))), GAS_IE_DEFAULT)
   expect_equal(ieRatioFromInput(list(3)), 3)
 })
+
+# Step 7: the case kept across a reload
+test_that("the case the page keeps is the whole case, and opens as it was", {
+  s <- gasLiveNew(weight = 80, adjustToFFM = FALSE)
+  s$end <- 60
+  local_mocked_bindings(gasLiveRun = function(s, from, to) { s$end <- 100; list() })
+  invisible(gasLiveSet(s, "oxygen", 2, 1))
+  invisible(gasLiveSet(s, "isoflurane", 1, 10))
+  invisible(gasLivePhysiology(s, c(temperature = 35), 20, ieRatio = 3))
+  invisible(gasLiveSet(s, "ventilation", 5, 40))
+  q <- gasLiveCaseQuery(s)
+  expect_true(startsWith(q, "?_inputs_&"))
+  t <- gasLiveFromLink(q)$session
+  expect_equal(t$patient, s$patient)
+  expect_equal(t$agent, "isoflurane")
+  expect_equal(t$ieRatio, 3)
+  expect_equal(t$events$temperature, 35)
+  expect_equal(t$events$Time, 20)
+  # every row, the last change at 40 minutes included
+  key <- function(D) { D <- D[D$Dose > 0, c("Drug", "Time", "Dose", "Units")]
+                       D <- D[order(D$Drug, D$Time), ]; rownames(D) <- NULL; D }
+  expect_equal(key(t$DT), key(s$DT))
+  # a kept agent that is not an agent is not taken
+  bad <- sub("gasAgent=[^&]*", "gasAgent=%22propofol%22", q)
+  expect_equal(gasLiveFromLink(bad)$session$agent, "isoflurane")
+})
+
+test_that("a case restored at a time is run to it and shown there", {
+  s <- gasLiveNew()
+  to <- NULL
+  local_mocked_bindings(gasLiveRun = function(s, from, t) { to <<- t; s$end <- t; list(run = list()) })
+  out <- gasLiveStart(s, 25)
+  expect_equal(to, 25 + s$horizon)
+  expect_equal(out$seek, 25)
+  expect_equal(out$kind, "load")
+  out <- gasLiveStart(s, NA)
+  expect_null(out$seek)
+  expect_equal(to, s$horizon)
+  invisible(gasLiveStart(s, 1e9))
+  expect_equal(to, GAS_LIVE_MAX_MINUTES + s$horizon)
+})
+
+test_that("the app keeps the case, and opens a kept case where it was", {
+  s <- gasLiveNew(weight = 90)
+  kept <- gasLiveCaseQuery(s)
+  msgs <- list(); started <- NULL
+  with_mocked_bindings(
+    gasLiveStart = function(s, at = 0) { started <<- list(weight = s$patient$weight, at = at); list(run = list(), kind = "load") },
+    shiny::testServer(gasEngineServer, {
+      session$sendCustomMessage <- function(type, message) msgs[[length(msgs) + 1]] <<- list(type, message)
+      session$setInputs(gasReady = list(at = 1, query = kept, t = 1500))
+      expect_equal(started$weight, 90)
+      expect_equal(started$at, 25)
+      types <- vapply(msgs, `[[`, "", 1)
+      expect_true("gas-case" %in% types)
+      q <- msgs[[which(types == "gas-case")[1]]][[2]]$query
+      expect_equal(gasLiveFromLink(q)$session$patient$weight, 90)
+    }))
+  # an unreadable kept case is no case: the inputs' patient starts
+  with_mocked_bindings(
+    gasLiveStart = function(s, at = 0) { started <<- list(weight = s$patient$weight, at = at); list(run = list(), kind = "load") },
+    shiny::testServer(gasEngineServer, {
+      session$setInputs(gasWeight = 60)
+      session$setInputs(gasReady = list(at = 1, query = "?garbage", t = 1500))
+      expect_equal(started$weight, 60)
+      expect_equal(started$at, 0)
+    }))
+})

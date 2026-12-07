@@ -16,6 +16,10 @@ The **3D** button opens the gases' 3D view in a window of its own, playing in st
 
 Time runs forward. But the time bar can be moved back, and a change made at an earlier time is a change from there: what was set after it is dropped, and the case runs on from the change. The engine keeps the state of the patient at every change, so it does not run the whole case again.
 
+## A reload keeps the case
+
+The browser tab keeps the case: the patient, every setting of the machine at every time, the physiology events and the I:E ratio, and the time shown. Reloading the page, or a connection to the server that drops and comes back, reopens the case where it was. **Start again with this patient** starts a new case, and opening GasEngineR from a link (stanpumpR's **Continue in GasEngineR**) opens that link's case. The case is kept only in that tab, which forgets it when it is closed; nothing is kept on the server.
+
 ## The patient and the physiology
 
 The panel beside the machine holds the patient (weight, height, age and sex: **Start again with this patient** starts a new case) and the physiology: cardiac output, body temperature, altitude, hemoglobin, metabolism, shunt, endobronchial intubation, the respiratory quotient, bicarbonate and the I:E ratio. **Apply at the time shown** applies them from the time the machine shows, as a [physiology event](help:models/physiology) does in stanpumpR. Only the controls you moved change: the rest stay as they were at that time. The I:E ratio is one setting for the whole case, as in stanpumpR, so a new ratio runs the case again from the start; an Apply that changes only the ratio records no event.

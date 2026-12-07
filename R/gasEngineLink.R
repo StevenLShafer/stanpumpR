@@ -119,6 +119,24 @@ gasEngineStanpumpRLink <- function(s, T, base = "https://stanpumpr.io/")
          "&_values_&", paste(names(values), values, sep = "=", collapse = "&"))
 }
 
+#' A GasEngineR session as the query its page keeps
+#'
+#' The whole case, every setting and physiology event whatever the time
+#' shown, as a stanpumpR link's query string with the agent drawn: the page
+#' keeps it in its session storage after every change, so a reload or a
+#' dropped connection opens the case where it was (gasLiveFromLink(); Steven
+#' L. Shafer, 2026-12-07, step 7).
+#'
+#' @param s the session (gasLiveNew())
+#' @returns the query string, from `?`
+#' @keywords internal
+gasLiveCaseQuery <- function(s)
+{
+  q <- sub("^[^?]*", "", gasEngineStanpumpRLink(s, GAS_LIVE_MAX_MINUTES, base = ""))
+  paste0(q, "&gasAgent=", utils::URLencode(as.character(jsonlite::toJSON(s$agent, auto_unbox = TRUE)),
+                                           reserved = TRUE))
+}
+
 #' A GasEngineR session from a stanpumpR link
 #'
 #' @param query the link's query string (from `?`)
@@ -199,6 +217,9 @@ gasLiveFromLink <- function(query)
     s$DT <- s$DT[order(s$DT$Time), , drop = FALSE]
     rownames(s$DT) <- NULL
     given <- DT$Drug[DT$Drug %in% GAS_LIVE_AGENTS & DT$Dose > 0]
+    # the agent the case was drawing, where it kept one (gasLiveCaseQuery())
+    kept <- gasLinkValue(f$values, "gasAgent")
+    if (is.character(kept) && length(kept) == 1 && kept %in% GAS_LIVE_AGENTS) given <- kept
     if (length(given) > 0) {
       # drawn from the start of the case (gasLiveStart())
       s$agent <- given[[1]]

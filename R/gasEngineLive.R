@@ -244,12 +244,22 @@ gasLiveTime <- function(s, T)
 }
 
 #' Start a live session's run
-#' @returns a list: `run`, the Visualizer's run from 0 to the horizon
+#' @param s the session
+#' @param at minutes, the time to show: a case restored after a reload is run
+#'   to it and shown there (0, the start)
+#' @returns a list: `run`, the Visualizer's run from 0 to the horizon past
+#'   `at`, and `seek`, `at`, where it is above 0
 #' @keywords internal
-gasLiveStart <- function(s)
+gasLiveStart <- function(s, at = 0)
 {
   s$saved <- list(); s$savedTimes <- numeric(0); s$stopped <- NULL; s$whole <- FALSE
-  c(gasLiveRun(s, 0, s$horizon), list(kind = "load"))
+  # A case restored after a reload runs to the time it was at, and is shown
+  # there (gasLiveCaseQuery())
+  at <- suppressWarnings(as.numeric(at))
+  at <- if (length(at) == 1 && is.finite(at) && at > 0) min(at, GAS_LIVE_MAX_MINUTES) else 0
+  out <- c(gasLiveRun(s, 0, at + s$horizon), list(kind = "load"))
+  if (at > 0) out$seek <- min(at, s$end)
+  out
 }
 
 #' A setting changed on the machine screen

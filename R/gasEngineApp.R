@@ -181,6 +181,10 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
 
   send <- function(x) {
     if (is.null(x)) return(invisible())
+    # The page keeps the case, so a reload opens it where it was
+    # (gasLiveCaseQuery(); step 7)
+    if (!is.null(live))
+      session$sendCustomMessage("gas-case", list(token = token, query = gasLiveCaseQuery(live)))
     status(if (!is.null(x$stopped)) hypoxiaStopMessage(round(x$stopped, 1)) else NULL)
     # Stopped where it started: the message alone
     if (is.null(x$run)) return(invisible())
@@ -192,13 +196,24 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
   attempt <- function(f) tryCatch(f(), error = function(e)
     shiny::showNotification(conditionMessage(e), type = "warning", duration = 8))
   # A stanpumpR link opens its case (R/gasEngineLink.R), read once, at the
-  # first start; Start again takes the patient from the inputs
+  # first start, unless the page kept the case it was showing before a
+  # reload (`ready$query`, the page's own copy of gasLiveCaseQuery(), read
+  # as untrusted input as any link is), which opens at the time it was at;
+  # Start again takes the patient from the inputs
   linked <- NULL
   linkRead <- FALSE
-  start <- function() attempt(function() {
+  start <- function(ready = NULL) attempt(function() {
     if (!linkRead) {
       linkRead <<- TRUE
-      linked <<- gasLiveFromLink(shiny::isolate(session$clientData$url_search))
+      kept <- if (is.list(ready) && is.character(ready$query) && length(ready$query) == 1)
+        gasLiveFromLink(ready$query) else NULL
+      at <- 0
+      if (!is.null(kept)) {
+        linked <<- kept
+        at <- suppressWarnings(as.numeric(ready$t)) / 60
+      } else {
+        linked <<- gasLiveFromLink(shiny::isolate(session$clientData$url_search))
+      }
       if (!is.null(linked)) {
         live <<- linked$session
         p <- live$patient
@@ -210,7 +225,7 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
         showPhysiology(physiologyEventInForce(live$events, 0), live$ieRatio)
         if (length(linked$notes) > 0)
           shiny::showNotification(paste(linked$notes, collapse = " "), type = "warning", duration = 15)
-        return(send(gasLiveStart(live)))
+        return(send(gasLiveStart(live, at)))
       }
     }
     L <- GAS_LIVE_PATIENT_LIMITS
@@ -224,7 +239,7 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
     send(gasLiveStart(live))
   })
 
-  shiny::observeEvent(input$gasReady, start())
+  shiny::observeEvent(input$gasReady, start(input$gasReady))
   # Open in stanpumpR: the page has opened a window, which this addresses
   shiny::observeEvent(input$gasExportAt, attempt(function() {
     if (is.null(live)) return()

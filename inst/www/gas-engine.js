@@ -16,12 +16,52 @@
     if (e.origin !== location.origin || !f || e.source !== f.contentWindow) return;
     var d = e.data;
     if (!d || typeof d !== 'object' || d.token !== token() || !window.Shiny) return;
-    if (d.type === 'stanpumpR-viewer-ready') Shiny.setInputValue('gasReady', Date.now(), { priority: 'event' });
+    if (d.type === 'stanpumpR-viewer-ready') Shiny.setInputValue('gasReady', ready(), { priority: 'event' });
     else if (d.type === 'stanpumpR-viewer-control' && d.control) Shiny.setInputValue('gasControl', d.control, { priority: 'event' });
     else if (d.type === 'stanpumpR-viewer-more') Shiny.setInputValue('gasMore', d.time, { priority: 'event' });
   });
 
+  // The case kept across a reload (step 7): the server sends the whole case
+  // after every change ('gas-case', R/gasEngineLink.R's gasLiveCaseQuery()),
+  // kept in this tab's session storage with the time shown and the address
+  // it was opened at; a reload of the same address hands it back with the
+  // ready message, and the server opens it at that time.  Another address
+  // (a new link from stanpumpR) is a new case.
+  var KEY = 'gasEngineCase';
+  var kept = function () {
+    try { var x = JSON.parse(sessionStorage.getItem(KEY)); return x && typeof x === 'object' ? x : null; }
+    catch (err) { return null; }
+  };
+  var keep = function (x) { try { sessionStorage.setItem(KEY, JSON.stringify(x)); } catch (err) { /* full or off */ } };
+  // the time shown, or null while the frame has no run (loading)
+  var shown = function () {
+    try {
+      var P = frame().contentWindow.Player;
+      return P.run && typeof P.T === 'number' && isFinite(P.T) ? P.T : null;
+    } catch (err) { return null; }
+  };
+  var ready = function () {
+    var x = kept();
+    if (x && x.from === location.search && typeof x.query === 'string')
+      return { at: Date.now(), query: x.query, t: typeof x.t === 'number' ? x.t : 0 };
+    return { at: Date.now() };
+  };
+  setInterval(function () {
+    var x = kept();
+    var t = shown();
+    if (x && x.from === location.search && t !== null) { x.t = t; keep(x); }
+  }, 2000);
+
   $(document).on('shiny:connected', function () {
+    Shiny.addCustomMessageHandler('gas-case', function (m) {
+      if (m.token !== token() || typeof m.query !== 'string') return;
+      var x = kept();
+      // the time shown, or, while a restored case is still loading, the time
+      // it is being restored to
+      var t = shown();
+      if (t === null) t = x && x.from === location.search && typeof x.t === 'number' ? x.t : 0;
+      keep({ query: m.query, from: location.search, t: t });
+    });
     Shiny.addCustomMessageHandler('gas-run', function (m) {
       var f = frame();
       if (!f || m.token !== token()) return;
