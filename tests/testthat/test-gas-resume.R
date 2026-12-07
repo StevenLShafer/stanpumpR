@@ -41,8 +41,12 @@ expectSameRun <- function(whole, resumed, from) {
   expect_equal(resumed$venousOxygen, whole$venousOxygen[rows], tolerance = 1e-12)
   for (g in names(whole$reservoir))
     expect_equal(resumed$reservoir[[g]], whole$reservoir[[g]][rows], tolerance = 1e-12, info = g)
-  # every row but the first, which the resumed run starts from
-  expect_equal(resumed$ventilation[-1], whole$ventilation[rows][-1], tolerance = 1e-12)
+  # the first row too: the saved sample's own readings, not the next
+  # interval's (Devin's and CodeRabbit's reviews of PR 1206)
+  expect_equal(resumed$ventilation, whole$ventilation[rows], tolerance = 1e-12)
+  expect_equal(resumed$rebreathed, whole$rebreathed[rows], tolerance = 1e-12)
+  for (g in names(whole$freshEntry))
+    expect_equal(resumed$freshEntry[[g]], whole$freshEntry[[g]][rows], tolerance = 1e-12, info = g)
   expect_equal(resumed$results$Y[resumed$results$Drug == "MAC"],
                whole$results$Y[whole$results$Drug == "MAC"][rows], tolerance = 1e-12)
 }
@@ -92,6 +96,25 @@ test_that("a run stopped inside an interval resumes from its state, close to the
                            start = first$endState)
   at <- function(sim, t) stats::approx(sim$timeLine, sim$state$sevoflurane[, 3], t, ties = "ordered")$y
   expect_equal(at(resumed, c(30, 45, 60)), at(whole, c(30, 45, 60)), tolerance = 1e-3)
+})
+
+test_that("a run of no length is its starting sample, as before resuming existed", {
+  # The hypoxia stop at time 0 runs the gases to 0 (simulationMaximum())
+  sim <- simulateGases(resumeDT, maximum = 0)
+  expect_equal(sim$timeLine, 0)
+  expect_s3_class(sim$endState, "gasEngineState")
+})
+
+test_that("a resumed run at altitude reads the first inspired oxygen as the uninterrupted run", {
+  low <- data.frame(Drug = c("oxygen", "air", "ventilation", "oxygen"), Time = c(0, 0, 0, 20),
+                    Dose = c(0.5, 0.5, 6.2, 0.6), Units = c("L/min", "L/min", "L/min (FGC)", "L/min"))
+  run <- function(maximum, start = NULL)
+    simulateGases(low, maximum = maximum, altitude = 3000, step = 0.5, start = start)
+  whole <- run(40)
+  resumed <- run(40, run(20)$endState)
+  rows <- fromRow(whole, 20)
+  expect_equal(gasInspiredOn(resumed, "oxygen", "dry")[1], gasInspiredOn(whole, "oxygen", "dry")[rows][1],
+               tolerance = 1e-12)
 })
 
 test_that("a start that does not belong to the run is refused", {

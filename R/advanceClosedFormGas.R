@@ -1773,8 +1773,13 @@ advanceClosedFormGas <- function(
 
   # The plot's step, which the sub-steps grow to (gasSubSteps())
   dtNominal <- if (is.null(step)) maximum / resolution else step
-  if (!(is.numeric(dtNominal) && length(dtNominal) == 1 && is.finite(dtNominal) && dtNominal > 0))
-    stop("step must be one number above 0.", call. = FALSE)
+  # A run of no length (the hypoxia stop at time 0, simulationMaximum())
+  # advances no interval, so its derived step of 0 is not refused; a step
+  # given is (Devin's and CodeRabbit's reviews of PR 1206)
+  if (!is.null(step) || maximum > 0) {
+    if (!(is.numeric(dtNominal) && length(dtNominal) == 1 && is.finite(dtNominal) && dtNominal > 0))
+      stop("step must be one number above 0.", call. = FALSE)
+  }
 
   # RESUMING FROM A SAVED STATE (Steven L. Shafer, 2026-12-07, the first step
   # of the real-time gas simulator: "Go ahead with step 1").  `start` is the
@@ -1825,9 +1830,14 @@ advanceClosedFormGas <- function(
     times <- start$time
     bodyRow <- bodyIndex
     for (g in props$gas) record[[g]] <- matrix(state[[g]], nrow = 1)
-    for (g in props$gas) freshRecord[[g]] <- NA_real_
-    rebreathedRecord <- NA_real_
-    mvRecord <- NA_real_
+    # The saved sample's own readings: its fresh gas's part of the circuit's
+    # entry, the share rebreathed and the ventilation delivered, which the
+    # next interval's settings do not give (Devin's and CodeRabbit's reviews
+    # of PR 1206)
+    saved <- function(x) if (is.numeric(x) && length(x) == 1) x else NA_real_
+    for (g in props$gas) freshRecord[[g]] <- saved(start$fresh[[g]])
+    rebreathedRecord <- saved(start$rebreathed)
+    mvRecord <- saved(start$mv)
     co2Record <- if (is.null(co2)) NULL else matrix(co2, nrow = 1, dimnames = list(NULL, names(co2)))
     o2vRecord <- o2v
     reservoirRecord <- if (is.null(reservoir)) NULL else lapply(reservoir, function(x) x)
@@ -2248,7 +2258,9 @@ advanceClosedFormGas <- function(
     time = utils::tail(timeLine, 1), circuit = circuit,
     state = state, co2 = co2, o2v = o2v, reservoir = reservoir,
     bodyIndex = if (is.null(bodySteps)) NULL else bodyIndex,
-    lastSettings = lastSettings, lastBody = lastBody, rampStep = rampStep),
+    lastSettings = lastSettings, lastBody = lastBody, rampStep = rampStep,
+    fresh = lapply(freshRecord, function(x) utils::tail(x, 1)),
+    rebreathed = utils::tail(rebreathedRecord, 1), mv = utils::tail(mvRecord, 1)),
     class = "gasEngineState")
   list(results = results, state = out, timeLine = timeLine, freshEntry = freshRecord,
        endState = endState,
