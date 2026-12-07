@@ -1359,6 +1359,76 @@ test('gas: an intubation that steps is drawn with the lungs\' capacity in force,
   assertClean(page);
 });
 
+// A patient cooled during the run (a physiology event; Shafer, 2026-12-07):
+// every tissue's capacity is carried per time (tissueCapacity), the largest in
+// capacity, and the machine's liters per liter (capacityScale). Here the
+// tissues hold 1/1.2 of their largest capacity before 300 s and all of it
+// after, and each partial pressure falls at the step so that the agent does
+// not change, as the engine carries it.
+function steppedTemperature() {
+  const r = clone(GAS), scale = 1.0164;
+  r.tissueCapacity = {};
+  for (const k of ['vrg', 'mg', 'fg']) {
+    r.tissueCapacity[k] = r.t.map(t => t < 300 ? r.capacity[k] / 1.2 : r.capacity[k]);
+    r.p[k] = r.p[k].map((p, i) => r.t[i] < 300 ? p : p / (1.2 * scale));
+  }
+  r.capacityScale = r.t.map(t => t < 300 ? 1 : scale);
+  r.macAt = r.t.map(t => t < 300 ? r.mac : r.mac * 0.8);
+  r.version = 3;
+  return r;
+}
+
+test('gas: a patient cooled during the run is drawn at the capacity in force, the agent conserved at the step', { skip }, async t => {
+  const page = await viewerPage(t);
+  await page.setViewport({ width: 1280, height: 720 });
+  const r = steppedTemperature();
+  assert.equal(await loadRun(page, r), true);
+  const o = await page.evaluate(() => {
+    const at = T => { Player.seek(T); const st = Player.gasStateAt(T);
+      return { share: st.share.mg, mg: st.A.mg, uptake: st.uptake, into: st.flow.mg, vented: st.vented }; };
+    return { warm: at(100), before: at(299.5), after: at(300.5), cold: at(400) };
+  });
+  assert.ok(Math.abs(o.warm.share - 1 / 1.2) < 1e-12);
+  assert.equal(o.cold.share, 1);
+  // The agent held does not jump at the step, nor does the flow into a tissue
+  assert.ok(Math.abs(o.after.uptake - o.before.uptake) < 5, `the tissues' agent jumped at the step: ${o.before.uptake} then ${o.after.uptake}`);
+  assert.ok(Math.abs(o.after.into) < 3 * Math.abs(o.before.into) + 5, `a burst of flow at the step: ${o.before.into} then ${o.after.into}`);
+  assert.ok(o.after.vented - o.before.vented < 5, `the step was counted as vented: ${o.before.vented} then ${o.after.vented}`);
+  // The MAC in force, in the readout and the 1 MAC line (Devin's review of PR 1204)
+  const mac = await page.evaluate(() => { Player.setView('2d'); Player.seek(400);
+    return { st: Player.gasStateAt(400).mac, run: Player.run.mac,
+             line: [...document.querySelectorAll('#flat svg text')].some(e => e.textContent === '1 MAC') }; });
+  assert.ok(Math.abs(mac.st - 0.8 * mac.run) < 1e-12);
+  // The tissues' boxes are drawn at their capacity in force: their outlines,
+  // which only the tissues change, are 1/1.2 as wide before the cooling as
+  // after it, less the boxes that do not change (CodeRabbit on PR 1204)
+  const outlines = await page.evaluate(() => {
+    const at = T => { Player.setView('2d'); Player.seek(T);
+      return Object.fromEntries(['vrg', 'mg', 'fg'].map(k => [k, Flat.lastWidths ? Flat.lastWidths[k] : null])); };
+    return { warm: at(100), cold: at(400) };
+  });
+  for (const k of ['vrg', 'mg', 'fg']) {
+    for (const x of [outlines.warm[k], outlines.cold[k]])
+      assert.ok(Number.isFinite(x) && x > 0, `${k}'s drawn width was not recorded: ${x}`);
+    assert.ok(Math.abs(outlines.warm[k] * 1.2 - outlines.cold[k]) < 1e-6, `${k} drawn ${outlines.warm[k]} then ${outlines.cold[k]}`);
+  }
+  // The 3D view draws each tissue's glass at its floor area in force
+  const d3 = await page.evaluate(() => { Player.setView('3d');
+    const r = T => { Player.seek(T); return { mg: View.gasVessels.mg.r, lungs: View.gasVessels.lungs.r }; };
+    return { n: Object.keys(View.gasVessels).length, warm: r(100), cold: r(400) }; });
+  assert.equal(d3.n, 5);
+  assert.ok(Math.abs(d3.warm.mg / d3.cold.mg - Math.sqrt(1 / 1.2)) < 1e-9, `mg glass ${d3.warm.mg} then ${d3.cold.mg}`);
+  assert.equal(d3.warm.lungs, d3.cold.lungs);
+  // One without the other, a capacity beyond the largest, or of the wrong length, is refused
+  for (const mutate of [x => { delete x.capacityScale; }, x => { x.tissueCapacity.mg[5] = 1e6; },
+                        x => { x.tissueCapacity.fg = x.tissueCapacity.fg.slice(1); }, x => { x.capacityScale[3] = 0; }]) {
+    const bad = steppedTemperature(); mutate(bad);
+    assert.equal(await loadRun(page, bad), false);
+    assert.match((await probe(page)).message, /tissueCapacity|capacityScale/);
+  }
+  assertClean(page);
+});
+
 test('gas: the shunt fraction a tube was run at is named under the title (2026-11-25)', { skip }, async t => {
   const page = await viewerPage(t);
   const physio = async shunt => {

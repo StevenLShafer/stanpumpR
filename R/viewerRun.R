@@ -677,30 +677,45 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
   # lungs', the ventilated lung holding a share of the alveolar gas
   # (R/endobronchial.R): the run carries it per time as `lungsCapacity`, and
   # the tissues' are unchanged.  A step in temperature changes every tissue's
-  # capacity (its tissue:gas coefficient), which the viewer draws as one width
-  # for the run, so such a run is not drawn.  Only the bodies in force inside
-  # the window drawn count (ChatGPT's round-2 gas audit, E-01: a cooling event
-  # after the window, or one before it, refused a window whose temperature
-  # never changed, and a tube in force only outside the window sent the
-  # arterial values): the one in force at its start, then each later step
-  # before its end.
+  # capacity (its tissue:gas coefficient) and the liters of gas the agent
+  # occupies (gasMachineLitres()); the engine carries the agent itself across
+  # the step (gasStateAcrossBodies()), so the partial pressure jumps where the
+  # amount does not.  The run then carries each tissue's capacity per time as
+  # `tissueCapacity`, and `capacityScale`, the machine's liters per liter of
+  # every compartment at that time over the run's, so that the viewer's
+  # amounts are the agent's own (Steven L. Shafer, 2026-12-07: "Patients are
+  # cooled (often unintentionally, which is potentially harmful) and then
+  # rewarmed"; until then such a run was refused).  Only the bodies in force
+  # inside the window drawn count (ChatGPT's round-2 gas audit, E-01): the
+  # one in force at its start, then each later step before its end.
   steps <- gr$bodySteps
   inWindow <- NULL
   rowBody <- function(i) body
+  temperatureSteps <- FALSE
   if (!is.null(steps)) {
     first <- max(1L, findInterval(minimum, steps$time))
     last <- max(first, findInterval(maximum, steps$time, left.open = TRUE))
     inWindow <- first:last
     body <- steps$body[[first]]
-    same <- vapply(steps$body[inWindow],
-                   function(b) identical(b$temperature, body$temperature), TRUE)
-    if (!all(same))
-      stop("The Visualizer cannot yet draw an inhaled agent whose body temperature ",
-           "changes during the run (physiology events); it can draw one ",
-           "whose cardiac output, altitude or intubation changes.")
+    # The bodies the viewer's own times read (a step at the window's end
+    # included, which its last sample is drawn after; CodeRabbit on PR 1204)
+    temperatureOf <- function(b) if (is.null(b$temperature)) 37 else b$temperature
+    sampled <- unique(c(inWindow, pmax(1L, findInterval(viewerTimes(minimum, maximum), steps$time))))
+    temperatureSteps <- !all(vapply(steps$body[sampled], temperatureOf, 0) == temperatureOf(body))
     rowBody <- function(i) steps$body[[gr$bodyRow[[i]]]]
   }
-  # The tissues' capacities at the temperature of the window drawn
+  # The physiology line's last step: an event at the window's very end is
+  # left out (ChatGPT's round-2 gas audit, E-01), except one that changes the
+  # temperature, whose body the last sample is drawn on (above), so that the
+  # line says what is drawn (CodeRabbit on PR 1204)
+  physiologyEnd <- maximum
+  if (!is.null(steps) && temperatureSteps) {
+    atEnd <- which(abs(steps$time - maximum) < 1e-9)
+    if (length(atEnd) && atEnd[[1]] > 1 &&
+        temperatureOf(steps$body[[atEnd[[1]]]]) != temperatureOf(steps$body[[atEnd[[1]] - 1]]))
+      physiologyEnd <- maximum + 1e-9
+  }
+  # The tissues' capacities at the temperature of the window's start
   props <- gasPropertiesOf(body)
   pr <- props[props$gas == g, ]
   ltg <- gasPartitionTissueGas(pr)
@@ -727,7 +742,10 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
       rows <- which(abs(gr$time - tt) < 1e-9)
       pl <- if (length(rows)) state[max(rows), 2] else
         stats::approx(gr$time, state[, 2], tt, rule = 2, ties = "ordered")$y
-      lungsJoined <- lungsJoined + dV * max(0, pl)
+      # in the window's start's liters (a tube moved while the patient was
+      # at another temperature; Devin's review of PR 1204)
+      lungsJoined <- lungsJoined + dV * max(0, pl) *
+        gasMachineLitres(steps$body[[j]]) / gasMachineLitres(body)
     }
   }
   shunted <- gasShunt(body) > 0 ||
@@ -756,6 +774,38 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
            vrg = vrgVolume, mg = body$V_muscle, fg = body$V_fat)
   lambda <- c(circuit = 1, lungs = 1, vrg = ltg[["brain"]], mg = ltg[["muscle"]], fg = ltg[["fat"]])
   capacity <- vol * lambda
+  # With a step in temperature, each tissue's capacity in force at each of the
+  # viewer's times (the body in force there, as the partial pressures are
+  # read: at a step's own time, the body after it), the largest drawn as the
+  # glass or box the run reserves room for; and the machine's liters per
+  # liter at each time over the window's start's (gasMachineLitres()), which
+  # every amount takes.
+  tissueCapacity <- NULL
+  capacityScale <- NULL
+  macAt <- NULL
+  if (temperatureSteps) {
+    bodyIndex <- pmax(1L, findInterval(times, steps$time))
+    perBody <- lapply(unique(bodyIndex), function(j) {
+      b <- steps$body[[j]]
+      q <- gasPropertiesOf(b)
+      l <- gasPartitionTissueGas(q[q$gas == g, ])
+      list(j = j, cap = vol[c("vrg", "mg", "fg")] * c(l[["brain"]], l[["muscle"]], l[["fat"]]),
+           scale = gasMachineLitres(b) / gasMachineLitres(body),
+           mac = macForAge(q$MAC40[q$gas == g], gr$age))
+    })
+    pick <- match(bodyIndex, vapply(perBody, function(x) x$j, 0L))
+    tissueCapacity <- lapply(c(vrg = 1, mg = 2, fg = 3), function(k)
+      vapply(perBody, function(x) unname(x$cap[[k]]), 0)[pick])
+    capacityScale <- vapply(perBody, function(x) x$scale, 0)[pick]
+    # MAC moves with the temperature too (gasMacTemperatureFactor()), as the
+    # plot's MAC panel takes it (gasMacSum(); Devin's review of PR 1204: the
+    # readout read 0.77 MAC at one MAC after a cooling to 32 C)
+    macAt <- vapply(perBody, function(x) x$mac, 0)[pick]
+    for (k in names(tissueCapacity)) {
+      capacity[[k]] <- max(tissueCapacity[[k]])
+      lambda[[k]] <- capacity[[k]] / vol[[k]]
+    }
+  }
 
   # Linear between the engine's own points, as the plot draws them.
   at <- function(v) pmax(0, stats::approx(gr$time, v, times, rule = 2, ties = "ordered")$y)
@@ -830,7 +880,9 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
 
   mac <- macForAge(pr$MAC40, gr$age)
   list(
-    format = "stanpumpR-viewer", version = 2, kind = "gas",
+    # version 3 where the temperature steps, which an older viewer refuses
+    # rather than draws on fixed capacities (CodeRabbit on PR 1204)
+    format = "stanpumpR-viewer", version = if (temperatureSteps) 3 else 2, kind = "gas",
     vrgSplit = if (vrgSplit) TRUE else NULL,
     drug = g,
     model = "GasMan (Philip 1986), as stanpumpR solves it",
@@ -845,7 +897,7 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
     physiology = viewerPhysiology(physiology, body = body),
     # With physiology events, the settings in force from each time (seconds)
     physiologySteps = if (!is.null(steps))
-      viewerPhysiologySteps(gr$physiologyEvents, minimum, body = body, end = maximum),
+      viewerPhysiologySteps(gr$physiologyEvents, minimum, body = body, end = physiologyEnd),
     circuit = gr$circuit,
     volume = as.list(vol), partition = as.list(lambda), capacity = as.list(capacity),
     t = times * 60, p = p, venous = at(venous),
@@ -854,6 +906,15 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
     # (their volume: the gas phase's coefficient is 1); else NULL, and
     # `capacity$lungs` holds throughout
     lungsCapacity = if (alveolarSteps) alveolar else NULL,
+    # Where the temperature steps: each tissue's capacity in force at each
+    # time (`capacity` holding the largest), and the machine's liters per
+    # liter of every compartment at each time over the window's start's; else
+    # NULL (above)
+    tissueCapacity = tissueCapacity,
+    capacityScale = capacityScale,
+    # and the age-adjusted MAC in force at each time (`mac`, the window's
+    # start's, sizes the 3D glasses)
+    macAt = macAt,
     # The lung's share of the agent joined before the window (above); NULL at none
     lungsJoined = if (lungsJoined != 0) lungsJoined else NULL,
     # The agent in the circle's reservoir of exhaled gas (gasCircleRows()),
@@ -862,7 +923,8 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
     # circuit holds, so that delivered less held is still what was vented
     reservoirHeld = if (!is.null(gr$reservoir) && length(gr$reservoir) == length(gr$time) &&
                         gasCircleVolume(body) > 0)
-      gasCircleVolume(body) * at(gr$reservoir) else NULL,
+      gasCircleVolume(body) * at(gr$reservoir) *
+        (if (is.null(capacityScale)) 1 else capacityScale) else NULL,
     # The arterial saturation and PaO2 (R/arterialOxygen.R; Shafer,
     # 2026-11-19), shown under the title; with no shunt too, where the
     # arterial blood is the end-capillary blood (Codex's round-4 audit, F-03)

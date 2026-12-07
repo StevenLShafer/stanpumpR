@@ -347,14 +347,18 @@ Object.assign(View, {
         const G = this.gasGeo, L = this.look, hs = ui.concScale, H = G.glassH;
         for (const k of GAS_KEYS) {
             const v = this.gasVessels[k];
-            v.setShape(G.c[k], G.r[k], H);
+            // A tissue whose capacity steps with the temperature stands at
+            // the capacity in force: its floor area that share of the
+            // largest, where the glass was placed.
+            const rk = st.share && st.share[k] != null ? G.r[k] * Math.sqrt(st.share[k]) : G.r[k];
+            v.setShape(G.c[k], rk, H);
             v.setGlass(L);
             v.setLiquid(st.p[k], st.p[k] * hs, L, k === 'vrg' ? ui.ceRgb : ui.drugRgb, ui.concDecimals);
             const ring = this.gasMacRings[k];
             if (ring) {
-                const y = Player.run.mac > 0 ? Player.run.mac * hs : 0;
+                const y = st.mac > 0 ? st.mac * hs : 0;   // the MAC in force (temperature)
                 ring.visible = y > 0 && y <= H;
-                ring.scale.set(glassRadius(G.r[k]), 1, glassRadius(G.r[k]));
+                ring.scale.set(glassRadius(rk), 1, glassRadius(rk));
                 ring.position.y = y;
             }
             const value = escapeHtml(st.p[k].toFixed(ui.concDecimals));
@@ -409,14 +413,15 @@ Object.assign(View, {
         if (kind === 'gv') {
             // The lungs' ventilated gas: one lung's while a tube is endobronchial.
             const one = k === 'lungs' && st.lungsShare < 1;
-            const vol = r.volume[k] * (one ? st.lungsShare : 1), cap = r.capacity[k];
+            const tShare = st.share && st.share[k] != null ? st.share[k] : 1;
+            const vol = r.volume[k] * (one ? st.lungsShare : 1), cap = r.capacity[k] * tShare;
             // stanpumpR's circle: no capacity of its own, but a reservoir of
             // exhaled gas that holds agent (the run's reservoirHeld)
             const reservoir = k === 'circuit' && !(cap > 0) && !!r.reservoirHeld;
             const size = reservoir ? 'reservoir of exhaled gas'
                 : k === 'circuit' && !(cap > 0) ? 'holds no agent'
                 : k === 'lungs' || k === 'circuit' ? `${vol.toFixed(2)} L of gas${one ? ' (one lung ventilated)' : ''}`
-                : `${vol.toFixed(1)} L × ${sig3(r.partition[k])} = ${sig3(cap)} L of gas`;
+                : `${vol.toFixed(1)} L × ${sig3(r.partition[k] * tShare)} = ${sig3(cap)} L of gas`;
             // The lungs: arterial blood leaves at their partial pressure, and
             // mixed venous blood arrives at the blue ring's.
             const blood = k === 'lungs' && st.venous != null

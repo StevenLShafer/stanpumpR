@@ -1207,9 +1207,11 @@ normal physiology throughout and is named in the panel. A TCI pump plans on
 the physiology in force at time 0 (an event at time 0 included); a later event is one the pump does not know of,
 so the concentration drifts from the target, as it would in a patient. The Visualizer shows the physiology in force as the run plays, an
 endobronchial tube pulled back (or slipping in) during the run included: the
-unventilated lung is greyed in the 2D view until the tube is tracheal. It
-does not yet draw an inhaled agent whose body temperature changes during the
-run.
+unventilated lung is greyed in the 2D view until the tube is tracheal. A
+patient cooled or rewarmed during the run is drawn too: each tissue is drawn
+at its capacity at the temperature in force, so a cooled tissue's box (2D) or
+glass (3D) widens as its solubility rises, and its partial pressure falls at
+the moment of cooling while the agent it holds does not change.
 
 ## The sliders and the Bayesian update
 

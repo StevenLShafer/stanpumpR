@@ -364,7 +364,7 @@ test_that("a temperature step carries the agent in each tissue across, and MAC s
   expect_true(all(c("sevoflurane", "MAC") %in% names(entries)))
 })
 
-test_that("the Visualizer draws a cardiac-output step and refuses a temperature step", {
+test_that("the Visualizer draws a cardiac-output step", {
   co <- simulateGases(gasDT, weight = 70, age = 40, maximum = 60,
                       physiologyEvents = gasEventTable(cardiac = 0.5))
   entries <- gasDrugEntries(co, gasDT, maximum = 60, age = 40)
@@ -374,10 +374,72 @@ test_that("the Visualizer draws a cardiac-output step and refuses a temperature 
   expect_length(run$physiologySteps, 2)
   expect_equal(run$physiologySteps[[2]]$time, 20 * 60)
   expect_equal(run$physiologySteps[[2]]$cardiac, 0.5)
-  cold <- simulateGases(gasDT, weight = 70, age = 40, maximum = 60,
-                        physiologyEvents = gasEventTable(temperature = 33))
-  coldEntries <- gasDrugEntries(cold, gasDT, maximum = 60, age = 40)
-  expect_error(viewerGasRun(coldEntries$sevoflurane, 0, 60), "body temperature changes")
+  expect_null(run$tissueCapacity)
+  expect_null(run$capacityScale)
+  expect_equal(run$version, 2)
+})
+
+# A patient cooled at 20 minutes and rewarmed at 40 (Steven L. Shafer,
+# 2026-12-07: "Patients are cooled (often unintentionally, which is
+# potentially harmful) and then rewarmed"): until then the Visualizer refused
+# a run whose temperature stepped.  Each tissue's capacity is carried per
+# time, and the agent it holds does not jump at the step, though its partial
+# pressure does.
+test_that("the Visualizer draws a patient cooled and rewarmed, the agent conserved at each step", {
+  ev <- rbind(gasEventTable(temperature = 32), { e <- gasEventTable(); e$Time <- 40; e })
+  cold <- simulateGases(gasDT, weight = 70, age = 40, maximum = 60, physiologyEvents = ev)
+  entries <- gasDrugEntries(cold, gasDT, maximum = 60, age = 40)
+  run <- viewerGasRun(entries$sevoflurane, 0, 60)
+  n <- length(run$t)
+  expect_equal(run$version, 3)
+  expect_named(run$tissueCapacity, c("vrg", "mg", "fg"))
+  for (k in names(run$tissueCapacity)) expect_length(run$tissueCapacity[[k]], n)
+  expect_length(run$capacityScale, n)
+  t <- run$t / 60
+  i20 <- which(abs(t - 20) < 1e-9)
+  i40 <- which(abs(t - 40) < 1e-9)
+  expect_length(i20, 1)
+  expect_length(i40, 1)
+  # The capacities: each tissue's tissue:gas coefficient at 32 C over 37 C
+  bodies <- cold$bodySteps$body
+  coef <- function(b) {
+    q <- gasPropertiesOf(b)
+    gasPartitionTissueGas(q[q$gas == "sevoflurane", ])
+  }
+  ratio <- coef(bodies[[2]]) / coef(bodies[[1]])
+  expect_equal(run$tissueCapacity$vrg[i20] / run$tissueCapacity$vrg[i20 - 1], ratio[["brain"]])
+  expect_equal(run$tissueCapacity$mg[i20] / run$tissueCapacity$mg[i20 - 1], ratio[["muscle"]])
+  expect_equal(run$tissueCapacity$fg[i20] / run$tissueCapacity$fg[i20 - 1], ratio[["fat"]])
+  expect_equal(run$tissueCapacity$fg[i40], run$tissueCapacity$fg[1])
+  expect_equal(run$capacityScale[i20],
+               gasMachineLitres(bodies[[2]]) / gasMachineLitres(bodies[[1]]))
+  expect_equal(run$capacityScale[c(1, i40)], c(1, 1))
+  # The MAC in force at each time, as the plot's MAC panel takes it
+  # (Devin's review of PR 1204)
+  macOf <- function(b) {
+    q <- gasPropertiesOf(b)
+    macForAge(q$MAC40[q$gas == "sevoflurane"], 40)
+  }
+  expect_equal(run$macAt[c(1, i20, i40)], c(macOf(bodies[[1]]), macOf(bodies[[2]]), macOf(bodies[[3]])))
+  expect_lt(run$macAt[i20], run$macAt[1])
+  # The largest capacity is the one reserved for the glass or box
+  for (k in names(run$tissueCapacity))
+    expect_equal(run$capacity[[k]], max(run$tissueCapacity[[k]]))
+  # The agent each tissue holds: across each step it changes by about what
+  # one interval's uptake changes it by, where the capacity held fixed would
+  # read a loss (cooling) or a gain (rewarming) of the agent
+  for (k in names(run$tissueCapacity)) {
+    held <- run$tissueCapacity[[k]] * run$capacityScale * run$p[[k]]
+    for (i in c(i20, i40)) {
+      across <- held[i] - held[i - 1]
+      before <- held[i - 1] - held[i - 2]
+      after <- held[i + 1] - held[i]
+      expect_lt(abs(across), 2 * max(abs(before), abs(after)))
+      fixed <- run$tissueCapacity[[k]][i - 1] * run$capacityScale[i - 1] *
+        (run$p[[k]][i] - run$p[[k]][i - 1])
+      expect_gt(abs(fixed), 20 * abs(across))
+    }
+  }
 })
 
 # An endobronchial tube pulled back during the run (Shafer, 2026-11-19, for a
@@ -1010,4 +1072,44 @@ test_that("a scenario's controls show the physiology in force at time 0", {
   applyHelpScenario(session, s, shiny::reactiveVal(doseTableInit), shiny::reactiveVal(eventTableInit))
   expect_equal(as.numeric(sent$physiology_altitude$value), start[["altitude"]])
   expect_equal(sent$physiologyTime$value, "0")
+})
+
+# A tube pulled back out of a bronchus while the patient was cold, before a
+# window that starts warm: the agent the joining lung brought is counted in
+# the window's liters (Devin's review of PR 1204)
+test_that("a lung that joined while the patient was cold is counted in the window's liters", {
+  ev <- rbind({ e <- gasEventTable(endobronchial = 1); e$Time <- 0; e },
+              { e <- gasEventTable(endobronchial = 1, temperature = 32); e$Time <- 10; e },
+              { e <- gasEventTable(temperature = 32); e$Time <- 20; e },
+              { e <- gasEventTable(); e$Time <- 30; e })
+  st <- simulateGases(gasDT, weight = 70, age = 40, maximum = 60, physiologyEvents = ev)
+  entries <- gasDrugEntries(st, gasDT, maximum = 60, age = 40)
+  run <- viewerGasRun(entries$sevoflurane, 35, 60)
+  b <- st$bodySteps$body
+  k <- which(st$bodySteps$time == 20)
+  dV <- b[[k]]$V_alveolar - b[[k - 1]]$V_alveolar
+  rows <- which(abs(st$timeLine - 20) < 1e-9)
+  pl <- st$state$sevoflurane[max(rows), 2]
+  expect_gt(dV, 0)
+  expect_equal(run$lungsJoined, dV * pl * gasMachineLitres(b[[k]]) / gasMachineLitres(b[[length(b)]]))
+  expect_false(isTRUE(all.equal(gasMachineLitres(b[[k]]), gasMachineLitres(b[[length(b)]]))))
+})
+
+# A cooling at the window's very end: the engine's last row is after the step,
+# so the last sample is drawn on the cold body's capacities and MAC
+# (CodeRabbit on PR 1204)
+test_that("a temperature step at the window's end is drawn on the body after it", {
+  cold <- simulateGases(gasDT, weight = 70, age = 40, maximum = 60,
+                        physiologyEvents = gasEventTable(temperature = 32))
+  entries <- gasDrugEntries(cold, gasDT, maximum = 60, age = 40)
+  run <- viewerGasRun(entries$sevoflurane, 0, 20)
+  n <- length(run$t)
+  expect_equal(run$t[[n]], 20 * 60)
+  expect_false(is.null(run$tissueCapacity))
+  expect_gt(run$tissueCapacity$fg[[n]], run$tissueCapacity$fg[[1]])
+  expect_lt(run$macAt[[n]], run$macAt[[1]])
+  # and the physiology line says so on the last frame (CodeRabbit on PR 1204)
+  last <- run$physiologySteps[[length(run$physiologySteps)]]
+  expect_equal(last$time, 20 * 60)
+  expect_equal(last$temperature, 32)
 })

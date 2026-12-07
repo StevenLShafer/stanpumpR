@@ -31,8 +31,11 @@ test_that("E-01: an event outside the Visualizer's window does not refuse the wi
   ltg <- gasPartitionTissueGas(pr[pr$gas == "sevoflurane", ])
   expect_equal(after$partition$mg, ltg[["muscle"]])
   expect_false(isTRUE(all.equal(after$partition$mg, plain$partition$mg)))
-  # A window across the event is still refused, as before
-  expect_error(viewerGasRun(entry, 0, 60), "body temperature")
+  # A window across the event was refused until 2026-12-07; it is now drawn
+  # with each tissue's capacity in force (version 3, tissueCapacity; PR 1204)
+  across <- viewerGasRun(entry, 0, 60)
+  expect_equal(across$version, 3)
+  expect_false(is.null(across$tissueCapacity))
 })
 
 test_that("E-01: a tube in force only after the window sends no arterial values", {
