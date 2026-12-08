@@ -56,6 +56,9 @@ test_that("the stop is the first time the saturation reaches 50%", {
   expect_null(gasHypoxiaStop(run(2, volumeConversion = FALSE)))
   expect_match(hypoxiaStopMessage("12 minutes"), "unsustainable hypoxia", fixed = TRUE)
   expect_match(hypoxiaStopMessage(), "from the start", fixed = TRUE)
+  # ... and why the run ends there (Shafer, 2026-12-07, on Richard Epstein's
+  # review: "I don't know the physiology when respiration stops")
+  expect_match(hypoxiaStopMessage(), "respiration fails", fixed = TRUE)
 })
 
 test_that("everything stops at that time: the gases and the intravenous drugs", {

@@ -548,7 +548,9 @@ hypoxiaStopMessage <- function(time = NULL)
   paste0(
     "Simulation stopped ", when, ": ", HYPOXIA_STOP_WORDS,
     " (arterial oxygen saturation ", GAS_HYPOXIA_STOP_SATURATION, "%). ",
-    "Nothing is simulated past this time. Change the settings before it ",
+    "Nothing is simulated past this time: below it the tissues' respiration ",
+    "fails, and the oxygen consumption, carbon dioxide production and cardiac ",
+    "output the model holds no longer describe the patient. Change the settings before it ",
     "(more oxygen, more ventilation, a lower altitude or shunt) to continue."
   )
 }

@@ -765,6 +765,9 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
   # brain's own state, and the viewer does not caption it as one; Gemini's
   # round-5 audit, V-03)
   vrgSplit <- !is.null(body$V_vrgRest) && ncol(state) >= 6
+  # the brain's own state, for the graphs (Devin's review of PR 1217: the
+  # group drawn is not the brain while the cardiac output splits it)
+  brainOwn <- state[, 3]
   if (vrgSplit) {
     vrgVolume <- body$V_brain + body$V_vrgRest
     state[, 3] <- (body$V_brain * state[, 3] + body$V_vrgRest * state[, 6]) / vrgVolume
@@ -884,6 +887,7 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
     # rather than draws on fixed capacities (CodeRabbit on PR 1204)
     format = "stanpumpR-viewer", version = if (temperatureSteps) 3 else 2, kind = "gas",
     vrgSplit = if (vrgSplit) TRUE else NULL,
+    brain = if (vrgSplit) at(brainOwn) else NULL,
     drug = g,
     model = "GasMan (Philip 1986), as stanpumpR solves it",
     category = if (length(category) == 1) category else NA_character_,

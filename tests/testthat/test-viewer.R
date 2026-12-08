@@ -721,3 +721,21 @@ test_that("the physiology line is sent only for a drug the sliders change", {
   # a model chosen for this patient that the sliders cannot scale
   expect_false(viewerChangedByPhysiology(list(drug = "propofol", slidersSkipped = TRUE)))
 })
+
+test_that("a gas run with the vessel-rich group split sends the brain's own series (Devin's review of PR 1217)", {
+  DT <- data.frame(Drug = c("ventilation", "oxygen", "air", "sevoflurane"), Time = 0,
+                   Dose = c(5.2, 1, 1, 2), Units = c("L/min (FGC)", "L/min", "L/min", "%"))
+  ev <- physiologyEventsFrom(eventTableRows(10, "Physiology", physiologyEventEncode(c(cardiac = 0.5))))
+  sim <- simulateGases(DT, weight = 70, age = 40, maximum = 30, physiologyEvents = ev)
+  E <- gasDrugEntries(sim, DT, maximum = 30, age = 40)
+  r <- viewerGasRun(E$sevoflurane, 0, 30)
+  expect_true(isTRUE(r$vrgSplit))
+  expect_length(r$brain, length(r$t))
+  # the brain's own state, not the group's volume-weighted mean
+  brain <- sim$results[sim$results$Drug == "sevoflurane" & sim$results$Site == "Brain", ]
+  at <- stats::approx(brain$Time, brain$Y, 20 , ties = "ordered")$y
+  expect_equal(r$brain[which.min(abs(r$t / 60 - 20))], at, tolerance = 1e-3)
+  # without a split, none
+  plain <- gasDrugEntries(simulateGases(DT, weight = 70, age = 40, maximum = 30), DT, maximum = 30, age = 40)
+  expect_null(viewerGasRun(plain$sevoflurane, 0, 30)$brain)
+})

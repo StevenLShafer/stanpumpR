@@ -319,8 +319,8 @@ test_that("a reloaded case keeps when each agent was opened", {
   t$end <- 60
   invisible(gasLiveSet(t, "oxygen", 3, 4))
   expect_equal(t$agent, "sevoflurane")
-  # a stanpumpR link starts on one agent, whatever a timeline says
-  expect_equal(nrow(gasLiveFromLink(gasLiveCaseQuery(s))$session$agents), 1)
+  # a stanpumpR link, which carries no timeline, starts on one agent
+  expect_equal(nrow(gasLiveFromLink(sub("^[^?]*", "", gasEngineStanpumpRLink(s, 10, base = "")))$session$agents), 1)
   # an unreadable timeline is not taken
   expect_null(gasLiveAgentTimeline(list(Time = c(0, 5), agent = c("sevoflurane", "propofol"))))
   expect_null(gasLiveAgentTimeline(list(Time = c(1, 5), agent = c("sevoflurane", "desflurane"))))
@@ -482,4 +482,93 @@ test_that("a case loaded afresh is sent with the time it opens at", {
     }))
   case <- Filter(function(m) m[[1]] == "gas-case", msgs)[[1]][[2]]
   expect_equal(case$t, 420)
+})
+
+# Step 12 (Steven L. Shafer, 2026-12-07): a link of GasEngineR's own
+test_that("a shared link opens the case to the time shown, at that time", {
+  s <- gasLiveNew()
+  gasLiveStart(s)
+  gasLiveSet(s, "sevoflurane", 2, 1)
+  gasLiveSet(s, "oxygen", 2, 3)
+  gasLivePhysiology(s, c(temperature = 35), 4)
+  gasLiveSet(s, "sevoflurane", 3, 8)
+  url <- gasEngineShareLink(s, 5, "https://gas.example.org/")
+  expect_match(url, "^https://gas\\.example\\.org/\\?_inputs_")
+  x <- gasLiveFromAddress(sub("^[^?]*", "", url))
+  expect_equal(x$at, 5)
+  expect_null(x$case)
+  dt <- x$session$DT
+  # the setting at 8 minutes, past the time shown, is not in it
+  expect_equal(dt$Dose[dt$Drug == "sevoflurane" & dt$Time > 0], 2)
+  expect_false(any(dt$Time > 5))
+  expect_equal(x$session$events$Time, 4)
+  expect_equal(x$session$events$temperature, 35)
+  # the time is held to the case and read as untrusted
+  for (bad in c("-3", "\"x\"", "1e9", "NaN"))
+    expect_true(gasLiveFromAddress(sub("gasAt=[^&]*", paste0("gasAt=", utils::URLencode(bad, reserved = TRUE)),
+                                       sub("^[^?]*", "", url)))$at %in% c(0, GAS_LIVE_MAX_MINUTES))
+})
+
+test_that("a teaching case's own link opens it", {
+  x <- gasLiveFromAddress("?case=endobronchial-intubation")
+  expect_equal(x$case, "endobronchial-intubation")
+  expect_equal(x$session$events$Time, c(20, 30))
+  expect_null(gasLiveFromAddress("?case=propofol-bolus"))
+  expect_null(gasLiveFromAddress("?case=no-such-case"))
+  expect_null(gasLiveFromAddress(NA_character_))
+  expect_null(gasLiveFromAddress(c("?a", "?b")))
+})
+
+test_that("GasEngineR's own address comes from the session's client data", {
+  expect_equal(gasEngineOwnAddress(list(url_protocol = "https:", url_hostname = "gas.example.org",
+                                        url_port = "", url_pathname = "/gasengine/")),
+               "https://gas.example.org/gasengine/")
+  expect_equal(gasEngineOwnAddress(list(url_protocol = "http:", url_hostname = "127.0.0.1",
+                                        url_port = "4321", url_pathname = "/")),
+               "http://127.0.0.1:4321/")
+  expect_null(gasEngineOwnAddress(list()))
+})
+
+test_that("Copy a link to this case sends the page a link to GasEngineR", {
+  local_mocked_bindings(helpSearchIndexBuild = function(...) invisible(FALSE),
+                        gasEngineOwnAddress = function(...) "https://gas.example.org/")
+  shiny::testServer(gasEngineServer, {
+    sent <- list()
+    session$sendCustomMessage <- function(type, message) sent[[length(sent) + 1]] <<- list(type = type, message = message)
+    session$setInputs(gasWeight = 70, gasAge = 40, gasHeight = 170, gasSex = "male", gasReady = 1)
+    run <- Filter(function(m) m$type == "gas-run", sent)
+    g <- run[[length(run)]]$message$generation
+    # one read from a run the page no longer shows is dropped (CodeRabbit on
+    # PR 1217)
+    session$setInputs(gasShareAt = list(time = 120, generation = g - 1, at = 1))
+    expect_length(Filter(function(m) m$type == "gas-share", sent), 0)
+    session$setInputs(gasShareAt = list(time = 120, generation = g, at = 2))
+    share <- Filter(function(m) m$type == "gas-share", sent)
+    expect_length(share, 1)
+    expect_match(share[[1]]$message$url, "gasAt=2", fixed = TRUE)
+    expect_match(share[[1]]$message$url, "^https?://")
+  })
+})
+
+test_that("a shared link reopens on the agent drawn at the time shown (Devin's review of PR 1217)", {
+  s <- gasLiveNew()
+  gasLiveStart(s)
+  gasLiveSet(s, "sevoflurane", 2, 1)
+  gasLiveSet(s, "sevoflurane", 0, 4)
+  gasLiveSet(s, "desflurane", 6, 4)
+  expect_equal(s$agent, "desflurane")
+  later <- gasLiveFromAddress(sub("^[^?]*", "", gasEngineShareLink(s, 6, "https://g.example/")))
+  expect_equal(later$session$agent, "desflurane")
+  # shared before the change: the agent drawn then
+  earlier <- gasLiveFromAddress(sub("^[^?]*", "", gasEngineShareLink(s, 3, "https://g.example/")))
+  expect_equal(earlier$session$agent, "sevoflurane")
+  # the agent timeline goes with it, so a rewind in the opened case to before
+  # the change draws the agent of that time (CodeRabbit on PR 1217)
+  expect_equal(later$session$agents$agent, c("sevoflurane", "desflurane"))
+  expect_equal(earlier$session$agents$agent, "sevoflurane")
+  r <- gasLiveRewind(later$session, 3)
+  expect_equal(later$session$agent, "sevoflurane")
+  # a link only to http elsewhere is not made (gasEngineUrlAccepted())
+  expect_false(gasEngineUrlAccepted("http://gas.example.org/"))
+  expect_true(gasEngineUrlAccepted("http://127.0.0.1:4321/"))
 })

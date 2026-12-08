@@ -175,7 +175,7 @@ table.perf td:nth-child(3) { opacity: 0.6; text-align: right; }
    patient lines. (ChatGPT, 38e0f3a: at 360 x 260 the switch was off-screen.) */
 /* A companion window (companions.js) opens no windows of its own; a further
    view (Views.register) draws its own page, without the cards or the trends. */
-body.companion #newWindow, body.companion #machineWindow { display: none; }
+body.companion #newWindow, body.companion #machineWindow, body.companion #graphsWindow { display: none; }
 body.extra-view #readout, body.extra-view #amounts, body.extra-view #trends { display: none !important; }
 
 @media (max-width: 640px) {
@@ -210,12 +210,12 @@ body.compact.swap:not(.nocards) #amounts:not(:empty) { display: block !important
    names on them (Shafer, 2026-12-04: "M" did not read as the machine, and
    neither looked like a button); the machine button only for a run the
    machine screen can show (the hidden attribute otherwise). */
-#newWindow, #machineWindow { position: fixed; top: 12px; z-index: 6; height: 32px; padding: 0 14px;
+#newWindow, #machineWindow, #graphsWindow { position: fixed; top: 12px; z-index: 6; height: 32px; padding: 0 14px;
   font: 600 13px/1 system-ui, "Segoe UI", sans-serif; color: #fff; white-space: nowrap; cursor: pointer;
   background: linear-gradient(#5b9cf8, #2563eb); border: 1px solid #1d4ed8; border-radius: 16px;
   box-shadow: 0 2px 5px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.35); }
-#newWindow:hover, #machineWindow:hover { background: linear-gradient(#74adfa, #3b82f6); }
-#newWindow:active, #machineWindow:active { box-shadow: inset 0 2px 4px rgba(0,0,0,0.4); }
+#newWindow:hover, #machineWindow:hover, #graphsWindow:hover { background: linear-gradient(#74adfa, #3b82f6); }
+#newWindow:active, #machineWindow:active, #graphsWindow:active { box-shadow: inset 0 2px 4px rgba(0,0,0,0.4); }
 #newWindow { right: 12px; width: 52px; padding: 0; }
 #machineWindow { right: 72px; }
 #machineWindow .short { display: none; }
@@ -223,8 +223,18 @@ body.compact.swap:not(.nocards) #amounts:not(:empty) { display: block !important
   #machineWindow .long { display: none; }
   #machineWindow .short { display: inline; }
 }
-#machineWindow[hidden] { display: none; }
-body.machine-view #brand { display: none; }
+#machineWindow[hidden], #graphsWindow[hidden] { display: none; }
+#graphsWindow { right: 240px; }
+body.machine-view #brand, body.graphs-view #brand { display: none; }
+
+/* ── the graphs (graphs.js): every quantity against time, in a window of
+   their own, filling the room above the controls ── */
+#graphs { position: fixed; inset: 0 0 calc(var(--ctl-h, 28px) + 18px) 0; display: none; overflow-y: auto;
+  background: #0e1a24; z-index: 4; }
+#graphs.on { display: block; }
+#graphs .gtitle { position: absolute; top: 18px; left: 60px; font: 600 18px/1.2 system-ui, "Segoe UI", sans-serif; color: var(--ink); }
+#graphs .gtitle span { color: var(--ink-2); font-weight: 400; font-size: 14px; margin-left: 10px; }
+#graphs .gnone { margin: 80px 60px; color: var(--ink-2); font: 15px system-ui, sans-serif; }
 
 /* ── no run yet, or a run that cannot be read ────────────── */
 /* Above the machine screen (z-index 4): in ?view=machine "Waiting for a
@@ -335,6 +345,14 @@ body.trends.flat #trends { display: block; }
 #machine .mtitle { font-size: 18px; font-weight: 600; letter-spacing: 0.2px; }
 #machine .mtitle span { color: var(--ink-2); font-weight: 400; font-size: 15px; margin-left: 10px; }
 #machine .mclock { font-size: 22px; font-weight: 300; }
+#machine .malarms { flex: 1; display: flex; gap: 8px; justify-content: center; align-items: center; margin: 0 16px; }
+#machine .malarms .a { padding: 4px 12px; border-radius: 6px; font-size: 15px; font-weight: 600; }
+#machine .malarms .a.high { background: #d32f2f; color: #fff; animation: malarm 1s steps(2, start) infinite; }
+#machine .malarms .a.medium { background: #f2c14e; color: #111; }
+@keyframes malarm { to { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { #machine .malarms .a.high { animation: none; } }
+#machine .alarm-high { color: #ff5a5a !important; }
+#machine .alarm-medium { color: #f2c14e !important; }
 #machine .mclock span { color: var(--ink-2); font-size: 15px; margin-right: 8px; }
 #machine .mclock b { font-weight: 300; }
 #machine main { display: grid; grid-template-columns: 500px minmax(0, 1fr); gap: 14px; padding: 14px 18px 0; height: 726px; }
@@ -416,6 +434,7 @@ body.trends.flat #trends { display: block; }
 <div id="flat"></div>
 <div id="trends"></div>
 <div id="machine"></div>
+<div id="graphs"></div>
 
 <div id="readout"></div>
 <div id="amounts"></div>
@@ -424,6 +443,7 @@ body.trends.flat #trends { display: block; }
 <button id="close" title="Close the visualizer" aria-label="Close the visualizer">&#x2715;</button>
 <button id="newWindow" title="Open the other view in a window of its own, playing in step with this one (w)" aria-label="Open the other view in a new window">3D</button>
 <button id="machineWindow" hidden title="Open the anesthesia machine screen in a window of its own, playing in step with this one (m)" aria-label="Open the anesthesia machine screen in a new window"><span class="long">Anesthesia Machine</span><span class="short">Machine</span></button>
+<button id="graphsWindow" hidden title="Open the graphs against time in a window of their own, playing in step with this one (g)" aria-label="Open the graphs in a new window">Graphs</button>
 <div id="brand">Visualizer <span id="brandView">2D</span><div id="physio"></div><div id="oxygen"></div></div>
 
 <div id="controls">
@@ -6964,6 +6984,7 @@ const SPEEDS = [1, 2, 5, 10, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 2160
 const PLAYER_SPEED = 1;                  // real time, before a run
 const PLAY_SECONDS = 120;                // a run first plays in at most this long
 const LIVE_ASK_SECONDS = 60;             // a live run asks for more this long before its end (seconds of play)
+const LIVE_MAX_SPEED = 120;              // a live run plays at most 1 s = 2 min, which the host can run ahead of
 function speedLabel(v) {
     return v === 1 ? 'Real time' : v < 60 ? `1 s = ${v} s` : v < 3600 ? `1 s = ${v / 60} min`
         : v < 86400 ? `1 s = ${v / 3600} hr` : '1 s = 1 day';
@@ -7291,7 +7312,7 @@ function fitPhysioLine() {
     if (!el) return;
     const left = el.getBoundingClientRect().left;
     let edge = window.innerWidth;
-    for (const id of ['machineWindow', 'newWindow']) {
+    for (const id of ['machineWindow', 'newWindow', 'graphsWindow']) {
         const b = document.getElementById(id);
         if (!b || b.hidden || getComputedStyle(b).display === 'none') continue;
         const r = b.getBoundingClientRect();
@@ -7548,7 +7569,7 @@ const Player = {
         const host = viewerHost(); if (!host) return;
         this.asked = end;
         const token = new URLSearchParams(location.search).get('t');
-        try { host.postMessage({ type: 'stanpumpR-viewer-more', token, time: end }, location.origin); } catch (err) { /* host gone */ }
+        try { host.postMessage({ type: 'stanpumpR-viewer-more', token, time: end, speed: this.speed }, location.origin); } catch (err) { /* host gone */ }
     },
 
     // A drug's run's setup, from load(): the scales, the mass balance, the
@@ -7882,6 +7903,9 @@ const Player = {
     },
 
     setSpeed(v) {
+        // A live run is worked out as it plays: no faster than its host can
+        // run ahead (GasEngineR step 10)
+        if (this.run && this.run.live && v > LIVE_MAX_SPEED) v = LIVE_MAX_SPEED;
         this.speed = v;
         this.$('speed').textContent = speedLabel(v);
         this.$('speedSlider').value = Math.max(0, SPEEDS.indexOf(v));
@@ -9843,6 +9867,33 @@ function machineFlow(v, d) {
     const a = Math.abs(v);
     return v.toFixed(a > 0 && a < 1 ? Math.min(4, Math.max(d, Math.ceil(-Math.log10(a)) + 1)) : d);
 }
+// The machine's alarms (GasEngineR step 11; Steven L. Shafer, 2026-12-07,
+// who accepted alarms on the machine screen as "cheap to build and a good
+// teaching hook"). The limits are Claude's, from common anesthesia-machine
+// defaults, and a [decision] for him: high priority for apnea, SpO2 below 90%
+// and an inspired oxygen below 18%; medium for end-tidal carbon dioxide above
+// 50 or below 30 mmHg, inspired carbon dioxide above 5 mmHg and a MAC above 2.
+// Each reads what the screen shows; a value it lacks raises nothing.
+const MACHINE_ALARMS = [
+    { key: 'apnea', level: 'high', text: 'Apnea', test: v => v.vent != null && !(v.vent > 0) },
+    { key: 'spo2', level: 'high', text: 'SpO₂ low', test: v => v.spo2 < 90 },
+    { key: 'fio2', level: 'high', text: 'FiO₂ low', test: v => v.fio2 < 18 },
+    { key: 'etco2High', level: 'medium', text: 'etCO₂ high', test: v => v.vent > 0 && v.et > 50 },
+    { key: 'etco2Low', level: 'medium', text: 'etCO₂ low', test: v => v.vent > 0 && v.et < 30 },
+    { key: 'inco2', level: 'medium', text: 'inCO₂ high', test: v => v.inco2 > 5 },
+    { key: 'mac', level: 'medium', text: 'MAC high', test: v => v.mac > 2 }
+];
+// The alarms the readings raise, high priority first
+function machineAlarms(v) {
+    const n = x => (typeof x === 'number' && x === x) ? x : null;
+    const r = { vent: n(v.vent), spo2: n(v.spo2), fio2: n(v.fio2), et: n(v.et), inco2: n(v.inco2), mac: n(v.mac) };
+    const raised = MACHINE_ALARMS.filter(a => {
+        const keys = { apnea: 'vent', spo2: 'spo2', fio2: 'fio2', etco2High: 'et', etco2Low: 'et', inco2: 'inco2', mac: 'mac' };
+        return r[keys[a.key]] != null && a.test(r);
+    });
+    return raised.filter(a => a.level === 'high').concat(raised.filter(a => a.level !== 'high'));
+}
+
 // The patient's age on the MAC tile: years, or months below a year ("Age 0" for a neonate)
 function machineAge(age) {
     if (!Number.isFinite(age)) return '–';
@@ -9932,7 +9983,16 @@ const Machine = {
         while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (t[mid] <= T) lo = mid; else hi = mid; }
         return { i: lo, f: (T - t[lo]) / (t[hi] - t[lo]) };
     },
-    at(v, k) { if (!Array.isArray(v)) return v; const a = v[k.i]; return k.f > 0 && k.i + 1 < v.length ? a + (v[k.i + 1] - a) * k.f : a; },
+    // a sample missing at either end is missing, not 0, which read a gap in
+    // SpO2 as a low saturation and raised its alarm (CodeRabbit on PR 1217)
+    at(v, k) {
+      if (!Array.isArray(v)) return v;
+      const a = v[k.i];
+      if (!(k.f > 0 && k.i + 1 < v.length)) return a;
+      const b = v[k.i + 1];
+      if (a === null || a === undefined || b === null || b === undefined) return null;
+      return a + (b - a) * k.f;
+    },
     step(v, k) { return Array.isArray(v) ? v[k.i] : v; },      // a setting: the one in force
 
     // ── the controls of a live run ──
@@ -10033,6 +10093,11 @@ const Machine = {
         const head = this.html('header', '', page);
         const title = this.html('div', 'mtitle', head, 'Anesthesia machine');
         this.html('span', '', title, 'stanpumpR · ' + this.describe());
+        this.alarmBox = this.html('div', 'malarms', head);
+        // a new banner shows the alarms in force, not those of the one it replaced
+        // (Devin's review of PR 1217: an extension rebuilt it empty)
+        this.alarmsShown = null;
+        this.alarmBox.setAttribute('role', 'status'); this.alarmBox.setAttribute('aria-live', 'polite');
         const clock = this.html('div', 'mclock mnum', head); this.html('span', '', clock, 'Time');
         this.clock = this.html('b', '', clock, '0:00:00');
         const main = this.html('main', '', page);
@@ -10112,16 +10177,37 @@ const Machine = {
     fit() {
         const root = this.$(); if (!root || !this.page) return;
         const w = root.clientWidth, h = root.clientHeight; if (!(w > 0 && h > 0)) return;
-        const k = Math.min(w / MACHINE_W, h / MACHINE_H);
+        const companion = document.body.classList.contains('companion');
+        // The corner's buttons (not scaled): how far they reach in from the
+        // right, and down from the top
+        let corner = 0, below = 0;
+        if (!companion) for (const id of ['newWindow', 'machineWindow', 'graphsWindow']) {
+            const b = document.getElementById(id);
+            if (!b || b.hidden || getComputedStyle(b).display === 'none') continue;
+            const r = b.getBoundingClientRect();
+            corner = Math.max(corner, w - r.left + 8); below = Math.max(below, r.bottom + 6);
+        }
+        let k = Math.min(w / MACHINE_W, h / MACHINE_H);
+        // On a narrow window (a phone; GasEngineR step 13) the buttons would
+        // take most of a header scaled that small and lie over the screen:
+        // the screen is drawn below them instead
+        let top = (h - MACHINE_H * k) / 2, under = false;
+        if (corner > 0.4 * w && top < below) {
+            under = true;
+            k = Math.min(w / MACHINE_W, (h - below) / MACHINE_H);
+            top = below;
+            corner = 0;
+        }
         const x = (w - MACHINE_W * k) / 2;
-        this.page.style.transform = `translate(${x}px, ${(h - MACHINE_H * k) / 2}px) scale(${k})`;
+        this.page.style.transform = `translate(${x}px, ${top}px) scale(${k})`;
         // The header keeps clear of the window's own buttons, which are not
         // scaled: Close at the left, and in the first window M and New window
         // at the right.
         const head = this.page.querySelector('header');
-        const companion = document.body.classList.contains('companion');
-        head.style.paddingLeft = Math.max(22, (56 - x) / k) + 'px';
-        head.style.paddingRight = Math.max(22, ((companion ? 0 : 96) - x) / k) + 'px';
+        // (the corner buttons measured, not a fixed 96 px: with Graphs beside
+        // Anesthesia Machine and 3D they covered the clock; GasEngineR step 11)
+        head.style.paddingLeft = Math.max(22, (under ? 0 : 56 - x) / k) + 'px';
+        head.style.paddingRight = Math.max(22, (corner - x) / k) + 'px';
     },
 
     // ── dual Thorpe tubes, 0-1 and 0-10 L/min: at 1 L/min or less the low
@@ -10416,7 +10502,31 @@ const Machine = {
         }
         this.parts.textContent = parts.join(' · ') + (absorbed ? ` (${absorbed})` : '');
         this.drawUse(drawn, total, m.surplus);
+        // the alarms the readings shown raise, and those readings in the alarm's colour
+        const oxygen = m.gases.findIndex(g => g.gas === 'oxygen');
+        this.drawAlarms(machineAlarms({
+            vent, spo2: m.spo2 ? this.at(m.spo2, k) : null,
+            fio2: oxygen >= 0 ? this.at(m.gases[oxygen].inspired, k) : null,
+            et: this.breathing ? et : null, inco2: this.at(m.inCO2, k), mac: this.at(m.mac, k)
+        }), oxygen);
         if (this.lastBin < 0) { this.advance(0); this.drawCapnogram(); }
+    },
+
+    drawAlarms(alarms, oxygen) {
+        const shown = alarms.map(a => a.key).join(' ');
+        if (shown !== this.alarmsShown) {
+            this.alarmsShown = shown;
+            this.alarmBox.replaceChildren();
+            for (const a of alarms) this.html('span', 'a ' + a.level, this.alarmBox, a.text);
+        }
+        const on = key => alarms.find(a => a.key === key);
+        const mark = (el, a) => { if (!el) return; el.classList.toggle('alarm-high', !!a && a.level === 'high'); el.classList.toggle('alarm-medium', !!a && a.level !== 'high'); };
+        mark(this.spo2Value, on('spo2'));
+        mark(this.etValue, on('etco2High') || on('etco2Low'));
+        mark(this.inValue, on('inco2'));
+        mark(this.macValue, on('mac'));
+        mark(this.ventValue, on('apnea'));
+        mark(oxygen >= 0 ? this.gasCells[oxygen].insp : null, on('fio2'));
     },
 
     // Every animation frame: the sweep, in screen time, while the run plays
@@ -10429,7 +10539,7 @@ const Machine = {
     }
 };
 
-if (typeof window !== 'undefined') window.Machine = Machine;
+if (typeof window !== 'undefined') { window.Machine = Machine; window.machineAlarms = machineAlarms; }
 // The Visualizer's registry of further views (the synced-windows hook)
 if (typeof Views !== 'undefined' && Views.register) {
     Machine.init();
@@ -10440,6 +10550,174 @@ if (typeof Views !== 'undefined' && Views.register) {
         show: () => Machine.show(), hide: () => Machine.hide(), resize: () => Machine.resize(),
         draw: (state, T) => Machine.draw(state, T),
         frame: (ts, playing) => Machine.frame(ts, playing)
+    });
+}
+
+// ── the graphs: every quantity of a gas run against time, in a window of its own ──
+// Steven L. Shafer, 2026-12-07, GasEngineR step 8, after Richard Epstein's
+// review ("the graphs are more informative"): the graphs are given their own
+// window, which plays in step with the others and is opened and closed at
+// whim, so neither the machine screen nor the 2D and 3D views give up room
+// to them. It serves stanpumpR's Visualizer and GasEngineR alike. Each graph
+// is the run as far as it goes, with a cursor at the time shown and the
+// values there beside its title; in a live run the part past the time shown,
+// which the engine has already worked out ahead, is drawn fainter. Nothing is
+// computed here: every series is the run's own, drawn by trends.js.
+const GRAPHS_MIN_W = 300, GRAPHS_MIN_H = 120, GRAPHS_GAP = 10, GRAPHS_EDGE = 14, GRAPHS_TOP = 58;
+
+const Graphs = {
+    run: null, shown: false, T: 0, trends: null,
+    $: () => document.getElementById('graphs'),
+
+    // The graphs a run can draw: only the series it carries
+    panels(r) {
+        if (!r || r.kind !== 'gas' || !Array.isArray(r.t) || r.t.length < 2) return [];
+        const n = r.t.length, C = TRENDS_COLOURS, out = [], m = r.machine || {};
+        const ok = v => Array.isArray(v) && v.length === n && v.every(Number.isFinite);
+        const top = (...vs) => { let x = 0; for (const v of vs) for (const y of v) if (y > x) x = y; return niceTop(x > 0 ? x : 1); };
+        // (escaped: the title is drawn as SVG markup, and a run file is
+        // untrusted; Devin's review of PR 1217)
+        const name = escapeHtml(typeof r.drug === 'string' && r.drug ? r.drug[0].toUpperCase() + r.drug.slice(1).replace('nitrousOxide', 'nitrous oxide') : 'Agent');
+        // the agent: inspired, end-tidal and brain (the machine's end-tidal is
+        // the plot's, diluted by the alveolar dead space; without the machine
+        // part, the alveolar tension)
+        const g = Array.isArray(m.gases) ? m.gases.find(x => x && x.gas === r.drug) : null;
+        const agent = [];
+        if (g && ok(g.inspired)) agent.push({ label: 'Insp', v: g.inspired, colour: C.inspired });
+        else if (r.p && ok(r.p.circuit) && r.p.circuit.some(x => x > 0)) agent.push({ label: 'Insp', v: r.p.circuit, colour: C.inspired });
+        if (g && ok(g.expired)) agent.push({ label: 'Exp', v: g.expired, colour: C.endTidal });
+        else if (r.p && ok(r.p.lungs)) agent.push({ label: 'Alveolar', v: r.p.lungs, colour: C.endTidal });
+        // the brain's own partial pressure; while the cardiac output splits the
+        // vessel-rich group, the group drawn is not the brain (gasEffectSite())
+        if (ok(r.brain)) agent.push({ label: 'Brain', v: r.brain, colour: C.brain });
+        else if (r.p && ok(r.p.vrg)) agent.push({ label: gasEffectSite(r) ? 'Brain' : 'Vessel-rich', v: r.p.vrg, colour: C.brain });
+        if (agent.length) out.push({ key: 'agent', title: name, unit: '%', decimals: 2, lo: 0, hi: top(...agent.map(x => x.v)), series: agent });
+        if (ok(m.mac)) out.push({ key: 'mac', title: 'MAC', unit: '', decimals: 2, lo: 0, hi: Math.max(1, top(m.mac)),
+                                  series: [{ label: '', v: m.mac, colour: C.single }] });
+        const sat = ok(m.spo2) ? m.spo2 : ok(r.saturation) ? r.saturation : null;
+        if (sat) {
+            let least = 100; for (const x of sat) if (x < least) least = x;
+            out.push({ key: 'spo2', title: 'SpO₂', unit: '%', decimals: 0, lo: Math.max(0, Math.min(80, 10 * Math.floor(least / 10))),
+                       hi: 100, band: [95, 100], series: [{ label: '', v: sat, colour: C.arterial }] });   // the main plot's band
+        }
+        if (ok(r.alveolarO2) && ok(r.paO2)) {
+            const s = [{ label: 'Alveolar', v: r.alveolarO2, colour: C.alveolar }, { label: r.paO2At37 ? 'Arterial at 37 °C' : 'Arterial', v: r.paO2, colour: C.arterial }];
+            out.push({ key: 'oxygen', title: 'Oxygen', unit: 'mmHg', decimals: 0, lo: 0, hi: top(r.alveolarO2, r.paO2), series: s });
+        }
+        const et = ok(m.etCO2) ? m.etCO2 : ok(r.etCO2) ? r.etCO2 : null;
+        if (et) {
+            const s = [{ label: 'End-tidal', v: et, colour: C.endTidal }];
+            if (ok(r.paCO2)) s.push({ label: 'Arterial', v: r.paCO2, colour: C.arterial });
+            out.push({ key: 'co2', title: 'CO₂', unit: 'mmHg', decimals: 0, lo: 0, band: [35, 50],      // GAS_CO2_BAND
+                       hi: Math.max(60, top(...s.map(x => x.v))), series: s });
+        }
+        const vent = ok(m.ventilation) ? m.ventilation : ok(r.ventilation) ? r.ventilation : null;
+        if (vent) {
+            const s = [{ label: 'Delivered', v: vent, colour: C.alveolar }];
+            if (ok(m.ventilationSet)) s.push({ label: 'Set', v: m.ventilationSet, colour: C.single });
+            out.push({ key: 'vent', title: 'Ventilation', unit: 'L/min', decimals: 1, lo: 0, hi: top(...s.map(x => x.v)), series: s });
+        }
+        if (ok(r.pH)) {
+            let lo = 7.2, hi = 7.6; for (const x of r.pH) { lo = Math.min(lo, Math.floor(10 * x) / 10); hi = Math.max(hi, Math.ceil(10 * x) / 10); }
+            out.push({ key: 'ph', title: 'Arterial pH', unit: '', decimals: 2, lo, hi, band: [7.35, 7.45],
+                       series: [{ label: '', v: r.pH, colour: C.single }] });
+        }
+        return out;
+    },
+    canShow(r) { return this.panels(r).length > 0; },
+
+    setRun(r) {
+        this.run = r;
+        const ps = this.panels(r);
+        this.trends = null;
+        if (ps.length) { const t = Object.create(Trends); t.run = r; t.cache = {}; t.panels = ps; this.trends = t; }
+        if (this.shown) this.draw(null, this.T);
+    },
+    show() { this.shown = true; document.body.classList.add('graphs-view'); const el = this.$(); if (el) el.classList.add('on'); this.draw(null, this.T); },
+    hide() { this.shown = false; document.body.classList.remove('graphs-view'); const el = this.$(); if (el) { el.classList.remove('on'); el.innerHTML = ''; } },
+    resize() { if (this.shown) this.draw(null, this.T); },
+
+    // The window above the controls, in two columns where it is wide enough
+    draw(state, T) {
+        this.T = T;
+        const el = this.$();
+        if (!this.shown || !el) return;
+        if (!this.trends) { el.innerHTML = '<p class="gnone">This run has no graphs.</p>'; return; }
+        const W = el.clientWidth, H = el.clientHeight;
+        if (!(W > 0 && H > 0)) return;
+        const ps = this.trends.panels, n = ps.length;
+        const cols = W - 2 * GRAPHS_EDGE >= 2 * GRAPHS_MIN_W + GRAPHS_GAP && n > 1 ? 2 : 1;
+        const rows = Math.ceil(n / cols);
+        const top = GRAPHS_TOP, w = (W - 2 * GRAPHS_EDGE - GRAPHS_GAP * (cols - 1)) / cols;
+        const h = Math.max(GRAPHS_MIN_H, (H - top - GRAPHS_EDGE - GRAPHS_GAP * (rows - 1)) / rows);
+        const live = !!(this.run && this.run.live), out = [];
+        ps.forEach((p, i) => {
+            const x = Math.round(GRAPHS_EDGE + (i % cols) * (w + GRAPHS_GAP)), y = Math.round(top + Math.floor(i / cols) * (h + GRAPHS_GAP));
+            const pw = Math.round(w), ph = Math.round(h);
+            out.push(this.trends.panel(p, x, y, pw, ph, T));
+            if (live) {
+                const st = this.trends.still(p, x, y, pw, ph), cx = st.X(T);
+                if (st.px.r > cx + 1) out.push(`<rect class="ahead" x="${(cx + 1).toFixed(1)}" y="${st.px.t}" width="${(st.px.r - cx - 1).toFixed(1)}" height="${st.px.b - st.px.t}" fill="#0e1a24" fill-opacity="0.55"/>`);
+            }
+        });
+        const tall = Math.max(H, Math.ceil(top + rows * (h + GRAPHS_GAP) + GRAPHS_EDGE));
+        el.innerHTML = `<div class="gtitle">Graphs <span>${live ? 'the case so far, and fainter, what the engine has worked out ahead' : 'the whole run'}</span></div>` +
+            `<svg width="${W}" height="${tall}" viewBox="0 0 ${W} ${tall}" xmlns="http://www.w3.org/2000/svg">${out.join('')}</svg>`;
+    },
+
+    // The button and the g key open the graphs in a window of their own, as
+    // m does the machine screen (Companions.open, companions.js)
+    init() {
+        const b = document.getElementById('graphsWindow');
+        if (b) b.addEventListener('click', () => this.open());
+        window.addEventListener('keydown', e => {
+            if (e.ctrlKey || e.metaKey || e.altKey || (e.key !== 'g' && e.key !== 'G')) return;
+            if (typeof Video !== 'undefined' && Video.shown()) return;      // the video card holds the keys
+            const t = e.target;
+            if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+            this.open();
+        });
+    },
+    open() {
+        if (typeof Companions === 'undefined' || Companions.role === 'companion' || !Player.run || !this.canShow(Player.run)) return;
+        Companions.open('graphs');
+    },
+    // The button only for a run that has graphs, beside the machine button
+    button(r) {
+        const b = document.getElementById('graphsWindow');
+        if (!b) return;
+        b.hidden = !this.canShow(r);
+        placeWindowButtons();
+    }
+};
+
+// The corner's buttons in a row from the right: New window, the machine
+// screen where shown, then Graphs where shown. Their widths change with the
+// window (the machine button's short name), so they are placed in turn.
+function placeWindowButtons() {
+    const order = ['newWindow', 'machineWindow', 'graphsWindow'];
+    let right = 12;
+    for (const id of order) {
+        const b = document.getElementById(id);
+        if (!b || b.hidden || getComputedStyle(b).display === 'none') continue;
+        b.style.right = right + 'px';
+        right += b.getBoundingClientRect().width + 8;
+    }
+    if (typeof fitPhysioLine === 'function') fitPhysioLine();
+    // the machine screen's header keeps clear of them
+    if (typeof Machine !== 'undefined') Machine.resize();
+}
+window.addEventListener('resize', () => placeWindowButtons());
+
+if (typeof window !== 'undefined') window.Graphs = Graphs;
+if (typeof Views !== 'undefined' && Views.register) {
+    Graphs.init();
+    Views.register('graphs', {
+        element: 'graphs', label: 'Graphs',
+        canShow: run => Graphs.canShow(run),
+        setRun: run => { Graphs.setRun(run); Graphs.button(run); },
+        show: () => Graphs.show(), hide: () => Graphs.hide(), resize: () => Graphs.resize(),
+        draw: (state, T) => Graphs.draw(state, T)
     });
 }
 

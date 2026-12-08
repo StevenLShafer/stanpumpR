@@ -152,7 +152,7 @@ gasLiveAgentTimeline <- function(x)
   n <- length(time)
   if (n < 1 || n > GAS_LIVE_MAX_ROWS || !is.character(agent) || length(agent) != n) return(NULL)
   if (any(!is.finite(time)) || abs(time[1]) > 1e-9 || any(diff(time) < 0) ||
-      any(time > GAS_LIVE_MAX_MINUTES) || !all(agent %in% GAS_LIVE_AGENTS)) return(NULL)
+      any(time > GAS_LIVE_MAX_MINUTES) || !all(agent %in% GAS_LIVE_DRAWN)) return(NULL)
   data.frame(Time = time, agent = agent, stringsAsFactors = FALSE)
 }
 
@@ -232,30 +232,14 @@ gasLiveFromLink <- function(query, local = FALSE)
   # only a link with no ventilator keeps the machine's starting ventilator
   # and air
   if (nrow(DT) > 0) {
-    zero <- s$DT
-    starter <- !("ventilation" %in% DT$Drug) & zero$Drug %in% c("ventilation", "air")
-    zero$Dose[!starter] <- 0
-    zero <- zero[!(zero$Drug %in% DT$Drug[DT$Time <= 1e-9]), , drop = FALSE]
-    if (any(zero$Drug == "ventilation") && any(DT$Drug == "ventilation")) {
-      v <- DT[DT$Drug == "ventilation", , drop = FALSE]
-      zero$Units[zero$Drug == "ventilation"] <- v$Units[[which.min(v$Time)]]
-    }
-    s$DT <- rbind(zero, DT[, c("Drug", "Time", "Dose", "Units")])
-    s$DT <- s$DT[order(s$DT$Time), , drop = FALSE]
-    rownames(s$DT) <- NULL
-    given <- DT$Drug[DT$Drug %in% GAS_LIVE_AGENTS & DT$Dose > 0]
-    # the agent the case was drawing, where it kept one (gasLiveCaseQuery())
-    kept <- gasLinkValue(f$values, "gasAgent")
-    if (is.character(kept) && length(kept) == 1 && kept %in% GAS_LIVE_AGENTS) given <- kept
-    if (length(given) > 0) {
-      # drawn from the start of the case (gasLiveStart())
-      s$agent <- given[[1]]
-      s$agents <- data.frame(Time = 0, agent = s$agent, stringsAsFactors = FALSE)
-    }
+    gasLiveTakeTable(s, DT, kept = gasLinkValue(f$values, "gasAgent"))
     # ... and, in the tab's own saved case, when each agent was opened, which
     # a rewind reads to draw the agent of that time (gasLiveRewind(); Devin's
     # review of PR 1212)
-    timeline <- if (isTRUE(local)) gasLiveAgentTimeline(gasLinkValue(f$values, "gasAgents")) else NULL
+    # GasEngineR's own shared link carries it too (gasEngineShareLink();
+    # CodeRabbit on PR 1217); a stanpumpR link has none and starts on one
+    # agent
+    timeline <- gasLiveAgentTimeline(gasLinkValue(f$values, "gasAgents"))
     if (!is.null(timeline)) {
       s$agents <- timeline
       s$agent <- utils::tail(timeline$agent, 1)
@@ -273,21 +257,137 @@ gasLiveFromLink <- function(query, local = FALSE)
     if (n < max(length(time), length(event), length(settings)))
       notes <- c(notes, "Part of the link's event table could not be read and was left out.")
     time <- time[seq_len(n)]; event <- event[seq_len(n)]; settings <- settings[seq_len(n)]
-    rows <- list()
-    for (i in which(event == "Physiology" & is.finite(time) & time >= 0)) {
-      x <- physiologyEventDecode(settings[[i]])
-      if (is.null(x)) next
-      row <- data.frame(Time = time[[i]])
-      for (k in PHYSIOLOGY_EVENT_FIELDS) row[[k]] <- x[[k]]
-      rows[[length(rows) + 1]] <- row
-    }
-    if (length(rows) > 0) {
-      ev <- do.call(rbind, rows)
-      ev <- ev[!duplicated(ev$Time, fromLast = TRUE), , drop = FALSE]
-      s$events <- ev[order(ev$Time), , drop = FALSE]
-    }
+    ev <- gasLiveEventRows(time[event == "Physiology"], settings[event == "Physiology"])
+    if (!is.null(ev)) s$events <- ev
     if (any(event != "Physiology"))
       notes <- c(notes, "The link's clinical events were left out.")
   }
-  list(session = s, notes = notes)
+  # The time a shared link opens at (gasEngineShareLink()), held to the case
+  at <- suppressWarnings(as.numeric(gasLinkValue(f$values, "gasAt")))
+  at <- if (length(at) == 1 && is.finite(at) && at > 0) min(at, GAS_LIVE_MAX_MINUTES) else 0
+  list(session = s, notes = notes, at = at)
+}
+
+# A dose table's gas rows (minutes, numbers) taken into a new session: they
+# replace the session's starting rows, every flowmeter and vaporizer the
+# table does not set at 0 starting at 0, so the machine has it and a case on
+# oxygen alone is not given the starting air (Devin's review of PR 1209); only
+# a table with no ventilator keeps the machine's starting ventilator and air.
+# `kept`, the agent the case was drawing, where it kept one
+# (gasLiveCaseQuery()).  Shared by a link and a teaching case
+# (gasLiveFromScenario()).
+gasLiveTakeTable <- function(s, DT, kept = NULL)
+{
+  zero <- s$DT
+  starter <- !("ventilation" %in% DT$Drug) & zero$Drug %in% c("ventilation", "air")
+  zero$Dose[!starter] <- 0
+  zero <- zero[!(zero$Drug %in% DT$Drug[DT$Time <= 1e-9]), , drop = FALSE]
+  if (any(zero$Drug == "ventilation") && any(DT$Drug == "ventilation")) {
+    v <- DT[DT$Drug == "ventilation", , drop = FALSE]
+    zero$Units[zero$Drug == "ventilation"] <- v$Units[[which.min(v$Time)]]
+  }
+  s$DT <- rbind(zero, DT[, c("Drug", "Time", "Dose", "Units")])
+  s$DT <- s$DT[order(s$DT$Time), , drop = FALSE]
+  rownames(s$DT) <- NULL
+  given <- DT$Drug[DT$Drug %in% GAS_LIVE_AGENTS & DT$Dose > 0]
+  # no vaporizer: nitrous oxide, where it is given (GAS_LIVE_DRAWN)
+  if (!length(given)) given <- DT$Drug[DT$Drug == "nitrousOxide" & DT$Dose > 0]
+  if (is.character(kept) && length(kept) == 1 && kept %in% GAS_LIVE_DRAWN) given <- kept
+  if (length(given) > 0) {
+    # drawn from the start of the case (gasLiveStart())
+    s$agent <- given[[1]]
+    s$agents <- data.frame(Time = 0, agent = s$agent, stringsAsFactors = FALSE)
+  }
+  invisible(s)
+}
+
+# Physiology events from their times and encoded settings
+# (physiologyEventEncode()), read as untrusted input: one that cannot be
+# decoded is left out, and of two at one time the later is kept.  NULL for
+# none.
+gasLiveEventRows <- function(time, settings)
+{
+  rows <- list()
+  for (i in which(is.finite(time) & time >= 0)) {
+    x <- physiologyEventDecode(settings[[i]])
+    if (is.null(x)) next
+    row <- data.frame(Time = time[[i]])
+    for (k in PHYSIOLOGY_EVENT_FIELDS) row[[k]] <- x[[k]]
+    rows[[length(rows) + 1]] <- row
+  }
+  if (length(rows) == 0) return(NULL)
+  ev <- do.call(rbind, rows)
+  ev <- ev[!duplicated(ev$Time, fromLast = TRUE), , drop = FALSE]
+  ev[order(ev$Time), , drop = FALSE]
+}
+
+#' A link to a GasEngineR case, to share
+#'
+#' The case to the time shown, as GasEngineR reads a stanpumpR link
+#' (gasLiveFromLink()), opening at that time (`gasAt`; step 12, Steven L.
+#' Shafer, 2026-12-07: a link of GasEngineR's own).  A case's later
+#' settings, which the time bar had moved back over, are not in it.
+#'
+#' @param s the session (gasLiveNew())
+#' @param T minutes, the time shown
+#' @param base GasEngineR's own address
+#' @returns the link
+#' @keywords internal
+gasEngineShareLink <- function(s, T, base)
+{
+  T <- suppressWarnings(as.numeric(T))
+  if (!(length(T) == 1 && is.finite(T) && T >= 0)) T <- 0
+  # the agent drawn at that time (s$agents), which the dose table alone does
+  # not say after a vaporizer was changed (Devin's review of PR 1217)
+  agent <- if (!is.null(s$agents) && nrow(s$agents) > 0)
+    utils::tail(s$agents$agent[s$agents$Time <= T + 1e-9], 1) else s$agent
+  if (!length(agent)) agent <- s$agent
+  # ... and when each agent was opened up to then, which a rewind in the
+  # opened case reads (gasLiveRewind(); CodeRabbit on PR 1217: with the last
+  # agent alone, a rewind to before a change of vaporizer drew the later one)
+  timeline <- if (!is.null(s$agents) && nrow(s$agents) > 0)
+    s$agents[s$agents$Time <= T + 1e-9, , drop = FALSE] else NULL
+  agents <- if (!is.null(timeline) && nrow(timeline) > 0)
+    paste0("&gasAgents=", utils::URLencode(as.character(jsonlite::toJSON(
+      list(Time = as.numeric(timeline$Time), agent = as.character(timeline$agent)), digits = NA)),
+      reserved = TRUE)) else ""
+  paste0(gasEngineStanpumpRLink(s, T, base = base),
+         "&gasAgent=", utils::URLencode(as.character(jsonlite::toJSON(agent, auto_unbox = TRUE)), reserved = TRUE),
+         agents,
+         "&gasAt=",
+         utils::URLencode(as.character(jsonlite::toJSON(signif(T, 8), auto_unbox = TRUE, digits = NA)),
+                          reserved = TRUE))
+}
+
+# The page's own address, without its query, from the session's client data
+# (where GasEngineR is served: a shared link must come back to it)
+gasEngineOwnAddress <- function(clientData)
+{
+  protocol <- clientData$url_protocol
+  host <- clientData$url_hostname
+  port <- clientData$url_port
+  path <- clientData$url_pathname
+  if (!is.character(protocol) || !is.character(host) || !nzchar(host)) return(NULL)
+  paste0(protocol, "//", host,
+         if (is.character(port) && nzchar(port) && !port %in% c("80", "443")) paste0(":", port) else "",
+         if (is.character(path)) path else "/")
+}
+
+#' The case GasEngineR's own address opens
+#'
+#' A teaching case's link, `?case=<id>` (gasLiveFromScenario()), or a case's
+#' (a stanpumpR link, or GasEngineR's own, gasEngineShareLink()); untrusted,
+#' as every link is.
+#'
+#' @param search the address's query string
+#' @returns list(session, notes, at, case), or NULL for none
+#' @keywords internal
+gasLiveFromAddress <- function(search)
+{
+  if (!is.character(search) || length(search) != 1 || is.na(search)) return(NULL)
+  id <- tryCatch(shiny::parseQueryString(search)$case, error = function(e) NULL)
+  teaching <- gasLiveFromScenario(id)
+  if (!is.null(teaching))
+    return(list(session = teaching$session, notes = character(0), at = 0, case = id))
+  gasLiveFromLink(search)
 }

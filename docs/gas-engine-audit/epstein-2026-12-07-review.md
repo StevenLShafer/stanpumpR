@@ -36,16 +36,21 @@ with a more accurate model.
 
 He found the anesthesia machine screen "cute" but "a 1D view of a slice in time", and wrote that "the graphs are more informative". The graphs are stanpumpR itself: its main plot, the default view, is every quantity against time (the ventilation, the flowmeters, each agent's end-tidal and brain tension, MAC, the inspired and arterial oxygen, SpO2 and the end-tidal carbon dioxide), and until the Visualizer was added it was the only picture stanpumpR drew. The Visualizer's three views are additions for teaching, opened from a button under the plot. GasEngineR, the real-time simulator whose controls are the machine screen, is getting the same graphs beside the machine (its step 8).
 
-## For Shafer to decide
+## Decided by Shafer on 7 December 2026
 
-| His point | Where it stands |
+| His point | Decision |
 |---|---|
-| Do not stop at a saturation of 50%; let the run continue with an overlay warning, so that a closed circuit with too little oxygen can be taught. | The stop is Shafer's decision of 1 December 2026, kept for GasEngineR on 7 December. The stop already shows when it happens, which teaches that case; a scenario built on it would too. Not changed. |
-| Label the lungs "alveolar (≈ end-tidal)" in the Visualizer. | Shafer decided on 2 December 2026 to keep "end-tidal" (the plot's end-tidal line is already diluted by the dead space; only the Visualizer shows the alveolar tension). Not changed. |
-| Make the dead space a control (position). | Recorded as a limitation; a physiology field would be a small change. |
-| Model CO2 absorbent exhaustion or channeling. | Recorded as a limitation; a contained change to the absorber term, and a good teaching case. |
-| Cardiac output following metabolism uses exercise data, which may not apply under anesthesia. | The slope, 5.5 L/min per L/min, was already provisional; the documents now say that it is measured in exercise and that its application under anesthesia is an assumption. |
-| Opioids lowering MAC can take the volatile agent below MAC-awake (high-dose remifentanil). | Not yet addressed: a MAC-awake line, or a warning when the opioid-reduced agent falls below about 0.4 to 0.5 MAC, belongs with the new interaction model. |
+| Do not stop at a saturation of 50%; let the run continue with an overlay warning. | **Kept the hard stop** ("I don't know the physiology when respiration stops"): below it the oxygen consumption, carbon dioxide production and cardiac output the model holds no longer describe the patient. The stop's message and the Physiology help page now say so. |
+| Scale VO2, VCO2 and cardiac output allometrically. | **Done**: the cardiac output was already to weight^0.75; the oxygen consumption follows it, and the carbon dioxide production follows the oxygen consumption (above). |
+| Is stanpumpR for teaching or for individual patients? | **Both**, with his caveat that individual use would need measurement of the drugs' action at their effect site. |
+| An API for variability at scale. | **To be built** ("we need program the API for the gas engine"): pass individual parameter values and run many simulations, as with GasMan's API. |
+| Label the lungs "alveolar (≈ end-tidal)" in the Visualizer. | **Keep "end-tidal"** (confirming his decision of 2 December). |
+| Make the dead space a control (position). | **Agreed, to be built** in a pull request of its own, on Claude's recommendation: a Physiology slider, 20 to 70% of each breath, 30% by default, the excess above 30% alveolar dead space. Until it is merged the dead space is fixed at 30%. |
+| Model CO2 absorbent exhaustion or channeling. | **Not modeled** ("Don't model absorbent exhaustion"). |
+| Model user errors such as wrong units. | **Not modeled**: "If someone wants that, they can select the wrong units, if offered. If not offered, that is to limit choices to sensible ones." |
+| Opioids lowering MAC can take the volatile agent below MAC-awake (high-dose remifentanil). | **Agreed, to be built** in a pull request of its own, on Claude's three recommendations (the opioid-adjusted MAC series is already drawn; the line and the warning are not yet): the MAC panel draws the agent alone and MAC-awake at 0.5 MAC, and the app warns when the opioid-adjusted MAC is 1 or more while the agent alone is below 0.5; the threshold is fixed (Katoh, Uchiyama and Ikeda 1994: 0.36 MAC without fentanyl, 0.30 at 2 ng/mL), and an intravenous hypnotic silences it. |
+| Cardiac output following metabolism uses exercise data, which may not apply under anesthesia. | The slope, 5.5 L/min per L/min, stays provisional; the documents say that it is measured in exercise and that its application under anesthesia is an assumption. |
+| Residents may have only a laptop, a phone or a tablet; the graphs are more informative than the machine screen. | The graphs now open in a window of their own beside the machine (the **Graphs** button), and GasEngineR has a phone and tablet layout. |
 
 ## Research uses he proposed
 

@@ -18,7 +18,7 @@
     if (!d || typeof d !== 'object' || d.token !== token() || !window.Shiny) return;
     if (d.type === 'stanpumpR-viewer-ready') Shiny.setInputValue('gasReady', ready(), { priority: 'event' });
     else if (d.type === 'stanpumpR-viewer-control' && d.control) Shiny.setInputValue('gasControl', d.control, { priority: 'event' });
-    else if (d.type === 'stanpumpR-viewer-more') Shiny.setInputValue('gasMore', d.time, { priority: 'event' });
+    else if (d.type === 'stanpumpR-viewer-more') Shiny.setInputValue('gasMore', { time: d.time, speed: d.speed }, { priority: 'event' });
   });
 
   // The case kept across a reload (step 7): the server sends the whole case
@@ -87,7 +87,7 @@
       var f = frame();
       if (!f || m.token !== token()) return;
       var w = f.contentWindow;
-      if (m.kind === 'load') await_();
+      if (m.kind === 'load') { await_(); generation = typeof m.generation === 'number' ? m.generation : null; }
       // the time to show, and a pause at a stop, go with the run, and the
       // Visualizer applies them once it has loaded it (CodeRabbit on PR 1212:
       // sent after it, a seek could arrive while the frame had no run)
@@ -113,6 +113,8 @@
   // Open in stanpumpR: the window is opened at the click, where a browser
   // allows it, and sent to the link the server writes for the time shown
   var opened = null;
+  // the number of the run loaded last ('gas-run')
+  var generation = null;
   $(document).on('click', '#gasToStanpumpR', function () {
     var f = frame(), T = 0;
     try { T = f.contentWindow.Player.T || 0; } catch (err) { T = 0; }
@@ -124,6 +126,29 @@
       if (m.token !== token() || typeof m.url !== 'string' || !/^https?:\/\//.test(m.url)) return;
       if (opened && !opened.closed) { opened.location.href = m.url; } else { window.open(m.url, '_blank'); }
       opened = null;
+    });
+  });
+
+  // Copy a link to this case at the time shown (step 12): shown in the field
+  // under the button, selected, and copied where the browser allows it
+  $(document).on('click', '#gasShare', function () {
+    var f = frame(), T = 0;
+    try { T = f.contentWindow.Player.T || 0; } catch (err) { T = 0; }
+    // the run the time was read from, which the server checks against the
+    // case it holds (CodeRabbit on PR 1217)
+    Shiny.setInputValue('gasShareAt', { time: T, generation: generation, at: Date.now() }, { priority: 'event' });
+  });
+  $(document).on('shiny:connected', function () {
+    Shiny.addCustomMessageHandler('gas-share', function (m) {
+      if (m.token !== token() || typeof m.url !== 'string' || !/^https?:\/\//.test(m.url)) return;
+      var field = document.getElementById('gasShareLink'), button = document.getElementById('gasShare');
+      if (!field) return;
+      field.value = m.url; field.style.display = '';
+      field.focus(); field.select();
+      var said = function (text) { if (button) { button.textContent = text; setTimeout(function () { button.textContent = 'Copy a link to this case'; }, 2500); } };
+      try {
+        navigator.clipboard.writeText(m.url).then(function () { said('Copied'); }, function () { said('Copy it from the box below'); });
+      } catch (err) { said('Copy it from the box below'); }
     });
   });
 

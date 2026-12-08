@@ -27,6 +27,8 @@
 # (stanpumpR's alone); time runs until Pause is pressed.
 
 GAS_LIVE_HORIZON <- 10          # minutes the engine runs ahead of a change (a 30-minute run took 2 s here)
+GAS_LIVE_MAX_AHEAD <- 60       # minutes, the most a request for more runs ahead (at the fastest live speed)
+GAS_LIVE_ASK_SECONDS <- 60     # seconds of play before its end at which the Visualizer asks for more (LIVE_ASK_SECONDS)
 GAS_LIVE_STEP <- 0.1            # minutes, the engine's plot step (advanceClosedFormGas(step =))
 # The longest case, minutes: every run is from a time the server issued, and
 # no further (Devin's review of PR 1208: a time the page sends is untrusted)
@@ -39,7 +41,12 @@ GAS_LIVE_AGENTS <- c("sevoflurane", "desflurane", "isoflurane")
 GAS_LIVE_FLOWS <- c("oxygen", "air", "nitrousOxide")
 # The highest partial pressure a live run's Visualizer is scaled for, %:
 # the vaporizer's dial (MACHINE_DIAL_MAX in tools/viewer/src/machine.js)
-GAS_LIVE_TOP <- c(sevoflurane = 8, desflurane = 18, isoflurane = 5)
+GAS_LIVE_TOP <- c(sevoflurane = 8, desflurane = 18, isoflurane = 5, nitrousOxide = 80)
+
+# The agents GasEngineR can draw: a vaporizer's, or nitrous oxide while no
+# vaporizer is open (Shafer, 2026-12-08: "N2O alone can't be modeled? Can
+# that be fixed?"; the engine always modeled it, only the drawing did not)
+GAS_LIVE_DRAWN <- c(GAS_LIVE_AGENTS, "nitrousOxide")
 
 #' A new live gas session
 #'
@@ -67,7 +74,7 @@ gasLiveNew <- function(weight = 70, age = 40, height = 170, sex = "male",
   # The I:E ratio, one setting for the whole run as in stanpumpR
   # (gasInspiratoryFraction()): a change runs the case again from 0
   s$ieRatio <- GAS_IE_DEFAULT
-  s$agent <- match.arg(agent, GAS_LIVE_AGENTS)
+  s$agent <- match.arg(agent, GAS_LIVE_DRAWN)
   s$horizon <- horizon
   s$step <- step
   # The machine at the start: the ventilator at the default for the weight,
@@ -309,7 +316,16 @@ gasLiveSetUnkept <- function(s, setting, value, T)
   # A vaporizer opened for an agent not drawn: the Visualizer draws it now,
   # the whole run from 0 as an extension, so its time, pause and companion
   # windows are kept (Devin's review of PR 1208)
-  if (setting %in% GAS_LIVE_AGENTS && value > 0 && setting != s$agent) {
+  # Nitrous oxide turned on while no vaporizer is open: drawn, as a
+  # vaporizer's agent is when it is opened
+  noVaporizer <- function() {
+    v <- s$DT[s$DT$Drug %in% GAS_LIVE_AGENTS & s$DT$Time <= T + 1e-9, , drop = FALSE]
+    v <- v[order(v$Time), , drop = FALSE]
+    !any(vapply(split(v$Dose, v$Drug), function(d) utils::tail(d, 1) > 0, TRUE))
+  }
+  draws <- (setting %in% GAS_LIVE_AGENTS && value > 0) ||
+    (setting == "nitrousOxide" && value > 0 && noVaporizer())
+  if (draws && setting != s$agent) {
     s$agent <- setting
     s$agents <- rbind(s$agents[s$agents$Time < T - 1e-9, , drop = FALSE],
                       data.frame(Time = T, agent = setting, stringsAsFactors = FALSE))
@@ -423,14 +439,23 @@ gasLiveIERatio <- function(s, ieRatio, T)
 #' More of the run, from its end
 #'
 #' @param end minutes, the end of the run the Visualizer has
+#' @param speed the Visualizer's play speed, seconds of the run per second:
+#'   a faster speed runs further ahead (to \code{GAS_LIVE_MAX_AHEAD})
 #' @keywords internal
-gasLiveMore <- function(s, end)
+gasLiveMore <- function(s, end, speed = 1)
 {
-  end <- as.numeric(end)
+  end <- suppressWarnings(as.numeric(end))
+  # At a faster speed the run is asked for more sooner, so it is run further
+  # ahead: twice what plays in the time the Visualizer asks before its end,
+  # from the usual horizon to GAS_LIVE_MAX_AHEAD (GasEngineR step 10; the
+  # speed is the page's, untrusted)
+  speed <- suppressWarnings(as.numeric(speed))
+  if (!(length(speed) == 1 && is.finite(speed) && speed > 0)) speed <- 1
+  ahead <- min(max(s$horizon, 2 * speed * GAS_LIVE_ASK_SECONDS / 60), GAS_LIVE_MAX_AHEAD)
   if (!(length(end) == 1 && is.finite(end))) return(NULL)
   if (!is.null(s$stopped)) return(NULL)
   # Only from the end the server issued, and not past the longest case
   if (abs(end - s$end) > 1e-6 || end >= GAS_LIVE_MAX_MINUTES - 1e-9) return(NULL)
   if (!any(abs(s$savedTimes - end) < 1e-9)) return(NULL)
-  gasLiveExtend(gasLiveRun(s, end, end + s$horizon), end)
+  gasLiveExtend(gasLiveRun(s, end, end + ahead), end)
 }

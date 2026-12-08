@@ -593,3 +593,150 @@ test('a host\'s seek and pause go with the run', { skip }, async t => {
   assert.equal(await frame.evaluate(() => Player.playing), false);
   assertClean(page);
 });
+
+// GasEngineR step 8 (Steven L. Shafer, 2026-12-07): the graphs against time in
+// a window of their own, opened by the Graphs button beside the machine's, or
+// g, in stanpumpR's Visualizer and in GasEngineR alike
+test('the Graphs button opens the graphs in a window that plays in step', { skip }, async t => {
+  const page = await open(t, MACHINE);
+  // beside the machine button, to its left, for a gas run; none for a drug
+  const box = id => page.evaluate(i => { const b = document.getElementById(i).getBoundingClientRect(); return { l: b.left, r: b.right, w: b.width }; }, id);
+  const g = await box('graphsWindow'), m = await box('machineWindow');
+  assert.ok(g.w > 0, 'the Graphs button is shown');
+  assert.ok(g.r <= m.l, 'it is to the left of the machine button, not over it');
+  const drug = await open(t, DRUG);
+  assert.equal(await drug.evaluate(() => document.getElementById('graphsWindow').hidden), true);
+  // opened by its button
+  const opened = browser.waitForTarget(x => x.opener() === page.target(), { timeout: 10000 });
+  await page.bringToFront();
+  await page.click('#graphsWindow');
+  const comp = watch(await (await opened).page());
+  await comp.setViewport({ width: 1280, height: 800 });
+  await comp.waitForFunction('typeof Player !== "undefined" && Player.run && Clock.shared && Graphs.shown', { timeout: 10000 });
+  // every quantity the run carries: the agent, MAC, SpO2, oxygen, CO2, ventilation, pH
+  const titles = await comp.evaluate(() => Graphs.trends.panels.map(p => p.key));
+  assert.deepEqual(titles.filter(k => ['agent', 'mac', 'spo2', 'co2', 'vent'].includes(k)), ['agent', 'mac', 'spo2', 'co2', 'vent']);
+  assert.equal(await comp.$$eval('#graphs svg polyline', e => e.length > 0), true);
+  // the agent's values are the machine's, at the time shown
+  await page.evaluate(() => { Player.pause(); Player.seek(Player.run.t[Player.run.t.length - 1] / 2); Clock.announce(); });
+  await comp.waitForFunction(() => Math.abs(Graphs.T - Player.run.t[Player.run.t.length - 1] / 2) < 1, { timeout: 10000 });
+  const text = await comp.$eval('#graphs', e => e.textContent);
+  assert.match(text, /MAC/);
+  assert.match(text, /Ventilation/);
+  // no window buttons in the companion
+  assert.equal(await comp.evaluate(() => getComputedStyle(document.getElementById('graphsWindow')).display), 'none');
+  assertClean(page, comp);
+});
+
+test('a live run draws what lies ahead of the time shown fainter', { skip }, async t => {
+  const live = { ...MACHINE, live: { top: 8, flow: 500 } };
+  const page = await open(t, live, '?t=1&view=graphs');
+  await page.waitForFunction('Graphs.shown && Graphs.trends');
+  await page.evaluate(() => { Player.pause(); Player.seek(Player.run.t[Player.run.t.length - 1] / 4); });
+  await page.waitForFunction('document.querySelectorAll("#graphs rect.ahead").length > 0');
+  assert.match(await page.$eval('#graphs .gtitle', e => e.textContent), /worked out ahead/);
+  assertClean(page);
+});
+
+// GasEngineR step 11 (Steven L. Shafer, 2026-12-07): the machine's alarms
+test('the machine raises its alarms from the readings it shows', { skip }, async t => {
+  const page = await open(t, MACHINE, '?t=1&view=machine');
+  await page.waitForFunction('Machine.built');
+  // the rule itself
+  const alarms = v => page.evaluate(x => machineAlarms(x).map(a => a.key), v);
+  const normal = { vent: 6, spo2: 98, fio2: 50, et: 35, inco2: 0, mac: 1 };
+  assert.deepEqual(await alarms(normal), []);
+  assert.deepEqual(await alarms({ ...normal, spo2: 85, et: 55 }), ['spo2', 'etco2High']);
+  // apnea: high priority first, and no end-tidal alarm without a breath
+  assert.deepEqual(await alarms({ ...normal, vent: 0, et: 10, mac: 2.5 }), ['apnea', 'mac']);
+  assert.deepEqual(await alarms({ ...normal, fio2: 15, et: 25, inco2: 7 }), ['fio2', 'etco2Low', 'inco2']);
+  // a reading the run lacks raises nothing
+  assert.deepEqual(await alarms({ vent: 6, spo2: null, fio2: undefined, et: NaN, inco2: 'x', mac: null }), []);
+  // nor does a sample missing at either end of an interval, which is not 0
+  // (CodeRabbit on PR 1217: [null, 98] read 49 at the midpoint)
+  assert.deepEqual(await page.evaluate(() => [Machine.at([null, 98], { i: 0, f: 0.5 }),
+    Machine.at([98, null], { i: 0, f: 0.5 }), Machine.at([98, 98], { i: 0, f: 0.5 }),
+    Machine.at([90, 100], { i: 0, f: 0.5 })]), [null, null, 98, 95]);
+  // on the screen: a run whose saturation falls below 90 shows the alarm in the
+  // header and the reading in its colour, and not while it is above
+  await page.evaluate(() => {
+    const r = JSON.parse(JSON.stringify(Player.run));
+    r.machine.spo2 = r.machine.spo2.map((v, i) => i < r.machine.spo2.length / 2 ? 98 : 84);
+    Player.load(r); Player.pause();
+  });
+  await page.waitForFunction('Machine.built');
+  await page.evaluate(() => { Player.seek(Player.run.t[1]); });
+  assert.equal(await page.$eval('#machine .malarms', e => e.textContent.includes('SpO₂ low')), false);
+  await page.evaluate(() => { Player.seek(Player.run.t[Player.run.t.length - 1]); });
+  assert.equal(await page.$eval('#machine .malarms', e => e.textContent.includes('SpO₂ low')), true);
+  assert.equal(await page.evaluate(() => Machine.spo2Value.classList.contains('alarm-high')), true);
+  assertClean(page);
+});
+
+// The header's clock keeps clear of the corner's buttons, measured: with
+// Graphs beside Anesthesia Machine and 3D it lay under them (found with the
+// alarms, GasEngineR step 11)
+test('the machine screen\'s clock is not under the window buttons', { skip }, async t => {
+  const page = await open(t, MACHINE, '?t=1&view=machine');
+  await page.waitForFunction('Machine.built');
+  for (const width of [1280, 900]) {
+    await page.setViewport({ width, height: 800 });
+    await wait(200);
+    const gap = await page.evaluate(() => {
+      const c = Machine.page.querySelector('.mclock').getBoundingClientRect();
+      const lefts = ['newWindow', 'machineWindow', 'graphsWindow'].map(id => document.getElementById(id))
+        .filter(b => !b.hidden && getComputedStyle(b).display !== 'none').map(b => b.getBoundingClientRect().left);
+      return Math.min(...lefts) - c.right;
+    });
+    assert.ok(gap >= 0, `the clock runs ${-gap} px under the buttons at ${width} px`);
+  }
+  assertClean(page);
+});
+
+// GasEngineR step 13: on a phone the window buttons would lie over the screen
+// scaled that small, so it is drawn below them
+test('on a narrow window the machine screen is drawn below the window buttons', { skip }, async t => {
+  const page = await open(t, MACHINE, '?t=1&view=machine');
+  await page.waitForFunction('Machine.built');
+  for (const [width, height] of [[390, 330], [844, 380], [1280, 800]]) {
+    await page.setViewport({ width, height });
+    await wait(200);
+    const overlap = await page.evaluate(() => {
+      const p = Machine.page.querySelector('header').getBoundingClientRect();
+      const boxes = ['newWindow', 'machineWindow', 'graphsWindow'].map(id => document.getElementById(id))
+        .filter(b => !b.hidden && getComputedStyle(b).display !== 'none').map(b => b.getBoundingClientRect());
+      const clock = Machine.page.querySelector('.mclock').getBoundingClientRect();
+      // the header's clock and title are not under a button
+      const hit = r => boxes.some(b => r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top);
+      return hit(clock) || hit(Machine.page.querySelector('.mtitle').getBoundingClientRect());
+    });
+    assert.equal(overlap, false, `the header lies under the buttons at ${width} x ${height}`);
+  }
+  assertClean(page);
+});
+
+// Devin's review of PR 1217: an alarm in force stays in the banner when an
+// extension rebuilds the screen, and the graphs escape the agent's name
+test('an alarm stays in the banner across a rebuild, and the graphs escape a run file\'s name', { skip }, async t => {
+  const page = await open(t, MACHINE, '?t=1&view=machine');
+  await page.waitForFunction('Machine.built');
+  await page.evaluate(() => {
+    const r = JSON.parse(JSON.stringify(Player.run));
+    r.machine.spo2 = r.machine.spo2.map(() => 84);
+    Player.load(r); Player.pause(); Player.seek(Player.run.t[2]);
+  });
+  await page.waitForFunction('Machine.built');
+  assert.match(await page.$eval('#machine .malarms', e => e.textContent), /SpO₂ low/);
+  // the screen rebuilt (as an extension's setRun does), the alarm unchanged
+  await page.evaluate(() => { Machine.build(); Player.seek(Player.run.t[3]); });
+  assert.match(await page.$eval('#machine .malarms', e => e.textContent), /SpO₂ low/);
+  // a name that is markup is drawn as text
+  const bad = await page.evaluate(() => {
+    const r = JSON.parse(JSON.stringify(Player.run));
+    r.drug = '<img src=x onerror="window.pwned=1">';
+    return Graphs.panels(r).map(p => p.title);
+  });
+  assert.ok(bad.every(title => !title.includes('<img')), 'the title is escaped');
+  assert.equal(await page.evaluate(() => window.pwned), undefined);
+  assertClean(page);
+});

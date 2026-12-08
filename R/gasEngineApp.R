@@ -51,16 +51,33 @@ gasEngineUI <- function()
         ".gas-side h3 { font-size: 15px; margin: 10px 0 4px; }",
         ".gas-side .form-control, .gas-side .selectize-input { background: #1b2a38; color: #e6edf5; }",
         ".gas-side .small { color: #8a9cb0; }",
+        ".gas-turn { display: none; }",
+        # A tablet: a narrower panel.  A phone (step 13): the machine above,
+        # as wide as the screen at the machine's own proportions with room for
+        # the Visualizer's controls, and the panel below it, to scroll to
+        "@media (max-width: 1000px) and (orientation: landscape) { .gas-side { width: 240px; } }",
+        paste("@media (max-width: 760px), (max-width: 1000px) and (orientation: portrait) {",
+              ".gas-shell { flex-direction: column; height: auto; min-height: 100vh; padding: 4px; gap: 8px; }",
+              ".gas-main { flex: none; width: 100%; height: calc(100vw * 2 / 3 + 64px); min-height: 300px; }",
+              ".gas-side { width: auto; overflow: visible; padding: 0 6px 24px; }",
+              "}"),
+        "@media (max-width: 760px) and (orientation: portrait) { .gas-turn { display: block; } }",
+        "@media (max-width: 760px) and (orientation: landscape) { .gas-main { height: calc(100vh - 8px); } }",
         sep = "\n")))
     ),
     shiny::div(class = "gas-shell",
       shiny::div(class = "gas-main", shiny::uiOutput("gasViewerFrame", style = "height: 100%;")),
       shiny::div(class = "gas-side",
         shiny::h3("GasEngineR"),
+        shiny::p(class = "small gas-turn", "Turn the phone sideways for a larger machine."),
         shiny::p(class = "small",
                  "Set the flowmeters, the vaporizer and the ventilator with the arrows on the machine. ",
                  "The case runs in real time; Pause and the speed are under the screen. ",
                  "The 3D button opens the other views in windows that play in step."),
+        shiny::h3("Teaching cases"),
+        shiny::selectInput("gasCase", NULL, gasLiveCaseChoices(), width = "100%"),
+        shiny::uiOutput("gasCaseSummary"),
+        shiny::actionButton("gasCaseOpen", "Open this case"),
         shiny::h3("Patient"),
         shiny::numericInput("gasWeight", "Weight (kg)", 70, min = 1, max = 250),
         shiny::numericInput("gasHeight", "Height (cm)", 170, min = 40, max = 230),
@@ -71,6 +88,12 @@ gasEngineUI <- function()
         shiny::tags$button(id = "gasToStanpumpR", type = "button", class = "btn btn-default",
                            style = "margin-top: 6px;", "Open in stanpumpR"),
         shiny::p(class = "small", "The case to the time shown, as a stanpumpR plot."),
+        shiny::tags$button(id = "gasShare", type = "button", class = "btn btn-default",
+                           "Copy a link to this case"),
+        shiny::tags$input(id = "gasShareLink", type = "text", readonly = NA, class = "form-control",
+                          `aria-label` = "Link to this case", style = "display: none; margin-top: 6px;",
+                          `data-shiny-no-bind-input` = NA),
+        shiny::p(class = "small", "The case to the time shown, opening there, for anyone to open in GasEngineR."),
         shiny::h3("Physiology"),
         gasLiveControlInputs(),
         shiny::actionButton("gasApply", "Apply at the time shown"),
@@ -179,6 +202,18 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
     if (is.null(x)) NULL else shiny::div(class = "alert alert-warning", style = "margin-top: 10px;", x)
   })
 
+  # Each run loaded afresh is numbered, and a request for the time shown
+  # (Copy a link, Open in stanpumpR) names the run it was read from: one read
+  # from the run before a case was opened, whose new run has not yet reached
+  # the page, is dropped (CodeRabbit on PR 1217)
+  generation <- 0
+  gasShareCurrent <- function(x) {
+    g <- if (is.list(x)) suppressWarnings(as.numeric(x$generation)) else NA
+    ok <- length(g) == 1 && isTRUE(g == generation)
+    if (!ok) shiny::showNotification("The case is still loading; try again in a moment.",
+                                     type = "warning", duration = 5)
+    ok
+  }
   send <- function(x) {
     if (is.null(x)) return(invisible())
     # The page keeps the case, so a reload opens it where it was
@@ -195,8 +230,9 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
     status(if (!is.null(x$stopped)) hypoxiaStopMessage(round(x$stopped, 1)) else NULL)
     # Stopped where it started: the message alone
     if (is.null(x$run)) return(invisible())
+    if (identical(x$kind, "load")) generation <<- generation + 1
     session$sendCustomMessage("gas-run", list(
-      token = token, kind = x$kind, run = x$run,
+      token = token, kind = x$kind, run = x$run, generation = generation,
       seek = if (isTRUE(x$pause)) 60 * x$stopped else if (is.null(x$seek)) NULL else 60 * x$seek,
       pause = isTRUE(x$pause)))
   }
@@ -215,20 +251,18 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
       kept <- if (is.list(ready) && is.character(ready$query) && length(ready$query) == 1)
         gasLiveFromLink(ready$query, local = TRUE) else NULL
       at <- 0
+      search <- shiny::isolate(session$clientData$url_search)
       if (!is.null(kept)) {
         linked <<- kept
         at <- suppressWarnings(as.numeric(ready$t)) / 60
       } else {
-        linked <<- gasLiveFromLink(shiny::isolate(session$clientData$url_search))
+        linked <<- gasLiveFromAddress(search)
+        if (!is.null(linked$case)) shiny::updateSelectInput(session, "gasCase", selected = linked$case)
+        if (!is.null(linked$at)) at <- linked$at
       }
       if (!is.null(linked)) {
         live <<- linked$session
-        p <- live$patient
-        shiny::updateNumericInput(session, "gasWeight", value = p$weight)
-        shiny::updateNumericInput(session, "gasHeight", value = p$height)
-        shiny::updateNumericInput(session, "gasAge", value = p$age)
-        shiny::updateSelectInput(session, "gasSex", selected = p$sex)
-        shiny::updateCheckboxInput(session, "gasAdjustToFFM", value = !isFALSE(p$adjustToFFM))
+        showPatient(live$patient)
         out <- gasLiveStart(live, at)
         # the physiology in force at the time the case opens at, the start's
         # cap or a hypoxia stop applied (CodeRabbit on PR 1212: a case
@@ -251,12 +285,65 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
     send(gasLiveStart(live))
   })
 
+  # The Patient inputs show a case's patient
+  showPatient <- function(p) {
+    shiny::updateNumericInput(session, "gasWeight", value = p$weight)
+    shiny::updateNumericInput(session, "gasHeight", value = p$height)
+    shiny::updateNumericInput(session, "gasAge", value = p$age)
+    shiny::updateSelectInput(session, "gasSex", selected = p$sex)
+    shiny::updateCheckboxInput(session, "gasAdjustToFFM", value = !isFALSE(p$adjustToFFM))
+  }
+
+  # A teaching case (R/gasEngineCases.R): its summary as it is chosen, and
+  # its patient, machine and physiology from 0 when it is opened
+  output$gasCaseSummary <- shiny::renderUI({
+    x <- gasLiveFromScenario(input$gasCase)
+    if (is.null(x)) return(NULL)
+    shiny::p(class = "small", x$scenario$summary, " ",
+             shiny::a("Its page in stanpumpR", target = "_blank", rel = "noopener",
+                      href = paste0(stanpumpRUrl, "?help=scenarios/", x$scenario$id)))
+  })
+  shiny::observeEvent(input$gasCaseOpen, attempt(function() {
+    x <- gasLiveFromScenario(input$gasCase)
+    if (is.null(x)) {
+      shiny::showNotification("Choose a teaching case first.", type = "warning", duration = 5)
+      return()
+    }
+    live <<- x$session
+    showPatient(live$patient)
+    showPhysiology(physiologyEventInForce(live$events, 0), live$ieRatio)
+    send(gasLiveStart(live))
+  }))
+
   shiny::observeEvent(input$gasReady, start(input$gasReady))
   # Open in stanpumpR: the page has opened a window, which this addresses
   shiny::observeEvent(input$gasExportAt, attempt(function() {
     if (is.null(live)) return()
     session$sendCustomMessage("gas-open", list(
       token = token, url = gasEngineStanpumpRLink(live, as.numeric(input$gasExportAt$time) / 60, stanpumpRUrl)))
+  }))
+  # Copy a link to this case (step 12): the page shows and copies it
+  shiny::observeEvent(input$gasShareAt, attempt(function() {
+    if (is.null(live)) return()
+    if (!gasShareCurrent(input$gasShareAt)) return()
+    base <- gasEngineOwnAddress(session$clientData)
+    if (is.null(base)) return()
+    # The link carries the case, the patient among it: only to an https
+    # address, or this machine's own for a local run, as the stanpumpR link
+    # to GasEngineR (gasEngineUrlAccepted(); CodeRabbit on PR 1217)
+    if (!gasEngineUrlAccepted(base)) {
+      shiny::showNotification("A link to this case is made only where GasEngineR is served over https.",
+                              type = "warning", duration = 8)
+      return()
+    }
+    url <- gasEngineShareLink(live, as.numeric(input$gasShareAt$time) / 60, base)
+    if (nchar(url) > MAX_BOOKMARK_URL_CHARS) {
+      shiny::showNotification(paste("This case is too long for a link; open it in stanpumpR and",
+                                    "share that, or share it at an earlier time."),
+                              type = "warning", duration = 10)
+      return()
+    }
+    session$sendCustomMessage("gas-share", list(token = token, url = url))
   }))
   shiny::observeEvent(input$gasRestart, start())
   shiny::observeEvent(input$gasControl, {
@@ -294,7 +381,12 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
                              value = 100 * gasShuntDefault(isTRUE(input$gasEndobronchial)))
   })
   shiny::observeEvent(input$gasMore, attempt(function() {
-    if (!is.null(live)) send(gasLiveMore(live, as.numeric(input$gasMore) / 60))
+    # the run's end in seconds and the play speed (an older page sends the
+    # time alone)
+    m <- input$gasMore
+    time <- if (is.list(m)) m$time else m
+    if (!is.null(live)) send(gasLiveMore(live, suppressWarnings(as.numeric(time)) / 60,
+                                         speed = if (is.list(m)) m$speed else 1))
   }))
   shiny::observeEvent(input$gasApplyAt, attempt(function() {
     if (is.null(live)) return()

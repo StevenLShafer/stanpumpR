@@ -1,16 +1,33 @@
 GasEngineR is a real-time gas simulator built on stanpumpR's own gas engine. Its controlling screen is the anesthesia machine: you set the flowmeters, the vaporizer and the ventilator while the case runs, as you would in the operating room, and the end-tidal gases, the MAC, the oxygen and the carbon dioxide answer as they would in a patient. It is a second app of the stanpumpR package, at an address of its own, so that it can be used where a plot against time is not what is wanted: at the head of the table, in a simulation center, or in a lecture.
 
+## Teaching cases
+
+**Teaching cases**, at the top of the panel beside the machine, opens a case ready to teach from: low-flow anesthesia, diffusion hypoxia, an endobronchial tube, a fall in cardiac output, desflurane at altitude, a doubled metabolism, nitrous oxide alone, wash-in and emergence. They are stanpumpR's own [teaching scenarios](help:scenarios/index) that run on the gas engine alone, so each has a page of its own in stanpumpR, linked under the menu, that explains what it shows. A case opens with its patient, its settings and its physiology events, and what the scenario does later (turning the flows down at 10 minutes, a tube slipping at 20) happens as the case reaches it. Change anything on the machine and the case is yours from that time on: what the scenario would have done after it is dropped, as with any change made at an earlier time.
+
 ## The machine screen
 
 The screen is the Visualizer's anesthesia machine (see [Inhaled anesthetics](help:inhaled-agents)). Beside each setting are arrows:
 
 - **Flowmeters**: oxygen, air and nitrous oxide, in L/min, up to 15 L/min each.
-- **Vaporizer**: the agent shown on its chip; a click on the chip changes the agent. Only one vaporizer can be on at a time, as on a real machine.
+- **Vaporizer**: the agent shown on its chip; a click on the chip changes the agent. Only one vaporizer can be on at a time, as on a real machine. The 2D, 3D and graphs windows draw the vaporizer's agent, or nitrous oxide while no vaporizer is open.
 - **Ventilator**: the ventilation set, in L/min, with fresh gas compensation, the default in stanpumpR.
 
-A change takes effect at the time the screen shows. The case runs in real time from the moment the page opens and keeps running until **Pause** is pressed; the speed and Pause are under the screen. Opening a different agent's vaporizer draws the run again for that agent, and closes any 2D or 3D window open beside it.
+A change takes effect at the time the screen shows. The case runs in real time from the moment the page opens and keeps running until **Pause** is pressed; the speed and Pause are under the screen. The speed goes up to 1 second for 2 minutes, so a 30-minute wash-in or an emergence can be watched in a quarter of a minute: the engine works the case out as it plays, further ahead the faster it runs, and no faster than that, so it never has to stop and wait. Opening a different agent's vaporizer draws the run again for that agent, and closes any 2D or 3D window open beside it.
 
-The **3D** button opens the gases' 3D view in a window of its own, playing in step with the machine; in that window, the **v** key switches between the 3D and 2D views.
+The **3D** button opens the gases' 3D view in a window of its own, playing in step with the machine; in that window, the **v** key switches between the 3D and 2D views. The **Graphs** button (or the **g** key) opens the graphs against time in a window of their own: the agent inspired, expired and in the brain, MAC, SpO<sub>2</sub>, oxygen, carbon dioxide, ventilation and pH, the case so far with a cursor at the time shown, and, drawn fainter, the minutes the engine has already worked out ahead, which is where the case goes unless something is changed. Close the window to put them away.
+
+## Alarms
+
+Like a real machine, the screen raises alarms in its header, the reading that raised each one in the same color:
+
+- **High priority**, flashing red: **Apnea** (no ventilation), **SpO<sub>2</sub> low** (below 90%), **FiO<sub>2</sub> low** (inspired oxygen below 18%).
+- **Medium priority**, yellow: **etCO<sub>2</sub> high** (above 50 mmHg) and **etCO<sub>2</sub> low** (below 30 mmHg) while the patient is ventilated, **inCO<sub>2</sub> high** (above 5 mmHg) and **MAC high** (above 2).
+
+They are not silenced and have no limits to set: they are there to be noticed, and to be fixed at the machine. The same alarms show on the machine screen of stanpumpR's own Visualizer.
+
+## On a phone or a tablet
+
+GasEngineR works on a phone and a tablet. Held upright, the machine is at the top, as wide as the screen, and the panel is below it, to scroll to; on a phone the machine is small that way, so turn it sideways, where the machine fills the height and the panel is beside it. The arrows on the machine take a tap as they take a click.
 
 ## Time runs one way, and can be rewound
 
@@ -32,6 +49,12 @@ A case moves both ways, through stanpumpR's own [link](help:sharing):
 
 - **Open in stanpumpR**, in GasEngineR's panel, opens stanpumpR on the case up to the time shown: the patient, the ventilator, every flowmeter and vaporizer that was used, the physiology events and the I:E ratio, as a dose table and an event table you can edit. stanpumpR reads it as it reads any link, and applies its own rules for the gases.
 - **Continue in GasEngineR**, in stanpumpR's [Export](help:export) panel, opens GasEngineR on the case on the screen: the patient, the gas rows of the dose table, the physiology events and the I:E ratio. Every other drug and event is left out, and GasEngineR says so. A dose table in clock time cannot be carried: switch the time display to elapsed time first. The link is shown only where GasEngineR has been deployed beside stanpumpR.
+
+## Sharing a case
+
+**Copy a link to this case** writes a link to GasEngineR that opens the case as it stands at the time shown, and at that time: the patient, the machine's settings, the physiology events and the I:E ratio. It is copied where the browser allows it, and shown under the button to copy by hand. Whoever opens it gets a copy of the case to run on their own; nothing is kept on the server, and changes on either side are not shared. Settings past the time shown, which the time bar had been moved back over, are not in the link.
+
+A teaching case has a link of its own: GasEngineR's address followed by `?case=` and the case's name, as in `?case=low-flow-anesthesia`, opens that case from the start. The names are those of the scenarios' pages in stanpumpR.
 
 ## Running it yourself
 
