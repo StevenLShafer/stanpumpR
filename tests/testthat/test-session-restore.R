@@ -57,9 +57,10 @@ test_that("the idle limit comes from config.yml, with shinyapps.io's default", {
                list(idle = 900, warn = 300))
 })
 
-test_that("a warning that could not be answered in time is not given", {
-  # Held to half the limit, so there is always as long to answer it as to
-  # reach it
+test_that("the warning is a warning at the end, not a band up for most of it", {
+  # Held to half the limit, so the time to answer is never longer than the
+  # quiet stretch before the band appears: at 900 s and 120 s it appears
+  # after 780 s and leaves 120 s to answer
   expect_equal(keepAliveSettings(list(session_idle_seconds = 180))$warn, 90)
   expect_equal(keepAliveSettings(list(session_idle_seconds = 180, session_warn_seconds = 170))$warn, 90)
   # and never shorter than SESSION_WARN_SECONDS_MIN while it is given at all

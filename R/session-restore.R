@@ -106,8 +106,11 @@ keepAliveSettings <- function(config = NULL)
   warn <- asScalarNumeric(config$session_warn_seconds)
   if (length(warn) != 1 || !is.finite(warn)) warn <- SESSION_WARN_SECONDS
   idle <- max(round(idle), 0)
-  # A warning that cannot be shown in time is no warning: it is held to half
-  # the idle limit, so there is always as long to answer it as to reach it.
+  # The warning is held to half the idle limit, so that it stays a warning at
+  # the end of a quiet stretch rather than a band that is up for most of it:
+  # the time to answer is then never longer than the quiet stretch before it
+  # (at 900 s and 120 s the band appears after 780 s and leaves 120 s to
+  # answer).  CodeRabbit on PR 1234 corrected this the other way round.
   warn <- min(max(round(warn), SESSION_WARN_SECONDS_MIN), floor(idle / 2))
   if (idle < SESSION_IDLE_SECONDS_MIN) return(list(idle = 0, warn = 0))
   list(idle = idle, warn = warn)
