@@ -20,7 +20,7 @@ The suggested regimen is applied directly to the dose table, bypassing the draft
 
 ## Limitations, as the dialog states them
 
-- **A falling target is held less tightly.** A rising or steady target is held to within about 5% of its value; after a step down the regimen holds the new target to within 3 to 19%, once the concentration has fallen to it. Two rate changes per interval cannot follow a fall as closely as continuous adjustment can.
+- **A falling target is held less tightly.** Across six cases measured in the reference patient, a rising or steady target was held to within about 5% of its value, and after a step down the new target to within 3 to 19%, once the concentration had fallen to it. Two rate changes per interval cannot follow a fall as closely as continuous adjustment can. Those figures are what was measured, not a bound the search enforces: it minimises the mean squared difference from the target over the times it samples, and another patient or another set of targets can do better or worse.
 - **It takes a moment.** The doses are found by non-linear regression on the simulated effect site.
 - **The result is good, not provably optimal.** Better algorithms exist. For a target-controlled regimen computed exactly, the method of Shafer and Gregg is in the dose table as the *Plasma target* and *Effect site target* units; see [Target-controlled infusion](help:tci).
 
