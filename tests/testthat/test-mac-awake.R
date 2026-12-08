@@ -76,6 +76,17 @@ test_that("only an intravenous hypnotic within the run silences it (Devin on PR 
   expect_false(macAwakeHypnoticGiven(NULL, 60))
 })
 
+test_that("a TCI target the controller discards gives no hypnotic (CodeRabbit on PR 1225)", {
+  dt <- function(drug, time, dose, units)
+    data.frame(Drug = drug, Time = time, Dose = dose, Units = units, stringsAsFactors = FALSE)
+  expect_false(macAwakeHypnoticGiven(dt("propofol", c(0, 0), c(3, 0), "Plasma target"), 60))
+  expect_true(macAwakeHypnoticGiven(dt("propofol", c(0, 0), c(0, 3), "Plasma target"), 60))
+  expect_true(macAwakeHypnoticGiven(dt("propofol", 0, 3, "Effect site target"), 60))
+  expect_false(macAwakeHypnoticGiven(
+    dt("propofol", c(0, 0), c(3, 0), c("Plasma target", "Effect site target")), 60))
+  expect_true(macAwakeHypnoticGiven(dt("propofol", c(0, 10), c(3, 0), "Plasma target"), 60))
+})
+
 test_that("an opioid in the table at 0 draws nothing of it (Devin on PR 1225)", {
   dt <- awakeTable()
   dt$Dose[dt$Drug == "remifentanil"] <- "0"

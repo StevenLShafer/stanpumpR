@@ -381,9 +381,17 @@ macAwakeRiskRow <- function(mac)
 macAwakeHypnoticGiven <- function(DT, maximum = Inf)
 {
   if (is.null(DT) || !nrow(DT)) return(FALSE)
+  drug <- as.character(DT$Drug)
   dose <- suppressWarnings(as.numeric(DT$Dose))
   time <- suppressWarnings(as.numeric(DT$Time))
-  any(as.character(DT$Drug) %in% MAC_AWAKE_HYPNOTICS & !is.na(dose) & dose > 0 &
+  # Several TCI targets of one drug at one time: the controller keeps the
+  # last entered (tciSchedule()), so an earlier target it discards gives no
+  # drug (CodeRabbit on PR 1225: a target of 3 then 0 at one time delivers
+  # nothing).
+  target <- as.character(DT$Units) %in% tciUnits
+  overridden <- rep(FALSE, nrow(DT))
+  overridden[target] <- duplicated(data.frame(drug, time)[target, ], fromLast = TRUE)
+  any(drug %in% MAC_AWAKE_HYPNOTICS & !is.na(dose) & dose > 0 & !overridden &
         doseRoute(DT$Units) == ROUTE_IV & !is.na(time) & time < maximum)
 }
 
