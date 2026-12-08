@@ -93,9 +93,11 @@
 # accumulation in hepatic and renal disease without a number.  The model has no
 # term for either.
 #
-# PREGNANCY: recorded, not applied (inst/extdata/pregnancyRegistry.csv).  Two
-# controlled studies disagree and the population model with a pregnancy
-# covariate (Salman 2017) has been read only in its abstract.
+# PREGNANCY: recorded, not applied (inst/extdata/pregnancyRegistry.csv).  Three
+# controlled studies disagree (Salman 2017 and Karunajeewa 2010 read in full,
+# Lee 2008 in its abstract), and the two population models with a pregnancy
+# covariate are of plasma in parasitemic women given a partner drug, where this
+# model is whole blood in healthy volunteers.
 #
 # CHECKS (the published values, switch off)
 # =========================================
