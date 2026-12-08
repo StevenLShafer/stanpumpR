@@ -775,8 +775,11 @@ test('the tile button, in GasEngineR only, opens 2D, 3D and graphs in three quar
   const onTarget = async x => { if (x.opener() === page.target()) opened.push(x); };
   browser.on('targetcreated', onTarget);
   t.after(() => browser.off('targetcreated', onTarget));
+  // switched to 2D first: Tile puts the machine back (CodeRabbit on PR 1235)
+  await page.evaluate(() => Player.setView('2d'));
   await page.bringToFront();
   await page.click('#tileWindows');
+  assert.equal(await page.evaluate(() => Player.view), 'machine');
   // three windows load at once, one of them 3D in software WebGL: on CI's
   // runners that takes several times as long as here, so wait longer and say
   // which window did not answer

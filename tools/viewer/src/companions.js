@@ -232,7 +232,10 @@ const Companions = {
     // A window this page opened, moved and sized (a browser does this only
     // for a window a page opened; a tab it ignores)
     place(win, p) {
-        try { win.moveTo(p.x, p.y); win.resizeTo(p.w, p.h); } catch (err) { /* refused */ }
+        // sized first: a browser holds a move inside the screen at the
+        // window's size then, so a large window moved first lands short of
+        // its quarter (CodeRabbit on PR 1235)
+        try { win.resizeTo(p.w, p.h); win.moveTo(p.x, p.y); } catch (err) { /* refused */ }
     },
 
     // ── Tile (GasEngineR only; Steven L. Shafer, 2026-12-08): the four
@@ -262,6 +265,9 @@ const Companions = {
     tile() {
         if (!this.tileOffered(Player.run)) return;
         const q = this.quarters();
+        // The controller shows the machine, whatever view it was switched to
+        // (CodeRabbit on PR 1235: in 2D no quarter showed the machine)
+        if (Player.view !== 'machine') Player.setView('machine');
         // The controller: the page this frame is in. A browser moves a window
         // only if a page opened it, so an ordinary tab stays where it is and
         // is asked to be put there by hand.
