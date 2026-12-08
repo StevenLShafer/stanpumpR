@@ -107,6 +107,29 @@ suggest <- function(
     numeric(1)
   )
   sampleTimes <- seq(0, endTime, length.out = RESOLUTION)
+  sampleWeight <- rep(1, length(sampleTimes))
+  # A target interval shorter than the grid's spacing can hold no grid point.
+  # The target in it then reaches the starting guess but no residual, so the
+  # search has no reason to meet it: asked for 3 mcg/mL, 1 at 64 minutes and 3
+  # again at 67, with the plot 480 minutes long, the grid steps from 63.03 to
+  # 67.88 and the 1 is never scored (Devin's review of pull request 1223).
+  # Each missed interval gets one point of its own, at its midpoint, weighted
+  # by the share of a grid step it covers, so a brief target is fitted without
+  # counting for more than the time it occupies.  Coverage is decided by
+  # findInterval(), which is how the objective assigns a target to a time, so
+  # an interval is missed here exactly when the objective ignores it.  With
+  # nothing missed the grid and the weights are what they always were.
+  intervalEnd <- c(targets$Time[-1], endTime)
+  missed <- setdiff(seq_len(nrow(targets)),
+                    unique(findInterval(sampleTimes, targets$Time)))
+  if (length(missed) > 0)
+  {
+    spacing <- endTime / (RESOLUTION - 1)
+    sampleTimes <- c(sampleTimes,
+                     (targets$Time[missed] + intervalEnd[missed]) / 2)
+    sampleWeight <- c(sampleWeight,
+                      pmin(1, (intervalEnd[missed] - targets$Time[missed]) / spacing))
+  }
   readTimes <- c(nextTime, sampleTimes)
   simulateCe <- function(Dose)
   {
@@ -149,8 +172,10 @@ suggest <- function(
 
   # Non-linear regression.  The objective is the squared difference between
   # the effect site and the target in force, summed over RESOLUTION evenly
-  # spaced times from the first target to the end: a concentration and
-  # nothing else.  It is divided by the number of times and the square of the
+  # spaced times from the first target to the end, plus a point for any target
+  # interval those miss: a concentration and nothing else.  Each difference
+  # carries the weight of the time it stands for, 1 for a grid point.  It is
+  # divided by the total weight and the square of the
   # highest target, which leaves the minimum where it is but makes the
   # objective the same size for every drug and unit, so that nlm()'s stopping
   # rules mean the same thing for each.  typsize puts each dose on the scale
@@ -159,13 +184,15 @@ suggest <- function(
   # which the matrix form makes exact, is supplied.
   sampleTarget <- targetAt(sampleTimes)
   scaleTarget <- max(targets$Target)
+  weightTotal <- sum(sampleWeight)
   objective <- function(Dose)
   {
     given <- Dose > 0
     error <- (drop(basisSample %*% (Dose * given)) - sampleTarget) / scaleTarget
-    value <- sum(error^2) / length(error)
+    value <- sum(sampleWeight * error^2) / weightTotal
     attr(value, "gradient") <-
-      2 / length(error) / scaleTarget * drop(crossprod(basisSample, error)) * given
+      2 / weightTotal / scaleTarget *
+        drop(crossprod(basisSample, sampleWeight * error)) * given
     value
   }
   seed <- regimen$Dose

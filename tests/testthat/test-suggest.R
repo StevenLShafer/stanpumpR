@@ -355,3 +355,39 @@ test_that("the fit minimises the effect-site error alone", {
     }
   }
 })
+
+test_that("a target interval shorter than the fit grid is still fitted", {
+
+  local_mocked_bindings(outputComments = function(...) {})
+
+  # The objective is read at RESOLUTION points evenly spaced over the window,
+  # so over 480 minutes it steps 4.85 minutes, from 63.03 to 67.88.  A target
+  # that is in force only from 64 to 67 falls between two of them, and until
+  # the grid was made to cover every interval it reached the starting guess
+  # but no residual: the search had no reason to meet it.  A brief rise was
+  # given a bolus of 0 and the effect site never left the target before it.
+  # Devin's review of pull request 1223.
+  PK <- suggestTestDrugs("propofol")$propofol
+  ceAt <- function(regimen, at) {
+    wide <- simCpCe(regimen[, c("Time", "Dose", "Units")], suggestTestEvents,
+                    PK, 480, FALSE)$wide
+    stats::approx(wide$Time, wide$"Effect Site", xout = at)$y
+  }
+
+  # A brief rise is given a bolus of its own and climbs toward the target
+  up <- runSuggest("propofol", c(0, 64, 67), c(3, 6, 3), 480)
+  bolus <- up$Dose[up$Time == 64 & up$Units == "mg"]
+  expect_length(bolus, 1)
+  expect_gt(bolus, 10)          # 30.5 mg here; it was 0
+  expect_gt(ceAt(up, 65), 4)    # 4.89 here; it was 3.17, never leaving 3
+
+  # A brief fall is fitted too, as far as propofol can fall in three minutes
+  down <- runSuggest("propofol", c(0, 64, 67), c(3, 1, 3), 480)
+  expect_lt(ceAt(down, 66.9), 2.15)   # 2.10 here; it was 2.18
+  expect_lt(ceAt(down, 66.9), ceAt(up, 66.9))
+
+  # An interval the grid already covers is fitted exactly as it was: the
+  # weights are all 1 and the objective is unchanged, arithmetic included
+  plain <- runSuggest("propofol", c(0, 30), c(3, 4), 120)
+  expect_equal(plain$Time, c(0, 2, 8, 30, 32, 50, 120))
+})
