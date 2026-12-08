@@ -245,6 +245,16 @@ def main():
             print("  FAIL no row asks for anything -- pmidsWanted() is dropping every PMID")
             bad += 1
 
+    # A row's status: done and dropped close it; anything else, however worded, stays live
+    # (Devin, PR #1222: a dropped row was reported as waiting)
+    for status, closed in [("done", True), ("done https://github.com/x/y/pull/1", True),
+                           ("dropped: Shafer decided against it", True), ("Dropped", True),
+                           ("pending", False), ("done after the paper arrives", False),
+                           ("open", False), ("pending: not dropped yet", False), ("", False)]:
+        if arrivals.status_closed(status) != closed:
+            print("  FAIL status %r read as %s" % (status, "closed" if not closed else "live"))
+            bad += 1
+
     print()
     if bad:
         print("%d FAILURE(S)." % bad)

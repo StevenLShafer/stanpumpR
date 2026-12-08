@@ -437,6 +437,17 @@ def wanted_pmids():
 # A row is finished when its status is the word "done", alone or followed by the pull request
 # that finished it.  Anything else is live, however it is worded.
 DONE_STATUS = re.compile(r"done(\s+https?://\S+)?$")
+# A row closed without the work: "dropped" with its reason (papers/PENDING-WORK.md, the status
+# column).  Read as closed too, or a question Shafer answered went on being reported as waiting
+# with the answer out of sight (Devin, PR #1222).  Only the word itself at the start closes a row,
+# so a live status that merely mentions dropping something cannot hide.
+DROPPED_STATUS = re.compile(r"dropped\b")
+
+
+def status_closed(status):
+    """TRUE for a row whose work is finished ("done <url>") or no longer wanted ("dropped: why")."""
+    s = (status or "").strip().lower()
+    return bool(DONE_STATUS.match(s) or DROPPED_STATUS.match(s))
 
 
 def pending_work():
@@ -481,7 +492,7 @@ def pending_work():
         if None in r or any(v is None for v in r.values()):
             malformed.append((reader.line_num, (r.get("drug") or "-").strip(),
                               (r.get("status") or "").strip()))
-        if DONE_STATUS.match((r.get("status") or "").strip().lower()):
+        if status_closed(r.get("status")):
             continue
         pmid = re.sub(r"\D", "", r.get("pmid") or "")
         if pmid:
