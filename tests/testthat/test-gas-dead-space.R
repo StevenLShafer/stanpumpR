@@ -80,3 +80,44 @@ test_that("the Visualizer and the workbook carry the dead space", {
   rows <- physiologyCovariateRows(NULL, deadSpace = 0.45)
   expect_equal(rows$Value[grepl("Dead space", rows$Covariate)], "45")
 })
+
+test_that("a dead space given for the run holds without events, and an event back to 30% is 30% (Devin on PR 1224)", {
+  run <- simulateGases(deadSpaceTable(), weight = 70, age = 40, height = 170, sex = "male",
+                       maximum = 30, deadSpace = 0.5)
+  expect_true(all(abs(gasDeadSpaceRows(run) - 0.5) < 1e-12))
+  ev <- physiologyEventsFrom(eventTableRows(c(0, 10), c("Physiology", "Physiology"),
+                                            c(physiologyEventEncode(c(deadSpace = 0.5)),
+                                              physiologyEventEncode(c(deadSpace = 0.3)))))
+  back <- simulateGases(deadSpaceTable(), weight = 70, age = 40, height = 170, sex = "male",
+                        maximum = 30, deadSpace = 0.5, physiologyEvents = ev)
+  rows <- gasDeadSpaceRows(back)
+  expect_equal(rows[which.min(abs(back$timeLine - 5))], 0.5)
+  expect_equal(rows[which.min(abs(back$timeLine - 20))], 0.3)
+})
+
+test_that("the app applies a dead space applied at time 0 with no later event (Devin on PR 1224)", {
+  inputs <- list(
+    timeUnits = "minutes", timeMode = "relative", referenceTime = "08:00", maximum = "60",
+    plotWidth = 800, yaxisHeight = 200, plasmaLinetype = "solid", effectsiteLinetype = "solid",
+    weight = 70, weightUnit = "1", height = 170, heightUnit = "1", age = 40, ageUnit = "1",
+    sex = "male", showThreshold = FALSE, normalization = "none", typical = "Range", logY = FALSE,
+    bayesPKVariability = 25, bayesResidualVariability = 5)
+  dt <- data.frame(Drug = c("ventilation", "air", "oxygen", "sevoflurane"), Time = "0",
+                   Dose = c("6.2", "4", "2", "2"), Units = c("L/min (FGC)", "L/min", "L/min", "%"),
+                   stringsAsFactors = FALSE)
+  shiny::testServer(app_server, {
+    do.call(session$setInputs, inputs)
+    session$env$setDoseTable(dt, timeFormat("minutes", "relative"))
+    session$flushReact()
+    applyPhysiologyInputs(session, physiology_deadspace = 50)
+    expect_equal(deadSpace(), 0.5)
+    expect_equal(nrow(physiologyEvents()), 0)
+    expect_true(all(abs(gasDeadSpaceRows(gasRunFull()) - 0.5) < 1e-12))
+    # and a later return to 30% is 30% from then
+    applyPhysiologyInputs(session, physiology_deadspace = 30, time = "20")
+    rows <- gasDeadSpaceRows(gasRunFull())
+    tl <- gasRunFull()$timeLine
+    expect_equal(rows[which.min(abs(tl - 10))], 0.5)
+    expect_equal(rows[which.min(abs(tl - 40))], 0.3)
+  })
+})

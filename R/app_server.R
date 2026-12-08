@@ -1646,9 +1646,11 @@ app_server <- function(input, output, session) {
       metabolism = metabolism(),
       respiratoryQuotient = respiratoryQuotient(),
       bicarbonate = bicarbonate(),
-      # (the dead space reaches the engine through the physiology events'
-      # bodies alone, gasBodySteps(): passed here too, an event's return to
-      # 30% would fall back to the start's)
+      # the dead space at the start: an event at 0 alone is not among
+      # physiologyEvents() (physiologyEventsAfterStart()), and a later
+      # event's return to 30% is that event's own (simulateGases(); Devin on
+      # PR 1224)
+      deadSpace = deadSpace(),
       physiologyEvents = physiologyEvents(),
       age     = age(),
       maximum = maximum,
