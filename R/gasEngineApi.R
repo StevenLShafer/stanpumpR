@@ -158,8 +158,30 @@ simulateGasesBatch <- function(doseTable, parameters, times, ...)
     cbind(run = i, out)
   })
   out <- gasBatchBind(rows)
+  # Every run failed: the measurement columns a run would have had, all NA,
+  # where only run and Time came back (CodeRabbit on PR 1227)
+  # (in GasMan's mode, which carries no carbon dioxide, without its columns,
+  # as a successful run there has none; Devin on PR 1232)
+  if (length(errors) == nrow(parameters)) {
+    gasMans <- all(vapply(seq_len(nrow(parameters)), function(i) {
+      a <- c(fixed, as.list(parameters[i, patient, drop = FALSE]))
+      identical(as.character(a[["circuit"]])[1], "semi-closed") || isFALSE(a[["volumeConversion"]])
+    }, TRUE))
+    for (k in setdiff(gasBatchColumns(doseTable$Drug, carbonDioxide = !gasMans), names(out))) out[[k]] <- NA_real_
+  }
   if (length(errors)) attr(out, "errors") <- errors
   out
+}
+
+# The measurement columns of a run of these dose-table gases, in the order
+# gasBatchRead() gives them: each soluble gas given, alveolar and brain;
+# oxygen's alveolar; MAC and the blood gases
+gasBatchColumns <- function(drugs, carbonDioxide = TRUE)
+{
+  props <- getGasProperties()
+  gases <- intersect(props$gas[props$soluble], drugs)
+  c(as.vector(t(outer(gases, c("alveolar", "brain"), paste, sep = "."))),
+    "oxygen.alveolar", "MAC", if (carbonDioxide) c("PETCO2", "PaCO2"), "PaO2", "SaO2")
 }
 
 # One run read at the times asked for
@@ -168,10 +190,16 @@ gasBatchRead <- function(sim, times, given = NULL)
   sim$given <- given
   if (is.null(sim)) stop("The dose table has no gas rows.", call. = FALSE)
   # A missing sample (the end-tidal carbon dioxide while nothing is breathed)
-  # stays missing between its neighbors, and a series with fewer than two
-  # samples is read where it has them (Devin on PR 1227)
+  # stays missing between its neighbors (Devin on PR 1227), and a series with
+  # one sample, a run of no length (times = 0), is read at that sample's own
+  # time and NA elsewhere (CodeRabbit on PR 1227)
   at <- function(t, y) {
-    if (sum(!is.na(y)) < 2 || length(t) < 2) return(rep(NA_real_, length(times)))
+    ok <- !is.na(y)
+    if (!any(ok)) return(rep(NA_real_, length(times)))
+    if (length(unique(t[ok])) < 2) {
+      v <- y[ok][length(y[ok])]
+      return(ifelse(abs(times - t[ok][1]) < 1e-9, v, NA_real_))
+    }
     stats::approx(t, y, xout = times, ties = "ordered", rule = 2, na.rm = FALSE)$y
   }
   r <- sim$results

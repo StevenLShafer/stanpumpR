@@ -6,7 +6,7 @@ GasEngineR is a real-time gas simulator built on stanpumpR's own gas engine. Its
 
 ## The machine screen
 
-The screen is the Visualizer's anesthesia machine (see [Inhaled anesthetics](help:inhaled-agents)). Beside each setting are arrows:
+The screen is the Visualizer's anesthesia machine (see [Inhaled anesthetics](help:inhaled-agents)). Beside each setting are two blue buttons, ▼ and ▲, and until the first change a line under the screen says where they are:
 
 - **Flowmeters**: oxygen, air and nitrous oxide, in L/min, up to 15 L/min each.
 - **Vaporizer**: the agent shown on its chip; a click on the chip changes the agent. Only one vaporizer can be on at a time, as on a real machine. The 2D, 3D and graphs windows draw the vaporizer's agent, or nitrous oxide while no vaporizer is open.
@@ -55,6 +55,14 @@ A case moves both ways, through stanpumpR's own [link](help:sharing):
 **Copy a link to this case** writes a link to GasEngineR that opens the case as it stands at the time shown, and at that time: the patient, the machine's settings, the physiology events and the I:E ratio. It is copied where the browser allows it, and shown under the button to copy by hand. Whoever opens it gets a copy of the case to run on their own; nothing is kept on the server, and changes on either side are not shared. Settings past the time shown, which the time bar had been moved back over, are not in the link.
 
 A teaching case has a link of its own: GasEngineR's address followed by `?case=` and the case's name, as in `?case=low-flow-anesthesia`, opens that case from the start. The names are those of the scenarios' pages in stanpumpR.
+
+## Acknowledgments
+
+GasEngineR runs stanpumpR's gas engine, and so owes what that engine owes ([acknowledgments](help:models/gas-engine)).
+
+**James H. Philip** created GasMan®, which taught a generation of anesthesiologists the uptake and distribution of the inhaled anesthetics and gave them the picture of it most of us now carry in our minds. GasMan was a critical step toward bringing the pharmacokinetics of the inhaled anesthetics into the operating room. GasEngineR, an anesthesia machine whose settings act on the simulated patient as they are made, is offered in the same spirit. The engine's structure, its standard patient and its tissue coefficients are GasMan's. Its departures from GasMan are stanpumpR's own, and Jim has not reviewed them.
+
+**Richard H. Epstein**, of the University of Miami, validated the engine against GasMan through GasMan's API, and his review of 7 December 2026 shaped GasEngineR directly: the graphs in a window of their own, the layout for a phone or a tablet, the dead space control, and the API for running the engine at scale all came from it. Steven Shafer is deeply grateful to both.
 
 ## Running it yourself
 

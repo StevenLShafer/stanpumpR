@@ -510,7 +510,13 @@ test('a live run\'s machine screen, in a frame, sends its settings to the host a
   // Oxygen at 3 L/min up one step, to 3.5; air down to 2.5
   const click = (kind, gas, dir) => frame.evaluate((kind, gas, dir) =>
     document.querySelector(`#machine .mctl button[data-kind="${kind}"][data-dir="${dir}"]${gas ? `[data-gas="${gas}"]` : ''}`).click(), kind, gas, dir);
+  // Until the first change, a line under the screen says where the controls
+  // are; the first change hides it (Steven L. Shafer, 2026-12-08: "I didn't
+  // see the arrows")
+  const hint = () => frame.evaluate(() => { const e = document.querySelector('#machine .mhint'); return e ? !e.hidden && e.offsetHeight > 0 : null; });
+  assert.equal(await hint(), true);
   await click('flow', 'oxygen', 1);
+  assert.equal(await hint(), false);
   await click('flow', 'air', -1);
   await click('ventilation', null, 1);
   // The vaporizer: sevoflurane at 3% up to 3.5; then desflurane chosen and opened, which closes sevoflurane
@@ -567,6 +573,7 @@ test('a live run\'s machine screen, in a frame, sends its settings to the host a
   await frame.evaluate(run => Player.load(run), MACHINE);
   await frame.evaluate(() => { Machine.build(); });
   assert.equal(await frame.evaluate(() => document.querySelectorAll('#machine .mctl').length), 0);
+  assert.equal(await hint(), null);
   void half;
 });
 

@@ -108,3 +108,35 @@ test_that("a dead space given as a parameter is the run's dead space (Devin on P
   b <- simulateGases(apiTable(), maximum = 20, parameters = c(deadSpace = 0.5))
   expect_identical(a$results, b$results)
 })
+
+test_that("a batch of failed runs keeps its measurement columns (CodeRabbit on PR 1227)", {
+  failed <- simulateGasesBatch(apiTable(), data.frame(V_brain = c(-1, -2)), times = 5)
+  ok <- simulateGasesBatch(apiTable(), data.frame(V_brain = 6), times = 5)
+  expect_identical(names(failed), names(ok))
+  expect_true(all(is.na(failed[, setdiff(names(failed), c("run", "Time"))])))
+  expect_length(attr(failed, "errors"), 2)
+  # a mixed batch is as it was
+  mixed <- simulateGasesBatch(apiTable(), data.frame(V_brain = c(-1, 6)), times = 5)
+  expect_identical(names(mixed), names(ok))
+  expect_equal(mixed$sevoflurane.alveolar[2], ok$sevoflurane.alveolar)
+})
+
+test_that("a run of no length is read at its one sample (CodeRabbit on PR 1227)", {
+  at0 <- simulateGasesBatch(apiTable(), data.frame(weight = 70), times = 0)
+  longer <- simulateGasesBatch(apiTable(), data.frame(weight = 70), times = c(0, 1))
+  expect_equal(at0$sevoflurane.alveolar, 0)
+  expect_equal(at0$MAC, 0)
+  expect_equal(at0$PaCO2, longer$PaCO2[1], tolerance = 1e-6)
+  expect_equal(at0$oxygen.alveolar, longer$oxygen.alveolar[1], tolerance = 1e-6)
+})
+
+test_that("in GasMan's mode a failed batch has the columns a successful one has (Devin on PR 1232)", {
+  semi <- data.frame(Drug = c("ventilation", "oxygen", "sevoflurane"), Time = 0,
+                     Dose = c(6, 6, 2), Units = c("L/min", "L/min", "%"))
+  for (mode in list(list(volumeConversion = FALSE), list(circuit = "semi-closed"))) {
+    ok <- do.call(simulateGasesBatch, c(list(semi, data.frame(V_brain = 6), times = 5), mode))
+    failed <- do.call(simulateGasesBatch, c(list(semi, data.frame(V_brain = -1), times = 5), mode))
+    expect_identical(names(failed), names(ok))
+    expect_silent(rbind(ok, failed))
+  }
+})
