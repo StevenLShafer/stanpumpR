@@ -41,7 +41,10 @@ gasEngineNavItem <- function(url)
 {
   if (!gasEngineUrlAccepted(url)) return(NULL)
   bslib::nav_item(
-    tags$a(id = "gasEngineNav", class = "nav-link", href = url, target = "_blank",
+    # No class "nav-link": Bootstrap's tabs take every .nav-link for a tab,
+    # set it tabindex -1 and select it with the arrow keys, which blanked
+    # the Simulator (Devin on PR 1230); the Source link's markup
+    tags$a(id = "gasEngineNav", href = url, target = "_blank",
            rel = "noopener", title = "The real-time gas simulator, in a new tab",
            icon("lungs"), "GasEngineR")
   )

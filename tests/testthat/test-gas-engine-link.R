@@ -584,6 +584,8 @@ test_that("the top bar links to GasEngineR beside the Simulator, where an addres
   .sprglobals$config <- modifyList(DEFAULT_CONFIG, list(gas_engine_url = "https://gasenginer.io/"))
   html <- ui()
   expect_match(html, "id=\"gasEngineNav\"[^>]*href=\"https://gasenginer.io/\"[^>]*target=\"_blank\"")
+  # not a tab: Bootstrap takes a .nav-link for one (Devin on PR 1230)
+  expect_no_match(html, "<a[^>]*id=\"gasEngineNav\"[^>]*nav-link|<a[^>]*nav-link[^>]*id=\"gasEngineNav\"")
   # after the Simulator, before Single Paper Review
   at <- function(x) regexpr(x, html, fixed = TRUE)
   expect_lt(at("data-value=\"Simulator\""), at("id=\"gasEngineNav\""))
