@@ -9983,7 +9983,16 @@ const Machine = {
         while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (t[mid] <= T) lo = mid; else hi = mid; }
         return { i: lo, f: (T - t[lo]) / (t[hi] - t[lo]) };
     },
-    at(v, k) { if (!Array.isArray(v)) return v; const a = v[k.i]; return k.f > 0 && k.i + 1 < v.length ? a + (v[k.i + 1] - a) * k.f : a; },
+    // a sample missing at either end is missing, not 0, which read a gap in
+    // SpO2 as a low saturation and raised its alarm (CodeRabbit on PR 1217)
+    at(v, k) {
+      if (!Array.isArray(v)) return v;
+      const a = v[k.i];
+      if (!(k.f > 0 && k.i + 1 < v.length)) return a;
+      const b = v[k.i + 1];
+      if (a === null || a === undefined || b === null || b === undefined) return null;
+      return a + (b - a) * k.f;
+    },
     step(v, k) { return Array.isArray(v) ? v[k.i] : v; },      // a setting: the one in force
 
     // ── the controls of a live run ──

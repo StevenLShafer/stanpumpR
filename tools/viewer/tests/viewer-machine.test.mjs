@@ -652,6 +652,11 @@ test('the machine raises its alarms from the readings it shows', { skip }, async
   assert.deepEqual(await alarms({ ...normal, fio2: 15, et: 25, inco2: 7 }), ['fio2', 'etco2Low', 'inco2']);
   // a reading the run lacks raises nothing
   assert.deepEqual(await alarms({ vent: 6, spo2: null, fio2: undefined, et: NaN, inco2: 'x', mac: null }), []);
+  // nor does a sample missing at either end of an interval, which is not 0
+  // (CodeRabbit on PR 1217: [null, 98] read 49 at the midpoint)
+  assert.deepEqual(await page.evaluate(() => [Machine.at([null, 98], { i: 0, f: 0.5 }),
+    Machine.at([98, null], { i: 0, f: 0.5 }), Machine.at([98, 98], { i: 0, f: 0.5 }),
+    Machine.at([90, 100], { i: 0, f: 0.5 })]), [null, null, 98, 95]);
   // on the screen: a run whose saturation falls below 90 shows the alarm in the
   // header and the reading in its colour, and not while it is above
   await page.evaluate(() => {

@@ -236,7 +236,10 @@ gasLiveFromLink <- function(query, local = FALSE)
     # ... and, in the tab's own saved case, when each agent was opened, which
     # a rewind reads to draw the agent of that time (gasLiveRewind(); Devin's
     # review of PR 1212)
-    timeline <- if (isTRUE(local)) gasLiveAgentTimeline(gasLinkValue(f$values, "gasAgents")) else NULL
+    # GasEngineR's own shared link carries it too (gasEngineShareLink();
+    # CodeRabbit on PR 1217); a stanpumpR link has none and starts on one
+    # agent
+    timeline <- gasLiveAgentTimeline(gasLinkValue(f$values, "gasAgents"))
     if (!is.null(timeline)) {
       s$agents <- timeline
       s$agent <- utils::tail(timeline$agent, 1)
@@ -339,8 +342,18 @@ gasEngineShareLink <- function(s, T, base)
   agent <- if (!is.null(s$agents) && nrow(s$agents) > 0)
     utils::tail(s$agents$agent[s$agents$Time <= T + 1e-9], 1) else s$agent
   if (!length(agent)) agent <- s$agent
+  # ... and when each agent was opened up to then, which a rewind in the
+  # opened case reads (gasLiveRewind(); CodeRabbit on PR 1217: with the last
+  # agent alone, a rewind to before a change of vaporizer drew the later one)
+  timeline <- if (!is.null(s$agents) && nrow(s$agents) > 0)
+    s$agents[s$agents$Time <= T + 1e-9, , drop = FALSE] else NULL
+  agents <- if (!is.null(timeline) && nrow(timeline) > 0)
+    paste0("&gasAgents=", utils::URLencode(as.character(jsonlite::toJSON(
+      list(Time = as.numeric(timeline$Time), agent = as.character(timeline$agent)), digits = NA)),
+      reserved = TRUE)) else ""
   paste0(gasEngineStanpumpRLink(s, T, base = base),
          "&gasAgent=", utils::URLencode(as.character(jsonlite::toJSON(agent, auto_unbox = TRUE)), reserved = TRUE),
+         agents,
          "&gasAt=",
          utils::URLencode(as.character(jsonlite::toJSON(signif(T, 8), auto_unbox = TRUE, digits = NA)),
                           reserved = TRUE))

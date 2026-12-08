@@ -202,6 +202,18 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
     if (is.null(x)) NULL else shiny::div(class = "alert alert-warning", style = "margin-top: 10px;", x)
   })
 
+  # Each run loaded afresh is numbered, and a request for the time shown
+  # (Copy a link, Open in stanpumpR) names the run it was read from: one read
+  # from the run before a case was opened, whose new run has not yet reached
+  # the page, is dropped (CodeRabbit on PR 1217)
+  generation <- 0
+  gasShareCurrent <- function(x) {
+    g <- if (is.list(x)) suppressWarnings(as.numeric(x$generation)) else NA
+    ok <- length(g) == 1 && isTRUE(g == generation)
+    if (!ok) shiny::showNotification("The case is still loading; try again in a moment.",
+                                     type = "warning", duration = 5)
+    ok
+  }
   send <- function(x) {
     if (is.null(x)) return(invisible())
     # The page keeps the case, so a reload opens it where it was
@@ -218,8 +230,9 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
     status(if (!is.null(x$stopped)) hypoxiaStopMessage(round(x$stopped, 1)) else NULL)
     # Stopped where it started: the message alone
     if (is.null(x$run)) return(invisible())
+    if (identical(x$kind, "load")) generation <<- generation + 1
     session$sendCustomMessage("gas-run", list(
-      token = token, kind = x$kind, run = x$run,
+      token = token, kind = x$kind, run = x$run, generation = generation,
       seek = if (isTRUE(x$pause)) 60 * x$stopped else if (is.null(x$seek)) NULL else 60 * x$seek,
       pause = isTRUE(x$pause)))
   }
@@ -312,8 +325,17 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
   # Copy a link to this case (step 12): the page shows and copies it
   shiny::observeEvent(input$gasShareAt, attempt(function() {
     if (is.null(live)) return()
+    if (!gasShareCurrent(input$gasShareAt)) return()
     base <- gasEngineOwnAddress(session$clientData)
     if (is.null(base)) return()
+    # The link carries the case, the patient among it: only to an https
+    # address, or this machine's own for a local run, as the stanpumpR link
+    # to GasEngineR (gasEngineUrlAccepted(); CodeRabbit on PR 1217)
+    if (!gasEngineUrlAccepted(base)) {
+      shiny::showNotification("A link to this case is made only where GasEngineR is served over https.",
+                              type = "warning", duration = 8)
+      return()
+    }
     url <- gasEngineShareLink(live, as.numeric(input$gasShareAt$time) / 60, base)
     if (nchar(url) > MAX_BOOKMARK_URL_CHARS) {
       shiny::showNotification(paste("This case is too long for a link; open it in stanpumpR and",

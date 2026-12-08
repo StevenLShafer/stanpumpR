@@ -87,7 +87,7 @@
       var f = frame();
       if (!f || m.token !== token()) return;
       var w = f.contentWindow;
-      if (m.kind === 'load') await_();
+      if (m.kind === 'load') { await_(); generation = typeof m.generation === 'number' ? m.generation : null; }
       // the time to show, and a pause at a stop, go with the run, and the
       // Visualizer applies them once it has loaded it (CodeRabbit on PR 1212:
       // sent after it, a seek could arrive while the frame had no run)
@@ -113,6 +113,8 @@
   // Open in stanpumpR: the window is opened at the click, where a browser
   // allows it, and sent to the link the server writes for the time shown
   var opened = null;
+  // the number of the run loaded last ('gas-run')
+  var generation = null;
   $(document).on('click', '#gasToStanpumpR', function () {
     var f = frame(), T = 0;
     try { T = f.contentWindow.Player.T || 0; } catch (err) { T = 0; }
@@ -132,7 +134,9 @@
   $(document).on('click', '#gasShare', function () {
     var f = frame(), T = 0;
     try { T = f.contentWindow.Player.T || 0; } catch (err) { T = 0; }
-    Shiny.setInputValue('gasShareAt', { time: T, at: Date.now() }, { priority: 'event' });
+    // the run the time was read from, which the server checks against the
+    // case it holds (CodeRabbit on PR 1217)
+    Shiny.setInputValue('gasShareAt', { time: T, generation: generation, at: Date.now() }, { priority: 'event' });
   });
   $(document).on('shiny:connected', function () {
     Shiny.addCustomMessageHandler('gas-share', function (m) {

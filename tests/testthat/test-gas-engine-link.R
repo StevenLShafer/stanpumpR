@@ -319,8 +319,8 @@ test_that("a reloaded case keeps when each agent was opened", {
   t$end <- 60
   invisible(gasLiveSet(t, "oxygen", 3, 4))
   expect_equal(t$agent, "sevoflurane")
-  # a stanpumpR link starts on one agent, whatever a timeline says
-  expect_equal(nrow(gasLiveFromLink(gasLiveCaseQuery(s))$session$agents), 1)
+  # a stanpumpR link, which carries no timeline, starts on one agent
+  expect_equal(nrow(gasLiveFromLink(sub("^[^?]*", "", gasEngineStanpumpRLink(s, 10, base = "")))$session$agents), 1)
   # an unreadable timeline is not taken
   expect_null(gasLiveAgentTimeline(list(Time = c(0, 5), agent = c("sevoflurane", "propofol"))))
   expect_null(gasLiveAgentTimeline(list(Time = c(1, 5), agent = c("sevoflurane", "desflurane"))))
@@ -530,12 +530,19 @@ test_that("GasEngineR's own address comes from the session's client data", {
 })
 
 test_that("Copy a link to this case sends the page a link to GasEngineR", {
-  local_mocked_bindings(helpSearchIndexBuild = function(...) invisible(FALSE))
+  local_mocked_bindings(helpSearchIndexBuild = function(...) invisible(FALSE),
+                        gasEngineOwnAddress = function(...) "https://gas.example.org/")
   shiny::testServer(gasEngineServer, {
     sent <- list()
     session$sendCustomMessage <- function(type, message) sent[[length(sent) + 1]] <<- list(type = type, message = message)
     session$setInputs(gasWeight = 70, gasAge = 40, gasHeight = 170, gasSex = "male", gasReady = 1)
-    session$setInputs(gasShareAt = list(time = 120, at = 1))
+    run <- Filter(function(m) m$type == "gas-run", sent)
+    g <- run[[length(run)]]$message$generation
+    # one read from a run the page no longer shows is dropped (CodeRabbit on
+    # PR 1217)
+    session$setInputs(gasShareAt = list(time = 120, generation = g - 1, at = 1))
+    expect_length(Filter(function(m) m$type == "gas-share", sent), 0)
+    session$setInputs(gasShareAt = list(time = 120, generation = g, at = 2))
     share <- Filter(function(m) m$type == "gas-share", sent)
     expect_length(share, 1)
     expect_match(share[[1]]$message$url, "gasAt=2", fixed = TRUE)
@@ -555,4 +562,13 @@ test_that("a shared link reopens on the agent drawn at the time shown (Devin's r
   # shared before the change: the agent drawn then
   earlier <- gasLiveFromAddress(sub("^[^?]*", "", gasEngineShareLink(s, 3, "https://g.example/")))
   expect_equal(earlier$session$agent, "sevoflurane")
+  # the agent timeline goes with it, so a rewind in the opened case to before
+  # the change draws the agent of that time (CodeRabbit on PR 1217)
+  expect_equal(later$session$agents$agent, c("sevoflurane", "desflurane"))
+  expect_equal(earlier$session$agents$agent, "sevoflurane")
+  r <- gasLiveRewind(later$session, 3)
+  expect_equal(later$session$agent, "sevoflurane")
+  # a link only to http elsewhere is not made (gasEngineUrlAccepted())
+  expect_false(gasEngineUrlAccepted("http://gas.example.org/"))
+  expect_true(gasEngineUrlAccepted("http://127.0.0.1:4321/"))
 })
