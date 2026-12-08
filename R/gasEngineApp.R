@@ -134,6 +134,10 @@ gasLiveControls <- function() list(
   gasBicarbonate = list(field = "bicarbonate", label = "Bicarbonate (mEq/L)",
                         scale = 1, min = GAS_BICARBONATE_MIN, max = GAS_BICARBONATE_MAX,
                         step = GAS_BICARBONATE_STEP),
+  # the dead space, percent of each breath (gasDeadSpace(); 2026-12-07)
+  gasDeadSpace = list(field = "deadSpace", label = "Dead space (% of each breath)",
+                      scale = 100, min = 100 * GAS_DEAD_SPACE_MIN, max = 100 * GAS_DEAD_SPACE_MAX,
+                      step = 100 * GAS_DEAD_SPACE_STEP),
   gasEndobronchial = list(field = "endobronchial", label = "Endobronchial intubation",
                           scale = 1, min = 0, max = 1, step = 1))
 

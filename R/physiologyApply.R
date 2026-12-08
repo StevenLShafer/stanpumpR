@@ -94,6 +94,7 @@ physiologyPanelSettingsFrom <- function(input, oldShunt = FALSE)
     metabolism = metabolismFromInput(get("physiology_metabolism")),
     respiratoryQuotient = respiratoryQuotientFromInput(get("physiology_rq")),
     bicarbonate = bicarbonateFromInput(get("physiology_bicarbonate")),
+    deadSpace = deadSpaceFromInput(get("physiology_deadspace")),
     shunt = shunt))
 }
 
@@ -165,6 +166,7 @@ physiologyControlsShow <- function(session, settings, ieRatio = NULL)
   updateSliderInput(session, "physiology_metabolism", value = x[["metabolism"]])
   updateSliderInput(session, "physiology_rq", value = x[["respiratoryQuotient"]])
   updateSliderInput(session, "physiology_bicarbonate", value = x[["bicarbonate"]])
+  updateSliderInput(session, "physiology_deadspace", value = round(100 * x[["deadSpace"]]))
   if (!is.null(ieRatio))
     updateSelectInput(session, "physiology_ie", selected = checkIERatio(ieRatio))
   invisible(x)
@@ -201,5 +203,5 @@ PHYSIOLOGY_CONTROL_INPUTS <- c(paste0("physiology_", c("liver", "renal", "cardia
                                "physiology_temperature", "physiology_altitude",
                                "endobronchialIntubation", "physiology_shunt",
                                "physiology_haemoglobin", "physiology_metabolism",
-                               "physiology_rq", "physiology_bicarbonate", "physiology_ie",
+                               "physiology_rq", "physiology_bicarbonate", "physiology_deadspace", "physiology_ie",
                                "physiologyTime", "physiologyApply")

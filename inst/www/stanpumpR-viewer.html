@@ -7061,7 +7061,7 @@ function runProblem(r) {
 // last five were not checked, and a string there threw in toFixed
 // (Antigravity's round-6 audit, V-08).
 const PHYSIOLOGY_NUMBERS = ['liver', 'renal', 'cardiac', 'gi', 'temperature', 'altitude', 'pressure', 'shunt',
-    'metabolism', 'respiratoryQuotient', 'haemoglobin', 'bicarbonate', 'ieRatio'];
+    'metabolism', 'respiratoryQuotient', 'haemoglobin', 'bicarbonate', 'ieRatio', 'deadSpace'];
 
 // The run's text and patient, checked for every kind of run: what the page
 // shows of them is then a checked number or plain text.
@@ -7146,6 +7146,9 @@ function physiologyLine(ph) {
         items.push(['Hb', `${ph.haemoglobin} g/dL`, true]);
     if (ph.bicarbonate != null && Math.abs(ph.bicarbonate - 24) >= 1e-9)
         items.push(['Bicarbonate', `${ph.bicarbonate} mEq/L`, true]);
+    // the dead space, percent of each breath, likewise (GasEngineR, 2026-12-07)
+    if (ph.deadSpace != null && Math.abs(ph.deadSpace - 30) >= 1e-9)
+        items.push(['Dead space', `${ph.deadSpace}%`, true]);
     if (ph.ieRatio != null && Math.abs(ph.ieRatio - 2) >= 1e-9)
         items.push(['I:E', `1:${ph.ieRatio}`, true]);
     return items.map(([k, v, off]) => `<span class="${off ? 'off' : ''}">${escapeHtml(k)} ${escapeHtml(v)}</span>`).join(' · ');
@@ -7164,7 +7167,8 @@ function physiologyOff(ph) {
         (ph.metabolism != null && Math.abs(ph.metabolism - 1) >= 1e-9) ||
         (ph.respiratoryQuotient != null && Math.abs(ph.respiratoryQuotient - 0.8) >= 1e-9) ||
         (ph.haemoglobin != null && Math.abs(ph.haemoglobin - 15) >= 1e-9) ||
-        (ph.bicarbonate != null && Math.abs(ph.bicarbonate - 24) >= 1e-9);
+        (ph.bicarbonate != null && Math.abs(ph.bicarbonate - 24) >= 1e-9) ||
+        (ph.deadSpace != null && Math.abs(ph.deadSpace - 30) >= 1e-9);
     // Not the I:E ratio: it is one setting for the whole run, not an event's,
     // so a run at 1:1 whose only event is at 30 minutes read "(physiology
     // event at 0:00)" (Gemini's round-5 audit, E-04). The line still shows it.

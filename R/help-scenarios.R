@@ -1695,7 +1695,9 @@ helpPhysiologyEventText <- function(settings) {
     if (x[["respiratoryQuotient"]] != normal[["respiratoryQuotient"]])
       sprintf("respiratory quotient %s", format(x[["respiratoryQuotient"]])),
     if (x[["bicarbonate"]] != normal[["bicarbonate"]])
-      sprintf("bicarbonate %s mEq/L", format(x[["bicarbonate"]]))
+      sprintf("bicarbonate %s mEq/L", format(x[["bicarbonate"]])),
+    if (x[["deadSpace"]] != normal[["deadSpace"]])
+      sprintf("dead space %s%%", format(round(100 * x[["deadSpace"]])))
   )
   if (!length(parts)) return("Normal physiology")
   out <- paste(parts, collapse = ", ")

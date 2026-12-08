@@ -544,8 +544,9 @@ test_that("the email workbook records the physiology sliders", {
   # endobronchial intubation with its shunt fraction (R/endobronchial.R)
   # and the haemoglobin (R/arterialOxygen.R), and the I:E ratio
   # (R/gasProperties.R), and the metabolism and the respiratory quotient,
-  # and the bicarbonate (R/gasCarbonDioxide.R)
-  expect_equal(nrow(rows), length(PHYSIOLOGY_FACTORS) + 9)
+  # and the bicarbonate (R/gasCarbonDioxide.R), and the dead space
+  expect_equal(nrow(rows), length(PHYSIOLOGY_FACTORS) + 10)
+  expect_equal(rows$Value[grepl("Dead space", rows$Covariate)], "30")
   expect_equal(rows$Value[grepl("Bicarbonate", rows$Covariate)], "24")
   expect_equal(rows$Value[grepl("Metabolism", rows$Covariate)], "1")
   expect_equal(rows$Value[grepl("Respiratory quotient", rows$Covariate)], "0.8")
@@ -565,7 +566,7 @@ test_that("the email workbook records the physiology sliders", {
   expect_equal(rows$Value[rows$Covariate == "Liver function (multiple of normal)"], "normal")
   n <- length(PHYSIOLOGY_FACTORS)
   expect_true(all(physiologyCovariateRows(NULL)$Value[seq_len(n)] == "normal"))
-  expect_true(all(utils::head(physiologyCovariateRows("x", "y", "z")$Value, -7) == "unreadable"))
+  expect_true(all(utils::head(physiologyCovariateRows("x", "y", "z")$Value, -8) == "unreadable"))
 })
 
 # ---- Body temperature (Shafer, 2026-11-16) ----------------------------------

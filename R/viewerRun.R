@@ -834,7 +834,7 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
   deadSpace <- if (is.null(gr$deadSpace)) GAS_DEAD_SPACE_FRACTION else gr$deadSpace
   # Partial pressures at the body's altitude (R/altitude.R), so the vapour
   # delivered is in sea-level millilitres, as the amounts are
-  settings <- lapply(knots, function(k) gasSettingsAt(bySetting, k, deadSpace,
+  settings <- lapply(knots, function(k) gasSettingsAt(bySetting, k, gasDeadSpace(bodyAt(k), deadSpace),
                                                       gasPressureRatio(bodyAt(k)),
                                                       gasFreshGasExpansion(bodyAt(k)),
                                                       gasInspiratoryFraction(bodyAt(k)),
@@ -1123,6 +1123,8 @@ viewerPhysiologySteps <- function(events, start, body = NULL, end = Inf)
       # ratio is one setting for the run, not an event's
       step$haemoglobin <- unname(x[["haemoglobin"]])
       step$bicarbonate <- unname(x[["bicarbonate"]])
+      # the dead space, percent (gasDeadSpace())
+      step$deadSpace <- round(100 * unname(x[["deadSpace"]]))
       if (!is.null(body$ieRatio)) step$ieRatio <- body$ieRatio
     }
     step
@@ -1164,6 +1166,7 @@ viewerPhysiology <- function(physiology = NULL, body = NULL)
     # away from normal (Gemini's round-3 audit, G-03: it named none of them)
     out$haemoglobin <- if (is.null(body$haemoglobin)) ARTERIAL_OXYGEN_HAEMOGLOBIN else body$haemoglobin
     out$bicarbonate <- if (is.null(body$bicarbonate)) GAS_BICARBONATE_DEFAULT else body$bicarbonate
+    out$deadSpace <- round(100 * gasDeadSpace(body))
     if (!is.null(body$ieRatio)) out$ieRatio <- body$ieRatio
   }
   out

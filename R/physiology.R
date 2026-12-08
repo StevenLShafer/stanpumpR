@@ -1219,6 +1219,25 @@ physiologyPanel <- function()
             "drug."),
       placement = "right"
     ),
+    # Dead space (gasDeadSpace(); Shafer, 2026-12-07, after Richard Epstein's
+    # review)
+    fieldHelp(
+      sliderInput(
+        inputId = "physiology_deadspace",
+        label = "Dead space (% of each breath)",
+        min = 100 * GAS_DEAD_SPACE_MIN, max = 100 * GAS_DEAD_SPACE_MAX,
+        value = 100 * GAS_DEAD_SPACE_FRACTION, step = 100 * GAS_DEAD_SPACE_STEP
+      ),
+      paste("The share of each breath that exchanges no gas, 30% normally.",
+            "Above 30% the excess is alveolar dead space, lungs ventilated and",
+            "not perfused, as in Trendelenburg or reverse Trendelenburg, a",
+            "pulmonary embolism or a low cardiac output: the alveolar",
+            "ventilation falls, so the arterial carbon dioxide rises and the",
+            "agent washes in and out more slowly, and the end-tidal carbon",
+            "dioxide falls further below the arterial. Below 30% the",
+            "anatomical dead space is less."),
+      placement = "right"
+    ),
     fieldHelp(
       selectInput(
         inputId = "physiology_ie",
@@ -1374,7 +1393,7 @@ physiologyCovariateRows <- function(physiology, temperature = NULL,
                                     events = NULL, haemoglobin = NULL,
                                     shunt = NULL, ieRatio = NULL,
                                     metabolism = NULL, respiratoryQuotient = NULL,
-                                    bicarbonate = NULL)
+                                    bicarbonate = NULL, deadSpace = NULL)
 {
   # With physiology events after time 0 (R/physiologyEvents.R) the
   # simulation ran at normal physiology until the first event and each
@@ -1409,7 +1428,8 @@ physiologyCovariateRows <- function(physiology, temperature = NULL,
                            "I:E ratio, inhaled anesthetics",
                            "Metabolism (multiple of normal), inhaled anesthetics",
                            "Respiratory quotient, inhaled anesthetics",
-                           "Bicarbonate (mEq/L), arterial pH"),
+                           "Bicarbonate (mEq/L), arterial pH",
+                           "Dead space (% of each breath), inhaled anesthetics"),
              Value = c(unname(value), if (is.null(t)) "unreadable" else format(t),
                        if (is.null(h)) "unreadable" else
                          sprintf("%s (%.0f Torr)", format(h), barometricPressure(h)),
@@ -1422,7 +1442,9 @@ physiologyCovariateRows <- function(physiology, temperature = NULL,
                        paste0("1:", format(ieRatioFromInput(ieRatio))),
                        format(metabolismFromInput(metabolism)),
                        format(respiratoryQuotientFromInput(respiratoryQuotient)),
-                       format(bicarbonateFromInput(bicarbonate))),
+                       format(bicarbonateFromInput(bicarbonate)),
+                       format(round(100 * (if (is.null(deadSpace)) GAS_DEAD_SPACE_FRACTION
+                                           else deadSpace)))),
              stringsAsFactors = FALSE)
 }
 

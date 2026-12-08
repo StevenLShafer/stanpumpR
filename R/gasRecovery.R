@@ -457,13 +457,13 @@ gasWashout <- function(sim, gasDose, weight = 70, cardiacOutput = NULL,
       if (rebreathing && gasVapourAdds(body) && !is.null(settings[[g]]) &&
           g %in% setdiff(potentAgents(), "nitrousOxide"))
         settings[[g]]$Dose <- 0 * settings[[g]]$Dose
-      s <- gasSettingsAt(settings, changes[iv], deadSpace, gasPressureRatio(body),
+      s <- gasSettingsAt(settings, changes[iv], gasDeadSpace(body, deadSpace), gasPressureRatio(body),
                          gasFreshGasExpansion(body), gasInspiratoryFraction(body),
                          gasVapourAdds(body))
       # With no rebreathing the fresh gas has been turned up to the least
       # flow that stops it, and the ventilation delivered is what that flow
       # gives (gasWashoutVentilation())
-      if (!rebreathing) s$VA <- gasWashoutVentilation(s$MVset, deadSpace, body, s$compensated,
+      if (!rebreathing) s$VA <- gasWashoutVentilation(s$MVset, gasDeadSpace(body, deadSpace), body, s$compensated,
                                                       current = s$VA)
       # Agent inflow off, no coupling.  "open" is the no-rebreathing limit:
       # the patient inspires fresh gas only, whatever the flow.
@@ -941,12 +941,12 @@ gasCoupledRecovery <- function(washout, off, target, threshold, maxPoints = 120)
     rows <- which(washout$interval[idx] == iv & is.na(out))
     if (length(rows) == 0) next
     t0 <- washout$changes[iv]
-    s  <- gasSettingsAt(washout$bySetting, t0, washout$deadSpace, ratio,
+    s  <- gasSettingsAt(washout$bySetting, t0, gasDeadSpace(body, washout$deadSpace), ratio,
                         gasFreshGasExpansion(body), gasInspiratoryFraction(body),
                         gasVapourAdds(body))
     # The fresh gas is turned up to the least flow that stops rebreathing,
     # and the washout runs at the ventilation that flow delivers
-    s$VA <- gasWashoutVentilation(s$MVset, washout$deadSpace, body, s$compensated,
+    s$VA <- gasWashoutVentilation(s$MVset, gasDeadSpace(body, washout$deadSpace), body, s$compensated,
                                   current = s$VA)
 
     # Fresh gas once `off` is off.  The carrier flows that remain keep their

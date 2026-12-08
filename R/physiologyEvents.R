@@ -121,7 +121,7 @@ PHYSIOLOGY_EVENT_MAX <- 50L
 #' @keywords internal
 PHYSIOLOGY_EVENT_FIELDS <- c(names(PHYSIOLOGY_DEFAULT), "altitude", "endobronchial",
                              "haemoglobin", "shunt", "metabolism", "respiratoryQuotient",
-                             "bicarbonate")
+                             "bicarbonate", "deadSpace")
 
 #' Normal physiology as a physiology event's settings
 #' @keywords internal
@@ -129,7 +129,7 @@ physiologyEventNormal <- function()
   c(PHYSIOLOGY_DEFAULT, altitude = ALTITUDE_DEFAULT, endobronchial = 0,
     haemoglobin = ARTERIAL_OXYGEN_HAEMOGLOBIN, shunt = GAS_SHUNT_ANESTHESIA,
     metabolism = GAS_METABOLISM_DEFAULT, respiratoryQuotient = GAS_RESPIRATORY_QUOTIENT,
-    bicarbonate = GAS_BICARBONATE_DEFAULT)
+    bicarbonate = GAS_BICARBONATE_DEFAULT, deadSpace = GAS_DEAD_SPACE_FRACTION)
 
 #' Check one physiology event's settings
 #'
@@ -160,6 +160,9 @@ checkPhysiologyEvent <- function(x)
   out[["respiratoryQuotient"]] <- checkRespiratoryQuotient(out[["respiratoryQuotient"]])
   # The plasma bicarbonate the pH is computed from (R/gasCarbonDioxide.R)
   out[["bicarbonate"]] <- checkBicarbonate(out[["bicarbonate"]])
+  # The dead space, a fraction of each breath (gasDeadSpace(); one not given,
+  # as in a link made before it existed, is the normal 30%)
+  out[["deadSpace"]] <- checkDeadSpace(out[["deadSpace"]])
   # The shunt fraction (a fraction, 0 to 0.5).  One not given is the state's
   # default, 10% under anesthesia and 50% with the tube (gasShuntDefault()),
   # so a link made when the shunt existed only with the tube reads as it did
@@ -294,7 +297,8 @@ physiologyEventSummary <- function(x, gas = TRUE)
                        format(round(100 * x[["shunt"]], 1)), format(x[["haemoglobin"]])),
                sprintf("Metabolism %s, respiratory quotient %s", mult(x[["metabolism"]]),
                        format(x[["respiratoryQuotient"]])),
-               sprintf("Bicarbonate %s mEq/L", format(x[["bicarbonate"]])))
+               sprintf("Bicarbonate %s mEq/L", format(x[["bicarbonate"]])),
+               sprintf("Dead space %s%%", format(round(100 * x[["deadSpace"]]))))
   paste(parts, collapse = ", ")
 }
 

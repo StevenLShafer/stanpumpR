@@ -1646,6 +1646,11 @@ app_server <- function(input, output, session) {
       metabolism = metabolism(),
       respiratoryQuotient = respiratoryQuotient(),
       bicarbonate = bicarbonate(),
+      # the dead space at the start: an event at 0 alone is not among
+      # physiologyEvents() (physiologyEventsAfterStart()), and a later
+      # event's return to 30% is that event's own (simulateGases(); Devin on
+      # PR 1224)
+      deadSpace = deadSpace(),
       physiologyEvents = physiologyEvents(),
       age     = age(),
       maximum = maximum,
@@ -1800,6 +1805,8 @@ app_server <- function(input, output, session) {
   respiratoryQuotient <- reactive(physiologyStart()[["respiratoryQuotient"]])
   # Plasma bicarbonate (R/gasCarbonDioxide.R): the arterial pH
   bicarbonate <- reactive(physiologyStart()[["bicarbonate"]])
+  # The dead space, a fraction of each breath (gasDeadSpace())
+  deadSpace <- reactive(physiologyStart()[["deadSpace"]])
   # The shunt, a fraction of cardiac output (R/endobronchial.R)
   shunt <- reactive(physiologyStart()[["shunt"]])
   # The I:E ratio applied, ieRatio(), is defined before helpServer(), whose
@@ -1916,6 +1923,7 @@ app_server <- function(input, output, session) {
                      haemoglobin() != ARTERIAL_OXYGEN_HAEMOGLOBIN ||
                      metabolism() != GAS_METABOLISM_DEFAULT ||
                      respiratoryQuotient() != GAS_RESPIRATORY_QUOTIENT ||
+                     deadSpace() != GAS_DEAD_SPACE_FRACTION ||
                      # the I:E ratio moves the ventilation delivered, so every
                      # agent; the bicarbonate moves the blood gases alone
                      # (Gemini's round-4 audit, D-01)
@@ -2216,7 +2224,8 @@ app_server <- function(input, output, session) {
         haemoglobin() != ARTERIAL_OXYGEN_HAEMOGLOBIN || ieRatio() != GAS_IE_DEFAULT ||
         metabolism() != GAS_METABOLISM_DEFAULT ||
         respiratoryQuotient() != GAS_RESPIRATORY_QUOTIENT ||
-        bicarbonate() != GAS_BICARBONATE_DEFAULT
+        bicarbonate() != GAS_BICARBONATE_DEFAULT ||
+        deadSpace() != GAS_DEAD_SPACE_FRACTION
       if (!gasChanged) return(NULL)
       tryCatch({
         DT <- doseTableIV()
@@ -2833,6 +2842,7 @@ app_server <- function(input, output, session) {
       metabolism = metabolism(),
       respiratoryQuotient = respiratoryQuotient(),
       bicarbonate = bicarbonate(),
+      deadSpace = deadSpace(),
       physiologyEvents = physiologyEvents(),
       # Whether each companion model was actually drawn, not just its box
       # ticked (companionGroupsShown()).
