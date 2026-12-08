@@ -16,7 +16,9 @@ A minute or two before that happens, a band appears at the foot of the page offe
 
 When a session has closed, the card that appears offers **Reload this case**, which brings everything back: the patient, the doses, the events, the options. stanpumpR also keeps the case in the browser itself, so if you reload the page some other way — the browser's own reload button, closing the tab and opening stanpumpR again — it offers to restore the case you had open. This matters most at stanpumpR.io, which shows the program inside a frame: the address bar there stays at stanpumpr.io whatever you do, so the browser's reload button has nothing to reopen and the case in the browser's own storage is what brings it back.
 
-The kept case is held on your own computer, in the browser's storage for this site, and nowhere else: nothing of a session is kept on the server. It holds the same patient covariates and doses the address bar and your browser history already hold, it is forgotten after twelve hours, and **Start fresh** forgets it at once. On a shared workstation, clear the site's data as you would clear its history.
+The kept case is held on your own computer, in the browser's storage for this site, and nowhere else: nothing of a session is kept on the server. It holds the same patient covariates and doses the address bar and your browser history already hold, it is forgotten after twelve hours, and **Start fresh** forgets it at once. Deleting every drug from the dose table forgets it too, so a case you have cleared is not offered back. On a shared workstation, clear the site's data as you would clear its history.
+
+A browser set to refuse storage to a framed site keeps nothing, and then offers nothing: the grey card's **Reload this case** still works, because it reopens the address the frame itself is at.
 
 For a case you must not lose at all, email it to yourself from the Export panel before you put the tablet down: that email carries the link, and reopens the case months later.
 

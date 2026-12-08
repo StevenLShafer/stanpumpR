@@ -663,11 +663,21 @@ function caseWrite(kept) {
   });
 }
 
-function caseForget() {
-  ['sessionStorage', 'localStorage'].forEach(function(store) {
-    try { window[store].removeItem(CASE_KEY); } catch (err) { /* refused */ }
-  });
+// Forget a case: this tab's own always, and the one every tab shares only
+// when it is the same case.  The shared entry can belong to another tab's
+// work -- a second case whose tab has since been closed -- and answering an
+// offer for THIS case must not throw that away (Devin on PR 1234).
+function caseDrop(entry) {
+  try { sessionStorage.removeItem(CASE_KEY); } catch (err) { /* refused */ }
+  var shared = caseRead('localStorage');
+  if (entry && shared && (shared.at !== entry.at || shared.url !== entry.url)) return;
+  try { localStorage.removeItem(CASE_KEY); } catch (err) { /* refused */ }
 }
+
+// The case this page itself last wrote, or null while it has written none:
+// what tells a table emptied by hand from one empty because the page has
+// just started.
+var caseMine = null;
 
 // The case to offer, taken once, before the session writes its own empty
 // bookmark over it.  A page opened WITH a case is restoring one already, and
@@ -728,7 +738,7 @@ function caseOfferShow() {
   fresh.type = 'button';
   fresh.className = 'btn btn-outline-secondary ms-2';
   fresh.textContent = 'Start fresh';
-  fresh.addEventListener('click', function() { caseForget(); caseOfferHide(); });
+  fresh.addEventListener('click', function() { caseDrop(caseOffer); caseOfferHide(); });
   buttons.appendChild(restore);
   buttons.appendChild(fresh);
   card.appendChild(head);
@@ -736,12 +746,33 @@ function caseOfferShow() {
   card.appendChild(buttons);
   cover.appendChild(card);
   document.body.appendChild(cover);
+  caseHold();
   restore.focus();
 }
 
 function caseOfferHide() {
   var cover = document.getElementById('session-restore');
   if (cover) cover.parentNode.removeChild(cover);
+  caseRelease();
+}
+
+// While one of these cards is up the rest of the page is inert, as under the
+// Working cover.  Without it the startup drug menu, a Bootstrap modal, keeps
+// the keyboard focus inside itself and Tab never reaches Restore this case
+// (Devin on PR 1234); inert also takes the page behind out of the focus
+// order altogether, so the two do not fight over it.
+var caseInerted = [];
+function caseHold() {
+  if (caseInerted.length) return;
+  Array.prototype.forEach.call(document.body.children, function(child) {
+    if (child.id === 'session-restore' || child.id === 'session-closed' || child.inert) return;
+    child.inert = true;
+    caseInerted.push(child);
+  });
+}
+function caseRelease() {
+  caseInerted.forEach(function(el) { el.inert = false; });
+  caseInerted = [];
 }
 
 $(document).on('keydown', function(e) {
@@ -805,6 +836,8 @@ function caseDisconnectedShow() {
   card.appendChild(buttons);
   cover.appendChild(card);
   document.body.appendChild(cover);
+  // the session behind is over: nothing there is worth reaching
+  caseHold();
   again.focus();
 }
 
@@ -929,15 +962,22 @@ if (window.Shiny && Shiny.addCustomMessageHandler) {
       caseWrite({at: Date.now(), url: null});
       return;
     }
-    // Nothing worth keeping yet (no drug in the table): the entry is left
-    // alone, because a session cut off and reloaded starts empty, and
-    // clearing here would destroy the case about to be offered.
-    if (typeof message.url !== 'string' || !caseOwnUrl(message.url)) return;
-    caseWrite({
+    // No drug in the table.  Which of two things that is depends on whether
+    // this page ever had a case: a session cut off and reloaded starts
+    // empty, and clearing then would destroy the case about to be offered;
+    // but a table the user emptied by hand (Delete All Doses) is the case
+    // being thrown away, and offering it back after a reload would undo
+    // that and lose everything done since (Devin on PR 1234).
+    if (typeof message.url !== 'string' || !caseOwnUrl(message.url)) {
+      if (caseMine) { caseDrop(caseMine); caseMine = null; }
+      return;
+    }
+    caseMine = {
       at: Date.now(),
       url: message.url,
       label: typeof message.label === 'string' ? message.label : '',
       drugs: Number(message.drugs) || 0
-    });
+    };
+    caseWrite(caseMine);
   });
 }

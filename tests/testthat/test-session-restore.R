@@ -215,12 +215,12 @@ test_that("a case the server could not save leaves a tombstone, and no offer", {
   expect_false(out$offered)
 })
 
-test_that("a table with no drug leaves the kept case alone", {
+test_that("a table with no drug leaves a case this page did not write alone", {
   skipWithoutNode()
   # The reload that follows a disconnection starts empty: this is the moment
   # the case must not be thrown away
   out <- appJS(paste0(
-    saveCase("https://host/app/?DT=1", "propofol", 1),
+    "sessionStorage.setItem(KEY, JSON.stringify({at: Date.now() - 60000, url: 'https://host/app/?DT=1'}));",
     "messages['stanpumpR-save-case']({tooLong: false});",
     "messages['stanpumpR-save-case']({url: null, tooLong: false});",
     "return caseKept().url;"))
@@ -319,6 +319,74 @@ test_that("a page the browser put aside and showed again still answers", {
     "fire('shiny:disconnected');",
     "return !!document.getElementById('session-closed');"))
   expect_true(out)
+})
+
+test_that("a table emptied by hand throws the case away; one empty at startup does not", {
+  skipWithoutNode()
+  # Delete All Doses commits a table with no drug (deleteDrugDoses()).  The
+  # case must not be offered back after a reload, which would undo the
+  # deletion and lose everything done since (Devin on PR 1234)
+  emptied <- appJS(paste0(
+    saveCase("https://host/app/?DT=1"),
+    "messages['stanpumpR-save-case']({tooLong: false});",
+    "return caseKept();"))
+  expect_null(emptied)
+  # but a page that has saved nothing of its own is a session just started,
+  # and the case it is about to be offered stays
+  kept <- appJS(paste0(
+    "sessionStorage.setItem(KEY, JSON.stringify({at: Date.now() - 60000, url: 'https://host/app/?DT=1'}));",
+    "messages['stanpumpR-save-case']({tooLong: false});",
+    "return caseKept().url;"))
+  expect_equal(kept, "https://host/app/?DT=1")
+})
+
+test_that("answering for one case does not throw away another tab's", {
+  skipWithoutNode()
+  # The shared entry can belong to a second case whose tab has been closed
+  # (Devin on PR 1234)
+  out <- appJS(paste(
+    "localStorage.setItem(KEY, JSON.stringify({at: Date.now() - 30000, url: 'https://host/app/?DT=2', label: 'B'}));",
+    "domReady();",
+    "document.getElementById('session-restore').walk(function (e) {",
+    "  if (e.textContent === 'Start fresh') e.click(); return false; });",
+    "return {session: sessionStorage.getItem(KEY), shared: JSON.parse(localStorage.getItem(KEY)).url};"),
+    seed = paste0("sessionStorage.setItem(KEY, JSON.stringify({at: Date.now() - 60000,",
+                  " url: 'https://host/app/?DT=1', label: 'A'}));"))
+  expect_null(out$session)
+  expect_equal(out$shared, "https://host/app/?DT=2")
+  # and when the shared entry IS the one offered, it goes
+  gone <- appJS(paste(
+    "domReady();",
+    "document.getElementById('session-restore').walk(function (e) {",
+    "  if (e.textContent === 'Start fresh') e.click(); return false; });",
+    "return [sessionStorage.getItem(KEY) === null, localStorage.getItem(KEY) === null];"),
+    seed = paste0("const one = JSON.stringify({at: Date.now() - 60000, url: 'https://host/app/?DT=1'});",
+                  "sessionStorage.setItem(KEY, one); localStorage.setItem(KEY, one);"))
+  expect_true(all(gone))
+})
+
+test_that("the page behind a card is inert, so the keyboard reaches its buttons", {
+  skipWithoutNode()
+  # The startup drug menu is a Bootstrap modal, which keeps the focus inside
+  # itself: Tab never reached Restore this case (Devin on PR 1234)
+  out <- appJS(paste(
+    "const page = document.createElement('div'); document.body.appendChild(page);",
+    "domReady();",
+    "const held = page.inert === true;",
+    "document.getElementById('session-restore').walk(function (e) {",
+    "  if (e.textContent === 'Start fresh') e.click(); return false; });",
+    "return {held: held, released: page.inert !== true};"),
+    seed = paste0("sessionStorage.setItem(KEY, JSON.stringify({at: Date.now() - 60000,",
+                  " url: 'https://host/app/?DT=1'}));"))
+  expect_true(out$held)
+  expect_true(out$released)
+  # the disconnect card holds the page too, and keeps it held
+  closed <- appJS(paste0(
+    "const page = document.createElement('div'); document.body.appendChild(page);",
+    saveCase("https://host/app/?DT=1"),
+    "fire('shiny:disconnected');",
+    "return page.inert === true;"))
+  expect_true(closed)
 })
 
 test_that("a case that was too long to save is said to be, not promised back", {
