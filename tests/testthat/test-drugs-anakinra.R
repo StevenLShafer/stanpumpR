@@ -69,7 +69,8 @@ test_that("intravenous: Table 1 anchored at Galea 2011's cohort, the published v
                               size$clearance / cohortIV$clearance,
                               size$clearance / cohortIV$clearance))
   # the cohort: 7 men and 18 women of 73.4 kg and 53 years, NCD-RisC's UK heights
-  expect_equal(unlist(cohortIV), c(volume = 0.8703, clearance = 0.9010), tolerance = 1e-3)
+  expect_equal(unlist(cohortIV[c("volume", "clearance")]), c(volume = 0.8703, clearance = 0.9010),
+               tolerance = 1e-3)
   expect_equal(getDrugPK("anakinra", 70, 170, 35, "male")$routes, ROUTE_SC)
 })
 

@@ -83,6 +83,10 @@ pkSizeFactors <- function(weight, height, age, sex, adjustToFFM = TRUE,
   if (isTRUE(adjustToFFM)) {
     volume <- ffm / FFM_REFERENCE
     clearance <- volume^0.75
+    # A child under PEDIATRIC_SCALING_AGE scaled from an adult anchor: no
+    # maturation is applied here, and getDrugPK() says so
+    # (R/pediatricScaling.R)
+    pediatricScalingTraceRecord(age, cohort)
     if (!is.null(cohort)) {
       volume <- volume / cohort$volume
       clearance <- clearance / cohort$clearance
@@ -135,6 +139,11 @@ cohortSizeFactors <- function(weight = NULL, age = NULL, men = NULL, women = NUL
                         height = height, bmi = bmi))
   total <- 0
   sums <- c(volume = 0, clearance = 0)
+  ageSum <- 0
+  # The cohort's own patients are not the patient: what they record is not a
+  # child scaled from adults (R/pediatricScaling.R)
+  traced <- pediatricScalingTraceRecorded()
+  on.exit(.pediatricScalingTrace$child <- traced, add = TRUE)
   for (g in groups) {
     h <- g$height
     if (is.null(h)) {
@@ -148,13 +157,16 @@ cohortSizeFactors <- function(weight = NULL, age = NULL, men = NULL, women = NUL
       if (n == 0) next
       f <- pkSizeFactors(g$weight, h, g$age, sex, TRUE)
       sums <- sums + n * c(log(f$volume), log(f$clearance))
+      ageSum <- ageSum + n * g$age
       total <- total + n
     }
   }
   if (total == 0)
     stop("cohortSizeFactors() needs a cohort of at least one man or woman")
   mix <- exp(sums / total)
-  list(volume = unname(mix[1]), clearance = unname(mix[2]))
+  # age: the cohort's typical age, read by R/pediatricScaling.R (a cohort of
+  # children is not an adult anchor)
+  list(volume = unname(mix[1]), clearance = unname(mix[2]), age = ageSum / total)
 }
 
 #' The size factors of one sex of a source cohort
