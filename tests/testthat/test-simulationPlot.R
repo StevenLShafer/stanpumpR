@@ -431,3 +431,69 @@ test_that("a name too long for its panel at the smallest strip size is broken on
   lines <- unlist(strsplit(wrapped, "\n", fixed = TRUE))
   expect_lte(max(nchar(lines)) * STRIP_CHAR_EM * size, panelPx)
 })
+# A panel that carries no drug concentration must carry no band.
+#
+# Every synthetic panel's row of plotTable is made by copying the FIRST drug's
+# row (newplotTable <- plotTable[1, ]) and overwriting the fields that differ.
+# The band is computed from `typical` further down (bands$midLow is typical
+# * 0.95), so a row that keeps the copied value is given that drug's band.  On
+# the Events panel the band is drawn in white and cannot be seen, but it still
+# sets the panel's scale: with propofol first the panel ran from 0 to 3.15
+# where it is meant to run from 0 to 1, and the four rows of event labels that
+# eventLabelY() places at 0.875 down to 0.125 were squeezed into its bottom
+# third, where they overlapped.  The interaction panel had it too, so a
+# probability was drawn from 0 to 3 with a band at 3.
+test_that("the Events and interaction panels keep their own 0 to 1 scale", {
+
+  local_mocked_bindings(outputComments = function(...) {})
+
+  # propofol first, so the copied row carries a band of 2.5 to 4 mcg/mL
+  doseTable <- data.frame(
+    Drug  = c("propofol", "remifentanil"),
+    Time  = c(0, 0),
+    Dose  = c(2, 1),
+    Units = c("mg/kg", "mcg/kg"),
+    stringsAsFactors = FALSE
+  )
+  eventTable <- data.frame(
+    Time  = c(0, 5, 10, 15, 20),
+    Event = c("Induction", "Intubation", "Incision", "Closing", "Extubation"),
+    stringsAsFactors = FALSE
+  )
+
+  newDrugs <- recalculatePK(NULL, getDrugDefaultsGlobal(FALSE), doseTable,
+                            35, 70, 170, "male")
+  drugs <- processdoseTable(doseTable, eventTable, newDrugs, 30, FALSE)
+  p <- simulationPlot(
+    drugs         = drugs,
+    events        = eventTable,
+    drugDefaults  = getDrugDefaultsGlobal(FALSE),
+    eventDefaults = getEventDefaults(),
+    plotEvents    = TRUE,
+    plotInteraction = TRUE
+  )
+
+  # The first drug really does carry a band well outside 0 to 1, or the test
+  # would pass whether or not the row was cleared
+  dd <- getDrugDefaultsGlobal(FALSE)
+  expect_gt(dd$Typical[dd$Drug == "propofol"], 1)
+
+  built <- ggplot2::ggplot_build(p$plotObject)
+  panelOf <- function(wrap) {
+    k <- which(as.character(built$layout$layout$Wrap) == wrap)
+    expect_length(k, 1)
+    built$layout$panel_params[[k]]$y.range
+  }
+
+  # 0 to 1 with ggplot's 5% expansion either way.  Before the fix both were
+  # -0.1575 to 3.3075, the first drug's band of 2.85 to 3.15 expanded.
+  expect_equal(panelOf(PLOT_NAME_EVENTS), c(-0.05, 1.05), tolerance = 1e-8)
+  expect_equal(panelOf(PLOT_NAME_INTERACTION), c(-0.05, 1.05), tolerance = 1e-8)
+
+  # Every row of the four event labels is inside the panel and the rows are
+  # far enough apart to be read: eventLabelY() spaces them by
+  # EVENT_LABEL_ROW_SPACING of a panel that is one unit tall.
+  y <- eventLabelY(nrow(eventTable))
+  expect_true(all(y > 0 & y < 1))
+  expect_equal(min(diff(sort(unique(y)))), EVENT_LABEL_ROW_SPACING)
+})
