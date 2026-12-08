@@ -4283,7 +4283,7 @@ app_server <- function(input, output, session) {
             title = paste("Enter Target Effect Site Concentrations"),
             div(
               class = "fw-bold text-danger",
-              "Enter time and target concentration below. Decreasing targets are not supported: a target lower than the one before is raised to it. Doses are found with non-linear regression, which takes a moment to calculate. The suggestion will be good, but better algorithms likely exist."
+              "Enter time and target concentration below. A target may fall: the regimen turns the rate down, waits for the concentration to come down with it, and then holds the lower target, which it does less tightly than a rising one. Doses are found with non-linear regression, which takes a moment to calculate. The suggestion will be good, but better algorithms likely exist."
             ),
             selectInput(
               inputId = "targetDrug",
