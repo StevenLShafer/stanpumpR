@@ -54,7 +54,7 @@ At 70 kg the default ventilation is 5.71 L/min. With 2 L/min of fresh gas the de
 
     PH2O(T) = (47 / 47.103) × 6.1121 exp((18.678 - T / 234.5) (T / (257.14 + T))) × 0.750062   mmHg
 
-Buck's 1981 equation, scaled by 0.9978 so that 37 °C gives exactly 47 (28.3 at 28 °C, 35.6 at 32 °C, 49.6 at 38 °C). Read on the page images of the PDF Dr Shafer supplied on 2026-11-28 and built in piece 5: equation 3a with Table 2's curve e_w2, 6.1121 exp(17.368 T/(238.88 + T)) mb (`waterVapourPressure()`, `R/altitude.R`).
+The equation displayed is not in Buck 1981 (no row of his Table 2 has its coefficients) and is superseded; as built, Buck's curve e_w2 is scaled by 47/47.09 = 0.9981 so that 37 °C gives exactly 47 (28.3 at 28 °C, 35.6 at 32 °C, 49.6 at 38 °C). Read on the page images of the PDF Dr Shafer supplied on 2026-11-28 and built in piece 5: equation 3a with Table 2's curve e_w2, 6.1121 exp(17.368 T/(238.88 + T)) mb (`waterVapourPressure()`, `R/altitude.R`).
 
 The unit of tension stays 7.13 mmHg at every temperature. The vapour pressure enters only where the physics has it, the humidification of the inspired gas:
 
