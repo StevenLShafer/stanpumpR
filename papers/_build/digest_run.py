@@ -32,6 +32,30 @@ Usage: python digest_run.py [--cap N|all] [--dry]
 import datetime, io, json, os, re, shutil, socket, subprocess, sys, tarfile, time
 
 sys.stdout.reconfigure(encoding="utf-8")
+
+
+def no_quick_edit():
+    """Turn off QuickEdit in this run's console window.
+
+    A click in a Windows console with QuickEdit on starts a text selection, and while it lasts every write to the
+    console blocks, so the run stops at its next print with nothing to say why.  On 2026-12-06 a click froze a
+    batch at 23:55 for six and a half hours, its window titled "Select stanpumpR digests" (Shafer, 2026-12-07:
+    turn it off).  Only this window's mode changes; without a console (output redirected) there is nothing to do.
+    """
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
+        k = ctypes.windll.kernel32
+        h = k.GetStdHandle(-10)                  # STD_INPUT_HANDLE
+        mode = ctypes.c_uint32()
+        if h and k.GetConsoleMode(h, ctypes.byref(mode)):
+            k.SetConsoleMode(h, (mode.value | 0x0080) & ~0x0040)   # ENABLE_EXTENDED_FLAGS on, ENABLE_QUICK_EDIT_MODE off
+    except Exception:
+        pass
+
+
+no_quick_edit()
 HERE = os.path.dirname(os.path.abspath(__file__))
 ARCH = os.path.dirname(HERE)
 import cards                      # where the cards live, and how a run's cards reach the repository
