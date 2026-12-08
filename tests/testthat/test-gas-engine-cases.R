@@ -91,3 +91,9 @@ test_that("Open this case loads the case into GasEngineR", {
     expect_equal(case$patient$weight, 70)
   })
 })
+
+test_that("a scenario with no volatile agent is not a case (Devin's review of PR 1217)", {
+  expect_false("visualizer-nitrous-oxide" %in% vapply(gasLiveScenarios(), `[[`, "", "id"))
+  for (x in gasLiveScenarios())
+    expect_true(any(x$doses$Drug %in% GAS_LIVE_AGENTS & x$doses$Dose > 0), info = x$id)
+})

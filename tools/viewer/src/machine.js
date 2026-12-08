@@ -271,6 +271,9 @@ const Machine = {
         const title = this.html('div', 'mtitle', head, 'Anesthesia machine');
         this.html('span', '', title, 'stanpumpR · ' + this.describe());
         this.alarmBox = this.html('div', 'malarms', head);
+        // a new banner shows the alarms in force, not those of the one it replaced
+        // (Devin's review of PR 1217: an extension rebuilt it empty)
+        this.alarmsShown = null;
         this.alarmBox.setAttribute('role', 'status'); this.alarmBox.setAttribute('aria-live', 'polite');
         const clock = this.html('div', 'mclock mnum', head); this.html('span', '', clock, 'Time');
         this.clock = this.html('b', '', clock, '0:00:00');

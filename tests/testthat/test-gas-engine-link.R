@@ -542,3 +542,17 @@ test_that("Copy a link to this case sends the page a link to GasEngineR", {
     expect_match(share[[1]]$message$url, "^https?://")
   })
 })
+
+test_that("a shared link reopens on the agent drawn at the time shown (Devin's review of PR 1217)", {
+  s <- gasLiveNew()
+  gasLiveStart(s)
+  gasLiveSet(s, "sevoflurane", 2, 1)
+  gasLiveSet(s, "sevoflurane", 0, 4)
+  gasLiveSet(s, "desflurane", 6, 4)
+  expect_equal(s$agent, "desflurane")
+  later <- gasLiveFromAddress(sub("^[^?]*", "", gasEngineShareLink(s, 6, "https://g.example/")))
+  expect_equal(later$session$agent, "desflurane")
+  # shared before the change: the agent drawn then
+  earlier <- gasLiveFromAddress(sub("^[^?]*", "", gasEngineShareLink(s, 3, "https://g.example/")))
+  expect_equal(earlier$session$agent, "sevoflurane")
+})

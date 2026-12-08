@@ -709,3 +709,29 @@ test('on a narrow window the machine screen is drawn below the window buttons', 
   }
   assertClean(page);
 });
+
+// Devin's review of PR 1217: an alarm in force stays in the banner when an
+// extension rebuilds the screen, and the graphs escape the agent's name
+test('an alarm stays in the banner across a rebuild, and the graphs escape a run file\'s name', { skip }, async t => {
+  const page = await open(t, MACHINE, '?t=1&view=machine');
+  await page.waitForFunction('Machine.built');
+  await page.evaluate(() => {
+    const r = JSON.parse(JSON.stringify(Player.run));
+    r.machine.spo2 = r.machine.spo2.map(() => 84);
+    Player.load(r); Player.pause(); Player.seek(Player.run.t[2]);
+  });
+  await page.waitForFunction('Machine.built');
+  assert.match(await page.$eval('#machine .malarms', e => e.textContent), /SpO₂ low/);
+  // the screen rebuilt (as an extension's setRun does), the alarm unchanged
+  await page.evaluate(() => { Machine.build(); Player.seek(Player.run.t[3]); });
+  assert.match(await page.$eval('#machine .malarms', e => e.textContent), /SpO₂ low/);
+  // a name that is markup is drawn as text
+  const bad = await page.evaluate(() => {
+    const r = JSON.parse(JSON.stringify(Player.run));
+    r.drug = '<img src=x onerror="window.pwned=1">';
+    return Graphs.panels(r).map(p => p.title);
+  });
+  assert.ok(bad.every(title => !title.includes('<img')), 'the title is escaped');
+  assert.equal(await page.evaluate(() => window.pwned), undefined);
+  assertClean(page);
+});

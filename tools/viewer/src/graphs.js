@@ -20,7 +20,9 @@ const Graphs = {
         const n = r.t.length, C = TRENDS_COLOURS, out = [], m = r.machine || {};
         const ok = v => Array.isArray(v) && v.length === n && v.every(Number.isFinite);
         const top = (...vs) => { let x = 0; for (const v of vs) for (const y of v) if (y > x) x = y; return niceTop(x > 0 ? x : 1); };
-        const name = typeof r.drug === 'string' && r.drug ? r.drug[0].toUpperCase() + r.drug.slice(1).replace('nitrousOxide', 'nitrous oxide') : 'Agent';
+        // (escaped: the title is drawn as SVG markup, and a run file is
+        // untrusted; Devin's review of PR 1217)
+        const name = escapeHtml(typeof r.drug === 'string' && r.drug ? r.drug[0].toUpperCase() + r.drug.slice(1).replace('nitrousOxide', 'nitrous oxide') : 'Agent');
         // the agent: inspired, end-tidal and brain (the machine's end-tidal is
         // the plot's, diluted by the alveolar dead space; without the machine
         // part, the alveolar tension)
@@ -30,7 +32,10 @@ const Graphs = {
         else if (r.p && ok(r.p.circuit) && r.p.circuit.some(x => x > 0)) agent.push({ label: 'Insp', v: r.p.circuit, colour: C.inspired });
         if (g && ok(g.expired)) agent.push({ label: 'Exp', v: g.expired, colour: C.endTidal });
         else if (r.p && ok(r.p.lungs)) agent.push({ label: 'Alveolar', v: r.p.lungs, colour: C.endTidal });
-        if (r.p && ok(r.p.vrg)) agent.push({ label: 'Brain', v: r.p.vrg, colour: C.brain });
+        // the brain's own partial pressure; while the cardiac output splits the
+        // vessel-rich group, the group drawn is not the brain (gasEffectSite())
+        if (ok(r.brain)) agent.push({ label: 'Brain', v: r.brain, colour: C.brain });
+        else if (r.p && ok(r.p.vrg)) agent.push({ label: gasEffectSite(r) ? 'Brain' : 'Vessel-rich', v: r.p.vrg, colour: C.brain });
         if (agent.length) out.push({ key: 'agent', title: name, unit: '%', decimals: 2, lo: 0, hi: top(...agent.map(x => x.v)), series: agent });
         if (ok(m.mac)) out.push({ key: 'mac', title: 'MAC', unit: '', decimals: 2, lo: 0, hi: Math.max(1, top(m.mac)),
                                   series: [{ label: '', v: m.mac, colour: C.single }] });

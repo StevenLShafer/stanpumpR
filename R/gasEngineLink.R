@@ -332,7 +332,14 @@ gasEngineShareLink <- function(s, T, base)
 {
   T <- suppressWarnings(as.numeric(T))
   if (!(length(T) == 1 && is.finite(T) && T >= 0)) T <- 0
-  paste0(gasEngineStanpumpRLink(s, T, base = base), "&gasAt=",
+  # the agent drawn at that time (s$agents), which the dose table alone does
+  # not say after a vaporizer was changed (Devin's review of PR 1217)
+  agent <- if (!is.null(s$agents) && nrow(s$agents) > 0)
+    utils::tail(s$agents$agent[s$agents$Time <= T + 1e-9], 1) else s$agent
+  if (!length(agent)) agent <- s$agent
+  paste0(gasEngineStanpumpRLink(s, T, base = base),
+         "&gasAgent=", utils::URLencode(as.character(jsonlite::toJSON(agent, auto_unbox = TRUE)), reserved = TRUE),
+         "&gasAt=",
          utils::URLencode(as.character(jsonlite::toJSON(signif(T, 8), auto_unbox = TRUE, digits = NA)),
                           reserved = TRUE))
 }
