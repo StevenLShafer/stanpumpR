@@ -772,6 +772,15 @@ function caseHold() {
 }
 function caseRelease() {
   if (!caseInerted.length) return;
+  // The offer and the card share one hold, and the card outlives the offer:
+  // a connection that closes while the offer is up leaves the card behind
+  // when the offer is dismissed, and releasing then would make a session
+  // that has ended reachable again and send the focus back into it
+  // (CodeRabbit on PR 1234).  The card keeps the hold, and the focus.
+  if (document.getElementById('session-closed')) {
+    if (caseCardButton) caseCardButton.focus();
+    return;
+  }
   caseInerted.forEach(function(el) { el.inert = false; });
   caseInerted = [];
   // and the focus goes back into the dialog that had it, as it does when the
@@ -779,6 +788,10 @@ function caseRelease() {
   // 1234)
   workingRefocus();
 }
+
+// The disconnect card's button, while the card is up: what the focus goes to
+// when the offer above it is dismissed.
+var caseCardButton = null;
 
 $(document).on('keydown', function(e) {
   if (e.key === 'Escape' && document.getElementById('session-restore')) caseOfferHide();
@@ -841,7 +854,10 @@ function caseDisconnectedShow() {
   card.appendChild(buttons);
   cover.appendChild(card);
   document.body.appendChild(cover);
-  // the session behind is over: nothing there is worth reaching
+  // the session behind is over: nothing there is worth reaching.  The hold
+  // may be the restore offer's already, which is why caseRelease() checks
+  // for this card before it lets go.
+  caseCardButton = again;
   caseHold();
   again.focus();
 }

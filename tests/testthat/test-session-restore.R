@@ -397,6 +397,29 @@ test_that("the page behind a card is inert, so the keyboard reaches its buttons"
   expect_true(closed)
 })
 
+test_that("dismissing the offer over a disconnect card does not release the page", {
+  skipWithoutNode()
+  # The two share one hold and the card outlives the offer: releasing then
+  # would make a session that has ended reachable again and send the focus
+  # back into it (CodeRabbit on PR 1234)
+  out <- appJS(paste0(
+    "const page = document.createElement('div'); document.body.appendChild(page);",
+    saveCase("https://host/app/?DT=1"),
+    "domReady();",
+    "fire('shiny:disconnected');",
+    "fire('keydown', {key: 'Escape'});",
+    "return {offer: !!document.getElementById('session-restore'),",
+    "        card: !!document.getElementById('session-closed'),",
+    "        held: page.inert === true, refocused: refocused};"),
+    seed = paste0("sessionStorage.setItem(KEY, JSON.stringify({at: Date.now() - 60000,",
+                  " url: 'https://host/app/?DT=1'}));"))
+  expect_false(out$offer)
+  expect_true(out$card)
+  expect_true(out$held)
+  # and the focus did not go back to the dialog behind
+  expect_false(out$refocused)
+})
+
 test_that("a case that was too long to save is said to be, not promised back", {
   skipWithoutNode()
   out <- appJS(paste0(
