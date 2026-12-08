@@ -30,6 +30,26 @@ gasEngineUrlAccepted <- function(url)
        # (CodeRabbit on PR 1209)
        grepl("^http://(localhost|127\\.0\\.0\\.1)(:[0-9]+)?(/|$)", url))
 
+#' The top bar's link to GasEngineR
+#'
+#' A tab beside the Simulator that opens GasEngineR, fresh, in a tab of its
+#' own, at the address \code{config.yml} names; nothing where it names none.
+#' @param url config.yml's \code{gas_engine_url}
+#' @returns a \code{bslib::nav_item()}, or NULL
+#' @keywords internal
+gasEngineNavItem <- function(url)
+{
+  if (!gasEngineUrlAccepted(url)) return(NULL)
+  bslib::nav_item(
+    # No class "nav-link": Bootstrap's tabs take every .nav-link for a tab,
+    # set it tabindex -1 and select it with the arrow keys, which blanked
+    # the Simulator (Devin on PR 1230); the Source link's markup
+    tags$a(id = "gasEngineNav", href = url, target = "_blank",
+           rel = "noopener", title = "The real-time gas simulator, in a new tab",
+           icon("lungs"), "GasEngineR")
+  )
+}
+
 # GasEngineR's patient limits (its own inputs, R/gasEngineApp.R)
 GAS_LIVE_PATIENT_LIMITS <- list(weight = c(1, 250), height = c(40, 230), age = c(0, 100))
 

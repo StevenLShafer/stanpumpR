@@ -1160,6 +1160,15 @@ app_ui <- function() {
         )
       ),
 
+      # GasEngineR, the real-time gas simulator, beside the Simulator in a
+      # tab of its own (Steven L. Shafer, 2026-12-08: "add a link to
+      # GasEngineR.io in the top line, next to simulator"): the address
+      # config.yml names (gas_engine_url, the production deploy's
+      # GASENGINE_URL), the same the Export panel's link carries the case
+      # to, and no link where there is none (NULL, which page_navbar()
+      # leaves out).
+      gasEngineNavItem(config$gas_engine_url),
+
       # Single Paper Review: one manuscript reviewed by Claude and checked in
       # stanpumpR.  See R/paper-review-app.R and docs/paper-review.md.
       paperReviewNavPanel(),
