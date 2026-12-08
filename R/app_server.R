@@ -1718,12 +1718,12 @@ app_server <- function(input, output, session) {
   # the hypoxia stop
   macAwakeNotice <- reactive({
     mac <- tryCatch(drugs()[["MAC"]], error = function(e) NULL)
-    t <- macAwakeRisk(mac)
-    if (is.null(t)) return(NULL)
+    i <- macAwakeRiskRow(mac)
+    if (is.null(i)) return(NULL)
+    t <- mac$macAwake$Time[[i]]
     stop <- hypoxiaStop()
     if (!is.null(stop) && t >= stop) return(NULL)
-    w <- mac$macAwake
-    macAwakeMessage(noticeTime(t), w$unadjusted[match(t, w$Time)])
+    macAwakeMessage(noticeTime(t), mac$macAwake$unadjusted[[i]])
   })
   # The stop is at or before the start of the window drawn, so there is
   # nothing to draw or to play: the plot area says so (plotMessage())
@@ -2212,7 +2212,7 @@ app_server <- function(input, output, session) {
       if (isTRUE(input$opioidMacInteraction)) {
         gasEntries <- applyOpioidMacInteraction(
           gasEntries, newDrugs,
-          hypnotic = any(MAC_AWAKE_HYPNOTICS %in% positiveDoseDrugs(doseTableClean())))
+          hypnotic = macAwakeHypnoticGiven(doseTableClean(), simulationMaximum()))
       }
 
       c(newDrugs, gasEntries)

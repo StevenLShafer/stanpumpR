@@ -296,8 +296,10 @@ applyOpioidMacInteraction <- function(gasEntries, drugs, hypnotic = FALSE)
   gasEntries[["MAC"]]$washout <- mac$washout
   gasEntries[["MAC"]]$age     <- mac$age
   # The agent alone and MAC-awake beside it (macAwakeRisk()), unless an
-  # intravenous hypnotic is given, which covers awareness itself
-  if (!isTRUE(hypnotic)) {
+  # intravenous hypnotic is given, which covers awareness itself, and only
+  # where an opioid lowers MAC at all: one in the table at 0 leaves the
+  # opioid-adjusted MAC the agent's own (Devin on PR 1225)
+  if (!isTRUE(hypnotic) && any(R > 0)) {
     gasEntries[["MAC"]]$macAwake <- data.frame(Time = unadjusted$Time, unadjusted = unadjusted$Y,
                                                adjusted = brain$Y)
     gasEntries[["MAC"]]$results <- rbind(
@@ -349,11 +351,40 @@ MAC_AWAKE_HYPNOTICS <- c("propofol", "ciprofol", "etomidate", "ketamine", "esket
 #' @keywords internal
 macAwakeRisk <- function(mac)
 {
+  i <- macAwakeRiskRow(mac)
+  if (is.null(i)) NULL else mac$macAwake$Time[[i]]
+}
+
+#' The row of macAwakeRisk(): at a physiology step two rows share one time,
+#' and the message quotes the row that met the criteria, not the first at
+#' that time (Devin on PR 1225)
+#' @param mac the MAC entry, after applyOpioidMacInteraction()
+#' @returns a row of \code{mac$macAwake}, or NULL
+#' @keywords internal
+macAwakeRiskRow <- function(mac)
+{
   w <- mac$macAwake
   if (is.null(w) || !nrow(w)) return(NULL)
   at <- which(w$adjusted >= 1 & w$unadjusted < MAC_AWAKE_WARNING)
-  if (!length(at)) return(NULL)
-  w$Time[[at[[1]]]]
+  if (!length(at)) NULL else at[[1]]
+}
+
+#' Whether an intravenous hypnotic is given within the run
+#'
+#' Only an intravenous dose above 0 at a time the run reaches counts: nasal
+#' esketamine is not an intravenous hypnotic, and a dose after the hypoxia
+#' stop is never given (Devin on PR 1225).
+#' @param DT the dose table, times in minutes (doseTableClean())
+#' @param maximum the end of the run, minutes (simulationMaximum())
+#' @returns TRUE or FALSE
+#' @keywords internal
+macAwakeHypnoticGiven <- function(DT, maximum = Inf)
+{
+  if (is.null(DT) || !nrow(DT)) return(FALSE)
+  dose <- suppressWarnings(as.numeric(DT$Dose))
+  time <- suppressWarnings(as.numeric(DT$Time))
+  any(as.character(DT$Drug) %in% MAC_AWAKE_HYPNOTICS & !is.na(dose) & dose > 0 &
+        doseRoute(DT$Units) == ROUTE_IV & !is.na(time) & time < maximum)
 }
 
 #' What the app says of it
