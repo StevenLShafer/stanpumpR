@@ -2,14 +2,14 @@ GasEngineR is a real-time gas simulator built on stanpumpR's own gas engine. Its
 
 ## Teaching cases
 
-**Teaching cases**, at the top of the panel beside the machine, opens a case ready to teach from: low-flow anesthesia, diffusion hypoxia, an endobronchial tube, a fall in cardiac output, desflurane at altitude, a doubled metabolism, wash-in and emergence. They are stanpumpR's own [teaching scenarios](help:scenarios/index) that run on the gas engine alone, so each has a page of its own in stanpumpR, linked under the menu, that explains what it shows. A case opens with its patient, its settings and its physiology events, and what the scenario does later (turning the flows down at 10 minutes, a tube slipping at 20) happens as the case reaches it. Change anything on the machine and the case is yours from that time on: what the scenario would have done after it is dropped, as with any change made at an earlier time.
+**Teaching cases**, at the top of the panel beside the machine, opens a case ready to teach from: low-flow anesthesia, diffusion hypoxia, an endobronchial tube, a fall in cardiac output, desflurane at altitude, a doubled metabolism, nitrous oxide alone, wash-in and emergence. They are stanpumpR's own [teaching scenarios](help:scenarios/index) that run on the gas engine alone, so each has a page of its own in stanpumpR, linked under the menu, that explains what it shows. A case opens with its patient, its settings and its physiology events, and what the scenario does later (turning the flows down at 10 minutes, a tube slipping at 20) happens as the case reaches it. Change anything on the machine and the case is yours from that time on: what the scenario would have done after it is dropped, as with any change made at an earlier time.
 
 ## The machine screen
 
 The screen is the Visualizer's anesthesia machine (see [Inhaled anesthetics](help:inhaled-agents)). Beside each setting are arrows:
 
 - **Flowmeters**: oxygen, air and nitrous oxide, in L/min, up to 15 L/min each.
-- **Vaporizer**: the agent shown on its chip; a click on the chip changes the agent. Only one vaporizer can be on at a time, as on a real machine.
+- **Vaporizer**: the agent shown on its chip; a click on the chip changes the agent. Only one vaporizer can be on at a time, as on a real machine. The 2D, 3D and graphs windows draw the vaporizer's agent, or nitrous oxide while no vaporizer is open.
 - **Ventilator**: the ventilation set, in L/min, with fresh gas compensation, the default in stanpumpR.
 
 A change takes effect at the time the screen shows. The case runs in real time from the moment the page opens and keeps running until **Pause** is pressed; the speed and Pause are under the screen. The speed goes up to 1 second for 2 minutes, so a 30-minute wash-in or an emergence can be watched in a quarter of a minute: the engine works the case out as it plays, further ahead the faster it runs, and no faster than that, so it never has to stop and wait. Opening a different agent's vaporizer draws the run again for that agent, and closes any 2D or 3D window open beside it.

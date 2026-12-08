@@ -17,10 +17,10 @@
 #' @keywords internal
 gasLiveScenarios <- function()
   Filter(function(x) "ventilation" %in% x$doses$Drug && all(x$doses$Drug %in% gasLiveDrugs()) &&
-           # a volatile agent to draw: GasEngineR draws a vaporizer's agent, so
-           # a scenario of nitrous oxide alone would draw an unused sevoflurane
-           # (Devin's review of PR 1217); stanpumpR's own Visualizer shows it
-           any(x$doses$Drug %in% GAS_LIVE_AGENTS & x$doses$Dose > 0),
+           # an agent to draw: a vaporizer's, or nitrous oxide alone
+           # (GAS_LIVE_DRAWN; Devin's review of PR 1217 found nitrous oxide's
+           # case drawing an unused sevoflurane)
+           any(x$doses$Drug %in% GAS_LIVE_DRAWN & x$doses$Dose > 0),
          helpScenarios())
 
 #' The teaching cases' menu

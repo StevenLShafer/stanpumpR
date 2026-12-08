@@ -92,8 +92,19 @@ test_that("Open this case loads the case into GasEngineR", {
   })
 })
 
-test_that("a scenario with no volatile agent is not a case (Devin's review of PR 1217)", {
-  expect_false("visualizer-nitrous-oxide" %in% vapply(gasLiveScenarios(), `[[`, "", "id"))
-  for (x in gasLiveScenarios())
-    expect_true(any(x$doses$Drug %in% GAS_LIVE_AGENTS & x$doses$Dose > 0), info = x$id)
+test_that("nitrous oxide alone is a case, and is what is drawn (Shafer, 2026-12-08)", {
+  expect_true("visualizer-nitrous-oxide" %in% vapply(gasLiveScenarios(), `[[`, "", "id"))
+  x <- gasLiveFromScenario("visualizer-nitrous-oxide")
+  expect_equal(x$session$agent, "nitrousOxide")
+  out <- gasLiveStart(x$session)
+  expect_equal(out$run$drug, "nitrousOxide")
+  expect_equal(out$run$live$top, GAS_LIVE_TOP[["nitrousOxide"]])
+  # turned on with no vaporizer open, nitrous oxide is drawn; a vaporizer
+  # opened after it takes over the drawing
+  s <- gasLiveNew()
+  gasLiveStart(s)
+  expect_equal(gasLiveSet(s, "nitrousOxide", 4, 1)$run$drug, "nitrousOxide")
+  expect_equal(gasLiveSet(s, "sevoflurane", 2, 3)$run$drug, "sevoflurane")
+  # with a vaporizer open, nitrous oxide does not take the drawing over
+  expect_equal(gasLiveSet(s, "nitrousOxide", 2, 5)$run$drug, "sevoflurane")
 })

@@ -152,7 +152,7 @@ gasLiveAgentTimeline <- function(x)
   n <- length(time)
   if (n < 1 || n > GAS_LIVE_MAX_ROWS || !is.character(agent) || length(agent) != n) return(NULL)
   if (any(!is.finite(time)) || abs(time[1]) > 1e-9 || any(diff(time) < 0) ||
-      any(time > GAS_LIVE_MAX_MINUTES) || !all(agent %in% GAS_LIVE_AGENTS)) return(NULL)
+      any(time > GAS_LIVE_MAX_MINUTES) || !all(agent %in% GAS_LIVE_DRAWN)) return(NULL)
   data.frame(Time = time, agent = agent, stringsAsFactors = FALSE)
 }
 
@@ -287,7 +287,9 @@ gasLiveTakeTable <- function(s, DT, kept = NULL)
   s$DT <- s$DT[order(s$DT$Time), , drop = FALSE]
   rownames(s$DT) <- NULL
   given <- DT$Drug[DT$Drug %in% GAS_LIVE_AGENTS & DT$Dose > 0]
-  if (is.character(kept) && length(kept) == 1 && kept %in% GAS_LIVE_AGENTS) given <- kept
+  # no vaporizer: nitrous oxide, where it is given (GAS_LIVE_DRAWN)
+  if (!length(given)) given <- DT$Drug[DT$Drug == "nitrousOxide" & DT$Dose > 0]
+  if (is.character(kept) && length(kept) == 1 && kept %in% GAS_LIVE_DRAWN) given <- kept
   if (length(given) > 0) {
     # drawn from the start of the case (gasLiveStart())
     s$agent <- given[[1]]
