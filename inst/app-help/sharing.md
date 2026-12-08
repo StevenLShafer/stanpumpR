@@ -10,7 +10,7 @@ The URL also carries the patient's covariates and regimen. The app does not send
 
 ## If the connection closes
 
-The server closes a session that has sent nothing for a while, to free it for other users; a tablet or a phone also drops the connection when its screen locks or you switch apps. The page greys out and says the connection closed. **Nothing is lost.**
+The server closes a session that has sent nothing for a while, to free it for other users; a tablet or a phone also drops the connection when its screen locks or you switch apps. The page greys out and says the connection closed. **Nothing is lost**, unless the case was already too long to save, in which case the app said so at the time and the card says so again.
 
 A minute or two before that happens, a band appears at the foot of the page offering to keep the case open. Click it and the case stays; the countdown restarts every time you use the program at all, so it only ever appears when nobody has touched it. Leave it alone and the session closes, which is the point: the slot goes back to whoever needs it next.
 

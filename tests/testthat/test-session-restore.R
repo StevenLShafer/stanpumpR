@@ -129,10 +129,16 @@ appJS <- function(steps, seed = "") {
     "globalThis.document = {body: new El('body'), createElement: function (t) { return new El(t); },",
     "  addEventListener: function () {}, documentElement: new El('html'), activeElement: null, cookie: '',",
     "  getElementById: function (id) { return document.body.walk(function (e) { return e.id === id; }); },",
-    "  querySelector: function () { return null; }, querySelectorAll: function () { return []; }};",
+    "  querySelector: function () { return null; },",
+    "  querySelectorAll: function (sel) { return sel === '.modal.show' ? [globalThis.modal] : []; }};",
+    "globalThis.refocused = false;",
+    "globalThis.modal = new El('div');",
+    "globalThis.modal.contains = function () { return refocused; };",
+    "globalThis.modal.focus = function () { refocused = true; };",
     "const handlers = {}, ready = [];",
     "globalThis.$ = function (x) { if (typeof x === 'function') { ready.push(x); return; }",
-    "  return {on: function (ev, a, b) { const f = typeof a === 'function' ? a : b;",
+    "  return {focus: function () {}, is: function () { return false; }, trigger: function () {},",
+    "   on: function (ev, a, b) { const f = typeof a === 'function' ? a : b;",
     "    String(ev).split(/\\s+/).forEach(function (e) { (handlers[e] = handlers[e] || []).push(f); }); return this; }}; };",
     "globalThis.fire = function (ev, e) { (handlers[ev] || []).forEach(function (f) { f(e || {}); }); };",
     "globalThis.domReady = function () { ready.forEach(function (f) { f(); }); };",
@@ -375,11 +381,12 @@ test_that("the page behind a card is inert, so the keyboard reaches its buttons"
     "const held = page.inert === true;",
     "document.getElementById('session-restore').walk(function (e) {",
     "  if (e.textContent === 'Start fresh') e.click(); return false; });",
-    "return {held: held, released: page.inert !== true};"),
+    "return {held: held, released: page.inert !== true, refocused: refocused};"),
     seed = paste0("sessionStorage.setItem(KEY, JSON.stringify({at: Date.now() - 60000,",
                   " url: 'https://host/app/?DT=1'}));"))
   expect_true(out$held)
   expect_true(out$released)
+  expect_true(out$refocused)
   # the disconnect card holds the page too, and keeps it held
   closed <- appJS(paste0(
     "const page = document.createElement('div'); document.body.appendChild(page);",

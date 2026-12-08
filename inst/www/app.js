@@ -771,8 +771,13 @@ function caseHold() {
   });
 }
 function caseRelease() {
+  if (!caseInerted.length) return;
   caseInerted.forEach(function(el) { el.inert = false; });
   caseInerted = [];
+  // and the focus goes back into the dialog that had it, as it does when the
+  // Working cover lifts: a modal is worked from inside it (CodeRabbit on PR
+  // 1234)
+  workingRefocus();
 }
 
 $(document).on('keydown', function(e) {
