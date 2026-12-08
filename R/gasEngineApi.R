@@ -120,8 +120,12 @@ gasApplyParameters <- function(body, parameters)
 #' @param times the times to report, minutes
 #' @param ... further arguments for every run (for \code{simulateGases()})
 #' @returns a data frame: \code{run} (the row of \code{parameters}),
-#'   \code{Time}, each gas's end-tidal and brain partial pressure (per cent of
-#'   a standard atmosphere, \code{"<gas>.alveolar"}, \code{"<gas>.brain"}),
+#'   \code{Time}, each gas's end-tidal and brain partial pressure
+#'   (\code{"<gas>.alveolar"}, \code{"<gas>.brain"}) in the engine's own
+#'   unit, as \code{simulateGases()} returns it: per cent of a standard
+#'   atmosphere, where in the alveoli and the tissues 100 per cent is its dry
+#'   share at 37 C, 713 mmHg, so 1 per cent is 7.13 mmHg (the mathematics
+#'   document, section 1.1),
 #'   the summed alveolar MAC, the end-tidal and arterial carbon dioxide and
 #'   the arterial oxygen tension and saturation; a run that stops for
 #'   unsustainable hypoxia has NA after its stop, and a run that fails has
@@ -163,7 +167,13 @@ gasBatchRead <- function(sim, times, given = NULL)
 {
   sim$given <- given
   if (is.null(sim)) stop("The dose table has no gas rows.", call. = FALSE)
-  at <- function(t, y) stats::approx(t, y, xout = times, ties = "ordered", rule = 2)$y
+  # A missing sample (the end-tidal carbon dioxide while nothing is breathed)
+  # stays missing between its neighbors, and a series with fewer than two
+  # samples is read where it has them (Devin on PR 1227)
+  at <- function(t, y) {
+    if (sum(!is.na(y)) < 2 || length(t) < 2) return(rep(NA_real_, length(times)))
+    stats::approx(t, y, xout = times, ties = "ordered", rule = 2, na.rm = FALSE)$y
+  }
   r <- sim$results
   out <- data.frame(Time = times)
   # the gases the dose table gives, and oxygen (air is oxygen and nitrogen)

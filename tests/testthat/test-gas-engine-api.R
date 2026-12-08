@@ -80,3 +80,31 @@ test_that("a coarser step is a faster run within a small error", {
   b <- simulateGasesBatch(apiTable(), p, times = c(1, 5, 30), step = 1)
   expect_lt(max(abs(as.matrix(b[, -(1:2)]) / as.matrix(a[, -(1:2)]) - 1)), 1e-3)
 })
+
+test_that("the batch reads no end-tidal carbon dioxide without a breath (Devin on PR 1227)", {
+  stop30 <- rbind(apiTable(), data.frame(Drug = "ventilation", Time = 30, Dose = 0,
+                                         Units = "L/min (FGC)"))
+  out <- simulateGasesBatch(stop30, data.frame(weight = 70), times = c(20, 31, 32))
+  expect_null(attr(out, "errors"))
+  expect_false(is.na(out$PETCO2[out$Time == 20]))
+  expect_true(all(is.na(out$PETCO2[out$Time > 30])))
+  expect_false(anyNA(out$PaCO2))
+  # apnoea throughout: no end-tidal value at all, the rest still read
+  none <- apiTable()
+  none$Dose[none$Drug == "ventilation"] <- 0
+  out <- simulateGasesBatch(none, data.frame(weight = 70), times = c(0.5, 1))
+  expect_null(attr(out, "errors"))
+  expect_true(all(is.na(out$PETCO2)))
+  expect_false(anyNA(out$PaCO2))
+})
+
+test_that("a dead space given as a parameter is the run's dead space (Devin on PR 1227)", {
+  semi <- data.frame(Drug = c("ventilation", "oxygen", "sevoflurane"), Time = 0,
+                     Dose = c(6, 6, 2), Units = c("L/min", "L/min", "%"))
+  a <- simulateGases(semi, maximum = 20, circuit = "semi-closed", deadSpace = 0.4)
+  b <- simulateGases(semi, maximum = 20, circuit = "semi-closed", parameters = c(deadSpace = 0.4))
+  expect_identical(a$results, b$results)
+  a <- simulateGases(apiTable(), maximum = 20, deadSpace = 0.5)
+  b <- simulateGases(apiTable(), maximum = 20, parameters = c(deadSpace = 0.5))
+  expect_identical(a$results, b$results)
+})

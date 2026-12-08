@@ -2694,6 +2694,14 @@ simulateGases <- function(doseTable, weight = 70, age = 50, maximum = 60,
   # dead space and the gases' coefficients (the gas engine API,
   # R/gasEngineApi.R), which the physiology then moves as it moves the
   # patient's own
+  # The dead space among them is the run's own dead space, the deadSpace
+  # argument, so it reaches every circuit by one path (GasMan's well-mixed
+  # circuit takes it there and refuses a body carrying one; Devin on PR 1227)
+  parameters <- checkGasParameters(parameters)
+  if ("deadSpace" %in% names(parameters)) {
+    deadSpace <- parameters[["deadSpace"]]
+    parameters <- parameters[names(parameters) != "deadSpace"]
+  }
   base <- gasApplyParameters(base, parameters)
   body <- gasBodyPhysiology(base, checkPhysiology(physiology)[["cardiac"]])
   temperature <- checkBodyTemperature(temperature)

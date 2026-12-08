@@ -18,8 +18,12 @@ minutes)}
 }
 \value{
 a data frame: \code{run} (the row of \code{parameters}),
-\code{Time}, each gas's end-tidal and brain partial pressure (per cent of
-a standard atmosphere, \code{"<gas>.alveolar"}, \code{"<gas>.brain"}),
+\code{Time}, each gas's end-tidal and brain partial pressure
+(\code{"<gas>.alveolar"}, \code{"<gas>.brain"}) in the engine's own
+unit, as \code{simulateGases()} returns it: per cent of a standard
+atmosphere, where in the alveoli and the tissues 100 per cent is its dry
+share at 37 C, 713 mmHg, so 1 per cent is 7.13 mmHg (the mathematics
+document, section 1.1),
 the summed alveolar MAC, the end-tidal and arterial carbon dioxide and
 the arterial oxygen tension and saturation; a run that stops for
 unsustainable hypoxia has NA after its stop, and a run that fails has
