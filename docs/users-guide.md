@@ -305,10 +305,18 @@ Enter time and target concentration pairs, choose the drug, and confirm. Only
 drugs with an effect site and intravenous bolus and infusion units are listed.
 The regimen ends with an infusion rate of zero at the end time.
 
+A target may fall. The regimen then turns the rate down or off at that time,
+waits for the concentration to come down with it, and sets a rate to hold the
+lower target. Falling cannot be hurried by dosing, only by waiting, so the
+concentration takes as long to come down as the drug takes. Until 7 December
+2026 a falling target was silently raised to the value before it.
+
 Two limitations, both stated in the dialog:
 
-- **Decreasing targets are not supported.** Rows that ask for a lower
-  concentration than the one before are raised to the previous value.
+- **A falling target is held less tightly** than a rising or steady one: to
+  within 3 to 19% once the concentration has reached it, against about 5%.
+  Two rate changes per interval cannot follow a fall as closely as continuous
+  adjustment can.
 - Doses are found by non-linear regression, so it takes a moment. The result is
   good but not provably optimal.
 

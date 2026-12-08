@@ -15,12 +15,12 @@ The suggested regimen is applied directly to the dose table, bypassing the draft
 - **A row with a blank time is ignored**, and so is a row whose target is blank or zero. A time of **0** is a real target, at the start of the plot.
 - **Targets at or after the End Time are ignored.** If none is left, no doses are suggested, and a notice says so. With clock times, a time earlier than the start of the plot is read as the next day; it is ignored, like any other, if that puts it at or after the End Time.
 - **Two rows at the same time:** the one lower in the table is used, as for a target-controlled infusion.
-- **Decreasing targets are not supported.** A row that asks for a lower concentration than the one before is raised to the previous value. Falling to a lower concentration cannot be hurried by dosing, only by waiting, and the search does not model turning the infusion off and on again.
+- **A target may fall.** A row that asks for a lower concentration than the one before is fitted as entered: the regimen turns the rate down or off at that time, waits for the concentration to fall, and sets a rate to hold the new target. Falling cannot be hurried by dosing, only by waiting, so the concentration takes as long to come down as the drug takes, and the suggestion is held to the lower target only once it arrives there. Until 7 December 2026 a falling target was raised to the previous value instead, without a word: a request for 3 then 2.5 mcg/mL of propofol held 3 for the whole second interval.
 - **Nothing runs past the End Time.** Every rate change falls before it, and the last row is an infusion rate of zero at the End Time. A target that leaves less time before the next target (or the end) than the drug takes to reach its peak effect gets a bolus with no infusion of its own.
 
 ## Limitations, as the dialog states them
 
-- **Decreasing targets are not supported**, as above.
+- **A falling target is held less tightly.** A rising or steady target is held to within about 5% of its value; after a step down the regimen holds the new target to within 3 to 19%, once the concentration has fallen to it. Two rate changes per interval cannot follow a fall as closely as continuous adjustment can.
 - **It takes a moment.** The doses are found by non-linear regression on the simulated effect site.
 - **The result is good, not provably optimal.** Better algorithms exist. For a target-controlled regimen computed exactly, the method of Shafer and Gregg is in the dose table as the *Plasma target* and *Effect site target* units; see [Target-controlled infusion](help:tci).
 

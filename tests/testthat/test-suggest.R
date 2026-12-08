@@ -167,6 +167,97 @@ test_that("every rate change is inside its interval and the window", {
   expect_equal(regimen$Units, c("mcg", "mcg/min", "mcg/min"))
 })
 
+test_that("a falling interval gets no bolus and its first rate starts at the target time", {
+  # 2026-12-07.  A bolus can only raise the concentration, so a falling target
+  # has none; and its first rate starts AT the target time rather than tPeak
+  # later, because the previous interval's higher rate runs on until the next
+  # rate row replaces it.
+  PK <- list(tPeak = 1.6, Bolus.Units = "mg", Infusion.Units = "mcg/kg/min")
+  regimen <- suggestRegimen(data.frame(Time = c(0, 30), Target = c(3, 2.5)), 120, PK)
+  expect_equal(regimen$Time, c(0, 2, 8, 30, 48))
+  expect_equal(regimen$Units, c("mg", rep("mcg/kg/min", 4)))
+  # The same targets rising keep the bolus and the tPeak offset
+  rising <- suggestRegimen(data.frame(Time = c(0, 30), Target = c(2.5, 3)), 120, PK)
+  expect_equal(rising$Time, c(0, 2, 8, 30, 32, 50))
+  expect_equal(rising$Units, c("mg", "mcg/kg/min", "mcg/kg/min",
+                               "mg", "mcg/kg/min", "mcg/kg/min"))
+  # An equal target is not a fall: it keeps its bolus
+  flat <- suggestRegimen(data.frame(Time = c(0, 30), Target = c(3, 3)), 120, PK)
+  expect_equal(sum(flat$Units == "mg"), 2)
+  # Only the falling target loses its bolus, not the ones before or after it
+  mixed <- suggestRegimen(data.frame(Time = c(0, 20, 60), Target = c(2, 4, 2.5)),
+                          150, PK)
+  expect_equal(mixed$Time[mixed$Units == "mg"], c(0, 20))
+})
+
+test_that("a falling target is fitted, not raised to the one before it", {
+  # Until 2026-12-07 suggestTargets() raised a falling target with cummax(),
+  # silently: asked for propofol at 3 then 2.5 mcg/mL, suggest() returned
+  # rates that held the effect site at 3.0 for the whole second interval, 20%
+  # above the target it was given, and reported a converged fit.  Found while
+  # writing the Miller chapter's paragraph on what a program can be asked for.
+  local_mocked_bindings(outputComments = function(...) {})
+  step <- 30
+  lower <- 2.5
+  end <- 120
+  regimen <- runSuggest("propofol", c(0, step), c(3, lower), end)
+  PK <- suggestTestDrugs("propofol")$propofol
+  wide <- simCpCe(regimen[, c("Time", "Dose", "Units")], suggestTestEvents, PK,
+                  end, FALSE)$wide
+  ce <- wide$"Effect Site"[order(wide$Time)]
+  time <- sort(wide$Time)
+
+  # No bolus at the falling target: the search used to zero it and leave a
+  # row of 0 mg in the dose table
+  expect_equal(sum(regimen$Units == PK$Bolus.Units), 1)
+  expect_equal(regimen$Time[regimen$Units == PK$Bolus.Units], 0)
+
+  # The concentration comes down to the lower target.  On the old code it
+  # never came within 5% of it.
+  after <- time >= step
+  near <- abs(ce[after] / lower - 1) <= 0.05
+  expect_true(any(near))
+  arrived <- time[after][which(near)[1]]
+  expect_lt(arrived - step, 15)   # the fall is the drug's, and is not delayed
+
+  # and is then held nearer the target than to the one before it
+  held <- ce[time >= arrived & time < end]
+  expect_lt(max(abs(held / lower - 1)), 0.25)
+  expect_lt(abs(mean(held) - lower), abs(mean(held) - 3))
+
+  # The fit converged on the targets as entered
+  fit <- attr(regimen, "optimizer")
+  expect_true(fit$code %in% 1:2)
+  expect_lt(fit$minimum, fit$seed)
+  expect_equal(fit$rounded, fit$minimum, tolerance = 1e-3)
+})
+
+test_that("a big step down falls as fast as the drug allows", {
+  # The regimen cannot hurry a fall; it can only avoid delaying it.  Measured
+  # against an effect-site TCI run of the same targets, which adjusts the rate
+  # continuously: propofol 4 to 1 mcg/mL arrives at much the same time.
+  local_mocked_bindings(outputComments = function(...) {})
+  step <- 60
+  lower <- 1
+  end <- 180
+  PK <- suggestTestDrugs("propofol")$propofol
+  arrival <- function(DT) {
+    wide <- simCpCe(DT, suggestTestEvents, PK, end, FALSE)$wide
+    ce <- wide$"Effect Site"[order(wide$Time)]
+    time <- sort(wide$Time)
+    after <- time >= step
+    near <- abs(ce[after] / lower - 1) <= 0.05
+    if (!any(near)) return(NA_real_)
+    time[after][which(near)[1]] - step
+  }
+  regimen <- runSuggest("propofol", c(0, step), c(4, lower), end)
+  suggested <- arrival(regimen[, c("Time", "Dose", "Units")])
+  controlled <- arrival(data.frame(Time = c(0, step), Dose = c(4, lower),
+                                   Units = TCI_UNIT_EFFECT))
+  expect_true(is.finite(suggested) && is.finite(controlled))
+  expect_lt(suggested, controlled + 5)
+})
+
 test_that("the seed reads the effect site at the dose times, not on the plot grid", {
   # Audit F23.  The proportional correction read the effect site at the last
   # point of the 100-point grid before the next dose.  With an end of 1440 the
@@ -195,8 +286,8 @@ test_that("of several targets at one time, the last entered is kept", {
   )
   # The blank time, the zero and blank targets and the row at the end are
   # dropped; of the two at minute 2 the second wins; and the falling targets
-  # after it are raised to 4
-  expect_equal(cleaned$targets, data.frame(Time = c(2, 5, 10), Target = c(4, 4, 4)))
+  # after it are kept as entered (until 2026-12-07 cummax() raised them to 4)
+  expect_equal(cleaned$targets, data.frame(Time = c(2, 5, 10), Target = c(4, 1, 2)))
   expect_equal(cleaned$endTime, 60)
   expect_null(suggestTargets(data.frame(Time = c("", "70"), Target = c("2", "2")), 60,
                              REFERENCE_TIME_NONE))
