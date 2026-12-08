@@ -942,7 +942,7 @@ simulationPlot <- function(
 
   ##################################################
 
-  plotResults$Site <- factor(plotResults$Site,levels=c("Plasma", "Effect Site", PLOT_ID_EVENTS, "Recovery", "Rate", "Compartment", unname(BLOOD_GAS_SITES), unname(OXYGEN_SITES), unname(VENTILATION_SITES)), ordered=TRUE)
+  plotResults$Site <- factor(plotResults$Site,levels=c("Plasma", "Effect Site", PLOT_ID_EVENTS, "Recovery", "Rate", "Compartment", unname(BLOOD_GAS_SITES), unname(OXYGEN_SITES), unname(VENTILATION_SITES), unname(MAC_AWAKE_SITES)), ordered=TRUE)
   plotResults <- plotResults[!is.na(plotResults$Y),]
 
   # Convert $Drug and $Wrap to factors to preserve order from plotTable
@@ -1020,6 +1020,8 @@ simulationPlot <- function(
   linetypes <- c(linetypes, stats::setNames(c("solid", "dashed", "solid"), BLOOD_GAS_SITES))
   linetypes <- c(linetypes, stats::setNames("solid", OXYGEN_SITES))
   linetypes <- c(linetypes, stats::setNames(c("dashed", "solid", "dotted"), VENTILATION_SITES))
+  # the MAC panel's agent alone and MAC-awake (macAwakeRisk())
+  linetypes <- c(linetypes, stats::setNames(c("dotted", "dashed"), MAC_AWAKE_SITES))
 
   # Step A1: create plotObject with lines from `plotResults`
 
@@ -1222,7 +1224,8 @@ simulationPlot <- function(
       values = linetypes,
       # the carbon dioxide panel's two lines are named in the legend
       breaks = c("Plasma", "Effect Site",
-                 intersect(c(VENTILATION_SITES, OXYGEN_SITES, BLOOD_GAS_SITES[c("endTidal", "arterial")]),
+                 intersect(c(VENTILATION_SITES, OXYGEN_SITES, BLOOD_GAS_SITES[c("endTidal", "arterial")],
+                             MAC_AWAKE_SITES),
                            as.character(plotResults$Site))))
 
   # Step A3: handle logarithmic Y axis

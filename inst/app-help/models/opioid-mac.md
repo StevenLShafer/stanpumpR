@@ -46,6 +46,16 @@ The model falls short at low opioid levels and for alfentanil and remifentanil, 
 
 Opioids are not the only drugs that lower MAC. Dexmedetomidine, the benzodiazepines, ketamine and propofol lower it too, and stanpumpR does not show it: with one of them on board, the MAC-equivalents panel understates how much anesthetic effect the patient has. Each opioid also enters only through its MEAC, with no potency of its own on MAC.
 
+## Movement is not awareness: the MAC-awake warning
+
+MAC is the concentration at which half of patients do not move in response to incision. An opioid lowers it a great deal, so with the interaction on the MAC panel can read 1 or more while the agent itself is well below what keeps a patient unaware. Opioids lower MAC-awake far less than they lower MAC: sevoflurane's MAC-awake was 0.36 MAC without fentanyl and 0.30 MAC at a fentanyl concentration of 2 ng/mL, and 1 ng/mL made no significant difference (Katoh, Uchiyama and Ikeda, *Br J Anaesth* 1994;73:322-5). Richard Epstein raised this in his review of the gas engine.
+
+So with the interaction on and an opioid given, the MAC panel also draws the **agent alone** (the summed MAC equivalents in the brain without the opioid, dotted) and **MAC-awake** (dashed, at 0.5 MAC). From the first time the opioid-adjusted MAC is 1 or more while the agent alone is below 0.5 MAC, a warning above the plot says *Possible awareness*. Three choices, Steven Shafer's of 7 December 2026:
+
+- **0.5 MAC.** MAC-awake is about a third of MAC for sevoflurane, isoflurane and desflurane; 0.5 leaves a margin, as a warning should.
+- **The opioid does not move it.** Holding MAC-awake fixed errs toward warning, which is the safer way to err, rather than adding a second uncertain interaction model.
+- **Silent with an intravenous hypnotic.** With propofol, ciprofol, etomidate, ketamine, esketamine, dexmedetomidine, midazolam or remimazolam given at a dose above 0, awareness is the hypnotic's to cover, and neither the lines nor the warning appear.
+
 ## Interaction with *Time until threshold*
 
 When the MAC time until threshold is computed with this interaction on, the opioid's effect is held at its value at the moment the agents are turned off, although in truth the opioid effect-site concentration would keep changing. The resulting error has no fixed direction: the MAC time may read too long or too short, depending on whether the opioid's own effect-site concentration is still rising or already falling at that moment.
@@ -59,6 +69,8 @@ An example of its size: remifentanil 0.2 mcg/kg/min with 2 per cent sevoflurane 
 ## References
 
 Brunner MD, Braithwaite P, Jhaveri R, et al. MAC reduction of isoflurane by sufentanil. *Br J Anaesth* 1994;72:42-46.
+
+Katoh T, Uchiyama T, Ikeda K. Effect of fentanyl on awakening concentration of sevoflurane. *Br J Anaesth* 1994;73:322-325.
 
 Katoh T, Kobayashi S, Suzuki A, Iwamoto T, Bito H, Ikeda K. The effect of fentanyl on sevoflurane requirements for somatic and sympathetic responses to surgical incision. *Anesthesiology* 1999;90:398-405.
 

@@ -201,7 +201,7 @@ opioidTimes <- function(drugs, limits)
 #' @returns \code{gasEntries}, with its "MAC" entry rescaled; unchanged if there
 #'   is no MAC entry or no opioid
 #' @export
-applyOpioidMacInteraction <- function(gasEntries, drugs)
+applyOpioidMacInteraction <- function(gasEntries, drugs, hypnotic = FALSE)
 {
   mac <- gasEntries[["MAC"]]
   if (is.null(mac)) return(gasEntries)
@@ -274,6 +274,7 @@ applyOpioidMacInteraction <- function(gasEntries, drugs)
     w <- if (!is.null(aug)) aug$washout else mac$washout
     recovery <- macRecoveryTime(w, mac$age, mac$endCe * (1 - R))
   }
+  unadjusted <- brain
   series$Y <- series$Y / (1 - R)
   brain$Y <- brain$Y / (1 - R)
 
@@ -294,5 +295,112 @@ applyOpioidMacInteraction <- function(gasEntries, drugs)
   )
   gasEntries[["MAC"]]$washout <- mac$washout
   gasEntries[["MAC"]]$age     <- mac$age
+  # The agent alone and MAC-awake beside it (macAwakeRisk()), unless an
+  # intravenous hypnotic is given, which covers awareness itself, and only
+  # where an opioid lowers MAC at all: one in the table at 0 leaves the
+  # opioid-adjusted MAC the agent's own (Devin on PR 1225)
+  if (!isTRUE(hypnotic) && any(R > 0)) {
+    gasEntries[["MAC"]]$macAwake <- data.frame(Time = unadjusted$Time, unadjusted = unadjusted$Y,
+                                               adjusted = brain$Y)
+    gasEntries[["MAC"]]$results <- rbind(
+      gasEntries[["MAC"]]$results,
+      data.frame(Drug = "MAC", Time = unadjusted$Time, Site = MAC_AWAKE_SITES[["agent"]],
+                 Y = unadjusted$Y, stringsAsFactors = FALSE)[, names(gasEntries[["MAC"]]$results)],
+      data.frame(Drug = "MAC", Time = unadjusted$Time, Site = MAC_AWAKE_SITES[["awake"]],
+                 Y = MAC_AWAKE_WARNING, stringsAsFactors = FALSE)[, names(gasEntries[["MAC"]]$results)])
+  }
   gasEntries
 }
+
+# -----------------------------------------------------------------------------
+# The MAC-awake warning (Steven L. Shafer, 2026-12-07, after Richard Epstein's
+# review: "MAC measures movement, not awareness; high remifentanil could drop
+# the volatile below MAC-awake").  With the opioid-MAC interaction on, the MAC
+# panel is the opioid-adjusted MAC, which may read 1 or more (no movement)
+# while the agent itself is well below what keeps a patient unaware.  So the
+# panel also draws the agent alone (the summed brain MAC without the opioid,
+# dotted) and MAC-awake (dashed), and the app warns from the first time the
+# opioid-adjusted MAC is at least 1 while the agent alone is below MAC-awake.
+# Shafer's three decisions of 2026-12-07, on Claude's recommendations: the
+# threshold is 0.5 MAC (MAC-awake is about 0.33 MAC for the volatile agents;
+# 0.5 is Epstein's, with a margin, since this is a warning); opioids do not
+# lower it (they lower MAC-awake far less than MAC: Katoh, Uchiyama and
+# Ikeda 1994, Br J Anaesth 73:322, PMID 7946857, read in the abstract,
+# sevoflurane's MAC-awake 0.36 MAC without fentanyl and 0.30 MAC at 2 ng/mL;
+# so holding it fixed errs toward warning); and nothing is said or drawn
+# while an intravenous hypnotic is given, which covers awareness itself.
+# -----------------------------------------------------------------------------
+
+#' MAC-awake for the warning, MAC equivalents of the agents alone
+#' @keywords internal
+MAC_AWAKE_WARNING <- 0.5
+
+#' The MAC panel's two lines for the warning, as the legend names them
+#' @keywords internal
+MAC_AWAKE_SITES <- c(agent = "Agent alone (no opioid)", awake = "MAC-awake")
+
+#' The intravenous hypnotics whose dose silences the MAC-awake warning
+#' @keywords internal
+MAC_AWAKE_HYPNOTICS <- c("propofol", "ciprofol", "etomidate", "ketamine", "esketamine",
+                         "dexmedetomidine", "midazolam", "remimazolam")
+
+#' The first time the opioid keeps the patient from moving while the agent
+#' alone is below MAC-awake
+#' @param mac the MAC entry, after applyOpioidMacInteraction()
+#' @returns minutes, or NULL
+#' @keywords internal
+macAwakeRisk <- function(mac)
+{
+  i <- macAwakeRiskRow(mac)
+  if (is.null(i)) NULL else mac$macAwake$Time[[i]]
+}
+
+#' The row of macAwakeRisk(): at a physiology step two rows share one time,
+#' and the message quotes the row that met the criteria, not the first at
+#' that time (Devin on PR 1225)
+#' @param mac the MAC entry, after applyOpioidMacInteraction()
+#' @returns a row of \code{mac$macAwake}, or NULL
+#' @keywords internal
+macAwakeRiskRow <- function(mac)
+{
+  w <- mac$macAwake
+  if (is.null(w) || !nrow(w)) return(NULL)
+  at <- which(w$adjusted >= 1 & w$unadjusted < MAC_AWAKE_WARNING)
+  if (!length(at)) NULL else at[[1]]
+}
+
+#' Whether an intravenous hypnotic is given within the run
+#'
+#' Only an intravenous dose above 0 at a time the run reaches counts: nasal
+#' esketamine is not an intravenous hypnotic, and a dose after the hypoxia
+#' stop is never given (Devin on PR 1225).
+#' @param DT the dose table, times in minutes (doseTableClean())
+#' @param maximum the end of the run, minutes (simulationMaximum())
+#' @returns TRUE or FALSE
+#' @keywords internal
+macAwakeHypnoticGiven <- function(DT, maximum = Inf)
+{
+  if (is.null(DT) || !nrow(DT)) return(FALSE)
+  drug <- as.character(DT$Drug)
+  dose <- suppressWarnings(as.numeric(DT$Dose))
+  time <- suppressWarnings(as.numeric(DT$Time))
+  # Several TCI targets of one drug at one time: the controller keeps the
+  # last entered (tciSchedule()), so an earlier target it discards gives no
+  # drug (CodeRabbit on PR 1225: a target of 3 then 0 at one time delivers
+  # nothing).
+  target <- as.character(DT$Units) %in% tciUnits
+  overridden <- rep(FALSE, nrow(DT))
+  overridden[target] <- duplicated(data.frame(drug, time)[target, ], fromLast = TRUE)
+  any(drug %in% MAC_AWAKE_HYPNOTICS & !is.na(dose) & dose > 0 & !overridden &
+        doseRoute(DT$Units) == ROUTE_IV & !is.na(time) & time < maximum)
+}
+
+#' What the app says of it
+#' @param time the time as the plot shows it
+#' @param agent the agent alone then, MAC
+#' @keywords internal
+macAwakeMessage <- function(time, agent)
+  paste0("Possible awareness from ", time, ": the opioid keeps the patient from moving ",
+         "(opioid-adjusted MAC 1 or more), but the agent alone is at ", format(signif(agent, 2)),
+         " MAC, below MAC-awake (", MAC_AWAKE_WARNING, " MAC). MAC measures movement, not ",
+         "awareness, and opioids do little for awareness.")

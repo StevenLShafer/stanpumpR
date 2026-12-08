@@ -66,7 +66,8 @@ test_that("the interaction raises the MAC series by exactly 1 / (1 - R), and onl
   # The gases themselves do not move, and the entry keeps its shape.
   expect_identical(out$sevoflurane, entries$sevoflurane)
   expect_identical(out$oxygen, entries$oxygen)
-  expect_setequal(names(out$MAC), names(entries$MAC))
+  # (and the agent alone beside it, for the MAC-awake warning, macAwakeRisk())
+  expect_setequal(setdiff(names(out$MAC), "macAwake"), names(entries$MAC))
   expect_true(isTRUE(out$MAC$isGas))
 })
 
