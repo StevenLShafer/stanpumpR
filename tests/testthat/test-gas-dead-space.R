@@ -121,3 +121,25 @@ test_that("the app applies a dead space applied at time 0 with no later event (D
     expect_equal(rows[which.min(abs(tl - 40))], 0.3)
   })
 })
+
+test_that("the run's dead space reaches what reads its body, in every ideal-circuit mode (CodeRabbit on PR 1224)", {
+  run <- simulateGases(deadSpaceTable(), weight = 70, age = 40, height = 170, sex = "male",
+                       maximum = 30, deadSpace = 0.5)
+  expect_equal(gasDeadSpace(run$body), 0.5)
+  expect_equal(viewerPhysiology(body = run$body)$deadSpace, 50)
+  # the time until threshold washes out at the dead space the run had
+  rows <- deadSpaceTable()
+  w50 <- gasWashout(run, rows, weight = 70)
+  lost <- run; lost$body$deadSpace <- NULL
+  w30 <- gasWashout(lost, rows, weight = 70)
+  # less of the ventilation reaches the alveoli, so the washout is slower
+  expect_gt(gasRecoveryTime(w50, "sevoflurane", 0.5)[50], gasRecoveryTime(w30, "sevoflurane", 0.5)[50])
+  # without volume conversion an event back to 30% is 30%
+  ev <- physiologyEventsFrom(eventTableRows(c(0, 10), c("Physiology", "Physiology"),
+                                            c(physiologyEventEncode(c(deadSpace = 0.5)),
+                                              physiologyEventEncode(c(deadSpace = 0.3)))))
+  asStated <- simulateGases(deadSpaceTable(), weight = 70, maximum = 30, deadSpace = 0.5,
+                            volumeConversion = FALSE, physiologyEvents = ev)
+  rows <- gasDeadSpaceRows(asStated)
+  expect_equal(rows[which.min(abs(asStated$timeLine - 20))], 0.3)
+})

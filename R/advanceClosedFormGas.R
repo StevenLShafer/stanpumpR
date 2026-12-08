@@ -2724,12 +2724,17 @@ simulateGases <- function(doseTable, weight = 70, age = 50, maximum = 60,
   # engine reads a body's dead space and falls back to the run's
   # (gasDeadSpace()), so with a dead space given for the run and a later event
   # returning to 30% that event would keep the run's (Devin on PR 1224)
-  if (!is.null(bodySteps) && !asStated &&
-      abs(deadSpace - GAS_DEAD_SPACE_FRACTION) > 1e-12)
-    bodySteps$body <- lapply(bodySteps$body, function(b) {
+  # Without events the body carries the run's own, so that what reads the
+  # run's body (the time until threshold, gasWashout(); the Visualizer's
+  # physiology line) reads the dead space the engine ran on (CodeRabbit on PR
+  # 1224).  GasMan's semi-closed circuit takes the argument as it always has.
+  if (circuit != "semi-closed" && abs(deadSpace - GAS_DEAD_SPACE_FRACTION) > 1e-12) {
+    if (is.null(bodySteps)) body$deadSpace <- deadSpace
+    else bodySteps$body <- lapply(bodySteps$body, function(b) {
       if (is.null(b$deadSpace)) b$deadSpace <- GAS_DEAD_SPACE_FRACTION
       b
     })
+  }
   # The circle's reservoir of exhaled gas (gasCircleRows()): the app's ideal
   # circuit has GAS_CIRCLE_VOLUME; GasMan's mode and its circuit have none
   circleVolume <- checkCircleVolume(
