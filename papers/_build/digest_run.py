@@ -40,17 +40,44 @@ def no_quick_edit():
     A click in a Windows console with QuickEdit on starts a text selection, and while it lasts every write to the
     console blocks, so the run stops at its next print with nothing to say why.  On 2026-12-06 a click froze a
     batch at 23:55 for six and a half hours, its window titled "Select stanpumpR digests" (Shafer, 2026-12-07:
-    turn it off).  Only this window's mode changes; without a console (output redirected) there is nothing to do.
+    turn it off).  The console's input buffer is opened as CONIN$, so a redirected stdin does not hide it, and its
+    mode is put back when the run exits: a console's mode belongs to the console, not to this process, so a run
+    started from an open Command Prompt would otherwise leave that prompt without QuickEdit.  Without a console
+    there is nothing to do.
     """
     if os.name != "nt":
         return
     try:
-        import ctypes
-        k = ctypes.windll.kernel32
-        h = k.GetStdHandle(-10)                  # STD_INPUT_HANDLE
-        mode = ctypes.c_uint32()
-        if h and k.GetConsoleMode(h, ctypes.byref(mode)):
-            k.SetConsoleMode(h, (mode.value | 0x0080) & ~0x0040)   # ENABLE_EXTENDED_FLAGS on, ENABLE_QUICK_EDIT_MODE off
+        import atexit, ctypes
+        from ctypes import wintypes
+        k = ctypes.WinDLL("kernel32")
+        k.CreateFileW.restype = wintypes.HANDLE
+        k.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+                                  wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+        k.GetConsoleMode.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+        k.SetConsoleMode.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        k.CloseHandle.argtypes = [wintypes.HANDLE]
+        # GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, OPEN_EXISTING
+        h = k.CreateFileW("CONIN$", 0xC0000000, 3, None, 3, 0, None)
+        if not h or h == ctypes.c_void_p(-1).value:
+            return
+        mode = wintypes.DWORD()
+        if not k.GetConsoleMode(h, ctypes.byref(mode)):
+            k.CloseHandle(h)
+            return
+        old = mode.value
+        # ENABLE_EXTENDED_FLAGS on, ENABLE_QUICK_EDIT_MODE off
+        if not k.SetConsoleMode(h, (old | 0x0080) & ~0x0040):
+            k.CloseHandle(h)
+            return
+
+        def restore():
+            try:
+                k.SetConsoleMode(h, old)
+            finally:
+                k.CloseHandle(h)
+
+        atexit.register(restore)
     except Exception:
         pass
 
