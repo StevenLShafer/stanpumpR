@@ -803,3 +803,93 @@ bslib-tooltip:has(> .field-help) {
   margin: 0;
   font-size: 1.1rem;
 }
+
+/* The case kept in the browser, and the warning before the host hangs up
+   (app.js, R/session-restore.R).  The restore offer and the disconnect card
+   sit above everything but the Working cover; the disconnect card also
+   replaces shiny-server-client's own "Disconnected from the server" bar,
+   which says nothing about the case. */
+#session-restore,
+#session-closed {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.35);
+}
+#session-restore .session-card,
+#session-closed .session-card {
+  max-width: 32rem;
+  padding: 1.25rem 1.5rem;
+  background: #ffffff;
+  border: 1px solid #ced4da;
+  border-radius: 0.5rem;
+  box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+}
+#session-restore .session-card h2,
+#session-closed .session-card h2 {
+  margin: 0 0 0.5rem 0;
+  font-size: 1.25rem;
+}
+#session-restore .session-card p,
+#session-closed .session-card p {
+  margin: 0 0 0.75rem 0;
+}
+#session-restore .session-buttons,
+#session-closed .session-buttons {
+  margin: 0;
+}
+body.stanpumpr-disconnected #ss-connect-dialog {
+  display: none !important;
+}
+
+/* The countdown band: low, out of the way, and never over a dialog's
+   buttons.  It is a prompt, not a cover: the page stays usable, and using it
+   is itself what keeps the case open. */
+#keepalive-band {
+  position: fixed;
+  left: 50%;
+  bottom: 1rem;
+  transform: translateX(-50%);
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: calc(100vw - 2rem);
+  padding: 0.5rem 0.9rem;
+  background: #fff3cd;
+  border: 1px solid #ffda6a;
+  border-radius: 0.5rem;
+  box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.2);
+}
+#keepalive-band .keepalive-text {
+  flex: 1 1 auto;
+}
+#keepalive-band .keepalive-clock,
+#keepalive-band .btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+#keepalive-band .keepalive-clock {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+/* On a phone the row has no room: the sentence is given the width and the
+   countdown and its button sit under it, rather than one word to a line. */
+@media (max-width: 560px) {
+  #keepalive-band {
+    left: 0.5rem;
+    right: 0.5rem;
+    transform: none;
+    max-width: none;
+    flex-wrap: wrap;
+    justify-content: center;
+    text-align: center;
+  }
+  #keepalive-band .keepalive-text {
+    flex: 1 0 100%;
+  }
+}

@@ -371,6 +371,23 @@ MAX_PLOT_DEVICE_PIXELS_CAIRO <- 32767L
 # (2026-10-31).
 MAX_BOOKMARK_URL_CHARS <- 8000L
 
+# The case kept in the browser so that a session the server cuts off can be
+# brought back (R/session-restore.R; Steven L. Shafer, 2026-12-08).
+# How many drugs the restore offer names before "and N more"
+SAVED_CASE_LABEL_DRUGS <- 3L
+# The idle limit the host enforces, in seconds, when config.yml names none:
+# shinyapps.io closes a browser connection after 15 minutes without traffic
+# from the browser (Posit's documented default).  config.yml's
+# session_idle_seconds replaces it, and 0 turns the warning off.
+SESSION_IDLE_SECONDS_DEFAULT <- 900L
+# How long before that limit the page offers to keep the case open, and the
+# least that warning may be given.  A host whose limit is below
+# SESSION_IDLE_SECONDS_MIN gets no warning at all: there would be no room to
+# answer it.
+SESSION_WARN_SECONDS <- 120L
+SESSION_WARN_SECONDS_MIN <- 20L
+SESSION_IDLE_SECONDS_MIN <- 60L
+
 # How the plot area introduces the error that stopped the simulation
 PLOT_FAILURE_PREFIX <- "The simulation could not be drawn. "
 
