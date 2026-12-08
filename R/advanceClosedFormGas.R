@@ -2641,6 +2641,12 @@ gasBodySteps <- function(weight, events, base = getGasBody(weight),
 #'   (the Patient Profile's fat-free-mass switch)
 #' @param uptakeEffect,circuit,deadSpace,oxygenUptake,start,step passed to
 #'   \code{advanceClosedFormGas()}
+#' @param parameters NULL, or the caller's own values of the model's
+#'   parameters, a named list or vector (\code{GAS_PARAMETERS}: the body's
+#'   volumes, flows, oxygen consumption and dead space, and each gas's
+#'   blood:gas and tissue:gas coefficients and MAC at age 40 and 37 C, named
+#'   \code{"<coefficient>.<gas>"}), replacing the patient's: what
+#'   \code{simulateGasesBatch()} runs a population through
 #'
 #' @returns \code{NULL} if the dose table contains no gases, otherwise the list
 #'   returned by \code{advanceClosedFormGas()}
@@ -2660,7 +2666,7 @@ simulateGases <- function(doseTable, weight = 70, age = 50, maximum = 60,
                           ieRatio = NULL, metabolism = NULL,
                           respiratoryQuotient = NULL, bicarbonate = NULL,
                           circleVolume = NULL, oxygenStore = TRUE,
-                          start = NULL, step = NULL)
+                          start = NULL, step = NULL, parameters = NULL)
 {
   circuit <- match.arg(circuit)
   if (is.null(doseTable) || nrow(doseTable) == 0) return(NULL)
@@ -2684,6 +2690,19 @@ simulateGases <- function(doseTable, weight = 70, age = 50, maximum = 60,
   # height, age and sex are given, GasMan's linear scaling otherwise)
   base <- getGasBody(weight, height = height, age = age, sex = sex,
                      adjustToFFM = adjustToFFM)
+  # A caller's own values of the body's volumes, flows, oxygen consumption,
+  # dead space and the gases' coefficients (the gas engine API,
+  # R/gasEngineApi.R), which the physiology then moves as it moves the
+  # patient's own
+  # The dead space among them is the run's own dead space, the deadSpace
+  # argument, so it reaches every circuit by one path (GasMan's well-mixed
+  # circuit takes it there and refuses a body carrying one; Devin on PR 1227)
+  parameters <- checkGasParameters(parameters)
+  if ("deadSpace" %in% names(parameters)) {
+    deadSpace <- parameters[["deadSpace"]]
+    parameters <- parameters[names(parameters) != "deadSpace"]
+  }
+  base <- gasApplyParameters(base, parameters)
   body <- gasBodyPhysiology(base, checkPhysiology(physiology)[["cardiac"]])
   temperature <- checkBodyTemperature(temperature)
   if (temperature != 37) body$temperature <- temperature

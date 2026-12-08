@@ -4,7 +4,12 @@
 \alias{gasPropertiesAt}
 \title{The gas properties at a body temperature and haematocrit}
 \usage{
-gasPropertiesAt(temperature = NULL, haemoglobin = NULL, gasMans = FALSE)
+gasPropertiesAt(
+  temperature = NULL,
+  haemoglobin = NULL,
+  gasMans = FALSE,
+  overrides = NULL
+)
 }
 \arguments{
 \item{temperature}{body temperature, C, or NULL for 37}
