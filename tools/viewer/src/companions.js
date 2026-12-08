@@ -234,12 +234,12 @@ const Companions = {
     // ── Tile (GasEngineR only; Steven L. Shafer, 2026-12-08): the four
     // windows of a live case, one to each quarter of the screen this window
     // is on. The controller, GasEngineR's own page with the machine screen,
-    // takes the upper left, the 2D view the upper right, the graphs the lower
-    // left (under the machine, whose readings they follow) and the 3D view
-    // the lower right. A window already open is moved into its quarter, so a
+    // takes the upper left, the 2D view the upper right, the 3D view the
+    // lower left and the graphs the lower right (Shafer, 2026-12-08). A
+    // window already open is moved into its quarter, so a
     // second click puts back what was moved and opens what the browser
     // stopped. GasEngineR asks for the button by its frame's address (tile=1).
-    TILE_VIEWS: ['2d', 'graphs', '3d'],
+    TILE_VIEWS: ['2d', '3d', 'graphs'],
     tileOffered(run) {
         if (this.role !== 'hub' || this.params.get('tile') !== '1' || !run) return false;
         const m = Views.get('machine');

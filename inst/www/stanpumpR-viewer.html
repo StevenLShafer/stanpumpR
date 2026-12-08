@@ -455,7 +455,7 @@ body.trends.flat #trends { display: block; }
 <button id="close" title="Close the visualizer" aria-label="Close the visualizer">&#x2715;</button>
 <button id="newWindow" title="Open the other view in a window of its own, playing in step with this one (w)" aria-label="Open the other view in a new window">3D</button>
 <button id="machineWindow" hidden title="Open the anesthesia machine screen in a window of its own, playing in step with this one (m)" aria-label="Open the anesthesia machine screen in a new window"><span class="long">Anesthesia Machine</span><span class="short">Machine</span></button>
-<button id="tileWindows" hidden title="Tile the four windows, one to each quarter of the screen: this one upper left, 2D upper right, graphs lower left, 3D lower right" aria-label="Tile the four windows, one to each quarter of the screen"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="1" y="1" width="7" height="7" rx="1" fill="#fff"/><rect x="10" y="1" width="7" height="7" rx="1" fill="none" stroke="#fff" stroke-width="1.5"/><rect x="1" y="10" width="7" height="7" rx="1" fill="none" stroke="#fff" stroke-width="1.5"/><rect x="10" y="10" width="7" height="7" rx="1" fill="none" stroke="#fff" stroke-width="1.5"/></svg></button>
+<button id="tileWindows" hidden title="Tile the four windows, one to each quarter of the screen: this one upper left, 2D upper right, 3D lower left, graphs lower right" aria-label="Tile the four windows, one to each quarter of the screen"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="1" y="1" width="7" height="7" rx="1" fill="#fff"/><rect x="10" y="1" width="7" height="7" rx="1" fill="none" stroke="#fff" stroke-width="1.5"/><rect x="1" y="10" width="7" height="7" rx="1" fill="none" stroke="#fff" stroke-width="1.5"/><rect x="10" y="10" width="7" height="7" rx="1" fill="none" stroke="#fff" stroke-width="1.5"/></svg></button>
 <button id="graphsWindow" hidden title="Open the graphs against time in a window of their own, playing in step with this one (g)" aria-label="Open the graphs in a new window">Graphs</button>
 <div id="brand">Visualizer <span id="brandView">2D</span><div id="physio"></div><div id="oxygen"></div></div>
 
@@ -8361,12 +8361,12 @@ const Companions = {
     // ── Tile (GasEngineR only; Steven L. Shafer, 2026-12-08): the four
     // windows of a live case, one to each quarter of the screen this window
     // is on. The controller, GasEngineR's own page with the machine screen,
-    // takes the upper left, the 2D view the upper right, the graphs the lower
-    // left (under the machine, whose readings they follow) and the 3D view
-    // the lower right. A window already open is moved into its quarter, so a
+    // takes the upper left, the 2D view the upper right, the 3D view the
+    // lower left and the graphs the lower right (Shafer, 2026-12-08). A
+    // window already open is moved into its quarter, so a
     // second click puts back what was moved and opens what the browser
     // stopped. GasEngineR asks for the button by its frame's address (tile=1).
-    TILE_VIEWS: ['2d', 'graphs', '3d'],
+    TILE_VIEWS: ['2d', '3d', 'graphs'],
     tileOffered(run) {
         if (this.role !== 'hub' || this.params.get('tile') !== '1' || !run) return false;
         const m = Views.get('machine');

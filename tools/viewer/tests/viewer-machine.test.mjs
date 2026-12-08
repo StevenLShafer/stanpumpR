@@ -750,9 +750,9 @@ test('an alarm stays in the banner across a rebuild, and the graphs escape a run
 
 // Tile (Steven L. Shafer, 2026-12-08): in GasEngineR only (its frame's address
 // carries tile=1), one button puts the four windows in the quarters of the
-// screen: the controller upper left, 2D upper right, graphs lower left, 3D
+// screen: the controller upper left, 2D upper right, 3D lower left, graphs
 // lower right. A second click opens nothing new.
-test('the tile button, in GasEngineR only, opens 2D, graphs and 3D in three quarters of the screen', { skip }, async t => {
+test('the tile button, in GasEngineR only, opens 2D, 3D and graphs in three quarters of the screen', { skip }, async t => {
   const plain = await open(t, MACHINE, '?t=1&view=machine');
   assert.equal(await plain.evaluate(() => document.getElementById('tileWindows').hidden), true, 'a tile button outside GasEngineR');
   const drug = await open(t, DRUG, '?t=1&tile=1');
@@ -781,7 +781,7 @@ test('the tile button, in GasEngineR only, opens 2D, graphs and 3D in three quar
   for (const x of opened) { const p = await x.page(); if (p) t.after(() => p.close().catch(() => {})); }
   const s = await page.evaluate(() => ({ asked: window.asked, quarters: Companions.quarters(),
     views: Companions.list.map(c => c.view) }));
-  assert.deepEqual(s.views, ['2d', 'graphs', '3d']);
+  assert.deepEqual(s.views, ['2d', '3d', 'graphs']);
   const q = s.quarters;
   assert.equal(q[1].x, q[0].x + q[0].w); assert.equal(q[2].y, q[0].y + q[0].h);
   s.asked.forEach((a, i) => {
