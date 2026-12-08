@@ -102,11 +102,17 @@ test_that("a model built from an abstract says so, and names the paper to obtain
                              registry$stanpumpr_drug %in% IMPLEMENTED, ]
   # diltiazem's full text was read on 2026-12-02 and confirms every number it uses
   expect_setequal(fromAbstract$stanpumpr_drug, "labetalol")
-  expect_true(all(!is.na(fromAbstract$to_obtain) & nzchar(fromAbstract$to_obtain)))
+  # Each names the paper to obtain or, once that paper is read and only a decision
+  # is left, the paper's digest card in its blocking issue (to_obtain is the
+  # reading list, so a read paper does not stay on it)
+  named <- function(rows) (!is.na(rows$to_obtain) & nzchar(rows$to_obtain)) |
+    grepl("papers/digests/PMID_", rows$blocking_issue, fixed = TRUE)
+  expect_true(all(named(fromAbstract)))
   # and every row still waiting on a paper names it
   waiting <- registry[registry$readiness == "needs_full_text", ]
-  expect_true(all(!is.na(waiting$to_obtain) & nzchar(waiting$to_obtain)))
-  expect_true(all(grepl("PMID|doi|PMC|NDA", waiting$to_obtain)))
+  expect_true(all(named(waiting)))
+  asked <- !is.na(waiting$to_obtain) & nzchar(waiting$to_obtain)
+  expect_true(all(grepl("PMID|doi|PMC|NDA", waiting$to_obtain[asked])))
 })
 
 test_that("a complete model that is not offered is a second source for an offered drug", {
