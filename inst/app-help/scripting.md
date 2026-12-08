@@ -80,6 +80,31 @@ sim <- simulateGases(gasTable, weight = 70, age = 40, maximum = 60)
 
 `getGasProperties()` returns the parameter table, `macForAge()` the age-adjusted MAC, and `gasRecoveryTime()` and `macRecoveryTime()` the time until threshold.
 
+### Your own parameters, and a population
+
+`simulateGases(parameters =)` replaces the model's own values with yours: the body's volumes (`V_alveolar`, `V_brain`, `V_muscle`, `V_fat`, L), the cardiac output (`Q_cardiac`, L/min) and the share each tissue group takes (`f_brain`, `f_muscle`, `f_fat`, all three, summing to 1), the oxygen consumption (`VO2`, L/min STPD), the dead space (`deadSpace`, a fraction of each breath), and each gas's blood:gas and tissue:gas coefficients and MAC at age 40, at 37 °C (`lambda_blood.sevoflurane`, `tg_brain.sevoflurane`, `tg_muscle.sevoflurane`, `tg_fat.sevoflurane`, `MAC40.sevoflurane`, and the same for the other agents). `gasParameterNames()` lists them all. Temperature, hematocrit, the cardiac output slider and physiology events then move your values as they move the library's.
+
+`simulateGasesBatch()` runs a population: one run for each row of a table whose columns are the patient's (`weight`, `age`, `height`, `sex`, `temperature`, ...) and the parameters you vary, all read at the same times and returned as one table, with each gas's end-tidal and brain partial pressure, the summed MAC, the end-tidal and arterial carbon dioxide and the arterial oxygen tension and saturation. This is the kind of study Richard Epstein and Frank Dexter ran through GasMan's API.
+
+```r
+n <- 1000
+population <- data.frame(
+  weight = 70,
+  lambda_blood.sevoflurane = 0.74 * exp(rnorm(n, 0, 0.25)),
+  tg_fat.sevoflurane = 34 * exp(rnorm(n, 0, 0.25)),
+  check.names = FALSE
+)
+gasTable <- data.frame(
+  Drug  = c("ventilation", "oxygen", "air", "sevoflurane"),
+  Time  = 0,
+  Dose  = c(6.2, 2, 4.2, 2),
+  Units = c("L/min (FGC)", "L/min", "L/min", "%")
+)
+result <- simulateGasesBatch(gasTable, population, times = c(5, 15, 30, 60), step = 1)
+```
+
+A run of an hour takes about 1.5 seconds at the engine's default step and about 0.25 seconds with `step = 1` (minutes), which changes the results by less than 0.1 per cent; 100,000 runs at that step are about 7 hours on one core. The runs are independent, so `parallel::mclapply()` over blocks of rows divides that by the number of cores. A row whose values the engine cannot run returns NA, its error in `attr(result, "errors")`, and the others go on.
+
 ## The drug library
 
 `getDrugDefaultsGlobal()` returns the library as a data frame; `getDrugDefaults(drug)` one row.

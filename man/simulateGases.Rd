@@ -32,7 +32,8 @@ simulateGases(
   circleVolume = NULL,
   oxygenStore = TRUE,
   start = NULL,
-  step = NULL
+  step = NULL,
+  parameters = NULL
 )
 }
 \arguments{
@@ -121,6 +122,13 @@ or with its circuit; 0 is the ideal circuit with no volume}
 
 \item{oxygenStore}{FALSE for a run without the oxygen stored in venous
 blood, the lungs giving up the consumption alone}
+
+\item{parameters}{NULL, or the caller's own values of the model's
+parameters, a named list or vector (\code{GAS_PARAMETERS}: the body's
+volumes, flows, oxygen consumption and dead space, and each gas's
+blood:gas and tissue:gas coefficients and MAC at age 40 and 37 C, named
+\code{"<coefficient>.<gas>"}), replacing the patient's: what
+\code{simulateGasesBatch()} runs a population through}
 }
 \value{
 \code{NULL} if the dose table contains no gases, otherwise the list

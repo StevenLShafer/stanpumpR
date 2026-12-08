@@ -678,9 +678,16 @@ gasMacTemperatureFactor <- function(temperature = PHYSIOLOGY_TEMPERATURE_DEFAULT
 #' @param gasMans TRUE for GasMan's blood:gas coefficients
 #' @returns a data frame as \code{getGasProperties()}
 #' @export
-gasPropertiesAt <- function(temperature = NULL, haemoglobin = NULL, gasMans = FALSE)
+gasPropertiesAt <- function(temperature = NULL, haemoglobin = NULL, gasMans = FALSE,
+                            overrides = NULL)
 {
   props <- getGasProperties(gasMans = gasMans)
+  # A caller's own coefficients and MAC at 37 C (simulateGases(parameters =),
+  # the gas engine API, R/gasEngineApi.R), which temperature and hematocrit
+  # then move as they move the library's
+  for (col in names(overrides))
+    for (g in names(overrides[[col]]))
+      props[[col]][props$gas == g] <- overrides[[col]][[g]]
   temperature <- checkBodyTemperature(temperature)
   hct <- gasHaematocrit(haemoglobin)
   if (hct != GAS_HAEMATOCRIT_REFERENCE) {
@@ -720,7 +727,8 @@ gasPropertiesAt <- function(temperature = NULL, haemoglobin = NULL, gasMans = FA
 #' @keywords internal
 gasPropertiesOf <- function(body = NULL)
 {
-  gasPropertiesAt(body$temperature, body$haemoglobin, gasMans = isTRUE(body$volumesAsStated))
+  gasPropertiesAt(body$temperature, body$haemoglobin, gasMans = isTRUE(body$volumesAsStated),
+                  overrides = body$propertyOverrides)
 }
 
 #' The inhaled agents the cardiac slider moves (every soluble agent a user
