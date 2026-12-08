@@ -32,6 +32,57 @@ Usage: python digest_run.py [--cap N|all] [--dry]
 import datetime, io, json, os, re, shutil, socket, subprocess, sys, tarfile, time
 
 sys.stdout.reconfigure(encoding="utf-8")
+
+
+def no_quick_edit():
+    """Turn off QuickEdit in this run's console window.
+
+    A click in a Windows console with QuickEdit on starts a text selection, and while it lasts every write to the
+    console blocks, so the run stops at its next print with nothing to say why.  On 2026-12-06 a click froze a
+    batch at 23:55 for six and a half hours, its window titled "Select stanpumpR digests" (Shafer, 2026-12-07:
+    turn it off).  The console's input buffer is opened as CONIN$, so a redirected stdin does not hide it, and its
+    mode is put back when the run exits: a console's mode belongs to the console, not to this process, so a run
+    started from an open Command Prompt would otherwise leave that prompt without QuickEdit.  Without a console
+    there is nothing to do.
+    """
+    if os.name != "nt":
+        return
+    try:
+        import atexit, ctypes
+        from ctypes import wintypes
+        k = ctypes.WinDLL("kernel32")
+        k.CreateFileW.restype = wintypes.HANDLE
+        k.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+                                  wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+        k.GetConsoleMode.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+        k.SetConsoleMode.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        k.CloseHandle.argtypes = [wintypes.HANDLE]
+        # GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, OPEN_EXISTING
+        h = k.CreateFileW("CONIN$", 0xC0000000, 3, None, 3, 0, None)
+        if not h or h == ctypes.c_void_p(-1).value:
+            return
+        mode = wintypes.DWORD()
+        if not k.GetConsoleMode(h, ctypes.byref(mode)):
+            k.CloseHandle(h)
+            return
+        old = mode.value
+        # ENABLE_EXTENDED_FLAGS on, ENABLE_QUICK_EDIT_MODE off
+        if not k.SetConsoleMode(h, (old | 0x0080) & ~0x0040):
+            k.CloseHandle(h)
+            return
+
+        def restore():
+            try:
+                k.SetConsoleMode(h, old)
+            finally:
+                k.CloseHandle(h)
+
+        atexit.register(restore)
+    except Exception:
+        pass
+
+
+no_quick_edit()
 HERE = os.path.dirname(os.path.abspath(__file__))
 ARCH = os.path.dirname(HERE)
 import cards                      # where the cards live, and how a run's cards reach the repository
