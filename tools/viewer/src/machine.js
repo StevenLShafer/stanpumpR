@@ -237,6 +237,8 @@ const Machine = {
     },
     send(kind, gas, value) {
         this.requests = (this.requests || 0) + 1;
+        this.changed = true;
+        if (this.hint) this.hint.hidden = true;
         const control = { setting: kind === 'ventilation' ? 'ventilation' : gas, kind, value, time: this.T, id: this.requests };
         this.pending[control.setting] = value;
         (this.pendingId = this.pendingId || {})[control.setting] = control.id;
@@ -345,6 +347,12 @@ const Machine = {
         this.buildUse(use);
 
         this.html('footer', '', page, 'stanpumpR is an advisory simulator; it does not control drug delivery.');
+        // Where the controls are, until the first is used (Steven L. Shafer,
+        // 2026-12-08: "I didn't see the arrows")
+        if (this.live()) {
+            this.hint = this.html('div', 'mhint', page, 'Change a setting with the ▲ ▼ beside each flowmeter, the vaporizer and the ventilation.');
+            this.hint.hidden = !!this.changed;
+        }
         this.built = true;
         this.fit();
     },

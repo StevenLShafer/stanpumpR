@@ -417,13 +417,23 @@ body.trends.flat #trends { display: block; }
    arrows stand beside each value, stacked, so the fresh gas card keeps its
    height */
 #machine .mctl { display: flex; justify-content: center; gap: 6px; margin-top: 4px; }
-#machine .mctl button { width: 34px; height: 26px; border-radius: 6px; border: 1px solid var(--m-line);
-  background: #1b2a38; color: #e6edf5; font-size: 14px; cursor: pointer; }
-#machine .mctl button:hover { background: #26394b; }
+/* in the accent blue of the corner's buttons, so they read as buttons: grey,
+   at 26 by 20 px, they were taken for labels (Steven L. Shafer, 2026-12-08:
+   "I didn't see the arrows") */
+#machine .mctl button { width: 36px; height: 28px; border-radius: 6px; border: 1px solid var(--accent);
+  background: var(--accent); color: #fff; font-size: 15px; cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.4); }
+#machine .mctl button:hover { background: #5b9bff; border-color: #5b9bff; }
+#machine .mctl button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+/* The first change's hint, under the screen at the left, until a setting is
+   changed (machine.js: hint) */
+#machine .mhint { position: absolute; left: 18px; bottom: 4px; color: #fff; background: var(--accent);
+  border-radius: 6px; padding: 3px 10px; font-size: 13px; font-weight: 600; }
+#machine .mhint[hidden] { display: none; }
 #machine .mpage.live .mtube .val, #machine .mpage.live .mvap .val { display: inline-block; font-size: 24px; vertical-align: middle; }
 #machine .mpage.live .mtube .mctl, #machine .mpage.live .mvap .mctl {
   display: inline-flex; flex-direction: column-reverse; gap: 2px; margin: 4px 0 0 4px; vertical-align: middle; }
-#machine .mpage.live .mtube .mctl button, #machine .mpage.live .mvap .mctl button { width: 26px; height: 20px; font-size: 10px; }
+#machine .mpage.live .mtube .mctl button, #machine .mpage.live .mvap .mctl button { width: 30px; height: 24px; font-size: 12px; }
 #machine .mvap .mchip.pick { cursor: pointer; }
 #machine .mvap .mchip.pick::after { content: ' ▸'; }
 
@@ -10055,6 +10065,8 @@ const Machine = {
     },
     send(kind, gas, value) {
         this.requests = (this.requests || 0) + 1;
+        this.changed = true;
+        if (this.hint) this.hint.hidden = true;
         const control = { setting: kind === 'ventilation' ? 'ventilation' : gas, kind, value, time: this.T, id: this.requests };
         this.pending[control.setting] = value;
         (this.pendingId = this.pendingId || {})[control.setting] = control.id;
@@ -10163,6 +10175,12 @@ const Machine = {
         this.buildUse(use);
 
         this.html('footer', '', page, 'stanpumpR is an advisory simulator; it does not control drug delivery.');
+        // Where the controls are, until the first is used (Steven L. Shafer,
+        // 2026-12-08: "I didn't see the arrows")
+        if (this.live()) {
+            this.hint = this.html('div', 'mhint', page, 'Change a setting with the ▲ ▼ beside each flowmeter, the vaporizer and the ventilation.');
+            this.hint.hidden = !!this.changed;
+        }
         this.built = true;
         this.fit();
     },

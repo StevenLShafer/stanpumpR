@@ -71,7 +71,7 @@ gasEngineUI <- function()
         shiny::h3("GasEngineR"),
         shiny::p(class = "small gas-turn", "Turn the phone sideways for a larger machine."),
         shiny::p(class = "small",
-                 "Set the flowmeters, the vaporizer and the ventilator with the arrows on the machine. ",
+                 "Set the flowmeters, the vaporizer and the ventilator with the blue \u25b2 \u25bc buttons on the machine. ",
                  "The case runs in real time; Pause and the speed are under the screen. ",
                  "The 3D button opens the other views in windows that play in step."),
         shiny::h3("Teaching cases"),
