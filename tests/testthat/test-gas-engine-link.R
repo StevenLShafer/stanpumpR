@@ -572,3 +572,23 @@ test_that("a shared link reopens on the agent drawn at the time shown (Devin's r
   expect_false(gasEngineUrlAccepted("http://gas.example.org/"))
   expect_true(gasEngineUrlAccepted("http://127.0.0.1:4321/"))
 })
+
+test_that("the top bar links to GasEngineR beside the Simulator, where an address is set", {
+  ui <- function() as.character(htmltools::renderTags(app_ui()(list()))$html)
+  old <- .sprglobals$config
+  on.exit(.sprglobals$config <- old, add = TRUE)
+  .sprglobals$config <- modifyList(DEFAULT_CONFIG, list(gas_engine_url = NULL))
+  html <- ui()
+  expect_no_match(html, "gasEngineNav", fixed = TRUE)
+  expect_match(html, "Single Paper Review", fixed = TRUE)
+  .sprglobals$config <- modifyList(DEFAULT_CONFIG, list(gas_engine_url = "https://gasenginer.io/"))
+  html <- ui()
+  expect_match(html, "id=\"gasEngineNav\"[^>]*href=\"https://gasenginer.io/\"[^>]*target=\"_blank\"")
+  # after the Simulator, before Single Paper Review
+  at <- function(x) regexpr(x, html, fixed = TRUE)
+  expect_lt(at("data-value=\"Simulator\""), at("id=\"gasEngineNav\""))
+  expect_lt(at("id=\"gasEngineNav\""), at("data-value=\"Single Paper Review\""))
+  # an address that is not https is not linked
+  .sprglobals$config <- modifyList(DEFAULT_CONFIG, list(gas_engine_url = "javascript:alert(1)"))
+  expect_no_match(ui(), "gasEngineNav", fixed = TRUE)
+})
