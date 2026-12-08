@@ -777,7 +777,15 @@ test('the tile button, in GasEngineR only, opens 2D, 3D and graphs in three quar
   t.after(() => browser.off('targetcreated', onTarget));
   await page.bringToFront();
   await page.click('#tileWindows');
-  await page.waitForFunction('Companions.list.filter(c => c.ready).length === 3', { timeout: 15000 });
+  // three windows load at once, one of them 3D in software WebGL: on CI's
+  // runners that takes several times as long as here, so wait longer and say
+  // which window did not answer
+  try {
+    await page.waitForFunction('Companions.list.filter(c => c.ready).length === 3', { timeout: 60000 });
+  } catch (err) {
+    const state = await page.evaluate(() => JSON.stringify(Companions.list.map(c => ({ view: c.view, ready: c.ready, closed: c.win.closed }))));
+    throw new Error(`the tiled windows did not all answer: ${state} (${opened.length} opened)`);
+  }
   for (const x of opened) { const p = await x.page(); if (p) t.after(() => p.close().catch(() => {})); }
   const s = await page.evaluate(() => ({ asked: window.asked, quarters: Companions.quarters(),
     views: Companions.list.map(c => c.view) }));
