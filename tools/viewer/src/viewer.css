@@ -138,7 +138,7 @@ table.perf td:nth-child(3) { opacity: 0.6; text-align: right; }
    patient lines. (ChatGPT, 38e0f3a: at 360 x 260 the switch was off-screen.) */
 /* A companion window (companions.js) opens no windows of its own; a further
    view (Views.register) draws its own page, without the cards or the trends. */
-body.companion #newWindow, body.companion #machineWindow, body.companion #graphsWindow { display: none; }
+body.companion #newWindow, body.companion #machineWindow, body.companion #graphsWindow, body.companion #tileWindows { display: none; }
 body.extra-view #readout, body.extra-view #amounts, body.extra-view #trends { display: none !important; }
 
 @media (max-width: 640px) {
@@ -173,12 +173,12 @@ body.compact.swap:not(.nocards) #amounts:not(:empty) { display: block !important
    names on them (Shafer, 2026-12-04: "M" did not read as the machine, and
    neither looked like a button); the machine button only for a run the
    machine screen can show (the hidden attribute otherwise). */
-#newWindow, #machineWindow, #graphsWindow { position: fixed; top: 12px; z-index: 6; height: 32px; padding: 0 14px;
+#newWindow, #machineWindow, #graphsWindow, #tileWindows { position: fixed; top: 12px; z-index: 6; height: 32px; padding: 0 14px;
   font: 600 13px/1 system-ui, "Segoe UI", sans-serif; color: #fff; white-space: nowrap; cursor: pointer;
   background: linear-gradient(#5b9cf8, #2563eb); border: 1px solid #1d4ed8; border-radius: 16px;
   box-shadow: 0 2px 5px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.35); }
-#newWindow:hover, #machineWindow:hover, #graphsWindow:hover { background: linear-gradient(#74adfa, #3b82f6); }
-#newWindow:active, #machineWindow:active, #graphsWindow:active { box-shadow: inset 0 2px 4px rgba(0,0,0,0.4); }
+#newWindow:hover, #machineWindow:hover, #graphsWindow:hover, #tileWindows:hover { background: linear-gradient(#74adfa, #3b82f6); }
+#newWindow:active, #machineWindow:active, #graphsWindow:active, #tileWindows:active { box-shadow: inset 0 2px 4px rgba(0,0,0,0.4); }
 #newWindow { right: 12px; width: 52px; padding: 0; }
 #machineWindow { right: 72px; }
 #machineWindow .short { display: none; }
@@ -186,7 +186,9 @@ body.compact.swap:not(.nocards) #amounts:not(:empty) { display: block !important
   #machineWindow .long { display: none; }
   #machineWindow .short { display: inline; }
 }
-#machineWindow[hidden], #graphsWindow[hidden] { display: none; }
+#machineWindow[hidden], #graphsWindow[hidden], #tileWindows[hidden] { display: none; }
+/* Tile (companions.js): a picture of the four quarters, the upper left filled */
+#tileWindows { width: 40px; padding: 0; display: flex; align-items: center; justify-content: center; }
 #graphsWindow { right: 240px; }
 body.machine-view #brand, body.graphs-view #brand { display: none; }
 
