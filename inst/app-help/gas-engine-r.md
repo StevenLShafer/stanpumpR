@@ -2,7 +2,7 @@ GasEngineR is a real-time gas simulator built on stanpumpR's own gas engine. Its
 
 ## Teaching cases
 
-**Teaching cases**, at the top of the panel beside the machine, opens a case ready to teach from: low-flow anesthesia, diffusion hypoxia, an endobronchial tube, a fall in cardiac output, desflurane at altitude, a doubled metabolism, wash-in and emergence. They are stanpumpR's own [teaching scenarios](help:scenarios) that run on the gas engine alone, so each has a page of its own in stanpumpR, linked under the menu, that explains what it shows. A case opens with its patient, its settings and its physiology events, and what the scenario does later (turning the flows down at 10 minutes, a tube slipping at 20) happens as the case reaches it. Change anything on the machine and the case is yours from that time on: what the scenario would have done after it is dropped, as with any change made at an earlier time.
+**Teaching cases**, at the top of the panel beside the machine, opens a case ready to teach from: low-flow anesthesia, diffusion hypoxia, an endobronchial tube, a fall in cardiac output, desflurane at altitude, a doubled metabolism, wash-in and emergence. They are stanpumpR's own [teaching scenarios](help:scenarios/index) that run on the gas engine alone, so each has a page of its own in stanpumpR, linked under the menu, that explains what it shows. A case opens with its patient, its settings and its physiology events, and what the scenario does later (turning the flows down at 10 minutes, a tube slipping at 20) happens as the case reaches it. Change anything on the machine and the case is yours from that time on: what the scenario would have done after it is dropped, as with any change made at an earlier time.
 
 ## The machine screen
 
