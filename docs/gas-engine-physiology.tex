@@ -1564,6 +1564,12 @@ extrapolations are named where they occur: nitrous oxide's MAC with
 temperature from rats, the haematocrit slope beyond the range studied, and the
 top degree of the temperature slider.
 
+\section*{Acknowledgments}
+
+\textbf{James H. Philip.} The gas engine begins with GasMan\textsuperscript{\textregistered}, which Jim Philip created at Brigham and Women's Hospital and Harvard Medical School. GasMan taught a generation of anesthesiologists the uptake and distribution of the inhaled anesthetics, and it gave them a picture that makes those ideas intuitive: the way most of us now see the inhaled anesthetics in our minds is the way Jim drew them. GasMan was also a critical step toward bringing the pharmacokinetics of the inhaled anesthetics into the operating room, as STANPUMP tried to do for the intravenous anesthetics; both began from the same conviction, that mathematics and software can carry the science to the care of the patient. stanpumpR's engine owes GasMan its structure (the breathing circuit, the alveoli, and the vessel-rich, muscle and fat groups), the volumes and blood flows of its 70~kg standard patient, its tissue:gas partition coefficients, the idea that couples the gases through the total uptake, and the scaling for obese patients that Jim and his colleagues published (Weber 2021). Every departure from GasMan starts from the validated foundation GasMan provided. The departures are stanpumpR's own, not Jim's.
+
+\textbf{Richard H. Epstein.} Rich Epstein, of the University of Miami, made the validation possible. He ran GasMan through its API for the same scenarios as the engine, which showed that the two agree to one part in a million, and those 520 values are now checked every time the code changes. He then reviewed the whole engine (7~December 2026): its general approach, each of the choices put to him, and the mathematics document, which he annotated page by page. His review led directly to oxygen consumption that scales allometrically with the cardiac output (which opens the engine to large animals), the \textbf{Dead space} slider, the MAC-awake warning, the gas engine's API for studies of variability at scale, the graphs in a window of their own, a glossary and the standard atmosphere in the mathematics, and the list of what the engine does not model. stanpumpR is better for his care, and Steven Shafer is deeply grateful for it.
+
 \section*{References}
 
 The references are given as the repository gives them.
