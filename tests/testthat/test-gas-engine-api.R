@@ -129,3 +129,14 @@ test_that("a run of no length is read at its one sample (CodeRabbit on PR 1227)"
   expect_equal(at0$PaCO2, longer$PaCO2[1], tolerance = 1e-6)
   expect_equal(at0$oxygen.alveolar, longer$oxygen.alveolar[1], tolerance = 1e-6)
 })
+
+test_that("in GasMan's mode a failed batch has the columns a successful one has (Devin on PR 1232)", {
+  semi <- data.frame(Drug = c("ventilation", "oxygen", "sevoflurane"), Time = 0,
+                     Dose = c(6, 6, 2), Units = c("L/min", "L/min", "%"))
+  for (mode in list(list(volumeConversion = FALSE), list(circuit = "semi-closed"))) {
+    ok <- do.call(simulateGasesBatch, c(list(semi, data.frame(V_brain = 6), times = 5), mode))
+    failed <- do.call(simulateGasesBatch, c(list(semi, data.frame(V_brain = -1), times = 5), mode))
+    expect_identical(names(failed), names(ok))
+    expect_silent(rbind(ok, failed))
+  }
+})

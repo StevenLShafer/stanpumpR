@@ -160,8 +160,15 @@ simulateGasesBatch <- function(doseTable, parameters, times, ...)
   out <- gasBatchBind(rows)
   # Every run failed: the measurement columns a run would have had, all NA,
   # where only run and Time came back (CodeRabbit on PR 1227)
-  if (length(errors) == nrow(parameters))
-    for (k in setdiff(gasBatchColumns(doseTable$Drug), names(out))) out[[k]] <- NA_real_
+  # (in GasMan's mode, which carries no carbon dioxide, without its columns,
+  # as a successful run there has none; Devin on PR 1232)
+  if (length(errors) == nrow(parameters)) {
+    gasMans <- all(vapply(seq_len(nrow(parameters)), function(i) {
+      a <- c(fixed, as.list(parameters[i, patient, drop = FALSE]))
+      identical(as.character(a[["circuit"]])[1], "semi-closed") || isFALSE(a[["volumeConversion"]])
+    }, TRUE))
+    for (k in setdiff(gasBatchColumns(doseTable$Drug, carbonDioxide = !gasMans), names(out))) out[[k]] <- NA_real_
+  }
   if (length(errors)) attr(out, "errors") <- errors
   out
 }
@@ -169,12 +176,12 @@ simulateGasesBatch <- function(doseTable, parameters, times, ...)
 # The measurement columns of a run of these dose-table gases, in the order
 # gasBatchRead() gives them: each soluble gas given, alveolar and brain;
 # oxygen's alveolar; MAC and the blood gases
-gasBatchColumns <- function(drugs)
+gasBatchColumns <- function(drugs, carbonDioxide = TRUE)
 {
   props <- getGasProperties()
   gases <- intersect(props$gas[props$soluble], drugs)
   c(as.vector(t(outer(gases, c("alveolar", "brain"), paste, sep = "."))),
-    "oxygen.alveolar", "MAC", "PETCO2", "PaCO2", "PaO2", "SaO2")
+    "oxygen.alveolar", "MAC", if (carbonDioxide) c("PETCO2", "PaCO2"), "PaO2", "SaO2")
 }
 
 # One run read at the times asked for

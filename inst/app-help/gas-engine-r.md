@@ -60,7 +60,7 @@ A teaching case has a link of its own: GasEngineR's address followed by `?case=`
 
 GasEngineR runs stanpumpR's gas engine, and so owes what that engine owes ([acknowledgments](help:models/gas-engine)).
 
-**James H. Philip** created GasMan®, which taught a generation of anesthesiologists the uptake and distribution of the inhaled anesthetics and gave them the picture of it most of us now carry in our minds. GasMan was a critical step toward bringing the pharmacokinetics of the inhaled anesthetics into the operating room. GasEngineR, an anesthesia machine whose settings act on the simulated patient as they are made, is offered in the same spirit. The engine's structure, its standard patient and its tissue coefficients are GasMan's.
+**James H. Philip** created GasMan®, which taught a generation of anesthesiologists the uptake and distribution of the inhaled anesthetics and gave them the picture of it most of us now carry in our minds. GasMan was a critical step toward bringing the pharmacokinetics of the inhaled anesthetics into the operating room. GasEngineR, an anesthesia machine whose settings act on the simulated patient as they are made, is offered in the same spirit. The engine's structure, its standard patient and its tissue coefficients are GasMan's. Its departures from GasMan are stanpumpR's own, and Jim has not reviewed them.
 
 **Richard H. Epstein**, of the University of Miami, validated the engine against GasMan through GasMan's API, and his review of 7 December 2026 shaped GasEngineR directly: the graphs in a window of their own, the layout for a phone or a tablet, the dead space control, and the API for running the engine at scale all came from it. Steven Shafer is deeply grateful to both.
 
