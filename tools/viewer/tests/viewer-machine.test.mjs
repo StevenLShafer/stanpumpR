@@ -792,5 +792,14 @@ test('the tile button, in GasEngineR only, opens 2D, 3D and graphs in three quar
   await page.click('#tileWindows');
   await wait(600);
   assert.equal(await page.evaluate(() => [window.asked.length, Companions.list.length].join()), '3,3');
+  // the 3D window switched to 2D (v): a third click moves it back to its
+  // quarter and opens no second 3D window (Devin's review of PR 1235)
+  const three = await page.evaluate(() => Companions.list.find(c => c.slot === 2).token);
+  const threePage = await Promise.all(opened.map(x => x.page())).then(ps => ps.find(p => p && p.url().includes(three)));
+  await threePage.evaluate(() => Player.setView('2d'));
+  await page.waitForFunction(tk => Companions.list.find(c => c.token === tk).view === '2d', {}, three);
+  await page.click('#tileWindows');
+  await wait(600);
+  assert.equal(await page.evaluate(() => [window.asked.length, Companions.list.length, Companions.list.map(c => c.slot).join('')].join()), '3,3,123');
   assertClean(page);
 });
