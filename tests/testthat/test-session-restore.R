@@ -672,7 +672,9 @@ test_that("the program's own empty bookmark in the address is not a kept case", 
   waits <- appJS(paste(
     "domReady();",
     "const atOnce = !!document.getElementById('session-restore');",
-    "messages['stanpumpR-save-case']({url: null});",   # the server: no case here
+    # onRestored() says what the link really carried; the save-case message
+    # cannot, since it reports the blank table first (Devin's review of 1252)
+    "messages['stanpumpR-restored']({case: false});",
     "return {atOnce: atOnce, afterTheServerSpoke: !!document.getElementById('session-restore')};"),
     seed = paste0(keptCase(), atSearch(EMPTY_BOOKMARK)))
   expect_false(waits$atOnce)             # it waits rather than deciding alone
@@ -834,4 +836,104 @@ test_that("a stored address must carry a bookmark, and a tombstone must be expli
     seed = paste0("localStorage.setItem(KEY, JSON.stringify({at: Date.now() - 10000,",
                   " label: 'p'}));"))
   expect_no_match(absent, "too many settings")
+})
+
+# ---------------------------------------------------------------------------
+# Devin's review of PR 1252: three defects in the fixes above, each
+# reproduced before it was changed.
+# ---------------------------------------------------------------------------
+
+test_that("the link's own case is what the server reports, whatever the link holds", {
+  expect_true(restoredCase(list(DT = list(Drug = c("propofol", "", "")))))
+  expect_false(restoredCase(list(DT = list(Drug = c("", "", "")))))   # the blank table
+  expect_false(restoredCase(list(DT = list(Drug = character(0)))))
+  # a link is untrusted: none of these is a case, and none of them errors
+  expect_false(restoredCase(list(DT = "propofol")))
+  expect_false(restoredCase(list(DT = 7)))
+  expect_false(restoredCase(list(DT = list())))
+  expect_false(restoredCase(list()))
+  expect_false(restoredCase(NULL))
+})
+
+test_that("no offer goes up over a link that is restoring a case", {
+  skipWithoutNode()
+  # The bookmark observer reports the blank table before onRestored() loads
+  # the link's doses, so its first word is "empty" even for a link that holds
+  # a case: the offer went up over a session that was restoring correctly,
+  # and Restore this case began the whole thing again (Devin's review)
+  out <- appJS(paste(
+    "domReady();",
+    "const atLoad = !!document.getElementById('session-restore');",
+    "messages['stanpumpR-save-case']({url: null});",        # the blank table
+    "const afterTheBlankTable = !!document.getElementById('session-restore');",
+    "messages['stanpumpR-restored']({case: true});",        # ... and it held a case
+    saveCase("https://host/app/?DT=real"),
+    "return [atLoad, afterTheBlankTable, !!document.getElementById('session-restore')];"),
+    seed = paste0(keptCase(), atSearch(EMPTY_BOOKMARK)))
+  expect_false(any(out))
+  # the empty bookmark still gets its offer, once the server has said so
+  empty <- appJS(paste(
+    "domReady();",
+    "messages['stanpumpR-save-case']({url: null});",
+    "const notYet = !!document.getElementById('session-restore');",
+    "messages['stanpumpR-restored']({case: false});",
+    "return {notYet: notYet, offered: !!document.getElementById('session-restore')};"),
+    seed = paste0(keptCase(), atSearch(EMPTY_BOOKMARK)))
+  expect_false(empty$notYet)
+  expect_true(empty$offered)
+  # and a case of this session's own settles it even if that word comes first
+  own <- appJS(paste(
+    "domReady();",
+    saveCase("https://host/app/?DT=real"),
+    "messages['stanpumpR-restored']({case: false});",
+    "return !!document.getElementById('session-restore');"),
+    seed = paste0(keptCase(), atSearch(EMPTY_BOOKMARK)))
+  expect_false(own)
+})
+
+test_that("a table the user cleared reloads as cleared, not as another tab's case", {
+  skipWithoutNode()
+  # Delete All Doses leaves this page empty while the shared store may hold
+  # another tab's case; "Reload this case" opened that one instead of the
+  # cleared program (Devin's review)
+  out <- appJS(paste(
+    saveCase("https://host/app/?DT=mine"),
+    atSearch(EMPTY_BOOKMARK),
+    "messages['stanpumpR-save-case']({url: null});",        # Delete All Doses
+    "fire('shiny:disconnected');",
+    "document.getElementById('session-closed').walk(function (e) {",
+    "  if (e.tagName === 'BUTTON') e.click(); return false; });",
+    "return location.went;"),
+    seed = keptCase("localStorage", "https://host/app/?DT=other", "ketamine"))
+  expect_equal(out, paste0("https://host/app/", EMPTY_BOOKMARK))
+  # a page that never had a case of its own still offers the kept one: that
+  # is what brings a cut-off session back
+  startup <- appJS(paste(
+    "messages['stanpumpR-save-case']({url: null});",
+    "fire('shiny:disconnected');",
+    "document.getElementById('session-closed').walk(function (e) {",
+    "  if (e.tagName === 'BUTTON') e.click(); return false; });",
+    "return location.went;"),
+    seed = keptCase("localStorage", "https://host/app/?DT=other", "ketamine"))
+  expect_equal(startup, "https://host/app/?DT=other")
+})
+
+test_that("another stanpumpR's case on this origin is left alone", {
+  skipWithoutNode()
+  # shinyapps.io puts a pull request's preview on another path of the same
+  # origin, where it writes this same key: reading it deleted the case
+  # production had kept (Devin's review)
+  theirs <- appJS(paste("return [caseKept() === null,",
+                        "        localStorage.getItem(KEY) !== null];"),
+                  seed = keptCase("localStorage", "https://host/app_PR_1252/?DT=1"))
+  expect_true(all(theirs))
+  # even past the twelve hours, which is for ours to forget, not theirs
+  old <- appJS("return localStorage.getItem(KEY) !== null;",
+               seed = keptCase("localStorage", "https://host/app_PR_1252/?DT=1",
+                               ageMs = 13 * 3600 * 1000))
+  expect_true(old)
+  # ours at that age still goes
+  ours <- appJS("return localStorage.getItem(KEY) === null;",
+                seed = keptCase("localStorage", ageMs = 13 * 3600 * 1000))
+  expect_true(ours)
 })

@@ -651,6 +651,15 @@ function caseLabel(label) {
   return typeof label === 'string' ? label.slice(0, CASE_LABEL_MAX) : '';
 }
 
+// Another stanpumpR on the same origin -- a pull request's preview beside
+// production, which shinyapps.io puts on another path -- writes this same key.
+// Its case is not ours to read AND NOT OURS TO FORGET: opening a preview
+// deleted the case the production app had kept (Devin's review of PR 1252).
+function caseOtherApp(url) {
+  if (typeof url !== 'string') return false;
+  return url.indexOf(window.location.origin + window.location.pathname) !== 0;
+}
+
 function caseRead(store) {
   var raw;
   try {
@@ -661,6 +670,8 @@ function caseRead(store) {
   if (!raw) return null;
   var kept = null;
   try { kept = JSON.parse(raw); } catch (err) { kept = null; }
+  // left where it is, whatever state it is in: it belongs to another app
+  if (kept && typeof kept === 'object' && caseOtherApp(kept.url)) return null;
   // Junk under the key, or a case past the twelve hours: FORGOTTEN, not
   // merely passed over.  A case carries the patient's covariates, and the
   // help page says a kept case is forgotten after twelve hours, so the
@@ -741,6 +752,11 @@ var caseMine = null;
 // address is no evidence of anything -- an empty dose table's bookmark
 // carries a DT of blank rows (Gemini's finding 2).
 var caseServerSaid = null;
+
+// Whether the user emptied THIS page's own case by hand (Delete All Doses).
+// A page that never had one is a different thing: there a kept case is worth
+// reloading, where here the case is the cleared table itself.
+var caseEmptied = false;
 
 // The case to offer, taken once, before the session writes its own empty
 // bookmark over it.  A page opened WITH a case is restoring one already, and
@@ -860,16 +876,23 @@ function caseOfferShow() {
   restore.focus();
 }
 
-// The server's first word about a page whose address carried a bookmark: an
-// empty session means the address was this program's own and the kept case is
-// worth offering after all; a case of its own means there is nothing to
-// offer.  Only the FIRST word counts -- Delete All Doses says "empty" too,
-// and putting the offer up then would undo it.
-function caseOfferAnswered() {
+// What the server says about the address this page was opened with: whether
+// the link it carried held a case of its own.  An empty one was this
+// program's own bookmark, written for an empty dose table, and the kept case
+// is worth offering after all.
+//
+// It is NOT read off the save-case message, which the bookmark observer sends
+// for the blank table before the link's doses are restored: its first word is
+// "empty" even for a link that is restoring a case, and the offer went up
+// over a session that was restoring correctly (Devin's review of PR 1252).
+// R/app_server.R's onRestored() says it once, after the restore; a "case"
+// from the save-case message answers it too, since that settles it either
+// way, but an "empty" from there never does.
+function caseOfferAnswered(verdict) {
   if (!caseOfferWaits) return;
   caseOfferWaits = false;
-  if (caseServerSaid === 'empty') caseOfferShow();
-  else caseOffer = null;
+  if (verdict === 'case') caseOffer = null;
+  else caseOfferShow();
 }
 
 function caseOfferHide() {
@@ -971,6 +994,12 @@ function caseDisconnectedUrl() {
   }
   if (caseServerSaid === null && caseAddressHasCase(window.location.search)) {
     return window.location.href;
+  }
+  // The user cleared this page's table: what a reload gives them is that
+  // cleared program, never another tab's case, which "Reload this case" would
+  // have opened in its place (Devin's review of PR 1252).
+  if (caseEmptied) {
+    return caseAddressHasCase(window.location.search) ? window.location.href : null;
   }
   var kept = caseKept();
   return kept && typeof kept.url === 'string' ? kept.url : null;
@@ -1154,6 +1183,9 @@ function keepAliveStop() {
 // before its handler exists is dropped with a warning in the console.
 if (window.Shiny && Shiny.addCustomMessageHandler) {
   Shiny.addCustomMessageHandler('stanpumpR-keepalive', keepAliveStart);
+  Shiny.addCustomMessageHandler('stanpumpR-restored', function(message) {
+    caseOfferAnswered(message && message.case === true ? 'case' : 'empty');
+  });
   Shiny.addCustomMessageHandler('stanpumpR-save-case', function(message) {
     if (!message || typeof message !== 'object') return;
     // Too long for the address: the kept case would be a stale copy, and
@@ -1161,7 +1193,7 @@ if (window.Shiny && Shiny.addCustomMessageHandler) {
     // added since.  A tombstone keeps it from being offered.
     if (message.tooLong === true) {
       caseServerSaid = 'tooLong';
-      caseOfferAnswered();
+      caseOfferAnswered('case');   // too long to save is still a case
       var stone = {at: Date.now(), url: null};
       caseWrite(stone);
       // kept as this page's own, so that emptying the table afterwards
@@ -1179,12 +1211,14 @@ if (window.Shiny && Shiny.addCustomMessageHandler) {
     // that and lose everything done since (Devin on PR 1234).
     if (typeof message.url !== 'string' || !caseOwnUrl(message.url)) {
       caseServerSaid = 'empty';
-      if (caseMine) { caseDrop(caseMine); caseMine = null; }
-      caseOfferAnswered();
+      // what the user cleared by hand, which is not the same as a page that
+      // never had a case (Devin's review of PR 1252)
+      if (caseMine) { caseDrop(caseMine); caseMine = null; caseEmptied = true; }
       return;
     }
     caseServerSaid = 'case';
-    caseOfferAnswered();
+    caseEmptied = false;
+    caseOfferAnswered('case');
     caseMine = {
       at: Date.now(),
       url: message.url,

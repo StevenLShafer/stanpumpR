@@ -129,6 +129,35 @@ The rest, in the order they are fixed in `inst/www/app.js`:
     words. `width: max-content` fixes it: 529 px and two lines at 561 px, one
     line from 768 px.
 
+## Devin's review of this pull request
+
+Three more, each reproduced before it was changed, and all three in the code
+written above.
+
+1. **The offer went up over a link that was restoring a case.** The bookmark
+   observer reports the blank table BEFORE `onRestored()` loads the link's
+   doses, so the first save-case word is "empty" even for a link that holds a
+   case: measured in the running app, the offer appeared at 2 s on that false
+   word and the doses arrived at 4 s, leaving the user invited to replace a
+   case that had restored perfectly. The page no longer reads that word at
+   all. `onRestored()` sends `stanpumpR-restored` once, saying whether the
+   link carried a case (`restoredCase()`, which treats anything a link can
+   hold as not a case), and only that, or a case of this session's own,
+   settles the offer.
+
+2. **A table the user cleared reloaded as another tab's case.** After Delete
+   All Doses this page's own case is dropped, and the fall-through to the
+   kept case then offered whatever another tab had left in the shared slot
+   under "Reload this case". A page that emptied its own table now reloads
+   that cleared program; a page that never had a case still offers the kept
+   one, which is what brings a cut-off session back.
+
+3. **A preview deleted production's kept case.** shinyapps.io puts a pull
+   request's preview on another path of the same origin, where it writes this
+   same key. Forgetting an entry that is not this page's own — finding 5
+   above — therefore deleted the case the production app had kept. Another
+   app's entry is now neither read nor forgotten, at any age.
+
 ## Left as it is
 
 **The scientific-notation difference above 2^53** (Codex 6). `plainDecimal()`
