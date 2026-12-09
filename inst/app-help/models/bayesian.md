@@ -47,7 +47,7 @@ sum(eta^2) / omega^2  +  sum((log measured - log predicted)^2) / sigma^2
 
 where omega and sigma are the two variabilities on the log scale: a CV of *c* is `sqrt(log(1 + c^2))`, 0.340 for 35% and 0.227 for 23%. This is minus twice the logarithm of the posterior probability, less a constant, and the function Vozeh used for lidocaine (Vozeh 1985), which BAYES.C minimised.
 
-Only the **ratio** of the two variabilities changes the estimate: doubling both gives the same clearance and volume. At 35% and 23%, each measurement weighs about 2.2 times as much as the prior, so the estimate moves toward the points with each measurement and is close to them only after several. A larger within-patient variability or a smaller between-patient variability keeps the estimate closer to the model.
+Only the **ratio** of the two variabilities on the log scale changes the estimate: scaling omega and sigma by the same factor gives the same clearance and volume. Doubling both percentages does nearly the same, though not exactly, because the conversion from a CV to the log scale is not proportional. At 35% and 23%, each measurement weighs about 2.2 times as much as the prior, so measurements that agree with one another pull the estimate further toward them as they accumulate. Measurements that disagree with one another, or that no clearance and volume can match together, leave a compromise that need not pass close to any of them. A larger within-patient variability or a smaller between-patient variability keeps the estimate closer to the model.
 
 The search runs from the model's values, within 20 times the model's clearance and volume either way. A note below the sliders says when the estimate reached that limit, which usually means a value in the wrong units.
 
