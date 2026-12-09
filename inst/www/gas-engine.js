@@ -82,9 +82,11 @@
     var i = 0;
     for (var j = 0; j < steps.length; j++) if (steps[j] && steps[j].time <= t + 1e-6) i = j + 1;
     if (i === physiologyStep) return;
-    var first = physiologyStep === null;
     physiologyStep = i;
-    if (!first) Shiny.setInputValue('gasPhysiologyAt', { time: t, at: Date.now() }, { priority: 'event' });
+    // the first reading too: a case reopened just before an event may pass it
+    // before the first poll (CodeRabbit on PR 1249); the server keeps controls
+    // that were moved
+    Shiny.setInputValue('gasPhysiologyAt', { time: t, at: Date.now() }, { priority: 'event' });
   }, 500);
   window.addEventListener('pagehide', saveTime);
   if (typeof document.addEventListener === 'function')
@@ -136,7 +138,9 @@
 
   // Open in stanpumpR: the window is opened at the click, where a browser
   // allows it, and sent to the link the server writes for the time shown
-  var opened = null;
+  // (each export its own window, by number: a refusal closes its own, not a
+  // window a later click opened; CodeRabbit on PR 1249)
+  var opened = {}, exportId = 0;
   // the number of the run loaded last ('gas-run')
   var generation = null;
   // The time shown, for a case action: while a new case is loading the frame
@@ -150,21 +154,22 @@
   $(document).on('click', '#gasToStanpumpR', function () {
     var T = actionTime('export');
     if (T === null) return;
-    opened = window.open('about:blank', '_blank');
-    Shiny.setInputValue('gasExportAt', { time: T, at: Date.now() }, { priority: 'event' });
+    exportId += 1;
+    opened[exportId] = window.open('about:blank', '_blank');
+    Shiny.setInputValue('gasExportAt', { time: T, id: exportId, at: Date.now() }, { priority: 'event' });
   });
   $(document).on('shiny:connected', function () {
     Shiny.addCustomMessageHandler('gas-open', function (m) {
       if (m.token !== token()) return;
+      var w = typeof m.id === 'number' ? opened[m.id] : null;
+      if (typeof m.id === 'number') delete opened[m.id];
       // no address: the window opened for it is closed (Gemini's GasEngineR
       // audit, G8-01: it stayed open on about:blank)
       if (typeof m.url !== 'string' || !/^https?:\/\//.test(m.url)) {
-        if (opened && !opened.closed) opened.close();
-        opened = null;
+        if (w && !w.closed) w.close();
         return;
       }
-      if (opened && !opened.closed) { opened.location.href = m.url; } else { window.open(m.url, '_blank'); }
-      opened = null;
+      if (w && !w.closed) { w.location.href = m.url; } else { window.open(m.url, '_blank'); }
     });
   });
 

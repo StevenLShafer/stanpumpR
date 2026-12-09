@@ -346,7 +346,13 @@ const Companions = {
             if (e.source !== window.opener) return;
             if (d.type === 'stanpumpR-viewer-clock') Clock.apply(d);
             else if (d.type === 'stanpumpR-viewer-closing') window.close();
-            else if (d.type === 'stanpumpR-viewer-setview' && typeof d.view === 'string' && Views.known(d.view)) Player.setView(d.view);
+            else if (d.type === 'stanpumpR-viewer-setview' && typeof d.view === 'string' && Views.known(d.view)) {
+                // not while the Video card holds the view: the video is of the
+                // view it opened on, and changes when the card closes
+                // (CodeRabbit on PR 1249)
+                if (typeof Video !== 'undefined' && (Video.busy || Video.shown())) this.pendingView = d.view;
+                else Player.setView(d.view);
+            }
             return;                                  // a run comes through Player's own handler
         }
         const c = this.list.find(x => x.win === e.source);

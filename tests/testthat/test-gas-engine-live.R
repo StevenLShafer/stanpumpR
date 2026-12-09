@@ -354,8 +354,11 @@ test_that("G7-01: a setting past the machine's limit is refused", {
   expect_error(gasLiveSet(s, "isoflurane", 5.5, 0), "at most to 5")
   expect_error(gasLiveSet(s, "desflurane", 19, 0), "at most to 18")
   expect_false(any(s$DT$Dose > 30))
-  # the limits are the machine screen's
-  js <- readLines(test_path("../../tools/viewer/src/machine.js"))
+  # the limits are the machine screen's (a source checkout only: the built
+  # package has no tools/; CodeRabbit on PR 1249)
+  src <- test_path("../../tools/viewer/src/machine.js")
+  skip_if_not(file.exists(src), "the viewer's sources are not in the built package")
+  js <- readLines(src)
   expect_true(any(grepl("MACHINE_FLOW_MAX = 15;", js, fixed = TRUE)))
   expect_true(any(grepl("MACHINE_VENTILATION_MAX = 30;", js, fixed = TRUE)))
   expect_true(any(grepl("isoflurane: 5, sevoflurane: 8, desflurane: 18", js, fixed = TRUE)))

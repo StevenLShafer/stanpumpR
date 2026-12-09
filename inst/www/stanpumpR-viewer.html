@@ -7520,11 +7520,12 @@ const Player = {
         // 2026-12-07: "Now would keep running, unless the pause button is
         // pressed").
         const span = r.t[r.t.length - 1] - r.t[0];
+        // a live run's speed slider ends at the fastest it plays (Gemini's
+        // GasEngineR audit, G6-04), set before the speed so the slider does
+        // not clamp it (CodeRabbit on PR 1249)
+        this.$('speedSlider').max = r.live ? SPEEDS.indexOf(LIVE_MAX_SPEED) : SPEEDS.length - 1;
         this.setSpeed(r.live ? 1 : SPEEDS.find(v => span / v <= PLAY_SECONDS) || SPEEDS[SPEEDS.length - 1]);
         this.asked = null;
-        // a live run's speed slider ends at the fastest it plays (Gemini's
-        // GasEngineR audit, G6-04)
-        this.$('speedSlider').max = r.live ? SPEEDS.indexOf(LIVE_MAX_SPEED) : SPEEDS.length - 1;
         this.seek(r.t[0]);
         if (r.live) this.play();
         View.resetView();
@@ -8497,7 +8498,13 @@ const Companions = {
             if (e.source !== window.opener) return;
             if (d.type === 'stanpumpR-viewer-clock') Clock.apply(d);
             else if (d.type === 'stanpumpR-viewer-closing') window.close();
-            else if (d.type === 'stanpumpR-viewer-setview' && typeof d.view === 'string' && Views.known(d.view)) Player.setView(d.view);
+            else if (d.type === 'stanpumpR-viewer-setview' && typeof d.view === 'string' && Views.known(d.view)) {
+                // not while the Video card holds the view: the video is of the
+                // view it opened on, and changes when the card closes
+                // (CodeRabbit on PR 1249)
+                if (typeof Video !== 'undefined' && (Video.busy || Video.shown())) this.pendingView = d.view;
+                else Player.setView(d.view);
+            }
             return;                                  // a run comes through Player's own handler
         }
         const c = this.list.find(x => x.win === e.source);
@@ -11001,7 +11008,11 @@ const Video = {
     shown() { return this.card.classList.contains('show'); },
     // Closed, the card lets go of this window's clock: what the windows
     // playing in step did while it was open is applied now (companions.js).
-    close() { this.card.classList.remove('show', 'working'); Clock.flush(); },
+    close() {
+        this.card.classList.remove('show', 'working'); Clock.flush();
+        // a view a hub asked for while the card was open (Companions.onMessage())
+        if (Companions.pendingView) { const v = Companions.pendingView; Companions.pendingView = null; Player.setView(v); }
+    },
 
     async save() {
         if (this.busy || !this.describe()) return;      // and the card says why

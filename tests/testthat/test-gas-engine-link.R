@@ -721,3 +721,16 @@ test_that("G5-05: hostile links are read, refused or said, never stopping the st
               enc(list(Drug = "ventilation", Time = "08:00", Dose = "6.2", Units = GAS_VENTILATION_FGC_UNITS)))
   expect_match(gasLiveFromLink(q)$notes, "clock time", all = FALSE)
 })
+
+# CodeRabbit on PR 1249: the largest patient's starting air passed the
+# flowmeter's limit, which a reload then left out
+test_that("the largest patient's case keeps its starting air across a reload", {
+  s <- gasLiveNew(weight = 250, adjustToFFM = FALSE)
+  air <- s$DT$Dose[s$DT$Drug == "air"]
+  expect_lte(air, GAS_LIVE_SETTING_MAX[["air"]])
+  expect_gt(air, 0)
+  out <- gasLiveFromLink(gasLiveCaseQuery(s), local = TRUE)
+  a <- out$session$DT[out$session$DT$Drug == "air", ]
+  expect_equal(a$Dose[nrow(a)], air)
+  expect_false(any(grepl("past the machine's limits", out$notes)))
+})

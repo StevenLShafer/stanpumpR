@@ -376,7 +376,9 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
       shiny::showNotification(conditionMessage(e), type = "warning", duration = 8)
       NULL
     })
-    session$sendCustomMessage("gas-open", list(token = token, url = url))
+    id <- tryCatch(suppressWarnings(as.numeric(input$gasExportAt$id)), error = function(e) NULL)
+    session$sendCustomMessage("gas-open", list(token = token, url = url,
+                                               id = if (length(id) == 1 && is.finite(id)) id else NULL))
   })
   # Copy a link to this case (step 12): the page shows and copies it
   shiny::observeEvent(input$gasShareAt, attempt(function() {
@@ -447,7 +449,8 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
       if (id == "gasEndobronchial") as.numeric(isTRUE(input[[id]])) else input[[id]])
     if (!identical(gasLiveAppliedSettings(inForce, controls, shown),
                    unlist(inForce)[PHYSIOLOGY_EVENT_FIELDS])) return()
-    showPhysiology(inForce, live$ieRatio)
+    # (an I:E ratio chosen and not yet applied stays chosen; CodeRabbit on PR 1249)
+    showPhysiology(inForce, ieRatioFromInput(input$gasIE))
   }))
   shiny::observeEvent(input$gasEndobronchial, ignoreInit = TRUE, {
     # the panel set the box to show an event: its shunt is the event's

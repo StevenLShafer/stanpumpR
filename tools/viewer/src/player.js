@@ -593,11 +593,12 @@ const Player = {
         // 2026-12-07: "Now would keep running, unless the pause button is
         // pressed").
         const span = r.t[r.t.length - 1] - r.t[0];
+        // a live run's speed slider ends at the fastest it plays (Gemini's
+        // GasEngineR audit, G6-04), set before the speed so the slider does
+        // not clamp it (CodeRabbit on PR 1249)
+        this.$('speedSlider').max = r.live ? SPEEDS.indexOf(LIVE_MAX_SPEED) : SPEEDS.length - 1;
         this.setSpeed(r.live ? 1 : SPEEDS.find(v => span / v <= PLAY_SECONDS) || SPEEDS[SPEEDS.length - 1]);
         this.asked = null;
-        // a live run's speed slider ends at the fastest it plays (Gemini's
-        // GasEngineR audit, G6-04)
-        this.$('speedSlider').max = r.live ? SPEEDS.indexOf(LIVE_MAX_SPEED) : SPEEDS.length - 1;
         this.seek(r.t[0]);
         if (r.live) this.play();
         View.resetView();

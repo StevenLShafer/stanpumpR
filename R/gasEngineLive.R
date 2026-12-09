@@ -99,7 +99,10 @@ gasLiveNew <- function(weight = 70, age = 40, height = 170, sex = "male",
   s$DT <- data.frame(
     Drug = c("ventilation", "air", "oxygen", "nitrousOxide", GAS_LIVE_AGENTS),
     Time = 0,
-    Dose = c(vent, vent, 0, 0, 0, 0, 0),
+    # (the air held to its flowmeter's limit, which the largest patients'
+    # ventilation passes: a saved case's air was otherwise left out on reload;
+    # CodeRabbit on PR 1249)
+    Dose = c(vent, min(vent, GAS_LIVE_SETTING_MAX[["air"]]), 0, 0, 0, 0, 0),
     Units = c(GAS_VENTILATION_FGC_UNITS, "L/min", "L/min", "L/min", "%", "%", "%"),
     stringsAsFactors = FALSE)
   s$events <- NULL
