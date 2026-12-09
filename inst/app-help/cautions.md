@@ -10,6 +10,12 @@ Each model was fitted to a particular population: often healthy volunteers or el
 
 Some models have no covariates at all: the same dose in milligrams gives the same curve in a 20 kg child and a 120 kg adult. The drug page says so. Dose in per-kilogram units if you want size taken into account, and remember that per-kilogram dosing is itself an assumption the model did not test.
 
+## Adult models in young children
+
+Most models in the library were fitted in adults. stanpumpR carries them to other patients by fat-free mass: volumes in proportion, clearance to the 0.75 power. That scaling has no term for the maturation of the liver or the kidneys, and in young children it can be wrong in either direction. Calvier and colleagues (*Clin Pharmacokinet* 2017;56:273-285; [doi:10.1007/s40262-016-0436-x](https://doi.org/10.1007/s40262-016-0436-x)) simulated thousands of hypothetical drugs. They found fixed 0.75 scaling within 30% of the true clearance only from about 5 years, and then only when the drug's enzymes are mature; for a drug cleared by filtration it overpredicted clearance by up to 278% on the first day of life. Clinical data show the same pattern. For propofol, fixed 0.75 scaling from adults overpredicted clearance by a median 216% in neonates and underpredicted it by 55% in infants of 4 to 18 months, and was adequate from 2 years (Peeters and colleagues, *Clin Pharmacokinet* 2010;49:269-275; [doi:10.2165/11319350-000000000-00000](https://doi.org/10.2165/11319350-000000000-00000)). These studies scaled on total body weight; none tested fat-free mass, which is what stanpumpR uses.
+
+So when the patient is under 5 years old and a drug's model was fitted in older patients and carried to the child by body size, a warning above the plot names the drug. A model with its own maturation of clearance, or one whose source studied children under 5, is not named. Where only one route of a drug uses an adult model (anakinra's intravenous doses), the drug is named only when it is given by that route. A model that scales on weight in its own code, rather than through stanpumpR's size factors, is not detected, so the absence of the warning is not a guarantee.
+
 ## A curve assumes the drug was taken
 
 "Drugs don't work in patients who don't take them" (C. Everett Koop, US Surgeon General). Every curve assumes that each dose in the dose table was given at the time written. In the operating room that is true. For a drug a patient takes at home, it often is not:

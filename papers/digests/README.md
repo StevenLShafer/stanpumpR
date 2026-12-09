@@ -45,6 +45,26 @@ Inputs for each paper (written by `digest_prep.py`):
   output: the Naropin label against the Simon 2006 ropivacaine set, Baumann 1976 against Fabian 1969. Say which
   direction any difference runs and whether the model's own header already predicts it.
 - Record what the paper does not report (e.g. "no ke0 reported", "weight not given") rather than guessing.
+- **Record the variability, between and within subjects, whenever the paper or its supplement gives it** (Steven L.
+  Shafer, 2026-12-09: "Going forward, we should definitely try and capture the intersubject and intrasubject
+  variability whenever possible. Recently we have started routinely downloading supplements. For population PK
+  papers, the needed values will likely be in the supplements"). A Bayesian update needs each model's own prior and
+  residual (`docs/bayesian-tdm-review.md`), and a population PK paper often prints them only in a supplementary
+  table or its NONMEM control stream, so read the supplements before writing "not reported". In the *Variability*
+  subsection of the template, record:
+  - between-subject variability (IIV) on each parameter that carries it, and any covariance or correlation between
+    parameters (an `$OMEGA BLOCK`);
+  - between-occasion variability (IOV or BOV), and what an occasion was;
+  - the residual error model: proportional, additive (with its units) or combined, and whether the data were
+    log-transformed (an additive error on the log scale is a proportional one);
+  - shrinkage, where printed;
+  - each value **exactly as printed, with its scale**: a variance (ω²), a standard deviation (ω), a %CV (and
+    whether the authors took it as 100·√ω² or 100·√(exp(ω²) − 1)), or a residual SD. Also record how each random
+    effect enters (exponential, proportional, additive, logit). Reading a variance as a standard deviation is the
+    error STANPUMP's BAYES.C made (`R/constants.R`). A residual coded as a THETA with `$SIGMA` fixed to 1 is a
+    standard deviation, not a variance.
+
+  Where a term is not reported, say so and name where you looked ("no IOV in Table 2 or Supplementary Table S3").
 - **A comparative word is a claim with a hidden second half.** When a source says a parameter is higher, lower,
   shorter or faster, name what it was measured AGAINST; and if stanpumpR applies that claim against a different
   baseline, say so, or ask a `[source]` question. Kokki 2012's "clearance was higher" in labour meant higher than
@@ -107,6 +127,23 @@ A YAML block for machine reading:
 ```yaml
 parameters:
   - {name: V1, value: 2.19, unit: L, source: "Table 3", note: typical value}
+```
+
+### Variability
+Between-subject, between-occasion and residual variability, each with its scale as printed and where it was found
+(table, supplement, control stream); "not reported" where neither the paper nor its supplements give it. The values
+below are illustrative:
+```yaml
+variability:
+  iiv:
+    - {parameter: CL, value: 27, scale: "%CV", form: exponential, source: "Table 2"}
+    - {parameter: V1, value: 0.0225, scale: "omega^2", form: exponential, source: "Supplementary Table S2"}
+  correlation: []      # not reported (Table 2, Supplementary Tables S1-S3)
+  iov: []              # not reported
+  residual:
+    - {type: proportional, value: 15, scale: "%CV", source: "Table 2"}
+    - {type: additive, value: 1.6, unit: mg/L, source: "Table 2"}
+  shrinkage: []        # not reported
 ```
 
 ## Pharmacodynamics and end points

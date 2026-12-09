@@ -513,8 +513,8 @@ test_that("loading a scenario puts its measurements in the table, or clears it",
   html <- helpScenarioPageHTML("warfarin-bayesian-inr")
   expect_match(html, "Measured concentrations (Bayesian Updating)", fixed = TRUE)
   expect_match(html, "1.3 INR", fixed = TRUE)
-  expect_match(html, "Residual variability", fixed = TRUE)
-  expect_false(grepl("Residual variability", helpScenarioPageHTML("propofol-bolus"), fixed = TRUE))
+  expect_match(html, "Within-patient variability", fixed = TRUE)
+  expect_false(grepl("Within-patient variability", helpScenarioPageHTML("propofol-bolus"), fixed = TRUE))
 })
 
 test_that("a ?scenario= link with measurements fills the Bayesian table as the session starts", {
@@ -553,7 +553,9 @@ test_that("a phenytoin fit takes few simulations, to the same estimate", {
   DT <- data.frame(Drug = "phenytoin", Time = 0, Dose = 100, Units = "mg PO tid",
                    stringsAsFactors = FALSE)
   obs <- data.frame(Drug = "phenytoin", Time = c(3, 7) * 1440, Concentration = c(8, 14))
-  res <- bayesianUpdateDrugs(priorDrugs(DT), DT, noEvents, obs, rebuild = rebuildFor(DT))
+  # The variabilities the estimate was pinned at: the defaults until 2026-12-09
+  res <- bayesianUpdateDrugs(priorDrugs(DT), DT, noEvents, obs, pkVariability = 25,
+                             residualVariability = 5, rebuild = rebuildFor(DT))
   fit <- res$fits$phenytoin
   expect_true(fit$converged)
   expect_lte(fit$evaluations, 30)

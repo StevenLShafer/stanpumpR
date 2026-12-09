@@ -940,7 +940,7 @@ app_ui <- function() {
                 fieldHelp(
                   sliderInput(
                     "bayesPKVariability",
-                    "PK variability (CV %)",
+                    "Between-patient variability (CV %)",
                     min = BAYES_PK_VARIABILITY_MIN,
                     max = BAYES_PK_VARIABILITY_MAX,
                     value = BAYES_PK_VARIABILITY_DEFAULT,
@@ -949,7 +949,7 @@ app_ui <- function() {
                     ticks = FALSE
                   ),
                   paste(
-                    "How far the patient's clearance and volume may be from the model's:",
+                    "How far this patient's clearance and volume may be from the model's typical patient:",
                     "the coefficient of variation of a log-normal distribution, so 0.5 and 2",
                     "times the model are equally likely. Larger lets the measurements move",
                     "the estimate further."
@@ -959,7 +959,7 @@ app_ui <- function() {
                 fieldHelp(
                   sliderInput(
                     "bayesResidualVariability",
-                    "Residual variability (CV %)",
+                    "Within-patient variability (CV %)",
                     min = BAYES_RESIDUAL_VARIABILITY_MIN,
                     max = BAYES_RESIDUAL_VARIABILITY_MAX,
                     value = BAYES_RESIDUAL_VARIABILITY_DEFAULT,
@@ -968,9 +968,9 @@ app_ui <- function() {
                     ticks = FALSE
                   ),
                   paste(
-                    "How far a measurement may be from the patient's own predicted concentration:",
+                    "How far a measurement may be from this patient's own predicted concentration (the residual):",
                     "the assay, and errors in the recorded dose and sample times and in the model.",
-                    "Log-normal, as the PK variability. Larger trusts each measurement less."
+                    "Log-normal, as the between-patient variability. Larger trusts each measurement less."
                   ),
                   placement = "right"
                 ),

@@ -71,18 +71,28 @@ FFM_REFERENCE <- ffmAlSallami(FFM_REFERENCE_WEIGHT, FFM_REFERENCE_HEIGHT,
 #'   70 kg reference man.  With `adjustToFFM = TRUE` the factors are then
 #'   relative to that patient, who receives the published values; with
 #'   `adjustToFFM = FALSE` it is ignored.
+#' @param pediatricSource `TRUE` when the model's source population included
+#'   children under 5, so that scaling a child is not an extrapolation from
+#'   adults (R/pediatricScaling.R)
+#' @param routes `NULL`, or the routes the parameters scaled here serve, so
+#'   that the app's warning names the drug only when one of them is dosed
 #' @return a list: `volume` and `clearance` (the multipliers), `ffm` (kg),
 #'   `ffmReference` (kg), and `pkWeight`, the total body weight a model scaled on
 #'   weight alone would need to produce the same volumes (70 x `volume`).
 #' @keywords internal
 pkSizeFactors <- function(weight, height, age, sex, adjustToFFM = TRUE,
                           legacyVolume = weight / FFM_REFERENCE_WEIGHT,
-                          legacyClearance = legacyVolume, cohort = NULL)
+                          legacyClearance = legacyVolume, cohort = NULL,
+                          pediatricSource = FALSE, routes = NULL)
 {
   ffm <- ffmAlSallami(weight, height, age, sex)
   if (isTRUE(adjustToFFM)) {
     volume <- ffm / FFM_REFERENCE
     clearance <- volume^0.75
+    # A child under PEDIATRIC_SCALING_AGE scaled from an adult anchor: no
+    # maturation is applied here, and getDrugPK() says so
+    # (R/pediatricScaling.R)
+    if (!isTRUE(pediatricSource)) pediatricScalingTraceRecord(age, cohort, routes)
     if (!is.null(cohort)) {
       volume <- volume / cohort$volume
       clearance <- clearance / cohort$clearance
@@ -135,6 +145,11 @@ cohortSizeFactors <- function(weight = NULL, age = NULL, men = NULL, women = NUL
                         height = height, bmi = bmi))
   total <- 0
   sums <- c(volume = 0, clearance = 0)
+  ageSum <- 0
+  # The cohort's own patients are not the patient: what they record is not a
+  # child scaled from adults (R/pediatricScaling.R)
+  traced <- pediatricScalingTraceRecorded()
+  on.exit(.pediatricScalingTrace$child <- traced, add = TRUE)
   for (g in groups) {
     h <- g$height
     if (is.null(h)) {
@@ -148,13 +163,16 @@ cohortSizeFactors <- function(weight = NULL, age = NULL, men = NULL, women = NUL
       if (n == 0) next
       f <- pkSizeFactors(g$weight, h, g$age, sex, TRUE)
       sums <- sums + n * c(log(f$volume), log(f$clearance))
+      ageSum <- ageSum + n * g$age
       total <- total + n
     }
   }
   if (total == 0)
     stop("cohortSizeFactors() needs a cohort of at least one man or woman")
   mix <- exp(sums / total)
-  list(volume = unname(mix[1]), clearance = unname(mix[2]))
+  # age: the cohort's typical age, read by R/pediatricScaling.R (a cohort of
+  # children is not an adult anchor)
+  list(volume = unname(mix[1]), clearance = unname(mix[2]), age = ageSum / total)
 }
 
 #' The size factors of one sex of a source cohort

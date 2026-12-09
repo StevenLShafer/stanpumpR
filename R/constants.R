@@ -1165,16 +1165,27 @@ TOXIC_SUM_THRESHOLDS <- data.frame(
 # 5% by default, which is about where it comes down to in modelling (Steven L.
 # Shafer, 2026-11-13; he chose both defaults).  The estimate
 # depends only on the ratio of the two (the objective, R/bayesian.R, scaled
-# by sigma^2): at 25% and 5% the standard deviations are 5 to 1, so a
-# measurement weighs about 25 times the prior (inverse variance).
+# by sigma^2).  The defaults were 25% and 5% until 2026-12-09, which made a
+# measurement weigh about 24 times the prior (inverse variance).  They are now
+# 35% and 23%, near the medians of what published population models carry
+# (Steven L. Shafer, 2026-12-09: "Move the defaults (in the absence of more
+# specific guidance from the literature) towards median values").  The
+# medians come from a first pass over the structured entries of the digest
+# cards (papers/digests/), one value per card: between-subject variability
+# 33% on clearance (n = 323) and 37% on volume (n = 208), proportional
+# residual 23% (n = 297, 10th-90th percentile 10-40%).  35% is the slider
+# step nearest to both, since one value serves clearance and volume
+# (docs/bayesian-tdm-review.md).  A measurement now weighs about 2.2 times
+# the prior.  A drug's own published values, once recorded, are the more
+# specific guidance that should replace these.
 # The original STANPUMP's generic clearance-and-volume update (BAYES.C,
 # Maitre and Shafer) entered omega 0.26 and sigma 0.05, commented as "30%
 # variability, ln(1.30) = .26", but its funk() divides by them unsquared, so
 # they acted as variances: about 51% and 22% as coefficients of variation.
-BAYES_PK_VARIABILITY_DEFAULT <- 25
+BAYES_PK_VARIABILITY_DEFAULT <- 35
 BAYES_PK_VARIABILITY_MIN <- 5
 BAYES_PK_VARIABILITY_MAX <- 100
-BAYES_RESIDUAL_VARIABILITY_DEFAULT <- 5
+BAYES_RESIDUAL_VARIABILITY_DEFAULT <- 23
 BAYES_RESIDUAL_VARIABILITY_MIN <- 1
 BAYES_RESIDUAL_VARIABILITY_MAX <- 50
 # The sliders' steps; a teaching scenario's values must lie on them, or the

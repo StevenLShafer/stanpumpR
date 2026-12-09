@@ -164,7 +164,7 @@ async function visualizer(browser, scenario, T, name) {
   // the plot (the points, the updated line and the population line) are seen
   // together.
   {
-    const page = await browser.newPage({ viewport: { width: VIEWPORT.width, height: 1240 },
+    const page = await browser.newPage({ viewport: { width: VIEWPORT.width, height: 1300 },
                                           deviceScaleFactor: 2 });
     await page.goto(`${BASE}/?scenario=warfarin-bayesian-inr`);
     await page.waitForSelector('#PlotSimulation img', { timeout: 60000 });
