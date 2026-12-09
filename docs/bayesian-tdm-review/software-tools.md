@@ -6,8 +6,8 @@ Where a claim comes from a tool's source code or documentation, the URL is given
 
 "stanpumpR" means the implementation described in the assignment and in `AGENTS.md` (*Bayesian updating*):
 - what is estimated: the MAP of two factors, a clearance multiplier and a volume multiplier on the library's covariate model;
-- prior: independent log-normal etas with ONE user CV (default 25%) shared by clearance and volume;
-- residual: log (proportional) with a user CV (default 5%);
+- prior: independent log-normal etas with ONE user CV (default 25% when these notes were written on 2026-12-08; 35% since 2026-12-09) shared by clearance and volume;
+- residual: log (proportional) with a user CV (default 5% then; 23% since 2026-12-09);
 - objective: sum(eta^2)/omega^2 + sum(log residual^2)/sigma^2;
 - search: Levenberg-Marquardt;
 - output: a point estimate only;
@@ -191,7 +191,7 @@ Among the ten tools Kantasiripitak evaluated, five carry IOV models and four let
   - mapbayr's `lambda`, PKPDmap's `weight_prior` and InsightRX Nova's flattened priors, all of which scale the model's Ω.
 
   A single user CV applied to every drug resembles a scaling of Ω, but it also discards the model's own ratio of CL to V variance and the CL-V covariance.
-- stanpumpR's default residual of 5% is well below the 15-20% assay variability Taylor 2023 suggests as a floor, and below the HMCtdm assay-based σ. Every tool whose method I could read takes the residual from the model, or at least from the assay. In stanpumpR the user-set residual governs the balance between data and prior, through the ratio ω/σ, together with the 25% prior.
+- stanpumpR's default residual of 5% (23% since 2026-12-09) was consistent with Taylor 2023's assay variability, which is typically below 15% at most concentrations and below 20% at the lowest measurable ones. Those are typical upper values, not floors. The 5% was below the HMCtdm assay-based σ and well below published models' fitted residuals. Every tool whose method I could read takes the residual from the model, or at least from the assay. In stanpumpR the user-set residual governs the balance between data and prior, through the ratio ω/σ, together with the prior CV (25% when written; 35% since 2026-12-09).
 - stanpumpR has no IOV, no BLQ (M3) term, no additive error component, and no user choice of which parameters to estimate. Each of these is standard in at least the open tools.
 
 ### Gaps
@@ -229,7 +229,7 @@ No tool lets the user set the PTA it should achieve.
 - **Bayesian data assimilation.** "Current Bayesian forecasting tools typically rely only on the most probable model parameters (maximum a posteriori (MAP) estimate). This MAP-based approach, however, does neither necessarily predict the most probable outcome nor does it quantify the risks of treatment inefficacy or toxicity". Sequential Bayesian data assimilation handled IOV most efficiently. [Maier 2020, CPT Pharmacometrics Syst Pharmacol 9:153, PMID 31905420](https://doi.org/10.1002/psp4.12492)
 
 ### Inferences
-- stanpumpR reports a point estimate only, as most commercial tools appear to (on the reviews' evidence). It already computes what a Hessian or Laplace interval needs, which is how mapbayr and PKPDmap add uncertainty at little cost. The sibling notes `uncertainty_and_alternatives.md` treat that option in detail.
+- stanpumpR reports a point estimate only, as most commercial tools appear to (on the reviews' evidence). It does not compute or return the Hessian at its estimate: `bayesianSearch()` returns only the parameters, the objective and whether it converged, and after an accepted final step its last Jacobian belongs to the previous parameters. A Hessian or Laplace interval, which is how mapbayr and PKPDmap add uncertainty at little cost, would need one more simulation per fitted parameter, two per drug. The sibling notes `uncertainty-and-alternatives.md` treat that option in detail.
 - Reporting PTA is the commonest form of uncertainty in commercial tools. It needs a predictive distribution, so it would follow from any of these interval methods.
 
 ### Gaps
@@ -483,7 +483,7 @@ stanpumpR compared with the standard:
   - the kind of validation (agreement with an established MAP engine).
 - **Narrower than the standard:**
   - two etas instead of the model's full Ω, and one user CV instead of the published ω's and covariances;
-  - a user residual (default 5%) instead of the model's σ, which is smaller than the assay-based floors recommended;
+  - a user residual (default 5% when written, smaller than most published models' fitted residuals; 23% since 2026-12-09) instead of the model's σ;
   - no IOV and no BLQ;
   - a point estimate only, with no interval or PTA;
   - one program-chosen model, with no averaging over the patient's levels;

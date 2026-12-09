@@ -567,8 +567,28 @@ test('a live run\'s machine screen, in a frame, sends its settings to the host a
   // The steps land on the marks and stop at the limits
   const steps = await frame.evaluate(() => [machineStep(0.9, 1, 'flow'), machineStep(1, 1, 'flow'), machineStep(1, -1, 'flow'),
     machineStep(0, -1, 'flow'), machineStep(15, 1, 'flow'), machineStep(17, 1, 'vaporizer', 'desflurane'),
-    machineStep(18, 1, 'vaporizer', 'desflurane'), machineStep(8, 1, 'vaporizer', 'sevoflurane')]);
-  assert.deepEqual(steps, [1, 1.5, 0.9, 0, 15, 18, 18, 8]);
+    machineStep(18, 1, 'vaporizer', 'desflurane'), machineStep(8, 1, 'vaporizer', 'sevoflurane'),
+    // from between marks, to the nearer side's (Gemini's GasEngineR audit, G1-04)
+    machineStep(6.2, -1, 'flow'), machineStep(6.2, 1, 'flow'), machineStep(6.2, -1, 'ventilation')]);
+  assert.deepEqual(steps, [1, 1.5, 0.9, 0, 15, 18, 18, 8, 6, 6.5, 6]);
+  // A new case shows its own vaporizer, not the agent chosen on the case
+  // before (Codex's GasEngineR audit, G1-02: Des 0.0 on a case on sevoflurane)
+  assert.equal(await frame.evaluate(() => Machine.agent), 'desflurane');
+  await frame.evaluate(run => { Player.load(run); Player.pause(); Player.seek(100); }, live);
+  assert.equal(await frame.evaluate(() => Machine.agent), null);
+  assert.equal(await frame.evaluate(() => Machine.dial.gas), 'sevoflurane');
+  // A setting asked for between two samples is read at the first sample at
+  // or after it, where the run carries it: it was read at the sample before
+  // and stayed pending for good (Gemini's GasEngineR audit, G1-02)
+  const pendingLeft = await frame.evaluate(() => {
+    const r = JSON.parse(JSON.stringify(Player.run)), i = 5;
+    const f = r.machine.flows.find(x => x.gas === 'oxygen');
+    f.flow = f.flow.map((v, j) => j > i ? 4.5 : v);
+    Machine.pending = { oxygen: 4.5 }; Machine.pendingAt = { oxygen: (r.t[i] + r.t[i + 1]) / 2 };
+    Machine.setRun(r, true);
+    return Object.keys(Machine.pending);
+  });
+  assert.deepEqual(pendingLeft, []);
   // A run that is not live has no controls
   await frame.evaluate(run => Player.load(run), MACHINE);
   await frame.evaluate(() => { Machine.build(); });
@@ -691,9 +711,12 @@ test('the machine screen\'s clock is not under the window buttons', { skip }, as
     await wait(200);
     const gap = await page.evaluate(() => {
       const c = Machine.page.querySelector('.mclock').getBoundingClientRect();
-      const lefts = ['newWindow', 'machineWindow', 'graphsWindow'].map(id => document.getElementById(id))
-        .filter(b => !b.hidden && getComputedStyle(b).display !== 'none').map(b => b.getBoundingClientRect().left);
-      return Math.min(...lefts) - c.right;
+      const bs = ['newWindow', 'machineWindow', 'graphsWindow'].map(id => document.getElementById(id))
+        .filter(b => !b.hidden && getComputedStyle(b).display !== 'none').map(b => b.getBoundingClientRect());
+      // a clock below the buttons is not under them (the screen drawn below
+      // them keeps its whole header; Gemini's GasEngineR audit, G6-04)
+      if (c.top >= Math.max(...bs.map(b => b.bottom))) return 0;
+      return Math.min(...bs.map(b => b.left)) - c.right;
     });
     assert.ok(gap >= 0, `the clock runs ${-gap} px under the buttons at ${width} px`);
   }
@@ -812,5 +835,9 @@ test('the tile button, in GasEngineR only, opens 2D, 3D and graphs in three quar
   await page.click('#tileWindows');
   await wait(600);
   assert.equal(await page.evaluate(() => [window.asked.length, Companions.list.length, Companions.list.map(c => c.slot).join('')].join()), '3,3,123');
+  // ... and shows its own view again, so the three views are there (Gemini's
+  // GasEngineR audit, G6-03: Tile left two of one view and none of another)
+  await threePage.waitForFunction(() => Player.view === '3d');
+  assert.deepEqual(await page.evaluate(() => Companions.list.map(c => c.view).sort()), ['2d', '3d', 'graphs']);
   assertClean(page);
 });

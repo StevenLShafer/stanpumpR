@@ -518,8 +518,12 @@ app_server <- function(input, output, session) {
     if (!identical(tube, endobronchialFromInput(isolate(input$endobronchialIntubation))))
       tubeShown <<- tube
   }
+  # (the settings last put on the panel, which a change of the time typed
+  # beside Apply replaces only while the controls still show them)
+  physiologyShown <- NULL
   showPhysiologyControls <- function(settings, ie = NULL) {
     notePhysiologyShown(settings)
+    physiologyShown <<- settings
     physiologyControlsShow(session, settings, ie)
   }
 
@@ -1980,6 +1984,22 @@ app_server <- function(input, output, session) {
     if (length(time) != 1 || is.na(time) || !is.finite(time) || time < 0) NA_real_ else time
   }
 
+  # The time typed beside Apply: once it has stopped changing, the panel
+  # shows the physiology in force then, unless its controls were moved since
+  # the program last set them.  Apply records every control, so a panel left
+  # at time 0's settings, Apply at 25 minutes after an event at 20 undid the
+  # event (the stanpumpR side of Gemini's GasEngineR audit, G3-02)
+  physiologyTimeTyped <- debounce(reactive(input$physiologyTime), 600)
+  observeEvent(physiologyTimeTyped(), ignoreInit = TRUE, {
+    time <- physiologyApplyTime()
+    if (is.na(time)) return()
+    staged <- tryCatch(physiologyPanelSettings(), error = function(e) NULL)
+    shownBefore <- if (is.null(physiologyShown)) physiologyEventNormal() else physiologyShown
+    if (is.null(staged) || !physiologyEventSame(staged, shownBefore)) return()
+    inForce <- physiologyEventInForce(physiologyEventsAll(), time)
+    if (!physiologyEventSame(inForce, staged)) showPhysiologyControls(inForce)
+  })
+
   # The time field's label follows the dose table's format, as a dialog's does
   observeEvent(doseTableFormat(), {
     updateTextInput(session, "physiologyTime", label = timeEntryLabel(doseTableFormat()))
@@ -2025,6 +2045,7 @@ app_server <- function(input, output, session) {
     }
     if (staged != ieRatio()) ieRatio(staged)
     if (!record) return()
+    physiologyShown <<- settings
     eventTable(made$table)
     # Show the Events panel, where the event is drawn and its hover reads its
     # settings: it is drawn only while "Events" is ticked under Additional

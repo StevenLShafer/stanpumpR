@@ -116,7 +116,11 @@ const Video = {
     shown() { return this.card.classList.contains('show'); },
     // Closed, the card lets go of this window's clock: what the windows
     // playing in step did while it was open is applied now (companions.js).
-    close() { this.card.classList.remove('show', 'working'); Clock.flush(); },
+    close() {
+        this.card.classList.remove('show', 'working'); Clock.flush();
+        // a view a hub asked for while the card was open (Companions.onMessage())
+        if (Companions.pendingView) { const v = Companions.pendingView; Companions.pendingView = null; Player.setView(v); }
+    },
 
     async save() {
         if (this.busy || !this.describe()) return;      // and the card says why

@@ -48,6 +48,16 @@ GAS_LIVE_TOP <- c(sevoflurane = 8, desflurane = 18, isoflurane = 5, nitrousOxide
 # that be fixed?"; the engine always modeled it, only the drawing did not)
 GAS_LIVE_DRAWN <- c(GAS_LIVE_AGENTS, "nitrousOxide")
 
+# The machine screen's limits (tools/viewer/src/machine.js: MACHINE_FLOW_MAX,
+# MACHINE_VENTILATION_MAX and each vaporizer's dial), held on the server too,
+# for a setting, a link and a reload (Codex's GasEngineR audit, G7-01)
+GAS_LIVE_SETTING_MAX <- c(oxygen = 15, air = 15, nitrousOxide = 15, ventilation = 30,
+                          sevoflurane = 8, isoflurane = 5, desflurane = 18)
+gasLiveSettingMax <- function(setting) unname(GAS_LIVE_SETTING_MAX[[setting]])
+gasLiveSettingName <- function(setting)
+  c(oxygen = "oxygen", air = "air", nitrousOxide = "nitrous oxide", ventilation = "the ventilation",
+    sevoflurane = "sevoflurane", isoflurane = "isoflurane", desflurane = "desflurane")[[setting]]
+
 #' A new live gas session
 #'
 #' @param weight,age,height,sex the patient
@@ -89,7 +99,10 @@ gasLiveNew <- function(weight = 70, age = 40, height = 170, sex = "male",
   s$DT <- data.frame(
     Drug = c("ventilation", "air", "oxygen", "nitrousOxide", GAS_LIVE_AGENTS),
     Time = 0,
-    Dose = c(vent, vent, 0, 0, 0, 0, 0),
+    # (the air held to its flowmeter's limit, which the largest patients'
+    # ventilation passes: a saved case's air was otherwise left out on reload;
+    # CodeRabbit on PR 1249)
+    Dose = c(vent, min(vent, GAS_LIVE_SETTING_MAX[["air"]]), 0, 0, 0, 0, 0),
     Units = c(GAS_VENTILATION_FGC_UNITS, "L/min", "L/min", "L/min", "%", "%", "%"),
     stringsAsFactors = FALSE)
   s$events <- NULL
@@ -208,6 +221,9 @@ gasLiveRun <- function(s, from, to)
   if (!is.null(stop) && stop <= to + 1e-9) {
     s$stopped <- stop
     to <- stop
+    # no state after the stop is kept (Gemini's GasEngineR audit, G8-02)
+    keep <- s$savedTimes <= stop + 1e-9
+    s$saved <- s$saved[keep]; s$savedTimes <- s$savedTimes[keep]
   }
   s$end <- to
   out <- list(from = from, to = to, stopped = s$stopped, restarted = restarted)
@@ -255,7 +271,24 @@ gasLiveTime <- function(s, T)
   if (!(length(T) == 1 && is.finite(T) && T >= 0)) stop("Invalid time.")
   if (!is.null(s$stopped) && T >= s$stopped) stop("The simulation stopped for unsustainable hypoxia.")
   if (T > s$end + 1e-6) stop("That time is past the run shown.")
+  # At the case's end nothing can run after a change (Gemini's GasEngineR
+  # audit, G2-03: a change there threw the saved states away and ran the
+  # 12 hours again, 40 s)
+  if (T >= GAS_LIVE_MAX_MINUTES - 1e-9)
+    stop("The case has reached its 12-hour end: move the time bar back to make a change.")
   T
+}
+
+# A time a link or a reload opens a case at: the time shown, taken up to the
+# grid the dose table's times are written on (TIME_SNAP_DIGITS), so a setting
+# made at the time shown, written rounded up, is in force there and is kept
+# by a change made there (Gemini's GasEngineR audit, G5-01: a setting at
+# 1.0006 min was written at 1.001 and a link opened at 1.0006, where it was
+# not yet in force and a change of another setting dropped it)
+gasLiveLinkTime <- function(T)
+{
+  k <- 10^TIME_SNAP_DIGITS
+  ceiling(round(T * k, 6)) / k
 }
 
 #' Start a live session's run
@@ -271,7 +304,7 @@ gasLiveStart <- function(s, at = 0)
   # A case restored after a reload runs to the time it was at, and is shown
   # there (gasLiveCaseQuery())
   at <- suppressWarnings(as.numeric(at))
-  at <- if (length(at) == 1 && is.finite(at) && at > 0) min(at, GAS_LIVE_MAX_MINUTES) else 0
+  at <- if (length(at) == 1 && is.finite(at) && at > 0) min(gasLiveLinkTime(at), GAS_LIVE_MAX_MINUTES) else 0
   out <- c(gasLiveRun(s, 0, at + s$horizon), list(kind = "load"))
   if (at > 0) out$seek <- min(at, s$end)
   out
@@ -294,10 +327,15 @@ gasLiveSet <- function(s, setting, value, T)
 gasLiveSetUnkept <- function(s, setting, value, T)
 {
   setting <- as.character(setting)
-  if (!(setting %in% c(GAS_LIVE_FLOWS, GAS_LIVE_AGENTS, "ventilation")))
+  if (length(setting) != 1 || !(setting %in% c(GAS_LIVE_FLOWS, GAS_LIVE_AGENTS, "ventilation")))
     stop("Unknown setting: ", setting)
   value <- as.numeric(value)
   if (!(length(value) == 1 && is.finite(value) && value >= 0)) stop("Invalid setting.")
+  # the machine's own limits, which a forged message could pass (Codex's
+  # GasEngineR audit, G7-01)
+  if (value > gasLiveSettingMax(setting) + 1e-9)
+    stop(sprintf("The machine sets %s at most to %g %s.", gasLiveSettingName(setting),
+                 gasLiveSettingMax(setting), if (setting %in% GAS_LIVE_AGENTS) "%" else "L/min"))
   T <- gasLiveTime(s, T)
   # the rows the table will hold: those kept by the rewind, less this
   # setting's row at T, which it replaces, and the new one (CodeRabbit on
@@ -312,7 +350,21 @@ gasLiveSetUnkept <- function(s, setting, value, T)
   s$DT <- s$DT[!(s$DT$Drug == setting & abs(s$DT$Time - T) < 1e-9), , drop = FALSE]
   s$DT <- rbind(s$DT, data.frame(Drug = setting, Time = T, Dose = value, Units = units,
                                  stringsAsFactors = FALSE))
+  # Opening one vaporizer closes another that is open, on the server too: a
+  # forged message reached two (Gemini's GasEngineR audit, G5-05)
+  if (setting %in% GAS_LIVE_AGENTS && value > 0)
+    for (other in setdiff(GAS_LIVE_AGENTS, setting)) {
+      d <- s$DT[s$DT$Drug == other & s$DT$Time <= T + 1e-9, , drop = FALSE]
+      if (nrow(d) && d$Dose[nrow(d)] > 0) {
+        s$DT <- s$DT[!(s$DT$Drug == other & abs(s$DT$Time - T) < 1e-9), , drop = FALSE]
+        s$DT <- rbind(s$DT, data.frame(Drug = other, Time = T, Dose = 0, Units = "%",
+                                       stringsAsFactors = FALSE))
+      }
+    }
   s$DT <- s$DT[order(s$DT$Time), , drop = FALSE]
+  if (nrow(s$DT) > GAS_LIVE_MAX_ROWS)
+    stop(sprintf("A case holds at most %d settings. Start again, or rewind and change it there.",
+                 GAS_LIVE_MAX_ROWS))
   # A vaporizer opened for an agent not drawn: the Visualizer draws it now,
   # the whole run from 0 as an extension, so its time, pause and companion
   # windows are kept (Devin's review of PR 1208)
@@ -323,12 +375,18 @@ gasLiveSetUnkept <- function(s, setting, value, T)
     v <- v[order(v$Time), , drop = FALSE]
     !any(vapply(split(v$Dose, v$Drug), function(d) utils::tail(d, 1) > 0, TRUE))
   }
-  draws <- (setting %in% GAS_LIVE_AGENTS && value > 0) ||
-    (setting == "nitrousOxide" && value > 0 && noVaporizer())
-  if (draws && setting != s$agent) {
-    s$agent <- setting
+  # A vaporizer closed while nitrous oxide flows: nitrous oxide is drawn
+  # (Codex's GasEngineR audit, G1-01: sevoflurane stayed drawn at 0%)
+  inForce <- function(drug) {
+    d <- s$DT[s$DT$Drug == drug & s$DT$Time <= T + 1e-9, , drop = FALSE]
+    if (nrow(d) == 0) 0 else d$Dose[nrow(d)]
+  }
+  drawn <- if (setting %in% GAS_LIVE_AGENTS && value > 0) setting else
+    if (noVaporizer() && inForce("nitrousOxide") > 0) "nitrousOxide" else NULL
+  if (!is.null(drawn) && drawn != s$agent) {
+    s$agent <- drawn
     s$agents <- rbind(s$agents[s$agents$Time < T - 1e-9, , drop = FALSE],
-                      data.frame(Time = T, agent = setting, stringsAsFactors = FALSE))
+                      data.frame(Time = T, agent = drawn, stringsAsFactors = FALSE))
     s$whole <- TRUE
   }
   gasLiveExtend(gasLiveRun(s, gasLiveAt(s, T), T + s$horizon), T)
@@ -381,6 +439,12 @@ gasLivePhysiologyUnkept <- function(s, settings, T, ieRatio = NULL)
 {
   T <- gasLiveTime(s, T)
   x <- checkPhysiologyEvent(settings)
+  # stanpumpR's limit on physiology events, counted after the rewind drops
+  # the later ones and before one at T is replaced (Codex's GasEngineR
+  # audit, G7-02)
+  if (!is.null(s$events) &&
+      sum(s$events$Time < T - 1e-9) + 1L > PHYSIOLOGY_EVENT_MAX)
+    stop(sprintf("A case holds at most %d physiology events.", PHYSIOLOGY_EVENT_MAX))
   gasLiveRewind(s, T)
   gasLiveIERatioSet(s, ieRatio)
   # A state saved at T was saved after the event it replaces took its step
@@ -456,6 +520,9 @@ gasLiveMore <- function(s, end, speed = 1)
   if (!is.null(s$stopped)) return(NULL)
   # Only from the end the server issued, and not past the longest case
   if (abs(end - s$end) > 1e-6 || end >= GAS_LIVE_MAX_MINUTES - 1e-9) return(NULL)
+  # the end the server issued, which the run's last sample may stop short of
+  # by up to 1e-6 min (viewerTimes(); Gemini's GasEngineR audit, G2-04)
+  end <- s$end
   if (!any(abs(s$savedTimes - end) < 1e-9)) return(NULL)
   gasLiveExtend(gasLiveRun(s, end, end + ahead), end)
 }
