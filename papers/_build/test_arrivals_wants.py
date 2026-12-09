@@ -269,12 +269,16 @@ def main():
     saved = dict(arrivals.PENDING_NEEDS)
     try:
         arrivals.PENDING_NEEDS.clear()
-        arrivals.PENDING_NEEDS[("1", "d", "row A")] = "ESM1"
-        arrivals.PENDING_NEEDS[("1", "d", "row B")] = "ESM2"
-        arrivals.PENDING_NEEDS[("2", "d", "row C")] = ""
-        held = {"1": {"esm2"}}
+        arrivals.PENDING_NEEDS[("1", "d", "row A")] = {"ESM1"}
+        arrivals.PENDING_NEEDS[("1", "d", "row B")] = {"ESM2"}
+        arrivals.PENDING_NEEDS[("2", "d", "row C")] = {""}
+        # two rows identical in (pmid, drug, what) asking for different supplements: pooled
+        arrivals.PENDING_NEEDS[("1", "d", "row D")] = {"ESM1", "ESM2"}
+        arrivals.PENDING_NEEDS[("4", "d", "row E")] = {"ESM1", "ESM2"}
+        held = {"1": {"esm2"}, "4": {"esm1", "esm2"}}
         for key, ready in [(("1", "d", "row A"), False), (("1", "d", "row B"), True),
-                           (("2", "d", "row C"), False), (("3", "d", "no need"), True)]:
+                           (("2", "d", "row C"), False), (("3", "d", "no need"), True),
+                           (("1", "d", "row D"), False), (("4", "d", "row E"), True)]:
             if arrivals.supplement_arrived(*key, held) != ready:
                 print("  FAIL supplement_arrived%r should be %s" % (key, ready))
                 bad += 1

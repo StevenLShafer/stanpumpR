@@ -189,16 +189,18 @@ SUPPLEMENT_STATUS = re.compile(r"\s*pending\s+supplements?\b(?:\s*:\s*([A-Za-z0-
 # Keyed by the ROW, not by (pmid, drug): the register allows two rows under one key, and two
 # rows each waiting on a different supplement must not overwrite each other's need (CodeRabbit,
 # PR #1243).  A row is identified by its (pmid, drug, what) -- the same triple main() iterates.
-PENDING_NEEDS = {}          # (pmid, drug, what) -> suffix wanted, or "" for any supplement
+# Rows identical even in that triple cannot be told apart in the report, so their needs are
+# pooled and ALL must be filed before any of them reads as ready: never ready too early.
+PENDING_NEEDS = {}          # (pmid, drug, what) -> set of suffixes wanted; "" = any supplement
 
 
 def supplement_arrived(pmid, drug, what, supplements):
     """True unless the row waits on a supplement the archive does not hold."""
-    if (pmid, drug, what) not in PENDING_NEEDS:
+    wants = PENDING_NEEDS.get((pmid, drug, what))
+    if not wants:
         return True
-    want = PENDING_NEEDS[(pmid, drug, what)]
     held = supplements.get(pmid, set())
-    return bool(held) if not want else want.lower() in held
+    return all(bool(held) if not w else w.lower() in held for w in wants)
 
 
 def cards_on_master():
@@ -536,8 +538,9 @@ def pending_work():
         if pmid:
             m = SUPPLEMENT_STATUS.match(r.get("status") or "")
             if m:
-                PENDING_NEEDS[(pmid, (r.get("drug") or "-").strip(),
-                               (r.get("what_the_paper_would_let_us_do") or "").strip())] = m.group(1) or ""
+                PENDING_NEEDS.setdefault((pmid, (r.get("drug") or "-").strip(),
+                                          (r.get("what_the_paper_would_let_us_do") or "").strip()),
+                                         set()).add(m.group(1) or "")
             out.append((pmid, (r.get("drug") or "-").strip(),
                         (r.get("what_the_paper_would_let_us_do") or "").strip(),
                         (r.get("where") or "").strip(), (r.get("raised_in") or "").strip()))
@@ -825,7 +828,8 @@ def main():
               " supplement\"; the queue is keyed by PMID and cannot ask for it -- fetch it from the"
               " publisher):")
         for pmid, drug, what, where, raised in sorted(awaiting, key=lambda x: (x[1], x[0])):
-            need = PENDING_NEEDS.get((pmid, drug, what)) or "any supplement"
+            need = ", ".join(sorted(w or "any supplement"
+                                    for w in PENDING_NEEDS.get((pmid, drug, what), {""})))
             print("  PMID_%-9s %-20s needs %s" % (pmid, drug[:19], need))
             print("      would let us: %s" % what[:300])
     if added:
