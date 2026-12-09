@@ -8,10 +8,16 @@
 #
 # prints JSON of name -> formatted string.  Sources:
 #
-#   from: library   a column of the drug's drugDefaults_global.csv row
-#   from: drug      a field of the drug's PK set at the reference patient
-#   from: dose      a dose computed for the reference patient (per_kg x weight)
-#   from: engine    a quantity read off a simulation of the episode's scenario
+#   from: library    a column of the drug's drugDefaults_global.csv row
+#   from: drug       a field of the drug's PK set, for THIS episode's patient
+#   from: dose       a dose computed for this episode's patient (per_kg x weight)
+#   from: scenario   a covariate of the scenario the episode loads
+#   from: engine     a quantity read off a simulation of the episode's scenario
+#
+# The patient is the one the episode's scenario opens with, not the library's
+# reference patient: propofol-bolus loads a 40-year-old, and resolving tPeak or
+# a per-kilogram dose against the reference 35-year-old would describe a
+# different patient from the one on screen (CodeRabbit, PR #1250).
 
 suppressWarnings(suppressMessages({
   if (!requireNamespace("pkgload", quietly = TRUE)) stop("pkgload is needed")
@@ -24,9 +30,21 @@ manifest <- yaml::read_yaml(args[[1]])
 values <- manifest$values
 if (is.null(values)) values <- list()
 
-# The reference patient, which is also the patient every scenario opens with
-# unless it says otherwise: 70 kg, 170 cm, 35 years, man (docs/weight-adjustment.md).
-patient <- list(weight = 70, height = 170, age = 35, sex = "male")
+# The scenario's own patient where the episode loads one; otherwise the
+# library's reference patient (docs/weight-adjustment.md: 70 kg, 170 cm, 35
+# years, man), which is an anchor and not a typical patient.
+scenarioPatient <- function(id) {
+  if (is.null(id)) return(NULL)
+  hit <- Find(function(s) identical(s$id, id), helpScenarios())
+  if (is.null(hit)) stop("no scenario called ", id)
+  # helpScenario() keeps the covariates in $patient, not at the top level.
+  hit[["patient"]]
+}
+
+patient <- scenarioPatient(manifest$scenario)
+if (is.null(patient))
+  patient <- list(weight = 70, height = 170, age = 35, sex = SEX_MALE,
+                  creatinine = NULL, albumin = NULL, ast = NULL)
 
 libraryRow <- function(drug) {
   # expand = FALSE keeps Units as the comma-separated string the CSV holds.
@@ -50,16 +68,31 @@ concentrationWord <- function(x) {
 resolve <- function(spec) {
   from <- spec$from
   out <- if (identical(from, "library")) {
-    libraryRow(spec$drug)[[spec$column]]
+    row <- libraryRow(spec$drug)
+    # A column that does not exist indexes to NULL, which serialises as [] and
+    # would leave the sentence with an empty gap where its number should be
+    # (CodeRabbit, PR #1250): name it instead.
+    if (is.null(spec$column) || !spec$column %in% names(row))
+      stop("no column ", spec$column, " in the library row for ", spec$drug)
+    row[[spec$column]]
   } else if (identical(from, "drug")) {
     pk <- getDrugPK(
       drug = spec$drug, weight = patient$weight, height = patient$height,
       age = patient$age, sex = patient$sex
     )
     field <- spec$field
-    if (!is.null(pk[[field]])) pk[[field]] else stop("no field ", field, " for ", spec$drug)
+    if (is.null(field) || is.null(pk[[field]]))
+      stop("no field ", field, " for ", spec$drug)
+    pk[[field]]
   } else if (identical(from, "dose")) {
     as.numeric(spec$per_kg) * patient$weight
+  } else if (identical(from, "scenario")) {
+    field <- spec$field
+    if (is.null(field) || !field %in% names(patient))
+      stop("no patient field ", field)
+    value <- patient[[field]]
+    if (is.null(value)) stop("the scenario leaves ", field, " unset")
+    value
   } else if (identical(from, "engine")) {
     stop("values.from = 'engine' is not implemented yet: ",
          "add it when an episode needs a simulated quantity")
@@ -67,6 +100,7 @@ resolve <- function(spec) {
     stop("unknown values source: ", from)
   }
 
+  if (length(out) != 1L || is.na(out)) stop("resolved to no single value")
   if (identical(spec$transform, "concentration")) return(concentrationWord(out))
   if (!is.null(spec$format) && is.numeric(out)) return(sprintf(spec$format, out))
   as.character(out)

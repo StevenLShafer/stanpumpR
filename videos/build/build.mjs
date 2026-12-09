@@ -54,7 +54,12 @@ function resolveValues(file) {
   const line = out.trim().split(/\r?\n/).filter(l => l.trim().startsWith('{')).pop();
   if (!line) throw new Error(`values.R printed no JSON:\n${out.trim().slice(-500)}`);
   const values = JSON.parse(line);
-  const bad = Object.entries(values).filter(([, v]) => String(v).startsWith('<<'));
+  // `<<...>>` is values.R reporting why one could not be resolved; an empty or
+  // non-scalar value is one that resolved to nothing, which would leave the
+  // sentence with a silent gap where its number belongs (CodeRabbit, PR #1250).
+  const bad = Object.entries(values).filter(([, v]) =>
+    v === null || v === undefined || typeof v === 'object' ||
+    String(v).trim() === '' || String(v).startsWith('<<'));
   if (bad.length) {
     throw new Error(`values did not resolve:\n${bad.map(([k, v]) => `  ${k}: ${v}`).join('\n')}`);
   }

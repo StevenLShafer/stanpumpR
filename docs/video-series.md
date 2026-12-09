@@ -412,8 +412,9 @@ which program version they are watching.
 
 ### 5.5 Build stages
 
-1. `node videos/build/build.mjs episodes/01-*.yaml --check` — validate the
-   manifest, resolve `built_against`, run the §5.4 checks.
+1. `node videos/build/build.mjs --episode 1 --check` — validate the manifest,
+   resolve `built_against`, run the §5.4 checks. (`--check` with no `--episode`
+   checks every manifest; the build takes no positional arguments.)
 2. Audio: for each scene, cache lookup, else ElevenLabs; record exact
    millisecond durations.
 3. Capture: launch the app from the working tree, drive the scenes, record at

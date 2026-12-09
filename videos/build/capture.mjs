@@ -14,7 +14,8 @@ import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { interpolate, repoRoot, rscript } from './manifest.mjs';
 
-const SETTLE_MS = 400;      // after a redraw, before the next action
+const SETTLE_MS = 400;             // after a redraw, before the next action
+const OVERRUN_TOLERANCE_MS = 250;  // slack before a scene is called an overrun
 
 export function buildTimeline(manifest, clips, values) {
   const byScene = new Map(clips.map(c => [c.scene, c]));
@@ -132,16 +133,29 @@ export async function capture(manifest, timeline, values, { port = 7450, out } =
 
   const base = `http://127.0.0.1:${port}`;
   const app = startApp(port);
+  let browser = null;
+  let context = null;
   const dir = out || join(repoRoot(), 'videos', 'cache', `capture-${manifest.episode}`);
   mkdirSync(dir, { recursive: true });
 
   try {
     await waitForApp(base);
-    const browser = await playwright.chromium.launch();
-    const context = await browser.newContext({
-      viewport: { width: Number(manifest.viewport?.width || 1920), height: Number(manifest.viewport?.height || 1080) },
-      deviceScaleFactor: Number(manifest.viewport?.zoom || 1),
-      recordVideo: { dir, size: { width: Number(manifest.viewport?.width || 1920), height: Number(manifest.viewport?.height || 1080) } }
+    // `zoom` must enlarge the controls, which is what the legibility rule is
+    // about (docs/video-series.md §8).  deviceScaleFactor alone only raises
+    // the pixel density and leaves the CSS viewport — and so every control —
+    // the same size (CodeRabbit, PR #1250).  Browser zoom is a smaller CSS
+    // viewport at a higher device pixel ratio, recorded at the full frame
+    // size: 1920x1080 at zoom 1.5 is a 1280x720 page drawn at 1.5x.
+    const frame = {
+      width: Number(manifest.viewport?.width || 1920),
+      height: Number(manifest.viewport?.height || 1080)
+    };
+    const zoom = Number(manifest.viewport?.zoom || 1);
+    browser = await playwright.chromium.launch();
+    context = await browser.newContext({
+      viewport: { width: Math.round(frame.width / zoom), height: Math.round(frame.height / zoom) },
+      deviceScaleFactor: zoom,
+      recordVideo: { dir, size: frame }
     });
     const page = await context.newPage();
 
@@ -168,17 +182,35 @@ export async function capture(manifest, timeline, values, { port = 7450, out } =
         }
       }
       // Hold the frame for the rest of this scene's narration and pause.
+      // An overrun cannot be absorbed: the narration and the captions are
+      // already laid out on this timeline, so a scene that takes longer than
+      // its narration would put every later picture behind its sentence.
+      // Fail loudly instead of returning a quietly misaligned film
+      // (CodeRabbit, PR #1250).
       const spent = Date.now() - started;
       const hold = step.narrationMs + step.pauseMs - spent;
+      if (hold < -OVERRUN_TOLERANCE_MS) {
+        throw new Error(
+          `scene "${step.scene}" took ${(spent / 1000).toFixed(1)}s but its narration and pause ` +
+          `are only ${((step.narrationMs + step.pauseMs) / 1000).toFixed(1)}s: the film would run ` +
+          'behind its narration from here on. Give the scene more narration, or less to do.'
+        );
+      }
       if (hold > 0) await page.waitForTimeout(hold);
       await releaseHighlight(page);
     }
 
-    await context.close();
-    await browser.close();
     const video = page.video();
+    // The context must close before the recording is final.
+    await context.close();
+    context = null;
     return video ? await video.path() : null;
   } finally {
+    // On a failure the context was never closed, so the recording was left
+    // unfinalised and the browser running (CodeRabbit, PR #1250).  Close both
+    // without losing the original error.
+    if (context) await context.close().catch(() => {});
+    if (browser) await browser.close().catch(() => {});
     app.kill();
   }
 }

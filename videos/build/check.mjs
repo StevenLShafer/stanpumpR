@@ -10,7 +10,8 @@ import {
   sourceHaystack, tokensIn, uiStrings, words, WORDS_PER_MINUTE
 } from './manifest.mjs';
 
-const VALUE_SOURCES = ['drug', 'library', 'dose', 'engine'];
+const VALUE_SOURCES = ['drug', 'library', 'dose', 'scenario', 'engine'];
+const SCENARIO_FIELDS = ['weight', 'height', 'age', 'sex', 'creatinine', 'albumin', 'ast'];
 
 // Digit-bearing names a clinician reads as a word, not as a quantity.
 const DIGIT_WORDS = [
@@ -115,7 +116,10 @@ export function checkManifest(manifest, context) {
         errors.push(where(`scene "${scene}" doses "${value}", which has no Category and so cannot be entered`));
       }
     } else if (kind === 'units') {
-      const drug = [...uiStrings(manifest)].find(u => u.scene === scene && u.kind === 'drug')?.value;
+      // The drug of the row being added, not the first drug the scene names:
+      // a scene that highlights propofol and adds fentanyl was checking
+      // fentanyl's units against propofol's (CodeRabbit, PR #1250).
+      const drug = (scenes.find(s => s.id === scene)?.edit_dose_table?.add_row?.drug);
       const row = drug && context.drugs.get(drug);
       if (row && !String(row.Units).split(',').map(s => s.trim()).includes(value)) {
         errors.push(where(`scene "${scene}" gives ${drug} in "${value}", which is not among its Units`));
@@ -146,9 +150,38 @@ export function checkManifest(manifest, context) {
   }
   for (const name of declared) {
     if (!used.has(name)) warnings.push(where(`\`values.${name}\` is declared and never used`));
-    const source = manifest.values[name]?.from;
+    const spec = manifest.values[name] || {};
+    const source = spec.from;
     if (!VALUE_SOURCES.includes(source)) {
       errors.push(where(`\`values.${name}.from\` is "${source}"; expected one of ${VALUE_SOURCES.join(', ')}`));
+      continue;
+    }
+    // What the spec points AT, not merely that its source is spelled right: a
+    // stale column or field would otherwise pass --check and fail only at the
+    // render, after the audio had been paid for (CodeRabbit, PR #1250).
+    if (source === 'library' || source === 'drug' || source === 'dose') {
+      const row = context.drugs.get(spec.drug);
+      if (!row) {
+        errors.push(where(`\`values.${name}.drug\` is "${spec.drug}", which is not in the library`));
+        continue;
+      }
+      if (source === 'library' && !(spec.column in row)) {
+        errors.push(where(`\`values.${name}.column\` is "${spec.column}", which is not a column of drugDefaults_global.csv`));
+      }
+      if (source === 'drug' && !spec.field) {
+        errors.push(where(`\`values.${name}\` reads a PK field and names none`));
+      }
+      if (source === 'dose' && !Number.isFinite(Number(spec.per_kg))) {
+        errors.push(where(`\`values.${name}.per_kg\` is "${spec.per_kg}", which is not a number`));
+      }
+    }
+    if (source === 'scenario') {
+      if (!manifest.scenario) {
+        errors.push(where(`\`values.${name}\` reads the scenario's patient, but the episode loads no scenario`));
+      }
+      if (!SCENARIO_FIELDS.includes(spec.field)) {
+        errors.push(where(`\`values.${name}.field\` is "${spec.field}"; expected one of ${SCENARIO_FIELDS.join(', ')}`));
+      }
     }
   }
 

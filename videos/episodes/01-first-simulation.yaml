@@ -61,6 +61,21 @@ values:
     drug: propofol
     column: Concentration.Units
     transform: concentration
+  # The patient the scenario actually loads, so the narration cannot describe
+  # somebody else: propofol-bolus takes helpScenario()'s default 40-year-old,
+  # not the library's 35-year-old reference patient (CodeRabbit, PR #1250).
+  weight:
+    from: scenario
+    field: weight
+    format: "%.0f"
+  height:
+    from: scenario
+    field: height
+    format: "%.0f"
+  age:
+    from: scenario
+    field: age
+    format: "%.0f"
 
 scenes:
 
@@ -69,7 +84,7 @@ scenes:
       I'm Claude Shafer. The voice is synthetic; the pharmacology is Steven
       Shafer's. Now. Here is a question you have already answered today,
       almost certainly without noticing. You give {{dose_mg}} milligrams of
-      propofol to a seventy-kilogram man. When, precisely, is he asleep?
+      propofol to a {{weight}}-kilogram man. When, precisely, is he asleep?
       Not when the drug is in his blood. The blood is merely the delivery van.
       It is the brain we are addressing, and the brain, as we shall see, keeps
       its own schedule — one that is slower than the syringe and rather
@@ -103,9 +118,10 @@ scenes:
   - id: the-reference-patient
     narration: >
       Propofol does not ask about kidneys, so you are not asked either. The
-      man we have here is seventy kilograms, one hundred and seventy
-      centimetres, thirty-five years old. He is the reference patient, which
-      is a polite way of saying he is nobody in particular.
+      man we have here is {{weight}} kilograms, {{height}} centimetres, and
+      {{age}} years old — which is a polite way of saying that he is nobody in
+      particular. Your patient is somebody in particular, and we shall come to
+      what that costs.
     pause_after: 1.5
 
   - id: the-panel

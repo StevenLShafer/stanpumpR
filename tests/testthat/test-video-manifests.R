@@ -107,13 +107,13 @@ test_that("every scenario an episode loads is a live scenario", {
 
 test_that("every drug and unit a scene names is in the library and doseable", {
   root <- videoRoot()
-  library <- getDrugDefaultsGlobal(expand = FALSE)
+  drugTable <- getDrugDefaultsGlobal(expand = FALSE)
   for (name in names(videoManifests(root))) {
     m <- videoManifests(root)[[name]]
     strings <- videoUiStrings(m)
     for (s in strings) {
       if (s$kind == "drug") {
-        row <- library[library$Drug == s$value, , drop = FALSE]
+        row <- drugTable[drugTable$Drug == s$value, , drop = FALSE]
         expect_equal(nrow(row), 1L,
                      info = paste(name, "scene", s$scene, "names drug", s$value))
         if (nrow(row) == 1L) {
@@ -123,16 +123,18 @@ test_that("every drug and unit a scene names is in the library and doseable", {
         }
       }
     }
-    for (s in strings) {
-      if (s$kind != "units") next
-      drug <- Find(function(x) x$scene == s$scene && x$kind == "drug", strings)
-      if (is.null(drug)) next
-      row <- library[library$Drug == drug$value, , drop = FALSE]
+    # The units belong to the row the scene ADDS, not to the first drug it
+    # names: a scene that highlights propofol and adds fentanyl was checking
+    # fentanyl's units against propofol's (CodeRabbit, PR #1250).
+    for (scene in m$scenes) {
+      added <- scene$edit_dose_table$add_row
+      if (is.null(added$units) || is.null(added$drug)) next
+      row <- drugTable[drugTable$Drug == added$drug, , drop = FALSE]
       if (!nrow(row)) next
       offered <- trimws(strsplit(as.character(row$Units[[1]]), ",")[[1]])
-      expect_true(s$value %in% offered,
-                  info = paste(name, "scene", s$scene, "gives", drug$value, "in",
-                               s$value, "which is not among its Units"))
+      expect_true(added$units %in% offered,
+                  info = paste(name, "scene", scene$id, "gives", added$drug, "in",
+                               added$units, "which is not among its Units"))
     }
   }
 })
@@ -155,6 +157,7 @@ test_that("every UI label a scene clicks exists in the app's source", {
 
 test_that("every number spoken is resolved from the program, not typed", {
   root <- videoRoot()
+  drugTable <- getDrugDefaultsGlobal(expand = FALSE)
   for (name in names(videoManifests(root))) {
     m <- videoManifests(root)[[name]]
     declared <- names(m$values %||% list())
@@ -171,11 +174,47 @@ test_that("every number spoken is resolved from the program, not typed", {
       }
     }
     for (value in declared) {
+      spec <- m$values[[value]]
       expect_true(value %in% used,
                   info = paste(name, "declares values.", value, "and never uses it"))
-      expect_true((m$values[[value]]$from %||% "") %in%
-                    c("drug", "library", "dose", "engine"),
+      expect_true((spec$from %||% "") %in%
+                    c("drug", "library", "dose", "scenario", "engine"),
                   info = paste(name, "values.", value, "has an unknown `from`"))
+      # What the spec points AT, so a stale column cannot pass CI and fail
+      # only at the render (CodeRabbit, PR #1250).
+      if (identical(spec$from, "library")) {
+        expect_true((spec$column %||% "") %in% names(drugTable),
+                    info = paste(name, "values.", value, "reads column",
+                                 spec$column, "which drugDefaults_global.csv",
+                                 "does not have"))
+      }
+      if (identical(spec$from, "scenario")) {
+        expect_true(!is.null(m$scenario),
+                    info = paste(name, "values.", value, "reads the scenario's",
+                                 "patient, but the episode loads no scenario"))
+        expect_true((spec$field %||% "") %in%
+                      c("weight", "height", "age", "sex", "creatinine",
+                        "albumin", "ast"),
+                    info = paste(name, "values.", value, "reads patient field",
+                                 spec$field, "which is not one of the",
+                                 "scenario's covariates"))
+      }
+      if (spec$from %in% c("library", "drug", "dose")) {
+        expect_true((spec$drug %||% "") %in% drugTable$Drug,
+                    info = paste(name, "values.", value, "reads drug",
+                                 spec$drug, "which is not in the library"))
+      }
+      # A stale PK field cannot be checked from the manifest alone, and the
+      # node checks catch it only at the values stage; here the package is
+      # loaded, so build the drug and look (CodeRabbit, PR #1250).
+      if (identical(spec$from, "drug") && (spec$drug %||% "") %in% drugTable$Drug) {
+        pk <- getDrugPK(drug = spec$drug, weight = 70, height = 170,
+                        age = 40, sex = SEX_MALE)
+        expect_true(!is.null(pk[[spec$field %||% ""]]),
+                    info = paste(name, "values.", value, "reads PK field",
+                                 spec$field, "which", spec$drug,
+                                 "no longer has"))
+      }
     }
   }
 })
