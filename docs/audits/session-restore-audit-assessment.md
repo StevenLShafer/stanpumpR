@@ -158,6 +158,22 @@ written above.
    above — therefore deleted the case the production app had kept. Another
    app's entry is now neither read nor forgotten, at any age.
 
+CodeRabbit's review of the same pull request found two more, also in the code
+written here:
+
+4. **A close held back was never said.** `beforeunload` is an intention the
+   page may never act on, and `pageshow` only fires for a page that really
+   left: a socket that dropped within the four seconds after a `mailto:`
+   click was therefore never reported at all. The browser now asks again
+   (`caseMissedRetry()`) when the grace ends and the page is still here.
+
+5. **A case too long to save reloaded another tab's.** The shared slot keeps
+   another tab's live case rather than this page's tombstone (finding 3
+   above), so where this page's own tombstone did not survive, that kept case
+   was offered as though it were this session's, under *"Your case is safe"*.
+   A `tooLong` session now reloads nothing and says so, and the other tab's
+   case is left for the tab it belongs to.
+
 ## Left as it is
 
 **The scientific-notation difference above 2^53** (Codex 6). `plainDecimal()`

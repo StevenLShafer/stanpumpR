@@ -821,9 +821,7 @@ window.addEventListener('beforeunload', function() { caseUnloadAt = Date.now(); 
 window.addEventListener('pageshow', function() {
   caseLeaving = false;
   caseUnloadAt = 0;
-  if (!caseMissedClose) return;
-  caseMissedClose = false;
-  caseDisconnectedShow();
+  caseMissedRetry();
 });
 
 function caseGo(url) {
@@ -995,6 +993,11 @@ function caseDisconnectedUrl() {
   if (caseServerSaid === null && caseAddressHasCase(window.location.search)) {
     return window.location.href;
   }
+  // A case too long for the address cannot be reloaded at all, so there is
+  // nothing to look for: reaching into storage offered another tab's case as
+  // though it were this session's, under "Your case is safe" (CodeRabbit on
+  // PR 1252).
+  if (caseServerSaid === 'tooLong') return null;
   // The user cleared this page's table: what a reload gives them is that
   // cleared program, never another tab's case, which "Reload this case" would
   // have opened in its place (Devin's review of PR 1252).
@@ -1005,6 +1008,14 @@ function caseDisconnectedUrl() {
   return kept && typeof kept.url === 'string' ? kept.url : null;
 }
 
+// The close that was held back while the page looked like it was leaving: if
+// it is still here once the grace has passed, it is not leaving after all.
+function caseMissedRetry() {
+  if (!caseMissedClose || caseGoing()) return;
+  caseMissedClose = false;
+  caseDisconnectedShow();
+}
+
 function caseDisconnectedShow() {
   if (document.getElementById('session-closed')) return;
   // The countdown has nothing left to count: the connection is already gone.
@@ -1012,7 +1023,16 @@ function caseDisconnectedShow() {
   // and used to keep its timer, which then put the band up over a connection
   // that had closed (Gemini's finding 6).
   keepAliveStop();
-  if (caseGoing()) { caseMissedClose = true; return; }
+  if (caseGoing()) {
+    caseMissedClose = true;
+    // 'beforeunload' is an intention the page may never act on, and then
+    // nothing else would ever say the connection had closed: 'pageshow' is
+    // for a page that really left.  Ask again when the grace ends
+    // (CodeRabbit on PR 1252).
+    var left = CASE_UNLOAD_GRACE_MS - (Date.now() - caseUnloadAt);
+    if (!caseLeaving && left > 0) setTimeout(caseMissedRetry, left + 50);
+    return;
+  }
   var url = caseDisconnectedUrl();
   // A case too long for the address left a tombstone rather than a stale
   // copy; where storage is refused altogether there is no tombstone to read,

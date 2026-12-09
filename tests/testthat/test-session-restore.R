@@ -937,3 +937,61 @@ test_that("another stanpumpR's case on this origin is left alone", {
                 seed = keptCase("localStorage", ageMs = 13 * 3600 * 1000))
   expect_true(ours)
 })
+
+test_that("a close held back while the page looked like leaving is said when it stays", {
+  skipWithoutNode()
+  # 'beforeunload' is an intention the page may never act on -- the mailto:
+  # link raises it and stays -- and 'pageshow' is for a page that really
+  # left, so nothing else would ever say the connection had closed
+  # (CodeRabbit on PR 1252).  The timer is the browser's; this is what it
+  # calls.
+  out <- appJS(paste(
+    "fireWindow('beforeunload');",
+    "setNow(Date.now() + 1000);",
+    "fire('shiny:disconnected');",
+    "const atOnce = !!document.getElementById('session-closed');",
+    "caseMissedRetry();",
+    "const insideTheGrace = !!document.getElementById('session-closed');",
+    "setNow(Date.now() + 10000); caseMissedRetry();",
+    "return {atOnce: atOnce, insideTheGrace: insideTheGrace,",
+    "        afterTheGrace: !!document.getElementById('session-closed')};"))
+  expect_false(out$atOnce)
+  expect_false(out$insideTheGrace)
+  expect_true(out$afterTheGrace)
+  # a page that really is leaving says nothing while it is away, and says it
+  # when it comes back
+  gone <- appJS(paste(
+    "fireWindow('pagehide');",
+    "fire('shiny:disconnected');",
+    "setNow(Date.now() + 10000); caseMissedRetry();",
+    "const whileAway = !!document.getElementById('session-closed');",
+    "fireWindow('pageshow');",
+    "return {whileAway: whileAway, back: !!document.getElementById('session-closed')};"))
+  expect_false(gone$whileAway)
+  expect_true(gone$back)
+})
+
+test_that("a case too long to save reloads nothing, not another tab's case", {
+  skipWithoutNode()
+  # The shared slot keeps another tab's live case rather than this page's
+  # tombstone (Codex's finding 1), so where this page's own tombstone is lost
+  # the kept case was offered as though it were this session's, under "Your
+  # case is safe" (CodeRabbit on PR 1252)
+  out <- appJS(paste(
+    "messages['stanpumpR-save-case']({tooLong: true});",
+    "sessionStorage.removeItem(KEY);",      # the tombstone did not survive
+    "fire('shiny:disconnected');",
+    "const card = document.body.walk(function (e) { return e.className === 'session-card'; });",
+    "card.walk(function (e) { if (e.tagName === 'BUTTON') e.click(); return false; });",
+    "return {text: card.text(), went: location.went};"),
+    seed = keptCase("localStorage", "https://host/app/?DT=other", "ketamine"))
+  expect_match(out$text, "too many settings")
+  expect_equal(out$went, "reload")
+  # and the other tab's case is still there to be offered to the tab it
+  # belongs to
+  kept <- appJS(paste(
+    "messages['stanpumpR-save-case']({tooLong: true});",
+    "return JSON.parse(localStorage.getItem(KEY)).url;"),
+    seed = keptCase("localStorage", "https://host/app/?DT=other", "ketamine"))
+  expect_equal(kept, "https://host/app/?DT=other")
+})
