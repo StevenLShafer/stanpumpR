@@ -42,6 +42,8 @@ name: Deployment Production
 
 permissions:
   contents: read
+  # the first step reads the checks' runs and this workflow's manual runs
+  actions: read
 
 # One production application, so one group for every run that targets it.  See
 # the note in shiny-pr-2-deploy.yaml: shinyapps.io returns HTTP 409 if a deploy
@@ -92,8 +94,11 @@ jobs:
       # ever deployed, as before.  It never goes backwards: a later run's
       # walk covers every commit an earlier run could have chosen (either
       # its range starts at or before that commit, or it starts after it),
-      # and a check that has passed stays passed, so a run that was
-      # cancelled while waiting loses nothing.  The commit whose check
+      # and a check that has passed stays passed (any attempt of it: a rerun
+      # does not take a pass back), so a run that was cancelled while
+      # waiting loses nothing.  Nor does a run go back past a commit put on
+      # production by hand: it deploys nothing instead (Devin and CodeRabbit
+      # on PR 1247).  A request that fails stops the run, deploying nothing.  The commit whose check
       # started the run passed (the job's condition), so the walk always
       # finds one, unless that commit is no longer on master, when the run
       # deploys nothing.  A manual run deploys the commit it was run on.
@@ -126,14 +131,48 @@ jobs:
             echo "${TRIGGER_SHA::7} is not an ancestor of $BRANCH (${tip::7}; compare: $status): nothing deployed." | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          mapfile -t newer < <(gh api "repos/$GITHUB_REPOSITORY/compare/$TRIGGER_SHA...$tip" --jq '.commits[].sha')
+          # every page, and a failed request stops the step (Devin and
+          # CodeRabbit on PR 1247: process substitution hid a failure, and
+          # one page holds at most 250 commits)
+          listing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/compare/$TRIGGER_SHA...$tip" --jq '.commits[].sha')
+          if [ -z "$listing" ]; then
+            echo "::error::The comparison says ${TRIGGER_SHA::7} is behind ${tip::7} but lists no commits."
+            exit 1
+          fi
+          mapfile -t newer <<< "$listing"
+          # A commit put on production by hand (a manual run that succeeded)
+          manual=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/shiny-deploy-production.yaml/runs?event=workflow_dispatch&status=success&per_page=100" --jq '.workflow_runs[].head_sha')
+          # A commit's check passed if any attempt of any run of it on a
+          # push succeeded: a rerun in progress, or one that failed, does
+          # not take back a pass that may already be on production (Devin
+          # and CodeRabbit on PR 1247)
+          # (it sets `ok` and is called as a plain command, so that `set -e`
+          # stops the step on a failed request, which an `if` would not)
+          passed() {
+            local runs id attempt state k c
+            ok=0
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$CHECK_WORKFLOW_ID/runs?head_sha=$1&event=push&per_page=100" --jq '.workflow_runs[] | "\(.id) \(.run_attempt) \(.status) \(.conclusion)"')
+            while read -r id attempt state; do
+              [ -n "$id" ] || continue
+              if [ "$state" = "completed success" ]; then ok=1; return; fi
+              for (( k=attempt-1; k>=1; k-- )); do
+                c=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/attempts/$k" --jq .conclusion)
+                if [ "$c" = success ]; then ok=1; return; fi
+              done
+            done <<< "$runs"
+          }
           for (( i=${#newer[@]}-1; i>=0; i-- )); do
             sha=${newer[$i]}
-            # the commit's own check, on a push: its latest run
-            state=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$CHECK_WORKFLOW_ID/runs?head_sha=$sha&event=push&per_page=1" --jq '.workflow_runs[0] | "\(.status) \(.conclusion)"')
-            if [ "$state" = "completed success" ]; then
+            passed "$sha"
+            if [ "$ok" = 1 ]; then
               echo "$BRANCH is at ${tip::7}; the newest commit whose check has passed is ${sha::7}: deploying it." | tee -a "$GITHUB_STEP_SUMMARY"
               deploy "$sha"; exit 0
+            fi
+            # never back past a commit put on production by hand
+            if grep -qx "$sha" <<< "$manual"; then
+              echo "current=false" >> "$GITHUB_OUTPUT"
+              echo "${sha::7}, newer than ${TRIGGER_SHA::7}, was deployed by hand: nothing deployed." | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
             fi
           done
           echo "$BRANCH is at ${tip::7}; no commit after ${TRIGGER_SHA::7} has passed its check yet: deploying ${TRIGGER_SHA::7}, whose check has." | tee -a "$GITHUB_STEP_SUMMARY"
