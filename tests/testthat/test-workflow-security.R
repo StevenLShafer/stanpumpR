@@ -92,3 +92,66 @@ test_that("local environment files are never committed or built", {
   expect_true(".Renviron" %in% trimws(readLines(file.path(root, ".gitignore"), warn = FALSE)))
   expect_true("^\\.Renviron$" %in% readLines(file.path(root, ".Rbuildignore"), warn = FALSE))
 })
+
+# The production deploy chooses the newest commit on master whose own check
+# has passed (2026-12-09: runs that deployed only a tip whose check had passed
+# starved production for hours while pull requests merged faster than the
+# check ran).  The step's own script is run here against a fake `gh`.
+chooseDeploy <- function(trigger, tip, checks, ahead = TRUE, event = "workflow_run") {
+  if (!nzchar(Sys.which("bash"))) testthat::skip("no bash")
+  doc <- yaml::read_yaml(file.path(workflowDir(), "shiny-deploy-production.yaml"))
+  steps <- doc$jobs[["deployment-production"]]$steps
+  script <- Filter(function(s) identical(s$name, "Choose the commit to deploy"), steps)[[1]]$run
+  dir <- tempfile("deploy"); dir.create(dir)
+  # master's commits after the trigger, oldest first, and each commit's check
+  shas <- names(checks)
+  after <- shas[seq(match(trigger, shas) + 1L, match(tip, shas))]
+  writeLines(c("#!/usr/bin/env bash",
+               "url=\"$2\"",
+               "case \"$url\" in",
+               sprintf("  */commits/master) echo %s ;;", tip),
+               "  */compare/*)",
+               "    if [ \"$4\" = .status ]; then",
+               sprintf("      echo %s", if (ahead) "ahead" else "diverged"),
+               "    else",
+               paste0("      printf '%s\\n' ", paste(after, collapse = " ")),
+               "    fi ;;",
+               vapply(shas, function(s)
+                 sprintf("  *head_sha=%s\\&*) echo '%s' ;;", s, checks[[s]]), ""),
+               "esac"),
+             file.path(dir, "gh"))
+  Sys.chmod(file.path(dir, "gh"), "755")
+  out <- file.path(dir, "out"); file.create(out)
+  env <- c(paste0("PATH=", dir, ":", Sys.getenv("PATH")), "GITHUB_REPOSITORY=o/r",
+           paste0("GITHUB_EVENT_NAME=", event), paste0("TRIGGER_SHA=", trigger),
+           "BRANCH=master", "CHECK_WORKFLOW_ID=1", paste0("GITHUB_OUTPUT=", out),
+           paste0("GITHUB_ENV=", file.path(dir, "env")),
+           paste0("GITHUB_STEP_SUMMARY=", file.path(dir, "summary")))
+  status <- system2("bash", c("-c", shQuote(script)), env = env, stdout = FALSE, stderr = FALSE)
+  expect_equal(status, 0L)
+  o <- readLines(out)
+  if (!"current=true" %in% o) return(NA_character_)
+  sub("^sha=", "", grep("^sha=", o, value = TRUE))
+}
+
+test_that("production deploys the newest commit whose own check has passed", {
+  skip_if_not_installed("yaml")
+  ok <- "completed success"; running <- "in_progress null"; failed <- "completed failure"
+  # the tip passed: the tip
+  expect_equal(chooseDeploy("a", "c", list(a = ok, b = running, c = ok)), "c")
+  # the tip still running, a commit between passed: that one, not the trigger
+  expect_equal(chooseDeploy("a", "c", list(a = ok, b = ok, c = running)), "b")
+  # nothing after the trigger has passed: the trigger, whose check started the run
+  expect_equal(chooseDeploy("a", "c", list(a = ok, b = running, c = running)), "a")
+  # a failed commit is never deployed; an older one that passed is
+  expect_equal(chooseDeploy("a", "c", list(a = ok, b = ok, c = failed)), "b")
+  # the trigger is the tip
+  expect_equal(chooseDeploy("c", "c", list(c = ok)), "c")
+  # the trigger is no longer on master: nothing
+  expect_true(is.na(chooseDeploy("a", "c", list(a = ok, b = ok, c = ok), ahead = FALSE)))
+  # never backwards: an older trigger arriving after a newer commit's check
+  # passed deploys that newer commit, not itself
+  expect_equal(chooseDeploy("a", "d", list(a = ok, b = running, c = ok, d = running)), "c")
+  # a manual run deploys the commit it was run on
+  expect_equal(chooseDeploy("b", "c", list(a = ok, b = running, c = ok), event = "workflow_dispatch"), "b")
+})
