@@ -4,11 +4,12 @@
 # (PMID 33317804; papers/digests/PMID_33317804.md): a prospective validation
 # of this model in 100 patients, 25 in each of four groups, given propofol by
 # Eleveld TCI with concomitant opioid selected for every patient, the setting
-# this code fixes, and sampled from the radial artery.  Table 2 (PDF p4): the
-# model overpredicted the measured concentration in every group, most in
-# patients aged 70 and over: median prediction error -27.0% (range -53.9 to
-# 7.75%), so the median prediction was about 1.37 times the measured
-# concentration (derived), with an MdAPE of 29.5%.  It was -14.1% in adults
+# this code fixes, and sampled from the radial artery.  Table 2 (PDF p4)
+# gives each group the mean, across its patients, of each patient's median
+# prediction error (MdPE), with the range of those medians.  The mean MdPE
+# was negative in every group, the measured concentration below the
+# predicted, and most negative in patients aged 70 and over: -27.0% (range
+# -53.9 to 7.75%), with a mean MdAPE of 29.5%.  It was -14.1% in adults
 # under 70 and in the obese, and -4.42% in children.  Schnider's model, in the
 # same older patients, was -5.13%, though no comparator was better than
 # Eleveld at the paper's own P < 0.01 (Schnider against Eleveld in the older
