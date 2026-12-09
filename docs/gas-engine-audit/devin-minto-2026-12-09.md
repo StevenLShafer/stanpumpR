@@ -7,8 +7,8 @@ other audit reports do.
 
 This page triages its gas-engine sections only: Areas 01 to 10, the
 24 choices, and the gas rows of the findings table and of the questions.
-The IV, oral and drug-library sections (Areas 11 to 17) and the mu-opioid
-receptor panel are separate tasks.
+The mu-opioid receptor panel (Area 14) is at the end. The IV, oral and
+drug-library sections (Areas 11 to 17) are a separate task.
 
 Each finding was reproduced on master 627d942b before anything changed, as
 AGENTS.md requires of an external review. The tests are in
@@ -134,3 +134,43 @@ Shafer's to decide.
 - **Performance**: data-frame indexing is 22% of the engine's time, and a
   100,000-run batch takes about 5.5 hours. A C kernel would make it 10 to 40
   times faster, but the package has no compiled code.
+
+## The mu-opioid receptor panel (`R/opioidReceptorInteraction.R`)
+
+Fixed. Each fix has a test in `test-opioid-receptor-interaction.R`, failing on
+627d942b.
+
+- **Tolerance was counted twice.** A drug entry's MEAC already carries the
+  Opioid tolerance factor (`opioidToleranceDefaults()`), and
+  `orLigandParams()` multiplied the full agonist's K_D by 3^theta, the same
+  factor, again. Tolerance shifted the agonist by 2.25, 4 and 9 times where
+  the levels mean 1.5, 2 and 3. At high tolerance, fentanyl at 1.28 times its
+  MEAC read 0.48 MEAC-equivalents of analgesia; it now reads 1.21.
+  `opioidReceptorSeries()` passes the naive MEAC.
+- **The available drive did not see a blocker.** The orange line on the
+  analgesia panel was `rhoAgonist / rho0`, in which the free pool cancels
+  both buprenorphine's and naloxone's blockade, leaving Ce / K_D, a quarter of
+  Ce/MEAC. It is now the agonists' occupancy odds (`orAvailableDrive()`, the
+  function written for it and never called) times 4. Alone it reads Ce/MEAC
+  exactly, and naloxone or buprenorphine lowers it.
+- **The sensitivity offset could exceed a full agonist.** At the slider's
+  most sensitive end, buprenorphine's analgesic efficacy extrapolated to
+  1.195. It is held to 1.
+- **The units.** Buprenorphine's and naloxone's K_D are in ng/mL, so their
+  concentrations are converted to ng/mL whatever unit the Drug Library shows.
+
+For Shafer:
+
+- **A full agonist cannot cause apnoea.** Ventilatory depression is
+  Theta/(1 + Theta) with tau_V = 4.53, so a full agonist at full occupancy
+  depresses ventilation by at most 81.9%, against naive buprenorphine's 81.0%.
+  Olofsen 2022 has a full agonist's ceiling at 1 (alpha_F = 1). Changing it
+  changes the panel's calibration, which is a model decision.
+- **Naloxone's K_D against buprenorphine's.** The table takes naloxone's
+  1.87 ng/mL from Yassen 2007 and buprenorphine's 0.40 ng/mL from Olofsen
+  2022, a ratio of 4.7. Yassen's own pair is 1.87 and 0.0847 ng/mL, a ratio
+  of 22, so naloxone displaces buprenorphine 4.7 times too easily for
+  Yassen's model.
+- **The opioid-MAC interaction reads none of this.** Naloxone does not lower
+  the opioid-adjusted MAC (`totalOpioidMEAC()`, finding C-m-1 of 6 December).
+
