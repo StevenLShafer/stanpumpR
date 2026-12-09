@@ -57,6 +57,8 @@ test_that("the notice names the drugs and leaves out companions", {
 test_that("models whose source studied young children are not flagged (Devin on PR 1239)", {
   # moxifloxacin: Willmann 2019, 3 months to 18 years, reads only pkWeight
   expect_null(getDrugPK("moxifloxacin", 12, 87, 2, "male")$adultScalingInChild)
+  # pregabalin: Chan 2021, children 4-16 years (CodeRabbit on PR 1239)
+  expect_null(getDrugPK("pregabalin", 12, 87, 2, "male")$adultScalingInChild)
   # the carboplatin group chooses Peng 1995 (from 1 month) for an infant
   infant <- getDrugPK("carboplatin", 8, 70, 0.5, "male")
   expect_null(infant$adultScalingInChild)

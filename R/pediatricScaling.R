@@ -76,6 +76,7 @@ PEDIATRIC_SCALING_OWN_MATURATION <- c(
   "diclofenac",            # Standing 2011, children 1-14 years
   "ethosuximide",          # the CAE trial's children
   "bleomycin",             # Yee 1983, children 1-17 years
+  "pregabalin",            # Chan 2021, children 4-16 years with the adults
   "factorVIII",            # Allard 2020, 3-77 years
   "eftrenonacogAlfa"       # Koopman 2024, 2-71 years
 )
