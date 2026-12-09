@@ -79,3 +79,38 @@ test_that("the MAC panel says it is adjusted for temperature when the run is coo
   expect_equal(units(37), "age-adjusted")
   expect_equal(units(32), "age- and temperature-adjusted")
 })
+
+# CodeRabbit on PR 1251
+test_that("a timed 0 with no units, or an untimed row, does not turn a later 0 into the start", {
+  vent <- function(time, dose, units) data.frame(Drug = "ventilation", Time = time, Dose = dose, Units = units)
+  a <- applyGasTableRules(rbind(vent("0", "0", ""), vent("10", "6.2", "L/min (FGC)"),
+                                data.frame(Drug = "oxygen", Time = "0", Dose = "6", Units = "L/min")), 70)
+  v <- a[a$Drug == "ventilation", ]
+  expect_gt(as.numeric(v$Dose[v$Time == "0"]), 0)
+  b <- applyGasTableRules(rbind(vent("", "", "L/min (FGC)"), vent("10", "0", "L/min (FGC)"),
+                                data.frame(Drug = "oxygen", Time = "0", Dose = "6", Units = "L/min")), 70)
+  v <- b[b$Drug == "ventilation", ]
+  expect_gt(as.numeric(v$Dose[v$Time == "0"]), 0)
+  expect_equal(as.numeric(v$Dose[v$Time == "10"]), 0)
+})
+
+test_that("with physiology events the unused temperature arguments are not checked", {
+  ev <- data.frame(Time = 10, Event = "Physiology",
+                   Settings = physiologyEventEncode(c(temperature = 36)))
+  expect_no_error(simulateGases(washin(), weight = 70, age = 35, maximum = 20,
+                                physiology = c(temperature = 32), temperature = 34,
+                                physiologyEvents = ev))
+})
+
+test_that("the opioid-adjusted MAC keeps the temperature's adjustment", {
+  ev <- data.frame(Time = numeric(0), Event = character(0), Fill = character(0))
+  fent <- simulateDrugsWithCovariates(data.frame(Drug = "fentanyl", Time = 0, Dose = 100, Units = "mcg"),
+                                      ev, 70, 170, 35, "male", 20, FALSE)
+  label <- function(temperature) {
+    s <- simulateGases(washin(), weight = 70, age = 35, maximum = 20, temperature = temperature)
+    gas <- gasDrugEntries(s, washin(), getDrugDefaultsGlobal(FALSE), 20, age = 35)
+    applyOpioidMacInteraction(gas, fent)[["MAC"]]$unitLabel
+  }
+  expect_equal(label(37), "opioid-adjusted")
+  expect_equal(label(32), "opioid- and temperature-adjusted")
+})

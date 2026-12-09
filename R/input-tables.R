@@ -135,9 +135,23 @@ ensureGasVentilation <- function(DT, weight = 70, reference = NULL, body = NULL)
     DT$Units[unfinished][!filled(DT$Units[unfinished])] <- defaultUnits
     return(ensureGasVentilation(DT, weight, reference, body))
   }
+  # A timed 0 with no units is given the default unit only, its 0 kept, so
+  # that it is a row the earliest is chosen among: cleanDoseTable() would
+  # drop it, and the start with it (CodeRabbit on PR 1251)
+  unitless <- vent[!is.na(dose) & dose == 0 & filled(DT$Time[vent]) & !filled(DT$Units[vent])]
+  if (length(unitless) > 0) {
+    DT$Units <- as.character(DT$Units)
+    DT$Units[unitless] <- defaultUnits
+    return(ensureGasVentilation(DT, weight, reference, body))
+  }
   first <- gasEarliestRow(as.character(DT$Time), if (length(kept) > 0) kept else vent, reference)
-  zeroFirst <- intersect(first, vent[!is.na(dose) & dose == 0])
-  if (length(zeroFirst)) bad <- union(bad, zeroFirst)
+  # The earliest row's 0 is the ventilator's start, and is given its default;
+  # only once every other row is repaired, a repaired row moved to time 0
+  # being the earliest then, so a later 0 stays apnoea (CodeRabbit on PR 1251)
+  if (length(bad) == 0) {
+    zeroFirst <- intersect(first, vent[!is.na(dose) & dose == 0])
+    if (length(zeroFirst)) bad <- zeroFirst
+  }
   if (length(first) == 1 && fgc(first)) floor <- floorFGC
   # (only once every row is usable: a row repaired below may turn out to be
   # the earliest, and the floor is then that row's; CodeRabbit on PR 1147)

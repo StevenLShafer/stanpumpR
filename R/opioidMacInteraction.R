@@ -289,7 +289,10 @@ applyOpioidMacInteraction <- function(gasEntries, drugs, hypnotic = FALSE)
     brain        = brain,
     xout         = mac$equiSpace$Time,
     drugDefaults = NULL,
-    unitLabel    = "opioid-adjusted",
+    # keeping the temperature's adjustment of a cooled run (gasDrugEntries();
+    # CodeRabbit on PR 1251)
+    unitLabel    = if (isTRUE(grepl("temperature", mac$unitLabel)))
+      "opioid- and temperature-adjusted" else "opioid-adjusted",
     typical      = c(lower = mac$lowerTypical, typical = mac$typical,
                      upper = mac$upperTypical),
     color        = mac$Color,

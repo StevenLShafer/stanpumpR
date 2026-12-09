@@ -2729,7 +2729,10 @@ simulateGases <- function(doseTable, weight = 70, age = 50, maximum = 60,
   # -170 cm was read as 170, a weight of 0 stopped with "missing value where
   # TRUE/FALSE needed", and physiology = c(temperature = 32) was ignored)
   gasCheckRun(gasDose, weight, age, height, cardiacOutput, deadSpace)
-  if ("temperature" %in% names(physiology) || "temperature" %in% names(unlist(physiology))) {
+  # (not with physiology events, where physiology and temperature are unused;
+  # CodeRabbit on PR 1251)
+  noEvents <- !(is.data.frame(physiologyEvents) && nrow(physiologyEvents) > 0)
+  if (noEvents && "temperature" %in% names(unlist(physiology))) {
     t <- checkPhysiology(physiology)[["temperature"]]
     if (is.null(temperature)) temperature <- t
     else if (abs(checkBodyTemperature(temperature) - t) > 1e-9)
