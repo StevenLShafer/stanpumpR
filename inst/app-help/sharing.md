@@ -8,6 +8,20 @@ A link is plain text that anyone can edit, so the app reads its dose and event t
 
 The URL also carries the patient's covariates and regimen. The app does not send it to other sites when you follow a link out of it, but anyone you give the URL to can read it, as can anything that records your browser history.
 
+## If the connection closes
+
+The server closes a session that has sent nothing for a while, to free it for other users; a tablet or a phone also drops the connection when its screen locks or you switch apps. The page greys out and says the connection closed. **Nothing is lost**, unless the case was already too long to save, in which case the app said so at the time and the card says so again.
+
+A minute or two before that happens, a band appears at the foot of the page offering to keep the case open. Click it and the case stays; the countdown restarts every time you use the program at all, so it only ever appears when nobody has touched it. Leave it alone and the session closes, which is the point: the slot goes back to whoever needs it next.
+
+When a session has closed, the card that appears offers **Reload this case**, which brings everything back: the patient, the doses, the events, the options. stanpumpR also keeps the case in the browser itself, so if you reload the page some other way — the browser's own reload button, closing the tab and opening stanpumpR again — it offers to restore the case you had open. This matters most at stanpumpR.io, which shows the program inside a frame: the address bar there stays at stanpumpr.io whatever you do, so the browser's reload button has nothing to reopen and the case in the browser's own storage is what brings it back.
+
+The kept case is held on your own computer, in the browser's storage for this site, and nowhere else: nothing of a session is kept on the server. It holds the same patient covariates and doses the address bar and your browser history already hold, it is forgotten after twelve hours, and **Start fresh** forgets it at once. Deleting every drug from the dose table forgets it too, so a case you have cleared is not offered back. On a shared workstation, clear the site's data as you would clear its history.
+
+A browser set to refuse storage to a framed site keeps nothing, and then offers nothing: the grey card's **Reload this case** still works, because it reopens the address the frame itself is at.
+
+For a case you must not lose at all, email it to yourself from the Export panel before you put the tablet down: that email carries the link, and reopens the case months later.
+
 ## What is included
 
 - Patient covariates and their units
