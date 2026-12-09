@@ -186,14 +186,17 @@ def archived_supplements():
 # paper, "pending supplement: <suffix>" (e.g. "pending supplement: ESM1") for that file.  The
 # queue cannot carry such a want, being keyed by PMID, so the row is listed, never enqueued.
 SUPPLEMENT_STATUS = re.compile(r"\s*pending\s+supplements?\b(?:\s*:\s*([A-Za-z0-9]+))?", re.I)
-PENDING_NEEDS = {}          # (pmid, drug) -> suffix wanted, or "" for any supplement
+# Keyed by the ROW, not by (pmid, drug): the register allows two rows under one key, and two
+# rows each waiting on a different supplement must not overwrite each other's need (CodeRabbit,
+# PR #1243).  A row is identified by its (pmid, drug, what) -- the same triple main() iterates.
+PENDING_NEEDS = {}          # (pmid, drug, what) -> suffix wanted, or "" for any supplement
 
 
-def supplement_arrived(pmid, drug, supplements):
+def supplement_arrived(pmid, drug, what, supplements):
     """True unless the row waits on a supplement the archive does not hold."""
-    if (pmid, drug) not in PENDING_NEEDS:
+    if (pmid, drug, what) not in PENDING_NEEDS:
         return True
-    want = PENDING_NEEDS[(pmid, drug)]
+    want = PENDING_NEEDS[(pmid, drug, what)]
     held = supplements.get(pmid, set())
     return bool(held) if not want else want.lower() in held
 
@@ -533,7 +536,8 @@ def pending_work():
         if pmid:
             m = SUPPLEMENT_STATUS.match(r.get("status") or "")
             if m:
-                PENDING_NEEDS[(pmid, (r.get("drug") or "-").strip())] = m.group(1) or ""
+                PENDING_NEEDS[(pmid, (r.get("drug") or "-").strip(),
+                               (r.get("what_the_paper_would_let_us_do") or "").strip())] = m.group(1) or ""
             out.append((pmid, (r.get("drug") or "-").strip(),
                         (r.get("what_the_paper_would_let_us_do") or "").strip(),
                         (r.get("where") or "").strip(), (r.get("raised_in") or "").strip()))
@@ -727,9 +731,10 @@ def main():
                 superseded.append((pmid, cards[pmid], ed, sorted(s for s in suffixes if s)))
 
     supplements = archived_supplements()
-    pending = [p for p in waiting if p[0] in have and supplement_arrived(p[0], p[1], supplements)]
+    pending = [p for p in waiting if p[0] in have and supplement_arrived(p[0], p[1], p[2], supplements)]
     # Here, but still waiting on a supplement the queue cannot ask for: listed, never dropped
-    awaiting = [p for p in waiting if p[0] in have and not supplement_arrived(p[0], p[1], supplements)]
+    awaiting = [p for p in waiting
+                if p[0] in have and not supplement_arrived(p[0], p[1], p[2], supplements)]
     for pmid, drug, what, where, raised in waiting:
         if pmid not in have:                    # pending work whose paper has still not come
             wanted_by.setdefault(pmid, []).append("pending-work: %s" % (drug or "-"))
@@ -820,7 +825,7 @@ def main():
               " supplement\"; the queue is keyed by PMID and cannot ask for it -- fetch it from the"
               " publisher):")
         for pmid, drug, what, where, raised in sorted(awaiting, key=lambda x: (x[1], x[0])):
-            need = PENDING_NEEDS.get((pmid, drug)) or "any supplement"
+            need = PENDING_NEEDS.get((pmid, drug, what)) or "any supplement"
             print("  PMID_%-9s %-20s needs %s" % (pmid, drug[:19], need))
             print("      would let us: %s" % what[:300])
     if added:
