@@ -11,6 +11,13 @@ import {
 } from './manifest.mjs';
 
 const VALUE_SOURCES = ['drug', 'library', 'dose', 'scenario', 'engine'];
+
+// Every video opens with a conflict-of-interest disclosure and closes with
+// thanks and an address for comments (Shafer, 2026-12-09).  He has no
+// conflicts; the disclosure says so, rather than being left out.
+const COI_PATTERN = /conflicts? of interest/i;
+const THANKS_PATTERN = /thank you/i;
+const CONTACT_ADDRESS = 'steven.shafer@stanford.edu';
 const SCENARIO_FIELDS = ['weight', 'height', 'age', 'sex', 'creatinine', 'albumin', 'ast'];
 
 // Digit-bearing names a clinician reads as a word, not as a quantity.
@@ -103,8 +110,28 @@ export function checkManifest(manifest, context) {
     warnings.push(where('cites no `documents:`; an episode should name the help pages it must stay true to'));
   }
   for (const doc of documents) {
-    if (!existsSync(join(repoRoot(), 'inst', 'app-help', `${doc}.md`))) {
-      errors.push(where(`cites documentation "${doc}", which is not a page in inst/app-help/`));
+    // "page" or "page#segment": each video links to a segment of the help
+    // where it can (Shafer, 2026-12-09).  The anchor is checked by the R
+    // suite, which has helpPageHeadings() and so the renderer's own slug rule.
+    const page = String(doc).split('#')[0];
+    if (!existsSync(join(repoRoot(), 'inst', 'app-help', `${page}.md`))) {
+      errors.push(where(`cites documentation "${page}", which is not a page in inst/app-help/`));
+    }
+  }
+
+  // --- the disclosure and the close (Shafer, 2026-12-09) ------------------
+  if (scenes.length) {
+    const first = scenes[0];
+    if (!COI_PATTERN.test(first.narration || '')) {
+      errors.push(where(`scene "${first.id}" opens the episode and declares no conflict of interest`));
+    }
+    const last = scenes[scenes.length - 1];
+    const closing = `${last.narration || ''} ${last.onScreen || ''}`;
+    if (!THANKS_PATTERN.test(closing)) {
+      errors.push(where(`scene "${last.id}" closes the episode without thanking the viewer`));
+    }
+    if (!closing.includes(CONTACT_ADDRESS)) {
+      errors.push(where(`scene "${last.id}" closes the episode without ${CONTACT_ADDRESS} for comments`));
     }
   }
 

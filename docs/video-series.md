@@ -69,7 +69,13 @@ its first thirty seconds rather than lose them at minute four.
 
 ---
 
-## 2. The curriculum: thirty episodes in nine tracks, plus mathematics
+## 2. The curriculum
+
+**Thirty is an idea, not a limit** (Shafer, 2026-12-09: *"We will do as few or
+as many as we need"*). What follows is a plan to work from, not a quota: an
+episode earns its place by having one thing to teach that changes what a
+clinician does, and the series is finished when the things worth teaching have
+been taught.
 
 Each episode names the teaching scenario it loads. A scenario is a deep link,
 `https://stanpumpr.io/?scenario=<id>`, which opens a fresh session with that
@@ -218,6 +224,43 @@ in one episode rather than two: the same equation read in two directions. It is
 entirely synthesizable from equations and graphs — no app, no capture, no
 measurement — which also makes it the natural first episode of the track.
 
+### Tracks 12–14 — Three lecture courses, in four parts each
+
+Shafer, 2026-12-09. Three sets of four, and the arrangement is different from
+everything above: these teach **the science**, not the program. stanpumpR is
+the engine that illustrates them — the simulations are its, the subject is not.
+Four fifteen-minute parts compose into the hour-long lecture each course
+replaces, and each part still stands alone for a resident who wants only one.
+
+**Track 12 — Inhaled anesthetic pharmacokinetics (4).** Taught independently of
+stanpumpR, which supplies the pictures. The uptake and distribution of a gas:
+solubility, the alveolar-to-inspired ratio, the circle and what rebreathing
+does to it, the tissue groups filling and emptying, MAC and what it is a
+measure of, and emergence. The gas engine's own help (`models/gas-engine`,
+`models/physiology`, `inhaled-agents`) is the written counterpart.
+
+**Track 13 — Intravenous anesthetic pharmacokinetics and pharmacodynamics (4).**
+Again the science first: volumes and clearances as constructs rather than
+anatomy, the sum of exponentials, the effect site and hysteresis,
+context-sensitive decrement, and the pharmacodynamics — concentration against
+effect, potency, synergy. `models/covariates`, `models/effect-site`,
+`models/interaction` and `models/fat-free-mass` are its documentation.
+
+**Track 14 — Target-controlled infusion (4).** Built mostly on the three
+companion reviews of 2016 — and a correction worth making before it is spoken:
+they are in ***Anesthesia & Analgesia* 2016;122**, not *Anesthesiology*
+(Struys et al., 56–69, the history; Absalom et al., 70–78, a mature technology;
+Schnider et al., 79–85, the safety of TCI), which is what
+`inst/app-help/history.md` is built from. The course draws on that page's
+**STANPUMP to stanpumpR** account as well: where the algorithm came from, what
+the pumps do, how a target becomes a rate, which model is in which pump, and
+the safety argument. `tci`, `history`, `opentci` and `models/minto-schnider`
+are the written counterparts.
+
+Each part of each course **links to the segment of the help it teaches**
+(§5.2.1), so a viewer who wants the written version lands on the paragraph
+rather than the page.
+
 ### Track 11 — How stanpumpR was built (one episode)
 
 Shafer, 2026-12-09. One episode on building the program from papers and code:
@@ -266,7 +309,25 @@ seconds, and let the simulation answer it:
 A viewer who learns one of these per episode has learned thirty things that
 change practice, which is a better promise than "a tour of the interface".
 
-### 3.2 The four blocks
+### 3.2 What every episode opens and closes with
+
+Two fixed elements, in every episode without exception (Shafer, 2026-12-09),
+and the checks enforce both:
+
+- **A conflict-of-interest disclosure, in the opening scene.** He has none, and
+  the disclosure says so rather than being left out — a series that teaches
+  dosing should declare it in the first ten seconds. Episode 1: *"he has no
+  conflicts of interest to declare, and nor, being a computer, have I."*
+- **Thanks and an address, in the closing scene.** *"Thank you for watching"*,
+  and **steven.shafer@stanford.edu** for comments and suggestions, spoken as
+  words and shown on a closing card. Comments are wanted; the address is how
+  the series improves.
+
+The videos go to **YouTube** eventually, which makes both of these more
+load-bearing, not less: the opening disclosure and the closing address are what
+a stranger arriving from a search needs.
+
+### 3.3 The four blocks
 
 Roughly **1,800–2,100 spoken words** at a teaching pace. Four blocks:
 
@@ -286,7 +347,7 @@ Roughly **1,800–2,100 spoken words** at a teaching pace. Four blocks:
    read where the model came from, repeat that the curve is a typical prediction
    and not a measurement, and leave one 60-second exercise.
 
-### 3.3 Keeping it enjoyable for fifteen minutes
+### 3.4 Keeping it enjoyable for fifteen minutes
 
 Three devices, all cheap in a generated pipeline:
 
@@ -513,7 +574,7 @@ So a slow redraw moves everything after it down by the difference and the
 narrator waits, instead of every later sentence arriving early. The build says
 how far the film ran over, and warns if the result breaks the episode's
 runtime contract. A scene that is *expected* to need the time says so with
-`watch_seconds` (§3.3), so the script can cover the silence rather than leave
+`watch_seconds` (§3.4), so the script can cover the silence rather than leave
 it bare.
 
 ### 5.5 What makes the videos un-stale
@@ -564,9 +625,9 @@ adding a tool the pipeline does not need.
 | Tool | Verdict |
 |---|---|
 | **Playwright** for capture | **Keep.** Not merely adequate — the repository already drives the app with it (`tests/playwright/`), so capture inherits a harness that knows how to start the app, wait on its state and throttle the network. Nothing else is a candidate. |
-| **ElevenLabs** for narration | **Keep.** The API, the millisecond durations the pipeline times against, the `.pls` pronunciation dictionary and the voice licensing are all needed, and nothing else has all four. Its weakness is long sentences (§3.3). |
+| **ElevenLabs** for narration | **Keep.** The API, the millisecond durations the pipeline times against, the `.pls` pronunciation dictionary and the voice licensing are all needed, and nothing else has all four. Its weakness is long sentences (§3.4). |
 | **FFmpeg** for assembly | **Keep.** Concat, the caption burn-in and the intended-use strip are all it is asked to do. |
-| **Remotion** | **Drop, probably.** It brings a React render pipeline to do what §3.3 does inside the capture browser for free. Reach for it only if the series wants real motion graphics — animated titles, transitions between tracks — and treat that as a separate decision from the episode pipeline. |
+| **Remotion** | **Drop, probably.** It brings a React render pipeline to do what §3.4 does inside the capture browser for free. Reach for it only if the series wants real motion graphics — animated titles, transitions between tracks — and treat that as a separate decision from the episode pipeline. |
 | **Descript** | **Keep, but only for §6.** Editing audio as text is the right tool for a hand-made take and redundant once the manifest holds the narration. |
 | **OBS / OpenScreen / FocuSee** | **Keep for §6 only.** Auto-zoom recorders guess where to look; a manifest knows. |
 | The Visualizer's own **Video** button | **Use it, and prefer it.** Tracks 7 and the Visualizer segments elsewhere need no screen capture at all: the Visualizer already encodes H.264 MP4 in the browser with WebCodecs, paints its own overlays and the intended-use strip onto every frame, and takes the patient's covariates only if asked. That is a cleaner, higher-fidelity path than capturing a window containing it — and one more thing that regenerates itself when the program changes. |
@@ -674,7 +735,7 @@ and the manifests are where it is won or lost:
 
 - **Understate the surprise.** The result is remarkable; the narrator need not
   say so. "That is not what most of us were taught" beats "This is amazing!"
-- **Let a clause land, then stop.** Short sentences (§3.3) are also what makes
+- **Let a clause land, then stop.** Short sentences (§3.4) are also what makes
   dryness possible — a pause carries the humour that an exclamation mark cannot.
 - **Never at the viewer's expense.** The bemusement is directed at the
   pharmacology, which is genuinely odd, and never at the resident watching, who
@@ -773,7 +834,7 @@ pipeline is proved before the hard episodes:
 | Nothing beyond anesthesia | Track 8; 394 doseable drugs in 23 categories, of which anesthesia is 41 |
 | Voice: an "elderly, refined British male natural-history narrator" | **Kept — the first draft was right**, and an intervening pass of this guide wrongly moved away from it. Refined to the Attenborough-and-Cleese brief (§7.2), as an original designed voice rather than any real narrator's, and given a name: Claude Shafer (§7.1) |
 | Remotion and Descript in the required path | Neither is needed once the storyboard holds the narration (§5.7); the Visualizer renders its own episodes |
-| Nothing on what makes an episode enjoyable | §3.1 and §3.3: every episode opens on a counterintuitive result |
+| Nothing on what makes an episode enjoyable | §3.1 and §3.4: every episode opens on a counterintuitive result |
 
 Three things in the first draft were right and are kept: no generative video
 models; the inhaled agents are absent from the Simulation API; and the voice.
@@ -791,6 +852,13 @@ Settled, and recorded here so they are not reopened by accident:
 - **The narrator is Claude Shafer** (§7.1), in an original British voice to the
   Attenborough-and-Cleese brief (§7.2).
 
+- **Every episode opens with a conflict-of-interest disclosure and closes with
+  thanks and steven.shafer@stanford.edu** (§3.2), both enforced by the checks.
+- **Thirty is an idea, not a limit** (§2); the series runs as long as it needs.
+- **Three four-part lecture courses** teach the science itself — inhaled,
+  intravenous, and TCI (tracks 12–14) — with stanpumpR as the engine, not the
+  subject.
+- **YouTube is the destination**, eventually (§3.2).
 - **Every episode is a storyboard in the repository** (§5.2), publicly visible,
   edited by hand, and checked against the documentation it cites (§5.2.1).
 - **Fifteen minutes is a ceiling**, never a target (§1).

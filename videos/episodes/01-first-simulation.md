@@ -16,7 +16,7 @@ scenario: propofol-bolus
 documents:
   - quick-start
   - reading-the-plot
-  - models/effect-site
+  - models/effect-site#time-to-peak-effect-and-how-ke0-is-found
   - drugs/propofol
   - scenarios/propofol-bolus
 
@@ -92,7 +92,9 @@ values:
 **Hold.** `pause_after: 2`
 
 I'm Claude Shafer. The voice is synthetic; the pharmacology is Steven
-Shafer's. Now. Here is a question you have already answered today, almost
+Shafer's. A word of disclosure before we begin: he has no conflicts of
+interest to declare, and nor, being a computer, have I. Now. Here is a
+question you have already answered today, almost
 certainly without noticing. You give {{dose_mg}} milligrams of propofol to a
 {{weight}}-kilogram man. When, precisely, is he asleep? Not when the drug is
 in his blood. The blood is merely the delivery van. It is the brain we are
@@ -417,10 +419,23 @@ change the patient's age to eighty-five before you press Apply.
 
 ## 27. sign-off
 
-**On screen.** The plot, whole, as it was at the start.
+**On screen.** The plot, whole, as it was at the start, with the solid line
+enlarged on the peak the exercise is about.
+
+**Action.** `highlight: { panel: propofol }`
 
 **Hold.** `pause_after: 1`
 
 Watch what happens to the height of the solid line, and to when it peaks.
-Then ask yourself what dose you would actually have drawn up. I'm Claude
-Shafer. Thank you for your fifteen minutes.
+Then ask yourself what dose you would actually have drawn up.
+
+## 28. closing-card
+
+**On screen.** The closing card, laid over the last frame at assembly:
+*stanpumpR · Comments and suggestions: steven.shafer@stanford.edu*
+
+**Hold.** `pause_after: 2`
+
+I'm Claude Shafer. Thank you for watching. Comments and suggestions are
+genuinely wanted, and they go to Steven Shafer — steven dot shafer at
+stanford dot e-d-u, which is on the screen in a more civilised notation.

@@ -52,8 +52,11 @@ the values are resolved against the package, so a check takes about twenty
 seconds. It holds every manifest to the program as it is now:
 
 - every `scenario:` is a live scenario in `R/help-scenarios.R`;
-- every page named in `documents:` exists in `inst/app-help/`, so an episode
-  cannot outlive the documentation it describes;
+- every page named in `documents:` exists in `inst/app-help/`, and every
+  `page#segment` names a heading that page really has, so an episode cannot
+  outlive the documentation it describes;
+- the first scene declares a conflict of interest and the last thanks the
+  viewer and gives steven.shafer@stanford.edu for comments;
 - every UI string a scene quotes (`click`, `panel`, `field`) exists in `R/` or
   `inst/www/`;
 - every `{{value}}` in narration is declared in `values:` and actually resolves
@@ -113,7 +116,8 @@ own MP4 in the browser. See `docs/video-series.md` §5.6.
 2. Pick the scenario it loads. There are 75; `?scenario=<id>` opens one
    directly, which is both how the episode avoids typing on camera and how the
    capture stays reproducible.
-3. Name in `documents:` the help pages the episode must stay true to.
+3. Name in `documents:` the help pages — or `page#segment` anchors — the
+   episode must stay true to.
 4. Write the narration in the register `docs/video-series.md` §7.2–7.3 sets out:
    British, warm, a little bemused; short sentences; understate the surprise.
 5. Put every number in `values:`. If a number cannot be resolved from the

@@ -237,7 +237,7 @@ test_that("every number spoken is resolved from the program, not typed", {
   }
 })
 
-test_that("every help page a storyboard cites still exists", {
+test_that("every help page and segment a storyboard cites still exists", {
   root <- videoRoot()
   for (name in names(videoManifests(root))) {
     m <- videoManifests(root)[[name]]
@@ -245,10 +245,43 @@ test_that("every help page a storyboard cites still exists", {
     expect_true(length(docs) > 0,
                 info = paste(name, "cites no documents:"))
     for (doc in docs) {
-      expect_true(file.exists(file.path(root, "inst", "app-help", paste0(doc, ".md"))),
-                  info = paste(name, "cites documentation", doc,
+      # "page" or "page#segment": each video links to the segment of the help
+      # it teaches (Shafer, 2026-12-09).  helpPageHeadings() gives the anchors
+      # the renderer itself assigns, so this is the authoritative check.
+      parts <- strsplit(doc, "#", fixed = TRUE)[[1]]
+      page <- parts[[1]]
+      expect_true(file.exists(file.path(root, "inst", "app-help", paste0(page, ".md"))),
+                  info = paste(name, "cites documentation", page,
                                "which is not a page in inst/app-help/"))
+      if (length(parts) > 1) {
+        anchors <- helpPageHeadings(page)$anchor
+        expect_true(parts[[2]] %in% anchors,
+                    info = paste(name, "cites segment", doc,
+                                 "and that page has no such heading"))
+      }
     }
+  }
+})
+
+test_that("every episode discloses conflicts and closes with thanks and an address", {
+  root <- videoRoot()
+  for (name in names(videoManifests(root))) {
+    m <- videoManifests(root)[[name]]
+    scenes <- m$scenes
+    expect_true(length(scenes) > 0, info = paste(name, "has no scenes"))
+    if (!length(scenes)) next
+    first <- scenes[[1]]
+    expect_true(grepl("conflicts? of interest", first$narration %||% "",
+                      ignore.case = TRUE),
+                info = paste(name, "opens with scene", first$id,
+                             "and declares no conflict of interest"))
+    last <- scenes[[length(scenes)]]
+    closing <- paste(last$narration %||% "", last$onScreen %||% "")
+    expect_true(grepl("thank you", closing, ignore.case = TRUE),
+                info = paste(name, "closes with scene", last$id,
+                             "without thanking the viewer"))
+    expect_true(grepl("steven.shafer@stanford.edu", closing, fixed = TRUE),
+                info = paste(name, "closes without the address for comments"))
   }
 })
 
