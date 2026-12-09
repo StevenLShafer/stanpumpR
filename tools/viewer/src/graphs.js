@@ -132,15 +132,16 @@ const Graphs = {
         const b = document.getElementById('graphsWindow');
         if (!b) return;
         b.hidden = !this.canShow(r);
+        if (typeof Companions !== 'undefined') Companions.showTile(r);
         placeWindowButtons();
     }
 };
 
 // The corner's buttons in a row from the right: New window, the machine
-// screen where shown, then Graphs where shown. Their widths change with the
+// screen where shown, then Graphs where shown, then Tile in GasEngineR. Their widths change with the
 // window (the machine button's short name), so they are placed in turn.
 function placeWindowButtons() {
-    const order = ['newWindow', 'machineWindow', 'graphsWindow'];
+    const order = ['newWindow', 'machineWindow', 'graphsWindow', 'tileWindows'];
     let right = 12;
     for (const id of order) {
         const b = document.getElementById(id);

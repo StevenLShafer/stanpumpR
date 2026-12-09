@@ -403,7 +403,7 @@ function fitPhysioLine() {
     if (!el) return;
     const left = el.getBoundingClientRect().left;
     let edge = window.innerWidth;
-    for (const id of ['machineWindow', 'newWindow', 'graphsWindow']) {
+    for (const id of ['machineWindow', 'newWindow', 'graphsWindow', 'tileWindows']) {
         const b = document.getElementById(id);
         if (!b || b.hidden || getComputedStyle(b).display === 'none') continue;
         const r = b.getBoundingClientRect();

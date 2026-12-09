@@ -747,3 +747,70 @@ test('an alarm stays in the banner across a rebuild, and the graphs escape a run
   assert.equal(await page.evaluate(() => window.pwned), undefined);
   assertClean(page);
 });
+
+// Tile (Steven L. Shafer, 2026-12-08): in GasEngineR only (its frame's address
+// carries tile=1), one button puts the four windows in the quarters of the
+// screen: the controller upper left, 2D upper right, 3D lower left, graphs
+// lower right. A second click opens nothing new.
+test('the tile button, in GasEngineR only, opens 2D, 3D and graphs in three quarters of the screen', { skip }, async t => {
+  const plain = await open(t, MACHINE, '?t=1&view=machine');
+  assert.equal(await plain.evaluate(() => document.getElementById('tileWindows').hidden), true, 'a tile button outside GasEngineR');
+  const drug = await open(t, DRUG, '?t=1&tile=1');
+  assert.equal(await drug.evaluate(() => document.getElementById('tileWindows').hidden), true, 'a tile button for a drug');
+
+  const page = await open(t, MACHINE, '?t=1&view=machine&tile=1');
+  const b = await page.evaluate(() => { const e = document.getElementById('tileWindows'), r = e.getBoundingClientRect();
+    const g = document.getElementById('graphsWindow').getBoundingClientRect();
+    return { hidden: e.hidden, shown: getComputedStyle(e).display !== 'none', quarters: e.querySelectorAll('rect').length,
+      label: e.getAttribute('aria-label'), clear: r.right <= g.left }; });
+  assert.deepEqual(b, { hidden: false, shown: true, quarters: 4, label: 'Tile the four windows, one to each quarter of the screen', clear: true });
+
+  // what each window was asked for
+  await page.evaluate(() => {
+    window.asked = [];
+    const real = window.open.bind(window);
+    window.open = (url, name, features) => { window.asked.push({ view: new URL(url).searchParams.get('view'), features }); return real(url, name, features); };
+  });
+  const opened = [];
+  const onTarget = async x => { if (x.opener() === page.target()) opened.push(x); };
+  browser.on('targetcreated', onTarget);
+  t.after(() => browser.off('targetcreated', onTarget));
+  // switched to 2D first: Tile puts the machine back (CodeRabbit on PR 1235)
+  await page.evaluate(() => Player.setView('2d'));
+  await page.bringToFront();
+  await page.click('#tileWindows');
+  assert.equal(await page.evaluate(() => Player.view), 'machine');
+  // three windows load at once, one of them 3D in software WebGL: on CI's
+  // runners that takes several times as long as here, so wait longer and say
+  // which window did not answer
+  try {
+    await page.waitForFunction('Companions.list.filter(c => c.ready).length === 3', { timeout: 60000 });
+  } catch (err) {
+    const state = await page.evaluate(() => JSON.stringify(Companions.list.map(c => ({ view: c.view, ready: c.ready, closed: c.win.closed }))));
+    throw new Error(`the tiled windows did not all answer: ${state} (${opened.length} opened)`);
+  }
+  for (const x of opened) { const p = await x.page(); if (p) t.after(() => p.close().catch(() => {})); }
+  const s = await page.evaluate(() => ({ asked: window.asked, quarters: Companions.quarters(),
+    views: Companions.list.map(c => c.view) }));
+  assert.deepEqual(s.views, ['2d', '3d', 'graphs']);
+  const q = s.quarters;
+  assert.equal(q[1].x, q[0].x + q[0].w); assert.equal(q[2].y, q[0].y + q[0].h);
+  s.asked.forEach((a, i) => {
+    const p = q[i + 1];
+    assert.equal(a.features, `width=${p.w},height=${p.h},left=${p.x},top=${p.y}`, `the ${a.view} window's quarter`);
+  });
+  // a second click: the same three, put back in their quarters, no new window
+  await page.click('#tileWindows');
+  await wait(600);
+  assert.equal(await page.evaluate(() => [window.asked.length, Companions.list.length].join()), '3,3');
+  // the 3D window switched to 2D (v): a third click moves it back to its
+  // quarter and opens no second 3D window (Devin's review of PR 1235)
+  const three = await page.evaluate(() => Companions.list.find(c => c.slot === 2).token);
+  const threePage = await Promise.all(opened.map(x => x.page())).then(ps => ps.find(p => p && p.url().includes(three)));
+  await threePage.evaluate(() => Player.setView('2d'));
+  await page.waitForFunction(tk => Companions.list.find(c => c.token === tk).view === '2d', {}, three);
+  await page.click('#tileWindows');
+  await wait(600);
+  assert.equal(await page.evaluate(() => [window.asked.length, Companions.list.length, Companions.list.map(c => c.slot).join('')].join()), '3,3,123');
+  assertClean(page);
+});

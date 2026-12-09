@@ -12,3 +12,8 @@ default:
   # paper_review_shared_key_limit: 200   # reviews the shared key may make a month (UTC), counted in the mail account's Sent folder
   # paper_review_usage_mailbox: "[Gmail]/Sent Mail"   # where those usage emails are counted
   # gas_engine_url: "<GasEngineR address>"   # the Export panel then offers "Continue in GasEngineR" (R/gasEngineLink.R)
+  # The host's idle limit, in seconds, before which the page offers "Keep this case open"
+  # (R/session-restore.R).  shinyapps.io closes an idle browser connection after 900 s;
+  # Posit Connect's connection and read timeouts default to an hour and can be set to never.
+  # session_idle_seconds: 900   # 0 turns the warning off
+  # session_warn_seconds: 120   # how long before the limit the band appears, at most half of it

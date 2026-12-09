@@ -34,6 +34,9 @@ eventTableInit <- data.frame(
 bookmarksToExclude <- c(
   # The pH-stat question's buttons
   "phStatYes", "phStatNo",
+  # "Keep this case open" (R/session-restore.R): traffic, not a setting, and
+  # in the link it would rewrite the case's address at every click
+  "keepAlive",
   # The Bayesian Updating table, saved by onBookmark() as measurements
   "bayesTable",
   "bayesClear",

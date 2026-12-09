@@ -35,6 +35,20 @@ app_server <- function(input, output, session) {
   # The first line of the log names the build (stanpumpRBuild())
   outputComments(stanpumpRBuild()$label)
 
+  # The warning before the host hangs up on an idle connection
+  # (R/session-restore.R).  The page counts the time since it last sent
+  # anything and offers to keep the case open; an idle limit of 0 (a host
+  # that does not close idle connections) sends nothing, and no band appears.
+  local({
+    keepAlive <- keepAliveSettings(config)
+    if (keepAlive$idle > 0) session$sendCustomMessage("stanpumpR-keepalive", keepAlive)
+  })
+  # Keeping the case open is traffic and nothing more: the value restarts the
+  # host's idle clock by being sent at all.
+  observeEvent(input$keepAlive, ignoreInit = TRUE, {
+    outputComments("Keep this case open")
+  })
+
   profileRecords <- reactiveVal(data.frame(name = character(0), ms = numeric(0), time = character(0)))
 
   profileCode <- function(expr, name, threshold = NULL) {
@@ -744,6 +758,16 @@ app_server <- function(input, output, session) {
       if (!is.null(link$problem)) {
         showNotification(link$problem, id = "bookmarkTooLong", type = "warning", duration = 10)
       }
+      # The browser keeps the case too, so that a session the server's idle
+      # timeout cuts off can be brought back whichever reload the user
+      # reaches for (R/session-restore.R).  The address alone is not enough:
+      # stanpumpR.io shows the app in a frame, so the address the case is
+      # written into is the frame's, not the one the browser reloads.
+      # isolate() as the debug level below: the observer that bookmarks
+      # already depends on the dose table, and this must add no dependency
+      # of its own
+      session$sendCustomMessage("stanpumpR-save-case",
+                                savedCase(url, link$problem, isolate(doseTable())))
       # The address bar keeps ?debug= across reloads; url(), which is
       # emailed with a slide, does not carry it.
       updateQueryString(withDebugQuery(url, isolate(session$userData$debug()), config$debug))

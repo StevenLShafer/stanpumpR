@@ -595,3 +595,410 @@ $(document).on('click auxclick', '#gasEngineLink', function(e) {
     window.alert('This case has no link to carry to GasEngineR: its address is too long ' +
                  'to share, or nothing has been entered yet.');
 });
+
+
+// ---------------------------------------------------------------------------
+// The case kept in the browser, and the warning before the host hangs up
+// (Steven L. Shafer, 2026-12-08, after Thomas Henthorn reported sessions cut
+// off while teaching in an operating room, and a reload bringing the case
+// back "only about half the time").  R/session-restore.R has the reasoning.
+//
+// In short: stanpumpR writes the whole case into its own address, but
+// stanpumpR.io shows the app in a frame, so that address is the frame's.  The
+// Reload link inside the grey disconnect box reloads the frame, at the
+// frame's address, and the case returns; the browser's own reload button, F5,
+// Back, or a tablet restoring a discarded tab reload stanpumpr.io, which
+// carries nothing.  So the case is kept here as well, and a session that
+// opens cold with a recent case in storage offers to restore it.  Restoring
+// is a navigation to the saved bookmark, so it runs the same hardened path a
+// link does; there is no second way to load a case.
+// ---------------------------------------------------------------------------
+
+var CASE_KEY = 'stanpumpR.case';
+// A case older than this is not offered: a reload belongs to the day's work,
+// and last week's patient must not reappear.
+var CASE_MAX_AGE_MS = 12 * 3600 * 1000;
+// Read before Shiny connects and writes this session's own bookmark into the
+// address: whether the page was opened WITH a case decides whether to offer
+// the kept one.
+var CASE_OPENED_WITH = window.location.search;
+
+// A kept address is untrusted, like any stored or linked value: it is used
+// only to navigate, and only to this page's own address.  Compared as text,
+// never parsed, so that nothing resembling another origin can be reached.
+function caseOwnUrl(url) {
+  if (typeof url !== 'string' || url.length === 0 || url.length > 9000) return false;
+  var here = window.location.origin + window.location.pathname;
+  return url === here || url.indexOf(here + '?') === 0;
+}
+
+function caseRead(store) {
+  try {
+    var raw = window[store].getItem(CASE_KEY);
+    if (!raw) return null;
+    var kept = JSON.parse(raw);
+    if (!kept || typeof kept !== 'object') return null;
+    if (typeof kept.at !== 'number' || !isFinite(kept.at)) return null;
+    // a clock moved backwards leaves a case in the future: a minute of slack
+    var age = Date.now() - kept.at;
+    if (age < -60000 || age >= CASE_MAX_AGE_MS) return null;
+    if (kept.url !== undefined && kept.url !== null && !caseOwnUrl(kept.url)) return null;
+    return kept;
+  } catch (err) {
+    return null;   // storage refused, or junk in the key
+  }
+}
+
+// This tab's own case first, then the one any tab left: session storage dies
+// with the tab, local storage survives the browser closing.
+function caseKept() {
+  return caseRead('sessionStorage') || caseRead('localStorage');
+}
+
+function caseWrite(kept) {
+  var raw;
+  try { raw = JSON.stringify(kept); } catch (err) { return; }
+  ['sessionStorage', 'localStorage'].forEach(function(store) {
+    try { window[store].setItem(CASE_KEY, raw); } catch (err) { /* full, or refused */ }
+  });
+}
+
+// Forget a case: this tab's own always, and the one every tab shares only
+// when it is the same case.  The shared entry can belong to another tab's
+// work -- a second case whose tab has since been closed -- and answering an
+// offer for THIS case must not throw that away (Devin on PR 1234).
+function caseDrop(entry) {
+  try { sessionStorage.removeItem(CASE_KEY); } catch (err) { /* refused */ }
+  var shared = caseRead('localStorage');
+  if (entry && shared && (shared.at !== entry.at || shared.url !== entry.url)) return;
+  try { localStorage.removeItem(CASE_KEY); } catch (err) { /* refused */ }
+}
+
+// The case this page itself last wrote, or null while it has written none:
+// what tells a table emptied by hand from one empty because the page has
+// just started.
+var caseMine = null;
+
+// The case to offer, taken once, before the session writes its own empty
+// bookmark over it.  A page opened WITH a case is restoring one already, and
+// a deep link (R/deep-links.R) was opened for the scenario or the help page
+// it names: offering to replace either would be answering a question the
+// user did not ask.
+function caseOpenedOnPurpose(search) {
+  return /[?&]DT=/.test(search) || /[?&](scenario|help)=/.test(search);
+}
+var caseOffer = caseOpenedOnPurpose(CASE_OPENED_WITH) ? null : caseKept();
+
+// The page is leaving: the socket closes on the way out, and the disconnect
+// card must not flash over a page that is already going.
+var caseLeaving = false;
+window.addEventListener('pagehide', function() { caseLeaving = true; });
+window.addEventListener('beforeunload', function() { caseLeaving = true; });
+// ... and is back: a page the browser put aside when the user switched apps
+// (the back-forward cache, which is exactly what a tablet does) was marked as
+// leaving on the way out, and would have shown nothing when its connection
+// turned out to be dead.
+window.addEventListener('pageshow', function() { caseLeaving = false; });
+
+function caseGo(url) {
+  caseLeaving = true;
+  window.location.replace(url);
+}
+
+// THE OFFER, on a page opened cold with a case in storage.  Escape leaves the
+// case kept (the user may still want it); "Start fresh" forgets it.
+function caseOfferShow() {
+  if (!caseOffer || typeof caseOffer.url !== 'string') return;
+  if (document.getElementById('session-restore')) return;
+  var at = new Date(caseOffer.at);
+  var when = isFinite(at.getTime())
+    ? at.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}) : '';
+  var cover = document.createElement('div');
+  cover.id = 'session-restore';
+  cover.setAttribute('role', 'dialog');
+  cover.setAttribute('aria-modal', 'true');
+  cover.setAttribute('aria-label', 'Restore the case you were working on');
+  var card = document.createElement('div');
+  card.className = 'session-card';
+  var head = document.createElement('h2');
+  head.textContent = 'Restore your case?';
+  var text = document.createElement('p');
+  text.textContent = 'stanpumpR still has the case you had open' +
+    (when ? ' at ' + when : '') +
+    (caseOffer.label ? ': ' + caseOffer.label : '') +
+    '. Nothing was lost when the connection closed.';
+  var buttons = document.createElement('p');
+  buttons.className = 'session-buttons';
+  var restore = document.createElement('button');
+  restore.type = 'button';
+  restore.className = 'btn btn-warning';
+  restore.textContent = 'Restore this case';
+  restore.addEventListener('click', function() { caseGo(caseOffer.url); });
+  var fresh = document.createElement('button');
+  fresh.type = 'button';
+  fresh.className = 'btn btn-outline-secondary ms-2';
+  fresh.textContent = 'Start fresh';
+  fresh.addEventListener('click', function() { caseDrop(caseOffer); caseOfferHide(); });
+  buttons.appendChild(restore);
+  buttons.appendChild(fresh);
+  card.appendChild(head);
+  card.appendChild(text);
+  card.appendChild(buttons);
+  cover.appendChild(card);
+  document.body.appendChild(cover);
+  caseHold();
+  restore.focus();
+}
+
+function caseOfferHide() {
+  var cover = document.getElementById('session-restore');
+  if (cover) cover.parentNode.removeChild(cover);
+  caseRelease();
+}
+
+// While one of these cards is up the rest of the page is inert, as under the
+// Working cover.  Without it the startup drug menu, a Bootstrap modal, keeps
+// the keyboard focus inside itself and Tab never reaches Restore this case
+// (Devin on PR 1234); inert also takes the page behind out of the focus
+// order altogether, so the two do not fight over it.
+var caseInerted = [];
+function caseHold() {
+  if (caseInerted.length) return;
+  Array.prototype.forEach.call(document.body.children, function(child) {
+    if (child.id === 'session-restore' || child.id === 'session-closed' || child.inert) return;
+    child.inert = true;
+    caseInerted.push(child);
+  });
+}
+function caseRelease() {
+  if (!caseInerted.length) return;
+  // The offer and the card share one hold, and the card outlives the offer:
+  // a connection that closes while the offer is up leaves the card behind
+  // when the offer is dismissed, and releasing then would make a session
+  // that has ended reachable again and send the focus back into it
+  // (CodeRabbit on PR 1234).  The card keeps the hold, and the focus.
+  if (document.getElementById('session-closed')) {
+    if (caseCardButton) caseCardButton.focus();
+    return;
+  }
+  caseInerted.forEach(function(el) { el.inert = false; });
+  caseInerted = [];
+  // and the focus goes back into the dialog that had it, as it does when the
+  // Working cover lifts: a modal is worked from inside it (CodeRabbit on PR
+  // 1234)
+  workingRefocus();
+}
+
+// The disconnect card's button, while the card is up: what the focus goes to
+// when the offer above it is dismissed.
+var caseCardButton = null;
+
+$(document).on('keydown', function(e) {
+  if (e.key === 'Escape' && document.getElementById('session-restore')) caseOfferHide();
+});
+
+$(function() { caseOfferShow(); });
+
+// THE DISCONNECT CARD.  Shiny's own grey-out says "Disconnected from the
+// server" with a Reload link that reloads this page, which is right but says
+// nothing about the case; on a phone or a tablet the user reaches for the
+// browser's reload instead, which on stanpumpR.io opens an empty program.
+// This says what happened and reloads the case itself.
+function caseDisconnectedUrl() {
+  if (/[?&]DT=/.test(window.location.search)) return window.location.href;
+  var kept = caseKept();
+  return kept && typeof kept.url === 'string' ? kept.url : null;
+}
+
+function caseDisconnectedShow() {
+  if (caseLeaving || document.getElementById('session-closed')) return;
+  // the countdown has nothing left to count: the connection is already gone
+  keepAliveStop();
+  var url = caseDisconnectedUrl();
+  // a case too long for the address left a tombstone rather than a stale copy
+  var kept = caseKept();
+  var tooLong = !url && !!kept && typeof kept.url !== 'string';
+  document.body.classList.add('stanpumpr-disconnected');
+  var cover = document.createElement('div');
+  cover.id = 'session-closed';
+  cover.setAttribute('role', 'alertdialog');
+  cover.setAttribute('aria-label', 'The connection to the server closed');
+  var card = document.createElement('div');
+  card.className = 'session-card';
+  var head = document.createElement('h2');
+  head.textContent = 'The connection closed';
+  var text = document.createElement('p');
+  // Said as it is: a session also ends when something in it fails, and the
+  // page cannot tell the two apart, so this names the usual cause without
+  // claiming it
+  text.textContent = url
+    ? 'The connection to the server closed, most often because a session left quiet ' +
+      'for a while is freed for other users. Your case is safe.'
+    : tooLong
+      ? 'The server closed this session. This case had too many settings for stanpumpR ' +
+        'to save it, so reloading opens the program empty.'
+      : 'The server closed this session. Nothing had been entered yet.';
+  var buttons = document.createElement('p');
+  buttons.className = 'session-buttons';
+  var again = document.createElement('button');
+  again.type = 'button';
+  again.className = 'btn btn-warning';
+  again.textContent = url ? 'Reload this case' : 'Reload stanpumpR';
+  again.addEventListener('click', function() {
+    if (url) caseGo(url);
+    else { caseLeaving = true; window.location.reload(); }
+  });
+  buttons.appendChild(again);
+  card.appendChild(head);
+  card.appendChild(text);
+  card.appendChild(buttons);
+  cover.appendChild(card);
+  document.body.appendChild(cover);
+  // the session behind is over: nothing there is worth reaching.  The hold
+  // may be the restore offer's already, which is why caseRelease() checks
+  // for this card before it lets go.
+  caseCardButton = again;
+  caseHold();
+  again.focus();
+}
+
+$(document).on('shiny:disconnected', caseDisconnectedShow);
+
+// THE WARNING BEFORE THE HOST HANGS UP.  The host closes a browser connection
+// that has sent nothing for its idle limit (shinyapps.io: 15 minutes), which
+// protects the worker slots every session shares.  The page counts the time
+// since it last SENT something -- 'shiny:inputchanged' is exactly that, where
+// 'shiny:busy' would also count work the server started itself -- and offers
+// to keep the case open before the limit.  Nothing is sent unasked: an
+// unattended session still closes and frees its slot, and with the restore
+// above that costs the user nothing.
+//
+// The event is raised just before Shiny decides whether to send the value, so
+// an input set to the value it already holds (which Shiny does not resend)
+// counts here as traffic that never left.  That only delays the band, and the
+// disconnect card is what answers a connection already closed.
+var KEEPALIVE_TICK_MS = 1000;
+var keepAliveIdleMs = 0;
+var keepAliveWarnMs = 0;
+var keepAliveSent = Date.now();
+var keepAliveTimer = null;
+
+function keepAliveStart(message) {
+  var idle = message ? Number(message.idle) : NaN;
+  var warn = message ? Number(message.warn) : NaN;
+  if (!isFinite(idle) || !isFinite(warn) || idle <= 0 || warn <= 0 || warn >= idle) return;
+  keepAliveIdleMs = idle * 1000;
+  keepAliveWarnMs = warn * 1000;
+  keepAliveTraffic();
+  if (keepAliveTimer === null) keepAliveTimer = setInterval(keepAliveTick, KEEPALIVE_TICK_MS);
+}
+
+function keepAliveTraffic() {
+  keepAliveSent = Date.now();
+  keepAliveHide();
+}
+
+$(document).on('shiny:inputchanged', keepAliveTraffic);
+
+function keepAliveTick() {
+  if (!keepAliveIdleMs) return;
+  var quiet = Date.now() - keepAliveSent;
+  var left = Math.round((keepAliveIdleMs - quiet) / 1000);
+  // Past the limit the host has closed the connection, or is about to: the
+  // disconnect card takes over, and a countdown of 0 would only confuse.
+  if (quiet < keepAliveIdleMs - keepAliveWarnMs || left <= 0) {
+    keepAliveHide();
+    return;
+  }
+  keepAliveShow(left);
+}
+
+function keepAliveClock(seconds) {
+  var m = Math.floor(seconds / 60), s = seconds % 60;
+  return m + ':' + (s < 10 ? '0' : '') + s;
+}
+
+function keepAliveShow(left) {
+  var band = document.getElementById('keepalive-band');
+  if (!band) {
+    band = document.createElement('div');
+    band.id = 'keepalive-band';
+    // polite, and the countdown is not read out: a screen reader would say
+    // every second of it
+    band.setAttribute('role', 'status');
+    band.setAttribute('aria-live', 'polite');
+    var text = document.createElement('span');
+    text.className = 'keepalive-text';
+    text.textContent = 'This case will close soon to free the server for others.';
+    var clock = document.createElement('span');
+    clock.className = 'keepalive-clock';
+    clock.setAttribute('aria-hidden', 'true');
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn btn-warning btn-sm';
+    button.textContent = 'Keep it open';
+    button.addEventListener('click', function() {
+      // The value is not read for itself: sending it is the traffic that
+      // restarts the host's idle clock (app_server()'s keepAlive observer).
+      if (window.Shiny && Shiny.setInputValue)
+        Shiny.setInputValue('keepAlive', Date.now(), {priority: 'event'});
+      keepAliveTraffic();
+    });
+    band.appendChild(text);
+    band.appendChild(clock);
+    band.appendChild(button);
+    document.body.appendChild(band);
+  }
+  band.querySelector('.keepalive-clock').textContent = keepAliveClock(left);
+}
+
+function keepAliveHide() {
+  var band = document.getElementById('keepalive-band');
+  if (band) band.parentNode.removeChild(band);
+}
+
+// Once the connection has gone there is nothing to keep open: without this
+// the countdown reached its warning later and put the band up over the
+// disconnect card.
+function keepAliveStop() {
+  if (keepAliveTimer !== null) {
+    clearInterval(keepAliveTimer);
+    keepAliveTimer = null;
+  }
+  keepAliveIdleMs = 0;
+  keepAliveHide();
+}
+
+// Registered as this script loads, not on 'shiny:connected': the keep-alive
+// settings are sent as the session starts, and a custom message that arrives
+// before its handler exists is dropped with a warning in the console.
+if (window.Shiny && Shiny.addCustomMessageHandler) {
+  Shiny.addCustomMessageHandler('stanpumpR-keepalive', keepAliveStart);
+  Shiny.addCustomMessageHandler('stanpumpR-save-case', function(message) {
+    if (!message || typeof message !== 'object') return;
+    // Too long for the address: the kept case would be a stale copy, and
+    // restoring one as though it were current would quietly lose every dose
+    // added since.  A tombstone keeps it from being offered.
+    if (message.tooLong === true) {
+      caseWrite({at: Date.now(), url: null});
+      return;
+    }
+    // No drug in the table.  Which of two things that is depends on whether
+    // this page ever had a case: a session cut off and reloaded starts
+    // empty, and clearing then would destroy the case about to be offered;
+    // but a table the user emptied by hand (Delete All Doses) is the case
+    // being thrown away, and offering it back after a reload would undo
+    // that and lose everything done since (Devin on PR 1234).
+    if (typeof message.url !== 'string' || !caseOwnUrl(message.url)) {
+      if (caseMine) { caseDrop(caseMine); caseMine = null; }
+      return;
+    }
+    caseMine = {
+      at: Date.now(),
+      url: message.url,
+      label: typeof message.label === 'string' ? message.label : '',
+      drugs: Number(message.drugs) || 0
+    };
+    caseWrite(caseMine);
+  });
+}
