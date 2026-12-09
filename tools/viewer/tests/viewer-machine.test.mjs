@@ -773,9 +773,12 @@ test('an alarm stays in the banner across a rebuild, and the graphs escape a run
 
 // Tile (Steven L. Shafer, 2026-12-08): in GasEngineR only (its frame's address
 // carries tile=1), one button puts the four windows in the quarters of the
-// screen: the controller upper left, 2D upper right, 3D lower left, graphs
-// lower right. A second click opens nothing new.
-test('the tile button, in GasEngineR only, opens 2D, 3D and graphs in three quarters of the screen', { skip }, async t => {
+// screen: the machine screen upper left, 2D upper right, 3D lower left,
+// graphs lower right. The machine screen is a window of its own, scaled to its
+// quarter without its title (Shafer, 2026-12-09: GasEngineR's tab cannot be
+// moved or sized, and in the upper left it broke the symmetry). A second
+// click opens nothing new.
+test('the tile button, in GasEngineR only, opens the machine, 2D, 3D and graphs in the four quarters of the screen', { skip }, async t => {
   const plain = await open(t, MACHINE, '?t=1&view=machine');
   assert.equal(await plain.evaluate(() => document.getElementById('tileWindows').hidden), true, 'a tile button outside GasEngineR');
   const drug = await open(t, DRUG, '?t=1&tile=1');
@@ -798,16 +801,13 @@ test('the tile button, in GasEngineR only, opens 2D, 3D and graphs in three quar
   const onTarget = async x => { if (x.opener() === page.target()) opened.push(x); };
   browser.on('targetcreated', onTarget);
   t.after(() => browser.off('targetcreated', onTarget));
-  // switched to 2D first: Tile puts the machine back (CodeRabbit on PR 1235)
-  await page.evaluate(() => Player.setView('2d'));
   await page.bringToFront();
   await page.click('#tileWindows');
-  assert.equal(await page.evaluate(() => Player.view), 'machine');
-  // three windows load at once, one of them 3D in software WebGL: on CI's
+  // four windows load at once, one of them 3D in software WebGL: on CI's
   // runners that takes several times as long as here, so wait longer and say
   // which window did not answer
   try {
-    await page.waitForFunction('Companions.list.filter(c => c.ready).length === 3', { timeout: 60000 });
+    await page.waitForFunction('Companions.list.filter(c => c.ready).length === 4', { timeout: 60000 });
   } catch (err) {
     const state = await page.evaluate(() => JSON.stringify(Companions.list.map(c => ({ view: c.view, ready: c.ready, closed: c.win.closed }))));
     throw new Error(`the tiled windows did not all answer: ${state} (${opened.length} opened)`);
@@ -815,29 +815,39 @@ test('the tile button, in GasEngineR only, opens 2D, 3D and graphs in three quar
   for (const x of opened) { const p = await x.page(); if (p) t.after(() => p.close().catch(() => {})); }
   const s = await page.evaluate(() => ({ asked: window.asked, quarters: Companions.quarters(),
     views: Companions.list.map(c => c.view) }));
-  assert.deepEqual(s.views, ['2d', '3d', 'graphs']);
+  assert.deepEqual(s.views, ['machine', '2d', '3d', 'graphs']);
   const q = s.quarters;
   assert.equal(q[1].x, q[0].x + q[0].w); assert.equal(q[2].y, q[0].y + q[0].h);
   s.asked.forEach((a, i) => {
-    const p = q[i + 1];
+    const p = q[i];
     assert.equal(a.features, `width=${p.w},height=${p.h},left=${p.x},top=${p.y}`, `the ${a.view} window's quarter`);
   });
-  // a second click: the same three, put back in their quarters, no new window
+  // the machine window: no title, and the whole screen inside the window
+  const mtoken = await page.evaluate(() => Companions.list.find(c => c.slot === 1).token);
+  const mpage = await Promise.all(opened.map(x => x.page())).then(ps => ps.find(p => p && p.url().includes(mtoken)));
+  await mpage.waitForFunction(() => Player.view === 'machine' && !!document.querySelector('#machine .mpage'));
+  const m = await mpage.evaluate(() => {
+    const r = document.querySelector('#machine .mpage').getBoundingClientRect();
+    return { title: document.querySelector('#machine .mtitle').hidden,
+      inside: r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 };
+  });
+  assert.deepEqual(m, { title: true, inside: true });
+  // a second click: the same four, put back in their quarters, no new window
   await page.click('#tileWindows');
   await wait(600);
-  assert.equal(await page.evaluate(() => [window.asked.length, Companions.list.length].join()), '3,3');
+  assert.equal(await page.evaluate(() => [window.asked.length, Companions.list.length].join()), '4,4');
   // the 3D window switched to 2D (v): a third click moves it back to its
   // quarter and opens no second 3D window (Devin's review of PR 1235)
-  const three = await page.evaluate(() => Companions.list.find(c => c.slot === 2).token);
+  const three = await page.evaluate(() => Companions.list.find(c => c.slot === 3).token);
   const threePage = await Promise.all(opened.map(x => x.page())).then(ps => ps.find(p => p && p.url().includes(three)));
   await threePage.evaluate(() => Player.setView('2d'));
   await page.waitForFunction(tk => Companions.list.find(c => c.token === tk).view === '2d', {}, three);
   await page.click('#tileWindows');
   await wait(600);
-  assert.equal(await page.evaluate(() => [window.asked.length, Companions.list.length, Companions.list.map(c => c.slot).join('')].join()), '3,3,123');
+  assert.equal(await page.evaluate(() => [window.asked.length, Companions.list.length, Companions.list.map(c => c.slot).join('')].join()), '4,4,1234');
   // ... and shows its own view again, so the three views are there (Gemini's
   // GasEngineR audit, G6-03: Tile left two of one view and none of another)
   await threePage.waitForFunction(() => Player.view === '3d');
-  assert.deepEqual(await page.evaluate(() => Companions.list.map(c => c.view).sort()), ['2d', '3d', 'graphs']);
+  assert.deepEqual(await page.evaluate(() => Companions.list.map(c => c.view).sort()), ['2d', '3d', 'graphs', 'machine']);
   assertClean(page);
 });

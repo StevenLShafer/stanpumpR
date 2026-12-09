@@ -289,6 +289,10 @@ const Machine = {
         const head = this.html('header', '', page);
         const title = this.html('div', 'mtitle', head, 'Anesthesia machine');
         this.html('span', '', title, 'stanpumpR · ' + this.describe());
+        // Tile's upper-left window shows the screen without its title (Shafer,
+        // 2026-12-09: "can it lose the header text?"); the alarms and the
+        // clock stay, and the title is the window's own
+        if (new URLSearchParams(location.search).get('tiled') === '1') title.hidden = true;
         this.alarmBox = this.html('div', 'malarms', head);
         // a new banner shows the alarms in force, not those of the one it replaced
         // (Devin's review of PR 1217: an extension rebuilt it empty)

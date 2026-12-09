@@ -8346,7 +8346,7 @@ const Companions = {
 
     // place: { x, y, w, h } in screen pixels, for Tile: the window is put
     // there, opened or already open, and nothing is said of a window the
-    // browser stopped (tile() says it once). slot: Tile's quarter, 1 to 3; the
+    // browser stopped (tile() says it once). slot: Tile's quarter, 1 to 4; the
     // window Tile put there keeps it whatever view it has changed to since,
     // so a second Tile moves it back rather than opening another (Devin's
     // review of PR 1235). Returns whether it is open.
@@ -8369,7 +8369,8 @@ const Companions = {
         if (!c) c = this.list.find(x => x.view === view && !x.win.closed && (!slot || x.slot == null));
         if (c) { if (slot) c.slot = slot; if (place) this.place(c.win, place); c.win.focus(); return true; }
         const token = String(Date.now()) + view;
-        const url = location.href.split(/[?#]/)[0] + `?t=${token}&companion=1&view=${encodeURIComponent(view)}`;
+        const url = location.href.split(/[?#]/)[0] + `?t=${token}&companion=1&view=${encodeURIComponent(view)}` +
+            (slot ? '&tiled=1' : '');
         const w = window.outerWidth || 1200, h = window.outerHeight || 800;
         const features = place ? `width=${place.w},height=${place.h},left=${place.x},top=${place.y}`
             : `width=${w},height=${h},left=${(window.screenX || 0) + 40},top=${(window.screenY || 0) + 40}`;
@@ -8398,13 +8399,18 @@ const Companions = {
 
     // ── Tile (GasEngineR only; Steven L. Shafer, 2026-12-08): the four
     // windows of a live case, one to each quarter of the screen this window
-    // is on. The controller, GasEngineR's own page with the machine screen,
-    // takes the upper left, the 2D view the upper right, the 3D view the
-    // lower left and the graphs the lower right (Shafer, 2026-12-08). A
-    // window already open is moved into its quarter, so a
-    // second click puts back what was moved and opens what the browser
-    // stopped. GasEngineR asks for the button by its frame's address (tile=1).
-    TILE_VIEWS: ['2d', '3d', 'graphs'],
+    // is on: the machine screen the upper left, the 2D view the upper right,
+    // the 3D view the lower left and the graphs the lower right (Shafer,
+    // 2026-12-08). The machine screen is a window of its own, scaled to its
+    // quarter and without its title, whose settings reach GasEngineR through
+    // this window, as every companion's do; GasEngineR's tab stays as it is
+    // behind the four (Shafer, 2026-12-09: a tab cannot be moved or sized by a
+    // page, and the upper left "very obviously is a browser screen, which
+    // deprives the 4 screen view of the desired symmetry"). A window already
+    // open is moved into its quarter, so a second click puts back what was
+    // moved and opens what the browser stopped. GasEngineR asks for the
+    // button by its frame's address (tile=1).
+    TILE_VIEWS: ['machine', '2d', '3d', 'graphs'],
     tileOffered(run) {
         if (this.role !== 'hub' || this.params.get('tile') !== '1' || !run) return false;
         const m = Views.get('machine');
@@ -8423,39 +8429,12 @@ const Companions = {
     tile() {
         if (!this.tileOffered(Player.run)) return;
         const q = this.quarters();
-        // The controller shows the machine, whatever view it was switched to
-        // (CodeRabbit on PR 1235: in 2D no quarter showed the machine)
-        if (Player.view !== 'machine') Player.setView('machine');
-        // The controller: the page this frame is in. A browser moves a window
-        // only if a page opened it, so an ordinary tab stays where it is and
-        // is asked to be put there by hand.
-        const top = window.top;
-        this.place(top, q[0]);
         let stopped = 0;
         this.TILE_VIEWS.forEach((view, i) => {
             if (view === '3d' && View.failed) return;           // said by open(), and no quarter to fill
-            if (!this.open(view, q[i + 1], i + 1)) stopped++;
+            if (!this.open(view, q[i], i + 1)) stopped++;
         });
-        try { top.focus(); } catch (err) { /* gone */ }
-        setTimeout(() => {
-            const said = [];
-            if (stopped) said.push(`The browser stopped ${stopped} of the windows: allow pop-ups for this site (the icon at the right of the address bar), then click the tile button again.`);
-            let placed = false;
-            // its height too: a window snapped to the left half is in the
-            // right place and width, and still over the lower quarter (Devin's
-            // review of PR 1235)
-            // (a frame's own window reports the browser window's place, which
-            // a page from another site, GasEngineR inside gasenginer.io, may
-            // not read from the top; Gemini's GasEngineR audit, G5-03)
-            let at;
-            try { at = { x: top.screenX, y: top.screenY, w: top.outerWidth, h: top.outerHeight }; } catch (err) {
-                at = { x: window.screenX, y: window.screenY, w: window.outerWidth, h: window.outerHeight };
-            }
-            placed = Math.abs(at.x - q[0].x) <= 16 && Math.abs(at.y - q[0].y) <= 16 &&
-                Math.abs(at.w - q[0].w) <= 16 && Math.abs(at.h - q[0].h) <= 16;
-            if (!placed) said.push('The browser does not let a page move its own tab: put this window in the upper left quarter (on Windows, Windows key + Left, then Windows key + Up; on a Mac, drag it).');
-            if (said.length) Player.note(said.join(' '));
-        }, 400);
+        if (stopped) setTimeout(() => Player.note(`The browser stopped ${stopped} of the windows: allow pop-ups for this site (the icon at the right of the address bar), then click the tile button again.`), 400);
     },
 
     // Every window this one talks to: the hub's open companions, or the companion's hub.
@@ -10245,6 +10224,10 @@ const Machine = {
         const head = this.html('header', '', page);
         const title = this.html('div', 'mtitle', head, 'Anesthesia machine');
         this.html('span', '', title, 'stanpumpR · ' + this.describe());
+        // Tile's upper-left window shows the screen without its title (Shafer,
+        // 2026-12-09: "can it lose the header text?"); the alarms and the
+        // clock stay, and the title is the window's own
+        if (new URLSearchParams(location.search).get('tiled') === '1') title.hidden = true;
         this.alarmBox = this.html('div', 'malarms', head);
         // a new banner shows the alarms in force, not those of the one it replaced
         // (Devin's review of PR 1217: an extension rebuilt it empty)
