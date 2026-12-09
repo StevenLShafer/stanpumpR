@@ -34,8 +34,10 @@ The fit is made at **normal physiology**, whatever the [physiology sliders](help
 
 The estimate is the **maximum a posteriori** (MAP) one: the clearance and volume that best balance agreement with the measurements against agreement with the model. Two sliders set the balance. Both are coefficients of variation (CV) of **log-normal** distributions, because neither a pharmacokinetic parameter nor a concentration can be negative. On a log-normal scale, half and twice the expected value are equally far from it.
 
-- **PK variability** (default 25%) is how far the patient's clearance and volume may plausibly be from the model's.
-- **Residual variability** (default 5%) is how far a measurement may plausibly be from the patient's own predicted concentration. It includes the assay error, and also errors in the recorded dose and sample times and in the model itself. In population modelling it typically comes down to about 5%. Raise it when the sample times are uncertain.
+- **Between-patient variability** (default 35%) is how far this patient's clearance and volume may plausibly be from those of the model's typical patient.
+- **Within-patient variability** (default 23%) is how far a measurement may plausibly be from this patient's own predicted concentration: the residual. It includes the assay error, and also errors in the recorded dose and sample times and in the model itself, which is why it is larger than an assay's error alone. Raise it when the sample times are uncertain.
+
+The defaults are close to what published population models carry. Across the population pharmacokinetic papers in stanpumpR's reference archive, the median between-patient variability is 33% on clearance and 37% on volume, and the median proportional residual is 23%; only a tenth of models report a residual below 10%. These defaults were 25% and 5% until 2026-12-09, which made each measurement weigh about ten times more, relative to the model, than a typical published model does. A drug's own published variabilities are better guidance than these medians where they are known.
 
 With *eta* the logarithm of each factor, the estimate minimises
 
@@ -43,9 +45,9 @@ With *eta* the logarithm of each factor, the estimate minimises
 sum(eta^2) / omega^2  +  sum((log measured - log predicted)^2) / sigma^2
 ```
 
-where omega and sigma are the two variabilities on the log scale: a CV of *c* is `sqrt(log(1 + c^2))`, 0.246 for 25% and 0.050 for 5%. This is minus twice the logarithm of the posterior probability, less a constant, and the function Vozeh used for lidocaine (Vozeh 1985), which BAYES.C minimised.
+where omega and sigma are the two variabilities on the log scale: a CV of *c* is `sqrt(log(1 + c^2))`, 0.340 for 35% and 0.227 for 23%. This is minus twice the logarithm of the posterior probability, less a constant, and the function Vozeh used for lidocaine (Vozeh 1985), which BAYES.C minimised.
 
-Only the **ratio** of the two variabilities changes the estimate: doubling both gives the same clearance and volume. At 25% and 5%, each measurement weighs about 25 times as much as the prior, so two or three measurements bring the curve close to the points. A larger residual variability or a smaller PK variability keeps the estimate closer to the model.
+Only the **ratio** of the two variabilities changes the estimate: doubling both gives the same clearance and volume. At 35% and 23%, each measurement weighs about 2.2 times as much as the prior, so the estimate moves toward the points with each measurement and is close to them only after several. A larger within-patient variability or a smaller between-patient variability keeps the estimate closer to the model.
 
 The search runs from the model's values, within 20 times the model's clearance and volume either way. A note below the sliders says when the estimate reached that limit, which usually means a value in the wrong units.
 
