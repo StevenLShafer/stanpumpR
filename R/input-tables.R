@@ -75,7 +75,8 @@ tickedRows <- function(x) {
 # alveoli, so every agent sits at 0% and oxygen is simply consumed.  The rule
 # (Shafer): ventilation must be > 0 if a gas is present, so as soon as a gas is
 # entered a ventilation row is added, and a ventilation dose that is blank,
-# non-numeric or <= 0 is replaced by the default.
+# non-numeric or below 0 is replaced by the default, as is a 0 on the
+# earliest row; a 0 on a later row is apnoea and stands (Shafer, 2026-12-09).
 #
 # Works on the RAW dose table (character columns, trailing blank rows), so the
 # row it adds is visible and editable in the table rather than being a hidden
@@ -102,7 +103,13 @@ ensureGasVentilation <- function(DT, weight = 70, reference = NULL, body = NULL)
   # takes that unit's default and floor
   fgc <- function(rows) as.character(DT$Units[rows]) %in% GAS_VENTILATION_FGC_UNITS
   dose <- suppressWarnings(as.numeric(as.character(DT$Dose[vent])))
-  bad  <- vent[is.na(dose) | dose <= 0]
+  # A row with no usable rate (blank, unreadable, below 0, or the 0 the dose
+  # grid writes for a drug just named, which has no time yet) is given the
+  # default; so is a 0 on the earliest row, the ventilator having to start.
+  # A 0 on a LATER row is apnoea and stands (Steven L. Shafer, 2026-12-09:
+  # "0 ventilation means apnea here", after Devin's audit for Charles Minto
+  # found Stop ventilation's 0 turned back into the default).
+  bad  <- vent[is.na(dose) | dose < 0 | (dose == 0 & !(!is.na(DT$Time[vent]) & as.character(DT$Time[vent]) != ""))]
   # The ventilator may not START below the least ventilation that oxygenates
   # the patient on room air (minimumGasVentilation(); Steven L. Shafer,
   # 2026-12-01: "There should also be a minimum ventilator setting that
@@ -129,6 +136,8 @@ ensureGasVentilation <- function(DT, weight = 70, reference = NULL, body = NULL)
     return(ensureGasVentilation(DT, weight, reference, body))
   }
   first <- gasEarliestRow(as.character(DT$Time), if (length(kept) > 0) kept else vent, reference)
+  zeroFirst <- intersect(first, vent[!is.na(dose) & dose == 0])
+  if (length(zeroFirst)) bad <- union(bad, zeroFirst)
   if (length(first) == 1 && fgc(first)) floor <- floorFGC
   # (only once every row is usable: a row repaired below may turn out to be
   # the earliest, and the floor is then that row's; CodeRabbit on PR 1147)

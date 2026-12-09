@@ -35,10 +35,11 @@
 #     two together,
 #         CaO2 = Cc'O2 - (s / (1 - s)) VO2 / Q
 #     (VO2 in mL/min, Q in dL/min), so the shunt subtracts its share of the
-#     whole body's oxygen use from what the ventilated lung loads.  This is
-#     the steady state: blood's own oxygen store is not followed, so a step in
-#     ventilation or the tube reaches the arterial blood at once, where a
-#     patient takes a circulation time or two.
+#     whole body's oxygen use from what the ventilated lung loads.  That is
+#     the steady state; since 2026-12-02 the shunted blood is the venous
+#     pool's own content (THE OXYGEN STORED IN VENOUS BLOOD, below), so blood's
+#     oxygen store is followed and a step reaches the arterial blood through
+#     it.
 #   * PaO2 is the tension whose content is CaO2 (inverted numerically), and
 #     SaO2 its saturation.  With no shunt, CaO2 = Cc'O2 and PaO2 = PAO2 to
 #     the last digit.
@@ -65,8 +66,9 @@
 #
 # NOT MODELLED.  Hypoxic pulmonary vasoconstriction, which over minutes
 # diverts blood from the unventilated lung, so the shunt falls from about
-# half (Shafer: "initially"); and oxygen in blood feeding back into the gas
-# engine, whose oxygen uptake stays VO2.  (Until 2026-11-29 the dissociation
+# half (Shafer: "initially").  (Until 2026-12-02 oxygen in blood did not feed
+# back into the gas engine, whose oxygen uptake stayed VO2; the venous pool,
+# below, now gives the lungs what the blood takes up.  Until 2026-11-29 the dissociation
 # curve's shift with temperature, pH and carbon dioxide was not modelled
 # either: it is now, below.)
 # -----------------------------------------------------------------------------

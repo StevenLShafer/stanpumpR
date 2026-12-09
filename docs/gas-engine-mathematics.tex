@@ -446,7 +446,7 @@ $F_{1,i}$ is the MAC panel's effect-site line (\code{gasBrainMac()}). What
 the panel draws as its end-tidal line is the alveolar sum diluted by the
 alveolar dead space as every end-tidal value is (section~\ref{sec:display};
 \code{gasEndTidalMac()}): MAC is linear in the tensions, so it is
-$(1 - d_A)\,\mathrm{MAC}_{\text{total}} + d_A\,\sum_i F^{\text{insp}}_{i}/\mathrm{MAC}_i$, with $d_A = 0.10$ and $F^{\text{insp}}_i$ the inspired tension.
+$(1 - d_A)\,\mathrm{MAC}_{\text{total}} + d_A\,\sum_i F^{\text{insp}}_{i}/\mathrm{MAC}_i$, with $d_A$ the alveolar dead space ($0.10$ at a dead space of 30\% or less, more above it: \code{gasAlveolarDeadSpace()}) and $F^{\text{insp}}_i$ the inspired tension.
 The time until threshold follows the undiluted alveolar sum
 (section~\ref{sec:recovery}). GasMan reports each agent's MAC separately,
 without an age or temperature term; the sum and both terms are stanpumpR's.
@@ -1676,7 +1676,8 @@ end-tidal value shown is (\code{gasEndTidalShown()})
   F_{ET} = (1 - d_A)\,F_A + d_A\,F^{\text{insp}},
   \qquad d_A = 0.10\ \text{(\code{GAS_CO2_ALVEOLAR_DEAD_SPACE})},
 \]
-with $d_A = 0$ while the ventilation is 0 and in GasMan's mode. For carbon
+at a dead space of 30\% or less and $1 - 0.9\,(1 - d)/0.7$ above it, $d$ the
+dead space (\code{gasAlveolarDeadSpace()}); $d_A = 0$ while the ventilation is 0 and in GasMan's mode. For carbon
 dioxide $F^{\text{insp}} = 0$ and this is $P_{ETCO_2}$ of
 section~\ref{sec:co2}; with the shunt it gives the arterial to end-tidal
 difference. The inspired value is taken on the alveolar gas's basis

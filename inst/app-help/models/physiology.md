@@ -503,7 +503,9 @@ Epstein's review) sets the share of each breath that exchanges no gas: 30 per
 cent normally (Nunn and Hill 1960), from 20 to 70 per cent. Above 30 per cent
 the excess is alveolar dead space, lungs that are ventilated and not
 perfused, which is what Trendelenburg or reverse Trendelenburg, a pulmonary
-embolism or a fall in cardiac output adds. It does three things:
+embolism or a fall in cardiac output adds. The slider is how it is added: the
+engine does not raise the dead space by itself when the cardiac output falls.
+It does three things:
 
 - the alveolar ventilation falls, (1 - dead space) times the ventilation
   delivered, so the arterial carbon dioxide rises and the agent washes in and

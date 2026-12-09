@@ -66,7 +66,7 @@
 # ceiling of 0.9.  Observed reduction in MAC, percent, against the two sets,
 # using stanpumpR's MEAC values:
 #
-#   study                 opioid, plasma conc.      U     observed  these  Gemini
+#   study                 opioid, plasma conc.*     U     observed  these  Gemini
 #   McEwan 1993 (cited)   fentanyl      1.67 ng/mL   2.78    50       55     41
 #   Katoh 1999            fentanyl      3    ng/mL   5.00    61       67     55
 #   Katoh 1999            fentanyl      6    ng/mL  10.00    74       77     64
@@ -76,6 +76,9 @@
 #   Westmoreland 1994     alfentanil   28.8  ng/mL   0.74    50       27      9
 #   Sebel 1992            fentanyl      0.78 ng/mL   1.30    59       38     19
 #   Sebel 1992            fentanyl      1.72 ng/mL   2.87    67       56     42
+#
+# * remifentanil (Lang 1996) is arterial WHOLE BLOOD, not plasma (Devin's
+#   audit for Charles Minto, 2026-12-09; the card, papers/digests/PMID_8873541.md).
 #
 # Closer than the set it replaces at every point, and still well short at low
 # opioid levels and for alfentanil and remifentanil -- part of which is the MEAC
