@@ -3,21 +3,26 @@
 The audit `session-restore-audit-prompt.md` asked for was run twice, on
 2026-12-09, by **Codex (GPT-6)** and by **Gemini (Antigravity)**, each reading
 `a08c3e1f`/`627d942b` and the deployed `f8275522`. Codex reported six
-findings, Gemini eleven; three are the same defect seen from two sides.
+findings, Gemini eleven, and two of Gemini's were Codex's seen again, so
+there were fifteen distinct findings between them.
 
 **Every claim was reproduced before anything was changed** (the standing rule
 in AGENTS.md, *Adversarial review by another LLM*), in the Node harness of
 `tests/testthat/test-session-restore.R` for the page's logic and in headless
-Chrome over CDP for the layout. Sixteen distinct defects were real; each is
-fixed here with a test that is red on `627d942b`. One was left deliberately,
-with its reasoning recorded in the code. Nothing either report said about the
+Chrome over CDP for the layout. **Thirteen are fixed here**, each with a test
+that is red on `627d942b`; one is left deliberately, with its reasoning
+recorded in the code, and one is accepted as the behaviour it describes.
+Several of the thirteen hold more than one defect: Gemini's finding 2 has
+three consequences, its 6 three and its 10 two. Nothing either report said about the
 code it quoted was invented, and both anchored every finding to a file and a
 line, which is what made a day's worth of triage an afternoon's.
 
-The shape of the round is worth recording: **seven of the sixteen were in code
-written to answer the previous round's findings** — Devin's and CodeRabbit's
-reviews of PR #1234 — which is the same pattern CodeRabbit's review of PR #730
-left in AGENTS.md: *review the fixes for a review's findings*.
+The shape of the round is worth recording: **four of the thirteen were in the
+code written to answer the previous round's findings** — the hold itself
+(Devin #3), the tombstone's rule for the shared slot and `caseMine` (Devin #1
+and #2), and the offer left under the disconnect card (CodeRabbit #7). That is
+the pattern CodeRabbit's review of PR #730 left in AGENTS.md: *review the fixes
+for a review's findings*.
 
 ## What was wrong
 
