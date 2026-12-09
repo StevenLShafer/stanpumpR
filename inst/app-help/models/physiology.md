@@ -1236,7 +1236,10 @@ pointer anywhere on that label shows what it recorded. An event already at
 that time is replaced. Apply is enabled only while the settings shown differ
 from those in force at the time typed, so to return to normal at 60 minutes,
 click Reset to normal, type 60 and click Apply. Loading a link or a teaching
-scenario puts the physiology in force at time 0 on the controls.
+scenario puts the physiology in force at time 0 on the controls. When you type
+a time, the controls show the physiology in force then, unless you have moved
+them since: an event recorded at a later time starts from what is in force
+there, so a change of one setting does not undo an earlier event's others.
 
 * physiology is **normal until the first event** (every multiple at 1,
   37 °C, sea level, a tracheal tube), and steps to each event's settings at

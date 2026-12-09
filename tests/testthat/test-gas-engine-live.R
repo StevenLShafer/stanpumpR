@@ -425,3 +425,7 @@ test_that("G8-02: no state saved after a hypoxia stop is kept", {
   expect_false(is.null(s$stopped))
   expect_true(all(s$savedTimes <= s$stopped + 1e-9))
 })
+
+test_that("G2-04: a Visualizer run always has two times, however near its end", {
+  expect_length(viewerTimes(10, 10 + 1e-7), 2)
+})
