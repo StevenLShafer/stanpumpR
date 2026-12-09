@@ -71,13 +71,19 @@ FFM_REFERENCE <- ffmAlSallami(FFM_REFERENCE_WEIGHT, FFM_REFERENCE_HEIGHT,
 #'   70 kg reference man.  With `adjustToFFM = TRUE` the factors are then
 #'   relative to that patient, who receives the published values; with
 #'   `adjustToFFM = FALSE` it is ignored.
+#' @param pediatricSource `TRUE` when the model's source population included
+#'   children under 5, so that scaling a child is not an extrapolation from
+#'   adults (R/pediatricScaling.R)
+#' @param routes `NULL`, or the routes the parameters scaled here serve, so
+#'   that the app's warning names the drug only when one of them is dosed
 #' @return a list: `volume` and `clearance` (the multipliers), `ffm` (kg),
 #'   `ffmReference` (kg), and `pkWeight`, the total body weight a model scaled on
 #'   weight alone would need to produce the same volumes (70 x `volume`).
 #' @keywords internal
 pkSizeFactors <- function(weight, height, age, sex, adjustToFFM = TRUE,
                           legacyVolume = weight / FFM_REFERENCE_WEIGHT,
-                          legacyClearance = legacyVolume, cohort = NULL)
+                          legacyClearance = legacyVolume, cohort = NULL,
+                          pediatricSource = FALSE, routes = NULL)
 {
   ffm <- ffmAlSallami(weight, height, age, sex)
   if (isTRUE(adjustToFFM)) {
@@ -86,7 +92,7 @@ pkSizeFactors <- function(weight, height, age, sex, adjustToFFM = TRUE,
     # A child under PEDIATRIC_SCALING_AGE scaled from an adult anchor: no
     # maturation is applied here, and getDrugPK() says so
     # (R/pediatricScaling.R)
-    pediatricScalingTraceRecord(age, cohort)
+    if (!isTRUE(pediatricSource)) pediatricScalingTraceRecord(age, cohort, routes)
     if (!is.null(cohort)) {
       volume <- volume / cohort$volume
       clearance <- clearance / cohort$clearance

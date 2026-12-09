@@ -3034,7 +3034,8 @@ app_server <- function(input, output, session) {
     awake <- tryCatch(macAwakeNotice(), error = function(e) NULL)
     # An adult model's clearance scaled to a child under 5 by size alone
     # (R/pediatricScaling.R; Shafer, 2026-12-08)
-    child <- tryCatch(pediatricScalingMessage(pediatricScalingDrugs(bayesUpdate()$drugs)),
+    child <- tryCatch(pediatricScalingMessage(
+                        pediatricScalingDrugs(bayesUpdate()$drugs, doseTableClean())),
                       error = function(e) NULL)
     if (is.null(notice) && is.null(delivery) && is.null(awake) && is.null(child))
       return(NULL)

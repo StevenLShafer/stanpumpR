@@ -184,7 +184,9 @@ ANAKINRA_IV_COHORT <- list(groups = list(
 #' @export
 anakinra <- function(weight, height, age, sex, adjustToFFM = TRUE)
 {
-  size <- pkSizeFactors(weight, height, age, sex, adjustToFFM)
+  # Urien 2013 studied children from 0.73 years: not an adult extrapolation
+  # (R/pediatricScaling.R)
+  size <- pkSizeFactors(weight, height, age, sex, adjustToFFM, pediatricSource = TRUE)
   pkW  <- if (isTRUE(adjustToFFM)) size$pkWeight else weight
 
   cl <- ANAKINRA_CL_COEF * pkW^ANAKINRA_CL_EXP   # L/h
@@ -201,7 +203,8 @@ anakinra <- function(weight, height, age, sex, adjustToFFM = TRUE)
   # Intravenous doses: Ogungbenro 2016 at the reference man, scaled
   ivSize <- pkSizeFactors(weight, height, age, sex, adjustToFFM,
                           legacyVolume = 1, legacyClearance = 1,
-                          cohort = do.call(cohortSizeFactors, ANAKINRA_IV_COHORT))
+                          cohort = do.call(cohortSizeFactors, ANAKINRA_IV_COHORT),
+                          routes = ROUTE_IV)
   ivSet <- list(
     v1 = ANAKINRA_IV_V1 * ivSize$volume, v2 = ANAKINRA_IV_V2 * ivSize$volume, v3 = 1,
     cl1 = ANAKINRA_IV_CL / 60 * ivSize$clearance,

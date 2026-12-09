@@ -51,4 +51,26 @@ test_that("the notice names the drugs and leaves out companions", {
   msg <- pediatricScalingMessage("acetaminophen")
   expect_match(msg, "child under 5: acetaminophen\\.")
   expect_match(msg, "either direction")
+  expect_no_match(msg, "0.75")
+})
+
+test_that("models whose source studied young children are not flagged (Devin on PR 1239)", {
+  # moxifloxacin: Willmann 2019, 3 months to 18 years, reads only pkWeight
+  expect_null(getDrugPK("moxifloxacin", 12, 87, 2, "male")$adultScalingInChild)
+  # the carboplatin group chooses Peng 1995 (from 1 month) for an infant
+  infant <- getDrugPK("carboplatin", 8, 70, 0.5, "male")
+  expect_null(infant$adultScalingInChild)
+  expect_true("carboplatinPeng" %in% pediatricScalingGroupCandidates())
+  expect_false(pediatricScalingFlag("carboplatin", "carboplatinPeng", TRUE))
+})
+
+test_that("anakinra is named only when its adult intravenous model is dosed", {
+  child <- getDrugPK("anakinra", 12, 87, 2, "male")
+  expect_true(isTRUE(child$adultScalingInChild))
+  expect_identical(child$adultScalingRoutes, ROUTE_IV)
+  entries <- list(anakinra = child)
+  sc <- data.frame(Drug = "anakinra", Time = "0", Dose = "2", Units = "mg/kg SC")
+  iv <- data.frame(Drug = "anakinra", Time = "0", Dose = "2", Units = "mg/kg")
+  expect_identical(pediatricScalingDrugs(entries, sc), character(0))
+  expect_identical(pediatricScalingDrugs(entries, iv), "anakinra")
 })

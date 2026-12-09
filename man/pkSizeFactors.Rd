@@ -12,7 +12,9 @@ pkSizeFactors(
   adjustToFFM = TRUE,
   legacyVolume = weight/FFM_REFERENCE_WEIGHT,
   legacyClearance = legacyVolume,
-  cohort = NULL
+  cohort = NULL,
+  pediatricSource = FALSE,
+  routes = NULL
 )
 }
 \arguments{
@@ -39,6 +41,13 @@ carry no size covariate and so belong to that patient rather than to the
 70 kg reference man.  With \code{adjustToFFM = TRUE} the factors are then
 relative to that patient, who receives the published values; with
 \code{adjustToFFM = FALSE} it is ignored.}
+
+\item{pediatricSource}{\code{TRUE} when the model's source population included
+children under 5, so that scaling a child is not an extrapolation from
+adults (R/pediatricScaling.R)}
+
+\item{routes}{\code{NULL}, or the routes the parameters scaled here serve, so
+that the app's warning names the drug only when one of them is dosed}
 }
 \value{
 a list: \code{volume} and \code{clearance} (the multipliers), \code{ffm} (kg),
