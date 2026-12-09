@@ -60,11 +60,37 @@
       return { at: Date.now(), query: x.query, t: typeof x.t === 'number' ? x.t : 0 };
     return { at: Date.now() };
   };
-  setInterval(function () {
+  // the time shown, kept every 2 s and as the page is left, so a reload just
+  // after a move of the time bar opens there (Gemini's GasEngineR audit, G5-02)
+  var saveTime = function () {
     var x = kept();
     var t = shown();
     if (x && x.from === location.search && t !== null) { x.t = t; keep(x); }
-  }, 2000);
+  };
+  setInterval(saveTime, 2000);
+  // the physiology step in force at the time shown: when the time passes an
+  // event the server shows that event in the panel, as long as its controls
+  // were not moved (Gemini's GasEngineR audit, G3-02: past the tube slipping
+  // at 20 minutes the panel still showed it in the trachea)
+  var physiologyStep = null;
+  setInterval(function () {
+    var t = shown();
+    if (t === null || !window.Shiny || !Shiny.setInputValue) return;
+    var steps;
+    try { steps = frame().contentWindow.Player.run.physiologySteps; } catch (err) { steps = null; }
+    if (!Array.isArray(steps) || !steps.length) { physiologyStep = null; return; }
+    var i = 0;
+    for (var j = 0; j < steps.length; j++) if (steps[j] && steps[j].time <= t + 1e-6) i = j + 1;
+    if (i === physiologyStep) return;
+    physiologyStep = i;
+    // the first reading too: a case reopened just before an event may pass it
+    // before the first poll (CodeRabbit on PR 1249); the server keeps controls
+    // that were moved
+    Shiny.setInputValue('gasPhysiologyAt', { time: t, at: Date.now() }, { priority: 'event' });
+  }, 500);
+  window.addEventListener('pagehide', saveTime);
+  if (typeof document.addEventListener === 'function')
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') saveTime(); });
 
   $(document).on('shiny:connected', function () {
     Shiny.addCustomMessageHandler('gas-case', function (m) {
@@ -112,28 +138,46 @@
 
   // Open in stanpumpR: the window is opened at the click, where a browser
   // allows it, and sent to the link the server writes for the time shown
-  var opened = null;
+  // (each export its own window, by number: a refusal closes its own, not a
+  // window a later click opened; CodeRabbit on PR 1249)
+  var opened = {}, exportId = 0;
   // the number of the run loaded last ('gas-run')
   var generation = null;
+  // The time shown, for a case action: while a new case is loading the frame
+  // still shows the old one, whose time is not this case's, so the action
+  // waits (Codex's GasEngineR audit, G5-01); the server says so
+  var actionTime = function (input) {
+    var T = shown();
+    if (T === null) Shiny.setInputValue('gasLoadingAction', { input: input, at: Date.now() }, { priority: 'event' });
+    return T;
+  };
   $(document).on('click', '#gasToStanpumpR', function () {
-    var f = frame(), T = 0;
-    try { T = f.contentWindow.Player.T || 0; } catch (err) { T = 0; }
-    opened = window.open('about:blank', '_blank');
-    Shiny.setInputValue('gasExportAt', { time: T, at: Date.now() }, { priority: 'event' });
+    var T = actionTime('export');
+    if (T === null) return;
+    exportId += 1;
+    opened[exportId] = window.open('about:blank', '_blank');
+    Shiny.setInputValue('gasExportAt', { time: T, id: exportId, at: Date.now() }, { priority: 'event' });
   });
   $(document).on('shiny:connected', function () {
     Shiny.addCustomMessageHandler('gas-open', function (m) {
-      if (m.token !== token() || typeof m.url !== 'string' || !/^https?:\/\//.test(m.url)) return;
-      if (opened && !opened.closed) { opened.location.href = m.url; } else { window.open(m.url, '_blank'); }
-      opened = null;
+      if (m.token !== token()) return;
+      var w = typeof m.id === 'number' ? opened[m.id] : null;
+      if (typeof m.id === 'number') delete opened[m.id];
+      // no address: the window opened for it is closed (Gemini's GasEngineR
+      // audit, G8-01: it stayed open on about:blank)
+      if (typeof m.url !== 'string' || !/^https?:\/\//.test(m.url)) {
+        if (w && !w.closed) w.close();
+        return;
+      }
+      if (w && !w.closed) { w.location.href = m.url; } else { window.open(m.url, '_blank'); }
     });
   });
 
   // Copy a link to this case at the time shown (step 12): shown in the field
   // under the button, selected, and copied where the browser allows it
   $(document).on('click', '#gasShare', function () {
-    var f = frame(), T = 0;
-    try { T = f.contentWindow.Player.T || 0; } catch (err) { T = 0; }
+    var T = actionTime('share');
+    if (T === null) return;
     // the run the time was read from, which the server checks against the
     // case it holds (CodeRabbit on PR 1217)
     Shiny.setInputValue('gasShareAt', { time: T, generation: generation, at: Date.now() }, { priority: 'event' });
@@ -154,8 +198,8 @@
 
   // Apply the physiology at the time the machine shows
   $(document).on('click', '#gasApply', function () {
-    var f = frame(), T = 0;
-    try { T = f.contentWindow.Player.T || 0; } catch (err) { T = 0; }
+    var T = actionTime('apply');
+    if (T === null) return;
     Shiny.setInputValue('gasApplyAt', { time: T, at: Date.now() }, { priority: 'event' });
   });
 })();

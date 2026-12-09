@@ -207,8 +207,14 @@ const Companions = {
         if (spec && !spec.canShow(Player.run)) { Player.note(`The ${spec.label} view cannot show this run.`); return false; }
         if (location.origin === 'null') { Player.note('Windows that play in step need the Visualizer opened from stanpumpR.'); return false; }
         // A companion showing that view now, whatever it opened in, is brought to the front.
-        const c = (slot && this.list.find(x => x.slot === slot && !x.win.closed)) ||
-            this.list.find(x => x.view === view && !x.win.closed && (!slot || x.slot == null));
+        // (a window in the slot that has since changed its view is told to show
+        // the slot's view again: kept as it was, Tile left a 3D window in the 2D
+        // quarter and no 2D window; Gemini's GasEngineR audit, G6-03)
+        let c = slot && this.list.find(x => x.slot === slot && !x.win.closed);
+        if (c && c.view !== view) {
+            try { c.win.postMessage({ type: 'stanpumpR-viewer-setview', view }, location.origin); c.view = view; } catch (err) { /* it closed */ }
+        }
+        if (!c) c = this.list.find(x => x.view === view && !x.win.closed && (!slot || x.slot == null));
         if (c) { if (slot) c.slot = slot; if (place) this.place(c.win, place); c.win.focus(); return true; }
         const token = String(Date.now()) + view;
         const url = location.href.split(/[?#]/)[0] + `?t=${token}&companion=1&view=${encodeURIComponent(view)}`;
@@ -286,10 +292,15 @@ const Companions = {
             // its height too: a window snapped to the left half is in the
             // right place and width, and still over the lower quarter (Devin's
             // review of PR 1235)
-            try {
-                placed = Math.abs(top.screenX - q[0].x) <= 16 && Math.abs(top.screenY - q[0].y) <= 16 &&
-                    Math.abs(top.outerWidth - q[0].w) <= 16 && Math.abs(top.outerHeight - q[0].h) <= 16;
-            } catch (err) { placed = false; }
+            // (a frame's own window reports the browser window's place, which
+            // a page from another site, GasEngineR inside gasenginer.io, may
+            // not read from the top; Gemini's GasEngineR audit, G5-03)
+            let at;
+            try { at = { x: top.screenX, y: top.screenY, w: top.outerWidth, h: top.outerHeight }; } catch (err) {
+                at = { x: window.screenX, y: window.screenY, w: window.outerWidth, h: window.outerHeight };
+            }
+            placed = Math.abs(at.x - q[0].x) <= 16 && Math.abs(at.y - q[0].y) <= 16 &&
+                Math.abs(at.w - q[0].w) <= 16 && Math.abs(at.h - q[0].h) <= 16;
             if (!placed) said.push('The browser does not let a page move its own tab: put this window in the upper left quarter (on Windows, Windows key + Left, then Windows key + Up; on a Mac, drag it).');
             if (said.length) Player.note(said.join(' '));
         }, 400);
@@ -335,6 +346,13 @@ const Companions = {
             if (e.source !== window.opener) return;
             if (d.type === 'stanpumpR-viewer-clock') Clock.apply(d);
             else if (d.type === 'stanpumpR-viewer-closing') window.close();
+            else if (d.type === 'stanpumpR-viewer-setview' && typeof d.view === 'string' && Views.known(d.view)) {
+                // not while the Video card holds the view: the video is of the
+                // view it opened on, and changes when the card closes
+                // (CodeRabbit on PR 1249)
+                if (typeof Video !== 'undefined' && (Video.busy || Video.shown())) this.pendingView = d.view;
+                else Player.setView(d.view);
+            }
             return;                                  // a run comes through Player's own handler
         }
         const c = this.list.find(x => x.win === e.source);

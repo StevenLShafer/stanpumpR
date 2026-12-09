@@ -164,7 +164,10 @@ viewerTimes <- function(minimum, maximum)
   if (!(maximum > minimum)) stop("Max time must be after Min time.")
   step <- max(1, ceiling((maximum - minimum) * 60 / VIEWER_MAX_TIMES)) / 60
   times <- seq(minimum, maximum, by = step)
-  if (maximum - utils::tail(times, 1) > 1e-6) times <- c(times, maximum)
+  # the end, unless the last sample is within a hair of it; a run of one
+  # sample is refused by the Visualizer, so a run that short ends at its end
+  # however near (Gemini's GasEngineR audit, G2-04)
+  if (maximum - utils::tail(times, 1) > 1e-6 || length(times) < 2) times <- c(times, maximum)
   times
 }
 
