@@ -76,6 +76,19 @@ function trimEntry(value) {
 
 // A number written out in plain decimal, as R's format(x, scientific = FALSE,
 // digits = 15) writes it: 1e3 is "1000", 2.5e-7 "0.00000025"
+//
+// The two agree over every value either side accepts, and part company only
+// above 2^53, where R prints the digits that round-trip and this prints
+// fifteen: "1000000000000001e0" is stored here as 1000000000000000 where R
+// would write 1000000000000001 (Codex's audit of the session recovery,
+// 2026-12-09, finding 6).  Left as it is, deliberately.  It is reachable
+// only for a TIME typed in scientific notation -- a dose that large is
+// refused by both, MAX_DOSE_VALUE being 1e9 -- so it is a difference of one
+// minute in about 1.9 billion years; and what the two implementations exist
+// to keep is that the server leaves a stored value unchanged
+// (validateDoseTableInput()), which holds either way, each side's output
+// being a fixed point of the other's.  Matching R's choice of digits in
+// JavaScript would buy nothing a user could ever see.
 function plainDecimal(n) {
   return n.toLocaleString('en-US', { useGrouping: false, maximumSignificantDigits: 15 });
 }
