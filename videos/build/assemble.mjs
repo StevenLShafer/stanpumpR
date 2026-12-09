@@ -5,7 +5,7 @@
 // (docs/video-series.md §11).
 
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { repoRoot } from './manifest.mjs';
 
@@ -55,6 +55,29 @@ export function writeSubtitles(manifest, timeline, clips) {
   const file = join(dir, `Episode_${String(manifest.episode).padStart(2, '0')}.srt`);
   writeFileSync(file, subtitles(timeline, clips), 'utf8');
   return file;
+}
+
+// drawtext needs a font. On Linux and macOS ffmpeg usually finds one through
+// fontconfig; many Windows builds have no fontconfig at all and fail with
+// "Cannot find a valid font for the relevant character ranges", which would
+// stop the first render of every episode. So name a file when we can find one.
+function fontArgument() {
+  if (process.env.VIDEO_FONT_FILE) return process.env.VIDEO_FONT_FILE;
+  const candidates = [
+    'C:/Windows/Fonts/segoeui.ttf',
+    'C:/Windows/Fonts/arial.ttf',
+    '/System/Library/Fonts/Helvetica.ttc',
+    '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+    '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf'
+  ];
+  return candidates.find(f => existsSync(f)) || null;
+}
+
+// ffmpeg takes the path inside a filter expression, where ':' separates
+// options and '\' is an escape: C:/Windows/... must be written C\:/Windows/...
+function fontOption() {
+  const font = fontArgument();
+  return font ? `:fontfile='${font.replace(/\\/g, '/').replace(/:/g, '\\:')}'` : '';
 }
 
 function ffmpeg(args) {
@@ -125,14 +148,15 @@ export function assemble(manifest, timeline, clips, videoPath, { commit = 'unkno
 
   const stamp = `stanpumpR ${commit.slice(0, 7)}`;
   const strip = INTENDED_USE.replace(/[:']/g, '').replace(/,/g, '\\,');
+  const font = fontOption();
   // drawbox takes iw/ih; drawtext does NOT -- its input size is w/h (W/H),
   // and iw/ih make it fail the whole render (Devin, PR #1250).
   ffmpeg([
     '-y', '-i', videoPath, '-i', audio,
     '-filter_complex',
     `[0:v]drawbox=y=ih-72:w=iw:h=72:color=black@0.72:t=fill,` +
-    `drawtext=text='${strip}':x=24:y=h-62:fontsize=16:fontcolor=white@0.92:line_spacing=4,` +
-    `drawtext=text='${stamp}':x=w-220:y=24:fontsize=16:fontcolor=white@0.6[v]`,
+    `drawtext=text='${strip}':x=24:y=h-62:fontsize=16:fontcolor=white@0.92:line_spacing=4${font},` +
+    `drawtext=text='${stamp}':x=w-220:y=24:fontsize=16:fontcolor=white@0.6${font}[v]`,
     '-map', '[v]', '-map', '1:a',
     // The film is the length the timeline planned, whichever track is shorter:
     // -shortest would cut the picture to the audio (Devin, PR #1250).

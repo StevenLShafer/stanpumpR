@@ -41,8 +41,32 @@ export function buildTimeline(manifest, clips, values) {
     if (scene.highlight) actions.push({ do: 'highlight', ...scene.highlight });
     if (scene.wait === 'idle') actions.push({ do: 'waitIdle' });
 
-    steps.push({ scene: scene.id, atMs: at, narrationMs, pauseMs, actions });
-    at += narrationMs + pauseMs;
+    // `watch_seconds`: the narrator stops and lets the picture run (Shafer,
+    // 2026-12-09 — "as shown here", "let's watch this run").  The frame is
+    // held for at least this long whatever the narration's length, and the
+    // silence costs nothing, because the next clip is simply delayed to the
+    // later offset by the narration layout.
+    const watchMs = Math.round(Number(scene.watch_seconds || 0) * 1000);
+    const holdMs = Math.max(narrationMs + pauseMs, watchMs);
+
+    steps.push({ scene: scene.id, atMs: at, narrationMs, pauseMs, watchMs, holdMs, actions });
+    at += holdMs;
+  }
+  return { totalMs: at, steps };
+}
+
+// What the capture actually did, which is what the narration and the captions
+// are then laid out on.  A redraw that takes longer than its narration is not
+// a failure (an earlier version threw): the narrator pauses, the picture runs,
+// and everything after it moves down by the difference.  Only the contract on
+// the whole film's length can be broken by it, which the caller reports.
+export function measuredTimeline(planned, actualHolds) {
+  const steps = [];
+  let at = 0;
+  for (const step of planned.steps) {
+    const held = Math.max(actualHolds.get(step.scene) ?? step.holdMs, step.narrationMs);
+    steps.push({ ...step, atMs: at, holdMs: held });
+    at += held;
   }
   return { totalMs: at, steps };
 }
@@ -135,6 +159,7 @@ export async function capture(manifest, timeline, values, { port = 7450, out } =
   const app = startApp(port);
   let browser = null;
   let context = null;
+  const held = new Map();   // what each scene actually took
   const dir = out || join(repoRoot(), 'videos', 'cache', `capture-${manifest.episode}`);
   mkdirSync(dir, { recursive: true });
 
@@ -181,22 +206,22 @@ export async function capture(manifest, timeline, values, { port = 7450, out } =
           await highlight(page, action, geometry);
         }
       }
-      // Hold the frame for the rest of this scene's narration and pause.
-      // An overrun cannot be absorbed: the narration and the captions are
-      // already laid out on this timeline, so a scene that takes longer than
-      // its narration would put every later picture behind its sentence.
-      // Fail loudly instead of returning a quietly misaligned film
-      // (CodeRabbit, PR #1250).
+      // Hold the frame for the rest of the scene's hold — its narration and
+      // pause, or its `watch_seconds`, whichever is longer.  If the actions
+      // took longer than that, the narrator simply pauses and the picture
+      // runs on: the overrun is recorded and everything after it moves down
+      // by the difference, so the audio laid out on the MEASURED timeline
+      // stays with its picture (Shafer, 2026-12-09).  An earlier version
+      // threw here, which refused a film that is merely slower than planned.
       const spent = Date.now() - started;
-      const hold = step.narrationMs + step.pauseMs - spent;
+      const hold = step.holdMs - spent;
+      if (hold > 0) await page.waitForTimeout(hold);
+      held.set(step.scene, Math.max(step.holdMs, spent));
       if (hold < -OVERRUN_TOLERANCE_MS) {
-        throw new Error(
-          `scene "${step.scene}" took ${(spent / 1000).toFixed(1)}s but its narration and pause ` +
-          `are only ${((step.narrationMs + step.pauseMs) / 1000).toFixed(1)}s: the film would run ` +
-          'behind its narration from here on. Give the scene more narration, or less to do.'
+        console.log(
+          `    (ran ${((-hold) / 1000).toFixed(1)}s long; the narration waits here)`
         );
       }
-      if (hold > 0) await page.waitForTimeout(hold);
       await releaseHighlight(page);
     }
 
@@ -204,7 +229,10 @@ export async function capture(manifest, timeline, values, { port = 7450, out } =
     // The context must close before the recording is final.
     await context.close();
     context = null;
-    return video ? await video.path() : null;
+    return {
+      video: video ? await video.path() : null,
+      timeline: measuredTimeline(timeline, held)
+    };
   } finally {
     // On a failure the context was never closed, so the recording was left
     // unfinalised and the browser running (CodeRabbit, PR #1250).  Close both

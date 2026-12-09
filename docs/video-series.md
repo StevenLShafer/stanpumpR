@@ -243,6 +243,16 @@ Three devices, all cheap in a generated pipeline:
 - **Draw on the plot, not over it.** Callouts, arrows and a moving time cursor
   injected into the page as an SVG overlay stay aligned to the panel they point
   at, at any viewport, in both themes.
+- **Let the narrator stop.** When the picture needs longer than the sentence —
+  a simulation running, a Visualizer playing, a long redraw — the narration
+  pauses and the script hands over: *"as shown here"*, *"let's watch this
+  run"*, *"watch the solid line"*. A scene declares it with `watch_seconds`,
+  the frame is held for at least that long, and the silence costs nothing
+  because the next clip is simply delayed. Silence used deliberately reads as
+  confidence; silence that happens by accident reads as a fault, which is why
+  it is declared in the manifest and covered in the script (Shafer,
+  2026-12-09). If the capture overruns anyway, the narration waits there too:
+  §5.3.
 - **Short sentences.** Synthetic narration falls apart on long subordinate
   clauses, and clinical prose is full of them. Twelve to eighteen words a
   sentence reads as confident; thirty-five reads as a machine. This is the
@@ -382,6 +392,16 @@ Each of these will appear on camera if the manifest does not handle it:
 - **Illicit drugs are opt-in** and drawn in red; the opt-in is off by default.
 - **Shiny render lag** between a click and the redraw. Capture at a fixed
   viewport and let `wait: idle` absorb it; do not trim it by hand.
+
+**When the picture takes longer than planned**, the capture does not fail and
+does not trim: it records what each scene actually took, and the narration and
+the captions are laid out on that *measured* timeline rather than on the plan.
+So a slow redraw moves everything after it down by the difference and the
+narrator waits, instead of every later sentence arriving early. The build says
+how far the film ran over, and warns if the result breaks the episode's
+runtime contract. A scene that is *expected* to need the time says so with
+`watch_seconds` (§3.3), so the script can cover the silence rather than leave
+it bare.
 
 ### 5.4 What makes the videos un-stale
 
@@ -652,6 +672,14 @@ Settled, and recorded here so they are not reopened by accident:
 - **Fifteen minutes, every episode.** A topic that will not fit is split.
 - **The narrator is Claude Shafer** (§7.1), in an original British voice to the
   Attenborough-and-Cleese brief (§7.2).
+
+- **Production stops after episode 1** until Shafer has watched it (2026-12-09).
+  Nothing in §2 beyond episode 1 is written until then: the curriculum is a
+  plan, not a commitment, and the first film is what tells us whether the
+  register, the pacing and the fifteen-minute shape are right.
+- **Cost is not the constraint; Shafer's time is** (2026-12-09). Where a choice
+  trades money against his attention, spend the money. In practice that means
+  one paid account (§5.7) and as few decisions put to him as possible.
 
 Still open:
 

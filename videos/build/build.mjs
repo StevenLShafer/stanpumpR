@@ -154,26 +154,42 @@ async function main() {
     }
 
     let videoPath = null;
+    let shot = timeline;        // the timeline the film was actually shot on
     if (args.stages.has('capture')) {
       console.log('  capture: starting the app from this working tree');
-      videoPath = await capture(manifest, timeline, values);
-      writeArtifact(nn, 'capture', { video: videoPath, at: new Date().toISOString() });
+      const result = await capture(manifest, timeline, values);
+      videoPath = result.video;
+      shot = result.timeline;
+      writeArtifact(nn, 'capture', {
+        video: videoPath,
+        at: new Date().toISOString(),
+        timeline: shot
+      });
+      const drift = (shot.totalMs - timeline.totalMs) / 1000;
+      if (Math.abs(drift) > 1) {
+        console.log(`  capture: ran ${drift.toFixed(1)}s longer than planned; the narration follows the picture`);
+      }
       console.log(`  capture: ${videoPath}`);
     }
 
     if (args.stages.has('assemble')) {
-      const srt = writeSubtitles(manifest, timeline, clips);
+      const srt = writeSubtitles(manifest, shot, clips);
       console.log(`  captions: ${srt}`);
       if (!videoPath) {
         const captured = readArtifact(nn, 'capture');
         if (captured?.video && existsSync(captured.video)) {
           videoPath = captured.video;
+          if (captured.timeline) shot = captured.timeline;
           console.log(`  capture: reusing ${videoPath} (${captured.at})`);
         }
       }
       if (!videoPath) throw new Error('nothing to assemble: run --capture first');
-      const out = assemble(manifest, timeline, clips, videoPath, { commit: buildCommit() });
+      const out = assemble(manifest, shot, clips, videoPath, { commit: buildCommit() });
       console.log(`  film: ${out}`);
+      const target = Number(manifest.runtime_target_minutes || 15);
+      if (shot.totalMs / 60000 > target) {
+        console.log(`  WARNING: the film runs ${(shot.totalMs / 60000).toFixed(1)} min against a ${target} min contract`);
+      }
     }
   }
 }

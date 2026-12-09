@@ -10,7 +10,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildTimeline } from './capture.mjs';
+import { buildTimeline, measuredTimeline } from './capture.mjs';
 import { narrationLayout, subtitles } from './assemble.mjs';
 
 const manifest = {
@@ -71,4 +71,44 @@ test('a scene with no clip is skipped rather than throwing', () => {
   const partial = clips.filter(c => c.scene !== 'two');
   const { filter } = narrationLayout(timeline, partial);
   assert.match(filter, /amix=inputs=2:/);
+});
+
+test('watch_seconds holds the picture and the narration waits', () => {
+  const m = {
+    episode: 98,
+    scenes: [
+      { id: 'talk', narration: 'A sentence.', pause_after: 1 },
+      { id: 'watch', narration: 'Let us watch this run.', pause_after: 0, watch_seconds: 20 },
+      { id: 'after', narration: 'And there it is.', pause_after: 0 }
+    ]
+  };
+  const c = [
+    { scene: 'talk', text: 'A sentence.', file: '/tmp/1.mp3', durationMs: 4000 },
+    { scene: 'watch', text: 'Let us watch this run.', file: '/tmp/2.mp3', durationMs: 3000 },
+    { scene: 'after', text: 'And there it is.', file: '/tmp/3.mp3', durationMs: 3000 }
+  ];
+  const t = buildTimeline(m, c, {});
+  // The watch scene is held for its 20 s, not for its 3 s of narration.
+  assert.equal(t.steps[1].holdMs, 20000);
+  // So the scene after it starts at 5 + 20 s, and the narration is silent
+  // for the 17 s in between.
+  assert.deepEqual(t.steps.map(s => s.atMs), [0, 5000, 25000]);
+  assert.equal(t.totalMs, 28000);
+});
+
+test('a scene that overruns moves the later scenes, it does not desync them', () => {
+  const planned = buildTimeline(manifest, clips, {});
+  // Scene one took 18 s instead of its planned 12.
+  const measured = measuredTimeline(planned, new Map([['one', 18000]]));
+  assert.deepEqual(measured.steps.map(s => s.atMs), [0, 18000, 31000]);
+  assert.equal(measured.totalMs, 36000);
+  // The narration still starts each scene with its own picture.
+  const srt = subtitles(measured, clips);
+  assert.match(srt, /00:00:18,000 --> /);
+});
+
+test('a measured hold is never shorter than its narration', () => {
+  const planned = buildTimeline(manifest, clips, {});
+  const measured = measuredTimeline(planned, new Map([['two', 1]]));
+  assert.equal(measured.steps[1].holdMs, 10000);
 });
