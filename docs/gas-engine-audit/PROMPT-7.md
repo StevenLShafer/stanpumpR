@@ -54,7 +54,7 @@ Your report will be uploaded to Claude, which wrote GasEngineR. Claude will repr
 ## 2. What counts as a failure
 
 1. **The session ends or the page cannot be used**: "Disconnected from the server", a grey page, a machine screen that stops drawing or never leaves "loading", a button that does nothing, a JavaScript error in the console (of the page or of the frame).
-2. **A wrong number**: the machine screen, the 2D, 3D and graphs windows, and stanpumpR for the same case disagree at the same time; a value contradicts section 3; a value shows as `NaN`, `undefined`, `Infinity` or `1e-16`.
+2. **A wrong number**: the machine screen, the 2D, 3D and graphs windows, and stanpumpR for the same case disagree at the same time, except the end-tidal difference section 6 describes (the machine screen's end-tidal values are diluted by the dead space, the 2D and 3D views show the alveolar value: compare the machine screen's end-tidal values with the graphs and stanpumpR's plot, not with the 2D and 3D views); a value contradicts section 3; a value shows as `NaN`, `undefined`, `Infinity` or `1e-16`.
 3. **The case is not what the user made**: a setting lost, moved in time, applied twice, applied to the wrong gas, or reinterpreted after a rewind, a speed change, a reload, an agent change, a patient restart, a link opened or a teaching case opened.
 4. **The playback stalls or jumps**: the run catches up with the end of what the server sent and waits; the time shown jumps back or forward without a user action; a window falls out of step with the machine.
 5. **The server is held**: any single action that keeps GasEngineR busy for more than about 5 seconds (a change normally takes under one). Report the action and the time; do not repeat it.
@@ -127,7 +127,7 @@ After each, check that the screen shows what was set, that the 2D, 3D and graphs
 - Duplicate the tab.
 - Copy a share link, open it in a private window, and change the case on each side.
 - Open `?case=` with a valid id, an unknown id, an empty one, and two of them.
-- Edit a share link by hand: remove a parameter, repeat one, give a wrong type, enlarge a dose to 1e9, add rows up to and past `GAS_LIVE_MAX_ROWS` (5,000), use clock time, include an intravenous drug.
+- Edit a share link by hand: remove a parameter, repeat one, give a wrong type, enlarge a dose to 1e9, use clock time, include an intravenous drug. A link keeps at most `MAX_DOSE_ROWS - 1` (499) rows (`R/gasEngineLink.R`, `gasLiveFromLink()`): try 499 and 500. The tab's own reload store keeps up to `GAS_LIVE_MAX_ROWS` (5,000): test that limit separately, through reloads after many settings, or by editing the stored case in `sessionStorage` (key `gasEngineCase`).
 
 Does each refusal say what it refused, and does nothing slip past the limits?
 
