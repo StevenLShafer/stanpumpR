@@ -14,6 +14,8 @@ No PDF was read or downloaded for this inventory. The status comes from the card
 - Tier 1: drugs whose concentrations are monitored routinely in practice, many of them with established Bayesian dosing: vancomycin and the aminoglycosides, the immunosuppressants, busulfan, 5-fluorouracil, the triazoles that are monitored, warfarin, the classic antiseizure drugs and digoxin.
 - Tier 2: drugs monitored in selected settings, such as beta-lactams in intensive care and caffeine in neonates.
 
+Amiodarone was first listed in Tier 2. It was moved to Tier 1 the same day, on Shafer's word ("Add amiodarone to the drugs that need TDM", 2026-12-09). Its assay class stays C (sent out). Its residual error and other sources are in `amiodarone.md`.
+
 **Status key.**
 - **COMPLETE.** The card records the IIV of every parameter that carries one, its scale, and the residual model with its values. An IOV, correlation or shrinkage the source printed is recorded too.
 - **PARTIAL.** The card records some of the variability, but one or more of these holds:
@@ -59,6 +61,7 @@ In the tables, "Card" gives the card's stem, and "Supplements in archive" lists 
 | phenobarbital | Stoschus 2025, 40569218 | PMID_40569218 | IIV %CV on V and CL; IOV on CL; proportional residual without a stated scale. Appendix S1 is not in the archive. | none | PARTIAL | obtain the supplement (not in archive) |
 | digoxin | Yukawa 2001, 11707062 | PMID_11707062 | IIV %CV on CL and Q (V1 and V2 not estimable); residual %CV | none | COMPLETE | none needed |
 | digoxinIV | Cheng 1997, 9165563 | PMID_9165563 | Group two-compartment fits (n = 6 each) and regressions on creatinine clearance | none | NOT A POPULATION MODEL | no omega to capture (group means and regressions, no mixed-effects fit) |
+| amiodarone | Pollak 2000, 10872646 | PMID_10872646 | IIV %CV on the parent's V2/F, CL1/F and CL2/F and the metabolite's V1, V2, CL1 and CL2. The residual model is named (combined for the parent, proportional for the metabolite), but the paper prints no values for it. | none | PARTIAL | none printed: the paper was re-read on 2026-12-09 and prints no residual value. Estimated from the authors' own data in `amiodarone.md` |
 
 ## Tier 2
 
@@ -80,7 +83,6 @@ In the tables, "Card" gives the card's stem, and "Supplements in archive" lists 
 | theophylline | B. Braun label, NDA 019826 | none (label in `papers/labels/`) | none | not applicable | NOT A POPULATION MODEL | no omega to capture (label-derived model) |
 | caffeine (adult) | Lammers 2017, 28229374 (disposition and F) with Csajka 2005, 15752380 (oral ka) | PMID_28229374 (metoprolol rows only); PMID_15752380 | The Lammers card has no caffeine rows. The Csajka card records caffeine IIV on CL/F, V/F and ka, which covers only the borrowed ka. | none for either | NONE RECORDED | re-read the paper (no supplement): Lammers 2017's caffeine rows |
 | caffeineNeonatal | Lee 2002, 12100222 | none | none (P-Pharm; the abstract gives %CV for CL and V) | not in archive (no PDF either) | NO CARD | write the missing card |
-| amiodarone | Pollak 2000, 10872646 | PMID_10872646 | IIV %CV on the parent's V2/F, CL1/F and CL2/F and the metabolite's V1, V2, CL1 and CL2. The residual model is named (combined for the parent, proportional for the metabolite) but its values are not recorded. | none | PARTIAL | re-read the paper (no supplement) |
 | heparin | Jia 2015, 25638272 | PMID_25638272 | omega squared on CL, V1 and Q (V2 fixed at 0); proportional sigma squared | none | COMPLETE | none needed (the model plots anti-IIa activity, not what the aPTT measures; see `reread-list.md`) |
 | enoxaparin | Berges 2007, 17509040 | PMID_17509040 | IIV on CL and the central and peripheral volumes (ka and Q fixed); proportional residual %CV | none | COMPLETE | none needed |
 | methotrexateIbarra | Ibarra 2023, 35998099 | PMID_35998099 | IIV on CL and V1 (no IOV); exponential residual SD | PMID_35998099_sup0001.docx (uncarded) | PARTIAL | the IIV's scale: Table 2's 25.4 and 90.0 are carded with the unit "%" and no scale; re-read Table 2 and the supplement (pending-work row 35998099) |
@@ -93,10 +95,10 @@ In the tables, "Card" gives the card's stem, and "Supplements in archive" lists 
 
 **Counts (45 models).**
 
-| Status | Tier 1 (21) | Tier 2 (24) | Total |
+| Status | Tier 1 (22) | Tier 2 (23) | Total |
 |---|---|---|---|
 | COMPLETE | 12 | 8 | 20 |
-| PARTIAL | 4 | 8 | 12 |
+| PARTIAL | 5 | 7 | 12 |
 | NONE RECORDED | 0 | 2 | 2 |
 | NOT A POPULATION MODEL | 2 | 1 | 3 |
 | NO CARD | 3 | 5 | 8 |
@@ -107,11 +109,11 @@ In the tables, "Card" gives the card's stem, and "Supplements in archive" lists 
 2. Xue 2017 (27763679), sup0001 and sup0002. The scale of every variability term. *Tier 1, supplement in archive.*
 3. Smit 2020 (32785707). Obtain Tables S1-S3, then record the residual. *Tier 1, supplement not in archive.*
 4. Stoschus 2025 (40569218). Obtain Appendix S1, then record the residual scale. *Tier 1, supplement not in archive.*
-5. Franzese 2022 (34687548), sup0001. The full Table S2 and the residual. *Tier 2, supplement in archive.*
-6. Taylor 2023 (37503924), sup0002.pptx. IIV and residual. *Tier 2, supplement in archive.*
-7. Ibarra 2023 (35998099), sup0001.docx. The scale of the IIV on clearance and V1, carded as "%" with no scale. *Tier 2, supplement in archive.*
-8. Lammers 2017 (28229374). The caffeine rows. *Tier 2, no supplement.*
-9. Pollak 2000 (10872646). The residual values. *Tier 2, no supplement.*
+5. Pollak 2000 (10872646). The residual values. The paper prints none (re-read 2026-12-09), so they were estimated from the authors' data (`amiodarone.md`). *Tier 1, no supplement.*
+6. Franzese 2022 (34687548), sup0001. The full Table S2 and the residual. *Tier 2, supplement in archive.*
+7. Taylor 2023 (37503924), sup0002.pptx. IIV and residual. *Tier 2, supplement in archive.*
+8. Ibarra 2023 (35998099), sup0001.docx. The scale of the IIV on clearance and V1, carded as "%" with no scale. *Tier 2, supplement in archive.*
+9. Lammers 2017 (28229374). The caffeine rows. *Tier 2, no supplement.*
 10. Desai 2016 (27381396). The scale. *Tier 2, no supplement.*
 11. Rhee 2017 (28279893). The residual scale. *Tier 2, no supplement.*
 12. Diezi 2023 (36537292). Text against table, and the residual's units. *Tier 2, no supplement.*

@@ -1,0 +1,127 @@
+# Amiodarone: therapeutic drug monitoring, and the variability its model lacked
+
+Dated 2026-12-09.
+
+Steven L. Shafer asked that amiodarone be added to the drugs that need therapeutic drug monitoring, and said the data of Pollak, Bouillon and Shafer were likely on his Google Drive. Amiodarone was already in this review's inventory, in Tier 2, with assay class C. This page records three things:
+
+- its move to Tier 1;
+- what the authors' own files hold;
+- the residual error estimated from their data, which Pollak 2000 never printed.
+
+It also lists the other published models with variability.
+
+## Why amiodarone belongs in Tier 1
+
+The library's oral model is Pollak 2000 (PMID 10872646, card `PMID_10872646`). Its terminal half-life is 55 days, so a patient is not at steady state for many months. A level drawn before then cannot be compared with a fixed therapeutic range, because the level is still rising. What a level can do early is show, through a model, where the patient is headed.
+
+That was Pollak's own argument for monitoring in the authors' 1999 drafts. It is the case Bayesian updating is built for: a prior from the population, sharpened by each level as the dosing history accumulates.
+
+The class stays C. No FDA-cleared assay exists, and levels are sent out to a reference laboratory (`hospital-drug-assays.md`). A level that takes days to return still serves a drug whose concentrations change over weeks.
+
+## What the paper prints, and what it does not
+
+The card holds every variability term the paper prints:
+
+- **Between-subject variability (IIV)**, exponential, expressed as %CV in the log domain. The parent has V2/F 58.4%, CL1/F 31.2% and CL2/F 56.2%; V1/F could not be estimated. The metabolite has V1 21.2%, V2 108.6%, CL1 30.4% and CL2 44.4%.
+- **Residual error model.**
+  - The parent's is combined: Cobs = Cpred (1 + eps1) + eps2.
+  - The metabolite's is proportional.
+  - Neither variance is printed.
+
+The paper was re-read on 2026-12-09 from the page images of Table II and the Methods, and its whole text was searched. Neither residual variance is anywhere in it (the card's `source_read`).
+
+## What the authors' files hold
+
+Shafer's Drive was searched on 2026-12-09 through the Google Drive connector, read only. Nothing from it is in this repository except the summary numbers below. The files are unpublished and include patient data.
+
+- **The 1999 drafts** of the manuscript (June 30, July 2, August 9). They describe the same model and error structure as the paper, and print no residual value.
+- **The Table II spreadsheet** (`AmioNonmem_Table2.xls`). It is the published table: typical values, %SE and %CV, with no residual.
+- **A NONMEM control stream adapted for a course** (`control.amiodarone.txt`). Its own header says it "is NOT the control file used in the paper". It fits a proportional error to both moieties, from an initial sigma squared of 0.5, and holds no estimate.
+- **A 2018-2019 dosing-nomogram project** (`Individuals.xlsx` and its R scripts). It holds post hoc individual parameters for 77 patients. Their clearances have a geometric mean of 229 L/day, Table II's value, and a log-domain SD of 0.30, against the published omega of 0.31.
+  - Its V1 and CL2 are the same in every patient (1021 L and 516 L/day), not the paper's 882 and 588.
+  - So they come from a different run, whose output was not found.
+- **The dataset** (`amiodarone.csv`, also `amiodarone.txt`). It has dosing histories as daily infusions in mg/day, time in days, and serum levels of amiodarone and desethylamiodarone in mg/L.
+  - 109 patients, 811 amiodarone and 813 desethylamiodarone levels above zero.
+  - That is more than the paper's 77 patients and 605 levels, so it is a later or larger extract of the same Halifax clinic.
+  - The paper's 77 could not be singled out: only 24 of the nomogram file's patient numbers match the dataset's.
+- **NONMEM output files.** Those found belong to the later liver (ALT) and corneal models, not to this one. No output for the published model was found.
+
+## The residual error, estimated from the authors' data
+
+Since the output is lost, the residual was estimated from the dataset with the published model held fixed:
+
+- Table II's typical values: V1/F 882 L, V2/F 12,700 L, CL1/F 229 L/day, CL2/F 588 L/day.
+- Its IIV, taken as log-domain SDs as the authors describe them: V2 0.584, CL1 0.312, CL2 0.562, none on V1.
+
+The method:
+
+- Each daily dose enters as a constant 24-hour rate, as in the paper.
+- The marginal likelihood is integrated over each patient's random effects by the Laplace approximation, which is the objective NONMEM's FOCE with interaction approximates.
+- The 13 amiodarone levels recorded as 0 are left out.
+- The metabolite follows the paper's sequential method. Each patient's parent is held at its post hoc estimate, and the metabolite is formed from all of the parent's clearance.
+- The scripts were run in a scratch directory and are not committed.
+
+| Model of the residual | Amiodarone (109 patients, 811 levels) | -2 log-likelihood |
+|---|---|---|
+| Proportional plus additive (the paper's structure) | 26.0% proportional, plus 0.087 mg/L additive | 1317.2 |
+| Proportional | 27.4% | 1323.9 |
+| Log-normal (the form stanpumpR's update uses) | log-domain SD 0.316, a CV of 32% | 1400.1 |
+
+| Model of the residual | Desethylamiodarone (109 patients, 813 levels) |
+|---|---|
+| Log-normal, by the paper's sequential method | log-domain SD 0.242, a CV of 25% |
+
+How to read these figures:
+
+- **The likelihoods are on one scale.** The log-normal's includes the Jacobian of the log transform.
+- **The paper's structure is supported.** The additive term improves the proportional fit by 6.7 points for one parameter (p about 0.01). Its size is close to the assay's limit of quantitation, 0.1 mg/L, which is what the paper said it was there for.
+- **The tails are heavy.** At the log-normal fit, each patient's post hoc residuals have an SD of 0.28 on the log scale. Their robust SD (from the median absolute deviation) is only 0.21, and 1% of levels lie more than 2.5-fold from the individual's curve. Heavy tails are why the proportional model fits better than the log-normal: the log scale stretches the occasional very low level.
+- **The residual is not early-phase misfit.** Levels drawn after day 180, near steady state, have the same post hoc SD (0.29; robust 0.24).
+- **For comparison, the spread around the typical curve** (the population prediction, no individual fit) is 0.58 on the log scale. That is what a level must correct.
+
+**A check of the IIV.** With the typical values still fixed, the between-patient variability was re-estimated as well, with a proportional residual:
+
+| | Published | Re-estimated on this dataset |
+|---|---|---|
+| CL1/F | 0.31 | 0.50 |
+| V2/F | 0.58 | 0.87 |
+| CL2/F | 0.56 | 0.70 |
+
+The figures are log-domain SDs. The objective improved by 69.6 points for three parameters.
+
+The residual barely moved: 26.2%, against 27.4% with the published IIV. So the residual is robust to that choice, and the wider IIV is this larger cohort's. Part of it may be the typical values: they were held at the 77-patient estimates, and any difference between the two cohorts' typical patients is pushed into the IIV.
+
+What these numbers are, and are not:
+
+- **Not the paper's estimate.** They come from a larger extract of the same clinic's data. The paper's typical values are held fixed throughout, and its IIV is held fixed too except in the check above. Any misfit of those values to the larger cohort is absorbed into the residual, so the residual is, if anything, an overestimate of the paper's own.
+- **The residual carries more than assay error.** The levels were drawn in clinic during long-term outpatient therapy. The residual also carries missed or extra doses, timing, and the 24-hour-infusion approximation of a daily tablet. That is the right residual for monitoring outpatients, which is what Bayesian updating of amiodarone would do.
+- **Recording it on the card is a decision for Shafer, a co-author.** The card records what the paper prints. This estimate is Claude's re-analysis of unpublished data, and whether it should stand beside the card's empty residual is his call.
+
+## Other published models with variability
+
+- **Korth-Bradley 1996**, intravenous, 245 patients in acute ventricular arrhythmia, two compartments. This is the source of the library's `amiodaroneIV` (`R/drugs_amiodaroneIV.R`, from the abstract).
+  - Intersubject variances are reported as 1.52 for clearance, 0.37 for V1, 0.37 for V2 and 0.44 for Q. Read as variances of proportional random effects, they are CVs of roughly 120%, 60%, 60% and 65%.
+  - The residual error is additive-proportional, 0.53.
+  - The percentages the abstract prints beside them are the estimates' precision, not variability.
+  - These describe acute intravenous therapy and do not transfer to long-term oral dosing.
+
+A search of PubMed for the other population models of amiodarone and desethylamiodarone (intravenous, pediatric, Asian cohorts) is being added to this section.
+
+## What it means for stanpumpR's Bayesian update
+
+The update fits two factors: a clearance factor and a volume factor. The volume factor moves every volume and intercompartmental clearance. Both factors take one between-patient variability, and the residual is log-normal (`R/bayesian.R`). The defaults since 2026-12-09 are 35% and 23%, the library's medians.
+
+For amiodarone, the authors' model and data give each of the two variabilities:
+
+- **Between-patient variability on clearance.** CL1/F's log-domain SD of 0.312 is what the slider calls 32%. The default of 35% is close to it. The larger dataset suggests a wider spread, 0.50 (above), so 35% is, if anything, on the narrow side.
+- **Between-patient variability on volume.** The volume factor also carries CL2/F, so it would want about 58% (V2/F 0.584, CL2/F 0.562). That is wider than the slider's one value allows. It matters only in the first months: at steady state the level is the dose rate over CL1/F alone.
+- **Residual.** This is 27% to 32% depending on its form (above), against the default of 23%. A log-domain SD of 0.316 is what the slider calls 32%. On the log scale the update uses, 30% sits between the proportional and log-normal fits.
+
+So with amiodarone's own numbers, one level weighs about as much as the prior on clearance: (0.312/0.294)^2 = 1.1 at a residual of 30%. At the defaults it weighs 2.2 times. The heavy tails add a caution: one discordant level can move the estimate further than the population warrants, and a second level is what shows whether it was real.
+
+**[decision] for Shafer.** Two questions:
+
+- Once per-drug values are adopted, should amiodarone carry its own? Between-patient variability would stay at the default 35% or go wider (Pollak's 32%, this dataset's 50%), with a residual of 30%.
+- Should this estimate be recorded beside the card's empty residual?
+
+Nothing in the code changed. How a drug's own published variability should replace the defaults is still undecided (`../bayesian-tdm-review.md`, the update of 2026-12-09).
