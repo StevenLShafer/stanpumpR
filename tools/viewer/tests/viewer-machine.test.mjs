@@ -711,9 +711,12 @@ test('the machine screen\'s clock is not under the window buttons', { skip }, as
     await wait(200);
     const gap = await page.evaluate(() => {
       const c = Machine.page.querySelector('.mclock').getBoundingClientRect();
-      const lefts = ['newWindow', 'machineWindow', 'graphsWindow'].map(id => document.getElementById(id))
-        .filter(b => !b.hidden && getComputedStyle(b).display !== 'none').map(b => b.getBoundingClientRect().left);
-      return Math.min(...lefts) - c.right;
+      const bs = ['newWindow', 'machineWindow', 'graphsWindow'].map(id => document.getElementById(id))
+        .filter(b => !b.hidden && getComputedStyle(b).display !== 'none').map(b => b.getBoundingClientRect());
+      // a clock below the buttons is not under them (the screen drawn below
+      // them keeps its whole header; Gemini's GasEngineR audit, G6-04)
+      if (c.top >= Math.max(...bs.map(b => b.bottom))) return 0;
+      return Math.min(...bs.map(b => b.left)) - c.right;
     });
     assert.ok(gap >= 0, `the clock runs ${-gap} px under the buttons at ${width} px`);
   }
@@ -832,5 +835,9 @@ test('the tile button, in GasEngineR only, opens 2D, 3D and graphs in three quar
   await page.click('#tileWindows');
   await wait(600);
   assert.equal(await page.evaluate(() => [window.asked.length, Companions.list.length, Companions.list.map(c => c.slot).join('')].join()), '3,3,123');
+  // ... and shows its own view again, so the three views are there (Gemini's
+  // GasEngineR audit, G6-03: Tile left two of one view and none of another)
+  await threePage.waitForFunction(() => Player.view === '3d');
+  assert.deepEqual(await page.evaluate(() => Companions.list.map(c => c.view).sort()), ['2d', '3d', 'graphs']);
   assertClean(page);
 });

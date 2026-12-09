@@ -207,11 +207,13 @@ const Companions = {
         if (spec && !spec.canShow(Player.run)) { Player.note(`The ${spec.label} view cannot show this run.`); return false; }
         if (location.origin === 'null') { Player.note('Windows that play in step need the Visualizer opened from stanpumpR.'); return false; }
         // A companion showing that view now, whatever it opened in, is brought to the front.
-        // (a window in the slot that has since changed its view gives the slot
-        // up: Tile opened a second 3D window and no 2D one; Gemini's
-        // GasEngineR audit, G6-03)
+        // (a window in the slot that has since changed its view is told to show
+        // the slot's view again: kept as it was, Tile left a 3D window in the 2D
+        // quarter and no 2D window; Gemini's GasEngineR audit, G6-03)
         let c = slot && this.list.find(x => x.slot === slot && !x.win.closed);
-        if (c && c.view !== view) { c.slot = null; c = null; }
+        if (c && c.view !== view) {
+            try { c.win.postMessage({ type: 'stanpumpR-viewer-setview', view }, location.origin); c.view = view; } catch (err) { /* it closed */ }
+        }
         if (!c) c = this.list.find(x => x.view === view && !x.win.closed && (!slot || x.slot == null));
         if (c) { if (slot) c.slot = slot; if (place) this.place(c.win, place); c.win.focus(); return true; }
         const token = String(Date.now()) + view;
@@ -344,6 +346,7 @@ const Companions = {
             if (e.source !== window.opener) return;
             if (d.type === 'stanpumpR-viewer-clock') Clock.apply(d);
             else if (d.type === 'stanpumpR-viewer-closing') window.close();
+            else if (d.type === 'stanpumpR-viewer-setview' && typeof d.view === 'string' && Views.known(d.view)) Player.setView(d.view);
             return;                                  // a run comes through Player's own handler
         }
         const c = this.list.find(x => x.win === e.source);
