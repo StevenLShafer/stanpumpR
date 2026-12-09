@@ -81,9 +81,9 @@ In the tables, "Card" gives the card's stem, and "Supplements in archive" lists 
 | caffeine (adult) | Lammers 2017, 28229374 (disposition and F) with Csajka 2005, 15752380 (oral ka) | PMID_28229374 (metoprolol rows only); PMID_15752380 | The Lammers card has no caffeine rows. The Csajka card records caffeine IIV on CL/F, V/F and ka, which covers only the borrowed ka. | none for either | NONE RECORDED | re-read the paper (no supplement): Lammers 2017's caffeine rows |
 | caffeineNeonatal | Lee 2002, 12100222 | none | none (P-Pharm; the abstract gives %CV for CL and V) | not in archive (no PDF either) | NO CARD | write the missing card |
 | amiodarone | Pollak 2000, 10872646 | PMID_10872646 | IIV %CV on the parent's V2/F, CL1/F and CL2/F and the metabolite's V1, V2, CL1 and CL2. The residual model is named (combined for the parent, proportional for the metabolite) but its values are not recorded. | none | PARTIAL | re-read the paper (no supplement) |
-| heparin | Jia 2015, 25638272 | PMID_25638272 | omega squared on CL, V1 and Q (V2 fixed at 0); proportional sigma squared | none | COMPLETE | none needed |
+| heparin | Jia 2015, 25638272 | PMID_25638272 | omega squared on CL, V1 and Q (V2 fixed at 0); proportional sigma squared | none | COMPLETE | none needed (the model plots anti-IIa activity, not what the aPTT measures; see `reread-list.md`) |
 | enoxaparin | Berges 2007, 17509040 | PMID_17509040 | IIV on CL and the central and peripheral volumes (ka and Q fixed); proportional residual %CV | none | COMPLETE | none needed |
-| methotrexateIbarra | Ibarra 2023, 35998099 | PMID_35998099 | IIV on CL and V1 (no IOV); exponential residual SD | PMID_35998099_sup0001.docx (uncarded) | COMPLETE | none needed (the uncarded supplement could still be checked for shrinkage) |
+| methotrexateIbarra | Ibarra 2023, 35998099 | PMID_35998099 | IIV on CL and V1 (no IOV); exponential residual SD | PMID_35998099_sup0001.docx (uncarded) | PARTIAL | the IIV's scale: Table 2's 25.4 and 90.0 are carded with the unit "%" and no scale; re-read Table 2 and the supplement (pending-work row 35998099) |
 | methotrexatePediatric | Taylor 2023, 37503924 | PMID_37503924 | none. The card says IIV and the residual are not in the main text. | sup0001.pdf (Figures S1-S3 only); sup0002.pptx (uncarded) | NONE RECORDED | re-read the paper's supplement (sup0002.pptx). If it lacks the tables, obtain them from MTXPK.org or the authors. |
 | carboplatinDuffull | Duffull 1997, 9025772 | PMID_9025772 | Table 2 CVs printed beside geometric means, which may not be the omegas; error terms ERR1 (proportional) and ERR2 (mg/L) | none | PARTIAL | re-read the paper (no supplement) |
 | carboplatinPediatric | Duong 2019, 30261554 | PMID_30261554 | IIV %CV on CL and VC with their covariance; proportional residual for each study | none | COMPLETE | none needed |
@@ -95,8 +95,8 @@ In the tables, "Card" gives the card's stem, and "Supplements in archive" lists 
 
 | Status | Tier 1 (21) | Tier 2 (24) | Total |
 |---|---|---|---|
-| COMPLETE | 12 | 9 | 21 |
-| PARTIAL | 4 | 7 | 11 |
+| COMPLETE | 12 | 8 | 20 |
+| PARTIAL | 4 | 8 | 12 |
 | NONE RECORDED | 0 | 2 | 2 |
 | NOT A POPULATION MODEL | 2 | 1 | 3 |
 | NO CARD | 3 | 5 | 8 |
@@ -109,13 +109,14 @@ In the tables, "Card" gives the card's stem, and "Supplements in archive" lists 
 4. Stoschus 2025 (40569218). Obtain Appendix S1, then record the residual scale. *Tier 1, supplement not in archive.*
 5. Franzese 2022 (34687548), sup0001. The full Table S2 and the residual. *Tier 2, supplement in archive.*
 6. Taylor 2023 (37503924), sup0002.pptx. IIV and residual. *Tier 2, supplement in archive.*
-7. Lammers 2017 (28229374). The caffeine rows. *Tier 2, no supplement.*
-8. Pollak 2000 (10872646). The residual values. *Tier 2, no supplement.*
-9. Desai 2016 (27381396). The scale. *Tier 2, no supplement.*
-10. Rhee 2017 (28279893). The residual scale. *Tier 2, no supplement.*
-11. Diezi 2023 (36537292). Text against table, and the residual's units. *Tier 2, no supplement.*
-12. Duffull 1997 (9025772). Whether the Table 2 CVs are omegas. *Tier 2, no supplement.*
-13. Peng 1995 (8541105). The scale of the variance-covariance matrix, and the residual. *Tier 2, no supplement.*
+7. Ibarra 2023 (35998099), sup0001.docx. The scale of the IIV on clearance and V1, carded as "%" with no scale. *Tier 2, supplement in archive.*
+8. Lammers 2017 (28229374). The caffeine rows. *Tier 2, no supplement.*
+9. Pollak 2000 (10872646). The residual values. *Tier 2, no supplement.*
+10. Desai 2016 (27381396). The scale. *Tier 2, no supplement.*
+11. Rhee 2017 (28279893). The residual scale. *Tier 2, no supplement.*
+12. Diezi 2023 (36537292). Text against table, and the residual's units. *Tier 2, no supplement.*
+13. Duffull 1997 (9025772). Whether the Table 2 CVs are omegas. *Tier 2, no supplement.*
+14. Peng 1995 (8541105). The scale of the variance-covariance matrix, and the residual. *Tier 2, no supplement.*
 
 **Cards to write.** None of these sources is in the archive, so each must be filed before its card can be written.
 - Tier 1: Conil 2011 (21143502), Fanta 2007 (17662086), Friberg 2012 (22430956).
