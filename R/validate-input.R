@@ -125,6 +125,28 @@ validateEntry <- function(x, validate)
   validate(x)
 }
 
+# A whole number held in a double, written exactly, zero-padded to `width`.
+#
+# sprintf("%.0f", x) cannot be trusted for this: on Windows (R 4.6.1, ucrt)
+# it prints 9007199254740991 as 9007199254740992 and 999999999999999 with a
+# leading zero, though both doubles are exact and identical() says so.  The
+# browser's String() writes them correctly, and validateTime() must give the
+# same string as inst/www/grid-funs.js, so the two disagreed at the boundary
+# (the local Windows suite, 2026-12-08; Linux prints them correctly, which is
+# why CI never saw it).  Splitting the number at a thousand million leaves two
+# parts that both fit in an integer, which sprintf("%d") writes exactly on
+# every platform: a whole number up to 2^53 - 1 has at most 9007199 of the
+# upper part.
+wholeNumberString <- function(x, width = 1L)
+{
+  upper <- floor(x / 1e9)
+  lower <- x - upper * 1e9
+  out <- if (upper > 0) sprintf("%d%09d", as.integer(upper), as.integer(lower))
+         else sprintf("%d", as.integer(lower))
+  if (nchar(out) < width) out <- paste0(strrep("0", width - nchar(out)), out)
+  out
+}
+
 # Validate time: a number in the time unit, or H:MM.  See the header.
 validateTime <- function(x)
 {
@@ -150,9 +172,12 @@ validateTime <- function(x)
     # Past 2^53 the hour count is not exact, and inst/www/grid-funs.js refuses
     # it (String() writes "1e+21"): refused here too, so the two agree.
     if (HH > 2^53 - 1) return("")
-    # %.0f rather than %d, which stops on an hour count too large for an
-    # integer.  inst/www/grid-funs.js validateTime() must give the same string.
-    out <- sprintf("%02.0f:%02.0f", HH, MM)
+    # The hour count is written by wholeNumberString(), not by sprintf("%.0f"),
+    # which on Windows misprints a large whole number although the number
+    # itself is exact (R 4.6.1, ucrt: 9007199254740991 as ...992, and
+    # 999999999999999 with a leading zero), where the browser's String() gets
+    # it right, so at the boundary the two disagreed.  MM is 0 to 59.
+    out <- paste0(wholeNumberString(HH, width = 2), ":", sprintf("%02d", as.integer(MM)))
     return(if (nchar(out) > MAX_TIME_STRING_LENGTH) "" else out)
   }
 
