@@ -567,14 +567,28 @@ test('a live run\'s machine screen, in a frame, sends its settings to the host a
   // The steps land on the marks and stop at the limits
   const steps = await frame.evaluate(() => [machineStep(0.9, 1, 'flow'), machineStep(1, 1, 'flow'), machineStep(1, -1, 'flow'),
     machineStep(0, -1, 'flow'), machineStep(15, 1, 'flow'), machineStep(17, 1, 'vaporizer', 'desflurane'),
-    machineStep(18, 1, 'vaporizer', 'desflurane'), machineStep(8, 1, 'vaporizer', 'sevoflurane')]);
-  assert.deepEqual(steps, [1, 1.5, 0.9, 0, 15, 18, 18, 8]);
+    machineStep(18, 1, 'vaporizer', 'desflurane'), machineStep(8, 1, 'vaporizer', 'sevoflurane'),
+    // from between marks, to the nearer side's (Gemini's GasEngineR audit, G1-04)
+    machineStep(6.2, -1, 'flow'), machineStep(6.2, 1, 'flow'), machineStep(6.2, -1, 'ventilation')]);
+  assert.deepEqual(steps, [1, 1.5, 0.9, 0, 15, 18, 18, 8, 6, 6.5, 6]);
   // A new case shows its own vaporizer, not the agent chosen on the case
   // before (Codex's GasEngineR audit, G1-02: Des 0.0 on a case on sevoflurane)
   assert.equal(await frame.evaluate(() => Machine.agent), 'desflurane');
   await frame.evaluate(run => { Player.load(run); Player.pause(); Player.seek(100); }, live);
   assert.equal(await frame.evaluate(() => Machine.agent), null);
   assert.equal(await frame.evaluate(() => Machine.dial.gas), 'sevoflurane');
+  // A setting asked for between two samples is read at the first sample at
+  // or after it, where the run carries it: it was read at the sample before
+  // and stayed pending for good (Gemini's GasEngineR audit, G1-02)
+  const pendingLeft = await frame.evaluate(() => {
+    const r = JSON.parse(JSON.stringify(Player.run)), i = 5;
+    const f = r.machine.flows.find(x => x.gas === 'oxygen');
+    f.flow = f.flow.map((v, j) => j > i ? 4.5 : v);
+    Machine.pending = { oxygen: 4.5 }; Machine.pendingAt = { oxygen: (r.t[i] + r.t[i + 1]) / 2 };
+    Machine.setRun(r, true);
+    return Object.keys(Machine.pending);
+  });
+  assert.deepEqual(pendingLeft, []);
   // A run that is not live has no controls
   await frame.evaluate(run => Player.load(run), MACHINE);
   await frame.evaluate(() => { Machine.build(); });

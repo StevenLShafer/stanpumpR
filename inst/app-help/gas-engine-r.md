@@ -9,10 +9,10 @@ GasEngineR is a real-time gas simulator built on stanpumpR's own gas engine. Its
 The screen is the Visualizer's anesthesia machine (see [Inhaled anesthetics](help:inhaled-agents)). Beside each setting are two blue buttons, ▼ and ▲, and until the first change a line under the screen says where they are:
 
 - **Flowmeters**: oxygen, air and nitrous oxide, in L/min, up to 15 L/min each.
-- **Vaporizer**: the agent shown on its chip; a click on the chip changes the agent. Only one vaporizer can be on at a time, as on a real machine. The 2D, 3D and graphs windows draw the vaporizer's agent, or nitrous oxide while no vaporizer is open.
+- **Vaporizer**: the agent shown on its chip; a click on the chip changes the agent. Only one vaporizer can be on at a time, as on a real machine. The 2D, 3D and graphs windows draw the vaporizer's agent, or nitrous oxide while no vaporizer is open, and so after a vaporizer is closed while nitrous oxide flows.
 - **Ventilator**: the ventilation set, in L/min, with fresh gas compensation, the default in stanpumpR.
 
-A change takes effect at the time the screen shows. The case runs in real time from the moment the page opens and keeps running until **Pause** is pressed; the speed and Pause are under the screen. The speed goes up to 1 second for 2 minutes, so a 30-minute wash-in or an emergence can be watched in a quarter of a minute: the engine works the case out as it plays, further ahead the faster it runs, and no faster than that, so it never has to stop and wait. Opening a different agent's vaporizer draws the run again for that agent, and closes any 2D or 3D window open beside it.
+A change takes effect at the time the screen shows. The case runs in real time from the moment the page opens and keeps running until **Pause** is pressed; the speed and Pause are under the screen. The speed goes up to 1 second for 2 minutes, so a 30-minute wash-in or an emergence can be watched in a quarter of a minute: the engine works the case out as it plays, further ahead the faster it runs, and no faster than that, so it rarely has to stop and wait: a long case with physiology events is worked out again from the start, and can keep it waiting a few seconds. Opening a different agent's vaporizer draws the run again for that agent, in every window open beside it.
 
 The **3D** button opens the gases' 3D view in a window of its own, playing in step with the machine; in that window, the **v** key switches between the 3D and 2D views. The **Graphs** button (or the **g** key) opens the graphs against time in a window of their own: the agent inspired, expired and in the brain, MAC, SpO<sub>2</sub>, oxygen, carbon dioxide, ventilation and pH, the case so far with a cursor at the time shown, and, drawn fainter, the minutes the engine has already worked out ahead, which is where the case goes unless something is changed. Close the window to put them away.
 
@@ -23,7 +23,7 @@ The **tile** button, the small picture of four squares beside **Graphs**, sets o
 Like a real machine, the screen raises alarms in its header, the reading that raised each one in the same color:
 
 - **High priority**, flashing red: **Apnea** (no ventilation), **SpO<sub>2</sub> low** (below 90%), **FiO<sub>2</sub> low** (inspired oxygen below 18%).
-- **Medium priority**, yellow: **etCO<sub>2</sub> high** (above 50 mmHg) and **etCO<sub>2</sub> low** (below 30 mmHg) while the patient is ventilated, **inCO<sub>2</sub> high** (above 5 mmHg) and **MAC high** (above 2).
+- **Medium priority**, yellow: **etCO<sub>2</sub> high** (above 50 mmHg) and **etCO<sub>2</sub> low** (below 30 mmHg) while the patient is ventilated, **inCO<sub>2</sub> high** (above 5 mmHg; the engine's carbon dioxide absorber never exhausts, so this one does not sound) and **MAC high** (above 2).
 
 They are not silenced and have no limits to set: they are there to be noticed, and to be fixed at the machine. The same alarms show on the machine screen of stanpumpR's own Visualizer.
 
@@ -41,7 +41,7 @@ The browser tab keeps the case: the patient, every setting of the machine at eve
 
 ## The patient and the physiology
 
-The panel beside the machine holds the patient (weight, height, age and sex: **Start again with this patient** starts a new case) and the physiology: cardiac output, body temperature, altitude, hemoglobin, metabolism, shunt, endobronchial intubation, the respiratory quotient, bicarbonate and the I:E ratio. **Apply at the time shown** applies them from the time the machine shows, as a [physiology event](help:models/physiology) does in stanpumpR. Only the controls you moved change: the rest stay as they were at that time. The I:E ratio is one setting for the whole case, as in stanpumpR, so a new ratio runs the case again from the start; an Apply that changes only the ratio records no event.
+The panel beside the machine holds the patient (weight, height, age, sex and **Adjust weight to fat-free mass**: **Start again with this patient** starts a new case, and says where an entry was held to GasEngineR's limits) and the physiology: cardiac output, body temperature, altitude, hemoglobin, metabolism, shunt, endobronchial intubation, the dead space, the respiratory quotient, bicarbonate and the I:E ratio. When the time shown passes a physiology event, the panel shows the event in force, unless its controls have been moved. **Apply at the time shown** applies them from the time the machine shows, as a [physiology event](help:models/physiology) does in stanpumpR. Only the controls you moved change: the rest stay as they were at that time. The I:E ratio is one setting for the whole case, as in stanpumpR, so a new ratio runs the case again from the start; an Apply that changes only the ratio records no event.
 
 The simulation stops for **unsustainable hypoxia** at an arterial saturation of 50%, as stanpumpR's does. GasEngineR has no time until threshold, which is stanpumpR's alone.
 

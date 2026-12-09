@@ -60,11 +60,35 @@
       return { at: Date.now(), query: x.query, t: typeof x.t === 'number' ? x.t : 0 };
     return { at: Date.now() };
   };
-  setInterval(function () {
+  // the time shown, kept every 2 s and as the page is left, so a reload just
+  // after a move of the time bar opens there (Gemini's GasEngineR audit, G5-02)
+  var saveTime = function () {
     var x = kept();
     var t = shown();
     if (x && x.from === location.search && t !== null) { x.t = t; keep(x); }
-  }, 2000);
+  };
+  setInterval(saveTime, 2000);
+  // the physiology step in force at the time shown: when the time passes an
+  // event the server shows that event in the panel, as long as its controls
+  // were not moved (Gemini's GasEngineR audit, G3-02: past the tube slipping
+  // at 20 minutes the panel still showed it in the trachea)
+  var physiologyStep = null;
+  setInterval(function () {
+    var t = shown();
+    if (t === null || !window.Shiny || !Shiny.setInputValue) return;
+    var steps;
+    try { steps = frame().contentWindow.Player.run.physiologySteps; } catch (err) { steps = null; }
+    if (!Array.isArray(steps) || !steps.length) { physiologyStep = null; return; }
+    var i = 0;
+    for (var j = 0; j < steps.length; j++) if (steps[j] && steps[j].time <= t + 1e-6) i = j + 1;
+    if (i === physiologyStep) return;
+    var first = physiologyStep === null;
+    physiologyStep = i;
+    if (!first) Shiny.setInputValue('gasPhysiologyAt', { time: t, at: Date.now() }, { priority: 'event' });
+  }, 500);
+  window.addEventListener('pagehide', saveTime);
+  if (typeof document.addEventListener === 'function')
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') saveTime(); });
 
   $(document).on('shiny:connected', function () {
     Shiny.addCustomMessageHandler('gas-case', function (m) {
@@ -131,7 +155,14 @@
   });
   $(document).on('shiny:connected', function () {
     Shiny.addCustomMessageHandler('gas-open', function (m) {
-      if (m.token !== token() || typeof m.url !== 'string' || !/^https?:\/\//.test(m.url)) return;
+      if (m.token !== token()) return;
+      // no address: the window opened for it is closed (Gemini's GasEngineR
+      // audit, G8-01: it stayed open on about:blank)
+      if (typeof m.url !== 'string' || !/^https?:\/\//.test(m.url)) {
+        if (opened && !opened.closed) opened.close();
+        opened = null;
+        return;
+      }
       if (opened && !opened.closed) { opened.location.href = m.url; } else { window.open(m.url, '_blank'); }
       opened = null;
     });

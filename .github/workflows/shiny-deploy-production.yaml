@@ -306,10 +306,17 @@ jobs:
           SHINY_TOKEN: ${{ secrets.SHINY_TOKEN }}
           SHINY_SECRET: ${{ secrets.SHINY_SECRET }}
           GASENGINE_APP_NAME: ${{ vars.GASENGINE_APP_NAME }}
+          GASENGINE_URL: ${{ vars.GASENGINE_URL }}
           SHINY_ACCOUNT: ${{ vars.SHINY_ACCOUNT }}
         run: |
           dir.create("gasengine", showWarnings = FALSE)
           file.copy(system.file("gasengine", "app.R", package = "stanpumpR"), "gasengine/app.R", overwrite = TRUE)
+          # The address GasEngineR is published at, which its shared links
+          # name (gasenginer.io frames the shinyapps.io app; Gemini's
+          # GasEngineR audit, G5-03)
+          if (grepl("^https://[^\\s\"']+$", Sys.getenv("GASENGINE_URL")))
+            writeLines(c(sprintf("options(stanpumpR.gasEnginePublicUrl = %s)", deparse(Sys.getenv("GASENGINE_URL"))),
+                         readLines("gasengine/app.R")), "gasengine/app.R")
           rsconnect::setAccountInfo(Sys.getenv("SHINY_ACCOUNT"), Sys.getenv("SHINY_TOKEN"), Sys.getenv("SHINY_SECRET"))
           rsconnect::deployApp(
             appName = Sys.getenv("GASENGINE_APP_NAME"), account = Sys.getenv("SHINY_ACCOUNT"),

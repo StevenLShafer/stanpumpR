@@ -1121,7 +1121,8 @@ Shafer, 2 December 2026: "That was the whole idea of starting with arterial
 CO2 = 40"). stanpumpR has no spontaneous ventilation, so until the first
 ventilation row the lungs, the blood and the carbon dioxide are held as the
 run starts them, on room air at an arterial carbon dioxide of 40 mmHg, and
-an anesthetic set before then is not taken up. A dose table with gases and
+an anesthetic set before then is not taken up. A ventilator set to 0 at
+time 0 is apnea from the start, not a ventilator that starts later. A dose table with gases and
 no ventilation row at all cannot arise in the app, which adds one.
 
 **Where the arithmetic runs out: oxygen delivery below consumption.** The

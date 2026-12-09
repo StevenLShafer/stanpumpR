@@ -29,16 +29,13 @@ const MACHINE_VENTILATION_MAX = 30;     // L/min
 // The next setting up (dir 1) or down (-1) from v: a flowmeter or the
 // ventilation by 0.1 L/min below 1 and by 0.5 from there, a vaporizer by its
 // dial's own step (1% for desflurane, 0.5% for the others); held to [0, max]
-// and rounded, so repeated steps land on the marks.
+// and rounded. A step goes to the next mark, so from a setting between marks
+// it goes to the nearer side's (6.2 down to 6.0, not 5.5; Gemini's GasEngineR
+// audit, G1-04), and repeated steps land on the marks.
 function machineStep(v, dir, kind, gas) {
-    let x;
-    if (kind === 'vaporizer') {
-        const d = gas === 'desflurane' ? 1 : 0.5;
-        x = Math.round((v + dir * d) / d) * d;
-    } else {
-        const d = (dir > 0 ? v < 1 - 1e-9 : v <= 1 + 1e-9) ? 0.1 : 0.5;
-        x = Math.round((v + dir * d) / d) * d;
-    }
+    const d = kind === 'vaporizer' ? (gas === 'desflurane' ? 1 : 0.5)
+        : (dir > 0 ? v < 1 - 1e-9 : v <= 1 + 1e-9) ? 0.1 : 0.5;
+    const x = dir > 0 ? (Math.floor(v / d + 1e-9) + 1) * d : (Math.ceil(v / d - 1e-9) - 1) * d;
     const max = kind === 'vaporizer' ? (MACHINE_DIAL_MAX[gas] || 5)
         : kind === 'ventilation' ? MACHINE_VENTILATION_MAX : MACHINE_FLOW_MAX;
     return Math.round(Math.min(max, Math.max(0, x)) * 100) / 100;
@@ -149,7 +146,14 @@ const Machine = {
         else for (const key of Object.keys(this.pending || {})) {
             const at = (this.pendingAt || {})[key] ?? this.T, want = this.pending[key];
             delete this.pending[key];
-            const have = this.current(key === 'ventilation' ? 'ventilation' : this.kindOf(key), key, this.index(at));
+            // read at the first sample at or after the time it was asked for:
+            // a run sampled on whole seconds, or a time a hair past the one
+            // sent, read the sample before it, and the setting stayed pending
+            // for good (Gemini's GasEngineR audit, G1-02)
+            let k = this.index(at);
+            const t = this.run.t;
+            if (t[k.i] < at - 1e-9 && k.i + 1 < t.length) k = { i: k.i + 1, f: 0 };
+            const have = this.current(key === 'ventilation' ? 'ventilation' : this.kindOf(key), key, k);
             if (Math.abs(have - want) > 1e-9) this.pending[key] = want; else if (this.pendingAt) delete this.pendingAt[key];
         }
         const b = document.getElementById('machineWindow'); if (b) b.hidden = !this.m;
@@ -396,6 +400,10 @@ const Machine = {
             top = below;
             corner = 0;
         }
+        // A screen that already lies below the buttons keeps its whole header
+        // (Gemini's GasEngineR audit, G6-04: at 800 x 600 the title wrapped to
+        // three lines beside an empty right half)
+        if (top >= below) corner = 0;
         const x = (w - MACHINE_W * k) / 2;
         this.page.style.transform = `translate(${x}px, ${top}px) scale(${k})`;
         // The header keeps clear of the window's own buttons, which are not
@@ -652,15 +660,19 @@ const Machine = {
         this.clock.textContent = this.clockText(T);
         m.gases.forEach((g, i) => {
             const c = this.gasCells[i];
-            c.insp.textContent = num(Math.max(0, this.at(g.inspired, k)), c.decimals);
-            c.exp.textContent = num(Math.max(0, this.at(g.expired, k)), c.decimals);
+            // (a reading the run lacks is '–', not 0; Gemini's GasEngineR audit, G1-04)
+            const pos = v => v == null || v !== v ? null : Math.max(0, v);
+            c.insp.textContent = num(pos(this.at(g.inspired, k)), c.decimals);
+            c.exp.textContent = num(pos(this.at(g.expired, k)), c.decimals);
         });
         this.macLabel.textContent = `Age ${machineAge(m.age)}  Temp ${+this.step(m.temperature, k).toFixed(1)}`;
         this.macValue.textContent = num(this.at(m.mac, k), 1);
         // fresh gas, as set
         this.tubes.forEach(t => this.drawTube(t, this.live() ? this.current('flow', t.f.gas, k) : this.step(t.f.flow, k)));
         this.drawDial(k);
-        const total = this.step(m.freshGas, k);
+        // with the flows asked for and not yet run (Gemini's GasEngineR audit, G1-04)
+        let total = this.step(m.freshGas, k);
+        if (this.live()) for (const f of m.flows) total += this.current('flow', f.gas, k) - this.step(f.flow, k);
         this.totalValue.textContent = machineFlow(total, 2);
         // carbon dioxide; no breath, no end-tidal value
         const vent = this.at(m.ventilation, k), et = this.at(m.etCO2, k);
