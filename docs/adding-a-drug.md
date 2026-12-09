@@ -317,6 +317,15 @@ Covariate-driven models simply compute `v1..v3` / `cl1..cl3` from the arguments 
 building `default` — see `R/drugs_remifentanil.R` (branches on BMI between the Eleveld and Kim
 models) or `R/drugs_propofol.R`.
 
+### Variability (record it in the header)
+
+Record the source's between-subject variability (with any covariance), its between-occasion variability and
+its residual error model in the drug's header, as printed and with their scale. Read the paper's supplements and
+control stream before writing "not reported" (Steven L. Shafer, 2026-12-09; what to record is in
+`papers/digests/README.md`, under *Record the variability*). Nothing reads these values yet: the Bayesian update uses
+one generic prior and residual for every drug, and how a model's own values will enter it is undecided
+(`docs/bayesian-tdm-review.md`). They are recorded now so that the paper need not be read again when that is decided.
+
 ### Body size scaling (required)
 
 Every model must do one of two things, and say which in a comment:

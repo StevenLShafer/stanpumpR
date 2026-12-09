@@ -1,0 +1,72 @@
+# Which papers to re-read for their variability, in order
+
+Dated 2026-12-09. This list combines two documents beside it:
+
+- `tdm-variability-inventory.md` says how much of each source's variability the digest card already holds.
+- `hospital-drug-assays.md` says how widely hospitals can measure each drug.
+
+Steven L. Shafer's point fixes the order: a Bayesian estimate needs a measured concentration, so the drugs hospitals measure come first.
+
+**The four classes.**
+- **A**: measured the same day in most hospital laboratories.
+- **B**: measured in-house at larger or academic hospitals.
+- **C**: mostly sent out to a reference laboratory.
+- **D**: research only.
+
+Within a class, papers already in the archive come before papers that must be obtained first. The rule being served is the card template's Variability block (`papers/digests/README.md`). Each paper below has a row in `papers/pending-work.csv`, keyed by PMID and drug. A pending row whose paper is in the archive without a card goes to the front of the digest queue.
+
+Four drugs were added after the inventory, from the assay survey's list of measured drugs:
+- **Lithium** (class A): Findling 2010 has no card.
+- **Acetaminophen** (class A): Morse 2022's card records no variability.
+- **Lacosamide, topiramate, gabapentin and lidocaine** (class B): each card is missing a scale, a residual or values.
+
+## To re-read or obtain
+
+| Rank | Drug | Class | Source (PMID) | In archive | What is missing |
+|---|---|---|---|---|---|
+| 1 | warfarin | A (INR) | Xue 2017 (27763679) | yes, with sup0001, sup0002 and the erratum | The scale of every term; the card says "log scale assumed" |
+| 2 | acetaminophen | A | Morse 2022 (35366213) | yes | No variability recorded at all. Hospital levels are mostly drawn after an overdose, which this model was not built for |
+| 3 | gentamicin | A | Smit 2020 (32785707) | main PDF only | Tables S1-S3; the residual |
+| 4 | phenobarbital | A | Stoschus 2025 (40569218) | main PDF only | Appendix S1; the residual's scale |
+| 5 | tobramycin | A | Conil 2011 (21143502) | no | No card |
+| 6 | lithiumCarbonate | A | Findling 2010 (20531219) | no | No card. The model was read from the author manuscript, PMC2967308 |
+| 7 | methotrexatePediatric | B | Taylor 2023 (37503924) | yes, sup0002.pptx uncarded | No variability recorded |
+| 8 | levetiracetam | B | Rhee 2017 (28279893) | yes | The residual's scale |
+| 9 | lacosamide | B | 41776608 | yes | Both scales ("variance (presumed)"; sigma unscaled) |
+| 10 | topiramate | B | Bamgboye 2026 (41987705) | yes | The residual |
+| 11 | gabapentin | B | Tran 2017 (29018999) | yes | Table 4 only partly legible |
+| 12 | lidocaine | B | Schnider 1996 (8623997) | yes | IIV estimated, values not recorded |
+| 13 | caffeine | B | Lammers 2017 (28229374) | yes | The card has only metoprolol's rows |
+| 14 | caffeineNeonatal | B | Lee 2002 (12100222) | no | No card |
+| 15 | cyclosporine | B | Fanta 2007 (17662086) | no | No card |
+| 16 | voriconazole | B | Friberg 2012 (22430956) | no | No card |
+| 17 | ceftazidime | C (US) | Franzese 2022 (34687548) | yes, sup0001 | Only the BSV on CL; no residual |
+| 18 | isavuconazole | C | Desai 2016 (27381396) | yes | The scale |
+| 19 | ethosuximide | C | Diezi 2023 (36537292) | yes | Text and table disagree; the residual has no units |
+| 20 | amiodarone | C | Pollak 2000 (10872646) | yes | The residual values |
+| 21 | piperacillin | C (US) | Kong 2025 (39722108) | no | No card; needs ESM3 too |
+| 22 | cefepime | C | Barreto 2023 (37882514) | no | No card. Supplied in a session on 2026-11-17 and never filed |
+| 23 | meropenem | C (US) | Trang 2021 (34097490) and the FDA review of NDA 209776 | no | No card for either |
+| 24 | linezolid | C | Boak 2014 (24514086) | no | No card |
+| 25 | fluorouracilBriki | D (US) | Briki 2026 (42283826) | yes, ESM1 | The library runs supplement Table S3's model; the card holds only the main model's variability |
+
+Left off the register as class D with nothing urgent: carboplatinDuffull (Duffull 1997, whether Table 2's CVs are omegas) and carboplatinPeng (Peng 1995). Peng 1995 already has a pending row.
+
+## Already complete
+
+These need nothing:
+
+- **Class A:** vancomycin (Thomson 2009), amikacin (Tod 1998), phenytoin (Odani 1996), carbamazepine (Graves 1998), valproate (Teixeira-da-Silva 2022), digoxin (Yukawa 2001) and heparin (Jia 2015).
+- **Class B:** tacrolimus (Woillard 2011), mycophenolate (van Hest 2005), sirolimus (Dansirikul 2006), everolimus (the FDA review) and lamotrigine (Milosheska 2016). Also enoxaparin (Berges 2007), methotrexateIbarra (Ibarra 2023), zonisamide (Silva 2025), procainamide (Grasela 1984) and quinidine (Fattinger 1991).
+- **Class C and D:** busulfan (McCune 2014 and its supplement cards), clozapine (Li 2012), ganciclovir (Caldés 2009) and fluconazole (Vuong 2026). Also cefazolin (Komatsu 2024), fluorouracilTan (Tan 2026) and carboplatinPediatric (Duong 2019).
+
+## No omega to capture
+
+- **Theophylline** (class A): built from a label.
+- **Posaconazole**: built from a label. Van Iersel 2018's variability is already carded, if it is ever wanted as a prior.
+- **digoxinIV**: Cheng 1997 gives group means and regressions.
+- **Salicylate** (class A): Koh 2025's variability is recorded. The model is for low-dose aspirin, though, and hospital salicylate levels are drawn mostly after an overdose.
+
+## Housekeeping
+
+The busulfan card `PMID_24218510.md` still says that supplements S2-S7 are missing. Cards for sup0001-sup0005 now exist, so that note is stale.

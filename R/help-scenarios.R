@@ -1984,8 +1984,8 @@ helpScenarioPageHTML <- function(id) {
     names(shown)[2] <- timeHeader
     measurementsHTML <- helpTableHTML(shown, "Measured concentrations (Bayesian Updating)")
     optionRows <- c(optionRows,
-                    "PK variability" = paste0(o$bayesPKVariability, "%"),
-                    "Residual variability" = paste0(o$bayesResidualVariability, "%"))
+                    "Between-patient variability" = paste0(o$bayesPKVariability, "%"),
+                    "Within-patient variability" = paste0(o$bayesResidualVariability, "%"))
   }
   optionsTable <- data.frame(Option = names(optionRows), Setting = unname(optionRows),
                              stringsAsFactors = FALSE)
