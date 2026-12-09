@@ -29,7 +29,7 @@ export function buildTimeline(manifest, clips, values) {
 
     if (scene.open) actions.push({ do: 'open', url: interpolate(scene.open, values) });
     if (scene.click?.label) actions.push({ do: 'click', label: scene.click.label });
-    if (scene.edit_dose_table?.add_row) actions.push({ do: 'addDoseRow', row: scene.edit_dose_table.add_row });
+    if (scene.add_dose) actions.push({ do: 'addDoseRow', row: scene.add_dose });
     if (scene.open_help?.drug) actions.push({ do: 'openHelp', drug: scene.open_help.drug });
     if (scene.hover) {
       actions.push({

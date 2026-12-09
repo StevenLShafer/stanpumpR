@@ -24,10 +24,28 @@ videoRoot <- function() {
   root
 }
 
+# An episode is a storyboard: Markdown with YAML frontmatter, read by
+# videos/build/storyboard.mjs.  These tests read it through that one parser
+# rather than reimplementing it here -- node is present wherever the browser
+# suites run, and the CI job that runs this file has it.
 videoManifests <- function(root) {
-  files <- list.files(file.path(root, "videos", "episodes"), pattern = "[.]yaml$",
+  files <- list.files(file.path(root, "videos", "episodes"), pattern = "[.]md$",
                       full.names = TRUE)
-  stats::setNames(lapply(files, yaml::read_yaml), basename(files))
+  if (!length(files)) return(list())
+  node <- Sys.which("node")
+  if (!nzchar(node)) testthat::skip("node is needed to read the storyboards")
+  reader <- file.path(root, "videos", "build", "storyboard.mjs")
+  out <- lapply(files, function(f) {
+    json <- suppressWarnings(system2(node, c(shQuote(reader), "--json", shQuote(f)),
+                                     stdout = TRUE, stderr = FALSE))
+    json <- json[!grepl("^Warning message", json)]
+    text <- paste(json, collapse = "
+")
+    if (!nzchar(trimws(text)))
+      stop("could not read the storyboard ", basename(f))
+    jsonlite::fromJSON(text, simplifyVector = FALSE)
+  })
+  stats::setNames(out, basename(files))
 }
 
 # Every string a scene asserts exists in the program, as videos/build/manifest.mjs
@@ -46,8 +64,8 @@ videoUiStrings <- function(manifest) {
       add("drug", scene[[key]]$panel)
       add("drug", scene[[key]]$drug)
     }
-    add("drug", scene$edit_dose_table$add_row$drug)
-    add("units", scene$edit_dose_table$add_row$units)
+    add("drug", scene$add_dose$drug)
+    add("units", scene$add_dose$units)
   }
   out
 }
@@ -127,7 +145,7 @@ test_that("every drug and unit a scene names is in the library and doseable", {
     # names: a scene that highlights propofol and adds fentanyl was checking
     # fentanyl's units against propofol's (CodeRabbit, PR #1250).
     for (scene in m$scenes) {
-      added <- scene$edit_dose_table$add_row
+      added <- scene$add_dose
       if (is.null(added$units) || is.null(added$drug)) next
       row <- drugTable[drugTable$Drug == added$drug, , drop = FALSE]
       if (!nrow(row)) next
@@ -219,17 +237,34 @@ test_that("every number spoken is resolved from the program, not typed", {
   }
 })
 
+test_that("every help page a storyboard cites still exists", {
+  root <- videoRoot()
+  for (name in names(videoManifests(root))) {
+    m <- videoManifests(root)[[name]]
+    docs <- unlist(m$documents)
+    expect_true(length(docs) > 0,
+                info = paste(name, "cites no documents:"))
+    for (doc in docs) {
+      expect_true(file.exists(file.path(root, "inst", "app-help", paste0(doc, ".md"))),
+                  info = paste(name, "cites documentation", doc,
+                               "which is not a page in inst/app-help/"))
+    }
+  }
+})
+
 test_that("each episode fits its runtime contract and stands alone", {
   root <- videoRoot()
   for (name in names(videoManifests(root))) {
     m <- videoManifests(root)[[name]]
-    target <- as.numeric(m$runtime_target_minutes %||% 15)
+    limit <- as.numeric(m$runtime_max_minutes %||% m$runtime_target_minutes %||% 15)
     spoken <- sum(vapply(m$scenes, function(s) videoWords(s$narration), numeric(1)))
     pauses <- sum(vapply(m$scenes, function(s) as.numeric(s$pause_after %||% 0), numeric(1)))
     minutes <- spoken / VIDEO_WORDS_PER_MINUTE + pauses / 60
-    expect_lte(minutes, target,
+    # Fifteen minutes is a ceiling, not a target: shorter is a virtue
+    # (Shafer, 2026-12-09), so there is nothing to check at the lower end.
+    expect_lte(minutes, limit,
                label = paste(name, "runs about", round(minutes, 1),
-                             "min against its", target, "min contract; split it"))
+                             "min against its", limit, "min ceiling; split it"))
 
     if (!identical(m$standalone, FALSE)) {
       for (scene in m$scenes) {

@@ -34,9 +34,10 @@ series is for them.
 
 That one decision settles most of the production questions below:
 
-- **Fifteen minutes is the contract.** A 15-minute video gets watched; a
-  45-minute video does not. No episode runs long "because the topic needs it";
-  the topic gets split.
+- **Fifteen minutes is a ceiling, not a target.** A 15-minute video gets
+  watched; a 45-minute video does not. An episode may be much shorter — most
+  of the mathematics track will be — but never longer: a topic that will not
+  fit gets split (Shafer, 2026-12-09).
 - **Every episode stands alone.** A resident does not start at episode 1 and
   work through to 30. They watch the one that matches the case they have
   tomorrow, at 22:00, on a phone, once. So: no episode may depend on having seen
@@ -68,7 +69,7 @@ its first thirty seconds rather than lose them at minute four.
 
 ---
 
-## 2. The curriculum: 30 episodes of 15 minutes in nine tracks
+## 2. The curriculum: thirty episodes in nine tracks, plus mathematics
 
 Each episode names the teaching scenario it loads. A scenario is a deep link,
 `https://stanpumpr.io/?scenario=<id>`, which opens a fresh session with that
@@ -177,6 +178,60 @@ investigators behind the models (`investigators.md`), how a model gets into the
 library at all, and the intended-use statement. It should be scripted last and
 spoken first — it is the episode that licenses every other one.
 
+### Track 10 — The mathematics (a track of its own)
+
+Shafer, 2026-12-09: *"There should also be videos for each component of the
+mathematics."* One per component, and each **opens by saying so**: this one is
+about the mathematics, it is here for whoever wants it — clinicians,
+investigators, students, patients — and **you do not need any of it to
+understand the pharmacology**. That sentence is not a disclaimer, it is the
+invitation: it tells the viewer who stops here that they have lost nothing, and
+the viewer who stays what they are getting.
+
+These episodes need no app capture at all. They are equations and graphs, which
+means a different renderer — animated SVG built from the same sources the help
+pages use (`kind: mathematics`), closer to the Visualizer's own path than to
+Playwright's. They may be much shorter than fifteen minutes; most will be.
+
+| Episode | Subject |
+|---|---|
+| M1 | **Convolution and deconvolution** (below) |
+| M2 | Compartments, and what a rate constant is |
+| M3 | Why the sum of exponentials, and where the coefficients come from |
+| M4 | The effect site: one more compartment with no volume |
+| M5 | Context-sensitive decrement, computed |
+| M6 | Target-controlled infusion: the controller's arithmetic |
+| M7 | Saturable elimination, and why it is not a half-life |
+| M8 | Bayesian updating: the prior, the residual, and what "most probable" means |
+
+**M1, convolution and deconvolution**, in Shafer's own terms, which are the
+episode's spine:
+
+> Convolution is how you solve linear pharmacokinetics to predict the
+> concentration, given the disposition function and the input function.
+> "Linear" literally means that convolution applies. Deconvolution is how the
+> disposition function is estimated, given observations and a known input. It
+> is simply a rearrangement of the terms of convolution.
+
+That last sentence is the whole teaching point, and it is why the pair belongs
+in one episode rather than two: the same equation read in two directions. It is
+entirely synthesizable from equations and graphs — no app, no capture, no
+measurement — which also makes it the natural first episode of the track.
+
+### Track 11 — How stanpumpR was built (one episode)
+
+Shafer, 2026-12-09. One episode on building the program from papers and code:
+how a model gets from a PDF to a curve (the archive, the digest cards, the
+seven things a drug needs); **the role of Claude Code**, said plainly rather
+than implied; **adversarial audit by other LLMs** — what Gemini, ChatGPT,
+Devin and CodeRabbit have each caught, and the standing rule that an external
+review produces leads and never findings; and the **hardening against
+malicious attack**: that a bookmark link is untrusted input, what the Drug
+Library and the grids refuse, and why the Single Paper Review keeps nothing.
+
+It is the episode that answers "should I believe any of this?" by showing the
+machinery rather than asserting the conclusion.
+
 ---
 
 ## 3. The 15-minute episode blueprint
@@ -267,7 +322,7 @@ the curves, and the curves are the content.
 
 | Task | Tool | Why |
 |---|---|---|
-| Curriculum, manifests, narration | **Claude Code**, pointed at this repository | It reads the actual labels, units, scenario ids, drug library rows and function signatures. Every UI string in a manifest is checkable against the source, and §5.4 makes the build check them. |
+| Curriculum, manifests, narration | **Claude Code**, pointed at this repository | It reads the actual labels, units, scenario ids, drug library rows and function signatures. Every UI string in a manifest is checkable against the source, and §5.5 makes the build check them. |
 | Rough-cut critique | **Gemini** | Multimodal video ingestion: upload the rendered `.mp4` and get legibility, pacing and missed-unit notes by timestamp. |
 | Adversarial clinical read | **ChatGPT**, or a second Claude pass | Audits the narration for ambiguous clinical phrasing before audio is synthesized. |
 
@@ -282,7 +337,7 @@ endpoint that is not hosted — three errors a viewer would hit within seconds o
 following along, and none of them visible to the author. The failure mode of
 this particular project is not weak prose; it is confident detail about a
 program that moves weekly. An agent reading `R/`, `inst/app-help/` and
-`R/help-scenarios.R` cannot invent a checkbox, and §5.4 turns that from a habit
+`R/help-scenarios.R` cannot invent a checkbox, and §5.5 turns that from a habit
 into a build check. That is the whole of the reason, and it is narrow: it
 recommends repository access, not any particular model.
 
@@ -329,7 +384,65 @@ reuse them rather than invent a fourth way:
   commit (the help search index, `helpSearchIndexWrite()`). Video builds are the
   same kind of step.
 
-### 5.2 The manifest
+### 5.2 The storyboard is the episode
+
+Shafer, 2026-12-09: *"each episode should have a written audio track and a
+storyboard for the video. These should be in the repository, and publicly
+visible. The storyboard and accompanying text narrative will serve the same
+function as the digests. It exists in this format so it can easily be
+maintained as new ideas, new drugs, and new documentation is written."*
+
+So the authored thing is a **document**, not a data file:
+`videos/episodes/<nn>-<slug>.md` — Markdown, so GitHub renders it; YAML
+frontmatter for what the build needs; one `##` section per scene holding what
+is on screen, what the capture does, and the narration as prose. The machine
+reads it (`videos/build/storyboard.mjs`); nobody generates it. That is the
+digest-card arrangement exactly, and for the same reason: the readable record
+is the source, and the machine-readable form is derived.
+
+Three consequences worth stating:
+
+- **It is editable by hand, including for jokes.** Shafer: *"I'll likely edit
+  the storyboards to toss in wisecracks that I think I can get away with."*
+  The narration is ordinary paragraphs; nothing about the format punishes
+  rewriting a sentence. The directives are bold-labelled lines, so an edit to
+  the prose cannot break the machinery.
+- **It is the review surface.** A storyboard diff reads like a script, which
+  is what makes a change to an episode reviewable at all. A YAML diff does not.
+- **Videos are fully regenerable** as rendering improves (Shafer, the same
+  day), because the storyboard outlives any renderer: the thing kept in the
+  repository is the writing and the shot list, not the pixels.
+
+### 5.2.1 Checked against the documentation
+
+Shafer: *"It should all be directly linked to the written documentation. Just
+as pull requests keep the documentation linked to the stanpumpR code, pull
+requests should also be checked against the storyboards."*
+
+Each storyboard's frontmatter names the help pages it must stay true to:
+
+```yaml
+documents:
+  - quick-start
+  - reading-the-plot
+  - models/effect-site
+  - drugs/propofol
+  - scenarios/propofol-bolus
+```
+
+The checks hold every one of those to a page that exists, in the build and in
+the ordinary R suite — so a page that is renamed or removed fails the suite and
+names the episode. The link runs the other way too, and that is the point: a
+pull request that changes one of those pages is a pull request that has to look
+at the storyboard, because the episode is describing what that page says. An
+episode citing nothing is a warning, not an error, since the mathematics track
+may legitimately cite only `models/`.
+
+What the checks cannot do is notice that a page's *meaning* changed while its
+name stayed. That is a reviewer's job, and naming the pages in the frontmatter
+is what tells the reviewer where to look.
+
+### 5.3 The manifest the build derives
 
 One file per episode. Narration and interaction live together so the audio's
 measured duration sets the timing — nothing is hand-aligned.
@@ -366,9 +479,9 @@ Rules the schema should enforce:
   case. Clicking through a dose table is for the episodes that teach dose entry.
 - **`wait: idle`, never a sleep.** The harness already waits on the app's own
   state rather than the clock.
-- **Every `label` is a real string.** See §5.4.
+- **Every `label` is a real string.** See §5.5.
 
-### 5.3 Capture hazards particular to stanpumpR
+### 5.4 Capture hazards particular to stanpumpR
 
 Each of these will appear on camera if the manifest does not handle it:
 
@@ -403,7 +516,7 @@ runtime contract. A scene that is *expected* to need the time says so with
 `watch_seconds` (§3.3), so the script can cover the silence rather than leave
 it bare.
 
-### 5.4 What makes the videos un-stale
+### 5.5 What makes the videos un-stale
 
 This is the part that earns the pipeline. Three checks, run in CI beside the
 existing suites:
@@ -430,10 +543,10 @@ scheduled build against master, plus a manual build before a release, is the
 right cadence. Each output is stamped with `meta.build` so a viewer can tell
 which program version they are watching.
 
-### 5.5 Build stages
+### 5.6 Build stages
 
 1. `node videos/build/build.mjs --episode 1 --check` — validate the manifest,
-   resolve `built_against`, run the §5.4 checks. (`--check` with no `--episode`
+   resolve `built_against`, run the §5.5 checks. (`--check` with no `--episode`
    checks every manifest; the build takes no positional arguments.)
 2. Audio: for each scene, cache lookup, else ElevenLabs; record exact
    millisecond durations.
@@ -443,7 +556,7 @@ which program version they are watching.
    captions are never transcribed, and never wrong); burn in the intended-use
    strip and the build stamp.
 
-### 5.6 The render stack, assessed
+### 5.7 The render stack, assessed
 
 The first draft's tool list is mostly right. Where it is wrong, it is wrong by
 adding a tool the pipeline does not need.
@@ -568,6 +681,11 @@ and the manifests are where it is won or lost:
   is tired and doing their best.
 - **One flourish an episode, not one a minute.** Attenborough earns his wonder
   by spending it rarely.
+- **Wisecracks are welcome, and Shafer's are final.** He writes: *"Humor
+  throughout will be welcome. I'll likely edit the storyboards to toss in
+  wisecracks that I think I can get away with."* A joke he adds to a
+  storyboard stays; it is his series and his licence to spend. Do not trim one
+  for pacing, and do not ask the checks to police tone.
 
 ### 7.4 Pronunciation and units
 
@@ -654,7 +772,7 @@ pipeline is proved before the hard episodes:
 | Nothing on the 75 teaching scenarios | Every episode loads one; it is also what makes capture reproducible |
 | Nothing beyond anesthesia | Track 8; 394 doseable drugs in 23 categories, of which anesthesia is 41 |
 | Voice: an "elderly, refined British male natural-history narrator" | **Kept — the first draft was right**, and an intervening pass of this guide wrongly moved away from it. Refined to the Attenborough-and-Cleese brief (§7.2), as an original designed voice rather than any real narrator's, and given a name: Claude Shafer (§7.1) |
-| Remotion and Descript in the required path | Neither is needed once the manifest holds the narration (§5.6); the Visualizer renders its own episodes |
+| Remotion and Descript in the required path | Neither is needed once the storyboard holds the narration (§5.7); the Visualizer renders its own episodes |
 | Nothing on what makes an episode enjoyable | §3.1 and §3.3: every episode opens on a counterintuitive result |
 
 Three things in the first draft were right and are kept: no generative video
@@ -673,6 +791,12 @@ Settled, and recorded here so they are not reopened by accident:
 - **The narrator is Claude Shafer** (§7.1), in an original British voice to the
   Attenborough-and-Cleese brief (§7.2).
 
+- **Every episode is a storyboard in the repository** (§5.2), publicly visible,
+  edited by hand, and checked against the documentation it cites (§5.2.1).
+- **Fifteen minutes is a ceiling**, never a target (§1).
+- **There is a mathematics track** (track 10), each episode of which opens by
+  saying it is about the mathematics and that the pharmacology does not require
+  it; and **one episode on how stanpumpR was built** (track 11).
 - **Production stops after episode 1** until Shafer has watched it (2026-12-09).
   Nothing in §2 beyond episode 1 is written until then: the curriculum is a
   plan, not a commitment, and the first film is what tells us whether the
@@ -689,7 +813,7 @@ Still open:
    way; the question is what shape the other twenty-four take.
 2. **Where the manifests live**: `videos/` as above, or under `tools/` beside the
    Visualizer's build.
-3. **Whether a video build runs in CI** or only on demand (§5.4 recommends on
+3. **Whether a video build runs in CI** or only on demand (§5.5 recommends on
    demand, with CI checking only that the manifests still match the program).
 4. **Which designed voice candidate** Claude Shafer gets (§7.2), and whether you
    record the cold opens as yourself.

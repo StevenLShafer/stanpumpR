@@ -82,12 +82,35 @@ export function checkManifest(manifest, context) {
   }
 
   // --- the fifteen-minute contract (§1) ----------------------------------
-  const target = Number(manifest.runtime_target_minutes || 15);
+  // Fifteen minutes is a CEILING, not a target (Shafer, 2026-12-09: "Videos
+  // can be shorter than 15 minutes, but not longer than 15 minutes").  A short
+  // episode is a virtue for this audience, so there is no lower bound and
+  // nothing to warn about: an episode is as long as its one idea needs.
+  const limit = Number(manifest.runtime_max_minutes || manifest.runtime_target_minutes || 15);
   const estimate = estimatedMinutes(manifest);
-  if (estimate > target) {
-    errors.push(where(`runs about ${estimate.toFixed(1)} min against a ${target} min contract (${narrationWords(manifest)} words); split the episode rather than extend it`));
-  } else if (estimate < target - 4) {
-    warnings.push(where(`runs about ${estimate.toFixed(1)} min against a ${target} min contract; thin for a standalone episode`));
+  if (estimate > limit) {
+    errors.push(where(`runs about ${estimate.toFixed(1)} min against a ${limit} min ceiling (${narrationWords(manifest)} words); split the episode rather than extend it`));
+  }
+
+  // --- the documentation it must stay true to (Shafer, 2026-12-09) -------
+  // A storyboard cites the help pages it describes, so that a pull request
+  // which changes one of those pages is a pull request that has to look at
+  // the storyboard too, the way the orientation documents are held to the
+  // code.  A page that no longer exists is an episode describing something
+  // the program no longer says.
+  const documents = manifest.documents || [];
+  if (!documents.length) {
+    warnings.push(where('cites no `documents:`; an episode should name the help pages it must stay true to'));
+  }
+  for (const doc of documents) {
+    if (!existsSync(join(repoRoot(), 'inst', 'app-help', `${doc}.md`))) {
+      errors.push(where(`cites documentation "${doc}", which is not a page in inst/app-help/`));
+    }
+  }
+
+  // The promise: the one sentence the episode exists for (§3.1).
+  if (!manifest.promise) {
+    warnings.push(where('has no promise line (a `>` blockquote under the title)'));
   }
 
   // --- the scenario it loads ---------------------------------------------
@@ -119,7 +142,7 @@ export function checkManifest(manifest, context) {
       // The drug of the row being added, not the first drug the scene names:
       // a scene that highlights propofol and adds fentanyl was checking
       // fentanyl's units against propofol's (CodeRabbit, PR #1250).
-      const drug = (scenes.find(s => s.id === scene)?.edit_dose_table?.add_row?.drug);
+      const drug = scenes.find(s => s.id === scene)?.add_dose?.drug;
       const row = drug && context.drugs.get(drug);
       if (row && !String(row.Units).split(',').map(s => s.trim()).includes(value)) {
         errors.push(where(`scene "${scene}" gives ${drug} in "${value}", which is not among its Units`));
@@ -201,7 +224,7 @@ export function checkManifest(manifest, context) {
   // screenshot attached, which is not what fifteen of their minutes were for.
   const STATIC_SECONDS = 25;
   for (const scene of scenes) {
-    const acts = ['open', 'click', 'hover', 'highlight', 'edit_dose_table', 'open_help']
+    const acts = ['open', 'click', 'hover', 'highlight', 'add_dose', 'open_help']
       .some(k => scene[k] !== undefined);
     const seconds = words(scene.narration || '') / (WORDS_PER_MINUTE / 60)
       + Number(scene.pause_after || 0);

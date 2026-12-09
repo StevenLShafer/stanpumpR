@@ -12,6 +12,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readStoryboard } from './storyboard.mjs';
 
 export const WORDS_PER_MINUTE = 140;   // measured on this register, not a guess
 
@@ -29,7 +30,7 @@ export function repoRoot() {
 
 export function episodeFiles(only) {
   const dir = join(repoRoot(), 'videos', 'episodes');
-  const files = readdirSync(dir).filter(f => f.endsWith('.yaml')).sort();
+  const files = readdirSync(dir).filter(f => f.endsWith('.md')).sort();
   if (only === undefined || only === null) return files.map(f => join(dir, f));
   const n = String(only).padStart(2, '0');
   const hit = files.filter(f => f.startsWith(`${n}-`));
@@ -37,10 +38,17 @@ export function episodeFiles(only) {
   return hit.map(f => join(dir, f));
 }
 
-// YAML -> JSON through R.  `handlers` keeps every scalar a string so that a
-// time of `1` and a label of `Apply Changes` are read alike, and so that a
-// dose of 0 is never dropped as falsy downstream.
+// An episode is a storyboard (videos/build/storyboard.mjs): a Markdown
+// document holding the written audio track and the shot list, which is what
+// gets maintained and edited.  This reads it; nothing else in the pipeline
+// needs to know the format.
 export function readManifest(file) {
+  if (file.endsWith('.md')) return readStoryboard(file);
+  return readYamlManifest(file);
+}
+
+// Kept for the frontmatter and for any plain-YAML manifest.
+export function readYamlManifest(file) {
   const code = `
     x <- yaml::read_yaml(commandArgs(trailingOnly = TRUE)[1])
     cat(jsonlite::toJSON(x, auto_unbox = TRUE, null = "null", digits = NA))
@@ -97,6 +105,9 @@ export function uiStrings(manifest) {
   const out = [];
   for (const scene of manifest.scenes || []) {
     if (scene.click?.label) out.push({ scene: scene.id, kind: 'click', value: scene.click.label });
+    const dose = scene.add_dose;
+    if (dose?.drug) out.push({ scene: scene.id, kind: 'drug', value: dose.drug });
+    if (dose?.units) out.push({ scene: scene.id, kind: 'units', value: dose.units });
     if (scene.field?.label) out.push({ scene: scene.id, kind: 'field', value: scene.field.label });
     for (const key of ['highlight', 'hover', 'open_help']) {
       const drug = scene[key]?.panel || scene[key]?.drug;

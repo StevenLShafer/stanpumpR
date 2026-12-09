@@ -1,0 +1,426 @@
+---
+# The storyboard IS the episode: edit the narration here (wisecracks welcome),
+# and the build follows. videos/README.md explains the format.
+episode: 1
+slug: first-simulation
+title: Your first simulation, and why the effect site lags
+track: Reading the plot
+kind: app
+standalone: true
+runtime_max_minutes: 15
+scenario: propofol-bolus
+
+# The written documentation this episode must stay true to. A pull request
+# that changes one of these pages is a pull request that has to look here
+# (videos/README.md, "Checked against the documentation").
+documents:
+  - quick-start
+  - reading-the-plot
+  - models/effect-site
+  - drugs/propofol
+  - scenarios/propofol-bolus
+
+voice:
+  id: ${CLAUDE_SHAFER_VOICE_ID}
+  register: >
+    British, aristocratic, warm, faintly bemused. Received Pronunciation.
+    Unhurried. Amused by the pharmacology, never at the viewer.
+
+viewport:
+  width: 1920
+  height: 1080
+  zoom: 1.5
+
+# Every number spoken is resolved from the package at build time; none is
+# typed here. The patient comes from the scenario this episode loads.
+values:
+  dose_mg:
+    from: dose
+    drug: propofol
+    per_kg: 2
+    format: "%.0f"
+  tpeak:
+    from: drug
+    drug: propofol
+    field: tPeak
+    format: "%.1f"
+  band_low:
+    from: library
+    drug: propofol
+    column: Lower
+    format: "%.1f"
+  band_high:
+    from: library
+    drug: propofol
+    column: Upper
+    format: "%.0f"
+  threshold:
+    from: library
+    drug: propofol
+    column: endCe
+    format: "%.0f"
+  units:
+    from: library
+    drug: propofol
+    column: Concentration.Units
+    transform: concentration
+  weight:
+    from: scenario
+    field: weight
+    format: "%.0f"
+  height:
+    from: scenario
+    field: height
+    format: "%.0f"
+  age:
+    from: scenario
+    field: age
+    format: "%.0f"
+---
+
+# Episode 1 — Your first simulation, and why the effect site lags
+
+> The plasma peaks in seconds; the brain peaks a minute and a half later, and
+> the brain is the one you are treating.
+
+## 1. cold-open
+
+**On screen.** The finished plot, already drawn, before a word of interface is explained. Propofol's gold panel fills the frame.
+
+**Action.** `open: "?scenario=propofol-bolus"` `wait: idle`
+
+**Hold.** `pause_after: 2`
+
+I'm Claude Shafer. The voice is synthetic; the pharmacology is Steven
+Shafer's. Now. Here is a question you have already answered today, almost
+certainly without noticing. You give {{dose_mg}} milligrams of propofol to a
+{{weight}}-kilogram man. When, precisely, is he asleep? Not when the drug is
+in his blood. The blood is merely the delivery van. It is the brain we are
+addressing, and the brain, as we shall see, keeps its own schedule — one
+that is slower than the syringe and rather slower than most of us were
+taught. Fifteen minutes, and you will never look at an induction quite the
+same way again.
+
+## 2. the-dose-table
+
+**On screen.** Zoom to the dose table: one row, four columns. The units cell gets the longest look.
+
+**Action.** `highlight: { panel: propofol }`
+
+**Hold.** `pause_after: 2`
+
+The link you followed has filled this in already, which spares us both some
+typing, but look at what it filled in, because this is the whole interface.
+A dose table. Four columns. Which drug. At what time. How much. And in what
+units — and that last column is doing more work than it appears to, because
+it is where you choose whether you are giving a bolus, an infusion, or a
+target concentration for a pump to chase. One row here is propofol, at time
+zero, two milligrams per kilogram. That is the entire case.
+
+## 3. the-patient
+
+**On screen.** The Patient Profile in the sidebar, with the short list of fields this drug asks for.
+
+**Hold.** `pause_after: 1`
+
+And on the left, the patient. Weight, height, age, sex — and a great many
+fields you cannot currently see, which is deliberate. stanpumpR shows you a
+laboratory value or a genotype only when a drug in your dose table actually
+reads it.
+
+## 4. the-reference-patient
+
+**On screen.** Weight, height and age, read off the sidebar as the narrator says them.
+
+**Hold.** `pause_after: 1.5`
+
+Propofol does not ask about kidneys, so you are not asked either. The man we
+have here is {{weight}} kilograms, {{height}} centimetres, and {{age}} years
+old — which is a polite way of saying that he is nobody in particular. Your
+patient is somebody in particular, and we shall come to what that costs.
+
+## 5. the-panel
+
+**On screen.** The whole plot again, then the two lines in propofol's panel: dashed plasma, solid effect site.
+
+**Action.** `highlight: { panel: propofol }`
+
+**Hold.** `pause_after: 2.5`
+
+Now the plot. One panel for each drug; propofol is the gold one. Time in
+minutes along the bottom. Concentration up the side, in {{units}}. And there
+are two lines, which is the point of this episode. The dashed line is the
+concentration in the plasma. The solid line is the concentration at the
+effect site — which for propofol means the brain.
+
+## 6. the-plasma-spike
+
+**On screen.** The first four minutes, enlarged: the dashed line leaps and falls.
+
+**Action.** `highlight: { panel: propofol, minutes: [0, 4] }`
+
+**Hold.** `pause_after: 2`
+
+The dashed line does something dramatic and almost entirely useless. It
+leaps, at the moment of injection, to a concentration the patient will never
+see again, and then falls away as the drug distributes into tissue. If you
+were dosing from that line you would conclude the anesthetic was finished
+before the laryngoscope was out of its packet. And yet the plasma is the
+only thing we can actually sample. Rather a lot of pharmacology follows from
+that single inconvenience.
+
+## 7. the-effect-site
+
+**On screen.** The pointer rests at the effect-site peak; the hover readout shows both concentrations.
+
+**Action.** `hover: { panel: propofol, at_minutes: "{{tpeak}}" }`
+
+**Hold.** `pause_after: 3`
+
+The solid line is in no hurry whatsoever. It rises, crosses the falling
+plasma, and peaks at about {{tpeak}} minutes. That crossing point deserves a
+moment. Before it, the blood holds more drug than the brain. After it, the
+brain holds more than the blood — the blood is already taking the drug back.
+So the same plasma concentration means one thing on the way up and quite
+another on the way down, which is why a single blood level, by itself,
+cannot tell you how asleep somebody is.
+
+## 8. why-it-lags
+
+**On screen.** Still on the panel. Nothing moves — the narrator is explaining, not demonstrating.
+
+**Hold.** `pause_after: 1`
+
+Why the delay? Because between the plasma and the receptor there is a
+capillary, a membrane, a volume of brain water, and a certain reluctance.
+Drug must arrive, and arriving takes blood flow and time.
+
+## 9. one-number
+
+**On screen.** The solid line alone, enlarged, as the one rate constant is named.
+
+**Action.** `highlight: { panel: propofol }`
+
+**Hold.** `pause_after: 1.5`
+
+stanpumpR describes that reluctance with one number — a rate constant,
+written k-e-zero — and from it draws the solid line. One number for the
+whole journey. It is a shameless simplification, and it works remarkably
+well.
+
+## 10. tpeak
+
+**On screen.** The plot, held, while Schnider 1999 is credited.
+
+**Hold.** `pause_after: 1`
+
+In practice we do not measure that rate constant. We measure something a
+clinician can observe: how long after a bolus the effect is greatest. For
+propofol that is {{tpeak}} minutes, from work by Schnider and colleagues in
+nineteen ninety-nine.
+
+## 11. derived
+
+**On screen.** The pointer returns to the peak and the readout names the time.
+
+**Action.** `hover: { panel: propofol, at_minutes: "{{tpeak}}" }`
+
+**Hold.** `pause_after: 1.5`
+
+stanpumpR is given the time to peak effect and solves for the rate constant
+that produces it. The observable comes first; the parameter is derived from
+it. If you remember one thing about how this program is built, let it be
+that.
+
+## 12. the-hover
+
+**On screen.** The pointer travels slowly along the solid line, the readout changing with it.
+
+**Action.** `hover: { panel: propofol, at_minutes: "{{tpeak}}" }`
+
+**Hold.** `pause_after: 2`
+
+You need not squint at any of this. Put the pointer on the curve and
+stanpumpR tells you the time and both concentrations, in words, at that
+instant. Move along the solid line and you can read the brain's
+concentration minute by minute — which is, in effect, what the drug is doing
+to your patient while you are busy doing something else.
+
+## 13. what-it-changes
+
+**On screen.** The plot, undisturbed, through the three consequences.
+
+**Hold.** `pause_after: 1`
+
+So: what changes at the bedside? Three things, and they are why this film is
+fifteen minutes rather than fifty. One — the peak effect of a propofol bolus
+arrives about {{tpeak}} minutes after you give it, not at the end of the
+injection.
+
+## 14. two-and-three
+
+**On screen.** The panel enlarged as the third consequence is stated — the one the next scene commits.
+
+**Action.** `highlight: { panel: propofol }`
+
+**Hold.** `pause_after: 2`
+
+Two — when you are waiting for a condition to be met, you are waiting on the
+solid line, not the dashed one. Three — a second dose given before the first
+has peaked is not a top-up. It is an overdose, arriving late.
+
+## 15. stacking
+
+**On screen.** A second row is typed into the dose table: propofol, one minute, 1 mg/kg. The plot does not move.
+
+**Action.** `add_dose: { drug: propofol, time: 1, dose: 1, units: "mg/kg" }`
+
+**Hold.** `pause_after: 1`
+
+Let us commit that third sin deliberately, since it is so easily committed
+by accident. Half the dose again, one minute after the first. The patient
+moved, after all, and a minute feels like a very long time when somebody is
+watching you work.
+
+## 16. apply
+
+**On screen.** Apply Changes is clicked. The plot redraws.
+
+**Action.** `click: { label: "Apply Changes" }` `wait: idle`
+
+**Hold.** `pause_after: 2.5`
+
+And nothing happens. Which is not a fault; it is the program being careful.
+Edits to the dose table are a draft until you click Apply Changes. You will
+forget this once, decide stanpumpR is broken, and then remember. Let us save
+you the trouble.
+
+## 17. the-overshoot
+
+**On screen.** The first twenty minutes, enlarged: the solid line climbs past where it was going and comes down slowly.
+
+**Action.** `highlight: { panel: propofol, minutes: [0, 20] }`
+
+**Hold.** `pause_after: 3`
+
+There. The plasma spike you have seen before. But watch the solid line: it
+does not step up and settle. It climbs past where it was going, overshoots,
+and comes down slowly — because the second dose reaches the brain after the
+first has begun to leave it. The patient is not more asleep for one minute.
+He is more asleep for twenty. Every anesthesiologist has done this. The
+useful thing is to be able to see it.
+
+## 18. the-band
+
+**On screen.** The shaded band, enlarged, with both edges legible.
+
+**Action.** `highlight: { panel: propofol, element: band }`
+
+**Hold.** `pause_after: 2`
+
+One more feature of this plot, because it is on every plot you will ever
+draw here. The shaded ribbon, {{band_low}} to {{band_high}} {{units}}, is
+the band stanpumpR draws for propofol. Treat a band as a label on a drawer
+rather than a promise: what it means differs from drug to drug, and each
+drug's own page tells you which kind it is. For some drugs it is a measured
+therapeutic range. For propofol it is roughly the concentration at which
+most adults are anesthetized — which is not quite the same claim, and the
+difference matters.
+
+## 19. the-threshold
+
+**On screen.** The panel, held, while the threshold is named.
+
+**Hold.** `pause_after: 1`
+
+And there is a number underneath all this that we shall not open today.
+Every drug carries a threshold — for propofol, {{threshold}} {{units}} — and
+a tick-box called Time until threshold that will tell you when your patient
+is going to cross it, from wherever the curve happens to be.
+
+## 20. how-long
+
+**On screen.** Still on the panel. The next episode is promised, not shown.
+
+**Hold.** `pause_after: 1.5`
+
+That is the next film in this series, and it is the one that answers the
+question you are actually asked in theatre: how long?
+
+## 21. the-defaults
+
+**On screen.** The plot as it is, while the narrator confesses to having turned the plasma line on.
+
+**Hold.** `pause_after: 1`
+
+A small confession about what you have been looking at. When the program
+opens, that dashed plasma line is not drawn at all. I turned it on for this
+episode, because the two lines together are the lesson.
+
+## 22. the-argument
+
+**On screen.** The solid line alone, enlarged: the brain, which is the argument.
+
+**Action.** `highlight: { panel: propofol }`
+
+**Hold.** `pause_after: 1.5`
+
+But the default is deliberate, and it is an argument: stanpumpR shows you
+the brain, because the brain is what you are treating.
+
+## 23. provenance
+
+**On screen.** Propofol's own help page opens: the model, the investigators, the population.
+
+**Action.** `open_help: { drug: propofol }` `wait: idle`
+
+**Hold.** `pause_after: 2`
+
+Before we finish, the question that ought to have occurred to you by now.
+Where did this curve come from? Every drug here has a page that tells you —
+the model, the investigators, the patients it was fitted to, how old they
+were and how many there were. Propofol's is the Eleveld model. Read that
+page before you trust a curve, and particularly before you trust it for a
+patient who looks nothing whatsoever like the patients in the study.
+
+## 24. caveat
+
+**On screen.** The help page, held, on the population paragraph.
+
+**Hold.** `pause_after: 1`
+
+And the sentence I shall repeat in every one of these films, because it is
+the only one that can get a patient hurt. This is a prediction for a typical
+patient. It is not a measurement of your patient.
+
+## 25. the-spread
+
+**On screen.** Back to the plot, enlarged, for the sentence about half and double.
+
+**Action.** `highlight: { panel: propofol }`
+
+**Hold.** `pause_after: 2`
+
+Across the published models in this library the spread on clearance runs
+about a third either way, and your patient may sit at half this curve or at
+double it. The line is beautifully crisp. The patient, I'm afraid, is not.
+
+## 26. challenge
+
+**On screen.** The dose table and the age field, where the viewer is being sent.
+
+**Hold.** `pause_after: 1`
+
+So — something to try, and it will cost you sixty seconds. Delete that
+second dose. Give the whole {{dose_mg}} milligrams again, and this time
+change the patient's age to eighty-five before you press Apply.
+
+## 27. sign-off
+
+**On screen.** The plot, whole, as it was at the start.
+
+**Hold.** `pause_after: 1`
+
+Watch what happens to the height of the solid line, and to when it peaks.
+Then ask yourself what dose you would actually have drawn up. I'm Claude
+Shafer. Thank you for your fifteen minutes.

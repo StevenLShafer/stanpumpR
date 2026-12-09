@@ -8,11 +8,35 @@ decisions behind this).
 
 ```
 videos/
-  episodes/<nn>-<slug>.yaml    the episode: scenes, narration, interactions
+  episodes/<nn>-<slug>.md      the storyboard: the episode itself
   build/                       the pipeline
   cache/audio/<sha256>.mp3     synthesized narration, keyed by text + voice
   out/Episode_<nn>.mp4         the film, and its .srt
 ```
+
+## The storyboard is the episode
+
+An episode is a document, not a data file: Markdown so GitHub renders it, YAML
+frontmatter for what the build needs, one `##` section per scene. Edit the
+narration freely — including to add a wisecrack; the directives are the
+bold-labelled lines, so prose edits cannot break the machinery.
+
+```markdown
+## 16. apply
+
+**On screen.** Apply Changes is clicked. The plot redraws.
+**Action.** `click: { label: "Apply Changes" }` `wait: idle`
+**Hold.** `pause_after: 2.5`
+
+And nothing happens. Which is not a fault; it is the program being careful.
+Edits to the dose table are a draft until you click Apply Changes.
+```
+
+Everything that is not a directive is spoken, in order, as written. The
+frontmatter carries the episode's identity, the scenario it loads, the
+`documents:` it must stay true to, and the `values:` resolved from the package.
+`videos/build/storyboard.mjs` is the only parser; the R tests read the
+storyboards through it rather than reimplementing the format.
 
 `cache/` and `out/` are not committed.
 
@@ -28,12 +52,14 @@ the values are resolved against the package, so a check takes about twenty
 seconds. It holds every manifest to the program as it is now:
 
 - every `scenario:` is a live scenario in `R/help-scenarios.R`;
+- every page named in `documents:` exists in `inst/app-help/`, so an episode
+  cannot outlive the documentation it describes;
 - every UI string a scene quotes (`click`, `panel`, `field`) exists in `R/` or
   `inst/www/`;
 - every `{{value}}` in narration is declared in `values:` and actually resolves
   against the package — a renamed column or PK field fails here, not at the
   render;
-- the episode fits its runtime contract (§1 of the guide: fifteen minutes);
+- the episode is within the fifteen-minute ceiling (shorter is fine);
 - each episode is self-contained: no scene refers the viewer to another episode
   as a prerequisite.
 
@@ -83,12 +109,13 @@ own MP4 in the browser. See `docs/video-series.md` §5.6.
 
 ## Writing an episode
 
-1. Copy `episodes/01-first-simulation.yaml`.
+1. Copy `episodes/01-first-simulation.md`.
 2. Pick the scenario it loads. There are 75; `?scenario=<id>` opens one
    directly, which is both how the episode avoids typing on camera and how the
    capture stays reproducible.
-3. Write the narration in the register `docs/video-series.md` §7.2–7.3 sets out:
+3. Name in `documents:` the help pages the episode must stay true to.
+4. Write the narration in the register `docs/video-series.md` §7.2–7.3 sets out:
    British, warm, a little bemused; short sentences; understate the surprise.
-4. Put every number in `values:`. If a number cannot be resolved from the
+5. Put every number in `values:`. If a number cannot be resolved from the
    program, do not say it.
-5. `--check` until clean, then `--all`.
+6. `--check` until clean, then `--all`.

@@ -25,8 +25,21 @@ suppressWarnings(suppressMessages({
 }))
 
 args <- commandArgs(trailingOnly = TRUE)
-if (!length(args)) stop("give a manifest path")
-manifest <- yaml::read_yaml(args[[1]])
+if (!length(args)) stop("give a storyboard path")
+
+# An episode is a storyboard: Markdown with YAML frontmatter
+# (videos/build/storyboard.mjs).  Only the frontmatter is YAML, so read the
+# block between the first two `---` lines; a plain .yaml manifest is read whole.
+readStoryboardFrontmatter <- function(path) {
+  if (!grepl("[.]md$", path)) return(yaml::read_yaml(path))
+  lines <- readLines(path, warn = FALSE, encoding = "UTF-8")
+  fences <- which(trimws(lines) == "---")
+  if (length(fences) < 2 || fences[[1]] != 1L)
+    stop(path, " has no YAML frontmatter")
+  yaml::yaml.load(paste(lines[(fences[[1]] + 1):(fences[[2]] - 1)], collapse = "\n"))
+}
+
+manifest <- readStoryboardFrontmatter(args[[1]])
 values <- manifest$values
 if (is.null(values)) values <- list()
 
