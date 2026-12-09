@@ -369,7 +369,13 @@ getDrugPK <- function(
   # covariate function at all -- an inhaled gas, which belongs on the gas path
   # and never reaches here -- still fails with R's own "could not find
   # function", which is what test-gas-routing.R pins.
+  pediatricScalingTraceReset()
   X <- if (is.null(model)) do.call(drug, covariates) else model
+  # An adult model's clearance scaled to a child under 5 by size alone
+  # (R/pediatricScaling.R): read before anything else calls a model
+  adultScalingInChild <- is.null(model) &&
+    pediatricScalingFlag(drug, X[["modelChosen"]], pediatricScalingTraceRecorded())
+  adultScalingRoutes <- pediatricScalingTraceRoutes()
   # The Bayesian update (R/bayesian.R): the patient's own clearance and
   # volume, estimated from measured concentrations, as multiples of the
   # model's.  Applied to the model's parameters before anything is derived
@@ -1442,6 +1448,10 @@ getDrugPK <- function(
   # help and the notification; NULL at normal physiology or without a row.
   out$physiology <- X[["physiology"]]
   out$slidersSkipped <- if (slidersSkipped) TRUE else NULL
+  # Adult clearance scaled to a child under 5 (R/pediatricScaling.R), for the
+  # notice above the plot
+  out$adultScalingInChild <- if (adultScalingInChild) TRUE else NULL
+  out$adultScalingRoutes <- if (adultScalingInChild) adultScalingRoutes else NULL
   # The library rows the PK was built with, so that a rebuild from the model
   # (pkRebuildArgs(): doseSizePK(), asmSegmentPK()) builds it with them again
   out$drugDefaults <- drugDefaults

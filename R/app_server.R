@@ -3056,8 +3056,17 @@ app_server <- function(input, output, session) {
     # (said in the plot area instead when nothing is drawn)
     if (!is.null(tryCatch(hypoxiaNothingShown(), error = function(e) NULL))) return(NULL)
     awake <- tryCatch(macAwakeNotice(), error = function(e) NULL)
-    if (is.null(notice) && is.null(delivery) && is.null(awake)) return(NULL)
+    # An adult model's clearance scaled to a child under 5 by size alone
+    # (R/pediatricScaling.R; Shafer, 2026-12-08)
+    child <- tryCatch(pediatricScalingMessage(
+                        pediatricScalingDrugs(bayesUpdate()$drugs, doseTableClean())),
+                      error = function(e) NULL)
+    if (is.null(notice) && is.null(delivery) && is.null(awake) && is.null(child))
+      return(NULL)
     tagList(
+      if (!is.null(child))
+        div(class = "alert alert-warning m-2 p-2", role = "alert",
+            id = "pediatricScalingNotice", child),
       if (!is.null(awake))
         div(class = "alert alert-warning m-2 p-2", role = "alert", id = "macAwakeNotice", awake),
       if (!is.null(notice)) div(class = "alert alert-danger m-2 p-2", role = "alert", notice),
