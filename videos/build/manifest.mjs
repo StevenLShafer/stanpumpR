@@ -1,0 +1,122 @@
+// Loading and validating an episode manifest.
+//
+// The manifest is YAML, and the parser is R's: `yaml` is already a pinned
+// dependency (renv.lock) and the build needs Rscript anyway to resolve
+// `values:` and to start the app, so there is no JS YAML dependency to install
+// or to keep in step.  See videos/README.md.
+//
+// Rscript is run WITHOUT --vanilla throughout: the project's .Rprofile is what
+// activates renv, and without it the package's imports are not on the library
+// path (mirai, shiny, httr2).  This cost one debugging round; leave it alone.
+
+import { execFileSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+export const WORDS_PER_MINUTE = 140;   // measured on this register, not a guess
+
+// Rscript is not on PATH on the maintainer's Windows machine; the grids suite
+// takes the same environment variable.
+export function rscript() {
+  if (process.env.RSCRIPT) return process.env.RSCRIPT;
+  const windows = 'C:/Program Files (x86)/R/R-4.6.1/bin/x64/Rscript.exe';
+  return existsSync(windows) ? windows : 'Rscript';
+}
+
+export function repoRoot() {
+  return join(import.meta.dirname, '..', '..');
+}
+
+export function episodeFiles(only) {
+  const dir = join(repoRoot(), 'videos', 'episodes');
+  const files = readdirSync(dir).filter(f => f.endsWith('.yaml')).sort();
+  if (only === undefined || only === null) return files.map(f => join(dir, f));
+  const n = String(only).padStart(2, '0');
+  const hit = files.filter(f => f.startsWith(`${n}-`));
+  if (!hit.length) throw new Error(`no manifest for episode ${only} in ${dir}`);
+  return hit.map(f => join(dir, f));
+}
+
+// YAML -> JSON through R.  `handlers` keeps every scalar a string so that a
+// time of `1` and a label of `Apply Changes` are read alike, and so that a
+// dose of 0 is never dropped as falsy downstream.
+export function readManifest(file) {
+  const code = `
+    x <- yaml::read_yaml(commandArgs(trailingOnly = TRUE)[1])
+    cat(jsonlite::toJSON(x, auto_unbox = TRUE, null = "null", digits = NA))
+  `;
+  let out;
+  try {
+    out = execFileSync(rscript(), ['-e', code, file], {
+      encoding: 'utf8', maxBuffer: 32 * 1024 * 1024
+    });
+  } catch (e) {
+    const msg = (e.stderr || e.message || '').toString().trim();
+    throw new Error(`could not read ${file} with ${rscript()}:\n${msg}`);
+  }
+  const manifest = JSON.parse(out);
+  manifest.__file = file;
+  return manifest;
+}
+
+export function expandEnv(value) {
+  if (typeof value !== 'string') return value;
+  return value.replace(/\$\{([A-Z0-9_]+)\}/g, (_, name) => process.env[name] ?? '');
+}
+
+// Every {{token}} a scene's narration asks for.
+export function tokensIn(text) {
+  return [...String(text).matchAll(/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g)].map(m => m[1]);
+}
+
+export function interpolate(text, values) {
+  return String(text).replace(/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g, (whole, name) => {
+    if (!(name in values)) throw new Error(`unresolved value {{${name}}}`);
+    return values[name];
+  });
+}
+
+export function words(text) {
+  return String(text).trim().split(/\s+/).filter(Boolean).length;
+}
+
+export function narrationWords(manifest) {
+  return (manifest.scenes || []).reduce((n, s) => n + words(s.narration || ''), 0);
+}
+
+export function estimatedMinutes(manifest) {
+  const spoken = narrationWords(manifest) / WORDS_PER_MINUTE;
+  const pauses = (manifest.scenes || [])
+    .reduce((n, s) => n + Number(s.pause_after || 0), 0) / 60;
+  return spoken + pauses;
+}
+
+// The strings a scene asserts exist in the program.  Collected here so the
+// checks and the capture driver agree on what a scene is allowed to name.
+export function uiStrings(manifest) {
+  const out = [];
+  for (const scene of manifest.scenes || []) {
+    if (scene.click?.label) out.push({ scene: scene.id, kind: 'click', value: scene.click.label });
+    if (scene.field?.label) out.push({ scene: scene.id, kind: 'field', value: scene.field.label });
+    for (const key of ['highlight', 'hover', 'open_help']) {
+      const drug = scene[key]?.panel || scene[key]?.drug;
+      if (drug) out.push({ scene: scene.id, kind: 'drug', value: drug });
+    }
+    const added = scene.edit_dose_table?.add_row;
+    if (added?.drug) out.push({ scene: scene.id, kind: 'drug', value: added.drug });
+    if (added?.units) out.push({ scene: scene.id, kind: 'units', value: added.units });
+  }
+  return out;
+}
+
+export function sourceHaystack() {
+  const root = repoRoot();
+  const files = [];
+  for (const dir of [join(root, 'R'), join(root, 'inst', 'www')]) {
+    if (!existsSync(dir)) continue;
+    for (const f of readdirSync(dir)) {
+      if (/\.(R|js)$/i.test(f)) files.push(join(dir, f));
+    }
+  }
+  return files.map(f => readFileSync(f, 'utf8')).join('\n');
+}

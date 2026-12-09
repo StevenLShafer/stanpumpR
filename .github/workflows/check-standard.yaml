@@ -111,9 +111,14 @@ jobs:
           # its own comment said "CI runs it on every pull request".  Same defect
           # as test-agent-docs.R above, found while adding the check that no row
           # silently leaves the register.
+          # test-video-manifests.R joined on 2026-12-09: it reads videos/,
+          # which .Rbuildignore keeps out too, and it is the half of the video
+          # pipeline's promise that must be unmissable -- an episode asserting
+          # something the program no longer does has to turn this suite red.
           for (f in c("test-agent-docs.R", "test-workflow-security.R",
                       "test-carbon-repository-audit.R",
-                      "test-pending-work-register.R"))
+                      "test-pending-work-register.R",
+                      "test-video-manifests.R"))
             testthat::test_file(file.path("tests", "testthat", f),
                                 reporter = "summary",
                                 stop_on_failure = TRUE)

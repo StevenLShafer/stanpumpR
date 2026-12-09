@@ -1,0 +1,216 @@
+// The checks that keep the series true to the program (docs/video-series.md
+// §5.4).  They run without a browser, a voice key or ffmpeg, and they are
+// mirrored in R (tests/testthat/test-video-manifests.R) so that the ordinary
+// suite goes red when the program moves under an episode.
+
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  estimatedMinutes, narrationWords, readManifest, repoRoot,
+  sourceHaystack, tokensIn, uiStrings, words, WORDS_PER_MINUTE
+} from './manifest.mjs';
+
+const VALUE_SOURCES = ['drug', 'library', 'dose', 'engine'];
+
+// Digit-bearing names a clinician reads as a word, not as a quantity.
+const DIGIT_WORDS = [
+  'CYP2D6', 'CYP2C19', 'CYP2C9', 'CYP2B6', 'CYP4F2', 'VKORC1',
+  'SpO2', 'PaO2', 'PaCO2', 'FiO2', 'EtO2', 'CO2', 'O2', 'N2O',
+  'k-e-zero', 'V1', 'V2', 'V3', '1:1', '1:1.5', '1:2', '1:3', '1:4'
+];
+
+// Narration that makes another episode a prerequisite.  Cross-references are
+// invitations; every episode is somebody's first (§1).
+const PREREQUISITE_PHRASES = [
+  'as we saw', 'as we discussed', 'in the previous episode', 'in the last episode',
+  'if you watched', 'earlier in this series', 'as you will remember from',
+  'in episode'
+];
+
+function scenarioIds() {
+  const file = join(repoRoot(), 'R', 'help-scenarios.R');
+  const src = readFileSync(file, 'utf8');
+  return new Set([...src.matchAll(/helpScenario\(\s*\n?\s*"([^"]+)"/g)].map(m => m[1]));
+}
+
+function drugLibrary() {
+  const file = join(repoRoot(), 'inst', 'extdata', 'drugDefaults_global.csv');
+  const lines = readFileSync(file, 'utf8').split(/\r?\n/).filter(Boolean);
+  const head = splitCsv(lines[0]).map(h => h.replace(/^﻿/, ''));
+  const rows = lines.slice(1).map(line => {
+    const cells = splitCsv(line);
+    return Object.fromEntries(head.map((h, i) => [h, cells[i] ?? '']));
+  });
+  return new Map(rows.filter(r => r.Drug).map(r => [r.Drug, r]));
+}
+
+function splitCsv(line) {
+  const out = [];
+  let cur = '', quoted = false;
+  for (const ch of line) {
+    if (ch === '"') { quoted = !quoted; continue; }
+    if (ch === ',' && !quoted) { out.push(cur); cur = ''; continue; }
+    cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+
+export function checkManifest(manifest, context) {
+  const errors = [], warnings = [];
+  const file = manifest.__file;
+  const where = m => `${file.split(/[\\/]/).pop()}: ${m}`;
+
+  const scenes = manifest.scenes || [];
+  if (!scenes.length) errors.push(where('no scenes'));
+
+  // --- the episode's own shape -------------------------------------------
+  for (const key of ['episode', 'slug', 'title', 'track']) {
+    if (manifest[key] === undefined) errors.push(where(`missing \`${key}:\``));
+  }
+
+  const ids = new Set();
+  for (const scene of scenes) {
+    if (!scene.id) { errors.push(where('a scene has no id')); continue; }
+    if (ids.has(scene.id)) errors.push(where(`two scenes share the id "${scene.id}"`));
+    ids.add(scene.id);
+    if (!scene.narration) errors.push(where(`scene "${scene.id}" has no narration`));
+    if (words(scene.narration || '') > 190) {
+      warnings.push(where(`scene "${scene.id}" is ${words(scene.narration)} words; split it (§3.3: short sentences)`));
+    }
+  }
+
+  // --- the fifteen-minute contract (§1) ----------------------------------
+  const target = Number(manifest.runtime_target_minutes || 15);
+  const estimate = estimatedMinutes(manifest);
+  if (estimate > target) {
+    errors.push(where(`runs about ${estimate.toFixed(1)} min against a ${target} min contract (${narrationWords(manifest)} words); split the episode rather than extend it`));
+  } else if (estimate < target - 4) {
+    warnings.push(where(`runs about ${estimate.toFixed(1)} min against a ${target} min contract; thin for a standalone episode`));
+  }
+
+  // --- the scenario it loads ---------------------------------------------
+  if (manifest.scenario) {
+    if (!context.scenarios.has(manifest.scenario)) {
+      errors.push(where(`scenario "${manifest.scenario}" is not in R/help-scenarios.R`));
+    }
+  }
+  for (const scene of scenes) {
+    const open = scene.open;
+    if (typeof open === 'string') {
+      const hit = open.match(/[?&]scenario=([^&]+)/);
+      if (hit && !context.scenarios.has(hit[1])) {
+        errors.push(where(`scene "${scene.id}" opens scenario "${hit[1]}", which is not in R/help-scenarios.R`));
+      }
+    }
+  }
+
+  // --- every string a scene names must exist in the program --------------
+  for (const { scene, kind, value } of uiStrings(manifest)) {
+    if (kind === 'drug') {
+      const row = context.drugs.get(value);
+      if (!row) {
+        errors.push(where(`scene "${scene}" names drug "${value}", which is not in drugDefaults_global.csv`));
+      } else if (!row.Category) {
+        errors.push(where(`scene "${scene}" doses "${value}", which has no Category and so cannot be entered`));
+      }
+    } else if (kind === 'units') {
+      const drug = [...uiStrings(manifest)].find(u => u.scene === scene && u.kind === 'drug')?.value;
+      const row = drug && context.drugs.get(drug);
+      if (row && !String(row.Units).split(',').map(s => s.trim()).includes(value)) {
+        errors.push(where(`scene "${scene}" gives ${drug} in "${value}", which is not among its Units`));
+      }
+    } else if (!context.source.includes(value)) {
+      errors.push(where(`scene "${scene}" names "${value}", which appears nowhere in R/ or inst/www/`));
+    }
+  }
+
+  // --- numbers come from the program, never from the narration -----------
+  const declared = Object.keys(manifest.values || {});
+  const used = new Set();
+  for (const scene of scenes) {
+    for (const token of tokensIn(scene.narration || '')) {
+      used.add(token);
+      if (!declared.includes(token)) {
+        errors.push(where(`scene "${scene.id}" uses {{${token}}}, which is not declared in \`values:\``));
+      }
+    }
+    for (const key of ['hover', 'highlight']) {
+      for (const token of tokensIn(JSON.stringify(scene[key] ?? ''))) {
+        used.add(token);
+        if (!declared.includes(token)) {
+          errors.push(where(`scene "${scene.id}" uses {{${token}}} in \`${key}\`, which is not declared`));
+        }
+      }
+    }
+  }
+  for (const name of declared) {
+    if (!used.has(name)) warnings.push(where(`\`values.${name}\` is declared and never used`));
+    const source = manifest.values[name]?.from;
+    if (!VALUE_SOURCES.includes(source)) {
+      errors.push(where(`\`values.${name}.from\` is "${source}"; expected one of ${VALUE_SOURCES.join(', ')}`));
+    }
+  }
+
+  for (const scene of scenes) {
+    const bare = String(scene.narration || '')
+      .replace(/\{\{[^}]*\}\}/g, ' ')
+      .replace(new RegExp(DIGIT_WORDS.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g'), ' ');
+    const digits = bare.match(/\d[\d.,:]*/g);
+    if (digits) {
+      warnings.push(where(`scene "${scene.id}" speaks the bare number${digits.length > 1 ? 's' : ''} ${digits.join(', ')}; spell it in words if it is prose, or resolve it through \`values:\` if it comes from the program`));
+    }
+  }
+
+  // --- pacing: how long the picture may sit still (§3.3) -----------------
+  // A scene with no action is a frozen frame for the length of its narration.
+  // Past about half a minute the viewer is listening to a podcast with a
+  // screenshot attached, which is not what fifteen of their minutes were for.
+  const STATIC_SECONDS = 25;
+  for (const scene of scenes) {
+    const acts = ['open', 'click', 'hover', 'highlight', 'edit_dose_table', 'open_help']
+      .some(k => scene[k] !== undefined);
+    const seconds = words(scene.narration || '') / (WORDS_PER_MINUTE / 60)
+      + Number(scene.pause_after || 0);
+    if (!acts && seconds > STATIC_SECONDS) {
+      warnings.push(where(`scene "${scene.id}" holds a still frame for about ${Math.round(seconds)}s with no action; give it something to look at or split it (§3.3)`));
+    }
+  }
+
+  // --- standalone (§1) ---------------------------------------------------
+  if (manifest.standalone !== false) {
+    for (const scene of scenes) {
+      const text = String(scene.narration || '').toLowerCase();
+      for (const phrase of PREREQUISITE_PHRASES) {
+        if (text.includes(phrase)) {
+          errors.push(where(`scene "${scene.id}" says "${phrase}"; a standalone episode may invite the viewer to another, never require one`));
+        }
+      }
+    }
+  }
+
+  return { errors, warnings, estimate };
+}
+
+export function checkAll(files) {
+  const context = {
+    scenarios: scenarioIds(),
+    drugs: drugLibrary(),
+    source: sourceHaystack()
+  };
+  if (!context.scenarios.size) throw new Error('read no scenarios from R/help-scenarios.R');
+
+  let errors = 0, warnings = 0;
+  for (const file of files) {
+    if (!existsSync(file)) { console.error(`missing ${file}`); errors++; continue; }
+    const manifest = readManifest(file);
+    const result = checkManifest(manifest, context);
+    const name = file.split(/[\\/]/).pop();
+    console.log(`\n${name} — episode ${manifest.episode}, ${narrationWords(manifest)} words, about ${result.estimate.toFixed(1)} min`);
+    for (const w of result.warnings) { console.log(`  warning  ${w}`); warnings++; }
+    for (const e of result.errors) { console.log(`  ERROR    ${e}`); errors++; }
+    if (!result.errors.length && !result.warnings.length) console.log('  clean');
+  }
+  console.log(`\n${errors} error${errors === 1 ? '' : 's'}, ${warnings} warning${warnings === 1 ? '' : 's'}`);
+  return errors === 0;
+}

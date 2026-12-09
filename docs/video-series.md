@@ -1,0 +1,672 @@
+# The stanpumpR video series: production and scripting guide
+
+Revised 2026-12-08 against master `f649d961`. It replaces the six-episode draft
+(`stanpumpr_video_guide.md`, Google Drive, 2026-12-09 08:23 UTC), whose feature
+list described the program as it stood in about October 2026. What changed and
+why is in [§10](#10-what-changed-from-the-first-draft).
+
+**The governing principle: the videos are generated from scripts in this
+repository, and are regenerated, never re-recorded.** stanpumpR gains features
+weekly. A video recorded by hand is stale the moment a label moves, and nobody
+re-records a 15-minute take to fix one sentence. So every episode is a manifest
+in the repository, the build renders audio and screen capture from it, and a
+later build against a later commit produces the current video. A video carries
+the commit it was built from, as the app and its API already do
+(`stanpumpRBuild()$commit`). Section 5 is the pipeline; section 6 is the manual
+fallback, kept only for what cannot be driven from a manifest.
+
+---
+
+## 1. Audience, and the three interfaces
+
+| Interface | What it is | In the series |
+|---|---|---|
+| `stanpumpr.io` | The Shiny web app. Everything below is reachable from it. | Tracks 1–9 |
+| The R package | `run_app()`, `run_gas_app()`, `simulateDrugsWithCovariates()`, `simulateGasesBatch()` | Episode 30 |
+| The HTTP services | The Simulation API (`POST /simulate`, `GET /drugs`, `GET /health`) and the TCI API (`/tci/v1`) | Episode 30 |
+
+### The viewer
+
+**Physicians, and above all physicians in clinical training.** A resident, a
+fellow, a registrar. Not patients, not pharmacologists, not programmers — the
+programming episode exists because some of them will want it, not because the
+series is for them.
+
+That one decision settles most of the production questions below:
+
+- **Fifteen minutes is the contract.** A 15-minute video gets watched; a
+  45-minute video does not. No episode runs long "because the topic needs it";
+  the topic gets split.
+- **Every episode stands alone.** A resident does not start at episode 1 and
+  work through to 30. They watch the one that matches the case they have
+  tomorrow, at 22:00, on a phone, once. So: no episode may depend on having seen
+  another, each re-establishes its own setup in a sentence, and cross-references
+  are invitations, never prerequisites. The series is a reference library of
+  thirty standalone films, not a course to complete.
+- **The payoff comes early.** A viewer who is unsure whether this is worth
+  fifteen minutes decides at about minute two. The counterintuitive result
+  (§3.1) is stated in the cold open, not saved for the end.
+- **It has to change what they do tomorrow.** A resident's time is the scarcest
+  thing in the series' economics. Every episode must leave one decision made
+  differently — a dose, a flow, a wait, a warning noticed.
+
+### If a resident watches only six
+
+Name this path in the series description, because most will take it:
+
+1. **Episode 1** — plasma against effect site. Nothing else makes sense first.
+2. **Episode 2** — Time until threshold: when will this patient move, breathe, wake?
+3. **Episode 3** — context-sensitive recovery: why the four-hour case is not the one-hour case.
+4. **Episode 12** — opioids lower MAC, and the MAC-awake trap. The safety episode.
+5. **Episode 20** — emergence, done properly.
+6. **Episode 29** — when not to trust the line.
+
+Then episode 17 (low flow) for anyone running a circle, and episode 14 (TCI) for
+the concept — no TCI pump is marketed in the United States, so for a US resident
+that one is conceptual rather than practical, and the episode should say so in
+its first thirty seconds rather than lose them at minute four.
+
+---
+
+## 2. The curriculum: 30 episodes of 15 minutes in nine tracks
+
+Each episode names the teaching scenario it loads. A scenario is a deep link,
+`https://stanpumpr.io/?scenario=<id>`, which opens a fresh session with that
+case already entered, and skips the startup drug menu and the welcome. There are
+75 of them in 12 groups (`R/help-scenarios.R`), each with its own help page, so
+most episodes need no dose typed on camera at all — which is also what makes
+them reproducible (§5).
+
+The tracks group the library for browsing; they are not a sequence. Any episode
+is somebody's first.
+
+### Track 1 — Reading the plot (3)
+
+| # | Title | Features | Anchor case | Loads |
+|---|---|---|---|---|
+| 1 | **Your first simulation, and why the effect site lags** | Dose table, **Apply Changes**, the plot's panels, plasma against effect site, time to peak effect | A 2 mg/kg propofol bolus: the plasma peaks at once, the brain a minute and a half later | `propofol-bolus` |
+| 2 | **Time until threshold** | **Time until threshold** in Graph Options, Settings → Drug Thresholds, the right-hand edge labels | A rocuronium intubating dose: when will this patient twitch? | `rocuronium-recovery` |
+| 3 | **Context-sensitive recovery** | Multi-row infusion schedules, the threshold line after a short and a long infusion | Four opioids, one infusion length each: why fentanyl and remifentanil part company | `context-sensitive-opioids` |
+
+Note the vocabulary: the program says **Time until threshold**. It is not called
+a decrement time or a recovery line anywhere in the UI, and a script that says
+so sends the viewer looking for a control that does not exist.
+
+### Track 2 — The patient (3)
+
+| # | Title | Features | Anchor case | Loads |
+|---|---|---|---|---|
+| 4 | **Age, and the patient who is not 35** | Patient Profile, the reference patient, per-drug help pages | The same propofol dose in a 25-year-old, an 85-year-old and a five-year-old | `age-and-propofol`, `child-propofol` |
+| 5 | **Body size: total weight against fat-free mass** | **Adjust weight to fat-free mass**, Al-Sallami FFM, the BSA/BMI readout under Sex | A 150 kg patient dosed by total weight; then the James parabola the TCI pumps use | `obesity-fat-free-mass`, `james-lean-body-mass` |
+| 6 | **Laboratory values and genotypes** | Serum creatinine, albumin, AST, pregnancy, CYP 2D6/2C19/2C9/2B6, VKORC1, race and ethnicity — each shown only while a drug reads it | Remifentanil in labour; methadone in a CYP2B6 poor metabolizer | `remifentanil-labour`, `methadone-cyp2b6` |
+
+Episode 6 should say plainly what the fields' appearing and disappearing means:
+a field is shown only while a drug in the dose table reads it
+(`relevantFields()`), so an empty Patient Profile is not a stripped-down app.
+
+### Track 3 — Routes and formulations (4)
+
+| # | Title | Features | Anchor case | Loads |
+|---|---|---|---|---|
+| 7 | **Oral drugs: absorption sets the pace** | PO units, lag, the **Depot** panel under Peripheral compartments | Oral oxycodone against the intravenous curve | `oral-oxycodone`, `oral-morphine-depot` |
+| 8 | **When twice the dose is not twice the drug** | Dose-dependent bioavailability | Gabapentin 600 against 1200 mg, with pregabalin as the linear control | `gabapentin-saturable-absorption`, `pregabalin-linear-absorption` |
+| 9 | **Blocks and depots: regional anesthesia** | RA route, two-depot absorption, perineural infusions | A nerve block, a fast and a slow depot, and the same dose into a vein | `regional-anesthesia-absorption`, `lidocaine-intravascular-injection` |
+| 10 | **Prodrugs, metabolites and the ones that only hurt** | Metabolite panels, toxic-metabolite panels (red strips), parent + metabolite sums | Codeine in three CYP2D6 phenotypes; tramadol and desmetramadol; lidocaine with MEGX | `codeine-cyp2d6`, `tramadol-oral` |
+
+### Track 4 — Interactions (3)
+
+| # | Title | Features | Anchor case | Loads |
+|---|---|---|---|---|
+| 11 | **Propofol and an opioid: synergy on one picture** | The **Interaction** plot under Additional plots, % MEAC | TIVA: propofol with remifentanil, and what the interaction surface says about the pair | `tiva-remifentanil-propofol` |
+| 12 | **Opioids lower MAC — and the MAC-awake trap** | **Include opioid – MAC interaction**, the MAC panel's agent-alone and MAC-awake lines, the warning above the plot | An opioid carrying the MAC while the agent alone sits below MAC-awake | `opioid-mac-interaction` |
+| 13 | **Antiseizure interactions** | **Include antiseizure drug interactions**, the "(no interactions)" companion curve | Valproate doubling lamotrigine; stopping carbamazepine; phenytoin and valproate displacing each other | `valproate-lamotrigine-inhibition`, `carbamazepine-lamotrigine-deinduction`, `phenytoin-valproate-displacement` |
+
+### Track 5 — Target-controlled infusion (2)
+
+| # | Title | Features | Anchor case | Loads |
+|---|---|---|---|---|
+| 14 | **TCI: targeting a concentration, not a rate** | Plasma and effect-site target rows, the TCI rate panel, **Suggest Dosing** | A propofol target, and what the pump does in the first three minutes | `tci-propofol` |
+| 15 | **Which model is in the pump?** | The Minto/Schnider companion curves, one dose table, two models | The same targets on Eleveld and on Schnider and Minto — and why the program, not the physician, chooses the model | `tci-eleveld-vs-minto-schnider`, `eleveld-vs-minto-schnider` |
+
+### Track 6 — Inhaled anesthesia and the ventilated patient (5)
+
+| # | Title | Features | Anchor case | Loads |
+|---|---|---|---|---|
+| 16 | **The circle system** | The ventilation row and its units (`L/min (FGC)`), flowmeters, the vaporizer, the gas panels in order, MAC | Sevoflurane wash-in at high then low fresh gas flow; what the dose-table rules add for you and say they added | `sevoflurane-washin` |
+| 17 | **Low flow: what the circle gives back** | The **Rebreathed** line on the Ventilation panel, inspired against end-tidal agent | 2 L/min, then 1, then 0.5: the vaporizer dial stops being the inspired concentration | `low-flow-anesthesia` |
+| 18 | **Carbon dioxide, oxygen and the saturation** | The CO₂ panel and its 35–50 band, Inspired oxygen, Arterial oxygen, SpO₂, **Arterial pH** | Metabolism doubles: a capnogram the ventilator did not cause | `rising-metabolism`, `diffusion-hypoxia` |
+| 19 | **Physiology events** | The Physiology panel, **Time** and **Apply**, the grey ribbon, the Events panel | Cardiac output halves at 40 minutes; an endobronchial tube and its shunt; desflurane at 3,000 m | `low-cardiac-output`, `endobronchial-intubation`, `desflurane-at-altitude` |
+| 20 | **Emergence, done properly** | Time until threshold on a gas, the two-step recipe | Turn the vaporizer off, raise the flow — and do not hyperventilate the patient | `emergence-sevoflurane`, `emergence-desflurane` |
+
+Episode 19 must show **Apply**: nothing in the Physiology panel changes the plot
+until it is clicked, and what it writes is an event at the time typed, 0 by
+default. Physiology in stanpumpR is always events.
+
+### Track 7 — Seeing the compartments (3)
+
+| # | Title | Features | Anchor case | Loads |
+|---|---|---|---|---|
+| 21 | **The Visualizer: compartments you can watch** | The **Visualizer** button under the plot, the 2D view, the 3D view (**v**), the amounts card (**a**), **Video** | A propofol bolus redistributing; a fentanyl infusion coming back out of the tissues | `visualizer-propofol-bolus`, `visualizer-fentanyl-infusion` |
+| 22 | **Watching a gas fill a body** | The gas Visualizer after Mapleson, capacity as box size, the fresh gas and vented agent, the greenhouse figure | Sevoflurane wash-in; an overpressure induction; nitrous oxide in bulk | `visualizer-sevoflurane-washin`, `visualizer-nitrous-oxide` |
+| 23 | **GasEngineR: the anesthesia machine, in real time** | `run_gas_app()`, the machine screen, its ▲▼ controls, the alarms, **Graphs** (**g**), companion windows (**w**), **Tile**, the teaching cases, **Open in stanpumpR** | Run a case at the machine: open the vaporizer, drop the flow, watch the capnogram — then send the case to stanpumpR as a dose table | GasEngineR teaching cases |
+
+### Track 8 — Beyond the operating room (4)
+
+This is the track the first draft had no room for, and it is the one that makes
+the point that stanpumpR is not an anesthesia toy: 394 doseable drugs in 23
+categories, of which the four anesthesia categories are 41.
+
+| # | Title | Features | Anchor case | Loads |
+|---|---|---|---|---|
+| 24 | **Steady states and schedules** | `qd`/`bid`/`tid`/`qid`/`q4h`/`qam`/`qpm`/`qwk` units, days and weeks on the time axis, **Skip next dose** | Naproxen twice a day taking three days to arrive; acetaminophen 1 g four times a day | `naproxen-twice-daily`, `acetaminophen-arthritis-qid` |
+| 25 | **When kinetics stop being linear** | The Michaelis-Menten engine, autoinduction | Phenytoin: three equal dose steps, three unequal steady states; carbamazepine inducing itself | `phenytoin-saturable-metabolism`, `carbamazepine-autoinduction` |
+| 26 | **Anticoagulation, and plotting an INR** | The INR output, the 2–3 band, the Hamberg companion | Warfarin across CYP2C9, VKORC1 and age; fluindione and acenocoumarol beside it | `warfarin-hamberg-genotype`, `vka-fluindione-acenocoumarol` |
+| 27 | **Chronic disease: the rest of the library** | Antidiabetics (weekly peptides, insulins, pumps), Parkinson disease, chemotherapy, antihypertensives, antipsychotics | Levodopa wearing off, and why the effect lags the plasma | `levodopa-wearing-off` |
+
+### Track 9 — Judgment, provenance and programming (3)
+
+| # | Title | Features | Anchor case | Loads |
+|---|---|---|---|---|
+| 28 | **Measured concentrations: updating the model** | The **Bayesian Updating** panel, the measurements grid, **Between-patient variability** (35%) and **Within-patient variability** (23%), the "(population)" companion curve | Measured INRs pulling the warfarin curve onto the patient | `warfarin-bayesian-inr` |
+| 29 | **When not to trust the line** | Per-drug help pages, the study population each model came from, `inst/app-help/cautions.md`, what is deliberately not modelled | A patient outside the model's domain; a crisp curve with 33% clearance and 37% volume variability behind it | — |
+| 30 | **Programmatic workflows** | Windows binary or `remotes::install_github("StevenLShafer/stanpumpR")`, `simulateDrugsWithCovariates()`, `run_api()`, `simulateGasesBatch()`, the TCI API and FauxTCI | 100 virtual patients across a weight and age grid; a pump asking `/tci/v1` for its next rate | — |
+
+Episode 29 is where the decades of teaching belong: the provenance from STANPUMP
+to stanpumpR (`inst/app-help/history.md`, the Open TCI commentary), the
+investigators behind the models (`investigators.md`), how a model gets into the
+library at all, and the intended-use statement. It should be scripted last and
+spoken first — it is the episode that licenses every other one.
+
+---
+
+## 3. The 15-minute episode blueprint
+
+### 3.1 Every episode opens on something that is not what you expected
+
+The series teaches science, so it has to be enjoyable, and the cheapest source
+of delight is the program's own counterintuitive results. stanpumpR is unusually
+rich in them, and each one is a hook that also changes what a clinician does.
+Build each episode around one, state it as a question in the first thirty
+seconds, and let the simulation answer it:
+
+| Episode | The surprise |
+|---|---|
+| 1 | The plasma peaks in seconds; the brain peaks a minute and a half later. You are dosing the wrong curve. |
+| 3 | Two opioids, same infusion, same target — one patient wakes in minutes, the other in hours. |
+| 5 | A 150 kg patient does not get twice the dose of a 75 kg patient, and the equation the TCI pumps use bends the wrong way past a BMI of 43. |
+| 8 | 1200 mg of gabapentin is not twice 600 mg. Pregabalin, beside it, is. |
+| 10 | Codeine does nothing at all in about one patient in ten. |
+| 12 | The agent alone is below MAC-awake while the summed MAC says 1.0. The patient may be aware. |
+| 13 | Stopping carbamazepine *raises* lamotrigine — weeks later. |
+| 17 | At 0.5 L/min the vaporizer dial is not the concentration the patient breathes. |
+| 18 | Nitrous oxide turning off makes a patient on room air hypoxic. |
+| 19 | Cardiac output halves and the end-tidal agent goes *up*. |
+| 19 | An endobronchial tube's shunt is one that more oxygen does not fix. |
+| 19 | Desflurane at 3,000 m: same dial, less anesthetic. |
+| 25 | Three equal increases in phenytoin dose; three wildly unequal steady states. |
+| 24 | Naproxen twice a day takes three days to reach the concentration it will hold. |
+| 27 | Levodopa's benefit arrives after the plasma peak has gone, and wears off before the next dose. |
+| — | Calcium chloride is not calcium gluconate (`calcium-salt-substitution`). |
+
+A viewer who learns one of these per episode has learned thirty things that
+change practice, which is a better promise than "a tour of the interface".
+
+### 3.2 The four blocks
+
+Roughly **1,800–2,100 spoken words** at a teaching pace. Four blocks:
+
+1. **0:00–2:00 — The clinical question.** Open on the finished curve or the
+   bedside dilemma, not a title card. State what the viewer will have built by
+   minute twelve.
+2. **2:00–6:00 — The build.** Either type the case live (episodes 1, 4, 7, 16:
+   the viewer must see where the units go) or load the scenario and say so
+   ("this link puts the case in for you"). After minute 6 of episode 1, prefer
+   loading: typing a six-row infusion schedule on camera is dead air, and the
+   deep link is also what makes the capture reproducible.
+3. **6:00–12:00 — One variable at a time.** Change one thing, pause 2–3 s after
+   the redraw, name what moved. Grid edits need **Apply Changes**; the Physiology
+   panel needs **Apply**. Say so each time — it is the single most common thing a
+   new user gets wrong.
+4. **12:00–15:00 — The caveat and the challenge.** Open the drug's help page,
+   read where the model came from, repeat that the curve is a typical prediction
+   and not a measurement, and leave one 60-second exercise.
+
+### 3.3 Keeping it enjoyable for fifteen minutes
+
+Three devices, all cheap in a generated pipeline:
+
+- **Zoom to what is being discussed.** The plot is tall and the dose grid's
+  cells are small. The capture browser is under the manifest's control, so a
+  scene can apply a CSS transform to magnify a panel or a cell while the
+  narration is on it, and release it afterwards — an in-browser Ken Burns, with
+  no post-production and no auto-zoom tool guessing where to look.
+- **Draw on the plot, not over it.** Callouts, arrows and a moving time cursor
+  injected into the page as an SVG overlay stay aligned to the panel they point
+  at, at any viewport, in both themes.
+- **Short sentences.** Synthetic narration falls apart on long subordinate
+  clauses, and clinical prose is full of them. Twelve to eighteen words a
+  sentence reads as confident; thirty-five reads as a machine. This is the
+  single biggest lever on whether the audio sounds like a teacher.
+
+---
+
+## 4. Recommended LLM roles
+
+No generative video model (Sora, Veo, Runway): they hallucinate UI and distort
+the curves, and the curves are the content.
+
+| Task | Tool | Why |
+|---|---|---|
+| Curriculum, manifests, narration | **Claude Code**, pointed at this repository | It reads the actual labels, units, scenario ids, drug library rows and function signatures. Every UI string in a manifest is checkable against the source, and §5.4 makes the build check them. |
+| Rough-cut critique | **Gemini** | Multimodal video ingestion: upload the rendered `.mp4` and get legibility, pacing and missed-unit notes by timestamp. |
+| Adversarial clinical read | **ChatGPT**, or a second Claude pass | Audits the narration for ambiguous clinical phrasing before audio is synthesized. |
+
+Treat every external claim about the program as a lead to check against the
+code, not a finding — the same rule the repository already applies to external
+audits.
+
+**Why the scripting role goes to a repository-aware agent.** The first draft of
+this guide is the argument: written without the repository, it put halothane in
+the gas engine, renamed Time until threshold, and sent viewers to an API
+endpoint that is not hosted — three errors a viewer would hit within seconds of
+following along, and none of them visible to the author. The failure mode of
+this particular project is not weak prose; it is confident detail about a
+program that moves weekly. An agent reading `R/`, `inst/app-help/` and
+`R/help-scenarios.R` cannot invent a checkbox, and §5.4 turns that from a habit
+into a build check. That is the whole of the reason, and it is narrow: it
+recommends repository access, not any particular model.
+
+What the scripting agent cannot do, and must not be trusted to do: judge whether
+an episode is engaging, hear the narration's prosody, or tell whether a curve
+reads clearly at tablet size. Those need a human viewing and a multimodal pass
+over the rendered file — which is why the Gemini row exists and why §9 builds
+episode 1 twice.
+
+---
+
+## 5. The pipeline: video as code
+
+### 5.1 Where it lives
+
+```
+videos/
+  README.md                     how to build one episode
+  episodes/
+    01-first-simulation.yaml    the manifest: scenes, narration, interactions
+    ...
+  build/
+    build.mjs                   orchestrates: audio, capture, assembly
+    capture.mjs                 Playwright driver (see 5.3)
+    voice.mjs                   ElevenLabs calls + audio cache
+    assemble.mjs               FFmpeg concat + .srt from the manifest
+  cache/audio/<sha256>.mp3      keyed by narration text + voice id
+  out/Episode_01.mp4            not committed
+```
+
+Three precedents in the repository already do most of this, and the build should
+reuse them rather than invent a fourth way:
+
+- **`tests/playwright/harness.js`** starts the app itself —
+  `Rscript -e 'shiny::runApp(run_app(), port = 7400, launch.browser = FALSE)'`
+  in Shiny test mode — drives it with Playwright, and has a CDP hook for
+  throttling. Capture should launch the app exactly this way, so a video is
+  built against the working tree and not against production.
+- **`data-raw/help-scenario-visualizers.R` + `.mjs`** already generate the help
+  pictures: R writes the Visualizer runs, the `.mjs` serves
+  `inst/www/stanpumpR-viewer.html` over HTTP and captures it with
+  puppeteer-core. Visualizer episodes (21–23) follow this path, not the app's.
+- **The deploy workflows** already build a generated artifact from the installed
+  commit (the help search index, `helpSearchIndexWrite()`). Video builds are the
+  same kind of step.
+
+### 5.2 The manifest
+
+One file per episode. Narration and interaction live together so the audio's
+measured duration sets the timing — nothing is hand-aligned.
+
+```yaml
+episode: 1
+title: Your first simulation, and why the effect site lags
+built_against: auto          # stamped from stanpumpRBuild()$commit
+voice: <elevenlabs voice id>
+viewport: { width: 1920, height: 1080, zoom: 1.5 }
+scenes:
+  - id: open
+    narration: >
+      A seventy kilogram man is about to receive two milligrams per kilogram
+      of propofol. Watch what the brain sees.
+    open: "?scenario=propofol-bolus"
+    wait: idle                 # Shiny idle, never a fixed sleep
+  - id: effect-site
+    narration: >
+      The plasma concentration peaks within seconds. The effect site peaks a
+      minute and a half later, and that is the concentration that matters.
+    hover: { panel: propofol, at_minutes: 1.6 }
+    pause_after: 2.5
+  - id: threshold
+    narration: ...
+    click: { label: "Time until threshold" }   # checked against the source
+```
+
+Rules the schema should enforce:
+
+- **State by URL, not by clicking.** A scenario deep link (`?scenario=<id>`) or a
+  bookmark query sets the whole case — patient, dose table, events, graph
+  options — in one navigation, and a bookmark is how the app already restores a
+  case. Clicking through a dose table is for the episodes that teach dose entry.
+- **`wait: idle`, never a sleep.** The harness already waits on the app's own
+  state rather than the clock.
+- **Every `label` is a real string.** See §5.4.
+
+### 5.3 Capture hazards particular to stanpumpR
+
+Each of these will appear on camera if the manifest does not handle it:
+
+- **The Working cover.** After 3 seconds of a busy session the page is covered
+  with "Working. This may take a minute or more." A 52-week antiseizure case or
+  a long gas run will show it. Either let it show and narrate it honestly, or
+  keep the case small enough that it does not.
+- **The idle warning band.** The host closes a connection after 900 seconds
+  without input from the browser, and 120 seconds before that a band offers
+  "Keep it open". A narrated segment that goes 13 minutes without changing an
+  input will show the band. The manifest should touch an input, or the build
+  should set `session_idle_seconds: 0` in the `config.yml` it launches with.
+- **The startup drug menu and the weekly welcome.** A fresh session opens the
+  menu; a `?scenario=` or `?help=` link skips both. Another reason to open by URL.
+- **The gas dose-table rules.** Entering a ventilation row makes the app add air,
+  oxygen and a ventilation rate, and say what it changed. On camera that looks
+  like the app typing by itself unless the narration expects it — episode 16
+  should make a feature of it.
+- **Every drug in the table is drawn, at 0 too.** A table with a drug at 0 has a
+  flat panel; that is deliberate, not a failure.
+- **Illicit drugs are opt-in** and drawn in red; the opt-in is off by default.
+- **Shiny render lag** between a click and the redraw. Capture at a fixed
+  viewport and let `wait: idle` absorb it; do not trim it by hand.
+
+### 5.4 What makes the videos un-stale
+
+This is the part that earns the pipeline. Three checks, run in CI beside the
+existing suites:
+
+1. **Every UI string a manifest quotes must exist in the source.** A test walks
+   the manifests' `label`, `panel` and control names and greps `R/` and
+   `inst/www/` for each, exactly as `test-help-content.R` holds the help pages to
+   the code. Rename a checkbox and the video build goes red — which is the
+   signal to re-render the episode, not a nuisance.
+2. **Every `?scenario=` id must be a live scenario.** `helpScenarios()` is the
+   list; a removed or renamed scenario fails the check.
+3. **Every numeric claim in narration is either read from the app at build time
+   or tagged.** A sentence like "the brain reaches the threshold in 14.6 minutes"
+   is pinned to the engine and will drift. Either compute it in the manifest
+   (`value: {from: scenario, read: recoveryMinutes}`) and let the narration
+   interpolate it, or mark it `volatile: true` so the build lists every such
+   sentence for review. Prefer the first.
+
+Then: **re-render on demand, not on every commit.** A full six-voice,
+thirty-episode render costs real money at the TTS API. So the audio cache is
+keyed by the hash of the narration text plus the voice id, and only changed
+scenes re-synthesize; screen capture is cheap and always re-runs. A monthly
+scheduled build against master, plus a manual build before a release, is the
+right cadence. Each output is stamped with `meta.build` so a viewer can tell
+which program version they are watching.
+
+### 5.5 Build stages
+
+1. `node videos/build/build.mjs episodes/01-*.yaml --check` — validate the
+   manifest, resolve `built_against`, run the §5.4 checks.
+2. Audio: for each scene, cache lookup, else ElevenLabs; record exact
+   millisecond durations.
+3. Capture: launch the app from the working tree, drive the scenes, record at
+   1920×1080, timed to the audio durations.
+4. Assemble: FFmpeg concat; `.srt` generated from the manifest's narration (so
+   captions are never transcribed, and never wrong); burn in the intended-use
+   strip and the build stamp.
+
+### 5.6 The render stack, assessed
+
+The first draft's tool list is mostly right. Where it is wrong, it is wrong by
+adding a tool the pipeline does not need.
+
+| Tool | Verdict |
+|---|---|
+| **Playwright** for capture | **Keep.** Not merely adequate — the repository already drives the app with it (`tests/playwright/`), so capture inherits a harness that knows how to start the app, wait on its state and throttle the network. Nothing else is a candidate. |
+| **ElevenLabs** for narration | **Keep.** The API, the millisecond durations the pipeline times against, the `.pls` pronunciation dictionary and the voice licensing are all needed, and nothing else has all four. Its weakness is long sentences (§3.3). |
+| **FFmpeg** for assembly | **Keep.** Concat, the caption burn-in and the intended-use strip are all it is asked to do. |
+| **Remotion** | **Drop, probably.** It brings a React render pipeline to do what §3.3 does inside the capture browser for free. Reach for it only if the series wants real motion graphics — animated titles, transitions between tracks — and treat that as a separate decision from the episode pipeline. |
+| **Descript** | **Keep, but only for §6.** Editing audio as text is the right tool for a hand-made take and redundant once the manifest holds the narration. |
+| **OBS / OpenScreen / FocuSee** | **Keep for §6 only.** Auto-zoom recorders guess where to look; a manifest knows. |
+| The Visualizer's own **Video** button | **Use it, and prefer it.** Tracks 7 and the Visualizer segments elsewhere need no screen capture at all: the Visualizer already encodes H.264 MP4 in the browser with WebCodecs, paints its own overlays and the intended-use strip onto every frame, and takes the patient's covariates only if asked. That is a cleaner, higher-fidelity path than capturing a window containing it — and one more thing that regenerates itself when the program changes. |
+
+So the stack is: Playwright + ElevenLabs + FFmpeg for the app episodes, the
+Visualizer's own exporter for the Visualizer episodes, and nothing else in the
+required path.
+
+---
+
+## 6. The manual fallback
+
+Keep it for the pieces a manifest genuinely cannot drive: a face-to-camera
+introduction, a whiteboard derivation, or a first pass at an episode before its
+manifest is written.
+
+Audio first, then click along to playback: script in Markdown, generate the
+voice in Descript or ElevenLabs, review at 1.5×, then record the screen while
+listening on headphones, so there are no spoken mistakes to edit. Drop the
+capture onto the timeline, trim the render lag, export with captions. Budget
+1–2 hours an episode — and expect to redo it by hand the next time the UI moves,
+which is the argument for §5.
+
+---
+
+## 7. The narrator
+
+### 7.1 Claude Shafer
+
+Each episode's narrator introduces himself as **Claude Shafer**. The name is the
+series' own disclosure: Claude writes and speaks the narration, the
+pharmacology and the judgement are Shafer's, and the viewer is told both in the
+first ten seconds rather than left to wonder.
+
+A standing opening line, varied in wording but not in content:
+
+> "I'm Claude Shafer. The voice is synthetic; the pharmacology is Steven
+> Shafer's."
+
+Two consequences worth settling before episode 2:
+
+- **The persona has its own voice, which is not a clone of yours** (§7.2). A
+  cloned Steven Shafer voice calling itself Claude Shafer would be the one thing
+  the name is meant to avoid. Where you speak in the series you appear as
+  yourself, in your own voice, named — and the contrast between an English
+  narrator and the American pharmacologist whose work it is makes that switch
+  audible without a caption.
+- **Say once, per episode, that the narrator is synthetic.** The intended-use
+  strip already rides on every frame of a Visualizer video; the spoken line
+  above is the audio equivalent. It is also the honest answer to a viewer who
+  asks whether a real person checked this: a real person did, and his name is on
+  the program.
+
+One caution, raised once and then left to you: "Claude" is Anthropic's product
+name, so a published series whose narrator carries it may read to some viewers
+as an Anthropic production. If that matters, the fix is a line in the
+description rather than a different name.
+
+### 7.2 Making the voice
+
+**The brief: British, aristocratic, warmly engaging, a little bemused. A cross
+between Sir David Attenborough and John Cleese.** Received Pronunciation,
+unhurried, amused by what the simulation has just done rather than impressed by
+it.
+
+This is the first draft's instinct, and it was right; an earlier pass of this
+guide moved away from it and should not have. It is also, on reflection, the
+correct register for this series rather than merely a pleasant one: §3.1 builds
+every episode on a result that contradicts what the viewer expected, and
+understatement is how that lands. *"Three equal increases in dose. Three
+rather unequal steady states. Phenytoin, it turns out, has opinions."* An
+enthusiastic American e-learning voice would flatten exactly the moment the
+episode exists for.
+
+Two things it must not become: arch, so that the joke outstays the teaching; or
+a performance of either man's voice. **The brief is a character, not an
+imitation** — generate an original voice from the description, never a clone
+trained on Attenborough's or Cleese's recordings. Their voices are theirs.
+
+1. **ElevenLabs Voice Design**, prompt approximately:
+
+   > "An elderly, refined British male narrator in his seventies. Received
+   > Pronunciation, aristocratic but warm. Hushed, curious, articulate,
+   > unhurried, faintly amused. Natural-history documentary cadence. Studio
+   > condenser microphone, close, dry."
+
+   Generate three or four candidates and audition each on the same two
+   paragraphs: one with a drug name and a unit in it, one with a punchline.
+   Most designed voices do the first well and the second badly; pick for the
+   second.
+2. **A licensed Voice Library actor** — filter Accent: British, Age: Old,
+   Category: Narrative & Story — if no designed candidate carries the dryness.
+3. **Your own voice, as yourself**, for the cold opens, episode 29, and anywhere
+   the series speaks from experience rather than from the program. A
+   professional clone on 30–60 minutes of your lectures, or simply recorded.
+
+Lock the choice before episode 2: a voice change mid-series is audible, and the
+audio cache is keyed by voice id, so changing it re-synthesizes all thirty
+episodes.
+
+### 7.3 Writing for this voice
+
+The register is a constraint on the script, not a setting on the synthesizer,
+and the manifests are where it is won or lost:
+
+- **Understate the surprise.** The result is remarkable; the narrator need not
+  say so. "That is not what most of us were taught" beats "This is amazing!"
+- **Let a clause land, then stop.** Short sentences (§3.3) are also what makes
+  dryness possible — a pause carries the humour that an exclamation mark cannot.
+- **Never at the viewer's expense.** The bemusement is directed at the
+  pharmacology, which is genuinely odd, and never at the resident watching, who
+  is tired and doing their best.
+- **One flourish an episode, not one a minute.** Attenborough earns his wonder
+  by spending it rarely.
+
+### 7.4 Pronunciation and units
+
+Keep a spoken-text field in the manifest separate from what is on screen, and
+upload a `.pls` pronunciation dictionary:
+
+- **Units spoken out:** write "two micrograms per kilogram per minute" in
+  narration while `2 mcg/kg/min` is on screen; "six point two liters per minute"
+  for `6.2 L/min`.
+- **Parameters:** *k-e-zero* for `ke0` (never "kee-oh"); *vee-one* for V1;
+  *M-E-A-C* or "minimum effective analgesic concentration"; *MAC* as a word;
+  *tee-vah* or "total intravenous anesthesia"; *sip two D six* for `CYP2D6`;
+  *F-G-C* for `L/min (FGC)`, expanded once per episode as "fresh gas
+  compensation"; *S-p-O-two* and *P-a-O-two*; *end-tidal C-O-two*.
+- **Drug lexicon** generated from the library rather than typed: remifentanil,
+  dexmedetomidine, remimazolam, sevoflurane, desflurane, buprenorphine,
+  hydromorphone, cenobamate, eslicarbazepine, lacosamide, semaglutide,
+  tirzepatide, acenocoumarol, levosimendan, esketamine, suzetrigine,
+  macitentan. Build the `.pls` from `drugDefaults_global.csv` so a new drug
+  joins the dictionary with its row.
+
+American spellings in the manifests and in all on-screen text, per the
+repository's rule: hemoglobin, hematocrit, anesthesia, color, liter, vapor. Do
+not then fight the voice over them — an RP narrator will say *heem-o-globin* and
+*an-ees-THEE-zha*, and that is correct for the character. Spelling is a
+repository rule about text; pronunciation belongs to the narrator.
+
+---
+
+## 8. Visual checklist
+
+- [ ] **Browser zoom 125–150% at 1080p, 175%+ at 4K.** Dose-table cells, units
+      and axis labels must be legible on a tablet.
+- [ ] **One fixed viewport for the whole series** (1920×1080), set in the
+      manifest, so panels do not reflow between episodes.
+- [ ] **Open by URL**, so there is no startup menu, no welcome, and the same
+      state every build.
+- [ ] **Subtle cursor and click highlights**, to follow transitions between the
+      dose grid, the Patient Profile and the plot.
+- [ ] **Pause 2–3 s after each redraw.** The eye needs it; the manifest's
+      `pause_after` is where it goes.
+- [ ] **Say "Apply"** wherever a change needs it.
+- [ ] **Name the panel before reading it.** With 30 drugs the plot is tall; the
+      viewer needs to be told which strip is being discussed.
+- [ ] **Visualizer episodes: one window per view**, or **Tile** in GasEngineR,
+      and remember a companion window plays in step with its hub.
+- [ ] **Flag size-covariate traps** where a model has no weight term, so a
+      viewer understands when `mg` and `mg/kg` dosing do — or do not — change the
+      curve.
+
+---
+
+## 9. Build order
+
+Not in episode order. Build the ones whose capture is simplest first, so the
+pipeline is proved before the hard episodes:
+
+1. **Episode 1** end to end, by hand (§6) *and* as a manifest, to compare.
+2. **Episodes 2, 3, 4** — same shape, scenario-loaded, no new machinery.
+3. **Episode 29** — mostly help pages and narration; it sets the series' voice.
+4. **Track 6** — the gas engine, which needs the dose-table rules and the
+   Working cover handled.
+5. **Track 7** — the Visualizer, which needs the puppeteer path of §5.1.
+6. **Episode 30** — terminal and API capture, a different driver again.
+7. The rest, in order.
+
+---
+
+## 10. What changed from the first draft
+
+| First draft | Corrected |
+|---|---|
+| Six episodes | Thirty, in nine tracks; the first draft's six are now tracks 1, 5 and 6 plus episodes 29–30 |
+| "halothane" among the inhaled agents | The gas engine carries nitrous oxide, sevoflurane, isoflurane and desflurane (`R/gasProperties.R:81`); there is no halothane model |
+| "recovery/decrement lines" | **Time until threshold** |
+| "querying `stanpumpr.io/api`" | The API *documentation* is published at stanpumpr.io/api; the service is not hosted there. A video must run `run_api()` locally or a self-hosted server (`inst/apidocs/api.md`, *Base URL*) |
+| "20–40% clearance variability" | The library's medians are 33% on clearance and 37% on volume, with a 23% residual — the Bayesian panel's defaults are 35% and 23% |
+| Pipeline B as an option | The pipeline, with a repo layout, a manifest schema, CI checks and an audio cache (§5) |
+| Nothing on the Visualizer | Track 7 |
+| Nothing on physiology | Episode 19, and the ventilated patient throughout track 6 |
+| Nothing on Bayesian updating | Episode 28 |
+| Nothing on the blood gases | Episode 18 |
+| Nothing on GasEngineR | Episode 23 |
+| Nothing on the 75 teaching scenarios | Every episode loads one; it is also what makes capture reproducible |
+| Nothing beyond anesthesia | Track 8; 394 doseable drugs in 23 categories, of which anesthesia is 41 |
+| Voice: an "elderly, refined British male natural-history narrator" | **Kept — the first draft was right**, and an intervening pass of this guide wrongly moved away from it. Refined to the Attenborough-and-Cleese brief (§7.2), as an original designed voice rather than any real narrator's, and given a name: Claude Shafer (§7.1) |
+| Remotion and Descript in the required path | Neither is needed once the manifest holds the narration (§5.6); the Visualizer renders its own episodes |
+| Nothing on what makes an episode enjoyable | §3.1 and §3.3: every episode opens on a counterintuitive result |
+
+Three things in the first draft were right and are kept: no generative video
+models; the inhaled agents are absent from the Simulation API; and the voice.
+
+---
+
+## 11. Open decisions
+
+Settled, and recorded here so they are not reopened by accident:
+
+- **The viewer is a physician in training** (§1). Not patients: a patient
+  audience would need its own series, its own register and a different
+  intended-use statement.
+- **Fifteen minutes, every episode.** A topic that will not fit is split.
+- **The narrator is Claude Shafer** (§7.1), in an original British voice to the
+  Attenborough-and-Cleese brief (§7.2).
+
+Still open:
+
+1. **Thirty episodes, or six plus a reference shelf.** Given how little time the
+   audience has, some of tracks 3 and 8 may be better as 4–6 minute single-point
+   clips than as full episodes. The six-episode path (§1) is the series either
+   way; the question is what shape the other twenty-four take.
+2. **Where the manifests live**: `videos/` as above, or under `tools/` beside the
+   Visualizer's build.
+3. **Whether a video build runs in CI** or only on demand (§5.4 recommends on
+   demand, with CI checking only that the manifests still match the program).
+4. **Which designed voice candidate** Claude Shafer gets (§7.2), and whether you
+   record the cold opens as yourself.
+5. **Hosting and captions**: YouTube, stanpumpr.io, or both; and whether the
+   `.srt` files are committed as the series' transcript. For this audience,
+   captions are not optional — a resident watches on a phone with the sound off
+   more often than anyone would like to admit.
+6. **CME credit.** Not a production question, but the one thing that would make
+   a time-poor resident choose this over sleep. Worth asking the department.
