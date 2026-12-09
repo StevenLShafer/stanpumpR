@@ -140,7 +140,11 @@ async function waitIdle(page, timeoutMs = 120000) {
     () => {
       if (document.documentElement.classList.contains('shiny-busy')) return false;
       const out = document.querySelector('#PlotSimulation');
-      if (!out) return true;                       // a page with no plot (help)
+      if (!out) return true;                       // a page with no plot
+      // The Help tab leaves the Simulator's plot in the DOM but hidden, so a
+      // scene that opens a help page waited two minutes for a picture nobody
+      // was going to draw (the first full capture died here).
+      if (out.offsetParent === null) return true;
       if (out.classList.contains('recalculating')) return false;
       const img = out.querySelector('img, canvas');
       return !!img && img.getBoundingClientRect().height > 50;
@@ -191,7 +195,9 @@ async function releaseHighlight(page) {
 }
 
 export async function capture(manifest, timeline, values, { port = 7450, out } = {}) {
-  const require = createRequire(join(repoRoot(), 'package.json'));
+  // Resolve from videos/build/package.json, where playwright is declared,
+  // not from the repository root, which has no package.json at all.
+  const require = createRequire(join(import.meta.dirname, 'package.json'));
   let playwright;
   try {
     playwright = require('playwright');

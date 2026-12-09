@@ -1,0 +1,11 @@
+{
+  "note": "Fractions of #PlotSimulation, measured from the rendered plot of the propofol-bolus scenario.",
+  "panels": {
+    "propofol": {
+      "x": 0.0244,
+      "y": 0.0261,
+      "w": 0.9511,
+      "h": 0.5588
+    }
+  }
+}
