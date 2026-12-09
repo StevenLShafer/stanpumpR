@@ -39,11 +39,14 @@ Shafer's Drive was searched on 2026-12-09 through the Google Drive connector, re
 - **A NONMEM control stream adapted for a course** (`control.amiodarone.txt`). Its own header says it "is NOT the control file used in the paper". It fits a proportional error to both moieties, from an initial sigma squared of 0.5, and holds no estimate.
 - **A 2018-2019 dosing-nomogram project** (`Individuals.xlsx` and its R scripts). It holds post hoc individual parameters for 77 patients. Their clearances have a geometric mean of 229 L/day, Table II's value, and a log-domain SD of 0.30, against the published omega of 0.31.
   - Its V1 and CL2 are the same in every patient (1021 L and 516 L/day), not the paper's 882 and 588.
-  - So they come from a different run, whose output was not found.
+  - So they come from a different run, whose output was not found. The same values are in a 1999 spreadsheet (next), so that run is from 1999.
+- **The paper's own patients** (`Last_concentrations1.xls`, saved 1999-07-02, in the folder "CPT Amio NONMEM Paper"). Found later on 2026-12-09.
+  - Its sheets list the 77 patients by their original patient numbers, which are the dataset's IDs. 76 of the 77 are in `amiodarone.csv`, with 623 levels of each moiety. The paper reports 605 amiodarone levels; the difference is not explained.
+  - Its sheet "Time=0" holds each patient's post hoc parameters from the published run: V1 is 882.18 L in every patient, Table II's value, and the geometric mean CL1 is 227.8 L/day (Table II: 229).
+  - So the paper's cohort can be singled out, which this page first said it could not, because the match was tried on the nomogram file's own sequence numbers.
 - **The dataset** (`amiodarone.csv`, also `amiodarone.txt`). It has dosing histories as daily infusions in mg/day, time in days, and serum levels of amiodarone and desethylamiodarone in mg/L.
   - 109 patients, 811 amiodarone and 813 desethylamiodarone levels above zero.
-  - That is more than the paper's 77 patients and 605 levels, so it is a later or larger extract of the same Halifax clinic.
-  - The paper's 77 could not be singled out: only 24 of the nomogram file's patient numbers match the dataset's.
+  - That is more than the paper's 77 patients and 605 levels, so it is a later or larger extract of the same Halifax clinic. The paper's patients are 76 of them (above).
 - **NONMEM output files.** Those found belong to the later liver (ALT) and corneal models, not to this one. No output for the published model was found.
 
 ## The residual error, estimated from the authors' data
@@ -93,9 +96,12 @@ The residual barely moved: 26.2%, against 27.4% with the published IIV. So the r
 
 What these numbers are, and are not:
 
-- **Not the paper's estimate.** They come from a larger extract of the same clinic's data. The paper's typical values are held fixed throughout, and its IIV is held fixed too except in the check above. Any misfit of those values to the larger cohort is absorbed into the residual, so the residual is, if anything, an overestimate of the paper's own.
+- **Not the paper's estimate.** They come from a larger extract of the same clinic's data, fitted before the paper's own 76 patients were identified. The paper's typical values are held fixed throughout, and its IIV is held fixed too except in the check above. Any misfit of those values to the larger cohort is absorbed into the residual, so the residual is, if anything, an overestimate of the paper's own. For the same reason the wider IIV of the check is not yet evidence that the paper's IIV fails to transfer: a re-estimation of the typical values may take up part of it.
 - **The residual carries more than assay error.** The levels were drawn in clinic during long-term outpatient therapy. The residual also carries missed or extra doses, timing, and the 24-hour-infusion approximation of a daily tablet. That is the right residual for monitoring outpatients, which is what Bayesian updating of amiodarone would do.
-- **Recording it on the card is a decision for Shafer, a co-author.** The card records what the paper prints. This estimate is Claude's re-analysis of unpublished data, and whether it should stand beside the card's empty residual is his call.
+- **A re-estimation with NONMEM was asked for.** Shafer, a co-author, decided on 2026-12-09: "Ask the Paper Management session to estimate the priors from the original data, which you found. NONMEM is accessible to Claude. Also, the Bouillon work was done 27 years ago. NONMEM has advanced considerably, so the estimates will likely be better. As long as the card explains where the numbers came from, I'm perfectly happy with new estimates and a digest that gives new numbers."
+  - The request went to that session the same day. It covers the paper's 76 patients and all 109, the typical values, the IIV and the residual estimated together, and each omega and sigma with its standard error.
+  - The results are to be recorded on the card `PMID_10872646` as a re-estimate, saying which data, which cohort, the NONMEM version and method, and the date.
+  - Until then the figures on this page are interim.
 
 ## Other published models with variability
 
@@ -138,9 +144,41 @@ For amiodarone, the authors' model and data give each of the two variabilities:
 
 So with amiodarone's own numbers, one level weighs about as much as the prior on clearance: (0.312/0.294)^2 = 1.1 at a residual of 30%. At the defaults it weighs 2.2 times. The heavy tails add a caution: one discordant level can move the estimate further than the population warrants, and a second level is what shows whether it was real.
 
-**[decision] for Shafer.** Two questions:
+## How uncertain a drug's own prior is
 
-- Once per-drug values are adopted, should amiodarone carry its own? Between-patient variability would stay at the default 35% or go wider (Pollak's 32%, this dataset's 50%), with a residual of 30%.
-- Should this estimate be recorded beside the card's empty residual?
+Shafer asked on 2026-12-09 whether amiodarone should carry its own priors, weighted by their own uncertainty: "EVERY statistic from a data set has uncertainty, unless the statistic has sampled the entire population."
+
+A drug's omega is uncertain in two ways:
+
+- **Sampling error.** With about 77 patients, the standard error of log omega is about 1/sqrt(2(n - 1)), or 0.08. Shrinkage and a model with many parameters make it larger. The re-estimation will give each omega's own.
+- **Transfer to another setting.** One study's omega describes its own patients, under its own covariate model, assay and sampling. The archive's cards measure this. The first-pass extraction behind the 2026-12-09 defaults (one value per card) was split into the spread between studies of the same drug and the spread between drugs:
+
+| Log-domain SD of the variability across cards | Between studies of one drug | Between drugs | All cards |
+|---|---|---|---|
+| Between-patient, clearance (60 drugs with two or more cards, 149 cards) | 0.36 (robust 0.31) | 0.28 | 0.46 |
+| Between-patient, central or total volume (34 drugs, 74 cards) | 0.45 (robust 0.44) | 0.38 | 0.59 |
+| Proportional residual (51 drugs, 121 cards) | 0.50 (robust 0.41) | 0.24 | 0.56 |
+
+How to read the table:
+
+- Studies of the same drug disagree more than drugs do. For clearance, 15% of pairs of studies of one drug differ more than twofold; for the residual, 30%.
+- The extraction is a first pass. A misread scale (a variance taken as an SD, or the reverse) adds to the spread between studies, but the robust estimates, which such errors barely move, say the same.
+- Part of the spread between studies is the covariate model: a study that explains more has a smaller omega. That part is not error when a model's omega is used with that model's own covariates, which is how stanpumpR would use it.
+- As a hierarchical model with these figures, one study's omega would get about 37% of the weight against the library's median, and the omega for a new clinic would remain uncertain by about 0.42 on the log scale, most of the whole spread.
+
+Integrating that uncertainty out gives a Student-t distribution in place of the normal:
+
+- An omega uncertain by 0.42 on the log scale behaves like an inverse-gamma prior on its square with about 4 degrees of freedom. A residual uncertain by about 0.5 behaves like one with about 3.
+- In the update's objective, eta^2/omega^2 becomes (nu + 1) log(1 + eta^2/(nu omega^2)). A heavy-tailed prior lets two or more levels that agree show a patient who is truly unusual.
+- The residual has two cases, which differ:
+  - An uncertain sigma is shared by all of one patient's levels. Integrated out, it gives a multivariate t: every level is trusted a little less, and no single level is singled out.
+  - A heavy-tailed error in each level, with its own t, discounts one level that disagrees with the rest. Amiodarone's own residuals have such tails (above), from missed doses, timing and the like. This is the form that guards against one wrong level.
+- The estimate then depends on omega and sigma themselves, not only on their ratio. The objective is no longer convex, so a search that starts at the population may stop at the wrong one of two modes when one level conflicts with the prior. A grid or quadrature over the two factors finds both.
+
+**[decision] for Shafer.** Three questions:
+
+- Should amiodarone carry its own values once per-drug values are adopted? Settled in principle, pending the NONMEM re-estimate (above): the card is to carry them, with where they came from.
+- Should a drug's omega and sigma be used as fixed values, or with their uncertainty, as Student-t forms? If with their uncertainty, should the degrees of freedom come from the library-wide spread between studies (the table) or be set per drug?
+- For a drug with several published models, should the spread between them set its degrees of freedom?
 
 Nothing in the code changed. How a drug's own published variability should replace the defaults is still undecided (`../bayesian-tdm-review.md`, the update of 2026-12-09).
