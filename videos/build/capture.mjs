@@ -130,12 +130,34 @@ async function waitForApp(url, timeoutMs = 120000) {
 
 // Shiny is idle when it is neither busy nor waiting on an output.  The grids
 // suite waits on the same class the Working cover watches.
+// Idle is not merely "the session is not busy": the first stills pass filmed
+// the plot's spinner, because `shiny-busy` clears while the plot output is
+// still recalculating and before its image exists. Wait for the picture
+// itself — present, drawn, and not recalculating — which is what the viewer
+// is waiting for too.
 async function waitIdle(page, timeoutMs = 120000) {
   await page.waitForFunction(
-    () => !document.documentElement.classList.contains('shiny-busy'),
+    () => {
+      if (document.documentElement.classList.contains('shiny-busy')) return false;
+      const out = document.querySelector('#PlotSimulation');
+      if (!out) return true;                       // a page with no plot (help)
+      if (out.classList.contains('recalculating')) return false;
+      const img = out.querySelector('img, canvas');
+      return !!img && img.getBoundingClientRect().height > 50;
+    },
     null, { timeout: timeoutMs }
   );
   await page.waitForTimeout(SETTLE_MS);
+}
+
+// The app's own toasts ("Loaded: ...", the gas rules' notices) are true to the
+// program and wrong for a film: they appear over the lower right for several
+// seconds after a scenario link opens. Take them out of the frame for the
+// capture only; nothing about the simulation changes.
+async function hideNotifications(page) {
+  await page.addStyleTag({
+    content: '#shiny-notification-panel { display: none !important; }'
+  }).catch(() => {});
 }
 
 // §3.3: the zoom is done in the page, not in post.  The plot is a
@@ -214,7 +236,12 @@ export async function capture(manifest, timeline, values, { port = 7450, out } =
     // a 1280x720 viewport could letterbox instead of filling (CodeRabbit,
     // PR #1250).  This way the geometry is ours, not an inference about
     // Playwright's.
-    browser = await playwright.chromium.launch();
+    // VIDEO_CHROMIUM names a browser to use instead of the one Playwright
+    // downloads for its own version: useful where a usable Chromium is already
+    // on the machine, and on a machine whose download is blocked.
+    browser = await playwright.chromium.launch(
+      process.env.VIDEO_CHROMIUM ? { executablePath: process.env.VIDEO_CHROMIUM } : {}
+    );
     context = await browser.newContext({
       viewport: page_,
       deviceScaleFactor: zoom,
@@ -228,6 +255,7 @@ export async function capture(manifest, timeline, values, { port = 7450, out } =
       for (const action of step.actions) {
         if (action.do === 'open') {
           await page.goto(`${base}/${String(action.url).replace(/^\/+/, '')}`);
+          await hideNotifications(page);
           await waitIdle(page);
         } else if (action.do === 'waitIdle') {
           await waitIdle(page);
@@ -237,6 +265,7 @@ export async function capture(manifest, timeline, values, { port = 7450, out } =
           await addDoseRow(page, action.row);
         } else if (action.do === 'openHelp') {
           await page.goto(`${base}/?help=drugs/${encodeURIComponent(action.drug)}`);
+          await hideNotifications(page);
           await waitIdle(page);
         } else if (action.do === 'hover') {
           await hoverPlot(page, action, geometry);
