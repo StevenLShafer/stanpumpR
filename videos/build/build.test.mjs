@@ -112,3 +112,15 @@ test('a measured hold is never shorter than its narration', () => {
   const measured = measuredTimeline(planned, new Map([['two', 1]]));
   assert.equal(measured.steps[1].holdMs, 10000);
 });
+
+test('a scene is measured to include releasing its highlight', () => {
+  // The hold recorded for a scene is never less than what was planned, and
+  // the measured timeline is what the audio follows, so a few hundred
+  // milliseconds a scene cannot accumulate into a trailing picture.
+  const planned = buildTimeline(manifest, clips, {});
+  const measured = measuredTimeline(planned, new Map([
+    ['one', 12200], ['two', 13200], ['three', 5200]
+  ]));
+  assert.deepEqual(measured.steps.map(s => s.atMs), [0, 12200, 25400]);
+  assert.equal(measured.totalMs, 30600);
+});

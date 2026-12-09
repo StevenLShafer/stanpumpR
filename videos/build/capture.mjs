@@ -176,11 +176,19 @@ export async function capture(manifest, timeline, values, { port = 7450, out } =
       height: Number(manifest.viewport?.height || 1080)
     };
     const zoom = Number(manifest.viewport?.zoom || 1);
+    const page_ = { width: Math.round(frame.width / zoom), height: Math.round(frame.height / zoom) };
+    // Record at the CSS viewport's own size and let the assembly scale up to
+    // the declared frame.  Playwright documents that it places the viewport at
+    // the top left and scales DOWN to fit recordVideo.size; it does not promise
+    // to scale UP to fill a larger frame, so asking it to record 1920x1080 from
+    // a 1280x720 viewport could letterbox instead of filling (CodeRabbit,
+    // PR #1250).  This way the geometry is ours, not an inference about
+    // Playwright's.
     browser = await playwright.chromium.launch();
     context = await browser.newContext({
-      viewport: { width: Math.round(frame.width / zoom), height: Math.round(frame.height / zoom) },
+      viewport: page_,
       deviceScaleFactor: zoom,
-      recordVideo: { dir, size: frame }
+      recordVideo: { dir, size: page_ }
     });
     const page = await context.newPage();
 
@@ -213,16 +221,19 @@ export async function capture(manifest, timeline, values, { port = 7450, out } =
       // by the difference, so the audio laid out on the MEASURED timeline
       // stays with its picture (Shafer, 2026-12-09).  An earlier version
       // threw here, which refused a film that is merely slower than planned.
-      const spent = Date.now() - started;
-      const hold = step.holdMs - spent;
+      const hold = step.holdMs - (Date.now() - started);
       if (hold > 0) await page.waitForTimeout(hold);
+      await releaseHighlight(page);
+      // Measure AFTER releasing the zoom: it is part of the scene on screen,
+      // and leaving it out let a few hundred milliseconds a scene accumulate
+      // into a picture that trails its narration (CodeRabbit, PR #1250).
+      const spent = Date.now() - started;
       held.set(step.scene, Math.max(step.holdMs, spent));
-      if (hold < -OVERRUN_TOLERANCE_MS) {
+      if (spent - step.holdMs > OVERRUN_TOLERANCE_MS) {
         console.log(
-          `    (ran ${((-hold) / 1000).toFixed(1)}s long; the narration waits here)`
+          `    (ran ${((spent - step.holdMs) / 1000).toFixed(1)}s long; the narration waits here)`
         );
       }
-      await releaseHighlight(page);
     }
 
     const video = page.video();

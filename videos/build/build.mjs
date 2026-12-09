@@ -103,9 +103,29 @@ async function main() {
 
   if (args.stages.has('check')) {
     const ok = checkAll(files);
-    if (!ok) process.exitCode = 1;
+    // The manifest checks cannot tell whether a PK field still exists without
+    // building the drug, so --check resolves the values as well: one gate, and
+    // a renamed field fails here rather than at the render (CodeRabbit,
+    // PR #1250).  Where the resolver itself cannot run -- no R, no renv -- that
+    // is a warning, not a failure, so --check still works in a bare checkout.
+    let resolved = true;
+    for (const file of files) {
+      try {
+        resolveValues(file);
+      } catch (e) {
+        const message = String(e.message || e);
+        const first = message.split('\n')[0];
+        if (/did not resolve/.test(message)) {
+          console.log(`\n${file.split(/[\\/]/).pop()}: ${message}`);
+          resolved = false;
+        } else {
+          console.log(`\n  warning  could not resolve values (${first})`);
+        }
+      }
+    }
+    if (!ok || !resolved) process.exitCode = 1;
     if (args.stages.size === 1) return;
-    if (!ok) return;
+    if (!ok || !resolved) return;
   }
 
   for (const file of files) {
@@ -163,7 +183,12 @@ async function main() {
       writeArtifact(nn, 'capture', {
         video: videoPath,
         at: new Date().toISOString(),
-        timeline: shot
+        timeline: shot,
+        // The recording cannot be re-timed, so it is only valid for the clip
+        // durations it was shot against: an assemble-only run checks these
+        // before it lays the narration on it (CodeRabbit, PR #1250).  ffprobe
+        // appearing between the two stages was enough to change them.
+        clips: clips.map(c => ({ scene: c.scene, durationMs: c.durationMs }))
       });
       const drift = (shot.totalMs - timeline.totalMs) / 1000;
       if (Math.abs(drift) > 1) {
@@ -178,6 +203,17 @@ async function main() {
       if (!videoPath) {
         const captured = readArtifact(nn, 'capture');
         if (captured?.video && existsSync(captured.video)) {
+          const drifted = (captured.clips || []).filter(old => {
+            const now = clips.find(c => c.scene === old.scene);
+            return !now || Math.abs(now.durationMs - old.durationMs) > 50;
+          });
+          if (drifted.length) {
+            throw new Error(
+              `the recording was shot against different narration: ` +
+              drifted.map(d => d.scene).join(', ') +
+              ` changed since ${captured.at}. Re-run --capture: a recording cannot be re-timed.`
+            );
+          }
           videoPath = captured.video;
           if (captured.timeline) shot = captured.timeline;
           console.log(`  capture: reusing ${videoPath} (${captured.at})`);

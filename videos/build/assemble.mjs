@@ -136,6 +136,14 @@ export function narrationTrack(timeline, clips, out) {
   return out;
 }
 
+// The capture records at the page's own CSS size (capture.mjs says why), so
+// the assembly is what reaches the declared frame.
+function scaleFilter(manifest) {
+  const w = Number(manifest.viewport?.width || 1920);
+  const h = Number(manifest.viewport?.height || 1080);
+  return `scale=${w}:${h}:flags=lanczos,setsar=1,`;
+}
+
 export function assemble(manifest, timeline, clips, videoPath, { commit = 'unknown' } = {}) {
   const dir = join(repoRoot(), 'videos', 'out');
   const cache = join(repoRoot(), 'videos', 'cache');
@@ -154,7 +162,7 @@ export function assemble(manifest, timeline, clips, videoPath, { commit = 'unkno
   ffmpeg([
     '-y', '-i', videoPath, '-i', audio,
     '-filter_complex',
-    `[0:v]drawbox=y=ih-72:w=iw:h=72:color=black@0.72:t=fill,` +
+    `[0:v]${scaleFilter(manifest)}drawbox=y=ih-72:w=iw:h=72:color=black@0.72:t=fill,` +
     `drawtext=text='${strip}':x=24:y=h-62:fontsize=16:fontcolor=white@0.92:line_spacing=4${font},` +
     `drawtext=text='${stamp}':x=w-220:y=24:fontsize=16:fontcolor=white@0.6${font}[v]`,
     '-map', '[v]', '-map', '1:a',

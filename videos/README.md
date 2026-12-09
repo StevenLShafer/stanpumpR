@@ -23,14 +23,16 @@ node videos/build/build.mjs --check
 ```
 
 This is the part that keeps the series true, and it runs without a browser, a
-voice key or ffmpeg. It holds every manifest to the program as it is now:
+voice key or ffmpeg (it does need R, which it uses to read the manifest and to
+resolve the values, so it takes about twenty seconds). It holds every manifest
+to the program as it is now:
 
 - every `scenario:` is a live scenario in `R/help-scenarios.R`;
 - every UI string a scene quotes (`click`, `panel`, `field`) exists in `R/` or
   `inst/www/`;
-- every `{{value}}` in narration is declared in `values:` and resolved from the
-  program, not typed — so no episode can assert a number the engine no longer
-  produces;
+- every `{{value}}` in narration is declared in `values:` and actually resolves
+  against the package — a renamed column or PK field fails here, not at the
+  render;
 - the episode fits its runtime contract (§1 of the guide: fifteen minutes);
 - each episode is self-contained: no scene refers the viewer to another episode
   as a prerequisite.
@@ -70,6 +72,11 @@ Each stage leaves what the next one needs in `cache/` (`values-<nn>.json`,
 `capture-<nn>.json`), so the stages really are separately runnable: resolve the
 values today, record tomorrow, assemble on a machine that has ffmpeg. `--values`
 always re-resolves; the other stages reuse what is cached.
+
+A recording cannot be re-timed, so it is only valid for the narration it was
+shot against. The capture artifact carries the clip durations and the measured
+timeline, and `--assemble` refuses a recording whose narration has changed
+since, naming the scenes — re-capture instead.
 
 Visualizer episodes (track 7) do not use `--capture`: the Visualizer encodes its
 own MP4 in the browser. See `docs/video-series.md` §5.6.
