@@ -25,7 +25,7 @@ The change keeps the case in the browser's own storage as well, offers it back o
 
 ## 2. What shipped, and where to look
 
-Merged as `b13751c7` (PR #1234); deployed in `f0141fea`. Line numbers below are at `origin/master` as of `b13751c7`. Cite the commit you actually read.
+Merged as `b13751c7` (PR #1234); deployed in `f0141fea`. Line numbers below are at `b13751c7`, and `inst/www/app.js` and `R/session-restore.R` have not changed since, so they hold at current master too. Cite the commit you actually read.
 
 | File | What is in it |
 |---|---|
@@ -39,7 +39,7 @@ Merged as `b13751c7` (PR #1234); deployed in `f0141fea`. Line numbers below are 
 | `tests/testthat/test-session-restore.R` | 94 assertions: the R rules, and the page's own half run in Node with `app.js` evaluated in a small stub of the browser |
 | `config.yml.sample` | `session_idle_seconds`, `session_warn_seconds` |
 
-A second, separate fix is open as **PR #1240** (branch `claude/validate-time-windows-2-53`, head `8cba03e8`), found by the same work: `wholeNumberString()` in `R/validate-input.R`, because `sprintf("%.0f", 2^53 - 1)` prints `9007199254740992` on Windows (R 4.6.1, ucrt) where the browser's `String()` prints it exactly, and `validateTime()` must agree with `inst/www/grid-funs.js`. Audit it too if you can.
+A second, separate fix, found by the same work, merged afterwards as **`a08c3e1f`** (PR #1240): `wholeNumberString()` in `R/validate-input.R`, because `sprintf("%.0f", 2^53 - 1)` prints `9007199254740992` on Windows (R 4.6.1, ucrt) where the browser's `String()` prints it exactly, and `validateTime()` must agree with `inst/www/grid-funs.js`. **It is not in `b13751c7`**, so read it at `a08c3e1f` or later. Audit it too if you can.
 
 ### How it works, in one pass
 
