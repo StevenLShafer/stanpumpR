@@ -28,8 +28,8 @@ test_that("the adult has the label's volume and Table V's clearance", {
 
 test_that("clearance follows Table V's rates across age", {
   cl <- function(age) theophylline(20, 110, age, "male", adjustToFFM = FALSE)$PK$default$cl1 * 60 / 20
-  expect_equal(cl(10 / 365.25), (1 / 12) / 10)           # up to 24 days
-  expect_equal(cl(30 / 365.25), (1.5 / 12) / 10)         # 24 days to 6 weeks
+  expect_equal(cl(10 / 365.25), (1 / 12) / 7.5)          # up to 24 days, target 7.5 (footnote)
+  expect_equal(cl(30 / 365.25), (1.5 / 12) / 7.5)        # 24 days to 6 weeks, target 7.5
   weeks <- 20
   expect_equal(cl(weeks * 7 / 365.25), (0.008 * weeks + 0.21) / 10)
   expect_equal(cl(5), 0.08)
