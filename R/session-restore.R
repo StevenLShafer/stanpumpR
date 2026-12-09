@@ -84,22 +84,17 @@ savedCase <- function(url, problem, DT)
 
 # How a kept case names itself in the offer: the first SAVED_CASE_LABEL_DRUGS
 # drugs, then how many more.
-#' Did the link this session was restored from carry a case?
-#'
-#' The page holds its offer of a kept case until it hears this.  It cannot
-#' tell from the address: stanpumpR writes its own bookmark there as the
-#' session starts, and an empty dose table's bookmark still carries a DT of
-#' blank rows; and the bookmark observer reports that blank table BEFORE
-#' onRestored() loads the link's doses, so the first save-case message says
-#' "empty" even for a link that is restoring a case (Devin's review of PR
-#' 1252).
-#'
-#' Anything may arrive here, a link being untrusted: a DT that is not a list,
-#' a Drug column that is not text, no DT at all.  None of those is a case.
-#'
-#' @param values The restored bookmark's values, as onRestored() gives them.
-#' @return TRUE where the link carried a dose table with a drug named in it.
-#' @keywords internal
+# Did the link this session was restored from carry a case?
+#
+# The page holds its offer of a kept case until it hears this.  It cannot tell
+# from the address: stanpumpR writes its own bookmark there as the session
+# starts, and an empty dose table's bookmark still carries a DT of blank rows;
+# and the bookmark observer reports that blank table BEFORE onRestored() loads
+# the link's doses, so the first save-case message says "empty" even for a
+# link that is restoring a case (Devin's review of PR 1252).
+#
+# Anything may arrive here, a link being untrusted: a DT that is not a list, a
+# Drug column that is not text, no DT at all.  None of those is a case.
 restoredCase <- function(values)
 {
   isTRUE(tryCatch(
