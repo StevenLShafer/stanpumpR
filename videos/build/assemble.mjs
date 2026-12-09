@@ -68,29 +68,77 @@ function ffmpeg(args) {
   }
 }
 
+// The narration track, laid out on the SAME timeline the capture was driven
+// on: each clip is delayed to its scene's start, so the pauses between scenes
+// are silence of exactly the length buildTimeline() held the frame for.
+//
+// Concatenating the clips back to back instead (as this did until Devin's
+// review of PR #1250) drops every pause from the audio while the capture keeps
+// it, so the narration runs progressively ahead of the picture it describes
+// and of the captions: two ten-second scenes with two-second pauses give a
+// 24-second film and 20 seconds of audio, with the second sentence arriving
+// two seconds early.  Never build this track with `concat`.
+// Pure, so the arithmetic is testable without an encoder: videos/build/build.test.mjs.
+export function narrationLayout(timeline, clips) {
+  const byScene = new Map(clips.map(c => [c.scene, c]));
+  const steps = timeline.steps.filter(s => byScene.has(s.scene));
+  if (!steps.length) throw new Error('no narration clips to assemble');
+
+  const inputs = [];
+  const delays = [];
+  const labels = [];
+  steps.forEach((step, i) => {
+    inputs.push('-i', byScene.get(step.scene).file);
+    delays.push(`[${i}:a]adelay=${step.atMs}|${step.atMs}[a${i}]`);
+    labels.push(`[a${i}]`);
+  });
+  // normalize=0: the clips do not overlap, so this is a layout, not a mix,
+  // and normalizing would quieten every scene by a factor of the scene count.
+  const filter = `${delays.join(';')};${labels.join('')}` +
+    `amix=inputs=${steps.length}:normalize=0:dropout_transition=0[a]`;
+
+  return { inputs, filter, seconds: (timeline.totalMs / 1000).toFixed(3) };
+}
+
+export function narrationTrack(timeline, clips, out) {
+  const { inputs, filter, seconds } = narrationLayout(timeline, clips);
+  ffmpeg([
+    '-y', ...inputs,
+    '-filter_complex', filter,
+    '-map', '[a]',
+    '-t', seconds,
+    '-c:a', 'libmp3lame', '-q:a', '2',
+    out
+  ]);
+  return out;
+}
+
 export function assemble(manifest, timeline, clips, videoPath, { commit = 'unknown' } = {}) {
   const dir = join(repoRoot(), 'videos', 'out');
   const cache = join(repoRoot(), 'videos', 'cache');
   mkdirSync(dir, { recursive: true });
+  mkdirSync(cache, { recursive: true });
   const nn = String(manifest.episode).padStart(2, '0');
   const out = join(dir, `Episode_${nn}.mp4`);
 
-  const list = join(cache, `audio-${nn}.txt`);
-  writeFileSync(list, clips.map(c => `file '${c.file.replace(/'/g, "'\\''")}'`).join('\n'), 'utf8');
-  const audio = join(cache, `narration-${nn}.mp3`);
-  ffmpeg(['-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', audio]);
+  const audio = narrationTrack(timeline, clips, join(cache, `narration-${nn}.mp3`));
 
   const stamp = `stanpumpR ${commit.slice(0, 7)}`;
   const strip = INTENDED_USE.replace(/[:']/g, '').replace(/,/g, '\\,');
+  // drawbox takes iw/ih; drawtext does NOT -- its input size is w/h (W/H),
+  // and iw/ih make it fail the whole render (Devin, PR #1250).
   ffmpeg([
     '-y', '-i', videoPath, '-i', audio,
     '-filter_complex',
     `[0:v]drawbox=y=ih-72:w=iw:h=72:color=black@0.72:t=fill,` +
-    `drawtext=text='${strip}':x=24:y=ih-62:fontsize=16:fontcolor=white@0.92:line_spacing=4,` +
-    `drawtext=text='${stamp}':x=iw-220:y=24:fontsize=16:fontcolor=white@0.6[v]`,
+    `drawtext=text='${strip}':x=24:y=h-62:fontsize=16:fontcolor=white@0.92:line_spacing=4,` +
+    `drawtext=text='${stamp}':x=w-220:y=24:fontsize=16:fontcolor=white@0.6[v]`,
     '-map', '[v]', '-map', '1:a',
+    // The film is the length the timeline planned, whichever track is shorter:
+    // -shortest would cut the picture to the audio (Devin, PR #1250).
+    '-t', (timeline.totalMs / 1000).toFixed(3),
     '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-pix_fmt', 'yuv420p',
-    '-c:a', 'aac', '-b:a', '160k', '-shortest', out
+    '-c:a', 'aac', '-b:a', '160k', out
   ]);
 
   return out;

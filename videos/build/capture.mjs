@@ -97,7 +97,7 @@ async function highlight(page, step, geometry) {
     return;
   }
   await page.evaluate(({ x, y, w, h }) => {
-    const img = document.querySelector('#main_plot img, #main_plot canvas');
+    const img = document.querySelector('#PlotSimulation img, #PlotSimulation canvas');
     if (!img) return;
     const scale = Math.min(1 / w, 1 / h, 2.2);
     img.style.transition = 'transform 700ms ease-in-out';
@@ -108,7 +108,7 @@ async function highlight(page, step, geometry) {
 
 async function releaseHighlight(page) {
   await page.evaluate(() => {
-    const img = document.querySelector('#main_plot img, #main_plot canvas');
+    const img = document.querySelector('#PlotSimulation img, #PlotSimulation canvas');
     if (img) img.style.transform = 'none';
   });
 }
@@ -184,21 +184,32 @@ export async function capture(manifest, timeline, values, { port = 7450, out } =
 }
 
 // The dose grid is a table of form controls with its own binding
-// (inst/www/dose-grid.js): type into the last row's cells, which is what a
+// (inst/www/dose-grid.js): type into the trailing blank row, which is what a
 // user does.  Apply Changes is a separate scene, deliberately.
+//
+// Address the row by its data-row index and NOT with .last(): committing the
+// drug cell runs ensureTrailingBlank() and renderAll(), which appends a new
+// blank row, so a .last() locator re-resolves to that new row and the time,
+// dose and units land in the wrong place (Devin, PR #1250).  Committing the
+// drug also sets the row's time to 0, its dose to 0 and a default unit, which
+// is why those cells are filled afterwards.
 async function addDoseRow(page, row) {
   const grid = page.locator('#doseGrid');
   await grid.waitFor();
-  const lastRow = grid.locator('tbody tr').last();
-  await lastRow.locator('input').nth(0).fill(String(row.drug));
-  await lastRow.locator('input').nth(1).fill(String(row.time));
-  await lastRow.locator('input').nth(2).fill(String(row.dose));
-  const units = lastRow.locator('select, input').nth(3);
-  await units.fill?.(String(row.units)).catch(() => units.selectOption(String(row.units)));
+  const index = (await grid.locator('tbody tr').count()) - 1;
+  const cell = kind => grid.locator(`tbody tr[data-row="${index}"] ${kind}`);
+
+  await cell('input').nth(0).fill(String(row.drug));
+  await cell('input').nth(0).press('Tab');          // commit: the grid redraws
+  await cell('input').nth(1).fill(String(row.time));
+  await cell('input').nth(1).press('Tab');
+  await cell('input').nth(2).fill(String(row.dose));
+  await cell('input').nth(2).press('Tab');
+  if (row.units !== undefined) await cell('select').selectOption(String(row.units));
 }
 
 async function hoverPlot(page, action, geometry) {
-  const box = await page.locator('#main_plot').boundingBox();
+  const box = await page.locator('#PlotSimulation').boundingBox();
   if (!box) return;
   const panel = geometry?.panels?.[action.panel];
   const axis = geometry?.timeAxis;

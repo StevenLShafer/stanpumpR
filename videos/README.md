@@ -35,6 +35,13 @@ voice key or ffmpeg. It holds every manifest to the program as it is now:
 - each episode is self-contained: no scene refers the viewer to another episode
   as a prerequisite.
 
+The pipeline's own arithmetic — the scene timeline, the narration layout, the
+caption offsets — is held separately, and needs nothing installed either:
+
+```bash
+node --test videos/build/
+```
+
 The same checks run in R, in the ordinary suite
 (`tests/testthat/test-video-manifests.R`), so renaming a checkbox turns the
 suite red and names the episode to re-render. That is the point of the whole
@@ -53,11 +60,16 @@ Stages, each runnable alone (`--values --audio --capture --assemble`):
 | `--values` | Rscript | Resolves `values:` from the package. Writes `cache/values-<nn>.json`. |
 | `--audio` | `ELEVENLABS_API_KEY`, `CLAUDE_SHAFER_VOICE_ID` | Caches by sha256 of (text + voice), so only changed scenes cost money. Records each clip's exact duration. |
 | `--capture` | `require('playwright')`, Rscript | Starts the app from this working tree and records the scenes timed to the audio. |
-| `--assemble` | `ffmpeg` | Concat, `.srt` from the manifest, the intended-use strip, the build stamp. |
+| `--assemble` | `ffmpeg` | Lays the clips on the timeline (never concat: the pauses are silence), muxes, writes `.srt` from the manifest, burns the intended-use strip and the build stamp. |
 
 Playwright and ffmpeg are external prerequisites, as they are for
 `tests/playwright/` and the Visualizer's own test suite. `--check` never needs
 them.
+
+Each stage leaves what the next one needs in `cache/` (`values-<nn>.json`,
+`capture-<nn>.json`), so the stages really are separately runnable: resolve the
+values today, record tomorrow, assemble on a machine that has ffmpeg. `--values`
+always re-resolves; the other stages reuse what is cached.
 
 Visualizer episodes (track 7) do not use `--capture`: the Visualizer encodes its
 own MP4 in the browser. See `docs/video-series.md` §5.6.

@@ -6,7 +6,7 @@
 //   node videos/build/build.mjs --episode 1 --all
 
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { episodeFiles, expandEnv, interpolate, narrationWords, readManifest, repoRoot, rscript } from './manifest.mjs';
 import { checkAll } from './check.mjs';
@@ -61,6 +61,24 @@ function resolveValues(file) {
   return values;
 }
 
+// Each stage leaves its result in videos/cache so that the stages the README
+// documents as separately runnable actually are: before Devin's review of
+// PR #1250, `--assemble` on its own always threw (the capture path started
+// null) and would have keyed its audio off unresolved {{placeholders}}.
+function artifact(nn, name) {
+  return join(repoRoot(), 'videos', 'cache', `${name}-${nn}.json`);
+}
+
+function writeArtifact(nn, name, data) {
+  mkdirSync(join(repoRoot(), 'videos', 'cache'), { recursive: true });
+  writeFileSync(artifact(nn, name), JSON.stringify(data, null, 2));
+}
+
+function readArtifact(nn, name) {
+  const file = artifact(nn, name);
+  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
+}
+
 function buildCommit() {
   try {
     return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repoRoot(), encoding: 'utf8' }).trim();
@@ -93,15 +111,23 @@ async function main() {
 
     const planOnly = args.stages.has('plan') && !args.stages.has('capture');
 
+    // Anything past --check needs the real values: the narration, the audio
+    // cache keys and the captions all depend on them.
+    const needsValues = ['values', 'audio', 'capture', 'assemble', 'plan']
+      .some(s => args.stages.has(s));
     let values = Object.fromEntries(
       Object.keys(manifest.values || {}).map(k => [k, `{{${k}}}`])
     );
-    if (args.stages.has('values') || args.stages.has('audio') || args.stages.has('capture')) {
-      console.log('  values: resolving from the package');
-      values = resolveValues(file);
-      const cache = join(repoRoot(), 'videos', 'cache');
-      mkdirSync(cache, { recursive: true });
-      writeFileSync(join(cache, `values-${nn}.json`), JSON.stringify(values, null, 2));
+    if (needsValues) {
+      const cached = args.stages.has('values') ? null : readArtifact(nn, 'values');
+      if (cached) {
+        values = cached;
+        console.log('  values: reusing videos/cache/values-' + nn + '.json');
+      } else {
+        console.log('  values: resolving from the package');
+        values = resolveValues(file);
+        writeArtifact(nn, 'values', values);
+      }
       for (const [k, v] of Object.entries(values)) console.log(`    ${k} = ${v}`);
     }
 
@@ -126,12 +152,20 @@ async function main() {
     if (args.stages.has('capture')) {
       console.log('  capture: starting the app from this working tree');
       videoPath = await capture(manifest, timeline, values);
+      writeArtifact(nn, 'capture', { video: videoPath, at: new Date().toISOString() });
       console.log(`  capture: ${videoPath}`);
     }
 
     if (args.stages.has('assemble')) {
       const srt = writeSubtitles(manifest, timeline, clips);
       console.log(`  captions: ${srt}`);
+      if (!videoPath) {
+        const captured = readArtifact(nn, 'capture');
+        if (captured?.video && existsSync(captured.video)) {
+          videoPath = captured.video;
+          console.log(`  capture: reusing ${videoPath} (${captured.at})`);
+        }
+      }
       if (!videoPath) throw new Error('nothing to assemble: run --capture first');
       const out = assemble(manifest, timeline, clips, videoPath, { commit: buildCommit() });
       console.log(`  film: ${out}`);
