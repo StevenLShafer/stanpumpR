@@ -99,13 +99,32 @@ What these numbers are, and are not:
 
 ## Other published models with variability
 
-- **Korth-Bradley 1996**, intravenous, 245 patients in acute ventricular arrhythmia, two compartments. This is the source of the library's `amiodaroneIV` (`R/drugs_amiodaroneIV.R`, from the abstract).
-  - Intersubject variances are reported as 1.52 for clearance, 0.37 for V1, 0.37 for V2 and 0.44 for Q. Read as variances of proportional random effects, they are CVs of roughly 120%, 60%, 60% and 65%.
-  - The residual error is additive-proportional, 0.53.
-  - The percentages the abstract prints beside them are the estimates' precision, not variability.
-  - These describe acute intravenous therapy and do not transfer to long-term oral dosing.
+A PubMed search on 2026-12-09 found three population models besides Pollak 2000. Only one of them, Korth-Bradley's, has its variability on record, on its card; the other two abstracts print none. The search was stopped early, so it is not exhaustive:
+- "amiodarone population pharmacokinetics": the first 40 of 85 hits.
+- "amiodarone NONMEM": all hits.
+- "desethylamiodarone population pharmacokinetic": all hits.
 
-A search of PubMed for the other population models of amiodarone and desethylamiodarone (intravenous, pediatric, Asian cohorts) is being added to this section.
+The searches for children, Japanese cohorts and Bayesian TDM, and the related-article lookups, were not run.
+
+- **Hirai 2022** (PMID 35786602, *Biol Pharm Bull* 45:948-954).
+  - The cohort: 81 Japanese adults, at one Tokyo hospital from 2015 to 2019, followed for a median of 446 days. They had 408 trough levels each of amiodarone and desethylamiodarone, collected retrospectively from routine TDM.
+  - The model: one compartment for each moiety. Amiodarone clearance is 7.9 L/h (190 L/day, near Pollak's 229 L/day; the abstract does not give the route, and the troughs were drawn during maintenance) and desethylamiodarone's apparent clearance 10.3 L/h. Median troughs were 0.49 mcg/mL for amiodarone and 0.43 for desethylamiodarone. Glucocorticoids lower desethylamiodarone's clearance by 35%.
+  - It is the only model besides Pollak's fitted to long-term troughs of both moieties, which is the setting monitoring would serve. Its abstract gives no variability.
+  - Not in the archive; a register row asks for it.
+- **Korth-Bradley 1996** (PMID 8877675, card `PMID_8877675`). This is the source of the library's `amiodaroneIV` (`R/drugs_amiodaroneIV.R`).
+  - The cohort: 245 patients given intravenous amiodarone for acute ventricular arrhythmia; two compartments.
+  - The card was written from the full text. Its Table I gives the intersubject variances (omega) as 1.52 for clearance, 0.37 for V1, 0.37 for V2 and 0.44 for Q. As variances of proportional random effects these are CVs of roughly 120%, 60%, 60% and 65%. The bracketed percentages beside them are the estimates' precision.
+  - The residual variance is 0.53, with an additive-proportional mixing parameter of 0.48. It cannot be turned into a CV without the model's own definition of that mixture.
+  - These describe acute intravenous therapy, sampled for a mean of 6 days. They do not transfer to long-term oral dosing.
+- **Vadiei 1997** (PMID 9243354, *J Clin Pharmacol* 37:610-7).
+  - A single intravenous dose of 5 mg/kg, in patients from three studies of the same sponsor's programme. Four compartments; no covariate kept.
+  - Its abstract gives no typical values and no variability.
+  - Not in the archive; a register row asks for it, at lower priority, since it is intravenous.
+
+Related but not population PK models of amiodarone:
+- **Pollak and Shafer 2004** (PMID 15060512): serum amiodarone against ALT, a hepatotoxicity model.
+- **Kashima 2005** (PMID 16204949): 345 Japanese inpatients on long-term oral therapy, not a population model. Its abstract calls the individual variation in amiodarone's pharmacokinetics comparatively small.
+- **Hirai 2025** (PMID 40289268, carded): a digoxin model with desethylamiodarone as a covariate.
 
 ## What it means for stanpumpR's Bayesian update
 
