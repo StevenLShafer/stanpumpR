@@ -22,7 +22,7 @@ const Graphs = {
         const top = (...vs) => { let x = 0; for (const v of vs) for (const y of v) if (y > x) x = y; return niceTop(x > 0 ? x : 1); };
         // (escaped: the title is drawn as SVG markup, and a run file is
         // untrusted; Devin's review of PR 1217)
-        const name = escapeHtml(typeof r.drug === 'string' && r.drug ? r.drug[0].toUpperCase() + r.drug.slice(1).replace('nitrousOxide', 'nitrous oxide') : 'Agent');
+        const name = escapeHtml(typeof r.drug === 'string' && r.drug ? (r.drug === 'nitrousOxide' ? 'Nitrous oxide' : r.drug[0].toUpperCase() + r.drug.slice(1)) : 'Agent');
         // the agent: inspired, end-tidal and brain (the machine's end-tidal is
         // the plot's, diluted by the alveolar dead space; without the machine
         // part, the alveolar tension)

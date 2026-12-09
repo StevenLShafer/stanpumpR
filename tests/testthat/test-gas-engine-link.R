@@ -513,8 +513,13 @@ test_that("a teaching case's own link opens it", {
   x <- gasLiveFromAddress("?case=endobronchial-intubation")
   expect_equal(x$case, "endobronchial-intubation")
   expect_equal(x$session$events$Time, c(20, 30))
-  expect_null(gasLiveFromAddress("?case=propofol-bolus"))
-  expect_null(gasLiveFromAddress("?case=no-such-case"))
+  # one that is not a GasEngineR case opens no case, and says so (Gemini's
+  # GasEngineR audit, G5-04)
+  for (id in c("propofol-bolus", "no-such-case")) {
+    x <- gasLiveFromAddress(paste0("?case=", id))
+    expect_null(x$session)
+    expect_match(x$notes, "no teaching case")
+  }
   expect_null(gasLiveFromAddress(NA_character_))
   expect_null(gasLiveFromAddress(c("?a", "?b")))
 })
@@ -593,4 +598,139 @@ test_that("the top bar links to GasEngineR beside the Simulator, where an addres
   # an address that is not https is not linked
   .sprglobals$config <- modifyList(DEFAULT_CONFIG, list(gas_engine_url = "javascript:alert(1)"))
   expect_no_match(ui(), "gasEngineNav", fixed = TRUE)
+})
+
+# Codex's GasEngineR audit (round 7), each test failing on 3f42745e
+test_that("G7-01: a link's setting past the machine's limit is left out and said", {
+  DT <- list(Drug = c("ventilation", "oxygen", "oxygen"), Time = c("0", "0", "5"),
+             Dose = c("6.2", "2", "1e9"), Units = c(GAS_VENTILATION_FGC_UNITS, "L/min", "L/min"))
+  out <- gasLiveFromLink(linkOf(DT))
+  expect_false(any(out$session$DT$Dose > 15))
+  expect_match(out$notes, "past the machine's limits: oxygen", all = FALSE)
+})
+
+test_that("G5-02: a reload of GAS_LIVE_MAX_ROWS rows is held to it, the starting rows counted", {
+  n <- GAS_LIVE_MAX_ROWS
+  DT <- list(Drug = rep("oxygen", n), Time = as.character(seq(0, by = 0.1, length.out = n)),
+             Dose = rep(c("1", "2"), length.out = n), Units = rep("L/min", n))
+  out <- gasLiveFromLink(linkOf(DT), local = TRUE)
+  expect_equal(nrow(out$session$DT), GAS_LIVE_MAX_ROWS)
+  expect_match(out$notes, "at most 5000 settings", all = FALSE)
+})
+
+test_that("G7-02: a link's event table is held to stanpumpR's limits", {
+  DT <- list(Drug = "ventilation", Time = "0", Dose = "6.2", Units = GAS_VENTILATION_FGC_UNITS)
+  n <- 200
+  ET <- list(Time = seq(0, by = 0.1, length.out = n), Event = rep("Physiology", n),
+             Settings = rep(physiologyEventEncode(c(cardiac = 0.5)), n))
+  out <- gasLiveFromLink(linkOf(DT, ET))
+  expect_equal(nrow(out$session$events), PHYSIOLOGY_EVENT_MAX)
+  expect_match(out$notes, "at most 100 rows", all = FALSE)
+  expect_match(out$notes, "at most 50 physiology events", all = FALSE)
+})
+
+test_that("G3-01: Start again says which patient fields were held", {
+  p <- list(weight = 250, height = 170, age = 40)
+  expect_equal(gasLivePatientHeld(list(gasWeight = 300, gasHeight = 170, gasAge = 40), p), "weight 250 kg")
+  expect_length(gasLivePatientHeld(list(gasWeight = 250, gasHeight = 170, gasAge = 40), p), 0)
+  expect_equal(gasLivePatientHeld(list(gasWeight = NA, gasHeight = 170, gasAge = 40),
+                                  list(weight = 70, height = 170, age = 40)), "weight 70 kg")
+})
+
+# Codex's GasEngineR audit (round 7), G5-01: Copy a link, Apply and Open in
+# stanpumpR, clicked while a new case loads, read the old case's time
+test_that("gas-engine.js holds the case actions while a new case loads", {
+  skip_if(Sys.which("node") == "")
+  js <- system.file("www", "gas-engine.js", package = "stanpumpR")
+  f <- tempfile(fileext = ".js")
+  writeLines(c(
+    "var store = {}, handlers = {}, clicks = {}, inputs = [], opened = 0;",
+    "var sessionStorage = { getItem: k => k in store ? store[k] : null, setItem: (k, v) => { store[k] = v; } };",
+    "var A = { id: 'A' }, B = { id: 'B' };",
+    "var player = { run: A, T: 300, pause() {}, seek() {} };",
+    "var frameEl = { getAttribute: () => 'tok', contentWindow: { Player: player, postMessage() {} } };",
+    "var location = { origin: 'o', search: '?x' };",
+    "var window = { addEventListener() {}, Shiny: {}, open: () => { opened++; return {}; } };",
+    "var document = { getElementById: () => frameEl };",
+    "var setInterval = () => 0;",
+    "var Shiny = { addCustomMessageHandler: (n, h) => { handlers[n] = h; }, setInputValue: (n, v) => inputs.push(n + ':' + (v.time === undefined ? v.input : v.time)) };",
+    "var $ = () => ({ on: function (ev, sel, fn) { if (ev === 'shiny:connected') sel(); else clicks[sel] = fn; } });",
+    readLines(js),
+    "var all = () => ['#gasShare', '#gasApply', '#gasToStanpumpR'].forEach(k => clicks[k]());",
+    "handlers['gas-run']({ token: 'tok', kind: 'load', run: {}, generation: 2 });",
+    "all();",
+    "var loading = inputs.join(' ') + ' ' + opened;",
+    "inputs = []; player.run = B; player.T = 0;",
+    "all();",
+    "console.log(loading + ' | ' + inputs.join(' ') + ' ' + opened);"), f)
+  # while the frame still shows the old case nothing is sent but that it is
+  # loading, and no window is opened; once it shows the new case, its time
+  expect_equal(system2("node", f, stdout = TRUE),
+               "gasLoadingAction:share gasLoadingAction:apply gasLoadingAction:export 0 | gasShareAt:0 gasApplyAt:0 gasExportAt:0 1")
+})
+
+# Gemini's GasEngineR audit (round 7), each test failing on 3f42745e
+test_that("G5-01: a link opens at the time shown taken up to the dose table's grid, the setting there kept", {
+  s <- gasLiveNew()
+  gasLiveStart(s)
+  gasLiveSet(s, "oxygen", 0.1, 1.0006)
+  url <- gasEngineShareLink(s, 1.0006, "https://example.org/")
+  out <- gasLiveFromLink(queryOf(url))
+  expect_equal(out$at, 1.001)
+  o <- out$session$DT[out$session$DT$Drug == "oxygen", ]
+  expect_true(all(o$Time <= out$at + 1e-9))
+  gasLiveStart(out$session, out$at)
+  gasLiveSet(out$session, "air", 6.5, out$at)
+  o <- out$session$DT[out$session$DT$Drug == "oxygen", ]
+  expect_equal(o$Dose[nrow(o)], 0.1)
+})
+
+test_that("G5-04: a teaching case that is not one, or named twice, is said", {
+  out <- gasLiveFromAddress("?case=does-not-exist")
+  expect_null(out$session)
+  expect_match(out$notes, "no teaching case")
+  id <- gasLiveScenarios()[[1]]$id
+  out <- gasLiveFromAddress(paste0("?case=", id, "&case=", id))
+  expect_false(is.null(out$session))
+  expect_match(out$notes, "Only the first")
+})
+
+test_that("G5-04: a link from before Apply reads its panel's settings as an event at time 0", {
+  DT <- list(Drug = "ventilation", Time = "0", Dose = "6.2", Units = GAS_VENTILATION_FGC_UNITS)
+  out <- gasLiveFromLink(linkOf(DT, inputs = list(weight = 70, weightUnit = 1, physiology_temperature = 32)))
+  expect_equal(nrow(out$session$events), 1)
+  expect_equal(out$session$events$Time, 0)
+  expect_equal(out$session$events$temperature, 32)
+})
+
+test_that("G5-05: hostile links are read, refused or said, never stopping the start", {
+  DT <- list(Drug = c("ventilation", "oxygen"), Time = c("0", "800"), Dose = c("6.2", "2"),
+             Units = c(GAS_VENTILATION_FGC_UNITS, "L/min"))
+  out <- gasLiveFromLink(linkOf(DT))
+  expect_false(any(out$session$DT$Time > GAS_LIVE_MAX_MINUTES))
+  expect_match(out$notes, "after 12 hours", all = FALSE)
+  # a %00 in a value is left out, not a stop
+  expect_no_error(gasLinkFields("?_inputs_&weight=70&_values_&gasAt=1%002"))
+  # an event whose name is null
+  DT <- list(Drug = "ventilation", Time = "0", Dose = "6.2", Units = GAS_VENTILATION_FGC_UNITS)
+  q <- paste0(linkOf(DT), "&ET=", utils::URLencode('{"Time":[1],"Event":[null],"Settings":[""]}', reserved = TRUE))
+  expect_no_error(gasLiveFromLink(q))
+  # a link with no format and no Time Display is clock time, as stanpumpR reads it
+  enc <- function(x) utils::URLencode(as.character(jsonlite::toJSON(x, auto_unbox = TRUE)), reserved = TRUE)
+  q <- paste0("?_inputs_&weight=70&_values_&DT=",
+              enc(list(Drug = "ventilation", Time = "08:00", Dose = "6.2", Units = GAS_VENTILATION_FGC_UNITS)))
+  expect_match(gasLiveFromLink(q)$notes, "clock time", all = FALSE)
+})
+
+# CodeRabbit on PR 1249: the largest patient's starting air passed the
+# flowmeter's limit, which a reload then left out
+test_that("the largest patient's case keeps its starting air across a reload", {
+  s <- gasLiveNew(weight = 250, adjustToFFM = FALSE)
+  air <- s$DT$Dose[s$DT$Drug == "air"]
+  expect_lte(air, GAS_LIVE_SETTING_MAX[["air"]])
+  expect_gt(air, 0)
+  out <- gasLiveFromLink(gasLiveCaseQuery(s), local = TRUE)
+  a <- out$session$DT[out$session$DT$Drug == "air", ]
+  expect_equal(a$Dose[nrow(a)], air)
+  expect_false(any(grepl("past the machine's limits", out$notes)))
 })

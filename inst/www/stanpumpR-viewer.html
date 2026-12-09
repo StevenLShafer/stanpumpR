@@ -517,6 +517,7 @@ body.trends.flat #trends { display: block; }
       <tr><td><kbd>space</kbd></td><td>play / pause</td></tr>
       <tr><td><kbd>v</kbd></td><td>2D / 3D view (the keys above turn the 3D scene)</td></tr>
       <tr><td><kbd>w</kbd></td><td>the other view in a window of its own (or the <b>3D</b> or <b>2D</b> button, top right), to put on another monitor: it plays in step with this one, and closes when this one closes or stanpumpR sends a new run</td></tr>
+      <tr><td><kbd>g</kbd></td><td>an inhaled anesthetic: every graph against time in a window of its own (or the <b>Graphs</b> button, top right), playing in step</td></tr>
       <tr><td><kbd>m</kbd></td><td>an inhaled anesthetic: the anesthesia machine screen in a window of its own (or the <b>Anesthesia Machine</b> button, top right), playing in step as the other view does: the gases inspired and expired, MAC, carbon dioxide, SpO<sub>2</sub>, the ventilation, the flowmeters and the vaporizer as set, and the fresh gas against what the circuit loses</td></tr>
       <tr><td><b>Video</b></td><td>save the whole run, in the view shown, as an MP4 (made in this window; nothing is sent anywhere)</td></tr>
       <tr><td><kbd>+</kbd> <kbd>−</kbd></td><td>faster / slower play (or the Speed slider)</td></tr>
@@ -6997,6 +6998,11 @@ const SPEEDS = [1, 2, 5, 10, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 2160
 const PLAYER_SPEED = 1;                  // real time, before a run
 const PLAY_SECONDS = 120;                // a run first plays in at most this long
 const LIVE_ASK_SECONDS = 60;             // a live run asks for more this long before its end (seconds of play)
+// ... but never more than this much of the run ahead (seconds of the run): the
+// host runs at most an hour ahead (GAS_LIVE_MAX_AHEAD), so at 1 s = 2 min a
+// minute of play, two hours of run, asked again as soon as an hour came
+// (Gemini's GasEngineR audit, G2-02)
+const LIVE_ASK_RUN_SECONDS = 1800;
 const LIVE_MAX_SPEED = 120;              // a live run plays at most 1 s = 2 min, which the host can run ahead of
 function speedLabel(v) {
     return v === 1 ? 'Real time' : v < 60 ? `1 s = ${v} s` : v < 3600 ? `1 s = ${v / 60} min`
@@ -7237,6 +7243,10 @@ function viewerHost() {
     if (window.opener) return window.opener;
     return window.parent && window.parent !== window ? window.parent : null;
 }
+// A page shown in a frame of another (GasEngineR's machine screen)
+function embedded() {
+    try { return !!window.parent && window.parent !== window; } catch (err) { return true; }
+}
 
 // A run joined from the first `keep` samples of `a` and every sample of `b`
 // (Player.extend()): each series of a's length, at any depth (the partial
@@ -7353,6 +7363,9 @@ const Player = {
         this.$('pause').addEventListener('click', () => this.userPause());
         this.$('stop').addEventListener('click', () => this.userStop());
         this.$('close').addEventListener('click', () => this.close());
+        // A page shown in a frame (GasEngineR's machine screen) is not a
+        // window to close (Gemini's GasEngineR audit, G6-02)
+        if (embedded()) this.$('close').style.display = 'none';
         this.$('viewToggle').addEventListener('click', () => this.setView(this.view === '2d' ? '3d' : '2d'));
         this.$('newWindow').addEventListener('click', () => Companions.openOther());
         // A companion window opens in the view its address names.
@@ -7473,7 +7486,9 @@ const Player = {
             // The later of a queued run and a refused one decides what shows:
             // a refusal after a queued run is shown again once that run loads.
             if (p) { Video.refused = `This run cannot be shown. ${p}`; this.message(Video.refused, true); return false; }
-            Video.pending = r; Video.refused = null; return true;
+            // (the extensions queued for the run it replaces are dropped;
+            // Gemini's GasEngineR audit, G8-01)
+            Video.pending = r; Video.refused = null; Video.extensions = null; return true;
         }
         if (p) { this.message(`This run cannot be shown. ${p}`, true); return false; }
         this.message('');
@@ -7505,6 +7520,10 @@ const Player = {
         // 2026-12-07: "Now would keep running, unless the pause button is
         // pressed").
         const span = r.t[r.t.length - 1] - r.t[0];
+        // a live run's speed slider ends at the fastest it plays (Gemini's
+        // GasEngineR audit, G6-04), set before the speed so the slider does
+        // not clamp it (CodeRabbit on PR 1249)
+        this.$('speedSlider').max = r.live ? SPEEDS.indexOf(LIVE_MAX_SPEED) : SPEEDS.length - 1;
         this.setSpeed(r.live ? 1 : SPEEDS.find(v => span / v <= PLAY_SECONDS) || SPEEDS[SPEEDS.length - 1]);
         this.asked = null;
         this.seek(r.t[0]);
@@ -7572,6 +7591,10 @@ const Player = {
         slider.max = joined.t[joined.t.length - 1];
         this.$('end').textContent = hms(joined.t[joined.t.length - 1]);
         this.physioIndex = null;
+        // A run that changed may end where an earlier one was asked to go on
+        // from: it is asked again (Gemini's GasEngineR audit, G2-01: after a
+        // rewind the run ended where the first was, and play stopped there)
+        this.asked = null;
         this.seek(Math.min(T, joined.t[joined.t.length - 1]));
         if (playing && !this.playing) this.play();
         return true;
@@ -7582,7 +7605,7 @@ const Player = {
     // takes its hub's extensions).
     askMore(end) {
         if (Companions.role !== 'hub' || this.asked === end) return;
-        if ((end - this.T) / Math.max(this.speed, 1) > LIVE_ASK_SECONDS) return;
+        if (end - this.T > Math.min(LIVE_ASK_SECONDS * Math.max(this.speed, 1), LIVE_ASK_RUN_SECONDS)) return;
         const host = viewerHost(); if (!host) return;
         this.asked = end;
         const token = new URLSearchParams(location.search).get('t');
@@ -7990,7 +8013,9 @@ const Player = {
         this.$('viewToggle').textContent = v === '2d' ? '3D view' : '2D view';
         // A companion showing the machine screen has no 2D/3D switch: it turned
         // the window into a 2D one with no way back (Devin's round-6 audit, F-04).
-        this.$('viewToggle').style.display = spec && Companions.role === 'companion' ? 'none' : '';
+        // Nor has the machine screen in a frame (GasEngineR), whose screen it
+        // is (Gemini's GasEngineR audit, G6-02).
+        this.$('viewToggle').style.display = spec && (Companions.role === 'companion' || embedded()) ? 'none' : '';
         this.$('brandView').textContent = v === '2d' ? '2D' : v === '3d' ? '3D' : spec.label;
         document.body.classList.toggle('flat', v === '2d');
         document.body.classList.toggle('extra-view', !!spec);
@@ -8011,7 +8036,7 @@ const Player = {
     // way (a file opened by hand) cannot, and says so.
     close() {
         window.close();
-        setTimeout(() => { if (!window.closed) this.message('Close this window with the browser\'s own controls.'); }, 300);
+        setTimeout(() => { if (!window.closed) this.note('Close this window with the browser\'s own controls.'); }, 300);
     },
     frame(ts) {
         const t0 = performance.now();
@@ -8085,7 +8110,7 @@ const Keys = {
             // a: the amounts card.
             if (e.key === 'a' || e.key === 'A') { Player.toggleAmounts(); return; }
             // v: the 2D or the 3D view.
-            if (e.key === 'v' || e.key === 'V') { if (!(Views.get(Player.view) && Companions.role === 'companion')) Player.setView(Player.view === '2d' ? '3d' : '2d'); return; }
+            if (e.key === 'v' || e.key === 'V') { if (!(Views.get(Player.view) && (Companions.role === 'companion' || embedded()))) Player.setView(Player.view === '2d' ? '3d' : '2d'); return; }
             // w: the other view in a window of its own, playing in step (companions.js).
             if (e.key === 'w' || e.key === 'W') { Companions.openOther(); return; }
             // + and - (= and _ on the same keys, unshifted or shifted): faster or slower play.
@@ -8334,8 +8359,14 @@ const Companions = {
         if (spec && !spec.canShow(Player.run)) { Player.note(`The ${spec.label} view cannot show this run.`); return false; }
         if (location.origin === 'null') { Player.note('Windows that play in step need the Visualizer opened from stanpumpR.'); return false; }
         // A companion showing that view now, whatever it opened in, is brought to the front.
-        const c = (slot && this.list.find(x => x.slot === slot && !x.win.closed)) ||
-            this.list.find(x => x.view === view && !x.win.closed && (!slot || x.slot == null));
+        // (a window in the slot that has since changed its view is told to show
+        // the slot's view again: kept as it was, Tile left a 3D window in the 2D
+        // quarter and no 2D window; Gemini's GasEngineR audit, G6-03)
+        let c = slot && this.list.find(x => x.slot === slot && !x.win.closed);
+        if (c && c.view !== view) {
+            try { c.win.postMessage({ type: 'stanpumpR-viewer-setview', view }, location.origin); c.view = view; } catch (err) { /* it closed */ }
+        }
+        if (!c) c = this.list.find(x => x.view === view && !x.win.closed && (!slot || x.slot == null));
         if (c) { if (slot) c.slot = slot; if (place) this.place(c.win, place); c.win.focus(); return true; }
         const token = String(Date.now()) + view;
         const url = location.href.split(/[?#]/)[0] + `?t=${token}&companion=1&view=${encodeURIComponent(view)}`;
@@ -8413,10 +8444,15 @@ const Companions = {
             // its height too: a window snapped to the left half is in the
             // right place and width, and still over the lower quarter (Devin's
             // review of PR 1235)
-            try {
-                placed = Math.abs(top.screenX - q[0].x) <= 16 && Math.abs(top.screenY - q[0].y) <= 16 &&
-                    Math.abs(top.outerWidth - q[0].w) <= 16 && Math.abs(top.outerHeight - q[0].h) <= 16;
-            } catch (err) { placed = false; }
+            // (a frame's own window reports the browser window's place, which
+            // a page from another site, GasEngineR inside gasenginer.io, may
+            // not read from the top; Gemini's GasEngineR audit, G5-03)
+            let at;
+            try { at = { x: top.screenX, y: top.screenY, w: top.outerWidth, h: top.outerHeight }; } catch (err) {
+                at = { x: window.screenX, y: window.screenY, w: window.outerWidth, h: window.outerHeight };
+            }
+            placed = Math.abs(at.x - q[0].x) <= 16 && Math.abs(at.y - q[0].y) <= 16 &&
+                Math.abs(at.w - q[0].w) <= 16 && Math.abs(at.h - q[0].h) <= 16;
             if (!placed) said.push('The browser does not let a page move its own tab: put this window in the upper left quarter (on Windows, Windows key + Left, then Windows key + Up; on a Mac, drag it).');
             if (said.length) Player.note(said.join(' '));
         }, 400);
@@ -8462,6 +8498,13 @@ const Companions = {
             if (e.source !== window.opener) return;
             if (d.type === 'stanpumpR-viewer-clock') Clock.apply(d);
             else if (d.type === 'stanpumpR-viewer-closing') window.close();
+            else if (d.type === 'stanpumpR-viewer-setview' && typeof d.view === 'string' && Views.known(d.view)) {
+                // not while the Video card holds the view: the video is of the
+                // view it opened on, and changes when the card closes
+                // (CodeRabbit on PR 1249)
+                if (typeof Video !== 'undefined' && (Video.busy || Video.shown())) this.pendingView = d.view;
+                else Player.setView(d.view);
+            }
             return;                                  // a run comes through Player's own handler
         }
         const c = this.list.find(x => x.win === e.source);
@@ -9942,16 +9985,13 @@ const MACHINE_VENTILATION_MAX = 30;     // L/min
 // The next setting up (dir 1) or down (-1) from v: a flowmeter or the
 // ventilation by 0.1 L/min below 1 and by 0.5 from there, a vaporizer by its
 // dial's own step (1% for desflurane, 0.5% for the others); held to [0, max]
-// and rounded, so repeated steps land on the marks.
+// and rounded. A step goes to the next mark, so from a setting between marks
+// it goes to the nearer side's (6.2 down to 6.0, not 5.5; Gemini's GasEngineR
+// audit, G1-04), and repeated steps land on the marks.
 function machineStep(v, dir, kind, gas) {
-    let x;
-    if (kind === 'vaporizer') {
-        const d = gas === 'desflurane' ? 1 : 0.5;
-        x = Math.round((v + dir * d) / d) * d;
-    } else {
-        const d = (dir > 0 ? v < 1 - 1e-9 : v <= 1 + 1e-9) ? 0.1 : 0.5;
-        x = Math.round((v + dir * d) / d) * d;
-    }
+    const d = kind === 'vaporizer' ? (gas === 'desflurane' ? 1 : 0.5)
+        : (dir > 0 ? v < 1 - 1e-9 : v <= 1 + 1e-9) ? 0.1 : 0.5;
+    const x = dir > 0 ? (Math.floor(v / d + 1e-9) + 1) * d : (Math.ceil(v / d - 1e-9) - 1) * d;
     const max = kind === 'vaporizer' ? (MACHINE_DIAL_MAX[gas] || 5)
         : kind === 'ventilation' ? MACHINE_VENTILATION_MAX : MACHINE_FLOW_MAX;
     return Math.round(Math.min(max, Math.max(0, x)) * 100) / 100;
@@ -10055,10 +10095,21 @@ const Machine = {
         // an extension keeps each one its run does not yet carry at the time it
         // was asked for (CodeRabbit on PR 1207), a new run none
         if (!extended || !this.m) { this.pending = {}; this.pendingAt = {}; }
+        // A new case's own vaporizer is on the dial, not the agent chosen on
+        // the case before (Codex's GasEngineR audit, G1-02: a teaching case
+        // on sevoflurane showed Des 0.0, and the next ▲ opened desflurane)
+        if (!extended) this.agent = null;
         else for (const key of Object.keys(this.pending || {})) {
             const at = (this.pendingAt || {})[key] ?? this.T, want = this.pending[key];
             delete this.pending[key];
-            const have = this.current(key === 'ventilation' ? 'ventilation' : this.kindOf(key), key, this.index(at));
+            // read at the first sample at or after the time it was asked for:
+            // a run sampled on whole seconds, or a time a hair past the one
+            // sent, read the sample before it, and the setting stayed pending
+            // for good (Gemini's GasEngineR audit, G1-02)
+            let k = this.index(at);
+            const t = this.run.t;
+            if (t[k.i] < at - 1e-9 && k.i + 1 < t.length) k = { i: k.i + 1, f: 0 };
+            const have = this.current(key === 'ventilation' ? 'ventilation' : this.kindOf(key), key, k);
             if (Math.abs(have - want) > 1e-9) this.pending[key] = want; else if (this.pendingAt) delete this.pendingAt[key];
         }
         const b = document.getElementById('machineWindow'); if (b) b.hidden = !this.m;
@@ -10305,6 +10356,10 @@ const Machine = {
             top = below;
             corner = 0;
         }
+        // A screen that already lies below the buttons keeps its whole header
+        // (Gemini's GasEngineR audit, G6-04: at 800 x 600 the title wrapped to
+        // three lines beside an empty right half)
+        if (top >= below) corner = 0;
         const x = (w - MACHINE_W * k) / 2;
         this.page.style.transform = `translate(${x}px, ${top}px) scale(${k})`;
         // The header keeps clear of the window's own buttons, which are not
@@ -10561,15 +10616,19 @@ const Machine = {
         this.clock.textContent = this.clockText(T);
         m.gases.forEach((g, i) => {
             const c = this.gasCells[i];
-            c.insp.textContent = num(Math.max(0, this.at(g.inspired, k)), c.decimals);
-            c.exp.textContent = num(Math.max(0, this.at(g.expired, k)), c.decimals);
+            // (a reading the run lacks is '–', not 0; Gemini's GasEngineR audit, G1-04)
+            const pos = v => v == null || v !== v ? null : Math.max(0, v);
+            c.insp.textContent = num(pos(this.at(g.inspired, k)), c.decimals);
+            c.exp.textContent = num(pos(this.at(g.expired, k)), c.decimals);
         });
         this.macLabel.textContent = `Age ${machineAge(m.age)}  Temp ${+this.step(m.temperature, k).toFixed(1)}`;
         this.macValue.textContent = num(this.at(m.mac, k), 1);
         // fresh gas, as set
         this.tubes.forEach(t => this.drawTube(t, this.live() ? this.current('flow', t.f.gas, k) : this.step(t.f.flow, k)));
         this.drawDial(k);
-        const total = this.step(m.freshGas, k);
+        // with the flows asked for and not yet run (Gemini's GasEngineR audit, G1-04)
+        let total = this.step(m.freshGas, k);
+        if (this.live()) for (const f of m.flows) total += this.current('flow', f.gas, k) - this.step(f.flow, k);
         this.totalValue.textContent = machineFlow(total, 2);
         // carbon dioxide; no breath, no end-tidal value
         const vent = this.at(m.ventilation, k), et = this.at(m.etCO2, k);
@@ -10684,7 +10743,7 @@ const Graphs = {
         const top = (...vs) => { let x = 0; for (const v of vs) for (const y of v) if (y > x) x = y; return niceTop(x > 0 ? x : 1); };
         // (escaped: the title is drawn as SVG markup, and a run file is
         // untrusted; Devin's review of PR 1217)
-        const name = escapeHtml(typeof r.drug === 'string' && r.drug ? r.drug[0].toUpperCase() + r.drug.slice(1).replace('nitrousOxide', 'nitrous oxide') : 'Agent');
+        const name = escapeHtml(typeof r.drug === 'string' && r.drug ? (r.drug === 'nitrousOxide' ? 'Nitrous oxide' : r.drug[0].toUpperCase() + r.drug.slice(1)) : 'Agent');
         // the agent: inspired, end-tidal and brain (the machine's end-tidal is
         // the plot's, diluted by the alveolar dead space; without the machine
         // part, the alveolar tension)
@@ -10949,7 +11008,11 @@ const Video = {
     shown() { return this.card.classList.contains('show'); },
     // Closed, the card lets go of this window's clock: what the windows
     // playing in step did while it was open is applied now (companions.js).
-    close() { this.card.classList.remove('show', 'working'); Clock.flush(); },
+    close() {
+        this.card.classList.remove('show', 'working'); Clock.flush();
+        // a view a hub asked for while the card was open (Companions.onMessage())
+        if (Companions.pendingView) { const v = Companions.pendingView; Companions.pendingView = null; Player.setView(v); }
+    },
 
     async save() {
         if (this.busy || !this.describe()) return;      // and the card says why

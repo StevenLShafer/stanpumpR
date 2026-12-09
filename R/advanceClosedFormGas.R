@@ -1607,11 +1607,18 @@ advanceClosedFormGas <- function(
   # of 40 mmHg.  Until then a ventilation that started after time 0 left the
   # patient apnoeic before it, and the simulation stopped for hypoxia within
   # the minute (Gemini's round-4 audit, C-02d).  Not in GasMan's mode, and
-  # not for a table with no ventilation at all, which is apnoea as before.
+  # not for a table with no ventilation at all, which is apnoea as before,
+  # nor for a ventilator set to 0 at time 0, which is apnoea from 0: only a
+  # table with no ventilation row at or before time 0 has a ventilator that
+  # starts later (Gemini's GasEngineR audit, G1-01: a ventilator turned to 0
+  # at 0 and back on at 2 minutes rewrote the apnoea as room air and moved
+  # SpO2 from 51% to 96% at once)
   ventilatorStart <- NULL
   if (!isTRUE(body$volumesAsStated) && circuit != "semi-closed") {
-    on <- gasDose$Time[gasDose$Drug == "ventilation" & !is.na(gasDose$Dose) & gasDose$Dose > 0]
-    if (length(on) > 0 && min(on) > 0) ventilatorStart <- min(on)
+    rows <- gasDose$Drug == "ventilation" & !is.na(gasDose$Dose)
+    on <- gasDose$Time[rows & gasDose$Dose > 0]
+    if (length(on) > 0 && min(on) > 0 && !any(gasDose$Time[rows] <= 0))
+      ventilatorStart <- min(on)
   }
   # The next step of a ramp an interval did not finish, NULL once finished
   rampStep <- NULL
