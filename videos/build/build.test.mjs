@@ -10,7 +10,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildTimeline, measuredTimeline } from './capture.mjs';
+import { buildTimeline, measuredTimeline, staleNarration } from './capture.mjs';
 import { narrationLayout, subtitles } from './assemble.mjs';
 
 const manifest = {
@@ -123,4 +123,43 @@ test('a scene is measured to include releasing its highlight', () => {
   ]));
   assert.deepEqual(measured.steps.map(s => s.atMs), [0, 12200, 25400]);
   assert.equal(measured.totalMs, 30600);
+});
+
+test('a recording is stale when the narration was reworded, not only re-timed', () => {
+  const shot = {
+    at: '2026-12-09T00:00:00Z',
+    clips: [
+      { scene: 'one', key: 'aaa', durationMs: 10000 },
+      { scene: 'two', key: 'bbb', durationMs: 10000 }
+    ]
+  };
+  // Same durations, different text: the key moves, so the take is stale.
+  const reworded = [
+    { scene: 'one', key: 'aaa', durationMs: 10000 },
+    { scene: 'two', key: 'ccc', durationMs: 10000 }
+  ];
+  assert.deepEqual(staleNarration(shot, reworded), [
+    { scene: 'two', why: 'the narration was reworded' }
+  ]);
+
+  // ffprobe appearing between the stages: same key, different measurement.
+  const remeasured = [
+    { scene: 'one', key: 'aaa', durationMs: 10000 },
+    { scene: 'two', key: 'bbb', durationMs: 11300 }
+  ];
+  assert.deepEqual(staleNarration(shot, remeasured), [
+    { scene: 'two', why: 'the clip is a different length' }
+  ]);
+
+  // A scene added or removed since the take.
+  assert.deepEqual(staleNarration(shot, [shot.clips[0]]), [
+    { scene: 'two', why: 'the scene is gone' }
+  ]);
+  assert.deepEqual(
+    staleNarration(shot, [...shot.clips, { scene: 'three', key: 'ddd', durationMs: 4000 }]),
+    [{ scene: 'three', why: 'the scene is new' }]
+  );
+
+  // Unchanged: the take stands.
+  assert.deepEqual(staleNarration(shot, shot.clips), []);
 });

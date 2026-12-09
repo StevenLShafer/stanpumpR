@@ -23,9 +23,9 @@ node videos/build/build.mjs --check
 ```
 
 This is the part that keeps the series true, and it runs without a browser, a
-voice key or ffmpeg (it does need R, which it uses to read the manifest and to
-resolve the values, so it takes about twenty seconds). It holds every manifest
-to the program as it is now:
+voice key or ffmpeg. It does need R: the manifest is read with R's `yaml`, and
+the values are resolved against the package, so a check takes about twenty
+seconds. It holds every manifest to the program as it is now:
 
 - every `scenario:` is a live scenario in `R/help-scenarios.R`;
 - every UI string a scene quotes (`click`, `panel`, `field`) exists in `R/` or

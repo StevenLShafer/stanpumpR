@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { episodeFiles, expandEnv, interpolate, narrationWords, readManifest, repoRoot, rscript } from './manifest.mjs';
 import { checkAll } from './check.mjs';
 import { narrate } from './voice.mjs';
-import { buildTimeline, capture } from './capture.mjs';
+import { buildTimeline, capture, staleNarration } from './capture.mjs';
 import { assemble, writeSubtitles } from './assemble.mjs';
 
 function parseArgs(argv) {
@@ -106,8 +106,9 @@ async function main() {
     // The manifest checks cannot tell whether a PK field still exists without
     // building the drug, so --check resolves the values as well: one gate, and
     // a renamed field fails here rather than at the render (CodeRabbit,
-    // PR #1250).  Where the resolver itself cannot run -- no R, no renv -- that
-    // is a warning, not a failure, so --check still works in a bare checkout.
+    // PR #1250).  R is needed either way, since the manifest is read with it;
+    // what degrades to a warning here is the package failing to LOAD (no renv
+    // library, say), so the manifest checks still run on their own.
     let resolved = true;
     for (const file of files) {
       try {
@@ -188,7 +189,7 @@ async function main() {
         // durations it was shot against: an assemble-only run checks these
         // before it lays the narration on it (CodeRabbit, PR #1250).  ffprobe
         // appearing between the two stages was enough to change them.
-        clips: clips.map(c => ({ scene: c.scene, durationMs: c.durationMs }))
+        clips: clips.map(c => ({ scene: c.scene, key: c.key, durationMs: c.durationMs }))
       });
       const drift = (shot.totalMs - timeline.totalMs) / 1000;
       if (Math.abs(drift) > 1) {
@@ -198,20 +199,21 @@ async function main() {
     }
 
     if (args.stages.has('assemble')) {
-      const srt = writeSubtitles(manifest, shot, clips);
-      console.log(`  captions: ${srt}`);
+      // Load the recording FIRST, so that `shot` is the timeline the film was
+      // actually shot on before anything is laid out on it. Writing the
+      // captions before this put them on the planned timeline while the audio
+      // used the measured one, so an overrunning capture left the captions
+      // early in exactly the separate-stages run the cache exists to support
+      // (CodeRabbit, PR #1250).
       if (!videoPath) {
         const captured = readArtifact(nn, 'capture');
         if (captured?.video && existsSync(captured.video)) {
-          const drifted = (captured.clips || []).filter(old => {
-            const now = clips.find(c => c.scene === old.scene);
-            return !now || Math.abs(now.durationMs - old.durationMs) > 50;
-          });
-          if (drifted.length) {
+          const stale = staleNarration(captured, clips);
+          if (stale.length) {
             throw new Error(
-              `the recording was shot against different narration: ` +
-              drifted.map(d => d.scene).join(', ') +
-              ` changed since ${captured.at}. Re-run --capture: a recording cannot be re-timed.`
+              'the recording was shot against different narration:\n' +
+              stale.map(s => `  ${s.scene}: ${s.why}`).join('\n') +
+              `\n(recorded ${captured.at}). Re-run --capture: a recording cannot be re-timed.`
             );
           }
           videoPath = captured.video;
@@ -220,6 +222,9 @@ async function main() {
         }
       }
       if (!videoPath) throw new Error('nothing to assemble: run --capture first');
+
+      const srt = writeSubtitles(manifest, shot, clips);
+      console.log(`  captions: ${srt}`);
       const out = assemble(manifest, shot, clips, videoPath, { commit: buildCommit() });
       console.log(`  film: ${out}`);
       const target = Number(manifest.runtime_target_minutes || 15);

@@ -55,6 +55,36 @@ export function buildTimeline(manifest, clips, values) {
   return { totalMs: at, steps };
 }
 
+// Is a saved recording still valid for the narration in hand?
+//
+// A recording cannot be re-timed, so it is only good for the clips it was shot
+// against.  Compare the audio cache KEYS, which are sha256 of the narration
+// text and the voice, not merely the durations: a reworded sentence of the
+// same length, or a scene added or removed, passes a duration comparison and
+// would mux a film whose narration no longer matches its picture (CodeRabbit,
+// PR #1250).  Durations are still compared, because ffprobe appearing between
+// the two stages changes them without changing a key.
+export function staleNarration(captured, clips) {
+  const was = captured?.clips || [];
+  const now = clips.map(c => ({ scene: c.scene, key: c.key, durationMs: c.durationMs }));
+  const stale = [];
+  for (const old of was) {
+    const match = now.find(c => c.scene === old.scene);
+    if (!match) stale.push({ scene: old.scene, why: 'the scene is gone' });
+    else if (old.key && match.key && old.key !== match.key) {
+      stale.push({ scene: old.scene, why: 'the narration was reworded' });
+    } else if (Math.abs((match.durationMs ?? 0) - (old.durationMs ?? 0)) > 50) {
+      stale.push({ scene: old.scene, why: 'the clip is a different length' });
+    }
+  }
+  for (const scene of now) {
+    if (!was.find(c => c.scene === scene.scene)) {
+      stale.push({ scene: scene.scene, why: 'the scene is new' });
+    }
+  }
+  return stale;
+}
+
 // What the capture actually did, which is what the narration and the captions
 // are then laid out on.  A redraw that takes longer than its narration is not
 // a failure (an earlier version threw): the narrator pauses, the picture runs,
