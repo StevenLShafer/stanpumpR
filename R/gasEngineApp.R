@@ -284,6 +284,14 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
                         height = num(input$gasHeight, L$height, 170),
                         sex = if (identical(input$gasSex, "female")) "female" else "male",
                         adjustToFFM = !isFALSE(input$gasAdjustToFFM))
+    # The fields show the patient the case runs on, and say where an entry
+    # was held to a limit (Codex's GasEngineR audit, G3-01: 300 kg shown,
+    # 250 kg run)
+    showPatient(live$patient)
+    held <- gasLivePatientHeld(input, live$patient)
+    if (length(held) > 0)
+      shiny::showNotification(paste0("Held to GasEngineR's limits: ", paste(held, collapse = ", "), "."),
+                              type = "warning", duration = 10)
     # a new case starts at normal physiology
     showPhysiology(physiologyEventNormal())
     send(gasLiveStart(live))
@@ -320,6 +328,10 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
   }))
 
   shiny::observeEvent(input$gasReady, start(input$gasReady))
+  # A case action clicked while a new case was still loading
+  # (inst/www/gas-engine.js, actionTime())
+  shiny::observeEvent(input$gasLoadingAction, shiny::showNotification(
+    "The case is still loading: try again in a moment.", type = "message", duration = 4))
   # Open in stanpumpR: the page has opened a window, which this addresses
   shiny::observeEvent(input$gasExportAt, attempt(function() {
     if (is.null(live)) return()

@@ -115,9 +115,17 @@
   var opened = null;
   // the number of the run loaded last ('gas-run')
   var generation = null;
+  // The time shown, for a case action: while a new case is loading the frame
+  // still shows the old one, whose time is not this case's, so the action
+  // waits (Codex's GasEngineR audit, G5-01); the server says so
+  var actionTime = function (input) {
+    var T = shown();
+    if (T === null) Shiny.setInputValue('gasLoadingAction', { input: input, at: Date.now() }, { priority: 'event' });
+    return T;
+  };
   $(document).on('click', '#gasToStanpumpR', function () {
-    var f = frame(), T = 0;
-    try { T = f.contentWindow.Player.T || 0; } catch (err) { T = 0; }
+    var T = actionTime('export');
+    if (T === null) return;
     opened = window.open('about:blank', '_blank');
     Shiny.setInputValue('gasExportAt', { time: T, at: Date.now() }, { priority: 'event' });
   });
@@ -132,8 +140,8 @@
   // Copy a link to this case at the time shown (step 12): shown in the field
   // under the button, selected, and copied where the browser allows it
   $(document).on('click', '#gasShare', function () {
-    var f = frame(), T = 0;
-    try { T = f.contentWindow.Player.T || 0; } catch (err) { T = 0; }
+    var T = actionTime('share');
+    if (T === null) return;
     // the run the time was read from, which the server checks against the
     // case it holds (CodeRabbit on PR 1217)
     Shiny.setInputValue('gasShareAt', { time: T, generation: generation, at: Date.now() }, { priority: 'event' });
@@ -154,8 +162,8 @@
 
   // Apply the physiology at the time the machine shows
   $(document).on('click', '#gasApply', function () {
-    var f = frame(), T = 0;
-    try { T = f.contentWindow.Player.T || 0; } catch (err) { T = 0; }
+    var T = actionTime('apply');
+    if (T === null) return;
     Shiny.setInputValue('gasApplyAt', { time: T, at: Date.now() }, { priority: 'event' });
   });
 })();

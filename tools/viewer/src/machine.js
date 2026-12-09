@@ -142,6 +142,10 @@ const Machine = {
         // an extension keeps each one its run does not yet carry at the time it
         // was asked for (CodeRabbit on PR 1207), a new run none
         if (!extended || !this.m) { this.pending = {}; this.pendingAt = {}; }
+        // A new case's own vaporizer is on the dial, not the agent chosen on
+        // the case before (Codex's GasEngineR audit, G1-02: a teaching case
+        // on sevoflurane showed Des 0.0, and the next ▲ opened desflurane)
+        if (!extended) this.agent = null;
         else for (const key of Object.keys(this.pending || {})) {
             const at = (this.pendingAt || {})[key] ?? this.T, want = this.pending[key];
             delete this.pending[key];

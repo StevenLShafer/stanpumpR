@@ -53,6 +53,22 @@ gasEngineNavItem <- function(url)
 # GasEngineR's patient limits (its own inputs, R/gasEngineApp.R)
 GAS_LIVE_PATIENT_LIMITS <- list(weight = c(1, 250), height = c(40, 230), age = c(0, 100))
 
+# The Patient fields a new case did not run as typed, held to
+# GAS_LIVE_PATIENT_LIMITS or replaced by a default ("weight 250 kg"): what
+# Start again says (Codex's GasEngineR audit, G3-01)
+gasLivePatientHeld <- function(input, patient)
+{
+  fields <- c(weight = "gasWeight", height = "gasHeight", age = "gasAge")
+  units <- c(weight = "kg", height = "cm", age = "years")
+  held <- character(0)
+  for (k in names(fields)) {
+    x <- input[[fields[[k]]]]
+    if (!(is.numeric(x) && length(x) == 1 && isTRUE(abs(x - patient[[k]]) < 1e-9)))
+      held <- c(held, paste(k, patient[[k]], units[[k]]))
+  }
+  held
+}
+
 # The drugs a live session carries
 gasLiveDrugs <- function() c("ventilation", GAS_LIVE_FLOWS, GAS_LIVE_AGENTS)
 
@@ -245,6 +261,14 @@ gasLiveFromLink <- function(query, local = FALSE)
     notes <- c(notes, paste0("Left out, as GasEngineR runs only the gases: ",
                              paste(other, collapse = ", "), "."))
   DT <- DT[DT$Drug %in% gasLiveDrugs(), , drop = FALSE]
+  # A setting past the machine's own limit is left out, as the machine would
+  # not take it (Codex's GasEngineR audit, G7-01: oxygen at 1e9 L/min)
+  over <- DT$Dose > unname(GAS_LIVE_SETTING_MAX[DT$Drug]) + 1e-9
+  if (any(over)) {
+    notes <- c(notes, paste0("Left out, past the machine's limits: ",
+                             paste(unique(DT$Drug[over]), collapse = ", "), "."))
+    DT <- DT[!over, , drop = FALSE]
+  }
   # A link's gas rows replace the session's starting rows: every flowmeter
   # and vaporizer the link does not set at 0 starts at 0, so the machine has
   # it and a case on oxygen alone is not given the starting air (Devin's
@@ -253,6 +277,14 @@ gasLiveFromLink <- function(query, local = FALSE)
   # and air
   if (nrow(DT) > 0) {
     gasLiveTakeTable(s, DT, kept = gasLinkValue(f$values, "gasAgent"))
+    # the starting rows the table adds count toward the case's limit, so a
+    # case opened is one that takes its next setting (Codex's GasEngineR
+    # audit, G5-02: 5,000 rows read became 5,006)
+    if (nrow(s$DT) > GAS_LIVE_MAX_ROWS) {
+      s$DT <- s$DT[seq_len(GAS_LIVE_MAX_ROWS), , drop = FALSE]
+      notes <- c(notes, sprintf("A case holds at most %d settings: the latest were left out.",
+                                GAS_LIVE_MAX_ROWS))
+    }
     # ... and, in the tab's own saved case, when each agent was opened, which
     # a rewind reads to draw the agent of that time (gasLiveRewind(); Devin's
     # review of PR 1212)
@@ -276,8 +308,20 @@ gasLiveFromLink <- function(query, local = FALSE)
     n <- min(length(time), length(event), length(settings))
     if (n < max(length(time), length(event), length(settings)))
       notes <- c(notes, "Part of the link's event table could not be read and was left out.")
+    # stanpumpR's event table holds MAX_EVENT_ROWS rows, and no more are read
+    # (Codex's GasEngineR audit, G7-02: 20,000 took 11 s to decode)
+    if (n > MAX_EVENT_ROWS) {
+      notes <- c(notes, sprintf("An event table holds at most %d rows: the rest were left out.",
+                                MAX_EVENT_ROWS))
+      n <- MAX_EVENT_ROWS
+    }
     time <- time[seq_len(n)]; event <- event[seq_len(n)]; settings <- settings[seq_len(n)]
     ev <- gasLiveEventRows(time[event == "Physiology"], settings[event == "Physiology"])
+    if (!is.null(ev) && nrow(ev) > PHYSIOLOGY_EVENT_MAX) {
+      ev <- ev[seq_len(PHYSIOLOGY_EVENT_MAX), , drop = FALSE]
+      notes <- c(notes, sprintf("A case holds at most %d physiology events: the latest were left out.",
+                                PHYSIOLOGY_EVENT_MAX))
+    }
     if (!is.null(ev)) s$events <- ev
     if (any(event != "Physiology"))
       notes <- c(notes, "The link's clinical events were left out.")

@@ -325,3 +325,50 @@ test_that("a request for more carries the speed, and an older page's time alone 
     expect_equal(end(3) / 60, GAS_LIVE_HORIZON + 60 + GAS_LIVE_HORIZON)
   })
 })
+
+# Codex's GasEngineR audit (round 7), each test failing on 3f42745e
+test_that("G1-01: a vaporizer closed while nitrous oxide flows draws nitrous oxide", {
+  s <- gasLiveNew()
+  gasLiveStart(s)
+  gasLiveSet(s, "nitrousOxide", 2, 1)
+  gasLiveSet(s, "sevoflurane", 2, 2)
+  expect_equal(s$agent, "sevoflurane")
+  x <- gasLiveSet(s, "sevoflurane", 0, 3)
+  expect_equal(s$agent, "nitrousOxide")
+  expect_equal(x$run$drug, "nitrousOxide")
+  expect_equal(utils::tail(s$agents$agent, 1), "nitrousOxide")
+  # with no nitrous oxide, the closed vaporizer's agent stays drawn
+  s <- gasLiveNew()
+  gasLiveStart(s)
+  gasLiveSet(s, "sevoflurane", 2, 1)
+  gasLiveSet(s, "sevoflurane", 0, 2)
+  expect_equal(s$agent, "sevoflurane")
+})
+
+test_that("G7-01: a setting past the machine's limit is refused", {
+  s <- gasLiveNew()
+  gasLiveStart(s)
+  expect_error(gasLiveSet(s, "oxygen", 1e9, 0), "at most to 15")
+  expect_error(gasLiveSet(s, "ventilation", 31, 0), "at most to 30")
+  expect_error(gasLiveSet(s, "sevoflurane", 8.5, 0), "at most to 8")
+  expect_error(gasLiveSet(s, "isoflurane", 5.5, 0), "at most to 5")
+  expect_error(gasLiveSet(s, "desflurane", 19, 0), "at most to 18")
+  expect_false(any(s$DT$Dose > 30))
+  # the limits are the machine screen's
+  js <- readLines(test_path("../../tools/viewer/src/machine.js"))
+  expect_true(any(grepl("MACHINE_FLOW_MAX = 15;", js, fixed = TRUE)))
+  expect_true(any(grepl("MACHINE_VENTILATION_MAX = 30;", js, fixed = TRUE)))
+  expect_true(any(grepl("isoflurane: 5, sevoflurane: 8, desflurane: 18", js, fixed = TRUE)))
+})
+
+test_that("G7-02: Apply holds a case to PHYSIOLOGY_EVENT_MAX events, a replacement excepted", {
+  s <- gasLiveNew()
+  gasLiveStart(s)
+  ev <- data.frame(Time = seq(0, 4.9, by = 0.1))
+  x <- checkPhysiologyEvent(c(cardiac = 1))
+  for (f in PHYSIOLOGY_EVENT_FIELDS) ev[[f]] <- x[[f]]
+  s$events <- ev
+  s$end <- 5
+  expect_equal(nrow(s$events), PHYSIOLOGY_EVENT_MAX)
+  expect_error(gasLivePhysiologyUnkept(s, c(cardiac = 0.5), 5), "at most 50")
+})

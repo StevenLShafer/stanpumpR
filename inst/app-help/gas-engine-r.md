@@ -33,7 +33,7 @@ GasEngineR works on a phone and a tablet. Held upright, the machine is at the to
 
 ## Time runs one way, and can be rewound
 
-Time runs forward. But the time bar can be moved back, and a change made at an earlier time is a change from there: what was set after it is dropped, and the case runs on from the change. The engine keeps the state of the patient at every change, so it does not run the whole case again.
+Time runs forward. But the time bar can be moved back, and a change made at an earlier time is a change from there: what was set after it is dropped, and the case runs on from the change. The engine keeps the state of the patient at every change, so a change to the machine runs on from there rather than running the whole case again. A case with physiology events is the exception: each change runs it again from the start, so a long case of that kind takes a few seconds to answer.
 
 ## A reload keeps the case
 

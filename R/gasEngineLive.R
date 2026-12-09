@@ -48,6 +48,16 @@ GAS_LIVE_TOP <- c(sevoflurane = 8, desflurane = 18, isoflurane = 5, nitrousOxide
 # that be fixed?"; the engine always modeled it, only the drawing did not)
 GAS_LIVE_DRAWN <- c(GAS_LIVE_AGENTS, "nitrousOxide")
 
+# The machine screen's limits (tools/viewer/src/machine.js: MACHINE_FLOW_MAX,
+# MACHINE_VENTILATION_MAX and each vaporizer's dial), held on the server too,
+# for a setting, a link and a reload (Codex's GasEngineR audit, G7-01)
+GAS_LIVE_SETTING_MAX <- c(oxygen = 15, air = 15, nitrousOxide = 15, ventilation = 30,
+                          sevoflurane = 8, isoflurane = 5, desflurane = 18)
+gasLiveSettingMax <- function(setting) unname(GAS_LIVE_SETTING_MAX[[setting]])
+gasLiveSettingName <- function(setting)
+  c(oxygen = "oxygen", air = "air", nitrousOxide = "nitrous oxide", ventilation = "the ventilation",
+    sevoflurane = "sevoflurane", isoflurane = "isoflurane", desflurane = "desflurane")[[setting]]
+
 #' A new live gas session
 #'
 #' @param weight,age,height,sex the patient
@@ -298,6 +308,11 @@ gasLiveSetUnkept <- function(s, setting, value, T)
     stop("Unknown setting: ", setting)
   value <- as.numeric(value)
   if (!(length(value) == 1 && is.finite(value) && value >= 0)) stop("Invalid setting.")
+  # the machine's own limits, which a forged message could pass (Codex's
+  # GasEngineR audit, G7-01)
+  if (value > gasLiveSettingMax(setting) + 1e-9)
+    stop(sprintf("The machine sets %s at most to %g %s.", gasLiveSettingName(setting),
+                 gasLiveSettingMax(setting), if (setting %in% GAS_LIVE_AGENTS) "%" else "L/min"))
   T <- gasLiveTime(s, T)
   # the rows the table will hold: those kept by the rewind, less this
   # setting's row at T, which it replaces, and the new one (CodeRabbit on
@@ -323,12 +338,18 @@ gasLiveSetUnkept <- function(s, setting, value, T)
     v <- v[order(v$Time), , drop = FALSE]
     !any(vapply(split(v$Dose, v$Drug), function(d) utils::tail(d, 1) > 0, TRUE))
   }
-  draws <- (setting %in% GAS_LIVE_AGENTS && value > 0) ||
-    (setting == "nitrousOxide" && value > 0 && noVaporizer())
-  if (draws && setting != s$agent) {
-    s$agent <- setting
+  # A vaporizer closed while nitrous oxide flows: nitrous oxide is drawn
+  # (Codex's GasEngineR audit, G1-01: sevoflurane stayed drawn at 0%)
+  inForce <- function(drug) {
+    d <- s$DT[s$DT$Drug == drug & s$DT$Time <= T + 1e-9, , drop = FALSE]
+    if (nrow(d) == 0) 0 else d$Dose[nrow(d)]
+  }
+  drawn <- if (setting %in% GAS_LIVE_AGENTS && value > 0) setting else
+    if (noVaporizer() && inForce("nitrousOxide") > 0) "nitrousOxide" else NULL
+  if (!is.null(drawn) && drawn != s$agent) {
+    s$agent <- drawn
     s$agents <- rbind(s$agents[s$agents$Time < T - 1e-9, , drop = FALSE],
-                      data.frame(Time = T, agent = setting, stringsAsFactors = FALSE))
+                      data.frame(Time = T, agent = drawn, stringsAsFactors = FALSE))
     s$whole <- TRUE
   }
   gasLiveExtend(gasLiveRun(s, gasLiveAt(s, T), T + s$horizon), T)
@@ -381,6 +402,12 @@ gasLivePhysiologyUnkept <- function(s, settings, T, ieRatio = NULL)
 {
   T <- gasLiveTime(s, T)
   x <- checkPhysiologyEvent(settings)
+  # stanpumpR's limit on physiology events, counted after the rewind drops
+  # the later ones and before one at T is replaced (Codex's GasEngineR
+  # audit, G7-02)
+  if (!is.null(s$events) &&
+      sum(s$events$Time < T - 1e-9) + 1L > PHYSIOLOGY_EVENT_MAX)
+    stop(sprintf("A case holds at most %d physiology events.", PHYSIOLOGY_EVENT_MAX))
   gasLiveRewind(s, T)
   gasLiveIERatioSet(s, ieRatio)
   # A state saved at T was saved after the event it replaces took its step

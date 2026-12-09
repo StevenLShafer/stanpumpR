@@ -594,3 +594,72 @@ test_that("the top bar links to GasEngineR beside the Simulator, where an addres
   .sprglobals$config <- modifyList(DEFAULT_CONFIG, list(gas_engine_url = "javascript:alert(1)"))
   expect_no_match(ui(), "gasEngineNav", fixed = TRUE)
 })
+
+# Codex's GasEngineR audit (round 7), each test failing on 3f42745e
+test_that("G7-01: a link's setting past the machine's limit is left out and said", {
+  DT <- list(Drug = c("ventilation", "oxygen", "oxygen"), Time = c("0", "0", "5"),
+             Dose = c("6.2", "2", "1e9"), Units = c(GAS_VENTILATION_FGC_UNITS, "L/min", "L/min"))
+  out <- gasLiveFromLink(linkOf(DT))
+  expect_false(any(out$session$DT$Dose > 15))
+  expect_match(out$notes, "past the machine's limits: oxygen", all = FALSE)
+})
+
+test_that("G5-02: a reload of GAS_LIVE_MAX_ROWS rows is held to it, the starting rows counted", {
+  n <- GAS_LIVE_MAX_ROWS
+  DT <- list(Drug = rep("oxygen", n), Time = as.character(seq(0, by = 0.1, length.out = n)),
+             Dose = rep(c("1", "2"), length.out = n), Units = rep("L/min", n))
+  out <- gasLiveFromLink(linkOf(DT), local = TRUE)
+  expect_equal(nrow(out$session$DT), GAS_LIVE_MAX_ROWS)
+  expect_match(out$notes, "at most 5000 settings", all = FALSE)
+})
+
+test_that("G7-02: a link's event table is held to stanpumpR's limits", {
+  DT <- list(Drug = "ventilation", Time = "0", Dose = "6.2", Units = GAS_VENTILATION_FGC_UNITS)
+  n <- 200
+  ET <- list(Time = seq(0, by = 0.1, length.out = n), Event = rep("Physiology", n),
+             Settings = rep(physiologyEventEncode(c(cardiac = 0.5)), n))
+  out <- gasLiveFromLink(linkOf(DT, ET))
+  expect_equal(nrow(out$session$events), PHYSIOLOGY_EVENT_MAX)
+  expect_match(out$notes, "at most 100 rows", all = FALSE)
+  expect_match(out$notes, "at most 50 physiology events", all = FALSE)
+})
+
+test_that("G3-01: Start again says which patient fields were held", {
+  p <- list(weight = 250, height = 170, age = 40)
+  expect_equal(gasLivePatientHeld(list(gasWeight = 300, gasHeight = 170, gasAge = 40), p), "weight 250 kg")
+  expect_length(gasLivePatientHeld(list(gasWeight = 250, gasHeight = 170, gasAge = 40), p), 0)
+  expect_equal(gasLivePatientHeld(list(gasWeight = NA, gasHeight = 170, gasAge = 40),
+                                  list(weight = 70, height = 170, age = 40)), "weight 70 kg")
+})
+
+# Codex's GasEngineR audit (round 7), G5-01: Copy a link, Apply and Open in
+# stanpumpR, clicked while a new case loads, read the old case's time
+test_that("gas-engine.js holds the case actions while a new case loads", {
+  skip_if(Sys.which("node") == "")
+  js <- system.file("www", "gas-engine.js", package = "stanpumpR")
+  f <- tempfile(fileext = ".js")
+  writeLines(c(
+    "var store = {}, handlers = {}, clicks = {}, inputs = [], opened = 0;",
+    "var sessionStorage = { getItem: k => k in store ? store[k] : null, setItem: (k, v) => { store[k] = v; } };",
+    "var A = { id: 'A' }, B = { id: 'B' };",
+    "var player = { run: A, T: 300, pause() {}, seek() {} };",
+    "var frameEl = { getAttribute: () => 'tok', contentWindow: { Player: player, postMessage() {} } };",
+    "var location = { origin: 'o', search: '?x' };",
+    "var window = { addEventListener() {}, Shiny: {}, open: () => { opened++; return {}; } };",
+    "var document = { getElementById: () => frameEl };",
+    "var setInterval = () => 0;",
+    "var Shiny = { addCustomMessageHandler: (n, h) => { handlers[n] = h; }, setInputValue: (n, v) => inputs.push(n + ':' + (v.time === undefined ? v.input : v.time)) };",
+    "var $ = () => ({ on: function (ev, sel, fn) { if (ev === 'shiny:connected') sel(); else clicks[sel] = fn; } });",
+    readLines(js),
+    "var all = () => ['#gasShare', '#gasApply', '#gasToStanpumpR'].forEach(k => clicks[k]());",
+    "handlers['gas-run']({ token: 'tok', kind: 'load', run: {}, generation: 2 });",
+    "all();",
+    "var loading = inputs.join(' ') + ' ' + opened;",
+    "inputs = []; player.run = B; player.T = 0;",
+    "all();",
+    "console.log(loading + ' | ' + inputs.join(' ') + ' ' + opened);"), f)
+  # while the frame still shows the old case nothing is sent but that it is
+  # loading, and no window is opened; once it shows the new case, its time
+  expect_equal(system2("node", f, stdout = TRUE),
+               "gasLoadingAction:share gasLoadingAction:apply gasLoadingAction:export 0 | gasShareAt:0 gasApplyAt:0 gasExportAt:0 1")
+})
