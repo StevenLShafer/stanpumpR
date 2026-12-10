@@ -89,6 +89,10 @@ jobs:
           case "$days" in
             ''|*[!0-9]*) echo "::warning::days=\"$days\" is not a number: using 30"; days=30 ;;
           esac
+          # read as decimal: bash arithmetic reads a leading zero as octal, so
+          # $((days + 1)) on "08" is an error that stops the step, and "012"
+          # would silently mean ten (CodeRabbit on PR 1255)
+          days=$((10#$days))
           if [ "$days" -lt 1 ]; then
             echo "::warning::days=$days is below 1: using 30"; days=30
           elif [ "$days" -gt 90 ]; then
@@ -238,7 +242,12 @@ jobs:
               # PR 1255).  The covered span is taken from the data rather
               # than from a documented retention, so it holds whatever
               # shinyapps.io is keeping this month.
-              covered <- deploys >= min(series$when) & deploys <= max(series$when) + 3600
+              # on hour boundaries at BOTH ends: the top had an hour of
+              # slack and the bottom none, so a restart in the first measured
+              # hour but a few minutes before its sample was dropped as
+              # unknown (CodeRabbit on PR 1255)
+              span <- range(hour(series$when))
+              covered <- hour(deploys) >= span[1] & hour(deploys) <= span[2]
               inside <- deploys[covered]
               hit <- sum(hour(inside) %in% used)
               summary("### Restarts of production")
