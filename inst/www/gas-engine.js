@@ -127,6 +127,38 @@
         if (x && x.from === location.search) { x.t = typeof m.seek === 'number' && isFinite(m.seek) ? m.seek : 0; keep(x); }
       }
     });
+    // The physiology controls moved and not yet applied, and Apply, are
+    // marked until they are applied (Richard Epstein, 2026-12-09)
+    Shiny.addCustomMessageHandler('gas-pending', function (m) {
+      if (m.token !== token()) return;
+      var ids = Array.isArray(m.ids) ? m.ids : [];
+      document.querySelectorAll('.gas-side .gas-pending').forEach(function (el) { el.classList.remove('gas-pending'); });
+      ids.forEach(function (id) {
+        var el = document.getElementById(id);
+        var group = el && el.closest('.form-group, .checkbox');
+        if (group) group.classList.add('gas-pending');
+      });
+      var apply = document.getElementById('gasApply');
+      if (apply) apply.classList.toggle('gas-pending', ids.length > 0);
+      var note = document.querySelector('.gas-pending-note');
+      if (note) note.style.display = ids.length > 0 ? '' : 'none';
+    });
+    // The patient's fields: locked while a case runs, opened by Change the
+    // patient (Shafer, 2026-12-09)
+    Shiny.addCustomMessageHandler('gas-patient', function (m) {
+      if (m.token !== token()) return;
+      var locked = !!m.locked;
+      ['gasWeight', 'gasHeight', 'gasAge', 'gasAdjustToFFM'].forEach(function (id) {
+        var el = document.getElementById(id); if (el) el.disabled = locked;
+      });
+      var sex = document.getElementById('gasSex');
+      if (sex && sex.selectize) { if (locked) sex.selectize.disable(); else sex.selectize.enable(); }
+      else if (sex) sex.disabled = locked;
+      var show = function (sel, on) { var el = document.querySelector(sel); if (el) el.style.display = on ? '' : 'none'; };
+      show('#gasEditPatient', locked);
+      show('.gas-patient-locked', locked);
+      show('#gasRestart', !locked);
+    });
     // A setting the server refused: the machine shows the one in force again
     Shiny.addCustomMessageHandler('gas-refuse', function (m) {
       var f = frame();

@@ -38,15 +38,55 @@ GAS_LIVE_MAX_MINUTES <- 720
 # a reload restores (gasLiveFromLink(local = TRUE); Devin's review of PR 1212)
 GAS_LIVE_MAX_ROWS <- 5000L
 GAS_LIVE_AGENTS <- c("sevoflurane", "desflurane", "isoflurane")
+# The oxygen ratio controller (Steven L. Shafer, 2026-12-09, on Richard
+# Epstein's review of GasEngineR: "I agree with not allowing 100% nitrous
+# oxide. Machines that permitted that disappeared decades ago"): oxygen is at
+# least this share of the oxygen and nitrous oxide together, as the Link-25
+# and Draeger's S-ORC hold it.  Raising nitrous oxide raises oxygen with it,
+# lowering oxygen lowers nitrous oxide; air is not counted, and nitrous oxide
+# with air is allowed ("I actually used that all the time").  The machine
+# screen holds the same (MACHINE_N2O_OXYGEN_SHARE, tools/viewer/src/machine.js).
+GAS_LIVE_N2O_OXYGEN_SHARE <- 0.25
 GAS_LIVE_FLOWS <- c("oxygen", "air", "nitrousOxide")
 # The highest partial pressure a live run's Visualizer is scaled for, %:
 # the vaporizer's dial (MACHINE_DIAL_MAX in tools/viewer/src/machine.js)
 GAS_LIVE_TOP <- c(sevoflurane = 8, desflurane = 18, isoflurane = 5, nitrousOxide = 80)
 
-# The agents GasEngineR can draw: a vaporizer's, or nitrous oxide while no
-# vaporizer is open (Shafer, 2026-12-08: "N2O alone can't be modeled? Can
-# that be fixed?"; the engine always modeled it, only the drawing did not)
-GAS_LIVE_DRAWN <- c(GAS_LIVE_AGENTS, "nitrousOxide")
+# The agents GasEngineR draws: the volatile agents only.  Nitrous oxide is
+# modeled in every case that gives it, and drawn in none (Shafer,
+# 2026-12-10: "the nitrous-oxide-only teaching case show sevoflurane at 0.
+# Nobody is used to seeing nitrous oxide in these compartmental models";
+# until then a case of nitrous oxide alone was drawn on it, his request of
+# 2026-12-08, "N2O alone can't be modeled? Can that be fixed?").
+#
+# One volatile agent for the whole case, and the views never switch
+# (Steven L. Shafer, 2026-12-10: "the windows should not switch between
+# nitrous oxide and sevoflurane. Ted Eger's models of uptake and distribution
+# are all about the volatile anesthetics. Nitrous goes in and out so fast
+# that nobody really cares about seeing nitrous oxide in tissues. The role of
+# nitrous oxide in these simulations is primarily in support of the second
+# gas effect. Also, once a gas is selected, I think that it should be fixed
+# for the entire simulation. Nobody switches during a case"): the first
+# vaporizer opened is the case's volatile (gasLiveVolatile()), the views draw
+# it from then to the end, another vaporizer is refused, and nitrous oxide
+# turned on or off changes nothing drawn.  Until a vaporizer is opened the
+# views draw sevoflurane at 0, the machine's first; opening isoflurane or
+# desflurane first draws it from the start.  A case of nitrous oxide alone
+# draws sevoflurane at 0.
+GAS_LIVE_DRAWN <- GAS_LIVE_AGENTS
+
+#' The case's volatile agent
+#'
+#' The first vaporizer opened (in time) among the dose table's rows, or
+#' NULL while none has been.  A rewind to before it opened frees the choice.
+#' @param s the session
+#' @keywords internal
+gasLiveVolatile <- function(s)
+{
+  v <- s$DT[s$DT$Drug %in% GAS_LIVE_AGENTS & s$DT$Dose > 0, , drop = FALSE]
+  if (nrow(v) == 0) return(NULL)
+  v$Drug[[which.min(v$Time)]]
+}
 
 # The machine screen's limits (tools/viewer/src/machine.js: MACHINE_FLOW_MAX,
 # MACHINE_VENTILATION_MAX and each vaporizer's dial), held on the server too,
@@ -84,6 +124,13 @@ gasLiveNew <- function(weight = 70, age = 40, height = 170, sex = "male",
   # The I:E ratio, one setting for the whole run as in stanpumpR
   # (gasInspiratoryFraction()): a change runs the case again from 0
   s$ieRatio <- GAS_IE_DEFAULT
+  # The altitude, one setting for the whole case (Shafer, 2026-12-09: "Yes
+  # to a change in altitude going back to time 0"): a machine does not
+  # change altitude during a case, and a new altitude runs the case again
+  # from 0, so the same settings can be compared at another altitude.  It is
+  # written into every physiology event (gasLiveEventsAltitude()), where the
+  # engine, a link and a reload read it.
+  s$altitude <- ALTITUDE_DEFAULT
   s$agent <- match.arg(agent, GAS_LIVE_DRAWN)
   s$horizon <- horizon
   s$step <- step
@@ -241,6 +288,9 @@ gasLiveRun <- function(s, from, to)
   run <- viewerGasRun(entries[[s$agent]], from, drawTo)
   mac <- if (is.null(run$mac)) 1 else run$mac
   run$live <- list(top = unname(GAS_LIVE_TOP[[s$agent]]),
+                   # the case's volatile, once chosen: the machine screen
+                   # offers no other (machine.js)
+                   volatile = gasLiveVolatile(s),
                    # the arrows: 4 L/min of fresh gas at one MAC, mL/min of vapour
                    flow = 10 * 4 * mac)
   # the hypoxia stop, seconds: the Visualizer neither plays nor seeks past
@@ -254,7 +304,7 @@ gasLiveRun <- function(s, from, to)
 # (CodeRabbit on PR 1208): `expr` is evaluated lazily, after the session's
 # fields are copied
 GAS_LIVE_FIELDS <- c("DT", "events", "saved", "savedTimes", "stopped", "agent",
-                     "agents", "end", "whole", "ieRatio")
+                     "agents", "end", "whole", "ieRatio", "altitude")
 gasLiveKept <- function(s, expr)
 {
   was <- mget(GAS_LIVE_FIELDS, envir = s, ifnotfound = list(NULL))
@@ -345,51 +395,69 @@ gasLiveSetUnkept <- function(s, setting, value, T)
     stop(sprintf("A case holds at most %d settings. Start again, or rewind and change it there.",
                  GAS_LIVE_MAX_ROWS))
   gasLiveRewind(s, T)
+  # One volatile agent for the case (gasLiveVolatile()): another vaporizer
+  # is refused, on the server too, which also keeps a forged message from
+  # opening two (Gemini's GasEngineR audit, G5-05)
+  volatile <- gasLiveVolatile(s)
+  if (setting %in% GAS_LIVE_AGENTS && value > 0 && !is.null(volatile) && setting != volatile)
+    stop(sprintf("This case runs on %s: a case keeps one volatile agent. Start a new case to give %s.",
+                 volatile, setting))
   units <- if (setting %in% GAS_LIVE_AGENTS) "%" else if (setting == "ventilation")
     gasLiveVentilationUnits(s$DT, T) else "L/min"
   s$DT <- s$DT[!(s$DT$Drug == setting & abs(s$DT$Time - T) < 1e-9), , drop = FALSE]
   s$DT <- rbind(s$DT, data.frame(Drug = setting, Time = T, Dose = value, Units = units,
                                  stringsAsFactors = FALSE))
-  # Opening one vaporizer closes another that is open, on the server too: a
-  # forged message reached two (Gemini's GasEngineR audit, G5-05)
-  if (setting %in% GAS_LIVE_AGENTS && value > 0)
-    for (other in setdiff(GAS_LIVE_AGENTS, setting)) {
-      d <- s$DT[s$DT$Drug == other & s$DT$Time <= T + 1e-9, , drop = FALSE]
-      if (nrow(d) && d$Dose[nrow(d)] > 0) {
-        s$DT <- s$DT[!(s$DT$Drug == other & abs(s$DT$Time - T) < 1e-9), , drop = FALSE]
-        s$DT <- rbind(s$DT, data.frame(Drug = other, Time = T, Dose = 0, Units = "%",
-                                       stringsAsFactors = FALSE))
-      }
-    }
+  gasLiveOxygenRatio(s, setting, value, T)
   s$DT <- s$DT[order(s$DT$Time), , drop = FALSE]
   if (nrow(s$DT) > GAS_LIVE_MAX_ROWS)
     stop(sprintf("A case holds at most %d settings. Start again, or rewind and change it there.",
                  GAS_LIVE_MAX_ROWS))
-  # A vaporizer opened for an agent not drawn: the Visualizer draws it now,
-  # the whole run from 0 as an extension, so its time, pause and companion
-  # windows are kept (Devin's review of PR 1208)
-  # Nitrous oxide turned on while no vaporizer is open: drawn, as a
-  # vaporizer's agent is when it is opened
-  noVaporizer <- function() {
-    v <- s$DT[s$DT$Drug %in% GAS_LIVE_AGENTS & s$DT$Time <= T + 1e-9, , drop = FALSE]
-    v <- v[order(v$Time), , drop = FALSE]
-    !any(vapply(split(v$Dose, v$Drug), function(d) utils::tail(d, 1) > 0, TRUE))
+  # The case's volatile, opened for the first time: the views draw it for
+  # the whole case, the run from 0 as an extension, so its time, pause and
+  # companion windows are kept (Devin's review of PR 1208).  Nothing else
+  # changes what is drawn: closing the vaporizer leaves the views on its
+  # washout, and nitrous oxide is never drawn in its place (Shafer,
+  # 2026-12-10; until then the views moved to nitrous oxide when a vaporizer
+  # was closed while it flowed, Codex's GasEngineR audit, G1-01)
+  drawn <- gasLiveVolatile(s)
+  if (!is.null(drawn) && drawn != s$agent) {
+    s$agent <- drawn
+    s$agents <- data.frame(Time = 0, agent = drawn, stringsAsFactors = FALSE)
+    s$whole <- TRUE
   }
-  # A vaporizer closed while nitrous oxide flows: nitrous oxide is drawn
-  # (Codex's GasEngineR audit, G1-01: sevoflurane stayed drawn at 0%)
+  gasLiveExtend(gasLiveRun(s, gasLiveAt(s, T), T + s$horizon), T)
+}
+
+# The oxygen ratio controller (GAS_LIVE_N2O_OXYGEN_SHARE): nitrous oxide set
+# at T raises the oxygen in force to its share, and oxygen set at T lowers the
+# nitrous oxide in force to what it allows, on the flowmeters' 0.1 L/min marks
+gasLiveOxygenRatio <- function(s, setting, value, T)
+{
+  if (!(setting %in% c("oxygen", "nitrousOxide"))) return(invisible())
+  share <- GAS_LIVE_N2O_OXYGEN_SHARE
   inForce <- function(drug) {
     d <- s$DT[s$DT$Drug == drug & s$DT$Time <= T + 1e-9, , drop = FALSE]
     if (nrow(d) == 0) 0 else d$Dose[nrow(d)]
   }
-  drawn <- if (setting %in% GAS_LIVE_AGENTS && value > 0) setting else
-    if (noVaporizer() && inForce("nitrousOxide") > 0) "nitrousOxide" else NULL
-  if (!is.null(drawn) && drawn != s$agent) {
-    s$agent <- drawn
-    s$agents <- rbind(s$agents[s$agents$Time < T - 1e-9, , drop = FALSE],
-                      data.frame(Time = T, agent = drawn, stringsAsFactors = FALSE))
-    s$whole <- TRUE
+  put <- function(drug, dose) {
+    s$DT <- s$DT[!(s$DT$Drug == drug & abs(s$DT$Time - T) < 1e-9), , drop = FALSE]
+    s$DT <- rbind(s$DT, data.frame(Drug = drug, Time = T, Dose = dose, Units = "L/min",
+                                   stringsAsFactors = FALSE))
+    # in time order, so that the flow in force at a later time is read as
+    # that time's (CodeRabbit on PR 1253: an imported 6 L/min of oxygen
+    # was lowered to 2.7)
+    s$DT <- s$DT[order(s$DT$Time), , drop = FALSE]
   }
-  gasLiveExtend(gasLiveRun(s, gasLiveAt(s, T), T + s$horizon), T)
+  if (setting == "nitrousOxide" && value > 0) {
+    floor <- ceiling(round(10 * value * share / (1 - share), 6)) / 10
+    if (inForce("oxygen") < floor - 1e-9) put("oxygen", floor)
+  }
+  if (setting == "oxygen") {
+    most <- min(gasLiveSettingMax("nitrousOxide"),
+                floor(round(10 * value * (1 - share) / share, 6)) / 10)
+    if (inForce("nitrousOxide") > most + 1e-9) put("nitrousOxide", most)
+  }
+  invisible()
 }
 
 # The ventilation row's unit in force at T (L/min, or L/min (FGC) with fresh
@@ -439,14 +507,21 @@ gasLivePhysiologyUnkept <- function(s, settings, T, ieRatio = NULL)
 {
   T <- gasLiveTime(s, T)
   x <- checkPhysiologyEvent(settings)
+  # the altitude is the case's, not the event's (gasLiveAltitudeSet())
+  altitude <- x[["altitude"]]
   # stanpumpR's limit on physiology events, counted after the rewind drops
   # the later ones and before one at T is replaced (Codex's GasEngineR
   # audit, G7-02)
-  if (!is.null(s$events) &&
-      sum(s$events$Time < T - 1e-9) + 1L > PHYSIOLOGY_EVENT_MAX)
-    stop(sprintf("A case holds at most %d physiology events.", PHYSIOLOGY_EVENT_MAX))
+  # The event at 0 that carries an altitude counts too (Devin on PR 1253)
+  kept <- if (is.null(s$events)) data.frame(Time = numeric(0)) else
+    s$events[s$events$Time < T - 1e-9, "Time", drop = FALSE]
+  gasLiveEventRoom(rbind(kept, data.frame(Time = T)),
+                   if (is.null(altitude)) s$altitude else altitude)
   gasLiveRewind(s, T)
   gasLiveIERatioSet(s, ieRatio)
+  first <- is.null(s$events)
+  gasLiveAltitudeSet(s, altitude)
+  x[["altitude"]] <- s$altitude
   # A state saved at T was saved after the event it replaces took its step
   # (Devin's review of PR 1208): only the states before T are kept
   keep <- s$savedTimes < T - 1e-9
@@ -455,7 +530,6 @@ gasLivePhysiologyUnkept <- function(s, settings, T, ieRatio = NULL)
   for (f in PHYSIOLOGY_EVENT_FIELDS) ev[[f]] <- x[[f]]
   old <- s$events
   if (!is.null(old)) old <- old[abs(old$Time - T) >= 1e-9, , drop = FALSE]
-  first <- is.null(s$events)
   s$events <- rbind(old, ev)
   s$events <- s$events[order(s$events$Time), , drop = FALSE]
   # The bodies are numbered from the events, the earlier ones kept as they
@@ -480,6 +554,106 @@ gasLiveIERatioSet <- function(s, ieRatio)
   s$savedTimes <- numeric(0)
   invisible()
 }
+
+# The case's altitude: written into every physiology event, with an event at
+# 0 where it is not sea level, so that the engine, a link and a reload read
+# it; a new one runs the case again from 0, as a new I:E ratio does
+gasLiveAltitudeSet <- function(s, altitude)
+{
+  if (is.null(altitude)) return(invisible())
+  altitude <- checkAltitude(as.numeric(altitude))
+  if (isTRUE(abs(altitude - s$altitude) < 1e-9)) return(invisible())
+  s$altitude <- altitude
+  s$events <- gasLiveEventsAltitude(s$events, altitude)
+  s$whole <- TRUE
+  s$saved <- list()
+  s$savedTimes <- numeric(0)
+  invisible()
+}
+
+#' Physiology events at one altitude
+#'
+#' @param events physiology events (Time and PHYSIOLOGY_EVENT_FIELDS), or NULL
+#' @param altitude metres
+#' @returns the events with every altitude set to it, and a normal event at 0
+#'   where none is there and the altitude is not sea level; NULL where all
+#'   that is left is a normal event at 0 at sea level
+#' @keywords internal
+gasLiveEventsAltitude <- function(events, altitude)
+{
+  normal <- physiologyEventNormal()
+  if (is.null(events) || nrow(events) == 0) {
+    if (altitude == ALTITUDE_DEFAULT) return(NULL)
+    events <- data.frame(Time = 0)
+    for (f in PHYSIOLOGY_EVENT_FIELDS) events[[f]] <- normal[[f]]
+  } else if (!any(abs(events$Time) < 1e-9) && altitude != ALTITUDE_DEFAULT) {
+    zero <- data.frame(Time = 0)
+    for (f in PHYSIOLOGY_EVENT_FIELDS) zero[[f]] <- normal[[f]]
+    events <- rbind(zero, events[, c("Time", PHYSIOLOGY_EVENT_FIELDS), drop = FALSE])
+  }
+  events$altitude <- altitude
+  events <- events[order(events$Time), , drop = FALSE]
+  if (nrow(events) == 1 && abs(events$Time) < 1e-9 &&
+      isTRUE(all(abs(unlist(events[1, PHYSIOLOGY_EVENT_FIELDS]) - unlist(normal[PHYSIOLOGY_EVENT_FIELDS])) < 1e-9)))
+    return(NULL)
+  rownames(events) <- NULL
+  events
+}
+
+# stanpumpR's limit on physiology events (PHYSIOLOGY_EVENT_MAX), counted on
+# the events a change would leave, with the event at 0 that carries an
+# altitude away from sea level (gasLiveEventsAltitude()), so that a case
+# saved and reloaded keeps every one
+gasLiveEventRoom <- function(times, altitude)
+{
+  n <- nrow(times) + (altitude != ALTITUDE_DEFAULT && !any(abs(times$Time) < 1e-9))
+  if (n > PHYSIOLOGY_EVENT_MAX)
+    stop(sprintf("A case holds at most %d physiology events%s.", PHYSIOLOGY_EVENT_MAX,
+                 if (altitude != ALTITUDE_DEFAULT) ", the altitude's event at 0 among them" else ""))
+  invisible()
+}
+
+#' A case taken from a link or a teaching case at one altitude
+#'
+#' The altitude in force at 0 is the case's; a later step in altitude, which
+#' stanpumpR allows as a teaching device, is not kept.
+#' @param s the session, its events read
+#' @returns a note where a step in altitude was dropped, or NULL
+#' @keywords internal
+gasLiveAdoptAltitude <- function(s)
+{
+  ev <- s$events
+  if (is.null(ev) || nrow(ev) == 0) return(NULL)
+  altitude <- physiologyEventInForce(ev, 0)[["altitude"]]
+  stepped <- any(abs(ev$altitude - altitude) > 1e-9)
+  s$altitude <- altitude
+  s$events <- gasLiveEventsAltitude(ev, altitude)
+  if (stepped) sprintf(paste("GasEngineR runs a case at one altitude: this one runs at %g m,",
+                             "the altitude at its start, and its later change of altitude was left out."),
+                       altitude)
+  else NULL
+}
+
+#' A change of the case's settings: the I:E ratio and the altitude
+#'
+#' Each is one setting for the whole case, so the case is run again from 0
+#' with them, what was set after the time shown being dropped as for any
+#' change.
+#'
+#' @param ieRatio,altitude the new settings (NULL: unchanged)
+#' @inheritParams gasLiveSet
+#' @returns the Visualizer's run from 0 (`kind` "extend")
+#' @keywords internal
+gasLiveCaseSettings <- function(s, T, ieRatio = NULL, altitude = NULL)
+  gasLiveKept(s, {
+    T <- gasLiveTime(s, T)
+    if (!is.null(altitude) && !is.null(s$events))
+      gasLiveEventRoom(s$events[s$events$Time <= T + 1e-9, "Time", drop = FALSE], altitude)
+    gasLiveRewind(s, T)
+    gasLiveIERatioSet(s, ieRatio)
+    gasLiveAltitudeSet(s, altitude)
+    gasLiveExtend(gasLiveRun(s, gasLiveAt(s, T), T + s$horizon), T)
+  })
 
 #' A change of the I:E ratio at the time shown
 #'

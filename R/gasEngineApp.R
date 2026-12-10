@@ -58,6 +58,12 @@ gasEngineUI <- function()
         ".gas-side .form-control, .gas-side .selectize-input { background: #1b2a38; color: #e6edf5; }",
         ".gas-side .small { color: #8a9cb0; }",
         ".gas-turn { display: none; }",
+        # A control moved and not yet applied, and Apply, are marked
+        # (Richard Epstein, 2026-12-09: nothing said a change was pending)
+        ".gas-side .gas-pending { outline: 2px solid #f2c14e; outline-offset: 2px; border-radius: 4px; }",
+        "#gasApply.gas-pending { background: #f2c14e; color: #111; border-color: #f2c14e; animation: gaspulse 1s ease-in-out infinite alternate; }",
+        "@keyframes gaspulse { from { box-shadow: 0 0 0 0 rgba(242,193,78,0.8); } to { box-shadow: 0 0 0 6px rgba(242,193,78,0); } }",
+        "@media (prefers-reduced-motion: reduce) { #gasApply.gas-pending { animation: none; } }",
         # A tablet: a narrower panel.  A phone (step 13): the machine above,
         # as wide as the screen at the machine's own proportions with room for
         # the Visualizer's controls, and the panel below it, to scroll to
@@ -95,7 +101,13 @@ gasEngineUI <- function()
         shiny::numericInput("gasAge", "Age (years)", 40, min = 0, max = 100),
         shiny::selectInput("gasSex", "Sex", c(Male = "male", Female = "female")),
         shiny::checkboxInput("gasAdjustToFFM", "Adjust weight to fat-free mass", TRUE),
-        shiny::actionButton("gasRestart", "Start again with this patient"),
+        # The patient is the case's: the fields are locked while it runs, and
+        # a new patient is a new case (Shafer, 2026-12-09, on Richard
+        # Epstein's review: "the patient covariates should be locked")
+        shiny::p(class = "small gas-patient-locked", "The case runs on this patient. ",
+                 "A different patient is a new case."),
+        shiny::actionButton("gasEditPatient", "Change the patient"),
+        shiny::actionButton("gasRestart", "Start a new case with this patient", style = "display: none;"),
         shiny::tags$button(id = "gasToStanpumpR", type = "button", class = "btn btn-default",
                            style = "margin-top: 6px;", "Open in stanpumpR"),
         shiny::p(class = "small", "The case to the time shown, as a stanpumpR plot."),
@@ -108,7 +120,10 @@ gasEngineUI <- function()
         shiny::h3("Physiology"),
         gasLiveControlInputs(),
         shiny::actionButton("gasApply", "Apply at the time shown"),
+        shiny::p(class = "small gas-pending-note", style = "display: none;",
+                 "Not yet applied: click Apply to make the highlighted change."),
         shiny::p(class = "small", "A change applies from the time the machine shows. ",
+                 "The altitude and the I:E ratio are the whole case's: a change runs the case again from the start. ",
                  "Changing a setting at an earlier time (move the time bar back) ",
                  "starts the case again from there."),
         shiny::uiOutput("gasStatus"),
@@ -131,7 +146,7 @@ gasLiveControls <- function() list(
   gasTemperature = list(field = "temperature", label = "Body temperature (&deg;C)",
                         scale = 1, min = PHYSIOLOGY_TEMPERATURE_MIN,
                         max = PHYSIOLOGY_TEMPERATURE_MAX, step = 0.5),
-  gasAltitude = list(field = "altitude", label = "Altitude (m)",
+  gasAltitude = list(field = "altitude", label = "Altitude (m), for the whole case",
                      scale = 1, min = ALTITUDE_MIN, max = ALTITUDE_MAX, step = 100),
   gasHaemoglobin = list(field = "haemoglobin", label = "Hemoglobin (g/dL)",
                         scale = 1, min = 4, max = 20, step = 0.5),
@@ -242,10 +257,16 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
       session$sendCustomMessage("gas-case", list(token = token, query = gasLiveCaseQuery(live),
                                                  t = if (fresh) at else NULL))
     }
-    status(if (!is.null(x$stopped)) hypoxiaStopMessage(round(x$stopped, 1)) else NULL)
+    # The hypoxia stop is said on the machine screen, from the time it is
+    # reached (machine.js: stopBox); in the panel it stayed while the case
+    # was played again from before it (Richard Epstein, 2026-12-09)
+    status(NULL)
     # Stopped where it started: the message alone
     if (is.null(x$run)) return(invisible())
-    if (identical(x$kind, "load")) generation <<- generation + 1
+    if (identical(x$kind, "load")) {
+      generation <<- generation + 1
+      lockPatient(TRUE)
+    }
     session$sendCustomMessage("gas-run", list(
       token = token, kind = x$kind, run = x$run, generation = generation,
       seek = if (isTRUE(x$pause)) 60 * x$stopped else if (is.null(x$seek)) NULL else 60 * x$seek,
@@ -423,11 +444,13 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
   # and 10% without, as stanpumpR's Physiology panel does (R/endobronchial.R;
   # CodeRabbit on PR 1208)
   shown <- gasLiveControlValues(physiologyEventNormal())
+  shownTick <- shiny::reactiveVal(0)
   tubeSet <- FALSE
   # The panel shows a physiology event's settings
   showPhysiology <- function(event, ieRatio = GAS_IE_DEFAULT) {
     shiny::updateSelectInput(session, "gasIE", selected = checkIERatio(ieRatio))
     shown <<- gasLiveControlValues(event)
+    shownTick(shiny::isolate(shownTick()) + 1)
     for (id in setdiff(names(shown), "gasEndobronchial"))
       shiny::updateSliderInput(session, id, value = shown[[id]])
     tube <- shown[["gasEndobronchial"]] > 0.5
@@ -436,6 +459,26 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
       shiny::updateCheckboxInput(session, "gasEndobronchial", value = tube)
     }
   }
+  # Which controls differ from what the panel shows (the settings in force),
+  # so the page marks them and Apply until they are applied (Richard
+  # Epstein, 2026-12-09); `shownTick` reruns it when the panel is set
+  shiny::observe({
+    shownTick()
+    differ <- Filter(function(id) {
+      k <- gasLiveControls()[[id]]
+      v <- if (id == "gasEndobronchial") as.numeric(isTRUE(input[[id]])) else suppressWarnings(as.numeric(input[[id]]))
+      length(v) == 1 && is.finite(v) && abs(v - shown[[id]]) >= k$step / 2
+    }, names(gasLiveControls()))
+    ie <- tryCatch(ieRatioFromInput(input$gasIE), error = function(e) NA)
+    if (!is.null(live) && is.finite(ie) && ie != live$ieRatio) differ <- c(differ, "gasIE")
+    session$sendCustomMessage("gas-pending", list(token = token, ids = as.list(differ)))
+  })
+  # The patient's fields are locked while a case runs; Change the patient
+  # opens them, and starting a new case locks them again
+  lockPatient <- function(locked)
+    session$sendCustomMessage("gas-patient", list(token = token, locked = isTRUE(locked)))
+  shiny::observeEvent(input$gasEditPatient, lockPatient(FALSE))
+
   # The time shown passed a physiology event: the panel shows the physiology
   # in force there, unless its controls were moved (Gemini's GasEngineR
   # audit, G3-02)
@@ -474,12 +517,17 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
     inForce <- physiologyEventInForce(live$events, T)
     settings <- gasLiveAppliedSettings(inForce, controls, shown)
     ratio <- ieRatioFromInput(input$gasIE)
-    # An Apply that changes only the I:E ratio records no event, as in
-    # stanpumpR (R/physiologyApply.R)
-    same <- isTRUE(all(abs(settings - unlist(inForce)[PHYSIOLOGY_EVENT_FIELDS]) < 1e-12))
-    send(if (same && ratio != live$ieRatio) gasLiveIERatio(live, ratio, T)
+    # The I:E ratio and the altitude are the case's: an Apply that changes
+    # only them records no event, and runs the case again from 0 (as in
+    # stanpumpR for the I:E ratio, R/physiologyApply.R; for the altitude,
+    # Shafer, 2026-12-09)
+    others <- setdiff(PHYSIOLOGY_EVENT_FIELDS, "altitude")
+    same <- isTRUE(all(abs(settings[others] - unlist(inForce)[others]) < 1e-12))
+    altitude <- settings[["altitude"]]
+    caseChange <- ratio != live$ieRatio || abs(altitude - live$altitude) > 1e-9
+    send(if (same && caseChange) gasLiveCaseSettings(live, T, ieRatio = ratio, altitude = altitude)
          else gasLivePhysiology(live, settings, T, ieRatio = ratio))
-    showPhysiology(settings, live$ieRatio)
+    showPhysiology(physiologyEventInForce(live$events, T), live$ieRatio)
   }))
   invisible()
 }

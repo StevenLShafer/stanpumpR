@@ -104,15 +104,21 @@ async function hub(t, run = DRUG) {
 }
 
 // Press w (a key is a user gesture, so the window is not blocked) and take the companion.
+// A companion loads the whole page, three.js included, in software WebGL:
+// on CI's runners that took more than 10 s now and then, and a different test
+// timed out each time (the window that joins later, the reloaded companion,
+// the companion closed by a new run, 2026-12-09 and 10), so the waits for a
+// window to load are COMPANION_LOAD_MS, as the tile test allows 60 s.
+const COMPANION_LOAD_MS = 45000;
 async function openCompanion(t, page) {
-  const opened = browser.waitForTarget(x => x.opener() === page.target(), { timeout: 10000 });
+  const opened = browser.waitForTarget(x => x.opener() === page.target(), { timeout: COMPANION_LOAD_MS });
   await page.bringToFront();
   await page.keyboard.press('w');
   const target = await opened;
   const comp = watch(await target.page());
   await comp.setViewport({ width: 1000, height: 700 });
-  await comp.waitForFunction('typeof Player !== "undefined" && Player.run && Clock.shared', { timeout: 10000 });
-  await page.waitForFunction('Clock.shared && Companions.list.some(c => c.ready)');
+  await comp.waitForFunction('typeof Player !== "undefined" && Player.run && Clock.shared', { timeout: COMPANION_LOAD_MS });
+  await page.waitForFunction('Clock.shared && Companions.list.some(c => c.ready)', { timeout: COMPANION_LOAD_MS });
   t.after(() => comp.close().catch(() => {}));
   return comp;
 }
@@ -160,11 +166,11 @@ test('w opens the other view in a window of its own, which gets the run', { skip
 test('the button opens it too, and the companion opens in 2D from a window showing 3D', { skip }, async t => {
   const page = await hub(t);
   await page.evaluate(() => Player.setView('3d'));
-  const opened = browser.waitForTarget(x => x.opener() === page.target(), { timeout: 10000 });
+  const opened = browser.waitForTarget(x => x.opener() === page.target(), { timeout: COMPANION_LOAD_MS });
   await page.click('#newWindow');
   const comp = watch(await (await opened).page());
   t.after(() => comp.close().catch(() => {}));
-  await comp.waitForFunction('typeof Player !== "undefined" && Player.run && Clock.shared', { timeout: 10000 });
+  await comp.waitForFunction('typeof Player !== "undefined" && Player.run && Clock.shared', { timeout: COMPANION_LOAD_MS });
   assert.equal((await clock(comp)).view, '2d');
   assertClean(page, comp);
 });
@@ -338,11 +344,11 @@ test('a window that joins later plays from the anchor the others play from', { s
   await comp.waitForFunction('Player.playing');
   const before = await page.evaluate(() => ({ T: Clock.anchorT, wall: Clock.anchorWall }));
   await page.keyboard.press('v');               // the first window in 3D: w opens a 2D window
-  const opened = browser.waitForTarget(x => x.opener() === page.target() && x !== comp.target(), { timeout: 10000 });
+  const opened = browser.waitForTarget(x => x.opener() === page.target() && x !== comp.target(), { timeout: COMPANION_LOAD_MS });
   await page.keyboard.press('w');
   const third = watch(await (await opened).page());
   t.after(() => third.close().catch(() => {}));
-  await third.waitForFunction('typeof Player !== "undefined" && Player.run && Player.playing', { timeout: 10000 });
+  await third.waitForFunction('typeof Player !== "undefined" && Player.run && Player.playing', { timeout: COMPANION_LOAD_MS });
   await page.waitForFunction('Companions.list.filter(c => c.ready).length === 2');
   assert.deepEqual(await page.evaluate(() => ({ T: Clock.anchorT, wall: Clock.anchorWall })), before, 'the anchor moved when a window joined');
   assert.deepEqual(await third.evaluate(() => ({ T: Clock.anchorT, wall: Clock.anchorWall })), before);
@@ -398,12 +404,12 @@ test('a companion that changed its view is brought forward for the view it shows
   await comp.keyboard.press('v');
   await page.waitForFunction('Companions.list[0].view === "2d"', { timeout: 5000 });
   // The first window asks for the 3D view again: no window shows it now, so one opens, in 3D.
-  const opened = browser.waitForTarget(x => x.opener() === page.target() && x !== comp.target(), { timeout: 10000 });
+  const opened = browser.waitForTarget(x => x.opener() === page.target() && x !== comp.target(), { timeout: COMPANION_LOAD_MS });
   await page.bringToFront();
   await page.keyboard.press('w');
   const third = watch(await (await opened).page());
   t.after(() => third.close().catch(() => {}));
-  await third.waitForFunction('typeof Player !== "undefined" && Player.run && Clock.shared', { timeout: 10000 });
+  await third.waitForFunction('typeof Player !== "undefined" && Player.run && Clock.shared', { timeout: COMPANION_LOAD_MS });
   assert.equal(await third.evaluate(() => Player.view), '3d');
   assert.equal(await comp.evaluate(() => Player.view), '2d', 'the companion was sent back to 3D');
   // In 3D, the first window's w brings forward the companion that shows 2D, opening nothing.
@@ -431,7 +437,7 @@ test('a reloaded companion tells its first window the view it shows again', { sk
   await comp.waitForFunction('Player.view === "2d"', { timeout: 10000 });
   await page.waitForFunction('Companions.list[0].view === "2d"', { timeout: 10000 });
   await comp.reload({ waitUntil: 'load' });
-  await comp.waitForFunction('typeof Player !== "undefined" && Player.run && Clock.shared', { timeout: 10000 });
+  await comp.waitForFunction('typeof Player !== "undefined" && Player.run && Clock.shared', { timeout: COMPANION_LOAD_MS });
   assert.equal(await comp.evaluate(() => Player.view), '3d');
   await page.waitForFunction('Companions.list[0].view === "3d"', { timeout: 10000 });
   const before = (await browser.pages()).length;

@@ -780,6 +780,16 @@ app_server <- function(input, output, session) {
   })
 
   onRestored(function(state) {
+    # The page holds its offer of a kept case until it hears whether the
+    # address it was opened with carried one of its own (R/session-restore.R).
+    # It cannot tell from the address: the bookmark observer below reports the
+    # blank table BEFORE the doses are restored, so its first word is "empty"
+    # even for a link that is restoring a case, and the offer went up over a
+    # session that was restoring correctly (Devin's review of PR 1252).  This
+    # is that word, sent for any link with a DT in it, a malformed one
+    # included, so that the offer is never left waiting for ever.
+    session$sendCustomMessage("stanpumpR-restored",
+                              list(case = restoredCase(state$values)))
     # Shiny calls this for any query string; ?debug=1 alone has no dose table,
     # and restoring its absence would leave the dose table unusable (and turn
     # off adjustToFFM, below, as if for an old bookmark).
@@ -3331,9 +3341,19 @@ app_server <- function(input, output, session) {
     x <- c(sub("\\s*\\(.*$", "", yaxis),                 # the name as shown
            sub("^.*\\((.*)\\)\\s*$", "\\1", yaxis))      # the units, unbracketed
     normalization <- normalizationInput()
-    conc <- hoverConcentration(entry$results, e$x, normalization)
-    returnText <- paste0("Time: ", hoverTime(e$x), ", ", x[1], " ", conc$label, ": ",
-                         signif(conc$value, 2), " ", x[2])
+    # An inhaled agent's and the MAC panel's two lines are the end-tidal and
+    # the brain, not a plasma and an effect site (Richard Epstein,
+    # 2026-12-09: "I don't think people will be able to relate to those
+    # concentrations"); gasDrugEntries() maps them onto those sites
+    # The time until threshold is still added below (Devin on PR 1253).
+    if ((isGasDrug(drug) || identical(drug, "MAC")) && identical(normalization, NORMALIZE_NONE)) {
+      returnText <- paste0("Time: ", hoverTime(e$x), ", ",
+                           gasAgentHover(entry$results, e$x, x[1], if (identical(drug, "MAC")) "" else x[2]))
+    } else {
+      conc <- hoverConcentration(entry$results, e$x, normalization)
+      returnText <- paste0("Time: ", hoverTime(e$x), ", ", x[1], " ", conc$label, ": ",
+                           signif(conc$value, 2), " ", x[2])
+    }
     # The same reading from each companion model drawn in this panel
     for (companion in companionsOf(drug))
     {
