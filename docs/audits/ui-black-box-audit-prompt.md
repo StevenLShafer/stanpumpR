@@ -172,10 +172,11 @@ contexts, each loading the address fresh so each gets its own session.
 29. **Baseline first, all ten.** Choose the ten teaching scenarios you will
     use, at least one of them a gas scenario. One at a time, with no other
     session open, load each and record the time from pressing the link to the
-    plot being drawn. These ten are your reference times, and step 29 uses the
+    plot being drawn. These ten are your reference times, and step 30 uses the
     same ten.
-30. **Ten at once, ordinary work.** In all ten sessions, load a teaching
-    scenario at the same time — a different one in each. Record each session's
+30. **Ten at once, ordinary work.** In all ten sessions, load **the same ten
+    scenarios you timed in step 29** at the same time — a different one in each,
+    so every session has a baseline to compare against. Record each session's
     time to a drawn plot. Report them as a list beside the baselines. A few
     seconds longer is expected; several times longer is a finding.
 31. **One heavy session beside nine ordinary ones.** In session 1, build a
