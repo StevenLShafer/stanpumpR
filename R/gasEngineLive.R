@@ -52,10 +52,12 @@ GAS_LIVE_FLOWS <- c("oxygen", "air", "nitrousOxide")
 # the vaporizer's dial (MACHINE_DIAL_MAX in tools/viewer/src/machine.js)
 GAS_LIVE_TOP <- c(sevoflurane = 8, desflurane = 18, isoflurane = 5, nitrousOxide = 80)
 
-# The agents GasEngineR can draw: a vaporizer's, or nitrous oxide in a case
-# that gives nitrous oxide and no volatile agent (Shafer, 2026-12-08: "N2O
-# alone can't be modeled? Can that be fixed?"; the engine always modeled it,
-# only the drawing did not).
+# The agents GasEngineR draws: the volatile agents only.  Nitrous oxide is
+# modeled in every case that gives it, and drawn in none (Shafer,
+# 2026-12-10: "the nitrous-oxide-only teaching case show sevoflurane at 0.
+# Nobody is used to seeing nitrous oxide in these compartmental models";
+# until then a case of nitrous oxide alone was drawn on it, his request of
+# 2026-12-08, "N2O alone can't be modeled? Can that be fixed?").
 #
 # One volatile agent for the whole case, and the views never switch
 # (Steven L. Shafer, 2026-12-10: "the windows should not switch between
@@ -69,10 +71,9 @@ GAS_LIVE_TOP <- c(sevoflurane = 8, desflurane = 18, isoflurane = 5, nitrousOxide
 # it from then to the end, another vaporizer is refused, and nitrous oxide
 # turned on or off changes nothing drawn.  Until a vaporizer is opened the
 # views draw sevoflurane at 0, the machine's first; opening isoflurane or
-# desflurane first draws it from the start.  The one case drawn on nitrous
-# oxide is a teaching case that gives nitrous oxide and no volatile agent
-# (gasLiveTakeTable()), which keeps it unless a vaporizer is opened.
-GAS_LIVE_DRAWN <- c(GAS_LIVE_AGENTS, "nitrousOxide")
+# desflurane first draws it from the start.  A case of nitrous oxide alone
+# draws sevoflurane at 0.
+GAS_LIVE_DRAWN <- GAS_LIVE_AGENTS
 
 #' The case's volatile agent
 #'

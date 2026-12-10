@@ -404,13 +404,12 @@ gasLiveTakeTable <- function(s, DT, kept = NULL)
   s$DT <- rbind(zero, DT[, c("Drug", "Time", "Dose", "Units")])
   s$DT <- s$DT[order(s$DT$Time), , drop = FALSE]
   rownames(s$DT) <- NULL
+  # the first volatile agent given (a case of nitrous oxide alone draws the
+  # machine's sevoflurane at 0: GAS_LIVE_DRAWN); a case kept by a reload
+  # draws what it drew, unless that is no longer its volatile
   given <- DT$Drug[DT$Drug %in% GAS_LIVE_AGENTS & DT$Dose > 0]
-  # no vaporizer: nitrous oxide, where it is given (GAS_LIVE_DRAWN)
-  if (!length(given)) given <- DT$Drug[DT$Drug == "nitrousOxide" & DT$Dose > 0]
-  # a case kept by a reload draws what it drew, unless that is no longer
-  # its volatile
   if (is.character(kept) && length(kept) == 1 && kept %in% GAS_LIVE_DRAWN &&
-      (!length(given) || !(given[[1]] %in% GAS_LIVE_AGENTS) || identical(kept, given[[1]]))) given <- kept
+      (!length(given) || identical(kept, given[[1]]))) given <- kept
   if (length(given) > 0) {
     # drawn from the start of the case (gasLiveStart())
     s$agent <- given[[1]]
