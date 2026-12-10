@@ -187,6 +187,115 @@ since, naming the scenes — re-capture instead.
 Visualizer episodes (track 7) do not use `--capture`: the Visualizer encodes its
 own MP4 in the browser. See `docs/video-series.md` §5.6.
 
+### Where the plot's parts are: `plot-geometry.json`
+
+The plot is a PNG the server renders, so a panel, an axis strip or the legend
+is a rectangle of that image and not a DOM node anything can query. Those
+rectangles live in `videos/build/plot-geometry.json`, as fractions of
+`#PlotSimulation`, and they are **measured, never typed**:
+
+```
+node videos/build/calibrate.mjs --scenario propofol-bolus --panels propofol
+node videos/build/calibrate.mjs --verify --minutes 1.6     # look at the result
+node videos/build/calibrate.mjs --diagnose                 # what the image is made of
+```
+
+`calibrate.mjs` opens the app at the capture's own viewport, reads the plot
+image's pixels, and finds each panel by its **axis lines**: `R/app_run.R` calls
+`ggplot2::theme_update()` with a white `panel.background` and a black
+`axis.line`, so every panel is bounded left and below by a black line as long
+as itself, and nothing else in the plot draws a continuous black line of that
+length. The time axis is then exact rather than fitted, because
+`R/simulationPlot.R` draws `coord_cartesian(xlim = c(minimum, maximum))` with
+`scale_x_continuous(expand = c(0, 0))`: the panel's left edge **is** Min time
+and its right edge **is** Max time, so a `hover` at a named minute is an
+interpolation and not a guess. `hoverPlot()` reads Min and Max off the live
+sliders, so an episode that lengthens its plot still hovers where it says.
+
+Two reasons it is a script and not a hand-measured file. The fractions depend
+on the device size the plot is drawn at — ggplot's layout is in points, so the
+axis strips take a different share of a different plot — which makes them valid
+only for one viewport and one composition: **change either and run it again.**
+And the file rots silently. The first version of this script looked for
+ggplot's default grey panel background and found none, because the theme is set
+in `R/app_run.R`, two thousand lines from the plotting code, with nothing
+connecting the two. That is what `--diagnose` is for: it prints the commonest
+colours and the longest black runs, so the next time the theme moves the answer
+is one run away instead of a guess.
+
+The file that this replaced had been measured by hand, and it was wrong in a
+way no reader could have seen: its panel box was the whole drawing, and its
+right edge sat about ten pixels inside the real one.
+
+### The camera never cuts a block of text in half
+
+The plot is 464 CSS px wide in a 1280 px page, so at the camera's 3.2x cap the
+frame is about 400 px whatever region a scene asks for. A frame centred on the
+curves therefore ends in the middle of the legend, and the first full render of
+episode 2 filmed `prop...`, `Plas...`, `Effec...` for most of its length.
+
+Widening that one region would have hidden the fault rather than fixed it:
+`focus: xaxis` slices the same legend from the same cause. So the rule lives
+where the framing does — `unsliced()` in `capture.mjs` shifts the frame by the
+smallest amount that leaves no text block half in it, taking the block in whole
+or leaving it out, whichever is the shorter move, and declining altogether when
+the move would be more than half the frame and so would carry the camera off
+its subject. The zoom is untouched; once the plot is given more of the frame the
+rule stops firing by itself. **The regions in `plot-geometry.json` describe the
+plot, and nothing in them is widened to suit the camera.**
+
+### The hover readout, and why hover scenes are filmed unzoomed
+
+`hover` moves the pointer onto a curve and stanpumpR answers with a tip beside
+it — `Time: 1.3 minutes`, `propofol Ce: 8 mcg/ml`. Two things about it decide
+how a hover scene can be shot.
+
+The camera must settle first. `app.js` draws the tip only while the pointer is
+inside the plot and takes it down on `mouseleave` — and a camera move slides
+the plot out from under a pointer that has not moved. `buildTimeline()`
+therefore emits `focus` **before** `hover`, which is the order a person would
+use anyway. Until it did, every hover scene had its readout wiped by its own
+camera, at every zoom including none, and the shot was a pointer resting on an
+unchanged picture.
+
+It arrives late. `hoverOpts` debounces by 500 ms and then the answer comes from
+the server, so a hover filmed with a 600 ms hold shows a pointer resting on a
+picture that never changes — which is what the first verification runs did.
+`hoverPlot()` waits for the tip before the scene goes on, and says so when it
+never comes. The pointer also arrives in motion and asks twice: `app.js` draws
+the tip only while the pointer is inside the plot and sets that on
+`mouseenter`, so a single jump to the target can land without the app ever
+believing the pointer came in — which is what the **first** hover of a session
+did in every verification run, while the second and third were fine.
+
+And it cannot be zoomed. `#hover_info_box` is `position: fixed`, which resolves
+against the nearest transformed ancestor — and the camera is a transform on
+`<body>`. `app.js` places the tip at the pointer's **viewport** coordinates, so
+under a camera at scale *s* and offset *t* it lands at `t + (pointer + 10) * s`
+instead of beside the pointer: at a 3.2x zoom that is some 300 px to the right
+and below the bottom of the frame. **A scene with a `hover` is filmed at
+`focus: full`**, where the tip is exactly where a user would see it. Do not
+"fix" this by moving the tip from the capture: a camera move may change what is
+on screen and must never change what the page does.
+
+### What the composition costs the camera
+
+The plot is 464 CSS px wide in a 1280 px page — about a sixth of the frame —
+and its whole drawing, axis labels and legend included, is 442 px. At the
+camera's 3.2x cap a frame is 400 px. **So no zoomed frame can hold the whole
+plot**: aim at the curves and the legend is cut, shift off the legend and the
+y-axis numbers lose their first digit — `20` films as `0`, which is worse than
+either.
+
+Until the plot is given more of the frame, a scene that wants the graph asks
+for `focus: plot`, the whole drawing at 2.59x, with everything whole. The
+storyboards say `focus: plot` for that reason and not from preference;
+`focus: curves` and the panel regions are still measured and still right, and
+become useful the moment the composition changes. Collapsing the sidebar and
+the dose panel during capture would roughly double the plot's width and make
+every tighter framing legible — that is a decision about how the films should
+look, not a defect, and it is still open.
+
 ### The camera must not change what the app measures
 
 The camera is a CSS transform on `<body>` (`docs/video-series.md` §3.4), and

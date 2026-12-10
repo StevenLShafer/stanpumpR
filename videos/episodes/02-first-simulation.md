@@ -209,7 +209,7 @@ them.
 
 **On screen.** The first four minutes, enlarged: the dashed line leaps and falls.
 
-**Camera.** `focus: curves`
+**Camera.** `focus: plot`
 
 **Action.** `highlight: { panel: propofol, minutes: [0, 4] }`
 
@@ -227,7 +227,7 @@ that single inconvenience.
 
 **On screen.** The pointer rests at the effect-site peak; the hover readout shows both concentrations.
 
-**Camera.** `focus: curves`
+**Camera.** `focus: full`
 
 **Action.** `hover: { panel: propofol, at_minutes: "{{tpeak}}" }`
 
@@ -245,7 +245,7 @@ cannot tell you how asleep somebody is.
 
 **On screen.** Still on the panel. Nothing moves — the narrator is explaining, not demonstrating.
 
-**Camera.** `focus: curves`
+**Camera.** `focus: plot`
 
 **Hold.** `pause_after: 1`
 
@@ -257,7 +257,7 @@ Drug must arrive, and arriving takes blood flow and time.
 
 **On screen.** The solid line alone, enlarged, as the one rate constant is named.
 
-**Camera.** `focus: curves`
+**Camera.** `focus: plot`
 
 **Action.** `highlight: { panel: propofol }`
 
@@ -272,7 +272,7 @@ well.
 
 **On screen.** The plot, held, while Schnider 1999 is credited.
 
-**Camera.** `focus: curves`
+**Camera.** `focus: plot`
 
 **Hold.** `pause_after: 1`
 
@@ -285,7 +285,7 @@ nineteen ninety-nine.
 
 **On screen.** The pointer returns to the peak and the readout names the time.
 
-**Camera.** `focus: curves`
+**Camera.** `focus: full`
 
 **Action.** `hover: { panel: propofol, at_minutes: "{{tpeak}}" }`
 
@@ -300,7 +300,7 @@ that.
 
 **On screen.** The pointer travels slowly along the solid line, the readout changing with it.
 
-**Camera.** `focus: curves`
+**Camera.** `focus: full`
 
 **Action.** `hover: { panel: propofol, at_minutes: "{{tpeak}}" }`
 
@@ -329,7 +329,7 @@ injection.
 
 **On screen.** The panel enlarged as the third consequence is stated — the one the next scene commits.
 
-**Camera.** `focus: curves`
+**Camera.** `focus: plot`
 
 **Action.** `highlight: { panel: propofol }`
 
@@ -373,7 +373,7 @@ you the trouble.
 
 **On screen.** The first twenty minutes, enlarged: the solid line climbs past where it was going and comes down slowly.
 
-**Camera.** `focus: curves`
+**Camera.** `focus: plot`
 
 **Action.** `highlight: { panel: propofol, minutes: [0, 20] }`
 
@@ -390,7 +390,7 @@ useful thing is to be able to see it.
 
 **On screen.** The shaded band, enlarged, with both edges legible.
 
-**Camera.** `focus: curves`
+**Camera.** `focus: plot`
 
 **Action.** `highlight: { panel: propofol, element: band }`
 
@@ -409,7 +409,7 @@ difference matters.
 
 **On screen.** The panel, held, while the threshold is named.
 
-**Camera.** `focus: curves`
+**Camera.** `focus: plot`
 
 **Hold.** `pause_after: 1`
 
@@ -445,7 +445,7 @@ episode, because the two lines together are the lesson.
 
 **On screen.** The solid line alone, enlarged: the brain, which is the argument.
 
-**Camera.** `focus: curves`
+**Camera.** `focus: plot`
 
 **Action.** `highlight: { panel: propofol }`
 
@@ -487,7 +487,7 @@ patient. It is not a measurement of your patient.
 
 **On screen.** Back to the plot, enlarged, for the sentence about half and double.
 
-**Camera.** `focus: curves`
+**Camera.** `focus: plot`
 
 **Action.** `highlight: { panel: propofol }`
 

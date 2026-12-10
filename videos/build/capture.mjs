@@ -31,19 +31,31 @@ export function buildTimeline(manifest, clips, values) {
     if (scene.click?.label) actions.push({ do: 'click', label: scene.click.label });
     if (scene.add_dose) actions.push({ do: 'addDoseRow', row: scene.add_dose });
     if (scene.open_help?.drug) actions.push({ do: 'openHelp', drug: scene.open_help.drug });
+    // `focus` goes BEFORE `hover`, and before anything that moves the page
+    // under a resting pointer.  app.js draws the readout only while the
+    // pointer is inside the plot and takes it down on mouseleave -- and a
+    // camera move slides the plot out from under a pointer that has not
+    // moved, so a hover filmed before the camera settled had its readout
+    // wiped by the camera itself.  Settle the frame, then point at it, which
+    // is the order a person would use.
+    if (scene.focus) actions.push({ do: 'focus', ...(typeof scene.focus === 'string' ? { on: scene.focus } : scene.focus) });
     if (scene.hover) {
+      // `minutes` is left undefined when the scene named no minute, rather
+      // than falling to Number('') === 0, which is the left-hand edge of the
+      // axis and a place no scene ever meant.  `at` is the coarse form
+      // (start|middle|end), for a scene that says "rest the pointer on a
+      // curve" without naming a time.
+      const at_minutes = scene.hover.at_minutes;
       actions.push({
         do: 'hover',
         panel: scene.hover.panel,
-        minutes: Number(interpolate(String(scene.hover.at_minutes ?? ''), values))
+        at: scene.hover.at,
+        minutes: at_minutes === undefined || at_minutes === null || at_minutes === ''
+          ? undefined
+          : Number(interpolate(String(at_minutes), values))
       });
     }
     if (scene.highlight) actions.push({ do: 'highlight', ...scene.highlight });
-    // `focus` is the choreography (Shafer, 2026-12-09: zoom in on the dose
-    // table, out to full, in on the graph, to the X axis, pan to the Y axis,
-    // pan to the legend...).  `on` is either a DOM selector the app owns, or
-    // a named region of the plot from plot-geometry.json, or "full".
-    if (scene.focus) actions.push({ do: 'focus', ...(typeof scene.focus === 'string' ? { on: scene.focus } : scene.focus) });
     if (scene.wait === 'idle') actions.push({ do: 'waitIdle' });
 
     // `watch_seconds`: the narrator stops and lets the picture run (Shafer,
@@ -108,7 +120,7 @@ export function measuredTimeline(planned, actualHolds) {
 
 // --- driving the app ---------------------------------------------------------
 
-function startApp(port) {
+export function startApp(port) {
   const root = repoRoot();
   const code = `pkgload::load_all(".", quiet = TRUE); ` +
     `options(shiny.testmode = TRUE); ` +
@@ -121,7 +133,7 @@ function startApp(port) {
   return child;
 }
 
-async function waitForApp(url, timeoutMs = 120000) {
+export async function waitForApp(url, timeoutMs = 120000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     try {
@@ -140,7 +152,7 @@ async function waitForApp(url, timeoutMs = 120000) {
 // still recalculating and before its image exists. Wait for the picture
 // itself — present, drawn, and not recalculating — which is what the viewer
 // is waiting for too.
-async function waitIdle(page, timeoutMs = 120000) {
+export async function waitIdle(page, timeoutMs = 120000) {
   await page.waitForFunction(
     () => {
       if (document.documentElement.classList.contains('shiny-busy')) return false;
@@ -168,7 +180,7 @@ async function waitIdle(page, timeoutMs = 120000) {
 // Shiny draws a spinner over an output while it recalculates, which a zoom
 // then magnifies into the middle of the picture. Both are suppressed for the
 // capture only; nothing about the simulation changes.
-async function quietTheApp(page) {
+export async function quietTheApp(page) {
   await page.addStyleTag({
     content: `
       #shiny-notification-panel { display: none !important; }
@@ -213,7 +225,7 @@ async function quietTheApp(page) {
 // plot is an upscaled image rather than a freshly rendered one, which at the
 // 3.2x cap is still clean (the alternative, letting it re-render, is what
 // breaks). Re-applied after every navigation, since a reload drops it.
-async function pinPlotSize(page) {
+export async function pinPlotSize(page) {
   await page.evaluate(() => {
     const el = document.querySelector('#PlotSimulation');
     if (!el || el.__sizePinned) return;
@@ -243,11 +255,27 @@ async function highlight(page, step, geometry) {
     return;
   }
   await page.evaluate(({ x, y, w, h }) => {
+    const container = document.querySelector('#PlotSimulation');
     const img = document.querySelector('#PlotSimulation img, #PlotSimulation canvas');
-    if (!img) return;
+    if (!container || !img) return;
+
+    // The region is in fractions of #PlotSimulation, but transformOrigin is a
+    // percentage of the IMG -- and the two are not the same box: the image is
+    // 464x250 at the top of a 464x408 container (Shiny sizes the container for
+    // the tallest plot it might draw), so a y fraction of the container is
+    // 408/250 of the same fraction of the image.  Treating one as the other
+    // put the zoom's origin at 31% of the picture's height where the region's
+    // middle is at 50%.  Measured rather than assumed, because the container's
+    // spare height follows the panels the plot happens to have.
+    const c = container.getBoundingClientRect();
+    const i = img.getBoundingClientRect();
+    if (!i.width || !i.height) return;
+    const ox = (c.left + (x + w / 2) * c.width - i.left) / i.width;
+    const oy = (c.top + (y + h / 2) * c.height - i.top) / i.height;
+
     const scale = Math.min(1 / w, 1 / h, 2.2);
     img.style.transition = 'transform 700ms ease-in-out';
-    img.style.transformOrigin = `${(x + w / 2) * 100}% ${(y + h / 2) * 100}%`;
+    img.style.transformOrigin = `${ox * 100}% ${oy * 100}%`;
     img.style.transform = `scale(${scale})`;
   }, region);
 }
@@ -262,6 +290,60 @@ async function highlight(page, step, geometry) {
 //   focus: { on: curves, seconds: 1.5 }   the pan's own duration
 const FOCUS_MAX_SCALE = 3.2;
 
+// A camera move never cuts a block of text in half.
+//
+// The plot is 464 CSS px wide in a 1280 px page, so at the 3.2x cap the frame
+// is about 400 px however small the region asked for: a region that ends at
+// the curves' right edge gets a frame whose edge lands in the middle of the
+// legend, and the first full render of episode 2 filmed "prop...", "Plas...",
+// "Effec..." for most of its length.  Widening that one region would have
+// hidden it rather than fixed it -- `focus: xaxis` slices the same legend from
+// the same cause.
+//
+// So the rule is here, where the framing is: given the frame and the text
+// blocks (the legend and the two axis strips), shift the frame by the smallest
+// amount that leaves no block half in it -- taking the block in whole, or
+// leaving it out, whichever is the smaller move.  The zoom is untouched, so
+// the scene still gets the magnification it asked for, and once the plot is
+// given more of the frame the rule simply stops firing.
+// A shift larger than this share of the frame would move the camera off the
+// thing the scene asked to look at, which is worse than the slice it cures: a
+// frame narrower than the legend can always "resolve" by leaving the plot
+// altogether, and must not.
+const MAX_FRAME_SHIFT = 0.5;
+// A block cleared by exactly nothing sits flush against the frame's edge,
+// which reads as nearly-cut. Give it a little air.
+const ATOM_MARGIN = 8;
+
+export function unsliced(frame, atoms, { maxShift = MAX_FRAME_SHIFT } = {}) {
+  const overlaps = (a, lo, hi, loK, hiK) => a[loK] < hi && a[hiK] > lo;
+  const sliced = (a, lo, hi, loK, hiK) =>
+    (a[loK] < lo && lo < a[hiK]) || (a[loK] < hi && hi < a[hiK]);
+
+  const solve = (lo, hi, loK, hiK, crossLo, crossHi, crossLoK, crossHiK) => {
+    const live = atoms.filter(a => overlaps(a, crossLo, crossHi, crossLoK, crossHiK));
+    if (!live.some(a => sliced(a, lo, hi, loK, hiK))) return 0;
+    const candidates = [0];
+    for (const a of live) {
+      candidates.push(a[loK] - hi, a[hiK] - hi, a[loK] - lo, a[hiK] - lo);
+    }
+    const limit = Math.abs(hi - lo) * maxShift;
+    let best = null;
+    for (const d of candidates.sort((p, q) => Math.abs(p) - Math.abs(q))) {
+      if (Math.abs(d) > limit) break;          // sorted, so no later one fits
+      const bad = live.some(a => sliced(a, lo + d, hi + d, loK, hiK));
+      if (!bad) { best = d; break; }
+    }
+    return best === null ? 0 : best;
+  };
+
+  const dx = solve(frame.left, frame.right, 'left', 'right',
+                   frame.top, frame.bottom, 'top', 'bottom');
+  const dy = solve(frame.top, frame.bottom, 'top', 'bottom',
+                   frame.left + dx, frame.right + dx, 'left', 'right');
+  return { dx, dy };
+}
+
 async function focusOn(page, step, geometry) {
   const on = String(step.on || 'full');
   const seconds = Number(step.seconds || 1.2);
@@ -274,57 +356,118 @@ async function focusOn(page, step, geometry) {
     return;
   }
 
-  // Everything is measured INSIDE the page, with the camera's transform
-  // momentarily cleared: getBoundingClientRect() reports post-transform
-  // coordinates, so measuring while zoomed made each focus compound the last
-  // and the second one flew off the screen. Clearing and restoring within one
-  // evaluate() is invisible, because nothing paints until it returns.
-  const ok = await page.evaluate(({ on, region, seconds, max, pad }) => {
+  // The blocks a frame may not cut in half, in the same fractions as `region`.
+  //
+  // The legend, and only the legend.  Its entries are WORDS, so an edge
+  // through it truncates them -- "prop...", "Plas...", "Effec..." -- and it is
+  // narrow enough that a frame can always take it in or leave it out.  The
+  // axis strips are not in this list on purpose: each runs the full width or
+  // height of the plot, so any frame tighter than the whole drawing has to cut
+  // one somewhere, and asking the rule to avoid that moved `focus: yaxis` 167
+  // px off the labels it was pointed at.  A frame's edge through a row of axis
+  // numbers shows fewer numbers; a frame's edge through the legend shows half
+  // a word.
+  const atoms = ['legend']
+    .map(name => geometry?.regions?.[name])
+    .filter(Boolean);
+
+  // Measure in the page, decide here, apply in the page.
+  //
+  // The measurement has to happen with the camera's transform momentarily
+  // cleared, because getBoundingClientRect() reports post-transform
+  // coordinates: measuring while zoomed made each focus compound the last, and
+  // the second one flew off the screen.  Clearing and restoring within one
+  // evaluate() is invisible, since nothing paints until it returns.
+  //
+  // The DECIDING is here rather than in the page because `unsliced()` is
+  // ordinary module code.  Sending it over as source, which the first version
+  // did, left its default argument reading a constant that does not exist in
+  // the page: every focus on a plot region threw, and in a real render that
+  // would have abandoned the whole capture rather than spoiling one shot.
+  // Numbers travel across that boundary; a module's scope does not.
+  const measured = await page.evaluate(({ on, region }) => {
     const body = document.body;
     const previous = body.style.transform;
     body.style.transition = 'none';
     body.style.transform = 'none';
+
+    // The plot is measured whatever the target, so that the no-slicing rule
+    // applies to a selector focus as well: the legend is just as cuttable when
+    // the camera was aimed at something beside it.
+    const plot = document.querySelector('#PlotSimulation');
+    const p = plot ? plot.getBoundingClientRect() : null;
+    const plotBox = p ? { left: p.left, top: p.top, width: p.width, height: p.height } : null;
 
     let rect = null;
     if (on === 'full' || on === 'screen') {
       rect = null;                                   // the whole screen
     } else if (on.startsWith('#') || on.startsWith('.')) {
       const el = document.querySelector(on);
-      if (el) rect = el.getBoundingClientRect();
-    } else {
-      const plot = document.querySelector('#PlotSimulation');
-      if (plot) {
-        const p = plot.getBoundingClientRect();
-        rect = { x: p.left + region.x * p.width, y: p.top + region.y * p.height,
-                 width: region.w * p.width, height: region.h * p.height };
+      if (el) {
+        const b = el.getBoundingClientRect();
+        rect = { x: b.left, y: b.top, width: b.width, height: b.height };
       }
+    } else if (p) {
+      rect = { x: p.left + region.x * p.width, y: p.top + region.y * p.height,
+               width: region.w * p.width, height: region.h * p.height };
     }
 
     body.style.transform = previous;                 // put the camera back
-    void body.offsetWidth;                           // settle before easing
-    body.style.transition = `transform ${seconds}s ease-in-out`;
-    body.style.transformOrigin = '0 0';
+    return { rect, plotBox, vw: window.innerWidth, vh: window.innerHeight };
+  }, { on, region });
 
-    if (on === 'full' || on === 'screen') { body.style.transform = 'none'; return true; }
-    if (!rect || !rect.width || !rect.height) { return false; }
+  const apply = async transform => {
+    await page.evaluate(({ transform, seconds }) => {
+      const body = document.body;
+      void body.offsetWidth;                         // settle before easing
+      body.style.transition = `transform ${seconds}s ease-in-out`;
+      body.style.transformOrigin = '0 0';
+      body.style.transform = transform;
+    }, { transform, seconds });
+  };
 
-    const vw = window.innerWidth, vh = window.innerHeight;
-    const w = rect.width * (1 + pad * 2), h = rect.height * (1 + pad * 2);
-    const scale = Math.min(vw / w, vh / h, max);
-    const cx = (rect.x ?? rect.left) + rect.width / 2;
-    const cy = (rect.y ?? rect.top) + rect.height / 2;
-    body.style.transform =
-      `translate(${vw / 2 - cx * scale}px, ${vh / 2 - cy * scale}px) scale(${scale})`;
-    return true;
-  }, { on, region, seconds, max: FOCUS_MAX_SCALE, pad: 0.06 });
+  if (on === 'full' || on === 'screen') {
+    await apply('none');
+    await page.waitForTimeout(seconds * 1000);
+    return;
+  }
 
-  if (!ok) console.warn(`  focus: nothing to focus on for "${on}"; the camera stays put`);
+  const { rect, plotBox, vw, vh } = measured;
+  if (!rect || !rect.width || !rect.height) {
+    console.warn(`  focus: nothing to focus on for "${on}"; the camera stays put`);
+    await page.waitForTimeout(seconds * 1000);
+    return;
+  }
+
+  const pad = 0.06;
+  const w = rect.width * (1 + pad * 2), h = rect.height * (1 + pad * 2);
+  const scale = Math.min(vw / w, vh / h, FOCUS_MAX_SCALE);
+  let cx = rect.x + rect.width / 2;
+  let cy = rect.y + rect.height / 2;
+
+  if (plotBox && atoms.length) {
+    const boxes = atoms.map(a => ({
+      left: plotBox.left + a.x * plotBox.width - ATOM_MARGIN,
+      right: plotBox.left + (a.x + a.w) * plotBox.width + ATOM_MARGIN,
+      top: plotBox.top + a.y * plotBox.height - ATOM_MARGIN,
+      bottom: plotBox.top + (a.y + a.h) * plotBox.height + ATOM_MARGIN
+    }));
+    const frame = {
+      left: cx - vw / (2 * scale), right: cx + vw / (2 * scale),
+      top: cy - vh / (2 * scale), bottom: cy + vh / (2 * scale)
+    };
+    const { dx, dy } = unsliced(frame, boxes);
+    cx += dx; cy += dy;
+  }
+
+  await apply(`translate(${vw / 2 - cx * scale}px, ${vh / 2 - cy * scale}px) scale(${scale})`);
   await page.waitForTimeout(seconds * 1000);
 }
 
 // Exported so a calibration run can verify the camera by screenshot without
 // recording a whole episode.
 export const __focusForTest = focusOn;
+export const __hoverForTest = hoverPlot;
 
 async function releaseHighlight(page) {
   await page.evaluate(() => {
@@ -485,18 +628,101 @@ async function addDoseRow(page, row) {
   if (row.units !== undefined) await cell('select').selectOption(String(row.units));
 }
 
+// Where along the axis, as a fraction of the data area.  A scene either names
+// a minute (`at_minutes`, usually a {{value}} resolved from the package) or
+// says roughly where (`at: start|middle|end`).  The ends are held a little
+// inside the panel, because the pointer exactly on the edge is on the axis
+// line and the app shows no readout there.
+const HOVER_AT = { start: 0.04, middle: 0.5, end: 0.96 };
+// The debounce is 500 ms, and then a round trip to the server.
+const HOVER_READOUT_TIMEOUT_MS = 5000;
+
+export function hoverFraction(action, axis) {
+  if (Number.isFinite(action.minutes) && axis &&
+      Number.isFinite(axis.minMinutes) && Number.isFinite(axis.maxMinutes) &&
+      axis.maxMinutes > axis.minMinutes) {
+    const frac = (action.minutes - axis.minMinutes) / (axis.maxMinutes - axis.minMinutes);
+    // A minute off the end of the plot is a storyboard that has drifted from
+    // the app -- say so, and hover the edge rather than a point off-screen.
+    if (frac < 0 || frac > 1) {
+      console.warn(`  hover: ${action.minutes} min is outside the plot ` +
+                   `(${axis.minMinutes}-${axis.maxMinutes}); hovering its edge`);
+      return Math.min(1, Math.max(0, frac));
+    }
+    return frac;
+  }
+  if (action.at && action.at in HOVER_AT) return HOVER_AT[action.at];
+  return null;
+}
+
 async function hoverPlot(page, action, geometry) {
   const box = await page.locator('#PlotSimulation').boundingBox();
   if (!box) return;
-  const panel = geometry?.panels?.[action.panel];
-  const axis = geometry?.timeAxis;
-  if (!panel || !axis) {
-    console.warn(`  hover: no geometry for ${action.panel}; hovering the plot's centre`);
+  // A scene that names no panel gets the data area, which for a one-panel plot
+  // is the panel: enough for "rest the pointer on a curve".
+  const panel = geometry?.panels?.[action.panel]
+    || (action.panel ? null : geometry?.regions?.curves);
+  // The axis is read from the page, not from the file: the fractions are the
+  // panel's edges and do not change, but Min and Max time are the sliders',
+  // and an episode that lengthens the plot would otherwise hover at a minute
+  // the file remembers from calibration. The file's own numbers are the
+  // fallback for a page that does not answer.
+  const live = await page.evaluate(() => {
+    const read = id => {
+      const el = document.querySelector('#' + id);
+      if (!el) return null;
+      const v = Number(el.value);
+      return Number.isFinite(v) ? v : null;
+    };
+    return { min: read('minimum'), max: read('maximum') };
+  }).catch(() => ({ min: null, max: null }));
+  const axis = geometry?.timeAxis && {
+    ...geometry.timeAxis,
+    minMinutes: live.min ?? geometry.timeAxis.minMinutes,
+    maxMinutes: live.max ?? geometry.timeAxis.maxMinutes
+  };
+
+  const frac = axis ? hoverFraction(action, axis) : null;
+  if (!panel || !axis || frac === null) {
+    const why = !axis ? 'no timeAxis in plot-geometry.json'
+      : !panel ? `no panel called "${action.panel}"`
+      : 'the scene named neither at_minutes nor at';
+    console.warn(`  hover: ${why}; hovering the plot's centre`);
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     return;
   }
-  const frac = (action.minutes - axis.minMinutes) / (axis.maxMinutes - axis.minMinutes);
   const x = box.x + (axis.left + frac * (axis.right - axis.left)) * box.width;
   const y = box.y + (panel.y + panel.h / 2) * box.height;
+  // The pointer arrives in motion, and asks twice if it has to.
+  //
+  // app.js draws the tip only while `pointerInPlot`, which it sets on
+  // mouseenter, so a single jump to the target can land without the app ever
+  // believing the pointer came in -- the FIRST hover of a session did exactly
+  // that, in every verification run, while the second and third were fine.
+  // stanpumpR then answers through the server: hoverOpts debounces by 500 ms
+  // and the tip is drawn when the reply lands, so this waits for the tip
+  // rather than trusting the scene's hold to be long enough. A hover whose
+  // readout never arrives films a pointer resting on an unchanged picture,
+  // which is worth a warning and not a silent shot.
+  const settled = async () => {
+    try {
+      await page.waitForFunction(() => {
+        const tip = document.querySelector('#hover_info_box');
+        return !!tip && tip.style.display !== 'none' && tip.getBoundingClientRect().height > 0;
+      }, { timeout: HOVER_READOUT_TIMEOUT_MS });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  await page.mouse.move(x - 12, y - 12);
   await page.mouse.move(x, y);
+  if (await settled()) return;
+
+  await page.mouse.move(x + 9, y + 9);
+  await page.mouse.move(x, y);
+  if (await settled()) return;
+
+  console.warn('  hover: the readout did not appear; the pointer is in place but nothing is shown');
 }

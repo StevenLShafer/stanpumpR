@@ -205,7 +205,7 @@ the picture without a name here.
 
 **On screen.** A click on the plot opening the dose dialogue for that drug at that time.
 
-**Camera.** `focus: curves`
+**Camera.** `focus: plot`
 
 **Hold.** `pause_after: 2`
 
@@ -219,9 +219,9 @@ touching the table.
 
 **On screen.** The pointer resting on the curves, the readout appearing beside it.
 
-**Camera.** `focus: curves`
+**Camera.** `focus: full`
 
-**Action.** `hover: { at: middle }`
+**Action.** `hover: { panel: propofol, at: middle }`
 
 **Hold.** `pause_after: 2`
 

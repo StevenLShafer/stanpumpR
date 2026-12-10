@@ -13,7 +13,8 @@ import { rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
-import { buildTimeline, measuredTimeline, staleNarration } from './capture.mjs';
+import { buildTimeline, hoverFraction, measuredTimeline, staleNarration, unsliced } from './capture.mjs';
+import { axisBands, geometryFrom, panelsFromScan } from './calibrate.mjs';
 import {
   encodeCrf, encodePreset, narrationLayout, stripHeight, stripLines, subtitles,
   INTENDED_USE
@@ -322,4 +323,280 @@ test('the intended-use statement is wrapped to the frame, never clipped', () => 
   // A single word longer than a line is kept whole rather than dropped.
   const long = 'x'.repeat(400);
   assert.deepEqual(stripLines(`a ${long} b`, 640), ['a', long, 'b']);
+});
+
+// --- the plot's geometry, and hovering where the narration says -------------
+
+// A synthetic measurement, with round numbers so that every derived region is
+// read off the page rather than recomputed here: one panel whose data area is
+// x 0.2-0.8 and y 0.05-0.45, inside ink that runs x 0.02-0.98, y 0.03-0.58.
+function measurement(panels = [{ x: 0.2, y: 0.05, w: 0.6, h: 0.4 }]) {
+  return {
+    container: { width: 464, height: 408 },
+    image: { cssWidth: 464, cssHeight: 250, naturalWidth: 696, naturalHeight: 375 },
+    ink: { left: 7, top: 11, right: 682, bottom: 217 },
+    panelsPx: panels.map((_, i) => ({ top: i, bottom: i + 1, left: 0, right: 1, width: 2, height: 2 })),
+    panels,
+    inkFrac: { x: 0.02, y: 0.03, w: 0.96, h: 0.55 },
+    minutes: { min: 0, max: 60 }
+  };
+}
+
+test('the regions are derived from the measured panel and the measured ink', () => {
+  const g = geometryFrom(measurement(), ['propofol']);
+
+  assert.deepEqual(g.panels.propofol, { x: 0.2, y: 0.05, w: 0.6, h: 0.4 });
+  assert.deepEqual(g.regions.curves, { x: 0.2, y: 0.05, w: 0.6, h: 0.4 });
+
+  // The y axis is the gap to the left of the data, the x axis the gap below
+  // it, the legend the gap to its right: each measured, none assumed.
+  assert.deepEqual(g.regions.yaxis, { x: 0.02, y: 0.05, w: 0.18, h: 0.4 });
+  assert.deepEqual(g.regions.xaxis, { x: 0.2, y: 0.45, w: 0.6, h: 0.13 });
+  assert.deepEqual(g.regions.legend, { x: 0.8, y: 0.05, w: 0.18, h: 0.4 });
+  assert.deepEqual(g.regions.plot, { x: 0.02, y: 0.03, w: 0.96, h: 0.55 });
+
+  // The axis is the panel's own edges, because the plot is drawn with
+  // expand = c(0, 0): minute 0 IS the left edge.
+  assert.equal(g.timeAxis.left, 0.2);
+  assert.equal(g.timeAxis.right, 0.8);
+  assert.equal(g.timeAxis.maxMinutes, 60);
+});
+
+test('the regions abut: nothing is widened to flatter the camera', () => {
+  const g = geometryFrom(measurement(), ['propofol']);
+  const r = g.regions;
+  // The y axis ends where the data begins, the legend begins where it ends,
+  // and the x axis sits directly beneath it: a region that overlapped another
+  // would be one measured to suit the framing rather than the plot.
+  // The file stores four decimals, so these meet to within a rounding.
+  const meets = (a, b, what) =>
+    assert.ok(Math.abs(a - b) < 1e-4, `${what}: ${a} against ${b}`);
+  meets(r.yaxis.x + r.yaxis.w, r.curves.x, 'the y axis ends where the data begins');
+  meets(r.curves.x + r.curves.w, r.legend.x, 'the legend begins where the data ends');
+  meets(r.curves.y + r.curves.h, r.xaxis.y, 'the x axis sits beneath the data');
+  meets(r.legend.x + r.legend.w, r.plot.x + r.plot.w, 'the legend reaches the ink');
+});
+
+test('two panels give one data region spanning both', () => {
+  const g = geometryFrom(measurement([
+    { x: 0.2, y: 0.05, w: 0.6, h: 0.2 },
+    { x: 0.2, y: 0.3, w: 0.6, h: 0.15 }
+  ]), ['propofol', 'events']);
+  assert.deepEqual(g.regions.curves, { x: 0.2, y: 0.05, w: 0.6, h: 0.4 });
+  assert.deepEqual(g.panels.events, { x: 0.2, y: 0.3, w: 0.6, h: 0.15 });
+});
+
+test('a panel count that does not match the names given is refused', () => {
+  assert.throws(
+    () => geometryFrom(measurement(), ['propofol', 'remifentanil']),
+    /found 1 panel in the plot but was given 2 names/
+  );
+});
+
+test('a hover lands at the minute it names, or where `at` says, or nowhere', () => {
+  const axis = { left: 0.2, right: 0.8, minMinutes: 0, maxMinutes: 60 };
+
+  assert.equal(hoverFraction({ minutes: 30 }, axis), 0.5);
+  assert.equal(hoverFraction({ minutes: 0 }, axis), 0);
+  assert.equal(hoverFraction({ minutes: 1.6 }, axis), 1.6 / 60);
+
+  // Min time is not always 0: the fraction is of the window drawn.
+  assert.equal(hoverFraction({ minutes: 30 }, { ...axis, minMinutes: 20, maxMinutes: 40 }), 0.5);
+
+  // A minute off the end is a storyboard that has drifted: clamped, not
+  // off-screen.
+  assert.equal(hoverFraction({ minutes: 600 }, axis), 1);
+  assert.equal(hoverFraction({ minutes: -5 }, axis), 0);
+
+  // The coarse form, for a scene that says "rest the pointer on a curve".
+  assert.equal(hoverFraction({ at: 'middle' }, axis), 0.5);
+  assert.ok(hoverFraction({ at: 'start' }, axis) > 0, 'held inside the panel');
+  assert.ok(hoverFraction({ at: 'end' }, axis) < 1, 'held inside the panel');
+
+  // Naming neither is the caller's mistake, and must not quietly become
+  // minute 0 -- the left-hand edge, where no scene ever meant to point.
+  assert.equal(hoverFraction({}, axis), null);
+  assert.equal(hoverFraction({ at: 'somewhere' }, axis), null);
+  assert.equal(hoverFraction({ minutes: 30 }, { ...axis, maxMinutes: 0 }), null);
+});
+
+// --- finding the panels by their axis lines ---------------------------------
+
+// R/app_run.R:33 gives every panel a black axis.line of linewidth 1 on a white
+// panel.background, so a panel is bounded by two black lines as long as itself.
+// These fixtures are what scanPlot() returns: the longest CONTINUOUS black run
+// in each row and each column.
+function lines(key, length, spans) {
+  return Array.from({ length }, (_, i) => {
+    const span = spans[i];
+    return span
+      ? { [key]: i, run: span[1] - span[0] + 1, from: span[0], to: span[1] }
+      : { [key]: i, run: 0, from: -1, to: -2 };
+  });
+}
+
+function scanOf(panels) {
+  const rowSpans = {};
+  const colRuns = [];
+  for (const p of panels) {
+    // The horizontal axis line, two rows thick, as a sub-pixel line renders.
+    for (let y = p.bottom - 1; y <= p.bottom; y++) rowSpans[y] = [p.left, p.right];
+    // The vertical one. Stacked panels put one run EACH in the same columns,
+    // which is the case that "longest run per column" could not describe.
+    for (let x = p.left; x <= p.left + 1; x++) {
+      colRuns.push({ x, from: p.top, to: p.bottom, run: p.bottom - p.top + 1 });
+    }
+  }
+  // A dashed threshold line: black, horizontal, and nowhere near long enough.
+  rowSpans[Math.round((panels[0].top + panels[0].bottom) / 2)] = [120, 131];
+  return {
+    container: { width: 464, height: 408 },
+    imageBox: { left: 0, top: 79, width: 464, height: 250 },
+    image: { cssWidth: 464, cssHeight: 250, naturalWidth: 696, naturalHeight: 375 },
+    ink: { left: 17, top: 16, right: 679, bottom: 358 },
+    rows: lines('y', 375, rowSpans),
+    cols: lines('x', 696, {}),
+    colRuns,
+    palette: []
+  };
+}
+
+test('an axis line two pixels thick is one band, and a dashed line is none', () => {
+  const scan = scanOf([{ left: 50, right: 400, top: 20, bottom: 300 }]);
+  const bands = axisBands(scan.rows, { key: 'y' });
+  assert.equal(bands.length, 1, 'the two rows of one axis line are one band');
+  assert.equal(bands[0].first, 299);
+  assert.equal(bands[0].last, 300);
+  assert.equal(bands[0].from, 50);
+  assert.equal(bands[0].to, 400);
+});
+
+test('a panel is read off its own two axis lines', () => {
+  const found = panelsFromScan(scanOf([{ left: 50, right: 400, top: 20, bottom: 300 }]));
+  assert.equal(found.panels.length, 1);
+  assert.deepEqual(found.panels[0], {
+    top: 20, bottom: 300, left: 50, right: 400, width: 351, height: 281
+  });
+});
+
+test('stacked panels each take the y axis line that spans them', () => {
+  const found = panelsFromScan(scanOf([
+    { left: 50, right: 400, top: 20, bottom: 150 },
+    { left: 50, right: 400, top: 180, bottom: 300 }
+  ]));
+  assert.equal(found.panels.length, 2);
+  assert.equal(found.panels[0].top, 20);
+  assert.equal(found.panels[0].bottom, 150);
+  assert.equal(found.panels[1].top, 180);
+  assert.equal(found.panels[1].bottom, 300);
+});
+
+test('a plot with no axis line is reported, not guessed at', () => {
+  const scan = scanOf([{ left: 50, right: 400, top: 20, bottom: 300 }]);
+  const blank = { ...scan, rows: lines('y', 375, {}) };
+  assert.match(panelsFromScan(blank).error, /no horizontal axis line/);
+  const noY = { ...scan, colRuns: [] };
+  assert.match(panelsFromScan(noY).error, /no vertical axis line/);
+  // A horizontal line with no vertical one beneath its left edge is named, so
+  // that a plot this cannot read says which panel it failed on.
+  const orphan = { ...scan, colRuns: [{ x: 600, from: 20, to: 300, run: 281 }] };
+  assert.match(panelsFromScan(orphan).error, /has no y axis line at x 50/);
+});
+
+// --- the camera never cuts a block of text in half --------------------------
+
+// The real numbers, in CSS pixels of the capture viewport: the plot is 464 px
+// wide, the legend runs x 359-453, and at the 3.2x cap a frame is 400 px wide
+// however small the region asked for.
+const LEGEND = { left: 359, right: 453, top: 11, bottom: 200 };
+const XAXIS = { left: 78, right: 359, top: 200, bottom: 239 };
+
+test('a frame whose edge lands in the legend is shifted off it', () => {
+  // `focus: curves` as measured: 400 px wide, centred on the data area, so its
+  // right edge falls at 418 -- inside the legend. This is what filmed
+  // "prop...", "Plas...", "Effec...".
+  const frame = { left: 18.6, right: 418.6, top: 107, bottom: 332 };
+  const { dx } = unsliced(frame, [LEGEND]);
+  const right = frame.right + dx;
+  assert.ok(right >= LEGEND.right || right <= LEGEND.left,
+    `the frame's right edge is still inside the legend at ${right}`);
+  // Taking it in whole is the smaller move here (34.7 px against 59.6), so
+  // the legend ends up in frame rather than pushed out of it.
+  assert.ok(dx > 0 && dx < 40, `expected a small shift right, got ${dx}`);
+});
+
+test('the smaller move wins, even when that leaves the block out', () => {
+  // An edge only just inside the block: leaving it out is the shorter way.
+  const frame = { left: 0, right: 364, top: 11, bottom: 200 };
+  const { dx } = unsliced(frame, [LEGEND]);
+  assert.equal(frame.right + dx, LEGEND.left, 'pushed out, not taken in');
+});
+
+test('a block the frame does not reach is left alone', () => {
+  // Vertically clear of the legend: there is nothing to avoid.
+  const frame = { left: 18.6, right: 418.6, top: 220, bottom: 445 };
+  assert.deepEqual(unsliced(frame, [LEGEND]), { dx: 0, dy: 0 });
+
+  // And a frame that already contains the block whole.
+  const whole = { left: 0, right: 464, top: 0, bottom: 300 };
+  assert.deepEqual(unsliced(whole, [LEGEND]), { dx: 0, dy: 0 });
+});
+
+test('both axes of the frame are resolved, not just the horizontal', () => {
+  // An edge through the legend from above halves its first entry, as an edge
+  // from the right truncates its words.
+  const frame = { left: 18.6, right: 418.6, top: 100, bottom: 325 };
+  const { dx, dy } = unsliced(frame, [LEGEND]);
+  const right = frame.right + dx, top = frame.top + dy;
+  assert.ok(right >= LEGEND.right || right <= LEGEND.left, 'legend whole across');
+  assert.ok(top <= LEGEND.top || top >= LEGEND.bottom, 'legend whole down');
+});
+
+test('an axis strip is not a block to be avoided', () => {
+  // The x axis strip runs the full width of the plot, so a frame tighter than
+  // the drawing must cut it: treating it as a block shifted `focus: yaxis`
+  // 167 px off the labels it was aimed at. capture.mjs passes the legend only,
+  // and this records why -- the rule itself stays general.
+  const frame = { left: -155, right: 245, top: -7, bottom: 218 };
+  assert.deepEqual(unsliced(frame, [LEGEND]), { dx: 0, dy: 0 },
+    'the legend is not in this frame, so nothing moves');
+  assert.notEqual(unsliced(frame, [LEGEND, XAXIS]).dx, 0,
+    'and with the strip in the list, it would have moved');
+});
+
+test('a shift that would leave the subject behind is declined', () => {
+  // A 40 px frame inside the legend COULD escape it, by moving 61 px to the
+  // left -- off the thing the scene asked to look at, and a worse picture than
+  // the slice. Past half the frame's own width the rule leaves it alone.
+  const frame = { left: 380, right: 420, top: 11, bottom: 200 };
+  assert.deepEqual(unsliced(frame, [LEGEND]), { dx: 0, dy: 0 });
+  // Lift the bound and it does find the escape, which is what makes the
+  // refusal above a judgement and not an inability.
+  assert.equal(unsliced(frame, [LEGEND], { maxShift: 10 }).dx, LEGEND.left - frame.right);
+});
+
+test('the camera settles before the pointer arrives', () => {
+  // app.js takes the readout down on mouseleave, and a camera move slides the
+  // plot out from under a pointer that has not moved: a scene that hovered
+  // first had its own readout wiped by its own camera, at every zoom
+  // including none.
+  const manifest = { scenes: [{ id: 'a', focus: 'full', hover: { panel: 'propofol', at: 'middle' } }] };
+  const timeline = buildTimeline(manifest, [], {});
+  const order = timeline.steps[0].actions.map(a => a.do);
+  assert.deepEqual(order, ['focus', 'hover']);
+});
+
+test('a hover names a minute only when the scene did', () => {
+  const manifest = {
+    scenes: [
+      { id: 'named', hover: { panel: 'propofol', at_minutes: '{{tpeak}}' } },
+      { id: 'coarse', hover: { panel: 'propofol', at: 'middle' } }
+    ]
+  };
+  const steps = buildTimeline(manifest, [], { tpeak: '1.6' }).steps;
+  assert.equal(steps[0].actions[0].minutes, 1.6);
+  // Not 0: an empty at_minutes once became Number('') === 0, the axis's left
+  // edge, which is a place no scene ever meant to point at.
+  assert.equal(steps[1].actions[0].minutes, undefined);
+  assert.equal(steps[1].actions[0].at, 'middle');
 });
