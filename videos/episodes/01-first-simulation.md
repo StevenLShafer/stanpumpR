@@ -87,6 +87,8 @@ values:
 
 **On screen.** The finished plot, already drawn, before a word of interface is explained. Propofol's gold panel fills the frame.
 
+**Camera.** `focus: full`
+
 **Action.** `open: "?scenario=propofol-bolus"` `wait: idle`
 
 **Hold.** `pause_after: 2`
@@ -107,6 +109,8 @@ same way again.
 
 **On screen.** Zoom to the dose table: one row, four columns. The units cell gets the longest look.
 
+**Camera.** `focus: "#doseGrid"`
+
 **Action.** `highlight: { panel: propofol }`
 
 **Hold.** `pause_after: 2`
@@ -123,6 +127,8 @@ zero, two milligrams per kilogram. That is the entire case.
 
 **On screen.** The Patient Profile in the sidebar, with the short list of fields this drug asks for.
 
+**Camera.** `focus: ".sidebar"`
+
 **Hold.** `pause_after: 1`
 
 And on the left, the patient. Weight, height, age, sex — and a great many
@@ -133,6 +139,8 @@ reads it.
 ## 4. the-reference-patient
 
 **On screen.** Weight, height and age, read off the sidebar as the narrator says them.
+
+**Camera.** `focus: ".sidebar"`
 
 **Hold.** `pause_after: 1.5`
 
@@ -145,6 +153,8 @@ patient is somebody in particular, and we shall come to what that costs.
 
 **On screen.** The whole plot again, then the two lines in propofol's panel: dashed plasma, solid effect site.
 
+**Camera.** `focus: full`
+
 **Action.** `highlight: { panel: propofol }`
 
 **Hold.** `pause_after: 2.5`
@@ -155,9 +165,51 @@ are two lines, which is the point of this episode. The dashed line is the
 concentration in the plasma. The solid line is the concentration at the
 effect site — which for propofol means the brain.
 
+## 5a. the-x-axis
+
+**On screen.** The camera drops to the foot of the plot: the time axis, zero to
+sixty minutes, with the curves still above it.
+
+**Camera.** `focus: xaxis`
+
+**Hold.** `pause_after: 1`
+
+Two axes, and they are worth a moment each, because everything in this
+series is read off them. Along the bottom, time in minutes: one hour of this
+patient's life, from the moment of injection.
+
+## 5b. the-y-axis
+
+**On screen.** The camera pans left to the concentration axis and its title.
+
+**Camera.** `focus: yaxis`
+
+**Hold.** `pause_after: 1`
+
+Up the side, concentration — here in {{units}}. Not dose, not milligrams, not
+how much you gave. How much is there, in a millilitre, at that instant. The
+whole of pharmacokinetics is the business of turning the first into the
+second.
+
+## 5c. the-legend
+
+**On screen.** The camera pans right to the legend: Drug, propofol; Site,
+Plasma and Effect Site.
+
+**Camera.** `focus: legend`
+
+**Hold.** `pause_after: 1.5`
+
+And on the right, the key. One colour for the drug — gold, for propofol — and
+two line types for the two sites: the plasma, and the effect site. Remember
+the two line types; the next ten minutes are about the difference between
+them.
+
 ## 6. the-plasma-spike
 
 **On screen.** The first four minutes, enlarged: the dashed line leaps and falls.
+
+**Camera.** `focus: curves`
 
 **Action.** `highlight: { panel: propofol, minutes: [0, 4] }`
 
@@ -175,6 +227,8 @@ that single inconvenience.
 
 **On screen.** The pointer rests at the effect-site peak; the hover readout shows both concentrations.
 
+**Camera.** `focus: curves`
+
 **Action.** `hover: { panel: propofol, at_minutes: "{{tpeak}}" }`
 
 **Hold.** `pause_after: 3`
@@ -191,6 +245,8 @@ cannot tell you how asleep somebody is.
 
 **On screen.** Still on the panel. Nothing moves — the narrator is explaining, not demonstrating.
 
+**Camera.** `focus: curves`
+
 **Hold.** `pause_after: 1`
 
 Why the delay? Because between the plasma and the receptor there is a
@@ -200,6 +256,8 @@ Drug must arrive, and arriving takes blood flow and time.
 ## 9. one-number
 
 **On screen.** The solid line alone, enlarged, as the one rate constant is named.
+
+**Camera.** `focus: curves`
 
 **Action.** `highlight: { panel: propofol }`
 
@@ -214,6 +272,8 @@ well.
 
 **On screen.** The plot, held, while Schnider 1999 is credited.
 
+**Camera.** `focus: curves`
+
 **Hold.** `pause_after: 1`
 
 In practice we do not measure that rate constant. We measure something a
@@ -224,6 +284,8 @@ nineteen ninety-nine.
 ## 11. derived
 
 **On screen.** The pointer returns to the peak and the readout names the time.
+
+**Camera.** `focus: curves`
 
 **Action.** `hover: { panel: propofol, at_minutes: "{{tpeak}}" }`
 
@@ -237,6 +299,8 @@ that.
 ## 12. the-hover
 
 **On screen.** The pointer travels slowly along the solid line, the readout changing with it.
+
+**Camera.** `focus: curves`
 
 **Action.** `hover: { panel: propofol, at_minutes: "{{tpeak}}" }`
 
@@ -252,6 +316,8 @@ to your patient while you are busy doing something else.
 
 **On screen.** The plot, undisturbed, through the three consequences.
 
+**Camera.** `focus: full`
+
 **Hold.** `pause_after: 1`
 
 So: what changes at the bedside? Three things, and they are why this film is
@@ -262,6 +328,8 @@ injection.
 ## 14. two-and-three
 
 **On screen.** The panel enlarged as the third consequence is stated — the one the next scene commits.
+
+**Camera.** `focus: curves`
 
 **Action.** `highlight: { panel: propofol }`
 
@@ -274,6 +342,8 @@ has peaked is not a top-up. It is an overdose, arriving late.
 ## 15. stacking
 
 **On screen.** A second row is typed into the dose table: propofol, one minute, 1 mg/kg. The plot does not move.
+
+**Camera.** `focus: "#doseGrid"`
 
 **Action.** `add_dose: { drug: propofol, time: 1, dose: 1, units: "mg/kg" }`
 
@@ -288,6 +358,8 @@ watching you work.
 
 **On screen.** Apply Changes is clicked. The plot redraws.
 
+**Camera.** `focus: "#doseGrid"`
+
 **Action.** `click: { label: "Apply Changes" }` `wait: idle`
 
 **Hold.** `pause_after: 2.5`
@@ -300,6 +372,8 @@ you the trouble.
 ## 17. the-overshoot
 
 **On screen.** The first twenty minutes, enlarged: the solid line climbs past where it was going and comes down slowly.
+
+**Camera.** `focus: curves`
 
 **Action.** `highlight: { panel: propofol, minutes: [0, 20] }`
 
@@ -315,6 +389,8 @@ useful thing is to be able to see it.
 ## 18. the-band
 
 **On screen.** The shaded band, enlarged, with both edges legible.
+
+**Camera.** `focus: curves`
 
 **Action.** `highlight: { panel: propofol, element: band }`
 
@@ -333,6 +409,8 @@ difference matters.
 
 **On screen.** The panel, held, while the threshold is named.
 
+**Camera.** `focus: curves`
+
 **Hold.** `pause_after: 1`
 
 And there is a number underneath all this that we shall not open today.
@@ -344,6 +422,8 @@ is going to cross it, from wherever the curve happens to be.
 
 **On screen.** Still on the panel. The next episode is promised, not shown.
 
+**Camera.** `focus: full`
+
 **Hold.** `pause_after: 1.5`
 
 That is the next film in this series, and it is the one that answers the
@@ -352,6 +432,8 @@ question you are actually asked in theatre: how long?
 ## 21. the-defaults
 
 **On screen.** The plot as it is, while the narrator confesses to having turned the plasma line on.
+
+**Camera.** `focus: legend`
 
 **Hold.** `pause_after: 1`
 
@@ -363,6 +445,8 @@ episode, because the two lines together are the lesson.
 
 **On screen.** The solid line alone, enlarged: the brain, which is the argument.
 
+**Camera.** `focus: curves`
+
 **Action.** `highlight: { panel: propofol }`
 
 **Hold.** `pause_after: 1.5`
@@ -373,6 +457,8 @@ the brain, because the brain is what you are treating.
 ## 23. provenance
 
 **On screen.** Propofol's own help page opens: the model, the investigators, the population.
+
+**Camera.** `focus: full`
 
 **Action.** `open_help: { drug: propofol }` `wait: idle`
 
@@ -389,6 +475,8 @@ patient who looks nothing whatsoever like the patients in the study.
 
 **On screen.** The help page, held, on the population paragraph.
 
+**Camera.** `focus: full`
+
 **Hold.** `pause_after: 1`
 
 And the sentence I shall repeat in every one of these films, because it is
@@ -398,6 +486,8 @@ patient. It is not a measurement of your patient.
 ## 25. the-spread
 
 **On screen.** Back to the plot, enlarged, for the sentence about half and double.
+
+**Camera.** `focus: curves`
 
 **Action.** `highlight: { panel: propofol }`
 
@@ -411,6 +501,8 @@ double it. The line is beautifully crisp. The patient, I'm afraid, is not.
 
 **On screen.** The dose table and the age field, where the viewer is being sent.
 
+**Camera.** `focus: full`
+
 **Hold.** `pause_after: 1`
 
 So — something to try, and it will cost you sixty seconds. Delete that
@@ -420,6 +512,8 @@ change the patient's age to eighty-five before you press Apply.
 ## 27. sign-off
 
 **On screen.** The plot, whole, as it was at the start, with the solid line
+
+**Camera.** `focus: full`
 enlarged on the peak the exercise is about.
 
 **Action.** `highlight: { panel: propofol }`
@@ -432,6 +526,8 @@ Then ask yourself what dose you would actually have drawn up.
 ## 28. closing-card
 
 **On screen.** The closing card, laid over the last frame at assembly:
+
+**Camera.** `focus: full`
 *stanpumpR · Comments and suggestions: steven.shafer@stanford.edu*
 
 **Hold.** `pause_after: 2`

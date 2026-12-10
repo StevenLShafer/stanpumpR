@@ -42,6 +42,7 @@ import { rscript } from './manifest.mjs';
 
 const DIRECTIVES = new Map([
   ['on screen', 'onScreen'],
+  ['camera', 'actions'],     // `focus:` — where the camera is (§3.4)
   ['action', 'actions'],
   ['hold', 'hold']
 ]);
