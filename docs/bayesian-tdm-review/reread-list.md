@@ -45,9 +45,9 @@ Four drugs were added after the inventory, from the assay survey's list of measu
 | 19 | isavuconazole | C | Desai 2016 (27381396) | yes | The scale |
 | 20 | ethosuximide | C | Diezi 2023 (36537292) | yes | Text and table disagree; the residual has no units |
 | 21 | amiodarone | C | Pollak 2000 (10872646) | yes | The residual values. Re-read 2026-12-09: the paper prints none. They were estimated from the authors' own data (`amiodarone.md`). Amiodarone is Tier 1 by Shafer's word of the same day; its rank stays with assay class C |
-| 22 | piperacillin | C (US) | Kong 2025 (39722108) | no | No card; needs ESM3 too |
+| 22 | piperacillin | C (US) | Kong 2025 (39722108) | yes, with ESM1-ESM4 | Done: carded 2026-12-09 (PR #1246), complete. ESM3's listing reproduces every value; the covariance step aborted, so no omega or sigma has a standard error |
 | 23 | cefepime | C | Barreto 2023 (37882514) | no | No card. Supplied in a session on 2026-11-17 and never filed |
-| 24 | meropenem | C (US) | Trang 2021 (34097490) and the FDA review of NDA 209776 | no | No card for either. Two register rows, since the two arrive separately: 34097490, and '-' for the review, which has no PMID |
+| 24 | meropenem | C (US) | Trang 2021 (34097490) and the FDA review of NDA 209776 | Trang yes, with Supplemental File 1; the review no | Trang carded 2026-12-09 (PR #1246). Its Table S1 is the library's model, with the IIV and residual recorded, but neither scale is stated. The FDA review still has no card (register row '-') and may state them |
 | 25 | linezolid | C | Boak 2014 (24514086) | no | No card |
 | 26 | fluorouracilBriki | D (US) | Briki 2026 (42283826) | yes, ESM1 | The library runs supplement Table S3's model; the card holds only the main model's variability |
 

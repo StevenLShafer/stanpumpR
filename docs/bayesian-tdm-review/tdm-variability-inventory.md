@@ -67,8 +67,8 @@ In the tables, "Card" gives the card's stem, and "Supplements in archive" lists 
 
 | Drug | Model source (author year, PMID) | Card | Variability recorded in card | Supplements in archive | Status | Next step |
 |---|---|---|---|---|---|---|
-| piperacillin (drawn for Zosyn) | Kong 2025, 39722108 | none | none. The drug header says the ESM3 control stream was read from Europe PMC. | not in archive (no PDF either) | NO CARD | write the missing card (file the PDF and ESM3 first) |
-| meropenem | FDA Clinical Pharmacology review, NDA 209776, checked against Trang 2021 (34097490) | none for either | none | not in archive | NO CARD | write the missing card |
+| piperacillin (drawn for Zosyn) | Kong 2025, 39722108 | PMID_39722108 (2026-12-09, PR #1246) | IIV %CV (from omega, exponential) on V1, CL_PIP, CL_TAZ, V2 and Q2, with V1, V2 and Q2 sharing one eta between the two drugs; diagonal OMEGA, no IOV; proportional plus additive residual for each kind of sample (total, unbound, tazobactam); shrinkage. ESM3's NONMEM listing reproduces every value. No standard errors: the covariance step aborted, so the only precision is the paper's SIR intervals. | ESM1-ESM4 (ESM3 the control stream and listing) | COMPLETE | none needed |
+| meropenem | FDA Clinical Pharmacology review, NDA 209776, checked against Trang 2021 (34097490) | PMID_34097490 (2026-12-09, PR #1246); none for the review | Trang's Table S1 (the initial model) is exactly the library's FDA-review model. Its IIV: 44.8% on CL (printed on the CLR,max row), 44.3% on Vc, 11.6% on Vp, each with its %SEM; plasma residual 0.0388 proportional and 0.0213 additive. Neither scale is stated, and no covariances are printed. The final model of Table 2 is recorded too. | Supplemental File 1 (Tables S1-S3) | PARTIAL | the scales: only the control stream, the FDA review (no card yet) or the authors would settle them |
 | cefepime | Barreto 2023, 37882514 | none | none. The paper and its supplement were supplied in-session on 2026-11-17. | not in archive | NO CARD | write the missing card |
 | ceftazidime | Franzese 2022, 34687548 | PMID_34687548 plus PMID_34687548_sup0001 | The main card points to the supplement. The supplement card holds the control stream and Table S2, but records only the BSV on CL (%CV) and no residual. | sup0001.pdf, erratum PDF | PARTIAL | re-read the paper's supplement |
 | cefazolin | Komatsu 2024, 38771029 | PMID_38771029 | IIV %CV on CL, Vc, Q, Vp and Bmax (Kd fixed); proportional residuals for unbound and total drug | none | COMPLETE | none needed |
@@ -97,11 +97,11 @@ In the tables, "Card" gives the card's stem, and "Supplements in archive" lists 
 
 | Status | Tier 1 (22) | Tier 2 (23) | Total |
 |---|---|---|---|
-| COMPLETE | 12 | 8 | 20 |
-| PARTIAL | 5 | 7 | 12 |
+| COMPLETE | 12 | 9 | 21 |
+| PARTIAL | 5 | 8 | 13 |
 | NONE RECORDED | 0 | 2 | 2 |
 | NOT A POPULATION MODEL | 2 | 1 | 3 |
-| NO CARD | 3 | 5 | 8 |
+| NO CARD | 3 | 3 | 6 |
 
 **Papers to re-read first.** These are the PARTIAL and NONE RECORDED models, in this order: Tier 1 models with a supplement in the archive first, then the rest of Tier 1, then Tier 2.
 
@@ -113,16 +113,17 @@ In the tables, "Card" gives the card's stem, and "Supplements in archive" lists 
 6. Franzese 2022 (34687548), sup0001. The full Table S2 and the residual. *Tier 2, supplement in archive.*
 7. Taylor 2023 (37503924), sup0002.pptx. IIV and residual. *Tier 2, supplement in archive.*
 8. Ibarra 2023 (35998099), sup0001.docx. The scale of the IIV on clearance and V1, carded as "%" with no scale. *Tier 2, supplement in archive.*
-9. Lammers 2017 (28229374). The caffeine rows. *Tier 2, no supplement.*
-10. Desai 2016 (27381396). The scale. *Tier 2, no supplement.*
-11. Rhee 2017 (28279893). The residual scale. *Tier 2, no supplement.*
-12. Diezi 2023 (36537292). Text against table, and the residual's units. *Tier 2, no supplement.*
-13. Duffull 1997 (9025772). Whether the Table 2 CVs are omegas. *Tier 2, no supplement.*
-14. Peng 1995 (8541105). The scale of the variance-covariance matrix, and the residual. *Tier 2, no supplement.*
+9. Trang 2021 (34097490). The scales of Table S1's IIV and residual. Supplemental File 1 was read and does not state them, so the FDA review of NDA 209776 (no card yet) is the likelier source. *Tier 2, supplement in archive.*
+10. Lammers 2017 (28229374). The caffeine rows. *Tier 2, no supplement.*
+11. Desai 2016 (27381396). The scale. *Tier 2, no supplement.*
+12. Rhee 2017 (28279893). The residual scale. *Tier 2, no supplement.*
+13. Diezi 2023 (36537292). Text against table, and the residual's units. *Tier 2, no supplement.*
+14. Duffull 1997 (9025772). Whether the Table 2 CVs are omegas. *Tier 2, no supplement.*
+15. Peng 1995 (8541105). The scale of the variance-covariance matrix, and the residual. *Tier 2, no supplement.*
 
 **Cards to write.** None of these sources is in the archive, so each must be filed before its card can be written.
 - Tier 1: Conil 2011 (21143502), Fanta 2007 (17662086), Friberg 2012 (22430956).
-- Tier 2: Kong 2025 (39722108) with its ESM3; Barreto 2023 (37882514) with its supplement; the FDA review of NDA 209776 and Trang 2021 (34097490); Boak 2014 (24514086); Lee 2002 (12100222).
+- Tier 2: Barreto 2023 (37882514) with its supplement; the FDA review of NDA 209776; Boak 2014 (24514086); Lee 2002 (12100222). Kong 2025 and Trang 2021 were carded on 2026-12-09 (PR #1246).
 
 **Not determined here.**
 - Whether a supplement exists at the publisher where the archive holds none.
