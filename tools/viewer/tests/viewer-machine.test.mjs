@@ -993,3 +993,31 @@ test('coupled flow changes made before a send all reach the host', { skip }, asy
   assert.deepEqual(await page.evaluate(() => window.controls.map(c => [c.setting, c.value])),
                    [['nitrousOxide', 13.5], ['oxygen', 4.5]]);
 });
+
+// CodeRabbit on PR 1253: nitrous oxide raised and lowered again before it
+// was sent left the oxygen it had taken up on the screen
+test('a coupled setting the controller showed goes when its cause is undone', { skip }, async t => {
+  const page = await open(t, null);
+  const live = { ...MACHINE, live: { top: 8, flow: 50 } };
+  await page.evaluate(run => new Promise(resolve => {
+    window.addEventListener('message', e => {
+      const f = document.getElementById('live');
+      if (!f || e.source !== f.contentWindow || e.data.type !== 'stanpumpR-viewer-ready') return;
+      f.contentWindow.postMessage({ type: 'stanpumpR-viewer-run', run }, location.origin); resolve();
+    });
+    const f = document.createElement('iframe');
+    f.id = 'live'; f.style.width = '1250px'; f.style.height = '780px';
+    f.src = location.pathname + '?t=13&view=machine';
+    document.body.appendChild(f);
+  }), live);
+  const frame = page.frames().find(f => f.url().includes('t=13'));
+  await frame.waitForFunction('Player.run && Machine.built');
+  const oxygen = await frame.evaluate(() => { Player.pause(); Player.seek(100); const k = Machine.index(Machine.T);
+    const was = Machine.current('flow', 'oxygen', k);
+    Machine.set('flow', 'nitrousOxide', 15, k);
+    const raised = Machine.current('flow', 'oxygen', k);
+    Machine.set('flow', 'nitrousOxide', 0, k);
+    return [was, raised, Machine.current('flow', 'oxygen', k)]; });
+  assert.equal(oxygen[1], 5);
+  assert.equal(oxygen[2], oxygen[0]);
+});

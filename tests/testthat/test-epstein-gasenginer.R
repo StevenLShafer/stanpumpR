@@ -176,3 +176,14 @@ test_that("the altitude's event at 0 counts toward the case's physiology events"
   expect_error(gasLiveCaseSettings(s, 6, altitude = 1000), "altitude's event")
   expect_equal(nrow(s$events), PHYSIOLOGY_EVENT_MAX)
 })
+
+test_that("an imported oxygen setting above the ratio's floor is kept (CodeRabbit on PR 1253)", {
+  s <- gasLiveNew()
+  DT <- data.frame(Drug = c("ventilation", "nitrousOxide", "oxygen", "nitrousOxide", "oxygen"),
+                   Time = c(0, 0, 0, 5, 5), Dose = c(6.2, 3, 0.5, 8, 6),
+                   Units = c("L/min (FGC)", rep("L/min", 4)), stringsAsFactors = FALSE)
+  gasLiveTakeTable(s, DT)
+  o <- s$DT[s$DT$Drug == "oxygen", ]
+  expect_equal(o$Dose[o$Time == 0], 1)
+  expect_equal(o$Dose[o$Time == 5], 6)
+})

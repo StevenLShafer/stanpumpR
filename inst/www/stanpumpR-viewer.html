@@ -10141,7 +10141,12 @@ const Machine = {
         // A setting asked for is shown until the run that carries it arrives:
         // an extension keeps each one its run does not yet carry at the time it
         // was asked for (CodeRabbit on PR 1207), a new run none
-        if (!extended || !this.m) { this.pending = {}; this.pendingAt = {}; this.queued = {}; clearTimeout(this.sendTimer); }
+        // (a hold on a control of the run replaced ends with it: CodeRabbit on PR 1253)
+        if (!extended || !this.m) { this.release(); this.pending = {}; this.pendingAt = {}; this.queued = {}; this.coupled = {}; clearTimeout(this.sendTimer); }
+        // A setting the ratio controller showed and did not send is the host's
+        // to make: once nothing waits to be sent, the run says whether it did
+        // (CodeRabbit on PR 1253)
+        else if (!Object.keys(this.queued || {}).length) this.dropCoupled();
         // A new case's own vaporizer is on the dial, not the agent chosen on
         // the case before (Codex's GasEngineR audit, G1-02: a teaching case
         // on sevoflurane showed Des 0.0, and the next ▲ opened desflurane)
@@ -10282,6 +10287,10 @@ const Machine = {
     // applies the same rule (gasLiveSetUnkept()), so the setting it moves is
     // shown here and not sent.
     set(kind, gas, value, k) {
+        // what the controller showed for an earlier change is worked out
+        // again from this one (CodeRabbit on PR 1253: nitrous oxide raised,
+        // then lowered before it was sent, left the oxygen it took up shown)
+        if (kind === 'flow' && (gas === 'oxygen' || gas === 'nitrousOxide')) this.dropCoupled();
         if (kind === 'flow' && gas === 'nitrousOxide' && this.m.flows.some(f => f.gas === 'oxygen')) {
             const floor = machineOxygenFloor(value);
             if (value > 0 && this.current('flow', 'oxygen', k) < floor - 1e-9) this.showSet('oxygen', floor);
@@ -10301,6 +10310,16 @@ const Machine = {
         const queued = this.queued && this.queued[setting];
         if (queued) { queued.value = value; return; }
         (this.pendingAt = this.pendingAt || {})[setting] = this.T;
+        (this.coupled = this.coupled || {})[setting] = true;
+    },
+    // The settings the controller showed and did not send, no longer shown
+    dropCoupled() {
+        for (const key of Object.keys(this.coupled || {})) {
+            if (this.queued && this.queued[key]) continue;
+            if (this.pending) delete this.pending[key];
+            if (this.pendingAt) delete this.pendingAt[key];
+        }
+        this.coupled = {};
     },
     send(kind, gas, value) {
         this.requests = (this.requests || 0) + 1;

@@ -443,6 +443,10 @@ gasLiveOxygenRatio <- function(s, setting, value, T)
     s$DT <- s$DT[!(s$DT$Drug == drug & abs(s$DT$Time - T) < 1e-9), , drop = FALSE]
     s$DT <- rbind(s$DT, data.frame(Drug = drug, Time = T, Dose = dose, Units = "L/min",
                                    stringsAsFactors = FALSE))
+    # in time order, so that the flow in force at a later time is read as
+    # that time's (CodeRabbit on PR 1253: an imported 6 L/min of oxygen
+    # was lowered to 2.7)
+    s$DT <- s$DT[order(s$DT$Time), , drop = FALSE]
   }
   if (setting == "nitrousOxide" && value > 0) {
     floor <- ceiling(round(10 * value * share / (1 - share), 6)) / 10
