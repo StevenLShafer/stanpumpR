@@ -133,6 +133,8 @@ jobs:
           BRANCH: ${{ github.event.workflow_run.head_branch }}
           CHECK_WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id || 'check-standard.yaml' }}
           FORCE: ${{ inputs.force }}
+          # the step below that runs only when the chooser says current=true
+          DEPLOY_STEP: Record the commit being deployed
         run: |
           set -euo pipefail
           deploy() {
@@ -197,8 +199,27 @@ jobs:
             exit 1
           fi
           mapfile -t newer <<< "$listing"
-          # A commit put on production by hand (a manual run that succeeded)
-          manual=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/shiny-deploy-production.yaml/runs?event=workflow_dispatch&status=success&per_page=100" --jq '.workflow_runs[].head_sha')
+          # A commit put on production by hand.  A manual run that succeeded
+          # is not enough: since one on a commit whose check has not passed
+          # succeeds without deploying, its head SHA would otherwise read as
+          # a release and block an older passing commit from advancing
+          # production (Devin on PR 1259).  So each candidate is confirmed
+          # against its run's own "$DEPLOY_STEP" step, which runs only where
+          # the chooser said current=true, and a SHA with several runs counts
+          # if any of them deployed.
+          manual=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/shiny-deploy-production.yaml/runs?event=workflow_dispatch&status=success&per_page=100" --jq '.workflow_runs[] | "\(.head_sha) \(.id)"')
+          # (it sets `hand` and is called as a plain command, so that `set -e`
+          # stops the step on a failed request, which an `if` would not)
+          deployedByHand() {
+            local s id steps
+            hand=0
+            while read -r s id; do
+              [ -n "${id:-}" ] || continue
+              [ "$s" = "$1" ] || continue
+              steps=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '.jobs[].steps[]? | "\(.name)=\(.conclusion)"')
+              if grep -qxF "$DEPLOY_STEP=success" <<< "$steps"; then hand=1; return; fi
+            done <<< "$manual"
+          }
           for (( i=${#newer[@]}-1; i>=0; i-- )); do
             sha=${newer[$i]}
             passed "$sha"
@@ -207,7 +228,8 @@ jobs:
               deploy "$sha"; exit 0
             fi
             # never back past a commit put on production by hand
-            if grep -qx "$sha" <<< "$manual"; then
+            deployedByHand "$sha"
+            if [ "$hand" = 1 ]; then
               echo "current=false" >> "$GITHUB_OUTPUT"
               echo "${sha::7}, newer than ${TRIGGER_SHA::7}, was deployed by hand: nothing deployed." | tee -a "$GITHUB_STEP_SUMMARY"
               exit 0

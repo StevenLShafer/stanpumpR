@@ -98,7 +98,8 @@ test_that("local environment files are never committed or built", {
 # starved production for hours while pull requests merged faster than the
 # check ran).  The step's own script is run here against a fake `gh`.
 chooseDeploy <- function(trigger, tip, checks, ahead = TRUE, event = "workflow_run",
-                         earlier = list(), manual = character(0), fail = "",
+                         earlier = list(), manual = character(0),
+                         manualSkipped = character(0), fail = "",
                          force = FALSE, expectStatus = 0L) {
   if (!nzchar(Sys.which("bash"))) testthat::skip("no bash")
   # mapfile is Bash 4 (CodeRabbit on PR 1247: macOS's /bin/bash is 3.2)
@@ -113,6 +114,11 @@ chooseDeploy <- function(trigger, tip, checks, ahead = TRUE, event = "workflow_r
   # commits deployed by hand; `fail`, a request that fails
   shas <- names(checks)
   after <- shas[seq(match(trigger, shas) + 1L, match(tip, shas))]
+  # the manual runs: those that deployed, then those that succeeded without
+  # deploying, which the chooser must not count (Devin on PR 1259)
+  hands <- c(manual, manualSkipped)
+  handOk <- c(rep(TRUE, length(manual)), rep(FALSE, length(manualSkipped)))
+  handIds <- 900L + seq_along(hands)
   run <- function(s) sprintf("%d %d %s", match(s, shas), if (is.null(earlier[[s]])) 1L else 2L, checks[[s]])
   writeLines(c("#!/usr/bin/env bash",
                "for a in \"$@\"; do case \"$a\" in repos/*) url=$a ;; esac; done",
@@ -126,7 +132,12 @@ chooseDeploy <- function(trigger, tip, checks, ahead = TRUE, event = "workflow_r
                "    else",
                paste0("      printf '%s\\n' ", paste(after, collapse = " ")),
                "    fi ;;",
-               paste0("  */shiny-deploy-production.yaml/runs*) printf '%s\\n' ", paste(manual, collapse = " "), " ;;"),
+               paste0("  */shiny-deploy-production.yaml/runs*) printf '%s\\n' ",
+                      paste(shQuote(paste(hands, handIds)), collapse = " "), " ;;"),
+               vapply(seq_along(hands), function(i)
+                 sprintf("  */runs/%d/jobs) printf '%%s\\n' %s ;;", handIds[i],
+                         shQuote(paste0("Record the commit being deployed=",
+                                        if (handOk[i]) "success" else "skipped"))), ""),
                vapply(shas, function(s)
                  sprintf("  *head_sha=%s\\&*) echo '%s' ;;", s, run(s)), ""),
                vapply(names(earlier), function(s)
@@ -138,6 +149,7 @@ chooseDeploy <- function(trigger, tip, checks, ahead = TRUE, event = "workflow_r
   env <- c(paste0("PATH=", dir, ":", Sys.getenv("PATH")), "GITHUB_REPOSITORY=o/r",
            paste0("GITHUB_EVENT_NAME=", event), paste0("TRIGGER_SHA=", trigger),
            "BRANCH=master", "CHECK_WORKFLOW_ID=1", paste0("FORCE=", tolower(force)),
+           "DEPLOY_STEP=Record the commit being deployed",
            paste0("GITHUB_OUTPUT=", out),
            paste0("GITHUB_ENV=", file.path(dir, "env")),
            paste0("GITHUB_STEP_SUMMARY=", file.path(dir, "summary")))
@@ -193,8 +205,34 @@ test_that("production never goes back past a pass being rerun, or a commit deplo
   expect_true(is.na(chooseDeploy("a", "c", list(a = ok, b = failed, c = running), manual = "b")))
   # c passed, newer than the hand-deployed b: c
   expect_equal(chooseDeploy("a", "c", list(a = ok, b = failed, c = ok), manual = "b"), "c")
+  # Devin on PR 1259: a manual run that succeeded WITHOUT deploying (b's own
+  # check had not passed, so it was skipped) is no hand deploy, and must not
+  # block an older passing commit from advancing production
+  expect_equal(chooseDeploy("a", "c", list(a = ok, b = failed, c = running), manualSkipped = "b"), "a")
+  # a SHA with both a skipped run and one that deployed is a hand deploy
+  expect_true(is.na(chooseDeploy("a", "c", list(a = ok, b = failed, c = running),
+                                 manual = "b", manualSkipped = "b")))
   # a failed request stops the step and deploys nothing
   for (f in c("*/compare/*", "*head_sha=*", "*/shiny-deploy-production.yaml/runs*", "*/attempts/*"))
     expect_true(is.na(chooseDeploy("a", "c", list(a = ok, b = running, c = running),
                                    earlier = list(b = "success"), fail = f, expectStatus = 1L)))
+  # including the lookup that confirms a hand deploy
+  expect_true(is.na(chooseDeploy("a", "c", list(a = ok, b = failed, c = running),
+                                 manual = "b", fail = "*/jobs", expectStatus = 1L)))
+})
+
+# The chooser confirms a hand deploy by the name of the step that records one,
+# so a rename of that step would silently stop the guard working.
+test_that("the chooser's DEPLOY_STEP names the workflow's own deploy step", {
+  skip_if_not_installed("yaml")
+  doc <- yaml::read_yaml(file.path(workflowDir(), "shiny-deploy-production.yaml"))
+  steps <- doc$jobs[["deployment-production"]]$steps
+  chooser <- Filter(function(s) identical(s$name, "Choose the commit to deploy"), steps)[[1]]
+  name <- chooser$env$DEPLOY_STEP
+  expect_true(is.character(name) && length(name) == 1L && nzchar(name))
+  expect_true(name %in% vapply(steps, function(s) if (is.null(s$name)) "" else s$name, ""))
+  # and that step runs only where the chooser said current=true, which is what
+  # makes its conclusion the record of a deploy
+  target <- Filter(function(s) identical(s$name, name), steps)[[1]]
+  expect_true(grepl("current == 'true'", target[["if"]], fixed = TRUE))
 })
