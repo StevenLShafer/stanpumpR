@@ -524,16 +524,22 @@ simCpCe <- function(dose, events, PK, maximum, plotRecovery)
     if (!is.null(PK$michaelisMenten$kaDoseDependence) ||
         !is.null(PK$michaelisMenten$oralPaths))
       dose$DoseMg <- dose$Dose * mg_Conv
+    # Doses given at the same time by the same route are one administration
+    # (two 600 mg gabapentin rows are 1200 mg swallowed together), so the
+    # fraction is read at their sum and applied to each: read row by row, two
+    # co-timed 8 mg buprenorphine rows gave 31% more than one 16 mg row
+    # (Devin's audit for Charles Minto, 2026-12-09)
+    pooledFraction <- function(rows, block) {
+      mg <- dose$Dose[rows] * mg_Conv[rows]
+      total <- stats::ave(mg, dose$Time[rows], FUN = sum)
+      oralSaturationFraction(total, block)
+    }
     if (!is.null(PK$oralSaturation) && any(dose$PO))
-      dose$Dose[dose$PO] <- dose$Dose[dose$PO] *
-        oralSaturationFraction(dose$Dose[dose$PO] * mg_Conv[dose$PO],
-                               PK$oralSaturation)
+      dose$Dose[dose$PO] <- dose$Dose[dose$PO] * pooledFraction(dose$PO, PK$oralSaturation)
     # The same for sublingual doses whose bioavailability falls with the dose
     # (buprenorphine): bioavailability_SL is the small-dose limit.
     if (!is.null(PK$sublingualSaturation) && any(dose$SL))
-      dose$Dose[dose$SL] <- dose$Dose[dose$SL] *
-        oralSaturationFraction(dose$Dose[dose$SL] * mg_Conv[dose$SL],
-                               PK$sublingualSaturation)
+      dose$Dose[dose$SL] <- dose$Dose[dose$SL] * pooledFraction(dose$SL, PK$sublingualSaturation)
 
     # A subcutaneous bioavailability that depends on the size of each
     # injection (insulin glargine, Tham 2017: (dose / 35 U)^-0.300): each SC

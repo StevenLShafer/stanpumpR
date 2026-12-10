@@ -28,7 +28,7 @@ These give a 50 per cent reduction in MAC at about 2.2 MEAC.
 
 The published studies of opioid MAC reduction do not agree well with one another, and the parameters above are a rough fit to nine published points rather than a formal analysis. They were adopted in October 2026 as a placeholder, and are expected to be replaced. The comparison with the published data, using stanpumpR's own MEAC values, is:
 
-| Study | Opioid, plasma concentration | U (MEAC) | Observed reduction (%) | This model (%) |
+| Study | Opioid, plasma concentration (remifentanil: arterial whole blood) | U (MEAC) | Observed reduction (%) | This model (%) |
 |---|---|---|---|---|
 | McEwan 1993, cited by Brunner 1994 | fentanyl 1.67 ng/mL | 2.8 | 50 | 55 |
 | Katoh 1999 | fentanyl 3 ng/mL | 5.0 | 61 | 67 |

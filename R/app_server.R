@@ -2318,7 +2318,11 @@ app_server <- function(input, output, session) {
                                        bloodGases = if (isTRUE(input$showBloodGases)) TRUE else "carbonDioxide",
                                        phStat = phStat())
           if (isTRUE(input$opioidMacInteraction))
-            gasEntries <- applyOpioidMacInteraction(gasEntries, if (length(out)) out else drugs())
+            gasEntries <- applyOpioidMacInteraction(
+              gasEntries, if (length(out)) out else drugs(),
+              # as drugs() does, so the nominal run draws the MAC-awake
+              # lines under the same rule (Devin's audit for Charles Minto)
+              hypnotic = macAwakeHypnoticGiven(DTg, simulationMaximum()))
           out <- c(out, gasEntries)
         }
         out

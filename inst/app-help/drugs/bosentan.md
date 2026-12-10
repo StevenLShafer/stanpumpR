@@ -18,7 +18,7 @@ Bosentan induces its own metabolism. The Tracleer label says that "upon multiple
 
 The paper reports the median steady-state concentrations of its patients' individual fits: 1221 ng/mL in adults on 250 mg a day, and 339 ng/mL in children on 4 mg/kg a day. This model gives 1102 ng/mL at the adults' median weight of 48.5 kg, and 409 ng/mL at the children's median of 12 kg.
 
-Against the label, which was not used in the fit, this model clears 11.2 L/h at 70 kg. The label gives about 8 L/h before induction (an intravenous clearance of "about 4 L/h in patients with PAH" over a bioavailability of "about 50%" in healthy volunteers), and 12–16 L/h after it. The label's peak "within 3–5 hours" is later than this model's 1.4 hours. The paper says most of its samples were drawn in the elimination phase, which leaves absorption poorly defined.
+Against the label, which was not used in the fit, this model clears 11.2 L/h at 70 kg. The label gives about 8 L/h before induction (an intravenous clearance of "about 4 L/h in patients with PAH" over a bioavailability of "about 50%" in healthy volunteers), and 12–16 L/h after it. The label's peak "within 3–5 hours" is later than this model's 1.8 hours (1.4 hours with **Adjust weight to fat-free mass** off), and its half-life of "about 5 hours" lies between this model's 6.5 hours and 2.5 hours with the switch off. The paper says most of its samples were drawn in the elimination phase, which leaves absorption poorly defined.
 
 ### Body size and age
 

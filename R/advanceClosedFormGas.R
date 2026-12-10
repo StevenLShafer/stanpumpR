@@ -190,9 +190,12 @@
 #       * In the ALVEOLI, carbon dioxide replaces most of the oxygen taken up.
 #         Alveolar gas therefore shrinks by VO2 - VCO2 = VO2 (1 - RQ), and that
 #         is what is added to the summed uptake u of the other gases.
-#       * Carbon dioxide is not carried as a gas.  Its alveolar fraction is
-#         taken at its steady value, 100 VCO2 / VA (about 5%), so the fractions
-#         that ARE carried sum to 100 less that in the alveoli.
+#       * Carbon dioxide was not carried as a gas until 2026-11-29: its
+#         alveolar fraction was taken at its steady value, 100 VCO2 / VA
+#         (about 5%), so the fractions that ARE carried sum to 100 less that
+#         in the alveoli.  It is now a state of its own (R/gasCarbonDioxide.R)
+#         and its excretion, not its production, enters here; GasMan's mode
+#         keeps the steady value.
 #       * In the CIRCUIT, the absorber strips the carbon dioxide from the
 #         exhaled gas that is rebreathed.  That gas shrinks by the carbon
 #         dioxide it held, c_E = VCO2 / MV of its volume, and the fractions of
@@ -375,6 +378,9 @@ expmPade <- function(A)
 {
   n <- nrow(A)
   normA <- max(rowSums(abs(A)))
+  # a rate that is not finite names itself here, not as seq_len(Inf) below
+  # (Devin's audit for Charles Minto)
+  if (!is.finite(normA)) stop("The gas engine's rate matrix is not finite.", call. = FALSE)
   if (normA == 0) return(diag(n))
 
   # Scale so that the norm of A/2^s is comfortably below 1, where the Pade
@@ -2569,6 +2575,31 @@ gasBodySteps <- function(weight, events, base = getGasBody(weight),
   list(time = time[keep], body = bodies[keep])
 }
 
+# The checks simulateGases() makes of what a caller hands it (the app's own
+# inputs are held to range before they get here)
+gasCheckRun <- function(gasDose, weight, age, height, cardiacOutput, deadSpace)
+{
+  one <- function(x) is.numeric(x) && length(x) == 1 && !is.na(x)
+  if (!one(weight) || !is.finite(weight) || weight <= 0)
+    stop("Invalid weight: ", format(weight), " (a number of kg above 0)", call. = FALSE)
+  if (!one(age) || !is.finite(age) || age < 0)
+    stop("Invalid age: ", format(age), " (a number of years, 0 or more)", call. = FALSE)
+  if (!is.null(height) && !(length(height) == 1 && is.na(height)) &&
+      (!one(height) || !is.finite(height) || height <= 0))
+    stop("Invalid height: ", format(height), " (a number of cm above 0)", call. = FALSE)
+  if (!is.null(cardiacOutput) && (!one(cardiacOutput) || !is.finite(cardiacOutput) || cardiacOutput <= 0))
+    stop("Invalid cardiac output: ", format(cardiacOutput), " (L/min, above 0)", call. = FALSE)
+  if (!one(deadSpace) || deadSpace < 0 || deadSpace >= 1)
+    stop("Invalid dead space: ", format(deadSpace), " (a fraction of each breath, 0 to below 1)",
+         call. = FALSE)
+  bad <- !is.finite(gasDose$Time) | !is.finite(gasDose$Dose) | gasDose$Dose < 0
+  if (any(bad))
+    stop("Invalid gas row: ", gasDose$Drug[bad][1], " ", format(gasDose$Dose[bad][1]),
+         " at ", format(gasDose$Time[bad][1]), " (a setting of 0 or more at a finite time)",
+         call. = FALSE)
+  invisible(TRUE)
+}
+
 
 #' Simulate every inhaled gas in a dose table as one coupled group
 #'
@@ -2692,6 +2723,22 @@ simulateGases <- function(doseTable, weight = 70, age = 50, maximum = 60,
   if (!is.null(gasRows$Units)) gasDose$Units <- as.character(gasRows$Units)
   gasDose <- gasDose[!is.na(gasDose$Time) & !is.na(gasDose$Dose), , drop = FALSE]
   if (nrow(gasDose) == 0) return(NULL)
+  # An exported entry point: what the app never sends is refused here rather
+  # than run (Devin's audit for Charles Minto, 2026-12-09: a ventilation of
+  # -6 L/min or a cardiac output of -5 ran to tensions of 1e8 %, a height of
+  # -170 cm was read as 170, a weight of 0 stopped with "missing value where
+  # TRUE/FALSE needed", and physiology = c(temperature = 32) was ignored)
+  gasCheckRun(gasDose, weight, age, height, cardiacOutput, deadSpace)
+  # (not with physiology events, where physiology and temperature are unused;
+  # CodeRabbit on PR 1251)
+  noEvents <- !(is.data.frame(physiologyEvents) && nrow(physiologyEvents) > 0)
+  if (noEvents && "temperature" %in% names(unlist(physiology))) {
+    t <- checkPhysiology(physiology)[["temperature"]]
+    if (is.null(temperature)) temperature <- t
+    else if (abs(checkBodyTemperature(temperature) - t) > 1e-9)
+      stop("Two body temperatures were given: ", format(temperature), " and ", format(t),
+           " in physiology", call. = FALSE)
+  }
 
   # The body scaled to the patient (getGasBody(): by body composition when
   # height, age and sex are given, GasMan's linear scaling otherwise)
