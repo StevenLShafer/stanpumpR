@@ -16,6 +16,41 @@ export const INTENDED_USE =
   'has not been reviewed or cleared by any regulatory agency. How its ' +
   'predictions apply to a patient is a matter of clinical judgement.';
 
+// The intended-use statement is 260-odd characters and drawtext does not wrap:
+// drawn as one line at 16 px it ran about 2,100 px into a 1,920 px frame, so
+// the first render of episode 1 carried it clipped at "a matter of clinical
+// judg" for twelve minutes. A statement that is cut off is worse than no
+// statement, so it is wrapped on word boundaries to fit the frame, and the
+// strip is drawn tall enough to hold the lines it actually produced.
+//
+// The width per character is an approximation of the sans-serif average
+// (~0.5 em); erring narrow leaves a margin, which is what we want.
+export const STRIP_FONT_SIZE = 16;
+export const STRIP_LINE_SPACING = 4;
+
+export function stripLines(text, frameWidth = 1920, fontSize = STRIP_FONT_SIZE) {
+  // 0.55 em per character, not the 0.5 em a sans-serif averages, and a margin
+  // of twice the inset: the clipped first render measured about 0.49 em, so
+  // estimating tightly would put the last line back on the edge it fell off.
+  const usable = Math.max(1, frameWidth - 96);
+  const perLine = Math.max(16, Math.floor(usable / (fontSize * 0.55)));
+  const lines = [];
+  let line = '';
+  for (const word of String(text).split(/\s+/).filter(Boolean)) {
+    if (!line) line = word;
+    else if (line.length + 1 + word.length <= perLine) line += ' ' + word;
+    else { lines.push(line); line = word; }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+export function stripHeight(lineCount, fontSize = STRIP_FONT_SIZE,
+                            spacing = STRIP_LINE_SPACING) {
+  const text = lineCount * fontSize + Math.max(0, lineCount - 1) * spacing;
+  return text + 2 * fontSize;                               // padding above and below
+}
+
 function srtTime(ms) {
   const h = String(Math.floor(ms / 3600000)).padStart(2, '0');
   const m = String(Math.floor(ms / 60000) % 60).padStart(2, '0');
@@ -145,6 +180,40 @@ function scaleFilter(manifest) {
   return `scale=${w}:${h}:flags=lanczos,setsar=1,`;
 }
 
+// The final render is slow and high quality, which is right for something
+// published once and watched many times.  A draft is the opposite: it is
+// watched once, to check the choreography, the pace and whether the narration
+// lands on the frame it describes, and then thrown away.  On a laptop a
+// twelve-minute 1080p encode at preset slow costs more than the capture it is
+// checking, so both are settable -- VIDEO_PRESET=veryfast VIDEO_CRF=23 for a
+// draft, nothing at all for the real thing.  A bad value is refused here
+// rather than by ffmpeg a long way into a render.
+const X264_PRESETS = [
+  'ultrafast', 'superfast', 'veryfast', 'faster', 'fast',
+  'medium', 'slow', 'slower', 'veryslow', 'placebo'
+];
+
+export function encodePreset(env = process.env) {
+  const asked = env.VIDEO_PRESET;
+  if (!asked) return 'slow';
+  if (!X264_PRESETS.includes(asked)) {
+    throw new Error(
+      `VIDEO_PRESET=${asked} is not an x264 preset (${X264_PRESETS.join(', ')})`
+    );
+  }
+  return asked;
+}
+
+export function encodeCrf(env = process.env) {
+  const asked = env.VIDEO_CRF;
+  if (asked === undefined || asked === '') return '20';
+  const n = Number(asked);
+  if (!Number.isInteger(n) || n < 0 || n > 51) {
+    throw new Error(`VIDEO_CRF=${asked} is not an integer from 0 to 51`);
+  }
+  return String(n);
+}
+
 export function assemble(manifest, timeline, clips, videoPath, { commit = 'unknown' } = {}) {
   const dir = join(repoRoot(), 'videos', 'out');
   const cache = join(repoRoot(), 'videos', 'cache');
@@ -156,21 +225,27 @@ export function assemble(manifest, timeline, clips, videoPath, { commit = 'unkno
   const audio = narrationTrack(timeline, clips, join(cache, `narration-${nn}.mp3`));
 
   const stamp = `stanpumpR ${commit.slice(0, 7)}`;
-  const strip = INTENDED_USE.replace(/[:']/g, '').replace(/,/g, '\\,');
+  const frameWidth = Number(manifest.viewport?.width || 1920);
+  const lines = stripLines(INTENDED_USE, frameWidth);
+  const strip = lines.join('\n').replace(/[:']/g, '').replace(/,/g, '\\,');
+  const band = stripHeight(lines.length);
+  const textTop = band - STRIP_FONT_SIZE;   // from the bottom, up to the first line
   const font = fontOption();
   // drawbox takes iw/ih; drawtext does NOT -- its input size is w/h (W/H),
   // and iw/ih make it fail the whole render (Devin, PR #1250).
   ffmpeg([
     '-y', '-i', videoPath, '-i', audio,
     '-filter_complex',
-    `[0:v]${scaleFilter(manifest)}drawbox=y=ih-72:w=iw:h=72:color=black@0.72:t=fill,` +
-    `drawtext=text='${strip}':x=24:y=h-62:fontsize=16:fontcolor=white@0.92:line_spacing=4${font},` +
+    `[0:v]${scaleFilter(manifest)}drawbox=y=ih-${band}:w=iw:h=${band}:color=black@0.72:t=fill,` +
+    `drawtext=text='${strip}':x=24:y=h-${textTop}:fontsize=${STRIP_FONT_SIZE}:` +
+    `fontcolor=white@0.92:line_spacing=${STRIP_LINE_SPACING}${font},` +
     `drawtext=text='${stamp}':x=w-220:y=24:fontsize=16:fontcolor=white@0.6${font}[v]`,
     '-map', '[v]', '-map', '1:a',
     // The film is the length the timeline planned, whichever track is shorter:
     // -shortest would cut the picture to the audio (Devin, PR #1250).
     '-t', (timeline.totalMs / 1000).toFixed(3),
-    '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-pix_fmt', 'yuv420p',
+    '-c:v', 'libx264', '-preset', encodePreset(), '-crf', encodeCrf(),
+    '-pix_fmt', 'yuv420p',
     '-c:a', 'aac', '-b:a', '160k', out
   ]);
 

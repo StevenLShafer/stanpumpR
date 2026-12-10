@@ -157,6 +157,10 @@ async function waitIdle(page, timeoutMs = 120000) {
     null, { timeout: timeoutMs }
   );
   await page.waitForTimeout(SETTLE_MS);
+  // Now that the plot exists at its settled size, pin it — see pinPlotSize().
+  // quietTheApp() runs straight after a navigation, when the plot is often not
+  // drawn yet and there is no size to pin, so this is where it usually takes.
+  await pinPlotSize(page);
 }
 
 // The app's own toasts and busy indicators are true to the program and wrong
@@ -185,6 +189,43 @@ async function quietTheApp(page) {
          "the waiting screens should be edited out"). */
       #working-cover { display: none !important; }
     `
+  }).catch(() => {});
+  await pinPlotSize(page);
+}
+
+// The camera is a CSS transform on <body> (§3.4), and Shiny measures a plot
+// output with getBoundingClientRect(), which reports the TRANSFORMED box. So
+// while the camera is zoomed the app believes its plot element has grown by
+// the zoom, and the next thing that talks to the server -- a hover, a click,
+// any redraw -- re-renders the plot at that size. The new image overflows its
+// container by the zoom factor, the camera is left pointing at white margin,
+// and it stays there until something re-renders it at an unzoomed moment.
+//
+// That is not a subtle wrongness: it put 21% of the first full render of
+// episode 1 on screen as pure white, 130 seconds of it in one stretch,
+// starting at the first `hover` and ending several scenes later. Nothing in
+// the build could notice, because every stage succeeded.
+//
+// So the plot's REPORTED size is pinned, on that element alone, to the size it
+// has when the page settles. Shiny then never re-renders for a camera move.
+// focusOn() measures with the transform cleared, so it sees the same number
+// and the regions in plot-geometry.json stay valid. The cost is that a zoomed
+// plot is an upscaled image rather than a freshly rendered one, which at the
+// 3.2x cap is still clean (the alternative, letting it re-render, is what
+// breaks). Re-applied after every navigation, since a reload drops it.
+async function pinPlotSize(page) {
+  await page.evaluate(() => {
+    const el = document.querySelector('#PlotSimulation');
+    if (!el || el.__sizePinned) return;
+    const box = el.getBoundingClientRect();
+    if (!box.width || !box.height) return;      // not drawn yet; leave it alone
+    const width = box.width, height = box.height;
+    const real = Element.prototype.getBoundingClientRect;
+    el.getBoundingClientRect = function () {
+      const b = real.call(this);
+      return new DOMRect(b.x, b.y, width, height);
+    };
+    el.__sizePinned = true;
   }).catch(() => {});
 }
 

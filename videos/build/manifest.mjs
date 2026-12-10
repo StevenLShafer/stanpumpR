@@ -21,6 +21,15 @@ import { readStoryboard } from './storyboard.mjs';
 // is a HARD limit the estimate has to err long rather than short.  It is only
 // an estimate: once a scene has been synthesized the clip's own duration is
 // what counts, everywhere.
+//
+// MEASURED, 2026-12-10, on all 31 scenes of episode 1 in casSekC9D0wPoQKOX3ct
+// at the committed settings: 1,667 words in 677.2 s of narration, 147.7 words
+// a minute, per scene from 112 to 168.  So 130 over-estimates a storyboard's
+// length by about 13%, and that is kept deliberately -- it is the margin that
+// makes the fifteen-minute check safe, and the words-per-minute of a scene is
+// not constant anyway: the slowest scene in the episode is the closing card,
+// which reads out an email address, one word by count and several seconds
+// aloud.  Never tighten this towards the measurement to fit more script in.
 export const WORDS_PER_MINUTE = 130;
 
 // Rscript is not on PATH on the maintainer's Windows machine; the grids suite
