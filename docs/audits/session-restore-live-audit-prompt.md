@@ -39,7 +39,19 @@ Two addresses, and **the difference between them is the point of the feature**:
 | https://stanpumpr.io | the wrapper, program in an iframe | what users actually use; the address bar never changes; storage in the frame is partitioned, and some browsers refuse it outright |
 | https://steveshafer.shinyapps.io/stanpumpr/ | the program directly | the address bar shows the case; easier to drive; **not** where the original failure lives |
 
-**Run every test in section 6 at stanpumpr.io at least once.** The direct address is for convenience and for seeing the bookmark; a finding that only reproduces there is worth less than one at the wrapper, and should say which it is.
+**Run every test in section 6 at stanpumpr.io at least once, except the three
+that cannot be run there.** A finding that only reproduces at the direct
+address is worth less than one at the wrapper, and should say which it is.
+
+The three, and why: **A2** needs you to copy the program's own bookmark, and
+**A4** and **A5** need you to open an address with a query string. The wrapper
+gives you neither — its address bar stays at `stanpumpr.io` whatever the
+program does, which is the whole defect this feature answers. Run those three
+at the direct address only.
+
+**A3** does run at the wrapper, but it becomes a different test there: F5
+reloads the wrapper rather than the frame, so it is **E2** with an Escape in
+front of it. Run it both ways and say which you did.
 
 ---
 
@@ -71,7 +83,13 @@ Shiny.shinyapp.$socket.close()
 
 **Look at what is stored.** Application → Local Storage and Session Storage, key `stanpumpR.case`. It holds a timestamp `at`, an address `url` (or `null`, which is a deliberate marker meaning "this case was too long to save"), and a label.
 
-**Make a case look old.** To test the twelve-hour rule without waiting twelve hours, edit the stored `at` to `Date.now() - 13*3600*1000` and reload.
+**Make a case look old.** To test the twelve-hour rule without waiting twelve
+hours, edit the stored `at` to `Date.now() - 13*3600*1000`. Age **both**
+copies: the case is written to Local Storage and Session Storage alike, and
+the page reads the session copy first, so ageing only the shared one and
+reloading the same tab leaves a fresh copy that still produces an offer — and
+the test then proves nothing. Ageing the shared copy and opening a **new tab**
+works too, a new tab having no session copy of its own.
 
 **Timings worth knowing**, so you can tell a slow answer from a wrong one:
 
@@ -207,9 +225,24 @@ Do not report what you did not run. If you ran out of time, say which tests you 
 
 ---
 
-## 9. Already found and fixed: do not re-report these
+## 9. Already found and fixed
 
-All eighteen are fixed in the commit you are driving. They are listed so you can tell a new defect from an old one, and `docs/audits/session-restore-audit-assessment.md` has the detail.
+All eighteen are fixed in the commit you are driving. They are listed so that
+you can tell a new defect from an old one, and
+`docs/audits/session-restore-audit-assessment.md` has the detail.
+
+**They are not excluded from your report.** The distinction is whether you saw
+it:
+
+- You have **not reproduced** it and are reporting it from the history or the
+  source: leave it out. That is the re-report this list exists to prevent.
+- You **reproduced** it: report it, at the top, as a regression. A defect that
+  was fixed and has come back is the most valuable finding this audit can
+  return, and several of these were introduced by the fix for another one.
+
+6A2 is exactly this case: the offer over a link that is restoring a case is in
+the list below *and* is one of the two tests section 5 asks you to run first.
+If you see it, it is a finding.
 
 - The hold over the page did not cover the startup drug menu, so Tab never reached **Restore this case**.
 - The program's own empty bookmark was read as a case, so Escape-then-reload lost the case, and a disconnection on an empty session promised one back.
