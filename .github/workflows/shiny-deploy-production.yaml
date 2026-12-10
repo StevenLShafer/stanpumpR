@@ -1,15 +1,32 @@
 # Workflow derived from https://github.com/r-lib/actions/tree/v2/examples
 # see https://www.tidyverse.org/blog/2022/06/actions-2-0-0/ for info on setup-r-dependencies@v2
 #
-# Production deploys once R-CMD-check has passed on a push to master (the
-# workflow_run trigger), and installs exactly the commit that was checked.
-# Until 2026-10-14 the deploy started on the push itself, in parallel with the
-# check, so a commit could reach production before, or without, a green check;
-# and it installed the default branch at install time rather than the
-# checked-out commit, so a merge in the meantime could put a different revision
-# in the live package than in the deployment run.  A manual run
-# (workflow_dispatch) deploys the commit it is run on, unchecked, for the case
-# where the check is red for a reason unrelated to the app.  The deployed
+# Production deploys on a manual run (workflow_dispatch), which installs
+# exactly the commit the run was started on, once that commit's own
+# R-CMD-check has passed; the `force` input deploys it without waiting, for
+# the case where the check is red for a reason unrelated to the app.
+#
+# Until 2026-12-10 every push to master deployed as soon as its check passed
+# (the workflow_run trigger).  Master merges about twenty times a day, 84% of
+# them in waking hours, and every deploy destroys every live session on
+# shinyapps.io, which is what a user teaching from the app reported as being
+# cut off from the server (Thomas Henthorn, through Shafer, 2026-12-08).
+# While stanpumpR is tried on Posit Connect Cloud (Shafer, 2026-12-10:
+# "develop for a month or two on Connect Cloud, but never update the stanpumpR
+# on shinyapps.  Perhaps once a month we would redeploy the current master"),
+# master deploys there and this workflow is run by hand about once a month, so
+# production is interrupted once a month rather than twenty times a day.  The
+# push trigger is kept, gated on the Actions variable DEPLOY_ON_PUSH: set it
+# to "true" to deploy every passing commit again, with no change here.  The
+# steps below, and the walk that chooses a commit, are unchanged and are what
+# that variable turns back on.
+#
+# The deploy itself is as it was.  Until 2026-10-14 it started on the push
+# itself, in parallel with the check, so a commit could reach production
+# before, or without, a green check; and it installed the default branch at
+# install time rather than the checked-out commit, so a merge in the meantime
+# could put a different revision in the live package than in the deployment
+# run.  The deployed
 # commit is written into config.yml (`commit`), which the app shows in its
 # debug log and the Source link's tooltip (stanpumpRBuild()); shinyapps.io
 # installs the package from the manifest, so the DESCRIPTION's RemoteSha is
@@ -37,6 +54,11 @@ on:
     types: [completed]
     branches: [main, master]
   workflow_dispatch:
+    inputs:
+      force:
+        description: "Deploy even if the commit's check has not passed"
+        type: boolean
+        default: false
 
 name: Deployment Production
 
@@ -58,7 +80,8 @@ jobs:
     # to master deploys.
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
+      (vars.DEPLOY_ON_PUSH == 'true' &&
+       github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push')
     runs-on: ubuntu-24.04
     environment:
@@ -108,7 +131,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BRANCH: ${{ github.event.workflow_run.head_branch }}
-          CHECK_WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+          CHECK_WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id || 'check-standard.yaml' }}
+          FORCE: ${{ inputs.force }}
         run: |
           set -euo pipefail
           deploy() {
@@ -116,8 +140,41 @@ jobs:
             echo "sha=$1" >> "$GITHUB_OUTPUT"
             echo "DEPLOY_SHA=$1" >> "$GITHUB_ENV"
           }
+          # A commit's check passed if any attempt of any run of it on a
+          # push succeeded: a rerun in progress, or one that failed, does
+          # not take back a pass that may already be on production (Devin
+          # and CodeRabbit on PR 1247)
+          # (it sets `ok` and is called as a plain command, so that `set -e`
+          # stops the step on a failed request, which an `if` would not)
+          passed() {
+            local runs id attempt state k c
+            ok=0
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$CHECK_WORKFLOW_ID/runs?head_sha=$1&event=push&per_page=100" --jq '.workflow_runs[] | "\(.id) \(.run_attempt) \(.status) \(.conclusion)"')
+            while read -r id attempt state; do
+              [ -n "$id" ] || continue
+              if [ "$state" = "completed success" ]; then ok=1; return; fi
+              for (( k=attempt-1; k>=1; k-- )); do
+                c=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/attempts/$k" --jq .conclusion)
+                if [ "$c" = success ]; then ok=1; return; fi
+              done
+            done <<< "$runs"
+          }
+          # A manual run deploys the commit it was run on, once that commit's
+          # own check has passed; with `force`, without waiting for it, for
+          # the case where the check is red for a reason unrelated to the app.
           if [ "$GITHUB_EVENT_NAME" != "workflow_run" ]; then
-            deploy "$TRIGGER_SHA"; exit 0
+            if [ "${FORCE:-false}" = "true" ]; then
+              echo "Manual run, forced: deploying ${TRIGGER_SHA::7} without waiting for its check." | tee -a "$GITHUB_STEP_SUMMARY"
+              deploy "$TRIGGER_SHA"; exit 0
+            fi
+            passed "$TRIGGER_SHA"
+            if [ "$ok" = 1 ]; then
+              echo "Manual run: deploying ${TRIGGER_SHA::7}, whose check has passed." | tee -a "$GITHUB_STEP_SUMMARY"
+              deploy "$TRIGGER_SHA"; exit 0
+            fi
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "${TRIGGER_SHA::7} has not passed its check: nothing deployed.  Wait for the check, or run this workflow again with 'force'." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
           tip=$(gh api "repos/$GITHUB_REPOSITORY/commits/$BRANCH" --jq .sha)
           if [ "$tip" = "$TRIGGER_SHA" ]; then
@@ -142,25 +199,6 @@ jobs:
           mapfile -t newer <<< "$listing"
           # A commit put on production by hand (a manual run that succeeded)
           manual=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/shiny-deploy-production.yaml/runs?event=workflow_dispatch&status=success&per_page=100" --jq '.workflow_runs[].head_sha')
-          # A commit's check passed if any attempt of any run of it on a
-          # push succeeded: a rerun in progress, or one that failed, does
-          # not take back a pass that may already be on production (Devin
-          # and CodeRabbit on PR 1247)
-          # (it sets `ok` and is called as a plain command, so that `set -e`
-          # stops the step on a failed request, which an `if` would not)
-          passed() {
-            local runs id attempt state k c
-            ok=0
-            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$CHECK_WORKFLOW_ID/runs?head_sha=$1&event=push&per_page=100" --jq '.workflow_runs[] | "\(.id) \(.run_attempt) \(.status) \(.conclusion)"')
-            while read -r id attempt state; do
-              [ -n "$id" ] || continue
-              if [ "$state" = "completed success" ]; then ok=1; return; fi
-              for (( k=attempt-1; k>=1; k-- )); do
-                c=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/attempts/$k" --jq .conclusion)
-                if [ "$c" = success ]; then ok=1; return; fi
-              done
-            done <<< "$runs"
-          }
           for (( i=${#newer[@]}-1; i>=0; i-- )); do
             sha=${newer[$i]}
             passed "$sha"

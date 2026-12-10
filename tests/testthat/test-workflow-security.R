@@ -98,7 +98,8 @@ test_that("local environment files are never committed or built", {
 # starved production for hours while pull requests merged faster than the
 # check ran).  The step's own script is run here against a fake `gh`.
 chooseDeploy <- function(trigger, tip, checks, ahead = TRUE, event = "workflow_run",
-                         earlier = list(), manual = character(0), fail = "", expectStatus = 0L) {
+                         earlier = list(), manual = character(0), fail = "",
+                         force = FALSE, expectStatus = 0L) {
   if (!nzchar(Sys.which("bash"))) testthat::skip("no bash")
   # mapfile is Bash 4 (CodeRabbit on PR 1247: macOS's /bin/bash is 3.2)
   if (system2("bash", c("-c", shQuote("type mapfile")), stdout = FALSE, stderr = FALSE) != 0)
@@ -136,7 +137,8 @@ chooseDeploy <- function(trigger, tip, checks, ahead = TRUE, event = "workflow_r
   out <- file.path(dir, "out"); file.create(out)
   env <- c(paste0("PATH=", dir, ":", Sys.getenv("PATH")), "GITHUB_REPOSITORY=o/r",
            paste0("GITHUB_EVENT_NAME=", event), paste0("TRIGGER_SHA=", trigger),
-           "BRANCH=master", "CHECK_WORKFLOW_ID=1", paste0("GITHUB_OUTPUT=", out),
+           "BRANCH=master", "CHECK_WORKFLOW_ID=1", paste0("FORCE=", tolower(force)),
+           paste0("GITHUB_OUTPUT=", out),
            paste0("GITHUB_ENV=", file.path(dir, "env")),
            paste0("GITHUB_STEP_SUMMARY=", file.path(dir, "summary")))
   status <- system2("bash", c("-c", shQuote(script)), env = env, stdout = FALSE, stderr = FALSE)
@@ -164,8 +166,17 @@ test_that("production deploys the newest commit whose own check has passed", {
   # never backwards: an older trigger arriving after a newer commit's check
   # passed deploys that newer commit, not itself
   expect_equal(chooseDeploy("a", "d", list(a = ok, b = running, c = ok, d = running)), "c")
-  # a manual run deploys the commit it was run on
-  expect_equal(chooseDeploy("b", "c", list(a = ok, b = running, c = ok), event = "workflow_dispatch"), "b")
+  # A manual run deploys the commit it was run on, once that commit's own
+  # check has passed (2026-12-10: production is deployed by hand while
+  # stanpumpR is tried on Connect Cloud, so an unchecked manual deploy is no
+  # longer the rare exception it was).
+  expect_equal(chooseDeploy("b", "c", list(a = ok, b = ok, c = ok), event = "workflow_dispatch"), "b")
+  # nothing while that check is still running, or if it failed
+  expect_true(is.na(chooseDeploy("b", "c", list(a = ok, b = running, c = ok), event = "workflow_dispatch")))
+  expect_true(is.na(chooseDeploy("b", "c", list(a = ok, b = failed, c = ok), event = "workflow_dispatch")))
+  # unless it is forced, which deploys it unchecked
+  expect_equal(chooseDeploy("b", "c", list(a = ok, b = running, c = ok),
+                            event = "workflow_dispatch", force = TRUE), "b")
 })
 
 # Devin's and CodeRabbit's reviews of PR 1247: a run must never move
