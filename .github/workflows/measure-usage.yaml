@@ -1,0 +1,191 @@
+# How much is stanpumpR being used, and how often does a deploy land on
+# somebody?
+#
+# Steven L. Shafer asked, 2026-12-10: "Can we tell from Shinyapps whether the
+# program is in use?"  It matters because every deploy to shinyapps.io
+# destroys every live session (Posit's own documentation: a redeploy starts
+# instances on a new image and the old ones are shut down and destroyed), and
+# master has been merging about twenty times a day.  Until this ran, how often
+# that actually interrupted a user was an estimate from the merge rate, not a
+# measurement.
+#
+# It reads shinyapps.io's own metrics through rsconnect, lines them up against
+# this repository's production deploys, and reports how many of those deploys
+# happened while somebody was connected.  It changes nothing and deploys
+# nothing.
+#
+# The series and metric names of the shinyapps.io metrics API are not
+# documented in rsconnect's help, so the first step tries the candidates and
+# reports which of them answered: the run's own log is what tells us the right
+# names, and the script then uses whichever worked.  A query that fails is
+# reported and does not fail the run, because a measurement that stops at the
+# first unknown name measures nothing.
+name: Measure usage
+
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: How many days back to measure
+        required: false
+        default: '30'
+
+permissions:
+  contents: read
+  # the deploy runs, to line their times up against the connections
+  actions: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    environment:
+      name: production
+      url: https://stanpumpr.io
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: r-lib/actions/setup-r@5cc1f0d89c5281319eaa97952fe65a6d55e6f816 #v2
+        with:
+          use-public-rspm: true
+
+      - name: Install rsconnect
+        run: install.packages("rsconnect")
+        shell: Rscript {0}
+
+      # The production deploys in the window, newest first, as ISO times.  A
+      # run that succeeded may still have deployed nothing (it deploys only a
+      # commit whose own check has passed), so this is an upper bound on the
+      # restarts, and the report says so.
+      - name: List the production deploys
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DAYS: ${{ inputs.days }}
+        run: |
+          set -euo pipefail
+          since=$(date -u -d "-${DAYS} days" +%Y-%m-%dT%H:%M:%SZ)
+          gh api --paginate \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/shiny-deploy-production.yaml/runs?status=success&per_page=100" \
+            --jq '.workflow_runs[] | select(.created_at > "'"$since"'") | .created_at' > deploys.txt || true
+          echo "deploys found: $(wc -l < deploys.txt)"
+
+      - name: Measure
+        env:
+          SHINY_TOKEN: ${{ secrets.SHINY_TOKEN }}
+          SHINY_SECRET: ${{ secrets.SHINY_SECRET }}
+          SHINY_ACCOUNT: ${{ vars.SHINY_ACCOUNT }}
+          SHINY_APP_NAME: ${{ vars.SHINY_APP_NAME }}
+          DAYS: ${{ inputs.days }}
+        run: |
+          days <- suppressWarnings(as.integer(Sys.getenv("DAYS")))
+          if (is.na(days) || days < 1 || days > 365) days <- 30L
+          app <- Sys.getenv("SHINY_APP_NAME"); account <- Sys.getenv("SHINY_ACCOUNT")
+          rsconnect::setAccountInfo(account, Sys.getenv("SHINY_TOKEN"), Sys.getenv("SHINY_SECRET"))
+          summary <- function(...) cat(..., "\n", sep = "",
+                                       file = Sys.getenv("GITHUB_STEP_SUMMARY"), append = TRUE)
+
+          # What the account says the application is doing right now
+          cat("--- applications() ---\n")
+          apps <- try(rsconnect::applications(account = account), silent = TRUE)
+          if (!inherits(apps, "try-error")) {
+            keep <- intersect(c("name", "url", "status", "size", "instances"), names(apps))
+            print(apps[apps$name == app, keep, drop = FALSE])
+          } else cat("applications() failed: ", conditionMessage(attr(apps, "condition")), "\n", sep = "")
+
+          # The metrics API's series and metric names are not in rsconnect's
+          # help; these are the candidates, and the log says which answered.
+          candidates <- list(
+            list(series = "container_status", metrics = c("connect_count", "connect_procs")),
+            list(series = "container_status", metrics = "connect_count"),
+            list(series = "shiny_status",     metrics = c("connect_count", "connect_procs")),
+            list(series = "container_status", metrics = "connections")
+          )
+          got <- NULL
+          for (cand in candidates) {
+            cat("--- showMetrics(", cand$series, ", ", paste(cand$metrics, collapse = "+"), ") ---\n", sep = "")
+            m <- try(rsconnect::showMetrics(cand$series, cand$metrics, appName = app,
+                                            account = account, from = paste0(days, "d"),
+                                            interval = "1h"), silent = TRUE)
+            if (inherits(m, "try-error")) {
+              cat("  failed: ", conditionMessage(attr(m, "condition")), "\n", sep = "")
+              next
+            }
+            cat("  returned:\n"); print(utils::str(m))
+            if (is.data.frame(m) && nrow(m) > 0) { got <- m; attr(got, "cand") <- cand; break }
+          }
+
+          # Active hours: what shinyapps.io bills for, and a plain proxy for
+          # "the application was up and serving somebody" in that hour.
+          cat("--- showUsage(hours) ---\n")
+          usage <- try(rsconnect::showUsage(appName = app, account = account,
+                                            usageType = "hours", from = paste0(days, "d"),
+                                            interval = "1h"), silent = TRUE)
+          if (inherits(usage, "try-error")) {
+            cat("  failed: ", conditionMessage(attr(usage, "condition")), "\n", sep = "")
+            usage <- NULL
+          } else { cat("  returned:\n"); print(utils::str(usage)) }
+
+          # A time column and a value column, whatever they are called
+          frame <- function(d) {
+            if (!is.data.frame(d) || nrow(d) == 0) return(NULL)
+            tcol <- names(d)[vapply(d, function(x) inherits(x, "POSIXt"), TRUE)]
+            if (!length(tcol)) tcol <- grep("time|date|^from$|^when$", names(d), ignore.case = TRUE, value = TRUE)
+            vcol <- setdiff(names(d)[vapply(d, is.numeric, TRUE)], tcol)
+            if (!length(tcol) || !length(vcol)) return(NULL)
+            t <- d[[tcol[1]]]
+            if (!inherits(t, "POSIXt")) t <- as.POSIXct(as.numeric(t), origin = "1970-01-01", tz = "UTC")
+            data.frame(when = t, value = d[[vcol[1]]])
+          }
+
+          conn <- frame(got); use <- frame(usage)
+          series <- if (!is.null(conn)) conn else use
+          what <- if (!is.null(conn)) "connections" else "active hours"
+
+          deploys <- if (file.exists("deploys.txt")) as.POSIXct(readLines("deploys.txt"),
+                                                                format = "%Y-%m-%dT%H:%M:%SZ", tz = "UTC") else as.POSIXct(character(0))
+          deploys <- deploys[!is.na(deploys)]
+
+          summary("## stanpumpR usage, the last ", days, " days")
+          summary("")
+          if (is.null(series)) {
+            summary("**No metric series answered.** The run's log lists what each candidate returned;",
+                    " the names it reports go into this workflow and the next run measures properly.")
+          } else {
+            busy <- series[series$value > 0, , drop = FALSE]
+            summary("Measured by **", what, "**, hour by hour.")
+            summary("")
+            summary("| | |")
+            summary("|---|---|")
+            summary("| hours in the window | ", nrow(series), " |")
+            summary("| hours with any use | ", nrow(busy), " (", round(100 * nrow(busy) / max(nrow(series), 1)), "%) |")
+            summary("| busiest hour | ", if (nrow(busy)) format(busy$when[which.max(busy$value)], "%Y-%m-%d %H:00 UTC") else "-",
+                    " (", if (nrow(busy)) max(busy$value) else 0, ") |")
+            if (nrow(busy)) {
+              byhour <- tapply(busy$value, format(busy$when, "%H"), sum)
+              quiet <- names(sort(byhour))[1:min(3, length(byhour))]
+              summary("| quietest hours of the day (UTC) | ", paste0(quiet, ":00", collapse = ", "), " |")
+            }
+            summary("")
+            if (length(deploys)) {
+              # a deploy landed on somebody if its own hour had any use
+              hour <- function(x) as.POSIXct(format(x, "%Y-%m-%d %H:00:00"), tz = "UTC")
+              used <- hour(series$when)[series$value > 0]
+              hit <- sum(hour(deploys) %in% used)
+              summary("### Deploys")
+              summary("")
+              summary("| | |")
+              summary("|---|---|")
+              summary("| successful deploy runs in the window | ", length(deploys), " |")
+              summary("| that ran in an hour with any use | **", hit, "** (",
+                      round(100 * hit / length(deploys)), "%) |")
+              summary("")
+              summary("A deploy run that succeeded may still have deployed nothing — it deploys only a",
+                      " commit whose own check has passed — so that is an upper bound on the restarts.",
+                      " Use is measured by the hour, so a deploy counted as landing on somebody may have",
+                      " missed them by minutes; it is an upper bound too.")
+            }
+          }
+          summary("")
+          summary("_Measured by `.github/workflows/measure-usage.yaml`; it deploys nothing._")
+        shell: Rscript {0}
