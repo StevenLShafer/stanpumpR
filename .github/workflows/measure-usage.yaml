@@ -68,23 +68,59 @@ jobs:
       # that step really ran -- a run deploys nothing when no commit after the
       # one it was triggered by has passed its check, and skips the step.  So
       # these are the restarts themselves, not an upper bound on them.
+      # Settled once, for this step and the R step after it, which read the
+      # same number: the shell took the input raw and the R step clamped it,
+      # so days=0 collected no deploys while the metrics answered for thirty
+      # days, and a word where a number goes stopped the shell before the
+      # clamp could say anything (CodeRabbit on PR 1255).
+      #
+      # Ninety days is the ceiling, for two reasons: shinyapps.io keeps its
+      # metrics about that long, so a longer window would count restarts
+      # against telemetry that no longer exists; and GitHub stops a filtered
+      # listing of workflow runs at a thousand results, which at this
+      # repository's rate is a few months.  A longer window is cut, not
+      # refused, and the cut is said.
+      - name: Settle the window
+        env:
+          DAYS_IN: ${{ inputs.days }}
+        run: |
+          set -euo pipefail
+          days=$DAYS_IN
+          case "$days" in
+            ''|*[!0-9]*) echo "::warning::days=\"$days\" is not a number: using 30"; days=30 ;;
+          esac
+          if [ "$days" -lt 1 ]; then
+            echo "::warning::days=$days is below 1: using 30"; days=30
+          elif [ "$days" -gt 90 ]; then
+            echo "::warning::days=$days is past what shinyapps.io keeps: using 90"; days=90
+          fi
+          {
+            echo "DAYS=$days"
+            echo "SINCE=$(date -u -d "-${days} days" +%Y-%m-%dT%H:%M:%SZ)"
+            # A run created just before the window can finish deploying
+            # inside it, so the candidates are gathered a day wider and the
+            # window is applied to the deploy itself (CodeRabbit).
+            echo "SINCE_WIDE=$(date -u -d "-$((days + 1)) days" +%Y-%m-%dT%H:%M:%SZ)"
+          } >> "$GITHUB_ENV"
+          echo "window: $days days"
+
       - name: When production was restarted
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          DAYS: ${{ inputs.days }}
         run: |
           set -euo pipefail
-          since=$(date -u -d "-${DAYS} days" +%Y-%m-%dT%H:%M:%SZ)
-          : > deploys.txt
+          : > candidates.txt
           runs=$(gh api --paginate \
             "repos/$GITHUB_REPOSITORY/actions/workflows/shiny-deploy-production.yaml/runs?status=success&per_page=100" \
-            --jq '.workflow_runs[] | select(.created_at > "'"$since"'") | .id')
+            --jq '.workflow_runs[] | select(.created_at > "'"$SINCE_WIDE"'") | .id')
           for id in $runs; do
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" \
               --jq '.jobs[].steps[]? | select(.name == "Authorize and deploy app" and .conclusion == "success") | .completed_at' \
-              >> deploys.txt || echo "::warning::could not read the steps of run $id"
+              >> candidates.txt || echo "::warning::could not read the steps of run $id"
           done
-          echo "runs that deployed: $(wc -l < deploys.txt)"
+          # the window, applied to the restart rather than to the run's start
+          awk -v since="$SINCE" '$0 > since' candidates.txt | sort > deploys.txt
+          echo "runs that deployed, in the window: $(wc -l < deploys.txt)"
 
       - name: Measure
         env:
@@ -92,10 +128,10 @@ jobs:
           SHINY_SECRET: ${{ secrets.SHINY_SECRET }}
           SHINY_ACCOUNT: ${{ vars.SHINY_ACCOUNT }}
           SHINY_APP_NAME: ${{ vars.SHINY_APP_NAME }}
-          DAYS: ${{ inputs.days }}
         run: |
+          # settled by the step above, which this and the shell step share
           days <- suppressWarnings(as.integer(Sys.getenv("DAYS")))
-          if (is.na(days) || days < 1 || days > 365) days <- 30L
+          if (is.na(days) || days < 1 || days > 90) days <- 30L
           app <- Sys.getenv("SHINY_APP_NAME"); account <- Sys.getenv("SHINY_ACCOUNT")
           rsconnect::setAccountInfo(account, Sys.getenv("SHINY_TOKEN"), Sys.getenv("SHINY_SECRET"))
           summary <- function(...) cat(..., "\n", sep = "",
@@ -170,6 +206,13 @@ jobs:
           } else {
             busy <- series[series$value > 0, , drop = FALSE]
             summary("Measured by **", what, "**, hour by hour.")
+            if (identical(what, "active hours")) {
+              summary("")
+              summary("_The connection metrics did not answer, so this is active hours: what",
+                      " shinyapps.io bills for. An instance stays up for a while after the last",
+                      " person leaves, so an hour can be billed with nobody connected. Read it as",
+                      " a proxy for use, not as a count of people (CodeRabbit on PR 1255)._")
+            }
             summary("")
             summary("| | |")
             summary("|---|---|")
@@ -189,14 +232,26 @@ jobs:
               # a deploy landed on somebody if its own hour had any use
               hour <- function(x) as.POSIXct(format(x, "%Y-%m-%d %H:00:00", tz = "UTC"), tz = "UTC")
               used <- hour(series$when)[series$value > 0]
-              hit <- sum(hour(deploys) %in% used)
-              summary("### Deploys")
+              # Only the hours the metrics actually cover can answer.  A
+              # restart older than the telemetry is UNKNOWN, not unused, and
+              # counting it as unused understated the overlap (CodeRabbit on
+              # PR 1255).  The covered span is taken from the data rather
+              # than from a documented retention, so it holds whatever
+              # shinyapps.io is keeping this month.
+              covered <- deploys >= min(series$when) & deploys <= max(series$when) + 3600
+              inside <- deploys[covered]
+              hit <- sum(hour(inside) %in% used)
+              summary("### Restarts of production")
               summary("")
               summary("| | |")
               summary("|---|---|")
-              summary("| restarts of production in the window | ", length(deploys), " |")
-              summary("| in an hour with any use | **", hit, "** (",
-                      round(100 * hit / length(deploys)), "%) |")
+              summary("| restarts in the window | ", length(deploys), " |")
+              summary("| of those, with use measured for their hour | ", length(inside), " |")
+              if (length(inside))
+                summary("| in an hour with any use | **", hit, "** (",
+                        round(100 * hit / length(inside)), "% of the measured ones) |")
+              if (length(inside) < length(deploys))
+                summary("| outside the metrics' reach, so unknown | ", length(deploys) - length(inside), " |")
               summary("")
               summary("Each of those is a real restart: the time is the deploy step's own completion,",
                       " and a run that deployed nothing is not counted. Use is measured by the hour,",
