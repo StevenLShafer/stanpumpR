@@ -55,14 +55,15 @@ That one decision settles most of the production questions below:
 
 Name this path in the series description, because most will take it:
 
-1. **Episode 1** — plasma against effect site. Nothing else makes sense first.
-2. **Episode 2** — Time until threshold: when will this patient move, breathe, wake?
-3. **Episode 3** — context-sensitive recovery: why the four-hour case is not the one-hour case.
-4. **Episode 12** — opioids lower MAC, and the MAC-awake trap. The safety episode.
-5. **Episode 20** — emergence, done properly.
-6. **Episode 29** — when not to trust the line.
+1. **Episode 1** — the tour: where everything is, and why most of it is hidden.
+2. **Episode 2** — plasma against effect site. Nothing else makes sense first.
+3. **Episode 3** — Time until threshold: when will this patient move, breathe, wake?
+4. **Episode 4** — context-sensitive recovery: why the four-hour case is not the one-hour case.
+5. **Episode 13** — opioids lower MAC, and the MAC-awake trap. The safety episode.
+6. **Episode 21** — emergence, done properly.
+7. **Episode 30** — when not to trust the line.
 
-Then episode 17 (low flow) for anyone running a circle, and episode 14 (TCI) for
+Then episode 18 (low flow) for anyone running a circle, and episode 15 (TCI) for
 the concept — no TCI pump is marketed in the United States, so for a US resident
 that one is conceptual rather than practical, and the episode should say so in
 its first thirty seconds rather than lose them at minute four.
@@ -87,13 +88,23 @@ them reproducible (§5).
 The tracks group the library for browsing; they are not a sequence. Any episode
 is somebody's first.
 
+### Track 0 — Orientation (1)
+
+Shafer, 2026-12-10: *"The first should be a tour of where everything is in the
+UI."* Everything after this assumes the viewer can find things, and no other
+episode spends its minutes on the interface.
+
+| # | Title | Features | Anchor case | Loads |
+|---|---|---|---|---|
+| 1 | **A tour of stanpumpR, and why half of it is missing** | The three regions, the tabs, the dose table's units cell, **Apply Changes**, the plot as an input, the seven sidebar panels, Settings, the link as the case, Help | The same program with a propofol bolus and then with a ventilator: the sidebar fills with controls that were always there | `propofol-bolus`, `low-flow-anesthesia` |
+
 ### Track 1 — Reading the plot (3)
 
 | # | Title | Features | Anchor case | Loads |
 |---|---|---|---|---|
-| 1 | **Your first simulation, and why the effect site lags** | Dose table, **Apply Changes**, the plot's panels, plasma against effect site, time to peak effect | A 2 mg/kg propofol bolus: the plasma peaks at once, the brain a minute and a half later | `propofol-bolus` |
-| 2 | **Time until threshold** | **Time until threshold** in Graph Options, Settings → Drug Thresholds, the right-hand edge labels | A rocuronium intubating dose: when will this patient twitch? | `rocuronium-recovery` |
-| 3 | **Context-sensitive recovery** | Multi-row infusion schedules, the threshold line after a short and a long infusion | Four opioids, one infusion length each: why fentanyl and remifentanil part company | `context-sensitive-opioids` |
+| 2 | **Your first simulation, and why the effect site lags** | Dose table, **Apply Changes**, the plot's panels, plasma against effect site, time to peak effect | A 2 mg/kg propofol bolus: the plasma peaks at once, the brain a minute and a half later | `propofol-bolus` |
+| 3 | **Time until threshold** | **Time until threshold** in Graph Options, Settings → Drug Thresholds, the right-hand edge labels | A rocuronium intubating dose: when will this patient twitch? | `rocuronium-recovery` |
+| 4 | **Context-sensitive recovery** | Multi-row infusion schedules, the threshold line after a short and a long infusion | Four opioids, one infusion length each: why fentanyl and remifentanil part company | `context-sensitive-opioids` |
 
 Note the vocabulary: the program says **Time until threshold**. It is not called
 a decrement time or a recovery line anywhere in the UI, and a script that says
@@ -103,9 +114,9 @@ so sends the viewer looking for a control that does not exist.
 
 | # | Title | Features | Anchor case | Loads |
 |---|---|---|---|---|
-| 4 | **Age, and the patient who is not 35** | Patient Profile, the reference patient, per-drug help pages | The same propofol dose in a 25-year-old, an 85-year-old and a five-year-old | `age-and-propofol`, `child-propofol` |
-| 5 | **Body size: total weight against fat-free mass** | **Adjust weight to fat-free mass**, Al-Sallami FFM, the BSA/BMI readout under Sex | A 150 kg patient dosed by total weight; then the James parabola the TCI pumps use | `obesity-fat-free-mass`, `james-lean-body-mass` |
-| 6 | **Laboratory values and genotypes** | Serum creatinine, albumin, AST, pregnancy, CYP 2D6/2C19/2C9/2B6, VKORC1, race and ethnicity — each shown only while a drug reads it | Remifentanil in labour; methadone in a CYP2B6 poor metabolizer | `remifentanil-labour`, `methadone-cyp2b6` |
+| 5 | **Age, and the patient who is not 35** | Patient Profile, the reference patient, per-drug help pages | The same propofol dose in a 25-year-old, an 85-year-old and a five-year-old | `age-and-propofol`, `child-propofol` |
+| 6 | **Body size: total weight against fat-free mass** | **Adjust weight to fat-free mass**, Al-Sallami FFM, the BSA/BMI readout under Sex | A 150 kg patient dosed by total weight; then the James parabola the TCI pumps use | `obesity-fat-free-mass`, `james-lean-body-mass` |
+| 7 | **Laboratory values and genotypes** | Serum creatinine, albumin, AST, pregnancy, CYP 2D6/2C19/2C9/2B6, VKORC1, race and ethnicity — each shown only while a drug reads it | Remifentanil in labour; methadone in a CYP2B6 poor metabolizer | `remifentanil-labour`, `methadone-cyp2b6` |
 
 Episode 6 should say plainly what the fields' appearing and disappearing means:
 a field is shown only while a drug in the dose table reads it
@@ -115,35 +126,35 @@ a field is shown only while a drug in the dose table reads it
 
 | # | Title | Features | Anchor case | Loads |
 |---|---|---|---|---|
-| 7 | **Oral drugs: absorption sets the pace** | PO units, lag, the **Depot** panel under Peripheral compartments | Oral oxycodone against the intravenous curve | `oral-oxycodone`, `oral-morphine-depot` |
-| 8 | **When twice the dose is not twice the drug** | Dose-dependent bioavailability | Gabapentin 600 against 1200 mg, with pregabalin as the linear control | `gabapentin-saturable-absorption`, `pregabalin-linear-absorption` |
-| 9 | **Blocks and depots: regional anesthesia** | RA route, two-depot absorption, perineural infusions | A nerve block, a fast and a slow depot, and the same dose into a vein | `regional-anesthesia-absorption`, `lidocaine-intravascular-injection` |
-| 10 | **Prodrugs, metabolites and the ones that only hurt** | Metabolite panels, toxic-metabolite panels (red strips), parent + metabolite sums | Codeine in three CYP2D6 phenotypes; tramadol and desmetramadol; lidocaine with MEGX | `codeine-cyp2d6`, `tramadol-oral` |
+| 8 | **Oral drugs: absorption sets the pace** | PO units, lag, the **Depot** panel under Peripheral compartments | Oral oxycodone against the intravenous curve | `oral-oxycodone`, `oral-morphine-depot` |
+| 9 | **When twice the dose is not twice the drug** | Dose-dependent bioavailability | Gabapentin 600 against 1200 mg, with pregabalin as the linear control | `gabapentin-saturable-absorption`, `pregabalin-linear-absorption` |
+| 10 | **Blocks and depots: regional anesthesia** | RA route, two-depot absorption, perineural infusions | A nerve block, a fast and a slow depot, and the same dose into a vein | `regional-anesthesia-absorption`, `lidocaine-intravascular-injection` |
+| 11 | **Prodrugs, metabolites and the ones that only hurt** | Metabolite panels, toxic-metabolite panels (red strips), parent + metabolite sums | Codeine in three CYP2D6 phenotypes; tramadol and desmetramadol; lidocaine with MEGX | `codeine-cyp2d6`, `tramadol-oral` |
 
 ### Track 4 — Interactions (3)
 
 | # | Title | Features | Anchor case | Loads |
 |---|---|---|---|---|
-| 11 | **Propofol and an opioid: synergy on one picture** | The **Interaction** plot under Additional plots, % MEAC | TIVA: propofol with remifentanil, and what the interaction surface says about the pair | `tiva-remifentanil-propofol` |
-| 12 | **Opioids lower MAC — and the MAC-awake trap** | **Include opioid – MAC interaction**, the MAC panel's agent-alone and MAC-awake lines, the warning above the plot | An opioid carrying the MAC while the agent alone sits below MAC-awake | `opioid-mac-interaction` |
-| 13 | **Antiseizure interactions** | **Include antiseizure drug interactions**, the "(no interactions)" companion curve | Valproate doubling lamotrigine; stopping carbamazepine; phenytoin and valproate displacing each other | `valproate-lamotrigine-inhibition`, `carbamazepine-lamotrigine-deinduction`, `phenytoin-valproate-displacement` |
+| 12 | **Propofol and an opioid: synergy on one picture** | The **Interaction** plot under Additional plots, % MEAC | TIVA: propofol with remifentanil, and what the interaction surface says about the pair | `tiva-remifentanil-propofol` |
+| 13 | **Opioids lower MAC — and the MAC-awake trap** | **Include opioid – MAC interaction**, the MAC panel's agent-alone and MAC-awake lines, the warning above the plot | An opioid carrying the MAC while the agent alone sits below MAC-awake | `opioid-mac-interaction` |
+| 14 | **Antiseizure interactions** | **Include antiseizure drug interactions**, the "(no interactions)" companion curve | Valproate doubling lamotrigine; stopping carbamazepine; phenytoin and valproate displacing each other | `valproate-lamotrigine-inhibition`, `carbamazepine-lamotrigine-deinduction`, `phenytoin-valproate-displacement` |
 
 ### Track 5 — Target-controlled infusion (2)
 
 | # | Title | Features | Anchor case | Loads |
 |---|---|---|---|---|
-| 14 | **TCI: targeting a concentration, not a rate** | Plasma and effect-site target rows, the TCI rate panel, **Suggest Dosing** | A propofol target, and what the pump does in the first three minutes | `tci-propofol` |
-| 15 | **Which model is in the pump?** | The Minto/Schnider companion curves, one dose table, two models | The same targets on Eleveld and on Schnider and Minto — and why the program, not the physician, chooses the model | `tci-eleveld-vs-minto-schnider`, `eleveld-vs-minto-schnider` |
+| 15 | **TCI: targeting a concentration, not a rate** | Plasma and effect-site target rows, the TCI rate panel, **Suggest Dosing** | A propofol target, and what the pump does in the first three minutes | `tci-propofol` |
+| 16 | **Which model is in the pump?** | The Minto/Schnider companion curves, one dose table, two models | The same targets on Eleveld and on Schnider and Minto — and why the program, not the physician, chooses the model | `tci-eleveld-vs-minto-schnider`, `eleveld-vs-minto-schnider` |
 
 ### Track 6 — Inhaled anesthesia and the ventilated patient (5)
 
 | # | Title | Features | Anchor case | Loads |
 |---|---|---|---|---|
-| 16 | **The circle system** | The ventilation row and its units (`L/min (FGC)`), flowmeters, the vaporizer, the gas panels in order, MAC | Sevoflurane wash-in at high then low fresh gas flow; what the dose-table rules add for you and say they added | `sevoflurane-washin` |
-| 17 | **Low flow: what the circle gives back** | The **Rebreathed** line on the Ventilation panel, inspired against end-tidal agent | 2 L/min, then 1, then 0.5: the vaporizer dial stops being the inspired concentration | `low-flow-anesthesia` |
-| 18 | **Carbon dioxide, oxygen and the saturation** | The CO₂ panel and its 35–50 band, Inspired oxygen, Arterial oxygen, SpO₂, **Arterial pH** | Metabolism doubles: a capnogram the ventilator did not cause | `rising-metabolism`, `diffusion-hypoxia` |
-| 19 | **Physiology events** | The Physiology panel, **Time** and **Apply**, the grey ribbon, the Events panel | Cardiac output halves at 40 minutes; an endobronchial tube and its shunt; desflurane at 3,000 m | `low-cardiac-output`, `endobronchial-intubation`, `desflurane-at-altitude` |
-| 20 | **Emergence, done properly** | Time until threshold on a gas, the two-step recipe | Turn the vaporizer off, raise the flow — and do not hyperventilate the patient | `emergence-sevoflurane`, `emergence-desflurane` |
+| 17 | **The circle system** | The ventilation row and its units (`L/min (FGC)`), flowmeters, the vaporizer, the gas panels in order, MAC | Sevoflurane wash-in at high then low fresh gas flow; what the dose-table rules add for you and say they added | `sevoflurane-washin` |
+| 18 | **Low flow: what the circle gives back** | The **Rebreathed** line on the Ventilation panel, inspired against end-tidal agent | 2 L/min, then 1, then 0.5: the vaporizer dial stops being the inspired concentration | `low-flow-anesthesia` |
+| 19 | **Carbon dioxide, oxygen and the saturation** | The CO₂ panel and its 35–50 band, Inspired oxygen, Arterial oxygen, SpO₂, **Arterial pH** | Metabolism doubles: a capnogram the ventilator did not cause | `rising-metabolism`, `diffusion-hypoxia` |
+| 20 | **Physiology events** | The Physiology panel, **Time** and **Apply**, the grey ribbon, the Events panel | Cardiac output halves at 40 minutes; an endobronchial tube and its shunt; desflurane at 3,000 m | `low-cardiac-output`, `endobronchial-intubation`, `desflurane-at-altitude` |
+| 21 | **Emergence, done properly** | Time until threshold on a gas, the two-step recipe | Turn the vaporizer off, raise the flow — and do not hyperventilate the patient | `emergence-sevoflurane`, `emergence-desflurane` |
 
 Episode 19 must show **Apply**: nothing in the Physiology panel changes the plot
 until it is clicked, and what it writes is an event at the time typed, 0 by
@@ -153,9 +164,9 @@ default. Physiology in stanpumpR is always events.
 
 | # | Title | Features | Anchor case | Loads |
 |---|---|---|---|---|
-| 21 | **The Visualizer: compartments you can watch** | The **Visualizer** button under the plot, the 2D view, the 3D view (**v**), the amounts card (**a**), **Video** | A propofol bolus redistributing; a fentanyl infusion coming back out of the tissues | `visualizer-propofol-bolus`, `visualizer-fentanyl-infusion` |
-| 22 | **Watching a gas fill a body** | The gas Visualizer after Mapleson, capacity as box size, the fresh gas and vented agent, the greenhouse figure | Sevoflurane wash-in; an overpressure induction; nitrous oxide in bulk | `visualizer-sevoflurane-washin`, `visualizer-nitrous-oxide` |
-| 23 | **GasEngineR: the anesthesia machine, in real time** | `run_gas_app()`, the machine screen, its ▲▼ controls, the alarms, **Graphs** (**g**), companion windows (**w**), **Tile**, the teaching cases, **Open in stanpumpR** | Run a case at the machine: open the vaporizer, drop the flow, watch the capnogram — then send the case to stanpumpR as a dose table | GasEngineR teaching cases |
+| 22 | **The Visualizer: compartments you can watch** | The **Visualizer** button under the plot, the 2D view, the 3D view (**v**), the amounts card (**a**), **Video** | A propofol bolus redistributing; a fentanyl infusion coming back out of the tissues | `visualizer-propofol-bolus`, `visualizer-fentanyl-infusion` |
+| 23 | **Watching a gas fill a body** | The gas Visualizer after Mapleson, capacity as box size, the fresh gas and vented agent, the greenhouse figure | Sevoflurane wash-in; an overpressure induction; nitrous oxide in bulk | `visualizer-sevoflurane-washin`, `visualizer-nitrous-oxide` |
+| 24 | **GasEngineR: the anesthesia machine, in real time** | `run_gas_app()`, the machine screen, its ▲▼ controls, the alarms, **Graphs** (**g**), companion windows (**w**), **Tile**, the teaching cases, **Open in stanpumpR** | Run a case at the machine: open the vaporizer, drop the flow, watch the capnogram — then send the case to stanpumpR as a dose table | GasEngineR teaching cases |
 
 ### Track 8 — Beyond the operating room (4)
 
@@ -165,18 +176,18 @@ categories, of which the four anesthesia categories are 41.
 
 | # | Title | Features | Anchor case | Loads |
 |---|---|---|---|---|
-| 24 | **Steady states and schedules** | `qd`/`bid`/`tid`/`qid`/`q4h`/`qam`/`qpm`/`qwk` units, days and weeks on the time axis, **Skip next dose** | Naproxen twice a day taking three days to arrive; acetaminophen 1 g four times a day | `naproxen-twice-daily`, `acetaminophen-arthritis-qid` |
-| 25 | **When kinetics stop being linear** | The Michaelis-Menten engine, autoinduction | Phenytoin: three equal dose steps, three unequal steady states; carbamazepine inducing itself | `phenytoin-saturable-metabolism`, `carbamazepine-autoinduction` |
-| 26 | **Anticoagulation, and plotting an INR** | The INR output, the 2–3 band, the Hamberg companion | Warfarin across CYP2C9, VKORC1 and age; fluindione and acenocoumarol beside it | `warfarin-hamberg-genotype`, `vka-fluindione-acenocoumarol` |
-| 27 | **Chronic disease: the rest of the library** | Antidiabetics (weekly peptides, insulins, pumps), Parkinson disease, chemotherapy, antihypertensives, antipsychotics | Levodopa wearing off, and why the effect lags the plasma | `levodopa-wearing-off` |
+| 25 | **Steady states and schedules** | `qd`/`bid`/`tid`/`qid`/`q4h`/`qam`/`qpm`/`qwk` units, days and weeks on the time axis, **Skip next dose** | Naproxen twice a day taking three days to arrive; acetaminophen 1 g four times a day | `naproxen-twice-daily`, `acetaminophen-arthritis-qid` |
+| 26 | **When kinetics stop being linear** | The Michaelis-Menten engine, autoinduction | Phenytoin: three equal dose steps, three unequal steady states; carbamazepine inducing itself | `phenytoin-saturable-metabolism`, `carbamazepine-autoinduction` |
+| 27 | **Anticoagulation, and plotting an INR** | The INR output, the 2–3 band, the Hamberg companion | Warfarin across CYP2C9, VKORC1 and age; fluindione and acenocoumarol beside it | `warfarin-hamberg-genotype`, `vka-fluindione-acenocoumarol` |
+| 28 | **Chronic disease: the rest of the library** | Antidiabetics (weekly peptides, insulins, pumps), Parkinson disease, chemotherapy, antihypertensives, antipsychotics | Levodopa wearing off, and why the effect lags the plasma | `levodopa-wearing-off` |
 
 ### Track 9 — Judgment, provenance and programming (3)
 
 | # | Title | Features | Anchor case | Loads |
 |---|---|---|---|---|
-| 28 | **Measured concentrations: updating the model** | The **Bayesian Updating** panel, the measurements grid, **Between-patient variability** (35%) and **Within-patient variability** (23%), the "(population)" companion curve | Measured INRs pulling the warfarin curve onto the patient | `warfarin-bayesian-inr` |
-| 29 | **When not to trust the line** | Per-drug help pages, the study population each model came from, `inst/app-help/cautions.md`, what is deliberately not modelled | A patient outside the model's domain; a crisp curve with 33% clearance and 37% volume variability behind it | — |
-| 30 | **Programmatic workflows** | Windows binary or `remotes::install_github("StevenLShafer/stanpumpR")`, `simulateDrugsWithCovariates()`, `run_api()`, `simulateGasesBatch()`, the TCI API and FauxTCI | 100 virtual patients across a weight and age grid; a pump asking `/tci/v1` for its next rate | — |
+| 29 | **Measured concentrations: updating the model** | The **Bayesian Updating** panel, the measurements grid, **Between-patient variability** (35%) and **Within-patient variability** (23%), the "(population)" companion curve | Measured INRs pulling the warfarin curve onto the patient | `warfarin-bayesian-inr` |
+| 30 | **When not to trust the line** | Per-drug help pages, the study population each model came from, `inst/app-help/cautions.md`, what is deliberately not modelled | A patient outside the model's domain; a crisp curve with 33% clearance and 37% volume variability behind it | — |
+| 31 | **Programmatic workflows** | Windows binary or `remotes::install_github("StevenLShafer/stanpumpR")`, `simulateDrugsWithCovariates()`, `run_api()`, `simulateGasesBatch()`, the TCI API and FauxTCI | 100 virtual patients across a weight and age grid; a pump asking `/tci/v1` for its next rate | — |
 
 Episode 29 is where the decades of teaching belong: the provenance from STANPUMP
 to stanpumpR (`inst/app-help/history.md`, the Open TCI commentary), the
@@ -289,21 +300,22 @@ seconds, and let the simulation answer it:
 
 | Episode | The surprise |
 |---|---|
-| 1 | The plasma peaks in seconds; the brain peaks a minute and a half later. You are dosing the wrong curve. |
-| 3 | Two opioids, same infusion, same target — one patient wakes in minutes, the other in hours. |
-| 5 | A 150 kg patient does not get twice the dose of a 75 kg patient, and the equation the TCI pumps use bends the wrong way past a BMI of 43. |
-| 8 | 1200 mg of gabapentin is not twice 600 mg. Pregabalin, beside it, is. |
-| 10 | Codeine does nothing at all in about one patient in ten. |
-| 12 | The agent alone is below MAC-awake while the summed MAC says 1.0. The patient may be aware. |
-| 13 | Stopping carbamazepine *raises* lamotrigine — weeks later. |
-| 17 | At 0.5 L/min the vaporizer dial is not the concentration the patient breathes. |
-| 18 | Nitrous oxide turning off makes a patient on room air hypoxic. |
-| 19 | Cardiac output halves and the end-tidal agent goes *up*. |
-| 19 | An endobronchial tube's shunt is one that more oxygen does not fix. |
-| 19 | Desflurane at 3,000 m: same dial, less anesthetic. |
-| 25 | Three equal increases in phenytoin dose; three wildly unequal steady states. |
-| 24 | Naproxen twice a day takes three days to reach the concentration it will hold. |
-| 27 | Levodopa's benefit arrives after the plasma peak has gone, and wears off before the next dose. |
+| 1 | Most of the program is invisible, and that is the design: the page shows only the controls your own dose table reads. Add a ventilator and a dozen appear. |
+| 2 | The plasma peaks in seconds; the brain peaks a minute and a half later. You are dosing the wrong curve. |
+| 4 | Two opioids, same infusion, same target — one patient wakes in minutes, the other in hours. |
+| 6 | A 150 kg patient does not get twice the dose of a 75 kg patient, and the equation the TCI pumps use bends the wrong way past a BMI of 43. |
+| 9 | 1200 mg of gabapentin is not twice 600 mg. Pregabalin, beside it, is. |
+| 11 | Codeine does nothing at all in about one patient in ten. |
+| 13 | The agent alone is below MAC-awake while the summed MAC says 1.0. The patient may be aware. |
+| 14 | Stopping carbamazepine *raises* lamotrigine — weeks later. |
+| 18 | At 0.5 L/min the vaporizer dial is not the concentration the patient breathes. |
+| 19 | Nitrous oxide turning off makes a patient on room air hypoxic. |
+| 20 | Cardiac output halves and the end-tidal agent goes *up*. |
+| 20 | An endobronchial tube's shunt is one that more oxygen does not fix. |
+| 20 | Desflurane at 3,000 m: same dial, less anesthetic. |
+| 26 | Three equal increases in phenytoin dose; three wildly unequal steady states. |
+| 25 | Naproxen twice a day takes three days to reach the concentration it will hold. |
+| 28 | Levodopa's benefit arrives after the plasma peak has gone, and wears off before the next dose. |
 | — | Calcium chloride is not calcium gluconate (`calcium-salt-substitution`). |
 
 A viewer who learns one of these per episode has learned thirty things that
@@ -804,13 +816,13 @@ repository rule about text; pronunciation belongs to the narrator.
 Not in episode order. Build the ones whose capture is simplest first, so the
 pipeline is proved before the hard episodes:
 
-1. **Episode 1** end to end, by hand (§6) *and* as a manifest, to compare.
-2. **Episodes 2, 3, 4** — same shape, scenario-loaded, no new machinery.
-3. **Episode 29** — mostly help pages and narration; it sets the series' voice.
+1. **Episode 2** end to end, by hand (§6) *and* as a manifest, to compare.
+2. **Episodes 1, 3, 4, 5** — same shape, scenario-loaded, no new machinery.
+3. **Episode 30** — mostly help pages and narration; it sets the series' voice.
 4. **Track 6** — the gas engine, which needs the dose-table rules and the
    Working cover handled.
 5. **Track 7** — the Visualizer, which needs the puppeteer path of §5.1.
-6. **Episode 30** — terminal and API capture, a different driver again.
+6. **Episode 31** — terminal and API capture, a different driver again.
 7. The rest, in order.
 
 ---

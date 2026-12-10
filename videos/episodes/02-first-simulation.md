@@ -1,7 +1,7 @@
 ---
 # The storyboard IS the episode: edit the narration here (wisecracks welcome),
 # and the build follows. videos/README.md explains the format.
-episode: 1
+episode: 2
 slug: first-simulation
 title: Your first simulation, and why the effect site lags
 track: Reading the plot
@@ -78,7 +78,7 @@ values:
     format: "%.0f"
 ---
 
-# Episode 1 — Your first simulation, and why the effect site lags
+# Episode 2 — Your first simulation, and why the effect site lags
 
 > The plasma peaks in seconds; the brain peaks a minute and a half later, and
 > the brain is the one you are treating.
