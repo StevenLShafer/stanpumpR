@@ -71,6 +71,12 @@ This is the heart of the audit. You have no reference implementation, so test pr
 
 For an ordinary intravenous drug — propofol, fentanyl, remifentanil, rocuronium, midazolam:
 
+**Read the numbers from the exported spreadsheet, not the hover.** The hover
+rounds to two significant figures, so a true 1.24 and 2.48 appear as
+1.2 and 2.5, which will not look like an exact doubling. Export (the Export panel's
+**Spreadsheet**) and compare there; if you use the hover, allow for that
+rounding and do not report a mismatch inside it.
+
 1. **Dose proportionality.** Double every dose; every concentration at every time must double **exactly**. Halve it; everything halves.
 2. **Superposition.** Run a bolus at 0 alone; run a bolus at 30 alone; run both together. At any time, the third must equal the sum of the first two.
 3. **Time shift.** Move every dose 60 minutes later and extend the plot; the curve must be the same shape, shifted by exactly 60 minutes.
@@ -94,7 +100,7 @@ These must **not** be dose-proportional. A drug here that scales linearly is a f
 ### 5.4 The patient
 
 8. **Body surface area** shown in the Patient Profile should be Mosteller's: `sqrt(height_cm x weight_kg / 3600)`. Check two or three patients by hand.
-9. Changing weight, height, age or sex must change the curve for a drug whose help page lists that covariate, and must **not** change it for a drug whose help page lists none.
+9. **Body size reaches every drug.** With the Patient Profile's **Adjust weight to fat-free mass** ticked, which is the default, changing weight, height, age or sex changes the parameters of *every* drug, whatever its help page lists as the source model's covariates — so a curve that moves is correct, not a finding. To test a drug the source fitted without covariates, untick that option **and** give an absolute dose in mg rather than mg/kg (a per-kilogram dose changes the dose itself when weight changes); the curve must then not move.
 10. **The physiology sliders at normal must change nothing.** Move one away and back; the curve must return exactly.
 
 ### 5.5 Time
@@ -109,14 +115,14 @@ These must **not** be dose-proportional. A drug here that scales linearly is a f
 
 ### 5.7 Metabolites
 
-15. A metabolite is zero before the parent's first dose, and zero everywhere if the parent's dose is zero.
+15. A metabolite is zero before the parent's first dose, and zero everywhere if the parent's dose is zero — **provided the metabolite is not itself dosed** and no other drug in the table forms it. The program adds a metabolite's own simulation to what its parents form, so morphine dosed directly is rightly nonzero with codeine at zero.
 
 ### 5.8 The gas engine
 
 16. On air, **FiO2 reads 20.9%** — at sea level and at altitude alike, because the panel is per cent of dry gas.
 17. **MAC tracks the agent.** With one agent, the ratio of the MAC panel to that agent's end-tidal panel must be the **same at every time** — read both off the hover at three or four times well apart. You do not need to know the agent's MAC value for this; only that the ratio does not drift.
 18. **MAC is additive.** Run agent A alone, then agent B alone, then both together, keeping each one's setting the same in all three. At any time, the summed MAC of the third run must equal the sum of the first two, within the small difference the second gas effect makes.
-19. Turning every vaporizer to 0 must take the agents to 0 and the MAC with them.
+19. Turning every vaporizer to 0 must take the agents to 0 and the MAC with them — **and turn nitrous oxide's flow to 0 as well**. Nitrous oxide is set at a flowmeter in L/min, not a vaporizer, and it carries MAC of its own, so MAC rightly stays above 0 while it flows.
 
 ### 5.9 Given values
 
@@ -144,10 +150,11 @@ agent, that is a finding in its own right.
 21. **Undo and redo** (Ctrl+Z, Ctrl+Y) must step through dose-table edits and never skip or duplicate one.
 22. **Cancel means cancel.** Every dialog: Cancel must leave nothing changed; Apply must leave exactly what was shown.
 23. **Every Graph Option** toggles on and off and returns the plot to what it was.
-24. **The address bar is the case.** Make a case, copy the address, open it in a new tab: identical plot, identical tables. Then press F5 and check again.
-25. **Long work.** Choose many drugs at the startup menu. While the program is busy, type and click. Nothing you typed may be lost or land somewhere unintended.
-26. **Hostile but legal input**: the largest and smallest doses and times the fields accept, a dose at the end of the longest plot, many rows, a drug name pasted rather than typed, a paste of several rows at once.
-27. **A hand-edited address.** Change a value in the address bar to something legal but unusual and reload. The program may refuse it; it must not break.
+24. **A link carries the case — but find the right address.** The program writes the whole case into *its own* address on every change. Where the site serves the program inside a frame, the outer address bar stays at the site's own address and never shows the case; that is known, documented, and **not a finding**. Get the program's own address first — right-click inside the program and use the browser's "This Frame" entry, or open the frame in its own tab — then copy it, open it in a new tab, and check you get an identical plot and identical tables.
+25. **F5 is a different test.** Press F5 on the page as the user has it. The case may come back from the browser's own storage rather than from the address; either way, record what you get and whether anything was lost.
+26. **Long work.** Choose many drugs at the startup menu. While the program is busy, type and click. Nothing you typed may be lost or land somewhere unintended.
+27. **Hostile but legal input**: the largest and smallest doses and times the fields accept, a dose at the end of the longest plot, many rows, a drug name pasted rather than typed, a paste of several rows at once.
+28. **A hand-edited address.** Change a value in the address bar to something legal but unusual and reload. The program may refuse it; it must not break.
 
 ---
 
@@ -162,28 +169,29 @@ only the deployed program can answer.
 Open **ten** independent sessions — separate tabs, windows or browser
 contexts, each loading the address fresh so each gets its own session.
 
-28. **Baseline first.** Alone, load one teaching scenario from the Help tab and
-    record the time from pressing the link to the plot being drawn. Do this for
-    three different scenarios, including a gas one. These are your reference
-    times.
-29. **Ten at once, ordinary work.** In all ten sessions, load a teaching
+29. **Baseline first, all ten.** Choose the ten teaching scenarios you will
+    use, at least one of them a gas scenario. One at a time, with no other
+    session open, load each and record the time from pressing the link to the
+    plot being drawn. These ten are your reference times, and step 29 uses the
+    same ten.
+30. **Ten at once, ordinary work.** In all ten sessions, load a teaching
     scenario at the same time — a different one in each. Record each session's
     time to a drawn plot. Report them as a list beside the baselines. A few
     seconds longer is expected; several times longer is a finding.
-30. **One heavy session beside nine ordinary ones.** In session 1, build a
+31. **One heavy session beside nine ordinary ones.** In session 1, build a
     deliberately expensive case: several interacting antiseizure drugs
     (carbamazepine, valproate, lamotrigine, phenytoin) over the longest plot
     the program allows, with the antiseizure interactions option on. While it
     computes, use the other nine normally — change a dose, move a slider, open
     the Help tab. **Does anything in the other nine wait, stall, grey out, or
     disconnect?** That is F10 and it is the finding this section exists for.
-31. **While they wait.** In any session that is waiting, type into a dose cell
+32. **While they wait.** In any session that is waiting, type into a dose cell
     and click a control. When it comes back, is what you typed still there, and
     did your click land where you aimed it?
-32. **Leave them.** Leave all ten open and untouched for an hour. Report which
+33. **Leave them.** Leave all ten open and untouched for an hour. Report which
     are still alive, which offer to reload, which warn before closing, and
     whether each one's case comes back.
-33. **Ten at once, each reloading.** Press F5 in all ten within a few seconds
+34. **Ten at once, each reloading.** Press F5 in all ten within a few seconds
     of each other. Does every one come back with its own case, or do any come
     back empty or with another session's?
 
@@ -218,6 +226,7 @@ Do not report these; they are known, and were decided deliberately.
 - The Visualizer labels the lungs "end-tidal" although it draws the alveolar value. Accepted: clinically end-tidal is taken as alveolar.
 - A physiology slider records 0.5012 where it shows ×0.50. It is the slider's own step; it is invisible in use.
 - The program stops a simulation at an arterial saturation of 50% and says "unsustainable hypoxia". That is deliberate.
+- The outer address bar not showing the case where the site serves the program in a frame. Known, documented, and being worked on.
 - Anything about the deployment's hosting, the repository, or the source.
 
 ---
