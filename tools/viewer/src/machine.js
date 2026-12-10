@@ -332,11 +332,16 @@ const Machine = {
         }
         this.send(kind, gas, value);
     },
-    // A setting the host will make itself: shown until the run carries it
+    // A setting the host will make itself: shown until the run carries it.
+    // Where that setting is itself waiting to be sent, it is sent at the value
+    // shown, since the host cannot make it from a flow it has not been sent
+    // (Devin on PR 1253: nitrous oxide raised, then oxygen lowered, reached
+    // the host as the oxygen alone).
     showSet(setting, value) {
         this.pending[setting] = value;
+        const queued = this.queued && this.queued[setting];
+        if (queued) { queued.value = value; return; }
         (this.pendingAt = this.pendingAt || {})[setting] = this.T;
-        if (this.queued) delete this.queued[setting];
     },
     send(kind, gas, value) {
         this.requests = (this.requests || 0) + 1;

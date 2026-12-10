@@ -508,9 +508,11 @@ gasLivePhysiologyUnkept <- function(s, settings, T, ieRatio = NULL)
   # stanpumpR's limit on physiology events, counted after the rewind drops
   # the later ones and before one at T is replaced (Codex's GasEngineR
   # audit, G7-02)
-  if (!is.null(s$events) &&
-      sum(s$events$Time < T - 1e-9) + 1L > PHYSIOLOGY_EVENT_MAX)
-    stop(sprintf("A case holds at most %d physiology events.", PHYSIOLOGY_EVENT_MAX))
+  # The event at 0 that carries an altitude counts too (Devin on PR 1253)
+  kept <- if (is.null(s$events)) data.frame(Time = numeric(0)) else
+    s$events[s$events$Time < T - 1e-9, "Time", drop = FALSE]
+  gasLiveEventRoom(rbind(kept, data.frame(Time = T)),
+                   if (is.null(altitude)) s$altitude else altitude)
   gasLiveRewind(s, T)
   gasLiveIERatioSet(s, ieRatio)
   first <- is.null(s$events)
@@ -594,6 +596,19 @@ gasLiveEventsAltitude <- function(events, altitude)
   events
 }
 
+# stanpumpR's limit on physiology events (PHYSIOLOGY_EVENT_MAX), counted on
+# the events a change would leave, with the event at 0 that carries an
+# altitude away from sea level (gasLiveEventsAltitude()), so that a case
+# saved and reloaded keeps every one
+gasLiveEventRoom <- function(times, altitude)
+{
+  n <- nrow(times) + (altitude != ALTITUDE_DEFAULT && !any(abs(times$Time) < 1e-9))
+  if (n > PHYSIOLOGY_EVENT_MAX)
+    stop(sprintf("A case holds at most %d physiology events%s.", PHYSIOLOGY_EVENT_MAX,
+                 if (altitude != ALTITUDE_DEFAULT) ", the altitude's event at 0 among them" else ""))
+  invisible()
+}
+
 #' A case taken from a link or a teaching case at one altitude
 #'
 #' The altitude in force at 0 is the case's; a later step in altitude, which
@@ -628,6 +643,8 @@ gasLiveAdoptAltitude <- function(s)
 gasLiveCaseSettings <- function(s, T, ieRatio = NULL, altitude = NULL)
   gasLiveKept(s, {
     T <- gasLiveTime(s, T)
+    if (!is.null(altitude) && !is.null(s$events))
+      gasLiveEventRoom(s$events[s$events$Time <= T + 1e-9, "Time", drop = FALSE], altitude)
     gasLiveRewind(s, T)
     gasLiveIERatioSet(s, ieRatio)
     gasLiveAltitudeSet(s, altitude)

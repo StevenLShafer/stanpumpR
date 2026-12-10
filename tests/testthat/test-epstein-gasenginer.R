@@ -138,3 +138,41 @@ test_that("an inhaled agent's lines are named end-tidal and brain", {
   expect_equal(both("Plasma"), "Plasma (gas: end-tidal)")
   expect_s3_class(gasLegendLabels(data.frame(Drug = "propofol", Site = "Plasma")), "waiver")
 })
+
+# Devin's review of PR 1253
+test_that("a case brought in keeps the oxygen ratio controller's share", {
+  s <- gasLiveNew()
+  DT <- data.frame(Drug = c("ventilation", "nitrousOxide", "oxygen"), Time = 0,
+                   Dose = c(6.2, 2, 0.53), Units = c("L/min (FGC)", "L/min", "L/min"),
+                   stringsAsFactors = FALSE)
+  note <- gasLiveTakeTable(s, DT)
+  o <- s$DT[s$DT$Drug == "oxygen", ]
+  expect_equal(o$Dose[nrow(o)], 0.7)
+  expect_true(any(grepl("ratio controller", note)))
+  # a table already within it is left alone, and says nothing
+  s2 <- gasLiveNew()
+  DT$Dose[3] <- 1
+  expect_false(any(grepl("ratio controller", gasLiveTakeTable(s2, DT))))
+})
+
+test_that("a reopened case draws its volatile, not an older timeline's", {
+  s <- gasLiveNew()
+  gasLiveStart(s)
+  gasLiveSet(s, "sevoflurane", 2, 1)
+  s$agents <- data.frame(Time = c(0, 3), agent = c("sevoflurane", "desflurane"))
+  l <- gasLiveFromLink(gasLiveCaseQuery(s), local = TRUE)
+  expect_equal(l$session$agent, "sevoflurane")
+  expect_equal(l$session$agents$agent, "sevoflurane")
+})
+
+test_that("the altitude's event at 0 counts toward the case's physiology events", {
+  s <- gasLiveNew()
+  gasLiveStart(s)
+  normal <- physiologyEventNormal()
+  ev <- data.frame(Time = seq(0.1, 5, by = 0.1))
+  for (f in PHYSIOLOGY_EVENT_FIELDS) ev[[f]] <- normal[[f]]
+  s$events <- ev
+  expect_equal(nrow(s$events), PHYSIOLOGY_EVENT_MAX)
+  expect_error(gasLiveCaseSettings(s, 6, altitude = 1000), "altitude's event")
+  expect_equal(nrow(s$events), PHYSIOLOGY_EVENT_MAX)
+})

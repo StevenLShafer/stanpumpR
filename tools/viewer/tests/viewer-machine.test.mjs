@@ -964,3 +964,32 @@ test('a live machine screen keeps one volatile agent, and its corner opens the 2
   assert.match(await frame.evaluate(() => document.getElementById('machineWindow').title), /2D view/);
   assert.equal(await frame.evaluate(() => document.getElementById('newWindow').textContent), '3D');
 });
+
+// Devin on PR 1253: nitrous oxide raised, then oxygen lowered before either
+// was sent, reached the host as the oxygen alone; both are sent, nitrous
+// oxide at the value the ratio controller shows
+test('coupled flow changes made before a send all reach the host', { skip }, async t => {
+  const page = await open(t, null);
+  const live = { ...MACHINE, live: { top: 8, flow: 50 } };
+  await page.evaluate(run => new Promise(resolve => {
+    window.controls = [];
+    window.addEventListener('message', e => {
+      const f = document.getElementById('live');
+      if (!f || e.source !== f.contentWindow) return;
+      if (e.data.type === 'stanpumpR-viewer-ready') { f.contentWindow.postMessage({ type: 'stanpumpR-viewer-run', run }, location.origin); resolve(); }
+      if (e.data.type === 'stanpumpR-viewer-control') window.controls.push(e.data.control);
+    });
+    const f = document.createElement('iframe');
+    f.id = 'live'; f.style.width = '1250px'; f.style.height = '780px';
+    f.src = location.pathname + '?t=12&view=machine';
+    document.body.appendChild(f);
+  }), live);
+  const frame = page.frames().find(f => f.url().includes('t=12'));
+  await frame.waitForFunction('Player.run && Machine.built');
+  await frame.evaluate(() => { Player.pause(); Player.seek(100); const k = Machine.index(Machine.T);
+    Machine.set('flow', 'nitrousOxide', 15, k); Machine.set('flow', 'oxygen', 4.5, k); });
+  await page.waitForFunction('window.controls.length >= 2');
+  await page.evaluate(() => new Promise(r => setTimeout(r, 500)));
+  assert.deepEqual(await page.evaluate(() => window.controls.map(c => [c.setting, c.value])),
+                   [['nitrousOxide', 13.5], ['oxygen', 4.5]]);
+});
