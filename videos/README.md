@@ -89,13 +89,20 @@ Stages, each runnable alone (`--values --audio --capture --assemble`):
 | Stage | Needs | Notes |
 |---|---|---|
 | `--values` | Rscript | Resolves `values:` from the package. Writes `cache/values-<nn>.json`. |
-| `--audio` | `ELEVENLABS_API_KEY`, `CLAUDE_SHAFER_VOICE_ID` | Caches by sha256 of (text + voice), so only changed scenes cost money. Records each clip's exact duration. |
+| `--audio` | `ELEVENLABS_API_KEY` | The voice is `videos/build/voice.json` (an id, not a credential). Caches by sha256 of (text + voice), so only changed scenes cost money. Records each clip's exact duration. |
 | `--capture` | `require('playwright')`, Rscript | Starts the app from this working tree and records the scenes timed to the audio. |
 | `--assemble` | `ffmpeg` | Lays the clips on the timeline (never concat: the pauses are silence), muxes, writes `.srt` from the manifest, burns the intended-use strip and the build stamp. |
 
 Playwright and ffmpeg are external prerequisites, as they are for
 `tests/playwright/` and the Visualizer's own test suite. `--check` never needs
-them.
+them. Playwright bundles an ffmpeg for its video recorder, and the build will
+use that one where the system has none — which is what makes this work on a
+machine whose browser-asset CDN is unreachable. `VIDEO_FFMPEG` and
+`VIDEO_CHROMIUM` name others.
+
+**The API key is never written down.** Set `ELEVENLABS_API_KEY` in the
+environment; it is not committed, not logged and not echoed, and `.env` is
+ignored by git.
 
 Each stage leaves what the next one needs in `cache/` (`values-<nn>.json`,
 `capture-<nn>.json`), so the stages really are separately runnable: resolve the

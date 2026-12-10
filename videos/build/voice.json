@@ -1,0 +1,12 @@
+{
+  "note": "Claude Shafer: the series' narrator (docs/video-series.md §7). A voice id is an identifier, not a credential, so it lives here and the series is reproducible from the repository. The ELEVENLABS_API_KEY never does: it is read from the environment and never written down.",
+  "voice": "casSekC9D0wPoQKOX3ct",
+  "chosen": "2026-12-10, by Steven L. Shafer",
+  "model": "eleven_multilingual_v2",
+  "settings": {
+    "stability": 0.55,
+    "similarity_boost": 0.75,
+    "style": 0.1,
+    "use_speaker_boost": true
+  }
+}

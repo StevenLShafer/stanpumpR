@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { repoRoot } from './manifest.mjs';
+import { ffmpegPath } from './voice.mjs';
 
 export const INTENDED_USE =
   'stanpumpR is an advisory simulator intended to facilitate perioperative ' +
@@ -82,7 +83,7 @@ function fontOption() {
 
 function ffmpeg(args) {
   try {
-    execFileSync('ffmpeg', args, { stdio: 'inherit' });
+    execFileSync(ffmpegPath(), args, { stdio: 'inherit' });
   } catch (e) {
     throw new Error(
       'ffmpeg failed or is not installed. It is an external prerequisite ' +

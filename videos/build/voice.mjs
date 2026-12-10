@@ -7,11 +7,22 @@
 
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { interpolate, repoRoot, words, WORDS_PER_MINUTE } from './manifest.mjs';
 
-const MODEL = process.env.ELEVENLABS_MODEL || 'eleven_multilingual_v2';
+// The narrator, committed: videos/build/voice.json holds the voice id, which
+// is an identifier and not a credential.  The API key is never written down.
+export function voiceConfig() {
+  try {
+    return JSON.parse(readFileSync(join(import.meta.dirname, 'voice.json'), 'utf8'));
+  } catch {
+    return {};
+  }
+}
+
+const MODEL = process.env.ELEVENLABS_MODEL || voiceConfig().model || 'eleven_multilingual_v2';
 const ENDPOINT = 'https://api.elevenlabs.io/v1/text-to-speech';
 
 function cacheDir() {
@@ -24,9 +35,28 @@ export function cacheKey(text, voiceId) {
   return createHash('sha256').update(`${MODEL}\u0000${voiceId}\u0000${text}`).digest('hex');
 }
 
-// ffprobe where there is one; otherwise the register's measured rate, which is
-// close enough to plan a timeline and is replaced by the real duration as soon
-// as ffmpeg is installed.
+// An ffmpeg to measure and mux with.  Playwright bundles one for its video
+// recorder, and on a machine whose browser-asset CDN is unreachable that is
+// the only one there is -- so look for it before giving up.  VIDEO_FFMPEG
+// overrides.
+export function ffmpegPath() {
+  if (process.env.VIDEO_FFMPEG) return process.env.VIDEO_FFMPEG;
+  const cache = join(homedir(), 'AppData', 'Local', 'ms-playwright');
+  try {
+    for (const dir of readdirSync(cache).filter(n => n.startsWith('ffmpeg-')).sort().reverse()) {
+      for (const name of ['ffmpeg-win64.exe', 'ffmpeg-linux', 'ffmpeg-mac']) {
+        const exe = join(cache, dir, name);
+        if (existsSync(exe)) return exe;
+      }
+    }
+  } catch {}
+  return 'ffmpeg';
+}
+
+// The clip's real length, which is what the timeline is built on.  ffprobe
+// where there is one; else ffmpeg itself, which prints the duration while
+// refusing to write anything; else the register's estimated rate, which is
+// only ever a plan.
 export function durationMs(file, text) {
   try {
     const out = execFileSync('ffprobe', [
@@ -35,6 +65,22 @@ export function durationMs(file, text) {
     ], { encoding: 'utf8' });
     const seconds = Number(String(out).trim());
     if (Number.isFinite(seconds) && seconds > 0) return Math.round(seconds * 1000);
+  } catch {}
+  try {
+    // ffmpeg writes "Duration: 00:00:12.34, ..." to stderr and exits non-zero
+    // with -f null; both are expected.
+    let text2 = '';
+    try {
+      execFileSync(ffmpegPath(), ['-hide_banner', '-i', file, '-f', 'null', '-'],
+                   { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    } catch (e) {
+      text2 = String(e.stderr || '');
+    }
+    const m = text2.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/);
+    if (m) {
+      const seconds = Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+      if (seconds > 0) return Math.round(seconds * 1000);
+    }
   } catch {}
   return Math.round((words(text) / WORDS_PER_MINUTE) * 60 * 1000);
 }
@@ -65,7 +111,8 @@ export async function synthesize(text, voiceId, { dryRun = false } = {}) {
       model_id: MODEL,
       // The register wants evenness and a little dryness, not performance:
       // high stability, low style exaggeration (docs/video-series.md §7.2).
-      voice_settings: { stability: 0.55, similarity_boost: 0.75, style: 0.1, use_speaker_boost: true }
+      voice_settings: voiceConfig().settings ||
+        { stability: 0.55, similarity_boost: 0.75, style: 0.1, use_speaker_boost: true }
     })
   });
   if (!response.ok) {
@@ -76,7 +123,9 @@ export async function synthesize(text, voiceId, { dryRun = false } = {}) {
 }
 
 export async function narrate(manifest, values, options = {}) {
-  const voiceId = manifest.voice?.id || process.env.CLAUDE_SHAFER_VOICE_ID || '';
+  const voiceId = process.env.CLAUDE_SHAFER_VOICE_ID ||
+    (manifest.voice?.id && !String(manifest.voice.id).includes('${') ? manifest.voice.id : '') ||
+    voiceConfig().voice || '';
   const clips = [];
   for (const scene of manifest.scenes || []) {
     const text = interpolate(scene.narration || '', values);
