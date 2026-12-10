@@ -18,7 +18,10 @@ run_app <- function(config_file = "config.yml") {
     list()
   })
 
-  config <- c(config, DEFAULT_CONFIG[!names(DEFAULT_CONFIG) %in% names(config)])
+  # config.yml where it names a setting, then the environment, then the
+  # package defaults (R/config-environment.R): a host that publishes from git
+  # has no config.yml to write secrets into.
+  config <- configWithEnvironment(config)
   .sprglobals$config <- config
 
   # The Help search's full index, which the deploy workflows build and ship
