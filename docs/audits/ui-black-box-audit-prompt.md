@@ -1,0 +1,190 @@
+# Adversarial audit of stanpumpR's user interface, from the outside
+
+> **For the sender, before this is sent (delete this box from the copy you send).**
+> 1. Decide the address the auditor drives and write it into section 1: production is <https://stanpumpr.io>; a soak deployment has an address of its own. Open it, hover over the **Source** link, and record the commit in its tooltip, so a finding can be tied to a build.
+> 2. Send **no files and no repository link**. That is the point of this audit, and section 2 tells the auditor so.
+> 3. If the auditor has no browser of its own, it cannot do this audit. Do not substitute a source review; there are separate prompts for that.
+> 4. Nothing here is copyrighted or confidential: stanpumpR is MIT and the app is public. No retention check is needed, because nothing is uploaded.
+
+You are one of several independent auditors. The others are different AI systems; you will not see their reports, and they will not see yours.
+
+Your report goes to Claude, which wrote this program. **Claude reproduces every claim before anything is changed.** A claim it cannot reproduce costs time and is set aside, so section 7 matters more than the number of findings. Earlier audits of this program have had real substance and wrong detail in the same finding — invented line numbers, invented quotations, a mechanism that was not the one at work — so state only what you saw, and say plainly when you are inferring.
+
+---
+
+## 1. The target
+
+Drive **`<ADDRESS>`** in a browser. Record the commit from the **Source** link's tooltip and put it at the top of your report.
+
+stanpumpR is an advisory simulator for pharmacokinetic and pharmacodynamic predictions, used in perioperative care, teaching and research. It does not control drug delivery. Judge it against that: a number a clinician could read off the screen and act on is the thing that matters most.
+
+---
+
+## 2. Scope: the program as delivered, and nothing else
+
+**Do not read the source.** Do not clone the repository, do not open GitHub, do not search for the project's code, do not reason from file names. If you already know this codebase, set that aside: a finding justified by the source is out of scope here, because other audits cover that ground and this one exists to find what the code reviews cannot see.
+
+Everything you need is in the running program: the Simulator tab, the Help tab (which prints each drug's own model parameters, its sources and its therapeutic range), the References panel under the plot, the Drug Library, and the address bar.
+
+You may use a calculator, a spreadsheet, or your own arithmetic. You are encouraged to.
+
+---
+
+## 3. What counts as a failure
+
+Wider than "it crashed". An earlier black-box audit spent thirty hours, made ninety-five checks, counted only disconnections as failures, and found one lead. Count all of these:
+
+| # | Failure |
+|---|---|
+| F1 | The session disconnects, or the page offers to reload. |
+| F2 | The plot area shows an error, or goes blank where a curve is expected. |
+| F3 | **A displayed number disagrees with an expectation in section 5.** |
+| F4 | The server stays busy for more than **60 seconds** on an ordinary action (one drug, one dose, a default plot). Record the time. |
+| F5 | **Something the user typed is lost**, or is silently changed to something else, after any action. |
+| F6 | The program reaches a state the user cannot get out of without reloading. |
+| F7 | A control does nothing, or does something other than its label says. |
+| F8 | A link copied from the address bar does not reopen the same case. |
+| F9 | A number is displayed with more precision than it can possibly carry, or in units the label contradicts. |
+
+F3 and F5 are the ones earlier audits of this kind missed. Spend your time there.
+
+---
+
+## 4. Rules of engagement
+
+- **Do not run Single Paper Review on the operator's shared key.** Each review costs real money and the shared key is capped at 200 a month. Look at the tab, read what it says, and stop before Review unless you supply your own key.
+- **Do not send email to anyone but yourself** from the Export panel.
+- **Do not enter real patient data.** The program collects none; keep it that way.
+- **One browser, paced like a person.** Do not load-test. Sessions share a worker, so hammering it degrades the thing you are measuring and affects other users.
+- Do not change the Drug Library in ways you cannot undo, and say so if you do.
+
+---
+
+## 5. The computational checks: invariants you can test without any reference
+
+This is the heart of the audit. You have no reference implementation, so test properties that must hold whatever the model is. Each is checkable from the hover readout, the dose table and the exported spreadsheet.
+
+### 5.1 Linearity (most drugs)
+
+For an ordinary intravenous drug — propofol, fentanyl, remifentanil, rocuronium, midazolam:
+
+1. **Dose proportionality.** Double every dose; every concentration at every time must double **exactly**. Halve it; everything halves.
+2. **Superposition.** Run a bolus at 0 alone; run a bolus at 30 alone; run both together. At any time, the third must equal the sum of the first two.
+3. **Time shift.** Move every dose 60 minutes later and extend the plot; the curve must be the same shape, shifted by exactly 60 minutes.
+4. **Zero.** A dose of 0 gives a concentration of 0 everywhere.
+
+### 5.2 Where linearity must *fail* — and failing is correct
+
+These must **not** be dose-proportional. A drug here that scales linearly is a finding, as much as a linear drug that does not:
+
+- Saturable elimination: **phenytoin**, **voriconazole**, **GHB**, **exenatide**, **cetagliptin**, **linagliptin**, **vildagliptin**.
+- Dose-dependent bioavailability: **gabapentin**, **sertraline**, **paroxetine**, sublingual **buprenorphine**.
+- The inhaled agents, whose uptake is coupled between gases.
+- **Warfarin**'s INR and **heparinCPB**'s ACT, which are not concentrations at all.
+
+### 5.3 Units
+
+5. Switching a drug's concentration units between **mcg/mL** and **ng/mL** must multiply every displayed number by exactly 1000 — the curve, the hover, the band, the threshold, and any target already typed. A target that does not convert is F5.
+6. A dose in **mg** and the same dose in **mcg** (×1000) must give the same curve.
+7. A **mg/kg** dose at the stated weight must equal the absolute dose in mg. Check it in the exported dose table.
+
+### 5.4 The patient
+
+8. **Body surface area** shown in the Patient Profile should be Mosteller's: `sqrt(height_cm x weight_kg / 3600)`. Check two or three patients by hand.
+9. Changing weight, height, age or sex must change the curve for a drug whose help page lists that covariate, and must **not** change it for a drug whose help page lists none.
+10. **The physiology sliders at normal must change nothing.** Move one away and back; the curve must return exactly.
+
+### 5.5 Time
+
+11. The same case displayed in **minutes, hours and days** must be the same case. Max time in one unit must equal the same number of minutes in another.
+12. **Clock time against elapsed time.** Enter a case in elapsed time; switch Time Display to actual time with a Procedure start; the doses must land at the corresponding clock times and the curve must not move.
+
+### 5.6 Target-controlled infusion
+
+13. A **plasma target** must be reached and held: after the first minutes, plasma sits at the target.
+14. An **effect-site target** must bring the effect site to the target and hold it; plasma overshoots first. If either settles somewhere other than the target, that is F3 and is important.
+
+### 5.7 Metabolites
+
+15. A metabolite is zero before the parent's first dose, and zero everywhere if the parent's dose is zero.
+
+### 5.8 The gas engine
+
+16. On air, **FiO2 reads 20.9%** — at sea level and at altitude alike, because the panel is per cent of dry gas.
+17. **MAC tracks the agent.** With one agent, the ratio of the MAC panel to that agent's end-tidal panel must be the **same at every time** — read both off the hover at three or four times well apart. You do not need to know the agent's MAC value for this; only that the ratio does not drift.
+18. **MAC is additive.** Run agent A alone, then agent B alone, then both together, keeping each one's setting the same in all three. At any time, the summed MAC of the third run must equal the sum of the first two, within the small difference the second gas effect makes.
+19. Turning every vaporizer to 0 must take the agents to 0 and the MAC with them.
+
+### 5.9 Given values
+
+These are what the program intends. A disagreement is either a defect or a stale specification; report it and it will be adjudicated.
+
+To reach the gas panels: put a 70 kg patient in the Patient Profile and add an
+inhaled anesthetic, or a ventilation row, to the dose table. The program then
+fills in a ventilator and air by itself; leave both as it sets them, and set
+the vaporizer to 0 so only the carrier gases are running.
+
+| Setting | Expected |
+|---|---|
+| 70 kg, the ventilation and air the program adds, vaporizer 0 | end-tidal CO2 ≈ 35.1 mmHg, arterial CO2 ≈ 40 mmHg |
+| The same, once settled | SpO2 ≈ 95% |
+| Air, at any altitude | FiO2 20.9% |
+
+If the program does not add a ventilator and air by itself when you add the
+agent, that is a finding in its own right.
+
+---
+
+## 6. The interface itself
+
+20. **Typing survives.** Type into a dose cell, then click elsewhere, open a dialog, change a slider, switch tabs. The entry must still be there, unchanged.
+21. **Undo and redo** (Ctrl+Z, Ctrl+Y) must step through dose-table edits and never skip or duplicate one.
+22. **Cancel means cancel.** Every dialog: Cancel must leave nothing changed; Apply must leave exactly what was shown.
+23. **Every Graph Option** toggles on and off and returns the plot to what it was.
+24. **The address bar is the case.** Make a case, copy the address, open it in a new tab: identical plot, identical tables. Then press F5 and check again.
+25. **Long work.** Choose many drugs at the startup menu. While the program is busy, type and click. Nothing you typed may be lost or land somewhere unintended.
+26. **Hostile but legal input**: the largest and smallest doses and times the fields accept, a dose at the end of the longest plot, many rows, a drug name pasted rather than typed, a paste of several rows at once.
+27. **A hand-edited address.** Change a value in the address bar to something legal but unusual and reload. The program may refuse it; it must not break.
+
+---
+
+## 7. Rules of evidence
+
+Every finding gets all of this, or it cannot be reproduced and will be set aside:
+
+1. **Title** — one line.
+2. **Failure class** — F1 to F9 above.
+3. **Severity** — would a clinician act on a wrong number (high), is it a stuck state (medium), is it cosmetic (low)?
+4. **Exact steps from a fresh page load.** Every field, every value, every click, in order. Assume the reader starts with an empty program.
+5. **Expected** and **observed**, as numbers where they are numbers.
+6. **How often** — "3 of 3 attempts", not "sometimes".
+7. **Screenshot** of the moment.
+8. **Browser and operating system**, and the commit from the Source tooltip.
+
+Do not report anything you did not see yourself. If you believe something is wrong but could not make it happen, say so under a separate heading, **Suspicions**, and it will be read in that spirit.
+
+---
+
+## 8. Out of scope, and already decided
+
+Do not report these; they are known, and were decided deliberately.
+
+- The plasma line is blank by default on some panels. That is a setting, not a fault.
+- After a change of **altitude** within a run, the alveolar gases briefly sum to less than the pressure available; after a change of **body temperature**, a little nitrogen is left over. Both are accepted and documented.
+- The Visualizer labels the lungs "end-tidal" although it draws the alveolar value. Accepted: clinically end-tidal is taken as alveolar.
+- A physiology slider records 0.5012 where it shows ×0.50. It is the slider's own step; it is invisible in use.
+- The program stops a simulation at an arterial saturation of 50% and says "unsustainable hypoxia". That is deliberate.
+- Anything about the deployment's hosting, the repository, or the source.
+
+---
+
+## 9. What this audit does not cover
+
+So that nobody mistakes it for complete:
+
+- **Concurrency.** One browser cannot test many simultaneous users.
+- **Long sessions.** The idle timeout and what happens after an hour untouched need wall-clock time, not clicks.
+- **Other browsers and devices**, unless you say which you used.
+- **Email and Single Paper Review**, which section 4 puts out of bounds.
+
+If you have time left after sections 5 and 6, say so in your report rather than filling it with section 3 boundary-value typing: earlier audits found that ground already hardened.
