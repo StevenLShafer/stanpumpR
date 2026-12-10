@@ -59,6 +59,9 @@ That session ran it the same day on Shafer's computer and recorded it on the car
   - NONMEM 7.5.1, FOCE with interaction.
   - Both moieties fitted together, the metabolite formed from all of the parent's clearance. The paper fitted the metabolite afterwards, from each patient's post hoc parent.
   - The omegas were added one at a time, starting with all of them at 0.
+- **Only the omegas and sigmas are new.** Shafer, 2026-12-09: "Use the THETA estimates that we published. The new models fixed the structural parameters to those reported by Bouillon. The only new parameters should be OMEGA and SIGMA."
+  - The library's `amiodarone` and `desethylamiodarone` already run on Table II's typical values (`R/drugs_amiodarone.R`, `R/drugs_desethylamiodarone.R`), so the re-estimate changes nothing in them.
+  - The full fits tried before this method, which also estimated the typical values, are not used. The card mentions them only to say so.
 - **Four fits.** The paper's 76 patients and all 109, each with two residual models:
   - log-transformed, the form stanpumpR's update uses;
   - the paper's own: proportional plus additive for the parent, proportional for the metabolite.
@@ -210,7 +213,7 @@ Integrating that uncertainty out gives a Student-t distribution in place of the 
 
 **[decision] for Shafer.** Three questions:
 
-- Should amiodarone carry its own values once per-drug values are adopted? Settled in principle: the card carries them, with where they came from (PR #1257). Which of its four fits the update would use is a `[decision]` on the card.
+- Should amiodarone carry its own values once per-drug values are adopted? Settled in principle: the card carries them, with where they came from (PR #1257). The typical values are the published ones, and only the omegas and sigmas are new (Shafer, 2026-12-09, above). Every one of the four fits is on that footing. Which of them the update would use (the paper's 76 patients or all 109, a log-transformed residual or the paper's error model) is a `[decision]` on the card.
 - Should a drug's omega and sigma be used as fixed values, or with their uncertainty, as Student-t forms? If with their uncertainty, should the degrees of freedom come from the library-wide spread between studies (the table) or be set per drug?
 - For a drug with several published models, should the spread between them set its degrees of freedom?
 
