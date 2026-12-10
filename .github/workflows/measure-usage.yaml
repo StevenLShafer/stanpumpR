@@ -38,9 +38,15 @@ permissions:
 jobs:
   measure:
     runs-on: ubuntu-24.04
+    # The credentials live in the production environment, so the report has to
+    # name it, and GitHub writes a deployment record for any job that does
+    # (Devin's review of PR 1255).  The record is this report, not a release:
+    # it carries no url, so it cannot be mistaken for the live site, and a
+    # look at the environment's history will show it.  To keep that history to
+    # real deploys, copy SHINY_TOKEN and SHINY_SECRET into an environment of
+    # its own and name it here instead.
     environment:
       name: production
-      url: https://stanpumpr.io
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -54,21 +60,31 @@ jobs:
         run: install.packages("rsconnect")
         shell: Rscript {0}
 
-      # The production deploys in the window, newest first, as ISO times.  A
-      # run that succeeded may still have deployed nothing (it deploys only a
-      # commit whose own check has passed), so this is an upper bound on the
-      # restarts, and the report says so.
-      - name: List the production deploys
+      # When the application was actually restarted, which is NOT when the run
+      # was created: a run checks out, installs the package from GitHub and
+      # builds the help search index before it deploys, which is tens of
+      # minutes, easily a different hour (Devin's review of PR 1255).  So the
+      # time taken is the completion of the deploy step itself, and only where
+      # that step really ran -- a run deploys nothing when no commit after the
+      # one it was triggered by has passed its check, and skips the step.  So
+      # these are the restarts themselves, not an upper bound on them.
+      - name: When production was restarted
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DAYS: ${{ inputs.days }}
         run: |
           set -euo pipefail
           since=$(date -u -d "-${DAYS} days" +%Y-%m-%dT%H:%M:%SZ)
-          gh api --paginate \
+          : > deploys.txt
+          runs=$(gh api --paginate \
             "repos/$GITHUB_REPOSITORY/actions/workflows/shiny-deploy-production.yaml/runs?status=success&per_page=100" \
-            --jq '.workflow_runs[] | select(.created_at > "'"$since"'") | .created_at' > deploys.txt || true
-          echo "deploys found: $(wc -l < deploys.txt)"
+            --jq '.workflow_runs[] | select(.created_at > "'"$since"'") | .id')
+          for id in $runs; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" \
+              --jq '.jobs[].steps[]? | select(.name == "Authorize and deploy app" and .conclusion == "success") | .completed_at' \
+              >> deploys.txt || echo "::warning::could not read the steps of run $id"
+          done
+          echo "runs that deployed: $(wc -l < deploys.txt)"
 
       - name: Measure
         env:
@@ -161,29 +177,31 @@ jobs:
             summary("| hours with any use | ", nrow(busy), " (", round(100 * nrow(busy) / max(nrow(series), 1)), "%) |")
             summary("| busiest hour | ", if (nrow(busy)) format(busy$when[which.max(busy$value)], "%Y-%m-%d %H:00 UTC") else "-",
                     " (", if (nrow(busy)) max(busy$value) else 0, ") |")
-            if (nrow(busy)) {
-              byhour <- tapply(busy$value, format(busy$when, "%H"), sum)
-              quiet <- names(sort(byhour))[1:min(3, length(byhour))]
-              summary("| quietest hours of the day (UTC) | ", paste0(quiet, ":00", collapse = ", "), " |")
-            }
+            # Over the WHOLE series, not just the hours with use: an hour
+            # nobody ever uses is exactly what a daily promotion wants, and
+            # taking the ranking from `busy` dropped it and recommended an
+            # hour that has users (Devin's review of PR 1255).
+            byhour <- tapply(series$value, format(series$when, "%H", tz = "UTC"), sum)
+            quiet <- names(sort(byhour))[1:min(3, length(byhour))]
+            summary("| quietest hours of the day (UTC) | ", paste0(quiet, ":00", collapse = ", "), " |")
             summary("")
             if (length(deploys)) {
               # a deploy landed on somebody if its own hour had any use
-              hour <- function(x) as.POSIXct(format(x, "%Y-%m-%d %H:00:00"), tz = "UTC")
+              hour <- function(x) as.POSIXct(format(x, "%Y-%m-%d %H:00:00", tz = "UTC"), tz = "UTC")
               used <- hour(series$when)[series$value > 0]
               hit <- sum(hour(deploys) %in% used)
               summary("### Deploys")
               summary("")
               summary("| | |")
               summary("|---|---|")
-              summary("| successful deploy runs in the window | ", length(deploys), " |")
-              summary("| that ran in an hour with any use | **", hit, "** (",
+              summary("| restarts of production in the window | ", length(deploys), " |")
+              summary("| in an hour with any use | **", hit, "** (",
                       round(100 * hit / length(deploys)), "%) |")
               summary("")
-              summary("A deploy run that succeeded may still have deployed nothing — it deploys only a",
-                      " commit whose own check has passed — so that is an upper bound on the restarts.",
-                      " Use is measured by the hour, so a deploy counted as landing on somebody may have",
-                      " missed them by minutes; it is an upper bound too.")
+              summary("Each of those is a real restart: the time is the deploy step's own completion,",
+                      " and a run that deployed nothing is not counted. Use is measured by the hour,",
+                      " though, so a restart counted as landing on somebody may have missed them by",
+                      " minutes, and one counted as missing them may have caught the end of an hour.")
             }
           }
           summary("")
