@@ -39,6 +39,11 @@ export function buildTimeline(manifest, clips, values) {
       });
     }
     if (scene.highlight) actions.push({ do: 'highlight', ...scene.highlight });
+    // `focus` is the choreography (Shafer, 2026-12-09: zoom in on the dose
+    // table, out to full, in on the graph, to the X axis, pan to the Y axis,
+    // pan to the legend...).  `on` is either a DOM selector the app owns, or
+    // a named region of the plot from plot-geometry.json, or "full".
+    if (scene.focus) actions.push({ do: 'focus', ...(typeof scene.focus === 'string' ? { on: scene.focus } : scene.focus) });
     if (scene.wait === 'idle') actions.push({ do: 'waitIdle' });
 
     // `watch_seconds`: the narrator stops and lets the picture run (Shafer,
@@ -154,13 +159,32 @@ async function waitIdle(page, timeoutMs = 120000) {
   await page.waitForTimeout(SETTLE_MS);
 }
 
-// The app's own toasts ("Loaded: ...", the gas rules' notices) are true to the
-// program and wrong for a film: they appear over the lower right for several
-// seconds after a scenario link opens. Take them out of the frame for the
+// The app's own toasts and busy indicators are true to the program and wrong
+// for a film: a scenario link raises "Loaded: ..." over the lower right, and
+// Shiny draws a spinner over an output while it recalculates, which a zoom
+// then magnifies into the middle of the picture. Both are suppressed for the
 // capture only; nothing about the simulation changes.
-async function hideNotifications(page) {
+async function quietTheApp(page) {
   await page.addStyleTag({
-    content: '#shiny-notification-panel { display: none !important; }'
+    content: `
+      #shiny-notification-panel { display: none !important; }
+      .recalculating::after, .recalculating::before { display: none !important; }
+      .recalculating { opacity: 1 !important; filter: none !important; }
+      .shiny-busy-indicator, shiny-busy-indicator,
+      .shiny-spinner-output-container > .shiny-spinner-placeholder,
+      #shiny-busy-indicator { display: none !important; }
+      html.shiny-busy::after, body.shiny-busy::after { display: none !important; }
+      :root { --shiny-spinner-url: none; }
+      /* shinycssloaders, which is what the app actually uses: a blue three-bar
+         loader sitting over the plot. A zoom magnifies it into the middle of
+         the picture, which is how it was found. */
+      .load-container, .loader, [id^="spinner-"] { display: none !important; }
+      /* The Working cover (inst/www/app.js): the app tells a user it is
+         thinking, which is right for a user and wrong for a film. The waits
+         are cut, so the cover must never be in frame (Shafer, 2026-12-09:
+         "the waiting screens should be edited out"). */
+      #working-cover { display: none !important; }
+    `
   }).catch(() => {});
 }
 
@@ -186,6 +210,80 @@ async function highlight(page, step, geometry) {
     img.style.transform = `scale(${scale})`;
   }, region);
 }
+
+// Zoom to a named thing, panning from wherever the camera was.  The page is
+// the camera: a CSS transform on <body>, transitioned, so a pan costs nothing
+// and stays sharp (docs/video-series.md §3.4).
+//
+//   focus: full                 the whole screen
+//   focus: "#doseGrid"          a DOM element the app owns
+//   focus: { on: xaxis }        a named region of the plot (plot-geometry.json)
+//   focus: { on: curves, seconds: 1.5 }   the pan's own duration
+const FOCUS_MAX_SCALE = 3.2;
+
+async function focusOn(page, step, geometry) {
+  const on = String(step.on || 'full');
+  const seconds = Number(step.seconds || 1.2);
+  const region = (on === 'full' || on === 'screen' || on.startsWith('#') || on.startsWith('.'))
+    ? null
+    : (geometry?.regions?.[on] || geometry?.panels?.[on] || null);
+
+  if (region === null && !(on === 'full' || on === 'screen' || on.startsWith('#') || on.startsWith('.'))) {
+    console.warn(`  focus: no region called "${on}" in plot-geometry.json; the camera stays put`);
+    return;
+  }
+
+  // Everything is measured INSIDE the page, with the camera's transform
+  // momentarily cleared: getBoundingClientRect() reports post-transform
+  // coordinates, so measuring while zoomed made each focus compound the last
+  // and the second one flew off the screen. Clearing and restoring within one
+  // evaluate() is invisible, because nothing paints until it returns.
+  const ok = await page.evaluate(({ on, region, seconds, max, pad }) => {
+    const body = document.body;
+    const previous = body.style.transform;
+    body.style.transition = 'none';
+    body.style.transform = 'none';
+
+    let rect = null;
+    if (on === 'full' || on === 'screen') {
+      rect = null;                                   // the whole screen
+    } else if (on.startsWith('#') || on.startsWith('.')) {
+      const el = document.querySelector(on);
+      if (el) rect = el.getBoundingClientRect();
+    } else {
+      const plot = document.querySelector('#PlotSimulation');
+      if (plot) {
+        const p = plot.getBoundingClientRect();
+        rect = { x: p.left + region.x * p.width, y: p.top + region.y * p.height,
+                 width: region.w * p.width, height: region.h * p.height };
+      }
+    }
+
+    body.style.transform = previous;                 // put the camera back
+    void body.offsetWidth;                           // settle before easing
+    body.style.transition = `transform ${seconds}s ease-in-out`;
+    body.style.transformOrigin = '0 0';
+
+    if (on === 'full' || on === 'screen') { body.style.transform = 'none'; return true; }
+    if (!rect || !rect.width || !rect.height) { return false; }
+
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const w = rect.width * (1 + pad * 2), h = rect.height * (1 + pad * 2);
+    const scale = Math.min(vw / w, vh / h, max);
+    const cx = (rect.x ?? rect.left) + rect.width / 2;
+    const cy = (rect.y ?? rect.top) + rect.height / 2;
+    body.style.transform =
+      `translate(${vw / 2 - cx * scale}px, ${vh / 2 - cy * scale}px) scale(${scale})`;
+    return true;
+  }, { on, region, seconds, max: FOCUS_MAX_SCALE, pad: 0.06 });
+
+  if (!ok) console.warn(`  focus: nothing to focus on for "${on}"; the camera stays put`);
+  await page.waitForTimeout(seconds * 1000);
+}
+
+// Exported so a calibration run can verify the camera by screenshot without
+// recording a whole episode.
+export const __focusForTest = focusOn;
 
 async function releaseHighlight(page) {
   await page.evaluate(() => {
@@ -261,7 +359,7 @@ export async function capture(manifest, timeline, values, { port = 7450, out } =
       for (const action of step.actions) {
         if (action.do === 'open') {
           await page.goto(`${base}/${String(action.url).replace(/^\/+/, '')}`);
-          await hideNotifications(page);
+          await quietTheApp(page);
           await waitIdle(page);
         } else if (action.do === 'waitIdle') {
           await waitIdle(page);
@@ -271,12 +369,14 @@ export async function capture(manifest, timeline, values, { port = 7450, out } =
           await addDoseRow(page, action.row);
         } else if (action.do === 'openHelp') {
           await page.goto(`${base}/?help=drugs/${encodeURIComponent(action.drug)}`);
-          await hideNotifications(page);
+          await quietTheApp(page);
           await waitIdle(page);
         } else if (action.do === 'hover') {
           await hoverPlot(page, action, geometry);
         } else if (action.do === 'highlight') {
           await highlight(page, action, geometry);
+        } else if (action.do === 'focus') {
+          await focusOn(page, action, geometry);
         }
       }
       // Hold the frame for the rest of the scene's hold — its narration and

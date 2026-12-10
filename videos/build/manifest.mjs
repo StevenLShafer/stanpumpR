@@ -14,7 +14,14 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readStoryboard } from './storyboard.mjs';
 
-export const WORDS_PER_MINUTE = 140;   // measured on this register, not a guess
+// The narration is not to be rushed (Shafer, 2026-12-09): the register is
+// measured, curious and a little bemused, which is slower than ordinary
+// speech.  130 words a minute is a documentary narrator's pace with the
+// pauses that register needs; 140 was optimistic, and since fifteen minutes
+// is a HARD limit the estimate has to err long rather than short.  It is only
+// an estimate: once a scene has been synthesized the clip's own duration is
+// what counts, everywhere.
+export const WORDS_PER_MINUTE = 130;
 
 // Rscript is not on PATH on the maintainer's Windows machine; the grids suite
 // takes the same environment variable.

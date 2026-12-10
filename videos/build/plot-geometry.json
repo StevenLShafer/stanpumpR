@@ -1,11 +1,37 @@
 {
-  "note": "Fractions of #PlotSimulation, measured from the rendered plot of the propofol-bolus scenario.",
+  "note": "Fractions of #PlotSimulation. panels and legend measured from the rendered propofol-bolus plot (the ink and the panel|legend gutter); the axis strips and the curve area are derived from the panel box, ggplot's layout being stable.",
   "panels": {
     "propofol": {
       "x": 0.0244,
       "y": 0.0261,
-      "w": 0.9511,
-      "h": 0.5588
+      "w": 0.7644,
+      "h": 0.5589
+    }
+  },
+  "regions": {
+    "curves": {
+      "x": 0.1773,
+      "y": 0.0261,
+      "w": 0.6115,
+      "h": 0.4136
+    },
+    "yaxis": {
+      "x": 0.0244,
+      "y": 0.0261,
+      "w": 0.214,
+      "h": 0.4136
+    },
+    "xaxis": {
+      "x": 0.1773,
+      "y": 0.462,
+      "w": 0.6115,
+      "h": 0.123
+    },
+    "legend": {
+      "x": 0.8103,
+      "y": 0.0261,
+      "w": 0.1653,
+      "h": 0.5589
     }
   }
 }

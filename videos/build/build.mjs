@@ -227,9 +227,15 @@ async function main() {
       console.log(`  captions: ${srt}`);
       const out = assemble(manifest, shot, clips, videoPath, { commit: buildCommit() });
       console.log(`  film: ${out}`);
-      const target = Number(manifest.runtime_target_minutes || 15);
-      if (shot.totalMs / 60000 > target) {
-        console.log(`  WARNING: the film runs ${(shot.totalMs / 60000).toFixed(1)} min against a ${target} min contract`);
+      // Fifteen minutes is a hard limit, set by what a resident will watch
+      // (Shafer, 2026-12-09), so a film that exceeds it fails rather than
+      // warns.  The narration is not the thing to shorten: split the episode.
+      const limit = Number(manifest.runtime_max_minutes || manifest.runtime_target_minutes || 15);
+      if (shot.totalMs / 60000 > limit) {
+        throw new Error(
+          `the film runs ${(shot.totalMs / 60000).toFixed(1)} min against a ${limit} min limit. ` +
+          'Split the episode; do not speed the narration up.'
+        );
       }
     }
   }
