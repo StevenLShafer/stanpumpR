@@ -267,3 +267,49 @@ test_that("Opioid sensitivity moves transduction, not physical occupancy", {
   focc <- function(s) tail(orInteractionSeries(t, ce2, meac, "none", s)$rho[, 2], 1)
   expect_gt(focc(-1), focc(0)); expect_gt(focc(0), focc(1))
 })
+
+# Devin's audit for Charles Minto (2026-12-09, of c4f33b5).  Each failed on
+# 627d942b.
+orEntry <- function(drug, t, ce, meac = 0, units = "ng") {
+  w <- data.frame(Time = t); w[["Effect Site"]] <- ce
+  list(drug = drug, wide = w, MEAC = meac, Concentration.Units = units)
+}
+
+test_that("the Opioid tolerance factor is applied once", {
+  t <- seq(0, 60, by = 1)
+  for (tol in c("mild", "somewhat", "high")) {
+    f <- OPIOID_TOLERANCE_FACTORS[[tol]]
+    # an entry's MEAC carries the factor (opioidToleranceDefaults()); at the
+    # same multiple of it the tolerant patient's analgesia is the naive one's
+    naive    <- opioidReceptorSeries(list(orEntry("fentanyl", t, rep(1.2, length(t)), 0.6),
+                                          orEntry("naloxone", t, rep(0, length(t)))), "none")
+    tolerant <- opioidReceptorSeries(list(orEntry("fentanyl", t, rep(1.2 * f, length(t)), 0.6 * f),
+                                          orEntry("naloxone", t, rep(0, length(t)))), tol)
+    expect_equal(tolerant$analgesia, naive$analgesia, tolerance = 1e-12)
+  }
+})
+
+test_that("the available drive is in MEAC units and sees naloxone and buprenorphine", {
+  t <- seq(0, 1200, by = 2)
+  alone <- opioidReceptorSeries(list(orEntry("fentanyl", t, rep(1.5, length(t)), 0.6),
+                                     orEntry("naloxone", t, rep(0, length(t)))))
+  expect_equal(alone$availableDrive[length(t)], 1.5 / 0.6, tolerance = 1e-9)
+  blocked <- opioidReceptorSeries(list(orEntry("fentanyl", t, rep(1.5, length(t)), 0.6),
+                                       orEntry("naloxone", t, rep(10, length(t)))))
+  expect_lt(blocked$availableDrive[length(t)], 0.5 * alone$availableDrive[length(t)])
+  bup <- opioidReceptorSeries(list(orEntry("fentanyl", t, rep(1.5, length(t)), 0.6),
+                                   orEntry("buprenorphine", t, rep(2, length(t)))))
+  expect_lt(bup$availableDrive[length(t)], 0.5 * alone$availableDrive[length(t)])
+})
+
+test_that("buprenorphine's analgesic efficacy never exceeds a full agonist's", {
+  p <- orLigandParams("buprenorphine", theta = OPIOID_SENSITIVITY_MIN)
+  expect_lte(p$eAnalg, 1)
+})
+
+test_that("buprenorphine and naloxone are read in ng/mL whatever the units shown", {
+  t <- seq(0, 600, by = 2)
+  ng  <- opioidReceptorSeries(list(orEntry("buprenorphine", t, rep(0.4, length(t)), units = "ng")))
+  mcg <- opioidReceptorSeries(list(orEntry("buprenorphine", t, rep(0.0004, length(t)), units = "mcg")))
+  expect_equal(mcg$rho, ng$rho, tolerance = 1e-9)
+})

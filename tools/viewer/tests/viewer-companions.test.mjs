@@ -423,12 +423,17 @@ test('a reloaded companion tells its first window the view it shows again', { sk
   const page = await hub(t);
   const comp = await openCompanion(t, page);
   await comp.bringToFront();
+  // the key reaches the companion only once it has the focus; on a slow CI
+  // runner the hub then heard of the change after the 5 s this waited
+  // (viewer-tests on #1251, where the same code had passed a commit earlier)
+  await comp.waitForFunction('document.hasFocus()', { timeout: 10000 });
   await comp.keyboard.press('v');
-  await page.waitForFunction('Companions.list[0].view === "2d"', { timeout: 5000 });
+  await comp.waitForFunction('Player.view === "2d"', { timeout: 10000 });
+  await page.waitForFunction('Companions.list[0].view === "2d"', { timeout: 10000 });
   await comp.reload({ waitUntil: 'load' });
   await comp.waitForFunction('typeof Player !== "undefined" && Player.run && Clock.shared', { timeout: 10000 });
   assert.equal(await comp.evaluate(() => Player.view), '3d');
-  await page.waitForFunction('Companions.list[0].view === "3d"', { timeout: 5000 });
+  await page.waitForFunction('Companions.list[0].view === "3d"', { timeout: 10000 });
   const before = (await browser.pages()).length;
   await page.bringToFront();
   await page.keyboard.press('w');

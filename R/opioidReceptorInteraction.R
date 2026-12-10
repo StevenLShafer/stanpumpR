@@ -343,7 +343,10 @@ orLigandParams <- function(drug, meac = 0, theta = 0)
     if (isTRUE(as.logical(row$slow))) {
       alphaV <- orInvLogit((1 - theta) * orLogit(row$alphaV_naive) +
                            theta * orLogit(row$alphaV_chronic))
-      eAnalg <- exp((1 - theta) * log(row$eAnalg_naive) + theta * log(row$eAnalg_chronic))
+      # held to a full agonist's efficacy: a sensitivity offset (theta below 0)
+      # extrapolated buprenorphine's 0.70 to 1.195, more than a full agonist
+      # (Devin's audit for Charles Minto, 2026-12-09)
+      eAnalg <- min(1, exp((1 - theta) * log(row$eAnalg_naive) + theta * log(row$eAnalg_chronic)))
       list(slow = TRUE, kon = row$koff / KD, koff = row$koff, C50 = KD,
            tauV = alphaV / (1 - alphaV), eAnalg = eAnalg)
     } else {
@@ -414,7 +417,14 @@ orInteractionSeries <- function(times, ceList, meacList = NULL, toleranceLevel =
   analgesia   <- as.numeric(oc$rho %*% eAnalg) / OR_RHO_STAR
   agonist <- !slow & eAnalg > 0                          # fast full agonists
   rhoAgonist <- if (any(agonist)) rowSums(oc$rho[, agonist, drop = FALSE]) else numeric(length(times))
-  availableDrive <- rhoAgonist / oc$rho0                 # exact unblocked-equiv drive (odds)
+  # The unblocked-equivalent drive is the fast agonists' OCCUPANCY odds
+  # (orAvailableDrive()), in MEAC units: a full agonist alone at C has odds
+  # C/K_D = C/(4 MEAC), so times OR_FULL_AGONIST_KD_FACTOR it reads C/MEAC.
+  # It was rhoAgonist/rho0, in which the free pool cancels both the
+  # buprenorphine and the naloxone blockade, leaving Ce/K_D whatever else was
+  # bound, on a scale 4 times too small for the panel's MEAC axis (Devin's
+  # audit for Charles Minto, 2026-12-09)
+  availableDrive <- OR_FULL_AGONIST_KD_FACTOR * orAvailableDrive(rhoAgonist)
 
   list(ligands = drugs, slow = slow, eAnalg = eAnalg,
        rho = oc$rho, rho0 = oc$rho0,
@@ -434,7 +444,13 @@ opioidReceptorSeries <- function(drugs, opioidTolerance = "none", sensitivity = 
   # the sensitivity offset does not change; orInteractionSeries applies it.
   theta <- orToleranceTheta(tol)
   isCompanion <- function(d) isTRUE(tryCatch(isAlternativeModelEntry(d), error = function(e) FALSE))
-  meacOf <- function(d) if (is.null(d$MEAC) || is.na(d$MEAC)) 0 else d$MEAC
+  # A drug entry's MEAC already carries the tolerance factor
+  # (opioidToleranceDefaults()), which orLigandParams() applies again through
+  # theta, so the naive MEAC is passed: tolerance had shifted a full agonist's
+  # K_D by 2.25, 4 and 9 times where it means 1.5, 2 and 3 (Devin's audit for
+  # Charles Minto, 2026-12-09)
+  meacOf <- function(d) if (is.null(d$MEAC) || is.na(d$MEAC)) 0 else
+    d$MEAC / OR_TOLERANCE_FACTORS[[tol]]
   own <- Filter(function(d)
     !is.null(d$wide) && ("Effect Site" %in% names(d$wide)) && !is.null(d$drug) &&
     !isCompanion(d) && !is.null(orLigandParams(d$drug, meac = meacOf(d), theta = theta)),
@@ -448,8 +464,16 @@ opioidReceptorSeries <- function(drugs, opioidTolerance = "none", sensitivity = 
   if (!special) return(NULL)
 
   base <- sort(unique(unlist(lapply(own, function(d) d$wide$Time))))
-  ceList <- lapply(own, function(d)
-    stats::approx(d$wide$Time, d$wide[["Effect Site"]], base, rule = 2)$y)
+  # buprenorphine's and naloxone's K_D are ng/mL (opioidReceptorConstants.csv),
+  # so their concentrations are put in ng/mL whatever the Drug Library shows;
+  # a full agonist's K_D is in its own MEAC's units
+  inNg <- orReceptorConstants()$drug
+  ceList <- lapply(own, function(d) {
+    y <- stats::approx(d$wide$Time, d$wide[["Effect Site"]], base, rule = 2)$y
+    if (d$drug %in% inNg && !is.null(d$Concentration.Units))
+      y <- y * mcgPerMlScale(d$Concentration.Units) * 1000
+    y
+  })
   names(ceList) <- vapply(own, function(d) d$drug, character(1))
   meacList <- as.list(vapply(own, meacOf, numeric(1)))
   names(meacList) <- names(ceList)

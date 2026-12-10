@@ -75,7 +75,8 @@ tickedRows <- function(x) {
 # alveoli, so every agent sits at 0% and oxygen is simply consumed.  The rule
 # (Shafer): ventilation must be > 0 if a gas is present, so as soon as a gas is
 # entered a ventilation row is added, and a ventilation dose that is blank,
-# non-numeric or <= 0 is replaced by the default.
+# non-numeric or below 0 is replaced by the default, as is a 0 on the
+# earliest row; a 0 on a later row is apnoea and stands (Shafer, 2026-12-09).
 #
 # Works on the RAW dose table (character columns, trailing blank rows), so the
 # row it adds is visible and editable in the table rather than being a hidden
@@ -102,7 +103,13 @@ ensureGasVentilation <- function(DT, weight = 70, reference = NULL, body = NULL)
   # takes that unit's default and floor
   fgc <- function(rows) as.character(DT$Units[rows]) %in% GAS_VENTILATION_FGC_UNITS
   dose <- suppressWarnings(as.numeric(as.character(DT$Dose[vent])))
-  bad  <- vent[is.na(dose) | dose <= 0]
+  # A row with no usable rate (blank, unreadable, below 0, or the 0 the dose
+  # grid writes for a drug just named, which has no time yet) is given the
+  # default; so is a 0 on the earliest row, the ventilator having to start.
+  # A 0 on a LATER row is apnoea and stands (Steven L. Shafer, 2026-12-09:
+  # "0 ventilation means apnea here", after Devin's audit for Charles Minto
+  # found Stop ventilation's 0 turned back into the default).
+  bad  <- vent[is.na(dose) | dose < 0 | (dose == 0 & !(!is.na(DT$Time[vent]) & as.character(DT$Time[vent]) != ""))]
   # The ventilator may not START below the least ventilation that oxygenates
   # the patient on room air (minimumGasVentilation(); Steven L. Shafer,
   # 2026-12-01: "There should also be a minimum ventilator setting that
@@ -128,7 +135,23 @@ ensureGasVentilation <- function(DT, weight = 70, reference = NULL, body = NULL)
     DT$Units[unfinished][!filled(DT$Units[unfinished])] <- defaultUnits
     return(ensureGasVentilation(DT, weight, reference, body))
   }
+  # A timed 0 with no units is given the default unit only, its 0 kept, so
+  # that it is a row the earliest is chosen among: cleanDoseTable() would
+  # drop it, and the start with it (CodeRabbit on PR 1251)
+  unitless <- vent[!is.na(dose) & dose == 0 & filled(DT$Time[vent]) & !filled(DT$Units[vent])]
+  if (length(unitless) > 0) {
+    DT$Units <- as.character(DT$Units)
+    DT$Units[unitless] <- defaultUnits
+    return(ensureGasVentilation(DT, weight, reference, body))
+  }
   first <- gasEarliestRow(as.character(DT$Time), if (length(kept) > 0) kept else vent, reference)
+  # The earliest row's 0 is the ventilator's start, and is given its default;
+  # only once every other row is repaired, a repaired row moved to time 0
+  # being the earliest then, so a later 0 stays apnoea (CodeRabbit on PR 1251)
+  if (length(bad) == 0) {
+    zeroFirst <- intersect(first, vent[!is.na(dose) & dose == 0])
+    if (length(zeroFirst)) bad <- zeroFirst
+  }
   if (length(first) == 1 && fgc(first)) floor <- floorFGC
   # (only once every row is usable: a row repaired below may turn out to be
   # the earliest, and the floor is then that row's; CodeRabbit on PR 1147)
