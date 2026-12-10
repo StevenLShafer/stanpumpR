@@ -14,7 +14,7 @@ No PDF was read or downloaded for this inventory. The status comes from the card
 - Tier 1: drugs whose concentrations are monitored routinely in practice, many of them with established Bayesian dosing: vancomycin and the aminoglycosides, the immunosuppressants, busulfan, 5-fluorouracil, the triazoles that are monitored, warfarin, the classic antiseizure drugs and digoxin.
 - Tier 2: drugs monitored in selected settings, such as beta-lactams in intensive care and caffeine in neonates.
 
-Amiodarone was first listed in Tier 2. It was moved to Tier 1 the same day, on Shafer's word ("Add amiodarone to the drugs that need TDM", 2026-12-09). Its assay class stays C (sent out). Its residual error and other sources are in `amiodarone.md`.
+Amiodarone was first listed in Tier 2. It was moved to Tier 1 the same day, on Shafer's word ("Add amiodarone to the drugs that need TDM", 2026-12-09). Its assay class stays C (sent out). Its variability, re-estimated from the authors' data, and its other sources are in `amiodarone.md`.
 
 **Status key.**
 - **COMPLETE.** The card records the IIV of every parameter that carries one, its scale, and the residual model with its values. An IOV, correlation or shrinkage the source printed is recorded too.
@@ -61,7 +61,7 @@ In the tables, "Card" gives the card's stem, and "Supplements in archive" lists 
 | phenobarbital | Stoschus 2025, 40569218 | PMID_40569218 | IIV %CV on V and CL; IOV on CL; proportional residual without a stated scale. Appendix S1 is not in the archive. | none | PARTIAL | obtain the supplement (not in archive) |
 | digoxin | Yukawa 2001, 11707062 | PMID_11707062 | IIV %CV on CL and Q (V1 and V2 not estimable); residual %CV | none | COMPLETE | none needed |
 | digoxinIV | Cheng 1997, 9165563 | PMID_9165563 | Group two-compartment fits (n = 6 each) and regressions on creatinine clearance | none | NOT A POPULATION MODEL | no omega to capture (group means and regressions, no mixed-effects fit) |
-| amiodarone | Pollak 2000, 10872646 | PMID_10872646 | IIV %CV on the parent's V2/F, CL1/F and CL2/F and the metabolite's V1, V2, CL1 and CL2. The residual model is named (combined for the parent, proportional for the metabolite), but the paper prints no values for it. | none | PARTIAL | none printed: the paper was re-read on 2026-12-09 and prints no residual value. Estimated from the authors' own data in `amiodarone.md` |
+| amiodarone | Pollak 2000, 10872646 | PMID_10872646 | IIV %CV on the parent's V2/F, CL1/F and CL2/F and the metabolite's V1, V2, CL1 and CL2. The residual model is named (combined for the parent, proportional for the metabolite), but the paper prints no values for it. | none | PARTIAL | none printed: the paper was re-read on 2026-12-09 and prints no residual value. Re-estimated in NONMEM from the authors' own data, with the typical values fixed at Table II, and recorded on the card (PR #1257, open on 2026-12-10); status COMPLETE once it merges. Summary in `amiodarone.md` |
 
 ## Tier 2
 
@@ -109,7 +109,7 @@ In the tables, "Card" gives the card's stem, and "Supplements in archive" lists 
 2. Xue 2017 (27763679), sup0001 and sup0002. The scale of every variability term. *Tier 1, supplement in archive.*
 3. Smit 2020 (32785707). Obtain Tables S1-S3, then record the residual. *Tier 1, supplement not in archive.*
 4. Stoschus 2025 (40569218). Obtain Appendix S1, then record the residual scale. *Tier 1, supplement not in archive.*
-5. Pollak 2000 (10872646). The residual values. The paper prints none (re-read 2026-12-09), so they were estimated from the authors' data (`amiodarone.md`). *Tier 1, no supplement.*
+5. Pollak 2000 (10872646). The residual values. The paper prints none (re-read 2026-12-09). Done another way: re-estimated in NONMEM from the authors' data and recorded on the card (PR #1257). *Tier 1, no supplement.*
 6. Franzese 2022 (34687548), sup0001. The full Table S2 and the residual. *Tier 2, supplement in archive.*
 7. Taylor 2023 (37503924), sup0002.pptx. IIV and residual. *Tier 2, supplement in archive.*
 8. Ibarra 2023 (35998099), sup0001.docx. The scale of the IIV on clearance and V1, carded as "%" with no scale. *Tier 2, supplement in archive.*

@@ -6,7 +6,7 @@ Steven L. Shafer asked that amiodarone be added to the drugs that need therapeut
 
 - its move to Tier 1;
 - what the authors' own files hold;
-- the residual error estimated from their data, which Pollak 2000 never printed.
+- the variability re-estimated from their data, including the residual error Pollak 2000 never printed.
 
 It also lists the other published models with variability.
 
@@ -41,7 +41,7 @@ Shafer's Drive was searched on 2026-12-09 through the Google Drive connector, re
   - Its V1 and CL2 are the same in every patient (1021 L and 516 L/day), not the paper's 882 and 588.
   - So they come from a different run, whose output was not found. The same values are in a 1999 spreadsheet (next), so that run is from 1999.
 - **The paper's own patients** (`Last_concentrations1.xls`, saved 1999-07-02, in the folder "CPT Amio NONMEM Paper"). Found later on 2026-12-09.
-  - Its sheets list the 77 patients by their original patient numbers, which are the dataset's IDs. 76 of the 77 are in `amiodarone.csv`, with 623 levels of each moiety. The paper reports 605 amiodarone levels; the difference is not explained.
+  - Its sheets list the 77 patients by their original patient numbers, which are the dataset's IDs. 76 of the 77 are in `amiodarone.csv` (patient 4024 is not), with 623 levels of each moiety. Of those, 610 amiodarone and 612 desethylamiodarone levels are above 0. The paper reports 605 amiodarone levels; the difference is not explained.
   - Its sheet "Time=0" holds each patient's post hoc parameters from the published run: V1 is 882.18 L in every patient, Table II's value, and the geometric mean CL1 is 227.8 L/day (Table II: 229).
   - So the paper's cohort can be singled out, which this page first said it could not, because the match was tried on the nomogram file's own sequence numbers.
 - **The dataset** (`amiodarone.csv`, also `amiodarone.txt`). It has dosing histories as daily infusions in mg/day, time in days, and serum levels of amiodarone and desethylamiodarone in mg/L.
@@ -49,9 +49,46 @@ Shafer's Drive was searched on 2026-12-09 through the Google Drive connector, re
   - That is more than the paper's 77 patients and 605 levels, so it is a later or larger extract of the same Halifax clinic. The paper's patients are 76 of them (above).
 - **NONMEM output files.** Those found belong to the later liver (ALT) and corneal models, not to this one. No output for the published model was found.
 
-## The residual error, estimated from the authors' data
+## The variability, re-estimated with NONMEM
 
-Since the output is lost, the residual was estimated from the dataset with the published model held fixed:
+Shafer, a co-author, decided on 2026-12-09: "Ask the Paper Management session to estimate the priors from the original data, which you found. NONMEM is accessible to Claude. Also, the Bouillon work was done 27 years ago. NONMEM has advanced considerably, so the estimates will likely be better. As long as the card explains where the numbers came from, I'm perfectly happy with new estimates and a digest that gives new numbers."
+
+That session ran it the same day on Shafer's computer and recorded it on the card `PMID_10872646`, in its section on the re-estimate (PR #1257, open on 2026-12-10). The card gives the method, every fit's numbers and which omegas the data support. This page gives a summary.
+
+- **The method, as Shafer set it.** Every typical value FIXED at Table II; only the IIV and the residual estimated.
+  - NONMEM 7.5.1, FOCE with interaction.
+  - Both moieties fitted together, the metabolite formed from all of the parent's clearance. The paper fitted the metabolite afterwards, from each patient's post hoc parent.
+  - The omegas were added one at a time, starting with all of them at 0.
+- **Four fits.** The paper's 76 patients and all 109, each with two residual models:
+  - log-transformed, the form stanpumpR's update uses;
+  - the paper's own: proportional plus additive for the parent, proportional for the metabolite.
+- **Which omegas the data support.** Four, in every fit: CL1/F, V2/F, CL2/F and the metabolite's clearance. The metabolite's volume and peripheral terms are not supported, nor is the parent's V1, which the paper also could not estimate.
+
+The log-transformed fits, as log-domain SDs, with the CV the slider would show:
+
+| | Table II | Paper's 76 patients | All 109 patients |
+|---|---|---|---|
+| CL1/F | 0.312 | 0.32 (33%) | 0.39 (40%) |
+| V2/F | 0.584 | 0.86 (105%) | 0.95 (121%) |
+| CL2/F | 0.562 | 0.82 (98%) | 1.08 (149%) |
+| Desethylamiodarone CL | 0.304 | 0.27 (28%) | 0.29 (29%) |
+| Residual, amiodarone | not printed | 0.28 (29%) | 0.31 (31%) |
+| Residual, desethylamiodarone | not printed | 0.24 (25%) | 0.23 (24%) |
+
+The paper's error model on the 76 gives similar omegas (0.31, 0.86, 0.71 and 0.30). Its residual is 19.4% proportional plus 0.17 mg/L additive for amiodarone, and 21.9% for desethylamiodarone.
+
+How to read these figures:
+
+- **On the paper's own patients the clearances reproduce Table II.** V2/F and CL2/F come out wider. The card offers a reading it did not test: with every typical value fixed, the peripheral omegas take up what the paper's own estimated typical values and its sequential fit of the metabolite absorbed.
+- **The 33 patients outside the paper's cohort widen every omega.**
+- **Standard errors exist only for the fits with the paper's error model.** They come from NONMEM's covariance step, which Shafer then dropped: "It is **very** slow, and not very accurate. Bootstrap is better, if needed". A MAP update such as stanpumpR's uses omega and sigma as point values.
+- **It agrees with the first estimate in R** (next section) where the two overlap. On all 109 patients the log-transformed residual is 0.31, against 0.316 in R with the published IIV.
+
+Which of the four fits the update would use is a `[decision]` for Shafer, on the card.
+
+## The first estimate, in R
+
+Before the NONMEM re-estimate, the residual was estimated in R from the dataset, with the published model held fixed. It is kept as a record and as a check:
 
 - Table II's typical values: V1/F 882 L, V2/F 12,700 L, CL1/F 229 L/day, CL2/F 588 L/day.
 - Its IIV, taken as log-domain SDs as the authors describe them: V2 0.584, CL1 0.312, CL2 0.562, none on V1.
@@ -96,14 +133,8 @@ The residual barely moved: 26.2%, against 27.4% with the published IIV. So the r
 
 What these numbers are, and are not:
 
-- **Not the paper's estimate.** They come from a larger extract of the same clinic's data, fitted before the paper's own 76 patients were identified. The paper's typical values are held fixed throughout, and its IIV is held fixed too except in the check above. Any misfit of those values to the larger cohort is absorbed into the residual, so the residual is, if anything, an overestimate of the paper's own. For the same reason the wider IIV of the check is not yet evidence that the paper's IIV fails to transfer: it was fitted on all 109 patients, not the paper's 76, and the NONMEM re-estimate on the 76 (below) is what will say.
+- **Not the paper's estimate.** They come from a larger extract of the same clinic's data, fitted before the paper's own 76 patients were identified. The paper's typical values are held fixed throughout, and its IIV is held fixed too except in the check above. Any misfit of those values to the larger cohort is absorbed into the residual, so the residual is, if anything, an overestimate of the paper's own. The wider IIV of the check was fitted on all 109 patients, not the paper's 76. The NONMEM re-estimate (above) separates the two: on the 76 the clearances' omegas reproduce Table II, and V2/F and CL2/F come out wider there too.
 - **The residual carries more than assay error.** The levels were drawn in clinic during long-term outpatient therapy. The residual also carries missed or extra doses, timing, and the 24-hour-infusion approximation of a daily tablet. That is the right residual for monitoring outpatients, which is what Bayesian updating of amiodarone would do.
-- **A re-estimation with NONMEM was asked for.** Shafer, a co-author, decided on 2026-12-09: "Ask the Paper Management session to estimate the priors from the original data, which you found. NONMEM is accessible to Claude. Also, the Bouillon work was done 27 years ago. NONMEM has advanced considerably, so the estimates will likely be better. As long as the card explains where the numbers came from, I'm perfectly happy with new estimates and a digest that gives new numbers."
-  - The request went to that session the same day. Shafer then set the method (relayed by that session, 2026-12-09): every typical value FIXED at the paper's Table II, and only the IIV and the residual estimated.
-  - The IIV is built up one omega at a time: every omega fixed at 0 first, then each added in turn, by FOCE with interaction, with the Laplace method as the fallback.
-  - Four chains: the paper's 76 patients and all 109, each with a log-transformed-both-sides residual and with the paper's own error model. A covariance step ($COV) closes each chain, giving each omega and sigma its standard error.
-  - The results are to be recorded on the card `PMID_10872646` as a re-estimate, saying which data, which cohort, the NONMEM version and method, and the date.
-  - Until then the figures on this page are interim.
 
 ## Other published models with variability
 
@@ -138,13 +169,13 @@ Related but not population PK models of amiodarone:
 
 The update fits two factors: a clearance factor and a volume factor. The volume factor moves every volume and intercompartmental clearance. Both factors take one between-patient variability, and the residual is log-normal (`R/bayesian.R`). The defaults since 2026-12-09 are 35% and 23%, the library's medians.
 
-For amiodarone, the authors' model and data give each of the two variabilities:
+For amiodarone, the NONMEM re-estimate's log-transformed fits (above) give each of them:
 
-- **Between-patient variability on clearance.** CL1/F's log-domain SD of 0.312 is what the slider calls 32%. The default of 35% is close to it. The larger dataset suggests a wider spread, 0.50 (above), so 35% is, if anything, on the narrow side.
-- **Between-patient variability on volume.** The volume factor also carries CL2/F, so it would want about 58% (V2/F 0.584, CL2/F 0.562). That is wider than the slider's one value allows. It matters only in the first months: at steady state the level is the dose rate over CL1/F alone.
-- **Residual.** This is 27% to 32% depending on its form (above), against the default of 23%. A log-domain SD of 0.316 is what the slider calls 32%. On the log scale the update uses, 30% sits between the proportional and log-normal fits.
+- **Between-patient variability on clearance.** CL1/F's log-domain SD is 0.32 on the paper's 76 patients (the slider's 33%) and 0.39 on all 109 (40%). The default of 35% lies between.
+- **Between-patient variability on volume.** The volume factor also carries CL2/F, so it would want V2/F's 0.86 and CL2/F's 0.82, about 100%. That is far wider than one slider value allows for both factors. It matters only in the first months: at steady state the level is the dose rate over CL1/F alone.
+- **Residual.** The log-domain SD is 0.28 on the 76 (29%) and 0.31 on the 109 (31%), against the default of 23%.
 
-So with amiodarone's own numbers, one level weighs about as much as the prior on clearance: (0.312/0.294)^2 = 1.1 at a residual of 30%. At the defaults it weighs 2.2 times. The heavy tails add a caution: one discordant level can move the estimate further than the population warrants, and a second level is what shows whether it was real.
+So with amiodarone's own numbers, one level weighs 1.3 times the prior on clearance: (0.319/0.280)^2 on the paper's 76 patients, 1.6 on all 109. At the defaults it weighs 2.2 times. The heavy tails add a caution: one discordant level can move the estimate further than the population warrants, and a second level is what shows whether it was real.
 
 ## How uncertain a drug's own prior is
 
@@ -152,7 +183,7 @@ Shafer asked on 2026-12-09 whether amiodarone should carry its own priors, weigh
 
 A drug's omega is uncertain in two ways:
 
-- **Sampling error.** With about 77 patients, the standard error of log omega is about 1/sqrt(2(n - 1)), or 0.08. Shrinkage and a model with many parameters make it larger. The re-estimation will give each omega's own.
+- **Sampling error.** With about 77 patients, the standard error of log omega is about 1/sqrt(2(n - 1)), or 0.08. Shrinkage and a model with many parameters make it larger. The NONMEM re-estimate's covariance step, on the paper's 76 patients with the paper's error model, gives 0.15 for CL1/F, 0.12 for V2/F, 0.26 for CL2/F and 0.11 for desethylamiodarone's clearance. Those are worked from each variance's standard error by the delta method, and Shafer counts the covariance step as not very accurate. All are larger than 0.08, and all are below the spread between studies (next).
 - **Transfer to another setting.** One study's omega describes its own patients, under its own covariate model, assay and sampling. The archive's cards measure this. The first-pass extraction behind the 2026-12-09 defaults (one value per card) was split into the spread between studies of the same drug and the spread between drugs:
 
 | Log-domain SD of the variability across cards | Between studies of one drug | Between drugs | All cards |
@@ -179,7 +210,7 @@ Integrating that uncertainty out gives a Student-t distribution in place of the 
 
 **[decision] for Shafer.** Three questions:
 
-- Should amiodarone carry its own values once per-drug values are adopted? Settled in principle, pending the NONMEM re-estimate (above): the card is to carry them, with where they came from.
+- Should amiodarone carry its own values once per-drug values are adopted? Settled in principle: the card carries them, with where they came from (PR #1257). Which of its four fits the update would use is a `[decision]` on the card.
 - Should a drug's omega and sigma be used as fixed values, or with their uncertainty, as Student-t forms? If with their uncertainty, should the degrees of freedom come from the library-wide spread between studies (the table) or be set per drug?
 - For a drug with several published models, should the spread between them set its degrees of freedom?
 
