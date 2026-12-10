@@ -25,6 +25,42 @@ const MACHINE_NS = 'http://www.w3.org/2000/svg';
 // (probably with up/down arrows)"): the limits each setting is held to.
 const MACHINE_FLOW_MAX = 15;            // L/min, each flowmeter
 const MACHINE_VENTILATION_MAX = 30;     // L/min
+// Richard Epstein's review of GasEngineR (2026-12-09): a ▲▼ held down
+// repeats, and a double click goes to 0 (▼) or the setting's maximum (▲).
+// What is set is shown at once and sent to the host only once the buttons
+// have been left alone for MACHINE_SEND_MS, so a hold or a double click is
+// one change for the engine, not one per step.
+// GAS_HYPOXIA_STOP_SATURATION (R/arterialOxygen.R)
+const MACHINE_HYPOXIA_STOP = 50;
+// What the fresh gas use bar and its status mean, on hover (Richard Epstein,
+// 2026-12-09: "Perhaps a mouse over for the Too much and too little indicator")
+const MACHINE_USE_TIP = 'Fresh gas use. The gas loss is what the patient takes up from the circle: oxygen, nitrous oxide and the agent. ' +
+    'The needle is the total fresh gas. Below the loss the circle empties; up to 1 L/min above it is efficient; beyond that the rest is vented to the scavenger.';
+const MACHINE_STATUS_TIPS = {
+    '-2': 'Too little oxygen: the oxygen in the fresh gas (the oxygen flow and 20.9% of the air) is less than the oxygen the patient takes up, whatever the total flow. The patient\'s oxygen will run down.',
+    '-1': 'Too little: the fresh gas is less than the gas the patient takes up, so the circle empties and the ventilator cannot fill.',
+    '0': 'Efficient: the fresh gas covers what the patient takes up, with less than 1 L/min to spare.',
+    '1': 'Too much: the fresh gas is more than 1 L/min above what the patient takes up; the rest is vented to the scavenger.'
+};
+const MACHINE_HOLD_MS = 450, MACHINE_REPEAT_MS = 110, MACHINE_SEND_MS = 350;
+// The oxygen ratio controller (Shafer, 2026-12-09: "I agree with not
+// allowing 100% nitrous oxide. Machines that permitted that disappeared
+// decades ago"): oxygen is at least a quarter of the oxygen and nitrous oxide
+// together, as the Link-25 and Dräger's S-ORC hold it. Raising nitrous oxide
+// raises oxygen with it, and lowering oxygen lowers nitrous oxide; air is not
+// counted, and nitrous oxide with air is allowed ("I actually used that all
+// the time"). GAS_LIVE_N2O_OXYGEN_SHARE in R/gasEngineLive.R holds the same.
+const MACHINE_N2O_OXYGEN_SHARE = 0.25;
+// The least oxygen for a nitrous oxide flow, and the most nitrous oxide for an
+// oxygen flow, on the flowmeters' 0.1 L/min marks
+function machineOxygenFloor(n2o) {
+    const need = n2o * MACHINE_N2O_OXYGEN_SHARE / (1 - MACHINE_N2O_OXYGEN_SHARE);
+    return Math.round(Math.ceil(need * 10 - 1e-9)) / 10;
+}
+function machineN2OCeiling(oxygen) {
+    const most = oxygen * (1 - MACHINE_N2O_OXYGEN_SHARE) / MACHINE_N2O_OXYGEN_SHARE;
+    return Math.min(MACHINE_FLOW_MAX, Math.round(Math.floor(most * 10 + 1e-9)) / 10);
+}
 
 // The next setting up (dir 1) or down (-1) from v: a flowmeter or the
 // ventilation by 0.1 L/min below 1 and by 0.5 from there, a vaporizer by its
@@ -130,15 +166,28 @@ const Machine = {
     },
     open() {
         if (!this.m || typeof Companions === 'undefined' || Companions.role === 'companion') return;
-        Companions.open('machine');
+        // the machine screen's own window opens the 2D view instead of a
+        // second copy of itself (player.js names the button "2D" there)
+        Companions.open(typeof Player !== 'undefined' && Player.view === 'machine' ? '2d' : 'machine');
     },
 
     setRun(run, extended) {
         this.run = run; this.m = this.canShow(run) ? run.machine : null; this.built = false;
+        // The case's volatile agent, once its vaporizer has been opened: the
+        // dial offers no other (Steven L. Shafer, 2026-12-10: "As soon as the
+        // sevoflurane is started, the other gases disappear as choices";
+        // gasLiveVolatile() in R/gasEngineLive.R)
+        const vol = run && run.live && run.live.volatile;
+        this.volatile = typeof vol === 'string' && this.m && this.m.vaporizers.some(v => v.gas === vol) ? vol : null;
         // A setting asked for is shown until the run that carries it arrives:
         // an extension keeps each one its run does not yet carry at the time it
         // was asked for (CodeRabbit on PR 1207), a new run none
-        if (!extended || !this.m) { this.pending = {}; this.pendingAt = {}; }
+        // (a hold on a control of the run replaced ends with it: CodeRabbit on PR 1253)
+        if (!extended || !this.m) { this.release(); this.pending = {}; this.pendingAt = {}; this.queued = {}; this.coupled = {}; clearTimeout(this.sendTimer); }
+        // A setting the ratio controller showed and did not send is the host's
+        // to make: once nothing waits to be sent, the run says whether it did
+        // (CodeRabbit on PR 1253)
+        else if (!Object.keys(this.queued || {}).length) this.dropCoupled();
         // A new case's own vaporizer is on the dial, not the agent chosen on
         // the case before (Codex's GasEngineR audit, G1-02: a teaching case
         // on sevoflurane showed Des 0.0, and the next ▲ opened desflurane)
@@ -199,8 +248,26 @@ const Machine = {
             b.type = 'button'; b.dataset.kind = kind; b.dataset.dir = dir;
             if (gas) b.dataset.gas = gas;
             b.setAttribute('aria-label', `${word} ${label}`);
-            b.addEventListener('click', () => this.nudge(kind, gas, dir));
+            b.title = `${word} (hold to repeat; double-click for ${dir > 0 ? 'the maximum' : '0'})`;
+            // A press steps at once and, held, repeats; a click from the
+            // keyboard (detail 0) is one step
+            b.addEventListener('pointerdown', e => {
+                if (e.button !== 0) return;
+                e.preventDefault();
+                this.release();
+                this.nudge(kind, gas, dir);
+                this.holdTimer = setTimeout(() => {
+                    this.holdTimer = setInterval(() => this.nudge(kind, gas, dir), MACHINE_REPEAT_MS);
+                }, MACHINE_HOLD_MS);
+            });
+            for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => this.release());
+            b.addEventListener('click', e => { if (e.detail === 0) this.nudge(kind, gas, dir); });
+            b.addEventListener('dblclick', e => { e.preventDefault(); this.release(); this.extreme(kind, gas, dir); });
         }
+    },
+    release() {
+        if (this.holdTimer != null) { clearTimeout(this.holdTimer); clearInterval(this.holdTimer); }
+        this.holdTimer = null;
     },
     // The setting in force at the time shown, or the one asked for since
     current(kind, gas, k) {
@@ -228,34 +295,109 @@ const Machine = {
     },
     // A step of a setting, asked of the host at the time shown
     nudge(kind, gas, dir) {
-        if (!this.m || !this.live()) return;
+        if (!this.m || !this.live() || this.stoppedAt(this.T)) return;
         const k = this.index(this.T);
-        if (kind === 'vaporizer') {
-            // (an agent chosen before this run is used only where the run has it;
-            // CodeRabbit on PR 1207)
-            const chosen = this.agent && this.m.vaporizers.some(v => v.gas === this.agent) ? this.agent : null;
-            gas = chosen || (this.dial && this.dial.gas);
-            if (!gas) return;
-            // Opening one vaporizer closes another that is open (the interlock)
-            if (dir > 0) for (const v of this.m.vaporizers)
-                if (v.gas !== gas && this.current('vaporizer', v.gas, k) > 0) this.send('vaporizer', v.gas, 0);
-        }
+        gas = this.target(kind, gas, dir, k);
+        if (kind === 'vaporizer' && !gas) return;
         const now = this.current(kind, gas, k), next = machineStep(now, dir, kind, gas);
-        if (next !== now) this.send(kind, gas, next);
+        if (next !== now) this.set(kind, gas, next, k);
+    },
+    // A double click: 0, or the setting's maximum
+    extreme(kind, gas, dir) {
+        if (!this.m || !this.live() || this.stoppedAt(this.T)) return;
+        const k = this.index(this.T);
+        gas = this.target(kind, gas, dir, k);
+        if (kind === 'vaporizer' && !gas) return;
+        const next = machineStep(dir > 0 ? Infinity : 0, dir, kind, gas);
+        if (next !== this.current(kind, gas, k)) this.set(kind, gas, next, k);
+    },
+    // The gas a step acts on: a vaporizer's is the agent chosen, else the
+    // dial's; opening one vaporizer closes another that is open (the interlock)
+    target(kind, gas, dir, k) {
+        if (kind !== 'vaporizer') return gas;
+        // (an agent chosen before this run is used only where the run has it;
+        // CodeRabbit on PR 1207)
+        const chosen = this.volatile || (this.agent && this.m.vaporizers.some(v => v.gas === this.agent) ? this.agent : null);
+        gas = chosen || (this.dial && this.dial.gas);
+        if (gas && dir > 0) for (const v of this.m.vaporizers)
+            if (v.gas !== gas && this.current('vaporizer', v.gas, k) > 0) this.send('vaporizer', v.gas, 0);
+        return gas;
+    },
+    // A setting, with the oxygen ratio controller: nitrous oxide raised takes
+    // oxygen with it, oxygen lowered takes nitrous oxide with it. The host
+    // applies the same rule (gasLiveSetUnkept()), so the setting it moves is
+    // shown here and not sent.
+    set(kind, gas, value, k) {
+        // what the controller showed for an earlier change is worked out
+        // again from this one (CodeRabbit on PR 1253: nitrous oxide raised,
+        // then lowered before it was sent, left the oxygen it took up shown)
+        if (kind === 'flow' && (gas === 'oxygen' || gas === 'nitrousOxide')) this.dropCoupled();
+        if (kind === 'flow' && gas === 'nitrousOxide' && this.m.flows.some(f => f.gas === 'oxygen')) {
+            const floor = machineOxygenFloor(value);
+            if (value > 0 && this.current('flow', 'oxygen', k) < floor - 1e-9) this.showSet('oxygen', floor);
+        } else if (kind === 'flow' && gas === 'oxygen' && this.m.flows.some(f => f.gas === 'nitrousOxide')) {
+            const most = machineN2OCeiling(value);
+            if (this.current('flow', 'nitrousOxide', k) > most + 1e-9) this.showSet('nitrousOxide', most);
+        }
+        this.send(kind, gas, value);
+    },
+    // A setting the host will make itself: shown until the run carries it.
+    // Where that setting is itself waiting to be sent, it is sent at the value
+    // shown, since the host cannot make it from a flow it has not been sent
+    // (Devin on PR 1253: nitrous oxide raised, then oxygen lowered, reached
+    // the host as the oxygen alone).
+    showSet(setting, value) {
+        this.pending[setting] = value;
+        const queued = this.queued && this.queued[setting];
+        if (queued) { queued.value = value; return; }
+        (this.pendingAt = this.pendingAt || {})[setting] = this.T;
+        (this.coupled = this.coupled || {})[setting] = true;
+    },
+    // The settings the controller showed and did not send, no longer shown
+    dropCoupled() {
+        for (const key of Object.keys(this.coupled || {})) {
+            if (this.queued && this.queued[key]) continue;
+            if (this.pending) delete this.pending[key];
+            if (this.pendingAt) delete this.pendingAt[key];
+        }
+        this.coupled = {};
     },
     send(kind, gas, value) {
         this.requests = (this.requests || 0) + 1;
         this.changed = true;
         if (this.hint) this.hint.hidden = true;
-        const control = { setting: kind === 'ventilation' ? 'ventilation' : gas, kind, value, time: this.T, id: this.requests };
-        this.pending[control.setting] = value;
-        (this.pendingId = this.pendingId || {})[control.setting] = control.id;
-        (this.pendingAt = this.pendingAt || {})[control.setting] = this.T;
-        this.lastControl = control;
+        const setting = kind === 'ventilation' ? 'ventilation' : gas;
+        this.queued = this.queued || {};
+        // the time is the first step's of a hold or a double click
+        const at = this.queued[setting] ? this.queued[setting].time : this.T;
+        const control = { setting, kind, value, time: at, id: this.requests };
+        this.pending[setting] = value;
+        (this.pendingId = this.pendingId || {})[setting] = control.id;
+        (this.pendingAt = this.pendingAt || {})[setting] = at;
+        this.queued[setting] = control;
+        clearTimeout(this.sendTimer);
+        this.sendTimer = setTimeout(() => this.flush(), MACHINE_SEND_MS);
+        this.draw(null, this.T);
+    },
+    // What was set, to the host, once the buttons are left alone
+    flush() {
+        clearTimeout(this.sendTimer); this.sendTimer = null;
+        // not while a button is held: the hold is one change
+        if (this.holdTimer != null) { this.sendTimer = setTimeout(() => this.flush(), MACHINE_SEND_MS); return; }
+        const queued = Object.values(this.queued || {});
+        this.queued = {};
         const host = typeof viewerHost === 'function' ? viewerHost() : null;
         const token = new URLSearchParams(location.search).get('t');
-        if (host) try { host.postMessage({ type: 'stanpumpR-viewer-control', token, control }, location.origin); } catch (err) { /* host gone */ }
-        this.draw(null, this.T);
+        for (const control of queued) {
+            this.lastControl = control;
+            if (host) try { host.postMessage({ type: 'stanpumpR-viewer-control', token, control }, location.origin); } catch (err) { /* host gone */ }
+        }
+    },
+    // The run stopped for hypoxia at or before T seconds (`live.stop`, the
+    // server's; R/gasEngineLive.R)
+    stoppedAt(T) {
+        const r = this.run, s = r && r.live && r.live.stop;
+        return Number.isFinite(s) && T >= s - 1e-6 ? s : null;
     },
 
     // ── the page ──
@@ -355,10 +497,17 @@ const Machine = {
         const row = this.html('div', 'row', use), k = this.html('div', 'k', row, 'Gas loss');
         this.lossValue = this.html('b', 'mnum', k); k.append('L/min');
         this.status = this.html('div', 'mstatus', row);
+        use.title = MACHINE_USE_TIP;
         this.parts = this.html('div', 'mparts', use);
         this.buildUse(use);
 
         this.html('footer', '', page, 'stanpumpR is an advisory simulator; it does not control drug delivery.');
+        // The hypoxia stop, said on the screen itself (Richard Epstein,
+        // 2026-12-09: in the panel beside it, the message was off screen)
+        this.stopBox = this.html('div', 'mstopped', page);
+        this.stopBox.setAttribute('role', 'alert');
+        this.stopBox.hidden = true;
+        this.stopText = null;
         // Where the controls are, until the first is used (Steven L. Shafer,
         // 2026-12-08: "I didn't see the arrows")
         if (this.live()) {
@@ -491,11 +640,11 @@ const Machine = {
             // interlock on a real machine allows: a click on the agent's
             // label moves to the next agent (a row of the agents' own labels
             // did not fit the card)
-            if (this.m.vaporizers.length > 1) {
+            if (this.m.vaporizers.length > 1 && !this.volatile) {
                 dial.chip.classList.add('pick');
                 dial.chip.setAttribute('role', 'button');
                 dial.chip.tabIndex = 0;
-                dial.chip.title = 'Choose the agent';
+                dial.chip.title = 'Choose the agent. A case keeps the agent whose vaporizer is opened first.';
                 const next = () => {
                     const vs = this.m.vaporizers, i = vs.findIndex(v => v.gas === dial.gas);
                     this.agent = vs[(i + 1) % vs.length].gas; this.draw(null, this.T);
@@ -512,8 +661,10 @@ const Machine = {
         let open = null;
         const setting = v => this.live() ? this.current('vaporizer', v.gas, k) : this.step(v.setting, k);
         for (const v of vs) { const s = setting(v); if (s > 0 && (!open || s > open.s)) open = { v, s }; }
-        // A live run's dial shows the agent chosen, whatever is open
-        if (this.live() && this.agent) { const v = vs.find(x => x.gas === this.agent); if (v) open = { v, s: setting(v) }; }
+        // A live run's dial shows the case's volatile, once chosen, else the
+        // agent chosen on the chip, whatever is open
+        if (this.live() && this.volatile) { const v = vs.find(x => x.gas === this.volatile); if (v) open = { v, s: setting(v) }; }
+        else if (this.live() && this.agent) { const v = vs.find(x => x.gas === this.agent); if (v) open = { v, s: setting(v) }; }
         if (!open) {      // all closed: the one most lately open before the time shown, else the first the run opens
             let best = -1, pick = vs[0];
             for (const v of vs) { let j = k.i; while (j >= 0 && !(v.setting[j] > 0)) j--; if (j > best) { best = j; pick = v; } }
@@ -670,7 +821,8 @@ const Machine = {
             c.exp.textContent = num(pos(this.at(g.expired, k)), c.decimals);
         });
         this.macLabel.textContent = `Age ${machineAge(m.age)}  Temp ${+this.step(m.temperature, k).toFixed(1)}`;
-        this.macValue.textContent = num(this.at(m.mac, k), 1);
+        // two decimals, so that it moves with the expired agent (Epstein, 2026-12-09)
+        this.macValue.textContent = num(this.at(m.mac, k), 2);
         // fresh gas, as set
         this.tubes.forEach(t => this.drawTube(t, this.live() ? this.current('flow', t.f.gas, k) : this.step(t.f.flow, k)));
         this.drawDial(k);
@@ -701,9 +853,17 @@ const Machine = {
         // nitrous oxide is given back at low flow the pill said "Too much" with
         // the needle in the efficient part (Gemini's round-5 audit, V-07).
         const drawn = Math.max(loss, 0);
-        const status = total > drawn + m.surplus ? 1 : total < drawn ? -1 : 0;
+        // the oxygen the fresh gas brings, oxygen and the air's 20.9%,
+        // against the oxygen taken up: below it the patient's oxygen runs
+        // down whatever the total (Richard Epstein, 2026-12-09: on nitrous
+        // oxide alone the pill said "Too much")
+        const flowOf = gas => this.m.flows.some(f => f.gas === gas) ? (this.live() ? this.current('flow', gas, k) : this.step(this.m.flows.find(f => f.gas === gas).flow, k)) : 0;
+        const o2Loss = m.loss.find(l => l.gas === 'oxygen');
+        const o2Short = o2Loss && flowOf('oxygen') + 0.209 * flowOf('air') < this.at(o2Loss.flow, k) - 1e-9;
+        const status = o2Short ? -2 : total > drawn + m.surplus ? 1 : total < drawn ? -1 : 0;
         this.lossValue.textContent = machineFlow(loss, 2);
-        this.status.textContent = status > 0 ? 'Too much' : status < 0 ? 'Too little' : 'Efficient';
+        this.status.textContent = status === -2 ? 'Too little O₂' : status > 0 ? 'Too much' : status < 0 ? 'Too little' : 'Efficient';
+        this.status.title = MACHINE_STATUS_TIPS[status];
         this.status.classList.toggle('little', status < 0);
         const parts = [];
         let absorbed = '';
@@ -723,6 +883,18 @@ const Machine = {
             fio2: oxygen >= 0 ? this.at(m.gases[oxygen].inspired, k) : null,
             et: this.breathing ? et : null, inco2: this.at(m.inCO2, k), mac: this.at(m.mac, k)
         }), oxygen);
+        // Past the hypoxia stop: the screen says so, and the capnogram is
+        // cleared and stays still (Richard Epstein, 2026-12-09)
+        const stop = this.stoppedAt(T);
+        if (stop != null) {
+            const text = `The simulation stopped at ${this.clockText(stop)}: unsustainable hypoxia (SpO₂ ${MACHINE_HYPOXIA_STOP}%). ` +
+                'Move the time bar back and change a setting to rescue the patient, or start a new case.';
+            if (text !== this.stopText) { this.stopText = text; this.stopBox.textContent = text; }
+            if (this.stopBox.hidden) { this.stopBox.hidden = false; this.resetSweep(); this.drawCapnogram(); }
+            this.breathing = false;
+            return;
+        }
+        if (!this.stopBox.hidden) this.stopBox.hidden = true;
         if (this.lastBin < 0) { this.advance(0); this.drawCapnogram(); }
     },
 
@@ -746,7 +918,7 @@ const Machine = {
     // Every animation frame: the sweep, in screen time, while the run plays
     frame(ts, playing) {
         if (!this.shown || !this.built) { this.lastTs = null; return; }
-        if (!playing) { this.lastTs = null; return; }
+        if (!playing || this.stoppedAt(this.T) != null) { this.lastTs = null; return; }
         const dt = this.lastTs == null ? 0 : Math.min(0.25, Math.max(0, (ts - this.lastTs) / 1000));
         this.lastTs = ts;
         if (dt > 0) { this.advance(dt); this.drawCapnogram(); }

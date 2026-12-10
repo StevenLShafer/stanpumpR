@@ -294,7 +294,7 @@ gasLiveFromLink <- function(query, local = FALSE)
   # only a link with no ventilator keeps the machine's starting ventilator
   # and air
   if (nrow(DT) > 0) {
-    gasLiveTakeTable(s, DT, kept = gasLinkValue(f$values, "gasAgent"))
+    notes <- c(notes, gasLiveTakeTable(s, DT, kept = gasLinkValue(f$values, "gasAgent")))
     # the starting rows the table adds count toward the case's limit, so a
     # case opened is one that takes its next setting (Codex's GasEngineR
     # audit, G5-02: 5,000 rows read became 5,006)
@@ -310,9 +310,19 @@ gasLiveFromLink <- function(query, local = FALSE)
     # CodeRabbit on PR 1217); a stanpumpR link has none and starts on one
     # agent
     timeline <- gasLiveAgentTimeline(gasLinkValue(f$values, "gasAgents"))
-    if (!is.null(timeline)) {
-      s$agents <- timeline
-      s$agent <- utils::tail(timeline$agent, 1)
+    # A case with a volatile draws it alone, whatever an older case's
+    # timeline says (Devin on PR 1253: a case saved before one volatile per
+    # case drew the agent the table had dropped)
+    volatile <- gasLiveVolatile(s)
+    if (!is.null(volatile)) {
+      s$agent <- volatile
+      s$agents <- data.frame(Time = 0, agent = volatile, stringsAsFactors = FALSE)
+    } else if (!is.null(timeline)) {
+      timeline <- timeline[timeline$agent %in% GAS_LIVE_DRAWN, , drop = FALSE]
+      if (nrow(timeline) > 0) {
+        s$agents <- timeline
+        s$agent <- utils::tail(timeline$agent, 1)
+      }
     }
   }
 
@@ -363,6 +373,9 @@ gasLiveFromLink <- function(query, local = FALSE)
       s$events <- ev
     }
   }
+  # One altitude for the case, the one in force at its start
+  # (gasLiveAdoptAltitude())
+  notes <- c(notes, gasLiveAdoptAltitude(s))
   # The time a shared link opens at (gasEngineShareLink()), held to the case
   at <- suppressWarnings(as.numeric(gasLinkValue(f$values, "gasAt")))
   at <- if (length(at) == 1 && is.finite(at) && at > 0) min(at, GAS_LIVE_MAX_MINUTES) else 0
@@ -379,6 +392,17 @@ gasLiveFromLink <- function(query, local = FALSE)
 # (gasLiveFromScenario()).
 gasLiveTakeTable <- function(s, DT, kept = NULL)
 {
+  # One volatile agent for the case (gasLiveVolatile()): a table that gives
+  # two keeps the first given, and says so
+  note <- NULL
+  vol <- DT[DT$Drug %in% GAS_LIVE_AGENTS & DT$Dose > 0, , drop = FALSE]
+  if (length(unique(vol$Drug)) > 1) {
+    first <- vol$Drug[[which.min(vol$Time)]]
+    dropped <- setdiff(unique(vol$Drug), first)
+    DT <- DT[!(DT$Drug %in% dropped), , drop = FALSE]
+    note <- sprintf("GasEngineR runs a case on one volatile agent: this one runs on %s, and its %s was left out.",
+                    first, paste(dropped, collapse = " and "))
+  }
   zero <- s$DT
   starter <- !("ventilation" %in% DT$Drug) & zero$Drug %in% c("ventilation", "air")
   zero$Dose[!starter] <- 0
@@ -390,16 +414,47 @@ gasLiveTakeTable <- function(s, DT, kept = NULL)
   s$DT <- rbind(zero, DT[, c("Drug", "Time", "Dose", "Units")])
   s$DT <- s$DT[order(s$DT$Time), , drop = FALSE]
   rownames(s$DT) <- NULL
+  # The oxygen ratio controller holds for a case brought in as for one set
+  # on the machine (gasLiveOxygenRatio(); Devin on PR 1253: stanpumpR's own
+  # rule gives nitrous oxide 21% oxygen at sea level)
+  note <- c(note, gasLiveRatioTable(s))
+  # the first volatile agent given (a case of nitrous oxide alone draws the
+  # machine's sevoflurane at 0: GAS_LIVE_DRAWN); a case kept by a reload
+  # draws what it drew, unless that is no longer its volatile
   given <- DT$Drug[DT$Drug %in% GAS_LIVE_AGENTS & DT$Dose > 0]
-  # no vaporizer: nitrous oxide, where it is given (GAS_LIVE_DRAWN)
-  if (!length(given)) given <- DT$Drug[DT$Drug == "nitrousOxide" & DT$Dose > 0]
-  if (is.character(kept) && length(kept) == 1 && kept %in% GAS_LIVE_DRAWN) given <- kept
+  if (is.character(kept) && length(kept) == 1 && kept %in% GAS_LIVE_DRAWN &&
+      (!length(given) || identical(kept, given[[1]]))) given <- kept
   if (length(given) > 0) {
     # drawn from the start of the case (gasLiveStart())
     s$agent <- given[[1]]
     s$agents <- data.frame(Time = 0, agent = s$agent, stringsAsFactors = FALSE)
   }
-  invisible(s)
+  invisible(note)
+}
+
+# The oxygen ratio controller applied to a whole table: wherever the oxygen
+# in force is below its share of the nitrous oxide in force, oxygen is raised
+# to it at that time, as the machine would (gasLiveOxygenRatio()).  Says so,
+# or NULL.
+gasLiveRatioTable <- function(s)
+{
+  oxygenAt <- function(T) {
+    o <- s$DT[s$DT$Drug == "oxygen" & s$DT$Time <= T + 1e-9, , drop = FALSE]
+    if (nrow(o) == 0) 0 else o$Dose[nrow(o)]
+  }
+  raised <- numeric(0)
+  for (T in sort(unique(s$DT$Time[s$DT$Drug %in% c("oxygen", "nitrousOxide")]))) {
+    n <- s$DT[s$DT$Drug == "nitrousOxide" & s$DT$Time <= T + 1e-9, , drop = FALSE]
+    if (nrow(n) == 0 || n$Dose[nrow(n)] <= 0) next
+    before <- oxygenAt(T)
+    gasLiveOxygenRatio(s, "nitrousOxide", n$Dose[nrow(n)], T)
+    if (oxygenAt(T) > before + 1e-9) raised <- c(raised, T)
+  }
+  if (length(raised) == 0) return(NULL)
+  s$DT <- s$DT[order(s$DT$Time), , drop = FALSE]
+  rownames(s$DT) <- NULL
+  sprintf("Oxygen was raised to a quarter of the oxygen and nitrous oxide, as the machine's ratio controller holds it, at %s min.",
+          paste(signif(raised, 4), collapse = ", "))
 }
 
 # Physiology events from their times and encoded settings

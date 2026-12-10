@@ -71,9 +71,21 @@ const Graphs = {
     },
     canShow(r) { return this.panels(r).length > 0; },
 
-    setRun(r) {
+    setRun(r, extended) {
         this.run = r;
         const ps = this.panels(r);
+        // A live run's scales only widen as it is extended, so a graph does
+        // not jump between two scales each time the minutes ahead are
+        // replaced (Richard Epstein, 2026-12-09: the graphs oscillated while
+        // playing); a new run starts its scales afresh
+        if (extended && r && r.live && this.trends) {
+            const was = {};
+            for (const p of this.trends.panels) was[p.key] = p;
+            for (const p of ps) {
+                const q = was[p.key];
+                if (q) { p.lo = Math.min(p.lo, q.lo); p.hi = Math.max(p.hi, q.hi); }
+            }
+        }
         this.trends = null;
         if (ps.length) { const t = Object.create(Trends); t.run = r; t.cache = {}; t.panels = ps; this.trends = t; }
         if (this.shown) this.draw(null, this.T);
@@ -106,7 +118,9 @@ const Graphs = {
             }
         });
         const tall = Math.max(H, Math.ceil(top + rows * (h + GRAPHS_GAP) + GRAPHS_EDGE));
-        el.innerHTML = `<div class="gtitle">Graphs <span>${live ? 'the case so far, and fainter, what the engine has worked out ahead' : 'the whole run'}</span></div>` +
+        // (Richard Epstein, 2026-12-09, did not understand "the case so far,
+        // and fainter, what the engine has worked out ahead")
+        el.innerHTML = `<div class="gtitle">Graphs <span>${live ? 'left of the cursor, the case so far; to its right, shaded, the next few minutes if nothing is changed' : 'the whole run'}</span></div>` +
             `<svg width="${W}" height="${tall}" viewBox="0 0 ${W} ${tall}" xmlns="http://www.w3.org/2000/svg">${out.join('')}</svg>`;
     },
 
@@ -161,7 +175,7 @@ if (typeof Views !== 'undefined' && Views.register) {
     Views.register('graphs', {
         element: 'graphs', label: 'Graphs',
         canShow: run => Graphs.canShow(run),
-        setRun: run => { Graphs.setRun(run); Graphs.button(run); },
+        setRun: (run, extended) => { Graphs.setRun(run, extended); Graphs.button(run); },
         show: () => Graphs.show(), hide: () => Graphs.hide(), resize: () => Graphs.resize(),
         draw: (state, T) => Graphs.draw(state, T)
     });

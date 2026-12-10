@@ -257,3 +257,14 @@ addDisplayTimeColumn <- function(df, unit = "minutes")
   if (at < ncol(df)) out <- cbind(out, df[(at + 1):ncol(df)])
   out
 }
+
+# An inhaled agent's (or the summed MAC's) hover: the end-tidal value, its
+# "Plasma" line, and the brain's, its "Effect Site" line (gasDrugEntries()),
+# named as the anesthesiologist knows them (Richard Epstein, 2026-12-09)
+gasAgentHover <- function(results, x, name, units)
+{
+  et <- seriesAt(results, "Plasma", x)
+  brain <- seriesAt(results, "Effect Site", x)
+  unit <- if (nzchar(units) && units != name) paste0(" ", units) else ""
+  paste0(name, " end-tidal: ", signif(et, 3), unit, ", brain: ", signif(brain, 3), unit)
+}
