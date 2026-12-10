@@ -3,12 +3,13 @@
 > **For the sender, before this is sent (delete this box from the copy you send).**
 > 1. Decide the address the auditor drives and write it into section 1: production is <https://stanpumpr.io>; a soak deployment has an address of its own. Open it, hover over the **Source** link, and record the commit in its tooltip, so a finding can be tied to a build.
 > 2. Send **no files and no repository link**. That is the point of this audit, and section 2 tells the auditor so.
-> 3. If the auditor has no browser of its own, it cannot do this audit. Do not substitute a source review; there are separate prompts for that.
-> 4. Nothing here is copyrighted or confidential: stanpumpR is MIT and the app is public. No retention check is needed, because nothing is uploaded.
+> 3. **Decide where section 7, the ten concurrent sessions, may run.** A soak deployment is the right target: ten sessions on production compete with clinicians for the same workers. If production is the only address you have, say so in section 7 and name a quiet hour — the usage workflow reports which hours are quietest.
+> 4. If the auditor has no browser of its own, it cannot do this audit. It cannot do section 7 at all without one that can hold ten independent sessions. Do not substitute a source review; there are separate prompts for that.
+> 5. Nothing here is copyrighted or confidential: stanpumpR is MIT and the app is public. No retention check is needed, because nothing is uploaded.
 
 You are one of several independent auditors. The others are different AI systems; you will not see their reports, and they will not see yours.
 
-Your report goes to Claude, which wrote this program. **Claude reproduces every claim before anything is changed.** A claim it cannot reproduce costs time and is set aside, so section 7 matters more than the number of findings. Earlier audits of this program have had real substance and wrong detail in the same finding — invented line numbers, invented quotations, a mechanism that was not the one at work — so state only what you saw, and say plainly when you are inferring.
+Your report goes to Claude, which wrote this program. **Claude reproduces every claim before anything is changed.** A claim it cannot reproduce costs time and is set aside, so section 8, the rules of evidence, matters more than the number of findings. Earlier audits of this program have had real substance and wrong detail in the same finding — invented line numbers, invented quotations, a mechanism that was not the one at work — so state only what you saw, and say plainly when you are inferring.
 
 ---
 
@@ -45,6 +46,7 @@ Wider than "it crashed". An earlier black-box audit spent thirty hours, made nin
 | F7 | A control does nothing, or does something other than its label says. |
 | F8 | A link copied from the address bar does not reopen the same case. |
 | F9 | A number is displayed with more precision than it can possibly carry, or in units the label contradicts. |
+| F10 | **One session is affected by what another session is doing** — it waits, stalls, disconnects, or shows a cover it did not earn. |
 
 F3 and F5 are the ones earlier audits of this kind missed. Spend your time there.
 
@@ -55,7 +57,8 @@ F3 and F5 are the ones earlier audits of this kind missed. Spend your time there
 - **Do not run Single Paper Review on the operator's shared key.** Each review costs real money and the shared key is capped at 200 a month. Look at the tab, read what it says, and stop before Review unless you supply your own key.
 - **Do not send email to anyone but yourself** from the Export panel.
 - **Do not enter real patient data.** The program collects none; keep it that way.
-- **One browser, paced like a person.** Do not load-test. Sessions share a worker, so hammering it degrades the thing you are measuring and affects other users.
+- **Ten sessions is the test in section 7; a load test is not.** Ten people using the program is ordinary use and is asked for. Hundreds of requests a second is not, and would degrade the thing you are measuring and the service of real users.
+- **Run section 7 against a soak address, not production**, unless the sender has told you production is the target and named an hour to do it in. Clinicians use production.
 - Do not change the Drug Library in ways you cannot undo, and say so if you do.
 
 ---
@@ -148,12 +151,53 @@ agent, that is a finding in its own right.
 
 ---
 
-## 7. Rules of evidence
+## 7. Concurrency: ten sessions at once
+
+One session at a time cannot show what matters most about a deployment. The
+program runs a session's calculations one at a time per worker, so a single
+heavy case can hold a worker while other sessions wait — and the waiting
+sessions belong to other people. This section is the part of the audit that
+only the deployed program can answer.
+
+Open **ten** independent sessions — separate tabs, windows or browser
+contexts, each loading the address fresh so each gets its own session.
+
+28. **Baseline first.** Alone, load one teaching scenario from the Help tab and
+    record the time from pressing the link to the plot being drawn. Do this for
+    three different scenarios, including a gas one. These are your reference
+    times.
+29. **Ten at once, ordinary work.** In all ten sessions, load a teaching
+    scenario at the same time — a different one in each. Record each session's
+    time to a drawn plot. Report them as a list beside the baselines. A few
+    seconds longer is expected; several times longer is a finding.
+30. **One heavy session beside nine ordinary ones.** In session 1, build a
+    deliberately expensive case: several interacting antiseizure drugs
+    (carbamazepine, valproate, lamotrigine, phenytoin) over the longest plot
+    the program allows, with the antiseizure interactions option on. While it
+    computes, use the other nine normally — change a dose, move a slider, open
+    the Help tab. **Does anything in the other nine wait, stall, grey out, or
+    disconnect?** That is F10 and it is the finding this section exists for.
+31. **While they wait.** In any session that is waiting, type into a dose cell
+    and click a control. When it comes back, is what you typed still there, and
+    did your click land where you aimed it?
+32. **Leave them.** Leave all ten open and untouched for an hour. Report which
+    are still alive, which offer to reload, which warn before closing, and
+    whether each one's case comes back.
+33. **Ten at once, each reloading.** Press F5 in all ten within a few seconds
+    of each other. Does every one come back with its own case, or do any come
+    back empty or with another session's?
+
+Report the numbers, not an impression: ten baseline times, ten concurrent
+times, and what each session did.
+
+---
+
+## 8. Rules of evidence
 
 Every finding gets all of this, or it cannot be reproduced and will be set aside:
 
 1. **Title** — one line.
-2. **Failure class** — F1 to F9 above.
+2. **Failure class** — F1 to F10 above.
 3. **Severity** — would a clinician act on a wrong number (high), is it a stuck state (medium), is it cosmetic (low)?
 4. **Exact steps from a fresh page load.** Every field, every value, every click, in order. Assume the reader starts with an empty program.
 5. **Expected** and **observed**, as numbers where they are numbers.
@@ -165,7 +209,7 @@ Do not report anything you did not see yourself. If you believe something is wro
 
 ---
 
-## 8. Out of scope, and already decided
+## 9. Out of scope, and already decided
 
 Do not report these; they are known, and were decided deliberately.
 
@@ -178,13 +222,13 @@ Do not report these; they are known, and were decided deliberately.
 
 ---
 
-## 9. What this audit does not cover
+## 10. What this audit does not cover
 
 So that nobody mistakes it for complete:
 
-- **Concurrency.** One browser cannot test many simultaneous users.
-- **Long sessions.** The idle timeout and what happens after an hour untouched need wall-clock time, not clicks.
+- **Scale beyond ten.** Section 7 is ten people using the program, not a load test; how it behaves under a hundred is a different exercise.
+- **Days, not hours.** Section 7 leaves ten sessions for an hour. What happens overnight is not covered.
 - **Other browsers and devices**, unless you say which you used.
 - **Email and Single Paper Review**, which section 4 puts out of bounds.
 
-If you have time left after sections 5 and 6, say so in your report rather than filling it with section 3 boundary-value typing: earlier audits found that ground already hardened.
+If you have time left after sections 5, 6 and 7, say so in your report rather than filling it with more boundary-value typing: earlier audits found that ground already hardened.
