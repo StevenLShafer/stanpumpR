@@ -34,16 +34,29 @@ CONFIG_ENV_SETTINGS <- list(
   paper_review_shared_key_limit = "numeric",
   paper_review_usage_email      = "character",
   paper_review_usage_mailbox    = "character",
+  paper_review_inference_geo    = "character",
+  paper_review_download         = "logical",
   session_idle_seconds          = "numeric",
   session_warn_seconds          = "numeric"
 )
 
+# Settings the code reads that deliberately do NOT come from here, so that a
+# test can tell a deliberate omission from an oversight (Devin on PR 1261
+# found two settings missing because they are read through
+# paperReviewConfig("<name>") and config.yml.sample does not list them).
+CONFIG_ENV_ELSEWHERE <- "anthropic_api_key"
+
 CONFIG_ENV_TRUE  <- c("true", "t", "yes", "y", "1")
 CONFIG_ENV_FALSE <- c("false", "f", "no", "n", "0")
 
-# The variable one setting is read from
+# The variable one setting is read from.  chartr, not toupper(): in a Turkish
+# locale toupper("i") is the dotted capital, so toupper("email_username") would
+# look for a variable nobody set (Devin on PR 1261; not reproducible on
+# Windows, where tr-TR still gives EMAIL_USERNAME, but glibc's tr_TR.UTF-8 does
+# it).  These names are ASCII by construction, so an ASCII map is exact.
 configEnvName <- function(setting, prefix = CONFIG_ENV_PREFIX)
-  paste0(prefix, toupper(setting))
+  paste0(prefix, chartr("abcdefghijklmnopqrstuvwxyz",
+                        "ABCDEFGHIJKLMNOPQRSTUVWXYZ", setting))
 
 # One setting's value, or NULL where its variable is unset, empty, or holds
 # something that cannot be read as the type the setting takes.  A value that

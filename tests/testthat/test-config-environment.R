@@ -91,3 +91,52 @@ test_that("the operator's Anthropic key keeps its one path", {
   expect_false("anthropic_api_key" %in% names(CONFIG_ENV_SETTINGS))
   expect_true("STANPUMPR_ANTHROPIC_API_KEY" %in% PAPER_REVIEW_KEY_ENV)
 })
+
+# Devin on PR 1261: the first list was built from config.yml.sample, which
+# does not name paper_review_inference_geo or paper_review_download, so both
+# were missed.  They are read through paperReviewConfig("<name>"), which a
+# search for config$<name> does not find.  This reads the settings out of the
+# code itself, so a new one cannot be forgotten.
+configSettingsInCode <- function() {
+  dir <- testthat::test_path("..", "..", "R")
+  if (!dir.exists(dir)) testthat::skip("no R/ (not a source checkout)")
+  code <- unlist(lapply(list.files(dir, pattern = "\\.R$", full.names = TRUE),
+                        readLines, warn = FALSE))
+  code <- code[!grepl("^\\s*#", code)]
+  take <- function(pattern, strip) {
+    hits <- unlist(regmatches(code, gregexpr(pattern, code)))
+    unique(gsub(strip, "", hits))
+  }
+  sort(unique(c(
+    take("config\\$[a-zA-Z_][a-zA-Z0-9_]*", "^config\\$"),
+    take("config\\[\\[\"[a-zA-Z_][a-zA-Z0-9_]*\"\\]\\]", "^config\\[\\[\"|\"\\]\\]$"),
+    take("paperReviewConfig\\(\"[a-zA-Z_][a-zA-Z0-9_]*\"", "^paperReviewConfig\\(\"|\"$")
+  )))
+}
+
+test_that("every setting the code reads can come from the environment", {
+  found <- configSettingsInCode()
+  expect_true(length(found) > 10)   # the search itself still works
+  known <- c(names(CONFIG_ENV_SETTINGS), CONFIG_ENV_ELSEWHERE)
+  expect_equal(setdiff(found, known), character(0))
+  # and the two Devin found are there by name
+  expect_true(all(c("paper_review_inference_geo", "paper_review_download")
+                  %in% names(CONFIG_ENV_SETTINGS)))
+})
+
+test_that("no setting is listed that nothing reads", {
+  found <- configSettingsInCode()
+  expect_equal(setdiff(names(CONFIG_ENV_SETTINGS), found), character(0))
+})
+
+test_that("a variable's name is ASCII, whatever the locale", {
+  # toupper() in a Turkish locale turns i into the dotted capital, which would
+  # look for a variable nobody set (Devin on PR 1261).
+  for (setting in names(CONFIG_ENV_SETTINGS)) {
+    name <- configEnvName(setting)
+    expect_match(name, "^[A-Z0-9_]+$")
+    expect_identical(name, paste0(CONFIG_ENV_PREFIX,
+                                  chartr("abcdefghijklmnopqrstuvwxyz",
+                                         "ABCDEFGHIJKLMNOPQRSTUVWXYZ", setting)))
+  }
+})
