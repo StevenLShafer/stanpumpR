@@ -149,7 +149,8 @@ chooseDeploy <- function(trigger, tip, checks, ahead = TRUE, event = "workflow_r
   env <- c(paste0("PATH=", dir, ":", Sys.getenv("PATH")), "GITHUB_REPOSITORY=o/r",
            paste0("GITHUB_EVENT_NAME=", event), paste0("TRIGGER_SHA=", trigger),
            "BRANCH=master", "CHECK_WORKFLOW_ID=1", paste0("FORCE=", tolower(force)),
-           "DEPLOY_STEP=Record the commit being deployed",
+           # the value has spaces, and system2(env=) does not quote (CI exit 127)
+           paste0("DEPLOY_STEP=", shQuote("Record the commit being deployed", type = "sh")),
            paste0("GITHUB_OUTPUT=", out),
            paste0("GITHUB_ENV=", file.path(dir, "env")),
            paste0("GITHUB_STEP_SUMMARY=", file.path(dir, "summary")))
