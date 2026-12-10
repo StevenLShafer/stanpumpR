@@ -780,6 +780,16 @@ app_server <- function(input, output, session) {
   })
 
   onRestored(function(state) {
+    # The page holds its offer of a kept case until it hears whether the
+    # address it was opened with carried one of its own (R/session-restore.R).
+    # It cannot tell from the address: the bookmark observer below reports the
+    # blank table BEFORE the doses are restored, so its first word is "empty"
+    # even for a link that is restoring a case, and the offer went up over a
+    # session that was restoring correctly (Devin's review of PR 1252).  This
+    # is that word, sent for any link with a DT in it, a malformed one
+    # included, so that the offer is never left waiting for ever.
+    session$sendCustomMessage("stanpumpR-restored",
+                              list(case = restoredCase(state$values)))
     # Shiny calls this for any query string; ?debug=1 alone has no dose table,
     # and restoring its absence would leave the dose table unusable (and turn
     # off adjustToFFM, below, as if for an old bookmark).

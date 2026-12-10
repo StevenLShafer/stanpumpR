@@ -618,6 +618,12 @@ var CASE_KEY = 'stanpumpR.case';
 // A case older than this is not offered: a reload belongs to the day's work,
 // and last week's patient must not reappear.
 var CASE_MAX_AGE_MS = 12 * 3600 * 1000;
+// The longest label the offer will show.  The server's own is three drug
+// names and a count, but a stored entry is untrusted like any other, and a
+// label of a hundred thousand characters made a card forty thousand pixels
+// tall with its buttons off the screen (Codex's audit of the session
+// recovery, 2026-12-09, finding 5).
+var CASE_LABEL_MAX = 120;
 // Read before Shiny connects and writes this session's own bookmark into the
 // address: whether the page was opened WITH a case decides whether to offer
 // the kept one.
@@ -629,38 +635,99 @@ var CASE_OPENED_WITH = window.location.search;
 function caseOwnUrl(url) {
   if (typeof url !== 'string' || url.length === 0 || url.length > 9000) return false;
   var here = window.location.origin + window.location.pathname;
-  return url === here || url.indexOf(here + '?') === 0;
+  // A bookmark always carries a query, so this page's bare address is not a
+  // case: restoring it reloaded the same cold page and offered the same case
+  // again, for ever (Gemini's finding 10).
+  return url.indexOf(here + '?') === 0;
+}
+
+function caseForget(store) {
+  try { window[store].removeItem(CASE_KEY); } catch (err) { /* refused */ }
+}
+
+// A stored label is untrusted: anything but a string is no label, and a long
+// one is cut to what the card has room for (Codex's finding 5).
+function caseLabel(label) {
+  return typeof label === 'string' ? label.slice(0, CASE_LABEL_MAX) : '';
+}
+
+// Another stanpumpR on the same origin -- a pull request's preview beside
+// production, which shinyapps.io puts on another path -- writes this same key.
+// Its case is not ours to read AND NOT OURS TO FORGET: opening a preview
+// deleted the case the production app had kept (Devin's review of PR 1252).
+function caseOtherApp(url) {
+  if (typeof url !== 'string') return false;
+  return url.indexOf(window.location.origin + window.location.pathname) !== 0;
 }
 
 function caseRead(store) {
+  var raw;
   try {
-    var raw = window[store].getItem(CASE_KEY);
-    if (!raw) return null;
-    var kept = JSON.parse(raw);
-    if (!kept || typeof kept !== 'object') return null;
-    if (typeof kept.at !== 'number' || !isFinite(kept.at)) return null;
-    // a clock moved backwards leaves a case in the future: a minute of slack
-    var age = Date.now() - kept.at;
-    if (age < -60000 || age >= CASE_MAX_AGE_MS) return null;
-    if (kept.url !== undefined && kept.url !== null && !caseOwnUrl(kept.url)) return null;
-    return kept;
+    raw = window[store].getItem(CASE_KEY);
   } catch (err) {
-    return null;   // storage refused, or junk in the key
+    return null;   // storage refused: there is nothing to read or to forget
   }
+  if (!raw) return null;
+  var kept = null;
+  try { kept = JSON.parse(raw); } catch (err) { kept = null; }
+  // left where it is, whatever state it is in: it belongs to another app
+  if (kept && typeof kept === 'object' && caseOtherApp(kept.url)) return null;
+  // Junk under the key, or a case past the twelve hours: FORGOTTEN, not
+  // merely passed over.  A case carries the patient's covariates, and the
+  // help page says a kept case is forgotten after twelve hours, so the
+  // storage must not go on holding one (Codex's finding 3).
+  // An entry carries either this page's own bookmark or an explicit null, the
+  // tombstone a case too long to save leaves; an entry with no address at all
+  // was read as a tombstone and told the user their case had too many
+  // settings (Gemini's finding 10).
+  if (!kept || typeof kept !== 'object' ||
+      typeof kept.at !== 'number' || !isFinite(kept.at) ||
+      !(kept.url === null || caseOwnUrl(kept.url))) {
+    caseForget(store);
+    return null;
+  }
+  var age = Date.now() - kept.at;
+  if (age >= CASE_MAX_AGE_MS) {
+    caseForget(store);
+    return null;
+  }
+  // A clock moved backwards leaves a case in the future: a minute of slack,
+  // and that one is KEPT rather than forgotten, the clock being as likely to
+  // move back again as the case is to be stale.
+  if (age < -60000) return null;
+  kept.label = caseLabel(kept.label);
+  return kept;
 }
 
 // This tab's own case first, then the one any tab left: session storage dies
-// with the tab, local storage survives the browser closing.
+// with the tab, local storage survives the browser closing.  BOTH are read,
+// whichever is offered, because reading is also what forgets a case past the
+// twelve hours.
 function caseKept() {
-  return caseRead('sessionStorage') || caseRead('localStorage');
+  var mine = caseRead('sessionStorage');
+  var shared = caseRead('localStorage');
+  return mine || shared;
+}
+
+// Whether the shared entry is this page's to replace with a tombstone:
+// absent, a tombstone itself, or the case this page last wrote.  A live case
+// another tab left is NOT, and a tombstone written over it would destroy a
+// case that can still be restored while gaining nothing -- the stale-case
+// risk a tombstone answers is this page's own (Codex's finding 1).
+function caseSharedSpare() {
+  var shared = caseRead('localStorage');
+  if (!shared || typeof shared.url !== 'string') return true;
+  return !!caseMine && shared.at === caseMine.at && shared.url === caseMine.url;
 }
 
 function caseWrite(kept) {
   var raw;
   try { raw = JSON.stringify(kept); } catch (err) { return; }
-  ['sessionStorage', 'localStorage'].forEach(function(store) {
-    try { window[store].setItem(CASE_KEY, raw); } catch (err) { /* full, or refused */ }
-  });
+  try { sessionStorage.setItem(CASE_KEY, raw); } catch (err) { /* full, or refused */ }
+  // A live case is the latest the browser has, and takes the shared slot; a
+  // tombstone takes it only where there is no other tab's case in it.
+  if (typeof kept.url !== 'string' && !caseSharedSpare()) return;
+  try { localStorage.setItem(CASE_KEY, raw); } catch (err) { /* full, or refused */ }
 }
 
 // Forget a case: this tab's own always, and the one every tab shares only
@@ -679,26 +746,83 @@ function caseDrop(entry) {
 // just started.
 var caseMine = null;
 
+// What the server last said about THIS session's case, and nothing until it
+// has spoken: 'case', 'empty' or 'tooLong'.  stanpumpR writes its own
+// bookmark into the address as the session starts, so from then on the
+// address is no evidence of anything -- an empty dose table's bookmark
+// carries a DT of blank rows (Gemini's finding 2).
+var caseServerSaid = null;
+
+// Whether the user emptied THIS page's own case by hand (Delete All Doses).
+// A page that never had one is a different thing: there a kept case is worth
+// reloading, where here the case is the cleared table itself.
+var caseEmptied = false;
+
 // The case to offer, taken once, before the session writes its own empty
 // bookmark over it.  A page opened WITH a case is restoring one already, and
 // a deep link (R/deep-links.R) was opened for the scenario or the help page
 // it names: offering to replace either would be answering a question the
 // user did not ask.
-function caseOpenedOnPurpose(search) {
-  return /[?&]DT=/.test(search) || /[?&](scenario|help)=/.test(search);
+// Shiny's own parseQueryString decodes the parameter NAMES, so ?%44T= is a
+// bookmark and ?%73cenario= is a deep link: read them the same way, or the
+// page and the server disagree about whether this one was opened with a case
+// and the offer goes up over a scenario the user asked for (Codex's finding
+// 4).
+function caseQueryNames(search) {
+  return String(search || '').replace(/^\?/, '').split('&').map(function(part) {
+    var name = part.split('=')[0].replace(/\+/g, ' ');
+    try { return decodeURIComponent(name); } catch (err) { return name; }
+  });
 }
-var caseOffer = caseOpenedOnPurpose(CASE_OPENED_WITH) ? null : caseKept();
+
+function caseAddressHasCase(search) {
+  return caseQueryNames(search).indexOf('DT') !== -1;
+}
+
+function caseOpenedOnPurpose(search) {
+  var names = caseQueryNames(search);
+  return names.indexOf('DT') !== -1 || names.indexOf('scenario') !== -1 ||
+    names.indexOf('help') !== -1;
+}
+var caseOpenedNames = caseQueryNames(CASE_OPENED_WITH);
+var caseOpenedWithLink = caseOpenedNames.indexOf('scenario') !== -1 ||
+  caseOpenedNames.indexOf('help') !== -1;
+var caseOffer = caseOpenedWithLink ? null : caseKept();
+// An address that carries a bookmark may be restoring a case or may be the
+// empty one this program wrote for itself, and only the server can say
+// which, so where there is one the offer waits for its first word rather
+// than being dropped (Gemini's finding 2: a user who pressed Escape on the
+// offer and then reloaded could no longer reach the case at all).
+var caseOfferWaits = !caseOpenedWithLink && caseAddressHasCase(CASE_OPENED_WITH);
 
 // The page is leaving: the socket closes on the way out, and the disconnect
-// card must not flash over a page that is already going.
+// card must not flash over a page that is already going.  'pagehide' is the
+// page actually going and holds until it comes back; 'beforeunload' is only
+// an intention, and a mailto: link (the Edit Drug Defaults dialog has one)
+// raises it and then stays exactly where it was -- which left the disconnect
+// card suppressed for the rest of the session (Gemini's finding 6), so that
+// one counts for a few seconds only.
+var CASE_UNLOAD_GRACE_MS = 4000;
 var caseLeaving = false;
+var caseUnloadAt = 0;
+var caseMissedClose = false;
+
+function caseGoing() {
+  return caseLeaving || (Date.now() - caseUnloadAt) < CASE_UNLOAD_GRACE_MS;
+}
+
 window.addEventListener('pagehide', function() { caseLeaving = true; });
-window.addEventListener('beforeunload', function() { caseLeaving = true; });
+window.addEventListener('beforeunload', function() { caseUnloadAt = Date.now(); });
 // ... and is back: a page the browser put aside when the user switched apps
 // (the back-forward cache, which is exactly what a tablet does) was marked as
 // leaving on the way out, and would have shown nothing when its connection
-// turned out to be dead.
-window.addEventListener('pageshow', function() { caseLeaving = false; });
+// turned out to be dead.  A close that arrived while it was away is said now,
+// which is the moment the user is there to read it.
+window.addEventListener('pageshow', function() {
+  caseLeaving = false;
+  caseUnloadAt = 0;
+  caseMissedRetry();
+});
 
 function caseGo(url) {
   caseLeaving = true;
@@ -750,6 +874,25 @@ function caseOfferShow() {
   restore.focus();
 }
 
+// What the server says about the address this page was opened with: whether
+// the link it carried held a case of its own.  An empty one was this
+// program's own bookmark, written for an empty dose table, and the kept case
+// is worth offering after all.
+//
+// It is NOT read off the save-case message, which the bookmark observer sends
+// for the blank table before the link's doses are restored: its first word is
+// "empty" even for a link that is restoring a case, and the offer went up
+// over a session that was restoring correctly (Devin's review of PR 1252).
+// R/app_server.R's onRestored() says it once, after the restore; a "case"
+// from the save-case message answers it too, since that settles it either
+// way, but an "empty" from there never does.
+function caseOfferAnswered(verdict) {
+  if (!caseOfferWaits) return;
+  caseOfferWaits = false;
+  if (verdict === 'case') caseOffer = null;
+  else caseOfferShow();
+}
+
 function caseOfferHide() {
   var cover = document.getElementById('session-restore');
   if (cover) cover.parentNode.removeChild(cover);
@@ -762,16 +905,44 @@ function caseOfferHide() {
 // (Devin on PR 1234); inert also takes the page behind out of the focus
 // order altogether, so the two do not fight over it.
 var caseInerted = [];
-function caseHold() {
-  if (caseInerted.length) return;
-  Array.prototype.forEach.call(document.body.children, function(child) {
-    if (child.id === 'session-restore' || child.id === 'session-closed' || child.inert) return;
-    child.inert = true;
-    caseInerted.push(child);
-  });
+var caseHeld = false;
+var caseObserver = null;
+
+function caseMakeInert(el) {
+  if (!(el instanceof HTMLElement)) return;   // a text node is not in the way
+  if (el.id === 'session-restore' || el.id === 'session-closed' || el.inert) return;
+  el.inert = true;
+  caseInerted.push(el);
 }
+
+function caseHold() {
+  if (caseHeld) return;
+  caseHeld = true;
+  Array.prototype.forEach.call(document.body.children, caseMakeInert);
+  // What arrives AFTER the card is up has to be held too, and the startup
+  // drug menu is exactly that: the server opens it as the session starts,
+  // which is after a page opened cold has put the offer up, and a Bootstrap
+  // modal keeps the keyboard focus inside itself -- so Tab never reached
+  // "Restore this case", which is the defect this hold was written for
+  // (Codex's finding 2; the Working cover has watched for this since
+  // Carbon's fourth UI audit, and this did not).
+  if (typeof MutationObserver === 'undefined') return;
+  caseObserver = new MutationObserver(function(records) {
+    records.forEach(function(rec) {
+      Array.prototype.forEach.call(rec.addedNodes, caseMakeInert);
+    });
+  });
+  caseObserver.observe(document.body, {childList: true});
+}
+
+function caseUnobserve() {
+  if (!caseObserver) return;
+  caseObserver.disconnect();
+  caseObserver = null;
+}
+
 function caseRelease() {
-  if (!caseInerted.length) return;
+  if (!caseHeld) return;
   // The offer and the card share one hold, and the card outlives the offer:
   // a connection that closes while the offer is up leaves the card behind
   // when the offer is dismissed, and releasing then would make a session
@@ -781,8 +952,10 @@ function caseRelease() {
     if (caseCardButton) caseCardButton.focus();
     return;
   }
+  caseUnobserve();
   caseInerted.forEach(function(el) { el.inert = false; });
   caseInerted = [];
+  caseHeld = false;
   // and the focus goes back into the dialog that had it, as it does when the
   // Working cover lifts: a modal is worked from inside it (CodeRabbit on PR
   // 1234)
@@ -797,7 +970,7 @@ $(document).on('keydown', function(e) {
   if (e.key === 'Escape' && document.getElementById('session-restore')) caseOfferHide();
 });
 
-$(function() { caseOfferShow(); });
+$(function() { if (!caseOfferWaits) caseOfferShow(); });
 
 // THE DISCONNECT CARD.  Shiny's own grey-out says "Disconnected from the
 // server" with a Reload link that reloads this page, which is right but says
@@ -805,19 +978,68 @@ $(function() { caseOfferShow(); });
 // browser's reload instead, which on stanpumpR.io opens an empty program.
 // This says what happened and reloads the case itself.
 function caseDisconnectedUrl() {
-  if (/[?&]DT=/.test(window.location.search)) return window.location.href;
+  // The address is this program's own bookmark once the session has written
+  // it, and it holds a case only where the server said there was one: an
+  // empty dose table writes a DT of blank rows, and reloading that address
+  // opened an empty program while the kept case went unoffered (Gemini's
+  // finding 2).  Before the server's first word the address is all there is.
+  if (caseServerSaid === 'case') {
+    // the address is that same bookmark and keeps ?debug= with it, so it is
+    // preferred; caseMine covers the moment between the server's word and
+    // the address being rewritten
+    if (caseAddressHasCase(window.location.search)) return window.location.href;
+    return caseMine ? caseMine.url : null;
+  }
+  if (caseServerSaid === null && caseAddressHasCase(window.location.search)) {
+    return window.location.href;
+  }
+  // A case too long for the address cannot be reloaded at all, so there is
+  // nothing to look for: reaching into storage offered another tab's case as
+  // though it were this session's, under "Your case is safe" (CodeRabbit on
+  // PR 1252).
+  if (caseServerSaid === 'tooLong') return null;
+  // The user cleared this page's table: what a reload gives them is that
+  // cleared program, never another tab's case, which "Reload this case" would
+  // have opened in its place (Devin's review of PR 1252).
+  if (caseEmptied) {
+    return caseAddressHasCase(window.location.search) ? window.location.href : null;
+  }
   var kept = caseKept();
   return kept && typeof kept.url === 'string' ? kept.url : null;
 }
 
+// The close that was held back while the page looked like it was leaving: if
+// it is still here once the grace has passed, it is not leaving after all.
+function caseMissedRetry() {
+  if (!caseMissedClose || caseGoing()) return;
+  caseMissedClose = false;
+  caseDisconnectedShow();
+}
+
 function caseDisconnectedShow() {
-  if (caseLeaving || document.getElementById('session-closed')) return;
-  // the countdown has nothing left to count: the connection is already gone
+  if (document.getElementById('session-closed')) return;
+  // The countdown has nothing left to count: the connection is already gone.
+  // Stopped before anything else, because a page on its way out shows no card
+  // and used to keep its timer, which then put the band up over a connection
+  // that had closed (Gemini's finding 6).
   keepAliveStop();
+  if (caseGoing()) {
+    caseMissedClose = true;
+    // 'beforeunload' is an intention the page may never act on, and then
+    // nothing else would ever say the connection had closed: 'pageshow' is
+    // for a page that really left.  Ask again when the grace ends
+    // (CodeRabbit on PR 1252).
+    var left = CASE_UNLOAD_GRACE_MS - (Date.now() - caseUnloadAt);
+    if (!caseLeaving && left > 0) setTimeout(caseMissedRetry, left + 50);
+    return;
+  }
   var url = caseDisconnectedUrl();
-  // a case too long for the address left a tombstone rather than a stale copy
+  // A case too long for the address left a tombstone rather than a stale
+  // copy; where storage is refused altogether there is no tombstone to read,
+  // so what the server said is asked first (Gemini's finding 9).
   var kept = caseKept();
-  var tooLong = !url && !!kept && typeof kept.url !== 'string';
+  var tooLong = !url && (caseServerSaid === 'tooLong' ||
+    (!!kept && typeof kept.url !== 'string'));
   document.body.classList.add('stanpumpr-disconnected');
   var cover = document.createElement('div');
   cover.id = 'session-closed';
@@ -853,6 +1075,13 @@ function caseDisconnectedShow() {
   card.appendChild(text);
   card.appendChild(buttons);
   cover.appendChild(card);
+  // The restore offer, if it is up, goes: this card covers it (both are fixed
+  // at the same z-index, and the later one wins), and its buttons stayed in
+  // the keyboard order behind it, where an unseen Shift+Tab and Enter reached
+  // "Start fresh" and threw the kept case away (Gemini's finding 3).  Nothing
+  // is lost: this card's own button reloads the same case.
+  var offer = document.getElementById('session-restore');
+  if (offer) offer.parentNode.removeChild(offer);
   document.body.appendChild(cover);
   // the session behind is over: nothing there is worth reaching.  The hold
   // may be the restore offer's already, which is why caseRelease() checks
@@ -974,13 +1203,24 @@ function keepAliveStop() {
 // before its handler exists is dropped with a warning in the console.
 if (window.Shiny && Shiny.addCustomMessageHandler) {
   Shiny.addCustomMessageHandler('stanpumpR-keepalive', keepAliveStart);
+  Shiny.addCustomMessageHandler('stanpumpR-restored', function(message) {
+    caseOfferAnswered(message && message.case === true ? 'case' : 'empty');
+  });
   Shiny.addCustomMessageHandler('stanpumpR-save-case', function(message) {
     if (!message || typeof message !== 'object') return;
     // Too long for the address: the kept case would be a stale copy, and
     // restoring one as though it were current would quietly lose every dose
     // added since.  A tombstone keeps it from being offered.
     if (message.tooLong === true) {
-      caseWrite({at: Date.now(), url: null});
+      caseServerSaid = 'tooLong';
+      caseOfferAnswered('case');   // too long to save is still a case
+      var stone = {at: Date.now(), url: null};
+      caseWrite(stone);
+      // kept as this page's own, so that emptying the table afterwards
+      // clears it: it stayed in the shared store for twelve hours and told
+      // the next empty tab that ITS case had too many settings (Gemini's
+      // finding 5)
+      caseMine = stone;
       return;
     }
     // No drug in the table.  Which of two things that is depends on whether
@@ -990,13 +1230,19 @@ if (window.Shiny && Shiny.addCustomMessageHandler) {
     // being thrown away, and offering it back after a reload would undo
     // that and lose everything done since (Devin on PR 1234).
     if (typeof message.url !== 'string' || !caseOwnUrl(message.url)) {
-      if (caseMine) { caseDrop(caseMine); caseMine = null; }
+      caseServerSaid = 'empty';
+      // what the user cleared by hand, which is not the same as a page that
+      // never had a case (Devin's review of PR 1252)
+      if (caseMine) { caseDrop(caseMine); caseMine = null; caseEmptied = true; }
       return;
     }
+    caseServerSaid = 'case';
+    caseEmptied = false;
+    caseOfferAnswered('case');
     caseMine = {
       at: Date.now(),
       url: message.url,
-      label: typeof message.label === 'string' ? message.label : '',
+      label: caseLabel(message.label),
       drugs: Number(message.drugs) || 0
     };
     caseWrite(caseMine);

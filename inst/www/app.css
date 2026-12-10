@@ -846,18 +846,35 @@ body.stanpumpr-disconnected #ss-connect-dialog {
   display: none !important;
 }
 
-/* The countdown band: low, out of the way, and never over a dialog's
-   buttons.  It is a prompt, not a cover: the page stays usable, and using it
-   is itself what keeps the case open. */
+/* The countdown band: a prompt, not a cover.  The page stays usable, and
+   using it is itself what keeps the case open.
+   It sits at the TOP LEFT, and above a Bootstrap modal (z-index 1055), for
+   two reasons that pull against each other: it has to be seen and clicked,
+   since a dialog holding unapplied edits is exactly where a closed session
+   costs the most work; and it must not cover the control that does that
+   work.  At the bottom it covered exactly that -- measured over the Drug
+   Thresholds dialog in headless Chrome, it lay across Apply and Cancel at
+   560, 561, 600, 768 and 1,280 px wide, and took the clicks (Gemini's audit
+   of 2026-12-09, finding 7).  A dialog is tall enough on a phone that the
+   band must cross either its head or its foot, so this is a choice between
+   the two: at the head it covers the title and, below 1,280 px, the close
+   button (measured, not assumed); at the foot, Apply and Cancel.  The close
+   button is the one with a substitute, Cancel doing the same thing a little
+   further down, where Apply has none -- so the head it is, and answering the
+   band, which is one click and the whole point of it, clears the way.
+   `width: max-content` because `left` with an automatic width shrinks to fit
+   the room from `left` to the right edge -- at `left: 50%` that is 50vw, so
+   from 561 px (just above the phone query) the band was half the window and
+   its sentence ran to six lines, one or two words each (finding 8). */
 #keepalive-band {
   position: fixed;
-  left: 50%;
-  bottom: 1rem;
-  transform: translateX(-50%);
+  left: 1rem;
+  top: 1rem;
   z-index: 1100;
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  width: max-content;
   max-width: calc(100vw - 2rem);
   padding: 0.5rem 0.9rem;
   background: #fff3cd;
@@ -883,7 +900,8 @@ body.stanpumpr-disconnected #ss-connect-dialog {
   #keepalive-band {
     left: 0.5rem;
     right: 0.5rem;
-    transform: none;
+    top: 0.5rem;
+    width: auto;
     max-width: none;
     flex-wrap: wrap;
     justify-content: center;
