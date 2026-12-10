@@ -42,7 +42,7 @@ In the tables, "Card" gives the card's stem, and "Supplements in archive" lists 
 |---|---|---|---|---|---|---|
 | vancomycin | Thomson 2009, 19299472 | PMID_19299472 | IIV %CV on CL, V1, V2 and Q; combined residual (additive mg/L plus proportional %). No correlation or shrinkage printed. | none (main PDF only) | COMPLETE | none needed |
 | gentamicin | Smit 2020, 32785707 | PMID_32785707 | IIV on CL and V1 with shrinkage; no residual recorded. The card notes that Tables S1-S3 were not available. | none | PARTIAL | obtain the supplement (not in archive) |
-| tobramycin | Conil 2011, 21143502 | none | none (the drug header says the NONMEM code is printed in the paper) | not in archive (no PDF either) | NO CARD | write the missing card |
+| tobramycin | Conil 2011, 21143502 | PMID_21143502 (PR #1258, open on 2026-12-10) | Table 2, all as variances: IIV on CL 0.095 (CV about 31%) and V1 0.045 (about 21%); Q's fixed at 0; V2's fixed, its value not printed and read as 0 | none (no supplement) | NO CARD | the card is written; COMPLETE once PR #1258 merges. Residual proportional, sigma^2 0.055 (SD 23.5%); no covariance, IOV or shrinkage reported |
 | amikacin | Tod 1998, 9559795 | PMID_9559795 | IIV %CV (log-normal) on CL, V1, Vt and CLD; covariance tested and not retained; power residual model with its exponent and variance | none | COMPLETE | none needed |
 | tacrolimus | Woillard 2011, 21284698 | PMID_21284698 | IIV on Ktr, CL/F, Q/F, Vc/F and Vp/F; IOV on Ktr, CL/F and Vc/F; proportional plus additive residual | none | COMPLETE | none needed |
 | mycophenolate | van Hest 2005, 16176120 | PMID_16176120 | IIV on ka, V1, V2 and CL; IOV on ka, V1 and CL; additive residual on log data (SD) | none | COMPLETE | none needed |
@@ -61,7 +61,7 @@ In the tables, "Card" gives the card's stem, and "Supplements in archive" lists 
 | phenobarbital | Stoschus 2025, 40569218 | PMID_40569218 | IIV %CV on V and CL; IOV on CL; proportional residual without a stated scale. Appendix S1 is not in the archive. | none | PARTIAL | obtain the supplement (not in archive) |
 | digoxin | Yukawa 2001, 11707062 | PMID_11707062 | IIV %CV on CL and Q (V1 and V2 not estimable); residual %CV | none | COMPLETE | none needed |
 | digoxinIV | Cheng 1997, 9165563 | PMID_9165563 | Group two-compartment fits (n = 6 each) and regressions on creatinine clearance | none | NOT A POPULATION MODEL | no omega to capture (group means and regressions, no mixed-effects fit) |
-| amiodarone | Pollak 2000, 10872646 | PMID_10872646 | IIV %CV on the parent's V2/F, CL1/F and CL2/F and the metabolite's V1, V2, CL1 and CL2. The residual model is named (combined for the parent, proportional for the metabolite), but the paper prints no values for it. | none | PARTIAL | none printed: the paper was re-read on 2026-12-09 and prints no residual value. Re-estimated in NONMEM from the authors' own data, with the typical values fixed at Table II, and recorded on the card (PR #1257, open on 2026-12-10); status COMPLETE once it merges. Summary in `amiodarone.md` |
+| amiodarone | Pollak 2000, 10872646 | PMID_10872646 | IIV %CV on the parent's V2/F, CL1/F and CL2/F and the metabolite's V1, V2, CL1 and CL2. The residual model is named (combined for the parent, proportional for the metabolite), but the paper prints no values for it. | none | COMPLETE | none printed: the paper was re-read on 2026-12-09 and prints no residual value. Re-estimated in NONMEM from the authors' own data, with the typical values fixed at Table II, and recorded on the card (PR #1257, merged 2026-12-10). The values are the re-estimate's, not the paper's. Summary in `amiodarone.md` |
 
 ## Tier 2
 
@@ -97,8 +97,8 @@ In the tables, "Card" gives the card's stem, and "Supplements in archive" lists 
 
 | Status | Tier 1 (22) | Tier 2 (23) | Total |
 |---|---|---|---|
-| COMPLETE | 12 | 9 | 21 |
-| PARTIAL | 5 | 8 | 13 |
+| COMPLETE | 13 | 9 | 22 |
+| PARTIAL | 4 | 8 | 12 |
 | NONE RECORDED | 0 | 2 | 2 |
 | NOT A POPULATION MODEL | 2 | 1 | 3 |
 | NO CARD | 3 | 3 | 6 |
@@ -109,7 +109,7 @@ In the tables, "Card" gives the card's stem, and "Supplements in archive" lists 
 2. Xue 2017 (27763679), sup0001 and sup0002. The scale of every variability term. *Tier 1, supplement in archive.*
 3. Smit 2020 (32785707). Obtain Tables S1-S3, then record the residual. *Tier 1, supplement not in archive.*
 4. Stoschus 2025 (40569218). Obtain Appendix S1, then record the residual scale. *Tier 1, supplement not in archive.*
-5. Pollak 2000 (10872646). The residual values. The paper prints none (re-read 2026-12-09). Done another way: re-estimated in NONMEM from the authors' data and recorded on the card (PR #1257). *Tier 1, no supplement.*
+5. Pollak 2000 (10872646). The residual values. The paper prints none (re-read 2026-12-09). Done another way: re-estimated in NONMEM from the authors' data and recorded on the card (PR #1257, merged). *Tier 1, no supplement.*
 6. Franzese 2022 (34687548), sup0001. The full Table S2 and the residual. *Tier 2, supplement in archive.*
 7. Taylor 2023 (37503924), sup0002.pptx. IIV and residual. *Tier 2, supplement in archive.*
 8. Ibarra 2023 (35998099), sup0001.docx. The scale of the IIV on clearance and V1, carded as "%" with no scale. *Tier 2, supplement in archive.*
@@ -122,7 +122,7 @@ In the tables, "Card" gives the card's stem, and "Supplements in archive" lists 
 15. Peng 1995 (8541105). The scale of the variance-covariance matrix, and the residual. *Tier 2, no supplement.*
 
 **Cards to write.** None of these sources is in the archive, so each must be filed before its card can be written.
-- Tier 1: Conil 2011 (21143502), Fanta 2007 (17662086), Friberg 2012 (22430956).
+- Tier 1: Conil 2011 (21143502; carded in PR #1258, open), Fanta 2007 (17662086), Friberg 2012 (22430956).
 - Tier 2: Barreto 2023 (37882514) with its supplement; the FDA review of NDA 209776; Boak 2014 (24514086); Lee 2002 (12100222). Kong 2025 and Trang 2021 were carded on 2026-12-09 (PR #1246).
 
 **Not determined here.**

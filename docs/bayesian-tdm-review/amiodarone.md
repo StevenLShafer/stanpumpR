@@ -53,7 +53,7 @@ Shafer's Drive was searched on 2026-12-09 through the Google Drive connector, re
 
 Shafer, a co-author, decided on 2026-12-09: "Ask the Paper Management session to estimate the priors from the original data, which you found. NONMEM is accessible to Claude. Also, the Bouillon work was done 27 years ago. NONMEM has advanced considerably, so the estimates will likely be better. As long as the card explains where the numbers came from, I'm perfectly happy with new estimates and a digest that gives new numbers."
 
-That session ran it the same day on Shafer's computer and recorded it on the card `PMID_10872646`, in its section on the re-estimate (PR #1257, open on 2026-12-10). The card gives the method, every fit's numbers and which omegas the data support. This page gives a summary.
+That session ran it the same day on Shafer's computer and recorded it on the card `PMID_10872646`, in its section on the re-estimate (PR #1257, merged on 2026-12-10). The card gives the method, every fit's numbers and which omegas the data support. This page gives a summary.
 
 - **The method, as Shafer set it.** Every typical value FIXED at Table II; only the IIV and the residual estimated.
   - NONMEM 7.5.1, FOCE with interaction.
@@ -83,6 +83,10 @@ The paper's error model on the 76 gives similar omegas (0.31, 0.86, 0.71 and 0.3
 How to read these figures:
 
 - **On the paper's own patients the clearances reproduce Table II.** V2/F and CL2/F come out wider. The card offers a reading it did not test: with every typical value fixed, the peripheral omegas take up what the paper's own estimated typical values and its sequential fit of the metabolite absorbed.
+- **The peripheral omegas are poorly determined.** Shafer, 2026-12-09, on the card: "V2 and CL2 are typically poorly known. Early concentrations speak to V1. Late concentrations so speak to CL1. Peripheral compartments are usually less well known. Their estimates may include fitting a lot of noise."
+  - These data are troughs over months, with 11 levels in the first week. They inform CL1/F well, since the steady-state level is the dose rate over CL1/F.
+  - They inform V2/F and CL2/F only through the slow approach to steady state and the washout. CL2/F's omega has the most shrinkage (31-37%).
+  - So V2/F's and CL2/F's omegas are partly noise, and the well-determined terms for the update are CL1/F's and desethylamiodarone's clearance's.
 - **The 33 patients outside the paper's cohort widen every omega.**
 - **Standard errors exist only for the fits with the paper's error model.** They come from NONMEM's covariance step, which Shafer then dropped: "It is **very** slow, and not very accurate. Bootstrap is better, if needed". A MAP update such as stanpumpR's uses omega and sigma as point values.
 - **It agrees with the first estimate in R** (next section) where the two overlap. On all 109 patients the log-transformed residual is 0.31, against 0.316 in R with the published IIV.
@@ -175,7 +179,7 @@ The update fits two factors: a clearance factor and a volume factor. The volume 
 For amiodarone, the NONMEM re-estimate's log-transformed fits (above) give each of them:
 
 - **Between-patient variability on clearance.** CL1/F's log-domain SD is 0.32 on the paper's 76 patients (the slider's 33%) and 0.39 on all 109 (40%). The default of 35% lies between.
-- **Between-patient variability on volume.** The volume factor also carries CL2/F, so it would want V2/F's 0.86 and CL2/F's 0.82, about 100%. That is far wider than one slider value allows for both factors. It matters only in the first months: at steady state the level is the dose rate over CL1/F alone.
+- **Between-patient variability on volume.** The volume factor also carries CL2/F, so it would want V2/F's 0.86 and CL2/F's 0.82, about 100%. That is far wider than one slider value allows for both factors, and those two omegas are partly noise (above). It matters only in the first months: at steady state the level is the dose rate over CL1/F alone.
 - **Residual.** The log-domain SD is 0.28 on the 76 (29%) and 0.31 on the 109 (31%), against the default of 23%.
 
 So with amiodarone's own numbers, one level weighs 1.3 times the prior on clearance: (0.319/0.280)^2 on the paper's 76 patients, 1.6 on all 109. At the defaults it weighs 2.2 times. The heavy tails add a caution: one discordant level can move the estimate further than the population warrants, and a second level is what shows whether it was real.
