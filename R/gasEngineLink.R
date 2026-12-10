@@ -294,7 +294,7 @@ gasLiveFromLink <- function(query, local = FALSE)
   # only a link with no ventilator keeps the machine's starting ventilator
   # and air
   if (nrow(DT) > 0) {
-    gasLiveTakeTable(s, DT, kept = gasLinkValue(f$values, "gasAgent"))
+    notes <- c(notes, gasLiveTakeTable(s, DT, kept = gasLinkValue(f$values, "gasAgent")))
     # the starting rows the table adds count toward the case's limit, so a
     # case opened is one that takes its next setting (Codex's GasEngineR
     # audit, G5-02: 5,000 rows read became 5,006)
@@ -382,6 +382,17 @@ gasLiveFromLink <- function(query, local = FALSE)
 # (gasLiveFromScenario()).
 gasLiveTakeTable <- function(s, DT, kept = NULL)
 {
+  # One volatile agent for the case (gasLiveVolatile()): a table that gives
+  # two keeps the first given, and says so
+  note <- NULL
+  vol <- DT[DT$Drug %in% GAS_LIVE_AGENTS & DT$Dose > 0, , drop = FALSE]
+  if (length(unique(vol$Drug)) > 1) {
+    first <- vol$Drug[[which.min(vol$Time)]]
+    dropped <- setdiff(unique(vol$Drug), first)
+    DT <- DT[!(DT$Drug %in% dropped), , drop = FALSE]
+    note <- sprintf("GasEngineR runs a case on one volatile agent: this one runs on %s, and its %s was left out.",
+                    first, paste(dropped, collapse = " and "))
+  }
   zero <- s$DT
   starter <- !("ventilation" %in% DT$Drug) & zero$Drug %in% c("ventilation", "air")
   zero$Dose[!starter] <- 0
@@ -396,13 +407,16 @@ gasLiveTakeTable <- function(s, DT, kept = NULL)
   given <- DT$Drug[DT$Drug %in% GAS_LIVE_AGENTS & DT$Dose > 0]
   # no vaporizer: nitrous oxide, where it is given (GAS_LIVE_DRAWN)
   if (!length(given)) given <- DT$Drug[DT$Drug == "nitrousOxide" & DT$Dose > 0]
-  if (is.character(kept) && length(kept) == 1 && kept %in% GAS_LIVE_DRAWN) given <- kept
+  # a case kept by a reload draws what it drew, unless that is no longer
+  # its volatile
+  if (is.character(kept) && length(kept) == 1 && kept %in% GAS_LIVE_DRAWN &&
+      (!length(given) || !(given[[1]] %in% GAS_LIVE_AGENTS) || identical(kept, given[[1]]))) given <- kept
   if (length(given) > 0) {
     # drawn from the start of the case (gasLiveStart())
     s$agent <- given[[1]]
     s$agents <- data.frame(Time = 0, agent = s$agent, stringsAsFactors = FALSE)
   }
-  invisible(s)
+  invisible(note)
 }
 
 # Physiology events from their times and encoded settings

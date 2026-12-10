@@ -52,10 +52,40 @@ GAS_LIVE_FLOWS <- c("oxygen", "air", "nitrousOxide")
 # the vaporizer's dial (MACHINE_DIAL_MAX in tools/viewer/src/machine.js)
 GAS_LIVE_TOP <- c(sevoflurane = 8, desflurane = 18, isoflurane = 5, nitrousOxide = 80)
 
-# The agents GasEngineR can draw: a vaporizer's, or nitrous oxide while no
-# vaporizer is open (Shafer, 2026-12-08: "N2O alone can't be modeled? Can
-# that be fixed?"; the engine always modeled it, only the drawing did not)
+# The agents GasEngineR can draw: a vaporizer's, or nitrous oxide in a case
+# that gives nitrous oxide and no volatile agent (Shafer, 2026-12-08: "N2O
+# alone can't be modeled? Can that be fixed?"; the engine always modeled it,
+# only the drawing did not).
+#
+# One volatile agent for the whole case, and the views never switch
+# (Steven L. Shafer, 2026-12-10: "the windows should not switch between
+# nitrous oxide and sevoflurane. Ted Eger's models of uptake and distribution
+# are all about the volatile anesthetics. Nitrous goes in and out so fast
+# that nobody really cares about seeing nitrous oxide in tissues. The role of
+# nitrous oxide in these simulations is primarily in support of the second
+# gas effect. Also, once a gas is selected, I think that it should be fixed
+# for the entire simulation. Nobody switches during a case"): the first
+# vaporizer opened is the case's volatile (gasLiveVolatile()), the views draw
+# it from then to the end, another vaporizer is refused, and nitrous oxide
+# turned on or off changes nothing drawn.  Until a vaporizer is opened the
+# views draw sevoflurane at 0, the machine's first; opening isoflurane or
+# desflurane first draws it from the start.  The one case drawn on nitrous
+# oxide is a teaching case that gives nitrous oxide and no volatile agent
+# (gasLiveTakeTable()), which keeps it unless a vaporizer is opened.
 GAS_LIVE_DRAWN <- c(GAS_LIVE_AGENTS, "nitrousOxide")
+
+#' The case's volatile agent
+#'
+#' The first vaporizer opened (in time) among the dose table's rows, or
+#' NULL while none has been.  A rewind to before it opened frees the choice.
+#' @param s the session
+#' @keywords internal
+gasLiveVolatile <- function(s)
+{
+  v <- s$DT[s$DT$Drug %in% GAS_LIVE_AGENTS & s$DT$Dose > 0, , drop = FALSE]
+  if (nrow(v) == 0) return(NULL)
+  v$Drug[[which.min(v$Time)]]
+}
 
 # The machine screen's limits (tools/viewer/src/machine.js: MACHINE_FLOW_MAX,
 # MACHINE_VENTILATION_MAX and each vaporizer's dial), held on the server too,
@@ -257,6 +287,9 @@ gasLiveRun <- function(s, from, to)
   run <- viewerGasRun(entries[[s$agent]], from, drawTo)
   mac <- if (is.null(run$mac)) 1 else run$mac
   run$live <- list(top = unname(GAS_LIVE_TOP[[s$agent]]),
+                   # the case's volatile, once chosen: the machine screen
+                   # offers no other (machine.js)
+                   volatile = gasLiveVolatile(s),
                    # the arrows: 4 L/min of fresh gas at one MAC, mL/min of vapour
                    flow = 10 * 4 * mac)
   # the hypoxia stop, seconds: the Visualizer neither plays nor seeks past
@@ -361,49 +394,34 @@ gasLiveSetUnkept <- function(s, setting, value, T)
     stop(sprintf("A case holds at most %d settings. Start again, or rewind and change it there.",
                  GAS_LIVE_MAX_ROWS))
   gasLiveRewind(s, T)
+  # One volatile agent for the case (gasLiveVolatile()): another vaporizer
+  # is refused, on the server too, which also keeps a forged message from
+  # opening two (Gemini's GasEngineR audit, G5-05)
+  volatile <- gasLiveVolatile(s)
+  if (setting %in% GAS_LIVE_AGENTS && value > 0 && !is.null(volatile) && setting != volatile)
+    stop(sprintf("This case runs on %s: a case keeps one volatile agent. Start a new case to give %s.",
+                 volatile, setting))
   units <- if (setting %in% GAS_LIVE_AGENTS) "%" else if (setting == "ventilation")
     gasLiveVentilationUnits(s$DT, T) else "L/min"
   s$DT <- s$DT[!(s$DT$Drug == setting & abs(s$DT$Time - T) < 1e-9), , drop = FALSE]
   s$DT <- rbind(s$DT, data.frame(Drug = setting, Time = T, Dose = value, Units = units,
                                  stringsAsFactors = FALSE))
-  # Opening one vaporizer closes another that is open, on the server too: a
-  # forged message reached two (Gemini's GasEngineR audit, G5-05)
-  if (setting %in% GAS_LIVE_AGENTS && value > 0)
-    for (other in setdiff(GAS_LIVE_AGENTS, setting)) {
-      d <- s$DT[s$DT$Drug == other & s$DT$Time <= T + 1e-9, , drop = FALSE]
-      if (nrow(d) && d$Dose[nrow(d)] > 0) {
-        s$DT <- s$DT[!(s$DT$Drug == other & abs(s$DT$Time - T) < 1e-9), , drop = FALSE]
-        s$DT <- rbind(s$DT, data.frame(Drug = other, Time = T, Dose = 0, Units = "%",
-                                       stringsAsFactors = FALSE))
-      }
-    }
   gasLiveOxygenRatio(s, setting, value, T)
   s$DT <- s$DT[order(s$DT$Time), , drop = FALSE]
   if (nrow(s$DT) > GAS_LIVE_MAX_ROWS)
     stop(sprintf("A case holds at most %d settings. Start again, or rewind and change it there.",
                  GAS_LIVE_MAX_ROWS))
-  # A vaporizer opened for an agent not drawn: the Visualizer draws it now,
-  # the whole run from 0 as an extension, so its time, pause and companion
-  # windows are kept (Devin's review of PR 1208)
-  # Nitrous oxide turned on while no vaporizer is open: drawn, as a
-  # vaporizer's agent is when it is opened
-  noVaporizer <- function() {
-    v <- s$DT[s$DT$Drug %in% GAS_LIVE_AGENTS & s$DT$Time <= T + 1e-9, , drop = FALSE]
-    v <- v[order(v$Time), , drop = FALSE]
-    !any(vapply(split(v$Dose, v$Drug), function(d) utils::tail(d, 1) > 0, TRUE))
-  }
-  # A vaporizer closed while nitrous oxide flows: nitrous oxide is drawn
-  # (Codex's GasEngineR audit, G1-01: sevoflurane stayed drawn at 0%)
-  inForce <- function(drug) {
-    d <- s$DT[s$DT$Drug == drug & s$DT$Time <= T + 1e-9, , drop = FALSE]
-    if (nrow(d) == 0) 0 else d$Dose[nrow(d)]
-  }
-  drawn <- if (setting %in% GAS_LIVE_AGENTS && value > 0) setting else
-    if (noVaporizer() && inForce("nitrousOxide") > 0) "nitrousOxide" else NULL
+  # The case's volatile, opened for the first time: the views draw it for
+  # the whole case, the run from 0 as an extension, so its time, pause and
+  # companion windows are kept (Devin's review of PR 1208).  Nothing else
+  # changes what is drawn: closing the vaporizer leaves the views on its
+  # washout, and nitrous oxide is never drawn in its place (Shafer,
+  # 2026-12-10; until then the views moved to nitrous oxide when a vaporizer
+  # was closed while it flowed, Codex's GasEngineR audit, G1-01)
+  drawn <- gasLiveVolatile(s)
   if (!is.null(drawn) && drawn != s$agent) {
     s$agent <- drawn
-    s$agents <- rbind(s$agents[s$agents$Time < T - 1e-9, , drop = FALSE],
-                      data.frame(Time = T, agent = drawn, stringsAsFactors = FALSE))
+    s$agents <- data.frame(Time = 0, agent = drawn, stringsAsFactors = FALSE)
     s$whole <- TRUE
   }
   gasLiveExtend(gasLiveRun(s, gasLiveAt(s, T), T + s$horizon), T)

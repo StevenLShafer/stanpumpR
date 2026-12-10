@@ -305,20 +305,21 @@ test_that("the case the page keeps is the whole case, and opens as it was", {
 
 # Devin's review of PR 1212: the agent timeline survives the reload, so a
 # rewind after it draws the agent of that time
-test_that("a reloaded case keeps when each agent was opened", {
+test_that("a reloaded case keeps its volatile agent", {
+  # one volatile for the case (Shafer, 2026-12-10), drawn from 0
   s <- gasLiveNew()
   s$end <- 60
   local_mocked_bindings(gasLiveRun = function(s, from, to) { s$end <- 100; list() })
-  invisible(gasLiveSet(s, "sevoflurane", 2, 1))
   invisible(gasLiveSet(s, "desflurane", 6, 5))
   expect_equal(s$agent, "desflurane")
   t <- gasLiveFromLink(gasLiveCaseQuery(s), local = TRUE)$session
   expect_equal(t$agents, s$agents)
   expect_equal(t$agent, "desflurane")
-  # rewound to 4 minutes, the case draws sevoflurane again
+  # rewound to 4 minutes, before the vaporizer opened, it still draws
+  # desflurane until another is chosen
   t$end <- 60
   invisible(gasLiveSet(t, "oxygen", 3, 4))
-  expect_equal(t$agent, "sevoflurane")
+  expect_equal(t$agent, "desflurane")
   # a stanpumpR link, which carries no timeline, starts on one agent
   expect_equal(nrow(gasLiveFromLink(sub("^[^?]*", "", gasEngineStanpumpRLink(s, 10, base = "")))$session$agents), 1)
   # an unreadable timeline is not taken
@@ -555,24 +556,24 @@ test_that("Copy a link to this case sends the page a link to GasEngineR", {
   })
 })
 
-test_that("a shared link reopens on the agent drawn at the time shown (Devin's review of PR 1217)", {
+test_that("a shared link reopens on the case's volatile agent (Devin's review of PR 1217)", {
   s <- gasLiveNew()
   gasLiveStart(s)
-  gasLiveSet(s, "sevoflurane", 2, 1)
-  gasLiveSet(s, "sevoflurane", 0, 4)
-  gasLiveSet(s, "desflurane", 6, 4)
+  gasLiveSet(s, "nitrousOxide", 2, 1)
+  gasLiveSet(s, "desflurane", 6, 2)
+  gasLiveSet(s, "desflurane", 0, 4)
   expect_equal(s$agent, "desflurane")
   later <- gasLiveFromAddress(sub("^[^?]*", "", gasEngineShareLink(s, 6, "https://g.example/")))
   expect_equal(later$session$agent, "desflurane")
-  # shared before the change: the agent drawn then
-  earlier <- gasLiveFromAddress(sub("^[^?]*", "", gasEngineShareLink(s, 3, "https://g.example/")))
-  expect_equal(earlier$session$agent, "sevoflurane")
-  # the agent timeline goes with it, so a rewind in the opened case to before
-  # the change draws the agent of that time (CodeRabbit on PR 1217)
-  expect_equal(later$session$agents$agent, c("sevoflurane", "desflurane"))
-  expect_equal(earlier$session$agents$agent, "sevoflurane")
-  r <- gasLiveRewind(later$session, 3)
-  expect_equal(later$session$agent, "sevoflurane")
+  expect_equal(later$session$agents$agent, "desflurane")
+  # a stanpumpR table with two volatile agents keeps the first, and says so
+  DT <- data.frame(Drug = c("ventilation", "oxygen", "sevoflurane", "isoflurane"), Time = c(0, 0, 1, 5),
+                   Dose = c(6.2, 6, 2, 1), Units = c("L/min (FGC)", "L/min", "%", "%"))
+  t <- gasLiveNew()
+  note <- gasLiveTakeTable(t, DT)
+  expect_match(note, "one volatile agent")
+  expect_false("isoflurane" %in% t$DT$Drug[t$DT$Dose > 0])
+  expect_equal(t$agent, "sevoflurane")
   # a link only to http elsewhere is not made (gasEngineUrlAccepted())
   expect_false(gasEngineUrlAccepted("http://gas.example.org/"))
   expect_true(gasEngineUrlAccepted("http://127.0.0.1:4321/"))

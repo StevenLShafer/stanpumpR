@@ -927,3 +927,40 @@ test('a live machine screen: hold, double click, the oxygen ratio, the hypoxia s
   await frame.evaluate(() => Player.seek(100));
   assert.equal(await stopShown(), false);
 });
+
+// Steven L. Shafer, 2026-12-10: one volatile agent for the case, the others
+// gone from the vaporizer once it is chosen; and on the machine screen itself
+// the corner's machine button opens the 2D view, not a second machine screen
+test('a live machine screen keeps one volatile agent, and its corner opens the 2D view', { skip }, async t => {
+  const page = await open(t, null);
+  const live = { ...MACHINE, live: { top: 8, flow: 50 } };
+  live.machine = { ...MACHINE.machine,
+    vaporizers: [{ gas: 'sevoflurane', label: 'Sevo', setting: MACHINE.machine.vaporizers[0].setting },
+                 { gas: 'desflurane', label: 'Des', setting: MACHINE.t.map(() => 0) }] };
+  await page.evaluate(run => new Promise(resolve => {
+    window.addEventListener('message', e => {
+      const f = document.getElementById('live');
+      if (!f || e.source !== f.contentWindow || e.data.type !== 'stanpumpR-viewer-ready') return;
+      f.contentWindow.postMessage({ type: 'stanpumpR-viewer-run', run }, location.origin); resolve();
+    });
+    const f = document.createElement('iframe');
+    f.id = 'live'; f.style.width = '1250px'; f.style.height = '780px';
+    f.src = location.pathname + '?t=11&view=machine';
+    document.body.appendChild(f);
+  }), live);
+  const frame = page.frames().find(f => f.url().includes('t=11'));
+  await frame.waitForFunction('Player.run && Machine.built');
+  // before a vaporizer is opened, the chip chooses the agent
+  assert.equal(await frame.evaluate(() => Machine.dial.chip.classList.contains('pick')), true);
+  // the case's volatile chosen: the chip is no longer a choice, and the dial shows it
+  await frame.evaluate(run => { run = JSON.parse(JSON.stringify(run)); run.live.volatile = 'sevoflurane'; Player.load(run); Player.pause(); }, live);
+  await frame.waitForFunction('Machine.built');
+  assert.equal(await frame.evaluate(() => Machine.volatile), 'sevoflurane');
+  assert.equal(await frame.evaluate(() => Machine.dial.chip.classList.contains('pick')), false);
+  assert.equal(await frame.evaluate(() => Machine.dial.gas), 'sevoflurane');
+  // the corner's buttons on the machine screen: 3D and 2D, no second machine
+  const label = await frame.evaluate(() => document.querySelector('#machineWindow .long').textContent);
+  assert.equal(label, '2D');
+  assert.match(await frame.evaluate(() => document.getElementById('machineWindow').title), /2D view/);
+  assert.equal(await frame.evaluate(() => document.getElementById('newWindow').textContent), '3D');
+});

@@ -166,11 +166,19 @@ const Machine = {
     },
     open() {
         if (!this.m || typeof Companions === 'undefined' || Companions.role === 'companion') return;
-        Companions.open('machine');
+        // the machine screen's own window opens the 2D view instead of a
+        // second copy of itself (player.js names the button "2D" there)
+        Companions.open(typeof Player !== 'undefined' && Player.view === 'machine' ? '2d' : 'machine');
     },
 
     setRun(run, extended) {
         this.run = run; this.m = this.canShow(run) ? run.machine : null; this.built = false;
+        // The case's volatile agent, once its vaporizer has been opened: the
+        // dial offers no other (Steven L. Shafer, 2026-12-10: "As soon as the
+        // sevoflurane is started, the other gases disappear as choices";
+        // gasLiveVolatile() in R/gasEngineLive.R)
+        const vol = run && run.live && run.live.volatile;
+        this.volatile = typeof vol === 'string' && this.m && this.m.vaporizers.some(v => v.gas === vol) ? vol : null;
         // A setting asked for is shown until the run that carries it arrives:
         // an extension keeps each one its run does not yet carry at the time it
         // was asked for (CodeRabbit on PR 1207), a new run none
@@ -304,7 +312,7 @@ const Machine = {
         if (kind !== 'vaporizer') return gas;
         // (an agent chosen before this run is used only where the run has it;
         // CodeRabbit on PR 1207)
-        const chosen = this.agent && this.m.vaporizers.some(v => v.gas === this.agent) ? this.agent : null;
+        const chosen = this.volatile || (this.agent && this.m.vaporizers.some(v => v.gas === this.agent) ? this.agent : null);
         gas = chosen || (this.dial && this.dial.gas);
         if (gas && dir > 0) for (const v of this.m.vaporizers)
             if (v.gas !== gas && this.current('vaporizer', v.gas, k) > 0) this.send('vaporizer', v.gas, 0);
@@ -608,11 +616,11 @@ const Machine = {
             // interlock on a real machine allows: a click on the agent's
             // label moves to the next agent (a row of the agents' own labels
             // did not fit the card)
-            if (this.m.vaporizers.length > 1) {
+            if (this.m.vaporizers.length > 1 && !this.volatile) {
                 dial.chip.classList.add('pick');
                 dial.chip.setAttribute('role', 'button');
                 dial.chip.tabIndex = 0;
-                dial.chip.title = 'Choose the agent';
+                dial.chip.title = 'Choose the agent. A case keeps the agent whose vaporizer is opened first.';
                 const next = () => {
                     const vs = this.m.vaporizers, i = vs.findIndex(v => v.gas === dial.gas);
                     this.agent = vs[(i + 1) % vs.length].gas; this.draw(null, this.T);
@@ -629,8 +637,10 @@ const Machine = {
         let open = null;
         const setting = v => this.live() ? this.current('vaporizer', v.gas, k) : this.step(v.setting, k);
         for (const v of vs) { const s = setting(v); if (s > 0 && (!open || s > open.s)) open = { v, s }; }
-        // A live run's dial shows the agent chosen, whatever is open
-        if (this.live() && this.agent) { const v = vs.find(x => x.gas === this.agent); if (v) open = { v, s: setting(v) }; }
+        // A live run's dial shows the case's volatile, once chosen, else the
+        // agent chosen on the chip, whatever is open
+        if (this.live() && this.volatile) { const v = vs.find(x => x.gas === this.volatile); if (v) open = { v, s: setting(v) }; }
+        else if (this.live() && this.agent) { const v = vs.find(x => x.gas === this.agent); if (v) open = { v, s: setting(v) }; }
         if (!open) {      // all closed: the one most lately open before the time shown, else the first the run opens
             let best = -1, pick = vs[0];
             for (const v of vs) { let j = k.i; while (j >= 0 && !(v.setting[j] > 0)) j--; if (j > best) { best = j; pick = v; } }

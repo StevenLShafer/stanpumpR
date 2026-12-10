@@ -99,11 +99,12 @@ test_that("nitrous oxide alone is a case, and is what is drawn (Shafer, 2026-12-
   out <- gasLiveStart(x$session)
   expect_equal(out$run$drug, "nitrousOxide")
   expect_equal(out$run$live$top, GAS_LIVE_TOP[["nitrousOxide"]])
-  # turned on with no vaporizer open, nitrous oxide is drawn; a vaporizer
-  # opened after it takes over the drawing
+  # in a case of the machine's own, nitrous oxide is never drawn: the views
+  # stay on the volatile agent (Shafer, 2026-12-10: "nobody really cares
+  # about seeing nitrous oxide in tissues")
   s <- gasLiveNew()
   gasLiveStart(s)
-  expect_equal(gasLiveSet(s, "nitrousOxide", 4, 1)$run$drug, "nitrousOxide")
+  expect_equal(gasLiveSet(s, "nitrousOxide", 4, 1)$run$drug, "sevoflurane")
   expect_equal(gasLiveSet(s, "sevoflurane", 2, 3)$run$drug, "sevoflurane")
   # with a vaporizer open, nitrous oxide does not take the drawing over
   expect_equal(gasLiveSet(s, "nitrousOxide", 2, 5)$run$drug, "sevoflurane")

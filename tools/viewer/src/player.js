@@ -1095,6 +1095,23 @@ const Player = {
         const other = Companions.otherView() === '3d' ? '3D' : '2D';
         this.$('newWindow').title = `Open the ${other} view in a window of its own, playing in step with this one (w)`;
         this.$('newWindow').textContent = other;
+        // On the machine screen itself (GasEngineR's opening screen) the
+        // machine's button would open a second copy of the screen shown, so
+        // it opens the 2D view instead (Steven L. Shafer, 2026-12-10: "the
+        // opening screen has a button for 'anesthesia machine'. That is
+        // confusing, since it simply duplicates the display. Instead, replace
+        // this with a button for '2D'"; Machine.open())
+        const mb = this.$('machineWindow');
+        if (mb) {
+            const onMachine = v === 'machine';
+            const long = mb.querySelector('.long'), short = mb.querySelector('.short');
+            if (long) long.textContent = onMachine ? '2D' : 'Anesthesia Machine';
+            if (short) short.textContent = onMachine ? '2D' : 'Machine';
+            mb.title = onMachine ? 'Open the 2D view in a window of its own, playing in step with this one (m)'
+                : 'Open the anesthesia machine screen in a window of its own, playing in step with this one (m)';
+            mb.setAttribute('aria-label', onMachine ? 'Open the 2D view in a new window' : 'Open the anesthesia machine screen in a new window');
+            if (typeof placeWindowButtons === 'function') placeWindowButtons();
+        }
     },
     // Stop: pause and go back to the start.
     stop() {
