@@ -3331,6 +3331,12 @@ app_server <- function(input, output, session) {
     x <- c(sub("\\s*\\(.*$", "", yaxis),                 # the name as shown
            sub("^.*\\((.*)\\)\\s*$", "\\1", yaxis))      # the units, unbracketed
     normalization <- normalizationInput()
+    # An inhaled agent's and the MAC panel's two lines are the end-tidal and
+    # the brain, not a plasma and an effect site (Richard Epstein,
+    # 2026-12-09: "I don't think people will be able to relate to those
+    # concentrations"); gasDrugEntries() maps them onto those sites
+    if ((isGasDrug(drug) || identical(drug, "MAC")) && identical(normalization, NORMALIZE_NONE))
+      return(paste0("Time: ", hoverTime(e$x), ", ", gasAgentHover(entry$results, e$x, x[1], if (identical(drug, "MAC")) "" else x[2])))
     conc <- hoverConcentration(entry$results, e$x, normalization)
     returnText <- paste0("Time: ", hoverTime(e$x), ", ", x[1], " ", conc$label, ": ",
                          signif(conc$value, 2), " ", x[2])

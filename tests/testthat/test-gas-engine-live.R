@@ -162,7 +162,9 @@ test_that("a stop where the run starts pauses the Visualizer at the stop", {
                         gasMetabolism = 1, gasShunt = 10, gasEndobronchial = FALSE,
                         gasApplyAt = list(time = 0, at = 1)),
       gasLiveStop = function(sim, from) 0)
-    last <- sent[[length(sent)]]
+    # (the last run sent: the panel's cue for an unapplied change follows it)
+    runs <- Filter(function(x) identical(x$type, "gas-run"), sent)
+    last <- runs[[length(runs)]]
     expect_equal(last$type, "gas-run")
     expect_true(last$message$pause)
     expect_equal(last$message$seek, 0)
@@ -279,7 +281,7 @@ test_that("the app applies the I:E ratio alone without an event", {
   with_mocked_bindings(
     gasLiveFromLink = function(query) NULL,
     gasLiveStart = function(s, at = 0) NULL,
-    gasLiveIERatio = function(s, ratio, T) { called <<- c("ie", ratio); NULL },
+    gasLiveCaseSettings = function(s, T, ieRatio = NULL, altitude = NULL) { called <<- c("ie", ieRatio); NULL },
     gasLivePhysiology = function(s, settings, T, ieRatio = NULL) { called <<- c("phys", ieRatio); NULL },
     shiny::testServer(gasEngineServer, {
       session$setInputs(gasReady = 1)

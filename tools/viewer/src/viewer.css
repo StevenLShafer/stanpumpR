@@ -401,3 +401,10 @@ body.trends.flat #trends { display: block; }
 #machine .mpage.live .mtube .mctl button, #machine .mpage.live .mvap .mctl button { width: 30px; height: 24px; font-size: 12px; }
 #machine .mvap .mchip.pick { cursor: pointer; }
 #machine .mvap .mchip.pick::after { content: ' ▸'; }
+/* The hypoxia stop, across the middle of the machine screen (machine.js:
+   stopBox; Richard Epstein, 2026-12-09) */
+#machine .mstopped { position: absolute; left: 120px; right: 120px; top: 300px; z-index: 2; padding: 22px 28px;
+  background: rgba(150, 20, 20, 0.94); color: #fff; border: 2px solid #ff5a5a; border-radius: 12px;
+  font-size: 24px; font-weight: 600; line-height: 1.35; text-align: center; box-shadow: 0 6px 24px rgba(0,0,0,0.6); }
+#machine .mstopped[hidden] { display: none; }
+#machine .mstatus { cursor: help; }

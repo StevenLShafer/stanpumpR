@@ -57,6 +57,7 @@ gasLiveFromScenario <- function(id)
   if (!is.null(x$events) && !is.null(x$events$Settings)) {
     physiology <- x$events$Event == PHYSIOLOGY_EVENT_NAME
     s$events <- gasLiveEventRows(x$events$Time[physiology], x$events$Settings[physiology])
+    gasLiveAdoptAltitude(s)
   }
   list(session = s, scenario = x)
 }

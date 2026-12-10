@@ -363,6 +363,9 @@ gasLiveFromLink <- function(query, local = FALSE)
       s$events <- ev
     }
   }
+  # One altitude for the case, the one in force at its start
+  # (gasLiveAdoptAltitude())
+  notes <- c(notes, gasLiveAdoptAltitude(s))
   # The time a shared link opens at (gasEngineShareLink()), held to the case
   at <- suppressWarnings(as.numeric(gasLinkValue(f$values, "gasAt")))
   at <- if (length(at) == 1 && is.finite(at) && at > 0) min(at, GAS_LIVE_MAX_MINUTES) else 0

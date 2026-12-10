@@ -199,7 +199,7 @@ test('m opens the machine screen in a window of its own, which shows the run\'s 
   assert.equal(s.clock, hms(T));
   assert.deepEqual(s.gases, [[m.gases[0].inspired[i].toFixed(0), m.gases[0].expired[i].toFixed(0)], ['0', '0'],
     [m.gases[2].inspired[i].toFixed(1), m.gases[2].expired[i].toFixed(1)]]);
-  assert.equal(s.mac, m.mac[i].toFixed(1));
+  assert.equal(s.mac, m.mac[i].toFixed(2));       // two decimals (Epstein, 2026-12-09)
   assert.match(s.macLabel, /^Age 40\s+Temp 37$/);
   assert.equal(s.et, m.etCO2[i].toFixed(0));
   assert.equal(s.inCO2, '0');
@@ -523,10 +523,13 @@ test('a live run\'s machine screen, in a frame, sends its settings to the host a
   await click('vaporizer', null, 1);
   await frame.evaluate(() => Machine.dial.chip.click());
   await click('vaporizer', null, 1);
-  await page.waitForFunction('window.controls.length >= 6');
+  // Sent once the buttons are left alone, one control per setting: the
+  // sevoflurane opened and closed again is sent as its last value
+  // (Epstein, 2026-12-09: a hold or a double click is one change)
+  await page.waitForFunction('window.controls.length >= 5');
   const sent = await page.evaluate(() => window.controls.map(c => [c.setting, c.value, Math.round(c.time)]));
   assert.deepEqual(sent, [['oxygen', 3.5, 100], ['air', 2.5, 100], ['ventilation', 6.5, 100],
-                          ['sevoflurane', 3.5, 100], ['sevoflurane', 0, 100], ['desflurane', 1, 100]]);
+                          ['sevoflurane', 0, 100], ['desflurane', 1, 100]]);
   // What was asked for shows at once
   const shown = await frame.evaluate(() => ({ flows: Machine.tubes.map(x => [x.f.gas, x.value.textContent]),
     vent: Machine.ventSet.textContent, dial: Machine.dial.value.textContent, gas: Machine.dial.gas }));
@@ -661,7 +664,7 @@ test('a live run draws what lies ahead of the time shown fainter', { skip }, asy
   await page.waitForFunction('Graphs.shown && Graphs.trends');
   await page.evaluate(() => { Player.pause(); Player.seek(Player.run.t[Player.run.t.length - 1] / 4); });
   await page.waitForFunction('document.querySelectorAll("#graphs rect.ahead").length > 0');
-  assert.match(await page.$eval('#graphs .gtitle', e => e.textContent), /worked out ahead/);
+  assert.match(await page.$eval('#graphs .gtitle', e => e.textContent), /next few minutes if nothing is changed/);
   assertClean(page);
 });
 
@@ -850,4 +853,77 @@ test('the tile button, in GasEngineR only, opens the machine, 2D, 3D and graphs 
   await threePage.waitForFunction(() => Player.view === '3d');
   assert.deepEqual(await page.evaluate(() => Companions.list.map(c => c.view).sort()), ['2d', '3d', 'graphs', 'machine']);
   assertClean(page);
+});
+
+// Richard Epstein's first impressions of GasEngineR (2026-12-09): a held ▲▼
+// repeats and a double click goes to 0 or the maximum, each sent as one
+// change; the oxygen ratio controller; the hypoxia stop said on the screen,
+// the capnogram cleared; "Too little O₂" and the fresh gas use explained
+test('a live machine screen: hold, double click, the oxygen ratio, the hypoxia stop', { skip }, async t => {
+  const page = await open(t, null);
+  const live = { ...MACHINE, live: { top: 8, flow: 50, stop: 400 } };
+  await page.evaluate(run => new Promise(resolve => {
+    window.controls = [];
+    window.addEventListener('message', e => {
+      const f = document.getElementById('live');
+      if (!f || e.source !== f.contentWindow) return;
+      if (e.data.type === 'stanpumpR-viewer-ready') { f.contentWindow.postMessage({ type: 'stanpumpR-viewer-run', run }, location.origin); resolve(); }
+      if (e.data.type === 'stanpumpR-viewer-control') window.controls.push(e.data.control);
+    });
+    const f = document.createElement('iframe');
+    f.id = 'live'; f.style.width = '1250px'; f.style.height = '780px';
+    f.src = location.pathname + '?t=9&view=machine';
+    document.body.appendChild(f);
+  }), live);
+  const frame = page.frames().find(f => f.url().includes('t=9'));
+  await frame.waitForFunction('Player.run && Machine.built');
+  await frame.evaluate(() => { Player.pause(); Player.seek(100); });
+  const button = (kind, gas, dir) => `#machine .mctl button[data-kind="${kind}"][data-dir="${dir}"]${gas ? `[data-gas="${gas}"]` : ''}`;
+  const tube = gas => frame.evaluate(g => Machine.tubes.find(x => x.f.gas === g).value.textContent, gas);
+  // Held: the ventilation steps on while the button is down, and one control is sent
+  await frame.evaluate(sel => document.querySelector(sel).dispatchEvent(new PointerEvent('pointerdown', { button: 0, bubbles: true })), button('ventilation', null, 1));
+  await page.evaluate(() => new Promise(r => setTimeout(r, 900)));
+  await frame.evaluate(sel => document.querySelector(sel).dispatchEvent(new PointerEvent('pointerup', { bubbles: true })), button('ventilation', null, 1));
+  await page.waitForFunction('window.controls.length >= 1');
+  await page.evaluate(() => new Promise(r => setTimeout(r, 500)));
+  const held = await page.evaluate(() => window.controls.map(c => [c.setting, c.value]));
+  assert.equal(held.length, 1);
+  assert.equal(held[0][0], 'ventilation');
+  assert.ok(held[0][1] >= 8, `held to ${held[0][1]}`);
+  // A double click on nitrous oxide's ▲: 15 L/min, and the oxygen ratio
+  // controller takes oxygen up to 5 L/min, shown and left to the host
+  await frame.evaluate(sel => document.querySelector(sel).dispatchEvent(new MouseEvent('dblclick', { bubbles: true })), button('flow', 'nitrousOxide', 1));
+  await page.waitForFunction('window.controls.length >= 2');
+  await page.evaluate(() => new Promise(r => setTimeout(r, 500)));
+  assert.deepEqual(await page.evaluate(() => window.controls.slice(1).map(c => [c.setting, c.value])), [['nitrousOxide', 15]]);
+  assert.equal(await tube('nitrousOxide'), '15.00');
+  assert.equal(await tube('oxygen'), '5.00');
+  // oxygen lowered takes nitrous oxide down: 0 by a double click, so none
+  await frame.evaluate(sel => document.querySelector(sel).dispatchEvent(new MouseEvent('dblclick', { bubbles: true })), button('flow', 'oxygen', -1));
+  await page.waitForFunction('window.controls.length >= 3');
+  assert.equal(await tube('nitrousOxide'), '0.00');
+  assert.equal(await frame.evaluate(() => machineOxygenFloor(0.4)), 0.2);
+  assert.equal(await frame.evaluate(() => machineN2OCeiling(0.1)), 0.3);
+  // No oxygen in the fresh gas against 0.26 L/min taken up, once the air is off too
+  await frame.evaluate(sel => document.querySelector(sel).dispatchEvent(new MouseEvent('dblclick', { bubbles: true })), button('flow', 'air', -1));
+  await page.waitForFunction('window.controls.length >= 4');
+  assert.equal(await frame.evaluate(() => Machine.status.textContent), 'Too little O₂');
+  assert.match(await frame.evaluate(() => Machine.status.title), /oxygen the patient takes up/);
+  assert.match(await frame.evaluate(() => Machine.status.closest('section').title), /gas loss/);
+  // MAC to two decimals
+  assert.match(await frame.evaluate(() => Machine.macValue.textContent), /^\d\.\d\d$/);
+  // Past the stop: said across the screen, the capnogram cleared and still,
+  // the controls inert; back before it, the screen as it was
+  const stopShown = () => frame.evaluate(() => { const b = document.querySelector('#machine .mstopped'); return !!b && !b.hidden && b.offsetHeight > 0; });
+  assert.equal(await stopShown(), false);
+  await frame.evaluate(() => { Player.seek(Player.run.live.stop + 5); Machine.frame(1000, true); Machine.frame(2000, true); });
+  assert.equal(await stopShown(), true);
+  assert.match(await frame.evaluate(() => document.querySelector('#machine .mstopped').textContent), /unsustainable hypoxia/);
+  assert.equal(await frame.evaluate(() => Machine.lastBin), -1);
+  const before = await page.evaluate(() => window.controls.length);
+  await frame.evaluate(sel => document.querySelector(sel).click(), button('flow', 'air', 1));
+  await page.evaluate(() => new Promise(r => setTimeout(r, 500)));
+  assert.equal(await page.evaluate(() => window.controls.length), before);
+  await frame.evaluate(() => Player.seek(100));
+  assert.equal(await stopShown(), false);
 });
