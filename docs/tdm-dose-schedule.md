@@ -1,6 +1,6 @@
 # A dose schedule from the Bayesian update: design
 
-*Design only, written 2026-12-11 at Steven L. Shafer's request. Nothing here is built. Every choice that is his is marked `[decision]` and collected at the end.*
+*Written 2026-12-11 at Steven L. Shafer's request. Every choice that is his is marked `[decision]` and collected at the end. Phase 1 was built the same day, at his word "Start phase 1 of the dose schedule tool": see [Phase 1 as built](#phase-1-as-built), which says where it departs from this design and which decisions it takes provisionally.*
 
 He asked, the same day:
 
@@ -165,7 +165,12 @@ The rounded schedule is then simulated once more, as the engine runs it. That si
 
 ## A worked example: amiodarone
 
-These numbers come from a prototype of the method above. It was a scratch script, not the tool, and its numbers illustrate the method; they are not a recommendation.
+These numbers come from a prototype of the method above. It was a scratch script, not the tool, and its numbers illustrate the method; they are not a recommendation. The tool as built (phase 1) adds the maintenance's steady state to the objective, which the prototype left out. It therefore gives a slightly different first case, pinned by `test-tdm-schedule.R`:
+- the schedule is 900 mg/day for two weeks, then 800, 700, 600 (two weeks), 500 (two weeks), and 400 from week 9;
+- it keeps every reading in the band from day 21, the highest 1.62 mg/L;
+- it settles at 1.71 mg/L.
+
+The second case is the same: 200 mg/day from day 28.
 
 - **The patient:** a 70 kg, 170 cm, 60-year-old man on Pollak 2000's model (`R/drugs_amiodarone.R`).
 - **The settings:**
@@ -257,7 +262,7 @@ A help page, `inst/app-help/models/tdm-schedule.md`, explains the method. It sho
 
 ## Phases
 
-1. **Linear drugs, concentration targets.**
+1. **Linear drugs, concentration targets.** *Built 2026-12-11; see below.*
    - Metrics: curve, trough, time after the dose and average, on the drugs with a drawn range: amiodarone, digoxin, carbamazepine (interactions off), clozapine, cyclosporine, ethosuximide, everolimus, lamotrigine, levetiracetam, linezolid, phenobarbital, sirolimus, tacrolimus, theophylline, valproate.
    - All units, the dialog, the preview, Apply.
 2. **AUC targets.**
@@ -276,6 +281,53 @@ A help page, `inst/app-help/models/tdm-schedule.md`, explains the method. It sho
 - **Rounding.** The rounded schedule is on the steps, and its first segment is the nearest step to the fit.
 - **Nonlinear.** Phenytoin and warfarin schedules hit their targets as the engine simulates them, within the tolerance the dialog reports.
 - **Amiodarone.** The worked example's schedule pinned, from both a fresh start and after a level.
+
+## Phase 1 as built
+
+Built 2026-12-11. The engine is `tdmSchedule()` in `R/tdm-schedule.R`, with no Shiny, and the dialog is `R/tdm-schedule-server.R`. The help page is `inst/app-help/models/tdm-schedule.md`, and the tests are `tests/testthat/test-tdm-schedule.R`.
+
+**What it does.** It follows the method above:
+- the basis of `K + 1` simulations;
+- each metric as a weighted sum of the concentration at a set of times, so that phase 2's AUC is one more set of weights;
+- least squares by `bayesianSearch()`;
+- rounding in time order with a re-fit after each dose (`tdmScheduleRoundInOrder()`);
+- the rounded schedule simulated once more and compared with the sum of its segments.
+
+The rows it writes are the stops of what runs at the start, then the segments with equal neighbors joined. A schedule in the same lane as a running one (another frequency on that route, or any whole-day oral schedule) is not given a stop, since its first row replaces the running one.
+
+**Where it departs from the design.**
+- **One-off units (`mg`, `mg PO`) are not offered.** They come with phase 2's course AUCs (busulfan, an aminoglycoside course), where every dose is chosen and a dosing interval has to be typed as well.
+- **The preview is drawn in the dialog** (decision 8). The design proposed a companion line on the main plot; that is not built.
+- **Phase 1 refuses a nonlinear drug.** Phenytoin, voriconazole, 5-fluorouracil, the INR and ACT, and the dose-dependent absorptions are refused before anything is simulated (`tdmScheduleNonlinear()`). A drug the engine runs nonlinearly here (carbamazepine with the interactions on) is refused by the final comparison, at a tolerance of 0.1% of the target. Phase 3 continues the search for them.
+- **Combination products are not offered.** A product's components are simulated from rows written in the product's units.
+- **A target-controlled infusion running at the start is refused.** The clinician is asked to stop it first.
+
+**The decisions it takes provisionally**, each a constant or a default the dialog shows:
+- **1. Targets table:** none yet. The default target is the drawn therapeutic range, read through its `sampling` text (`tdmScheduleMetricFromSampling()`), in the session's units. Any other drug's target is typed.
+- **2. Where it lives:** a new dialog, **Suggest a schedule...**, in the Bayesian Updating panel.
+- **3. Segment length:** weekly when the plotted drug's terminal half-life is at least 3 days (`TDM_SCHEDULE_WEEKLY_HALF_LIFE`), daily otherwise. The other defaults:
+  - reach by: three segments after the start;
+  - hold to: the end of the plot, or at least seven segments;
+  - maintenance from: the segment midway between them.
+- **4. Change penalty:** `TDM_SCHEDULE_CHANGE_WEIGHT` 0.3, from the prototype.
+- **5. Loading:** one-sided, as designed. Before the reach-by time only a reading above the target counts.
+- **6. Dose step and limits:** typed. The step defaults to 2.5 in the place below the first digit of the drug's latest dose in the unit (25 for 400 mg/day), and the largest dose defaults to none.
+- **7. Phenytoin and warfarin:** wait, as designed.
+- **8. The preview:** in the dialog, as above.
+- **10. A priori dosing:** offered. With no levels the dialog says the schedule is for the model's typical patient.
+
+Decision 9 (intermittent infusions) does not arise until peaks are targeted.
+
+**Further choices of Claude's**, each a constant in `R/constants.R`:
+- The steady state is judged five terminal half-lives after the maintenance starts, within the longest plot, and weighs as much as the whole window (`TDM_SCHEDULE_STEADY_WEIGHT` 1).
+- The band's top weighs ten times the window (`TDM_SCHEDULE_BAND_WEIGHT`), and applies to the metric's own readings, so a trough band is not applied to peaks.
+- A trough is read one minute before the dose. "12 h after" a twice-daily dose is that trough.
+- A schedule has at most 16 segments (`TDM_SCHEDULE_MAX_SEGMENTS`), and gets 30 seconds (`TDM_SCHEDULE_MAX_SECONDS`).
+
+**Measured.**
+- The amiodarone start-of-therapy schedule (nine segments over 16 weeks, the steady state at day 334) takes about 1.5 s.
+- The after-a-level case takes 1.3 s, and lamotrigine with valproate and the interactions on 1.1 s.
+- The linear check's discrepancy is 1e-15 to 2e-13 of the target on every linear case tried. The vancomycin schedule's curve agrees with an independent eigen-solution of its rows to 1e-6.
 
 ## Decisions for Shafer
 

@@ -1,0 +1,310 @@
+# Suggest a schedule (R/tdm-schedule.R, R/tdm-schedule-server.R;
+# docs/tdm-dose-schedule.md), phase 1: drugs linear in their dose,
+# concentration targets, rate and scheduled units.  Drafted by Claude Code,
+# 2026-12-11, at the request of Steven L. Shafer ("Start phase 1 of the dose
+# schedule tool").
+
+local_mocked_bindings(outputComments = function(...) {})
+
+day <- MINS_PER_DAY
+hour <- MINS_PER_HOUR
+noEvents <- data.frame(Time = numeric(0), Event = character(0))
+
+scheduleDrugs <- function(DT, individual = NULL, age = 60, antiseizureInteractions = FALSE) {
+  recalculatePK(NULL, getDrugDefaultsGlobal(), DT, age = age, weight = 70, height = 170,
+                sex = "male", individual = individual,
+                antiseizureInteractions = antiseizureInteractions)
+}
+rows <- function(drug, time, dose, units)
+  data.frame(Drug = drug, Time = time, Dose = dose, Units = units, stringsAsFactors = FALSE)
+band <- function(metric, value, lower, upper, after = NA_real_)
+  list(metric = metric, value = value, lower = lower, upper = upper, after = after)
+
+test_that("a rate schedule's curve is the closed form of the rows it writes", {
+  DT <- rows("vancomycin", 0, 0, "mg/hr")
+  drugs <- scheduleDrugs(DT)
+  s <- tdmSchedule("vancomycin", drugs, DT, noEvents, start = 0, units = "mg/hr", change = "day",
+                   maintenance = day, target = band("curve", 20, 15, 25),
+                   reachBy = 0.5 * day, holdTo = 4 * day)
+  # One row per segment, each a rate from its time
+  expect_equal(s$rows$Time, c(0, day))
+  expect_equal(s$rows$Units, c("mg/hr", "mg/hr"))
+  # The engine's curve against an independent solution of the rows: each a
+  # constant-rate infusion from its time, superposed
+  set <- drugs$vancomycin$PK$default
+  at <- s$metric$Time
+  rate <- s$rows$Dose / hour
+  expected <- mammillaryReference(set, at, rate = rate[1], tStop = day) +
+    ifelse(at > day, mammillaryReference(set, pmax(at - day, 0), rate = rate[2]), 0)
+  expect_equal(s$metric$Value, expected, tolerance = 1e-6)
+  # The sum of the segments is what the engine simulates
+  expect_lt(s$linearGap, 1e-9)
+  expect_gt(s$inBand, 0.95)
+})
+
+test_that("a single maintenance held long enough is the target times the clearance", {
+  DT <- rows("vancomycin", 0, 0, "mg/hr")
+  drugs <- scheduleDrugs(DT)
+  cl <- drugs$vancomycin$PK$default$cl1                     # L/min
+  s <- tdmSchedule("vancomycin", drugs, DT, noEvents, start = 0, units = "mg/hr", change = "day",
+                   maintenance = 0, target = band("curve", 20, NA, NA),
+                   reachBy = 10 * day, holdTo = 14 * day)
+  expect_equal(nrow(s$segments), 1)
+  expect_equal(s$segments$Continuous, 20 * cl * hour, tolerance = 0.01)
+})
+
+test_that("the doses are rounded in time order, the first to the step nearest its fit", {
+  DT <- rows("amiodarone", 0, 0, "mg/day PO")
+  s <- tdmSchedule("amiodarone", scheduleDrugs(DT), DT, noEvents, start = 0, units = "mg/day PO",
+                   change = "week", maintenance = 8 * 7 * day, target = band("curve", 1.5, 1, 2.5),
+                   reachBy = 21 * day, holdTo = 112 * day, step = 100, maxDose = 1600)
+  expect_true(all(abs(s$segments$Dose / 100 - round(s$segments$Dose / 100)) < 1e-9))
+  expect_equal(s$segments$Dose[1], round(s$segments$Continuous[1] / 100) * 100)
+  expect_true(all(s$segments$Dose <= 1600))
+  # The amiodarone example of docs/tdm-dose-schedule.md: a taper as the
+  # peripheral volume fills, every reading in the band from day 21
+  expect_equal(s$rows$Dose, c(900, 800, 700, 600, 500, 400))
+  # Each later dose is fitted again once the one before it is rounded, so
+  # that it makes up for the rounding: two doses that must sum to 10, the
+  # first rounded from 5 up to 6, leave 4 for the second, rounded to 3,
+  # where rounding each alone gives 6 and 6
+  sumTo10 <- function(free, fixed) rep((10 - sum(fixed[!free])) / sum(free), sum(free))
+  expect_equal(tdmScheduleRoundInOrder(c(5, 5), 3, NA, sumTo10), c(6, 3))
+  # held at the largest dose's step: 3 when the largest dose is 4
+  expect_equal(tdmScheduleRoundInOrder(c(5, 5), 3, 4, sumTo10), c(3, 3))
+  expect_equal(tdmScheduleRoundInOrder(c(5.2, 4.8), NA, NA, sumTo10), c(5.2, 4.8))
+  expect_equal(s$rows$Time / (7 * day), c(0, 2, 3, 4, 6, 8))
+  expect_equal(s$inBand, 1)
+  expect_lt(s$highest, 1.7)
+  expect_equal(s$steady, 1.709, tolerance = 1e-3)
+})
+
+test_that("after a level the schedule starts from the doses given, which it keeps", {
+  given <- rows("amiodarone", c(0, 14, 28, 56) * day, c(1200, 800, 600, 400), "mg/day PO")
+  drugs <- scheduleDrugs(given, individual = list(amiodarone = list(clearance = 0.6, volume = 1)))
+  # the label's regimen, continued in this patient, climbs out of the band
+  s <- tdmSchedule("amiodarone", drugs, given, noEvents, start = 28 * day, units = "mg/day PO",
+                   change = "week", maintenance = 84 * day, target = band("curve", 1.5, 1, 2.5),
+                   reachBy = 35 * day, holdTo = 140 * day, step = 100, maxDose = 1600,
+                   notBefore = 28 * day)
+  expect_equal(s$rows, rows("amiodarone", 28 * day, 200, "mg/day PO"))
+  # The rows at or after the start are the plan it replaces: two here
+  expect_equal(s$removed, 2L)
+  expect_equal(s$inBand, 1)
+  # It may not start before the last level, whose fit used the doses before it
+  expect_error(tdmSchedule("amiodarone", drugs, given, noEvents, start = 21 * day,
+                           units = "mg/day PO", change = "week", maintenance = 84 * day,
+                           target = band("curve", 1.5, 1, 2.5), reachBy = 35 * day,
+                           holdTo = 140 * day, notBefore = 28 * day),
+               "last measured level", class = "tdmScheduleRefused")
+})
+
+test_that("a schedule in another unit stops what runs at the start, unless it replaces it", {
+  # bid to an infusion: the infusion does not end the schedule, so a stop
+  given <- rows("vancomycin", 0, 1000, "mg bid")
+  s <- tdmSchedule("vancomycin", scheduleDrugs(given), given, noEvents, start = day,
+                   units = "mg/hr", change = "day", maintenance = 2 * day,
+                   target = band("curve", 20, 15, 25), reachBy = 1.5 * day, holdTo = 5 * day,
+                   step = 5)
+  expect_equal(s$rows$Units[1], "mg bid")
+  expect_equal(s$rows$Dose[1], 0)
+  expect_equal(s$rows$Time[1], day)
+  expect_true(all(s$rows$Units[-1] == "mg/hr"))
+  expect_lt(s$linearGap, 1e-9)
+
+  # an infusion to bid: the rate is stopped
+  given <- rows("vancomycin", 0, 80, "mg/hr")
+  s <- tdmSchedule("vancomycin", scheduleDrugs(given), given, noEvents, start = day,
+                   units = "mg bid", change = "day", maintenance = 2 * day,
+                   target = band("trough", 15, 10, 20), reachBy = 2 * day, holdTo = 6 * day,
+                   step = 250)
+  expect_equal(s$rows[1, c("Dose", "Units")], data.frame(Dose = 0, Units = "mg/hr"))
+
+  # bid to qd on the oral route: the qd row ends the regimen, so no stop
+  given <- rows("lamotrigine", 0, 100, "mg PO bid")
+  s <- tdmSchedule("lamotrigine", scheduleDrugs(given), given, noEvents, start = 7 * day,
+                   units = "mg PO qd", change = "week", maintenance = 14 * day,
+                   target = band("after", 8, 3, 15, after = 12 * hour), reachBy = 14 * day,
+                   holdTo = 28 * day, step = 25)
+  expect_true(all(s$rows$Units == "mg PO qd"))
+  expect_lt(s$linearGap, 1e-9)
+})
+
+test_that("a trough and an average target are read where the design says", {
+  doses <- c(0, 720, 1440, 2160)
+  trough <- tdmScheduleMetricRows("trough", NA, doses, 0, 2000)
+  expect_equal(trough$time, c(720, 1440) - TDM_SCHEDULE_TROUGH_OFFSET)
+  after <- tdmScheduleMetricRows("after", 4 * hour, doses, 0, 2160)
+  expect_equal(after$time, doses[-4] + 4 * hour)
+  # 12 h after a bid dose is the next trough, read before the next dose
+  late <- tdmScheduleMetricRows("after", 12 * hour, doses, 0, 2160)
+  expect_equal(late$time, doses[-1] - TDM_SCHEDULE_TROUGH_OFFSET)
+  average <- tdmScheduleMetricRows("average", NA, doses, 0, 2160)
+  expect_equal(length(average$when), 3)
+  expect_equal(sum(average$w[average$i == 1]), 1)
+  # A rate unit reads every metric as the concentration itself
+  rate <- tdmScheduleMetricRows("trough", NA, NULL, 0, 240)
+  expect_equal(length(rate$time), TDM_SCHEDULE_CURVE_POINTS)
+
+  # The therapeutic ranges' sampling times, as metrics
+  metricOf <- function(drug) tdmScheduleMetricFromSampling(therapeuticRange(drug)$sampling)
+  expect_equal(metricOf("tacrolimus")$metric, "trough")
+  expect_equal(metricOf("cyclosporine")$metric, "trough")
+  expect_equal(metricOf("digoxin")$metric, "trough")
+  expect_equal(metricOf("theophylline")$metric, "average")
+  expect_equal(metricOf("amiodarone")$metric, "curve")
+  expect_equal(metricOf("lamotrigine"), list(metric = "after", after = 12 * hour))
+
+  # A theophylline average at steady state
+  given <- rows("theophylline", 0, 300, "mg PO bid")
+  s <- tdmSchedule("theophylline", scheduleDrugs(given), given, noEvents, start = 2 * day,
+                   units = "mg PO bid", change = "day", maintenance = 5 * day,
+                   target = band("average", 12.5, 10, 15), reachBy = 3 * day, holdTo = 10 * day)
+  expect_equal(s$inBand, 1)
+  late <- s$metric$Time >= 6 * day
+  expect_equal(mean(s$metric$Value[late]), 12.5, tolerance = 0.02)
+})
+
+test_that("phase 1 refuses what it cannot schedule, and says why", {
+  refused <- function(expr, pattern) expect_error(expr, pattern, class = "tdmScheduleRefused")
+  # saturable elimination and the INR, before anything is simulated
+  given <- rows("phenytoin", 0, 100, "mg PO tid")
+  refused(tdmSchedule("phenytoin", scheduleDrugs(given), given, noEvents, start = day,
+                      units = "mg PO tid", change = "week", maintenance = 7 * day,
+                      target = band("trough", 15, 10, 20), reachBy = 7 * day, holdTo = 14 * day),
+          "saturates")
+  given <- rows("warfarin", 0, 5, "mg PO qd")
+  refused(tdmSchedule("warfarin", scheduleDrugs(given), given, noEvents, start = day,
+                      units = "mg PO qd", change = "week", maintenance = 7 * day,
+                      target = band("curve", 2.5, 2, 3), reachBy = 7 * day, holdTo = 14 * day),
+          "INR")
+  # carbamazepine induces its own clearance with the interactions on: the
+  # engine's simulation and the sum of the segments disagree
+  given <- rows("carbamazepine", 0, 200, "mg PO bid")
+  on <- scheduleDrugs(given, antiseizureInteractions = TRUE)
+  refused(tdmSchedule("carbamazepine", on, given, noEvents, start = 7 * day, units = "mg PO bid",
+                      change = "week", maintenance = 14 * day,
+                      target = band("after", 8, 4, 12, after = 12 * hour), reachBy = 14 * day,
+                      holdTo = 28 * day, antiseizureInteractions = TRUE),
+          "not in\\s+proportion")
+  off <- tdmSchedule("carbamazepine", scheduleDrugs(given), given, noEvents, start = 7 * day,
+                     units = "mg PO bid", change = "week", maintenance = 14 * day,
+                     target = band("after", 8, 4, 12, after = 12 * hour), reachBy = 14 * day,
+                     holdTo = 28 * day)
+  expect_lt(off$linearGap, 1e-9)
+
+  given <- rows("vancomycin", 0, 1000, "mg bid")
+  drugs <- scheduleDrugs(given)
+  base <- function(...) {
+    args <- utils::modifyList(list(drug = "vancomycin", drugs = drugs, DT = given, ET = noEvents,
+                                   start = day, units = "mg bid", change = "day",
+                                   maintenance = 2 * day, target = band("trough", 15, 10, 20),
+                                   reachBy = 2 * day, holdTo = 5 * day), list(...))
+    do.call(tdmSchedule, args)
+  }
+  refused(base(units = "mg PO"), "Choose a unit")
+  refused(base(target = band("trough", NA, 10, 20)), "target above 0")
+  refused(base(target = band("trough", 30, 10, 20)), "top must be at or above")
+  refused(base(maintenance = 6 * day), "maintenance must start by")
+  # The maintenance of a repeated dose starts at one of its doses
+  refused(base(start = day + 60), "maintenance must start at a dose")
+  refused(base(change = "dose", units = "mg/hr"), "every dose")
+  refused(base(timeLimit = 0), "within 0 seconds")
+})
+
+test_that("the dialog's defaults follow the drug, its levels and its range", {
+  given <- rows("tacrolimus", 0, 3, "mg PO bid")
+  drugs <- scheduleDrugs(given)
+  d <- tdmScheduleDefaults("tacrolimus", drugs$tacrolimus, given, levels = 80 * hour,
+                           drugDefaults = getDrugDefaultsGlobal(), plotMaximum = 7 * day)
+  # From the next dose after the last level, in the drug's own unit, daily
+  expect_equal(d$start, 84 * hour)
+  expect_equal(d$units, "mg PO bid")
+  expect_equal(d$change, "day")
+  expect_equal(d$target[c("metric", "value", "lower", "upper")],
+               list(metric = "trough", value = 7.5, lower = 4, upper = 11))
+  expect_equal(d$step, 0.25)
+
+  given <- rows("amiodarone", 0, 400, "mg/day PO")
+  drugs <- scheduleDrugs(given)
+  d <- tdmScheduleDefaults("amiodarone", drugs$amiodarone, given, levels = numeric(0),
+                           drugDefaults = getDrugDefaultsGlobal(), plotMaximum = 112 * day)
+  expect_equal(d$change, "week")
+  expect_equal(d$target$value, 1.5)
+  expect_true(is.na(d$lastLevel))
+
+  # A drug with no therapeutic range drawn has no default target
+  given <- rows("vancomycin", 0, 1000, "mg bid")
+  d <- tdmScheduleDefaults("vancomycin", scheduleDrugs(given)$vancomycin, given, 600,
+                           getDrugDefaultsGlobal(), 4 * day)
+  expect_true(is.na(d$target$value))
+  expect_equal(d$start, 720)
+})
+
+test_that("Apply keeps the rows before the start, replaces the rest, and keeps a blank row", {
+  # The rows of vancomycin at 24 and 36 hours are the plan the schedule
+  # replaces (the one at the start included); propofol's are not touched
+  dt <- data.frame(Drug = c("vancomycin", "vancomycin", "propofol", "vancomycin", "vancomycin", ""),
+                   Time = c("0", "12", "30", "24", "36", ""),
+                   Dose = c("1000", "1000", "100", "750", "500", ""),
+                   Units = c("mg bid", "mg bid", "mg", "mg bid", "mg bid", ""),
+                   stringsAsFactors = FALSE)
+  schedule <- rows("vancomycin", c(24, 48) * hour, c(1250, 1000), "mg bid")
+  out <- tdmScheduleWrite(dt, "vancomycin", 24 * hour, schedule,
+                          timeFormat("hours", "relative"), REFERENCE_TIME_NONE)
+  expect_equal(out$Drug, c("vancomycin", "vancomycin", "propofol", "vancomycin", "vancomycin", ""))
+  expect_equal(out$Time, c("0", "12", "30", "24", "48", ""))
+  expect_equal(out$Dose[4:5], c("1250", "1000"))
+})
+
+test_that("the dialog suggests a schedule and Apply writes it", {
+  oldConfig <- .sprglobals$config
+  .sprglobals$config <- DEFAULT_CONFIG
+  on.exit(.sprglobals$config <- oldConfig)
+  inputs <- list(
+    timeUnits = "hours", timeMode = "relative", referenceTime = "08:00", maximum = "1440",
+    plotWidth = 800, yaxisHeight = 200, plasmaLinetype = "blank", effectsiteLinetype = "solid",
+    weight = 70, weightUnit = "1", height = 170, heightUnit = "1", age = 60, ageUnit = "1",
+    sex = "male", showThreshold = FALSE, normalization = "none", typical = "Range", logY = FALSE
+  )
+  shiny::testServer(app_server, {
+    do.call(session$setInputs, inputs)
+    dt <- doseTableInit
+    dt[1, ] <- list("vancomycin", "0", "1000", "mg bid")
+    dt[2:6, ] <- list("", "", "", "")
+    setDoseTable(dt, timeFormat("hours", "relative"))
+    session$flushReact()
+
+    session$setInputs(tdmScheduleOpen = 1)
+    session$setInputs(tdmScheduleDrug = "vancomycin")
+    expect_match(as.character(output$tdmScheduleForm$html), "model&#39;s typical patient|model's typical patient")
+    session$setInputs(tdmScheduleStart = "12", tdmScheduleUnits = "mg bid",
+                      tdmScheduleChange = "day", tdmScheduleMaintenance = "24",
+                      tdmScheduleMetric = "trough", tdmScheduleAfter = "",
+                      tdmScheduleTarget = "15", tdmScheduleLower = "10", tdmScheduleUpper = "20",
+                      tdmScheduleReachBy = "36", tdmScheduleHoldTo = "96",
+                      tdmScheduleStep = "250", tdmScheduleMax = "")
+    session$setInputs(tdmScheduleSuggest = 1)
+    expect_false(is.null(output$tdmScheduleResult))
+    expect_match(as.character(output$tdmScheduleResult$html), "From 12: ")
+
+    # An entry edited after Suggest: Apply writes nothing, and asks again
+    before <- doseTable()
+    session$setInputs(tdmScheduleTarget = "18")
+    session$setInputs(tdmScheduleApply = 1)
+    expect_identical(doseTable(), before)
+    expect_null(output$tdmScheduleResult)
+    session$setInputs(tdmScheduleTarget = "15")
+    session$setInputs(tdmScheduleSuggest = 2)
+
+    session$setInputs(tdmScheduleApply = 2)
+    written <- doseTable()
+    written <- written[nzchar(written$Drug), ]
+    # The dose at 0 is kept; the schedule starts at 12 hours
+    expect_equal(written$Time[1], "0")
+    expect_equal(written$Dose[1], "1000")
+    expect_true(all(written$Units == "mg bid"))
+    expect_equal(written$Time[2], "12")
+    expect_true(all(as.numeric(written$Dose[-1]) %% 250 == 0))
+  })
+})

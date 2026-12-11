@@ -2280,6 +2280,25 @@ app_server <- function(input, output, session) {
     }, name = "drugs() reactive")
   })
 
+  # Suggest a schedule, from the Bayesian Updating panel (R/tdm-schedule.R,
+  # R/tdm-schedule-server.R; docs/tdm-dose-schedule.md): each read when the
+  # dialog acts, never here
+  tdmScheduleServer(input, output, session, list(
+    doseTable = function() doseTable(),
+    doseTableDraft = function() doseTableDraft(),
+    commitDoseTable = function(dt) commitDoseTable(dt),
+    doseTableFormat = function() doseTableFormat(),
+    referenceFor = function(format) referenceFor(format),
+    doseTableIV = function() doseTableIV(),
+    eventTableClean = function() eventTableClean(),
+    bayesUpdate = function() bayesUpdate(),
+    observations = function() bayes$observations(),
+    drugDefaults = function() drugDefaults(),
+    simulationBlocked = function() simulationBlocked(),
+    plotMaximum = function() plotMaximum(),
+    antiseizureInteractions = function() antiseizureInteractions()
+  ))
+
   # The drugs at nominal (normal) physiology, for the physiology ribbon
   # (R/physiologyRibbon.R; Shafer, 2026-11-25): simulated only while the
   # physiology is off normal, by the sliders or by events, and NULL

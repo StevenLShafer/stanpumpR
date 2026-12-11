@@ -1,0 +1,370 @@
+# The Suggest a schedule dialog (R/tdm-schedule.R, docs/tdm-dose-schedule.md):
+# opened from the Bayesian Updating panel, it asks for the drug, the start,
+# the unit, how often the dose may change, the target and its band, when it
+# should be reached and how long held, and the dose step and largest dose;
+# Suggest computes the schedule for the patient the plot draws and shows it
+# with its predicted curve; Apply writes it into the dose table, keeping every
+# row of the drug before the start.  Drafted by Claude Code, 2026-12-11, at
+# the request of Steven L. Shafer ("Start phase 1 of the dose schedule tool").
+#
+# Every input is read as one value, whatever the browser sent, and every
+# refusal is said with the dialog left open: an error in an observer ends the
+# session (AGENTS.md, "An error in an observer ends the session").
+
+# The dialog's inputs are all named tdmSchedule..., and every one is kept
+# out of the bookmark (bookmarksToExclude, R/app_globals.R).
+
+# A number typed in the dialog: NA when blank or unreadable
+tdmScheduleNumber <- function(x)
+{
+  x <- trimws(asScalarString(x))
+  if (!nzchar(x)) return(NA_real_)
+  value <- suppressWarnings(as.numeric(x))
+  if (length(value) != 1 || !is.finite(value)) NA_real_ else value
+}
+
+# A number for a field: "" for NA, else up to six significant digits
+tdmScheduleShown <- function(x)
+{
+  if (length(x) != 1 || !is.finite(x)) return("")
+  trimws(formatC(signif(x, 6), digits = 6, format = "fg"))
+}
+
+# The schedule's rows in words: "From 28 (days): 200 mg/day PO", "Stop mg bid"
+tdmScheduleRowText <- function(rows, format, reference, start)
+{
+  vapply(seq_len(nrow(rows)), function(i) {
+    when <- minutesToEntryTime(rows$Time[i], format, reference)
+    if (rows$Dose[i] == 0 && rows$Units[i] != rows$Units[nrow(rows)] && rows$Time[i] == start)
+      return(paste0("At ", when, ": stop ", rows$Units[i]))
+    paste0("From ", when, ": ", tdmScheduleShown(rows$Dose[i]), " ", rows$Units[i],
+           if (rows$Dose[i] == 0) " (hold)" else "")
+  }, character(1))
+}
+
+# The dose table with the schedule written: the drug's rows at or after the
+# start removed (the plan the schedule replaces), then the schedule's rows,
+# before the table's blank rows.  `dt` is the committed table (text, in
+# `format`); `rows` the schedule's rows (minutes).
+tdmScheduleWrite <- function(dt, drug, start, rows, format, reference)
+{
+  minutes <- displayTimeToMinutes(dt$Time, referenceForFormat(format, reference), format[["unit"]])
+  replaced <- as.character(dt$Drug) == drug & !is.na(minutes) & minutes >= start - 1e-6
+  dt <- dt[!replaced, , drop = FALSE]
+  blank <- is.na(dt$Drug) | !nzchar(as.character(dt$Drug))
+  new <- dt[rep(1, nrow(rows)), , drop = FALSE]
+  new[] <- lapply(new, function(x) rep("", nrow(rows)))
+  new$Drug <- rows$Drug
+  new$Time <- minutesToEntryTime(rows$Time, format, reference)
+  new$Dose <- plainDecimal(rows$Dose)
+  new$Units <- rows$Units
+  out <- rbind(dt[!blank, , drop = FALSE], new, dt[blank, , drop = FALSE])
+  if (nrow(out) == 0 || nzchar(as.character(out$Drug[nrow(out)]))) out <- rbind(out, doseTableNewRow)
+  rownames(out) <- NULL
+  out
+}
+
+#' The Suggest a schedule dialog's server
+#'
+#' @param input,output,session the app's
+#' @param app a list of the app's reactives and functions: doseTable,
+#'   doseTableDraft, commitDoseTable, doseTableFormat, referenceFor,
+#'   doseTableIV, eventTableClean, bayesUpdate, observations, drugDefaults,
+#'   simulationBlocked, plotMaximum, antiseizureInteractions
+#' @noRd
+tdmScheduleServer <- function(input, output, session, app)
+{
+  suggestion <- reactiveVal(NULL)
+
+  # The drug list the plot draws, or NULL while it cannot be built
+  currentDrugs <- function() {
+    tryCatch(app$bayesUpdate()$drugs, shiny.silent.error = function(e) NULL,
+             error = function(e) NULL)
+  }
+
+  # The drugs the dialog offers: those of the dose table it can schedule
+  offered <- function(drugs) {
+    DT <- tryCatch(app$doseTableIV(), shiny.silent.error = function(e) NULL,
+                   error = function(e) NULL)
+    names <- intersect(tableDrugs(DT), names(drugs))
+    ok <- vapply(names, function(d) is.null(tdmScheduleDrugProblem(d, drugs[[d]])), logical(1))
+    list(ok = sortDrugNames(names[ok]), not = names[!ok])
+  }
+
+  observeEvent(input$tdmScheduleOpen, {
+    suggestion(NULL)
+    blocked <- app$simulationBlocked()
+    if (!is.null(blocked)) {
+      showNotification(paste("A schedule cannot be suggested:", blocked), type = "error", duration = 10)
+      return()
+    }
+    drugs <- currentDrugs()
+    choices <- if (is.null(drugs)) list(ok = character(0), not = character(0)) else offered(drugs)
+    if (length(choices$ok) == 0) {
+      showNotification(paste(
+        "No drug in the dose table can be given a schedule yet: phase 1 is for drugs",
+        "given at a rate or as repeated doses whose concentration is in proportion to the dose."),
+        type = "warning", duration = 10)
+      return()
+    }
+    observed <- unique(as.character(app$observations()$Drug))
+    selected <- intersect(observed, choices$ok)
+    showModal(modalDialog(
+      title = "Suggest a dose schedule",
+      tags$p(class = "small text-muted",
+             "A schedule from a start time on, for the patient the plot draws: the drug's ",
+             "measured levels fit it, and with none the model's typical patient. ",
+             "The doses before the start are kept. The schedule is for the most likely patient; ",
+             "the next level is what corrects it.",
+             tags$a(href = "#", `data-help-page` = "models/tdm-schedule", "More...")),
+      selectInput("tdmScheduleDrug", "Drug", choices = choices$ok,
+                  selected = if (length(selected)) selected[1] else choices$ok[1]),
+      if (length(choices$not))
+        tags$p(class = "small text-muted",
+               "Not offered yet: ", paste(sortDrugNames(choices$not), collapse = ", "), "."),
+      uiOutput("tdmScheduleForm"),
+      uiOutput("tdmScheduleResult"),
+      footer = tagList(
+        actionButton("tdmScheduleSuggest", "Suggest", class = "btn-primary"),
+        modalButton("Cancel")
+      ),
+      size = "l",
+      easyClose = TRUE
+    ))
+  })
+
+  output$tdmScheduleForm <- renderUI({
+    drug <- asScalarString(input$tdmScheduleDrug)
+    drugs <- isolate(currentDrugs())
+    entry <- drugs[[drug]]
+    if (is.null(entry)) return(NULL)
+    format <- isolate(app$doseTableFormat())
+    reference <- isolate(app$referenceFor(format))
+    DT <- isolate(tryCatch(app$doseTableIV(), error = function(e) NULL))
+    obs <- isolate(app$observations())
+    levels <- obs$Time[as.character(obs$Drug) == drug]
+    d <- tdmScheduleDefaults(drug, entry, DT, levels, isolate(app$drugDefaults()),
+                             isolate(app$plotMaximum()))
+    time <- function(m) minutesToEntryTime(m, format, reference)
+    label <- function(what) paste0(what, " (", timeEntryUnitText(format), ")")
+    i <- match(drug, isolate(app$drugDefaults())$Drug)
+    units <- plottedUnitText(isolate(app$drugDefaults())$Concentration.Units[i], drug)
+    pair <- function(a, b) fluidRow(column(6, a), column(6, b))
+    tagList(
+      tags$p(class = "small mb-2",
+             if (length(levels)) sprintf("Fitted to %d measured level%s; the last at %s.",
+                                          length(levels), if (length(levels) == 1) "" else "s",
+                                          time(max(levels)))
+             else paste0("No measured level of ", drug, ": the schedule is for the model's ",
+                         "typical patient.")),
+      pair(textInput("tdmScheduleStart", label("Start"), time(d$start)),
+           selectInput("tdmScheduleUnits", "Dose unit", tdmScheduleEntryUnits(entry), d$units)),
+      pair(selectInput("tdmScheduleChange", "The dose may change", TDM_SCHEDULE_CHANGES, d$change),
+           textInput("tdmScheduleMaintenance", label("Maintenance from"), time(d$maintenance))),
+      pair(selectInput("tdmScheduleMetric", "Target read as", TDM_SCHEDULE_METRICS, d$target$metric),
+           conditionalPanel("input.tdmScheduleMetric == 'after'",
+                            textInput("tdmScheduleAfter", "Hours after each dose",
+                                      tdmScheduleShown(d$target$after / MINS_PER_HOUR)))),
+      fluidRow(
+        column(4, textInput("tdmScheduleTarget", paste0("Target (", units, ")"),
+                            tdmScheduleShown(d$target$value))),
+        column(4, textInput("tdmScheduleLower", "Band bottom", tdmScheduleShown(d$target$lower))),
+        column(4, textInput("tdmScheduleUpper", "Band top", tdmScheduleShown(d$target$upper)))
+      ),
+      if (!is.null(d$target$source))
+        tags$p(class = "small text-muted", "From the therapeutic range: ", d$target$source, "."),
+      pair(textInput("tdmScheduleReachBy", label("Reach the target by"), time(d$reachBy)),
+           textInput("tdmScheduleHoldTo", label("Hold it to"), time(d$holdTo))),
+      pair(textInput("tdmScheduleStep", "Round doses to (blank: no rounding)",
+                     tdmScheduleShown(d$step)),
+           textInput("tdmScheduleMax", "Largest dose (blank: none)", ""))
+    )
+  })
+
+  # The dialog's entries, read: a list, or a sentence saying what is wrong
+  readEntries <- function() {
+    format <- app$doseTableFormat()
+    reference <- app$referenceFor(format)
+    toMinutes <- function(x) {
+      x <- trimws(asScalarString(x))
+      if (!nzchar(x)) return(NA_real_)
+      displayTimeToMinutes(validateTime(x), referenceForFormat(format, reference), format[["unit"]])
+    }
+    times <- list(start = toMinutes(input$tdmScheduleStart),
+                  maintenance = toMinutes(input$tdmScheduleMaintenance),
+                  reachBy = toMinutes(input$tdmScheduleReachBy),
+                  holdTo = toMinutes(input$tdmScheduleHoldTo))
+    if (any(!vapply(times, is.finite, logical(1))))
+      return(paste0("A time could not be read: enter times as ", timeEntryUnitText(format), "."))
+    metric <- asScalarString(input$tdmScheduleMetric)
+    c(times, list(
+      drug = asScalarString(input$tdmScheduleDrug),
+      units = asScalarString(input$tdmScheduleUnits),
+      change = asScalarString(input$tdmScheduleChange),
+      target = list(metric = metric, value = tdmScheduleNumber(input$tdmScheduleTarget),
+                    lower = tdmScheduleNumber(input$tdmScheduleLower),
+                    upper = tdmScheduleNumber(input$tdmScheduleUpper),
+                    after = tdmScheduleNumber(input$tdmScheduleAfter) * MINS_PER_HOUR),
+      step = tdmScheduleNumber(input$tdmScheduleStep),
+      maxDose = tdmScheduleNumber(input$tdmScheduleMax),
+      format = format, reference = reference))
+  }
+
+  observeEvent(input$tdmScheduleSuggest, {
+    suggestion(NULL)
+    entries <- readEntries()
+    if (is.character(entries)) {
+      showNotification(entries, type = "error")
+      return()
+    }
+    blocked <- app$simulationBlocked()
+    if (!is.null(blocked)) {
+      showNotification(paste("A schedule cannot be suggested:", blocked), type = "error", duration = 10)
+      return()
+    }
+    # Nothing can be written while the dose grid holds unapplied edits
+    # (commitDoseTable()), so that is said before the search runs
+    if (!identicalTable(app$doseTableDraft(), app$doseTable())) {
+      showNotification(DOSE_TABLE_UNAPPLIED_MESSAGE, type = "warning", duration = 10)
+      return()
+    }
+    drugs <- currentDrugs()
+    drug <- entries$drug
+    if (is.null(drugs) || !drug %in% offered(drugs)$ok) {
+      showNotification("Choose a drug from the list.", type = "error")
+      return()
+    }
+    obs <- app$observations()
+    levels <- obs$Time[as.character(obs$Drug) == drug]
+    result <- tryCatch(
+      tdmSchedule(drug, drugs, app$doseTableIV(), app$eventTableClean(),
+                  start = entries$start, units = entries$units, change = entries$change,
+                  maintenance = entries$maintenance, target = entries$target,
+                  reachBy = entries$reachBy, holdTo = entries$holdTo,
+                  step = entries$step, maxDose = entries$maxDose,
+                  notBefore = if (length(levels)) max(levels) else NA_real_,
+                  antiseizureInteractions = app$antiseizureInteractions()),
+      tdmScheduleRefused = function(e) structure(conditionMessage(e), class = "tdmRefused"),
+      shiny.silent.error = function(e) structure(
+        "the simulation cannot run; the plot area says why.", class = "tdmRefused"),
+      error = function(e) structure(paste("Suggest a schedule failed:", conditionMessage(e)),
+                                    class = "tdmRefused")
+    )
+    if (inherits(result, "tdmRefused")) {
+      showNotification(unclass(result), type = "error", duration = 12)
+      return()
+    }
+    suggestion(list(result = result, drug = drug, start = entries$start, entries = entries,
+                    table = app$doseTable(), format = entries$format,
+                    reference = entries$reference, levels = obs[as.character(obs$Drug) == drug, ]))
+  })
+
+  output$tdmScheduleResult <- renderUI({
+    s <- suggestion()
+    if (is.null(s)) return(NULL)
+    r <- s$result
+    format <- s$format
+    target <- s$entries$target
+    i <- match(s$drug, app$drugDefaults()$Drug)
+    units <- plottedUnitText(app$drugDefaults()$Concentration.Units[i], s$drug)
+    shown <- function(x) formatC(x, digits = 3, format = "fg")
+    metricName <- tolower(names(TDM_SCHEDULE_METRICS)[TDM_SCHEDULE_METRICS == target$metric])
+    tagList(
+      tags$hr(),
+      tags$h6("The schedule"),
+      tags$ul(class = "small", lapply(tdmScheduleRowText(r$rows, format, s$reference, s$start),
+                                      tags$li)),
+      tags$p(class = "small",
+             sprintf("From the reach-by time to the hold-to time the %s is in the band %s%% of the time",
+                     metricName, round(100 * r$inBand)),
+             sprintf("; its highest is %s %s", shown(r$highest), units),
+             if (is.finite(r$steady))
+               sprintf("; on the maintenance it reaches %s %s at %s.", shown(r$steady), units,
+                       minutesToEntryTime(r$steadyTime, format, s$reference))
+             else "."),
+      if (length(r$notes)) tags$p(class = "small text-muted", paste(r$notes, collapse = " ")),
+      plotOutput("tdmSchedulePlot", height = "260px"),
+      tags$p(class = "small text-muted",
+             if (r$removed > 0)
+               sprintf("Apply replaces the %d row%s of %s at or after the start.", r$removed,
+                       if (r$removed == 1) "" else "s", s$drug)
+             else "Apply adds these rows to the dose table; the rows before the start are kept."),
+      actionButton("tdmScheduleApply", "Apply", class = "btn-success")
+    )
+  })
+
+  output$tdmSchedulePlot <- renderPlot({
+    s <- suggestion()
+    req(s)
+    tdmSchedulePlot(s$result, s$entries, s$levels, s$format, s$drug,
+                    plottedUnitText(app$drugDefaults()$Concentration.Units[
+                      match(s$drug, app$drugDefaults()$Drug)], s$drug))
+  })
+
+  observeEvent(input$tdmScheduleApply, {
+    s <- suggestion()
+    if (is.null(s)) return()
+    # The schedule was computed on the dose table as it was: a table changed
+    # since (another dialog, an undo) is suggested afresh
+    if (!identicalTable(app$doseTable(), s$table) || !identical(app$doseTableFormat(), s$format)) {
+      suggestion(NULL)
+      showNotification("The dose table changed after the schedule was suggested: suggest it again.",
+                       type = "warning", duration = 10)
+      return()
+    }
+    # ... and so is one whose entries were edited after it was suggested
+    if (!identical(readEntries(), s$entries)) {
+      suggestion(NULL)
+      showNotification("The entries changed after the schedule was suggested: suggest it again.",
+                       type = "warning", duration = 10)
+      return()
+    }
+    dt <- tdmScheduleWrite(app$doseTable(), s$drug, s$start, s$result$rows, s$format, s$reference)
+    refused <- tryCatch({ validateDoseTableInput(dt, app$drugDefaults()); NULL },
+                        error = function(e) conditionMessage(e))
+    if (!is.null(refused)) {
+      showNotification(paste("The schedule cannot be written to the dose table:", refused),
+                       type = "error", duration = 10)
+      return()
+    }
+    if (isTRUE(app$commitDoseTable(dt))) {
+      suggestion(NULL)
+      removeModal()
+      showNotification(paste0("The schedule for ", s$drug, " is in the dose table. ",
+                              "Undo takes it back."), type = "message", duration = 6)
+    }
+  })
+
+  invisible(list(suggestion = suggestion))
+}
+
+# The suggested schedule's predicted curve, for the dialog: the band, the
+# target, the measured levels, the metric's values, and the start
+tdmSchedulePlot <- function(result, entries, levels, format, drug, units)
+{
+  unit <- format[["unit"]]
+  scale <- TIME_UNITS[[unit]]
+  curve <- result$curve
+  curve <- curve[curve$Time <= entries$holdTo + 1e-6, , drop = FALSE]
+  target <- entries$target
+  p <- ggplot2::ggplot()
+  if (is.finite(target$lower) || is.finite(target$upper))
+    p <- p + ggplot2::annotate("rect", xmin = -Inf, xmax = Inf,
+                               ymin = if (is.finite(target$lower)) target$lower else -Inf,
+                               ymax = if (is.finite(target$upper)) target$upper else Inf,
+                               alpha = 0.12, fill = "#2E7D32")
+  # Columns named as utils::globalVariables() knows them (R/stanpumpR-package.R)
+  points <- function(time, value) data.frame(Time = time / scale, Y = value)
+  p <- p +
+    ggplot2::geom_hline(yintercept = target$value, linetype = "dashed", color = "#2E7D32") +
+    ggplot2::geom_vline(xintercept = entries$start / scale, linetype = "dotted") +
+    ggplot2::geom_line(data = points(curve$Time, curve$Concentration),
+                       ggplot2::aes(x = Time, y = Y), color = "#1F4E79") +
+    ggplot2::geom_point(data = points(result$metric$Time, result$metric$Value),
+                        ggplot2::aes(x = Time, y = Y), color = "#1F4E79", size = 0.8)
+  if (!is.null(levels) && nrow(levels))
+    p <- p + ggplot2::geom_point(data = points(levels$Time, levels$Concentration),
+                                 ggplot2::aes(x = Time, y = Y), color = "black", size = 2.2)
+  p + ggplot2::labs(x = paste0("Time (", unit, ")"), y = paste0(drug, " (", units, ")")) +
+    ggplot2::theme_minimal(base_size = 11)
+}

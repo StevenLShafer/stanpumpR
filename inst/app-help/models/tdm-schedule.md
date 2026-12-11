@@ -1,0 +1,77 @@
+**Suggest a schedule...**, under the measurements in the **Bayesian Updating** panel, writes a dose schedule for a drug from a chosen time on. The dose can change as the drug accumulates. Amiodarone is the example: its large peripheral volume fills over weeks, so each week needs less to hold the same concentration, and the schedule tapers.
+
+It doses the patient the plot draws. Where levels of the drug have been entered, that is the patient the [Bayesian update](help:models/bayesian) fitted. With none, it is the model's typical patient. The physiology and clinical events in force apply either way. The schedule is for the most likely patient, and the next level is what corrects it.
+
+This is phase 1 of the tool, described in `docs/tdm-dose-schedule.md` in the repository. It covers drugs whose concentration is in proportion to their dose, a concentration target, and doses given at a rate (`mg/day PO`, `mg/hr`) or repeated (`mg PO bid`, `mg tid`).
+
+## The dialog
+
+- **Drug.** The drugs in the dose table that can be scheduled. Those that cannot be scheduled yet are listed below the menu.
+- **Start.** The time the schedule starts, typed as the dose table's times are. It must be at or after the drug's last measured level. The default is the next dose of a running schedule after that level.
+- **Dose unit.** One of the drug's own rate or repeated-dose units.
+- **The dose may change.** Every dose, day, week or two weeks. The default follows the drug's terminal half-life: weekly when it is three days or more, daily otherwise.
+- **Maintenance from.** The last dose of the schedule starts here and runs on past the end of the plot, as a prescription would.
+- **Target read as.**
+  - the **concentration** at every time;
+  - the **trough** before each dose;
+  - the concentration a stated time **after each dose**;
+  - the **average** over each dosing interval.
+
+  For a dose given at a rate, all four read the concentration itself.
+- **Target**, **band bottom** and **band top**, in the units of the drug's plot.
+  - Where the drug's therapeutic range is drawn, these and the way the target is read come from it, and the range's source is named. Amiodarone's 1 to 2.5 mg/L, for example, is read as the concentration. Lamotrigine's 3 to 15 mg/L is read 12 hours after a dose.
+  - For any other drug, the target is typed.
+- **Reach the target by** and **hold it to.** Before the first time the schedule must not overshoot the target. From that time to the second it holds the target. The default for "hold it to" is the end of the plot.
+- **Round doses to** and **largest dose.** The default step is 2.5 in the place below the first digit of the drug's latest dose (25 for 400 mg/day). Leave the step blank for no rounding, and the largest dose blank for no limit.
+
+**Suggest** shows the schedule, how much of the window it keeps in the band, its highest value, and what the maintenance reaches at steady state. It also draws the predicted curve, with the band, the target and the measured levels. **Apply** writes the schedule into the dose table.
+- Every row of the drug before the start is kept, since those doses are what the update fitted.
+- The rows at or after the start are the plan the schedule replaces.
+- Anything still running at the start in another unit (an infusion, or a repeated dose) gets a 0 row there to stop it.
+- Undo takes the whole schedule back.
+
+If the dose table changes between **Suggest** and **Apply**, the schedule is suggested again.
+
+## How it is computed
+
+A schedule is a series of **segments**, each one row of the dose table. A segment's dose runs until the next segment starts. A dose of 0 is a hold.
+
+For a drug whose concentration is in proportion to its dose, the concentration is what the doses already given produce, plus each segment's own curve times its dose. The tool simulates the drug once with the history alone, and once more for each segment. After that, every schedule it tries is a sum of those curves.
+
+It finds the doses by least squares, with the same bounded search the Bayesian update uses. It weighs:
+- the target from the reach-by time to the hold-to time;
+- any reading above the target before the reach-by time;
+- any reading above the band's top (a stiff penalty);
+- the maintenance's value at its steady state, five terminal half-lives after it starts, or at the longest plot if that comes first;
+- a small penalty on each change from one segment to the next, so that the dose changes only when it must.
+
+The doses are then rounded in time order. Once a dose is rounded, the doses after it are fitted again, so that they make up for the rounding. The first segment, which is given before the next level is drawn, is the one nearest its fit.
+
+Finally the rounded schedule is simulated once more, as the plot will run it, and compared with the sum of its segments. If the two disagree, the drug's concentration is not in proportion to its dose here, and the tool says so rather than offer a schedule. That happens, for example, to carbamazepine when the antiseizure interactions are on, because it induces its own clearance.
+
+## What phase 1 does not do
+
+- **Drugs whose concentration is not in proportion to the dose.** The tool does not offer these yet:
+  - drugs with saturable elimination (phenytoin, voriconazole, 5-fluorouracil);
+  - drugs plotted as an INR (warfarin) or an ACT;
+  - drugs whose absorption depends on the size of the dose.
+
+  A later phase will continue the search for them, after the Bayesian update learns to estimate phenytoin's Km and warfarin's sensitivity.
+- **AUC targets.** Vancomycin's AUC over 24 hours, and the course AUCs of busulfan, carboplatin and 5-fluorouracil, come in phase 2. That phase also adds a table of targets, each read in its source.
+- **Single doses, each chosen.** A unit with no rate and no repetition (`mg`, `mg PO`) is not offered yet.
+- **Uncertainty.** The schedule says nothing about the probability of landing in the band.
+
+## An example: amiodarone
+
+This is a 70 kg, 170 cm, 60-year-old man on Pollak's model.
+- **Settings:**
+  - target 1.5 mg/L, band 1 to 2.5 mg/L;
+  - doses in `mg/day PO`, changing weekly for eight weeks, then the maintenance;
+  - reach the target by day 21, hold it to day 112;
+  - doses rounded to 100 mg/day, at most 1600 mg/day.
+- **Schedule:** 900 mg/day for two weeks, then 800, 700, 600 for two weeks, 500 for two weeks, and 400 from week 9.
+- **Result:**
+  - every reading from day 21 to day 112 is in the band, the highest 1.62 mg/L;
+  - on the maintenance the concentration settles at about 1.71 mg/L.
+
+Suppose instead that the patient was given the label's regimen (1200 mg/day for two weeks, 800 for two, 600 for four, then 400), and a level at day 28 shows a clearance 0.6 times the model's. That regimen, continued, would climb above the band. The tool, from day 28, gives 200 mg/day.

@@ -1256,3 +1256,47 @@ BAYES_PRIOR_COLOR_AMOUNT <- 0.7
 # change reuses its fits, so a single measured drug costs one fit.
 BAYES_JOINT_PASSES <- 6L
 BAYES_JOINT_TOLERANCE <- 1e-3
+
+# Suggest a schedule (R/tdm-schedule.R, docs/tdm-dose-schedule.md; Steven L.
+# Shafer, 2026-12-11).  The metrics a target can be read as, phase 1: the
+# concentration at every time in the window, the trough before each dose, the
+# concentration a stated time after each dose, and the average over each
+# dosing interval.
+TDM_SCHEDULE_METRICS <- c("Concentration" = "curve", "Trough before each dose" = "trough",
+                          "Time after each dose" = "after",
+                          "Average over each dosing interval" = "average")
+# How often the dose may change, minutes ("dose" is the unit's own interval)
+TDM_SCHEDULE_CHANGES <- c("Every dose" = "dose", "Every day" = "day", "Every week" = "week",
+                          "Every two weeks" = "twoWeeks")
+TDM_SCHEDULE_CHANGE_MINUTES <- c(day = MINS_PER_DAY, week = MINS_PER_WEEK,
+                                 twoWeeks = 2 * MINS_PER_WEEK)
+# The most segments a schedule has, the maintenance included: each costs a
+# simulation of the drug for its basis
+TDM_SCHEDULE_MAX_SEGMENTS <- 16L
+# A drug whose terminal half-life is at least this long (minutes) changes its
+# dose weekly by default, else daily ([decision 3] of the design: Claude's
+# default, 3 days)
+TDM_SCHEDULE_WEEKLY_HALF_LIFE <- 3 * MINS_PER_DAY
+# The weights of the objective's parts against the window's mean squared
+# relative error: a level above the band's top anywhere (stiff), the
+# maintenance at its steady state, and the change between neighboring
+# segments ([decision 4]: how strongly to prefer fewer changes is Shafer's to
+# choose; these are Claude's, from the amiodarone prototype)
+TDM_SCHEDULE_BAND_WEIGHT <- 10
+TDM_SCHEDULE_STEADY_WEIGHT <- 1
+TDM_SCHEDULE_CHANGE_WEIGHT <- 0.3
+# The maintenance is judged at its steady state this many terminal
+# half-lives after it starts, if that is within BAYES_MAX_TIME
+TDM_SCHEDULE_STEADY_HALF_LIVES <- 5
+# A trough is read this many minutes before the dose
+TDM_SCHEDULE_TROUGH_OFFSET <- 1
+# The points a concentration target is read at across the window, and the
+# points each dosing interval's average is taken over
+TDM_SCHEDULE_CURVE_POINTS <- 240L
+TDM_SCHEDULE_AVERAGE_POINTS <- 8L
+# The largest difference between the schedule as the engine simulates it and
+# as the sum of its segments predicts it, relative to the target, for which
+# the drug is taken as linear in its dose (phase 1 refuses a drug that is not)
+TDM_SCHEDULE_LINEAR_TOLERANCE <- 1e-3
+# The longest a schedule is searched, seconds (BAYES_MAX_SECONDS's reason)
+TDM_SCHEDULE_MAX_SECONDS <- BAYES_MAX_SECONDS
