@@ -656,7 +656,7 @@ const Player = {
         this.gasSetup(joined);
         View.gasSetup(joined, this.ui);
         Flat.setRun(joined, this.ui, t => this.stateAt(t));
-        Trends.setRun(joined);
+        Trends.setRun(joined, true);
         for (const s of Object.values(Views.extra)) s.setRun(joined, true);
         // The hub's companions show the same run: they take the same extension
         if (Companions.role === 'hub') Companions.post({ type: 'stanpumpR-viewer-extend', run: more }, null);
@@ -1199,6 +1199,9 @@ const Keys = {
             if (e.key === 'p' || e.key === 'P') { Perf.toggle(); return; }
             // a: the amounts card.
             if (e.key === 'a' || e.key === 'A') { Player.toggleAmounts(); return; }
+            // t: the next span of time the graphs show (trends.js), the
+            // keyboard's way to the 2D view's span (CodeRabbit on PR 1264)
+            if ((e.key === 't' || e.key === 'T') && Player.run && Player.run.kind === 'gas') { setGraphSpan(nextGraphSpan(Player.run)); return; }
             // v: the 2D or the 3D view.
             if (e.key === 'v' || e.key === 'V') { if (!(Views.get(Player.view) && (Companions.role === 'companion' || embedded()))) Player.setView(Player.view === '2d' ? '3d' : '2d'); return; }
             // w: the other view in a window of its own, playing in step (companions.js).
