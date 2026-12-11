@@ -151,8 +151,46 @@ bookmarksToExclude <- c(
 # link, so that a browser session can be matched to a commit: a successful
 # deploy run is not by itself the revision that is live.  (Claude Code,
 # 2026-10-14, at the request of Steven L. Shafer.)
+# The soak deployment's own marker.  A host that publishes from git runs
+# neither deploy workflow, so it writes no config.yml and there is no `commit`
+# to show: Posit Connect Cloud installs what renv.lock names and runs app.R
+# from the checkout, and the Source tooltip there reads "commit not recorded",
+# which leaves a session with no way to name the build it is running.  The
+# adversarial UI audit needs that name -- a report is only worth anything
+# against the build that produced it, and the soak is republished between
+# rounds -- so the build carries a number of its own, bumped in the commit
+# that precedes each republish and mapped to its commit in
+# docs/audits/ui-soak/README.md.  It is deliberately NOT a SHA: a file cannot
+# record the commit that contains it.  The soak publishes from master, so
+# master is what carries the marker -- the first draft of this said master
+# holds 0, which was written before anyone checked which branch the soak
+# publishes from, and would have meant the marker never appeared at all.  A
+# build of 0 is no marker and shows nothing, which is what a host with a real
+# commit (shinyapps.io) wants.
+# `pendingDeploy` is read from the GitHub copy of this file by the browser,
+# not from here, so that a notice can change without a redeploy.
+# (Claude Code, 2026-12-11, at the request of Steven L. Shafer.)
+soakDeploy <- function(path = system.file("extdata", "deploy.json",
+                                          package = "stanpumpR")) {
+  if (!is.character(path) || length(path) != 1L || is.na(path) ||
+      !nzchar(path) || !file.exists(path)) return(NULL)
+  value <- tryCatch(jsonlite::fromJSON(path, simplifyVector = TRUE),
+                    error = function(e) NULL)
+  if (!is.list(value)) return(NULL)
+  scalar <- function(x) if (is.atomic(x) && length(x) >= 1L) x[1] else NA
+  build <- suppressWarnings(as.integer(scalar(value$soakBuild)))
+  if (length(build) != 1L || is.na(build) || build <= 0L) return(NULL)
+  round <- suppressWarnings(as.integer(scalar(value$soakRound)))
+  if (length(round) != 1L) round <- NA_integer_
+  published <- scalar(value$soakPublished)
+  published <- if (is.character(published) && !is.na(published) &&
+                   nzchar(published)) published else NA_character_
+  list(build = build, round = round, published = published)
+}
+
 stanpumpRBuild <- function(description = utils::packageDescription("stanpumpR"),
-                           config = .sprglobals$config) {
+                           config = .sprglobals$config,
+                           soak = soakDeploy()) {
   version <- if (is.list(description) && !is.null(description$Version)) as.character(description$Version) else NA_character_
   commit <- if (is.list(config) && is.character(config$commit) && nzchar(config$commit[1])) {
     config$commit[1]
@@ -160,8 +198,10 @@ stanpumpRBuild <- function(description = utils::packageDescription("stanpumpR"),
     as.character(description$RemoteSha)
   } else NA_character_
   label <- paste0("stanpumpR ", version,
-                  if (!is.na(commit)) paste0(", commit ", substr(commit, 1, 7)) else ", commit not recorded")
-  list(version = version, commit = commit, label = label)
+                  if (!is.na(commit)) paste0(", commit ", substr(commit, 1, 7)) else ", commit not recorded",
+                  if (is.list(soak)) paste0(", soak build ", soak$build,
+                                            if (!is.na(soak$published)) paste0(" of ", soak$published) else "") else "")
+  list(version = version, commit = commit, soak = soak, label = label)
 }
 
 outputComments <- function(

@@ -1225,6 +1225,11 @@ BAYES_TABLE_BLANK_ROWS <- 4L
 # a measurement that no clearance can explain (a level entered in the wrong
 # units) cannot drive the search to a volume of zero.
 BAYES_FACTOR_LIMIT <- 20
+# The parameters the Simulation API's pkMultipliers scale, each on its own
+# (validateIndividual(), pkParameterProblem()), and how far: as far as the
+# Bayesian update's search goes, 20 times either way
+PK_MULTIPLIER_PARAMETERS <- c("v1", "v2", "v3", "cl1", "cl2", "cl3")
+PK_MULTIPLIER_LIMIT <- BAYES_FACTOR_LIMIT
 # The most iterations of the search (bayesianSearch(), about three
 # simulations each); the fits measured take 3 to 8
 BAYES_MAX_ITERATIONS <- 50L
