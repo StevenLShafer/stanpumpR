@@ -259,6 +259,10 @@ an empty array or an object); anything else is refused (400).
     "allowIllicitDrugs": false,      // allow the opt-in "Illicit drugs" research models
     "antiseizureInteractions": true, // apply the interactions among the antiseizure drugs (default true, as in the app)
     "unknownDoseFields": "reject"    // a dose column the service does not read: "reject" (default, 400) | "warn"
+  },
+
+  "pkMultipliers": {         // optional: this patient's own pharmacokinetics (see below)
+    "propofol": {"V1": 0.5, "CL1": 1.5}
   }
 }
 ```
@@ -346,6 +350,31 @@ or younger) switches its parameters at `CPB Start`, at each bypass temperature
 (`CPB36` to `CPB31`, degrees Celsius) and at `CPB End`. Every other event is a
 label, returned in `events` and changing no prediction.
 
+### A patient whose pharmacokinetics differ from the model's
+
+`pkMultipliers` is optional. It gives, for a drug the request doses, the
+patient's own pharmacokinetics as multiples of the population model's: any of
+`V1`, `V2`, `V3`, `CL1`, `CL2` and `CL3`, each a number from 0.05 to 20, a
+parameter left out being the model's. The effect-site rate constant ke0 is
+solved again from the model's time to peak effect on the patient's
+disposition, as it is for every patient: the time to peak effect is a
+clinical observation, and it anchors the equilibration of plasma and effect
+site. A drug whose model gives ke0 itself keeps that ke0.
+
+A `Plasma target` or `Effect site target` row is still planned on the
+population model, as a real pump's is: the infusion schedule is the one the
+pump would give, and the concentrations returned are what that schedule
+produces in this patient. That is the question of how far a target-controlled
+infusion strays when the patient differs from the model the pump runs on. A
+study of many patients sends one request for each set of multipliers.
+
+The multipliers apply only to a drug whose model is a plain mammillary model.
+A drug with saturable elimination, a transit chain, parallel systems, a
+biliary store, an active metabolite it forms, parameters that change with the
+dose or during a course, or a clotting-time output is refused with a 400. The
+multipliers applied are returned in `meta.pkMultipliers` (as text in XML and in
+the workbook's About sheet).
+
 ### Limits
 
 | Item | Limit |
@@ -376,7 +405,7 @@ the request used.
 
 | Part | Contents |
 |---|---|
-| `meta` | `apiVersion`, `stanpumpRVersion`, `build` (the commit the service was built from, or `null`), `generated` (UTC time stamp), `timeUnit` (`"minutes"`), `duration` (minutes), `grid` (`"requested"` or `"native"`), `antiseizureInteractions` (whether the interactions were applied) |
+| `meta` | `apiVersion`, `stanpumpRVersion`, `build` (the commit the service was built from, or `null`), `generated` (UTC time stamp), `timeUnit` (`"minutes"`), `duration` (minutes), `grid` (`"requested"` or `"native"`), `antiseizureInteractions` (whether the interactions were applied), `pkMultipliers` (the multipliers applied, by drug; absent without them) |
 | `patient` | The covariates as simulated, after unit conversion and defaults. `creatinine`, `gestationalAge`, `albumin` and `ast` are `null` when the request left them out: each renal model then assumes the normal serum creatinine for the patient's age and sex (0.9 mg/dL for an adult man, 0.8 for a woman), the neonatal models a term birth (40 weeks), the albumin models their own reference albumin, and the AST models a normal AST; `factorVIIIBaseline` is `null` when left out, and factor VIII then takes its source population's baseline |
 | `drugs` | One row per drug, described below |
 | `doses` | The full dose sequence simulated, described below |
