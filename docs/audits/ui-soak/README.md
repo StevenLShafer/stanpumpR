@@ -228,10 +228,17 @@ for the next republish, between rounds:
 
 Announcing one, once it is on:
 
+0. Check that the Actions variable `DEPLOY_ON_PUSH` is not `"true"` (`gh variable list`;
+   it is unset today, and production is deployed by hand).  **This step is not a
+   formality.** With that variable set, a push to master deploys once its check passes
+   — so the announcement commit would itself trigger the deployment it was announcing,
+   before anybody had read the notice, which is the precise opposite of the point
+   (CodeRabbit on PR 1268).  Announce from a build that is already published, or turn
+   the variable off first.
 1. On master, set `pendingDeploy` in `inst/extdata/deploy.json` to the hour it will
    happen — `{"at": "2026-12-12T15:00:00Z"}`, with an optional one-line `note`.
-   **Nothing is deployed by this**: the page reads GitHub's copy, so the commit alone
-   changes what every live session says, within five minutes.
+   With step 0 satisfied **nothing is deployed by this**: the page reads GitHub's copy,
+   so the commit alone changes what every live session says, within five minutes.
 2. Leave it long enough to be read.  Anyone who then starts a case has been told.
 3. Republish.
 4. Set `pendingDeploy` back to `null` in the same commit as the build map's new row.

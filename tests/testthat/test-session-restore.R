@@ -1242,6 +1242,46 @@ test_that("Dismiss acts on the deployment the band is about now", {
   expect_equal(as.numeric(out[[2]]), 1000000000000 + 7200000)
 })
 
+test_that("Dismiss holds even where the browser refuses storage", {
+  skipWithoutNode()
+  # A browser may refuse storage to a framed site, which is stanpumpR.io and
+  # the condition this feature's neighbour was written around: there the
+  # write was swallowed and the band the user had just dismissed came back at
+  # the next render (CodeRabbit on PR 1268).
+  out <- appJS(paste(noticeJS(3 * 3600 * 1000, case = FALSE), paste(
+    "return settle().then(function () {",
+    "  var before = !!document.getElementById('deploy-band');",
+    "  document.getElementById('deploy-band').querySelector('.deploy-close').click();",
+    "  deployRender();",
+    "  var after = !!document.getElementById('deploy-band');",
+    # and a different deployment is still announced
+    "  deployPending = {at: Date.now() + 3600000, note: ''};",
+    "  deployRender();",
+    "  return [before, after, !!document.getElementById('deploy-band')];",
+    "});")),
+    seed = paste(
+      "globalThis.sessionStorage = {",
+      "  getItem: function () { throw new Error('refused'); },",
+      "  setItem: function () { throw new Error('refused'); },",
+      "  removeItem: function () { throw new Error('refused'); }};"))
+  expect_equal(as.logical(out), c(TRUE, FALSE, TRUE))
+})
+
+test_that("the urgent band takes the slot the moment it is made", {
+  skipWithoutNode()
+  # Deliberately WITHOUT a deployRender() in between: both bands sit in one
+  # place, and leaving the slot to the notice's own ten-second render kept
+  # the two visible together for up to ten seconds, the notice being the
+  # wider of the pair (CodeRabbit on PR 1268).
+  out <- appJS(paste(noticeJS(3 * 3600 * 1000), paste(
+    "return settle().then(function () {",
+    "  var alone = !!document.getElementById('deploy-band');",
+    "  keepAliveShow(90);",
+    "  return [alone, !!document.getElementById('deploy-band')];",
+    "});")))
+  expect_equal(as.logical(out), c(TRUE, FALSE))
+})
+
 test_that("the band that has a deadline to answer wins the slot", {
   skipWithoutNode()
   out <- appJS(paste(noticeJS(3 * 3600 * 1000), paste(

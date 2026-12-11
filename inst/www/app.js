@@ -1177,6 +1177,11 @@ function keepAliveShow(left) {
     band.appendChild(clock);
     band.appendChild(button);
     document.body.appendChild(band);
+    // This band and the deployment notice share one place on the page, and
+    // only one is ever up: taking the slot here rather than leaving it to
+    // the notice's own ten-second render kept both visible in between, the
+    // notice being the wider of the two (CodeRabbit on PR 1268).
+    deployHide();
   }
   band.querySelector('.keepalive-clock').textContent = keepAliveClock(left);
 }
@@ -1300,15 +1305,27 @@ function deployRead(value) {
 // Dismissed for this tab and this deployment: a different time brings the
 // band back, and so does a new tab.  sessionStorage, so that it survives the
 // reload a user may make in between without following them to tomorrow.
+//
+// AND IN MEMORY AS WELL, because a browser may refuse storage to a framed
+// site -- which is stanpumpR.io, and the condition this whole feature's
+// neighbour was written around.  There the write was swallowed, the next
+// render read nothing back, and the band the user had just dismissed
+// returned ten seconds later (CodeRabbit on PR 1268).  The in-memory record
+// lasts for this page only, so a reload in such a browser does show it
+// again; that is as much as a browser refusing storage can be held to.
+var deployDismissedAt = null;
+
 function deployDismissed(at) {
+  if (deployDismissedAt === String(at)) return true;
   try {
     return window.sessionStorage.getItem(DEPLOY_DISMISS_KEY) === String(at);
   } catch (err) { return false; }
 }
 
 function deployDismiss(at) {
+  deployDismissedAt = String(at);
   try { window.sessionStorage.setItem(DEPLOY_DISMISS_KEY, String(at)); }
-  catch (err) { /* refused: the band goes for now and may return */ }
+  catch (err) { /* refused: the record above keeps it away for this page */ }
   deployHide();
 }
 
