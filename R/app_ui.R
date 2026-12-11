@@ -1206,7 +1206,12 @@ app_ui <- function() {
           # The installed version and commit, as a tooltip (stanpumpRBuild())
           title = stanpumpRBuild()$label
         )
-      )
+      ),
+
+      # The audit's button that ends the session on purpose (R/self-test.R),
+      # or NULL -- which page_navbar() leaves out -- on every deployment that
+      # has not asked for it, production included.
+      selfTestNavItem(config)
     )
   }
 

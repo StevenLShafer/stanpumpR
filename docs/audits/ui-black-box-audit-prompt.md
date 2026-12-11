@@ -7,7 +7,7 @@
 > 4. **Every section runs against the one address**, section 7's ten concurrent sessions included. That is what the soak is for: ten sessions against production would compete with clinicians for the same workers.
 > 5. If the auditor has no browser of its own, it cannot do this audit. It cannot do section 7 at all without one that can hold ten independent sessions. Do not substitute a source review; there are separate prompts for that.
 > 6. **Section 8 needs a deployment whose mail credentials are set.** Without them the review countdown falls back to the running process's own tally and never reads the Sent folder, so the five reviews would pass check 37 without exercising the thing it is there to test. Afterwards, confirm that five usage emails reached the Sent folder and match what the auditor reports.
-> 7. **Check 29 needs `session_idle_seconds` set short, and check 30 needs you.** The band is timed off that setting, so at the host's own hour-long idle limit no auditor would ever see it; 300 puts it at three minutes (the warning is held to half the limit, so 300 gives three minutes of quiet and two to answer). The disconnect in check 30 has no idle path at all on this host — the only thing that produces it is **you clicking Republish**, which closes every session on the deployment and so tests all three auditors with one click. Click it once, well into the audit, and write down the time: you cannot know where each of them is, so expect it to land awkwardly for at least one, and the time is what lets you match their accounts to the one event. All three should report it; an auditor that does not was not holding a case, which is itself worth knowing.
+> 7. **Check 29 needs `session_idle_seconds` set short, and check 30 needs you.** The band is timed off that setting, so at the host's own hour-long idle limit no auditor would ever see it; 300 puts it at three minutes (the warning is held to half the limit, so 300 gives three minutes of quiet and two to answer). Check 30 needs `self_test` set to `true` as well, which puts **⚠ Break this session** beside the Source link: it closes the session the way the host does, so an auditor can test the restore after every scenario rather than once. It is off everywhere else, production included (`R/self-test.R`), and off is the default. Turn it off here too when the audit ends. You may *also* click Republish once, well into the audit, for the genuine article — a server that goes away rather than a session that is closed — and if you do, write down the time: you cannot know where each auditor is, so expect it to land awkwardly for at least one, and the time is what lets you match three accounts to one event.
 > 8. stanpumpR itself is MIT and the app is public, so none of the program is confidential. Section 8 is the exception to "nothing is uploaded": the auditor uploads open-access papers to the Paper Review tab, which sends them to Anthropic's API. Whether your rule on provider retention extends to third-party open-access papers is your call, not the auditor's.
 
 You are one of three independent auditors. The others are different AI systems; you will not see their reports, and they will not see yours.
@@ -196,16 +196,26 @@ sessions are running.
     limit is far longer. Being left connected after the band appears is not a
     finding.**
 
-30. **When the connection drops.** At some point during this audit this
-    deployment will be republished with no warning, which closes every session
-    on it, yours included. You will not be told when. So keep a case in the
-    dose table whenever you can, and if the connection goes while you are
-    holding one, report all of it: what the page showed at the moment it
-    happened, whether anything you had entered was lost, what reloading did,
-    whether you were offered your case back, and — the part that matters most
-    — whether the case you got back was the case you had. This is the single
-    most important observation in the audit. The program is meant to be open
-    on a screen in an operating room, and this is what happens there.
+30. **Break the session, and ask for the case back.** At the top right, beside
+    **Source**, is **⚠ Break this session**. It ends your session on purpose,
+    the way a lost connection does — a real disconnection, not a simulated
+    card — and it is there for this audit only. **Use it at the end of every
+    teaching scenario you load**, in this section and in section 7, so that
+    each scenario is also a test of whether its case survives.
+
+    Each time, report: what the page showed, whether anything you had entered
+    was lost, whether you were offered the case back, and — the part that
+    matters most — **whether the case you got back was the case you had**.
+    Check the dose table row by row, the patient, and the graph options, not
+    just that *a* case appeared.
+
+    Two things to expect, neither of them a finding: the card takes several
+    seconds to arrive, because the browser tries to reconnect first; and the
+    page is unusable in between. A case that comes back *wrong* — a dose
+    changed, a drug missing, another scenario's case — is the most serious
+    finding available in this audit, so say so loudly and give the exact
+    before and after. The program is meant to be open on a screen in an
+    operating room, and this is what happens there.
 
 31. **Baseline first, all ten.** Choose the ten teaching scenarios you will
     use, at least one of them a gas scenario. One at a time, with no other
