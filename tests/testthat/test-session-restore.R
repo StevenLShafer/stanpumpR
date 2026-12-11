@@ -1149,9 +1149,17 @@ test_that("recovery is promised only where there is something to recover", {
   tooLong <- appJS(paste(
     "messages['stanpumpR-save-case']({url: null, tooLong: true});",
     noticeJS(3600 * 1000, case = FALSE), bandJS))
-  expect_match(tooLong, "will not come back by itself", fixed = TRUE)
-  expect_match(tooLong, "Export panel", fixed = TRUE)
+  expect_match(tooLong, "will not come back", fixed = TRUE)
+  expect_match(tooLong, "fewer drugs", fixed = TRUE)
   expect_false(grepl("Your case is saved", tooLong, fixed = TRUE))
+  # AND IT OFFERS NO RECOVERY, because there is none: an overlong bookmark
+  # cannot be reopened (the server answers 414), and url() carries the
+  # stripped address, so the Export panel's email restores nothing either.
+  # The first fix sent the user there, which was a second false promise in
+  # place of the first (CodeRabbit on PR 1268).
+  expect_false(grepl("Export", tooLong, fixed = TRUE))
+  expect_false(grepl("email", tooLong, fixed = TRUE))
+  expect_false(grepl("Reload this case", tooLong, fixed = TRUE))
 })
 
 test_that("a deployment under way says so, rather than counting down to it", {

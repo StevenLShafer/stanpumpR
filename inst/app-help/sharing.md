@@ -24,13 +24,13 @@ A browser set to refuse storage to a framed site keeps nothing, and then offers 
 
 Installing a new version of stanpumpR ends every session running at the time, on either of the hosts the program runs on. The case survives — it is kept in the browser, and the card above offers it back — but being cut off in the middle of teaching a case is still an interruption, so a blue band at the top of the page gives warning: *a new version of stanpumpR will be installed in about two hours, which closes open sessions*. When it happens, press **Reload this case** and your work comes back. **Dismiss** puts the band away for that installation; a later one brings it back.
 
-The band promises that only when there is a case to come back. With nothing entered it just says an installation is coming, and for a case with too many settings to save it says so, and that emailing it to yourself from the Export panel is what will bring it back — the same thing the card itself would tell you afterwards, said before instead of after.
+The band promises that only when there is a case to come back. With nothing entered it just says an installation is coming. For a case with too many settings to save it says that too, and offers nothing, because there is nothing to offer: such a case cannot be reopened from a link at all, so it will not survive the installation. What it suggests instead is the one thing that helps — simulating fewer drugs, so the case can be saved.
 
 The band is news rather than something to act on, so the amber band above wins the same place on the page whenever both would appear: that one has a deadline to answer.
 
 The warning is read from a file in stanpumpR's public source repository, which the page looks at every few minutes, so that announcing an installation does not itself need one. The request carries no cookie and no referrer, so nothing of you or your case goes with it; the file is public, and a copy of stanpumpR run anywhere other than the two hosts does not look for it at all. A band left behind by an installation that has been and gone stops appearing after two hours, so a forgotten announcement cannot nag.
 
-For a case you must not lose at all, email it to yourself from the Export panel before you put the tablet down: that email carries the link, and reopens the case months later.
+For a case you must not lose at all, email it to yourself from the Export panel before you put the tablet down: that email carries the link, and reopens the case months later. The exception is a case the app has already told you is too long to save — there the link in the email is the plain program address and reopens nothing, and only the spreadsheet attached beside it records what you entered.
 
 ## What is included
 

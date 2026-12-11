@@ -1367,8 +1367,16 @@ function deployText(away) {
            '"Reload this case" and your work comes back.';
   }
   if (caseServerSaid === 'tooLong') {
+    // NO recovery is offered, because there is none.  An overlong bookmark
+    // cannot be reopened at all -- the server answers it with 414, which is
+    // why bookmarkForAddressBar() strips the query -- and url() carries that
+    // stripped address, so the Export panel's email carries a link that
+    // restores nothing either.  The first draft of this sentence sent the
+    // user to that email, which was a second false promise in place of the
+    // one it replaced (CodeRabbit on PR 1268).  What is left is what the
+    // bookmark warning itself says: a smaller case can be saved.
     return coming + ' This case has too many settings for stanpumpR to save it, so it ' +
-           'will not come back by itself: email it to yourself from the Export panel first.';
+           'will not come back: simulating fewer drugs would let it be saved.';
   }
   // Nothing entered yet, or the server has not spoken: the announcement
   // alone, with no claim either way.
