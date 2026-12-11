@@ -73,10 +73,35 @@ its first thirty seconds rather than lose them at minute four.
 ## 2. The curriculum
 
 **Thirty is an idea, not a limit** (Shafer, 2026-12-09: *"We will do as few or
-as many as we need"*). What follows is a plan to work from, not a quota: an
-episode earns its place by having one thing to teach that changes what a
-clinician does, and the series is finished when the things worth teaching have
-been taught.
+as many as we need"*), and on 2026-12-11 he went further: *"There is no upper
+limit on the number of videos. It is possible that my 'thirty' was a major
+underestimate."* What follows is a plan to work from, not a quota: an episode
+earns its place by having one thing to teach that changes what a clinician
+does, and the series is finished when the things worth teaching have been
+taught.
+
+**Fifty-seven, and counting.** The tracks below hold 57 episodes. The outline
+circulated for comment (`videos/out/stanpumpR-video-curriculum.docx`, built by
+`videos/cache/outline.cjs`) carries the same 57 plus a section on what they
+still leave out -- fifteen candidates, most of them whole categories of the
+library that the plan passes over in a sentence. The library is 394 doseable
+drugs in 23 categories, of which the four anaesthesia categories are 41; Track
+8 gives the other 353 five episodes. That is the gap the outline asks
+colleagues to argue with, and taking in the candidates that survive would put
+the series between seventy and seventy-five.
+
+**Six episodes have a guest named** (Shafer, 2026-12-11). None has been
+approached except Henthorn, and he has not yet read his script: the names are
+to be discussed, not announced.
+
+| Episode | Guest | Standing |
+|---|---|---|
+| 1, the orientation tour | **Thomas K. Henthorn** | Script written, draft cut rendered, awaiting his reading |
+| 7, allometric scaling | **Douglas J. Eleveld** | *"I may ask Doug Eleveld"*; the propofol model is his |
+| 9, the role of genetics | **Evan D. Kharasch** | Intended; the methadone model is his, with Henthorn |
+| 14, buprenorphine | **Pamela Shafer** | *"Pamela (my wife) may be the other participant"* |
+| 32, osmolality | **Michael Todd** | Intended |
+| 34, TDM with amiodarone | **P. Timothy Pollak** | Intended; the amiodarone model is his, with Bouillon and Shafer (2000). Waits on the amiodarone TDM model, which is also what the standing hold on writing to him waits for |
 
 Each episode names the teaching scenario it loads. A scenario is a deep link,
 `https://stanpumpr.io/?scenario=<id>`, which opens a fresh session with that
@@ -122,7 +147,9 @@ so sends the viewer looking for a control that does not exist.
 |---|---|---|---|---|
 | 5 | **Age, and the patient who is not 35** | Patient Profile, the reference patient, per-drug help pages | The same propofol dose in a 25-year-old, an 85-year-old and a five-year-old | `age-and-propofol`, `child-propofol` |
 | 6 | **Body size: total weight against fat-free mass** | **Adjust weight to fat-free mass**, Al-Sallami FFM, the BSA/BMI readout under Sex | A 150 kg patient dosed by total weight; then the James parabola the TCI pumps use | `obesity-fat-free-mass`, `james-lean-body-mass` |
-| 7 | **Laboratory values and genotypes** | Serum creatinine, albumin, AST, pregnancy, CYP 2D6/2C19/2C9/2B6, VKORC1, race and ethnicity — each shown only while a drug reads it | Remifentanil in labour; methadone in a CYP2B6 poor metabolizer | `remifentanil-labour`, `methadone-cyp2b6` |
+| 7 | **Allometric scaling** (guest: **Douglas J. Eleveld**) | Why clearance scales as weight^0.75 and volume as weight^1, where the exponent comes from, and what `pkSizeFactors()` does to a published model that carries no size covariate at all — scaled anyway, anchored at the cohort the study enrolled (`docs/weight-adjustment.md`) | A child, a 150 kg adult and the reference man on one axis | `child-propofol`, `obesity-fat-free-mass` |
+| 8 | **Laboratory values** | Serum creatinine, albumin, AST, pregnancy — each shown only while a drug reads it | Remifentanil in labour | `remifentanil-labour` |
+| 9 | **The role of genetics** (guest: **Evan D. Kharasch**) | CYP 2D6/2C19/2C9/2B6, VKORC1, CYP4F2, race and ethnicity; and the defaults for an unentered genotype — most sensitive for VKORC1 and CYP4F2, most common for CYP2C9, and why those two rules differ | Codeine in three phenotypes; methadone in a CYP2B6 poor metabolizer; warfarin across its three | `codeine-cyp2d6`, `methadone-cyp2b6`, `warfarin-hamberg-genotype` |
 
 Episode 6 should say plainly what the fields' appearing and disappearing means:
 a field is shown only while a drug in the dose table reads it
@@ -135,6 +162,7 @@ a field is shown only while a drug in the dose table reads it
 | 8 | **Oral drugs: absorption sets the pace** | PO units, lag, the **Depot** panel under Peripheral compartments | Oral oxycodone against the intravenous curve | `oral-oxycodone`, `oral-morphine-depot` |
 | 9 | **When twice the dose is not twice the drug** | Dose-dependent bioavailability | Gabapentin 600 against 1200 mg, with pregabalin as the linear control | `gabapentin-saturable-absorption`, `pregabalin-linear-absorption` |
 | 10 | **Blocks and depots: regional anesthesia** | RA route, two-depot absorption, perineural infusions | A nerve block, a fast and a slow depot, and the same dose into a vein | `regional-anesthesia-absorption`, `lidocaine-intravascular-injection` |
+| 14 | **Buprenorphine** (guest: **Pamela Shafer**) | The sublingual route's saturable bioavailability (`oralSaturation`, form `saturable`), the patch, a partial agonist's ceiling, and the AGNP range being for opioid use disorder rather than pain (`inst/extdata/therapeuticRanges.csv`, `band_differs`) | Needs a scenario written: there is none today | — |
 | 11 | **Prodrugs, metabolites and the ones that only hurt** | Metabolite panels, toxic-metabolite panels (red strips), parent + metabolite sums | Codeine in three CYP2D6 phenotypes; tramadol and desmetramadol; lidocaine with MEGX | `codeine-cyp2d6`, `tramadol-oral` |
 
 ### Track 4 — Interactions (3)
@@ -185,6 +213,7 @@ categories, of which the four anesthesia categories are 41.
 | 25 | **Steady states and schedules** | `qd`/`bid`/`tid`/`qid`/`q4h`/`qam`/`qpm`/`qwk` units, days and weeks on the time axis, **Skip next dose** | Naproxen twice a day taking three days to arrive; acetaminophen 1 g four times a day | `naproxen-twice-daily`, `acetaminophen-arthritis-qid` |
 | 26 | **When kinetics stop being linear** | The Michaelis-Menten engine, autoinduction | Phenytoin: three equal dose steps, three unequal steady states; carbamazepine inducing itself | `phenytoin-saturable-metabolism`, `carbamazepine-autoinduction` |
 | 27 | **Anticoagulation, and plotting an INR** | The INR output, the 2–3 band, the Hamberg companion | Warfarin across CYP2C9, VKORC1 and age; fluindione and acenocoumarol beside it | `warfarin-hamberg-genotype`, `vka-fluindione-acenocoumarol` |
+| 32 | **Osmolality** (guest: **Michael Todd**) | An `osmolality` basis rather than a mass concentration: mannitol, the osmolal gap, and what the Patient Profile's baseline serum osmolality is for (`R/drugs_mannitol.R`, `MIN_OSMOLALITY`) | Needs a scenario written: there is none today | — |
 | 28 | **Chronic disease: the rest of the library** | Antidiabetics (weekly peptides, insulins, pumps), Parkinson disease, chemotherapy, antihypertensives, antipsychotics | Levodopa wearing off, and why the effect lags the plasma | `levodopa-wearing-off` |
 
 ### Track 9 — Judgment, provenance and programming (3)
@@ -192,6 +221,7 @@ categories, of which the four anesthesia categories are 41.
 | # | Title | Features | Anchor case | Loads |
 |---|---|---|---|---|
 | 29 | **Measured concentrations: updating the model** | The **Bayesian Updating** panel, the measurements grid, **Between-patient variability** (35%) and **Within-patient variability** (23%), the "(population)" companion curve | Measured INRs pulling the warfarin curve onto the patient | `warfarin-bayesian-inr` |
+| 34 | **TDM with amiodarone** (guest: **P. Timothy Pollak**) | Therapeutic drug monitoring where it is hardest: a half-life of months, an active metabolite drawn beside the parent, and a loading regimen still running when the first level returns. **Waits on the amiodarone TDM model** | Pollak's stepped loading, the label's loading, and stopping after six months | `amiodarone-pollak-regimen`, `amiodarone-label-loading`, `amiodarone-stopping` |
 | 30 | **When not to trust the line** | Per-drug help pages, the study population each model came from, `inst/app-help/cautions.md`, what is deliberately not modelled | A patient outside the model's domain; a crisp curve with 33% clearance and 37% volume variability behind it | — |
 | 31 | **Programmatic workflows** | Windows binary or `remotes::install_github("StevenLShafer/stanpumpR")`, `simulateDrugsWithCovariates()`, `run_api()`, `simulateGasesBatch()`, the TCI API and FauxTCI | 100 virtual patients across a weight and age grid; a pump asking `/tci/v1` for its next rate | — |
 
@@ -249,8 +279,11 @@ the engine that illustrates them — the simulations are its, the subject is not
 Four fifteen-minute parts compose into the hour-long lecture each course
 replaces, and each part still stands alone for a resident who wants only one.
 
-**Track 12 — Inhaled anesthetic pharmacokinetics (4).** Taught independently of
-stanpumpR, which supplies the pictures. The uptake and distribution of a gas:
+**Track 12 — Inhaled anesthetic pharmacokinetics: Eger's chapter (4).** Shafer,
+2026-12-11: *"I also will want one or more videos that work through Ted Eger's
+chapter on the pharmacokinetics of inhaled gases."* So this track IS that walk
+through the chapter, and it is sized to the chapter rather than to the number
+four. Taught independently of stanpumpR, which supplies the pictures. The uptake and distribution of a gas:
 solubility, the alveolar-to-inspired ratio, the circle and what rebreathing
 does to it, the tissue groups filling and emptying, MAC and what it is a
 measure of, and emergence. The gas engine's own help (`models/gas-engine`,

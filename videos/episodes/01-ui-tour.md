@@ -460,8 +460,8 @@ And here is the part people miss for months. The plot is not a picture. It
 is an input. Click anywhere in a drug's panel and you are offered a dose for
 that drug at that time: add one, edit the one there, stop an infusion at the
 moment you clicked. You can run a whole case without touching the table. And
-resting the pointer on a curve tells you the time and both concentrations,
-without counting squares on an axis.
+resting the pointer on a curve tells you the time and the effect-site
+concentration there, without counting squares on an axis.
 
 ## 26. under-the-plot
 
