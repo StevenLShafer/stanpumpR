@@ -426,7 +426,12 @@ async function focusOn(page, step, geometry) {
     }
 
     body.style.transform = previous;                 // put the camera back
-    return { rect, plotBox, matched, vw: window.innerWidth, vh: window.innerHeight };
+    const doc = document.documentElement;
+    return {
+      rect, plotBox, matched,
+      vw: window.innerWidth, vh: window.innerHeight,
+      page: { width: doc.scrollWidth, height: doc.scrollHeight }
+    };
   }, { on, region });
 
   const apply = async transform => {
@@ -479,6 +484,25 @@ async function focusOn(page, step, geometry) {
     };
     const { dx, dy } = unsliced(frame, boxes);
     cx += dx; cy += dy;
+  }
+
+  // The camera does not frame the void.
+  //
+  // A tall narrow target -- the options sidebar is 300 px wide and most of the
+  // page high -- has its scale set by its HEIGHT, and centring on it then puts
+  // several hundred pixels of off-page white in the frame beside it. Slide the
+  // frame back onto the page where it fits, and centre the page in the frame
+  // where it does not. The subject stays in shot either way, because the frame
+  // is larger than it in the dimension being moved.
+  const bounds = measured.page;
+  if (bounds && bounds.width && bounds.height) {
+    const halfW = vw / (2 * scale), halfH = vh / (2 * scale);
+    cx = (halfW * 2 >= bounds.width)
+      ? bounds.width / 2
+      : Math.min(Math.max(cx, halfW), bounds.width - halfW);
+    cy = (halfH * 2 >= bounds.height)
+      ? bounds.height / 2
+      : Math.min(Math.max(cy, halfH), bounds.height - halfH);
   }
 
   await apply(`translate(${vw / 2 - cx * scale}px, ${vh / 2 - cy * scale}px) scale(${scale})`);
