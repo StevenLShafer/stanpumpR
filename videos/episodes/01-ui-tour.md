@@ -3,7 +3,7 @@
 # and the build follows. videos/README.md explains the format.
 episode: 1
 slug: ui-tour
-title: Why stanpumpR exists, and a tour of where everything is
+title: Introduction to stanpumpR
 track: Orientation
 kind: app
 standalone: true
@@ -68,7 +68,7 @@ values:
     format: "%.0f"
 ---
 
-# Episode 1 — Why stanpumpR exists, and a tour of where everything is
+# Episode 1 — Introduction to stanpumpR
 
 > Pharmacokinetics at the bedside rather than in a journal: why it was
 > written, and where everything on the page lives.

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>The remifentanil papers</title>
+<!--
+  Episode 2.  Two papers for one drug, and the second built on the first's
+  own volunteers: a model is a description, and descriptions are revised.
+
+  Stage 0  Minto 1997
+  Stage 1  what Minto measured
+  Stage 2  Eleveld 2017 below it
+  Stage 3  the arrow: Eleveld re-analysed Minto's 65 volunteers, with children
+
+  Numbers from papers/digests/PMID_9009935.md and PMID_28509794.md.  Set in
+  stanpumpR's own type, not reproduced from either journal.
+-->
+<style>
+  :root {
+    --cardinal: #8C1515;
+    --ink: #121820;
+    --dim: #5b6775;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1280px; height: 720px; overflow: hidden; }
+  body { background: #e9edf2; font-family: Georgia, 'Times New Roman', serif; color: var(--ink); }
+
+  .card {
+    position: absolute; left: 150px; width: 980px;
+    background: #ffffff; border: 1px solid #c9d2dc;
+    box-shadow: 0 8px 22px rgba(18, 32, 51, 0.12);
+    padding: 20px 36px;
+  }
+  /* No fixed height: a two-line title and a thirteen-author list must not
+     be clipped by a box drawn for the shorter of the two papers. */
+  #minto    { top: 40px; }
+  #eleveld  { top: 364px; }
+
+  .beat { opacity: 0; transform: translateY(10px); transition: opacity 520ms ease, transform 520ms ease; }
+  body[data-stage="0"] .b0,
+  body[data-stage="1"] .b0, body[data-stage="1"] .b1,
+  body[data-stage="2"] .b0, body[data-stage="2"] .b1, body[data-stage="2"] .b2,
+  body[data-stage="3"] .b0, body[data-stage="3"] .b1, body[data-stage="3"] .b2, body[data-stage="3"] .b3
+    { opacity: 1; transform: translateY(0); }
+
+  .year {
+    font-family: 'Public Sans', 'Inter', system-ui, 'Segoe UI', Arial, sans-serif;
+    font-size: 19px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--cardinal); margin-bottom: 12px;
+  }
+  h2 { font-size: 26px; line-height: 1.24; font-weight: 700; }
+  .authors { margin-top: 10px; font-size: 19px; color: var(--dim); line-height: 1.4; }
+  .authors b { color: var(--ink); font-weight: 700; }
+  .what {
+    margin-top: 10px; font-size: 19px;
+    font-family: 'Public Sans', 'Inter', system-ui, 'Segoe UI', Arial, sans-serif;
+    color: var(--ink);
+  }
+
+  /* The lineage arrow, in the gap between the two cards. */
+  #link { position: absolute; left: 150px; top: 292px; width: 980px; height: 60px; }
+  #link .rail { position: absolute; left: 74px; top: 6px; width: 3px; height: 44px; background: var(--cardinal); }
+  #link .head {
+    position: absolute; left: 68px; top: 46px;
+    border-left: 8px solid transparent; border-right: 8px solid transparent;
+    border-top: 13px solid var(--cardinal);
+  }
+  #link .say {
+    position: absolute; left: 108px; top: 12px; font-size: 20px; color: var(--cardinal);
+    font-family: 'Public Sans', 'Inter', system-ui, 'Segoe UI', Arial, sans-serif; font-weight: 600;
+  }
+</style>
+
+<div class="card" id="minto">
+  <div class="year beat b0">Remifentanil &middot; 1997</div>
+  <h2 class="beat b0">Influence of age and gender on the pharmacokinetics and pharmacodynamics of remifentanil. I. Model development</h2>
+  <div class="authors beat b0">Minto CF, Schnider TW, Egan TD, Youngs E, Lemmens HJM, Gambus PL, Billard V, Hoke JF, Moore KHP, Hermann DJ, Muir KT, Mandema JW, <b>Shafer SL</b> &middot; <i>Anesthesiology</i> 1997; 86: 10&ndash;23</div>
+  <div class="what beat b1">65 healthy volunteers &middot; 20 to 85 years &middot; arterial samples</div>
+</div>
+
+<div id="link">
+  <div class="rail beat b3"></div>
+  <div class="head beat b3"></div>
+  <div class="say beat b3">the same 65 volunteers, re-analysed &mdash; with 36 children and 30 patients added</div>
+</div>
+
+<div class="card" id="eleveld">
+  <div class="year beat b2">Remifentanil &middot; 2017</div>
+  <h2 class="beat b2">An allometric model of remifentanil pharmacokinetics and pharmacodynamics</h2>
+  <div class="authors beat b2">Eleveld DJ, Proost JH, Vereecke H, Absalom AR, Olofsen E, Vuyk J, Struys MMRF &middot; <i>Anesthesiology</i> 2017; 126: 1005&ndash;1018</div>
+  <div class="what beat b2">131 people &middot; 5 days to 85 years &middot; 2.5 to 106 kg</div>
+</div>
+
+<script>
+  window.setStage = function (stage) {
+    document.body.dataset.stage = String(stage || 0);
+  };
+  window.setStage(0);
+</script>
