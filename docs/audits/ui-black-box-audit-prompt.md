@@ -6,7 +6,8 @@
 > 3. **Turn the shared Paper Review key on before you send this, and off again afterwards.** Section 8 runs five reviews. Set the deployment's `paper_review_shared_key` to `true` (or remove it) so the auditor needs no key of its own — never give an auditor an API key — and put it back to `false` when the audit is done. Five reviews count 5 of the 200 a month, and the Console spend limit on the key is the backstop.
 > 4. **Decide where section 7, the ten concurrent sessions, may run.** A soak deployment is the right target: ten sessions on production compete with clinicians for the same workers. If production is the only address you have, say so in section 7 and name a quiet hour — the usage workflow reports which hours are quietest.
 > 5. If the auditor has no browser of its own, it cannot do this audit. It cannot do section 7 at all without one that can hold ten independent sessions. Do not substitute a source review; there are separate prompts for that.
-> 6. Nothing here is copyrighted or confidential: stanpumpR is MIT and the app is public. No retention check is needed, because nothing is uploaded.
+> 6. **Section 8 needs a deployment whose mail credentials are set.** Without them the review countdown falls back to the running process's own tally and never reads the Sent folder, so the five reviews would pass check 35 without exercising the thing it is there to test. Afterwards, confirm that five usage emails reached the Sent folder and match what the auditor reports.
+> 7. stanpumpR itself is MIT and the app is public, so none of the program is confidential. Section 8 is the exception to "nothing is uploaded": the auditor uploads open-access papers to the Paper Review tab, which sends them to Anthropic's API. Whether your rule on provider retention extends to third-party open-access papers is your call, not the auditor's.
 
 You are one of several independent auditors. The others are different AI systems; you will not see their reports, and they will not see yours.
 
@@ -207,7 +208,8 @@ times, and what each session did.
 The tab sends one manuscript to the Claude API, reads a pharmacokinetic model
 out of it and checks that model. Each review is a large, slow, paid call —
 high effort, a 128,000-token budget, often several minutes — so this section
-is **exactly five reviews and no more**. Count them.
+is **exactly five reviews and no more**. Count them, and count a quick
+review taken in check 37 as one of the five.
 
 Use **open-access papers you fetch yourself** (PubMed Central). Upload nothing
 confidential, nothing behind a paywall and nothing given to you for another
@@ -216,23 +218,28 @@ has its own page in the Help tab, so you can compare what the review extracts
 against what the program already says about that drug.
 
 35. **Watch the count.** Note "Reviews left this month" before you start and
-    after each review. It must fall by exactly one per review — no more, and
-    not zero. A count that does not move, or moves by two, is F3.
+    after each review. An ordinary review must take exactly one. A count that
+    does not move at all is F3. Before reporting a count that falls by *more*
+    than one, rule out the two innocent explanations: somebody else may be
+    using the same key while you work, and the quick review in check 37
+    reserves a slot of its own — stopping a full review that has already been
+    sent and running a quick one spends **two**. Say which you ruled out.
 36. **One review end to end.** Upload, consent, Review. Record the wall time.
     When it finishes: does every section of the report have content, are the
     extraction tables populated, and does it name the paper you gave it?
 37. **The late offer.** A review past ten minutes offers to stop and run a
     quick review instead. If one does, take that offer **once**, and say
     whether the quick report arrives and is marked as quick. Never take it on
-    more than one.
+    more than one. It spends a second slot of the five, so count it as two.
 38. **Both downloads.** Download the report as HTML and as Word, open each,
     and say whether they carry the same findings.
 39. **Replacing an upload.** Choose a manuscript, then choose a *different*
     one before pressing Review. The program must review the second. If it
     reviews the first, that is a confidentiality failure and the most
     important thing you could find here.
-40. **Discard.** After a review, Discard must clear both file fields and leave
-    nothing of the manuscript on screen.
+40. **Discard.** Upload a manuscript **and a supplement** — with the supplement
+    field left empty a broken reset would pass unnoticed — then press Discard.
+    Both fields must clear, and nothing of either may remain on screen.
 41. **Against the Help page.** For the paper whose drug has a Help page,
     compare the volumes, clearances and any effect-site constant the review
     reports with that page. They need not agree — the paper may not be the
