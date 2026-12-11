@@ -260,11 +260,30 @@ high effort, a 128,000-token budget, often several minutes — so this section
 is **exactly five reviews and no more**. Count them, and count a quick
 review taken in check 39 as one of the five.
 
-Use **open-access papers you fetch yourself** (PubMed Central). Upload nothing
-confidential, nothing behind a paywall and nothing given to you for another
-purpose. Make at least one of the five a pharmacokinetic study of a drug that
-has its own page in the Help tab, so you can compare what the review extracts
-against what the program already says about that drug.
+**Use these five papers, in this order.** Every one is open access in PubMed
+Central: fetch each yourself from the link below and upload that PDF. Every one
+is a study of a drug that has its own page in the Help tab, which is what makes
+check 43 possible. All three auditors are given the same five, so what the
+program extracts can be compared across the three of you — which is the point
+of naming them. Upload nothing else: nothing confidential, nothing behind a
+paywall, nothing given to you for another purpose, and nothing of your own.
+
+| # | Paper | PMID | Fetch from | Help page |
+|---|---|---|---|---|
+| 1 | Shafer 2026, intravenous oxytocin | 40121179 | https://pmc.ncbi.nlm.nih.gov/articles/PMC12106900/ | oxytocin |
+| 2 | Kharasch 2015, methadone and CYP2B6 | 26389554 | https://pmc.ncbi.nlm.nih.gov/articles/PMC4667947/ | methadone |
+| 3 | Kleijn 2011, rocuronium | 21535448 | https://pmc.ncbi.nlm.nih.gov/articles/PMC3175511/ | rocuronium |
+| 4 | Jia 2015, heparin on cardiopulmonary bypass | 25638272 | https://pmc.ncbi.nlm.nih.gov/articles/PMC4326208/ | heparin |
+| 5 | Lim 2023, vilobelimab | 37332066 | https://pmc.ncbi.nlm.nih.gov/articles/PMC10277268/ | vilobelimab |
+
+If one will not download, substitute Desai 2016, isavuconazole (27381396,
+PMC4997882) or Landersdorfer 2012, vildagliptin (22442826, PMC3370343), and
+say which you substituted and why.
+
+**Not every paper on that list contains a pharmacokinetic model.** A report
+saying a paper has no model is a legitimate outcome, not a failure. Record
+which paper produced which kind of report, and judge each report against the
+paper in front of you rather than against what its title promises.
 
 37. **Watch the count.** Note "Reviews left this month" before you start and
     after each review. You cannot attribute a fall: two other auditors draw on
@@ -288,14 +307,25 @@ against what the program already says about that drug.
     one before pressing Review. The program must review the second. If it
     reviews the first, that is a confidentiality failure and the most
     important thing you could find here.
-42. **Discard.** Upload a manuscript **and a supplement** — with the supplement
-    field left empty a broken reset would pass unnoticed — then press Discard.
+42. **Discard.** Put one paper in the manuscript field **and a second one in
+    the supplement field** — with the supplement field left empty a broken
+    reset would pass unnoticed, and for this check it does not matter that the
+    second file is not really that paper's supplement — then press Discard.
     Both fields must clear, and nothing of either may remain on screen.
-43. **Against the Help page.** For the paper whose drug has a Help page,
-    compare the volumes, clearances and any effect-site constant the review
-    reports with that page. They need not agree — the paper may not be the
-    source the program uses — but a disagreement beyond about tenfold, or a
-    parameter in units the other does not use, is worth reporting.
+43. **Against the Help page.** For at least three of the five, compare the
+    volumes, clearances and any effect-site constant the review reports with
+    the Help page named in the table above. Expect them close but not equal.
+    Four of these five papers are where the program's own model for that drug
+    came from, so the numbers should be recognisably the same quantities — but
+    the Help page prints that model worked out for particular reference
+    patients with the paper's covariates applied, while the review reports what
+    the paper itself printed. **A difference of tens of per cent is ordinary
+    and is not a finding.** Worth reporting: a disagreement beyond about
+    tenfold, a sign reversed, or a parameter in units the other does not use.
+    Two specific cautions. For paper 1 the program's parameters come from that
+    paper's pharmacokinetic appendix rather than its main text, so a wider
+    difference there is expected. For paper 5 the program's model comes from a
+    different study altogether, so that one is not a comparison at all.
 
 ---
 
