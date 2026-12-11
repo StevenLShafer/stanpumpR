@@ -75,11 +75,11 @@ values:
 
 **Speaker.** Claude Shafer
 
-**On screen.** The start screen, which is where every session begins: the welcome, the intended-use statement, and the drug categories with nothing ticked.
+**On screen.** The wordmark, alone on white: **stanpump** in black, **R** in Stanford cardinal.
 
 **Camera.** `focus: full`
 
-**Action.** `open: "/"` `wait: idle`
+**Action.** `diagram: { show: wordmark, stage: 0 }`
 
 **Hold.** `pause_after: 2`
 
@@ -87,18 +87,16 @@ Hello. I'm Claude. Claude Shafer. The voice is synthetic, but I am speaking
 on behalf of Steve Shafer, author of stanpumpR. Steve may know pharmacology,
 but my erudite British accent imparts gravitas, perhaps unearned, to his
 words. A word of disclosure before we begin: he has no conflicts of interest
-to declare, and nor, being a computer, have I. This is the program as it
-greets you — a list of drugs, and the statement you see on the screen, which
-says that this is an advisory simulator and that how any of it applies to a
-patient is a matter of clinical judgement. Fifteen minutes from now you will
-know where everything on this page lives, and why half of it appears to be
-missing.
+to declare, and nor, being a computer, have I. What you are looking at is an
+advisory simulator — how any of it applies to a patient remains a matter of
+clinical judgement. Fifteen minutes from now you will know where everything
+in it lives, and why half of it appears to be missing.
 
 ## 2. introducing-tom
 
 **Speaker.** Claude Shafer
 
-**On screen.** The start screen, held.
+**On screen.** The wordmark, held.
 
 **Camera.** `focus: full`
 
@@ -112,7 +110,7 @@ relation to Tom as I do to Steve. Tom, tell us a few words about yourself.
 
 **Speaker.** Tom
 
-**On screen.** The start screen, held.
+**On screen.** The wordmark, held.
 
 **Camera.** `focus: full`
 
@@ -131,7 +129,7 @@ from it.
 
 **Speaker.** Claude Shafer
 
-**On screen.** The start screen, held.
+**On screen.** The wordmark, held.
 
 **Camera.** `focus: full`
 
@@ -143,7 +141,7 @@ Tom, you sound Australian. I thought you were from Chicago.
 
 **Speaker.** Tom
 
-**On screen.** The start screen, held.
+**On screen.** The wordmark, held.
 
 **Camera.** `focus: full`
 
@@ -156,7 +154,7 @@ taking an order for pizza.
 
 **Speaker.** Tom
 
-**On screen.** The start screen, held.
+**On screen.** The wordmark, held.
 
 **Camera.** `focus: full`
 
@@ -169,7 +167,7 @@ team at Northwestern the Swat Team. The name stuck.
 
 **Speaker.** Claude Shafer
 
-**On screen.** The start screen, held.
+**On screen.** The wordmark, held.
 
 **Camera.** `focus: full`
 
@@ -183,25 +181,25 @@ career.
 
 **Speaker.** Tom
 
-**On screen.** The start screen, held.
+**On screen.** The wordmark, held.
 
 **Camera.** `focus: full`
 
 **Hold.** `pause_after: 2`
 
 Nor did I. And some of it is inside this program. The methadone here is our
-model — both enantiomers, fitted together. The toxic metabolite behind a
-ropivacaine infusion in a child is ours. And the way every single drug in
-this library carries its onset of effect — the time to peak effect, rather
-than a rate constant nobody can observe — comes from a paper the two of us
-wrote with Charles Minto, Thomas Schnider and Keith Gregg, in two thousand
-and three.
+model, both enantiomers fitted together. The toxic metabolite behind a
+ropivacaine infusion in a child is ours. And the way every drug in this
+library carries its onset of effect — the time to peak effect, rather than a
+rate constant nobody can observe — comes from a paper the two of us wrote
+with Charles Minto, Thomas Schnider and Keith Gregg, in two thousand and
+three.
 
 ## 9. why-did-you-write-it
 
 **Speaker.** Tom
 
-**On screen.** The start screen, held.
+**On screen.** The wordmark, held.
 
 **Camera.** `focus: full`
 
@@ -214,7 +212,7 @@ write stanpumpR?
 
 **Speaker.** Claude Shafer
 
-**On screen.** The start screen, held.
+**On screen.** The wordmark, held.
 
 **Camera.** `focus: full`
 
@@ -232,7 +230,7 @@ of affairs, and entirely fixable.
 
 **Speaker.** Claude Shafer
 
-**On screen.** The start screen, held.
+**On screen.** The wordmark, held.
 
 **Camera.** `focus: full`
 
@@ -247,7 +245,7 @@ delivers. Every drug in here is a lesson somebody can give a resident.
 
 **Speaker.** Claude Shafer
 
-**On screen.** The start screen, held.
+**On screen.** The wordmark, held.
 
 **Camera.** `focus: full`
 
@@ -258,7 +256,38 @@ rather than in a library, you can ask things clinical pharmacology has never
 had to answer, because nobody could compute them in time. New ideas need new
 instruments. This is meant to be one.
 
-## 13. launching
+## 13. the-address
+
+**Speaker.** Claude Shafer
+
+**On screen.** The wordmark grows its address: **https://** before it, **.io** after it.
+
+**Camera.** `focus: full`
+
+**Action.** `diagram: { show: wordmark, stage: 1 }`
+
+**Hold.** `pause_after: 2`
+
+So let me show you the thing itself. It lives there — no licence, no
+installation, no account. Open that address on anything with a browser,
+including the telephone in your pocket.
+
+## 14. the-start-screen
+
+**Speaker.** Claude Shafer
+
+**On screen.** The start screen, which is where every session begins: the welcome, the intended-use statement, and the drug categories with nothing ticked.
+
+**Camera.** `focus: full`
+
+**Action.** `open: "/"` `wait: idle`
+
+**Hold.** `pause_after: 1.5`
+
+And this is how it greets you. A list of drugs, nothing chosen, because the
+program has no idea yet whose anaesthetic this is.
+
+## 15. launching
 
 **Speaker.** Claude Shafer
 
@@ -270,12 +299,10 @@ instruments. This is meant to be one.
 
 **Hold.** `pause_after: 1.5`
 
-So let me show you the thing itself. Nothing is chosen for you, because the
-program has no idea yet whose anaesthetic this is. Propofol lives under
-hypnotics and sedatives. Tick it — as many as your case needs, and today we
-want one.
+Propofol lives under hypnotics and sedatives. Tick it — as many as your case
+needs, and today we want one.
 
-## 14. pressing-start
+## 16. pressing-start
 
 **Speaker.** Claude Shafer
 
@@ -291,7 +318,7 @@ Press Start, and there is the program — your drug in the table, at a dose of
 nothing at all, because you have not yet given it. Let me put a real case in
 and walk you round the page.
 
-## 15. three-regions
+## 17. three-regions
 
 **Speaker.** Claude Shafer
 
@@ -308,7 +335,7 @@ and everything you might ask the program to do. Across the top, a table of
 doses. Filling the rest, the plot — which is both the answer and one of the
 places you type.
 
-## 16. the-tabs
+## 18. the-tabs
 
 **Speaker.** Claude Shafer
 
@@ -322,7 +349,7 @@ Above all three, the tabs. Simulator, where we are and where you will spend
 your life. Single Paper Review, which reads a manuscript and checks its
 pharmacokinetics. And Help, which is better than most help.
 
-## 17. the-dose-table
+## 19. the-dose-table
 
 **Speaker.** Claude Shafer
 
@@ -336,7 +363,7 @@ The dose table. Four columns, and they are the whole of the input. Which
 drug. At what time. How much. In what units. One row here: propofol, at time
 zero, {{dose_mg}} milligrams for this {{weight}}-kilogram man.
 
-## 18. the-units-cell
+## 20. the-units-cell
 
 **Speaker.** Claude Shafer
 
@@ -352,7 +379,7 @@ is a bolus. Milligrams per hour is an infusion. Micrograms per millilitre is
 a target concentration, and the program works out the pump rates to chase
 it.
 
-## 19. tom-on-apply
+## 21. tom-on-apply
 
 **Speaker.** Tom
 
@@ -365,7 +392,7 @@ it.
 I typed a dose into this once and nothing happened. I assumed I had broken
 it.
 
-## 20. apply-changes
+## 22. apply-changes
 
 **Speaker.** Claude Shafer
 
@@ -381,7 +408,7 @@ deliberate — a half-typed infusion rate should redraw nothing — and until
 you press it you are editing a draft, which control-Z walks back through.
 The answer is always that button.
 
-## 21. the-plot-area
+## 23. the-plot-area
 
 **Speaker.** Claude Shafer
 
@@ -396,7 +423,7 @@ explains its whole shape. Two drugs, two panels. Ask for the peripheral
 compartments and each drug grows panels for its own. Give an inhaled agent
 and the gases arrive at the top. The page gets longer; it never gets busier.
 
-## 22. the-panel
+## 24. the-panel
 
 **Speaker.** Claude Shafer
 
@@ -408,13 +435,13 @@ and the gases arrive at the top. The page gets longer; it never gets busier.
 
 **Hold.** `pause_after: 2`
 
-Here is one panel. The strip on the left names the drug. Time along the
+Here is one panel. The strip on the left names the drug; time along the
 bottom, concentration up the side, each panel scaled to itself. The shaded
 band is the range you are usually aiming at — a therapeutic range for some
 drugs, an effect-site target for an anaesthetic — and every drug's help page
 says which, with a source.
 
-## 23. the-plot-is-an-input
+## 25. the-plot-is-an-input
 
 **Speaker.** Claude Shafer
 
@@ -433,7 +460,7 @@ moment you clicked. You can run a whole case without touching the table. And
 resting the pointer on a curve tells you the time and both concentrations,
 without counting squares on an axis.
 
-## 24. under-the-plot
+## 26. under-the-plot
 
 **Speaker.** Claude Shafer
 
@@ -446,7 +473,7 @@ without counting squares on an axis.
 Under the plot, two buttons: Add new drug, which does what it says, and the
 Visualizer, where you watch the compartments fill and empty.
 
-## 26. the-sidebar
+## 27. the-sidebar
 
 **Speaker.** Claude Shafer
 
@@ -461,7 +488,7 @@ without being shown. A stack of panels, each closed until you open it, top
 to bottom: Patient Profile. Graph Options. Physiology. Time. Dose table.
 Bayesian Updating. Export. That is the whole program in seven headings.
 
-## 27. patient-profile
+## 28. patient-profile
 
 **Speaker.** Claude Shafer
 
@@ -478,7 +505,7 @@ never longer than what you are using. The patient: weight, height, age, sex,
 and underneath them the body surface area and the body mass index, because
 the arithmetic is tedious.
 
-## 28. only-what-applies
+## 29. only-what-applies
 
 **Speaker.** Claude Shafer
 
@@ -494,7 +521,7 @@ exist — there are a dozen more fields in this program — and you cannot see
 one of them, because propofol's model does not read them. A field appears
 only when a drug in your dose table uses it.
 
-## 29. graph-options
+## 30. graph-options
 
 **Speaker.** Claude Shafer
 
@@ -510,9 +537,9 @@ Graph Options is where the plot learns new tricks. A logarithmic axis. Time
 until threshold, which answers when rather than how much. Peripheral
 compartments, which show where the drug has gone. Tolerance. Per cent
 effect. The interactions. Same rule: a box you cannot see would change
-nothing.
+nothing here.
 
-## 30. physiology
+## 31. physiology
 
 **Speaker.** Claude Shafer
 
@@ -530,7 +557,7 @@ belongs in the Patient Profile. These sliders explore physiology no model
 describes — liver, kidney, cardiac output, gut, temperature — with a Time
 field and an Apply button, because physiology changes at a moment.
 
-## 31. time
+## 32. time
 
 **Speaker.** Claude Shafer
 
@@ -546,7 +573,7 @@ Time: how long a plot to draw, and in what unit. Prescribe something twice a
 day and it moves itself to days, because nobody wants an induction's axis
 for a fortnight of tablets.
 
-## 32. bayesian
+## 33. bayesian
 
 **Speaker.** Claude Shafer
 
@@ -563,7 +590,7 @@ measured concentration with the time you drew it, and the program fits the
 model to this patient and redraws, with the population's curve left beside
 it.
 
-## 33. export
+## 34. export
 
 **Speaker.** Claude Shafer
 
@@ -579,7 +606,7 @@ And Export: a PowerPoint deck with a slide for each panel, a spreadsheet
 with every number behind the curves, the picture alone, or an electronic
 mail with all three attached.
 
-## 34. the-settings-menu
+## 35. the-settings-menu
 
 **Speaker.** Claude Shafer
 
@@ -594,7 +621,7 @@ what counts as recovered, and the Drug Library, where you may change a
 drug's units, colour and range. Both travel with the link — which brings me
 to the best-kept secret here.
 
-## 35. the-link-is-the-case
+## 36. the-link-is-the-case
 
 **Speaker.** Claude Shafer
 
@@ -609,7 +636,7 @@ patient, the doses, the events, the options, your library edits. So there is
 no save button and never needs to be. The link is the case — send it to a
 colleague and they open your patient, not a picture of your patient.
 
-## 36. the-page-changes
+## 37. the-page-changes
 
 **Speaker.** Claude Shafer
 
@@ -626,11 +653,10 @@ changed nothing but the dose table: it now holds a ventilator and an inhaled
 anaesthetic. Look what has appeared. Flowmeters and a vaporiser. Carbon
 dioxide, inspired oxygen, saturation. And on the left — a shunt fraction, a
 haemoglobin, an altitude. None of it existed thirty seconds ago; all of it
-was always there. The interface is a function of your dose table, so if you
-cannot find a control, the answer is usually that nothing in your case would
-use it.
+was always there. If you cannot find a control, the answer is usually that
+nothing in your case would use it.
 
-## 37. tom-asks-about-the-data
+## 38. tom-asks-about-the-data
 
 **Speaker.** Tom
 
@@ -644,7 +670,7 @@ Steve, that is a very pretty interface. But I have spent forty years
 watching people believe a smooth curve. Where did these numbers come from?
 Which papers? And how would a resident watching this check any of it?
 
-## 38. next-time
+## 39. next-time
 
 **Speaker.** Claude Shafer
 
@@ -662,7 +688,7 @@ the Help tab, where every feature has a page, every drug has a page
 generated from the model that drew your curve, and every number carries the
 paper it came from. The long answer is the next film.
 
-## 39. tom-signs-off
+## 40. tom-signs-off
 
 **Speaker.** Tom
 
@@ -676,7 +702,7 @@ Well, I'm convinced it is a pretty interface. I'm Claude Henthorn, and next
 time Steve tells us where the numbers come from. I intend to be difficult
 about it.
 
-## 40. closing-card
+## 41. closing-card
 
 **Speaker.** Claude Shafer
 

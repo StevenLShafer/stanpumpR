@@ -51,4 +51,15 @@ half a render.
 
 | Page | Beats | Used by |
 |---|---|---|
+| `wordmark.html` | 0 **stanpumpR** &middot; 1 the address, **https://stanpumpR.io** | Episode 1, the conversation |
 | `effect-site.html` | 0 the three compartments · 1 the injection · 2 the plasma is not where drugs act · 3 the effect site grows · 4 `ke0`, and the lag | Episode 2, "the effect site" |
+
+`wordmark.html` is the card the screen holds while the narrators are talking
+(Shafer, 2026-12-10: "plain, elegant, but hammers home the name"). The R is
+Stanford Cardinal, `#8C1515`, and a fifth larger than its neighbours. Stage 1
+grows the address out of the name rather than replacing it, so the name stays
+centred while `https://` and `.io` appear on either side of it; the line is
+measured after that transition and scaled down if the machine's font resolved
+wider than the frame allows. There is deliberately no web font: these pages
+are opened from `file://` during a capture, and a font arriving late would
+change the card in the middle of a scene.
