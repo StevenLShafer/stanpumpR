@@ -57,10 +57,20 @@ function graphsRedraw() {
     if (typeof Graphs !== 'undefined' && Graphs.trends) { Graphs.trends.cache = {}; if (Graphs.shown) Graphs.draw(null, Player.T); }
 }
 window.addEventListener('storage', e => { if (e.key === GRAPH_SPAN_KEY) graphsRedraw(); });
-// A click on a span, in the graphs window or the 2D view
+// A span chosen in the graphs window or the 2D view, on the press: while a run
+// plays the graphs are drawn again every frame, which can take away the
+// control between press and release, so a click could be lost (Devin on PR
+// 1264). A click from the keyboard (detail 0) chooses too.
+const graphSpanAt = e => e.target && e.target.closest ? e.target.closest('[data-span]') : null;
+document.addEventListener('pointerdown', e => {
+    const el = graphSpanAt(e);
+    if (!el || e.button !== 0) return;
+    e.preventDefault();
+    setGraphSpan(el.getAttribute('data-span'));
+});
 document.addEventListener('click', e => {
-    const el = e.target && e.target.closest ? e.target.closest('[data-span]') : null;
-    if (!el) return;
+    const el = graphSpanAt(e);
+    if (!el || e.detail !== 0) return;
     e.preventDefault();
     setGraphSpan(el.getAttribute('data-span'));
 });

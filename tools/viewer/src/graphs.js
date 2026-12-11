@@ -121,12 +121,20 @@ const Graphs = {
         const tall = Math.max(H, Math.ceil(top + rows * (h + GRAPHS_GAP) + GRAPHS_EDGE));
         // (Richard Epstein, 2026-12-09, did not understand "the case so far,
         // and fainter, what the engine has worked out ahead")
-        // the time shown, chosen here (setGraphSpan(), trends.js)
+        // The title and the spans (setGraphSpan(), trends.js) are made once and
+        // kept, so a button keeps its focus and its press while the run plays
+        // (Devin on PR 1264); only the graphs are drawn again
+        let head = el.querySelector('.ghead'), plot = el.querySelector('.gplot');
+        if (!head || !plot) {
+            el.innerHTML = `<div class="ghead"><div class="gtitle">Graphs <span></span></div><div class="gspans">Time shown ` +
+                [...GRAPH_SPANS, 0].map(m => `<button type="button" data-span="${m || 'whole'}">${m ? m + ' min' : 'Whole run'}</button>`).join('') +
+                `</div></div><div class="gplot"></div>`;
+            head = el.querySelector('.ghead'); plot = el.querySelector('.gplot');
+        }
         const span = graphSpan(this.run) / 60;
-        const spans = [...GRAPH_SPANS, 0].map(m => `<button type="button" data-span="${m || 'whole'}"${m === span ? ' class="on"' : ''}>${m ? m + ' min' : 'Whole run'}</button>`).join('');
-        el.innerHTML = `<div class="gtitle">Graphs <span>${live ? 'left of the cursor, the case so far; to its right, shaded, the next few minutes if nothing is changed' : 'the whole run'}</span></div>` +
-            `<div class="gspans">Time shown ${spans}</div>` +
-            `<svg width="${W}" height="${tall}" viewBox="0 0 ${W} ${tall}" xmlns="http://www.w3.org/2000/svg">${out.join('')}</svg>`;
+        for (const b of head.querySelectorAll('button[data-span]')) b.classList.toggle('on', Number(b.getAttribute('data-span')) === span || (span === 0 && b.getAttribute('data-span') === 'whole'));
+        head.querySelector('.gtitle span').textContent = live ? 'left of the cursor, the case so far; to its right, shaded, the next few minutes if nothing is changed' : 'the whole run';
+        plot.innerHTML = `<svg width="${W}" height="${tall}" viewBox="0 0 ${W} ${tall}" xmlns="http://www.w3.org/2000/svg">${out.join('')}</svg>`;
     },
 
     // The button and the g key open the graphs in a window of their own, as

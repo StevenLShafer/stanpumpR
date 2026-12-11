@@ -1040,6 +1040,17 @@ test('the graphs show a fixed span of time, chosen by the user', { skip }, async
   assert.equal(await page.$eval('#graphs .gspans button.on', e => e.textContent), '10 min');
   // past 85% of the span, it moves on by half of it
   assert.deepEqual(await range(540), [300, 900]);
+  // while the run plays, the buttons are kept and a press held across frames
+  // still chooses (Devin on PR 1264)
+  await page.evaluate(() => { window.spanButton = document.querySelector('#graphs .gspans button[data-span="60"]'); Player.play(); });
+  const box = await (await page.$('#graphs .gspans button[data-span="60"]')).boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.evaluate(() => new Promise(r => setTimeout(r, 400)));
+  await page.mouse.up();
+  assert.equal(await page.evaluate(() => localStorage.getItem('stanpumpR-graph-span')), '60');
+  assert.equal(await page.evaluate(() => document.querySelector('#graphs .gspans button[data-span="60"]') === window.spanButton), true);
+  await page.evaluate(() => Player.pause());
   // the whole run
   await page.click('#graphs .gspans button[data-span="whole"]');
   const r = await page.evaluate(() => [Player.run.t[0], Player.run.t[Player.run.t.length - 1]]);
