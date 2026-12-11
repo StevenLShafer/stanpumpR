@@ -140,8 +140,13 @@ export function readStoryboard(file) {
 
   // The promise line, a blockquote before the first scene: the one sentence
   // the episode is for. Read so the checks can insist on it.
-  const promise = body.split(/^## /m)[0].match(/^>\s*(.+)$/m);
-  if (promise) manifest.promise = promise[1].trim();
+  // The WHOLE blockquote, not its first line: a promise that wraps was being
+  // read as its opening clause, which the checks never noticed (they only ask
+  // whether one is there) and the reading copy printed mid-sentence.
+  const quoted = body.split(/^## /m)[0].split('\n')
+    .filter(l => /^\s*>/.test(l))
+    .map(l => l.replace(/^\s*>\s?/, '').trim());
+  if (quoted.length) manifest.promise = quoted.join(' ').replace(/\s+/g, ' ').trim();
 
   const blocks = body.split(/^##\s+/m).slice(1);
   for (const block of blocks) {

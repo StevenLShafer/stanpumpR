@@ -85,10 +85,11 @@ viewport:
 
 **Hold.** `pause_after: 2`
 
-Hello. I'm Claude. Claude Shafer. The voice is synthetic; the opinions are
-Steve Shafer's, author of stanpumpR. A word of disclosure before we begin:
-he has no conflicts of interest to declare, and nor, being a computer, have
-I. Now — today there is no software. No program, no plot, no buttons. Today
+Hello, I'm Shafer. Claude Shafer. I go by Steve, that being the name of the
+man whose opinions these are — Steve Shafer, who wrote stanpumpR. The voice
+is synthetic; the pharmacology, I am assured, is not. A word of disclosure
+before we begin: he has no conflicts of interest to declare, and nor, being
+a computer, have I. Now — today there is no software. No program, no plot, no buttons. Today
 there is a paper. This one, in fact, and one other, and by the end of the
 quarter hour you will know precisely what a paper of this kind is claiming
 about your patient. Which, I warn you now, is rather less than most people
@@ -104,9 +105,9 @@ assume.
 
 **Hold.** `pause_after: 1`
 
-I'm Claude Henthorn, speaking for Tom Henthorn, and I'm here because Steve
-has a habit of saying "the model says" as though a model were a witness
-under oath. So. A paper. Whose paper, and why should anybody in a theatre
+I'm Henthorn. Claude Henthorn. I go by Tom, and I'm here because Steve has a
+habit of saying "the model says" as though a model were a witness under
+oath. So. A paper. Whose paper, and why should anybody in a theatre
 care?
 
 ## 3. the-propofol-paper

@@ -110,6 +110,23 @@ voice stage *refuses to synthesize* an unapproved person's lines. Set
 confident they would agree with it, and not because somebody handed you their
 voice. The author of the series does not approve himself (`self: true`).
 
+**The reading copy is what you send them.** `approved:` asks whether a person
+has read their lines, and nobody should have to read them past a camera move:
+
+```
+node videos/build/script.mjs 2                        # the whole episode, as prose
+node videos/build/script.mjs 2 --only "Claude Henthorn"  # their lines, in context
+```
+
+It writes `videos/out/Episode_NN_script.md`: who speaks, what is behind them,
+and what they say, with the pronunciation notes (`[schedule|shed-yool]`)
+resolved to the word a reader sees. `--only` keeps one voice's scenes whole
+and reduces every other scene to a line of context, so the lines still read in
+sequence, and it reports the word count for **that voice** rather than for the
+episode -- what a guest wants to know is how much they have to say. It
+computes nothing: the storyboard is the source, edits go there, and if the two
+ever disagree the storyboard is right.
+
 **`--allow-unapproved`** records the draft anyway, which is how the person
 gets something to read in the first place. It has to be asked for by name on
 every run, it names whose leave is missing, and it says that what it has made

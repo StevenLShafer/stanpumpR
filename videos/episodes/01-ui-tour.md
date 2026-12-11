@@ -85,16 +85,14 @@ values:
 
 **Hold.** `pause_after: 2`
 
-Hello. I'm Claude. Claude Shafer. The voice is synthetic, but I am speaking
-on behalf of Steve Shafer, author of stanpumpR. Steve may know pharmacology,
-but my erudite British accent imparts gravitas, perhaps unearned, to his
-words. A word of disclosure before we begin: he has no conflicts of interest
-to declare, and nor, being a computer, have I. What you are looking at is an
-advisory simulator — how any of it applies to a patient remains a matter of
-clinical judgement. Fifteen minutes from now you will know where everything
-in it lives, and why half of it appears to be missing.
+Hello, I'm Shafer. Claude Shafer. I go by Steve. With me today is my friend
+and distinguished colleague Henthorn. Professor Claude Henthorn. He goes by
+Tom. Hello, Tom. — And before Tom gets a word in, the disclosures, which are
+mercifully short. Both of these voices are synthetic. The opinions behind
+mine are Steve Shafer's, who wrote stanpumpR; he has no conflicts of
+interest to declare, and nor, being a computer, have I.
 
-## 2. introducing-tom
+## 2. what-this-is
 
 **Speaker.** Claude Shafer
 
@@ -104,9 +102,10 @@ in it lives, and why half of it appears to be missing.
 
 **Hold.** `pause_after: 1`
 
-And I am not doing this alone. I'm here with my dear friend, Doctor Tom
-Henthorn — or rather with Claude Henthorn, who stands in the same synthetic
-relation to Tom as I do to Steve. Tom, tell us a few words about yourself.
+What you are looking at is an advisory simulator — how any of it applies to
+a patient remains a matter of clinical judgement. Fifteen minutes from now
+you will know where everything in it lives, and why half of it appears to be
+missing. Tom, tell us a few words about yourself.
 
 ## 3. tom-introduces-himself
 
@@ -118,7 +117,7 @@ relation to Tom as I do to Steve. Tom, tell us a few words about yourself.
 
 **Hold.** `pause_after: 1.5`
 
-Thank you, Claude. I'm an anaesthesiologist and a clinical pharmacologist. I
+Thank you, Steve. I'm an anaesthesiologist and a clinical pharmacologist. I
 trained at Northwestern, in medicine, in anaesthesiology and then in
 clinical pharmacology, and I have spent a career since on one question: what
 happens to a drug between the syringe and the patient. Where it goes, how

@@ -93,10 +93,10 @@ values:
 
 **Hold.** `pause_after: 2`
 
-Hello. I'm Claude. Claude Shafer. The voice is synthetic, but I am speaking
-on behalf of Steve Shafer, author of stanpumpR. Steve may know pharmacology,
-but my erudite British accent imparts gravitas, perhaps unearned, to his
-words. A word of disclosure before we begin: he has no conflicts of
+Hello, I'm Shafer. Claude Shafer. I go by Steve, that being the name of the
+man I am speaking for — Steve Shafer, who wrote stanpumpR. Steve may know
+pharmacology, but my erudite British accent imparts gravitas, perhaps
+unearned, to his words. A word of disclosure before we begin: he has no conflicts of
 interest to declare, and nor, being a computer, have I. Now. Here is a
 question you have already answered today, almost
 certainly without noticing. You give {{dose_mg}} milligrams of propofol to a

@@ -18,6 +18,8 @@ import {
   COMPOSITIONS, FLANKING_SIDEBARS, geometryFor, OWN_ARROW, panelsToToggle, panelsWanted
 } from './capture.mjs';
 import { axisBands, geometryFile, geometryFrom, panelsFromScan } from './calibrate.mjs';
+import { sameVoice, spoken, voiceWanted } from './script.mjs';
+import { readStoryboard } from './storyboard.mjs';
 import {
   isDraft, outputFrame,
   encodeCrf, encodePreset, narrationLayout, stripHeight, stripLines, subtitles,
@@ -1035,4 +1037,54 @@ test("a real person's lines are not spoken until they have approved them", () =>
   assert.equal(approvalProblem({ for: 'Steven L. Shafer', self: true }), null);
   // ... and a voice that speaks for nobody in particular needs no approval.
   assert.equal(approvalProblem({ speaker: 'Narrator' }), null);
+});
+
+test('the reading copy finds a voice by every name a person would use for it', () => {
+  const voices = {
+    claude: { key: 'claude', speaker: 'Claude Shafer', for: 'Steven L. Shafer', short: 'Shafer' },
+    tom: { key: 'tom', speaker: 'Claude Henthorn', for: 'Thomas K. Henthorn', short: 'Henthorn' }
+  };
+  for (const name of ['tom', 'Tom', 'Claude Henthorn', 'Thomas K. Henthorn', 'Henthorn', 'Thomas']) {
+    assert.equal(voiceWanted(voices, name)?.key, 'tom', `"${name}" should find Tom`);
+  }
+  assert.equal(voiceWanted(voices, 'Nobody'), null);
+  assert.equal(voiceWanted(voices, null), null);
+  // The pronunciation note is for the synthesiser; a reader sees the word.
+  assert.equal(spoken('the brain keeps its own [schedule|shed-yool], slower'),
+               'the brain keeps its own schedule, slower');
+});
+
+test('a voice is matched by key, because episodeVoices() rebuilds its objects', () => {
+  // Episode 1 writes `Speaker. Tom` and episode 2 `Speaker. Claude Henthorn`,
+  // and both mean one voice.  The first cut of the reading copy compared the
+  // voice sceneSpeaker() returned with one found in a list, by identity, and
+  // reported that Henthorn speaks 0 words in an episode he narrates -- a
+  // silence that reads exactly like an answer.
+  const file = resolve(repoRoot(), 'videos/episodes/01-ui-tour.md');
+  const m = readStoryboard(file);
+  const wanted = voiceWanted(episodeVoices(m), 'Claude Henthorn');
+  assert.ok(wanted, 'episode 1 declares a voice for Henthorn');
+
+  // The two calls really do hand back different objects ...
+  assert.notStrictEqual(episodeVoices(m).tom, episodeVoices(m).tom);
+  // ... so identity is the wrong test and the key is the right one.
+  assert.ok(sameVoice(episodeVoices(m).tom, wanted));
+  assert.ok(!sameVoice(episodeVoices(m).claude, wanted));
+  assert.ok(!sameVoice(null, wanted));
+
+  const his = m.scenes.filter(sc => sameVoice(sceneSpeaker(m, sc), wanted));
+  assert.ok(his.length > 0, 'Henthorn speaks in the episode that introduces him');
+  assert.ok(his.some(sc => (sc.narration || '').trim().length > 0));
+});
+
+test('a promise that wraps is read whole', () => {
+  // The checks only ask whether a promise is there, so a blockquote read as
+  // its first line alone went unnoticed until it was printed to a reader.
+  for (const name of ['01-ui-tour.md', '02-population-pk.md', '03-first-simulation.md']) {
+    const m = readStoryboard(resolve(repoRoot(), 'videos/episodes', name));
+    assert.ok(m.promise, `${name} has a promise`);
+    assert.doesNotMatch(m.promise, /\s$/);
+    // A sentence, not a clause: every one of these ends in a full stop.
+    assert.match(m.promise, /\.$/, `${name}'s promise is cut short: "${m.promise}"`);
+  }
 });
