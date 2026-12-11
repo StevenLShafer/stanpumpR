@@ -42,7 +42,8 @@ voices:
     speaker: Claude Henthorn
     for: Thomas K. Henthorn
     short: Henthorn
-    approved: false
+    approved: false   # has he read and approved the script?
+    film: false       # has he viewed and approved the cut?
     register: >
       Australian, warm, dry, a colleague of forty years rather than an
       interviewer. Asks the question the viewer is already thinking, and is

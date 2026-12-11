@@ -139,6 +139,15 @@ export function checkManifest(manifest, context) {
       warnings.push(where(`\`voices.${voice.key}\` says neither who speaks nor who they speak for`));
     }
   }
+  // The second gate: approving a script is not approving the cut made of it.
+  // approvalProblem() above has already said who has not read the words, so
+  // this says only what it does not -- and the film says it for itself, DRAFT
+  // burnt into every frame.
+  for (const voice of Object.values(manifest.voices ? voices : {})) {
+    const person = String(voice.for || '').trim();
+    if (!person || voice.self === true || voice.film === true) continue;
+    warnings.push(where(`${person} has not approved the cut: the film carries DRAFT until they have`));
+  }
 
   // --- the documentation it must stay true to (Shafer, 2026-12-09) -------
   // A storyboard cites the help pages it describes, so that a pull request

@@ -21,8 +21,8 @@ import {
   INTENDED_USE
 } from './assemble.mjs';
 import {
-  episodeVoices, estimatedMinutes, hasSayAs, sceneSeconds, sceneSpeaker, speakerLabel,
-  spokenText, uiStrings, words, writtenText, WORDS_PER_MINUTE
+  draftMarker, episodeVoices, estimatedMinutes, hasSayAs, releaseProblems, sceneSeconds,
+  sceneSpeaker, speakerLabel, spokenText, uiStrings, words, writtenText, WORDS_PER_MINUTE
 } from './manifest.mjs';
 import { approvalProblem, voiceConfig, voiceIdFor } from './voice.mjs';
 import { envFilePath, loadEnvFile, parseEnvFile } from './env.mjs';
@@ -826,6 +826,39 @@ test('a caption names a speaker as the series names him', () => {
   // series has says what it is called.
   const bare = { claude: { for: 'Steven L. Shafer' }, tom: { for: 'Thomas K. Henthorn' } };
   assert.equal(speakerLabel({ voices: bare }, { speaker: 'Tom' }), 'THOMAS');
+});
+
+test('a guest signs off twice: the script, then the cut', () => {
+  const guest = extra => ({
+    voices: {
+      claude: { speaker: 'Claude Shafer', for: 'Steven L. Shafer', self: true },
+      tom: { speaker: 'Claude Henthorn', for: 'Thomas K. Henthorn', ...extra }
+    }
+  });
+  // Neither.
+  assert.match(releaseProblems(guest({}))[0], /has not approved the script or the cut/);
+  // The script read and approved, the cut not yet seen -- which is the state
+  // an episode is in for most of its life, and the one a single flag could
+  // not express.
+  assert.match(releaseProblems(guest({ approved: true }))[0], /has not approved the cut$/);
+  // Both.
+  assert.deepEqual(releaseProblems(guest({ approved: true, film: true })), []);
+  // The author of the series signs off on neither: he writes one and cuts
+  // the other.
+  assert.deepEqual(releaseProblems({ voices: { claude: { for: 'Steven L. Shafer', self: true } } }), []);
+  // And the marker follows the gates, not the flag.
+  assert.equal(draftMarker(guest({ approved: true })), 'DRAFT - NOT FOR RELEASE');
+  assert.equal(draftMarker(guest({ approved: true, film: true })), null);
+  // A one-narrator episode, declared the old way, is nobody's draft.
+  assert.equal(draftMarker({ voice: {} }), null);
+});
+
+test('the film carries the draft marker burnt in, not as a filename', () => {
+  const assembleSource = readFileSync(`${repoRoot()}/videos/build/assemble.mjs`, 'utf8');
+  // drawtext, in the same filter chain as the intended-use strip: a marker
+  // that lives in the file's name comes off with a rename.
+  assert.match(assembleSource, /draftMarker\(manifest\)/);
+  assert.match(assembleSource, /drawtext=text='\$\{draft\}'/);
 });
 
 test('each narrator has one id, in voice.json, keyed by the name a storyboard uses', () => {

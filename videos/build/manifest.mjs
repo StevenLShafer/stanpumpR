@@ -209,6 +209,37 @@ export function speakerLabel(manifest, scene) {
   return name ? name.split(/\s+/)[0].toUpperCase() : '';
 }
 
+// Two gates, because a guest signs off twice (Shafer, 2026-12-10): they read,
+// edit and approve the SCRIPT, and then view, edit and approve the FILM.
+//
+//   approved: true   the words -- what the voice stage will not speak without
+//   film: true       the cut -- what the DRAFT marker comes off for
+//
+// They are separate because approving a script is not approving what the cut
+// made of it: the camera, the pacing and the edit all happen afterwards, and
+// a guest who is vested enough to be worth asking is vested enough to want to
+// see them.  The author of the series signs off on neither (`self: true`): he
+// writes the one and cuts the other.
+export function releaseProblems(manifest) {
+  const out = [];
+  for (const voice of Object.values(episodeVoices(manifest))) {
+    const person = String(voice.for || '').trim();
+    if (!person || voice.self === true) continue;
+    const missing = [];
+    if (voice.approved !== true) missing.push('the script');
+    if (voice.film !== true) missing.push('the cut');
+    if (missing.length) out.push(`${person} has not approved ${missing.join(' or ')}`);
+  }
+  return out;
+}
+
+// What a frame says while anybody's sign-off is outstanding.  The film carries
+// it burnt in, so a copy that reaches a third person cannot be taken for the
+// finished episode -- which is the whole risk of circulating drafts.
+export function draftMarker(manifest) {
+  return releaseProblems(manifest).length ? 'DRAFT - NOT FOR RELEASE' : null;
+}
+
 export function narrationWords(manifest) {
   return (manifest.scenes || []).reduce((n, s) => n + words(s.narration || ''), 0);
 }

@@ -7,7 +7,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { repoRoot } from './manifest.mjs';
+import { draftMarker, repoRoot } from './manifest.mjs';
 import { ffmpegPath } from './voice.mjs';
 
 export const INTENDED_USE =
@@ -254,6 +254,7 @@ export function assemble(manifest, timeline, clips, videoPath, { commit = 'unkno
   const audio = narrationTrack(timeline, clips, join(cache, `narration-${nn}.mp3`));
 
   const stamp = `stanpumpR ${commit.slice(0, 7)}`;
+  const draft = draftMarker(manifest);
   const frameWidth = outputFrame(manifest).width;
   const lines = stripLines(INTENDED_USE, frameWidth);
   const strip = lines.join('\n').replace(/[:']/g, '').replace(/,/g, '\\,');
@@ -268,7 +269,13 @@ export function assemble(manifest, timeline, clips, videoPath, { commit = 'unkno
     `[0:v]${scaleFilter(manifest)}drawbox=y=ih-${band}:w=iw:h=${band}:color=black@0.72:t=fill,` +
     `drawtext=text='${strip}':x=24:y=h-${textTop}:fontsize=${STRIP_FONT_SIZE}:` +
     `fontcolor=white@0.92:line_spacing=${STRIP_LINE_SPACING}${font},` +
-    `drawtext=text='${stamp}':x=w-220:y=24:fontsize=16:fontcolor=white@0.6${font}[v]`,
+    `drawtext=text='${stamp}':x=w-220:y=24:fontsize=16:fontcolor=white@0.6${font}` +
+    // Top left, clear of the stamp at the top right and the strip at the foot.
+    (draft
+      ? `,drawbox=x=0:y=0:w=430:h=56:color=black@0.78:t=fill,` +
+        `drawtext=text='${draft}':x=24:y=18:fontsize=24:fontcolor=0x8C1515${font}`
+      : '') +
+    '[v]',
     '-map', '[v]', '-map', '1:a',
     // The film is the length the timeline planned, whichever track is shorter:
     // -shortest would cut the picture to the audio (Devin, PR #1250).
