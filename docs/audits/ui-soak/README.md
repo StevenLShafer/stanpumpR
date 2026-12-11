@@ -236,8 +236,10 @@ Announcing one, once it is on:
 3. Republish.
 4. Set `pendingDeploy` back to `null` in the same commit as the build map's new row.
 
-A notice nobody clears stops warning two hours after its stated hour, so forgetting
-step 4 is untidy rather than harmful.
+Step 4 matters more than tidiness: the republish in step 3 publishes master's tip,
+which still carries the announcement, so until it is cleared the **new** build tells its
+users that an installation is coming.  A notice nobody clears stops warning two hours
+after its stated hour, which bounds the damage but is not the same as none.
 
 **During a round, none of this runs.** The soak is frozen while an auditor is working:
 a republish would cut them off mid-report and would mean two auditors testing different
