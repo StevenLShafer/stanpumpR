@@ -12,6 +12,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 import { interpolate, repoRoot, rscript } from './manifest.mjs';
 
 const SETTLE_MS = 400;             // after a redraw, before the next action
@@ -28,6 +29,15 @@ export function buildTimeline(manifest, clips, values) {
     const actions = [];
 
     if (scene.open) actions.push({ do: 'open', url: interpolate(scene.open, values) });
+    // A cutaway to one of videos/diagrams/: its own page, filmed as itself,
+    // with `stage` the beat of its animation (videos/diagrams/README.md).
+    if (scene.diagram) {
+      actions.push({
+        do: 'diagram',
+        show: scene.diagram.show ?? scene.diagram,
+        stage: Number(scene.diagram.stage ?? 0)
+      });
+    }
     if (scene.click?.label) actions.push({ do: 'click', label: scene.click.label });
     if (scene.add_dose) actions.push({ do: 'addDoseRow', row: scene.add_dose });
     if (scene.open_help?.drug) actions.push({ do: 'openHelp', drug: scene.open_help.drug });
@@ -399,10 +409,13 @@ async function focusOn(page, step, geometry) {
     const plotBox = p ? { left: p.left, top: p.top, width: p.width, height: p.height } : null;
 
     let rect = null;
+    let matched = 1;
     if (on === 'full' || on === 'screen') {
       rect = null;                                   // the whole screen
     } else if (on.startsWith('#') || on.startsWith('.')) {
-      const el = document.querySelector(on);
+      const all = document.querySelectorAll(on);
+      matched = all.length;
+      const el = all[0];
       if (el) {
         const b = el.getBoundingClientRect();
         rect = { x: b.left, y: b.top, width: b.width, height: b.height };
@@ -413,7 +426,7 @@ async function focusOn(page, step, geometry) {
     }
 
     body.style.transform = previous;                 // put the camera back
-    return { rect, plotBox, vw: window.innerWidth, vh: window.innerHeight };
+    return { rect, plotBox, matched, vw: window.innerWidth, vh: window.innerHeight };
   }, { on, region });
 
   const apply = async transform => {
@@ -432,6 +445,14 @@ async function focusOn(page, step, geometry) {
     return;
   }
 
+  // A selector that matches more than one element silently took the first,
+  // and `.sidebar` matches two: bslib emits <div class="main"> BEFORE
+  // <aside class="sidebar">, so the dose table's nested sidebar comes first in
+  // the document and every "focus the options" scene filmed the dose table.
+  // Say which, rather than let the next one go unnoticed.
+  if (measured.matched > 1) {
+    console.warn(`  focus: "${on}" matches ${measured.matched} elements; the first was framed`);
+  }
   const { rect, plotBox, vw, vh } = measured;
   if (!rect || !rect.width || !rect.height) {
     console.warn(`  focus: nothing to focus on for "${on}"; the camera stays put`);
@@ -545,6 +566,8 @@ export async function capture(manifest, timeline, values, { port = 7450, out } =
           await page.goto(`${base}/${String(action.url).replace(/^\/+/, '')}`);
           await quietTheApp(page);
           await waitIdle(page);
+        } else if (action.do === 'diagram') {
+          await showDiagram(page, action, base);
         } else if (action.do === 'waitIdle') {
           await waitIdle(page);
         } else if (action.do === 'click') {
@@ -653,6 +676,33 @@ export function hoverFraction(action, axis) {
   }
   if (action.at && action.at in HOVER_AT) return HOVER_AT[action.at];
   return null;
+}
+
+// Cut away to a diagram, or move the one on screen to its next beat.
+//
+// A diagram is a page of its own under videos/diagrams/, so it is filmed as
+// itself and nothing is injected into the program being demonstrated.
+// Returning to the app is an ordinary `open:`, which reloads the scenario --
+// deterministic, and the scene's hold covers it.
+const DIAGRAM_NAME = /^[a-z0-9][a-z0-9-]*$/;
+
+async function showDiagram(page, action, base) {
+  const name = String(action.show || '').trim();
+  if (!DIAGRAM_NAME.test(name)) {
+    throw new Error(`diagram: "${name}" is not a diagram name (lower case, digits and hyphens)`);
+  }
+  const file = join(repoRoot(), 'videos', 'diagrams', `${name}.html`);
+  if (!existsSync(file)) throw new Error(`diagram: ${file} does not exist`);
+
+  const url = pathToFileURL(file).href;
+  if (page.url() !== url) {
+    await page.goto(url);
+    // The page defines setStage() in a plain script; wait for it rather than
+    // assume, so a diagram that fails to parse is reported here and not as a
+    // silently unchanging picture.
+    await page.waitForFunction(() => typeof window.setStage === 'function', { timeout: 15000 });
+  }
+  await page.evaluate(stage => window.setStage(stage), action.stage);
 }
 
 async function hoverPlot(page, action, geometry) {

@@ -16,6 +16,7 @@ import assert from 'node:assert/strict';
 import { buildTimeline, hoverFraction, measuredTimeline, staleNarration, unsliced } from './capture.mjs';
 import { axisBands, geometryFrom, panelsFromScan } from './calibrate.mjs';
 import {
+  isDraft, outputFrame,
   encodeCrf, encodePreset, narrationLayout, stripHeight, stripLines, subtitles,
   INTENDED_USE
 } from './assemble.mjs';
@@ -599,4 +600,36 @@ test('a hover names a minute only when the scene did', () => {
   // edge, which is a place no scene ever meant to point at.
   assert.equal(steps[1].actions[0].minutes, undefined);
   assert.equal(steps[1].actions[0].at, 'middle');
+});
+
+// --- a draft renders at the size it was captured ----------------------------
+
+test('a draft is the capture\'s own size, encoded fast; the real thing is not', () => {
+  const manifest = { viewport: { width: 1920, height: 1080, zoom: 1.5 } };
+
+  assert.deepEqual(outputFrame(manifest, {}), { width: 1920, height: 1080 });
+  assert.equal(encodePreset({}), 'slow');
+  assert.equal(encodeCrf({}), '20');
+
+  // 1920x1080 at zoom 1.5 is captured at 1280x720, so a draft scales nothing.
+  const draft = { VIDEO_DRAFT: '1' };
+  assert.ok(isDraft(draft));
+  assert.deepEqual(outputFrame(manifest, draft), { width: 1280, height: 720 });
+  assert.equal(encodePreset(draft), 'veryfast');
+  assert.equal(encodeCrf(draft), '26');
+
+  // An explicit setting still wins over the draft's defaults.
+  assert.equal(encodePreset({ ...draft, VIDEO_PRESET: 'medium' }), 'medium');
+  assert.equal(encodeCrf({ ...draft, VIDEO_CRF: '18' }), '18');
+
+  // H.264 wants even numbers: an awkward zoom must not produce an odd one.
+  const odd = outputFrame({ viewport: { width: 1920, height: 1080, zoom: 1.4 } }, draft);
+  assert.equal(odd.width % 2, 0);
+  assert.equal(odd.height % 2, 0);
+
+  // And the intended-use strip wraps to the frame the draft actually renders,
+  // not to 1920: a line fitted to the wider frame would be cut off a draft.
+  const wide = stripLines(INTENDED_USE, 1920);
+  const narrow = stripLines(INTENDED_USE, 1280);
+  assert.ok(narrow.length > wide.length, 'a narrower frame takes more lines');
 });

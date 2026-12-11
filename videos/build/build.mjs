@@ -26,6 +26,9 @@ function parseArgs(argv) {
     else if (a === '--capture') args.stages.add('capture');
     else if (a === '--assemble') args.stages.add('assemble');
     else if (a === '--all') ['values', 'audio', 'capture', 'assemble'].forEach(s => args.stages.add(s));
+    // A draft: the capture's own 720p, encoded fast, for checking the
+    // choreography and the pace rather than for publishing.
+    else if (a === '--draft') process.env.VIDEO_DRAFT = '1';
     else if (a === '--help' || a === '-h') args.help = true;
     else throw new Error(`unknown argument ${a}`);
   }
@@ -95,7 +98,7 @@ function buildCommit() {
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
-    console.log('usage: build.mjs [--episode N] [--check] [--plan] [--values] [--audio] [--capture] [--assemble] [--all]');
+    console.log('usage: build.mjs [--episode N] [--check] [--plan] [--values] [--audio] [--capture] [--assemble] [--all] [--draft]');
     return;
   }
 

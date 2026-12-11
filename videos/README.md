@@ -187,6 +187,48 @@ since, naming the scenes — re-capture instead.
 Visualizer episodes (track 7) do not use `--capture`: the Visualizer encodes its
 own MP4 in the browser. See `docs/video-series.md` §5.6.
 
+### Spelling a word the way it should be said
+
+The narrator is British, and a few words are not pronounced the way they are
+spelled in American English. The first lever is the cheapest one: **spell it
+phonetically in the narration.** `shejule` is in episode 2 for that reason, and
+is not a typographical error.
+
+Whether the model cooperates can only be settled by listening, so synthesize
+the line both ways and compare — `synthesize()` in `voice.mjs` takes a bare
+string, and the audio cache is keyed on the text, so a test line costs one
+short clip and nothing afterwards. If the spelling does not work, the next
+levers are a pronunciation dictionary on the ElevenLabs side, or a voice whose
+instructions name British pronunciation; neither is set up today.
+
+### Draft first, at 720p
+
+```
+node videos/build/build.mjs --episode 2 --all --draft
+```
+
+`--draft` renders at the size the capture was recorded at — 720p, for the
+usual 1920×1080 at zoom 1.5 — and encodes it fast (`veryfast`, CRF 26).
+Shafer, 2026-12-10: *"the renderings should first be at a lower resolution,
+perhaps 720p ... for debugging videos help turn them around more quickly."*
+
+It is the right size for the job twice over. Nothing is scaled, so a draft
+shows exactly the pixels the browser drew and a layout fault cannot hide in a
+resample; and there are 2.25 times fewer of them to encode. `VIDEO_PRESET` and
+`VIDEO_CRF` still win over the draft's defaults if you want to pin either.
+
+### Cutting away to a diagram
+
+Some things are better drawn than demonstrated. `videos/diagrams/` holds one
+self-contained HTML page per cutaway, and a scene cuts to a beat of one:
+
+```
+**Action.** `diagram: { show: effect-site, stage: 2 }`
+```
+
+Coming back is an ordinary `open:`. See `videos/diagrams/README.md` for the
+contract a diagram page keeps and the rules for drawing one.
+
 ### Where the plot's parts are: `plot-geometry.json`
 
 The plot is a PNG the server renders, so a panel, an axis strip or the legend

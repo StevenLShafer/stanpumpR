@@ -172,12 +172,35 @@ export function narrationTrack(timeline, clips, out) {
   return out;
 }
 
+// A draft renders at the size the capture was recorded at -- 720p for the
+// usual 1920x1080 at zoom 1.5 -- and skips the upscale altogether.
+//
+// Shafer, 2026-12-10: "the renderings should first be at a lower resolution,
+// perhaps 720p ... for debugging videos help turn them around more quickly."
+// It is the right size for the job twice over: nothing is scaled, so a draft
+// shows exactly the pixels the browser drew and a layout fault cannot hide in
+// a resample; and there are 2.25 times fewer of them to encode.
+export function isDraft(env = process.env) {
+  return env.VIDEO_DRAFT === '1' || env.VIDEO_DRAFT === 'true';
+}
+
+// What the finished file measures. The capture's own size is the declared
+// frame divided by the browser zoom, which is what capture.mjs records at.
+export function outputFrame(manifest, env = process.env) {
+  const width = Number(manifest.viewport?.width || 1920);
+  const height = Number(manifest.viewport?.height || 1080);
+  if (!isDraft(env)) return { width, height };
+  const zoom = Number(manifest.viewport?.zoom || 1) || 1;
+  // Even numbers: H.264 wants an even width and height for yuv420p.
+  const even = n => Math.max(2, Math.round(n / 2) * 2);
+  return { width: even(width / zoom), height: even(height / zoom) };
+}
+
 // The capture records at the page's own CSS size (capture.mjs says why), so
 // the assembly is what reaches the declared frame.
-function scaleFilter(manifest) {
-  const w = Number(manifest.viewport?.width || 1920);
-  const h = Number(manifest.viewport?.height || 1080);
-  return `scale=${w}:${h}:flags=lanczos,setsar=1,`;
+function scaleFilter(manifest, env = process.env) {
+  const { width, height } = outputFrame(manifest, env);
+  return `scale=${width}:${height}:flags=lanczos,setsar=1,`;
 }
 
 // The final render is slow and high quality, which is right for something
@@ -195,7 +218,7 @@ const X264_PRESETS = [
 
 export function encodePreset(env = process.env) {
   const asked = env.VIDEO_PRESET;
-  if (!asked) return 'slow';
+  if (!asked) return isDraft(env) ? 'veryfast' : 'slow';
   if (!X264_PRESETS.includes(asked)) {
     throw new Error(
       `VIDEO_PRESET=${asked} is not an x264 preset (${X264_PRESETS.join(', ')})`
@@ -206,7 +229,7 @@ export function encodePreset(env = process.env) {
 
 export function encodeCrf(env = process.env) {
   const asked = env.VIDEO_CRF;
-  if (asked === undefined || asked === '') return '20';
+  if (asked === undefined || asked === '') return isDraft(env) ? '26' : '20';
   const n = Number(asked);
   if (!Number.isInteger(n) || n < 0 || n > 51) {
     throw new Error(`VIDEO_CRF=${asked} is not an integer from 0 to 51`);
@@ -225,7 +248,7 @@ export function assemble(manifest, timeline, clips, videoPath, { commit = 'unkno
   const audio = narrationTrack(timeline, clips, join(cache, `narration-${nn}.mp3`));
 
   const stamp = `stanpumpR ${commit.slice(0, 7)}`;
-  const frameWidth = Number(manifest.viewport?.width || 1920);
+  const frameWidth = outputFrame(manifest).width;
   const lines = stripLines(INTENDED_USE, frameWidth);
   const strip = lines.join('\n').replace(/[:']/g, '').replace(/,/g, '\\,');
   const band = stripHeight(lines.length);

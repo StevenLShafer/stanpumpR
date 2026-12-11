@@ -83,6 +83,21 @@ export function checkManifest(manifest, context) {
     if (ids.has(scene.id)) errors.push(where(`two scenes share the id "${scene.id}"`));
     ids.add(scene.id);
     if (!scene.narration) errors.push(where(`scene "${scene.id}" has no narration`));
+
+    // A cutaway names a page under videos/diagrams/. Catch a misspelt one
+    // here, where it costs nothing, rather than part way through a render.
+    if (scene.diagram) {
+      const name = String(scene.diagram.show ?? scene.diagram).trim();
+      if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) {
+        errors.push(where(`scene "${scene.id}" names the diagram "${name}", which is not a diagram name`));
+      } else if (!existsSync(join(repoRoot(), 'videos', 'diagrams', `${name}.html`))) {
+        errors.push(where(`scene "${scene.id}" names the diagram "${name}", and videos/diagrams/${name}.html does not exist`));
+      }
+      const stage = Number(scene.diagram.stage ?? 0);
+      if (!Number.isInteger(stage) || stage < 0) {
+        errors.push(where(`scene "${scene.id}" asks the diagram for stage "${scene.diagram.stage}", which is not a beat`));
+      }
+    }
     if (words(scene.narration || '') > 190) {
       warnings.push(where(`scene "${scene.id}" is ${words(scene.narration)} words; split it (§3.3: short sentences)`));
     }

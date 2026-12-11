@@ -93,17 +93,18 @@ values:
 
 **Hold.** `pause_after: 2`
 
-I'm Claude Shafer. The voice is synthetic; the pharmacology is Steven
-Shafer's. A word of disclosure before we begin: he has no conflicts of
+I'm Claude Shafer. The voice is synthetic, but I am speaking on behalf of
+Steve Shafer, author of stanpumpR. Steve may know pharmacology, but my
+erudite British accent imparts gravitas, perhaps unearned, to his words.
+A word of disclosure before we begin: he has no conflicts of
 interest to declare, and nor, being a computer, have I. Now. Here is a
 question you have already answered today, almost
 certainly without noticing. You give {{dose_mg}} milligrams of propofol to a
 {{weight}}-kilogram man. When, precisely, is he asleep? Not when the drug is
-in his blood. The blood is merely the delivery van. It is the brain we are
-addressing, and the brain, as we shall see, keeps its own schedule — one
-that is slower than the syringe and rather slower than most of us were
-taught. Fifteen minutes, and you will never look at an induction quite the
-same way again.
+in his blood. It is the brain we are addressing, and the brain, as we shall
+see, keeps its own shejule — slower than the syringe, and rather slower than
+most of us were taught. Fifteen minutes, and you will never look at an
+induction quite the same way again.
 
 ## 2. the-dose-table
 
@@ -116,18 +117,18 @@ same way again.
 **Hold.** `pause_after: 2`
 
 The link you followed has filled this in already, which spares us both some
-typing, but look at what it filled in, because this is the whole interface.
-A dose table. Four columns. Which drug. At what time. How much. And in what
-units — and that last column is doing more work than it appears to, because
-it is where you choose whether you are giving a bolus, an infusion, or a
-target concentration for a pump to chase. One row here is propofol, at time
-zero, two milligrams per kilogram. That is the entire case.
+typing — but look at what it filled in, because this is the whole interface.
+Four columns. Which drug, at what time, how much, and in what units. That
+last column does more work than it appears to: it is where you say whether
+this is a bolus, an infusion, or a target for a pump to chase. One row:
+propofol, at time zero, two milligrams per kilogram. That is the entire
+case.
 
 ## 3. the-patient
 
 **On screen.** The Patient Profile in the sidebar, with the short list of fields this drug asks for.
 
-**Camera.** `focus: ".sidebar"`
+**Camera.** `focus: ".sidebar:not(.dose-sidebar)"`
 
 **Hold.** `pause_after: 1`
 
@@ -140,7 +141,7 @@ reads it.
 
 **On screen.** Weight, height and age, read off the sidebar as the narrator says them.
 
-**Camera.** `focus: ".sidebar"`
+**Camera.** `focus: ".sidebar:not(.dose-sidebar)"`
 
 **Hold.** `pause_after: 1.5`
 
@@ -205,23 +206,94 @@ two line types for the two sites: the plasma, and the effect site. Remember
 the two line types; the next ten minutes are about the difference between
 them.
 
-## 6. the-plasma-spike
+## 5d. the-model
 
-**On screen.** The first four minutes, enlarged: the dashed line leaps and falls.
+**On screen.** A cut away from the app: the three-compartment model, drawn, empty.
 
-**Camera.** `focus: plot`
+**Camera.** `focus: full`
 
-**Action.** `highlight: { panel: propofol, minutes: [0, 4] }`
+**Action.** `diagram: { show: effect-site, stage: 0 }`
+
+**Hold.** `pause_after: 1.5`
+
+Leave the graph a moment and look at the plumbing. Three compartments: a
+central one, which is the blood and everything that fills as fast as the
+blood does, and two peripheral ones that fill and empty more slowly. The
+arrows are rate constants.
+
+## 5e. the-injection
+
+**On screen.** The central compartment fills to its peak at once.
+
+**Camera.** `focus: full`
+
+**Action.** `diagram: { show: effect-site, stage: 1 }`
+
+**Hold.** `pause_after: 1.5`
+
+Now inject. The drug goes into the central compartment — that is the plasma —
+and the plasma is at its peak the instant the syringe is empty. Nothing had
+to travel anywhere.
+
+## 5f. not-the-plasma
+
+**On screen.** A caption over the central compartment: almost nothing acts here.
+
+**Camera.** `focus: full`
+
+**Action.** `diagram: { show: effect-site, stage: 2 }`
+
+**Hold.** `pause_after: 1.5`
+
+And almost nothing acts there. Blood is a courier, not a destination. Very
+few drugs do their work in the plasma, and no anaesthetic does. The site of
+anaesthetic action is not in this picture at all.
+
+## 5g. the-brain
+
+**On screen.** An arrow grows out of the central compartment, and a new compartment opens at the end of it: the effect site.
+
+**Camera.** `focus: full`
+
+**Action.** `diagram: { show: effect-site, stage: 3 }`
 
 **Hold.** `pause_after: 2`
 
-The dashed line does something dramatic and almost entirely useless. It
-leaps, at the moment of injection, to a concentration the patient will never
-see again, and then falls away as the drug distributes into tissue. If you
-were dosing from that line you would conclude the anesthetic was finished
-before the laryngoscope was out of its packet. And yet the plasma is the
-only thing we can actually sample. Rather a lot of pharmacology follows from
-that single inconvenience.
+So let us draw it. An arrow out of the central compartment, and a
+compartment on the end of it. The effect site. It is the brain, and it is
+the only one here you are treating.
+
+## 5h. ke-zero
+
+**On screen.** The exit arrow appears, labelled k-e-zero; beneath it the brain fills while the plasma falls.
+
+**Camera.** `focus: full`
+
+**Action.** `diagram: { show: effect-site, stage: 4 }`
+
+**Hold.** `pause_after: 2`
+
+Now the arrow that matters: the one going out. Call it k-e-zero. And here is
+the paradox. How quickly the brain comes into step with the plasma is set
+not by how fast the drug arrives, but by how fast it leaves. Watch — the
+plasma falls away while the brain is still filling. More on that in a later
+lesson.
+
+## 6. the-plasma-spike
+
+**On screen.** Back to the app, the first four minutes enlarged: the dashed line leaps and falls.
+
+**Camera.** `focus: plot`
+
+**Action.** `open: "?scenario=propofol-bolus"` `wait: idle` `highlight: { panel: propofol, minutes: [0, 4] }`
+
+**Hold.** `pause_after: 2`
+
+Back to the graph. At first it seems extraordinary that the concentration
+starts out so high. But it makes complete sense. You injected the drug into
+the central compartment — that is the plasma — so of course it starts out
+high. That does not mean the patient is asleep the instant you finish
+injecting the propofol, does it? No. The brain is on its own shejule.
 
 ## 7. the-effect-site
 
@@ -233,25 +305,12 @@ that single inconvenience.
 
 **Hold.** `pause_after: 3`
 
-The solid line is in no hurry whatsoever. It rises, crosses the falling
-plasma, and peaks at about {{tpeak}} minutes. That crossing point deserves a
-moment. Before it, the blood holds more drug than the brain. After it, the
-brain holds more than the blood — the blood is already taking the drug back.
-So the same plasma concentration means one thing on the way up and quite
-another on the way down, which is why a single blood level, by itself,
-cannot tell you how asleep somebody is.
-
-## 8. why-it-lags
-
-**On screen.** Still on the panel. Nothing moves — the narrator is explaining, not demonstrating.
-
-**Camera.** `focus: plot`
-
-**Hold.** `pause_after: 1`
-
-Why the delay? Because between the plasma and the receptor there is a
-capillary, a membrane, a volume of brain water, and a certain reluctance.
-Drug must arrive, and arriving takes blood flow and time.
+There it is on the graph. The solid line rises, crosses the falling plasma,
+and peaks at about {{tpeak}} minutes. Before the crossing, the blood holds
+more drug than the brain. After it, the brain holds more — the blood is
+already taking the drug back. So the same plasma concentration means one
+thing on the way up and quite another on the way down, which is why a single
+blood level, by itself, cannot tell you how asleep somebody is.
 
 ## 9. one-number
 
@@ -263,23 +322,11 @@ Drug must arrive, and arriving takes blood flow and time.
 
 **Hold.** `pause_after: 1.5`
 
-stanpumpR describes that reluctance with one number — a rate constant,
-written k-e-zero — and from it draws the solid line. One number for the
-whole journey. It is a shameless simplification, and it works remarkably
-well.
-
-## 10. tpeak
-
-**On screen.** The plot, held, while Schnider 1999 is credited.
-
-**Camera.** `focus: plot`
-
-**Hold.** `pause_after: 1`
-
-In practice we do not measure that rate constant. We measure something a
-clinician can observe: how long after a bolus the effect is greatest. For
-propofol that is {{tpeak}} minutes, from work by Schnider and colleagues in
-nineteen ninety-nine.
+stanpumpR draws that whole solid line from the one rate constant we just
+met — a shameless simplification that works remarkably well. In practice we
+do not measure it. We measure something a clinician can observe: how long
+after a bolus the effect is greatest. For propofol that is {{tpeak}}
+minutes, from Schnider and colleagues in nineteen ninety-nine.
 
 ## 11. derived
 
