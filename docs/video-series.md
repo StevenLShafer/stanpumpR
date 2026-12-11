@@ -141,7 +141,7 @@ Note the vocabulary: the program says **Time until threshold**. It is not called
 a decrement time or a recovery line anywhere in the UI, and a script that says
 so sends the viewer looking for a control that does not exist.
 
-### Track 2 — The patient (3)
+### Track 2 — The patient (5)
 
 | # | Title | Features | Anchor case | Loads |
 |---|---|---|---|---|
@@ -155,40 +155,40 @@ Episode 6 should say plainly what the fields' appearing and disappearing means:
 a field is shown only while a drug in the dose table reads it
 (`relevantFields()`), so an empty Patient Profile is not a stripped-down app.
 
-### Track 3 — Routes and formulations (4)
+### Track 3 — Routes and formulations (5)
 
 | # | Title | Features | Anchor case | Loads |
 |---|---|---|---|---|
-| 8 | **Oral drugs: absorption sets the pace** | PO units, lag, the **Depot** panel under Peripheral compartments | Oral oxycodone against the intravenous curve | `oral-oxycodone`, `oral-morphine-depot` |
-| 9 | **When twice the dose is not twice the drug** | Dose-dependent bioavailability | Gabapentin 600 against 1200 mg, with pregabalin as the linear control | `gabapentin-saturable-absorption`, `pregabalin-linear-absorption` |
-| 10 | **Blocks and depots: regional anesthesia** | RA route, two-depot absorption, perineural infusions | A nerve block, a fast and a slow depot, and the same dose into a vein | `regional-anesthesia-absorption`, `lidocaine-intravascular-injection` |
+| 10 | **Oral drugs: absorption sets the pace** | PO units, lag, the **Depot** panel under Peripheral compartments | Oral oxycodone against the intravenous curve | `oral-oxycodone`, `oral-morphine-depot` |
+| 11 | **When twice the dose is not twice the drug** | Dose-dependent bioavailability | Gabapentin 600 against 1200 mg, with pregabalin as the linear control | `gabapentin-saturable-absorption`, `pregabalin-linear-absorption` |
+| 12 | **Blocks and depots: regional anesthesia** | RA route, two-depot absorption, perineural infusions | A nerve block, a fast and a slow depot, and the same dose into a vein | `regional-anesthesia-absorption`, `lidocaine-intravascular-injection` |
+| 13 | **Prodrugs, metabolites and the ones that only hurt** | Metabolite panels, toxic-metabolite panels (red strips), parent + metabolite sums | Codeine in three CYP2D6 phenotypes; tramadol and desmetramadol; lidocaine with MEGX | `codeine-cyp2d6`, `tramadol-oral` |
 | 14 | **Buprenorphine** (guest: **Pamela Shafer**) | The sublingual route's saturable bioavailability (`oralSaturation`, form `saturable`), the patch, a partial agonist's ceiling, and the AGNP range being for opioid use disorder rather than pain (`inst/extdata/therapeuticRanges.csv`, `band_differs`) | Needs a scenario written: there is none today | — |
-| 11 | **Prodrugs, metabolites and the ones that only hurt** | Metabolite panels, toxic-metabolite panels (red strips), parent + metabolite sums | Codeine in three CYP2D6 phenotypes; tramadol and desmetramadol; lidocaine with MEGX | `codeine-cyp2d6`, `tramadol-oral` |
 
 ### Track 4 — Interactions (3)
 
 | # | Title | Features | Anchor case | Loads |
 |---|---|---|---|---|
-| 12 | **Propofol and an opioid: synergy on one picture** | The **Interaction** plot under Additional plots, % MEAC | TIVA: propofol with remifentanil, and what the interaction surface says about the pair | `tiva-remifentanil-propofol` |
-| 13 | **Opioids lower MAC — and the MAC-awake trap** | **Include opioid – MAC interaction**, the MAC panel's agent-alone and MAC-awake lines, the warning above the plot | An opioid carrying the MAC while the agent alone sits below MAC-awake | `opioid-mac-interaction` |
-| 14 | **Antiseizure interactions** | **Include antiseizure drug interactions**, the "(no interactions)" companion curve | Valproate doubling lamotrigine; stopping carbamazepine; phenytoin and valproate displacing each other | `valproate-lamotrigine-inhibition`, `carbamazepine-lamotrigine-deinduction`, `phenytoin-valproate-displacement` |
+| 15 | **Propofol and an opioid: synergy on one picture** | The **Interaction** plot under Additional plots, % MEAC | TIVA: propofol with remifentanil, and what the interaction surface says about the pair | `tiva-remifentanil-propofol` |
+| 16 | **Opioids lower MAC — and the MAC-awake trap** | **Include opioid – MAC interaction**, the MAC panel's agent-alone and MAC-awake lines, the warning above the plot | An opioid carrying the MAC while the agent alone sits below MAC-awake | `opioid-mac-interaction` |
+| 17 | **Antiseizure interactions** | **Include antiseizure drug interactions**, the "(no interactions)" companion curve | Valproate doubling lamotrigine; stopping carbamazepine; phenytoin and valproate displacing each other | `valproate-lamotrigine-inhibition`, `carbamazepine-lamotrigine-deinduction`, `phenytoin-valproate-displacement` |
 
 ### Track 5 — Target-controlled infusion (2)
 
 | # | Title | Features | Anchor case | Loads |
 |---|---|---|---|---|
-| 15 | **TCI: targeting a concentration, not a rate** | Plasma and effect-site target rows, the TCI rate panel, **Suggest Dosing** | A propofol target, and what the pump does in the first three minutes | `tci-propofol` |
-| 16 | **Which model is in the pump?** | The Minto/Schnider companion curves, one dose table, two models | The same targets on Eleveld and on Schnider and Minto — and why the program, not the physician, chooses the model | `tci-eleveld-vs-minto-schnider`, `eleveld-vs-minto-schnider` |
+| 18 | **TCI: targeting a concentration, not a rate** | Plasma and effect-site target rows, the TCI rate panel, **Suggest Dosing** | A propofol target, and what the pump does in the first three minutes | `tci-propofol` |
+| 19 | **Which model is in the pump?** | The Minto/Schnider companion curves, one dose table, two models | The same targets on Eleveld and on Schnider and Minto — and why the program, not the physician, chooses the model | `tci-eleveld-vs-minto-schnider`, `eleveld-vs-minto-schnider` |
 
 ### Track 6 — Inhaled anesthesia and the ventilated patient (5)
 
 | # | Title | Features | Anchor case | Loads |
 |---|---|---|---|---|
-| 17 | **The circle system** | The ventilation row and its units (`L/min (FGC)`), flowmeters, the vaporizer, the gas panels in order, MAC | Sevoflurane wash-in at high then low fresh gas flow; what the dose-table rules add for you and say they added | `sevoflurane-washin` |
-| 18 | **Low flow: what the circle gives back** | The **Rebreathed** line on the Ventilation panel, inspired against end-tidal agent | 2 L/min, then 1, then 0.5: the vaporizer dial stops being the inspired concentration | `low-flow-anesthesia` |
-| 19 | **Carbon dioxide, oxygen and the saturation** | The CO₂ panel and its 35–50 band, Inspired oxygen, Arterial oxygen, SpO₂, **Arterial pH** | Metabolism doubles: a capnogram the ventilator did not cause | `rising-metabolism`, `diffusion-hypoxia` |
-| 20 | **Physiology events** | The Physiology panel, **Time** and **Apply**, the grey ribbon, the Events panel | Cardiac output halves at 40 minutes; an endobronchial tube and its shunt; desflurane at 3,000 m | `low-cardiac-output`, `endobronchial-intubation`, `desflurane-at-altitude` |
-| 21 | **Emergence, done properly** | Time until threshold on a gas, the two-step recipe | Turn the vaporizer off, raise the flow — and do not hyperventilate the patient | `emergence-sevoflurane`, `emergence-desflurane` |
+| 20 | **The circle system** | The ventilation row and its units (`L/min (FGC)`), flowmeters, the vaporizer, the gas panels in order, MAC | Sevoflurane wash-in at high then low fresh gas flow; what the dose-table rules add for you and say they added | `sevoflurane-washin` |
+| 21 | **Low flow: what the circle gives back** | The **Rebreathed** line on the Ventilation panel, inspired against end-tidal agent | 2 L/min, then 1, then 0.5: the vaporizer dial stops being the inspired concentration | `low-flow-anesthesia` |
+| 22 | **Carbon dioxide, oxygen and the saturation** | The CO₂ panel and its 35–50 band, Inspired oxygen, Arterial oxygen, SpO₂, **Arterial pH** | Metabolism doubles: a capnogram the ventilator did not cause | `rising-metabolism`, `diffusion-hypoxia` |
+| 23 | **Physiology events** | The Physiology panel, **Time** and **Apply**, the grey ribbon, the Events panel | Cardiac output halves at 40 minutes; an endobronchial tube and its shunt; desflurane at 3,000 m | `low-cardiac-output`, `endobronchial-intubation`, `desflurane-at-altitude` |
+| 24 | **Emergence, done properly** | Time until threshold on a gas, the two-step recipe | Turn the vaporizer off, raise the flow — and do not hyperventilate the patient | `emergence-sevoflurane`, `emergence-desflurane` |
 
 Episode 19 must show **Apply**: nothing in the Physiology panel changes the plot
 until it is clicked, and what it writes is an event at the time typed, 0 by
@@ -198,11 +198,11 @@ default. Physiology in stanpumpR is always events.
 
 | # | Title | Features | Anchor case | Loads |
 |---|---|---|---|---|
-| 22 | **The Visualizer: compartments you can watch** | The **Visualizer** button under the plot, the 2D view, the 3D view (**v**), the amounts card (**a**), **Video** | A propofol bolus redistributing; a fentanyl infusion coming back out of the tissues | `visualizer-propofol-bolus`, `visualizer-fentanyl-infusion` |
-| 23 | **Watching a gas fill a body** | The gas Visualizer after Mapleson, capacity as box size, the fresh gas and vented agent, the greenhouse figure | Sevoflurane wash-in; an overpressure induction; nitrous oxide in bulk | `visualizer-sevoflurane-washin`, `visualizer-nitrous-oxide` |
-| 24 | **GasEngineR: the anesthesia machine, in real time** | `run_gas_app()`, the machine screen, its ▲▼ controls, the alarms, **Graphs** (**g**), companion windows (**w**), **Tile**, the teaching cases, **Open in stanpumpR** | Run a case at the machine: open the vaporizer, drop the flow, watch the capnogram — then send the case to stanpumpR as a dose table | GasEngineR teaching cases |
+| 25 | **The Visualizer: compartments you can watch** | The **Visualizer** button under the plot, the 2D view, the 3D view (**v**), the amounts card (**a**), **Video** | A propofol bolus redistributing; a fentanyl infusion coming back out of the tissues | `visualizer-propofol-bolus`, `visualizer-fentanyl-infusion` |
+| 26 | **Watching a gas fill a body** | The gas Visualizer after Mapleson, capacity as box size, the fresh gas and vented agent, the greenhouse figure | Sevoflurane wash-in; an overpressure induction; nitrous oxide in bulk | `visualizer-sevoflurane-washin`, `visualizer-nitrous-oxide` |
+| 27 | **GasEngineR: the anesthesia machine, in real time** | `run_gas_app()`, the machine screen, its ▲▼ controls, the alarms, **Graphs** (**g**), companion windows (**w**), **Tile**, the teaching cases, **Open in stanpumpR** | Run a case at the machine: open the vaporizer, drop the flow, watch the capnogram — then send the case to stanpumpR as a dose table | GasEngineR teaching cases |
 
-### Track 8 — Beyond the operating room (4)
+### Track 8 — Beyond the operating room (5)
 
 This is the track the first draft had no room for, and it is the one that makes
 the point that stanpumpR is not an anesthesia toy: 394 doseable drugs in 23
@@ -210,20 +210,20 @@ categories, of which the four anesthesia categories are 41.
 
 | # | Title | Features | Anchor case | Loads |
 |---|---|---|---|---|
-| 25 | **Steady states and schedules** | `qd`/`bid`/`tid`/`qid`/`q4h`/`qam`/`qpm`/`qwk` units, days and weeks on the time axis, **Skip next dose** | Naproxen twice a day taking three days to arrive; acetaminophen 1 g four times a day | `naproxen-twice-daily`, `acetaminophen-arthritis-qid` |
-| 26 | **When kinetics stop being linear** | The Michaelis-Menten engine, autoinduction | Phenytoin: three equal dose steps, three unequal steady states; carbamazepine inducing itself | `phenytoin-saturable-metabolism`, `carbamazepine-autoinduction` |
-| 27 | **Anticoagulation, and plotting an INR** | The INR output, the 2–3 band, the Hamberg companion | Warfarin across CYP2C9, VKORC1 and age; fluindione and acenocoumarol beside it | `warfarin-hamberg-genotype`, `vka-fluindione-acenocoumarol` |
+| 28 | **Steady states and schedules** | `qd`/`bid`/`tid`/`qid`/`q4h`/`qam`/`qpm`/`qwk` units, days and weeks on the time axis, **Skip next dose** | Naproxen twice a day taking three days to arrive; acetaminophen 1 g four times a day | `naproxen-twice-daily`, `acetaminophen-arthritis-qid` |
+| 29 | **When kinetics stop being linear** | The Michaelis-Menten engine, autoinduction | Phenytoin: three equal dose steps, three unequal steady states; carbamazepine inducing itself | `phenytoin-saturable-metabolism`, `carbamazepine-autoinduction` |
+| 30 | **Anticoagulation, and plotting an INR** | The INR output, the 2–3 band, the Hamberg companion | Warfarin across CYP2C9, VKORC1 and age; fluindione and acenocoumarol beside it | `warfarin-hamberg-genotype`, `vka-fluindione-acenocoumarol` |
+| 31 | **Chronic disease: the rest of the library** | Antidiabetics (weekly peptides, insulins, pumps), Parkinson disease, chemotherapy, antihypertensives, antipsychotics | Levodopa wearing off, and why the effect lags the plasma | `levodopa-wearing-off` |
 | 32 | **Osmolality** (guest: **Michael Todd**) | An `osmolality` basis rather than a mass concentration: mannitol, the osmolal gap, and what the Patient Profile's baseline serum osmolality is for (`R/drugs_mannitol.R`, `MIN_OSMOLALITY`) | Needs a scenario written: there is none today | — |
-| 28 | **Chronic disease: the rest of the library** | Antidiabetics (weekly peptides, insulins, pumps), Parkinson disease, chemotherapy, antihypertensives, antipsychotics | Levodopa wearing off, and why the effect lags the plasma | `levodopa-wearing-off` |
 
-### Track 9 — Judgment, provenance and programming (3)
+### Track 9 — Judgment, provenance and programming (4)
 
 | # | Title | Features | Anchor case | Loads |
 |---|---|---|---|---|
-| 29 | **Measured concentrations: updating the model** | The **Bayesian Updating** panel, the measurements grid, **Between-patient variability** (35%) and **Within-patient variability** (23%), the "(population)" companion curve | Measured INRs pulling the warfarin curve onto the patient | `warfarin-bayesian-inr` |
+| 33 | **Measured concentrations: updating the model** | The **Bayesian Updating** panel, the measurements grid, **Between-patient variability** (35%) and **Within-patient variability** (23%), the "(population)" companion curve | Measured INRs pulling the warfarin curve onto the patient | `warfarin-bayesian-inr` |
 | 34 | **TDM with amiodarone** (guest: **P. Timothy Pollak**) | Therapeutic drug monitoring where it is hardest: a half-life of months, an active metabolite drawn beside the parent, and a loading regimen still running when the first level returns. **Waits on the amiodarone TDM model** | Pollak's stepped loading, the label's loading, and stopping after six months | `amiodarone-pollak-regimen`, `amiodarone-label-loading`, `amiodarone-stopping` |
-| 30 | **When not to trust the line** | Per-drug help pages, the study population each model came from, `inst/app-help/cautions.md`, what is deliberately not modelled | A patient outside the model's domain; a crisp curve with 33% clearance and 37% volume variability behind it | — |
-| 31 | **Programmatic workflows** | Windows binary or `remotes::install_github("StevenLShafer/stanpumpR")`, `simulateDrugsWithCovariates()`, `run_api()`, `simulateGasesBatch()`, the TCI API and FauxTCI | 100 virtual patients across a weight and age grid; a pump asking `/tci/v1` for its next rate | — |
+| 35 | **When not to trust the line** | Per-drug help pages, the study population each model came from, `inst/app-help/cautions.md`, what is deliberately not modelled | A patient outside the model's domain; a crisp curve with 33% clearance and 37% volume variability behind it | — |
+| 36 | **Programmatic workflows** | Windows binary or `remotes::install_github("StevenLShafer/stanpumpR")`, `simulateDrugsWithCovariates()`, `run_api()`, `simulateGasesBatch()`, the TCI API and FauxTCI | 100 virtual patients across a weight and age grid; a pump asking `/tci/v1` for its next rate | — |
 
 Episode 29 is where the decades of teaching belong: the provenance from STANPUMP
 to stanpumpR (`inst/app-help/history.md`, the Open TCI commentary), the
