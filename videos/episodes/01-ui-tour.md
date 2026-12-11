@@ -27,13 +27,13 @@ documents:
 # Two narrators (Shafer, 2026-12-10). Both voices are synthetic and the
 # episode says so in its first minute; each speaks for a real person, and
 # `approved:` is the record that the person has read their own lines. The
-# voice stage refuses to speak an unapproved person's words.
+# voice stage refuses to speak an unapproved person's words. The voice ids
+# are in videos/build/voice.json, under these same keys.
 voices:
   claude:
     speaker: Claude Shafer
     for: Steven L. Shafer
     self: true
-    id: ${CLAUDE_SHAFER_VOICE_ID}
     register: >
       British, aristocratic, warm, faintly bemused. Received Pronunciation.
       Unhurried. Amused by the pharmacology, never at the viewer.
@@ -41,7 +41,6 @@ voices:
     speaker: Claude Henthorn
     for: Thomas K. Henthorn
     approved: false
-    id: ${TOM_HENTHORN_VOICE_ID}
     register: >
       Australian, warm, dry, a colleague of forty years rather than an
       interviewer. Asks the question the viewer is already thinking, and is

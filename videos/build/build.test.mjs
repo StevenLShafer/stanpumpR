@@ -24,7 +24,7 @@ import {
   episodeVoices, estimatedMinutes, hasSayAs, sceneSeconds, sceneSpeaker, speakerLabel,
   spokenText, uiStrings, words, writtenText, WORDS_PER_MINUTE
 } from './manifest.mjs';
-import { approvalProblem, voiceIdFor } from './voice.mjs';
+import { approvalProblem, voiceConfig, voiceIdFor } from './voice.mjs';
 import { envFilePath, loadEnvFile, parseEnvFile } from './env.mjs';
 import { readFileSync } from 'node:fs';
 import { repoRoot } from './manifest.mjs';
@@ -812,6 +812,38 @@ test('a voice id may come from the environment, and never from another speaker',
     if (before === undefined) delete process.env.TEST_VIDEO_VOICE;
     else process.env.TEST_VIDEO_VOICE = before;
   }
+});
+
+test('each narrator has one id, in voice.json, keyed by the name a storyboard uses', () => {
+  const registry = voiceConfig().voices || {};
+  // The two the series has (Shafer, 2026-12-10). A key may only ever answer
+  // for itself: that is what makes the registry a registry and not a fallback.
+  for (const key of ['claude', 'tom']) {
+    assert.ok(registry[key], `voice.json declares no narrator "${key}"`);
+    assert.match(String(registry[key].voice), /^[A-Za-z0-9]{16,}$/,
+                 `voice.json's ${key} has no voice id`);
+    assert.equal(voiceIdFor({ key }), registry[key].voice);
+  }
+  assert.notEqual(registry.claude.voice, registry.tom.voice);
+  // An unnamed variable falls through to the registry; a narrator the registry
+  // does not hold still resolves to nothing rather than to somebody else.
+  assert.equal(voiceIdFor({ key: 'tom', id: '${VIDEO_TEST_UNSET_VOICE}' }), registry.tom.voice);
+  assert.equal(voiceIdFor({ key: 'nobody', id: '${VIDEO_TEST_UNSET_VOICE}' }), '');
+  // Written out in the storyboard, it wins over the registry.
+  assert.equal(voiceIdFor({ key: 'tom', id: 'written-out' }), 'written-out');
+});
+
+test('the draft flag is the only way past the approval gate, and it is asked for by name', () => {
+  const build = readFileSync(`${repoRoot()}/videos/build/build.mjs`, 'utf8');
+  assert.match(build, /--allow-unapproved/);
+  // It is a flag, never a default: nothing may set allowUnapproved true on
+  // its own, and the only `true` is the one the argument sets.
+  assert.match(build, /allowUnapproved: args\.allowUnapproved === true/);
+  const voice = readFileSync(`${repoRoot()}/videos/build/voice.mjs`, 'utf8');
+  assert.match(voice, /if \(!options\.allowUnapproved\) \{/);
+  // And the gate itself is unchanged: giving somebody a voice is not their
+  // approval, so Tom's lines are still refused by an ordinary render.
+  assert.ok(approvalProblem({ key: 'tom', for: 'Thomas K. Henthorn', approved: false }));
 });
 
 test("a real person's lines are not spoken until they have approved them", () => {

@@ -230,15 +230,18 @@ export async function synthesize(text, voiceId, { dryRun = false } = {}) {
   return { file, key, cached: false, durationMs: d.ms, measured: d.measured };
 }
 
-// The voice a declaration resolves to.  `id:` may name an environment
-// variable (`${TOM_HENTHORN_VOICE_ID}`), which is how a voice id that is not
-// yet made stays out of the source without becoming a silent default.
+// The voice a declaration resolves to, in this order: an id written out in
+// the storyboard; an environment variable it names (`${TOM_HENTHORN_VOICE_ID}`),
+// which is how a voice that is not made yet stays out of the source without
+// becoming a silent default; this narrator's entry in voice.json, keyed by the
+// same key the storyboard uses, so thirty episodes need not retype it; and for
+// the episode's FIRST voice only, the series narrator.
 //
-// There is deliberately NO fallback from one speaker to another: a Tom line
+// There is deliberately NO fallback from one speaker to ANOTHER: a Tom line
 // spoken in Claude Shafer's voice is a worse failure than a build that stops,
-// because it is one nobody would notice until the film was watched.  The
-// episode's FIRST voice may fall back to voice.json, which is the narrator
-// the series already has.
+// because it is one nobody would notice until the film was watched.  Looking a
+// key up under its own name is a registry, not a fallback -- `voices.tom` can
+// only ever answer for tom.
 export function voiceIdFor(voice, { primary = false } = {}) {
   const named = String(voice?.id || '').trim();
   const fromEnv = named.match(/^\$\{([A-Z0-9_]+)\}$/);
@@ -248,6 +251,9 @@ export function voiceIdFor(voice, { primary = false } = {}) {
   } else if (named) {
     return named;
   }
+  const key = String(voice?.key || '').trim();
+  const registered = key ? (voiceConfig().voices || {})[key] : null;
+  if (registered && registered.voice) return String(registered.voice).trim();
   if (primary && process.env.CLAUDE_SHAFER_VOICE_ID) return process.env.CLAUDE_SHAFER_VOICE_ID.trim();
   if (primary) return voiceConfig().voice || '';
   return '';
@@ -275,6 +281,7 @@ export async function narrate(manifest, values, options = {}) {
     ids.set(key, voiceIdFor(voice, { primary: key === first }));
   }
   const clips = [];
+  const warned = new Set();
   for (const scene of manifest.scenes || []) {
     const voice = sceneSpeaker(manifest, scene);
     if (!voice) {
@@ -289,8 +296,23 @@ export async function narrate(manifest, values, options = {}) {
         `(\`voices.${voice.key}.id\` is "${voice.id || ''}")`
       );
     }
+    // Nobody's words are spoken in their own name until they have read them.
+    // --allow-unapproved is the one way past it, and it says whose leave is
+    // missing, once per speaker, so a draft cannot be mistaken for the film.
     const refused = approvalProblem(voice);
-    if (refused && !options.dryRun) throw new Error(`scene "${scene.id}": ${refused}`);
+    if (refused && !options.dryRun) {
+      if (!options.allowUnapproved) {
+        throw new Error(
+          `scene "${scene.id}": ${refused}.\n  ` +
+          'To record a private draft for them to read, add --allow-unapproved.'
+        );
+      }
+      if (!warned.has(voice.key)) {
+        warned.add(voice.key);
+        console.warn(`  ! UNAPPROVED: ${refused}.`);
+        console.warn('    Recorded as a private draft for them to read. Do not publish it.');
+      }
+    }
     // `text` is what the caption shows; `spoken` is what the voice is given,
     // and they differ only where a scene writes [written|spoken]. The audio
     // cache is keyed on the SPOKEN form, which is what the recording depends

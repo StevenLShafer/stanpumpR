@@ -65,12 +65,11 @@ voices:
     speaker: Claude Shafer
     for: Steven L. Shafer
     self: true
-    id: ${CLAUDE_SHAFER_VOICE_ID}
   tom:
     speaker: Claude Henthorn
     for: Thomas K. Henthorn
     approved: false
-    id: ${TOM_HENTHORN_VOICE_ID}
+    # id: ${TOM_HENTHORN_VOICE_ID}   # only for a voice voice.json lacks
 ```
 
 ```markdown
@@ -82,18 +81,34 @@ episode needs neither block. The name may be the key (`tom`), the first name,
 or the name on screen. A speaker nobody declared is an error and never a
 fallback: a Tom line spoken in Claude Shafer's voice is a worse failure than
 a build that stops, because nobody would notice until the film was watched.
-For the same reason a second voice's `id:` has no fallback — if
-`TOM_HENTHORN_VOICE_ID` is unset the build says so and stops. In an episode
-with two voices the captions name the speaker on the first line of each
-scene, which is the only way a deaf viewer can follow a conversation.
+In an episode with two voices the captions name the speaker on the first line
+of each scene, which is the only way a deaf viewer can follow a conversation.
+
+**Where the voice ids live.** `videos/build/voice.json` holds one entry per
+narrator under the same key the storyboard uses — `claude` is
+`casSekC9D0wPoQKOX3ct` and `tom` is `FAgXYC9Jc2uAtq0Q9QtY`, both chosen by
+Shafer on 2026-12-10 — so thirty-one episodes need not retype them, and a
+voice id is an identifier rather than a credential, which is why it is in the
+repository and the API key never is. An `id:` written out in the storyboard
+wins, then a `${VARIABLE}` it names *if that variable is set*, then the
+registry. That order is what lets a voice which has not been made yet stay
+out of the source: the storyboard names the variable, and until somebody
+exports it or the registry gains the key, the build says whose voice is
+missing and stops. Looking a key up under its own name is a registry and not
+a fallback — `voices.tom` can only ever answer for Tom.
 
 **`approved:` is not paperwork.** A voice with a `for:` speaks in a real
 person's name, in a voice built to sound like them, and those words are put
 in their mouth in public. `--check` warns while a storyboard is a draft; the
 voice stage *refuses to synthesize* an unapproved person's lines. Set
 `approved: true` when that person has read the script — not when you are
-confident they would agree with it. The author of the series does not approve
-himself (`self: true`).
+confident they would agree with it, and not because somebody handed you their
+voice. The author of the series does not approve himself (`self: true`).
+
+**`--allow-unapproved`** records the draft anyway, which is how the person
+gets something to read in the first place. It has to be asked for by name on
+every run, it names whose leave is missing, and it says that what it has made
+is not to be published. It is not the approval and does not become one.
 
 Everything that is not a directive is spoken, in order, as written. The
 frontmatter carries the episode's identity, the scenario it loads, the

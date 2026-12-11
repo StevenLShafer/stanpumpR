@@ -29,6 +29,12 @@ function parseArgs(argv) {
     // A draft: the capture's own 720p, encoded fast, for checking the
     // choreography and the pace rather than for publishing.
     else if (a === '--draft') process.env.VIDEO_DRAFT = '1';
+    // A private draft of an episode whose lines a real person has not yet
+    // approved -- which is how that person gets the draft to read in the first
+    // place.  It has to be asked for by name, every time, and the voice stage
+    // says whose words are being spoken without their leave.  It is NOT the
+    // approval: `approved: true` in the storyboard's `voices:` block is.
+    else if (a === '--allow-unapproved') args.allowUnapproved = true;
     else if (a === '--help' || a === '-h') args.help = true;
     else throw new Error(`unknown argument ${a}`);
   }
@@ -98,7 +104,7 @@ function buildCommit() {
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
-    console.log('usage: build.mjs [--episode N] [--check] [--plan] [--values] [--audio] [--capture] [--assemble] [--all] [--draft]');
+    console.log('usage: build.mjs [--episode N] [--check] [--plan] [--values] [--audio] [--capture] [--assemble] [--all] [--draft] [--allow-unapproved]');
     return;
   }
 
@@ -170,7 +176,10 @@ async function main() {
       console.log(`  ffmpeg: ${exe}`);
     }
 
-    const clips = await narrate(manifest, values, { dryRun: planOnly || !args.stages.has('audio') });
+    const clips = await narrate(manifest, values, {
+      dryRun: planOnly || !args.stages.has('audio'),
+      allowUnapproved: args.allowUnapproved === true
+    });
 
     // A capture must never run on PLANNED durations.
     //
