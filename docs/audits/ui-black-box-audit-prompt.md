@@ -3,13 +3,15 @@
 > **For the sender, before this is sent (delete this box from the copy you send).**
 > 1. **The address in section 1 is a throwaway.** It is a soak deployment on Posit Connect Cloud, running master, retired once the audit is done — so this file holds a live address only while an audit is running, and a reader who finds it later should expect a dead link rather than a target. Do not point an audit at <https://stanpumpr.io>: clinicians use it, it is a month-old snapshot by design, and its custom domain serves the app inside an iframe, so the address bar never carries the case and the whole of section 6 would be untestable there. Open the address, hover over the **Source** link, and record the commit in its tooltip, so a finding can be tied to a build.
 > 2. Send **no files and no repository link**. That is the point of this audit, and section 2 tells the auditor so.
-> 3. **Turn the shared Paper Review key on before you send this, and off again afterwards.** Section 8 runs five reviews. Set the deployment's `paper_review_shared_key` to `true` (or remove it) so the auditor needs no key of its own — never give an auditor an API key — and put it back to `false` **the moment section 8 is done** — before retiring the address, not after. Until you do, anyone holding this file's address can spend that key; afterwards the address reaches a program that is public and MIT anyway, so it is worth nothing to a finder. Five reviews count 5 of the 200 a month, and the Console spend limit on the key is the backstop.
+> 3. **Turn the shared Paper Review key on before you send this, and off again afterwards.** Section 8 runs five reviews **per auditor** — fifteen across the three, counting against one shared allowance of 200 a month. Set the deployment's `paper_review_shared_key` to `true` (or remove it) so the auditor needs no key of its own — never give an auditor an API key — and put it back to `false` **the moment the last auditor's section 8 is done** — before retiring the address, not after. Until you do, anyone holding this file's address can spend that key; afterwards the address reaches a program that is public and MIT anyway, so it is worth nothing to a finder. The Console spend limit on the key is the backstop. Turn the key off when the **last** auditor has finished section 8, not the first.
 > 4. **Every section runs against the one address**, section 7's ten concurrent sessions included. That is what the soak is for: ten sessions against production would compete with clinicians for the same workers.
 > 5. If the auditor has no browser of its own, it cannot do this audit. It cannot do section 7 at all without one that can hold ten independent sessions. Do not substitute a source review; there are separate prompts for that.
 > 6. **Section 8 needs a deployment whose mail credentials are set.** Without them the review countdown falls back to the running process's own tally and never reads the Sent folder, so the five reviews would pass check 35 without exercising the thing it is there to test. Afterwards, confirm that five usage emails reached the Sent folder and match what the auditor reports.
 > 7. stanpumpR itself is MIT and the app is public, so none of the program is confidential. Section 8 is the exception to "nothing is uploaded": the auditor uploads open-access papers to the Paper Review tab, which sends them to Anthropic's API. Whether your rule on provider retention extends to third-party open-access papers is your call, not the auditor's.
 
-You are one of several independent auditors. The others are different AI systems; you will not see their reports, and they will not see yours.
+You are one of three independent auditors. The others are different AI systems; you will not see their reports, and they will not see yours.
+
+**All three of you drive the same deployment, and may be doing so right now.** Nothing you do is isolated from them: you share the review allowance in section 8, and the workers in section 7. Where that matters, the check below says so. Two consequences stand everywhere: a slowness or capacity observation is worth little without the time you saw it, so record one; and before calling something a defect, ask whether another auditor doing its own work would explain it.
 
 Your report goes to Claude, which wrote this program. **Claude reproduces every claim before anything is changed.** A claim it cannot reproduce costs time and is set aside, so section 9, the rules of evidence, matters more than the number of findings. Earlier audits of this program have had real substance and wrong detail in the same finding — invented line numbers, invented quotations, a mechanism that was not the one at work — so state only what you saw, and say plainly when you are inferring.
 
@@ -171,6 +173,16 @@ only the deployed program can answer.
 Open **ten** independent sessions — separate tabs, windows or browser
 contexts, each loading the address fresh so each gets its own session.
 
+The other two auditors may be running their ten at the same moment, so the
+deployment can be carrying thirty sessions rather than ten. That makes this
+section the one place where you must not reason alone: **slowness, a queued
+session or a refused connection is an observation here, not a defect.** Record
+the wall-clock time and how many of your own ten were live when you saw it, and
+leave the attribution to the sender, who can see what the other two were doing.
+A session that loses *data* — a case that comes back wrong, one session's doses
+appearing in another — is a different matter, and is a defect however many
+sessions are running.
+
 29. **Baseline first, all ten.** Choose the ten teaching scenarios you will
     use, at least one of them a gas scenario. One at a time, with no other
     session open, load each and record the time from pressing the link to the
@@ -218,12 +230,14 @@ has its own page in the Help tab, so you can compare what the review extracts
 against what the program already says about that drug.
 
 35. **Watch the count.** Note "Reviews left this month" before you start and
-    after each review. An ordinary review must take exactly one. A count that
-    does not move at all is F3. Before reporting a count that falls by *more*
-    than one, rule out the two innocent explanations: somebody else may be
-    using the same key while you work, and the quick review in check 37
-    reserves a slot of its own — stopping a full review that has already been
-    sent and running a quick one spends **two**. Say which you ruled out.
+    after each review. You cannot attribute a fall: two other auditors draw on
+    the same allowance, and a quick review taken in check 37 reserves a slot of
+    its own, so a count may drop by several between two of your readings
+    through no fault of the program. **A fall of more than one is not a
+    finding.** What is still yours to test, and still worth testing: the count
+    must never *rise*, and across your five reviews it must fall by at least
+    five. A count that does not move at all after a review of yours completes
+    is F3 — that one no amount of concurrency explains.
 36. **One review end to end.** Upload, consent, Review. Record the wall time.
     When it finishes: does every section of the report have content, are the
     extraction tables populated, and does it name the paper you gave it?
