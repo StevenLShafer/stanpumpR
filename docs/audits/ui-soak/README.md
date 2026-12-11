@@ -1,0 +1,156 @@
+# The UI soak audit: three auditors, three rounds
+
+An adversarial audit of stanpumpR's user interface run from the outside, by
+**ChatGPT**, **Gemini** and **Devin** against the Posit Connect Cloud soak
+deployment, over three rounds. The prompt they are given is
+`../ui-black-box-audit-prompt.md`. This directory is the durable record: the
+reports arrive in Google Drive, the triage lives here, because git merges and
+Drive does not, and because a finding in the repository gets a commit history
+tying it to its fix and a test that can cite it.
+
+**The cycle will outlive any one session's context.** A later session picks it
+up from these files, not from a conversation. Everything it needs is here.
+
+## How a round runs
+
+1. Claude writes `prompt_<auditor>_<round>.md` into that auditor's folder in
+   Google Drive and notifies Steven Shafer.
+2. He opens a **new** session with each auditor — new, not continued, so that
+   round *n* meets the code cold rather than arriving holding round *n-1*'s
+   conclusions — points it at its folder, and tells Claude it is running.
+3. Each auditor writes `findings_<auditor>_<round>.md` back into its own folder.
+4. Claude validates each finding as it lands. **Nothing is accepted
+   unreproduced**: the standing rule in AGENTS.md, *Adversarial review by
+   another LLM*, is that an external report yields leads, not findings.
+5. **The soak is frozen for the whole round.** Claude does not republish while
+   any auditor is still working: two auditors testing different builds produce
+   findings that cannot be compared, which destroys the overlap that is the
+   reason there are three of them, and a republish drops every live session,
+   which would cut an auditor off mid-run.
+6. When all three reports are in and the confirmed findings are fixed, Claude
+   merges to `master`, bumps the soak build (below), republishes, confirms the
+   new build is serving, and notifies him.
+
+## The auditors' folders
+
+In Steven Shafer's own Google Drive, under **stanpumpR UI audit**
+(`1s4562RFsxJjIz3lst21zWdP3re14J0Qo`):
+
+| Auditor | Folder id |
+|---|---|
+| ChatGPT | `12BDMEgKmsieBMYLodBEeNIWDGCNqaMZh` |
+| Gemini | `1jUKZnVHictDcxjhdGed625VPmbRioRQm` |
+| Devin | `1T_ePvNsQPD-B9Bun41yJ2mm8w3L863_-` |
+
+One folder each, and each auditor is told not to open the others'. That is a
+convention and not a control: ChatGPT and Gemini reach Drive as Steven Shafer
+himself, so permissions cannot separate them. What protects independence is
+collection order — hold every report until the last one lands, and show no
+auditor another's.
+
+**The soak's private link is not in this repository and must not be.** It is a
+bearer capability (anyone holding it can use the app anonymously, and the
+Single Paper Review tab spends the operator's Anthropic key against a cap of
+200 reviews a month), and this repository is public. It lives in the prompt
+files in Drive. A redacted copy of a prompt may be committed; the link may not.
+
+## Which build a report is about
+
+A host that publishes from git runs neither deploy workflow, so it writes no
+`config.yml` and `stanpumpRBuild()` has no commit to show: on Connect Cloud
+the Source tooltip reads *commit not recorded*. A report is worth nothing
+against an unknown build, and the soak is republished between rounds, so the
+build carries a number of its own in `inst/extdata/deploy.json`
+(`soakDeploy()`, `R/app_globals.R`), shown in that tooltip as *soak build N*.
+
+It is deliberately not a SHA: a file cannot record the commit that contains it.
+**`master` holds `soakBuild` 0**, which is no marker at all, so a build
+installed from master never claims to be a soak build. It is bumped in the
+commit immediately before each republish, and mapped to its commit here:
+
+| Soak build | Commit | Published | Round |
+|---|---|---|---|
+| (none) | `273db640` | 2026-12-10 | round 0, the channel test: all three passed |
+
+`pendingDeploy` in the same file is for the deployment notice: the browser
+reads it from the GitHub copy over `raw.githubusercontent.com`, which serves
+`Access-Control-Allow-Origin: *` with a five-minute cache, so a notice can be
+raised without redeploying. The notice itself is not built yet.
+
+## The finding table
+
+`findings.csv`, one row per finding, keyed by `round` + `auditor` +
+`finding` (the auditor's own identifier, kept as it wrote it, so a row can be
+traced back to its report). Columns:
+
+- `claim` — one line, in Claude's words, not the auditor's prose.
+- `file`, `line`, `check` — what the report anchored the finding to, and which
+  numbered check of the prompt it came from.
+- `reproduced` — `yes`, `no`, `partial`, or `not_attempted`. Nothing is fixed
+  on a `no`, and a `no` is recorded rather than dropped, so a later round does
+  not raise it again.
+- `user_reachable` — `yes` where an ordinary user doing ordinary things would
+  meet it; `no` where it needs a forged link, a value near a limit, or an
+  unusual sequence. **This is the measure of whether the audit is finished**,
+  not the count of findings. Carbon's four passes went from defects a user
+  would hit to defects needing forged input, and AGENTS.md already says that a
+  pass finding only the latter is the signal to space the audits out. A round
+  that turns up no `user_reachable` defect is the release candidate.
+- `in_prior_fix` — `yes` where the defect is in code written to answer an
+  earlier round. Four of the fifteen session-restore findings were, which is
+  why *review the fixes for a review's findings* is a rule. This should fall
+  across rounds; if it does not, the fixes are the problem.
+- `status` — `fixed`, `left`, `not_a_defect`, or `duplicate`.
+- `duplicate_of` — the key of the finding it repeats, where two auditors found
+  the same thing independently. Overlap is evidence, and this is where it is
+  counted.
+- `test` — the test that is red before the fix and green after.
+
+## Each round's assessment
+
+`round-<n>-assessment.md`, in the shape of
+`../session-restore-audit-assessment.md`: what each report found, what
+reproduced, what did not, what was fixed, what was left and why, and the shape
+of the round. It is written when all three reports are in, never before.
+
+## Round 0: the channel test, 2026-12-11
+
+Before any auditing, each auditor was asked to do four things and stop: quote a
+code that existed only in a file in its folder, confirm the app loaded and
+report its tab title, confirm one PubMed Central article opened, and write
+`findings_<auditor>_0.md` back into the same folder. The point was to separate
+a channel that never delivered from an auditor that found nothing — without
+it, silence in round 1 would have been unreadable.
+
+**All three passed.** Every token came back exact, so the read is real and not
+reconstructed; every one reported the tab title exactly; all three reached PMC;
+all three wrote genuine `.md` files rather than Google Docs. ChatGPT reads and
+writes Drive through its connector, Gemini through a `gdrive` CLI, Devin
+through a Drive MCP connector, and each has a browser and an HTTP fetch of its
+own.
+
+Three things it taught, which round 1's prompts carry:
+
+- **The first page load can take 15 to 30 seconds** and may time out. Connect
+  Cloud cold-starts the container. ChatGPT's first navigation timed out and
+  then succeeded; Devin saw a spinner for about 15 seconds before the startup
+  dialog. Unsaid, this would have produced three identical false findings about
+  the app being unreachable or slow.
+- **Table 1 of PMC12106900 is an image (`fx1.jpg`), not HTML text** (Gemini).
+  That is the oxytocin paper, and check 43 compares its parameters with the
+  Help page — so the numbers need the image or the PDF, on top of the already
+  recorded caution that the model comes from that paper's pharmacokinetic
+  appendix rather than its main text.
+- **Saving a downloaded file into Drive is still untested.** Round 0 did not
+  exercise it, and it is what checks 2D and 2E of the plan depend on. Round 1
+  asks for it but tolerates failure: if the report cannot be saved, its text is
+  pasted into the findings file instead.
+
+One thing to note about write scope. Devin reported, unprompted, that while
+setting its connector up — nineteen minutes before any prompt existed — it had
+created a test document in My Drive root and moved it to the bin. That was
+verified: it is there, trashed, and it is the only such file. The disclosure
+was accurate, and it confirms that an auditor holds write access to the whole
+of this Drive, which holds the paper archive. The instruction not to write
+outside its own folder is in every prompt from round 0 on, and it is a
+convention rather than a permission.

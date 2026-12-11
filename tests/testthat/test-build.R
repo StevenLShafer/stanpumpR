@@ -24,3 +24,73 @@ test_that("the installed package has a version and the label is one line", {
   expect_false(is.na(b$version))
   expect_match(b$label, "^stanpumpR \\S+, commit ")
 })
+
+# The soak deployment's marker (soakDeploy(), R/app_globals.R): a build number
+# for a host that publishes from git and so records no commit, which is what an
+# audit report has to name.  (Claude Code, 2026-12-11.)
+
+writeDeployJson <- function(text) {
+  path <- tempfile(fileext = ".json")
+  writeLines(text, path)
+  path
+}
+
+test_that("a soak marker is read only when it carries a build above zero", {
+  expect_null(soakDeploy(file.path(tempdir(), "no-such-deploy-file.json")))
+  expect_null(soakDeploy(NA_character_))
+  expect_null(soakDeploy(character(0)))
+
+  # The value the repository holds between audits: present, and no marker
+  expect_null(soakDeploy(writeDeployJson('{"soakBuild": 0, "soakRound": 0}')))
+
+  # Malformed, or a build that is not a number, is no marker rather than an error
+  expect_null(soakDeploy(writeDeployJson('{"soakBuild": ')))
+  expect_null(soakDeploy(writeDeployJson('{"soakBuild": "not a number"}')))
+  expect_null(soakDeploy(writeDeployJson('{"soakBuild": {"nested": 1}}')))
+  expect_null(soakDeploy(writeDeployJson('[1, 2, 3]')))
+  expect_null(soakDeploy(writeDeployJson('{"soakBuild": -2}')))
+
+  s <- soakDeploy(writeDeployJson(
+    '{"soakBuild": 3, "soakRound": 2, "soakPublished": "2026-12-14"}'))
+  expect_equal(s$build, 3L)
+  expect_equal(s$round, 2L)
+  expect_equal(s$published, "2026-12-14")
+
+  # A marker with no publish date is still a marker
+  s <- soakDeploy(writeDeployJson('{"soakBuild": 1}'))
+  expect_equal(s$build, 1L)
+  expect_true(is.na(s$round))
+  expect_true(is.na(s$published))
+})
+
+test_that("the label names the soak build where there is one, and is unchanged where there is not", {
+  desc <- list(Version = "1.2.3")
+
+  expect_equal(stanpumpRBuild(desc, config = NULL, soak = NULL)$label,
+               "stanpumpR 1.2.3, commit not recorded")
+
+  # The case this exists for: Connect Cloud, which records no commit
+  expect_equal(
+    stanpumpRBuild(desc, config = NULL,
+                   soak = list(build = 1L, round = 1L, published = "2026-12-11"))$label,
+    "stanpumpR 1.2.3, commit not recorded, soak build 1 of 2026-12-11")
+
+  # A commit and a soak build are not exclusive, and the commit still leads
+  expect_equal(
+    stanpumpRBuild(desc, config = list(commit = "4da8bf7abcdef0123456789"),
+                   soak = list(build = 2L, round = 1L, published = NA_character_))$label,
+    "stanpumpR 1.2.3, commit 4da8bf7, soak build 2")
+
+  expect_equal(stanpumpRBuild(desc, config = NULL, soak = NULL)$soak, NULL)
+})
+
+test_that("the shipped marker parses, and ships with no build", {
+  path <- system.file("extdata", "deploy.json", package = "stanpumpR")
+  skip_if(!nzchar(path), "deploy.json is not in the installed package")
+  value <- jsonlite::fromJSON(path, simplifyVector = TRUE)
+  expect_true(is.list(value))
+  expect_true(all(c("soakBuild", "soakRound", "soakPublished", "pendingDeploy") %in% names(value)))
+  # Bumped only in the commit before a republish of the soak; master holds 0,
+  # so a build installed from master never claims to be a soak build
+  expect_equal(as.integer(value$soakBuild), 0L)
+})
