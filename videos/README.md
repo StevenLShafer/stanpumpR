@@ -407,6 +407,27 @@ The file that this replaced had been measured by hand, and it was wrong in a
 way no reader could have seen: its panel box was the whole drawing, and its
 right edge sat about ten pixels inside the real one.
 
+### Looking at the finished film
+
+Playwright's bundled ffmpeg is what `assemble.mjs` runs, and it is a stripped
+build: it can MUX mp4 (libx264 and aac are in it) but it cannot DEMUX one.
+`ffprobe` or `ffmpeg -i` on the finished film through that binary reports
+`Invalid data found when processing input`, which looks exactly like a corrupt
+render and is not. Use a full ffmpeg for probing and for pulling frames; the
+film's own bytes are the check that settles it (`ftypisom\x00\x00\x02\x00isomiso2avc1mp41`
+at the head, and an `ilst` metadata atom at the tail, which ffmpeg writes only
+once the moov is in).
+
+The audio comes out of the assembly at 160 kb/s, which on a fourteen-minute
+film is 16 MB of a 36 MB file. For a copy to watch on a phone, re-encode the
+narration and copy the picture:
+
+```
+ffmpeg -i Episode_01.mp4 -c:v copy -c:a aac -b:a 64k -ac 1 -movflags +faststart out.mp4
+```
+
+36.4 MB to 25.8, at 1920x1080 with the picture untouched.
+
 ### Giving the plot the frame: `panels:`
 
 The plot is a card between two sidebars — the options at 300 px and the dose
