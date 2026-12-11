@@ -6,9 +6,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  estimatedMinutes, narrationWords, readManifest, repoRoot,
-  sourceHaystack, tokensIn, uiStrings, words, WORDS_PER_MINUTE
+  episodeVoices, estimatedMinutes, narrationWords, readManifest, repoRoot,
+  sceneSpeaker, sourceHaystack, tokensIn, uiStrings, words, WORDS_PER_MINUTE
 } from './manifest.mjs';
+import { approvalProblem } from './voice.mjs';
 
 const VALUE_SOURCES = ['drug', 'library', 'dose', 'scenario', 'engine'];
 
@@ -112,6 +113,31 @@ export function checkManifest(manifest, context) {
   const estimate = estimatedMinutes(manifest);
   if (estimate > limit) {
     errors.push(where(`runs about ${estimate.toFixed(1)} min against a ${limit} min ceiling (${narrationWords(manifest)} words); split the episode rather than extend it`));
+  }
+
+  // --- who speaks (Shafer, 2026-12-10) -----------------------------------
+  // An episode with two narrators has to say who they are and, where one of
+  // them speaks for a real person, that the person has approved their lines.
+  const voices = episodeVoices(manifest);
+  const several = Object.keys(manifest.voices || {}).length > 1;
+  for (const scene of scenes) {
+    if (!scene.speaker) continue;
+    if (!manifest.voices) {
+      errors.push(where(`scene "${scene.id}" names the speaker "${scene.speaker}" and the episode declares no \`voices:\``));
+    } else if (!sceneSpeaker(manifest, scene)) {
+      errors.push(where(`scene "${scene.id}" is spoken by "${scene.speaker}", who is not one of ${Object.keys(voices).join(', ')}`));
+    }
+  }
+  for (const voice of Object.values(manifest.voices ? voices : {})) {
+    const refused = approvalProblem(voice);
+    // A warning and not an error: a storyboard is drafted before it is
+    // approved, and --check is what a draft is read with.  The voice stage
+    // is where it becomes a refusal, because that is where the words would
+    // be put into a real person's mouth.
+    if (refused) warnings.push(where(refused));
+    if (several && !voice.for && !voice.speaker) {
+      warnings.push(where(`\`voices.${voice.key}\` says neither who speaks nor who they speak for`));
+    }
   }
 
   // --- the documentation it must stay true to (Shafer, 2026-12-09) -------

@@ -53,6 +53,48 @@ dose table is empty; `waitIdle()` treats a `validate(need(...))` message as a
 settled state, since no image is coming. Without that, the first scene waited
 two minutes and then aborted the render.
 
+### Two narrators
+
+An episode may have more than one voice (Shafer, 2026-12-10: his narrator and
+Tom Henthorn's, talking to each other and to the viewer). Each is declared
+once in the frontmatter and a scene names one in prose:
+
+```yaml
+voices:
+  claude:
+    speaker: Claude Shafer
+    for: Steven L. Shafer
+    self: true
+    id: ${CLAUDE_SHAFER_VOICE_ID}
+  tom:
+    speaker: Claude Henthorn
+    for: Thomas K. Henthorn
+    approved: false
+    id: ${TOM_HENTHORN_VOICE_ID}
+```
+
+```markdown
+**Speaker.** Tom
+```
+
+A scene that names nobody is the first voice declared, so a one-narrator
+episode needs neither block. The name may be the key (`tom`), the first name,
+or the name on screen. A speaker nobody declared is an error and never a
+fallback: a Tom line spoken in Claude Shafer's voice is a worse failure than
+a build that stops, because nobody would notice until the film was watched.
+For the same reason a second voice's `id:` has no fallback — if
+`TOM_HENTHORN_VOICE_ID` is unset the build says so and stops. In an episode
+with two voices the captions name the speaker on the first line of each
+scene, which is the only way a deaf viewer can follow a conversation.
+
+**`approved:` is not paperwork.** A voice with a `for:` speaks in a real
+person's name, in a voice built to sound like them, and those words are put
+in their mouth in public. `--check` warns while a storyboard is a draft; the
+voice stage *refuses to synthesize* an unapproved person's lines. Set
+`approved: true` when that person has read the script — not when you are
+confident they would agree with it. The author of the series does not approve
+himself (`self: true`).
+
 Everything that is not a directive is spoken, in order, as written. The
 frontmatter carries the episode's identity, the scenario it loads, the
 `documents:` it must stay true to, and the `values:` resolved from the package.

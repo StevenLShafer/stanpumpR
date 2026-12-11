@@ -10,7 +10,10 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { interpolate, repoRoot, spokenText, words, WORDS_PER_MINUTE, writtenText } from './manifest.mjs';
+import {
+  episodeVoices, interpolate, repoRoot, sceneSpeaker, speakerLabel, spokenText, words,
+  WORDS_PER_MINUTE, writtenText
+} from './manifest.mjs';
 import { loadEnvFile } from './env.mjs';
 import { mp3DurationMs } from './mp3.mjs';
 
@@ -227,12 +230,67 @@ export async function synthesize(text, voiceId, { dryRun = false } = {}) {
   return { file, key, cached: false, durationMs: d.ms, measured: d.measured };
 }
 
+// The voice a declaration resolves to.  `id:` may name an environment
+// variable (`${TOM_HENTHORN_VOICE_ID}`), which is how a voice id that is not
+// yet made stays out of the source without becoming a silent default.
+//
+// There is deliberately NO fallback from one speaker to another: a Tom line
+// spoken in Claude Shafer's voice is a worse failure than a build that stops,
+// because it is one nobody would notice until the film was watched.  The
+// episode's FIRST voice may fall back to voice.json, which is the narrator
+// the series already has.
+export function voiceIdFor(voice, { primary = false } = {}) {
+  const named = String(voice?.id || '').trim();
+  const fromEnv = named.match(/^\$\{([A-Z0-9_]+)\}$/);
+  if (fromEnv) {
+    const value = process.env[fromEnv[1]];
+    if (value) return value.trim();
+  } else if (named) {
+    return named;
+  }
+  if (primary && process.env.CLAUDE_SHAFER_VOICE_ID) return process.env.CLAUDE_SHAFER_VOICE_ID.trim();
+  if (primary) return voiceConfig().voice || '';
+  return '';
+}
+
+// A voice that speaks for a real person, in that person's name, may not be
+// synthesized until that person has approved the words.  `approved: true` in
+// the declaration is the record of it, and the episode's own author is not
+// asked to approve himself (`for:` matching the series' author).
+export function approvalProblem(voice) {
+  const person = String(voice?.for || '').trim();
+  if (!person) return null;
+  if (voice.approved === true) return null;
+  if (voice.self === true) return null;
+  return `${voice.speaker || voice.key} speaks for ${person}, whose lines are not marked ` +
+         'approved: no line attributed to a real person is spoken until they have read it ' +
+         '(set `approved: true` in `voices:` once they have)';
+}
+
 export async function narrate(manifest, values, options = {}) {
-  const voiceId = process.env.CLAUDE_SHAFER_VOICE_ID ||
-    (manifest.voice?.id && !String(manifest.voice.id).includes('${') ? manifest.voice.id : '') ||
-    voiceConfig().voice || '';
+  const voices = episodeVoices(manifest);
+  const first = Object.keys(voices)[0];
+  const ids = new Map();
+  for (const [key, voice] of Object.entries(voices)) {
+    ids.set(key, voiceIdFor(voice, { primary: key === first }));
+  }
   const clips = [];
   for (const scene of manifest.scenes || []) {
+    const voice = sceneSpeaker(manifest, scene);
+    if (!voice) {
+      throw new Error(
+        `scene "${scene.id}" is spoken by "${scene.speaker}", who is not declared in \`voices:\``
+      );
+    }
+    const voiceId = ids.get(voice.key);
+    if (!voiceId) {
+      throw new Error(
+        `scene "${scene.id}" is spoken by ${voice.speaker || voice.key}, whose voice id is not set ` +
+        `(\`voices.${voice.key}.id\` is "${voice.id || ''}")`
+      );
+    }
+    const refused = approvalProblem(voice);
+    if (refused && !options.dryRun) throw new Error(`scene "${scene.id}": ${refused}`);
     // `text` is what the caption shows; `spoken` is what the voice is given,
     // and they differ only where a scene writes [written|spoken]. The audio
     // cache is keyed on the SPOKEN form, which is what the recording depends
@@ -240,7 +298,10 @@ export async function narrate(manifest, values, options = {}) {
     const written = writtenText(interpolate(scene.narration || '', values));
     const spoken = spokenText(interpolate(scene.narration || '', values));
     const clip = await synthesize(spoken, voiceId, options);
-    clips.push({ scene: scene.id, text: written, spoken, ...clip });
+    clips.push({
+      scene: scene.id, text: written, spoken,
+      speaker: voice.key, label: speakerLabel(manifest, scene), ...clip
+    });
   }
   // A take whose clips were only estimated cannot carry the sync promise.
   // Say so once, here, rather than letting the timeline claim it measured.

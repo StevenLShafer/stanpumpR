@@ -44,7 +44,11 @@ const DIRECTIVES = new Map([
   ['on screen', 'onScreen'],
   ['camera', 'actions'],     // `focus:` — where the camera is (§3.4)
   ['action', 'actions'],
-  ['hold', 'hold']
+  ['hold', 'hold'],
+  // Who is speaking, in an episode with more than one narrator.  Plain prose
+  // rather than an operand, because a two-handed episode writes it on nearly
+  // every scene and `**Speaker.** Tom` reads as a script should.
+  ['speaker', 'speaker']
 ]);
 
 // The frontmatter is YAML, and R's `yaml` is the one YAML parser this pipeline
@@ -154,6 +158,10 @@ export function readStoryboard(file) {
       if (!name) { narration.push(line); continue; }
 
       const rest = directive[2].trim();
+      if (name === 'speaker') {
+        scene.speaker = rest.replace(/[`*]/g, '').replace(/\.$/, '').trim();
+        continue;
+      }
       if (name === 'onScreen') {
         scene.onScreen = `${scene.onScreen} ${rest}`.trim();
         continue;

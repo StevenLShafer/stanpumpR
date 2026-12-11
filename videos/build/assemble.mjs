@@ -73,10 +73,16 @@ export function subtitles(timeline, clips) {
       .filter(Boolean);
     const total = sentences.reduce((n, s) => n + s.split(/\s+/).length, 0) || 1;
     let at = step.atMs;
+    // In an episode with two narrators the caption says who is speaking, on
+    // the first line of each scene -- the convention a screenplay uses, and
+    // the only way a deaf viewer can follow a conversation.  narrate() puts
+    // the label on the clip; one narrator sets none and nothing changes.
+    let label = clip.label || '';
     for (const sentence of sentences) {
       const share = sentence.split(/\s+/).length / total;
       const ms = Math.max(900, Math.round(step.narrationMs * share));
-      cues.push({ start: at, end: at + ms, text: sentence });
+      cues.push({ start: at, end: at + ms, text: label ? `${label}: ${sentence}` : sentence });
+      label = '';
       at += ms;
     }
   }

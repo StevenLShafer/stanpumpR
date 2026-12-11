@@ -146,6 +146,61 @@ export function words(text) {
   return writtenText(text).trim().split(/\s+/).filter(Boolean).length;
 }
 
+// --- who is speaking ---------------------------------------------------------
+//
+// An episode may have more than one narrator (Shafer, 2026-12-10: two voices,
+// his and Tom Henthorn's, talking to each other and to the viewer).  Each is
+// declared once in `voices:`; a scene names one with `**Speaker.** Tom`, and a
+// scene that names nobody is the episode's first-declared voice.
+//
+// A voice that speaks FOR A REAL PERSON other than the author is the whole
+// reason this is a declaration and not a convention.  Putting words into a
+// living colleague's mouth, in a voice built to sound like him, is something
+// only he can authorise, so the declaration carries `approved:` and the voice
+// stage refuses to synthesize an unapproved person's lines (voice.mjs).  The
+// gate is cheap and the alternative is not.
+export function episodeVoices(manifest) {
+  const declared = manifest.voices || {};
+  const keys = Object.keys(declared);
+  if (!keys.length) {
+    // One narrator, declared the old way: `voice:` at the top level.
+    return { '': { key: '', ...(manifest.voice || {}) } };
+  }
+  const out = {};
+  for (const key of keys) out[key] = { key, ...(declared[key] || {}) };
+  return out;
+}
+
+// The speaker a scene is in, resolved against the declarations.  Matching is
+// case-insensitive and accepts either the key (`tom`) or the name the viewer
+// hears (`Claude Henthorn`), because a storyboard is prose first.
+export function sceneSpeaker(manifest, scene) {
+  const voices = episodeVoices(manifest);
+  const keys = Object.keys(voices);
+  const named = String(scene?.speaker || '').trim();
+  if (!named) return voices[keys[0]];
+  const want = named.toLowerCase();
+  for (const key of keys) {
+    const v = voices[key];
+    if (key.toLowerCase() === want) return v;
+    if (String(v.speaker || '').toLowerCase() === want) return v;
+    if (String(v.for || '').toLowerCase() === want) return v;
+    // "Tom" for "Tom Henthorn", which is how a script refers to a person.
+    if (String(v.for || '').toLowerCase().split(/\s+/)[0] === want) return v;
+    if (String(v.speaker || '').toLowerCase().split(/\s+/).slice(-1)[0] === want) return v;
+  }
+  return null;
+}
+
+// The short name a caption puts in front of a line, in an episode where more
+// than one person speaks.  One narrator needs none.
+export function speakerLabel(manifest, scene) {
+  if (Object.keys(episodeVoices(manifest)).length < 2) return '';
+  const voice = sceneSpeaker(manifest, scene);
+  const name = String(voice?.for || voice?.speaker || voice?.key || '').trim();
+  return name ? name.split(/\s+/)[0].toUpperCase() : '';
+}
+
 export function narrationWords(manifest) {
   return (manifest.scenes || []).reduce((n, s) => n + words(s.narration || ''), 0);
 }

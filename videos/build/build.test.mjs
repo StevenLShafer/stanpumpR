@@ -21,9 +21,10 @@ import {
   INTENDED_USE
 } from './assemble.mjs';
 import {
-  estimatedMinutes, hasSayAs, sceneSeconds, spokenText, uiStrings, words, writtenText,
-  WORDS_PER_MINUTE
+  episodeVoices, estimatedMinutes, hasSayAs, sceneSeconds, sceneSpeaker, speakerLabel,
+  spokenText, uiStrings, words, writtenText, WORDS_PER_MINUTE
 } from './manifest.mjs';
+import { approvalProblem, voiceIdFor } from './voice.mjs';
 import { envFilePath, loadEnvFile, parseEnvFile } from './env.mjs';
 import { readFileSync } from 'node:fs';
 import { repoRoot } from './manifest.mjs';
@@ -758,4 +759,66 @@ test('the R mirror speaks at the same rate as the estimate', () => {
   const hit = r.match(/VIDEO_WORDS_PER_MINUTE\s*<-\s*(\d+)/);
   assert.ok(hit, 'the R suite declares VIDEO_WORDS_PER_MINUTE');
   assert.equal(Number(hit[1]), WORDS_PER_MINUTE);
+});
+
+
+// --- two narrators (Shafer, 2026-12-10) --------------------------------------
+
+const TWO = {
+  voices: {
+    claude: { speaker: 'Claude Shafer', for: 'Steven L. Shafer', self: true, id: 'VOICE-A' },
+    tom: { speaker: 'Claude Henthorn', for: 'Thomas K. Henthorn', approved: true, id: 'VOICE-B' }
+  }
+};
+
+test('a scene that names nobody is spoken by the first voice declared', () => {
+  assert.equal(sceneSpeaker(TWO, { id: 'a' }).key, 'claude');
+});
+
+test('a speaker is named by key, by first name, or by the name on screen', () => {
+  for (const named of ['tom', 'Tom', 'TOM', 'Thomas K. Henthorn', 'Claude Henthorn', 'Henthorn']) {
+    assert.equal(sceneSpeaker(TWO, { speaker: named })?.key, 'tom', named);
+  }
+});
+
+test('a speaker nobody declared resolves to nobody, rather than to the narrator', () => {
+  // The failure that matters: silently falling back would put Tom's words in
+  // Claude Shafer's voice, which nobody would notice until it was watched.
+  assert.equal(sceneSpeaker(TWO, { speaker: 'Charles' }), null);
+});
+
+test('one narrator needs no caption label; two do', () => {
+  assert.equal(speakerLabel({ voice: { id: 'x' } }, {}), '');
+  assert.equal(speakerLabel(TWO, { speaker: 'tom' }), 'THOMAS');
+  assert.equal(speakerLabel(TWO, {}), 'STEVEN');
+});
+
+test('an episode with no `voices:` still has one', () => {
+  const voices = episodeVoices({ voice: { id: 'x', register: 'y' } });
+  assert.deepEqual(Object.keys(voices), ['']);
+  assert.equal(voices[''].id, 'x');
+});
+
+test('a voice id may come from the environment, and never from another speaker', () => {
+  const before = process.env.TEST_VIDEO_VOICE;
+  try {
+    process.env.TEST_VIDEO_VOICE = 'from-the-environment';
+    assert.equal(voiceIdFor({ id: '${TEST_VIDEO_VOICE}' }), 'from-the-environment');
+    delete process.env.TEST_VIDEO_VOICE;
+    // Unset, for a voice that is not the episode's first: no id, so the build
+    // stops rather than speaking one person's lines in another's voice.
+    assert.equal(voiceIdFor({ id: '${TEST_VIDEO_VOICE}' }), '');
+  } finally {
+    if (before === undefined) delete process.env.TEST_VIDEO_VOICE;
+    else process.env.TEST_VIDEO_VOICE = before;
+  }
+});
+
+test("a real person's lines are not spoken until they have approved them", () => {
+  assert.ok(approvalProblem({ key: 'tom', speaker: 'Claude Henthorn', for: 'Thomas K. Henthorn' }));
+  assert.equal(approvalProblem({ for: 'Thomas K. Henthorn', approved: true }), null);
+  // The author of the series is not asked to approve himself ...
+  assert.equal(approvalProblem({ for: 'Steven L. Shafer', self: true }), null);
+  // ... and a voice that speaks for nobody in particular needs no approval.
+  assert.equal(approvalProblem({ speaker: 'Narrator' }), null);
 });
