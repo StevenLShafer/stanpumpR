@@ -3,13 +3,14 @@
 > **For the sender, before this is sent (delete this box from the copy you send).**
 > 1. Decide the address the auditor drives and write it into section 1: production is <https://stanpumpr.io>; a soak deployment has an address of its own. Open it, hover over the **Source** link, and record the commit in its tooltip, so a finding can be tied to a build.
 > 2. Send **no files and no repository link**. That is the point of this audit, and section 2 tells the auditor so.
-> 3. **Decide where section 7, the ten concurrent sessions, may run.** A soak deployment is the right target: ten sessions on production compete with clinicians for the same workers. If production is the only address you have, say so in section 7 and name a quiet hour — the usage workflow reports which hours are quietest.
-> 4. If the auditor has no browser of its own, it cannot do this audit. It cannot do section 7 at all without one that can hold ten independent sessions. Do not substitute a source review; there are separate prompts for that.
-> 5. Nothing here is copyrighted or confidential: stanpumpR is MIT and the app is public. No retention check is needed, because nothing is uploaded.
+> 3. **Turn the shared Paper Review key on before you send this, and off again afterwards.** Section 8 runs five reviews. Set the deployment's `paper_review_shared_key` to `true` (or remove it) so the auditor needs no key of its own — never give an auditor an API key — and put it back to `false` when the audit is done. Five reviews count 5 of the 200 a month, and the Console spend limit on the key is the backstop.
+> 4. **Decide where section 7, the ten concurrent sessions, may run.** A soak deployment is the right target: ten sessions on production compete with clinicians for the same workers. If production is the only address you have, say so in section 7 and name a quiet hour — the usage workflow reports which hours are quietest.
+> 5. If the auditor has no browser of its own, it cannot do this audit. It cannot do section 7 at all without one that can hold ten independent sessions. Do not substitute a source review; there are separate prompts for that.
+> 6. Nothing here is copyrighted or confidential: stanpumpR is MIT and the app is public. No retention check is needed, because nothing is uploaded.
 
 You are one of several independent auditors. The others are different AI systems; you will not see their reports, and they will not see yours.
 
-Your report goes to Claude, which wrote this program. **Claude reproduces every claim before anything is changed.** A claim it cannot reproduce costs time and is set aside, so section 8, the rules of evidence, matters more than the number of findings. Earlier audits of this program have had real substance and wrong detail in the same finding — invented line numbers, invented quotations, a mechanism that was not the one at work — so state only what you saw, and say plainly when you are inferring.
+Your report goes to Claude, which wrote this program. **Claude reproduces every claim before anything is changed.** A claim it cannot reproduce costs time and is set aside, so section 9, the rules of evidence, matters more than the number of findings. Earlier audits of this program have had real substance and wrong detail in the same finding — invented line numbers, invented quotations, a mechanism that was not the one at work — so state only what you saw, and say plainly when you are inferring.
 
 ---
 
@@ -54,7 +55,7 @@ F3 and F5 are the ones earlier audits of this kind missed. Spend your time there
 
 ## 4. Rules of engagement
 
-- **Do not run Single Paper Review on the operator's shared key.** Each review costs real money and the shared key is capped at 200 a month. Look at the tab, read what it says, and stop before Review unless you supply your own key.
+- **Single Paper Review: exactly five reviews, in section 8, and no more.** Each costs real money. Never enter an API key of your own, and never ask anyone for one.
 - **Do not send email to anyone but yourself** from the Export panel.
 - **Do not enter real patient data.** The program collects none; keep it that way.
 - **Ten sessions is the test in section 7; a load test is not.** Ten people using the program is ordinary use and is asked for. Hundreds of requests a second is not, and would degrade the thing you are measuring and the service of real users.
@@ -201,7 +202,46 @@ times, and what each session did.
 
 ---
 
-## 8. Rules of evidence
+## 8. Single Paper Review: five papers
+
+The tab sends one manuscript to the Claude API, reads a pharmacokinetic model
+out of it and checks that model. Each review is a large, slow, paid call —
+high effort, a 128,000-token budget, often several minutes — so this section
+is **exactly five reviews and no more**. Count them.
+
+Use **open-access papers you fetch yourself** (PubMed Central). Upload nothing
+confidential, nothing behind a paywall and nothing given to you for another
+purpose. Make at least one of the five a pharmacokinetic study of a drug that
+has its own page in the Help tab, so you can compare what the review extracts
+against what the program already says about that drug.
+
+35. **Watch the count.** Note "Reviews left this month" before you start and
+    after each review. It must fall by exactly one per review — no more, and
+    not zero. A count that does not move, or moves by two, is F3.
+36. **One review end to end.** Upload, consent, Review. Record the wall time.
+    When it finishes: does every section of the report have content, are the
+    extraction tables populated, and does it name the paper you gave it?
+37. **The late offer.** A review past ten minutes offers to stop and run a
+    quick review instead. If one does, take that offer **once**, and say
+    whether the quick report arrives and is marked as quick. Never take it on
+    more than one.
+38. **Both downloads.** Download the report as HTML and as Word, open each,
+    and say whether they carry the same findings.
+39. **Replacing an upload.** Choose a manuscript, then choose a *different*
+    one before pressing Review. The program must review the second. If it
+    reviews the first, that is a confidentiality failure and the most
+    important thing you could find here.
+40. **Discard.** After a review, Discard must clear both file fields and leave
+    nothing of the manuscript on screen.
+41. **Against the Help page.** For the paper whose drug has a Help page,
+    compare the volumes, clearances and any effect-site constant the review
+    reports with that page. They need not agree — the paper may not be the
+    source the program uses — but a disagreement beyond about tenfold, or a
+    parameter in units the other does not use, is worth reporting.
+
+---
+
+## 9. Rules of evidence
 
 Every finding gets all of this, or it cannot be reproduced and will be set aside:
 
@@ -218,7 +258,7 @@ Do not report anything you did not see yourself. If you believe something is wro
 
 ---
 
-## 9. Out of scope, and already decided
+## 10. Out of scope, and already decided
 
 Do not report these; they are known, and were decided deliberately.
 
@@ -232,13 +272,13 @@ Do not report these; they are known, and were decided deliberately.
 
 ---
 
-## 10. What this audit does not cover
+## 11. What this audit does not cover
 
 So that nobody mistakes it for complete:
 
 - **Scale beyond ten.** Section 7 is ten people using the program, not a load test; how it behaves under a hundred is a different exercise.
 - **Days, not hours.** Section 7 leaves ten sessions for an hour. What happens overnight is not covered.
 - **Other browsers and devices**, unless you say which you used.
-- **Email and Single Paper Review**, which section 4 puts out of bounds.
+- **Email**, which section 4 puts out of bounds.
 
-If you have time left after sections 5, 6 and 7, say so in your report rather than filling it with more boundary-value typing: earlier audits found that ground already hardened.
+If you have time left after sections 5 to 8, say so in your report rather than filling it with more boundary-value typing: earlier audits found that ground already hardened.
