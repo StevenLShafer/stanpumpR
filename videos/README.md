@@ -128,15 +128,27 @@ twelve-minute 1080p render is the difference between minutes and an afternoon.
 It needs libx264, libmp3lame, aac, and `drawtext` (so freetype), which the GPL
 static builds have; `ffmpeg -encoders` and `-filters` will say.
 
-`VIDEO_FFMPEG` and `VIDEO_CHROMIUM` name particular binaries. Playwright
-bundles an ffmpeg and `ffmpegPath()` will fall back to it, which is what lets
+`VIDEO_FFMPEG` and `VIDEO_CHROMIUM` name particular binaries. Playwright also
+bundles an ffmpeg, and `ffmpegPath()` falls back to it, which is what lets
 `--capture` record on a machine whose browser-asset CDN is unreachable. **But
-that build is minimal**: it demuxes only webm and matroska, muxes only webm and
-image2, and carries no audio decoder whatever, because all it exists for is
-turning Playwright's own recording into a `.webm`. It can record the silent
-cut. It cannot measure a clip and it cannot assemble an episode. `--assemble`
-therefore needs a real ffmpeg, and `ffmpegHasAudio()` is how the build can tell
-the difference rather than producing something quietly wrong.
+that build is minimal**: it is configured `--disable-everything` with `pad`,
+`crop` and `scale`, muxes webm and image2, and carries no audio at all, because
+all it exists for is turning Playwright's own recording into a `.webm`. It can
+record the silent cut. It cannot measure a clip and it cannot assemble an
+episode.
+
+It is the **last** resort, and for a while it was the first: `ffmpegPath()`
+looked in Playwright's cache before the PATH, so installing a full ffmpeg
+changed nothing and the build quietly kept using the one that cannot finish.
+A whole render went to the capture — thirteen minutes of real-time playback —
+and fell over in the assembly on a missing `adelay`. Two things stop that
+happening again. `ffmpegPath()` prefers an ffmpeg on the PATH that can
+actually do the work, and `--assemble` asks `ffmpegCanAssemble()` **before the
+capture starts**, so a build that cannot finish says so in a second rather
+than at the end. That check tests what the assembly uses — the `adelay`,
+`amix`, `drawtext` and `scale` filters, an mp3 decoder, libx264, and aac or
+libmp3lame — not merely whether a clip can be read, which is what the older
+`ffmpegHasAudio()` tested and was not enough to catch this.
 
 `VIDEO_PRESET` and `VIDEO_CRF` set the x264 preset and quality, and default to
 `slow` and `20`: a film published once and watched many times should be encoded

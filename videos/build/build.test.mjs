@@ -22,7 +22,7 @@ import {
 } from './assemble.mjs';
 import { envFilePath, loadEnvFile, parseEnvFile } from './env.mjs';
 import { frameHeader, id3Size, mp3DurationMs } from './mp3.mjs';
-import { parseFfmpegDuration } from './voice.mjs';
+import { ffmpegCanAssemble, parseFfmpegDuration, playwrightFfmpeg } from './voice.mjs';
 
 const manifest = {
   episode: 99,
@@ -632,4 +632,18 @@ test('a draft is the capture\'s own size, encoded fast; the real thing is not', 
   const wide = stripLines(INTENDED_USE, 1920);
   const narrow = stripLines(INTENDED_USE, 1280);
   assert.ok(narrow.length > wide.length, 'a narrower frame takes more lines');
+});
+
+test("Playwright's own ffmpeg is refused for an assembly", () => {
+  // It is built --disable-everything with pad, crop and scale: right for
+  // turning its own recording into a webm, and unable to mix narration. It
+  // used to be PREFERRED over an ffmpeg on the PATH, so a render spent the
+  // whole thirteen-minute capture before failing on a missing `adelay`.
+  const exe = playwrightFfmpeg();
+  if (!exe) return;                       // not installed here; nothing to assert
+  assert.equal(ffmpegCanAssemble(exe), false);
+});
+
+test('an ffmpeg that is not there cannot assemble', () => {
+  assert.equal(ffmpegCanAssemble('no-such-ffmpeg-at-all'), false);
 });

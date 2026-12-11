@@ -31,7 +31,12 @@
     4  the ke0 arrow -- and, under it, the brain filling slowly while the
        plasma falls, which is the lag the whole episode is about
 
-  Designed at 1280x720, the capture's own CSS viewport.
+  Designed at 1280x720, the capture's own CSS viewport -- and ABOVE y=620 of
+  it, because the intended-use statement is burnt into the bottom of every
+  frame and is proportionally taller in a 720p draft (three wrapped lines)
+  than at 1080p (two). The first cut of this drawing ran the ke0 arrow to
+  y=690 and the film put the strip straight through the one label the beat is
+  named after.
 -->
 <html lang="en">
 <head>
@@ -58,7 +63,7 @@
      scales about the effect site's own centre so the compartment appears to
      open out rather than simply switch on. */
   .later { opacity: 0; transition: opacity 600ms ease-in-out; }
-  .grow  { opacity: 0; transform: scale(0.7); transform-origin: 1005px 500px;
+  .grow  { opacity: 0; transform: scale(0.7); transform-origin: 1005px 450px;
            transition: opacity 900ms ease-out, transform 1400ms cubic-bezier(.2,.8,.3,1); }
 
   body[data-stage="2"] .at2,
@@ -99,7 +104,7 @@
       <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--ink)"/>
     </marker>
     <clipPath id="centralClip"><rect x="497" y="172" width="286" height="146" rx="12"/></clipPath>
-    <clipPath id="effectClip"><rect x="862" y="452" width="286" height="136" rx="12"/></clipPath>
+    <clipPath id="effectClip"><rect x="862" y="402" width="286" height="136" rx="12"/></clipPath>
   </defs>
 
   <!-- the shallow tissues -->
@@ -134,19 +139,19 @@
   <text class="caption later at2" x="640" y="92">Almost nothing acts here</text>
 
   <!-- into the effect site -->
-  <path class="flow later at3" d="M 790 300 C 850 340, 860 400, 905 442"/>
+  <path class="flow later at3" d="M 790 300 C 848 328, 858 366, 905 392"/>
 
   <g class="grow at3">
-    <text class="box-name" x="1005" y="412">Effect site</text>
-    <text class="box-sub"  x="1005" y="438">the brain</text>
-    <rect class="box-face" x="860" y="450" width="290" height="140" rx="14"/>
-    <rect id="effectDrug" class="drug" x="862" y="588" width="286" height="0" clip-path="url(#effectClip)"/>
+    <text class="box-name" x="1005" y="362">Effect site</text>
+    <text class="box-sub"  x="1005" y="388">the brain</text>
+    <rect class="box-face" x="860" y="400" width="290" height="140" rx="14"/>
+    <rect id="effectDrug" class="drug" x="862" y="538" width="286" height="0" clip-path="url(#effectClip)"/>
   </g>
 
   <!-- out of it again, which is what sets the speed -->
   <g class="later at4">
-    <path class="flow" d="M 1005 600 L 1005 690"/>
-    <text class="rate" x="1030" y="655">k<tspan class="sub" dy="6">e0</tspan></text>
+    <path class="flow" d="M 1005 550 L 1005 614"/>
+    <text class="rate" x="1030" y="590">k<tspan class="sub" dy="6">e0</tspan></text>
   </g>
 </svg>
 
@@ -154,7 +159,7 @@
   // The capture calls this; nothing here runs on its own, so a frame is only
   // ever mid-transition because the build asked for it to be.
   const CENTRAL = { floor: 318, height: 146 };
-  const EFFECT  = { floor: 588, height: 136 };
+  const EFFECT  = { floor: 538, height: 136 };
 
   function fill(el, box, fraction) {
     const h = Math.max(0, Math.min(1, fraction)) * box.height;

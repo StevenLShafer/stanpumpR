@@ -47,8 +47,15 @@ export function cacheKey(text, voiceId) {
 // recorder, and on a machine whose browser-asset CDN is unreachable that is
 // the only one there is -- so look for it before giving up.  VIDEO_FFMPEG
 // overrides.
-export function ffmpegPath() {
-  if (process.env.VIDEO_FFMPEG) return process.env.VIDEO_FFMPEG;
+// Playwright's bundled ffmpeg is the LAST resort, not the first.
+//
+// It used to be the first, and an ffmpeg installed on the PATH was therefore
+// ignored: a whole render went to the capture, took thirteen minutes of
+// real-time playback, and only then failed in the assembly, because
+// Playwright builds its copy `--disable-everything` with pad, crop and scale
+// and no audio of any kind. It is exactly right for turning its own recording
+// into a webm and cannot assemble an episode.
+export function playwrightFfmpeg() {
   const cache = join(homedir(), 'AppData', 'Local', 'ms-playwright');
   try {
     for (const dir of readdirSync(cache).filter(n => n.startsWith('ffmpeg-')).sort().reverse()) {
@@ -58,7 +65,57 @@ export function ffmpegPath() {
       }
     }
   } catch {}
-  return 'ffmpeg';
+  return null;
+}
+
+export function ffmpegPath() {
+  if (process.env.VIDEO_FFMPEG) return process.env.VIDEO_FFMPEG;
+  // A real one on the PATH, if it is there and can do the work.
+  if (ffmpegCanAssemble('ffmpeg')) return 'ffmpeg';
+  return playwrightFfmpeg() || 'ffmpeg';
+}
+
+// Everything the assembly actually asks of ffmpeg, asked of it up front.
+//
+// `ffmpegHasAudio()` below tests for an mp3 decoder, which was not enough:
+// the build that failed got as far as parsing the filter graph and fell over
+// on `adelay`, a filter it does not carry. So check the filters the narration
+// mix is built from, and the encoders the file is written with, not just the
+// ability to read a clip.
+const assembleCache = new Map();
+
+export function ffmpegCanAssemble(exe) {
+  const key = String(exe);
+  if (assembleCache.has(key)) return assembleCache.get(key);
+  const ask = args => {
+    const r = spawnSync(exe, ['-hide_banner', ...args], { encoding: 'utf8' });
+    if (r.error) return '';
+    return String(r.stdout || '') + String(r.stderr || '');
+  };
+  const filters = ask(['-filters']);
+  const decoders = ask(['-decoders']);
+  const encoders = ask(['-encoders']);
+  const ok = Boolean(filters) &&
+    /\badelay\b/.test(filters) && /\bamix\b/.test(filters) &&
+    /\bdrawtext\b/.test(filters) && /\bscale\b/.test(filters) &&
+    /\bmp3\b/.test(decoders) &&
+    /\blibx264\b/.test(encoders) && /\b(aac|libmp3lame)\b/.test(encoders);
+  assembleCache.set(key, ok);
+  return ok;
+}
+
+// What to tell somebody whose ffmpeg cannot do it.
+export function ffmpegAdvice(exe) {
+  const playwright = playwrightFfmpeg();
+  const isPlaywright = playwright && String(exe) === playwright;
+  return [
+    `ffmpeg at ${exe} cannot assemble an episode.`,
+    isPlaywright
+      ? "That is Playwright's own build, which carries no audio and almost no filters."
+      : 'It is missing the audio filters or encoders the assembly needs.',
+    'Install a full ffmpeg (videos/README.md) and put it on the PATH, or point',
+    'VIDEO_FFMPEG at one.'
+  ].join('\n  ');
 }
 
 // Can this ffmpeg read an mp3 at all?

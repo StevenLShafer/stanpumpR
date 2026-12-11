@@ -33,6 +33,11 @@ half a render.
 
 - Design at **1280×720**, the capture's own CSS viewport. The frame is
   1920×1080 at a browser zoom of 1.5.
+- **Keep every mark above y=620.** The intended-use statement is burnt into
+  the bottom of every frame, and it is proportionally *taller* in a 720p draft
+  (three wrapped lines, 88 px) than at 1080p (two lines, 68 px). The first cut
+  of `effect-site.html` ran its `ke0` arrow to y=690, and the film put the
+  strip straight through the one label that beat is named after.
 - Type no smaller than about 19 px at that size. These are watched on a laptop
   in a break room.
 - **Label a gauge above it, not inside it.** The first version of

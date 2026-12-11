@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { episodeFiles, expandEnv, interpolate, narrationWords, readManifest, repoRoot, rscript } from './manifest.mjs';
 import { checkAll } from './check.mjs';
-import { narrate } from './voice.mjs';
+import { ffmpegAdvice, ffmpegCanAssemble, ffmpegPath, narrate } from './voice.mjs';
 import { buildTimeline, capture, staleNarration } from './capture.mjs';
 import { assemble, writeSubtitles } from './assemble.mjs';
 
@@ -158,6 +158,16 @@ async function main() {
         writeArtifact(nn, 'values', values);
       }
       for (const [k, v] of Object.entries(values)) console.log(`    ${k} = ${v}`);
+    }
+
+    // Ask ffmpeg whether it can finish the job BEFORE spending the capture on
+    // it. The capture plays the episode in real time -- thirteen minutes for
+    // this one -- and a render that falls over in the assembly afterwards has
+    // burnt all of it to discover something knowable at the start.
+    if (args.stages.has('assemble')) {
+      const exe = ffmpegPath();
+      if (!ffmpegCanAssemble(exe)) throw new Error(ffmpegAdvice(exe));
+      console.log(`  ffmpeg: ${exe}`);
     }
 
     const clips = await narrate(manifest, values, { dryRun: planOnly || !args.stages.has('audio') });
