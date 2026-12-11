@@ -1,10 +1,10 @@
 # Adversarial audit of stanpumpR's user interface, from the outside
 
 > **For the sender, before this is sent (delete this box from the copy you send).**
-> 1. Decide the address the auditor drives and write it into section 1: production is <https://stanpumpr.io>; a soak deployment has an address of its own. Open it, hover over the **Source** link, and record the commit in its tooltip, so a finding can be tied to a build.
+> 1. **The address in section 1 is a throwaway.** It is a soak deployment on Posit Connect Cloud, running master, retired once the audit is done — so this file holds a live address only while an audit is running, and a reader who finds it later should expect a dead link rather than a target. Do not point an audit at <https://stanpumpr.io>: clinicians use it, it is a month-old snapshot by design, and its custom domain serves the app inside an iframe, so the address bar never carries the case and the whole of section 6 would be untestable there. Open the address, hover over the **Source** link, and record the commit in its tooltip, so a finding can be tied to a build.
 > 2. Send **no files and no repository link**. That is the point of this audit, and section 2 tells the auditor so.
-> 3. **Turn the shared Paper Review key on before you send this, and off again afterwards.** Section 8 runs five reviews. Set the deployment's `paper_review_shared_key` to `true` (or remove it) so the auditor needs no key of its own — never give an auditor an API key — and put it back to `false` when the audit is done. Five reviews count 5 of the 200 a month, and the Console spend limit on the key is the backstop.
-> 4. **Decide where section 7, the ten concurrent sessions, may run.** A soak deployment is the right target: ten sessions on production compete with clinicians for the same workers. If production is the only address you have, say so in section 7 and name a quiet hour — the usage workflow reports which hours are quietest.
+> 3. **Turn the shared Paper Review key on before you send this, and off again afterwards.** Section 8 runs five reviews. Set the deployment's `paper_review_shared_key` to `true` (or remove it) so the auditor needs no key of its own — never give an auditor an API key — and put it back to `false` **the moment section 8 is done** — before retiring the address, not after. Until you do, anyone holding this file's address can spend that key; afterwards the address reaches a program that is public and MIT anyway, so it is worth nothing to a finder. Five reviews count 5 of the 200 a month, and the Console spend limit on the key is the backstop.
+> 4. **Every section runs against the one address**, section 7's ten concurrent sessions included. That is what the soak is for: ten sessions against production would compete with clinicians for the same workers.
 > 5. If the auditor has no browser of its own, it cannot do this audit. It cannot do section 7 at all without one that can hold ten independent sessions. Do not substitute a source review; there are separate prompts for that.
 > 6. **Section 8 needs a deployment whose mail credentials are set.** Without them the review countdown falls back to the running process's own tally and never reads the Sent folder, so the five reviews would pass check 35 without exercising the thing it is there to test. Afterwards, confirm that five usage emails reached the Sent folder and match what the auditor reports.
 > 7. stanpumpR itself is MIT and the app is public, so none of the program is confidential. Section 8 is the exception to "nothing is uploaded": the auditor uploads open-access papers to the Paper Review tab, which sends them to Anthropic's API. Whether your rule on provider retention extends to third-party open-access papers is your call, not the auditor's.
@@ -17,7 +17,7 @@ Your report goes to Claude, which wrote this program. **Claude reproduces every 
 
 ## 1. The target
 
-Drive **`<ADDRESS>`** in a browser. Record the commit from the **Source** link's tooltip and put it at the top of your report.
+Drive **<https://stevenlshafer-stanpumpr-soak.share.connect.posit.cloud/>** in a browser. Record the commit from the **Source** link's tooltip and put it at the top of your report.
 
 stanpumpR is an advisory simulator for pharmacokinetic and pharmacodynamic predictions, used in perioperative care, teaching and research. It does not control drug delivery. Judge it against that: a number a clinician could read off the screen and act on is the thing that matters most.
 
