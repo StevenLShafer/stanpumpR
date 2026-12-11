@@ -71,6 +71,7 @@ commit immediately before each republish, and mapped to its commit here:
 | Soak build | Commit | Published | Round |
 |---|---|---|---|
 | (none) | `273db640` | 2026-12-10 | round 0, the channel test: all three passed |
+| (none) | `b73c91ea` | 2026-12-11 | republished to clear the mail block, below |
 
 `pendingDeploy` in the same file is for the deployment notice: the browser
 reads it from the GitHub copy over `raw.githubusercontent.com`, which serves
@@ -154,3 +155,52 @@ was accurate, and it confirms that an auditor holds write access to the whole
 of this Drive, which holds the paper archive. The instruction not to write
 outside its own folder is in every prompt from round 0 on, and it is a
 convention rather than a permission.
+
+## The host blocks outbound mail, and what was done about it
+
+Found 2026-12-11, before round 1 was sent, by checking the audit's own
+prerequisites rather than trusting them.
+
+The Single Paper Review tab on the soak said **"This month's reviews could not
+be counted just now."** That is not cosmetic: the shared key **fails closed**,
+so a count that cannot be read refuses the key, and section 8's checks 37 to
+43 would not have run for any auditor. Fifteen reviews would have discovered
+one configuration fault.
+
+**The cause is the host, not the credentials**, established by an A/B with
+everything else held constant. Production on shinyapps.io runs the same
+counter against the same Gmail account, the same `[Gmail]/Sent Mail` and the
+same month, and read **198 of 200** — so it reached `imap.gmail.com:993`,
+authenticated and counted. The soak could not. The soak's own log shows
+outbound HTTPS working there (it downloads Google Fonts at startup), so it is
+not egress in general: it is the mail ports.
+
+**This matters more for the migration than for the audit.** SMTP on 587 is the
+same kind of connection, so Email Slide is very likely dead on Connect Cloud
+too — that has not been proved, because proving it means sending mail. If
+stanpumpR.io moves to this host as things stand, the email export stops
+working and the shared review key stops admitting reviews. Either Posit opens
+those ports, or the mail path moves to an HTTP API, which is a design question
+about how usage is counted and is Steven Shafer's to decide.
+
+For the audit, the code already supports the way out:
+`paperReviewMailConfigured()` treats absent credentials as a supported state
+and admits the shared key on the running process's own tally. So
+`STANPUMPR_EMAIL_USERNAME` and `STANPUMPR_EMAIL_PASSWORD` were removed from
+the soak's environment on 2026-12-11 and it was republished; the tab now reads
+**200 of 200** and section 8 can run. The costs, stated plainly: the 200-a-month
+cap is no longer enforced across processes, leaving the Console spend limit as
+the backstop, which the audit prompt already calls it; no usage emails are
+sent, so the Sent-folder confirmation is not part of this round; and the email
+checks are untestable on this host, which the blocked port had already settled.
+Both values are held in the GitHub secrets the production deploy uses
+(`SHINY_CONFIG_EMAIL_USERNAME`, `SHINY_CONFIG_EMAIL_PASSWORD`) and by Steven
+Shafer, so nothing was lost.
+
+**A redeploy was watched end to end, by accident.** The republish destroyed a
+live session and the app came back offering *"Restore your case? stanpumpR
+still has the case you had open at 10:09 PM: propofol, fentanyl. Nothing was
+lost when the connection closed."* That is the session-restore work surviving a
+genuine redeploy on Connect Cloud — the case Thomas Henthorn reported, and the
+half of it that had not been tested, since every earlier check had closed a
+connection rather than taken the server away.
