@@ -94,9 +94,15 @@ Shafer, 2026-12-10: *"The first should be a tour of where everything is in the
 UI."* Everything after this assumes the viewer can find things, and no other
 episode spends its minutes on the interface.
 
+It is also the series' only two-hander so far (§7.5) and opens on four minutes
+of conversation rather than on the program: *why* this exists, from the two
+people who have been arguing about it since Northwestern. The question Henthorn
+asks at the end — where the numbers come from, and who checked them — is handed
+to an episode of its own rather than squeezed into ninety seconds.
+
 | # | Title | Features | Anchor case | Loads |
 |---|---|---|---|---|
-| 1 | **A tour of stanpumpR, and why half of it is missing** | The three regions, the tabs, the dose table's units cell, **Apply Changes**, the plot as an input, the seven sidebar panels, Settings, the link as the case, Help | The same program with a propofol bolus and then with a ventilator: the sidebar fills with controls that were always there | `propofol-bolus`, `low-flow-anesthesia` |
+| 1 | **Why stanpumpR exists, and a tour of where everything is** | Shafer and Henthorn on bringing pharmacokinetics to the point of care; then the start screen, the three regions, the tabs, the dose table's units cell, **Apply Changes**, the plot as an input, the seven sidebar panels, Settings, the link as the case | A conversation over the wordmark, which grows into the address; then the program opened from its own start screen with propofol ticked | `propofol-bolus` |
 
 ### Track 1 — Reading the plot (3)
 
@@ -785,6 +791,60 @@ repository's rule: hemoglobin, hematocrit, anesthesia, color, liter, vapor. Do
 not then fight the voice over them — an RP narrator will say *heem-o-globin* and
 *an-ees-THEE-zha*, and that is correct for the character. Spelling is a
 repository rule about text; pronunciation belongs to the narrator.
+
+### 7.5 Guests
+
+Shafer, 2026-12-10, on the second narrator: *"The point is to have someone
+really vested in making these fun for viewers."* That is the reason for guests,
+and it is a better one than variety. An episode with two voices holds attention
+because the timbre changes every half-minute and because a hard idea can arrive
+as an answer rather than an assertion — but what it really buys is a colleague
+who reads every line, because his name is on it.
+
+A guest is **named the same way the narrator is**: Thomas K. Henthorn is voiced
+by **Claude Henthorn**. The convention is load-bearing rather than a joke. The
+disclosure lands in the credit itself, so a viewer learns both voices are
+synthetic from the name on the screen and not only from the spoken line; and it
+scales, which "a synthetic Tom" would not.
+
+Each guest is a declaration in the episode's own frontmatter — `speaker`, the
+real person in `for:`, a `register:` the script is written to, and the caption
+name in `short:` — with the voice id in `videos/build/voice.json` under the same
+key (`videos/README.md`, *Two narrators*). Captions use **surnames**: SHAFER,
+HENTHORN (Shafer, 2026-12-10). It is the register the literature names them in,
+and it still reads correctly when a third and fourth person sit down, where a
+first name would have to be re-decided each time.
+
+**Two gates, because a guest signs off twice.** Shafer's own description of what
+he asks of a guest: *"All the person would need to do is read, edit, and approve
+the script, and then view, edit, and approve the video."*
+
+| Flag | What it records | What it releases |
+|---|---|---|
+| `approved: true` | They have read and approved the **script** | The voice stage will speak their lines |
+| `film: true` | They have viewed and approved the **cut** | The DRAFT marker comes off the frame |
+
+They are separate because approving a script is not approving what the cut made
+of it: the camera, the pacing and the edit all happen afterwards. Most of an
+episode's life is spent in the state between them, which one flag could not
+express. While either is outstanding the film carries **DRAFT — NOT FOR
+RELEASE** burnt into every frame, beside the intended-use strip, because a
+marker that lives in a filename comes off with a rename and the risk worth
+guarding against is a draft reaching a third person who takes it for the
+episode. `--allow-unapproved` is how the draft gets recorded in the first place,
+which is how the guest gets something to read; it has to be typed on every run
+and it is not the approval.
+
+Neither flag is Claude's to set, and being handed somebody's voice is not that
+person's approval of anything. The author of the series signs off on neither
+(`self: true`): he writes the one and cuts the other.
+
+**Asked, or to ask.** Thomas K. Henthorn — episode 1, on why the program exists
+(and himself an author of three of its models: methadone, PPX, and the
+time-to-peak-effect method that carries every ke0 in the library). Doug Eleveld
+on fat-free mass is the one Shafer named next, 2026-12-10, and the obvious one:
+he wrote the propofol model the library runs on, and FFM scaling is the part of
+it most users never think about.
 
 ---
 
