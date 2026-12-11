@@ -175,6 +175,30 @@ keepAliveSettings <- function(config = NULL)
 # setting is the operator's, but a setting read from the environment on a host
 # we do not control is still worth holding to what it is for, and a page given
 # "javascript:..." to fetch would be a hole opened by a typo.
+# The origin to allow in the page's connect-src, or NULL where no notice is
+# polled.  The page's Content-Security-Policy is `connect-src 'self'`
+# (R/app_ui.R, from the external audit of 2026-11-02), which the browser
+# enforces BEFORE it looks at the response's CORS headers, so a fetch of
+# another origin never leaves the page at all and the band never appeared
+# (Devin's review of PR 1268; the CORS end was checked and this end was not).
+#
+# Only the origin, and only the one the setting itself names, so the policy
+# says exactly what is reached and a fork or another host needs no change
+# here.  The widening is small and bounded: the host it names serves static
+# files over GET and has nothing that accepts or stores what a page sends it,
+# and with no setting the policy is unchanged.
+deployNoticeOrigin <- function(config = .sprglobals$config)
+{
+  url <- deployNoticeUrl(config)
+  if (is.null(url)) return(NULL)
+  # Already held to ^https://[unreserved and sub-delims]+$ by deployNoticeUrl,
+  # so the authority is what stands before the first "/", "?" or "#".
+  rest <- sub("^https://", "", url)
+  authority <- sub("[/?#].*$", "", rest)
+  if (!nzchar(authority) || !grepl("^[A-Za-z0-9.-]+(:[0-9]+)?$", authority)) return(NULL)
+  paste0("https://", authority)
+}
+
 deployNoticeUrl <- function(config = .sprglobals$config)
 {
   url <- asScalarString(config$deploy_notice_url)

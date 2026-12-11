@@ -1051,21 +1051,38 @@ test_that("only an https address of ordinary length is given to the page", {
   expect_identical(deployNoticeUrl(list(deploy_notice_url = ok)), ok)
 })
 
-test_that("the marker shipped beside the program announces no deployment", {
+test_that("the shipped marker is readable, announced or not", {
   path <- system.file("extdata", "deploy.json", package = "stanpumpR")
   skip_if(!nzchar(path), "no shipped marker")
   value <- jsonlite::fromJSON(path, simplifyVector = TRUE)
   expect_true("pendingDeploy" %in% names(value))
-  # The field is committed as null: a deployment is announced by editing it on
-  # master, which every live session reads, and must never be announced by
-  # merely shipping the file.
-  expect_null(value$pendingDeploy)
+  # Either shape is right, and REQUIRING null here would have made the
+  # announcement itself fail its own check: the procedure sets pendingDeploy
+  # on master and clears it only after the deployment, and a manual production
+  # deploy will not run from a commit whose check is red, so this test would
+  # have blocked the very deployment it was announcing (Devin's review of
+  # PR 1268).  What matters is that the file stays readable and says a time
+  # the page can parse.
+  p <- value$pendingDeploy
+  if (is.null(p)) {
+    succeed()
+  } else {
+    expect_true(is.list(p) || is.character(p$at))
+    expect_true(is.character(p$at) && length(p$at) == 1 && nzchar(p$at))
+    expect_false(is.na(as.POSIXct(p$at, tz = "UTC", tryFormats = c(
+      "%Y-%m-%dT%H:%M:%OSZ", "%Y-%m-%dT%H:%M:%SZ", "%Y-%m-%d %H:%M:%S"))))
+    if (!is.null(p$note))
+      expect_true(is.character(p$note) && nchar(p$note) <= DEPLOY_NOTICE_NOTE_MAX)
+  }
 })
 
 # What the file says, as the page reads it from the network.  `offset` is
 # relative to the page's stubbed clock.
-noticeJS <- function(offset, note = NULL, extra = "") {
+# `case` seeds a case worth reloading, which the promise in the band is
+# conditional on.
+noticeJS <- function(offset, note = NULL, extra = "", case = TRUE) {
   sprintf(paste(
+    if (case) saveCase("https://host/app/?DT=1", "propofol", 1) else "",
     "fetchReply = JSON.stringify({soakBuild: 1, pendingDeploy:",
     "  {at: new Date(Date.now() + %f).toISOString()%s}});",
     "messages['stanpumpR-deploy-notice']({url: 'https://host/deploy.json',",
@@ -1111,6 +1128,30 @@ test_that("a deployment hours away is announced, and names the button to press",
   expect_match(appJS(paste(noticeJS(4 * 60 * 1000), bandJS)), "in a few minutes")
   expect_match(appJS(paste(noticeJS(70 * 60 * 1000), bandJS)), "in about an hour")
   expect_match(appJS(paste(noticeJS(3 * 24 * 3600 * 1000), bandJS)), "in about 3 days")
+})
+
+test_that("recovery is promised only where there is something to recover", {
+  skipWithoutNode()
+  # The disconnect card chooses "Reload this case" or "Reload stanpumpR" from
+  # caseDisconnectedUrl(); the band reads the same state, so the two cannot
+  # disagree.  Telling a user whose case is too long to save that it is saved
+  # would be a false promise made in advance (Devin's review of PR 1268).
+  withCase <- appJS(paste(noticeJS(3600 * 1000), bandJS))
+  expect_match(withCase, 'press "Reload this case"', fixed = TRUE)
+
+  # nothing entered: the announcement alone, with no claim either way
+  empty <- appJS(paste(noticeJS(3600 * 1000, case = FALSE), bandJS))
+  expect_match(empty, "will be installed", fixed = TRUE)
+  expect_false(grepl("Your case is saved", empty, fixed = TRUE))
+  expect_false(grepl("Reload this case", empty, fixed = TRUE))
+
+  # too long to save: said plainly, with the one thing that does work
+  tooLong <- appJS(paste(
+    "messages['stanpumpR-save-case']({url: null, tooLong: true});",
+    noticeJS(3600 * 1000, case = FALSE), bandJS))
+  expect_match(tooLong, "will not come back by itself", fixed = TRUE)
+  expect_match(tooLong, "Export panel", fixed = TRUE)
+  expect_false(grepl("Your case is saved", tooLong, fixed = TRUE))
 })
 
 test_that("a deployment under way says so, rather than counting down to it", {

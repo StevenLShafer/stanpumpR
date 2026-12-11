@@ -1331,14 +1331,31 @@ function deployWhen(away) {
 // this case", the card this program puts up when the connection closes -- and
 // not the "reconnect" link of the host's own grey box, which belongs to
 // shiny-server-client and appears only inside the stanpumpR.io frame.
+//
+// AND IT PROMISES RECOVERY ONLY WHERE THERE IS SOMETHING TO RECOVER.  The
+// promise is read off caseDisconnectedUrl(), the same state the disconnect
+// card itself chooses its button from, so the two can never disagree: a case
+// too long for the address will NOT come back, and that card offers "Reload
+// stanpumpR" rather than "Reload this case", so telling such a user their
+// case was saved would be a false promise made in advance (Devin's review of
+// PR 1268).  Rendered every ten seconds, so the sentence follows the case: a
+// user who enters a drug is promised recovery once the server has saved it.
 function deployText(away) {
-  if (away <= 60000) {
-    return 'A new version of stanpumpR is being installed. Your case is saved: if the ' +
-           'connection closes, press "Reload this case" and your work comes back.';
+  var coming = away <= 60000
+    ? 'A new version of stanpumpR is being installed.'
+    : 'A new version of stanpumpR will be installed ' + deployWhen(away) +
+      ', which closes open sessions.';
+  if (caseDisconnectedUrl()) {
+    return coming + ' Your case is saved: when it happens, press ' +
+           '"Reload this case" and your work comes back.';
   }
-  return 'A new version of stanpumpR will be installed ' + deployWhen(away) +
-         ', which closes open sessions. Your case is saved: when it happens, press ' +
-         '"Reload this case" and your work comes back.';
+  if (caseServerSaid === 'tooLong') {
+    return coming + ' This case has too many settings for stanpumpR to save it, so it ' +
+           'will not come back by itself: email it to yourself from the Export panel first.';
+  }
+  // Nothing entered yet, or the server has not spoken: the announcement
+  // alone, with no claim either way.
+  return coming;
 }
 
 function deployRender() {
