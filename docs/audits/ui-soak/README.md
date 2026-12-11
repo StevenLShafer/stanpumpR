@@ -72,7 +72,9 @@ commit immediately before each republish, and mapped to its commit here:
 |---|---|---|---|
 | (none) | `273db640` | 2026-12-10 | round 0, the channel test: all three passed |
 | (none) | `b73c91ea` | 2026-12-11 | republished to clear the mail block, below |
-| 1 | `cf0016e8` | 2026-12-11 | round 1 |
+| 1 | `8f01879e` | 2026-12-11 | round 1. The marker was bumped in `cf0016e8`; the tip
+    published is one docs-only commit later, which is the self-reference this
+    scheme cannot escape and the reason the map exists. |
 
 `pendingDeploy` in the same file is for the deployment notice: the browser
 reads it from the GitHub copy over `raw.githubusercontent.com`, which serves
