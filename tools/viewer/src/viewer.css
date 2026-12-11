@@ -199,6 +199,11 @@ body.machine-view #brand, body.graphs-view #brand { display: none; }
 #graphs.on { display: block; }
 #graphs .gtitle { position: absolute; top: 18px; left: 60px; font: 600 18px/1.2 system-ui, "Segoe UI", sans-serif; color: var(--ink); }
 #graphs .gtitle span { color: var(--ink-2); font-weight: 400; font-size: 14px; margin-left: 10px; }
+#graphs .gspans { position: absolute; top: 46px; left: 60px; font: 13px system-ui, "Segoe UI", sans-serif; color: var(--ink-2); }
+#graphs .gspans button { margin-left: 4px; padding: 2px 8px; font: inherit; color: var(--ink); background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.18); border-radius: 4px; cursor: pointer; }
+#graphs .gspans button.on { background: #3b82f6; border-color: #3b82f6; color: #fff; }
+#trends .gspan { pointer-events: auto; cursor: pointer; }
 #graphs .gnone { margin: 80px 60px; color: var(--ink-2); font: 15px system-ui, sans-serif; }
 
 /* ── no run yet, or a run that cannot be read ────────────── */

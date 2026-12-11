@@ -17,3 +17,20 @@ default:
   # Posit Connect's connection and read timeouts default to an hour and can be set to never.
   # session_idle_seconds: 900   # 0 turns the warning off
   # session_warn_seconds: 120   # how long before the limit the band appears, at most half of it
+
+# Every setting above may instead be given as an environment variable
+# (R/config-environment.R): STANPUMPR_ and the setting's own name in capitals,
+# such as STANPUMPR_EMAIL_USERNAME, STANPUMPR_SESSION_IDLE_SECONDS or
+# STANPUMPR_GAS_ENGINE_URL.  This file wins where it names a setting and the
+# environment fills what it does not, so a host with a config.yml is unchanged.
+# It is for a host that publishes from git and so has no config.yml at all: on
+# Posit Connect Cloud they are the content's own environment variables
+# (Settings > Environment), where session_idle_seconds should be 3600, that
+# host's idle limit, rather than shinyapps.io's 900.
+
+# The audit's button that ends the session on purpose (R/self-test.R), shown
+# beside the Source link as "Break this session".  FALSE everywhere unless a
+# deployment asks for it, so production never has it.  It is for the
+# black-box UI audit, where an auditor ends a case deliberately to test
+# whether the browser offers it back.
+# self_test: true

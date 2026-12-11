@@ -1021,3 +1021,48 @@ test('a coupled setting the controller showed goes when its cause is undone', { 
   assert.equal(oxygen[1], 5);
   assert.equal(oxygen[2], oxygen[0]);
 });
+
+// Thomas Henthorn, 2026-12-10: the graphs' time axis spanned all the engine had
+// worked out ahead, so it rescaled as a live case went on and at each change.
+// A live run's graphs show 30 minutes unless the user chooses another span,
+// kept for every window, and move on by half a span near the right edge.
+test('the graphs show a fixed span of time, chosen by the user', { skip }, async t => {
+  const live = { ...MACHINE, live: { top: 8, flow: 500 } };
+  const page = await open(t, live, '?t=1&view=graphs');
+  await page.waitForFunction('Graphs.shown && Graphs.trends');
+  await page.evaluate(() => { localStorage.removeItem('stanpumpR-graph-span'); Player.pause(); Player.seek(60); });
+  const range = T => page.evaluate(x => Graphs.trends.range(x), T);
+  assert.deepEqual(await range(60), [0, 1800]);
+  // the user's choice, from the window's own buttons
+  await page.click('#graphs .gspans button[data-span="10"]');
+  assert.equal(await page.evaluate(() => localStorage.getItem('stanpumpR-graph-span')), '10');
+  assert.deepEqual(await range(60), [0, 600]);
+  assert.equal(await page.$eval('#graphs .gspans button.on', e => e.textContent), '10 min');
+  // past 85% of the span, it moves on by half of it
+  assert.deepEqual(await range(540), [300, 900]);
+  // while the run plays, the buttons are kept and a press held across frames
+  // still chooses (Devin on PR 1264)
+  await page.evaluate(() => { window.spanButton = document.querySelector('#graphs .gspans button[data-span="60"]'); Player.play(); });
+  const box = await (await page.$('#graphs .gspans button[data-span="60"]')).boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.evaluate(() => new Promise(r => setTimeout(r, 400)));
+  await page.mouse.up();
+  assert.equal(await page.evaluate(() => localStorage.getItem('stanpumpR-graph-span')), '60');
+  assert.equal(await page.evaluate(() => document.querySelector('#graphs .gspans button[data-span="60"]') === window.spanButton), true);
+  await page.evaluate(() => Player.pause());
+  // the whole run
+  await page.click('#graphs .gspans button[data-span="whole"]');
+  const r = await page.evaluate(() => [Player.run.t[0], Player.run.t[Player.run.t.length - 1]]);
+  assert.deepEqual(await range(60), r);
+  // the t key moves to the next span, from the whole run to 10 minutes
+  await page.keyboard.press('t');
+  assert.deepEqual(await range(60), [0, 600]);
+  // a choice holds where the browser refuses to store it (CodeRabbit on PR 1264)
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('refused'); }; });
+  await page.click('#graphs .gspans button[data-span="30"]');
+  assert.deepEqual(await range(60), [0, 1800]);
+  assert.equal(await page.$eval('#graphs .gspans button.on', e => e.textContent), '30 min');
+  await page.evaluate(() => localStorage.removeItem('stanpumpR-graph-span'));
+  assertClean(page);
+});
