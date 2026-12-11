@@ -612,6 +612,7 @@ export async function capture(manifest, timeline, values, { port = 7450, out } =
       const started = Date.now();
       console.log(`  ${(step.atMs / 1000).toFixed(1)}s  ${step.scene}`);
       for (const action of step.actions) {
+        try {
         if (action.do === 'open') {
           await page.goto(`${base}/${String(action.url).replace(/^\/+/, '')}`);
           await quietTheApp(page);
@@ -621,7 +622,7 @@ export async function capture(manifest, timeline, values, { port = 7450, out } =
         } else if (action.do === 'waitIdle') {
           await waitIdle(page);
         } else if (action.do === 'click') {
-          await page.getByText(action.label, { exact: false }).first().click();
+          await clickLabel(page, action.label);
         } else if (action.do === 'chooseDrug') {
           await chooseStartupDrug(page, action.drug);
         } else if (action.do === 'pressStart') {
@@ -638,6 +639,15 @@ export async function capture(manifest, timeline, values, { port = 7450, out } =
           await highlight(page, action, geometry);
         } else if (action.do === 'focus') {
           await focusOn(page, action, geometry);
+        }
+        } catch (e) {
+          // A Playwright call log does not say WHERE in a fourteen-minute
+          // film it gave up, and the scene names scroll past in the log.
+          // Say it in the error, because the render has produced nothing and
+          // this message is all there is to go on.
+          e.message = `scene "${step.scene}" (${(step.atMs / 1000).toFixed(1)}s), ` +
+                      `${action.do}: ${e.message}`;
+          throw e;
         }
       }
       // Hold the frame for the rest of the scene's hold — its narration and
@@ -734,6 +744,47 @@ export async function chooseStartupDrug(page, drug) {
 // select nothing.
 export function cssValue(value) {
   return String(value).replace(/["\\]/g, m => `\\${m}`);
+}
+
+// Click a thing the viewer would click, by the words on it.
+//
+// The sidebar's panels are accordion headers, and a header is what a `click:`
+// scene almost always means -- so look there first, because a panel's name
+// also turns up in ANOTHER panel's help text.  "Physiology" does: it is in the
+// tip on one of the Graph Options, in a tooltip div that is earlier in the DOM
+// and never visible, and `getByText().first()` picked it and spent thirty
+// seconds trying to click something with no box, ten minutes into a capture
+// that then had nothing to show (2026-12-10).
+//
+// Hence: visible, always.  An invisible element is not one a viewer could
+// click, so it is never what a storyboard meant.
+export async function firstVisible(locator) {
+  const n = await locator.count();
+  for (let i = 0; i < n; i++) {
+    const nth = locator.nth(i);
+    if (await nth.isVisible()) return nth;
+  }
+  return null;
+}
+
+export async function clickLabel(page, label) {
+  const header = await firstVisible(
+    page.locator('.accordion-button').filter({ hasText: label })
+  );
+  if (header) {
+    await header.click();
+    return 'accordion';
+  }
+  const text = await firstVisible(page.getByText(label, { exact: false }));
+  if (text) {
+    await text.click();
+    return 'text';
+  }
+  const said = await page.getByText(label, { exact: false }).count();
+  throw new Error(
+    `click: nothing VISIBLE on the page says "${label}"` +
+    (said ? ` (${said} hidden element${said === 1 ? '' : 's'} do)` : '')
+  );
 }
 
 // Press Start, which is how the start screen closes (it has no close button

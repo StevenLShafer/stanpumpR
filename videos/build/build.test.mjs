@@ -25,6 +25,7 @@ import {
   sceneSpeaker, speakerLabel, spokenText, uiStrings, words, writtenText, WORDS_PER_MINUTE
 } from './manifest.mjs';
 import { approvalProblem, voiceConfig, voiceIdFor } from './voice.mjs';
+import { clickLabel } from './capture.mjs';
 import { envFilePath, loadEnvFile, parseEnvFile } from './env.mjs';
 import { readFileSync } from 'node:fs';
 import { repoRoot } from './manifest.mjs';
@@ -826,6 +827,54 @@ test('a caption names a speaker as the series names him', () => {
   // series has says what it is called.
   const bare = { claude: { for: 'Steven L. Shafer' }, tom: { for: 'Thomas K. Henthorn' } };
   assert.equal(speakerLabel({ voices: bare }, { speaker: 'Tom' }), 'THOMAS');
+});
+
+test('a click goes to something a viewer could actually click', async () => {
+  // A stub page, because the rule under test is about visibility and
+  // precedence and needs no browser.
+  const el = (visible, name) => ({
+    visible, name,
+    clicked: false,
+    async isVisible() { return this.visible; },
+    async click() { this.clicked = true; }
+  });
+  const list = items => ({
+    items,
+    async count() { return items.length; },
+    nth(i) { return items[i]; },
+    filter() { return list(items); },
+    locator() { return list(items); }
+  });
+
+  // The failure of 2026-12-10: "Physiology" is in a hidden tooltip on one of
+  // the Graph Options, earlier in the DOM than the sidebar header, and the
+  // capture spent thirty seconds trying to click a thing with no box.
+  const hidden = el(false, 'tooltip');
+  const header = el(true, 'accordion header');
+  const page = {
+    locator: () => list([]),                 // no accordion match
+    getByText: () => list([hidden, header])
+  };
+  assert.equal(await clickLabel(page, 'Physiology'), 'text');
+  assert.equal(hidden.clicked, false, 'clicked a hidden element');
+  assert.equal(header.clicked, true);
+
+  // An accordion header wins over text elsewhere on the page, which is what a
+  // `click:` scene means by a panel's name.
+  const panel = el(true, 'accordion');
+  const prose = el(true, 'some paragraph');
+  const withPanel = {
+    locator: () => list([panel]),
+    getByText: () => list([prose])
+  };
+  assert.equal(await clickLabel(withPanel, 'Physiology'), 'accordion');
+  assert.equal(panel.clicked, true);
+  assert.equal(prose.clicked, false);
+
+  // Nothing visible says it: stop, and say how many hidden things did, which
+  // is the difference between a typo and a thing that is merely collapsed.
+  const none = { locator: () => list([]), getByText: () => list([el(false, 'x')]) };
+  await assert.rejects(() => clickLabel(none, 'Physiology'), /nothing VISIBLE.*1 hidden element/s);
 });
 
 test('a guest signs off twice: the script, then the cut', () => {
