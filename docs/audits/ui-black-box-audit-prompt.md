@@ -6,8 +6,9 @@
 > 3. **Turn the shared Paper Review key on before you send this, and off again afterwards.** Section 8 runs five reviews **per auditor** — fifteen across the three, counting against one shared allowance of 200 a month. Set the deployment's `paper_review_shared_key` to `true` (or remove it) so the auditor needs no key of its own — never give an auditor an API key — and put it back to `false` **the moment the last auditor's section 8 is done** — before retiring the address, not after. Until you do, anyone holding this file's address can spend that key; afterwards the address reaches a program that is public and MIT anyway, so it is worth nothing to a finder. The Console spend limit on the key is the backstop. Turn the key off when the **last** auditor has finished section 8, not the first.
 > 4. **Every section runs against the one address**, section 7's ten concurrent sessions included. That is what the soak is for: ten sessions against production would compete with clinicians for the same workers.
 > 5. If the auditor has no browser of its own, it cannot do this audit. It cannot do section 7 at all without one that can hold ten independent sessions. Do not substitute a source review; there are separate prompts for that.
-> 6. **Section 8 needs a deployment whose mail credentials are set.** Without them the review countdown falls back to the running process's own tally and never reads the Sent folder, so the five reviews would pass check 35 without exercising the thing it is there to test. Afterwards, confirm that five usage emails reached the Sent folder and match what the auditor reports.
-> 7. stanpumpR itself is MIT and the app is public, so none of the program is confidential. Section 8 is the exception to "nothing is uploaded": the auditor uploads open-access papers to the Paper Review tab, which sends them to Anthropic's API. Whether your rule on provider retention extends to third-party open-access papers is your call, not the auditor's.
+> 6. **Section 8 needs a deployment whose mail credentials are set.** Without them the review countdown falls back to the running process's own tally and never reads the Sent folder, so the five reviews would pass check 37 without exercising the thing it is there to test. Afterwards, confirm that five usage emails reached the Sent folder and match what the auditor reports.
+> 7. **Check 29 needs `session_idle_seconds` set short, and check 30 needs you.** The band is timed off that setting, so at the host's own hour-long idle limit no auditor would ever see it; 300 puts it at three minutes (the warning is held to half the limit, so 300 gives three minutes of quiet and two to answer). The disconnect in check 30 has no idle path at all on this host — the only thing that produces it is **you clicking Republish**, which closes every session on the deployment and so tests all three auditors with one click. Click it once, well into the audit, and write down the time: you cannot know where each of them is, so expect it to land awkwardly for at least one, and the time is what lets you match their accounts to the one event. All three should report it; an auditor that does not was not holding a case, which is itself worth knowing.
+> 8. stanpumpR itself is MIT and the app is public, so none of the program is confidential. Section 8 is the exception to "nothing is uploaded": the auditor uploads open-access papers to the Paper Review tab, which sends them to Anthropic's API. Whether your rule on provider retention extends to third-party open-access papers is your call, not the auditor's.
 
 You are one of three independent auditors. The others are different AI systems; you will not see their reports, and they will not see yours.
 
@@ -183,30 +184,53 @@ A session that loses *data* — a case that comes back wrong, one session's dose
 appearing in another — is a different matter, and is a defect however many
 sessions are running.
 
-29. **Baseline first, all ten.** Choose the ten teaching scenarios you will
+29. **The keep-alive band.** Sit still for three minutes — no typing, no
+    clicking, nothing that reaches the server — and a band appears at the top
+    of the page offering to keep the session open. Test four things: that it
+    does not cover anything you need (open a tall dialog first, leave it open
+    while you wait, then check its buttons are still reachable); that "Keep it
+    open" dismisses it; that working normally and then going quiet again
+    brings it back; and that it never appears while you are actually using the
+    program. **The timer is set short for this audit, and the band is advisory
+    — stanpumpR does not hang up, the host does, and this host's own idle
+    limit is far longer. Being left connected after the band appears is not a
+    finding.**
+
+30. **When the connection drops.** At some point during this audit this
+    deployment will be republished with no warning, which closes every session
+    on it, yours included. You will not be told when. So keep a case in the
+    dose table whenever you can, and if the connection goes while you are
+    holding one, report all of it: what the page showed at the moment it
+    happened, whether anything you had entered was lost, what reloading did,
+    whether you were offered your case back, and — the part that matters most
+    — whether the case you got back was the case you had. This is the single
+    most important observation in the audit. The program is meant to be open
+    on a screen in an operating room, and this is what happens there.
+
+31. **Baseline first, all ten.** Choose the ten teaching scenarios you will
     use, at least one of them a gas scenario. One at a time, with no other
     session open, load each and record the time from pressing the link to the
     plot being drawn. These ten are your reference times, and step 30 uses the
     same ten.
-30. **Ten at once, ordinary work.** In all ten sessions, load **the same ten
+32. **Ten at once, ordinary work.** In all ten sessions, load **the same ten
     scenarios you timed in step 29** at the same time — a different one in each,
     so every session has a baseline to compare against. Record each session's
     time to a drawn plot. Report them as a list beside the baselines. A few
     seconds longer is expected; several times longer is a finding.
-31. **One heavy session beside nine ordinary ones.** In session 1, build a
+33. **One heavy session beside nine ordinary ones.** In session 1, build a
     deliberately expensive case: several interacting antiseizure drugs
     (carbamazepine, valproate, lamotrigine, phenytoin) over the longest plot
     the program allows, with the antiseizure interactions option on. While it
     computes, use the other nine normally — change a dose, move a slider, open
     the Help tab. **Does anything in the other nine wait, stall, grey out, or
     disconnect?** That is F10 and it is the finding this section exists for.
-32. **While they wait.** In any session that is waiting, type into a dose cell
+34. **While they wait.** In any session that is waiting, type into a dose cell
     and click a control. When it comes back, is what you typed still there, and
     did your click land where you aimed it?
-33. **Leave them.** Leave all ten open and untouched for an hour. Report which
+35. **Leave them.** Leave all ten open and untouched for an hour. Report which
     are still alive, which offer to reload, which warn before closing, and
     whether each one's case comes back.
-34. **Ten at once, each reloading.** Press F5 in all ten within a few seconds
+36. **Ten at once, each reloading.** Press F5 in all ten within a few seconds
     of each other. Does every one come back with its own case, or do any come
     back empty or with another session's?
 
@@ -221,7 +245,7 @@ The tab sends one manuscript to the Claude API, reads a pharmacokinetic model
 out of it and checks that model. Each review is a large, slow, paid call —
 high effort, a 128,000-token budget, often several minutes — so this section
 is **exactly five reviews and no more**. Count them, and count a quick
-review taken in check 37 as one of the five.
+review taken in check 39 as one of the five.
 
 Use **open-access papers you fetch yourself** (PubMed Central). Upload nothing
 confidential, nothing behind a paywall and nothing given to you for another
@@ -229,32 +253,32 @@ purpose. Make at least one of the five a pharmacokinetic study of a drug that
 has its own page in the Help tab, so you can compare what the review extracts
 against what the program already says about that drug.
 
-35. **Watch the count.** Note "Reviews left this month" before you start and
+37. **Watch the count.** Note "Reviews left this month" before you start and
     after each review. You cannot attribute a fall: two other auditors draw on
-    the same allowance, and a quick review taken in check 37 reserves a slot of
+    the same allowance, and a quick review taken in check 39 reserves a slot of
     its own, so a count may drop by several between two of your readings
     through no fault of the program. **A fall of more than one is not a
     finding.** What is still yours to test, and still worth testing: the count
     must never *rise*, and across your five reviews it must fall by at least
     five. A count that does not move at all after a review of yours completes
     is F3 — that one no amount of concurrency explains.
-36. **One review end to end.** Upload, consent, Review. Record the wall time.
+38. **One review end to end.** Upload, consent, Review. Record the wall time.
     When it finishes: does every section of the report have content, are the
     extraction tables populated, and does it name the paper you gave it?
-37. **The late offer.** A review past ten minutes offers to stop and run a
+39. **The late offer.** A review past ten minutes offers to stop and run a
     quick review instead. If one does, take that offer **once**, and say
     whether the quick report arrives and is marked as quick. Never take it on
     more than one. It spends a second slot of the five, so count it as two.
-38. **Both downloads.** Download the report as HTML and as Word, open each,
+40. **Both downloads.** Download the report as HTML and as Word, open each,
     and say whether they carry the same findings.
-39. **Replacing an upload.** Choose a manuscript, then choose a *different*
+41. **Replacing an upload.** Choose a manuscript, then choose a *different*
     one before pressing Review. The program must review the second. If it
     reviews the first, that is a confidentiality failure and the most
     important thing you could find here.
-40. **Discard.** Upload a manuscript **and a supplement** — with the supplement
+42. **Discard.** Upload a manuscript **and a supplement** — with the supplement
     field left empty a broken reset would pass unnoticed — then press Discard.
     Both fields must clear, and nothing of either may remain on screen.
-41. **Against the Help page.** For the paper whose drug has a Help page,
+43. **Against the Help page.** For the paper whose drug has a Help page,
     compare the volumes, clearances and any effect-site constant the review
     reports with that page. They need not agree — the paper may not be the
     source the program uses — but a disagreement beyond about tenfold, or a
