@@ -207,3 +207,38 @@ lost when the connection closed."* That is the session-restore work surviving a
 genuine redeploy on Connect Cloud — the case Thomas Henthorn reported, and the
 half of it that had not been tested, since every earlier check had closed a
 connection rather than taken the server away.
+
+## Warning users before a deployment
+
+Step 9 of the plan, built 2026-12-11 while round 1 was running (`R/session-restore.R`,
+*The notice before a deployment*; AGENTS.md has the design).  A deployment ends every
+session live at the time, on either host, so the program warns of one coming.
+
+It is **not live yet**: the page polls an address only where `deploy_notice_url` names
+one, and the soak has no such setting.  Turning it on is one content environment
+variable, which restarts the content and so cuts off whoever is connected — it waits
+for the next republish, between rounds:
+
+| | |
+| --- | --- |
+| Setting | `STANPUMPR_DEPLOY_NOTICE_URL` |
+| Value | `https://raw.githubusercontent.com/StevenLShafer/stanpumpR/master/inst/extdata/deploy.json` |
+| Where | Connect Cloud → the content → Settings → Environment |
+| Production | the Actions variable `DEPLOY_NOTICE_URL`, which the deploy writes into `config.yml` |
+
+Announcing one, once it is on:
+
+1. On master, set `pendingDeploy` in `inst/extdata/deploy.json` to the hour it will
+   happen — `{"at": "2026-12-12T15:00:00Z"}`, with an optional one-line `note`.
+   **Nothing is deployed by this**: the page reads GitHub's copy, so the commit alone
+   changes what every live session says, within five minutes.
+2. Leave it long enough to be read.  Anyone who then starts a case has been told.
+3. Republish.
+4. Set `pendingDeploy` back to `null` in the same commit as the build map's new row.
+
+A notice nobody clears stops warning two hours after its stated hour, so forgetting
+step 4 is untidy rather than harmful.
+
+**During a round, none of this runs.** The soak is frozen while an auditor is working:
+a republish would cut them off mid-report and would mean two auditors testing different
+builds, which is what makes their overlap evidence.

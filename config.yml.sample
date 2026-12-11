@@ -17,6 +17,10 @@ default:
   # Posit Connect's connection and read timeouts default to an hour and can be set to never.
   # session_idle_seconds: 900   # 0 turns the warning off
   # session_warn_seconds: 120   # how long before the limit the band appears, at most half of it
+  # The notice before a deployment (R/session-restore.R): the address of the copy of
+  # inst/extdata/deploy.json that the page polls, so that editing pendingDeploy on master
+  # warns every live session without redeploying.  Absent means no notice and no request.
+  # deploy_notice_url: "https://raw.githubusercontent.com/StevenLShafer/stanpumpR/master/inst/extdata/deploy.json"
 
 # Every setting above may instead be given as an environment variable
 # (R/config-environment.R): STANPUMPR_ and the setting's own name in capitals,

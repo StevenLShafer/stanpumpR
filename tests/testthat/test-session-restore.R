@@ -124,8 +124,11 @@ appJS <- function(steps, seed = "") {
     "El.prototype.click = function () { (this.listeners.click || []).forEach(function (f) { f({}); }); };",
     "El.prototype.walk = function (f) { let hit = f(this) ? this : null;",
     "  for (const c of this.children) hit = hit || c.walk(f); return hit; };",
+    # One of the element's classes, as a real querySelector matches: an exact
+    # match on className made an element carrying "btn btn-sm deploy-close"
+    # invisible to a test looking for ".deploy-close".
     "El.prototype.querySelector = function (sel) { const cls = sel.replace(/^\\./, '');",
-    "  return this.walk(function (e) { return e.className === cls; }); };",
+    "  return this.walk(function (e) { return String(e.className).split(/\\s+/).indexOf(cls) >= 0; }); };",
     "El.prototype.text = function () { return this.children.map(function (c) { return c.text(); }).join('') + this.textContent; };",
     # what the page tells an element from a text node by
     "globalThis.HTMLElement = El;",
@@ -150,6 +153,19 @@ appJS <- function(steps, seed = "") {
     "globalThis.Shiny = {setInputValue: function (n, v) { sent.push([n, v]); },",
     "  addCustomMessageHandler: function (n, f) { messages[n] = f; }};",
     "globalThis.MutationObserver = undefined;",
+    # The notice before a deployment polls an address.  `fetchReply` is what
+    # the test wants back: a string body, or null for a host that cannot be
+    # reached; `fetched` records every call, so a test can check that nothing
+    # is requested when the feature is off and that no credential or referrer
+    # is sent.
+    "globalThis.fetchReply = null;",
+    "globalThis.fetched = [];",
+    "globalThis.fetch = function (url, opts) { fetched.push({url: url, opts: opts || {}});",
+    "  if (fetchReply === null) return Promise.reject(new Error('unreachable'));",
+    "  return Promise.resolve({ok: true, text: function () { return Promise.resolve(fetchReply); }}); };",
+    # Enough microtask turns for a fetch's chain of handlers to run through.
+    "globalThis.settle = function (n) { let p = Promise.resolve();",
+    "  for (let i = 0; i < (n || 20); i++) p = p.then(function () {}); return p; };",
     # the seed runs before app.js, so it names the key itself; a test holds
     # the two in step
     "globalThis.KEY = 'stanpumpR.case';",
@@ -161,9 +177,15 @@ appJS <- function(steps, seed = "") {
     # connecting as well proves it registers once, not twice
     "fire('shiny:connected');",
     "const value = (function () {", steps, "})();",
-    "process.stdout.write(JSON.stringify(value === undefined ? null : value));",
-    # keepAliveStart leaves an interval running, which would hold node open
-    "try { clearInterval(keepAliveTimer); } catch (err) {}"
+    # A step may return a promise (the notice's fetch runs in microtasks), so
+    # the value is awaited either way before it is written.
+    "Promise.resolve(value).then(function (v) {",
+    "  process.stdout.write(JSON.stringify(v === undefined ? null : v));",
+    # an interval left running would hold node open
+    "  try { clearInterval(keepAliveTimer); } catch (err) {}",
+    "  try { clearInterval(deployTimer); } catch (err) {}",
+    "  try { clearInterval(deployPollTimer); } catch (err) {}",
+    "});"
   ), script)
   out <- suppressWarnings(system2(Sys.which("node"), shQuote(script),
                                   stdout = TRUE, stderr = TRUE, timeout = 60))
@@ -994,4 +1016,265 @@ test_that("a case too long to save reloads nothing, not another tab's case", {
     "return JSON.parse(localStorage.getItem(KEY)).url;"),
     seed = keptCase("localStorage", "https://host/app/?DT=other", "ketamine"))
   expect_equal(kept, "https://host/app/?DT=other")
+})
+
+
+# --- The notice before a deployment ------------------------------------------
+#
+# Steven L. Shafer, 2026-12-11, during the Posit Connect Cloud soak: a
+# deployment destroys every live session on either host, so a case being
+# taught is cut off with no warning.  R/session-restore.R has the reasoning.
+
+test_that("the address is the operator's setting, and absent means off", {
+  expect_null(deployNoticeUrl(list()))
+  expect_null(deployNoticeUrl(list(deploy_notice_url = "")))
+  expect_null(deployNoticeUrl(list(deploy_notice_url = NA_character_)))
+  expect_null(deployNoticeUrl(list(deploy_notice_url = character(0))))
+  # a vector or a list where one address goes
+  expect_null(deployNoticeUrl(list(deploy_notice_url = c("https://a/", "https://b/"))))
+  expect_null(deployNoticeUrl(list(deploy_notice_url = list("https://a/"))))
+  expect_identical(
+    deployNoticeUrl(list(deploy_notice_url =
+      "https://raw.githubusercontent.com/StevenLShafer/stanpumpR/master/inst/extdata/deploy.json")),
+    "https://raw.githubusercontent.com/StevenLShafer/stanpumpR/master/inst/extdata/deploy.json")
+})
+
+test_that("only an https address of ordinary length is given to the page", {
+  # A page handed "javascript:..." to fetch would be a hole opened by a typo
+  for (bad in c("javascript:alert(1)", "http://host/f.json", "//host/f.json",
+                "/inst/extdata/deploy.json", "data:text/json,{}",
+                "https://host/a b.json", "https://host/\nf.json"))
+    expect_null(deployNoticeUrl(list(deploy_notice_url = bad)), info = bad)
+  long <- paste0("https://host/", strrep("a", DEPLOY_NOTICE_URL_MAX))
+  expect_null(deployNoticeUrl(list(deploy_notice_url = long)))
+  ok <- paste0("https://host/", strrep("a", DEPLOY_NOTICE_URL_MAX - 20))
+  expect_identical(deployNoticeUrl(list(deploy_notice_url = ok)), ok)
+})
+
+test_that("the marker shipped beside the program announces no deployment", {
+  path <- system.file("extdata", "deploy.json", package = "stanpumpR")
+  skip_if(!nzchar(path), "no shipped marker")
+  value <- jsonlite::fromJSON(path, simplifyVector = TRUE)
+  expect_true("pendingDeploy" %in% names(value))
+  # The field is committed as null: a deployment is announced by editing it on
+  # master, which every live session reads, and must never be announced by
+  # merely shipping the file.
+  expect_null(value$pendingDeploy)
+})
+
+# What the file says, as the page reads it from the network.  `offset` is
+# relative to the page's stubbed clock.
+noticeJS <- function(offset, note = NULL, extra = "") {
+  sprintf(paste(
+    "fetchReply = JSON.stringify({soakBuild: 1, pendingDeploy:",
+    "  {at: new Date(Date.now() + %f).toISOString()%s}});",
+    "messages['stanpumpR-deploy-notice']({url: 'https://host/deploy.json',",
+    "  poll: 300000, tail: 7200000, ahead: 2592000000, noteMax: 200});",
+    "%s",
+    sep = "\n"),
+    offset,
+    if (is.null(note)) "" else paste0(", note: ", jsonlite::toJSON(note, auto_unbox = TRUE)),
+    extra)
+}
+
+# The band's text, or "" when there is no band
+bandJS <- "return settle().then(function () {
+  var b = document.getElementById('deploy-band');
+  return b ? b.querySelector('.deploy-text').textContent : '';
+});"
+
+test_that("nothing is requested at all where the notice is off", {
+  skipWithoutNode()
+  # No message from the server: the page polls nothing, so a local run, a test
+  # and a PR preview make no outbound request.
+  expect_equal(appJS("return settle().then(function () { return fetched.length; });"), 0)
+})
+
+test_that("a file that announces nothing puts up no band", {
+  skipWithoutNode()
+  expect_equal(appJS(paste(
+    "fetchReply = JSON.stringify({soakBuild: 1, pendingDeploy: null});",
+    "messages['stanpumpR-deploy-notice']({url: 'https://host/d.json'});",
+    bandJS)), "")
+})
+
+test_that("a deployment hours away is announced, and names the button to press", {
+  skipWithoutNode()
+  text <- appJS(paste(noticeJS(3 * 3600 * 1000), bandJS))
+  expect_match(text, "in about 3 hours")
+  # The card this program puts up says "Reload this case"; the host's own grey
+  # box says "Reload", and only inside the stanpumpR.io frame.  The notice
+  # must name what the user will actually meet.
+  expect_match(text, 'press "Reload this case"', fixed = TRUE)
+  expect_match(text, "Your case is saved", fixed = TRUE)
+  expect_match(appJS(paste(noticeJS(40 * 60 * 1000), bandJS)), "in about 40 minutes")
+  expect_match(appJS(paste(noticeJS(4 * 60 * 1000), bandJS)), "in a few minutes")
+  expect_match(appJS(paste(noticeJS(70 * 60 * 1000), bandJS)), "in about an hour")
+  expect_match(appJS(paste(noticeJS(3 * 24 * 3600 * 1000), bandJS)), "in about 3 days")
+})
+
+test_that("a deployment under way says so, rather than counting down to it", {
+  skipWithoutNode()
+  expect_match(appJS(paste(noticeJS(0), bandJS)), "is being installed")
+  expect_match(appJS(paste(noticeJS(-60 * 60 * 1000), bandJS)), "is being installed")
+})
+
+test_that("a notice left in the file by mistake stops warning", {
+  skipWithoutNode()
+  # Past the tail: the deployment has been and gone, so an entry nobody
+  # cleared must not nag for ever.
+  expect_equal(appJS(paste(noticeJS(-3 * 3600 * 1000), bandJS)), "")
+  # Further ahead than anyone plans one: not believed at all.
+  expect_equal(appJS(paste(noticeJS(60 * 24 * 3600 * 1000), bandJS)), "")
+})
+
+test_that("the tail is checked as the clock moves, not only when it is fetched", {
+  skipWithoutNode()
+  # Fetched while it was still current, rendered after its tail had passed:
+  # the band goes without waiting for the next poll five minutes later.
+  expect_equal(appJS(paste(
+    noticeJS(-2 * 3600 * 1000 + 60000),
+    "return settle().then(function () {",
+    "  setNow(Date.now() + 10 * 60 * 1000);",
+    "  deployRender();",
+    "  var b = document.getElementById('deploy-band');",
+    "  return b ? 'still up' : '';",
+    "});")), "")
+})
+
+test_that("a note in the file is shown, and shown as text", {
+  skipWithoutNode()
+  text <- appJS(paste(noticeJS(3600 * 1000, "The gas engine's new panels."), bandJS))
+  expect_match(text, "The gas engine's new panels.", fixed = TRUE)
+  # Written with textContent and never as markup: the note is read from the
+  # network, like every other value from it.
+  markup <- appJS(paste(noticeJS(3600 * 1000, "<img src=x onerror=alert(1)>"), paste(
+    "return settle().then(function () {",
+    "  var b = document.getElementById('deploy-band');",
+    "  var t = b.querySelector('.deploy-text');",
+    "  return [t.textContent.indexOf('<img') >= 0, t.children.length];",
+    "});")))
+  expect_true(as.logical(markup[[1]]))      # kept as the characters it is
+  expect_equal(as.numeric(markup[[2]]), 0)   # and no element was made from it
+})
+
+test_that("a note far too long for the band is cut", {
+  skipWithoutNode()
+  text <- appJS(paste(noticeJS(3600 * 1000, strrep("x", 5000)), bandJS))
+  expect_lt(nchar(text), 500)
+})
+
+test_that("Dismiss puts it away for that deployment, and a new one brings it back", {
+  skipWithoutNode()
+  out <- appJS(paste(noticeJS(3 * 3600 * 1000), paste(
+    "return settle().then(function () {",
+    "  var before = !!document.getElementById('deploy-band');",
+    "  document.getElementById('deploy-band').querySelector('.deploy-close').click();",
+    "  var after = !!document.getElementById('deploy-band');",
+    # the same deployment: still away, a render later
+    "  deployRender();",
+    "  var again = !!document.getElementById('deploy-band');",
+    # a different time in the file is a different deployment
+    "  deployPending = {at: Date.now() + 3600000, note: ''};",
+    "  deployRender();",
+    "  var other = !!document.getElementById('deploy-band');",
+    "  return [before, after, again, other];",
+    "});")))
+  expect_equal(as.logical(out), c(TRUE, FALSE, FALSE, TRUE))
+})
+
+test_that("Dismiss acts on the deployment the band is about now", {
+  skipWithoutNode()
+  # The band is reused across renders, so a time captured when it was built
+  # would dismiss the deployment the notice used to be about, leaving the
+  # current one showing and the old one silenced.
+  out <- appJS(paste(noticeJS(3 * 3600 * 1000), paste(
+    "return settle().then(function () {",
+    "  deployPending = {at: Date.now() + 7200000, note: ''};",
+    "  deployRender();",
+    "  document.getElementById('deploy-band').querySelector('.deploy-close').click();",
+    "  deployRender();",
+    "  return [!!document.getElementById('deploy-band'),",
+    "          sessionStorage.getItem('stanpumpR.deployDismissed')];",
+    "});")))
+  expect_false(as.logical(out[[1]]))
+  expect_equal(as.numeric(out[[2]]), 1000000000000 + 7200000)
+})
+
+test_that("the band that has a deadline to answer wins the slot", {
+  skipWithoutNode()
+  out <- appJS(paste(noticeJS(3 * 3600 * 1000), paste(
+    "return settle().then(function () {",
+    "  var alone = !!document.getElementById('deploy-band');",
+    "  keepAliveShow(90);",
+    "  deployRender();",
+    "  var shared = !!document.getElementById('deploy-band');",
+    "  keepAliveHide();",
+    "  deployRender();",
+    "  var back = !!document.getElementById('deploy-band');",
+    # and a connection already closed ends the matter
+    "  caseDisconnectedShow();",
+    "  deployRender();",
+    "  return [alone, shared, back, !!document.getElementById('deploy-band')];",
+    "});")))
+  expect_equal(as.logical(out), c(TRUE, FALSE, TRUE, FALSE))
+})
+
+test_that("a host that cannot be reached is not a fault in the program", {
+  skipWithoutNode()
+  # fetchReply null: the request is refused, and nothing is claimed either way
+  expect_equal(appJS(paste(
+    "messages['stanpumpR-deploy-notice']({url: 'https://host/d.json'});",
+    bandJS)), "")
+})
+
+test_that("a body that is not the file is refused without a word", {
+  skipWithoutNode()
+  for (body in c("not json at all", "[]", "null", "\"a string\"",
+                 "{\"pendingDeploy\": []}", "{\"pendingDeploy\": {}}",
+                 "{\"pendingDeploy\": {\"at\": \"not a date\"}}",
+                 "{\"pendingDeploy\": {\"at\": 12345}}",
+                 "{\"pendingDeploy\": true}")) {
+    expect_equal(appJS(paste(
+      sprintf("fetchReply = %s;", jsonlite::toJSON(body, auto_unbox = TRUE)),
+      "messages['stanpumpR-deploy-notice']({url: 'https://host/d.json'});",
+      bandJS)), "", info = body)
+  }
+  # and a body far larger than the file can be is not the file
+  expect_equal(appJS(paste(
+    "fetchReply = '{\"pendingDeploy\":null}' + ' '.repeat(30000);",
+    "messages['stanpumpR-deploy-notice']({url: 'https://host/d.json'});",
+    bandJS)), "")
+})
+
+test_that("the request carries nothing of the user", {
+  skipWithoutNode()
+  out <- appJS(paste(noticeJS(3600 * 1000), paste(
+    "return settle().then(function () {",
+    "  var o = fetched[0].opts;",
+    "  return [fetched.length, fetched[0].url, o.credentials, o.referrerPolicy, o.cache];",
+    "});")))
+  expect_equal(as.numeric(out[[1]]), 1)
+  expect_equal(out[[2]], "https://host/deploy.json")
+  # No cookie and no referrer, so nothing of the user or their case reaches
+  # the host serving the file: the request says only that somebody is running
+  # stanpumpR.
+  expect_equal(out[[3]], "omit")
+  expect_equal(out[[4]], "no-referrer")
+  expect_equal(out[[5]], "no-cache")
+})
+
+test_that("a message sent twice does not leave a second pair of timers", {
+  skipWithoutNode()
+  out <- appJS(paste(noticeJS(3600 * 1000), paste(
+    "return settle().then(function () {",
+    "  var first = [deployTimer, deployPollTimer];",
+    "  messages['stanpumpR-deploy-notice']({url: 'https://host/deploy.json'});",
+    "  return settle().then(function () {",
+    "    return [deployTimer === first[0], deployPollTimer === first[1], fetched.length];",
+    "  });",
+    "});")))
+  expect_true(as.logical(out[[1]]))
+  expect_true(as.logical(out[[2]]))
+  expect_equal(as.numeric(out[[3]]), 2)   # it did look again
 })

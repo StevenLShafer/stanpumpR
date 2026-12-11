@@ -20,6 +20,14 @@ The kept case is held on your own computer, in the browser's storage for this si
 
 A browser set to refuse storage to a framed site keeps nothing, and then offers nothing: the grey card's **Reload this case** still works, because it reopens the address the frame itself is at.
 
+## Before a new version is installed
+
+Installing a new version of stanpumpR ends every session running at the time, on either of the hosts the program runs on. The case survives — it is kept in the browser, and the card above offers it back — but being cut off in the middle of teaching a case is still an interruption, so a blue band at the top of the page gives warning: *a new version of stanpumpR will be installed in about two hours, which closes open sessions*. When it happens, press **Reload this case** and your work comes back. **Dismiss** puts the band away for that installation; a later one brings it back.
+
+The band is news rather than something to act on, so the amber band above wins the same place on the page whenever both would appear: that one has a deadline to answer.
+
+The warning is read from a file in stanpumpR's public source repository, which the page looks at every few minutes, so that announcing an installation does not itself need one. The request carries no cookie and no referrer, so nothing of you or your case goes with it; the file is public, and a copy of stanpumpR run anywhere other than the two hosts does not look for it at all. A band left behind by an installation that has been and gone stops appearing after two hours, so a forgotten announcement cannot nag.
+
 For a case you must not lose at all, email it to yourself from the Export panel before you put the tablet down: that email carries the link, and reopens the case months later.
 
 ## What is included
