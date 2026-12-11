@@ -68,7 +68,7 @@ voices:
   tom:
     speaker: Claude Henthorn
     for: Thomas K. Henthorn
-    short: Tom           # what the captions call him, and the dialogue does
+    short: Henthorn      # what the captions call him
     approved: false
     # id: ${TOM_HENTHORN_VOICE_ID}   # only for a voice voice.json lacks
 ```
@@ -84,9 +84,10 @@ fallback: a Tom line spoken in Claude Shafer's voice is a worse failure than
 a build that stops, because nobody would notice until the film was watched.
 In an episode with two voices the captions name the speaker on the first line
 of each scene, which is the only way a deaf viewer can follow a conversation.
-They use `short:`, because the name that belongs in a caption is the one the
-film says out loud — a script whose every line is "Steve" and "Tom" must not
-caption them STEVEN and THOMAS.
+They use `short:`, which is a decision and not something to derive: SHAFER and
+HENTHORN (Shafer, 2026-12-10), the register the literature names them in, and
+the one that still reads correctly when a third and fourth person join. The
+fallback — the first word of `for:` — guessed STEVEN and THOMAS.
 
 **Where the voice ids live.** `videos/build/voice.json` holds one entry per
 narrator under the same key the storyboard uses — `claude` is

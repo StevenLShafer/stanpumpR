@@ -814,13 +814,13 @@ test('a voice id may come from the environment, and never from another speaker',
   }
 });
 
-test('a caption names a speaker the way the dialogue does', () => {
+test('a caption names a speaker as the series names him', () => {
   const voices = {
-    claude: { speaker: 'Claude Shafer', for: 'Steven L. Shafer', short: 'Steve' },
-    tom: { speaker: 'Claude Henthorn', for: 'Thomas K. Henthorn', short: 'Tom' }
+    claude: { speaker: 'Claude Shafer', for: 'Steven L. Shafer', short: 'Shafer' },
+    tom: { speaker: 'Claude Henthorn', for: 'Thomas K. Henthorn', short: 'Henthorn' }
   };
-  assert.equal(speakerLabel({ voices }, {}), 'STEVE');
-  assert.equal(speakerLabel({ voices }, { speaker: 'Tom' }), 'TOM');
+  assert.equal(speakerLabel({ voices }, {}), 'SHAFER');
+  assert.equal(speakerLabel({ voices }, { speaker: 'Tom' }), 'HENTHORN');
   // Without `short:` the first word of `for:` is a guess, and for these two
   // it guesses a name the film never says. Kept, but every narrator the
   // series has says what it is called.

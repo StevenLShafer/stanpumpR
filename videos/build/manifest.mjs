@@ -195,11 +195,11 @@ export function sceneSpeaker(manifest, scene) {
 // The short name a caption puts in front of a line, in an episode where more
 // than one person speaks.  One narrator needs none.
 //
-// `short:` is the name the FILM uses, which is the one a caption wants: the
-// dialogue is "Steve" and "Tom" throughout, so captions reading THOMAS would
-// name somebody a deaf viewer never hears named, while a hearing viewer gets
-// the name his friend actually calls him.  Falling back to the first word of
-// `for:` is a guess, and it guessed wrong for both of them.
+// `short:` is the name the caption uses, and it is a decision rather than
+// something to derive: SHAFER and HENTHORN (Shafer, 2026-12-10), the register
+// the literature names them in, and the one that still reads correctly when a
+// third and fourth person join.  Falling back to the first word of `for:` is
+// a guess, and it guessed STEVEN and THOMAS -- names the film never says.
 export function speakerLabel(manifest, scene) {
   if (Object.keys(episodeVoices(manifest)).length < 2) return '';
   const voice = sceneSpeaker(manifest, scene);
