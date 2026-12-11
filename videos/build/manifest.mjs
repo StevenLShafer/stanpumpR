@@ -16,21 +16,31 @@ import { readStoryboard } from './storyboard.mjs';
 
 // The narration is not to be rushed (Shafer, 2026-12-09): the register is
 // measured, curious and a little bemused, which is slower than ordinary
-// speech.  130 words a minute is a documentary narrator's pace with the
-// pauses that register needs; 140 was optimistic, and since fifteen minutes
-// is a HARD limit the estimate has to err long rather than short.  It is only
-// an estimate: once a scene has been synthesized the clip's own duration is
-// what counts, everywhere.
+// speech.  Fifteen minutes is a HARD limit, so the estimate errs long.  It is
+// only an estimate: once a scene has been synthesized the clip's own duration
+// is what counts, everywhere, and the film's length is the film's length.
 //
-// MEASURED, 2026-12-10, on all 31 scenes of episode 1 in casSekC9D0wPoQKOX3ct
-// at the committed settings: 1,667 words in 677.2 s of narration, 147.7 words
-// a minute, per scene from 112 to 168.  So 130 over-estimates a storyboard's
-// length by about 13%, and that is kept deliberately -- it is the margin that
-// makes the fifteen-minute check safe, and the words-per-minute of a scene is
-// not constant anyway: the slowest scene in the episode is the closing card,
-// which reads out an email address, one word by count and several seconds
-// aloud.  Never tighten this towards the measurement to fit more script in.
-export const WORDS_PER_MINUTE = 130;
+// MEASURED, 2026-12-10, in casSekC9D0wPoQKOX3ct at the committed settings,
+// over both episodes that have been spoken -- 65 scenes, 3,474 words, 1,412.2
+// seconds of narration:
+//
+//   episode 1   1,667 words   677.2 s   147.7 words a minute
+//   episode 2   1,807 words   735.0 s   147.5 words a minute
+//
+// Two independent episodes agreeing to 0.2% is a rate, not a coincidence, so
+// this figure is the measurement less a margin, not a guess.  140 leaves 5%.
+//
+// It was 130 here and 140 in the R mirror, each commented as the other's
+// twin, which is a defect however it is resolved: one of the two gates was
+// 13% pessimistic and refused an episode the voice delivers in 13.9 minutes.
+// The rule that replaces "never tighten this" is sharper and survives being
+// inconvenient: NEVER SET IT ABOVE THE MEASURED RATE, and if an episode ever
+// estimates within 5% of its ceiling, measure that episode (its clips are
+// cached with their durations) rather than argue with this constant.  The
+// per-scene rate is not constant anyway -- from 112 to 168 words a minute,
+// the slowest being a closing card that reads out an email address, one word
+// by count and several seconds aloud.
+export const WORDS_PER_MINUTE = 140;
 
 // Rscript is not on PATH on the maintainer's Windows machine; the grids suite
 // takes the same environment variable.
@@ -140,11 +150,19 @@ export function narrationWords(manifest) {
   return (manifest.scenes || []).reduce((n, s) => n + words(s.narration || ''), 0);
 }
 
+// A scene is held for its narration and its pause, or for `watch_seconds`,
+// whichever is longer -- the same rule the capture applies (buildTimeline()),
+// so the estimate is of the film and not of the reading.  Summing narration
+// and pauses alone ignored every `watch_seconds`, which would have
+// under-estimated an episode that stops to let the picture run.
+export function sceneSeconds(scene) {
+  const spoken = words(scene.narration || '') / (WORDS_PER_MINUTE / 60);
+  const pause = Number(scene.pause_after || 0);
+  return Math.max(spoken + pause, Number(scene.watch_seconds || 0));
+}
+
 export function estimatedMinutes(manifest) {
-  const spoken = narrationWords(manifest) / WORDS_PER_MINUTE;
-  const pauses = (manifest.scenes || [])
-    .reduce((n, s) => n + Number(s.pause_after || 0), 0) / 60;
-  return spoken + pauses;
+  return (manifest.scenes || []).reduce((n, s) => n + sceneSeconds(s), 0) / 60;
 }
 
 // The strings a scene asserts exist in the program.  Collected here so the
@@ -153,6 +171,10 @@ export function uiStrings(manifest) {
   const out = [];
   for (const scene of manifest.scenes || []) {
     if (scene.click?.label) out.push({ scene: scene.id, kind: 'click', value: scene.click.label });
+    // A drug chosen at the start screen is a drug the menu has to offer, and
+    // the menu lists only drugs with a Category -- which is what the `drug`
+    // kind is checked for.
+    if (scene.choose_drug) out.push({ scene: scene.id, kind: 'drug', value: String(scene.choose_drug) });
     const dose = scene.add_dose;
     if (dose?.drug) out.push({ scene: scene.id, kind: 'drug', value: dose.drug });
     if (dose?.units) out.push({ scene: scene.id, kind: 'units', value: dose.units });

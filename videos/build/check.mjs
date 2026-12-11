@@ -266,7 +266,8 @@ export function checkManifest(manifest, context) {
   // screenshot attached, which is not what fifteen of their minutes were for.
   const STATIC_SECONDS = 25;
   for (const scene of scenes) {
-    const acts = ['open', 'click', 'hover', 'highlight', 'add_dose', 'open_help', 'focus']
+    const acts = ['open', 'click', 'hover', 'highlight', 'add_dose', 'open_help', 'focus',
+                  'diagram', 'choose_drug', 'press_start']
       .some(k => scene[k] !== undefined);
     const seconds = words(scene.narration || '') / (WORDS_PER_MINUTE / 60)
       + Number(scene.pause_after || 0);

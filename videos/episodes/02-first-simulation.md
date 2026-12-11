@@ -85,18 +85,18 @@ values:
 
 ## 1. cold-open
 
-**On screen.** The finished plot, already drawn, before a word of interface is explained. Propofol's gold panel fills the frame.
+**On screen.** The start screen, which is where every session begins: the welcome, the intended-use statement, and the drug categories with nothing ticked.
 
 **Camera.** `focus: full`
 
-**Action.** `open: "?scenario=propofol-bolus"` `wait: idle`
+**Action.** `open: "/"` `wait: idle`
 
 **Hold.** `pause_after: 2`
 
-I'm Claude Shafer. The voice is synthetic, but I am speaking on behalf of
-Steve Shafer, author of stanpumpR. Steve may know pharmacology, but my
-erudite British accent imparts gravitas, perhaps unearned, to his words.
-A word of disclosure before we begin: he has no conflicts of
+Hello. I'm Claude. Claude Shafer. The voice is synthetic, but I am speaking
+on behalf of Steve Shafer, author of stanpumpR. Steve may know pharmacology,
+but my erudite British accent imparts gravitas, perhaps unearned, to his
+words. A word of disclosure before we begin: he has no conflicts of
 interest to declare, and nor, being a computer, have I. Now. Here is a
 question you have already answered today, almost
 certainly without noticing. You give {{dose_mg}} milligrams of propofol to a
@@ -106,18 +106,50 @@ see, keeps its own [schedule|shed-yool] — slower than the syringe, and rather 
 most of us were taught. Fifteen minutes, and you will never look at an
 induction quite the same way again.
 
+## 1b. choosing-propofol
+
+**On screen.** Hypnotics and sedatives opens; propofol is ticked; the section says one ticked.
+
+**Camera.** `focus: full`
+
+**Action.** `choose_drug: propofol`
+
+**Hold.** `pause_after: 1.5`
+
+This is what stanpumpR looks like when you open it: a list of drugs and
+nothing chosen, because it has no idea yet whose anaesthetic this is.
+Propofol lives under hypnotics and sedatives. Tick it. You may tick as many
+as your case needs; today we want one.
+
+## 1c. starting
+
+**On screen.** Start is pressed. The simulator proper: propofol twice in the dose table, both at zero, a flat line, and the pale band already drawn.
+
+**Camera.** `focus: full`
+
+**Action.** `press_start: true`
+
+**Hold.** `pause_after: 2`
+
+Press Start, and there is the program. Your drug is in the dose table
+twice — once as a bolus and once as an infusion — each of them zero, because
+you have not yet given anything. The flat line along the bottom is
+propofol's concentration, which is nothing at all. The propofol did not
+appear by magic; you asked for it, and now we shall give it to somebody.
+
 ## 2. the-dose-table
 
 **On screen.** Zoom to the dose table: one row, four columns. The units cell gets the longest look.
 
 **Camera.** `focus: "#doseGrid"`
 
-**Action.** `highlight: { panel: propofol }`
+**Action.** `open: "?scenario=propofol-bolus"` `wait: idle` `highlight: { panel: propofol }`
 
 **Hold.** `pause_after: 2`
 
-The link you followed has filled this in already, which spares us both some
-typing — but look at what it filled in, because this is the whole interface.
+So that we are all looking at the same patient, I shall follow the link
+below this video, which fills in the dose and the man it is going into.
+Look at what it filled in, because this is the whole interface.
 Four columns. Which drug, at what time, how much, and in what units. That
 last column does more work than it appears to: it is where you say whether
 this is a bolus, an infusion, or a target for a pump to chase. One row:

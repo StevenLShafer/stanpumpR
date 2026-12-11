@@ -38,6 +38,16 @@ export function buildTimeline(manifest, clips, values) {
         stage: Number(scene.diagram.stage ?? 0)
       });
     }
+    // The start screen (R/startup-drugs.R): every session begins at a modal
+    // of drug categories with nothing ticked, and until a drug is chosen
+    // there is no dose table.  An episode that opens on a finished plot
+    // leaves its drug unexplained -- "it isn't clear how the propofol
+    // appeared in the first place" (Shafer, 2026-12-10) -- so an episode can
+    // film the choosing.  Two verbs, because the tick and the Start are two
+    // pictures: every action of a scene fires at the START of that scene, so
+    // a scene that ticked and started would never show the tick.
+    if (scene.choose_drug) actions.push({ do: 'chooseDrug', drug: String(scene.choose_drug) });
+    if (scene.press_start) actions.push({ do: 'pressStart' });
     if (scene.click?.label) actions.push({ do: 'click', label: scene.click.label });
     if (scene.add_dose) actions.push({ do: 'addDoseRow', row: scene.add_dose });
     if (scene.open_help?.drug) actions.push({ do: 'openHelp', drug: scene.open_help.drug });
@@ -173,6 +183,22 @@ export async function waitIdle(page, timeoutMs = 120000) {
       // was going to draw (the first full capture died here).
       if (out.offsetParent === null) return true;
       if (out.classList.contains('recalculating')) return false;
+      // The plot area says why there is nothing to draw -- an empty dose
+      // table, an unreadable covariate, a time-unit violation -- through
+      // validate(need(...)), which renders TEXT and no image at all
+      // (output$PlotSimulation).  Waiting for a picture there is waiting for
+      // something the app has decided not to draw: the start screen, whose
+      // dose table is blank, hung the capture for the full two minutes and
+      // then aborted the render.  A message is a settled state.
+      // The classes land on the OUTPUT element itself when the output is the
+      // thing that called validate() -- measured on the start screen:
+      // `shiny-plot-output ... shiny-output-error shiny-output-error-validation`
+      // with the message as its only content.  querySelector() alone looks at
+      // descendants and found nothing, so the wait still timed out; matches()
+      // is the half that was missing, and the descendant form is kept for a
+      // message rendered inside a container.
+      const ERR = '.shiny-output-error-validation, .shiny-output-error';
+      if (out.matches(ERR) || out.querySelector(ERR)) return true;
       const img = out.querySelector('img, canvas');
       return !!img && img.getBoundingClientRect().height > 50;
     },
@@ -596,6 +622,10 @@ export async function capture(manifest, timeline, values, { port = 7450, out } =
           await waitIdle(page);
         } else if (action.do === 'click') {
           await page.getByText(action.label, { exact: false }).first().click();
+        } else if (action.do === 'chooseDrug') {
+          await chooseStartupDrug(page, action.drug);
+        } else if (action.do === 'pressStart') {
+          await pressStart(page);
         } else if (action.do === 'addDoseRow') {
           await addDoseRow(page, action.row);
         } else if (action.do === 'openHelp') {
@@ -660,6 +690,68 @@ export async function capture(manifest, timeline, values, { port = 7450, out } =
 // dose and units land in the wrong place (Devin, PR #1250).  Committing the
 // drug also sets the row's time to 0, its dose to 0 and a default unit, which
 // is why those cells are filled afterwards.
+// The start screen: tick one drug, in the open.
+//
+// The menu is a modal of collapsed <details> sections, one per Category, each
+// holding a checkboxGroupInput whose VALUES are the drug names and whose
+// LABELS are helpDrugTitle()'s prose (R/startup-drugs.R).  Find the box by
+// its value: the label is display text and may be re-worded, and the value is
+// the name the dose table will carry.
+//
+// The section is opened first, because a checkbox inside a closed <details>
+// has no box on screen -- Playwright would scroll to a zero-sized element and
+// click nothing.  Opening it is also the picture the scene wants: the
+// category, its count, and the one tick.
+export async function chooseStartupDrug(page, drug) {
+  const box = page.locator(
+    `.startup-drug-group input[type="checkbox"][value="${cssValue(drug)}"]`
+  );
+  if (!(await box.count())) {
+    throw new Error(
+      `choose_drug: the start screen offers no "${drug}" ` +
+      '(it must be a drug with a Category in drugDefaults_global.csv)'
+    );
+  }
+  // Open its category, and only its category, so the frame holds one open
+  // section rather than the whole library.
+  await box.first().evaluate(el => {
+    const group = el.closest('details');
+    if (group && !group.open) group.open = true;
+  });
+  await box.first().scrollIntoViewIfNeeded();
+  // check() over click(): it is a no-op if the box is already ticked, and it
+  // waits for the element to be stable and enabled, which a <details> that
+  // has just opened is not for a frame or two.
+  await box.first().check();
+  // app.js counts the ticks into the section's summary when Shiny reports the
+  // input; without this the frame can hold a ticked box above a summary that
+  // still says nothing is chosen.
+  await page.waitForTimeout(SETTLE_MS);
+}
+
+// CSS attribute selectors need their quotes and backslashes escaped.  No drug
+// name holds either today, and a name that one day does should not silently
+// select nothing.
+export function cssValue(value) {
+  return String(value).replace(/["\\]/g, m => `\\${m}`);
+}
+
+// Press Start, which is how the start screen closes (it has no close button
+// and ignores Escape).  By id, not by label: "Start" alone also matches
+// "Procedure start" in the sidebar behind the modal, and getByText().first()
+// would have pressed the wrong thing.
+export async function pressStart(page) {
+  const start = page.locator('#startup_ok');
+  await start.waitFor({ state: 'visible' });
+  await start.click();
+  // The modal is removed and the dose table is written in one flush; wait for
+  // the modal to go rather than for a timeout, so the next scene cannot open
+  // on a dissolving dialog.
+  await page.locator('#startup_ok').waitFor({ state: 'detached', timeout: 30000 });
+  await quietTheApp(page);
+  await waitIdle(page);
+}
+
 async function addDoseRow(page, row) {
   const grid = page.locator('#doseGrid');
   await grid.waitFor();

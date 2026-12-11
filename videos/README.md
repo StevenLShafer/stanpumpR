@@ -32,6 +32,27 @@ And nothing happens. Which is not a fault; it is the program being careful.
 Edits to the dose table are a draft until you click Apply Changes.
 ```
 
+### Beginning where a session begins
+
+An episode that opens on a finished plot leaves its drug unexplained — "it
+isn't clear how the propofol appeared in the first place" (Shafer,
+2026-12-10). So an episode can film the start screen, which is where every
+session really begins: `open: "/"` gives the drug menu with nothing ticked,
+`choose_drug: propofol` opens that drug's category and ticks it, and
+`press_start: true` presses Start and waits for the simulator.
+
+They are two verbs rather than one because every action of a scene fires at
+the START of that scene and the frame is then held: a scene that ticked and
+started in one go would never show the tick. The drug is named by the value
+the dose table will carry (`propofol`), not by the menu's prose label, and
+`--check` holds it to a drug that has a Category — which is exactly the set
+the menu offers.
+
+The plot area on the start screen shows a message, not a picture, because the
+dose table is empty; `waitIdle()` treats a `validate(need(...))` message as a
+settled state, since no image is coming. Without that, the first scene waited
+two minutes and then aborted the render.
+
 Everything that is not a directive is spoken, in order, as written. The
 frontmatter carries the episode's identity, the scenario it loads, the
 `documents:` it must stay true to, and the `values:` resolved from the package.

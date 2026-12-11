@@ -13,15 +13,20 @@ import { rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
-import { buildTimeline, hoverFraction, measuredTimeline, staleNarration, unsliced } from './capture.mjs';
+import { buildTimeline, cssValue, hoverFraction, measuredTimeline, staleNarration, unsliced } from './capture.mjs';
 import { axisBands, geometryFrom, panelsFromScan } from './calibrate.mjs';
 import {
   isDraft, outputFrame,
   encodeCrf, encodePreset, narrationLayout, stripHeight, stripLines, subtitles,
   INTENDED_USE
 } from './assemble.mjs';
-import { hasSayAs, spokenText, words, writtenText } from './manifest.mjs';
+import {
+  estimatedMinutes, hasSayAs, sceneSeconds, spokenText, uiStrings, words, writtenText,
+  WORDS_PER_MINUTE
+} from './manifest.mjs';
 import { envFilePath, loadEnvFile, parseEnvFile } from './env.mjs';
+import { readFileSync } from 'node:fs';
+import { repoRoot } from './manifest.mjs';
 import { frameHeader, id3Size, mp3DurationMs } from './mp3.mjs';
 import { ffmpegCanAssemble, parseFfmpegDuration, playwrightFfmpeg } from './voice.mjs';
 
@@ -681,4 +686,76 @@ test('the notation survives several words and leaves brackets alone', () => {
   const bare = 'See [the help page] for more.';
   assert.equal(writtenText(bare), bare);
   assert.equal(spokenText(bare), bare);
+});
+
+
+// --- the start screen (Shafer, 2026-12-10) -----------------------------------
+
+test('the tick and the Start are two pictures, so they are two scenes', () => {
+  const manifest = {
+    scenes: [
+      { id: 'a', narration: 'one', choose_drug: 'propofol' },
+      { id: 'b', narration: 'two', press_start: true }
+    ]
+  };
+  const t = buildTimeline(manifest, [], {});
+  assert.deepEqual(t.steps[0].actions, [{ do: 'chooseDrug', drug: 'propofol' }]);
+  assert.deepEqual(t.steps[1].actions, [{ do: 'pressStart' }]);
+});
+
+test('a scene that does both ticks before it starts', () => {
+  const manifest = {
+    scenes: [{ id: 'a', narration: 'one', choose_drug: 'propofol', press_start: true }]
+  };
+  const [tick, start] = buildTimeline(manifest, [], {}).steps[0].actions;
+  assert.equal(tick.do, 'chooseDrug');
+  assert.equal(start.do, 'pressStart');
+});
+
+test('a drug chosen at the start screen is checked against the library', () => {
+  const strings = uiStrings({ scenes: [{ id: 'a', choose_drug: 'propofol' }] });
+  assert.deepEqual(strings, [{ scene: 'a', kind: 'drug', value: 'propofol' }]);
+});
+
+test('a drug name cannot break out of the selector it is put into', () => {
+  assert.equal(cssValue('propofol'), 'propofol');
+  assert.equal(cssValue('a"] , input[value="b'), 'a\\"] , input[value=\\"b');
+});
+
+// --- what the estimate is an estimate OF -------------------------------------
+
+test('a scene that stops to watch is estimated at what it watches', () => {
+  // Ten words is well under four seconds; the watch is what the capture holds.
+  const scene = { narration: 'one two three four five six seven eight nine ten', watch_seconds: 20 };
+  assert.equal(sceneSeconds(scene), 20);
+  // ... and the narration wins when it is the longer of the two.
+  assert.ok(sceneSeconds({ ...scene, watch_seconds: 1 }) < 6);
+});
+
+test('the pause is part of the scene, and of the estimate', () => {
+  const words20 = new Array(20).fill('word').join(' ');
+  const plain = sceneSeconds({ narration: words20 });
+  assert.ok(Math.abs(sceneSeconds({ narration: words20, pause_after: 3 }) - (plain + 3)) < 1e-9);
+});
+
+test('the estimate is the sum of the scenes, not of the words', () => {
+  const manifest = {
+    scenes: [
+      { narration: 'a b c', watch_seconds: 30 },
+      { narration: new Array(140).fill('word').join(' ') }
+    ]
+  };
+  // 30 s of watching plus one minute of narration.
+  assert.ok(Math.abs(estimatedMinutes(manifest) - 1.5) < 0.01);
+});
+
+// The defect this test exists for: the JS gate said 130 words a minute and the
+// R mirror said 140, each commented as the other's twin, and the stricter of
+// the two refused an episode the voice delivers in 13.9 minutes.  They are the
+// same contract and must be the same number.
+test('the R mirror speaks at the same rate as the estimate', () => {
+  const r = readFileSync(join(repoRoot(), 'tests', 'testthat', 'test-video-manifests.R'), 'utf8');
+  const hit = r.match(/VIDEO_WORDS_PER_MINUTE\s*<-\s*(\d+)/);
+  assert.ok(hit, 'the R suite declares VIDEO_WORDS_PER_MINUTE');
+  assert.equal(Number(hit[1]), WORDS_PER_MINUTE);
 });
