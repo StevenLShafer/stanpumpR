@@ -814,6 +814,20 @@ test('a voice id may come from the environment, and never from another speaker',
   }
 });
 
+test('a caption names a speaker the way the dialogue does', () => {
+  const voices = {
+    claude: { speaker: 'Claude Shafer', for: 'Steven L. Shafer', short: 'Steve' },
+    tom: { speaker: 'Claude Henthorn', for: 'Thomas K. Henthorn', short: 'Tom' }
+  };
+  assert.equal(speakerLabel({ voices }, {}), 'STEVE');
+  assert.equal(speakerLabel({ voices }, { speaker: 'Tom' }), 'TOM');
+  // Without `short:` the first word of `for:` is a guess, and for these two
+  // it guesses a name the film never says. Kept, but every narrator the
+  // series has says what it is called.
+  const bare = { claude: { for: 'Steven L. Shafer' }, tom: { for: 'Thomas K. Henthorn' } };
+  assert.equal(speakerLabel({ voices: bare }, { speaker: 'Tom' }), 'THOMAS');
+});
+
 test('each narrator has one id, in voice.json, keyed by the name a storyboard uses', () => {
   const registry = voiceConfig().voices || {};
   // The two the series has (Shafer, 2026-12-10). A key may only ever answer

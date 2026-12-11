@@ -194,9 +194,17 @@ export function sceneSpeaker(manifest, scene) {
 
 // The short name a caption puts in front of a line, in an episode where more
 // than one person speaks.  One narrator needs none.
+//
+// `short:` is the name the FILM uses, which is the one a caption wants: the
+// dialogue is "Steve" and "Tom" throughout, so captions reading THOMAS would
+// name somebody a deaf viewer never hears named, while a hearing viewer gets
+// the name his friend actually calls him.  Falling back to the first word of
+// `for:` is a guess, and it guessed wrong for both of them.
 export function speakerLabel(manifest, scene) {
   if (Object.keys(episodeVoices(manifest)).length < 2) return '';
   const voice = sceneSpeaker(manifest, scene);
+  const short = String(voice?.short || '').trim();
+  if (short) return short.toUpperCase();
   const name = String(voice?.for || voice?.speaker || voice?.key || '').trim();
   return name ? name.split(/\s+/)[0].toUpperCase() : '';
 }

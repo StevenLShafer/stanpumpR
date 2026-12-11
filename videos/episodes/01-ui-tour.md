@@ -33,6 +33,7 @@ voices:
   claude:
     speaker: Claude Shafer
     for: Steven L. Shafer
+    short: Steve
     self: true
     register: >
       British, aristocratic, warm, faintly bemused. Received Pronunciation.
@@ -40,6 +41,7 @@ voices:
   tom:
     speaker: Claude Henthorn
     for: Thomas K. Henthorn
+    short: Tom
     approved: false
     register: >
       Australian, warm, dry, a colleague of forty years rather than an
