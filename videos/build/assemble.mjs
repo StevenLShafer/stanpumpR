@@ -270,10 +270,26 @@ export function assemble(manifest, timeline, clips, videoPath, { commit = 'unkno
     `drawtext=text='${strip}':x=24:y=h-${textTop}:fontsize=${STRIP_FONT_SIZE}:` +
     `fontcolor=white@0.92:line_spacing=${STRIP_LINE_SPACING}${font},` +
     `drawtext=text='${stamp}':x=w-220:y=24:fontsize=16:fontcolor=white@0.6${font}` +
-    // Top left, clear of the stamp at the top right and the strip at the foot.
+    // In the strip's own band, at its right-hand end.
+    //
+    // The marker is a fact about the FILM, like the statement and the build
+    // stamp, so it goes in the space the film has already taken rather than
+    // over the program: the statement's longest line stops around 1,470 px
+    // and the band is full width, so the right-hand 440 px are free at every
+    // frame size and nothing of the app is ever covered.  Two earlier cuts
+    // sat it across "stanpumpR v1.1" and then across the Help tab, which
+    // this very episode tours.
+    //
+    // White on Cardinal: on the title card, Cardinal on black was dark red on
+    // dark grey and all but unreadable, and a warning nobody can read is not
+    // a warning.  `iw` in drawbox and `w` in drawtext, which are not the same
+    // variable -- inside drawbox `w` is the BOX, so an (iw-460)/2 written as
+    // (w-460)/2 pinned it hard left while the text centred on the frame:
+    // white on white, an empty red rectangle.
     (draft
-      ? `,drawbox=x=0:y=0:w=430:h=56:color=black@0.78:t=fill,` +
-        `drawtext=text='${draft}':x=24:y=18:fontsize=24:fontcolor=0x8C1515${font}`
+      ? `,drawbox=x=iw-440:y=ih-${band}:w=440:h=${band}:color=0x8C1515@0.95:t=fill,` +
+        `drawtext=text='${draft}':x=w-220-text_w/2:y=h-${band - Math.round((band - 24) / 2)}:` +
+        `fontsize=24:fontcolor=white${font}`
       : '') +
     '[v]',
     '-map', '[v]', '-map', '1:a',
