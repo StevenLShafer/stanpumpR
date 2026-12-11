@@ -414,26 +414,27 @@ The answer is always that button.
 
 **Speaker.** Claude Shafer
 
-**On screen.** The plot, whole: one panel per drug, stacked.
+**On screen.** Both sidebars fold away on their own arrows; the plot fills the window, one panel per drug, stacked.
 
 **Camera.** `focus: full`
 
+**Action.** `panels: collapsed`
+
 **Hold.** `pause_after: 1.5`
 
-Now the plot. One panel per drug, stacked down the page, and that rule
-explains its whole shape. Two drugs, two panels. Ask for the peripheral
-compartments and each drug grows panels for its own. Give an inhaled agent
-and the gases arrive at the top. The page gets longer; it never gets busier.
+Now the plot, and each sidebar has an arrow that folds it out of the way.
+One panel per drug, stacked down the page. Two drugs, two panels. Ask for
+the peripheral compartments and each drug grows panels for its own. An
+inhaled agent brings the gases in at the top. The page gets longer; it never
+gets busier.
 
 ## 24. the-panel
 
 **Speaker.** Claude Shafer
 
-**On screen.** Propofol's panel alone, its strip label and its shaded band.
+**On screen.** The drawing itself: the strip down the left side, both axes, the shaded band, the legend.
 
-**Camera.** `focus: propofol`
-
-**Action.** `highlight: { panel: propofol }`
+**Camera.** `focus: plot`
 
 **Hold.** `pause_after: 2`
 
@@ -479,9 +480,11 @@ Visualizer, where you watch the compartments fill and empty.
 
 **Speaker.** Claude Shafer
 
-**On screen.** The sidebar's stack of panel headings, closed, read top to bottom.
+**On screen.** The sidebars come back; the left one's stack of panel headings, closed, read top to bottom.
 
 **Camera.** `focus: ".simulator-main + .sidebar"`
+
+**Action.** `panels: open`
 
 **Hold.** `pause_after: 2`
 

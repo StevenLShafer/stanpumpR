@@ -10,6 +10,7 @@ import {
   sceneSpeaker, sourceHaystack, tokensIn, uiStrings, words, WORDS_PER_MINUTE
 } from './manifest.mjs';
 import { approvalProblem } from './voice.mjs';
+import { COMPOSITIONS, geometryFor, panelsWanted } from './capture.mjs';
 
 const VALUE_SOURCES = ['drug', 'library', 'dose', 'scenario', 'engine'];
 
@@ -302,12 +303,50 @@ export function checkManifest(manifest, context) {
   const STATIC_SECONDS = 25;
   for (const scene of scenes) {
     const acts = ['open', 'click', 'hover', 'highlight', 'add_dose', 'open_help', 'focus',
-                  'diagram', 'choose_drug', 'press_start']
+                  'diagram', 'choose_drug', 'press_start', 'panels']
       .some(k => scene[k] !== undefined);
     const seconds = words(scene.narration || '') / (WORDS_PER_MINUTE / 60)
       + Number(scene.pause_after || 0);
     if (!acts && seconds > STATIC_SECONDS) {
       warnings.push(where(`scene "${scene.id}" holds a still frame for about ${Math.round(seconds)}s with no action; give it something to look at or split it (§3.3)`));
+    }
+  }
+
+  // --- the composition (videos/README.md, "Giving the plot the frame") ---
+  // `panels: collapsed` folds the sidebars away so the plot fills the page,
+  // and every fraction in plot-geometry.json is a fraction of a plot of that
+  // width -- so a scene cannot ask for a composition nobody has measured and
+  // then point the camera at a plot region, which would silently frame the
+  // wrong rectangle. Reported here, where it costs nothing, rather than as a
+  // warning fourteen minutes into a render.
+  const geometryFile = join(repoRoot(), 'videos', 'build', 'plot-geometry.json');
+  const measured = existsSync(geometryFile)
+    ? JSON.parse(readFileSync(geometryFile, 'utf8'))
+    : null;
+  const PLOT_AIMED = ['hover', 'highlight'];
+  let composition = 'open';
+  for (const scene of scenes) {
+    // In the order buildTimeline() performs them: a navigation is the program
+    // as it opens, and a `panels:` on the same scene then folds it.
+    if (scene.open !== undefined || scene.open_help !== undefined) composition = 'open';
+    if (scene.panels !== undefined) {
+      const want = panelsWanted(scene.panels);
+      if (!want) {
+        errors.push(where(
+          `scene "${scene.id}" asks for \`panels: ${scene.panels}\`; ` +
+          `it is one of ${COMPOSITIONS.join(', ')}`));
+      } else {
+        composition = want;
+      }
+    }
+    const aims = PLOT_AIMED.some(k => scene[k] !== undefined)
+      || (scene.focus !== undefined && !String(scene.focus?.on ?? scene.focus)
+            .match(/^(full|screen|[#.])/));
+    if (aims && measured && !geometryFor(measured, composition)) {
+      errors.push(where(
+        `scene "${scene.id}" aims the camera at the plot in the "${composition}" ` +
+        'composition, which plot-geometry.json does not hold; run ' +
+        'videos/build/calibrate.mjs'));
     }
   }
 

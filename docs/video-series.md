@@ -367,8 +367,18 @@ Roughly **1,800–2,100 spoken words** at a teaching pace. Four blocks:
 
 ### 3.4 Keeping it enjoyable for fifteen minutes
 
-Three devices, all cheap in a generated pipeline:
+Four devices, all cheap in a generated pipeline:
 
+- **Give the plot the frame.** stanpumpR's plot is a card between two sidebars,
+  so in the capture's page its drawing area is 22% of the frame and the curve
+  — the thing a resident is meant to read — is small. Both sidebars have the
+  program's own collapse arrow, so a scene that is about the plot folds them
+  away with `panels: collapsed` and the drawing becomes 76% of the frame, 3.4x
+  wider, measured. It is a real click on a real control, so the viewer is being
+  shown something they can do themselves, and the script says so as it happens:
+  a control nobody mentions is a control nobody finds. `panels: open` brings
+  them back for the scenes that are about them (videos/README.md, "Giving the
+  plot the frame").
 - **Zoom to what is being discussed.** The plot is tall and the dose grid's
   cells are small. The capture browser is under the manifest's control, so a
   scene can apply a CSS transform to magnify a panel or a cell while the

@@ -45,6 +45,8 @@ import { dirname, join } from 'node:path';
 import {
   __focusForTest as focusOn,
   __hoverForTest as hoverPlot,
+  __setPanelsForTest as setPanels,
+  COMPOSITIONS, geometryFor,
   quietTheApp, startApp, waitForApp, waitIdle, pinPlotSize
 } from './capture.mjs';
 
@@ -69,7 +71,8 @@ function repoRoot() {
 }
 
 function parseArgs(argv) {
-  const args = { scenario: 'propofol-bolus', panels: ['propofol'], dryRun: false, port: 7451 };
+  const args = { scenario: 'propofol-bolus', panels: ['propofol'], dryRun: false,
+                 port: 7451, composition: 'open' };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--scenario') args.scenario = argv[++i];
@@ -80,6 +83,7 @@ function parseArgs(argv) {
     else if (a === '--minutes') args.minutes = Number(argv[++i]);
     else if (a === '--port') args.port = Number(argv[++i]);
     else if (a === '--viewport') args.viewport = String(argv[++i]);
+    else if (a === '--composition') args.composition = String(argv[++i]);
     else throw new Error(`unknown argument ${a}`);
   }
   return args;
@@ -340,12 +344,6 @@ export function geometryFrom(measured, names) {
   names.forEach((name, i) => { panels[name] = box(f[i]); });
 
   return {
-    note:
-      'MEASURED by videos/build/calibrate.mjs -- do not hand-edit. Fractions of ' +
-      '#PlotSimulation at the capture viewport. Each panel is its data area, found from ' +
-      'the black axis lines R/app_run.R gives it; the axis strips and the legend are the ' +
-      "gaps between those and the plot's ink. Only valid at this viewport and this " +
-      'composition: change either and run the script again.',
     measuredAt: {
       container: { width: round(measured.container.width), height: round(measured.container.height) },
       image: measured.image,
@@ -375,6 +373,30 @@ export function geometryFrom(measured, names) {
       minMinutes: measured.minutes.min ?? 0,
       maxMinutes: measured.minutes.max ?? null
     }
+  };
+}
+
+// The file: one measured set per composition, because the fractions are not
+// the same numbers at two widths (capture.mjs, COMPOSITIONS).  `panels:
+// collapsed` folds the sidebars away and the plot goes from 464 px to the
+// width of the page, which moves the y axis strip from about 14% of the plot
+// to about 5%; a single set would aim the camera at the wrong rectangle in one
+// of the two.
+export function geometryFile(measurements, names) {
+  const compositions = {};
+  for (const [composition, measured] of Object.entries(measurements)) {
+    compositions[composition] = geometryFrom(measured, names);
+  }
+  return {
+    note:
+      'MEASURED by videos/build/calibrate.mjs -- do not hand-edit. Fractions of ' +
+      '#PlotSimulation at the capture viewport, one set per COMPOSITION: "open" is the ' +
+      'program as it opens, "collapsed" has the two flanking sidebars folded away so the ' +
+      'plot fills the page (a scene asks for one with `panels:`). Each panel is its data ' +
+      'area, found from the black axis lines R/app_run.R gives it; the axis strips and ' +
+      "the legend are the gaps between those and the plot's ink. Only valid at this " +
+      'viewport: change it and run the script again.',
+    compositions
   };
 }
 
@@ -420,7 +442,20 @@ async function main() {
     if (args.verify) {
       const file = join(repoRoot(), 'videos', 'build', 'plot-geometry.json');
       if (!existsSync(file)) throw new Error('no plot-geometry.json yet: run without --verify first');
-      const geometry = JSON.parse(await import('node:fs/promises').then(fs => fs.readFile(file, 'utf8')));
+      const measured = JSON.parse(await import('node:fs/promises').then(fs => fs.readFile(file, 'utf8')));
+      // Verify the composition asked for, and put the page in it first: the
+      // fractions only describe the plot at that width.
+      if (args.composition !== 'open') {
+        await setPanels(page, { panels: args.composition });
+        await pinPlotSize(page);
+      }
+      const geometry = geometryFor(measured, args.composition);
+      if (!geometry) {
+        throw new Error(
+          `plot-geometry.json holds no "${args.composition}" composition ` +
+          `(it has ${Object.keys(measured.compositions || { open: 1 }).join(', ')})`);
+      }
+      console.log(`  composition ${args.composition}`);
       const dir = join(repoRoot(), 'videos', 'cache', 'verify');
       mkdirSync(dir, { recursive: true });
       const where = await page.evaluate(() => {
@@ -487,22 +522,37 @@ async function main() {
       return;
     }
 
-    const measured = await measurePlot(page);
-    if (measured.error) {
-      throw new Error(measured.error + '\n  Run with --diagnose to see what the plot is made of.');
+    // Both compositions, in one run and in one browser: `open` as the program
+    // gives it, then the sidebars folded.  The folding goes through the
+    // capture's own setPanels(), so what is measured is what is filmed.
+    const measurements = {};
+    for (const composition of COMPOSITIONS) {
+      if (composition !== 'open') {
+        console.log(`\n  folding the sidebars: panels: ${composition}`);
+        await setPanels(page, { panels: composition });
+        await pinPlotSize(page);
+      }
+      const measured = await measurePlot(page);
+      if (measured.error) {
+        throw new Error(
+          `${composition}: ${measured.error}` +
+          '\n  Run with --diagnose to see what the plot is made of.');
+      }
+      measurements[composition] = measured;
+
+      console.log(`  [${composition}]`);
+      console.log(`  container ${measured.container.width.toFixed(1)}x${measured.container.height.toFixed(1)} CSS px`);
+      console.log(`  image     ${measured.image.naturalWidth}x${measured.image.naturalHeight} natural, ` +
+                  `${measured.image.cssWidth.toFixed(1)}x${measured.image.cssHeight.toFixed(1)} CSS`);
+      console.log(`  ink       x ${measured.ink.left}-${measured.ink.right}, y ${measured.ink.top}-${measured.ink.bottom}`);
+      console.log(`  ${measured.panelsPx.length} panel(s), from their axis lines:`);
+      for (const p of measured.panelsPx) {
+        console.log(`    x ${p.left}-${p.right} (${p.width}px), y ${p.top}-${p.bottom} (${p.height}px)`);
+      }
+      console.log(`  Min time ${measured.minutes.min}, Max time ${measured.minutes.max} minutes`);
     }
 
-    console.log(`  container ${measured.container.width.toFixed(1)}x${measured.container.height.toFixed(1)} CSS px`);
-    console.log(`  image     ${measured.image.naturalWidth}x${measured.image.naturalHeight} natural, ` +
-                `${measured.image.cssWidth.toFixed(1)}x${measured.image.cssHeight.toFixed(1)} CSS`);
-    console.log(`  ink       x ${measured.ink.left}-${measured.ink.right}, y ${measured.ink.top}-${measured.ink.bottom}`);
-    console.log(`  ${measured.panelsPx.length} panel(s), from their axis lines:`);
-    for (const p of measured.panelsPx) {
-      console.log(`    x ${p.left}-${p.right} (${p.width}px), y ${p.top}-${p.bottom} (${p.height}px)`);
-    }
-    console.log(`  Min time ${measured.minutes.min}, Max time ${measured.minutes.max} minutes`);
-
-    const geometry = geometryFrom(measured, args.panels);
+    const geometry = geometryFile(measurements, args.panels);
     const file = join(repoRoot(), 'videos', 'build', 'plot-geometry.json');
     const json = JSON.stringify(geometry, null, 2) + '\n';
     if (args.dryRun) {
@@ -512,11 +562,15 @@ async function main() {
       if (!existsSync(dirname(file))) mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, json);
       console.log(`\n  wrote ${file}`);
-      for (const [name, r] of Object.entries(geometry.regions)) {
-        console.log(`    ${name.padEnd(7)} x ${r.x.toFixed(4)} y ${r.y.toFixed(4)} w ${r.w.toFixed(4)} h ${r.h.toFixed(4)}`);
+      for (const composition of Object.keys(geometry.compositions)) {
+        const g = geometry.compositions[composition];
+        console.log(`  [${composition}]`);
+        for (const [name, r] of Object.entries(g.regions)) {
+          console.log(`    ${name.padEnd(7)} x ${r.x.toFixed(4)} y ${r.y.toFixed(4)} w ${r.w.toFixed(4)} h ${r.h.toFixed(4)}`);
+        }
+        console.log(`    timeAxis  ${g.timeAxis.left.toFixed(4)} to ${g.timeAxis.right.toFixed(4)}` +
+                    ` = ${g.timeAxis.minMinutes} to ${g.timeAxis.maxMinutes} min`);
       }
-      console.log(`    timeAxis  ${geometry.timeAxis.left.toFixed(4)} to ${geometry.timeAxis.right.toFixed(4)}` +
-                  ` = ${geometry.timeAxis.minMinutes} to ${geometry.timeAxis.maxMinutes} min`);
     }
   } finally {
     if (browser) await browser.close().catch(() => {});

@@ -51,6 +51,11 @@ export function buildTimeline(manifest, clips, values) {
     if (scene.click?.label) actions.push({ do: 'click', label: scene.click.label });
     if (scene.add_dose) actions.push({ do: 'addDoseRow', row: scene.add_dose });
     if (scene.open_help?.drug) actions.push({ do: 'openHelp', drug: scene.open_help.drug });
+    // `panels` goes before `focus`: it changes the shape of the page, and the
+    // camera frames what is there afterwards.  It also changes which measured
+    // set of plot fractions is in force, so a `focus` on a plot region before
+    // it would be aimed with the other composition's numbers.
+    if (scene.panels !== undefined) actions.push({ do: 'panels', panels: scene.panels });
     // `focus` goes BEFORE `hover`, and before anything that moves the page
     // under a resting pointer.  app.js draws the readout only while the
     // pointer is inside the plot and takes it down on mouseleave -- and a
@@ -275,6 +280,143 @@ export async function pinPlotSize(page) {
     };
     el.__sizePinned = true;
   }).catch(() => {});
+}
+
+// Give the plot the frame: fold the two sidebars that flank it.
+//
+// The plot is a card between the options sidebar (300 px) and the dose table's
+// (450 px), so in a 1280 px page it is 464 px -- under a third of the frame,
+// measured -- and the curve is the thing a resident is meant to read.  Both
+// sidebars carry bslib's own collapse arrow, so a scene can ask for the plot
+// to be given the width:
+//
+//   panels: collapsed     both folded away; the plot fills the page
+//   panels: open          back as the program opens
+//
+// It is a real click on the program's own arrow, not a style injected for the
+// film: what the viewer is shown is a thing they can do themselves.
+//
+// Three consequences, all handled here rather than left to the storyboard.
+// The plot RE-RENDERS at its new width, so the size pin has to come off and go
+// back on.  The camera is cleared first, because the re-render measures the
+// plot with getBoundingClientRect() and that reports the TRANSFORMED box
+// (pinPlotSize() above says what that costs).  And every fraction in
+// plot-geometry.json is a fraction of #PlotSimulation whose axis strips are
+// laid out in POINTS, so they are NOT the same numbers at 1240 px as at 464:
+// the y axis strip is 14% of the narrow plot and about 5% of the wide one.
+// The file therefore holds one measured set per composition, and the capture
+// reads the one in force.
+export const COMPOSITIONS = ['open', 'collapsed'];
+
+// The two sidebars that flank the plot, by the classes the app gives them
+// (R/app_ui.R).  By their own classes and not `.bslib-sidebar-layout`, which
+// also matches the Help tab's sidebar and the three nested ones inside the
+// dialogs: a scene asking for the plot must not fold away the help contents.
+export const FLANKING_SIDEBARS = ['.simulator-main + .sidebar', '.dose-sidebar'];
+
+export function panelsWanted(value) {
+  const want = String(value === true ? 'collapsed' : value || '').trim().toLowerCase();
+  if (want === 'collapsed' || want === 'closed') return 'collapsed';
+  if (want === 'open' || want === 'expanded') return 'open';
+  return null;
+}
+
+// Take the pin off, so the next render measures the plot as it really is.
+// `delete` restores the prototype's own method: the pin is an own property on
+// that one element.
+export async function unpinPlotSize(page) {
+  await page.evaluate(() => {
+    const el = document.querySelector('#PlotSimulation');
+    if (!el || !el.__sizePinned) return;
+    delete el.getBoundingClientRect;
+    el.__sizePinned = false;
+  }).catch(() => {});
+}
+
+// Which of the flanking sidebars are open, and the arrow that closes each.
+// `:scope >` is load-bearing: the outer layout CONTAINS the inner one, and a
+// plain querySelector('button.collapse-toggle') on it descends into `.main`
+// and returns the DOSE table's arrow, so the options sidebar would never move
+// and the dose table would be toggled twice. Measured in the page: every
+// layout's children are div.main, aside.sidebar, button.collapse-toggle,
+// div.bslib-sidebar-resize-handle, so each layout has exactly one arrow of its
+// own.
+// A layout's OWN arrow, and not a descendant's.  `:scope >` is load-bearing:
+// the options layout CONTAINS the dose table's, and a plain
+// querySelector('button.collapse-toggle') on it descends into `.main` and
+// returns the DOSE table's arrow -- so the options sidebar would never move and
+// the dose table would be toggled twice, which is a composition nobody asked
+// for and no stage could notice. Measured in the page before this was written:
+// every layout's children are div.main, aside.sidebar, button.collapse-toggle,
+// div.bslib-sidebar-resize-handle, so each has exactly one arrow of its own.
+export const OWN_ARROW = ':scope > button.collapse-toggle';
+
+export async function panelState(page, selectors = FLANKING_SIDEBARS) {
+  return await page.evaluate(({ sels, arrow }) => sels.map(sel => {
+    const side = document.querySelector(sel);
+    const layout = side && side.closest('.bslib-sidebar-layout');
+    const own = layout && layout.querySelector(arrow);
+    return {
+      sel,
+      found: !!side,
+      open: own ? own.getAttribute('aria-expanded') === 'true' : null
+    };
+  }), { sels: selectors, arrow: OWN_ARROW });
+}
+
+// Which sidebars have to move, given what the page says and what the scene
+// asked for.  Pure, because this is where the branching is: a sidebar already
+// in the wanted state must not be clicked (that would fold the thing the scene
+// asked to see), and one the page does not have is a storyboard that has
+// drifted from the app rather than a reason to stop the film.
+export function panelsToToggle(state, want) {
+  const open = want === 'open';
+  const click = [], missing = [];
+  for (const { sel, found, open: isOpen } of state) {
+    if (!found) missing.push(sel);
+    else if (isOpen !== open) click.push(sel);
+  }
+  return { click, missing };
+}
+
+async function setPanels(page, action) {
+  const want = panelsWanted(action.panels);
+  if (!want) {
+    console.warn(`  panels: "${action.panels}" is neither open nor collapsed; left alone`);
+    return null;
+  }
+
+  await page.evaluate(() => {
+    document.body.style.transition = 'none';
+    document.body.style.transform = 'none';
+  });
+  await unpinPlotSize(page);
+
+  const { click, missing } = panelsToToggle(await panelState(page), want);
+  for (const sel of missing) {
+    console.warn(`  panels: nothing matches "${sel}" on this page`);
+  }
+  for (const sel of click) {
+    await page.locator(sel).first()
+      .locator('xpath=ancestor::*[contains(@class,"bslib-sidebar-layout")][1]')
+      .locator('> button.collapse-toggle')
+      .first().click();
+  }
+  // bslib eases the fold, and then Shiny re-renders the plot at the new width.
+  await page.waitForTimeout(600);
+  await waitIdle(page);
+  return want;
+}
+
+// One measured set per composition (see COMPOSITIONS).  A file that predates
+// the compositions, or one whose composition has not been calibrated, returns
+// nothing rather than the wrong numbers -- `focus`, `hover` and `highlight`
+// then warn and leave the frame alone, which is the degradation they already
+// have for a missing file.
+export function geometryFor(file, composition = 'open') {
+  if (!file) return null;
+  if (file.compositions) return file.compositions[composition] || null;
+  return composition === 'open' ? file : null;
 }
 
 // §3.3: the zoom is done in the page, not in post.  The plot is a
@@ -539,6 +681,11 @@ async function focusOn(page, step, geometry) {
 // recording a whole episode.
 export const __focusForTest = focusOn;
 export const __hoverForTest = hoverPlot;
+// The calibration run folds the sidebars with the SAME function the capture
+// uses, so the fractions it writes are the fractions a film is shot at.  A
+// second implementation there is how a calibration file comes to describe a
+// composition no episode is ever in.
+export const __setPanelsForTest = setPanels;
 
 async function releaseHighlight(page) {
   await page.evaluate(() => {
@@ -562,9 +709,14 @@ export async function capture(manifest, timeline, values, { port = 7450, out } =
   }
 
   const geometryFile = join(import.meta.dirname, 'plot-geometry.json');
-  const geometry = existsSync(geometryFile)
+  const measured = existsSync(geometryFile)
     ? JSON.parse(await import('node:fs/promises').then(fs => fs.readFile(geometryFile, 'utf8')))
     : null;
+  // The program opens with both sidebars out, so that is the composition a
+  // film starts in; `panels:` moves it, and a navigation puts it back, because
+  // a fresh page is a fresh program.
+  let composition = 'open';
+  let geometry = geometryFor(measured, composition);
 
   const base = `http://127.0.0.1:${port}`;
   const app = startApp(port);
@@ -617,6 +769,21 @@ export async function capture(manifest, timeline, values, { port = 7450, out } =
           await page.goto(`${base}/${String(action.url).replace(/^\/+/, '')}`);
           await quietTheApp(page);
           await waitIdle(page);
+          // A reload is the program as it opens, sidebars and all.
+          composition = 'open';
+          geometry = geometryFor(measured, composition);
+        } else if (action.do === 'panels') {
+          const now = await setPanels(page, action);
+          if (now) {
+            composition = now;
+            geometry = geometryFor(measured, composition);
+            if (!geometry) {
+              console.warn(
+                `  panels: plot-geometry.json has no "${composition}" composition; ` +
+                'run calibrate.mjs. The camera will leave plot regions alone.'
+              );
+            }
+          }
         } else if (action.do === 'diagram') {
           await showDiagram(page, action, base);
         } else if (action.do === 'waitIdle') {
@@ -633,6 +800,8 @@ export async function capture(manifest, timeline, values, { port = 7450, out } =
           await page.goto(`${base}/?help=drugs/${encodeURIComponent(action.drug)}`);
           await quietTheApp(page);
           await waitIdle(page);
+          composition = 'open';
+          geometry = geometryFor(measured, composition);
         } else if (action.do === 'hover') {
           await hoverPlot(page, action, geometry);
         } else if (action.do === 'highlight') {

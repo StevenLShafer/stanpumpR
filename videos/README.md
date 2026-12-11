@@ -368,6 +368,7 @@ rectangles live in `videos/build/plot-geometry.json`, as fractions of
 ```
 node videos/build/calibrate.mjs --scenario propofol-bolus --panels propofol
 node videos/build/calibrate.mjs --verify --minutes 1.6     # look at the result
+node videos/build/calibrate.mjs --verify --composition collapsed
 node videos/build/calibrate.mjs --diagnose                 # what the image is made of
 ```
 
@@ -383,10 +384,18 @@ and its right edge **is** Max time, so a `hover` at a named minute is an
 interpolation and not a guess. `hoverPlot()` reads Min and Max off the live
 sliders, so an episode that lengthens its plot still hovers where it says.
 
-Two reasons it is a script and not a hand-measured file. The fractions depend
-on the device size the plot is drawn at — ggplot's layout is in points, so the
-axis strips take a different share of a different plot — which makes them valid
-only for one viewport and one composition: **change either and run it again.**
+The file holds **one measured set per composition** (below), because the
+fractions depend on the device size the plot is drawn at: ggplot's layout is in
+points, so the axis strips take a different share of a different plot. Measured
+here, the y axis strip is 14.4% of the 464 px plot and 5.8% of the full-width
+one. A single set would aim the camera at the wrong rectangle in one of the
+two, so `geometryFor()` returns the set in force and **nothing** for a
+composition nobody has calibrated — `focus`, `hover` and `highlight` then warn
+and leave the frame alone, which is visibly wrong rather than quietly wrong,
+and `--check` refuses the episode before a render rather than after one.
+
+Two reasons it is a script and not a hand-measured file. The fractions are
+valid only for one viewport: **change it and run this again.**
 And the file rots silently. The first version of this script looked for
 ggplot's default grey panel background and found none, because the theme is set
 in `R/app_run.R`, two thousand lines from the plotting code, with nothing
@@ -397,6 +406,53 @@ is one run away instead of a guess.
 The file that this replaced had been measured by hand, and it was wrong in a
 way no reader could have seen: its panel box was the whole drawing, and its
 right edge sat about ten pixels inside the real one.
+
+### Giving the plot the frame: `panels:`
+
+The plot is a card between two sidebars — the options at 300 px and the dose
+table at 450 px (`R/app_ui.R`) — so in the capture's 1280 px page its drawing
+area is 281 CSS px, **22% of the frame**, and the curve is the thing a resident
+is meant to read. Both sidebars carry bslib's own collapse arrow, so a scene
+can ask for the plot to be given the width:
+
+```
+**Action.** `panels: collapsed`     both folded away; the plot fills the page
+**Action.** `panels: open`          back as the program opens
+```
+
+Measured: the data area goes from 281 to 967 CSS px, **3.4x wider**, 76% of the
+frame. It is a real click on the program's own arrow and not a style injected
+for the film, so what the viewer is shown is a thing they can do themselves —
+and episode 1 says so as it happens, because an arrow nobody mentions is an
+arrow nobody finds.
+
+A navigation puts the composition back to `open`: a fresh page is a fresh
+program. `panels:` runs **after** an `open:` on the same scene and **before**
+the camera, since it changes the shape of the page the camera is about to
+frame, and changes which measured set of fractions is in force.
+
+Three things the verb has to get right, all of them in `capture.mjs` rather
+than in the storyboard:
+
+- **The arrow is a layout's own.** `:scope > button.collapse-toggle`, because
+  the options layout *contains* the dose table's layout: a plain
+  `querySelector` on it descends into `.main` and returns the dose table's
+  arrow, so the options sidebar would never move and the dose table would be
+  toggled twice.
+- **The size pin comes off.** `pinPlotSize()` makes Shiny believe the plot is
+  a fixed size so a camera move cannot trigger a re-render; a composition
+  change is the one time a re-render is wanted, so the pin is lifted, the
+  camera cleared, the fold performed, and the pin put back at the new size.
+- **A sidebar already as the scene wants it is not clicked**, or the scene
+  would unfold the furniture it asked to be rid of (`panelsToToggle()`).
+
+**`focus: <panel>` is the wrong camera in the collapsed composition.** It
+frames a panel's *data area*, and the axis strips are outside it: at this width
+the panel is nearly the whole drawing, so a frame on it ends inside the y axis
+numbers — the very axis the narration is usually naming. Use `focus: plot`,
+which is the whole drawing, strip and axes and legend and all. (In the narrow
+composition this did not show, because the 3.2x cap put the frame well inside
+the panel either way.)
 
 ### The camera never cuts a block of text in half
 
@@ -412,7 +468,8 @@ smallest amount that leaves no text block half in it, taking the block in whole
 or leaving it out, whichever is the shorter move, and declining altogether when
 the move would be more than half the frame and so would carry the camera off
 its subject. The zoom is untouched; once the plot is given more of the frame the
-rule stops firing by itself. **The regions in `plot-geometry.json` describe the
+rule stops firing by itself — which is what `panels: collapsed` above does, and
+why the collapsed composition needs no shifting at all. **The regions in `plot-geometry.json` describe the
 plot, and nothing in them is widened to suit the camera.**
 
 ### The hover readout, and why hover scenes are filmed unzoomed

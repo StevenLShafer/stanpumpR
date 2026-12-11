@@ -1,71 +1,145 @@
 {
-  "note": "MEASURED by videos/build/calibrate.mjs -- do not hand-edit. Fractions of #PlotSimulation at the capture viewport. Each panel is its data area, found from the black axis lines R/app_run.R gives it; the axis strips and the legend are the gaps between those and the plot's ink. Only valid at this viewport and this composition: change either and run the script again.",
-  "measuredAt": {
-    "container": {
-      "width": 464,
-      "height": 408
-    },
-    "image": {
-      "cssWidth": 464,
-      "cssHeight": 250,
-      "naturalWidth": 696,
-      "naturalHeight": 375
-    },
-    "panelsPx": [
-      {
-        "top": 17,
-        "bottom": 299,
-        "left": 117,
-        "right": 538,
-        "width": 422,
-        "height": 283
+  "note": "MEASURED by videos/build/calibrate.mjs -- do not hand-edit. Fractions of #PlotSimulation at the capture viewport, one set per COMPOSITION: \"open\" is the program as it opens, \"collapsed\" has the two flanking sidebars folded away so the plot fills the page (a scene asks for one with `panels:`). Each panel is its data area, found from the black axis lines R/app_run.R gives it; the axis strips and the legend are the gaps between those and the plot's ink. Only valid at this viewport: change it and run the script again.",
+  "compositions": {
+    "open": {
+      "measuredAt": {
+        "container": {
+          "width": 464,
+          "height": 408
+        },
+        "image": {
+          "cssWidth": 464,
+          "cssHeight": 250,
+          "naturalWidth": 696,
+          "naturalHeight": 375
+        },
+        "panelsPx": [
+          {
+            "top": 17,
+            "bottom": 299,
+            "left": 117,
+            "right": 538,
+            "width": 422,
+            "height": 283
+          }
+        ]
+      },
+      "panels": {
+        "propofol": {
+          "x": 0.1681,
+          "y": 0.0278,
+          "w": 0.6063,
+          "h": 0.4624
+        }
+      },
+      "regions": {
+        "curves": {
+          "x": 0.1681,
+          "y": 0.0278,
+          "w": 0.6063,
+          "h": 0.4624
+        },
+        "yaxis": {
+          "x": 0.0244,
+          "y": 0.0278,
+          "w": 0.1437,
+          "h": 0.4624
+        },
+        "xaxis": {
+          "x": 0.1681,
+          "y": 0.4902,
+          "w": 0.6063,
+          "h": 0.0964
+        },
+        "legend": {
+          "x": 0.7744,
+          "y": 0.0278,
+          "w": 0.2026,
+          "h": 0.4624
+        },
+        "plot": {
+          "x": 0.0244,
+          "y": 0.0261,
+          "w": 0.9526,
+          "h": 0.5605
+        }
+      },
+      "timeAxis": {
+        "left": 0.1681,
+        "right": 0.7744,
+        "minMinutes": 0,
+        "maxMinutes": 60
       }
-    ]
-  },
-  "panels": {
-    "propofol": {
-      "x": 0.1681,
-      "y": 0.0278,
-      "w": 0.6063,
-      "h": 0.4624
+    },
+    "collapsed": {
+      "measuredAt": {
+        "container": {
+          "width": 1150,
+          "height": 429
+        },
+        "image": {
+          "cssWidth": 1150,
+          "cssHeight": 250,
+          "naturalWidth": 1725,
+          "naturalHeight": 375
+        },
+        "panelsPx": [
+          {
+            "top": 11,
+            "bottom": 305,
+            "left": 117,
+            "right": 1567,
+            "width": 1451,
+            "height": 295
+          }
+        ]
+      },
+      "panels": {
+        "propofol": {
+          "x": 0.0678,
+          "y": 0.0171,
+          "w": 0.8412,
+          "h": 0.4584
+        }
+      },
+      "regions": {
+        "curves": {
+          "x": 0.0678,
+          "y": 0.0171,
+          "w": 0.8412,
+          "h": 0.4584
+        },
+        "yaxis": {
+          "x": 0.0099,
+          "y": 0.0171,
+          "w": 0.058,
+          "h": 0.4584
+        },
+        "xaxis": {
+          "x": 0.0678,
+          "y": 0.4755,
+          "w": 0.8412,
+          "h": 0.0901
+        },
+        "legend": {
+          "x": 0.909,
+          "y": 0.0171,
+          "w": 0.0817,
+          "h": 0.4584
+        },
+        "plot": {
+          "x": 0.0099,
+          "y": 0.0155,
+          "w": 0.9809,
+          "h": 0.5501
+        }
+      },
+      "timeAxis": {
+        "left": 0.0678,
+        "right": 0.909,
+        "minMinutes": 0,
+        "maxMinutes": 60
+      }
     }
-  },
-  "regions": {
-    "curves": {
-      "x": 0.1681,
-      "y": 0.0278,
-      "w": 0.6063,
-      "h": 0.4624
-    },
-    "yaxis": {
-      "x": 0.0244,
-      "y": 0.0278,
-      "w": 0.1437,
-      "h": 0.4624
-    },
-    "xaxis": {
-      "x": 0.1681,
-      "y": 0.4902,
-      "w": 0.6063,
-      "h": 0.0964
-    },
-    "legend": {
-      "x": 0.7744,
-      "y": 0.0278,
-      "w": 0.2026,
-      "h": 0.4624
-    },
-    "plot": {
-      "x": 0.0244,
-      "y": 0.0261,
-      "w": 0.9526,
-      "h": 0.5605
-    }
-  },
-  "timeAxis": {
-    "left": 0.1681,
-    "right": 0.7744,
-    "minMinutes": 0,
-    "maxMinutes": 60
   }
 }

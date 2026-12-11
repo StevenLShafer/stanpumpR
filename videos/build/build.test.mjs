@@ -14,7 +14,10 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
 import { buildTimeline, cssValue, hoverFraction, measuredTimeline, staleNarration, unsliced } from './capture.mjs';
-import { axisBands, geometryFrom, panelsFromScan } from './calibrate.mjs';
+import {
+  COMPOSITIONS, FLANKING_SIDEBARS, geometryFor, OWN_ARROW, panelsToToggle, panelsWanted
+} from './capture.mjs';
+import { axisBands, geometryFile, geometryFrom, panelsFromScan } from './calibrate.mjs';
 import {
   isDraft, outputFrame,
   encodeCrf, encodePreset, narrationLayout, stripHeight, stripLines, subtitles,
@@ -400,6 +403,89 @@ test('a panel count that does not match the names given is refused', () => {
     () => geometryFrom(measurement(), ['propofol', 'remifentanil']),
     /found 1 panel in the plot but was given 2 names/
   );
+});
+
+test('the plot is given the frame by folding the sidebars the program itself folds', () => {
+  // `panels:` is a real click on bslib's own arrow, so what the viewer is
+  // shown is a thing they can do themselves.
+  assert.equal(panelsWanted('collapsed'), 'collapsed');
+  assert.equal(panelsWanted('Closed'), 'collapsed');
+  assert.equal(panelsWanted(true), 'collapsed');
+  assert.equal(panelsWanted('open'), 'open');
+  assert.equal(panelsWanted('expanded'), 'open');
+  // Anything else is a storyboard with a typo in it, and the capture says so
+  // rather than guessing which of the two was meant.
+  assert.equal(panelsWanted('halfway'), null);
+  assert.equal(panelsWanted(''), null);
+  assert.equal(panelsWanted(undefined), null);
+
+  // The arrow is looked for among a layout's OWN children. Without `:scope >`
+  // the options layout returns the dose table's arrow, because it contains
+  // that layout: the options sidebar would never move and the dose table would
+  // be toggled twice.
+  assert.match(OWN_ARROW, /^:scope >/);
+  // Each sidebar is named by its own class, not by `.bslib-sidebar-layout`,
+  // which also matches the Help tab's sidebar and the dialogs' nested ones.
+  for (const sel of FLANKING_SIDEBARS) assert.doesNotMatch(sel, /bslib-sidebar-layout/);
+});
+
+test('a sidebar already as the scene wants it is not clicked', () => {
+  const state = [
+    { sel: '.a', found: true, open: true },
+    { sel: '.b', found: true, open: false },
+    { sel: '.c', found: false, open: null }
+  ];
+  // Clicking a sidebar that is already folded would UNFOLD it: the plot scene
+  // would film the furniture it asked to be rid of.
+  assert.deepEqual(panelsToToggle(state, 'collapsed'), { click: ['.a'], missing: ['.c'] });
+  assert.deepEqual(panelsToToggle(state, 'open'), { click: ['.b'], missing: ['.c'] });
+  // A page without the sidebar is reported, not fatal: a diagram cutaway and
+  // a help page have no dose table to fold.
+  assert.deepEqual(panelsToToggle([{ sel: '.x', found: false, open: null }], 'open'),
+                   { click: [], missing: ['.x'] });
+});
+
+test('the composition changes the picture, so it changes the fractions', () => {
+  // The fractions are fractions of #PlotSimulation, whose axis strips are laid
+  // out in POINTS: the y axis strip is about 14% of the 464 px plot and about
+  // 5% of the full-width one. One set for both compositions would aim the
+  // camera at the wrong rectangle in one of them.
+  const narrow = measurement([{ x: 0.2, y: 0.05, w: 0.6, h: 0.4 }]);
+  const wide = measurement([{ x: 0.06, y: 0.05, w: 0.88, h: 0.4 }]);
+  const file = geometryFile({ open: narrow, collapsed: wide }, ['propofol']);
+
+  assert.deepEqual(Object.keys(file.compositions), COMPOSITIONS);
+  assert.equal(geometryFor(file, 'open').regions.curves.x, 0.2);
+  assert.equal(geometryFor(file, 'collapsed').regions.curves.x, 0.06);
+  // The y axis strip really is the smaller share of the wider plot, which is
+  // the whole reason the file is keyed.
+  assert.ok(geometryFor(file, 'collapsed').regions.yaxis.w
+            < geometryFor(file, 'open').regions.yaxis.w);
+
+  // A composition nobody has measured returns nothing, so `focus`, `hover` and
+  // `highlight` warn and leave the frame alone -- the degradation they already
+  // have for a missing file. Returning the other composition's numbers would
+  // be a silently wrong frame, which is worse than an unmoved camera.
+  assert.equal(geometryFor(file, 'letterbox'), null);
+  assert.equal(geometryFor(null, 'open'), null);
+});
+
+test('`panels:` moves before the camera, and a navigation puts the program back', () => {
+  const manifest = {
+    scenes: [
+      // A scene that navigates AND folds ends folded: the page opens with its
+      // sidebars out and the fold is what the scene then asked for.
+      { id: 'a', open: '?scenario=propofol-bolus', panels: 'collapsed', focus: 'propofol' },
+      { id: 'b', panels: 'open', focus: '.sidebar' }
+    ]
+  };
+  const clips = [{ scene: 'a', durationMs: 1000 }, { scene: 'b', durationMs: 1000 }];
+  const { steps } = buildTimeline(manifest, clips, {});
+
+  const order = steps[0].actions.map(a => a.do);
+  assert.deepEqual(order, ['open', 'panels', 'focus']);
+  assert.equal(steps[0].actions[1].panels, 'collapsed');
+  assert.deepEqual(steps[1].actions.map(a => a.do), ['panels', 'focus']);
 });
 
 test('a hover lands at the minute it names, or where `at` says, or nowhere', () => {
