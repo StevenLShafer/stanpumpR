@@ -2,17 +2,19 @@
 # (stanpumpRBuild(), R/app_globals.R).  (Claude Code, 2026-10-14.)
 
 test_that("the commit comes from the deploy's config first, then the DESCRIPTION, else is not recorded", {
+  # soak = NULL throughout: these are about the commit, and the shipped marker
+  # would otherwise add itself to every label.
   desc <- list(Version = "1.2.3", RemoteSha = "0c2bf5439c1b46a49e877e268a0f5fab1db6a75d")
-  b <- stanpumpRBuild(desc, config = list(commit = "4da8bf7abcdef0123456789"))
+  b <- stanpumpRBuild(desc, config = list(commit = "4da8bf7abcdef0123456789"), soak = NULL)
   expect_equal(b$version, "1.2.3")
   expect_equal(b$commit, "4da8bf7abcdef0123456789")
   expect_equal(b$label, "stanpumpR 1.2.3, commit 4da8bf7")
 
-  b <- stanpumpRBuild(desc, config = list(debug = 0))
+  b <- stanpumpRBuild(desc, config = list(debug = 0), soak = NULL)
   expect_equal(b$commit, "0c2bf5439c1b46a49e877e268a0f5fab1db6a75d")
   expect_equal(b$label, "stanpumpR 1.2.3, commit 0c2bf54")
 
-  b <- stanpumpRBuild(list(Version = "1.2.3"), config = NULL)
+  b <- stanpumpRBuild(list(Version = "1.2.3"), config = NULL, soak = NULL)
   expect_true(is.na(b$commit))
   expect_equal(b$label, "stanpumpR 1.2.3, commit not recorded")
   # An empty commit setting is no commit
@@ -90,7 +92,12 @@ test_that("the shipped marker parses, and ships with no build", {
   value <- jsonlite::fromJSON(path, simplifyVector = TRUE)
   expect_true(is.list(value))
   expect_true(all(c("soakBuild", "soakRound", "soakPublished", "pendingDeploy") %in% names(value)))
-  # Bumped only in the commit before a republish of the soak; master holds 0,
-  # so a build installed from master never claims to be a soak build
-  expect_equal(as.integer(value$soakBuild), 0L)
+  build <- suppressWarnings(as.integer(value$soakBuild))
+  expect_false(is.na(build))
+  expect_gte(build, 0L)
+  # The soak publishes from master, so master carries the marker: it is bumped
+  # in the commit before each republish and mapped to its commit in
+  # docs/audits/ui-soak/README.md.  A build above 0 names the day it went up.
+  if (build > 0L)
+    expect_match(as.character(value$soakPublished), "^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
 })

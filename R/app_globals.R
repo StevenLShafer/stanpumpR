@@ -161,8 +161,12 @@ bookmarksToExclude <- c(
 # rounds -- so the build carries a number of its own, bumped in the commit
 # that precedes each republish and mapped to its commit in
 # docs/audits/ui-soak/README.md.  It is deliberately NOT a SHA: a file cannot
-# record the commit that contains it.  A build of 0, which is what the
-# repository holds between audits, is no marker at all and shows nothing.
+# record the commit that contains it.  The soak publishes from master, so
+# master is what carries the marker -- the first draft of this said master
+# holds 0, which was written before anyone checked which branch the soak
+# publishes from, and would have meant the marker never appeared at all.  A
+# build of 0 is no marker and shows nothing, which is what a host with a real
+# commit (shinyapps.io) wants.
 # `pendingDeploy` is read from the GitHub copy of this file by the browser,
 # not from here, so that a notice can change without a redeploy.
 # (Claude Code, 2026-12-11, at the request of Steven L. Shafer.)
