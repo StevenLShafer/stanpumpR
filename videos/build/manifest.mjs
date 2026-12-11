@@ -100,8 +100,40 @@ export function interpolate(text, values) {
   });
 }
 
+// What is SAID and what is WRITTEN are not always the same word.
+//
+// The narrator is British, and the only pronunciation control this model
+// responds to is the spelling: "shed-yool" is how it says "schedule"
+// (Shafer, 2026-12-10, settled by ear against three candidates). But the
+// subtitles are generated from the same text, so the respelling went straight
+// into the .srt and a viewer with captions on read "shejule" twice in one
+// episode -- a misspelling on screen in exchange for a correct sound.
+//
+// So a narration may carry `[written|spoken]`, and the two readings diverge
+// exactly there: the voice is given the spoken form, the caption the written
+// one. Everything else -- the word count, the runtime estimate, the checks --
+// reads the written form, which is the English the episode is in.
+//
+//   the brain is on its own [schedule|shed-yool]
+//
+// Anything without the notation is both, which is nearly every word.
+const SAY_AS = /\[([^\[\]|]*)\|([^\[\]|]*)\]/g;
+
+export function writtenText(text) {
+  return String(text).replace(SAY_AS, (_, written) => written);
+}
+
+export function spokenText(text) {
+  return String(text).replace(SAY_AS, (_, written, spoken) => spoken);
+}
+
+export function hasSayAs(text) {
+  SAY_AS.lastIndex = 0;
+  return SAY_AS.test(String(text));
+}
+
 export function words(text) {
-  return String(text).trim().split(/\s+/).filter(Boolean).length;
+  return writtenText(text).trim().split(/\s+/).filter(Boolean).length;
 }
 
 export function narrationWords(manifest) {

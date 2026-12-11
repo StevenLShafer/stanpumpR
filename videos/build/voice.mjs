@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { interpolate, repoRoot, words, WORDS_PER_MINUTE } from './manifest.mjs';
+import { interpolate, repoRoot, spokenText, words, WORDS_PER_MINUTE, writtenText } from './manifest.mjs';
 import { loadEnvFile } from './env.mjs';
 import { mp3DurationMs } from './mp3.mjs';
 
@@ -233,9 +233,14 @@ export async function narrate(manifest, values, options = {}) {
     voiceConfig().voice || '';
   const clips = [];
   for (const scene of manifest.scenes || []) {
-    const text = interpolate(scene.narration || '', values);
-    const clip = await synthesize(text, voiceId, options);
-    clips.push({ scene: scene.id, text, ...clip });
+    // `text` is what the caption shows; `spoken` is what the voice is given,
+    // and they differ only where a scene writes [written|spoken]. The audio
+    // cache is keyed on the SPOKEN form, which is what the recording depends
+    // on: changing only the caption must not cost a new clip.
+    const written = writtenText(interpolate(scene.narration || '', values));
+    const spoken = spokenText(interpolate(scene.narration || '', values));
+    const clip = await synthesize(spoken, voiceId, options);
+    clips.push({ scene: scene.id, text: written, spoken, ...clip });
   }
   // A take whose clips were only estimated cannot carry the sync promise.
   // Say so once, here, rather than letting the timeline claim it measured.

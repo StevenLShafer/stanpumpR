@@ -199,19 +199,53 @@ since, naming the scenes — re-capture instead.
 Visualizer episodes (track 7) do not use `--capture`: the Visualizer encodes its
 own MP4 in the browser. See `docs/video-series.md` §5.6.
 
-### Spelling a word the way it should be said
+### An American script in a British voice
 
-The narrator is British, and a few words are not pronounced the way they are
-spelled in American English. The first lever is the cheapest one: **spell it
-phonetically in the narration.** `shejule` is in episode 2 for that reason, and
-is not a typographical error.
+The narrator is British. **The words are American**, and that is a decision,
+not an oversight (Shafer, 2026-12-10):
 
-Whether the model cooperates can only be settled by listening, so synthesize
-the line both ways and compare — `synthesize()` in `voice.mjs` takes a bare
-string, and the audio cache is keyed on the text, so a test line costs one
-short clip and nothing afterwards. If the spelling does not work, the next
-levers are a pronunciation dictionary on the ElevenLabs side, or a voice whose
-instructions name British pronunciation; neither is set up today.
+- **anesthesiologist**, never "anaesthetist". In Britain the two mean the same
+  thing; in the United States an anaesthetist is a *nurse*, not a physician,
+  and the audience for these films is American residents. The word has to be
+  right for the room it is played in.
+- **mathematics**, never "maths".
+
+So: American vocabulary, British mouth. Which leaves the words that are spelled
+the same in both and said differently — and for those, the only lever this
+model responds to is the spelling.
+
+**Spell for the mouth with `[written|spoken]`.** The voice is given the second
+form, the caption the first, and nothing else in the build can tell the
+difference:
+
+```
+the brain is on its own [schedule|shed-yool]
+```
+
+The respelling used to go straight into the narration, which meant straight
+into the `.srt` as well: episode 2's subtitles read "shejule" twice — a
+misspelling on screen bought in exchange for a correct sound. The notation is
+what separates the two readings, and `words()` counts the written form, so a
+respelling cannot quietly move an episode against its fifteen-minute ceiling.
+
+Which respelling works can only be settled by **listening**. `synthesize()` in
+`voice.mjs` takes a bare string, so a test line costs one short clip; record
+the candidates and compare. `shed-yool` was chosen that way, from `shejule`,
+`shedjule`, `shed-yool` and `SHED-yool`.
+
+Two things that did **not** work, so they are not worth trying again: telling
+the voice in its ElevenLabs description to use British pronunciation (no
+measurable change), and relying on the model to infer it from the accent. If
+spelling ever stops being enough, the next lever is a pronunciation dictionary
+with phoneme rules, which needs one of the Turbo or Flash English models rather
+than `eleven_multilingual_v2`.
+
+The words in these two scripts whose pronunciations diverge: **laboratory**,
+**route**, **research**, **either**, and the **anaesthetic/anesthetic** vowel.
+Of the twenty-two in the list at angmohdan.com that Shafer pointed at, only
+*either* appears here — that list is about scones and tomatoes. It does
+corroborate `SHED-jool` for the British *schedule*, and it is a blog rather
+than a reference: it gives American *neither* a British final vowel.
 
 ### Draft first, at 720p
 

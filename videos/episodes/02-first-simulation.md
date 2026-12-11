@@ -102,7 +102,7 @@ question you have already answered today, almost
 certainly without noticing. You give {{dose_mg}} milligrams of propofol to a
 {{weight}}-kilogram man. When, precisely, is he asleep? Not when the drug is
 in his blood. It is the brain we are addressing, and the brain, as we shall
-see, keeps its own shed-yool — slower than the syringe, and rather slower than
+see, keeps its own [schedule|shed-yool] — slower than the syringe, and rather slower than
 most of us were taught. Fifteen minutes, and you will never look at an
 induction quite the same way again.
 
@@ -293,7 +293,7 @@ Back to the graph. At first it seems extraordinary that the concentration
 starts out so high. But it makes complete sense. You injected the drug into
 the central compartment — that is the plasma — so of course it starts out
 high. That does not mean the patient is asleep the instant you finish
-injecting the propofol, does it? No. The brain is on its own shed-yool.
+injecting the propofol, does it? No. The brain is on its own [schedule|shed-yool].
 
 ## 7. the-effect-site
 

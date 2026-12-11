@@ -20,6 +20,7 @@ import {
   encodeCrf, encodePreset, narrationLayout, stripHeight, stripLines, subtitles,
   INTENDED_USE
 } from './assemble.mjs';
+import { hasSayAs, spokenText, words, writtenText } from './manifest.mjs';
 import { envFilePath, loadEnvFile, parseEnvFile } from './env.mjs';
 import { frameHeader, id3Size, mp3DurationMs } from './mp3.mjs';
 import { ffmpegCanAssemble, parseFfmpegDuration, playwrightFfmpeg } from './voice.mjs';
@@ -646,4 +647,38 @@ test("Playwright's own ffmpeg is refused for an assembly", () => {
 
 test('an ffmpeg that is not there cannot assemble', () => {
   assert.equal(ffmpegCanAssemble('no-such-ffmpeg-at-all'), false);
+});
+
+// --- what is said and what is written ---------------------------------------
+
+test('a respelling reaches the voice and never the caption', () => {
+  const line = 'No. The brain is on its own [schedule|shed-yool].';
+
+  // The caption is the English the episode is written in. Before this
+  // existed, the .srt of episode 2 read "shejule" twice: a misspelling on
+  // screen bought in exchange for a correct sound.
+  assert.equal(writtenText(line), 'No. The brain is on its own schedule.');
+  assert.equal(spokenText(line), 'No. The brain is on its own shed-yool.');
+  assert.ok(hasSayAs(line));
+
+  // The runtime estimate counts the written English, so a respelling cannot
+  // quietly change an episode's length against its ceiling.
+  assert.equal(words(line), words('No. The brain is on its own schedule.'));
+
+  // Ordinary narration passes through untouched, which is nearly all of it.
+  const plain = 'The blood is merely the delivery van.';
+  assert.equal(writtenText(plain), plain);
+  assert.equal(spokenText(plain), plain);
+  assert.equal(hasSayAs(plain), false);
+});
+
+test('the notation survives several words and leaves brackets alone', () => {
+  const many = '[schedule|shed-yool] and [laboratory|la-BOR-a-try] both.';
+  assert.equal(writtenText(many), 'schedule and laboratory both.');
+  assert.equal(spokenText(many), 'shed-yool and la-BOR-a-try both.');
+
+  // A bare bracket is not the notation and must not be eaten.
+  const bare = 'See [the help page] for more.';
+  assert.equal(writtenText(bare), bare);
+  assert.equal(spokenText(bare), bare);
 });
