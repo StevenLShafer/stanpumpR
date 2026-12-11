@@ -1021,3 +1021,29 @@ test('a coupled setting the controller showed goes when its cause is undone', { 
   assert.equal(oxygen[1], 5);
   assert.equal(oxygen[2], oxygen[0]);
 });
+
+// Thomas Henthorn, 2026-12-10: the graphs' time axis spanned all the engine had
+// worked out ahead, so it rescaled as a live case went on and at each change.
+// A live run's graphs show 30 minutes unless the user chooses another span,
+// kept for every window, and move on by half a span near the right edge.
+test('the graphs show a fixed span of time, chosen by the user', { skip }, async t => {
+  const live = { ...MACHINE, live: { top: 8, flow: 500 } };
+  const page = await open(t, live, '?t=1&view=graphs');
+  await page.waitForFunction('Graphs.shown && Graphs.trends');
+  await page.evaluate(() => { localStorage.removeItem('stanpumpR-graph-span'); Player.pause(); Player.seek(60); });
+  const range = T => page.evaluate(x => Graphs.trends.range(x), T);
+  assert.deepEqual(await range(60), [0, 1800]);
+  // the user's choice, from the window's own buttons
+  await page.click('#graphs .gspans button[data-span="10"]');
+  assert.equal(await page.evaluate(() => localStorage.getItem('stanpumpR-graph-span')), '10');
+  assert.deepEqual(await range(60), [0, 600]);
+  assert.equal(await page.$eval('#graphs .gspans button.on', e => e.textContent), '10 min');
+  // past 85% of the span, it moves on by half of it
+  assert.deepEqual(await range(540), [300, 900]);
+  // the whole run
+  await page.click('#graphs .gspans button[data-span="whole"]');
+  const r = await page.evaluate(() => [Player.run.t[0], Player.run.t[Player.run.t.length - 1]]);
+  assert.deepEqual(await range(60), r);
+  await page.evaluate(() => localStorage.removeItem('stanpumpR-graph-span'));
+  assertClean(page);
+});

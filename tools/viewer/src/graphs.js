@@ -8,7 +8,7 @@
 // values there beside its title; in a live run the part past the time shown,
 // which the engine has already worked out ahead, is drawn fainter. Nothing is
 // computed here: every series is the run's own, drawn by trends.js.
-const GRAPHS_MIN_W = 300, GRAPHS_MIN_H = 120, GRAPHS_GAP = 10, GRAPHS_EDGE = 14, GRAPHS_TOP = 58;
+const GRAPHS_MIN_W = 300, GRAPHS_MIN_H = 120, GRAPHS_GAP = 10, GRAPHS_EDGE = 14, GRAPHS_TOP = 84;
 
 const Graphs = {
     run: null, shown: false, T: 0, trends: null,
@@ -113,14 +113,19 @@ const Graphs = {
             const pw = Math.round(w), ph = Math.round(h);
             out.push(this.trends.panel(p, x, y, pw, ph, T));
             if (live) {
-                const st = this.trends.still(p, x, y, pw, ph), cx = st.X(T);
-                if (st.px.r > cx + 1) out.push(`<rect class="ahead" x="${(cx + 1).toFixed(1)}" y="${st.px.t}" width="${(st.px.r - cx - 1).toFixed(1)}" height="${st.px.b - st.px.t}" fill="#0e1a24" fill-opacity="0.55"/>`);
+                const st = this.trends.still(p, x, y, pw, ph, T), cx = st.X(T), t = this.run.t;
+                const r = Math.min(st.px.r, st.X(t[t.length - 1]));
+                if (r > cx + 1) out.push(`<rect class="ahead" x="${(cx + 1).toFixed(1)}" y="${st.px.t}" width="${(r - cx - 1).toFixed(1)}" height="${st.px.b - st.px.t}" fill="#0e1a24" fill-opacity="0.55"/>`);
             }
         });
         const tall = Math.max(H, Math.ceil(top + rows * (h + GRAPHS_GAP) + GRAPHS_EDGE));
         // (Richard Epstein, 2026-12-09, did not understand "the case so far,
         // and fainter, what the engine has worked out ahead")
+        // the time shown, chosen here (setGraphSpan(), trends.js)
+        const span = graphSpan(this.run) / 60;
+        const spans = [...GRAPH_SPANS, 0].map(m => `<button type="button" data-span="${m || 'whole'}"${m === span ? ' class="on"' : ''}>${m ? m + ' min' : 'Whole run'}</button>`).join('');
         el.innerHTML = `<div class="gtitle">Graphs <span>${live ? 'left of the cursor, the case so far; to its right, shaded, the next few minutes if nothing is changed' : 'the whole run'}</span></div>` +
+            `<div class="gspans">Time shown ${spans}</div>` +
             `<svg width="${W}" height="${tall}" viewBox="0 0 ${W} ${tall}" xmlns="http://www.w3.org/2000/svg">${out.join('')}</svg>`;
     },
 

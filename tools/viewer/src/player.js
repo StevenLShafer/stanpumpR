@@ -656,7 +656,7 @@ const Player = {
         this.gasSetup(joined);
         View.gasSetup(joined, this.ui);
         Flat.setRun(joined, this.ui, t => this.stateAt(t));
-        Trends.setRun(joined);
+        Trends.setRun(joined, true);
         for (const s of Object.values(Views.extra)) s.setRun(joined, true);
         // The hub's companions show the same run: they take the same extension
         if (Companions.role === 'hub') Companions.post({ type: 'stanpumpR-viewer-extend', run: more }, null);
