@@ -1255,7 +1255,7 @@ paperReviewConfig <- function(name, default = NULL)
 run_paper_review_app <- function(config_file = "config.yml")
 {
   config <- tryCatch(config::get(file = config_file), error = function(e) list())
-  config <- c(config, DEFAULT_CONFIG[!names(DEFAULT_CONFIG) %in% names(config)])
+  config <- configWithEnvironment(config)
   .sprglobals$config <- config
   # Nothing from stanpumpR's own comment log reaches the console in this app.
   options(ECHO_OUTPUT_COMMENTS = NA)
