@@ -439,6 +439,37 @@ bayesianSearch <- function(residuals, start, lower, upper,
   list(par = par, value = value, converged = FALSE)
 }
 
+# How far a fit simulates: to a minute past the drug's last measurement.
+# simCpCe() simulates no dose at or after it ("A dose at or after maximum
+# cannot change anything inside that window"), so the rows a fit can read
+# are those before it, which bayesianFitTables() keeps.
+bayesianFitHorizon <- function(times) max(times) + 1
+
+# The dose and event tables as a fit reads them: the rows before its
+# horizon.  The fit is given these and is keyed on them, so that a dose or
+# an event entered after the last measurement, which cannot move the
+# predictions at the measurements, neither changes the key nor runs the fit
+# again.  Keyed on the whole table, it did: every dose added after a level
+# searched again, for up to BAYES_MAX_SECONDS, to the same estimate
+# (docs/tdm-dose-schedule.md, Steven L. Shafer's request of 2026-12-11).
+# Every engine is causal: the scheduled repeats run forward from their rows,
+# a later scheduled row replaces a schedule only from its own time, the TCI
+# controller plans forward, course steps and dose phases are set by the
+# doses before them, and the Michaelis-Menten engine's tolerance is scaled
+# by the doses given so far.  An event after the horizon could only take
+# simCpCe() down its event engine rather than the plain one, which
+# computes the same concentrations.  A row whose time is not a number is
+# kept, as simCpCe() keeps it.
+bayesianFitTables <- function(DT, ET, horizon)
+{
+  before <- function(x) {
+    if (is.null(x) || nrow(x) == 0) return(x)
+    time <- suppressWarnings(as.numeric(x$Time))
+    x[is.na(time) | time < horizon, , drop = FALSE]
+  }
+  list(DT = before(DT), ET = before(ET))
+}
+
 #' Fit one drug's clearance and volume to its measured concentrations
 #'
 #' @param drug the drug
@@ -471,7 +502,7 @@ bayesianFitDrug <- function(drug, drugs, DT, ET, measured, omega, sigma, rebuild
   # entries they fold into (no companions).
   entries <- drugs[vapply(drugs, function(e) is.null(e$companionOf), logical(1))]
   times <- measured$Time
-  maximum <- max(times) + 1
+  maximum <- bayesianFitHorizon(times)
   simCache <- NULL
 
   # A metabolite's level is also what its dosed parents form, and they form
@@ -736,10 +767,19 @@ bayesianUpdateDrugs <- function(drugs, DT, ET, observations,
     }
     if (nrow(rows) == 0) next
 
-    DTsub <- DT[DT$Drug %in% relevant, , drop = FALSE]
+    # What the fit reads: the doses and events before its horizon, and the
+    # drugs among them that reach this one (bayesianFitTables()).  A drug
+    # dosed only after the last measurement cannot, even with the
+    # antiseizure interactions on.
+    horizon <- bayesianFitHorizon(rows$Time)
+    fitTables <- bayesianFitTables(DT, ET, horizon)
+    relevantFit <- bayesianRelevantDrugs(
+      drug, drugs, intersect(unique(fitTables$DT$Drug), names(drugs)),
+      antiseizureInteractions)
+    DTsub <- fitTables$DT[fitTables$DT$Drug %in% relevantFit, , drop = FALSE]
     # And the plot's own limits, for a caller with no plot (the API): the
     # app's plot keeps them already (timeUnitViolation(), scheduleProblem()).
-    tooLong <- bayesianHorizonProblem(drug, DTsub, max(rows$Time) + 1)
+    tooLong <- bayesianHorizonProblem(drug, DTsub, horizon)
     if (!is.null(tooLong)) {
       problems <- c(problems, tooLong)
       next
@@ -749,13 +789,13 @@ bayesianUpdateDrugs <- function(drugs, DT, ET, observations,
     # is what the drugs the fit simulates are built from
     key <- list(
       drug = drug,
-      entries = lapply(initial[intersect(names(initial), unique(c(relevant, vapply(
-        relevant, function(d) { m <- initial[[d]]$metaboliteName; if (is.null(m)) "" else m },
+      entries = lapply(initial[intersect(names(initial), unique(c(relevantFit, vapply(
+        relevantFit, function(d) { m <- initial[[d]]$metaboliteName; if (is.null(m)) "" else m },
         character(1)))))], stripSim),
-      estimates = lapply(stats::setNames(setdiff(relevant, drug), setdiff(relevant, drug)),
+      estimates = lapply(stats::setNames(setdiff(relevantFit, drug), setdiff(relevantFit, drug)),
                          function(d) drugs[[d]]$individual),
       DT = DTsub,
-      ET = ET,
+      ET = fitTables$ET,
       measured = rows[, c("Time", "Concentration")],
       omega = omega,
       sigma = sigma,
@@ -780,8 +820,9 @@ bayesianUpdateDrugs <- function(drugs, DT, ET, observations,
       # (CodeRabbit on PR #730, twice)
       searchStart <- proc.time()[["elapsed"]]
       fit <- tryCatch(
-        bayesianFitDrug(drug, fitDrugs, DT, ET, rows, omega, sigma, rebuild,
-                        antiseizureInteractions, deadline = deadline, initial = initial),
+        bayesianFitDrug(drug, fitDrugs, fitTables$DT, fitTables$ET, rows, omega, sigma,
+                        rebuild, antiseizureInteractions, deadline = deadline,
+                        initial = initial),
         bayesTimeLimit = function(e) list(failed = sprintf(paste(
           "%s could not be updated within %s seconds: shorten the plot, or enter",
           "measurements of fewer drugs."), drug, format(timeLimit)), timeLimit = TRUE),
@@ -832,8 +873,10 @@ bayesianUpdateDrugs <- function(drugs, DT, ET, observations,
     if (!is.null(formed) && !is.null(drugs[[formed]]$bayesian))
       individual[[formed]] <- drugs[[formed]]$bayesian[c("clearance", "volume")]
     updated <- rebuild(drug, individual)
-    # The pump ran on the library's model (see the header)
-    if (any(isTciUnit(DTsub$Units[DTsub$Drug == drug]))) updated$tciModel <- entry
+    # The pump ran on the library's model (see the header), and runs on it
+    # after the last measurement too: read from the whole table, since a
+    # target set only after the last level is not in the fit's
+    if (any(isTciUnit(DT$Units[DT$Drug == drug]))) updated$tciModel <- entry
     updated$Color <- entry$Color
     updated$bayesian <- list(clearance = fit$clearance, volume = fit$volume,
                              n = nrow(rows))

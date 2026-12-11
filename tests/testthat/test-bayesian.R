@@ -252,6 +252,134 @@ test_that("measurements that cannot be used are said, and fits are reused", {
   expect_identical(none$drugs, priorDrugs(DT))
 })
 
+test_that("a dose or an event after the last measurement does not run the fit again", {
+  # The fit simulates to a minute past the last level, so it is given, and
+  # keyed on, only the rows before that (bayesianFitTables()).  Keyed on the
+  # whole dose table, every dose added after a level searched again to the
+  # same estimate (Steven L. Shafer's request of 2026-12-11,
+  # docs/tdm-dose-schedule.md).
+  DT <- vancomycinDT()
+  obs <- data.frame(Drug = "vancomycin", Time = c(700, 2150), Concentration = c(9, 14))
+  first <- bayesianUpdateDrugs(priorDrugs(DT), DT, noEvents, obs, rebuild = rebuildFor(DT))
+  later <- rbind(DT, data.frame(Drug = "vancomycin", Time = c(2880, 2940, 3600),
+                                Dose = c(1500, 0, 750), Units = c("mg/hr", "mg/hr", "mg bid")))
+  laterEvents <- data.frame(Time = 3000, Event = "CPB Start")
+  fitted <- 0
+  again <- bayesianUpdateDrugs(priorDrugs(later), later, laterEvents, obs,
+                               rebuild = rebuildFor(later), fits = first$cache,
+                               onFit = function(drug) fitted <<- fitted + 1)
+  expect_equal(fitted, 0)
+  expect_identical(again$fits$vancomycin$clearance, first$fits$vancomycin$clearance)
+  expect_identical(again$fits$vancomycin$volume, first$fits$vancomycin$volume)
+  # The trimmed tables are what the fit read anyway: the same estimate as
+  # the fit given the whole table
+  omega <- bayesianSD(BAYES_PK_VARIABILITY_DEFAULT)
+  sigma <- bayesianSD(BAYES_RESIDUAL_VARIABILITY_DEFAULT)
+  horizon <- bayesianFitHorizon(obs$Time)
+  expect_equal(horizon, 2151)
+  trimmed <- bayesianFitTables(later, laterEvents, horizon)
+  # The fourth dose, at 2160, follows the last level too
+  expect_equal(trimmed$DT, DT[DT$Time < horizon, ], ignore_attr = TRUE)
+  expect_equal(nrow(trimmed$ET), 0)
+  whole <- bayesianFitDrug("vancomycin", priorDrugs(later), later, laterEvents, obs,
+                           omega, sigma, rebuildFor(later))
+  expect_equal(whole$clearance, first$fits$vancomycin$clearance, tolerance = 1e-12)
+  expect_equal(whole$volume, first$fits$vancomycin$volume, tolerance = 1e-12)
+  # A dose before the last level is a new fit
+  earlier <- DT
+  earlier$Dose[earlier$Time == 1440] <- 1250
+  fitted <- 0
+  changed <- bayesianUpdateDrugs(priorDrugs(earlier), earlier, noEvents, obs,
+                                 rebuild = rebuildFor(earlier), fits = first$cache,
+                                 onFit = function(drug) fitted <<- fitted + 1)
+  expect_equal(fitted, 1)
+  expect_false(isTRUE(all.equal(changed$fits$vancomycin$clearance,
+                                first$fits$vancomycin$clearance)))
+  # A row whose time is not a number is kept, as simCpCe() keeps it
+  odd <- rbind(DT, data.frame(Drug = "vancomycin", Time = NA, Dose = 1, Units = "mg"))
+  expect_equal(nrow(bayesianFitTables(odd, noEvents, 10)$DT), 2)
+})
+
+test_that("an event after the last measurement moves no prediction, and one before it does", {
+  # An infant's dexmedetomidine (Zuppa) switches its PK at bypass, so an
+  # event after the horizon took simCpCe() down the event engine, which
+  # computes the same concentrations as the plain one
+  infant <- list(age = 0.5, weight = 7, height = 65, sex = "male")
+  drugsFor <- function(DT, individual = NULL)
+    recalculatePK(NULL, getDrugDefaultsGlobal(), DT, age = infant$age, weight = infant$weight,
+                  height = infant$height, sex = infant$sex, individual = individual)
+  rebuild <- function(drug, individual)
+    drugsFor(DT[DT$Drug == drug, , drop = FALSE], individual)[[drug]]
+  DT <- data.frame(Drug = "dexmedetomidine", Time = c(0, 10), Dose = c(1, 0.5),
+                   Units = c("mcg/kg", "mcg/kg/hr"), stringsAsFactors = FALSE)
+  obs <- data.frame(Drug = "dexmedetomidine", Time = c(30, 90), Concentration = c(0.4, 0.35))
+  bypass <- data.frame(Time = c(120, 200), Event = c("CPB Start", "CPB End"))
+  drugs <- drugsFor(DT)
+  expect_gt(length(drugs$dexmedetomidine$pkEvents), 1)
+  omega <- bayesianSD(BAYES_PK_VARIABILITY_DEFAULT)
+  sigma <- bayesianSD(BAYES_RESIDUAL_VARIABILITY_DEFAULT)
+  whole <- bayesianFitDrug("dexmedetomidine", drugs, DT, bypass, obs, omega, sigma, rebuild)
+  trimmed <- bayesianFitTables(DT, bypass, bayesianFitHorizon(obs$Time))
+  read <- bayesianFitDrug("dexmedetomidine", drugs, trimmed$DT, trimmed$ET, obs, omega,
+                          sigma, rebuild)
+  expect_equal(read$clearance, whole$clearance, tolerance = 1e-8)
+  expect_equal(read$volume, whole$volume, tolerance = 1e-8)
+  expect_equal(read$observations$Individual, whole$observations$Individual, tolerance = 1e-8)
+  first <- bayesianUpdateDrugs(drugs, DT, noEvents, obs, rebuild = rebuild)
+  fitted <- 0
+  count <- function(drug) fitted <<- fitted + 1
+  bayesianUpdateDrugs(drugs, DT, bypass, obs, rebuild = rebuild, fits = first$cache,
+                      onFit = count)
+  expect_equal(fitted, 0)
+  during <- bayesianUpdateDrugs(drugs, DT, data.frame(Time = 60, Event = "CPB Start"), obs,
+                                rebuild = rebuild, fits = first$cache, onFit = count)
+  expect_equal(fitted, 1)
+  expect_false(isTRUE(all.equal(during$fits$dexmedetomidine$clearance,
+                                first$fits$dexmedetomidine$clearance)))
+})
+
+test_that("a drug dosed only after the last measurement is not part of the fit", {
+  # With the antiseizure interactions on, valproate started after
+  # lamotrigine's level cannot have reached it
+  DT <- data.frame(Drug = "lamotrigine", Time = 0, Dose = 100, Units = "mg PO bid",
+                   stringsAsFactors = FALSE)
+  obs <- data.frame(Drug = "lamotrigine", Time = 5 * 1440 - 30, Concentration = 2.5)
+  first <- bayesianUpdateDrugs(priorDrugs(DT), DT, noEvents, obs, rebuild = rebuildFor(DT),
+                               antiseizureInteractions = TRUE)
+  later <- rbind(DT, data.frame(Drug = "valproate", Time = 7 * 1440, Dose = 500,
+                                Units = "mg PO DR bid"))
+  fitted <- 0
+  again <- bayesianUpdateDrugs(priorDrugs(later), later, noEvents, obs,
+                               rebuild = rebuildFor(later), antiseizureInteractions = TRUE,
+                               fits = first$cache, onFit = function(drug) fitted <<- fitted + 1)
+  expect_equal(fitted, 0)
+  expect_identical(again$fits$lamotrigine$clearance, first$fits$lamotrigine$clearance)
+  whole <- bayesianFitDrug("lamotrigine", priorDrugs(later), later, noEvents, obs,
+                           bayesianSD(BAYES_PK_VARIABILITY_DEFAULT),
+                           bayesianSD(BAYES_RESIDUAL_VARIABILITY_DEFAULT),
+                           rebuildFor(later), antiseizureInteractions = TRUE)
+  expect_equal(whole$clearance, first$fits$lamotrigine$clearance, tolerance = 1e-12)
+})
+
+test_that("a target set after the last measurement is still the library model's pump", {
+  # The fit no longer reads the target, but the individual drawn after it
+  # still receives the rates the library's model chose (see the header)
+  DT <- data.frame(Drug = "propofol", Time = 0, Dose = 2, Units = "mg/kg",
+                   stringsAsFactors = FALSE)
+  obs <- data.frame(Drug = "propofol", Time = 20, Concentration = 1)
+  first <- bayesianUpdateDrugs(priorDrugs(DT), DT, noEvents, obs, rebuild = rebuildFor(DT),
+                               maximum = 120)
+  expect_null(first$drugs$propofol$tciModel)
+  later <- rbind(DT, data.frame(Drug = "propofol", Time = 40, Dose = 3, Units = TCI_UNIT_EFFECT))
+  fitted <- 0
+  again <- bayesianUpdateDrugs(priorDrugs(later), later, noEvents, obs,
+                               rebuild = rebuildFor(later), maximum = 120, fits = first$cache,
+                               onFit = function(drug) fitted <<- fitted + 1)
+  expect_equal(fitted, 0)
+  expect_false(is.null(again$drugs$propofol$tciModel))
+  expect_identical(again$fits$propofol$clearance, first$fits$propofol$clearance)
+})
+
 test_that("a parent's population line forms no metabolite of its own", {
   DT <- data.frame(Drug = "amiodarone", Time = 0, Dose = 400, Units = "mg/day PO",
                    stringsAsFactors = FALSE)

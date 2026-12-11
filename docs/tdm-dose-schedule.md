@@ -197,13 +197,19 @@ The tool, from day 28, reaching the target by day 35 and holding it to day 140, 
 
 **The history is kept.** Apply removes only the drug's rows at or after the start time: they are the plan being replaced. It then writes the schedule through `commitDoseTable()`, which already refuses while the dose grid holds unapplied edits. Undo takes it back.
 
-**The fit should not be redone when the future changes.** It is redone today. `bayesianUpdateDrugs()` caches each fit under a key that holds the whole dose table of the relevant drugs (`R/bayesian.R:733`, `DT = DTsub`). Adding doses after the last level therefore changes the key and runs the fit again, which costs up to 30 seconds and gives the same answer: the fit simulates only to the last level (`maximum <- max(times) + 1`), and every engine is causal.
-- The scheduled repeats run forward from their rows.
-- A later scheduled row replaces a schedule only from its own time.
-- The TCI controller plans forward.
-- Course steps, dose phases and dose occasions are set by doses before them.
+**The fit is not redone when the future changes.** Until 2026-12-11 it was. `bayesianUpdateDrugs()` cached each fit under a key that held the whole dose table of the relevant drugs. Adding doses after the last level therefore changed the key and ran the fit again, which cost up to 30 seconds and gave the same answer.
 
-So the key should hold only the rows at or before the drug's last level. That is a change of its own, with a test that adding later doses neither moves the estimate nor reruns the search. It is worth making whether or not this tool is built.
+The fit simulates only to a minute past the last level, and `simCpCe()` simulates no dose at or after that. Every engine is causal:
+- the scheduled repeats run forward from their rows;
+- a later scheduled row replaces a schedule only from its own time;
+- the TCI controller plans forward;
+- course steps, dose phases and dose occasions are set by doses before them.
+
+Since Shafer's word that day ("Fix the Bayesian fit cache key now"), the fit is given, and keyed on, only the doses and events before that minute (`bayesianFitTables()` in `R/bayesian.R`). A drug dosed only after the last level is no longer part of the fit, even with the antiseizure interactions on. Two things still read the whole table:
+- the check that the drug has been dosed before its levels;
+- whether the pump runs on the library's model. A TCI target set after the last level is still planned on that model.
+
+The tests in `test-bayesian.R` check that a later dose, a later bypass, a later interacting drug and a later target each leave the estimate as it was without searching again. They also check that the fit given the whole table reaches the same estimate: exactly, or within 3e-11 where a bypass event after the last level sends the simulation down the event engine.
 
 **What the schedule inherits from the update.** The schedule is computed for the most likely patient, so it is only as good as the update's estimate.
 - **The generic prior.** The update still uses one prior for every drug. Step 3 of the review (`docs/bayesian-tdm-review.md`) gives the monitored drugs their published priors.
@@ -254,7 +260,6 @@ A help page, `inst/app-help/models/tdm-schedule.md`, explains the method. It sho
 1. **Linear drugs, concentration targets.**
    - Metrics: curve, trough, time after the dose and average, on the drugs with a drawn range: amiodarone, digoxin, carbamazepine (interactions off), clozapine, cyclosporine, ethosuximide, everolimus, lamotrigine, levetiracetam, linezolid, phenobarbital, sirolimus, tacrolimus, theophylline, valproate.
    - All units, the dialog, the preview, Apply.
-   - The fit-cache key change ships with it.
 2. **AUC targets.**
    - `tdmTargets.csv`, with each target's source read.
    - Vancomycin (AUC24), busulfan, carboplatin and 5-fluorouracil (course AUC), mycophenolate.
