@@ -1055,6 +1055,14 @@ test('the graphs show a fixed span of time, chosen by the user', { skip }, async
   await page.click('#graphs .gspans button[data-span="whole"]');
   const r = await page.evaluate(() => [Player.run.t[0], Player.run.t[Player.run.t.length - 1]]);
   assert.deepEqual(await range(60), r);
+  // the t key moves to the next span, from the whole run to 10 minutes
+  await page.keyboard.press('t');
+  assert.deepEqual(await range(60), [0, 600]);
+  // a choice holds where the browser refuses to store it (CodeRabbit on PR 1264)
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('refused'); }; });
+  await page.click('#graphs .gspans button[data-span="30"]');
+  assert.deepEqual(await range(60), [0, 1800]);
+  assert.equal(await page.$eval('#graphs .gspans button.on', e => e.textContent), '30 min');
   await page.evaluate(() => localStorage.removeItem('stanpumpR-graph-span'));
   assertClean(page);
 });

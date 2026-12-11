@@ -529,6 +529,7 @@ body.trends.flat #trends { display: block; }
       <tr><td><kbd>space</kbd></td><td>play / pause</td></tr>
       <tr><td><kbd>v</kbd></td><td>2D / 3D view (the keys above turn the 3D scene)</td></tr>
       <tr><td><kbd>w</kbd></td><td>the other view in a window of its own (or the <b>3D</b> or <b>2D</b> button, top right), to put on another monitor: it plays in step with this one, and closes when this one closes or stanpumpR sends a new run</td></tr>
+      <tr><td><kbd>t</kbd></td><td>an inhaled anesthetic: the span of time the graphs show, in turn 10, 30, 60 and 120 minutes and the whole run (or a click on the span under the 2D view's graphs, or <b>Time shown</b> in the graphs window)</td></tr>
       <tr><td><kbd>g</kbd></td><td>an inhaled anesthetic: every graph against time in a window of its own (or the <b>Graphs</b> button, top right), playing in step</td></tr>
       <tr><td><kbd>m</kbd></td><td>an inhaled anesthetic: the anesthesia machine screen in a window of its own (or the <b>Anesthesia Machine</b> button, top right), playing in step as the other view does: the gases inspired and expired, MAC, carbon dioxide, SpO<sub>2</sub>, the ventilation, the flowmeters and the vaporizer as set, and the fresh gas against what the circuit loses</td></tr>
       <tr><td><b>Video</b></td><td>save the whole run, in the view shown, as an MP4 (made in this window; nothing is sent anywhere)</td></tr>
@@ -8138,6 +8139,9 @@ const Keys = {
             if (e.key === 'p' || e.key === 'P') { Perf.toggle(); return; }
             // a: the amounts card.
             if (e.key === 'a' || e.key === 'A') { Player.toggleAmounts(); return; }
+            // t: the next span of time the graphs show (trends.js), the
+            // keyboard's way to the 2D view's span (CodeRabbit on PR 1264)
+            if ((e.key === 't' || e.key === 'T') && Player.run && Player.run.kind === 'gas') { setGraphSpan(nextGraphSpan(Player.run)); return; }
             // v: the 2D or the 3D view.
             if (e.key === 'v' || e.key === 'V') { if (!(Views.get(Player.view) && (Companions.role === 'companion' || embedded()))) Player.setView(Player.view === '2d' ? '3d' : '2d'); return; }
             // w: the other view in a window of its own, playing in step (companions.js).
@@ -9847,9 +9851,13 @@ const TRENDS_COLOURS = { inspired: '#ffd166', endTidal: '#d8cdf4', brain: '#8db8
 // the whole run. The window moves on by half its span when the cursor nears
 // its right edge, so the curves keep still between those steps.
 const GRAPH_SPANS = [10, 30, 60, 120], GRAPH_SPAN_KEY = 'stanpumpR-graph-span', GRAPH_SPAN_LIVE = 30;
+// The choice made in this window is kept here as well, so it holds where the
+// browser refuses storage (CodeRabbit on PR 1264); another window's comes by
+// the storage event
+let graphSpanMemory = null;
 function graphSpanChoice() {
-    let v = null;
-    try { v = localStorage.getItem(GRAPH_SPAN_KEY); } catch (e) { /* storage refused */ }
+    let v = graphSpanMemory;
+    if (v == null) try { v = localStorage.getItem(GRAPH_SPAN_KEY); } catch (e) { /* storage refused */ }
     if (v === 'whole') return 'whole';
     const m = Number(v);
     return GRAPH_SPANS.includes(m) ? m : null;
@@ -9865,6 +9873,7 @@ function graphSpanLabel(run) { const s = graphSpan(run); return s ? `${s / 60} m
 // The span chosen, for every window of this browser (a companion hears it
 // through the storage event)
 function setGraphSpan(v) {
+    graphSpanMemory = String(v);
     try { localStorage.setItem(GRAPH_SPAN_KEY, String(v)); } catch (e) { /* storage refused */ }
     graphsRedraw();
 }
@@ -9880,7 +9889,7 @@ function graphsRedraw() {
     if (Trends.on) Trends.draw(Player.T);
     if (typeof Graphs !== 'undefined' && Graphs.trends) { Graphs.trends.cache = {}; if (Graphs.shown) Graphs.draw(null, Player.T); }
 }
-window.addEventListener('storage', e => { if (e.key === GRAPH_SPAN_KEY) graphsRedraw(); });
+window.addEventListener('storage', e => { if (e.key === GRAPH_SPAN_KEY) { graphSpanMemory = e.newValue; graphsRedraw(); } });
 // A span chosen in the graphs window or the 2D view, on the press: while a run
 // plays the graphs are drawn again every frame, which can take away the
 // control between press and release, so a click could be lost (Devin on PR

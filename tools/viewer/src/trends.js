@@ -23,9 +23,13 @@ const TRENDS_COLOURS = { inspired: '#ffd166', endTidal: '#d8cdf4', brain: '#8db8
 // the whole run. The window moves on by half its span when the cursor nears
 // its right edge, so the curves keep still between those steps.
 const GRAPH_SPANS = [10, 30, 60, 120], GRAPH_SPAN_KEY = 'stanpumpR-graph-span', GRAPH_SPAN_LIVE = 30;
+// The choice made in this window is kept here as well, so it holds where the
+// browser refuses storage (CodeRabbit on PR 1264); another window's comes by
+// the storage event
+let graphSpanMemory = null;
 function graphSpanChoice() {
-    let v = null;
-    try { v = localStorage.getItem(GRAPH_SPAN_KEY); } catch (e) { /* storage refused */ }
+    let v = graphSpanMemory;
+    if (v == null) try { v = localStorage.getItem(GRAPH_SPAN_KEY); } catch (e) { /* storage refused */ }
     if (v === 'whole') return 'whole';
     const m = Number(v);
     return GRAPH_SPANS.includes(m) ? m : null;
@@ -41,6 +45,7 @@ function graphSpanLabel(run) { const s = graphSpan(run); return s ? `${s / 60} m
 // The span chosen, for every window of this browser (a companion hears it
 // through the storage event)
 function setGraphSpan(v) {
+    graphSpanMemory = String(v);
     try { localStorage.setItem(GRAPH_SPAN_KEY, String(v)); } catch (e) { /* storage refused */ }
     graphsRedraw();
 }
@@ -56,7 +61,7 @@ function graphsRedraw() {
     if (Trends.on) Trends.draw(Player.T);
     if (typeof Graphs !== 'undefined' && Graphs.trends) { Graphs.trends.cache = {}; if (Graphs.shown) Graphs.draw(null, Player.T); }
 }
-window.addEventListener('storage', e => { if (e.key === GRAPH_SPAN_KEY) graphsRedraw(); });
+window.addEventListener('storage', e => { if (e.key === GRAPH_SPAN_KEY) { graphSpanMemory = e.newValue; graphsRedraw(); } });
 // A span chosen in the graphs window or the 2D view, on the press: while a run
 // plays the graphs are drawn again every frame, which can take away the
 // control between press and release, so a click could be lost (Devin on PR
