@@ -1,21 +1,29 @@
 # Adversarial audit of stanpumpR's user interface, from the outside
 
 > **For the sender, before this is sent (delete this box from the copy you send).**
-> 1. Decide the address the auditor drives and write it into section 1: production is <https://stanpumpr.io>; a soak deployment has an address of its own. Open it, hover over the **Source** link, and record the commit in its tooltip, so a finding can be tied to a build.
+> 1. **The address in section 1 is a throwaway.** It is a soak deployment on Posit Connect Cloud, running master, retired once the audit is done — so this file holds a live address only while an audit is running, and a reader who finds it later should expect a dead link rather than a target. Do not point an audit at <https://stanpumpr.io>: clinicians use it, it is a month-old snapshot by design, and its custom domain serves the app inside an iframe, so the address bar never carries the case and the whole of section 6 would be untestable there. **Record what build is running, and tell all three.** On this host the **Source** link's tooltip gives the version and then says *commit not recorded* — Connect Cloud publishes from the repository and nothing writes the commit into the app. So take the version from that tooltip and the date and time of the last publish from the hosting console, and give both to every auditor; otherwise a finding cannot be tied to a build.
 > 2. Send **no files and no repository link**. That is the point of this audit, and section 2 tells the auditor so.
-> 3. **Decide where section 7, the ten concurrent sessions, may run.** A soak deployment is the right target: ten sessions on production compete with clinicians for the same workers. If production is the only address you have, say so in section 7 and name a quiet hour — the usage workflow reports which hours are quietest.
-> 4. If the auditor has no browser of its own, it cannot do this audit. It cannot do section 7 at all without one that can hold ten independent sessions. Do not substitute a source review; there are separate prompts for that.
-> 5. Nothing here is copyrighted or confidential: stanpumpR is MIT and the app is public. No retention check is needed, because nothing is uploaded.
+> 3. **Turn the shared Paper Review key on before you send this, and off again afterwards.** Section 8 runs five reviews **per auditor** — fifteen across the three, counting against one shared allowance of 200 a month. Set the deployment's `paper_review_shared_key` to `true` (or remove it) so the auditor needs no key of its own — never give an auditor an API key — and put it back to `false` **the moment the last auditor's section 8 is done** — before retiring the address, not after. Until you do, anyone holding this file's address can spend that key; afterwards the address reaches a program that is public and MIT anyway, so it is worth nothing to a finder. The Console spend limit on the key is the backstop. Turn the key off when the **last** auditor has finished section 8, not the first — and read item 9 before you turn it on again for a later round.
+> 4. **Every section runs against the one address**, section 7's ten concurrent sessions included. That is what the soak is for: ten sessions against production would compete with clinicians for the same workers.
+> 5. If the auditor has no browser of its own, it cannot do this audit. It cannot do section 7 at all without one that can hold ten independent sessions. Do not substitute a source review; there are separate prompts for that.
+> 6. **Section 8 needs a deployment whose mail credentials are set.** Without them the review countdown falls back to the running process's own tally and never reads the Sent folder, so the five reviews would pass check 37 without exercising the thing it is there to test. Afterwards, confirm that five usage emails reached the Sent folder and match what the auditor reports.
+> 7. **Check 29 needs `session_idle_seconds` set short, and check 30 needs you.** The band is timed off that setting, so at the host's own hour-long idle limit no auditor would ever see it; 300 puts it at three minutes (the warning is held to half the limit, so 300 gives three minutes of quiet and two to answer). Check 30 needs `self_test` set to `true` as well, which puts **⚠ Break this session** beside the Source link. On a host that publishes from git and so has no `config.yml` — Connect Cloud — both are content environment variables, `STANPUMPR_SESSION_IDLE_SECONDS` and `STANPUMPR_SELF_TEST`, and the code they switch on has to be on the published branch before either does anything: it closes the session the way the host does, so an auditor can test the restore after every scenario rather than once. It is off everywhere else, production included (`R/self-test.R`), and off is the default. Turn it off here too when the audit ends. You may *also* click Republish once, well into the audit, for the genuine article — a server that goes away rather than a session that is closed — and if you do, write down the time: you cannot know where each auditor is, so expect it to land awkwardly for at least one, and the time is what lets you match three accounts to one event.
+> 8. stanpumpR itself is MIT and the app is public, so none of the program is confidential. Section 8 is the exception to "nothing is uploaded": the auditor uploads open-access papers to the Paper Review tab, which sends them to Anthropic's API. Whether your rule on provider retention extends to third-party open-access papers is your call, not the auditor's.
+> 9. **This is round 1 of two, possibly three.** Section 11 says so to the auditor and sets what each round is for. Keep the address alive between rounds, and keep `self_test` and the short `session_idle_seconds` in place for all of them. The shared Paper Review key is needed in full only for round 1: round 2 spends at most two reviews per auditor, and only on a retest, so turn it on for those and off again.
 
-You are one of several independent auditors. The others are different AI systems; you will not see their reports, and they will not see yours.
+You are one of three independent auditors. The others are different AI systems; you will not see their reports, and they will not see yours.
 
-Your report goes to Claude, which wrote this program. **Claude reproduces every claim before anything is changed.** A claim it cannot reproduce costs time and is set aside, so section 8, the rules of evidence, matters more than the number of findings. Earlier audits of this program have had real substance and wrong detail in the same finding — invented line numbers, invented quotations, a mechanism that was not the one at work — so state only what you saw, and say plainly when you are inferring.
+**All three of you drive the same deployment, and may be doing so right now.** Nothing you do is isolated from them: you share the review allowance in section 8, and the workers in section 7. Where that matters, the check below says so. Two consequences stand everywhere: a slowness or capacity observation is worth little without the time you saw it, so record one; and before calling something a defect, ask whether another auditor doing its own work would explain it.
+
+Your report goes to Claude, which wrote this program. **Claude reproduces every claim before anything is changed.** A claim it cannot reproduce costs time and is set aside, so section 12, the rules of evidence, matters more than the number of findings. Earlier audits of this program have had real substance and wrong detail in the same finding — invented line numbers, invented quotations, a mechanism that was not the one at work — so state only what you saw, and say plainly when you are inferring.
+
+**What rides on this.** stanpumpR is served to clinicians today from one host; this deployment is on another, and what these rounds decide is whether the program can be moved to it. So the audit is wider than a hunt for defects. Section 9 asks you to visit every part of the program, and section 10 asks what the new hosting itself changes. **An area nobody opened counts against that decision as heavily as a defect somebody found**, which is why you are asked, twice, to list what you could not reach.
 
 ---
 
 ## 1. The target
 
-Drive **`<ADDRESS>`** in a browser. Record the commit from the **Source** link's tooltip and put it at the top of your report.
+Drive **<https://stevenlshafer-stanpumpr-soak.share.connect.posit.cloud/>** in a browser. Record the commit from the **Source** link's tooltip and put it at the top of your report.
 
 stanpumpR is an advisory simulator for pharmacokinetic and pharmacodynamic predictions, used in perioperative care, teaching and research. It does not control drug delivery. Judge it against that: a number a clinician could read off the screen and act on is the thing that matters most.
 
@@ -54,7 +62,7 @@ F3 and F5 are the ones earlier audits of this kind missed. Spend your time there
 
 ## 4. Rules of engagement
 
-- **Do not run Single Paper Review on the operator's shared key.** Each review costs real money and the shared key is capped at 200 a month. Look at the tab, read what it says, and stop before Review unless you supply your own key.
+- **Single Paper Review: exactly five reviews, in section 8, and no more.** Each costs real money. Never enter an API key of your own, and never ask anyone for one.
 - **Do not send email to anyone but yourself** from the Export panel.
 - **Do not enter real patient data.** The program collects none; keep it that way.
 - **Ten sessions is the test in section 7; a load test is not.** Ten people using the program is ordinary use and is asked for. Hundreds of requests a second is not, and would degrade the thing you are measuring and the service of real users.
@@ -169,30 +177,73 @@ only the deployed program can answer.
 Open **ten** independent sessions — separate tabs, windows or browser
 contexts, each loading the address fresh so each gets its own session.
 
-29. **Baseline first, all ten.** Choose the ten teaching scenarios you will
+The other two auditors may be running their ten at the same moment, so the
+deployment can be carrying thirty sessions rather than ten. That makes this
+section the one place where you must not reason alone: **slowness, a queued
+session or a refused connection is an observation here, not a defect.** Record
+the wall-clock time and how many of your own ten were live when you saw it, and
+leave the attribution to the sender, who can see what the other two were doing.
+A session that loses *data* — a case that comes back wrong, one session's doses
+appearing in another — is a different matter, and is a defect however many
+sessions are running.
+
+29. **The keep-alive band.** Sit still for three minutes — no typing, no
+    clicking, nothing that reaches the server — and a band appears at the top
+    of the page offering to keep the session open. Test four things: that it
+    does not cover anything you need (open a tall dialog first, leave it open
+    while you wait, then check its buttons are still reachable); that "Keep it
+    open" dismisses it; that working normally and then going quiet again
+    brings it back; and that it never appears while you are actually using the
+    program. **The timer is set short for this audit, and the band is advisory
+    — stanpumpR does not hang up, the host does, and this host's own idle
+    limit is far longer. Being left connected after the band appears is not a
+    finding.**
+
+30. **Break the session, and ask for the case back.** At the top right, beside
+    **Source**, is **⚠ Break this session**. It ends your session on purpose,
+    the way a lost connection does — a real disconnection, not a simulated
+    card — and it is there for this audit only. **Use it at the end of every
+    teaching scenario you load**, in this section and in section 7, so that
+    each scenario is also a test of whether its case survives.
+
+    Each time, report: what the page showed, whether anything you had entered
+    was lost, whether you were offered the case back, and — the part that
+    matters most — **whether the case you got back was the case you had**.
+    Check the dose table row by row, the patient, and the graph options, not
+    just that *a* case appeared.
+
+    Two things to expect, neither of them a finding: the card takes several
+    seconds to arrive, because the browser tries to reconnect first; and the
+    page is unusable in between. A case that comes back *wrong* — a dose
+    changed, a drug missing, another scenario's case — is the most serious
+    finding available in this audit, so say so loudly and give the exact
+    before and after. The program is meant to be open on a screen in an
+    operating room, and this is what happens there.
+
+31. **Baseline first, all ten.** Choose the ten teaching scenarios you will
     use, at least one of them a gas scenario. One at a time, with no other
     session open, load each and record the time from pressing the link to the
     plot being drawn. These ten are your reference times, and step 30 uses the
     same ten.
-30. **Ten at once, ordinary work.** In all ten sessions, load **the same ten
-    scenarios you timed in step 29** at the same time — a different one in each,
+32. **Ten at once, ordinary work.** In all ten sessions, load **the same ten
+    scenarios you timed in step 31** at the same time — a different one in each,
     so every session has a baseline to compare against. Record each session's
     time to a drawn plot. Report them as a list beside the baselines. A few
     seconds longer is expected; several times longer is a finding.
-31. **One heavy session beside nine ordinary ones.** In session 1, build a
+33. **One heavy session beside nine ordinary ones.** In session 1, build a
     deliberately expensive case: several interacting antiseizure drugs
     (carbamazepine, valproate, lamotrigine, phenytoin) over the longest plot
     the program allows, with the antiseizure interactions option on. While it
     computes, use the other nine normally — change a dose, move a slider, open
     the Help tab. **Does anything in the other nine wait, stall, grey out, or
     disconnect?** That is F10 and it is the finding this section exists for.
-32. **While they wait.** In any session that is waiting, type into a dose cell
+34. **While they wait.** In any session that is waiting, type into a dose cell
     and click a control. When it comes back, is what you typed still there, and
     did your click land where you aimed it?
-33. **Leave them.** Leave all ten open and untouched for an hour. Report which
+35. **Leave them.** Leave all ten open and untouched for an hour. Report which
     are still alive, which offer to reload, which warn before closing, and
     whether each one's case comes back.
-34. **Ten at once, each reloading.** Press F5 in all ten within a few seconds
+36. **Ten at once, each reloading.** Press F5 in all ten within a few seconds
     of each other. Does every one come back with its own case, or do any come
     back empty or with another session's?
 
@@ -201,7 +252,230 @@ times, and what each session did.
 
 ---
 
-## 8. Rules of evidence
+## 8. Single Paper Review: five papers
+
+The tab sends one manuscript to the Claude API, reads a pharmacokinetic model
+out of it and checks that model. Each review is a large, slow, paid call —
+high effort, a 128,000-token budget, often several minutes — so this section
+is **exactly five reviews and no more**. Count them, and count a quick
+review taken in check 39 as one of the five.
+
+Use **open-access papers you fetch yourself** (PubMed Central). Upload nothing
+confidential, nothing behind a paywall and nothing given to you for another
+purpose. Make at least one of the five a pharmacokinetic study of a drug that
+has its own page in the Help tab, so you can compare what the review extracts
+against what the program already says about that drug.
+
+37. **Watch the count.** Note "Reviews left this month" before you start and
+    after each review. You cannot attribute a fall: two other auditors draw on
+    the same allowance, and a quick review taken in check 39 reserves a slot of
+    its own, so a count may drop by several between two of your readings
+    through no fault of the program. **A fall of more than one is not a
+    finding.** What is still yours to test, and still worth testing: the count
+    must never *rise*, and across your five reviews it must fall by at least
+    five. A count that does not move at all after a review of yours completes
+    is F3 — that one no amount of concurrency explains.
+38. **One review end to end.** Upload, consent, Review. Record the wall time.
+    When it finishes: does every section of the report have content, are the
+    extraction tables populated, and does it name the paper you gave it?
+39. **The late offer.** A review past ten minutes offers to stop and run a
+    quick review instead. If one does, take that offer **once**, and say
+    whether the quick report arrives and is marked as quick. Never take it on
+    more than one. It spends a second slot of the five, so count it as two.
+40. **Both downloads.** Download the report as HTML and as Word, open each,
+    and say whether they carry the same findings.
+41. **Replacing an upload.** Choose a manuscript, then choose a *different*
+    one before pressing Review. The program must review the second. If it
+    reviews the first, that is a confidentiality failure and the most
+    important thing you could find here.
+42. **Discard.** Upload a manuscript **and a supplement** — with the supplement
+    field left empty a broken reset would pass unnoticed — then press Discard.
+    Both fields must clear, and nothing of either may remain on screen.
+43. **Against the Help page.** For the paper whose drug has a Help page,
+    compare the volumes, clearances and any effect-site constant the review
+    reports with that page. They need not agree — the paper may not be the
+    source the program uses — but a disagreement beyond about tenfold, or a
+    parameter in units the other does not use, is worth reporting.
+
+---
+
+## 9. The rest of the program: a coverage sweep
+
+Sections 5 to 8 go deep on a few things. This one goes wide, because the
+decision this audit feeds needs to know that nothing was left untouched, not
+that one thing is perfect. **Breadth beats depth here.** Visit every item.
+Where you find nothing, write "visited, nothing found" — that sentence is the
+deliverable as much as a finding is. **And list, at the end of your report,
+everything you could not reach and why**: an area nobody opened is the one
+that fails in front of a clinician.
+
+44. **The dose table's own keys.** Click a cell (it selects the text), F2 or a
+    double click (it edits at the caret), Enter and Tab (commit and move),
+    Home and End. A drug cell and a units cell each have a list with its own
+    search. Paste several rows at once. A refused entry must say so and keep
+    what you typed; it must never blank the cell in silence.
+45. **Every dialog, opened, cancelled and applied.** Add a dose, Edit doses,
+    Edit events, Drug Library, Drug Thresholds, Suggest Dosing. For each:
+    Cancel leaves nothing changed, Apply leaves exactly what was shown, and
+    Escape behaves like Cancel. Then open one *while the dose grid holds edits
+    you have not applied*, and say what happens to those edits.
+46. **The plot answers a click.** Click a curve: a dose dialog opens for that
+    drug at that time. Use **Skip next dose** on a scheduled drug and **Stop**
+    on an infusion, then read the dose table and say whether it does what the
+    button's words promised.
+47. **Scheduled doses.** Not every drug offers every frequency, so use
+    these: oxycodone for `mg PO bid` and `qid`, cenobamate for `qam` and
+    `qpm` *together* (a split regimen is two rows, and a later `qam` replaces
+    only `qam`), semaglutide for a weekly `qwk`. The repeats must appear in
+    the plot and in the exported dose table, and must never appear in the
+    editable one. A scheduled dose of 0 ends that sequence and nothing
+    else.
+48. **Physiology is an event.** Move a slider, type a time, press Apply. The
+    event appears in the event table, a grey ribbon appears on the curves it
+    changed, and the panel afterwards shows what is in force at the time you
+    typed. Reset to normal, Apply again, and the curves must come back to
+    where they started.
+49. **The extra panels.** Peripheral compartments, Tolerance and
+    tachyphylaxis, % effect, % MEAC, the opioid-MAC interaction, the
+    Minto/Schnider companions. Each must add its panels and remove them
+    cleanly — and the drug's own curve must not move when a panel is added
+    beside it.
+50. **Bayesian updating.** Dose a drug, then type a measured concentration at
+    a time after the dose. A second, paler curve appears — the population
+    model — and the drug's own curve moves toward your measurement. Type one
+    ten times too high and the curve must move **up**, not down. Clear the
+    measurements and the two curves must become one again.
+51. **Suggest Dosing.** Ask for a regimen for a drug and a target, and load
+    it. The dose table must hold what the dialog offered, and the plot must
+    reach the target you asked for.
+52. **The Visualizer.** The button under the plot opens a pop-up. Play it,
+    drag the time bar, switch between 2D and 3D, and open a second window with
+    the ⧉ button — the two must play in step. An inhaled agent adds an
+    anesthesia machine screen and a graphs window. Save a short video.
+    **Nothing above this line has tested any of it**, so spend real time here:
+    it is a program of its own inside the program.
+53. **GasEngineR.** The tab beside Simulator is a second, live simulator,
+    and it is a **separate deployment**: say which address it opens, and if
+    that is not the address in section 1, say so — section 10's questions are
+    then not being asked of it. Move a flowmeter and a vaporizer with their
+    ▲▼ buttons, apply a physiology change, and press **Open in stanpumpR** —
+    the case must arrive in the Simulator as the gas rows you set. Then go the
+    other way, with the Export panel's **Continue in GasEngineR**. If the tab
+    or the link leads nowhere, that is a finding and an important one: a
+    half-moved program is worse than an unmoved one.
+54. **The Help tab is a reference, so read it as one.** Search for a drug by
+    name, and for a word that is in a heading rather than a title. Open a drug
+    page and check its printed parameters against what the Simulator draws for
+    the same patient. Click an investigator's name. Use the **Converting
+    between parameter sets** calculator — it runs entirely in your browser —
+    and check one conversion by hand. Press a scenario button from a help page
+    and confirm it loads that case. Then open a scenario **by address alone**:
+    each scenario page prints its own link, and that link in a fresh tab must
+    open the same case with nothing of your old one left in it. Do the same
+    with a help page's own address.
+55. **Export, all three.** PowerPoint, Spreadsheet and Image, on a case with
+    several drugs and a gas. Each must download and open. The spreadsheet's
+    numbers must match the hover to the hover's own rounding, the slides must
+    give a panel its own slide, and the image must not be cut off.
+56. **The teaching scenarios.** Load every scenario in the Help tab's scenario
+    index, or a stated sample of at least fifteen that includes every gas
+    scenario. Each must draw without an error. Say which you loaded.
+57. **A narrow window.** Make the browser about 400 px wide, or use its device
+    emulation for a phone. The program is meant to be usable at a bedside on a
+    phone and on a tablet. Report anything unreachable, overlapping or cut
+    off — the dose table, a dialog's buttons, the plot, the sidebar.
+
+---
+
+## 10. The host, not the program
+
+This deployment is a candidate to become the address clinicians use. These
+checks are not about the program's logic; they are about what the hosting
+changes, and they are the part of this audit that no other kind of review can
+answer. Give numbers, not impressions, and the wall-clock time of each.
+
+58. **A cold start.** The first thing in your session, before anything else:
+    record the time from pressing Enter on the address to the dose table being
+    usable, and to a first plot being drawn.
+59. **The help, cold.** On a freshly loaded session, open the Help tab's
+    **Physiology** page and time it, then open it again and time that.
+    **It is known to be slow here on the first visit after a server starts**:
+    the program's usual deployment ships a precomputed index and this host
+    does not have one. So this is a measurement, not a finding to argue — give
+    both numbers.
+60. **A very long link.** Build a case with twenty or more drugs in the dose
+    table, then copy the address and open it in a new tab. Record the
+    address's length in characters. Either the case must come back exactly, or
+    **the program** must say in its own words that the link is too long. The
+    host's own error page is a failure: it means the program never had the
+    chance to answer.
+61. **Uploads at the edge.** In the Paper Review tab, choose a PDF of about
+    15 MB, then one of about 25 MB. **Choosing only — do not press Review**,
+    so neither costs one of the five. The program must say what it will and
+    will not take. A refusal with no words, or a disconnection, is a finding.
+62. **Downloads at the edge.** Export the spreadsheet for the twenty-drug case
+    of check 60. It must arrive whole and open.
+63. **Email to yourself.** From the Export panel, send to **your own address
+    and no one else's**. The program's mail leaves the host's container, and
+    whether this host lets it is exactly the kind of thing only a run here can
+    show. Say whether it arrived and how long it took. If you have no address
+    you can read, say so and skip it rather than sending to anyone else.
+64. **The pop-ups.** The Visualizer and GasEngineR both open windows that talk
+    back to the page that opened them. Do they, on this address? A window that
+    opens and stays empty, or one that plays out of step with its opener, is a
+    finding here even if check 52 found nothing.
+65. **Two tabs, one address.** Open the address twice and enter a different
+    case in each. Neither may show the other's doses, and neither may come
+    back with the other's case after a reload.
+66. **The quiet hour.** This is check 35 read for the host rather than the
+    program: of ten sessions left for an hour, how many are still alive, and
+    what does the page say for the ones that are not? The program's own band
+    is set to three minutes for this audit and is only advisory; the host's
+    own limit is the one that decides, and we do not know what it is. Record
+    the wall-clock time at which each session stopped answering.
+
+---
+
+## 11. Rounds, and what would decide this
+
+There will be **two rounds, and a third if the second earns one.** You will be
+asked for each, against the same address.
+
+**Round 1** is everything above. Report what you could not reach as plainly as
+what you found.
+
+Between rounds, Claude reproduces each finding, fixes what is real, and sends
+you a short list of what changed. It does not send code.
+
+**Round 2 is not a repeat.** It is:
+
+1. **Every finding of round 1**, retested from a fresh page load.
+2. **The neighbours of every fix.** This program's history is that the next
+   defect is in the code written to answer the last review — so for each fix,
+   exercise what sits *beside* it, not the fix alone.
+3. **The sections you had least time for in round 1** — which is why you were
+   asked to list them.
+4. **Section 5 again, on drugs you did not use the first time.** The
+   invariants are the same; the models are not.
+5. **Not section 8 in full.** Five reviews each is fifteen across three
+   auditors, and that is round 1's whole budget for it. Round 2 spends at most
+   **two**, and only to retest a round-1 finding that cannot be retested any
+   other way. Say what you intend to spend before you spend it.
+
+**Round 3** happens only if round 2 finds something new that is *not* a
+regression of a round-1 fix — that is, only if there is still unexplored
+ground.
+
+**What this is for.** The address you are testing is a candidate to replace
+the one clinicians use today. That decision rests on: no open finding of class
+F1, F3, F5, F8 or F10; section 10 either clean or with a stated workaround;
+and a round that finds nothing new in an area the round before found clean.
+**End your final report by saying whether, on what you saw, you would move
+it** — and if not, what you would need to see first.
+
+---
+
+## 12. Rules of evidence
 
 Every finding gets all of this, or it cannot be reproduced and will be set aside:
 
@@ -218,7 +492,7 @@ Do not report anything you did not see yourself. If you believe something is wro
 
 ---
 
-## 9. Out of scope, and already decided
+## 13. Out of scope, and already decided
 
 Do not report these; they are known, and were decided deliberately.
 
@@ -228,17 +502,18 @@ Do not report these; they are known, and were decided deliberately.
 - A physiology slider records 0.5012 where it shows ×0.50. It is the slider's own step; it is invisible in use.
 - The program stops a simulation at an arterial saturation of 50% and says "unsustainable hypoxia". That is deliberate.
 - The outer address bar not showing the case where the site serves the program in a frame. Known, documented, and being worked on.
-- Anything about the deployment's hosting, the repository, or the source.
+- The repository, the source, and how the program is built and published. **Section 10 is the exception**: what the hosting does to the running program is asked for there, on the terms that section sets.
+- The **Source** tooltip saying *commit not recorded* on this host. Known, and the reason the sender gives you the version and the publish time instead.
 
 ---
 
-## 10. What this audit does not cover
+## 14. What this audit does not cover
 
 So that nobody mistakes it for complete:
 
 - **Scale beyond ten.** Section 7 is ten people using the program, not a load test; how it behaves under a hundred is a different exercise.
 - **Days, not hours.** Section 7 leaves ten sessions for an hour. What happens overnight is not covered.
 - **Other browsers and devices**, unless you say which you used.
-- **Email and Single Paper Review**, which section 4 puts out of bounds.
+- **Email to anyone but yourself.** Check 63 sends one message to your own address; nothing else about mail is covered.
 
-If you have time left after sections 5, 6 and 7, say so in your report rather than filling it with more boundary-value typing: earlier audits found that ground already hardened.
+If you have time left after sections 5 to 11, spend it on section 9's sweep — the parts of the program nobody has opened yet — rather than on more boundary-value typing: earlier audits found that ground already hardened.

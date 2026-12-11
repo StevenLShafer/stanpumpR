@@ -27,3 +27,10 @@ default:
 # Posit Connect Cloud they are the content's own environment variables
 # (Settings > Environment), where session_idle_seconds should be 3600, that
 # host's idle limit, rather than shinyapps.io's 900.
+
+# The audit's button that ends the session on purpose (R/self-test.R), shown
+# beside the Source link as "Break this session".  FALSE everywhere unless a
+# deployment asks for it, so production never has it.  It is for the
+# black-box UI audit, where an auditor ends a case deliberately to test
+# whether the browser offers it back.
+# self_test: true

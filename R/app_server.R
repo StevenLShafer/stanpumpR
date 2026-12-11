@@ -491,6 +491,12 @@ app_server <- function(input, output, session) {
   # help writes doseTable() and eventTable() directly, as a URL restore does,
   # and sets the time settings through timeApi.
   # The Bayesian Updating panel (R/bayesian-server.R): the measured
+  # The audit's button that ends the session on purpose (R/self-test.R).
+  # Registered only where the deployment's self_test is on, so a forged
+  # input$selfTestFail -- every input from a browser being untrusted -- can
+  # end nothing anywhere else.
+  selfTestServer(input, config, session)
+
   # concentrations and the two variabilities.  Created before the help, whose
   # scenarios can carry measurements, because a ?scenario= link loads its
   # scenario while this function is still running (below).  Its arguments are

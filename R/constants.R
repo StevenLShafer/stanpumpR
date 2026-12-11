@@ -1070,7 +1070,24 @@ DEFAULT_CONFIG <- list(
   title = "stanpumpR",
   source_link = "https://github.com/StevenLShafer/stanpumpR",
   debug = DEBUG_LEVEL_OFF,
-  long_title = FALSE
+  long_title = FALSE,
+  # The audit's button that ends the session on purpose (R/self-test.R).
+  # FALSE here, so it exists only where a deployment asks for it.
+  self_test = FALSE
+)
+
+# The button that ends the session on purpose, for the black-box UI audit
+# (R/self-test.R; Steven L. Shafer, 2026-12-10).  The label says what it does
+# in the two words a user would need, and names the audit, so that nobody who
+# meets it on a deployment that has it on can take it for a clinical control.
+SELF_TEST_LABEL <- "Break this session"
+SELF_TEST_TOOLTIP <- paste(
+  "For the audit: ends this session on purpose, the way a lost connection",
+  "would, so that the offer of the case back can be tested."
+)
+SELF_TEST_MESSAGE <- paste(
+  "This session was ended on purpose by the audit's \"Break this session\"",
+  "button.  Nothing is wrong with the program."
 )
 
 # TCI API (tci-api.R).  The stateless HTTP API that hands a pump controller its

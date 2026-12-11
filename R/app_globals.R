@@ -46,6 +46,10 @@ bookmarksToExclude <- c(
   "editThresholdsTable",
   "showThresholdModal",
   "editEventsTableHTML",
+  # The audit's "Break this session" button (R/self-test.R): a click, not a
+  # state.  Restoring it from a link would re-fire the observer as the page
+  # is built and end the session the link was opened to show.
+  "selfTestFail",
   # The Visualizer's buttons: a click, not a state (Devin's round-6 audit,
   # L-5: a link carried openViewerDrug)
   "openViewer", "openViewerDrug", "viewerBlocked",

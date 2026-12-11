@@ -37,7 +37,8 @@ CONFIG_ENV_SETTINGS <- list(
   paper_review_inference_geo    = "character",
   paper_review_download         = "logical",
   session_idle_seconds          = "numeric",
-  session_warn_seconds          = "numeric"
+  session_warn_seconds          = "numeric",
+  self_test                     = "logical"
 )
 
 # Settings the code reads that deliberately do NOT come from here, so that a
