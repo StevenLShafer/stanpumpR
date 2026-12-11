@@ -171,6 +171,27 @@ async function main() {
     }
 
     const clips = await narrate(manifest, values, { dryRun: planOnly || !args.stages.has('audio') });
+
+    // A capture must never run on PLANNED durations.
+    //
+    // Without --audio, narrate() runs dry: it returns the cached clip where
+    // there is one and an ESTIMATE where there is not. An estimate is fine for
+    // --plan and ruinous for a capture, because the timeline every scene is
+    // driven from would be built on a guess -- and the assembly then fails on
+    // the missing file anyway, after the capture has played the whole episode
+    // in real time. That is exactly what happened on 2026-12-10, when two
+    // lines had been reworded and the build was run without --audio.
+    if (!planOnly && (args.stages.has('capture') || args.stages.has('assemble'))) {
+      const missing = clips.filter(c => c.planned).map(c => c.scene);
+      if (missing.length) {
+        throw new Error(
+          `${missing.length} scene${missing.length === 1 ? ' has' : 's have'} no recorded narration: ` +
+          `${missing.slice(0, 6).join(', ')}${missing.length > 6 ? ', ...' : ''}\n  ` +
+          'Add --audio to record them. A capture driven by estimated clip lengths ' +
+          'would be out of sync from the first scene that was guessed.'
+        );
+      }
+    }
     const timeline = buildTimeline(manifest, clips, values);
 
     if (args.stages.has('plan') || planOnly) {

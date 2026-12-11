@@ -128,7 +128,7 @@ case.
 
 **On screen.** The Patient Profile in the sidebar, with the short list of fields this drug asks for.
 
-**Camera.** `focus: ".sidebar:not(.dose-sidebar)"`
+**Camera.** `focus: ".simulator-main + .sidebar"`
 
 **Hold.** `pause_after: 1`
 
@@ -141,7 +141,7 @@ reads it.
 
 **On screen.** Weight, height and age, read off the sidebar as the narrator says them.
 
-**Camera.** `focus: ".sidebar:not(.dose-sidebar)"`
+**Camera.** `focus: ".simulator-main + .sidebar"`
 
 **Hold.** `pause_after: 1.5`
 

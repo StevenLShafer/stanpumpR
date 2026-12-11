@@ -247,7 +247,7 @@ beautiful — and which will record itself as a film.
 
 **On screen.** The sidebar's stack of panel headings, closed, read top to bottom.
 
-**Camera.** `focus: ".sidebar:not(.dose-sidebar)"`
+**Camera.** `focus: ".simulator-main + .sidebar"`
 
 **Hold.** `pause_after: 2`
 
@@ -260,7 +260,7 @@ Bayesian Updating. Export. That is the whole program in seven headings.
 
 **On screen.** The Patient Profile open: weight, height, age, sex, and the BSA and BMI readout.
 
-**Camera.** `focus: ".sidebar:not(.dose-sidebar)"`
+**Camera.** `focus: ".simulator-main + .sidebar"`
 
 **Action.** `click: { label: "Patient Profile" }`
 
@@ -274,7 +274,7 @@ fat-free mass, which matters enormously in a large patient.
 
 **On screen.** The short Patient Profile for propofol, with the fields that are absent.
 
-**Camera.** `focus: ".sidebar:not(.dose-sidebar)"`
+**Camera.** `focus: ".simulator-main + .sidebar"`
 
 **Hold.** `pause_after: 2.5`
 
@@ -289,7 +289,7 @@ asked for a number that would change nothing.
 
 **On screen.** A question-mark icon beside a field label, its tip open.
 
-**Camera.** `focus: ".sidebar:not(.dose-sidebar)"`
+**Camera.** `focus: ".simulator-main + .sidebar"`
 
 **Hold.** `pause_after: 1.5`
 
@@ -302,7 +302,7 @@ the models, so they cannot drift.
 
 **On screen.** Graph Options open, its list of tick boxes.
 
-**Camera.** `focus: ".sidebar:not(.dose-sidebar)"`
+**Camera.** `focus: ".simulator-main + .sidebar"`
 
 **Action.** `click: { label: "Graph Options" }`
 
@@ -319,7 +319,7 @@ drugs.
 
 **On screen.** The Additional plots choices at the foot of Graph Options.
 
-**Camera.** `focus: ".sidebar:not(.dose-sidebar)"`
+**Camera.** `focus: ".simulator-main + .sidebar"`
 
 **Hold.** `pause_after: 1.5`
 
@@ -332,7 +332,7 @@ opioid.
 
 **On screen.** The Physiology panel open: its statement, the sliders behind the button, the Time field and Apply.
 
-**Camera.** `focus: ".sidebar:not(.dose-sidebar)"`
+**Camera.** `focus: ".simulator-main + .sidebar"`
 
 **Action.** `click: { label: "Physiology" }`
 
@@ -350,7 +350,7 @@ shows you the difference as a grey ribbon.
 
 **On screen.** The Time panel: the Min and Max time sliders, the units, the Procedure start.
 
-**Camera.** `focus: ".sidebar:not(.dose-sidebar)"`
+**Camera.** `focus: ".simulator-main + .sidebar"`
 
 **Action.** `click: { label: "Time" }`
 
@@ -365,7 +365,7 @@ start, if you would rather read the clock than count minutes.
 
 **On screen.** Bayesian Updating open: the measurements grid and the two variability sliders.
 
-**Camera.** `focus: ".sidebar:not(.dose-sidebar)"`
+**Camera.** `focus: ".simulator-main + .sidebar"`
 
 **Action.** `click: { label: "Bayesian Updating" }`
 
@@ -381,7 +381,7 @@ see how far your patient is from average.
 
 **On screen.** The Export panel: PowerPoint, spreadsheet, image, and the email form.
 
-**Camera.** `focus: ".sidebar:not(.dose-sidebar)"`
+**Camera.** `focus: ".simulator-main + .sidebar"`
 
 **Action.** `click: { label: "Export" }`
 
