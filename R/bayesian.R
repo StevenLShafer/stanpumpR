@@ -82,8 +82,23 @@ validateIndividual <- function(individual, drug)
   if (!is.list(individual) || !ok(individual$clearance) || !ok(individual$volume))
     stop("Invalid individual pharmacokinetics for ", drug, ": needs positive ",
          "finite clearance and volume factors.")
+  # Per-parameter multipliers (the Simulation API's pkMultipliers): each of
+  # V1, V2, V3, CL1, CL2 and CL3 on its own, for a drug with a plain
+  # mammillary model (pkParameterProblem(), R/getDrugPK.R)
+  parameters <- individual[["parameters", exact = TRUE]]
+  if (!is.null(parameters)) {
+    if (!is.numeric(parameters) || is.null(names(parameters)) ||
+        !all(names(parameters) %in% PK_MULTIPLIER_PARAMETERS) ||
+        anyDuplicated(names(parameters)) || !all(vapply(parameters, ok, logical(1))))
+      stop("Invalid PK multipliers for ", drug, ": each of ",
+           paste(PK_MULTIPLIER_PARAMETERS, collapse = ", "),
+           " is a positive finite number, named once.")
+    parameters <- parameters[parameters != 1]
+    if (length(parameters) == 0) parameters <- NULL
+  }
   individual <- list(clearance = individual$clearance, volume = individual$volume)
-  if (individual$clearance == 1 && individual$volume == 1) return(NULL)
+  if (!is.null(parameters)) individual$parameters <- parameters
+  if (individual$clearance == 1 && individual$volume == 1 && is.null(parameters)) return(NULL)
   individual
 }
 
@@ -103,10 +118,12 @@ individualizeModel <- function(X, individual)
 {
   fCL <- individual$clearance
   fV <- individual$volume
+  fP <- individual[["parameters", exact = TRUE]]
   scaleSet <- function(s) {
     for (v in c("v1", "v2", "v3", "cl2", "cl3"))
       if (!is.null(s[[v]])) s[[v]] <- s[[v]] * fV
     if (!is.null(s$cl1)) s$cl1 <- s$cl1 * fCL
+    for (v in names(fP)) if (!is.null(s[[v]])) s[[v]] <- s[[v]] * fP[[v]]
     s
   }
   X$PK <- lapply(X$PK, scaleSet)

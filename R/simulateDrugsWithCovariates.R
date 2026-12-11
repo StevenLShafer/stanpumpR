@@ -78,6 +78,14 @@
 #' @param ethnicity Hispanic or Latino ethnicity, one of
 #'   \code{ETHNICITY_VALUES} (\code{"notEntered"} by default); read only by
 #'   the models with an ethnicity term (see \code{R/race.R}).
+#' @param pkMultipliers NULL (the default), or a named list by drug of the
+#'   patient's own pharmacokinetics as multiples of the model's: a named
+#'   numeric vector of any of \code{v1}, \code{v2}, \code{v3}, \code{cl1},
+#'   \code{cl2}, \code{cl3} (\code{PK_MULTIPLIER_PARAMETERS}).  ke0 is
+#'   solved again from the model's time to peak effect on the patient's
+#'   disposition, and a TCI pump plans on the population model, so a target row
+#'   shows what the pump delivers to this patient.  Only for a drug with a
+#'   plain mammillary model.
 #'
 #' @returns a list of data frames with the output of the a single drug
 #'   simulation.  A drug that forms an active metabolite adds its contribution
@@ -110,7 +118,8 @@ simulateDrugsWithCovariates <- function (dose, events, weight, height, age, sex,
                                          infection = INFECTION_DEFAULT,
                                          factorBaselines = NULL,
                                          race = RACE_DEFAULT,
-                                         ethnicity = ETHNICITY_DEFAULT)
+                                         ethnicity = ETHNICITY_DEFAULT,
+                                         pkMultipliers = NULL)
 {
   if (length(sex) != 1 || !sex %in% SEX_VALUES) {
     stop("Invalid sex: ", paste(sex, collapse = ", "),
@@ -164,8 +173,15 @@ simulateDrugsWithCovariates <- function (dose, events, weight, height, age, sex,
   for (drug in drugList)
   {
     drugDefaults <- opioidToleranceDefaults(getDrugDefaults(drug), opioidTolerance)
-    build <- function(phys)
+    # A patient whose own V1 to CL3 are multiples of the model's
+    # (pkMultipliers): the drug is that patient's, and a TCI pump still
+    # plans on the population model, as a real pump does (tciModel, simCpCe())
+    multipliers <- pkMultipliers[[drug]]
+    individual <- if (is.null(multipliers)) NULL else
+      list(clearance = 1, volume = 1, parameters = multipliers)
+    build <- function(phys, individual = NULL)
       getDrugPK(drug, weight, height, age, sex, drugDefaults, cyp2d6 = cyp2d6,
+                individual = individual,
                 cyp2c19 = cyp2c19, cyp2c9 = cyp2c9, vkorc1 = vkorc1,
                 cyp4f2 = cyp4f2,
                 cyp2b6 = cyp2b6,
@@ -176,8 +192,12 @@ simulateDrugsWithCovariates <- function (dose, events, weight, height, age, sex,
                 pulmonaryHypertension = pulmonaryHypertension,
                 infection = infection, factorBaselines = factorBaselines,
                 race = race, ethnicity = ethnicity)
-    PK <- if (nrow(physiologyEvents) > 0) physiologyEventPK(build, physiologyEvents)
-          else build(physiology)
+    PK <- if (nrow(physiologyEvents) > 0)
+            physiologyEventPK(function(phys) build(phys, individual), physiologyEvents)
+          else build(physiology, individual)
+    if (!is.null(individual))
+      PK$tciModel <- if (nrow(physiologyEvents) > 0) physiologyEventPK(build, physiologyEvents)
+                     else build(physiology)
     pks[[drug]] <- PK
     currentDT <- dose[dose$Drug == drug,]
     X <- simCpCe(currentDT, events, PK, maximum, plotRecovery)

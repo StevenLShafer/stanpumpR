@@ -382,7 +382,16 @@ getDrugPK <- function(
   # from them, so every engine, the effect site and the metabolite see the
   # individual's drug.
   individual <- validateIndividual(individual, drug)
+  if (!is.null(individual[["parameters", exact = TRUE]])) {
+    problem <- pkParameterProblem(X)
+    if (!is.null(problem))
+      stop("PK multipliers are not available for ", drug, ": ", problem, ".")
+  }
   if (!is.null(individual)) X <- individualizeModel(X, individual)
+  # With PK multipliers ke0 is solved again from the model's tPeak on the
+  # changed disposition (below), as for the Bayesian individual: the time
+  # to peak effect is a clinical observation, and it anchors the
+  # equilibration of plasma and effect site in the patient as observed.
   # The physiology sliders (R/physiology.R): liver function, renal function,
   # cardiac output and GI absorption change this drug's parameters here,
   # before anything below reads them, if the drug has an applied row in
@@ -2437,4 +2446,22 @@ checkDispositionFinite <- function(drug, event, pk)
            call. = FALSE)
   }
   invisible(NULL)
+}
+
+
+# Why a drug's model cannot take per-parameter PK multipliers (V1 to CL3 on
+# their own), or NULL: only a plain mammillary model, whose PK sets are all
+# its disposition, can (the Simulation API's pkMultipliers)
+pkParameterProblem <- function(X)
+{
+  if (!is.null(X$michaelisMenten)) return("its elimination is saturable")
+  if (!is.null(X$transitChain)) return("it has a transit chain")
+  if (!is.null(X$parallelSystems)) return("it is the sum of parallel systems")
+  if (!is.null(X$biliaryStore)) return("it has a biliary store")
+  if (!is.null(X$metabolite)) return("it forms a metabolite")
+  if (!is.null(X$doseDependent)) return("its parameters depend on the dose")
+  if (!is.null(X$dosePhase)) return("its parameters change with the dose phase")
+  if (!is.null(X$courseSteps)) return("its clearance steps during the course")
+  if (!is.null(X$inr) || !is.null(X$act)) return("it is plotted as a clotting time")
+  NULL
 }
