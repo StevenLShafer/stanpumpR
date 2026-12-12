@@ -223,6 +223,23 @@ tdmScheduleMetricRows <- function(metric, after, doses, from, to, curve = NULL)
   out
 }
 
+# The rows of a course's area under the curve, one metric value read at the
+# course's end `to`: the trapezoidal rule from `from` to `end`, on a uniform
+# grid with every time the curve may bend at (`kinks`: the doses and the
+# course's stop) added, and past `end` the terminal phase's area, C(end) times
+# the terminal half-life over log 2.  Concentrations in the plot's units and
+# time in minutes give an area in the plot's units times hours.
+tdmScheduleAucRows <- function(from, to, end, kinks, halfLife)
+{
+  grid <- sort(unique(c(seq(from, end, length.out = TDM_SCHEDULE_AUC_POINTS),
+                        kinks[is.finite(kinks) & kinks > from & kinks < end])))
+  dt <- diff(grid) / MINS_PER_HOUR
+  w <- c(dt, 0) / 2 + c(0, dt) / 2
+  if (is.finite(halfLife) && halfLife > 0)
+    w[length(w)] <- w[length(w)] + halfLife / log(2) / MINS_PER_HOUR
+  list(when = to, i = rep(1L, length(grid)), time = grid, w = w)
+}
+
 # A metric's values from the concentration at `times` (a vector, or a matrix
 # with a column per segment)
 tdmScheduleApply <- function(rows, times, C)
@@ -369,10 +386,11 @@ tdmScheduleRoundClosest <- function(doses, step, maxDose, objective, quadratic =
 #   scheduled units
 # @param change how often the dose may change, one of TDM_SCHEDULE_CHANGES
 # @param maintenance the time the maintenance starts, minutes
-# @param target list(metric, value, lower, upper, after): the metric (one of
-#   TDM_SCHEDULE_METRICS), its target value and band in the drug's plotted
-#   units (lower and upper may be NA), and for "after" the time after each
-#   dose, minutes
+# @param target list(metric, value, lower, upper, after, from): the metric
+#   (one of TDM_SCHEDULE_METRICS), its target value and band in the drug's
+#   plotted units (lower and upper may be NA; for "auc" the plotted units
+#   times hours), for "after" the time after each dose, minutes, and for
+#   "auc" the time the course's area starts, minutes
 # @param reachBy the time the target should be reached, minutes
 # @param holdTo the time it should be held to, minutes
 # @param step the dose step the schedule is rounded to (NA: none)
@@ -420,6 +438,9 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
   }
   start <- number(start); maintenance <- number(maintenance)
   reachBy <- number(reachBy); holdTo <- number(holdTo)
+  # A course's area is one number, read at the course's end: it has no time
+  # to be reached by
+  if (identical(as.character(target$metric), "auc") && is.finite(start)) reachBy <- start
   step <- number(step); maxDose <- number(maxDose); notBefore <- number(notBefore)
   if (!is.finite(start) || start < 0) refuse("The start time could not be read.")
   if (is.finite(notBefore) && start < notBefore - 1e-6)
@@ -457,6 +478,19 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
   if (!is.finite(value) || value <= 0) refuse("Enter a target above 0.")
   if (is.finite(upper) && upper < value) refuse("The band's top must be at or above the target.")
   if (is.finite(lower) && lower > value) refuse("The band's bottom must be at or below the target.")
+  # The area under the curve of a course (Evans 1998's systemic exposure to
+  # high-dose methotrexate): from the course's start, which may be before the
+  # schedule's (the doses given so far count), to well after its end
+  aucFrom <- number(target$from)
+  if (metric == "auc") {
+    if (!course)
+      refuse("An area under the curve is read over a course: tick A course, so that the ",
+             "drug stops at the hold-to time.")
+    if (!is.finite(aucFrom) || aucFrom < 0)
+      refuse("Enter the time the course's area under the curve starts.")
+    if (aucFrom > start + 1e-6)
+      refuse("The area under the curve must start at or before the schedule's start.")
+  }
   if (metric == "after" && !(is.finite(after) && after > 0))
     refuse("Enter the time after each dose the target is read at.")
 
@@ -584,6 +618,17 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
   # The end simulated: the steady state, unless its tail would break the
   # plot's limits, when the maintenance is judged at the hold-to time alone
   end <- if (is.finite(steadyTime)) steadyTime else holdTo
+  # An area is integrated TDM_SCHEDULE_AUC_TAIL_COURSES course lengths past
+  # the end (99.7% of a 24-hour methotrexate course's area by 72 hours past
+  # it), then the terminal phase's tail is added
+  if (metric == "auc") {
+    end <- min(holdTo + TDM_SCHEDULE_AUC_TAIL_COURSES * (holdTo - aucFrom), BAYES_MAX_TIME)
+    if (is.finite(stopTime) && end > stopTime) {
+      end <- stopTime
+      notes <- c(notes, paste0("The area under the curve is taken to ", formatMinutes(stopTime),
+                               ", where the simulation stops for unsustainable hypoxia."))
+    }
+  }
   stops <- stopsFor(end)
   stopRows <- newRows(rep(start, length(stops)), rep(0, length(stops)), stops)
   # A course's own stop at the hold-to time: a 0 rate, or a scheduled 0, which
@@ -617,7 +662,11 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
   # the course ends at the dose it leaves out
   ahead <- if (scheduled) doses[length(doses)] + interval
   if (course && length(ahead) && ahead > holdTo + 1e-6) ahead <- NULL
-  rowsAll <- tdmScheduleMetricRows(metric, after, c(doses, ahead), start, end, curve = curve)
+  rowsAll <- if (metric == "auc") {
+    kinks <- c(segments, holdTo, suppressWarnings(as.numeric(history$Time)))
+    tdmScheduleAucRows(aucFrom, holdTo, end, kinks,
+                       if (is.finite(stopTime) && end >= stopTime) NA_real_ else halfLife)
+  } else tdmScheduleMetricRows(metric, after, c(doses, ahead), start, end, curve = curve)
   # The concentration of a repeated dose peaks after each dose, between the
   # curve's readings (a bolus's at the dose itself), so the curve is also
   # read at each dose's peak, which the band's top and the highest take and
@@ -778,7 +827,10 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
   if (is.null(final))
     refuse("The schedule could not be computed within ", timeLimit, " seconds.")
   predicted <- h + drop(A %*% rounded)
-  gap <- max(abs(final$values - predicted)) / value
+  # Against the target, or for an area (in other units) the largest
+  # concentration
+  gap <- max(abs(final$values - predicted)) /
+    (if (metric == "auc") max(abs(predicted), .Machine$double.xmin) else value)
   if (!is.finite(gap) || gap > TDM_SCHEDULE_LINEAR_TOLERANCE)
     refuse("A schedule for ", drug, " is not yet offered here: its concentration is not in ",
            "proportion to its dose (with the antiseizure interactions on, a drug that ",
@@ -857,6 +909,8 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
 # NULL with no reading after the start.
 tdmScheduleNextLevel <- function(result, units, start, metric = "trough", unitMinutes = NA_real_)
 {
+  # A course's area is not one level that a draw would read
+  if (identical(metric, "auc")) return(NULL)
   readings <- result$metric[result$metric$Time > start + 1e-9, , drop = FALSE]
   if (nrow(readings) == 0) return(NULL)
   own <- result$rows[result$rows$Units == units, , drop = FALSE]
@@ -934,7 +988,8 @@ tdmScheduleTargetDefault <- function(drug, drugDefaults)
 # @param plotMaximum the end of the plot, minutes
 # @returns a list: start, units, change, maintenance, reachBy, holdTo (minutes
 #   or names), target (tdmScheduleTargetDefault()), step, maxDose, lastLevel,
-#   halfLife, course (does the drug's plan end in a stop?)
+#   halfLife, course (does the drug's plan end in a stop?), aucFrom (where a
+#   course's area under the curve starts, minutes)
 tdmScheduleDefaults <- function(drug, entry, DT, levels, drugDefaults, plotMaximum)
 {
   rows <- if (is.null(DT)) NULL else DT[as.character(DT$Drug) == drug, , drop = FALSE]
@@ -1014,6 +1069,16 @@ tdmScheduleDefaults <- function(drug, entry, DT, levels, drugDefaults, plotMaxim
       reachBy <- start + (holdTo - start) / 4
     }
   }
+  # A course's area under the curve starts where the administration running
+  # at the start began: the first dose after the last stop before the start
+  aucFrom <- start
+  upto <- which(is.finite(time) & time <= start + 1e-6)
+  if (length(upto)) {
+    stopped <- upto[is.finite(dose[upto]) & dose[upto] == 0]
+    since <- if (length(stopped)) max(time[stopped]) else -Inf
+    began <- upto[is.finite(dose[upto]) & dose[upto] > 0 & time[upto] >= since]
+    if (length(began)) aucFrom <- min(time[began])
+  }
 
   # The step from the dose in force at the start, not the largest given: the
   # largest is often a loading dose (amiodarone's 1200 mg/day gave a step of
@@ -1026,7 +1091,7 @@ tdmScheduleDefaults <- function(drug, entry, DT, levels, drugDefaults, plotMaxim
        reachBy = reachBy, holdTo = holdTo,
        target = tdmScheduleTargetDefault(drug, drugDefaults),
        step = tdmScheduleStep(given), maxDose = NA_real_, lastLevel = lastLevel,
-       halfLife = halfLife, course = course)
+       halfLife = halfLife, course = course, aucFrom = aucFrom)
 }
 
 # Why the dialog cannot offer a drug, or NULL: one that is drawn, not an

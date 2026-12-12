@@ -1272,11 +1272,12 @@ BAYES_JOINT_TOLERANCE <- 1e-3
 # Suggest a schedule (R/tdm-schedule.R, docs/tdm-dose-schedule.md; Steven L.
 # Shafer, 2026-12-11).  The metrics a target can be read as, phase 1: the
 # concentration at every time in the window, the trough before each dose, the
-# concentration a stated time after each dose, and the average over each
-# dosing interval.
+# concentration a stated time after each dose, the average over each dosing
+# interval, and a course's area under the curve.
 TDM_SCHEDULE_METRICS <- c("Concentration" = "curve", "Trough before each dose" = "trough",
                           "Time after each dose" = "after",
-                          "Average over each dosing interval" = "average")
+                          "Average over each dosing interval" = "average",
+                          "Area under the curve of the course" = "auc")
 # How often the dose may change, minutes ("dose" is the unit's own interval)
 TDM_SCHEDULE_CHANGES <- c("Every dose" = "dose", "Every day" = "day", "Every week" = "week",
                           "Every two weeks" = "twoWeeks")
@@ -1307,6 +1308,12 @@ TDM_SCHEDULE_TROUGH_OFFSET <- 1
 # points each dosing interval's average is taken over
 TDM_SCHEDULE_CURVE_POINTS <- 240L
 TDM_SCHEDULE_AVERAGE_POINTS <- 8L
+# A course's area under the curve ("auc", built 2026-12-12 for the
+# methotrexate teaching scenario, Evans 1998's target): the trapezoidal rule
+# on this many points from the course's start to this many course lengths
+# past its end, then the terminal phase's tail
+TDM_SCHEDULE_AUC_POINTS <- 960L
+TDM_SCHEDULE_AUC_TAIL_COURSES <- 3
 # The largest difference between the schedule as the engine simulates it and
 # as the sum of its segments predicts it, relative to the target, for which
 # the drug is taken as linear in its dose (phase 1 refuses a drug that is not)

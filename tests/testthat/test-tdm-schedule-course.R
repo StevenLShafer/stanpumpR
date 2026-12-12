@@ -177,3 +177,171 @@ test_that("the dialog offers a course where the plan ends in a stop, and Apply w
     expect_equal(written$Units[3], "mg/hr")
   })
 })
+
+# The area under the curve of a course (the "auc" metric): Evans 1998's
+# target for high-dose methotrexate, 580 to 950 uM x hour
+aucTarget <- function(value, lower = NA_real_, upper = NA_real_, from = 0)
+  list(metric = "auc", value = value, lower = lower, upper = upper, after = NA_real_, from = from)
+
+test_that("a course's area under the curve is its total dose over the clearance", {
+  # A rate already running from 0 to the course's end, which the schedule
+  # changes at 8 hours: the area counts the doses given before the change
+  DT <- rbind(rows("vancomycin", 0, 100, "mg/hr"), rows("vancomycin", day, 0, "mg/hr"))
+  drugs <- courseDrugs(DT)
+  set <- drugs$vancomycin$PK$default
+  s <- tdmSchedule("vancomycin", drugs, DT, noEvents, start = 8 * hour, units = "mg/hr",
+                   change = "day", maintenance = 8 * hour, target = aucTarget(600, 500, 700),
+                   reachBy = 10 * hour, holdTo = day, course = TRUE)
+  expect_equal(s$rows$Time, c(8 * hour, day))
+  # A linear mammillary model eliminates every dose from the central
+  # compartment: its area to infinity is the amount given over the clearance
+  given <- 100 * 8 + s$rows$Dose[1] * 16
+  exact <- given / (set$cl1 * hour)
+  expect_equal(s$highest, exact, tolerance = 1e-3)
+  # ... and the unrounded fit's area is the target, which this rate gives
+  expect_equal(s$segments$Continuous, (600 * set$cl1 * hour - 800) / 16, tolerance = 1e-3)
+  # One value, read at the course's end
+  expect_equal(nrow(s$metric), 1)
+  expect_equal(s$metric$Time, day)
+  expect_equal(s$inBand, 1)
+  # Nothing to suggest as a next level: an area is no single draw
+  expect_null(tdmScheduleNextLevel(s, "mg/hr", 8 * hour, "auc"))
+})
+
+test_that("a course's area is refused without a course, or from after the schedule's start", {
+  DT <- rbind(rows("vancomycin", 0, 100, "mg/hr"), rows("vancomycin", day, 0, "mg/hr"))
+  drugs <- courseDrugs(DT)
+  expect_error(
+    tdmSchedule("vancomycin", drugs, DT, noEvents, start = 8 * hour, units = "mg/hr",
+                change = "day", maintenance = 8 * hour, target = aucTarget(600),
+                reachBy = 10 * hour, holdTo = day),
+    "read over a course", class = "tdmScheduleRefused")
+  expect_error(
+    tdmSchedule("vancomycin", drugs, DT, noEvents, start = 8 * hour, units = "mg/hr",
+                change = "day", maintenance = 8 * hour, target = aucTarget(600, from = 9 * hour),
+                reachBy = 10 * hour, holdTo = day, course = TRUE),
+    "at or before the schedule's start", class = "tdmScheduleRefused")
+  expect_error(
+    tdmSchedule("vancomycin", drugs, DT, noEvents, start = 8 * hour, units = "mg/hr",
+                change = "day", maintenance = 8 * hour, target = aucTarget(600, from = NA),
+                reachBy = 10 * hour, holdTo = day, course = TRUE),
+    "area under the curve starts", class = "tdmScheduleRefused")
+})
+
+test_that("a course's area starts where the administration running at the start began", {
+  # Two courses a week apart: the second's area starts with the second
+  DT <- rbind(rows("vancomycin", 0, 100, "mg/hr"), rows("vancomycin", day, 0, "mg/hr"),
+              rows("vancomycin", 7 * day, 120, "mg/hr"), rows("vancomycin", 8 * day, 0, "mg/hr"))
+  drugs <- courseDrugs(DT)
+  d <- tdmScheduleDefaults("vancomycin", drugs$vancomycin, DT, 7 * day + 6 * hour,
+                           getDrugDefaultsGlobal(), 10 * day)
+  expect_true(d$course)
+  expect_equal(d$aucFrom, 7 * day)
+  expect_equal(d$holdTo, 8 * day)
+  # With nothing running, it starts at the schedule's start
+  d0 <- tdmScheduleDefaults("vancomycin", drugs$vancomycin, DT[1:2, ], 2 * day,
+                            getDrugDefaultsGlobal(), 10 * day)
+  expect_equal(d0$aucFrom, d0$start)
+})
+
+test_that("a course's area is said against its target and band", {
+  expect_equal(tdmScheduleAucText(364.2, aucTarget(363.6, 263.6, 431.7), "mcg/ml"),
+               "The course's area under the curve is 364 mcg/ml \u00D7 h (the target 364, in the band).")
+  expect_match(tdmScheduleAucText(200, aucTarget(363.6, 263.6, 431.7), "mcg/ml"), "below the band")
+  expect_match(tdmScheduleAucText(500, aucTarget(363.6, 263.6, 431.7), "mcg/ml"), "above the band")
+})
+
+test_that("the methotrexate teaching scenario gives the numbers its page quotes", {
+  # inst/app-help/scenarios/methotrexate-individualized-course.md quotes
+  # these, so a change to the model, the update or the tool that moves them
+  # fails here before the page is wrong
+  oldConfig <- .sprglobals$config
+  .sprglobals$config <- DEFAULT_CONFIG
+  on.exit(.sprglobals$config <- oldConfig)
+  s <- helpScenarioById("methotrexate-individualized-course")
+  expect_length(helpScenarioCheck(s), 0)
+  uM <- 0.45444
+  p <- s$patient
+  bsa <- sqrt(p$height * p$weight / 3600)
+  table <- doseTableInit
+  n <- nrow(s$doses)
+  table[seq_len(n), ] <- list(s$doses$Drug, as.character(s$doses$Time / hour),
+                              as.character(s$doses$Dose), s$doses$Units)
+  table[-seq_len(n), ] <- list("", "", "", "")
+  levels <- function(conc, seq)
+    list(rows = c(Map(function(t, c) list("methotrexate", as.character(t / hour), as.character(c)),
+                      s$measurements$Time, conc), list(list("", "", ""))),
+         tag = "hours/relative", seq = seq)
+  shiny::testServer(app_server, {
+    session$setInputs(timeUnits = "hours", timeMode = "relative", referenceTime = "08:00",
+                      maximum = as.character(s$options$maximum), plotWidth = 800, yaxisHeight = 200,
+                      plasmaLinetype = "solid", effectsiteLinetype = "blank", weight = p$weight,
+                      weightUnit = "1", height = p$height, heightUnit = "1", age = p$age,
+                      ageUnit = "1", sex = p$sex, showThreshold = FALSE, normalization = "none",
+                      typical = "Range", logY = FALSE)
+    setDoseTable(table, timeFormat("hours", "relative"))
+    session$flushReact()
+    suggest <- function(max = "") {
+      session$setInputs(tdmScheduleOpen = sample(1e6, 1), tdmScheduleDrug = "methotrexate")
+      session$setInputs(tdmScheduleStart = "8", tdmScheduleUnits = "mg/m2/hr",
+                        tdmScheduleChange = "day", tdmScheduleMaintenance = "8",
+                        tdmScheduleMetric = "auc", tdmScheduleAfter = "", tdmScheduleAucFrom = "0",
+                        tdmScheduleTarget = "363.6", tdmScheduleLower = "263.6",
+                        tdmScheduleUpper = "431.7", tdmScheduleReachBy = "8",
+                        tdmScheduleHoldTo = "24", tdmScheduleStep = "2.5", tdmScheduleMax = max,
+                        tdmScheduleCourse = TRUE)
+      session$setInputs(tdmScheduleSuggest = sample(1e6, 1))
+      gsub("[[:space:]]+", " ", gsub("<[^>]+>", " ", as.character(output$tdmScheduleResult$html)))
+    }
+    fitted <- function() {
+      u <- bayesUpdate()
+      set <- u$drugs$methotrexate$PK$default
+      list(factor = u$fits$methotrexate$clearance,
+           clearance = set$cl1 * 1000 / bsa,                       # mL/min/m2
+           conventional = 1500 * bsa / (set$cl1 * 60) / uM)       # uM x hour
+    }
+
+    # His levels, 8.0 and 18 uM: clearance 1.21 times the model's
+    session$setInputs(bayesTable = levels(s$measurements$Concentration, 1))
+    session$elapse(3000)
+    f <- fitted()
+    expect_equal(f$factor, 1.21, tolerance = 0.005)
+    expect_equal(f$clearance, 106, tolerance = 0.005)
+    expect_equal(f$conventional, 521, tolerance = 0.005)
+    result <- suggest()
+    expect_match(result, "From 8: 112.5 mg/m2/hr", fixed = TRUE)
+    expect_match(result, "area under the curve is 363 mcg/ml", fixed = TRUE)
+    # Held to a course of 2250 mg/m2
+    result <- suggest("109")
+    expect_match(result, "From 8: 107.5 mg/m2/hr", fixed = TRUE)
+    expect_match(result, "area under the curve is 351 mcg/ml", fixed = TRUE)
+
+    # Within-patient variability of 5%: 1.37 times, and 132.5
+    session$setInputs(bayesResidualVariability = 5)
+    session$elapse(3000)
+    expect_equal(fitted()$factor, 1.37, tolerance = 0.005)
+    expect_match(suggest(), "From 8: 132.5 mg/m2/hr", fixed = TRUE)
+    session$setInputs(bayesResidualVariability = 23)
+    session$elapse(3000)
+
+    # A slower child, 9.0 and 30 uM: in range on the conventional dose
+    session$setInputs(bayesTable = levels(c(4.09, 13.6), 2))
+    session$elapse(3000)
+    f <- fitted()
+    expect_equal(f$factor, 0.85, tolerance = 0.005)
+    expect_equal(f$conventional, 746, tolerance = 0.005)
+    expect_match(suggest(), "From 8: 70 mg/m2/hr", fixed = TRUE)
+
+    # Apply, from his own levels, writes the new rate between the start and
+    # the stop
+    session$setInputs(bayesTable = levels(s$measurements$Concentration, 3))
+    session$elapse(3000)
+    suggest()
+    session$setInputs(tdmScheduleApply = sample(1e6, 1))
+    written <- doseTable()
+    written <- written[written$Drug == "methotrexate", ]
+    expect_equal(written$Time, c("0", "8", "24"))
+    expect_equal(written$Dose, c("62.5", "112.5", "0"))
+  })
+})
+

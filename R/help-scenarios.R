@@ -31,6 +31,7 @@ HELP_SCENARIO_GROUPS <- c(
   "Inhaled anesthetics",
   "Regional anesthesia",
   "Long-term therapy",
+  "Therapeutic drug monitoring",
   "Parkinson disease",
   "Perioperative",
   "Seeing the compartments"
@@ -1237,6 +1238,36 @@ helpScenarioDefinitions <- function() {
         c("warfarin", 10 * MINS_PER_DAY, 2.2)
       ),
       timeUnits = "days", maximum = 28 * MINS_PER_DAY,
+      plasmaLinetype = "solid", effectsiteLinetype = "blank"
+    ),
+    # High-dose methotrexate dosed to its course's area under the curve, as St.
+    # Jude's Total XII individualized it (Evans 1998, N Engl J Med 338:499-505,
+    # read on the PDF Shafer supplied 2026-12-12): 1500 mg/m2 as a 24-hour
+    # infusion, levels at 1 and 6 hours, a Bayesian estimate of clearance, and
+    # the rate changed at 8 hours to reach 800 uM x hour (the range 580-950).
+    # The child clears methotrexate 1.4 times as fast as the model's typical
+    # child (122 against 87 mL/min/m2; Evans's cohort averaged 103, CV 26%),
+    # and the levels are that child's at 1 and 6 hours, rounded to two
+    # figures in uM (8.0 and 18) and given in mcg/mL (x 0.45444).  The
+    # schedule itself is the user's to suggest, from the page's entries.
+    # (Claude Code, 2026-12-12, at the request of Steven L. Shafer.)
+    helpScenario(
+      "methotrexate-individualized-course",
+      "High-dose methotrexate: dosing a course to its area under the curve",
+      "Therapeutic drug monitoring",
+      "A 5-year-old boy with B-lineage ALL starts high-dose methotrexate, 1500 mg/m\u00B2 over 24 hours. His levels at 1 and 6 hours run below the model's, so he clears the drug fast and the standard dose would leave his exposure below the range St. Jude's Total XII targeted. Suggest a schedule raises the infusion at 8 hours so that the course's area under the curve reaches 800 \u00B5M\u00B7hour, as Evans 1998 did.",
+      age = 5, weight = 18, height = 110, sex = SEX_MALE,
+      # No stop row at 24 hours: in hours the plot ends there, and a dose at
+      # the plot's end is refused (helpScenarioCheck()).  The page has the
+      # user tick A course, whose Apply writes the stop.
+      doses = helpDoses(
+        c("methotrexate", 0, 62.5, "mg/m2/hr")
+      ),
+      measurements = helpMeasurements(
+        c("methotrexate", 1 * MINS_PER_HOUR, 3.64),
+        c("methotrexate", 6 * MINS_PER_HOUR, 8.18)
+      ),
+      timeUnits = "hours", maximum = 24 * MINS_PER_HOUR,
       plasmaLinetype = "solid", effectsiteLinetype = "blank"
     ),
     # The two European vitamin-K antagonists (Verstuyft 2012) begun together, to
