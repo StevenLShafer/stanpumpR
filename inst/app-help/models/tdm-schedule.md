@@ -25,6 +25,12 @@ This is phase 1 of the tool, described in `docs/tdm-dose-schedule.md` in the rep
 - **Round doses to** and **largest dose.** The default step is 2.5 in the place below the first digit of the dose given at the start (25 for 400 mg/day). Leave the step blank for no rounding, and the largest dose blank for no limit.
 
 While it searches, the page is covered and says "Executing lattice search. This may take a minute or two." Most schedules take a few seconds. **Suggest** then shows the schedule, how much of the window it keeps in the band, its highest value, and what the maintenance reaches at steady state. It also draws the predicted curve, with the band, the target and the measured levels. **Apply** writes the schedule into the dose table.
+
+**Suggest when to take the next level** is a box under the result, unticked, since the clinician often knows: a drug read at its trough is drawn just before a dose. Ticked, it gives a time, at the point of the dosing interval where the drug's target is read, and marks it on the preview with an open circle:
+- if the dose changes after the first segment, on its last day: the last reading at least a day before the change (or half the first segment, if that is shorter), so that the level shows whether the dose given is right in time to change the next one;
+- if the schedule is one maintenance dose, when the concentration has gone 90% of the way to where the schedule takes it, or at the hold-to time if it gets there later.
+
+It also gives the level the schedule predicts then, so that a level that comes back different says the patient is not the one the update fitted. This is a sample rule, not settled.
 - Every row of the drug before the start is kept, since those doses are what the update fitted.
 - The rows at or after the start are the plan the schedule replaces.
 - Anything still running at the start in another unit (an infusion, or a repeated dose) gets a 0 row there to stop it.

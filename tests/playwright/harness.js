@@ -183,10 +183,32 @@ async function slowLink(context, page, ms) {
 // over long work.  The server is not held: anything the page sends under
 // the cover is answered at once, and the idle that follows takes the cover
 // down, so coverPage() says when the cover did not stay up.
+//
+// The session must be quiet first.  The server's own deferred work (the
+// debounces of R/app_server.R and R/bayesian-server.R, the longest 1000 ms,
+// on the Procedure start) can still be pending when a case begins: it then
+// runs under the cover with nothing sent from the page, and its idle took
+// the cover down, which failed these cases intermittently (2026-12-12: the
+// plot redrawn about 600 ms after the cover was raised, in two of three runs).
 async function coverPage(page, ms = 3500) {
+  await quiet(page);
   await page.evaluate(() => window.jQuery(document).trigger('shiny:busy'));
   await page.waitForTimeout(ms);
   return page.evaluate(() => !!document.getElementById('working-cover'));
+}
+
+// Until the server has sent nothing for `ms` (longer than its longest
+// debounce), or `timeout` has passed
+async function quiet(page, ms = 2000, timeout = 60000) {
+  await page.evaluate(() => {
+    if (window.__lastServerMessage !== undefined) return;
+    window.__lastServerMessage = performance.now();
+    window.Shiny.shinyapp.$socket.addEventListener('message', () => {
+      window.__lastServerMessage = performance.now();
+    });
+  });
+  await page.waitForFunction(m => !document.documentElement.classList.contains('shiny-busy') &&
+    performance.now() - window.__lastServerMessage >= m, ms, { timeout, polling: 100 });
 }
 
 async function uncoverPage(page) {
@@ -204,5 +226,6 @@ async function focusName(page) {
 
 module.exports = {
   slowLink, REPO, DEFAULT_DRUGS, startApp, openSession, settle, serverState, filled, waitForRows,
-  waitForDraft, connected, notifications, clearNotifications, paste, drugInfo, coverPage, uncoverPage, focusName
+  waitForDraft, connected, notifications, clearNotifications, paste, drugInfo, coverPage, uncoverPage, focusName,
+  quiet
 };

@@ -691,6 +691,67 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
   )
 }
 
+# When to take the next level: a sample rule, offered when the clinician asks
+# for it (Steven L. Shafer, 2026-12-12: "After deciding a dose, ask if the
+# clinician wants a suggestion for when the next level should be taken.
+# Often it isn't necessary. For example, many drugs are taken at trough
+# levels, before the next pill", then "Yes, build a sample rule now").
+# [decision 11] of the design, Claude's rule, not settled:
+#   - at one of the target's own readings, so at the drug's sampling point (a
+#     trough just before a dose; a stated time after one; the middle of a
+#     dosing interval for an average; any time for a concentration);
+#   - where the dose changes after the first segment: the last reading at
+#     least a day (or half the first segment, if that is shorter) before the
+#     change, so that the level shows the dose given and comes back in time
+#     to change the next one;
+#   - where it does not (one maintenance dose): the first reading by which
+#     the metric has gone 90% of the way from its first reading to its
+#     steady state, or the last reading before the hold-to time if it has
+#     not got there by then.
+# A concentration target (metric "curve") is read on an even grid, not at a
+# point of the dosing interval, so its time is exact instead: the lead
+# before the change itself, or the reading's time rounded up to
+# `unitMinutes` (the plot's unit) and held to the last reading; its value
+# is the engine's curve there (result$curve).
+# The readings are the engine's simulation of the rounded schedule
+# (result$metric).  Returns list(time, value, rule, change, dose), the rule
+# "beforeChange", "steady" or "holdTo" and the dose of the first segment, or
+# NULL with no reading after the start.
+tdmScheduleNextLevel <- function(result, units, start, metric = "trough", unitMinutes = NA_real_)
+{
+  readings <- result$metric[result$metric$Time > start + 1e-9, , drop = FALSE]
+  if (nrow(readings) == 0) return(NULL)
+  own <- result$rows[result$rows$Units == units, , drop = FALSE]
+  dose <- if (nrow(own)) own$Dose[which.min(own$Time)] else NA_real_
+  anyTime <- identical(metric, "curve") && !is.null(result$curve) && nrow(result$curve) > 1
+  at <- function(time, rule, change = NA_real_) {
+    value <- if (anyTime) stats::approx(result$curve$Time, result$curve$Concentration, time,
+                                        ties = "ordered")$y
+             else readings$Value[match(time, readings$Time)]
+    list(time = time, value = value, rule = rule, change = change, dose = dose)
+  }
+  changes <- sort(own$Time[own$Time > start + 1e-9])
+  if (length(changes)) {
+    change <- changes[1]
+    lead <- min(MINS_PER_DAY, (change - start) / 2)
+    if (anyTime) return(at(change - lead, "beforeChange", change))
+    before <- which(readings$Time <= change - lead + 1e-6)
+    if (length(before)) return(at(readings$Time[max(before)], "beforeChange", change))
+  }
+  last <- readings$Time[nrow(readings)]
+  rounded <- function(time) {
+    if (!anyTime || !is.finite(unitMinutes) || unitMinutes <= 0) return(time)
+    min(ceiling(time / unitMinutes - 1e-9) * unitMinutes, last)
+  }
+  steady <- result$steady
+  if (is.finite(steady)) {
+    first <- readings$Value[1]
+    near <- which(abs(readings$Value - steady) <= 0.1 * abs(first - steady) + 1e-12 * abs(steady))
+    if (length(near)) return(at(rounded(readings$Time[near[1]]), "steady"))
+  }
+  at(last, "holdTo")
+}
+
 # A dose step for doses of about `dose`: 2.5 in the place below its first
 # digit (400 mg/day: 25; 3 mg: 0.25; 1000 mg: 250), or NA
 tdmScheduleStep <- function(dose)

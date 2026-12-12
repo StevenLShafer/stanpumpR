@@ -105,7 +105,11 @@ bookmark case reloading from inside the page (`location.reload()`).
   and `shiny:idle` events Shiny raises for the server's busy and idle
   messages, the only ones the cover reads. The server itself is not held
   busy, so anything the page sends under the cover is answered at once and
-  takes the cover down: `coverPage()` says whether it stayed up.
+  takes the cover down: `coverPage()` says whether it stayed up. It first
+  waits until the server has sent nothing for 2 s (`quiet()`): a debounce
+  still pending from the case's setup (the longest is 1 s) runs on the
+  server under the cover with nothing sent from the page, and its idle took
+  the cover down in two or three of every three runs until 2026-12-12.
 
 The R tests (`test-dose-grid.R`, `test-table-grid.R`, and the dialogs'
 handlers in `test-ui-adversarial-review.R` and `test-time-units-server.R`)

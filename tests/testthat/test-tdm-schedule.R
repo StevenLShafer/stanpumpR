@@ -342,6 +342,67 @@ test_that("Apply keeps the rows before the start, replaces the rest, and keeps a
   expect_equal(out$Dose[4:5], c("1250", "1000"))
 })
 
+test_that("the next level is suggested at the target's own readings, by the sample rule", {
+  # Readings of the metric, and a schedule whose dose changes at 200 minutes:
+  # the last reading at least half the first segment (100 minutes, less than
+  # a day) before the change
+  result <- list(metric = data.frame(Time = c(60, 120, 180, 240), Value = c(1, 2, 2.8, 2.95)),
+                 rows = rows("d", c(0, 200), c(10, 5), "mg/hr"), steady = 3)
+  n <- tdmScheduleNextLevel(result, "mg/hr", 0)
+  expect_equal(n[c("time", "value", "rule", "change", "dose")],
+               list(time = 60, value = 1, rule = "beforeChange", change = 200, dose = 10))
+  # A stop in another unit is not a change of the schedule's dose
+  stopped <- result
+  stopped$rows <- rbind(rows("d", 0, 0, "mg bid"), rows("d", 0, 10, "mg/hr"))
+  # One maintenance dose: the first reading 90% of the way from the first
+  # reading (1) to the steady state (3), i.e. within 0.2 of it
+  expect_equal(tdmScheduleNextLevel(stopped, "mg/hr", 0)[c("time", "rule")],
+               list(time = 180, rule = "steady"))
+  # Not there by the hold-to time, or no steady state judged: the last reading
+  far <- stopped
+  far$steady <- 10
+  expect_equal(tdmScheduleNextLevel(far, "mg/hr", 0)[c("time", "rule")],
+               list(time = 240, rule = "holdTo"))
+  far$steady <- NA_real_
+  expect_equal(tdmScheduleNextLevel(far, "mg/hr", 0)$time, 240)
+  # Never at or before the start
+  expect_null(tdmScheduleNextLevel(result, "mg/hr", 240))
+  # A change a few days after the start: a day before it
+  week <- list(metric = data.frame(Time = (1:20) * 720, Value = 1), steady = 1,
+               rows = rows("d", c(0, 7 * day), c(10, 5), "mg/day PO"))
+  expect_equal(tdmScheduleNextLevel(week, "mg/day PO", 0)$time, 6 * day)
+
+  # Amiodarone's schedule from the start (800 for three weeks, then 700, ...):
+  # a target read at any time, so exactly a day before the dose changes on
+  # day 21, the engine's curve there
+  DT <- rows("amiodarone", 0, 0, "mg/day PO")
+  s <- tdmSchedule("amiodarone", scheduleDrugs(DT), DT, noEvents, start = 0, units = "mg/day PO",
+                   change = "week", maintenance = 8 * 7 * day, target = band("curve", 1.5, 1, 2.5),
+                   reachBy = 21 * day, holdTo = 112 * day, step = 100, maxDose = 1600)
+  n <- tdmScheduleNextLevel(s, "mg/day PO", 0, "curve", day)
+  expect_equal(n[c("time", "rule", "change", "dose")],
+               list(time = 20 * day, rule = "beforeChange", change = 21 * day, dose = 800))
+  expect_equal(n$value, approx(s$curve$Time, s$curve$Concentration, 20 * day, ties = "ordered")$y)
+  # A target read at any time, one maintenance dose: the 90% reading rounded
+  # up to the plot's unit, never past the last reading
+  any <- list(metric = data.frame(Time = c(0.3, 0.6, 0.9, 1.2) * day, Value = c(1, 2, 2.85, 2.95)),
+              curve = data.frame(Time = c(0, 2) * day, Concentration = c(0, 4)),
+              rows = rows("d", 0, 10, "mg/hr"), steady = 3)
+  n <- tdmScheduleNextLevel(any, "mg/hr", 0, "curve", day)
+  expect_equal(n[c("time", "value", "rule")], list(time = day, value = 2, rule = "steady"))
+  expect_equal(tdmScheduleNextLevel(any, "mg/hr", 0, "curve", 2 * day)$time, 1.2 * day)
+
+  # In words: a trough is just before the dose (the reading is a minute before it)
+  text <- tdmScheduleNextLevelText(list(time = 719, value = 12.34, rule = "beforeChange",
+                                        change = 1440, dose = 750),
+                                   list(metric = "trough"), timeFormat("hours", "relative"),
+                                   NULL, "mg/L", "mg bid")
+  expect_match(text, "just before the dose at 12;")
+  expect_match(text, "before the dose changes at 24")
+  expect_match(text, "near the end of 750 mg bid")
+  expect_match(text, "predicts 12.3 mg/L")
+})
+
 test_that("the dialog suggests a schedule and Apply writes it", {
   oldConfig <- .sprglobals$config
   .sprglobals$config <- DEFAULT_CONFIG
@@ -372,6 +433,14 @@ test_that("the dialog suggests a schedule and Apply writes it", {
     session$setInputs(tdmScheduleSuggest = 1)
     expect_false(is.null(output$tdmScheduleResult))
     expect_match(as.character(output$tdmScheduleResult$html), "From 12: ")
+    # The next level is offered, not given: nothing until it is asked for
+    expect_null(output$tdmScheduleNextLevelText)
+    session$setInputs(tdmScheduleNextLevel = TRUE)
+    text <- as.character(output$tdmScheduleNextLevelText$html)
+    expect_match(text, "Next level: a trough, just before the dose at")
+    expect_match(text, "The schedule predicts")
+    session$setInputs(tdmScheduleNextLevel = FALSE)
+    expect_null(output$tdmScheduleNextLevelText)
 
     # An entry edited after Suggest: Apply writes nothing, and asks again
     before <- doseTable()

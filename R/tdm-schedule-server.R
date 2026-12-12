@@ -30,6 +30,30 @@ tdmScheduleShown <- function(x)
   trimws(formatC(signif(x, 6), digits = 6, format = "fg"))
 }
 
+# The next level in words: when, at what point of the dosing interval, why,
+# and what the schedule predicts it will read
+tdmScheduleNextLevelText <- function(n, target, format, reference, units, doseUnits = "")
+{
+  when <- function(minutes) bayesTimeLabel(minutes, format, reference)
+  point <- switch(target$metric,
+    trough = paste0("a trough, just before the dose at ", when(n$time + TDM_SCHEDULE_TROUGH_OFFSET)),
+    after = paste0(tdmScheduleShown(target$after / MINS_PER_HOUR),
+                   " h after the dose before it, at ", when(n$time)),
+    average = paste0("at ", when(n$time), ", the middle of a dosing interval"),
+    paste0("at ", when(n$time)))
+  why <- switch(n$rule,
+    beforeChange = paste0("near the end of ",
+                          if (is.finite(n$dose)) paste0(tdmScheduleShown(n$dose), " ", doseUnits)
+                          else "the first dose",
+                          ", before the dose changes at ", when(n$change),
+                          ": it shows whether that dose is right, in time to change the next one"),
+    steady = "when the concentration is 90% of the way to where the schedule takes it",
+    "at the hold-to time: the concentration is still on its way to where the schedule takes it")
+  paste0("Next level: ", point, "; ", why, ". The schedule predicts ",
+         formatC(n$value, digits = 3, format = "fg"), " ", units,
+         " then. This is a sample rule (see More... above).")
+}
+
 # The schedule's rows in words: "From 28 (days): 200 mg/day PO", "Stop mg bid"
 tdmScheduleRowText <- function(rows, format, reference, start)
 {
@@ -290,6 +314,9 @@ tdmScheduleServer <- function(input, output, session, app)
                        bayesTimeLabel(r$steadyTime, format, s$reference))
              else ".")),
       if (length(r$notes)) tags$p(class = "small text-muted", paste(r$notes, collapse = " ")),
+      # Offered, not given: often the clinician knows (Shafer, 2026-12-12)
+      checkboxInput("tdmScheduleNextLevel", "Suggest when to take the next level", FALSE),
+      uiOutput("tdmScheduleNextLevelText"),
       plotOutput("tdmSchedulePlot", height = "260px"),
       tags$p(class = "small text-muted",
              if (r$removed > 0)
@@ -300,12 +327,32 @@ tdmScheduleServer <- function(input, output, session, app)
     )
   })
 
+  # The next level, when asked for (tdmScheduleNextLevel())
+  nextLevel <- reactive({
+    s <- suggestion()
+    if (is.null(s) || !isTRUE(input$tdmScheduleNextLevel)) return(NULL)
+    tdmScheduleNextLevel(s$result, s$entries$units, s$start, s$entries$target$metric,
+                         TIME_UNITS[[s$format[["unit"]]]])
+  })
+
+  output$tdmScheduleNextLevelText <- renderUI({
+    s <- suggestion()
+    n <- nextLevel()
+    if (is.null(s) || !isTRUE(input$tdmScheduleNextLevel)) return(NULL)
+    if (is.null(n))
+      return(tags$p(class = "small", "The schedule has no reading after its start to suggest."))
+    i <- match(s$drug, app$drugDefaults()$Drug)
+    units <- plottedUnitText(app$drugDefaults()$Concentration.Units[i], s$drug)
+    tags$p(class = "small", tdmScheduleNextLevelText(n, s$entries$target, s$format, s$reference,
+                                                      units, s$entries$units))
+  })
+
   output$tdmSchedulePlot <- renderPlot({
     s <- suggestion()
     req(s)
     tdmSchedulePlot(s$result, s$entries, s$levels, s$format, s$drug,
                     plottedUnitText(app$drugDefaults()$Concentration.Units[
-                      match(s$drug, app$drugDefaults()$Drug)], s$drug))
+                      match(s$drug, app$drugDefaults()$Drug)], s$drug), nextLevel())
   })
 
   observeEvent(input$tdmScheduleApply, {
@@ -347,7 +394,7 @@ tdmScheduleServer <- function(input, output, session, app)
 
 # The suggested schedule's predicted curve, for the dialog: the band, the
 # target, the measured levels, the metric's values, and the start
-tdmSchedulePlot <- function(result, entries, levels, format, drug, units)
+tdmSchedulePlot <- function(result, entries, levels, format, drug, units, nextLevel = NULL)
 {
   unit <- format[["unit"]]
   scale <- TIME_UNITS[[unit]]
@@ -372,6 +419,11 @@ tdmSchedulePlot <- function(result, entries, levels, format, drug, units)
   if (!is.null(levels) && nrow(levels))
     p <- p + ggplot2::geom_point(data = points(levels$Time, levels$Concentration),
                                  ggplot2::aes(x = Time, y = Y), color = "black", size = 2.2)
+  # The next level suggested: an open circle where it would be taken
+  if (!is.null(nextLevel))
+    p <- p + ggplot2::geom_point(data = points(nextLevel$time, nextLevel$value),
+                                 ggplot2::aes(x = Time, y = Y), shape = 21, fill = "white",
+                                 color = "#B71C1C", size = 3, stroke = 1.2)
   p + ggplot2::labs(x = paste0("Time (", unit, ")"), y = paste0(drug, " (", units, ")")) +
     ggplot2::theme_minimal(base_size = 11)
 }
