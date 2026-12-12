@@ -1,7 +1,6 @@
 key,meps_key,drug,scope,definitive,best_model,stanpumpr_status,product_pattern,product_note
 simvastatin,simvastatin,simvastatin,systemic,Partial,"Jin_2014 (n=133, healthy Korean men)",Blocked: Jin 2014 prints two conflicting sets of final estimates (plan.csv),,
 dextroamphetamine,dextroamphetamine,dextroamphetamine,systemic,Yes,"Castelli_2022 (n=156, 6-62 y)",Not reviewed; amphetamine-dextroamphetamine (Adderall) and lisdexamfetamine are already in the library,,
-losartan,losartan,losartan,systemic,No,Tensil_2026 (PBPK only),"Blocked: only usable fit is Karatza 2020, n=31 (plan.csv)",,
 omeprazole,omeprazole,omeprazole,systemic,No,"Zhao_2018 (n=51, neonates and young infants); Solana_2014 (n=40, critically ill children)","Blocked: adult model is Chen 2022 (n=101), paper requested (plan.csv)",,
 pravastatin,pravastatin,pravastatin,systemic,Partial,"Ide_2009 (n=57, healthy Japanese men; enterohepatic loop)",Blocked: Ide 2009 needs an Erlang chain with a gallbladder loop (plan.csv),,
 nitrofurantoin,nitrofurantoin,nitrofurantoin,systemic,No,Sharma_2023 (PBPK only),Blocked: no population model found (plan.csv),,

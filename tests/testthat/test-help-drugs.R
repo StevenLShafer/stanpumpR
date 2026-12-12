@@ -64,7 +64,7 @@ plasmaOnly <- c(
   "amiodarone", "desethylamiodarone", "amiodaroneIV",
   # Antihypertensives: no drug in the library plots a blood pressure
   "lisinopril", "olmesartan", "valsartan", "benazepril",
-  "enalapril", "enalaprilat", "fosinopril",
+  "enalapril", "enalaprilat", "fosinopril", "losartan", "EXP3174",
   # The antidepressants: response lags weeks, no ke0 exists
   "escitalopram", "citalopram", "sertraline", "paroxetine", "duloxetine",
   "mirtazapine", "bupropion", "hydroxybupropion", "fluoxetine", "norfluoxetine", "venlafaxine", "desvenlafaxine",
