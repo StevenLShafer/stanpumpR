@@ -225,6 +225,9 @@ body.over #message .card { border-color: var(--accent); }
 #help .card { background: rgba(12, 20, 28, 0.94); color: var(--ink); border: 1px solid var(--card-line); border-radius: 12px;
   padding: 16px 20px; font-size: 13px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); backdrop-filter: blur(6px); }
 #help .card { max-width: min(560px, calc(100vw - 32px)); }
+/* A window shorter than the card scrolls the card, which was cut off with no
+   way to read its foot (Charles Minto, 2026-12-12, in a 760 x 380 window). */
+#help .card { max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; }
 /* The logo in the floor's colours: the arrows' pale red, a pale tint of the R logo's blue. */
 #help .logo { margin: 0 0 8px; font-size: 26px; font-weight: 800; letter-spacing: 0.2px; }
 #help .logo .sp { color: #f8857a; } #help .logo .r { color: #7fb2ee; }
