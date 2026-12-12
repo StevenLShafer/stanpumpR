@@ -224,7 +224,7 @@ The proportional term alone is a log SD of 0.19. The additive 0.173 mg/L dominat
 
 The fits with a log-transformed residual (above) give a single value instead: 0.28 on the paper's 76 patients and 0.31 on all 109, so one level weighs 1.3 or 1.6 times the prior at every concentration.
 
-Carrying the paper's error model into the update would mean a residual that depends on the level measured, which the update does not have (`R/bayesian.R`). Whether to add one, or to use the fit's residual at a typical level, belongs with the questions below.
+Carrying the paper's error model into the update would mean a residual that depends on the predicted level (the fit's error scales with its prediction, not with the measurement), which the update does not have (`R/bayesian.R`). Whether to add one, or to use the fit's residual at a typical level, belongs with the questions below.
 
 ## How uncertain a drug's own prior is
 
@@ -259,7 +259,7 @@ Integrating that uncertainty out gives a Student-t distribution in place of the 
 
 **[decision] for Shafer.** Three questions:
 
-- Should amiodarone carry its own values once per-drug values are adopted? Settled in principle: the card carries them, with where they came from (PR #1257). The typical values are the published ones, and only the omegas and sigmas are new (Shafer, 2026-12-09, above). The fit is the one that matches the paper (Shafer, 2026-12-11, above; on the card in PR #1262). Still open: how the update carries that fit's proportional-plus-additive residual. It could add a residual that depends on the level measured, or use the fit's value at a typical level.
+- Should amiodarone carry its own values once per-drug values are adopted? Settled in principle: the card carries them, with where they came from (PR #1257). The typical values are the published ones, and only the omegas and sigmas are new (Shafer, 2026-12-09, above). The fit is the one that matches the paper (Shafer, 2026-12-11, above; on the card in PR #1262). Still open: how the update carries that fit's proportional-plus-additive residual. It could add a residual that depends on the predicted level, or use the fit's value at a typical level.
 - Should a drug's omega and sigma be used as fixed values, or with their uncertainty, as Student-t forms? If with their uncertainty, should the degrees of freedom come from the library-wide spread between studies (the table) or be set per drug?
 - For a drug with several published models, should the spread between them set its degrees of freedom?
 

@@ -261,8 +261,12 @@ test_that("a dose or an event after the last measurement does not run the fit ag
   DT <- vancomycinDT()
   obs <- data.frame(Drug = "vancomycin", Time = c(700, 2150), Concentration = c(9, 14))
   first <- bayesianUpdateDrugs(priorDrugs(DT), DT, noEvents, obs, rebuild = rebuildFor(DT))
-  later <- rbind(DT, data.frame(Drug = "vancomycin", Time = c(2880, 2940, 3600),
-                                Dose = c(1500, 0, 750), Units = c("mg/hr", "mg/hr", "mg bid")))
+  # ... the first of them in the minute between the last level and the
+  # fit's horizon, which the first build still keyed on (CodeRabbit on PR
+  # 1267)
+  later <- rbind(DT, data.frame(Drug = "vancomycin", Time = c(2150.5, 2880, 2940, 3600),
+                                Dose = c(500, 1500, 0, 750),
+                                Units = c("mg", "mg/hr", "mg/hr", "mg bid")))
   laterEvents <- data.frame(Time = 3000, Event = "CPB Start")
   fitted <- 0
   again <- bayesianUpdateDrugs(priorDrugs(later), later, laterEvents, obs,
@@ -277,9 +281,12 @@ test_that("a dose or an event after the last measurement does not run the fit ag
   sigma <- bayesianSD(BAYES_RESIDUAL_VARIABILITY_DEFAULT)
   horizon <- bayesianFitHorizon(obs$Time)
   expect_equal(horizon, 2151)
-  trimmed <- bayesianFitTables(later, laterEvents, horizon)
-  # The fourth dose, at 2160, follows the last level too
-  expect_equal(trimmed$DT, DT[DT$Time < horizon, ], ignore_attr = TRUE)
+  trimmed <- bayesianFitTables(later, laterEvents, max(obs$Time))
+  # The fourth dose, at 2160, follows the last level too; the rows kept are
+  # numbered afresh, the key comparing row names
+  kept <- DT[DT$Time <= max(obs$Time), ]
+  rownames(kept) <- NULL
+  expect_identical(trimmed$DT, kept)
   expect_equal(nrow(trimmed$ET), 0)
   whole <- bayesianFitDrug("vancomycin", priorDrugs(later), later, laterEvents, obs,
                            omega, sigma, rebuildFor(later))
@@ -297,7 +304,7 @@ test_that("a dose or an event after the last measurement does not run the fit ag
                                 first$fits$vancomycin$clearance)))
   # A row whose time is not a number is kept, as simCpCe() keeps it
   odd <- rbind(DT, data.frame(Drug = "vancomycin", Time = NA, Dose = 1, Units = "mg"))
-  expect_equal(nrow(bayesianFitTables(odd, noEvents, 10)$DT), 2)
+  expect_equal(nrow(bayesianFitTables(odd, noEvents, 9)$DT), 2)
 })
 
 test_that("an event after the last measurement moves no prediction, and one before it does", {
@@ -319,7 +326,7 @@ test_that("an event after the last measurement moves no prediction, and one befo
   omega <- bayesianSD(BAYES_PK_VARIABILITY_DEFAULT)
   sigma <- bayesianSD(BAYES_RESIDUAL_VARIABILITY_DEFAULT)
   whole <- bayesianFitDrug("dexmedetomidine", drugs, DT, bypass, obs, omega, sigma, rebuild)
-  trimmed <- bayesianFitTables(DT, bypass, bayesianFitHorizon(obs$Time))
+  trimmed <- bayesianFitTables(DT, bypass, max(obs$Time))
   read <- bayesianFitDrug("dexmedetomidine", drugs, trimmed$DT, trimmed$ET, obs, omega,
                           sigma, rebuild)
   expect_equal(read$clearance, whole$clearance, tolerance = 1e-8)

@@ -199,7 +199,7 @@ The tool, from day 28, reaching the target by day 35 and holding it to day 140, 
 
 **The schedule starts at or after the last level of the drug.** A schedule that started earlier would replace doses the update fitted, so the dialog refuses it, and says why.
 
-**The history is kept.** Apply removes only the drug's rows at or after the start time: they are the plan being replaced. It then writes the schedule through `commitDoseTable()`, which already refuses while the dose grid holds unapplied edits. Undo takes it back.
+**The history is kept.** Apply removes only the drug's rows at or after the start time: they are the plan being replaced. It then writes the schedule through `commitDoseTable()`, which already refuses while the dose grid holds unapplied edits. Undo does not take it back: a write to the committed table starts the draft's history afresh, as every dialog's write does (CodeRabbit on PR 1267, which found the earlier "Undo takes it back" false).
 
 **The fit is not redone when the future changes.** Until 2026-12-11 it was. `bayesianUpdateDrugs()` cached each fit under a key that held the whole dose table of the relevant drugs. Adding doses after the last level therefore changed the key and ran the fit again, which cost up to 30 seconds and gave the same answer.
 
@@ -311,6 +311,17 @@ The rows it writes are the stops of what runs at the start, then the segments wi
 - A drug held only as a combination product's component is not offered (above).
 - A concentration target of repeated doses is read at each dose's peak (below).
 - The rounding's sphere search lists no more values at a place than the nodes it has left: a step tiny against the doses put about 10^12 values in reach, and listing them held the worker.
+
+**From CodeRabbit's review of the pull request** (the same day; fourteen findings and four on the design, six of them Devin's too; each reproduced, tests in the same file and `tests/testthat/test-bayesian.R`):
+- Apply said "Undo takes it back", which is false: a write to the committed table starts the draft's history afresh. The dialog, the help page and this document no longer say it.
+- Apply refuses a schedule for a patient the update no longer fits as it did at Suggest: a level entered or changed behind the dialog, or one that reached the fit after Suggest read it.
+- The count of rows Apply replaces is taken from the rows Apply deletes, which include a row the simulation skips (a drug and a time with no dose).
+- A start within `SCHEDULE_TIME_TOLERANCE` after the last level is held to the same rule as a start at it, since the repeat cut of that tolerance would drop a repeat the level was read after.
+- One dose past the end is given to the metric, so that a trough just before a dose past the hold-to time is read.
+- The next level of an average target is the curve at the interval's middle, which a draw then would read, not the interval's mean.
+- The default reach-by time is held before the hold-to time when the year's end caps it.
+- The page's cover stays up when the server's busy message arrives before the click's own deferred step (`inst/www/app.js`).
+- The Bayesian fit is keyed on the rows at or before the last level, numbered afresh: a dose in the minute between the last level and the fit's horizon ran the fit again (`bayesianFitTables()`).
 
 **The decisions it takes provisionally**, each a constant or a default the dialog shows:
 - **1. Targets table:** none yet. The default target is the drawn therapeutic range, read through its `sampling` text (`tdmScheduleMetricFromSampling()`), in the session's units. Any other drug's target is typed.

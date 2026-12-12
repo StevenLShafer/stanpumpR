@@ -82,15 +82,23 @@ tdmScheduleRowText <- function(rows, format, reference, start)
   }, character(1))
 }
 
+# The rows of the committed table (text, in `format`) the schedule replaces:
+# the drug's at or after the start.  What Apply deletes and what the dialog
+# counts, one selection, so that a row the simulation skips (no dose or no
+# unit) is counted too (CodeRabbit on PR 1267)
+tdmScheduleReplaced <- function(dt, drug, start, format, reference)
+{
+  minutes <- displayTimeToMinutes(dt$Time, referenceForFormat(format, reference), format[["unit"]])
+  as.character(dt$Drug) == drug & !is.na(minutes) & minutes >= start - 1e-6
+}
+
 # The dose table with the schedule written: the drug's rows at or after the
 # start removed (the plan the schedule replaces), then the schedule's rows,
 # before the table's blank rows.  `dt` is the committed table (text, in
 # `format`); `rows` the schedule's rows (minutes).
 tdmScheduleWrite <- function(dt, drug, start, rows, format, reference)
 {
-  minutes <- displayTimeToMinutes(dt$Time, referenceForFormat(format, reference), format[["unit"]])
-  replaced <- as.character(dt$Drug) == drug & !is.na(minutes) & minutes >= start - 1e-6
-  dt <- dt[!replaced, , drop = FALSE]
+  dt <- dt[!tdmScheduleReplaced(dt, drug, start, format, reference), , drop = FALSE]
   blank <- is.na(dt$Drug) | !nzchar(as.character(dt$Drug))
   new <- dt[rep(1, nrow(rows)), , drop = FALSE]
   new[] <- lapply(new, function(x) rep("", nrow(rows)))
@@ -334,6 +342,7 @@ tdmScheduleServer <- function(input, output, session, app)
     }
     suggestion(list(result = result, drug = drug, start = entries$start, entries = entries,
                     table = app$doseTable(), format = entries$format,
+                    observations = obs, pk = drugs[[drug]]$PK,
                     reference = entries$reference, levels = obs[as.character(obs$Drug) == drug, ]))
   })
 
@@ -347,6 +356,7 @@ tdmScheduleServer <- function(input, output, session, app)
     units <- plottedUnitText(app$drugDefaults()$Concentration.Units[i], s$drug)
     shown <- function(x) formatC(x, digits = 3, format = "fg")
     metricName <- tolower(names(TDM_SCHEDULE_METRICS)[TDM_SCHEDULE_METRICS == target$metric])
+    removed <- sum(tdmScheduleReplaced(s$table, s$drug, s$start, format, s$reference))
     tagList(
       tags$hr(),
       tags$h6("The schedule"),
@@ -370,9 +380,9 @@ tdmScheduleServer <- function(input, output, session, app)
       uiOutput("tdmScheduleNextLevelText"),
       plotOutput("tdmSchedulePlot", height = "260px"),
       tags$p(class = "small text-muted",
-             if (r$removed > 0)
-               sprintf("Apply replaces the %d row%s of %s at or after the start.", r$removed,
-                       if (r$removed == 1) "" else "s", s$drug)
+             if (removed > 0)
+               sprintf("Apply replaces the %d row%s of %s at or after the start.", removed,
+                       if (removed == 1) "" else "s", s$drug)
              else "Apply adds these rows to the dose table; the rows before the start are kept."),
       actionButton("tdmScheduleApply", "Apply", class = "btn-success")
     )
@@ -417,6 +427,18 @@ tdmScheduleServer <- function(input, output, session, app)
                        type = "warning", duration = 10)
       return()
     }
+    # ... and so is one for a patient the update now fits differently: a
+    # level entered, or one that reached the fit after Suggest read it (the
+    # measurements are debounced; CodeRabbit on PR 1267)
+    now <- currentDrugs()[[s$drug]]
+    if (!identical(app$observations(), s$observations) || is.null(now) ||
+        !identical(now$PK, s$pk)) {
+      suggestion(NULL)
+      showNotification(paste("The measured levels, or the patient they fit, changed after the",
+                             "schedule was suggested: suggest it again."),
+                       type = "warning", duration = 10)
+      return()
+    }
     # ... and so is one whose entries were edited after it was suggested
     if (!identical(readEntries(), s$entries)) {
       suggestion(NULL)
@@ -435,8 +457,10 @@ tdmScheduleServer <- function(input, output, session, app)
     if (isTRUE(app$commitDoseTable(dt))) {
       suggestion(NULL)
       removeModal()
-      showNotification(paste0("The schedule for ", s$drug, " is in the dose table. ",
-                              "Undo takes it back."), type = "message", duration = 6)
+      # Not "Undo takes it back": a write to the committed table starts the
+      # draft's history afresh, as every dialog's does (CodeRabbit on PR 1267)
+      showNotification(paste0("The schedule for ", s$drug, " is in the dose table."),
+                       type = "message", duration = 6)
     }
   })
 

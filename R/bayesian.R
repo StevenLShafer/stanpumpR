@@ -441,15 +441,17 @@ bayesianSearch <- function(residuals, start, lower, upper,
 
 # How far a fit simulates: to a minute past the drug's last measurement.
 # simCpCe() simulates no dose at or after it ("A dose at or after maximum
-# cannot change anything inside that window"), so the rows a fit can read
-# are those before it, which bayesianFitTables() keeps.
+# cannot change anything inside that window").
 bayesianFitHorizon <- function(times) max(times) + 1
 
-# The dose and event tables as a fit reads them: the rows before its
-# horizon.  The fit is given these and is keyed on them, so that a dose or
-# an event entered after the last measurement, which cannot move the
-# predictions at the measurements, neither changes the key nor runs the fit
-# again.  Keyed on the whole table, it did: every dose added after a level
+# The dose and event tables as a fit reads them: the rows at or before the
+# last measurement, `last` (a dose at a level's own time is in the level).
+# The fit is given these and is keyed on them, so that a dose or an event
+# entered after the last measurement, which cannot move the predictions at
+# the measurements, neither changes the key nor runs the fit again: not even
+# one in the minute between the last measurement and the horizon, which the
+# first build kept (CodeRabbit on PR 1267).  The rows are numbered afresh,
+# the key comparing row names too.  Keyed on the whole table, it did: every dose added after a level
 # searched again, for up to BAYES_MAX_SECONDS, to the same estimate
 # (docs/tdm-dose-schedule.md, Steven L. Shafer's request of 2026-12-11).
 # Every engine is causal: the scheduled repeats run forward from their rows,
@@ -460,12 +462,14 @@ bayesianFitHorizon <- function(times) max(times) + 1
 # simCpCe() down its event engine rather than the plain one, which
 # computes the same concentrations.  A row whose time is not a number is
 # kept, as simCpCe() keeps it.
-bayesianFitTables <- function(DT, ET, horizon)
+bayesianFitTables <- function(DT, ET, last)
 {
   before <- function(x) {
     if (is.null(x) || nrow(x) == 0) return(x)
     time <- suppressWarnings(as.numeric(x$Time))
-    x[is.na(time) | time < horizon, , drop = FALSE]
+    x <- x[is.na(time) | time <= last + 1e-9, , drop = FALSE]
+    rownames(x) <- NULL
+    x
   }
   list(DT = before(DT), ET = before(ET))
 }
@@ -772,7 +776,7 @@ bayesianUpdateDrugs <- function(drugs, DT, ET, observations,
     # dosed only after the last measurement cannot, even with the
     # antiseizure interactions on.
     horizon <- bayesianFitHorizon(rows$Time)
-    fitTables <- bayesianFitTables(DT, ET, horizon)
+    fitTables <- bayesianFitTables(DT, ET, max(rows$Time))
     relevantFit <- bayesianRelevantDrugs(
       drug, drugs, intersect(unique(fitTables$DT$Drug), names(drugs)),
       antiseizureInteractions)

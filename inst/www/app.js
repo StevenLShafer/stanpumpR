@@ -430,6 +430,13 @@ var WORKING_COVER_TEXT = 'Working. This may take a minute or more.';
 var WORKING_CLICK_WAIT = 3000;
 var workingText = null;
 var workingClickTimer = null;
+// Between shiny:busy and shiny:idle; and whether the server took up a click
+// before the click's own deferred step ran (the busy message can arrive
+// first, and then the fallback must not take the cover down while the work
+// runs: CodeRabbit on PR 1267)
+var workingBusy = false;
+var workingClickPending = false;
+var workingClickTaken = false;
 var workingTimer = null;
 var workingUp = false;
 var workingInert = [];
@@ -568,17 +575,28 @@ document.addEventListener('click', function(e) {
   var button = e.target instanceof Element ? e.target.closest('[data-working-text]') : null;
   if (!button || button.disabled) return;
   workingText = button.getAttribute('data-working-text');
+  workingClickPending = true;
+  workingClickTaken = false;
   setTimeout(function() {
+    workingClickPending = false;
+    // Taken up and already finished: nothing to cover
+    if (workingClickTaken && !workingBusy) {
+      workingText = null;
+      return;
+    }
     if (workingTimer !== null) {
       clearTimeout(workingTimer);
       workingTimer = null;
     }
     showWorkingCover();
-    workingClickTimer = setTimeout(hideWorkingCover, WORKING_CLICK_WAIT);
+    // The fallback only while the server has not taken the click up
+    if (!workingBusy) workingClickTimer = setTimeout(hideWorkingCover, WORKING_CLICK_WAIT);
   }, 0);
 });
 
 $(document).on('shiny:busy', function() {
+  workingBusy = true;
+  if (workingClickPending) workingClickTaken = true;
   if (workingClickTimer !== null) {
     clearTimeout(workingClickTimer);
     workingClickTimer = null;
@@ -587,10 +605,16 @@ $(document).on('shiny:busy', function() {
     workingTimer = setTimeout(showWorkingCover, WORKING_COVER_DELAY);
   }
 });
-$(document).on('shiny:idle', hideWorkingCover);
+$(document).on('shiny:idle', function() {
+  workingBusy = false;
+  hideWorkingCover();
+});
 // A session that ended while busy shows Shiny's own reload prompt, which must
 // not be covered
-$(document).on('shiny:disconnected', hideWorkingCover);
+$(document).on('shiny:disconnected', function() {
+  workingBusy = false;
+  hideWorkingCover();
+});
 
 // Continue in GasEngineR (the Export panel, R/app_ui.R): the page's query
 // string is its bookmark, which GasEngineR reads (R/gasEngineLink.R).  The

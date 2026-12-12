@@ -1,6 +1,7 @@
 # Suggest a schedule (R/tdm-schedule.R, R/tdm-schedule-server.R): the
-# findings of Devin's review of PR 1267 (2026-12-12), each reproduced before
-# it was fixed.  Every block fails on e3fb11f, the commit reviewed.
+# findings of Devin's and CodeRabbit's reviews of PR 1267 (2026-12-12), each
+# reproduced before it was fixed.  Every block fails on e3fb11f, the commit
+# reviewed.
 
 local_mocked_bindings(outputComments = function(...) {})
 
@@ -52,6 +53,47 @@ test_that("a schedule from the last level changes no dose given then", {
   expect_equal(defaults(running, 12 * hour)$start, day)
   expect_equal(defaults(bolus, 12 * hour)$start, 13 * hour)
   expect_equal(defaults(single, 12 * hour)$start, 12 * hour)
+
+  # A start just after the level still replaces a repeat within the repeat
+  # cut's tolerance before it (SCHEDULE_TIME_TOLERANCE), here the one at 12
+  # hours, which the level was read after (CodeRabbit)
+  refused(vancomycin(running, units = "mg/hr", notBefore = 12 * hour + 0.0002,
+                     start = 12 * hour + 0.0004),
+          "would change\\s+the dose given then")
+})
+
+test_that("the dialog's default window fits before the year's end", {
+  # A weekly schedule from day 350 was to be reached by day 371 and held to
+  # day 365 (CodeRabbit)
+  given <- rows("amiodarone", 0, 400, "mg/day PO")
+  d <- tdmScheduleDefaults("amiodarone", scheduleDrugs(given)$amiodarone, given, 350 * day,
+                           getDrugDefaultsGlobal(), BAYES_MAX_TIME)
+  expect_equal(d$start, 350 * day)
+  expect_lt(d$reachBy, d$holdTo)
+  expect_lte(d$maintenance, d$holdTo)
+})
+
+test_that("a trough just before a dose past the hold-to time is read", {
+  # Held to half a minute before the dose at 60 hours, its trough at 59 h 59
+  # min is the window's only trough; with no steady state judged (the stop),
+  # the doses ended at the hold-to time and it was never read (CodeRabbit)
+  given <- rows("vancomycin", 0, 1000, "mg bid")
+  holdTo <- 60 * hour - 0.5
+  s <- vancomycin(given, start = day, maintenance = 2 * day, notBefore = NA,
+                  reachBy = 60 * hour - 1.5, holdTo = holdTo, stopTime = holdTo)
+  expect_equal(s$metric$Time[nrow(s$metric)], 60 * hour - TDM_SCHEDULE_TROUGH_OFFSET)
+})
+
+test_that("the next level of an average target is what a draw then would read", {
+  # The average's reading stands at the interval's middle and is the
+  # interval's mean, which no draw reads (CodeRabbit)
+  given <- rows("vancomycin", 0, 1000, "mg bid")
+  s <- vancomycin(given, start = day, maintenance = 3 * day, notBefore = NA,
+                  target = band("average", 15, 10, 20))
+  n <- tdmScheduleNextLevel(s, "mg bid", day, "average", MINS_PER_DAY)
+  drawn <- stats::approx(s$curve$Time, s$curve$Concentration, n$time, ties = "ordered")$y
+  expect_equal(n$value, drawn)
+  expect_gt(abs(n$value - s$metric$Value[match(n$time, s$metric$Time)]), 1e-3)
 })
 
 test_that("a level read after each dose is read within the dose's interval", {
@@ -184,6 +226,52 @@ test_that("in hours the dialog holds the schedule to the plot's day", {
     # A row at 24 hours or after would be written and never simulated
     expect_null(output$tdmScheduleResult)
   })
+})
+
+test_that("Apply writes nothing for a patient the update no longer fits as suggested", {
+  oldConfig <- .sprglobals$config
+  .sprglobals$config <- DEFAULT_CONFIG
+  on.exit(.sprglobals$config <- oldConfig)
+  shiny::testServer(app_server, {
+    do.call(session$setInputs, dialogInputs("days"))
+    setDoseTable(dialogTable("vancomycin", "0", "1000", "mg bid"), timeFormat("days", "relative"))
+    session$flushReact()
+    level <- function(value, seq) {
+      session$setInputs(bayesTable = list(rows = list(list("vancomycin", "0.4", value),
+                                                      list("", "", "")),
+                                          tag = "days/relative", seq = seq))
+      session$elapse(2000)
+    }
+    level("12", 1)
+    session$setInputs(tdmScheduleOpen = 1, tdmScheduleDrug = "vancomycin")
+    session$setInputs(tdmScheduleStart = "0.5", tdmScheduleUnits = "mg bid",
+                      tdmScheduleChange = "day", tdmScheduleMaintenance = "1",
+                      tdmScheduleMetric = "trough", tdmScheduleAfter = "",
+                      tdmScheduleTarget = "15", tdmScheduleLower = "10", tdmScheduleUpper = "20",
+                      tdmScheduleReachBy = "1.5", tdmScheduleHoldTo = "4",
+                      tdmScheduleStep = "250", tdmScheduleMax = "")
+    session$setInputs(tdmScheduleSuggest = 1)
+    expect_false(is.null(output$tdmScheduleResult))
+    # The level changes behind the dialog: the schedule was for another fit
+    before <- doseTable()
+    level("20", 2)
+    session$setInputs(tdmScheduleApply = 1)
+    expect_identical(doseTable(), before)
+    expect_null(output$tdmScheduleResult)
+  })
+})
+
+test_that("the dialog counts the rows Apply deletes, a row the simulation skips included", {
+  # A row with a drug and a time but no dose is in the committed table, not
+  # in the simulation's, and Apply deletes it (CodeRabbit)
+  dt <- data.frame(Drug = c("vancomycin", "vancomycin", "vancomycin", ""),
+                   Time = c("0", "1", "2", ""), Dose = c("1000", "", "750", ""),
+                   Units = c("mg bid", "", "mg bid", ""), stringsAsFactors = FALSE)
+  format <- timeFormat("days", "relative")
+  expect_equal(sum(tdmScheduleReplaced(dt, "vancomycin", day, format, REFERENCE_TIME_NONE)), 2)
+  out <- tdmScheduleWrite(dt, "vancomycin", day, rows("vancomycin", day, 500, "mg bid"), format,
+                          REFERENCE_TIME_NONE)
+  expect_equal(out$Time[nzchar(out$Drug)], c("0", "1"))
 })
 
 test_that("in clock time the schedule starts where the dose table will write it", {

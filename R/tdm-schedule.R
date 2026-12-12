@@ -488,11 +488,15 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
   # review of PR 1267).  A dose then is the schedule's own first one, a dose
   # row of the drug at the start (which the schedule replaces), or a repeat
   # of a schedule running then (which the schedule's stop or its first row
-  # replaces).
-  if (is.finite(notBefore) && abs(start - notBefore) <= 1e-6) {
+  # replaces).  A repeat a little before the start is also replaced, within
+  # SCHEDULE_TIME_TOLERANCE (sequenceRepeats()), so a start that close after
+  # the level must not take a repeat at or before it (CodeRabbit on PR 1267).
+  atLevel <- is.finite(notBefore) && abs(start - notBefore) <= 1e-6
+  nearLevel <- is.finite(notBefore) && start < notBefore + SCHEDULE_TIME_TOLERANCE
+  if (nearLevel) {
     atStart <- function(t) is.finite(t) & abs(t - start) <= 1e-6
-    doseThen <- scheduled
-    if (!doseThen && any(mine)) {
+    doseThen <- atLevel && scheduled
+    if (!doseThen && atLevel && any(mine)) {
       given <- suppressWarnings(as.numeric(base$Dose[mine]))
       doseThen <- any(atStart(time[mine]) & is.finite(given) & given > 0 &
                         !isRateUnit(base$Units[mine]))
@@ -502,8 +506,11 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
         Drug = as.character(history$Drug), Time = suppressWarnings(as.numeric(history$Time)),
         Dose = suppressWarnings(as.numeric(history$Dose)), Units = as.character(history$Units),
         stringsAsFactors = FALSE))$sequences
-      repeats <- (start - running$start) / running$interval
-      doseThen <- any(running$stop > start + 1e-6 & abs(repeats - round(repeats)) < 1e-9)
+      # each running schedule's last repeat at or before the start
+      last <- running$start + running$interval *
+        floor((start - running$start) / running$interval + 1e-9)
+      doseThen <- any(running$stop > last + 1e-6 & last >= start - SCHEDULE_TIME_TOLERANCE &
+                        last <= notBefore + 1e-6)
     }
     if (doseThen)
       refuse("The schedule starts at ", drug, "'s last measured level and would change ",
@@ -582,7 +589,12 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
   curveStep <- (holdTo - start) / TDM_SCHEDULE_CURVE_POINTS
   curve <- c(start + curveStep * seq_len(TDM_SCHEDULE_CURVE_POINTS),
              if (is.finite(steadyTime)) steadyTime)
-  rowsAll <- tdmScheduleMetricRows(metric, after, doses, start, end, curve = curve)
+  # With one dose past the end, which the schedule gives but nothing here
+  # simulates: the trough before it, and the last dose's reading after it,
+  # can fall before the end (a trough a minute before a dose just past the
+  # hold-to time was never read; CodeRabbit on PR 1267)
+  ahead <- if (scheduled) doses[length(doses)] + interval
+  rowsAll <- tdmScheduleMetricRows(metric, after, c(doses, ahead), start, end, curve = curve)
   # The concentration of a repeated dose peaks after each dose, between the
   # curve's readings (a bolus's at the dose itself), so the curve is also
   # read at each dose's peak, which the band's top and the highest take and
@@ -823,10 +835,16 @@ tdmScheduleNextLevel <- function(result, units, start, metric = "trough", unitMi
   if (nrow(readings) == 0) return(NULL)
   own <- result$rows[result$rows$Units == units, , drop = FALSE]
   dose <- if (nrow(own)) own$Dose[which.min(own$Time)] else NA_real_
-  anyTime <- identical(metric, "curve") && !is.null(result$curve) && nrow(result$curve) > 1
+  hasCurve <- !is.null(result$curve) && nrow(result$curve) > 1
+  anyTime <- identical(metric, "curve") && hasCurve
+  # The level a draw at the time would read: the curve there.  An average's
+  # reading stands at the interval's middle but is the interval's mean, which
+  # no draw reads (CodeRabbit on PR 1267); a trough's or a time after the
+  # dose's is the concentration at its time already.
+  fromCurve <- hasCurve && metric %in% c("curve", "average")
   at <- function(time, rule, change = NA_real_) {
-    value <- if (anyTime) stats::approx(result$curve$Time, result$curve$Concentration, time,
-                                        ties = "ordered")$y
+    value <- if (fromCurve) stats::approx(result$curve$Time, result$curve$Concentration, time,
+                                          ties = "ordered")$y
              else readings$Value[match(time, readings$Time)]
     list(time = time, value = value, rule = rule, change = change, dose = dose)
   }
@@ -941,6 +959,10 @@ tdmScheduleDefaults <- function(drug, entry, DT, levels, drugDefaults, plotMaxim
   }
   reachBy <- start + 3 * every
   holdTo <- min(max(plotMaximum, reachBy + 4 * every), BAYES_MAX_TIME)
+  # Near the year's end the hold-to time is held to it: the reach-by time is
+  # then the same share of what is left (a weekly schedule from day 350 was
+  # to be reached by day 371 and held to day 365; CodeRabbit on PR 1267)
+  if (reachBy >= holdTo && holdTo > start) reachBy <- start + (holdTo - start) * 3 / 7
   middle <- ceiling(((reachBy + holdTo) / 2 - start) / every)
   maintenance <- min(start + every * min(max(middle, 1), TDM_SCHEDULE_MAX_SEGMENTS - 1), holdTo)
   if (isTRUE(isScheduledUnit(units))) {

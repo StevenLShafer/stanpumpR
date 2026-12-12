@@ -38,7 +38,7 @@ It also gives the level the schedule predicts then, so that a level that comes b
 - Every row of the drug before the start is kept, since those doses are what the update fitted.
 - The rows at or after the start are the plan the schedule replaces.
 - Anything still running at the start in another unit (an infusion, or a repeated dose) gets a 0 row there to stop it.
-- Undo takes the whole schedule back.
+- Undo does not take it back. Like the other dialogs that write the dose table, Apply starts the table's undo history afresh; change or remove the rows with **Edit doses**.
 
 If the dose table changes between **Suggest** and **Apply**, the schedule is suggested again.
 
