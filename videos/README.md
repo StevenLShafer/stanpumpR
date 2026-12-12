@@ -77,6 +77,21 @@ voices:
 **Speaker.** Tom
 ```
 
+**How they introduce themselves, and where the joke stops.** Episode 1 opens
+on a Bond riff -- *"Hello, I'm Shafer. Claude Shafer. I go by Steve"* -- and
+that is the ONLY episode it appears in (Shafer, 2026-12-11: *"the Bond riff is
+only funny the first time. After that, it will be annoying"*). Every episode
+after it opens formally: **"Hello, I'm Professor Claude Shafer"**, and where
+there is a guest, **"Professor Claude Henthorn"**. The names themselves do
+repeat, deliberately: by then *Claude Shafer* and *Claude Henthorn* are an
+inside joke with the regular viewer, and a joke of that kind improves with
+use where a catchphrase does not.
+
+The first names still have to be established, because every episode is
+somebody's first and the dialogue runs on them -- *"Steve, I have
+anaesthetised a great many people"*. One short clause does it (*"We answer to
+Steve and Tom"*); the gag is what is retired, not the information.
+
 A scene that names nobody is the first voice declared, so a one-narrator
 episode needs neither block. The name may be the key (`tom`), the first name,
 or the name on screen. A speaker nobody declared is an error and never a

@@ -31,6 +31,12 @@ function episodeFile(which) {
   return join(dir, hit);
 }
 
+// A scene heading may carry a letter -- `## 1b. choosing-propofol` -- and the
+// parser keeps that in the id, so a counter printed in front of it reads
+// "2. 1b. choosing-propofol".  Display only: the id itself is what the audio
+// clips are keyed by, and renaming one would cost its narration a resynthesis.
+export const sceneLabel = id => String(id).replace(/^\d+[a-z]?[.)]\s*/, '').trim();
+
 // `[schedule|shed-yool]` is a note to the synthesiser, not to the reader.
 export const spoken = t => String(t).replace(/\[([^\]|]+)\|[^\]]*\]/g, '$1');
 
@@ -40,7 +46,7 @@ export const spoken = t => String(t).replace(/\[([^\]|]+)\|[^\]]*\]/g, '$1');
 // found by searching a list, and an identity test silently matched nothing --
 // `--only "Claude Henthorn"` reported that he says 0 words in an episode he
 // is a narrator of.
-export const sameVoice = (a, b) => Boolean(a && b && a.key && a.key === b.key);
+export const sameVoice = (a, b) => Boolean(a && b && a.key === b.key);
 
 // `--only` names a voice however a person would: the key, the speaker, the
 // person spoken for, or either of their first names.
@@ -91,7 +97,8 @@ let n = 0;
 for (const scene of m.scenes) {
   n += 1;
   const voice = sceneSpeaker(m, scene);
-  const who = voice ? (voice.speaker || voice.for || voice.key) : (scene.speaker || 'narration');
+  const who = (voice && (voice.speaker || voice.for || voice.key))
+    || scene.speaker || 'narration';
   const mine = !wanted || sameVoice(voice, wanted);
   if (!mine) {
     // Enough of the other voice to place the line, not enough to read past:
@@ -103,8 +110,8 @@ for (const scene of m.scenes) {
     }
     continue;
   }
-  out.push(`### ${n}. ${scene.id}`, '');
-  out.push(`**${who}**`, '');
+  out.push(`### ${n}. ${sceneLabel(scene.id)}`, '');
+  if (voices.length > 1) out.push(`**${who}**`, '');
   if (scene.onScreen) out.push(`*On screen: ${scene.onScreen.replace(/\*\*/g, '')}*`, '');
   if (scene.narration) out.push(spoken(scene.narration), '');
 }

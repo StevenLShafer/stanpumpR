@@ -18,7 +18,7 @@ import {
   COMPOSITIONS, FLANKING_SIDEBARS, geometryFor, OWN_ARROW, panelsToToggle, panelsWanted
 } from './capture.mjs';
 import { axisBands, geometryFile, geometryFrom, panelsFromScan } from './calibrate.mjs';
-import { sameVoice, spoken, voiceWanted } from './script.mjs';
+import { sameVoice, sceneLabel, spoken, voiceWanted } from './script.mjs';
 import { readStoryboard } from './storyboard.mjs';
 import {
   isDraft, outputFrame,
@@ -1087,4 +1087,30 @@ test('a promise that wraps is read whole', () => {
     // A sentence, not a clause: every one of these ends in a full stop.
     assert.match(m.promise, /\.$/, `${name}'s promise is cut short: "${m.promise}"`);
   }
+});
+
+test('the reading copy prints a scene number once', () => {
+  // `## 1b. choosing-propofol` keeps its letter in the parsed id, because the
+  // id is what an audio clip is keyed by and renaming one costs a
+  // resynthesis.  The reading copy therefore strips it for display, or the
+  // line reads "2. 1b. choosing-propofol".
+  assert.equal(sceneLabel('1b. choosing-propofol'), 'choosing-propofol');
+  assert.equal(sceneLabel('12. the-panel'), 'the-panel');
+  assert.equal(sceneLabel('3) the-plot'), 'the-plot');
+  assert.equal(sceneLabel('cold-open'), 'cold-open');
+  // Episode 3 is where this bites, so hold the real file to it.
+  const m = readStoryboard(resolve(repoRoot(), 'videos/episodes/03-first-simulation.md'));
+  assert.ok(m.scenes.some(sc => /^\d/.test(sc.id)), 'an id still carries its number');
+  for (const sc of m.scenes) assert.doesNotMatch(sceneLabel(sc.id), /^\d/);
+});
+
+test('a single-narrator episode has a voice that is itself', () => {
+  // `voice:` at the top level becomes one voice under the key '', and a
+  // truthiness test on that key said a voice was not the same voice as
+  // itself.
+  const m = readStoryboard(resolve(repoRoot(), 'videos/episodes/03-first-simulation.md'));
+  const only = episodeVoices(m)[''];
+  assert.ok(only, 'episode 3 declares one narrator the old way');
+  assert.ok(sameVoice(only, episodeVoices(m)['']));
+  assert.ok(m.scenes.every(sc => sameVoice(sceneSpeaker(m, sc), only)));
 });

@@ -46,6 +46,18 @@ half a render.
   palette cannot read.
 - They are stanpumpR's own drawings. Use a published figure as a reference for
   what to show, never as something to reproduce.
+- **The Fisher/Shafer NONMEM workshop is the exception**, and a large one
+  (Shafer, 2026-12-11: *"the files from the NONMEM course will have a lot of
+  illustrations that you can tap for the videos"*). Those two documents are
+  his own work with Dennis Fisher, and their copyright notice permits free
+  distribution with acknowledgment, so a figure from them may be used **as it
+  is**, credited on screen, rather than redrawn. Redrawing is still the better
+  choice where the drawing has to animate in beats -- `two-sources.html` is
+  their Example 1 redrawn for exactly that reason, and it gains a `setStage`
+  the original cannot have -- but a figure that only has to be looked at should
+  be used, not re-made. He supplied the documents from
+  `G:\NONMEMCourse\Documents`; they are not archive papers and have no PMID
+  (`docs/video-series.md`, Track 0).
 
 ## The pages
 
