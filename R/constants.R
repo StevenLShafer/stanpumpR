@@ -1309,6 +1309,11 @@ TDM_SCHEDULE_ROUND_CHUNK <- 4096L
 # The most schedules the rounding's sphere search visits before it stops and
 # keeps the best it has found (a few seconds in R)
 TDM_SCHEDULE_ROUND_NODES <- 200000L
+# The most single-step moves the rounding's first pass makes: one step at a
+# time, a step tiny against the doses walked for ever toward an optimum the
+# fit had stopped short of, in steps (Devin's and CodeRabbit's reviews of PR
+# 1267); the sphere search after it finds the rest
+TDM_SCHEDULE_ROUND_MOVES <- 1000L
 # What the page says while a schedule is searched for, from the click
 # (Steven L. Shafer, 2026-12-12, his words)
 TDM_SCHEDULE_WORKING_TEXT <- "Executing lattice search. This may take a minute or two."

@@ -287,7 +287,7 @@ tdmScheduleRoundClosest <- function(doses, step, maxDose, objective, quadratic =
       m <- numeric(K); m[pairs[p, 1]] <- 1; m[pairs[p, 2]] <- -1; m
     }, numeric(K)))
   }
-  repeat {
+  for (move in seq_len(TDM_SCHEDULE_ROUND_MOVES)) {
     candidates <- best + moves
     candidates <- candidates[, colSums(candidates < 0 | candidates > top) == 0, drop = FALSE]
     if (ncol(candidates) == 0 || !better(candidates)) break

@@ -136,13 +136,20 @@ test_that("a curve target of repeated doses is read at each dose's peak", {
 test_that("the rounding's search never lists more doses than it may visit", {
   # A step tiny against the doses, with an objective a constant above its
   # quadratic bound, puts 2e12 values in reach of the first place searched
+  # The fit stopped 3e8 steps short of the objective's optimum (1000, 800),
+  # which the first pass's single steps walked toward one at a time
   local_mocked_bindings(TDM_SCHEDULE_ROUND_NODES = 2000L)
   M <- diag(2) / 1000
   objective <- function(D) colSums((M %*% as.matrix(D) - c(1, 0.8))^2) + 1
-  out <- tdmScheduleRoundClosest(c(1000.3, 799.7), 1e-9, NA_real_, objective,
-                                 list(M = M, y = c(1, 0.8)))
+  step <- 1e-9
+  took <- system.time(
+    out <- tdmScheduleRoundClosest(c(1000.3, 799.7), step, NA_real_, objective,
+                                   list(M = M, y = c(1, 0.8)))
+  )[["elapsed"]]
+  expect_lt(took, 10)
   expect_false(isTRUE(attr(out, "proven")))
-  expect_equal(as.numeric(out), c(1000.3, 799.7), tolerance = 1e-9)
+  # Never worse than the doses rounded as they are
+  expect_lte(objective(as.numeric(out)), objective(round(c(1000.3, 799.7) / step) * step))
 })
 
 # The dialog, driven in a session of the app
@@ -279,9 +286,9 @@ test_that("in clock time the schedule starts where the dose table will write it"
   .sprglobals$config <- DEFAULT_CONFIG
   on.exit(.sprglobals$config <- oldConfig)
   shiny::testServer(app_server, {
-    do.call(session$setInputs, dialogInputs("minutes", "actual", maximum = 1440))
+    do.call(session$setInputs, dialogInputs("minutes", "clock", maximum = 1440))
     setDoseTable(dialogTable("vancomycin", "08:00", "100", "mg/hr"),
-                 timeFormat("minutes", "actual"))
+                 timeFormat("minutes", "clock"))
     session$flushReact()
     session$setInputs(tdmScheduleOpen = 1, tdmScheduleDrug = "vancomycin")
     # A quarter of a minute after the start, which a clock time cannot hold

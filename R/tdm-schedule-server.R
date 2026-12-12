@@ -36,6 +36,14 @@ tdmScheduleUnreadable <- function(fields)
   NULL
 }
 
+# The longest plot of a time unit in words: "24 hours" (not "1 day") for
+# minutes and hours
+tdmSchedulePlotEnd <- function(longest)
+{
+  if (longest < MINS_PER_WEEK) paste(round(longest / MINS_PER_HOUR), "hours")
+  else formatMinutes(longest)
+}
+
 # A number for a field: "" for NA, else up to six significant digits
 tdmScheduleShown <- function(x)
 {
@@ -211,8 +219,8 @@ tdmScheduleServer <- function(input, output, session, app)
     tagList(
       if (longest < MINS_PER_WEEK)
         tags$p(class = "small text-warning mb-2",
-               "In ", format[["unit"]], " the plot ends at ", formatMinutes(longest),
-               ": for a schedule over days, set the Time units to days."),
+               paste0("In ", format[["unit"]], " the plot ends at ", tdmSchedulePlotEnd(longest),
+                      ": for a schedule over days, set the Time units to days.")),
       tags$p(class = "small mb-2",
              if (length(levels)) sprintf("Fitted to %d measured level%s; the last at %s.",
                                           length(levels), if (length(levels) == 1) "" else "s",
@@ -269,7 +277,7 @@ tdmScheduleServer <- function(input, output, session, app)
     # not simulated (Devin's review of PR 1267)
     longest <- timeSliderRange(format[["unit"]])$max
     if (times$holdTo > longest + 1e-6)
-      return(paste0("In ", format[["unit"]], " the plot ends at ", formatMinutes(longest),
+      return(paste0("In ", format[["unit"]], " the plot ends at ", tdmSchedulePlotEnd(longest),
                     ", before the target is held to: ",
                     if (longest < MINS_PER_WEEK) "set the Time units to days, or " else "",
                     "hold it for a shorter time."))
