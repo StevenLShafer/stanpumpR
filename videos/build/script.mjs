@@ -15,7 +15,7 @@
 // the two ever disagree, the storyboard is right and this is a bug.
 
 import { readStoryboard } from './storyboard.mjs';
-import { sceneSpeaker, episodeVoices } from './manifest.mjs';
+import { sceneSpeaker, episodeVoices, outputDir } from './manifest.mjs';
 import { readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -124,10 +124,11 @@ out.push('---', '', `${words} words${only ? ` for ${only}` : ''}. Corrections, r
   + ' and better jokes are all wanted: a guest may rewrite their own lines, which is'
   + ' rather the point of asking them.');
 
-mkdirSync(join(root, 'videos', 'out'), { recursive: true });
+const dir = outputDir();
+mkdirSync(dir, { recursive: true });
 const name = `Episode_${String(m.episode).padStart(2, '0')}_script`
   + (only ? `_${only.replace(/\s+/g, '-')}` : '') + '.md';
-const target = join(root, 'videos', 'out', name);
+const target = join(dir, name);
 writeFileSync(target, out.join('\n') + '\n', 'utf8');
-console.log(`wrote videos/out/${name} (${words} words)`);
+console.log(`wrote ${target} (${words} words)`);
 }

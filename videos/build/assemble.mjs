@@ -7,7 +7,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { draftMarker, repoRoot } from './manifest.mjs';
+import { draftMarker, outputDir, repoRoot } from './manifest.mjs';
 import { ffmpegPath } from './voice.mjs';
 
 export const INTENDED_USE =
@@ -92,7 +92,7 @@ export function subtitles(timeline, clips) {
 }
 
 export function writeSubtitles(manifest, timeline, clips) {
-  const dir = join(repoRoot(), 'videos', 'out');
+  const dir = outputDir();
   mkdirSync(dir, { recursive: true });
   const file = join(dir, `Episode_${String(manifest.episode).padStart(2, '0')}.srt`);
   writeFileSync(file, subtitles(timeline, clips), 'utf8');
@@ -244,7 +244,7 @@ export function encodeCrf(env = process.env) {
 }
 
 export function assemble(manifest, timeline, clips, videoPath, { commit = 'unknown' } = {}) {
-  const dir = join(repoRoot(), 'videos', 'out');
+  const dir = outputDir();
   const cache = join(repoRoot(), 'videos', 'cache');
   mkdirSync(dir, { recursive: true });
   mkdirSync(cache, { recursive: true });

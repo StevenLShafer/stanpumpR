@@ -155,6 +155,24 @@ storyboards through it rather than reimplementing the format.
 
 `cache/` and `out/` are not committed.
 
+**Where a finished film goes: `VIDEO_OUT`.** By default `videos/out/`, which
+is gitignored and sits inside a **worktree** -- a disposable copy that gets
+archived or cleaned up. The storyboards are in git and a reading copy
+regenerates in a second, but a film costs a quarter of an hour and the credits
+to synthesize its narration, and for a while the only copy of two rendered
+episodes was in exactly that place. Set `VIDEO_OUT` in `.env` to a synced
+folder and the films, their subtitles and the reading copies are written there
+instead:
+
+```
+VIDEO_OUT=D:/My Drive/stanpumpR Videos
+```
+
+`.env` is gitignored and is searched from the repository root up to the main
+checkout, so one setting can serve every worktree -- but a worktree with an
+`.env` of its own shadows the parent entirely, because the first file found
+wins. Unset, or set to nothing, and the output goes where it always did.
+
 ## The checks come first
 
 ```bash

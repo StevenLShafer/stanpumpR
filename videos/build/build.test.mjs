@@ -20,6 +20,7 @@ import {
 import { axisBands, geometryFile, geometryFrom, panelsFromScan } from './calibrate.mjs';
 import { sameVoice, sceneLabel, spoken, voiceWanted } from './script.mjs';
 import { unresolvedValues, valuesFromOutput } from './values.mjs';
+import { outputDir } from './manifest.mjs';
 import { readStoryboard } from './storyboard.mjs';
 import {
   isDraft, outputFrame,
@@ -1169,4 +1170,24 @@ test('a value that resolved to nothing is refused', () => {
   // `<<...>>` is values.R saying why it could not resolve one.
   assert.equal(unresolvedValues({ tpeak: '<<no such drug>>' }).length, 1);
   assert.equal(unresolvedValues({ a: '', b: null, c: {} }).length, 3);
+});
+
+test('a finished film can be written outside the worktree', () => {
+  // A worktree is a disposable copy, and videos/out is gitignored, so for a
+  // while the only copy of two rendered films was inside one.  VIDEO_OUT
+  // moves the finished work to a synced folder; unset, nothing changes.
+  outputDir();               // let the .env load happen before we meddle
+  const was = process.env.VIDEO_OUT;
+  try {
+    process.env.VIDEO_OUT = 'D:/somewhere/else';
+    assert.equal(outputDir(), 'D:/somewhere/else');
+    // Unset, and set to nothing but spaces, both mean "where it always went".
+    process.env.VIDEO_OUT = '';
+    assert.equal(outputDir(), join(repoRoot(), 'videos', 'out'));
+    process.env.VIDEO_OUT = '   ';
+    assert.equal(outputDir(), join(repoRoot(), 'videos', 'out'));
+  } finally {
+    if (was === undefined) delete process.env.VIDEO_OUT;
+    else process.env.VIDEO_OUT = was;
+  }
 });

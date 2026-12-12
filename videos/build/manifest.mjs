@@ -12,6 +12,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { loadEnvFile } from './env.mjs';
 import { readStoryboard } from './storyboard.mjs';
 
 // The narration is not to be rushed (Shafer, 2026-12-09): the register is
@@ -48,6 +49,22 @@ export function rscript() {
   if (process.env.RSCRIPT) return process.env.RSCRIPT;
   const windows = 'C:/Program Files (x86)/R/R-4.6.1/bin/x64/Rscript.exe';
   return existsSync(windows) ? windows : 'Rscript';
+}
+
+// Where a finished film, its subtitles and a reading copy are written.
+//
+// `VIDEO_OUT` moves them off the worktree, and it exists because of what a
+// worktree IS: a disposable copy that gets archived or cleaned up.  The
+// storyboards are in git and a reading copy regenerates in a second, but a
+// film costs a quarter of an hour and the credits to synthesize its
+// narration, and for a while the only copy of two of them was inside one
+// worktree, in a directory git is told to ignore.  Set it in .env, which is
+// gitignored and is searched up to the main checkout, so one setting serves
+// every worktree.  Unset, nothing changes: videos/out as before.
+export function outputDir() {
+  loadEnvFile();
+  const named = String(process.env.VIDEO_OUT || '').trim();
+  return named || join(repoRoot(), 'videos', 'out');
 }
 
 export function repoRoot() {
