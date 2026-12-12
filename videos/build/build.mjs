@@ -13,6 +13,7 @@ import { checkAll } from './check.mjs';
 import { ffmpegAdvice, ffmpegCanAssemble, ffmpegPath, narrate } from './voice.mjs';
 import { buildTimeline, capture, staleNarration } from './capture.mjs';
 import { assemble, writeSubtitles } from './assemble.mjs';
+import { unresolvedValues, valuesFromOutput } from './values.mjs';
 
 function parseArgs(argv) {
   const args = { stages: new Set() };
@@ -60,15 +61,9 @@ function resolveValues(file) {
       throw new Error(`values.R produced nothing:\n${(e.stderr || e.message || '').toString().trim()}`);
     }
   }
-  const line = out.trim().split(/\r?\n/).filter(l => l.trim().startsWith('{')).pop();
-  if (!line) throw new Error(`values.R printed no JSON:\n${out.trim().slice(-500)}`);
-  const values = JSON.parse(line);
-  // `<<...>>` is values.R reporting why one could not be resolved; an empty or
-  // non-scalar value is one that resolved to nothing, which would leave the
-  // sentence with a silent gap where its number belongs (CodeRabbit, PR #1250).
-  const bad = Object.entries(values).filter(([, v]) =>
-    v === null || v === undefined || typeof v === 'object' ||
-    String(v).trim() === '' || String(v).startsWith('<<'));
+  const values = valuesFromOutput(out);
+  if (!values) throw new Error(`values.R printed no JSON:\n${out.trim().slice(-500)}`);
+  const bad = unresolvedValues(values);
   if (bad.length) {
     throw new Error(`values did not resolve:\n${bad.map(([k, v]) => `  ${k}: ${v}`).join('\n')}`);
   }

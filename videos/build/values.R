@@ -69,12 +69,16 @@ libraryRow <- function(drug) {
 
 concentrationWord <- function(x) {
   # "mcg" in the library means mcg/mL on the plot; spoken as a phrase.
+  # American, like the rest of the script (videos/README.md, "An American
+  # script in a British voice"): these words are SPOKEN, and they reach the
+  # narration through a `values:` entry rather than through the storyboard,
+  # so the test that holds the episodes to American words cannot see them.
   switch(as.character(x),
-         mcg = "micrograms per millilitre",
-         ng  = "nanograms per millilitre",
-         pg  = "picograms per millilitre",
-         mmol = "millimoles per litre",
-         IU  = "international units per millilitre",
+         mcg = "micrograms per milliliter",
+         ng  = "nanograms per milliliter",
+         pg  = "picograms per milliliter",
+         mmol = "millimoles per liter",
+         IU  = "international units per milliliter",
          as.character(x))
 }
 
@@ -122,5 +126,14 @@ resolve <- function(spec) {
 resolved <- lapply(values, function(spec) {
   tryCatch(resolve(spec), error = function(e) paste0("<<", conditionMessage(e), ">>"))
 })
+
+# An episode may declare no `values:` at all -- episode 2 is about the papers,
+# and every number in it is a paper's rather than the package's.  lapply over
+# nothing returns an UNNAMED empty list, which toJSON writes as `[]`: a JSON
+# array where build.mjs is promised an object, so it finds no line beginning
+# with `{` and the render dies at its first stage with "values.R printed no
+# JSON".  An empty set of values is a legal answer and has to say so in the
+# shape the caller expects.
+if (length(resolved) == 0L) resolved <- stats::setNames(list(), character(0))
 
 cat(jsonlite::toJSON(resolved, auto_unbox = TRUE))

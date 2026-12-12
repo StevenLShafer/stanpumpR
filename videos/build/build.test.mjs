@@ -19,6 +19,7 @@ import {
 } from './capture.mjs';
 import { axisBands, geometryFile, geometryFrom, panelsFromScan } from './calibrate.mjs';
 import { sameVoice, sceneLabel, spoken, voiceWanted } from './script.mjs';
+import { unresolvedValues, valuesFromOutput } from './values.mjs';
 import { readStoryboard } from './storyboard.mjs';
 import {
   isDraft, outputFrame,
@@ -1142,4 +1143,30 @@ test('the words are American, whatever the mouth is', () => {
       }
     }
   }
+});
+
+test('an episode that resolves no values still renders', () => {
+  // Episode 2 is about the papers, so it declares no `values:` -- every number
+  // in it is a paper's, not the package's.  R's lapply over nothing returns an
+  // unnamed empty list, which jsonlite writes as `[]`, and the build looked
+  // only for a line beginning with `{`: the render died at its first stage
+  // with "values.R printed no JSON" after the queue had already waited out
+  // episode 1.  values.R now names the empty list, and this reads both shapes.
+  assert.deepEqual(valuesFromOutput('{}'), {});
+  assert.deepEqual(valuesFromOutput('[]'), {});
+  assert.deepEqual(valuesFromOutput('  []  \n'), {});
+  // pkgload::load_all() writes its own chatter, so the object is picked out.
+  assert.deepEqual(valuesFromOutput('Loading stanpumpR\n{"weight":"70"}'), { weight: '70' });
+  assert.deepEqual(valuesFromOutput('{"a":"1"}\n{"b":"2"}'), { b: '2' });
+  // Nothing usable is still nothing usable, and the caller reports it.
+  assert.equal(valuesFromOutput('Error in loadNamespace'), null);
+  assert.equal(valuesFromOutput(''), null);
+});
+
+test('a value that resolved to nothing is refused', () => {
+  assert.deepEqual(unresolvedValues({ weight: '70' }), []);
+  assert.deepEqual(unresolvedValues({}), []);
+  // `<<...>>` is values.R saying why it could not resolve one.
+  assert.equal(unresolvedValues({ tpeak: '<<no such drug>>' }).length, 1);
+  assert.equal(unresolvedValues({ a: '', b: null, c: {} }).length, 3);
 });
