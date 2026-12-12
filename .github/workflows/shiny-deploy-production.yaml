@@ -308,6 +308,10 @@ jobs:
           # GasEngineR's address, for the Export panel's "Continue in
           # GasEngineR" (R/gasEngineLink.R); no link where it is not set
           GASENGINE_URL: ${{ vars.GASENGINE_URL }}
+          # The notice before a deployment (R/session-restore.R): the address
+          # the page polls for a coming deployment.  No notice and no outbound
+          # request where it is not set.
+          DEPLOY_NOTICE_URL: ${{ vars.DEPLOY_NOTICE_URL }}
           # Read with Sys.getenv(), never pasted into the R source as string
           # literals, where a quote or backslash in a secret broke the script
           # (Carbon's repository audit, 2026-11-18)
@@ -341,6 +345,8 @@ jobs:
           rm(key)
           if (grepl("^https://", Sys.getenv("GASENGINE_URL")))
             shinyConfig$default$gas_engine_url <- Sys.getenv("GASENGINE_URL")
+          if (grepl("^https://", Sys.getenv("DEPLOY_NOTICE_URL")))
+            shinyConfig$default$deploy_notice_url <- Sys.getenv("DEPLOY_NOTICE_URL")
           yaml::write_yaml(shinyConfig, "config.yml", fileEncoding = "UTF-8")
           # The help search index, beside config.yml, if its step built it
           index <- "help-search-index.rds"

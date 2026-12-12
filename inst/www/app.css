@@ -894,10 +894,44 @@ body.stanpumpr-disconnected #ss-connect-dialog {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
+/* The notice before a deployment (R/session-restore.R).  The same slot and
+   the same geometry as the band above, because only one of them is ever up:
+   the keep-alive band has a deadline to answer and wins it.  Blue rather than
+   amber -- this is news, not something the user must act on now. */
+#deploy-band {
+  position: fixed;
+  left: 1rem;
+  top: 1rem;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  padding: 0.5rem 0.9rem;
+  background: #cfe2ff;
+  border: 1px solid #9ec5fe;
+  border-radius: 0.5rem;
+  box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.2);
+}
+#deploy-band .deploy-text {
+  flex: 1 1 auto;
+  /* Long enough to say what happens and what to press, and no wider than a
+     sentence anybody reads in one go. */
+  max-width: 46rem;
+}
+#deploy-band .deploy-close {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  background: #fff;
+  border: 1px solid #9ec5fe;
+}
+
 /* On a phone the row has no room: the sentence is given the width and the
    countdown and its button sit under it, rather than one word to a line. */
 @media (max-width: 560px) {
-  #keepalive-band {
+  #keepalive-band,
+  #deploy-band {
     left: 0.5rem;
     right: 0.5rem;
     top: 0.5rem;
@@ -907,7 +941,9 @@ body.stanpumpr-disconnected #ss-connect-dialog {
     justify-content: center;
     text-align: center;
   }
-  #keepalive-band .keepalive-text {
+  #keepalive-band .keepalive-text,
+  #deploy-band .deploy-text {
     flex: 1 0 100%;
+    max-width: none;
   }
 }
