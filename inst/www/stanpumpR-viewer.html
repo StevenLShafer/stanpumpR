@@ -231,9 +231,10 @@ body.machine-view #brand, body.graphs-view #brand { display: none; }
 
 /* ── the graphs (graphs.js): every quantity against time, in a window of
    their own, filling the room above the controls ── */
-#graphs { position: fixed; inset: 0 0 calc(var(--ctl-h, 28px) + 18px) 0; display: none; overflow-y: auto;
+#graphs { position: fixed; inset: 0 0 calc(var(--ctl-h, 28px) + 18px) 0; display: none; overflow-x: hidden; overflow-y: auto;
   background: #0e1a24; z-index: 4; }
 #graphs.on { display: block; }
+#graphs svg { display: block; }   /* as #flat: an inline svg's baseline gap made the page 4 px too tall */
 #graphs .gtitle { position: absolute; top: 18px; left: 60px; font: 600 18px/1.2 system-ui, "Segoe UI", sans-serif; color: var(--ink); }
 #graphs .gtitle span { color: var(--ink-2); font-weight: 400; font-size: 14px; margin-left: 10px; }
 #graphs .gspans { position: absolute; top: 46px; left: 60px; font: 13px system-ui, "Segoe UI", sans-serif; color: var(--ink-2); }
@@ -11124,7 +11125,11 @@ const Graphs = {
                 if (r > cx + 1) out.push(`<rect class="ahead" x="${(cx + 1).toFixed(1)}" y="${st.px.t}" width="${(r - cx - 1).toFixed(1)}" height="${st.px.b - st.px.t}" fill="#0e1a24" fill-opacity="0.55"/>`);
             }
         });
-        const tall = Math.max(H, Math.ceil(top + rows * (h + GRAPHS_GAP) + GRAPHS_EDGE));
+        // rows - 1 gaps, as h is reckoned: one gap too many made the picture 10 px
+        // taller than the window, and where a scroll bar takes room (Windows) it
+        // came and went on alternate frames while a run played, every graph
+        // drawn at two heights (Charles Minto and Devin, 2026-12-12)
+        const tall = Math.max(H, Math.ceil(top + rows * h + Math.max(0, rows - 1) * GRAPHS_GAP + GRAPHS_EDGE));
         // (Richard Epstein, 2026-12-09, did not understand "the case so far,
         // and fainter, what the engine has worked out ahead")
         // The title and the spans (setGraphSpan(), trends.js) are made once and
