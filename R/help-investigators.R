@@ -243,6 +243,16 @@ helpNamePatterns <- function(surname, initial) {
                   "(?:\\s+[A-Z](?![A-Z])", letters, "*){0,3}\\s+")
   initials <- paste0("\\s+", initial, "[A-Z]{0,3}")
   full <- paste0(before, "(?:", given, sur, suffix, "|", sur, initials, ")", after)
+  # A surname alone names this investigator only while no other initials
+  # follow it.  Uniqueness in the registry is not uniqueness in the world:
+  # the registry holds one Lim, H. S. Lim (2013 haloperidol), so vilobelimab's
+  # "Lim EHT" was linked to him (Gemini's round-1 audit of the Connect Cloud
+  # soak, F-15).  A citation writes its initials straight after the surname,
+  # as a run of capitals ending the word, so "Lim EHT," is somebody else and
+  # "Lim HS," is this one; prose ("Lim showed", "Lim. Struys") has no such
+  # run and still links.
+  others <- paste0("(?!\\s+(?!", initial, ")[A-Z]{1,4}(?![\\p{L}]))")
+  bare <- paste0(before, sur, suffix, others, after)
   list(full = full, bare = bare)
 }
 

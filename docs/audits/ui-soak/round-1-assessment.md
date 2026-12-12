@@ -155,6 +155,39 @@ first time an external report has done that here.
   reverse a decision he has already made.
 - **All three auditors independently recommended not moving production yet.**
 
+## Fixed
+
+Three, each with tests that are red on soak build 1 (`test-audit-soak-round1.R`).
+
+**The clock-time event rule** (Gemini F-02), on Shafer's ruling of 2026-12-12,
+*"Yes, anchor it"*. The dose table's own Time strings now decide
+(`eventTimesForStart(doses = )`, `anyClockDoseTimes()`): a dose typed as a
+clock time keeps its wall clock when the start moves and the events keep
+theirs with it, which is what Carbon's M2 asked for; where no dose was typed
+as a clock time every dose is an offset from the start and stays, and so do
+the events. The event table keeps no record of the format its times were
+typed in, as the dose table does, which is why the doses answer for it, and
+why this is not a schema change to `ET`. The three reproductions now return 0.
+
+**The investigator misattribution** (Gemini F-15). `helpNamePatterns()`
+refuses a bare surname followed by a run of capitals that ends the word,
+which is how a citation writes somebody else's initials: "Lim EHT," no longer
+links, "Lim HS," still does, and prose ("Lim showed", "Lim. Struys") is
+untouched.
+
+**The empty plot under normalization** (Gemini F-06), on Shafer's word of
+2026-12-12, *"Fix the normalize blank plot too"*. `setLinetypes.drawn()` draws
+the series a normalization is about whatever the user's own line type, for
+"Peak effect site" and "MEAC" as well, since a user who blanks the
+effect-site line would have met the same empty plot there. Not under "none",
+where both lines are the user's to blank. On HEAD,
+`setLinetypes("Peak plasma", "blank", "solid")` returned both blank.
+
+Not fixed, and why: the link restore is the host's (1); the unit toggles and
+the ventilation row after a weight change are rulings not yet given (3 and the
+CO₂ section); the .xlsx is upstream `openxlsx` (6); the quiet hour is a
+setting to change at the next republish.
+
 ## Left deliberately
 
 - The keep-alive band hiding itself once the deadline passes

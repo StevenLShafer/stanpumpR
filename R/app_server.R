@@ -669,7 +669,12 @@ app_server <- function(input, output, session) {
     if (is.null(old) || identical(old, start) || !isClockFormat(selectorFormat())) return()
     events <- eventTable()
     if (is.null(events) || nrow(events) == 0) return()
-    moved <- eventTimesForStart(events$Time, old, start)
+    # The committed dose table's own times decide whether the events are
+    # anchored to the start or keep their clock time (eventTimesForStart()):
+    # the events have no record of the format they were typed in, and what
+    # must hold is that they keep their place against the doses.
+    moved <- eventTimesForStart(events$Time, old, start,
+                                doses = doseTable()$Time)
     if (identical(moved, as.numeric(events$Time))) return()
     events$Time <- moved
     eventTable(events)

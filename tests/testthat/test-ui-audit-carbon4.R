@@ -56,12 +56,38 @@ test_that("events keep their clock times as the Procedure start moves, and come 
   expect_equal(eventTimesForStart(c(60, 2000), "08:00", "10:00"), c(1380, 2000))
   expect_equal(eventTimesForStart(c(1380, 2000), "10:00", "08:00"), c(60, 2000))
   expect_equal(eventTimesForStart(60, "08:00", ""), 60)
+  # What H3 guards is that typing a start a character at a time does not move
+  # the events again at every readable value on the way.  Which way they are
+  # held changed on 2026-12-12 (Shafer, on Gemini's round-1 F-02 of the
+  # Connect Cloud soak): the dose table's own times decide, so a bare dose
+  # time, which is an offset from the start, anchors the events to the start,
+  # and only a dose typed as a clock time has them keep their clock.
   shiny::testServer(app_server, {
     c4Start(session, data.frame(Drug = "propofol", Time = "0", Dose = "1", Units = "mg"))
     session$setInputs(timeMode = "clock", referenceTime = "08:00")
     eventTable(data.frame(Time = c(60, 2000), Event = c("Intubation", "Emergence"),
                           stringsAsFactors = FALSE))
     # typed a character at a time, each a readable start on the way
+    for (r in c("08:3", "08:30", "08:45", "10:00")) session$setInputs(referenceTime = r)
+    # the dose is "0", an offset, so the events stay where they are
+    expect_equal(eventTable()$Time, c(60, 2000))
+    session$setInputs(referenceTime = "08:00")
+    expect_equal(eventTable()$Time, c(60, 2000))
+  })
+  # and with a dose typed as a clock time, the events keep their clock, which
+  # is the case M2 reported and this rule was built for
+  shiny::testServer(app_server, {
+    do.call(session$setInputs, c4Inputs)
+    session$setInputs(timeMode = "clock", referenceTime = "08:00")
+    # written in clock format, so the dose keeps its colon: handed to
+    # setDoseTable() in elapsed format, "08:00" is read as 8 hours elapsed
+    # and rewritten as "480" when the mode changes
+    session$env$setDoseTable(data.frame(Drug = "propofol", Time = "08:00",
+                                        Dose = "1", Units = "mg"),
+                             timeFormat("minutes", "clock"))
+    session$flushReact()
+    eventTable(data.frame(Time = c(60, 2000), Event = c("Intubation", "Emergence"),
+                          stringsAsFactors = FALSE))
     for (r in c("08:3", "08:30", "08:45", "10:00")) session$setInputs(referenceTime = r)
     expect_equal(eventTable()$Time, c(1380, 2000))
     session$setInputs(referenceTime = "08:00")
