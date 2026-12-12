@@ -91,9 +91,17 @@ test_that("pregnancy: the eGFR x 1.5 with a blank creatinine", {
   expect_equal(b$v1, a$v1)
 })
 
-test_that("no band, no MIC line, no effect site", {
+test_that("no band and no effect site; each component's MIC line is its share of CLSI's 2/38", {
   PK <- trimethoprim(70, 170, 35, "male")
   expect_equal(c(PK$lowerTypical, PK$typical, PK$upperTypical), c(0, 0, 0))
   expect_equal(PK$tPeak, 0)
-  expect_false("trimethoprim" %in% antibioticMicTable()$Drug)
+  # Shafer, 2026-12-12: draw the lines; the combination is tested at 1:19
+  tmp <- antibioticMic("trimethoprim"); smx <- antibioticMic("sulfamethoxazole")
+  expect_equal(c(tmp$MIC, smx$MIC), c(2, 38))
+  expect_equal(smx$MIC / tmp$MIC, 19)
+  expect_equal(c(tmp$FreeFraction, smx$FreeFraction), c(0.56, 0.30))   # the label: 44% and 70% bound
+  dd <- getDrugDefaultsGlobal()
+  expect_equal(dd$endCe[dd$Drug == "trimethoprim"], 3.6)
+  expect_equal(dd$endCe[dd$Drug == "sulfamethoxazole"], 127)
+  expect_true(all(c("trimethoprim", "sulfamethoxazole") %in% antibioticNoBands()$Drug))
 })

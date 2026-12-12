@@ -108,7 +108,7 @@ plasmaOnly <- c(
   "semaglutide", "tirzepatide", "liraglutide", "liraglutideOvergaard", "metformin", "metforminER",
   "empagliflozin", "ertugliflozin", "dulaglutide", "dapagliflozin",
   "pioglitazone", "pramlintideIV", "exenatide", "linagliptin", "vildagliptin", "liraglutideWatson", "dapagliflozinKobuchi", "canagliflozin", "lixisenatide",
-  "semaglutideOral", "cetagliptin", "alogliptin",
+  "semaglutideOral", "cetagliptin", "alogliptin", "glimepiride",
   # (the insulins and glyburide have effect sites since 2026-11-19:
   # R/insulinEffectSite.R, R/drugs_glyburide.R)
   # Anticoagulants (2026-10-17): plasma activity or concentration, or the INR;

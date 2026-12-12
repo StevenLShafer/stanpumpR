@@ -74,14 +74,15 @@
 # impairment, the kidney excreting about 40% of a dose in 72 h.  Age, race,
 # smoking and dose were screened and not retained (Table 2).
 #
-# THE MIC LINE ([decision] for Shafer).  Free doxycycline at 1 mg/L, the
-# EUCAST v16.1 breakpoint for S. pneumoniae and staphylococci, at a free
-# fraction of 0.10 (Pal 2018: 'plasma protein binding (~90%)'), so 10 mg/L of
-# total doxycycline (antibioticMicTable()), above the whole curve at the
-# usual doses.  Binding of the tetracyclines rises with the concentration (in
-# mice for doxycycline, in people for tigecycline; reviewed by Portugal 2023,
-# J Vet Pharmacol Ther 46:112-118), so the free fraction at the levels that
-# matter may be higher; whether to draw the line at all is his choice.
+# THE MIC LINE (Steven L. Shafer, 2026-12-12: "Yes to the MIC lines of ...
+# doxycycline").  Free doxycycline at 1 mg/L, the EUCAST v16.1 breakpoint for
+# S. pneumoniae and staphylococci, at a free fraction of 0.10 (Pal 2018:
+# 'plasma protein binding (~90%)'), so 10 mg/L of total doxycycline
+# (antibioticMicTable()), above the whole curve at the usual doses.  Binding
+# of the tetracyclines rises with the concentration (in mice for doxycycline,
+# in people for tigecycline; reviewed by Portugal 2023, J Vet Pharmacol Ther
+# 46:112-118), so the free fraction at the levels that matter may be higher
+# and the line lower than drawn; the help page says so.
 #
 # PREGNANCY.  No pharmacokinetic study in pregnant women was found; nothing
 # is applied.  Tetracyclines are generally avoided in pregnancy.

@@ -24,5 +24,5 @@ This is one of [two cetirizine models](help:drugs/cetirizine). stanpumpR uses it
 
 ### Choices stanpumpR made
 
-- **No renal or age term.** The derivation has no patients with renal impairment, and the label's groups (unchanged in mild impairment, 70% lower clearance in moderate) were not turned into a renal term; see [cetirizine](help:drugs/cetirizine).
+- **A renal term from the label's groups.** The derivation has no patients with renal impairment, so clearance is multiplied by a ramp built from the label's renal groups: 1 at a Cockcroft-Gault creatinine clearance of 42 mL/min or more (mild impairment, "similar" to normal), 0.30 at 31 or less (moderate impairment and haemodialysis, "a 70% decrease"), and linear between. The volumes do not change, as Matzke 1987 found, so the terminal half-life lengthens about 2.9-fold at the lower plateau (the label's 3-fold). There is no age term beyond Cockcroft-Gault's; see [cetirizine](help:drugs/cetirizine).
 - **Body size.** The review prints no weights for its 24 adults, so the values belong to the 70 kg reference man and are scaled by fat-free mass. With **Adjust weight to fat-free mass** unticked they are the derived values for everyone.

@@ -59,19 +59,41 @@
 # linear in weight, at the pharmacokinetic weight with the switch on and at
 # total weight with it off (as R/drugs_verapamil.R).
 #
-# NOT APPLIED ([decision] for Shafer).  Renal function: the kidney clears 60%
-# of the drug (renal clearance 1.82 of 3.05 mL/min/kg, Table IV), and the
-# labels give an elimination half-life of up to 41 hours in severe renal
-# impairment, but no source in the archive relates clearance to renal
-# function; a renal term proportional to creatinine clearance would be an
-# assumption.  The terminal half-life is 8.3 h against the labels' 12 to 16
-# hours; Keranen's 7.7 h agrees with Davies.  The transdermal system is not
-# modelled.
+# THE RENAL TERM (Steven L. Shafer, 2026-12-12: "Yes to ... clonidine's renal
+# term"; it was a [decision] for him because it is an assumption).  The kidney
+# clears 60% of the drug in Davies's men: renal clearance 1.82 of 3.05
+# mL/min/kg (Table IV), and 40-60% of an absorbed dose is recovered unchanged
+# in 24 hours (the labels).  No source found relates clonidine's clearance to
+# renal function (the archive, and PubMed on 2026-12-12: Hulter 1979, PMID
+# 458242, and Lowenthal 1983, PMID 6822133, have no abstract numbers to use),
+# so the renal share is taken to be in proportion to Cockcroft-Gault
+# creatinine clearance, the non-renal share unchanged:
+#     CL = 1.228 mL/min/kg x weight                      (non-renal, 3.048 - 1.82)
+#        + 1.82 mL/min/kg x 71.62 kg x CrCl / 119.4 mL/min   (renal)
+# 71.62 kg is the mean weight of Davies's five men (Table I: 68.5, 72.9,
+# 62.1, 82.6, 72.0 kg; ages 29, 34, 31, 31, 35, mean 32 years), and 119.4
+# mL/min is Cockcroft-Gault for that man at the assumed adult male creatinine
+# of 0.9 mg/dL (assumedCreatinine(); Davies printed no creatinine).  So at
+# Davies's mean subject the model is his mean, 3.048 mL/min/kg.  The renal
+# term carries no weight factor of its own (Cockcroft-Gault has weight
+# inside it), which is the library's rule for a creatinine-clearance term; it
+# sees the pharmacokinetic weight with the size switch on and total weight
+# with it off, and the creatinine is the Patient Profile's through
+# adultEquivalentCreatinine(), an assumed normal value for age and sex when
+# blank.  The check: at a creatinine clearance of 10 mL/min clearance is 47%
+# of normal and the terminal half-life about 17 hours, against the labels'
+# "up to 41 hours in patients with severe impairment of renal function" (the
+# labels' normal being 12 to 16 hours, the ratio is about 2.9 there and 2.1
+# here); the labels' number is an upper limit of an unnamed study, so the
+# model's is the proportional assumption, not a fit to it.  The transdermal
+# system is not modelled.
 #
 # PREGNANCY.  Buchanan 2009 (Drug Metab Dispos 37:702-705, PMID 19116263,
 # abstract): apparent oral clearance 440 mL/min in 17 women in mid to late
 # pregnancy against 245 mL/min in nonpregnant subjects (Cunningham 1994),
-# x 1.80 (CLONIDINE_PREGNANCY_CL), applied to the clearance.
+# x 1.80 (CLONIDINE_PREGNANCY_CL), applied to the whole clearance (a measured
+# total, so pregnancy's rise in filtration is not applied again through the
+# renal term).
 #
 # References
 # ----------
@@ -96,6 +118,10 @@ CLONIDINE_F             <- 0.752     # Table III
 CLONIDINE_BASE_FRACTION <- 230.09 / 266.55   # base per hydrochloride
 CLONIDINE_KA            <- log(2) / 0.6      # /h, Keranen 1978
 CLONIDINE_PREGNANCY_CL  <- 440 / 245         # Buchanan 2009
+# The renal term (header): Table IV's renal clearance, and Table I's mean man
+CLONIDINE_CL_RENAL      <- 1.82      # mL/min/kg, Table IV
+CLONIDINE_DAVIES_WEIGHT <- mean(c(68.5, 72.9, 62.1, 82.6, 72.0))   # kg, Table I
+CLONIDINE_DAVIES_AGE    <- mean(c(29, 34, 31, 31, 35))             # years, Table I
 
 #' The typical per-kilogram clonidine model from Davies 1977
 #'
@@ -113,6 +139,26 @@ clonidineTypicalPerKg <- function(d = CLONIDINE_DAVIES)
     cl2 = d$k12 * d$V1))
 }
 
+#' Clonidine clearance at a creatinine clearance
+#'
+#' The non-renal share per kilogram, plus the renal share of Davies's mean man
+#' in proportion to Cockcroft-Gault creatinine clearance; see the header of
+#' \code{R/drugs_clonidine.R}.
+#'
+#' @param weight the weight the model scales on, kg
+#' @param crcl Cockcroft-Gault creatinine clearance, mL/min
+#' @param clPerKg the typical total clearance, L/min/kg
+#' @returns clearance in L/min
+#' @keywords internal
+clonidineClearance <- function(weight, crcl, clPerKg = clonidineTypicalPerKg()[["cl1"]])
+{
+  renalPerKg <- CLONIDINE_CL_RENAL / 1000
+  crclRef <- creatinineClearanceCG(CLONIDINE_DAVIES_WEIGHT, CLONIDINE_DAVIES_AGE, SEX_MALE,
+                                   adultCreatinine(SEX_MALE))
+  (clPerKg - renalPerKg) * weight +
+    renalPerKg * CLONIDINE_DAVIES_WEIGHT * crcl / crclRef
+}
+
 #' Clonidine, oral (Davies 1977)
 #'
 #' Two compartments per kilogram, first-order absorption; see the header of
@@ -120,20 +166,27 @@ clonidineTypicalPerKg <- function(d = CLONIDINE_DAVIES)
 #'
 #' @inheritParams cefazolin
 #' @param pregnant third trimester: clearance x 1.80 (Buchanan 2009)
+#' @param creatinine serum creatinine, mg/dL; NULL for an assumed normal
+#'   value for the age and sex
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @export
-clonidine <- function(weight, height, age, sex, adjustToFFM = TRUE, pregnant = FALSE)
+clonidine <- function(weight, height, age, sex, adjustToFFM = TRUE, pregnant = FALSE,
+                      creatinine = NULL)
 {
   pkW <- if (isTRUE(adjustToFFM))
     pkSizeFactors(weight, height, age, sex, adjustToFFM)$pkWeight else weight
-  p <- clonidineTypicalPerKg() * pkW
+  perKg <- clonidineTypicalPerKg()
+  p <- perKg * pkW
   preg <- if (isTRUE(pregnant)) CLONIDINE_PREGNANCY_CL else 1
+  crcl <- creatinineClearanceCG(pkW, age, sex,
+                                adultEquivalentCreatinine(creatinine, age, sex))
+  cl <- clonidineClearance(pkW, crcl, perKg[["cl1"]])
 
   default <- list(
     v1  = p[["v1"]],
     v2  = p[["v2"]],
     v3  = 1,
-    cl1 = p[["cl1"]] * preg,
+    cl1 = cl * preg,
     cl2 = p[["cl2"]],
     cl3 = 0,
     ka_PO = CLONIDINE_KA / 60,
@@ -147,7 +200,10 @@ clonidine <- function(weight, height, age, sex, adjustToFFM = TRUE, pregnant = F
     "Davies DS et al., Clin Pharmacol Ther 1977;21:593-601, Tables II-III (five men, ",
     "300 mcg IV and oral): two compartments, the mean of each subject's per-kg ",
     "values, CL 3.05 mL/min/kg, Vdss 2.09 L/kg, F 0.752, doses as the hydrochloride ",
-    "(base 0.863); ka 1.155 /h from Keranen 1978. Plasma clonidine base. ",
+    "(base 0.863); ka 1.155 /h from Keranen 1978; the renal 60% in proportion to ",
+    "Cockcroft-Gault creatinine clearance (", round(crcl), " mL/min",
+    if (is.null(creatinine) || is.na(creatinine)) ", serum creatinine assumed normal" else "",
+    "; an assumption). Plasma clonidine base. ",
     "https://doi.org/10.1002/cpt1977215593")
   if (isTRUE(pregnant))
     reference <- paste(reference, pregnancyReference(

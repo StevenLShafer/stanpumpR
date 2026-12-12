@@ -392,7 +392,7 @@ test_that("exactly the drugs meant to be plasma-only lack an effect site", {
     "semaglutide", "tirzepatide", "liraglutide", "liraglutideOvergaard", "metformin", "metforminER",
     "empagliflozin", "ertugliflozin", "dulaglutide", "dapagliflozin",
     "pioglitazone", "pramlintideIV", "exenatide", "linagliptin", "vildagliptin", "liraglutideWatson", "dapagliflozinKobuchi", "canagliflozin", "lixisenatide",
-    "semaglutideOral", "cetagliptin", "alogliptin",
+    "semaglutideOral", "cetagliptin", "alogliptin", "glimepiride",
     # (the insulins and glyburide have effect sites since 2026-11-19:
     # R/insulinEffectSite.R, R/drugs_glyburide.R)
     # Intravenous calcium (2026-10-13): the ionized calcium itself is the

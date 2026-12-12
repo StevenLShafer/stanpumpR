@@ -32,6 +32,7 @@ The **Antidiabetic** drugs in the startup menu are named, source-specific popula
 | [alogliptin](help:drugs/alogliptin) | Nesina, oral | Naik and colleagues, 2016 | 491 healthy volunteers, people with renal impairment and adults with type 2 diabetes | Two compartments, apparent; Cockcroft-Gault creatinine clearance (its own coefficient below 30 mL/min) and weight |
 | [cetagliptin](help:drugs/cetagliptin) | Investigational, oral | Lu and colleagues, 2024 | 108 Chinese subjects, four phase 1 studies, 12.5 to 400 mg | Two compartments, apparent, linear clearance, with saturable efflux from the circulation back into the gut. Run by numerical integration |
 | [glyburide](help:drugs/glyburide) | Glibenclamide, oral | Rambiritch and colleagues, 2016 | 24 adults with type 2 diabetes | Two compartments, apparent; an effect site from Rydberg 1997 |
+| [glimepiride](help:drugs/glimepiride) | Oral | Yoo and colleagues, 2011 | 177 healthy Korean men, 2 mg | Two compartments, apparent; Weibull absorption as printed, carried as pulses; CYP2C9\*1/\*3 and creatinine clearance (held to the studied range) |
 
 The weekly peptides (semaglutide, dulaglutide, tirzepatide) offer `mg SC qwk`, and exenatide `mcg SC bid`, plotted in pg/mL; the insulins are dosed in units (`U SC`, `U/kg SC`) and plotted in mcU/mL; insulin lispro, insulin aspart and faster insulin aspart also offer an insulin pump (`U/hr SC`). See [subcutaneous doses](help:models/absorption).
 
