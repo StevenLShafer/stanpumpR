@@ -121,11 +121,13 @@ test_that("nothing is judged past the simulation's stop for unsustainable hypoxi
 
 test_that("a curve target of repeated doses is read at each dose's peak", {
   given <- rows("vancomycin", 0, 1000, "mg bid")
+  # Held to an hour before a dose, so that no regular reading is at a dose
+  holdTo <- 7 * day - hour
   s <- vancomycin(given, start = 0, maintenance = 2 * day, notBefore = NA, reachBy = day,
-                  holdTo = 7 * day, target = band("curve", 20, 10, 30))
-  # The curve's readings, every 42 minutes, miss every bolus but the first;
-  # the highest is the highest the engine draws
-  window <- s$curve$Time >= 0 & s$curve$Time <= 7 * day
+                  holdTo = holdTo, target = band("curve", 20, 10, 30))
+  # The curve's readings, every 41.75 minutes, miss every bolus but the
+  # first; the highest is the highest the engine draws
+  window <- s$curve$Time >= 0 & s$curve$Time <= holdTo
   expect_equal(s$highest, max(s$curve$Concentration[window]), tolerance = 1e-9)
   # A bolus peaks at the dose, an oral dose after it
   drugs <- scheduleDrugs(rows(c("vancomycin", "amoxicillin"), 0, 1, c("mg bid", "mg PO bid")))

@@ -288,10 +288,15 @@ test_that("a dose or an event after the last measurement does not run the fit ag
   rownames(kept) <- NULL
   expect_identical(trimmed$DT, kept)
   expect_equal(nrow(trimmed$ET), 0)
+  # (to the search's own tolerance: the bolus half a minute after the last
+  # level is on the time line the whole table simulates, which moves where
+  # the search stops by 1e-8, not the predictions at the levels)
   whole <- bayesianFitDrug("vancomycin", priorDrugs(later), later, laterEvents, obs,
                            omega, sigma, rebuildFor(later))
-  expect_equal(whole$clearance, first$fits$vancomycin$clearance, tolerance = 1e-12)
-  expect_equal(whole$volume, first$fits$vancomycin$volume, tolerance = 1e-12)
+  expect_equal(whole$clearance, first$fits$vancomycin$clearance, tolerance = 1e-6)
+  expect_equal(whole$volume, first$fits$vancomycin$volume, tolerance = 1e-6)
+  expect_equal(whole$observations$Individual, first$fits$vancomycin$observations$Individual,
+               tolerance = 1e-6)
   # A dose before the last level is a new fit
   earlier <- DT
   earlier$Dose[earlier$Time == 1440] <- 1250
