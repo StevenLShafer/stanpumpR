@@ -117,12 +117,12 @@ missing. Tom, tell us a few words about yourself.
 
 **Hold.** `pause_after: 1.5`
 
-Thank you, Steve. I'm an anaesthesiologist and a clinical pharmacologist. I
-trained at Northwestern, in medicine, in anaesthesiology and then in
+Thank you, Steve. I'm an anesthesiologist and a clinical pharmacologist. I
+trained at Northwestern, in medicine, in anesthesiology and then in
 clinical pharmacology, and I have spent a career since on one question: what
 happens to a drug between the syringe and the patient. Where it goes, how
 fast, what carries it, what breaks it down. I chaired the Department of
-Anaesthesiology at the University of Colorado for sixteen years, which
+Anesthesiology at the University of Colorado for sixteen years, which
 taught me a great deal about pharmacokinetics, mostly by keeping me away
 from it.
 
@@ -269,7 +269,7 @@ instruments. This is meant to be one.
 
 **Hold.** `pause_after: 2`
 
-So let me show you the thing itself. It lives there — no licence, no
+So let me show you the thing itself. It lives there — no license, no
 installation, no account. Open that address on anything with a browser,
 including the telephone in your pocket.
 
@@ -286,7 +286,7 @@ including the telephone in your pocket.
 **Hold.** `pause_after: 1.5`
 
 And this is how it greets you. A list of drugs, nothing chosen, because the
-program has no idea yet whose anaesthetic this is.
+program has no idea yet whose anesthetic this is.
 
 ## 15. launching
 
@@ -376,7 +376,7 @@ zero, {{dose_mg}} milligrams for this {{weight}}-kilogram man.
 
 The fourth column is quietly the cleverest thing on the page, because the
 units cell is not a unit. It is the route and the mode together. Milligrams
-is a bolus. Milligrams per hour is an infusion. Micrograms per millilitre is
+is a bolus. Milligrams per hour is an infusion. Micrograms per milliliter is
 a target concentration, and the program works out the pump rates to chase
 it.
 
@@ -440,7 +440,7 @@ gets busier.
 Here is one panel. The strip on the left names the drug; time along the
 bottom, concentration up the side, each panel scaled to itself. The shaded
 band is the range you are usually aiming at — a therapeutic range for some
-drugs, an effect-site target for an anaesthetic — and every drug's help page
+drugs, an effect-site target for an anesthetic — and every drug's help page
 says which, with a source.
 
 ## 25. the-plot-is-an-input
@@ -622,7 +622,7 @@ mail with all three attached.
 
 Two more things live in the Settings menu: Drug Thresholds, where you say
 what counts as recovered, and the Drug Library, where you may change a
-drug's units, colour and range. Both travel with the link — which brings me
+drug's units, color and range. Both travel with the link — which brings me
 to the best-kept secret here.
 
 ## 36. the-link-is-the-case
@@ -654,7 +654,7 @@ colleague and they open your patient, not a picture of your patient.
 
 And now the other half of my promise. This is the same program. I have
 changed nothing but the dose table: it now holds a ventilator and an inhaled
-anaesthetic. Look what has appeared. Flowmeters and a vaporiser. Carbon
+anesthetic. Look what has appeared. Flowmeters and a vaporizer. Carbon
 dioxide, inspired oxygen, saturation. And on the left — a shunt fraction, a
 haemoglobin, an altitude. None of it existed thirty seconds ago; all of it
 was always there. If you cannot find a control, the answer is usually that

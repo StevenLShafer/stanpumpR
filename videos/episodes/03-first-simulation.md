@@ -116,7 +116,7 @@ induction quite the same way again.
 **Hold.** `pause_after: 1.5`
 
 This is what stanpumpR looks like when you open it: a list of drugs and
-nothing chosen, because it has no idea yet whose anaesthetic this is.
+nothing chosen, because it has no idea yet whose anesthetic this is.
 Propofol lives under hypnotics and sedatives. Tick it. You may tick as many
 as your case needs; today we want one.
 
@@ -177,7 +177,7 @@ reads it.
 **Hold.** `pause_after: 1.5`
 
 Propofol does not ask about kidneys, so you are not asked either. The man we
-have here is {{weight}} kilograms, {{height}} centimetres, and {{age}} years
+have here is {{weight}} kilograms, {{height}} centimeters, and {{age}} years
 old — which is a polite way of saying that he is nobody in particular. Your
 patient is somebody in particular, and we shall come to what that costs.
 
@@ -219,7 +219,7 @@ patient's life, from the moment of injection.
 **Hold.** `pause_after: 1`
 
 Up the side, concentration — here in {{units}}. Not dose, not milligrams, not
-how much you gave. How much is there, in a millilitre, at that instant. The
+how much you gave. How much is there, in a milliliter, at that instant. The
 whole of pharmacokinetics is the business of turning the first into the
 second.
 
@@ -232,7 +232,7 @@ Plasma and Effect Site.
 
 **Hold.** `pause_after: 1.5`
 
-And on the right, the key. One colour for the drug — gold, for propofol — and
+And on the right, the key. One color for the drug — gold, for propofol — and
 two line types for the two sites: the plasma, and the effect site. Remember
 the two line types; the next ten minutes are about the difference between
 them.
@@ -277,8 +277,8 @@ to travel anywhere.
 **Hold.** `pause_after: 1.5`
 
 And almost nothing acts there. Blood is a courier, not a destination. Very
-few drugs do their work in the plasma, and no anaesthetic does. The site of
-anaesthetic action is not in this picture at all.
+few drugs do their work in the plasma, and no anesthetic does. The site of
+anesthetic action is not in this picture at all.
 
 ## 5g. the-brain
 
@@ -296,7 +296,7 @@ the only one here you are treating.
 
 ## 5h. ke-zero
 
-**On screen.** The exit arrow appears, labelled k-e-zero; beneath it the brain fills while the plasma falls.
+**On screen.** The exit arrow appears, labeled k-e-zero; beneath it the brain fills while the plasma falls.
 
 **Camera.** `focus: full`
 
@@ -505,7 +505,7 @@ is going to cross it, from wherever the curve happens to be.
 **Hold.** `pause_after: 1.5`
 
 That is the next film in this series, and it is the one that answers the
-question you are actually asked in theatre: how long?
+question you are actually asked in the operating room: how long?
 
 ## 21. the-defaults
 

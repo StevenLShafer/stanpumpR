@@ -1114,3 +1114,32 @@ test('a single-narrator episode has a voice that is itself', () => {
   assert.ok(sameVoice(only, episodeVoices(m)['']));
   assert.ok(m.scenes.every(sc => sameVoice(sceneSpeaker(m, sc), only)));
 });
+
+test('the words are American, whatever the mouth is', () => {
+  // videos/README.md, "An American script in a British voice": the narrator
+  // is British and the vocabulary is not, because the audience is American
+  // residents and `anaesthetist` means a nurse to them.  The scripts had
+  // drifted -- five `anaesthetic`, four `litre`, two `colour`, a `vaporiser`
+  // and a `modelling` that contradicted the NONMEM card on screen beside it.
+  const BRITISH = /\b(anaesthe\w*|litres?|millilitres?|centimetres?|colours?|theatres?|vaporiser|licence|modelling|analysed|labelled|normalis\w+|recognis\w+)\b/i;
+
+  // Two stay, and both for the same reason: they match what is on the screen.
+  // `judgement` quotes INTENDED_USE, which is burnt into every frame, and
+  // `haemoglobin` names the slider the viewer is looking at (the UI spells it
+  // so; AGENTS.md leaves existing identifiers alone).
+  // A journal's name is its name: the BJA is not renamed for an American
+  // audience, and neither is any other proper noun that happens to be
+  // spelled the British way.
+  const ALLOWED = /British Journal of Anaesthesia|\b(judgement|haemoglobin)\b/gi;
+
+  for (const name of ['01-ui-tour.md', '02-population-pk.md', '03-first-simulation.md']) {
+    const m = readStoryboard(resolve(repoRoot(), 'videos/episodes', name));
+    for (const sc of m.scenes) {
+      for (const text of [sc.narration || '', sc.onScreen || '']) {
+        const hit = text.replace(ALLOWED, '').match(BRITISH);
+        assert.equal(hit, null,
+          `${name}, scene "${sc.id}": "${hit && hit[0]}" is British; the script is American`);
+      }
+    }
+  }
+});

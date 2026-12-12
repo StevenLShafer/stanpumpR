@@ -106,8 +106,8 @@ assume.
 **Hold.** `pause_after: 1`
 
 And I am here because Steve has a habit of saying "the model says" as though
-a model were a witness under oath. So. A paper. Whose paper, and why should anybody in a theatre
-care?
+a model were a witness under oath. So. A paper. Whose paper, and why should
+anybody in an operating room care?
 
 ## 3. the-propofol-paper
 
@@ -233,7 +233,7 @@ hundred and six.
 
 **Speaker.** Claude Shafer
 
-**On screen.** The arrow: the 2017 paper re-analysed the 1997 volunteers, with children and patients added.
+**On screen.** The arrow: the 2017 paper re-analyzed the 1997 volunteers, with children and patients added.
 
 **Camera.** `focus: full`
 
@@ -278,8 +278,8 @@ the lesson. The columns are.
 **Hold.** `pause_after: 2`
 
 Here is the first column, and it is the one everybody reads. Central volume,
-four point nine eight litres. Elimination clearance, two point four six
-litres per minute. These are the numbers that get quoted, built into pumps,
+four point nine eight liters. Elimination clearance, two point four six
+liters per minute. These are the numbers that get quoted, built into pumps,
 and printed on teaching slides. They describe the typical patient.
 
 ## 13. tom-is-difficult
@@ -292,8 +292,9 @@ and printed on teaching slides. They describe the typical patient.
 
 **Hold.** `pause_after: 1.5`
 
-The typical patient. Steve, I have anaesthetised a great many people and I
-have never once met the typical patient. Who is he? Where does he live?
+The typical patient. Steve, I have anesthetized a great many people,
+including many of the residents who have listened to my lectures, and I have
+never once met the typical patient. Who is he? Where does he live?
 
 ## 14. nobody
 
@@ -481,7 +482,7 @@ should never be read as "the model is ninety-five per cent right".
 
 One last thing, and then you may go. How does anyone get those two columns
 out of a thousand people's blood? With this. [NONMEM|NON-mem]. It stands for
-nonlinear mixed effects modelling, and the mixed effects of the name are
+nonlinear mixed effects modeling, and the mixed effects of the name are
 exactly the two things we have just separated — the fixed, which apply to
 everybody, and the random, which are how individuals differ.
 
