@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>The propofol paper</title>
+<!--
+  Episode 2.  The paper behind the propofol curve, set as a page rather than
+  as a slide, because that is what it is.
+
+  Stage 0  the title
+  Stage 1  the authors
+  Stage 2  the journal line
+  Stage 3  the size of the study
+
+  stanpumpR's own setting of the citation, not a reproduction of the
+  journal's page (videos/diagrams/README.md: "Use a published figure as a
+  reference for what to show, never as something to reproduce").  Every
+  number is from papers/digests/PMID_29661412.md, which was read off the PDF.
+
+  The card has NO fixed height and the stats are in the flow, not positioned
+  over it: the first cut fixed both, and a title that wrapped to four lines
+  put the study's numbers straight through the journal line.
+
+  Everything stays above y = 620: the assembly burns the intended-use strip
+  into the bottom of every frame.
+-->
+<style>
+  :root {
+    --cardinal: #8C1515;
+    --ink: #121820;
+    --dim: #5b6775;
+    --rule: #d6dde6;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1280px; height: 720px; overflow: hidden; }
+  body {
+    background: #e9edf2;
+    font-family: Georgia, 'Times New Roman', serif;
+    color: var(--ink);
+  }
+
+  #page {
+    position: absolute;
+    left: 140px; top: 52px; width: 1000px;
+    background: #ffffff;
+    border: 1px solid #c9d2dc;
+    box-shadow: 0 10px 28px rgba(18, 32, 51, 0.13);
+    padding: 36px 56px 34px 56px;
+  }
+
+  .beat { opacity: 0; transform: translateY(8px); transition: opacity 520ms ease, transform 520ms ease; }
+  body[data-stage="0"] .b0,
+  body[data-stage="1"] .b0, body[data-stage="1"] .b1,
+  body[data-stage="2"] .b0, body[data-stage="2"] .b1, body[data-stage="2"] .b2,
+  body[data-stage="3"] .b0, body[data-stage="3"] .b1, body[data-stage="3"] .b2, body[data-stage="3"] .b3
+    { opacity: 1; transform: translateY(0); }
+
+  #kicker {
+    font-family: 'Public Sans', 'Inter', system-ui, 'Segoe UI', Arial, sans-serif;
+    font-size: 19px; font-weight: 700; letter-spacing: 0.14em;
+    text-transform: uppercase; color: var(--cardinal); margin-bottom: 14px;
+  }
+  h1 { font-size: 33px; line-height: 1.22; font-weight: 700; }
+  #authors { margin-top: 20px; font-size: 21px; color: var(--dim); }
+  #journal {
+    margin-top: 20px; padding-top: 18px; border-top: 2px solid var(--rule);
+    font-size: 23px; font-style: italic;
+  }
+  #journal b { font-style: normal; font-weight: 700; color: var(--cardinal); }
+
+  #stats { margin-top: 26px; display: flex; gap: 40px; align-items: flex-start; }
+  .stat { flex: 1; }
+  .stat .n {
+    font-family: 'Public Sans', 'Inter', system-ui, 'Segoe UI', Arial, sans-serif;
+    font-size: 34px; font-weight: 800; color: var(--ink); letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+  /* The age span is words, not a figure: at the figure size it wrapped and
+     shouldered the other three off the card. */
+  .stat.span .n { font-size: 23px; }
+  .stat .l {
+    font-family: 'Public Sans', 'Inter', system-ui, 'Segoe UI', Arial, sans-serif;
+    font-size: 19px; color: var(--dim); margin-top: 6px; line-height: 1.32;
+  }
+</style>
+
+<div id="page">
+  <div id="kicker" class="beat b0">The propofol model</div>
+  <h1 class="beat b0">Pharmacokinetic&ndash;pharmacodynamic model for propofol for broad application in anaesthesia and sedation</h1>
+  <div id="authors" class="beat b1">Eleveld DJ, Colin P, Absalom AR, Struys MMRF</div>
+  <div id="journal" class="beat b2"><b>British Journal of Anaesthesia</b> 2018; volume 120, pages 942&ndash;959</div>
+  <div id="stats">
+    <div class="stat beat b3"><div class="n">1,033</div><div class="l">people</div></div>
+    <div class="stat beat b3"><div class="n">15,433</div><div class="l">measured<br>concentrations</div></div>
+    <div class="stat beat b3"><div class="n">30</div><div class="l">studies pooled</div></div>
+    <div class="stat span beat b3"><div class="n">27 weeks to 88 years</div><div class="l">from the premature<br>to the very old</div></div>
+  </div>
+</div>
+
+<script>
+  window.setStage = function (stage) {
+    document.body.dataset.stage = String(stage || 0);
+  };
+  window.setStage(0);
+</script>

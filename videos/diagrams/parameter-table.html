@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>The two columns</title>
+<!--
+  Episode 2, the showpiece.  Minto 1997's Table 2 has the whole lesson in two
+  adjacent columns: one number for the typical patient, and beside it one
+  number for how far people depart from him.
+
+  Stage 0  the parameters, with both columns empty
+  Stage 1  the Value column        (the typical patient)
+  Stage 2  the %CV column          (interindividual variability)
+  Stage 3  the tightest and the widest row lit, and what that means
+
+  Values from papers/digests/PMID_9009935.md, Table 2 (the simple model, no
+  covariates), read off the page images.  Set in stanpumpR's own type: the
+  structure of the table is the teaching point, not the journal's layout.
+-->
+<style>
+  :root {
+    --cardinal: #8C1515;
+    --ink: #121820;
+    --dim: #68747f;
+    --rule: #d6dde6;
+    --lit: #fff6e0;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1280px; height: 720px; overflow: hidden; }
+  body {
+    background: #ffffff; color: var(--ink);
+    font-family: 'Public Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+  }
+
+  .beat { opacity: 0; transition: opacity 520ms ease; }
+  body[data-stage="0"] .b0,
+  body[data-stage="1"] .b0, body[data-stage="1"] .b1,
+  body[data-stage="2"] .b0, body[data-stage="2"] .b1, body[data-stage="2"] .b2,
+  body[data-stage="3"] .b0, body[data-stage="3"] .b1, body[data-stage="3"] .b2, body[data-stage="3"] .b3
+    { opacity: 1; }
+
+  #cap {
+    position: absolute; left: 190px; top: 46px; width: 900px;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 26px;
+  }
+  #cap b { color: var(--cardinal); }
+  #sub { position: absolute; left: 190px; top: 84px; font-size: 20px; color: var(--dim); }
+
+  table { position: absolute; left: 190px; top: 142px; width: 900px; border-collapse: collapse; }
+  th, td { padding: 7px 20px; text-align: right; font-size: 24px; }
+  th { font-size: 20px; color: var(--dim); font-weight: 600; border-bottom: 2px solid var(--ink); vertical-align: bottom; }
+  th.gloss span { display: block; font-size: 17px; font-weight: 400; color: var(--cardinal); margin-top: 5px; }
+  td:first-child, th:first-child { text-align: left; width: 300px; }
+  tbody tr { border-bottom: 1px solid var(--rule); }
+  .num { font-variant-numeric: tabular-nums; font-weight: 700; }
+  .cv  { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--cardinal); }
+  .unit { color: var(--dim); font-size: 20px; font-weight: 400; }
+
+  tbody tr.mark { transition: background 520ms ease; }
+  body[data-stage="3"] tbody tr.mark { background: var(--lit); }
+
+  #note {
+    position: absolute; left: 190px; top: 544px; width: 900px;
+    font-size: 22px; line-height: 1.45; color: var(--ink);
+    border-left: 4px solid var(--cardinal); padding-left: 18px;
+  }
+</style>
+
+<div id="cap" class="beat b0"><b>Minto 1997</b>, Table 2 &mdash; remifentanil, no covariates</div>
+<div id="sub" class="beat b0">65 volunteers, 20 to 85 years</div>
+
+<table>
+  <thead>
+    <tr>
+      <th class="beat b0">Parameter</th>
+      <th class="beat b1 gloss">Value<span>the typical patient</span></th>
+      <th class="beat b2 gloss">%CV<span>how far people depart from him</span></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td class="beat b0">V<sub>1</sub> <span class="unit">L</span></td><td class="num beat b1">4.98</td><td class="cv beat b2">37</td></tr>
+    <tr><td class="beat b0">V<sub>2</sub> <span class="unit">L</span></td><td class="num beat b1">9.01</td><td class="cv beat b2">39</td></tr>
+    <tr class="mark"><td class="beat b0">V<sub>3</sub> <span class="unit">L</span></td><td class="num beat b1">6.54</td><td class="cv beat b2">63</td></tr>
+    <tr class="mark"><td class="beat b0">CL<sub>1</sub> <span class="unit">L/min</span></td><td class="num beat b1">2.46</td><td class="cv beat b2">23</td></tr>
+    <tr><td class="beat b0">CL<sub>2</sub> <span class="unit">L/min</span></td><td class="num beat b1">1.69</td><td class="cv beat b2">52</td></tr>
+    <tr><td class="beat b0">CL<sub>3</sub> <span class="unit">L/min</span></td><td class="num beat b1">0.065</td><td class="cv beat b2">56</td></tr>
+  </tbody>
+</table>
+
+<div id="note" class="beat b3">Clearance is the best known thing here, and the deep volume the worst: the same drug, measured in the same 65 people, on the same afternoon.</div>
+
+<script>
+  window.setStage = function (stage) {
+    document.body.dataset.stage = String(stage || 0);
+  };
+  window.setStage(0);
+</script>

@@ -79,3 +79,6 @@ __pycache__/
 # tests from the CHECKOUT makes papers/_backup here instead, which must never be committed.
 papers/_backup/
 tests/testthat/_problems/
+
+# never commit a key
+.env

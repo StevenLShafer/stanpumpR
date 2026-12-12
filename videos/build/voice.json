@@ -1,0 +1,26 @@
+{
+  "note": "The series' narrators (docs/video-series.md §7). A voice id is an identifier, not a credential, so it lives here and the series is reproducible from the repository. The ELEVENLABS_API_KEY never does: it is read from the environment and never written down. An episode names a narrator by key in its `voices:` block and need not repeat the id; an exported ${...} variable still wins, which is how a voice that is not made yet stays out of the source.",
+  "voices": {
+    "claude": {
+      "voice": "casSekC9D0wPoQKOX3ct",
+      "speaker": "Claude Shafer",
+      "for": "Steven L. Shafer",
+      "chosen": "2026-12-10, by Steven L. Shafer"
+    },
+    "tom": {
+      "voice": "FAgXYC9Jc2uAtq0Q9QtY",
+      "speaker": "Claude Henthorn",
+      "for": "Thomas K. Henthorn",
+      "chosen": "2026-12-10, by Steven L. Shafer"
+    }
+  },
+  "voice": "casSekC9D0wPoQKOX3ct",
+  "chosen": "2026-12-10, by Steven L. Shafer",
+  "model": "eleven_multilingual_v2",
+  "settings": {
+    "stability": 0.55,
+    "similarity_boost": 0.75,
+    "style": 0.1,
+    "use_speaker_boost": true
+  }
+}
