@@ -981,6 +981,13 @@ app_ui <- function() {
                   placement = "right"
                 ),
                 uiOutput("bayesSummary"),
+                # A dose schedule for the patient the update fitted
+                # (R/tdm-schedule.R, docs/tdm-dose-schedule.md)
+                tags$div(
+                  class = "mb-2",
+                  actionButton("tdmScheduleOpen", "Suggest a schedule...",
+                               class = "btn-sm btn-outline-primary")
+                ),
                 actionLink("bayesClear", "Clear measurements")
               ),
 

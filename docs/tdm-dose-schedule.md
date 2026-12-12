@@ -1,0 +1,366 @@
+# A dose schedule from the Bayesian update: design
+
+*Written 2026-12-11 at Steven L. Shafer's request. Every choice that is his is marked `[decision]` and collected at the end. Phase 1 was built the same day, at his word "Start phase 1 of the dose schedule tool": see [Phase 1 as built](#phase-1-as-built), which says where it departs from this design and which decisions it takes provisionally.*
+
+He asked, the same day:
+
+> Can we use the "Suggest Drug Dose" along with the TDM / Bayesian updating so that users can get new dose recommendations following a bayesian update. I think the answer is "no", because "Suggest Dose" is limited to intravenous drugs. Expanding this to all drugs / routes of delivery would make the Bayesian updating / TDM section immeasurably more useful to clinicians.
+
+and then:
+
+> Yes, write the design first. Also, rather than "suggest next dose" the suggestion would be for a dose schedule. Amiodarone is a great example. The dose needs to be tapered as drug accumulates.
+
+The answer to the first question is no, for more reasons than the route. This document says why, and then designs a new tool. **Suggest a schedule** takes the patient the Bayesian update has fitted, and the doses already given. It writes a dose schedule from a chosen time on, whose dose can change as the drug accumulates. It works for every route and every engine.
+
+## Why Suggest Dosing cannot do this
+
+`suggest()` (`R/suggest.R`) was built for anesthesia: it works backward from effect-site targets to an intravenous bolus-and-infusion regimen. Four things stop it from serving drug monitoring, and the route is only the first.
+
+1. **It offers none of the monitored drugs.** It needs an intravenous bolus unit, an intravenous infusion unit and an effect site (`suggestSupported()`, `suggestDrugChoices()`). On the current master it offers 53 drugs. None of them is one of the 41 models in the monitoring inventory (`docs/bayesian-tdm-review/tdm-variability-inventory.md`):
+   - every one of those 41 lacks an effect site except `digoxinIV`, and `digoxinIV`'s only infusion unit, `mcg/kg`, is not a rate;
+   - most are given by mouth or on a schedule (`mg PO bid`, `mg tid`);
+   - amiodarone and digoxin are given only as `mg/day PO`.
+2. **It deletes the drug's history.** On Apply, `app_server()` removes every row of the drug before writing the regimen (`R/app_server.R:4601`, `dt <- dt[!dt$Drug %in% targetDrug, ]`). `suggest()` itself starts the drug's clock at the first target, "because the regimen replaces the drug's previous rows". After a Bayesian update the doses already given are the evidence. Delete them and the update refits the measured levels against doses that were never given. Any level before the new first dose is then set aside as "at or before the first dose".
+3. **It assumes the drug is linear in its doses.** It simulates one unit-dose curve per row and treats every regimen as their sum. That holds for most of the monitored drugs but not for all of them:
+   - phenytoin, voriconazole and 5-fluorouracil are on the Michaelis-Menten engine;
+   - warfarin's INR is a turnover model of the concentrations;
+   - carbamazepine induces its own clearance when the antiseizure interactions are on.
+4. **It fits a curve to a step.** Its targets are effect-site concentrations held over intervals. Monitoring targets are a trough before a dose, a peak at a set time after one, an AUC over 24 hours or over a course, an average at steady state, or an INR.
+
+So Suggest Dosing stays what it is. The new tool shares its central idea, and much of its machinery is the Bayesian update's own.
+
+## What the tool does
+
+A clinician who has entered levels opens **Suggest a schedule** from the Bayesian Updating panel and gives:
+- the drug;
+- the time the new schedule starts, at or after the drug's last measured level;
+- the unit to dose in (one of the drug's own);
+- how often the dose may change;
+- the target;
+- when the target should be reached;
+- how long the schedule should hold it.
+
+The tool finds the doses, rounds them to practical steps, and shows the schedule and its predicted curve. **Apply** writes it into the dose table. Every row before the start time is kept as it was.
+
+The patient the tool doses is the one on the plot: the individual the update fitted, with the physiology and clinical events in force. With no levels entered it doses the population model (a priori dosing), and the dialog says so.
+
+## The schedule
+
+A schedule is a series of **segments**. Each segment has a start time and one dose in the chosen unit. Its dose runs until the next segment's start. The last segment is the **maintenance**, and it runs on past the horizon, as a prescription would. A segment's dose may be 0, which is a hold: "hold for three days, then 200 mg/day".
+
+The dose table already says all of this through its own rules, so a schedule is one row per segment, at the segment's start:
+- **A rate unit** (`mg/day PO`, `mg/hr`): each row sets the running rate from its time. This is amiodarone, digoxin, and continuous infusions (busulfan, 5-fluorouracil, heparin).
+- **A scheduled unit** (`mg PO bid`, `mg tid`, `IU/kg SC`, `mg PO qd`): each row repeats every interval until replaced. A later whole-day scheduled row replaces the running sequence from its own time. On the oral routes it ends every running oral schedule (`R/scheduled.R`). A 0 stops it.
+- **A one-off unit** (`mg`, `mg PO`): one row per dose. This is for a short course whose every dose is chosen (busulfan, an aminoglycoside course), where "segment" means "dose".
+
+The clinician chooses how often the dose may change: every dose, every day, every week or every two weeks. They also choose the time from which the maintenance starts. The default is set by the drug's half-life `[decision 3]`. Amiodarone changes weekly; vancomycin daily.
+
+**Fewer changes are better.** A schedule that alternates 300 and 400 mg/day week by week to average 355 is what an unconstrained fit gives after rounding. No clinician would write it. A small penalty on each change between neighboring segments makes the fit change a dose only when it must `[decision 4]`.
+
+## The targets
+
+### What can be targeted
+
+| Metric | What is read | Drugs it suits |
+|---|---|---|
+| Curve | the concentration at every time in the window | rate inputs (amiodarone, digoxin) and drugs whose levels barely vary within a dosing interval |
+| Trough | the concentration just before each dose in the window | most oral monitored drugs (tacrolimus, cyclosporine, everolimus, sirolimus, voriconazole, linezolid) |
+| Concentration at a time after the dose | at a stated time after each dose | the antiseizure drugs' "12 h after a dose", clozapine; an aminoglycoside peak |
+| Average at steady state | AUC over a dosing interval divided by the interval | theophylline |
+| AUC over 24 h | the integral over each 24 hours in the window | vancomycin (400 to 600 mg·h/L) |
+| AUC over a course | the integral from the course's start to its end | busulfan, carboplatin, 5-fluorouracil, methotrexate |
+| INR | the INR at each time | warfarin, fluindione, acenocoumarol |
+
+Every one of these except the INR is a linear functional of the concentration. That matters for the method below.
+
+### Where a target comes from
+
+The default target is the drug's therapeutic range (`inst/extdata/therapeuticRanges.csv`): the Typical value, with the band's Lower and Upper as limits. Its `sampling` column names the metric in words ("12 h after a dose", "24-hour trough", "average concentration at steady state"). The clinician can change the value and the metric.
+
+The range covers only some of the monitored drugs. Of the 41 models in the inventory:
+- **19 have a drawn range** that the tool can use as its default. They are amiodarone, carbamazepine, clozapine, cyclosporine, digoxin, digoxinIV, ethosuximide, everolimus, lamotrigine, levetiracetam, linezolid, phenobarbital, phenytoin, sirolimus, tacrolimus, theophylline, valproate, voriconazole and warfarin.
+- **8 have a library band that is not a therapeutic range**: the antibiotics' MBC bands (amikacin, cefazolin, gentamicin, meropenem, piperacillin, tobramycin, vancomycin) and caffeineNeonatal's display range.
+- **5 are `not_applicable`**: busulfan, carboplatin, fluorouracil, heparin and methotrexate. The library's rule is that an AUC target is never a band, which is right for the plot and leaves these with no target at all.
+- **9 have none established.**
+
+The drugs monitored most, vancomycin and the aminoglycosides, are among those with no usable default. Their targets are an AUC over 24 hours and a peak over the MIC, which a band cannot carry.
+
+So the tool needs a table of its own: `inst/extdata/tdmTargets.csv`, one row per drug and target. Each row gives:
+- the drug and the metric (from the table above);
+- the target value with its lower and upper limits;
+- for a timed metric, the time after the dose, and for an AUC, its window;
+- the analyte and units;
+- the source with its DOI, how far it was read, and a `verification` column.
+
+It follows the therapeutic ranges' rules: a target is drawn only from a source that states it and was read, and a row not yet read is `pending_verification`. Until a drug has a row, the clinician types the target. The first rows would be:
+- vancomycin's AUC24 of 400 to 600 mg·h/L (the 2020 ASHP/IDSA/PIDS/SIDP consensus guideline);
+- busulfan's cumulative AUC;
+- the aminoglycosides' peak.
+
+`[decision 1]`
+
+### When and for how long
+
+- **Reach by.** Before this time the schedule is judged only on not overshooting: not above the target while the concentration is rising to it, and never above the band's top. From this time it is judged on hitting the target. A loading phase that overshoots the target and comes back is not what a clinician wants from amiodarone. `[decision 5]`
+- **Hold to.** The schedule is judged from the reach-by time to this one. It defaults to the end of the plot.
+- **And beyond.** The maintenance runs on past the horizon, so it is also judged at its own steady state. A drug with a long half-life is otherwise still rising when the horizon ends. In the example below, amiodarone's maintenance of 400 mg/day reads 1.59 mg/L at 16 weeks and settles at 1.72. A linear drug's steady state comes from the simulation run on for five terminal half-lives. That tail must stay within `MAX_SCHEDULED_DOSES`; a schedule whose tail would not is judged at the horizon alone, and says so.
+
+## The method
+
+### One framework: least squares on the schedule's doses
+
+Let `d` be the vector of the segments' doses. The tool simulates the drug with the history and the schedule, reads the target metrics, and forms the residuals. Each residual is relative to its target, so that every drug and unit gives an objective of the same size, as `suggest()` does:
+- in the window: `(M_i(d) - T_i) / T_i` at each target time;
+- before the reach-by time: the one-sided penalty above;
+- anywhere: a stiff penalty above the band's top, and from the reach-by time one as stiff below its bottom (Steven L. Shafer, 2026-12-12: "Assume that overdose and underdose are equally bad"; the first build penalized only the top);
+- for the maintenance: its steady-state value against the target;
+- the change penalty: `lambda (d_k - d_{k-1}) / d_max` for each neighboring pair.
+
+The doses are bounded below by 0 and above by the maximum dose, per dose and per day `[decision 6]`.
+
+The search is `bayesianSearch()` (`R/bayesian.R`), the Bayesian update's own Gauss-Newton search with Levenberg-Marquardt damping and an active set at the bounds. It suits this problem for the same reason it suits the update: the objective is a sum of squares. One search serves every drug.
+
+### A linear drug takes one step
+
+For a drug that is linear in its doses, the concentration is the history plus a sum of segment responses:
+
+    C(t) = C_history(t) + sum over k of d_k u_k(t)
+
+where `u_k` is the concentration that segment `k` gives at a dose of 1. Every metric in the table except the INR is linear in `C`, so the residuals are linear in `d`. The Jacobian is the matrix of the `u_k`'s metrics, exactly and everywhere, and the search converges in one step. It costs `K + 1` simulations: the history alone, and one per segment, each with every row present so that every dose time is on the engine's time line. This is the same basis `suggest()` builds. After that, every evaluation is a matrix product.
+
+### A nonlinear drug takes several, and the engine says which it is
+
+The tool does not consult a list of nonlinear drugs. After the first step it simulates the schedule it found and compares the result with the linear prediction, as `suggest()` already compares the rounded regimen with the sum of its curves. If the two agree, the drug was linear and the search is done. If not, the search continues, with the Jacobian taken by finite differences about the current schedule: `K + 1` simulations per iteration.
+
+The engine decides which case applies, which matters because it varies with the patient and the settings:
+- Lamotrigine with valproate is linear in lamotrigine's dose. Valproate changes lamotrigine's clearance, but lamotrigine's dose does not change valproate.
+- Carbamazepine with the interactions on is nonlinear, because it induces its own clearance.
+- Phenytoin is nonlinear always.
+
+By the engine features of the 41 models, read with `getDrugPK()` at a reference adult on the current master:
+- **Linear (one step):** every model but the ones below. That includes the transit chains (linezolid, tacrolimus), busulfan's course steps, isavuconazole's pulsed release and the metabolite-forming drugs (amiodarone, clozapine).
+- **Nonlinear always:**
+  - phenytoin, voriconazole and fluorouracil (Michaelis-Menten);
+  - warfarin (the INR).
+- **Nonlinear with the interactions on:** carbamazepine (autoinduction). Its partners in the interactions (ethosuximide, lamotrigine, phenobarbital, valproate) are linear in their own dose as victims only. Phenytoin is nonlinear on its own already.
+
+### Time
+
+A schedule is computed while the clinician waits, so it shares the update's limit of `BAYES_MAX_SECONDS` (30 s) and says so if it runs out.
+
+- **Linear drugs** are fast. The amiodarone example below built its basis of 10 simulations over 16 weeks in 0.85 s, and 0.09 s for the second case once the code was warm.
+- **Nonlinear drugs** cost `K + 1` simulations per iteration. Phenytoin with eight weekly segments over eight weeks took 0.48 s per simulation here, so each iteration takes about 4 s and five iterations come close to the limit. Phenytoin's schedules will need fewer segments, a shorter horizon or a faster engine.
+- **The antiseizure interactions** multiply each simulation by the drugs they connect. A schedule there may need fewer segments, or must say it ran out of time.
+
+### Rounding to doses that can be given
+
+A continuous dose of 829 mg/day cannot be given. The doses are rounded to practical steps (the tablet strengths, half tablets, a vial's increment). Steven L. Shafer, 2026-12-12: "Round to be as close to the target as possible. Assume that overdose and underdose are equally bad. If they aren't, the clinician can change the actual dose by whatever unit the pill size permits. For intravenous drugs, doses can be more precisely adjusted, of course." So the rounded schedule is the one, of all the schedules on the steps, that the fit's own measure puts closest to the target. It may rise where the fit's doses fall: after the level in the example below, one week of 300 mg/day in a schedule of 200 is closer than 200 throughout. He declined a rule that would keep the rounded doses in the direction of the unrounded ones.
+
+The search (`tdmScheduleRoundClosest()`) first tries every combination of the step below and the step above each fitted dose, and improves the best by moving one dose a step, or one up and another down. That alone missed the closest schedule in 6 of 300 random problems built to be hard, so a sphere search follows: the objective's squares, without its one-sided terms, are a quadratic that is never more than the objective, and Schnorr and Euchner's enumeration on its QR visits every schedule on the steps that could be closer than the best so far and measures it. That proves the result the closest. It agreed with brute force on all 300 problems and on the 262,144 schedules near the example's, and sixteen segments take about a second. It stops after `TDM_SCHEDULE_ROUND_NODES` schedules, and the dialog then says the rounding was not shown to be the closest; no case tried has reached it.
+
+The step, and the dose limits, come from a column of the targets table where one is recorded, and are otherwise typed `[decision 6]`.
+
+The rounded schedule is then simulated once more, as the engine runs it. That simulation reports what the dialog shows: the share of the window in the band, the highest concentration, and any time above the band's top.
+
+## A worked example: amiodarone
+
+These numbers come from a prototype of the method above. It was a scratch script, not the tool, and its numbers illustrate the method; they are not a recommendation. The tool as built (phase 1) adds the maintenance's steady state to the objective, which the prototype left out. It therefore gives a slightly different first case, pinned by `test-tdm-schedule.R`:
+- the schedule is 800 mg/day for three weeks, then 700, 600 (two weeks), 500, and 400 from week 8;
+- it keeps every reading in the band from day 21, the highest 1.58 mg/L;
+- it settles at 1.71 mg/L.
+
+The first build rounded in time order and gave 900 mg/day for two weeks, then 800, 700, 600 (two weeks), 500 (two weeks) and 400, the highest 1.62: farther from the target by the fit's measure (0.0219 against 0.0205). The second case is below.
+
+- **The patient:** a 70 kg, 170 cm, 60-year-old man on Pollak 2000's model (`R/drugs_amiodarone.R`).
+- **The settings:**
+  - doses in `mg/day PO`, changing weekly;
+  - target 1.5 mg/L (the range's Typical), band 1.0 to 2.5 mg/L;
+  - doses rounded to 100 mg/day (half of the label's 200 mg tablet), the maximum 1600 mg/day, the top of the label's loading range;
+  - a light change penalty.
+
+**Starting therapy, on the population model.** Weekly segments for eight weeks, then maintenance; reach 1.5 mg/L by day 21; hold to day 112. The tool's schedule:
+
+| Weeks | 1-3 | 4 | 5-6 | 7-8 | 9 on |
+|---|---|---|---|---|---|
+| mg/day | 800 | 700 | 600 | 500 | 400 |
+
+The predicted concentration:
+- weekly from week 1: 1.11, 1.30, 1.48, 1.50, 1.49, 1.58, 1.53, 1.58, 1.49, 1.51 ... 1.59 mg/L at week 16;
+- in the band throughout from day 21, never above 1.59;
+- settling at 1.72 mg/L on the 400 mg/day maintenance (day 600).
+
+The taper emerges from the fit: as the large peripheral volume (V2/F 12,700 L) fills, each week needs less to hold the same concentration. The tool did not set the taper's steps; the fit found them. For comparison, the label (CORDARONE, revised 10/2018, section 2) loads with 800 to 1600 mg/day for one to three weeks, reduces to 600 to 800 mg/day for one month, and then gives the maintenance dose, usually 400 mg/day. A regimen within those ranges, 1200 mg/day for two weeks, 800 for four, then 400, gives the same patient 1.66 to 2.07 mg/L over the first six weeks and 1.63 to 1.68 after: in the band, and above the target.
+
+**After a level.** Suppose the patient was given that label-range regimen, and a level at day 28 leads the update to a clearance 0.6 times the model's. The estimate is assumed here, not fitted. In that individual the concentration at day 28 is 2.21 mg/L. Continued, the regimen reaches 2.59 mg/L at day 42, above the band, and on the 400 mg/day maintenance it climbs back to 2.52 at day 140 and settles at 2.86.
+
+The tool, from day 28, reaching the target by day 35 and holding it to day 140, gives **200 mg/day from day 28, 300 for the week from day 42, then 200**. Its unrounded fit was 170 mg/day for the first week, to let the level fall, and about 220 after that. The rounded schedule holds 1.46 to 1.62 mg/L from day 35 and settles at 1.43. The first build rounded in time order and gave 200 throughout (1.44 to 1.46 mg/L), which is 10% farther from the target by the fit's measure: the week of 300 makes up for 200 being below the fit's 220, and amiodarone's long half-life carries it forward. The doses of days 0 to 28 are untouched, so the update's fit to the day 28 level stands as it was.
+
+## The Bayesian side
+
+**The schedule starts at or after the last level of the drug.** A schedule that started earlier would replace doses the update fitted, so the dialog refuses it, and says why.
+
+**The history is kept.** Apply removes only the drug's rows at or after the start time: they are the plan being replaced. It then writes the schedule through `commitDoseTable()`, which already refuses while the dose grid holds unapplied edits. Undo does not take it back: a write to the committed table starts the draft's history afresh, as every dialog's write does (CodeRabbit on PR 1267, which found the earlier "Undo takes it back" false).
+
+**The fit is not redone when the future changes.** Until 2026-12-11 it was. `bayesianUpdateDrugs()` cached each fit under a key that held the whole dose table of the relevant drugs. Adding doses after the last level therefore changed the key and ran the fit again, which cost up to 30 seconds and gave the same answer.
+
+The fit simulates only to a minute past the last level, and `simCpCe()` simulates no dose at or after that. Every engine is causal:
+- the scheduled repeats run forward from their rows;
+- a later scheduled row replaces a schedule only from its own time;
+- the TCI controller plans forward;
+- course steps, dose phases and dose occasions are set by doses before them.
+
+Since Shafer's word that day ("Fix the Bayesian fit cache key now"), the fit is given, and keyed on, only the doses and events before that minute (`bayesianFitTables()` in `R/bayesian.R`). A drug dosed only after the last level is no longer part of the fit, even with the antiseizure interactions on. Two things still read the whole table:
+- the check that the drug has been dosed before its levels;
+- whether the pump runs on the library's model. A TCI target set after the last level is still planned on that model.
+
+The tests in `test-bayesian.R` check that a later dose, a later bypass, a later interacting drug and a later target each leave the estimate as it was without searching again. They also check that the fit given the whole table reaches the same estimate: exactly, or within 3e-11 where a bypass event after the last level sends the simulation down the event engine.
+
+**What the schedule inherits from the update.** The schedule is computed for the most likely patient, so it is only as good as the update's estimate.
+- **The generic prior.** The update still uses one prior for every drug. Step 3 of the review (`docs/bayesian-tdm-review.md`) gives the monitored drugs their published priors.
+- **Warfarin's sensitivity.** The update estimates clearance and volume only, but warfarin's INR depends on its sensitivity, which Bayesian INR tools estimate (EC50). A warfarin schedule fitted to a wrong sensitivity is confidently wrong.
+- **Phenytoin's Km.** For phenytoin it is Km, which Bayesian practice since 1981 estimates. The step from dose to level is steep there, so an error in Km is magnified.
+
+Step 2 of the review lets each model declare what it updates. **It should come before the tool offers phenytoin and warfarin.** `[decision 7]`
+
+**Prodrugs, products and metabolites.** The target is on the measured drug's plotted concentration, and the dose is in the unit chosen. A prodrug dosed in its own unit (`mg PO mofetil`, `mg PO valganciclovir`) and a parent that forms a metabolite work without change, because the tool simulates the drug as the plot does. A combination product (Zosyn, measured as piperacillin) needs the schedule written in the product's rows, and phase 1 does not offer it (below).
+
+## The dialog
+
+**Suggest a schedule...** sits in the Bayesian Updating panel, under the measurements, since its inputs are the levels and the fitted patient there `[decision 2]`. Its dialog asks for:
+- **Drug.** The drugs in the dose table. A measured drug is marked as updated; an unmeasured one is dosed on the population model.
+- **Start at.** A time in the dose table's format. The default is the next dose time of the drug's running schedule after its last level, or the last level itself.
+- **Dose unit.** The drug's own units. The default is the unit of its latest row.
+- **Dose changes.** Every dose, day, week or two weeks; and the time the maintenance starts.
+- **Target.** Metric, value, and the band's limits, with the defaults from `tdmTargets.csv` or the therapeutic range, and the source named.
+- **Reach by, hold to.**
+- **Dose step and maximum.**
+
+**Suggest** shows:
+- the schedule as a table, with equal neighboring segments joined into one line ("800 mg/day for 3 weeks");
+- the predicted metric at each target time, against the band;
+- the predicted curve drawn on the main plot as a companion line, `<drug> (suggested schedule)`, as the population line is drawn now `[decision 8]`.
+
+**Apply** writes the schedule. **Cancel** removes the companion line.
+
+The dialog's inputs are kept out of the bookmark, as Suggest Dosing's are. The written schedule travels in the dose table as any rows do.
+
+A help page, `inst/app-help/models/tdm-schedule.md`, explains the method. It should be explicit that the schedule is for the most likely patient, and that the next level is what corrects it. A teaching scenario, amiodarone started and then adjusted after a level, would show both halves.
+
+## What this design leaves for later
+
+- **Uncertainty.** A schedule for the most likely patient says nothing about the probability of landing in the band, and a schedule judged on that probability is what the literature calls risk-based dosing:
+  - Jelliffe and Bayard's multiple-model design;
+  - Maier and Huisinga's assimilation;
+  - posologyr's quantile targets.
+
+  It needs a posterior sample or grid, which is step 4 of the review; the schedule would follow as step 9. Until then the dialog says what the schedule assumes.
+- **When to measure next.** Steven L. Shafer, 2026-12-12: "After deciding a dose, ask if the clinician wants a suggestion for when the next level should be taken. Often it isn't necessary. For example, many drugs are taken at trough levels, before the next pill." So the suggestion is offered, not given: after the schedule is suggested, a box asks whether the clinician wants one. He asked for a sample rule to be built ("Yes, build a sample rule now", the same day), and it is `tdmScheduleNextLevel()`, which `[decision 11]` may replace. The rule as built: the time of day is where the drug's range is read (a trough just before a dose, lamotrigine 12 hours after one, amiodarone any time), and the day is the last of the first segment: the last of the target's readings at least a day (or half the first segment, if that is shorter) before the dose changes, so that the level checks the dose given and arrives in time to change the next one. For a schedule that is one maintenance dose, it is the first reading by which the target has gone 90% of the way from its first reading to its steady state, or the last before the hold-to time if it gets there later. The dialog gives the time, why, and the level the schedule predicts then, and marks it on the preview. Step 9 of the review is the principled version: the time at which a level would most narrow the forecast at the target time, which needs the posterior's spread (step 4).
+- **Intermittent infusions.** The library's scheduled intravenous units are boluses (`mg tid` is a bolus every 8 h). Vancomycin over an hour, or an aminoglycoside over 30 minutes, cannot be written as a schedule. A trough or AUC barely notices; a peak does. A scheduled infusion unit (`mg q12h over 60 min`) would be needed before peaks are targeted `[decision 9]`.
+- **Extended intervals.** No drug offers q36h or q48h, which vancomycin and the aminoglycosides use in renal failure. A schedule that would choose the interval as well as the dose would need them.
+- **A weekly pattern.** Warfarin is prescribed as a weekly total spread over the days ("5 mg daily, 7.5 mg on Mondays and Fridays"). A segment of one daily dose cannot say that, and a step fine enough to hit the weekly total can make a daily dose no tablet gives.
+
+## Phases
+
+1. **Linear drugs, concentration targets.** *Built 2026-12-11; see below.*
+   - Metrics: curve, trough, time after the dose and average, on the drugs with a drawn range: amiodarone, digoxin, carbamazepine (interactions off), clozapine, cyclosporine, ethosuximide, everolimus, lamotrigine, levetiracetam, linezolid, phenobarbital, sirolimus, tacrolimus, theophylline, valproate.
+   - All units, the dialog, the preview, Apply.
+2. **AUC targets.**
+   - `tdmTargets.csv`, with each target's source read.
+   - Vancomycin (AUC24), busulfan, carboplatin and 5-fluorouracil (course AUC), mycophenolate.
+3. **Nonlinear drugs.**
+   - Gauss-Newton beyond the first step, for voriconazole, then phenytoin and warfarin once step 2 of the review lets their models update Km and EC50.
+   - The interactions on.
+4. **Uncertainty.** The probability of being in the band, then a risk-based schedule and advice on sampling (review steps 4 and 9).
+
+## Tests
+
+- **The method against independent solutions.** A one-compartment drug's schedule against the closed-form trough and steady state: the schedule hits them, and the linear prediction agrees with the engine's simulation to rounding.
+- **The history is kept.** Every row before the start time is identical after Apply. The update's estimate is unchanged and not recomputed.
+- **The refusals.** A start before the last level; a unit the drug does not offer; a target with no value; a time out.
+- **Rounding.** The rounded schedule is on the steps, and is the closest to the target of every schedule on the steps: against brute force on random problems built to be hard and on the example's neighborhood.
+- **Nonlinear.** Phenytoin and warfarin schedules hit their targets as the engine simulates them, within the tolerance the dialog reports.
+- **Amiodarone.** The worked example's schedule pinned, from both a fresh start and after a level.
+
+## Phase 1 as built
+
+Built 2026-12-11. The engine is `tdmSchedule()` in `R/tdm-schedule.R`, with no Shiny, and the dialog is `R/tdm-schedule-server.R`. The help page is `inst/app-help/models/tdm-schedule.md`, and the tests are `tests/testthat/test-tdm-schedule.R`.
+
+**What it does.** It follows the method above:
+- the basis of `K + 1` simulations;
+- each metric as a weighted sum of the concentration at a set of times, so that phase 2's AUC is one more set of weights;
+- least squares by `bayesianSearch()`;
+- rounding to the schedule on the steps closest to the target, proven by a sphere search (`tdmScheduleRoundClosest()`; the first build rounded in time order, re-fitting the later doses after each);
+- the rounded schedule simulated once more and compared with the sum of its segments.
+
+The rows it writes are the stops of what runs at the start, then the segments with equal neighbors joined. A schedule in the same lane as a running one (another frequency on that route, or any whole-day oral schedule) is not given a stop, since its first row replaces the running one.
+
+**Where it departs from the design.**
+- **One-off units (`mg`, `mg PO`) are not offered.** They come with phase 2's course AUCs (busulfan, an aminoglycoside course), where every dose is chosen and a dosing interval has to be typed as well.
+- **The preview is drawn in the dialog** (decision 8). The design proposed a companion line on the main plot; that is not built.
+- **Phase 1 refuses a nonlinear drug.** Phenytoin, voriconazole, 5-fluorouracil, the INR and ACT, and the dose-dependent absorptions are refused before anything is simulated (`tdmScheduleNonlinear()`). A drug the engine runs nonlinearly here (carbamazepine with the interactions on) is refused by the final comparison, at a tolerance of 0.1% of the target. Phase 3 continues the search for them.
+- **Combination products are not offered.** A product's components are simulated from rows written in the product's units, so a drug the dose table holds only as a component (amoxicillin in Augmentin) is not offered: Apply could remove only the component's own rows, and the product's would bring its doses back.
+- **A target-controlled infusion running at the start is refused.** The clinician is asked to stop it first.
+
+**From Devin's review of the pull request** (2026-12-12; nine findings, each reproduced before it was fixed, tests `tests/testthat/test-tdm-schedule-review.R`, each failing on the commit reviewed):
+- A schedule may start at the drug's last level only where it changes no dose given then: the update read the level after a dose given at its time, so changing that dose changed the fit the schedule was computed for. The default start is the next dose after the level.
+- A level read after each dose must be read within the dose's interval; past it the reading was the next dose's trough, described as the time typed.
+- A number field holding text that is not a number (`1,600`) is refused. It had been read as blank, which made a largest dose no limit.
+- The dialog's times are read as the dose table will write them, so a clock-time start typed as a fraction of a minute is not written a fraction early, beside the rate it replaces.
+- In minutes or hours, whose plots end at 24 hours, a schedule held past that is refused and the dialog asks for days: the rows past the plot's end were written and never simulated.
+- In a ventilated case that stops for unsustainable hypoxia, the target cannot be held past the stop, and the maintenance is judged no later (`tdmSchedule(stopTime =)`).
+- A drug held only as a combination product's component is not offered (above).
+- A concentration target of repeated doses is read at each dose's peak (below).
+- The rounding's sphere search lists no more values at a place than the nodes it has left: a step tiny against the doses put about 10^12 values in reach, and listing them held the worker.
+
+**From CodeRabbit's review of the pull request** (the same day; fourteen findings and four on the design, six of them Devin's too; each reproduced, tests in the same file and `tests/testthat/test-bayesian.R`):
+- Apply said "Undo takes it back", which is false: a write to the committed table starts the draft's history afresh. The dialog, the help page and this document no longer say it.
+- Apply refuses a schedule for a patient the update no longer fits as it did at Suggest: a level entered or changed behind the dialog, or one that reached the fit after Suggest read it.
+- The count of rows Apply replaces is taken from the rows Apply deletes, which include a row the simulation skips (a drug and a time with no dose).
+- A start within `SCHEDULE_TIME_TOLERANCE` after the last level is held to the same rule as a start at it, since the repeat cut of that tolerance would drop a repeat the level was read after.
+- One dose past the end is given to the metric, so that a trough just before a dose past the hold-to time is read.
+- The next level of an average target is the curve at the interval's middle, which a draw then would read, not the interval's mean.
+- The default reach-by time is held before the hold-to time when the year's end caps it.
+- The page's cover stays up when the server's busy message arrives before the click's own deferred step (`inst/www/app.js`).
+- The Bayesian fit is keyed on the rows at or before the last level, numbered afresh: a dose in the minute between the last level and the fit's horizon ran the fit again (`bayesianFitTables()`).
+
+**The decisions it takes provisionally**, each a constant or a default the dialog shows:
+- **1. Targets table:** none yet. The default target is the drawn therapeutic range, read through its `sampling` text (`tdmScheduleMetricFromSampling()`), in the session's units. Any other drug's target is typed.
+- **2. Where it lives:** a new dialog, **Suggest a schedule...**, in the Bayesian Updating panel.
+- **3. Segment length:** weekly when the plotted drug's terminal half-life is at least 3 days (`TDM_SCHEDULE_WEEKLY_HALF_LIFE`), daily otherwise. The other defaults:
+  - reach by: three segments after the start;
+  - hold to: the end of the plot, or at least seven segments;
+  - maintenance from: the segment midway between them.
+- **4. Change penalty:** `TDM_SCHEDULE_CHANGE_WEIGHT` 0.3, from the prototype.
+- **5. Loading:** one-sided, as designed. Before the reach-by time only a reading above the target counts.
+- **6. Dose step and limits:** typed. The step defaults to 2.5 in the place below the first digit of the dose in force at the start, in the unit (25 for 400 mg/day), or the latest dose where none is given by the start, and the largest dose defaults to none. The first build took the largest dose given, which for amiodarone is the 1200 mg/day loading dose: a step of 250 rounded a taper from 600 mg/day into 250, 500 for one week, then 250. The rounding itself is decided (Shafer, 2026-12-12): the closest to the target, overdose and underdose equally bad, with no rule on the doses' direction.
+- **7. Phenytoin and warfarin:** wait, as designed.
+- **8. The preview:** in the dialog, as above.
+- **10. A priori dosing:** offered. With no levels the dialog says the schedule is for the model's typical patient.
+
+Decision 9 (intermittent infusions) does not arise until peaks are targeted.
+
+**Further choices of Claude's**, each a constant in `R/constants.R`:
+- The steady state is judged five terminal half-lives after the maintenance starts, within the longest plot, and weighs as much as the whole window (`TDM_SCHEDULE_STEADY_WEIGHT` 1).
+- The band's top and bottom each weigh ten times the window (`TDM_SCHEDULE_BAND_WEIGHT`), and apply to the metric's own readings, so a trough band is not applied to peaks. A concentration target of repeated doses is also read at each dose's peak (`tdmSchedulePeakDelay()`: the time one dose alone peaks, 0 for a bolus), for the band's top and the highest only; its regular readings, every 1/240 of the window, passed between every dose.
+- The rounding tries every combination of the steps either side of the fit while there are at most 2^16 (`TDM_SCHEDULE_ROUND_BOX`), and its sphere search stops after 200,000 schedules (`TDM_SCHEDULE_ROUND_NODES`).
+- A trough is read one minute before the dose. "12 h after" a twice-daily dose is that trough.
+- A schedule has at most 16 segments (`TDM_SCHEDULE_MAX_SEGMENTS`), and gets 30 seconds (`TDM_SCHEDULE_MAX_SECONDS`).
+
+**Measured.**
+- The amiodarone start-of-therapy schedule (nine segments over 16 weeks, the steady state at day 334) takes about 1.5 s, and about 3.5 s from the click to the answer in the app. From the click the page is covered and says "Executing lattice search. This may take a minute or two." (Shafer, 2026-12-12: "Clinicians will expect nearly instant answers from stanpumpR ... so the user doesn't think it is broken"; `data-working-text` on the button, `inst/www/app.js`).
+- The after-a-level case takes 1.3 s, and lamotrigine with valproate and the interactions on 1.1 s.
+- The linear check's discrepancy is 1e-15 to 2e-13 of the target on every linear case tried. The vancomycin schedule's curve agrees with an independent eigen-solution of its rows to 1e-6.
+
+## Decisions for Shafer
+
+1. **A targets table.** Add `inst/extdata/tdmTargets.csv` for the metrics a band cannot carry (AUC, a peak, the time after a dose), each read in a stated source, starting with vancomycin's AUC24, busulfan and the aminoglycosides' peak. Or should these targets only ever be typed by the clinician?
+2. **Where it lives.** A new dialog from the Bayesian Updating panel, with Suggest Dosing left as the intravenous effect-site tool. Or a second mode of Suggest Dosing?
+3. **Default segment length.** By half-life (weekly for amiodarone, daily for vancomycin), or always typed?
+4. **The change penalty.** A small penalty on each change, so that the schedule changes only when it must. How strongly to prefer fewer changes is a matter of clinical taste.
+5. **The loading rule.** Before the reach-by time, penalize only rising above the target and above the band's top. Or should loading be allowed to overshoot the target within the band, as the label's amiodarone regimen does?
+6. **Dose steps and limits.** Typed in the dialog, or recorded per drug (tablet strengths, maximum daily dose) from the labels in `papers/labels/`? (The rounding itself is decided: the closest to the target.)
+7. **Phenytoin and warfarin wait** for step 2 of the review (Km, EC50), so that their schedules are not built on the wrong parameter.
+8. **The preview on the plot.** Draw the suggested schedule as a companion line before Apply, or show it only in the dialog?
+9. **Intermittent infusions.** Add scheduled infusion units (`mg q12h over 60 min`) before peaks are targeted?
+10. **A priori dosing.** Offer the tool for a drug with no levels, on the population model? It costs nothing extra, and it is how vancomycin is started.
+11. **When to take the next level.** Offered after the schedule, at the clinician's request (Shafer, 2026-12-12), and built as a sample rule (*When to measure next*): the range's sampling point, on the last day of the first segment, or 90% of the way to steady state for a single maintenance dose. Is that the rule?

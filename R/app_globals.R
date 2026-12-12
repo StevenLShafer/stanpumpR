@@ -40,6 +40,14 @@ bookmarksToExclude <- c(
   # The Bayesian Updating table, saved by onBookmark() as measurements
   "bayesTable",
   "bayesClear",
+  # The Suggest a schedule dialog (R/tdm-schedule-server.R): what it writes
+  # travels in the dose table, as any rows do
+  "tdmScheduleOpen", "tdmScheduleDrug", "tdmScheduleDrug-selectized", "tdmScheduleStart",
+  "tdmScheduleUnits", "tdmScheduleUnits-selectized", "tdmScheduleChange",
+  "tdmScheduleChange-selectized", "tdmScheduleMaintenance", "tdmScheduleMetric",
+  "tdmScheduleMetric-selectized", "tdmScheduleAfter", "tdmScheduleTarget", "tdmScheduleLower",
+  "tdmScheduleUpper", "tdmScheduleReachBy", "tdmScheduleHoldTo", "tdmScheduleStep",
+  "tdmScheduleMax", "tdmScheduleSuggest", "tdmScheduleApply", "tdmScheduleNextLevel",
   "editThresholds",
   "plotContainer_full_screen",
   "thresholdEditsOK",

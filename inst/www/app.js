@@ -418,6 +418,25 @@ function setCookie(name, value, days) {
 // the cover takes the focus when it lifts, as it would have without it.
 var WORKING_COVER_DELAY = 3000;
 var WORKING_COVER_TEXT = 'Working. This may take a minute or more.';
+// A button whose work is known to take a while says so on its
+// data-working-text, and a click on it puts the cover up at once with those
+// words, not WORKING_COVER_DELAY later (Steven L. Shafer, 2026-12-12, of
+// Suggest a schedule: "Clinicians will expect nearly instant answers from
+// stanpumpR. When TDM is searching for a recommendation, consider blocking
+// the UI with something that says 'executing lattice search - this may take
+// a minute or two' so the user doesn't think it is broken").  If the server
+// never takes up the click (no shiny:busy within WORKING_CLICK_WAIT), the
+// cover comes down rather than stay up for good.
+var WORKING_CLICK_WAIT = 3000;
+var workingText = null;
+var workingClickTimer = null;
+// Between shiny:busy and shiny:idle; and whether the server took up a click
+// before the click's own deferred step ran (the busy message can arrive
+// first, and then the fallback must not take the cover down while the work
+// runs: CodeRabbit on PR 1267)
+var workingBusy = false;
+var workingClickPending = false;
+var workingClickTaken = false;
 var workingTimer = null;
 var workingUp = false;
 var workingInert = [];
@@ -476,7 +495,7 @@ function showWorkingCover() {
   spinner.className = 'spinner-border';
   spinner.setAttribute('aria-hidden', 'true');
   var text = document.createElement('p');
-  text.textContent = WORKING_COVER_TEXT;
+  text.textContent = workingText || WORKING_COVER_TEXT;
   card.appendChild(spinner);
   card.appendChild(text);
   cover.appendChild(card);
@@ -508,6 +527,11 @@ function hideWorkingCover() {
     clearTimeout(workingTimer);
     workingTimer = null;
   }
+  if (workingClickTimer !== null) {
+    clearTimeout(workingClickTimer);
+    workingClickTimer = null;
+  }
+  workingText = null;
   if (workingObserver) {
     workingObserver.disconnect();
     workingObserver = null;
@@ -544,15 +568,53 @@ WORKING_BLOCKED_EVENTS.forEach(function(type) {
   window.addEventListener(type, workingBlock, true);
 });
 
+// The user's own click on such a button; after the click's own handlers,
+// so that Shiny has sent the button's input first
+document.addEventListener('click', function(e) {
+  if (!e.isTrusted || workingUp) return;
+  var button = e.target instanceof Element ? e.target.closest('[data-working-text]') : null;
+  if (!button || button.disabled) return;
+  workingText = button.getAttribute('data-working-text');
+  workingClickPending = true;
+  workingClickTaken = false;
+  setTimeout(function() {
+    workingClickPending = false;
+    // Taken up and already finished: nothing to cover
+    if (workingClickTaken && !workingBusy) {
+      workingText = null;
+      return;
+    }
+    if (workingTimer !== null) {
+      clearTimeout(workingTimer);
+      workingTimer = null;
+    }
+    showWorkingCover();
+    // The fallback only while the server has not taken the click up
+    if (!workingBusy) workingClickTimer = setTimeout(hideWorkingCover, WORKING_CLICK_WAIT);
+  }, 0);
+});
+
 $(document).on('shiny:busy', function() {
+  workingBusy = true;
+  if (workingClickPending) workingClickTaken = true;
+  if (workingClickTimer !== null) {
+    clearTimeout(workingClickTimer);
+    workingClickTimer = null;
+  }
   if (workingTimer === null && !workingUp) {
     workingTimer = setTimeout(showWorkingCover, WORKING_COVER_DELAY);
   }
 });
-$(document).on('shiny:idle', hideWorkingCover);
+$(document).on('shiny:idle', function() {
+  workingBusy = false;
+  hideWorkingCover();
+});
 // A session that ended while busy shows Shiny's own reload prompt, which must
 // not be covered
-$(document).on('shiny:disconnected', hideWorkingCover);
+$(document).on('shiny:disconnected', function() {
+  workingBusy = false;
+  hideWorkingCover();
+});
 
 // Continue in GasEngineR (the Export panel, R/app_ui.R): the page's query
 // string is its bookmark, which GasEngineR reads (R/gasEngineLink.R).  The
