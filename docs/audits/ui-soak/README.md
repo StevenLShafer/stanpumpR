@@ -224,11 +224,17 @@ by telling its auditor to quote the **Source** tooltip and to **stop if it
 still reads `soak build 1`**, because retesting round 1 against round 1's build
 produces findings that are already known. So, in order:
 
-1. Merge the round-1 fixes to master.
+1. Bump `soakBuild` to 2 in `inst/extdata/deploy.json`, with `soakPublished`
+   set to the day of the republish, and merge that to master with the round-1
+   fixes. **The label is published, not applied afterwards**: the soak builds
+   from the repository, so a label bumped after the republish is not in the
+   build the auditors see, the tooltip still reads `soak build 1`, and every
+   one of them is told to stop there (CodeRabbit's review of PR 1269, which
+   caught this order the wrong way round).
 2. Republish the soak from master. This destroys any live session there, which
    is why it waits for a gap between rounds.
-3. Bump `soakBuild` to 2 in `inst/extdata/deploy.json`, with `soakPublished`
-   set to the day it was republished, so the tooltip names the build.
+3. Open the soak and read the **Source** tooltip. It must say `soak build 2`
+   before anyone is told the round has started.
 4. Tell the three auditors the prompt is there. They were told in round 1 not
    to poll for it.
 

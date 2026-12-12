@@ -81,3 +81,101 @@ test_that("the series a normalization is about is drawn (gemini F-06)", {
                  identical(lt$effectsiteLinetype, "blank"))
   }
 })
+
+# --- Devin's review of PR 1269, each reproduced before it was fixed ---------
+
+test_that("a surname before a scientific abbreviation still links", {
+  # The lean body mass scenario's column headings are two investigators'
+  # surnames in front of an abbreviation, and both lost their links when a
+  # run of capitals alone was enough to refuse one.
+  for (s in c("James LBM (kg)", "Al-Sallami FFM (kg)")) {
+    for (ctx in c("prose", "citation")) {
+      out <- helpLinkInvestigators(s, context = ctx)
+      expect_true(grepl("investigator-link", out, fixed = TRUE),
+                  info = paste(s, ctx))
+    }
+  }
+  # and the citation it was built for is still refused, in both contexts,
+  # because a drug page prints its model source as a citation and a narrative
+  # may name the same paper in prose
+  for (ctx in c("prose", "citation")) {
+    out <- helpLinkInvestigators("Lim EHT, et al. Intensive Care Med Exp 2023;11:37.",
+                                 context = ctx)
+    expect_false(grepl("lim-h", out, fixed = TRUE), info = ctx)
+  }
+  # the right Lim still links
+  expect_true(grepl("lim-h", helpLinkInvestigators("Lim HS, et al. 2013.",
+                                                   context = "citation"), fixed = TRUE))
+})
+
+test_that("a drug with no effect site has no zero curve to normalise", {
+  # mepivacaine has no effect site, so its effect-site column is NA at every
+  # point; both series normalised to a peak effect site were coming back as
+  # real zeros, which the plot draws as a flat line at 0% once the series a
+  # normalisation is about is drawn whatever the line type.
+  DT <- data.frame(Drug = "mepivacaine", Time = 0, Dose = 600, Units = "mg RA",
+                   stringsAsFactors = FALSE)
+  d <- simulateDrugsWithCovariates(DT, weight = 70, height = 170, age = 35,
+                                   sex = "male", maximum = 480,
+                                   events = eventTableInit,
+                                   plotRecovery = FALSE)[["mepivacaine"]]
+  expect_true(all(is.na(d$wide[["Effect Site"]])))
+  site <- as.character(d$results$Site)
+  for (st in c("CeNormCe", "CpNormCe")) {
+    y <- d$results$Y[site == st]
+    expect_true(length(y) > 0, info = st)
+    expect_true(all(is.na(y)), info = st)
+  }
+  # the drug's own plasma curve, and its normalisation to its own peak, are
+  # untouched: only what is normalised to a peak that does not exist is NA
+  cp <- d$results$Y[site == "CpNormCp"]
+  expect_true(length(cp) > 0)
+  expect_true(any(cp > 0))
+})
+
+# --- CodeRabbit's review of PR 1269 ----------------------------------------
+
+test_that("a clock dose anywhere in the table keeps the events on clock", {
+  # the decision is about what the user has expressed, so one clock time is
+  # enough wherever it sits among the doses
+  expect_equal(eventTimesForStart(60, "08:00", "07:30", doses = c("0", "30", "08:00")), 90)
+  expect_equal(eventTimesForStart(60, "08:00", "07:30", doses = c("08:00", "30")), 90)
+  expect_equal(eventTimesForStart(60, "08:00", "07:30", doses = c("0", "30")), 60)
+})
+
+test_that("a clock dose typed but not applied still holds the events (CodeRabbit)", {
+  # The grid keeps an edit in the draft until Apply, so a clock time already
+  # typed was invisible to the decision: the events were anchored, Apply then
+  # committed a dose that keeps its wall clock, and the two parted company.
+  skip_if_not_installed("shiny")
+  oldConfig <- .sprglobals$config
+  .sprglobals$config <- DEFAULT_CONFIG
+  on.exit(.sprglobals$config <- oldConfig, add = TRUE)
+  inputs <- list(
+    timeUnits = "minutes", timeMode = "clock", referenceTime = "08:00",
+    maximum = "1440", plotWidth = 800, yaxisHeight = 200,
+    plasmaLinetype = "blank", effectsiteLinetype = "solid",
+    weight = 70, weightUnit = "1", height = 170, heightUnit = "1",
+    age = 40, ageUnit = "1", sex = "male", showThreshold = FALSE,
+    normalization = "none", typical = "Range", logY = FALSE)
+  shiny::testServer(app_server, {
+    do.call(session$setInputs, inputs)
+    # committed: a plain offset, so nothing here is a clock time
+    session$env$setDoseTable(
+      data.frame(Drug = "propofol", Time = "0", Dose = "1", Units = "mg",
+                 stringsAsFactors = FALSE),
+      timeFormat("minutes", "clock"))
+    session$flushReact()
+    # typed into the grid and NOT applied: a clock time
+    session$env$doseTableHistory()$do(
+      data.frame(Drug = "propofol", Time = "08:00", Dose = "1", Units = "mg",
+                 stringsAsFactors = FALSE))
+    session$flushReact()
+    eventTable(data.frame(Time = 60, Event = "Intubation",
+                          stringsAsFactors = FALSE))
+    session$setInputs(referenceTime = "07:30")
+    # the dose the user typed keeps its wall clock, so the event must too:
+    # 60 minutes after 08:00 is 90 minutes after 07:30
+    expect_equal(eventTable()$Time, 90)
+  })
+})

@@ -183,6 +183,57 @@ effect-site line would have met the same empty plot there. Not under "none",
 where both lines are the user's to blank. On HEAD,
 `setLinetypes("Peak plasma", "blank", "solid")` returned both blank.
 
+## The review of the fixes
+
+Devin reviewed the pull request that carried the three fixes and found three
+things. **Two of them were in the code written to answer round 1**, which is
+this program's documented pattern and the reason round 2 is told to exercise
+the neighbours of every fix rather than the fix alone. Both were reproduced
+before anything was changed, and both are fixed.
+
+- **A surname before a scientific abbreviation lost its link.** `James LBM (kg)`
+  and `Al-Sallami FFM (kg)` are the lean body mass scenario's column headings,
+  and a run of capitals alone was enough to refuse the link. The run must now
+  be followed by a comma or a full stop, which is what a citation does to its
+  initials and an abbreviation does not — so the fix holds in prose and in
+  citation alike, which matters because a drug page prints its model source as
+  a citation while a narrative names the same paper in prose.
+- **A drug with no effect site drew a flat zero curve under Peak effect site.**
+  A regression of the normalization fix, and a latent defect it exposed:
+  mepivacaine's effect site is NA at every point, but the two series
+  normalized to its peak came back as real zeros, which the blank line had
+  hidden. They are NA now, as the effect-site column itself is. An effect site
+  that exists and is zero everywhere still reads 0, since there the zero is
+  real.
+
+The third is not a regression and is not fixed: **a physiology event typed as a
+clock time loses it.** The Time field takes a clock time in clock mode and the
+event stores only minutes, so a clock-typed event is indistinguishable from an
+offset-typed one; where every dose is an offset the new rule anchors it, and it
+then moves in clock terms. The heuristic is right while the entry style is
+consistent and wrong where the user mixes the two. The complete fix is a record
+of the entry format on each event row — a change to `ET`, which the bookmark,
+the scenarios, the dialog and the workbook all carry — and it reopens the half
+of the question Shafer has not ruled on, so it is his.
+
+CodeRabbit reviewed the same pull request and found two more, both real and
+both cheap:
+
+- **A clock dose typed but not applied left the events anchored**, and Apply
+  then parted them: the decision read the committed table, but the grid keeps
+  an edit in the draft until Apply. The draft's times are read with the
+  committed table's now, since the question is whether the user has expressed
+  any dose as a wall-clock time. Red on the fix's own commit, by `testServer`.
+- **The round-2 steps in this folder's README republished the soak before the
+  build label was committed.** Not code, and the worst of the five in its
+  consequences: the soak builds from the repository, so the tooltip would
+  still have read `soak build 1`, and every round-2 prompt tells its auditor
+  to stop there. It would have burned the round.
+
+So of five findings against the fixes, **three were in the new code and one was
+in the instructions written beside it.** That is the pattern this program keeps
+producing, and it is the argument for round 2's second item.
+
 Not fixed, and why: the link restore is the host's (1); the unit toggles and
 the ventilation row after a weight change are rulings not yet given (3 and the
 CO₂ section); the .xlsx is upstream `openxlsx` (6); the quiet hour is a

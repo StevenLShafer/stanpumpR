@@ -669,12 +669,23 @@ app_server <- function(input, output, session) {
     if (is.null(old) || identical(old, start) || !isClockFormat(selectorFormat())) return()
     events <- eventTable()
     if (is.null(events) || nrow(events) == 0) return()
-    # The committed dose table's own times decide whether the events are
-    # anchored to the start or keep their clock time (eventTimesForStart()):
-    # the events have no record of the format they were typed in, and what
-    # must hold is that they keep their place against the doses.
+    # The dose table's own times decide whether the events are anchored to the
+    # start or keep their clock time (eventTimesForStart()): the events have
+    # no record of the format they were typed in, and what must hold is that
+    # they keep their place against the doses.
+    #
+    # The DRAFT counts as well as the committed table.  A dose typed into the
+    # grid stays in the draft until Apply, so a clock time the user has
+    # already typed was invisible here: the events were anchored, Apply then
+    # committed a dose that keeps its wall clock, and the two parted company
+    # (CodeRabbit's review of PR 1269 -- start 08:00, an event at 60 minutes,
+    # a dose of 08:00 typed and not applied, the start moved to 07:30: the
+    # event stayed at 08:30 while the dose stayed at 08:00).  The question is
+    # whether the USER has expressed any dose as a wall-clock time, so both
+    # answer it.  A draft clock dose deleted before Apply leaves the events on
+    # their clock times, which is what they did before this rule existed.
     moved <- eventTimesForStart(events$Time, old, start,
-                                doses = doseTable()$Time)
+                                doses = c(doseTable()$Time, doseTableDraft()$Time))
     if (identical(moved, as.numeric(events$Time))) return()
     events$Time <- moved
     eventTable(events)
