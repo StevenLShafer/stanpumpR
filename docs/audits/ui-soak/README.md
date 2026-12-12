@@ -207,3 +207,49 @@ lost when the connection closed."* That is the session-restore work surviving a
 genuine redeploy on Connect Cloud — the case Thomas Henthorn reported, and the
 half of it that had not been tested, since every earlier check had closed a
 connection rather than taken the server away.
+
+## Round 2
+
+The three prompts are written and sit in the auditors' own Drive folders as
+`prompt_chatgpt_2.md`, `prompt_devin_2.md` and `prompt_gemini_2.md`
+(2026-12-12). Each is built from that auditor's own round-1 report, not from a
+common template: its own findings with what reproduced and what did not, its
+own list of what it could not reach, and the neighbours of the three fixes.
+They are shorter than round 1's and lean on it — round 1's prompt stays in the
+folder, and the failure classes, rules of engagement and rules of evidence are
+not repeated.
+
+**Round 2 cannot start until the soak carries the fixes.** Every prompt opens
+by telling its auditor to quote the **Source** tooltip and to **stop if it
+still reads `soak build 1`**, because retesting round 1 against round 1's build
+produces findings that are already known. So, in order:
+
+1. Merge the round-1 fixes to master.
+2. Republish the soak from master. This destroys any live session there, which
+   is why it waits for a gap between rounds.
+3. Bump `soakBuild` to 2 in `inst/extdata/deploy.json`, with `soakPublished`
+   set to the day it was republished, so the tooltip names the build.
+4. Tell the three auditors the prompt is there. They were told in round 1 not
+   to poll for it.
+
+**What the prompts say that round 1's did not.** The link restore is named as
+the host's and as the one open finding round 2 cannot clear, so no auditor
+spends the round re-establishing it; the known-and-settled list has grown to
+nine items, each with the verdict and the reason; and the question each report
+must end on is narrowed from "would you move it" to "setting that aside, is
+there anything else in the way?"
+
+**The review budget is not even, deliberately.** ChatGPT and Devin get at most
+two reviews each, as round 1's section 11 said. Gemini gets up to five, because
+it spent none in round 1 — PubMed Central's download gate and its own sandbox's
+upload limit stopped all five — so section 8 is entirely unexercised by one of
+the three. That stays inside what round 1 already authorised (fifteen across
+three, of which ten were spent), but it is a spend, and it is Steven Shafer's
+to veto.
+
+**The keep-alive timer stays short.** `session_idle_seconds` is 300 on the soak
+so that the band can be exercised in three minutes rather than thirteen; the
+prompts say again that this is deliberate and that being left connected after
+the band appears is not a finding. Production is a different matter:
+`config.yml.sample` says 3600 for Connect Cloud, and the hour-long close both
+auditors measured is the host's own limit, not this setting.
