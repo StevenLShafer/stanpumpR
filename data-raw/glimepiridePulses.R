@@ -143,7 +143,9 @@ fitPulses <- function(n, offsets = seq(0.1, 0.9, by = 0.1)) {
 }
 
 args <- commandArgs(TRUE)
-if (!length(args)) args <- "24"
+# The shipped set is 256:0.5 (43 pulses kept; 192:0.5 kept 37 and only just
+# met the curve limit, 0.530%)
+if (!length(args)) args <- "256:0.5"
 for (a in args) {
   parts <- strsplit(a, ":", fixed = TRUE)[[1]]
   n <- as.integer(parts[1])

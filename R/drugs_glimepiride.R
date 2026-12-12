@@ -54,8 +54,9 @@
 # furosemide's method (the delays on the staircase of e^t g(t), the
 # fractions the exact minimax solution of a linear programme) against an
 # independent numerical integration of the exact Weibull system, pooled over
-# both genotypes Yoo fitted and creatinine clearances every 5 mL/min from 10
-# to 200, each normalised by its own peak, and held to hydrochlorothiazide's
+# both genotypes Yoo fitted, creatinine clearances across his studied range
+# (the model holds it there) and three body sizes (the volumes and Q x 0.75,
+# 1 and 1.33), each normalised by its own peak, and held to hydrochlorothiazide's
 # standard: 0.53% of the peak over the curve and 0.01% at the peak.
 # tests/testthat/test-drugs-glimepiride.R checks the result against its own
 # integration of the exact system, at the pulse times where the
@@ -140,9 +141,28 @@ GLIMEPIRIDE_WEIBULL_SHAPE <- 1.47  # gamma
 GLIMEPIRIDE_KA         <- 1.0      # /h, exact: the limit of 1 - exp(-(Ka t)^gamma)
 GLIMEPIRIDE_COHORT <- list(weight = 67.6, age = 23.1, men = 177, women = 0, height = 173.2)
 
-# The discretisation (header; data-raw/glimepiridePulses.R)
-GLIMEPIRIDE_PULSE_FRACTION <- NULL
-GLIMEPIRIDE_PULSE_DELAY    <- NULL   # minutes
+# The discretisation (header; data-raw/glimepiridePulses.R, run as
+# "256:0.5": 256 delays on the staircase, offset 0.5, of which the linear
+# programme keeps 43).  Pooled over both genotypes, Yoo's studied creatinine
+# clearances and three body sizes: 0.344% of the peak over the curve and
+# 0.0045% at the peak, about 65% and 45% of the standard.  The fractions are
+# printed to six places, so they are renormalised to sum to exactly 1.
+GLIMEPIRIDE_PULSE_FRACTION <- local({
+  f <- c(0.025686, 0.036141, 0.054485, 0.014230, 0.064060, 0.026278, 0.057129,
+         0.060955, 0.069439, 0.007987, 0.069151, 0.028853, 0.059081, 0.047858,
+         0.058477, 0.035113, 0.056787, 0.035096, 0.012467, 0.039244, 0.011113,
+         0.003703, 0.009450, 0.007758, 0.003567, 0.002321, 0.006722, 0.001284,
+         0.006001, 0.002337, 0.007402, 0.003986, 0.004856, 0.002892, 0.005714,
+         0.001675, 0.005195, 0.005391, 0.004137, 0.016890, 0.018556, 0.003035,
+         0.007499)
+  f / sum(f)
+})
+GLIMEPIRIDE_PULSE_DELAY <- c(7.5639, 14.8526, 24.2275, 31.0582, 36.6440, 43.6565, 49.6275, 56.5431,
+                             65.4644, 70.7545, 75.6651, 82.4900, 88.8232, 95.7507, 105.0263, 112.0737,
+                             121.4025, 131.2871, 136.1692, 145.0948, 151.6167, 154.0786, 156.5525,
+                             159.8736, 161.5453, 163.2253, 164.9142, 166.6128, 168.3218, 170.0420,
+                             172.6447, 175.2768, 177.9411, 179.7367, 182.4613, 185.2264, 187.0941,
+                             190.8924, 194.7830, 200.8154, 226.9642, 245.0504, 284.9039)   # minutes
 
 #' Glimepiride apparent oral clearance (Yoo 2011)
 #'
