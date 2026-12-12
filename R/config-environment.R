@@ -30,6 +30,7 @@ CONFIG_ENV_SETTINGS <- list(
   email_username                = "character",
   email_password                = "character",
   gas_engine_url                = "character",
+  deploy_notice_url             = "character",
   paper_review_shared_key       = "logical",
   paper_review_shared_key_limit = "numeric",
   paper_review_usage_email      = "character",

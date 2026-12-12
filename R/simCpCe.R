@@ -48,8 +48,18 @@ finishDrugSeries <- function(wide, PK, maximum, plotRecovery)
   maxRise <- max(plasmaRise)
   results$CpNormCp <- if (maxRise > 0) plasmaRise          / maxRise * 100 else 0
   results$CeNormCp <- if (maxCp > 0) results$"Effect Site" / maxCp * 100 else 0
-  results$CpNormCe <- if (maxCe > 0) results$Plasma        / maxCe * 100 else 0
-  results$CeNormCe <- if (maxCe > 0) results$"Effect Site" / maxCe * 100 else 0
+  # A drug with NO effect site has nothing to normalise to its peak, and 0 is
+  # not the honest answer: 0% of a peak that does not exist reads as a real
+  # measurement.  It was invisible while the normalisation blanked the line
+  # for such a drug, and became a flat zero curve once the series a
+  # normalisation is about was drawn whatever the line type (Devin's review of
+  # PR 1269, reproduced on the mepivacaine scenario: its effect site is NA at
+  # every point, and both of these came back as 37 rows of 0).  NA is what the
+  # effect-site column itself holds and what CeNormCp already gives, and
+  # simulationPlot() drops NA rows.  An effect site that EXISTS and is zero
+  # everywhere -- a dose of 0 -- still reads 0, since there the zero is real.
+  results$CpNormCe <- if (maxCe > 0) results$Plasma        / maxCe * 100 else if (ceAllNA) NA_real_ else 0
+  results$CeNormCe <- if (maxCe > 0) results$"Effect Site" / maxCe * 100 else if (ceAllNA) NA_real_ else 0
 
   # Calculate equispaced output
   xout <- equispaceTimes(maximum)

@@ -43,6 +43,19 @@ app_server <- function(input, output, session) {
     keepAlive <- keepAliveSettings(config)
     if (keepAlive$idle > 0) session$sendCustomMessage("stanpumpR-keepalive", keepAlive)
   })
+  # The notice before a deployment (R/session-restore.R).  The page polls the
+  # address for itself, so that a commit to master can warn every live session
+  # without redeploying the program that would have to carry the warning.
+  local({
+    notice <- deployNoticeUrl(config)
+    if (!is.null(notice))
+      session$sendCustomMessage("stanpumpR-deploy-notice",
+                                list(url = notice,
+                                     poll = DEPLOY_NOTICE_POLL_MS,
+                                     tail = DEPLOY_NOTICE_TAIL_MS,
+                                     ahead = DEPLOY_NOTICE_AHEAD_MS,
+                                     noteMax = DEPLOY_NOTICE_NOTE_MAX))
+  })
   # Keeping the case open is traffic and nothing more: the value restarts the
   # host's idle clock by being sent at all.
   observeEvent(input$keepAlive, ignoreInit = TRUE, {
@@ -669,7 +682,23 @@ app_server <- function(input, output, session) {
     if (is.null(old) || identical(old, start) || !isClockFormat(selectorFormat())) return()
     events <- eventTable()
     if (is.null(events) || nrow(events) == 0) return()
-    moved <- eventTimesForStart(events$Time, old, start)
+    # The dose table's own times decide whether the events are anchored to the
+    # start or keep their clock time (eventTimesForStart()): the events have
+    # no record of the format they were typed in, and what must hold is that
+    # they keep their place against the doses.
+    #
+    # The DRAFT counts as well as the committed table.  A dose typed into the
+    # grid stays in the draft until Apply, so a clock time the user has
+    # already typed was invisible here: the events were anchored, Apply then
+    # committed a dose that keeps its wall clock, and the two parted company
+    # (CodeRabbit's review of PR 1269 -- start 08:00, an event at 60 minutes,
+    # a dose of 08:00 typed and not applied, the start moved to 07:30: the
+    # event stayed at 08:30 while the dose stayed at 08:00).  The question is
+    # whether the USER has expressed any dose as a wall-clock time, so both
+    # answer it.  A draft clock dose deleted before Apply leaves the events on
+    # their clock times, which is what they did before this rule existed.
+    moved <- eventTimesForStart(events$Time, old, start,
+                                doses = c(doseTable()$Time, doseTableDraft()$Time))
     if (identical(moved, as.numeric(events$Time))) return()
     events$Time <- moved
     eventTable(events)
@@ -2279,6 +2308,26 @@ app_server <- function(input, output, session) {
       c(newDrugs, gasEntries)
     }, name = "drugs() reactive")
   })
+
+  # Suggest a schedule, from the Bayesian Updating panel (R/tdm-schedule.R,
+  # R/tdm-schedule-server.R; docs/tdm-dose-schedule.md): each read when the
+  # dialog acts, never here
+  tdmScheduleServer(input, output, session, list(
+    doseTable = function() doseTable(),
+    doseTableDraft = function() doseTableDraft(),
+    commitDoseTable = function(dt) commitDoseTable(dt),
+    doseTableFormat = function() doseTableFormat(),
+    referenceFor = function(format) referenceFor(format),
+    doseTableIV = function() doseTableIV(),
+    eventTableClean = function() eventTableClean(),
+    bayesUpdate = function() bayesUpdate(),
+    observations = function() bayes$observations(),
+    drugDefaults = function() drugDefaults(),
+    simulationBlocked = function() simulationBlocked(),
+    plotMaximum = function() plotMaximum(),
+    antiseizureInteractions = function() antiseizureInteractions(),
+    hypoxiaStop = function() hypoxiaStop()
+  ))
 
   # The drugs at nominal (normal) physiology, for the physiology ribbon
   # (R/physiologyRibbon.R; Shafer, 2026-11-25): simulated only while the

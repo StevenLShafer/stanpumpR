@@ -135,3 +135,74 @@ keepAliveSettings <- function(config = NULL)
   if (idle < SESSION_IDLE_SECONDS_MIN) return(list(idle = 0, warn = 0))
   list(idle = idle, warn = warn)
 }
+
+# THE NOTICE BEFORE A DEPLOYMENT
+#
+# Steven L. Shafer, 2026-12-11, as part of the Posit Connect Cloud soak:
+# "work through a mechanism on Posit Connect Cloud for letting users know that
+# a new deployment is coming.  Perhaps stanpumpR could check a file on GitHub.
+# If the file is present, the message could appear in the UI."
+#
+# Deploying destroys every live session, on shinyapps.io and on Connect Cloud
+# alike (measured on both, 2026-12-10), so a user teaching a case is cut off
+# with no warning.  The case itself is safe -- it is kept in the browser, and
+# the card that follows offers it back -- but being cut off mid-sentence in an
+# operating room is what Thomas Henthorn reported, and a minute's warning
+# turns it from a fault into a pause.
+#
+# The notice is read BY THE BROWSER, from the copy of inst/extdata/deploy.json
+# that GitHub serves at raw.githubusercontent.com, and not from the copy
+# installed beside the running program.  That is the whole point: a commit to
+# master changes what every live session says within one poll, while the
+# program itself is untouched.  Reading the installed copy would need a
+# deployment to announce a deployment.
+#
+# It is off unless config.yml (or STANPUMPR_DEPLOY_NOTICE_URL) names the
+# address, as gas_engine_url is, so a local run, a test and a PR preview make
+# no outbound request at all.  The browser sends no credentials and no
+# referrer with it, so nothing of the user or their case reaches GitHub; the
+# request says only that somebody, somewhere, is running stanpumpR.
+#
+# What comes back is untrusted, like every other value from the network: the
+# page validates its shape, holds its text to a length and writes it as text
+# and never as markup (inst/www/app.js).  A notice left in the file by mistake
+# stops warning DEPLOY_NOTICE_TAIL_MS after its time, so a forgotten entry
+# cannot nag for ever.
+
+# The address the page polls for a coming deployment, or NULL for none.
+#
+# Only an https address is allowed, and only one of ordinary length: the
+# setting is the operator's, but a setting read from the environment on a host
+# we do not control is still worth holding to what it is for, and a page given
+# "javascript:..." to fetch would be a hole opened by a typo.
+# The origin to allow in the page's connect-src, or NULL where no notice is
+# polled.  The page's Content-Security-Policy is `connect-src 'self'`
+# (R/app_ui.R, from the external audit of 2026-11-02), which the browser
+# enforces BEFORE it looks at the response's CORS headers, so a fetch of
+# another origin never leaves the page at all and the band never appeared
+# (Devin's review of PR 1268; the CORS end was checked and this end was not).
+#
+# Only the origin, and only the one the setting itself names, so the policy
+# says exactly what is reached and a fork or another host needs no change
+# here.  The widening is small and bounded: the host it names serves static
+# files over GET and has nothing that accepts or stores what a page sends it,
+# and with no setting the policy is unchanged.
+deployNoticeOrigin <- function(config = .sprglobals$config)
+{
+  url <- deployNoticeUrl(config)
+  if (is.null(url)) return(NULL)
+  # Already held to ^https://[unreserved and sub-delims]+$ by deployNoticeUrl,
+  # so the authority is what stands before the first "/", "?" or "#".
+  rest <- sub("^https://", "", url)
+  authority <- sub("[/?#].*$", "", rest)
+  if (!nzchar(authority) || !grepl("^[A-Za-z0-9.-]+(:[0-9]+)?$", authority)) return(NULL)
+  paste0("https://", authority)
+}
+
+deployNoticeUrl <- function(config = .sprglobals$config)
+{
+  url <- asScalarString(config$deploy_notice_url)
+  if (!nzchar(url) || nchar(url) > DEPLOY_NOTICE_URL_MAX) return(NULL)
+  if (!grepl("^https://[A-Za-z0-9._~:/?#@!$&'()*+,;=%-]+$", url)) return(NULL)
+  url
+}

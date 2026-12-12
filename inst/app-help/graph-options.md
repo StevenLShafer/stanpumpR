@@ -27,6 +27,6 @@ An option that applies to particular drugs is shown only while one of them is in
 
 ## Notes
 
-**Normalization hides a line.** Normalizing to peak plasma shows only the plasma line; normalizing to peak effect site shows only the effect-site line. This is intentional: the two would otherwise be normalized to different peaks and could not be compared.
+**Normalization hides a line.** Normalizing to peak plasma shows only the plasma line; normalizing to peak effect site shows only the effect-site line. This is intentional: the two would otherwise be normalized to different peaks and could not be compared. The line that is left is drawn whatever line style you chose for it, since it is the only one there is to see: the plasma line is blank to begin with, so before 12 December 2026 normalizing to peak plasma emptied the plot instead.
 
 **Line styles and the emailed slide.** The styles you choose are the ones that appear on the emailed PowerPoint slide.

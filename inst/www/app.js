@@ -418,6 +418,25 @@ function setCookie(name, value, days) {
 // the cover takes the focus when it lifts, as it would have without it.
 var WORKING_COVER_DELAY = 3000;
 var WORKING_COVER_TEXT = 'Working. This may take a minute or more.';
+// A button whose work is known to take a while says so on its
+// data-working-text, and a click on it puts the cover up at once with those
+// words, not WORKING_COVER_DELAY later (Steven L. Shafer, 2026-12-12, of
+// Suggest a schedule: "Clinicians will expect nearly instant answers from
+// stanpumpR. When TDM is searching for a recommendation, consider blocking
+// the UI with something that says 'executing lattice search - this may take
+// a minute or two' so the user doesn't think it is broken").  If the server
+// never takes up the click (no shiny:busy within WORKING_CLICK_WAIT), the
+// cover comes down rather than stay up for good.
+var WORKING_CLICK_WAIT = 3000;
+var workingText = null;
+var workingClickTimer = null;
+// Between shiny:busy and shiny:idle; and whether the server took up a click
+// before the click's own deferred step ran (the busy message can arrive
+// first, and then the fallback must not take the cover down while the work
+// runs: CodeRabbit on PR 1267)
+var workingBusy = false;
+var workingClickPending = false;
+var workingClickTaken = false;
 var workingTimer = null;
 var workingUp = false;
 var workingInert = [];
@@ -476,7 +495,7 @@ function showWorkingCover() {
   spinner.className = 'spinner-border';
   spinner.setAttribute('aria-hidden', 'true');
   var text = document.createElement('p');
-  text.textContent = WORKING_COVER_TEXT;
+  text.textContent = workingText || WORKING_COVER_TEXT;
   card.appendChild(spinner);
   card.appendChild(text);
   cover.appendChild(card);
@@ -508,6 +527,11 @@ function hideWorkingCover() {
     clearTimeout(workingTimer);
     workingTimer = null;
   }
+  if (workingClickTimer !== null) {
+    clearTimeout(workingClickTimer);
+    workingClickTimer = null;
+  }
+  workingText = null;
   if (workingObserver) {
     workingObserver.disconnect();
     workingObserver = null;
@@ -544,15 +568,53 @@ WORKING_BLOCKED_EVENTS.forEach(function(type) {
   window.addEventListener(type, workingBlock, true);
 });
 
+// The user's own click on such a button; after the click's own handlers,
+// so that Shiny has sent the button's input first
+document.addEventListener('click', function(e) {
+  if (!e.isTrusted || workingUp) return;
+  var button = e.target instanceof Element ? e.target.closest('[data-working-text]') : null;
+  if (!button || button.disabled) return;
+  workingText = button.getAttribute('data-working-text');
+  workingClickPending = true;
+  workingClickTaken = false;
+  setTimeout(function() {
+    workingClickPending = false;
+    // Taken up and already finished: nothing to cover
+    if (workingClickTaken && !workingBusy) {
+      workingText = null;
+      return;
+    }
+    if (workingTimer !== null) {
+      clearTimeout(workingTimer);
+      workingTimer = null;
+    }
+    showWorkingCover();
+    // The fallback only while the server has not taken the click up
+    if (!workingBusy) workingClickTimer = setTimeout(hideWorkingCover, WORKING_CLICK_WAIT);
+  }, 0);
+});
+
 $(document).on('shiny:busy', function() {
+  workingBusy = true;
+  if (workingClickPending) workingClickTaken = true;
+  if (workingClickTimer !== null) {
+    clearTimeout(workingClickTimer);
+    workingClickTimer = null;
+  }
   if (workingTimer === null && !workingUp) {
     workingTimer = setTimeout(showWorkingCover, WORKING_COVER_DELAY);
   }
 });
-$(document).on('shiny:idle', hideWorkingCover);
+$(document).on('shiny:idle', function() {
+  workingBusy = false;
+  hideWorkingCover();
+});
 // A session that ended while busy shows Shiny's own reload prompt, which must
 // not be covered
-$(document).on('shiny:disconnected', hideWorkingCover);
+$(document).on('shiny:disconnected', function() {
+  workingBusy = false;
+  hideWorkingCover();
+});
 
 // Continue in GasEngineR (the Export panel, R/app_ui.R): the page's query
 // string is its bookmark, which GasEngineR reads (R/gasEngineLink.R).  The
@@ -1177,6 +1239,11 @@ function keepAliveShow(left) {
     band.appendChild(clock);
     band.appendChild(button);
     document.body.appendChild(band);
+    // This band and the deployment notice share one place on the page, and
+    // only one is ever up: taking the slot here rather than leaving it to
+    // the notice's own ten-second render kept both visible in between, the
+    // notice being the wider of the two (CodeRabbit on PR 1268).
+    deployHide();
   }
   band.querySelector('.keepalive-clock').textContent = keepAliveClock(left);
 }
@@ -1198,11 +1265,244 @@ function keepAliveStop() {
   keepAliveHide();
 }
 
+// ---------------------------------------------------------------------------
+// THE NOTICE BEFORE A DEPLOYMENT (Steven L. Shafer, 2026-12-11, during the
+// Posit Connect Cloud soak: "work through a mechanism ... for letting users
+// know that a new deployment is coming.  Perhaps stanpumpR could check a file
+// on GitHub.  If the file is present, the message could appear in the UI.")
+// R/session-restore.R has the reasoning.  In short: deploying destroys every
+// live session on either host, so a case being taught is cut off with no
+// warning.  The case survives -- it is kept in this browser, and the card
+// that follows offers it back -- but a minute's warning turns being cut off
+// into a pause.
+//
+// The address is polled HERE rather than read from the installed program, so
+// that a commit to master warns every live session without redeploying the
+// program that would have to carry the warning.  Nothing is sent with the
+// request: no credentials, no referrer, so nothing of the user or their case
+// reaches the host serving it.
+//
+// What comes back is untrusted, like every value from the network: validated
+// for shape, held to a length, and written as text and never as markup.
+// ---------------------------------------------------------------------------
+
+var deployNotice = null;      // the settings the server sent, or null for off
+var deployPending = null;     // {at: ms, note: string} as last read, or null
+var deployTimer = null;
+var deployPollTimer = null;
+var deployFetching = false;
+// Re-rendered on this tick, so that the band reappears within seconds of the
+// keep-alive band going rather than at the next poll five minutes later.
+var DEPLOY_NOTICE_RENDER_MS = 10000;
+var DEPLOY_DISMISS_KEY = 'stanpumpR.deployDismissed';
+
+function deployNoticeStart(message) {
+  if (!message || typeof message.url !== 'string') return;
+  deployNotice = {
+    url: message.url,
+    poll: deployNumber(message.poll, 300000),
+    tail: deployNumber(message.tail, 7200000),
+    ahead: deployNumber(message.ahead, 2592000000),
+    noteMax: deployNumber(message.noteMax, 200)
+  };
+  deployFetch();
+  // Both handles are kept: an interval whose handle is thrown away cannot be
+  // stopped, and the settings arrive once per session but the page may be
+  // told twice.
+  if (deployTimer === null) {
+    deployPollTimer = setInterval(deployFetch, deployNotice.poll);
+    deployTimer = setInterval(deployRender, DEPLOY_NOTICE_RENDER_MS);
+  }
+}
+
+function deployNumber(x, fallback) {
+  var n = typeof x === 'number' ? x : Number(x);
+  return (isFinite(n) && n > 0) ? n : fallback;
+}
+
+// A failed fetch does nothing at all: no band, no message, no console noise.
+// This is a courtesy, and a host that cannot be reached must not become a
+// fault in the program.
+function deployFetch() {
+  if (!deployNotice || deployFetching || typeof fetch !== 'function') return;
+  deployFetching = true;
+  fetch(deployNotice.url, {
+    cache: 'no-cache',           // revalidate: the CDN holds it for minutes
+    credentials: 'omit',
+    referrerPolicy: 'no-referrer',
+    mode: 'cors'
+  }).then(function(r) {
+    if (!r.ok) throw new Error('refused');
+    return r.text();
+  }).then(function(text) {
+    // A body far larger than the file can be is not the file.
+    if (typeof text !== 'string' || text.length > 20000) throw new Error('long');
+    deployPending = deployRead(JSON.parse(text));
+    deployRender();
+  })['catch'](function() {
+    /* unreachable, refused, or not the file: nothing is claimed */
+  }).then(function() { deployFetching = false; },
+          function() { deployFetching = false; });
+}
+
+// What the file is allowed to say.  pendingDeploy absent or null is the
+// ordinary state: no deployment announced.
+function deployRead(value) {
+  if (!deployNotice) return null;
+  if (!value || typeof value !== 'object') return null;
+  var p = value.pendingDeploy;
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
+  if (typeof p.at !== 'string' || p.at.length > 60) return null;
+  var at = Date.parse(p.at);
+  if (!isFinite(at)) return null;
+  // Further ahead than anyone plans a deployment, or long enough past its
+  // time that the deployment has been and gone: an entry left in the file by
+  // mistake stops warning rather than nagging for ever.
+  var away = at - Date.now();
+  if (away > deployNotice.ahead || away < -deployNotice.tail) return null;
+  var note = typeof p.note === 'string' ? p.note.slice(0, deployNotice.noteMax) : '';
+  return {at: at, note: note};
+}
+
+// Dismissed for this tab and this deployment: a different time brings the
+// band back, and so does a new tab.  sessionStorage, so that it survives the
+// reload a user may make in between without following them to tomorrow.
+//
+// AND IN MEMORY AS WELL, because a browser may refuse storage to a framed
+// site -- which is stanpumpR.io, and the condition this whole feature's
+// neighbour was written around.  There the write was swallowed, the next
+// render read nothing back, and the band the user had just dismissed
+// returned ten seconds later (CodeRabbit on PR 1268).  The in-memory record
+// lasts for this page only, so a reload in such a browser does show it
+// again; that is as much as a browser refusing storage can be held to.
+var deployDismissedAt = null;
+
+function deployDismissed(at) {
+  if (deployDismissedAt === String(at)) return true;
+  try {
+    return window.sessionStorage.getItem(DEPLOY_DISMISS_KEY) === String(at);
+  } catch (err) { return false; }
+}
+
+function deployDismiss(at) {
+  deployDismissedAt = String(at);
+  try { window.sessionStorage.setItem(DEPLOY_DISMISS_KEY, String(at)); }
+  catch (err) { /* refused: the record above keeps it away for this page */ }
+  deployHide();
+}
+
+// How long away it is, in the words a person would use.  Deliberately vague:
+// a deployment is started by hand, so "about" is the honest word, and a
+// countdown to the second would promise a precision nobody has.
+function deployWhen(away) {
+  if (away <= 60000) return 'now';
+  var minutes = Math.round(away / 60000);
+  if (minutes < 10) return 'in a few minutes';
+  if (minutes < 60) return 'in about ' + (Math.round(minutes / 5) * 5) + ' minutes';
+  var hours = away / 3600000;
+  if (hours < 1.5) return 'in about an hour';
+  if (hours < 24) return 'in about ' + Math.round(hours) + ' hours';
+  var days = Math.round(hours / 24);
+  return days <= 1 ? 'tomorrow' : 'in about ' + days + ' days';
+}
+
+// What it says.  It names the button the user will actually meet -- "Reload
+// this case", the card this program puts up when the connection closes -- and
+// not the "reconnect" link of the host's own grey box, which belongs to
+// shiny-server-client and appears only inside the stanpumpR.io frame.
+//
+// AND IT PROMISES RECOVERY ONLY WHERE THERE IS SOMETHING TO RECOVER.  The
+// promise is read off caseDisconnectedUrl(), the same state the disconnect
+// card itself chooses its button from, so the two can never disagree: a case
+// too long for the address will NOT come back, and that card offers "Reload
+// stanpumpR" rather than "Reload this case", so telling such a user their
+// case was saved would be a false promise made in advance (Devin's review of
+// PR 1268).  Rendered every ten seconds, so the sentence follows the case: a
+// user who enters a drug is promised recovery once the server has saved it.
+function deployText(away) {
+  var coming = away <= 60000
+    ? 'A new version of stanpumpR is being installed.'
+    : 'A new version of stanpumpR will be installed ' + deployWhen(away) +
+      ', which closes open sessions.';
+  if (caseDisconnectedUrl()) {
+    return coming + ' Your case is saved: when it happens, press ' +
+           '"Reload this case" and your work comes back.';
+  }
+  if (caseServerSaid === 'tooLong') {
+    // NO recovery is offered, because there is none.  An overlong bookmark
+    // cannot be reopened at all -- the server answers it with 414, which is
+    // why bookmarkForAddressBar() strips the query -- and url() carries that
+    // stripped address, so the Export panel's email carries a link that
+    // restores nothing either.  The first draft of this sentence sent the
+    // user to that email, which was a second false promise in place of the
+    // one it replaced (CodeRabbit on PR 1268).  What is left is what the
+    // bookmark warning itself says: a smaller case can be saved.
+    return coming + ' This case has too many settings for stanpumpR to save it, so it ' +
+           'will not come back: simulating fewer drugs would let it be saved.';
+  }
+  // Nothing entered yet, or the server has not spoken: the announcement
+  // alone, with no claim either way.
+  return coming;
+}
+
+function deployRender() {
+  if (!deployNotice) return;
+  var p = deployPending;
+  if (!p) return deployHide();
+  // Past its tail since the last fetch: gone, without waiting for a poll.
+  var away = p.at - Date.now();
+  if (away < -deployNotice.tail) { deployPending = null; return deployHide(); }
+  if (deployDismissed(p.at)) return deployHide();
+  // One slot, and the urgent band wins it: "this case will close in 1:30" has
+  // a deadline the user must answer, where this has only news.  The card for
+  // a connection that has already closed ends the matter altogether.
+  if (document.getElementById('keepalive-band') ||
+      document.getElementById('session-closed')) return deployHide();
+  deployShow(deployText(away));
+}
+
+function deployShow(text) {
+  var band = document.getElementById('deploy-band');
+  if (!band) {
+    band = document.createElement('div');
+    band.id = 'deploy-band';
+    band.setAttribute('role', 'status');
+    band.setAttribute('aria-live', 'polite');
+    var span = document.createElement('span');
+    span.className = 'deploy-text';
+    band.appendChild(span);
+    var close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'btn btn-sm deploy-close';
+    close.textContent = 'Dismiss';
+    close.setAttribute('aria-label', 'Dismiss the notice about a coming update');
+    close.addEventListener('click', function() {
+      // Read at the click, not captured when the band was built: the band is
+      // reused, so a captured time would dismiss the deployment this notice
+      // used to be about.
+      if (deployPending) deployDismiss(deployPending.at);
+      else deployHide();
+    });
+    band.appendChild(close);
+    document.body.appendChild(band);
+  }
+  var note = deployPending && deployPending.note ? ' ' + deployPending.note : '';
+  // textContent, never innerHTML: the sentence carries text read from the
+  // network, and the note is written by whoever edits the file.
+  band.querySelector('.deploy-text').textContent = text + note;
+}
+
+function deployHide() {
+  var band = document.getElementById('deploy-band');
+  if (band) band.parentNode.removeChild(band);
+}
+
 // Registered as this script loads, not on 'shiny:connected': the keep-alive
 // settings are sent as the session starts, and a custom message that arrives
 // before its handler exists is dropped with a warning in the console.
 if (window.Shiny && Shiny.addCustomMessageHandler) {
   Shiny.addCustomMessageHandler('stanpumpR-keepalive', keepAliveStart);
+  Shiny.addCustomMessageHandler('stanpumpR-deploy-notice', deployNoticeStart);
   Shiny.addCustomMessageHandler('stanpumpR-restored', function(message) {
     caseOfferAnswered(message && message.case === true ? 'case' : 'empty');
   });

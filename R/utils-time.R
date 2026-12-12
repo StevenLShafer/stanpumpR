@@ -375,15 +375,50 @@ isValidReferenceTime <- function(reference) {
   !is.na(referenceMinutes(reference))
 }
 
+# Is any of `times` a dose time the user typed as a clock time?  The dose
+# table keeps its times as typed (doseTableFormat()), and a switch of the
+# Time Display rewrites the unit, not the mode (rebaseDoseTimes() ends in
+# minutesToDisplayTime(m, to[["unit"]])), so a dose entered in elapsed time
+# is still a bare number in clock mode, where it reads as an offset from the
+# procedure start.  The colon is what separates the two.
+anyClockDoseTimes <- function(times) {
+  times <- trimws(as.character(times))
+  any(!is.na(times) & nzchar(times) & grepl(":", times, fixed = TRUE))
+}
+
 # Event times (minutes after the procedure start `old`) after the start
-# moves to `new`, as the dose table's times move: one in the 24 hours after
-# the start is a clock time there (minutesToEntryTime()), so it keeps its
-# clock time and is read against the new start as a dose's clock time is,
-# in the 24 hours after it (displayTimeToMinutes()); a later one is an
-# elapsed time there, and keeps it.  Moving the start and moving it back
-# leaves every time as it was.
-eventTimesForStart <- function(times, old, new) {
+# moves to `new`.
+#
+# An event is kept in minutes after the start, so it is anchored to the start
+# by construction, and `doses` -- the dose table's own Time strings -- decide
+# whether that anchor is what the user meant.  Where a dose was typed as a
+# clock time it keeps its wall clock when the start moves, and the events
+# must keep theirs with it, or the two part company: moving the start from
+# 08:00 to 07:30 put every event half an hour earlier against the doses
+# (Carbon's third UI audit, 2026-11-15, M2), which is what the clock mapping
+# below was built for.  Where no dose was typed as a clock time, every dose
+# is an offset from the start and stays where it is, and so must the events.
+#
+# With no `doses` the clock mapping is applied, which is what the callers
+# that reach this directly expect.  Steven L. Shafer, 2026-12-12, on Gemini's
+# round-1 F-02 of the Connect Cloud soak: "Yes, anchor it".  An event created
+# while the display was elapsed time never chose a clock time, and the rule
+# gave it one retroactively, so a physiology event at induction moved 12 to
+# 13 hours away from the doses it belonged with (765, 780 and 615 minutes in
+# its three reproductions, each of which this function returns to the
+# minute).  That is also the shape of his own report of events away from
+# time 0 that did not appear.  The event table keeps no record of the format
+# its times were typed in, as the dose table does, which is why the doses
+# answer for it.
+#
+# One in the 24 hours after the start is a clock time there
+# (minutesToEntryTime()), so it keeps its clock time and is read against the
+# new start as a dose's clock time is, in the 24 hours after it
+# (displayTimeToMinutes()); a later one is an elapsed time there, and keeps
+# it.  Moving the start and moving it back leaves every time as it was.
+eventTimesForStart <- function(times, old, new, doses = NULL) {
   times <- suppressWarnings(as.numeric(times))
+  if (!is.null(doses) && !anyClockDoseTimes(doses)) return(times)
   from <- referenceMinutes(old)
   to <- referenceMinutes(new)
   if (is.na(from) || is.na(to)) return(times)

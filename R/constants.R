@@ -388,6 +388,18 @@ SESSION_WARN_SECONDS <- 120L
 SESSION_WARN_SECONDS_MIN <- 20L
 SESSION_IDLE_SECONDS_MIN <- 60L
 
+# The notice before a deployment (R/session-restore.R).  The address is the
+# operator's setting, absent meaning off; these bound what the page does with
+# it.  DEPLOY_NOTICE_TAIL_MS is how long after a deployment's stated time the
+# notice goes on saying "now", so that an entry left in the file by mistake
+# stops warning rather than nagging for ever; DEPLOY_NOTICE_AHEAD_MS is the
+# furthest ahead a stated time is believed at all.
+DEPLOY_NOTICE_URL_MAX <- 500L
+DEPLOY_NOTICE_POLL_MS <- 300000L
+DEPLOY_NOTICE_TAIL_MS <- 7200000L
+DEPLOY_NOTICE_AHEAD_MS <- 2592000000
+DEPLOY_NOTICE_NOTE_MAX <- 200L
+
 # How the plot area introduces the error that stopped the simulation
 PLOT_FAILURE_PREFIX <- "The simulation could not be drawn. "
 
@@ -1256,3 +1268,71 @@ BAYES_PRIOR_COLOR_AMOUNT <- 0.7
 # change reuses its fits, so a single measured drug costs one fit.
 BAYES_JOINT_PASSES <- 6L
 BAYES_JOINT_TOLERANCE <- 1e-3
+
+# Suggest a schedule (R/tdm-schedule.R, docs/tdm-dose-schedule.md; Steven L.
+# Shafer, 2026-12-11).  The metrics a target can be read as, phase 1: the
+# concentration at every time in the window, the trough before each dose, the
+# concentration a stated time after each dose, the average over each dosing
+# interval, and a course's area under the curve.
+TDM_SCHEDULE_METRICS <- c("Concentration" = "curve", "Trough before each dose" = "trough",
+                          "Time after each dose" = "after",
+                          "Average over each dosing interval" = "average",
+                          "Area under the curve of the course" = "auc")
+# How often the dose may change, minutes ("dose" is the unit's own interval)
+TDM_SCHEDULE_CHANGES <- c("Every dose" = "dose", "Every day" = "day", "Every week" = "week",
+                          "Every two weeks" = "twoWeeks")
+TDM_SCHEDULE_CHANGE_MINUTES <- c(day = MINS_PER_DAY, week = MINS_PER_WEEK,
+                                 twoWeeks = 2 * MINS_PER_WEEK)
+# The most segments a schedule has, the maintenance included: each costs a
+# simulation of the drug for its basis
+TDM_SCHEDULE_MAX_SEGMENTS <- 16L
+# A drug whose terminal half-life is at least this long (minutes) changes its
+# dose weekly by default, else daily ([decision 3] of the design: Claude's
+# default, 3 days)
+TDM_SCHEDULE_WEEKLY_HALF_LIFE <- 3 * MINS_PER_DAY
+# The weights of the objective's parts against the window's mean squared
+# relative error: a level outside the band (stiff; above its top anywhere,
+# below its bottom from the reach-by time on), the
+# maintenance at its steady state, and the change between neighboring
+# segments ([decision 4]: how strongly to prefer fewer changes is Shafer's to
+# choose; these are Claude's, from the amiodarone prototype)
+TDM_SCHEDULE_BAND_WEIGHT <- 10
+TDM_SCHEDULE_STEADY_WEIGHT <- 1
+TDM_SCHEDULE_CHANGE_WEIGHT <- 0.3
+# The maintenance is judged at its steady state this many terminal
+# half-lives after it starts, if that is within BAYES_MAX_TIME
+TDM_SCHEDULE_STEADY_HALF_LIVES <- 5
+# A trough is read this many minutes before the dose
+TDM_SCHEDULE_TROUGH_OFFSET <- 1
+# The points a concentration target is read at across the window, and the
+# points each dosing interval's average is taken over
+TDM_SCHEDULE_CURVE_POINTS <- 240L
+TDM_SCHEDULE_AVERAGE_POINTS <- 8L
+# A course's area under the curve ("auc", built 2026-12-12 for the
+# methotrexate teaching scenario, Evans 1998's target): the trapezoidal rule
+# on this many points from the course's start to this many course lengths
+# past its end, then the terminal phase's tail
+TDM_SCHEDULE_AUC_POINTS <- 960L
+TDM_SCHEDULE_AUC_TAIL_COURSES <- 3
+# The largest difference between the schedule as the engine simulates it and
+# as the sum of its segments predicts it, relative to the target, for which
+# the drug is taken as linear in its dose (phase 1 refuses a drug that is not)
+TDM_SCHEDULE_LINEAR_TOLERANCE <- 1e-3
+# The longest a schedule is searched, seconds (BAYES_MAX_SECONDS's reason)
+TDM_SCHEDULE_MAX_SECONDS <- BAYES_MAX_SECONDS
+# The rounding tries every combination of the step below and the step above
+# each fitted dose while there are at most this many (2^16, all of them for
+# TDM_SCHEDULE_MAX_SEGMENTS), compared this many at a time
+TDM_SCHEDULE_ROUND_BOX <- 2^16
+TDM_SCHEDULE_ROUND_CHUNK <- 4096L
+# The most schedules the rounding's sphere search visits before it stops and
+# keeps the best it has found (a few seconds in R)
+TDM_SCHEDULE_ROUND_NODES <- 200000L
+# The most single-step moves the rounding's first pass makes: one step at a
+# time, a step tiny against the doses walked for ever toward an optimum the
+# fit had stopped short of, in steps (Devin's and CodeRabbit's reviews of PR
+# 1267); the sphere search after it finds the rest
+TDM_SCHEDULE_ROUND_MOVES <- 1000L
+# What the page says while a schedule is searched for, from the click
+# (Steven L. Shafer, 2026-12-12, his words)
+TDM_SCHEDULE_WORKING_TEXT <- "Executing lattice search. This may take a minute or two."
