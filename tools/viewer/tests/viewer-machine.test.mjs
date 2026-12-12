@@ -683,6 +683,25 @@ test('the graphs fit their window, so no scroll bar comes and goes', { skip }, a
   assertClean(page);
 });
 
+// Charles Minto, 2026-12-12: in a window shorter than the help card, the
+// card ran off the bottom and could not be scrolled
+test('the help card fits a short window and scrolls', { skip }, async t => {
+  const page = await open(t, MACHINE);
+  await page.setViewport({ width: 760, height: 380 });
+  await page.keyboard.press('h');
+  await page.waitForFunction('document.getElementById("help").classList.contains("show")');
+  const m = await page.evaluate(() => {
+    const c = document.querySelector('#help .card'), r = c.getBoundingClientRect();
+    return { top: r.top, bottom: r.bottom, h: innerHeight, scroll: c.scrollHeight, client: c.clientHeight };
+  });
+  assert.ok(m.top >= 0 && m.bottom <= m.h, `the card runs from ${m.top} to ${m.bottom} in a window ${m.h} px tall`);
+  assert.ok(m.scroll > m.client, 'the card scrolls to show the rest');
+  await page.evaluate(() => { const c = document.querySelector('#help .card'); c.scrollTop = c.scrollHeight; });
+  const end = await page.evaluate(() => { const c = document.querySelector('#help .card'); return c.scrollTop + c.clientHeight >= c.scrollHeight - 1; });
+  assert.ok(end, 'its foot can be scrolled into view');
+  assertClean(page);
+});
+
 test('a live run draws what lies ahead of the time shown fainter', { skip }, async t => {
   const live = { ...MACHINE, live: { top: 8, flow: 500 } };
   const page = await open(t, live, '?t=1&view=graphs');
