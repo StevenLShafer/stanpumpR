@@ -408,7 +408,7 @@ test_that("the dialog suggests a schedule and Apply writes it", {
   .sprglobals$config <- DEFAULT_CONFIG
   on.exit(.sprglobals$config <- oldConfig)
   inputs <- list(
-    timeUnits = "hours", timeMode = "relative", referenceTime = "08:00", maximum = "1440",
+    timeUnits = "days", timeMode = "relative", referenceTime = "08:00", maximum = "10080",
     plotWidth = 800, yaxisHeight = 200, plasmaLinetype = "blank", effectsiteLinetype = "solid",
     weight = 70, weightUnit = "1", height = 170, heightUnit = "1", age = 60, ageUnit = "1",
     sex = "male", showThreshold = FALSE, normalization = "none", typical = "Range", logY = FALSE
@@ -418,21 +418,21 @@ test_that("the dialog suggests a schedule and Apply writes it", {
     dt <- doseTableInit
     dt[1, ] <- list("vancomycin", "0", "1000", "mg bid")
     dt[2:6, ] <- list("", "", "", "")
-    setDoseTable(dt, timeFormat("hours", "relative"))
+    setDoseTable(dt, timeFormat("days", "relative"))
     session$flushReact()
 
     session$setInputs(tdmScheduleOpen = 1)
     session$setInputs(tdmScheduleDrug = "vancomycin")
     expect_match(as.character(output$tdmScheduleForm$html), "model&#39;s typical patient|model's typical patient")
-    session$setInputs(tdmScheduleStart = "12", tdmScheduleUnits = "mg bid",
-                      tdmScheduleChange = "day", tdmScheduleMaintenance = "24",
+    session$setInputs(tdmScheduleStart = "0.5", tdmScheduleUnits = "mg bid",
+                      tdmScheduleChange = "day", tdmScheduleMaintenance = "1",
                       tdmScheduleMetric = "trough", tdmScheduleAfter = "",
                       tdmScheduleTarget = "15", tdmScheduleLower = "10", tdmScheduleUpper = "20",
-                      tdmScheduleReachBy = "36", tdmScheduleHoldTo = "96",
+                      tdmScheduleReachBy = "1.5", tdmScheduleHoldTo = "4",
                       tdmScheduleStep = "250", tdmScheduleMax = "")
     session$setInputs(tdmScheduleSuggest = 1)
     expect_false(is.null(output$tdmScheduleResult))
-    expect_match(as.character(output$tdmScheduleResult$html), "From 12: ")
+    expect_match(as.character(output$tdmScheduleResult$html), "From 0.5: ")
     # The next level is offered, not given: nothing until it is asked for
     expect_null(output$tdmScheduleNextLevelText)
     session$setInputs(tdmScheduleNextLevel = TRUE)
@@ -454,11 +454,11 @@ test_that("the dialog suggests a schedule and Apply writes it", {
     session$setInputs(tdmScheduleApply = 2)
     written <- doseTable()
     written <- written[nzchar(written$Drug), ]
-    # The dose at 0 is kept; the schedule starts at 12 hours
+    # The dose at 0 is kept; the schedule starts at half a day
     expect_equal(written$Time[1], "0")
     expect_equal(written$Dose[1], "1000")
     expect_true(all(written$Units == "mg bid"))
-    expect_equal(written$Time[2], "12")
+    expect_equal(written$Time[2], "0.5")
     expect_true(all(as.numeric(written$Dose[-1]) %% 250 == 0))
   })
 })

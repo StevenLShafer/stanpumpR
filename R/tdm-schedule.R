@@ -111,6 +111,25 @@ tdmScheduleHalfLife <- function(entry)
   log(2) / min(rates)
 }
 
+# How long after one dose of a scheduled unit the plotted concentration
+# peaks, minutes, within the dose's interval: 0 for a bolus, whose peak is
+# the dose itself; a time on the engine's own time line, which is dense
+# after a dose.  The patient is the drug's entry (the update's individual),
+# and the dose is given alone, so the time is the drug's, not the regimen's,
+# which at a steady state peaks a little sooner.  0 when it cannot be found.
+tdmSchedulePeakDelay <- function(drug, units, entries, ET, interval)
+{
+  dose <- data.frame(Drug = drug, Time = 0, Dose = 1, Units = scheduleBaseUnit(units),
+                     stringsAsFactors = FALSE)
+  noEvents <- if (is.data.frame(ET)) ET[0, , drop = FALSE] else ET
+  wide <- tryCatch(processdoseTable(dose, noEvents, entries, interval, FALSE)[[drug]]$wide,
+                   error = function(e) NULL)
+  if (is.null(wide) || nrow(wide) == 0) return(0)
+  inside <- is.finite(wide$Plasma) & wide$Time >= 0 & wide$Time < interval
+  if (!any(inside)) return(0)
+  wide$Time[inside][which.max(wide$Plasma[inside])]
+}
+
 # The change interval, minutes: the unit's own interval for "dose", else the
 # choice's length
 tdmScheduleChangeMinutes <- function(change, units)
@@ -292,9 +311,23 @@ tdmScheduleRoundClosest <- function(doses, step, maxDose, objective, quadratic =
         room <- bestValue - floorValue - partial
         if (room <= 0) return(invisible())
         reach <- sqrt(room) / abs(R[k, k])
-        values <- seq(max(0, ceiling(centre - reach)), min(top, floor(centre + reach)))
-        if (length(values) == 0 || values[1] > min(top, floor(centre + reach))) return(invisible())
+        lo <- max(0, ceiling(centre - reach))
+        hi <- min(top, floor(centre + reach))
+        if (!(hi >= lo)) return(invisible())
+        # Never more values than the nodes left to visit: a step tiny against
+        # the doses (or no largest dose) makes the range far longer than any
+        # search could visit, and building it whole held the worker (Devin's
+        # review of PR 1267).  The values nearest the centre come first, so
+        # those are the ones kept.
+        left <- TDM_SCHEDULE_ROUND_NODES - nodes + 1
+        if (hi - lo + 1 > left) {
+          middle <- min(max(round(centre), lo), hi)
+          lo <- max(lo, middle - left)
+          hi <- min(hi, middle + left)
+        }
+        values <- seq(lo, hi)
         values <- values[order(abs(values - centre))]
+        if (length(values) > left) values <- values[seq_len(left)]
         for (v in values) {
           nodes <<- nodes + 1
           if (nodes > TDM_SCHEDULE_ROUND_NODES) { stopped <<- TRUE; return(invisible()) }
@@ -341,9 +374,12 @@ tdmScheduleRoundClosest <- function(doses, step, maxDose, objective, quadratic =
 # @param step the dose step the schedule is rounded to (NA: none)
 # @param maxDose the largest dose (NA: none)
 # @param notBefore the drug's last measured level, minutes (NA: none), before
-#   which the schedule may not start
+#   which the schedule may not start, nor at which change a dose
 # @param antiseizureInteractions are the antiseizure interactions on?
 # @param timeLimit seconds; no simulation is started after it
+# @param stopTime the time the app stops simulating, for unsustainable
+#   hypoxia (hypoxiaStop() in R/app_server.R), minutes, or NA: nothing past
+#   it is simulated, so the target cannot be held past it
 # @returns a list: `segments` (Time, Dose, Continuous), `rows` (the dose
 #   table rows to write, Drug, Time in minutes, Dose, Units: the stops of
 #   what runs at the start, then the schedule, equal neighbors joined),
@@ -353,7 +389,7 @@ tdmScheduleRoundClosest <- function(doses, step, maxDose, objective, quadratic =
 tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
                         target, reachBy, holdTo, step = NA_real_, maxDose = NA_real_,
                         notBefore = NA_real_, antiseizureInteractions = FALSE,
-                        timeLimit = TDM_SCHEDULE_MAX_SECONDS)
+                        timeLimit = TDM_SCHEDULE_MAX_SECONDS, stopTime = NA_real_)
 {
   refuse <- function(...) stop(structure(class = c("tdmScheduleRefused", "error", "condition"),
                                          list(message = paste0(...), call = NULL)))
@@ -388,6 +424,12 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
     refuse("The maintenance must start by the time the target is held to.")
   if (holdTo > BAYES_MAX_TIME)
     refuse("The target can be held to ", formatMinutes(BAYES_MAX_TIME), " at most.")
+  # Nothing is simulated past unsustainable hypoxia, the plot included, so
+  # the schedule is not judged past it either (Devin's review of PR 1267)
+  stopTime <- number(stopTime)
+  if (is.finite(stopTime) && holdTo > stopTime)
+    refuse("The simulation stops for unsustainable hypoxia at ", formatMinutes(stopTime),
+           ": the target can be held only to that time.")
   if (is.finite(step) && step < 0) refuse("The dose step must be 0 or more.")
   if (is.finite(maxDose) && maxDose <= 0) refuse("The largest dose must be above 0.")
 
@@ -416,6 +458,14 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
   if (scheduled && !onGrid(maintenance - start))
     refuse("With ", units, " the maintenance must start at a dose, a whole number of ",
            "intervals after the schedule's start.")
+  # A level read after each dose is read before the next: past the interval
+  # it would be another dose's (the reading is held to a minute before the
+  # next dose, which for a delay of one interval is the trough; Devin's
+  # review of PR 1267)
+  if (metric == "after" && scheduled && after > interval + 1e-6)
+    refuse("The target is read ", formatMinutes(after), " after each dose, longer than ",
+           units, "'s interval of ", formatMinutes(interval), ": read it within the ",
+           "interval, or choose a unit given less often.")
   segments <- tdmScheduleSegments(start, every, maintenance)
   K <- length(segments)
   if (K > TDM_SCHEDULE_MAX_SEGMENTS)
@@ -430,6 +480,35 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
   mine <- !is.null(base) & as.character(base$Drug) == drug
   # The drug's plan from the start on is replaced; its history is kept
   history <- if (is.null(base)) NULL else base[mine & !is.na(time) & time < start, , drop = FALSE]
+
+  # A schedule that starts at the last level may change a rate there, which
+  # leaves the level as it was, but not a dose given then: the update read
+  # the level after it (a bolus at the level's time is in the level), so a
+  # changed dose would change the fit the schedule was computed for (Devin's
+  # review of PR 1267).  A dose then is the schedule's own first one, a dose
+  # row of the drug at the start (which the schedule replaces), or a repeat
+  # of a schedule running then (which the schedule's stop or its first row
+  # replaces).
+  if (is.finite(notBefore) && abs(start - notBefore) <= 1e-6) {
+    atStart <- function(t) is.finite(t) & abs(t - start) <= 1e-6
+    doseThen <- scheduled
+    if (!doseThen && any(mine)) {
+      given <- suppressWarnings(as.numeric(base$Dose[mine]))
+      doseThen <- any(atStart(time[mine]) & is.finite(given) & given > 0 &
+                        !isRateUnit(base$Units[mine]))
+    }
+    if (!doseThen && !is.null(history) && nrow(history)) {
+      running <- scheduledSequences(data.frame(
+        Drug = as.character(history$Drug), Time = suppressWarnings(as.numeric(history$Time)),
+        Dose = suppressWarnings(as.numeric(history$Dose)), Units = as.character(history$Units),
+        stringsAsFactors = FALSE))$sequences
+      repeats <- (start - running$start) / running$interval
+      doseThen <- any(running$stop > start + 1e-6 & abs(repeats - round(repeats)) < 1e-9)
+    }
+    if (doseThen)
+      refuse("The schedule starts at ", drug, "'s last measured level and would change ",
+             "the dose given then, which the update fitted: start it after the level.")
+  }
   base <- if (is.null(base)) NULL else base[!mine | is.na(time) | time < start, , drop = FALSE]
 
   # The steady state of the maintenance, read this many half-lives after it
@@ -439,8 +518,9 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
   if (is.finite(halfLife)) {
     wanted <- maintenance + TDM_SCHEDULE_STEADY_HALF_LIVES * halfLife
     if (wanted > holdTo) {
-      steadyTime <- min(wanted, BAYES_MAX_TIME)
-      if (steadyTime < wanted)
+      steadyTime <- min(wanted, BAYES_MAX_TIME, if (is.finite(stopTime)) stopTime)
+      if (steadyTime <= holdTo + 1e-6) steadyTime <- NA_real_
+      else if (steadyTime < wanted)
         notes <- c(notes, paste0("The maintenance is judged at ", formatMinutes(steadyTime),
                                  ", still short of its steady state."))
     }
@@ -503,13 +583,33 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
   curve <- c(start + curveStep * seq_len(TDM_SCHEDULE_CURVE_POINTS),
              if (is.finite(steadyTime)) steadyTime)
   rowsAll <- tdmScheduleMetricRows(metric, after, doses, start, end, curve = curve)
+  # The concentration of a repeated dose peaks after each dose, between the
+  # curve's readings (a bolus's at the dose itself), so the curve is also
+  # read at each dose's peak, which the band's top and the highest take and
+  # the fit to the target does not (Devin's review of PR 1267: a 28-day
+  # curve read every 168 minutes passed between every daily bolus)
+  peaks <- integer(0)
+  if (metric == "curve" && scheduled) {
+    rise <- tdmSchedulePeakDelay(drug, units, entries, ET, interval)
+    peakTimes <- doses + rise
+    peakTimes <- peakTimes[peakTimes >= start - 1e-9 & peakTimes <= holdTo + 1e-9]
+    if (length(peakTimes)) {
+      n0 <- length(rowsAll$when)
+      peaks <- n0 + seq_along(peakTimes)
+      rowsAll$when <- c(rowsAll$when, peakTimes)
+      rowsAll$i <- c(rowsAll$i, peaks)
+      rowsAll$time <- c(rowsAll$time, peakTimes)
+      rowsAll$w <- c(rowsAll$w, rep(1, length(peakTimes)))
+    }
+  }
   when <- rowsAll$when
-  pre <- which(when < reachBy - 1e-9)
-  win <- which(when >= reachBy - 1e-9 & when <= holdTo + 1e-9)
+  pre <- setdiff(which(when < reachBy - 1e-9), peaks)
+  win <- setdiff(which(when >= reachBy - 1e-9 & when <= holdTo + 1e-9), peaks)
   if (length(win) == 0)
     refuse("No ", tolower(names(TDM_SCHEDULE_METRICS)[TDM_SCHEDULE_METRICS == metric]),
            " falls between the reach-by and hold-to times.")
-  steadyAt <- if (is.finite(steadyTime)) which(when > holdTo + 1e-9 & when <= steadyTime + 1e-9)
+  steadyAt <- if (is.finite(steadyTime))
+    setdiff(which(when > holdTo + 1e-9 & when <= steadyTime + 1e-9), peaks)
   steadyAt <- if (length(steadyAt)) max(steadyAt) else integer(0)
   times <- sort(unique(rowsAll$time))
   maximum <- end + 1
@@ -567,7 +667,7 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
     r <- m[win] / sqrt(nWin)
     if (length(pre)) r <- c(r, pmax(m[pre], 0) / sqrt(nWin))
     if (is.finite(upper))
-      r <- c(r, sqrt(TDM_SCHEDULE_BAND_WEIGHT / nBand) * pmax(m[c(pre, win, steadyAt)] - top, 0))
+      r <- c(r, sqrt(TDM_SCHEDULE_BAND_WEIGHT / nBand) * pmax(m[c(pre, win, steadyAt, peaks)] - top, 0))
     if (is.finite(lower))
       r <- c(r, sqrt(TDM_SCHEDULE_BAND_WEIGHT / nBand) * pmax(bottom - m[c(win, steadyAt)], 0))
     if (length(steadyAt)) r <- c(r, sqrt(TDM_SCHEDULE_STEADY_WEIGHT) * m[steadyAt])
@@ -583,7 +683,7 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
     if (length(pre)) v <- v + colSums(pmax(m[pre, , drop = FALSE], 0)^2) / nWin
     if (is.finite(upper))
       v <- v + TDM_SCHEDULE_BAND_WEIGHT / nBand *
-        colSums(pmax(m[c(pre, win, steadyAt), , drop = FALSE] - top, 0)^2)
+        colSums(pmax(m[c(pre, win, steadyAt, peaks), , drop = FALSE] - top, 0)^2)
     if (is.finite(lower))
       v <- v + TDM_SCHEDULE_BAND_WEIGHT / nBand *
         colSums(pmax(bottom - m[c(win, steadyAt), , drop = FALSE], 0)^2)
@@ -652,7 +752,7 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
   # The metric as the engine simulates it, to the hold-to time, and at the
   # steady state
   simulated <- drop(tdmScheduleApply(rowsAll, times, final$values))
-  shown <- which(when <= holdTo + 1e-9)
+  shown <- setdiff(which(when <= holdTo + 1e-9), peaks)
   metricTable <- data.frame(Time = when[shown], Value = simulated[shown])
   within <- (if (is.finite(lower)) simulated >= lower * (1 - 1e-9) else TRUE) &
     (if (is.finite(upper)) simulated <= upper * (1 + 1e-9) else TRUE)
@@ -679,7 +779,7 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
     steady = if (length(steadyAt)) simulated[steadyAt] else NA_real_,
     steadyTime = if (length(steadyAt)) when[steadyAt] else NA_real_,
     inBand = mean(within[win]),
-    highest = max(simulated[c(win, pre)]),
+    highest = max(simulated[c(win, pre, peaks)]),
     linearGap = gap,
     halfLife = halfLife,
     notes = notes,
@@ -807,7 +907,11 @@ tdmScheduleDefaults <- function(drug, entry, DT, levels, drugDefaults, plotMaxim
   }
 
   # From the last level, at the next dose of a schedule running then; with no
-  # level, from the drug's latest row (0 for a drug not yet given)
+  # level, from the drug's latest row (0 for a drug not yet given).  A dose
+  # at the level's own time is in the level (the update read it after the
+  # dose), so the next dose is the one after it, and a schedule of doses
+  # with none running starts at the next whole hour after the level
+  # (tdmSchedule() refuses to change a dose at the level's time).
   start <- if (is.finite(lastLevel)) lastLevel else if (any(!is.na(time) & dose > 0, na.rm = TRUE))
     max(time, na.rm = TRUE) else 0
   if (is.finite(lastLevel) && !is.null(rows) && nrow(rows)) {
@@ -815,11 +919,17 @@ tdmScheduleDefaults <- function(drug, entry, DT, levels, drugDefaults, plotMaxim
                                                Units = as.character(rows$Units)))$sequences
     running <- sequences[sequences$start <= lastLevel & sequences$stop > lastLevel, , drop = FALSE]
     if (nrow(running)) {
-      nextDose <- running$start + running$interval * ceiling((lastLevel - running$start) /
-                                                               running$interval - 1e-9)
+      nextDose <- running$start + running$interval * (floor((lastLevel - running$start) /
+                                                              running$interval + 1e-9) + 1)
       valid <- nextDose[nextDose < running$stop]
       start <- if (length(valid)) min(valid) else lastLevel
     }
+  }
+  if (is.finite(lastLevel) && start <= lastLevel + 1e-6) {
+    doseThen <- isTRUE(isScheduledUnit(units)) ||
+      any(is.finite(time) & abs(time - lastLevel) <= 1e-6 & is.finite(dose) & dose > 0 &
+            !isRateUnit(as.character(rows$Units)))
+    if (doseThen) start <- MINS_PER_HOUR * (floor(lastLevel / MINS_PER_HOUR + 1e-9) + 1)
   }
 
   halfLife <- tdmScheduleHalfLife(entry)

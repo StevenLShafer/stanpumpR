@@ -23,6 +23,19 @@ tdmScheduleNumber <- function(x)
   if (length(value) != 1 || !is.finite(value)) NA_real_ else value
 }
 
+# The first of the dialog's number fields that holds text but no number
+# ("1,600"), named, or NULL: a field read as blank would drop a limit the
+# user set (Devin's review of PR 1267: a largest dose of "1,600" was no
+# largest dose at all)
+tdmScheduleUnreadable <- function(fields)
+{
+  for (name in names(fields)) {
+    x <- trimws(asScalarString(fields[[name]]))
+    if (nzchar(x) && is.na(tdmScheduleNumber(x))) return(name)
+  }
+  NULL
+}
+
 # A number for a field: "" for NA, else up to six significant digits
 tdmScheduleShown <- function(x)
 {
@@ -35,7 +48,10 @@ tdmScheduleShown <- function(x)
 tdmScheduleNextLevelText <- function(n, target, format, reference, units, doseUnits = "")
 {
   when <- function(minutes) bayesTimeLabel(minutes, format, reference)
-  point <- switch(target$metric,
+  # A rate has no doses, so every metric is the concentration at the time
+  # (tdmScheduleMetricRows())
+  metric <- if (isTRUE(isScheduledUnit(doseUnits))) target$metric else "curve"
+  point <- switch(metric,
     trough = paste0("a trough, just before the dose at ", when(n$time + TDM_SCHEDULE_TROUGH_OFFSET)),
     after = paste0(tdmScheduleShown(target$after / MINS_PER_HOUR),
                    " h after the dose before it, at ", when(n$time)),
@@ -94,7 +110,7 @@ tdmScheduleWrite <- function(dt, drug, start, rows, format, reference)
 #' @param app a list of the app's reactives and functions: doseTable,
 #'   doseTableDraft, commitDoseTable, doseTableFormat, referenceFor,
 #'   doseTableIV, eventTableClean, bayesUpdate, observations, drugDefaults,
-#'   simulationBlocked, plotMaximum, antiseizureInteractions
+#'   simulationBlocked, plotMaximum, antiseizureInteractions, hypoxiaStop
 #' @noRd
 tdmScheduleServer <- function(input, output, session, app)
 {
@@ -106,12 +122,18 @@ tdmScheduleServer <- function(input, output, session, app)
              error = function(e) NULL)
   }
 
-  # The drugs the dialog offers: those of the dose table it can schedule
+  # The drugs the dialog offers: those of the dose table it can schedule.  A
+  # component of a combination product in the table is not one: the
+  # product's rows are what the table holds, so Apply could not replace the
+  # component's doses the schedule replaces (Devin's review of PR 1267)
   offered <- function(drugs) {
     DT <- tryCatch(app$doseTableIV(), shiny.silent.error = function(e) NULL,
                    error = function(e) NULL)
     names <- intersect(tableDrugs(DT), names(drugs))
-    ok <- vapply(names, function(d) is.null(tdmScheduleDrugProblem(d, drugs[[d]])), logical(1))
+    held <- as.character(app$doseTable()$Drug)
+    parts <- unlist(lapply(intersect(names(COMBINATION_PRODUCTS), held), combinationComponents))
+    ok <- vapply(names, function(d) !d %in% parts && is.null(tdmScheduleDrugProblem(d, drugs[[d]])),
+                 logical(1))
     list(ok = sortDrugNames(names[ok]), not = names[!ok])
   }
 
@@ -177,7 +199,12 @@ tdmScheduleServer <- function(input, output, session, app)
     i <- match(drug, isolate(app$drugDefaults())$Drug)
     units <- plottedUnitText(isolate(app$drugDefaults())$Concentration.Units[i], drug)
     pair <- function(a, b) fluidRow(column(6, a), column(6, b))
+    longest <- timeSliderRange(format[["unit"]])$max
     tagList(
+      if (longest < MINS_PER_WEEK)
+        tags$p(class = "small text-warning mb-2",
+               "In ", format[["unit"]], " the plot ends at ", formatMinutes(longest),
+               ": for a schedule over days, set the Time units to days."),
       tags$p(class = "small mb-2",
              if (length(levels)) sprintf("Fitted to %d measured level%s; the last at %s.",
                                           length(levels), if (length(levels) == 1) "" else "s",
@@ -223,7 +250,30 @@ tdmScheduleServer <- function(input, output, session, app)
                   holdTo = toMinutes(input$tdmScheduleHoldTo))
     if (any(!vapply(times, is.finite, logical(1))))
       return(paste0("A time could not be read: enter times as ", timeEntryUnitText(format), "."))
+    # Each time as the dose table will hold it: a clock time is a whole
+    # minute, so a start typed as 0.25 minutes would be written a quarter
+    # minute early, beside a rate the schedule meant to replace (Devin's
+    # review of PR 1267)
+    times <- lapply(times, function(t) toMinutes(minutesToEntryTime(t, format, reference)))
+    if (any(!vapply(times, is.finite, logical(1))))
+      return(paste0("A time could not be read: enter times as ", timeEntryUnitText(format), "."))
+    # In minutes or hours a plot is a day at most, and rows past its end are
+    # not simulated (Devin's review of PR 1267)
+    longest <- timeSliderRange(format[["unit"]])$max
+    if (times$holdTo > longest + 1e-6)
+      return(paste0("In ", format[["unit"]], " the plot ends at ", formatMinutes(longest),
+                    ", before the target is held to: ",
+                    if (longest < MINS_PER_WEEK) "set the Time units to days, or " else "",
+                    "hold it for a shorter time."))
     metric <- asScalarString(input$tdmScheduleMetric)
+    unreadable <- tdmScheduleUnreadable(c(
+      list(Target = input$tdmScheduleTarget, `Band bottom` = input$tdmScheduleLower,
+           `Band top` = input$tdmScheduleUpper),
+      if (identical(metric, "after")) list(`Hours after each dose` = input$tdmScheduleAfter),
+      list(`Round doses to` = input$tdmScheduleStep, `Largest dose` = input$tdmScheduleMax)))
+    if (!is.null(unreadable))
+      return(paste0(unreadable, " could not be read: enter a number, such as 1600, ",
+                    "with no commas or units."))
     c(times, list(
       drug = asScalarString(input$tdmScheduleDrug),
       units = asScalarString(input$tdmScheduleUnits),
@@ -270,7 +320,8 @@ tdmScheduleServer <- function(input, output, session, app)
                   reachBy = entries$reachBy, holdTo = entries$holdTo,
                   step = entries$step, maxDose = entries$maxDose,
                   notBefore = if (length(levels)) max(levels) else NA_real_,
-                  antiseizureInteractions = app$antiseizureInteractions()),
+                  antiseizureInteractions = app$antiseizureInteractions(),
+                  stopTime = { stop <- app$hypoxiaStop(); if (is.null(stop)) NA_real_ else stop }),
       tdmScheduleRefused = function(e) structure(conditionMessage(e), class = "tdmRefused"),
       shiny.silent.error = function(e) structure(
         "the simulation cannot run; the plot area says why.", class = "tdmRefused"),

@@ -222,7 +222,7 @@ The tests in `test-bayesian.R` check that a later dose, a later bypass, a later 
 
 Step 2 of the review lets each model declare what it updates. **It should come before the tool offers phenytoin and warfarin.** `[decision 7]`
 
-**Prodrugs, products and metabolites.** The target is on the measured drug's plotted concentration, and the dose is in the unit chosen. A prodrug dosed in its own unit (`mg PO mofetil`, `mg PO valganciclovir`), a combination product (Zosyn, measured as piperacillin) and a parent that forms a metabolite all work without change, because the tool simulates the drug as the plot does.
+**Prodrugs, products and metabolites.** The target is on the measured drug's plotted concentration, and the dose is in the unit chosen. A prodrug dosed in its own unit (`mg PO mofetil`, `mg PO valganciclovir`) and a parent that forms a metabolite work without change, because the tool simulates the drug as the plot does. A combination product (Zosyn, measured as piperacillin) needs the schedule written in the product's rows, and phase 1 does not offer it (below).
 
 ## The dialog
 
@@ -298,8 +298,19 @@ The rows it writes are the stops of what runs at the start, then the segments wi
 - **One-off units (`mg`, `mg PO`) are not offered.** They come with phase 2's course AUCs (busulfan, an aminoglycoside course), where every dose is chosen and a dosing interval has to be typed as well.
 - **The preview is drawn in the dialog** (decision 8). The design proposed a companion line on the main plot; that is not built.
 - **Phase 1 refuses a nonlinear drug.** Phenytoin, voriconazole, 5-fluorouracil, the INR and ACT, and the dose-dependent absorptions are refused before anything is simulated (`tdmScheduleNonlinear()`). A drug the engine runs nonlinearly here (carbamazepine with the interactions on) is refused by the final comparison, at a tolerance of 0.1% of the target. Phase 3 continues the search for them.
-- **Combination products are not offered.** A product's components are simulated from rows written in the product's units.
+- **Combination products are not offered.** A product's components are simulated from rows written in the product's units, so a drug the dose table holds only as a component (amoxicillin in Augmentin) is not offered: Apply could remove only the component's own rows, and the product's would bring its doses back.
 - **A target-controlled infusion running at the start is refused.** The clinician is asked to stop it first.
+
+**From Devin's review of the pull request** (2026-12-12; nine findings, each reproduced before it was fixed, tests `tests/testthat/test-tdm-schedule-review.R`, each failing on the commit reviewed):
+- A schedule may start at the drug's last level only where it changes no dose given then: the update read the level after a dose given at its time, so changing that dose changed the fit the schedule was computed for. The default start is the next dose after the level.
+- A level read after each dose must be read within the dose's interval; past it the reading was the next dose's trough, described as the time typed.
+- A number field holding text that is not a number (`1,600`) is refused. It had been read as blank, which made a largest dose no limit.
+- The dialog's times are read as the dose table will write them, so a clock-time start typed as a fraction of a minute is not written a fraction early, beside the rate it replaces.
+- In minutes or hours, whose plots end at 24 hours, a schedule held past that is refused and the dialog asks for days: the rows past the plot's end were written and never simulated.
+- In a ventilated case that stops for unsustainable hypoxia, the target cannot be held past the stop, and the maintenance is judged no later (`tdmSchedule(stopTime =)`).
+- A drug held only as a combination product's component is not offered (above).
+- A concentration target of repeated doses is read at each dose's peak (below).
+- The rounding's sphere search lists no more values at a place than the nodes it has left: a step tiny against the doses put about 10^12 values in reach, and listing them held the worker.
 
 **The decisions it takes provisionally**, each a constant or a default the dialog shows:
 - **1. Targets table:** none yet. The default target is the drawn therapeutic range, read through its `sampling` text (`tdmScheduleMetricFromSampling()`), in the session's units. Any other drug's target is typed.
@@ -319,7 +330,7 @@ Decision 9 (intermittent infusions) does not arise until peaks are targeted.
 
 **Further choices of Claude's**, each a constant in `R/constants.R`:
 - The steady state is judged five terminal half-lives after the maintenance starts, within the longest plot, and weighs as much as the whole window (`TDM_SCHEDULE_STEADY_WEIGHT` 1).
-- The band's top and bottom each weigh ten times the window (`TDM_SCHEDULE_BAND_WEIGHT`), and apply to the metric's own readings, so a trough band is not applied to peaks.
+- The band's top and bottom each weigh ten times the window (`TDM_SCHEDULE_BAND_WEIGHT`), and apply to the metric's own readings, so a trough band is not applied to peaks. A concentration target of repeated doses is also read at each dose's peak (`tdmSchedulePeakDelay()`: the time one dose alone peaks, 0 for a bolus), for the band's top and the highest only; its regular readings, every 1/240 of the window, passed between every dose.
 - The rounding tries every combination of the steps either side of the fit while there are at most 2^16 (`TDM_SCHEDULE_ROUND_BOX`), and its sphere search stops after 200,000 schedules (`TDM_SCHEDULE_ROUND_NODES`).
 - A trough is read one minute before the dose. "12 h after" a twice-daily dose is that trough.
 - A schedule has at most 16 segments (`TDM_SCHEDULE_MAX_SEGMENTS`), and gets 30 seconds (`TDM_SCHEDULE_MAX_SECONDS`).

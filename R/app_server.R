@@ -2296,7 +2296,8 @@ app_server <- function(input, output, session) {
     drugDefaults = function() drugDefaults(),
     simulationBlocked = function() simulationBlocked(),
     plotMaximum = function() plotMaximum(),
-    antiseizureInteractions = function() antiseizureInteractions()
+    antiseizureInteractions = function() antiseizureInteractions(),
+    hypoxiaStop = function() hypoxiaStop()
   ))
 
   # The drugs at nominal (normal) physiology, for the physiology ribbon

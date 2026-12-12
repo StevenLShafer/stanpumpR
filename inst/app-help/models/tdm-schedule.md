@@ -6,31 +6,35 @@ This is phase 1 of the tool, described in `docs/tdm-dose-schedule.md` in the rep
 
 ## The dialog
 
-- **Drug.** The drugs in the dose table that can be scheduled. Those that cannot be scheduled yet are listed below the menu.
-- **Start.** The time the schedule starts, typed as the dose table's times are. It must be at or after the drug's last measured level. The default is the next dose of a running schedule after that level.
+- **Drug.** The drugs in the dose table that can be scheduled. Those that cannot be scheduled yet are listed below the menu. Among them is a drug the table holds only as part of a combination product (amoxicillin, given as Augmentin): the table holds the product's rows, so Apply could not replace the drug's doses without replacing the product's.
+- **Start.** The time the schedule starts, typed as the dose table's times are. It must be after the drug's last measured level. It may be at the level's time only where it changes no dose given then: a rate may change there, but a dose given at the level's time is in the level the update fitted. The default is the next dose of a running schedule after the level. For a schedule of doses with a dose given at the level and none running, it is the next whole hour.
 - **Dose unit.** One of the drug's own rate or repeated-dose units.
 - **The dose may change.** Every dose, day, week or two weeks. The default follows the drug's terminal half-life: weekly when it is three days or more, daily otherwise.
 - **Maintenance from.** The last dose of the schedule starts here and runs on past the end of the plot, as a prescription would.
 - **Target read as.**
   - the **concentration** at every time;
   - the **trough** before each dose;
-  - the concentration a stated time **after each dose**;
+  - the concentration a stated time **after each dose**, within the dose's interval (a time of one whole interval is the trough);
   - the **average** over each dosing interval.
 
-  For a dose given at a rate, all four read the concentration itself.
+  For a dose given at a rate, all four read the concentration itself. For repeated doses, the concentration is also read at each dose's peak (a bolus's at the dose itself, an oral dose's when one dose alone peaks). Those readings count for the band's top and the highest value, not for the fit to the target.
 - **Target**, **band bottom** and **band top**, in the units of the drug's plot.
   - Where the drug's therapeutic range is drawn, these and the way the target is read come from it, and the range's source is named. Amiodarone's 1 to 2.5 mg/L, for example, is read as the concentration. Lamotrigine's 3 to 15 mg/L is read 12 hours after a dose.
   - For any other drug, the target is typed.
 - **Reach the target by** and **hold it to.** Before the first time the schedule must not overshoot the target. From that time to the second it holds the target. The default for "hold it to" is the end of the plot.
-- **Round doses to** and **largest dose.** The default step is 2.5 in the place below the first digit of the dose given at the start (25 for 400 mg/day). Leave the step blank for no rounding, and the largest dose blank for no limit.
+- **Round doses to** and **largest dose.** The default step is 2.5 in the place below the first digit of the dose given at the start (25 for 400 mg/day). Leave the step blank for no rounding, and the largest dose blank for no limit. A number field that holds anything but a number (`1,600`) is refused, not read as blank.
 
-While it searches, the page is covered and says "Executing lattice search. This may take a minute or two." Most schedules take a few seconds. **Suggest** then shows the schedule, how much of the window it keeps in the band, its highest value, and what the maintenance reaches at steady state. It also draws the predicted curve, with the band, the target and the measured levels. **Apply** writes the schedule into the dose table.
+In minutes or hours a plot ends at 24 hours, so a longer schedule needs the Time units set to days; the dialog says so. In a ventilated case that stops for unsustainable hypoxia, the target cannot be held past the stop, and the maintenance is judged no later than it.
+
+While it searches, the page is covered and says "Executing lattice search. This may take a minute or two." Most schedules take a few seconds. **Suggest** then shows the schedule, how much of the window it keeps in the band, its highest value, and what the maintenance reaches at steady state. It also draws the predicted curve, with the band, the target and the measured levels.
 
 **Suggest when to take the next level** is a box under the result, unticked, since the clinician often knows: a drug read at its trough is drawn just before a dose. Ticked, it gives a time, at the point of the dosing interval where the drug's target is read, and marks it on the preview with an open circle:
 - if the dose changes after the first segment, on its last day: the last reading at least a day before the change (or half the first segment, if that is shorter), so that the level shows whether the dose given is right in time to change the next one;
 - if the schedule is one maintenance dose, when the concentration has gone 90% of the way to where the schedule takes it, or at the hold-to time if it gets there later.
 
 It also gives the level the schedule predicts then, so that a level that comes back different says the patient is not the one the update fitted. This is a sample rule, not settled.
+
+**Apply** writes the schedule into the dose table:
 - Every row of the drug before the start is kept, since those doses are what the update fitted.
 - The rows at or after the start are the plan the schedule replaces.
 - Anything still running at the start in another unit (an infusion, or a repeated dose) gets a 0 row there to stop it.
