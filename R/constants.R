@@ -1278,7 +1278,8 @@ TDM_SCHEDULE_MAX_SEGMENTS <- 16L
 # default, 3 days)
 TDM_SCHEDULE_WEEKLY_HALF_LIFE <- 3 * MINS_PER_DAY
 # The weights of the objective's parts against the window's mean squared
-# relative error: a level above the band's top anywhere (stiff), the
+# relative error: a level outside the band (stiff; above its top anywhere,
+# below its bottom from the reach-by time on), the
 # maintenance at its steady state, and the change between neighboring
 # segments ([decision 4]: how strongly to prefer fewer changes is Shafer's to
 # choose; these are Claude's, from the amiodarone prototype)
@@ -1300,3 +1301,14 @@ TDM_SCHEDULE_AVERAGE_POINTS <- 8L
 TDM_SCHEDULE_LINEAR_TOLERANCE <- 1e-3
 # The longest a schedule is searched, seconds (BAYES_MAX_SECONDS's reason)
 TDM_SCHEDULE_MAX_SECONDS <- BAYES_MAX_SECONDS
+# The rounding tries every combination of the step below and the step above
+# each fitted dose while there are at most this many (2^16, all of them for
+# TDM_SCHEDULE_MAX_SEGMENTS), compared this many at a time
+TDM_SCHEDULE_ROUND_BOX <- 2^16
+TDM_SCHEDULE_ROUND_CHUNK <- 4096L
+# The most schedules the rounding's sphere search visits before it stops and
+# keeps the best it has found (a few seconds in R)
+TDM_SCHEDULE_ROUND_NODES <- 200000L
+# What the page says while a schedule is searched for, from the click
+# (Steven L. Shafer, 2026-12-12, his words)
+TDM_SCHEDULE_WORKING_TEXT <- "Executing lattice search. This may take a minute or two."

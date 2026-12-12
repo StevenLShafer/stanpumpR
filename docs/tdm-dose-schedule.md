@@ -112,7 +112,7 @@ It follows the therapeutic ranges' rules: a target is drawn only from a source t
 Let `d` be the vector of the segments' doses. The tool simulates the drug with the history and the schedule, reads the target metrics, and forms the residuals. Each residual is relative to its target, so that every drug and unit gives an objective of the same size, as `suggest()` does:
 - in the window: `(M_i(d) - T_i) / T_i` at each target time;
 - before the reach-by time: the one-sided penalty above;
-- anywhere: a stiff one-sided penalty above the band's top;
+- anywhere: a stiff penalty above the band's top, and from the reach-by time one as stiff below its bottom (Steven L. Shafer, 2026-12-12: "Assume that overdose and underdose are equally bad"; the first build penalized only the top);
 - for the maintenance: its steady-state value against the target;
 - the change penalty: `lambda (d_k - d_{k-1}) / d_max` for each neighboring pair.
 
@@ -154,23 +154,22 @@ A schedule is computed while the clinician waits, so it shares the update's limi
 
 ### Rounding to doses that can be given
 
-A continuous dose of 829 mg/day cannot be given. The doses are rounded to practical steps (the tablet strengths, half tablets, a vial's increment), in time order, and the rest is re-fitted after each one is fixed:
-1. Round the first segment to the nearest step.
-2. Fix it, and re-fit the segments after it.
-3. Round the second, and so on.
+A continuous dose of 829 mg/day cannot be given. The doses are rounded to practical steps (the tablet strengths, half tablets, a vial's increment). Steven L. Shafer, 2026-12-12: "Round to be as close to the target as possible. Assume that overdose and underdose are equally bad. If they aren't, the clinician can change the actual dose by whatever unit the pill size permits. For intravenous drugs, doses can be more precisely adjusted, of course." So the rounded schedule is the one, of all the schedules on the steps, that the fit's own measure puts closest to the target. It may rise where the fit's doses fall: after the level in the example below, one week of 300 mg/day in a schedule of 200 is closer than 200 throughout. He declined a rule that would keep the rounded doses in the direction of the unrounded ones.
 
-The first segment is the one given before the next level is drawn, so it is the one that most needs to be right. The segments after it compensate for its rounding. For a linear drug each re-fit is a matrix product. The step, and the dose limits, come from a column of the targets table where one is recorded, and are otherwise typed `[decision 6]`.
+The search (`tdmScheduleRoundClosest()`) first tries every combination of the step below and the step above each fitted dose, and improves the best by moving one dose a step, or one up and another down. That alone missed the closest schedule in 6 of 300 random problems built to be hard, so a sphere search follows: the objective's squares, without its one-sided terms, are a quadratic that is never more than the objective, and Schnorr and Euchner's enumeration on its QR visits every schedule on the steps that could be closer than the best so far and measures it. That proves the result the closest. It agreed with brute force on all 300 problems and on the 262,144 schedules near the example's, and sixteen segments take about a second. It stops after `TDM_SCHEDULE_ROUND_NODES` schedules, and the dialog then says the rounding was not shown to be the closest; no case tried has reached it.
+
+The step, and the dose limits, come from a column of the targets table where one is recorded, and are otherwise typed `[decision 6]`.
 
 The rounded schedule is then simulated once more, as the engine runs it. That simulation reports what the dialog shows: the share of the window in the band, the highest concentration, and any time above the band's top.
 
 ## A worked example: amiodarone
 
 These numbers come from a prototype of the method above. It was a scratch script, not the tool, and its numbers illustrate the method; they are not a recommendation. The tool as built (phase 1) adds the maintenance's steady state to the objective, which the prototype left out. It therefore gives a slightly different first case, pinned by `test-tdm-schedule.R`:
-- the schedule is 900 mg/day for two weeks, then 800, 700, 600 (two weeks), 500 (two weeks), and 400 from week 9;
-- it keeps every reading in the band from day 21, the highest 1.62 mg/L;
+- the schedule is 800 mg/day for three weeks, then 700, 600 (two weeks), 500, and 400 from week 8;
+- it keeps every reading in the band from day 21, the highest 1.58 mg/L;
 - it settles at 1.71 mg/L.
 
-The second case is the same: 200 mg/day from day 28.
+The first build rounded in time order and gave 900 mg/day for two weeks, then 800, 700, 600 (two weeks), 500 (two weeks) and 400, the highest 1.62: farther from the target by the fit's measure (0.0219 against 0.0205). The second case is below.
 
 - **The patient:** a 70 kg, 170 cm, 60-year-old man on Pollak 2000's model (`R/drugs_amiodarone.R`).
 - **The settings:**
@@ -194,7 +193,7 @@ The taper emerges from the fit: as the large peripheral volume (V2/F 12,700 L) f
 
 **After a level.** Suppose the patient was given that label-range regimen, and a level at day 28 leads the update to a clearance 0.6 times the model's. The estimate is assumed here, not fitted. In that individual the concentration at day 28 is 2.21 mg/L. Continued, the regimen reaches 2.59 mg/L at day 42, above the band, and on the 400 mg/day maintenance it climbs back to 2.52 at day 140 and settles at 2.86.
 
-The tool, from day 28, reaching the target by day 35 and holding it to day 140, gives **200 mg/day from day 28 on**. Its unrounded fit was 170 mg/day for the first week, to let the level fall, and about 220 after that. The rounded schedule holds 1.44 to 1.46 mg/L from day 35. The doses of days 0 to 28 are untouched, so the update's fit to the day 28 level stands as it was.
+The tool, from day 28, reaching the target by day 35 and holding it to day 140, gives **200 mg/day from day 28, 300 for the week from day 42, then 200**. Its unrounded fit was 170 mg/day for the first week, to let the level fall, and about 220 after that. The rounded schedule holds 1.46 to 1.62 mg/L from day 35 and settles at 1.43. The first build rounded in time order and gave 200 throughout (1.44 to 1.46 mg/L), which is 10% farther from the target by the fit's measure: the week of 300 makes up for 200 being below the fit's 220, and amiodarone's long half-life carries it forward. The doses of days 0 to 28 are untouched, so the update's fit to the day 28 level stands as it was.
 
 ## The Bayesian side
 
@@ -255,7 +254,7 @@ A help page, `inst/app-help/models/tdm-schedule.md`, explains the method. It sho
   - posologyr's quantile targets.
 
   It needs a posterior sample or grid, which is step 4 of the review; the schedule would follow as step 9. Until then the dialog says what the schedule assumes.
-- **When to measure next.** The obvious advice is before the second segment starts, when the first has had its effect and before the dose changes again. Step 9 of the review is the principled version.
+- **When to measure next.** Steven L. Shafer, 2026-12-12: "After deciding a dose, ask if the clinician wants a suggestion for when the next level should be taken. Often it isn't necessary. For example, many drugs are taken at trough levels, before the next pill." So the suggestion is offered, not given: after the schedule is suggested, the dialog asks whether the clinician wants one. When to suggest is `[decision 11]`. Claude's proposal: the time of day is where the drug's range is read (a trough just before a dose, lamotrigine 12 hours after one, amiodarone any time), and the day is the last of the first segment, before the dose changes again, so that the level checks the dose given and arrives in time to change the next one; for a schedule that is one maintenance dose, the day the concentration is 90% of the way to its steady state, or the hold-to time if that is sooner. Step 9 of the review is the principled version: the time at which a level would most narrow the forecast at the target time, which needs the posterior's spread (step 4).
 - **Intermittent infusions.** The library's scheduled intravenous units are boluses (`mg tid` is a bolus every 8 h). Vancomycin over an hour, or an aminoglycoside over 30 minutes, cannot be written as a schedule. A trough or AUC barely notices; a peak does. A scheduled infusion unit (`mg q12h over 60 min`) would be needed before peaks are targeted `[decision 9]`.
 - **Extended intervals.** No drug offers q36h or q48h, which vancomycin and the aminoglycosides use in renal failure. A schedule that would choose the interval as well as the dose would need them.
 - **A weekly pattern.** Warfarin is prescribed as a weekly total spread over the days ("5 mg daily, 7.5 mg on Mondays and Fridays"). A segment of one daily dose cannot say that, and a step fine enough to hit the weekly total can make a daily dose no tablet gives.
@@ -278,7 +277,7 @@ A help page, `inst/app-help/models/tdm-schedule.md`, explains the method. It sho
 - **The method against independent solutions.** A one-compartment drug's schedule against the closed-form trough and steady state: the schedule hits them, and the linear prediction agrees with the engine's simulation to rounding.
 - **The history is kept.** Every row before the start time is identical after Apply. The update's estimate is unchanged and not recomputed.
 - **The refusals.** A start before the last level; a unit the drug does not offer; a target with no value; a time out.
-- **Rounding.** The rounded schedule is on the steps, and its first segment is the nearest step to the fit.
+- **Rounding.** The rounded schedule is on the steps, and is the closest to the target of every schedule on the steps: against brute force on random problems built to be hard and on the example's neighborhood.
 - **Nonlinear.** Phenytoin and warfarin schedules hit their targets as the engine simulates them, within the tolerance the dialog reports.
 - **Amiodarone.** The worked example's schedule pinned, from both a fresh start and after a level.
 
@@ -290,7 +289,7 @@ Built 2026-12-11. The engine is `tdmSchedule()` in `R/tdm-schedule.R`, with no S
 - the basis of `K + 1` simulations;
 - each metric as a weighted sum of the concentration at a set of times, so that phase 2's AUC is one more set of weights;
 - least squares by `bayesianSearch()`;
-- rounding in time order with a re-fit after each dose (`tdmScheduleRoundInOrder()`);
+- rounding to the schedule on the steps closest to the target, proven by a sphere search (`tdmScheduleRoundClosest()`; the first build rounded in time order, re-fitting the later doses after each);
 - the rounded schedule simulated once more and compared with the sum of its segments.
 
 The rows it writes are the stops of what runs at the start, then the segments with equal neighbors joined. A schedule in the same lane as a running one (another frequency on that route, or any whole-day oral schedule) is not given a stop, since its first row replaces the running one.
@@ -311,7 +310,7 @@ The rows it writes are the stops of what runs at the start, then the segments wi
   - maintenance from: the segment midway between them.
 - **4. Change penalty:** `TDM_SCHEDULE_CHANGE_WEIGHT` 0.3, from the prototype.
 - **5. Loading:** one-sided, as designed. Before the reach-by time only a reading above the target counts.
-- **6. Dose step and limits:** typed. The step defaults to 2.5 in the place below the first digit of the dose in force at the start, in the unit (25 for 400 mg/day), or the latest dose where none is given by the start, and the largest dose defaults to none. The first build took the largest dose given, which for amiodarone is the 1200 mg/day loading dose: a step of 250 rounded a taper from 600 mg/day into 250, 500 for one week, then 250. A coarse step can still give a one-week bump in the dose before the maintenance: at 100 mg in the same case the unrounded doses rise to 242 mg/day by day 49 and then fall (237, 231, 226, 221, then 210 on the maintenance), and the rounded doses are 100, 200 to day 76, 300 for the week from day 77, then 200, because each re-fit puts the rounding's shortfall into the next free segment. A step of 25 or 50 gives a smooth taper there. Whether the rounded doses should keep the direction of the unrounded doses (no rise in dose where the fit's doses fall, no fall where they rise) is for Shafer.
+- **6. Dose step and limits:** typed. The step defaults to 2.5 in the place below the first digit of the dose in force at the start, in the unit (25 for 400 mg/day), or the latest dose where none is given by the start, and the largest dose defaults to none. The first build took the largest dose given, which for amiodarone is the 1200 mg/day loading dose: a step of 250 rounded a taper from 600 mg/day into 250, 500 for one week, then 250. The rounding itself is decided (Shafer, 2026-12-12): the closest to the target, overdose and underdose equally bad, with no rule on the doses' direction.
 - **7. Phenytoin and warfarin:** wait, as designed.
 - **8. The preview:** in the dialog, as above.
 - **10. A priori dosing:** offered. With no levels the dialog says the schedule is for the model's typical patient.
@@ -320,12 +319,13 @@ Decision 9 (intermittent infusions) does not arise until peaks are targeted.
 
 **Further choices of Claude's**, each a constant in `R/constants.R`:
 - The steady state is judged five terminal half-lives after the maintenance starts, within the longest plot, and weighs as much as the whole window (`TDM_SCHEDULE_STEADY_WEIGHT` 1).
-- The band's top weighs ten times the window (`TDM_SCHEDULE_BAND_WEIGHT`), and applies to the metric's own readings, so a trough band is not applied to peaks.
+- The band's top and bottom each weigh ten times the window (`TDM_SCHEDULE_BAND_WEIGHT`), and apply to the metric's own readings, so a trough band is not applied to peaks.
+- The rounding tries every combination of the steps either side of the fit while there are at most 2^16 (`TDM_SCHEDULE_ROUND_BOX`), and its sphere search stops after 200,000 schedules (`TDM_SCHEDULE_ROUND_NODES`).
 - A trough is read one minute before the dose. "12 h after" a twice-daily dose is that trough.
 - A schedule has at most 16 segments (`TDM_SCHEDULE_MAX_SEGMENTS`), and gets 30 seconds (`TDM_SCHEDULE_MAX_SECONDS`).
 
 **Measured.**
-- The amiodarone start-of-therapy schedule (nine segments over 16 weeks, the steady state at day 334) takes about 1.5 s.
+- The amiodarone start-of-therapy schedule (nine segments over 16 weeks, the steady state at day 334) takes about 1.5 s, and about 3.5 s from the click to the answer in the app. From the click the page is covered and says "Executing lattice search. This may take a minute or two." (Shafer, 2026-12-12: "Clinicians will expect nearly instant answers from stanpumpR ... so the user doesn't think it is broken"; `data-working-text` on the button, `inst/www/app.js`).
 - The after-a-level case takes 1.3 s, and lamotrigine with valproate and the interactions on 1.1 s.
 - The linear check's discrepancy is 1e-15 to 2e-13 of the target on every linear case tried. The vancomycin schedule's curve agrees with an independent eigen-solution of its rows to 1e-6.
 
@@ -336,8 +336,9 @@ Decision 9 (intermittent infusions) does not arise until peaks are targeted.
 3. **Default segment length.** By half-life (weekly for amiodarone, daily for vancomycin), or always typed?
 4. **The change penalty.** A small penalty on each change, so that the schedule changes only when it must. How strongly to prefer fewer changes is a matter of clinical taste.
 5. **The loading rule.** Before the reach-by time, penalize only rising above the target and above the band's top. Or should loading be allowed to overshoot the target within the band, as the label's amiodarone regimen does?
-6. **Dose steps and limits.** Typed in the dialog, or recorded per drug (tablet strengths, maximum daily dose) from the labels in `papers/labels/`?
+6. **Dose steps and limits.** Typed in the dialog, or recorded per drug (tablet strengths, maximum daily dose) from the labels in `papers/labels/`? (The rounding itself is decided: the closest to the target.)
 7. **Phenytoin and warfarin wait** for step 2 of the review (Km, EC50), so that their schedules are not built on the wrong parameter.
 8. **The preview on the plot.** Draw the suggested schedule as a companion line before Apply, or show it only in the dialog?
 9. **Intermittent infusions.** Add scheduled infusion units (`mg q12h over 60 min`) before peaks are targeted?
 10. **A priori dosing.** Offer the tool for a drug with no levels, on the population model? It costs nothing extra, and it is how vancomycin is started.
+11. **When to take the next level.** Offered after the schedule, at the clinician's request (Shafer, 2026-12-12). Claude's proposal for what it says is under *When to measure next*: the range's sampling point, on the last day of the first segment, or near steady state for a single maintenance dose. Is that the rule?

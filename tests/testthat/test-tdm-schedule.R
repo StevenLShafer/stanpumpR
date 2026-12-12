@@ -40,6 +40,20 @@ test_that("a rate schedule's curve is the closed form of the rows it writes", {
   # The sum of the segments is what the engine simulates
   expect_lt(s$linearGap, 1e-9)
   expect_gt(s$inBand, 0.95)
+  # Below the band's bottom costs as much as above its top (Shafer,
+  # 2026-12-12: "overdose and underdose are equally bad"). Given nothing, the
+  # concentration is 0: every reading is 100% below the target, which the
+  # squares count (the window's mean, 1, and the steady state's, 1), and 75%
+  # below the bottom of 15 from the reach-by time on, which only the band's
+  # bottom counts, at TDM_SCHEDULE_BAND_WEIGHT per reading over the readings
+  # the band's top is spread across
+  nPre <- sum(s$metric$Time < 0.5 * day)
+  nWin <- sum(s$metric$Time >= 0.5 * day)
+  nSteady <- as.numeric(is.finite(s$steady))
+  Q <- function(D) colSums((s$quadratic$M %*% as.matrix(D) - s$quadratic$y)^2)
+  expect_equal(Q(c(0, 0)), 1 + nSteady)
+  expect_equal(s$objective(c(0, 0)) - Q(c(0, 0)),
+               TDM_SCHEDULE_BAND_WEIGHT * 0.75^2 * (nWin + nSteady) / (nWin + nPre))
 })
 
 test_that("a single maintenance held long enough is the target times the clearance", {
@@ -53,30 +67,72 @@ test_that("a single maintenance held long enough is the target times the clearan
   expect_equal(s$segments$Continuous, 20 * cl * hour, tolerance = 0.01)
 })
 
-test_that("the doses are rounded in time order, the first to the step nearest its fit", {
+test_that("the doses are rounded to the schedule closest to the target", {
   DT <- rows("amiodarone", 0, 0, "mg/day PO")
   s <- tdmSchedule("amiodarone", scheduleDrugs(DT), DT, noEvents, start = 0, units = "mg/day PO",
                    change = "week", maintenance = 8 * 7 * day, target = band("curve", 1.5, 1, 2.5),
                    reachBy = 21 * day, holdTo = 112 * day, step = 100, maxDose = 1600)
   expect_true(all(abs(s$segments$Dose / 100 - round(s$segments$Dose / 100)) < 1e-9))
-  expect_equal(s$segments$Dose[1], round(s$segments$Continuous[1] / 100) * 100)
   expect_true(all(s$segments$Dose <= 1600))
   # The amiodarone example of docs/tdm-dose-schedule.md: a taper as the
   # peripheral volume fills, every reading in the band from day 21
-  expect_equal(s$rows$Dose, c(900, 800, 700, 600, 500, 400))
-  # Each later dose is fitted again once the one before it is rounded, so
-  # that it makes up for the rounding: two doses that must sum to 10, the
-  # first rounded from 5 up to 6, leave 4 for the second, rounded to 3,
-  # where rounding each alone gives 6 and 6
-  sumTo10 <- function(free, fixed) rep((10 - sum(fixed[!free])) / sum(free), sum(free))
-  expect_equal(tdmScheduleRoundInOrder(c(5, 5), 3, NA, sumTo10), c(6, 3))
-  # held at the largest dose's step: 3 when the largest dose is 4
-  expect_equal(tdmScheduleRoundInOrder(c(5, 5), 3, 4, sumTo10), c(3, 3))
-  expect_equal(tdmScheduleRoundInOrder(c(5.2, 4.8), NA, NA, sumTo10), c(5.2, 4.8))
-  expect_equal(s$rows$Time / (7 * day), c(0, 2, 3, 4, 6, 8))
+  expect_equal(s$rows$Dose, c(800, 700, 600, 500, 400))
+  expect_equal(s$rows$Time / (7 * day), c(0, 3, 4, 6, 7))
   expect_equal(s$inBand, 1)
-  expect_lt(s$highest, 1.7)
-  expect_equal(s$steady, 1.709, tolerance = 1e-3)
+  expect_lt(s$highest, 1.6)
+  expect_equal(s$steady, 1.707, tolerance = 1e-3)
+  # Closer than the first build's rounding in time order (900 for two weeks,
+  # 800, 700, 600 for two, 500 for two, then 400), by the fit's own measure
+  inOrder <- c(900, 900, 800, 700, 600, 600, 500, 500, 400)
+  expect_lt(s$value, s$objective(inOrder))
+  expect_equal(s$value, s$objective(s$segments$Dose))
+  # and shown to be the closest of all (no note says otherwise)
+  expect_false(any(grepl("not shown to be the closest", s$notes)))
+})
+
+test_that("the rounding finds the closest rounded schedule, and proves it", {
+  # Against every schedule within three steps of the fit, on least-squares
+  # problems built to be hard (neighboring segments' responses overlap, the
+  # step coarse), half with a one-sided term as the band's are.  The first
+  # pass alone (no quadratic bound) is not always the closest.
+  # (300 of them: with 60, a search that pruned at 90% of the best so far,
+  # and so could miss the closest, passed)
+  set.seed(1)
+  missedByFirstPass <- 0
+  for (trial in 1:300) {
+    K <- sample(2:6, 1)
+    n <- 40
+    A <- sapply(seq_len(K), function(k)
+      exp(-abs(seq_len(n) / n * K - k + runif(1)) * runif(1, 0.2, 3)))
+    target <- runif(n, 0.5, 1.5)
+    w <- runif(1, 0, 0.5)
+    oneSided <- trial %% 2 == 0
+    objective <- function(D) {
+      D <- as.matrix(D)
+      r <- A %*% D - target
+      colSums(r^2) + w * colSums(diff(D)^2) +
+        if (oneSided) 10 * colSums(pmax(r - 0.2, 0)^2) else 0
+    }
+    quadratic <- list(M = rbind(A, sqrt(w) * diff(diag(K))), y = c(target, rep(0, K - 1)))
+    fit <- pmax(qr.solve(quadratic$M, quadratic$y), 0)
+    step <- runif(1, 0.1, 1)
+    grid <- as.matrix(expand.grid(rep(list(-3:3), K)))
+    closest <- min(objective(t(pmax(sweep(grid, 2, round(fit / step), "+"), 0)) * step))
+    found <- tdmScheduleRoundClosest(fit, step, NA, objective, quadratic)
+    expect_true(attr(found, "proven"))
+    expect_lte(objective(as.numeric(found)), closest * (1 + 1e-9))
+    firstPass <- tdmScheduleRoundClosest(fit, step, NA, objective)
+    expect_false(attr(firstPass, "proven"))
+    if (objective(as.numeric(firstPass)) > closest * (1 + 1e-9)) missedByFirstPass <- missedByFirstPass + 1
+  }
+  expect_gt(missedByFirstPass, 0)
+  # Held at the largest dose's step, and no step leaves the doses as they are
+  sumTo10 <- function(D) colSums(as.matrix(D))^0 * (colSums(as.matrix(D)) - 10)^2
+  expect_equal(as.numeric(tdmScheduleRoundClosest(c(5, 5), 3, 4, sumTo10)), c(3, 3))
+  expect_equal(as.numeric(tdmScheduleRoundClosest(c(5.2, 4.8), NA, NA, sumTo10)), c(5.2, 4.8))
+  # Two doses that must sum to 10, on steps of 3: 9 or 12 are equally far,
+  # and the first pass's nearest rounding (6, 6) is not the closest
+  expect_equal(sum(tdmScheduleRoundClosest(c(5, 5), 3, NA, sumTo10)) %in% c(9, 12), TRUE)
 })
 
 test_that("after a level the schedule starts from the doses given, which it keeps", {
@@ -87,10 +143,25 @@ test_that("after a level the schedule starts from the doses given, which it keep
                    change = "week", maintenance = 84 * day, target = band("curve", 1.5, 1, 2.5),
                    reachBy = 35 * day, holdTo = 140 * day, step = 100, maxDose = 1600,
                    notBefore = 28 * day)
-  expect_equal(s$rows, rows("amiodarone", 28 * day, 200, "mg/day PO"))
+  # 200 mg/day, with one week of 300: closer than 200 throughout (Shafer,
+  # 2026-12-12: "Round to be as close to the target as possible")
+  expect_equal(s$rows, rows("amiodarone", c(28, 42, 49) * day, c(200, 300, 200), "mg/day PO"))
+  expect_lt(s$value, s$objective(rep(200, nrow(s$segments))))
+  # The closest of every schedule within one step beyond the steps either side
+  # of the fit (262,144 of them)
+  x <- s$segments$Continuous / 100
+  grid <- as.matrix(expand.grid(lapply(seq_along(x), function(k) max(floor(x[k]) - 1, 0):(ceiling(x[k]) + 1))))
+  values <- unlist(lapply(split(seq_len(nrow(grid)), ceiling(seq_len(nrow(grid)) / 4096)),
+                          function(i) s$objective(t(grid[i, , drop = FALSE]) * 100)))
+  expect_equal(s$value, min(values))
   # The rows at or after the start are the plan it replaces: two here
   expect_equal(s$removed, 2L)
   expect_equal(s$inBand, 1)
+  # The rounding's proof rests on its bound never being more than the
+  # objective, for any schedule
+  Q <- function(D) colSums((s$quadratic$M %*% as.matrix(D) - s$quadratic$y)^2)
+  D <- cbind(matrix(runif(9 * 200, 0, 800), 9), 0, 1600)
+  expect_true(all(s$objective(D) >= Q(D) - 1e-12))
   # It may not start before the last level, whose fit used the doses before it
   expect_error(tdmSchedule("amiodarone", drugs, given, noEvents, start = 21 * day,
                            units = "mg/day PO", change = "week", maintenance = 84 * day,

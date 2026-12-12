@@ -125,7 +125,10 @@ tdmScheduleServer <- function(input, output, session, app)
       uiOutput("tdmScheduleForm"),
       uiOutput("tdmScheduleResult"),
       footer = tagList(
-        actionButton("tdmScheduleSuggest", "Suggest", class = "btn-primary"),
+        # The page is covered from the click, with these words (inst/www/app.js,
+        # data-working-text)
+        tagAppendAttributes(actionButton("tdmScheduleSuggest", "Suggest", class = "btn-primary"),
+                            `data-working-text` = TDM_SCHEDULE_WORKING_TEXT),
         modalButton("Cancel")
       ),
       size = "l",

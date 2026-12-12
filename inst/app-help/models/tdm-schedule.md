@@ -22,9 +22,9 @@ This is phase 1 of the tool, described in `docs/tdm-dose-schedule.md` in the rep
   - Where the drug's therapeutic range is drawn, these and the way the target is read come from it, and the range's source is named. Amiodarone's 1 to 2.5 mg/L, for example, is read as the concentration. Lamotrigine's 3 to 15 mg/L is read 12 hours after a dose.
   - For any other drug, the target is typed.
 - **Reach the target by** and **hold it to.** Before the first time the schedule must not overshoot the target. From that time to the second it holds the target. The default for "hold it to" is the end of the plot.
-- **Round doses to** and **largest dose.** The default step is 2.5 in the place below the first digit of the drug's latest dose (25 for 400 mg/day). Leave the step blank for no rounding, and the largest dose blank for no limit.
+- **Round doses to** and **largest dose.** The default step is 2.5 in the place below the first digit of the dose given at the start (25 for 400 mg/day). Leave the step blank for no rounding, and the largest dose blank for no limit.
 
-**Suggest** shows the schedule, how much of the window it keeps in the band, its highest value, and what the maintenance reaches at steady state. It also draws the predicted curve, with the band, the target and the measured levels. **Apply** writes the schedule into the dose table.
+While it searches, the page is covered and says "Executing lattice search. This may take a minute or two." Most schedules take a few seconds. **Suggest** then shows the schedule, how much of the window it keeps in the band, its highest value, and what the maintenance reaches at steady state. It also draws the predicted curve, with the band, the target and the measured levels. **Apply** writes the schedule into the dose table.
 - Every row of the drug before the start is kept, since those doses are what the update fitted.
 - The rows at or after the start are the plan the schedule replaces.
 - Anything still running at the start in another unit (an infusion, or a repeated dose) gets a 0 row there to stop it.
@@ -41,11 +41,11 @@ For a drug whose concentration is in proportion to its dose, the concentration i
 It finds the doses by least squares, with the same bounded search the Bayesian update uses. It weighs:
 - the target from the reach-by time to the hold-to time;
 - any reading above the target before the reach-by time;
-- any reading above the band's top (a stiff penalty);
+- any reading above the band's top, and from the reach-by time any reading below its bottom (a stiff penalty, the same either side: an overdose and an underdose are taken as equally bad);
 - the maintenance's value at its steady state, five terminal half-lives after it starts, or at the longest plot if that comes first;
 - a small penalty on each change from one segment to the next, so that the dose changes only when it must.
 
-The doses are then rounded in time order. Once a dose is rounded, the doses after it are fitted again, so that they make up for the rounding. The first segment, which is given before the next level is drawn, is the one nearest its fit.
+The doses are then rounded to the step. Of all the schedules on the step, the tool takes the one closest to the target by the same measure, and proves it the closest. It may rise where the unrounded doses fall: in the second example below, one week of 300 mg/day in a schedule of 200 is closer to the target than 200 throughout. If an overdose and an underdose are not equally bad for the drug, change the dose by the step a tablet allows.
 
 Finally the rounded schedule is simulated once more, as the plot will run it, and compared with the sum of its segments. If the two disagree, the drug's concentration is not in proportion to its dose here, and the tool says so rather than offer a schedule. That happens, for example, to carbamazepine when the antiseizure interactions are on, because it induces its own clearance.
 
@@ -69,9 +69,9 @@ This is a 70 kg, 170 cm, 60-year-old man on Pollak's model.
   - doses in `mg/day PO`, changing weekly for eight weeks, then the maintenance;
   - reach the target by day 21, hold it to day 112;
   - doses rounded to 100 mg/day, at most 1600 mg/day.
-- **Schedule:** 900 mg/day for two weeks, then 800, 700, 600 for two weeks, 500 for two weeks, and 400 from week 9.
+- **Schedule:** 800 mg/day for three weeks, then 700, 600 for two weeks, 500, and 400 from week 8.
 - **Result:**
-  - every reading from day 21 to day 112 is in the band, the highest 1.62 mg/L;
+  - every reading from day 21 to day 112 is in the band, the highest 1.58 mg/L;
   - on the maintenance the concentration settles at about 1.71 mg/L.
 
-Suppose instead that the patient was given the label's regimen (1200 mg/day for two weeks, 800 for two, 600 for four, then 400), and a level at day 28 shows a clearance 0.6 times the model's. That regimen, continued, would climb above the band. The tool, from day 28, gives 200 mg/day.
+Suppose instead that the patient was given the label's regimen (1200 mg/day for two weeks, 800 for two, 600 for four, then 400), and a level at day 28 shows a clearance 0.6 times the model's. That regimen, continued, would climb above the band. The tool, from day 28, gives 200 mg/day, with one week of 300 from day 42.

@@ -30,7 +30,9 @@
 #     target, averaged over the window;
 #   - before the reach-by time, only a metric above the target (loading is
 #     not to overshoot: [decision 5]);
-#   - anywhere, a stiff penalty on a metric above the band's top;
+#   - anywhere, a stiff penalty on a metric above the band's top, and from
+#     the reach-by time one as stiff below its bottom (overdose and underdose
+#     equally bad: Steven L. Shafer, 2026-12-12);
 #   - the maintenance at its steady state, TDM_SCHEDULE_STEADY_HALF_LIVES
 #     terminal half-lives after it starts, against the target;
 #   - a small penalty on each change between neighboring segments
@@ -47,9 +49,8 @@
 # clearance with the antiseizure interactions on) is refused rather than
 # given a wrong schedule.  Phase 3 continues the search for those.
 #
-# The doses are then rounded to a step in time order, the segments after
-# each re-fitted once it is fixed: the first segment is the one given before
-# the next level is drawn, and the later ones make up for its rounding.
+# The doses are then rounded to a step: the rounded schedule closest to the
+# target by the same measure (tdmScheduleRoundClosest()).
 # -----------------------------------------------------------------------------
 
 # Why phase 1 cannot schedule a drug, or NULL: what makes its concentration
@@ -211,22 +212,107 @@ tdmScheduleApply <- function(rows, times, C)
   out
 }
 
-# Doses rounded to `step` in time order, and after each is fixed the later
-# ones re-fitted by `refit(free, fixed)`, which returns the free doses' new
-# values: the first segment is given before the next level is drawn, and the
-# later ones make up for its rounding.  Held within 0 and the largest dose's
-# step.  No step (NA or 0): the doses as they are.
-tdmScheduleRoundInOrder <- function(doses, step, maxDose, refit)
+# Doses rounded to `step`: the rounded schedule closest to the target, by
+# the same measure the fit minimizes, `objective(D)`, which takes a matrix of
+# schedules (one per column) and returns each one's value.  Steven L. Shafer,
+# 2026-12-12: "Round to be as close to the target as possible. Assume that
+# overdose and underdose are equally bad."  Held within 0 and the largest
+# dose's step.  No step (NA or 0): the doses as they are.
+#
+# First a good rounding: every combination of the step below and the step
+# above each fitted dose (while there are at most TDM_SCHEDULE_ROUND_BOX of
+# them), improved by one step up or down at one segment, or up at one and
+# down at another, until no such move is closer.  That is not always the
+# closest (it missed 2 of 300 random problems built to be hard, by up to
+# 6.6%), so then, given `quadratic`, list(M, y) with ||M d - y||^2 never more
+# than objective(d) (the objective's squares, without its one-sided terms),
+# a sphere search (Schnorr and Euchner's enumeration on M's QR) visits every
+# rounded schedule that could be closer than the best so far and measures it,
+# which proves the result the closest.  The search stops after
+# TDM_SCHEDULE_ROUND_NODES nodes, keeping the best it found; attr(, "proven")
+# says whether it finished.
+tdmScheduleRoundClosest <- function(doses, step, maxDose, objective, quadratic = NULL)
 {
   if (!is.finite(step) || step <= 0) return(doses)
-  top <- if (is.finite(maxDose)) floor(maxDose / step + 1e-9) * step else Inf
+  top <- if (is.finite(maxDose)) floor(maxDose / step + 1e-9) else Inf
   K <- length(doses)
-  for (k in seq_len(K)) {
-    doses[k] <- min(max(round(doses[k] / step) * step, 0), top)
-    free <- seq_len(K) > k
-    if (any(free)) doses[free] <- refit(free, doses)
+  x <- doses / step
+  low <- pmin(pmax(floor(x + 1e-9), 0), top)
+  high <- pmin(pmax(ceiling(x - 1e-9), 0), top)
+  best <- pmin(pmax(round(x), 0), top)
+  bestValue <- objective(matrix(best * step, ncol = 1))
+  better <- function(candidates) {
+    values <- objective(candidates * step)
+    i <- which.min(values)
+    if (length(i) && values[i] < bestValue) {
+      best <<- candidates[, i]
+      bestValue <<- values[i]
+      TRUE
+    } else FALSE
   }
-  doses
+  vary <- which(high > low)
+  if (length(vary) && 2^length(vary) <= TDM_SCHEDULE_ROUND_BOX) {
+    n <- 2^length(vary)
+    for (first in seq(0, n - 1, by = TDM_SCHEDULE_ROUND_CHUNK)) {
+      index <- first:min(n - 1, first + TDM_SCHEDULE_ROUND_CHUNK - 1)
+      bits <- vapply(seq_along(vary) - 1, function(b) (index %/% 2^b) %% 2, numeric(length(index)))
+      candidates <- matrix(low, K, length(index))
+      candidates[vary, ] <- low[vary] + t(matrix(bits, ncol = length(vary)))
+      better(candidates)
+    }
+  }
+  moves <- cbind(diag(K), -diag(K))
+  if (K > 1) {
+    pairs <- which(upper.tri(diag(K)) | lower.tri(diag(K)), arr.ind = TRUE)
+    moves <- cbind(moves, vapply(seq_len(nrow(pairs)), function(p) {
+      m <- numeric(K); m[pairs[p, 1]] <- 1; m[pairs[p, 2]] <- -1; m
+    }, numeric(K)))
+  }
+  repeat {
+    candidates <- best + moves
+    candidates <- candidates[, colSums(candidates < 0 | candidates > top) == 0, drop = FALSE]
+    if (ncol(candidates) == 0 || !better(candidates)) break
+  }
+
+  proven <- FALSE
+  if (!is.null(quadratic)) {
+    decomposition <- qr(quadratic$M * step)
+    if (decomposition$rank == K) {
+      R <- qr.R(decomposition)
+      order <- decomposition$pivot
+      yHat <- qr.qty(decomposition, quadratic$y)[seq_len(K)]
+      floorValue <- max(sum(quadratic$y^2) - sum(yHat^2), 0)
+      w <- numeric(K)
+      nodes <- 0
+      stopped <- FALSE
+      # w is the schedule in the pivoted order, filled from the last place
+      visit <- function(k, partial) {
+        if (stopped) return(invisible())
+        centre <- (yHat[k] - if (k < K) sum(R[k, (k + 1):K] * w[(k + 1):K]) else 0) / R[k, k]
+        room <- bestValue - floorValue - partial
+        if (room <= 0) return(invisible())
+        reach <- sqrt(room) / abs(R[k, k])
+        values <- seq(max(0, ceiling(centre - reach)), min(top, floor(centre + reach)))
+        if (length(values) == 0 || values[1] > min(top, floor(centre + reach))) return(invisible())
+        values <- values[order(abs(values - centre))]
+        for (v in values) {
+          nodes <<- nodes + 1
+          if (nodes > TDM_SCHEDULE_ROUND_NODES) { stopped <<- TRUE; return(invisible()) }
+          here <- partial + (R[k, k] * (v - centre))^2
+          if (floorValue + here >= bestValue) next
+          w[k] <<- v
+          if (k > 1) visit(k - 1, here) else {
+            z <- numeric(K); z[order] <- w
+            value <- objective(matrix(z * step, ncol = 1))
+            if (value < bestValue) { best <<- z; bestValue <<- value }
+          }
+        }
+      }
+      visit(K, 0)
+      proven <- !stopped
+    }
+  }
+  structure(best * step, proven = proven)
 }
 
 # Suggest a dose schedule for a drug from a start time on
@@ -471,16 +557,39 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
   if (!any(abs(mA[c(win, steadyAt), ]) > 0))
     refuse("No segment of the schedule changes ", drug, "'s concentration between the ",
            "reach-by and hold-to times.")
+  # The band's limits relative to the target.  Above the top is penalized
+  # everywhere; below the bottom from the reach-by time on, the concentration
+  # being expected to start below it while it climbs.
+  top <- (upper - value) / value
+  bottom <- (lower - value) / value
   residuals <- function(d) {
     m <- (mh + drop(mA %*% d) - value) / value
     r <- m[win] / sqrt(nWin)
     if (length(pre)) r <- c(r, pmax(m[pre], 0) / sqrt(nWin))
     if (is.finite(upper))
-      r <- c(r, sqrt(TDM_SCHEDULE_BAND_WEIGHT / nBand) *
-               pmax(m[c(pre, win, steadyAt)] - (upper - value) / value, 0))
+      r <- c(r, sqrt(TDM_SCHEDULE_BAND_WEIGHT / nBand) * pmax(m[c(pre, win, steadyAt)] - top, 0))
+    if (is.finite(lower))
+      r <- c(r, sqrt(TDM_SCHEDULE_BAND_WEIGHT / nBand) * pmax(bottom - m[c(win, steadyAt)], 0))
     if (length(steadyAt)) r <- c(r, sqrt(TDM_SCHEDULE_STEADY_WEIGHT) * m[steadyAt])
     if (K > 1) r <- c(r, sqrt(TDM_SCHEDULE_CHANGE_WEIGHT / K) * diff(d) / doseScale)
     r
+  }
+  # The same measure, sum(residuals(d)^2), for many schedules at once (one
+  # per column of D), which the rounding compares
+  objective <- function(D) {
+    D <- as.matrix(D)
+    m <- (mh + mA %*% D - value) / value
+    v <- colSums(m[win, , drop = FALSE]^2) / nWin
+    if (length(pre)) v <- v + colSums(pmax(m[pre, , drop = FALSE], 0)^2) / nWin
+    if (is.finite(upper))
+      v <- v + TDM_SCHEDULE_BAND_WEIGHT / nBand *
+        colSums(pmax(m[c(pre, win, steadyAt), , drop = FALSE] - top, 0)^2)
+    if (is.finite(lower))
+      v <- v + TDM_SCHEDULE_BAND_WEIGHT / nBand *
+        colSums(pmax(bottom - m[c(win, steadyAt), , drop = FALSE], 0)^2)
+    if (length(steadyAt)) v <- v + TDM_SCHEDULE_STEADY_WEIGHT * m[steadyAt, ]^2
+    if (K > 1) v <- v + TDM_SCHEDULE_CHANGE_WEIGHT / K * colSums((diff(D) / doseScale)^2)
+    v
   }
   # The starting point: the doses that hold the target in the window and at
   # steady state, by linear least squares, within the bounds
@@ -507,7 +616,26 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
   }
   continuous <- search(rep(TRUE, K), first)
 
-  rounded <- tdmScheduleRoundInOrder(continuous, step, maxDose, search)
+  # The objective's squares, without its one-sided terms: never more than
+  # the objective, the bound the rounding's search proves its result with
+  quadratic <- local({
+    M <- mA[win, , drop = FALSE] / (value * sqrt(nWin))
+    y <- (value - mh[win]) / (value * sqrt(nWin))
+    if (length(steadyAt)) {
+      M <- rbind(M, sqrt(TDM_SCHEDULE_STEADY_WEIGHT) * mA[steadyAt, , drop = FALSE] / value)
+      y <- c(y, sqrt(TDM_SCHEDULE_STEADY_WEIGHT) * (value - mh[steadyAt]) / value)
+    }
+    if (K > 1) {
+      M <- rbind(M, sqrt(TDM_SCHEDULE_CHANGE_WEIGHT / K) * diff(diag(K)) / doseScale)
+      y <- c(y, rep(0, K - 1))
+    }
+    list(M = M, y = y)
+  })
+  rounded <- tdmScheduleRoundClosest(continuous, step, maxDose, objective, quadratic)
+  if (is.finite(step) && step > 0 && !isTRUE(attr(rounded, "proven")))
+    notes <- c(notes, paste0("The rounding is the closest found in the time allowed, not shown ",
+                             "to be the closest of all."))
+  rounded <- as.numeric(rounded)
 
   # The rounded schedule as the engine simulates it, against the sum of its
   # segments: a drug the engine runs nonlinearly here is refused
@@ -554,7 +682,12 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
     highest = max(simulated[c(win, pre)]),
     linearGap = gap,
     halfLife = halfLife,
-    notes = notes
+    notes = notes,
+    # the measure the fit and the rounding minimize, for any schedule (one per
+    # column), and its value for this one
+    objective = objective,
+    value = objective(rounded),
+    quadratic = quadratic
   )
 }
 
