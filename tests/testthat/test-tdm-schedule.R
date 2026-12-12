@@ -233,6 +233,20 @@ test_that("the dialog's defaults follow the drug, its levels and its range", {
   expect_equal(d$target$value, 1.5)
   expect_true(is.na(d$lastLevel))
 
+  # The step is from the dose in force at the start, not the loading dose: a
+  # step from 1200 mg/day (250) rounded a taper from 600 into 250, 500, 250
+  given <- rows("amiodarone", c(0, 14, 28, 56) * day, c(1200, 800, 600, 400), "mg/day PO")
+  d <- tdmScheduleDefaults("amiodarone", scheduleDrugs(given)$amiodarone, given,
+                           levels = 28 * day, drugDefaults = getDrugDefaultsGlobal(),
+                           plotMaximum = 112 * day)
+  expect_equal(d$start, 28 * day)
+  expect_equal(d$step, 25)
+  # With nothing given by the start, the latest dose in the unit
+  d <- tdmScheduleDefaults("amiodarone", scheduleDrugs(given)$amiodarone, given[2:4, ],
+                           levels = 7 * day, drugDefaults = getDrugDefaultsGlobal(),
+                           plotMaximum = 112 * day)
+  expect_equal(d$step, 25)
+
   # A drug with no therapeutic range drawn has no default target
   given <- rows("vancomycin", 0, 1000, "mg bid")
   d <- tdmScheduleDefaults("vancomycin", scheduleDrugs(given)$vancomycin, given, 600,

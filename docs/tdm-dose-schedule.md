@@ -311,7 +311,7 @@ The rows it writes are the stops of what runs at the start, then the segments wi
   - maintenance from: the segment midway between them.
 - **4. Change penalty:** `TDM_SCHEDULE_CHANGE_WEIGHT` 0.3, from the prototype.
 - **5. Loading:** one-sided, as designed. Before the reach-by time only a reading above the target counts.
-- **6. Dose step and limits:** typed. The step defaults to 2.5 in the place below the first digit of the drug's latest dose in the unit (25 for 400 mg/day), and the largest dose defaults to none.
+- **6. Dose step and limits:** typed. The step defaults to 2.5 in the place below the first digit of the dose in force at the start, in the unit (25 for 400 mg/day), or the latest dose where none is given by the start, and the largest dose defaults to none. The first build took the largest dose given, which for amiodarone is the 1200 mg/day loading dose: a step of 250 rounded a taper from 600 mg/day into 250, 500 for one week, then 250. A coarse step can still give a one-week bump before the maintenance (100 mg in the same case: 100, 200, then 300 for one week, then 200), because each re-fit puts the rounding's shortfall into the next free segment. A step of 25 or 50 gives a smooth taper there. Whether the rounding should keep the fit's shape (no rise the continuous fit does not have) is for Shafer.
 - **7. Phenytoin and warfarin:** wait, as designed.
 - **8. The preview:** in the dialog, as above.
 - **10. A priori dosing:** offered. With no levels the dialog says the schedule is for the model's typical patient.

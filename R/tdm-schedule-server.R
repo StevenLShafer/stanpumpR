@@ -172,7 +172,7 @@ tdmScheduleServer <- function(input, output, session, app)
         column(4, textInput("tdmScheduleUpper", "Band top", tdmScheduleShown(d$target$upper)))
       ),
       if (!is.null(d$target$source))
-        tags$p(class = "small text-muted", "From the therapeutic range: ", d$target$source, "."),
+        tags$p(class = "small text-muted", paste0("From the therapeutic range: ", d$target$source, ".")),
       pair(textInput("tdmScheduleReachBy", label("Reach the target by"), time(d$reachBy)),
            textInput("tdmScheduleHoldTo", label("Hold it to"), time(d$holdTo))),
       pair(textInput("tdmScheduleStep", "Round doses to (blank: no rounding)",
@@ -274,14 +274,18 @@ tdmScheduleServer <- function(input, output, session, app)
       tags$h6("The schedule"),
       tags$ul(class = "small", lapply(tdmScheduleRowText(r$rows, format, s$reference, s$start),
                                       tags$li)),
-      tags$p(class = "small",
+      # One string: tags$p() puts a space between its children, which read
+      # "of the time ; its highest"
+      tags$p(class = "small", paste0(
              sprintf("From the reach-by time to the hold-to time the %s is in the band %s%% of the time",
                      metricName, round(100 * r$inBand)),
              sprintf("; its highest is %s %s", shown(r$highest), units),
+             # The steady-state time is maintenance + five half-lives, not a
+             # time on the grid: shown as the levels are (357.8, not 357.801584)
              if (is.finite(r$steady))
                sprintf("; on the maintenance it reaches %s %s at %s.", shown(r$steady), units,
-                       minutesToEntryTime(r$steadyTime, format, s$reference))
-             else "."),
+                       bayesTimeLabel(r$steadyTime, format, s$reference))
+             else ".")),
       if (length(r$notes)) tags$p(class = "small text-muted", paste(r$notes, collapse = " ")),
       plotOutput("tdmSchedulePlot", height = "260px"),
       tags$p(class = "small text-muted",

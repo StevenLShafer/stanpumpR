@@ -644,7 +644,13 @@ tdmScheduleDefaults <- function(drug, entry, DT, levels, drugDefaults, plotMaxim
     maintenance <- start + interval * floor((maintenance - start) / interval + 1e-9)
   }
 
-  given <- dose[is.finite(dose) & dose > 0 & as.character(rows$Units) %in% units]
+  # The step from the dose in force at the start, not the largest given: the
+  # largest is often a loading dose (amiodarone's 1200 mg/day gave a step of
+  # 250 mg, which rounded a taper from 600 into 250, 500, 250)
+  inUnit <- is.finite(time) & is.finite(dose) & dose > 0 & as.character(rows$Units) %in% units
+  before <- inUnit & time <= start + 1e-6
+  pick <- if (any(before)) before else inUnit
+  given <- if (any(pick)) dose[pick][which.max(time[pick])] else numeric(0)
   list(start = start, units = units, change = change, maintenance = maintenance,
        reachBy = reachBy, holdTo = holdTo,
        target = tdmScheduleTargetDefault(drug, drugDefaults),
