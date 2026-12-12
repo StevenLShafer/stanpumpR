@@ -74,16 +74,31 @@ tdmScheduleNextLevelText <- function(n, target, format, reference, units, doseUn
     steady = "when the concentration is 90% of the way to where the schedule takes it",
     "at the hold-to time: the concentration is still on its way to where the schedule takes it")
   paste0("Next level: ", point, "; ", why, ". The schedule predicts ",
-         formatC(n$value, digits = 3, format = "fg"), " ", units,
+         trimws(formatC(n$value, digits = 3, format = "fg")), " ", units,
          " then. This is a sample rule (see More... above).")
 }
 
+# A course's area under the curve in words, against its target and band
+tdmScheduleAucText <- function(auc, target, units)
+{
+  shown <- function(x) trimws(formatC(x, digits = 3, format = "fg"))
+  where <- if (is.finite(target$lower) && auc < target$lower * (1 - 1e-9)) ", below the band" else
+    if (is.finite(target$upper) && auc > target$upper * (1 + 1e-9)) ", above the band" else
+      if (is.finite(target$lower) || is.finite(target$upper)) ", in the band" else ""
+  paste0("The course's area under the curve is ", shown(auc), " ", units, " \u00D7 h (the target ",
+         shown(target$value), where, ").")
+}
+
 # The schedule's rows in words: "From 28 (days): 200 mg/day PO", "Stop mg bid"
-tdmScheduleRowText <- function(rows, format, reference, start)
+tdmScheduleRowText <- function(rows, format, reference, start, course = NA_real_)
 {
   vapply(seq_len(nrow(rows)), function(i) {
     when <- minutesToEntryTime(rows$Time[i], format, reference)
-    if (rows$Dose[i] == 0 && rows$Units[i] != rows$Units[nrow(rows)] && rows$Time[i] == start)
+    # A course's own stop at its end
+    if (rows$Dose[i] == 0 && i == nrow(rows) && isTRUE(abs(rows$Time[i] - course) <= 1e-6))
+      return(paste0("At ", when, ": stop (the course ends)"))
+    last <- if (is.finite(course)) nrow(rows) - 1L else nrow(rows)
+    if (rows$Dose[i] == 0 && rows$Units[i] != rows$Units[last] && rows$Time[i] == start)
       return(paste0("At ", when, ": stop ", rows$Units[i]))
     paste0("From ", when, ": ", tdmScheduleShown(rows$Dose[i]), " ", rows$Units[i],
            if (rows$Dose[i] == 0) " (hold)" else "")
@@ -112,7 +127,9 @@ tdmScheduleWrite <- function(dt, drug, start, rows, format, reference)
   new[] <- lapply(new, function(x) rep("", nrow(rows)))
   new$Drug <- rows$Drug
   new$Time <- minutesToEntryTime(rows$Time, format, reference)
-  new$Dose <- plainDecimal(rows$Dose)
+  # One at a time: format() gives a vector one number of decimals, which
+  # wrote a stop beside an unrounded dose as "0.000000000000"
+  new$Dose <- vapply(rows$Dose, plainDecimal, character(1), USE.NAMES = FALSE)
   new$Units <- rows$Units
   out <- rbind(dt[!blank, , drop = FALSE], new, dt[blank, , drop = FALSE])
   if (nrow(out) == 0 || nzchar(as.character(out$Drug[nrow(out)]))) out <- rbind(out, doseTableNewRow)
@@ -232,9 +249,20 @@ tdmScheduleServer <- function(input, output, session, app)
       pair(selectInput("tdmScheduleChange", "The dose may change", TDM_SCHEDULE_CHANGES, d$change),
            textInput("tdmScheduleMaintenance", label("Maintenance from"), time(d$maintenance))),
       pair(selectInput("tdmScheduleMetric", "Target read as", TDM_SCHEDULE_METRICS, d$target$metric),
-           conditionalPanel("input.tdmScheduleMetric == 'after'",
-                            textInput("tdmScheduleAfter", "Hours after each dose",
-                                      tdmScheduleShown(d$target$after / MINS_PER_HOUR)))),
+           tagList(
+             conditionalPanel("input.tdmScheduleMetric == 'after'",
+                              textInput("tdmScheduleAfter", "Hours after each dose",
+                                        tdmScheduleShown(d$target$after / MINS_PER_HOUR))),
+             # A course's area starts where the course began, which may be
+             # before the schedule's start (the doses given so far count)
+             conditionalPanel("input.tdmScheduleMetric == 'auc'",
+                              textInput("tdmScheduleAucFrom", label("Area from"),
+                                        time(d$aucFrom))))),
+      conditionalPanel("input.tdmScheduleMetric == 'auc'",
+                       tags$p(class = "small text-muted",
+                              paste0("The area under the curve of the course, from its start to ",
+                                     "long after its end, in ", units, " \u00D7 hours: ",
+                                     "type the target and band in those units. Tick A course."))),
       fluidRow(
         column(4, textInput("tdmScheduleTarget", paste0("Target (", units, ")"),
                             tdmScheduleShown(d$target$value))),
@@ -245,6 +273,11 @@ tdmScheduleServer <- function(input, output, session, app)
         tags$p(class = "small text-muted", paste0("From the therapeutic range: ", d$target$source, ".")),
       pair(textInput("tdmScheduleReachBy", label("Reach the target by"), time(d$reachBy)),
            textInput("tdmScheduleHoldTo", label("Hold it to"), time(d$holdTo))),
+      # A course of chemotherapy ends; a prescription runs on.  Ticked when the
+      # drug's plan already ends in a stop (tdmScheduleDefaults())
+      checkboxInput("tdmScheduleCourse",
+                    "A course: stop the drug at the hold-to time (the last change is the last dose)",
+                    isTRUE(d$course)),
       pair(textInput("tdmScheduleStep", "Round doses to (blank: no rounding)",
                      tdmScheduleShown(d$step)),
            textInput("tdmScheduleMax", "Largest dose (blank: none)", ""))
@@ -260,10 +293,12 @@ tdmScheduleServer <- function(input, output, session, app)
       if (!nzchar(x)) return(NA_real_)
       displayTimeToMinutes(validateTime(x), referenceForFormat(format, reference), format[["unit"]])
     }
+    metric <- asScalarString(input$tdmScheduleMetric)
     times <- list(start = toMinutes(input$tdmScheduleStart),
                   maintenance = toMinutes(input$tdmScheduleMaintenance),
                   reachBy = toMinutes(input$tdmScheduleReachBy),
                   holdTo = toMinutes(input$tdmScheduleHoldTo))
+    if (identical(metric, "auc")) times$aucFrom <- toMinutes(input$tdmScheduleAucFrom)
     if (any(!vapply(times, is.finite, logical(1))))
       return(paste0("A time could not be read: enter times as ", timeEntryUnitText(format), "."))
     # Each time as the dose table will hold it: a clock time is a whole
@@ -281,7 +316,6 @@ tdmScheduleServer <- function(input, output, session, app)
                     ", before the target is held to: ",
                     if (longest < MINS_PER_WEEK) "set the Time units to days, or " else "",
                     "hold it for a shorter time."))
-    metric <- asScalarString(input$tdmScheduleMetric)
     unreadable <- tdmScheduleUnreadable(c(
       list(Target = input$tdmScheduleTarget, `Band bottom` = input$tdmScheduleLower,
            `Band top` = input$tdmScheduleUpper),
@@ -297,9 +331,11 @@ tdmScheduleServer <- function(input, output, session, app)
       target = list(metric = metric, value = tdmScheduleNumber(input$tdmScheduleTarget),
                     lower = tdmScheduleNumber(input$tdmScheduleLower),
                     upper = tdmScheduleNumber(input$tdmScheduleUpper),
-                    after = tdmScheduleNumber(input$tdmScheduleAfter) * MINS_PER_HOUR),
+                    after = tdmScheduleNumber(input$tdmScheduleAfter) * MINS_PER_HOUR,
+                    from = if (is.null(times$aucFrom)) NA_real_ else times$aucFrom),
       step = tdmScheduleNumber(input$tdmScheduleStep),
       maxDose = tdmScheduleNumber(input$tdmScheduleMax),
+      course = isTRUE(input$tdmScheduleCourse),
       format = format, reference = reference))
   }
 
@@ -337,7 +373,8 @@ tdmScheduleServer <- function(input, output, session, app)
                   step = entries$step, maxDose = entries$maxDose,
                   notBefore = if (length(levels)) max(levels) else NA_real_,
                   antiseizureInteractions = app$antiseizureInteractions(),
-                  stopTime = { stop <- app$hypoxiaStop(); if (is.null(stop)) NA_real_ else stop }),
+                  stopTime = { stop <- app$hypoxiaStop(); if (is.null(stop)) NA_real_ else stop },
+                  course = entries$course),
       tdmScheduleRefused = function(e) structure(conditionMessage(e), class = "tdmRefused"),
       shiny.silent.error = function(e) structure(
         "the simulation cannot run; the plot area says why.", class = "tdmRefused"),
@@ -362,16 +399,19 @@ tdmScheduleServer <- function(input, output, session, app)
     target <- s$entries$target
     i <- match(s$drug, app$drugDefaults()$Drug)
     units <- plottedUnitText(app$drugDefaults()$Concentration.Units[i], s$drug)
-    shown <- function(x) formatC(x, digits = 3, format = "fg")
+    shown <- function(x) trimws(formatC(x, digits = 3, format = "fg"))
     metricName <- tolower(names(TDM_SCHEDULE_METRICS)[TDM_SCHEDULE_METRICS == target$metric])
     removed <- sum(tdmScheduleReplaced(s$table, s$drug, s$start, format, s$reference))
     tagList(
       tags$hr(),
       tags$h6("The schedule"),
-      tags$ul(class = "small", lapply(tdmScheduleRowText(r$rows, format, s$reference, s$start),
-                                      tags$li)),
+      tags$ul(class = "small", lapply(tdmScheduleRowText(r$rows, format, s$reference, s$start,
+                                                         r$course), tags$li)),
       # One string: tags$p() puts a space between its children, which read
       # "of the time ; its highest"
+      if (identical(target$metric, "auc"))
+        tags$p(class = "small", tdmScheduleAucText(r$highest, target, units))
+      else
       tags$p(class = "small", paste0(
              sprintf("From the reach-by time to the hold-to time the %s is in the band %s%% of the time",
                      metricName, round(100 * r$inBand)),
@@ -409,7 +449,12 @@ tdmScheduleServer <- function(input, output, session, app)
     n <- nextLevel()
     if (is.null(s) || !isTRUE(input$tdmScheduleNextLevel)) return(NULL)
     if (is.null(n))
-      return(tags$p(class = "small", "The schedule has no reading after its start to suggest."))
+      return(tags$p(class = "small",
+                    if (identical(s$entries$target$metric, "auc"))
+                      paste("An area under the curve is not one level a draw would read: the rule",
+                            "has nothing to suggest. Evans 1998 drew levels at 23 and 42 hours",
+                            "to guide the leucovorin rescue, which is not modelled here.")
+                    else "The schedule has no reading after its start to suggest."))
     i <- match(s$drug, app$drugDefaults()$Drug)
     units <- plottedUnitText(app$drugDefaults()$Concentration.Units[i], s$drug)
     tags$p(class = "small", tdmScheduleNextLevelText(n, s$entries$target, s$format, s$reference,
@@ -482,10 +527,14 @@ tdmSchedulePlot <- function(result, entries, levels, format, drug, units, nextLe
   unit <- format[["unit"]]
   scale <- TIME_UNITS[[unit]]
   curve <- result$curve
-  curve <- curve[curve$Time <= entries$holdTo + 1e-6, , drop = FALSE]
   target <- entries$target
+  # A course's area is no concentration to draw: the curve is shown past the
+  # course's end, as long again as the course, where most of its area lies
+  auc <- identical(target$metric, "auc")
+  shownTo <- if (auc) entries$holdTo + (entries$holdTo - target$from) else entries$holdTo
+  curve <- curve[curve$Time <= shownTo + 1e-6, , drop = FALSE]
   p <- ggplot2::ggplot()
-  if (is.finite(target$lower) || is.finite(target$upper))
+  if (!auc && (is.finite(target$lower) || is.finite(target$upper)))
     p <- p + ggplot2::annotate("rect", xmin = -Inf, xmax = Inf,
                                ymin = if (is.finite(target$lower)) target$lower else -Inf,
                                ymax = if (is.finite(target$upper)) target$upper else Inf,
@@ -493,10 +542,13 @@ tdmSchedulePlot <- function(result, entries, levels, format, drug, units, nextLe
   # Columns named as utils::globalVariables() knows them (R/stanpumpR-package.R)
   points <- function(time, value) data.frame(Time = time / scale, Y = value)
   p <- p +
-    ggplot2::geom_hline(yintercept = target$value, linetype = "dashed", color = "#2E7D32") +
     ggplot2::geom_vline(xintercept = entries$start / scale, linetype = "dotted") +
     ggplot2::geom_line(data = points(curve$Time, curve$Concentration),
-                       ggplot2::aes(x = Time, y = Y), color = "#1F4E79") +
+                       ggplot2::aes(x = Time, y = Y), color = "#1F4E79")
+  p <- if (auc) p + ggplot2::geom_vline(xintercept = entries$holdTo / scale, linetype = "dashed",
+                                        color = "#2E7D32")
+  else p +
+    ggplot2::geom_hline(yintercept = target$value, linetype = "dashed", color = "#2E7D32") +
     ggplot2::geom_point(data = points(result$metric$Time, result$metric$Value),
                         ggplot2::aes(x = Time, y = Y), color = "#1F4E79", size = 0.8)
   if (!is.null(levels) && nrow(levels))

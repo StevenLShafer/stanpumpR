@@ -2,7 +2,7 @@
 
 It doses the patient the plot draws. Where levels of the drug have been entered, that is the patient the [Bayesian update](help:models/bayesian) fitted. With none, it is the model's typical patient. The physiology and clinical events in force apply either way. The schedule is for the most likely patient, and the next level is what corrects it.
 
-This is phase 1 of the tool, described in `docs/tdm-dose-schedule.md` in the repository. It covers drugs whose concentration is in proportion to their dose, a concentration target, and doses given at a rate (`mg/day PO`, `mg/hr`) or repeated (`mg PO bid`, `mg tid`).
+This is phase 1 of the tool, described in `docs/tdm-dose-schedule.md` in the repository. It covers drugs whose concentration is in proportion to their dose, a concentration target or a course's area under the curve, and doses given at a rate (`mg/day PO`, `mg/hr`) or repeated (`mg PO bid`, `mg tid`).
 
 ## The dialog
 
@@ -10,18 +10,20 @@ This is phase 1 of the tool, described in `docs/tdm-dose-schedule.md` in the rep
 - **Start.** The time the schedule starts, typed as the dose table's times are. It must be after the drug's last measured level. It may be at the level's time only where it changes no dose given then: a rate may change there, but a dose given at the level's time is in the level the update fitted. The default is the next dose of a running schedule after the level. For a schedule of doses with a dose given at the level and none running, it is the next whole hour.
 - **Dose unit.** One of the drug's own rate or repeated-dose units.
 - **The dose may change.** Every dose, day, week or two weeks. The default follows the drug's terminal half-life: weekly when it is three days or more, daily otherwise.
-- **Maintenance from.** The last dose of the schedule starts here and runs on past the end of the plot, as a prescription would.
+- **Maintenance from.** The last dose of the schedule starts here and runs on past the end of the plot, as a prescription would. In a course (below) it is the course's last dose and stops at the hold-to time.
 - **Target read as.**
   - the **concentration** at every time;
   - the **trough** before each dose;
   - the concentration a stated time **after each dose**, within the dose's interval (a time of one whole interval is the trough);
-  - the **average** over each dosing interval.
+  - the **average** over each dosing interval;
+  - the **area under the curve of the course**: one number for the whole course, from the time typed as **Area from** until the drug is gone (below). It needs **A course** ticked.
 
-  For a dose given at a rate, all four read the concentration itself. For repeated doses, the concentration is also read at each dose's peak (a bolus's at the dose itself, an oral dose's when one dose alone peaks). Those readings count for the band's top and the highest value, not for the fit to the target.
-- **Target**, **band bottom** and **band top**, in the units of the drug's plot.
+  For a dose given at a rate, the first four all read the concentration itself. For repeated doses, the concentration is also read at each dose's peak (a bolus's at the dose itself, an oral dose's when one dose alone peaks). Those readings count for the band's top and the highest value, not for the fit to the target.
+- **Target**, **band bottom** and **band top**, in the units of the drug's plot. An area is in those units times hours: mcg/mL·hour for methotrexate, whose targets are usually written in µM·hour (multiply by 0.4544).
   - Where the drug's therapeutic range is drawn, these and the way the target is read come from it, and the range's source is named. Amiodarone's 1 to 2.5 mg/L, for example, is read as the concentration. Lamotrigine's 3 to 15 mg/L is read 12 hours after a dose.
   - For any other drug, the target is typed.
-- **Reach the target by** and **hold it to.** Before the first time the schedule must not overshoot the target. From that time to the second it holds the target. The default for "hold it to" is the end of the plot.
+- **Reach the target by** and **hold it to.** Before the first time the schedule must not overshoot the target. From that time to the second it holds the target. The default for "hold it to" is the end of the plot. An area is reached only once the course is over, so for an area the reach-by time is the start.
+- **A course.** Ticked, the drug is stopped at the hold-to time, as a 24-hour infusion of high-dose methotrexate is stopped at 24 hours. The last segment is then the course's last dose, not a maintenance, and nothing is judged at a steady state. For repeated doses, no dose is given at or after the hold-to time. The box is ticked when the drug's plan already ends in a stop after the start. Then the hold-to time is that stop, there is one dose from the start, and the target is reached a quarter of the way through what is left.
 - **Round doses to** and **largest dose.** The default step is 2.5 in the place below the first digit of the dose given at the start (25 for 400 mg/day). Leave the step blank for no rounding, and the largest dose blank for no limit. A number field that holds anything but a number (`1,600`) is refused, not read as blank.
 
 In minutes or hours a plot ends at 24 hours, so a longer schedule needs the Time units set to days; the dialog says so. In a ventilated case that stops for unsustainable hypoxia, the target cannot be held past the stop, and the maintenance is judged no later than it.
@@ -38,6 +40,7 @@ It also gives the level the schedule predicts then, so that a level that comes b
 - Every row of the drug before the start is kept, since those doses are what the update fitted.
 - The rows at or after the start are the plan the schedule replaces.
 - Anything still running at the start in another unit (an infusion, or a repeated dose) gets a 0 row there to stop it.
+- A course gets a 0 row at the hold-to time, its end.
 - Undo does not take it back. Like the other dialogs that write the dose table, Apply starts the table's undo history afresh; change or remove the rows with **Edit doses**.
 
 If the dose table changes between **Suggest** and **Apply**, the schedule is suggested again.
@@ -52,12 +55,14 @@ It finds the doses by least squares, with the same bounded search the Bayesian u
 - the target from the reach-by time to the hold-to time;
 - any reading above the target before the reach-by time;
 - any reading above the band's top, and from the reach-by time any reading below its bottom (a stiff penalty, the same either side: an overdose and an underdose are taken as equally bad);
-- the maintenance's value at its steady state, five terminal half-lives after it starts, or at the longest plot if that comes first;
+- the maintenance's value at its steady state, five terminal half-lives after it starts, or at the longest plot if that comes first (not for a course, which ends at the hold-to time);
 - a small penalty on each change from one segment to the next, so that the dose changes only when it must.
 
 The doses are then rounded to the step. Of all the schedules on the step, the tool takes the one closest to the target by the same measure, and proves it the closest. It may rise where the unrounded doses fall: in the second example below, one week of 300 mg/day in a schedule of 200 is closer to the target than 200 throughout. If an overdose and an underdose are not equally bad for the drug, change the dose by the step a tablet allows.
 
 Finally the rounded schedule is simulated once more, as the plot will run it, and compared with the sum of its segments. If the two disagree, the drug's concentration is not in proportion to its dose here, and the tool says so rather than offer a schedule. That happens, for example, to carbamazepine when the antiseizure interactions are on, because it induces its own clearance.
+
+**A course's area under the curve** is taken by the trapezoidal rule. It runs from **Area from** (the course's first dose, by default) to three course lengths past the hold-to time, on 960 points with every dose change and the stop among them. The drug's terminal phase from there on is added as the last concentration times the terminal half-life over log 2. For a 24-hour infusion of methotrexate, the three days after it hold all but 0.3% of the area. The area counts the doses given before the start too. That is how a rate changed at 8 hours is chosen to bring the whole course to its target. Nothing is drawn as a band on the preview for an area: the result gives the course's area, and the preview marks where the course ends.
 
 ## What phase 1 does not do
 
@@ -67,7 +72,7 @@ Finally the rounded schedule is simulated once more, as the plot will run it, an
   - drugs whose absorption depends on the size of the dose.
 
   A later phase will continue the search for them, after the Bayesian update learns to estimate phenytoin's Km and warfarin's sensitivity.
-- **AUC targets.** Vancomycin's AUC over 24 hours, and the course AUCs of busulfan, carboplatin and 5-fluorouracil, come in phase 2. That phase also adds a table of targets, each read in its source.
+- **Other AUC targets.** Vancomycin's AUC over each 24 hours at steady state comes in phase 2, with a table of targets, each read in its source (busulfan's and carboplatin's course AUCs among them). Until then a course's AUC target is typed. 5-fluorouracil's waits on saturable elimination.
 - **Single doses, each chosen.** A unit with no rate and no repetition (`mg`, `mg PO`) is not offered yet.
 - **Uncertainty.** The schedule says nothing about the probability of landing in the band.
 
@@ -85,3 +90,7 @@ This is a 70 kg, 170 cm, 60-year-old man on Pollak's model.
   - on the maintenance the concentration settles at about 1.71 mg/L.
 
 Suppose instead that the patient was given the label's regimen (1200 mg/day for two weeks, 800 for two, 600 for four, then 400), and a level at day 28 shows a clearance 0.6 times the model's. That regimen, continued, would climb above the band. The tool, from day 28, gives 200 mg/day, with one week of 300 from day 42.
+
+## A second example: high-dose methotrexate
+
+The teaching scenario [High-dose methotrexate: dosing a course to its area under the curve](help:scenarios/methotrexate-individualized-course) follows Evans 1998. A 5-year-old boy's levels at 1 and 6 hours show that he clears the drug fast. The tool raises his 24-hour infusion at 8 hours from 62.5 to 112.5 mg/m²/hr, so that the course's area reaches 800 µM·hour.
