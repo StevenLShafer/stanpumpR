@@ -75,11 +75,14 @@ commit immediately before each republish, and mapped to its commit here:
 | 1 | `8f01879e` | 2026-12-11 | round 1. The marker was bumped in `cf0016e8`; the tip
     published is one docs-only commit later, which is the self-reference this
     scheme cannot escape and the reason the map exists. |
+| 2 | `8bb03410` | 2026-12-12 | round 2. Bumped in `ce850af8`, the squash merge
+    of the round-1 fixes; the tip published is one digest-only commit later. |
 
 `pendingDeploy` in the same file is for the deployment notice: the browser
 reads it from the GitHub copy over `raw.githubusercontent.com`, which serves
 `Access-Control-Allow-Origin: *` with a five-minute cache, so a notice can be
-raised without redeploying. The notice itself is not built yet.
+raised without redeploying. The notice itself shipped in #1268; it is left
+off on the soak, a banner mid-round being noise an auditor would report.
 
 ## The finding table
 
