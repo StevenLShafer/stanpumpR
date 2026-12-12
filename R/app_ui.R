@@ -43,7 +43,13 @@ app_ui <- function() {
             "style-src 'self' 'unsafe-inline';",
             "img-src 'self' data:;",
             "font-src 'self' data:;",
-            "connect-src 'self';",
+            # 'self' alone unless a deployment notice is polled, and then that
+            # one origin as well: the browser applies this before the
+            # response's CORS headers, so without it the notice's fetch never
+            # leaves the page (R/session-restore.R, deployNoticeOrigin()).
+            paste0("connect-src 'self'",
+                   if (!is.null(deployNoticeOrigin(config)))
+                     paste0(" ", deployNoticeOrigin(config)), ";"),
             "object-src 'none';",
             "base-uri 'self';",
             # No form posts anywhere else (2026-11-02).  frame-ancestors, the

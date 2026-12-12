@@ -43,6 +43,19 @@ app_server <- function(input, output, session) {
     keepAlive <- keepAliveSettings(config)
     if (keepAlive$idle > 0) session$sendCustomMessage("stanpumpR-keepalive", keepAlive)
   })
+  # The notice before a deployment (R/session-restore.R).  The page polls the
+  # address for itself, so that a commit to master can warn every live session
+  # without redeploying the program that would have to carry the warning.
+  local({
+    notice <- deployNoticeUrl(config)
+    if (!is.null(notice))
+      session$sendCustomMessage("stanpumpR-deploy-notice",
+                                list(url = notice,
+                                     poll = DEPLOY_NOTICE_POLL_MS,
+                                     tail = DEPLOY_NOTICE_TAIL_MS,
+                                     ahead = DEPLOY_NOTICE_AHEAD_MS,
+                                     noteMax = DEPLOY_NOTICE_NOTE_MAX))
+  })
   # Keeping the case open is traffic and nothing more: the value restarts the
   # host's idle clock by being sent at all.
   observeEvent(input$keepAlive, ignoreInit = TRUE, {

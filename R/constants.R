@@ -388,6 +388,18 @@ SESSION_WARN_SECONDS <- 120L
 SESSION_WARN_SECONDS_MIN <- 20L
 SESSION_IDLE_SECONDS_MIN <- 60L
 
+# The notice before a deployment (R/session-restore.R).  The address is the
+# operator's setting, absent meaning off; these bound what the page does with
+# it.  DEPLOY_NOTICE_TAIL_MS is how long after a deployment's stated time the
+# notice goes on saying "now", so that an entry left in the file by mistake
+# stops warning rather than nagging for ever; DEPLOY_NOTICE_AHEAD_MS is the
+# furthest ahead a stated time is believed at all.
+DEPLOY_NOTICE_URL_MAX <- 500L
+DEPLOY_NOTICE_POLL_MS <- 300000L
+DEPLOY_NOTICE_TAIL_MS <- 7200000L
+DEPLOY_NOTICE_AHEAD_MS <- 2592000000
+DEPLOY_NOTICE_NOTE_MAX <- 200L
+
 # How the plot area introduces the error that stopped the simulation
 PLOT_FAILURE_PREFIX <- "The simulation could not be drawn. "
 
