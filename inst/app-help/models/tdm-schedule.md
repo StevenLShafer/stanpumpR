@@ -10,7 +10,7 @@ This is phase 1 of the tool, described in `docs/tdm-dose-schedule.md` in the rep
 - **Start.** The time the schedule starts, typed as the dose table's times are. It must be after the drug's last measured level. It may be at the level's time only where it changes no dose given then: a rate may change there, but a dose given at the level's time is in the level the update fitted. The default is the next dose of a running schedule after the level. For a schedule of doses with a dose given at the level and none running, it is the next whole hour.
 - **Dose unit.** One of the drug's own rate or repeated-dose units.
 - **The dose may change.** Every dose, day, week or two weeks. The default follows the drug's terminal half-life: weekly when it is three days or more, daily otherwise.
-- **Maintenance from.** The last dose of the schedule starts here and runs on past the end of the plot, as a prescription would.
+- **Maintenance from.** The last dose of the schedule starts here and runs on past the end of the plot, as a prescription would. In a course (below) it is the course's last dose and stops at the hold-to time.
 - **Target read as.**
   - the **concentration** at every time;
   - the **trough** before each dose;
@@ -22,6 +22,7 @@ This is phase 1 of the tool, described in `docs/tdm-dose-schedule.md` in the rep
   - Where the drug's therapeutic range is drawn, these and the way the target is read come from it, and the range's source is named. Amiodarone's 1 to 2.5 mg/L, for example, is read as the concentration. Lamotrigine's 3 to 15 mg/L is read 12 hours after a dose.
   - For any other drug, the target is typed.
 - **Reach the target by** and **hold it to.** Before the first time the schedule must not overshoot the target. From that time to the second it holds the target. The default for "hold it to" is the end of the plot.
+- **A course.** Ticked, the drug is stopped at the hold-to time, as a 24-hour infusion of high-dose methotrexate is stopped at 24 hours. The last segment is then the course's last dose, not a maintenance, and nothing is judged at a steady state. For repeated doses, no dose is given at or after the hold-to time. The box is ticked when the drug's plan already ends in a stop after the start. Then the hold-to time is that stop, there is one dose from the start, and the target is reached a quarter of the way through what is left.
 - **Round doses to** and **largest dose.** The default step is 2.5 in the place below the first digit of the dose given at the start (25 for 400 mg/day). Leave the step blank for no rounding, and the largest dose blank for no limit. A number field that holds anything but a number (`1,600`) is refused, not read as blank.
 
 In minutes or hours a plot ends at 24 hours, so a longer schedule needs the Time units set to days; the dialog says so. In a ventilated case that stops for unsustainable hypoxia, the target cannot be held past the stop, and the maintenance is judged no later than it.
@@ -38,6 +39,7 @@ It also gives the level the schedule predicts then, so that a level that comes b
 - Every row of the drug before the start is kept, since those doses are what the update fitted.
 - The rows at or after the start are the plan the schedule replaces.
 - Anything still running at the start in another unit (an infusion, or a repeated dose) gets a 0 row there to stop it.
+- A course gets a 0 row at the hold-to time, its end.
 - Undo does not take it back. Like the other dialogs that write the dose table, Apply starts the table's undo history afresh; change or remove the rows with **Edit doses**.
 
 If the dose table changes between **Suggest** and **Apply**, the schedule is suggested again.
@@ -52,7 +54,7 @@ It finds the doses by least squares, with the same bounded search the Bayesian u
 - the target from the reach-by time to the hold-to time;
 - any reading above the target before the reach-by time;
 - any reading above the band's top, and from the reach-by time any reading below its bottom (a stiff penalty, the same either side: an overdose and an underdose are taken as equally bad);
-- the maintenance's value at its steady state, five terminal half-lives after it starts, or at the longest plot if that comes first;
+- the maintenance's value at its steady state, five terminal half-lives after it starts, or at the longest plot if that comes first (not for a course, which ends at the hold-to time);
 - a small penalty on each change from one segment to the next, so that the dose changes only when it must.
 
 The doses are then rounded to the step. Of all the schedules on the step, the tool takes the one closest to the target by the same measure, and proves it the closest. It may rise where the unrounded doses fall: in the second example below, one week of 300 mg/day in a schedule of 200 is closer to the target than 200 throughout. If an overdose and an underdose are not equally bad for the drug, change the dose by the step a tablet allows.

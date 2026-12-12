@@ -79,11 +79,15 @@ tdmScheduleNextLevelText <- function(n, target, format, reference, units, doseUn
 }
 
 # The schedule's rows in words: "From 28 (days): 200 mg/day PO", "Stop mg bid"
-tdmScheduleRowText <- function(rows, format, reference, start)
+tdmScheduleRowText <- function(rows, format, reference, start, course = NA_real_)
 {
   vapply(seq_len(nrow(rows)), function(i) {
     when <- minutesToEntryTime(rows$Time[i], format, reference)
-    if (rows$Dose[i] == 0 && rows$Units[i] != rows$Units[nrow(rows)] && rows$Time[i] == start)
+    # A course's own stop at its end
+    if (rows$Dose[i] == 0 && i == nrow(rows) && isTRUE(abs(rows$Time[i] - course) <= 1e-6))
+      return(paste0("At ", when, ": stop (the course ends)"))
+    last <- if (is.finite(course)) nrow(rows) - 1L else nrow(rows)
+    if (rows$Dose[i] == 0 && rows$Units[i] != rows$Units[last] && rows$Time[i] == start)
       return(paste0("At ", when, ": stop ", rows$Units[i]))
     paste0("From ", when, ": ", tdmScheduleShown(rows$Dose[i]), " ", rows$Units[i],
            if (rows$Dose[i] == 0) " (hold)" else "")
@@ -112,7 +116,9 @@ tdmScheduleWrite <- function(dt, drug, start, rows, format, reference)
   new[] <- lapply(new, function(x) rep("", nrow(rows)))
   new$Drug <- rows$Drug
   new$Time <- minutesToEntryTime(rows$Time, format, reference)
-  new$Dose <- plainDecimal(rows$Dose)
+  # One at a time: format() gives a vector one number of decimals, which
+  # wrote a stop beside an unrounded dose as "0.000000000000"
+  new$Dose <- vapply(rows$Dose, plainDecimal, character(1), USE.NAMES = FALSE)
   new$Units <- rows$Units
   out <- rbind(dt[!blank, , drop = FALSE], new, dt[blank, , drop = FALSE])
   if (nrow(out) == 0 || nzchar(as.character(out$Drug[nrow(out)]))) out <- rbind(out, doseTableNewRow)
@@ -245,6 +251,11 @@ tdmScheduleServer <- function(input, output, session, app)
         tags$p(class = "small text-muted", paste0("From the therapeutic range: ", d$target$source, ".")),
       pair(textInput("tdmScheduleReachBy", label("Reach the target by"), time(d$reachBy)),
            textInput("tdmScheduleHoldTo", label("Hold it to"), time(d$holdTo))),
+      # A course of chemotherapy ends; a prescription runs on.  Ticked when the
+      # drug's plan already ends in a stop (tdmScheduleDefaults())
+      checkboxInput("tdmScheduleCourse",
+                    "A course: stop the drug at the hold-to time (the last change is the last dose)",
+                    isTRUE(d$course)),
       pair(textInput("tdmScheduleStep", "Round doses to (blank: no rounding)",
                      tdmScheduleShown(d$step)),
            textInput("tdmScheduleMax", "Largest dose (blank: none)", ""))
@@ -300,6 +311,7 @@ tdmScheduleServer <- function(input, output, session, app)
                     after = tdmScheduleNumber(input$tdmScheduleAfter) * MINS_PER_HOUR),
       step = tdmScheduleNumber(input$tdmScheduleStep),
       maxDose = tdmScheduleNumber(input$tdmScheduleMax),
+      course = isTRUE(input$tdmScheduleCourse),
       format = format, reference = reference))
   }
 
@@ -337,7 +349,8 @@ tdmScheduleServer <- function(input, output, session, app)
                   step = entries$step, maxDose = entries$maxDose,
                   notBefore = if (length(levels)) max(levels) else NA_real_,
                   antiseizureInteractions = app$antiseizureInteractions(),
-                  stopTime = { stop <- app$hypoxiaStop(); if (is.null(stop)) NA_real_ else stop }),
+                  stopTime = { stop <- app$hypoxiaStop(); if (is.null(stop)) NA_real_ else stop },
+                  course = entries$course),
       tdmScheduleRefused = function(e) structure(conditionMessage(e), class = "tdmRefused"),
       shiny.silent.error = function(e) structure(
         "the simulation cannot run; the plot area says why.", class = "tdmRefused"),
@@ -368,8 +381,8 @@ tdmScheduleServer <- function(input, output, session, app)
     tagList(
       tags$hr(),
       tags$h6("The schedule"),
-      tags$ul(class = "small", lapply(tdmScheduleRowText(r$rows, format, s$reference, s$start),
-                                      tags$li)),
+      tags$ul(class = "small", lapply(tdmScheduleRowText(r$rows, format, s$reference, s$start,
+                                                         r$course), tags$li)),
       # One string: tags$p() puts a space between its children, which read
       # "of the time ; its highest"
       tags$p(class = "small", paste0(

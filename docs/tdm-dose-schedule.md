@@ -323,6 +323,8 @@ The rows it writes are the stops of what runs at the start, then the segments wi
 - The page's cover stays up when the server's busy message arrives before the click's own deferred step (`inst/www/app.js`).
 - The Bayesian fit is keyed on the rows at or before the last level, numbered afresh: a dose in the minute between the last level and the fit's horizon ran the fit again (`bayesianFitTables()`).
 
+**Courses** (built 2026-12-12, for the methotrexate teaching scenario Shafer asked for that day). A course of chemotherapy ends: a 24-hour infusion of high-dose methotrexate is stopped at 24 hours, where phase 1's maintenance ran on past the plot. The dialog's **A course** box (`tdmSchedule(course = TRUE)`) stops the drug at the hold-to time with a 0 row in the schedule's unit (a 0 rate, or a scheduled 0, which ends its sequence). Its last segment is then the course's last dose, nothing is judged at a steady state, and repeated doses give none at or after the end. A trough is read before the dose the course leaves out only where the course ends at that dose. The box is ticked where the drug's plan already ends in a stop after the start `[decision 12]`. Tests `tests/testthat/test-tdm-schedule-course.R`, against an independent eigen-solution of the rows past the end. Writing them found that Apply formatted a schedule's doses together, so a stop beside an unrounded dose was written as `0.000000000000`; each dose is now written alone.
+
 **The decisions it takes provisionally**, each a constant or a default the dialog shows:
 - **1. Targets table:** none yet. The default target is the drawn therapeutic range, read through its `sampling` text (`tdmScheduleMetricFromSampling()`), in the session's units. Any other drug's target is typed.
 - **2. Where it lives:** a new dialog, **Suggest a schedule...**, in the Bayesian Updating panel.
@@ -336,6 +338,7 @@ The rows it writes are the stops of what runs at the start, then the segments wi
 - **7. Phenytoin and warfarin:** wait, as designed.
 - **8. The preview:** in the dialog, as above.
 - **10. A priori dosing:** offered. With no levels the dialog says the schedule is for the model's typical patient.
+- **12. A course's defaults:** where the drug's plan ends in a stop after the start, the box is ticked, the hold-to time is that stop, the course has one dose from the start, and the target is to be reached a quarter of the way through what is left.
 
 Decision 9 (intermittent infusions) does not arise until peaks are targeted.
 
@@ -364,3 +367,4 @@ Decision 9 (intermittent infusions) does not arise until peaks are targeted.
 9. **Intermittent infusions.** Add scheduled infusion units (`mg q12h over 60 min`) before peaks are targeted?
 10. **A priori dosing.** Offer the tool for a drug with no levels, on the population model? It costs nothing extra, and it is how vancomycin is started.
 11. **When to take the next level.** Offered after the schedule, at the clinician's request (Shafer, 2026-12-12), and built as a sample rule (*When to measure next*): the range's sampling point, on the last day of the first segment, or 90% of the way to steady state for a single maintenance dose. Is that the rule?
+12. **A course's defaults.** A plan that already ends in a stop is taken as a course: stop at that time, one dose from the start, the target reached a quarter of the way through. Is one dose the right default, and when should the target be reached? (To be checked against how Evans 1998 adjusted the infusion, once the paper is read.)
