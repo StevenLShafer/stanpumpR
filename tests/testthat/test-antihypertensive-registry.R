@@ -27,7 +27,7 @@ IMPLEMENTED_ANTIHYPERTENSIVES <- c(
   "clevidipine", "fenoldopamPediatric", "carvedilol", "azilsartan",
   "chlorthalidone", "hydrochlorothiazide", "lisinopril", "olmesartan",
   "valsartan", "benazepril", "enalapril", "fosinopril", "irbesartan",
-  "amlodipine", "furosemide", "spironolactone", "clonidine")
+  "amlodipine", "furosemide", "spironolactone", "clonidine", "losartan")
 # "observed" is a measured summary statistic -- a Cmax, a median tmax, a
 # urinary recovery -- rather than an estimate of a model parameter.  Added
 # 2026-10-20 for Kaiser 1989, where such numbers CHECK a derived vector
@@ -636,7 +636,8 @@ test_that("the antihypertensives help page names every drug in the category", {
     expect_true(grepl(paste0("(help:drugs/", drug, ")"), page, fixed = TRUE),
                 info = drug)
   words <- c("Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve",
-             "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen")
+             "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen",
+             "Eighteen", "Nineteen", "Twenty")
   expect_true(grepl(paste(words[length(drugs) - 5],
                           "antihypertensives are in the drug library"),
                     page, fixed = TRUE))
@@ -649,7 +650,7 @@ test_that("the antihypertensives help page names every drug in the category", {
   # falls below six (the externally checked records) cannot index backwards.
   Word <- c("One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight",
             "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen",
-            "Sixteen", "Seventeen")
+            "Sixteen", "Seventeen", "Eighteen", "Nineteen", "Twenty")
   word <- tolower(Word)
   expect_true(grepl(paste(word[length(drugs)], "implemented models"),
                     page, fixed = TRUE))

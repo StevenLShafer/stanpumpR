@@ -1336,7 +1336,7 @@ different reason and so calls for a different next action.
 | **olmesartan** | Implemented | Yoshihara 2005, full text. Dose basis resolved from the paper's own words |
 | **valsartan** | Implemented | Heo 2016, full text and supplement. Zero-order release, no renal term |
 | **enalapril** | Implemented, 2026-10-20 | Faisal 2019. Needed an **engine**, not more evidence: repeated eigenvalues (14.3, built in 16) |
-| **losartan** | **Refuted**, not merely underdetermined | Lo 1995, full text read; it prints one area where two are needed (§15) |
+| **losartan** | ✅ Implemented, 2026-12-12 | Lo 1995 closed by the FDA review's end-of-infusion concentrations; the refutation assumed a first-order input (§23) |
 | **captopril** | **Not pursued** — wrong structure | Out of clinical use, by the maintainer's decision; and saturable enzyme binding makes a linear fit the wrong structure, not an approximation |
 | **fosinopril** | ✅ Implemented, 2026-10-29 | Hui 1991, full text. Six printed numbers, closed **linearly**; the not-pursued verdict was wrong twice over (§18) |
 | **benazepril** | ✅ Implemented, 2026-10-20 | Kaiser 1989, full text. Derived; plotted as benazeprilat (§15) |
@@ -1679,6 +1679,8 @@ Two further warnings against patching it. The paper's **two studies disagree
 half-life** (1.8 against 3.2 h) — precisely the two numbers a two-compartment
 fit leans on hardest. And per-subject oral bioavailability ranges from 12.1% to
 66.6%.
+
+*(2026-12-12: unblocked, and the refutation above was wrong about its cause. See §23.)*
 
 What would unblock losartan is now narrow and specific, which is the useful
 outcome: **a published compartmental fit for losartan or EXP3174 giving either a
@@ -2540,3 +2542,52 @@ attenuate above 1.5-2 ng/mL, the reason this record's endpoint was
 `resting_bp_nonmonotone`. That relation is still not ported. Renal function
 is not applied although the kidney clears 60% of the drug (a decision for
 Shafer); pregnancy's 1.80-fold clearance (Buchanan 2009) is.
+
+## 23. Losartan: the number Lo did not print, and a refutation that rested on an input (2026-12-12)
+
+§15.2 recorded losartan as refuted. Two things changed that, and the second
+says something about how the refutation was reached.
+
+**The fourth number exists, in the FDA's review.** The 1995 approval review of
+Cozaar (NDA 020386, 1,634 scanned pages) prints, for three intravenous losartan
+arms and four intravenous EXP3174 arms, the concentration at the end of the
+20-minute infusion: study 060 (which is Lo's study 2; Table 60.1, PDF p242),
+study 013 (losartan 10 and 40 mg; Table 13.1, PDF p220) and study 017
+(EXP3174 10, 40 and 80 mg; Table 17.1, PDF p224), each beside its CL, Vss and
+harmonic half-life. With CL, Vss and the exponent fixed, C20 picks V1 from the
+one-parameter family §15.2 swept. All seven arms close and agree (losartan V1
+6.7 to 8.9 L, EXP3174 V1 3.8 to 4.5 L), and the model is the closure at their
+mean inputs: losartan V1 7.22, V2 27.98 L, CL 34.13, Q 10.75 L/h; EXP3174 V1
+4.11, V2 7.60 L, CL 3.00, Q 1.17 L/h (`data-raw/losartanDerivation.R`).
+Two dose bases had to be read rather than assumed: study 060's losartan dose is
+its mean actual 26.4 mg (Lo, Table II footnote), not the nominal 30, which
+alone moves V1 from 12.1 to 8.9 L; and study 017 dosed EXP3174 as the
+hydrochloride and computed its clearance on the free acid, which its own
+CL/AUC ratios show at every dose.
+
+**The refutation was about the input, not the disposition.** §15.2 swept V1
+holding a first-order absorption whose rate put the oral peak at one hour. At
+V1 7.2 L losartan's central rate constant is 4.7 /h, so the plasma curve after
+an oral dose tracks the absorption rate and peaks almost at once: no
+first-order input puts the peak at an hour except a flip-flop rate (0.087 /h)
+that gives a tenth of the peak, which is the 29-147 ng/mL §15.2 found. Lo's
+mean tablet curve (Figure 1) is a delay and then a fast rise, 43 ng/mL at 15
+minutes and a plateau of 130-175 from 30 to 90 minutes, so the input is first
+order with a lag: ka 0.64 /h after 13 minutes, fitted to that curve read from
+the figure, with the tablet's bioavailability read (32.6%). The area, which
+the fit was not given, comes out 478 ng·h/mL against Lo's 476. A sweep is only
+as general as what it holds fixed, and the thing held fixed was the shape of
+the input.
+
+**EXP3174 needs one more compartment.** After intravenous losartan, gone from
+the plasma within two hours, EXP3174 peaks at 2.6 to 4 hours. Formation
+straight into a 4.1 L central volume cannot do that; losartan is oxidised to
+the acid through an aldehyde, EXP3179, carried as one transit compartment
+(0.256 /h, fitted to Lo's mean EXP3174 curve), which first-pass formation
+passes through as well (the metabolite engine's transit no longer refuses a
+first-pass fraction). It fits the oral curve and peaks too early after an
+intravenous dose (2.6 h), which losartan, an oral drug only, does not need.
+
+The checks and what is not modelled (renal impairment, women, the liver,
+CYP2C9) are in the drug's header and on its help page.
+

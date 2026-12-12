@@ -81,11 +81,24 @@
 # is indexed to body surface area and carries no weight, so the anchor
 # applies to the clearances too.  ka is not scaled.
 #
-# THE MIC LINE ([decision] for Shafer).  None yet.  Susceptibility to the
-# combination is tested with the two drugs together, so a line on either
-# panel alone would not mean what it does for a single drug; no breakpoint
-# document was read for this model.  The label gives binding: 44% of
-# trimethoprim and 70% of sulfamethoxazole.  No band.
+# THE MIC LINES (Steven L. Shafer, 2026-12-12: "Yes to the MIC lines of
+# bactrim").  The combination is tested at a fixed 1:19, so a just-
+# susceptible isolate is inhibited by 2 mg/L of trimethoprim with 38 mg/L of
+# sulfamethoxazole: CLSI M100's Enterobacterales breakpoint, S <= 2/38, R >=
+# 4/76 mg/L (Richter SS et al., J Clin Microbiol 2025;63:e0004825, Table 1,
+# M100-ED32, read in full on PubMed Central, PMC12153288), which the FDA
+# recognizes for Enterobacterales (its STIC page for trimethoprim-
+# sulfamethoxazole, current as of 02/05/2026; it recognizes none for
+# staphylococci).  Each panel's line is that component's share, as free
+# drug: trimethoprim 2 mg/L free at 0.56 free (44% bound; the label), 3.6
+# mg/L total; sulfamethoxazole 38 mg/L free at 0.30 free (70% bound), 127
+# mg/L total (antibioticMicTable()).  Each line is read on its own panel,
+# and an isolate is inhibited only while BOTH components are above theirs.
+# The label's healthy volunteers at 160/800 mg twice daily reach 1.72 and
+# 57.4 mcg/mL at steady state, so both lines sit above the curves at the
+# usual dose: a just-susceptible isolate is not held below its MIC in plasma,
+# which is why the drug is chiefly a urinary one (it is concentrated in
+# urine).  No band: no MBC source was read (antibioticNoBands()).
 #
 # PREGNANCY.  No pharmacokinetics in pregnancy were found for either
 # component (PubMed, 2026-12-01).  Both are excreted mainly by the kidney

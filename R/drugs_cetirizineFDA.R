@@ -60,17 +60,37 @@
 # US product is labelled; the derivation used the labelled doses, so no
 # conversion.
 #
+# THE RENAL TERM (Steven L. Shafer, 2026-12-12: "Yes to a renal term for
+# cetirizine")
+# ==========================================================================
+# About half the dose is excreted unchanged in urine.  The label (section
+# 12.3, the Zyrtec studies it reprints) gives three groups after 10 mg daily
+# for 7 days: clearance "similar" to normal in mild impairment (creatinine
+# clearance 42-77 mL/min), and a 70% decrease with a 3-fold longer half-life
+# in moderate impairment (11-31 mL/min) and on haemodialysis (a single 10 mg
+# dose).  Matzke 1987 (Ann Allergy 59:25-30, PMID 2892446; abstract, the full
+# text in papers/pending-work.csv) says the same in its own words: clearance
+# follows creatinine clearance only above about 40 mL/min, and further falls
+# below that do not lower it further; its volume did not change (0.41-0.47
+# L/kg), which is why the derived volumes are held.  So the term is a
+# two-plateau ramp on Cockcroft-Gault creatinine clearance (mL/min, not
+# indexed), as fosinopril's is (R/drugs_fosinopril.R):
+#     clearance x 1      at CrCl >= 42 (the label's mild group, as normal)
+#     clearance x 0.30   at CrCl <= 31 (its moderate and haemodialysis groups)
+#     linear between, the one interval no group covers (an assumption).
+# Q, V1 and V2 do not move, so the terminal half-life lengthens about 2.9-fold
+# at the lower plateau (the label's 3-fold).  The creatinine is the Patient
+# Profile's through adultEquivalentCreatinine(), an assumed normal creatinine
+# for the age and sex when blank, and Cockcroft-Gault sees the pharmacokinetic
+# weight with the size switch on and total weight with it off.  The derivation
+# (healthy adults) is taken as the normal plateau: at the 70 kg reference man
+# with a blank creatinine Cockcroft-Gault gives 113 mL/min, well above 42.
+#
 # WHAT IS NOT IN THE MODEL (each stated on the help page)
 # =======================================================
-# - Renal function.  About half the dose is excreted unchanged in urine.  The
-#   label (section 12.3): clearance similar in mild impairment (CLcr 42-77
-#   mL/min) and 70% lower in moderate impairment (CLcr 11-31) and on
-#   haemodialysis.  [decision] A renal term could be derived from those three
-#   groups, or from Matzke 1987 (PMID 2892446; full text in
-#   papers/pending-work.csv); not applied.
 # - Age.  The label's 16 subjects of mean age 77 had 40% lower clearance than
-#   14 of mean age 53, which it puts down to renal function; not applied, for
-#   the same reason.
+#   14 of mean age 53, which it puts down to renal function; not applied
+#   beyond what Cockcroft-Gault's age term does through the renal term above.
 # - Hepatic disease: 40% lower clearance in chronic liver disease (label).
 # - Food: AUC unchanged, Tmax 1.7 h later and Cmax 23% lower.
 #
@@ -95,6 +115,27 @@ CETIRIZINE_FDA <- list(
   f  = 0.9716   # 1 / 1.0292, the IV/oral AUC ratio
 )
 # The numbers the derivation reproduces (ETTAU-01, geometric means)
+# The renal ramp (header): the label's mild group's lowest creatinine
+# clearance, its moderate group's highest, and the moderate group's clearance
+CETIRIZINE_CRCL_NORMAL   <- 42     # mL/min
+CETIRIZINE_CRCL_IMPAIRED <- 31     # mL/min
+CETIRIZINE_CL_IMPAIRED   <- 0.30   # x normal: "a 70% decrease in clearance"
+
+#' Cetirizine clearance relative to normal at a creatinine clearance
+#'
+#' The two-plateau ramp of the label's renal groups; see the header of
+#' \code{R/drugs_cetirizineFDA.R}.
+#'
+#' @param crcl Cockcroft-Gault creatinine clearance, mL/min
+#' @returns a multiple of the normal clearance, 0.30 to 1
+#' @keywords internal
+cetirizineRenalFactor <- function(crcl)
+{
+  f <- pmin(1, pmax(0, (crcl - CETIRIZINE_CRCL_IMPAIRED) /
+                       (CETIRIZINE_CRCL_NORMAL - CETIRIZINE_CRCL_IMPAIRED)))
+  CETIRIZINE_CL_IMPAIRED + (1 - CETIRIZINE_CL_IMPAIRED) * f
+}
+
 CETIRIZINE_FDA_SOURCE <- list(dose = 10, ivAuc = 2693.51, oralAuc = 2617.06,
                               ivCmax = 1162.16, ivTmax = 0.03, injection = 1.25 / 60,
                               oralCmax = 312.63, oralTmax = 1.0, halfLife = 7.7)
@@ -106,18 +147,25 @@ CETIRIZINE_FDA_SOURCE <- list(dose = 10, ivAuc = 2693.51, oralAuc = 2617.06,
 #' \code{R/drugs_cetirizineFDA.R}.
 #'
 #' @inheritParams cefazolin
+#' @param creatinine serum creatinine, mg/dL; NULL for an assumed normal
+#'   value for the age and sex
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @export
-cetirizineFDA <- function(weight, height, age, sex, adjustToFFM = TRUE)
+cetirizineFDA <- function(weight, height, age, sex, adjustToFFM = TRUE,
+                          creatinine = NULL)
 {
   p <- CETIRIZINE_FDA
   size <- pkSizeFactors(weight, height, age, sex, adjustToFFM,
                         legacyVolume = 1, legacyClearance = 1)
+  pkW  <- if (isTRUE(adjustToFFM)) size$pkWeight else weight
+  crcl <- creatinineClearanceCG(pkW, age, sex,
+                                adultEquivalentCreatinine(creatinine, age, sex))
+  renal <- cetirizineRenalFactor(crcl)
   default <- list(
     v1  = p$v1 * size$volume,
     v2  = p$v2 * size$volume,
     v3  = 1,
-    cl1 = p$cl / 60 * size$clearance,
+    cl1 = p$cl / 60 * size$clearance * renal,
     cl2 = p$q / 60 * size$clearance,
     cl3 = 0,
     ka_PO = p$ka / 60,
@@ -139,7 +187,11 @@ cetirizineFDA <- function(weight, height, age, sex, adjustToFFM = TRUE)
       "V1 8.33 L, V2 25.4 L, Q 10.0 L/h, oral ka 0.823 /h and F 0.97, fixed by the IV and ",
       "oral exposures and the 7.7 h half-life",
       if (isTRUE(adjustToFFM)) ", scaled by fat-free mass about the 70 kg reference man" else "",
-      ". No renal or age term. ",
+      ". Clearance x ", signif(renal, 3), " for a Cockcroft-Gault creatinine clearance of ",
+      round(crcl), " mL/min (the label's renal groups: as normal at 42 and above, 70% lower ",
+      "at 31 and below",
+      if (is.null(creatinine) || is.na(creatinine)) ", serum creatinine assumed normal" else "",
+      "). ",
       "https://www.accessdata.fda.gov/drugsatfda_docs/nda/2019/211415Orig1s000MultidisciplineR.pdf")
   )
 }

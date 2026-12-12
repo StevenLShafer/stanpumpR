@@ -189,7 +189,14 @@ renalDrugs <- c("mycophenolate",  # Cockcroft-Gault on CL and V1 (van Hest 2005)
                 # CKD-EPI 2021 eGFR on GS-441524's clearance (Roberts 2024)
                 "remdesivirGS441524",
                 # Cockcroft-Gault, and Schwartz under 13, on clearance as a hinge (Zuo 2020)
-                "zanamivir")
+                "zanamivir",
+                # Cockcroft-Gault: the label's renal groups as a two-plateau
+                # ramp on the adult model, which the group passes it to
+                "cetirizine", "cetirizineFDA",
+                # Cockcroft-Gault on the renal 60% of Davies 1977's clearance
+                "clonidine",
+                # Cockcroft-Gault on CL/F, held to Yoo 2011's studied range
+                "glimepiride")
 
 # The elimination clearance of each of a drug's systems: its own and those of
 # its parallel systems (meloxicam's renal term is on its intravenous system),
