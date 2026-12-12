@@ -113,7 +113,7 @@ children.push(Rich([
 ]));
 children.push(Rich([
   { t: 'The number of episodes is open.', b: true },
-  { t: ' What follows is 58. An earlier draft said thirty, which was a serious ' +
+  { t: ' What follows is 61. An earlier draft said thirty, which was a serious ' +
        'underestimate: section 6 sets out what thirty leaves out, and most of that list ' +
        'deserves an episode. An episode earns its place by having one thing to teach that ' +
        'changes what a clinician does; the series is finished when the things worth ' +
@@ -151,11 +151,11 @@ children.push(Rich([
 
 children.push(H1('3. The people'));
 children.push(P(
-  'Seven episodes are intended as two-handers, with six guests between them. The conversation is there because a question ' +
+  'Twelve episodes are intended as two-handers, with seven guests between them. The conversation is there because a question ' +
   'asked by somebody who has spent a career on the subject is worth more than the same ' +
   'point made by a narrator who cannot be contradicted.'));
 children.push(guestTable([
-  ['1. Introduction to stanpumpR; 2. Where the numbers come from', 'The interface and why any of this exists at all; then what a population model actually claims',
+  ['1. Introduction to stanpumpR; 2. Where the numbers come from; 48. How the chapter came to be', 'The interface and why any of this exists at all; what a population model actually claims; and how Eger’s last chapter was written',
    'Thomas K. Henthorn', 'Both scripts written, episode 1 rendered as a draft cut; awaiting his reading'],
   ['8. Allometric scaling', 'Why clearance scales as the three-quarter power, and what that means at the extremes of size',
    'Douglas J. Eleveld', 'Proposed. The propofol model in stanpumpR is his'],
@@ -165,18 +165,21 @@ children.push(guestTable([
    'Pamela Shafer', 'Proposed'],
   ['33. Osmolality', 'Mannitol, the osmolal gap, and what a concentration means for an osmotic agent',
    'Michael Todd', 'Intended'],
-  ['35. TDM with amiodarone', 'Therapeutic drug monitoring on a drug with a months-long half-life and an active metabolite',
-   'P. Timothy Pollak', 'Intended. The amiodarone model is his, with Bouillon and Shafer (2000). Waits on the amiodarone TDM model being finished']
+  ['36. TDM with amiodarone', 'Therapeutic drug monitoring on a drug with a months-long half-life and an active metabolite',
+   'P. Timothy Pollak', 'Intended. The amiodarone model is his, with Bouillon and Shafer (2000). Waits on the amiodarone TDM model being finished'],
+  ['Track 14, all four parts', 'Target-controlled infusion: where the algorithm came from, and what a pump is allowed to do',
+   'Talmage D. Egan', 'Proposed 2026-12-11. A co-author of Minto 1997, the model in most pumps, and of Kim 2017, the remifentanil model stanpumpR runs in obesity']
+
 ]));
 children.push(P(
-  'None of these has been approached except Henthorn, and he has not yet read his script. ' +
-  'The names are here to be discussed, not announced.', { italics: true }));
+  'Only Henthorn has been approached: his scripts were sent on 11 December 2026 and he has not ' +
+  'yet replied. The other names are here to be discussed, not announced.', { italics: true }));
 
 // ---------------------------------------------------------------- curriculum
 children.push(new Paragraph({ children: [new PageBreak()] }));
 children.push(H1('4. The curriculum'));
 children.push(P(
-  'Fifty-eight episodes in fifteen tracks. Each names the teaching scenario it opens: a ' +
+  'Sixty-one episodes in fifteen tracks. Each names the teaching scenario it opens: a ' +
   'scenario is a link that opens a fresh session with the case already entered, so most ' +
   'episodes need no dose typed on camera. There are 75 of them today, which is also what ' +
   'makes the films reproducible — anyone can open the exact case the episode is ' +
@@ -291,74 +294,81 @@ children.push(...Track('Track 9 — Judgment, provenance and programming'));
 children.push(episodeTable([
   [34, 'Measured concentrations: updating the model',
    'The Bayesian Updating panel, the measurements grid, the two variability sliders, and the population curve left on the plot beside the fitted one. Measured INRs pulling the warfarin curve onto the patient. Loads warfarin-bayesian-inr.'],
-  [35, '▸ TDM with amiodarone',
+  [35, 'A dose schedule from the measurement',
+   'What the Bayesian update is for. Having fitted the individual to the measured levels, the program proposes the regimen that holds the target, rather than leaving the clinician to work backwards from a curve. Waits on the work in progress; this description is written from its title and should be rewritten once the feature lands.'],
+  [36, '▸ TDM with amiodarone',
    'Therapeutic drug monitoring where it is hardest: a half-life of months, an active metabolite, and a loading regimen that is still running when the first level comes back. What one level can and cannot tell you. With Timothy Pollak. Loads amiodarone-pollak-regimen, amiodarone-label-loading, amiodarone-stopping.'],
-  [36, 'When not to trust the line',
+  [37, 'When not to trust the line',
    'The population each model was fitted to, the cautions page, and what is deliberately not modelled. A patient outside the model’s domain; a crisp curve with a third of its clearance and volume unaccounted for.'],
-  [37, 'Programmatic workflows',
+  [38, 'Where stanpumpR came from',
+   'The help page’s STANPUMP to stanpumpR account, the Open TCI commentary, the investigators behind the models, how a model gets into the library at all, and the intended-use statement. Scripted last and spoken first: it is the episode that licenses every other one.'],
+  [39, 'Programmatic workflows',
    'Installing the package, simulating without the interface, the simulation API, the gas engine’s batch interface, and the TCI API a pump can ask for its next rate. A hundred virtual patients across a weight and age grid.']
 ]));
 
 children.push(...Track('Track 10 — The mathematics',
   'Each of these opens by saying so: this one is about the mathematics, it is here for whoever wants it, and you do not need any of it to understand the pharmacology. That sentence is the invitation, not a disclaimer. No app capture at all — equations and graphs — and most will be well under fifteen minutes.'));
 children.push(episodeTable([
-  [38, 'Convolution and deconvolution',
+  [40, 'Convolution and deconvolution',
    'Convolution is how linear pharmacokinetics is solved: the disposition function and the input function give the concentration. “Linear” literally means that convolution applies. Deconvolution estimates the disposition function from observations and a known input — the same equation read in the other direction, which is why the pair is one episode.'],
-  [39, 'Compartments, and what a rate constant is', 'And what a compartment is not: it is not an organ, and V3 is not fat.'],
-  [40, 'Why the sum of exponentials', 'Where the coefficients come from, and why only clearance measures a physiological process.'],
-  [41, 'The effect site: one more compartment with no volume', 'Hysteresis, and the time to peak effect as the way a ke0 is carried between models.'],
-  [42, 'Context-sensitive decrement, computed', 'Why it depends on how long the infusion ran, and why it is not a half-life.'],
-  [43, 'Target-controlled infusion: the controller’s arithmetic', 'How a target becomes a rate, ten times a minute.'],
-  [44, 'Saturable elimination, and why it is not a half-life', 'Michaelis-Menten, and why phenytoin’s steady states are unequal.'],
-  [45, 'Bayesian updating: the prior, the residual, and what “most probable” means', 'Why between-patient and within-patient variability are different things, and what only their ratio decides.']
+  [41, 'Compartments, and what a rate constant is', 'And what a compartment is not: it is not an organ, and V3 is not fat.'],
+  [42, 'Why the sum of exponentials', 'Where the coefficients come from, and why only clearance measures a physiological process.'],
+  [43, 'The effect site: one more compartment with no volume', 'Hysteresis, and the time to peak effect as the way a ke0 is carried between models.'],
+  [44, 'Context-sensitive decrement, computed', 'Why it depends on how long the infusion ran, and why it is not a half-life.'],
+  [45, 'Target-controlled infusion: the controller’s arithmetic', 'How a target becomes a rate, ten times a minute.'],
+  [46, 'Saturable elimination, and why it is not a half-life', 'Michaelis-Menten, and why phenytoin’s steady states are unequal.'],
+  [47, 'Bayesian updating: the prior, the residual, and what “most probable” means', 'Why between-patient and within-patient variability are different things, and what only their ratio decides.']
 ]));
 
 children.push(...Track('Track 11 — How stanpumpR was built'));
 children.push(episodeTable([
-  [46, 'From a paper to a curve',
+  [48, 'From a paper to a curve',
    'How a model gets from a PDF to a line on a plot: the archive of source papers, the evidence card written for each, the seven things a drug needs before it can be dosed. The role of Claude Code, said plainly rather than implied. Adversarial audit by other language models, what each has caught, and the standing rule that an external review produces leads and never findings. And the hardening: a shared link is untrusted input, and the manuscript tab keeps nothing. It answers “should I believe any of this?” by showing the machinery rather than asserting the conclusion.']
 ]));
 
 children.push(new Paragraph({ children: [new PageBreak()] }));
-children.push(H1('5. Three lecture courses, in four parts each'));
+children.push(H1('5. Three lecture courses'));
 children.push(P(
   'These are arranged differently from everything above: they teach the science, not the ' +
-  'program. stanpumpR supplies the pictures. Four fifteen-minute parts compose into the ' +
+  'program. stanpumpR supplies the pictures. Fifteen-minute parts compose into the ' +
   'hour-long lecture each course replaces, and each part still stands alone for a resident ' +
   'who wants only one.'));
 
-children.push(...Track('Track 12 — Inhaled anesthetic pharmacokinetics: Eger’s chapter',
-  'A walk through Ted Eger’s chapter on the pharmacokinetics of inhaled gases. Four parts is the plan; the chapter may well want more, and the track is sized to the chapter rather than to the number.'));
+children.push(...Track('Track 12 — Uptake and distribution: Eger’s own account',
+  'Taught from Chapter 8, The Evolution of Pharmacokinetics, of Edmond I. Eger II’s autobiography — a memoir and a close description of the science at the same time. Steve owns the copyright and worked through the chapter with Eger six weeks before he died. Five parts, following Eger’s own sections; nearly every one has a control in stanpumpR to demonstrate it with. Part 1 opens as a conversation about how the chapter itself came to be — an editor with real command of the field pressing a dying man for the details that were still unclear, because there would be no second chance to ask.'));
 children.push(episodeTable([
-  [47, 'Solubility, and the alveolar-to-inspired ratio',
-   'What the blood:gas coefficient does to the shape of the wash-in, and why the least soluble agent is the fastest.'],
-  [48, 'The circle, and what rebreathing does to it',
-   'The breathing system as part of the pharmacokinetics rather than as plumbing around it.'],
-  [49, 'The tissue groups, filling and emptying',
-   'Vessel-rich, muscle and fat: why the third one decides what a long case feels like at the end of it.'],
-  [50, 'MAC, and emergence',
-   'What MAC is a measure of, what moves it, and what the end of a case looks like when the tissues give the agent back.']
+  [49, '▸ How the chapter came to be, and why solubility is the key',
+   'Opens with Steve and Tom on the making of the chapter itself, then: Fort Leavenworth evenings, Fortran punch cards and the IBM at Berkeley producing a year’s work in minutes; the 1962 conference where closed-form approximations met differential equations. Why solubility slows the rise of alveolar towards inspired concentration, and his thought experiment of a gas with no solubility at all, for which the two are equal even in apnoea. Nitrous oxide against sevoflurane.'],
+  [50, 'Ventilation, cardiac output, and the loops between them',
+   'Why raising ventilation barely moves an insoluble agent and why raising cardiac output opposes it. The negative feedback that makes spontaneous ventilation safer, the positive feedback that kills, the heart-brain circuit of shock, and why induction is faster in a child than in an adult and in a rat than in a whale.'],
+  [51, 'Temperature, V/Q, and one lung',
+   'Cooling raises solubility and slows induction. The shunt slider and the endobronchial tube, and his argument that one-lung ventilation threatens oxygenation but rarely carbon dioxide — because oxygen is poorly soluble and carbon dioxide is not. The same reasoning applied to the two gases stanpumpR now carries as states.'],
+  [52, 'The circle, overpressure and the concentration effect',
+   'What a circle system must have to be one, and where the fresh gas enters. Overpressure read as inspired over alveolar rather than the other way about. And the concentration effect, which he found while trying to disprove it, with the second gas effect called out from the floor the same afternoon.'],
+  [53, 'All models are wrong',
+   'The fifth compartment no tissue could account for; intertissue diffusion; cyclopropane breaking Henry’s law by binding haemoglobin; saturable metabolism of halothane; skin loss, measured and found negligible. Ends on what stanpumpR does not model, which is the chapter’s own lesson turned on the program.']
 ]));
 
 children.push(...Track('Track 13 — Intravenous pharmacokinetics and pharmacodynamics'));
 children.push(episodeTable([
-  [51, 'Volumes and clearances as constructs', 'Only clearance measures a physiological process; everything else usefully relates the dose given to the concentration measured.'],
-  [52, 'The sum of exponentials', 'Where the shape of an intravenous curve comes from.'],
-  [53, 'The effect site and hysteresis', 'Why the concentration that matters is never the one you measured.'],
-  [54, 'Pharmacodynamics: concentration against effect', 'Potency, the steepness of the curve, and synergy.']
+  [54, 'Volumes and clearances as constructs', 'Only clearance measures a physiological process; everything else usefully relates the dose given to the concentration measured.'],
+  [55, 'The sum of exponentials', 'Where the shape of an intravenous curve comes from.'],
+  [56, 'The effect site and hysteresis', 'Why the concentration that matters is never the one you measured.'],
+  [57, 'Pharmacodynamics: concentration against effect', 'Potency, the steepness of the curve, and synergy.']
 ]));
 
-children.push(...Track('Track 14 — Target-controlled infusion'));
+children.push(...Track('Track 14 — Target-controlled infusion',
+  'All four parts are two-handers with Talmage D. Egan, a co-author of Minto 1997 — the model in most TCI pumps, and the paper episode 2 puts on the screen — and of Kim 2017, the remifentanil model stanpumpR runs in obesity.'));
 children.push(episodeTable([
-  [55, 'Where the algorithm came from', 'STANPUMP to stanpumpR, and the three companion reviews of 2016.'],
-  [56, 'How a target becomes a rate', 'The controller, and what it does in the first three minutes.'],
-  [57, 'Which model is in which pump', 'And what follows from the answer being different in different countries.'],
-  [58, 'The safety argument', 'What has to be true for a pump to be allowed to do this.']
+  [58, 'Where the algorithm came from', 'STANPUMP to stanpumpR, and the three companion reviews of 2016.'],
+  [59, 'How a target becomes a rate', 'The controller, and what it does in the first three minutes.'],
+  [60, 'Which model is in which pump', 'And what follows from the answer being different in different countries.'],
+  [61, 'The safety argument', 'What has to be true for a pump to be allowed to do this.']
 ]));
 
 // ---------------------------------------------------------------- gaps
 children.push(new Paragraph({ children: [new PageBreak()] }));
-children.push(H1('6. What fifty-eight episodes still leave out'));
+children.push(H1('6. What sixty-one episodes still leave out'));
 children.push(P(
   'This is the section most worth arguing with. The library holds 394 doseable drugs in 23 ' +
   'categories. The four anesthesia categories — opioids, hypnotics and sedatives, ' +

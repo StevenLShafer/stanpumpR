@@ -80,9 +80,9 @@ earns its place by having one thing to teach that changes what a clinician
 does, and the series is finished when the things worth teaching have been
 taught.
 
-**Fifty-eight, and counting.** The tracks below hold 58 episodes. The outline
+**Sixty-one, and counting.** The tracks below hold 61 episodes. The outline
 circulated for comment (`videos/out/stanpumpR-video-curriculum.docx`, built by
-`videos/outline/build-outline.cjs`) carries the same 58 plus a section on what they
+`videos/outline/build-outline.cjs`) carries the same 61 plus a section on what they
 still leave out -- sixteen candidates, most of them whole categories of the
 library that the plan passes over in a sentence. The library is 394 doseable
 drugs in 23 categories, of which the four anaesthesia categories are 41; Track
@@ -90,18 +90,19 @@ drugs in 23 categories, of which the four anaesthesia categories are 41; Track
 colleagues to argue with, and taking in the candidates that survive would put
 the series between seventy and seventy-five.
 
-**Six episodes have a guest named** (Shafer, 2026-12-11). None has been
-approached except Henthorn, and he has not yet read his script: the names are
+**Seven guests are named** (Shafer, 2026-12-11). None has been
+approached except Henthorn, whose scripts were sent on 2026-12-11 and who has not yet replied: the names are
 to be discussed, not announced.
 
 | Episode | Guest | Standing |
 |---|---|---|
-| 1, the orientation tour, and 2, the papers | **Thomas K. Henthorn** | Both scripts written, episode 1's draft cut rendered; awaiting his reading |
+| 1, the orientation tour; 2, the papers; 48, how Eger's chapter came to be | **Thomas K. Henthorn** | Scripts for 1 and 2 written and sent 2026-12-11, episode 1's draft cut rendered; awaiting his reading |
 | 8, allometric scaling | **Douglas J. Eleveld** | *"I may ask Doug Eleveld"*; the propofol model is his |
 | 10, the role of genetics | **Evan D. Kharasch** | Intended; the methadone model is his, with Henthorn |
 | 15, buprenorphine | **Pamela Shafer** | *"Pamela (my wife) may be the other participant"* |
 | 33, osmolality | **Michael Todd** | Intended |
-| 35, TDM with amiodarone | **P. Timothy Pollak** | Intended; the amiodarone model is his, with Bouillon and Shafer (2000). Waits on the amiodarone TDM model, which is also what the standing hold on writing to him waits for |
+| 36, TDM with amiodarone | **P. Timothy Pollak** | Intended; the amiodarone model is his, with Bouillon and Shafer (2000). Waits on the amiodarone TDM model, which is also what the standing hold on writing to him waits for |
+| Track 14, the TCI course | **Talmage D. Egan** | Shafer, 2026-12-11: *"I think I should do the TCI videos with Talmage Egan, rather than with Tom Henthorn."* He is a co-author of Minto 1997, the model in most pumps and the paper episode 2 puts on screen, and of Kim 2017, the remifentanil model stanpumpR runs in obesity |
 
 Each episode names the teaching scenario it loads. A scenario is a deep link,
 `https://stanpumpr.io/?scenario=<id>`, which opens a fresh session with that
@@ -242,20 +243,29 @@ categories, of which the four anesthesia categories are 41.
 | 32 | **Chronic disease: the rest of the library** | Antidiabetics (weekly peptides, insulins, pumps), Parkinson disease, chemotherapy, antihypertensives, antipsychotics | Levodopa wearing off, and why the effect lags the plasma | `levodopa-wearing-off` |
 | 33 | **Osmolality** (guest: **Michael Todd**) | An `osmolality` basis rather than a mass concentration: mannitol, the osmolal gap, and what the Patient Profile's baseline serum osmolality is for (`R/drugs_mannitol.R`, `MIN_OSMOLALITY`) | Needs a scenario written: there is none today | — |
 
-### Track 9 — Judgment, provenance and programming (4)
+### Track 9 — Judgment, provenance and programming (6)
 
 | # | Title | Features | Anchor case | Loads |
 |---|---|---|---|---|
 | 34 | **Measured concentrations: updating the model** | The **Bayesian Updating** panel, the measurements grid, **Between-patient variability** (35%) and **Within-patient variability** (23%), the "(population)" companion curve | Measured INRs pulling the warfarin curve onto the patient | `warfarin-bayesian-inr` |
-| 35 | **TDM with amiodarone** (guest: **P. Timothy Pollak**) | Therapeutic drug monitoring where it is hardest: a half-life of months, an active metabolite drawn beside the parent, and a loading regimen still running when the first level returns. **Waits on the amiodarone TDM model** | Pollak's stepped loading, the label's loading, and stopping after six months | `amiodarone-pollak-regimen`, `amiodarone-label-loading`, `amiodarone-stopping` |
-| 36 | **When not to trust the line** | Per-drug help pages, the study population each model came from, `inst/app-help/cautions.md`, what is deliberately not modelled | A patient outside the model's domain; a crisp curve with 33% clearance and 37% volume variability behind it | — |
-| 37 | **Programmatic workflows** | Windows binary or `remotes::install_github("StevenLShafer/stanpumpR")`, `simulateDrugsWithCovariates()`, `run_api()`, `simulateGasesBatch()`, the TCI API and FauxTCI | 100 virtual patients across a weight and age grid; a pump asking `/tci/v1` for its next rate | — |
+| 35 | **A dose schedule from the measurement** | What the Bayesian update is FOR: having fitted the individual, the program proposes the regimen that holds the target, rather than leaving the clinician to work backwards from a curve. **Waits on PR #1267** (design and phase 1), and the description here is written from its title, not from the finished feature -- rewrite it once it lands | A measured level, a fitted patient, and the schedule that follows from both | — |
+| 36 | **TDM with amiodarone** (guest: **P. Timothy Pollak**) | Therapeutic drug monitoring where it is hardest: a half-life of months, an active metabolite drawn beside the parent, and a loading regimen still running when the first level returns. **Waits on the amiodarone TDM model** | Pollak's stepped loading, the label's loading, and stopping after six months | `amiodarone-pollak-regimen`, `amiodarone-label-loading`, `amiodarone-stopping` |
+| 37 | **When not to trust the line** | Per-drug help pages, the study population each model came from, `inst/app-help/cautions.md`, what is deliberately not modelled | A patient outside the model's domain; a crisp curve with 33% clearance and 37% volume variability behind it | — |
+| 38 | **Where stanpumpR came from** | `inst/app-help/history.md` and its **STANPUMP to stanpumpR** account, the Open TCI commentary, the investigators behind the models (`investigators.md`), how a model gets into the library at all, and the intended-use statement | Forty years from a Fortran program on a department minicomputer to a page anyone can open | — |
+| 39 | **Programmatic workflows** | Windows binary or `remotes::install_github("StevenLShafer/stanpumpR")`, `simulateDrugsWithCovariates()`, `run_api()`, `simulateGasesBatch()`, the TCI API and FauxTCI | 100 virtual patients across a weight and age grid; a pump asking `/tci/v1` for its next rate | — |
 
-Episode 29 is where the decades of teaching belong: the provenance from STANPUMP
-to stanpumpR (`inst/app-help/history.md`, the Open TCI commentary), the
-investigators behind the models (`investigators.md`), how a model gets into the
-library at all, and the intended-use statement. It should be scripted last and
-spoken first — it is the episode that licenses every other one.
+Episode 38 is where the decades of teaching belong, and it exists because Shafer
+asked for it by name (2026-12-11: *"There should be at least one video that
+covers the text 'from STANPUMP to stanpumpR' in the documentation."*). The
+paragraph describing it had been here since the first draft, pointing at an
+episode number that no table row ever held — the episode was described and never
+scheduled. It should be scripted last and spoken first: it is the episode that
+licenses every other one.
+
+TCI is covered six times over, which is the other half of the same request
+(*"Several videos should discuss TCI"*): episodes 19 and 20 in Track 5 teach the
+controls, episode 38 above carries where the algorithm came from, and the whole
+of Track 14 is a four-part course on it.
 
 ### Track 10 — The mathematics (a track of its own)
 
@@ -297,23 +307,94 @@ in one episode rather than two: the same equation read in two directions. It is
 entirely synthesizable from equations and graphs — no app, no capture, no
 measurement — which also makes it the natural first episode of the track.
 
-### Tracks 12–14 — Three lecture courses, in four parts each
+### Tracks 12–14 — Three lecture courses
 
 Shafer, 2026-12-09. Three sets of four, and the arrangement is different from
 everything above: these teach **the science**, not the program. stanpumpR is
 the engine that illustrates them — the simulations are its, the subject is not.
-Four fifteen-minute parts compose into the hour-long lecture each course
+Fifteen-minute parts compose into the hour-long lecture each course
 replaces, and each part still stands alone for a resident who wants only one.
 
-**Track 12 — Inhaled anesthetic pharmacokinetics: Eger's chapter (4).** Shafer,
-2026-12-11: *"I also will want one or more videos that work through Ted Eger's
-chapter on the pharmacokinetics of inhaled gases."* So this track IS that walk
-through the chapter, and it is sized to the chapter rather than to the number
-four. Taught independently of stanpumpR, which supplies the pictures. The uptake and distribution of a gas:
-solubility, the alveolar-to-inspired ratio, the circle and what rebreathing
-does to it, the tissue groups filling and emptying, MAC and what it is a
-measure of, and emergence. The gas engine's own help (`models/gas-engine`,
-`models/physiology`, `inhaled-agents`) is the written counterpart.
+**Track 12 — Uptake and distribution: Eger's own account (5).** Shafer,
+2026-12-11: *"I also want one (or more) videos that teaches from Ted Eger's
+last chapter on uptake and distribution."* The source is **Chapter 8, The
+Evolution of Pharmacokinetics**, from Edmond I. Eger II's autobiography, dated
+2017-07-29 — the year he died — and carrying Steve's own editorial queries to
+him inline. It is in `stanpumpRPapers`; Steve also supplied it directly on
+2026-12-11.
+
+**Steve owns the copyright**, so unlike every journal figure in this series the
+chapter may be quoted at length and put on the screen as itself (Shafer,
+2026-12-11). And he worked through it WITH Eger six weeks before Eger died: the
+bracketed `<Ted: ...>` passages are his side of that conversation, questions put
+to a man who answered some of them and did not live to answer the rest.
+
+It is a memoir, and it is also a close description of the science — both at
+once, which is why it is worth teaching from. It is the story of a man building
+successively less wrong models for fifty years, told by the man himself. His own correction of Mencken is the
+spine of the whole track — *"science advances from initial approximations of
+the truth to better approximations"*, and later, *"science is asymptotic"*.
+That is episode 2's lesson arriving again with a lifetime behind it.
+
+Nearly every section has a control in stanpumpR to demonstrate it with, which
+is the second reason to build the track this way. The parts follow his
+sections:
+
+1. **Solubility is the key.** Fort Leavenworth evenings, Fortran punch cards
+   and the IBM at Berkeley producing a year's work in minutes; the 1962 Papper
+   conference where closed-form approximations met differential equations. Why
+   solubility slows the rise of FA/FI, and his own thought experiment of a gas
+   with no solubility at all, for which FA = FI even in apnoea. Demonstrated on
+   nitrous oxide against sevoflurane.
+2. **Ventilation, cardiac output, and the loops between them.** Why raising
+   ventilation barely moves an insoluble agent; why raising cardiac output
+   opposes it; why the two are nearly interchangeable in his equations. The
+   negative feedback that makes spontaneous ventilation safer, the positive
+   feedback that kills, the heart-brain circuit of shock, and why induction is
+   faster in a child and in a rat than in a whale. The cardiac output and
+   metabolism sliders.
+3. **Temperature, V/Q, and one lung.** Cooling raises solubility and slows
+   induction; the shunt slider and the endobronchial box; and his elegant
+   argument that one-lung ventilation threatens oxygenation but rarely carbon
+   dioxide, because oxygen is poorly soluble and carbon dioxide is not — the
+   same reasoning, applied to the two gases stanpumpR now carries as states.
+4. **The circle, overpressure and the concentration effect.** What a circle
+   system must have to be one, where the fresh gas enters and why that decides
+   its efficiency; overpressure read as FI/FA rather than FA/FI; and the
+   concentration effect he found by trying to disprove it, with the second gas
+   effect Bob Epstein called out from the floor the same afternoon. His
+   adaptation, lambda' = lambda(1 - FI), is on screen.
+5. **All models are wrong.** The fifth compartment that no tissue could
+   account for, intertissue diffusion, and cyclopropane breaking Henry's law by
+   binding haemoglobin. Saturable metabolism of halothane. Skin and membrane
+   loss, measured and found negligible. Recovery against MAC-hours, and his
+   argument with Steve in the margins about whether it is truly linear. Ends on
+   what stanpumpR does NOT model — metabolism of the volatiles, gas-space
+   expansion by nitrous oxide, intertissue diffusion — which is the chapter's
+   own lesson turned on the program.
+
+**How the chapter came to be is itself part of the track** (Shafer, 2026-12-11:
+*"I was very careful to get the science correct, because I knew that Ted was
+failing ... I pressed him for details that remained unclear. He and I were both
+very happy with the final result. Maybe in the video(s) for that chapter Tom
+and I can talk about how that chapter came to be."*). So part 1 opens as a
+two-hander: Steve telling Tom how the document was made — an editor with real
+command of the field pressing a dying man for the details that were still
+unclear, because there would be no second chance to ask. Both were happy with
+what came out. That is the provenance of every number the track then teaches
+from, and it is the sort of thing no textbook ever records.
+
+It also settles a question the scripter would otherwise have to ask. The
+bracketed passages are Steve's questions, not Eger's text, and several are
+disagreements Eger never answered — so one must never be quoted as Eger's own
+view. But the exchange itself is some of the best material in the chapter: two
+scientists arguing over whether "linear" is the right word, one of them out of
+time. The chapter also closes on Eger's father's death and his own diagnosis;
+how much of that belongs in a teaching film remains Steve's call, but the
+making of the chapter he has now asked for by name.
+
+Track 12 therefore has a guest: part 1 is a Shafer-and-Henthorn two-hander, and
+needs Tom's approval like every other.
 
 **Track 13 — Intravenous anesthetic pharmacokinetics and pharmacodynamics (4).**
 Again the science first: volumes and clearances as constructs rather than
@@ -322,7 +403,13 @@ context-sensitive decrement, and the pharmacodynamics — concentration against
 effect, potency, synergy. `models/covariates`, `models/effect-site`,
 `models/interaction` and `models/fat-free-mass` are its documentation.
 
-**Track 14 — Target-controlled infusion (4).** Built mostly on the three
+**Track 14 — Target-controlled infusion (4), with Talmage D. Egan.** Shafer,
+2026-12-11: *"I think I should do the TCI videos with Talmage Egan, rather than
+with Tom Henthorn."* Egan is a co-author of Minto 1997 — the model in most TCI
+pumps, and the paper episode 2 puts on the screen — and of Kim 2017, the
+remifentanil model stanpumpR runs above a BMI of 30, so he is in the library
+twice over. All four parts are two-handers and need his approval like any other
+guest. Built mostly on the three
 companion reviews of 2016 — and a correction worth making before it is spoken:
 they are in ***Anesthesia & Analgesia* 2016;122**, not *Anesthesiology*
 (Struys et al., 56–69, the history; Absalom et al., 70–78, a mature technology;
@@ -807,7 +894,7 @@ trained on Attenborough's or Cleese's recordings. Their voices are theirs.
    second.
 2. **A licensed Voice Library actor** — filter Accent: British, Age: Old,
    Category: Narrative & Story — if no designed candidate carries the dryness.
-3. **Your own voice, as yourself**, for the cold opens, episode 29, and anywhere
+3. **Your own voice, as yourself**, for the cold opens, episode 38, and anywhere
    the series speaks from experience rather than from the program. A
    professional clone on 30–60 minutes of your lectures, or simply recorded.
 
