@@ -350,11 +350,19 @@ bayesianServer <- function(input, output, session, doseTableClean, doseTableForm
     },
     # A bookmark's or a teaching scenario's measurements (minutes), written
     # in `format` (by default the dose table's); an empty table clears it
-    restore = function(observations, format = NULL) {
+    # `reference` is the Procedure start the measurements' minutes are
+    # written against.  The caller gives it where the box does not hold it
+    # yet: onRestored() hands over the LINK's start, because on a host whose
+    # page build is given no query string the box still holds the default
+    # when a link is restored, and a measurement saved at 60 minutes would be
+    # written as 11:00 against a 10:00 box and then read back as 180 minutes
+    # once 08:00 arrived -- moving a measured concentration two hours and
+    # changing the patient the Bayesian update fits (CodeRabbit on PR 1287).
+    restore = function(observations, format = NULL, reference = NULL) {
       immediate(TRUE)
       if (is.null(format)) format <- isolate(doseTableFormat())
-      rows(list(rows = bayesObservationsToRows(observations, format,
-                                               isolate(asScalarString(input$referenceTime))),
+      if (is.null(reference)) reference <- isolate(asScalarString(input$referenceTime))
+      rows(list(rows = bayesObservationsToRows(observations, format, reference),
                 format = format))
       redraw(isolate(redraw()) + 1)
     },

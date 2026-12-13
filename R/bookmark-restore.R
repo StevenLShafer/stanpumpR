@@ -221,6 +221,40 @@ restoredEventTable <- function(x, eventDefaults, empty)
 # The time settings, which onRestored() sets together rather than one by one
 BOOKMARK_INPUT_DEFERRED <- c("timeUnits", "timeMode", "maximum", "minimum")
 
+# The page's controls that take MORE than one value, and the values each
+# takes.  Additional plots is a checkbox group: it sends every box ticked, so
+# the one-value rule below would drop a link with two of them ticked and
+# restore neither (Devin's review of PR 1287).  Each is held to its own
+# choices here, since nothing downstream does: the plot reads them with %in%,
+# which an unknown value passes through in silence.
+#
+# A function and not a constant because R collates this file before
+# constants.R, so PLOT_ID_MEAC and its kin do not exist while it is sourced.
+bookmarkMultipleInputs <- function() {
+  list(addedPlots = c(PLOT_ID_MEAC, PLOT_ID_INTERACTION, PLOT_ID_EVENTS))
+}
+
+#' The values of a control that takes more than one, or NULL for no change
+#'
+#' @param link what the link carried (anything)
+#' @param choices the control's own values
+#' @param held what the control holds now
+#' @returns a character vector of the link's values that the control offers,
+#'   or NULL where that is what it already holds
+#' @noRd
+restoredMultipleValue <- function(link, choices, held)
+{
+  if (is.null(link)) link <- character(0)
+  if (!is.atomic(link) || is.factor(link)) return(NULL)
+  link <- as.character(link)
+  link <- unique(link[!is.na(link) & link %in% choices])
+  if (!is.atomic(held) || is.factor(held)) held <- character(0)
+  held <- as.character(held)
+  held <- held[!is.na(held)]
+  if (setequal(link, held)) return(NULL)
+  link
+}
+
 #' The inputs of a bookmark link that the controls do not already hold
 #'
 #' @param stateInput onRestored()'s `state$input` (anything)
@@ -234,12 +268,20 @@ restoredInputValues <- function(stateInput, current = function(name) NULL,
   if (!is.list(stateInput)) return(list())
   names <- names(stateInput)
   if (is.null(names)) return(list())
+  multiple <- bookmarkMultipleInputs()
   out <- list()
   for (i in seq_along(stateInput)) {
     name <- names[[i]]
     if (!is.character(name) || length(name) != 1L || is.na(name) || !nzchar(name)) next
     if (name %in% exclude) next
     value <- stateInput[[i]]
+    if (name %in% names(multiple)) {
+      value <- restoredMultipleValue(value, multiple[[name]], current(name))
+      # [name] <- list(): a control with nothing ticked is character(0), and
+      # [[name]] <- character(0) removes the entry rather than storing it
+      if (!is.null(value)) out[name] <- list(value)
+      next
+    }
     # one ordinary value, or nothing: a list, a vector, a factor or a missing
     # value is not something a control sends
     if (!is.atomic(value) || length(value) != 1L || is.factor(value)) next

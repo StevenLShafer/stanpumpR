@@ -862,8 +862,14 @@ app_server <- function(input, output, session) {
       # this sends nothing and changes nothing.  The time settings are set
       # together below, their sliders' range following the unit.
       pushed <- restoredInputValues(state$input, function(name) isolate(input[[name]]))
+      multiple <- names(bookmarkMultipleInputs())
       for (name in names(pushed)) {
-        session$sendInputMessage(name, list(value = pushed[[name]]))
+        if (name %in% multiple) {
+          # a checkbox group is set by its selection, not by one value
+          updateCheckboxGroupInput(session, name, selected = pushed[[name]])
+        } else {
+          session$sendInputMessage(name, list(value = pushed[[name]]))
+        }
       }
       if (length(pushed) > 0) {
         outputComments("inputs the page build did not restore:",
@@ -930,13 +936,22 @@ app_server <- function(input, output, session) {
       # would have rebased a case saved in clock time against whatever the
       # Procedure start happened to hold -- the browser's clock -- moving
       # every dose by the difference.
-      target <- timeFormat(
-        validTimeUnit(asScalarString(state$input$timeUnits, selectorFormat()[["unit"]])),
-        asScalarString(state$input$timeMode, selectorFormat()[["mode"]]))
-      linkStart <- asScalarString(state$input$referenceTime, procedureStart())
       restoredMaximum <- asScalarNumeric(state$input$maximum)
       restoredMinimum <- asScalarNumeric(state$input$minimum)
       if (is.na(restoredMinimum)) restoredMinimum <- 0
+      # A bookmark made before there were time units carries no unit, and
+      # app_ui() reads one from its Max time (legacyTimeUnit(): days past a
+      # day, minutes below).  That happens as the page is built, so on a host
+      # that does not give the page build the query string it does not happen
+      # at all, and a week-long bookmark opened in minutes had its Max time
+      # snapped to the one day that slider can show, hiding every dose after
+      # it (Devin's review of PR 1287).  Reading it the same way here is the
+      # same answer where the page build did read it.
+      target <- timeFormat(
+        validTimeUnit(asScalarString(state$input$timeUnits,
+                                     legacyTimeUnit(restoredMaximum))),
+        asScalarString(state$input$timeMode, selectorFormat()[["mode"]]))
+      linkStart <- asScalarString(state$input$referenceTime, procedureStart())
       res <- rebaseDoseTimes(DT, saved, target, linkStart)
       if (res$ok) {
         setDoseTable(res$table, target)
@@ -1026,7 +1041,11 @@ app_server <- function(input, output, session) {
         showNotification("The link's measured concentrations had entries that could not be read. They were left out.",
                          id = "bookmarkBayesUnreadable", type = "warning", duration = 10)
       }
-      if (nrow(restoredBayes$table) > 0) bayes$restore(restoredBayes$table)
+      # against the LINK's Procedure start, not the box's, for the reason
+      # the dose table is rebased against it above
+      if (nrow(restoredBayes$table) > 0) {
+        bayes$restore(restoredBayes$table, reference = linkStart)
+      }
       # A restored dose table with an illicit drug in it turns the opt-in on, so
       # the drug is not hidden from the table it is part of (R/illicit-drugs.R).
       if (any(isIllicitDrug(DT$Drug, drugDefaults()))) {

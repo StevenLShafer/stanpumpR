@@ -110,3 +110,74 @@ test_that("the link's order is kept", {
   held <- heldDefaults(list(weight = 60, age = 50, sex = "female"))
   expect_identical(names(restoredInputValues(link, held)), c("weight", "age", "sex"))
 })
+
+# A control that takes more than one value (Devin's review of PR 1287)
+
+test_that("both of two added plots are restored, not neither", {
+  # Additional plots is a checkbox group, so the link carries a vector; the
+  # one-value rule dropped it whole and restored neither plot.
+  held <- heldDefaults(list(addedPlots = character(0)))
+  link <- linkInputs(addedPlots = c(PLOT_ID_MEAC, PLOT_ID_EVENTS))
+  sent <- restoredInputValues(link, held)
+  expect_identical(sent, list(addedPlots = c(PLOT_ID_MEAC, PLOT_ID_EVENTS)))
+})
+
+test_that("one added plot is restored as well", {
+  held <- heldDefaults(list(addedPlots = character(0)))
+  expect_identical(restoredInputValues(linkInputs(addedPlots = PLOT_ID_EVENTS), held),
+                   list(addedPlots = PLOT_ID_EVENTS))
+})
+
+test_that("a group the control already shows is not sent, whatever the order", {
+  held <- heldDefaults(list(addedPlots = c(PLOT_ID_EVENTS, PLOT_ID_MEAC)))
+  link <- linkInputs(addedPlots = c(PLOT_ID_MEAC, PLOT_ID_EVENTS))
+  expect_identical(restoredInputValues(link, held), list())
+})
+
+test_that("a plot the group does not offer is left out", {
+  # nothing downstream checks: the plot reads them with %in%, which an
+  # unknown value passes through in silence
+  held <- heldDefaults(list(addedPlots = character(0)))
+  link <- linkInputs(addedPlots = c(PLOT_ID_MEAC, "Interaction'); drop--", NA))
+  expect_identical(restoredInputValues(link, held), list(addedPlots = PLOT_ID_MEAC))
+})
+
+test_that("a link with no plots ticked clears a group that has some", {
+  held <- heldDefaults(list(addedPlots = PLOT_ID_MEAC))
+  sent <- restoredInputValues(linkInputs(addedPlots = character(0)), held)
+  expect_identical(names(sent), "addedPlots")
+  expect_identical(sent$addedPlots, character(0))
+})
+
+test_that("a group that is a list or a factor is left alone", {
+  held <- heldDefaults(list(addedPlots = character(0)))
+  expect_identical(restoredInputValues(linkInputs(addedPlots = list(1, 2)), held), list())
+  expect_identical(restoredInputValues(linkInputs(addedPlots = factor(PLOT_ID_MEAC)), held), list())
+})
+
+test_that("a legacy bookmark's unit is read from its Max time", {
+  # onRestored() falls back to legacyTimeUnit() for a bookmark that carries
+  # no timeUnits, because app_ui() does and does not run on a host that is
+  # given no query string: a week-long bookmark opened in minutes had its
+  # Max time snapped to the one day that slider shows.
+  expect_identical(legacyTimeUnit(7 * MINS_PER_DAY), "days")
+  expect_identical(legacyTimeUnit(180), "minutes")
+  expect_identical(legacyTimeUnit(NULL), "minutes")
+})
+
+test_that("a measurement's time is written against the start it is given", {
+  # bayes$restore() took the Procedure start from the control, which on a
+  # host whose page build is given no query string still holds the default
+  # when a link is restored: a measurement saved at 60 minutes was written
+  # against the wrong start and read back at the wrong time, moving a
+  # measured concentration and changing the patient the update fits
+  # (CodeRabbit on PR 1287).  onRestored() now hands over the link's start.
+  obs <- data.frame(Drug = "propofol", Time = 60, Concentration = 2,
+                    stringsAsFactors = FALSE)
+  clock <- timeFormat("minutes", "clock")
+  at8 <- bayesObservationsToRows(obs, clock, "08:00")
+  at10 <- bayesObservationsToRows(obs, clock, "10:00")
+  expect_false(identical(at8$Time, at10$Time))
+  expect_identical(at8$Time, "09:00")
+  expect_identical(at10$Time, "11:00")
+})
