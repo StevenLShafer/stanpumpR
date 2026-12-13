@@ -28,8 +28,21 @@
 #   Vss and the terminal exponent fixed, the two-compartment models form a
 #   one-parameter family in V1, and C20 picks the member.  The review prints
 #   C20 for three losartan arms and four EXP3174 arms, each with its own
-#   CL, Vss and half-life, so each arm closes on its own and the arms check
-#   each other.  The model is the solution at the arms' mean inputs.
+#   CL, Vss and half-life, so each arm closes on its own.
+#
+# POOLING THE ARMS (Steven L. Shafer, 2026-12-13).  Not by averaging their
+#   parameters, which is Sheiner's standard two-stage analysis and is never
+#   done here, and not by averaging their published inputs either.  Each
+#   arm's model is simulated as its study ran it (its own 20-minute infusion,
+#   at its own sampling times from Methods, never past its last sample), and
+#   one two-compartment unit disposition function is fitted to the whole
+#   cloud of points, on the log scale, each arm weighted by the number of
+#   subjects it stands for.  The weight is on the squared residuals, which is
+#   what duplicating an arm N times does: the inverse-variance weight while
+#   the arms differ only by sampling.  Subjects, not arms, are counted: in
+#   study 013 the 10 and 40 mg arms are the same six men (Panel I), and in
+#   study 017 the 10 and 40 mg arms are one panel and the 80 mg arm the
+#   other, so each repeated arm carries 3.
 
 suppressMessages(library(Matrix))
 
@@ -46,8 +59,15 @@ losartanArms <- data.frame(
   c20   = c(594, 2501, 1452.8),                # ng/mL
   cl    = c(563, 585, 558.71) * H,             # L/h
   vss   = c(33, 26, 46.59),                    # L
-  lz    = c(log(2) / 2.1, log(2) / 2.2, 0.2181) # /h; harmonic t1/2 is ln 2 / mean lambda
+  lz    = c(log(2) / 2.1, log(2) / 2.2, 0.2181), # /h; harmonic t1/2 is ln 2 / mean lambda
+  subjects = c(3, 3, 6)                        # 013's two arms are the same six men
 )
+# Sampling times, hours from the start of the infusion: study 013 from the
+# review's summary (PDF p220); study 060 from Lo's Methods.
+H013 <- c(c(5, 10, 15, 20, 25, 30, 45, 60, 80, 100, 120) / 60,
+          3, 4, 5, 6, 8, 10, 12, 16, 24, 30, 36)
+H060L <- c(c(10, 20, 30) / 60, 1, 1.5, 2, 3, 4, 6, 8, 12, 18, 24, 30, 36, 48)
+losartanArms$times <- list(H013, H013, H060L)
 
 # EXP3174, doses as the free acid.  Study 017 dosed the hydrochloride (the
 # injection is the HCl salt, PDF p619) and computed CL on the free acid: its
@@ -62,9 +82,15 @@ expArms <- data.frame(
   c20   = c(1818, 7814, 14305, 3720.7),
   cl    = c(53.0, 48.8, 51.4, 46.93) * H,
   vss   = c(16.4, 10.3, 9.8, 10.33),
-  lz    = c(log(2) / 6.9, log(2) / 6.5, log(2) / 6.6, 0.1105)
+  lz    = c(log(2) / 6.9, log(2) / 6.5, log(2) / 6.6, 0.1105),
+  subjects = c(3, 3, 6, 6)                     # 017's 10 and 40 mg arms are one panel
 )
 expArms$dose[4] <- 16.6
+# Study 017 from the review (PDF p619; the printed list has a gap, "2, , 3",
+# and is used as printed); study 060 from Lo's Methods.
+H017 <- c(c(5, 10, 15, 20, 30, 45, 60, 80, 100) / 60, 2, 3, 6, 9, 12, 16, 24, 30, 36)
+H060E <- c(c(10, 20) / 60, 1, 2, 4, 6, 9, 12, 18, 24, 30, 36)
+expArms$times <- list(H017, H017, H017, H060E)
 
 # --- the closure ----------------------------------------------------------------
 endOfInfusion <- function(v1, v2, cl, q, T = 1 / 3)
@@ -91,21 +117,52 @@ closeTwoCompartments <- function(cl, vss, lz, c20PerMg)
   alpha <- (a + sqrt(a^2 - 4 * k10 * k21)) / 2
   c(V1 = v1, V2 = vss - v1, CL = cl, Q = q, distributionHalfLife = log(2) / alpha)
 }
+# The concentration (ng/mL per mg) at times t after the start of a T-hour
+# infusion, for a unit disposition function sum(A exp(-lambda t)) per mg
+infusionCurve <- function(A, lambda, t, T = 1 / 3)
+  vapply(t, function(s) sum(A / lambda / T *
+    (if (s <= T) 1 - exp(-lambda * s) else exp(-lambda * (s - T)) - exp(-lambda * s))),
+    numeric(1)) * 1000
+unitDisposition <- function(p) {
+  k10 <- p[["CL"]] / p[["V1"]]; k12 <- p[["Q"]] / p[["V1"]]; k21 <- p[["Q"]] / p[["V2"]]
+  a <- k10 + k12 + k21
+  lambda <- c(a + sqrt(a^2 - 4 * k10 * k21), a - sqrt(a^2 - 4 * k10 * k21)) / 2
+  A <- c((k21 - lambda[1]) / (lambda[2] - lambda[1]),
+         (k21 - lambda[2]) / (lambda[1] - lambda[2])) / p[["V1"]]
+  list(A = A, lambda = lambda)
+}
+poolArms <- function(each, arms) {
+  cloud <- do.call(rbind, lapply(seq_len(nrow(arms)), function(i) {
+    u <- unitDisposition(each[i, ])
+    data.frame(t = arms$times[[i]], C = infusionCurve(u$A, u$lambda, arms$times[[i]]),
+               w = arms$subjects[i])
+  }))
+  sse <- function(p) sum(cloud$w * (log(infusionCurve(exp(p[1:2]), exp(p[3:4]), cloud$t)) -
+                                      log(cloud$C))^2)
+  u0 <- unitDisposition(colMeans(each[, 1:4]))
+  fit <- optim(log(c(u0$A, u0$lambda)), sse, method = "BFGS",
+               control = list(maxit = 5000, reltol = 1e-15))
+  fit <- optim(fit$par, sse, control = list(maxit = 20000, reltol = 1e-15))
+  fit <- optim(fit$par, sse, method = "BFGS", control = list(maxit = 5000, reltol = 1e-15))
+  A <- exp(fit$par[1:2]); lambda <- exp(fit$par[3:4])
+  v1 <- 1 / sum(A); k21 <- sum(A * rev(lambda)) / sum(A)
+  k10 <- prod(lambda) / k21; k12 <- sum(lambda) - k10 - k21
+  c(V1 = v1, V2 = k12 * v1 / k21, CL = k10 * v1, Q = k12 * v1,
+    distributionHalfLife = log(2) / max(lambda), terminalHalfLife = log(2) / min(lambda))
+}
 closeArms <- function(arms) {
   each <- t(sapply(seq_len(nrow(arms)), function(i)
     closeTwoCompartments(arms$cl[i], arms$vss[i], arms$lz[i], arms$c20[i] / arms$dose[i])))
   rownames(each) <- arms$study
-  pooled <- closeTwoCompartments(mean(arms$cl), mean(arms$vss), mean(arms$lz),
-                                 mean(arms$c20 / arms$dose))
-  list(each = each, pooled = pooled)
+  list(each = each, pooled = poolArms(each, arms))
 }
 
 L <- closeArms(losartanArms)
 E <- closeArms(expArms)
 cat("LOSARTAN, each arm and the model (L, L/h, h):\n")
-print(round(rbind(L$each, model = L$pooled), 4))
+print(round(rbind(cbind(L$each, terminalHalfLife = log(2) / losartanArms$lz), model = L$pooled), 4))
 cat("\nEXP3174:\n")
-print(round(rbind(E$each, model = E$pooled), 4))
+print(round(rbind(cbind(E$each, terminalHalfLife = log(2) / expArms$lz), model = E$pooled), 4))
 
 # --- the oral route ---------------------------------------------------------------
 # Bioavailability READ: Lo's tablet, geometric mean 32.6% (Table I), the

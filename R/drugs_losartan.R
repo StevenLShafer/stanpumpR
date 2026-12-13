@@ -34,10 +34,19 @@
 #     losartan  V1 6.82, 6.67, 8.85 L;  V2 26.2, 19.3, 37.7 L; Q 11.9, 7.5, 11.1 L/h
 #     EXP3174   V1 4.12, 4.05, 4.50, 3.79 L; V2 12.3, 6.2, 5.3, 6.5 L
 #
-# The model is the closure at the arms' mean inputs (CL, Vss, the mean of
-# the terminal exponents, C20 per mg): losartan V1 7.22, V2 27.98 L, CL
-# 34.13, Q 10.75 L/h (distribution half-life 6.6 min); EXP3174 V1 4.11, V2
-# 7.60 L, CL 3.00, Q 1.17 L/h (39 min).  Study 060's losartan dose is its
+# POOLING (Steven L. Shafer, 2026-12-13).  The arms are pooled by their
+# curves, not their parameters (Sheiner's standard two-stage analysis, which
+# is never done here) and not their published inputs: each arm's model is
+# simulated as its study ran it, its own 20-minute infusion at its own
+# sampling times and never past its last sample, and one two-compartment unit
+# disposition function is fitted to the whole cloud of points on the log
+# scale, each arm weighted by the subjects it stands for (study 013's two
+# arms are the same six men, as are study 017's 10 and 40 mg arms, so each
+# carries 3; the rest 6).  Losartan V1 7.78, V2 28.18 L, CL 34.65, Q 8.99
+# L/h (distribution half-life 7.3 min, terminal 2.77 h); EXP3174 V1 4.24, V2
+# 7.00 L, CL 3.04, Q 1.06 L/h (41 min, 6.47 h).  Weighting the arms equally
+# or by the square root of their subjects moves V1 by under 5% and the
+# clearances by under 1%.  Study 060's losartan dose is its
 # mean ACTUAL 26.4 mg (Lo, Table II footnote), on which its CL was computed;
 # the 30 mg nominal dose, which an earlier reading in this session used,
 # gives V1 12.1 L.  Study 017 dosed EXP3174 as the hydrochloride and
@@ -56,10 +65,10 @@
 #
 # ABSORPTION.  First order with a lag, fitted to Lo's mean losartan curve
 # after the 50 mg tablet (Figure 1, read from a 400-dpi rendering; the
-# points are in the derivation script): ka 0.6404 /h, lag 12.99 min.  The
+# points are in the derivation script): ka 0.6103 /h, lag 12.72 min.  The
 # bioavailability is READ, not fitted: Lo's tablet, 32.6% (geometric mean,
 # Table I), the label's "approximately 33%".  The model gives the tablet's
-# AUC as 478 ng.h/mL against Lo's 476, a number it was not fitted to.
+# AUC as 470 ng.h/mL against Lo's 476, a number it was not fitted to.
 #
 # EXP3174.  14.3% of systemic losartan forms EXP3174 (Lo Table IV, from the
 # intravenous arm, molar), so kFormation is 0.143 x CL/V1; 8.0% of an oral
@@ -70,7 +79,7 @@
 # peaks at 2.6 to 4 h (review Tables 13.1, 22.3, 60.1), which formation
 # straight into EXP3174's 4.1 L could not do.  The intermediate is the
 # aldehyde EXP3179, through which losartan is oxidised to the acid; it is
-# not plotted.  Its rate, 0.2560 /h (mean 234 min), is fitted to Lo's mean
+# not plotted.  Its rate, 0.2653 /h (mean 226 min), is fitted to Lo's mean
 # EXP3174 curve after the tablet, and first-pass formation passes through
 # it too (R/metaboliteCoefficients.R).  mwRatio 436.905/461.015, EXP3174
 # free acid over losartan potassium (Lo, Methods).
@@ -82,23 +91,22 @@
 # them.  ng/mL.
 #
 # CHECKS (data-raw/losartanDerivation.R).  50 mg tablet, Lo study 1:
-# losartan peak 182 ng/mL at 0.65 h (Lo's mean of individual peaks 296 at
-# 1.0 h; his mean curve's peak about 175), AUC 478 (476); EXP3174 peak 183
-# at 4.3 h (mean of peaks 249 at 4.1 h; mean curve 215 at 4 h), AUC 1998
+# losartan peak 176 ng/mL at 0.67 h (Lo's mean of individual peaks 296 at
+# 1.0 h; his mean curve's peak about 175), AUC 470 (476); EXP3174 peak 186
+# at 4.3 h (mean of peaks 249 at 4.1 h; mean curve 215 at 4 h), AUC 1972
 # (1915).  50 mg daily for 7 days, the label's Table 2 (hypertensive
-# adults): losartan peak 182 (224) at 0.64 h (median 0.9), AUC 478 (442);
-# EXP3174 193 (212) at 4.2 h (median 3.5), AUC 1999 (1685).  Study 022's
-# 100 mg tablet, whose own bioavailability was 23%: losartan 364 (486), AUC
-# 955 (722); EXP3174 367 (584), AUC 3996 (3561).  After intravenous
+# adults): losartan peak 176 (224) at 0.68 h (median 0.9), AUC 470 (442);
+# EXP3174 195 (212) at 4.3 h (median 3.5), AUC 1973 (1685).  Study 022's
+# 100 mg tablet, whose own bioavailability was 23%: losartan 352 (486), AUC
+# 941 (722); EXP3174 372 (584), AUC 3945 (3561).  After intravenous
 # losartan the model's EXP3174 peaks earlier (2.6 h) than the review's mean
 # of individual times to peak (2.6 to 4.0 h), the one feature one transit
 # compartment does not carry; losartan is offered by mouth only, where the
 # EXP3174 curve was fitted.
 #
-# [decision] for Shafer: (1) the arms are pooled by their mean inputs, each
-# arm weighted alike (all n = 6); (2) ka, the lag and the transit rate are
-# fitted to Lo's mean curves read from his figure; (3) no renal term,
-# below.
+# [decision] for Shafer: (1) ka, the lag and the transit rate are fitted to
+# Lo's mean curves read from his figure; (2) no renal term, below.  The
+# pooling is his (above).
 #
 # COVARIATES
 # ==========
@@ -130,22 +138,22 @@
 # 188 mL/min, tablet F 12.1 to 66.6%); no between-subject or residual
 # variance of a model exists to record.
 # -----------------------------------------------------------------------------
-LOSARTAN_V1  <- 7.2187     # L, the closure at the arms' mean (losartanDerivation.R)
-LOSARTAN_V2  <- 27.9780    # L
-LOSARTAN_CL  <- 34.1342    # L/h, mean of 563, 585, 558.71 mL/min
-LOSARTAN_Q   <- 10.7503    # L/h
-LOSARTAN_KA  <- 0.6404     # /h, fitted to Lo Figure 1
-LOSARTAN_TLAG <- 12.99     # min, fitted to Lo Figure 1
+LOSARTAN_V1  <- 7.7817     # L, the arms' pooled fit (losartanDerivation.R)
+LOSARTAN_V2  <- 28.1842    # L
+LOSARTAN_CL  <- 34.6468    # L/h
+LOSARTAN_Q   <- 8.9944     # L/h
+LOSARTAN_KA  <- 0.6103     # /h, fitted to Lo Figure 1
+LOSARTAN_TLAG <- 12.72     # min, fitted to Lo Figure 1
 LOSARTAN_F   <- 0.326      # tablet, Lo Table I (geometric mean)
 LOSARTAN_F_SYSTEMIC    <- 0.143   # fraction of systemic losartan forming EXP3174, Lo Table IV
 LOSARTAN_F_PRESYSTEMIC <- 0.080   # fraction of an oral dose formed before the circulation, Lo Table IV
-LOSARTAN_KTR <- 0.2560     # /h, the formation transit, fitted to Lo Figure 1
+LOSARTAN_KTR <- 0.2653     # /h, the formation transit, fitted to Lo Figure 1
 LOSARTAN_MW_RATIO <- 436.905 / 461.015   # EXP3174 free acid / losartan potassium (Lo, Methods)
 
-EXP3174_V1 <- 4.1095       # L
-EXP3174_V2 <- 7.5980       # L
-EXP3174_CL <- 3.0020       # L/h, mean of 53.0, 48.8, 51.4, 46.93 mL/min
-EXP3174_Q  <- 1.1679       # L/h
+EXP3174_V1 <- 4.2435       # L, the arms' pooled fit (losartanDerivation.R)
+EXP3174_V2 <- 7.0027       # L
+EXP3174_CL <- 3.0411       # L/h
+EXP3174_Q  <- 1.0557       # L/h
 
 # The sources' cohort: young healthy men (see the header)
 LOSARTAN_COHORT <- list(weight = 76.6, height = 177.3, age = 24, men = 18,
@@ -198,11 +206,12 @@ losartan <- function(weight, height, age, sex, adjustToFFM = TRUE)
     reference = paste0(
       "Lo MW et al., Clin Pharmacol Ther 1995;58:641-9, intravenous arms ",
       "closed by the end-of-infusion concentrations of the FDA review of ",
-      "Cozaar (NDA 020386, studies 013 and 060): two compartments, V1 7.22 L, ",
-      "V2 27.98 L, CL 34.13 L/h, Q 10.75 L/h; tablet F 0.326 (Lo); ka ",
-      "0.640 /h after a 13-min lag (fitted to Lo's mean curve); 14.3% of ",
-      "clearance and 8.0% of an oral dose form EXP3174 through a transit ",
-      "compartment (0.256 /h); volumes and clearances anchored at the ",
+      "Cozaar (NDA 020386, studies 013 and 060), the arms' curves pooled by ",
+      "subjects: two compartments, V1 7.78 L, V2 28.18 L, CL 34.65 L/h, Q ",
+      "8.99 L/h; tablet F 0.326 (Lo); ka 0.610 /h after a 13-min lag (fitted ",
+      "to Lo's mean curve); 14.3% of clearance and 8.0% of an oral dose form ",
+      "EXP3174 through a transit compartment (0.265 /h); volumes and ",
+      "clearances anchored at the ",
       "sources' young men by fat-free mass. In ng/mL of losartan potassium. ",
       "https://doi.org/10.1016/0009-9236(95)90020-9"),
     metabolite = list(
@@ -217,8 +226,8 @@ losartan <- function(weight, height, age, sex, adjustToFFM = TRUE)
 
 #' EXP3174, losartan's active carboxylic acid metabolite
 #'
-#' Formed from \code{losartan} and not dosed: two compartments, V1 4.11 L,
-#' V2 7.60 L, CL 3.00 L/h, Q 1.17 L/h at the sources' cohort, from
+#' Formed from \code{losartan} and not dosed: two compartments, V1 4.24 L,
+#' V2 7.00 L, CL 3.04 L/h, Q 1.06 L/h at the sources' cohort, from
 #' intravenous EXP3174 (Lo 1995 and the FDA review's study 017), in ng/mL of
 #' the free acid.  See the header of \code{R/drugs_losartan.R}.
 #'
@@ -249,8 +258,9 @@ EXP3174 <- function(weight, height, age, sex, adjustToFFM = TRUE)
     reference = paste0(
       "Lo MW et al., Clin Pharmacol Ther 1995;58:641-9, and the FDA review ",
       "of Cozaar (NDA 020386, studies 017 and 060): intravenous EXP3174 ",
-      "closed by its end-of-infusion concentrations, two compartments, V1 ",
-      "4.11 L, V2 7.60 L, CL 3.00 L/h, Q 1.17 L/h, anchored at the sources' ",
+      "closed by its end-of-infusion concentrations and the arms' curves ",
+      "pooled by subjects, two compartments, V1 4.24 L, V2 7.00 L, CL 3.04 ",
+      "L/h, Q 1.06 L/h, anchored at the sources' ",
       "young men by fat-free mass; formed from losartan. In ng/mL of the free ",
       "acid. https://doi.org/10.1016/0009-9236(95)90020-9")
   )

@@ -2556,9 +2556,25 @@ study 013 (losartan 10 and 40 mg; Table 13.1, PDF p220) and study 017
 (EXP3174 10, 40 and 80 mg; Table 17.1, PDF p224), each beside its CL, Vss and
 harmonic half-life. With CL, Vss and the exponent fixed, C20 picks V1 from the
 one-parameter family §15.2 swept. All seven arms close and agree (losartan V1
-6.7 to 8.9 L, EXP3174 V1 3.8 to 4.5 L), and the model is the closure at their
-mean inputs: losartan V1 7.22, V2 27.98 L, CL 34.13, Q 10.75 L/h; EXP3174 V1
-4.11, V2 7.60 L, CL 3.00, Q 1.17 L/h (`data-raw/losartanDerivation.R`).
+6.7 to 8.9 L, EXP3174 V1 3.8 to 4.5 L).
+
+**The arms are pooled by their curves** (Steven L. Shafer, 2026-12-13). Averaging
+their parameters is Sheiner's standard two-stage analysis, which is never done
+here, and averaging their published inputs, the first draft, has no better
+claim. Each arm's model is simulated as its study ran it (its own 20-minute
+infusion, at its own sampling times, never past its last sample), and one
+two-compartment unit disposition function is fitted to the whole cloud on the
+log scale, each arm weighted by the subjects it stands for. The weight is on
+the squared residuals, which is what duplicating an arm N times does and the
+inverse-variance weight while the arms differ only by sampling; where the
+studies genuinely differ (losartan's Vss is 26 ± 10 L in one arm and 46.6 ±
+20.5 in another) the right weight flattens toward equal, so equal weights are
+the check. Subjects are counted, not arms: study 013's 10 and 40 mg arms are
+the same six men and study 017's 10 and 40 mg arms one panel, so each carries
+3. The result: losartan V1 7.78, V2 28.18 L, CL 34.65, Q 8.99 L/h (terminal
+half-life 2.77 h); EXP3174 V1 4.24, V2 7.00 L, CL 3.04, Q 1.06 L/h (6.47 h)
+(`data-raw/losartanDerivation.R`). Equal or square-root weights move V1 by
+under 5% and the clearances by under 1%.
 Two dose bases had to be read rather than assumed: study 060's losartan dose is
 its mean actual 26.4 mg (Lo, Table II footnote), not the nominal 30, which
 alone moves V1 from 12.1 to 8.9 L; and study 017 dosed EXP3174 as the
@@ -2573,17 +2589,17 @@ first-order input puts the peak at an hour except a flip-flop rate (0.087 /h)
 that gives a tenth of the peak, which is the 29-147 ng/mL §15.2 found. Lo's
 mean tablet curve (Figure 1) is a delay and then a fast rise, 43 ng/mL at 15
 minutes and a plateau of 130-175 from 30 to 90 minutes, so the input is first
-order with a lag: ka 0.64 /h after 13 minutes, fitted to that curve read from
+order with a lag: ka 0.61 /h after 13 minutes, fitted to that curve read from
 the figure, with the tablet's bioavailability read (32.6%). The area, which
-the fit was not given, comes out 478 ng·h/mL against Lo's 476. A sweep is only
+the fit was not given, comes out 470 ng·h/mL against Lo's 476. A sweep is only
 as general as what it holds fixed, and the thing held fixed was the shape of
 the input.
 
 **EXP3174 needs one more compartment.** After intravenous losartan, gone from
 the plasma within two hours, EXP3174 peaks at 2.6 to 4 hours. Formation
-straight into a 4.1 L central volume cannot do that; losartan is oxidised to
+straight into a 4.2 L central volume cannot do that; losartan is oxidised to
 the acid through an aldehyde, EXP3179, carried as one transit compartment
-(0.256 /h, fitted to Lo's mean EXP3174 curve), which first-pass formation
+(0.265 /h, fitted to Lo's mean EXP3174 curve), which first-pass formation
 passes through as well (the metabolite engine's transit no longer refuses a
 first-pass fraction). It fits the oral curve and peaks too early after an
 intravenous dose (2.6 h), which losartan, an oral drug only, does not need.

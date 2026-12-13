@@ -22,8 +22,8 @@ fat-free mass, anchored at the sources' cohort}
 a list in the shape \code{getDrugPK()} expects
 }
 \description{
-Formed from \code{losartan} and not dosed: two compartments, V1 4.11 L,
-V2 7.60 L, CL 3.00 L/h, Q 1.17 L/h at the sources' cohort, from
+Formed from \code{losartan} and not dosed: two compartments, V1 4.24 L,
+V2 7.00 L, CL 3.04 L/h, Q 1.06 L/h at the sources' cohort, from
 intravenous EXP3174 (Lo 1995 and the FDA review's study 017), in ng/mL of
 the free acid.  See the header of \code{R/drugs_losartan.R}.
 }
