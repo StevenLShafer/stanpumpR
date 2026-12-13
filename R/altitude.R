@@ -355,22 +355,26 @@ helpPhysiologyAltitudeTable <- function()
              nitrousOxide = "Nitrous oxide 4 L/min, oxygen 2 L/min")
   rows <- character(0)
   for (g in names(agents)) for (h in c(0, 2000, 4000, 7000)) {
-    dt <- if (g == "nitrousOxide")
-      data.frame(Drug = c(g, "oxygen", "ventilation"), Time = 0, Dose = c(4, 2, 6))
-    else
-      data.frame(Drug = c(g, "oxygen", "air", "ventilation"), Time = 0,
-                 Dose = c(agents[[g]], 3, 3, 6))
-    sim <- simulateGases(dt, weight = 70, age = 40, maximum = 10, altitude = h)
-    n <- length(sim$timeLine)
-    props <- gasPropertiesAt(NULL)
-    mac <- macForAge(props$MAC40[props$gas == g], 40)
-    rows <- c(rows, sprintf("| %s | %s | %.0f | %s | %s | %.0f |",
-                            label[[g]], format(h, big.mark = ","),
-                            barometricPressure(h),
-                            formatC(sim$state[[g]][n, 1] * gasHumidityRatio(sim$body),
-                                    digits = 1, format = "f"),
-                            formatC(sim$state[[g]][n, 3] / mac, digits = 2, format = "f"),
-                            sim$state$oxygen[n, 2] * GAS_ALVEOLAR_TORR / 100))
+    row <- physiologyCase(paste0("altitude|", g, "|", h), function() {
+      dt <- if (g == "nitrousOxide")
+        data.frame(Drug = c(g, "oxygen", "ventilation"), Time = 0, Dose = c(4, 2, 6))
+      else
+        data.frame(Drug = c(g, "oxygen", "air", "ventilation"), Time = 0,
+                   Dose = c(agents[[g]], 3, 3, 6))
+      sim <- simulateGases(dt, weight = 70, age = 40, maximum = 10, altitude = h)
+      n <- length(sim$timeLine)
+      props <- gasPropertiesAt(NULL)
+      mac <- macForAge(props$MAC40[props$gas == g], 40)
+      sprintf("| %s | %s | %.0f | %s | %s | %.0f |",
+              label[[g]], format(h, big.mark = ","),
+              barometricPressure(h),
+              formatC(sim$state[[g]][n, 1] * gasHumidityRatio(sim$body),
+                      digits = 1, format = "f"),
+              formatC(sim$state[[g]][n, 3] / mac, digits = 2, format = "f"),
+              sim$state$oxygen[n, 2] * GAS_ALVEOLAR_TORR / 100)
+    })
+    if (is.null(row)) return(invisible(NULL))
+    rows <- c(rows, row)
   }
   .physiologyCache$altitudeTable <- paste(c(
     "| Fresh gas | Altitude (m) | Barometric pressure (Torr) | Inspired, humidified (% of a standard atmosphere) | Brain at 10 min (MAC) | Alveolar oxygen at 10 min (Torr) |",

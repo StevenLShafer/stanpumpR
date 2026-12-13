@@ -96,8 +96,15 @@ helpServer <- function(input, output, session, doseTable, eventTable, drugDefaul
       else if (!session$isClosed()) fullIndex(TRUE)
     })
   }
+  # The Physiology page's four simulated tables are built the same way and
+  # from the same moment: where no deploy workflow shipped them, the first
+  # visitor to that page waited about a minute for them, and so did every
+  # other session on the worker (helpPhysiologyTablesSlice()).
   observeEvent(input[[navId]], {
-    if (identical(input[[navId]], "Help")) buildFullIndex()
+    if (identical(input[[navId]], "Help")) {
+      buildFullIndex()
+      helpPhysiologyTablesSlice()
+    }
   })
 
   output$help_search_results <- renderUI({
