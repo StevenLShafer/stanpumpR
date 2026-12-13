@@ -103,6 +103,15 @@ willing to withdraw its own finding is worth more than one that is never wrong.
   5.63 for the same dose at 1400). ChatGPT adds what the other two did not:
   **the warning text is wrong either way**, because the row *equals* the
   endpoint rather than falling after it.
+
+  The two auditors contradicted each other here and the records carried both
+  until CodeRabbit noticed (on this pull request). Devin reported no warning at
+  1440; ChatGPT reported one that cleared at 1400. **The code settles it for
+  ChatGPT**: `plotInfo()` counts doses with `Time >= plotMaximum`, and
+  `lengthenedPlot()` caps `plotMaximum` at the minutes slider's top of 1440, so
+  the count is 1 and the warning fires. That matters for the fix: the defect is
+  not a missing warning but a dose silently dropped from the simulation *and*
+  described by a warning that misstates where it is.
 - **The clock-time axis collision**, measured from both ends: Gemini found
   clean separation from a 524 px plot, Devin found collision from 208 px. The
   mechanism is confirmed here: `axisTimeStep()` takes no plot width at all, so
