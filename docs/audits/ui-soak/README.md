@@ -375,6 +375,15 @@ The same pre-flight applies as in round 2, and in the same order: bump
 and only then tell the auditors. **The label is published, not applied
 afterwards.**
 
+Round 3's findings are in `findings.csv` and the round is assessed in
+`round-3-assessment.md`: all four round-2 fixes verified by two auditors each,
+two round-1 findings retired on evidence by the auditor that raised them, and
+**two defects that put a wrong number on screen** -- a paper regimen that loads
+two drugs' doses onto one model, and a Drug Thresholds dialog whose scrollbar
+hides the end of every value. Both had been carried as something milder. What
+is left is six rulings and two fixes, not more auditing; the assessment says
+why a fourth round of the same kind would not pay.
+
 That order was not kept, and the gate caught it. Devin was pointed at its
 prompt on 2026-12-13 while #1281 was still in CI, read `soak build 2` in both
 Chromium and Firefox, wrote that one line to `findings_devin_3.md` and stopped
