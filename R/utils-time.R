@@ -355,6 +355,23 @@ axisTimeBreaks <- function(minimum, maximum, step) {
   (first:last) * step
 }
 
+# The unit a bookmark opens in: its own where that is one of the units, and
+# otherwise the one its Max time implies.  Not one of them covers a bookmark
+# made before there were time units (which carries none) and a link whose
+# unit is anything else, forged or cut short.
+#
+# app_ui() and onRestored() BOTH need this and must not drift: the page build
+# resolves it for the controls, and onRestored() resolves it again for the
+# format the dose table is written into, because on a host that gives the
+# page build no query string the page build did not resolve anything.  They
+# were written twice and disagreed on an invalid unit -- the page gave days
+# and the server minutes, which clamped a week-long Max time to one day
+# (CodeRabbit on PR 1287, after the same reviewer's earlier finding about a
+# MISSING unit was fixed in one of the two places).
+bookmarkTimeUnit <- function(unit, maximum) {
+  if (identical(validTimeUnit(unit), unit)) unit else legacyTimeUnit(maximum)
+}
+
 # The unit for a bookmark made before there were time units: minutes, unless
 # its Max time was more than a day.
 legacyTimeUnit <- function(maximum) {

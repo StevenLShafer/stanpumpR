@@ -854,6 +854,28 @@ app_server <- function(input, output, session) {
         "***************************************************************************",
         sep = ""
       )
+      # The link's own settings, sent to the controls where the page build
+      # did not restore them -- which is every control on a host that does
+      # not give the page build the query string (restoredInputValues(),
+      # R/bookmark-restore.R, which says why and what it refuses).  Nothing
+      # is sent where the page build did restore them, so on shinyapps.io
+      # this sends nothing and changes nothing.  The time settings are set
+      # together below, their sliders' range following the unit.
+      pushed <- restoredInputValues(state$input, function(name) isolate(input[[name]]))
+      multiple <- names(bookmarkMultipleInputs())
+      for (name in names(pushed)) {
+        if (name %in% multiple) {
+          # a checkbox group is set by its selection, not by one value
+          updateCheckboxGroupInput(session, name, selected = pushed[[name]])
+        } else {
+          session$sendInputMessage(name, list(value = pushed[[name]]))
+        }
+      }
+      if (length(pushed) > 0) {
+        outputComments("inputs the page build did not restore:",
+                       paste(names(pushed), collapse = " "))
+      }
+
       # The table is written in the format it was saved in; a bookmark made
       # before time units existed was in minutes, clock or elapsed as its Time
       # Display was.  The selectors were restored by the UI (app_ui(), which
@@ -907,14 +929,46 @@ app_server <- function(input, output, session) {
                                "They were left out; check the tables."),
                          id = "bookmarkUnreadable", type = "warning", duration = 10)
       }
-      target <- selectorFormat()
+      # The format the table is written INTO, and the start its clock times
+      # are read against: the link's own, which on a host whose page build
+      # restored the inputs is what the controls already show, and on one
+      # that did not is still only in the link.  Reading the controls there
+      # would have rebased a case saved in clock time against whatever the
+      # Procedure start happened to hold -- the browser's clock -- moving
+      # every dose by the difference.
       restoredMaximum <- asScalarNumeric(state$input$maximum)
       restoredMinimum <- asScalarNumeric(state$input$minimum)
       if (is.na(restoredMinimum)) restoredMinimum <- 0
-      res <- rebaseDoseTimes(DT, saved, target, procedureStart())
+      # The unit the link opens in, resolved by the one function app_ui()
+      # resolves it with (bookmarkTimeUnit()): its own where that is one of
+      # the units, and otherwise the one its Max time implies.  The page
+      # build does that for the controls, but on a host that gives the page
+      # build no query string it does not happen at all, and a week-long
+      # bookmark with no unit -- or with one that cannot be read -- opened in
+      # minutes and had its Max time snapped to the one day that slider can
+      # show, hiding every dose after it (Devin's and CodeRabbit's reviews of
+      # PR 1287).  One function so the two cannot drift again.
+      target <- timeFormat(
+        bookmarkTimeUnit(state$input$timeUnits, restoredMaximum),
+        asScalarString(state$input$timeMode, selectorFormat()[["mode"]]))
+      linkStart <- asScalarString(state$input$referenceTime, procedureStart())
+      res <- rebaseDoseTimes(DT, saved, target, linkStart)
       if (res$ok) {
         setDoseTable(res$table, target)
-        if (!isTRUE(restoredMaximum == snapMaximum(restoredMaximum, target[["unit"]]))) {
+        # The selectors do not show the link's format, so the page build did
+        # not restore them: all four settings are set together, the sliders'
+        # range and step following the unit.
+        heldMaximum <- asScalarNumeric(isolate(input$maximum))
+        heldMinimum <- asScalarNumeric(isolate(input$minimum))
+        if (!identical(target, selectorFormat())) {
+          timeApi$showTimeSettings(target[["unit"]], target[["mode"]],
+                                   restoredMaximum, restoredMinimum)
+        } else if (!is.na(restoredMaximum) &&
+                   (!isTRUE(restoredMaximum == heldMaximum) ||
+                    !isTRUE(restoredMinimum == heldMinimum))) {
+          # The selectors restored and the sliders did not
+          syncTimeSliders(target[["unit"]], maximum = restoredMaximum, minimum = restoredMinimum)
+        } else if (!isTRUE(restoredMaximum == snapMaximum(restoredMaximum, target[["unit"]]))) {
           # A Max time the unit's slider cannot show (an old bookmark's 16
           # weeks in days, 100 minutes from before the slider in hours): put
           # it on the slider's steps.
@@ -947,9 +1001,13 @@ app_server <- function(input, output, session) {
         error = function(e) GAS_IE_DEFAULT))
       # The panel shows the physiology in force at time 0, and nothing staged
       showPhysiologyControls(physiologyEventInForce(physiologyEventsFrom(ET), 0), ieRatio())
-      # The link's events are in minutes after the link's own start, which
-      # is the box's now: a later edit moves them from there
-      if (isValidReferenceTime(procedureStart())) lastProcedureStart <<- procedureStart()
+      # The link's events are in minutes after the link's own start: a later
+      # edit moves them from there.  The LINK's start, not the box's, which
+      # holds it only where the page build restored it -- elsewhere the box
+      # catches up a moment later, and recording what it held until then
+      # would make the observer read that catching-up as the user moving the
+      # start, and shift every event by the difference.
+      if (isValidReferenceTime(linkStart)) lastProcedureStart <<- linkStart
       outputComments("eventTable:")
       outputComments(ET)
       # Thresholds, when the bookmark has them; bookmarks made before they
@@ -983,7 +1041,11 @@ app_server <- function(input, output, session) {
         showNotification("The link's measured concentrations had entries that could not be read. They were left out.",
                          id = "bookmarkBayesUnreadable", type = "warning", duration = 10)
       }
-      if (nrow(restoredBayes$table) > 0) bayes$restore(restoredBayes$table)
+      # against the LINK's Procedure start, not the box's, for the reason
+      # the dose table is rebased against it above
+      if (nrow(restoredBayes$table) > 0) {
+        bayes$restore(restoredBayes$table, reference = linkStart)
+      }
       # A restored dose table with an illicit drug in it turns the opt-in on, so
       # the drug is not hidden from the table it is part of (R/illicit-drugs.R).
       if (any(isIllicitDrug(DT$Drug, drugDefaults()))) {

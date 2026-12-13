@@ -174,3 +174,140 @@ restoredEventTable <- function(x, eventDefaults, empty)
   list(table = eventTableRows(time[ok], event[ok], settings[ok]),
        changed = !all(ok))
 }
+
+# The settings a link carries, sent to the controls where the page build did
+# not restore them.
+#
+# Shiny restores an input as the PAGE IS BUILT: every control calls
+# shiny::restoreInput() and takes the link's value (app_ui()'s request
+# function, which is also where an unreadable link is refused).  That needs
+# the page build to be given the query string, and **Posit Connect Cloud does
+# not give it one**: the same address serves the same bytes whatever it
+# carries, so no input restores itself there.  What onRestored() applies from
+# `_values_` -- the dose table, the events, the saved format -- comes back as
+# it always did, because the server session builds its own restore context
+# from the address the browser reports over the websocket.  So a shared link
+# reopened with the right doses on the wrong patient: a default 60 kg,
+# 50-year-old (the soak audit of 2026-12-11, Devin's finding 1 and Gemini's
+# F-01, both confirmed as the host's; round 2's F-01 added timeMode,
+# doseTableFormat, referenceTime, maximum and addedPlots).  It is the finding
+# that decides whether stanpumpR.io can move there, because the same gap
+# breaks "Reload this case", which is the whole of R/session-restore.R.
+#
+# Two properties make sending them from here safe on every host:
+#
+#   - **Only what differs is sent.**  Where the page build did restore the
+#     inputs, every value already matches and nothing is sent at all, so on
+#     shinyapps.io this changes nothing: no observer fires that did not fire
+#     before, and the startup cost is unchanged.  The fix is inert on the
+#     host we are on and acts only on the one that needs it.
+#   - **Every value is checked here.**  app_ui() answers a link it cannot
+#     build the page from with HTTP 400 (unreadableLinkResponse()), but that
+#     guard reads the REQUEST'S query string, so on a host that withholds it
+#     the guard never runs either.  This function is then the only thing
+#     between the link and the controls, so it takes one ordinary value and
+#     nothing else: a list or a vector where a control takes one value is
+#     what stopped the page build in Carbon's UI audit of 2026-11-14 (F5),
+#     and a string longer than a control's own limit is left out rather than
+#     sent.  The readers downstream still hold each value to its own choices
+#     (choiceOf(), asScalarNumeric()); this is the layer above them, not a
+#     replacement for it.
+#
+# The time settings are deliberately not among them (BOOKMARK_INPUT_DEFERRED):
+# the Max time and Min time sliders' range and step follow the unit, so
+# setting one without the other leaves a value the slider cannot show.
+# onRestored() sets all four together through timeApi$showTimeSettings().
+
+# The time settings, which onRestored() sets together rather than one by one
+BOOKMARK_INPUT_DEFERRED <- c("timeUnits", "timeMode", "maximum", "minimum")
+
+# The page's controls that take MORE than one value, and the values each
+# takes.  Additional plots is a checkbox group: it sends every box ticked, so
+# the one-value rule below would drop a link with two of them ticked and
+# restore neither (Devin's review of PR 1287).  Each is held to its own
+# choices here, since nothing downstream does: the plot reads them with %in%,
+# which an unknown value passes through in silence.
+#
+# A function and not a constant because R collates this file before
+# constants.R, so PLOT_ID_MEAC and its kin do not exist while it is sourced.
+bookmarkMultipleInputs <- function() {
+  list(addedPlots = c(PLOT_ID_MEAC, PLOT_ID_INTERACTION, PLOT_ID_EVENTS))
+}
+
+#' The values of a control that takes more than one, or NULL for no change
+#'
+#' @param link what the link carried (anything)
+#' @param choices the control's own values
+#' @param held what the control holds now
+#' @returns a character vector of the link's values that the control offers,
+#'   or NULL where that is what it already holds
+#' @noRd
+restoredMultipleValue <- function(link, choices, held)
+{
+  if (is.null(link)) link <- character(0)
+  if (!is.atomic(link) || is.factor(link)) return(NULL)
+  link <- as.character(link)
+  link <- unique(link[!is.na(link) & link %in% choices])
+  if (!is.atomic(held) || is.factor(held)) held <- character(0)
+  held <- as.character(held)
+  held <- held[!is.na(held)]
+  if (setequal(link, held)) return(NULL)
+  link
+}
+
+#' The inputs of a bookmark link that the controls do not already hold
+#'
+#' @param stateInput onRestored()'s `state$input` (anything)
+#' @param current function(name) giving the value that input holds now
+#' @param exclude names to leave to the caller
+#' @returns a named list of single values to send, in the link's own order
+#' @noRd
+restoredInputValues <- function(stateInput, current = function(name) NULL,
+                                exclude = BOOKMARK_INPUT_DEFERRED)
+{
+  if (!is.list(stateInput)) return(list())
+  names <- names(stateInput)
+  if (is.null(names)) return(list())
+  multiple <- bookmarkMultipleInputs()
+  out <- list()
+  for (i in seq_along(stateInput)) {
+    name <- names[[i]]
+    if (!is.character(name) || length(name) != 1L || is.na(name) || !nzchar(name)) next
+    if (name %in% exclude) next
+    value <- stateInput[[i]]
+    if (name %in% names(multiple)) {
+      value <- restoredMultipleValue(value, multiple[[name]], current(name))
+      # [name] <- list(): a control with nothing ticked is character(0), and
+      # [[name]] <- character(0) removes the entry rather than storing it
+      if (!is.null(value)) out[name] <- list(value)
+      next
+    }
+    # one ordinary value, or nothing: a list, a vector, a factor or a missing
+    # value is not something a control sends
+    if (!is.atomic(value) || length(value) != 1L || is.factor(value)) next
+    if (is.na(value)) next
+    if (is.character(value) && nchar(value, type = "bytes") > MAX_BOOKMARK_INPUT_CHARS) next
+    if (sameBookmarkInput(value, current(name))) next
+    out[[name]] <- value
+  }
+  out
+}
+
+#' Does a control already hold the link's value?
+#'
+#' Compared across the types a link and a control can differ in: a link's
+#' JSON gives 50 where the control holds 50L, and "TRUE" where it holds TRUE.
+#' Anything that is not one value is not a match, so the link's value is sent.
+#'
+#' @noRd
+sameBookmarkInput <- function(link, held)
+{
+  if (!is.atomic(held) || length(held) != 1L || is.na(held)) return(FALSE)
+  if (is.logical(link) || is.logical(held)) {
+    return(identical(as.logical(link), as.logical(held)))
+  }
+  if (is.numeric(link) && is.numeric(held)) {
+    return(isTRUE(all.equal(as.numeric(link), as.numeric(held))))
+  }
+  identical(as.character(link), as.character(held))
+}
