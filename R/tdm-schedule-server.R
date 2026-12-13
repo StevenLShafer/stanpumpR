@@ -452,8 +452,8 @@ tdmScheduleServer <- function(input, output, session, app)
       return(tags$p(class = "small",
                     if (identical(s$entries$target$metric, "auc"))
                       paste("An area under the curve is not one level a draw would read: the rule",
-                            "has nothing to suggest. Evans 1998 drew levels at 23 and 42 hours",
-                            "to guide the leucovorin rescue, which is not modelled here.")
+                            "has nothing to suggest. Evans 1998 also measured methotrexate at 23 and",
+                            "42 hours; the leucovorin rescue is not modelled here.")
                     else "The schedule has no reading after its start to suggest."))
     i <- match(s$drug, app$drugDefaults()$Drug)
     units <- plottedUnitText(app$drugDefaults()$Concentration.Units[i], s$drug)

@@ -91,6 +91,8 @@ This is a 70 kg, 170 cm, 60-year-old man on Pollak's model.
 
 Suppose instead that the patient was given the label's regimen (1200 mg/day for two weeks, 800 for two, 600 for four, then 400), and a level at day 28 shows a clearance 0.6 times the model's. That regimen, continued, would climb above the band. The tool, from day 28, gives 200 mg/day, with one week of 300 from day 42.
 
+The teaching scenario [Amiodarone: a high level during loading](help:scenarios/amiodarone-level-taper) works through a case like this in the app. The level, 2.8 mg/L at day 28, goes into the Bayesian Updating panel, and the update estimates the patient from it rather than from an assumed clearance. One level during loading moves both his clearance and his volumes, and only part of the way from the model. The tool then gives 100 mg/day for two weeks, 200 for one, and 300 mg/day from day 49.
+
 ## A second example: high-dose methotrexate
 
 The teaching scenario [High-dose methotrexate: dosing a course to its area under the curve](help:scenarios/methotrexate-individualized-course) follows Evans 1998. A 5-year-old boy's levels at 1 and 6 hours show that he clears the drug fast. The tool raises his 24-hour infusion at 8 hours from 62.5 to 112.5 mg/m²/hr, so that the course's area reaches 800 µM·hour.
