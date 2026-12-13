@@ -745,6 +745,16 @@ paperReviewServer <- function(input, output, session)
     status("Claude is reading the paper.")
     awaited(TRUE)
     rm(key)
+    # The report of the LAST paper is dropped as this one is sent, with its
+    # download links (output$downloadUI returns NULL without a review).  It
+    # had stayed on screen under "Claude is reading the paper", unlabelled
+    # and still downloadable, so the previous paper's findings read as the
+    # findings of the paper now being read -- and the file a user saved then
+    # was the earlier manuscript's (ChatGPT's soak audit, round 1 finding 6,
+    # confirmed in round 2).  Nothing of a paper outlives its own review in
+    # this tab, which is the whole design of it.
+    suppressWarnings(rm(list = intersect("review", ls(store)), envir = store))
+    bump()
     # The manuscript stays in the session's memory, out of the upload slot,
     # only until Claude's answer returns, so that a quick review can be sent
     # if this one is slow; then it is dropped, whatever the outcome (and at

@@ -54,10 +54,44 @@ test_that("a bare number is not read as a clock-typed dose", {
 test_that("a citation's surname does not link to a different person (gemini F-15)", {
   # The registry holds exactly one Lim, H. S. Lim (2013 haloperidol), and the
   # bare-surname rule read that as the only Lim in the world, so vilobelimab's
-  # Lim EHT was linked to him.
-  out <- helpLinkInvestigators("Lim EHT, et al. Intensive Care Med Exp 2023;11:37.",
+  # Lim EHT was linked to him.  The string is the citation as
+  # R/drugs_vilobelimab.R writes it: initials, a SPACE, then "et al." -- this
+  # test's first version paraphrased it with a comma after the initials, which
+  # the rule caught while every real citation went on misattributing (Devin's
+  # round-2 audit, finding 1).
+  out <- helpLinkInvestigators("Lim EHT et al., Intensive Care Med Exp 2023;11:37.",
                                context = "citation")
   expect_false(grepl("lim-h", out, fixed = TRUE))
+  # the comma form too
+  expect_false(grepl("lim-h", helpLinkInvestigators(
+    "Lim EHT, et al. Intensive Care Med Exp 2023;11:37.",
+    context = "citation"), fixed = TRUE))
+})
+
+test_that("the six misattributed citations of devin's round 2 do not link", {
+  # Each is the citation as its drug file writes it, surname then another
+  # author's initials then "et al.", and each linked to the registry's only
+  # holder of that surname.
+  wrong <- list(
+    c("Li Y et al., Clin Pharmacokinet 2024;63:1597-1608", "li-l"),
+    c("Koh A et al., J Clin Pharmacol 2019;59:532-540", "koh-j"),
+    c("Lee HS et al., Br J Clin Pharmacol 2002;54:31-37", "lee-s"),
+    c("Simon N et al., Eur J Clin Pharmacol 2016;72:423-430", "simon-m"),
+    c("Sun K et al., CPT Pharmacometrics Syst Pharmacol 2025;14:1346-1358", "sun-l"),
+    c("Xu N et al., Antimicrob Agents Chemother 2026;70:e01277-25", "xu-j")
+  )
+  for (w in wrong) {
+    out <- helpLinkInvestigators(w[[1]], context = "citation")
+    expect_false(grepl(w[[2]], out, fixed = TRUE),
+                 info = paste(w[[1]], "->", w[[2]]))
+  }
+  # and the author's own initials still link to the author
+  expect_true(grepl("eleveld-d", helpLinkInvestigators(
+    "Eleveld DJ et al., Br J Anaesth 2018;120:942-959",
+    context = "citation"), fixed = TRUE))
+  expect_true(grepl("struys-m", helpLinkInvestigators(
+    "Struys MMRF et al., Anesthesiology 2000", context = "citation"),
+    fixed = TRUE))
 })
 
 test_that("the series a normalization is about is drawn (gemini F-06)", {

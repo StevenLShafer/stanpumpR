@@ -375,6 +375,40 @@ isValidReferenceTime <- function(reference) {
   !is.na(referenceMinutes(reference))
 }
 
+# The procedure start tidied for the box, or NULL to leave what was typed
+# alone.  The app writes the tidied form back into the Procedure start so
+# that "8:00" becomes "08:00"; the hazard is that it writes into a box the
+# user is still typing in, because hourMinute() reads an incomplete entry as
+# a complete time: "10:3" is a valid 10:03, so the fourth keystroke of
+# "10:30" was answered by "10:03" in the box, the caret jumped to the end,
+# and the fifth keystroke made "10:031".  Every one of the three round-2
+# auditors of the Connect Cloud soak found it independently, with the same
+# transposition each time -- ChatGPT "20:30" -> "20:03", Devin "09:30" ->
+# "09:03" (2 of 4 human-speed trials), Gemini "10:30" -> "10:03" -- and the
+# bare-digit form was an hour out as well, "100" reading as 01:00 while
+# "1000" was being typed.
+#
+# So only ONE shape is ever tidied: a single-digit hour with two minute
+# digits and nothing else ("8:00"), which is the case the tidying was added
+# for and the only form that cannot be the prefix of a different time.  A
+# minute field of one digit is someone mid-entry; the bare-digit, dotted
+# ("8.00") and am/pm forms are left exactly as typed, where they still read
+# correctly through hourMinute().  The rule is idempotent -- the tidied value
+# no longer matches it -- so an observer may write its answer back without
+# answering itself.
+procedureStartTidied <- function(typed) {
+  typed <- trimws(asScalarString(typed))
+  if (!grepl("^[0-9]:[0-9]{2}$", typed)) return(NULL)
+  minutes <- referenceMinutes(typed)
+  if (is.na(minutes)) return(NULL)
+  tidy <- deltaToClockTime(typed, 0)
+  if (!is.character(tidy) || length(tidy) != 1 || is.na(tidy) ||
+      identical(tidy, typed)) {
+    return(NULL)
+  }
+  tidy
+}
+
 # Is any of `times` a dose time the user typed as a clock time?  The dose
 # table keeps its times as typed (doseTableFormat()), and a switch of the
 # Time Display rewrites the unit, not the mode (rebaseDoseTimes() ends in

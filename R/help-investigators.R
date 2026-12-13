@@ -252,15 +252,28 @@ helpNamePatterns <- function(surname, initial) {
   # "Lim HS," is this one.
   #
   # The run of capitals must END the word for this to be initials at all, and
-  # it must be FOLLOWED BY A COMMA OR A FULL STOP, which is what a citation
-  # does and a scientific abbreviation does not: "James LBM (kg)" and
+  # it must be FOLLOWED BY A COMMA, A FULL STOP OR "et al", which is what a
+  # citation does and a scientific abbreviation does not: "James LBM (kg)" and
   # "Al-Sallami FFM (kg)", the column headings of the lean body mass scenario,
   # are the surnames of W. P. T. James and Hesham Al-Sallami and must still
   # link (Devin's review of PR 1269, reproduced: both lost their links when
   # the run alone was enough).  The cost is that prose which punctuates an
   # abbreviation that way -- "James LBM, measured at" -- does not link; that
   # is a missing link rather than a wrong one, which is the right way round.
-  others <- paste0("(?!\\s+(?!", initial, ")[A-Z]{1,4}[,.])")
+  #
+  # "et al" is in that list because the comma alone was not enough and the
+  # test written for it did not say so: this library's citations are written
+  # "Lim EHT et al., Intensive Care Med Exp 2023" (R/drugs_vilobelimab.R),
+  # initials then a SPACE then "et al.", where PR 1269's test used "Lim EHT,
+  # et al." -- a paraphrase of the citation rather than the citation -- so the
+  # test passed while every citation in the library still misattributed.  Six
+  # of them did (Devin's round-2 audit of the soak, finding 1): norepinephrine's
+  # "Li Y et al." to L. Li, amitriptyline's "Koh A", caffeineNeonatal's "Lee
+  # HS", levodopaSimon's "Simon N", maribavir's "Sun K" and caspofunginXu's
+  # "Xu N".  A test of a citation rule quotes the citation from the file that
+  # carries it.
+  others <- paste0("(?!\\s+(?!", initial,
+                   ")[A-Z]{1,4}(?!\\p{L})(?:[,.]|\\s+et\\s+al))")
   bare <- paste0(before, sur, suffix, others, after)
   list(full = full, bare = bare)
 }

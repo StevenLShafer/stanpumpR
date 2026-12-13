@@ -426,6 +426,19 @@ HYPOXIA_STOP_WORDS <- "unsustainable hypoxia"
 NOTHING_TO_DRAW_MESSAGE <-
   "Add a drug to the dose table to see the simulation."
 
+# Both curve line types blank, under no normalization, draws no curve for any
+# intravenous drug: with a gas in the table its own panels still draw and the
+# summed MAC panel is empty.  Which lines are drawn is the user's to choose
+# (the round-1 decision of this audit left both blank alone, where a
+# normalization forces its own series to be drawn), so this says why the
+# panels are empty rather than overriding the choice: the plot must never be
+# empty without saying why.  Reported by two of the three round-2 auditors of
+# the Connect Cloud soak, 2026-12-12 (Devin finding 3, Gemini R2-07).
+BLANK_LINES_MESSAGE <- paste(
+  "Both the plasma and the effect site line are blank, so no concentration",
+  "curve is drawn. Choose a line type for either under Graph Options."
+)
+
 # Be sure there are more items below then potential facets on the simulation plot
 #                     1     2     3     4     5     6     7     8     9    10    11    12    13    14   15
 # Per square metre of body surface area ("mg/m2", "mg/m2/hr", "mg/m2 PO"):
