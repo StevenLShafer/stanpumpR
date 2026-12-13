@@ -31,7 +31,7 @@ import {
   draftMarker, episodeVoices, estimatedMinutes, hasSayAs, releaseProblems, sceneSeconds,
   sceneSpeaker, speakerLabel, spokenText, uiStrings, words, writtenText, WORDS_PER_MINUTE
 } from './manifest.mjs';
-import { approvalProblem, voiceConfig, voiceIdFor } from './voice.mjs';
+import { approvalProblem, cacheKey, promptFor, voiceConfig, voiceIdFor, voiceSettings } from './voice.mjs';
 import { clickLabel } from './capture.mjs';
 import { envFilePath, loadEnvFile, parseEnvFile } from './env.mjs';
 import { readFileSync } from 'node:fs';
@@ -1190,4 +1190,56 @@ test('a finished film can be written outside the worktree', () => {
     if (was === undefined) delete process.env.VIDEO_OUT;
     else process.env.VIDEO_OUT = was;
   }
+});
+
+// A voice is not only its id.  Two renders of the same sentence differ if the
+// settings differ or if the voice itself was re-designed, and a cache keyed on
+// id-and-text alone serves the first recording for ever -- so a film rendered
+// after a voice change comes back part in the new voice (the lines that were
+// edited) and part in the old (every line that was not), reporting a cache hit
+// and costing nothing, which is exactly what a correct render looks like from
+// the outside.  Shafer re-designed the narrator on 2026-12-13 between two
+// renders; these are the tests that make that a visible re-synthesis.
+test('a changed voice setting changes the cache key', () => {
+  const a = cacheKey('the same sentence', 'VOICE', { stability: 0.55 }, 'p');
+  const b = cacheKey('the same sentence', 'VOICE', { stability: 0.30 }, 'p');
+  assert.notEqual(a, b, 'lowering stability must re-synthesize, not reuse');
+});
+
+test('a re-designed voice changes the cache key, id unchanged', () => {
+  const was = cacheKey('the same sentence', 'VOICE', { stability: 0.55 }, 'a warm Australian');
+  const now = cacheKey('the same sentence', 'VOICE', { stability: 0.55 }, 'an elderly Englishman');
+  assert.notEqual(was, now, 'the id is not the voice: the prompt decides the sound');
+});
+
+test('settings in a different order are the same cache key', () => {
+  // voice.json is hand-edited.  Re-synthesizing a whole series because two
+  // lines swapped places would be a bill for no change in sound at all.
+  const a = cacheKey('x', 'V', { stability: 0.55, style: 0.1 }, '');
+  const b = cacheKey('x', 'V', { style: 0.1, stability: 0.55 }, '');
+  assert.equal(a, b);
+});
+
+test('a voice with no recorded prompt keys as the empty string', () => {
+  assert.equal(cacheKey('x', 'V', { s: 1 }, ''), cacheKey('x', 'V', { s: 1 }, undefined));
+});
+
+test('the narrator prompt is recorded, and is the one the cache keys on', () => {
+  // The repository must hold the prompt, because ElevenLabs keeps it
+  // server-side and a key computed here can only cover what is written down.
+  const claude = (voiceConfig().voices || {}).claude;
+  assert.ok(claude && claude.voice, 'the narrator is registered');
+  assert.ok(claude.prompt && claude.prompt.length > 40,
+    'videos/build/voice.json records the prompt the narrator was designed from');
+  assert.equal(promptFor(claude.voice), claude.prompt,
+    'promptFor() finds it by voice id, which is how cacheKey reaches it');
+});
+
+test('the settings that key the cache are the settings that are sent', () => {
+  // One reading, used for both.  Two readings drifted apart is the same
+  // silent-corruption bug wearing a different hat.
+  const s = voiceSettings();
+  assert.ok(s && typeof s === 'object');
+  const keyed = cacheKey('x', 'V', s, 'p');
+  assert.equal(keyed, cacheKey('x', 'V', voiceSettings(), 'p'));
 });

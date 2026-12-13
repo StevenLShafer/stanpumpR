@@ -1,9 +1,27 @@
 // Narration, synthesized once and cached.
 //
-// The cache key is sha256(text + voice + model), so an edit to one sentence
-// re-synthesizes one scene and the other twenty-nine cost nothing.  A full
-// thirty-episode re-render is otherwise the one genuinely expensive thing in
-// this pipeline (docs/video-series.md §5.4).
+// The cache key is sha256 of everything that decides what the recording
+// sounds like -- the model, the voice id, the voice SETTINGS, the voice's
+// design PROMPT and the text -- so an edit to one sentence re-synthesizes one
+// scene and the other twenty-nine cost nothing.  A full thirty-episode
+// re-render is otherwise the one genuinely expensive thing in this pipeline
+// (docs/video-series.md §5.4).
+//
+// The settings and the prompt are in the key because leaving them out is
+// silent corruption rather than mere staleness: a voice re-designed under the
+// same id, or a stability dialled down, changes every recording the series
+// would make from now on, while the cache goes on serving the old voice for
+// every line whose TEXT happens not to have changed.  The render succeeds,
+// reports a near-total cache hit, and mixes two different voices in one film
+// -- the scenes that were edited in the new voice, the rest in the old.  That
+// is what nearly happened on 2026-12-13, when Shafer re-designed the narrator
+// between two renders.  A key that covers the prompt turns that into an
+// ordinary, visible, paid-for re-synthesis.
+//
+// It follows that voice.json must RECORD the prompt each voice was designed
+// from.  ElevenLabs keeps the prompt server-side, so a key computed here can
+// only cover a prompt the repository holds; an unrecorded prompt is a voice
+// this cache cannot tell from any other.
 
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -42,8 +60,44 @@ function cacheDir() {
   return dir;
 }
 
-export function cacheKey(text, voiceId) {
-  return createHash('sha256').update(`${MODEL}\u0000${voiceId}\u0000${text}`).digest('hex');
+// The register wants evenness and a little dryness, not performance: high
+// stability, low style exaggeration (docs/video-series.md §7.2).
+export const DEFAULT_VOICE_SETTINGS = Object.freeze({
+  stability: 0.55, similarity_boost: 0.75, style: 0.1, use_speaker_boost: true
+});
+
+// One reading of the settings, used BOTH to key the cache and to make the
+// request, so the two can never describe different audio.
+export function voiceSettings() {
+  return voiceConfig().settings || DEFAULT_VOICE_SETTINGS;
+}
+
+// Canonical and order-independent: voice.json is hand-edited, and a key that
+// moved when two settings swapped lines would re-synthesize the whole series
+// for a change that alters no sound at all.
+function fingerprint(settings, prompt) {
+  const s = settings || DEFAULT_VOICE_SETTINGS;
+  const pairs = Object.keys(s).sort().map(k => `${k}=${String(s[k])}`).join(',');
+  return `${pairs}\u0000${String(prompt || '')}`;
+}
+
+// `prompt` is the voice's design prompt as voice.json records it; a voice
+// with none contributes the empty string, which is honest (the repository
+// cannot tell that voice apart) rather than wrong.
+export function cacheKey(text, voiceId, settings, prompt) {
+  return createHash('sha256')
+    .update(`${MODEL}\u0000${voiceId}\u0000${fingerprint(settings ?? voiceSettings(), prompt ?? promptFor(voiceId))}\u0000${text}`)
+    .digest('hex');
+}
+
+// The prompt recorded for a voice id, from either the `voices` registry or
+// the single-narrator fields at the top level of voice.json.
+export function promptFor(voiceId) {
+  const cfg = voiceConfig();
+  for (const v of Object.values(cfg.voices || {})) {
+    if (v && v.voice === voiceId) return v.prompt || '';
+  }
+  return cfg.voice === voiceId ? (cfg.prompt || '') : '';
 }
 
 // An ffmpeg to measure and mux with.  Playwright bundles one for its video
@@ -216,10 +270,7 @@ export async function synthesize(text, voiceId, { dryRun = false } = {}) {
     body: JSON.stringify({
       text,
       model_id: MODEL,
-      // The register wants evenness and a little dryness, not performance:
-      // high stability, low style exaggeration (docs/video-series.md §7.2).
-      voice_settings: voiceConfig().settings ||
-        { stability: 0.55, similarity_boost: 0.75, style: 0.1, use_speaker_boost: true }
+      voice_settings: voiceSettings()
     })
   });
   if (!response.ok) {
