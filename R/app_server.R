@@ -704,6 +704,21 @@ app_server <- function(input, output, session) {
     eventTable(events)
   }, ignoreNULL = TRUE)
 
+  # "8:00" is tidied to "08:00" in the box, and nothing else is
+  # (procedureStartTidied(), which says why).  It was done in the plot's own
+  # reactive until 2026-12-12, where it wrote into the box on every redraw
+  # and so wrote into it while the user was still typing: all three round-2
+  # auditors of the soak found a clock time typed at ordinary speed settling
+  # on the wrong minute.  A plot has no business writing into an input, so
+  # it is an observer of the input itself, and the rule is idempotent, so the
+  # write it makes does not answer itself.
+  observeEvent(input$referenceTime, {
+    if (!isClockFormat(selectorFormat())) return()
+    tidy <- procedureStartTidied(procedureStart())
+    if (is.null(tidy)) return()
+    updateTextInput(session, "referenceTime", value = tidy)
+  }, ignoreNULL = TRUE)
+
   # The procedure start for what is drawn (the axis and hover labels), which
   # follow the selectors: REFERENCE_TIME_NONE when times are elapsed, and in
   # clock mode a readable "HH:MM" (it waits until there is one).
@@ -2779,6 +2794,19 @@ app_server <- function(input, output, session) {
                  choiceOf(input$effectsiteLinetype, PLOT_LINE_TYPES, "solid"))
   })
 
+  # Both line types blank draws no curve (BLANK_LINES_MESSAGE): said as a
+  # notice above the plot, not in the plot area, because with a gas in the
+  # table the gas panels still draw and only the drug panels are empty.
+  blankLinesNotice <- reactive({
+    lines <- tryCatch(linetypes(), error = function(e) NULL)
+    if (is.null(lines)) return(NULL)
+    if (!identical(lines$plasmaLinetype, "blank") ||
+        !identical(lines$effectsiteLinetype, "blank")) {
+      return(NULL)
+    }
+    BLANK_LINES_MESSAGE
+  })
+
   simulationPlotRetval <- reactive({
     req(input$plotWidth)
     if (!is_valid_number(input$plotWidth, MIN_PLOT_WIDTH, MAX_PLOT_WIDTH)) {
@@ -2802,13 +2830,6 @@ app_server <- function(input, output, session) {
       xBreaks <- axisTimeBreaks(plotMinimum(), plotMaximum(), steps())
       xLabels <- axisTimeLabels(xBreaks, timeUnit(), referenceTime())
       xAxisLabel <- timeAxisTitle(timeUnit(), referenceTime())
-      if (referenceTime() != REFERENCE_TIME_NONE) {
-        # Tidies the procedure start as typed ("8:00" becomes "08:00").  It
-        # is written from the reference itself, never from an axis label,
-        # which in any other mode would be a number of hours or days.
-        updateNumericInput(session, "referenceTime",
-                           value = deltaToClockTime(referenceTime(), 0))
-      }
 
       plotMEAC              <- PLOT_ID_MEAC        %in% input$addedPlots
       plotInteraction        <- PLOT_ID_INTERACTION %in% input$addedPlots
@@ -3151,9 +3172,14 @@ app_server <- function(input, output, session) {
     child <- tryCatch(pediatricScalingMessage(
                         pediatricScalingDrugs(bayesUpdate()$drugs, doseTableClean())),
                       error = function(e) NULL)
-    if (is.null(notice) && is.null(delivery) && is.null(awake) && is.null(child))
+    blankLines <- tryCatch(blankLinesNotice(), error = function(e) NULL)
+    if (is.null(notice) && is.null(delivery) && is.null(awake) && is.null(child) &&
+        is.null(blankLines))
       return(NULL)
     tagList(
+      if (!is.null(blankLines))
+        div(class = "alert alert-info m-2 p-2", role = "alert",
+            id = "blankLinesNotice", blankLines),
       if (!is.null(child))
         div(class = "alert alert-warning m-2 p-2", role = "alert",
             id = "pediatricScalingNotice", child),
