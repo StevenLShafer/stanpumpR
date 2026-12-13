@@ -111,9 +111,15 @@ jobs:
           # its own comment said "CI runs it on every pull request".  Same defect
           # as test-agent-docs.R above, found while adding the check that no row
           # silently leaves the register.
+          # test-audit-soak-round2.R joined on 2026-12-12 for the same reason:
+          # its check that the plot reactive does not write into the Procedure
+          # start input reads R/app_server.R.  Adding the skip without adding
+          # the file here is the defect this step exists for, and the two
+          # comments above are both records of it.
           for (f in c("test-agent-docs.R", "test-workflow-security.R",
                       "test-carbon-repository-audit.R",
-                      "test-pending-work-register.R"))
+                      "test-pending-work-register.R",
+                      "test-audit-soak-round2.R"))
             testthat::test_file(file.path("tests", "testthat", f),
                                 reporter = "summary",
                                 stop_on_failure = TRUE)

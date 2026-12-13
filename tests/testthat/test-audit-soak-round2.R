@@ -72,8 +72,12 @@ test_that("the plot does not write into the Procedure start", {
   # is what put the server's answer into a box the user was typing in, and is
   # also the shape of Gemini's R2-01 (the start flickering back to the
   # client's own clock on a plot click).
-  src <- readLines(testthat::test_path("..", "..", "R", "app_server.R"),
-                   warn = FALSE)
+  # R/ is not in the installed package, so this one runs only from a source
+  # checkout (devtools::test()) and skips under R CMD check, as
+  # test-agent-docs.R and test-workflow-security.R do.
+  file <- testthat::test_path("..", "..", "R", "app_server.R")
+  if (!file.exists(file)) skip("no R/app_server.R (not a source checkout)")
+  src <- readLines(file, warn = FALSE)
   plotStart <- grep("^  simulationPlotRetval <- ", src)
   expect_length(plotStart, 1)
   plotEnd <- grep('name = "simulationPlotRetval\\(\\) reactive"', src)
