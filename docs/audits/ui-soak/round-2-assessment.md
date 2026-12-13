@@ -75,6 +75,37 @@ the 12-hour spacing silently becomes 11 hours. **For Shafer** — see below.
 - **Both line types blank** (two auditors), above — explained rather than
   overridden.
 
+## F-03 is not a freeze: the Drug Library renders 5.7 MB
+
+Gemini has now reported this eight times across two rounds — `Settings → Drug
+Library` wedging the renderer, a 40-second timeout, `InteractiveNodes: 0`, a
+new tab needed — and it blocks Check 5 (`mcg/mL ↔ ng/mL`) entirely, there
+being no other route to a drug's concentration units. Neither ChatGPT nor
+Devin reports it.
+
+Reproduced locally on 2026-12-12 against this branch, and it is a size
+problem rather than a hang. Measured in the page while `Loading...` was still
+showing:
+
+| | |
+|---|---|
+| DOM | **5,756,863 characters** |
+| form controls | **6,228** |
+| table rows | 517 (one per library drug) |
+| still `Loading…` at 30 s | yes |
+| spinner gone by 55 s | yes |
+
+So the dialog does finish — here, in between 30 and 55 seconds. A constrained
+headless Chromium gives up first and reports a dead renderer, which is why one
+auditor sees a freeze and two see nothing; and 30 seconds is itself past the
+audit's own 60-second failure line for a dialog that only edits one drug's row.
+
+The direction is clear and is a design question rather than a patch: the dialog
+builds every drug in the library as twelve live form controls whether or not
+the user will touch them. It should render the drug being edited, or a page of
+them, or be reached from a drug rather than from Settings. **For Shafer**,
+with the others.
+
 ## Reproduced, and not a defect
 
 **Gemini R2-02 (High): mixing a clock dose and an offset dose.** Reproduced to
@@ -139,11 +170,7 @@ Not yet reproduced, so not accepted:
   follow from the code, and Gemini's reports have a record of right numbers
   with invented mechanisms. The removal of the plot's write-back may have
   taken it with it. **Reproduce before believing or dismissing it.**
-- **Gemini F-03: `Settings → Drug Library` freezes the browser tab.** 2 of 2
-  this round, 8 of 8 cumulative, and it blocks Check 5 (`mcg/mL ↔ ng/mL`)
-  entirely — Gemini confirmed there is no other route to a drug's
-  concentration units. Neither ChatGPT nor Devin reports it, which may mean it
-  is particular to a headless Chromium. The most consequential still-open item.
+- **Gemini F-03** is reproduced and measured — its own section below.
 - **Gemini F-10: `Drug Thresholds` clips every value** under double
   scrollbars; propofol, remifentanil and esketamine are entirely hidden.
 - **Gemini R2-04 (Low): clock tick labels run together** on the x axis at
