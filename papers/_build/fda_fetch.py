@@ -113,6 +113,8 @@ REVIEWS = [
     ("fda-nda200535", "200535", BASE + "2010/200535s000_oxycodone_toc.html", r"ClinPharm|BioPharm|clinpharm|biopharm"),
     ("fda-l1-14", "022063", BASE + "2017/022063Orig1s000TOC.html", r"ClinPharm"),
     ("fda-l4-21", "022253", BASE + "2008/022253s000_022254s000TOC.html", r"ClinPharm|clinpharm"),
+    # 2026-12-10: Vabomere (meropenem-vaborbactam), the source of R/drugs_meropenem.R; filed by hand from Chrome
+    ("fda-nda209776", "209776", BASE + "2017/209776Orig1s000ClinPharmR.pdf", None),
 ]
 
 
