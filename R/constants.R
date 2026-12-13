@@ -287,6 +287,13 @@ MAX_DOSE_ROWS <- 500L
 MAX_EVENT_ROWS <- 100L
 MAX_TARGET_ROWS <- 20L
 MAX_DOSE_VALUE <- 1e9
+# The longest drug name the Drug Thresholds dialog draws whole
+# (drugThresholdsModal()).  Measured in the browser at 1280x712: the Drug
+# cell holds 352 px at the dialog's ordinary 500 px, and the library's
+# longest name, levodopaEntacaponeIntestinalGel, draws 252 px at 31
+# characters, about 8.1 px a character.  A library name past this needs the
+# dialog measured again, not this number raised.
+THRESHOLD_DIALOG_NAME_CHARS <- 40L
 # What a dialog says when it would write the dose table over edits not yet
 # applied (commitDoseTable(); Carbon's second repository audit, A2-F18)
 DOSE_TABLE_UNAPPLIED_MESSAGE <- paste(

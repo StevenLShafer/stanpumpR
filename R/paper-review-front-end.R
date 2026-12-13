@@ -238,7 +238,7 @@ paperReviewFrontEndDoses <- function(regimen, patient, horizon = NA_real_)
   inf <- data.frame(start = numeric(0), end = numeric(0), rate = numeric(0))
   problems <- character(0)
   mg <- c(g = 1000, mg = 1, mcg = 1e-3, ng = 1e-6)
-  for (d in regimen$doses %or% list()) {
+  for (d in paperReviewModelledDoses(regimen)) {
     route <- d$route %or% "other"
     if (!route %in% c("iv_bolus", "iv_infusion")) {
       problems <- c(problems, "A dose that is not intravenous is not given to the front-end model.")

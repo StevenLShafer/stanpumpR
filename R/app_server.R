@@ -4910,32 +4910,13 @@ app_server <- function(input, output, session) {
 
   observeEvent(input$editThresholds, {
     drugThresholdsTrigger$trigger()
-    showModal(
-      modalDialog(
-        title = "Drug Thresholds",
-        p("Set the threshold concentration for each drug."),
-        p(class = "small text-muted",
-          "Inhaled agents are in %, shown for this patient's age at 37 \u00b0C; the plot moves them with body temperature as MAC moves. The MAC row is in MAC equivalents (multiples of the age-adjusted MAC)."),
-        # identical() and isTRUE(): either value, not as a browser sends it,
-        # stopped this observer and ended the session (Carbon's UI audit,
-        # 2026-11-14, F6E)
-        if (identical(input$normalization, NORMALIZE_NONE))
-          checkboxInput("showThresholdModal", "Show time until threshold",
-                        value = isTRUE(input$showThreshold)),
-        shinycssloaders::withSpinner(uiOutput("editThresholdsUI")),
-        br(),
-        actionButton("thresholdEditsOK", "Apply", class = "btn-primary"),
-        tags$button(
-          type = "button",
-          class = "btn float-right",
-          `data-bs-dismiss` = "modal",
-          "Cancel"
-        ),
-        footer = NULL,
-        easyClose = TRUE,
-        size = "s"
-      )
-    )
+    # identical() and isTRUE(): either value, not as a browser sends it,
+    # stopped this observer and ended the session (Carbon's UI audit,
+    # 2026-11-14, F6E)
+    showModal(drugThresholdsModal(
+      showBox = identical(input$normalization, NORMALIZE_NONE),
+      showThreshold = isTRUE(input$showThreshold)
+    ))
   })
 
   output$editThresholdsUI <- renderUI({

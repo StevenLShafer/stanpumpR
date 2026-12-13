@@ -1040,8 +1040,25 @@ paperReviewServer <- function(input, output, session)
     r <- currentReview(); if (is.null(r)) return()
     regimen <- paperReviewRegimen(r$extraction, input$regimen)
     if (is.null(regimen)) return()
-    d <- paperReviewRegimenDoses(regimen)$doses
-    if (nrow(d) == 0) return()
+    rd <- paperReviewRegimenDoses(regimen)
+    d <- rd$doses
+    # Every dose of another substance is left out, and said: the regimen of a
+    # reversal or interaction study doses two drugs and the dose table holds
+    # the one this model describes (paperReviewModelledDoses(); ChatGPT's
+    # round-3 soak audit, finding 1).
+    if (length(rd$others)) {
+      shiny::showNotification(sprintf(
+        "Left out, as this model is of %s: %s.",
+        r$extraction$drug$name %or% "the drug whose concentrations the paper models",
+        paste(rd$others, collapse = ", ")),
+        type = "message", duration = 10)
+    }
+    if (nrow(d) == 0) {
+      if (length(rd$others)) shiny::showNotification(
+        "This regimen doses no drug this paper models, so there is nothing to load.",
+        type = "warning")
+      return()
+    }
     # The grid holds MAX_DOSE_ROWS - 1 rows; a longer regimen (an hourly
     # bolus for 500 hours) would be cut by the browser and then refused, or
     # cut without a word by a change of time unit, so it is refused here.
