@@ -74,6 +74,15 @@ the 12-hour spacing silently becomes 11 hours. **For Shafer** — see below.
   above.
 - **Both line types blank** (two auditors), above — explained rather than
   overridden.
+- **ChatGPT's round-1 finding 6, confirmed with evidence in round 2: the
+  previous paper's report stayed on screen while the next review ran**, under
+  "Claude is reading the paper", unlabelled, with its download links live — so
+  one paper's findings read as another's and a file saved then was the earlier
+  manuscript's. `store$review` survived into the next run and
+  `output$downloadUI` keys off it; the Review handler now drops it as the
+  manuscript goes out, which is the design of that tab. Fixed rather than left
+  for round 3: an auditor who has reported it twice would report it a third
+  time against a build that still had it.
 
 ## F-03 is not a freeze: the Drug Library renders 5.7 MB
 
@@ -164,12 +173,25 @@ Not yet reproduced, so not accepted:
 
 - **Gemini R2-01 (High): `Stop <drug> at 08:32` inserted `07:47`**, which is
   the client's own startup clock of 07:15 plus 32 minutes, and wrapped nearly
-  24 hours so the infusion never stopped. Gemini also saw the Procedure start
-  revert to 07:15 on plot clicks. The label and the written row both read
-  `referenceFor()`, which reads the live input, so the mechanism does not
-  follow from the code, and Gemini's reports have a record of right numbers
-  with invented mechanisms. The removal of the plot's write-back may have
-  taken it with it. **Reproduce before believing or dismissing it.**
+  24 hours so the infusion never stopped. The label and the written row both
+  read `referenceFor()`, which reads the live input, so the code does not
+  predict a stale 07:15, and Gemini's reports have a record of right numbers
+  with invented mechanisms.
+
+  **But its own second symptom names the mechanism, and it is the one thing
+  this round removed.** Gemini also saw the Procedure start "flicker back to
+  07:15 on plot clicks" — and until 2026-12-12 the plot's reactive wrote the
+  reference into that input on every redraw. A write-back firing on a plot
+  click is exactly a start that jumps to another value, and a row written
+  against it afterwards carries that value. The two symptoms are one defect,
+  and the fix for the typing finding very likely took both. So round 3
+  **verifies** this rather than hunting it: if it survives on build 3 the cause
+  is elsewhere, and that is worth knowing precisely.
+
+  Not settled here: an attempt to drive it locally reached the running app on
+  the fixed build but spent its budget on dose-grid and selectize mechanics
+  rather than on the finding. A browser is the only instrument, and round 3's
+  auditors drive one far more cheaply than this session can.
 - **Gemini F-03** is reproduced and measured — its own section below.
 - **Gemini F-10: `Drug Thresholds` clips every value** under double
   scrollbars; propofol, remifentanil and esketamine are entirely hidden.
@@ -201,6 +223,46 @@ combination with byte-identical plots, and the investigator positive controls
 passed 9 of 9 in the References accordion and across five teaching scenarios.
 
 Both ChatGPT and Devin declined to re-report the known host items, as asked.
+
+## The shape of the round, and what it says about finishing
+
+Every round-2 finding is now a row of `findings.csv` (22 rows, keyed as the
+README requires): 4 fixed, 3 duplicates of another auditor's, 2 not a defect,
+6 left, 7 pending validation.
+
+**By the measure the README names, the audit is not finished: 11 findings that
+an ordinary user doing ordinary things would meet are still open.** The README
+says a round that turns up no `user_reachable` defect is the release candidate,
+and round 3 will not be that round whatever it finds, because these are already
+open going into it:
+
+- **Four wait on Steven Shafer**, not on work: the dose table's clock-or-offset
+  duality (ChatGPT 2, and the question behind four findings in two rounds), the
+  Age unit switch (ChatGPT 3, the same decision as weight and height), what the
+  investigator links may claim (Gemini R2-05), and the Drug Library dialog's
+  design (Gemini F-03).
+- **One is the host's** and cannot be cleared from this repository (Gemini
+  F-01, now known to be wider than round 1 recorded).
+- **Four need reproducing**, and three of those need no browser — a dose
+  exactly at Max time (ChatGPT 5), the colliding clock ticks (Gemini R2-04) and
+  the clipped Drug Thresholds dialog (Gemini F-10) are all reachable from R or
+  from the CSS. They were left for round 3 deliberately rather than fixed in
+  the round-2 gap, because two fixes had already been added to this round's
+  merge and each of these needs its own reproduction first.
+- **One is cosmetic** (ChatGPT's Word tables).
+- **One is probably already fixed** (Gemini R2-01, above).
+
+So the useful question for round 3 is not "is it ready" but "does anything new
+appear once the three typing and attribution defects are gone" — and whether
+the four that need reproducing survive it.
+
+**Three auditors remain worth the cost.** Every one of this round's four fixes
+came from a finding at least two of them reported, or from one auditor's
+dogged repetition: the typing defect from all three, the blank plot from two,
+the citations from Devin alone after auditing all 410 links, and the Drug
+Library measurement from Gemini's eighth report of it. No auditor was
+redundant, and the one partial run is the only reason two sections are
+unexercised.
 
 ## What Gemini did not reach
 
