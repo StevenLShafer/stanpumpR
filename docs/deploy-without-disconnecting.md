@@ -49,9 +49,28 @@ His open question: whether the custom domain can be switched from a script or
 only by hand in the dashboard. Nobody has looked.
 
 Charles's is the stronger idea, because it does not narrow the window — it
-removes it. Nobody is interrupted at all; they finish on the copy they started
-on. It also makes the deploy's timing stop mattering, which is what the
-hand-deploy workaround and the quiet-hour promotion are both buying at a cost.
+almost closes it. Nobody is interrupted by the release they are living through;
+they finish on the copy they started on.
+
+**One precondition, which his own "deploy to whichever is idle" implies and
+which is worth stating because it bounds the release cadence**: a copy must have
+no live sessions before it receives the next deploy. With two copies, a user who
+stays on the old copy after the domain moves is still there when the release
+AFTER next comes round, and deploying to their copy disconnects them — the very
+thing the scheme exists to prevent. So either the gap between releases exceeds
+the longest session, or the deploy waits for the old copy to drain, or there are
+more than two copies.
+
+At a monthly hand deploy, or at a daily promotion, that is not a constraint: the
+copy has a month or a day to empty and sessions last hours at most. It would
+bite only if releases returned to something like today's 19.6 a day, where a
+one-hour teaching session and a two-copy rotation would collide. So the scheme
+does not make deploy timing irrelevant, as the first draft of this file claimed
+(CodeRabbit on PR 1285). What it does is replace "is anyone using it right now",
+which is a matter of luck, with "has the copy we are about to overwrite emptied
+since we last used it", which is checkable — and checking it is what the
+hand-deploy workaround and the quiet-hour promotion are each paying for in
+staleness instead.
 
 ## The one thing that does not work as proposed, verified
 
