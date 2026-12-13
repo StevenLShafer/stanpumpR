@@ -1229,9 +1229,8 @@ paperReviewBolusAmount <- function(extraction, regimenId, concUnits, reference,
 {
   none <- list(amount = NA_real_, note = "")
   regimen <- paperReviewRegimen(extraction, regimenId)
-  rd <- paperReviewModelledDoses(regimen)
-  if (is.null(regimen) || length(rd) != 1) return(none)
-  d <- rd[[1]]
+  d <- paperReviewSingleDose(regimen)
+  if (is.null(regimen) || is.null(d)) return(none)
   mg <- c(g = 1000, mg = 1, mcg = 1e-3, ng = 1e-6)[d$mass_unit %or% "other"]
   if (is.na(mg)) return(none)
   amountMg <- d$amount * mg * if (identical(d$per_kg, "yes")) reference$weight else 1
@@ -1265,6 +1264,8 @@ paperReviewBolusAmount <- function(extraction, regimenId, concUnits, reference,
 #' @keywords internal
 paperReviewRegimenRoutable <- function(regimen, drug)
 {
+  if (!length(paperReviewModelledDoses(regimen)))
+    return(list(ok = FALSE, why = "This regimen doses no drug this paper models."))
   routes <- unique(vapply(paperReviewModelledDoses(regimen), function(d) d$route %or% "other", character(1)))
   extravascular <- setdiff(routes, c("iv_bolus", "iv_infusion"))
   if (length(extravascular) == 0) return(list(ok = TRUE, why = ""))
@@ -1287,6 +1288,10 @@ paperReviewRegimenRoutable <- function(regimen, drug)
 paperReviewRegimenMRT <- function(regimen, drug, mrtIV)
 {
   routes <- vapply(paperReviewModelledDoses(regimen), function(d) d$route %or% "other", character(1))
+  # No dose of the modelled drug is no residence time of it: all() of an
+  # empty set is TRUE, which read such a regimen as intravenous and returned
+  # the disposition's own MRT as though it matched (CodeRabbit, PR 1295).
+  if (!length(routes)) return(NA_real_)
   if (all(routes %in% c("iv_bolus", "iv_infusion"))) return(mrtIV)
   if (!paperReviewNeedsAbsorption(regimen)) {
     # A constant extravascular input enters the apparent disposition

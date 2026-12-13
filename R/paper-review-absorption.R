@@ -567,9 +567,8 @@ paperReviewIntravenousSeries <- function(extraction, reference, concUnits)
   out <- list()
   for (s in paperReviewFigureSeries(extraction, concUnits)) {
     r <- paperReviewRegimen(extraction, if (is.na(s$regimen)) NULL else s$regimen)
-    rd <- paperReviewModelledDoses(r)
-    if (is.null(r) || length(rd) != 1) next
-    d <- rd[[1]]
+    d <- paperReviewSingleDose(r)
+    if (is.null(r) || is.null(d)) next
     mg <- c(g = 1000, mg = 1, mcg = 1e-3, ng = 1e-6)[d$mass_unit %or% "other"]
     minutes <- paperReviewMinutes(d$time_units %or% "min")
     # A dose with no readable time, amount or units is no series to fit.

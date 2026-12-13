@@ -179,3 +179,48 @@ test_that("a regimen with no dose of the modelled drug is no intravenous candida
   expect_equal(paperReviewIvRegimens(NULL), list())
   expect_equal(paperReviewIvRegimens(list(list(id = "EMPTY", doses = list()))), list())
 })
+
+# --- CodeRabbit's review of the fix: all() of nothing again, and a dose
+# row that repeats counted as one dose --------------------------------
+
+test_that("a repeated bolus is not one administration", {
+  once <- list(route = "iv_bolus", time = 0, amount = 10, other_drug = "",
+               mass_unit = "mg", per_kg = "no", per_time = "none", time_units = "min")
+  expect_equal(paperReviewDoseCount(once), 1L)
+  # An interval with no duration is a single dose, as the expansion reads it.
+  expect_equal(paperReviewDoseCount(utils::modifyList(once, list(interval = 60))), 1L)
+  # Three doses, at 0, 60 and 120 minutes.
+  thrice <- utils::modifyList(once, list(interval = 60, duration = 180))
+  expect_equal(paperReviewDoseCount(thrice), 3L)
+  # A constant input runs on; it is one administration.
+  expect_equal(paperReviewDoseCount(utils::modifyList(once,
+    list(route = "iv_infusion", per_time = "per_h", interval = 60, duration = 180))), 1L)
+
+  # The single-dose guard counts administrations, not rows: a mixed regimen
+  # whose modelled row repeats must not be fitted as one bolus.
+  other <- list(route = "po", time = 0, amount = 500, other_drug = "probenecid",
+                mass_unit = "mg", per_kg = "no", per_time = "none", time_units = "min")
+  expect_null(paperReviewSingleDose(list(id = "R", doses = list(other, thrice))))
+  expect_equal(paperReviewSingleDose(list(id = "R", doses = list(other, once)))$amount, 10)
+  expect_null(paperReviewSingleDose(list(id = "R", doses = list(other))))
+  expect_null(paperReviewSingleDose(list(id = "R", doses = list(once, once))))
+})
+
+test_that("a regimen with no dose of the modelled drug has no MRT and is not routable", {
+  probeOnly <- list(id = "CONTROL", doses = list(
+    list(route = "po", time = 0, amount = 500, other_drug = "probenecid",
+         mass_unit = "mg", per_kg = "no", per_time = "none", time_units = "min")))
+  # It read as intravenous, so the disposition's own MRT was returned as
+  # though the regimen matched it.
+  expect_true(is.na(paperReviewRegimenMRT(probeOnly, NULL, 42)))
+  r <- paperReviewRegimenRoutable(probeOnly, NULL)
+  expect_false(r$ok)
+  expect_match(r$why, "no drug this paper models")
+
+  # A real intravenous regimen still gets the disposition's MRT.
+  iv <- list(id = "IV", doses = list(
+    list(route = "iv_bolus", time = 0, amount = 10, other_drug = "",
+         mass_unit = "mg", per_kg = "no", per_time = "none", time_units = "min")))
+  expect_equal(paperReviewRegimenMRT(iv, NULL, 42), 42)
+  expect_true(paperReviewRegimenRoutable(iv, NULL)$ok)
+})

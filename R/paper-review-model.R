@@ -772,6 +772,47 @@ paperReviewIvRegimens <- function(regimens)
   }, regimens %or% list())
 }
 
+#' How many administrations a dose row delivers
+#'
+#' A discrete dose with an interval and a duration is given more than once;
+#' \code{paperReviewRegimenDoses()} expands it the same way.  A constant
+#' input is one administration however long it runs.
+#'
+#' @param d one entry of a regimen's \code{doses}
+#' @returns the count, at least 1
+#' @keywords internal
+paperReviewDoseCount <- function(d)
+{
+  if (!is.list(d) || paperReviewIsRateDose(d)) return(1L)
+  minutes <- paperReviewMinutes(d$time_units %or% "min")
+  interval <- paperReviewNum(d$interval) * minutes
+  duration <- paperReviewNum(d$duration) * minutes
+  if (!is.finite(interval) || interval <= 0) return(1L)
+  if (!is.finite(duration) || duration <= 0) return(1L)
+  max(1L, as.integer(ceiling(duration / interval - 1e-9)))
+}
+
+#' The regimen's single administration of the modelled drug, or NULL
+#'
+#' What a figure's points can be normalised by: one dose, given once.  The
+#' guards this replaces counted dose ROWS, and a row that repeats is several
+#' doses -- three boluses an hour apart were fitted as one (CodeRabbit's
+#' review of PR 1295).  That hole was there for a regimen of one row; since
+#' the other substances' doses are filtered out, a mixed regimen can reach
+#' it too, which is why it is closed here rather than left.
+#'
+#' @param regimen one entry of \code{extraction$regimens}
+#' @returns the dose, or NULL when the regimen is not one administration of
+#'   the modelled drug
+#' @keywords internal
+paperReviewSingleDose <- function(regimen)
+{
+  doses <- paperReviewModelledDoses(regimen)
+  if (length(doses) != 1) return(NULL)
+  if (paperReviewDoseCount(doses[[1]]) != 1L) return(NULL)
+  doses[[1]]
+}
+
 #' The other substances a regimen doses, as the paper names them
 #'
 #' @param regimen one entry of \code{extraction$regimens}
