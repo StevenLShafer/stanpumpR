@@ -74,20 +74,46 @@ test_that("the doses are rounded to the schedule closest to the target", {
                    reachBy = 21 * day, holdTo = 112 * day, step = 100, maxDose = 1600)
   expect_true(all(abs(s$segments$Dose / 100 - round(s$segments$Dose / 100)) < 1e-9))
   expect_true(all(s$segments$Dose <= 1600))
-  # The amiodarone example of docs/tdm-dose-schedule.md: a taper as the
-  # peripheral volume fills, every reading in the band from day 21
-  expect_equal(s$rows$Dose, c(800, 700, 600, 500, 400))
-  expect_equal(s$rows$Time / (7 * day), c(0, 3, 4, 6, 7))
+  # The amiodarone example of docs/tdm-dose-schedule.md: a loading dose, then
+  # the maintenance once the peripheral volume has filled, every reading in
+  # the band from day 21.  One change: each costs TDM_SCHEDULE_CHANGE_COST
+  # (Steven L. Shafer, 2026-12-13: "Fewer changes would be the goal, because
+  # future dose changes require more drug assays, which are expensive")
+  expect_equal(s$rows$Dose, c(700, 400))
+  expect_equal(s$rows$Time / (7 * day), c(0, 6))
   expect_equal(s$inBand, 1)
-  expect_lt(s$highest, 1.6)
+  expect_lt(s$highest, 1.7)
   expect_equal(s$steady, 1.707, tolerance = 1e-3)
-  # Closer than the first build's rounding in time order (900 for two weeks,
-  # 800, 700, 600 for two, 500 for two, then 400), by the fit's own measure
+  # Closer, by the rounding's measure, than the taper the squared change
+  # penalty gave (800 for three weeks, then 700, 600 for two, 500, 400: four
+  # changes), and than the first build's rounding in time order (900 for two
+  # weeks, 800, 700, 600 for two, 500 for two, then 400)
+  taper <- c(800, 800, 800, 700, 600, 600, 500, 400, 400)
   inOrder <- c(900, 900, 800, 700, 600, 600, 500, 500, 400)
+  expect_lt(s$value, s$objective(taper))
   expect_lt(s$value, s$objective(inOrder))
   expect_equal(s$value, s$objective(s$segments$Dose))
+  # Each change costs the same whatever its size: the objective is the fit's
+  # measure plus the cost times the number of changes
+  free <- with_mocked_bindings(s$objective(cbind(taper, inOrder, s$segments$Dose)),
+                               TDM_SCHEDULE_CHANGE_COST = 0)
+  expect_equal(unname(s$objective(cbind(taper, inOrder, s$segments$Dose)) - free),
+               c(4, 5, 1) * TDM_SCHEDULE_CHANGE_COST)
+  expect_equal(unname(tdmScheduleChanges(cbind(taper, inOrder, rep(400, 9),
+                                               c(400, 400 * (1 + 1e-12), rep(400, 7))))),
+               c(4, 5, 0, 0))
   # and shown to be the closest of all (no note says otherwise)
   expect_false(any(grepl("not shown to be the closest", s$notes)))
+  # The Largest dose bounds the doses and nothing else: one no dose reaches
+  # gives the same schedule as none (under the squared change penalty it
+  # scaled the penalty, and 600 or 1600 gave different schedules)
+  for (maxDose in c(NA, 800)) {
+    other <- tdmSchedule("amiodarone", scheduleDrugs(DT), DT, noEvents, start = 0,
+                         units = "mg/day PO", change = "week", maintenance = 8 * 7 * day,
+                         target = band("curve", 1.5, 1, 2.5), reachBy = 21 * day,
+                         holdTo = 112 * day, step = 100, maxDose = maxDose)
+    expect_equal(other$rows, s$rows)
+  }
 })
 
 test_that("the rounding finds the closest rounded schedule, and proves it", {
@@ -135,6 +161,63 @@ test_that("the rounding finds the closest rounded schedule, and proves it", {
   expect_equal(sum(tdmScheduleRoundClosest(c(5, 5), 3, NA, sumTo10)) %in% c(9, 12), TRUE)
 })
 
+test_that("with a fixed cost per change the rounding still finds the closest, and proves it", {
+  # Steven L. Shafer, 2026-12-13: "Use a fixed cost per change in the
+  # rounding search."  The cost is no quadratic, so the bound leaves it out
+  # and the search adds it as it places each dose.  Without the squared
+  # change penalty's rows the bound can be singular: two segments that the
+  # readings see only through one shared exponential (amiodarone's weeks
+  # before the window) have proportional columns, and only each dose's cap
+  # (no dose may alone push the readings past the best value) holds them.
+  set.seed(2)
+  for (trial in 1:120) {
+    K <- sample(2:5, 1)
+    n <- 40
+    A <- sapply(seq_len(K), function(k)
+      exp(-abs(seq_len(n) / n * K - k + runif(1)) * runif(1, 0.2, 3)))
+    # half the problems: the first two columns proportional, as the early
+    # weeks' are
+    if (trial %% 2 == 0) A[, 1] <- A[, 2] * runif(1, 0.5, 2)
+    target <- runif(n, 0.5, 1.5)
+    cost <- runif(1, 0.01, 0.5)
+    objective <- function(D) {
+      D <- as.matrix(D)
+      colSums((A %*% D - target)^2) + cost * tdmScheduleChanges(D)
+    }
+    # The cap, computed here on its own: each reading is at least what one
+    # dose alone gives it (A >= 0, doses >= 0)
+    limit <- function(B) vapply(seq_len(K), function(k) {
+      f <- function(d) sum(pmax(A[, k] * d - target, 0)^2) - B
+      stats::uniroot(f, c(0, 1e6), extendInt = "upX")$root
+    }, numeric(1))
+    quadratic <- list(M = A, y = target, limit = limit)
+    fit <- pmax(drop(solve(crossprod(A) + diag(1e-9, K), crossprod(A, target))), 0)
+    step <- runif(1, 0.2, 1)
+    centre <- pmin(round(fit / step), 20)
+    grid <- as.matrix(expand.grid(rep(list(-3:3), K)))
+    closest <- min(objective(t(pmax(sweep(grid, 2, centre, "+"), 0)) * step))
+    found <- tdmScheduleRoundClosest(fit, step, NA, objective, quadratic, changeCost = cost)
+    expect_true(attr(found, "proven"))
+    expect_lte(objective(as.numeric(found)), closest * (1 + 1e-9))
+  }
+  # Without a cap, a segment the bound cannot see is no proof.  Two doses
+  # whose responses are proportional, d1 + 2 d2 = 4 exactly: (2, 1), (0, 2) or
+  # (4, 0), each with a change, and no constant schedule does
+  A <- cbind(c(1, 1), c(2, 2))
+  objective <- function(D) colSums((A %*% as.matrix(D) - c(4, 4))^2) +
+    0.1 * tdmScheduleChanges(D)
+  out <- tdmScheduleRoundClosest(c(1.3, 1.3), 1, NA, objective, list(M = A, y = c(4, 4)),
+                                 changeCost = 0.1)
+  expect_false(attr(out, "proven"))
+  expect_equal(objective(as.numeric(out)), 0.1)
+  # With one, it is: each reading is at least a single dose's response, so
+  # 2 (d1 - 4)^2 and 2 (2 d2 - 4)^2 are each below any closer value
+  capped <- list(M = A, y = c(4, 4), limit = function(B) c(4, 2) + sqrt(B / 2))
+  out <- tdmScheduleRoundClosest(c(1.3, 1.3), 1, NA, objective, capped, changeCost = 0.1)
+  expect_true(attr(out, "proven"))
+  expect_equal(objective(as.numeric(out)), 0.1)
+})
+
 test_that("after a level the schedule starts from the doses given, which it keeps", {
   given <- rows("amiodarone", c(0, 14, 28, 56) * day, c(1200, 800, 600, 400), "mg/day PO")
   drugs <- scheduleDrugs(given, individual = list(amiodarone = list(clearance = 0.6, volume = 1)))
@@ -143,10 +226,16 @@ test_that("after a level the schedule starts from the doses given, which it keep
                    change = "week", maintenance = 84 * day, target = band("curve", 1.5, 1, 2.5),
                    reachBy = 35 * day, holdTo = 140 * day, step = 100, maxDose = 1600,
                    notBefore = 28 * day)
-  # 200 mg/day, with one week of 300: closer than 200 throughout (Shafer,
-  # 2026-12-12: "Round to be as close to the target as possible")
-  expect_equal(s$rows, rows("amiodarone", c(28, 42, 49) * day, c(200, 300, 200), "mg/day PO"))
-  expect_lt(s$value, s$objective(rep(200, nrow(s$segments))))
+  # 200 mg/day throughout.  Under the squared change penalty it was 200 with
+  # one week of 300, a little closer to the target, which is not worth the
+  # two changes, each costing an assay (Steven L. Shafer, 2026-12-13)
+  expect_equal(s$rows, rows("amiodarone", 28 * day, 200, "mg/day PO"))
+  oneWeek <- rep(200, nrow(s$segments))
+  oneWeek[3] <- 300
+  expect_lt(s$value, s$objective(oneWeek))
+  free <- with_mocked_bindings(s$objective(cbind(oneWeek, s$segments$Dose)),
+                               TDM_SCHEDULE_CHANGE_COST = 0)
+  expect_lt(free[1], free[2])
   # The closest of every schedule within one step beyond the steps either side
   # of the fit (262,144 of them)
   x <- s$segments$Continuous / 100
@@ -162,6 +251,15 @@ test_that("after a level the schedule starts from the doses given, which it keep
   Q <- function(D) colSums((s$quadratic$M %*% as.matrix(D) - s$quadratic$y)^2)
   D <- cbind(matrix(runif(9 * 200, 0, 800), 9), 0, 1600)
   expect_true(all(s$objective(D) >= Q(D) - 1e-12))
+  # and on each dose's cap: a schedule with any dose above its cap for a value
+  # is no closer than that value
+  B <- 2 * s$value
+  cap <- s$quadratic$limit(B)
+  expect_true(all(is.finite(cap)))
+  D <- matrix(runif(9 * 20000, 0, 2 * max(cap)), 9)
+  over <- colSums(D > cap) > 0
+  expect_true(any(over))
+  expect_true(all(s$objective(D[, over, drop = FALSE]) >= B))
   # It may not start before the last level, whose fit used the doses before it
   expect_error(tdmSchedule("amiodarone", drugs, given, noEvents, start = 21 * day,
                            units = "mg/day PO", change = "week", maintenance = 84 * day,
@@ -372,17 +470,17 @@ test_that("the next level is suggested at the target's own readings, by the samp
                rows = rows("d", c(0, 7 * day), c(10, 5), "mg/day PO"))
   expect_equal(tdmScheduleNextLevel(week, "mg/day PO", 0)$time, 6 * day)
 
-  # Amiodarone's schedule from the start (800 for three weeks, then 700, ...):
-  # a target read at any time, so exactly a day before the dose changes on
-  # day 21, the engine's curve there
+  # Amiodarone's schedule from the start (700 for six weeks, then 400): a
+  # target read at any time, so exactly a day before the dose changes on day
+  # 42, the engine's curve there
   DT <- rows("amiodarone", 0, 0, "mg/day PO")
   s <- tdmSchedule("amiodarone", scheduleDrugs(DT), DT, noEvents, start = 0, units = "mg/day PO",
                    change = "week", maintenance = 8 * 7 * day, target = band("curve", 1.5, 1, 2.5),
                    reachBy = 21 * day, holdTo = 112 * day, step = 100, maxDose = 1600)
   n <- tdmScheduleNextLevel(s, "mg/day PO", 0, "curve", day)
   expect_equal(n[c("time", "rule", "change", "dose")],
-               list(time = 20 * day, rule = "beforeChange", change = 21 * day, dose = 800))
-  expect_equal(n$value, approx(s$curve$Time, s$curve$Concentration, 20 * day, ties = "ordered")$y)
+               list(time = 41 * day, rule = "beforeChange", change = 42 * day, dose = 700))
+  expect_equal(n$value, approx(s$curve$Time, s$curve$Concentration, 41 * day, ties = "ordered")$y)
   # A target read at any time, one maintenance dose: the 90% reading rounded
   # up to the plot's unit, never past the last reading
   any <- list(metric = data.frame(Time = c(0.3, 0.6, 0.9, 1.2) * day, Value = c(1, 2, 2.85, 2.95)),

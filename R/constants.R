@@ -1307,11 +1307,21 @@ TDM_SCHEDULE_WEEKLY_HALF_LIFE <- 3 * MINS_PER_DAY
 # relative error: a level outside the band (stiff; above its top anywhere,
 # below its bottom from the reach-by time on), the
 # maintenance at its steady state, and the change between neighboring
-# segments ([decision 4]: how strongly to prefer fewer changes is Shafer's to
-# choose; these are Claude's, from the amiodarone prototype)
+# segments in the continuous fit (Claude's, from the amiodarone prototype).
+# The fit's squared change only smooths the starting point the rounding
+# searches from: the rounding charges each change a fixed cost instead.
 TDM_SCHEDULE_BAND_WEIGHT <- 10
 TDM_SCHEDULE_STEADY_WEIGHT <- 1
 TDM_SCHEDULE_CHANGE_WEIGHT <- 0.3
+# What the rounding charges for each change of dose between neighboring
+# segments, whatever its size ([decision 4]; Steven L. Shafer, 2026-12-13:
+# "Use a fixed cost per change in the rounding search. Fewer changes would be
+# the goal, because future dose changes require more drug assays, which are
+# expensive").  In the objective's units, the window's mean squared relative
+# miss: a change is made only where it brings the schedule closer by more
+# than a miss of 5% held across the whole window would cost (0.05^2).  The
+# size is Claude's, not yet his.
+TDM_SCHEDULE_CHANGE_COST <- 0.05^2
 # The maintenance is judged at its steady state this many terminal
 # half-lives after it starts, if that is within BAYES_MAX_TIME
 TDM_SCHEDULE_STEADY_HALF_LIVES <- 5
