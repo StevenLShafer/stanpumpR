@@ -66,7 +66,7 @@ test_that("a stanpumpR link is a GasEngineR session, and back again", {
   expect_true(is.list(run$run))
 })
 
-test_that("other drugs, clinical events and clock time are left out and said", {
+test_that("other drugs, clinical events and clock time are kept aside or left out and said", {
   DT <- data.frame(Drug = c("propofol", "ventilation", "desflurane"), Time = c("0", "0", "3"),
                    Dose = c("2", "6", "6"), Units = c("mg/kg", "L/min (FGC)", "%"))
   ET <- list(Time = c(1, 2), Event = c("Intubation", "Physiology"), Settings = c("", "temperature=34"))
@@ -88,6 +88,53 @@ test_that("other drugs, clinical events and clock time are left out and said", {
   y <- gasLiveFromLink(q2)
   expect_match(paste(y$notes, collapse = " "), "clock time")
   expect_false("desflurane" %in% y$session$DT$Drug[y$session$DT$Dose > 0])
+})
+
+# Devin's round-3 soak audit, finding 3 (2026-12-13): a case carried to
+# GasEngineR and back lost its intravenous drugs and clinical events without
+# a word. They are kept aside and go back with the case, at every time, and
+# a reload of the GasEngineR tab keeps them too.
+test_that("the drugs and clinical events GasEngineR does not run go back with the case", {
+  DT <- data.frame(Drug = c("propofol", "propofol", "ventilation", "sevoflurane", "fentanyl"),
+                   Time = c("0", "900", "0", "3", "20"),
+                   Dose = c("2", "100", "6", "2", "1.5"),
+                   Units = c("mg/kg", "mcg/kg/min", "L/min (FGC)", "%", "mcg/kg"))
+  ET <- list(Time = c(1, 2), Event = c("Intubation", "Physiology"), Settings = c("", "temperature=34"))
+  json <- function(x) utils::URLencode(as.character(jsonlite::toJSON(x, auto_unbox = TRUE)), reserved = TRUE)
+  q <- paste0("?_inputs_&weight=60&_values_&DT=", json(as.list(DT)), "&ET=", json(ET),
+              "&doseTableFormat=", json("minutes/relative"))
+  x <- gasLiveFromLink(q)
+  expect_match(paste(x$notes, collapse = " "), "propofol, fentanyl are kept aside")
+  expect_match(paste(x$notes, collapse = " "), "clinical events are kept aside")
+  # the live case runs the gases alone
+  expect_false(any(c("propofol", "fentanyl") %in% x$session$DT$Drug))
+  back <- function(link) {
+    f <- gasLinkFields(sub("^[^?]*", "", link))
+    list(DT = as.data.frame(jsonlite::fromJSON(f$values$DT), stringsAsFactors = FALSE),
+         ET = jsonlite::fromJSON(f$values$ET))
+  }
+  # back to stanpumpR at 10 minutes: every propofol and fentanyl row, the
+  # later ones included, as they came
+  b <- back(gasEngineStanpumpRLink(x$session, 10))
+  iv <- b$DT[b$DT$Drug %in% c("propofol", "fentanyl"), ]
+  expect_equal(iv$Drug, c("propofol", "fentanyl", "propofol"))
+  expect_equal(iv$Time, c("0", "20", "900"))
+  expect_equal(iv$Dose, c("2", "1.5", "100"))
+  expect_equal(iv$Units, c("mg/kg", "mcg/kg", "mcg/kg/min"))
+  expect_true("sevoflurane" %in% b$DT$Drug)
+  expect_equal(b$ET$Event, c("Intubation", "Physiology"))
+  expect_equal(b$ET$Time, c(1, 2))
+  # what stanpumpR reads back holds them
+  r <- restoredDoseTable(jsonlite::fromJSON(gasLinkFields(sub("^[^?]*", "",
+         gasEngineStanpumpRLink(x$session, 10)))$values$DT), getDrugDefaultsGlobal())
+  expect_false(isTRUE(r$changed))
+  expect_true(all(c("propofol", "fentanyl") %in% r$table$Drug))
+  # a reload of the GasEngineR tab keeps them aside
+  y <- gasLiveFromLink(gasLiveCaseQuery(x$session), local = TRUE)
+  expect_equal(nrow(y$session$carried$DT), 3)
+  expect_equal(y$session$carried$ET$Event, "Intubation")
+  # a new case carries nothing
+  expect_null(gasLiveNew()$carried)
 })
 
 test_that("an unreadable link is no session, and hostile values are held", {
