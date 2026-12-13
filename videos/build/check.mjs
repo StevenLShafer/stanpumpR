@@ -7,9 +7,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   episodeVoices, estimatedMinutes, narrationWords, readManifest, repoRoot,
-  sceneSpeaker, sourceHaystack, tokensIn, uiStrings, words, WORDS_PER_MINUTE
+  sceneSpeaker, sourceHaystack, spokenText, tokensIn, uiStrings, words, WORDS_PER_MINUTE
 } from './manifest.mjs';
-import { approvalProblem } from './voice.mjs';
+import { approvalProblem, modelTakesTags, voiceModel } from './voice.mjs';
 import { COMPOSITIONS, geometryFor, panelsWanted } from './capture.mjs';
 
 const VALUE_SOURCES = ['drug', 'library', 'dose', 'scenario', 'engine'];
@@ -102,6 +102,18 @@ export function checkManifest(manifest, context) {
     }
     if (words(scene.narration || '') > 190) {
       warnings.push(where(`scene "${scene.id}" is ${words(scene.narration)} words; split it (§3.3: short sentences)`));
+    }
+
+    // On a tag model (v3, v4) a square bracket is an audio tag, and one the
+    // model cannot perform is DROPPED rather than refused -- so a bare bracket
+    // would take its words out of the film with no error anywhere.  On v2 the
+    // same bracket is spoken, which is why spokenText() leaves it alone.  The
+    // [written|spoken] notation is resolved before this and never reaches here.
+    if (modelTakesTags()) {
+      const bare = spokenText(scene.narration || '').match(/\[[^\]]*\]?|\]/);
+      if (bare) {
+        errors.push(where(`scene "${scene.id}" narration contains "${bare[0].slice(0, 40)}": on ${voiceModel()} a square bracket is an audio tag and its words are not spoken`));
+      }
     }
   }
 

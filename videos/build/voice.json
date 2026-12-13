@@ -20,11 +20,13 @@
   },
   "voice": "casSekC9D0wPoQKOX3ct",
   "chosen": "2026-12-10, by Steven L. Shafer",
-  "model": "eleven_multilingual_v2",
+  "model": "eleven_v4",
   "settings": {
     "stability": 0.55,
     "similarity_boost": 0.75,
     "style": 0.1,
     "use_speaker_boost": true
-  }
+  },
+  "model_set": "2026-12-13, by Steven L. Shafer",
+  "model_note": "eleven_v4 reads square brackets as audio tags ([exhales], [sighs], [pause]) where eleven_multilingual_v2 speaks what is inside them, and it takes only stability and similarity_boost: the settings below keep the whole register so that going back to v2 restores it, and voice.mjs drops the two v4 does not take."
 }

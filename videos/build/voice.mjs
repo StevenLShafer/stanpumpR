@@ -61,15 +61,50 @@ function cacheDir() {
 }
 
 // The register wants evenness and a little dryness, not performance: high
-// stability, low style exaggeration (docs/video-series.md §7.2).
+// stability, low style exaggeration (docs/video-series.md §7.2).  Two of these
+// are v2's alone; see settingsForModel().
 export const DEFAULT_VOICE_SETTINGS = Object.freeze({
   stability: 0.55, similarity_boost: 0.75, style: 0.1, use_speaker_boost: true
 });
 
+// Eleven v4 takes `stability` and `similarity_boost` only: `style` and `speed`
+// are the v2 and v3 models', and `use_speaker_boost` exists on
+// eleven_multilingual_v2 alone.  A setting the model does not take is ignored
+// at best and a 422 at worst, so voice.json keeps the whole register -- it is
+// the record of what the series sounds like, and going back to v2 must not
+// lose it -- and the unsupported ones are dropped HERE, at the one reading of
+// them, so the cache key and the request still describe the same audio.
+//
+// Only the v4 family is filtered.  An unknown model is passed through whole,
+// which is what every model did before v4 arrived.
+const V4_SETTINGS = ['stability', 'similarity_boost', 'clone_strength'];
+
+export function settingsForModel(settings, model = MODEL) {
+  if (!/^eleven_v4($|_)/.test(String(model))) return settings;
+  const out = {};
+  for (const key of V4_SETTINGS) {
+    if (settings[key] !== undefined) out[key] = settings[key];
+  }
+  return out;
+}
+
+// Whether the model reads square brackets as audio tags (v3 and v4) rather
+// than speaking what is inside them (v2, Flash, Turbo).  check.mjs refuses a
+// bare bracket while this is true: on a tag model an unperformable tag is
+// silently DROPPED, so the narration would go missing from the film with no
+// error anywhere -- the same failure the build refuses elsewhere.
+export function modelTakesTags(model = MODEL) {
+  return /^eleven_v[34]($|_)/.test(String(model));
+}
+
+export function voiceModel() {
+  return MODEL;
+}
+
 // One reading of the settings, used BOTH to key the cache and to make the
 // request, so the two can never describe different audio.
 export function voiceSettings() {
-  return voiceConfig().settings || DEFAULT_VOICE_SETTINGS;
+  return settingsForModel(voiceConfig().settings || DEFAULT_VOICE_SETTINGS);
 }
 
 // Canonical and order-independent: voice.json is hand-edited, and a key that

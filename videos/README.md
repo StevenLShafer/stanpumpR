@@ -380,6 +380,40 @@ Of the twenty-two in the list at angmohdan.com that Shafer pointed at, only
 corroborate `SHED-jool` for the British *schedule*, and it is a blog rather
 than a reference: it gives American *neither* a British final vowel.
 
+### The model, and what moving to v4 changed
+
+The series is synthesized with `eleven_v4` (Shafer, 2026-12-13), named in
+`voice.json` and overridable for one run with `ELEVENLABS_MODEL`. It replaced
+`eleven_multilingual_v2`, and three things follow from the move.
+
+**Square brackets are audio tags now.** On v2 the model spoke what was inside
+them; on v4 and v3 a bracket is an instruction — `[exhales]`, `[sighs]`,
+`[softly]`, `[pause]` — placed immediately before the words it colors and
+holding until the next one. That is the only way a breath gets into the
+narration at all, which is why the move was made. The cost is that a tag the
+model cannot perform is **dropped rather than refused**: a bare `[like this]`
+would take its words out of the film with no error anywhere. `--check` refuses
+one while the model takes tags; the `[written|spoken]` notation is resolved
+before the check sees it and is unaffected.
+
+**Pronunciation can be IPA between slashes** — `/ʃɪˈvɔːn/` — rather than a
+respelling. The respellings above still work and are still what the episodes
+use; IPA is the lever to reach for when one of them will not sit.
+
+**Two of the four voice settings are gone.** v4 takes `stability` and
+`similarity_boost` only: `style` is v2 and v3's, and `use_speaker_boost` exists
+on `eleven_multilingual_v2` alone. `voice.json` deliberately keeps all four, so
+that going back to v2 restores the register §7.2 specifies, and `voice.mjs`
+drops the two v4 does not take at the single point where the settings are read
+— the same reading that keys the cache, so the key cannot come to describe
+audio the model would not produce. v4 also drops SSML, so `<break time="1.0s"/>`
+is no longer available; use `[pause]` or an ellipsis.
+
+One thing v2 was better at: it is the more stable model on very long-form
+generations. That matters less here than it sounds, because the build
+synthesizes one clip per scene — the longest is well under a minute — rather
+than a film in one request.
+
 ### Draft first, at 720p
 
 ```

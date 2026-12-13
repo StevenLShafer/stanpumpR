@@ -31,7 +31,10 @@ import {
   draftMarker, episodeVoices, estimatedMinutes, hasSayAs, releaseProblems, sceneSeconds,
   sceneSpeaker, speakerLabel, spokenText, uiStrings, words, writtenText, WORDS_PER_MINUTE
 } from './manifest.mjs';
-import { approvalProblem, cacheKey, promptFor, voiceConfig, voiceIdFor, voiceSettings } from './voice.mjs';
+import {
+  approvalProblem, cacheKey, modelTakesTags, promptFor, settingsForModel,
+  voiceConfig, voiceIdFor, voiceModel, voiceSettings
+} from './voice.mjs';
 import { clickLabel } from './capture.mjs';
 import { envFilePath, loadEnvFile, parseEnvFile } from './env.mjs';
 import { readFileSync } from 'node:fs';
@@ -1242,4 +1245,77 @@ test('the settings that key the cache are the settings that are sent', () => {
   assert.ok(s && typeof s === 'object');
   const keyed = cacheKey('x', 'V', s, 'p');
   assert.equal(keyed, cacheKey('x', 'V', voiceSettings(), 'p'));
+});
+
+// --- the model the series is synthesized with --------------------------------
+//
+// Eleven v4 (Shafer, 2026-12-13) reads square brackets as audio tags, which is
+// how a breath gets into the narration at all, and takes two of the four voice
+// settings v2 took.  A setting the model does not take is ignored at best and
+// a 422 at worst, and -- worse than either -- it would sit in the cache key
+// describing audio nothing can produce.
+
+test('v4 is sent only the settings it takes', () => {
+  const register = { stability: 0.55, similarity_boost: 0.75, style: 0.1, use_speaker_boost: true };
+
+  // style is v2 and v3's; use_speaker_boost is eleven_multilingual_v2's alone.
+  assert.deepEqual(settingsForModel(register, 'eleven_v4'),
+    { stability: 0.55, similarity_boost: 0.75 });
+  assert.deepEqual(settingsForModel(register, 'eleven_v4_turbo'),
+    { stability: 0.55, similarity_boost: 0.75 });
+
+  // A v4 fine-tuned professional clone keeps clone_strength.
+  assert.deepEqual(settingsForModel({ ...register, clone_strength: 0.8 }, 'eleven_v4'),
+    { stability: 0.55, similarity_boost: 0.75, clone_strength: 0.8 });
+});
+
+test('every other model keeps the whole register', () => {
+  const register = { stability: 0.55, similarity_boost: 0.75, style: 0.1, use_speaker_boost: true };
+
+  // Going back to v2 must restore the register §7.2 specifies, which is why
+  // voice.json keeps all four whatever the model is.
+  assert.deepEqual(settingsForModel(register, 'eleven_multilingual_v2'), register);
+  assert.deepEqual(settingsForModel(register, 'eleven_v3'), register);
+
+  // An unknown model is passed through whole, as every model was before v4.
+  assert.deepEqual(settingsForModel(register, 'eleven_something_v9'), register);
+});
+
+test('a tag model is recognised, because a bare bracket is silent on one', () => {
+  // v3 and v4 perform tags; on them an unperformable bracket is DROPPED, so
+  // check.mjs refuses one in narration.
+  assert.equal(modelTakesTags('eleven_v4'), true);
+  assert.equal(modelTakesTags('eleven_v4_turbo'), true);
+  assert.equal(modelTakesTags('eleven_v3'), true);
+
+  // These speak what is inside the brackets instead, which is why
+  // spokenText() may leave a bare one alone.
+  assert.equal(modelTakesTags('eleven_multilingual_v2'), false);
+  assert.equal(modelTakesTags('eleven_flash_v2_5'), false);
+  assert.equal(modelTakesTags('eleven_turbo_v2_5'), false);
+});
+
+test('the repository records the model, and it is the one being sent', () => {
+  const cfg = voiceConfig();
+  assert.equal(cfg.model, 'eleven_v4');
+  assert.equal(voiceModel(), 'eleven_v4');
+
+  // The settings actually sent are the filtered ones, and they are also what
+  // keys the cache: one reading of them, so the two cannot disagree.
+  assert.deepEqual(voiceSettings(), { stability: 0.55, similarity_boost: 0.75 });
+  assert.ok(!('style' in voiceSettings()));
+  assert.ok(!('use_speaker_boost' in voiceSettings()));
+
+  // voice.json still carries the whole register for a return to v2.
+  assert.equal(cfg.settings.style, 0.1);
+  assert.equal(cfg.settings.use_speaker_boost, true);
+});
+
+test('the key moves with the settings the model actually takes', () => {
+  const id = 'casSekC9D0wPoQKOX3ct';
+  const four = { stability: 0.55, similarity_boost: 0.75, style: 0.1, use_speaker_boost: true };
+
+  // Dropping a setting v4 ignores changes no audio, but it MUST change the key
+  // against the v2 recording, which was made with it in force.
+  assert.notEqual(cacheKey('x', id, four, ''), cacheKey('x', id, settingsForModel(four, 'eleven_v4'), ''));
 });
