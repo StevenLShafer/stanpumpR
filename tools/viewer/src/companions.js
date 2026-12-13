@@ -194,7 +194,7 @@ const Companions = {
 
     // place: { x, y, w, h } in screen pixels, for Tile: the window is put
     // there, opened or already open, and nothing is said of a window the
-    // browser stopped (tile() says it once). slot: Tile's quarter, 1 to 3; the
+    // browser stopped (tile() says it once). slot: Tile's quarter, 1 to 4; the
     // window Tile put there keeps it whatever view it has changed to since,
     // so a second Tile moves it back rather than opening another (Devin's
     // review of PR 1235). Returns whether it is open.
@@ -207,11 +207,18 @@ const Companions = {
         if (spec && !spec.canShow(Player.run)) { Player.note(`The ${spec.label} view cannot show this run.`); return false; }
         if (location.origin === 'null') { Player.note('Windows that play in step need the Visualizer opened from stanpumpR.'); return false; }
         // A companion showing that view now, whatever it opened in, is brought to the front.
-        const c = (slot && this.list.find(x => x.slot === slot && !x.win.closed)) ||
-            this.list.find(x => x.view === view && !x.win.closed && (!slot || x.slot == null));
+        // (a window in the slot that has since changed its view is told to show
+        // the slot's view again: kept as it was, Tile left a 3D window in the 2D
+        // quarter and no 2D window; Gemini's GasEngineR audit, G6-03)
+        let c = slot && this.list.find(x => x.slot === slot && !x.win.closed);
+        if (c && c.view !== view) {
+            try { c.win.postMessage({ type: 'stanpumpR-viewer-setview', view }, location.origin); c.view = view; } catch (err) { /* it closed */ }
+        }
+        if (!c) c = this.list.find(x => x.view === view && !x.win.closed && (!slot || x.slot == null));
         if (c) { if (slot) c.slot = slot; if (place) this.place(c.win, place); c.win.focus(); return true; }
         const token = String(Date.now()) + view;
-        const url = location.href.split(/[?#]/)[0] + `?t=${token}&companion=1&view=${encodeURIComponent(view)}`;
+        const url = location.href.split(/[?#]/)[0] + `?t=${token}&companion=1&view=${encodeURIComponent(view)}` +
+            (slot ? '&tiled=1' : '');
         const w = window.outerWidth || 1200, h = window.outerHeight || 800;
         const features = place ? `width=${place.w},height=${place.h},left=${place.x},top=${place.y}`
             : `width=${w},height=${h},left=${(window.screenX || 0) + 40},top=${(window.screenY || 0) + 40}`;
@@ -240,13 +247,18 @@ const Companions = {
 
     // ── Tile (GasEngineR only; Steven L. Shafer, 2026-12-08): the four
     // windows of a live case, one to each quarter of the screen this window
-    // is on. The controller, GasEngineR's own page with the machine screen,
-    // takes the upper left, the 2D view the upper right, the 3D view the
-    // lower left and the graphs the lower right (Shafer, 2026-12-08). A
-    // window already open is moved into its quarter, so a
-    // second click puts back what was moved and opens what the browser
-    // stopped. GasEngineR asks for the button by its frame's address (tile=1).
-    TILE_VIEWS: ['2d', '3d', 'graphs'],
+    // is on: the machine screen the upper left, the 2D view the upper right,
+    // the 3D view the lower left and the graphs the lower right (Shafer,
+    // 2026-12-08). The machine screen is a window of its own, scaled to its
+    // quarter and without its title, whose settings reach GasEngineR through
+    // this window, as every companion's do; GasEngineR's tab stays as it is
+    // behind the four (Shafer, 2026-12-09: a tab cannot be moved or sized by a
+    // page, and the upper left "very obviously is a browser screen, which
+    // deprives the 4 screen view of the desired symmetry"). A window already
+    // open is moved into its quarter, so a second click puts back what was
+    // moved and opens what the browser stopped. GasEngineR asks for the
+    // button by its frame's address (tile=1).
+    TILE_VIEWS: ['machine', '2d', '3d', 'graphs'],
     tileOffered(run) {
         if (this.role !== 'hub' || this.params.get('tile') !== '1' || !run) return false;
         const m = Views.get('machine');
@@ -265,34 +277,12 @@ const Companions = {
     tile() {
         if (!this.tileOffered(Player.run)) return;
         const q = this.quarters();
-        // The controller shows the machine, whatever view it was switched to
-        // (CodeRabbit on PR 1235: in 2D no quarter showed the machine)
-        if (Player.view !== 'machine') Player.setView('machine');
-        // The controller: the page this frame is in. A browser moves a window
-        // only if a page opened it, so an ordinary tab stays where it is and
-        // is asked to be put there by hand.
-        const top = window.top;
-        this.place(top, q[0]);
         let stopped = 0;
         this.TILE_VIEWS.forEach((view, i) => {
             if (view === '3d' && View.failed) return;           // said by open(), and no quarter to fill
-            if (!this.open(view, q[i + 1], i + 1)) stopped++;
+            if (!this.open(view, q[i], i + 1)) stopped++;
         });
-        try { top.focus(); } catch (err) { /* gone */ }
-        setTimeout(() => {
-            const said = [];
-            if (stopped) said.push(`The browser stopped ${stopped} of the windows: allow pop-ups for this site (the icon at the right of the address bar), then click the tile button again.`);
-            let placed = false;
-            // its height too: a window snapped to the left half is in the
-            // right place and width, and still over the lower quarter (Devin's
-            // review of PR 1235)
-            try {
-                placed = Math.abs(top.screenX - q[0].x) <= 16 && Math.abs(top.screenY - q[0].y) <= 16 &&
-                    Math.abs(top.outerWidth - q[0].w) <= 16 && Math.abs(top.outerHeight - q[0].h) <= 16;
-            } catch (err) { placed = false; }
-            if (!placed) said.push('The browser does not let a page move its own tab: put this window in the upper left quarter (on Windows, Windows key + Left, then Windows key + Up; on a Mac, drag it).');
-            if (said.length) Player.note(said.join(' '));
-        }, 400);
+        if (stopped) setTimeout(() => Player.note(`The browser stopped ${stopped} of the windows: allow pop-ups for this site (the icon at the right of the address bar), then click the tile button again.`), 400);
     },
 
     // Every window this one talks to: the hub's open companions, or the companion's hub.
@@ -335,6 +325,13 @@ const Companions = {
             if (e.source !== window.opener) return;
             if (d.type === 'stanpumpR-viewer-clock') Clock.apply(d);
             else if (d.type === 'stanpumpR-viewer-closing') window.close();
+            else if (d.type === 'stanpumpR-viewer-setview' && typeof d.view === 'string' && Views.known(d.view)) {
+                // not while the Video card holds the view: the video is of the
+                // view it opened on, and changes when the card closes
+                // (CodeRabbit on PR 1249)
+                if (typeof Video !== 'undefined' && (Video.busy || Video.shown())) this.pendingView = d.view;
+                else Player.setView(d.view);
+            }
             return;                                  // a run comes through Player's own handler
         }
         const c = this.list.find(x => x.win === e.source);

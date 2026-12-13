@@ -1222,6 +1222,10 @@ simulationPlot <- function(
     }) +
     ggplot2::scale_linetype_manual(
       values = linetypes,
+      # an inhaled agent's two lines are its end-tidal and brain (Richard
+      # Epstein, 2026-12-09), named so in the legend: alone, or beside the
+      # plasma and effect site of the intravenous drugs
+      labels = gasLegendLabels(plotResults),
       # the carbon dioxide panel's two lines are named in the legend
       breaks = c("Plasma", "Effect Site",
                  intersect(c(VENTILATION_SITES, OXYGEN_SITES, BLOOD_GAS_SITES[c("endTidal", "arterial")],
@@ -1789,4 +1793,20 @@ wrapStripLabel <- function(labels, maxChars) {
     lines <- strsplit(label, "\n", fixed = TRUE)[[1]]
     paste(vapply(lines, wrapLine, character(1)), collapse = "\n")
   }, character(1), USE.NAMES = FALSE)
+}
+
+
+# The legend's names of the plasma and effect-site lines, where an inhaled
+# agent's (or the MAC panel's) are among them: its end-tidal and brain
+gasLegendLabels <- function(plotResults)
+{
+  drug <- as.character(plotResults$Drug)
+  site <- as.character(plotResults$Site)
+  lines <- site %in% c("Plasma", "Effect Site")
+  gas <- lines & (isGasDrug(drug) | drug == "MAC")
+  if (!any(gas)) return(ggplot2::waiver())
+  names <- if (any(lines & !gas))
+    c(Plasma = "Plasma (gas: end-tidal)", `Effect Site` = "Effect site (gas: brain)")
+  else c(Plasma = "End-tidal", `Effect Site` = "Brain")
+  function(breaks) ifelse(breaks %in% names(names), names[breaks], breaks)
 }

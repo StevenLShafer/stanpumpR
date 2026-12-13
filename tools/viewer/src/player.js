@@ -71,6 +71,11 @@ const SPEEDS = [1, 2, 5, 10, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 2160
 const PLAYER_SPEED = 1;                  // real time, before a run
 const PLAY_SECONDS = 120;                // a run first plays in at most this long
 const LIVE_ASK_SECONDS = 60;             // a live run asks for more this long before its end (seconds of play)
+// ... but never more than this much of the run ahead (seconds of the run): the
+// host runs at most an hour ahead (GAS_LIVE_MAX_AHEAD), so at 1 s = 2 min a
+// minute of play, two hours of run, asked again as soon as an hour came
+// (Gemini's GasEngineR audit, G2-02)
+const LIVE_ASK_RUN_SECONDS = 1800;
 const LIVE_MAX_SPEED = 120;              // a live run plays at most 1 s = 2 min, which the host can run ahead of
 function speedLabel(v) {
     return v === 1 ? 'Real time' : v < 60 ? `1 s = ${v} s` : v < 3600 ? `1 s = ${v / 60} min`
@@ -311,6 +316,10 @@ function viewerHost() {
     if (window.opener) return window.opener;
     return window.parent && window.parent !== window ? window.parent : null;
 }
+// A page shown in a frame of another (GasEngineR's machine screen)
+function embedded() {
+    try { return !!window.parent && window.parent !== window; } catch (err) { return true; }
+}
 
 // A run joined from the first `keep` samples of `a` and every sample of `b`
 // (Player.extend()): each series of a's length, at any depth (the partial
@@ -427,6 +436,9 @@ const Player = {
         this.$('pause').addEventListener('click', () => this.userPause());
         this.$('stop').addEventListener('click', () => this.userStop());
         this.$('close').addEventListener('click', () => this.close());
+        // A page shown in a frame (GasEngineR's machine screen) is not a
+        // window to close (Gemini's GasEngineR audit, G6-02)
+        if (embedded()) this.$('close').style.display = 'none';
         this.$('viewToggle').addEventListener('click', () => this.setView(this.view === '2d' ? '3d' : '2d'));
         this.$('newWindow').addEventListener('click', () => Companions.openOther());
         // A companion window opens in the view its address names.
@@ -547,7 +559,9 @@ const Player = {
             // The later of a queued run and a refused one decides what shows:
             // a refusal after a queued run is shown again once that run loads.
             if (p) { Video.refused = `This run cannot be shown. ${p}`; this.message(Video.refused, true); return false; }
-            Video.pending = r; Video.refused = null; return true;
+            // (the extensions queued for the run it replaces are dropped;
+            // Gemini's GasEngineR audit, G8-01)
+            Video.pending = r; Video.refused = null; Video.extensions = null; return true;
         }
         if (p) { this.message(`This run cannot be shown. ${p}`, true); return false; }
         this.message('');
@@ -579,6 +593,10 @@ const Player = {
         // 2026-12-07: "Now would keep running, unless the pause button is
         // pressed").
         const span = r.t[r.t.length - 1] - r.t[0];
+        // a live run's speed slider ends at the fastest it plays (Gemini's
+        // GasEngineR audit, G6-04), set before the speed so the slider does
+        // not clamp it (CodeRabbit on PR 1249)
+        this.$('speedSlider').max = r.live ? SPEEDS.indexOf(LIVE_MAX_SPEED) : SPEEDS.length - 1;
         this.setSpeed(r.live ? 1 : SPEEDS.find(v => span / v <= PLAY_SECONDS) || SPEEDS[SPEEDS.length - 1]);
         this.asked = null;
         this.seek(r.t[0]);
@@ -638,7 +656,7 @@ const Player = {
         this.gasSetup(joined);
         View.gasSetup(joined, this.ui);
         Flat.setRun(joined, this.ui, t => this.stateAt(t));
-        Trends.setRun(joined);
+        Trends.setRun(joined, true);
         for (const s of Object.values(Views.extra)) s.setRun(joined, true);
         // The hub's companions show the same run: they take the same extension
         if (Companions.role === 'hub') Companions.post({ type: 'stanpumpR-viewer-extend', run: more }, null);
@@ -646,6 +664,10 @@ const Player = {
         slider.max = joined.t[joined.t.length - 1];
         this.$('end').textContent = hms(joined.t[joined.t.length - 1]);
         this.physioIndex = null;
+        // A run that changed may end where an earlier one was asked to go on
+        // from: it is asked again (Gemini's GasEngineR audit, G2-01: after a
+        // rewind the run ended where the first was, and play stopped there)
+        this.asked = null;
         this.seek(Math.min(T, joined.t[joined.t.length - 1]));
         if (playing && !this.playing) this.play();
         return true;
@@ -656,7 +678,7 @@ const Player = {
     // takes its hub's extensions).
     askMore(end) {
         if (Companions.role !== 'hub' || this.asked === end) return;
-        if ((end - this.T) / Math.max(this.speed, 1) > LIVE_ASK_SECONDS) return;
+        if (end - this.T > Math.min(LIVE_ASK_SECONDS * Math.max(this.speed, 1), LIVE_ASK_RUN_SECONDS)) return;
         const host = viewerHost(); if (!host) return;
         this.asked = end;
         const token = new URLSearchParams(location.search).get('t');
@@ -1064,13 +1086,32 @@ const Player = {
         this.$('viewToggle').textContent = v === '2d' ? '3D view' : '2D view';
         // A companion showing the machine screen has no 2D/3D switch: it turned
         // the window into a 2D one with no way back (Devin's round-6 audit, F-04).
-        this.$('viewToggle').style.display = spec && Companions.role === 'companion' ? 'none' : '';
+        // Nor has the machine screen in a frame (GasEngineR), whose screen it
+        // is (Gemini's GasEngineR audit, G6-02).
+        this.$('viewToggle').style.display = spec && (Companions.role === 'companion' || embedded()) ? 'none' : '';
         this.$('brandView').textContent = v === '2d' ? '2D' : v === '3d' ? '3D' : spec.label;
         document.body.classList.toggle('flat', v === '2d');
         document.body.classList.toggle('extra-view', !!spec);
         const other = Companions.otherView() === '3d' ? '3D' : '2D';
         this.$('newWindow').title = `Open the ${other} view in a window of its own, playing in step with this one (w)`;
         this.$('newWindow').textContent = other;
+        // On the machine screen itself (GasEngineR's opening screen) the
+        // machine's button would open a second copy of the screen shown, so
+        // it opens the 2D view instead (Steven L. Shafer, 2026-12-10: "the
+        // opening screen has a button for 'anesthesia machine'. That is
+        // confusing, since it simply duplicates the display. Instead, replace
+        // this with a button for '2D'"; Machine.open())
+        const mb = this.$('machineWindow');
+        if (mb) {
+            const onMachine = v === 'machine';
+            const long = mb.querySelector('.long'), short = mb.querySelector('.short');
+            if (long) long.textContent = onMachine ? '2D' : 'Anesthesia Machine';
+            if (short) short.textContent = onMachine ? '2D' : 'Machine';
+            mb.title = onMachine ? 'Open the 2D view in a window of its own, playing in step with this one (m)'
+                : 'Open the anesthesia machine screen in a window of its own, playing in step with this one (m)';
+            mb.setAttribute('aria-label', onMachine ? 'Open the 2D view in a new window' : 'Open the anesthesia machine screen in a new window');
+            if (typeof placeWindowButtons === 'function') placeWindowButtons();
+        }
     },
     // Stop: pause and go back to the start.
     stop() {
@@ -1085,7 +1126,7 @@ const Player = {
     // way (a file opened by hand) cannot, and says so.
     close() {
         window.close();
-        setTimeout(() => { if (!window.closed) this.message('Close this window with the browser\'s own controls.'); }, 300);
+        setTimeout(() => { if (!window.closed) this.note('Close this window with the browser\'s own controls.'); }, 300);
     },
     frame(ts) {
         const t0 = performance.now();
@@ -1158,8 +1199,11 @@ const Keys = {
             if (e.key === 'p' || e.key === 'P') { Perf.toggle(); return; }
             // a: the amounts card.
             if (e.key === 'a' || e.key === 'A') { Player.toggleAmounts(); return; }
+            // t: the next span of time the graphs show (trends.js), the
+            // keyboard's way to the 2D view's span (CodeRabbit on PR 1264)
+            if ((e.key === 't' || e.key === 'T') && Player.run && Player.run.kind === 'gas') { setGraphSpan(nextGraphSpan(Player.run)); return; }
             // v: the 2D or the 3D view.
-            if (e.key === 'v' || e.key === 'V') { if (!(Views.get(Player.view) && Companions.role === 'companion')) Player.setView(Player.view === '2d' ? '3d' : '2d'); return; }
+            if (e.key === 'v' || e.key === 'V') { if (!(Views.get(Player.view) && (Companions.role === 'companion' || embedded()))) Player.setView(Player.view === '2d' ? '3d' : '2d'); return; }
             // w: the other view in a window of its own, playing in step (companions.js).
             if (e.key === 'w' || e.key === 'W') { Companions.openOther(); return; }
             // + and - (= and _ on the same keys, unshifted or shifted): faster or slower play.

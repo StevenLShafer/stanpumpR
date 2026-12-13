@@ -33,7 +33,8 @@ simulateDrugsWithCovariates(
   infection = INFECTION_DEFAULT,
   factorBaselines = NULL,
   race = RACE_DEFAULT,
-  ethnicity = ETHNICITY_DEFAULT
+  ethnicity = ETHNICITY_DEFAULT,
+  pkMultipliers = NULL
 )
 }
 \arguments{
@@ -141,6 +142,15 @@ only by the models with a race term (see \code{R/race.R}).}
 \item{ethnicity}{Hispanic or Latino ethnicity, one of
 \code{ETHNICITY_VALUES} (\code{"notEntered"} by default); read only by
 the models with an ethnicity term (see \code{R/race.R}).}
+
+\item{pkMultipliers}{NULL (the default), or a named list by drug of the
+patient's own pharmacokinetics as multiples of the model's: a named
+numeric vector of any of \code{v1}, \code{v2}, \code{v3}, \code{cl1},
+\code{cl2}, \code{cl3} (\code{PK_MULTIPLIER_PARAMETERS}).  ke0 is
+solved again from the model's time to peak effect on the patient's
+disposition, and a TCI pump plans on the population model, so a target row
+shows what the pump delivers to this patient.  Only for a drug with a
+plain mammillary model.}
 }
 \value{
 a list of data frames with the output of the a single drug

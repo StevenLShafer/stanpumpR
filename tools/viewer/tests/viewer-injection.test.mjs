@@ -1609,6 +1609,25 @@ test('gas: a live run asks its host for more before it plays past its end', { sk
   // ... with the speed it plays at, which the host runs ahead for (GasEngineR
   // step 10)
   assert.equal(sent[0].speed, 1);
+  // At 1 s = 2 min, not until half an hour of the run is left: the host runs
+  // an hour ahead at most, and asked two hours ahead it was asked again at
+  // once (Gemini's GasEngineR audit, G2-02)
+  const fast = await page.evaluate(() => { window.sent = []; Player.asked = null; Player.setSpeed(120);
+    Player.seek(Player.run.t[0]); const T = Player.T;
+    Player.askMore(T + 2000); const before = window.sent.length;
+    Player.askMore(T + 1700); return [before, window.sent.length]; });
+  assert.deepEqual(fast, [0, 1]);
+  // An extension clears what was asked, so a run that ends where an earlier
+  // one did is asked for again (Gemini's GasEngineR audit, G2-01)
+  const cleared = await page.evaluate(() => {
+    const r = Player.run, i = r.t.findIndex(t => t >= r.t[r.t.length - 1] / 2);
+    const cut = x => Array.isArray(x) && x.length === r.t.length ? x.slice(i)
+      : (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, cut(v)])) : x);
+    Player.asked = 12345;
+    const ok = Player.extend(cut(r));
+    return [ok, Player.asked];
+  });
+  assert.deepEqual(cleared, [true, null]);
 });
 
 test('gas: a live run plays no faster than its host can run ahead (GasEngineR step 10)', { skip }, async t => {

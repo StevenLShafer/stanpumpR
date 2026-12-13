@@ -69,10 +69,14 @@
 # concentrations in healthy adults are 50-65% of the first dose's; this
 # model's 11.2 L/h at 70 kg lies 9% below that 8 / 0.65 to 8 / 0.50 (12.3-16
 # L/h), the label's figures being healthy volunteers' bioavailability and
-# induction.  The label's peak "within 3-5 hours" against this model's 1.4 h (ka 2.47 /h and the 0.38-h lag) is a sparse-sampling
-# limit the source names ("most samples were obtained during the elimination
-# phase").  The label's "terminal elimination half-life is about 5 hours in
-# healthy adult subjects" against this model's 2.5 h at 70 kg.
+# induction.  The label's peak "within 3-5 hours" against this model's 1.8 h
+# at the reference man with the switch on (1.4 h with it off; ka 2.47 /h and
+# the 0.38-h lag) is a sparse-sampling limit the source names ("most samples
+# were obtained during the elimination phase").  The label's "terminal
+# elimination half-life is about 5 hours in healthy adult subjects" against
+# this model's 6.5 h at the reference man with the switch on (V/F 105 L; 2.5 h
+# with it off, V/F 41 L).  (Until 2026-12-09 this paragraph gave only the
+# switch-off figures; Devin's audit for Charles Minto.)
 #
 # BODY SIZE (docs/weight-adjustment.md)
 # =====================================

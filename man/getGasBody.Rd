@@ -54,13 +54,15 @@ group's flow with its volume to the 0.75, Weber 2021's Equation 1
 share of it follows.
 }
 At the reference man this is GasMan's standard exactly (6.0, 33.0 and 14.5
-L; 76, 18 and 6\\% of 5 L/min).  Fat added to him leaves the lean volumes,
-their flows and the lungs as they were and raises cardiac output by the
-fat's flow alone, as Weber 2021 built its obese GasMan models (Table 2: at
-100 kg, 44.87 L of fat; Equation 1 gives 0.70 L/min where its table, with
-its shares rounded to whole per cent, prints 0.77).  Weber kept the lean
-volumes unchanged and so does this; it did not scale a child, which the
-lean terms here do.  Oxygen consumption is in proportion to the
+L; 76, 18 and 6\\% of 5 L/min).  The lean groups follow the patient's
+fat-free mass, which rises a little with weight at a given height (Al-Sallami),
+so a heavier patient's lean volumes and flows are larger too, not as they
+were; the fat group's flow is its volume^0.75 (Weber 2021, Equation 1:
+at 100 kg, 44.87 L of fat, 0.70 L/min where its Table 2, with its shares
+rounded to whole per cent, prints 0.77).  Weber 2021 kept the lean volumes
+of its obese GasMan models unchanged and did not scale a child; the lean
+terms here are stanpumpR's (Devin's audit for Charles Minto, 2026-12-09,
+found this paragraph still described Weber's model).  Oxygen consumption is in proportion to the
 cardiac output, and the default ventilation to the oxygen consumption
 (\code{defaultGasVentilation()}): see OXYGEN CONSUMPTION below.  With
 \code{adjustToFFM} FALSE (the Patient Profile's fat-free-mass switch off),

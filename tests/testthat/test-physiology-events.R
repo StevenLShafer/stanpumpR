@@ -1113,3 +1113,45 @@ test_that("a temperature step at the window's end is drawn on the body after it"
   expect_equal(last$time, 20 * 60)
   expect_equal(last$temperature, 32)
 })
+
+# The stanpumpR side of Gemini's GasEngineR audit (round 7), G3-02: the
+# panel left at time 0's settings, Apply at a later time undid an event in
+# between, Apply recording every control
+test_that("the panel follows the time typed beside Apply, unless its controls were moved", {
+  local_mocked_bindings(outputComments = function(...) {})
+  shownCalls <- list()
+  local_mocked_bindings(physiologyControlsShow = function(session, settings, ieRatio = NULL)
+    shownCalls[[length(shownCalls) + 1]] <<- checkPhysiologyEvent(settings))
+  oldConfig <- .sprglobals$config
+  .sprglobals$config <- DEFAULT_CONFIG
+  withr::defer(.sprglobals$config <- oldConfig)
+  shiny::testServer(app_server, {
+    session$setInputs(timeUnits = "minutes", timeMode = "relative", referenceTime = "08:00",
+                      maximum = "240", weight = 70, weightUnit = "1", height = 170,
+                      heightUnit = "1", age = 40, ageUnit = "1", sex = "male",
+                      physiologyTime = "0")
+    tube <- c(endobronchial = 1, shunt = 0.5)
+    eventTable(physiologyEventRecord(eventTable(), 20, tube)$table)
+    session$elapse(700)
+    shownCalls <<- list()
+    # the controls untouched: at 25 minutes the panel shows the tube in force
+    session$setInputs(physiologyTime = "25")
+    session$elapse(700)
+    expect_length(shownCalls, 1)
+    expect_equal(shownCalls[[1]][["endobronchial"]], 1)
+    expect_equal(shownCalls[[1]][["shunt"]], 0.5)
+    # the browser shows it; back at 0 the panel shows normal again
+    session$setInputs(endobronchialIntubation = TRUE, physiology_shunt = 50)
+    shownCalls <<- list()
+    session$setInputs(physiologyTime = "0")
+    session$elapse(700)
+    expect_length(shownCalls, 1)
+    expect_equal(shownCalls[[1]][["endobronchial"]], 0)
+    session$setInputs(endobronchialIntubation = FALSE, physiology_shunt = 10)
+    # a control moved since: left as the user set it
+    shownCalls <<- list()
+    session$setInputs(physiology_temperature = 34, physiologyTime = "26")
+    session$elapse(700)
+    expect_length(shownCalls, 0)
+  })
+})

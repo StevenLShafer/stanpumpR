@@ -35,7 +35,7 @@ Do not write the same paper in both — `arrivals.py` reports from both and woul
 | `where` | The files or rows it would touch, so the future session can find its footing. |
 | `raised_in` | The pull request it came from — provenance, not a thing to reopen. |
 | `raised_on` | ISO date. |
-| `status` | `pending` until the paper arrives; `done` with the new PR number once the work lands, or `dropped` with the reason. Rows are **not deleted**: a dropped row is the record that the question was asked and answered. |
+| `status` | `pending` until the paper arrives; `done` with the new PR number once the work lands, or `dropped` with the reason. A row that waits on a paper's **supplement**, the paper itself being archived, says `pending supplement`, or `pending supplement: <suffix>` for one file (`pending supplement: ESM1`): `_build/arrivals.py` then reports it as awaiting the supplement, not as ready, until such a file is filed (the download queue is keyed by PMID and cannot ask for a supplement; 2026-12-09). Rows are **not deleted**: a dropped row is the record that the question was asked and answered. |
 
 ## How a row gets acted on
 

@@ -122,6 +122,13 @@ tciKinetics <- function(PK)
   lambda3 <- c(k$lambda_1, k$lambda_2, k$lambda_3)
   ke0 <- k$ke0
   tPeak <- if (is.null(PK$tPeak) || ke0 <= 0) 0 else PK$tPeak
+  # A model that gives ke0 with a tPeak of 0 (acetaminophen, desmetramadol)
+  # reports no tPeak, but the effect-site search below must reach the peak,
+  # so it is solved here; a search of 10 s gave a 134 g bolus for a target of
+  # 10 mcg/mL (Devin's audit for Charles Minto, 2026-12-09)
+  if (ke0 > 0 && tPeak <= 0)
+    tPeak <- effectSitePeakTime(c(k$p_coef_bolus_l1, k$p_coef_bolus_l2, k$p_coef_bolus_l3),
+                                lambda3, ke0)
   list(
     lambda3 = lambda3,
     lambda4 = c(lambda3, ke0),

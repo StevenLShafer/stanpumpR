@@ -53,6 +53,22 @@ gasEngineNavItem <- function(url)
 # GasEngineR's patient limits (its own inputs, R/gasEngineApp.R)
 GAS_LIVE_PATIENT_LIMITS <- list(weight = c(1, 250), height = c(40, 230), age = c(0, 100))
 
+# The Patient fields a new case did not run as typed, held to
+# GAS_LIVE_PATIENT_LIMITS or replaced by a default ("weight 250 kg"): what
+# Start again says (Codex's GasEngineR audit, G3-01)
+gasLivePatientHeld <- function(input, patient)
+{
+  fields <- c(weight = "gasWeight", height = "gasHeight", age = "gasAge")
+  units <- c(weight = "kg", height = "cm", age = "years")
+  held <- character(0)
+  for (k in names(fields)) {
+    x <- input[[fields[[k]]]]
+    if (!(is.numeric(x) && length(x) == 1 && isTRUE(abs(x - patient[[k]]) < 1e-9)))
+      held <- c(held, paste(k, patient[[k]], units[[k]]))
+  }
+  held
+}
+
 # The drugs a live session carries
 gasLiveDrugs <- function() c("ventilation", GAS_LIVE_FLOWS, GAS_LIVE_AGENTS)
 
@@ -80,8 +96,12 @@ gasLinkFields <- function(query)
     if (is.null(section)) next
     eq <- regexpr("=", p, fixed = TRUE)
     if (eq < 2) next
-    key <- utils::URLdecode(substr(p, 1, eq - 1))
-    value <- utils::URLdecode(gsub("+", " ", substr(p, eq + 1, nchar(p)), fixed = TRUE))
+    # a field that does not decode (a %00 in it) is left out (Gemini's
+    # GasEngineR audit, G5-05: it stopped the page's start)
+    key <- tryCatch(utils::URLdecode(substr(p, 1, eq - 1)), error = function(e) NULL)
+    value <- tryCatch(utils::URLdecode(gsub("+", " ", substr(p, eq + 1, nchar(p)), fixed = TRUE)),
+                      error = function(e) NULL)
+    if (is.null(key) || is.null(value) || !nzchar(key)) next
     out[[section]][[key]] <- value
   }
   out
@@ -228,7 +248,15 @@ gasLiveFromLink <- function(query, local = FALSE)
   if (isTRUE(restored$changed))
     notes <- c(notes, "Part of the link's dose table could not be read and was left out.")
   format <- parseTimeFormat(gasLinkValue(f$values, "doseTableFormat"))
-  if (is.null(format)) format <- timeFormat(TIME_UNIT_DEFAULT, "relative")
+  # A link with no format is read as stanpumpR's onRestored() reads it: in
+  # its Time Display, and in clock time where it has none (Gemini's
+  # GasEngineR audit, G5-05: "08:00" was read as 480 minutes elapsed)
+  if (is.null(format)) {
+    unit <- gasLinkValue(f$inputs, "timeUnits")
+    mode <- gasLinkValue(f$inputs, "timeMode")
+    format <- timeFormat(if (is.character(unit) && length(unit) == 1) unit else TIME_UNIT_DEFAULT,
+                         if (identical(mode, "relative")) "relative" else "clock")
+  }
   if (isClockFormat(format)) {
     notes <- c(notes, paste("The link's dose table is in clock time, which GasEngineR does not read;",
                             "open it in stanpumpR in elapsed time first."))
@@ -240,11 +268,25 @@ gasLiveFromLink <- function(query, local = FALSE)
   # among others, is not run here either (CodeRabbit on PR 1209)
   DT <- DT[nzchar(DT$Drug) & nzchar(DT$Units) & is.finite(DT$Time) & is.finite(DT$Dose) &
              DT$Dose >= 0, , drop = FALSE]
+  # nothing past the longest case (Gemini's GasEngineR audit, G5-05)
+  late <- DT$Time > GAS_LIVE_MAX_MINUTES + 1e-9
+  if (any(late)) {
+    notes <- c(notes, sprintf("Settings after %d hours were left out.", GAS_LIVE_MAX_MINUTES / 60))
+    DT <- DT[!late, , drop = FALSE]
+  }
   other <- setdiff(unique(DT$Drug), gasLiveDrugs())
   if (length(other) > 0)
     notes <- c(notes, paste0("Left out, as GasEngineR runs only the gases: ",
                              paste(other, collapse = ", "), "."))
   DT <- DT[DT$Drug %in% gasLiveDrugs(), , drop = FALSE]
+  # A setting past the machine's own limit is left out, as the machine would
+  # not take it (Codex's GasEngineR audit, G7-01: oxygen at 1e9 L/min)
+  over <- DT$Dose > unname(GAS_LIVE_SETTING_MAX[DT$Drug]) + 1e-9
+  if (any(over)) {
+    notes <- c(notes, paste0("Left out, past the machine's limits: ",
+                             paste(unique(DT$Drug[over]), collapse = ", "), "."))
+    DT <- DT[!over, , drop = FALSE]
+  }
   # A link's gas rows replace the session's starting rows: every flowmeter
   # and vaporizer the link does not set at 0 starts at 0, so the machine has
   # it and a case on oxygen alone is not given the starting air (Devin's
@@ -252,7 +294,15 @@ gasLiveFromLink <- function(query, local = FALSE)
   # only a link with no ventilator keeps the machine's starting ventilator
   # and air
   if (nrow(DT) > 0) {
-    gasLiveTakeTable(s, DT, kept = gasLinkValue(f$values, "gasAgent"))
+    notes <- c(notes, gasLiveTakeTable(s, DT, kept = gasLinkValue(f$values, "gasAgent")))
+    # the starting rows the table adds count toward the case's limit, so a
+    # case opened is one that takes its next setting (Codex's GasEngineR
+    # audit, G5-02: 5,000 rows read became 5,006)
+    if (nrow(s$DT) > GAS_LIVE_MAX_ROWS) {
+      s$DT <- s$DT[seq_len(GAS_LIVE_MAX_ROWS), , drop = FALSE]
+      notes <- c(notes, sprintf("A case holds at most %d settings: the latest were left out.",
+                                GAS_LIVE_MAX_ROWS))
+    }
     # ... and, in the tab's own saved case, when each agent was opened, which
     # a rewind reads to draw the agent of that time (gasLiveRewind(); Devin's
     # review of PR 1212)
@@ -260,9 +310,19 @@ gasLiveFromLink <- function(query, local = FALSE)
     # CodeRabbit on PR 1217); a stanpumpR link has none and starts on one
     # agent
     timeline <- gasLiveAgentTimeline(gasLinkValue(f$values, "gasAgents"))
-    if (!is.null(timeline)) {
-      s$agents <- timeline
-      s$agent <- utils::tail(timeline$agent, 1)
+    # A case with a volatile draws it alone, whatever an older case's
+    # timeline says (Devin on PR 1253: a case saved before one volatile per
+    # case drew the agent the table had dropped)
+    volatile <- gasLiveVolatile(s)
+    if (!is.null(volatile)) {
+      s$agent <- volatile
+      s$agents <- data.frame(Time = 0, agent = volatile, stringsAsFactors = FALSE)
+    } else if (!is.null(timeline)) {
+      timeline <- timeline[timeline$agent %in% GAS_LIVE_DRAWN, , drop = FALSE]
+      if (nrow(timeline) > 0) {
+        s$agents <- timeline
+        s$agent <- utils::tail(timeline$agent, 1)
+      }
     }
   }
 
@@ -276,12 +336,46 @@ gasLiveFromLink <- function(query, local = FALSE)
     n <- min(length(time), length(event), length(settings))
     if (n < max(length(time), length(event), length(settings)))
       notes <- c(notes, "Part of the link's event table could not be read and was left out.")
+    # stanpumpR's event table holds MAX_EVENT_ROWS rows, and no more are read
+    # (Codex's GasEngineR audit, G7-02: 20,000 took 11 s to decode)
+    if (n > MAX_EVENT_ROWS) {
+      notes <- c(notes, sprintf("An event table holds at most %d rows: the rest were left out.",
+                                MAX_EVENT_ROWS))
+      n <- MAX_EVENT_ROWS
+    }
     time <- time[seq_len(n)]; event <- event[seq_len(n)]; settings <- settings[seq_len(n)]
-    ev <- gasLiveEventRows(time[event == "Physiology"], settings[event == "Physiology"])
+    physiology <- event %in% "Physiology"
+    ev <- gasLiveEventRows(time[physiology], settings[physiology])
+    # one that cannot be read, or at a time before 0, is said (Gemini's
+    # GasEngineR audit, G5-05)
+    if ((if (is.null(ev)) 0 else nrow(ev)) < length(unique(time[physiology])))
+      notes <- c(notes, "Some of the link's physiology events could not be read and were left out.")
+    if (!is.null(ev) && nrow(ev) > PHYSIOLOGY_EVENT_MAX) {
+      ev <- ev[seq_len(PHYSIOLOGY_EVENT_MAX), , drop = FALSE]
+      notes <- c(notes, sprintf("A case holds at most %d physiology events: the latest were left out.",
+                                PHYSIOLOGY_EVENT_MAX))
+    }
     if (!is.null(ev)) s$events <- ev
-    if (any(event != "Physiology"))
+    if (any(!physiology))
       notes <- c(notes, "The link's clinical events were left out.")
   }
+  # A link from before Apply (stanpumpR, 2026-12-04) carries its Physiology
+  # panel's settings and no physiology event: they are an event at time 0,
+  # as stanpumpR reads them (physiologyLinkEvent(); Gemini's GasEngineR
+  # audit, G5-04: they were dropped without a word)
+  if (is.null(s$events)) {
+    parsed <- function(x) lapply(x, function(v) tryCatch(jsonlite::fromJSON(v), error = function(e) NULL))
+    old <- tryCatch(physiologyLinkEvent(parsed(f$inputs), parsed(f$values), NULL),
+                    error = function(e) NULL)
+    if (!is.null(old)) {
+      ev <- data.frame(Time = 0)
+      for (k in PHYSIOLOGY_EVENT_FIELDS) ev[[k]] <- old[[k]]
+      s$events <- ev
+    }
+  }
+  # One altitude for the case, the one in force at its start
+  # (gasLiveAdoptAltitude())
+  notes <- c(notes, gasLiveAdoptAltitude(s))
   # The time a shared link opens at (gasEngineShareLink()), held to the case
   at <- suppressWarnings(as.numeric(gasLinkValue(f$values, "gasAt")))
   at <- if (length(at) == 1 && is.finite(at) && at > 0) min(at, GAS_LIVE_MAX_MINUTES) else 0
@@ -298,6 +392,17 @@ gasLiveFromLink <- function(query, local = FALSE)
 # (gasLiveFromScenario()).
 gasLiveTakeTable <- function(s, DT, kept = NULL)
 {
+  # One volatile agent for the case (gasLiveVolatile()): a table that gives
+  # two keeps the first given, and says so
+  note <- NULL
+  vol <- DT[DT$Drug %in% GAS_LIVE_AGENTS & DT$Dose > 0, , drop = FALSE]
+  if (length(unique(vol$Drug)) > 1) {
+    first <- vol$Drug[[which.min(vol$Time)]]
+    dropped <- setdiff(unique(vol$Drug), first)
+    DT <- DT[!(DT$Drug %in% dropped), , drop = FALSE]
+    note <- sprintf("GasEngineR runs a case on one volatile agent: this one runs on %s, and its %s was left out.",
+                    first, paste(dropped, collapse = " and "))
+  }
   zero <- s$DT
   starter <- !("ventilation" %in% DT$Drug) & zero$Drug %in% c("ventilation", "air")
   zero$Dose[!starter] <- 0
@@ -309,16 +414,47 @@ gasLiveTakeTable <- function(s, DT, kept = NULL)
   s$DT <- rbind(zero, DT[, c("Drug", "Time", "Dose", "Units")])
   s$DT <- s$DT[order(s$DT$Time), , drop = FALSE]
   rownames(s$DT) <- NULL
+  # The oxygen ratio controller holds for a case brought in as for one set
+  # on the machine (gasLiveOxygenRatio(); Devin on PR 1253: stanpumpR's own
+  # rule gives nitrous oxide 21% oxygen at sea level)
+  note <- c(note, gasLiveRatioTable(s))
+  # the first volatile agent given (a case of nitrous oxide alone draws the
+  # machine's sevoflurane at 0: GAS_LIVE_DRAWN); a case kept by a reload
+  # draws what it drew, unless that is no longer its volatile
   given <- DT$Drug[DT$Drug %in% GAS_LIVE_AGENTS & DT$Dose > 0]
-  # no vaporizer: nitrous oxide, where it is given (GAS_LIVE_DRAWN)
-  if (!length(given)) given <- DT$Drug[DT$Drug == "nitrousOxide" & DT$Dose > 0]
-  if (is.character(kept) && length(kept) == 1 && kept %in% GAS_LIVE_DRAWN) given <- kept
+  if (is.character(kept) && length(kept) == 1 && kept %in% GAS_LIVE_DRAWN &&
+      (!length(given) || identical(kept, given[[1]]))) given <- kept
   if (length(given) > 0) {
     # drawn from the start of the case (gasLiveStart())
     s$agent <- given[[1]]
     s$agents <- data.frame(Time = 0, agent = s$agent, stringsAsFactors = FALSE)
   }
-  invisible(s)
+  invisible(note)
+}
+
+# The oxygen ratio controller applied to a whole table: wherever the oxygen
+# in force is below its share of the nitrous oxide in force, oxygen is raised
+# to it at that time, as the machine would (gasLiveOxygenRatio()).  Says so,
+# or NULL.
+gasLiveRatioTable <- function(s)
+{
+  oxygenAt <- function(T) {
+    o <- s$DT[s$DT$Drug == "oxygen" & s$DT$Time <= T + 1e-9, , drop = FALSE]
+    if (nrow(o) == 0) 0 else o$Dose[nrow(o)]
+  }
+  raised <- numeric(0)
+  for (T in sort(unique(s$DT$Time[s$DT$Drug %in% c("oxygen", "nitrousOxide")]))) {
+    n <- s$DT[s$DT$Drug == "nitrousOxide" & s$DT$Time <= T + 1e-9, , drop = FALSE]
+    if (nrow(n) == 0 || n$Dose[nrow(n)] <= 0) next
+    before <- oxygenAt(T)
+    gasLiveOxygenRatio(s, "nitrousOxide", n$Dose[nrow(n)], T)
+    if (oxygenAt(T) > before + 1e-9) raised <- c(raised, T)
+  }
+  if (length(raised) == 0) return(NULL)
+  s$DT <- s$DT[order(s$DT$Time), , drop = FALSE]
+  rownames(s$DT) <- NULL
+  sprintf("Oxygen was raised to a quarter of the oxygen and nitrous oxide, as the machine's ratio controller holds it, at %s min.",
+          paste(signif(raised, 4), collapse = ", "))
 }
 
 # Physiology events from their times and encoded settings
@@ -375,7 +511,7 @@ gasEngineShareLink <- function(s, T, base)
          "&gasAgent=", utils::URLencode(as.character(jsonlite::toJSON(agent, auto_unbox = TRUE)), reserved = TRUE),
          agents,
          "&gasAt=",
-         utils::URLencode(as.character(jsonlite::toJSON(signif(T, 8), auto_unbox = TRUE, digits = NA)),
+         utils::URLencode(as.character(jsonlite::toJSON(gasLiveLinkTime(T), auto_unbox = TRUE, digits = NA)),
                           reserved = TRUE))
 }
 
@@ -405,9 +541,18 @@ gasEngineOwnAddress <- function(clientData)
 gasLiveFromAddress <- function(search)
 {
   if (!is.character(search) || length(search) != 1 || is.na(search)) return(NULL)
-  id <- tryCatch(shiny::parseQueryString(search)$case, error = function(e) NULL)
-  teaching <- gasLiveFromScenario(id)
-  if (!is.null(teaching))
-    return(list(session = teaching$session, notes = character(0), at = 0, case = id))
+  q <- tryCatch(shiny::parseQueryString(search), error = function(e) list())
+  named <- names(q) == "case"
+  if (any(named)) {
+    # a teaching case named that is not one, or named twice, is said
+    # (Gemini's GasEngineR audit, G5-04: each opened a new case in silence)
+    id <- q[named][[1]]
+    teaching <- gasLiveFromScenario(id)
+    if (is.null(teaching))
+      return(list(session = NULL, notes = sprintf("There is no teaching case \"%s\": a new case was started.",
+                                                  substr(paste(id, collapse = ""), 1, 60))))
+    notes <- if (sum(named) > 1 || length(id) > 1) "Only the first teaching case named was opened." else character(0)
+    return(list(session = teaching$session, notes = notes, at = 0, case = id[[1]]))
+  }
   gasLiveFromLink(search)
 }

@@ -316,7 +316,9 @@ Two limitations, both stated in the dialog:
 - **A falling target is held less tightly** than a rising or steady one.
   Across six cases measured in the reference patient it was held to within
   3 to 19% once the concentration had reached it, against about 5% for a
-  rising or steady target. Two rate changes per interval cannot follow a fall
+  rising or steady target, which can be overshot by up to 10% soon after the
+  first bolus (rechecked December 2026 for fentanyl, sufentanil and
+  propofol, after Devin's audit for Charles Minto). Two rate changes per interval cannot follow a fall
   as closely as continuous adjustment can. Those figures are what was
   measured, not a bound the search enforces, and another patient or another
   set of targets can do better or worse.

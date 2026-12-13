@@ -375,15 +375,84 @@ isValidReferenceTime <- function(reference) {
   !is.na(referenceMinutes(reference))
 }
 
+# The procedure start tidied for the box, or NULL to leave what was typed
+# alone.  The app writes the tidied form back into the Procedure start so
+# that "8:00" becomes "08:00"; the hazard is that it writes into a box the
+# user is still typing in, because hourMinute() reads an incomplete entry as
+# a complete time: "10:3" is a valid 10:03, so the fourth keystroke of
+# "10:30" was answered by "10:03" in the box, the caret jumped to the end,
+# and the fifth keystroke made "10:031".  Every one of the three round-2
+# auditors of the Connect Cloud soak found it independently, with the same
+# transposition each time -- ChatGPT "20:30" -> "20:03", Devin "09:30" ->
+# "09:03" (2 of 4 human-speed trials), Gemini "10:30" -> "10:03" -- and the
+# bare-digit form was an hour out as well, "100" reading as 01:00 while
+# "1000" was being typed.
+#
+# So only ONE shape is ever tidied: a single-digit hour with two minute
+# digits and nothing else ("8:00"), which is the case the tidying was added
+# for and the only form that cannot be the prefix of a different time.  A
+# minute field of one digit is someone mid-entry; the bare-digit, dotted
+# ("8.00") and am/pm forms are left exactly as typed, where they still read
+# correctly through hourMinute().  The rule is idempotent -- the tidied value
+# no longer matches it -- so an observer may write its answer back without
+# answering itself.
+procedureStartTidied <- function(typed) {
+  typed <- trimws(asScalarString(typed))
+  if (!grepl("^[0-9]:[0-9]{2}$", typed)) return(NULL)
+  minutes <- referenceMinutes(typed)
+  if (is.na(minutes)) return(NULL)
+  tidy <- deltaToClockTime(typed, 0)
+  if (!is.character(tidy) || length(tidy) != 1 || is.na(tidy) ||
+      identical(tidy, typed)) {
+    return(NULL)
+  }
+  tidy
+}
+
+# Is any of `times` a dose time the user typed as a clock time?  The dose
+# table keeps its times as typed (doseTableFormat()), and a switch of the
+# Time Display rewrites the unit, not the mode (rebaseDoseTimes() ends in
+# minutesToDisplayTime(m, to[["unit"]])), so a dose entered in elapsed time
+# is still a bare number in clock mode, where it reads as an offset from the
+# procedure start.  The colon is what separates the two.
+anyClockDoseTimes <- function(times) {
+  times <- trimws(as.character(times))
+  any(!is.na(times) & nzchar(times) & grepl(":", times, fixed = TRUE))
+}
+
 # Event times (minutes after the procedure start `old`) after the start
-# moves to `new`, as the dose table's times move: one in the 24 hours after
-# the start is a clock time there (minutesToEntryTime()), so it keeps its
-# clock time and is read against the new start as a dose's clock time is,
-# in the 24 hours after it (displayTimeToMinutes()); a later one is an
-# elapsed time there, and keeps it.  Moving the start and moving it back
-# leaves every time as it was.
-eventTimesForStart <- function(times, old, new) {
+# moves to `new`.
+#
+# An event is kept in minutes after the start, so it is anchored to the start
+# by construction, and `doses` -- the dose table's own Time strings -- decide
+# whether that anchor is what the user meant.  Where a dose was typed as a
+# clock time it keeps its wall clock when the start moves, and the events
+# must keep theirs with it, or the two part company: moving the start from
+# 08:00 to 07:30 put every event half an hour earlier against the doses
+# (Carbon's third UI audit, 2026-11-15, M2), which is what the clock mapping
+# below was built for.  Where no dose was typed as a clock time, every dose
+# is an offset from the start and stays where it is, and so must the events.
+#
+# With no `doses` the clock mapping is applied, which is what the callers
+# that reach this directly expect.  Steven L. Shafer, 2026-12-12, on Gemini's
+# round-1 F-02 of the Connect Cloud soak: "Yes, anchor it".  An event created
+# while the display was elapsed time never chose a clock time, and the rule
+# gave it one retroactively, so a physiology event at induction moved 12 to
+# 13 hours away from the doses it belonged with (765, 780 and 615 minutes in
+# its three reproductions, each of which this function returns to the
+# minute).  That is also the shape of his own report of events away from
+# time 0 that did not appear.  The event table keeps no record of the format
+# its times were typed in, as the dose table does, which is why the doses
+# answer for it.
+#
+# One in the 24 hours after the start is a clock time there
+# (minutesToEntryTime()), so it keeps its clock time and is read against the
+# new start as a dose's clock time is, in the 24 hours after it
+# (displayTimeToMinutes()); a later one is an elapsed time there, and keeps
+# it.  Moving the start and moving it back leaves every time as it was.
+eventTimesForStart <- function(times, old, new, doses = NULL) {
   times <- suppressWarnings(as.numeric(times))
+  if (!is.null(doses) && !anyClockDoseTimes(doses)) return(times)
   from <- referenceMinutes(old)
   to <- referenceMinutes(new)
   if (is.na(from) || is.na(to)) return(times)

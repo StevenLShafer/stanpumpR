@@ -503,7 +503,9 @@ Epstein's review) sets the share of each breath that exchanges no gas: 30 per
 cent normally (Nunn and Hill 1960), from 20 to 70 per cent. Above 30 per cent
 the excess is alveolar dead space, lungs that are ventilated and not
 perfused, which is what Trendelenburg or reverse Trendelenburg, a pulmonary
-embolism or a fall in cardiac output adds. It does three things:
+embolism or a fall in cardiac output adds. The slider is how it is added: the
+engine does not raise the dead space by itself when the cardiac output falls.
+It does three things:
 
 - the alveolar ventilation falls, (1 - dead space) times the ventilation
   delivered, so the arterial carbon dioxide rises and the agent washes in and
@@ -1121,7 +1123,8 @@ Shafer, 2 December 2026: "That was the whole idea of starting with arterial
 CO2 = 40"). stanpumpR has no spontaneous ventilation, so until the first
 ventilation row the lungs, the blood and the carbon dioxide are held as the
 run starts them, on room air at an arterial carbon dioxide of 40 mmHg, and
-an anesthetic set before then is not taken up. A dose table with gases and
+an anesthetic set before then is not taken up. A ventilator set to 0 at
+time 0 is apnea from the start, not a ventilator that starts later. A dose table with gases and
 no ventilation row at all cannot arise in the app, which adds one.
 
 **Where the arithmetic runs out: oxygen delivery below consumption.** The
@@ -1235,7 +1238,10 @@ pointer anywhere on that label shows what it recorded. An event already at
 that time is replaced. Apply is enabled only while the settings shown differ
 from those in force at the time typed, so to return to normal at 60 minutes,
 click Reset to normal, type 60 and click Apply. Loading a link or a teaching
-scenario puts the physiology in force at time 0 on the controls.
+scenario puts the physiology in force at time 0 on the controls. When you type
+a time, the controls show the physiology in force then, unless you have moved
+them since: an event recorded at a later time starts from what is in force
+there, so a change of one setting does not undo an earlier event's others.
 
 * physiology is **normal until the first event** (every multiple at 1,
   37 °C, sea level, a tracheal tube), and steps to each event's settings at

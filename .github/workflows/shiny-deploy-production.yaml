@@ -1,15 +1,32 @@
 # Workflow derived from https://github.com/r-lib/actions/tree/v2/examples
 # see https://www.tidyverse.org/blog/2022/06/actions-2-0-0/ for info on setup-r-dependencies@v2
 #
-# Production deploys once R-CMD-check has passed on a push to master (the
-# workflow_run trigger), and installs exactly the commit that was checked.
-# Until 2026-10-14 the deploy started on the push itself, in parallel with the
-# check, so a commit could reach production before, or without, a green check;
-# and it installed the default branch at install time rather than the
-# checked-out commit, so a merge in the meantime could put a different revision
-# in the live package than in the deployment run.  A manual run
-# (workflow_dispatch) deploys the commit it is run on, unchecked, for the case
-# where the check is red for a reason unrelated to the app.  The deployed
+# Production deploys on a manual run (workflow_dispatch), which installs
+# exactly the commit the run was started on, once that commit's own
+# R-CMD-check has passed; the `force` input deploys it without waiting, for
+# the case where the check is red for a reason unrelated to the app.
+#
+# Until 2026-12-10 every push to master deployed as soon as its check passed
+# (the workflow_run trigger).  Master merges about twenty times a day, 84% of
+# them in waking hours, and every deploy destroys every live session on
+# shinyapps.io, which is what a user teaching from the app reported as being
+# cut off from the server (Thomas Henthorn, through Shafer, 2026-12-08).
+# While stanpumpR is tried on Posit Connect Cloud (Shafer, 2026-12-10:
+# "develop for a month or two on Connect Cloud, but never update the stanpumpR
+# on shinyapps.  Perhaps once a month we would redeploy the current master"),
+# master deploys there and this workflow is run by hand about once a month, so
+# production is interrupted once a month rather than twenty times a day.  The
+# push trigger is kept, gated on the Actions variable DEPLOY_ON_PUSH: set it
+# to "true" to deploy every passing commit again, with no change here.  The
+# steps below, and the walk that chooses a commit, are unchanged and are what
+# that variable turns back on.
+#
+# The deploy itself is as it was.  Until 2026-10-14 it started on the push
+# itself, in parallel with the check, so a commit could reach production
+# before, or without, a green check; and it installed the default branch at
+# install time rather than the checked-out commit, so a merge in the meantime
+# could put a different revision in the live package than in the deployment
+# run.  The deployed
 # commit is written into config.yml (`commit`), which the app shows in its
 # debug log and the Source link's tooltip (stanpumpRBuild()); shinyapps.io
 # installs the package from the manifest, so the DESCRIPTION's RemoteSha is
@@ -37,11 +54,18 @@ on:
     types: [completed]
     branches: [main, master]
   workflow_dispatch:
+    inputs:
+      force:
+        description: "Deploy even if the commit's check has not passed"
+        type: boolean
+        default: false
 
 name: Deployment Production
 
 permissions:
   contents: read
+  # the first step reads the checks' runs and this workflow's manual runs
+  actions: read
 
 # One production application, so one group for every run that targets it.  See
 # the note in shiny-pr-2-deploy.yaml: shinyapps.io returns HTTP 409 if a deploy
@@ -56,7 +80,8 @@ jobs:
     # to master deploys.
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
+      (vars.DEPLOY_ON_PUSH == 'true' &&
+       github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push')
     runs-on: ubuntu-24.04
     environment:
@@ -69,49 +94,149 @@ jobs:
       # first step.
       TRIGGER_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
-      # Only the tip of master is deployed from a check.  The checks of two
-      # pushes can finish in either order, and a check of an older commit
-      # finishing after a newer one had deployed put the older commit back
-      # on production (2026-11-17: a12c694 over 173e306; Carbon's repository
-      # audit, 2026-11-18).  But a run for an older commit cannot simply stop:
-      # the concurrency group keeps one run waiting, and a newer waiting run
-      # cancels the one before it, so the tip's own deploy, waiting behind a
-      # deploy in progress, was cancelled by an older commit's run that
-      # arrived after it, which then deployed nothing, and production stayed
-      # behind with every run green (Carbon's second repository audit,
-      # 2026-11-19, A2-F20).  So a run for an older commit deploys the tip
-      # when the tip's own check has already passed, and stops only while
-      # that check is still running (its own run deploys it) or if it failed.
-      # A manual run deploys the commit it was run on.
+      # A run deploys the newest commit on master whose own check has
+      # passed, never an older one than a run before it deployed.
+      #
+      # History.  Until 2026-11-18 a run deployed the commit whose check had
+      # started it, and the checks of two pushes can finish in either order,
+      # so a check of an older commit finishing after a newer one had
+      # deployed put the older commit back on production (2026-11-17: a12c694
+      # over 173e306; Carbon's repository audit, 2026-11-18).  From then a run
+      # deployed only the tip, and a run for an older commit deployed the tip
+      # when the tip's own check had passed and otherwise nothing (Carbon's
+      # second repository audit, 2026-11-19, A2-F20: the concurrency group
+      # keeps one run waiting, and a newer waiting run cancels the one before
+      # it).  That starved production whenever pull requests merged faster
+      # than the check runs (35 to 55 minutes): on 2026-12-08 and 2026-12-09
+      # every run found a newer tip still being checked, and nothing was
+      # deployed for more than five hours with every check green.
+      #
+      # So a run walks master from its tip back to the commit whose check
+      # started it and deploys the first commit whose own check, on a push,
+      # completed with success.  Only a commit that passed its own check is
+      # ever deployed, as before.  It never goes backwards: a later run's
+      # walk covers every commit an earlier run could have chosen (either
+      # its range starts at or before that commit, or it starts after it),
+      # and a check that has passed stays passed (any attempt of it: a rerun
+      # does not take a pass back), so a run that was cancelled while
+      # waiting loses nothing.  Nor does a run go back past a commit put on
+      # production by hand: it deploys nothing instead (Devin and CodeRabbit
+      # on PR 1247).  A request that fails stops the run, deploying nothing.  The commit whose check
+      # started the run passed (the job's condition), so the walk always
+      # finds one, unless that commit is no longer on master, when the run
+      # deploys nothing.  A manual run deploys the commit it was run on.
       - name: Choose the commit to deploy
         id: tip
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BRANCH: ${{ github.event.workflow_run.head_branch }}
-          CHECK_WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+          CHECK_WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id || 'check-standard.yaml' }}
+          FORCE: ${{ inputs.force }}
+          # the step below that runs only when the chooser says current=true
+          DEPLOY_STEP: Record the commit being deployed
         run: |
+          set -euo pipefail
           deploy() {
             echo "current=true" >> "$GITHUB_OUTPUT"
             echo "sha=$1" >> "$GITHUB_OUTPUT"
             echo "DEPLOY_SHA=$1" >> "$GITHUB_ENV"
           }
+          # A commit's check passed if any attempt of any run of it on a
+          # push succeeded: a rerun in progress, or one that failed, does
+          # not take back a pass that may already be on production (Devin
+          # and CodeRabbit on PR 1247)
+          # (it sets `ok` and is called as a plain command, so that `set -e`
+          # stops the step on a failed request, which an `if` would not)
+          passed() {
+            local runs id attempt state k c
+            ok=0
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$CHECK_WORKFLOW_ID/runs?head_sha=$1&event=push&per_page=100" --jq '.workflow_runs[] | "\(.id) \(.run_attempt) \(.status) \(.conclusion)"')
+            while read -r id attempt state; do
+              [ -n "$id" ] || continue
+              if [ "$state" = "completed success" ]; then ok=1; return; fi
+              for (( k=attempt-1; k>=1; k-- )); do
+                c=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/attempts/$k" --jq .conclusion)
+                if [ "$c" = success ]; then ok=1; return; fi
+              done
+            done <<< "$runs"
+          }
+          # A manual run deploys the commit it was run on, once that commit's
+          # own check has passed; with `force`, without waiting for it, for
+          # the case where the check is red for a reason unrelated to the app.
           if [ "$GITHUB_EVENT_NAME" != "workflow_run" ]; then
-            deploy "$TRIGGER_SHA"; exit 0
+            if [ "${FORCE:-false}" = "true" ]; then
+              echo "Manual run, forced: deploying ${TRIGGER_SHA::7} without waiting for its check." | tee -a "$GITHUB_STEP_SUMMARY"
+              deploy "$TRIGGER_SHA"; exit 0
+            fi
+            passed "$TRIGGER_SHA"
+            if [ "$ok" = 1 ]; then
+              echo "Manual run: deploying ${TRIGGER_SHA::7}, whose check has passed." | tee -a "$GITHUB_STEP_SUMMARY"
+              deploy "$TRIGGER_SHA"; exit 0
+            fi
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "${TRIGGER_SHA::7} has not passed its check: nothing deployed.  Wait for the check, or run this workflow again with 'force'." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
           tip=$(gh api "repos/$GITHUB_REPOSITORY/commits/$BRANCH" --jq .sha)
           if [ "$tip" = "$TRIGGER_SHA" ]; then
             deploy "$tip"; exit 0
           fi
-          # The tip's own check, on a push: its latest run's status and conclusion
-          state=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$CHECK_WORKFLOW_ID/runs?head_sha=$tip&event=push&per_page=1" --jq '.workflow_runs[0] | "\(.status) \(.conclusion)"')
-          if [ "$state" = "completed success" ]; then
-            echo "$BRANCH is now at ${tip::7}, past ${TRIGGER_SHA::7}, and its check has passed: deploying ${tip::7}." | tee -a "$GITHUB_STEP_SUMMARY"
-            deploy "$tip"
-          else
+          # The commits after the trigger up to the tip, oldest first; the
+          # trigger must be an ancestor of the tip
+          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$TRIGGER_SHA...$tip" --jq .status)
+          if [ "$status" != "ahead" ]; then
             echo "current=false" >> "$GITHUB_OUTPUT"
-            echo "$BRANCH is now at ${tip::7}, past ${TRIGGER_SHA::7}; its check is '${state:-not started}', and its own run deploys it if it passes." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "${TRIGGER_SHA::7} is not an ancestor of $BRANCH (${tip::7}; compare: $status): nothing deployed." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
+          # every page, and a failed request stops the step (Devin and
+          # CodeRabbit on PR 1247: process substitution hid a failure, and
+          # one page holds at most 250 commits)
+          listing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/compare/$TRIGGER_SHA...$tip" --jq '.commits[].sha')
+          if [ -z "$listing" ]; then
+            echo "::error::The comparison says ${TRIGGER_SHA::7} is behind ${tip::7} but lists no commits."
+            exit 1
+          fi
+          mapfile -t newer <<< "$listing"
+          # A commit put on production by hand.  A manual run that succeeded
+          # is not enough: since one on a commit whose check has not passed
+          # succeeds without deploying, its head SHA would otherwise read as
+          # a release and block an older passing commit from advancing
+          # production (Devin on PR 1259).  So each candidate is confirmed
+          # against its run's own "$DEPLOY_STEP" step, which runs only where
+          # the chooser said current=true, and a SHA with several runs counts
+          # if any of them deployed.
+          manual=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/shiny-deploy-production.yaml/runs?event=workflow_dispatch&status=success&per_page=100" --jq '.workflow_runs[] | "\(.head_sha) \(.id)"')
+          # (it sets `hand` and is called as a plain command, so that `set -e`
+          # stops the step on a failed request, which an `if` would not)
+          deployedByHand() {
+            local s id steps
+            hand=0
+            while read -r s id; do
+              [ -n "${id:-}" ] || continue
+              [ "$s" = "$1" ] || continue
+              steps=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '.jobs[].steps[]? | "\(.name)=\(.conclusion)"')
+              if grep -qxF "$DEPLOY_STEP=success" <<< "$steps"; then hand=1; return; fi
+            done <<< "$manual"
+          }
+          for (( i=${#newer[@]}-1; i>=0; i-- )); do
+            sha=${newer[$i]}
+            passed "$sha"
+            if [ "$ok" = 1 ]; then
+              echo "$BRANCH is at ${tip::7}; the newest commit whose check has passed is ${sha::7}: deploying it." | tee -a "$GITHUB_STEP_SUMMARY"
+              deploy "$sha"; exit 0
+            fi
+            # never back past a commit put on production by hand
+            deployedByHand "$sha"
+            if [ "$hand" = 1 ]; then
+              echo "current=false" >> "$GITHUB_OUTPUT"
+              echo "${sha::7}, newer than ${TRIGGER_SHA::7}, was deployed by hand: nothing deployed." | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
+          echo "$BRANCH is at ${tip::7}; no commit after ${TRIGGER_SHA::7} has passed its check yet: deploying ${TRIGGER_SHA::7}, whose check has." | tee -a "$GITHUB_STEP_SUMMARY"
+          deploy "$TRIGGER_SHA"
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         if: steps.tip.outputs.current == 'true'
@@ -183,6 +308,10 @@ jobs:
           # GasEngineR's address, for the Export panel's "Continue in
           # GasEngineR" (R/gasEngineLink.R); no link where it is not set
           GASENGINE_URL: ${{ vars.GASENGINE_URL }}
+          # The notice before a deployment (R/session-restore.R): the address
+          # the page polls for a coming deployment.  No notice and no outbound
+          # request where it is not set.
+          DEPLOY_NOTICE_URL: ${{ vars.DEPLOY_NOTICE_URL }}
           # Read with Sys.getenv(), never pasted into the R source as string
           # literals, where a quote or backslash in a secret broke the script
           # (Carbon's repository audit, 2026-11-18)
@@ -216,6 +345,8 @@ jobs:
           rm(key)
           if (grepl("^https://", Sys.getenv("GASENGINE_URL")))
             shinyConfig$default$gas_engine_url <- Sys.getenv("GASENGINE_URL")
+          if (grepl("^https://", Sys.getenv("DEPLOY_NOTICE_URL")))
+            shinyConfig$default$deploy_notice_url <- Sys.getenv("DEPLOY_NOTICE_URL")
           yaml::write_yaml(shinyConfig, "config.yml", fileEncoding = "UTF-8")
           # The help search index, beside config.yml, if its step built it
           index <- "help-search-index.rds"
@@ -241,10 +372,17 @@ jobs:
           SHINY_TOKEN: ${{ secrets.SHINY_TOKEN }}
           SHINY_SECRET: ${{ secrets.SHINY_SECRET }}
           GASENGINE_APP_NAME: ${{ vars.GASENGINE_APP_NAME }}
+          GASENGINE_URL: ${{ vars.GASENGINE_URL }}
           SHINY_ACCOUNT: ${{ vars.SHINY_ACCOUNT }}
         run: |
           dir.create("gasengine", showWarnings = FALSE)
           file.copy(system.file("gasengine", "app.R", package = "stanpumpR"), "gasengine/app.R", overwrite = TRUE)
+          # The address GasEngineR is published at, which its shared links
+          # name (gasenginer.io frames the shinyapps.io app; Gemini's
+          # GasEngineR audit, G5-03)
+          if (grepl("^https://[^\\s\"']+$", Sys.getenv("GASENGINE_URL")))
+            writeLines(c(sprintf("options(stanpumpR.gasEnginePublicUrl = %s)", deparse(Sys.getenv("GASENGINE_URL"))),
+                         readLines("gasengine/app.R")), "gasengine/app.R")
           rsconnect::setAccountInfo(Sys.getenv("SHINY_ACCOUNT"), Sys.getenv("SHINY_TOKEN"), Sys.getenv("SHINY_SECRET"))
           rsconnect::deployApp(
             appName = Sys.getenv("GASENGINE_APP_NAME"), account = Sys.getenv("SHINY_ACCOUNT"),

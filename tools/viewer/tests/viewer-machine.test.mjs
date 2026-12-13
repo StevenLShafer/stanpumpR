@@ -199,7 +199,7 @@ test('m opens the machine screen in a window of its own, which shows the run\'s 
   assert.equal(s.clock, hms(T));
   assert.deepEqual(s.gases, [[m.gases[0].inspired[i].toFixed(0), m.gases[0].expired[i].toFixed(0)], ['0', '0'],
     [m.gases[2].inspired[i].toFixed(1), m.gases[2].expired[i].toFixed(1)]]);
-  assert.equal(s.mac, m.mac[i].toFixed(1));
+  assert.equal(s.mac, m.mac[i].toFixed(2));       // two decimals (Epstein, 2026-12-09)
   assert.match(s.macLabel, /^Age 40\s+Temp 37$/);
   assert.equal(s.et, m.etCO2[i].toFixed(0));
   assert.equal(s.inCO2, '0');
@@ -523,10 +523,13 @@ test('a live run\'s machine screen, in a frame, sends its settings to the host a
   await click('vaporizer', null, 1);
   await frame.evaluate(() => Machine.dial.chip.click());
   await click('vaporizer', null, 1);
-  await page.waitForFunction('window.controls.length >= 6');
+  // Sent once the buttons are left alone, one control per setting: the
+  // sevoflurane opened and closed again is sent as its last value
+  // (Epstein, 2026-12-09: a hold or a double click is one change)
+  await page.waitForFunction('window.controls.length >= 5');
   const sent = await page.evaluate(() => window.controls.map(c => [c.setting, c.value, Math.round(c.time)]));
   assert.deepEqual(sent, [['oxygen', 3.5, 100], ['air', 2.5, 100], ['ventilation', 6.5, 100],
-                          ['sevoflurane', 3.5, 100], ['sevoflurane', 0, 100], ['desflurane', 1, 100]]);
+                          ['sevoflurane', 0, 100], ['desflurane', 1, 100]]);
   // What was asked for shows at once
   const shown = await frame.evaluate(() => ({ flows: Machine.tubes.map(x => [x.f.gas, x.value.textContent]),
     vent: Machine.ventSet.textContent, dial: Machine.dial.value.textContent, gas: Machine.dial.gas }));
@@ -567,8 +570,28 @@ test('a live run\'s machine screen, in a frame, sends its settings to the host a
   // The steps land on the marks and stop at the limits
   const steps = await frame.evaluate(() => [machineStep(0.9, 1, 'flow'), machineStep(1, 1, 'flow'), machineStep(1, -1, 'flow'),
     machineStep(0, -1, 'flow'), machineStep(15, 1, 'flow'), machineStep(17, 1, 'vaporizer', 'desflurane'),
-    machineStep(18, 1, 'vaporizer', 'desflurane'), machineStep(8, 1, 'vaporizer', 'sevoflurane')]);
-  assert.deepEqual(steps, [1, 1.5, 0.9, 0, 15, 18, 18, 8]);
+    machineStep(18, 1, 'vaporizer', 'desflurane'), machineStep(8, 1, 'vaporizer', 'sevoflurane'),
+    // from between marks, to the nearer side's (Gemini's GasEngineR audit, G1-04)
+    machineStep(6.2, -1, 'flow'), machineStep(6.2, 1, 'flow'), machineStep(6.2, -1, 'ventilation')]);
+  assert.deepEqual(steps, [1, 1.5, 0.9, 0, 15, 18, 18, 8, 6, 6.5, 6]);
+  // A new case shows its own vaporizer, not the agent chosen on the case
+  // before (Codex's GasEngineR audit, G1-02: Des 0.0 on a case on sevoflurane)
+  assert.equal(await frame.evaluate(() => Machine.agent), 'desflurane');
+  await frame.evaluate(run => { Player.load(run); Player.pause(); Player.seek(100); }, live);
+  assert.equal(await frame.evaluate(() => Machine.agent), null);
+  assert.equal(await frame.evaluate(() => Machine.dial.gas), 'sevoflurane');
+  // A setting asked for between two samples is read at the first sample at
+  // or after it, where the run carries it: it was read at the sample before
+  // and stayed pending for good (Gemini's GasEngineR audit, G1-02)
+  const pendingLeft = await frame.evaluate(() => {
+    const r = JSON.parse(JSON.stringify(Player.run)), i = 5;
+    const f = r.machine.flows.find(x => x.gas === 'oxygen');
+    f.flow = f.flow.map((v, j) => j > i ? 4.5 : v);
+    Machine.pending = { oxygen: 4.5 }; Machine.pendingAt = { oxygen: (r.t[i] + r.t[i + 1]) / 2 };
+    Machine.setRun(r, true);
+    return Object.keys(Machine.pending);
+  });
+  assert.deepEqual(pendingLeft, []);
   // A run that is not live has no controls
   await frame.evaluate(run => Player.load(run), MACHINE);
   await frame.evaluate(() => { Machine.build(); });
@@ -635,13 +658,57 @@ test('the Graphs button opens the graphs in a window that plays in step', { skip
   assertClean(page, comp);
 });
 
+// Charles Minto and Devin, 2026-12-12: the picture was 14 px taller than its
+// window (a gap below the last row, and an inline svg's baseline), so where a
+// scroll bar takes room (Windows) it came and went on alternate frames while a
+// run played, every graph drawn at two heights
+test('the graphs fit their window, so no scroll bar comes and goes', { skip }, async t => {
+  const page = await open(t, MACHINE, '?t=1&view=graphs');
+  for (const [width, height] of [[1280, 800], [1280, 1100], [900, 700]]) {
+    await page.setViewport({ width, height });
+    await page.waitForFunction('Graphs.shown && Graphs.trends');
+    await page.evaluate(() => Graphs.resize());
+    const m = await page.evaluate(() => {
+      const el = document.getElementById('graphs'), svg = el.querySelector('svg');
+      return { client: el.clientHeight, scroll: el.scrollHeight, svg: +svg.getAttribute('height'),
+        x: getComputedStyle(el).overflowX, d: getComputedStyle(svg).display, sw: el.scrollWidth, cw: el.clientWidth };
+    });
+    assert.equal(m.x, 'hidden');
+    assert.equal(m.d, 'block');
+    assert.ok(m.sw <= m.cw, `no sideways overflow at ${width} x ${height}`);
+    // where every graph fits at its least height, the picture is the window's height exactly
+    if (m.svg === m.client) assert.equal(m.scroll, m.client, `no overflow at ${width} x ${height}`);
+    else assert.ok(m.svg > m.client, 'the picture is never shorter than its window');
+  }
+  assertClean(page);
+});
+
+// Charles Minto, 2026-12-12: in a window shorter than the help card, the
+// card ran off the bottom and could not be scrolled
+test('the help card fits a short window and scrolls', { skip }, async t => {
+  const page = await open(t, MACHINE);
+  await page.setViewport({ width: 760, height: 380 });
+  await page.keyboard.press('h');
+  await page.waitForFunction('document.getElementById("help").classList.contains("show")');
+  const m = await page.evaluate(() => {
+    const c = document.querySelector('#help .card'), r = c.getBoundingClientRect();
+    return { top: r.top, bottom: r.bottom, h: innerHeight, scroll: c.scrollHeight, client: c.clientHeight };
+  });
+  assert.ok(m.top >= 0 && m.bottom <= m.h, `the card runs from ${m.top} to ${m.bottom} in a window ${m.h} px tall`);
+  assert.ok(m.scroll > m.client, 'the card scrolls to show the rest');
+  await page.evaluate(() => { const c = document.querySelector('#help .card'); c.scrollTop = c.scrollHeight; });
+  const end = await page.evaluate(() => { const c = document.querySelector('#help .card'); return c.scrollTop + c.clientHeight >= c.scrollHeight - 1; });
+  assert.ok(end, 'its foot can be scrolled into view');
+  assertClean(page);
+});
+
 test('a live run draws what lies ahead of the time shown fainter', { skip }, async t => {
   const live = { ...MACHINE, live: { top: 8, flow: 500 } };
   const page = await open(t, live, '?t=1&view=graphs');
   await page.waitForFunction('Graphs.shown && Graphs.trends');
   await page.evaluate(() => { Player.pause(); Player.seek(Player.run.t[Player.run.t.length - 1] / 4); });
   await page.waitForFunction('document.querySelectorAll("#graphs rect.ahead").length > 0');
-  assert.match(await page.$eval('#graphs .gtitle', e => e.textContent), /worked out ahead/);
+  assert.match(await page.$eval('#graphs .gtitle', e => e.textContent), /next few minutes if nothing is changed/);
   assertClean(page);
 });
 
@@ -691,9 +758,12 @@ test('the machine screen\'s clock is not under the window buttons', { skip }, as
     await wait(200);
     const gap = await page.evaluate(() => {
       const c = Machine.page.querySelector('.mclock').getBoundingClientRect();
-      const lefts = ['newWindow', 'machineWindow', 'graphsWindow'].map(id => document.getElementById(id))
-        .filter(b => !b.hidden && getComputedStyle(b).display !== 'none').map(b => b.getBoundingClientRect().left);
-      return Math.min(...lefts) - c.right;
+      const bs = ['newWindow', 'machineWindow', 'graphsWindow'].map(id => document.getElementById(id))
+        .filter(b => !b.hidden && getComputedStyle(b).display !== 'none').map(b => b.getBoundingClientRect());
+      // a clock below the buttons is not under them (the screen drawn below
+      // them keeps its whole header; Gemini's GasEngineR audit, G6-04)
+      if (c.top >= Math.max(...bs.map(b => b.bottom))) return 0;
+      return Math.min(...bs.map(b => b.left)) - c.right;
     });
     assert.ok(gap >= 0, `the clock runs ${-gap} px under the buttons at ${width} px`);
   }
@@ -750,9 +820,12 @@ test('an alarm stays in the banner across a rebuild, and the graphs escape a run
 
 // Tile (Steven L. Shafer, 2026-12-08): in GasEngineR only (its frame's address
 // carries tile=1), one button puts the four windows in the quarters of the
-// screen: the controller upper left, 2D upper right, 3D lower left, graphs
-// lower right. A second click opens nothing new.
-test('the tile button, in GasEngineR only, opens 2D, 3D and graphs in three quarters of the screen', { skip }, async t => {
+// screen: the machine screen upper left, 2D upper right, 3D lower left,
+// graphs lower right. The machine screen is a window of its own, scaled to its
+// quarter without its title (Shafer, 2026-12-09: GasEngineR's tab cannot be
+// moved or sized, and in the upper left it broke the symmetry). A second
+// click opens nothing new.
+test('the tile button, in GasEngineR only, opens the machine, 2D, 3D and graphs in the four quarters of the screen', { skip }, async t => {
   const plain = await open(t, MACHINE, '?t=1&view=machine');
   assert.equal(await plain.evaluate(() => document.getElementById('tileWindows').hidden), true, 'a tile button outside GasEngineR');
   const drug = await open(t, DRUG, '?t=1&tile=1');
@@ -775,16 +848,13 @@ test('the tile button, in GasEngineR only, opens 2D, 3D and graphs in three quar
   const onTarget = async x => { if (x.opener() === page.target()) opened.push(x); };
   browser.on('targetcreated', onTarget);
   t.after(() => browser.off('targetcreated', onTarget));
-  // switched to 2D first: Tile puts the machine back (CodeRabbit on PR 1235)
-  await page.evaluate(() => Player.setView('2d'));
   await page.bringToFront();
   await page.click('#tileWindows');
-  assert.equal(await page.evaluate(() => Player.view), 'machine');
-  // three windows load at once, one of them 3D in software WebGL: on CI's
+  // four windows load at once, one of them 3D in software WebGL: on CI's
   // runners that takes several times as long as here, so wait longer and say
   // which window did not answer
   try {
-    await page.waitForFunction('Companions.list.filter(c => c.ready).length === 3', { timeout: 60000 });
+    await page.waitForFunction('Companions.list.filter(c => c.ready).length === 4', { timeout: 60000 });
   } catch (err) {
     const state = await page.evaluate(() => JSON.stringify(Companions.list.map(c => ({ view: c.view, ready: c.ready, closed: c.win.closed }))));
     throw new Error(`the tiled windows did not all answer: ${state} (${opened.length} opened)`);
@@ -792,25 +862,251 @@ test('the tile button, in GasEngineR only, opens 2D, 3D and graphs in three quar
   for (const x of opened) { const p = await x.page(); if (p) t.after(() => p.close().catch(() => {})); }
   const s = await page.evaluate(() => ({ asked: window.asked, quarters: Companions.quarters(),
     views: Companions.list.map(c => c.view) }));
-  assert.deepEqual(s.views, ['2d', '3d', 'graphs']);
+  assert.deepEqual(s.views, ['machine', '2d', '3d', 'graphs']);
   const q = s.quarters;
   assert.equal(q[1].x, q[0].x + q[0].w); assert.equal(q[2].y, q[0].y + q[0].h);
   s.asked.forEach((a, i) => {
-    const p = q[i + 1];
+    const p = q[i];
     assert.equal(a.features, `width=${p.w},height=${p.h},left=${p.x},top=${p.y}`, `the ${a.view} window's quarter`);
   });
-  // a second click: the same three, put back in their quarters, no new window
+  // the machine window: no title, and the whole screen inside the window
+  const mtoken = await page.evaluate(() => Companions.list.find(c => c.slot === 1).token);
+  const mpage = await Promise.all(opened.map(x => x.page())).then(ps => ps.find(p => p && p.url().includes(mtoken)));
+  await mpage.waitForFunction(() => Player.view === 'machine' && !!document.querySelector('#machine .mpage'));
+  const m = await mpage.evaluate(() => {
+    const r = document.querySelector('#machine .mpage').getBoundingClientRect();
+    return { title: document.querySelector('#machine .mtitle').hidden,
+      inside: r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 };
+  });
+  assert.deepEqual(m, { title: true, inside: true });
+  // a second click: the same four, put back in their quarters, no new window
   await page.click('#tileWindows');
   await wait(600);
-  assert.equal(await page.evaluate(() => [window.asked.length, Companions.list.length].join()), '3,3');
+  assert.equal(await page.evaluate(() => [window.asked.length, Companions.list.length].join()), '4,4');
   // the 3D window switched to 2D (v): a third click moves it back to its
   // quarter and opens no second 3D window (Devin's review of PR 1235)
-  const three = await page.evaluate(() => Companions.list.find(c => c.slot === 2).token);
+  const three = await page.evaluate(() => Companions.list.find(c => c.slot === 3).token);
   const threePage = await Promise.all(opened.map(x => x.page())).then(ps => ps.find(p => p && p.url().includes(three)));
   await threePage.evaluate(() => Player.setView('2d'));
   await page.waitForFunction(tk => Companions.list.find(c => c.token === tk).view === '2d', {}, three);
   await page.click('#tileWindows');
   await wait(600);
-  assert.equal(await page.evaluate(() => [window.asked.length, Companions.list.length, Companions.list.map(c => c.slot).join('')].join()), '3,3,123');
+  assert.equal(await page.evaluate(() => [window.asked.length, Companions.list.length, Companions.list.map(c => c.slot).join('')].join()), '4,4,1234');
+  // ... and shows its own view again, so the three views are there (Gemini's
+  // GasEngineR audit, G6-03: Tile left two of one view and none of another)
+  await threePage.waitForFunction(() => Player.view === '3d');
+  assert.deepEqual(await page.evaluate(() => Companions.list.map(c => c.view).sort()), ['2d', '3d', 'graphs', 'machine']);
+  assertClean(page);
+});
+
+// Richard Epstein's first impressions of GasEngineR (2026-12-09): a held ▲▼
+// repeats and a double click goes to 0 or the maximum, each sent as one
+// change; the oxygen ratio controller; the hypoxia stop said on the screen,
+// the capnogram cleared; "Too little O₂" and the fresh gas use explained
+test('a live machine screen: hold, double click, the oxygen ratio, the hypoxia stop', { skip }, async t => {
+  const page = await open(t, null);
+  const live = { ...MACHINE, live: { top: 8, flow: 50, stop: 400 } };
+  await page.evaluate(run => new Promise(resolve => {
+    window.controls = [];
+    window.addEventListener('message', e => {
+      const f = document.getElementById('live');
+      if (!f || e.source !== f.contentWindow) return;
+      if (e.data.type === 'stanpumpR-viewer-ready') { f.contentWindow.postMessage({ type: 'stanpumpR-viewer-run', run }, location.origin); resolve(); }
+      if (e.data.type === 'stanpumpR-viewer-control') window.controls.push(e.data.control);
+    });
+    const f = document.createElement('iframe');
+    f.id = 'live'; f.style.width = '1250px'; f.style.height = '780px';
+    f.src = location.pathname + '?t=9&view=machine';
+    document.body.appendChild(f);
+  }), live);
+  const frame = page.frames().find(f => f.url().includes('t=9'));
+  await frame.waitForFunction('Player.run && Machine.built');
+  await frame.evaluate(() => { Player.pause(); Player.seek(100); });
+  const button = (kind, gas, dir) => `#machine .mctl button[data-kind="${kind}"][data-dir="${dir}"]${gas ? `[data-gas="${gas}"]` : ''}`;
+  const tube = gas => frame.evaluate(g => Machine.tubes.find(x => x.f.gas === g).value.textContent, gas);
+  // Held: the ventilation steps on while the button is down, and one control is sent
+  await frame.evaluate(sel => document.querySelector(sel).dispatchEvent(new PointerEvent('pointerdown', { button: 0, bubbles: true })), button('ventilation', null, 1));
+  await page.evaluate(() => new Promise(r => setTimeout(r, 900)));
+  await frame.evaluate(sel => document.querySelector(sel).dispatchEvent(new PointerEvent('pointerup', { bubbles: true })), button('ventilation', null, 1));
+  await page.waitForFunction('window.controls.length >= 1');
+  await page.evaluate(() => new Promise(r => setTimeout(r, 500)));
+  const held = await page.evaluate(() => window.controls.map(c => [c.setting, c.value]));
+  assert.equal(held.length, 1);
+  assert.equal(held[0][0], 'ventilation');
+  assert.ok(held[0][1] >= 8, `held to ${held[0][1]}`);
+  // A double click on nitrous oxide's ▲: 15 L/min, and the oxygen ratio
+  // controller takes oxygen up to 5 L/min, shown and left to the host
+  await frame.evaluate(sel => document.querySelector(sel).dispatchEvent(new MouseEvent('dblclick', { bubbles: true })), button('flow', 'nitrousOxide', 1));
+  await page.waitForFunction('window.controls.length >= 2');
+  await page.evaluate(() => new Promise(r => setTimeout(r, 500)));
+  assert.deepEqual(await page.evaluate(() => window.controls.slice(1).map(c => [c.setting, c.value])), [['nitrousOxide', 15]]);
+  assert.equal(await tube('nitrousOxide'), '15.00');
+  assert.equal(await tube('oxygen'), '5.00');
+  // oxygen lowered takes nitrous oxide down: 0 by a double click, so none
+  await frame.evaluate(sel => document.querySelector(sel).dispatchEvent(new MouseEvent('dblclick', { bubbles: true })), button('flow', 'oxygen', -1));
+  await page.waitForFunction('window.controls.length >= 3');
+  assert.equal(await tube('nitrousOxide'), '0.00');
+  assert.equal(await frame.evaluate(() => machineOxygenFloor(0.4)), 0.2);
+  assert.equal(await frame.evaluate(() => machineN2OCeiling(0.1)), 0.3);
+  // No oxygen in the fresh gas against 0.26 L/min taken up, once the air is off too
+  await frame.evaluate(sel => document.querySelector(sel).dispatchEvent(new MouseEvent('dblclick', { bubbles: true })), button('flow', 'air', -1));
+  await page.waitForFunction('window.controls.length >= 4');
+  assert.equal(await frame.evaluate(() => Machine.status.textContent), 'Too little O₂');
+  assert.match(await frame.evaluate(() => Machine.status.title), /oxygen the patient takes up/);
+  assert.match(await frame.evaluate(() => Machine.status.closest('section').title), /gas loss/);
+  // MAC to two decimals
+  assert.match(await frame.evaluate(() => Machine.macValue.textContent), /^\d\.\d\d$/);
+  // Past the stop: said across the screen, the capnogram cleared and still,
+  // the controls inert; back before it, the screen as it was
+  const stopShown = () => frame.evaluate(() => { const b = document.querySelector('#machine .mstopped'); return !!b && !b.hidden && b.offsetHeight > 0; });
+  assert.equal(await stopShown(), false);
+  await frame.evaluate(() => { Player.seek(Player.run.live.stop + 5); Machine.frame(1000, true); Machine.frame(2000, true); });
+  assert.equal(await stopShown(), true);
+  assert.match(await frame.evaluate(() => document.querySelector('#machine .mstopped').textContent), /unsustainable hypoxia/);
+  assert.equal(await frame.evaluate(() => Machine.lastBin), -1);
+  const before = await page.evaluate(() => window.controls.length);
+  await frame.evaluate(sel => document.querySelector(sel).click(), button('flow', 'air', 1));
+  await page.evaluate(() => new Promise(r => setTimeout(r, 500)));
+  assert.equal(await page.evaluate(() => window.controls.length), before);
+  await frame.evaluate(() => Player.seek(100));
+  assert.equal(await stopShown(), false);
+});
+
+// Steven L. Shafer, 2026-12-10: one volatile agent for the case, the others
+// gone from the vaporizer once it is chosen; and on the machine screen itself
+// the corner's machine button opens the 2D view, not a second machine screen
+test('a live machine screen keeps one volatile agent, and its corner opens the 2D view', { skip }, async t => {
+  const page = await open(t, null);
+  const live = { ...MACHINE, live: { top: 8, flow: 50 } };
+  live.machine = { ...MACHINE.machine,
+    vaporizers: [{ gas: 'sevoflurane', label: 'Sevo', setting: MACHINE.machine.vaporizers[0].setting },
+                 { gas: 'desflurane', label: 'Des', setting: MACHINE.t.map(() => 0) }] };
+  await page.evaluate(run => new Promise(resolve => {
+    window.addEventListener('message', e => {
+      const f = document.getElementById('live');
+      if (!f || e.source !== f.contentWindow || e.data.type !== 'stanpumpR-viewer-ready') return;
+      f.contentWindow.postMessage({ type: 'stanpumpR-viewer-run', run }, location.origin); resolve();
+    });
+    const f = document.createElement('iframe');
+    f.id = 'live'; f.style.width = '1250px'; f.style.height = '780px';
+    f.src = location.pathname + '?t=11&view=machine';
+    document.body.appendChild(f);
+  }), live);
+  const frame = page.frames().find(f => f.url().includes('t=11'));
+  await frame.waitForFunction('Player.run && Machine.built');
+  // before a vaporizer is opened, the chip chooses the agent
+  assert.equal(await frame.evaluate(() => Machine.dial.chip.classList.contains('pick')), true);
+  // the case's volatile chosen: the chip is no longer a choice, and the dial shows it
+  await frame.evaluate(run => { run = JSON.parse(JSON.stringify(run)); run.live.volatile = 'sevoflurane'; Player.load(run); Player.pause(); }, live);
+  await frame.waitForFunction('Machine.built');
+  assert.equal(await frame.evaluate(() => Machine.volatile), 'sevoflurane');
+  assert.equal(await frame.evaluate(() => Machine.dial.chip.classList.contains('pick')), false);
+  assert.equal(await frame.evaluate(() => Machine.dial.gas), 'sevoflurane');
+  // the corner's buttons on the machine screen: 3D and 2D, no second machine
+  const label = await frame.evaluate(() => document.querySelector('#machineWindow .long').textContent);
+  assert.equal(label, '2D');
+  assert.match(await frame.evaluate(() => document.getElementById('machineWindow').title), /2D view/);
+  assert.equal(await frame.evaluate(() => document.getElementById('newWindow').textContent), '3D');
+});
+
+// Devin on PR 1253: nitrous oxide raised, then oxygen lowered before either
+// was sent, reached the host as the oxygen alone; both are sent, nitrous
+// oxide at the value the ratio controller shows
+test('coupled flow changes made before a send all reach the host', { skip }, async t => {
+  const page = await open(t, null);
+  const live = { ...MACHINE, live: { top: 8, flow: 50 } };
+  await page.evaluate(run => new Promise(resolve => {
+    window.controls = [];
+    window.addEventListener('message', e => {
+      const f = document.getElementById('live');
+      if (!f || e.source !== f.contentWindow) return;
+      if (e.data.type === 'stanpumpR-viewer-ready') { f.contentWindow.postMessage({ type: 'stanpumpR-viewer-run', run }, location.origin); resolve(); }
+      if (e.data.type === 'stanpumpR-viewer-control') window.controls.push(e.data.control);
+    });
+    const f = document.createElement('iframe');
+    f.id = 'live'; f.style.width = '1250px'; f.style.height = '780px';
+    f.src = location.pathname + '?t=12&view=machine';
+    document.body.appendChild(f);
+  }), live);
+  const frame = page.frames().find(f => f.url().includes('t=12'));
+  await frame.waitForFunction('Player.run && Machine.built');
+  await frame.evaluate(() => { Player.pause(); Player.seek(100); const k = Machine.index(Machine.T);
+    Machine.set('flow', 'nitrousOxide', 15, k); Machine.set('flow', 'oxygen', 4.5, k); });
+  await page.waitForFunction('window.controls.length >= 2');
+  await page.evaluate(() => new Promise(r => setTimeout(r, 500)));
+  assert.deepEqual(await page.evaluate(() => window.controls.map(c => [c.setting, c.value])),
+                   [['nitrousOxide', 13.5], ['oxygen', 4.5]]);
+});
+
+// CodeRabbit on PR 1253: nitrous oxide raised and lowered again before it
+// was sent left the oxygen it had taken up on the screen
+test('a coupled setting the controller showed goes when its cause is undone', { skip }, async t => {
+  const page = await open(t, null);
+  const live = { ...MACHINE, live: { top: 8, flow: 50 } };
+  await page.evaluate(run => new Promise(resolve => {
+    window.addEventListener('message', e => {
+      const f = document.getElementById('live');
+      if (!f || e.source !== f.contentWindow || e.data.type !== 'stanpumpR-viewer-ready') return;
+      f.contentWindow.postMessage({ type: 'stanpumpR-viewer-run', run }, location.origin); resolve();
+    });
+    const f = document.createElement('iframe');
+    f.id = 'live'; f.style.width = '1250px'; f.style.height = '780px';
+    f.src = location.pathname + '?t=13&view=machine';
+    document.body.appendChild(f);
+  }), live);
+  const frame = page.frames().find(f => f.url().includes('t=13'));
+  await frame.waitForFunction('Player.run && Machine.built');
+  const oxygen = await frame.evaluate(() => { Player.pause(); Player.seek(100); const k = Machine.index(Machine.T);
+    const was = Machine.current('flow', 'oxygen', k);
+    Machine.set('flow', 'nitrousOxide', 15, k);
+    const raised = Machine.current('flow', 'oxygen', k);
+    Machine.set('flow', 'nitrousOxide', 0, k);
+    return [was, raised, Machine.current('flow', 'oxygen', k)]; });
+  assert.equal(oxygen[1], 5);
+  assert.equal(oxygen[2], oxygen[0]);
+});
+
+// Thomas Henthorn, 2026-12-10: the graphs' time axis spanned all the engine had
+// worked out ahead, so it rescaled as a live case went on and at each change.
+// A live run's graphs show 30 minutes unless the user chooses another span,
+// kept for every window, and move on by half a span near the right edge.
+test('the graphs show a fixed span of time, chosen by the user', { skip }, async t => {
+  const live = { ...MACHINE, live: { top: 8, flow: 500 } };
+  const page = await open(t, live, '?t=1&view=graphs');
+  await page.waitForFunction('Graphs.shown && Graphs.trends');
+  await page.evaluate(() => { localStorage.removeItem('stanpumpR-graph-span'); Player.pause(); Player.seek(60); });
+  const range = T => page.evaluate(x => Graphs.trends.range(x), T);
+  assert.deepEqual(await range(60), [0, 1800]);
+  // the user's choice, from the window's own buttons
+  await page.click('#graphs .gspans button[data-span="10"]');
+  assert.equal(await page.evaluate(() => localStorage.getItem('stanpumpR-graph-span')), '10');
+  assert.deepEqual(await range(60), [0, 600]);
+  assert.equal(await page.$eval('#graphs .gspans button.on', e => e.textContent), '10 min');
+  // past 85% of the span, it moves on by half of it
+  assert.deepEqual(await range(540), [300, 900]);
+  // while the run plays, the buttons are kept and a press held across frames
+  // still chooses (Devin on PR 1264)
+  await page.evaluate(() => { window.spanButton = document.querySelector('#graphs .gspans button[data-span="60"]'); Player.play(); });
+  const box = await (await page.$('#graphs .gspans button[data-span="60"]')).boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.evaluate(() => new Promise(r => setTimeout(r, 400)));
+  await page.mouse.up();
+  assert.equal(await page.evaluate(() => localStorage.getItem('stanpumpR-graph-span')), '60');
+  assert.equal(await page.evaluate(() => document.querySelector('#graphs .gspans button[data-span="60"]') === window.spanButton), true);
+  await page.evaluate(() => Player.pause());
+  // the whole run
+  await page.click('#graphs .gspans button[data-span="whole"]');
+  const r = await page.evaluate(() => [Player.run.t[0], Player.run.t[Player.run.t.length - 1]]);
+  assert.deepEqual(await range(60), r);
+  // the t key moves to the next span, from the whole run to 10 minutes
+  await page.keyboard.press('t');
+  assert.deepEqual(await range(60), [0, 600]);
+  // a choice holds where the browser refuses to store it (CodeRabbit on PR 1264)
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('refused'); }; });
+  await page.click('#graphs .gspans button[data-span="30"]');
+  assert.deepEqual(await range(60), [0, 1800]);
+  assert.equal(await page.$eval('#graphs .gspans button.on', e => e.textContent), '30 min');
+  await page.evaluate(() => localStorage.removeItem('stanpumpR-graph-span'));
   assertClean(page);
 });

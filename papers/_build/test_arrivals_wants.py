@@ -255,6 +255,37 @@ def main():
             print("  FAIL status %r read as %s" % (status, "closed" if not closed else "live"))
             bad += 1
 
+    # A row waiting on a SUPPLEMENT: "pending supplement[: <suffix>]" (2026-12-09).  The pattern,
+    # and two rows under one (pmid, drug) key each waiting on its own supplement, which must not
+    # overwrite each other's need (CodeRabbit, PR #1243).
+    for status, want in [("pending", None), ("pending supplement", ""),
+                         ("pending supplement: ESM1", "ESM1"), ("Pending Supplements:sup0002", "sup0002"),
+                         ("pending supplements for Table S1", ""), ("done https://x/pull/1", None)]:
+        m = arrivals.SUPPLEMENT_STATUS.match(status)
+        got = None if not m else (m.group(1) or "")
+        if got != want:
+            print("  FAIL supplement status %r read as %r, not %r" % (status, got, want))
+            bad += 1
+    saved = dict(arrivals.PENDING_NEEDS)
+    try:
+        arrivals.PENDING_NEEDS.clear()
+        arrivals.PENDING_NEEDS[("1", "d", "row A")] = {"ESM1"}
+        arrivals.PENDING_NEEDS[("1", "d", "row B")] = {"ESM2"}
+        arrivals.PENDING_NEEDS[("2", "d", "row C")] = {""}
+        # two rows identical in (pmid, drug, what) asking for different supplements: pooled
+        arrivals.PENDING_NEEDS[("1", "d", "row D")] = {"ESM1", "ESM2"}
+        arrivals.PENDING_NEEDS[("4", "d", "row E")] = {"ESM1", "ESM2"}
+        held = {"1": {"esm2"}, "4": {"esm1", "esm2"}}
+        for key, ready in [(("1", "d", "row A"), False), (("1", "d", "row B"), True),
+                           (("2", "d", "row C"), False), (("3", "d", "no need"), True),
+                           (("1", "d", "row D"), False), (("4", "d", "row E"), True)]:
+            if arrivals.supplement_arrived(*key, held) != ready:
+                print("  FAIL supplement_arrived%r should be %s" % (key, ready))
+                bad += 1
+    finally:
+        arrivals.PENDING_NEEDS.clear()
+        arrivals.PENDING_NEEDS.update(saved)
+
     print()
     if bad:
         print("%d FAILURE(S)." % bad)

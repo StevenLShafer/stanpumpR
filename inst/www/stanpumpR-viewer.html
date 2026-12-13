@@ -231,11 +231,17 @@ body.machine-view #brand, body.graphs-view #brand { display: none; }
 
 /* ── the graphs (graphs.js): every quantity against time, in a window of
    their own, filling the room above the controls ── */
-#graphs { position: fixed; inset: 0 0 calc(var(--ctl-h, 28px) + 18px) 0; display: none; overflow-y: auto;
+#graphs { position: fixed; inset: 0 0 calc(var(--ctl-h, 28px) + 18px) 0; display: none; overflow-x: hidden; overflow-y: auto;
   background: #0e1a24; z-index: 4; }
 #graphs.on { display: block; }
+#graphs svg { display: block; }   /* as #flat: an inline svg's baseline gap made the page 4 px too tall */
 #graphs .gtitle { position: absolute; top: 18px; left: 60px; font: 600 18px/1.2 system-ui, "Segoe UI", sans-serif; color: var(--ink); }
 #graphs .gtitle span { color: var(--ink-2); font-weight: 400; font-size: 14px; margin-left: 10px; }
+#graphs .gspans { position: absolute; top: 46px; left: 60px; font: 13px system-ui, "Segoe UI", sans-serif; color: var(--ink-2); }
+#graphs .gspans button { margin-left: 4px; padding: 2px 8px; font: inherit; color: var(--ink); background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.18); border-radius: 4px; cursor: pointer; }
+#graphs .gspans button.on { background: #3b82f6; border-color: #3b82f6; color: #fff; }
+#trends .gspan { pointer-events: auto; cursor: pointer; }
 #graphs .gnone { margin: 80px 60px; color: var(--ink-2); font: 15px system-ui, sans-serif; }
 
 /* ── no run yet, or a run that cannot be read ────────────── */
@@ -256,6 +262,9 @@ body.over #message .card { border-color: var(--accent); }
 #help .card { background: rgba(12, 20, 28, 0.94); color: var(--ink); border: 1px solid var(--card-line); border-radius: 12px;
   padding: 16px 20px; font-size: 13px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); backdrop-filter: blur(6px); }
 #help .card { max-width: min(560px, calc(100vw - 32px)); }
+/* A window shorter than the card scrolls the card, which was cut off with no
+   way to read its foot (Charles Minto, 2026-12-12, in a 760 x 380 window). */
+#help .card { max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; }
 /* The logo in the floor's colours: the arrows' pale red, a pale tint of the R logo's blue. */
 #help .logo { margin: 0 0 8px; font-size: 26px; font-weight: 800; letter-spacing: 0.2px; }
 #help .logo .sp { color: #f8857a; } #help .logo .r { color: #7fb2ee; }
@@ -438,6 +447,13 @@ body.trends.flat #trends { display: block; }
 #machine .mpage.live .mtube .mctl button, #machine .mpage.live .mvap .mctl button { width: 30px; height: 24px; font-size: 12px; }
 #machine .mvap .mchip.pick { cursor: pointer; }
 #machine .mvap .mchip.pick::after { content: ' ▸'; }
+/* The hypoxia stop, across the middle of the machine screen (machine.js:
+   stopBox; Richard Epstein, 2026-12-09) */
+#machine .mstopped { position: absolute; left: 120px; right: 120px; top: 300px; z-index: 2; padding: 22px 28px;
+  background: rgba(150, 20, 20, 0.94); color: #fff; border: 2px solid #ff5a5a; border-radius: 12px;
+  font-size: 24px; font-weight: 600; line-height: 1.35; text-align: center; box-shadow: 0 6px 24px rgba(0,0,0,0.6); }
+#machine .mstopped[hidden] { display: none; }
+#machine .mstatus { cursor: help; }
 
 </style>
 </head>
@@ -517,6 +533,8 @@ body.trends.flat #trends { display: block; }
       <tr><td><kbd>space</kbd></td><td>play / pause</td></tr>
       <tr><td><kbd>v</kbd></td><td>2D / 3D view (the keys above turn the 3D scene)</td></tr>
       <tr><td><kbd>w</kbd></td><td>the other view in a window of its own (or the <b>3D</b> or <b>2D</b> button, top right), to put on another monitor: it plays in step with this one, and closes when this one closes or stanpumpR sends a new run</td></tr>
+      <tr><td><kbd>t</kbd></td><td>an inhaled anesthetic: the span of time the graphs show, in turn 10, 30, 60 and 120 minutes and the whole run (or a click on the span under the 2D view's graphs, or <b>Time shown</b> in the graphs window)</td></tr>
+      <tr><td><kbd>g</kbd></td><td>an inhaled anesthetic: every graph against time in a window of its own (or the <b>Graphs</b> button, top right), playing in step</td></tr>
       <tr><td><kbd>m</kbd></td><td>an inhaled anesthetic: the anesthesia machine screen in a window of its own (or the <b>Anesthesia Machine</b> button, top right), playing in step as the other view does: the gases inspired and expired, MAC, carbon dioxide, SpO<sub>2</sub>, the ventilation, the flowmeters and the vaporizer as set, and the fresh gas against what the circuit loses</td></tr>
       <tr><td><b>Video</b></td><td>save the whole run, in the view shown, as an MP4 (made in this window; nothing is sent anywhere)</td></tr>
       <tr><td><kbd>+</kbd> <kbd>−</kbd></td><td>faster / slower play (or the Speed slider)</td></tr>
@@ -6997,6 +7015,11 @@ const SPEEDS = [1, 2, 5, 10, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 2160
 const PLAYER_SPEED = 1;                  // real time, before a run
 const PLAY_SECONDS = 120;                // a run first plays in at most this long
 const LIVE_ASK_SECONDS = 60;             // a live run asks for more this long before its end (seconds of play)
+// ... but never more than this much of the run ahead (seconds of the run): the
+// host runs at most an hour ahead (GAS_LIVE_MAX_AHEAD), so at 1 s = 2 min a
+// minute of play, two hours of run, asked again as soon as an hour came
+// (Gemini's GasEngineR audit, G2-02)
+const LIVE_ASK_RUN_SECONDS = 1800;
 const LIVE_MAX_SPEED = 120;              // a live run plays at most 1 s = 2 min, which the host can run ahead of
 function speedLabel(v) {
     return v === 1 ? 'Real time' : v < 60 ? `1 s = ${v} s` : v < 3600 ? `1 s = ${v / 60} min`
@@ -7237,6 +7260,10 @@ function viewerHost() {
     if (window.opener) return window.opener;
     return window.parent && window.parent !== window ? window.parent : null;
 }
+// A page shown in a frame of another (GasEngineR's machine screen)
+function embedded() {
+    try { return !!window.parent && window.parent !== window; } catch (err) { return true; }
+}
 
 // A run joined from the first `keep` samples of `a` and every sample of `b`
 // (Player.extend()): each series of a's length, at any depth (the partial
@@ -7353,6 +7380,9 @@ const Player = {
         this.$('pause').addEventListener('click', () => this.userPause());
         this.$('stop').addEventListener('click', () => this.userStop());
         this.$('close').addEventListener('click', () => this.close());
+        // A page shown in a frame (GasEngineR's machine screen) is not a
+        // window to close (Gemini's GasEngineR audit, G6-02)
+        if (embedded()) this.$('close').style.display = 'none';
         this.$('viewToggle').addEventListener('click', () => this.setView(this.view === '2d' ? '3d' : '2d'));
         this.$('newWindow').addEventListener('click', () => Companions.openOther());
         // A companion window opens in the view its address names.
@@ -7473,7 +7503,9 @@ const Player = {
             // The later of a queued run and a refused one decides what shows:
             // a refusal after a queued run is shown again once that run loads.
             if (p) { Video.refused = `This run cannot be shown. ${p}`; this.message(Video.refused, true); return false; }
-            Video.pending = r; Video.refused = null; return true;
+            // (the extensions queued for the run it replaces are dropped;
+            // Gemini's GasEngineR audit, G8-01)
+            Video.pending = r; Video.refused = null; Video.extensions = null; return true;
         }
         if (p) { this.message(`This run cannot be shown. ${p}`, true); return false; }
         this.message('');
@@ -7505,6 +7537,10 @@ const Player = {
         // 2026-12-07: "Now would keep running, unless the pause button is
         // pressed").
         const span = r.t[r.t.length - 1] - r.t[0];
+        // a live run's speed slider ends at the fastest it plays (Gemini's
+        // GasEngineR audit, G6-04), set before the speed so the slider does
+        // not clamp it (CodeRabbit on PR 1249)
+        this.$('speedSlider').max = r.live ? SPEEDS.indexOf(LIVE_MAX_SPEED) : SPEEDS.length - 1;
         this.setSpeed(r.live ? 1 : SPEEDS.find(v => span / v <= PLAY_SECONDS) || SPEEDS[SPEEDS.length - 1]);
         this.asked = null;
         this.seek(r.t[0]);
@@ -7564,7 +7600,7 @@ const Player = {
         this.gasSetup(joined);
         View.gasSetup(joined, this.ui);
         Flat.setRun(joined, this.ui, t => this.stateAt(t));
-        Trends.setRun(joined);
+        Trends.setRun(joined, true);
         for (const s of Object.values(Views.extra)) s.setRun(joined, true);
         // The hub's companions show the same run: they take the same extension
         if (Companions.role === 'hub') Companions.post({ type: 'stanpumpR-viewer-extend', run: more }, null);
@@ -7572,6 +7608,10 @@ const Player = {
         slider.max = joined.t[joined.t.length - 1];
         this.$('end').textContent = hms(joined.t[joined.t.length - 1]);
         this.physioIndex = null;
+        // A run that changed may end where an earlier one was asked to go on
+        // from: it is asked again (Gemini's GasEngineR audit, G2-01: after a
+        // rewind the run ended where the first was, and play stopped there)
+        this.asked = null;
         this.seek(Math.min(T, joined.t[joined.t.length - 1]));
         if (playing && !this.playing) this.play();
         return true;
@@ -7582,7 +7622,7 @@ const Player = {
     // takes its hub's extensions).
     askMore(end) {
         if (Companions.role !== 'hub' || this.asked === end) return;
-        if ((end - this.T) / Math.max(this.speed, 1) > LIVE_ASK_SECONDS) return;
+        if (end - this.T > Math.min(LIVE_ASK_SECONDS * Math.max(this.speed, 1), LIVE_ASK_RUN_SECONDS)) return;
         const host = viewerHost(); if (!host) return;
         this.asked = end;
         const token = new URLSearchParams(location.search).get('t');
@@ -7990,13 +8030,32 @@ const Player = {
         this.$('viewToggle').textContent = v === '2d' ? '3D view' : '2D view';
         // A companion showing the machine screen has no 2D/3D switch: it turned
         // the window into a 2D one with no way back (Devin's round-6 audit, F-04).
-        this.$('viewToggle').style.display = spec && Companions.role === 'companion' ? 'none' : '';
+        // Nor has the machine screen in a frame (GasEngineR), whose screen it
+        // is (Gemini's GasEngineR audit, G6-02).
+        this.$('viewToggle').style.display = spec && (Companions.role === 'companion' || embedded()) ? 'none' : '';
         this.$('brandView').textContent = v === '2d' ? '2D' : v === '3d' ? '3D' : spec.label;
         document.body.classList.toggle('flat', v === '2d');
         document.body.classList.toggle('extra-view', !!spec);
         const other = Companions.otherView() === '3d' ? '3D' : '2D';
         this.$('newWindow').title = `Open the ${other} view in a window of its own, playing in step with this one (w)`;
         this.$('newWindow').textContent = other;
+        // On the machine screen itself (GasEngineR's opening screen) the
+        // machine's button would open a second copy of the screen shown, so
+        // it opens the 2D view instead (Steven L. Shafer, 2026-12-10: "the
+        // opening screen has a button for 'anesthesia machine'. That is
+        // confusing, since it simply duplicates the display. Instead, replace
+        // this with a button for '2D'"; Machine.open())
+        const mb = this.$('machineWindow');
+        if (mb) {
+            const onMachine = v === 'machine';
+            const long = mb.querySelector('.long'), short = mb.querySelector('.short');
+            if (long) long.textContent = onMachine ? '2D' : 'Anesthesia Machine';
+            if (short) short.textContent = onMachine ? '2D' : 'Machine';
+            mb.title = onMachine ? 'Open the 2D view in a window of its own, playing in step with this one (m)'
+                : 'Open the anesthesia machine screen in a window of its own, playing in step with this one (m)';
+            mb.setAttribute('aria-label', onMachine ? 'Open the 2D view in a new window' : 'Open the anesthesia machine screen in a new window');
+            if (typeof placeWindowButtons === 'function') placeWindowButtons();
+        }
     },
     // Stop: pause and go back to the start.
     stop() {
@@ -8011,7 +8070,7 @@ const Player = {
     // way (a file opened by hand) cannot, and says so.
     close() {
         window.close();
-        setTimeout(() => { if (!window.closed) this.message('Close this window with the browser\'s own controls.'); }, 300);
+        setTimeout(() => { if (!window.closed) this.note('Close this window with the browser\'s own controls.'); }, 300);
     },
     frame(ts) {
         const t0 = performance.now();
@@ -8084,8 +8143,11 @@ const Keys = {
             if (e.key === 'p' || e.key === 'P') { Perf.toggle(); return; }
             // a: the amounts card.
             if (e.key === 'a' || e.key === 'A') { Player.toggleAmounts(); return; }
+            // t: the next span of time the graphs show (trends.js), the
+            // keyboard's way to the 2D view's span (CodeRabbit on PR 1264)
+            if ((e.key === 't' || e.key === 'T') && Player.run && Player.run.kind === 'gas') { setGraphSpan(nextGraphSpan(Player.run)); return; }
             // v: the 2D or the 3D view.
-            if (e.key === 'v' || e.key === 'V') { if (!(Views.get(Player.view) && Companions.role === 'companion')) Player.setView(Player.view === '2d' ? '3d' : '2d'); return; }
+            if (e.key === 'v' || e.key === 'V') { if (!(Views.get(Player.view) && (Companions.role === 'companion' || embedded()))) Player.setView(Player.view === '2d' ? '3d' : '2d'); return; }
             // w: the other view in a window of its own, playing in step (companions.js).
             if (e.key === 'w' || e.key === 'W') { Companions.openOther(); return; }
             // + and - (= and _ on the same keys, unshifted or shifted): faster or slower play.
@@ -8321,7 +8383,7 @@ const Companions = {
 
     // place: { x, y, w, h } in screen pixels, for Tile: the window is put
     // there, opened or already open, and nothing is said of a window the
-    // browser stopped (tile() says it once). slot: Tile's quarter, 1 to 3; the
+    // browser stopped (tile() says it once). slot: Tile's quarter, 1 to 4; the
     // window Tile put there keeps it whatever view it has changed to since,
     // so a second Tile moves it back rather than opening another (Devin's
     // review of PR 1235). Returns whether it is open.
@@ -8334,11 +8396,18 @@ const Companions = {
         if (spec && !spec.canShow(Player.run)) { Player.note(`The ${spec.label} view cannot show this run.`); return false; }
         if (location.origin === 'null') { Player.note('Windows that play in step need the Visualizer opened from stanpumpR.'); return false; }
         // A companion showing that view now, whatever it opened in, is brought to the front.
-        const c = (slot && this.list.find(x => x.slot === slot && !x.win.closed)) ||
-            this.list.find(x => x.view === view && !x.win.closed && (!slot || x.slot == null));
+        // (a window in the slot that has since changed its view is told to show
+        // the slot's view again: kept as it was, Tile left a 3D window in the 2D
+        // quarter and no 2D window; Gemini's GasEngineR audit, G6-03)
+        let c = slot && this.list.find(x => x.slot === slot && !x.win.closed);
+        if (c && c.view !== view) {
+            try { c.win.postMessage({ type: 'stanpumpR-viewer-setview', view }, location.origin); c.view = view; } catch (err) { /* it closed */ }
+        }
+        if (!c) c = this.list.find(x => x.view === view && !x.win.closed && (!slot || x.slot == null));
         if (c) { if (slot) c.slot = slot; if (place) this.place(c.win, place); c.win.focus(); return true; }
         const token = String(Date.now()) + view;
-        const url = location.href.split(/[?#]/)[0] + `?t=${token}&companion=1&view=${encodeURIComponent(view)}`;
+        const url = location.href.split(/[?#]/)[0] + `?t=${token}&companion=1&view=${encodeURIComponent(view)}` +
+            (slot ? '&tiled=1' : '');
         const w = window.outerWidth || 1200, h = window.outerHeight || 800;
         const features = place ? `width=${place.w},height=${place.h},left=${place.x},top=${place.y}`
             : `width=${w},height=${h},left=${(window.screenX || 0) + 40},top=${(window.screenY || 0) + 40}`;
@@ -8367,13 +8436,18 @@ const Companions = {
 
     // ── Tile (GasEngineR only; Steven L. Shafer, 2026-12-08): the four
     // windows of a live case, one to each quarter of the screen this window
-    // is on. The controller, GasEngineR's own page with the machine screen,
-    // takes the upper left, the 2D view the upper right, the 3D view the
-    // lower left and the graphs the lower right (Shafer, 2026-12-08). A
-    // window already open is moved into its quarter, so a
-    // second click puts back what was moved and opens what the browser
-    // stopped. GasEngineR asks for the button by its frame's address (tile=1).
-    TILE_VIEWS: ['2d', '3d', 'graphs'],
+    // is on: the machine screen the upper left, the 2D view the upper right,
+    // the 3D view the lower left and the graphs the lower right (Shafer,
+    // 2026-12-08). The machine screen is a window of its own, scaled to its
+    // quarter and without its title, whose settings reach GasEngineR through
+    // this window, as every companion's do; GasEngineR's tab stays as it is
+    // behind the four (Shafer, 2026-12-09: a tab cannot be moved or sized by a
+    // page, and the upper left "very obviously is a browser screen, which
+    // deprives the 4 screen view of the desired symmetry"). A window already
+    // open is moved into its quarter, so a second click puts back what was
+    // moved and opens what the browser stopped. GasEngineR asks for the
+    // button by its frame's address (tile=1).
+    TILE_VIEWS: ['machine', '2d', '3d', 'graphs'],
     tileOffered(run) {
         if (this.role !== 'hub' || this.params.get('tile') !== '1' || !run) return false;
         const m = Views.get('machine');
@@ -8392,34 +8466,12 @@ const Companions = {
     tile() {
         if (!this.tileOffered(Player.run)) return;
         const q = this.quarters();
-        // The controller shows the machine, whatever view it was switched to
-        // (CodeRabbit on PR 1235: in 2D no quarter showed the machine)
-        if (Player.view !== 'machine') Player.setView('machine');
-        // The controller: the page this frame is in. A browser moves a window
-        // only if a page opened it, so an ordinary tab stays where it is and
-        // is asked to be put there by hand.
-        const top = window.top;
-        this.place(top, q[0]);
         let stopped = 0;
         this.TILE_VIEWS.forEach((view, i) => {
             if (view === '3d' && View.failed) return;           // said by open(), and no quarter to fill
-            if (!this.open(view, q[i + 1], i + 1)) stopped++;
+            if (!this.open(view, q[i], i + 1)) stopped++;
         });
-        try { top.focus(); } catch (err) { /* gone */ }
-        setTimeout(() => {
-            const said = [];
-            if (stopped) said.push(`The browser stopped ${stopped} of the windows: allow pop-ups for this site (the icon at the right of the address bar), then click the tile button again.`);
-            let placed = false;
-            // its height too: a window snapped to the left half is in the
-            // right place and width, and still over the lower quarter (Devin's
-            // review of PR 1235)
-            try {
-                placed = Math.abs(top.screenX - q[0].x) <= 16 && Math.abs(top.screenY - q[0].y) <= 16 &&
-                    Math.abs(top.outerWidth - q[0].w) <= 16 && Math.abs(top.outerHeight - q[0].h) <= 16;
-            } catch (err) { placed = false; }
-            if (!placed) said.push('The browser does not let a page move its own tab: put this window in the upper left quarter (on Windows, Windows key + Left, then Windows key + Up; on a Mac, drag it).');
-            if (said.length) Player.note(said.join(' '));
-        }, 400);
+        if (stopped) setTimeout(() => Player.note(`The browser stopped ${stopped} of the windows: allow pop-ups for this site (the icon at the right of the address bar), then click the tile button again.`), 400);
     },
 
     // Every window this one talks to: the hub's open companions, or the companion's hub.
@@ -8462,6 +8514,13 @@ const Companions = {
             if (e.source !== window.opener) return;
             if (d.type === 'stanpumpR-viewer-clock') Clock.apply(d);
             else if (d.type === 'stanpumpR-viewer-closing') window.close();
+            else if (d.type === 'stanpumpR-viewer-setview' && typeof d.view === 'string' && Views.known(d.view)) {
+                // not while the Video card holds the view: the video is of the
+                // view it opened on, and changes when the card closes
+                // (CodeRabbit on PR 1249)
+                if (typeof Video !== 'undefined' && (Video.busy || Video.shown())) this.pendingView = d.view;
+                else Player.setView(d.view);
+            }
             return;                                  // a run comes through Player's own handler
         }
         const c = this.list.find(x => x.win === e.source);
@@ -9785,12 +9844,82 @@ const TRENDS_POINTS = 300;          // a curve is drawn through at most this man
 const TRENDS_COLOURS = { inspired: '#ffd166', endTidal: '#d8cdf4', brain: '#8db8ff', alveolar: '#7fe3a6',
                          arterial: '#e0566b', single: '#e6edf5' };
 
+// The time a graph shows. Its axis spanned the whole run, which in a live run
+// is everything the engine has worked out ahead: about 10 minutes after a
+// change and an hour once played fast, so every graph rescaled as the case
+// went on and again at each change, and a case at low flow came out on
+// another scale from one at high flow (Thomas Henthorn, 2026-12-10: "Clicking
+// on the 'Graphs' button makes you want to see a neuro-ophthalmologist").
+// The span is the user's, kept in the browser for every window: 10, 30, 60 or
+// 120 minutes, or the whole run; a live run starts at 30 minutes, another at
+// the whole run. The window moves on by half its span when the cursor nears
+// its right edge, so the curves keep still between those steps.
+const GRAPH_SPANS = [10, 30, 60, 120], GRAPH_SPAN_KEY = 'stanpumpR-graph-span', GRAPH_SPAN_LIVE = 30;
+// The choice made in this window is kept here as well, so it holds where the
+// browser refuses storage (CodeRabbit on PR 1264); another window's comes by
+// the storage event
+let graphSpanMemory = null;
+function graphSpanChoice() {
+    let v = graphSpanMemory;
+    if (v == null) try { v = localStorage.getItem(GRAPH_SPAN_KEY); } catch (e) { /* storage refused */ }
+    if (v === 'whole') return 'whole';
+    const m = Number(v);
+    return GRAPH_SPANS.includes(m) ? m : null;
+}
+// seconds, or 0 for the whole run
+function graphSpan(run) {
+    const c = graphSpanChoice();
+    if (c === 'whole') return 0;
+    if (c) return 60 * c;
+    return run && run.live ? 60 * GRAPH_SPAN_LIVE : 0;
+}
+function graphSpanLabel(run) { const s = graphSpan(run); return s ? `${s / 60} min` : 'whole run'; }
+// The span chosen, for every window of this browser (a companion hears it
+// through the storage event)
+function setGraphSpan(v) {
+    graphSpanMemory = String(v);
+    try { localStorage.setItem(GRAPH_SPAN_KEY, String(v)); } catch (e) { /* storage refused */ }
+    graphsRedraw();
+}
+// The next span after the one in force, for the 2D view's one-click label
+function nextGraphSpan(run) {
+    const s = graphSpan(run) / 60, all = [...GRAPH_SPANS, 0], i = all.indexOf(s);
+    const n = all[(i + 1) % all.length];
+    return n ? n : 'whole';
+}
+function graphsRedraw() {
+    if (typeof Player === 'undefined' || !Player.run) return;
+    Trends.cache = {};
+    if (Trends.on) Trends.draw(Player.T);
+    if (typeof Graphs !== 'undefined' && Graphs.trends) { Graphs.trends.cache = {}; if (Graphs.shown) Graphs.draw(null, Player.T); }
+}
+window.addEventListener('storage', e => { if (e.key === GRAPH_SPAN_KEY) { graphSpanMemory = e.newValue; graphsRedraw(); } });
+// A span chosen in the graphs window or the 2D view, on the press: while a run
+// plays the graphs are drawn again every frame, which can take away the
+// control between press and release, so a click could be lost (Devin on PR
+// 1264). A click from the keyboard (detail 0) chooses too.
+const graphSpanAt = e => e.target && e.target.closest ? e.target.closest('[data-span]') : null;
+document.addEventListener('pointerdown', e => {
+    const el = graphSpanAt(e);
+    if (!el || e.button !== 0) return;
+    e.preventDefault();
+    setGraphSpan(el.getAttribute('data-span'));
+});
+document.addEventListener('click', e => {
+    const el = graphSpanAt(e);
+    if (!el || e.detail !== 0) return;
+    e.preventDefault();
+    setGraphSpan(el.getAttribute('data-span'));
+});
+
 const Trends = {
     run: null, panels: [], on: false, cache: {},
     $: () => document.getElementById('trends'),
 
     // The graphs a run can draw: only the series it carries.
-    setRun(r) {
+    setRun(r, extended) {
+        const was = {};
+        if (extended && r && r.live) for (const p of this.panels) was[p.key] = p;
         this.run = r; this.cache = {}; this.panels = [];
         if (!r || r.kind !== 'gas') return;
         const C = TRENDS_COLOURS, has = k => Array.isArray(r[k]) && r[k].length === r.t.length;
@@ -9823,6 +9952,23 @@ const Trends = {
             this.panels.push({ key: 'ph', title: 'Arterial pH', unit: '', decimals: 2, lo, hi, band: [7.35, 7.45],
                                series: [{ label: '', v: r.pH, colour: C.single }] });
         }
+        this.widen(was);
+    },
+
+    // A live run's scales only widen as it is extended, as the graphs
+    // window's do (Graphs.setRun())
+    widen(was) {
+        for (const p of this.panels) { const q = was[p.key]; if (q) { p.lo = Math.min(p.lo, q.lo); p.hi = Math.max(p.hi, q.hi); } }
+    },
+
+    // The times a graph shows at time T: the whole run, or a span that moves
+    // on by half of itself as the cursor nears its right edge
+    range(T) {
+        const t = this.run.t, t0 = t[0], t1 = t[t.length - 1], S = graphSpan(this.run);
+        if (!S) return [t0, t1];
+        const half = S / 2, k = Math.max(0, Math.ceil((T - t0 - 0.85 * S) / half));
+        const a = t0 + k * half;
+        return [a, a + S];
     },
 
     // Whether the graphs are shown: the 2D view of a run that carries them
@@ -9840,10 +9986,10 @@ const Trends = {
     },
 
     // One graph's fixed part: frame, band, ticks and curves
-    still(p, x, y, w, h) {
-        const key = `${p.key}:${x}:${y}:${w}:${h}`;
+    still(p, x, y, w, h, T) {
+        const t = this.run.t, [t0, t1] = this.range(T == null ? t[0] : T);
+        const key = `${p.key}:${x}:${y}:${w}:${h}:${t0}:${t1}`;
         if (this.cache[key]) return this.cache[key];
-        const t = this.run.t, t0 = t[0], t1 = t[t.length - 1];
         const px = { l: x + 40, r: x + w - 10, t: y + 24, b: y + h - 18 };
         const X = T => px.l + (px.r - px.l) * (T - t0) / (t1 - t0);
         const Y = v => px.b - (px.b - px.t) * (Math.min(p.hi, Math.max(p.lo, v)) - p.lo) / (p.hi - p.lo);
@@ -9858,19 +10004,26 @@ const Trends = {
             out.push(text(px.l - 5, Y(v) + 3.5, v.toFixed(p.key === 'agent' ? 2 : d), 'end', ink2, 10.5));
         }
         out.push(text(px.l, px.b + 13, hms(t0), 'start', ink2, 10.5), text(px.r, px.b + 13, hms(t1), 'end', ink2, 10.5));
-        const step = Math.max(1, Math.ceil(t.length / TRENDS_POINTS));
+        // the samples within the times shown, with the curve read at either
+        // edge where the run passes it
+        const last = t.length - 1, end = t[last];
+        let i0 = 0; while (i0 < last && t[i0] < t0) i0++;
+        let i1 = last; while (i1 > 0 && t[i1] > t1) i1--;
+        const step = Math.max(1, Math.ceil((i1 - i0 + 1) / TRENDS_POINTS));
         for (const s of p.series) {
-            const pts = [];
-            for (let i = 0; i < t.length; i += step) pts.push(`${X(t[i]).toFixed(1)},${Y(s.v[i]).toFixed(1)}`);
-            if ((t.length - 1) % step !== 0) pts.push(`${X(t1).toFixed(1)},${Y(s.v[t.length - 1]).toFixed(1)}`);
-            out.push(`<polyline points="${pts.join(' ')}" fill="none" stroke="${s.colour}" stroke-width="1.8" stroke-linejoin="round"/>`);
+            const pts = [], pt = (tt, v) => pts.push(`${X(tt).toFixed(1)},${Y(v).toFixed(1)}`);
+            if (t0 > t[0] && t0 < end) pt(t0, this.at(s.v, t0));
+            for (let i = i0; i <= i1; i += step) pt(t[i], s.v[i]);
+            if ((i1 - i0) % step !== 0) pt(t[i1], s.v[i1]);
+            if (t1 < end) pt(t1, this.at(s.v, t1));
+            if (pts.length > 1) out.push(`<polyline points="${pts.join(' ')}" fill="none" stroke="${s.colour}" stroke-width="1.8" stroke-linejoin="round"/>`);
         }
         return (this.cache[key] = { svg: out.join(''), px, X, Y, text });
     },
 
     // One graph at time T: its fixed part, the cursor, and the values there
     panel(p, x, y, w, h, T) {
-        const s = this.still(p, x, y, w, h), cx = s.X(T), out = [s.svg];
+        const s = this.still(p, x, y, w, h, T), cx = s.X(T), out = [s.svg];
         out.push(`<line x1="${cx.toFixed(1)}" x2="${cx.toFixed(1)}" y1="${s.px.t}" y2="${s.px.b}" stroke="#e6edf5" stroke-opacity="0.55"/>`);
         const parts = [`<tspan fill="#e6edf5" font-weight="600">${p.title}</tspan>`];
         for (const q of p.series) {
@@ -9899,6 +10052,9 @@ const Trends = {
         const pw = (w - gap * (n - 1)) / n, out = [];
         this.panels.slice(0, n).forEach((p, i) =>
             out.push(this.panel(p, Math.round(left + i * (pw + gap)), Math.round(top), Math.round(pw), Math.round(h), T)));
+        // the time shown, a click moving to the next span (setGraphSpan())
+        const sx = Math.round(left + pw / 2), sy = Math.round(top + h - 5);
+        out.push(`<text class="gspan" data-span="${nextGraphSpan(this.run)}" x="${sx}" y="${sy}" text-anchor="middle" fill="#8db8ff" font-size="10.5" font-family="system-ui, Segoe UI, sans-serif">${graphSpanLabel(this.run)} ▸<title>The time the graphs show: click for the next span</title></text>`);
         el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${out.join('')}</svg>`;
     }
 };
@@ -9938,20 +10094,53 @@ const MACHINE_NS = 'http://www.w3.org/2000/svg';
 // (probably with up/down arrows)"): the limits each setting is held to.
 const MACHINE_FLOW_MAX = 15;            // L/min, each flowmeter
 const MACHINE_VENTILATION_MAX = 30;     // L/min
+// Richard Epstein's review of GasEngineR (2026-12-09): a ▲▼ held down
+// repeats, and a double click goes to 0 (▼) or the setting's maximum (▲).
+// What is set is shown at once and sent to the host only once the buttons
+// have been left alone for MACHINE_SEND_MS, so a hold or a double click is
+// one change for the engine, not one per step.
+// GAS_HYPOXIA_STOP_SATURATION (R/arterialOxygen.R)
+const MACHINE_HYPOXIA_STOP = 50;
+// What the fresh gas use bar and its status mean, on hover (Richard Epstein,
+// 2026-12-09: "Perhaps a mouse over for the Too much and too little indicator")
+const MACHINE_USE_TIP = 'Fresh gas use. The gas loss is what the patient takes up from the circle: oxygen, nitrous oxide and the agent. ' +
+    'The needle is the total fresh gas. Below the loss the circle empties; up to 1 L/min above it is efficient; beyond that the rest is vented to the scavenger.';
+const MACHINE_STATUS_TIPS = {
+    '-2': 'Too little oxygen: the oxygen in the fresh gas (the oxygen flow and 20.9% of the air) is less than the oxygen the patient takes up, whatever the total flow. The patient\'s oxygen will run down.',
+    '-1': 'Too little: the fresh gas is less than the gas the patient takes up, so the circle empties and the ventilator cannot fill.',
+    '0': 'Efficient: the fresh gas covers what the patient takes up, with less than 1 L/min to spare.',
+    '1': 'Too much: the fresh gas is more than 1 L/min above what the patient takes up; the rest is vented to the scavenger.'
+};
+const MACHINE_HOLD_MS = 450, MACHINE_REPEAT_MS = 110, MACHINE_SEND_MS = 350;
+// The oxygen ratio controller (Shafer, 2026-12-09: "I agree with not
+// allowing 100% nitrous oxide. Machines that permitted that disappeared
+// decades ago"): oxygen is at least a quarter of the oxygen and nitrous oxide
+// together, as the Link-25 and Dräger's S-ORC hold it. Raising nitrous oxide
+// raises oxygen with it, and lowering oxygen lowers nitrous oxide; air is not
+// counted, and nitrous oxide with air is allowed ("I actually used that all
+// the time"). GAS_LIVE_N2O_OXYGEN_SHARE in R/gasEngineLive.R holds the same.
+const MACHINE_N2O_OXYGEN_SHARE = 0.25;
+// The least oxygen for a nitrous oxide flow, and the most nitrous oxide for an
+// oxygen flow, on the flowmeters' 0.1 L/min marks
+function machineOxygenFloor(n2o) {
+    const need = n2o * MACHINE_N2O_OXYGEN_SHARE / (1 - MACHINE_N2O_OXYGEN_SHARE);
+    return Math.round(Math.ceil(need * 10 - 1e-9)) / 10;
+}
+function machineN2OCeiling(oxygen) {
+    const most = oxygen * (1 - MACHINE_N2O_OXYGEN_SHARE) / MACHINE_N2O_OXYGEN_SHARE;
+    return Math.min(MACHINE_FLOW_MAX, Math.round(Math.floor(most * 10 + 1e-9)) / 10);
+}
 
 // The next setting up (dir 1) or down (-1) from v: a flowmeter or the
 // ventilation by 0.1 L/min below 1 and by 0.5 from there, a vaporizer by its
 // dial's own step (1% for desflurane, 0.5% for the others); held to [0, max]
-// and rounded, so repeated steps land on the marks.
+// and rounded. A step goes to the next mark, so from a setting between marks
+// it goes to the nearer side's (6.2 down to 6.0, not 5.5; Gemini's GasEngineR
+// audit, G1-04), and repeated steps land on the marks.
 function machineStep(v, dir, kind, gas) {
-    let x;
-    if (kind === 'vaporizer') {
-        const d = gas === 'desflurane' ? 1 : 0.5;
-        x = Math.round((v + dir * d) / d) * d;
-    } else {
-        const d = (dir > 0 ? v < 1 - 1e-9 : v <= 1 + 1e-9) ? 0.1 : 0.5;
-        x = Math.round((v + dir * d) / d) * d;
-    }
+    const d = kind === 'vaporizer' ? (gas === 'desflurane' ? 1 : 0.5)
+        : (dir > 0 ? v < 1 - 1e-9 : v <= 1 + 1e-9) ? 0.1 : 0.5;
+    const x = dir > 0 ? (Math.floor(v / d + 1e-9) + 1) * d : (Math.ceil(v / d - 1e-9) - 1) * d;
     const max = kind === 'vaporizer' ? (MACHINE_DIAL_MAX[gas] || 5)
         : kind === 'ventilation' ? MACHINE_VENTILATION_MAX : MACHINE_FLOW_MAX;
     return Math.round(Math.min(max, Math.max(0, x)) * 100) / 100;
@@ -10046,19 +10235,43 @@ const Machine = {
     },
     open() {
         if (!this.m || typeof Companions === 'undefined' || Companions.role === 'companion') return;
-        Companions.open('machine');
+        // the machine screen's own window opens the 2D view instead of a
+        // second copy of itself (player.js names the button "2D" there)
+        Companions.open(typeof Player !== 'undefined' && Player.view === 'machine' ? '2d' : 'machine');
     },
 
     setRun(run, extended) {
         this.run = run; this.m = this.canShow(run) ? run.machine : null; this.built = false;
+        // The case's volatile agent, once its vaporizer has been opened: the
+        // dial offers no other (Steven L. Shafer, 2026-12-10: "As soon as the
+        // sevoflurane is started, the other gases disappear as choices";
+        // gasLiveVolatile() in R/gasEngineLive.R)
+        const vol = run && run.live && run.live.volatile;
+        this.volatile = typeof vol === 'string' && this.m && this.m.vaporizers.some(v => v.gas === vol) ? vol : null;
         // A setting asked for is shown until the run that carries it arrives:
         // an extension keeps each one its run does not yet carry at the time it
         // was asked for (CodeRabbit on PR 1207), a new run none
-        if (!extended || !this.m) { this.pending = {}; this.pendingAt = {}; }
+        // (a hold on a control of the run replaced ends with it: CodeRabbit on PR 1253)
+        if (!extended || !this.m) { this.release(); this.pending = {}; this.pendingAt = {}; this.queued = {}; this.coupled = {}; clearTimeout(this.sendTimer); }
+        // A setting the ratio controller showed and did not send is the host's
+        // to make: once nothing waits to be sent, the run says whether it did
+        // (CodeRabbit on PR 1253)
+        else if (!Object.keys(this.queued || {}).length) this.dropCoupled();
+        // A new case's own vaporizer is on the dial, not the agent chosen on
+        // the case before (Codex's GasEngineR audit, G1-02: a teaching case
+        // on sevoflurane showed Des 0.0, and the next ▲ opened desflurane)
+        if (!extended) this.agent = null;
         else for (const key of Object.keys(this.pending || {})) {
             const at = (this.pendingAt || {})[key] ?? this.T, want = this.pending[key];
             delete this.pending[key];
-            const have = this.current(key === 'ventilation' ? 'ventilation' : this.kindOf(key), key, this.index(at));
+            // read at the first sample at or after the time it was asked for:
+            // a run sampled on whole seconds, or a time a hair past the one
+            // sent, read the sample before it, and the setting stayed pending
+            // for good (Gemini's GasEngineR audit, G1-02)
+            let k = this.index(at);
+            const t = this.run.t;
+            if (t[k.i] < at - 1e-9 && k.i + 1 < t.length) k = { i: k.i + 1, f: 0 };
+            const have = this.current(key === 'ventilation' ? 'ventilation' : this.kindOf(key), key, k);
             if (Math.abs(have - want) > 1e-9) this.pending[key] = want; else if (this.pendingAt) delete this.pendingAt[key];
         }
         const b = document.getElementById('machineWindow'); if (b) b.hidden = !this.m;
@@ -10104,8 +10317,26 @@ const Machine = {
             b.type = 'button'; b.dataset.kind = kind; b.dataset.dir = dir;
             if (gas) b.dataset.gas = gas;
             b.setAttribute('aria-label', `${word} ${label}`);
-            b.addEventListener('click', () => this.nudge(kind, gas, dir));
+            b.title = `${word} (hold to repeat; double-click for ${dir > 0 ? 'the maximum' : '0'})`;
+            // A press steps at once and, held, repeats; a click from the
+            // keyboard (detail 0) is one step
+            b.addEventListener('pointerdown', e => {
+                if (e.button !== 0) return;
+                e.preventDefault();
+                this.release();
+                this.nudge(kind, gas, dir);
+                this.holdTimer = setTimeout(() => {
+                    this.holdTimer = setInterval(() => this.nudge(kind, gas, dir), MACHINE_REPEAT_MS);
+                }, MACHINE_HOLD_MS);
+            });
+            for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => this.release());
+            b.addEventListener('click', e => { if (e.detail === 0) this.nudge(kind, gas, dir); });
+            b.addEventListener('dblclick', e => { e.preventDefault(); this.release(); this.extreme(kind, gas, dir); });
         }
+    },
+    release() {
+        if (this.holdTimer != null) { clearTimeout(this.holdTimer); clearInterval(this.holdTimer); }
+        this.holdTimer = null;
     },
     // The setting in force at the time shown, or the one asked for since
     current(kind, gas, k) {
@@ -10133,34 +10364,109 @@ const Machine = {
     },
     // A step of a setting, asked of the host at the time shown
     nudge(kind, gas, dir) {
-        if (!this.m || !this.live()) return;
+        if (!this.m || !this.live() || this.stoppedAt(this.T)) return;
         const k = this.index(this.T);
-        if (kind === 'vaporizer') {
-            // (an agent chosen before this run is used only where the run has it;
-            // CodeRabbit on PR 1207)
-            const chosen = this.agent && this.m.vaporizers.some(v => v.gas === this.agent) ? this.agent : null;
-            gas = chosen || (this.dial && this.dial.gas);
-            if (!gas) return;
-            // Opening one vaporizer closes another that is open (the interlock)
-            if (dir > 0) for (const v of this.m.vaporizers)
-                if (v.gas !== gas && this.current('vaporizer', v.gas, k) > 0) this.send('vaporizer', v.gas, 0);
-        }
+        gas = this.target(kind, gas, dir, k);
+        if (kind === 'vaporizer' && !gas) return;
         const now = this.current(kind, gas, k), next = machineStep(now, dir, kind, gas);
-        if (next !== now) this.send(kind, gas, next);
+        if (next !== now) this.set(kind, gas, next, k);
+    },
+    // A double click: 0, or the setting's maximum
+    extreme(kind, gas, dir) {
+        if (!this.m || !this.live() || this.stoppedAt(this.T)) return;
+        const k = this.index(this.T);
+        gas = this.target(kind, gas, dir, k);
+        if (kind === 'vaporizer' && !gas) return;
+        const next = machineStep(dir > 0 ? Infinity : 0, dir, kind, gas);
+        if (next !== this.current(kind, gas, k)) this.set(kind, gas, next, k);
+    },
+    // The gas a step acts on: a vaporizer's is the agent chosen, else the
+    // dial's; opening one vaporizer closes another that is open (the interlock)
+    target(kind, gas, dir, k) {
+        if (kind !== 'vaporizer') return gas;
+        // (an agent chosen before this run is used only where the run has it;
+        // CodeRabbit on PR 1207)
+        const chosen = this.volatile || (this.agent && this.m.vaporizers.some(v => v.gas === this.agent) ? this.agent : null);
+        gas = chosen || (this.dial && this.dial.gas);
+        if (gas && dir > 0) for (const v of this.m.vaporizers)
+            if (v.gas !== gas && this.current('vaporizer', v.gas, k) > 0) this.send('vaporizer', v.gas, 0);
+        return gas;
+    },
+    // A setting, with the oxygen ratio controller: nitrous oxide raised takes
+    // oxygen with it, oxygen lowered takes nitrous oxide with it. The host
+    // applies the same rule (gasLiveSetUnkept()), so the setting it moves is
+    // shown here and not sent.
+    set(kind, gas, value, k) {
+        // what the controller showed for an earlier change is worked out
+        // again from this one (CodeRabbit on PR 1253: nitrous oxide raised,
+        // then lowered before it was sent, left the oxygen it took up shown)
+        if (kind === 'flow' && (gas === 'oxygen' || gas === 'nitrousOxide')) this.dropCoupled();
+        if (kind === 'flow' && gas === 'nitrousOxide' && this.m.flows.some(f => f.gas === 'oxygen')) {
+            const floor = machineOxygenFloor(value);
+            if (value > 0 && this.current('flow', 'oxygen', k) < floor - 1e-9) this.showSet('oxygen', floor);
+        } else if (kind === 'flow' && gas === 'oxygen' && this.m.flows.some(f => f.gas === 'nitrousOxide')) {
+            const most = machineN2OCeiling(value);
+            if (this.current('flow', 'nitrousOxide', k) > most + 1e-9) this.showSet('nitrousOxide', most);
+        }
+        this.send(kind, gas, value);
+    },
+    // A setting the host will make itself: shown until the run carries it.
+    // Where that setting is itself waiting to be sent, it is sent at the value
+    // shown, since the host cannot make it from a flow it has not been sent
+    // (Devin on PR 1253: nitrous oxide raised, then oxygen lowered, reached
+    // the host as the oxygen alone).
+    showSet(setting, value) {
+        this.pending[setting] = value;
+        const queued = this.queued && this.queued[setting];
+        if (queued) { queued.value = value; return; }
+        (this.pendingAt = this.pendingAt || {})[setting] = this.T;
+        (this.coupled = this.coupled || {})[setting] = true;
+    },
+    // The settings the controller showed and did not send, no longer shown
+    dropCoupled() {
+        for (const key of Object.keys(this.coupled || {})) {
+            if (this.queued && this.queued[key]) continue;
+            if (this.pending) delete this.pending[key];
+            if (this.pendingAt) delete this.pendingAt[key];
+        }
+        this.coupled = {};
     },
     send(kind, gas, value) {
         this.requests = (this.requests || 0) + 1;
         this.changed = true;
         if (this.hint) this.hint.hidden = true;
-        const control = { setting: kind === 'ventilation' ? 'ventilation' : gas, kind, value, time: this.T, id: this.requests };
-        this.pending[control.setting] = value;
-        (this.pendingId = this.pendingId || {})[control.setting] = control.id;
-        (this.pendingAt = this.pendingAt || {})[control.setting] = this.T;
-        this.lastControl = control;
+        const setting = kind === 'ventilation' ? 'ventilation' : gas;
+        this.queued = this.queued || {};
+        // the time is the first step's of a hold or a double click
+        const at = this.queued[setting] ? this.queued[setting].time : this.T;
+        const control = { setting, kind, value, time: at, id: this.requests };
+        this.pending[setting] = value;
+        (this.pendingId = this.pendingId || {})[setting] = control.id;
+        (this.pendingAt = this.pendingAt || {})[setting] = at;
+        this.queued[setting] = control;
+        clearTimeout(this.sendTimer);
+        this.sendTimer = setTimeout(() => this.flush(), MACHINE_SEND_MS);
+        this.draw(null, this.T);
+    },
+    // What was set, to the host, once the buttons are left alone
+    flush() {
+        clearTimeout(this.sendTimer); this.sendTimer = null;
+        // not while a button is held: the hold is one change
+        if (this.holdTimer != null) { this.sendTimer = setTimeout(() => this.flush(), MACHINE_SEND_MS); return; }
+        const queued = Object.values(this.queued || {});
+        this.queued = {};
         const host = typeof viewerHost === 'function' ? viewerHost() : null;
         const token = new URLSearchParams(location.search).get('t');
-        if (host) try { host.postMessage({ type: 'stanpumpR-viewer-control', token, control }, location.origin); } catch (err) { /* host gone */ }
-        this.draw(null, this.T);
+        for (const control of queued) {
+            this.lastControl = control;
+            if (host) try { host.postMessage({ type: 'stanpumpR-viewer-control', token, control }, location.origin); } catch (err) { /* host gone */ }
+        }
+    },
+    // The run stopped for hypoxia at or before T seconds (`live.stop`, the
+    // server's; R/gasEngineLive.R)
+    stoppedAt(T) {
+        const r = this.run, s = r && r.live && r.live.stop;
+        return Number.isFinite(s) && T >= s - 1e-6 ? s : null;
     },
 
     // ── the page ──
@@ -10194,6 +10500,10 @@ const Machine = {
         const head = this.html('header', '', page);
         const title = this.html('div', 'mtitle', head, 'Anesthesia machine');
         this.html('span', '', title, 'stanpumpR · ' + this.describe());
+        // Tile's upper-left window shows the screen without its title (Shafer,
+        // 2026-12-09: "can it lose the header text?"); the alarms and the
+        // clock stay, and the title is the window's own
+        if (new URLSearchParams(location.search).get('tiled') === '1') title.hidden = true;
         this.alarmBox = this.html('div', 'malarms', head);
         // a new banner shows the alarms in force, not those of the one it replaced
         // (Devin's review of PR 1217: an extension rebuilt it empty)
@@ -10256,10 +10566,17 @@ const Machine = {
         const row = this.html('div', 'row', use), k = this.html('div', 'k', row, 'Gas loss');
         this.lossValue = this.html('b', 'mnum', k); k.append('L/min');
         this.status = this.html('div', 'mstatus', row);
+        use.title = MACHINE_USE_TIP;
         this.parts = this.html('div', 'mparts', use);
         this.buildUse(use);
 
         this.html('footer', '', page, 'stanpumpR is an advisory simulator; it does not control drug delivery.');
+        // The hypoxia stop, said on the screen itself (Richard Epstein,
+        // 2026-12-09: in the panel beside it, the message was off screen)
+        this.stopBox = this.html('div', 'mstopped', page);
+        this.stopBox.setAttribute('role', 'alert');
+        this.stopBox.hidden = true;
+        this.stopText = null;
         // Where the controls are, until the first is used (Steven L. Shafer,
         // 2026-12-08: "I didn't see the arrows")
         if (this.live()) {
@@ -10305,6 +10622,10 @@ const Machine = {
             top = below;
             corner = 0;
         }
+        // A screen that already lies below the buttons keeps its whole header
+        // (Gemini's GasEngineR audit, G6-04: at 800 x 600 the title wrapped to
+        // three lines beside an empty right half)
+        if (top >= below) corner = 0;
         const x = (w - MACHINE_W * k) / 2;
         this.page.style.transform = `translate(${x}px, ${top}px) scale(${k})`;
         // The header keeps clear of the window's own buttons, which are not
@@ -10388,11 +10709,11 @@ const Machine = {
             // interlock on a real machine allows: a click on the agent's
             // label moves to the next agent (a row of the agents' own labels
             // did not fit the card)
-            if (this.m.vaporizers.length > 1) {
+            if (this.m.vaporizers.length > 1 && !this.volatile) {
                 dial.chip.classList.add('pick');
                 dial.chip.setAttribute('role', 'button');
                 dial.chip.tabIndex = 0;
-                dial.chip.title = 'Choose the agent';
+                dial.chip.title = 'Choose the agent. A case keeps the agent whose vaporizer is opened first.';
                 const next = () => {
                     const vs = this.m.vaporizers, i = vs.findIndex(v => v.gas === dial.gas);
                     this.agent = vs[(i + 1) % vs.length].gas; this.draw(null, this.T);
@@ -10409,8 +10730,10 @@ const Machine = {
         let open = null;
         const setting = v => this.live() ? this.current('vaporizer', v.gas, k) : this.step(v.setting, k);
         for (const v of vs) { const s = setting(v); if (s > 0 && (!open || s > open.s)) open = { v, s }; }
-        // A live run's dial shows the agent chosen, whatever is open
-        if (this.live() && this.agent) { const v = vs.find(x => x.gas === this.agent); if (v) open = { v, s: setting(v) }; }
+        // A live run's dial shows the case's volatile, once chosen, else the
+        // agent chosen on the chip, whatever is open
+        if (this.live() && this.volatile) { const v = vs.find(x => x.gas === this.volatile); if (v) open = { v, s: setting(v) }; }
+        else if (this.live() && this.agent) { const v = vs.find(x => x.gas === this.agent); if (v) open = { v, s: setting(v) }; }
         if (!open) {      // all closed: the one most lately open before the time shown, else the first the run opens
             let best = -1, pick = vs[0];
             for (const v of vs) { let j = k.i; while (j >= 0 && !(v.setting[j] > 0)) j--; if (j > best) { best = j; pick = v; } }
@@ -10561,15 +10884,20 @@ const Machine = {
         this.clock.textContent = this.clockText(T);
         m.gases.forEach((g, i) => {
             const c = this.gasCells[i];
-            c.insp.textContent = num(Math.max(0, this.at(g.inspired, k)), c.decimals);
-            c.exp.textContent = num(Math.max(0, this.at(g.expired, k)), c.decimals);
+            // (a reading the run lacks is '–', not 0; Gemini's GasEngineR audit, G1-04)
+            const pos = v => v == null || v !== v ? null : Math.max(0, v);
+            c.insp.textContent = num(pos(this.at(g.inspired, k)), c.decimals);
+            c.exp.textContent = num(pos(this.at(g.expired, k)), c.decimals);
         });
         this.macLabel.textContent = `Age ${machineAge(m.age)}  Temp ${+this.step(m.temperature, k).toFixed(1)}`;
-        this.macValue.textContent = num(this.at(m.mac, k), 1);
+        // two decimals, so that it moves with the expired agent (Epstein, 2026-12-09)
+        this.macValue.textContent = num(this.at(m.mac, k), 2);
         // fresh gas, as set
         this.tubes.forEach(t => this.drawTube(t, this.live() ? this.current('flow', t.f.gas, k) : this.step(t.f.flow, k)));
         this.drawDial(k);
-        const total = this.step(m.freshGas, k);
+        // with the flows asked for and not yet run (Gemini's GasEngineR audit, G1-04)
+        let total = this.step(m.freshGas, k);
+        if (this.live()) for (const f of m.flows) total += this.current('flow', f.gas, k) - this.step(f.flow, k);
         this.totalValue.textContent = machineFlow(total, 2);
         // carbon dioxide; no breath, no end-tidal value
         const vent = this.at(m.ventilation, k), et = this.at(m.etCO2, k);
@@ -10594,9 +10922,17 @@ const Machine = {
         // nitrous oxide is given back at low flow the pill said "Too much" with
         // the needle in the efficient part (Gemini's round-5 audit, V-07).
         const drawn = Math.max(loss, 0);
-        const status = total > drawn + m.surplus ? 1 : total < drawn ? -1 : 0;
+        // the oxygen the fresh gas brings, oxygen and the air's 20.9%,
+        // against the oxygen taken up: below it the patient's oxygen runs
+        // down whatever the total (Richard Epstein, 2026-12-09: on nitrous
+        // oxide alone the pill said "Too much")
+        const flowOf = gas => this.m.flows.some(f => f.gas === gas) ? (this.live() ? this.current('flow', gas, k) : this.step(this.m.flows.find(f => f.gas === gas).flow, k)) : 0;
+        const o2Loss = m.loss.find(l => l.gas === 'oxygen');
+        const o2Short = o2Loss && flowOf('oxygen') + 0.209 * flowOf('air') < this.at(o2Loss.flow, k) - 1e-9;
+        const status = o2Short ? -2 : total > drawn + m.surplus ? 1 : total < drawn ? -1 : 0;
         this.lossValue.textContent = machineFlow(loss, 2);
-        this.status.textContent = status > 0 ? 'Too much' : status < 0 ? 'Too little' : 'Efficient';
+        this.status.textContent = status === -2 ? 'Too little O₂' : status > 0 ? 'Too much' : status < 0 ? 'Too little' : 'Efficient';
+        this.status.title = MACHINE_STATUS_TIPS[status];
         this.status.classList.toggle('little', status < 0);
         const parts = [];
         let absorbed = '';
@@ -10616,6 +10952,18 @@ const Machine = {
             fio2: oxygen >= 0 ? this.at(m.gases[oxygen].inspired, k) : null,
             et: this.breathing ? et : null, inco2: this.at(m.inCO2, k), mac: this.at(m.mac, k)
         }), oxygen);
+        // Past the hypoxia stop: the screen says so, and the capnogram is
+        // cleared and stays still (Richard Epstein, 2026-12-09)
+        const stop = this.stoppedAt(T);
+        if (stop != null) {
+            const text = `The simulation stopped at ${this.clockText(stop)}: unsustainable hypoxia (SpO₂ ${MACHINE_HYPOXIA_STOP}%). ` +
+                'Move the time bar back and change a setting to rescue the patient, or start a new case.';
+            if (text !== this.stopText) { this.stopText = text; this.stopBox.textContent = text; }
+            if (this.stopBox.hidden) { this.stopBox.hidden = false; this.resetSweep(); this.drawCapnogram(); }
+            this.breathing = false;
+            return;
+        }
+        if (!this.stopBox.hidden) this.stopBox.hidden = true;
         if (this.lastBin < 0) { this.advance(0); this.drawCapnogram(); }
     },
 
@@ -10639,7 +10987,7 @@ const Machine = {
     // Every animation frame: the sweep, in screen time, while the run plays
     frame(ts, playing) {
         if (!this.shown || !this.built) { this.lastTs = null; return; }
-        if (!playing) { this.lastTs = null; return; }
+        if (!playing || this.stoppedAt(this.T) != null) { this.lastTs = null; return; }
         const dt = this.lastTs == null ? 0 : Math.min(0.25, Math.max(0, (ts - this.lastTs) / 1000));
         this.lastTs = ts;
         if (dt > 0) { this.advance(dt); this.drawCapnogram(); }
@@ -10670,7 +11018,7 @@ if (typeof Views !== 'undefined' && Views.register) {
 // values there beside its title; in a live run the part past the time shown,
 // which the engine has already worked out ahead, is drawn fainter. Nothing is
 // computed here: every series is the run's own, drawn by trends.js.
-const GRAPHS_MIN_W = 300, GRAPHS_MIN_H = 120, GRAPHS_GAP = 10, GRAPHS_EDGE = 14, GRAPHS_TOP = 58;
+const GRAPHS_MIN_W = 300, GRAPHS_MIN_H = 120, GRAPHS_GAP = 10, GRAPHS_EDGE = 14, GRAPHS_TOP = 84;
 
 const Graphs = {
     run: null, shown: false, T: 0, trends: null,
@@ -10684,7 +11032,7 @@ const Graphs = {
         const top = (...vs) => { let x = 0; for (const v of vs) for (const y of v) if (y > x) x = y; return niceTop(x > 0 ? x : 1); };
         // (escaped: the title is drawn as SVG markup, and a run file is
         // untrusted; Devin's review of PR 1217)
-        const name = escapeHtml(typeof r.drug === 'string' && r.drug ? r.drug[0].toUpperCase() + r.drug.slice(1).replace('nitrousOxide', 'nitrous oxide') : 'Agent');
+        const name = escapeHtml(typeof r.drug === 'string' && r.drug ? (r.drug === 'nitrousOxide' ? 'Nitrous oxide' : r.drug[0].toUpperCase() + r.drug.slice(1)) : 'Agent');
         // the agent: inspired, end-tidal and brain (the machine's end-tidal is
         // the plot's, diluted by the alveolar dead space; without the machine
         // part, the alveolar tension)
@@ -10733,9 +11081,21 @@ const Graphs = {
     },
     canShow(r) { return this.panels(r).length > 0; },
 
-    setRun(r) {
+    setRun(r, extended) {
         this.run = r;
         const ps = this.panels(r);
+        // A live run's scales only widen as it is extended, so a graph does
+        // not jump between two scales each time the minutes ahead are
+        // replaced (Richard Epstein, 2026-12-09: the graphs oscillated while
+        // playing); a new run starts its scales afresh
+        if (extended && r && r.live && this.trends) {
+            const was = {};
+            for (const p of this.trends.panels) was[p.key] = p;
+            for (const p of ps) {
+                const q = was[p.key];
+                if (q) { p.lo = Math.min(p.lo, q.lo); p.hi = Math.max(p.hi, q.hi); }
+            }
+        }
         this.trends = null;
         if (ps.length) { const t = Object.create(Trends); t.run = r; t.cache = {}; t.panels = ps; this.trends = t; }
         if (this.shown) this.draw(null, this.T);
@@ -10763,13 +11123,32 @@ const Graphs = {
             const pw = Math.round(w), ph = Math.round(h);
             out.push(this.trends.panel(p, x, y, pw, ph, T));
             if (live) {
-                const st = this.trends.still(p, x, y, pw, ph), cx = st.X(T);
-                if (st.px.r > cx + 1) out.push(`<rect class="ahead" x="${(cx + 1).toFixed(1)}" y="${st.px.t}" width="${(st.px.r - cx - 1).toFixed(1)}" height="${st.px.b - st.px.t}" fill="#0e1a24" fill-opacity="0.55"/>`);
+                const st = this.trends.still(p, x, y, pw, ph, T), cx = st.X(T), t = this.run.t;
+                const r = Math.min(st.px.r, st.X(t[t.length - 1]));
+                if (r > cx + 1) out.push(`<rect class="ahead" x="${(cx + 1).toFixed(1)}" y="${st.px.t}" width="${(r - cx - 1).toFixed(1)}" height="${st.px.b - st.px.t}" fill="#0e1a24" fill-opacity="0.55"/>`);
             }
         });
-        const tall = Math.max(H, Math.ceil(top + rows * (h + GRAPHS_GAP) + GRAPHS_EDGE));
-        el.innerHTML = `<div class="gtitle">Graphs <span>${live ? 'the case so far, and fainter, what the engine has worked out ahead' : 'the whole run'}</span></div>` +
-            `<svg width="${W}" height="${tall}" viewBox="0 0 ${W} ${tall}" xmlns="http://www.w3.org/2000/svg">${out.join('')}</svg>`;
+        // rows - 1 gaps, as h is reckoned: one gap too many made the picture 10 px
+        // taller than the window, and where a scroll bar takes room (Windows) it
+        // came and went on alternate frames while a run played, every graph
+        // drawn at two heights (Charles Minto and Devin, 2026-12-12)
+        const tall = Math.max(H, Math.ceil(top + rows * h + Math.max(0, rows - 1) * GRAPHS_GAP + GRAPHS_EDGE));
+        // (Richard Epstein, 2026-12-09, did not understand "the case so far,
+        // and fainter, what the engine has worked out ahead")
+        // The title and the spans (setGraphSpan(), trends.js) are made once and
+        // kept, so a button keeps its focus and its press while the run plays
+        // (Devin on PR 1264); only the graphs are drawn again
+        let head = el.querySelector('.ghead'), plot = el.querySelector('.gplot');
+        if (!head || !plot) {
+            el.innerHTML = `<div class="ghead"><div class="gtitle">Graphs <span></span></div><div class="gspans">Time shown ` +
+                [...GRAPH_SPANS, 0].map(m => `<button type="button" data-span="${m || 'whole'}">${m ? m + ' min' : 'Whole run'}</button>`).join('') +
+                `</div></div><div class="gplot"></div>`;
+            head = el.querySelector('.ghead'); plot = el.querySelector('.gplot');
+        }
+        const span = graphSpan(this.run) / 60;
+        for (const b of head.querySelectorAll('button[data-span]')) b.classList.toggle('on', Number(b.getAttribute('data-span')) === span || (span === 0 && b.getAttribute('data-span') === 'whole'));
+        head.querySelector('.gtitle span').textContent = live ? 'left of the cursor, the case so far; to its right, shaded, the next few minutes if nothing is changed' : 'the whole run';
+        plot.innerHTML = `<svg width="${W}" height="${tall}" viewBox="0 0 ${W} ${tall}" xmlns="http://www.w3.org/2000/svg">${out.join('')}</svg>`;
     },
 
     // The button and the g key open the graphs in a window of their own, as
@@ -10823,7 +11202,7 @@ if (typeof Views !== 'undefined' && Views.register) {
     Views.register('graphs', {
         element: 'graphs', label: 'Graphs',
         canShow: run => Graphs.canShow(run),
-        setRun: run => { Graphs.setRun(run); Graphs.button(run); },
+        setRun: (run, extended) => { Graphs.setRun(run, extended); Graphs.button(run); },
         show: () => Graphs.show(), hide: () => Graphs.hide(), resize: () => Graphs.resize(),
         draw: (state, T) => Graphs.draw(state, T)
     });
@@ -10949,7 +11328,11 @@ const Video = {
     shown() { return this.card.classList.contains('show'); },
     // Closed, the card lets go of this window's clock: what the windows
     // playing in step did while it was open is applied now (companions.js).
-    close() { this.card.classList.remove('show', 'working'); Clock.flush(); },
+    close() {
+        this.card.classList.remove('show', 'working'); Clock.flush();
+        // a view a hub asked for while the card was open (Companions.onMessage())
+        if (Companions.pendingView) { const v = Companions.pendingView; Companions.pendingView = null; Player.setView(v); }
+    },
 
     async save() {
         if (this.busy || !this.describe()) return;      // and the card says why

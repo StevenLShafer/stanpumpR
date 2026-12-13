@@ -92,18 +92,22 @@ test_that("Open this case loads the case into GasEngineR", {
   })
 })
 
-test_that("nitrous oxide alone is a case, and is what is drawn (Shafer, 2026-12-08)", {
+test_that("nitrous oxide alone is a case, drawn on sevoflurane at 0 (Shafer, 2026-12-10)", {
+  # "Nobody is used to seeing nitrous oxide in these compartmental models"
   expect_true("visualizer-nitrous-oxide" %in% vapply(gasLiveScenarios(), `[[`, "", "id"))
   x <- gasLiveFromScenario("visualizer-nitrous-oxide")
-  expect_equal(x$session$agent, "nitrousOxide")
+  expect_equal(x$session$agent, "sevoflurane")
   out <- gasLiveStart(x$session)
-  expect_equal(out$run$drug, "nitrousOxide")
-  expect_equal(out$run$live$top, GAS_LIVE_TOP[["nitrousOxide"]])
-  # turned on with no vaporizer open, nitrous oxide is drawn; a vaporizer
-  # opened after it takes over the drawing
+  expect_equal(out$run$drug, "sevoflurane")
+  expect_equal(out$run$live$top, GAS_LIVE_TOP[["sevoflurane"]])
+  # the nitrous oxide is still given and modeled
+  expect_true(any(x$session$DT$Drug == "nitrousOxide" & x$session$DT$Dose > 0))
+  # in a case of the machine's own, nitrous oxide is never drawn: the views
+  # stay on the volatile agent (Shafer, 2026-12-10: "nobody really cares
+  # about seeing nitrous oxide in tissues")
   s <- gasLiveNew()
   gasLiveStart(s)
-  expect_equal(gasLiveSet(s, "nitrousOxide", 4, 1)$run$drug, "nitrousOxide")
+  expect_equal(gasLiveSet(s, "nitrousOxide", 4, 1)$run$drug, "sevoflurane")
   expect_equal(gasLiveSet(s, "sevoflurane", 2, 3)$run$drug, "sevoflurane")
   # with a vaporizer open, nitrous oxide does not take the drawing over
   expect_equal(gasLiveSet(s, "nitrousOxide", 2, 5)$run$drug, "sevoflurane")

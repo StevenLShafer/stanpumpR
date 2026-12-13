@@ -7,7 +7,7 @@ test_that("a session starts ventilated on air, with every flowmeter and vaporize
   x <- gasLiveStart(s)
   expect_equal(x$kind, "load")
   expect_equal(range(x$run$t), c(0, 60 * GAS_LIVE_HORIZON))
-  expect_equal(x$run$live, list(top = 8, flow = 10 * 4 * x$run$mac))
+  expect_equal(x$run$live, list(top = 8, volatile = NULL, flow = 10 * 4 * x$run$mac))
   expect_setequal(vapply(x$run$machine$vaporizers, function(v) v$gas, ""), GAS_LIVE_AGENTS)
   expect_setequal(vapply(x$run$machine$flows, function(f) f$gas, ""), GAS_LIVE_FLOWS)
   expect_equal(s$savedTimes, GAS_LIVE_HORIZON)
@@ -49,12 +49,12 @@ test_that("a change at an earlier time rewinds the case to it", {
   expect_equal(x$from, 5)
 })
 
-test_that("another agent opened is drawn from the start; physiology resumes from the time shown", {
+test_that("the first agent opened is drawn from the start; physiology resumes from the time shown", {
   s <- gasLiveNew()
   gasLiveStart(s)
-  gasLiveSet(s, "sevoflurane", 2, 3)
   # The whole run from 0, as an extension, so the Visualizer keeps its time,
-  # pause and companion windows (Devin's review of PR 1208)
+  # pause and companion windows (Devin's review of PR 1208); desflurane is
+  # the case's volatile from the start (gasLiveVolatile())
   d <- gasLiveSet(s, "desflurane", 6, 5)
   expect_equal(d$kind, "extend")
   expect_equal(d$from, 0)
@@ -162,7 +162,9 @@ test_that("a stop where the run starts pauses the Visualizer at the stop", {
                         gasMetabolism = 1, gasShunt = 10, gasEndobronchial = FALSE,
                         gasApplyAt = list(time = 0, at = 1)),
       gasLiveStop = function(sim, from) 0)
-    last <- sent[[length(sent)]]
+    # (the last run sent: the panel's cue for an unapplied change follows it)
+    runs <- Filter(function(x) identical(x$type, "gas-run"), sent)
+    last <- runs[[length(runs)]]
     expect_equal(last$type, "gas-run")
     expect_true(last$message$pause)
     expect_equal(last$message$seek, 0)
@@ -202,16 +204,22 @@ test_that("the app's server starts the case, takes the machine's settings and se
   })
 })
 
-test_that("a rewind before an agent was opened draws the agent in force then", {
-  # CodeRabbit on PR 1208
+test_that("a case keeps one volatile agent; a rewind before it was opened frees the choice", {
+  # Shafer, 2026-12-10: "once a gas is selected ... it should be fixed for
+  # the entire simulation"
   s <- gasLiveNew()
   gasLiveStart(s)
   gasLiveSet(s, "sevoflurane", 2, 1)
-  expect_equal(gasLiveSet(s, "desflurane", 6, 5)$run$drug, "desflurane")
-  x <- gasLiveSet(s, "oxygen", 2, 4)
-  expect_equal(s$agent, "sevoflurane")
+  before <- mget(GAS_LIVE_FIELDS, envir = s, ifnotfound = list(NULL))
+  expect_error(gasLiveSet(s, "desflurane", 6, 5), "one volatile agent")
+  expect_identical(mget(GAS_LIVE_FIELDS, envir = s, ifnotfound = list(NULL)), before)
+  # closing it keeps the views on its washout
+  expect_equal(gasLiveSet(s, "sevoflurane", 0, 5)$run$drug, "sevoflurane")
+  # back to before sevoflurane was opened, the choice is free again
+  x <- gasLiveSet(s, "desflurane", 6, 0.5)
+  expect_equal(s$agent, "desflurane")
   expect_equal(x$from, 0)
-  expect_equal(x$run$drug, "sevoflurane")
+  expect_equal(x$run$drug, "desflurane")
 })
 
 test_that("a change the engine refuses leaves the session as it was", {
@@ -279,7 +287,7 @@ test_that("the app applies the I:E ratio alone without an event", {
   with_mocked_bindings(
     gasLiveFromLink = function(query) NULL,
     gasLiveStart = function(s, at = 0) NULL,
-    gasLiveIERatio = function(s, ratio, T) { called <<- c("ie", ratio); NULL },
+    gasLiveCaseSettings = function(s, T, ieRatio = NULL, altitude = NULL) { called <<- c("ie", ieRatio); NULL },
     gasLivePhysiology = function(s, settings, T, ieRatio = NULL) { called <<- c("phys", ieRatio); NULL },
     shiny::testServer(gasEngineServer, {
       session$setInputs(gasReady = 1)
@@ -324,4 +332,113 @@ test_that("a request for more carries the speed, and an older page's time alone 
     session$setInputs(gasMore = end(2))
     expect_equal(end(3) / 60, GAS_LIVE_HORIZON + 60 + GAS_LIVE_HORIZON)
   })
+})
+
+# Codex's GasEngineR audit (round 7), each test failing on 3f42745e
+test_that("G1-01, reversed: nitrous oxide never takes the views from the case's volatile", {
+  # Codex's G1-01 drew nitrous oxide once the vaporizer closed; Shafer,
+  # 2026-12-10: "the windows should not switch between nitrous oxide and
+  # sevoflurane"
+  s <- gasLiveNew()
+  gasLiveStart(s)
+  expect_equal(gasLiveSet(s, "nitrousOxide", 2, 1)$run$drug, "sevoflurane")
+  gasLiveSet(s, "sevoflurane", 2, 2)
+  expect_equal(s$agent, "sevoflurane")
+  x <- gasLiveSet(s, "sevoflurane", 0, 3)
+  expect_equal(s$agent, "sevoflurane")
+  expect_equal(x$run$drug, "sevoflurane")
+  # with no nitrous oxide, the closed vaporizer's agent stays drawn
+  s <- gasLiveNew()
+  gasLiveStart(s)
+  gasLiveSet(s, "sevoflurane", 2, 1)
+  gasLiveSet(s, "sevoflurane", 0, 2)
+  expect_equal(s$agent, "sevoflurane")
+})
+
+test_that("G7-01: a setting past the machine's limit is refused", {
+  s <- gasLiveNew()
+  gasLiveStart(s)
+  expect_error(gasLiveSet(s, "oxygen", 1e9, 0), "at most to 15")
+  expect_error(gasLiveSet(s, "ventilation", 31, 0), "at most to 30")
+  expect_error(gasLiveSet(s, "sevoflurane", 8.5, 0), "at most to 8")
+  expect_error(gasLiveSet(s, "isoflurane", 5.5, 0), "at most to 5")
+  expect_error(gasLiveSet(s, "desflurane", 19, 0), "at most to 18")
+  expect_false(any(s$DT$Dose > 30))
+  # the limits are the machine screen's (a source checkout only: the built
+  # package has no tools/; CodeRabbit on PR 1249)
+  src <- test_path("../../tools/viewer/src/machine.js")
+  skip_if_not(file.exists(src), "the viewer's sources are not in the built package")
+  js <- readLines(src)
+  expect_true(any(grepl("MACHINE_FLOW_MAX = 15;", js, fixed = TRUE)))
+  expect_true(any(grepl("MACHINE_VENTILATION_MAX = 30;", js, fixed = TRUE)))
+  expect_true(any(grepl("isoflurane: 5, sevoflurane: 8, desflurane: 18", js, fixed = TRUE)))
+})
+
+test_that("G7-02: Apply holds a case to PHYSIOLOGY_EVENT_MAX events, a replacement excepted", {
+  s <- gasLiveNew()
+  gasLiveStart(s)
+  ev <- data.frame(Time = seq(0, 4.9, by = 0.1))
+  x <- checkPhysiologyEvent(c(cardiac = 1))
+  for (f in PHYSIOLOGY_EVENT_FIELDS) ev[[f]] <- x[[f]]
+  s$events <- ev
+  s$end <- 5
+  expect_equal(nrow(s$events), PHYSIOLOGY_EVENT_MAX)
+  expect_error(gasLivePhysiologyUnkept(s, c(cardiac = 0.5), 5), "at most 50")
+})
+
+# Gemini's GasEngineR audit (round 7), each test failing on 3f42745e
+test_that("G1-01: a ventilator set to 0 at time 0 is apnoea, and turning it on does not rewrite it", {
+  s <- gasLiveNew()
+  gasLiveStart(s)
+  gasLiveSet(s, "ventilation", 0, 0)
+  a <- gasArterialOxygen(gasLiveSimulate(s, 0, 1.5))
+  before <- utils::tail(a$SaO2, 1)
+  expect_lt(before, 90)
+  gasLiveSet(s, "ventilation", 6.2, 1.5)
+  sim <- gasLiveSimulate(s, 0, 1.6)
+  t <- sim$timeLine
+  sat <- gasArterialOxygen(sim)$SaO2
+  # the apnoea before 1.5 minutes stands: the saturation there is what it was
+  expect_equal(sat[which.min(abs(t - 1.5))], before, tolerance = 0.02)
+  # and a ventilator that starts later, with no row at 0, is still room air before it
+  DT <- data.frame(Drug = c("air", "ventilation"), Time = c(0, 5), Dose = c(6.2, 6.2),
+                   Units = c("L/min", GAS_VENTILATION_FGC_UNITS))
+  g <- simulateGases(DT, weight = 70, age = 40, height = 170, sex = "male", maximum = 6)
+  expect_gt(min(gasArterialOxygen(g)$SaO2[g$timeLine < 5]), 90)
+})
+
+test_that("G2-03: a change at the case's 12-hour end is refused, not run again from 0", {
+  s <- gasLiveNew()
+  s$end <- GAS_LIVE_MAX_MINUTES
+  expect_error(gasLiveSet(s, "oxygen", 2, GAS_LIVE_MAX_MINUTES), "12-hour end")
+})
+
+test_that("G2-04: more is run from the end the server issued, the run's last sample a hair short of it", {
+  s <- gasLiveNew()
+  gasLiveStart(s)
+  gasLiveSet(s, "oxygen", 2, 5 + 5e-7)
+  expect_false(is.null(gasLiveMore(s, s$end - 5e-7)))
+})
+
+test_that("G5-05: a second vaporizer is refused on the server too", {
+  s <- gasLiveNew()
+  gasLiveStart(s)
+  gasLiveSet(s, "sevoflurane", 4, 1)
+  expect_error(gasLiveSet(s, "desflurane", 6, 2), "one volatile agent")
+  inForce <- function(d) { x <- s$DT[s$DT$Drug == d, ]; x$Dose[nrow(x)] }
+  expect_equal(inForce("sevoflurane"), 4)
+  expect_equal(inForce("desflurane"), 0)
+  expect_error(gasLiveSet(s, c("air", "oxygen"), 1, 2), "Unknown setting")
+})
+
+test_that("G8-02: no state saved after a hypoxia stop is kept", {
+  s <- gasLiveNew()
+  gasLiveStart(s)
+  gasLiveSet(s, "ventilation", 0, 0)
+  expect_false(is.null(s$stopped))
+  expect_true(all(s$savedTimes <= s$stopped + 1e-9))
+})
+
+test_that("G2-04: a Visualizer run always has two times, however near its end", {
+  expect_length(viewerTimes(10, 10 + 1e-7), 2)
 })

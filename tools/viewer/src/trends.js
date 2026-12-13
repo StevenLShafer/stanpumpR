@@ -12,12 +12,82 @@ const TRENDS_POINTS = 300;          // a curve is drawn through at most this man
 const TRENDS_COLOURS = { inspired: '#ffd166', endTidal: '#d8cdf4', brain: '#8db8ff', alveolar: '#7fe3a6',
                          arterial: '#e0566b', single: '#e6edf5' };
 
+// The time a graph shows. Its axis spanned the whole run, which in a live run
+// is everything the engine has worked out ahead: about 10 minutes after a
+// change and an hour once played fast, so every graph rescaled as the case
+// went on and again at each change, and a case at low flow came out on
+// another scale from one at high flow (Thomas Henthorn, 2026-12-10: "Clicking
+// on the 'Graphs' button makes you want to see a neuro-ophthalmologist").
+// The span is the user's, kept in the browser for every window: 10, 30, 60 or
+// 120 minutes, or the whole run; a live run starts at 30 minutes, another at
+// the whole run. The window moves on by half its span when the cursor nears
+// its right edge, so the curves keep still between those steps.
+const GRAPH_SPANS = [10, 30, 60, 120], GRAPH_SPAN_KEY = 'stanpumpR-graph-span', GRAPH_SPAN_LIVE = 30;
+// The choice made in this window is kept here as well, so it holds where the
+// browser refuses storage (CodeRabbit on PR 1264); another window's comes by
+// the storage event
+let graphSpanMemory = null;
+function graphSpanChoice() {
+    let v = graphSpanMemory;
+    if (v == null) try { v = localStorage.getItem(GRAPH_SPAN_KEY); } catch (e) { /* storage refused */ }
+    if (v === 'whole') return 'whole';
+    const m = Number(v);
+    return GRAPH_SPANS.includes(m) ? m : null;
+}
+// seconds, or 0 for the whole run
+function graphSpan(run) {
+    const c = graphSpanChoice();
+    if (c === 'whole') return 0;
+    if (c) return 60 * c;
+    return run && run.live ? 60 * GRAPH_SPAN_LIVE : 0;
+}
+function graphSpanLabel(run) { const s = graphSpan(run); return s ? `${s / 60} min` : 'whole run'; }
+// The span chosen, for every window of this browser (a companion hears it
+// through the storage event)
+function setGraphSpan(v) {
+    graphSpanMemory = String(v);
+    try { localStorage.setItem(GRAPH_SPAN_KEY, String(v)); } catch (e) { /* storage refused */ }
+    graphsRedraw();
+}
+// The next span after the one in force, for the 2D view's one-click label
+function nextGraphSpan(run) {
+    const s = graphSpan(run) / 60, all = [...GRAPH_SPANS, 0], i = all.indexOf(s);
+    const n = all[(i + 1) % all.length];
+    return n ? n : 'whole';
+}
+function graphsRedraw() {
+    if (typeof Player === 'undefined' || !Player.run) return;
+    Trends.cache = {};
+    if (Trends.on) Trends.draw(Player.T);
+    if (typeof Graphs !== 'undefined' && Graphs.trends) { Graphs.trends.cache = {}; if (Graphs.shown) Graphs.draw(null, Player.T); }
+}
+window.addEventListener('storage', e => { if (e.key === GRAPH_SPAN_KEY) { graphSpanMemory = e.newValue; graphsRedraw(); } });
+// A span chosen in the graphs window or the 2D view, on the press: while a run
+// plays the graphs are drawn again every frame, which can take away the
+// control between press and release, so a click could be lost (Devin on PR
+// 1264). A click from the keyboard (detail 0) chooses too.
+const graphSpanAt = e => e.target && e.target.closest ? e.target.closest('[data-span]') : null;
+document.addEventListener('pointerdown', e => {
+    const el = graphSpanAt(e);
+    if (!el || e.button !== 0) return;
+    e.preventDefault();
+    setGraphSpan(el.getAttribute('data-span'));
+});
+document.addEventListener('click', e => {
+    const el = graphSpanAt(e);
+    if (!el || e.detail !== 0) return;
+    e.preventDefault();
+    setGraphSpan(el.getAttribute('data-span'));
+});
+
 const Trends = {
     run: null, panels: [], on: false, cache: {},
     $: () => document.getElementById('trends'),
 
     // The graphs a run can draw: only the series it carries.
-    setRun(r) {
+    setRun(r, extended) {
+        const was = {};
+        if (extended && r && r.live) for (const p of this.panels) was[p.key] = p;
         this.run = r; this.cache = {}; this.panels = [];
         if (!r || r.kind !== 'gas') return;
         const C = TRENDS_COLOURS, has = k => Array.isArray(r[k]) && r[k].length === r.t.length;
@@ -50,6 +120,23 @@ const Trends = {
             this.panels.push({ key: 'ph', title: 'Arterial pH', unit: '', decimals: 2, lo, hi, band: [7.35, 7.45],
                                series: [{ label: '', v: r.pH, colour: C.single }] });
         }
+        this.widen(was);
+    },
+
+    // A live run's scales only widen as it is extended, as the graphs
+    // window's do (Graphs.setRun())
+    widen(was) {
+        for (const p of this.panels) { const q = was[p.key]; if (q) { p.lo = Math.min(p.lo, q.lo); p.hi = Math.max(p.hi, q.hi); } }
+    },
+
+    // The times a graph shows at time T: the whole run, or a span that moves
+    // on by half of itself as the cursor nears its right edge
+    range(T) {
+        const t = this.run.t, t0 = t[0], t1 = t[t.length - 1], S = graphSpan(this.run);
+        if (!S) return [t0, t1];
+        const half = S / 2, k = Math.max(0, Math.ceil((T - t0 - 0.85 * S) / half));
+        const a = t0 + k * half;
+        return [a, a + S];
     },
 
     // Whether the graphs are shown: the 2D view of a run that carries them
@@ -67,10 +154,10 @@ const Trends = {
     },
 
     // One graph's fixed part: frame, band, ticks and curves
-    still(p, x, y, w, h) {
-        const key = `${p.key}:${x}:${y}:${w}:${h}`;
+    still(p, x, y, w, h, T) {
+        const t = this.run.t, [t0, t1] = this.range(T == null ? t[0] : T);
+        const key = `${p.key}:${x}:${y}:${w}:${h}:${t0}:${t1}`;
         if (this.cache[key]) return this.cache[key];
-        const t = this.run.t, t0 = t[0], t1 = t[t.length - 1];
         const px = { l: x + 40, r: x + w - 10, t: y + 24, b: y + h - 18 };
         const X = T => px.l + (px.r - px.l) * (T - t0) / (t1 - t0);
         const Y = v => px.b - (px.b - px.t) * (Math.min(p.hi, Math.max(p.lo, v)) - p.lo) / (p.hi - p.lo);
@@ -85,19 +172,26 @@ const Trends = {
             out.push(text(px.l - 5, Y(v) + 3.5, v.toFixed(p.key === 'agent' ? 2 : d), 'end', ink2, 10.5));
         }
         out.push(text(px.l, px.b + 13, hms(t0), 'start', ink2, 10.5), text(px.r, px.b + 13, hms(t1), 'end', ink2, 10.5));
-        const step = Math.max(1, Math.ceil(t.length / TRENDS_POINTS));
+        // the samples within the times shown, with the curve read at either
+        // edge where the run passes it
+        const last = t.length - 1, end = t[last];
+        let i0 = 0; while (i0 < last && t[i0] < t0) i0++;
+        let i1 = last; while (i1 > 0 && t[i1] > t1) i1--;
+        const step = Math.max(1, Math.ceil((i1 - i0 + 1) / TRENDS_POINTS));
         for (const s of p.series) {
-            const pts = [];
-            for (let i = 0; i < t.length; i += step) pts.push(`${X(t[i]).toFixed(1)},${Y(s.v[i]).toFixed(1)}`);
-            if ((t.length - 1) % step !== 0) pts.push(`${X(t1).toFixed(1)},${Y(s.v[t.length - 1]).toFixed(1)}`);
-            out.push(`<polyline points="${pts.join(' ')}" fill="none" stroke="${s.colour}" stroke-width="1.8" stroke-linejoin="round"/>`);
+            const pts = [], pt = (tt, v) => pts.push(`${X(tt).toFixed(1)},${Y(v).toFixed(1)}`);
+            if (t0 > t[0] && t0 < end) pt(t0, this.at(s.v, t0));
+            for (let i = i0; i <= i1; i += step) pt(t[i], s.v[i]);
+            if ((i1 - i0) % step !== 0) pt(t[i1], s.v[i1]);
+            if (t1 < end) pt(t1, this.at(s.v, t1));
+            if (pts.length > 1) out.push(`<polyline points="${pts.join(' ')}" fill="none" stroke="${s.colour}" stroke-width="1.8" stroke-linejoin="round"/>`);
         }
         return (this.cache[key] = { svg: out.join(''), px, X, Y, text });
     },
 
     // One graph at time T: its fixed part, the cursor, and the values there
     panel(p, x, y, w, h, T) {
-        const s = this.still(p, x, y, w, h), cx = s.X(T), out = [s.svg];
+        const s = this.still(p, x, y, w, h, T), cx = s.X(T), out = [s.svg];
         out.push(`<line x1="${cx.toFixed(1)}" x2="${cx.toFixed(1)}" y1="${s.px.t}" y2="${s.px.b}" stroke="#e6edf5" stroke-opacity="0.55"/>`);
         const parts = [`<tspan fill="#e6edf5" font-weight="600">${p.title}</tspan>`];
         for (const q of p.series) {
@@ -126,6 +220,9 @@ const Trends = {
         const pw = (w - gap * (n - 1)) / n, out = [];
         this.panels.slice(0, n).forEach((p, i) =>
             out.push(this.panel(p, Math.round(left + i * (pw + gap)), Math.round(top), Math.round(pw), Math.round(h), T)));
+        // the time shown, a click moving to the next span (setGraphSpan())
+        const sx = Math.round(left + pw / 2), sy = Math.round(top + h - 5);
+        out.push(`<text class="gspan" data-span="${nextGraphSpan(this.run)}" x="${sx}" y="${sy}" text-anchor="middle" fill="#8db8ff" font-size="10.5" font-family="system-ui, Segoe UI, sans-serif">${graphSpanLabel(this.run)} ▸<title>The time the graphs show: click for the next span</title></text>`);
         el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${out.join('')}</svg>`;
     }
 };

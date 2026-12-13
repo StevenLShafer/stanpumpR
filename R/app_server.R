@@ -43,6 +43,19 @@ app_server <- function(input, output, session) {
     keepAlive <- keepAliveSettings(config)
     if (keepAlive$idle > 0) session$sendCustomMessage("stanpumpR-keepalive", keepAlive)
   })
+  # The notice before a deployment (R/session-restore.R).  The page polls the
+  # address for itself, so that a commit to master can warn every live session
+  # without redeploying the program that would have to carry the warning.
+  local({
+    notice <- deployNoticeUrl(config)
+    if (!is.null(notice))
+      session$sendCustomMessage("stanpumpR-deploy-notice",
+                                list(url = notice,
+                                     poll = DEPLOY_NOTICE_POLL_MS,
+                                     tail = DEPLOY_NOTICE_TAIL_MS,
+                                     ahead = DEPLOY_NOTICE_AHEAD_MS,
+                                     noteMax = DEPLOY_NOTICE_NOTE_MAX))
+  })
   # Keeping the case open is traffic and nothing more: the value restarts the
   # host's idle clock by being sent at all.
   observeEvent(input$keepAlive, ignoreInit = TRUE, {
@@ -491,6 +504,12 @@ app_server <- function(input, output, session) {
   # help writes doseTable() and eventTable() directly, as a URL restore does,
   # and sets the time settings through timeApi.
   # The Bayesian Updating panel (R/bayesian-server.R): the measured
+  # The audit's button that ends the session on purpose (R/self-test.R).
+  # Registered only where the deployment's self_test is on, so a forged
+  # input$selfTestFail -- every input from a browser being untrusted -- can
+  # end nothing anywhere else.
+  selfTestServer(input, config, session)
+
   # concentrations and the two variabilities.  Created before the help, whose
   # scenarios can carry measurements, because a ?scenario= link loads its
   # scenario while this function is still running (below).  Its arguments are
@@ -518,8 +537,12 @@ app_server <- function(input, output, session) {
     if (!identical(tube, endobronchialFromInput(isolate(input$endobronchialIntubation))))
       tubeShown <<- tube
   }
+  # (the settings last put on the panel, which a change of the time typed
+  # beside Apply replaces only while the controls still show them)
+  physiologyShown <- NULL
   showPhysiologyControls <- function(settings, ie = NULL) {
     notePhysiologyShown(settings)
+    physiologyShown <<- settings
     physiologyControlsShow(session, settings, ie)
   }
 
@@ -659,10 +682,41 @@ app_server <- function(input, output, session) {
     if (is.null(old) || identical(old, start) || !isClockFormat(selectorFormat())) return()
     events <- eventTable()
     if (is.null(events) || nrow(events) == 0) return()
-    moved <- eventTimesForStart(events$Time, old, start)
+    # The dose table's own times decide whether the events are anchored to the
+    # start or keep their clock time (eventTimesForStart()): the events have
+    # no record of the format they were typed in, and what must hold is that
+    # they keep their place against the doses.
+    #
+    # The DRAFT counts as well as the committed table.  A dose typed into the
+    # grid stays in the draft until Apply, so a clock time the user has
+    # already typed was invisible here: the events were anchored, Apply then
+    # committed a dose that keeps its wall clock, and the two parted company
+    # (CodeRabbit's review of PR 1269 -- start 08:00, an event at 60 minutes,
+    # a dose of 08:00 typed and not applied, the start moved to 07:30: the
+    # event stayed at 08:30 while the dose stayed at 08:00).  The question is
+    # whether the USER has expressed any dose as a wall-clock time, so both
+    # answer it.  A draft clock dose deleted before Apply leaves the events on
+    # their clock times, which is what they did before this rule existed.
+    moved <- eventTimesForStart(events$Time, old, start,
+                                doses = c(doseTable()$Time, doseTableDraft()$Time))
     if (identical(moved, as.numeric(events$Time))) return()
     events$Time <- moved
     eventTable(events)
+  }, ignoreNULL = TRUE)
+
+  # "8:00" is tidied to "08:00" in the box, and nothing else is
+  # (procedureStartTidied(), which says why).  It was done in the plot's own
+  # reactive until 2026-12-12, where it wrote into the box on every redraw
+  # and so wrote into it while the user was still typing: all three round-2
+  # auditors of the soak found a clock time typed at ordinary speed settling
+  # on the wrong minute.  A plot has no business writing into an input, so
+  # it is an observer of the input itself, and the rule is idempotent, so the
+  # write it makes does not answer itself.
+  observeEvent(input$referenceTime, {
+    if (!isClockFormat(selectorFormat())) return()
+    tidy <- procedureStartTidied(procedureStart())
+    if (is.null(tidy)) return()
+    updateTextInput(session, "referenceTime", value = tidy)
   }, ignoreNULL = TRUE)
 
   # The procedure start for what is drawn (the axis and hover labels), which
@@ -776,6 +830,16 @@ app_server <- function(input, output, session) {
   })
 
   onRestored(function(state) {
+    # The page holds its offer of a kept case until it hears whether the
+    # address it was opened with carried one of its own (R/session-restore.R).
+    # It cannot tell from the address: the bookmark observer below reports the
+    # blank table BEFORE the doses are restored, so its first word is "empty"
+    # even for a link that is restoring a case, and the offer went up over a
+    # session that was restoring correctly (Devin's review of PR 1252).  This
+    # is that word, sent for any link with a DT in it, a malformed one
+    # included, so that the offer is never left waiting for ever.
+    session$sendCustomMessage("stanpumpR-restored",
+                              list(case = restoredCase(state$values)))
     # Shiny calls this for any query string; ?debug=1 alone has no dose table,
     # and restoring its absence would leave the dose table unusable (and turn
     # off adjustToFFM, below, as if for an old bookmark).
@@ -1980,6 +2044,22 @@ app_server <- function(input, output, session) {
     if (length(time) != 1 || is.na(time) || !is.finite(time) || time < 0) NA_real_ else time
   }
 
+  # The time typed beside Apply: once it has stopped changing, the panel
+  # shows the physiology in force then, unless its controls were moved since
+  # the program last set them.  Apply records every control, so a panel left
+  # at time 0's settings, Apply at 25 minutes after an event at 20 undid the
+  # event (the stanpumpR side of Gemini's GasEngineR audit, G3-02)
+  physiologyTimeTyped <- debounce(reactive(input$physiologyTime), 600)
+  observeEvent(physiologyTimeTyped(), ignoreInit = TRUE, {
+    time <- physiologyApplyTime()
+    if (is.na(time)) return()
+    staged <- tryCatch(physiologyPanelSettings(), error = function(e) NULL)
+    shownBefore <- if (is.null(physiologyShown)) physiologyEventNormal() else physiologyShown
+    if (is.null(staged) || !physiologyEventSame(staged, shownBefore)) return()
+    inForce <- physiologyEventInForce(physiologyEventsAll(), time)
+    if (!physiologyEventSame(inForce, staged)) showPhysiologyControls(inForce)
+  })
+
   # The time field's label follows the dose table's format, as a dialog's does
   observeEvent(doseTableFormat(), {
     updateTextInput(session, "physiologyTime", label = timeEntryLabel(doseTableFormat()))
@@ -2025,6 +2105,7 @@ app_server <- function(input, output, session) {
     }
     if (staged != ieRatio()) ieRatio(staged)
     if (!record) return()
+    physiologyShown <<- settings
     eventTable(made$table)
     # Show the Events panel, where the event is drawn and its hover reads its
     # settings: it is drawn only while "Events" is ticked under Additional
@@ -2243,6 +2324,26 @@ app_server <- function(input, output, session) {
     }, name = "drugs() reactive")
   })
 
+  # Suggest a schedule, from the Bayesian Updating panel (R/tdm-schedule.R,
+  # R/tdm-schedule-server.R; docs/tdm-dose-schedule.md): each read when the
+  # dialog acts, never here
+  tdmScheduleServer(input, output, session, list(
+    doseTable = function() doseTable(),
+    doseTableDraft = function() doseTableDraft(),
+    commitDoseTable = function(dt) commitDoseTable(dt),
+    doseTableFormat = function() doseTableFormat(),
+    referenceFor = function(format) referenceFor(format),
+    doseTableIV = function() doseTableIV(),
+    eventTableClean = function() eventTableClean(),
+    bayesUpdate = function() bayesUpdate(),
+    observations = function() bayes$observations(),
+    drugDefaults = function() drugDefaults(),
+    simulationBlocked = function() simulationBlocked(),
+    plotMaximum = function() plotMaximum(),
+    antiseizureInteractions = function() antiseizureInteractions(),
+    hypoxiaStop = function() hypoxiaStop()
+  ))
+
   # The drugs at nominal (normal) physiology, for the physiology ribbon
   # (R/physiologyRibbon.R; Shafer, 2026-11-25): simulated only while the
   # physiology is off normal, by the sliders or by events, and NULL
@@ -2297,7 +2398,11 @@ app_server <- function(input, output, session) {
                                        bloodGases = if (isTRUE(input$showBloodGases)) TRUE else "carbonDioxide",
                                        phStat = phStat())
           if (isTRUE(input$opioidMacInteraction))
-            gasEntries <- applyOpioidMacInteraction(gasEntries, if (length(out)) out else drugs())
+            gasEntries <- applyOpioidMacInteraction(
+              gasEntries, if (length(out)) out else drugs(),
+              # as drugs() does, so the nominal run draws the MAC-awake
+              # lines under the same rule (Devin's audit for Charles Minto)
+              hypnotic = macAwakeHypnoticGiven(DTg, simulationMaximum()))
           out <- c(out, gasEntries)
         }
         out
@@ -2689,6 +2794,19 @@ app_server <- function(input, output, session) {
                  choiceOf(input$effectsiteLinetype, PLOT_LINE_TYPES, "solid"))
   })
 
+  # Both line types blank draws no curve (BLANK_LINES_MESSAGE): said as a
+  # notice above the plot, not in the plot area, because with a gas in the
+  # table the gas panels still draw and only the drug panels are empty.
+  blankLinesNotice <- reactive({
+    lines <- tryCatch(linetypes(), error = function(e) NULL)
+    if (is.null(lines)) return(NULL)
+    if (!identical(lines$plasmaLinetype, "blank") ||
+        !identical(lines$effectsiteLinetype, "blank")) {
+      return(NULL)
+    }
+    BLANK_LINES_MESSAGE
+  })
+
   simulationPlotRetval <- reactive({
     req(input$plotWidth)
     if (!is_valid_number(input$plotWidth, MIN_PLOT_WIDTH, MAX_PLOT_WIDTH)) {
@@ -2712,13 +2830,6 @@ app_server <- function(input, output, session) {
       xBreaks <- axisTimeBreaks(plotMinimum(), plotMaximum(), steps())
       xLabels <- axisTimeLabels(xBreaks, timeUnit(), referenceTime())
       xAxisLabel <- timeAxisTitle(timeUnit(), referenceTime())
-      if (referenceTime() != REFERENCE_TIME_NONE) {
-        # Tidies the procedure start as typed ("8:00" becomes "08:00").  It
-        # is written from the reference itself, never from an axis label,
-        # which in any other mode would be a number of hours or days.
-        updateNumericInput(session, "referenceTime",
-                           value = deltaToClockTime(referenceTime(), 0))
-      }
 
       plotMEAC              <- PLOT_ID_MEAC        %in% input$addedPlots
       plotInteraction        <- PLOT_ID_INTERACTION %in% input$addedPlots
@@ -3061,9 +3172,14 @@ app_server <- function(input, output, session) {
     child <- tryCatch(pediatricScalingMessage(
                         pediatricScalingDrugs(bayesUpdate()$drugs, doseTableClean())),
                       error = function(e) NULL)
-    if (is.null(notice) && is.null(delivery) && is.null(awake) && is.null(child))
+    blankLines <- tryCatch(blankLinesNotice(), error = function(e) NULL)
+    if (is.null(notice) && is.null(delivery) && is.null(awake) && is.null(child) &&
+        is.null(blankLines))
       return(NULL)
     tagList(
+      if (!is.null(blankLines))
+        div(class = "alert alert-info m-2 p-2", role = "alert",
+            id = "blankLinesNotice", blankLines),
       if (!is.null(child))
         div(class = "alert alert-warning m-2 p-2", role = "alert",
             id = "pediatricScalingNotice", child),
@@ -3306,9 +3422,19 @@ app_server <- function(input, output, session) {
     x <- c(sub("\\s*\\(.*$", "", yaxis),                 # the name as shown
            sub("^.*\\((.*)\\)\\s*$", "\\1", yaxis))      # the units, unbracketed
     normalization <- normalizationInput()
-    conc <- hoverConcentration(entry$results, e$x, normalization)
-    returnText <- paste0("Time: ", hoverTime(e$x), ", ", x[1], " ", conc$label, ": ",
-                         signif(conc$value, 2), " ", x[2])
+    # An inhaled agent's and the MAC panel's two lines are the end-tidal and
+    # the brain, not a plasma and an effect site (Richard Epstein,
+    # 2026-12-09: "I don't think people will be able to relate to those
+    # concentrations"); gasDrugEntries() maps them onto those sites
+    # The time until threshold is still added below (Devin on PR 1253).
+    if ((isGasDrug(drug) || identical(drug, "MAC")) && identical(normalization, NORMALIZE_NONE)) {
+      returnText <- paste0("Time: ", hoverTime(e$x), ", ",
+                           gasAgentHover(entry$results, e$x, x[1], if (identical(drug, "MAC")) "" else x[2]))
+    } else {
+      conc <- hoverConcentration(entry$results, e$x, normalization)
+      returnText <- paste0("Time: ", hoverTime(e$x), ", ", x[1], " ", conc$label, ": ",
+                           signif(conc$value, 2), " ", x[2])
+    }
     # The same reading from each companion model drawn in this panel
     for (companion in companionsOf(drug))
     {

@@ -1006,7 +1006,7 @@ stopped at once with the lungs full of oxygen.
 \quoted{Oxygen consumption absolutely follows the temperature slider. That is
 why patients are cooled during cardiovascular and brain surgery}, and of the
 value, \quoted{Let's go with 2.0, citing Tveita and Sieck 2022. The number
-splits the difference between Harris and Kirlin.}
+splits the difference between Harris and Kirlin [Kirklin].}
 
 Carbon dioxide production is the consumption times the respiratory quotient,
 0.8 by default and adjustable from 0.7 to 1.0, a matter of what is being
@@ -1152,7 +1152,8 @@ as the run starts them, and an agent set before then is not taken up (a
 physiology event before then still takes its step, and nothing moves between
 steps). Until
 then a ventilator started at five minutes left the patient apnoeic before
-it, and the whole simulation stopped for hypoxia within the minute.
+it, and the whole simulation stopped for hypoxia within the minute. A
+ventilator set to 0 at time 0 is apnoea from 0, not a later start.
 
 \subsection{What the monitors read}
 

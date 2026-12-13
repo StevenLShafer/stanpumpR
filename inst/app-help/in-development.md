@@ -34,11 +34,11 @@ Since October 2026 the library has an agentic AI step. Every week a scheduled Cl
 
 **CYP 2D6** in the Patient Profile is now active: it scales the formation of the active metabolites of codeine, tramadol, hydrocodone and oxycodone across the poor, intermediate, normal and ultrarapid phenotypes, and the clearance of aripiprazole, haloperidol and risperidone. Beside it, **CYP 2C19** is read by citalopram and escitalopram, and **CYP 2C9** by meloxicam and phenytoin.
 
-**Pregnant** in the Patient Profile is active (October 2026). It first applied the changes of late pregnancy from the review of Ansari, Carvalho, Shafer and Flood (*Anesth Analg* 2016;122:786-804) to eight drugs; on 19 October 2026 the literature was reviewed for every drug in the library, and the field now adjusts the 48 drugs whose change in late pregnancy has been measured, each from its own source. It changes nothing else. Every drug's page has a **Pregnancy** section saying what is known, so that nobody mistakes an unchanged curve for a studied one; see [Pregnancy](help:models/pregnancy).
+**Pregnant** in the Patient Profile is active (October 2026). It first applied the changes of late pregnancy from the review of Ansari, Carvalho, Shafer and Flood (*Anesth Analg* 2016;122:786-804) to eight drugs; on 19 October 2026 the literature was reviewed for every drug in the library, and the field now adjusts every drug whose change in late pregnancy has been measured, each from its own source (more than a hundred by December 2026). It changes nothing else. Every drug's page has a **Pregnancy** section saying what is known, so that nobody mistakes an unchanged curve for a studied one; see [Pregnancy](help:models/pregnancy).
 
 ## No longer a placeholder
 
-Nothing in the Patient Profile is now visible but inactive. The **Serum creatinine** field is live: canagliflozin, cefazolin, dapagliflozin, empagliflozin, ertugliflozin, exenatide, gabapentin, gentamicin, lacosamide, levetiracetam, lixisenatide, mannitol, intravenous meloxicam, metformin, oxycodone, pregabalin, rocuronium (its central volume), sugammadex and vancomycin estimate renal function from it (see [Cautions](help:cautions)), or from an assumed normal creatinine when it is blank. Renal function also governs the glucuronide metabolites of morphine and hydromorphone, which are not yet modelled.
+Nothing in the Patient Profile is now visible but inactive. The **Serum creatinine** field is live: more than a hundred models, from canagliflozin and cefazolin to sugammadex and vancomycin, estimate renal function from it (see [Cautions](help:cautions), which lists them), or from an assumed normal creatinine when it is blank. Renal function also governs the glucuronide metabolites of morphine and hydromorphone, which are not yet modelled.
 
 ## Provisional values flagged in the code
 
@@ -50,9 +50,7 @@ A second, adversarial review of opioid potency (27 October 2026) checked each ME
 
 ## Longer-term intentions
 
-From the project README:
-
-1. Oral opioids with good pharmacokinetics for each; only first-order absorption is currently supported.
+1. Oral opioids with good pharmacokinetics for each.
 2. Improved models of pediatric pharmacokinetics.
 3. Improved models of drug interaction.
 4. Pharmacokinetic changes with renal function beyond the drugs that read the creatinine; pregnancy by trimester, and for the drugs whose change in pregnancy is known only in direction.

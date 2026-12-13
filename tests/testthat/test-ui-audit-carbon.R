@@ -976,6 +976,27 @@ test_that("an emptied Procedure start is said, and moving it keeps the events' c
     session$setInputs(referenceTime = "08:00")
     eventTable(data.frame(Time = 60, Event = "Intubation", stringsAsFactors = FALSE))
     session$setInputs(referenceTime = "07:30")
+    # fullTable()'s dose times are bare offsets, so the events are anchored to
+    # the start with them and stay at 60.  Which way they are held changed on
+    # 2026-12-12 (Shafer, on Gemini's round-1 F-02 of the Connect Cloud soak):
+    # the dose table's own times decide, and only a dose typed as a clock time
+    # has the events keep their clock.  What this test guards is the emptied
+    # and unreadable Procedure start above; the clock-keeping case is below.
+    expect_equal(eventTable()$Time, 60)
+  })
+  # and with a dose typed as a clock time, the events keep their clock, which
+  # is what this test asserted before that ruling
+  shiny::testServer(app_server, {
+    startCarbon(session, data.frame(Drug = "propofol", Time = "08:00", Dose = "1",
+                                    Units = "mg", stringsAsFactors = FALSE))
+    session$setInputs(timeMode = "clock", referenceTime = "08:00")
+    session$env$setDoseTable(
+      data.frame(Drug = "propofol", Time = "08:00", Dose = "1", Units = "mg",
+                 stringsAsFactors = FALSE),
+      timeFormat("minutes", "clock"))
+    session$flushReact()
+    eventTable(data.frame(Time = 60, Event = "Intubation", stringsAsFactors = FALSE))
+    session$setInputs(referenceTime = "07:30")
     expect_equal(eventTable()$Time, 90)
   })
 })

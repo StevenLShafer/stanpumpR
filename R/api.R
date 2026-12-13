@@ -59,7 +59,8 @@ API_MAX_ROWS <- 500000L
 # The fields each object of a request may carry; another is reported in the
 # response's warnings, since a misspelt covariate would otherwise be defaulted
 # in silence (apiUnknownFields()).
-API_REQUEST_FIELDS <- c("patient", "doses", "events", "duration", "timeUnit", "options", "output")
+API_REQUEST_FIELDS <- c("patient", "doses", "events", "duration", "timeUnit", "options", "output",
+                        "pkMultipliers")
 API_PATIENT_FIELDS <- c("weight", "height", "age", "sex", "weightUnit", "heightUnit", "ageUnit",
                         "creatinine", "gestationalAge", "albumin", "ast", "pregnant", "pulmonaryHypertension", "infection", "race", "ethnicity", "adjustToFFM",
                         "osmolality",
@@ -145,6 +146,36 @@ apiNumber <- function(x, what, min = -Inf, max = Inf) {
     apiError(what, " must be a number from ", min, " to ", max, "; got '", x, "'.")
   }
   v
+}
+
+# The patient's own pharmacokinetics as multiples of a drug's population
+# model: an object keyed by drug, each an object of any of V1, V2, V3, CL1,
+# CL2 and CL3 (PK_MULTIPLIER_PARAMETERS), for drugs the request doses.  A TCI
+# target still plans on the population model, so the response is what the
+# pump delivers to this patient (Richard Epstein's question of 2026-12-10).
+# A named list for simulateDrugsWithCovariates(pkMultipliers =), or NULL.
+apiPkMultipliers <- function(x, drugs) {
+  x <- apiObject(x, "pkMultipliers")
+  if (length(x) == 0) return(NULL)
+  out <- list()
+  for (drug in names(x)) {
+    if (!drug %in% drugs)
+      apiError("`pkMultipliers` names ", drug, ", which the request does not dose.")
+    m <- apiObject(x[[drug]], paste0("pkMultipliers.", drug))
+    unknown <- setdiff(gsub("[_ .]", "", tolower(names(m))), PK_MULTIPLIER_PARAMETERS)
+    if (length(unknown) > 0)
+      apiError("`pkMultipliers.", drug, "` takes ", paste(toupper(PK_MULTIPLIER_PARAMETERS), collapse = ", "),
+               "; got ", paste(unknown, collapse = ", "), ".")
+    v <- numeric(0)
+    for (p in PK_MULTIPLIER_PARAMETERS) {
+      value <- apiField(m, p)
+      if (!is.null(value))
+        v[[p]] <- apiNumber(value, paste0("pkMultipliers.", drug, ".", toupper(p)),
+                            1 / PK_MULTIPLIER_LIMIT, PK_MULTIPLIER_LIMIT)
+    }
+    if (length(v) > 0) out[[drug]] <- v
+  }
+  if (length(out) == 0) NULL else out
 }
 
 apiChoice <- function(x, what, choices) {
@@ -593,6 +624,7 @@ apiSimulate <- function(request) {
                              "options.antiseizureInteractions")
   recovery <- apiFlag(apiField(output, "recovery", FALSE), "output.recovery")
   times <- apiOutputTimes(output, unit, maximum)
+  pkMultipliers <- apiPkMultipliers(apiField(request, "pkMultipliers"), unique(DT$Drug))
 
   # The work and the response are bounded before anything is simulated: the
   # repeats a schedule expands to (the 500-row limit is on entered rows; see
@@ -645,12 +677,16 @@ apiSimulate <- function(request) {
         ast = patient$ast,
         factorBaselines = patient$factorBaselines,
         antiseizureInteractions = asmInteractions,
-        opioidTolerance = patient$opioidTolerance),
+        opioidTolerance = patient$opioidTolerance,
+        pkMultipliers = pkMultipliers),
         # The peaks below are read off each drug's time line, so it must
         # sample the peak after a dose however long the simulation is.
         resolvePeaks = TRUE),
       error = function(e) {
         if (inherits(e, "stanpumpr_api_error")) stop(e)
+        # a drug whose model cannot take pkMultipliers is the request's error
+        if (grepl("^PK multipliers are not available", conditionMessage(e)))
+          apiError("`pkMultipliers`: ", conditionMessage(e))
         apiError("The simulation failed: ", conditionMessage(e), status = 422L)
       }),
     warning = function(w) {
@@ -715,7 +751,7 @@ apiSimulate <- function(request) {
   # did not enter it.
   doses$Simulated <- doses$Time < maximum
 
-  list(
+  result <- list(
     meta = list(
       apiVersion       = API_VERSION,
       stanpumpRVersion = as.character(utils::packageVersion("stanpumpR")),
@@ -759,6 +795,13 @@ apiSimulate <- function(request) {
     timeseries = timeseries,
     warnings   = unique(warnings)
   )
+  # the multipliers applied, by drug and parameter; absent without them.  An
+  # object in JSON; the flat formats (XML, the workbook's About sheet) take
+  # it as text (apiMetaText())
+  if (!is.null(pkMultipliers))
+    result$meta$pkMultipliers <-
+      lapply(pkMultipliers, function(v) stats::setNames(as.list(unname(v)), toupper(names(v))))
+  result
 }
 
 # The time series with one row per time and two columns per drug
@@ -779,7 +822,16 @@ apiWideSeries <- function(result) {
   out
 }
 
+# A meta value as text: a nested object (pkMultipliers) as
+# "propofol: V1=0.5, CL1=0.5; remifentanil: ..."
+apiMetaText <- function(v) {
+  if (!is.list(v)) return(v)
+  paste(vapply(names(v), function(d) paste0(d, ": ", paste0(names(v[[d]]), "=", unlist(v[[d]]), collapse = ", ")),
+               character(1)), collapse = "; ")
+}
+
 apiKeyValue <- function(x) {
+  x <- lapply(x, apiMetaText)
   data.frame(Field = names(x),
              Value = vapply(x, function(v) if (length(v) == 0 || is.na(v)) "" else as.character(v),
                             character(1)),
@@ -814,7 +866,7 @@ apiXmlRows <- function(df, element) {
 }
 
 apiXmlList <- function(x, element) {
-  vals <- vapply(x, function(v) apiXmlValue(v)[1], character(1))
+  vals <- vapply(lapply(x, apiMetaText), function(v) apiXmlValue(v)[1], character(1))
   paste0("  <", element, paste0(" ", names(x), "=\"", apiXmlEscape(vals), "\"", collapse = ""), "/>")
 }
 

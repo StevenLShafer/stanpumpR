@@ -8,7 +8,7 @@
 // values there beside its title; in a live run the part past the time shown,
 // which the engine has already worked out ahead, is drawn fainter. Nothing is
 // computed here: every series is the run's own, drawn by trends.js.
-const GRAPHS_MIN_W = 300, GRAPHS_MIN_H = 120, GRAPHS_GAP = 10, GRAPHS_EDGE = 14, GRAPHS_TOP = 58;
+const GRAPHS_MIN_W = 300, GRAPHS_MIN_H = 120, GRAPHS_GAP = 10, GRAPHS_EDGE = 14, GRAPHS_TOP = 84;
 
 const Graphs = {
     run: null, shown: false, T: 0, trends: null,
@@ -22,7 +22,7 @@ const Graphs = {
         const top = (...vs) => { let x = 0; for (const v of vs) for (const y of v) if (y > x) x = y; return niceTop(x > 0 ? x : 1); };
         // (escaped: the title is drawn as SVG markup, and a run file is
         // untrusted; Devin's review of PR 1217)
-        const name = escapeHtml(typeof r.drug === 'string' && r.drug ? r.drug[0].toUpperCase() + r.drug.slice(1).replace('nitrousOxide', 'nitrous oxide') : 'Agent');
+        const name = escapeHtml(typeof r.drug === 'string' && r.drug ? (r.drug === 'nitrousOxide' ? 'Nitrous oxide' : r.drug[0].toUpperCase() + r.drug.slice(1)) : 'Agent');
         // the agent: inspired, end-tidal and brain (the machine's end-tidal is
         // the plot's, diluted by the alveolar dead space; without the machine
         // part, the alveolar tension)
@@ -71,9 +71,21 @@ const Graphs = {
     },
     canShow(r) { return this.panels(r).length > 0; },
 
-    setRun(r) {
+    setRun(r, extended) {
         this.run = r;
         const ps = this.panels(r);
+        // A live run's scales only widen as it is extended, so a graph does
+        // not jump between two scales each time the minutes ahead are
+        // replaced (Richard Epstein, 2026-12-09: the graphs oscillated while
+        // playing); a new run starts its scales afresh
+        if (extended && r && r.live && this.trends) {
+            const was = {};
+            for (const p of this.trends.panels) was[p.key] = p;
+            for (const p of ps) {
+                const q = was[p.key];
+                if (q) { p.lo = Math.min(p.lo, q.lo); p.hi = Math.max(p.hi, q.hi); }
+            }
+        }
         this.trends = null;
         if (ps.length) { const t = Object.create(Trends); t.run = r; t.cache = {}; t.panels = ps; this.trends = t; }
         if (this.shown) this.draw(null, this.T);
@@ -101,13 +113,32 @@ const Graphs = {
             const pw = Math.round(w), ph = Math.round(h);
             out.push(this.trends.panel(p, x, y, pw, ph, T));
             if (live) {
-                const st = this.trends.still(p, x, y, pw, ph), cx = st.X(T);
-                if (st.px.r > cx + 1) out.push(`<rect class="ahead" x="${(cx + 1).toFixed(1)}" y="${st.px.t}" width="${(st.px.r - cx - 1).toFixed(1)}" height="${st.px.b - st.px.t}" fill="#0e1a24" fill-opacity="0.55"/>`);
+                const st = this.trends.still(p, x, y, pw, ph, T), cx = st.X(T), t = this.run.t;
+                const r = Math.min(st.px.r, st.X(t[t.length - 1]));
+                if (r > cx + 1) out.push(`<rect class="ahead" x="${(cx + 1).toFixed(1)}" y="${st.px.t}" width="${(r - cx - 1).toFixed(1)}" height="${st.px.b - st.px.t}" fill="#0e1a24" fill-opacity="0.55"/>`);
             }
         });
-        const tall = Math.max(H, Math.ceil(top + rows * (h + GRAPHS_GAP) + GRAPHS_EDGE));
-        el.innerHTML = `<div class="gtitle">Graphs <span>${live ? 'the case so far, and fainter, what the engine has worked out ahead' : 'the whole run'}</span></div>` +
-            `<svg width="${W}" height="${tall}" viewBox="0 0 ${W} ${tall}" xmlns="http://www.w3.org/2000/svg">${out.join('')}</svg>`;
+        // rows - 1 gaps, as h is reckoned: one gap too many made the picture 10 px
+        // taller than the window, and where a scroll bar takes room (Windows) it
+        // came and went on alternate frames while a run played, every graph
+        // drawn at two heights (Charles Minto and Devin, 2026-12-12)
+        const tall = Math.max(H, Math.ceil(top + rows * h + Math.max(0, rows - 1) * GRAPHS_GAP + GRAPHS_EDGE));
+        // (Richard Epstein, 2026-12-09, did not understand "the case so far,
+        // and fainter, what the engine has worked out ahead")
+        // The title and the spans (setGraphSpan(), trends.js) are made once and
+        // kept, so a button keeps its focus and its press while the run plays
+        // (Devin on PR 1264); only the graphs are drawn again
+        let head = el.querySelector('.ghead'), plot = el.querySelector('.gplot');
+        if (!head || !plot) {
+            el.innerHTML = `<div class="ghead"><div class="gtitle">Graphs <span></span></div><div class="gspans">Time shown ` +
+                [...GRAPH_SPANS, 0].map(m => `<button type="button" data-span="${m || 'whole'}">${m ? m + ' min' : 'Whole run'}</button>`).join('') +
+                `</div></div><div class="gplot"></div>`;
+            head = el.querySelector('.ghead'); plot = el.querySelector('.gplot');
+        }
+        const span = graphSpan(this.run) / 60;
+        for (const b of head.querySelectorAll('button[data-span]')) b.classList.toggle('on', Number(b.getAttribute('data-span')) === span || (span === 0 && b.getAttribute('data-span') === 'whole'));
+        head.querySelector('.gtitle span').textContent = live ? 'left of the cursor, the case so far; to its right, shaded, the next few minutes if nothing is changed' : 'the whole run';
+        plot.innerHTML = `<svg width="${W}" height="${tall}" viewBox="0 0 ${W} ${tall}" xmlns="http://www.w3.org/2000/svg">${out.join('')}</svg>`;
     },
 
     // The button and the g key open the graphs in a window of their own, as
@@ -161,7 +192,7 @@ if (typeof Views !== 'undefined' && Views.register) {
     Views.register('graphs', {
         element: 'graphs', label: 'Graphs',
         canShow: run => Graphs.canShow(run),
-        setRun: run => { Graphs.setRun(run); Graphs.button(run); },
+        setRun: (run, extended) => { Graphs.setRun(run, extended); Graphs.button(run); },
         show: () => Graphs.show(), hide: () => Graphs.hide(), resize: () => Graphs.resize(),
         draw: (state, T) => Graphs.draw(state, T)
     });

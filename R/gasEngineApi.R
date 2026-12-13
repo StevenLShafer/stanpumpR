@@ -37,8 +37,11 @@ gasParameterNames <- function()
 {
   props <- getGasProperties()
   gases <- props$gas[props$soluble]
-  c(GAS_PARAMETERS$body,
-    as.vector(outer(GAS_PARAMETERS$coefficients, gases, paste, sep = ".")))
+  # nitrogen's MAC is GasMan's 200%, which nothing reads (MAC sums the
+  # anesthetics), so it is not offered (Devin's audit for Charles Minto)
+  setdiff(c(GAS_PARAMETERS$body,
+            as.vector(outer(GAS_PARAMETERS$coefficients, gases, paste, sep = "."))),
+          "MAC40.nitrogen")
 }
 
 #' Check a caller's parameters
@@ -139,6 +142,13 @@ simulateGasesBatch <- function(doseTable, parameters, times, ...)
   if (!length(times) || any(!is.finite(times)) || any(times < 0))
     stop("times must be finite and not negative.", call. = FALSE)
   fixed <- list(...)
+  # an argument given both as a column and in ..., or one the batch sets
+  # itself, would reach simulateGases() twice and fail every run with R's
+  # "matched by multiple actual arguments" (Devin's audit for Charles Minto)
+  twice <- intersect(names(fixed), c(names(parameters), "doseTable", "maximum", "parameters"))
+  if (length(twice))
+    stop("Given both as a column of parameters and in ..., or set by the batch: ",
+         paste(twice, collapse = ", "), call. = FALSE)
   model <- intersect(names(parameters), gasParameterNames())
   patient <- setdiff(names(parameters), model)
   arguments <- setdiff(names(formals(simulateGases)), c("doseTable", "parameters", "maximum"))
@@ -187,8 +197,8 @@ gasBatchColumns <- function(drugs, carbonDioxide = TRUE)
 # One run read at the times asked for
 gasBatchRead <- function(sim, times, given = NULL)
 {
-  sim$given <- given
   if (is.null(sim)) stop("The dose table has no gas rows.", call. = FALSE)
+  sim$given <- given
   # A missing sample (the end-tidal carbon dioxide while nothing is breathed)
   # stays missing between its neighbors (Devin on PR 1227), and a series with
   # one sample, a run of no length (times = 0), is read at that sample's own

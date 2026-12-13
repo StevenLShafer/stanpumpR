@@ -298,7 +298,9 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
         brain        = gasBrainMac(sim),
         xout         = xout,
         drugDefaults = drugDefaults,
-        unitLabel    = "age-adjusted",
+        # MAC moves with body temperature too, so a run away from 37 C says so
+        # (Devin's audit for Charles Minto, 2026-12-09)
+        unitLabel    = if (gasRunCooledOrWarmed(sim)) "age- and temperature-adjusted" else "age-adjusted",
         typical      = c(lower = 0.8, typical = 1.0, upper = 1.3),
         color        = "#000000",
         recovery     = if (is.null(washout)) NULL else
@@ -1070,4 +1072,11 @@ gasEntry <- function(drug, alveolar, brain, xout, drugDefaults,
 isGasSeries <- function(drug)
 {
   drug %in% c(gasDrugNames(), "MAC", GAS_BLOOD_GAS_SERIES, GAS_FLOW_SERIES)
+}
+
+# Is any part of a gas run away from 37 C (the run's body or an event's)?
+gasRunCooledOrWarmed <- function(sim)
+{
+  bodies <- c(list(sim$body), if (!is.null(sim$bodySteps)) sim$bodySteps$body)
+  any(vapply(bodies, function(b) !is.null(b$temperature) && abs(b$temperature - 37) > 1e-9, TRUE))
 }

@@ -132,9 +132,41 @@ test_that("the page's own policy: CSP directives, referrer, and an inline script
   expect_match(html, "object-src 'none'", fixed = TRUE)
   expect_match(html, "base-uri 'self'", fixed = TRUE)
   expect_match(html, '<meta name="referrer" content="same-origin"', fixed = TRUE)
+  # connect-src is 'self' and nothing else unless a deployment notice is
+  # polled: DEFAULT_CONFIG names no address, so the policy the 2026-11-02
+  # audit set must be exactly as it was.
+  expect_match(html, "connect-src 'self';", fixed = TRUE)
   script <- regmatches(html, regexpr("var drug_defaults=.*?</script>", html, perl = TRUE))
   expect_length(script, 1)
   expect_false(grepl("<", sub("</script>$", "", script), fixed = TRUE))
+})
+
+# The browser applies connect-src BEFORE it looks at the response's CORS
+# headers, so with 'self' alone the notice's fetch never leaves the page and
+# the band never appeared: the CORS end was checked when this was written and
+# this end was not (Devin's review of PR 1268).  The widening is one origin,
+# the one the setting itself names, and only where a notice is polled.
+test_that("the deployment notice's origin is allowed, and only that one", {
+  skip_if_not_installed("shiny", "1.10.0")
+  oldConfig <- .sprglobals$config
+  on.exit(.sprglobals$config <- oldConfig)
+  policy <- function(extra) {
+    .sprglobals$config <- c(extra, DEFAULT_CONFIG[!names(DEFAULT_CONFIG) %in% names(extra)])
+    tags <- htmltools::renderTags(app_ui()(list()))
+    html <- gsub("&#39;", "'", paste(as.character(tags$head)), fixed = TRUE)
+    regmatches(html, regexpr("connect-src [^;]*;", html))
+  }
+  expect_equal(policy(list()), "connect-src 'self';")
+  expect_equal(
+    policy(list(deploy_notice_url =
+      "https://raw.githubusercontent.com/StevenLShafer/stanpumpR/master/inst/extdata/deploy.json")),
+    "connect-src 'self' https://raw.githubusercontent.com;")
+  # Only the origin reaches the policy, never the path, and a port is kept
+  expect_equal(policy(list(deploy_notice_url = "https://host.example:8443/a/b.json")),
+               "connect-src 'self' https://host.example:8443;")
+  # A setting deployNoticeUrl() refuses widens nothing
+  for (bad in c("javascript:alert(1)", "http://host/f.json", "not a url", ""))
+    expect_equal(policy(list(deploy_notice_url = bad)), "connect-src 'self';", info = bad)
 })
 
 # A tripwire, not a defence: the help pages and the API guide are repository

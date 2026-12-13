@@ -36,7 +36,8 @@
 #        weight."
 #
 #   CL = Table V's initial infusion rate divided by its target, 10 mg/L
-#        ("To achieve a target concentration of 10 mcg/mL"): the rate that
+#        ("To achieve a target concentration of 10 mcg/mL"; 7.5 mg/L for the
+#        neonates' rows, "for neonatal apnea"): the rate that
 #        holds 10 mg/L at steady state IS the clearance times 10 mg/L.  Table
 #        V gives one rate for every age, from the first day of life, where the
 #        measured means of Table I leave infants without a clearance:
@@ -142,6 +143,14 @@
 
 THEOPHYLLINE_V_PER_KG <- 0.45       # L/kg, label (Distribution)
 THEOPHYLLINE_TARGET   <- 10         # mg/L, the target Table V's rates reach
+# ... except the neonates' rows (to 6 weeks of postnatal age), footnote ++:
+# "To achieve a target concentration of 7.5 mcg/mL for neonatal apnea"
+# (read in the aminophylline injection label's Table V, papers/labels/,
+# whose rows are the same; until 2026-12-09 they were divided by 10, which
+# made a neonate's clearance 25% low; Devin's audit for Charles Minto)
+THEOPHYLLINE_TARGET_NEONATE <- 7.5  # mg/L
+theophyllineLabelTarget <- function(age)
+  if (age * 365.25 / 7 < 6) THEOPHYLLINE_TARGET_NEONATE else THEOPHYLLINE_TARGET
 THEOPHYLLINE_KA_PO    <- 2.31 / 60  # 1/min, Taylor 1983 Table 1, mean of 15
 # Mass of anhydrous theophylline per mass of aminophylline dihydrate
 AMINOPHYLLINE_THEOPHYLLINE_FRACTION <- 2 * 180.167 / 456.464
@@ -183,7 +192,7 @@ theophylline <- function(weight, height, age, sex, adjustToFFM = TRUE)
   size <- pkSizeFactors(weight, height, age, sex, adjustToFFM)
   pkW  <- if (isTRUE(adjustToFFM)) size$pkWeight else weight
 
-  cl <- theophyllineLabelRate(age) / THEOPHYLLINE_TARGET * pkW / 60   # L/min
+  cl <- theophyllineLabelRate(age) / theophyllineLabelTarget(age) * pkW / 60   # L/min
   default <- list(
     v1  = THEOPHYLLINE_V_PER_KG * pkW,
     v2  = 1,                          # placeholders: one compartment
@@ -202,7 +211,8 @@ theophylline <- function(weight, height, age, sex, adjustToFFM = TRUE)
   reference <- paste0(
     "Theophylline in 5% Dextrose Injection label (B. Braun, NDA 019826, 2012): ",
     "one compartment, V 0.45 L/kg, clearance = Table V's initial infusion rate ",
-    "for age over its 10 mcg/mL target (adults 16-60 y 0.04 L/kg/h), otherwise ",
+    "for age over its 10 mcg/mL target (7.5 mcg/mL for neonates under 6 weeks; ",
+    "adults 16-60 y 0.04 L/kg/h), otherwise ",
     "healthy nonsmoker; per kg of the pharmacokinetic weight.  Oral: ka 2.31 /h, ",
     "F 1 (Taylor DR et al., Br J Clin Pharmacol 1983;16:413-416).  Aminophylline ",
     "doses x 0.7894 (dihydrate).  ",
