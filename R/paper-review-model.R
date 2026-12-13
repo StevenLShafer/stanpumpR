@@ -728,6 +728,19 @@ paperReviewDoseOther <- function(d)
 #' A blank \code{other_drug} is the modelled drug's own dose, which is what
 #' a reply that leaves the field out says for every dose.
 #'
+#' KNOWN LIMIT, for Shafer (Devin's review of PR 1295, confirmed in the
+#' schema): a regimen with no \code{group} belongs to every model
+#' (\code{paperReviewGroupExtraction()}), and a paper may report a model per
+#' DRUG as well as per population (\code{schemaGroup()}'s own words).  One
+#' field cannot then say whose each dose is: a regimen shared by a rocuronium
+#' model and a sugammadex model holds one dose that is "other" to each of
+#' them, and whichever way it is filled one of the two models is wrong.  The
+#' field is therefore relative to THE drug the paper models, which is the case
+#' the audit found on a real paper and the case the tests pin.  The two-drug
+#' shared regimen needs each model's doses named per model, a change to the
+#' schema's shape rather than one more field, and whether a paper of that kind
+#' is in scope at all is his call.
+#'
 #' @param regimen one entry of \code{extraction$regimens}
 #' @returns the entries of \code{regimen$doses} that dose the modelled drug
 #' @keywords internal
@@ -735,6 +748,28 @@ paperReviewModelledDoses <- function(regimen)
 {
   doses <- if (is.list(regimen)) regimen$doses %or% list() else list()
   Filter(function(d) !nzchar(paperReviewDoseOther(d)), doses)
+}
+
+#' The regimens that dose the modelled drug intravenously and nothing else
+#'
+#' A candidate for the crossover ratio that gives bioavailability.  A regimen
+#' with NO dose of the modelled drug is not one: \code{all()} of nothing is
+#' TRUE, so an oral control arm whose every dose is another substance's --
+#' a probe-only arm, say -- would be read as intravenous, and having no
+#' exposure of its own it would stand in the way of the arm that has one
+#' (Devin's review of PR 1295).
+#'
+#' @param regimens \code{extraction$regimens}
+#' @returns the entries that dose the modelled drug, by one of the
+#'   intravenous routes only
+#' @keywords internal
+paperReviewIvRegimens <- function(regimens)
+{
+  Filter(function(r) {
+    doses <- paperReviewModelledDoses(r)
+    length(doses) > 0 && all(vapply(doses, function(x)
+      (x$route %or% "") %in% c("iv_bolus", "iv_infusion"), logical(1)))
+  }, regimens %or% list())
 }
 
 #' The other substances a regimen doses, as the paper names them

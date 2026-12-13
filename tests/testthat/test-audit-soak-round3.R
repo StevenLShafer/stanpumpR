@@ -145,3 +145,37 @@ test_that("the report says what else the regimen dosed", {
   expect_true(grepl("Also dosed", html, fixed = TRUE))
   expect_true(grepl("rocuronium", html, fixed = TRUE))
 })
+
+# --- Devin's review of the fix: a regimen left with no modelled doses was
+# read as intravenous, because all() of nothing is TRUE ------------------
+
+test_that("a regimen with no dose of the modelled drug is no intravenous candidate", {
+  probeOnly <- list(id = "CONTROL", doses = list(
+    list(route = "po", time = 0, amount = 500, other_drug = "probenecid",
+         mass_unit = "mg", per_kg = "no", per_time = "none", time_units = "min")))
+  realIv <- list(id = "IV", doses = list(
+    list(route = "iv_bolus", time = 0, amount = 10, other_drug = "",
+         mass_unit = "mg", per_kg = "no", per_time = "none", time_units = "min")))
+  oral <- list(id = "PO", doses = list(
+    list(route = "po", time = 0, amount = 20, other_drug = "",
+         mass_unit = "mg", per_kg = "no", per_time = "none", time_units = "min")))
+
+  # The control arm sorts first, which is what hid the real one.
+  ids <- vapply(paperReviewIvRegimens(list(probeOnly, realIv, oral)),
+                function(r) r$id, character(1))
+  expect_equal(ids, "IV")
+
+  # And a regimen that doses the modelled drug intravenously beside another
+  # substance is still a candidate: the other substance is not its route.
+  withCoDrug <- list(id = "IV2", doses = list(
+    list(route = "po", time = 0, amount = 500, other_drug = "probenecid",
+         mass_unit = "mg", per_kg = "no", per_time = "none", time_units = "min"),
+    list(route = "iv_infusion", time = 0, amount = 10, other_drug = "",
+         mass_unit = "mg", per_kg = "no", per_time = "none", duration = 30,
+         time_units = "min")))
+  expect_equal(vapply(paperReviewIvRegimens(list(withCoDrug)), function(r) r$id, character(1)),
+               "IV2")
+
+  expect_equal(paperReviewIvRegimens(NULL), list())
+  expect_equal(paperReviewIvRegimens(list(list(id = "EMPTY", doses = list()))), list())
+})

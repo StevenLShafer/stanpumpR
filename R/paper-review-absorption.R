@@ -275,11 +275,15 @@ paperReviewAbsorption <- function(extraction, regimen, route, drug, reference)
   else if (apparent) { F <- 1; sources[["F"]] <- "1: the parameters are apparent (CL/F, V/F)" }
   else {
     aucPO <- derived("AUC_inf")
-    iv <- Filter(function(r) all(vapply(paperReviewModelledDoses(r), function(x)
-      (x$route %or% "") %in% c("iv_bolus", "iv_infusion"), logical(1))), extraction$regimens %or% list())
-    for (r in iv) {
+    iv <- paperReviewIvRegimens(extraction$regimens)
+    # Nothing in the loop can make these true, so they are not a reason to
+    # stop partway: they are read once, before it.
+    if (!is.null(aucPO) && !is.null(doses)) for (r in iv) {
       aucIV <- derived("AUC_inf", r$id)
-      if (is.null(aucPO) || is.null(aucIV) || is.null(doses)) break
+      # A candidate without an AUC of its own is passed over, not the end of
+      # the search: this stopped at the first one, so an arm that could not
+      # supply F hid the arm that could (Devin's review of PR 1295).
+      if (is.null(aucIV)) next
       ivAmount <- paperReviewRegimenAmount(paperReviewRegimenDoses(r)$doses, drug, reference)
       poAmount <- sum(doses$amount) / paperReviewAmountFactor(concUnits) * fraction
       F <- (aucPO$value / poAmount) / (aucIV$value / ivAmount)
