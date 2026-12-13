@@ -1,0 +1,148 @@
+# Deploying without disconnecting the people using it
+
+Thomas Henthorn reported that stanpumpR, used for teaching in an operating
+room, "gets cut off from the server (happens quite frequently)" and that a
+reload brings the case back only about half the time. The half that fails is
+fixed: the case is kept in the browser now (`R/session-restore.R`, and the
+*case kept in the browser* section of AGENTS.md). **The cutting off is not**,
+and this file is where the work on it is kept.
+
+## The problem, as measured rather than assumed
+
+A deploy replaces the R process every live session lives in, so every live
+session dies. Three numbers:
+
+- **shinyapps.io**: a redeploy starts instances on a new image and destroys the
+  old ones (Posit's own documentation).
+- **Posit Connect Cloud**: the same. 7 of 7 live sessions dropped in the
+  overnight probe of 2026-12-10. **Moving hosts does not fix this**, which is
+  worth saying plainly because it was an open question until that probe and
+  AGENTS.md still carried the question after the answer arrived.
+- **How often**: master merged 550 times in the 30 days to 2026-12-09, 19.6 a
+  day, 84% of them in waking hours. Someone teaching for an hour had roughly an
+  even chance of being cut off.
+
+Production is now deployed BY HAND, about monthly (Shafer, 2026-12-10), which
+is a workaround and not a fix: it trades the interruption for a month of
+staleness, and the one deploy still lands on whoever is using it.
+
+## Two proposals
+
+**Shafer's, 2026-12-10**: master promotes to `stanpumpR_test` on every merge,
+and one promotion to the live address at a quiet hour. It narrows the window to
+one interruption a day at the hour fewest people are there.
+
+**Charles Minto's, by email of 2026-12-12** — forwarded through another session,
+close to his words rather than read from the email here:
+
+> A deploy kills every session because it replaces the R process they live in,
+> and moving to Connect Cloud won't change that. Run two copies of the app,
+> `stanpumpR-a` and `stanpumpR-b`, and deploy to whichever is idle; then point
+> stanpumpr.io at the freshly deployed copy. New visitors get the new version;
+> anyone already using it carries on undisturbed on the old copy, which nobody
+> touches and which sleeps once the last user leaves. The next release goes to
+> the other copy, and so on. Both copies sit on steveshafer.shinyapps.io, so
+> the case saved in the browser should carry across. The same should work on
+> Connect Cloud with two content items.
+
+His open question: whether the custom domain can be switched from a script or
+only by hand in the dashboard. Nobody has looked.
+
+Charles's is the stronger idea, because it does not narrow the window — it
+almost closes it. Nobody is interrupted by the release they are living through;
+they finish on the copy they started on.
+
+**One precondition, which his own "deploy to whichever is idle" implies and
+which is worth stating because it bounds the release cadence**: a copy must have
+no live sessions before it receives the next deploy. With two copies, a user who
+stays on the old copy after the domain moves is still there when the release
+AFTER next comes round, and deploying to their copy disconnects them — the very
+thing the scheme exists to prevent. So either the gap between releases exceeds
+the longest session, or the deploy waits for the old copy to drain, or there are
+more than two copies.
+
+At a monthly hand deploy, or at a daily promotion, that is not a constraint: the
+copy has a month or a day to empty and sessions last hours at most. It would
+bite only if releases returned to something like today's 19.6 a day, where a
+one-hour teaching session and a two-copy rotation would collide. So the scheme
+does not make deploy timing irrelevant, as the first draft of this file claimed
+(CodeRabbit on PR 1285). What it does is replace "is anyone using it right now",
+which is a matter of luck, with "has the copy we are about to overwrite emptied
+since we last used it", which is checkable — and checking it is what the
+hand-deploy workaround and the quiet-hour promotion are each paying for in
+staleness instead.
+
+## The one thing that does not work as proposed, verified
+
+**"The case saved in the browser should carry across" is false as the code
+stands.** Checked in `inst/www/app.js` on 2026-12-13, not taken on trust:
+
+- `caseOwnUrl()`: `var here = window.location.origin + window.location.pathname;`
+  then `return url.indexOf(here + '?') === 0;`
+- `caseOtherApp()`: `return url.indexOf(window.location.origin + window.location.pathname) !== 0;`
+
+`caseRead()` returns NULL the moment `caseOtherApp()` is true, and deliberately
+does not forget the entry. Both key on origin **plus pathname**. shinyapps.io
+puts each app on its own path, so a case saved under `/stanpumpr-a/` is
+invisible under `/stanpumpr-b/` — neither offered nor cleared.
+
+**That check cannot simply be widened to the origin.** It is there BECAUSE a
+pull request's preview, which shinyapps.io puts on another path of the same
+origin, was deleting production's kept case (Devin's review of PR 1252).
+Relaxing it to the origin re-breaks exactly what it was written to fix, and the
+failure is silent and destroys a user's work. Anyone who reads the two
+functions and thinks "just drop the pathname" has found the bug, not the fix.
+
+**How much it matters is narrower than it first looks**, and this should be said
+to Charles rather than letting it read as an objection to his scheme: the whole
+point of two copies is that live users are never disconnected, so the kept case
+is only reached by someone who reloads AFTER the domain switch. It is the
+recovery path that breaks, not the sessions. But that is precisely the person
+the recovery exists for, so it has to be fixed before the scheme is relied on.
+
+## The shape the fix would take
+
+Not built, and not decided. Two changes, and the first is an improvement on
+what is there now whatever happens to the two-copy scheme:
+
+1. **Store the query, not the whole address.** Today the entry keeps the full
+   bookmark (`caseMine = {at, url, label, drugs}`) and a restore calls
+   `window.location.replace(url)`. If it kept only the query string, a restore
+   would apply it to whatever page the user is actually on. That is strictly
+   safer than today — nothing untrusted would ever supply an origin or a path,
+   where today the stored address is checked as text precisely because it
+   could — and it happens to make a case portable between copies for free.
+2. **Make ownership an app identity the server declares** (a name in
+   `config.yml`), not the path. `stanpumpR-a` and `stanpumpR-b` then share one
+   identity and read each other's cases, while a PR preview gets its own and
+   still cannot read or delete production's. This is what keeps PR 1252's fix
+   intact; widening to the origin does not.
+
+## What to measure before building any of it
+
+- **Storage partitioning.** Both copies would be framed by stanpumpr.io, so
+  they should share a top-level site and therefore a storage partition. Measure
+  it. Third-party frame storage has already bitten this program once: the
+  welcome marker had to move from a cookie to localStorage because the cookie
+  was third-party inside the stanpumpr.io frame (Carbon's second repository
+  audit, A2-F16).
+- **Whether the custom domain can be switched by script**, Charles's own
+  question, on each host. It decides whether this is automatable or whether
+  every release needs a hand on a dashboard — which would make it a worse
+  workaround than the one in place.
+- **Two copies on Connect Cloud**, if the move happens: two content items and
+  whichever of its addresses can be repointed.
+
+## Open, for Steven L. Shafer
+
+- `[decision]` Whether to adopt Charles's two-copy scheme, his own daily
+  promotion, or neither until the Connect Cloud move settles. They are not
+  exclusive: the promotion is a smaller change that the two-copy scheme would
+  later replace.
+- `[decision]` Whether the kept case should be portable between copies at all.
+  The alternative is to accept that a reload after a switch starts fresh, and
+  say so on the help page. That is a real option — it keeps the path check
+  exactly as PR 1252 left it and costs nothing to build.
+- `[decision]` Whether to reply to Charles with the obstacle above. The
+  recommendation is yes, and framed as "the scheme works, this one sentence of
+  it needs a change we would want anyway" rather than as an objection.
