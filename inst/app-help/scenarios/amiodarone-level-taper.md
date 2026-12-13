@@ -1,0 +1,54 @@
+## What to look for
+
+A 60-year-old, 70 kg, 170 cm man starts amiodarone on a loading regimen within the label's ranges:
+- 1200 mg/day for two weeks;
+- 800 mg/day for two weeks;
+- 600 mg/day for four weeks;
+- 400 mg/day from day 56.
+
+The label loads at 800 to 1600 mg/day for one to three weeks, gives 600 to 800 mg/day for a month, and then gives a maintenance dose, usually 400 mg/day. The *Time units* are **days**, and the plot runs for 26 weeks. Each row is a daily oral dose given as a constant rate (`mg/day PO`), which is how Pollak's model was fitted.
+
+His serum amiodarone at four weeks, drawn as the dose falls to 600 mg/day, is **2.8 mg/L**. That is above the therapeutic range of 1 to 2.5 mg/L, the shaded band. The scenario puts it in the **Bayesian Updating** panel at day 28. Amiodarone is plotted in mcg/mL, which is the same as mg/L.
+- **The model's typical patient** would be at 1.81 mg/L at day 28. The second line, named *amiodarone (population)* in the legend, is that patient. It reaches 1.88 mg/L at day 56 and settles near 1.70 mg/L on 400 mg/day.
+- **The update** puts his clearance at **0.81 times the model's** and his volumes at **0.78 times**. A single level during loading speaks to both: the large peripheral volume is still filling, so the level depends on how much room the drug has as well as on how fast it leaves.
+- **The updated line passes 2.28 mg/L at day 28, not 2.8.** One level is weighed against a between-patient variability of 35% and a within-patient variability of 23%. The within-patient variability allows for the timing, the assay and the model's own error. So the update moves only part of the way from the model to the level.
+- **On the plan as written**, the updated line rises to 2.35 mg/L at day 56 and settles near 2.1 mg/L on 400 mg/day. That is inside the band, but well above its middle.
+
+## Suggest a schedule from the level
+
+Open **Suggest a schedule...** under the measurements. Its entries start from what the panel knows:
+- **Start** 28, the day of the level;
+- the dose may change **every week**;
+- **Maintenance from** 119;
+- the target 1.5 mg/L, with a band of 1 to 2.5. These come from the therapeutic range, which is read as the concentration.
+- **Reach the target by** 49, and **hold it to** 182, the end of the plot.
+
+Change one entry: **Round doses to** 100. The Cordarone tablet is a scored 200 mg tablet, so 100 mg is half a tablet. The default step, 25 mg/day, comes from the size of the dose running at the start. It is finer than any tablet allows, and its search takes about half a minute.
+
+**Suggest** gives **100 mg/day from day 28, 200 mg/day from day 42, and 300 mg/day from day 49**.
+- Every reading from day 49 to day 182 is in the band.
+- The highest reading, 1.82 mg/L, is the first after the start: the fast phase empties within a day or two once the dose falls.
+- On 300 mg/day the concentration reaches 1.59 mg/L at one year. Its steady state is later, since amiodarone's terminal half-life is about 55 days.
+
+The schedule is what the tool finds closest to 1.5 mg/L on a 100-mg step. Before the reach-by time the tool counts only a level above the target against a schedule, so it lets the concentration fall below 1.5 mg/L while the dose is low. The steps up then bring it back to the target and hold it there as his peripheral volume goes on filling.
+
+**Apply** replaces the 600 and 400 mg/day rows with the three new rows. The updated line then falls to 1.16 mg/L at day 42, and climbs slowly from there: 1.44 at day 56, 1.49 at day 84 and 1.56 at day 182.
+
+## Try next
+
+- Tick **Suggest when to take the next level** under the schedule. It proposes day 41, near the end of the two weeks at 100 mg/day, where the schedule predicts 1.17 mg/L. A level then shows whether the low dose was right, in time to change the next one. This is a sample rule, explained on [Suggest a schedule](help:models/tdm-schedule).
+- Move **Within-patient variability** from 23% to 5%, then suggest again.
+  - The level now counts for more against the model: the update puts his clearance at 0.68 times the model's and his volumes at 0.64, and the updated line passes 2.75 mg/L at day 28.
+  - The tool holds the drug for a week (0 mg/day), then gives 100 mg/day for a week and 200 mg/day for seven weeks. After that, 300 mg/day for four weeks, and 200 mg/day from day 119.
+  - At his clearance, 200 mg/day settles below 1.5 mg/L and 300 mg/day above it, so no single dose on the 100-mg step holds the target. The schedule moves between the two to stay near it.
+- Change the level to **1.1 mg/L**, below the model's 1.81. The update puts his clearance at 1.26 times the model's. The tool raises the dose to 700 mg/day for three weeks, then steps down through 600 and 500 to 400 mg/day from day 119.
+  - Before raising the dose, ask whether he has been taking it. The update cannot tell a fast clearance from missed tablets, and a low level in a patient treated at home is often the second.
+  - [A curve assumes the drug was taken](help:cautions) gives the evidence.
+
+## Background
+
+Pollak, Bouillon and Shafer fitted their model to 605 trough levels from 77 patients, drawn over a mean of two years of therapy. [Amiodarone](help:drugs/amiodarone) gives the model and its limits, and the therapeutic range's source. The scenario [Amiodarone: Pollak's stepped loading regimen](help:scenarios/amiodarone-pollak-regimen) shows the regimen they designed to hold 1.5 mg/L from the first day.
+
+[Suggest a schedule](help:models/tdm-schedule) explains how the schedule is fitted and rounded. [Bayesian updating](help:models/bayesian) explains what the update estimates. Desethylamiodarone, the active metabolite, has its own panel. Neither tool looks at it, since no therapeutic range has been established for it.
+
+This is a teaching scenario, not a dosing protocol. The label's own advice still applies: use the lowest effective dose, and watch for its pulmonary, hepatic, thyroid and visual toxicity, whatever the level.

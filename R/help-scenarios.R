@@ -1240,6 +1240,33 @@ helpScenarioDefinitions <- function() {
       timeUnits = "days", maximum = 28 * MINS_PER_DAY,
       plasmaLinetype = "solid", effectsiteLinetype = "blank"
     ),
+    # Amiodarone loaded on a regimen inside the label's ranges (1200 mg/day for
+    # two weeks, 800 for two, 600 for four, then 400), with a level at four
+    # weeks of 2.8 mg/L, chosen to lie above the therapeutic range (1 to 2.5
+    # mg/L; the model's typical patient would be at 1.81).  The update reads it
+    # as a clearance and volumes below the model's, and Suggest a schedule,
+    # from the day of the level, lowers the dose so that the concentration
+    # falls to 1.5 mg/L and then holds it there.  The schedule itself is the
+    # user's to suggest, from the page's entries.
+    # (Claude Code, 2026-12-13, at the request of Steven L. Shafer.)
+    helpScenario(
+      "amiodarone-level-taper",
+      "Amiodarone: a high level during loading",
+      "Therapeutic drug monitoring",
+      "A 60-year-old man is loaded with amiodarone: 1200 mg/day for two weeks, then 800. His level at four weeks is 2.8 mg/L, above the range of 1 to 2.5 mg/L, where the model expects 1.8. The update reads it as a slower clearance and smaller volumes than the model's. Suggest a schedule lowers the dose for two weeks, so that the concentration falls to 1.5 mg/L, then holds it there on 300 mg/day.",
+      age = 60, weight = 70, height = 170, sex = SEX_MALE,
+      doses = helpDoses(
+        c("amiodarone",                  0, 1200, "mg/day PO"),
+        c("amiodarone", 14 * MINS_PER_DAY,  800, "mg/day PO"),
+        c("amiodarone", 28 * MINS_PER_DAY,  600, "mg/day PO"),
+        c("amiodarone", 56 * MINS_PER_DAY,  400, "mg/day PO")
+      ),
+      measurements = helpMeasurements(
+        c("amiodarone", 28 * MINS_PER_DAY, 2.8)
+      ),
+      timeUnits = "days", maximum = 182 * MINS_PER_DAY,
+      plasmaLinetype = "solid", effectsiteLinetype = "blank"
+    ),
     # High-dose methotrexate dosed to its course's area under the curve, as St.
     # Jude's Total XII individualized it (Evans 1998, N Engl J Med 338:499-505,
     # read on the PDF Shafer supplied 2026-12-12): 1500 mg/m2 as a 24-hour
