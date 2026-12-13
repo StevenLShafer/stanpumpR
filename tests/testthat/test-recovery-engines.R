@@ -421,7 +421,7 @@ test_that("exactly the plasma-only drugs have no effect site", {
     "semaglutide", "tirzepatide", "liraglutide", "liraglutideOvergaard", "metformin", "metforminER",
     "empagliflozin", "ertugliflozin", "dulaglutide", "dapagliflozin",
     "pioglitazone", "pramlintideIV", "exenatide", "linagliptin", "vildagliptin", "liraglutideWatson", "dapagliflozinKobuchi", "canagliflozin", "lixisenatide",
-    "semaglutideOral", "cetagliptin", "alogliptin",
+    "semaglutideOral", "cetagliptin", "alogliptin", "glimepiride",
     # (the insulins and glyburide have effect sites since 2026-11-19:
     # R/insulinEffectSite.R, R/drugs_glyburide.R)
     # Intravenous calcium joined on 2026-10-13: the ionized calcium itself
@@ -441,7 +441,7 @@ test_that("exactly the plasma-only drugs have no effect site", {
     # any pharmacodynamic model, and valsartan's fitted one is a blood
     # pressure, which nothing in this library plots
     "lisinopril", "olmesartan", "valsartan", "benazepril",
-    "enalapril", "enalaprilat", "fosinopril",
+    "enalapril", "enalaprilat", "fosinopril", "losartan", "EXP3174",
     # vasoactive and resuscitation drugs (2026-10-18): plasma only
     "magnesiumSulfate", "labetalol", "nitroglycerin",
     "procainamide", "dopamine",

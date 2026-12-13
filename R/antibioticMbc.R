@@ -550,7 +550,7 @@ antibioticTroughBands <- function()
 antibioticNoBands <- function()
 {
   data.frame(
-    Drug = c("colistin", "cefepime", "ceftolozane", "ceftazidime", "imipenem", "cefuroxime", "levofloxacin", "moxifloxacin", "amoxicillin", "doxycycline", "azithromycin", "ciprofloxacin", "polymyxinB", "fosfomycin"),
+    Drug = c("colistin", "cefepime", "ceftolozane", "ceftazidime", "imipenem", "cefuroxime", "levofloxacin", "moxifloxacin", "amoxicillin", "doxycycline", "azithromycin", "ciprofloxacin", "polymyxinB", "fosfomycin", "trimethoprim", "sulfamethoxazole"),
     Reason = c(
       paste(
         "No MBC source for colistin has been read, so the band rule cannot be applied. The consensus",
@@ -613,7 +613,15 @@ antibioticNoBands <- function()
       paste(
         "No MBC source for fosfomycin has been read, so the band rule cannot be applied. Its target",
         "is an exposure, AUC over 24 h / MIC of 25 to 83 for E. coli (Edwina 2023), not a range on",
-        "the curve.")),
+        "the curve."),
+      paste(
+        "No MBC source for trimethoprim has been read, so the band rule cannot be applied. Its",
+        "susceptibility is tested with sulfamethoxazole at 1:19 (Bactrim), and the band of a",
+        "combination tested together would not be either component's alone."),
+      paste(
+        "No MBC source for sulfamethoxazole has been read, so the band rule cannot be applied. Its",
+        "susceptibility is tested with trimethoprim at 19:1 (Bactrim), and the band of a",
+        "combination tested together would not be either component's alone.")),
     stringsAsFactors = FALSE
   )
 }

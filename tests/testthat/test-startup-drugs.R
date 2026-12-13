@@ -20,6 +20,8 @@ test_that("every drug that can be dosed has a category the menu knows", {
                   "remdesivirGS441524",
                   # clopidogrel's active thiol metabolite (R/drugs_clopidogrel.R)
                   "clopidogrelH4",
+                  # losartan's active metabolite (R/drugs_losartan.R)
+                  "EXP3174",
                   # esketamine's metabolite, formed in its hepatic compartment
                   # (R/drugs_noresketamine.R)
                   "noresketamine",

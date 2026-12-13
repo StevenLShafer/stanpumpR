@@ -1142,3 +1142,110 @@ test_that("a merge walk that failed is not read as a walk that found nothing", {
   expect_false(pendingWorkNoCiEnv(pendingWorkInDir(dir, suppressMessages(
     e$checkPendingWorkKeys(groups = groups, strict = TRUE)))))
 })
+
+
+# -----------------------------------------------------------------------------
+# Conflict markers (Steven L. Shafer, 2026-12-13)
+# -----------------------------------------------------------------------------
+# read.csv reads git's conflict markers as rows, keeping both sides, so a
+# register committed with its conflict unresolved passed the check with every
+# key present; and the commit that resolved it then failed, compared with the
+# marked commit, whose marker "rows" and doubled rows it had lost (PR 1271,
+# dd59789).  The register as it lands must hold no marker; an earlier commit
+# that holds them is read as the resolution keeping both sides.
+
+pendingWorkMarkedLines <- function(ours, theirs, outside) {
+  csv <- function(rows) {
+    tmp <- tempfile(fileext = ".csv")
+    on.exit(unlink(tmp))
+    utils::write.csv(rows, tmp, row.names = FALSE)
+    readLines(tmp)
+  }
+  o <- csv(ours); t <- csv(theirs); x <- csv(outside)
+  c(x, "<<<<<<< HEAD", o[-1], "=======", t[-1], ">>>>>>> origin/master")
+}
+
+test_that("the register on disk holds no conflict marker", {
+  path <- registerPath()
+  e <- pendingWorkEnv()
+  expect_identical(e$pendingWorkConflictLines(readLines(path, warn = FALSE)), integer(0))
+})
+
+test_that("a marked register is refused as it lands, and read through as an earlier version", {
+  e <- pendingWorkEnv()
+  a <- c("1", "aaa"); b <- c("2", "bbb"); x <- c("3", "xxx"); y <- c("4", "yyy")
+  lines <- pendingWorkMarkedLines(ours = pendingWorkRows(b, x), theirs = pendingWorkRows(b, y),
+                                  outside = pendingWorkRows(a))
+  path <- tempfile(fileext = ".csv")
+  writeLines(lines, path)
+  expect_identical(e$pendingWorkConflictLines(lines), c(3L, 6L, 9L))
+  cnd <- tryCatch(e$readPendingWork(path), pendingWorkConflict = function(c) c)
+  expect_s3_class(cnd, "pendingWorkConflict")
+  expect_identical(cnd$lines, c(3L, 6L, 9L))
+  expect_match(conditionMessage(cnd), "lines 3, 6, 9")
+  # read through: every row outside, and each key at the larger side's count,
+  # so b is one row, not two, and no marker is a key
+  rows <- e$readPendingWork(path, conflicts = "resolve")
+  keys <- e$pendingWorkKeys(rows)
+  sep <- e$PENDING_WORK_KEY_SEP
+  expect_setequal(keys, paste(c("1", "2", "3", "4"), c("aaa", "bbb", "xxx", "yyy"), sep = sep))
+  expect_identical(sum(keys == paste("2", "bbb", sep = sep)), 1L)
+  expect_identical(attr(rows, "conflictMarkerLines", exact = TRUE), c(3L, 6L, 9L))
+  # a key repeated on one side keeps that side's count
+  lines2 <- pendingWorkMarkedLines(ours = pendingWorkRows(b), theirs = pendingWorkRows(b, b),
+                                   outside = pendingWorkRows(a))
+  writeLines(lines2, path)
+  keys2 <- e$pendingWorkKeys(e$readPendingWork(path, conflicts = "resolve"))
+  expect_identical(sum(keys2 == paste("2", "bbb", sep = sep)), 2L)
+})
+
+test_that("the check fails on a marked register as it lands, strict or not", {
+  e <- pendingWorkEnv()
+  dir <- tempfile("pendingWorkMarked")
+  dir.create(file.path(dir, "papers"), recursive = TRUE)
+  writeLines(pendingWorkMarkedLines(ours = pendingWorkRows(c("2", "bbb")),
+                                    theirs = pendingWorkRows(c("3", "xxx")),
+                                    outside = pendingWorkRows(c("1", "aaa"))),
+             file.path(dir, "papers", "pending-work.csv"))
+  for (strict in c(FALSE, TRUE))
+    expect_false(pendingWorkInDir(dir, suppressMessages(
+      e$checkPendingWorkKeys(refs = character(0), strict = strict))))
+  expect_message(pendingWorkInDir(dir, e$checkPendingWorkKeys(refs = character(0))),
+                 "conflict markers")
+})
+
+# A merge committed with its conflict unresolved, then a commit that resolves it
+# keeping both sides: compared with the marked commit, the fix passes, and a fix
+# that drops a row in resolving still fails.
+pendingWorkMarkedRepo <- function(dir, dropX = FALSE) {
+  h <- pendingWorkGitIn(dir)
+  old <- setwd(dir)
+  on.exit(setwd(old), add = TRUE)
+  h$start()
+  a <- c("1", "aaa"); x <- c("3", "xxx"); y <- c("4", "yyy")
+  h$write(pendingWorkRows(a)); h$must("add", "-A"); h$must("commit", "-qm", "M0")
+  h$must("checkout", "-q", "-b", "master-line")
+  h$write(pendingWorkRows(a, x)); h$must("commit", "-qam", "adds-x")
+  h$must("checkout", "-q", "-b", "feature", "master-line~1")
+  h$write(pendingWorkRows(a, y)); h$must("commit", "-qam", "adds-y")
+  h$git("merge", "--no-commit", "--no-ff", "master-line")
+  h$must("add", "-A"); h$must("commit", "-qm", "merge-commits-the-markers")
+  marked <- system2("git", c("rev-parse", "HEAD"), stdout = TRUE)[1]
+  h$write(if (dropX) pendingWorkRows(a, y) else pendingWorkRows(a, y, x))
+  h$must("commit", "-qam", "resolves-the-conflict")
+  marked
+}
+
+test_that("a conflict committed by mistake can be fixed forward, and not by dropping a row", {
+  if (!nzchar(Sys.which("git"))) testthat::skip("git not available")
+  e <- pendingWorkEnv()
+  dir <- file.path(tempfile("pendingWorkMarkedRepo"), "repo")
+  marked <- pendingWorkNoCiEnv(pendingWorkMarkedRepo(dir))
+  # the marked merge really holds markers, else this tests nothing
+  expect_gt(length(e$pendingWorkConflictLines(pendingWorkInDir(dir,
+    system2("git", c("show", paste0(marked, ":papers/pending-work.csv")), stdout = TRUE)))), 0)
+  expect_true(pendingWorkNoCiEnv(pendingWorkCheckRepo(dir, e, from = marked)))
+  dir2 <- file.path(tempfile("pendingWorkMarkedDrop"), "repo")
+  marked2 <- pendingWorkNoCiEnv(pendingWorkMarkedRepo(dir2, dropX = TRUE))
+  expect_false(pendingWorkNoCiEnv(pendingWorkCheckRepo(dir2, e, from = marked2)))
+})

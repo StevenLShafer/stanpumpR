@@ -112,3 +112,36 @@ test_that("body size: the adult model's values at the reference man, scaled with
   expect_lt(small$v1, ref$v1)
   expect_lt(small$cl1, ref$cl1)
 })
+
+test_that("the renal term: the label's groups as a two-plateau ramp on Cockcroft-Gault", {
+  # the label: "similar" at 42-77 mL/min, "a 70% decrease" at 11-31 and on dialysis
+  expect_equal(cetirizineRenalFactor(c(150, 77, 42)), c(1, 1, 1))
+  expect_equal(cetirizineRenalFactor(c(31, 20, 5, 0)), rep(0.30, 4))
+  expect_equal(cetirizineRenalFactor(36.5), 0.65)
+  # a blank creatinine at the reference man is on the normal plateau
+  ref <- cetirizineFDA(70, 170, 35, "male")$PK$default
+  expect_equal(ref$cl1 * 60, 3.713, tolerance = 1e-9)
+  expect_equal(cetirizineFDA(70, 170, 35, "male", creatinine = 0.9)$PK$default, ref)
+  # a creatinine of 4 mg/dL: CrCl 33 mL/min, near the lower plateau
+  crcl <- creatinineClearanceCG(70, 35, "male", 4)
+  low <- cetirizineFDA(70, 170, 35, "male", creatinine = 4)
+  expect_equal(low$PK$default$cl1 / ref$cl1, cetirizineRenalFactor(crcl), tolerance = 1e-12)
+  # the volumes do not move (Matzke 1987), only the clearance
+  sev <- cetirizineFDA(70, 170, 35, "male", creatinine = 8)$PK$default
+  expect_equal(sev$cl1 / ref$cl1, 0.30, tolerance = 1e-12)
+  expect_equal(c(sev$v1, sev$v2, sev$cl2), c(ref$v1, ref$v2, ref$cl2))
+  # the terminal half-life lengthens about threefold (the label's "3-fold")
+  terminal <- function(p) {
+    k10 <- p$cl1 / p$v1; k12 <- p$cl2 / p$v1; k21 <- p$cl2 / p$v2
+    s <- k10 + k12 + k21
+    log(2) / ((s - sqrt(s^2 - 4 * k10 * k21)) / 2)
+  }
+  expect_equal(terminal(sev) / terminal(ref), 2.90, tolerance = 0.005)
+  # the group passes the creatinine to the adult model, and the reference says so
+  adult <- cetirizine(70, 170, 35, "male", creatinine = 8)
+  expect_equal(adult$PK$default$cl1, sev$cl1)
+  expect_match(adult$reference, "Clearance x 0.3 ", fixed = TRUE)
+  # the children's model has no renal term
+  expect_equal(cetirizine(25, 125, 7, "female", creatinine = 3)$PK,
+               cetirizinePitsiu(25, 125, 7, "female")$PK)
+})

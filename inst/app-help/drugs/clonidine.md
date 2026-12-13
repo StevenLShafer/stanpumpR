@@ -13,7 +13,7 @@ Davies printed no absorption rate. The rate is from Keränen and colleagues (197
 ### Choices stanpumpR made
 
 - **The dose is the hydrochloride**, as the US tablets are labelled. Davies analysed the doses as clonidine base, 86% of the hydrochloride, and the curve is of clonidine base.
-- **No renal term.** The kidney clears about 60% of clonidine. The label says the half-life rises to as much as 41 hours in severe renal impairment, but no study relating clearance to renal function has been read. For a patient with poor renal function the curve falls too fast.
+- **A renal term that is an assumption.** The kidney clears about 60% of clonidine (Davies's renal clearance, 1.82 of 3.05 mL/min/kg). No study relating its clearance to renal function was found, so the model takes the renal share to be in proportion to the Cockcroft-Gault creatinine clearance, read from the Patient Profile's serum creatinine (a normal value for age and sex when that is blank), with the non-renal share unchanged. At a creatinine clearance of 12 mL/min clearance is 47% of normal and the terminal half-life about 17.5 hours. The label says the half-life rises to as much as 41 hours in severe renal impairment, against 12 to 16 hours normally, so in severe impairment the curve may still fall too fast.
 - **Body size.** Every parameter is per kilogram, at stanpumpR's pharmacokinetic weight with **Adjust weight to fat-free mass** ticked and at total weight unticked.
 - **The patch** (Catapres-TTS) is not modelled.
 - **Adherence.** The volunteers took every dose under supervision. A patient at home may miss doses, and the curve assumes every dose entered was taken (see [Cautions](help:cautions)).

@@ -33,6 +33,8 @@ Each of the twelve antibiotics, [cefazolin](help:drugs/cefazolin), [cefalexin](h
 
 [Fosfomycin](help:drugs/fosfomycin) also has the MIC line and no band. Its line is fosfomycin at 8 mg/L, EUCAST's breakpoint for intravenous fosfomycin against *Escherichia coli* from the urinary tract. Fosfomycin is not bound to plasma proteins, so total and free drug are the same. Its target is an exposure, not a range on the curve, and no MBC source has been read.
 
+[Trimethoprim](help:drugs/trimethoprim) and [sulfamethoxazole](help:drugs/sulfamethoxazole), the two components of [Bactrim](help:drugs/Bactrim), each have the MIC line and no band. The combination is tested at a fixed 1:19, and CLSI's breakpoint for Enterobacterales (*Escherichia coli* of the urinary tract) is 2/38 mg/L, so each panel's line is its own component's share as free drug: 2 mg/L of trimethoprim, 44% bound, at 3.6 mg/L total, and 38 mg/L of sulfamethoxazole, 70% bound, at 127 mg/L total. An isolate at the breakpoint is inhibited only while both curves are above their lines. No MBC source has been read.
+
 ### The rule for the band
 
 Every antibiotic's band follows one rule:

@@ -12,7 +12,8 @@ test_that("the mean of the five subjects' fits returns the paper's mean CL and V
 
 test_that("per kilogram: total weight off, the pharmacokinetic weight on", {
   off <- getDrugPK("clonidine", 90, 180, 50, "male", adjustToFFM = FALSE)$PK$default
-  expect_equal(off$cl1, 0.003048 * 90, tolerance = 1e-9)
+  crcl <- creatinineClearanceCG(90, 50, "male", 0.9)
+  expect_equal(off$cl1, 0.001228 * 90 + 0.00182 * 71.62 * crcl / 119.3667, tolerance = 1e-6)
   expect_equal(off$v2, 1.586 * 90, tolerance = 1e-9)
   w <- pkSizeFactors(90, 180, 50, "male", TRUE)$pkWeight
   on <- getDrugPK("clonidine", 90, 180, 50, "male")$PK$default
@@ -63,4 +64,28 @@ test_that("units, category and the label's band", {
   PK <- clonidine(70, 170, 35, "male")
   expect_equal(c(PK$lowerTypical, PK$typical, PK$upperTypical), c(0.2, 1.1, 2.0))
   expect_equal(PK$tPeak, 0)
+})
+
+test_that("the renal term: Davies's mean man is his mean, the renal 60% follows Cockcroft-Gault", {
+  # Table I's mean man (71.62 kg, 32 years) at an assumed creatinine of 0.9 mg/dL
+  d <- clonidine(71.62, 175, 32, "male", adjustToFFM = FALSE)$PK$default
+  expect_equal(d$cl1 * 1000 / 71.62, 3.048, tolerance = 1e-9)
+  expect_equal(creatinineClearanceCG(71.62, 32, "male", 0.9), 119.37, tolerance = 1e-4)
+  # the non-renal 1.228 mL/min/kg is all that is left with no renal function
+  expect_equal(clonidineClearance(70, 0) * 1000 / 70, 3.048 - 1.82, tolerance = 1e-9)
+  # a creatinine clearance of about 12 mL/min: 47% of normal, half-life about 17.5 h
+  ref <- clonidine(70, 170, 35, "male")
+  low <- clonidine(70, 170, 35, "male", creatinine = 8.6)
+  expect_equal(low$PK$default$cl1 / ref$PK$default$cl1, 0.471, tolerance = 0.002)
+  terminal <- function(p) {
+    k10 <- p$cl1 / p$v1; k12 <- p$cl2 / p$v1; k21 <- p$cl2 / p$v2; a <- k10 + k12 + k21
+    log(2) / ((a - sqrt(a^2 - 4 * k10 * k21)) / 2) / 60
+  }
+  expect_equal(terminal(low$PK$default), 17.5, tolerance = 0.005)
+  expect_equal(c(low$PK$default$v1, low$PK$default$v2, low$PK$default$cl2),
+               c(ref$PK$default$v1, ref$PK$default$v2, ref$PK$default$cl2))
+  expect_match(ref$reference, "serum creatinine assumed normal", fixed = TRUE)
+  # getDrugPK passes the Patient Profile's creatinine
+  expect_equal(getDrugPK("clonidine", 70, 170, 35, "male", creatinine = 8.6)$PK$default$cl1,
+               low$PK$default$cl1)
 })

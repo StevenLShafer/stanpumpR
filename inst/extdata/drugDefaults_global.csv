@@ -154,6 +154,7 @@ metforminER,mcg,,,mg PO qd,"mg PO,mg PO qd",#6E8494,0,0,0,0,0,IV,Antidiabetic
 empagliflozin,ng,,,mg PO qd,"mg PO,mg PO qd",#1F78B4,0,0,0,0,0,IV,Antidiabetic
 ertugliflozin,ng,,,mg PO qd,"mg PO,mg PO qd",#11806A,0,0,0,0,0,IV,Antidiabetic
 glyburide,ng,,,mg PO qd,"mg PO,mg PO qd,mg PO bid",#8F8C1E,0,0,0,0,0,IV,Antidiabetic
+glimepiride,ng,,,mg PO qd,"mg PO,mg PO qd",#5D8AA8,0,0,0,0,0,IV,Antidiabetic
 dulaglutide,ng,,,mg SC qwk,"mg SC,mg SC qwk",#B0306A,0,0,0,0,0,IV,Antidiabetic
 dapagliflozin,ng,,,mg PO qd,"mg PO,mg PO qd",#6A51A3,0,0,0,0,0,IV,Antidiabetic
 dapagliflozinKobuchi,ng,,,mg PO qd,"mg PO,mg PO qd",#9467BD,0,0,0,0,0,IV,Antidiabetic
@@ -196,6 +197,8 @@ benazepril,ng,,,mg PO,"mg PO,mg PO qd",#00838F,0,0,0,0,0,IV,Antihypertensives
 enalapril,ng,,,mg PO,"mg PO,mg PO qd,mg PO bid",#0D47A1,0,0,0,0,0,IV,Antihypertensives
 enalaprilat,ng,,,,,#64B5F6,0,0,0,0,0,IV,
 fosinopril,ng,,,mg PO,"mg PO,mg PO qd,mg PO bid",#263238,0,0,0,0,0,IV,Antihypertensives
+losartan,ng,,,mg PO qd,"mg PO,mg PO qd,mg PO bid",#2E7D32,0,0,0,0,0,IV,Antihypertensives
+EXP3174,ng,,,,,#81C784,0,0,0,0,0,IV,
 chlorthalidone,ng,,,mg PO,"mg PO,mg PO qd",#33691E,0,0,0,0,0,IV,Antihypertensives
 lisinopril,ng,,,mg PO,"mg PO,mg PO qd",#00695C,0,0,0,0,0,IV,Antihypertensives
 olmesartan,ng,,,mg PO,"mg PO,mg PO qd",#AD1457,0,0,0,0,0,IV,Antihypertensives
@@ -477,8 +480,8 @@ Augmentin,mcg,,,mg PO bid,"mg PO,mg PO bid,mg PO tid,mg/kg PO,mg/kg PO bid,mg/kg
 clonidine,ng,,,mcg PO bid,"mcg PO,mcg PO bid,mcg PO tid",#4A5A9E,0.2,2,1.1,0,0,IV,Antihypertensives
 baclofen,ng,,,mg PO tid,"mg PO,mg PO tid,mg PO qid,mg PO q4h",#7A6A9E,0,0,0,0,0,IV,Other
 Bactrim,mcg,mg,mg/hr,mg PO bid,"mg PO,mg PO bid,mg PO qd,mg,mg/kg,mg/hr,mg/kg/hr,mg tid,mg qid,mg q4h,mg/kg tid,mg/kg qid,mg/kg q4h",#8E5A2B,0,0,0,0,0,IV,Antibiotics
-trimethoprim,mcg,,,,,#8E5A2B,0,0,0,0,0,IV,
-sulfamethoxazole,mcg,,,,,#2B6E8E,0,0,0,0,0,IV,
+trimethoprim,mcg,,,,,#8E5A2B,0,0,0,0,3.6,IV,
+sulfamethoxazole,mcg,,,,,#2B6E8E,0,0,0,0,127,IV,
 molnupiravir,ng,,,mg PO bid,"mg PO,mg PO bid",#4E6E58,0,0,0,0,0,IV,Other
 Paxlovid,ng,,,mg PO bid,"mg PO,mg PO bid,mg PO qd",#8E244D,0,0,0,0,0,IV,Other
 nirmatrelvir,ng,,,,,#B2385B,0,0,0,0,0,IV,

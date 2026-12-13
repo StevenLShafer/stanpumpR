@@ -4,7 +4,7 @@
 \alias{cetirizineFDA}
 \title{Cetirizine, adults: derived from the FDA review of NDA 211415 (a candidate of the cetirizine group)}
 \usage{
-cetirizineFDA(weight, height, age, sex, adjustToFFM = TRUE)
+cetirizineFDA(weight, height, age, sex, adjustToFFM = TRUE, creatinine = NULL)
 }
 \arguments{
 \item{weight}{weight in kg}
@@ -21,6 +21,9 @@ patient's fat-free mass as described in the
 \code{FALSE} reproduces the published size scaling exactly.  Each drug
 file's header says what the switch changes for that model; for cefazolin
 it also sets the weight the creatinine-clearance estimate uses.}
+
+\item{creatinine}{serum creatinine, mg/dL; NULL for an assumed normal
+value for the age and sex}
 }
 \value{
 a list in the shape \code{getDrugPK()} expects

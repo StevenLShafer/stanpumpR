@@ -273,15 +273,20 @@ metaboliteCoefficients <- function(parent, metabolite, kFormation, mwRatio = 1,
   #     m_j k/(k - mu_j) on each mu_j,   and minus their sum on k,
   #
   # the same retardation getDrugPK() applies to an oral dose.  Exact, and one
-  # more exponential in the metabolite's set.  The first-pass branch (below)
-  # enters the metabolite's central compartment directly and so bypasses the
-  # transit, as it always has; no drug declares both.  (Claude Code,
-  # 2026-11-13, at the request of Steven L. Shafer.)
+  # more exponential in the metabolite's set.  (Claude Code, 2026-11-13, at
+  # the request of Steven L. Shafer.)
+  #
+  # The first-pass branch (below) reads M after this replacement, so metabolite
+  # formed before the circulation passes through the transit too: losartan's
+  # EXP3174, formed through its aldehyde intermediate in the liver whether
+  # the losartan reaches it from the gut or from the blood (R/drugs_losartan.R;
+  # 2026-12-12).  A direct share of an intravenous dose, which never was the
+  # parent, would not, so that combination is still refused.
   if (transitRate > 0)
   {
-    if (firstPassFraction > 0 || directFraction > 0)
+    if (directFraction > 0)
       stop("A metabolite transit compartment is not available together with ",
-           "first-pass formation or a direct share of the dose.")
+           "a direct share of the dose.")
     muT <- separateEigenvalues(M$lambda, transitRate)
     mT  <- M$coef * transitRate / (transitRate - muT)
     ktr <- separateEigenvalues(transitRate, c(P$lambda, muT))
@@ -590,7 +595,12 @@ METABOLITE_FORMATION_BASIS <- data.frame(
              "remdesivir",
              # Clopidogrel (2026-12-02, Danielak 2017): the parent and its H4
              # thiol metabolite are one joint fit (Table 2).
-             "clopidogrel"),
+             "clopidogrel",
+             # Losartan (2026-12-12, Lo 1995 and the FDA review of Cozaar):
+             # the formation fractions and EXP3174's disposition come from
+             # one paired study, and both dispositions are closed by
+             # data-raw/losartanDerivation.R (R/drugs_losartan.R).
+             "losartan"),
   metabolite = c("morphine", "hydromorphone", "oxymorphone",
                  "enalaprilat", "prednisolone",
                  "desethylamiodarone", "dehydroaripiprazole", "salicylate",
@@ -603,7 +613,7 @@ METABOLITE_FORMATION_BASIS <- data.frame(
                  "aprocitentan", "colistin",
                  "MEGX", "norpethidine", "PPX", "dihydroartemisinin", "OR1896",
                  "tenofovir", "noresketamine", "canrenone", "oseltamivirCarboxylate",
-                 "remdesivirGS441524", "clopidogrelH4"),
+                 "remdesivirGS441524", "clopidogrelH4", "EXP3174"),
   basis = c("reads", "reads", "reads",
             "shared", "shared",
             rep("joint", 17), "reads", "joint", "joint", "shared", "shared",
@@ -616,7 +626,8 @@ METABOLITE_FORMATION_BASIS <- data.frame(
             "joint",          # spironolactone
             "joint",          # oseltamivir
             "joint",          # remdesivir
-            "joint"),         # clopidogrel
+            "joint",          # clopidogrel
+            "joint"),         # losartan
   uses = c("libraryReferenceClearance", "hydromorphone",
            "libraryReferenceClearance",
            "enalaprilatSet", "prednisolonePairSystem",
@@ -625,6 +636,6 @@ METABOLITE_FORMATION_BASIS <- data.frame(
            rep(NA_character_, 3), "dihydroartemisininSet",
            "levosimendanOR1896Chain", NA_character_,
            "esketamineParameters", NA_character_, NA_character_, NA_character_,
-           NA_character_),
+           NA_character_, NA_character_),
   stringsAsFactors = FALSE
 )

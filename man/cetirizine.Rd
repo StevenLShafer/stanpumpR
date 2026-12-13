@@ -4,7 +4,7 @@
 \alias{cetirizine}
 \title{Cetirizine: the model chosen for the patient}
 \usage{
-cetirizine(weight, height, age, sex, adjustToFFM = TRUE)
+cetirizine(weight, height, age, sex, adjustToFFM = TRUE, creatinine = NULL)
 }
 \arguments{
 \item{weight}{weight in kg}
@@ -21,6 +21,9 @@ patient's fat-free mass as described in the
 \code{FALSE} reproduces the published size scaling exactly.  Each drug
 file's header says what the switch changes for that model; for cefazolin
 it also sets the weight the creatinine-clearance estimate uses.}
+
+\item{creatinine}{serum creatinine, mg/dL; NULL for an assumed normal
+value for the age and sex}
 }
 \value{
 a list in the shape \code{getDrugPK()} expects

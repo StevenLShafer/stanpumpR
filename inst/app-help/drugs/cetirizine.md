@@ -23,7 +23,7 @@ Cetirizine has no therapeutic range, and the curve is the plasma concentration: 
 
 ### What the curves leave out
 
-- **The kidneys.** About half of each dose leaves unchanged in the urine. Neither model has a renal term. The label reports clearance unchanged in mild renal impairment (creatinine clearance 42-77 mL/min) and 70% lower in moderate impairment (11-31 mL/min) and on haemodialysis, so in such a patient cetirizine accumulates well above these curves.
-- **Age.** The label's 16 subjects of mean age 77 had 40% lower clearance than 14 of mean age 53, which it puts down to their kidneys.
+- **The kidneys.** About half of each dose leaves unchanged in the urine. The label reports clearance unchanged in mild renal impairment (creatinine clearance 42-77 mL/min) and 70% lower in moderate impairment (11-31 mL/min) and on haemodialysis, and Matzke 1987 found that clearance stops falling below a creatinine clearance of about 40 mL/min. The adult model carries those groups as its renal term: clearance as normal at a Cockcroft-Gault creatinine clearance of 42 mL/min or more, 70% lower at 31 or less, and in a straight line between (an assumption, the one interval no group covers). It reads the Patient Profile's serum creatinine, or a normal value for age and sex when that is blank. The children's model (Pitsiu 2004) has no renal term.
+- **Age.** The label's 16 subjects of mean age 77 had 40% lower clearance than 14 of mean age 53, which it puts down to their kidneys. The adult model lowers clearance with age only through Cockcroft-Gault's age term, and only once the creatinine clearance falls below 42 mL/min.
 - **The liver.** Clearance was 40% lower in chronic liver disease.
 - **Food.** A meal leaves the amount absorbed unchanged but delays the peak by 1.7 hours and lowers it by 23%.

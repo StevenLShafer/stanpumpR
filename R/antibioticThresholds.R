@@ -171,7 +171,7 @@ antibioticMicTable <- function()
       "MIC: 1 mg/L, the EUCAST doxycycline breakpoint for Streptococcus pneumoniae (Clinical Breakpoint",
       "Tables v16.1, 2026: S <= 1, R > 1 mg/L, the same for Staphylococcus spp., Haemophilus influenzae",
       "and Moraxella catarrhalis), the respiratory and skin pathogens oral doxycycline is given for",
-      "(Steven L. Shafer's choice of organism is open, R/drugs_doxycycline.R)."),
+      "(Steven L. Shafer's decision of 2026-12-12, R/drugs_doxycycline.R)."),
     azithromycin  = paste(
       "MIC: 0.25 mg/L, the EUCAST azithromycin breakpoint for Streptococcus pneumoniae (Clinical",
       "Breakpoint Tables v16.1, 2026: S <= 0.25, R > 0.25 mg/L, for 0.5 g x 1 oral or iv), the",
@@ -193,7 +193,21 @@ antibioticMicTable <- function()
       "MIC: 8 mg/L, the EUCAST breakpoint for intravenous fosfomycin against Escherichia coli from",
       "infections originating in the urinary tract (Clinical Breakpoint Tables v16.1, 2026: S <= 8,",
       "R > 8 mg/L), CONTEPO's indication, complicated urinary tract infection (Steven L. Shafer's",
-      "choice of organism is open, R/drugs_fosfomycin.R).")
+      "choice of organism is open, R/drugs_fosfomycin.R)."),
+    trimethoprim  = paste(
+      "MIC: 2 mg/L of trimethoprim, the CLSI M100 susceptible breakpoint for trimethoprim-",
+      "sulfamethoxazole against Enterobacterales, S <= 2/38, R >= 4/76 mg/L, the combination tested at",
+      "1:19 and read on its trimethoprim component (Richter SS et al., J Clin Microbiol",
+      "2025;63:e0004825, Table 1, CLSI M100-ED32; read in full, PMC12153288). FDA recognizes the CLSI",
+      "standard for Enterobacterales and no breakpoint for staphylococci (FDA STIC page for",
+      "trimethoprim-sulfamethoxazole, current as of 02/05/2026). E. coli of the urinary tract, Bactrim's",
+      "commonest use (Steven L. Shafer's decision, 2026-12-12)."),
+    sulfamethoxazole = paste(
+      "MIC: 38 mg/L of sulfamethoxazole, the partner of trimethoprim's 2 mg/L in the CLSI M100",
+      "susceptible breakpoint for trimethoprim-sulfamethoxazole against Enterobacterales, S <= 2/38",
+      "mg/L (Richter SS et al., J Clin Microbiol 2025;63:e0004825, Table 1; read in full,",
+      "PMC12153288); the combination is tested at a fixed 1:19, so the line is where free",
+      "sulfamethoxazole reaches its share of a just-susceptible isolate's MIC.")
   )
   bindingSource <- c(
     cefazolin     = "Free fraction: not needed, the model plots unbound cefazolin (Komatsu T et al., Antimicrob Agents Chemother 2024;68:e00267-24).",
@@ -279,8 +293,8 @@ antibioticMicTable <- function()
       "for plasma protein binding (~90%)'; the US labels say only that tetracyclines are bound 'in",
       "varying degree'). At 0.10 the line sits at 10 mg/L of total doxycycline, above the whole curve",
       "at the usual doses; the binding of the tetracyclines rises with the concentration (Portugal FR",
-      "et al., J Vet Pharmacol Ther 2023;46:112-118), so the line is uncertain (a [decision] for",
-      "Shafer, R/drugs_doxycycline.R)."),
+      "et al., J Vet Pharmacol Ther 2023;46:112-118), so the line is uncertain; drawn on Steven L.",
+      "Shafer's decision of 2026-12-12, R/drugs_doxycycline.R)."),
     azithromycin  = paste(
       "Free fraction: saturable, falling from 51% bound at 0.02 mcg/mL to 7% at 2 mcg/mL (Zithromax",
       "label, Pfizer, NDA 050711, revised 7/2026, sec. 12.3); one site through those two points (Kd",
@@ -293,14 +307,23 @@ antibioticMicTable <- function()
       "(Sandri AM et al., Clin Infect Dis 2013;57:524-531, abstract; the label prints none)."),
     fosfomycin    = paste(
       "Free fraction: 1 (CONTEPO label, Meitheal, NDA 212271, 2025, sec. 12.3: 'Fosfomycin is not",
-      "bound to plasma proteins').")
+      "bound to plasma proteins')."),
+    trimethoprim  = paste(
+      "Free fraction: 0.56 (BACTRIM label, Sun Pharmaceutical, NDA 017377, 2025, Clinical",
+      "Pharmacology: 'Approximately 70% of sulfamethoxazole and 44% of trimethoprim are bound to",
+      "plasma proteins')."),
+    sulfamethoxazole = paste(
+      "Free fraction: 0.30 (BACTRIM label, Sun Pharmaceutical, NDA 017377, 2025, Clinical",
+      "Pharmacology: 'Approximately 70% of sulfamethoxazole and 44% of trimethoprim are bound to",
+      "plasma proteins').")
   )
 
   x <- data.frame(
     Drug = c("cefazolin", "cefalexin", "ceftriaxone", "clindamycin",
              "gentamicin", "metronidazole", "tobramycin", "amikacin", "linezolid", "meropenem",
              "piperacillin", "vancomycin", "colistin", "cefepime", "ceftolozane", "teicoplanin", "ceftazidime", "imipenem",
-             "cefuroxime", "levofloxacin", "moxifloxacin", "amoxicillin", "doxycycline", "azithromycin", "ciprofloxacin", "polymyxinB", "fosfomycin"),
+             "cefuroxime", "levofloxacin", "moxifloxacin", "amoxicillin", "doxycycline", "azithromycin", "ciprofloxacin", "polymyxinB", "fosfomycin",
+             "trimethoprim", "sulfamethoxazole"),
     Organism = c(
       "Staphylococcus aureus, methicillin-susceptible (MSSA)",
       "Staphylococcus aureus, methicillin-susceptible (MSSA)",
@@ -328,19 +351,22 @@ antibioticMicTable <- function()
       "Streptococcus pneumoniae",
       "Pseudomonas aeruginosa",
       "Acinetobacter baumannii and Enterobacterales, carbapenem-resistant",
-      "Escherichia coli (urinary tract)"
+      "Escherichia coli (urinary tract)",
+      "Enterobacterales (Escherichia coli, urinary tract)",
+      "Enterobacterales (Escherichia coli, urinary tract)"
     ),
-    MIC = c(2, 4, 1, 0.5, 2, 4, 2, 4, 2, 2, 8, 1, 2, 8, 4, 2, 8, 2, 4, 2, 0.5, 1, 1, 0.25, 0.5, 2, 8),
+    MIC = c(2, 4, 1, 0.5, 2, 4, 2, 4, 2, 2, 8, 1, 2, 8, 4, 2, 8, 2, 4, 2, 0.5, 1, 1, 0.25, 0.5, 2, 8, 2, 38),
     Plotted = c("unbound", "total", "total", "total", "total", "total", "total", "total", "total", "total", "total", "total",
-                "total", "total", "total", "total", "total", "total", "total", "total", "total", "total", "total", "total", "total", "total", "total"),
-    FreeFraction = c(1, 0.85, 0.065, 0.096, 1, 0.96, 1, 0.82, 0.69, 0.98, 0.70, 0.70, 0.49, 0.80, 0.80, 0.10, 0.90, 0.80, 0.50, 0.69, 0.60, 0.80, 0.10, 0.72, 0.70, 0.42, 1),
-    Saturable = c(FALSE, FALSE, TRUE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, TRUE, FALSE, FALSE, FALSE),
+                "total", "total", "total", "total", "total", "total", "total", "total", "total", "total", "total", "total", "total", "total", "total",
+                "total", "total"),
+    FreeFraction = c(1, 0.85, 0.065, 0.096, 1, 0.96, 1, 0.82, 0.69, 0.98, 0.70, 0.70, 0.49, 0.80, 0.80, 0.10, 0.90, 0.80, 0.50, 0.69, 0.60, 0.80, 0.10, 0.72, 0.70, 0.42, 1, 0.56, 0.30),
+    Saturable = c(FALSE, FALSE, TRUE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE),
     # The one-site binding fits named in the binding sources, total = free +
     # capacity x free / (Kd + free); FreeFraction is that map's free / total
     # at the MIC, which is what puts the threshold on the curve.
-    BindingKd       = c(NA, NA, 23.7, 0.85, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, 0.134, NA, NA, NA),
-    BindingCapacity = c(NA, NA, 354, 12.7, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, 0.150, NA, NA, NA),
-    Threshold = c(2, 4.7, 15, 5.2, 2, 4.2, 2, 4.9, 2.9, 2, 11.4, 1.4, 4.1, 10, 5, 20, 8.9, 2.5, 8, 2.9, 0.83, 1.25, 10, 0.35, 0.71, 4.8, 8),
+    BindingKd       = c(NA, NA, 23.7, 0.85, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, 0.134, NA, NA, NA, NA, NA),
+    BindingCapacity = c(NA, NA, 354, 12.7, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, 0.150, NA, NA, NA, NA, NA),
+    Threshold = c(2, 4.7, 15, 5.2, 2, 4.2, 2, 4.9, 2.9, 2, 11.4, 1.4, 4.1, 10, 5, 20, 8.9, 2.5, 8, 2.9, 0.83, 1.25, 10, 0.35, 0.71, 4.8, 8, 3.6, 127),
     MicSource = unname(micSource),
     BindingSource = unname(bindingSource),
     stringsAsFactors = FALSE

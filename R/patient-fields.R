@@ -37,7 +37,9 @@ PATIENT_FIELD_LABELS <- c(
 # term is on its intravenous system (ANJESO) only; its oral fit has none
 # (R/drugs_meloxicam.R).
 PATIENT_FIELD_READER_NOTES <- list(
-  creatinine = c(meloxicam = "intravenous only", mirabegron = "on bioavailability")
+  creatinine = c(meloxicam = "intravenous only", mirabegron = "on bioavailability",
+                 glimepiride = "held to the studied 70-197 mL/min"),
+  cyp2c9 = c(glimepiride = "*1/*3 only")
 )
 
 #' The drugs whose model reads a Patient Profile covariate

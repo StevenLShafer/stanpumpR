@@ -4,7 +4,15 @@
 \alias{clonidine}
 \title{Clonidine, oral (Davies 1977)}
 \usage{
-clonidine(weight, height, age, sex, adjustToFFM = TRUE, pregnant = FALSE)
+clonidine(
+  weight,
+  height,
+  age,
+  sex,
+  adjustToFFM = TRUE,
+  pregnant = FALSE,
+  creatinine = NULL
+)
 }
 \arguments{
 \item{weight}{weight in kg}
@@ -23,6 +31,9 @@ file's header says what the switch changes for that model; for cefazolin
 it also sets the weight the creatinine-clearance estimate uses.}
 
 \item{pregnant}{third trimester: clearance x 1.80 (Buchanan 2009)}
+
+\item{creatinine}{serum creatinine, mg/dL; NULL for an assumed normal
+value for the age and sex}
 }
 \value{
 a list in the shape \code{getDrugPK()} expects
