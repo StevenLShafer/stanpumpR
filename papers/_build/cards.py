@@ -264,7 +264,12 @@ def card_author(path):
     # frontmatter never closed, which is where a write cut off mid-character leaves one.
     if any("�" in l for l in (lines if closed else lines[:-1])):
         touched = True
-    return by, ("unattended" not in by) or touched
+    # The runner signs every card "(unattended digest_run.py...)" (digest_run.digest_by_at()).  Testing for the
+    # bare word "unattended" took a hand-written card for the runner's own whenever its digest_by mentioned the
+    # runner ("interactive scan review; the unattended batch skips OCR'd scans", "interactive; the unattended
+    # run refused this paper"), and on 2026-12-11 a --scans run rewrote PMID_9915317, written by hand from page
+    # images on 2026-12-08, because it also lacked the "Verification against stanpumpR" heading.
+    return by, ("unattended digest_run.py" not in by) or touched
 
 
 def _commit_on_master(paths, msg):

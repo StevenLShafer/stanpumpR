@@ -658,6 +658,50 @@ test('the Graphs button opens the graphs in a window that plays in step', { skip
   assertClean(page, comp);
 });
 
+// Charles Minto and Devin, 2026-12-12: the picture was 14 px taller than its
+// window (a gap below the last row, and an inline svg's baseline), so where a
+// scroll bar takes room (Windows) it came and went on alternate frames while a
+// run played, every graph drawn at two heights
+test('the graphs fit their window, so no scroll bar comes and goes', { skip }, async t => {
+  const page = await open(t, MACHINE, '?t=1&view=graphs');
+  for (const [width, height] of [[1280, 800], [1280, 1100], [900, 700]]) {
+    await page.setViewport({ width, height });
+    await page.waitForFunction('Graphs.shown && Graphs.trends');
+    await page.evaluate(() => Graphs.resize());
+    const m = await page.evaluate(() => {
+      const el = document.getElementById('graphs'), svg = el.querySelector('svg');
+      return { client: el.clientHeight, scroll: el.scrollHeight, svg: +svg.getAttribute('height'),
+        x: getComputedStyle(el).overflowX, d: getComputedStyle(svg).display, sw: el.scrollWidth, cw: el.clientWidth };
+    });
+    assert.equal(m.x, 'hidden');
+    assert.equal(m.d, 'block');
+    assert.ok(m.sw <= m.cw, `no sideways overflow at ${width} x ${height}`);
+    // where every graph fits at its least height, the picture is the window's height exactly
+    if (m.svg === m.client) assert.equal(m.scroll, m.client, `no overflow at ${width} x ${height}`);
+    else assert.ok(m.svg > m.client, 'the picture is never shorter than its window');
+  }
+  assertClean(page);
+});
+
+// Charles Minto, 2026-12-12: in a window shorter than the help card, the
+// card ran off the bottom and could not be scrolled
+test('the help card fits a short window and scrolls', { skip }, async t => {
+  const page = await open(t, MACHINE);
+  await page.setViewport({ width: 760, height: 380 });
+  await page.keyboard.press('h');
+  await page.waitForFunction('document.getElementById("help").classList.contains("show")');
+  const m = await page.evaluate(() => {
+    const c = document.querySelector('#help .card'), r = c.getBoundingClientRect();
+    return { top: r.top, bottom: r.bottom, h: innerHeight, scroll: c.scrollHeight, client: c.clientHeight };
+  });
+  assert.ok(m.top >= 0 && m.bottom <= m.h, `the card runs from ${m.top} to ${m.bottom} in a window ${m.h} px tall`);
+  assert.ok(m.scroll > m.client, 'the card scrolls to show the rest');
+  await page.evaluate(() => { const c = document.querySelector('#help .card'); c.scrollTop = c.scrollHeight; });
+  const end = await page.evaluate(() => { const c = document.querySelector('#help .card'); return c.scrollTop + c.clientHeight >= c.scrollHeight - 1; });
+  assert.ok(end, 'its foot can be scrolled into view');
+  assertClean(page);
+});
+
 test('a live run draws what lies ahead of the time shown fainter', { skip }, async t => {
   const live = { ...MACHINE, live: { top: 8, flow: 500 } };
   const page = await open(t, live, '?t=1&view=graphs');

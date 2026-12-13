@@ -118,7 +118,11 @@ const Graphs = {
                 if (r > cx + 1) out.push(`<rect class="ahead" x="${(cx + 1).toFixed(1)}" y="${st.px.t}" width="${(r - cx - 1).toFixed(1)}" height="${st.px.b - st.px.t}" fill="#0e1a24" fill-opacity="0.55"/>`);
             }
         });
-        const tall = Math.max(H, Math.ceil(top + rows * (h + GRAPHS_GAP) + GRAPHS_EDGE));
+        // rows - 1 gaps, as h is reckoned: one gap too many made the picture 10 px
+        // taller than the window, and where a scroll bar takes room (Windows) it
+        // came and went on alternate frames while a run played, every graph
+        // drawn at two heights (Charles Minto and Devin, 2026-12-12)
+        const tall = Math.max(H, Math.ceil(top + rows * h + Math.max(0, rows - 1) * GRAPHS_GAP + GRAPHS_EDGE));
         // (Richard Epstein, 2026-12-09, did not understand "the case so far,
         // and fainter, what the engine has worked out ahead")
         // The title and the spans (setGraphSpan(), trends.js) are made once and

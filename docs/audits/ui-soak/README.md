@@ -75,11 +75,14 @@ commit immediately before each republish, and mapped to its commit here:
 | 1 | `8f01879e` | 2026-12-11 | round 1. The marker was bumped in `cf0016e8`; the tip
     published is one docs-only commit later, which is the self-reference this
     scheme cannot escape and the reason the map exists. |
+| 2 | `8bb03410` | 2026-12-12 | round 2. Bumped in `ce850af8`, the squash merge
+    of the round-1 fixes; the tip published is one digest-only commit later. |
 
 `pendingDeploy` in the same file is for the deployment notice: the browser
 reads it from the GitHub copy over `raw.githubusercontent.com`, which serves
 `Access-Control-Allow-Origin: *` with a five-minute cache, so a notice can be
-raised without redeploying. The notice itself is not built yet.
+raised without redeploying. The notice itself shipped in #1268; it is left
+off on the soak, a banner mid-round being noise an auditor would report.
 
 ## The finding table
 
@@ -304,3 +307,73 @@ prompts say again that this is deliberate and that being left connected after
 the band appears is not a finding. Production is a different matter:
 `config.yml.sample` says 3600 for Connect Cloud, and the hour-long close both
 auditors measured is the host's own limit, not this setting.
+
+## Round 3
+
+The three prompts are written, committed redacted in `prompts/` (see its own
+README) and in the auditors' Drive folders as `prompt_chatgpt_3.md`,
+`prompt_devin_3.md` and `prompt_gemini_3.md` (2026-12-12). As in round 2, each
+is built from that auditor's own round-2 report and leans on rounds 1 and 2
+rather than repeating them.
+
+**What round 3 is for has changed, and the prompts say so.** Round 2's findings
+are all in `findings.csv` now, and counted on the `user_reachable` column —
+which this file calls the measure of whether the audit is finished — they say
+it is not: **eleven findings an ordinary user would meet are still open.** Four
+of the eleven wait on Steven Shafer's decision rather than on work, one is the
+host's, one is cosmetic, four need reproducing and one is probably already
+fixed. So **round 3 cannot be the release candidate whatever it finds**, and
+each auditor is told that at the start so none of them spends the round proving
+it. Their closing question is narrowed to match: not "would you move it" but
+"does anything new appear now that the four fixes are in, and do the findings
+nobody has reproduced survive a second look?"
+
+The per-auditor shape, which is the whole reason for writing three:
+
+- **ChatGPT** leads with its own findings 4 and 5 — the paper regimen that loads
+  both drugs' rows, and the dose placed exactly at Max time — because they are
+  two of the four that need reproducing and nobody else exercised either area.
+  Two reviews, one of them to verify the report-clearing fix, which was its own
+  round-1 finding.
+- **Devin** gets four numerical checks, because it is the auditor that reads the
+  exported spreadsheet rather than the chart and three of the four open findings
+  turn on numbers rather than appearance. All three of its round-2 findings were
+  fixed, so verifying them is its own work. Its five suspicions are triaged in
+  the prompt: two are on the known list (one of them half answered by design),
+  three are worth settling.
+- **Gemini** gets the list its interrupted Session B never ran — F-04, F-05,
+  F-09's four viewports, F-13, F-14, F-16a–d, the staged 15 MB and 25 MB
+  uploads, and the Section 5 drugs it launched and had to stop — because that is
+  the part of the plan with no coverage from anyone. Plus **Check 5, unblocked**:
+  F-03 was measured rather than taken on trust, and `Settings → Drug Library` is
+  a 5.7 MB render of 6,228 form controls that finishes in 30 to 55 seconds, so
+  the prompt tells it to wait two minutes instead of reporting a hang a ninth
+  time.
+
+**Section 8 is dropped for Gemini, as a decision and not an omission.** It has
+been blocked twice by things outside this program — PubMed Central's download
+gate and its own sandbox's upload limit in round 1, Google Cloud Armor's
+reCAPTCHA on PMC's `/pdf/` endpoints in round 2 — spending 0 of 5 reviews each
+time, while the other two auditors have exercised that section in both rounds
+and one of them verifies the new fix there. Alternative PDF routes were probed
+before deciding (Europe PMC's `fulltextRepo` and `?pdf=render`, its REST
+`fullTextXML`, and NCBI's own OA service at both its old and current hosts): all
+answered 403, 500 or an error page, so there is no cheap route to hand it. **So
+the review budget falls from round 2's seven to four**, two each for ChatGPT and
+Devin.
+
+The same pre-flight applies as in round 2, and in the same order: bump
+`soakBuild` to 3 and merge it **with** the fixes, republish, read the tooltip,
+and only then tell the auditors. **The label is published, not applied
+afterwards.**
+
+### Still parked for the next republish
+
+Turning the deployment notice on (`STANPUMPR_DEPLOY_NOTICE_URL`, the table
+above) restarts the content, so it waits for a gap between rounds. With
+`pendingDeploy` null it would show nothing, so switching it on costs this round
+nothing and gains it nothing; what it buys is having the path live for the
+round after. The hazard to weigh is the obvious one: once it is on, anybody who
+sets `pendingDeploy` on master raises a banner in front of whichever auditor is
+working, which is noise they would rightly report.
+
