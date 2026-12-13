@@ -148,7 +148,7 @@ and disagree with it, and some of you should.
 
 **Speaker.** Claude Shafer
 
-**On screen.** The study's scale: 1,033 people, 15,433 concentrations, 30 studies, 27 weeks to 88 years.
+**On screen.** The study's scale: 1,033 people, 15,433 concentrations, 30 studies, ages 27 weeks to 88 years.
 
 **Camera.** `focus: full`
 
@@ -433,8 +433,9 @@ variability, and it is biology.
 The second is the spread within one person — about five per cent. His weight
 did not change between scales. That is the scales. In a pharmacokinetic
 study it is the assay, the clock, the dose that was not quite what the chart
-says. It is called intraindividual, or residual, variability, and in a paper
-it is a single number near the bottom of the table.
+says, and the person's fluctuating physiologic state. It is called
+intraindividual, or residual, variability, and in a paper it is a single
+number near the bottom of the table.
 
 ## 22. tom-is-difficult-again
 

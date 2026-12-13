@@ -118,13 +118,13 @@ missing. Tom, tell us a few words about yourself.
 **Hold.** `pause_after: 1.5`
 
 Thank you, Steve. I'm an anesthesiologist and a clinical pharmacologist. I
-trained at Northwestern, in medicine, in anesthesiology and then in
-clinical pharmacology, and I have spent a career since on one question: what
-happens to a drug between the syringe and the patient. Where it goes, how
-fast, what carries it, what breaks it down. I chaired the Department of
-Anesthesiology at the University of Colorado for sixteen years, which
-taught me a great deal about pharmacokinetics, mostly by keeping me away
-from it.
+trained at Northwestern, in anesthesiology and then in clinical
+pharmacology at Northwestern and the Karolinska Institute, and I have spent
+a career since on one question: what happens to a drug between the syringe
+and the patient. Where it goes, how fast, what carries it, what breaks it
+down. I chaired the Department of Anesthesiology at the University of
+Colorado for sixteen years, which taught me a great deal about
+pharmacokinetics, mostly how much I missed it.
 
 ## 4. the-accent
 
