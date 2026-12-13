@@ -132,3 +132,80 @@ test_that("blanking both line types says why the plot is empty", {
     expect_null(session$env$blankLinesNotice())
   })
 })
+
+# --- The previous paper's report goes when the next review starts -------------
+#
+# ChatGPT's round-1 finding 6, confirmed with evidence in its round-2 report:
+# after starting a second review the page said "Claude is reading the paper"
+# while the report on screen still began with the FIRST paper's title, and
+# that report's download links still worked.  So the findings of one paper
+# read as the findings of another, and the file saved then was the earlier
+# manuscript's.  Nothing of a paper outlives its own review in this tab.
+# Run the event loop until a review's promise settles and its observers run.
+# A local copy: test-paper-review-privacy.R's settle() is that file's own, so
+# this file run on its own does not see it.
+settleRound2 <- function(session) {
+  for (i in 1:200) {
+    later::run_now(0.01)
+    session$flushReact()
+    if (later::loop_empty()) break
+  }
+}
+
+test_that("starting a review drops the previous paper's report and its downloads", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("promises")
+  dir <- file.path(tempdir(), shinyUploadDirName())
+  dir.create(dir, showWarnings = FALSE)
+  path <- file.path(dir, "0.pdf")
+  writeBin(c(charToRaw("%PDF-1.7\n"), as.raw(1:50)), path)
+  second <- file.path(dir, "1.pdf")
+  writeBin(c(charToRaw("%PDF-1.7\n"), as.raw(51:90)), second)
+  calls <- 0
+  resolveSecond <- NULL
+  testthat::local_mocked_bindings(
+    paperReviewApiKey = function(sessionKey = NULL, ...) sessionKey %or% "operator-key",
+    paperReviewSharedKeyAdmit = function(...) promises::promise_resolve(TRUE),
+    paperReviewUsageReport = function(record, ...) invisible(record),
+    paperReviewExtractAsync = function(pdf, supplement = NULL, key, ..., effort, onJob = NULL) {
+      calls <<- calls + 1
+      # The first paper answers; the second is still being read, which is the
+      # state the report of the first was visible in.
+      if (calls == 1)
+        promises::promise_resolve(list(extraction = paperReviewExample(), usage = list()))
+      else
+        # Held open so the assertions below run while it is still reading;
+        # resolved at the end, so the session is not torn down with an
+        # unsettled promise.
+        promises::promise(function(resolve, reject) resolveSecond <<- resolve)
+    })
+  shiny::testServer(paperReviewServer, {
+    session$setInputs(manuscript = list(name = "first.pdf", size = 59,
+                                        type = "application/pdf", datapath = path),
+                      consent = TRUE)
+    session$setInputs(review = 1)
+    settleRound2(session)
+    expect_equal(calls, 1)
+    expect_false(is.null(review()))
+    expect_true(exists("review", envir = store))
+
+    # A second paper is uploaded and sent.  While it is being read the first
+    # paper's report must be gone, so that nothing on screen and nothing
+    # downloadable belongs to a paper other than the one being read.
+    session$setInputs(manuscript = list(name = "second.pdf", size = 49,
+                                        type = "application/pdf", datapath = second),
+                      consent = TRUE)
+    session$setInputs(review = 1)
+    session$flushReact()
+    expect_equal(calls, 2)
+    expect_true(reviewing())
+    expect_null(review())
+    expect_false(exists("review", envir = store))
+
+    # The second paper answers: its own report appears, and it is the only
+    # one there.
+    resolveSecond(list(extraction = paperReviewExample(), usage = list()))
+    settleRound2(session)
+    expect_false(is.null(review()))
+  })
+})
