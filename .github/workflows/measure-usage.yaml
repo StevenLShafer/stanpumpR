@@ -138,8 +138,18 @@ jobs:
           if (is.na(days) || days < 1 || days > 90) days <- 30L
           app <- Sys.getenv("SHINY_APP_NAME"); account <- Sys.getenv("SHINY_ACCOUNT")
           rsconnect::setAccountInfo(account, Sys.getenv("SHINY_TOKEN"), Sys.getenv("SHINY_SECRET"))
-          summary <- function(...) cat(..., "\n", sep = "",
-                                       file = Sys.getenv("GITHUB_STEP_SUMMARY"), append = TRUE)
+          # The report goes to the job summary AND to the log.  It went only
+          # to the summary, which GitHub does not serve over its REST API, so
+          # the one thing this workflow exists to produce could not be read
+          # with `gh run view --log` or from a session: the first real run had
+          # to be read by opening the page in a browser.  Writing to both
+          # costs nothing and is how a measurement stays readable from
+          # wherever it was asked for.
+          summary <- function(...) {
+            cat(..., "\n", sep = "")
+            file <- Sys.getenv("GITHUB_STEP_SUMMARY")
+            if (nzchar(file)) cat(..., "\n", sep = "", file = file, append = TRUE)
+          }
 
           # What the account says the application is doing right now
           cat("--- applications() ---\n")
