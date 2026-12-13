@@ -181,7 +181,8 @@ test_that("the dialog refuses an entry it cannot read, rather than ignore it", {
     session$flushReact()
     session$setInputs(tdmScheduleOpen = 1, tdmScheduleDrug = "vancomycin")
     session$setInputs(tdmScheduleStart = "0.5", tdmScheduleUnits = "mg bid",
-                      tdmScheduleChange = "day", tdmScheduleMaintenance = "1",
+                      tdmScheduleLevels = tdmScheduleLevelIndex(MINS_PER_DAY),
+                      tdmScheduleMaintenance = "1",
                       tdmScheduleMetric = "trough", tdmScheduleAfter = "",
                       tdmScheduleTarget = "15", tdmScheduleLower = "10", tdmScheduleUpper = "20",
                       tdmScheduleReachBy = "1.5", tdmScheduleHoldTo = "4",
@@ -204,7 +205,8 @@ test_that("the dialog schedules no drug the dose table holds only in a combinati
     session$flushReact()
     session$setInputs(tdmScheduleOpen = 1, tdmScheduleDrug = "amoxicillin")
     session$setInputs(tdmScheduleStart = "0.5", tdmScheduleUnits = "mg PO bid",
-                      tdmScheduleChange = "day", tdmScheduleMaintenance = "1",
+                      tdmScheduleLevels = tdmScheduleLevelIndex(MINS_PER_DAY),
+                      tdmScheduleMaintenance = "1",
                       tdmScheduleMetric = "curve", tdmScheduleAfter = "",
                       tdmScheduleTarget = "5", tdmScheduleLower = "", tdmScheduleUpper = "",
                       tdmScheduleReachBy = "1.5", tdmScheduleHoldTo = "4",
@@ -226,7 +228,8 @@ test_that("in hours the dialog holds the schedule to the plot's day", {
     session$setInputs(tdmScheduleOpen = 1, tdmScheduleDrug = "vancomycin")
     expect_match(as.character(output$tdmScheduleForm$html), "the plot ends at 24 hours")
     session$setInputs(tdmScheduleStart = "12", tdmScheduleUnits = "mg bid",
-                      tdmScheduleChange = "day", tdmScheduleMaintenance = "24",
+                      tdmScheduleLevels = tdmScheduleLevelIndex(MINS_PER_DAY),
+                      tdmScheduleMaintenance = "24",
                       tdmScheduleMetric = "trough", tdmScheduleAfter = "",
                       tdmScheduleTarget = "15", tdmScheduleLower = "10", tdmScheduleUpper = "20",
                       tdmScheduleReachBy = "36", tdmScheduleHoldTo = "96",
@@ -254,7 +257,8 @@ test_that("Apply writes nothing for a patient the update no longer fits as sugge
     level("12", 1)
     session$setInputs(tdmScheduleOpen = 1, tdmScheduleDrug = "vancomycin")
     session$setInputs(tdmScheduleStart = "0.5", tdmScheduleUnits = "mg bid",
-                      tdmScheduleChange = "day", tdmScheduleMaintenance = "1",
+                      tdmScheduleLevels = tdmScheduleLevelIndex(MINS_PER_DAY),
+                      tdmScheduleMaintenance = "1",
                       tdmScheduleMetric = "trough", tdmScheduleAfter = "",
                       tdmScheduleTarget = "15", tdmScheduleLower = "10", tdmScheduleUpper = "20",
                       tdmScheduleReachBy = "1.5", tdmScheduleHoldTo = "4",
@@ -295,7 +299,8 @@ test_that("in clock time the schedule starts where the dose table will write it"
     session$setInputs(tdmScheduleOpen = 1, tdmScheduleDrug = "vancomycin")
     # A quarter of a minute after the start, which a clock time cannot hold
     session$setInputs(tdmScheduleStart = "0.25", tdmScheduleUnits = "mg/hr",
-                      tdmScheduleChange = "day", tdmScheduleMaintenance = "08:00",
+                      tdmScheduleLevels = tdmScheduleLevelIndex(MINS_PER_DAY),
+                      tdmScheduleMaintenance = "08:00",
                       tdmScheduleMetric = "curve", tdmScheduleAfter = "",
                       tdmScheduleTarget = "15", tdmScheduleLower = "10", tdmScheduleUpper = "20",
                       tdmScheduleReachBy = "14:00", tdmScheduleHoldTo = "20:00",

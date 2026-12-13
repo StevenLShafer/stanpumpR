@@ -18,7 +18,7 @@ His serum amiodarone at four weeks, drawn as the dose falls to 600 mg/day, is **
 
 Open **Suggest a schedule...** under the measurements. Its entries start from what the panel knows:
 - **Start** 28, the day of the level;
-- the dose may change **every week**;
+- a level **every week**, the **Time between levels**, so the dose may change weekly;
 - **Maintenance from** 119;
 - the target 1.5 mg/L, with a band of 1 to 2.5. These come from the therapeutic range, which is read as the concentration.
 - **Reach the target by** 49, and **hold it to** 182, the end of the plot.
@@ -30,7 +30,7 @@ Change one entry: **Round doses to** 100. The Cordarone tablet is a scored 200 m
 - The highest reading, 1.75 mg/L, is the first after the start: the fast phase empties within a day or two once the drug is held.
 - On 300 mg/day the concentration reaches 1.59 mg/L at one year. Its steady state is later, since amiodarone's terminal half-life is about 55 days.
 
-The schedule is what the tool finds closest to 1.5 mg/L on a 100-mg step, with each change of dose charged a fixed cost, whatever its size. Each change means another level to check it, and assays are expensive. So the tool changes the dose only where a change brings the schedule closer to the target by more than it costs. Here one change, from the hold to 300 mg/day, is worth it. The steps a closer schedule would take on the way are not.
+The schedule is what the tool finds closest to 1.5 mg/L on a 100-mg step, with each change of dose charged a fixed cost, whatever its size. The levels are drawn weekly anyway, so a change costs no assay of its own, but each is a new prescription and another chance for an error. So the tool changes the dose only where a change brings the schedule closer to the target by more than it costs. Here one change, from the hold to 300 mg/day, is worth it. The steps a closer schedule would take on the way are not.
 
 Before the reach-by time the tool counts only a level above the target against a schedule. So it lets the concentration fall while the drug is held, here to 0.97 mg/L at day 42, just below the band. 300 mg/day then brings it back to the target and holds it there as his peripheral volume goes on filling.
 
@@ -38,7 +38,11 @@ Before the reach-by time the tool counts only a level above the target against a
 
 ## Try next
 
-- Tick **Suggest when to take the next level** under the schedule. It proposes day 41, at the end of the two weeks without the drug, where the schedule predicts 0.97 mg/L. A level then shows whether holding the drug was right, in time to change the dose that follows. This is a sample rule, explained on [Suggest a schedule](help:models/tdm-schedule).
+- Tick **Suggest when to take the next level** under the schedule. It proposes day 34, a day before the first weekly level at which the dose could change, where the schedule predicts 1.07 mg/L. A level then shows whether holding the drug is right, in time to change the dose at day 35. This is a sample rule, explained on [Suggest a schedule](help:models/tdm-schedule).
+- Move **Time between levels** and suggest again. Fewer levels mean fewer chances to change the dose.
+  - **2 weeks** gives the same schedule. The next level is day 41, at the end of the hold, at 0.97 mg/L.
+  - **4 weeks** lets the dose change only at day 56. The tool gives 200 mg/day from day 28 and 300 from day 56. The highest reading is 1.89 mg/L, and the next level is day 55, at 1.32 mg/L.
+  - **90 days** leaves no change before the maintenance, and so no hold. The tool gives 300 mg/day from day 28, and the highest reading is 1.96 mg/L.
 - If a level below 1 mg/L would worry you in this patient, move **Reach the target by** to 35 and suggest again. The tool then gives 300 mg/day from day 28 with no change after it. The highest reading is 1.96 mg/L, and every reading from day 35 on is in the band.
 - Leave **Round doses to** at its default, 25. The tool gives 275 mg/day from day 28 and no change after it. That dose cannot be given with 200 mg tablets.
 - Move **Within-patient variability** from 23% to 5%, then suggest again.

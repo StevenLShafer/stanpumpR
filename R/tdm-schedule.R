@@ -138,10 +138,24 @@ tdmSchedulePeakDelay <- function(drug, units, entries, ET, interval)
   wide$Time[inside][which.max(wide$Plasma[inside])]
 }
 
-# The change interval, minutes: the unit's own interval for "dose", else the
-# choice's length
+# The time between levels, minutes: the dose changes only where a level is
+# drawn (Steven L. Shafer, 2026-12-13, "a slider could represent time to
+# next assay"; "Build the time-to-next-level slider").  A number of minutes,
+# the dialog's slider, which for a scheduled unit is taken to the nearest
+# whole number of its doses, at least one (a level every 12 hours of a
+# drug given once a day is a level a day); or, for an R caller, one of
+# TDM_SCHEDULE_CHANGES' names, the control the slider replaced: "dose" is
+# the unit's own interval
 tdmScheduleChangeMinutes <- function(change, units)
 {
+  if (is.numeric(change)) {
+    if (length(change) != 1 || !is.finite(change) || change <= 0) return(NA_real_)
+    if (isTRUE(isScheduledUnit(units))) {
+      interval <- scheduleInterval(units)
+      return(interval * max(1, round(change / interval)))
+    }
+    return(change)
+  }
   if (identical(change, "dose")) {
     if (isScheduledUnit(units)) return(scheduleInterval(units))
     return(NA_real_)
@@ -150,14 +164,52 @@ tdmScheduleChangeMinutes <- function(change, units)
   if (is.na(minutes)) NA_real_ else unname(minutes)
 }
 
-# The segments' start times, minutes: every change interval from the start
-# until the maintenance, then the maintenance
+# A time between levels in words: "4 hours", "1 day", "10 days", "2 weeks"
+# (whole weeks to 8), "90 days"
+tdmScheduleLevelLabel <- function(minutes)
+{
+  vapply(minutes, function(m) {
+    count <- function(n, one) paste(trimws(formatC(n, format = "fg", digits = 6)),
+                                    if (n == 1) one else paste0(one, "s"))
+    if (!is.finite(m)) return("")
+    if (m < MINS_PER_DAY - 1e-6) return(count(m / MINS_PER_HOUR, "hour"))
+    days <- m / MINS_PER_DAY
+    if (abs(days / 7 - round(days / 7)) < 1e-9 && days <= 56) return(count(days / 7, "week"))
+    count(days, "day")
+  }, character(1))
+}
+
+# The slider's position (0 for its first time) nearest a time between
+# levels on its log scale, and the time at a position (NA for one the
+# slider does not have: the browser's value is untrusted)
+tdmScheduleLevelIndex <- function(minutes)
+{
+  if (length(minutes) != 1 || !is.finite(minutes) || minutes <= 0) return(0L)
+  which.min(abs(log(TDM_SCHEDULE_LEVEL_TIMES) - log(minutes))) - 1L
+}
+tdmScheduleLevelMinutes <- function(index)
+{
+  index <- asScalarNumeric(index)
+  if (length(index) != 1 || !is.finite(index) || index != round(index) || index < 0 ||
+      index >= length(TDM_SCHEDULE_LEVEL_TIMES)) return(NA_real_)
+  TDM_SCHEDULE_LEVEL_TIMES[index + 1]
+}
+
+# The segments' start times, minutes: a level every `every` from the start
+# until the maintenance, then the maintenance.  A level less than half the
+# time between levels before the maintenance changes nothing: the segment
+# before it runs on to the maintenance, which a time between levels chosen
+# after the maintenance was typed would otherwise leave a day long (levels
+# every 90 days from day 28, the maintenance at day 119: a dose for one day
+# from day 118).
 tdmScheduleSegments <- function(start, every, maintenance)
 {
   if (maintenance <= start) return(start)
   n <- ceiling((maintenance - start) / every - 1e-9)
   times <- start + every * (seq_len(n) - 1)
-  c(times[times < maintenance - 1e-6], maintenance)
+  keep <- times < maintenance - 1e-6 &
+    (seq_along(times) == 1 | maintenance - times >= every / 2 - 1e-6)
+  c(times[keep], maintenance)
 }
 
 # The metric a therapeutic range's sampling time describes ("12 h after a
@@ -467,7 +519,9 @@ tdmScheduleRoundClosest <- function(doses, step, maxDose, objective, quadratic =
 #   after it are the plan it replaces, and those before it are kept
 # @param units the unit the schedule is written in, one of the drug's rate or
 #   scheduled units
-# @param change how often the dose may change, one of TDM_SCHEDULE_CHANGES
+# @param change the time between levels, where the dose may change: minutes
+#   (the dialog's slider; a scheduled unit takes the nearest whole number of
+#   its doses), or one of TDM_SCHEDULE_CHANGES, the control it replaced
 # @param maintenance the time the maintenance starts, minutes
 # @param target list(metric, value, lower, upper, after, from): the metric
 #   (one of TDM_SCHEDULE_METRICS), its target value and band in the drug's
@@ -579,7 +633,8 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
 
   every <- tdmScheduleChangeMinutes(change, units)
   if (!is.finite(every) || every <= 0)
-    refuse("Choose how often the dose may change (every dose needs a scheduled unit).")
+    refuse(if (is.numeric(change)) "Choose the time between levels."
+           else "Choose how often the dose may change (every dose needs a scheduled unit).")
   scheduled <- isScheduledUnit(units)
   interval <- if (scheduled) scheduleInterval(units) else NA_real_
   onGrid <- function(x) abs(x / interval - round(x / interval)) < 1e-6
@@ -601,9 +656,16 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
   K <- length(segments)
   if (K > TDM_SCHEDULE_MAX_SEGMENTS)
     refuse("The schedule would have ", K, " segments, more than the ", TDM_SCHEDULE_MAX_SEGMENTS,
-           " it can fit: change the dose less often, or start the maintenance sooner.")
+           " it can fit: draw levels less often, or start the maintenance sooner.")
 
   notes <- character(0)
+  # A scheduled unit's doses are where its dose can change, so a time
+  # between levels that is not a whole number of them is taken to the
+  # nearest that is, and said
+  if (is.numeric(change) && abs(every - change) > 1e-6)
+    notes <- c(notes, paste0("A level every ", tdmScheduleLevelLabel(every), ", the nearest ",
+                             "whole number of ", units, " doses to the ",
+                             tdmScheduleLevelLabel(change), " chosen."))
   dosed <- intersect(unique(c(as.character(DT$Drug), drug)), names(entries))
   relevant <- bayesianRelevantDrugs(drug, entries, dosed, antiseizureInteractions)
   base <- if (is.null(DT)) NULL else DT[DT$Drug %in% relevant, , drop = FALSE]
@@ -812,7 +874,7 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
   }, tdmScheduleTimeLimit = function(e) NULL)
   if (is.null(basis))
     refuse("The schedule could not be computed within ", timeLimit, " seconds: ",
-           "change the dose less often, or hold the target for a shorter time.")
+           "draw levels less often, or hold the target for a shorter time.")
   h <- basis$h
   A <- basis$A
 
@@ -995,6 +1057,8 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
     highest = max(simulated[c(win, pre, peaks)]),
     linearGap = gap,
     halfLife = halfLife,
+    # the time between levels, minutes, after a scheduled unit's rounding
+    every = every,
     course = if (course) holdTo else NA_real_,
     notes = notes,
     # the measure the fit and the rounding minimize, for any schedule (one per
@@ -1014,14 +1078,18 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
 #   - at one of the target's own readings, so at the drug's sampling point (a
 #     trough just before a dose; a stated time after one; the middle of a
 #     dosing interval for an average; any time for a concentration);
-#   - where the dose changes after the first segment: the last reading at
-#     least a day (or half the first segment, if that is shorter) before the
-#     change, so that the level shows the dose given and comes back in time
-#     to change the next one;
-#   - where it does not (one maintenance dose): the first reading by which
-#     the metric has gone 90% of the way from its first reading to its
-#     steady state, or the last reading before the hold-to time if it has
-#     not got there by then.
+#   - before the dose can next change, the first level of the time between
+#     levels chosen (or the maintenance, if that is sooner): the last
+#     reading at least a day (or half the time to it, if that is shorter)
+#     before it, so that the level shows the dose given and comes back in
+#     time to change it.  Until the slider (Steven L. Shafer, 2026-12-13:
+#     "Build the time-to-next-level slider") it was before the first
+#     change the schedule made, which skipped the levels the clinician had
+#     chosen while the dose stayed the same;
+#   - where the dose cannot change before the hold-to time: the first
+#     reading by which the metric has gone 90% of the way from its first
+#     reading to its steady state, or the last reading before the hold-to
+#     time if it has not got there by then.
 # A concentration target (metric "curve") is read on an even grid, not at a
 # point of the dosing interval, so its time is exact instead: the lead
 # before the change itself, or the reading's time rounded up to
@@ -1052,15 +1120,21 @@ tdmScheduleNextLevel <- function(result, units, start, metric = "trough", unitMi
              else readings$Value[match(time, readings$Time)]
     list(time = time, value = value, rule = rule, change = change, dose = dose)
   }
-  changes <- sort(own$Time[own$Time > start + 1e-9])
-  if (length(changes)) {
-    change <- changes[1]
+  last <- readings$Time[nrow(readings)]
+  # Where the dose can next change: the first level, or the maintenance if
+  # that is sooner, and for a course its stop (a result that carries no time
+  # between levels: where its dose changes)
+  every <- if (is.null(result$every)) NA_real_ else result$every
+  chances <- if (is.finite(every)) c(start + every, result$segments$Time, own$Time[own$Dose == 0])
+             else own$Time
+  chances <- sort(chances[chances > start + 1e-9 & chances <= last + 1e-6])
+  if (length(chances)) {
+    change <- chances[1]
     lead <- min(MINS_PER_DAY, (change - start) / 2)
     if (anyTime) return(at(change - lead, "beforeChange", change))
     before <- which(readings$Time <= change - lead + 1e-6)
     if (length(before)) return(at(readings$Time[max(before)], "beforeChange", change))
   }
-  last <- readings$Time[nrow(readings)]
   rounded <- function(time) {
     if (!anyTime || !is.finite(unitMinutes) || unitMinutes <= 0) return(time)
     min(ceiling(time / unitMinutes - 1e-9) * unitMinutes, last)
@@ -1110,8 +1184,9 @@ tdmScheduleTargetDefault <- function(drug, drugDefaults)
 # @param levels its measured levels' times, minutes
 # @param drugDefaults the session's Drug Library
 # @param plotMaximum the end of the plot, minutes
-# @returns a list: start, units, change, maintenance, reachBy, holdTo (minutes
-#   or names), target (tdmScheduleTargetDefault()), step, maxDose, lastLevel,
+# @returns a list: start, units, levels (the time between levels),
+#   maintenance, reachBy, holdTo (minutes or names), target
+#   (tdmScheduleTargetDefault()), step, maxDose, lastLevel,
 #   halfLife, course (does the drug's plan end in a stop?), aucFrom (where a
 #   course's area under the curve starts, minutes)
 tdmScheduleDefaults <- function(drug, entry, DT, levels, drugDefaults, plotMaximum)
@@ -1156,13 +1231,12 @@ tdmScheduleDefaults <- function(drug, entry, DT, levels, drugDefaults, plotMaxim
     if (doseThen) start <- MINS_PER_HOUR * (floor(lastLevel / MINS_PER_HOUR + 1e-9) + 1)
   }
 
+  # The time between levels: a week for a drug with a long half-life, else
+  # a day, and never less than the unit's dosing interval
   halfLife <- tdmScheduleHalfLife(entry)
-  change <- if (is.finite(halfLife) && halfLife >= TDM_SCHEDULE_WEEKLY_HALF_LIFE) "week" else "day"
-  every <- tdmScheduleChangeMinutes(change, units)
-  if (isTRUE(isScheduledUnit(units)) && scheduleInterval(units) > every) {
-    change <- "dose"
-    every <- scheduleInterval(units)
-  }
+  every <- if (is.finite(halfLife) && halfLife >= TDM_SCHEDULE_WEEKLY_HALF_LIFE) MINS_PER_WEEK
+           else MINS_PER_DAY
+  if (isTRUE(isScheduledUnit(units))) every <- max(every, scheduleInterval(units))
   reachBy <- start + 3 * every
   holdTo <- min(max(plotMaximum, reachBy + 4 * every), BAYES_MAX_TIME)
   # Near the year's end the hold-to time is held to it: the reach-by time is
@@ -1211,7 +1285,7 @@ tdmScheduleDefaults <- function(drug, entry, DT, levels, drugDefaults, plotMaxim
   before <- inUnit & time <= start + 1e-6
   pick <- if (any(before)) before else inUnit
   given <- if (any(pick)) dose[pick][which.max(time[pick])] else numeric(0)
-  list(start = start, units = units, change = change, maintenance = maintenance,
+  list(start = start, units = units, levels = every, maintenance = maintenance,
        reachBy = reachBy, holdTo = holdTo,
        target = tdmScheduleTargetDefault(drug, drugDefaults),
        step = tdmScheduleStep(given), maxDose = NA_real_, lastLevel = lastLevel,

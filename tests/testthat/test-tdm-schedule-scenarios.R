@@ -48,7 +48,8 @@ test_that("the amiodarone teaching scenario gives the numbers its page quotes", 
     suggest <- function() {
       session$setInputs(tdmScheduleOpen = sample(1e6, 1), tdmScheduleDrug = "amiodarone")
       session$setInputs(tdmScheduleStart = "28", tdmScheduleUnits = "mg/day PO",
-                        tdmScheduleChange = "week", tdmScheduleMaintenance = "119",
+                        tdmScheduleLevels = tdmScheduleLevelIndex(MINS_PER_WEEK),
+                        tdmScheduleMaintenance = "119",
                         tdmScheduleMetric = "curve", tdmScheduleAfter = "",
                         tdmScheduleAucFrom = "0", tdmScheduleTarget = "1.5",
                         tdmScheduleLower = "1", tdmScheduleUpper = "2.5",
@@ -65,7 +66,7 @@ test_that("the amiodarone teaching scenario gives the numbers its page quotes", 
     # The entries the page says the dialog starts with
     d <- defaults()
     expect_equal(c(d$start, d$maintenance, d$reachBy, d$holdTo) / day, c(28, 119, 49, 182))
-    expect_equal(d$change, "week")
+    expect_equal(d$levels, MINS_PER_WEEK)
     expect_equal(d$step, 25)
     expect_equal(unlist(d$target[c("metric", "value", "lower", "upper")]),
                  c(metric = "curve", value = "1.5", lower = "1", upper = "2.5"))
@@ -86,8 +87,39 @@ test_that("the amiodarone teaching scenario gives the numbers its page quotes", 
     expect_no_match(result, "not shown to be the closest", fixed = TRUE)
     session$setInputs(tdmScheduleNextLevel = TRUE)
     nextLevel <- text(output$tdmScheduleNextLevelText$html)
-    expect_match(nextLevel, "Next level: at 41;", fixed = TRUE)
-    expect_match(nextLevel, "predicts 0.972 mcg/ml", fixed = TRUE)
+    expect_match(nextLevel, "Next level: at 34;", fixed = TRUE)
+    expect_match(nextLevel, "before the dose can next change, at 35", fixed = TRUE)
+    expect_match(nextLevel, "predicts 1.07 mcg/ml", fixed = TRUE)
+    session$setInputs(tdmScheduleNextLevel = FALSE)
+
+    # Try next: a level every two weeks, the same schedule, and the next
+    # level at the end of the hold; every four weeks, 200 mg/day until the
+    # first level; every 90 days, 300 mg/day from the start, the hold out of
+    # reach
+    levelsEvery <- function(days) {
+      session$setInputs(tdmScheduleLevels = tdmScheduleLevelIndex(days * day),
+                        tdmScheduleSuggest = sample(1e6, 1))
+      session$setInputs(tdmScheduleNextLevel = TRUE)
+      out <- list(result = text(output$tdmScheduleResult$html),
+                  nextLevel = text(output$tdmScheduleNextLevelText$html))
+      session$setInputs(tdmScheduleNextLevel = FALSE)
+      out
+    }
+    two <- levelsEvery(14)
+    expect_match(two$result, "From 28: 0 mg/day PO (hold) From 42: 300 mg/day PO From the reach-by",
+                 fixed = TRUE)
+    expect_match(two$nextLevel, "Next level: at 41;", fixed = TRUE)
+    expect_match(two$nextLevel, "predicts 0.972 mcg/ml", fixed = TRUE)
+    four <- levelsEvery(28)
+    expect_match(four$result, "From 28: 200 mg/day PO From 56: 300 mg/day PO From the reach-by",
+                 fixed = TRUE)
+    expect_match(four$result, "its highest is 1.89 mcg/ml", fixed = TRUE)
+    expect_match(four$nextLevel, "Next level: at 55;", fixed = TRUE)
+    expect_match(four$nextLevel, "predicts 1.32 mcg/ml", fixed = TRUE)
+    quarter <- levelsEvery(90)
+    expect_match(quarter$result, "From 28: 300 mg/day PO From the reach-by", fixed = TRUE)
+    expect_match(quarter$result, "its highest is 1.96 mcg/ml", fixed = TRUE)
+    session$setInputs(tdmScheduleLevels = tdmScheduleLevelIndex(7 * day))
 
     # Try next: the target reached by day 35, no change at all; the default
     # step of 25, no change either, on a dose no tablet gives
