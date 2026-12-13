@@ -755,8 +755,10 @@ test('the machine screen\'s clock is not under the window buttons', { skip }, as
   await page.waitForFunction('Machine.built');
   for (const width of [1280, 900]) {
     await page.setViewport({ width, height: 800 });
-    await wait(200);
-    const gap = await page.evaluate(() => {
+    // The screen lays itself out again after the window changes size; a fixed
+    // 200 ms was sometimes too short on a loaded CI runner (a 372 px "overlap"
+    // at 900 px, PR 1278), so measure until the layout settles, for up to 3 s.
+    const measure = () => page.evaluate(() => {
       const c = Machine.page.querySelector('.mclock').getBoundingClientRect();
       const bs = ['newWindow', 'machineWindow', 'graphsWindow'].map(id => document.getElementById(id))
         .filter(b => !b.hidden && getComputedStyle(b).display !== 'none').map(b => b.getBoundingClientRect());
@@ -765,6 +767,12 @@ test('the machine screen\'s clock is not under the window buttons', { skip }, as
       if (c.top >= Math.max(...bs.map(b => b.bottom))) return 0;
       return Math.min(...bs.map(b => b.left)) - c.right;
     });
+    await page.waitForFunction(w => window.innerWidth === w, {}, width);
+    let gap = await measure();
+    for (let i = 0; i < 30 && gap < 0; i++) {
+      await wait(100);
+      gap = await measure();
+    }
     assert.ok(gap >= 0, `the clock runs ${-gap} px under the buttons at ${width} px`);
   }
   assertClean(page);
