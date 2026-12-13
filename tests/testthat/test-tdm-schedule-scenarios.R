@@ -76,26 +76,42 @@ test_that("the amiodarone teaching scenario gives the numbers its page quotes", 
     expect_equal(c(f$clearance, f$volume), c(0.81, 0.78), tolerance = 0.01)
     expect_equal(at("amiodarone", c(28, 56, 182)), c(2.28, 2.35, 2.11), tolerance = 0.005)
 
+    # A hold, then one change: each change of dose costs TDM_SCHEDULE_CHANGE_COST
     result <- suggest()
-    expect_match(result, "From 28: 100 mg/day PO From 42: 200 mg/day PO From 49: 300 mg/day PO",
+    expect_match(result, "From 28: 0 mg/day PO (hold) From 42: 300 mg/day PO From the reach-by",
                  fixed = TRUE)
     expect_match(result, "in the band 100% of the time", fixed = TRUE)
-    expect_match(result, "its highest is 1.82 mcg/ml", fixed = TRUE)
+    expect_match(result, "its highest is 1.75 mcg/ml", fixed = TRUE)
     expect_match(result, "it reaches 1.59 mcg/ml at 365", fixed = TRUE)
+    expect_no_match(result, "not shown to be the closest", fixed = TRUE)
     session$setInputs(tdmScheduleNextLevel = TRUE)
     nextLevel <- text(output$tdmScheduleNextLevelText$html)
     expect_match(nextLevel, "Next level: at 41;", fixed = TRUE)
-    expect_match(nextLevel, "predicts 1.17 mcg/ml", fixed = TRUE)
+    expect_match(nextLevel, "predicts 0.972 mcg/ml", fixed = TRUE)
 
-    # Within-patient variability of 5%: a week's hold, and 200 mg/day at the end
+    # Try next: the target reached by day 35, no change at all; the default
+    # step of 25, no change either, on a dose no tablet gives
+    session$setInputs(tdmScheduleOpen = sample(1e6, 1), tdmScheduleDrug = "amiodarone")
+    session$setInputs(tdmScheduleReachBy = "35", tdmScheduleSuggest = sample(1e6, 1))
+    early <- text(output$tdmScheduleResult$html)
+    expect_match(early, "From 28: 300 mg/day PO From the reach-by", fixed = TRUE)
+    expect_match(early, "its highest is 1.96 mcg/ml", fixed = TRUE)
+    expect_match(early, "in the band 100% of the time", fixed = TRUE)
+    session$setInputs(tdmScheduleReachBy = "49", tdmScheduleStep = "25",
+                      tdmScheduleSuggest = sample(1e6, 1))
+    expect_match(text(output$tdmScheduleResult$html), "From 28: 275 mg/day PO From the reach-by",
+                 fixed = TRUE)
+
+    # Within-patient variability of 5%: 200 mg/day, and no change
     session$setInputs(bayesResidualVariability = 5)
     session$elapse(3000)
     f <- fitted()
     expect_equal(c(f$clearance, f$volume), c(0.68, 0.64), tolerance = 0.01)
     expect_equal(at("amiodarone", 28), 2.75, tolerance = 0.005)
-    expect_match(suggest(), paste("From 28: 0 mg/day PO (hold) From 35: 100 mg/day PO",
-                                  "From 42: 200 mg/day PO From 91: 300 mg/day PO",
-                                  "From 119: 200 mg/day PO"), fixed = TRUE)
+    low <- suggest()
+    expect_match(low, "From 28: 200 mg/day PO From the reach-by", fixed = TRUE)
+    expect_match(low, "in the band 100% of the time", fixed = TRUE)
+    expect_match(low, "it reaches 1.27 mcg/ml at 365", fixed = TRUE)
     session$setInputs(bayesResidualVariability = 23)
     session$elapse(3000)
 
@@ -103,19 +119,19 @@ test_that("the amiodarone teaching scenario gives the numbers its page quotes", 
     session$setInputs(bayesTable = levels(1.1, 2))
     session$elapse(3000)
     expect_equal(fitted()$clearance, 1.26, tolerance = 0.005)
-    expect_match(suggest(), paste("From 28: 700 mg/day PO From 49: 600 mg/day PO",
-                                  "From 63: 500 mg/day PO From 119: 400 mg/day PO"), fixed = TRUE)
+    expect_match(suggest(), "From 28: 600 mg/day PO From 98: 400 mg/day PO From the reach-by",
+                 fixed = TRUE)
 
-    # Apply, from his own level, replaces the 600 and 400 mg/day rows
+    # Apply, from his own level, replaces the 600 and 400 mg/day rows with two
     session$setInputs(bayesTable = levels(s$measurements$Concentration, 3))
     session$elapse(3000)
     suggest()
     session$setInputs(tdmScheduleApply = sample(1e6, 1))
     written <- doseTable()
     written <- written[written$Drug == "amiodarone", ]
-    expect_equal(written$Time, c("0", "14", "28", "42", "49"))
-    expect_equal(written$Dose, c("1200", "800", "100", "200", "300"))
-    expect_equal(at("amiodarone", c(42, 56, 84, 182)), c(1.16, 1.44, 1.49, 1.56),
+    expect_equal(written$Time, c("0", "14", "28", "42"))
+    expect_equal(written$Dose, c("1200", "800", "0", "300"))
+    expect_equal(at("amiodarone", c(42, 49, 56, 84, 182)), c(0.96, 1.40, 1.42, 1.47, 1.56),
                  tolerance = 0.005)
   })
 })

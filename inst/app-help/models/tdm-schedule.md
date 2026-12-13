@@ -1,4 +1,4 @@
-**Suggest a schedule...**, under the measurements in the **Bayesian Updating** panel, writes a dose schedule for a drug from a chosen time on. The dose can change as the drug accumulates. Amiodarone is the example: its large peripheral volume fills over weeks, so each week needs less to hold the same concentration, and the schedule tapers.
+**Suggest a schedule...**, under the measurements in the **Bayesian Updating** panel, writes a dose schedule for a drug from a chosen time on. The dose can change as the drug accumulates. Amiodarone is the example: its large peripheral volume fills over weeks, so a loading dose gives way to a smaller maintenance dose.
 
 It doses the patient the plot draws. Where levels of the drug have been entered, that is the patient the [Bayesian update](help:models/bayesian) fitted. With none, it is the model's typical patient. The physiology and clinical events in force apply either way. The schedule is for the most likely patient, and the next level is what corrects it.
 
@@ -56,9 +56,11 @@ It finds the doses by least squares, with the same bounded search the Bayesian u
 - any reading above the target before the reach-by time;
 - any reading above the band's top, and from the reach-by time any reading below its bottom (a stiff penalty, the same either side: an overdose and an underdose are taken as equally bad);
 - the maintenance's value at its steady state, five terminal half-lives after it starts, or at the longest plot if that comes first (not for a course, which ends at the hold-to time);
-- a small penalty on each change from one segment to the next, so that the dose changes only when it must.
+- a small penalty on the size of each change from one segment to the next, which keeps the unrounded doses from swinging. The rounding replaces it with a cost for each change, below.
 
-The doses are then rounded to the step. Of all the schedules on the step, the tool takes the one closest to the target by the same measure, and proves it the closest. It may rise where the unrounded doses fall: in the second example below, one week of 300 mg/day in a schedule of 200 is closer to the target than 200 throughout. If an overdose and an underdose are not equally bad for the drug, change the dose by the step a tablet allows.
+The doses are then rounded to the step. Of all the schedules on the step, the tool takes the one closest to the target by the same measure, with one change: **each change of dose costs a fixed amount, whatever its size.** Each change means another level to check it, and assays are expensive (Steven Shafer, 13 December 2026: "Fewer changes would be the goal, because future dose changes require more drug assays"). The cost is what a miss of 5% held across the whole window would cost, so a change is made only where it brings the schedule closer to the target by more than that. A schedule that holds the band with one dose has no change at all. The tool proves its schedule the closest by this measure. Where it cannot within the search's limit, which happens with a step that is coarse against the doses, it says so and gives the closest it found. If an overdose and an underdose are not equally bad for the drug, change the dose by the step a tablet allows.
+
+With no step there is no rounding, and no cost per change: each segment keeps its own unrounded dose.
 
 Finally the rounded schedule is simulated once more, as the plot will run it, and compared with the sum of its segments. If the two disagree, the drug's concentration is not in proportion to its dose here, and the tool says so rather than offer a schedule. That happens, for example, to carbamazepine when the antiseizure interactions are on, because it induces its own clearance.
 
@@ -84,14 +86,16 @@ This is a 70 kg, 170 cm, 60-year-old man on Pollak's model.
   - doses in `mg/day PO`, changing weekly for eight weeks, then the maintenance;
   - reach the target by day 21, hold it to day 112;
   - doses rounded to 100 mg/day, at most 1600 mg/day.
-- **Schedule:** 800 mg/day for three weeks, then 700, 600 for two weeks, 500, and 400 from week 8.
+- **Schedule:** 700 mg/day for six weeks, then 400 mg/day from week 6.
 - **Result:**
-  - every reading from day 21 to day 112 is in the band, the highest 1.58 mg/L;
+  - every reading from day 21 to day 112 is in the band, the highest 1.69 mg/L;
   - on the maintenance the concentration settles at about 1.71 mg/L.
 
-Suppose instead that the patient was given the label's regimen (1200 mg/day for two weeks, 800 for two, 600 for four, then 400), and a level at day 28 shows a clearance 0.6 times the model's. That regimen, continued, would climb above the band. The tool, from day 28, gives 200 mg/day, with one week of 300 from day 42.
+A taper that stepped down by 100 mg/day as the peripheral volume filled would come a little closer to the target, but not by enough to pay for four changes and the levels each would need.
 
-The teaching scenario [Amiodarone: a high level during loading](help:scenarios/amiodarone-level-taper) works through a case like this in the app. The level, 2.8 mg/L at day 28, goes into the Bayesian Updating panel, and the update estimates the patient from it rather than from an assumed clearance. One level during loading moves both his clearance and his volumes, and only part of the way from the model. The tool then gives 100 mg/day for two weeks, 200 for one, and 300 mg/day from day 49.
+Suppose instead that the patient was given the label's regimen (1200 mg/day for two weeks, 800 for two, 600 for four, then 400), and a level at day 28 shows a clearance 0.6 times the model's. That regimen, continued, would climb above the band. The tool, from day 28, gives 200 mg/day and no change after it.
+
+The teaching scenario [Amiodarone: a high level during loading](help:scenarios/amiodarone-level-taper) works through a case like this in the app. The level, 2.8 mg/L at day 28, goes into the Bayesian Updating panel, and the update estimates the patient from it rather than from an assumed clearance. One level during loading moves both his clearance and his volumes, and only part of the way from the model. The tool then holds the drug for two weeks and gives 300 mg/day from day 42.
 
 ## A second example: high-dose methotrexate
 

@@ -23,25 +23,28 @@ Open **Suggest a schedule...** under the measurements. Its entries start from wh
 - the target 1.5 mg/L, with a band of 1 to 2.5. These come from the therapeutic range, which is read as the concentration.
 - **Reach the target by** 49, and **hold it to** 182, the end of the plot.
 
-Change one entry: **Round doses to** 100. The Cordarone tablet is a scored 200 mg tablet, so 100 mg is half a tablet. The default step, 25 mg/day, comes from the size of the dose running at the start. It is finer than any tablet allows, and its search takes about half a minute.
+Change one entry: **Round doses to** 100. The Cordarone tablet is a scored 200 mg tablet, so 100 mg is half a tablet. The default step, 25 mg/day, comes from the size of the dose running at the start, and is finer than the tablet allows.
 
-**Suggest** gives **100 mg/day from day 28, 200 mg/day from day 42, and 300 mg/day from day 49**.
+**Suggest** gives **0 mg/day, a hold, from day 28, and 300 mg/day from day 42**.
 - Every reading from day 49 to day 182 is in the band.
-- The highest reading, 1.82 mg/L, is the first after the start: the fast phase empties within a day or two once the dose falls.
+- The highest reading, 1.75 mg/L, is the first after the start: the fast phase empties within a day or two once the drug is held.
 - On 300 mg/day the concentration reaches 1.59 mg/L at one year. Its steady state is later, since amiodarone's terminal half-life is about 55 days.
 
-The schedule is what the tool finds closest to 1.5 mg/L on a 100-mg step. Before the reach-by time the tool counts only a level above the target against a schedule, so it lets the concentration fall below 1.5 mg/L while the dose is low. The steps up then bring it back to the target and hold it there as his peripheral volume goes on filling.
+The schedule is what the tool finds closest to 1.5 mg/L on a 100-mg step, with each change of dose charged a fixed cost, whatever its size. Each change means another level to check it, and assays are expensive. So the tool changes the dose only where a change brings the schedule closer to the target by more than it costs. Here one change, from the hold to 300 mg/day, is worth it. The steps a closer schedule would take on the way are not.
 
-**Apply** replaces the 600 and 400 mg/day rows with the three new rows. The updated line then falls to 1.16 mg/L at day 42, and climbs slowly from there: 1.44 at day 56, 1.49 at day 84 and 1.56 at day 182.
+Before the reach-by time the tool counts only a level above the target against a schedule. So it lets the concentration fall while the drug is held, here to 0.97 mg/L at day 42, just below the band. 300 mg/day then brings it back to the target and holds it there as his peripheral volume goes on filling.
+
+**Apply** replaces the 600 and 400 mg/day rows with the two new rows. The updated line then falls to 0.96 mg/L at day 42 and climbs from there: 1.40 at day 49, 1.42 at day 56, 1.47 at day 84 and 1.56 at day 182.
 
 ## Try next
 
-- Tick **Suggest when to take the next level** under the schedule. It proposes day 41, near the end of the two weeks at 100 mg/day, where the schedule predicts 1.17 mg/L. A level then shows whether the low dose was right, in time to change the next one. This is a sample rule, explained on [Suggest a schedule](help:models/tdm-schedule).
+- Tick **Suggest when to take the next level** under the schedule. It proposes day 41, at the end of the two weeks without the drug, where the schedule predicts 0.97 mg/L. A level then shows whether holding the drug was right, in time to change the dose that follows. This is a sample rule, explained on [Suggest a schedule](help:models/tdm-schedule).
+- If a level below 1 mg/L would worry you in this patient, move **Reach the target by** to 35 and suggest again. The tool then gives 300 mg/day from day 28 with no change after it. The highest reading is 1.96 mg/L, and every reading from day 35 on is in the band.
+- Leave **Round doses to** at its default, 25. The tool gives 275 mg/day from day 28 and no change after it. That dose cannot be given with 200 mg tablets.
 - Move **Within-patient variability** from 23% to 5%, then suggest again.
   - The level now counts for more against the model: the update puts his clearance at 0.68 times the model's and his volumes at 0.64, and the updated line passes 2.75 mg/L at day 28.
-  - The tool holds the drug for a week (0 mg/day), then gives 100 mg/day for a week and 200 mg/day for seven weeks. After that, 300 mg/day for four weeks, and 200 mg/day from day 119.
-  - At his clearance, 200 mg/day settles below 1.5 mg/L and 300 mg/day above it, so no single dose on the 100-mg step holds the target. The schedule moves between the two to stay near it.
-- Change the level to **1.1 mg/L**, below the model's 1.81. The update puts his clearance at 1.26 times the model's. The tool raises the dose to 700 mg/day for three weeks, then steps down through 600 and 500 to 400 mg/day from day 119.
+  - The tool gives 200 mg/day from day 28 and no change after it. At his clearance that settles below 1.5 mg/L, at 1.27 mg/L by one year, but every reading from day 49 is in the band. A schedule that moved between 200 and 300 mg/day would come closer to the target, not by enough to pay for its changes.
+- Change the level to **1.1 mg/L**, below the model's 1.81. The update puts his clearance at 1.26 times the model's. The tool raises the dose to 600 mg/day, then lowers it to 400 mg/day from day 98.
   - Before raising the dose, ask whether he has been taking it. The update cannot tell a fast clearance from missed tablets, and a low level in a patient treated at home is often the second.
   - [A curve assumes the drug was taken](help:cautions) gives the evidence.
 

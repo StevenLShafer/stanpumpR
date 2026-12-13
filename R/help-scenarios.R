@@ -1245,15 +1245,15 @@ helpScenarioDefinitions <- function() {
     # weeks of 2.8 mg/L, chosen to lie above the therapeutic range (1 to 2.5
     # mg/L; the model's typical patient would be at 1.81).  The update reads it
     # as a clearance and volumes below the model's, and Suggest a schedule,
-    # from the day of the level, lowers the dose so that the concentration
-    # falls to 1.5 mg/L and then holds it there.  The schedule itself is the
-    # user's to suggest, from the page's entries.
+    # from the day of the level, holds the drug while the concentration falls,
+    # then gives the dose that holds it near 1.5 mg/L.  The schedule itself is
+    # the user's to suggest, from the page's entries.
     # (Claude Code, 2026-12-13, at the request of Steven L. Shafer.)
     helpScenario(
       "amiodarone-level-taper",
       "Amiodarone: a high level during loading",
       "Therapeutic drug monitoring",
-      "A 60-year-old man is loaded with amiodarone: 1200 mg/day for two weeks, then 800. His level at four weeks is 2.8 mg/L, above the range of 1 to 2.5 mg/L, where the model expects 1.8. The update reads it as a slower clearance and smaller volumes than the model's. Suggest a schedule lowers the dose for two weeks, so that the concentration falls to 1.5 mg/L, then holds it there on 300 mg/day.",
+      "A 60-year-old man is loaded with amiodarone: 1200 mg/day for two weeks, then 800. His level at four weeks is 2.8 mg/L, above the range of 1 to 2.5 mg/L, where the model expects 1.8. The update reads it as a slower clearance and smaller volumes than the model's. Suggest a schedule holds the drug for two weeks while the concentration falls, then gives 300 mg/day, which holds it near 1.5 mg/L.",
       age = 60, weight = 70, height = 170, sex = SEX_MALE,
       doses = helpDoses(
         c("amiodarone",                  0, 1200, "mg/day PO"),
