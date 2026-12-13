@@ -1229,9 +1229,10 @@ TOXIC_SUM_THRESHOLDS <- data.frame(
 # step nearest to both while one value served clearance and volume
 # (docs/bayesian-tdm-review.md); with a slider for each, it is still the step
 # nearest to each median (33% and 37%, on a step of 5), so the split left
-# every default estimate as it was.  A step of 1 would let them be 33% and
-# 37%, which would move the teaching scenarios' numbers: a decision for
-# Shafer.  A measurement now weighs about 2.2 times the prior.  A drug's own
+# every default estimate as it was.  Both stay at 35%, not at the medians
+# themselves on a step of 1 (Steven L. Shafer, 2026-12-13: "Keep 35% for
+# both"; the help page says the models examined have 33% and 37%).  A
+# measurement now weighs about 2.2 times the prior.  A drug's own
 # published values, once recorded, are the more specific guidance that
 # should replace these.
 # The original STANPUMP's generic clearance-and-volume update (BAYES.C,
