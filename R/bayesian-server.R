@@ -1,6 +1,7 @@
 # The sidebar's Bayesian Updating panel (app_ui()), and what app_server()
-# reads from it: the measured concentrations, in minutes, and the two
-# variabilities.  The estimate itself is R/bayesian.R.
+# reads from it: the measured concentrations, in minutes, and the
+# variabilities (clearance's, volume's and the residual).  The estimate itself
+# is R/bayesian.R.
 #
 # The table is a table grid (R/table-grid.R): Drug (the drugs of the dose
 # table), Time (typed in the dose table's format, as the dose table is) and
@@ -111,6 +112,23 @@ bayesSliderValue <- function(x, default, min, max) {
   min(max(x, min), max)
 }
 
+# The volume's between-patient variability a link made before it had a slider
+# of its own reads as (percent), or NULL where the link carries the volume's
+# own or no variability at all.  One slider served clearance and volume until
+# 2026-12-13, under the input ID the clearance's keeps (bayesPKVariability),
+# so such a link's value was the volume's too; left at the default, a link
+# made with that slider at 60% would have fitted a different patient.
+# `stateInput` is onRestored()'s state$input, untrusted.
+bayesVolumeFromLink <- function(stateInput)
+{
+  if (!is.list(stateInput) || !is.null(stateInput[["bayesVolumeVariability", exact = TRUE]]))
+    return(NULL)
+  old <- stateInput[["bayesPKVariability", exact = TRUE]]
+  if (is.null(old) || !is.finite(asScalarNumeric(old))) return(NULL)
+  bayesSliderValue(old, BAYES_VOLUME_VARIABILITY_DEFAULT,
+                   BAYES_VOLUME_VARIABILITY_MIN, BAYES_VOLUME_VARIABILITY_MAX)
+}
+
 # The unit of each drug's plot, as the panel names it: "amiodarone: mcg/mL"
 bayesUnitsText <- function(drugs, drugDefaults) {
   units <- drugDefaults$Concentration.Units[match(drugs, drugDefaults$Drug)]
@@ -124,8 +142,9 @@ bayesUnitsText <- function(drugs, drugDefaults) {
 #' @param result a function returning the update (bayesianUpdateDrugs()), for
 #'   the panel's summary; called lazily, since app_server() defines it after
 #'   this
-#' @returns a list: `observations()` (debounced, minutes), `pkVariability()`,
-#'   `residualVariability()`, `rows` (the table as typed, for the bookmark)
+#' @returns a list: `observations()` (debounced, minutes), `pkVariability()`
+#'   (clearance's), `volumeVariability()`, `residualVariability()`, `rows`
+#'   (the table as typed, for the bookmark)
 #'   and `restore(observations, format)`, which puts a bookmark's or a
 #'   scenario's measurements in the table, written in `format` (by default
 #'   the dose table's); an empty table clears it
@@ -265,9 +284,13 @@ bayesianServer <- function(input, output, session, doseTableClean, doseTableForm
       lastImmediate else out
   })
 
+  # Clearance's (the slider keeps the single slider's input ID) and volume's
   pkVariability <- debounce(reactive(bayesSliderValue(
     input$bayesPKVariability, BAYES_PK_VARIABILITY_DEFAULT,
     BAYES_PK_VARIABILITY_MIN, BAYES_PK_VARIABILITY_MAX)), 500)
+  volumeVariability <- debounce(reactive(bayesSliderValue(
+    input$bayesVolumeVariability, BAYES_VOLUME_VARIABILITY_DEFAULT,
+    BAYES_VOLUME_VARIABILITY_MIN, BAYES_VOLUME_VARIABILITY_MAX)), 500)
   residualVariability <- debounce(reactive(bayesSliderValue(
     input$bayesResidualVariability, BAYES_RESIDUAL_VARIABILITY_DEFAULT,
     BAYES_RESIDUAL_VARIABILITY_MIN, BAYES_RESIDUAL_VARIABILITY_MAX)), 500)
@@ -326,6 +349,7 @@ bayesianServer <- function(input, output, session, doseTableClean, doseTableForm
   list(
     observations = observationsUsed,
     pkVariability = pkVariability,
+    volumeVariability = volumeVariability,
     residualVariability = residualVariability,
     rows = rows,
     # Measured concentrations of drugs moved between mcg and ng in the Drug
@@ -374,6 +398,7 @@ bayesianServer <- function(input, output, session, doseTableClean, doseTableForm
       rows(list(rows = bayesBlankRows(0), format = NULL))
       redraw(isolate(redraw()) + 1)
       updateSliderInput(session, "bayesPKVariability", value = BAYES_PK_VARIABILITY_DEFAULT)
+      updateSliderInput(session, "bayesVolumeVariability", value = BAYES_VOLUME_VARIABILITY_DEFAULT)
       updateSliderInput(session, "bayesResidualVariability",
                         value = BAYES_RESIDUAL_VARIABILITY_DEFAULT)
     }

@@ -1205,10 +1205,12 @@ TOXIC_SUM_THRESHOLDS <- data.frame(
 )
 
 # BAYESIAN UPDATE (R/bayesian.R, help page models/bayesian).  The sidebar's
-# Bayesian Updating panel: measured concentrations, and the two variabilities
-# of the maximum a posteriori estimate, each a coefficient of variation in
-# percent.  PK variability is the spread of the individual's clearance and
-# volume about the model's (the prior, omega); residual variability the
+# Bayesian Updating panel: measured concentrations, and the variabilities of
+# the maximum a posteriori estimate, each a coefficient of variation in
+# percent.  The between-patient variabilities are the spread of the
+# individual's clearance and of the individual's volume about the model's
+# (the prior, omega; one slider for each since 2026-12-13, Steven L. Shafer's
+# request, one slider having served both until then); residual variability the
 # spread of a measurement about the individual's predicted concentration
 # (sigma), which takes in the assay and also errors in the recorded dose and
 # sample times and in the model itself.  Named "residual", not "assay", and
@@ -1223,24 +1225,38 @@ TOXIC_SUM_THRESHOLDS <- data.frame(
 # medians come from a first pass over the structured entries of the digest
 # cards (papers/digests/), one value per card: between-subject variability
 # 33% on clearance (n = 323) and 37% on volume (n = 208), proportional
-# residual 23% (n = 297, 10th-90th percentile 10-40%).  35% is the slider
-# step nearest to both, since one value serves clearance and volume
-# (docs/bayesian-tdm-review.md).  A measurement now weighs about 2.2 times
-# the prior.  A drug's own published values, once recorded, are the more
-# specific guidance that should replace these.
+# residual 23% (n = 297, 10th-90th percentile 10-40%).  35% was the slider
+# step nearest to both while one value served clearance and volume
+# (docs/bayesian-tdm-review.md); with a slider for each, it is still the step
+# nearest to each median (33% and 37%, on a step of 5), so the split left
+# every default estimate as it was.  A step of 1 would let them be 33% and
+# 37%, which would move the teaching scenarios' numbers: a decision for
+# Shafer.  A measurement now weighs about 2.2 times the prior.  A drug's own
+# published values, once recorded, are the more specific guidance that
+# should replace these.
 # The original STANPUMP's generic clearance-and-volume update (BAYES.C,
 # Maitre and Shafer) entered omega 0.26 and sigma 0.05, commented as "30%
 # variability, ln(1.30) = .26", but its funk() divides by them unsquared, so
 # they acted as variances: about 51% and 22% as coefficients of variation.
+# The clearance's: the names, like the slider's input ID (bayesPKVariability),
+# are from when one value served clearance and volume, and are kept so that a
+# link made then still reads (its value is then the volume's too:
+# bayesVolumeFromLink(), R/bayesian-server.R)
 BAYES_PK_VARIABILITY_DEFAULT <- 35
 BAYES_PK_VARIABILITY_MIN <- 5
 BAYES_PK_VARIABILITY_MAX <- 100
+# The volume's (the volume factor moves every volume and intercompartmental
+# clearance, R/bayesian.R)
+BAYES_VOLUME_VARIABILITY_DEFAULT <- 35
+BAYES_VOLUME_VARIABILITY_MIN <- 5
+BAYES_VOLUME_VARIABILITY_MAX <- 100
 BAYES_RESIDUAL_VARIABILITY_DEFAULT <- 23
 BAYES_RESIDUAL_VARIABILITY_MIN <- 1
 BAYES_RESIDUAL_VARIABILITY_MAX <- 50
 # The sliders' steps; a teaching scenario's values must lie on them, or the
 # browser snaps a value the scenario's page prints (helpScenarioCheck())
 BAYES_PK_VARIABILITY_STEP <- 5
+BAYES_VOLUME_VARIABILITY_STEP <- 5
 BAYES_RESIDUAL_VARIABILITY_STEP <- 1
 # The most measured concentrations the table holds
 MAX_BAYES_OBSERVATIONS <- 30L

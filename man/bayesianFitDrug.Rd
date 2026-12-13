@@ -30,7 +30,10 @@ attached), with any drug already updated}
 
 \item{measured}{this drug's rows of bayesianObservations()}
 
-\item{omega, sigma}{the PK and residual variabilities, log scale}
+\item{omega}{the between-patient variabilities of clearance and volume, log
+scale: two values, or one for both}
+
+\item{sigma}{the residual variability, log scale}
 
 \item{rebuild}{function(drug, individual) giving the drug's entry for the
 individual's clearance and volume factors}

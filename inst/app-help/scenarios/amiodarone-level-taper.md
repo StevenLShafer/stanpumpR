@@ -11,7 +11,7 @@ The label loads at 800 to 1600 mg/day for one to three weeks, gives 600 to 800 m
 His serum amiodarone at four weeks, drawn as the dose falls to 600 mg/day, is **2.8 mg/L**. That is above the therapeutic range of 1 to 2.5 mg/L, the shaded band. The scenario puts it in the **Bayesian Updating** panel at day 28. Amiodarone is plotted in mcg/mL, which is the same as mg/L.
 - **The model's typical patient** would be at 1.81 mg/L at day 28. The second line, named *amiodarone (population)* in the legend, is that patient. It reaches 1.88 mg/L at day 56 and settles near 1.70 mg/L on 400 mg/day.
 - **The update** puts his clearance at **0.81 times the model's** and his volumes at **0.78 times**. A single level during loading speaks to both: the large peripheral volume is still filling, so the level depends on how much room the drug has as well as on how fast it leaves.
-- **The updated line passes 2.28 mg/L at day 28, not 2.8.** One level is weighed against a between-patient variability of 35% and a within-patient variability of 23%. The within-patient variability allows for the timing, the assay and the model's own error. So the update moves only part of the way from the model to the level.
+- **The updated line passes 2.28 mg/L at day 28, not 2.8.** One level is weighed against between-patient variabilities of 35% on clearance and 35% on volume, and a within-patient variability of 23%. The within-patient variability allows for the timing, the assay and the model's own error. So the update moves only part of the way from the model to the level.
 - **On the plan as written**, the updated line rises to 2.35 mg/L at day 56 and settles near 2.1 mg/L on 400 mg/day. That is inside the band, but well above its middle.
 
 ## Suggest a schedule from the level
@@ -48,6 +48,10 @@ Before the reach-by time the tool counts only a level above the target against a
 - Move **Within-patient variability** from 23% to 5%, then suggest again.
   - The level now counts for more against the model: the update puts his clearance at 0.68 times the model's and his volumes at 0.64, and the updated line passes 2.75 mg/L at day 28.
   - The tool gives 200 mg/day from day 28 and no change after it. At his clearance that settles below 1.5 mg/L, at 1.27 mg/L by one year, but every reading from day 49 is in the band. A schedule that moved between 200 and 300 mg/day would come closer to the target, not by enough to pay for its changes.
+- Move **Between-patient variability, volume** from 35% to 100%, about the between-patient variability of the volumes in Pollak's own model.
+  - The same level is now read mostly as a smaller volume: his clearance is 0.88 times the model's and his volumes 0.57 times. The updated line passes 2.54 mg/L at day 28, and on the plan as written falls to 1.97 mg/L at day 182.
+  - **Suggest** holds the drug for one week, not two, then gives 300 mg/day from day 35. A small volume is a level that will fall on its own.
+  - Put the volume back to 35% and move **Between-patient variability, clearance** to 100% instead. The level is then read mostly as a slow clearance, 0.58 times the model's, with volumes 0.85 times. The updated line rises to 2.80 mg/L at day 182 on the plan as written, above the band. One level during loading cannot tell the two apart; the next level can.
 - Change the level to **1.1 mg/L**, below the model's 1.81. The update puts his clearance at 1.26 times the model's. The tool raises the dose to 600 mg/day, then lowers it to 400 mg/day from day 98.
   - Before raising the dose, ask whether he has been taking it. The update cannot tell a fast clearance from missed tablets, and a low level in a patient treated at home is often the second.
   - [A curve assumes the drug was taken](help:cautions) gives the evidence.

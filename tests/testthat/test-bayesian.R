@@ -112,6 +112,65 @@ test_that("the variabilities are log-normal and the objective is Vozeh's", {
                (0.01 + 0.04) / 0.0625 + (log(2 / 2.2)^2 + log(3 / 2.7)^2) / 0.0025)
   expect_equal(bayesianObjective(c(0, 0), 1, 0, 1, 1), Inf)
   expect_equal(bayesianObjective(c(0, 0), 1, NA, 1, 1), Inf)
+  # Clearance's and volume's own omegas, in the order of the etas; one value
+  # serves both, as it did before the split (2026-12-13)
+  expect_equal(bayesianObjective(c(0.1, -0.2), c(2, 3), c(2.2, 2.7), c(0.25, 0.5), 0.05),
+               0.01 / 0.0625 + 0.04 / 0.25 + (log(2 / 2.2)^2 + log(3 / 2.7)^2) / 0.0025)
+  expect_equal(bayesianObjective(c(0.1, -0.2), c(2, 3), c(2.2, 2.7), c(0.25, 0.25), 0.05),
+               bayesianObjective(c(0.1, -0.2), c(2, 3), c(2.2, 2.7), 0.25, 0.05))
+})
+
+test_that("clearance and volume each take their own between-patient variability", {
+  # One slider served both until 2026-12-13 (Steven L. Shafer: "Split the
+  # Bayesian slider into clearance and volume")
+  DT <- vancomycinDT()
+  times <- c(690, 780, 900)
+  measured <- plasmaAt(DT, "vancomycin", times, list(clearance = 0.6, volume = 1.3))
+  obs <- data.frame(Drug = "vancomycin", Time = times, Concentration = measured)
+  fit <- function(...)
+    bayesianUpdateDrugs(priorDrugs(DT), DT, noEvents, obs, ..., rebuild = rebuildFor(DT))$fits$vancomycin
+  omegaOf <- function(f) f$key$omega
+  # With neither given, each its own default
+  expect_equal(omegaOf(fit()), c(bayesianSD(BAYES_PK_VARIABILITY_DEFAULT),
+                                 bayesianSD(BAYES_VOLUME_VARIABILITY_DEFAULT)))
+  # A call that gives the one value, by name or by position, as every call
+  # did before the split, uses it for both
+  expect_equal(omegaOf(fit(pkVariability = 60)), rep(bayesianSD(60), 2))
+  positional <- bayesianUpdateDrugs(priorDrugs(DT), DT, noEvents, obs, 60, 23,
+                                    rebuild = rebuildFor(DT))$fits$vancomycin
+  expect_equal(omegaOf(positional), rep(bayesianSD(60), 2))
+  expect_equal(omegaOf(fit(pkVariability = 60, volumeVariability = 10)),
+               c(bayesianSD(60), bayesianSD(10)))
+  # Each holds its own factor: a narrow volume variability keeps the volume
+  # near the model's and lets the clearance move, and the other way round
+  narrowV <- fit(pkVariability = 100, volumeVariability = 5)
+  narrowCL <- fit(pkVariability = 5, volumeVariability = 100)
+  # (0.829 and 1.007; 0.989 and 1.065)
+  expect_lt(abs(log(narrowV$volume)), 0.02)
+  expect_lt(abs(log(narrowCL$clearance)), 0.02)
+  expect_gt(abs(log(narrowV$clearance)), 5 * abs(log(narrowCL$clearance)))
+  expect_gt(abs(log(narrowCL$volume)), 5 * abs(log(narrowV$volume)))
+  # and a new volume variability alone is a new estimate
+  expect_false(identical(fit(pkVariability = 35, volumeVariability = 35)$volume,
+                         fit(pkVariability = 35, volumeVariability = 80)$volume))
+})
+
+test_that("a link made with the single between-patient slider sets the volume's too", {
+  # Its value was the volume's as well as the clearance's
+  expect_equal(bayesVolumeFromLink(list(bayesPKVariability = 60)), 60)
+  expect_equal(bayesVolumeFromLink(list(bayesPKVariability = "60")), 60)
+  expect_equal(bayesVolumeFromLink(list(bayesPKVariability = 500)), BAYES_VOLUME_VARIABILITY_MAX)
+  # A link that carries the volume's own, or no variability, or one that is
+  # not a number, is left to the slider
+  expect_null(bayesVolumeFromLink(list(bayesPKVariability = 60, bayesVolumeVariability = 20)))
+  expect_null(bayesVolumeFromLink(list(weight = 70)))
+  expect_null(bayesVolumeFromLink(list(bayesPKVariability = "abc")))
+  expect_null(bayesVolumeFromLink(list(bayesPKVariability = list(60, 70))))
+  expect_null(bayesVolumeFromLink(list(bayesPKVariability = c(60, 70))))
+  expect_null(bayesVolumeFromLink("bayesPKVariability"))
+  expect_null(bayesVolumeFromLink(NULL))
+  # a name that only begins with the volume's is not the volume's
+  expect_equal(bayesVolumeFromLink(list(bayesPKVariability = 60, bayesVolume = 20)), 60)
 })
 
 test_that("bayesianObservations() keeps complete, positive rows", {
@@ -517,6 +576,11 @@ test_that("the sidebar's measurements update the drug in the app", {
     expect_true("vancomycin (population)" %in% names(drugs()))
     expect_match(as.character(output$bayesSummary$html), "vancomycin: clearance x")
     expect_equal(bayesPoints()$Concentration, c(9, 32))
+    # The volume's slider reaches the fit, the clearance's keeping its own
+    expect_equal(fit$key$omega, c(bayesianSD(25), bayesianSD(BAYES_VOLUME_VARIABILITY_DEFAULT)))
+    session$setInputs(bayesVolumeVariability = 80)
+    session$elapse(2000)
+    expect_equal(bayesUpdate()$fits$vancomycin$key$omega, c(bayesianSD(25), bayesianSD(80)))
 
     # A forged drug or a cut table changes nothing it should not
     session$setInputs(bayesTable = list(rows = list(list("nonsense", "690", "9")),
@@ -528,6 +592,15 @@ test_that("the sidebar's measurements update the drug in the app", {
     session$setInputs(bayesClear = 1)
     session$elapse(2000)
     expect_equal(nrow(bayes$observations()), 0)
+    # A new patient (a teaching scenario's load) puts every variability back,
+    # the volume's included
+    sent <- list()
+    local_mocked_bindings(updateSliderInput = function(session, inputId, value = NULL, ...) {
+      sent[[inputId]] <<- value
+    })
+    bayes$clear()
+    expect_equal(sent$bayesVolumeVariability, BAYES_VOLUME_VARIABILITY_DEFAULT)
+    expect_equal(sent$bayesPKVariability, BAYES_PK_VARIABILITY_DEFAULT)
     expect_false("vancomycin (population)" %in% names(drugs()))
   })
 })
@@ -558,10 +631,14 @@ test_that("a scenario's measurements are checked against its doses and its plot"
   bad$options$bayesPKVariability <- 27
   expect_match(helpScenarioCheck(bad), "bayesPKVariability .*slider's step", all = FALSE)
   bad <- s
+  bad$options$bayesVolumeVariability <- 27
+  expect_match(helpScenarioCheck(bad), "bayesVolumeVariability .*slider's step", all = FALSE)
+  bad <- s
   bad$options$bayesResidualVariability <- 5.5
   expect_match(helpScenarioCheck(bad), "bayesResidualVariability .*slider's step", all = FALSE)
   ok <- s
   ok$options$bayesPKVariability <- 40
+  ok$options$bayesVolumeVariability <- 90
   ok$options$bayesResidualVariability <- 12
   expect_length(helpScenarioCheck(ok), 0)
   # every scenario carries a table (empty when it has no measurements) and
@@ -628,11 +705,19 @@ test_that("loading a scenario sets the sliders to its own variabilities", {
   session <- shiny::MockShinySession$new()
   s <- helpScenarioById("warfarin-bayesian-inr")
   s$options$bayesPKVariability <- 40
+  s$options$bayesVolumeVariability <- 90
   s$options$bayesResidualVariability <- 12
   applyHelpScenario(session, s, shiny::reactiveVal(doseTableInit),
                     shiny::reactiveVal(eventTableInit))
   expect_equal(sent$bayesPKVariability, 40)
+  expect_equal(sent$bayesVolumeVariability, 90)
   expect_equal(sent$bayesResidualVariability, 12)
+  # and a scenario that sets none of them leaves no slider where the last
+  # session put it
+  sent <- list()
+  applyHelpScenario(session, helpScenarioById("warfarin-bayesian-inr"),
+                    shiny::reactiveVal(doseTableInit), shiny::reactiveVal(eventTableInit))
+  expect_equal(sent$bayesVolumeVariability, BAYES_VOLUME_VARIABILITY_DEFAULT)
 })
 
 test_that("loading a scenario puts its measurements in the table, or clears it", {
