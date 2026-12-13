@@ -77,6 +77,14 @@ commit immediately before each republish, and mapped to its commit here:
     scheme cannot escape and the reason the map exists. |
 | 2 | `8bb03410` | 2026-12-12 | round 2. Bumped in `ce850af8`, the squash merge
     of the round-1 fixes; the tip published is one digest-only commit later. |
+| 3 | `8c23bf6c` | 2026-12-13 | round 3. Bumped in `f031357d`, the squash merge
+    of the round-2 fixes (#1281); the tip published is five commits later, and
+    every one of the 48 files they change is under `papers/`, so the program
+    the auditors see is #1281's exactly. **Its label reads `soak build 3 of
+    2026-12-12`**: `soakPublished` was written the day the bump was, and the
+    merge did not land until the next morning. The build NUMBER is the
+    identifier and it is right; the date in the label is a day early, and this
+    row is where the real one is kept. |
 
 `pendingDeploy` in the same file is for the deployment notice: the browser
 reads it from the GitHub copy over `raw.githubusercontent.com`, which serves
@@ -366,6 +374,14 @@ The same pre-flight applies as in round 2, and in the same order: bump
 `soakBuild` to 3 and merge it **with** the fixes, republish, read the tooltip,
 and only then tell the auditors. **The label is published, not applied
 afterwards.**
+
+That order was not kept, and the gate caught it. Devin was pointed at its
+prompt on 2026-12-13 while #1281 was still in CI, read `soak build 2` in both
+Chromium and Firefox, wrote that one line to `findings_devin_3.md` and stopped
+without spending a review. It is the third time the build check has paid for
+itself, and the first time it has protected the round from this end of it
+rather than from an auditor's stale tab. The soak was republished the same
+morning, once the merge landed.
 
 ### Still parked for the next republish
 
