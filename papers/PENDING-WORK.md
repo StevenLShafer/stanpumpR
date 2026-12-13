@@ -62,6 +62,13 @@ ketamine` was added beside the existing `11719729 / esketamine` for exactly that
 when you do resolve a conflict here, **keep both sides**: the file is append-only in spirit, so a
 resolution almost never has to choose.
 
+**And resolve it before you commit.** The check fails, strict or not, on a register that still holds
+git's conflict markers (`<<<<<<<`, `=======`, `>>>>>>>`), naming the lines: read as CSV, the markers
+become rows and both sides are kept, so a register committed with its conflict unresolved used to
+pass with every key present (PR 1271, 2026-12-13). An earlier commit that holds markers is read as
+the resolution that keeps both sides, so a conflict committed by mistake can be fixed forward in
+the next commit, and fixing it by dropping a row still fails.
+
 The check is `checkPendingWorkKeys()` in `data-raw/pendingWork.R`, which CI runs on every push and
 pull request (`.github/workflows/fda-labels.yaml`). The rule it enforces is that **a merge never
 loses a key**: for every merge on your side of history — the one CI checks out, and every merge

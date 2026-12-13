@@ -147,11 +147,92 @@ PENDING_WORK_REGISTER <- "papers/pending-work.csv"
 # the count that was skipped is said rather than passed over.
 PENDING_WORK_MAX_MERGES <- 40L
 
-readPendingWork <- function(path = PENDING_WORK_REGISTER) {
-  x <- utils::read.csv(path, stringsAsFactors = FALSE, colClasses = "character",
-                       na.strings = character(0), encoding = "UTF-8")
+# CONFLICT MARKERS (Steven L. Shafer, 2026-12-13).  read.csv reads a line of
+# git's conflict markers as a row: "<<<<<<< HEAD" becomes a key of its own, and
+# both sides of the conflict are kept, so a register committed with its conflict
+# unresolved passed this check, every key "present".  It happened on PR 1271:
+# a merge committed the markers (dd59789), the check passed, and the commit that
+# then resolved the conflict failed it, being compared with the broken commit,
+# whose marker lines and doubled rows it had "lost".  So, two rules:
+#   - the register AS IT LANDS must hold no marker: the check fails, strict or
+#     not, naming the lines;
+#   - an EARLIER commit that holds markers is read as the resolution that keeps
+#     both sides -- every row outside the conflicts, and in each conflict every
+#     key at the larger of its two sides' counts -- which is what a correct
+#     resolution carries forward, so fixing the conflict forward passes and
+#     dropping a row while fixing it does not.
+PENDING_WORK_CONFLICT_MARKER <- "^(<{7}|[|]{7}|={7}|>{7})( |$)"
+
+pendingWorkConflictLines <- function(lines)
+  which(grepl(PENDING_WORK_CONFLICT_MARKER, lines))
+
+pendingWorkParse <- function(lines) {
+  x <- utils::read.csv(text = lines, stringsAsFactors = FALSE,
+                       colClasses = "character", na.strings = character(0))
   x[is.na(x)] <- ""
   x
+}
+
+#' The register read as the resolution that keeps both sides of each conflict
+pendingWorkResolveConflicts <- function(lines) {
+  header <- lines[1]
+  parse <- function(ls) if (length(ls)) pendingWorkParse(c(header, ls)) else NULL
+  outside <- character(0)
+  kept <- list()
+  state <- "outside"
+  ours <- theirs <- character(0)
+  for (ln in lines[-1]) {
+    if (grepl("^<{7}( |$)", ln)) { state <- "ours"; ours <- theirs <- character(0); next }
+    if (grepl("^[|]{7}( |$)", ln)) { state <- "base"; next }
+    if (grepl("^={7}( |$)", ln)) { state <- "theirs"; next }
+    if (grepl("^>{7}( |$)", ln)) {
+      o <- parse(ours); t <- parse(theirs)
+      kept[[length(kept) + 1]] <- o
+      if (!is.null(t)) {
+        # each key of the other side at the larger of the two sides' counts
+        have <- table(factor(pendingWorkKeys(o), levels = unique(pendingWorkKeys(t))))
+        tk <- pendingWorkKeys(t)
+        take <- logical(nrow(t))
+        for (k in unique(tk)) {
+          extra <- sum(tk == k) - as.integer(have[[k]])
+          if (extra > 0) take[utils::tail(which(tk == k), extra)] <- TRUE
+        }
+        kept[[length(kept) + 1]] <- t[take, , drop = FALSE]
+      }
+      state <- "outside"
+      next
+    }
+    if (state == "outside") outside <- c(outside, ln)
+    else if (state == "ours") ours <- c(ours, ln)
+    else if (state == "theirs") theirs <- c(theirs, ln)
+  }
+  rows <- do.call(rbind, c(list(parse(outside)), kept))
+  if (is.null(rows)) rows <- pendingWorkParse(header)
+  rownames(rows) <- NULL
+  rows
+}
+
+#' The register, refusing conflict markers or reading through them
+#'
+#' `conflicts = "refuse"` stops with a condition of class
+#' `pendingWorkConflict` naming the marked lines; `"resolve"` reads them as the
+#' resolution that keeps both sides, with the lines in attribute
+#' `conflictMarkerLines`.
+readPendingWork <- function(path = PENDING_WORK_REGISTER,
+                            conflicts = c("refuse", "resolve")) {
+  conflicts <- match.arg(conflicts)
+  lines <- readLines(path, encoding = "UTF-8", warn = FALSE)
+  marked <- pendingWorkConflictLines(lines)
+  if (!length(marked)) return(pendingWorkParse(lines))
+  if (conflicts == "refuse")
+    stop(structure(class = c("pendingWorkConflict", "error", "condition"),
+                   list(message = paste0(path, " holds conflict markers at line",
+                                         if (length(marked) > 1) "s", " ",
+                                         paste(marked, collapse = ", "), "."),
+                        call = NULL, lines = marked)))
+  rows <- pendingWorkResolveConflicts(lines)
+  attr(rows, "conflictMarkerLines") <- marked
+  rows
 }
 
 # The key is the PAIR, never the pmid: one pmid under several `drug` keys is the
@@ -226,7 +307,13 @@ pendingWorkAtRef <- function(ref, path = PENDING_WORK_REGISTER) {
                                      stdout = tmp, stderr = FALSE))
   if (!identical(as.integer(status), 0L)) return(NULL)
   if (!file.exists(tmp) || !file.size(tmp)) return(NULL)
-  tryCatch(readPendingWork(tmp), error = function(e) NULL)
+  rows <- tryCatch(readPendingWork(tmp, conflicts = "resolve"), error = function(e) NULL)
+  marked <- attr(rows, "conflictMarkerLines", exact = TRUE)
+  if (length(marked))
+    message(path, " at ", ref, " holds conflict markers (lines ",
+            paste(marked, collapse = ", "), "); read as the resolution that ",
+            "keeps both sides.")
+  rows
 }
 
 #' A version of the register, from a data frame as it is or from a ref
@@ -567,10 +654,22 @@ pendingWorkSharedAdditions <- function(parents, base, key) {
 #' (AGENTS.md, on the preflight search).  The merge base used to be able to go
 #' missing without a word (Devin, finding 3).
 checkPendingWorkKeys <- function(refs = character(0),
-                                 headRows = readPendingWork(),
+                                 headRows = NULL,
                                  baseRowsList = NULL,
                                  groups = NULL,
                                  strict = FALSE) {
+  # The register as it lands holds no conflict marker, strict or not: a marked
+  # register reads every key as present, both sides kept, so nothing else here
+  # could notice it.
+  if (is.null(headRows)) {
+    headRows <- tryCatch(readPendingWork(), pendingWorkConflict = function(cnd) cnd)
+    if (inherits(headRows, "pendingWorkConflict")) {
+      message(conditionMessage(headRows), "\nA merge committed the register with ",
+              "its conflict unresolved. Resolve it keeping BOTH sides' rows ",
+              "(papers/PENDING-WORK.md) and commit again.")
+      return(invisible(FALSE))
+    }
+  }
   if (is.null(groups)) {
     if (is.null(baseRowsList)) {
       # From git, which is what CI does.  A ref the caller named is an extra

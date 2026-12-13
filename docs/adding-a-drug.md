@@ -273,6 +273,45 @@ which is model-independent, was right; what the comparison puts in doubt is the 
 the published fit reports as first-order and these data do not support. Check whether a published
 absorption rate is a measurement or a compensation before carrying it into a model.
 
+## Combining several sources: re-estimate, never average
+
+Where one model is built from several trials of the same drug in the same population, **never
+average their parameters** (Steven L. Shafer, 2026-12-13). Averaging volumes, clearances or rate
+constants across studies is Lewis Sheiner's standard two-stage analysis, one level up. It has the
+same fault as the two-stage source above: an average of parameters is not the parameters of an
+average curve, and it is worst for the most skewed parameter. Averaging each study's published
+summary quantities (its CL, Vss, half-life) before solving is no better founded.
+
+Instead, **re-estimate the pharmacokinetics from simulations that reproduce the original trials**:
+
+1. **Close each study's own model** from what it prints (a printed model as it stands; otherwise its
+   summary quantities, as in the two-stage procedure above).
+2. **Simulate each study as it was run**: its own doses, its own infusion or absorption, at its own
+   sampling times, and never past its last sample. A study's model says nothing about times it did
+   not observe, at either end: an infusion's first minutes, or a terminal phase past the last
+   sample, are extrapolation.
+3. **Fit one model to the whole cloud of points**, on the log scale (proportional error).
+4. **Weight each study by the strength of its data**: the number of subjects unless there is a
+   better surrogate (an inverse variance the source prints, for example). Count subjects, not
+   arms: two arms given to the same subjects carry half each. The weight multiplies the squared
+   residuals, which is what duplicating a study N times does. That is the inverse-variance weight
+   while the studies differ only by sampling. Where they genuinely differ, the right weight
+   flattens toward equal, so refit with equal weights as the check and say how far the answer
+   moves.
+
+This is pseudo-Bayesian: each published paper is a prior, an estimate with an uncertainty, and the
+pooled model is what those priors jointly support, the way a population analysis of all the
+subjects would. It applies to sources describing one population. Where sources describe different
+populations, the program chooses among them by the patient instead (`R/modelSelection.R`, *The
+program chooses the model, never the physician* in AGENTS.md).
+
+**The worked case is losartan and EXP3174** (`R/drugs_losartan.R`, `data-raw/losartanDerivation.R`,
+`docs/antihypertensives.md` section 23). Three intravenous losartan arms and four EXP3174 arms, each
+closed from Lo 1995 and the FDA review's end-of-infusion concentrations, were pooled this way.
+Study 013's two arms are the same six men and study 017's 10 and 40 mg arms one panel, so each of
+those carries 3. Weighting equally or by the square root of the subjects moved V1 by under 5% and
+clearance by under 1%.
+
 ## 1. The model — `R/drugs_<name>.R`
 
 Create a file named after the drug (lowercase, matching the CSV `Drug` value). Export one
