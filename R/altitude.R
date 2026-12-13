@@ -350,6 +350,7 @@ altitudeFromInput <- function(value)
 helpPhysiologyAltitudeTable <- function()
 {
   if (!is.null(.physiologyCache$altitudeTable)) return(.physiologyCache$altitudeTable)
+  if (helpPhysiologyTablesDeferred()) return(PHYSIOLOGY_TABLES_PREPARING)
   agents <- c(sevoflurane = 2, desflurane = 6, nitrousOxide = 100 * 4 / 6)
   label <- c(sevoflurane = "Sevoflurane, dial 2%", desflurane = "Desflurane, dial 6%",
              nitrousOxide = "Nitrous oxide 4 L/min, oxygen 2 L/min")

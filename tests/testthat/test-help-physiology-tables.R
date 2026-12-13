@@ -135,25 +135,94 @@ test_that("the slicer does nothing when the tables are already there, and stops 
 })
 
 test_that("a table built across slices is the table built in one go", {
-  # The propofol table, the cheapest of the four (three patients), built
-  # whole and then built again one case at a time.  Resuming must not
-  # reorder, drop or repeat a row.
+  # The propofol table, the cheapest of the four: three patients, so three
+  # cases.  Built whole, then built again one case at a time.
   whole <- withCleanPhysiologyCache(helpPhysiologyPropofolTable())
   skip_if(is.null(whole) || !nzchar(whole))
+
   sliced <- withCleanPhysiologyCache({
-    out <- NULL
-    for (i in 1:10) {
-      # A slice that admits exactly one case.  The budget is read before a
-      # case runs and a case is a whole simulation, so a deadline a few
-      # milliseconds ahead takes the first and refuses the next; a deadline
-      # of exactly now would refuse even the first.
-      .physiologyCache$deadline <- proc.time()[["elapsed"]] + 0.05
-      out <- helpPhysiologyPropofolTable()
-      if (!is.null(out)) break
+    # A slice that admits exactly one new case: the budget is read before a
+    # case runs and a case is a whole simulation, so a deadline a few
+    # milliseconds ahead takes the first uncached case and refuses the
+    # next.  A cached case is free and never consults the budget.
+    # Exactly one new case a call, however fast a case runs: the clock is
+    # held so that the first uncached case is inside the budget and every
+    # one after it is past it.  A cached case never reads the clock.
+    oneCase <- function() {
+      reads <- 0L
+      testthat::local_mocked_bindings(
+        physiologyNow = function() { reads <<- reads + 1L; if (reads == 1L) 0 else 2 })
+      .physiologyCache$deadline <- 1
+      on.exit(.physiologyCache$deadline <- NULL, add = TRUE)
+      helpPhysiologyPropofolTable()
     }
+    # The first two calls MUST come back empty-handed, or nothing was
+    # suspended and this test would pass on a build that never resumed
+    # (CodeRabbit's review of PR 1299).
+    expect_null(oneCase())
+    expect_length(.physiologyCache$cases, 1L)
+    expect_null(oneCase())
+    expect_length(.physiologyCache$cases, 2L)
+    out <- oneCase()
     expect_false(is.null(out))
-    .physiologyCache$deadline <- NULL
+    expect_length(.physiologyCache$cases, 3L)
     out
   })
+  # Resuming must not reorder, drop or repeat a row
   expect_equal(sliced, whole)
+})
+
+# --- Devin's review of the fix: a render still built them -----------------
+
+test_that("a render defers a table it has not got, and uses one it has", {
+  withCleanPhysiologyCache({
+    # Deferred and not built: the note, and nothing simulated.
+    note <- withPhysiologyTablesDeferred(helpPhysiologyGasTable())
+    expect_equal(note, PHYSIOLOGY_TABLES_PREPARING)
+    expect_null(.physiologyCache$gasTable)
+    expect_null(.physiologyCache$cases)
+
+    # Built already: the table, deferred or not.
+    .physiologyCache$gasTable <- "| the table |"
+    expect_equal(withPhysiologyTablesDeferred(helpPhysiologyGasTable()), "| the table |")
+  })
+})
+
+test_that("every one of the four defers, not just the gas table", {
+  withCleanPhysiologyCache({
+    withPhysiologyTablesDeferred({
+      for (f in list(helpPhysiologyGasTable, helpPhysiologyTemperatureTable,
+                     helpPhysiologyAltitudeTable, helpPhysiologyPropofolTable))
+        expect_equal(f(), PHYSIOLOGY_TABLES_PREPARING)
+    })
+    expect_false(helpPhysiologyTablesBuilt())
+  })
+})
+
+test_that("the deferral is put back, so a build outside it still builds", {
+  withCleanPhysiologyCache({
+    expect_false(helpPhysiologyTablesDeferred())
+    withPhysiologyTablesDeferred({
+      expect_true(helpPhysiologyTablesDeferred())
+      # Nested, as a render inside an index build would be
+      withPhysiologyTablesDeferred(expect_true(helpPhysiologyTablesDeferred()))
+      expect_true(helpPhysiologyTablesDeferred())
+    })
+    expect_false(helpPhysiologyTablesDeferred())
+    # And an error inside must not leave it set, or the deploy build that
+    # follows would ship the note instead of the tables
+    try(withPhysiologyTablesDeferred(stop("x")), silent = TRUE)
+    expect_false(helpPhysiologyTablesDeferred())
+  })
+})
+
+test_that("the page renders with the note rather than the tables", {
+  withCleanPhysiologyCache({
+    html <- withPhysiologyTablesDeferred(
+      as.character(helpPageUI(HELP_PHYSIOLOGY_PAGE)))
+    expect_true(grepl("being prepared", html, fixed = TRUE))
+    # The rest of the page is there: this is not an error page
+    expect_true(grepl("Physiology", html, fixed = TRUE))
+    expect_false(helpPhysiologyTablesBuilt())
+  })
 })

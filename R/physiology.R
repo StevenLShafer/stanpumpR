@@ -828,6 +828,11 @@ physiologyTable <- function()
 #' @param run a function of no arguments returning the case's row
 #' @returns the row, or NULL when the slice's time is spent
 #' @noRd
+# The clock a slice's budget is read from, as its own function so that a
+# test can hold it still: how many cases fit a slice otherwise depends on
+# how fast they run, which is not something a test can pin.
+physiologyNow <- function() proc.time()[["elapsed"]]
+
 physiologyCase <- function(key, run)
 {
   if (is.null(.physiologyCache$cases)) .physiologyCache$cases <- list()
@@ -835,7 +840,7 @@ physiologyCase <- function(key, run)
   if (!is.null(cached)) return(cached)
   deadline <- .physiologyCache$deadline
   if (is.numeric(deadline) && length(deadline) == 1L && !is.na(deadline) &&
-      proc.time()[["elapsed"]] >= deadline) return(NULL)
+      physiologyNow() >= deadline) return(NULL)
   value <- run()
   .physiologyCache$cases[[key]] <- value
   value
@@ -1765,6 +1770,7 @@ helpPhysiologyKe0Table <- function()
 helpPhysiologyPropofolTable <- function()
 {
   if (!is.null(.physiologyCache$propofolTable)) return(.physiologyCache$propofolTable)
+  if (helpPhysiologyTablesDeferred()) return(PHYSIOLOGY_TABLES_PREPARING)
   if (is.null(physiologyRow("propofol"))) return("")
   dose <- data.frame(Drug = "propofol", Time = 0, Dose = 2, Units = "mg/kg",
                      stringsAsFactors = FALSE)
@@ -1811,6 +1817,33 @@ helpPhysiologyTablesBuild <- function()
        temperatureTable = helpPhysiologyTemperatureTable(),
        altitudeTable = helpPhysiologyAltitudeTable())
 }
+
+#' Run `expr` with the Physiology page's tables deferred
+#'
+#' A RENDER must never build them.  Slicing them in the background only
+#' helps the visitor who opened the Help tab and browsed elsewhere first:
+#' "More about the sliders" opens that page in the same flush that
+#' schedules the build, so the render reached the builders before a single
+#' slice had run and did the whole minute itself, holding every session on
+#' the worker (Devin's review of PR 1299).  The same is true of the help
+#' SEARCH's own index, which renders every page's text to index it.
+#'
+#' Inside this, a table that is not built yet renders as a note instead,
+#' and the page shows the tables when the background build lands and the
+#' page is rendered again (helpServer()).  The deploy workflows and the
+#' tests call the builders outside it and still build whole.
+#' @noRd
+withPhysiologyTablesDeferred <- function(expr)
+{
+  old <- .physiologyCache$defer
+  .physiologyCache$defer <- TRUE
+  on.exit(.physiologyCache$defer <- old, add = TRUE)
+  force(expr)
+}
+
+#' Is a table that is not built to be deferred rather than built?
+#' @noRd
+helpPhysiologyTablesDeferred <- function() isTRUE(.physiologyCache$defer)
 
 #' Are the Physiology page's four tables all in the cache?
 #' @noRd
@@ -1859,7 +1892,7 @@ helpPhysiologyTablesSlice <- function(onDone = NULL, slice = HELP_SEARCH_SLICE_S
     # spent budget and build nothing.
     on.exit(.physiologyCache$deadline <- NULL, add = TRUE)
     done <- tryCatch({
-      .physiologyCache$deadline <- proc.time()[["elapsed"]] + slice
+      .physiologyCache$deadline <- physiologyNow() + slice
       helpPhysiologyTablesBuild()
       helpPhysiologyTablesBuilt()
     }, error = function(e) {
@@ -1899,6 +1932,7 @@ helpPhysiologyTablesRestore <- function(tables)
 helpPhysiologyGasTable <- function()
 {
   if (!is.null(.physiologyCache$gasTable)) return(.physiologyCache$gasTable)
+  if (helpPhysiologyTablesDeferred()) return(PHYSIOLOGY_TABLES_PREPARING)
   runs <- list(
     sevoflurane = data.frame(Drug = c("sevoflurane", "oxygen", "air", "ventilation"),
                              Time = 0, Dose = c(2, 3, 3, 6)),
@@ -1938,6 +1972,7 @@ helpPhysiologyGasTable <- function()
 helpPhysiologyTemperatureTable <- function()
 {
   if (!is.null(.physiologyCache$temperatureTable)) return(.physiologyCache$temperatureTable)
+  if (helpPhysiologyTablesDeferred()) return(PHYSIOLOGY_TABLES_PREPARING)
   # Nitrous oxide is a flow: 4 L/min of it in 2 L/min of oxygen, 67% inspired
   agents <- c(isoflurane = 1.2, sevoflurane = 2, desflurane = 6, nitrousOxide = 100 * 4 / 6)
   label <- c(isoflurane = "Isoflurane 1.2%", sevoflurane = "Sevoflurane 2%",
