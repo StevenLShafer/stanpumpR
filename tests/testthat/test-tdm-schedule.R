@@ -84,6 +84,14 @@ test_that("the doses are rounded to the schedule closest to the target", {
   expect_equal(s$inBand, 1)
   expect_lt(s$highest, 1.7)
   expect_equal(s$steady, 1.707, tolerance = 1e-3)
+  # A cost of a 2% miss buys a second change: 800, then 600 from week 4
+  cheap <- with_mocked_bindings(
+    tdmSchedule("amiodarone", scheduleDrugs(DT), DT, noEvents, start = 0, units = "mg/day PO",
+                change = "week", maintenance = 8 * 7 * day, target = band("curve", 1.5, 1, 2.5),
+                reachBy = 21 * day, holdTo = 112 * day, step = 100, maxDose = 1600),
+    TDM_SCHEDULE_CHANGE_COST = 0.02^2)
+  expect_equal(cheap$rows$Dose, c(800, 600, 400))
+  expect_equal(cheap$rows$Time / (7 * day), c(0, 4, 6))
   # Closer, by the rounding's measure, than the taper the squared change
   # penalty gave (800 for three weeks, then 700, 600 for two, 500, 400: four
   # changes), and than the first build's rounding in time order (900 for two
@@ -381,6 +389,77 @@ test_that("phase 1 refuses what it cannot schedule, and says why", {
   refused(base(timeLimit = 0), "within 0 seconds")
 })
 
+test_that("the time between levels is a log-scale slider, and the dose changes only at a level", {
+  # Steven L. Shafer, 2026-12-13: "a slider could represent time to next
+  # assay, with a log scale from 1 day to 360 days"; "Build the
+  # time-to-next-level slider".  From 4 hours, for drugs measured daily or
+  # more often, to 360 days, each neighbor 1.25 to 2 times the one before
+  times <- TDM_SCHEDULE_LEVEL_TIMES
+  expect_equal(range(times), c(4 * hour, 360 * day))
+  ratio <- times[-1] / times[-length(times)]
+  expect_true(all(ratio >= 1.25 - 1e-9 & ratio <= 2 + 1e-9))
+  expect_equal(tdmScheduleLevelLabel(times[c(1, 4, 5, 6, 10, 11, 12, 16, 17, 21)]),
+               c("4 hours", "12 hours", "1 day", "2 days", "1 week", "10 days", "2 weeks",
+                 "8 weeks", "90 days", "360 days"))
+  # Every scheduled unit's dosing interval is a time the slider offers, so
+  # its slider can start there
+  intervals <- unique(vapply(scheduledUnits, scheduleInterval, numeric(1)))
+  expect_true(all(vapply(intervals, function(i) any(abs(times - i) < 1e-6), logical(1))))
+  expect_equal(tdmScheduleLevelsFirst("mg/hr"), 0L)
+  expect_equal(times[tdmScheduleLevelsFirst("mg PO bid") + 1], 12 * hour)
+  expect_equal(times[tdmScheduleLevelsFirst("mg SC qwk") + 1], 7 * day)
+  # The slider holds a position, read back as its time; the browser's value
+  # is untrusted, so anything else is no time at all
+  expect_equal(tdmScheduleLevelMinutes(tdmScheduleLevelIndex(MINS_PER_WEEK)), MINS_PER_WEEK)
+  expect_equal(times[tdmScheduleLevelIndex(9 * day) + 1], 10 * day)
+  for (bad in list(NULL, NA, -1, 1.5, length(times), "a", c(1, 2), list(1)))
+    expect_true(is.na(tdmScheduleLevelMinutes(bad)))
+
+  # A rate's dose changes at any time; a scheduled unit's only at a dose,
+  # so its time between levels is the nearest whole number of doses
+  expect_equal(tdmScheduleChangeMinutes(6 * hour, "mg/hr"), 6 * hour)
+  expect_equal(tdmScheduleChangeMinutes(12 * hour, "mg PO tid"), 16 * hour)
+  expect_equal(tdmScheduleChangeMinutes(4 * hour, "mg PO qd"), day)
+  expect_equal(tdmScheduleChangeMinutes(90 * day, "mg SC qwk"), 91 * day)
+  expect_true(is.na(tdmScheduleChangeMinutes(NA_real_, "mg/hr")))
+  expect_true(is.na(tdmScheduleChangeMinutes(0, "mg/hr")))
+  # The names an R caller may still use
+  expect_equal(tdmScheduleChangeMinutes("dose", "mg PO bid"), 12 * hour)
+  expect_equal(tdmScheduleChangeMinutes("twoWeeks", "mg/day PO"), 14 * day)
+
+  # A level less than half the time between levels before the maintenance
+  # changes nothing: levels every 90 days from day 28 and a maintenance at
+  # day 119 gave a dose for one day from day 118
+  expect_equal(tdmScheduleSegments(28 * day, 90 * day, 119 * day) / day, c(28, 119))
+  expect_equal(tdmScheduleSegments(28 * day, 7 * day, 119 * day) / day, seq(28, 119, 7))
+  expect_equal(tdmScheduleSegments(28 * day, 14 * day, 119 * day) / day,
+               c(seq(28, 112, 14), 119))
+  # the start is always a segment's
+  expect_equal(tdmScheduleSegments(0, day, 8 * hour), c(0, 8 * hour))
+
+  # A time between levels that is not a whole number of doses is said
+  given <- rows("lamotrigine", 0, 100, "mg PO bid")
+  s <- tdmSchedule("lamotrigine", scheduleDrugs(given), given, noEvents, start = 7 * day,
+                   units = "mg PO qd", change = 10 * day + 6 * hour, maintenance = 28 * day,
+                   target = band("after", 8, 3, 15, after = 12 * hour), reachBy = 14 * day,
+                   holdTo = 35 * day, step = 25)
+  expect_equal(s$every, 10 * day)
+  expect_equal(s$segments$Time / day, c(7, 17, 28))
+  expect_true(any(grepl("A level every 10 days, the nearest whole number of mg PO qd doses",
+                        s$notes, fixed = TRUE)))
+  # and too many levels before the maintenance are refused, in those words
+  expect_error(tdmSchedule("lamotrigine", scheduleDrugs(given), given, noEvents, start = 7 * day,
+                           units = "mg PO qd", change = day, maintenance = 28 * day,
+                           target = band("after", 8, 3, 15, after = 12 * hour),
+                           reachBy = 14 * day, holdTo = 35 * day, step = 25),
+               "draw levels less often", class = "tdmScheduleRefused")
+  expect_error(tdmSchedule("lamotrigine", scheduleDrugs(given), given, noEvents, start = 7 * day,
+                           units = "mg PO qd", change = NA_real_, maintenance = 21 * day,
+                           target = band("after", 8, 3, 15, after = 12 * hour),
+                           reachBy = 14 * day, holdTo = 28 * day, step = 25),
+               "Choose the time between levels", class = "tdmScheduleRefused")
+})
+
 test_that("the dialog's defaults follow the drug, its levels and its range", {
   given <- rows("tacrolimus", 0, 3, "mg PO bid")
   drugs <- scheduleDrugs(given)
@@ -389,7 +468,7 @@ test_that("the dialog's defaults follow the drug, its levels and its range", {
   # From the next dose after the last level, in the drug's own unit, daily
   expect_equal(d$start, 84 * hour)
   expect_equal(d$units, "mg PO bid")
-  expect_equal(d$change, "day")
+  expect_equal(d$levels, MINS_PER_DAY)
   expect_equal(d$target[c("metric", "value", "lower", "upper")],
                list(metric = "trough", value = 7.5, lower = 4, upper = 11))
   expect_equal(d$step, 0.25)
@@ -398,7 +477,7 @@ test_that("the dialog's defaults follow the drug, its levels and its range", {
   drugs <- scheduleDrugs(given)
   d <- tdmScheduleDefaults("amiodarone", drugs$amiodarone, given, levels = numeric(0),
                            drugDefaults = getDrugDefaultsGlobal(), plotMaximum = 112 * day)
-  expect_equal(d$change, "week")
+  expect_equal(d$levels, MINS_PER_WEEK)
   expect_equal(d$target$value, 1.5)
   expect_true(is.na(d$lastLevel))
 
@@ -470,17 +549,32 @@ test_that("the next level is suggested at the target's own readings, by the samp
                rows = rows("d", c(0, 7 * day), c(10, 5), "mg/day PO"))
   expect_equal(tdmScheduleNextLevel(week, "mg/day PO", 0)$time, 6 * day)
 
-  # Amiodarone's schedule from the start (700 for six weeks, then 400): a
-  # target read at any time, so exactly a day before the dose changes on day
-  # 42, the engine's curve there
+  # Amiodarone's schedule from the start (700 for six weeks, then 400) with
+  # a level a week: a target read at any time, so exactly a day before the
+  # first level, on day 7, where the dose can next change, the engine's
+  # curve there.  Until the time between levels was a slider (Steven L.
+  # Shafer, 2026-12-13) it was a day before the first change the schedule
+  # made, day 41, past the five levels the clinician chose
   DT <- rows("amiodarone", 0, 0, "mg/day PO")
-  s <- tdmSchedule("amiodarone", scheduleDrugs(DT), DT, noEvents, start = 0, units = "mg/day PO",
-                   change = "week", maintenance = 8 * 7 * day, target = band("curve", 1.5, 1, 2.5),
-                   reachBy = 21 * day, holdTo = 112 * day, step = 100, maxDose = 1600)
+  amiodarone <- function(change)
+    tdmSchedule("amiodarone", scheduleDrugs(DT), DT, noEvents, start = 0, units = "mg/day PO",
+                change = change, maintenance = 8 * 7 * day, target = band("curve", 1.5, 1, 2.5),
+                reachBy = 21 * day, holdTo = 112 * day, step = 100, maxDose = 1600)
+  s <- amiodarone("week")
   n <- tdmScheduleNextLevel(s, "mg/day PO", 0, "curve", day)
   expect_equal(n[c("time", "rule", "change", "dose")],
-               list(time = 41 * day, rule = "beforeChange", change = 42 * day, dose = 700))
-  expect_equal(n$value, approx(s$curve$Time, s$curve$Concentration, 41 * day, ties = "ordered")$y)
+               list(time = 6 * day, rule = "beforeChange", change = 7 * day, dose = 700))
+  expect_equal(n$value, approx(s$curve$Time, s$curve$Concentration, 6 * day, ties = "ordered")$y)
+  # A level every four weeks: the dose can change only at days 28 and 56,
+  # and does at both (800, 500, then 400; the help page quotes it), and the
+  # next level is a day before day 28.  A level every year, past the
+  # hold-to time: a day before the maintenance, the one change left
+  monthly <- amiodarone(28 * day)
+  expect_equal(monthly$rows$Dose, c(800, 500, 400))
+  expect_equal(monthly$rows$Time / day, c(0, 28, 56))
+  expect_equal(tdmScheduleNextLevel(monthly, "mg/day PO", 0, "curve", day)$time, 27 * day)
+  expect_equal(tdmScheduleNextLevel(amiodarone(360 * day), "mg/day PO", 0, "curve", day)$time,
+               55 * day)
   # A target read at any time, one maintenance dose: the 90% reading rounded
   # up to the plot's unit, never past the last reading
   any <- list(metric = data.frame(Time = c(0.3, 0.6, 0.9, 1.2) * day, Value = c(1, 2, 2.85, 2.95)),
@@ -496,7 +590,7 @@ test_that("the next level is suggested at the target's own readings, by the samp
                                    list(metric = "trough"), timeFormat("hours", "relative"),
                                    NULL, "mg/L", "mg bid")
   expect_match(text, "just before the dose at 12;")
-  expect_match(text, "before the dose changes at 24")
+  expect_match(text, "before the dose can next change, at 24")
   expect_match(text, "near the end of 750 mg bid")
   expect_match(text, "predicts 12.3 mg/L")
 })
@@ -521,13 +615,25 @@ test_that("the dialog suggests a schedule and Apply writes it", {
 
     session$setInputs(tdmScheduleOpen = 1)
     session$setInputs(tdmScheduleDrug = "vancomycin")
-    expect_match(as.character(output$tdmScheduleForm$html), "model&#39;s typical patient|model's typical patient")
+    form <- as.character(output$tdmScheduleForm$html)
+    expect_match(form, "model&#39;s typical patient|model's typical patient")
+    # The time between levels, a slider whose positions the page shows as
+    # the words written beside it, starting at bid's own interval
+    expect_match(form, 'id="tdmScheduleLevels"', fixed = TRUE)
+    expect_match(form, "data-level-labels=\"[&quot;4 hours&quot;,", fixed = TRUE)
+    expect_match(form, sprintf('data-min="%d"', tdmScheduleLevelsFirst("mg bid")), fixed = TRUE)
     session$setInputs(tdmScheduleStart = "0.5", tdmScheduleUnits = "mg bid",
-                      tdmScheduleChange = "day", tdmScheduleMaintenance = "1",
+                      tdmScheduleLevels = tdmScheduleLevelIndex(MINS_PER_DAY),
+                      tdmScheduleMaintenance = "1",
                       tdmScheduleMetric = "trough", tdmScheduleAfter = "",
                       tdmScheduleTarget = "15", tdmScheduleLower = "10", tdmScheduleUpper = "20",
                       tdmScheduleReachBy = "1.5", tdmScheduleHoldTo = "4",
                       tdmScheduleStep = "250", tdmScheduleMax = "")
+    # A slider position the page does not have suggests nothing
+    session$setInputs(tdmScheduleLevels = 99)
+    session$setInputs(tdmScheduleSuggest = 1)
+    expect_null(output$tdmScheduleResult)
+    session$setInputs(tdmScheduleLevels = tdmScheduleLevelIndex(MINS_PER_DAY))
     session$setInputs(tdmScheduleSuggest = 1)
     expect_false(is.null(output$tdmScheduleResult))
     expect_match(as.character(output$tdmScheduleResult$html), "From 0.5: ")

@@ -1,6 +1,7 @@
 # The Suggest a schedule dialog (R/tdm-schedule.R, docs/tdm-dose-schedule.md):
 # opened from the Bayesian Updating panel, it asks for the drug, the start,
-# the unit, how often the dose may change, the target and its band, when it
+# the unit, the time between levels (the dose changes only at a level), the
+# target and its band, when it
 # should be reached and how long held, and the dose step and largest dose;
 # Suggest computes the schedule for the patient the plot draws and shows it
 # with its predicted curve; Apply writes it into the dose table, keeping every
@@ -69,8 +70,8 @@ tdmScheduleNextLevelText <- function(n, target, format, reference, units, doseUn
     beforeChange = paste0("near the end of ",
                           if (is.finite(n$dose)) paste0(tdmScheduleShown(n$dose), " ", doseUnits)
                           else "the first dose",
-                          ", before the dose changes at ", when(n$change),
-                          ": it shows whether that dose is right, in time to change the next one"),
+                          ", before the dose can next change, at ", when(n$change),
+                          ": it shows whether that dose is right, in time to change it"),
     steady = "when the concentration is 90% of the way to where the schedule takes it",
     "at the hold-to time: the concentration is still on its way to where the schedule takes it")
   paste0("Next level: ", point, "; ", why, ". The schedule predicts ",
@@ -135,6 +136,34 @@ tdmScheduleWrite <- function(dt, drug, start, rows, format, reference)
   if (nrow(out) == 0 || nzchar(as.character(out$Drug[nrow(out)]))) out <- rbind(out, doseTableNewRow)
   rownames(out) <- NULL
   out
+}
+
+# The time between levels: a slider on a log scale, holding the position of
+# one of TDM_SCHEDULE_LEVEL_TIMES (tdmScheduleLevelMinutes() reads it), its
+# words written beside it for the page to show (formatLevelSlider() in
+# inst/www/app.js).  A scheduled unit's slider starts at its own interval,
+# the soonest its dose can change.
+tdmScheduleLevelsInput <- function(minutes, units)
+{
+  last <- length(TDM_SCHEDULE_LEVEL_TIMES) - 1L
+  first <- tdmScheduleLevelsFirst(units)
+  tags$div(
+    `data-level-labels` =
+      as.character(jsonlite::toJSON(unname(tdmScheduleLevelLabel(TDM_SCHEDULE_LEVEL_TIMES)))),
+    sliderInput("tdmScheduleLevels", "Time between levels", min = first, max = last, step = 1,
+                ticks = FALSE, value = max(first, tdmScheduleLevelIndex(minutes))),
+    tags$p(class = "small text-muted mt-n2", "The dose changes only where a level is drawn.")
+  )
+}
+
+# The slider's first position for a unit: its dosing interval for a
+# scheduled unit, else the shortest time
+tdmScheduleLevelsFirst <- function(units)
+{
+  if (!isTRUE(isScheduledUnit(units))) return(0L)
+  interval <- scheduleInterval(units)
+  first <- which(TDM_SCHEDULE_LEVEL_TIMES >= interval - 1e-6)
+  if (length(first)) first[1] - 1L else length(TDM_SCHEDULE_LEVEL_TIMES) - 1L
 }
 
 #' The Suggest a schedule dialog's server
@@ -215,6 +244,13 @@ tdmScheduleServer <- function(input, output, session, app)
     ))
   })
 
+  # A unit given less often than the time between levels moves the slider's
+  # start to its dosing interval (and the slider with it, if it was below)
+  observeEvent(input$tdmScheduleUnits, {
+    units <- asScalarString(input$tdmScheduleUnits)
+    updateSliderInput(session, "tdmScheduleLevels", min = tdmScheduleLevelsFirst(units))
+  }, ignoreInit = TRUE)
+
   output$tdmScheduleForm <- renderUI({
     drug <- asScalarString(input$tdmScheduleDrug)
     drugs <- isolate(currentDrugs())
@@ -246,7 +282,7 @@ tdmScheduleServer <- function(input, output, session, app)
                          "typical patient.")),
       pair(textInput("tdmScheduleStart", label("Start"), time(d$start)),
            selectInput("tdmScheduleUnits", "Dose unit", tdmScheduleEntryUnits(entry), d$units)),
-      pair(selectInput("tdmScheduleChange", "The dose may change", TDM_SCHEDULE_CHANGES, d$change),
+      pair(tdmScheduleLevelsInput(d$levels, d$units),
            textInput("tdmScheduleMaintenance", label("Maintenance from"), time(d$maintenance))),
       pair(selectInput("tdmScheduleMetric", "Target read as", TDM_SCHEDULE_METRICS, d$target$metric),
            tagList(
@@ -316,6 +352,8 @@ tdmScheduleServer <- function(input, output, session, app)
                     ", before the target is held to: ",
                     if (longest < MINS_PER_WEEK) "set the Time units to days, or " else "",
                     "hold it for a shorter time."))
+    if (!is.finite(tdmScheduleLevelMinutes(input$tdmScheduleLevels)))
+      return("Choose the time between levels.")
     unreadable <- tdmScheduleUnreadable(c(
       list(Target = input$tdmScheduleTarget, `Band bottom` = input$tdmScheduleLower,
            `Band top` = input$tdmScheduleUpper),
@@ -327,7 +365,7 @@ tdmScheduleServer <- function(input, output, session, app)
     c(times, list(
       drug = asScalarString(input$tdmScheduleDrug),
       units = asScalarString(input$tdmScheduleUnits),
-      change = asScalarString(input$tdmScheduleChange),
+      change = tdmScheduleLevelMinutes(input$tdmScheduleLevels),
       target = list(metric = metric, value = tdmScheduleNumber(input$tdmScheduleTarget),
                     lower = tdmScheduleNumber(input$tdmScheduleLower),
                     upper = tdmScheduleNumber(input$tdmScheduleUpper),

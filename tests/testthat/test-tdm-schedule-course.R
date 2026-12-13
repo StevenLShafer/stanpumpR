@@ -162,7 +162,8 @@ test_that("the dialog offers a course where the plan ends in a stop, and Apply w
     expect_match(form, "A course: stop the drug at the hold-to time")
     expect_match(form, "id=\"tdmScheduleCourse\"[^>]*checked")
     session$setInputs(tdmScheduleStart = "6", tdmScheduleUnits = "mg/hr",
-                      tdmScheduleChange = "day", tdmScheduleMaintenance = "6",
+                      tdmScheduleLevels = tdmScheduleLevelIndex(MINS_PER_DAY),
+                      tdmScheduleMaintenance = "6",
                       tdmScheduleMetric = "curve", tdmScheduleAfter = "",
                       tdmScheduleTarget = "20", tdmScheduleLower = "", tdmScheduleUpper = "",
                       tdmScheduleReachBy = "10", tdmScheduleHoldTo = "24",
@@ -284,7 +285,8 @@ test_that("the methotrexate teaching scenario gives the numbers its page quotes"
     suggest <- function(max = "") {
       session$setInputs(tdmScheduleOpen = sample(1e6, 1), tdmScheduleDrug = "methotrexate")
       session$setInputs(tdmScheduleStart = "8", tdmScheduleUnits = "mg/m2/hr",
-                        tdmScheduleChange = "day", tdmScheduleMaintenance = "8",
+                        tdmScheduleLevels = tdmScheduleLevelIndex(MINS_PER_DAY),
+                        tdmScheduleMaintenance = "8",
                         tdmScheduleMetric = "auc", tdmScheduleAfter = "", tdmScheduleAucFrom = "0",
                         tdmScheduleTarget = "363.6", tdmScheduleLower = "263.6",
                         tdmScheduleUpper = "431.7", tdmScheduleReachBy = "8",

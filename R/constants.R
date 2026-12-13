@@ -1291,7 +1291,19 @@ TDM_SCHEDULE_METRICS <- c("Concentration" = "curve", "Trough before each dose" =
                           "Time after each dose" = "after",
                           "Average over each dosing interval" = "average",
                           "Area under the curve of the course" = "auc")
-# How often the dose may change, minutes ("dose" is the unit's own interval)
+# The times between levels the dialog's slider offers, minutes: the dose
+# changes only where a level is drawn (Steven L. Shafer, 2026-12-13: "a
+# slider could represent time to next assay, with a log scale from 1 day to
+# 360 days"; "Build the time-to-next-level slider").  About evenly spaced on
+# a log scale, each a time a clinician would choose; from 4 hours, not 1
+# day, for the drugs measured every 12 to 24 hours (vancomycin) and the
+# courses that last a day (high-dose methotrexate).  A scheduled unit's
+# slider starts at its own dosing interval, which is always one of them.
+TDM_SCHEDULE_LEVEL_TIMES <- c(c(4, 6, 8, 12) * MINS_PER_HOUR,
+                              c(1, 2, 3, 4, 5, 7, 10, 14, 21, 28, 42, 56, 90, 120, 180, 270,
+                                360) * MINS_PER_DAY)
+# How often the dose may change, the control the slider replaced: an R
+# caller may still name one ("dose" is the unit's own interval)
 TDM_SCHEDULE_CHANGES <- c("Every dose" = "dose", "Every day" = "day", "Every week" = "week",
                           "Every two weeks" = "twoWeeks")
 TDM_SCHEDULE_CHANGE_MINUTES <- c(day = MINS_PER_DAY, week = MINS_PER_WEEK,
@@ -1299,9 +1311,9 @@ TDM_SCHEDULE_CHANGE_MINUTES <- c(day = MINS_PER_DAY, week = MINS_PER_WEEK,
 # The most segments a schedule has, the maintenance included: each costs a
 # simulation of the drug for its basis
 TDM_SCHEDULE_MAX_SEGMENTS <- 16L
-# A drug whose terminal half-life is at least this long (minutes) changes its
-# dose weekly by default, else daily ([decision 3] of the design: Claude's
-# default, 3 days)
+# A drug whose terminal half-life is at least this long (minutes) has a
+# level a week by default, else a level a day, or one at each dose of a unit
+# given less often ([decision 3] of the design: Claude's default, 3 days)
 TDM_SCHEDULE_WEEKLY_HALF_LIFE <- 3 * MINS_PER_DAY
 # The weights of the objective's parts against the window's mean squared
 # relative error: a level outside the band (stiff; above its top anywhere,
@@ -1320,7 +1332,15 @@ TDM_SCHEDULE_CHANGE_WEIGHT <- 0.3
 # expensive").  In the objective's units, the window's mean squared relative
 # miss: a change is made only where it brings the schedule closer by more
 # than a miss of 5% held across the whole window would cost (0.05^2).  The
-# size is Claude's, not yet his.
+# size is Claude's, not yet his.  Since the time between levels became the
+# dialog's slider (the same day), the dose changes only where a level is
+# already drawn, so a change costs no assay of its own and the cost stands
+# for the change itself: a new prescription, and the chance of an error in
+# giving it.  A smaller cost was tried for that reason and left: at 2% to
+# 4% the amiodarone scenario's patient with a within-patient variability of
+# 5% was given 200 mg/day, then 300 for three weeks, then 200 again, to
+# trade the window against the maintenance's steady state, where at 5% he
+# is given 200 throughout.
 TDM_SCHEDULE_CHANGE_COST <- 0.05^2
 # The maintenance is judged at its steady state this many terminal
 # half-lives after it starts, if that is within BAYES_MAX_TIME

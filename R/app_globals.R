@@ -43,8 +43,8 @@ bookmarksToExclude <- c(
   # The Suggest a schedule dialog (R/tdm-schedule-server.R): what it writes
   # travels in the dose table, as any rows do
   "tdmScheduleOpen", "tdmScheduleDrug", "tdmScheduleDrug-selectized", "tdmScheduleStart",
-  "tdmScheduleUnits", "tdmScheduleUnits-selectized", "tdmScheduleChange",
-  "tdmScheduleChange-selectized", "tdmScheduleMaintenance", "tdmScheduleMetric",
+  "tdmScheduleUnits", "tdmScheduleUnits-selectized", "tdmScheduleLevels",
+  "tdmScheduleMaintenance", "tdmScheduleMetric",
   "tdmScheduleMetric-selectized", "tdmScheduleAfter", "tdmScheduleTarget", "tdmScheduleLower",
   "tdmScheduleUpper", "tdmScheduleReachBy", "tdmScheduleHoldTo", "tdmScheduleStep",
   "tdmScheduleMax", "tdmScheduleSuggest", "tdmScheduleApply", "tdmScheduleNextLevel",

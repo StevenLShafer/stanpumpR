@@ -83,6 +83,29 @@ $(document).on('shiny:sessioninitialized', function() {
   $(PHYSIOLOGY_SLIDERS).each(function() { formatPhysiologySlider(this); });
 });
 
+// Suggest a schedule's time between levels (tdmScheduleLevelsInput() in
+// R/tdm-schedule-server.R) holds the position of one of a list of times, so
+// that it moves on a log scale; it shows the time, in the words the server
+// wrote beside it (data-level-labels).  As for the sliders above, onUpdate
+// puts the formatter back after a server update (a new dose unit).  The
+// words are read by their own keys only.
+function formatLevelSlider(el) {
+  var slider = $(el).data('ionRangeSlider');
+  var labels = $(el).closest('[data-level-labels]').data('levelLabels');
+  if (!slider || !Array.isArray(labels)) return;
+  if (slider.options.prettify && slider.options.prettify.levelLabels === labels) return;
+  var prettify = function(i) {
+    return Object.prototype.hasOwnProperty.call(labels, i) ? String(labels[i]) : String(i);
+  };
+  prettify.levelLabels = labels;
+  slider.update({
+    prettify_enabled: true,
+    prettify: prettify,
+    onUpdate: function() { formatLevelSlider(el); }
+  });
+}
+$(document).on('shiny:bound', '#tdmScheduleLevels', function() { formatLevelSlider(this); });
+
 // The Physiology panel opens on a statement of what the sliders are for
 // (physiologyIntro() in R/physiology.R); its button shows the sliders.  The
 // server sends physiology_show when the session's physiology is already away
