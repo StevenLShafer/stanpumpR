@@ -181,3 +181,25 @@ test_that("a measurement's time is written against the start it is given", {
   expect_identical(at8$Time, "09:00")
   expect_identical(at10$Time, "11:00")
 })
+
+test_that("a link's time unit is resolved the same way for the page and the server", {
+  # app_ui() resolves it for the controls and onRestored() for the format the
+  # dose table is written into; on a host that gives the page build no query
+  # string only the second happens.  They were written twice and disagreed on
+  # an INVALID unit -- the page gave days and the server minutes, which
+  # clamped a week-long Max time to the one day the minutes slider shows
+  # (CodeRabbit on PR 1287).  One function now, so a test of it is a test of
+  # both.
+  week <- 16L * MINS_PER_DAY
+  expect_identical(bookmarkTimeUnit("days", 180), "days")
+  expect_identical(bookmarkTimeUnit("hours", week), "hours")
+  # no unit at all: a bookmark from before there were time units
+  expect_identical(bookmarkTimeUnit(NULL, week), "days")
+  expect_identical(bookmarkTimeUnit(NULL, 180), "minutes")
+  # a unit that is not one, forged or cut short, is read as none
+  expect_identical(bookmarkTimeUnit("invalid", week), "days")
+  expect_identical(bookmarkTimeUnit("invalid", 180), "minutes")
+  expect_identical(bookmarkTimeUnit(c("days", "hours"), week), "days")
+  expect_identical(bookmarkTimeUnit(list("days"), week), "days")
+  expect_identical(bookmarkTimeUnit(NA_character_, week), "days")
+})

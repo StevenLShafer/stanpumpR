@@ -939,17 +939,17 @@ app_server <- function(input, output, session) {
       restoredMaximum <- asScalarNumeric(state$input$maximum)
       restoredMinimum <- asScalarNumeric(state$input$minimum)
       if (is.na(restoredMinimum)) restoredMinimum <- 0
-      # A bookmark made before there were time units carries no unit, and
-      # app_ui() reads one from its Max time (legacyTimeUnit(): days past a
-      # day, minutes below).  That happens as the page is built, so on a host
-      # that does not give the page build the query string it does not happen
-      # at all, and a week-long bookmark opened in minutes had its Max time
-      # snapped to the one day that slider can show, hiding every dose after
-      # it (Devin's review of PR 1287).  Reading it the same way here is the
-      # same answer where the page build did read it.
+      # The unit the link opens in, resolved by the one function app_ui()
+      # resolves it with (bookmarkTimeUnit()): its own where that is one of
+      # the units, and otherwise the one its Max time implies.  The page
+      # build does that for the controls, but on a host that gives the page
+      # build no query string it does not happen at all, and a week-long
+      # bookmark with no unit -- or with one that cannot be read -- opened in
+      # minutes and had its Max time snapped to the one day that slider can
+      # show, hiding every dose after it (Devin's and CodeRabbit's reviews of
+      # PR 1287).  One function so the two cannot drift again.
       target <- timeFormat(
-        validTimeUnit(asScalarString(state$input$timeUnits,
-                                     legacyTimeUnit(restoredMaximum))),
+        bookmarkTimeUnit(state$input$timeUnits, restoredMaximum),
         asScalarString(state$input$timeMode, selectorFormat()[["mode"]]))
       linkStart <- asScalarString(state$input$referenceTime, procedureStart())
       res <- rebaseDoseTimes(DT, saved, target, linkStart)
