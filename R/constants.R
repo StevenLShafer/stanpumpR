@@ -343,6 +343,14 @@ MAX_DRUGNAME_LENGTH <- 128L
 MAX_TIME_STRING_LENGTH <- 32L
 MAX_UNIT_STRING_LENGTH <- 32L
 
+# The longest string a bookmark link may put into a control
+# (restoredInputValues(), R/bookmark-restore.R).  The page's own text boxes
+# are the Procedure start (HH:MM), the email recipient and the email comment,
+# and the comment is the long one; 4,096 bytes is past any of them and short
+# enough that a link cannot load a control with a megabyte of text on a host
+# whose page build never saw the query string, and so never refused it.
+MAX_BOOKMARK_INPUT_CHARS <- 4096L
+
 # The most doses the scheduled rows of a dose table may expand to over the
 # plot (scheduledDoseCount()).  Each repeat is simulated and puts a point on
 # the time line: eight q4h drugs over 52 weeks were 17,472 doses and about
