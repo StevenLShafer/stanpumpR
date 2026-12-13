@@ -224,6 +224,8 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
   token <- paste(sample(c(letters, 0:9), 20, replace = TRUE), collapse = "")
   output$gasViewerFrame <- shiny::renderUI(shiny::tags$iframe(
     id = "gasViewer", `data-token` = token, title = "Anesthesia machine",
+    # the four panes fill the screen (Panes, tools/viewer/src/companions.js)
+    allow = "fullscreen",
     src = paste0("stanpumpr-assets/stanpumpR-viewer.html?t=", token, "&view=machine&tile=1")))
   live <- NULL
   status <- shiny::reactiveVal(NULL)

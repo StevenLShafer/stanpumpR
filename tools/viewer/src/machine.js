@@ -536,7 +536,7 @@ const Machine = {
         // The corner's buttons (not scaled): how far they reach in from the
         // right, and down from the top
         let corner = 0, below = 0;
-        if (!companion) for (const id of ['newWindow', 'machineWindow', 'graphsWindow', 'tileWindows']) {
+        if (!companion) for (const id of ['newWindow', 'machineWindow', 'graphsWindow', 'tileWindows', 'paneView']) {
             const b = document.getElementById(id);
             if (!b || b.hidden || getComputedStyle(b).display === 'none') continue;
             const r = b.getBoundingClientRect();

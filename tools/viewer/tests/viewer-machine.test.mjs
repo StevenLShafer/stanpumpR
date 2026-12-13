@@ -907,6 +907,77 @@ test('the tile button, in GasEngineR only, opens the machine, 2D, 3D and graphs 
   assertClean(page);
 });
 
+// The four panes (Steven L. Shafer, 2026-12-13): in GasEngineR only, a button
+// shows the machine, 2D, 3D and graphs as four panes of the one page, in
+// Tile's quarters; the pane the pointer rests in grows to 3/4 of the width and
+// height from its own corner, over the others; resting on the centre button
+// returns all four to quarters; a new run is sent to the panes, which stay.
+test('the four panes: the pane under the pointer enlarges, the centre returns them to quarters', { skip }, async t => {
+  const plain = await open(t, MACHINE, '?t=1&view=machine');
+  assert.equal(await plain.evaluate(() => document.getElementById('paneView').hidden), true, 'a panes button outside GasEngineR');
+  const page = await open(t, MACHINE, '?t=1&view=machine&tile=1');
+  const b = await page.evaluate(() => { const e = document.getElementById('paneView'), r = e.getBoundingClientRect();
+    const tile = document.getElementById('tileWindows').getBoundingClientRect();
+    return { hidden: e.hidden, clear: r.right <= tile.left }; });
+  assert.deepEqual(b, { hidden: false, clear: true });
+  await page.bringToFront();
+  await page.click('#paneView');
+  try {
+    await page.waitForFunction('Companions.list.filter(c => c.pane && c.ready).length === 4', { timeout: 60000 });
+  } catch (err) {
+    const state = await page.evaluate(() => JSON.stringify(Companions.list.map(c => ({ view: c.view, ready: c.ready }))));
+    throw new Error(`the panes did not all answer: ${state}`);
+  }
+  const W = 1280, H = 800;
+  const boxes = () => page.evaluate(() => [...document.querySelectorAll('#panes iframe.pane')].map(f => {
+    const r = f.getBoundingClientRect();
+    return [+f.dataset.slot, Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height), +getComputedStyle(f).zIndex];
+  }));
+  // quarters, in Tile's order, and no window opened
+  assert.deepEqual(await page.evaluate(() => Companions.list.map(c => c.view)), ['machine', '2d', '3d', 'graphs']);
+  assert.deepEqual(await boxes(), [[1, 0, 0, W / 2, H / 2, 1], [2, W / 2, 0, W / 2, H / 2, 1],
+    [3, 0, H / 2, W / 2, H / 2, 1], [4, W / 2, H / 2, W / 2, H / 2, 1]]);
+  // each pane plays the hub's run, without its title or a switch of view
+  const frames = () => page.frames().filter(f => f.url().includes('pane=1'));
+  for (const f of frames()) {
+    await f.waitForFunction(() => !!Player.run && Clock.shared);
+    assert.equal(await f.evaluate(() => getComputedStyle(document.getElementById('viewToggle')).display), 'none');
+  }
+  // the pointer rests in the lower right pane: it grows from its own corner
+  await page.mouse.move(W * 0.8, H * 0.8);
+  await page.mouse.move(W * 0.82, H * 0.82);
+  await page.waitForFunction('Panes.expanded === 4', { timeout: 5000 });
+  let bx = await boxes();
+  assert.deepEqual(bx[3], [4, W / 4, H / 4, W * 3 / 4, H * 3 / 4, 2]);
+  assert.ok(bx.slice(0, 3).every(x => x[3] === W / 2 && x[5] === 1), 'the others stay quarters, beneath');
+  // a strip of the upper left pane that the lower right one leaves: that one now
+  await page.mouse.move(W * 0.1, H * 0.1);
+  await page.mouse.move(W * 0.12, H * 0.1);
+  await page.waitForFunction('Panes.expanded === 1', { timeout: 5000 });
+  bx = await boxes();
+  assert.deepEqual(bx[0], [1, 0, 0, W * 3 / 4, H * 3 / 4, 2]);
+  assert.equal(bx[3][3], W / 2);
+  // passing over a pane without resting does not change it
+  await page.mouse.move(W * 0.9, H * 0.2);
+  await page.mouse.move(W * 0.12, H * 0.12);
+  await wait(500);
+  assert.equal(await page.evaluate(() => Panes.expanded), 1);
+  // the centre button: all four quarters again
+  const c = await page.evaluate(() => { const r = document.getElementById('panesRestore').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  assert.ok(Math.abs(c[0] - W / 2) < 2 && Math.abs(c[1] - H / 2) < 2, 'the button at the centre');
+  await page.mouse.move(c[0], c[1]);
+  await page.waitForFunction('Panes.expanded === null', { timeout: 5000 });
+  assert.ok((await boxes()).every(x => x[3] === W / 2 && x[4] === H / 2));
+  // a new run (a teaching case opened): the panes stay and take it
+  const n = await page.evaluate(r => { r = JSON.parse(JSON.stringify(r)); r.t = r.t.map(x => x * 2); Player.load(r); return r.t[r.t.length - 1]; }, MACHINE);
+  for (const f of frames()) await f.waitForFunction(end => Player.run && Player.run.t[Player.run.t.length - 1] === end, {}, n);
+  assert.equal(await page.evaluate(() => Companions.list.filter(c => c.pane).length), 4);
+  // the cross closes them
+  await page.click('#panesClose');
+  assert.deepEqual(await page.evaluate(() => [!!document.getElementById('panes'), Companions.list.length, Panes.shown()]), [false, 0, false]);
+  assertClean(page);
+});
+
 // Richard Epstein's first impressions of GasEngineR (2026-12-09): a held ▲▼
 // repeats and a double click goes to 0 or the maximum, each sent as one
 // change; the oxygen ratio controller; the hypoxia stop said on the screen,
