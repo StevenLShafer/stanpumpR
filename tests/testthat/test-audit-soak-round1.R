@@ -386,6 +386,41 @@ test_that("an edit drawn under the old start cannot put the old times back", {
   })
 })
 
+test_that("an emptied Procedure start does not strip the stamp's reference", {
+  # The rows are stamped with the start they were RENDERED against, which is
+  # the last readable one.  Stamping them with the box's current contents left
+  # the grid showing clock strings under a stamp that named no start, so an
+  # edit committed after the start was set again carried no reference, skipped
+  # the re-rendering, and Apply read 08:30 as 60 minutes instead of 30
+  # (CodeRabbit on PR 1329).
+  skip_if_not_installed("shiny")
+  oldConfig <- .sprglobals$config
+  .sprglobals$config <- DEFAULT_CONFIG
+  on.exit(.sprglobals$config <- oldConfig, add = TRUE)
+  shiny::testServer(app_server, {
+    do.call(session$setInputs, bayesInputs)
+    session$env$setDoseTable(
+      data.frame(Drug = "propofol", Time = "08:30", Dose = "1", Units = "mg",
+                 stringsAsFactors = FALSE),
+      timeFormat("minutes", "clock"))
+    session$flushReact()
+    # the start is emptied, then set to a new value
+    session$setInputs(referenceTime = "")
+    session$flushReact()
+    session$setInputs(referenceTime = "07:30")
+    session$flushReact()
+    # an edit drawn while the box was empty still names the start its rows
+    # were rendered against
+    stale <- data.frame(Drug = "propofol", Time = "08:30", Dose = "3", Units = "mg",
+                        stringsAsFactors = FALSE)
+    session$env$storeGridEdit(stale, timeFormat("minutes", "clock"), "08:00")
+    session$flushReact()
+    draft <- session$env$doseTableDraft()
+    expect_equal(as.character(draft$Dose[1]), "3")
+    expect_equal(displayTimeToMinutes(draft$Time[1], "07:30", "minutes"), 30)
+  })
+})
+
 test_that("the grid stamp carries the start only where a start is shown", {
   clock <- doseGridRowsMessage(data.frame(Drug = "propofol", Time = "08:00", Dose = "1",
                                           Units = "mg", stringsAsFactors = FALSE),

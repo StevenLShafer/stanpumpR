@@ -1477,7 +1477,13 @@ app_server <- function(input, output, session) {
         return()
       }
       outputComments("Sending the draft to the dose grid", level = DEBUG_LEVEL_VERBOSE)
-      msg <- doseGridRowsMessage(draft, format, doseGridAck, procedureStart())
+      # The start the rows are RENDERED against, which is the last readable
+      # one -- not the box's current contents.  Emptying the Procedure start
+      # left the grid showing clock strings with a stamp that named no start,
+      # so an edit committed after the start was set again carried no
+      # reference, skipped the re-rendering, and Apply read the old string
+      # against the new start (CodeRabbit on PR 1329).
+      msg <- doseGridRowsMessage(draft, format, doseGridAck, lastProcedureStart)
       msg$error <- ""
       session$sendInputMessage("doseGrid", msg)
     })
