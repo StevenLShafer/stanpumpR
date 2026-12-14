@@ -547,12 +547,34 @@ def publish(stems, log):
     return branch
 
 
-def choose(rows, log, pend):
-    """The rows to read: not published, not pending, and (without --retry) not already tried."""
-    retry = "--retry" in args
-    done = {e["stem"] for e in log if e.get("published") or (e.get("result") and e.get("result") != "written"
-                                                              and not e["result"].startswith("superseded") and not retry)}
-    return done, [r for r in rows if r["stem"] not in done and r["stem"] not in pend][:cap]
+def entry_parts(entry):
+    """The parts a log entry's focus covered; () for a focus this version cannot read."""
+    try:
+        return focus_parts(entry.get("focus"))
+    except ValueError:
+        return ()
+
+
+def choose(rows, log, pend, retry=None):
+    """(done, todo).  A row is read only for the parts of its focus that no published re-read of its card covered
+    and (without --retry) that no earlier attempt tried and failed; its focus is narrowed to those parts.  A card
+    with a re-read pending publication waits for it.  `done` is the stems with nothing left to read.  A published
+    re-read covers only the parts its own focus named, so a card published for `both` is still read for `qt`
+    (Devin, PR #1325)."""
+    retry = ("--retry" in args) if retry is None else retry
+    covered = {}
+    for e in log:
+        failed = (e.get("result") and e.get("result") != "written" and not e["result"].startswith("superseded"))
+        if e.get("published") or (failed and not retry):
+            covered.setdefault(e["stem"], set()).update(entry_parts(e))
+    done, todo = set(), []
+    for r in rows:
+        left = [w for w in focus_parts(r["focus"]) if w not in covered.get(r["stem"], set())]
+        if not left:
+            done.add(r["stem"])
+        elif r["stem"] not in pend:
+            todo.append(dict(r, focus="+".join(left)))
+    return done, todo[:cap]
 
 
 def main():

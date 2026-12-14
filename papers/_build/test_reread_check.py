@@ -88,4 +88,19 @@ for f in ("", "qt+", "herg"):
         good = True
     bad += not good
     print("%s  focus_parts(%r) refused" % ("PASS" if good else "FAIL", f))
+# choose(): a published re-read covers only the parts its focus named (Devin, PR #1325)
+log = [{"stem": "PMID_1", "focus": "both", "published": "claude/digests-reread-x"},
+       {"stem": "PMID_2", "focus": "qt", "result": "rejected: section changed"},
+       {"stem": "PMID_3", "focus": "all", "published": "claude/digests-reread-y"}]
+rows = [{"stem": "PMID_1", "focus": "qt"}, {"stem": "PMID_1b", "focus": "all"},
+        {"stem": "PMID_2", "focus": "all"}, {"stem": "PMID_3", "focus": "qt"}, {"stem": "PMID_4", "focus": "all"}]
+rows[1]["stem"] = "PMID_1"
+for retry, want_todo, want_done in [
+        (False, {("PMID_1", "qt"), ("PMID_2", "variability+interactions")}, {"PMID_3"}),
+        (True, {("PMID_1", "qt"), ("PMID_2", "variability+interactions+qt")}, {"PMID_3"})]:
+    done, todo = rr.choose(rows, log, {"PMID_4": {}}, retry=retry)
+    got = {(r["stem"], r["focus"]) for r in todo}
+    good = got == want_todo and done == want_done
+    bad += not good
+    print("%s  choose(retry=%s): todo %s, done %s" % ("PASS" if good else "FAIL", retry, sorted(got), sorted(done)))
 sys.exit(1 if bad else 0)
