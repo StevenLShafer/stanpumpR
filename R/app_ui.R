@@ -985,10 +985,14 @@ app_ui <- function() {
                   tags$a(href = "#", `data-help-page` = "models/bayesian", "More...")
                 ),
                 uiOutput("bayesTableUI"),
+                # One between-patient variability for each factor the update
+                # estimates (R/bayesian.R).  The clearance's keeps the input
+                # ID the single slider had, so a link made before the split
+                # still reads (bayesVolumeFromLink(), R/bayesian-server.R).
                 fieldHelp(
                   sliderInput(
                     "bayesPKVariability",
-                    "Between-patient variability (CV %)",
+                    "Between-patient variability, clearance (CV %)",
                     min = BAYES_PK_VARIABILITY_MIN,
                     max = BAYES_PK_VARIABILITY_MAX,
                     value = BAYES_PK_VARIABILITY_DEFAULT,
@@ -997,10 +1001,28 @@ app_ui <- function() {
                     ticks = FALSE
                   ),
                   paste(
-                    "How far this patient's clearance and volume may be from the model's typical patient:",
+                    "How far this patient's clearance may be from the model's typical patient:",
                     "the coefficient of variation of a log-normal distribution, so 0.5 and 2",
                     "times the model are equally likely. Larger lets the measurements move",
-                    "the estimate further."
+                    "the clearance further."
+                  ),
+                  placement = "right"
+                ),
+                fieldHelp(
+                  sliderInput(
+                    "bayesVolumeVariability",
+                    "Between-patient variability, volume (CV %)",
+                    min = BAYES_VOLUME_VARIABILITY_MIN,
+                    max = BAYES_VOLUME_VARIABILITY_MAX,
+                    value = BAYES_VOLUME_VARIABILITY_DEFAULT,
+                    step = BAYES_VOLUME_VARIABILITY_STEP,
+                    post = "%",
+                    ticks = FALSE
+                  ),
+                  paste(
+                    "How far this patient's volumes may be from the model's typical patient.",
+                    "The volume factor moves every volume and the clearances between compartments together.",
+                    "Log-normal, as the clearance's. Larger lets the measurements move the volume further."
                   ),
                   placement = "right"
                 ),
@@ -1018,7 +1040,7 @@ app_ui <- function() {
                   paste(
                     "How far a measurement may be from this patient's own predicted concentration (the residual):",
                     "the assay, and errors in the recorded dose and sample times and in the model.",
-                    "Log-normal, as the between-patient variability. Larger trusts each measurement less."
+                    "Log-normal, as the between-patient variabilities. Larger trusts each measurement less."
                   ),
                   placement = "right"
                 ),

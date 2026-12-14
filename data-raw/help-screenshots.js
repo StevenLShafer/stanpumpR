@@ -162,9 +162,11 @@ async function visualizer(browser, scenario, T, name) {
   // measured INRs go into the Bayesian Updating table, with that panel open
   // once the estimate is written under it; the whole window, so the panel and
   // the plot (the points, the updated line and the population line) are seen
-  // together.
+  // together.  1500 px tall, so that the panel's three sliders, the estimate's
+  // table and Suggest a schedule all fit (1300 until the between-patient
+  // slider was split in two, 2026-12-13).
   {
-    const page = await browser.newPage({ viewport: { width: VIEWPORT.width, height: 1300 },
+    const page = await browser.newPage({ viewport: { width: VIEWPORT.width, height: 1500 },
                                           deviceScaleFactor: 2 });
     await page.goto(`${BASE}/?scenario=warfarin-bayesian-inr`);
     await page.waitForSelector('#PlotSimulation img', { timeout: 60000 });

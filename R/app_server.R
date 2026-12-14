@@ -1029,6 +1029,13 @@ app_server <- function(input, output, session) {
       if (is.null(state$input$adjustToFFM)) {
         updateCheckboxInput(session, "adjustToFFM", value = FALSE)
       }
+      # A link made while one between-patient variability served clearance
+      # and volume (until 2026-12-13): its value is the volume's too
+      # (bayesVolumeFromLink(), R/bayesian-server.R)
+      linkVolumeVariability <- bayesVolumeFromLink(state$input)
+      if (!is.null(linkVolumeVariability)) {
+        updateSliderInput(session, "bayesVolumeVariability", value = linkVolumeVariability)
+      }
       # The Bayesian update's measured concentrations, read as untrusted
       # input like the tables, into the table in the format now shown
       restoredBayes <- restoredBayesObservations(state$values$bayes, drugDefaults()$Drug)
@@ -2304,6 +2311,7 @@ app_server <- function(input, output, session) {
       result <- bayesianUpdateDrugs(
         fitPriors, DT, eventTableClean(), observations,
         pkVariability = bayes$pkVariability(),
+        volumeVariability = bayes$volumeVariability(),
         residualVariability = bayes$residualVariability(),
         rebuild = function(drug, individual) {
           drugPK(DT[DT$Drug == drug, , drop = FALSE], individual = individual,

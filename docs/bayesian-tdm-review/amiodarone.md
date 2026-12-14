@@ -206,12 +206,12 @@ Related but not population PK models of amiodarone:
 
 ## What it means for stanpumpR's Bayesian update
 
-The update fits two factors: a clearance factor and a volume factor. The volume factor moves every volume and intercompartmental clearance. Both factors take one between-patient variability, and the residual is log-normal (`R/bayesian.R`). The defaults since 2026-12-09 are 35% and 23%, the library's medians.
+The update fits two factors: a clearance factor and a volume factor. The volume factor moves every volume and intercompartmental clearance. Both factors took one between-patient variability until 2026-12-13, when the slider was split into one for clearance and one for volume; the residual is log-normal (`R/bayesian.R`). The defaults since 2026-12-09 are 35% (each between-patient slider) and 23%, the library's medians.
 
 For amiodarone, the fit that matches the paper (above), Shafer's choice, gives each of them:
 
 - **Between-patient variability on clearance.** CL1/F's omega is 0.0984, a log-domain SD of 0.314: the slider's 32%, against the default of 35%.
-- **Between-patient variability on volume.** The volume factor also carries CL2/F, so it would want V2/F's 0.86 and CL2/F's 0.71, about 100%. That is far wider than one slider value allows for both factors, and those two omegas are partly noise (above). It matters only in the first months: at steady state the level is the dose rate over CL1/F alone.
+- **Between-patient variability on volume.** The volume factor also carries CL2/F, so it would want V2/F's 0.86 and CL2/F's 0.71, about 100%. That was far wider than one slider value allowed for both factors; since 2026-12-13 the volume's slider can be set there on its own (the amiodarone teaching scenario's page shows what it does to a level during loading). Those two omegas are partly noise (above). It matters only in the first months: at steady state the level is the dose rate over CL1/F alone.
 - **Residual.** The fit's residual is proportional plus additive. The update's is log-normal, one value for every level, so the two match only at one concentration. On the log scale the fit's residual is:
 
 | Amiodarone level | 0.5 mg/L | 0.87 mg/L (200 mg/day at the typical CL1/F) | 1.75 mg/L (400 mg/day) | 3 mg/L |

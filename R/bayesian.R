@@ -32,17 +32,24 @@
 # engine (closed form, Michaelis-Menten, transit chain, INR) sees the
 # individual's drug without knowing it was updated.
 #
-# The objective.  With eta = log(factor), each eta log-normal about 0 with
-# standard deviation omega (the PK variability), and each measurement
-# log-normal about the prediction with standard deviation sigma (the residual
-# variability), the MAP estimate minimises
+# The objective.  With eta = log(factor), each eta log-normal about 0, the
+# clearance's with standard deviation omega_CL and the volume's with omega_V
+# (the between-patient variabilities, independent of each other), and each
+# measurement log-normal about the prediction with standard deviation sigma
+# (the residual variability), the MAP estimate minimises
 #
-#     sum(eta^2) / omega^2 + sum((log(measured) - log(predicted))^2) / sigma^2
+#     (eta_CL / omega_CL)^2 + (eta_V / omega_V)^2
+#       + sum((log(measured) - log(predicted))^2) / sigma^2
 #
 # which is minus twice the log posterior, less a constant: Vozeh 1985's
 # function, as BAYES.C's funk() computed it (there with omega^2 and sigma^2
-# entered directly).  A variability entered as a coefficient of variation c is
-# sqrt(log(1 + c^2)) on the log scale (bayesianSD()).  The search is
+# entered directly, one omega for both).  Until 2026-12-13 one between-patient
+# variability served both factors here too; they are separate because
+# published models give them separately (the library's medians are 33% on
+# clearance and 37% on volume) and can differ widely (amiodarone's volume
+# factor would want about 100%; docs/bayesian-tdm-review/amiodarone.md).
+# A variability entered as a coefficient of variation c is sqrt(log(1 + c^2))
+# on the log scale (bayesianSD()).  The search is
 # Gauss-Newton with Levenberg-Marquardt damping over the two etas
 # (bayesianSearch(): the objective is a sum of squares), from the model
 # (eta = 0), within BAYES_FACTOR_LIMIT either way.
@@ -192,9 +199,10 @@ bayesianSD <- function(percent) sqrt(log(1 + (percent / 100)^2))
 #' @param eta the log factors, clearance and volume
 #' @param measured the measured concentrations
 #' @param predicted the predictions at the same times, for `eta`
-#' @param omega the PK variability, log scale (bayesianSD())
+#' @param omega the between-patient variabilities of clearance and volume, log
+#'   scale (bayesianSD()): two values, or one for both
 #' @param sigma the residual variability, log scale
-#' @returns sum(eta^2) / omega^2 + sum((log(measured) - log(predicted))^2) /
+#' @returns sum((eta / omega)^2) + sum((log(measured) - log(predicted))^2) /
 #'   sigma^2; Inf where a prediction is not a positive number
 #' @keywords internal
 bayesianObjective <- function(eta, measured, predicted, omega, sigma)
@@ -202,7 +210,7 @@ bayesianObjective <- function(eta, measured, predicted, omega, sigma)
   if (length(predicted) != length(measured) || any(!is.finite(predicted)) ||
       any(predicted <= 0))
     return(Inf)
-  sum(eta^2) / omega^2 + sum((log(measured) - log(predicted))^2) / sigma^2
+  sum((eta / omega)^2) + sum((log(measured) - log(predicted))^2) / sigma^2
 }
 
 #' The measured concentrations a Bayesian update can use
@@ -482,7 +490,9 @@ bayesianFitTables <- function(DT, ET, last)
 #' @param DT the dose table, times in minutes (doseTableClean())
 #' @param ET the event table
 #' @param measured this drug's rows of bayesianObservations()
-#' @param omega,sigma the PK and residual variabilities, log scale
+#' @param omega the between-patient variabilities of clearance and volume, log
+#'   scale: two values, or one for both
+#' @param sigma the residual variability, log scale
 #' @param rebuild function(drug, individual) giving the drug's entry for the
 #'   individual's clearance and volume factors
 #' @param antiseizureInteractions are the antiseizure interactions on?
@@ -617,8 +627,11 @@ bayesianFitDrug <- function(drug, drugs, DT, ET, measured, omega, sigma, rebuild
 #' @param ET the event table
 #' @param observations measured concentrations: `Drug`, `Time` (minutes) and
 #'   `Concentration` in the drug's plotted units (bayesianObservations())
-#' @param pkVariability the PK variability, percent (coefficient of variation
-#'   of clearance and volume about the model's)
+#' @param pkVariability the between-patient variability of clearance, percent
+#'   (the coefficient of variation of the clearance factor about the model's;
+#'   the name is from when one value served clearance and volume, and the
+#'   panel's slider keeps its input ID, bayesPKVariability, so that a link
+#'   made then still reads)
 #' @param residualVariability the residual variability, percent: the spread
 #'   of a measurement about the individual's prediction (assay, timing and
 #'   model error together)
@@ -642,6 +655,13 @@ bayesianFitDrug <- function(drug, drugs, DT, ET, measured, omega, sigma, rebuild
 #' @param jointPasses,jointTolerance with the antiseizure interactions on, the
 #'   most rounds of updates, and the relative change in every estimate below
 #'   which they stop (`BAYES_JOINT_PASSES`, `BAYES_JOINT_TOLERANCE`)
+#' @param volumeVariability the between-patient variability of volume,
+#'   percent (of the volume factor, which moves every volume and
+#'   intercompartmental clearance).  Appended, so a call that gives the
+#'   variabilities by position reads as it did; and a call that gives
+#'   `pkVariability` without it uses that value for volume too, as every call
+#'   did before the two were separate (2026-12-13).  With neither,
+#'   `BAYES_VOLUME_VARIABILITY_DEFAULT`.
 #' @returns a list: `drugs`, updated; `fits`, one per updated drug (with its
 #'   `key`); `problems`, sentences saying what could not be used; and
 #'   `failed`, the drugs that could not be updated, with their keys, which a
@@ -659,7 +679,9 @@ bayesianUpdateDrugs <- function(drugs, DT, ET, observations,
                                 onFit = NULL, maximum = NULL,
                                 timeLimit = BAYES_MAX_SECONDS,
                                 jointPasses = BAYES_JOINT_PASSES,
-                                jointTolerance = BAYES_JOINT_TOLERANCE)
+                                jointTolerance = BAYES_JOINT_TOLERANCE,
+                                volumeVariability = if (missing(pkVariability))
+                                  BAYES_VOLUME_VARIABILITY_DEFAULT else pkVariability)
 {
   observations <- bayesianObservations(observations)
   problems <- character(0)
@@ -669,7 +691,8 @@ bayesianUpdateDrugs <- function(drugs, DT, ET, observations,
   if (nrow(observations) == 0 || is.null(DT) || nrow(DT) == 0)
     return(list(drugs = drugs, fits = newFits, problems = problems, failed = failed,
                 cache = list()))
-  omega <- bayesianSD(pkVariability)
+  # Clearance's and volume's, in the order of the etas
+  omega <- c(bayesianSD(pkVariability), bayesianSD(volumeVariability))
   sigma <- bayesianSD(residualVariability)
   ET <- if (is.null(ET)) data.frame(Time = numeric(0), Event = character(0)) else ET
   rownames(DT) <- NULL
