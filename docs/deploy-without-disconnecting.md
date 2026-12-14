@@ -133,16 +133,35 @@ what is there now whatever happens to the two-copy scheme:
 - **Two copies on Connect Cloud**, if the move happens: two content items and
   whichever of its addresses can be repointed.
 
+## Decided
+
+**The two-copy scheme is not being built** (Steven L. Shafer, 2026-12-13: "For
+now we will not implement the two-copy switch. It introduces a potential
+failure surface that we can't investigate, so it might actually introduce new
+problems. We have a good solution in place. Better is the enemy of good.").
+The reasoning is the obstacle this document records: the kept case is keyed by
+origin AND path, so it does not follow a user from one copy to the other, and
+the path check cannot be widened because it is exactly what stops a pull
+request's preview from deleting production's saved case. A scheme whose one
+load-bearing sentence needs a change we cannot test on the host we are
+migrating to is a worse bet than the recovery already in place.
+
+So the second decision falls with it: the kept case is NOT made portable
+between copies, and the path check stays as PR 1252 left it.
+
+What remains in place and is NOT affected: the browser-kept case, the
+disconnect card, the deployment notice, and the fact -- measured on both hosts
+on 2026-12-10 -- that a redeploy destroys every live session on shinyapps.io
+AND on Connect Cloud, so moving hosts fixes nothing here by itself.
+
+Charles was replied to on 2026-12-13, framed as the scheme working with one
+sentence of it needing a change, not as an objection.
+
 ## Open, for Steven L. Shafer
 
-- `[decision]` Whether to adopt Charles's two-copy scheme, his own daily
-  promotion, or neither until the Connect Cloud move settles. They are not
-  exclusive: the promotion is a smaller change that the two-copy scheme would
-  later replace.
-- `[decision]` Whether the kept case should be portable between copies at all.
-  The alternative is to accept that a reload after a switch starts fresh, and
-  say so on the help page. That is a real option — it keeps the path check
-  exactly as PR 1252 left it and costs nothing to build.
-- `[decision]` Whether to reply to Charles with the obstacle above. The
-  recommendation is yes, and framed as "the scheme works, this one sentence of
-  it needs a change we would want anyway" rather than as an objection.
+- `[decision]` Whether to adopt his own daily promotion -- master to
+  `stanpumpR_test` on every merge, one promotion to the live address at a quiet
+  hour -- once the Connect Cloud move settles. It is the smaller change, and
+  independent of the scheme now declined. The measurements that argue for it
+  are above: 550 merges in 30 days, 96% of production restarts landing in an
+  hour that had use.
