@@ -10,6 +10,12 @@ applyOpioidMacInteraction(gasEntries, drugs, hypnotic = FALSE)
 \item{gasEntries}{output of \code{gasDrugEntries()}}
 
 \item{drugs}{the intravenous entries of the \code{drugs} list}
+
+\item{hypnotic}{TRUE where an intravenous hypnotic is given at any time the
+run reaches (\code{macAwakeHypnoticGiven()}), which silences the
+MAC-awake lines and \code{$macAwake} for the whole run.  It is one flag
+for the run and not a reading at each time, so a dose at the end
+silences the beginning too.}
 }
 \value{
 \code{gasEntries}, with its "MAC" entry rescaled; unchanged if there
