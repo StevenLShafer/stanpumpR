@@ -146,3 +146,23 @@ test_that("a row the rules insert is theirs from the start", {
   # ... so it follows the next patient
   expect_equal(runRules(run$DT, 60, written = run$wrote)$vent, defaultAt(60))
 })
+
+test_that("a deferred rate update is not a full table", {
+  # gasRowsProblem() says the table has no room for the rows an inhaled agent
+  # needs.  It read ANY difference between the table and the rules' version as
+  # that, and since the ventilation row follows the patient, every change of
+  # weight leaves such a difference while the grid holds unapplied edits (the
+  # patient observer defers then) -- so it reported a full table and stopped
+  # the simulation until the edits were applied or undone (CodeRabbit on PR
+  # 1307, the half of its finding that outlived the record fix).
+  at60 <- defaultAt(60)
+  DT <- gasTable(at60)
+  fixed <- runRules(DT, 70, written = gasVentilationRow(DT))$DT
+  expect_false(identicalTable(fixed, DT))          # the rules want to change it
+  expect_false(is.null(doseTableWithinLimit(fixed)))  # ... and it fits, so no problem
+  # The diagnostic asks the second question now, not only the first
+  src <- paste(readLines("../../R/app_server.R", warn = FALSE), collapse = "\n")
+  at <- regexpr("gasRowsProblem <- reactive", src)[[1]]
+  block <- substr(src, at, at + 1800)
+  expect_true(grepl("doseTableWithinLimit(fixed)", block, fixed = TRUE))
+})

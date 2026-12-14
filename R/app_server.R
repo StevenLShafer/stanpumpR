@@ -1234,7 +1234,16 @@ app_server <- function(input, output, session) {
     # (Devin's review of PR 1167)
     gasRuleStart()
     if (is.null(dt) || !any(isGasDrug(dt$Drug))) return(NULL)
-    if (identicalTable(gasRules(dt), dt)) return(NULL)
+    fixed <- gasRules(dt)
+    if (identicalTable(fixed, dt)) return(NULL)
+    # ... and only where the rules' table CANNOT be stored, which is what this
+    # message is about.  Any other difference is one of theirs still to be
+    # written: the patient observer defers while the grid holds unapplied
+    # edits, and since the ventilation row follows the patient every change of
+    # weight leaves such a difference, which read as a full table and stopped
+    # the simulation until the edits were applied or undone (CodeRabbit on PR
+    # 1307, the half of its finding that outlived the record fix).
+    if (!is.null(doseTableWithinLimit(fixed))) return(NULL)
     sprintf(paste("An inhaled agent needs its oxygen and ventilation rows, and the dose table,",
                   "which holds at most %d doses, has no room for them. Delete some doses."),
             MAX_DOSE_ROWS - 1L)
