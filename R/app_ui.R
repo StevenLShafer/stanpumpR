@@ -163,12 +163,25 @@ app_ui <- function() {
                   placement = "right"
                 ),
 
+                # No min or max here: the browser reads them in the box's
+                # OWN unit, and the selector beside it may be inches, so a
+                # centimetre bound becomes an inch bound.  That was harmless
+                # while the lower bound was 10 (10 in is 25 cm); at 20 it
+                # clamps a premature infant's 18 in up to 20 in, and the
+                # simulation then runs on 50.8 cm rather than 45.7 (Devin's
+                # review of PR 1304).  The range is the server's to enforce,
+                # which it does in whichever unit is showing
+                # (checkNumericCovariates(), covariateRangeMessage()).
+                #
+                # Weight and age carry the same unit-blind limits above, and
+                # they are wrong in the same way: with lb selected the
+                # weight box stops at 500 lb, which is 227 kg, not the 500
+                # kg the server allows.  Left as they are, no ruling having
+                # been made on them and nothing here having changed them.
                 numericInput(
                   inputId = "height",
                   label = "Height",
-                  value = defaultHeight,
-                  min = MIN_HEIGHT,
-                  max = MAX_HEIGHT
+                  value = defaultHeight
                 ) |>
                   inputWithChoices(
                     c("in" = UNIT_INCH, "cm" = UNIT_CM),

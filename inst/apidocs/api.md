@@ -272,7 +272,7 @@ an empty array or an object); anything else is refused (400).
 | Field | Required | Allowed values |
 |---|---|---|
 | `weight` | yes | 0.1–500 kg (after conversion from `lb`) |
-| `height` | yes | 10–200 cm (after conversion from `in`) |
+| `height` | yes | 20–250 cm (after conversion from `in`) |
 | `age` | yes | 0–90 years (after conversion from `months`) |
 | `sex` | yes | `male`, `female` |
 | `pregnant` | no | `false` (default) or `true`, which needs `sex` `female`. Only the drugs with a late-pregnancy model read it. |

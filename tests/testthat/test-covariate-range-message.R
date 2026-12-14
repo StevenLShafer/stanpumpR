@@ -63,3 +63,53 @@ test_that("the check reports the range in the unit it was given", {
   expect_true(checkNumericCovariates(40, 70, 170, function(m) seen <<- m,
                                      heightUnit = UNIT_INCH))
 })
+
+# --- What the published contracts say must be what the server enforces ---
+# The TCI API serves inst/api/openapi.json as its schema, and
+# inst/apidocs/api.md is the Simulation API's reference; both named 10 to
+# 200 cm while the code enforced the new range, so a client following
+# either would refuse a patient the server accepts and send one it refuses
+# (Devin's review of PR 1304).
+
+test_that("the OpenAPI schema's covariate bounds are the ones the code enforces", {
+  path <- system.file("api", "openapi.json", package = "stanpumpR")
+  skip_if(!nzchar(path) || !file.exists(path))
+  schema <- jsonlite::fromJSON(path, simplifyVector = FALSE)
+  bounds <- list(weight = c(MIN_WEIGHT, MAX_WEIGHT),
+                 height = c(MIN_HEIGHT, MAX_HEIGHT),
+                 age    = c(MIN_AGE, MAX_AGE))
+
+  # Every query parameter of every path, by its own name
+  seen <- character(0)
+  for (p in schema$paths) for (op in p) for (par in op$parameters %or% list()) {
+    want <- bounds[[par$name %or% ""]]
+    if (is.null(want)) next
+    seen <- c(seen, par$name)
+    expect_equal(par$schema$minimum, want[[1]], label = paste("minimum of", par$name))
+    expect_equal(par$schema$maximum, want[[2]], label = paste("maximum of", par$name))
+  }
+  expect_true(all(names(bounds) %in% seen))
+
+  # And the same three wherever they are properties of a request body
+  props <- function(x) {
+    if (!is.list(x)) return(invisible(NULL))
+    for (nm in names(x)) {
+      want <- bounds[[nm %or% ""]]
+      v <- x[[nm]]
+      if (!is.null(want) && is.list(v) && !is.null(v$minimum)) {
+        expect_equal(v$minimum, want[[1]], label = paste("body minimum of", nm))
+        expect_equal(v$maximum, want[[2]], label = paste("body maximum of", nm))
+      }
+      props(v)
+    }
+  }
+  props(schema)
+})
+
+test_that("the Simulation API's reference gives the same height range", {
+  path <- system.file("apidocs", "api.md", package = "stanpumpR")
+  skip_if(!nzchar(path) || !file.exists(path))
+  md <- paste(readLines(path, warn = FALSE), collapse = "\n")
+  expect_true(grepl(sprintf("`height` | yes | %g\u2013%g cm", MIN_HEIGHT, MAX_HEIGHT), md, fixed = TRUE))
+  expect_true(grepl(sprintf("`weight` | yes | %g\u2013%g kg", MIN_WEIGHT, MAX_WEIGHT), md, fixed = TRUE))
+})

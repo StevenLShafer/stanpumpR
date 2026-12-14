@@ -4639,7 +4639,16 @@ app_server <- function(input, output, session) {
                                        gestationalAge = gestationalAge(),
                                        albumin = albumin(),
                                        ast = ast(),
-                                       factorBaselines = factorBaselines())
+                                       factorBaselines = factorBaselines(),
+                                       # The units the boxes are showing, as
+                                       # the Patient Profile's own check
+                                       # reports in: this said "between 20
+                                       # and 250 cm" to someone typing
+                                       # inches (Devin and CodeRabbit on PR
+                                       # 1304)
+                                       ageUnit = ageUnit(),
+                                       weightUnit = weightUnit(),
+                                       heightUnit = heightUnit())
           if (!isTRUE(ok)) blocked <- if (is.null(covariateProblem)) "the Patient Profile is out of range." else covariateProblem
         }
         if (!is.null(blocked)) {
