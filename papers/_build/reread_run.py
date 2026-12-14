@@ -229,10 +229,12 @@ def pid_alive(pid):
         return False
     if os.name == "nt":
         try:
-            out = subprocess.run(["tasklist", "/FI", "PID eq %d" % pid, "/NH"], capture_output=True, text=True).stdout
+            r = subprocess.run(["tasklist", "/FI", "PID eq %d" % pid, "/NH"], capture_output=True, text=True)
         except OSError:
             return True
-        return str(pid) in out
+        if r.returncode != 0:
+            return True                   # tasklist failed: no answer is not "dead"
+        return str(pid) in r.stdout
     try:
         os.kill(pid, 0)
     except PermissionError:
