@@ -199,9 +199,12 @@ subsections, from a list (`reread_run.py <list.csv> [--cap N] [--dry]`; columns 
 `leads`). Its prompt is `reread_agent_prompt.md` in the archive's `_build`, beside
 `digest_agent_prompt.md`. After every card it checks that nothing changed outside those
 subsections, lines added to `## Covariates`, and the `source_read`, `revised` and
-`open_questions` keys, and puts back any card that changed elsewhere. It shares
-`digest_run.py`'s lock, keeps its progress in `reread_log.json`, and opens a pull request per run
-under a `reread-` stamp. The first list is `reread_nlmixr2lib_20261213.csv`: the 288 cards that
+`open_questions` keys, and rejects any card that changed elsewhere. It never touches the shared
+cards worktree: each card is taken from `origin/master`, edited in a private copy, checked against
+master's text, saved in `reread_pending/` until its push succeeds, and published as a commit built
+directly on `origin/master` (a card master changed in the meantime is read again, not published).
+It shares `digest_run.py`'s lock, keeps its progress in `reread_log.json`, and opens a pull request
+per run under a `reread-` stamp. The first list is `reread_nlmixr2lib_20261213.csv`: the 288 cards that
 `docs/nlmixr2lib/paper-management-handoff.csv` names, with leads reduced to names (never values).
 
 Nothing here is run by the R package, and `papers/` is excluded from the built package

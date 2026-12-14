@@ -22,10 +22,22 @@ anywhere else is put back as it was and logged: an unattended run must never be 
 only asked to complete.  Adding `revised:` also protects the card from digest_run.py's rewriting (cards.card_author),
 which is right: a card that has been re-read against its PDF is no longer a first draft.
 
-THE LOCK is digest_run.py's own file, so the two runners never write cards at the same time, and it honours
-digest_run.hold.  Progress is kept in reread_log.json, so a list can be run in pieces (--cap) and a card already
-completed is never re-read.  The cards go to the repository as their own branch and pull request, through
-cards.commit_and_push(), with a stamp that begins "reread-".
+IT NEVER TOUCHES THE SHARED CARDS WORKTREE (Devin's review of PR #1306).  That worktree may hold a session's
+uncommitted draft, or commits master has not seen, and a card copied from it onto master would carry changes no check
+compared.  So each card is taken from origin/master itself (`git show`), the model edits a private copy beside a copy
+of master's cards README, check_reread() compares the result with master's text, and the accepted text is published
+as a commit built directly on origin/master (blobs written with `git hash-object`, a private index), never through
+the worktree or its index.
+
+NOTHING IS DONE UNTIL IT IS PUSHED.  An accepted card is saved in reread_pending/<stem>.md with the blob of master's
+card it was checked against, and logged `written`; it becomes done (`published`) only when the push of its branch
+succeeds.  A run that stops, or whose push fails, leaves it pending, and the next run publishes it before reading
+anything.  If master's card changed after the re-read, the pending text is not published (it would undo that change):
+it is dropped, and the card is read again.
+
+THE LOCK is digest_run.py's own file, so the two runners never run at the same time, and it honours digest_run.hold.
+Progress is kept in reread_log.json, so a list can be run in pieces (--cap); a card already tried is not tried again
+unless --retry.  Each run opens its own pull request, under a stamp that begins "reread-".
 """
 import csv
 import datetime
@@ -94,7 +106,10 @@ def split_card(text):
     head, sep, body = text[4:].partition("\n---\n")
     if not sep:
         raise ValueError("frontmatter not closed")
-    fm = yaml.safe_load(head)
+    try:
+        fm = yaml.safe_load(head)
+    except yaml.YAMLError as e:          # malformed frontmatter must reach the caller as a rejection (Devin, #1306)
+        raise ValueError(str(e).splitlines()[0]) from e
     if not isinstance(fm, dict):
         raise ValueError("frontmatter is not a mapping")
     return fm, body
@@ -218,6 +233,10 @@ def touch_lock():
 
 
 # ------------------------------------------------------------------ the run
+PENDING = os.path.join(HERE, "reread_pending")
+CARD_DIR = "papers/digests"
+
+
 def load_log():
     try:
         return json.load(open(LOG, encoding="utf-8")) if os.path.exists(LOG) else []
@@ -232,10 +251,21 @@ def save_log(entries):
     os.replace(tmp, LOG)
 
 
-def run_one(model, prompt, scratch):
+def master_card(stem):
+    """(text, blob) of origin/master's card, or ("", "") when master has none."""
+    path = "%s/%s.md" % (CARD_DIR, stem)
+    r = cards.git("rev-parse", "--verify", "-q", "origin/master:" + path)
+    blob = r.stdout.strip() if r.returncode == 0 else ""
+    if not re.fullmatch(r"[0-9a-f]{40}", blob):
+        return "", ""
+    r = subprocess.run(["git", "-C", cards.TREE, "cat-file", "blob", blob], capture_output=True)
+    return r.stdout.decode("utf-8"), blob
+
+
+def run_one(model, prompt, scratch, work):
     """(output, exit code or 'timeout')."""
     cmd = [CLAUDE, "-p", "--model", model, "--output-format", "text", "--permission-mode", "acceptEdits",
-           "--no-session-persistence", "--add-dir", ARCH, "--add-dir", scratch, "--add-dir", CARDS,
+           "--no-session-persistence", "--add-dir", ARCH, "--add-dir", scratch, "--add-dir", work,
            "--allowedTools", "Read", "Write", "Edit", "Glob", "Grep",
            "Bash(C:\\Python314\\python.exe:*)", "Bash(C:/Python314/python.exe:*)", "Bash(/c/Python314/python.exe:*)",
            "Bash(\"C:/Program Files/Git/mingw64/bin/pdftotext.exe\":*)", "Bash(pdftotext:*)", "Bash(ls:*)", "Bash(mkdir:*)"]
@@ -252,19 +282,118 @@ def run_one(model, prompt, scratch):
     return open(op, encoding="utf-8", errors="replace").read(), code
 
 
+def pending_cards():
+    """{stem: base blob} for every accepted card not yet published."""
+    out = {}
+    if os.path.isdir(PENDING):
+        for f in os.listdir(PENDING):
+            if f.endswith(".md") and os.path.exists(os.path.join(PENDING, f[:-3] + ".base")):
+                out[f[:-3]] = open(os.path.join(PENDING, f[:-3] + ".base"), encoding="utf-8").read().strip()
+    return out
+
+
+def drop_pending(stem):
+    for ext in (".md", ".base"):
+        p = os.path.join(PENDING, stem + ext)
+        if os.path.exists(p):
+            os.remove(p)
+
+
+def publish(stems, sha, log):
+    """Push the pending cards in `stems` as one commit on origin/master and open its PR.  Returns the branch or None.
+
+    Built from the saved texts alone, in a private index: neither the shared worktree nor its index is read or
+    touched.  A card whose master blob is no longer the one it was checked against is left out and dropped."""
+    keep = []
+    for s in stems:
+        base = open(os.path.join(PENDING, s + ".base"), encoding="utf-8").read().strip()
+        _, now = master_card(s)
+        if now != base:
+            say("     %s: master's card changed after the re-read; not published, to be read again" % s)
+            drop_pending(s)
+            for e in log:
+                if e.get("stem") == s and e.get("result") == "written" and not e.get("published"):
+                    e["result"] = "superseded: master's card changed before publication"
+            save_log(log)
+            continue
+        keep.append(s)
+    if not keep:
+        say("cards: nothing to publish")
+        return None
+    idx = os.path.join(HERE, "digest_runs", "reread.index")
+    env = dict(os.environ, GIT_INDEX_FILE=idx)
+
+    def g(*a, **k):
+        return subprocess.run(["git", "-C", cards.TREE] + list(a), capture_output=True, text=True, env=env, **k)
+    try:
+        if g("read-tree", "origin/master").returncode:
+            say("cards: could not read origin/master's tree; nothing published")
+            return None
+        for s in keep:
+            blob = g("hash-object", "-w", os.path.join(PENDING, s + ".md")).stdout.strip()
+            if not blob or g("update-index", "--add", "--cacheinfo", "100644,%s,%s/%s.md" % (blob, CARD_DIR, s)).returncode:
+                say("cards: could not stage %s; nothing published" % s)
+                return None
+        tree = g("write-tree").stdout.strip()
+        named = ", ".join(keep[:12]) + (", ..." if len(keep) > 12 else "")
+        body = ("Paper digests: variability and interactions re-read (%s)\n\n"
+                "Written by _build/reread_run.py against stanpumpR master %s. Each card's ### Variability and\n"
+                "### Interactions subsections were completed from its PDF and supplements; nothing else in a card\n"
+                "changed (checked against master's text). Cards: %s\n\n"
+                "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n" % (stamp, sha, named))
+        msg = os.path.join(RUNS, stamp + "-commit.txt")
+        with open(msg, "w", encoding="utf-8") as f:
+            f.write(body)
+        head = g("commit-tree", tree, "-p", "origin/master", "-F", msg).stdout.strip()
+        if not tree or not head:
+            say("cards: could not build the commit; nothing published")
+            return None
+    finally:
+        if os.path.exists(idx):
+            os.remove(idx)
+    branch = cards.PUSH_PREFIX + stamp
+    r = cards.git("push", "-q", "origin", head + ":refs/heads/" + branch)
+    if r.returncode:
+        say("cards: PUSH FAILED (%s); the cards stay pending in %s for the next run" % (r.stderr.strip()[:200], PENDING))
+        return None
+    for s in keep:
+        drop_pending(s)
+        for e in log:
+            if e.get("stem") == s and e.get("result") == "written" and not e.get("published"):
+                e["published"] = branch
+    save_log(log)
+    say("cards: pushed %s (%d card(s))" % (branch, len(keep)))
+    pr_body = os.path.join(RUNS, stamp + "-pr.md")
+    with open(pr_body, "w", encoding="utf-8") as f:
+        f.write(body.split("Co-Authored-By:")[0].rstrip() + "\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n")
+    try:
+        r = subprocess.run(["gh", "pr", "create", "--repo", "StevenLShafer/stanpumpR", "--base", "master", "--head", branch,
+                            "--title", "Paper digests: variability and interactions re-read %s" % stamp,
+                            "--body-file", pr_body], capture_output=True, text=True, timeout=180)
+        say("cards: opened %s" % (r.stdout.strip().splitlines() or ["(no url)"])[-1] if r.returncode == 0
+            else "cards: PULL REQUEST NOT OPENED (%s); the branch %s is pushed" % ((r.stderr or r.stdout).strip()[:200], branch))
+    except (OSError, subprocess.TimeoutExpired) as e:
+        say("cards: PULL REQUEST NOT OPENED (%s); the branch %s is pushed" % (str(e)[:200], branch))
+    return branch
+
+
 def main():
     rows = list(csv.DictReader(open(LIST, encoding="utf-8")))
     for r in rows:
         if r.get("focus") not in FOCI:
             raise SystemExit("reread_run: %s has focus %r; it must be one of %s" % (r.get("stem"), r.get("focus"), FOCI))
     log = load_log()
-    # A card already tried is not tried again, whatever came of it, so that a card whose re-read is rejected or
-    # leaves it unchanged cannot hold the front of every later run.  --retry tries again the ones not written.
+    pend = pending_cards()
+    # Done is PUBLISHED.  A card already tried is not tried again, whatever came of it, so that a card whose re-read is
+    # rejected or leaves it unchanged cannot hold the front of every later run; --retry tries again the ones that were
+    # not written.  A card pending publication is published, not re-read.
     retry = "--retry" in args
-    done = {e["stem"] for e in log if e.get("result") == "written" or (e.get("result") and not retry)}
-    todo = [r for r in rows if r["stem"] not in done][:cap]
-    print("reread_run: %d in the list, %d already done, %d this run" % (len(rows), len(done & {r["stem"] for r in rows}), len(todo)))
-    if dry or not todo:
+    done = {e["stem"] for e in log if e.get("published") or (e.get("result") and e.get("result") != "written"
+                                                              and not e["result"].startswith("superseded") and not retry)}
+    todo = [r for r in rows if r["stem"] not in done and r["stem"] not in pend][:cap]
+    print("reread_run: %d in the list, %d done, %d pending publication, %d to read this run"
+          % (len(rows), len(done & {r["stem"] for r in rows}), len(pend), len(todo)))
+    if dry or not (todo or pend):
         for r in todo:
             print("  %s  %s" % (r["stem"], r["focus"]))
         return
@@ -272,69 +401,79 @@ def main():
     written = []
     try:
         say("# Unattended re-read run %s\n" % stamp)
-        sha = cards.sync(say=say)
+        if cards.git("fetch", "origin", "--prune", "-q").returncode:
+            raise SystemExit("reread_run: cannot fetch origin")
+        sha = cards.git("rev-parse", "--short", "origin/master").stdout.strip()
+        readme = cards.git("show", "origin/master:%s/README.md" % CARD_DIR).stdout
         waiting = cards.unmerged_cards()
-        base = open(os.path.join(HERE, "reread_agent_prompt.md"), encoding="utf-8").read()
-        say("master %s, %d card(s), models %s\n" % (sha, len(todo), " -> ".join(MODEL_CHAIN)))
+        base_prompt = open(os.path.join(HERE, "reread_agent_prompt.md"), encoding="utf-8").read()
+        os.makedirs(PENDING, exist_ok=True)
+        if pend:
+            say("publishing %d card(s) left pending by an earlier run: %s" % (len(pend), ", ".join(sorted(pend))))
+        say("master %s, %d card(s) to read, models %s\n" % (sha, len(todo), " -> ".join(MODEL_CHAIN)))
         for n, r in enumerate(todo, 1):
             stem, focus = r["stem"], r["focus"]
-            path = os.path.join(CARDS, stem + ".md")
             entry = {"stem": stem, "focus": focus, "run": stamp, "master": sha}
-            if not os.path.exists(path):
-                entry["result"] = "no card"
+            before, blob = master_card(stem)
+            if not before:
+                entry["result"] = "no card on master"
             elif stem in waiting:
                 entry["result"] = "card waiting in %s" % waiting[stem]
-            elif cards.card_unfinished(path):
-                entry["result"] = "card unfinished"
             if entry.get("result"):
                 say("%3d. %s: skipped (%s)" % (n, stem, entry["result"]))
                 log.append(entry)
                 save_log(log)
                 continue
-            before = open(path, encoding="utf-8").read()
             leads = [x.strip() for x in (r.get("leads") or "").split("|") if x.strip()]
             lead_text = "\n".join("   - " + x for x in leads) if leads else "   (none given)"
             focus_words = {"variability": "variability", "interactions": "interactions",
                            "both": "variability and interactions"}[focus]
-            result, model, mins = "", "", 0.0
+            result, model, mins, after = "", "", 0.0, ""
             for model in MODEL_CHAIN:
                 scratch = os.path.join(LOCAL, "reread_scratch", "%s-%s-%s" % (stamp, stem, model))
-                os.makedirs(scratch, exist_ok=True)
-                prompt = (base.replace("{CARDS}", CARDS).replace("{STEM}", stem).replace("{FOCUS}", focus_words)
+                work = os.path.join(scratch, "card")
+                os.makedirs(work, exist_ok=True)
+                with open(os.path.join(work, "README.md"), "w", encoding="utf-8", newline="") as f:
+                    f.write(readme)
+                path = os.path.join(work, stem + ".md")
+                with open(path, "w", encoding="utf-8", newline="") as f:
+                    f.write(before)
+                prompt = (base_prompt.replace("{CARDS}", work).replace("{STEM}", stem).replace("{FOCUS}", focus_words)
                           .replace("{LEADS}", lead_text).replace("{TODAY}", today).replace("{SCRATCH}", scratch))
                 t0 = time.time()
-                out, code = run_one(model, prompt, scratch)
+                out, code = run_one(model, prompt, scratch, work)
                 mins = round((time.time() - t0) / 60, 1)
                 touch_lock()
-                after = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
-                refused = code not in (0, "timeout") and re.search(r"safeguards flagged", out, re.I)
                 if re.search(r"Failed to authenticate|not logged in|Please run /login", out, re.I):
-                    with open(path, "w", encoding="utf-8", newline="") as f:
-                        f.write(before)
                     say("STOPPED: the Claude CLI could not authenticate.")
                     raise SystemExit(1)
+                after = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
+                refused = code not in (0, "timeout") and re.search(r"safeguards flagged", out, re.I)
                 if after == before:
                     result = "unchanged (exit %s)" % code
                 else:
-                    why = check_reread(before, after, focus)
-                    if why:
-                        with open(path, "w", encoding="utf-8", newline="") as f:
-                            f.write(before)
-                        result = "REJECTED and restored: " + why
-                    else:
-                        result = "written"
+                    try:
+                        why = check_reread(before, after, focus)
+                    except Exception as e:      # anything the check cannot read is a rejection, never a crash
+                        why = "the check could not read the card (%s: %s)" % (type(e).__name__, e)
+                    result = ("REJECTED: " + why) if why else "written"
                 if result == "written" or not refused:
                     break
                 say("     %s: refused on %s; trying the next model" % (stem, model))
+            if result == "written":
+                with open(os.path.join(PENDING, stem + ".md"), "w", encoding="utf-8", newline="") as f:
+                    f.write(after)
+                with open(os.path.join(PENDING, stem + ".base"), "w", encoding="utf-8") as f:
+                    f.write(blob)
+                written.append(stem)
             entry.update(result=result, model=model, minutes=mins)
             log.append(entry)
             save_log(log)
             say("%3d. %s (%s, %s, %.1f min): %s" % (n, stem, focus, model, mins, result))
-            if result == "written":
-                written.append(stem)
         say("")
-        branch = cards.commit_and_push(stamp, written, sha, say=say)
-        say("re-read run done: %d of %d written%s" % (len(written), len(todo), (", pushed as " + branch) if branch else ""))
+        branch = publish(sorted(set(pending_cards())), sha, log)
+        say("re-read run done: %d of %d written this run%s" % (len(written), len(todo),
+                                                            (", pushed as " + branch) if branch else ""))
     finally:
         try:
             held = json.load(open(LOCK, encoding="utf-8"))
