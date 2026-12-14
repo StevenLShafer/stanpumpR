@@ -717,6 +717,17 @@ simCpCe <- function(dose, events, PK, maximum, plotRecovery)
     # 2026-11-15, M7).  A table already in order is unchanged.
     events <- events[order(as.numeric(events$Time)), , drop = FALSE]
 
+    # The times at which the central compartment is emptied (protamine; see
+    # PK$neutralization in getDrugPK() and advanceClosedForm1()).  Read from
+    # the CLINICAL event table, here, before the physiology events interleave
+    # with it: from there on the clinical name is carried forward into every
+    # later segment's merged key (physiologyEventKey()), so the engine matches
+    # these times rather than the event's name and empties the compartment
+    # once rather than again at each later physiology step.
+    neutralizeAt <- if (is.null(PK[["neutralization"]])) numeric(0) else
+      as.numeric(events$Time[as.character(events$Event) ==
+                               PK[["neutralization"]][["event"]]])
+
     # Physiology events (R/physiologyEvents.R): the drug's PK sets were built
     # once per physiology state and merged, keyed by clinical event and state;
     # the clinical events and the physiology events are interleaved on one
@@ -790,7 +801,8 @@ simCpCe <- function(dose, events, PK, maximum, plotRecovery)
         events <- events[events$Time < maximum,]
         events <- rbind(events, events[nrow(events),])
         events$Time[nrow(events)] <- maximum
-        results <- advanceClosedForm1(dose, events, pkSets, maximum, plotRecovery, emerge)
+        results <- advanceClosedForm1(dose, events, pkSets, maximum, plotRecovery, emerge,
+                                      neutralizeAt = neutralizeAt)
       }
       results
     }

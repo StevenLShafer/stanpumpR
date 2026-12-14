@@ -6,11 +6,16 @@ noEvents <- data.frame(Time = numeric(0), Event = character(0))
 
 test_that("returns the published parameters with the fat-free-mass switch off", {
   actual <- heparin(70, 170, 50, "male", adjustToFFM = FALSE)
+  published <- list(
+    v1 = 3.04, v2 = 8.01, v3 = 1,
+    cl1 = 1.18 / 60, cl2 = 0.171 / 60, cl3 = 0
+  )
   expected <- list(
-    PK = list(default = list(
-      v1 = 3.04, v2 = 8.01, v3 = 1,
-      cl1 = 1.18 / 60, cl2 = 0.171 / 60, cl3 = 0
-    )),
+    # The "Protamine" set is the default set again: protamine changes no
+    # parameter, it empties the central compartment (see PROTAMINE in
+    # R/drugs_heparin.R and tests/testthat/test-heparin-protamine.R).
+    PK = list(default = published, Protamine = published),
+    neutralization = list(event = "Protamine"),
     tPeak = 0, MEAC = 0,
     typical = 0, upperTypical = 0, lowerTypical = 0,
     reference = actual$reference

@@ -38,7 +38,28 @@
 # checked against advanceClosedFormPO_IM_IN() with a single PK set, and across
 # a change in PK against simulating the two sides separately, by
 # tests/testthat/test-closedForm1-extravascular.R.
-advanceClosedForm1 <- function(dose, events, pkSets, maximum, plotRecovery, emerge)
+#
+# NEUTRALISATION (`neutralizeAt`; protamine after cardiopulmonary bypass)
+# ======================================================================
+# Every other clinical event changes the PARAMETERS and carries the amounts
+# across (convertState()).  A neutralisation event instead resets ONE STATE:
+# at its time the central compartment is emptied and the peripheral amounts
+# carry over, which is how Jia 2015 represents protamine, and the slow return
+# of that peripheral drug is the heparin rebound (R/drugs_heparin.R,
+# neutralizeState()).  `neutralizeAt` is the times at which it happens, in
+# minutes, not the event's name: with physiology events in the same run the
+# clinical name is carried forward into every later segment's merged key
+# (physiologyEventKey()), so matching by name would empty the compartment
+# again at each later physiology step, where matching by time empties it once.
+# It is applied AFTER convertState(), so a drug whose parameters also change
+# at that instant is neutralised in the new set's coordinates; and after the
+# bolus at that time has been reversed, so a dose given at the same instant
+# as the reversal survives it (reversal, then the next dose), which is the
+# order a clinician would read.  Drug still in a depot is untouched: it is
+# not in the central compartment, and it goes on being absorbed afterwards.
+# (Claude Code, 2026-12-13, at the request of Steven L. Shafer.)
+advanceClosedForm1 <- function(dose, events, pkSets, maximum, plotRecovery, emerge,
+                               neutralizeAt = numeric(0))
 {
   ##############################
   # Begin closed form approach #
@@ -306,6 +327,12 @@ advanceClosedForm1 <- function(dose, events, pkSets, maximum, plotRecovery, emer
       oldState <- c(p_state_l1[now], p_state_l2[now], p_state_l3[now])
       newState <- convertState(oldState, oldPK, newPK)
 
+      # A neutralisation event (protamine) empties the central compartment and
+      # leaves the periphery; see the header and neutralizeState().  Matched by
+      # TIME, because a merged physiology key carries the clinical name forward.
+      if (length(neutralizeAt) > 0 && events$Time[i + 1] %in% neutralizeAt)
+        newState <- neutralizeState(newState, newPK)
+
       p_state_l1[now] <- newState[1]
       p_state_l2[now] <- newState[2]
       p_state_l3[now] <- newState[3]
@@ -319,6 +346,27 @@ advanceClosedForm1 <- function(dose, events, pkSets, maximum, plotRecovery, emer
     }
   }
 
+
+  # A NEUTRALISATION AT THE RUN'S LAST INSTANT.  simCpCe()'s runEngines() keeps
+  # only the events strictly before `maximum`, which is right for every other
+  # clinical event -- a parameter set in force for no time changes nothing --
+  # and wrong for a reset, which is instantaneous and shows at that one point.
+  # Dropped, it left the final point holding the drug the user asked to have
+  # reversed, with nothing said: protamine at 120 minutes with the plot ending
+  # at 120 read 3.56 IU/mL where the same table on a plot one minute longer
+  # read 0 (CodeRabbit on PR #1317, 2026-12-14, reproduced before this was
+  # written).  The loop above never reaches this point (`now < L`), so it is
+  # done here, with the bolus at that instant taken out and put back so that
+  # the order is the loop's: reversal, then the dose given at the same moment.
+  if (length(neutralizeAt) > 0 && timeLine[L] %in% neutralizeAt)
+  {
+    atEnd <- c(p_bolus_l1[L], p_bolus_l2[L], p_bolus_l3[L])
+    ending <- neutralizeState(c(p_state_l1[L], p_state_l2[L], p_state_l3[L]) - atEnd,
+                              pkRow(pkLine[L])) + atEnd
+    p_state_l1[L] <- ending[1]
+    p_state_l2[L] <- ending[2]
+    p_state_l3[L] <- ending[3]
+  }
 
   # Wrap up, calculate Ce
   Cp <- p_state_l1 + p_state_l2 + p_state_l3

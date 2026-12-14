@@ -1766,6 +1766,54 @@ getDrugPK <- function(
     out$courseSteps <- cs
   }
 
+  # Neutralisation of the central compartment at a clinical event (protamine
+  # after cardiopulmonary bypass; unfractionated heparin, Jia 2015).  A drug
+  # declares `neutralization = list(event = "<PK set>")`, whose set is the one
+  # in force from the event on -- for heparin the default set again, protamine
+  # changing no kinetic parameter -- and advanceClosedForm1() empties the
+  # central compartment at that event's time while the peripheral amounts
+  # carry over (neutralizeState()).
+  #
+  # IT IS DECLARED, NOT GENERIC.  Emptying the central compartment is a
+  # mechanism only a source that modelled it can justify, and a drug that
+  # offers it to every dose table would invite the event to be used on drugs
+  # whose sources model nothing of the kind.  The event itself is in
+  # eventDefaults.csv and so can be entered beside any drug, as "CPB Start"
+  # can; it acts only on a drug that names it, exactly as the bypass events
+  # act only on dexmedetomidine (drug-pipeline.R filters the event table to
+  # each drug's own pkEvents).
+  #
+  # Refused beside anything simCpCe() does not route through the event engine
+  # -- the numerical and biliary engines, parallel systems, a metabolite, the
+  # dose-phase and course-step splits, and a per-dose-size rebuild, which
+  # would run the reset once in every size's own system and sum them.  An
+  # INR, an ACT, an osmolality or a molar basis are read off the
+  # concentration the event engine produces and are not refused.
+  # Read with [[, never $, which partially matches: the rule the physiology
+  # events had to learn (PK[["physiologyEvents"]] in AGENTS.md).
+  if (!is.null(X[["neutralization"]]))
+  {
+    nz <- X[["neutralization"]]
+    # Extracted only once it is known to be a list: nz[["event"]] on anything
+    # else is an error, not a NULL.
+    event <- if (is.list(nz)) nz[["event"]] else NULL
+    if (length(event) != 1 || !is.character(event) ||
+        is.na(event) || !event %in% names(out$PK) ||
+        identical(event, PK_EVENT_DEFAULT))
+      stop("Invalid neutralization for ", drug, ": needs an 'event' naming one ",
+           "of the drug's own PK sets, other than \"", PK_EVENT_DEFAULT, "\".")
+    if (!is.null(out$PK[[PK_EVENT_DEFAULT]]$metabolite) || !is.null(X$metabolite) ||
+        !is.null(out$parallelSystems) || !is.null(out$michaelisMenten) ||
+        !is.null(out$transitChain) || !is.null(out$biliaryStore) ||
+        !is.null(out$dosePhase) || !is.null(out$courseSteps) ||
+        isTRUE(X$doseDependent) || !is.null(X$oralFormulations))
+      stop("Invalid neutralization for ", drug, ": not available with a ",
+           "metabolite, parallel systems, Michaelis-Menten elimination, a ",
+           "transit chain, a biliary store, a dose-phase or course-step ",
+           "split, dose-dependent parameters or several oral formulations.")
+    out$neutralization <- nz
+  }
+
   # Kept for the paths that rebuild the PK from the model (doseSizePK(),
   # asmSegmentPK()), which must rebuild the individual's drug, and for the
   # simulation key, so that a new estimate re-simulates the drug.
