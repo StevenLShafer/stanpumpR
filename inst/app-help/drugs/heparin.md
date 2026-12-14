@@ -14,7 +14,15 @@ None. Age, weight and sex were tested and none improved the fit, so the paramete
 
 ### Where to be careful
 
-This is the kinetics of **high-dose heparin during bypass**, with its hemodilution and hypothermia to 32 °C. Heparin's clearance is in fact saturable, and its half-life outside bypass rises with the dose (the package insert gives 0.5 to 2 hours). None of that is in this linear model; it should not be read as heparin's behaviour on the ward or in a low-dose infusion. The anti-IIa activity it plots is not anti-Xa activity and not the ACT. Protamine reversal cannot be represented.
+This is the kinetics of **high-dose heparin during bypass**, with its hemodilution and hypothermia to 32 °C. Heparin's clearance is in fact saturable, and its half-life outside bypass rises with the dose (the package insert gives 0.5 to 2 hours). None of that is in this linear model; it should not be read as heparin's behaviour on the ward or in a low-dose infusion. The anti-IIa activity it plots is not anti-Xa activity and not the ACT.
+
+### Protamine
+
+Enter **Protamine** in the event table, at the time it is given, and the model is neutralised there: the **central compartment is emptied** and the **peripheral amount carries over**. The plotted activity falls to zero at that instant and then climbs again as heparin returns slowly from the periphery — the **heparin rebound**, which in this model peaks around eight hours later and is still measurable at twenty-four. That is not an addition to the paper: it is what Jia and colleagues did, and the rebound they report (about 0.04 IU/mL eight hours after bypass, still above 0.02 IU/mL at twenty-four) is what the slow peripheral return produces.
+
+What the event is **not**: it carries no dose, and it is not a model of protamine. Jia's reversal is instantaneous and complete, because the paper has no heparin–protamine binding model and neither does this. So a half dose is not a half reversal, an inadequate dose that in a real patient would leave heparin circulating removes all of it here, and nothing of protamine's own kinetics, its elimination, its anticoagulant effect in excess, or any reaction to it appears anywhere. A dose of heparin entered at the same moment as the reversal survives it, the order being reversal and then the next dose.
+
+A protamine **course** — the paper simulates 25 mg/h for six to twenty-four hours after bypass, and finds the longer infusion controls the rebound better — is entered as repeated Protamine events, each emptying the compartment again. The direction of that finding is reproduced, and the spacing you choose between the events is yours, not the paper's.
 
 ### Provenance note
 

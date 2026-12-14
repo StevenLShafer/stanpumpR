@@ -61,7 +61,7 @@ registry <- rbind(
   reg("ufh_jia_2015_cpb", "unfractionated heparin",
       "IV, cardiopulmonary bypass", "anti-IIa activity", "chromogenic anti-IIa (IU/mL)",
       "IV", "research_ready", "heparin",
-      "Final-model Table 2 estimates, confirmed against the published article; no ACT fit, and no ward/low-dose or hemodilution covariate.",
+      "Final-model Table 2 estimates, confirmed against the published article; no ACT fit, and no ward/low-dose or hemodilution covariate. Protamine is available as the clinical event the paper itself models, the instantaneous emptying of the central compartment, with no heparin-protamine binding model and so no dependence on the protamine dose.",
       "https://doi.org/10.1186/s12967-015-0404-5"),
   reg("biva_zhang_2012_healthy", "direct thrombin inhibitor",
       "IV, young healthy volunteers", "bivalirudin plasma", "ACT (not plotted)",
