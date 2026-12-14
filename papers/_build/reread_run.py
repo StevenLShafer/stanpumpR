@@ -5,7 +5,7 @@ Steven L. Shafer, 2026-12-13, on the nlmixr2lib review's handoff (docs/nlmixr2li
 PR #1302): 288 cards whose papers print between-subject and residual variability, or drug interactions, that the
 card never recorded.  "Yes, build the reread mode and start the batches."
 
-    python reread_run.py <list.csv> [--cap N] [--dry]
+    python reread_run.py <list.csv> [--cap N] [--dry] [--retry]
 
 <list.csv> has the columns stem, focus and leads:
   stem   the card's stem (PMID_12345678), so the card is papers/digests/<stem>.md and the paper <stem>.pdf;
@@ -258,7 +258,10 @@ def main():
         if r.get("focus") not in FOCI:
             raise SystemExit("reread_run: %s has focus %r; it must be one of %s" % (r.get("stem"), r.get("focus"), FOCI))
     log = load_log()
-    done = {e["stem"] for e in log if e.get("result") == "written"}
+    # A card already tried is not tried again, whatever came of it, so that a card whose re-read is rejected or
+    # leaves it unchanged cannot hold the front of every later run.  --retry tries again the ones not written.
+    retry = "--retry" in args
+    done = {e["stem"] for e in log if e.get("result") == "written" or (e.get("result") and not retry)}
     todo = [r for r in rows if r["stem"] not in done][:cap]
     print("reread_run: %d in the list, %d already done, %d this run" % (len(rows), len(done & {r["stem"] for r in rows}), len(todo)))
     if dry or not todo:
