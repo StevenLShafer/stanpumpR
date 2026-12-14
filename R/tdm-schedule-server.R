@@ -156,6 +156,28 @@ tdmScheduleLevelsInput <- function(minutes, units)
   )
 }
 
+# The slider between fewer changes and closer to the target (Steven L.
+# Shafer, 2026-12-14), holding the position of one of
+# TDM_SCHEDULE_CHANGE_MISSES (tdmScheduleMissCost() reads it), its words
+# written beside it as the time between levels' are
+tdmScheduleChangeInput <- function(cost = TDM_SCHEDULE_CHANGE_COST)
+{
+  tags$div(
+    `data-level-labels` =
+      as.character(jsonlite::toJSON(tdmScheduleMissLabel(TDM_SCHEDULE_CHANGE_MISSES))),
+    sliderInput("tdmScheduleChangeMiss", "Fewer changes or closer to the target",
+                min = 0, max = length(TDM_SCHEDULE_CHANGE_MISSES) - 1L, step = 1, ticks = FALSE,
+                value = tdmScheduleMissIndex(cost)),
+    # the ends, under the slider's own width (Shiny's 300 px)
+    tags$div(class = "d-flex justify-content-between small text-muted mt-n2 mb-1",
+             style = "width: 300px; max-width: 100%;",
+             tags$span("Fewer changes"), tags$span("Closer to the target")),
+    tags$p(class = "small text-muted",
+           "A rounded dose changes only where that brings the schedule closer to the target ",
+           "than a steady miss of the size shown would cost.")
+  )
+}
+
 # The slider's first position for a unit: its dosing interval for a
 # scheduled unit, else the shortest time
 tdmScheduleLevelsFirst <- function(units)
@@ -316,7 +338,8 @@ tdmScheduleServer <- function(input, output, session, app)
                     isTRUE(d$course)),
       pair(textInput("tdmScheduleStep", "Round doses to (blank: no rounding)",
                      tdmScheduleShown(d$step)),
-           textInput("tdmScheduleMax", "Largest dose (blank: none)", ""))
+           textInput("tdmScheduleMax", "Largest dose (blank: none)", "")),
+      tdmScheduleChangeInput()
     )
   })
 
@@ -354,6 +377,11 @@ tdmScheduleServer <- function(input, output, session, app)
                     "hold it for a shorter time."))
     if (!is.finite(tdmScheduleLevelMinutes(input$tdmScheduleLevels)))
       return("Choose the time between levels.")
+    # Before the slider reports, its default; a value it could not have sent
+    # is refused
+    changeCost <- if (is.null(input$tdmScheduleChangeMiss)) TDM_SCHEDULE_CHANGE_COST
+                  else tdmScheduleMissCost(input$tdmScheduleChangeMiss)
+    if (!is.finite(changeCost)) return("Choose between fewer changes and closer to the target.")
     unreadable <- tdmScheduleUnreadable(c(
       list(Target = input$tdmScheduleTarget, `Band bottom` = input$tdmScheduleLower,
            `Band top` = input$tdmScheduleUpper),
@@ -374,6 +402,7 @@ tdmScheduleServer <- function(input, output, session, app)
       step = tdmScheduleNumber(input$tdmScheduleStep),
       maxDose = tdmScheduleNumber(input$tdmScheduleMax),
       course = isTRUE(input$tdmScheduleCourse),
+      changeCost = changeCost,
       format = format, reference = reference))
   }
 
@@ -412,7 +441,7 @@ tdmScheduleServer <- function(input, output, session, app)
                   notBefore = if (length(levels)) max(levels) else NA_real_,
                   antiseizureInteractions = app$antiseizureInteractions(),
                   stopTime = { stop <- app$hypoxiaStop(); if (is.null(stop)) NA_real_ else stop },
-                  course = entries$course),
+                  course = entries$course, changeCost = entries$changeCost),
       tdmScheduleRefused = function(e) structure(conditionMessage(e), class = "tdmRefused"),
       shiny.silent.error = function(e) structure(
         "the simulation cannot run; the plot area says why.", class = "tdmRefused"),
