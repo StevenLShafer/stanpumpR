@@ -226,6 +226,7 @@ ensureGasVentilation <- function(DT, weight = 70, reference = NULL, body = NULL,
     DT <- rbind(DT[seq_len(last), , drop = FALSE], new, DT[-seq_len(last), , drop = FALSE])
     rownames(DT) <- NULL
   } else {
+    was <- gasVentilationRow(DT, reference)   # the earliest row before the repair
     # A row with no time or units would be dropped by cleanDoseTable(), leaving
     # the patient apneic after all.  The unit first: it decides the default.
     DT$Time[bad][is.na(DT$Time[bad]) | DT$Time[bad] == ""]    <- "0"
@@ -237,18 +238,28 @@ ensureGasVentilation <- function(DT, weight = 70, reference = NULL, body = NULL,
       DT$Dose[stale] <- as.character(defaultGasVentilation(weight, compensated = fgc(stale),
                                                            body = body))
     # ... and with the rows repaired, the floor for the earliest of them.  The
-    # row just written goes in as `written`, so the repaired table is still
-    # recognised as the rules' own: without it the recursion would see a row
-    # it had itself written a moment earlier and disown it.
-    if (length(bad) > 0)
+    # recursion is told who owns the row IN FRONT OF IT: where the repair
+    # changed the earliest row -- it was the repaired one, or a repaired row
+    # became the earliest -- that row is the rules' own and goes in as
+    # `written`, since otherwise the recursion would disown a row written a
+    # moment earlier.  Where it did NOT change, ownership is untouched and
+    # `written` passes through: handing the recursion the earliest row
+    # whatever had been repaired claimed a CLINICIAN's row whenever some
+    # other row needed repair, and replaced its rate on the spot -- the very
+    # thing recorded ownership exists to prevent (CodeRabbit on PR 1307; a
+    # clinician's 8.1 L/min beside a later blank row became 6.2).
+    if (length(bad) > 0) {
+      now <- gasVentilationRow(DT, reference)
       return(ensureGasVentilation(DT, weight, reference, body,
-                                  written = gasVentilationRow(DT, reference), record = record))
+                                  written = if (identical(now, was)) written else now,
+                                  record = record))
+    }
   }
   # What the rules wrote, for the caller to remember: a row they supplied
   # whole (inserted, repaired, or refreshed to this patient's default) is
   # theirs; one they only raised to the floor is not.
   if (!is.null(record))
-    record$wrote <- if (length(vent) == 0 || length(bad) > 0 || length(stale) > 0)
+    record$wrote <- if (length(vent) == 0 || length(stale) > 0)
       gasVentilationRow(DT, reference) else if (isTRUE(owned)) written else NULL
   DT
 }

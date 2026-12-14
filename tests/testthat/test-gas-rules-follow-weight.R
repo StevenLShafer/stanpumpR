@@ -166,3 +166,34 @@ test_that("a deferred rate update is not a full table", {
   block <- substr(src, at, at + 1800)
   expect_true(grepl("doseTableWithinLimit(fixed)", block, fixed = TRUE))
 })
+
+test_that("repairing one row does not claim another", {
+  # CodeRabbit on PR 1307: the recursion was handed the EARLIEST row as
+  # `written` whenever any row had been repaired, so repairing a later row
+  # claimed the earliest -- a clinician's, if theirs -- and replaced its rate
+  # on the spot.  Reproduced before the fix: a clinician's 8.1 L/min (the
+  # 100 kg default) beside a later row with a blank dose became 6.2 at 70 kg.
+  fgcU <- GAS_VENTILATION_FGC_UNITS[1]
+  at100 <- defaultAt(100)
+  withLaterBlank <- function(firstDose)
+    data.frame(Drug = c("sevoflurane", "ventilation", "ventilation"),
+               Time = c("0", "0", "30"), Dose = c("2", firstDose, ""),
+               Units = c("%", fgcU, fgcU), stringsAsFactors = FALSE)
+
+  run <- runRules(withLaterBlank(at100), 70, written = NULL)
+  expect_equal(run$vent[[1]], at100)          # the clinician's row, untouched
+  expect_equal(run$vent[[2]], defaultAt(70))  # the blank row, repaired
+  expect_null(run$wrote)                      # and nothing claimed
+
+  # ... and the complement: when the EARLIEST row is the one repaired, it IS
+  # the rules' own and must be claimed, or the recursion disowns a row written
+  # a moment earlier.
+  blankFirst <- data.frame(Drug = c("sevoflurane", "ventilation"),
+                           Time = c("0", "0"), Dose = c("2", ""),
+                           Units = c("%", fgcU), stringsAsFactors = FALSE)
+  repaired <- runRules(blankFirst, 70, written = NULL)
+  expect_equal(repaired$vent, defaultAt(70))
+  expect_equal(repaired$wrote$dose, defaultAt(70))
+  # so it follows the next patient
+  expect_equal(runRules(repaired$DT, 60, written = repaired$wrote)$vent[[1]], defaultAt(60))
+})
