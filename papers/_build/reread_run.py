@@ -41,6 +41,7 @@ unless --retry.  Each run opens its own pull request, under a stamp that begins 
 """
 import csv
 import datetime
+import hashlib
 import json
 import os
 import re
@@ -161,15 +162,35 @@ def check_reread(before, after, focus):
         return "revised was rewritten rather than appended to"
     if not fm1.get("revised"):
         return "no revised: line was added"
+    if not any(l.startswith("revised:") for l in after.replace("\r\n", "\n")[4:].partition("\n---\n")[0].split("\n")):
+        return "revised is not a line beginning `revised:`, so cards.card_author() would not see it"
     for blk in re.findall(r"```yaml\n(.*?)```", b1, re.S):
         try:
             yaml.safe_load(blk)
         except yaml.YAMLError as e:
             return "a yaml block no longer parses (%s)" % str(e).splitlines()[0]
     s0, s1 = sections(b0), sections(b1)
-    free = {"variability", "interactions"}
-    keep0 = [(h, l) for h, l in s0 if section_name(h) not in free]
-    keep1 = [(h, l) for h, l in s1 if section_name(h) not in free]
+    want = {"variability": ["variability"], "interactions": ["interactions"],
+            "both": ["variability", "interactions"]}[focus]
+    # Only an in-focus subsection may change, and only as a `### ` heading under its own `## ` section (Variability
+    # under Model and parameters, Interactions under Covariates); every other heading, a same-named one elsewhere
+    # included, is compared like any other (CodeRabbit, #1306).
+    home = {"variability": "model and parameters", "interactions": "covariates"}
+
+    def free_of(secs):
+        out, parent = set(), ""
+        for i, (h, _) in enumerate(secs):
+            if h.startswith("## "):
+                parent = section_name(h)
+            elif h.startswith("### ") and section_name(h) in want and parent == home[section_name(h)]:
+                out.add(i)
+        return out
+    f0, f1 = free_of(s0), free_of(s1)
+    for w in want:
+        if sum(1 for i in f1 if section_name(s1[i][0]) == w) > 1:
+            return "more than one ### %s subsection" % w.capitalize()
+    keep0 = [(h, l) for i, (h, l) in enumerate(s0) if i not in f0]
+    keep1 = [(h, l) for i, (h, l) in enumerate(s1) if i not in f1]
     if [h for h, _ in keep0] != [h for h, _ in keep1]:
         return "a heading was added, removed or renamed outside Variability and Interactions"
     for (h, l0), (_, l1) in zip(keep0, keep1):
@@ -185,13 +206,11 @@ def check_reread(before, after, focus):
                 strip1.pop()
             if strip0 != strip1:
                 return "section %r changed" % (h or "(before the first heading)")
-    want = {"variability": ["variability"], "interactions": ["interactions"],
-            "both": ["variability", "interactions"]}[focus]
-    names = [section_name(h) for h, _ in s1]
     for w in want:
-        if w not in names:
-            return "no ### %s subsection" % w.capitalize()
-        blk = "\n".join(next(l for h, l in s1 if section_name(h) == w))
+        mine = [l for i, (h, l) in enumerate(s1) if i in f1 and section_name(h) == w]
+        if not mine:
+            return "no ### %s subsection under ## %s" % (w.capitalize(), home[w].capitalize())
+        blk = "\n".join(mine[0])
         m = re.search(r"```yaml\n(.*?)```", blk, re.S)
         if not m or not isinstance(yaml.safe_load(m.group(1)), dict) or w not in yaml.safe_load(m.group(1)):
             return "the ### %s subsection has no yaml block starting `%s:`" % (w.capitalize(), w)
@@ -208,6 +227,9 @@ def pid_alive(pid):
 
 
 def take_lock():
+    """Take digest_run.lock ATOMICALLY (O_CREAT | O_EXCL): of two runners starting together exactly one creates it, and
+    the other stops without replacing it (CodeRabbit, #1306).  A stale lock (a dead run's on this host, or another
+    host's older than 12 hours) is removed first, as digest_run.py removes one."""
     if os.path.exists(HOLD):
         raise SystemExit("reread_run: on hold (%s)" % HOLD)
     if os.path.exists(LOCK):
@@ -220,12 +242,31 @@ def take_lock():
         if (other and age_h < 12) or (not other and held.get("pid") and pid_alive(held["pid"])):
             raise SystemExit("reread_run: a run (%s, pid %s, started %s) holds %s; nothing to do"
                              % (held.get("host"), held.get("pid"), held.get("started"), LOCK))
-        os.remove(LOCK)
-    with open(LOCK, "w", encoding="utf-8") as f:
-        json.dump({"pid": os.getpid(), "host": HOST, "started": stamp}, f)
+        try:
+            os.remove(LOCK)
+        except FileNotFoundError:
+            pass
+    try:
+        fd = os.open(LOCK, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError:
+        raise SystemExit("reread_run: another run took %s at the same moment; nothing to do" % LOCK)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(json.dumps({"pid": os.getpid(), "host": HOST, "started": stamp}))
+
+
+def own_lock():
+    try:
+        held = json.load(open(LOCK, encoding="utf-8"))
+    except Exception:
+        return False
+    return held.get("pid") == os.getpid() and held.get("host") == HOST
 
 
 def touch_lock():
+    """Refresh the lock, but only our own: a run that has lost it (another runner judged it stale and took over) stops
+    before it saves or publishes anything more."""
+    if not own_lock():
+        raise SystemExit("reread_run: %s is no longer this run's; stopping before saving or publishing" % LOCK)
     try:
         os.utime(LOCK, None)
     except OSError:
@@ -251,10 +292,22 @@ def save_log(entries):
     os.replace(tmp, LOG)
 
 
-def master_card(stem):
-    """(text, blob) of origin/master's card, or ("", "") when master has none."""
+def resolve_master(fetch=True):
+    """Fetch, then resolve origin/master ONCE to a commit id.  Every read of master in one step (the base check, the
+    private index and the commit's parent) uses that id, so a fetch by another process cannot mix revisions
+    (CodeRabbit, #1306)."""
+    if fetch and cards.git("fetch", "origin", "--prune", "-q").returncode:
+        raise SystemExit("reread_run: cannot fetch origin")
+    rev = cards.git("rev-parse", "--verify", "-q", "origin/master^{commit}").stdout.strip()
+    if not re.fullmatch(r"[0-9a-f]{40}", rev):
+        raise SystemExit("reread_run: cannot resolve origin/master")
+    return rev
+
+
+def master_card(stem, rev):
+    """(text, blob) of the card at commit `rev`, or ("", "") when that commit has none."""
     path = "%s/%s.md" % (CARD_DIR, stem)
-    r = cards.git("rev-parse", "--verify", "-q", "origin/master:" + path)
+    r = cards.git("rev-parse", "--verify", "-q", "%s:%s" % (rev, path))
     blob = r.stdout.strip() if r.returncode == 0 else ""
     if not re.fullmatch(r"[0-9a-f]{40}", blob):
         return "", ""
@@ -282,52 +335,132 @@ def run_one(model, prompt, scratch, work):
     return open(op, encoding="utf-8", errors="replace").read(), code
 
 
+
+
+def sha256(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def save_pending(stem, text, blob, focus):
+    """The accepted text, with what it was checked against: master's blob, the text's own sha256, and the focus."""
+    os.makedirs(PENDING, exist_ok=True)
+    with open(os.path.join(PENDING, stem + ".md"), "w", encoding="utf-8", newline="") as f:
+        f.write(text)
+    with open(os.path.join(PENDING, stem + ".json"), "w", encoding="utf-8") as f:
+        json.dump({"base": blob, "sha256": sha256(text), "focus": focus}, f)
+
+
 def pending_cards():
-    """{stem: base blob} for every accepted card not yet published."""
+    """{stem: meta} for every accepted card not yet published."""
     out = {}
     if os.path.isdir(PENDING):
         for f in os.listdir(PENDING):
-            if f.endswith(".md") and os.path.exists(os.path.join(PENDING, f[:-3] + ".base")):
-                out[f[:-3]] = open(os.path.join(PENDING, f[:-3] + ".base"), encoding="utf-8").read().strip()
+            meta = os.path.join(PENDING, f[:-3] + ".json")
+            if f.endswith(".md") and os.path.exists(meta):
+                try:
+                    out[f[:-3]] = json.load(open(meta, encoding="utf-8"))
+                except ValueError:
+                    pass
     return out
 
 
 def drop_pending(stem):
-    for ext in (".md", ".base"):
+    for ext in (".md", ".json"):
         p = os.path.join(PENDING, stem + ext)
         if os.path.exists(p):
             os.remove(p)
 
 
-def publish(stems, sha, log):
+def mark(log, stem, **kw):
+    for e in log:
+        if e.get("stem") == stem and e.get("result") == "written" and not e.get("published"):
+            e.update(kw)
+
+
+def open_pr(branch, body_file):
+    """The PR's url, '' when gh failed.  An already open PR for the branch counts as opened."""
+    try:
+        r = subprocess.run(["gh", "pr", "create", "--repo", "StevenLShafer/stanpumpR", "--base", "master", "--head", branch,
+                            "--title", "Paper digests: variability and interactions re-read %s" % branch.split("digests-")[-1],
+                            "--body-file", body_file], capture_output=True, text=True, timeout=180)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        say("cards: PULL REQUEST NOT OPENED for %s (%s); a later run tries again" % (branch, str(e)[:200]))
+        return ""
+    if r.returncode == 0:
+        return (r.stdout.strip().splitlines() or [branch])[-1]
+    if re.search(r"already exists", (r.stderr or "") + (r.stdout or ""), re.I):
+        return "(already open)"
+    say("cards: PULL REQUEST NOT OPENED for %s (%s); a later run tries again" % (branch, (r.stderr or r.stdout).strip()[:200]))
+    return ""
+
+
+def retry_prs(log):
+    """Open the PR of any branch this runner pushed whose PR was not opened: a push proves the branch, not the PR."""
+    for branch in sorted({e["published"] for e in log if e.get("published") and not e.get("pr")}):
+        body = os.path.join(RUNS, branch.split("digests-")[-1] + "-pr.md")
+        if not os.path.exists(body):
+            with open(body, "w", encoding="utf-8") as f:
+                f.write("Paper digests: variability and interactions re-read by _build/reread_run.py.\n\n"
+                        "🤖 Generated with [Claude Code](https://claude.com/claude-code)\n")
+        url = open_pr(branch, body)
+        if url:
+            for e in log:
+                if e.get("published") == branch:
+                    e["pr"] = url
+            save_log(log)
+            say("cards: opened %s for %s" % (url, branch))
+
+
+def publish(stems, log):
     """Push the pending cards in `stems` as one commit on origin/master and open its PR.  Returns the branch or None.
 
-    Built from the saved texts alone, in a private index: neither the shared worktree nor its index is read or
-    touched.  A card whose master blob is no longer the one it was checked against is left out and dropped."""
+    Built from the saved texts alone, in a private index, at ONE resolved master commit.  Each text is verified to be
+    the exact bytes that passed (its sha256) and is checked again against master's card at that commit; a card whose
+    master blob is no longer the one it was checked against is dropped, to be read again.  The log records the push
+    before the pending files are removed, so an interruption cannot publish the same card twice."""
+    rev = resolve_master()
     keep = []
     for s in stems:
-        base = open(os.path.join(PENDING, s + ".base"), encoding="utf-8").read().strip()
-        _, now = master_card(s)
-        if now != base:
-            say("     %s: master's card changed after the re-read; not published, to be read again" % s)
+        meta = json.load(open(os.path.join(PENDING, s + ".json"), encoding="utf-8"))
+        text = open(os.path.join(PENDING, s + ".md"), encoding="utf-8").read()
+        master_text, now = master_card(s, rev)
+        why = ""
+        if sha256(text) != meta.get("sha256"):
+            why = "the pending text is not the text that passed the check"
+        elif now != meta.get("base"):
+            why = "master's card changed after the re-read"
+        else:
+            try:
+                why = check_reread(master_text, text, meta.get("focus", "both"))
+            except Exception as e:
+                why = "the check could not read the card (%s)" % e
+        if why:
+            say("     %s: not published (%s); to be read again" % (s, why))
             drop_pending(s)
-            for e in log:
-                if e.get("stem") == s and e.get("result") == "written" and not e.get("published"):
-                    e["result"] = "superseded: master's card changed before publication"
+            mark(log, s, result="superseded: " + why)
             save_log(log)
             continue
         keep.append(s)
     if not keep:
         say("cards: nothing to publish")
         return None
-    idx = os.path.join(HERE, "digest_runs", "reread.index")
+    idx = os.path.join(RUNS, "reread.index")
     env = dict(os.environ, GIT_INDEX_FILE=idx)
 
-    def g(*a, **k):
-        return subprocess.run(["git", "-C", cards.TREE] + list(a), capture_output=True, text=True, env=env, **k)
+    def g(*a):
+        return subprocess.run(["git", "-C", cards.TREE] + list(a), capture_output=True, text=True, env=env)
+    named = ", ".join(keep[:12]) + (", ..." if len(keep) > 12 else "")
+    body = ("Paper digests: variability and interactions re-read (%s)\n\n"
+            "Written by _build/reread_run.py on stanpumpR master %s. Each card's ### Variability and\n"
+            "### Interactions subsections were completed from its PDF and supplements; nothing else in a card\n"
+            "changed (checked against master's text at that commit). Cards: %s\n\n"
+            "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n" % (stamp, rev[:9], named))
+    msg = os.path.join(RUNS, stamp + "-commit.txt")
+    with open(msg, "w", encoding="utf-8") as f:
+        f.write(body)
     try:
-        if g("read-tree", "origin/master").returncode:
-            say("cards: could not read origin/master's tree; nothing published")
+        if g("read-tree", rev).returncode:
+            say("cards: could not read master's tree; nothing published")
             return None
         for s in keep:
             blob = g("hash-object", "-w", os.path.join(PENDING, s + ".md")).stdout.strip()
@@ -335,46 +468,44 @@ def publish(stems, sha, log):
                 say("cards: could not stage %s; nothing published" % s)
                 return None
         tree = g("write-tree").stdout.strip()
-        named = ", ".join(keep[:12]) + (", ..." if len(keep) > 12 else "")
-        body = ("Paper digests: variability and interactions re-read (%s)\n\n"
-                "Written by _build/reread_run.py against stanpumpR master %s. Each card's ### Variability and\n"
-                "### Interactions subsections were completed from its PDF and supplements; nothing else in a card\n"
-                "changed (checked against master's text). Cards: %s\n\n"
-                "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n" % (stamp, sha, named))
-        msg = os.path.join(RUNS, stamp + "-commit.txt")
-        with open(msg, "w", encoding="utf-8") as f:
-            f.write(body)
-        head = g("commit-tree", tree, "-p", "origin/master", "-F", msg).stdout.strip()
-        if not tree or not head:
+        head = g("commit-tree", tree, "-p", rev, "-F", msg).stdout.strip() if tree else ""
+        if not head:
             say("cards: could not build the commit; nothing published")
             return None
     finally:
         if os.path.exists(idx):
             os.remove(idx)
+    touch_lock()                               # still ours, or stop before pushing
     branch = cards.PUSH_PREFIX + stamp
     r = cards.git("push", "-q", "origin", head + ":refs/heads/" + branch)
     if r.returncode:
         say("cards: PUSH FAILED (%s); the cards stay pending in %s for the next run" % (r.stderr.strip()[:200], PENDING))
         return None
     for s in keep:
+        mark(log, s, published=branch)
+    save_log(log)                              # recorded BEFORE the pending files go
+    for s in keep:
         drop_pending(s)
-        for e in log:
-            if e.get("stem") == s and e.get("result") == "written" and not e.get("published"):
-                e["published"] = branch
-    save_log(log)
     say("cards: pushed %s (%d card(s))" % (branch, len(keep)))
     pr_body = os.path.join(RUNS, stamp + "-pr.md")
     with open(pr_body, "w", encoding="utf-8") as f:
         f.write(body.split("Co-Authored-By:")[0].rstrip() + "\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n")
-    try:
-        r = subprocess.run(["gh", "pr", "create", "--repo", "StevenLShafer/stanpumpR", "--base", "master", "--head", branch,
-                            "--title", "Paper digests: variability and interactions re-read %s" % stamp,
-                            "--body-file", pr_body], capture_output=True, text=True, timeout=180)
-        say("cards: opened %s" % (r.stdout.strip().splitlines() or ["(no url)"])[-1] if r.returncode == 0
-            else "cards: PULL REQUEST NOT OPENED (%s); the branch %s is pushed" % ((r.stderr or r.stdout).strip()[:200], branch))
-    except (OSError, subprocess.TimeoutExpired) as e:
-        say("cards: PULL REQUEST NOT OPENED (%s); the branch %s is pushed" % (str(e)[:200], branch))
+    url = open_pr(branch, pr_body)
+    if url:
+        for e in log:
+            if e.get("published") == branch:
+                e["pr"] = url
+        save_log(log)
+        say("cards: opened %s" % url)
     return branch
+
+
+def choose(rows, log, pend):
+    """The rows to read: not published, not pending, and (without --retry) not already tried."""
+    retry = "--retry" in args
+    done = {e["stem"] for e in log if e.get("published") or (e.get("result") and e.get("result") != "written"
+                                                              and not e["result"].startswith("superseded") and not retry)}
+    return done, [r for r in rows if r["stem"] not in done and r["stem"] not in pend][:cap]
 
 
 def main():
@@ -384,16 +515,10 @@ def main():
             raise SystemExit("reread_run: %s has focus %r; it must be one of %s" % (r.get("stem"), r.get("focus"), FOCI))
     log = load_log()
     pend = pending_cards()
-    # Done is PUBLISHED.  A card already tried is not tried again, whatever came of it, so that a card whose re-read is
-    # rejected or leaves it unchanged cannot hold the front of every later run; --retry tries again the ones that were
-    # not written.  A card pending publication is published, not re-read.
-    retry = "--retry" in args
-    done = {e["stem"] for e in log if e.get("published") or (e.get("result") and e.get("result") != "written"
-                                                              and not e["result"].startswith("superseded") and not retry)}
-    todo = [r for r in rows if r["stem"] not in done and r["stem"] not in pend][:cap]
+    done, todo = choose(rows, log, pend)
     print("reread_run: %d in the list, %d done, %d pending publication, %d to read this run"
           % (len(rows), len(done & {r["stem"] for r in rows}), len(pend), len(todo)))
-    if dry or not (todo or pend):
+    if dry or not (todo or pend or any(e.get("published") and not e.get("pr") for e in log)):
         for r in todo:
             print("  %s  %s" % (r["stem"], r["focus"]))
         return
@@ -401,20 +526,23 @@ def main():
     written = []
     try:
         say("# Unattended re-read run %s\n" % stamp)
-        if cards.git("fetch", "origin", "--prune", "-q").returncode:
-            raise SystemExit("reread_run: cannot fetch origin")
-        sha = cards.git("rev-parse", "--short", "origin/master").stdout.strip()
-        readme = cards.git("show", "origin/master:%s/README.md" % CARD_DIR).stdout
-        waiting = cards.unmerged_cards()
-        base_prompt = open(os.path.join(HERE, "reread_agent_prompt.md"), encoding="utf-8").read()
-        os.makedirs(PENDING, exist_ok=True)
+        # Publication needs no model: what an earlier run left pending goes first, so an authentication failure below
+        # cannot strand it, and a card dropped as superseded can be read again in this same run (CodeRabbit, #1306).
+        retry_prs(log)
         if pend:
             say("publishing %d card(s) left pending by an earlier run: %s" % (len(pend), ", ".join(sorted(pend))))
-        say("master %s, %d card(s) to read, models %s\n" % (sha, len(todo), " -> ".join(MODEL_CHAIN)))
+            publish(sorted(pend), log)
+            pend = pending_cards()
+            done, todo = choose(rows, log, pend)
+        rev = resolve_master()
+        readme = cards.git("show", "%s:%s/README.md" % (rev, CARD_DIR)).stdout
+        waiting = cards.unmerged_cards()
+        base_prompt = open(os.path.join(HERE, "reread_agent_prompt.md"), encoding="utf-8").read()
+        say("master %s, %d card(s) to read, models %s\n" % (rev[:9], len(todo), " -> ".join(MODEL_CHAIN)))
         for n, r in enumerate(todo, 1):
             stem, focus = r["stem"], r["focus"]
-            entry = {"stem": stem, "focus": focus, "run": stamp, "master": sha}
-            before, blob = master_card(stem)
+            entry = {"stem": stem, "focus": focus, "run": stamp, "master": rev[:9]}
+            before, blob = master_card(stem, rev)
             if not before:
                 entry["result"] = "no card on master"
             elif stem in waiting:
@@ -461,23 +589,19 @@ def main():
                     break
                 say("     %s: refused on %s; trying the next model" % (stem, model))
             if result == "written":
-                with open(os.path.join(PENDING, stem + ".md"), "w", encoding="utf-8", newline="") as f:
-                    f.write(after)
-                with open(os.path.join(PENDING, stem + ".base"), "w", encoding="utf-8") as f:
-                    f.write(blob)
+                save_pending(stem, after, blob, focus)
                 written.append(stem)
             entry.update(result=result, model=model, minutes=mins)
             log.append(entry)
             save_log(log)
             say("%3d. %s (%s, %s, %.1f min): %s" % (n, stem, focus, model, mins, result))
         say("")
-        branch = publish(sorted(set(pending_cards())), sha, log)
+        branch = publish(sorted(pending_cards()), log)
         say("re-read run done: %d of %d written this run%s" % (len(written), len(todo),
                                                             (", pushed as " + branch) if branch else ""))
     finally:
         try:
-            held = json.load(open(LOCK, encoding="utf-8"))
-            if held.get("pid") == os.getpid():
+            if own_lock():
                 os.remove(LOCK)
         except Exception:
             pass
