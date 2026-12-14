@@ -211,9 +211,21 @@ he built the models with.
   The `group` machinery below was built on that paper and keeps its whole
   purpose for the populations; what it no longer does is review two drugs
   side by side. The example shipped with the tab is unaffected: it is a
-  one-drug fictional paper, "exampleol", with no groups at all. Whether
-  the tab should still be able to review the editorial itself, which is
-  Shafer's own, is his to say.
+  one-drug fictional paper, "exampleol", with no groups at all.
+
+  Shafer, 2026-12-13, told that his own editorial is among the papers his
+  rule refuses: "Yes, it does violate it.  And I support that decision --
+  we haven't adequately validated a 2 drug paper.  My Duzitol paper is
+  straightforward, because the tables are not ambiguous.  However, we
+  can't tell how others might scramble their tables.  We have a lot of
+  validation for single papers, enough so that I'm comfortable asserting
+  that single paper review does a reasonably expert job at reading PK
+  papers.  Not perfect, but humans aren't perfect either.  It's a good
+  peer review of a paper."  So the refusal is not a gap to be closed
+  later: it is the edge of what has been validated, and a paper whose
+  tables are unambiguous is refused along with the rest because the tab
+  cannot tell the two apart from the inside.  Do not reopen it by making
+  an exception for a paper that looks clear.
 
 - **Several models.** Every parameter, derived quantity, regimen and
   figure series carries a `group` (the model it belongs to; empty when the
