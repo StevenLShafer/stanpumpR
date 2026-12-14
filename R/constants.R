@@ -228,6 +228,13 @@ MAX_ALBUMIN <- 6
 MIN_AST <- 1
 MAX_AST <- 5000
 
+# Each covariate's units, as its own selector spells them, keyed by the
+# factor that selector holds (covariateRangeMessage()).  The first is the
+# app's own unit, which a factor outside the list falls back to.
+AGE_UNIT_LABELS    <- list("1" = "yr", "0.08333333" = "mo")
+WEIGHT_UNIT_LABELS <- list("1" = "kg", "0.453592" = "lb")
+HEIGHT_UNIT_LABELS <- list("1" = "cm", "2.54" = "in")
+
 MIN_AGE <- 0
 MAX_AGE <- 90
 # The youngest age the adult-fitted covariate terms see.  Several models carry
@@ -244,8 +251,16 @@ MAX_AGE <- 90
 ADULT_AGE_TERM_FLOOR <- 18
 MIN_WEIGHT <- 0.1
 MAX_WEIGHT <- 500
-MIN_HEIGHT <- 10
-MAX_HEIGHT <- 200
+# Centimetres.  20 cm is below the shortest extremely premature infant and
+# 250 cm above the tallest adult recorded, so neither bound refuses a
+# patient; they were 10 and 200, which is not a person at one end and
+# refuses real adults at the other (Steven L. Shafer, 2026-12-13, of the
+# message that named them: "I think I wrote that quite arbitrarily. Let's
+# pick reasonable units in centimeters, and give the unit").  A value
+# outside them is refused by checkNumericCovariates(), whose message says
+# the bounds in the unit the box is showing.
+MIN_HEIGHT <- 20
+MAX_HEIGHT <- 250
 
 # default variables
 defaultAge <- 50
