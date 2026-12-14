@@ -1,0 +1,278 @@
+# The literature corpus of a drug class: every PubMed record a model of the
+# class might need, keyed by PMID, with the topics it bears on and whether
+# stanpumpR's archive already has a card for it.
+#
+# Steven L. Shafer, 2026-12-14: an "aspirational" list for a manuscript corpus
+# that deeply captures existing knowledge of drug pharmacology, built from
+# PubMed queries; the pilot is the antiseizure drugs.  Everything in it is a
+# lead to a paper, never a value: it is built from titles and indexing, not
+# from reading, and a number enters stanpumpR only after it is read in the
+# paper (docs/adding-a-drug.md).
+#
+# Usage (from the repository's root):
+#   Rscript --vanilla data-raw/literatureCorpus.R antiseizure
+# Writes docs/literature-corpus/<class>/.  Needs eutils.ncbi.nlm.nih.gov; NCBI
+# allows three requests a second without a key, which is kept to.  The search
+# is dated: a rerun finds what PubMed has indexed since, so the date it ran is
+# written into the summary.
+#
+# Not used for anything: no paper by Gideon Koren (AGENTS.md); a record of his
+# is listed with koren = TRUE so that it is never obtained, never silently.
+
+suppressPackageStartupMessages(library(jsonlite))
+`%||%` <- function(a, b) if (is.null(a) || !length(a)) b else a
+args <- commandArgs(trailingOnly = TRUE)
+class <- if (length(args) >= 1) args[1] else "antiseizure"
+repo <- normalizePath(if (length(args) >= 2) args[2] else ".", mustWork = TRUE)
+source(file.path(repo, "data-raw", "crossCheckHelpers.R"))
+outDir <- file.path(repo, "docs", "literature-corpus", class)
+dir.create(outDir, recursive = TRUE, showWarnings = FALSE)
+
+# ---- the class ------------------------------------------------------------------
+
+# Each drug: the names a title or abstract uses for it.  The antiseizure list is
+# inst/extdata/antiseizureRegistry.csv's moieties, every FDA-approved
+# US-available antiseizure ingredient, less corticotropin (no PK to model).
+CLASSES <- list(antiseizure = list(
+  acetazolamide = "acetazolamide", brivaracetam = "brivaracetam",
+  cannabidiol = c("cannabidiol", "Epidiolex"), carbamazepine = "carbamazepine",
+  cenobamate = "cenobamate", clobazam = "clobazam", clonazepam = "clonazepam",
+  diazepam = "diazepam", valproate = c("valproate", "valproic acid", "divalproex"),
+  eslicarbazepine = "eslicarbazepine", ethosuximide = "ethosuximide",
+  everolimus = "everolimus", felbamate = "felbamate", fenfluramine = "fenfluramine",
+  fosphenytoin = "fosphenytoin", gabapentin = "gabapentin", ganaxolone = "ganaxolone",
+  lacosamide = "lacosamide", lamotrigine = "lamotrigine", levetiracetam = "levetiracetam",
+  lorazepam = "lorazepam", methsuximide = c("methsuximide", "mesuximide"),
+  midazolam = "midazolam", oxcarbazepine = "oxcarbazepine", pentobarbital = "pentobarbital",
+  perampanel = "perampanel", phenobarbital = c("phenobarbital", "phenobarbitone"),
+  phenytoin = "phenytoin", pregabalin = "pregabalin", primidone = "primidone",
+  rufinamide = "rufinamide", stiripentol = "stiripentol", tiagabine = "tiagabine",
+  topiramate = "topiramate", vigabatrin = "vigabatrin", zonisamide = "zonisamide"))
+# A drug whose literature is mostly about another use is searched within that
+# use: everolimus within tuberous sclerosis and epilepsy, the benzodiazepines and
+# the barbiturates within seizures, so that midazolam's thousands of anaesthesia
+# and CYP3A-probe papers do not swamp the class (they belong to the anaesthesia
+# corpus).
+CONTEXT <- list(antiseizure = c(
+  everolimus = "(epilep*[tiab] OR seizure*[tiab] OR \"tuberous sclerosis\"[tiab])",
+  diazepam = "(epilep*[tiab] OR seizure*[tiab] OR \"status epilepticus\"[tiab])",
+  lorazepam = "(epilep*[tiab] OR seizure*[tiab] OR \"status epilepticus\"[tiab])",
+  midazolam = "(epilep*[tiab] OR seizure*[tiab] OR \"status epilepticus\"[tiab])",
+  pentobarbital = "(epilep*[tiab] OR seizure*[tiab] OR \"status epilepticus\"[tiab])",
+  acetazolamide = "(epilep*[tiab] OR seizure*[tiab])",
+  fenfluramine = "(epilep*[tiab] OR seizure*[tiab] OR Dravet[tiab] OR Lennox[tiab])",
+  cannabidiol = "(epilep*[tiab] OR seizure*[tiab] OR Dravet[tiab] OR Lennox[tiab] OR pharmacokinetic*[tiab])"))
+
+# ---- the topics -------------------------------------------------------------------
+
+HUMAN <- "NOT (animals[mh] NOT humans[mh])"
+PK <- paste0("(pharmacokinetics[mh] OR pharmacokinetic*[tiab] OR clearance[tiab] OR ",
+             "\"volume of distribution\"[tiab] OR half-life[tiab] OR bioavailability[tiab])")
+# Most topics are asked within pharmacokinetics; genetics, the QT interval and
+# monitoring are of interest in themselves (Shafer, 2026-12-14: genetic factors
+# on response and safety too, and hERG).
+TOPICS <- c(
+  popPK = paste0("(\"population pharmacokinetic*\"[tiab] OR NONMEM[tiab] OR ",
+                 "\"nonlinear mixed effect*\"[tiab] OR \"mixed-effects model*\"[tiab] OR popPK[tiab])"),
+  pk = PK,
+  interaction = paste0(PK, " AND (\"drug interactions\"[mh] OR \"drug interaction*\"[tiab] OR ",
+                       "\"drug-drug\"[tiab] OR coadministration[tiab] OR co-administration[tiab] OR ",
+                       "concomitant[tiab] OR inducer*[tiab] OR induction[tiab] OR inhibition[tiab])"),
+  supplementFood = paste0(PK, " AND (herbal[tiab] OR \"dietary supplement*\"[tiab] OR ",
+                          "\"dietary supplements\"[mh] OR grapefruit[tiab] OR \"St John*\"[tiab] OR ",
+                          "hypericum[tiab] OR ginkgo[tiab] OR \"food effect*\"[tiab] OR fed[tiab] OR ",
+                          "\"high-fat\"[tiab] OR alcohol[tiab] OR smok*[tiab])"),
+  genetic = paste0("(pharmacogenetics[mh] OR pharmacogenomic*[tiab] OR polymorphism*[tiab] OR ",
+                   "genotype*[tiab] OR allele*[tiab] OR \"HLA-B\"[tiab] OR CYP2C9[tiab] OR ",
+                   "CYP2C19[tiab] OR CYP3A5[tiab] OR UGT1A4[tiab] OR UGT2B7[tiab] OR ABCB1[tiab])"),
+  pregnancy = paste0(PK, " AND (pregnancy[mh] OR pregnan*[tiab] OR postpartum[tiab] OR lactation[tiab])"),
+  pediatric = paste0(PK, " AND (infant[mh] OR child[mh] OR neonat*[tiab] OR pediatric*[tiab] OR ",
+                     "paediatric*[tiab] OR adolescen*[tiab])"),
+  elderly = paste0(PK, " AND (elderly[tiab] OR \"older adult*\"[tiab] OR geriatric*[tiab] OR \"aged, 80 and over\"[mh])"),
+  organImpairment = paste0(PK, " AND (\"renal insufficiency\"[mh] OR \"renal impairment\"[tiab] OR ",
+                           "\"kidney failure\"[tiab] OR dialysis[tiab] OR hemodialysis[tiab] OR ",
+                           "haemodialysis[tiab] OR \"hepatic impairment\"[tiab] OR \"liver cirrhosis\"[mh] OR ",
+                           "\"critically ill\"[tiab] OR ECMO[tiab] OR obes*[tiab])"),
+  # Steven L. Shafer, 2026-12-14: the antiseizure drugs "interact with many
+  # drugs, and also induce / inhibit their own metabolism"; this corpus is the
+  # database for a pharmacokinetic interaction engine built from differential
+  # equations.  Autoinduction is often not called an interaction, and the
+  # constants a mechanistic model is parameterised with (Ki, Km and Vmax,
+  # kinact, an inducer's EC50 and Emax) come mostly from human in-vitro systems,
+  # which the pharmacokinetic anchor would drop.
+  autoinduction = paste0("(autoinduction[tiab] OR auto-induction[tiab] OR autoinduc*[tiab] OR ",
+                         "\"self-induction\"[tiab] OR \"time-dependent clearance\"[tiab] OR ",
+                         "\"time-dependent pharmacokinetic*\"[tiab] OR \"enzyme induction\"[mh] OR ",
+                         "\"mechanism-based inhibition\"[tiab] OR \"time-dependent inhibition\"[tiab])"),
+  enzymeKinetics = paste0("(\"inhibition constant\"[tiab] OR Ki[tiab] OR kinact[tiab] OR ",
+                          "\"Michaelis-Menten\"[tiab] OR Km[tiab] OR Vmax[tiab] OR ",
+                          "\"microsomes, liver\"[mh] OR \"liver microsomes\"[tiab] OR ",
+                          "\"human hepatocytes\"[tiab] OR \"recombinant CYP*\"[tiab] OR ",
+                          "\"recombinant UGT*\"[tiab] OR \"in vitro-in vivo extrapolation\"[tiab] OR ",
+                          "IVIVE[tiab] OR PBPK[tiab] OR \"physiologically based\"[tiab])"),
+  monitoring = paste0("(\"drug monitoring\"[mh] OR \"therapeutic drug monitoring\"[tiab] OR ",
+                      "\"reference range*\"[tiab] OR \"therapeutic range*\"[tiab] OR \"serum concentration*\"[tiab])"),
+  qtHerg = "(\"long QT syndrome\"[mh] OR QT[tiab] OR QTc[tiab] OR hERG[tiab] OR torsade*[tiab])")
+# A record's priority: a population model first, then what a model would need
+# beyond its typical patient, then the rest.
+WEIGHT <- c(popPK = 4, pk = 1, interaction = 2, supplementFood = 2, genetic = 2, pregnancy = 2,
+            pediatric = 2, elderly = 1, organImpairment = 2, autoinduction = 2, enzymeKinetics = 2,
+            monitoring = 1, qtHerg = 1)
+
+# ---- E-utilities --------------------------------------------------------------------
+
+EUTILS <- "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/"
+lastCall <- 0
+eutils <- function(what, body) {
+  wait <- 0.36 - (as.numeric(Sys.time()) - lastCall)
+  if (wait > 0) Sys.sleep(wait)
+  for (attempt in 1:5) {
+    out <- tryCatch({
+      h <- curl::new_handle()
+      curl::handle_setform(h, .list = lapply(c(body, tool = "stanpumpR", retmode = "json"), as.character))
+      r <- curl::curl_fetch_memory(paste0(EUTILS, what), handle = h)
+      if (r$status_code != 200) stop("HTTP ", r$status_code)
+      fromJSON(rawToChar(r$content), simplifyVector = FALSE)
+    }, error = function(e) e)
+    lastCall <<- as.numeric(Sys.time())
+    if (!inherits(out, "error")) return(out)
+    Sys.sleep(2^attempt)
+  }
+  stop("E-utilities failed: ", conditionMessage(out))
+}
+# Every PMID of a query: esearch returns at most 9,999 a call, so a larger set
+# is split by publication year.
+searchAll <- function(term) {
+  n <- as.integer(eutils("esearch.fcgi", list(db = "pubmed", term = term, retmax = 0))$esearchresult$count)
+  if (n == 0) return(character())
+  if (n < 9999)
+    return(unlist(eutils("esearch.fcgi", list(db = "pubmed", term = term, retmax = 9999))$esearchresult$idlist))
+  spans <- list(c(1800, 1989), c(1990, 1999), c(2000, 2009), c(2010, 2015), c(2016, 2020), c(2021, 3000))
+  unlist(lapply(spans, function(s) searchAll(sprintf("(%s) AND %d:%d[dp]", term, s[1], s[2]))))
+}
+drugTerm <- function(names) paste0("(", paste0("\"", names, "\"[tiab]", collapse = " OR "), ")")
+
+# ---- search --------------------------------------------------------------------------
+
+drugs <- CLASSES[[class]]
+context <- CONTEXT[[class]]
+hits <- list()
+counts <- list()
+for (d in names(drugs)) {
+  base <- drugTerm(drugs[[d]])
+  if (!is.null(context) && d %in% names(context)) base <- paste(base, "AND", context[[d]])
+  base <- paste(base, HUMAN)
+  row <- c(drug = d)
+  for (t in names(TOPICS)) {
+    ids <- searchAll(paste(base, "AND", TOPICS[[t]]))
+    row[t] <- length(ids)
+    if (length(ids)) hits[[length(hits) + 1]] <- data.frame(pmid = ids, drug = d, topic = t,
+                                                            stringsAsFactors = FALSE)
+  }
+  counts[[d]] <- row
+  message(d, ": ", paste(names(row)[-1], row[-1], sep = "=", collapse = " "))
+}
+hits <- unique(do.call(rbind, hits))
+counts <- as.data.frame(do.call(rbind, counts), stringsAsFactors = FALSE)
+for (t in names(TOPICS)) counts[[t]] <- as.integer(counts[[t]])
+
+# ---- what each record is ---------------------------------------------------------------
+
+pmids <- unique(hits$pmid)
+message("fetching ", length(pmids), " records")
+meta <- list()
+for (chunk in split(pmids, ceiling(seq_along(pmids) / 200))) {
+  res <- eutils("esummary.fcgi", list(db = "pubmed", id = paste(chunk, collapse = ",")))$result
+  for (id in res$uids) {
+    r <- res[[id]]
+    ids <- r$articleids
+    doi <- vapply(ids, function(a) if (identical(a$idtype, "doi")) a$value else NA_character_, character(1))
+    pmc <- vapply(ids, function(a) if (identical(a$idtype, "pmc")) a$value else NA_character_, character(1))
+    authors <- vapply(r$authors, function(a) a$name %||% "", character(1))
+    meta[[id]] <- data.frame(
+      pmid = id, year = substr(r$pubdate %||% "", 1, 4),
+      firstAuthor = if (length(authors)) authors[1] else "",
+      koren = any(grepl("^Koren G\\b", authors)),
+      title = substr(r$title %||% "", 1, 300), journal = r$source %||% "",
+      pubtypes = paste(unlist(r$pubtype), collapse = "; "),
+      doi = normaliseDoi(na.omit(doi)[1]), pmcid = na.omit(pmc)[1] %||% NA_character_,
+      stringsAsFactors = FALSE)
+  }
+}
+meta <- do.call(rbind, meta)
+
+# ---- what stanpumpR already has --------------------------------------------------------
+
+cards <- readDigestCards(repo)
+pending <- read.csv(file.path(repo, "papers", "pending-work.csv"), stringsAsFactors = FALSE)
+nlmixrCsv <- function(f) read.csv(file.path(repo, "docs", "nlmixr2lib", f), stringsAsFactors = FALSE)
+# A paper nlmixr2lib transcribed: one it shares with stanpumpR (by its card) or
+# one on a library drug that has no card yet.
+nlmixr <- unique(c(cards$pmid[cards$stem %in% nlmixrCsv("shared-papers.csv")$card],
+                   nlmixrCsv("candidate-papers.csv")$pmid))
+
+by <- split(hits, hits$pmid)
+corpus <- data.frame(
+  pmid = names(by),
+  drugs = vapply(by, function(h) paste(sort(unique(h$drug)), collapse = ";"), character(1)),
+  topics = vapply(by, function(h) paste(names(TOPICS)[names(TOPICS) %in% h$topic], collapse = ";"),
+                  character(1)),
+  score = vapply(by, function(h) sum(WEIGHT[unique(h$topic)]), numeric(1)),
+  stringsAsFactors = FALSE)
+corpus <- merge(corpus, meta, by = "pmid", all.x = TRUE)
+corpus$review <- grepl("Review|Meta-Analysis|Systematic", corpus$pubtypes)
+corpus$caseReport <- grepl("Case Reports", corpus$pubtypes)
+corpus$card <- cards$stem[match(corpus$pmid, cards$pmid)]
+noCard <- is.na(corpus$card) & !is.na(corpus$doi)
+corpus$card[noCard] <- cards$stem[match(corpus$doi[noCard], cards$doi)]
+corpus$pendingWork <- corpus$pmid %in% as.character(pending$pmid)
+corpus$nlmixr2lib <- corpus$pmid %in% as.character(nlmixr)
+corpus <- corpus[order(-corpus$score, corpus$pmid), ]
+cols <- c("pmid", "doi", "pmcid", "year", "firstAuthor", "title", "journal", "drugs", "topics",
+          "score", "review", "caseReport", "koren", "card", "pendingWork", "nlmixr2lib", "pubtypes")
+corpus <- corpus[, cols]
+rownames(corpus) <- NULL
+utils::write.csv(corpus, file.path(outDir, "corpus.csv"), row.names = FALSE, na = "")
+
+# By drug and topic: how many records PubMed holds, and how many have a card.
+carded <- hits$pmid %in% corpus$pmid[!is.na(corpus$card)]
+coverage <- counts
+for (t in names(TOPICS)) coverage[[paste0(t, "_carded")]] <- vapply(coverage$drug, function(d)
+  sum(carded[hits$drug == d & hits$topic == t]), integer(1))
+coverage$records <- vapply(coverage$drug, function(d) length(unique(hits$pmid[hits$drug == d])), integer(1))
+coverage$carded <- vapply(coverage$drug, function(d)
+  length(unique(hits$pmid[hits$drug == d & carded])), integer(1))
+utils::write.csv(coverage, file.path(outDir, "coverage.csv"), row.names = FALSE)
+
+# The first papers to obtain: a population model, or two of the topics a model
+# needs beyond its typical patient, with no card, not a case report, not Koren.
+toObtain <- corpus[is.na(corpus$card) & !corpus$koren & !corpus$caseReport &
+                     (grepl("popPK", corpus$topics) | corpus$score >= 5), ]
+utils::write.csv(toObtain, file.path(outDir, "to-obtain.csv"), row.names = FALSE, na = "")
+
+today <- format(Sys.Date())
+md <- c(
+  sprintf("# The %s literature corpus", class), "",
+  sprintf("Generated by `data-raw/literatureCorpus.R %s` on %s from PubMed's E-utilities. Do not edit by hand;", class, today),
+  "rerun the script. Every row is a lead to a paper, never a value: the corpus is built from titles and",
+  "indexing, not from reading, and a number enters stanpumpR only after it is read in the paper.", "",
+  "## Counts", "",
+  sprintf("- Records: %d, for %d drugs. With a digest card: %d. In nlmixr2lib: %d. Reviews: %d. Case reports: %d.",
+          nrow(corpus), nrow(counts), sum(!is.na(corpus$card)), sum(corpus$nlmixr2lib),
+          sum(corpus$review), sum(corpus$caseReport)),
+  sprintf("- Population models (`popPK`): %d, of which %d have a card.",
+          sum(grepl("popPK", corpus$topics)), sum(grepl("popPK", corpus$topics) & !is.na(corpus$card))),
+  sprintf("- First to obtain (`to-obtain.csv`: a population model, or a score of 5 or more, with no card, no case report): %d.",
+          nrow(toObtain)),
+  sprintf("- By Gideon Koren, listed and never to be used: %d.", sum(corpus$koren)), "",
+  "## By drug", "",
+  "Records PubMed holds for each topic, and in brackets how many of them have a digest card.", "",
+  paste0("| drug | records | ", paste(names(TOPICS), collapse = " | "), " |"),
+  paste0("|", paste(rep("---", length(TOPICS) + 2), collapse = "|"), "|"),
+  vapply(seq_len(nrow(coverage)), function(i) paste0(
+    "| ", coverage$drug[i], " | ", coverage$records[i], " (", coverage$carded[i], ") | ",
+    paste(sprintf("%d (%d)", unlist(coverage[i, names(TOPICS)]),
+                  unlist(coverage[i, paste0(names(TOPICS), "_carded")])), collapse = " | "), " |"),
+    character(1)), "")
+writeLines(md, file.path(outDir, "summary.md"), useBytes = TRUE)
+message("wrote ", outDir)
