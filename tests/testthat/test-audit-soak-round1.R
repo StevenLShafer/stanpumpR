@@ -421,6 +421,42 @@ test_that("an emptied Procedure start does not strip the stamp's reference", {
   })
 })
 
+test_that("an edit committed while the start is blank is still re-rendered", {
+  # Both ends of the stamp use the last READABLE start.  Rebasing towards the
+  # box's current contents was skipped while it was blank, the stale string
+  # was stored, and setting the start back to the value lastProcedureStart
+  # already held left the observer nothing to do -- so the dose kept a time
+  # that meant something else (CodeRabbit on PR 1329).
+  skip_if_not_installed("shiny")
+  oldConfig <- .sprglobals$config
+  .sprglobals$config <- DEFAULT_CONFIG
+  on.exit(.sprglobals$config <- oldConfig, add = TRUE)
+  shiny::testServer(app_server, {
+    do.call(session$setInputs, bayesInputs)
+    session$env$setDoseTable(
+      data.frame(Drug = "propofol", Time = "08:30", Dose = "1", Units = "mg",
+                 stringsAsFactors = FALSE),
+      timeFormat("minutes", "clock"))
+    session$flushReact()
+    session$setInputs(referenceTime = "07:30")
+    session$flushReact()
+    # the start is cleared, and an edit arrives from the grid as it was
+    # before the rebased rows reached it
+    session$setInputs(referenceTime = "")
+    session$flushReact()
+    stale <- data.frame(Drug = "propofol", Time = "08:30", Dose = "4", Units = "mg",
+                        stringsAsFactors = FALSE)
+    session$env$storeGridEdit(stale, timeFormat("minutes", "clock"), "08:00")
+    session$flushReact()
+    # and the start is put back to what it already was
+    session$setInputs(referenceTime = "07:30")
+    session$flushReact()
+    draft <- session$env$doseTableDraft()
+    expect_equal(as.character(draft$Dose[1]), "4")
+    expect_equal(displayTimeToMinutes(draft$Time[1], "07:30", "minutes"), 30)
+  })
+})
+
 test_that("the grid stamp carries the start only where a start is shown", {
   clock <- doseGridRowsMessage(data.frame(Drug = "propofol", Time = "08:00", Dose = "1",
                                           Units = "mg", stringsAsFactors = FALSE),

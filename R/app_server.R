@@ -1411,7 +1411,13 @@ app_server <- function(input, output, session) {
     # the unit and mode had not changed -- so an edit committed in the moment
     # between a change of start and the rebased draft arriving put the old
     # strings back, and Apply moved those doses (CodeRabbit on PR 1329).
-    start <- procedureStart()
+    # Towards the last READABLE start, not the box's current contents: with
+    # the Procedure start cleared, rebasing towards it was skipped and the
+    # stale string was stored, and setting the start back to the value
+    # lastProcedureStart already held left the observer nothing to do, so the
+    # dose kept a time that meant something else (CodeRabbit on PR 1329).
+    # The render end uses the same value, so both ends of the stamp agree.
+    start <- lastProcedureStart
     if (isClockFormat(format) && !is.null(stampReference) &&
         isValidReferenceTime(stampReference) && isValidReferenceTime(start) &&
         !identical(stampReference, start)) {
