@@ -161,7 +161,13 @@ test_that("a deferred rate update is not a full table", {
   expect_false(identicalTable(fixed, DT))          # the rules want to change it
   expect_false(is.null(doseTableWithinLimit(fixed)))  # ... and it fits, so no problem
   # The diagnostic asks the second question now, not only the first
-  src <- paste(readLines("../../R/app_server.R", warn = FALSE), collapse = "\n")
+  # The sources are not in the installed package, so this skips under
+  # R CMD check, as every other source-reading test here does -- without
+  # the guard the read ERRORS there and reddens the required check
+  # (CodeRabbit on PR 1312, which would have caught it on three branches)
+  f <- "../../R/app_server.R"
+  if (!file.exists(f)) skip("package source not available")
+  src <- paste(readLines(f, warn = FALSE), collapse = "\n")
   at <- regexpr("gasRowsProblem <- reactive", src)[[1]]
   block <- substr(src, at, at + 1800)
   expect_true(grepl("doseTableWithinLimit(fixed)", block, fixed = TRUE))
