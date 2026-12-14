@@ -217,10 +217,51 @@ test_that("every number spoken is resolved from the program, not typed", {
                                  spec$field, "which is not one of the",
                                  "scenario's covariates"))
       }
-      if (spec$from %in% c("library", "drug", "dose")) {
+      if (spec$from %in% c("library", "drug", "dose", "engine")) {
         expect_true((spec$drug %||% "") %in% drugTable$Drug,
                     info = paste(name, "values.", value, "reads drug",
                                  spec$drug, "which is not in the library"))
+      }
+      # An engine value names a COLUMN of the scenario's own simulation, and
+      # nothing in the manifest can say whether that column still exists: a
+      # rename in simCpCe() would pass every other check here and fail at the
+      # render.  The package is loaded, so simulate the scenario and look.
+      if (identical(spec$from, "engine")) {
+        expect_true(!is.null(m$scenario),
+                    info = paste(name, "values.", value, "reads the engine,",
+                                 "but the episode loads no scenario"))
+        s <- Find(function(x) identical(x$id, m$scenario), helpScenarios())
+        expect_true(!is.null(s),
+                    info = paste(name, "values.", value, "names scenario",
+                                 m$scenario, "which does not exist"))
+        if (!is.null(s)) {
+          doses <- cleanDoseTable(helpScenarioDoseTable(s, blankRows = 0))
+          unit <- timeFormat(s$options$timeUnits, "relative")[["unit"]]
+          doses$Time <- displayTimeToMinutes(doses$Time, REFERENCE_TIME_NONE, unit)
+          run <- simulateDrugsWithCovariates(
+            dose = doses, events = helpScenarioEventTable(s),
+            weight = s$patient$weight, height = s$patient$height,
+            age = s$patient$age, sex = s$patient$sex,
+            maximum = s$options$maximum, plotRecovery = TRUE
+          )
+          entry <- run[[spec$drug %||% ""]]
+          expect_true(!is.null(entry) && !is.null(entry$wide),
+                      info = paste(name, "values.", value, "reads drug",
+                                   spec$drug, "which the scenario does not simulate"))
+          if (!is.null(entry) && !is.null(entry$wide)) {
+            expect_true((spec$field %||% "") %in% names(entry$wide),
+                        info = paste(name, "values.", value, "reads engine column",
+                                     spec$field, "which the simulation does not have"))
+            # And it must be a number: a column of NA would reach the
+            # narration as an empty gap where its figure should be.
+            if ((spec$field %||% "") %in% names(entry$wide)) {
+              column <- entry$wide[[spec$field]]
+              expect_true(any(is.finite(column)),
+                          info = paste(name, "values.", value, "reads engine column",
+                                       spec$field, "which holds no finite value"))
+            }
+          }
+        }
       }
       # A stale PK field cannot be checked from the manifest alone, and the
       # node checks catch it only at the values stage; here the package is

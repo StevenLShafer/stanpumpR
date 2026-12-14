@@ -226,6 +226,33 @@ Stages, each runnable alone (`--values --audio --capture --assemble`):
 | `--capture` | `require('playwright')`, Rscript | Starts the app from this working tree and records the scenes timed to the audio. |
 | `--assemble` | `ffmpeg` | Lays the clips on the timeline (never concat: the pauses are silence), muxes, writes `.srt` from the manifest, burns the intended-use strip and the build stamp. |
 
+Where a spoken number comes from — `values.<name>.from`, resolved by
+`videos/build/values.R` against the episode's own patient, which is the one its
+`scenario:` opens with and not the library's reference man:
+
+| `from` | Reads |
+|---|---|
+| `library` | a `column` of the drug's `drugDefaults_global.csv` row |
+| `drug` | a `field` of the drug's PK set, built for this episode's patient |
+| `dose` | `per_kg` × this patient's weight |
+| `scenario` | a `field` of the covariates the scenario opens with |
+| `engine` | a `field` (column) of a simulation of the episode's own scenario |
+
+`engine` exists because episode 4 is about a number the program computes rather
+than one it stores: *Time until threshold* is a column of the simulation, not a
+library value. Give it the `drug`, the `field` (a column of the run's `$wide`:
+`Plasma`, `Effect Site`, `Recovery`), and either `at:` a time in minutes or
+`reduce: max` / `reduce: at_max`. The scenario is simulated once per episode and
+reused, with `plotRecovery = TRUE`.
+
+A value read `at:` a time must land on a point of the simulation's own time
+line; it is never interpolated between two of them, and asking for a time that
+is not on the line is an error rather than a guess. That is not fussiness. This
+episode's plot draws no point at all between 33.55 and 40.89 minutes, and the
+threshold crossing is at 38.69 — so a number interpolated there would be wrong
+by minutes while looking entirely plausible, which is the exact error the
+feature being filmed exists to avoid.
+
 Playwright and ffmpeg are external prerequisites, as they are for
 `tests/playwright/` and the Visualizer's own test suite. `--check` never needs
 them, and neither does measuring a narration clip: an MP3 states its own length

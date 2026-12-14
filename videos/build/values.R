@@ -82,6 +82,48 @@ concentrationWord <- function(x) {
          as.character(x))
 }
 
+# One simulation of the episode's scenario, run on first use and reused: an
+# episode that speaks several simulated numbers must not pay for several
+# simulations.  plotRecovery = TRUE because the time until threshold is a
+# column of the result rather than a separate call, and an episode that asks
+# for it is the reason this source exists.
+engineRun <- local({
+  cached <- NULL
+  function() {
+    if (!is.null(cached)) return(cached)
+    id <- manifest$scenario
+    if (is.null(id))
+      stop("values.from = 'engine' needs the episode to load a `scenario:`")
+    s <- Find(function(x) identical(x$id, id), helpScenarios())
+    if (is.null(s)) stop("no scenario called ", id)
+    # helpScenarioDoseTable() writes the table as the dose GRID shows it: every
+    # column a string, and Time in the scenario's own display units.  The app
+    # cleans it and converts the times before the engine sees it, and so must
+    # this, or Time reaches the engine as character and the simulation fails
+    # on arithmetic several frames deep (app_server.R, doseTableClean).
+    doses <- cleanDoseTable(helpScenarioDoseTable(s, blankRows = 0))
+    unit <- timeFormat(s$options$timeUnits, "relative")[["unit"]]
+    doses$Time <- displayTimeToMinutes(doses$Time, REFERENCE_TIME_NONE, unit)
+    cached <<- simulateDrugsWithCovariates(
+      dose = doses,
+      events = helpScenarioEventTable(s),
+      weight = patient$weight, height = patient$height,
+      age = patient$age, sex = patient$sex,
+      maximum = s$options$maximum,
+      plotRecovery = TRUE
+    )
+    cached
+  }
+})
+
+engineWide <- function(drug) {
+  if (is.null(drug)) stop("values.from = 'engine' needs a `drug:`")
+  entry <- engineRun()[[drug]]
+  if (is.null(entry) || is.null(entry$wide))
+    stop("the scenario does not simulate ", drug)
+  entry$wide
+}
+
 resolve <- function(spec) {
   from <- spec$from
   out <- if (identical(from, "library")) {
@@ -111,8 +153,29 @@ resolve <- function(spec) {
     if (is.null(value)) stop("the scenario leaves ", field, " unset")
     value
   } else if (identical(from, "engine")) {
-    stop("values.from = 'engine' is not implemented yet: ",
-         "add it when an episode needs a simulated quantity")
+    w <- engineWide(spec$drug)
+    field <- spec$field
+    if (is.null(field) || !field %in% names(w))
+      stop("no column ", field, " in the simulation of ", spec$drug,
+           " (it has ", paste(names(w), collapse = ", "), ")")
+    column <- w[[field]]
+    if (!is.null(spec$reduce)) {
+      if (identical(spec$reduce, "max")) max(column)
+      else if (identical(spec$reduce, "at_max")) w$Time[[which.max(column)]]
+      else stop("unknown reduce: ", spec$reduce, " (max, at_max)")
+    } else {
+      at <- if (is.null(spec$at)) 0 else as.numeric(spec$at)
+      hit <- which.min(abs(w$Time - at))
+      # Read AT a point of the simulation's own time line, never interpolated
+      # between two of them.  Reading a sparse grid is precisely the error
+      # that Time until threshold exists to avoid: between 33.55 and 40.89
+      # minutes this scenario has no point at all, and a value interpolated
+      # there would be wrong by minutes while looking perfectly reasonable.
+      if (!length(hit) || abs(w$Time[[hit]] - at) > 1e-6)
+        stop("the simulation of ", spec$drug, " has no point at ", at,
+             " minutes; its nearest is ", w$Time[[hit]])
+      column[[hit]]
+    }
   } else {
     stop("unknown values source: ", from)
   }
