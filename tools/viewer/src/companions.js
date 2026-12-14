@@ -162,21 +162,39 @@ const Companions = {
     // The hub's companions: { win, token, ready, view }, view being the view
     // the window shows now, which its user can change (Devin's review of #1182).
     list: [],
+    hub: null,              // a companion's hub: the window that opened it, or for a pane the page it is a frame of
+    pane: false,            // a companion shown as one of the hub's four panes (Panes, below)
     openerSearch: null,     // the hub's address as the companion found it
     openerLoad: null,       // the hub's load as the companion found it (a reload is a new one)
     params: new URLSearchParams(location.search),
 
+    // A companion's hub: the window that opened it, or, for one of the hub's
+    // four panes (pane=1 in its address), the page it is a frame of.
+    hubWindow() {
+        if (this.params.get('companion') !== '1') return null;
+        if (window.opener) return window.opener;
+        if (this.params.get('pane') === '1' && window.parent && window.parent !== window) return window.parent;
+        return null;
+    },
+
     init() {
-        this.role = this.params.get('companion') === '1' && window.opener ? 'companion' : 'hub';
+        this.hub = this.hubWindow();
+        this.role = this.hub ? 'companion' : 'hub';
+        this.pane = this.role === 'companion' && !window.opener;
         document.body.classList.toggle('companion', this.role === 'companion');
+        document.body.classList.toggle('pane', this.pane);
         window.addEventListener('message', e => this.onMessage(e));
         const tb = document.getElementById('tileWindows');
         if (tb) tb.addEventListener('click', () => this.tile());
+        const pb = document.getElementById('paneView');
+        if (pb) pb.addEventListener('click', () => Panes.open());
         if (this.role === 'companion') {
             Clock.shared = true;
-            try { this.openerSearch = window.opener.location.search; } catch (err) { this.openerSearch = null; }
-            try { this.openerLoad = window.opener.stanpumpRViewerLoad; } catch (err) { this.openerLoad = null; }
+            try { this.openerSearch = this.hub.location.search; } catch (err) { this.openerSearch = null; }
+            try { this.openerLoad = this.hub.stanpumpRViewerLoad; } catch (err) { this.openerLoad = null; }
             setInterval(() => this.checkHub(), COMPANION_POLL_MS);
+            // A pane tells its hub where the pointer is, which pane enlarges
+            if (this.pane) Panes.watchPointer(this.hub);
         } else {
             // This load of the hub, which a companion checks: a reload keeps the
             // address, and the closing message sent as the page went did not
@@ -210,11 +228,12 @@ const Companions = {
         // (a window in the slot that has since changed its view is told to show
         // the slot's view again: kept as it was, Tile left a 3D window in the 2D
         // quarter and no 2D window; Gemini's GasEngineR audit, G6-03)
-        let c = slot && this.list.find(x => x.slot === slot && !x.win.closed);
+        // (the four panes are not windows: Tile opens its own; Panes, below)
+        let c = slot && this.list.find(x => x.slot === slot && !x.pane && !x.win.closed);
         if (c && c.view !== view) {
             try { c.win.postMessage({ type: 'stanpumpR-viewer-setview', view }, location.origin); c.view = view; } catch (err) { /* it closed */ }
         }
-        if (!c) c = this.list.find(x => x.view === view && !x.win.closed && (!slot || x.slot == null));
+        if (!c) c = this.list.find(x => x.view === view && !x.pane && !x.win.closed && (!slot || x.slot == null));
         if (c) { if (slot) c.slot = slot; if (place) this.place(c.win, place); c.win.focus(); return true; }
         const token = String(Date.now()) + view;
         const url = location.href.split(/[?#]/)[0] + `?t=${token}&companion=1&view=${encodeURIComponent(view)}` +
@@ -267,6 +286,9 @@ const Companions = {
     showTile(run) {
         const b = document.getElementById('tileWindows');
         if (b) b.hidden = !this.tileOffered(run);
+        const p = document.getElementById('paneView');
+        if (p) p.hidden = !this.tileOffered(run);
+        if (!this.tileOffered(run)) Panes.close();
     },
     quarters() {
         const s = window.screen;
@@ -287,7 +309,7 @@ const Companions = {
 
     // Every window this one talks to: the hub's open companions, or the companion's hub.
     partners() {
-        if (this.role === 'companion') return window.opener && !window.opener.closed ? [window.opener] : [];
+        if (this.role === 'companion') return this.hub && !this.hub.closed ? [this.hub] : [];
         return this.list.filter(c => c.ready && !c.win.closed).map(c => c.win);
     },
     post(msg, except) {
@@ -299,21 +321,36 @@ const Companions = {
     // A companion changed its view (Player.setView): its hub keeps track, so
     // that New window brings it forward for the view it shows now.
     viewChanged(view) {
-        if (this.role !== 'companion' || !window.opener) return;
-        try { window.opener.postMessage({ type: 'stanpumpR-viewer-view', view }, location.origin); } catch (err) { /* the hub is gone */ }
+        if (this.role !== 'companion' || !this.hub) return;
+        try { this.hub.postMessage({ type: 'stanpumpR-viewer-view', view }, location.origin); } catch (err) { /* the hub is gone */ }
     },
 
     // The hub loaded a run of its own (a run file opened or dropped): its
     // companions show the run it showed before, so they close, as they do
     // when the app sends a new run (Devin's review of #1182).
+    // The four panes (Panes, below) stay, and are sent the new run: they are
+    // this window's own page, and a teaching case opened in GasEngineR would
+    // otherwise close the view the user chose.
     runLoaded() {
         if (this.role !== 'hub' || !this.list.length) return;
+        const panes = [];
         for (const c of this.list) {
+            if (c.pane) { panes.push(c); continue; }
             try { c.win.postMessage({ type: 'stanpumpR-viewer-closing' }, location.origin); } catch (err) { /* gone */ }
             try { c.win.close(); } catch (err) { /* gone */ }
         }
-        this.list = [];
-        Clock.shared = false; Clock.pending = null; Player.last = null;
+        this.list = panes;
+        if (!panes.length) { Clock.shared = false; Clock.pending = null; Player.last = null; return; }
+        // after the host has placed the run (its seek, hostPlace()), so the
+        // panes start from the time this window shows
+        setTimeout(() => {
+            if (!Player.run) return;
+            for (const c of this.list) if (c.pane && c.ready)
+                try { c.win.postMessage({ type: 'stanpumpR-viewer-run', run: Player.run }, location.origin); } catch (err) { /* gone */ }
+            const s = Clock.state();
+            Clock.anchorT = s.T; Clock.anchorWall = s.wall; Clock.lastWall = s.wall;
+            this.post(s, null);
+        }, 0);
     },
     // A companion shows its hub's run and opens none of its own.
     refusesRuns() { return this.role === 'companion'; },
@@ -322,7 +359,7 @@ const Companions = {
         if (e.origin !== location.origin || !e.data) return;
         const d = e.data;
         if (this.role === 'companion') {
-            if (e.source !== window.opener) return;
+            if (e.source !== this.hub) return;
             if (d.type === 'stanpumpR-viewer-clock') Clock.apply(d);
             else if (d.type === 'stanpumpR-viewer-closing') window.close();
             else if (d.type === 'stanpumpR-viewer-setview' && typeof d.view === 'string' && Views.known(d.view)) {
@@ -355,6 +392,8 @@ const Companions = {
             if (Clock.apply(d)) this.post(d, e.source);
         } else if (d.type === 'stanpumpR-viewer-view' && typeof d.view === 'string' && Views.known(d.view)) {
             c.view = d.view;
+        } else if (d.type === 'stanpumpR-viewer-pointer' && c.pane) {
+            Panes.pointer(c.paneSlot);
         } else if (d.type === 'stanpumpR-viewer-control' && c.ready && d.token === c.token &&
                    d.control && typeof d.control === 'object') {
             // A machine screen in a companion window: its host is this window,
@@ -369,7 +408,7 @@ const Companions = {
 
     // Companion: the hub closed, or moved to another address (a new run).
     checkHub() {
-        const o = window.opener;
+        const o = this.hub;
         let gone = !o || o.closed;
         if (!gone && this.openerSearch != null) {
             try { gone = o.location.search !== this.openerSearch; } catch (err) { gone = true; }
@@ -381,7 +420,131 @@ const Companions = {
     },
     // Hub: forget closed companions; alone again, the clock is its own.
     prune() {
-        this.list = this.list.filter(c => !c.win.closed);
+        this.list = this.list.filter(c => c.pane ? c.pane.isConnected : !c.win.closed);
         if (Clock.shared && !this.list.some(c => c.ready)) { Clock.shared = false; Player.last = null; }
+    }
+};
+
+// ── the four panes (GasEngineR only; Steven L. Shafer, 2026-12-13) ──────────
+// "The 4 graph view is FABULOUS ... However, it is also hard to read. Is it
+// possible that when the cursor moves into one of the 4 windows, it expands
+// to 3/4 of the screen, overlaying the other windows. Moving to another
+// windows shrinks the expanded window back to 1/4 size, and expands the open
+// window. A middle position returns all 4 graphs to 1/4 views."
+// Four separate windows cannot do that reliably: a browser seldom lets a page
+// bring a window it did not click in front of the others. So the four views
+// are panes of this one page: four frames of this page, each a companion
+// (pane=1) whose hub is this window, laid out as Tile lays out the windows
+// (the machine screen upper left, 2D upper right, 3D lower left, the graphs
+// lower right), over the whole screen where the browser allows it. A pane
+// tells this window when the pointer moves in it (watchPointer()); once the
+// pointer has rested in a pane for PANE_DWELL_MS that pane grows to 3/4 of
+// the screen's width and height from its own corner, over the others, whose
+// uncovered strips stay in reach. The round button at the centre, above every
+// pane, returns all four to quarters when the pointer rests on it; the cross
+// beside it, or leaving full screen, closes the panes. Tile's windows stay
+// for several monitors.
+const PANE_DWELL_MS = 300;
+const PANE_POINTER_MS = 100;    // how often a pane says the pointer moved
+const Panes = {
+    el: null, expanded: null, pending: null, timer: null, wentFull: false,
+    shown() { return !!this.el; },
+
+    open() {
+        if (this.el || Companions.role !== 'hub' || !Companions.tileOffered(Player.run)) return false;
+        if (location.origin === 'null') { Player.note('The four panes need the Visualizer opened from GasEngineR.'); return false; }
+        const el = document.createElement('div');
+        el.id = 'panes';
+        el.setAttribute('role', 'region');
+        el.setAttribute('aria-label', 'The machine, 2D, 3D and graphs in four panes');
+        const base = location.href.split(/[?#]/)[0];
+        document.body.appendChild(el);
+        Companions.TILE_VIEWS.forEach((view, i) => {
+            const slot = i + 1;
+            const token = String(Date.now()) + view + 'pane';
+            const f = document.createElement('iframe');
+            f.className = 'pane q' + slot;
+            f.dataset.slot = String(slot);
+            f.title = view === 'machine' ? 'Anesthesia machine' : view === 'graphs' ? 'Graphs' : view.toUpperCase() + ' view';
+            f.src = base + `?t=${token}&companion=1&pane=1&tiled=1&view=${encodeURIComponent(view)}`;
+            el.appendChild(f);
+            Companions.list.push({ win: f.contentWindow, token, ready: false, view, slot: null, pane: f, paneSlot: slot });
+        });
+        const centre = document.createElement('div');
+        centre.id = 'panesCentre';
+        centre.innerHTML =
+            '<button id="panesRestore" title="Rest the pointer here to return the four panes to quarters" aria-label="Return the four panes to quarters">' +
+            '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="2" width="7" height="7" rx="1"/><rect x="11" y="2" width="7" height="7" rx="1"/>' +
+            '<rect x="2" y="11" width="7" height="7" rx="1"/><rect x="11" y="11" width="7" height="7" rx="1"/></svg></button>' +
+            '<button id="panesClose" title="Close the four panes" aria-label="Close the four panes">&#x2715;</button>';
+        el.appendChild(centre);
+        const restore = centre.querySelector('#panesRestore');
+        restore.addEventListener('pointerenter', () => this.aim(0));
+        restore.addEventListener('pointerleave', () => { if (this.pending === 0) this.cancel(); });
+        restore.addEventListener('click', () => this.expand(null));
+        centre.querySelector('#panesClose').addEventListener('click', () => this.close());
+        this.el = el;
+        this.expanded = null;
+        // the whole screen where the browser allows it (GasEngineR's frame
+        // carries allow="fullscreen"); in the frame's room otherwise
+        this.wentFull = false;
+        if (el.requestFullscreen) el.requestFullscreen().then(() => { this.wentFull = true; }, () => {});
+        if (!this.listening) {
+            this.listening = true;
+            document.addEventListener('fullscreenchange', () => {
+                if (this.el && this.wentFull && document.fullscreenElement !== this.el) this.close();
+            });
+        }
+        return true;
+    },
+
+    close() {
+        if (!this.el) return;
+        this.cancel();
+        const el = this.el;
+        this.el = null; this.expanded = null;
+        Companions.list = Companions.list.filter(c => !c.pane);
+        if (document.fullscreenElement === el && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+        el.remove();
+        Companions.prune();
+    },
+
+    // A pane, by its slot (1 to 4), or 0 for the centre's button: what the
+    // pointer rests on enlarges (0: none) once it has rested PANE_DWELL_MS.
+    pointer(slot) {
+        if (!this.el || !(slot >= 1 && slot <= 4)) return;
+        this.aim(slot);
+    },
+    aim(slot) {
+        if ((slot || null) === this.expanded) { this.cancel(); return; }
+        if (this.pending === slot) return;
+        this.cancel();
+        this.pending = slot;
+        this.timer = setTimeout(() => { this.timer = null; this.pending = null; this.expand(slot || null); }, PANE_DWELL_MS);
+    },
+    cancel() {
+        if (this.timer) clearTimeout(this.timer);
+        this.timer = null; this.pending = null;
+    },
+    expand(slot) {
+        if (!this.el) return;
+        this.cancel();
+        this.expanded = slot || null;
+        for (const f of this.el.querySelectorAll('iframe.pane'))
+            f.classList.toggle('expanded', +f.dataset.slot === this.expanded);
+        this.el.classList.toggle('one', !!this.expanded);
+    },
+
+    // In a pane: the pointer moving here, said to the hub at most every PANE_POINTER_MS.
+    watchPointer(hub) {
+        let last = 0;
+        const say = () => {
+            const now = Date.now();
+            if (now - last < PANE_POINTER_MS) return;
+            last = now;
+            try { hub.postMessage({ type: 'stanpumpR-viewer-pointer' }, location.origin); } catch (err) { /* the hub is gone */ }
+        };
+        document.addEventListener('pointermove', say, { passive: true });
+        document.addEventListener('pointerdown', say, { passive: true });
     }
 };

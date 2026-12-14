@@ -172,7 +172,7 @@ const Graphs = {
 // screen where shown, then Graphs where shown, then Tile in GasEngineR. Their widths change with the
 // window (the machine button's short name), so they are placed in turn.
 function placeWindowButtons() {
-    const order = ['newWindow', 'machineWindow', 'graphsWindow', 'tileWindows'];
+    const order = ['newWindow', 'machineWindow', 'graphsWindow', 'tileWindows', 'paneView'];
     let right = 12;
     for (const id of order) {
         const b = document.getElementById(id);
