@@ -227,7 +227,7 @@ def pid_alive(pid):
 
 
 def take_lock():
-    """Take digest_run.lock ATOMICALLY (cards.acquire_lock): of two runners starting together exactly one creates it, and
+    """Take digest_run.lock ATOMICALLY (cards.take_run_lock): of two runners starting together exactly one creates it, and
     the other stops without replacing it (CodeRabbit, #1306).  A stale lock (a dead run's on this host, or another
     host's older than 12 hours) is removed first, as digest_run.py removes one."""
     if os.path.exists(HOLD):
@@ -243,12 +243,12 @@ def take_lock():
         if (other and age_h < 12) or (not other and held.get("pid") and pid_alive(held["pid"])):
             raise SystemExit("reread_run: a run (%s, pid %s, started %s) holds %s; nothing to do"
                              % (held.get("host"), held.get("pid"), held.get("started"), LOCK))
-        # cleared only if it is still exactly the lock judged stale (cards.clear_stale_lock, shared with digest_run.py)
-        if judged is None or not cards.clear_stale_lock(LOCK, judged):
-            raise SystemExit("reread_run: the lock changed while it was being cleared; another run has it")
-    # created whole, and only if no lock exists (cards.acquire_lock, the protocol digest_run.py uses too)
-    if not cards.acquire_lock(LOCK, {"pid": os.getpid(), "host": HOST, "started": stamp}):
-        raise SystemExit("reread_run: another run took %s at the same moment; nothing to do" % LOCK)
+    else:
+        judged = None
+    # cleared and taken as one step inside cards.take_run_lock()'s gate, shared with digest_run.py: the lock is
+    # replaced only if it is still exactly the text judged stale, and created whole (CodeRabbit, PR #1306)
+    if not cards.take_run_lock(LOCK, {"pid": os.getpid(), "host": HOST, "started": stamp}, judged):
+        raise SystemExit("reread_run: another run holds %s; nothing to do" % LOCK)
 
 
 def own_lock():

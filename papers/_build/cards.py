@@ -39,20 +39,24 @@ DIG = os.path.join(ARCH, "digests")     # STATUS.md and REVIEW.md only
 
 
 # ------------------------------------------------------------------ the shared run lock
-# digest_run.py and reread_run.py share _build/digest_run.lock, so they must take and clear it the same way
-# (CodeRabbit, PR #1306).  Two rules make the protocol atomic:
+# digest_run.py and reread_run.py share _build/digest_run.lock, so they take it the same way (CodeRabbit, PR #1306):
 #   - a lock is CREATED whole or not at all: written to a private file and moved into place by an operation that
-#     refuses an existing destination (os.rename on Windows; os.link elsewhere, where rename would overwrite), so of
-#     two runners exactly one takes it and no reader ever sees half a lock;
-#   - a stale lock is CLEARED by moving it aside under a private name and confirming it is the very lock that was
-#     judged stale; if it is not (another runner replaced it in between), it is put back and nothing is taken.
-def acquire_lock(path, record):
-    """True when `path` was created holding `record` (a dict, as JSON); False when it already exists."""
-    import json
+#     refuses an existing destination (os.rename on Windows; os.link elsewhere, where rename would overwrite), so a
+#     reader never sees half a lock;
+#   - clearing a stale lock and taking the new one happen as ONE step, inside a short-lived gate
+#     (<lock>.gate, itself created atomically).  Inside the gate a runner re-reads the lock and proceeds only if it
+#     is absent or still exactly the text it judged stale; otherwise another runner has it, and it stops.  Without the
+#     gate, three runners could interleave: two judge the same stale lock, the first clears it and takes a new one,
+#     the second moves that new one aside, and a third takes the empty path before it is put back.
+GATE_STALE_SECONDS = 120     # the gated step takes milliseconds; a gate older than this was left by a dead runner
+
+
+def _create_whole(path, text):
+    """True when `path` was created holding `text`; False when it already exists."""
     import socket
     tmp = "%s.%d.%s.tmp" % (path, os.getpid(), socket.gethostname())
     with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(record, f)
+        f.write(text)
     try:
         if os.name == "nt":
             os.rename(tmp, path)          # refuses an existing destination on Windows
@@ -65,30 +69,37 @@ def acquire_lock(path, record):
         return False
 
 
-def clear_stale_lock(path, judged):
-    """Remove `path` only if it still holds exactly `judged` (the text read when it was judged stale).
-    True when it was removed (or was already gone); False when it now holds another runner's lock."""
-    import socket
-    aside = "%s.%d.%s.stale" % (path, os.getpid(), socket.gethostname())
+def take_run_lock(path, record, judged=None, wait=30):
+    """Take the run lock at `path`, holding `record` (a dict, as JSON).
+
+    `judged` is the lock's text when the caller read it and judged it stale (None when there was no lock).  Inside the
+    gate the lock is taken only if it is absent, or still holds exactly `judged` (then it is replaced).  Returns True
+    when taken, False when another runner holds it.  Waits up to `wait` seconds for the gate."""
+    import json
+    gate = path + ".gate"
+    deadline = time.time() + wait
+    while not _create_whole(gate, str(os.getpid())):
+        try:
+            if time.time() - os.path.getmtime(gate) > GATE_STALE_SECONDS:
+                os.remove(gate)           # a gate left by a runner that died inside the step
+                continue
+        except FileNotFoundError:
+            continue
+        if time.time() > deadline:
+            return False
+        time.sleep(0.2)
     try:
-        os.rename(path, aside)
-    except FileNotFoundError:
-        return True
-    except OSError:
-        return False
-    now = open(aside, encoding="utf-8", errors="replace").read()
-    if now == judged:
-        os.remove(aside)
-        return True
-    try:                                  # not the lock we judged: give it back untouched
-        if os.name == "nt":
-            os.rename(aside, path)
-        else:
-            os.link(aside, path)
-            os.remove(aside)
-    except OSError:
-        pass
-    return False
+        if os.path.exists(path):
+            now = open(path, encoding="utf-8", errors="replace").read()
+            if judged is None or now != judged:
+                return False              # a live lock, or one another runner took since it was judged
+            os.remove(path)
+        return _create_whole(path, json.dumps(record))
+    finally:
+        try:
+            os.remove(gate)
+        except OSError:
+            pass
 
 
 def git(*args, tree=None, check=False):
