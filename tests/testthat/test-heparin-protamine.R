@@ -83,10 +83,10 @@ referenceCp <- function(times, boluses = list(), infusion = NULL,
 }
 
 # One heparin run at the published parameters, read at `times`.
-heparinRun <- function(dose, ET, times, weight = 70) {
+heparinRun <- function(dose, ET, times, weight = 70, maximum = max(times) + 1) {
   withOutputTimes(times, {
     r <- simulateDrugsWithCovariates(dose, ET, weight, 170, 50, "male",
-                                     max(times) + 1, TRUE,
+                                     maximum, TRUE,
                                      adjustToFFM = FALSE)$heparin
     w <- r$wide
     w$Plasma[match(times, w$Time)]
@@ -171,22 +171,64 @@ test_that("a bolus then protamine matches a matrix exponential with a central re
 test_that("an infusion running into protamine, and several doses, match the reference", {
   # The step into the event carries the infusion's drug: it is in the central
   # compartment and is neutralised with the rest, and the engine must not
-  # re-add it in the segment after the event.
+  # re-add it in the segment after the event (the p_infusion zeroing at the
+  # event point, advanceClosedForm1()).  The infusion therefore has to be
+  # RUNNING at the reversal: an earlier version of this test stopped it at 60
+  # minutes with the event at 90, so the increment the engine zeroes was zero
+  # anyway and removing that line would have changed nothing (CodeRabbit on
+  # PR #1317, 2026-12-14, reproduced).
   tneu <- 90
   dose <- data.frame(
     Drug = "heparin",
-    Time = c(0, 0, 45, 60),
+    Time = c(0, 0, 45, 150),
     Dose = c(375, 125, 1000, 0),
     Units = c("IU/kg", "IU/kg", "IU/hr", "IU/hr"),
     stringsAsFactors = FALSE)
-  times <- c(5, 44, 46, 59, 61, 89, 91, 120, 300, 600, 900, 1200)
+  times <- c(5, 44, 46, 89, tneu, 91, 120, 149, 151, 300, 600, 900, 1200)
   got <- heparinRun(dose, protamine(tneu), times)
   want <- referenceCp(
     times,
     boluses = list(list(time = 0, amount = 375 * 70), list(time = 0, amount = 125 * 70)),
-    infusion = list(from = 45, to = 60, rate = 1000 / 60),
+    infusion = list(from = 45, to = 150, rate = 1000 / 60),
     neutralize = tneu)
   expect_equal(got, want, tolerance = 1e-6)
+  # The infusion is running at the reversal, and the step's own increment is
+  # neutralised with the rest rather than landing after it
+  expect_gt(got[times == 89], 1)
+  expect_equal(got[times == tneu], 0, tolerance = 1e-12)
+  # and it goes on filling the central compartment afterwards
+  expect_gt(got[times == 91], got[times == tneu])
+})
+
+test_that("a protamine event at the run's last instant is not lost", {
+  # runEngines() keeps only the events strictly before `maximum`, which is
+  # right for a parameter switch and wrong for a reset; advanceClosedForm1()
+  # applies it at the final point instead.
+  tneu <- 120
+  times <- c(60, 119.99, tneu)
+  got <- heparinRun(iuPerKg(0, 375), protamine(tneu), times, maximum = tneu)
+  want <- referenceCp(times, boluses = list(list(time = 0, amount = 375 * 70)),
+                      neutralize = tneu)
+  expect_equal(got, want, tolerance = 1e-6)
+  expect_gt(got[times == 119.99], 1)
+  expect_equal(got[times == tneu], 0, tolerance = 1e-12)
+  # The same table on a longer plot agrees at every shared time
+  longer <- heparinRun(iuPerKg(0, 375), protamine(tneu), times, maximum = tneu + 60)
+  expect_equal(longer, got, tolerance = 1e-9)
+  # A dose entered at that same instant does NOT appear -- not because the
+  # reversal removes it, but because stanpumpR delivers no dose at the plot's
+  # last instant at all.  That is pre-existing behaviour, the same for every
+  # drug and with no protamine anywhere: a 100 IU/kg dose at 120 leaves the
+  # final point unchanged when the plot ends at 120, and raises it from 3.56
+  # to 5.86 IU/mL when the plot ends later.  Pinned here against a run with no
+  # event, so that the two causes are not confused if either ever changes.
+  withDose <- iuPerKg(c(0, tneu), c(375, 100))
+  noEvent <- heparinRun(withDose, noEvents, times, maximum = tneu)
+  expect_equal(noEvent[times == tneu], got[times == 119.99], tolerance = 1e-3)
+  expect_equal(heparinRun(withDose, protamine(tneu), times, maximum = tneu)[times == tneu],
+               0, tolerance = 1e-12)
+  expect_gt(heparinRun(withDose, noEvents, times, maximum = tneu + 60)[times == tneu],
+            noEvent[times == tneu])
 })
 
 test_that("a dose given at the moment of reversal survives it", {

@@ -347,6 +347,27 @@ advanceClosedForm1 <- function(dose, events, pkSets, maximum, plotRecovery, emer
   }
 
 
+  # A NEUTRALISATION AT THE RUN'S LAST INSTANT.  simCpCe()'s runEngines() keeps
+  # only the events strictly before `maximum`, which is right for every other
+  # clinical event -- a parameter set in force for no time changes nothing --
+  # and wrong for a reset, which is instantaneous and shows at that one point.
+  # Dropped, it left the final point holding the drug the user asked to have
+  # reversed, with nothing said: protamine at 120 minutes with the plot ending
+  # at 120 read 3.56 IU/mL where the same table on a plot one minute longer
+  # read 0 (CodeRabbit on PR #1317, 2026-12-14, reproduced before this was
+  # written).  The loop above never reaches this point (`now < L`), so it is
+  # done here, with the bolus at that instant taken out and put back so that
+  # the order is the loop's: reversal, then the dose given at the same moment.
+  if (length(neutralizeAt) > 0 && timeLine[L] %in% neutralizeAt)
+  {
+    atEnd <- c(p_bolus_l1[L], p_bolus_l2[L], p_bolus_l3[L])
+    ending <- neutralizeState(c(p_state_l1[L], p_state_l2[L], p_state_l3[L]) - atEnd,
+                              pkRow(pkLine[L])) + atEnd
+    p_state_l1[L] <- ending[1]
+    p_state_l2[L] <- ending[2]
+    p_state_l3[L] <- ending[3]
+  }
+
   # Wrap up, calculate Ce
   Cp <- p_state_l1 + p_state_l2 + p_state_l3
   # A bounded record of a failed calculation: how many points, the first and
