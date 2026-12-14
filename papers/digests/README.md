@@ -70,7 +70,12 @@ Inputs for each paper (written by `digest_prep.py`):
   interaction, whether the paper estimated it, tested it and dropped it, or reports it from a separate study:
   - the perpetrator, or the class exactly as the paper defines it ("strong CYP3A4 inhibitors", "enzyme-inducing
     antiepileptics: carbamazepine, phenytoin, phenobarbital"), and how co-administration was coded (an
-    indicator, a dose, a concentration);
+    indicator, a dose, a concentration). A perpetrator need not be a prescription drug: a dietary supplement or
+    herbal product (St John's wort, goldenseal, ginkgo, kava), a food or drink (grapefruit juice, a high-fat
+    meal, alcohol), smoking or caffeine is recorded the same way, with the product and its dose or exposure as
+    the paper gives them, since a supplement's content varies by product (Steven L. Shafer, 2026-12-14: "There
+    are also interactions between drugs and various supplements that people take. I might eventually try and
+    incorporate this quantitatively into stanpumpR");
   - the mechanism as the paper states it: a hepatic enzyme (CYPs, UGTs, other enzymes), a transporter, absorption
     (gastric emptying, pH, chelation, bioavailability), protein binding, renal, or pharmacodynamic. Write "not
     stated" rather than supplying one;
@@ -85,6 +90,27 @@ Inputs for each paper (written by `digest_prep.py`):
   SLCO1B1, ABCB1 and the like) are covariates, not interactions: record them under *Covariates* with the same
   detail (how genotype or phenotype was defined, the parameter, the estimate and precision, the form as printed,
   the table). If the paper reports neither, write `interactions: []` with a comment naming where you looked.
+- **Record every genetic factor the paper reports, on response and safety as well as on disposition** (Steven L.
+  Shafer, 2026-12-14: "Capture any genetic factors of interest", and "We will need to incorporate genetic variants
+  in any large pharmacokinetic interaction model we build"). Beside the drug-metabolising enzymes and transporters
+  above, that includes the genes that change what a concentration does or whether the drug is safe: BCHE
+  (butyrylcholinesterase: succinylcholine, mivacurium), RYR1 and CACNA1S (malignant hyperthermia with the volatile
+  agents and succinylcholine), VKORC1 and CYP4F2 (warfarin), OPRM1 and COMT (opioids), HLA alleles
+  (hypersensitivity, e.g. HLA-B*15:02 with carbamazepine), G6PD (haemolysis), KCNH2 and other QT genes, NUDT15,
+  TPMT and DPYD. Record each under *Covariates* with how the genotype or phenotype was defined (allele, diplotype,
+  activity score, phenotype class, and the assay), its frequency in the study population, the parameter or
+  outcome it acts on, the estimate with its precision, the form as printed, and the table. A genetic effect tested
+  and not found is recorded too (`retained: false`).
+- **Record what the paper reports on the QT interval and hERG** (Steven L. Shafer, 2026-12-14: "It is probably also
+  worth capturing any effect on hERG, since this is a constant worry of the FDA ... if two drugs [that] reduce hERG
+  are given concurrently, perhaps stanpumpR should know that. We should at least capture that in the digests"). In
+  the *QT and hERG* subsection of the template: an hERG (IKr, KCNH2) IC50 with its assay and units; a
+  concentration-QTc relation (slope, intercept, the correction used: QTcF, QTcB, QTcI, and whether placebo- and
+  baseline-adjusted, ΔΔQTc); the predicted or observed ΔΔQTc at a stated concentration or dose, with its
+  confidence interval; a thorough QT study's result; torsades de pointes or QT prolongation reported in patients;
+  and any interaction on the QT interval with another drug, or with a genotype or electrolyte state. Each with its
+  source in the paper. A paper silent on the QT interval gets `qt: []` with a comment naming where you looked; do
+  not supply a drug's reputation from elsewhere.
 - **A comparative word is a claim with a hidden second half.** When a source says a parameter is higher, lower,
   shorter or faster, name what it was measured AGAINST; and if stanpumpR applies that claim against a different
   baseline, say so, or ask a `[source]` question. Kokki 2012's "clearance was higher" in labour meant higher than
@@ -182,6 +208,17 @@ interactions:
   - {perpetrator: "rifampicin", class: "as the paper defines it, or omit", coded: "indicator, 1 = co-administered",
      mechanism: "CYP3A4 induction (as stated, p. 5)", acts_on: CL/F, estimate: 2.1, precision: "RSE 12%",
      reference: "no rifampicin", form: "CL/F = θ1 × θ6^RIF", retained: true, source: "Table 3, PDF p. 6"}
+```
+
+### QT and hERG
+What the paper reports on the QT interval and hERG (see the rule above), or `qt: []` with a comment saying where
+you looked. The values below are illustrative:
+```yaml
+qt:
+  - {measure: "hERG IC50", value: 1.2, unit: uM, assay: "patch clamp, HEK293, 37 C", source: "Table 1"}
+  - {measure: "concentration-QTc slope", value: 0.04, unit: "ms per ng/mL", correction: QTcF, adjusted: "placebo and baseline (ddQTcF)",
+     precision: "90% CI 0.02 to 0.06", source: "Table 3"}
+  - {measure: "ddQTcF at Cmax", value: 4.1, unit: ms, at: "600 mg single dose, Cmax 1.8 ug/mL", precision: "90% CI upper 6.2", source: "p. 7"}
 ```
 
 ## Caveats

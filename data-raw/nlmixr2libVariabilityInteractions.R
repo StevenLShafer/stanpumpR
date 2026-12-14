@@ -637,6 +637,62 @@ utils::write.csv(covariatesNotApplied, file.path(outDir, "covariates-not-applied
                  row.names = FALSE, na = "")
 message("wrote covariates-not-applied.csv (", nrow(covariatesNotApplied), " rows)")
 
+# ---- 9. the QT interval and hERG -----------------------------------------------
+
+# Steven L. Shafer, 2026-12-14: "It is probably also worth capturing any effect
+# on hERG, since this is a constant worry of the FDA ... if two drugs [that]
+# reduce hERG are given concurrently, perhaps stanpumpR should know that."  A
+# model whose endpoint is the QT interval or hERG (a concentration-QTc model, a
+# thorough QT study's fit), or a model whose description reports a QT finding.
+# "Qt" alone is a tissue's blood flow in the PBPK models, so the pattern asks for
+# the interval by name.
+QT_TEXT <- paste0("QTc|dQT|ddQT|QT interval|QT prolong|QT/RR|hERG|HERG|IKr|",
+                  "[Tt]orsade|[Pp]roarrhythm|_QT|QT_")
+QT_ENDPOINT <- "(?i)(^|_)d{0,2}qtc?[a-z]*(_|$)|herg"
+QT_PARAM <- "(?i)slope|qt|herg|ikr|emax|ec50|ic50|beta|alpha"
+qtFiles <- sort(list.files(file.path(libDir, "inst", "modeldb"), pattern = "\\.R$",
+                           full.names = TRUE, recursive = TRUE))
+qtRows <- list()
+for (f in qtFiles) {
+  text <- paste(readLines(f, warn = FALSE), collapse = "\n")
+  if (!grepl(QT_TEXT, text, perl = TRUE)) next
+  stem <- sub("\\.R$", "", basename(f))
+  if (grepl(NOT_HUMAN_FIT, stem, perl = TRUE)) next
+  m <- readModel(f)
+  if (is.null(m)) next
+  species <- asText(m$fields$population$species)
+  if (nzchar(species) && !grepl("human", species, ignore.case = TRUE)) next
+  desc <- asText(m$fields$description)
+  parts <- strsplit(stem, "_")[[1]]
+  yearAt <- which(grepl("^[0-9]{4}[a-z]?$", parts))[1]
+  tokens <- if (is.na(yearAt)) parts[-1] else parts[-seq_len(yearAt)]
+  endpoint <- grepl(QT_ENDPOINT, paste(tokens, collapse = "_"), perl = TRUE)
+  # Where the model only mentions the QT interval, the sentence that does.
+  sentences <- unlist(strsplit(desc, "(?<=[.;])\\s+", perl = TRUE))
+  said <- sentences[grepl(QT_TEXT, sentences, perl = TRUE)]
+  e <- m$estimates
+  est <- if (is.null(e)) NULL else e[grepl(QT_PARAM, e$parameter, perl = TRUE), , drop = FALSE]
+  lib <- unique(keys$drug[keys$key %in% normaliseDrugToken(tokens)])
+  reference <- asText(m$fields$reference)
+  doi <- regmatches(reference, regexpr("10\\.[0-9]{4,9}/[^[:space:]\"]+", reference))
+  doi <- if (length(doi)) normaliseDoi(doi) else NA_character_
+  pmid <- regmatches(reference, regexpr("(?i)PMID:?\\s*[0-9]+", reference, perl = TRUE))
+  pmid <- if (length(pmid)) gsub("[^0-9]", "", pmid) else NA_character_
+  qtRows[[stem]] <- data.frame(
+    form = if (endpoint) "QT or hERG endpoint model" else "mentions a QT or hERG finding",
+    model = stem, folder = basename(dirname(f)), drugs = paste(tokens, collapse = "_"),
+    libraryDrugs = paste(lib, collapse = ";"),
+    estimates = substr(fmt(est), 1, 300),
+    said = substr(paste(said, collapse = " "), 1, 300),
+    n = asText(m$fields$population$n_subjects), card = cardFor(doi, pmid),
+    doi = doi, pmid = pmid, reference = substr(reference, 1, 300), stringsAsFactors = FALSE)
+}
+qtHerg <- do.call(rbind, qtRows)
+qtHerg <- qtHerg[order(!nzchar(qtHerg$libraryDrugs), qtHerg$form, qtHerg$model), ]
+rownames(qtHerg) <- NULL
+utils::write.csv(qtHerg, file.path(outDir, "qt-herg.csv"), row.names = FALSE, na = "")
+message("wrote qt-herg.csv (", nrow(qtHerg), " rows)")
+
 # ---- summary -------------------------------------------------------------------
 
 md <- function(df, cols) {
@@ -700,6 +756,12 @@ lines <- c(
           nrow(covariatesNotApplied), sum(covariatesNotApplied$status != "in neither card nor code"),
           sum(covariatesNotApplied$status == "in neither card nor code"),
           length(unique(covariatesNotApplied$drug))),
+  sprintf("- The QT interval and hERG: %d models (%d with the QT interval or hERG as their endpoint), %d naming a Drug Library drug (`qt-herg.csv`).",
+          nrow(qtHerg), sum(qtHerg$form == "QT or hERG endpoint model"), sum(nzchar(qtHerg$libraryDrugs))),
+  "",
+  "## The QT interval and hERG, a Drug Library drug named",
+  "",
+  md(qtHerg[nzchar(qtHerg$libraryDrugs), ], c("model", "libraryDrugs", "form", "estimates", "card", "doi")),
   "",
   "## Two drugs in one effect model, a Drug Library drug among them",
   "",
@@ -785,6 +847,15 @@ handoff <- rbind(handoff,
                     ifelse(nzchar(geneGet$effects), paste0(" [", substr(geneGet$effects, 1, 80), "]"), ""))),
   if (nrow(geneRead)) transform(byCard(geneRead, function(g)
     substr(paste(unique(g$covariate), collapse = "; "), 1, 200)), reason = "genetic_covariate"))
+qtLib <- qtHerg[nzchar(qtHerg$libraryDrugs), ]
+qtGet <- qtLib[is.na(qtLib$card), ]
+qtRead <- qtLib[!is.na(qtLib$card), ]
+handoff <- rbind(handoff,
+  handoffRow(rep("download", nrow(qtGet)), rep("qt_herg", nrow(qtGet)), qtGet$libraryDrugs,
+             qtGet$doi, qtGet$pmid, NA, qtGet$model,
+             paste0(qtGet$form, ": ", substr(paste(qtGet$estimates, qtGet$said), 1, 160))),
+  if (nrow(qtRead)) transform(byCard(transform(qtRead, drug = libraryDrugs), function(g)
+    substr(paste0(g$form[1], ": ", paste(g$model, collapse = "; ")), 1, 200)), reason = "qt_herg"))
 handoff <- handoff[order(handoff$action, handoff$reason, handoff$drug), ]
 utils::write.csv(handoff, file.path(outDir, "paper-management-handoff.csv"), row.names = FALSE, na = "")
 message("wrote paper-management-handoff.csv (", nrow(handoff), " rows)")
