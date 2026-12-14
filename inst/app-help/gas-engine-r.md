@@ -55,8 +55,8 @@ The simulation stops for **unsustainable hypoxia** at an arterial saturation of 
 
 A case moves both ways, through stanpumpR's own [link](help:sharing):
 
-- **Open in stanpumpR**, in GasEngineR's panel, opens stanpumpR on the case up to the time shown: the patient, the ventilator, every flowmeter and vaporizer that was used, the physiology events and the I:E ratio, as a dose table and an event table you can edit. stanpumpR reads it as it reads any link, and applies its own rules for the gases.
-- **Continue in GasEngineR**, in stanpumpR's [Export](help:export) panel, opens GasEngineR on the case on the screen: the patient, the gas rows of the dose table, the physiology events and the I:E ratio. Every other drug and event is left out, and GasEngineR says so. A dose table in clock time cannot be carried: switch the time display to elapsed time first. The link is shown only where GasEngineR has been deployed beside stanpumpR.
+- **Open in stanpumpR**, in GasEngineR's panel, opens stanpumpR on the case up to the time shown: the patient, the ventilator, every flowmeter and vaporizer that was used, the physiology events and the I:E ratio, as a dose table and an event table you can edit. A case that came from stanpumpR goes back whole: the intravenous and other drugs and the clinical events it brought, which GasEngineR does not run, are returned with it as they came, at every time. stanpumpR reads it as it reads any link, and applies its own rules for the gases.
+- **Continue in GasEngineR**, in stanpumpR's [Export](help:export) panel, opens GasEngineR on the case on the screen: the patient, the gas rows of the dose table, the physiology events and the I:E ratio. Every other drug and the clinical events are kept aside, as GasEngineR says, and go back with the case when you open it in stanpumpR again; a new case or a teaching case starts without them. A dose table in clock time cannot be carried: switch the time display to elapsed time first. The link is shown only where GasEngineR has been deployed beside stanpumpR.
 
 ## Sharing a case
 
