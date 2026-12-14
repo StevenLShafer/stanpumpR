@@ -12,11 +12,15 @@ test_that("each frequency repeats at its interval out to the end of the plot", {
   for (f in names(SCHEDULE_INTERVALS)) {
     h <- SCHEDULE_INTERVALS[[f]]
     x <- expandScheduledDoses(doses(0, 1000, paste("mg", f)), 2 * MINS_PER_DAY)
-    expect_equal(x$scheduled$Time, seq(h, 2 * MINS_PER_DAY - 1, by = h))
+    # Up to and INCLUDING the end: a repeat landing exactly on it is given, as
+    # a dose typed there is (Shafer, 2026-12-13, "leave the sliver").  Every
+    # one of these intervals divides a two-day window, so each gains the repeat
+    # at 2880 that the old exclusive rule dropped.
+    expect_equal(x$scheduled$Time, seq(h, 2 * MINS_PER_DAY, by = h))
     expect_true(all(x$scheduled$Dose == 1000))
     expect_true(all(x$scheduled$Units == "mg"))
     # The dose to simulate: the first dose as an ordinary dose, then the repeats
-    expect_equal(sort(x$dose$Time), seq(0, 2 * MINS_PER_DAY - 1, by = h))
+    expect_equal(sort(x$dose$Time), seq(0, 2 * MINS_PER_DAY, by = h))
     expect_true(all(x$dose$Units == "mg"))
   }
   expect_equal(unname(SCHEDULE_INTERVALS), c(24, 12, 8, 6, 4) * 60)
@@ -44,13 +48,13 @@ test_that("a stop for one route leaves another route running", {
   )
   iv <- x$scheduled[x$scheduled$Units == "mg", ]
   po <- x$scheduled[x$scheduled$Units == "mg PO", ]
-  expect_equal(iv$Time, c(720, 1440, 2160))
+  expect_equal(iv$Time, c(720, 1440, 2160, 2880))
   expect_equal(nrow(po), 0)
 })
 
 test_that("an ordinary dose of 0 does not stop an intravenous sequence", {
   x <- expandScheduledDoses(doses(c(0, 300), c(1000, 0), c("mg qid", "mg")), MINS_PER_DAY)
-  expect_equal(x$scheduled$Time, c(360, 720, 1080))
+  expect_equal(x$scheduled$Time, c(360, 720, 1080, 1440))
 })
 
 # Oral dosing (Shafer, 2026-10-24): any later oral dose ends a running oral
@@ -60,9 +64,9 @@ test_that("an oral bid row entered on a tid schedule replaces it", {
     doses(c(0, 1440), c(200, 400), c("mg PO tid", "mg PO bid"), "carbamazepine"),
     3 * MINS_PER_DAY
   )
-  expect_equal(x$scheduled$Time, c(480, 960, 2160, 2880, 3600))
-  expect_equal(x$scheduled$Dose, c(200, 200, 400, 400, 400))
-  expect_equal(sort(x$dose$Time), c(0, 480, 960, 1440, 2160, 2880, 3600))
+  expect_equal(x$scheduled$Time, c(480, 960, 2160, 2880, 3600, 4320))
+  expect_equal(x$scheduled$Dose, c(200, 200, 400, 400, 400, 400))
+  expect_equal(sort(x$dose$Time), c(0, 480, 960, 1440, 2160, 2880, 3600, 4320))
 })
 
 test_that("an ordinary oral dose of 0 stops an oral schedule", {
@@ -80,7 +84,7 @@ test_that("an ordinary non-zero oral dose is an extra dose and leaves the schedu
     doses(c(0, 1000), c(200, 600), c("mg PO tid", "mg PO"), "carbamazepine"),
     3 * MINS_PER_DAY
   )
-  expect_equal(x$scheduled$Time, seq(480, 3 * MINS_PER_DAY - 1, by = 480))
+  expect_equal(x$scheduled$Time, seq(480, 3 * MINS_PER_DAY, by = 480))
   expect_true(1000 %in% x$dose$Time)                       # the extra dose is given
   expect_true(all(c(0, 480, 960, 1440) %in% x$dose$Time))  # schedule keeps running
 })
@@ -98,7 +102,7 @@ test_that("an oral dose at the schedule's first dose does not end it", {
     doses(c(0, 0), c(400, 200), c("mg PO", "mg PO bid"), "carbamazepine"),
     2 * MINS_PER_DAY
   )
-  expect_equal(x$scheduled$Time, c(720, 1440, 2160))
+  expect_equal(x$scheduled$Time, c(720, 1440, 2160, 2880))
 })
 
 test_that("a 0 or whole-day oral/sublingual dose ends the other route's schedule", {
@@ -138,14 +142,14 @@ test_that("a 0 or whole-day oral/sublingual dose ends the other route's schedule
     doses(c(0, 700), c(2, 4), c("mg SL qid", "mg SL"), "buprenorphine"),
     MINS_PER_DAY
   )
-  expect_equal(x$scheduled$Time, c(360, 720, 1080))
+  expect_equal(x$scheduled$Time, c(360, 720, 1080, 1440))
   expect_true(700 %in% x$dose$Time)
   # ...but not one taken with the schedule's first dose
   x <- expandScheduledDoses(
     doses(c(0, 0), c(4, 2), c("mg SL", "mg SL qid"), "buprenorphine"),
     MINS_PER_DAY
   )
-  expect_equal(x$scheduled$Time, c(360, 720, 1080))
+  expect_equal(x$scheduled$Time, c(360, 720, 1080, 1440))
 })
 
 test_that("qam and qpm are independent slots that do not replace each other", {
@@ -155,7 +159,7 @@ test_that("qam and qpm are independent slots that do not replace each other", {
     doses(c(0, 720), c(50, 200), c("mg PO qam", "mg PO qpm"), "cenobamate"),
     3 * MINS_PER_DAY
   )
-  expect_equal(x$scheduled$Time[x$scheduled$Dose == 50],  c(1440, 2880)) # q24h from 0
+  expect_equal(x$scheduled$Time[x$scheduled$Dose == 50],  c(1440, 2880, 4320)) # q24h from 0
   expect_equal(x$scheduled$Time[x$scheduled$Dose == 200], c(2160, 3600)) # q24h from 720
   expect_true(all(x$scheduled$Units == "mg PO"))
 })
@@ -195,7 +199,7 @@ test_that("an oral or sublingual row with no readable time ends no schedule", {
     doses(c("0", "abc", NA), c(200, 0, 0), c("mg PO tid", "mg SL", "mg PO"), "made-up"),
     MINS_PER_DAY
   )
-  expect_equal(x$scheduled$Time, c(480, 960))
+  expect_equal(x$scheduled$Time, c(480, 960, 1440))
 })
 
 test_that("an oral dose leaves other routes' schedules running", {
@@ -203,7 +207,7 @@ test_that("an oral dose leaves other routes' schedules running", {
     doses(c(0, 0, 600), c(100, 200, 0), c("mg bid", "mg PO bid", "mg PO"), "clindamycin"),
     MINS_PER_DAY * 2
   )
-  expect_equal(x$scheduled$Time[x$scheduled$Units == "mg"], c(720, 1440, 2160))
+  expect_equal(x$scheduled$Time[x$scheduled$Units == "mg"], c(720, 1440, 2160, 2880))
   expect_equal(sum(x$scheduled$Units == "mg PO"), 0)
 })
 
@@ -221,16 +225,16 @@ test_that("a new scheduled dose for the same route replaces the running one", {
     doses(c(0, 1440), c(1000, 2000), c("mg tid", "mg bid")),
     3 * MINS_PER_DAY
   )
-  expect_equal(x$scheduled$Time, c(480, 960, 2160, 2880, 3600))
-  expect_equal(x$scheduled$Dose, c(1000, 1000, 2000, 2000, 2000))
+  expect_equal(x$scheduled$Time, c(480, 960, 2160, 2880, 3600, 4320))
+  expect_equal(x$scheduled$Dose, c(1000, 1000, 2000, 2000, 2000, 2000))
   # The tid dose that would have fallen at 1440 is not given twice
   expect_equal(sum(x$dose$Time == 1440), 1)
 })
 
 test_that("two scheduled rows for one route at the same time: the last entered wins", {
   x <- expandScheduledDoses(doses(c(0, 0), c(1000, 2000), c("mg qd", "mg bid")), MINS_PER_DAY)
-  expect_equal(x$dose$Dose, c(2000, 2000))
-  expect_equal(x$dose$Time, c(0, 720))
+  expect_equal(x$dose$Dose, c(2000, 2000, 2000))
+  expect_equal(x$dose$Time, c(0, 720, 1440))
 })
 
 test_that("a dose table without scheduled units passes through untouched", {
@@ -248,7 +252,7 @@ test_that("simulating a bid dose equals simulating the doses written out", {
   explicit  <- simCpCe(doses(c(0, 720, 1440, 2160), 2000, "mg"), noEvents, PK, max, FALSE)
   expect_equal(scheduled$equiSpace$Ce, explicit$equiSpace$Ce)
   expect_equal(scheduled$max, explicit$max)
-  expect_equal(scheduled$scheduled$Time, c(720, 1440, 2160))
+  expect_equal(scheduled$scheduled$Time, c(720, 1440, 2160, 2880))
   expect_null(explicit$scheduled)
 })
 
@@ -267,13 +271,13 @@ test_that("the repeats are merged into the exported dose table", {
     recalculatePK(NULL, getDrugDefaultsGlobal(FALSE), doseTable, 50, 70, 170, "male"),
     MINS_PER_DAY, FALSE
   )
-  expect_equal(drugs$cefazolin$scheduled$Time, c(480, 960))
+  expect_equal(drugs$cefazolin$scheduled$Time, c(480, 960, 1440))
   expect_null(drugs$vancomycin$scheduled)
   out <- exportDoseTable(doseTable, drugs)
   expect_equal(names(out), c("Drug", "Time", "Dose", "Units"))
   cz <- out[out$Drug == "cefazolin", ]
-  expect_equal(cz$Time, c(0, 480, 960))
-  expect_equal(cz$Units, c("mg tid", "mg", "mg"))
+  expect_equal(cz$Time, c(0, 480, 960, 1440))
+  expect_equal(cz$Units, c("mg tid", "mg", "mg", "mg"))
   expect_equal(nrow(out[out$Drug == "vancomycin", ]), 1)
 
   # Shown in another time unit, the same table with that unit beside the
@@ -282,7 +286,7 @@ test_that("the repeats are merged into the exported dose table", {
   inDays <- exportDoseTable(doseTable, drugs, timeUnit = "days")
   expect_equal(names(inDays), c("Drug", "Time", "Time (days)", "Dose", "Units"))
   expect_equal(inDays[, names(out)], out)
-  expect_equal(inDays$`Time (days)`[inDays$Drug == "cefazolin"], c(0, 1, 2) / 3)
+  expect_equal(inDays$`Time (days)`[inDays$Drug == "cefazolin"], c(0, 1, 2, 3) / 3)
 
   # ...and when nothing is merged in, so the typed rows are returned as they are
   plain <- doses(c(0, 90), c(1000, 1000), c("mg", "mg"))
@@ -313,7 +317,7 @@ test_that("every unit offered qid is also offered q4h", {
   expect_true("mg PO liquid q4h" %in% getDrugDefaults("morphine")$Units[[1]])
   expect_equal(doseRoute("mg/kg PO liquid q4h"), "PO")
   x <- expandScheduledDoses(doses(0, 5, "mg PO q4h", "oxycodone"), MINS_PER_DAY)
-  expect_equal(x$scheduled$Time, c(4, 8, 12, 16, 20) * 60)
+  expect_equal(x$scheduled$Time, c(4, 8, 12, 16, 20, 24) * 60)
 })
 
 # Skip next dose (skipNextScheduledDose()): the dialog's button, as a dose table
@@ -344,7 +348,7 @@ test_that("skip next dose drops exactly the next oral dose and resumes the sched
   expect_equal(skip$table$Units[1:3], c("mg PO tid", "mg PO tid", "mg PO tid"))
   expect_equal(skip$table$Drug[4], "")
   expect_equal(simulatedTimes(skip$table, 3 * MINS_PER_DAY),
-               setdiff(seq(0, 3 * MINS_PER_DAY - 1, by = 480), 960))
+               setdiff(seq(0, 3 * MINS_PER_DAY, by = 480), 960))
 })
 
 test_that("skipping a schedule's first dose turns that row into the 0 dose", {
@@ -352,7 +356,7 @@ test_that("skipping a schedule's first dose turns that row into the 0 dose", {
   skip <- skipNextScheduledDose(dt, "carbamazepine", 1000, 3 * MINS_PER_DAY, minutesFormat)
   expect_equal(skip$time, 1440)
   expect_equal(skip$resumes, 2160)
-  expect_equal(simulatedTimes(skip$table, 3 * MINS_PER_DAY), c(0, 480, 960, 2160, 2880, 3600))
+  expect_equal(simulatedTimes(skip$table, 3 * MINS_PER_DAY), c(0, 480, 960, 2160, 2880, 3600, 4320))
 })
 
 test_that("no restart is written when the next row would end the schedule first", {
@@ -374,7 +378,7 @@ test_that("skip next dose works on a sublingual schedule", {
   expect_equal(skip$table$Dose[1:3], c("2", "0", "2"))
   expect_equal(skip$table$Units[1:3], c("mg SL tid", "mg SL tid", "mg SL tid"))
   expect_equal(simulatedTimes(skip$table, 3 * MINS_PER_DAY),
-               setdiff(seq(0, 3 * MINS_PER_DAY - 1, by = 480), 960))
+               setdiff(seq(0, 3 * MINS_PER_DAY, by = 480), 960))
 })
 
 test_that("skip next dose works on an intramuscular schedule, with a scheduled 0", {
@@ -389,12 +393,12 @@ test_that("skip next dose works on an intramuscular schedule, with a scheduled 0
   expect_equal(skip$table$Dose[1:3], c("1", "0", "1"))
   expect_equal(skip$table$Units[1:3], c("mg IM qid", "mg IM qid", "mg IM qid"))
   expect_equal(simulatedTimes(skip$table, 2 * MINS_PER_DAY),
-               setdiff(seq(0, 2 * MINS_PER_DAY - 1, by = 360), 360))
+               setdiff(seq(0, 2 * MINS_PER_DAY, by = 360), 360))
   # The first dose: that row becomes the scheduled 0
   skip <- skipNextScheduledDose(dt, "hydromorphone", 0, 2 * MINS_PER_DAY, minutesFormat)
   expect_equal(skip$table$Units[1:2], c("mg IM qid", "mg IM qid"))
   expect_equal(skip$table$Dose[1:2], c("0", "1"))
-  expect_equal(simulatedTimes(skip$table, 2 * MINS_PER_DAY), seq(360, 2 * MINS_PER_DAY - 1, by = 360))
+  expect_equal(simulatedTimes(skip$table, 2 * MINS_PER_DAY), seq(360, 2 * MINS_PER_DAY, by = 360))
 })
 
 test_that("skip next dose works on an intranasal schedule, with a scheduled 0", {
@@ -405,7 +409,7 @@ test_that("skip next dose works on an intranasal schedule, with a scheduled 0", 
   expect_equal(skip$table$Units[1:3], c("mg IN qid", "mg IN qid", "mg IN qid"))
   expect_equal(skip$table$Dose[1:3], c("1", "0", "1"))
   expect_equal(simulatedTimes(skip$table, 2 * MINS_PER_DAY),
-               setdiff(seq(0, 2 * MINS_PER_DAY - 1, by = 360), 720))
+               setdiff(seq(0, 2 * MINS_PER_DAY, by = 360), 720))
 })
 
 test_that("skip next dose works on intravenous and subcutaneous schedules", {
@@ -415,14 +419,14 @@ test_that("skip next dose works on intravenous and subcutaneous schedules", {
   expect_equal(skip$time, 720)
   expect_equal(skip$table$Units[1:3], c("mg bid", "mg bid", "mg bid"))
   expect_equal(skip$table$Dose[1:3], c("1000", "0", "1000"))
-  expect_equal(simulatedTimes(skip$table, 2 * MINS_PER_DAY), c(0, 1440, 2160))
+  expect_equal(simulatedTimes(skip$table, 2 * MINS_PER_DAY), c(0, 1440, 2160, 2880))
   # A weekly subcutaneous injection
   dt <- skipTable(0, 1, "mg SC qwk", "semaglutide")
   skip <- skipNextScheduledDose(dt, "semaglutide", 100, 21 * MINS_PER_DAY, minutesFormat)
   expect_equal(skip$time, MINS_PER_WEEK)
   expect_equal(skip$resumes, 2 * MINS_PER_WEEK)
   expect_equal(skip$table$Units[2], "mg SC qwk")
-  expect_equal(simulatedTimes(skip$table, 21 * MINS_PER_DAY), c(0, 2 * MINS_PER_WEEK))
+  expect_equal(simulatedTimes(skip$table, 21 * MINS_PER_DAY), c(0, 2 * MINS_PER_WEEK, 3 * MINS_PER_WEEK))
 })
 
 test_that("skip next dose is not offered without a running schedule", {
@@ -465,7 +469,7 @@ test_that("skip next dose writes times in the table's format and they read back 
   back <- skip$table
   back$Time[nzchar(back$Drug)] <- displayTimeToMinutes(back$Time[nzchar(back$Drug)], unit = "days")
   expect_equal(simulatedTimes(back, 2 * MINS_PER_DAY),
-               setdiff(seq(0, 2 * MINS_PER_DAY - 1, by = 480), 480))
+               setdiff(seq(0, 2 * MINS_PER_DAY, by = 480), 480))
   # Clock: the dialogs show the procedure start's clock
   clock <- timeFormat("hours", "clock")
   dt <- skipTable("08:00", 200, "mg PO bid")

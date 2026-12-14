@@ -118,8 +118,11 @@ test_that("a schedule past MAX_SCHEDULED_DOSES is refused before it is simulated
     Units = c("mg PO q4h", "mg PO q4h", "mg PO q4h", "mg PO q4h", "mg PO q4h", "mg q4h", "mg PO q4h", "mg PO tablet q4h"),
     stringsAsFactors = FALSE
   )
+  # 17,472, not the 17,464 of the exclusive rule: eight schedules, each gaining
+  # the repeat that lands exactly on the end of the simulation (Shafer,
+  # 2026-12-13, "leave the sliver"; sequenceRepeats())
   expect_error(apiSimulate(apiReq(doses = doses, duration = 52, timeUnit = "weeks")),
-               "repeat 17,464 times over `duration`, more than the 8,000", class = "stanpumpr_api_error")
+               "repeat 17,472 times over `duration`, more than the 8,000", class = "stanpumpr_api_error")
   # within the limit it simulates
   r <- apiSimulate(apiReq(doses = doses[1:3, ], duration = 52, timeUnit = "weeks", output = list(interval = 1)))
   expect_true("acetaminophen" %in% r$drugs$Drug)

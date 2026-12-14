@@ -521,7 +521,12 @@ apiOutputTimes <- function(output, unit, maximum) {
   }
   # Built from integers so 0.1-minute steps do not drift.
   times <- seq(0, floor(maximum / step + 1e-9)) * step
-  if (maximum - utils::tail(times, 1) > 1e-9) times <- c(times, maximum)
+  gap <- maximum - utils::tail(times, 1)
+  # A final grid point that is the endpoint to rounding IS the endpoint: left
+  # as it fell it sat a few 1e-15 below, on the wrong side of a dose given
+  # there, so the series ended pre-dose while the reported peak was post-dose
+  # (Devin's finding on PR 1305)
+  if (abs(gap) <= 1e-9) times[length(times)] <- maximum else if (gap > 1e-9) times <- c(times, maximum)
   times
 }
 
@@ -589,7 +594,9 @@ apiSimulate <- function(request) {
 
   duration <- apiField(request, "duration")
   if (is.null(duration)) apiError("`duration` is required: the length of the simulation in ", unit, ".")
-  maximum <- apiNumber(duration, "duration", 0, Inf) * TIME_UNITS[[unit]]
+  # minutesInUnit(), the same conversion apiTimes() gives a dose time, so that
+  # a dose at the duration's own number is not read as later than it
+  maximum <- minutesInUnit(apiNumber(duration, "duration", 0, Inf), unit)
   longest <- max(MAX_TIME_VALUES)
   if (maximum <= 0 || maximum > longest) {
     apiError("`duration` must be greater than 0 and at most ", signif(longest / TIME_UNITS[[unit]], 4),
@@ -653,10 +660,12 @@ apiSimulate <- function(request) {
     unknownDoses,  # reached only with options.unknownDoseFields "warn"
     apiUnknownFields(apiTableFields(apiField(request, "events")), API_EVENT_FIELDS, "`events`")
   ))
-  late <- unique(DT$Drug[DT$Time >= maximum])
+  # After the end, not at it: a dose AT the end is given, as one at time 0
+  # is (Shafer, 2026-12-13; simCpCe()).
+  late <- unique(DT$Drug[DT$Time > maximum])
   if (length(late) > 0) {
     warnings <- c(warnings, paste0(
-      "Doses at or after the end of the simulation are ignored (",
+      "Doses after the end of the simulation are ignored (",
       paste(late, collapse = ", "), ")."))
   }
 
@@ -747,9 +756,9 @@ apiSimulate <- function(request) {
   doses <- exportDoseTable(DT, sim)
   doses <- doses[, c("Drug", "Time", "Dose", "Units")]
   doses$Time <- as.numeric(doses$Time)
-  # A row at or after the end of the simulation is listed (it was sent) but
-  # did not enter it.
-  doses$Simulated <- doses$Time < maximum
+  # A row after the end of the simulation is listed (it was sent) but did
+  # not enter it; a row AT the end did.
+  doses$Simulated <- doses$Time <= maximum
 
   result <- list(
     meta = list(

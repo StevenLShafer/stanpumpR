@@ -312,7 +312,11 @@ test_that("a schedule past MAX_SCHEDULED_DOSES is refused before it is simulated
     doseTable(dt)
     session$flushReact()
     expect_equal(plotMaximum(), 52 * MINS_PER_WEEK)
-    expect_match(scheduleProblem(), "repeat 17,464 times")
+    # 17,472, not 17,464: eight schedules, each gaining the repeat that lands
+    # exactly on the end of the plot (Shafer, 2026-12-13, "leave the sliver";
+    # sequenceRepeats()).  The APP's own limit message, the twin of the
+    # Simulation API's in test-security-hardening.R.
+    expect_match(scheduleProblem(), "repeat 17,472 times")
     expect_match(plotMessage(), "scheduled doses repeat")
     expect_error(drugs(), class = "shiny.silent.error")   # nothing is simulated
     doseTable(dt[c(1:3, 9), ])                            # the three-drug case drew
