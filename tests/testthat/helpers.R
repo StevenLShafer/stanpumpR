@@ -315,3 +315,14 @@ applyPhysiologyInputs <- function(session, ..., time = "0") {
   session$setInputs(physiologyTime = time,
                     physiologyApply = if (is.null(pressed)) 1 else pressed + 1)
 }
+
+# A deployment that can send mail.  Export's email and Single Paper Review's
+# count of the month's reviews are withdrawn where it cannot (emailAvailable(),
+# R/config-environment.R), and the Send observer refuses before it reaches the
+# checks a UI test is making, so a test that exercises Email Slide has to be a
+# deployment that has mail rather than DEFAULT_CONFIG, which has none.
+configWithMail <- function(...) {
+  modifyList(DEFAULT_CONFIG,
+             modifyList(list(email_username = "app@example.org",
+                             email_password = "pw"), list(...)))
+}

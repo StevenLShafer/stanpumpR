@@ -17,7 +17,9 @@ the background job, or NULL when nothing was sent
 \description{
 Sent from a background process (an SMTP send can stall for a minute), to
 \code{paper_review_usage_email} in config.yml, or else to the app's own
-mail account, \code{email_username}.  Nothing is sent without the mail
-credentials.
+mail account, \code{email_username}.  Nothing is sent where this deployment
+has no mail (\code{emailAvailable()}): no credentials, or email_enabled
+FALSE.  The usage line still goes to the server's log, which is the record
+that does not need a mail server (\code{paperReviewUsageReport()}).
 }
 \keyword{internal}
