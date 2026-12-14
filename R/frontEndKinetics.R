@@ -17,6 +17,53 @@
 #     ketamine concentrations.  Anesthesiology 2018; 129:260-70.
 #
 # Design, validation and open questions: docs/front-end-kinetics.md.
+#
+# WHY NO LIBRARY DRUG USES IT, settled by Steven L. Shafer, 2026-12-13, and
+# not to be reopened without a clear clinical reason to model the rapid
+# oscillations these (brilliant) studies documented:
+#
+#   "The drugs don't work in the plasma (with a few exceptions, like heparin)
+#    so despite a peak at time 0 in the plasma, the peak in the effect site
+#    has a delay that mostly filters out the high-frequency cycles observed in
+#    front-end pharmacokinetics.  Also, front-end pharmacokinetics add
+#    substantial computational burden."
+#
+# The effect site is a first-order low-pass filter: a plasma oscillation of
+# period T reaches it with gain 1/sqrt(1 + (2 pi / (T ke0))^2).  At the
+# library's own ke0 values a 30-second recirculation wave arrives at 4.9% of
+# its plasma amplitude for propofol, 4.6% for remifentanil, 4.1% for ketamine,
+# 1.6% for fentanyl, 1.4% for sufentanil and 0.0% for morphine; a 60-second
+# venous transit wave at 2.9 to 9.7%.  One to two orders of magnitude, inside
+# a model whose ke0 is itself fitted to perhaps 20%: the rest of the chain
+# cannot support the precision this would add, and the cost -- ten to twenty
+# states per drug -- multiplies through the Bayesian search's 6 to 53
+# simulations per drug and the antiseizure interactions' fixed point.
+#
+# A DRUG PLOTTED AS PLASMA STILL HAS AN EFFECT SITE (Shafer, 2026-12-13: "the
+# fact that the model shows plasma is mostly because nobody has documented a
+# time of peak effect.  It still exists, and it's still > 0").  So a tPeak of
+# 0 is a gap in the literature, not a claim that the drug acts in plasma, and
+# such a drug is not an exception to the filtering argument -- its filter is
+# simply unquantified.  Warfarin shows how far that reaches: its INR is a
+# prothrombin-complex turnover of half-life 684 minutes, which passes a
+# 30-second wave at 0.0081%, rejection 602 times stronger than propofol's
+# effect site.  The one drug in the library with NO filter by construction is
+# heparinCPB, whose ACT is a direct Emax link with no effect compartment --
+# and that is also the drug whose effect may genuinely be near-instantaneous
+# ("Heparin comes close, and might actually be instantaneous.  Vitamin K
+# clearly doesn't").  Nobody has studied the front end of heparin in half a
+# century of its use, which he takes as evidence that it does not matter.
+#
+# The engine stays, for three reasons: the Single Paper Review extracts a
+# `front_end` block and reports on it, so a manuscript with such a model is
+# simulated here; it is the validation reference for the mammillary
+# assumption, reproducing Henthorn 2018's Figure 6 within 8% RMS and Avram's
+# dog data; and it teaches why C(0) = Dose/V1 is a fiction -- the arterial
+# concentration at the instant of injection is 0, and 15 to 20 seconds pass
+# before drug reaches the arterial circulation, a minute or more venously
+# through the hand.  It was deleted once as dead code (#641, 2026-10-31) and
+# survived only in a stash, which is why its verification lives in
+# test-front-end-kinetics.R rather than in a comment.
 # Tests: tests/testthat/test-front-end-kinetics.R.
 #
 # WHAT IT IS FOR

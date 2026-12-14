@@ -352,6 +352,58 @@ front-end model and is not told so.
 Not yet done: the review's own simulator tab still draws only the mammillary
 model.
 
+## Settled: no library drug uses this engine
+
+Steven L. Shafer, 2026-12-13, and not to be reopened without a clear clinical
+reason to model the rapid oscillations these studies documented:
+
+> The drugs don't work in the plasma (with a few exceptions, like heparin) so
+> despite a peak at time 0 in the plasma, the peak in the effect site has a
+> delay that mostly filters out the high-frequency cycles observed in front-end
+> pharmacokinetics.  Also, front-end pharmacokinetics add substantial
+> computational burden.  That is the reason that I haven't embraced it in
+> stanpumpR (Tom Henthorn has probably been the most avid user, and he has
+> never objected to the approach).
+
+The effect site is a first-order low-pass filter, so a plasma oscillation of
+period `T` reaches it with gain `1/sqrt(1 + (2 pi / (T ke0))^2)`.  At the
+library's own ke0 values:
+
+| drug | ke0 /min | a 30-s recirculation wave | a 60-s venous transit wave |
+|---|---|---|---|
+| propofol | 0.611 | 4.9% | 9.7% |
+| remifentanil | 0.577 | 4.6% | 9.1% |
+| ketamine | 0.514 | 4.1% | 8.2% |
+| fentanyl | 0.201 | 1.6% | 3.2% |
+| sufentanil | 0.180 | 1.4% | 2.9% |
+| morphine | 0.005 | 0.0% | 0.1% |
+| warfarin (INR turnover, 684 min) | 0.00101 | **0.0081%** | 0.0161% |
+
+One to two orders of magnitude, inside a model whose ke0 is itself fitted to
+perhaps 20 per cent, and the cost is ten to twenty states per drug multiplied
+through the Bayesian search's 6 to 53 simulations and the antiseizure
+interactions' fixed point.
+
+**A drug plotted as plasma still has an effect site.**  Shafer, the same day:
+"the fact that the model shows plasma is mostly because nobody has documented a
+time of peak effect.  It still exists, and it's still > 0."  So a tPeak of 0 is
+a gap in the literature, not a claim that the drug acts in plasma, and such a
+drug is not an exception to the filtering argument -- its filter is simply
+unquantified.  Warfarin is the extreme case, rejecting a 30-second wave 602
+times more strongly than propofol's effect site.  The one drug with NO filter
+by construction is `heparinCPB`, whose ACT is a direct Emax link with no effect
+compartment -- and that is also the drug whose effect may genuinely be
+near-instantaneous: "Heparin comes close, and might actually be instantaneous.
+Vitamin K clearly doesn't."  Nobody has studied the front end of heparin in
+half a century of its use, which he takes as evidence that it does not matter.
+
+**The engine stays** for three reasons: the Single Paper Review extracts a
+`front_end` block and reports on it, so a manuscript carrying such a model is
+simulated here; it is the validation reference for the mammillary assumption,
+reproducing Henthorn 2018's Figure 6 within 8% RMS and Avram's dog data; and it
+teaches why `C(0) = Dose/V1` is a fiction.  It was deleted once as dead code
+(#641) and survived only in a stash.
+
 ## Papers still wanted
 
 1. Avram MJ, Krejcie TC, Niemann CU, et al. The effect of halothane on the
