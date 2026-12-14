@@ -193,5 +193,16 @@ belong in the chain.
 `update.bat` then launches `digests.bat` detached, which writes up to N missing cards through
 `digest_run.py` and opens a pull request.
 
+`reread_run.py` (2026-12-13) is run by hand, not by `update.bat`. It re-reads papers whose cards
+already exist and completes two parts of each card, its `### Variability` and `### Interactions`
+subsections, from a list (`reread_run.py <list.csv> [--cap N] [--dry]`; columns `stem`, `focus`,
+`leads`). Its prompt is `reread_agent_prompt.md` in the archive's `_build`, beside
+`digest_agent_prompt.md`. After every card it checks that nothing changed outside those
+subsections, lines added to `## Covariates`, and the `source_read`, `revised` and
+`open_questions` keys, and puts back any card that changed elsewhere. It shares
+`digest_run.py`'s lock, keeps its progress in `reread_log.json`, and opens a pull request per run
+under a `reread-` stamp. The first list is `reread_nlmixr2lib_20261213.csv`: the 288 cards that
+`docs/nlmixr2lib/paper-management-handoff.csv` names, with leads reduced to names (never values).
+
 Nothing here is run by the R package, and `papers/` is excluded from the built package
 (`.Rbuildignore`), so none of this reaches CRAN or the deployed app.
