@@ -124,7 +124,9 @@ test_that("metabolites, TCI rates and scheduled repeats are returned", {
   bid <- apiSimulate(apiRequest(
     duration = 2, timeUnit = "days",
     doses = data.frame(Drug = "acetaminophen", Time = 0, Dose = 1000, Units = "mg PO bid")))
-  expect_equal(bid$doses$Time, c(0, 720, 1440, 2160))
+  # 2880 included: a repeat landing exactly on the end of the simulation is
+  # given, as a dose typed there is (Shafer, 2026-12-13, "leave the sliver")
+  expect_equal(bid$doses$Time, c(0, 720, 1440, 2160, 2880))
 })
 
 

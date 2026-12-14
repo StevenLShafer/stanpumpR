@@ -158,35 +158,38 @@ scheduledSequences <- function(dose) {
 # The repeat times of one schedule: every interval after its start, before
 # the row that ends it and before `maximum` (no dose is given at or after it).
 #
-# A GENERATED repeat landing exactly on `maximum` is dropped, where a dose
-# TYPED there is given (simCpCe(); Shafer, 2026-12-13).  Devin found the
-# difference on PR 1305 and is right that it is one -- `10 mg q4h` plotted to
-# 240 minutes differs from the same two boluses entered by hand -- but it is
-# FORCED, not an oversight, and these are the three ways it could fall:
+# A repeat landing exactly on `maximum` IS given, as a dose typed there is
+# (simCpCe(); Shafer, 2026-12-13).  The two cutoffs are not the same kind: the
+# row that ends this schedule is strict, so a regimen change does not give both
+# doses at its own time, while the window's end is inclusive.
 #
-#   1. typed inclusive, generated excluded.  What happens today.
-#   2. both inclusive.  The axis-lengthening rule reads only times the USER
-#      typed (lengthenedPlot(); maxTime comes from doseTableClean() and
-#      eventTableClean()), so it does not grow for a generated repeat: the
-#      repeat is given at the exact right-hand edge and drawn as a few pixels
-#      of vertical rise with nothing after it.
-#   3. both inclusive AND the axis grows for a generated repeat.  Then the
-#      longer axis admits the next repeat, which lengthens it again: the
-#      endless cycle Shafer described on 2026-12-13, and the thing
-#      test-lengthening-invariant.R exists to prevent.
+# Devin found on PR 1305 that the two disagreed, and the three ways it could
+# fall were put to Shafer: as it was (typed inclusive, generated excluded);
+# both inclusive, where the axis does not grow for a generated repeat -- the
+# lengthening rule reads only times the USER typed -- so the repeat is drawn as
+# a few pixels of vertical rise at the right-hand edge; or both inclusive with
+# the axis growing for a generated repeat too, which admits the next repeat and
+# cycles endlessly, the thing test-lengthening-invariant.R exists to prevent.
 #
-# Only (1) is neither a sliver nor a cycle, which is why it stands.  A typed
-# dose can be inclusive precisely BECAUSE the axis grows for it: a bolus typed
-# at 16 hours with Max time 16 hours lengthens the plot to 18, so it is drawn
-# with room after it.  (Shafer may still overrule this; the cost of (2) would
-# be a dose at the edge of every day-length plot, every schedule interval
-# dividing a day, which also moves the exported dose list, the count against
-# MAX_SCHEDULED_DOSES and the pinned numbers of every teaching scenario with
-# a schedule.)
+# He chose the second, 2026-12-13: "Is one of the choices 'leave the sliver'?
+# If so, I like that one."  His reason is that the sliver is the least wrong of
+# the three renderings, because the instantly-mixed model is itself false at
+# the instant of a bolus: "The arterial concentration at the instant the drug
+# is pushed into the vein is 0", 15 to 20 seconds passing before drug reaches
+# the arterial circulation and a minute or more venously through the hand.  A
+# few pixels assert only that a dose was given; the nadir says a dose that was
+# given was not, and a full peak asserts a concentration that cannot exist yet.
+# 65 drugs offer a repeating intravenous bolus, so the case is a real one.
+#
+# Every schedule interval divides a day, so a day-length plot now gains a dose
+# at its right-hand edge: the exported dose list, the count against
+# MAX_SCHEDULED_DOSES and the pinned expectations of test-scheduled.R moved
+# with it.
 sequenceRepeats <- function(start, stop, interval, maximum) {
-  stop <- min(stop - SCHEDULE_TIME_TOLERANCE, maximum)
-  times <- start + interval * seq_len(max(0, ceiling((stop - start) / interval)))
-  times[times < stop]
+  stop <- stop - SCHEDULE_TIME_TOLERANCE
+  last <- min(stop, maximum + SCHEDULE_TIME_TOLERANCE)
+  times <- start + interval * seq_len(max(0, ceiling((last - start) / interval)))
+  times[times < stop & times <= maximum + SCHEDULE_TIME_TOLERANCE]
 }
 
 # Expand one drug's scheduled rows.

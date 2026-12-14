@@ -86,20 +86,39 @@ test_that("the plot counts a dose at its end as given, not as beyond it", {
 # way, so the same regimen differed depending on how it was entered.  Each was
 # reproduced before it was fixed.
 
-test_that("a GENERATED repeat on the boundary is still dropped, pending a ruling", {
-  # Devin found that `10 mg q4h` plotted to 240 minutes gives no dose at 240
-  # while the same two boluses typed by hand give both, and is right that it
-  # is an inconsistency.  Making them agree is a wider decision than the one
-  # Shafer gave -- every schedule interval divides a day, so every day-length
-  # plot would gain a dose at its edge -- so the generated repeat is still
-  # excluded and this test records which way it falls today.
-  expect_equal(sequenceRepeats(0, Inf, 240, 240), numeric(0))
+test_that("a generated repeat on the boundary is given, as a typed dose is", {
+  # Devin found the two disagreed, and Shafer chose to leave the sliver
+  # (2026-12-13): a repeat landing exactly on the window's end is given, drawn
+  # as a few pixels of vertical rise, because the instantly-mixed model is
+  # itself false at the instant of a bolus and a few pixels assert only that a
+  # dose was given.
+  expect_equal(sequenceRepeats(0, Inf, 240, 240), 240)
   expect_equal(sequenceRepeats(0, Inf, 240, 241), 240)
-  expect_equal(sequenceRepeats(0, Inf, 240, 480), 240)
-  # The row that ends a schedule is a strict cutoff either way: a regimen
+  expect_equal(sequenceRepeats(0, Inf, 240, 480), c(240, 480))
+  expect_equal(sequenceRepeats(0, Inf, 240, 239), numeric(0))
+  # The row that ends a schedule is a STRICT cutoff either way: a regimen
   # change at 240 must not give both its own dose and the repeat there
   expect_equal(sequenceRepeats(0, 240, 240, 480), numeric(0))
   expect_equal(sequenceRepeats(0, 480, 240, 480), 240)
+  expect_equal(sequenceRepeats(0, 1000, 240, 240), 240)
+})
+
+test_that("a schedule ending on the boundary matches the doses typed by hand", {
+  noEvents <- data.frame(Time = numeric(0), Event = character(0))
+  run <- function(DT) {
+    out <- simulateDrugsWithCovariates(DT, noEvents, weight = 70, height = 170,
+                                      age = 50, sex = "male", maximum = 240,
+                                      plotRecovery = FALSE)
+    w <- out[["morphine"]]$wide
+    w$Plasma[[length(w$Plasma)]]
+  }
+  scheduled <- data.frame(Drug = "morphine", Time = 0, Dose = 10,
+                          Units = "mg q4h", stringsAsFactors = FALSE)
+  byHand <- data.frame(Drug = "morphine", Time = c(0, 240), Dose = 10,
+                       Units = "mg", stringsAsFactors = FALSE)
+  expect_equal(run(scheduled), run(byHand), tolerance = 1e-8)
+  # ... and both show the second dose, well above the decay from the first
+  expect_gt(run(scheduled), 0.4)
 })
 
 test_that("a duration and a dose time given as the same number are the same minute", {
