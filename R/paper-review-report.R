@@ -219,7 +219,12 @@ paperReviewReportTags <- function(review, plots = TRUE)
       if (length(findings)) htmltools::tagList(
         htmltools::h3("Claude's notes on the paper"),
         lapply(findings, paperReviewFindingTag)),
-      if (length(x$parameters %or% list())) htmltools::tagList(
+      # Parameters, covariate effects OR regimens: the tables hold all
+      # three, and a refused paper whose parameters Claude could not read
+      # would otherwise show nothing at all, when its regimens are exactly
+      # what a reader would want to check (Devin's review of PR 1303).
+      if (length(x$parameters %or% list()) || length(x$covariate_effects %or% list()) ||
+          length(x$regimens %or% list())) htmltools::tagList(
         htmltools::h3("What Claude extracted"),
         htmltools::p("Check these against the paper."),
         paperReviewExtractionTables(x)),

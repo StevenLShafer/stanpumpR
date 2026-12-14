@@ -69,3 +69,22 @@ test_that("the message names the drugs and the address", {
   expect_true(grepl(PAPER_REVIEW_CONTACT_EMAIL, m, fixed = TRUE))
   expect_true(grepl("one drug at a time", m, fixed = TRUE))
 })
+
+test_that("the refusal shows what was read even when no parameter was", {
+  # A paper whose parameters Claude could not read still has regimens, and
+  # those are exactly what a reader checks the refusal against (Devin's
+  # review of PR 1303).
+  x <- twoDrugs()
+  x$parameters <- list()
+  x$covariate_effects <- list()
+  html <- as.character(paperReviewReportTags(paperReviewRun(x), plots = FALSE))
+  expect_true(grepl("What Claude extracted", html, fixed = TRUE))
+  expect_true(grepl("Regimens", html, fixed = TRUE))
+
+  # With nothing read at all, the refusal stands on its own
+  y <- twoDrugs()
+  y$parameters <- list(); y$covariate_effects <- list(); y$regimens <- list()
+  bare <- as.character(paperReviewReportTags(paperReviewRun(y), plots = FALSE))
+  expect_false(grepl("What Claude extracted", bare, fixed = TRUE))
+  expect_true(grepl("more than one drug", bare, fixed = TRUE))
+})

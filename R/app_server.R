@@ -1759,7 +1759,12 @@ app_server <- function(input, output, session) {
                              gestationalAge = gestationalAge(),
                              albumin = albumin(),
                              ast = ast(),
-                             factorBaselines = factorBaselines())
+                             factorBaselines = factorBaselines(),
+                             # So a bound is reported in the unit the box
+                             # is showing (covariateRangeMessage())
+                             ageUnit = ageUnit(),
+                             weightUnit = weightUnit(),
+                             heightUnit = heightUnit())
     }, name = "testCovariates() reactive")
   })
 
