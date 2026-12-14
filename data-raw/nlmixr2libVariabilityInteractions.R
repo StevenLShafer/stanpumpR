@@ -236,8 +236,6 @@ asText <- function(x) {
 }
 NOT_A_COMEDICATION <- paste0("(?i)^ADA_|antibod|alloantibod|neutrali[sz]ing|bethesda|",
                              "treatment-arm|arm indicator|assigned to the|monotherapy arm")
-PATIENT_COVARIATE_EFFECT <- paste0("^e_(wt|lbw|ffm|bmi|bsa|age|pma|pna|ga|sex|crcl|egfr|scr|",
-                                   "alb|bili|ast|alt|hct|race|dis|study|form)(_|$)")
 CLASS_TOKENS <- c("conmed", "comed", "con", "med", "coadmin", "cyp3a4", "cyp3a", "cyp2c9",
                   "cyp2c19", "cyp2d6", "cyp1a2", "inh", "inhib", "inhibitor", "inhibited", "ind",
                   "inducer", "induc", "strong", "mod", "moderate", "weak", "pgp", "bcrp", "oat",
@@ -352,13 +350,21 @@ for (f in files) {
             any(startsWith(covTokens, t)), logical(1)))
         shares <- vapply(effect$parameter, function(x)
           matchesCov(tolower(strsplit(x, "_")[[1]])), logical(1))
-        if (any(shares)) {
+        # An estimate written next to the covariate (e_x * COV, COV * e_x,
+        # e_x^COV) is the covariate's own, whatever its name (CodeRabbit on PR
+        # 1302: Zhang 2019's e_ecog_cl_time_max shares the line with
+        # e_ipico_cl_time_max * CONMED_IPI_ANY).
+        adjacent <- vapply(effect$parameter, function(x) any(grepl(paste0(
+          "\\b", x, "\\s*[*^]\\s*\\(?\\s*", cn, "\\b|\\b", cn, "\\s*\\)?\\s*\\*\\s*", x, "\\b(?!\\s*\\^)"),
+          used, perl = TRUE)), logical(1))
+        if (any(adjacent)) {
+          effect <- effect[adjacent, , drop = FALSE]
+        } else if (any(shares)) {
           effect <- effect[shares, , drop = FALSE]
         } else {
-          # Nothing names the co-medication: at least leave out the
-          # estimates of the ordinary covariates on the same line.
-          size <- grepl(PATIENT_COVARIATE_EFFECT, effect$parameter, ignore.case = TRUE)
-          effect <- effect[!size, , drop = FALSE]
+          # Nothing ties an estimate to the covariate: say so rather than
+          # report the line's other estimates as its effect.
+          effect$parameter <- paste0("unresolved: ", effect$parameter)
         }
       }
       # Drug names in the covariate's name and description, less the phrases
