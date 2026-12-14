@@ -102,8 +102,15 @@ the recovery exists for, so it has to be fixed before the scheme is relied on.
 
 ## The shape the fix would take
 
-Not built, and not decided. Two changes, and the first is an improvement on
-what is there now whatever happens to the two-copy scheme:
+**Not built, and NOT WANTED as a pair: Shafer declined the two-copy scheme and
+case portability with it on 2026-12-13 (see Decided, below).**  This section is
+kept because the first change stands on its own merits and the second is the
+reason the scheme was declined, so both are worth having written down -- the
+first as work that could still be done for its own sake, the second as a
+record of what would have been needed and why that was the wrong bet.
+
+Two changes, and the first is an improvement on what is there now whatever
+happens to the two-copy scheme:
 
 1. **Store the query, not the whole address.** Today the entry keeps the full
    bookmark (`caseMine = {at, url, label, drugs}`) and a restore calls
@@ -113,7 +120,9 @@ what is there now whatever happens to the two-copy scheme:
    where today the stored address is checked as text precisely because it
    could — and it happens to make a case portable between copies for free.
 2. **Make ownership an app identity the server declares** (a name in
-   `config.yml`), not the path. `stanpumpR-a` and `stanpumpR-b` then share one
+   `config.yml`), not the path.  *This is the half that was declined: it is the
+   load-bearing change the scheme needed, and the one that cannot be tested on
+   the host being migrated to.* `stanpumpR-a` and `stanpumpR-b` then share one
    identity and read each other's cases, while a PR preview gets its own and
    still cannot read or delete production's. This is what keeps PR 1252's fix
    intact; widening to the origin does not.
