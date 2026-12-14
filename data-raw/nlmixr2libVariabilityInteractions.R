@@ -803,6 +803,127 @@ rownames(qtHerg) <- NULL
 utils::write.csv(qtHerg, file.path(outDir, "qt-herg.csv"), row.names = FALSE, na = "")
 message("wrote qt-herg.csv (", nrow(qtHerg), " rows)")
 
+# ---- 10. autoinduction and time-dependent clearance -----------------------------
+
+# Steven L. Shafer, 2026-12-14: the antiseizure drugs "induce / inhibit their
+# own metabolism", and autoinduction "is exactly what needs to be in the model"
+# of the pharmacokinetic interaction engine.  Every human model whose text
+# describes a clearance that changes with the drug's own exposure or with time,
+# sorted by its kind: induction of an enzyme (autoinduction, an enzyme pool or
+# turnover, de-induction), mechanism-based (time-dependent) inhibition, and the
+# rest, mostly antibodies whose clearance falls as the target is consumed,
+# which is not an enzyme's doing and is listed but not handed on.
+AUTO_TEXT <- paste0("(?i)autoinduc|auto-induc|self-induc|auto-?inhibit|self-inhibit|enzyme turnover|",
+                    "enzyme pool|\\bkenz|kdeg_?enz|time-dependent (total )?clearance|",
+                    "time-varying (total )?clearance|inhibition compartment|mechanism-based inhibit|",
+                    "time-dependent inhibit|",
+                    "kinact|induction half|de-?induction|enzyme induction")
+AUTO_PARAM <- "(?i)enz|kdeg|kin$|^kin|ind|emax|ec50|ic50|kinact|^ki$|_ki$|tdcl|tcl|kdecay|ktime|lambda|imax|inh|t50|kdes"
+# What a model does, read from its own model block rather than its prose (Devin
+# on PR 1328: Freyer's text names an autoinduction its extraction removed,
+# Demin's kinact is target binding, Zhou's names an induction arm it omits, and
+# Bae's enzyme turnover is inhibited, not induced).  A clearance (cl, kel, k10,
+# vmax, an intrinsic clearance) is followed through the variables it is built
+# from; it changes when it reaches a state that is not a pharmacokinetic
+# compartment (an enzyme pool, an inhibition or effect compartment), time, or
+# the dose.  The direction is read from the description's sentences that are
+# not negated.
+PK_STATE <- "(?i)^(central|centr|depot|peripheral|periph|transit|gut|absorption|isf)[0-9_a-z]*$"
+autoDrivers <- function(code) {
+  joined <- paste(code, collapse = "\n")
+  states <- unique(gsub("^d/dt\\(|\\)$", "", regmatches(joined, gregexpr("d/dt\\([A-Za-z0-9_.]+\\)", joined))[[1]]))
+  hit <- regmatches(code, regexec("^\\s*([A-Za-z.][A-Za-z0-9_.]*)\\s*(<-|=)\\s*(.*)$", code))
+  hit <- hit[lengths(hit) == 4]
+  rhs <- tapply(vapply(hit, `[`, "", 4), vapply(hit, `[`, "", 2), paste, collapse = " ")
+  tokensOf <- function(x) unique(regmatches(x, gregexpr("[A-Za-z.][A-Za-z0-9_.]*", x))[[1]])
+  clearance <- names(rhs)[grepl("(?i)^(cl|kel|k10|k20|vmax|clint)([._0-9a-z]*)$", names(rhs))]
+  # The elimination term of a central compartment's equation, where the change
+  # is often applied (Kerbusch's -cl * enz_pool * Cc, Mockeliunas's
+  # -kel * central * inh): its other factors join the clearance.  Only the terms
+  # that carry a clearance, so a target-binding term is not taken (Demin).
+  dd <- regmatches(code, regexec("^\\s*d/dt\\((central[A-Za-z0-9_.]*)\\)\\s*(<-|=)\\s*(.*)$", code))
+  dd <- as.character(unlist(lapply(dd[lengths(dd) == 4], `[`, 4)))
+  terms <- if (length(dd)) unlist(strsplit(dd, "(?<![eE])[+-]", perl = TRUE)) else character()
+  terms <- terms[grepl("(?i)\\b(cl|kel|k10|k20|vmax|clint)[._0-9a-z]*\\b", terms, perl = TRUE)]
+  clearance <- unique(c(clearance, unlist(lapply(terms, tokensOf))))
+  seen <- character(); todo <- clearance
+  for (depth in 1:5) {
+    todo <- setdiff(todo, seen); if (!length(todo)) break
+    seen <- c(seen, todo)
+    todo <- unique(unlist(lapply(todo, function(v) if (v %in% names(rhs)) tokensOf(rhs[[v]]))))
+  }
+  tokens <- unique(c(seen, todo))
+  c(state = any(tokens %in% states[!grepl(PK_STATE, states)]),
+    time = any(tokens %in% c("t", "time", "TIME", "tad")) || any(grepl("(?i)t50$|kdes|_time$|^tdcl", tokens)),
+    dose = any(grepl("(?i)^(dose|amt)", tokens)),
+    # A covariate named for the mechanism (Yip 2021's AUTOIND_STATUS).
+    covariate = any(grepl("(?i)autoind|induc|^ind_|inhib", tokens)))
+}
+autoKind <- function(m, desc) {
+  if (grepl("(?i)^\\s*in vitro", desc, perl = TRUE)) return("in vitro enzyme kinetics")
+  drivers <- autoDrivers(m$modelLines)
+  if (!any(drivers)) return("mentioned, not in the model's equations")
+  # A keyword counts unless a negation stands in the few words before it
+  # (Freyer's "autoinduction ... is also not represented" is caught by the
+  # equations; Zhou's omitted arm here).  The specific terms decide first:
+  # Svensson's "inhibition" belongs to its bacterial kill, not its clearance.
+  said <- function(pattern) {
+    at <- gregexpr(pattern, desc, perl = TRUE)[[1]]
+    if (at[1] < 0) return(FALSE)
+    any(vapply(at, function(i) !grepl("(?i)\\b(not|no|without|omit\\w*|absent|collapsed|instead|excluded|removed)\\b",
+                                       substr(desc, max(1, i - 60), i - 1), perl = TRUE), logical(1)))
+  }
+  autoInduces <- said("(?i)autoinduc|auto-induc|self-induc")
+  autoInhibits <- said("(?i)auto-?inhibit|self-inhibit")
+  induces <- autoInduces || (!autoInhibits && said("(?i)induc"))
+  inhibits <- autoInhibits || (!autoInduces && said("(?i)inhibit|inactivat|kinact|suppress"))
+  if (induces && !inhibits) return("enzyme induction (autoinduction)")
+  if (inhibits && !induces) return("inhibition of its own clearance")
+  if (induces && inhibits) return("induction and inhibition")
+  if (drivers[["dose"]] && !drivers[["state"]]) return("dose-dependent clearance")
+  "time-dependent clearance"
+}
+autoRows <- list()
+for (f in qtFiles) {
+  text <- paste(readLines(f, warn = FALSE), collapse = "\n")
+  if (!grepl(AUTO_TEXT, text, perl = TRUE)) next
+  stem <- sub("\\.R$", "", basename(f))
+  if (grepl(NOT_HUMAN_FIT, stem, perl = TRUE)) next
+  m <- readModel(f)
+  if (is.null(m)) next
+  species <- asText(m$fields$population$species)
+  if (nzchar(species) && !grepl("human", species, ignore.case = TRUE)) next
+  desc0 <- asText(m$fields$description)
+  kind <- autoKind(m, desc0)
+  desc <- asText(m$fields$description)
+  sentences <- unlist(strsplit(desc, "(?<=[.;])\\s+", perl = TRUE))
+  said <- sentences[grepl(AUTO_TEXT, sentences, perl = TRUE)]
+  parts <- strsplit(stem, "_")[[1]]
+  yearAt <- which(grepl("^[0-9]{4}[a-z]?$", parts))[1]
+  tokens <- if (is.na(yearAt)) parts[-1] else parts[-seq_len(yearAt)]
+  e <- m$estimates
+  est <- if (is.null(e)) NULL else e[grepl(AUTO_PARAM, e$parameter, perl = TRUE), , drop = FALSE]
+  lib <- unique(keys$drug[keys$key %in% normaliseDrugToken(tokens)])
+  reference <- asText(m$fields$reference)
+  doi <- regmatches(reference, regexpr("10\\.[0-9]{4,9}/[^[:space:]\"]+", reference))
+  doi <- if (length(doi)) normaliseDoi(doi) else NA_character_
+  pmid <- regmatches(reference, regexpr("(?i)PMID:?\\s*[0-9]+", reference, perl = TRUE))
+  pmid <- if (length(pmid)) gsub("[^0-9]", "", pmid) else NA_character_
+  autoRows[[stem]] <- data.frame(
+    kind = kind, model = stem, folder = basename(dirname(f)), drugs = paste(tokens, collapse = "_"),
+    libraryDrugs = paste(lib, collapse = ";"),
+    estimates = substr(fmt(est), 1, 300),
+    said = substr(paste(said, collapse = " "), 1, 300),
+    n = asText(m$fields$population$n_subjects), card = cardFor(doi, pmid),
+    doi = doi, pmid = pmid, reference = substr(reference, 1, 300), stringsAsFactors = FALSE)
+}
+autoinduction <- do.call(rbind, autoRows)
+autoinduction <- autoinduction[order(!nzchar(autoinduction$libraryDrugs), autoinduction$kind,
+                                     autoinduction$model), ]
+rownames(autoinduction) <- NULL
+utils::write.csv(autoinduction, file.path(outDir, "autoinduction.csv"), row.names = FALSE, na = "")
+message("wrote autoinduction.csv (", nrow(autoinduction), " rows)")
+
 # ---- summary -------------------------------------------------------------------
 
 md <- function(df, cols) {
@@ -871,6 +992,15 @@ lines <- c(
           length(unique(covariatesNotApplied$drug))),
   sprintf("- The QT interval and hERG: %d models (%d with the QT interval or hERG as their endpoint), %d naming a Drug Library drug (`qt-herg.csv`).",
           nrow(qtHerg), sum(qtHerg$form == "QT or hERG endpoint model"), sum(nzchar(qtHerg$libraryDrugs))),
+  sprintf("- Autoinduction and time-dependent clearance: %d models (`autoinduction.csv`), by what the model's equations do: %s; naming a Drug Library drug: %d.",
+          nrow(autoinduction),
+          paste(sprintf("%s %d", names(table(autoinduction$kind)), as.integer(table(autoinduction$kind))), collapse = ", "),
+          sum(nzchar(autoinduction$libraryDrugs))),
+  "",
+  "## Clearance that changes with exposure or time, a Drug Library drug named",
+  "",
+  md(autoinduction[nzchar(autoinduction$libraryDrugs), ],
+     c("model", "libraryDrugs", "kind", "estimates", "card", "doi")),
   "",
   "## The QT interval and hERG, a Drug Library drug named",
   "",
@@ -940,7 +1070,7 @@ pdRead <- pdLib[!is.na(pdLib$card), ]
 covRead <- covariatesNotApplied[covariatesNotApplied$status == "in neither card nor code" &
                                   !is.na(covariatesNotApplied$card), ]
 handoff <- rbind(handoff,
-  handoffRow(rep("download", nrow(pdGet)), rep("pd_interaction", nrow(pdGet)), pdGet$libraryDrugs,
+  if (nrow(pdGet)) handoffRow(rep("download", nrow(pdGet)), rep("pd_interaction", nrow(pdGet)), pdGet$libraryDrugs,
              pdGet$doi, pdGet$pmid, NA, pdGet$model,
              paste0(pdGet$form, ": ", substr(paste(pdGet$potency, pdGet$interaction), 1, 160))),
   if (nrow(pdRead)) transform(byCard(transform(pdRead, drug = libraryDrugs), function(g)
@@ -953,7 +1083,7 @@ geneLib <- genetic[genetic$inLibrary, ]
 geneGet <- geneLib[is.na(geneLib$card), ]
 geneRead <- geneLib[!is.na(geneLib$card), ]
 handoff <- rbind(handoff,
-  handoffRow(rep("download", nrow(geneGet)), rep("genetic_covariate", nrow(geneGet)), geneGet$drug,
+  if (nrow(geneGet)) handoffRow(rep("download", nrow(geneGet)), rep("genetic_covariate", nrow(geneGet)), geneGet$drug,
              geneGet$doi, geneGet$pmid, NA, geneGet$model,
              paste0(geneGet$covariate, ": ", substr(geneGet$description, 1, 120),
                     ifelse(nzchar(geneGet$effects), paste0(" [", substr(geneGet$effects, 1, 80), "]"), ""))),
@@ -963,11 +1093,23 @@ qtLib <- qtHerg[nzchar(qtHerg$libraryDrugs), ]
 qtGet <- qtLib[is.na(qtLib$card), ]
 qtRead <- qtLib[!is.na(qtLib$card), ]
 handoff <- rbind(handoff,
-  handoffRow(rep("download", nrow(qtGet)), rep("qt_herg", nrow(qtGet)), qtGet$libraryDrugs,
+  if (nrow(qtGet)) handoffRow(rep("download", nrow(qtGet)), rep("qt_herg", nrow(qtGet)), qtGet$libraryDrugs,
              qtGet$doi, qtGet$pmid, NA, qtGet$model,
              paste0(qtGet$form, ": ", substr(paste(qtGet$estimates, qtGet$said), 1, 160))),
   if (nrow(qtRead)) transform(byCard(transform(qtRead, drug = libraryDrugs), function(g)
     substr(paste0(g$form[1], ": ", paste(g$model, collapse = "; ")), 1, 200)), reason = "qt_herg"))
+# Every kind, for a Drug Library drug: a paper whose extraction left the
+# mechanism out may still quantify it (Freyer's day-1 and day-2 clearances),
+# and its kind says so.
+autoLib <- autoinduction[nzchar(autoinduction$libraryDrugs), ]
+autoGet <- autoLib[is.na(autoLib$card), ]
+autoRead <- autoLib[!is.na(autoLib$card), ]
+handoff <- rbind(handoff,
+  if (nrow(autoGet)) handoffRow(rep("download", nrow(autoGet)), rep("autoinduction", nrow(autoGet)), autoGet$libraryDrugs,
+             autoGet$doi, autoGet$pmid, NA, autoGet$model,
+             paste0(autoGet$kind, ": ", substr(paste(autoGet$estimates, autoGet$said), 1, 160))),
+  if (nrow(autoRead)) transform(byCard(transform(autoRead, drug = libraryDrugs), function(g)
+    substr(paste0(g$kind[1], ": ", paste(g$model, collapse = "; ")), 1, 200)), reason = "autoinduction"))
 handoff <- handoff[order(handoff$action, handoff$reason, handoff$drug), ]
 utils::write.csv(handoff, file.path(outDir, "paper-management-handoff.csv"), row.names = FALSE, na = "")
 message("wrote paper-management-handoff.csv (", nrow(handoff), " rows)")
