@@ -9,15 +9,61 @@
 # grid-funs.js holds what the grids share with R (validateTime(),
 # validateDose(), the messages); dose-grid.js the dose grid; table-grid.js the
 # dialogs' grid.
+GRID_DEPENDENCY_SCRIPTS <- c("grid-funs.js", "dose-grid.js", "table-grid.js")
+GRID_DEPENDENCY_STYLESHEET <- "grids.css"
+
 gridDependency <- function() {
   htmltools::htmlDependency(
     name = "stanpumpr-grids",
-    version = as.character(utils::packageVersion("stanpumpR")),
+    version = gridDependencyVersion(),
     src = system.file("www", package = "stanpumpR"),
-    script = c("grid-funs.js", "dose-grid.js", "table-grid.js"),
-    stylesheet = "grids.css",
+    script = GRID_DEPENDENCY_SCRIPTS,
+    stylesheet = GRID_DEPENDENCY_STYLESHEET,
     all_files = FALSE
   )
+}
+
+# The version and the files' own checksums, as the browser caches them by.
+# NUMBERS, not the checksums' hex: htmltools resolves a dependency through
+# numeric_version(), so a version with a letter in it stops every page that
+# draws a grid (caught by test-table-grid.R's own render).  Seven hex
+# digits a file, which is under the 2^31 a version component may hold.
+gridVersionFrom <- function(version, sums) {
+  if (!length(sums) || anyNA(sums)) return(version)
+  parts <- suppressWarnings(strtoi(substr(sums, 1, 7), 16L))
+  if (anyNA(parts)) return(version)
+  paste(c(version, parts), collapse = ".")
+}
+
+# What a browser caches the grids' files by.
+#
+# The version goes in the URL the browser fetches, so a version that does
+# not change when the files do is a stale copy waiting to happen.  It was
+# the PACKAGE version, which is the same at every merge, and the files are
+# served with Last-Modified and NO Cache-Control, so a browser applies
+# heuristic freshness -- a tenth of the file's age -- and may use an old
+# copy without asking.  Measured on 2026-12-13: a page served a grids.css
+# without a rule that had just been added, which is how the Drug Thresholds
+# fix came to look as though it had not arrived.  New HTML with old CSS or
+# JS is the hazard, and it reaches every front-end change, not only that
+# one: the HTML is never cached, so a change that moves behaviour from the
+# R side into these files lands half-applied until the cache expires
+# (Shafer, 2026-12-13: "Yes, fix the caching risk for grids.css").
+#
+# The files' own checksums answer it: the URL changes exactly when a file
+# does, and not otherwise.  Read once for the process, an installed file
+# not changing under a running app.
+gridDependencyVersion <- function() {
+  if (!is.null(.sprglobals$gridDependencyVersion))
+    return(.sprglobals$gridDependencyVersion)
+  version <- as.character(utils::packageVersion("stanpumpR"))
+  www <- system.file("www", package = "stanpumpR")
+  sums <- if (!nzchar(www)) NA_character_ else tryCatch(
+    unname(tools::md5sum(file.path(www, c(GRID_DEPENDENCY_SCRIPTS, GRID_DEPENDENCY_STYLESHEET)))),
+    error = function(e) NA_character_)
+  out <- gridVersionFrom(version, sums)
+  .sprglobals$gridDependencyVersion <- out
+  out
 }
 
 # One column of a table grid.
