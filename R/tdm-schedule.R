@@ -195,6 +195,28 @@ tdmScheduleLevelMinutes <- function(index)
   TDM_SCHEDULE_LEVEL_TIMES[index + 1]
 }
 
+# The slider between fewer changes and closer to the target: a position (0
+# for fewer changes) holds one of TDM_SCHEDULE_CHANGE_MISSES, the steady miss
+# whose cost a change must outweigh.  The position nearest a cost per
+# change, the cost at a position (NA for one the slider does not have: the
+# browser's value is untrusted), and a miss in words ("5%").
+tdmScheduleMissIndex <- function(cost)
+{
+  if (length(cost) != 1 || !is.finite(cost) || cost < 0) cost <- TDM_SCHEDULE_CHANGE_COST
+  which.min(abs(TDM_SCHEDULE_CHANGE_MISSES - sqrt(cost))) - 1L
+}
+tdmScheduleMissCost <- function(index)
+{
+  index <- asScalarNumeric(index)
+  if (length(index) != 1 || !is.finite(index) || index != round(index) || index < 0 ||
+      index >= length(TDM_SCHEDULE_CHANGE_MISSES)) return(NA_real_)
+  TDM_SCHEDULE_CHANGE_MISSES[index + 1]^2
+}
+tdmScheduleMissLabel <- function(miss)
+{
+  paste0(trimws(formatC(100 * miss, format = "fg", digits = 6)), "%")
+}
+
 # The segments' start times, minutes: a level every `every` from the start
 # until the maintenance, then the maintenance.  A level less than half the
 # time between levels before the maintenance changes nothing: the segment
@@ -348,9 +370,11 @@ tdmScheduleChanges <- function(D)
 # no quadratic, and the search adds it as it goes: the changes between the
 # segments it has placed are a cost no schedule completed from them can
 # avoid, which keeps the bound, and with it the proof.  The first pass also
-# tries joining each run of equal doses to the run before or after it.
+# tries joining each run of equal doses to the run before or after it, and
+# `seeds`, rounded schedules in doses (one per column; the schedules found
+# at larger costs), so that the search starts from the closest of them.
 tdmScheduleRoundClosest <- function(doses, step, maxDose, objective, quadratic = NULL,
-                                    changeCost = 0)
+                                    changeCost = 0, seeds = NULL)
 {
   if (!is.finite(step) || step <= 0) return(doses)
   top <- if (is.finite(maxDose)) floor(maxDose / step + 1e-9) else Inf
@@ -369,6 +393,11 @@ tdmScheduleRoundClosest <- function(doses, step, maxDose, objective, quadratic =
       bestValue <<- values[i]
       TRUE
     } else FALSE
+  }
+  if (!is.null(seeds)) {
+    seeds <- as.matrix(seeds)
+    if (nrow(seeds) == K && ncol(seeds) > 0)
+      better(pmin(pmax(round(seeds / step), 0), top))
   }
   vary <- which(high > low)
   if (length(vary) && 2^length(vary) <= TDM_SCHEDULE_ROUND_BOX) {
@@ -542,6 +571,12 @@ tdmScheduleRoundClosest <- function(doses, step, maxDose, objective, quadratic =
 # @param course does the schedule end at the hold-to time, as a course of
 #   chemotherapy does?  Then the drug is stopped there, the last segment is
 #   not a maintenance that runs on, and nothing is judged at a steady state
+# @param changeCost what the rounding charges for each change of dose
+#   between neighboring segments, whatever its size, in the objective's
+#   units (the square of a steady miss, a fraction of the target): the
+#   dialog's slider between fewer changes and closer to the target, 0 for
+#   the closest schedule whatever its changes.  It acts on the rounding
+#   alone, so with no dose step it does nothing
 # @returns a list: `segments` (Time, Dose, Continuous), `rows` (the dose
 #   table rows to write, Drug, Time in minutes, Dose, Units: the stops of
 #   what runs at the start, then the schedule, equal neighbors joined, and
@@ -554,7 +589,7 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
                         target, reachBy, holdTo, step = NA_real_, maxDose = NA_real_,
                         notBefore = NA_real_, antiseizureInteractions = FALSE,
                         timeLimit = TDM_SCHEDULE_MAX_SECONDS, stopTime = NA_real_,
-                        course = FALSE)
+                        course = FALSE, changeCost = TDM_SCHEDULE_CHANGE_COST)
 {
   course <- isTRUE(course)
   refuse <- function(...) stop(structure(class = c("tdmScheduleRefused", "error", "condition"),
@@ -603,6 +638,9 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
     refuse("The simulation stops for unsustainable hypoxia at ", formatMinutes(stopTime),
            ": the target can be held only to that time.")
   if (is.finite(step) && step < 0) refuse("The dose step must be 0 or more.")
+  if (!is.numeric(changeCost) || length(changeCost) != 1 || !is.finite(changeCost) ||
+      changeCost < 0)
+    refuse("Choose between fewer changes and closer to the target.")
   if (is.finite(maxDose) && maxDose <= 0) refuse("The largest dose must be above 0.")
 
   metric <- as.character(target$metric)
@@ -905,11 +943,11 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
   }
   # The measure the rounding compares, for many schedules at once (one per
   # column of D): sum(residuals(d)^2) with each change of dose charged
-  # TDM_SCHEDULE_CHANGE_COST, whatever its size, in place of the fit's
+  # changeCost, whatever its size, in place of the fit's
   # squared change (Steven L. Shafer, 2026-12-13: "Use a fixed cost per change
   # in the rounding search. Fewer changes would be the goal, because future
   # dose changes require more drug assays, which are expensive")
-  objective <- function(D) {
+  objectiveFor <- function(cost) function(D) {
     D <- as.matrix(D)
     m <- (mh + mA %*% D - value) / value
     v <- colSums(m[win, , drop = FALSE]^2) / nWin
@@ -921,9 +959,10 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
       v <- v + TDM_SCHEDULE_BAND_WEIGHT / nBand *
         colSums(pmax(bottom - m[c(win, steadyAt), , drop = FALSE], 0)^2)
     if (length(steadyAt)) v <- v + TDM_SCHEDULE_STEADY_WEIGHT * m[steadyAt, ]^2
-    if (K > 1) v <- v + TDM_SCHEDULE_CHANGE_COST * tdmScheduleChanges(D)
+    if (K > 1 && cost > 0) v <- v + cost * tdmScheduleChanges(D)
     v
   }
+  objective <- objectiveFor(changeCost)
   # The starting point: the doses that hold the target in the window and at
   # steady state, by linear least squares, within the bounds
   M <- mA[win, , drop = FALSE] / sqrt(nWin)
@@ -1001,10 +1040,37 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
     list(M = M, y = y, limit = limit)
   })
   rounded <- tdmScheduleRoundClosest(continuous, step, maxDose, objective, quadratic,
-                                     changeCost = TDM_SCHEDULE_CHANGE_COST)
+                                     changeCost = changeCost)
+  # A search that stopped at its node limit unproven is run again, started
+  # from the schedules found at each of the slider's larger costs, from the
+  # fewest changes on, each of those searches started from the ones before
+  # it: a small cost prunes little, and alone the search stopped with a
+  # schedule that, by its own measure, the larger cost's beat (amiodarone on
+  # a step of 50 mg/day at 3%: 0.00457 against 0.00352), so that moving the
+  # slider toward the target gave fewer changes and a larger miss.  The
+  # larger costs, pruning much, are quick.  A proven schedule is the closest
+  # of all, which nothing started elsewhere can better, so it is kept.
+  larger <- sort(TDM_SCHEDULE_CHANGE_MISSES^2, decreasing = TRUE)
+  larger <- larger[larger > changeCost * (1 + 1e-9)]
+  if (is.finite(step) && step > 0 && !isTRUE(attr(rounded, "proven")) && length(larger) &&
+      proc.time()[["elapsed"]] < deadline) {
+    seeds <- matrix(as.numeric(rounded), ncol = 1)
+    for (cost in larger) {
+      found <- tdmScheduleRoundClosest(continuous, step, maxDose, objectiveFor(cost), quadratic,
+                                       changeCost = cost, seeds = seeds)
+      seeds <- cbind(seeds, as.numeric(found))
+    }
+    rounded <- tdmScheduleRoundClosest(continuous, step, maxDose, objective, quadratic,
+                                       changeCost = changeCost, seeds = seeds)
+  }
   if (is.finite(step) && step > 0 && !isTRUE(attr(rounded, "proven")))
     notes <- c(notes, paste0("The rounding is the closest found in the time allowed, not shown ",
                              "to be the closest of all."))
+  # The cost acts on the rounding alone: said where it was moved and does
+  # nothing, so that it is not thought to have acted
+  if (!(is.finite(step) && step > 0) && changeCost != TDM_SCHEDULE_CHANGE_COST)
+    notes <- c(notes, paste0("The doses are not rounded, so the choice between fewer changes and ",
+                             "closer to the target does nothing: give a dose step for it to act."))
   rounded <- as.numeric(rounded)
 
   # The rounded schedule as the engine simulates it, against the sum of its

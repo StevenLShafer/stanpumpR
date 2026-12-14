@@ -1432,8 +1432,22 @@ TDM_SCHEDULE_CHANGE_WEIGHT <- 0.3
 # 4% the amiodarone scenario's patient with a within-patient variability of
 # 5% was given 200 mg/day, then 300 for three weeks, then 200 again, to
 # trade the window against the maintenance's steady state, where at 5% he
-# is given 200 throughout.
+# is given 200 throughout.  It is the default of the dialog's slider (below).
 TDM_SCHEDULE_CHANGE_COST <- 0.05^2
+# The dialog's slider between fewer changes and closer to the target (Steven
+# L. Shafer, 2026-12-14: "clinicians would welcome the choice between simpler
+# schedule (everyone's preference) and target precision (important for some
+# drugs, like warfarin and anti-seizure drugs, and nearly irrelevant for
+# others, like vitamin D)"): each position is the steady miss, a fraction of
+# the target, whose cost a change of dose must outweigh, the cost being its
+# square.  From fewer changes (the left) to closer to the target (the
+# right); the default is TDM_SCHEDULE_CHANGE_COST's 5%.  The positions are
+# Claude's.  There is no 0%: with nothing charged for a change, the closest
+# schedule on a step of 25 mg/day in the amiodarone scenario changed the
+# dose eight times, 275 and 300 by turns week after week, each change buying
+# a fraction of a per cent, and the search could not prove it the closest
+# in the 12 seconds it took; at 1% it changes three times.
+TDM_SCHEDULE_CHANGE_MISSES <- c(20, 15, 10, 7, 5, 3, 2, 1) / 100
 # The maintenance is judged at its steady state this many terminal
 # half-lives after it starts, if that is within BAYES_MAX_TIME
 TDM_SCHEDULE_STEADY_HALF_LIVES <- 5
