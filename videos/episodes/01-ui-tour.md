@@ -100,7 +100,7 @@ interest to declare, and nor, being a computer, have I.
 
 **Camera.** `focus: full`
 
-**Hold.** `pause_after: 1`
+**Hold.** `pause_after: 0`
 
 What you are looking at is an advisory simulator — how any of it applies to
 a patient remains a matter of clinical judgement. Fifteen minutes from now
@@ -115,7 +115,7 @@ missing. Tom, tell us a few words about yourself.
 
 **Camera.** `focus: full`
 
-**Hold.** `pause_after: 1.5`
+**Hold.** `pause_after: 0`
 
 Thank you, Steve. I'm an anesthesiologist and a clinical pharmacologist. I
 trained at Northwestern, in anesthesiology and then in clinical
@@ -134,7 +134,7 @@ pharmacokinetics, mostly how much I missed it.
 
 **Camera.** `focus: full`
 
-**Hold.** `pause_after: 0.5`
+**Hold.** `pause_after: 0`
 
 Tom, you sound Australian. I thought you were from Chicago.
 
@@ -159,7 +159,7 @@ taking an order for pizza.
 
 **Camera.** `focus: full`
 
-**Hold.** `pause_after: 1`
+**Hold.** `pause_after: 0`
 
 Steve, you and I go back decades. You're the one who called our research
 team at Northwestern the Swat Team. The name stuck.
@@ -172,7 +172,7 @@ team at Northwestern the Swat Team. The name stuck.
 
 **Camera.** `focus: full`
 
-**Hold.** `pause_after: 1.5`
+**Hold.** `pause_after: 0`
 
 Yes, I remember that well. I think it got a pretty good laugh at the time. I
 didn't expect it would eventually embody the first half of your academic
@@ -204,7 +204,7 @@ three.
 
 **Camera.** `focus: full`
 
-**Hold.** `pause_after: 1`
+**Hold.** `pause_after: 0`
 
 Which brings me to the question I actually came to ask. Steve, why did you
 write stanpumpR?
@@ -372,7 +372,7 @@ zero, {{dose_mg}} milligrams for this {{weight}}-kilogram man.
 
 **Camera.** `focus: "#doseGrid"`
 
-**Hold.** `pause_after: 2`
+**Hold.** `pause_after: 0`
 
 The fourth column is quietly the cleverest thing on the page, because the
 units cell is not a unit. It is the route and the mode together. Milligrams
@@ -388,7 +388,7 @@ it.
 
 **Camera.** `focus: "#doseGrid"`
 
-**Hold.** `pause_after: 0.5`
+**Hold.** `pause_after: 0`
 
 I typed a dose into this once and nothing happened. I assumed I had broken
 it.
@@ -650,7 +650,7 @@ colleague and they open your patient, not a picture of your patient.
 
 **Action.** `open: "?scenario=low-flow-anesthesia"` `wait: idle`
 
-**Hold.** `pause_after: 3`
+**Hold.** `pause_after: 0`
 
 And now the other half of my promise. This is the same program. I have
 changed nothing but the dose table: it now holds a ventilator and an inhaled
@@ -668,7 +668,7 @@ nothing in your case would use it.
 
 **Camera.** `focus: full`
 
-**Hold.** `pause_after: 1`
+**Hold.** `pause_after: 0`
 
 Steve, that is a very pretty interface. But I have spent forty years
 watching people believe a smooth curve. Where did these numbers come from?
@@ -684,7 +684,7 @@ Which papers? And how would a resident watching this check any of it?
 
 **Action.** `open: "?help=quick-start"` `wait: idle`
 
-**Hold.** `pause_after: 2`
+**Hold.** `pause_after: 0`
 
 That is the right question, Tom, and it deserves its own quarter of an hour
 rather than my last ninety seconds. The short answer is through that door:
@@ -700,7 +700,7 @@ paper it came from. The long answer is the next film.
 
 **Camera.** `focus: full`
 
-**Hold.** `pause_after: 1`
+**Hold.** `pause_after: 0`
 
 Well, I'm convinced it is a pretty interface. I'm Claude Henthorn, and next
 time Steve tells us where the numbers come from. I intend to be difficult

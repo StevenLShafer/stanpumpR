@@ -32,8 +32,8 @@ import {
   sceneSpeaker, speakerLabel, spokenText, uiStrings, words, writtenText, WORDS_PER_MINUTE
 } from './manifest.mjs';
 import {
-  approvalProblem, cacheKey, modelTakesTags, promptFor, settingsForModel,
-  voiceConfig, voiceIdFor, voiceModel, voiceSettings
+  approvalProblem, breathFor, cacheKey, modelTakesTags, narrate, promptFor,
+  settingsForModel, TURN_BREATH, voiceConfig, voiceIdFor, voiceModel, voiceSettings
 } from './voice.mjs';
 import { clickLabel } from './capture.mjs';
 import { envFilePath, loadEnvFile, parseEnvFile } from './env.mjs';
@@ -1318,4 +1318,64 @@ test('the key moves with the settings the model actually takes', () => {
   // Dropping a setting v4 ignores changes no audio, but it MUST change the key
   // against the v2 recording, which was made with it in force.
   assert.notEqual(cacheKey('x', id, four, ''), cacheKey('x', id, settingsForModel(four, 'eleven_v4'), ''));
+});
+
+// --- a breath at the turn ----------------------------------------------------
+//
+// Shafer chose it on 2026-12-13 after hearing five versions of one exchange.
+// It is an IN-breath at the head of the INCOMING line: that is what reads as a
+// turn rather than as a sigh.
+
+test('the breath goes on the line that opens a turn, and nowhere else', () => {
+  assert.equal(breathFor('I am.', { opensTurn: true }), '[inhales] I am.');
+  assert.equal(breathFor('I am.', { opensTurn: false }), 'I am.');
+
+  // Default is no breath: a caller that says nothing gets the line untouched.
+  assert.equal(breathFor('I am.'), 'I am.');
+});
+
+test('no breath on a model that speaks brackets as words', () => {
+  // On eleven_multilingual_v2 the tag would be READ ALOUD in the film, which
+  // is the whole reason the series moved to v4.
+  assert.equal(breathFor('I am.', { opensTurn: true, model: 'eleven_multilingual_v2' }), 'I am.');
+  assert.equal(breathFor('I am.', { opensTurn: true, model: 'eleven_flash_v2_5' }), 'I am.');
+
+  // And it IS added on the tag models.
+  assert.equal(breathFor('I am.', { opensTurn: true, model: 'eleven_v4' }), '[inhales] I am.');
+  assert.equal(breathFor('I am.', { opensTurn: true, model: 'eleven_v3' }), '[inhales] I am.');
+});
+
+test('the tag is the inhale, not the documented exhale', () => {
+  // [exhales] is what ElevenLabs documents and it measured as 0.85 s of
+  // decaying sound before the line -- a sigh.  [inhales] is undocumented and
+  // gives a 0.4 s breath, a beat, then speech.  Measured, not assumed.
+  assert.equal(TURN_BREATH, '[inhales]');
+  assert.ok(!TURN_BREATH.includes('exhale'));
+});
+
+test('narrate breathes at each speaker change and not at the first line', async () => {
+  const man = {
+    episode: 99,
+    voices: {
+      a: { speaker: 'A', id: 'VOICE_A', approved: true, film: true },
+      b: { speaker: 'B', id: 'VOICE_B', approved: true, film: true }
+    },
+    scenes: [
+      { id: 's1', narration: 'One.', speaker: 'A' },
+      { id: 's2', narration: 'Two.', speaker: 'A' },
+      { id: 's3', narration: 'Three.', speaker: 'B' },
+      { id: 's4', narration: 'Four.', speaker: 'A' }
+    ]
+  };
+  const clips = await narrate(man, {}, { dryRun: true });
+  const got = clips.map(c => [c.scene, c.opensTurn, c.spoken]);
+
+  // The film's FIRST line opens nothing: there is no turn to take.
+  assert.deepEqual(got[0], ['s1', false, 'One.']);
+  assert.deepEqual(got[1], ['s2', false, 'Two.']);
+  assert.deepEqual(got[2], ['s3', true, '[inhales] Three.']);
+  assert.deepEqual(got[3], ['s4', true, '[inhales] Four.']);
+
+  // The CAPTION never shows the tag, and the written form is what it uses.
+  assert.equal(clips[2].text, 'Three.');
 });

@@ -101,6 +101,30 @@ export function voiceModel() {
   return MODEL;
 }
 
+// A breath at a speaker change (Shafer, 2026-12-13, having heard it).  It is
+// an IN-breath, and it belongs to the person about to speak rather than the
+// one who has just stopped: that is what makes it read as a turn rather than
+// as a sigh, and it is why the tag goes at the HEAD of the incoming line.
+//
+// `[inhales]` is not in ElevenLabs' documented vocabulary and `[exhales]` is,
+// but tags are free-form and the two measure quite differently on this voice:
+// [inhales] gives 0.4 s at -22 to -28 dB, a clean 0.1 s beat, then speech,
+// while [exhales] gives 0.85 s of decaying sound before the line -- a sigh,
+// which delays the answer and reads as weariness.  Do not "correct" this to
+// the documented tag without listening to both again.
+//
+// It is added to the SPOKEN text only, never the written: the caption must not
+// say [inhales], the runtime estimate must not count it as a word, and
+// --check must go on refusing a bracket somebody types into the narration
+// itself.  On a model that speaks brackets as words it is not added at all,
+// because there it would be read aloud.
+export const TURN_BREATH = '[inhales]';
+
+export function breathFor(spoken, { opensTurn = false, model = MODEL } = {}) {
+  if (!opensTurn || !modelTakesTags(model)) return spoken;
+  return `${TURN_BREATH} ${spoken}`;
+}
+
 // One reading of the settings, used BOTH to key the cache and to make the
 // request, so the two can never describe different audio.
 export function voiceSettings() {
@@ -368,6 +392,7 @@ export async function narrate(manifest, values, options = {}) {
   }
   const clips = [];
   const warned = new Set();
+  let previous = null;
   for (const scene of manifest.scenes || []) {
     const voice = sceneSpeaker(manifest, scene);
     if (!voice) {
@@ -404,10 +429,15 @@ export async function narrate(manifest, values, options = {}) {
     // cache is keyed on the SPOKEN form, which is what the recording depends
     // on: changing only the caption must not cost a new clip.
     const written = writtenText(interpolate(scene.narration || '', values));
-    const spoken = spokenText(interpolate(scene.narration || '', values));
+    const opensTurn = previous !== null && voice.key !== previous;
+    const spoken = breathFor(
+      spokenText(interpolate(scene.narration || '', values)),
+      { opensTurn }
+    );
+    previous = voice.key;
     const clip = await synthesize(spoken, voiceId, options);
     clips.push({
-      scene: scene.id, text: written, spoken,
+      scene: scene.id, text: written, spoken, opensTurn,
       speaker: voice.key, label: speakerLabel(manifest, scene), ...clip
     });
   }

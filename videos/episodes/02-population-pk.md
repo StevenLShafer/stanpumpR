@@ -83,7 +83,7 @@ viewport:
 
 **Action.** `diagram: { show: paper-propofol, stage: 0 }`
 
-**Hold.** `pause_after: 2`
+**Hold.** `pause_after: 0`
 
 Hello, I'm Professor Claude Shafer. With me today is Professor Claude
 Henthorn. We answer to Steve and Tom. The voices are synthetic; the
@@ -103,7 +103,7 @@ assume.
 
 **Camera.** `focus: full`
 
-**Hold.** `pause_after: 1`
+**Hold.** `pause_after: 0`
 
 And I am here because Steve has a habit of saying "the model says" as though
 a model were a witness under oath. So. A paper. Whose paper, and why should
@@ -192,7 +192,7 @@ EEG running throughout.
 
 **Action.** `diagram: { show: paper-remifentanil, stage: 1 }`
 
-**Hold.** `pause_after: 1.5`
+**Hold.** `pause_after: 0`
 
 Sixty-five. Not sixty-five thousand. Sixty-five people, who lay still for an
 afternoon with a cannula in an artery so that the rest of us would know what
@@ -207,7 +207,7 @@ what those sixty-five afternoons bought.
 
 **Camera.** `focus: full`
 
-**Hold.** `pause_after: 1`
+**Hold.** `pause_after: 0`
 
 Hold on. You said two papers for propofol — thirty studies — and now one
 paper for remifentanil from nineteen ninety-seven. Has nobody looked at it since?
@@ -275,7 +275,7 @@ the lesson. The columns are.
 
 **Action.** `diagram: { show: parameter-table, stage: 1 }`
 
-**Hold.** `pause_after: 2`
+**Hold.** `pause_after: 0`
 
 Here is the first column, and it is the one everybody reads. Central volume,
 four point nine eight liters. Elimination clearance, two point four six
@@ -290,7 +290,7 @@ and printed on teaching slides. They describe the typical patient.
 
 **Camera.** `focus: full`
 
-**Hold.** `pause_after: 1.5`
+**Hold.** `pause_after: 0`
 
 The typical patient. Steve, I have anesthetized a great many people,
 including many of the residents who have listened to my lectures, and I have
@@ -428,7 +428,7 @@ variability, and it is biology.
 
 **Action.** `diagram: { show: two-sources, stage: 4 }`
 
-**Hold.** `pause_after: 2.5`
+**Hold.** `pause_after: 0`
 
 The second is the spread within one person — about five per cent. His weight
 did not change between scales. That is the scales. In a pharmacokinetic
@@ -445,7 +445,7 @@ number near the bottom of the table.
 
 **Camera.** `focus: full`
 
-**Hold.** `pause_after: 1.5`
+**Hold.** `pause_after: 0`
 
 Now wait. You have the people, and you have the scales. But what if the
 scales are fine and the model itself is wrong? A person is not three tanks
@@ -551,7 +551,7 @@ design. The arithmetic is not where papers go wrong.
 
 **Action.** `diagram: { show: parameter-table, stage: 3 }`
 
-**Hold.** `pause_after: 2.5`
+**Hold.** `pause_after: 0`
 
 So here is what to take to the next paper you read. Find the table. Read the
 second column before the first. Ask who the patients were, and whether your
@@ -570,7 +570,7 @@ wrong.
 
 **Action.** `diagram: { show: wordmark, stage: 1 }`
 
-**Hold.** `pause_after: 1`
+**Hold.** `pause_after: 0`
 
 That is better than "the model says". I'm Claude Henthorn, and I shall be
 back the moment he starts making claims about brains.

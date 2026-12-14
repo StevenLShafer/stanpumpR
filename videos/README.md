@@ -414,6 +414,41 @@ generations. That matters less here than it sounds, because the build
 synthesizes one clip per scene — the longest is well under a minute — rather
 than a film in one request.
 
+### The breath at a turn
+
+A speaker change carries an in-breath (Shafer, 2026-12-13, having heard five
+versions of one exchange). `breathFor()` prepends `[inhales]` to the SPOKEN
+text of any scene whose speaker differs from the scene before it, and
+`pause_after` on the scene before is **0**, so the breath is what fills the gap
+rather than being added on top of it.
+
+Three things about that, each of which cost a measurement to learn:
+
+**It is the incoming speaker's breath, not the outgoing one's.** The audible
+breath in conversation is the inhale taken before the first word, which is
+exactly why it works as a turn cue — a listener hears it and knows a turn is
+coming before it arrives. An exhale after the previous line reads as a sigh.
+So the tag goes at the head of the incoming line.
+
+**`[inhales]` is undocumented and `[exhales]` is, and the undocumented one is
+right.** On this voice `[exhales]` gives about 0.85 s of decaying sound before
+the line — a sigh, which delays the answer. `[inhales]` gives 0.4 s at −22 to
+−28 dB, a clean 0.1 s beat, then speech at −6 dB. Measured in 0.1 s windows,
+not assumed. Do not "correct" it to the documented tag without listening to
+both again.
+
+**It is added to the spoken form only.** The caption must not read
+`[inhales]`, the runtime estimate must not count it as a word, and `--check`
+must go on refusing a bracket somebody writes into the narration itself. The
+`written`/`spoken` split that `[written|spoken]` already needed is what makes
+that free.
+
+What this does **not** fix: the pauses that are not at a turn, which are most
+of them. Episode 1 carried 69.5 s of `pause_after`, of which 16.0 s was at a
+speaker change; episode 2, 59.5 s of which 16.5 s. Episode 3 has one narrator
+and so has no turns at all, and none of its 60 s is touched. The remaining
+silence sits between one person's own sentences and is a separate decision.
+
 ### Draft first, at 720p
 
 ```
