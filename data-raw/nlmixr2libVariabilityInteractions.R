@@ -261,6 +261,49 @@ ABBREVIATIONS <- c(
   "5fu" = "fluorouracil", dex = "dexamethasone", mp = "methylprednisolone")
 cvPercent <- function(variance) round(100 * sqrt(exp(variance) - 1), 1)
 
+# The estimates a model applies to one covariate, read off the model() lines
+# that use it: the estimate written next to it (e_x * COV, COV * e_x,
+# e_x^COV), else one whose name shares a token with it, else every candidate
+# marked unresolved.  The same rules the co-medication rows use below.
+covariateEffect <- function(cn, m) {
+  used <- grep(paste0("\\b", cn, "\\b"), m$modelLines, value = TRUE, perl = TRUE)
+  used <- trimws(sub("#.*$", "", used))
+  used <- used[nzchar(used)]
+  ids <- unique(unlist(regmatches(used, gregexpr("[A-Za-z_][A-Za-z0-9_.]*", used))))
+  est <- m$estimates
+  if (is.null(est)) return(list(effect = NULL, used = used))
+  covTokens <- setdiff(tolower(strsplit(cn, "_")[[1]]), c("conmed", "comed", "con", "med", ""))
+  effect <- est[est$parameter %in% ids & !grepl("^eta", est$parameter) &
+                  (grepl("^e_", est$parameter) |
+                     vapply(est$parameter, function(x)
+                       any(tolower(strsplit(x, "_")[[1]]) %in% covTokens), logical(1))), , drop = FALSE]
+  if (!nrow(effect)) return(list(effect = effect, used = used))
+  adjacent <- vapply(effect$parameter, function(x) any(grepl(paste0(
+    "\\b", x, "\\s*[*^]\\s*\\(?\\s*", cn, "\\b|\\b", cn, "\\s*\\)?\\s*\\*\\s*", x, "\\b(?!\\s*\\^)"),
+    used, perl = TRUE)), logical(1))
+  shares <- vapply(effect$parameter, function(x) {
+    tok <- tolower(strsplit(x, "_")[[1]])
+    any(tok %in% covTokens) || any(nchar(tok) >= 3 & vapply(tok, function(t)
+      any(startsWith(covTokens, t)), logical(1)))
+  }, logical(1))
+  if (any(adjacent)) effect <- effect[adjacent, , drop = FALSE]
+  else if (any(shares)) effect <- effect[shares, , drop = FALSE]
+  else effect$parameter <- paste0("unresolved: ", effect$parameter)
+  list(effect = effect, used = used)
+}
+
+# Genetic factors in disposition (Steven L. Shafer, 2026-12-14: "We will need
+# to incorporate genetic variants in any large pharmacokinetic interaction
+# model we build"): a covariate naming a gene, a variant or a metaboliser
+# phenotype, that is not a co-medication.
+GENETIC <- paste0("(?i)\\bcyp[0-9]|cyp[0-9][a-z][0-9]|ugt[0-9]|slco|oatp|abcb1|abcg2|abcc[0-9]|mdr1|",
+                  "vkorc|nat2|tpmt|nudt15|dpyd|\\bhla|genotyp|polymorph|allel|metaboli[sz]er|",
+                  "\\brs[0-9]{3,}|ces1|fmo3|\\bcomt|\\bgst[a-z]|apoe|g6pd|ryr1|oprm1|ifnl|haplotyp|",
+                  "pgx|pharmacogen")
+geneticRows <- list()
+fmtEffect <- function(e) paste(sprintf("%s = %s%s", e$parameter,
+  ifelse(e$transform == "none", "", paste0(e$transform, " ")), signif(e$printed, 4)), collapse = "; ")
+
 variabilityRows <- list()
 interactionRows <- list()
 modelN <- c()
@@ -321,7 +364,21 @@ for (f in files) {
       info <- cov[[cn]]
       desc <- if (is.list(info)) asText(info$description) else ""
       notes <- if (is.list(info)) asText(info$notes) else ""
-      if (!grepl(CONMED_NAME, cn) && !grepl(CONMED_TEXT, desc, perl = TRUE)) next
+      isComed <- grepl(CONMED_NAME, cn) || grepl(CONMED_TEXT, desc, perl = TRUE)
+      # A "genotype not measured" indicator is not a genetic effect.
+      if (!isComed && !grepl("(?i)_missing$|_unknown$|_nm$", cn, perl = TRUE) &&
+          grepl(GENETIC, paste(cn, desc), perl = TRUE)) {
+        ge <- covariateEffect(cn, m)
+        geneticRows[[paste(stem, cn)]] <- data.frame(
+          drug = who$drug, inLibrary = who$inLibrary, inUse = who$inUse, model = stem,
+          covariate = cn, description = substr(desc, 1, 300),
+          effects = if (is.null(ge$effect) || !nrow(ge$effect)) "" else
+            substr(fmtEffect(ge$effect), 1, 300),
+          appliedAs = substr(paste(ge$used, collapse = " | "), 1, 300),
+          n = n, card = who$card, doi = doi, pmid = pmid,
+          reference = substr(reference, 1, 300), stringsAsFactors = FALSE)
+      }
+      if (!isComed) next
       # Not a drug given alongside: an antibody to the drug (factor VIII
       # inhibitors, ADA) or a study's treatment arm (Devin's review of PR 1302).
       if (grepl(NOT_A_COMEDICATION, paste(cn, desc), perl = TRUE)) next
@@ -461,6 +518,11 @@ message("wrote larger-studies.csv (", nrow(larger), " rows)")
 
 utils::write.csv(variability, file.path(outDir, "variability.csv"), row.names = FALSE, na = "")
 utils::write.csv(interactions, file.path(outDir, "interactions.csv"), row.names = FALSE, na = "")
+genetic <- do.call(rbind, geneticRows)
+rownames(genetic) <- NULL
+genetic <- genetic[order(!genetic$inLibrary, !genetic$inUse, genetic$drug, genetic$model), ]
+utils::write.csv(genetic, file.path(outDir, "genetic-covariates.csv"), row.names = FALSE, na = "")
+message("wrote genetic-covariates.csv (", nrow(genetic), " rows)")
 message("wrote variability.csv (", nrow(variability), " rows), interactions.csv (",
         nrow(interactions), " rows)")
 
@@ -632,6 +694,8 @@ lines <- c(
           sum(pdInteractions$form == "two drugs in one effect model" & nzchar(pdInteractions$libraryDrugs)),
           sum(pdInteractions$form != "two drugs in one effect model"),
           sum(pdInteractions$form != "two drugs in one effect model" & nzchar(pdInteractions$libraryDrugs))),
+  sprintf("- Genetic covariates (a gene, variant or metaboliser phenotype): %d, in %d models; on a Drug Library drug: %d, in the papers an implemented drug names: %d (`genetic-covariates.csv`).",
+          nrow(genetic), length(unique(genetic$model)), sum(genetic$inLibrary), sum(genetic$inUse)),
   sprintf("- Covariate effects in papers an implemented drug names (its source or a cross-check) whose number is not in the code: %d (%d recorded on the card, %d in neither), for %d drugs (`covariates-not-applied.csv`).",
           nrow(covariatesNotApplied), sum(covariatesNotApplied$status != "in neither card nor code"),
           sum(covariatesNotApplied$status == "in neither card nor code"),
@@ -711,6 +775,16 @@ handoff <- rbind(handoff,
   if (nrow(covRead)) transform(byCard(transform(covRead, doi = NA, pmid = NA), function(g)
     substr(paste("covariate effects the card does not record:", paste(g$parameter, collapse = ", ")),
            1, 200)), reason = "covariate_not_recorded"))
+geneLib <- genetic[genetic$inLibrary, ]
+geneGet <- geneLib[is.na(geneLib$card), ]
+geneRead <- geneLib[!is.na(geneLib$card), ]
+handoff <- rbind(handoff,
+  handoffRow(rep("download", nrow(geneGet)), rep("genetic_covariate", nrow(geneGet)), geneGet$drug,
+             geneGet$doi, geneGet$pmid, NA, geneGet$model,
+             paste0(geneGet$covariate, ": ", substr(geneGet$description, 1, 120),
+                    ifelse(nzchar(geneGet$effects), paste0(" [", substr(geneGet$effects, 1, 80), "]"), ""))),
+  if (nrow(geneRead)) transform(byCard(geneRead, function(g)
+    substr(paste(unique(g$covariate), collapse = "; "), 1, 200)), reason = "genetic_covariate"))
 handoff <- handoff[order(handoff$action, handoff$reason, handoff$drug), ]
 utils::write.csv(handoff, file.path(outDir, "paper-management-handoff.csv"), row.names = FALSE, na = "")
 message("wrote paper-management-handoff.csv (", nrow(handoff), " rows)")
