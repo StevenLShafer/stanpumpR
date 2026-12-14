@@ -113,3 +113,77 @@ test_that("the Simulation API's reference gives the same height range", {
   expect_true(grepl(sprintf("`height` | yes | %g\u2013%g cm", MIN_HEIGHT, MAX_HEIGHT), md, fixed = TRUE))
   expect_true(grepl(sprintf("`weight` | yes | %g\u2013%g kg", MIN_WEIGHT, MAX_WEIGHT), md, fixed = TRUE))
 })
+
+# ---------------------------------------------------------------------------
+# The box's own limits do not fight the unit it is showing
+# ---------------------------------------------------------------------------
+# The browser reads min, max and an oninput clamp in whatever unit the box is
+# SHOWING, and age, weight and height each have a unit selector beside them.
+# Devin's review of PR 1304 found it on height; the same fault was on the
+# other two, which Shafer ruled on, 2026-12-13: "Yes, fix age and weight
+# message faults.  Those date back to when I was first starting on stanpumpR,
+# nearly a decade ago.  We can be more careful now."
+
+patientPageHtml <- function() {
+  skip_if_not(utils::packageVersion("shiny") >= "1.10.0")
+  oldConfig <- .sprglobals$config
+  .sprglobals$config <- DEFAULT_CONFIG
+  on.exit(.sprglobals$config <- oldConfig)
+  as.character(htmltools::renderTags(app_ui()(list()))$html)
+}
+
+inputTag <- function(html, id) {
+  tags <- regmatches(html, gregexpr("<input\\b[^>]*>", html, perl = TRUE))[[1]]
+  hit <- grep(paste0("id=\"", id, "\""), tags, fixed = FALSE, value = TRUE)
+  if (length(hit) == 0) "" else hit[[1]]
+}
+
+test_that("the three unit-bearing boxes carry no min or max of their own", {
+  html <- patientPageHtml()
+  for (id in c("age", "weight", "height")) {
+    tag <- inputTag(html, id)
+    expect_true(nzchar(tag), info = id)
+    # A min or max here is read in the box's own unit, so it blocks or clamps
+    # legal values whenever the selector is not the one the constant is in
+    expect_false(grepl("\\bmin=", tag), info = id)
+    expect_false(grepl("\\bmax=", tag), info = id)
+  }
+})
+
+test_that("a box with ONE unit keeps its limits, the sweep not having gone too far", {
+  html <- patientPageHtml()
+  for (id in c("creatinine", "albumin", "ast", "osmolality", "gestationalAge")) {
+    tag <- inputTag(html, id)
+    if (!nzchar(tag)) next   # shown only for a drug that reads it
+    expect_true(grepl("\\bmax=", tag), info = id)
+  }
+})
+
+test_that("the PHI clamp is enforced, in the unit the box is showing", {
+  html <- patientPageHtml()
+  tag <- inputTag(html, "age")
+  # It is still a clamp: MAX_AGE is the HIPAA threshold and the point is that
+  # an identifying age is never typed at all
+  expect_true(grepl("this.value", tag, fixed = TRUE))
+  # ... but divided by the unit, 90 years being 1080 months.  Without this a
+  # 100-month-old was silently rewritten to 90 months: 8 years 4 months
+  # became 7 years 6 months, a change to the patient and not a refusal.
+  expect_true(grepl("ageUnit", tag, fixed = TRUE))
+  expect_true(grepl(paste0(MAX_AGE, " / f"), tag, fixed = TRUE))
+})
+
+test_that("the PHI note is about the age, not about the number in the box", {
+  html <- patientPageHtml()
+  # In months "input.age >= 90" fired at 90 MONTHS and told the user a
+  # seven-year-old's age was identifiable.  The note now asks the clamp's own
+  # question, so it appears exactly when the clamp bites: comparing the age in
+  # years instead read 1080 months as 89.9999964 and hid the note at the cap.
+  # (htmltools escapes >= to &gt;=, so the comparison is matched by its parts)
+  expect_true(grepl(paste0("Math.floor(", MAX_AGE, " / input.ageUnit)"), html, fixed = TRUE))
+  # The note's own old condition is gone.  Not the PATTERN: the pregnancy
+  # panel beside it has always multiplied by the unit, which is right for a
+  # band far from either cap -- it was the PHI note alone that read the box's
+  # number as years.
+  expect_false(grepl(paste0("input.age * input.ageUnit >= ", MAX_AGE), html, fixed = TRUE))
+  expect_true(grepl("(input.age * input.ageUnit)", html, fixed = TRUE))
+})

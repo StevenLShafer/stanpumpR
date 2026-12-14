@@ -92,12 +92,15 @@ app_ui <- function() {
                 "Patient Profile",
                 icon = icon("user-injured"),
 
+                # No min or max: the browser reads them in whatever unit the
+                # box is SHOWING, and the selector beside it may be months, so
+                # MAX_AGE blocked every age above 90 MONTHS -- 7.5 years.  The
+                # range is checkNumericCovariates()'s to enforce, in the unit
+                # the user is typing (covariateRangeMessage()).
                 numericInput(
                   inputId = "age",
                   label = "Age",
-                  value = defaultAge,
-                  min = MIN_AGE,
-                  max = MAX_AGE
+                  value = defaultAge
                 ) |>
                   inputWithChoices(
                     c("yr" = UNIT_YEAR, "mo" = UNIT_MONTH),
@@ -105,13 +108,39 @@ app_ui <- function() {
                     selected = defaultAgeUnit
                   ) |>
                   addInputAttributes(
+                    # The ceiling IS enforced here, because MAX_AGE is the
+                    # HIPAA threshold and the point is that an identifying age
+                    # is never typed at all -- but in the box's own unit, 90
+                    # years being 1080 months.  The clamp read the number as
+                    # years whatever the selector said, so a 100-month-old (8
+                    # years 4 months) was silently rewritten to 90 months, 7
+                    # years 6 months: a change to the patient, not a refusal.
+                    # An unreadable selector falls back to years, which is the
+                    # safe direction for a privacy clamp and is what it did.
                     oninput = glue::glue(
-                      "if (this.value > {MAX_AGE}) {{ this.value = {MAX_AGE}; }}"
+                      "var u = document.getElementById('ageUnit'); ",
+                      "var f = u ? parseFloat(u.value) : 1; ",
+                      "if (!(f > 0)) {{ f = 1; }} ",
+                      # Floored, because UNIT_MONTH is 0.08333333 and not
+                      # exactly a twelfth, so the bare quotient put
+                      # "1080.0000432000018" in the box.  Flooring also keeps
+                      # the cap strictly inside the limit rather than a
+                      # rounding step outside it.
+                      "var cap = Math.floor({MAX_AGE} / f); ",
+                      "if (this.value > cap) {{ this.value = cap; }}"
                     )
                   ),
 
                 conditionalPanel(
-                  glue::glue("input.age >= {MAX_AGE}"),
+                  # ... and the note is about the age, not about the number in
+                  # the box: in months it appeared at 90 months and told the
+                  # user a seven-year-old was identifiable
+                  # The clamp's own test, so the note appears exactly when the
+                  # clamp bites.  Comparing the age in YEARS instead reads
+                  # 1080 months as 89.9999964 -- UNIT_MONTH being 0.08333333
+                  # -- so at the cap in months, which is where the note has
+                  # something to explain, it stayed hidden.
+                  glue::glue("input.age >= Math.floor({MAX_AGE} / input.ageUnit)"),
                   div(
                     class = "info-note",
                     icon("circle-info"),
@@ -119,12 +148,14 @@ app_ui <- function() {
                   )
                 ),
 
+                # No min or max, for the reason given at the age box above:
+                # with lb selected MAX_WEIGHT stopped the box at 500 lb, which
+                # is 227 kg, so a 250 kg patient (551 lb) could not be entered
+                # although the program accepts 500 kg
                 numericInput(
                   inputId = "weight",
                   label = "Weight",
-                  value = defaultWeight,
-                  min = MIN_WEIGHT,
-                  max = MAX_WEIGHT
+                  value = defaultWeight
                 ) |>
                   inputWithChoices(
                     c("kg" = UNIT_KG, "lb" = UNIT_LB),
