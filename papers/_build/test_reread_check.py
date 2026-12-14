@@ -88,19 +88,34 @@ for f in ("", "qt+", "herg"):
         good = True
     bad += not good
     print("%s  focus_parts(%r) refused" % ("PASS" if good else "FAIL", f))
-# choose(): a published re-read covers only the parts its focus named (Devin, PR #1325)
-log = [{"stem": "PMID_1", "focus": "both", "published": "claude/digests-reread-x"},
-       {"stem": "PMID_2", "focus": "qt", "result": "rejected: section changed"},
-       {"stem": "PMID_3", "focus": "all", "published": "claude/digests-reread-y"}]
-rows = [{"stem": "PMID_1", "focus": "qt"}, {"stem": "PMID_1b", "focus": "all"},
-        {"stem": "PMID_2", "focus": "all"}, {"stem": "PMID_3", "focus": "qt"}, {"stem": "PMID_4", "focus": "all"}]
-rows[1]["stem"] = "PMID_1"
-for retry, want_todo, want_done in [
-        (False, {("PMID_1", "qt"), ("PMID_2", "variability+interactions")}, {"PMID_3"}),
-        (True, {("PMID_1", "qt"), ("PMID_2", "variability+interactions+qt")}, {"PMID_3"})]:
-    done, todo = rr.choose(rows, log, {"PMID_4": {}}, retry=retry)
-    got = {(r["stem"], r["focus"]) for r in todo}
-    good = got == want_todo and done == want_done
+# check_reread(): an empty or null finding must be a list with a comment saying where the paper was searched
+for name, after, ok in [
+        ("qt: null is refused", card(qt=True).replace("qt: []   # nothing in the text or Table 3", "qt:"), False),
+        ("qt: [] with no comment is refused", card(qt=True).replace("qt: []   # nothing in the text or Table 3", "qt: []"), False),
+        ("qt: [] with a comment is accepted", card(qt=True), True)]:
+    why = rr.check_reread(BEFORE, after, "qt")
+    good = (why == "") == ok
     bad += not good
-    print("%s  choose(retry=%s): todo %s, done %s" % ("PASS" if good else "FAIL", retry, sorted(got), sorted(done)))
+    print("%s  %s%s" % ("PASS" if good else "FAIL", name, "" if why == "" else "  (" + why + ")"))
+
+# choose(): a published re-read covers only the parts its focus named (Devin, PR #1325); a skip that read nothing
+# covers nothing, and an entry made before the 2026-12-14 rules covers only variability (CodeRabbit, PR #1325)
+R = rr.RULES
+log = [{"stem": "PMID_1", "focus": "both", "published": "b1", "rules": R},
+       {"stem": "PMID_2", "focus": "qt", "result": "rejected: section changed", "rules": R},
+       {"stem": "PMID_3", "focus": "all", "published": "b3", "rules": R},
+       {"stem": "PMID_5", "focus": "all", "result": "card waiting in claude/digests-x", "rules": R},
+       {"stem": "PMID_6", "focus": "both", "published": "b6"}]
+rows = [{"stem": "PMID_1", "focus": "all"}, {"stem": "PMID_2", "focus": "all"}, {"stem": "PMID_3", "focus": "qt"},
+        {"stem": "PMID_4", "focus": "all"}, {"stem": "PMID_5", "focus": "all"}, {"stem": "PMID_6", "focus": "all"}]
+for retry, want_todo, want_done in [
+        (False, [("PMID_1", "qt"), ("PMID_2", "variability+interactions"), ("PMID_5", "variability+interactions+qt"),
+                 ("PMID_6", "interactions+qt")], {"PMID_3"}),
+        (True, [("PMID_1", "qt"), ("PMID_2", "variability+interactions+qt"), ("PMID_5", "variability+interactions+qt"),
+                ("PMID_6", "interactions+qt")], {"PMID_3"})]:
+    done, todo = rr.choose(rows, log, {"PMID_4": {}}, retry=retry)
+    got = sorted((r["stem"], r["focus"]) for r in todo)
+    good = got == sorted(want_todo) and done == want_done
+    bad += not good
+    print("%s  choose(retry=%s): todo %s, done %s" % ("PASS" if good else "FAIL", retry, got, sorted(done)))
 sys.exit(1 if bad else 0)

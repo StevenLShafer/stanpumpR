@@ -238,6 +238,14 @@ def check_reread(before, after, focus):
         m = re.search(r"```yaml\n(.*?)```", blk, re.S)
         if not m or not isinstance(yaml.safe_load(m.group(1)), dict) or w not in yaml.safe_load(m.group(1)):
             return "the ### %s subsection has no yaml block starting `%s:`" % (PART_TITLE[w], w)
+        val = yaml.safe_load(m.group(1))[w]
+        if w in ("interactions", "qt"):
+            if not isinstance(val, list):
+                return "`%s:` is not a list (an empty finding is `%s: []` with a comment saying where you looked)" % (w, w)
+            if not val and "#" not in m.group(1):
+                return "`%s: []` has no comment saying where in the paper and supplements you looked" % w
+        elif not isinstance(val, dict):
+            return "`variability:` is not a mapping of iiv, correlation, iov, residual and shrinkage"
     return ""
 
 
@@ -547,12 +555,22 @@ def publish(stems, log):
     return branch
 
 
+# The rules a re-read was made under.  "interactions" widened on 2026-12-14 to every genetic factor and to supplements,
+# herbal products and foods as perpetrators, so an entry made before then (no `rules`) does not cover it (CodeRabbit,
+# PR #1325); its variability still counts.
+RULES = "2026-12-14"
+TRANSIENT = ("no card on master", "card waiting in ")     # skips that read nothing, so cover nothing
+
+
 def entry_parts(entry):
-    """The parts a log entry's focus covered; () for a focus this version cannot read."""
+    """The parts a log entry's focus covered under the current rules; () for a focus this version cannot read."""
     try:
-        return focus_parts(entry.get("focus"))
+        parts = focus_parts(entry.get("focus"))
     except ValueError:
         return ()
+    if (entry.get("rules") or "") < RULES:
+        parts = tuple(w for w in parts if w == "variability")
+    return parts
 
 
 def choose(rows, log, pend, retry=None):
@@ -564,7 +582,8 @@ def choose(rows, log, pend, retry=None):
     retry = ("--retry" in args) if retry is None else retry
     covered = {}
     for e in log:
-        failed = (e.get("result") and e.get("result") != "written" and not e["result"].startswith("superseded"))
+        failed = (e.get("result") and e.get("result") != "written" and not e["result"].startswith("superseded")
+                  and not e["result"].startswith(TRANSIENT))
         if e.get("published") or (failed and not retry):
             covered.setdefault(e["stem"], set()).update(entry_parts(e))
     done, todo = set(), []
@@ -584,6 +603,13 @@ def main():
             focus_parts(r.get("focus"))
         except ValueError as e:
             raise SystemExit("reread_run: %s: %s" % (r.get("stem"), e))
+    stems = [r.get("stem") for r in rows]
+    twice = sorted({s for s in stems if stems.count(s) > 1})
+    if twice:
+        # two reads of one card both start from master's text, and the second would replace the first's pending
+        # file while both were marked published (CodeRabbit, PR #1325)
+        raise SystemExit("reread_run: listed more than once: %s; join each card's focus parts into one row (a+b)"
+                         % ", ".join(twice))
     log = load_log()
     pend = pending_cards()
     done, todo = choose(rows, log, pend)
@@ -612,7 +638,7 @@ def main():
         say("master %s, %d card(s) to read, models %s\n" % (rev[:9], len(todo), " -> ".join(MODEL_CHAIN)))
         for n, r in enumerate(todo, 1):
             stem, focus = r["stem"], r["focus"]
-            entry = {"stem": stem, "focus": focus, "run": stamp, "master": rev[:9]}
+            entry = {"stem": stem, "focus": focus, "run": stamp, "master": rev[:9], "rules": RULES}
             before, blob = master_card(stem, rev)
             if not before:
                 entry["result"] = "no card on master"
