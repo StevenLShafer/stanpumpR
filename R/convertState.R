@@ -86,3 +86,42 @@ stateToAmount <- function(pk, n)
   if (n == 3) U[3, ] <- pk$v1 * pk$k13 / (pk$k31 - lambda)
   U
 }
+
+# Neutralisation of the central compartment, at a clinical event, in the PK
+# set in force (protamine after cardiopulmonary bypass; PK$neutralization,
+# getDrugPK(), applied by advanceClosedForm1()).
+#
+# Jia 2015's unfractionated heparin model (R/drugs_heparin.R) represents
+# protamine as the instantaneous emptying of the central compartment while the
+# peripheral amount carries over, and the slow return of that peripheral drug
+# is the post-protamine rebound (its Eqs 11-14).  That is a reset of ONE STATE
+# VARIABLE, not the change of parameters every other clinical event makes, so
+# it needs the same amount-space detour convertState() makes and one more
+# step in it: states -> amounts, empty the central compartment, amounts ->
+# states, with the same set on both sides.
+#
+#     A    = U s                     (U = stateToAmount(pk), see above)
+#     A_1  = 0, the rest unchanged
+#     s'   = U^-1 A
+#
+# Equivalently s' = s - A_1 U^-1 e_1, which is how to read it: the plasma's
+# exponential amplitudes all move, because the mode shapes of a mammillary
+# model each hold drug in every compartment, and the combination that holds
+# the surviving peripheral amounts with an empty centre is a different one.
+# Plasma is then 0 at the instant of the event and rises again as the
+# periphery returns drug; nothing is created or destroyed anywhere but the
+# central compartment.
+#
+# A one-compartment set has nothing but the centre, so it is left empty.
+#
+# (Claude Code, 2026-12-13, at the request of Steven L. Shafer, 2026-12-13:
+# "Yes to protamine as a heparin event.  Love it."  Checked against a matrix
+# exponential with the same reset by tests/testthat/test-heparin-protamine.R.)
+neutralizeState <- function(state, pk)
+{
+  n <- compartmentCount(pk)
+  U <- stateToAmount(pk, n)
+  amount <- as.vector(U %*% state[seq_len(n)])
+  amount[1] <- 0
+  c(as.vector(solve(U, amount)), rep(0, 3 - n))
+}

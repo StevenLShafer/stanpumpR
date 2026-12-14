@@ -38,7 +38,28 @@
 # checked against advanceClosedFormPO_IM_IN() with a single PK set, and across
 # a change in PK against simulating the two sides separately, by
 # tests/testthat/test-closedForm1-extravascular.R.
-advanceClosedForm1 <- function(dose, events, pkSets, maximum, plotRecovery, emerge)
+#
+# NEUTRALISATION (`neutralizeAt`; protamine after cardiopulmonary bypass)
+# ======================================================================
+# Every other clinical event changes the PARAMETERS and carries the amounts
+# across (convertState()).  A neutralisation event instead resets ONE STATE:
+# at its time the central compartment is emptied and the peripheral amounts
+# carry over, which is how Jia 2015 represents protamine, and the slow return
+# of that peripheral drug is the heparin rebound (R/drugs_heparin.R,
+# neutralizeState()).  `neutralizeAt` is the times at which it happens, in
+# minutes, not the event's name: with physiology events in the same run the
+# clinical name is carried forward into every later segment's merged key
+# (physiologyEventKey()), so matching by name would empty the compartment
+# again at each later physiology step, where matching by time empties it once.
+# It is applied AFTER convertState(), so a drug whose parameters also change
+# at that instant is neutralised in the new set's coordinates; and after the
+# bolus at that time has been reversed, so a dose given at the same instant
+# as the reversal survives it (reversal, then the next dose), which is the
+# order a clinician would read.  Drug still in a depot is untouched: it is
+# not in the central compartment, and it goes on being absorbed afterwards.
+# (Claude Code, 2026-12-13, at the request of Steven L. Shafer.)
+advanceClosedForm1 <- function(dose, events, pkSets, maximum, plotRecovery, emerge,
+                               neutralizeAt = numeric(0))
 {
   ##############################
   # Begin closed form approach #
@@ -305,6 +326,12 @@ advanceClosedForm1 <- function(dose, events, pkSets, maximum, plotRecovery, emer
       newPK <- pkRow(events$Event[i+1])
       oldState <- c(p_state_l1[now], p_state_l2[now], p_state_l3[now])
       newState <- convertState(oldState, oldPK, newPK)
+
+      # A neutralisation event (protamine) empties the central compartment and
+      # leaves the periphery; see the header and neutralizeState().  Matched by
+      # TIME, because a merged physiology key carries the clinical name forward.
+      if (length(neutralizeAt) > 0 && events$Time[i + 1] %in% neutralizeAt)
+        newState <- neutralizeState(newState, newPK)
 
       p_state_l1[now] <- newState[1]
       p_state_l2[now] <- newState[2]

@@ -44,9 +44,34 @@
 # activity and not the ACT: no conversion between them is applied.  The
 # initial half-life is 93 min and the terminal one 37 h, the slow return of
 # heparin from the peripheral compartment that the authors used to explain
-# rebound.  Protamine, which they represented by setting the central amount
-# to zero, cannot be given in the library: the closed-form engines carry no
-# such event.
+# rebound.
+#
+# PROTAMINE
+# =========
+# The clinical event "Protamine" neutralises the drug: at its time the CENTRAL
+# compartment is emptied and the PERIPHERAL amount carries over, and the slow
+# return of that peripheral heparin is the post-protamine rebound.  That is
+# exactly what Jia modelled (their Eqs 11-14: at the neutralisation time Tneu
+# the central amount is set to zero while the peripheral amount is carried
+# forward), and it is what reproduces their reported rebound, 0.04 IU/mL about
+# 8 h after bypass and still above 0.02 IU/mL at 24 h.  Mechanically it is a
+# reset of one state variable rather than the change of parameters every other
+# clinical event makes, so the set in force after the event is the default set
+# again and the work is done by neutralizeState() (R/convertState.R), which
+# advanceClosedForm1() applies at the event's time; the drug declares it with
+# `neutralization = list(event = "Protamine")` and getDrugPK() carries it.
+#
+# WHAT THE PROTAMINE EVENT IS NOT.  Jia's protamine is INSTANTANEOUS and
+# COMPLETE, and does not depend on the protamine dose: there is no
+# heparin-protamine binding model in the paper and none here, so the event
+# takes no dose and a half dose is not a half reversal.  Real practice titrates
+# protamine to the heparin given, and an inadequate dose leaves circulating
+# heparin this event removes.  Nothing of protamine's own kinetics, its
+# elimination, its anticoagulant effect in excess, or any reaction to it is
+# modelled.  The rebound drawn after the event is the model's peripheral
+# return and nothing else; it is not a prediction that a particular patient
+# will bleed, and it is not an ACT.  Do not add a dose-response without a
+# source that fitted one.
 #
 # THRESHOLDS
 # ==========
@@ -109,11 +134,18 @@ heparin <- function(weight, height, age, sex, adjustToFFM = TRUE)
     cl3 = 0
   )
 
-  events <- c(PK_EVENT_DEFAULT)
+  # Protamine (see PROTAMINE above): the kinetics after neutralisation are the
+  # same kinetics, so this second PK set is the default one again, and what
+  # the event does is empty the central compartment (PK$neutralization,
+  # getDrugPK(); neutralizeState(), applied by advanceClosedForm1()).
+  Protamine <- default
+
+  events <- c(PK_EVENT_DEFAULT, "Protamine")
   PK <- sapply(events, function(x) list(get0(x)))
 
   list(
     PK = PK,
+    neutralization = list(event = "Protamine"),
     tPeak = 0,
     MEAC = 0,
     typical = 0,
