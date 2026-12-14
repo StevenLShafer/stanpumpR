@@ -29,7 +29,8 @@
 #   LC_ALL=C Rscript --vanilla data-raw/nlmixr2libVariabilityInteractions.R <clone> .
 # It reads the cross-check's shared-papers.csv, candidate-papers.csv and
 # models-outside-library.csv for which model is of which drug, and rewrites
-# variability.csv, interactions.csv and variability-interactions.md.
+# variability.csv, interactions.csv, larger-studies.csv,
+# paper-management-handoff.csv and variability-interactions.md.
 
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) < 1) stop("usage: nlmixr2libVariabilityInteractions.R <nlmixr2lib clone> [<stanpumpR repo>]")
@@ -237,6 +238,15 @@ NOT_A_COMEDICATION <- paste0("(?i)^ADA_|antibod|alloantibod|neutrali[sz]ing|beth
                              "treatment-arm|arm indicator|assigned to the|monotherapy arm")
 PATIENT_COVARIATE_EFFECT <- paste0("^e_(wt|lbw|ffm|bmi|bsa|age|pma|pna|ga|sex|crcl|egfr|scr|",
                                    "alb|bili|ast|alt|hct|race|dis|study|form)(_|$)")
+CLASS_TOKENS <- c("conmed", "comed", "con", "med", "coadmin", "cyp3a4", "cyp3a", "cyp2c9",
+                  "cyp2c19", "cyp2d6", "cyp1a2", "inh", "inhib", "inhibitor", "inhibited", "ind",
+                  "inducer", "induc", "strong", "mod", "moderate", "weak", "pgp", "bcrp", "oat",
+                  "oatp", "ugt", "ugt1a9", "ces1", "azole", "azoles", "steroid", "steroids",
+                  "nsaid", "ppi", "aed", "aeds", "eiaed", "nnrti", "ccb", "diuretic", "statin",
+                  "mono", "era", "pde5i", "boosted", "protease", "agonist", "dose", "auc",
+                  "conc", "md", "iv", "oral", "cc", "any", "ge2", "n", "t", "trt", "prior",
+                  "last", "hom", "het", "ml", "um", "ngml", "unbound", "medium", "cell",
+                  "antiretroviral", "lipid", "adverse", "birthcontrol", "efflux", "ras")
 CLASS_PHRASES <- paste0("(?i)calcium[- ]channel|dopamine[- ]?agonists?|dopaminergic|",
                         "clotting[- ]factors?|coagulation[- ]factors?|\\bfactor\\b|CCB\\b|DOPA_AGONIST")
 # The abbreviations nlmixr2lib's covariate names use for drugs the library
@@ -292,7 +302,9 @@ for (f in files) {
       res <- e[grepl(RESIDUAL_PATTERN, e$parameter), , drop = FALSE]
       if (nrow(res)) rows[[2]] <- data.frame(
         kind = "residual", term = res$parameter, parameter = res$label, value = res$printed,
-        scale = ifelse(res$transform == "log", "log(SD)", "SD"), cvPercent = NA,
+        # readModel() takes log(0.2) apart, so `printed` is the SD itself
+        # whichever way it was written (CodeRabbit on PR 1302).
+        scale = ifelse(res$transform == "log", "SD (written as its log)", "SD"), cvPercent = NA,
         fixed = res$fixed, block = "", stringsAsFactors = FALSE)
     }
     if (length(rows)) {
@@ -359,6 +371,23 @@ for (f in files) {
       words <- unique(normaliseDrugToken(words))
       words <- words[nchar(words) >= 4]
       perpetrators <- unique(keys$drug[keys$key %in% words])
+      # The covariate's own name decides where it names a drug: a description
+      # may list a regimen's other drugs or a comparator (Shukla 2020's
+      # CONMED_CLOFARABINE, "busulfan + fludarabine + clofarabine"; CodeRabbit
+      # on PR 1302).  The description is read only for a name of class words
+      # alone (CONMED_CYP3A4_INH_STRONG, CONMED_AZOLE).
+      rawName <- setdiff(tolower(strsplit(cn, "_")[[1]]), CLASS_TOKENS)
+      nameWords <- ifelse(rawName %in% names(ABBREVIATIONS), ABBREVIATIONS[rawName], rawName)
+      nameWords <- normaliseDrugToken(nameWords[nchar(nameWords) >= 3])
+      fromName <- unique(keys$drug[keys$key %in% nameWords])
+      descWords <- unique(tolower(unlist(strsplit(desc, "[^A-Za-z0-9]+"))))
+      # A name word spelled out in the description that is no library drug is
+      # a drug the library lacks (clofarabine): the covariate is that drug,
+      # whatever else the description lists.  An abbreviation the description
+      # does not spell (DOPA, GEN, PRED) leaves the description to name it.
+      namesOther <- any(nchar(rawName) >= 6 & rawName %in% descWords &
+                          !(normaliseDrugToken(rawName) %in% keys$key))
+      if (length(fromName) || namesOther) perpetrators <- fromName
       perpetrators <- setdiff(perpetrators, if (who$inLibrary) strsplit(who$drug, ";")[[1]])
       interactionRows[[paste(stem, cn)]] <- data.frame(
         victim = who$drug, victimInLibrary = who$inLibrary, model = stem,
@@ -496,3 +525,44 @@ lines <- c(
 )
 writeLines(lines, file.path(outDir, "variability-interactions.md"), useBytes = TRUE)
 message("wrote variability-interactions.md")
+
+# ---- the handoff to Paper Management ------------------------------------------
+
+# Steven L. Shafer, 2026-12-13: the papers to obtain, and the cards to re-read
+# for variability and interactions, each to be written into its digest.  A
+# paper without a card may still be in the archive, unread: Paper Management
+# checks before obtaining it.
+firstDrug <- function(d) sub(";.*", "", d)
+handoffRow <- function(action, reason, drug, doi, pmid, card, model, detail)
+  data.frame(action = action, reason = reason, drug = firstDrug(drug), doi = tolower(doi),
+             pmid = pmid, card = card, nlmixr2libModel = model, detail = detail,
+             stringsAsFactors = FALSE)
+uncited <- shared[is.na(shared$card) & shared$implementedDrug & shared$closestModelOfPaper, ]
+toRead <- variability[variability$inUse & !is.na(variability$card) &
+                        !(variability$cardRecordsVariability %in% TRUE), ]
+xRead <- interactions[!is.na(interactions$card) & interactions$victimInLibrary, ]
+xGet <- interactions[is.na(interactions$card) & interactions$victimInLibrary, ]
+byCard <- function(d, detail) do.call(rbind, lapply(split(d, d$card), function(g)
+  handoffRow("reread", NA, g$drug[1] %||% g$victim[1], g$doi[1], g$pmid[1], g$card[1],
+             paste(unique(g$model), collapse = ";"), detail(g))))
+`%||%` <- function(a, b) if (is.null(a)) b else a
+handoff <- rbind(
+  handoffRow("download", "source_of_a_stanpumpR_model_no_card", uncited$libraryDrug,
+             sub("^doi:", "", uncited$citation), NA, NA, uncited$model,
+             paste("cited in", uncited$codeFiles, "with no digest card")),
+  handoffRow("download", "larger_study_than_the_drug_s_own", larger$libraryDrug, larger$doi,
+             larger$pmid, NA, larger$model,
+             paste0(larger$n, " subjects against ", larger$largestCodedN, "; ",
+                    substr(larger$disease, 1, 120))),
+  handoffRow("download", "interaction_covariate", xGet$victim, xGet$doi, xGet$pmid, NA, xGet$model,
+             paste0(xGet$covariate, ": ", substr(xGet$description, 1, 120),
+                    ifelse(nzchar(xGet$effects), paste0(" [", substr(xGet$effects, 1, 80), "]"), ""))),
+  transform(byCard(toRead, function(g) paste0("nlmixr2lib transcribed ", sum(g$kind == "IIV"),
+                                              " IIV, ", sum(g$kind == "IOV"), " IOV, ",
+                                              sum(g$kind == "residual"), " residual terms")),
+            reason = "variability"),
+  transform(byCard(transform(xRead, drug = victim), function(g)
+    substr(paste(unique(g$covariate), collapse = "; "), 1, 200)), reason = "interaction_covariate"))
+handoff <- handoff[order(handoff$action, handoff$reason, handoff$drug), ]
+utils::write.csv(handoff, file.path(outDir, "paper-management-handoff.csv"), row.names = FALSE, na = "")
+message("wrote paper-management-handoff.csv (", nrow(handoff), " rows)")
