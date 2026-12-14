@@ -41,10 +41,21 @@ crLibraryEdit <- function(session, edit) {
   session$setInputs(editDrugsHTML = tableGridInputValue(crCells(shown)), drugEditsOK = 1)
 }
 
-test_that("an event's clock time survives a start moved by a fraction of its minute and back", {
-  there <- eventTimesForStart(0.75, "08:00", "08:01")
-  expect_equal(there, 1439.75)
-  expect_equal(eventTimesForStart(there, "08:01", "08:00"), 0.75)
+test_that("a fractional minute survives a start moved by it and back", {
+  # CodeRabbit's finding was that rounding took an event at 0.75 min to
+  # 1439.75 at a start one minute later and left it there.  Events no longer
+  # move at all (Shafer, 2026-12-14: everything is elapsed time from 0), and
+  # what is rewritten instead is a dose's clock string, which minutesToEntryTime()
+  # writes to the minute.  So the guarantee is kept where the rounding is: a
+  # dose typed as a clock time is on the minute to begin with, and moving the
+  # start by a minute and back returns it exactly.
+  fmt <- c(unit = "minutes", mode = "clock")
+  there <- rebaseDoseTimesForStart("08:00", "08:00", "08:01", fmt)
+  expect_equal(there, "08:01")
+  expect_equal(rebaseDoseTimesForStart(there, "08:01", "08:00", fmt), "08:00")
+  # and an elapsed time of 0.75 minutes, which has no clock string to round,
+  # is untouched by any change of start
+  expect_equal(rebaseDoseTimesForStart("0.75", "08:00", "08:01", fmt), "0.75")
 })
 
 test_that("a link's threshold that is not one number is set aside, not an error", {

@@ -662,46 +662,60 @@ app_server <- function(input, output, session) {
     updateNumericInput(session, "referenceTime", value = start)
   }, ignoreNULL = TRUE, once = TRUE)
 
-  # A change of the Procedure start in clock time moves the doses, whose
-  # times are clock times read from it, but not the events, which are kept
-  # in minutes after it: moving the start from 08:00 to 07:30 put every event
-  # half an hour earlier against the doses (Carbon's third UI audit,
-  # 2026-11-15, M2).  So the events are moved as the doses are
-  # (eventTimesForStart()): one in the 24 hours after the start keeps its
-  # clock time, one later its elapsed time.  The first version added the
-  # old start read against the new as one shift, which wrapped across
-  # midnight when the start moved later: 08:00 to 08:30 moved every event a
-  # day on, and typing a start ratcheted them days ahead (Carbon's fourth
-  # UI audit, 2026-11-15, H3).
+  # EVERYTHING IN stanpumpR IS ELAPSED TIME FROM 0 (Steven L. Shafer,
+  # 2026-12-14): "never, ever, ever should the program think that doses,
+  # events, or physiological changes as happening at fixed time."  A wall
+  # clock is a way of SHOWING those times where a start is given.
+  #
+  # So a change of the Procedure start moves NOTHING.  The events are kept in
+  # minutes after the start, which is elapsed time already, so they are left
+  # alone; the dose table keeps its times as typed, so a clock string there
+  # would be re-read against the new start and the dose would move, and it is
+  # rewritten to show the new start's wall clock for the same elapsed time
+  # (rebaseDoseTimesForStart()).  Moving the start and moving it back leaves
+  # every row as it was.
+  #
+  # This reverses the anchoring of 2026-12-12 and removes with it
+  # eventTimesForStart() and anyClockDoseTimes(), which existed to keep the
+  # events in step with doses that kept their wall clock.  The findings that
+  # machinery was built from and argued over -- the events moving 12 to 13
+  # hours (round-1 F-02), Skip next dose writing a bare offset into a table of
+  # clock times (round-2 chatgpt 2), a clock dose and an offset dose swapping
+  # order (round-2 R2-02), and the draft-versus-committed hole CodeRabbit
+  # found on PR 1269 -- cannot arise when every time is an offset.
   lastProcedureStart <- NULL
   observeEvent(input$referenceTime, {
     start <- procedureStart()
     if (!isValidReferenceTime(start)) return()
     old <- lastProcedureStart
     lastProcedureStart <<- start
-    if (is.null(old) || identical(old, start) || !isClockFormat(selectorFormat())) return()
-    events <- eventTable()
-    if (is.null(events) || nrow(events) == 0) return()
-    # The dose table's own times decide whether the events are anchored to the
-    # start or keep their clock time (eventTimesForStart()): the events have
-    # no record of the format they were typed in, and what must hold is that
-    # they keep their place against the doses.
-    #
-    # The DRAFT counts as well as the committed table.  A dose typed into the
-    # grid stays in the draft until Apply, so a clock time the user has
-    # already typed was invisible here: the events were anchored, Apply then
-    # committed a dose that keeps its wall clock, and the two parted company
-    # (CodeRabbit's review of PR 1269 -- start 08:00, an event at 60 minutes,
-    # a dose of 08:00 typed and not applied, the start moved to 07:30: the
-    # event stayed at 08:30 while the dose stayed at 08:00).  The question is
-    # whether the USER has expressed any dose as a wall-clock time, so both
-    # answer it.  A draft clock dose deleted before Apply leaves the events on
-    # their clock times, which is what they did before this rule existed.
-    moved <- eventTimesForStart(events$Time, old, start,
-                                doses = c(doseTable()$Time, doseTableDraft()$Time))
-    if (identical(moved, as.numeric(events$Time))) return()
-    events$Time <- moved
-    eventTable(events)
+    if (is.null(old) || identical(old, start)) return()
+    format <- doseTableFormat()
+    if (!isClockFormat(format)) return()
+    rebase <- function(dt) {
+      if (is.null(dt) || !is.data.frame(dt) || nrow(dt) == 0) return(dt)
+      dt$Time <- rebaseDoseTimesForStart(dt$Time, old, start, format)
+      dt
+    }
+    committed <- doseTable()
+    draft <- doseTableDraft()
+    # A write to doseTable() makes the draft the committed table and clears
+    # the history, so it would discard what the user has typed into the grid
+    # and not applied.  The gas rules already defer for that reason; here the
+    # draft is rebased either way, so Apply commits times whose elapsed values
+    # never moved.  As with a change of unit, the history does not survive a
+    # change of the time base: an undo would bring back times that meant
+    # something else.
+    unapplied <- !is.null(draft) && !identicalTable(draft, committed)
+    newDraft <- rebase(draft)
+    if (!identicalTable(newDraft, draft)) {
+      doseTableHistory()$do(newDraft)$clear()
+      doseTableRefresh(doseTableRefresh() + 1)
+    }
+    if (!unapplied) {
+      newCommitted <- rebase(committed)
+      if (!identicalTable(newCommitted, committed)) doseTable(newCommitted)
+    }
   }, ignoreNULL = TRUE)
 
   # "8:00" is tidied to "08:00" in the box, and nothing else is
