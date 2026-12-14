@@ -1884,8 +1884,22 @@ helpPhysiologyTablesSlice <- function(onDone = NULL, slice = HELP_SEARCH_SLICE_S
     if (is.function(onDone)) onDone(TRUE)
     return(invisible(TRUE))
   }
+  # Everyone who asked while the build was running is told when it lands,
+  # as the search index tells its waiters.  A second session that opened
+  # the page mid-build had its callback dropped here and kept the note
+  # until something else made it render (CodeRabbit's review of PR 1299).
+  if (is.function(onDone))
+    g$physiologyTablesWaiting <- c(g$physiologyTablesWaiting, list(onDone))
   if (isTRUE(g$physiologyTablesBuilding)) return(invisible(FALSE))
   g$physiologyTablesBuilding <- TRUE
+  finish <- function() {
+    g$physiologyTablesBuilding <- FALSE
+    waiting <- g$physiologyTablesWaiting
+    g$physiologyTablesWaiting <- NULL
+    # One session's callback must not stop another's being called
+    for (f in waiting) tryCatch(f(TRUE), error = function(e) NULL)
+    invisible()
+  }
   step <- function() {
     # The deadline belongs to this slice alone: an error must not leave it
     # set, or every later call -- a page being rendered -- would read a
@@ -1899,10 +1913,7 @@ helpPhysiologyTablesSlice <- function(onDone = NULL, slice = HELP_SEARCH_SLICE_S
       message("Physiology tables: the background build stopped: ", conditionMessage(e))
       TRUE
     })
-    if (isTRUE(done)) {
-      g$physiologyTablesBuilding <- FALSE
-      if (is.function(onDone)) tryCatch(onDone(TRUE), error = function(e) NULL)
-    } else later::later(step, gap)
+    if (isTRUE(done)) finish() else later::later(step, gap)
   }
   later::later(step, gap)
   invisible(FALSE)

@@ -110,6 +110,41 @@ test_that("the slicer builds every table over several slices and says when it is
   })
 })
 
+test_that("every session that asked while the build ran is told when it lands", {
+  withCleanPhysiologyCache({
+    .sprglobals$physiologyTablesWaiting <- NULL
+    on.exit(.sprglobals$physiologyTablesWaiting <- NULL, add = TRUE)
+    left <- PHYSIOLOGY_TABLE_KEYS
+    testthat::local_mocked_bindings(
+      helpPhysiologyTablesBuild = function() {
+        if (length(left)) {
+          assign(left[[1]], "a table", envir = .physiologyCache)
+          left <<- left[-1]
+        }
+        invisible(NULL)
+      })
+    first <- NULL; second <- NULL; third <- NULL
+    helpPhysiologyTablesSlice(onDone = function(ok) first <<- ok, gap = 0.001)
+    # A second session opens the page while the build is running: its
+    # callback was dropped, so it kept the note until something else made
+    # it render.  A third asks with none at all, which must not throw.
+    helpPhysiologyTablesSlice(onDone = function(ok) second <<- ok, gap = 0.001)
+    helpPhysiologyTablesSlice(gap = 0.001)
+    # One session's callback failing must not stop another's
+    helpPhysiologyTablesSlice(onDone = function(ok) stop("that session is gone"), gap = 0.001)
+    helpPhysiologyTablesSlice(onDone = function(ok) third <<- ok, gap = 0.001)
+    for (i in 1:60) {
+      later::run_now(0.05)
+      if (!is.null(first) && !is.null(second) && !is.null(third)) break
+    }
+    expect_true(isTRUE(first))
+    expect_true(isTRUE(second))
+    expect_true(isTRUE(third))
+    expect_null(.sprglobals$physiologyTablesWaiting)
+    expect_false(isTRUE(.sprglobals$physiologyTablesBuilding))
+  })
+})
+
 test_that("the slicer does nothing when the tables are already there, and stops on an error", {
   withCleanPhysiologyCache({
     for (k in PHYSIOLOGY_TABLE_KEYS) assign(k, "a table", envir = .physiologyCache)
