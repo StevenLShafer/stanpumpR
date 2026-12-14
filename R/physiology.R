@@ -809,6 +809,43 @@ physiologyTable <- function()
 
 .physiologyCache <- new.env(parent = emptyenv())
 
+#' One case of a simulated help table, computed once for the process
+#'
+#' The Physiology page's four tables are a minute of simulation together,
+#' three quarters of it the gas engine, and on a host that runs neither
+#' deploy workflow there is no shipped file to read them from
+#' (helpSearchIndexShipped()), so the first visitor waited for the lot behind
+#' the Working cover.  They are built in slices instead
+#' (helpPhysiologyTablesSlice()), and a slice can only stop between runs: the
+#' gas engine is not interruptible.  So the unit is one case -- one
+#' simulateGases() or one patient -- kept here, and a slice that runs out of
+#' time leaves behind everything it finished.
+#'
+#' With no deadline set, which is every ordinary call, a case is simply
+#' computed.  Only the slicer sets one.
+#'
+#' @param key the case's own key, unique within the four tables
+#' @param run a function of no arguments returning the case's row
+#' @returns the row, or NULL when the slice's time is spent
+#' @noRd
+# The clock a slice's budget is read from, as its own function so that a
+# test can hold it still: how many cases fit a slice otherwise depends on
+# how fast they run, which is not something a test can pin.
+physiologyNow <- function() proc.time()[["elapsed"]]
+
+physiologyCase <- function(key, run)
+{
+  if (is.null(.physiologyCache$cases)) .physiologyCache$cases <- list()
+  cached <- .physiologyCache$cases[[key]]
+  if (!is.null(cached)) return(cached)
+  deadline <- .physiologyCache$deadline
+  if (is.numeric(deadline) && length(deadline) == 1L && !is.na(deadline) &&
+      physiologyNow() >= deadline) return(NULL)
+  value <- run()
+  .physiologyCache$cases[[key]] <- value
+  value
+}
+
 #' Verification values whose rows the sliders apply
 #' @noRd
 PHYSIOLOGY_APPLIED_VERIFICATION <- c("read_full_text", "read_abstract")
@@ -1733,23 +1770,29 @@ helpPhysiologyKe0Table <- function()
 helpPhysiologyPropofolTable <- function()
 {
   if (!is.null(.physiologyCache$propofolTable)) return(.physiologyCache$propofolTable)
+  if (helpPhysiologyTablesDeferred()) return(PHYSIOLOGY_TABLES_PREPARING)
   if (is.null(physiologyRow("propofol"))) return("")
   dose <- data.frame(Drug = "propofol", Time = 0, Dose = 2, Units = "mg/kg",
                      stringsAsFactors = FALSE)
   ev <- data.frame(Time = numeric(0), Event = character(0), stringsAsFactors = FALSE)
-  rows <- vapply(c(1, 0.5, 0.3), function(co) {
-    p <- c(cardiac = co)
-    r <- simulateDrugsWithCovariates(dose, ev, 70, 170, 40, "male", 30, FALSE,
-                                     physiology = p)$propofol$results
-    e <- r[r$Site == "Effect Site", ]
-    pl <- r[r$Site == "Plasma", ]
-    pk <- getDrugPK("propofol", 70, 170, 40, "male", physiology = p)
-    sprintf("| &#215;%s | %s | %s | %s | %s |", format(co),
-            helpFormatNumber(pk$PK$default$ke0),
-            helpFormatNumber(stats::approx(pl$Time, pl$Y, 1)$y),
-            helpFormatNumber(max(e$Y)),
-            helpFormatNumber(e$Time[which.max(e$Y)]))
-  }, character(1))
+  rows <- character(0)
+  for (co in c(1, 0.5, 0.3)) {
+    row <- physiologyCase(paste0("propofol|", co), function() {
+      p <- c(cardiac = co)
+      r <- simulateDrugsWithCovariates(dose, ev, 70, 170, 40, "male", 30, FALSE,
+                                       physiology = p)$propofol$results
+      e <- r[r$Site == "Effect Site", ]
+      pl <- r[r$Site == "Plasma", ]
+      pk <- getDrugPK("propofol", 70, 170, 40, "male", physiology = p)
+      sprintf("| &#215;%s | %s | %s | %s | %s |", format(co),
+              helpFormatNumber(pk$PK$default$ke0),
+              helpFormatNumber(stats::approx(pl$Time, pl$Y, 1)$y),
+              helpFormatNumber(max(e$Y)),
+              helpFormatNumber(e$Time[which.max(e$Y)]))
+    })
+    if (is.null(row)) return(invisible(NULL))
+    rows <- c(rows, row)
+  }
   .physiologyCache$propofolTable <- paste(c(
     "| Cardiac output | ke0 (/min) | Plasma at 1 min (mcg/mL) | Peak effect site (mcg/mL) | Time of peak (min) |",
     "|---|---|---|---|---|",
@@ -1775,6 +1818,107 @@ helpPhysiologyTablesBuild <- function()
        altitudeTable = helpPhysiologyAltitudeTable())
 }
 
+#' Run `expr` with the Physiology page's tables deferred
+#'
+#' A RENDER must never build them.  Slicing them in the background only
+#' helps the visitor who opened the Help tab and browsed elsewhere first:
+#' "More about the sliders" opens that page in the same flush that
+#' schedules the build, so the render reached the builders before a single
+#' slice had run and did the whole minute itself, holding every session on
+#' the worker (Devin's review of PR 1299).  The same is true of the help
+#' SEARCH's own index, which renders every page's text to index it.
+#'
+#' Inside this, a table that is not built yet renders as a note instead,
+#' and the page shows the tables when the background build lands and the
+#' page is rendered again (helpServer()).  The deploy workflows and the
+#' tests call the builders outside it and still build whole.
+#' @noRd
+withPhysiologyTablesDeferred <- function(expr)
+{
+  old <- .physiologyCache$defer
+  .physiologyCache$defer <- TRUE
+  on.exit(.physiologyCache$defer <- old, add = TRUE)
+  force(expr)
+}
+
+#' Is a table that is not built to be deferred rather than built?
+#' @noRd
+helpPhysiologyTablesDeferred <- function() isTRUE(.physiologyCache$defer)
+
+#' Are the Physiology page's four tables all in the cache?
+#' @noRd
+helpPhysiologyTablesBuilt <- function()
+  all(vapply(PHYSIOLOGY_TABLE_KEYS,
+             function(k) !is.null(.physiologyCache[[k]]), logical(1)))
+
+#' Build the Physiology page's tables in slices, between the server's work
+#'
+#' The deploy workflows ship them beside config.yml and the worker reads them
+#' as it starts (helpSearchIndexShipped()).  A host that publishes from git
+#' runs neither workflow and has no such file -- Posit Connect Cloud -- so
+#' without this the first visitor to the page waited about a minute behind
+#' the Working cover, and so did every other session on that worker, R being
+#' single-threaded.  This builds them the way the help search builds its full
+#' index: a slice of work, then a gap for everything else, starting when the
+#' Help tab is first opened rather than at startup, where it would compete
+#' with the first user's first plot (the worker starts when they connect).
+#'
+#' A slice can only stop BETWEEN cases, the gas engine not being
+#' interruptible, so a slice overruns by at most one case (a few seconds)
+#' rather than by the 45 s the gas table takes whole.  What each case
+#' finished is kept (physiologyCase()), so the next slice resumes rather
+#' than starts again.
+#'
+#' @param onDone called with TRUE once every table is built, or on an error
+#'   that stops the build (said on the log); never with FALSE
+#' @param slice seconds of work a slice may start new cases within
+#' @param gap seconds between slices; above 0, or later::run_now() would run
+#'   the whole build in one call
+#' @returns TRUE when there was nothing to do, else FALSE, invisibly
+#' @noRd
+helpPhysiologyTablesSlice <- function(onDone = NULL, slice = HELP_SEARCH_SLICE_SECONDS,
+                                      gap = HELP_SEARCH_SLICE_GAP_SECONDS)
+{
+  g <- .sprglobals
+  if (helpPhysiologyTablesBuilt()) {
+    if (is.function(onDone)) onDone(TRUE)
+    return(invisible(TRUE))
+  }
+  # Everyone who asked while the build was running is told when it lands,
+  # as the search index tells its waiters.  A second session that opened
+  # the page mid-build had its callback dropped here and kept the note
+  # until something else made it render (CodeRabbit's review of PR 1299).
+  if (is.function(onDone))
+    g$physiologyTablesWaiting <- c(g$physiologyTablesWaiting, list(onDone))
+  if (isTRUE(g$physiologyTablesBuilding)) return(invisible(FALSE))
+  g$physiologyTablesBuilding <- TRUE
+  finish <- function() {
+    g$physiologyTablesBuilding <- FALSE
+    waiting <- g$physiologyTablesWaiting
+    g$physiologyTablesWaiting <- NULL
+    # One session's callback must not stop another's being called
+    for (f in waiting) tryCatch(f(TRUE), error = function(e) NULL)
+    invisible()
+  }
+  step <- function() {
+    # The deadline belongs to this slice alone: an error must not leave it
+    # set, or every later call -- a page being rendered -- would read a
+    # spent budget and build nothing.
+    on.exit(.physiologyCache$deadline <- NULL, add = TRUE)
+    done <- tryCatch({
+      .physiologyCache$deadline <- physiologyNow() + slice
+      helpPhysiologyTablesBuild()
+      helpPhysiologyTablesBuilt()
+    }, error = function(e) {
+      message("Physiology tables: the background build stopped: ", conditionMessage(e))
+      TRUE
+    })
+    if (isTRUE(done)) finish() else later::later(step, gap)
+  }
+  later::later(step, gap)
+  invisible(FALSE)
+}
+
 #' Put shipped Physiology tables into the cache
 #' @param tables a list as helpPhysiologyTablesBuild() returns, untrusted in
 #'   shape: only its four names, each one string, are taken
@@ -1782,7 +1926,7 @@ helpPhysiologyTablesBuild <- function()
 #' @noRd
 helpPhysiologyTablesRestore <- function(tables)
 {
-  keys <- c("propofolTable", "gasTable", "temperatureTable", "altitudeTable")
+  keys <- PHYSIOLOGY_TABLE_KEYS
   if (!is.list(tables)) return(invisible(character(0)))
   ok <- keys[vapply(keys, function(k) {
     x <- tables[[k]]
@@ -1799,6 +1943,7 @@ helpPhysiologyTablesRestore <- function(tables)
 helpPhysiologyGasTable <- function()
 {
   if (!is.null(.physiologyCache$gasTable)) return(.physiologyCache$gasTable)
+  if (helpPhysiologyTablesDeferred()) return(PHYSIOLOGY_TABLES_PREPARING)
   runs <- list(
     sevoflurane = data.frame(Drug = c("sevoflurane", "oxygen", "air", "ventilation"),
                              Time = 0, Dose = c(2, 3, 3, 6)),
@@ -1809,17 +1954,21 @@ helpPhysiologyGasTable <- function()
   inspired <- c(sevoflurane = 2, nitrousOxide = 100 * 4 / 6)
   rows <- character(0)
   for (g in names(runs)) for (co in c(0.25, 0.5, 1, 2)) {
-    sim <- simulateGases(runs[[g]], weight = 70, age = 40, maximum = 10,
-                         physiology = c(cardiac = co))
-    r <- sim$results[sim$results$Drug == g, ]
-    at <- function(site, t)
-      stats::approx(r$Time[r$Site == site], r$Y[r$Site == site], t)$y
-    rows <- c(rows, sprintf("| %s | &#215;%s | %s | %s | %s | %s |",
-                            label[[g]], format(co),
-                            formatC(at("Alveolar", 2) / inspired[[g]], digits = 2, format = "f"),
-                            formatC(at("Alveolar", 10) / inspired[[g]], digits = 2, format = "f"),
-                            helpFormatNumber(at("Brain", 2)),
-                            helpFormatNumber(at("Brain", 10))))
+    row <- physiologyCase(paste0("gas|", g, "|", co), function() {
+      sim <- simulateGases(runs[[g]], weight = 70, age = 40, maximum = 10,
+                           physiology = c(cardiac = co))
+      r <- sim$results[sim$results$Drug == g, ]
+      at <- function(site, t)
+        stats::approx(r$Time[r$Site == site], r$Y[r$Site == site], t)$y
+      sprintf("| %s | &#215;%s | %s | %s | %s | %s |",
+              label[[g]], format(co),
+              formatC(at("Alveolar", 2) / inspired[[g]], digits = 2, format = "f"),
+              formatC(at("Alveolar", 10) / inspired[[g]], digits = 2, format = "f"),
+              helpFormatNumber(at("Brain", 2)),
+              helpFormatNumber(at("Brain", 10)))
+    })
+    if (is.null(row)) return(invisible(NULL))
+    rows <- c(rows, row)
   }
   .physiologyCache$gasTable <- paste(c(
     "| Agent (inspired) | Cardiac output | FA/FI at 2 min | FA/FI at 10 min | Brain at 2 min (%) | Brain at 10 min (%) |",
@@ -1834,31 +1983,36 @@ helpPhysiologyGasTable <- function()
 helpPhysiologyTemperatureTable <- function()
 {
   if (!is.null(.physiologyCache$temperatureTable)) return(.physiologyCache$temperatureTable)
+  if (helpPhysiologyTablesDeferred()) return(PHYSIOLOGY_TABLES_PREPARING)
   # Nitrous oxide is a flow: 4 L/min of it in 2 L/min of oxygen, 67% inspired
   agents <- c(isoflurane = 1.2, sevoflurane = 2, desflurane = 6, nitrousOxide = 100 * 4 / 6)
   label <- c(isoflurane = "Isoflurane 1.2%", sevoflurane = "Sevoflurane 2%",
              desflurane = "Desflurane 6%", nitrousOxide = "Nitrous oxide 67%")
   rows <- character(0)
   for (g in names(agents)) for (T in c(38, 37, 34, 31, 28)) {
-    dt <- if (g == "nitrousOxide")
-      data.frame(Drug = c(g, "oxygen", "ventilation"), Time = 0, Dose = c(4, 2, 6))
-    else
-      data.frame(Drug = c(g, "oxygen", "air", "ventilation"), Time = 0,
-                 Dose = c(agents[[g]], 3, 3, 6))
-    sim <- simulateGases(dt, weight = 70, age = 40, maximum = 10, temperature = T)
-    r <- sim$results
-    at <- function(site, t) {
-      x <- r[r$Drug == g & r$Site == site, ]
-      stats::approx(x$Time, x$Y, t)$y
-    }
-    props <- gasPropertiesAt(T)
-    mac <- macForAge(props$MAC40[props$gas == g], 40)
-    rows <- c(rows, sprintf("| %s | %s | %s | %s | %s | %s |",
-                            label[[g]], format(T),
-                            helpFormatNumber(props$lambda_blood[props$gas == g]),
-                            helpFormatNumber(mac),
-                            formatC(at("Alveolar", 2) / agents[[g]], digits = 2, format = "f"),
-                            formatC(at("Brain", 10) / mac, digits = 2, format = "f")))
+    row <- physiologyCase(paste0("temperature|", g, "|", T), function() {
+      dt <- if (g == "nitrousOxide")
+        data.frame(Drug = c(g, "oxygen", "ventilation"), Time = 0, Dose = c(4, 2, 6))
+      else
+        data.frame(Drug = c(g, "oxygen", "air", "ventilation"), Time = 0,
+                   Dose = c(agents[[g]], 3, 3, 6))
+      sim <- simulateGases(dt, weight = 70, age = 40, maximum = 10, temperature = T)
+      r <- sim$results
+      at <- function(site, t) {
+        x <- r[r$Drug == g & r$Site == site, ]
+        stats::approx(x$Time, x$Y, t)$y
+      }
+      props <- gasPropertiesAt(T)
+      mac <- macForAge(props$MAC40[props$gas == g], 40)
+      sprintf("| %s | %s | %s | %s | %s | %s |",
+              label[[g]], format(T),
+              helpFormatNumber(props$lambda_blood[props$gas == g]),
+              helpFormatNumber(mac),
+              formatC(at("Alveolar", 2) / agents[[g]], digits = 2, format = "f"),
+              formatC(at("Brain", 10) / mac, digits = 2, format = "f"))
+    })
+    if (is.null(row)) return(invisible(NULL))
+    rows <- c(rows, row)
   }
   .physiologyCache$temperatureTable <- paste(c(
     "| Agent (inspired) | Temperature (\u00b0C) | Blood:gas | MAC (%) | FA/FI at 2 min | Brain at 10 min (MAC) |",

@@ -306,6 +306,21 @@ HELP_SEARCH_MAX_CHARS <- 100L
 # long after the last.  The gap must be above 0: later::run_now() runs every
 # callback due, so slices scheduled at 0 would all run in one call and hold
 # the worker for the whole build.
+# The Physiology help page's four simulated tables, as they are keyed in
+# .physiologyCache (helpPhysiologyTablesBuild(), helpPhysiologyTablesSlice())
+PHYSIOLOGY_TABLE_KEYS <- c("propofolTable", "gasTable", "temperatureTable", "altitudeTable")
+
+# What the Physiology page shows in place of a simulated table that the
+# background build has not reached yet (withPhysiologyTablesDeferred()).
+# The page is rendered again when the build lands.
+PHYSIOLOGY_TABLES_PREPARING <- paste(
+  "*This table is simulated by the gas engine itself and is being prepared.",
+  "It takes about a minute on a server that has just started, and it appears",
+  "here when it is ready.*")
+
+# The Physiology help page, whose tables those are
+HELP_PHYSIOLOGY_PAGE <- "models/physiology"
+
 HELP_SEARCH_SLICE_SECONDS <- 0.25
 HELP_SEARCH_SLICE_GAP_SECONDS <- 0.02
 # The full index as the deploy workflows build it, shipped beside config.yml
