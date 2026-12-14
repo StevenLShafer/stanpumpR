@@ -154,7 +154,11 @@ test_that("simCpCe() covers 0 to maximum: a later dose changes nothing inside it
   events <- data.frame(Time = double(), Event = character())
   PK <- getDrugPK("propofol", 70, 170, 40, "male")
   early <- data.frame(Drug = "propofol", Time = 0, Dose = 1, Units = "mg")
-  both  <- data.frame(Drug = "propofol", Time = c(0, 120, 60), Dose = c(1, 100, 50),
+  # Strictly after the window.  A dose AT maximum used to be here too, and
+  # it belongs to the other rule now: it is given, and the value drawn at
+  # that instant is the one after it, as at time 0 (Shafer, 2026-12-13;
+  # test-dose-at-max-time.R).
+  both  <- data.frame(Drug = "propofol", Time = c(0, 120), Dose = c(1, 100),
                       Units = "mg")
 
   inside <- simCpCe(early, events, PK, maximum = 60, plotRecovery = TRUE)

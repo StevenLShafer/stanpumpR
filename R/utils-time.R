@@ -624,3 +624,24 @@ editedTimesToMinutes <- function(text, shownText, shownMinutes, format, referenc
   }
   minutes
 }
+
+# How a plot's end falls among the dose and event times: how many of each
+# the plot cannot reach, and how many doses sit exactly at its end.
+#
+# A dose AT the end is given and drawn -- a bolus produces its peak at the
+# instant it is given, as at time 0 -- so it is not beyond the plot
+# (simCpCe(); Shafer, 2026-12-13).  An event at the end still is: the
+# engine's segments start from it and have no time left to run.  A dose at
+# the end is counted separately so that it can be said, since on an
+# extravascular route nothing visible happens there at all.
+plotTimeCounts <- function(doseTimes, eventTimes, plotMaximum)
+{
+  doses <- suppressWarnings(as.numeric(doseTimes))
+  events <- suppressWarnings(as.numeric(eventTimes))
+  doses <- doses[is.finite(doses)]
+  events <- events[is.finite(events)]
+  if (!is.numeric(plotMaximum) || length(plotMaximum) != 1L || !is.finite(plotMaximum))
+    return(list(beyond = c(doses = 0L, events = 0L), atEnd = 0L))
+  list(beyond = c(doses = sum(doses > plotMaximum), events = sum(events >= plotMaximum)),
+       atEnd = sum(doses == plotMaximum))
+}

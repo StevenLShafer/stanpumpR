@@ -653,10 +653,12 @@ apiSimulate <- function(request) {
     unknownDoses,  # reached only with options.unknownDoseFields "warn"
     apiUnknownFields(apiTableFields(apiField(request, "events")), API_EVENT_FIELDS, "`events`")
   ))
-  late <- unique(DT$Drug[DT$Time >= maximum])
+  # After the end, not at it: a dose AT the end is given, as one at time 0
+  # is (Shafer, 2026-12-13; simCpCe()).
+  late <- unique(DT$Drug[DT$Time > maximum])
   if (length(late) > 0) {
     warnings <- c(warnings, paste0(
-      "Doses at or after the end of the simulation are ignored (",
+      "Doses after the end of the simulation are ignored (",
       paste(late, collapse = ", "), ")."))
   }
 
@@ -747,9 +749,9 @@ apiSimulate <- function(request) {
   doses <- exportDoseTable(DT, sim)
   doses <- doses[, c("Drug", "Time", "Dose", "Units")]
   doses$Time <- as.numeric(doses$Time)
-  # A row at or after the end of the simulation is listed (it was sent) but
-  # did not enter it.
-  doses$Simulated <- doses$Time < maximum
+  # A row after the end of the simulation is listed (it was sent) but did
+  # not enter it; a row AT the end did.
+  doses$Simulated <- doses$Time <= maximum
 
   result <- list(
     meta = list(

@@ -224,8 +224,10 @@ superposeEngineResults <- function(parts, plotRecovery, emerge)
 #' See \code{vignette("stanpumpR-single-PK", package = "stanpumpR")} for an example
 #'
 #' The result covers the window from 0 to \code{maximum}, and only that: a
-#' dose at or after \code{maximum} is not simulated (it cannot change the
-#' curves inside the window), and the returned series, the maxima in
+#' dose AFTER \code{maximum} is not simulated (it cannot change the
+#' curves inside the window), a dose AT \code{maximum} is -- it is given at
+#' that instant, and the value there is the one after it, as at time 0 --
+#' and the returned series, the maxima in
 #' \code{max} and the normalised series (CpNormCp and the rest, scaled to those
 #' maxima) all stop at \code{maximum}.  A dose given before \code{maximum} is
 #' simulated in full, including an oral dose whose absorption starts after it.
@@ -236,7 +238,7 @@ superposeEngineResults <- function(parts, plotRecovery, emerge)
 #' @param events table of events
 #' @param PK PK parameters from \code{getDrugPK(drug)}
 #' @param maximum end of the simulation, in minutes: the window is 0 to
-#'   \code{maximum}, and doses at or after it are ignored
+#'   \code{maximum}, and doses after it are ignored
 #' @param plotRecovery should the "time until threshold" be calculated?  For
 #'   each time point, how long the effect site would take to fall to
 #'   \code{PK$endCe} if all delivery stopped at that moment; returned as the
@@ -278,7 +280,19 @@ simCpCe <- function(dose, events, PK, maximum, plotRecovery)
     # take in every dose (plotInfo() in R/app_server.R) before calling, so
     # there this matters only when the plot is already its unit's longest,
     # and the app then says the dose falls after the end.
-    late <- suppressWarnings(as.numeric(dose$Time)) >= maximum
+    # STRICTLY after: a dose AT maximum is given.  A bolus produces its peak
+    # at the instant it is given, which is why the plot opens at the
+    # post-dose value rather than at zero when a drug is given at time 0;
+    # the window's other end takes the same convention, or the two ends of
+    # one window obey opposite rules (Steven L. Shafer, 2026-12-13: "A dose
+    # at Max time should be included in the max calculation.  The rationale
+    # is that the first dose for an intravenous drug is given at time 0 ...
+    # Even 1 instant later is a lower concentration").  It is the same rule
+    # on every route: the dose is given and the value drawn is the one after
+    # it, which for an oral dose is unchanged, nothing having been absorbed
+    # yet.  F20 is not reopened by this: a dose at maximum adds no knot past
+    # maximum, so no peak outside the window can reach the maxima.
+    late <- suppressWarnings(as.numeric(dose$Time)) > maximum
     late[is.na(late)] <- FALSE
     if (any(late)) dose <- dose[!late, , drop = FALSE]
 
