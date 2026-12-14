@@ -9,14 +9,17 @@ card never recorded.  "Yes, build the reread mode and start the batches."
 
 <list.csv> has the columns stem, focus and leads:
   stem   the card's stem (PMID_12345678), so the card is papers/digests/<stem>.md and the paper <stem>.pdf;
-  focus  variability, interactions or both;
+  focus  variability, interactions, qt, or several joined with "+" (variability+qt); "both" is
+         variability+interactions and "all" is variability+interactions+qt.  "interactions" also covers the
+         genetic factors and the non-drug perpetrators (supplements, herbal products, foods) the README asks for,
+         which go under "## Covariates"; "qt" is the "### QT and hERG" subsection (Shafer, 2026-12-14).
   leads  optional: names of what another library's transcription suggests the paper holds, separated by " | ".
          NAMES ONLY.  Whoever writes the list strips every number from them: a value enters a card only from the
          paper itself (AGENTS.md, *Other libraries' transcriptions ... are leads*).
 
 WHAT IT MAY CHANGE.  The model is told to change only the "### Variability" subsection (end of "## Model and
-parameters"), the "### Interactions" subsection (end of "## Covariates"), lines ADDED to "## Covariates" (a
-genotype the card lacked), and three frontmatter keys: source_read (appended to), revised (added or appended to)
+parameters"), the "### Interactions" and "### QT and hERG" subsections (under "## Covariates"), lines ADDED to
+"## Covariates" (a genotype the card lacked), and three frontmatter keys: source_read (appended to), revised (added or appended to)
 and open_questions (appended to).  check_reread() verifies exactly that after every card, and a card that changed
 anywhere else is put back as it was and logged: an unattended run must never be able to rewrite a card it was
 only asked to complete.  Adding `revised:` also protects the card from digest_run.py's rewriting (cards.card_author),
@@ -77,7 +80,26 @@ except (ImportError, OSError):
     pass
 MODEL_CHAIN = ["claude-opus-5-5", "claude-opus-5", "claude-sonnet-5"]
 TIMEOUT = 60 * 60          # seconds for one card
-FOCI = ("variability", "interactions", "both")
+PARTS = ("variability", "interactions", "qt")           # what a re-read may complete
+FOCUS_ALIASES = {"both": ("variability", "interactions"), "all": PARTS}
+# each part's ### heading (lower case, as section_name() gives it), its yaml key, and the ## section it lives under
+PART_HEADING = {"variability": "variability", "interactions": "interactions", "qt": "qt and herg"}
+PART_TITLE = {"variability": "Variability", "interactions": "Interactions", "qt": "QT and hERG"}
+PART_HOME = {"variability": "model and parameters", "interactions": "covariates", "qt": "covariates"}
+PART_WORDS = {"variability": "variability",
+              "interactions": "interactions (drugs, supplements, herbal products, foods) and genetic factors",
+              "qt": "QT and hERG"}
+
+
+def focus_parts(focus):
+    """The parts a focus names, in PARTS order; ValueError for a focus that names none or an unknown one."""
+    focus = (focus or "").strip()
+    if focus in FOCUS_ALIASES:
+        return tuple(FOCUS_ALIASES[focus])
+    got = [x.strip() for x in focus.split("+")]
+    if not focus or any(x not in PARTS for x in got):
+        raise ValueError("focus %r: use %s, joined with '+', or %s" % (focus, ", ".join(PARTS), ", ".join(FOCUS_ALIASES)))
+    return tuple(x for x in PARTS if x in got)
 
 args = sys.argv[1:]
 if not args or args[0].startswith("--"):
@@ -170,29 +192,31 @@ def check_reread(before, after, focus):
         except yaml.YAMLError as e:
             return "a yaml block no longer parses (%s)" % str(e).splitlines()[0]
     s0, s1 = sections(b0), sections(b1)
-    want = {"variability": ["variability"], "interactions": ["interactions"],
-            "both": ["variability", "interactions"]}[focus]
+    try:
+        want = focus_parts(focus)
+    except ValueError as e:
+        return str(e)
+    part_of = {PART_HEADING[w]: w for w in want}
     # Only an in-focus subsection may change, and only as a `### ` heading under its own `## ` section (Variability
-    # under Model and parameters, Interactions under Covariates); every other heading, a same-named one elsewhere
-    # included, is compared like any other (CodeRabbit, #1306).
-    home = {"variability": "model and parameters", "interactions": "covariates"}
+    # under Model and parameters, Interactions and QT and hERG under Covariates); every other heading, a same-named
+    # one elsewhere included, is compared like any other (CodeRabbit, #1306).
 
     def free_of(secs):
         out, parent = set(), ""
         for i, (h, _) in enumerate(secs):
             if h.startswith("## "):
                 parent = section_name(h)
-            elif h.startswith("### ") and section_name(h) in want and parent == home[section_name(h)]:
+            elif h.startswith("### ") and section_name(h) in part_of and parent == PART_HOME[part_of[section_name(h)]]:
                 out.add(i)
         return out
     f0, f1 = free_of(s0), free_of(s1)
     for w in want:
-        if sum(1 for i in f1 if section_name(s1[i][0]) == w) > 1:
-            return "more than one ### %s subsection" % w.capitalize()
+        if sum(1 for i in f1 if section_name(s1[i][0]) == PART_HEADING[w]) > 1:
+            return "more than one ### %s subsection" % PART_TITLE[w]
     keep0 = [(h, l) for i, (h, l) in enumerate(s0) if i not in f0]
     keep1 = [(h, l) for i, (h, l) in enumerate(s1) if i not in f1]
     if [h for h, _ in keep0] != [h for h, _ in keep1]:
-        return "a heading was added, removed or renamed outside Variability and Interactions"
+        return "a heading was added, removed or renamed outside %s" % " and ".join(PART_TITLE[w] for w in want)
     for (h, l0), (_, l1) in zip(keep0, keep1):
         strip0 = [x for x in l0]
         strip1 = [x for x in l1]
@@ -207,13 +231,13 @@ def check_reread(before, after, focus):
             if strip0 != strip1:
                 return "section %r changed" % (h or "(before the first heading)")
     for w in want:
-        mine = [l for i, (h, l) in enumerate(s1) if i in f1 and section_name(h) == w]
+        mine = [l for i, (h, l) in enumerate(s1) if i in f1 and section_name(h) == PART_HEADING[w]]
         if not mine:
-            return "no ### %s subsection under ## %s" % (w.capitalize(), home[w].capitalize())
+            return "no ### %s subsection under ## %s" % (PART_TITLE[w], PART_HOME[w].capitalize())
         blk = "\n".join(mine[0])
         m = re.search(r"```yaml\n(.*?)```", blk, re.S)
         if not m or not isinstance(yaml.safe_load(m.group(1)), dict) or w not in yaml.safe_load(m.group(1)):
-            return "the ### %s subsection has no yaml block starting `%s:`" % (w.capitalize(), w)
+            return "the ### %s subsection has no yaml block starting `%s:`" % (PART_TITLE[w], w)
     return ""
 
 
@@ -468,9 +492,10 @@ def publish(stems, log):
     def g(*a):
         return subprocess.run(["git", "-C", cards.TREE] + list(a), capture_output=True, text=True, env=env)
     named = ", ".join(keep[:12]) + (", ..." if len(keep) > 12 else "")
-    body = ("Paper digests: variability and interactions re-read (%s)\n\n"
-            "Written by _build/reread_run.py on stanpumpR master %s. Each card's ### Variability and\n"
-            "### Interactions subsections were completed from its PDF and supplements; nothing else in a card\n"
+    body = ("Paper digests: variability, interactions, genetics and QT re-read (%s)\n\n"
+            "Written by _build/reread_run.py on stanpumpR master %s. Each card's ### Variability, ### Interactions\n"
+            "and ### QT and hERG subsections (as its focus asked) were completed from its PDF and supplements, and\n"
+            "lines were added to ## Covariates; nothing else in a card\n"
             "changed (checked against master's text at that commit). Cards: %s\n\n"
             "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n" % (stamp, rev[:9], named))
     msg = os.path.join(RUNS, stamp + "-commit.txt")
@@ -533,8 +558,10 @@ def choose(rows, log, pend):
 def main():
     rows = list(csv.DictReader(open(LIST, encoding="utf-8")))
     for r in rows:
-        if r.get("focus") not in FOCI:
-            raise SystemExit("reread_run: %s has focus %r; it must be one of %s" % (r.get("stem"), r.get("focus"), FOCI))
+        try:
+            focus_parts(r.get("focus"))
+        except ValueError as e:
+            raise SystemExit("reread_run: %s: %s" % (r.get("stem"), e))
     log = load_log()
     pend = pending_cards()
     done, todo = choose(rows, log, pend)
@@ -576,8 +603,7 @@ def main():
                 continue
             leads = [x.strip() for x in (r.get("leads") or "").split("|") if x.strip()]
             lead_text = "\n".join("   - " + x for x in leads) if leads else "   (none given)"
-            focus_words = {"variability": "variability", "interactions": "interactions",
-                           "both": "variability and interactions"}[focus]
+            focus_words = " and ".join(PART_WORDS[w] for w in focus_parts(focus))
             result, model, mins, after = "", "", 0.0, ""
             for model in MODEL_CHAIN:
                 scratch = os.path.join(LOCAL, "reread_scratch", "%s-%s-%s" % (stamp, stem, model))
