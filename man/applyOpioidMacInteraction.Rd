@@ -10,6 +10,10 @@ applyOpioidMacInteraction(gasEntries, drugs, hypnotic = FALSE)
 \item{gasEntries}{output of \code{gasDrugEntries()}}
 
 \item{drugs}{the intravenous entries of the \code{drugs} list}
+
+\item{hypnotic}{whether an intravenous hypnotic is given within the run
+(\code{macAwakeHypnoticGiven()}), which covers awareness itself and so
+silences the MAC-awake lines and \code{$macAwake}}
 }
 \value{
 \code{gasEntries}, with its "MAC" entry rescaled; unchanged if there

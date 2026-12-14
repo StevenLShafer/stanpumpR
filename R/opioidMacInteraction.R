@@ -201,6 +201,9 @@ opioidTimes <- function(drugs, limits)
 #'
 #' @param gasEntries output of \code{gasDrugEntries()}
 #' @param drugs the intravenous entries of the \code{drugs} list
+#' @param hypnotic whether an intravenous hypnotic is given within the run
+#'   (\code{macAwakeHypnoticGiven()}), which covers awareness itself and so
+#'   silences the MAC-awake lines and \code{$macAwake}
 #' @returns \code{gasEntries}, with its "MAC" entry rescaled; unchanged if there
 #'   is no MAC entry or no opioid
 #' @export
