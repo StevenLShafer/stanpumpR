@@ -1122,10 +1122,23 @@ app_server <- function(input, output, session) {
   # a floor raised on it stays once the field is filled again, the rules only
   # raising a rate (Devin's and CodeRabbit's reviews of PR 1214); the profile
   # observer below applies them once the patient can be read
+  #
+  # The patient the rules last ran on, so that the ventilation row they
+  # wrote themselves follows a change of patient rather than only ever
+  # being raised (gasRuleWroteVentilation(); Shafer, 2026-12-13, asked
+  # whether the row should be recomputed when the weight changes: "Yes").
+  # NULL until they have run here, so a row carried in by a link or typed
+  # before this session is never rewritten: there is no history saying it
+  # was ours.
+  gasRulesPatient <- NULL
   gasRules <- function(dt) {
     body <- gasVentilationBody()
     if (is.null(body)) return(dt)
-    applyGasTableRules(dt, gasVentilationWeight(), gasRuleAltitude(), gasRuleReference(), body = body)
+    weight <- gasVentilationWeight()
+    out <- applyGasTableRules(dt, weight, gasRuleAltitude(), gasRuleReference(),
+                              body = body, previous = gasRulesPatient)
+    gasRulesPatient <<- list(weight = weight, body = body)
+    out
   }
 
   # Altitude for the gas rules (ensureGasAir() adds oxygen with the air at
@@ -1263,8 +1276,10 @@ app_server <- function(input, output, session) {
     # PR 1214)
     body <- gasVentilationBody()
     if (is.null(body)) return()
-    fixed <- applyGasTableRules(dt, gasVentilationWeight(), gasRuleAltitude(), gasRuleReference(),
-                         body = body)
+    weight <- gasVentilationWeight()
+    fixed <- applyGasTableRules(dt, weight, gasRuleAltitude(), gasRuleReference(),
+                         body = body, previous = gasRulesPatient)
+    gasRulesPatient <<- list(weight = weight, body = body)
     if (identicalTable(fixed, dt)) return()
     fixed <- doseTableWithinLimit(fixed)
     if (!is.null(fixed)) {

@@ -82,7 +82,25 @@ tickedRows <- function(x) {
 # row it adds is visible and editable in the table rather than being a hidden
 # engine default.  Returns DT untouched when there is nothing to do, so callers
 # can use identicalTable() to see whether anything changed.
-ensureGasVentilation <- function(DT, weight = 70, reference = NULL, body = NULL) {
+# Is the earliest ventilation row still exactly what the rules wrote for
+# the patient they last ran on?  Then it is theirs and follows the patient;
+# anything else is the clinician's and is left alone.  `previous` is
+# list(weight =, body =) from the last run, NULL when there was none -- a
+# row restored from a link or typed before this session has no history and
+# is never rewritten.
+gasRuleWroteVentilation <- function(rate, units, previous)
+{
+  if (!is.list(previous) || is.null(previous$weight)) return(FALSE)
+  rate <- suppressWarnings(as.numeric(rate))
+  if (!is.finite(rate)) return(FALSE)
+  compensated <- as.character(units) %in% GAS_VENTILATION_FGC_UNITS
+  was <- suppressWarnings(as.numeric(defaultGasVentilation(
+    previous$weight, compensated = compensated, body = previous$body)))
+  is.finite(was) && isTRUE(all.equal(rate, was))
+}
+
+ensureGasVentilation <- function(DT, weight = 70, reference = NULL, body = NULL,
+                                 previous = NULL) {
   if (!is.data.frame(DT) || !all(c("Drug", "Time", "Dose", "Units") %in% names(DT))) return(DT)
 
   drug <- as.character(DT$Drug)
@@ -133,7 +151,7 @@ ensureGasVentilation <- function(DT, weight = 70, reference = NULL, body = NULL)
     for (col in c("Time", "Units")) DT[[col]] <- as.character(DT[[col]])
     DT$Time[unfinished][!filled(DT$Time[unfinished])]   <- "0"
     DT$Units[unfinished][!filled(DT$Units[unfinished])] <- defaultUnits
-    return(ensureGasVentilation(DT, weight, reference, body))
+    return(ensureGasVentilation(DT, weight, reference, body, previous))
   }
   # A timed 0 with no units is given the default unit only, its 0 kept, so
   # that it is a row the earliest is chosen among: cleanDoseTable() would
@@ -142,7 +160,7 @@ ensureGasVentilation <- function(DT, weight = 70, reference = NULL, body = NULL)
   if (length(unitless) > 0) {
     DT$Units <- as.character(DT$Units)
     DT$Units[unitless] <- defaultUnits
-    return(ensureGasVentilation(DT, weight, reference, body))
+    return(ensureGasVentilation(DT, weight, reference, body, previous))
   }
   first <- gasEarliestRow(as.character(DT$Time), if (length(kept) > 0) kept else vent, reference)
   # The earliest row's 0 is the ventilator's start, and is given its default;
@@ -157,7 +175,20 @@ ensureGasVentilation <- function(DT, weight = 70, reference = NULL, body = NULL)
   # the earliest, and the floor is then that row's; CodeRabbit on PR 1147)
   slow <- if (length(bad) == 0 && length(first) == 1 &&
               dose[match(first, vent)] < floor) first else integer(0)
-  if (length(vent) > 0 && length(bad) == 0 && length(slow) == 0) return(DT)
+  # A row the rules themselves wrote follows the patient, up or down: the
+  # rules otherwise only ever RAISE, so a row written for a 60 kg default
+  # stayed at that rate for a 70 kg patient and settled his arterial carbon
+  # dioxide at 43.1 rather than 40 (the round-1 soak audit; Shafer,
+  # 2026-12-13, asked whether it should be recomputed: "Yes").  Only the
+  # earliest row, and only while it is still exactly what was written: a
+  # rate the clinician has touched is theirs.
+  stale <- integer(0)
+  if (length(bad) == 0 && length(slow) == 0 && length(first) == 1 &&
+      gasRuleWroteVentilation(DT$Dose[first], DT$Units[first], previous)) {
+    now <- as.character(defaultGasVentilation(weight, compensated = fgc(first), body = body))
+    if (!identical(as.character(DT$Dose[first]), now)) stale <- first
+  }
+  if (length(vent) > 0 && length(bad) == 0 && length(slow) == 0 && length(stale) == 0) return(DT)
 
   # Something has to be written, so make sure the columns can take it.
   for (col in c("Drug", "Time", "Dose", "Units")) DT[[col]] <- as.character(DT[[col]])
@@ -176,8 +207,12 @@ ensureGasVentilation <- function(DT, weight = 70, reference = NULL, body = NULL)
     DT$Units[bad][is.na(DT$Units[bad]) | DT$Units[bad] == ""] <- defaultUnits
     DT$Dose[bad] <- ifelse(fgc(bad), defaultFGC, default)
     DT$Dose[slow] <- as.character(floor)
+    # The rules' own row follows the patient (gasRuleWroteVentilation())
+    if (length(stale) > 0)
+      DT$Dose[stale] <- as.character(defaultGasVentilation(weight, compensated = fgc(stale),
+                                                           body = body))
     # ... and with the rows repaired, the floor for the earliest of them
-    if (length(bad) > 0) return(ensureGasVentilation(DT, weight, reference, body))
+    if (length(bad) > 0) return(ensureGasVentilation(DT, weight, reference, body, previous))
   }
   DT
 }
@@ -585,10 +620,16 @@ gasFlowsAtStart <- function(time, start, reference = NULL) {
 # then ventilation (which replaces a 0), then air (at the ventilation's rate).
 # Returns DT untouched when no rule applies, so callers can detect a change
 # with identicalTable().
-applyGasTableRules <- function(DT, weight = 70, altitude = 0, reference = NULL, body = NULL) {
+# `previous` is the patient the rules last ran on, list(weight =, body =),
+# so that the ventilation row they wrote themselves follows a change of
+# patient (gasRuleWroteVentilation()).  NULL -- every caller that keeps no
+# history, the tests and the API among them -- leaves such a row alone,
+# which is what the rules did before.
+applyGasTableRules <- function(DT, weight = 70, altitude = 0, reference = NULL, body = NULL,
+                               previous = NULL) {
   DT <- ensureGasOxygen(DT, altitude, reference)
   DT <- roundGasFlows(DT)
-  DT <- ensureGasVentilation(DT, weight, reference, body)
+  DT <- ensureGasVentilation(DT, weight, reference, body, previous)
   ensureGasAir(DT, weight, altitude, reference, body)
 }
 
