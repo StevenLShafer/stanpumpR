@@ -28,62 +28,25 @@ showIntroModal <- function() {
   )
 }
 
-# A covariate's range, in the unit its box is showing, with the unit named.
-#
-# The bounds are kept in the app's own units -- years, kilograms,
-# centimetres -- and the box may be showing another, so the message
-# converts them.  A converted bound is rounded INWARD (the low one up, the
-# high one down), so that every value the message admits is one the check
-# admits: 250 cm is 98.4 in, and 98.5 in would be refused by a message
-# that had rounded outward to 98.5.
-#
-# `labels` maps each unit's factor to its name, as the box's own selector
-# spells it.
-covariateRangeMessage <- function(what, low, high, factor, labels)
-{
-  f <- if (is.numeric(factor) && length(factor) == 1L && is.finite(factor) && factor > 0) factor else 1
-  unit <- labels[[as.character(f)]]
-  if (is.null(unit)) {
-    unit <- labels[[1]]
-    f <- 1
-  }
-  shown <- function(x, up) {
-    v <- x / f
-    if (!is.finite(v)) return(as.character(x))
-    # Whole numbers stay whole: "between 0 and 90 yr", not "0.0 and 90.0"
-    r <- if (up) ceiling(v * 10) / 10 else floor(v * 10) / 10
-    format(r, trim = TRUE, scientific = FALSE)
-  }
-  glue::glue("{what} must be between {shown(low, TRUE)} and {shown(high, FALSE)} {unit}")
-}
-
 checkNumericCovariates <- function(age, weight, height, errorFx = NULL,
                                    osmolality = OSMOLALITY_DEFAULT,
                                    creatinine = NULL,
                                    gestationalAge = NULL,
                                    albumin = NULL,
                                    ast = NULL,
-                                   factorBaselines = NULL,
-                                   ageUnit = UNIT_YEAR,
-                                   weightUnit = UNIT_KG,
-                                   heightUnit = UNIT_CM) {
+                                   factorBaselines = NULL) {
   msg <- ""
   success <- TRUE
-  # Each bound in the unit the box is showing, and named.  "Height must be
-  # between 10 and 200" named no unit at all, so with inches selected it
-  # refused 79 in while saying the range was 10 to 200 -- numbers in a unit
-  # the user was not using (Shafer, 2026-12-13).  The same was true of age
-  # in months and weight in pounds.
   if (!is_valid_number(age, MIN_AGE, MAX_AGE)) {
-    msg <- covariateRangeMessage("Age", MIN_AGE, MAX_AGE, ageUnit, AGE_UNIT_LABELS)
+    msg <- glue::glue("Age must be between {MIN_AGE} and {MAX_AGE}")
     success <- FALSE
   }
   if (!is_valid_number(weight, MIN_WEIGHT, MAX_WEIGHT)) {
-    msg <- covariateRangeMessage("Weight", MIN_WEIGHT, MAX_WEIGHT, weightUnit, WEIGHT_UNIT_LABELS)
+    msg <- glue::glue("Weight must be between {MIN_WEIGHT} and {MAX_WEIGHT}")
     success <- FALSE
   }
   if (!is_valid_number(height, MIN_HEIGHT, MAX_HEIGHT)) {
-    msg <- covariateRangeMessage("Height", MIN_HEIGHT, MAX_HEIGHT, heightUnit, HEIGHT_UNIT_LABELS)
+    msg <- glue::glue("Height must be between {MIN_HEIGHT} and {MAX_HEIGHT}")
     success <- FALSE
   }
   if (!is_valid_number(osmolality, MIN_OSMOLALITY, MAX_OSMOLALITY)) {
