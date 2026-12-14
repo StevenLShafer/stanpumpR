@@ -219,11 +219,27 @@ def check_reread(before, after, focus):
 
 # ------------------------------------------------------------------ the lock
 def pid_alive(pid):
+    """Is that process still running?  As digest_run.py asks it: tasklist on Windows; elsewhere signal 0, which asks
+    the kernel without sending anything (PermissionError is someone else's process, still alive).  A check that cannot
+    run answers ALIVE, never dead: calling a live owner dead would let a second runner replace its lock (CodeRabbit,
+    PR #1306)."""
     try:
-        out = subprocess.run(["tasklist", "/FI", "PID eq %d" % int(pid), "/NH"], capture_output=True, text=True).stdout
-        return str(pid) in out
-    except Exception:
+        pid = int(pid)
+    except (TypeError, ValueError):
         return False
+    if os.name == "nt":
+        try:
+            out = subprocess.run(["tasklist", "/FI", "PID eq %d" % pid, "/NH"], capture_output=True, text=True).stdout
+        except OSError:
+            return True
+        return str(pid) in out
+    try:
+        os.kill(pid, 0)
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+    return True
 
 
 def take_lock():

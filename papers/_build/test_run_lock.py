@@ -8,6 +8,8 @@
    stale text earlier, must not displace A's lock; runner C, which saw no lock, must not take it either.
 3. The gate is an OS file lock: a runner killed while holding it releases it at once, two contenders arriving
    together after that death leave exactly one winner, and a live holder makes a runner wait and give up.
+4. Through reread_run.take_lock(): a lock naming a LIVE process on this host is left alone (the run stops), and one
+   naming a dead process is replaced.
 """
 import json
 import multiprocessing as mp
@@ -108,6 +110,44 @@ def main():
     print("   after the holder is killed, two contenders together leave exactly one winner: %s"
           % ("PASS" if ok else "FAIL (winners %s)" % winners))
     bad += not ok
+
+    import importlib.util
+    import socket
+    import subprocess
+    argv, sys.argv = sys.argv, ["reread_run.py", "x.csv", "--dry"]
+    spec = importlib.util.spec_from_file_location(
+        "rr", os.path.join(os.path.dirname(os.path.abspath(__file__)), "reread_run.py"))
+    rr = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rr)
+    sys.argv = argv
+    d = tempfile.mkdtemp()
+    rr.LOCK, rr.HOLD = os.path.join(d, "run.lock"), os.path.join(d, "hold")
+    live = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    try:
+        mine = json.dumps({"pid": live.pid, "host": socket.gethostname(), "started": "live"})
+        with open(rr.LOCK, "w", encoding="utf-8") as fh:
+            fh.write(mine)
+        try:
+            rr.take_lock()
+            kept = False
+        except SystemExit:
+            kept = open(rr.LOCK, encoding="utf-8").read() == mine
+    finally:
+        live.kill()
+        live.wait()
+    print("4. reread_run.take_lock() leaves a live owner's lock alone: %s" % ("PASS" if kept else "FAIL"))
+    bad += not kept
+    with open(rr.LOCK, "w", encoding="utf-8") as fh:
+        fh.write(json.dumps({"pid": live.pid, "host": socket.gethostname(), "started": "dead"}))
+    try:
+        rr.take_lock()
+        took = json.load(open(rr.LOCK, encoding="utf-8")).get("pid") == os.getpid()
+    except SystemExit:
+        took = False
+    print("   and replaces a dead owner's: %s" % ("PASS" if took else "FAIL"))
+    bad += not took
+    print("   pid_alive(): live %s, dead %s" % (rr.pid_alive(os.getpid()), rr.pid_alive(live.pid)))
+    bad += not (rr.pid_alive(os.getpid()) and not rr.pid_alive(live.pid))
 
     print("\nALL PASS" if not bad else "\n%d FAILED" % bad)
     sys.exit(1 if bad else 0)
