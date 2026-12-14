@@ -196,14 +196,80 @@ soakDeploy <- function(path = system.file("extdata", "deploy.json",
   list(build = build, round = round, published = published)
 }
 
+# The commit of the checkout the app is RUNNING FROM, read out of .git without
+# calling git: `.git/HEAD` names a ref and the ref file holds the SHA (or HEAD
+# holds the SHA itself, a detached checkout, which is what a publish usually
+# leaves).  A packed ref is read from `.git/packed-refs`.  NA for anything
+# unreadable, and for a worktree or submodule, whose `.git` is a file.
+#
+# This exists for a host that PUBLISHES FROM GIT and so runs neither deploy
+# workflow: Posit Connect Cloud installs what renv.lock names and runs app.R
+# from the checkout, writing no config.yml, so a session there said "commit not
+# recorded" and could not be matched to a build -- which an audit, or a
+# clinical report of a wrong number, needs (measured on the soak, 2026-12-10).
+# Shafer's rule for the stamp is that the publish sets it and not a person
+# (2026-12-13, "Absolutely set by the publish, not by a person"); on such a
+# host the checkout IS what the publish left, so reading it is that rule kept
+# rather than worked around.  It is the LAST resort: config.yml wins where a
+# workflow wrote one, then the DESCRIPTION's RemoteSha.
+commitFromCheckout <- function(root = ".") {
+  tryCatch({
+    git <- file.path(root, ".git")
+    if (!dir.exists(git)) {
+      # a worktree's or submodule's .git is a FILE naming the real directory
+      if (!file.exists(git)) return(NA_character_)
+      pointer <- trimws(readLines(git, n = 1, warn = FALSE))
+      if (!length(pointer) || !grepl("^gitdir:", pointer)) return(NA_character_)
+      git <- trimws(sub("^gitdir:", "", pointer))
+      if (!dir.exists(git)) return(NA_character_)
+    }
+    head <- file.path(git, "HEAD")
+    if (!file.exists(head)) return(NA_character_)
+    line <- trimws(readLines(head, n = 1, warn = FALSE))
+    if (!length(line) || !nzchar(line)) return(NA_character_)
+    # A worktree keeps its own HEAD but shares its REFS with the repository it
+    # was cut from, which `commondir` names (relative to the worktree's own git
+    # directory), so both places are looked in.
+    dirs <- git
+    common <- file.path(git, "commondir")
+    if (file.exists(common)) {
+      where <- trimws(readLines(common, n = 1, warn = FALSE))
+      if (length(where) == 1 && nzchar(where)) {
+        dirs <- c(dirs, if (grepl("^([A-Za-z]:)?[/\\\\]", where)) where
+                        else file.path(git, where))
+      }
+    }
+    sha <- if (grepl("^ref:", line)) {
+      ref <- trimws(sub("^ref:", "", line))
+      at <- file.path(dirs, ref)
+      at <- at[file.exists(at)]
+      if (length(at)) {
+        trimws(readLines(at[[1]], n = 1, warn = FALSE))
+      } else {
+        packed <- file.path(dirs, "packed-refs")
+        packed <- packed[file.exists(packed)]
+        if (!length(packed)) return(NA_character_)
+        rows <- readLines(packed[[1]], warn = FALSE)
+        hit <- grep(paste0(" ", ref, "$"), rows, value = TRUE)
+        if (!length(hit)) return(NA_character_)
+        sub(" .*$", "", trimws(hit[[1]]))
+      }
+    } else line
+    if (length(sha) == 1 && grepl("^[0-9a-f]{7,40}$", sha)) sha else NA_character_
+  }, error = function(e) NA_character_)
+}
+
 stanpumpRBuild <- function(description = utils::packageDescription("stanpumpR"),
                            config = .sprglobals$config,
-                           soak = soakDeploy()) {
+                           soak = soakDeploy(),
+                           checkout = commitFromCheckout()) {
   version <- if (is.list(description) && !is.null(description$Version)) as.character(description$Version) else NA_character_
   commit <- if (is.list(config) && is.character(config$commit) && nzchar(config$commit[1])) {
     config$commit[1]
   } else if (is.list(description) && !is.null(description$RemoteSha)) {
     as.character(description$RemoteSha)
+  } else if (is.character(checkout) && length(checkout) == 1 && !is.na(checkout)) {
+    checkout
   } else NA_character_
   label <- paste0("stanpumpR ", version,
                   if (!is.na(commit)) paste0(", commit ", substr(commit, 1, 7)) else ", commit not recorded",
