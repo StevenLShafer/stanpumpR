@@ -158,16 +158,31 @@ scheduledSequences <- function(dose) {
 # The repeat times of one schedule: every interval after its start, before
 # the row that ends it and before `maximum` (no dose is given at or after it).
 #
-# A GENERATED repeat landing exactly on `maximum` is still dropped, where a
-# dose TYPED there is now given (simCpCe(); Shafer, 2026-12-13).  Devin found
-# the inconsistency on PR 1305 and is right that it is one: `10 mg q4h`
-# plotted to 240 minutes differs from the same two boluses entered by hand.
-# Making them agree is a second decision and a much wider one -- every
-# interval here divides a day, so every day-length plot would gain a dose at
-# its right-hand edge, which moves the exported dose list, the count against
+# A GENERATED repeat landing exactly on `maximum` is dropped, where a dose
+# TYPED there is given (simCpCe(); Shafer, 2026-12-13).  Devin found the
+# difference on PR 1305 and is right that it is one -- `10 mg q4h` plotted to
+# 240 minutes differs from the same two boluses entered by hand -- but it is
+# FORCED, not an oversight, and these are the three ways it could fall:
+#
+#   1. typed inclusive, generated excluded.  What happens today.
+#   2. both inclusive.  The axis-lengthening rule reads only times the USER
+#      typed (lengthenedPlot(); maxTime comes from doseTableClean() and
+#      eventTableClean()), so it does not grow for a generated repeat: the
+#      repeat is given at the exact right-hand edge and drawn as a few pixels
+#      of vertical rise with nothing after it.
+#   3. both inclusive AND the axis grows for a generated repeat.  Then the
+#      longer axis admits the next repeat, which lengthens it again: the
+#      endless cycle Shafer described on 2026-12-13, and the thing
+#      test-lengthening-invariant.R exists to prevent.
+#
+# Only (1) is neither a sliver nor a cycle, which is why it stands.  A typed
+# dose can be inclusive precisely BECAUSE the axis grows for it: a bolus typed
+# at 16 hours with Max time 16 hours lengthens the plot to 18, so it is drawn
+# with room after it.  (Shafer may still overrule this; the cost of (2) would
+# be a dose at the edge of every day-length plot, every schedule interval
+# dividing a day, which also moves the exported dose list, the count against
 # MAX_SCHEDULED_DOSES and the pinned numbers of every teaching scenario with
-# a schedule -- so it waits for Shafer's own word rather than an inference
-# from a ruling he gave about a dose in the dose table.
+# a schedule.)
 sequenceRepeats <- function(start, stop, interval, maximum) {
   stop <- min(stop - SCHEDULE_TIME_TOLERANCE, maximum)
   times <- start + interval * seq_len(max(0, ceiling((stop - start) / interval)))
