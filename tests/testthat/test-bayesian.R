@@ -594,11 +594,15 @@ test_that("the sidebar's measurements update the drug in the app", {
     expect_equal(nrow(bayes$observations()), 0)
     # A new patient (a teaching scenario's load) puts every variability back,
     # the volume's included
+    # with_mocked_bindings(), not local_mocked_bindings(): testServer()'s frame
+    # never exits, so a local mock stayed in the namespace for every later
+    # test file (updateSliderInput sent nothing in 23 tests under R CMD check)
     sent <- list()
-    local_mocked_bindings(updateSliderInput = function(session, inputId, value = NULL, ...) {
-      sent[[inputId]] <<- value
-    })
-    bayes$clear()
+    with_mocked_bindings(
+      bayes$clear(),
+      updateSliderInput = function(session, inputId, value = NULL, ...) {
+        sent[[inputId]] <<- value
+      })
     expect_equal(sent$bayesVolumeVariability, BAYES_VOLUME_VARIABILITY_DEFAULT)
     expect_equal(sent$bayesPKVariability, BAYES_PK_VARIABILITY_DEFAULT)
     expect_false("vancomycin (population)" %in% names(drugs()))
