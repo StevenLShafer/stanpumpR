@@ -235,6 +235,14 @@ paperReviewSchema <- function()
     )),
     drug = schemaObject(list(
       name                = schemaString("The drug as the paper names it."),
+      drugs_modelled      = schemaArray(schemaString(), paste(
+        "EVERY drug this paper reports pharmacokinetic PARAMETERS for -- a volume, a",
+        "clearance, a rate constant, or a model fitted to its concentrations -- as the",
+        "paper names them. Usually one, and then this is that one drug.",
+        "A substance that is only DOSED is NOT one of them: a co-administered drug, a",
+        "reversal agent, a probe, a premedication; name those on the doses' other_drug.",
+        "One drug modelled in several populations is still ONE drug.",
+        "A metabolite whose own disposition the paper fits IS one.")),
       analyte             = schemaString("What was measured: parent, metabolite, enantiomer, total or unbound."),
       matrix              = schemaString("Plasma, serum, whole blood, ..., and arterial or venous if stated."),
       concentration_units = schemaEnum(PAPER_REVIEW_CONCENTRATION_UNITS),

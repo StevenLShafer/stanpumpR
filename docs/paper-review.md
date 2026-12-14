@@ -188,6 +188,45 @@ three half-lives, metabolic clearance, V1 and Vdss. Shafer, 2026-11-01:
 "I think your math was wrong on the Duzitol paper", with the spreadsheets
 he built the models with.
 
+- **Several models of several DRUGS: refused.** Shafer, 2026-12-13: "A
+  paper with 2 drugs needs to be rejected by single paper review, on the
+  basis that only single drugs are validated. A paper with multiple drugs
+  modeled (very rare) would need a very careful validation to be sure the
+  PK values aren't mixed. Perhaps it should be rejected with a note
+  requesting that the user send me the paper." The extraction names every
+  drug it reports pharmacokinetic parameters for in `drug$drugs_modelled`,
+  and `paperReviewRun()` returns before building anything of the model:
+  the report says which drugs, shows what Claude extracted, and asks for
+  the paper at `PAPER_REVIEW_CONTACT_EMAIL`; the tab will not simulate or
+  load a regimen. Several models of ONE drug -- one drug in several
+  populations -- are unaffected: that is what `group` is for. The
+  distinction is the field's own wording, and a substance that is only
+  dosed (a co-administered drug, a reversal agent, a probe) is named on
+  the doses' `other_drug` instead.
+
+  The editorial this section is named for is NOT such a paper, and the
+  rule refuses it: its Table 1 gives Duzitol in normal subjects, Duzitol
+  in hepatic failure AND propofol, so a correct extraction of it names two
+  drugs (CodeRabbit's review of PR 1303, which caught the contradiction).
+  The `group` machinery below was built on that paper and keeps its whole
+  purpose for the populations; what it no longer does is review two drugs
+  side by side. The example shipped with the tab is unaffected: it is a
+  one-drug fictional paper, "exampleol", with no groups at all.
+
+  Shafer, 2026-12-13, told that his own editorial is among the papers his
+  rule refuses: "Yes, it does violate it.  And I support that decision --
+  we haven't adequately validated a 2 drug paper.  My Duzitol paper is
+  straightforward, because the tables are not ambiguous.  However, we
+  can't tell how others might scramble their tables.  We have a lot of
+  validation for single papers, enough so that I'm comfortable asserting
+  that single paper review does a reasonably expert job at reading PK
+  papers.  Not perfect, but humans aren't perfect either.  It's a good
+  peer review of a paper."  So the refusal is not a gap to be closed
+  later: it is the edge of what has been validated, and a paper whose
+  tables are unambiguous is refused along with the rest because the tab
+  cannot tell the two apart from the inside.  Do not reopen it by making
+  an exception for a paper that looks clear.
+
 - **Several models.** Every parameter, derived quantity, regimen and
   figure series carries a `group` (the model it belongs to; empty when the
   paper has one). `paperReviewRun()` reviews each model on its own items
