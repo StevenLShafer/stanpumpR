@@ -215,20 +215,24 @@ test_that("a protamine event at the run's last instant is not lost", {
   # The same table on a longer plot agrees at every shared time
   longer <- heparinRun(iuPerKg(0, 375), protamine(tneu), times, maximum = tneu + 60)
   expect_equal(longer, got, tolerance = 1e-9)
-  # A dose entered at that same instant does NOT appear -- not because the
-  # reversal removes it, but because stanpumpR delivers no dose at the plot's
-  # last instant at all.  That is pre-existing behaviour, the same for every
-  # drug and with no protamine anywhere: a 100 IU/kg dose at 120 leaves the
-  # final point unchanged when the plot ends at 120, and raises it from 3.56
-  # to 5.86 IU/mL when the plot ends later.  Pinned here against a run with no
-  # event, so that the two causes are not confused if either ever changes.
+  # A dose entered at that same instant: the reversal removes what was
+  # CIRCULATING and keeps what is GIVEN there, which is the ordering the engine
+  # documents (reversal, then the next dose).
+  #
+  # Written as that invariant and not as a number on purpose.  Whether a dose
+  # at the plot's last instant is delivered at all is a separate rule, decided
+  # for every drug on physiological grounds and not here: today none is (a
+  # 100 IU/kg dose at 120 leaves the final point unchanged when the plot ends
+  # at 120, and raises it from 3.56 to 5.86 IU/mL when the plot ends later),
+  # and that is under revision.  Both readings satisfy the line below -- with
+  # no dose delivered both sides are 0, with one delivered both sides are the
+  # dose's own contribution -- so this test says what protamine does and stays
+  # silent on what it does not own.
   withDose <- iuPerKg(c(0, tneu), c(375, 100))
-  noEvent <- heparinRun(withDose, noEvents, times, maximum = tneu)
-  expect_equal(noEvent[times == tneu], got[times == 119.99], tolerance = 1e-3)
-  expect_equal(heparinRun(withDose, protamine(tneu), times, maximum = tneu)[times == tneu],
-               0, tolerance = 1e-12)
-  expect_gt(heparinRun(withDose, noEvents, times, maximum = tneu + 60)[times == tneu],
-            noEvent[times == tneu])
+  atEnd <- heparinRun(withDose, protamine(tneu), times, maximum = tneu)[times == tneu]
+  noEvent <- heparinRun(withDose, noEvents, times, maximum = tneu)[times == tneu]
+  circulating <- heparinRun(iuPerKg(0, 375), noEvents, times, maximum = tneu)[times == tneu]
+  expect_equal(atEnd, noEvent - circulating, tolerance = 1e-9)
 })
 
 test_that("a dose given at the moment of reversal survives it", {
