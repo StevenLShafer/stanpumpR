@@ -464,6 +464,117 @@ utils::write.csv(interactions, file.path(outDir, "interactions.csv"), row.names 
 message("wrote variability.csv (", nrow(variability), " rows), interactions.csv (",
         nrow(interactions), " rows)")
 
+# ---- 7. pharmacodynamic interactions ---------------------------------------------
+
+# Two forms (Steven L. Shafer, 2026-12-14).  A model whose one effect is driven
+# by two drugs' concentrations (a response surface: propofol and remifentanil
+# on BIS, with a Greco or other interaction term) has a potency parameter per
+# drug or an interaction parameter; the co-medication search above does not see
+# it, both drugs being modelled.  And a co-medication covariate that acts on a
+# pharmacodynamic parameter (sevoflurane on rocuronium's ke0 and EC50).
+POTENCY_PARAM <- "^l?(ec50|ic50|c50|ce50|cp50|u50|ed50)(_|$)"
+INTERACTION_PARAM <- paste0("(?i)greco|^int$|^int_|_int$|interaction|synerg|antagon|^psi",
+                            "|^(alpha|beta|theta|lambda)_?int")
+PD_TARGET <- "(?i)(ec50|ic50|emax|imax|e0|ke0|kin|kout|slope|base|hill|gamma|u50|bmax|edrug|logit)"
+cardsAll <- readDigestCards(repo)
+cardFor <- function(doi, pmid) {
+  hit <- character()
+  if (!is.na(doi)) hit <- cardsAll$stem[!is.na(cardsAll$doi) & cardsAll$doi == doi]
+  if (!length(hit) && !is.na(pmid)) hit <- cardsAll$stem[!is.na(cardsAll$pmid) & cardsAll$pmid == pmid]
+  if (length(hit)) hit[1] else NA_character_
+}
+fmt <- function(e) if (is.null(e) || !nrow(e)) "" else
+  paste(sprintf("%s = %s%s", e$parameter, ifelse(e$transform == "none", "", paste0(e$transform, " ")),
+                signif(e$printed, 4)), collapse = "; ")
+NOT_HUMAN_FIT <- "(?i)mouse|_rat(_|$)|invitro|in_vitro|_static_|cyno|_dog|_pig|_sheep|_monkey|_cell"
+DRUG_VOCABULARY <- unique(c(keys$key, normaliseDrugToken(readCsv("candidate-drugs.csv")$drug),
+                            normaliseDrugToken(unname(ABBREVIATIONS))))
+DRUG_VOCABULARY <- DRUG_VOCABULARY[nchar(DRUG_VOCABULARY) >= 4]
+pdFiles <- sort(c(files, list.files(file.path(libDir, "inst", "modeldb", "pharmacodynamics"),
+                                    pattern = "\\.R$", full.names = TRUE)))
+pdRows <- list()
+for (f in pdFiles) {
+  m <- readModel(f)
+  if (is.null(m) || is.null(m$estimates)) next
+  species <- asText(m$fields$population$species)
+  if (nzchar(species) && !grepl("human", species, ignore.case = TRUE)) next
+  e <- m$estimates
+  pot <- e[grepl(POTENCY_PARAM, e$parameter, ignore.case = TRUE), , drop = FALSE]
+  inter <- e[grepl(INTERACTION_PARAM, e$parameter, perl = TRUE), , drop = FALSE]
+  drugsOf <- unique(sub(POTENCY_PARAM, "", tolower(pot$parameter), perl = TRUE))
+  stem <- sub("\\.R$", "", basename(f))
+  # Fits in other species or in vitro are not leads for stanpumpR.
+  if (grepl(NOT_HUMAN_FIT, stem, perl = TRUE)) next
+  parts <- strsplit(stem, "_")[[1]]
+  yearAt <- which(grepl("^[0-9]{4}[a-z]?$", parts))[1]
+  tokens <- if (is.na(yearAt)) parts[-1] else parts[-seq_len(yearAt)]
+  # A second DRUG, not a second endpoint, genotype or metabolite of one drug:
+  # a potency parameter named for a drug other than the model's first, or two
+  # drugs in the model's name with an interaction term or two potencies.
+  fileDrugs <- unique(normaliseDrugToken(tokens))
+  fileDrugs <- fileDrugs[fileDrugs %in% DRUG_VOCABULARY]
+  potencyDrugs <- unique(normaliseDrugToken(unlist(strsplit(drugsOf, "_"))))
+  potencyDrugs <- setdiff(potencyDrugs[potencyDrugs %in% DRUG_VOCABULARY], fileDrugs[1])
+  twoDrugs <- length(potencyDrugs) >= 1 ||
+    (length(fileDrugs) >= 2 && (nrow(inter) > 0 || length(drugsOf) >= 2))
+  if (!twoDrugs) next
+  lib <- unique(keys$drug[keys$key %in% normaliseDrugToken(c(tokens, drugsOf))])
+  reference <- asText(m$fields$reference)
+  doi <- regmatches(reference, regexpr("10\\.[0-9]{4,9}/[^[:space:]\"]+", reference))
+  doi <- if (length(doi)) normaliseDoi(doi) else NA_character_
+  pmid <- regmatches(reference, regexpr("(?i)PMID:?\\s*[0-9]+", reference, perl = TRUE))
+  pmid <- if (length(pmid)) gsub("[^0-9]", "", pmid) else NA_character_
+  pdRows[[stem]] <- data.frame(
+    form = "two drugs in one effect model", model = stem,
+    folder = basename(dirname(f)), drugs = paste(tokens, collapse = "_"),
+    libraryDrugs = paste(lib, collapse = ";"),
+    potency = substr(fmt(pot), 1, 300), interaction = substr(fmt(inter), 1, 300),
+    description = substr(asText(m$fields$description), 1, 300),
+    n = asText(m$fields$population$n_subjects), card = cardFor(doi, pmid),
+    doi = doi, pmid = pmid, reference = substr(reference, 1, 300), stringsAsFactors = FALSE)
+}
+pdCov <- interactions[grepl(PD_TARGET, sub("^e_", "", interactions$effects), perl = TRUE) &
+                        !grepl("unresolved:", interactions$effects), ]
+pdInteractions <- rbind(
+  do.call(rbind, pdRows),
+  if (nrow(pdCov)) data.frame(
+    form = "co-medication covariate on a pharmacodynamic parameter", model = pdCov$model,
+    folder = "specificDrugs", drugs = pdCov$victim,
+    libraryDrugs = paste(ifelse(pdCov$victimInLibrary, pdCov$victim, ""),
+                         pdCov$perpetratorInLibrary, sep = ";"),
+    potency = "", interaction = substr(pdCov$effects, 1, 300),
+    description = paste0(pdCov$covariate, ": ", substr(pdCov$description, 1, 250)),
+    n = pdCov$n, card = pdCov$card, doi = pdCov$doi, pmid = pdCov$pmid,
+    reference = pdCov$reference, stringsAsFactors = FALSE))
+pdInteractions$libraryDrugs <- gsub("^;+|;+$", "", gsub(";;+", ";", pdInteractions$libraryDrugs))
+pdInteractions <- pdInteractions[order(!nzchar(pdInteractions$libraryDrugs), pdInteractions$form,
+                                       pdInteractions$model), ]
+rownames(pdInteractions) <- NULL
+utils::write.csv(pdInteractions, file.path(outDir, "pd-interactions.csv"), row.names = FALSE, na = "")
+message("wrote pd-interactions.csv (", nrow(pdInteractions), " rows)")
+
+# ---- 8. covariate effects stanpumpR does not apply -------------------------------
+
+# In the papers behind the models stanpumpR runs, every covariate effect
+# nlmixr2lib transcribed (an e_ estimate) whose number is not in the model's
+# code: either the card records it and the model holds the covariate at its
+# reference (its header should say why), or neither card nor code has it and
+# the card should record it.  A lead, as everything here: a number not found
+# can be a different parameterisation of a covariate the model does apply.
+sharedParams <- readCsv("shared-parameters.csv")
+inUseModels <- drugOf$model[drugOf$inUse]
+cov <- sharedParams[sharedParams$model %in% inUseModels & grepl("^e_", sharedParams$parameter) &
+                      !sharedParams$residual & is.na(sharedParams$inCode), ]
+cov$status <- ifelse(is.na(cov$inCard), "in neither card nor code",
+                     "recorded on the card, not in the code")
+cov$drug <- drugOf$drug[match(cov$model, drugOf$model)]
+covariatesNotApplied <- cov[order(cov$drug, cov$model, cov$status),
+                            c("drug", "model", "card", "parameter", "label", "printed", "transform",
+                              "status", "source", "codeFiles")]
+utils::write.csv(covariatesNotApplied, file.path(outDir, "covariates-not-applied.csv"),
+                 row.names = FALSE, na = "")
+message("wrote covariates-not-applied.csv (", nrow(covariatesNotApplied), " rows)")
+
 # ---- summary -------------------------------------------------------------------
 
 md <- function(df, cols) {
@@ -515,6 +626,22 @@ lines <- c(
   sprintf("- Co-medication covariates: %d, in %d models.  Victim in the Drug Library: %d; victim and perpetrator both in it: %d.",
           nrow(interactions), length(unique(interactions$model)),
           sum(interactions$victimInLibrary), nrow(both)),
+  "",
+  sprintf("- Pharmacodynamic interactions: %d models with two drugs in one effect model (%d naming a Drug Library drug); %d co-medication covariates on a pharmacodynamic parameter (%d naming one).",
+          sum(pdInteractions$form == "two drugs in one effect model"),
+          sum(pdInteractions$form == "two drugs in one effect model" & nzchar(pdInteractions$libraryDrugs)),
+          sum(pdInteractions$form != "two drugs in one effect model"),
+          sum(pdInteractions$form != "two drugs in one effect model" & nzchar(pdInteractions$libraryDrugs))),
+  sprintf("- Covariate effects in papers an implemented drug names (its source or a cross-check) whose number is not in the code: %d (%d recorded on the card, %d in neither), for %d drugs (`covariates-not-applied.csv`).",
+          nrow(covariatesNotApplied), sum(covariatesNotApplied$status != "in neither card nor code"),
+          sum(covariatesNotApplied$status == "in neither card nor code"),
+          length(unique(covariatesNotApplied$drug))),
+  "",
+  "## Two drugs in one effect model, a Drug Library drug among them",
+  "",
+  md(pdInteractions[pdInteractions$form == "two drugs in one effect model" &
+                      nzchar(pdInteractions$libraryDrugs), ],
+     c("model", "libraryDrugs", "potency", "interaction", "card", "doi")),
   "",
   "## Variability of the models stanpumpR runs, not yet recorded on their cards",
   "",
@@ -569,6 +696,21 @@ handoff <- rbind(
             reason = "variability"),
   transform(byCard(transform(xRead, drug = victim), function(g)
     substr(paste(unique(g$covariate), collapse = "; "), 1, 200)), reason = "interaction_covariate"))
+pdLib <- pdInteractions[nzchar(pdInteractions$libraryDrugs), ]
+pdGet <- pdLib[is.na(pdLib$card), ]
+pdRead <- pdLib[!is.na(pdLib$card), ]
+covRead <- covariatesNotApplied[covariatesNotApplied$status == "in neither card nor code" &
+                                  !is.na(covariatesNotApplied$card), ]
+handoff <- rbind(handoff,
+  handoffRow(rep("download", nrow(pdGet)), rep("pd_interaction", nrow(pdGet)), pdGet$libraryDrugs,
+             pdGet$doi, pdGet$pmid, NA, pdGet$model,
+             paste0(pdGet$form, ": ", substr(paste(pdGet$potency, pdGet$interaction), 1, 160))),
+  if (nrow(pdRead)) transform(byCard(transform(pdRead, drug = libraryDrugs), function(g)
+    substr(paste0(g$form[1], ": ", paste(g$potency, g$interaction, collapse = " | ")), 1, 200)),
+    reason = "pd_interaction"),
+  if (nrow(covRead)) transform(byCard(transform(covRead, doi = NA, pmid = NA), function(g)
+    substr(paste("covariate effects the card does not record:", paste(g$parameter, collapse = ", ")),
+           1, 200)), reason = "covariate_not_recorded"))
 handoff <- handoff[order(handoff$action, handoff$reason, handoff$drug), ]
 utils::write.csv(handoff, file.path(outDir, "paper-management-handoff.csv"), row.names = FALSE, na = "")
 message("wrote paper-management-handoff.csv (", nrow(handoff), " rows)")
