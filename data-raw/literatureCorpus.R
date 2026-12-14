@@ -157,14 +157,23 @@ eutils <- function(what, body) {
   stop("E-utilities failed: ", conditionMessage(out))
 }
 # Every PMID of a query: esearch returns at most 9,999 a call, so a larger set
-# is split by publication year.
-searchAll <- function(term) {
-  n <- as.integer(eutils("esearch.fcgi", list(db = "pubmed", term = term, retmax = 0))$esearchresult$count)
+# is split by publication year, halving the span it was searched over until
+# each part fits (CodeRabbit on PR 1328: the fixed spans were applied again to
+# a span that was itself too large, which never shrank).  A single year still
+# too large keeps its first 9,999 records and says so with a warning.
+searchAll <- function(term, from = 1800, to = as.integer(format(Sys.Date(), "%Y")) + 1) {
+  query <- if (from == 1800 && to == as.integer(format(Sys.Date(), "%Y")) + 1) term else
+    sprintf("(%s) AND %d:%d[dp]", term, from, to)
+  n <- as.integer(eutils("esearch.fcgi", list(db = "pubmed", term = query, retmax = 0))$esearchresult$count)
   if (n == 0) return(character())
   if (n < 9999)
-    return(unlist(eutils("esearch.fcgi", list(db = "pubmed", term = term, retmax = 9999))$esearchresult$idlist))
-  spans <- list(c(1800, 1989), c(1990, 1999), c(2000, 2009), c(2010, 2015), c(2016, 2020), c(2021, 3000))
-  unlist(lapply(spans, function(s) searchAll(sprintf("(%s) AND %d:%d[dp]", term, s[1], s[2]))))
+    return(unlist(eutils("esearch.fcgi", list(db = "pubmed", term = query, retmax = 9999))$esearchresult$idlist))
+  if (from >= to) {
+    warning(sprintf("%d records in %d alone; only the first 9,999 are kept: %s", n, from, term))
+    return(unlist(eutils("esearch.fcgi", list(db = "pubmed", term = query, retmax = 9999))$esearchresult$idlist))
+  }
+  mid <- (from + to) %/% 2
+  unique(c(searchAll(term, from, mid), searchAll(term, mid + 1, to)))
 }
 drugTerm <- function(names) paste0("(", paste0("\"", names, "\"[tiab]", collapse = " OR "), ")")
 
@@ -238,12 +247,15 @@ nlmixrCsv <- function(f) read.csv(file.path(repo, "docs", "nlmixr2lib", f), stri
 # interval, autoinduction (data-raw/nlmixr2libVariabilityInteractions.R).
 nlmixrLists <- c("candidate-papers.csv", "interactions.csv", "pd-interactions.csv",
                  "genetic-covariates.csv", "qt-herg.csv", "autoinduction.csv", "larger-studies.csv")
-nlmixr <- unique(c(cards$pmid[cards$stem %in% nlmixrCsv("shared-papers.csv")$card],
-                   unlist(lapply(nlmixrLists, function(f) {
-                     if (!file.exists(file.path(repo, "docs", "nlmixr2lib", f))) return(NULL)
-                     as.character(nlmixrCsv(f)$pmid)
-                   }))))
+# Matched by PMID or by DOI, since many of nlmixr2lib's papers carry only a DOI
+# (Hussein 1997's lamotrigine; Devin on PR 1328).
+nlmixrTables <- lapply(nlmixrLists, function(f)
+  if (file.exists(file.path(repo, "docs", "nlmixr2lib", f))) nlmixrCsv(f))
+sharedCards <- cards[cards$stem %in% nlmixrCsv("shared-papers.csv")$card, ]
+nlmixr <- unique(c(sharedCards$pmid, unlist(lapply(nlmixrTables, function(t) as.character(t$pmid)))))
 nlmixr <- nlmixr[!is.na(nlmixr) & nzchar(nlmixr)]
+nlmixrDoi <- unique(normaliseDoi(c(sharedCards$doi, unlist(lapply(nlmixrTables, function(t) as.character(t$doi))))))
+nlmixrDoi <- nlmixrDoi[!is.na(nlmixrDoi) & nzchar(nlmixrDoi)]
 
 by <- split(hits, hits$pmid)
 corpus <- data.frame(
@@ -260,7 +272,8 @@ corpus$card <- cards$stem[match(corpus$pmid, cards$pmid)]
 noCard <- is.na(corpus$card) & !is.na(corpus$doi)
 corpus$card[noCard] <- cards$stem[match(corpus$doi[noCard], cards$doi)]
 corpus$pendingWork <- corpus$pmid %in% as.character(pending$pmid)
-corpus$nlmixr2lib <- corpus$pmid %in% as.character(nlmixr)
+corpus$nlmixr2lib <- corpus$pmid %in% as.character(nlmixr) |
+  (!is.na(corpus$doi) & corpus$doi %in% nlmixrDoi)
 corpus$tier <- corpusTier(corpus$topics, corpus$review)
 corpus <- corpus[order(corpus$tier, -corpus$score, corpus$pmid), ]
 cols <- c("pmid", "doi", "pmcid", "year", "firstAuthor", "title", "journal", "drugs", "topics",

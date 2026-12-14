@@ -30,7 +30,7 @@ The last column says whether the topic is asked only among pharmacokinetic paper
 
 A drug whose literature is mostly about another use is searched within the class's use. The benzodiazepines and barbiturates are searched within seizures, and everolimus within tuberous sclerosis. Otherwise midazolam's thousands of anaesthesia and CYP3A-probe papers would swamp the class; they belong to the anaesthesia corpus.
 
-Set `LITERATURE_CORPUS_CACHE` to a file name and the script keeps what PubMed returned, so a change to the scoring or tiers reruns in seconds. The search is dated: a rerun finds what PubMed has indexed since, and the summary says when it ran.
+Set `LITERATURE_CORPUS_CACHE` to a file name and the script keeps what PubMed returned, so a change to the scoring or tiers reruns in seconds. The search is dated. A run with no cache file searches PubMed and records the date; a run with an existing cache file reuses that search and its original date; delete the file to search afresh and find what PubMed has indexed since.
 
 ## What each class directory holds
 

@@ -6,7 +6,7 @@ indexing, not from reading, and a number enters stanpumpR only after it is read 
 
 ## Counts
 
-- Records: 13050, for 36 drugs. With a digest card: 205. In nlmixr2lib: 34. Reviews: 2395. Case reports: 1309.
+- Records: 13050, for 36 drugs. With a digest card: 205. In nlmixr2lib: 73. Reviews: 2395. Case reports: 1309.
 - Population models (`popPK`): 540, of which 80 have a card.
 - First to obtain (`to-obtain.csv`: a population model, or a score of 5 or more, with no card, no case report): 1907.
 - By Gideon Koren, listed and never to be used: 16.
