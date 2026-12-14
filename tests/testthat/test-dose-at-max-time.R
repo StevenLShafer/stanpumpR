@@ -138,7 +138,13 @@ test_that("the endpoint notice does not speak over a simulation that stopped ear
   # simulationMaximum(), so a row at the plot's end is not simulated and the
   # notice would contradict the hypoxia notice.  A source check, app_server()'s
   # observers not being reachable from testServer() here.
-  src <- paste(readLines("../../R/app_server.R", warn = FALSE), collapse = "\n")
+  # The sources are not in the installed package, so this skips under
+  # R CMD check, as every other source-reading test here does -- without
+  # the guard the read ERRORS there and reddens the required check
+  # (CodeRabbit on PR 1312, which would have caught it on three branches)
+  f <- "../../R/app_server.R"
+  if (!file.exists(f)) skip("package source not available")
+  src <- paste(readLines(f, warn = FALSE), collapse = "\n")
   observer <- regmatches(src, regexpr("doseAtPlotEnd.*?duration = NULL", src))[[1]]
   expect_true(nzchar(observer))
   guard <- substr(src, 1, regexpr("doseAtPlotEnd", src)[[1]])
