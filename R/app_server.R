@@ -3250,7 +3250,12 @@ app_server <- function(input, output, session) {
       outputComments("input$sendSlide",input$sendSlide)
 
       error <- NULL
-      if (!isEmailValid(input$recipient)) {
+      # The form is not drawn where mail is unavailable, but a forged
+      # input$sendSlide does not need the form, and with email_enabled FALSE
+      # the credentials are still present for sendSlide() to use
+      if (!emailAvailable(config)) {
+        error <- EMAIL_UNAVAILABLE_MESSAGE
+      } else if (!isEmailValid(input$recipient)) {
         error <- "Please enter a valid recipient email address."
       } else if (!commentAttested()) {
         error <- "Please click the box confirming there is no PHI in the comments."

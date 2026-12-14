@@ -46,6 +46,15 @@ test_that("the log line goes to stderr, and no email is sent without the mail cr
   suppressMessages(paperReviewUsageReport(record, list(email_username = "app@example.org", email_password = "pw",
                                                        paper_review_usage_email = "operator@example.org")))
   expect_equal(sent[[2]]$to, "operator@example.org")
+  # And nothing is sent where the deployment has withdrawn mail but kept the
+  # credentials: this send is SMTP, a second outbound connection from the
+  # count's IMAP, so the switch has to stop it too (Devin on PR 1322).  The
+  # log line still goes out, which is the record that needs no mail server.
+  withdrawn <- list(email_username = "app@example.org", email_password = "pw",
+                    email_enabled = FALSE)
+  expect_null(paperReviewUsageNotify(record, withdrawn))
+  expect_message(paperReviewUsageReport(record, withdrawn), "Single Paper Review: Time:")
+  expect_length(sent, 2)
   # A failure in the accounting never fails the review.
   testthat::local_mocked_bindings(paperReviewUsageNotify = function(...) stop("smtp down"))
   expect_no_error(suppressMessages(paperReviewUsageReport(record, list())))

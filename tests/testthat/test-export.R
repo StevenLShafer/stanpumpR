@@ -65,8 +65,10 @@ test_that("the panel is Export, with the three downloads and the email beside th
   expect_lt(regexpr("PowerPoint (.pptx)", html, fixed = TRUE),
             regexpr("Spreadsheet (.xlsx)", html, fixed = TRUE))
   # Without mail credentials the downloads are still offered, and the email
-  # says why it is not
-  expect_match(html, "Email is not configured", fixed = TRUE)
+  # says that this deployment does not have it -- not that the user should go
+  # and find an administrator (EMAIL_UNAVAILABLE_MESSAGE)
+  expect_match(html, EMAIL_UNAVAILABLE_MESSAGE, fixed = TRUE)
+  expect_no_match(html, "admin", ignore.case = TRUE)
   expect_no_match(html, "id=\"sendSlide\"", fixed = TRUE)
 
   # With them, the email's inputs are the ones they always were (the
@@ -179,6 +181,10 @@ test_that("a download that fails while writing says so, and the detail goes only
 })
 
 test_that("the email sends the same three files, and its slide is numbered by the send", {
+  # the send is refused where this deployment has no mail (emailAvailable()),
+  # so the test that exercises a send has to be a deployment that does
+  .sprglobals$config <- modifyList(DEFAULT_CONFIG, list(email_username = "u@example.org", email_password = "p"))
+  on.exit(.sprglobals$config <- DEFAULT_CONFIG, add = TRUE)
   calls <- list()
   local_mocked_bindings(sendSlide = function(...) {
     calls[[length(calls) + 1]] <<- list(...)
@@ -198,6 +204,42 @@ test_that("the email sends the same three files, and its slide is numbered by th
     # the values a download writes are the email's, with no comment
     expect_equal(modifyList(sent$values, list(comments = "")), exportValues())
   })
+})
+
+test_that("a send is refused where this deployment has no mail", {
+  # The form is not drawn (above), but a forged input$sendSlide does not need
+  # the form, and with email_enabled FALSE the credentials are still there for
+  # sendSlide() to use.  Before the guard the send ran and sendSlide() stopped
+  # on the missing username, so the user was told "The slide could not be
+  # sent ... tell the app's maintainer" where nothing was wrong but the
+  # deployment (Steven L. Shafer, 2026-12-14).
+  calls <- list()
+  alerts <- character(0)
+  local_mocked_bindings(sendSlide = function(...) {
+    calls[[length(calls) + 1]] <<- list(...)
+    TRUE
+  })
+  # the server calls shinyalert("Error", error, ...) positionally, so the mock
+  # has to take the title first or it collects "Error" every time
+  local_mocked_bindings(shinyalert = function(title, text = "", ...) {
+    alerts <<- c(alerts, text)
+    NULL
+  }, .package = "shinyalert")
+  for (config in list(DEFAULT_CONFIG,
+                      modifyList(DEFAULT_CONFIG,
+                                 list(email_username = "u@example.org", email_password = "p",
+                                      email_enabled = FALSE)))) {
+    .sprglobals$config <- config
+    shiny::testServer(app_server, {
+      startExport(session, exportTable(list("propofol", "0", "2", "mg/kg")))
+      session$setInputs(recipient = "user@example.com", emailComments = "", commentSafe = TRUE)
+      session$setInputs(sendSlide = 1)
+      expect_length(calls, 0)
+      expect_equal(tail(alerts, 1), EMAIL_UNAVAILABLE_MESSAGE)
+      expect_false(session$isClosed())
+    })
+  }
+  .sprglobals$config <- DEFAULT_CONFIG
 })
 
 test_that("the writers each write one file, and the email is built from them", {

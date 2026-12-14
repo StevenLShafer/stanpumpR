@@ -2,6 +2,9 @@ default:
   title: "stanpumpR v1.1"
   email_username: "<gmail username>"
   email_password: "<gmail app password>"
+  # email_enabled: false   # withdraw Export's email and the shared review count without
+  #                        # removing the credentials, for a host whose mail ports are
+  #                        # blocked (R/config-environment.R, emailAvailable())
   source_link: "https://github.com/StevenLShafer/stanpumpR"
   debug: 2   # 0 = off, 1 = normal, 2 = verbose
   # commit: "<git SHA>"   # written by the deploy workflows; shown in the debug log and the Source link's tooltip

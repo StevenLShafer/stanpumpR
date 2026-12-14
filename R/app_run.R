@@ -24,6 +24,12 @@ run_app <- function(config_file = "config.yml") {
   config <- configWithEnvironment(config)
   .sprglobals$config <- config
 
+  # Why mail is off, where it is: the user is told only that it is not
+  # available on this deployment (EMAIL_UNAVAILABLE_MESSAGE), because the user
+  # cannot act on the reason and the operator can.
+  reason <- emailUnavailableReason(config)
+  if (!is.null(reason)) message(reason)
+
   # The Help search's full index, which the deploy workflows build and ship
   # beside config.yml, read now so that no search on the server builds it
   # (R/help-content.R).  Without it the search builds its own in the
