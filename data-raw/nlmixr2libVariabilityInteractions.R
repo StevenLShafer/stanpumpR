@@ -803,6 +803,67 @@ rownames(qtHerg) <- NULL
 utils::write.csv(qtHerg, file.path(outDir, "qt-herg.csv"), row.names = FALSE, na = "")
 message("wrote qt-herg.csv (", nrow(qtHerg), " rows)")
 
+# ---- 10. autoinduction and time-dependent clearance -----------------------------
+
+# Steven L. Shafer, 2026-12-14: the antiseizure drugs "induce / inhibit their
+# own metabolism", and autoinduction "is exactly what needs to be in the model"
+# of the pharmacokinetic interaction engine.  Every human model whose text
+# describes a clearance that changes with the drug's own exposure or with time,
+# sorted by its kind: induction of an enzyme (autoinduction, an enzyme pool or
+# turnover, de-induction), mechanism-based (time-dependent) inhibition, and the
+# rest, mostly antibodies whose clearance falls as the target is consumed,
+# which is not an enzyme's doing and is listed but not handed on.
+AUTO_TEXT <- paste0("(?i)autoinduc|auto-induc|self-induc|enzyme turnover|enzyme pool|\\bkenz|kdeg_?enz|",
+                    "time-dependent clearance|time-varying clearance|mechanism-based inhibit|kinact|",
+                    "induction half|de-?induction|enzyme induction")
+AUTO_ENZYME <- "(?i)autoinduc|auto-induc|self-induc|enzyme turnover|enzyme pool|\\bkenz|kdeg_?enz|induction half|de-?induction|enzyme induction"
+AUTO_MBI <- "(?i)mechanism-based inhibit|kinact|time-dependent inhibit"
+AUTO_PARAM <- "(?i)enz|kdeg|kin$|^kin|ind|emax|ec50|ic50|kinact|^ki$|_ki$|tdcl|tcl|kdecay|ktime|lambda|imax"
+autoRows <- list()
+for (f in qtFiles) {
+  text <- paste(readLines(f, warn = FALSE), collapse = "\n")
+  if (!grepl(AUTO_TEXT, text, perl = TRUE)) next
+  stem <- sub("\\.R$", "", basename(f))
+  if (grepl(NOT_HUMAN_FIT, stem, perl = TRUE)) next
+  m <- readModel(f)
+  if (is.null(m)) next
+  species <- asText(m$fields$population$species)
+  if (nzchar(species) && !grepl("human", species, ignore.case = TRUE)) next
+  # A time-dependent inhibitor's model carries an enzyme's turnover too, so it
+  # is inhibition where it never speaks of induction (Zhou 2015's CYP1A2).
+  induces <- grepl("(?i)autoinduc|auto-induc|self-induc|induc", text, perl = TRUE)
+  kind <- if (grepl(AUTO_MBI, text, perl = TRUE) && !induces) "mechanism-based inhibition" else
+    if (grepl(AUTO_ENZYME, text, perl = TRUE)) "enzyme induction (autoinduction)" else
+      if (grepl(AUTO_MBI, text, perl = TRUE)) "mechanism-based inhibition" else "time-dependent clearance"
+  desc <- asText(m$fields$description)
+  sentences <- unlist(strsplit(desc, "(?<=[.;])\\s+", perl = TRUE))
+  said <- sentences[grepl(AUTO_TEXT, sentences, perl = TRUE)]
+  parts <- strsplit(stem, "_")[[1]]
+  yearAt <- which(grepl("^[0-9]{4}[a-z]?$", parts))[1]
+  tokens <- if (is.na(yearAt)) parts[-1] else parts[-seq_len(yearAt)]
+  e <- m$estimates
+  est <- if (is.null(e)) NULL else e[grepl(AUTO_PARAM, e$parameter, perl = TRUE), , drop = FALSE]
+  lib <- unique(keys$drug[keys$key %in% normaliseDrugToken(tokens)])
+  reference <- asText(m$fields$reference)
+  doi <- regmatches(reference, regexpr("10\\.[0-9]{4,9}/[^[:space:]\"]+", reference))
+  doi <- if (length(doi)) normaliseDoi(doi) else NA_character_
+  pmid <- regmatches(reference, regexpr("(?i)PMID:?\\s*[0-9]+", reference, perl = TRUE))
+  pmid <- if (length(pmid)) gsub("[^0-9]", "", pmid) else NA_character_
+  autoRows[[stem]] <- data.frame(
+    kind = kind, model = stem, folder = basename(dirname(f)), drugs = paste(tokens, collapse = "_"),
+    libraryDrugs = paste(lib, collapse = ";"),
+    estimates = substr(fmt(est), 1, 300),
+    said = substr(paste(said, collapse = " "), 1, 300),
+    n = asText(m$fields$population$n_subjects), card = cardFor(doi, pmid),
+    doi = doi, pmid = pmid, reference = substr(reference, 1, 300), stringsAsFactors = FALSE)
+}
+autoinduction <- do.call(rbind, autoRows)
+autoinduction <- autoinduction[order(autoinduction$kind != "enzyme induction (autoinduction)",
+                                     !nzchar(autoinduction$libraryDrugs), autoinduction$model), ]
+rownames(autoinduction) <- NULL
+utils::write.csv(autoinduction, file.path(outDir, "autoinduction.csv"), row.names = FALSE, na = "")
+message("wrote autoinduction.csv (", nrow(autoinduction), " rows)")
+
 # ---- summary -------------------------------------------------------------------
 
 md <- function(df, cols) {
@@ -871,6 +932,16 @@ lines <- c(
           length(unique(covariatesNotApplied$drug))),
   sprintf("- The QT interval and hERG: %d models (%d with the QT interval or hERG as their endpoint), %d naming a Drug Library drug (`qt-herg.csv`).",
           nrow(qtHerg), sum(qtHerg$form == "QT or hERG endpoint model"), sum(nzchar(qtHerg$libraryDrugs))),
+  sprintf("- Autoinduction and time-dependent clearance: %d models; enzyme induction %d (%d naming a Drug Library drug), mechanism-based inhibition %d, other time-dependent clearance %d (`autoinduction.csv`).",
+          nrow(autoinduction), sum(autoinduction$kind == "enzyme induction (autoinduction)"),
+          sum(autoinduction$kind == "enzyme induction (autoinduction)" & nzchar(autoinduction$libraryDrugs)),
+          sum(autoinduction$kind == "mechanism-based inhibition"),
+          sum(autoinduction$kind == "time-dependent clearance")),
+  "",
+  "## Enzyme induction and mechanism-based inhibition, a Drug Library drug named",
+  "",
+  md(autoinduction[autoinduction$kind != "time-dependent clearance" & nzchar(autoinduction$libraryDrugs), ],
+     c("model", "libraryDrugs", "kind", "estimates", "card", "doi")),
   "",
   "## The QT interval and hERG, a Drug Library drug named",
   "",
@@ -968,6 +1039,15 @@ handoff <- rbind(handoff,
              paste0(qtGet$form, ": ", substr(paste(qtGet$estimates, qtGet$said), 1, 160))),
   if (nrow(qtRead)) transform(byCard(transform(qtRead, drug = libraryDrugs), function(g)
     substr(paste0(g$form[1], ": ", paste(g$model, collapse = "; ")), 1, 200)), reason = "qt_herg"))
+autoLib <- autoinduction[autoinduction$kind != "time-dependent clearance" & nzchar(autoinduction$libraryDrugs), ]
+autoGet <- autoLib[is.na(autoLib$card), ]
+autoRead <- autoLib[!is.na(autoLib$card), ]
+handoff <- rbind(handoff,
+  handoffRow(rep("download", nrow(autoGet)), rep("autoinduction", nrow(autoGet)), autoGet$libraryDrugs,
+             autoGet$doi, autoGet$pmid, NA, autoGet$model,
+             paste0(autoGet$kind, ": ", substr(paste(autoGet$estimates, autoGet$said), 1, 160))),
+  if (nrow(autoRead)) transform(byCard(transform(autoRead, drug = libraryDrugs), function(g)
+    substr(paste0(g$kind[1], ": ", paste(g$model, collapse = "; ")), 1, 200)), reason = "autoinduction"))
 handoff <- handoff[order(handoff$action, handoff$reason, handoff$drug), ]
 utils::write.csv(handoff, file.path(outDir, "paper-management-handoff.csv"), row.names = FALSE, na = "")
 message("wrote paper-management-handoff.csv (", nrow(handoff), " rows)")
