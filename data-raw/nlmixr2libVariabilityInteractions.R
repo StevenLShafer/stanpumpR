@@ -189,6 +189,22 @@ drugOf <- rbind(
   data.frame(model = outside$model, drug = outside$drug, inLibrary = FALSE,
              card = NA_character_, inUse = FALSE, stringsAsFactors = FALSE))
 drugOf$inLibrary[is.na(drugOf$drug)] <- FALSE
+# The cross-check's closest model of a paper can be a fit in another species
+# (Oggianu 2023: the mouse fit matched more of trazodone's numbers than the
+# human fit stanpumpR uses).  Choose each paper's model among its human fits
+# (Devin's review of PR 1302).
+speciesOf <- function(stem) {
+  path <- file.path(libDir, "inst", "modeldb", "specificDrugs", paste0(stem, ".R"))
+  line <- grep("^\\s*species\\s*=", readLines(path, warn = FALSE), value = TRUE)
+  if (length(line)) line[1] else ""
+}
+shared$human <- vapply(shared$model, function(m)
+  !grepl("species", s <- speciesOf(m)) || grepl("human", s, ignore.case = TRUE), logical(1))
+paperKey <- ifelse(!is.na(shared$card), shared$card, shared$citation)
+humanBest <- ave(ifelse(shared$human, shared$matchedShare, -1), paperKey,
+                 FUN = function(x) seq_along(x) == which.max(x))
+inUseHuman <- shared$model[as.logical(humanBest) & shared$human & shared$implementedDrug]
+drugOf$inUse <- drugOf$model %in% inUseHuman
 drugOf <- drugOf[!duplicated(drugOf$model), ]
 
 library <- readLibraryDrugs(repo)
@@ -217,6 +233,10 @@ asText <- function(x) {
   if (!length(x)) return("")
   paste(as.character(x), collapse = " ")
 }
+NOT_A_COMEDICATION <- paste0("(?i)^ADA_|antibod|alloantibod|neutrali[sz]ing|bethesda|",
+                             "treatment-arm|arm indicator|assigned to the|monotherapy arm")
+PATIENT_COVARIATE_EFFECT <- paste0("^e_(wt|lbw|ffm|bmi|bsa|age|pma|pna|ga|sex|crcl|egfr|scr|",
+                                   "alb|bili|ast|alt|hct|race|dis|study|form)(_|$)")
 CLASS_PHRASES <- paste0("(?i)calcium[- ]channel|dopamine[- ]?agonists?|dopaminergic|",
                         "clotting[- ]factors?|coagulation[- ]factors?|\\bfactor\\b|CCB\\b|DOPA_AGONIST")
 # The abbreviations nlmixr2lib's covariate names use for drugs the library
@@ -242,6 +262,10 @@ for (f in files) {
   if (!nrow(who)) next  # not in humans, or not a drug the cross-check placed
   m <- readModel(f)
   if (is.null(m)) next
+  # A paper may hold fits in several species (Oggianu 2023: mouse and human);
+  # only a human fit is a lead for stanpumpR (Devin's review of PR 1302).
+  species <- asText(m$fields$population$species)
+  if (nzchar(species) && !grepl("human", species, ignore.case = TRUE)) next
   reference <- asText(m$fields$reference)
   doi <- regmatches(reference, regexpr("10\\.[0-9]{4,9}/[^[:space:]\"]+", reference))
   doi <- if (length(doi)) normaliseDoi(doi) else NA_character_
@@ -288,6 +312,9 @@ for (f in files) {
       desc <- if (is.list(info)) asText(info$description) else ""
       notes <- if (is.list(info)) asText(info$notes) else ""
       if (!grepl(CONMED_NAME, cn) && !grepl(CONMED_TEXT, desc, perl = TRUE)) next
+      # Not a drug given alongside: an antibody to the drug (factor VIII
+      # inhibitors, ADA) or a study's treatment arm (Devin's review of PR 1302).
+      if (grepl(NOT_A_COMEDICATION, paste(cn, desc), perl = TRUE)) next
       used <- grep(paste0("\\b", cn, "\\b"), m$modelLines, value = TRUE, perl = TRUE)
       used <- trimws(sub("#.*$", "", used))
       used <- used[nzchar(used)]
@@ -305,9 +332,22 @@ for (f in files) {
       if (!is.null(effect) && nrow(effect)) {
         covTokens <- setdiff(tolower(strsplit(cn, "_")[[1]]),
                              c("conmed", "comed", "con", "med", ""))
+        # An estimate's token matches a covariate token it equals or
+        # abbreviates (e_ari_cl for CONMED_ARIPIPRAZOLE, e_par_cl for
+        # CONMED_PAROXETINE; Devin's review of PR 1302).
+        matchesCov <- function(tok) any(tok %in% covTokens) ||
+          any(nchar(tok) >= 3 & vapply(tok, function(t)
+            any(startsWith(covTokens, t)), logical(1)))
         shares <- vapply(effect$parameter, function(x)
-          any(tolower(strsplit(x, "_")[[1]]) %in% covTokens), logical(1))
-        if (any(shares)) effect <- effect[shares, , drop = FALSE]
+          matchesCov(tolower(strsplit(x, "_")[[1]])), logical(1))
+        if (any(shares)) {
+          effect <- effect[shares, , drop = FALSE]
+        } else {
+          # Nothing names the co-medication: at least leave out the
+          # estimates of the ordinary covariates on the same line.
+          size <- grepl(PATIENT_COVARIATE_EFFECT, effect$parameter, ignore.case = TRUE)
+          effect <- effect[!size, , drop = FALSE]
+        }
       }
       # Drug names in the covariate's name and description, less the phrases
       # that name a class rather than a drug the library holds (a calcium
