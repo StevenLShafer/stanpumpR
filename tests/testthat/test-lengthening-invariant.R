@@ -39,7 +39,13 @@ test_that("a repeat generated inside the lengthened window is not a typed time",
 })
 
 test_that("app_server() reads the committed tables, not the expansion", {
-  src <- paste(readLines("../../R/app_server.R", warn = FALSE), collapse = "\n")
+  # The sources are not in the installed package, so this skips under
+  # R CMD check, as every other source-reading test here does -- without
+  # the guard the read ERRORS there and reddens the required check
+  # (CodeRabbit on PR 1312, which would have caught it on three branches)
+  f <- "../../R/app_server.R"
+  if (!file.exists(f)) skip("package source not available")
+  src <- paste(readLines(f, warn = FALSE), collapse = "\n")
   at <- regexpr("maxTime <- max(", src, fixed = TRUE)[[1]]
   expect_gt(at, 0)
   block <- substr(src, at, at + 220)
