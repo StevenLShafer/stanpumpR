@@ -88,3 +88,13 @@ test_that("the refusal shows what was read even when no parameter was", {
   expect_false(grepl("What Claude extracted", bare, fixed = TRUE))
   expect_true(grepl("more than one drug", bare, fixed = TRUE))
 })
+
+test_that("the simulator's note does not claim a model a refused paper has not got", {
+  # The note read "the paper's model, built in this session's memory"
+  # beside a simulator refusing to build one (CodeRabbit's review of PR
+  # 1303).  r$drug is NULL for a refused paper, so the name was blank and
+  # the sentence was still there.
+  r <- paperReviewRun(twoDrugs())
+  expect_null(r$drug)
+  expect_true(length(r$severalDrugs) > 1)
+})

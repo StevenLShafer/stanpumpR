@@ -1191,6 +1191,11 @@ paperReviewServer <- function(input, output, session)
   output$simulatorNote <- shiny::renderUI({
     r <- currentReview()
     if (is.null(r)) return(NULL)
+    # A refused paper has no model, so this must not say it has one: the
+    # note described "the paper's model, built in this session's memory"
+    # beside a simulator that refuses to build one (CodeRabbit's review of
+    # PR 1303).  The refusal itself is said where the curve would be.
+    if (length(r$severalDrugs) > 1) return(NULL)
     a <- simAbsorption()
     absorptionText <- if (is.null(a)) NULL else {
       regimen <- paperReviewRegimen(r$extraction, a$regimen)

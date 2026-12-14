@@ -198,12 +198,22 @@ he built the models with.
   and `paperReviewRun()` returns before building anything of the model:
   the report says which drugs, shows what Claude extracted, and asks for
   the paper at `PAPER_REVIEW_CONTACT_EMAIL`; the tab will not simulate or
-  load a regimen. Several models of ONE drug -- the case this section is
-  about, one drug in several populations -- are unaffected: that is what
-  `group` is for, and the Duzitol editorial still reviews three models.
-  The distinction is the field's own wording, and a substance that is only
+  load a regimen. Several models of ONE drug -- one drug in several
+  populations -- are unaffected: that is what `group` is for. The
+  distinction is the field's own wording, and a substance that is only
   dosed (a co-administered drug, a reversal agent, a probe) is named on
   the doses' `other_drug` instead.
+
+  The editorial this section is named for is NOT such a paper, and the
+  rule refuses it: its Table 1 gives Duzitol in normal subjects, Duzitol
+  in hepatic failure AND propofol, so a correct extraction of it names two
+  drugs (CodeRabbit's review of PR 1303, which caught the contradiction).
+  The `group` machinery below was built on that paper and keeps its whole
+  purpose for the populations; what it no longer does is review two drugs
+  side by side. The example shipped with the tab is unaffected: it is a
+  one-drug fictional paper, "exampleol", with no groups at all. Whether
+  the tab should still be able to review the editorial itself, which is
+  Shafer's own, is his to say.
 
 - **Several models.** Every parameter, derived quantity, regimen and
   figure series carries a `group` (the model it belongs to; empty when the
