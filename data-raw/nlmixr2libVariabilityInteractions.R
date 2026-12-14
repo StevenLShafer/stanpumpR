@@ -613,6 +613,16 @@ for (f in pdFiles) {
   inter <- e[grepl(INTERACTION_PARAM, e$parameter, perl = TRUE), , drop = FALSE]
   stem <- sub("\\.R$", "", basename(f))
   text <- readLines(f, warn = FALSE)
+  # A potency named for its endpoint is no second drug: Visscher 2025's
+  # lec50_calcium is PTH's potency on calcium excretion, its label saying so
+  # (CodeRabbit on PR 1324).  Checked before the split into pharmacodynamic and
+  # pharmacokinetic potencies, so neither form takes it.
+  endpointNamed <- vapply(seq_len(nrow(pot)), function(i) {
+    d <- sub(POTENCY_PARAM, "", tolower(pot$parameter[i]), perl = TRUE)
+    nzchar(d) && grepl(paste0("(?i)\\b", d, "\\s+(effect|response|excretion|level|lowering|change)"),
+                       ifelse(is.na(pot$label[i]), "", pot$label[i]), perl = TRUE)
+  }, logical(1))
+  pot <- pot[!endpointNamed, , drop = FALSE]
   onPK <- vapply(pot$parameter, function(p) potencyOnPK(text, p), logical(1))
   pkPot <- pot[onPK, , drop = FALSE]
   pot <- pot[!onPK, , drop = FALSE]
@@ -628,29 +638,28 @@ for (f in pdFiles) {
   # drugs in the model's name with an interaction term or two potencies.
   fileDrugs <- unique(normaliseDrugToken(tokens))
   fileDrugs <- fileDrugs[fileDrugs %in% DRUG_VOCABULARY]
-  # A potency named for its endpoint is no second drug: Visscher 2025's
-  # lec50_calcium is PTH's potency on calcium excretion, its label saying so
-  # (CodeRabbit on PR 1324).
-  endpointNamed <- vapply(seq_len(nrow(pot)), function(i) {
-    d <- sub(POTENCY_PARAM, "", tolower(pot$parameter[i]), perl = TRUE)
-    nzchar(d) && grepl(paste0("(?i)\\b", d, "\\s+(effect|response|excretion|level|lowering|change)"),
-                       ifelse(is.na(pot$label[i]), "", pot$label[i]), perl = TRUE)
-  }, logical(1))
-  drugsOf <- unique(sub(POTENCY_PARAM, "", tolower(pot$parameter[!endpointNamed]), perl = TRUE))
   potencyDrugs <- unique(normaliseDrugToken(unlist(strsplit(drugsOf, "_"))))
   potencyDrugs <- setdiff(potencyDrugs[potencyDrugs %in% DRUG_VOCABULARY], fileDrugs[1])
   # Drug-specific potencies alone are no combination: a class meta-analysis
   # gives each drug of a class its own EC50 with one drug per arm (Yao 2023's
   # SGLT2 inhibitors, "at most ONE"; CodeRabbit on PR 1324).  A potency named
   # for another drug counts only where the model says the drugs are given
-  # together, and never in a model of alternatives.
+  # together, and never in a model of alternatives; so do two drugs named in
+  # the model's file with two potencies (CodeRabbit on PR 1324).
   desc <- asText(m$fields$description)
   alternatives <- grepl("(?i)\\bmbma\\b|meta-analys", paste(stem, desc), perl = TRUE) ||
     any(grepl(ALTERNATIVES_TEXT, text, perl = TRUE))
   together <- nrow(inter) > 0 || grepl(COMBINATION_TEXT, desc, perl = TRUE)
+  # Two drugs the model's name carries are together where its description joins
+  # them ("propofol and remifentanil", "ceftazidime-avibactam", "efavirenz +
+  # tenofovir"); "febuxostat ... or allopurinol" are alternatives.
+  named <- unique(tolower(tokens[normaliseDrugToken(tokens) %in% fileDrugs]))
+  joined <- length(named) >= 2 && any(vapply(seq_along(named), function(i) any(vapply(
+    named[-i], function(o) grepl(paste0("(?i)\\b", named[i], "\\s*(\\+|-|/|\\band\\b|\\bwith\\b)\\s*",
+                                        o, "\\b"), desc, perl = TRUE), logical(1))), logical(1)))
   twoDrugs <- !alternatives &&
     ((length(potencyDrugs) >= 1 && together) ||
-       (length(fileDrugs) >= 2 && (nrow(inter) > 0 || length(drugsOf) >= 2)))
+       (length(fileDrugs) >= 2 && (nrow(inter) > 0 || length(drugsOf) >= 2) && (together || joined)))
   pkDrugs <- unique(normaliseDrugToken(unlist(strsplit(pkDrugsOf, "_"))))
   pkDrugs <- setdiff(pkDrugs[pkDrugs %in% DRUG_VOCABULARY], fileDrugs[1])
   onlyPK <- !twoDrugs && length(pkDrugs) >= 1
