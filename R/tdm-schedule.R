@@ -1176,6 +1176,25 @@ tdmScheduleTargetDefault <- function(drug, drugDefaults)
                  source = paste0(range$sampling, "; ", range$source)))
 }
 
+# The default time between levels for a dose unit, minutes: 12 hours for an
+# intravenous unit, a week for an oral or sublingual one (Steven L. Shafer,
+# 2026-12-14), and for the other routes a week where the drug's terminal
+# half-life (`halfLife`, minutes) is at least TDM_SCHEDULE_WEEKLY_HALF_LIFE,
+# else a day.  Never less than a repeated unit's dosing interval, the
+# soonest its dose can change.
+tdmScheduleLevelsDefault <- function(units, halfLife)
+{
+  units <- asScalarString(units)
+  route <- if (length(units) == 1 && !is.na(units) && nzchar(units)) doseRoute(units) else NA
+  every <- if (identical(route, ROUTE_IV)) TDM_SCHEDULE_LEVELS_INTRAVENOUS
+           else if (isTRUE(route %in% TDM_SCHEDULE_ORAL_ROUTES)) TDM_SCHEDULE_LEVELS_ORAL
+           else if (isTRUE(is.finite(halfLife) && halfLife >= TDM_SCHEDULE_WEEKLY_HALF_LIFE))
+             MINS_PER_WEEK
+           else MINS_PER_DAY
+  if (isTRUE(isScheduledUnit(units))) every <- max(every, scheduleInterval(units))
+  every
+}
+
 # The schedule dialog's defaults for a drug
 #
 # @param drug the drug
@@ -1231,12 +1250,9 @@ tdmScheduleDefaults <- function(drug, entry, DT, levels, drugDefaults, plotMaxim
     if (doseThen) start <- MINS_PER_HOUR * (floor(lastLevel / MINS_PER_HOUR + 1e-9) + 1)
   }
 
-  # The time between levels: a week for a drug with a long half-life, else
-  # a day, and never less than the unit's dosing interval
+  # The time between levels, by the unit's route
   halfLife <- tdmScheduleHalfLife(entry)
-  every <- if (is.finite(halfLife) && halfLife >= TDM_SCHEDULE_WEEKLY_HALF_LIFE) MINS_PER_WEEK
-           else MINS_PER_DAY
-  if (isTRUE(isScheduledUnit(units))) every <- max(every, scheduleInterval(units))
+  every <- tdmScheduleLevelsDefault(units, halfLife)
   reachBy <- start + 3 * every
   holdTo <- min(max(plotMaximum, reachBy + 4 * every), BAYES_MAX_TIME)
   # Near the year's end the hold-to time is held to it: the reach-by time is
