@@ -1038,10 +1038,32 @@ paperReviewServer <- function(input, output, session)
 
   shiny::observeEvent(input$loadRegimen, {
     r <- currentReview(); if (is.null(r)) return()
+    if (length(r$severalDrugs) > 1) {
+      shiny::showNotification(paperReviewSeveralDrugsMessage(r$severalDrugs),
+                              type = "error", duration = 15)
+      return()
+    }
     regimen <- paperReviewRegimen(r$extraction, input$regimen)
     if (is.null(regimen)) return()
-    d <- paperReviewRegimenDoses(regimen)$doses
-    if (nrow(d) == 0) return()
+    rd <- paperReviewRegimenDoses(regimen)
+    d <- rd$doses
+    # Every dose of another substance is left out, and said: the regimen of a
+    # reversal or interaction study doses two drugs and the dose table holds
+    # the one this model describes (paperReviewModelledDoses(); ChatGPT's
+    # round-3 soak audit, finding 1).
+    if (length(rd$others)) {
+      shiny::showNotification(sprintf(
+        "Left out, as this model is of %s: %s.",
+        r$extraction$drug$name %or% "the drug whose concentrations the paper models",
+        paste(rd$others, collapse = ", ")),
+        type = "message", duration = 10)
+    }
+    if (nrow(d) == 0) {
+      if (length(rd$others)) shiny::showNotification(
+        "This regimen doses no drug this paper models, so there is nothing to load.",
+        type = "warning")
+      return()
+    }
     # The grid holds MAX_DOSE_ROWS - 1 rows; a longer regimen (an hourly
     # bolus for 500 hours) would be cut by the browser and then refused, or
     # cut without a word by a change of time unit, so it is refused here.
@@ -1139,6 +1161,12 @@ paperReviewServer <- function(input, output, session)
   simulation <- shiny::reactive({
     r <- currentReview()
     shiny::validate(shiny::need(!is.null(r), "Review a paper, or try the example, first."))
+    # A paper that models more than one drug is not simulated at all: the
+    # model built from it could hold one drug's parameters under another's
+    # name, and that is the curve a reviewer would be looking at (Shafer,
+    # 2026-12-13; paperReviewSeveralDrugs()).
+    shiny::validate(shiny::need(length(r$severalDrugs) < 2,
+                                paperReviewSeveralDrugsMessage(r$severalDrugs)))
     p <- patient()
     shiny::validate(shiny::need(
       is_valid_number(p$weight, MIN_WEIGHT, MAX_WEIGHT) && is_valid_number(p$height, MIN_HEIGHT, MAX_HEIGHT) &&
@@ -1180,6 +1208,11 @@ paperReviewServer <- function(input, output, session)
   output$simulatorNote <- shiny::renderUI({
     r <- currentReview()
     if (is.null(r)) return(NULL)
+    # A refused paper has no model, so this must not say it has one: the
+    # note described "the paper's model, built in this session's memory"
+    # beside a simulator that refuses to build one (CodeRabbit's review of
+    # PR 1303).  The refusal itself is said where the curve would be.
+    if (length(r$severalDrugs) > 1) return(NULL)
     a <- simAbsorption()
     absorptionText <- if (is.null(a)) NULL else {
       regimen <- paperReviewRegimen(r$extraction, a$regimen)

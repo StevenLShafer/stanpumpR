@@ -87,8 +87,13 @@ paperReviewExtractionTables <- function(extraction)
   rt <- if (length(regs)) data.frame(
     Id = vapply(regs, function(r) r$id %or% "", character(1)),
     Regimen = vapply(regs, function(r) r$description %or% "", character(1)),
+    # What else the regimen doses, which the model is not given and the dose
+    # table does not hold (paperReviewModelledDoses()): a reversal agent, a
+    # probe, a premedication.  A reviewer should see that the paper gave it.
+    `Also dosed` = vapply(regs, function(r)
+      paste(paperReviewOtherDrugs(r), collapse = ", "), character(1)),
     Where = vapply(regs, function(r) r$location %or% "", character(1)),
-    stringsAsFactors = FALSE) else NULL
+    check.names = FALSE, stringsAsFactors = FALSE) else NULL
   htmltools::tagList(
     htmltools::h4("Parameters"), paperReviewTable(pt),
     htmltools::h4("Covariate effects"), paperReviewTable(ct),
@@ -191,6 +196,45 @@ paperReviewReportTags <- function(review, plots = TRUE)
   # No pharmacokinetic model: what is about the paper and Claude's notes,
   # and what Claude read (a response surface's coefficients are still worth
   # checking against the paper), never the checks of a model.
+  # A paper that models more than one drug: refused, with what Claude read
+  # so the reviewer can see whether the refusal was right, and with the
+  # address to send the paper to (Shafer, 2026-12-13).  stanpumpR is
+  # validated for one drug at a time: the schema has one drug and one
+  # analyte, and every check from the identifiability onwards is built on
+  # that, so a paper reporting two models could have its parameters mixed
+  # without anything here noticing.
+  if (length(review$severalDrugs) > 1)
+    return(htmltools::div(class = "pr-report", paperReviewCss(),
+      quickBanner,
+      htmltools::h2("Single Paper Review"),
+      if (nzchar(cite)) htmltools::p(htmltools::strong("Document: "), cite),
+      htmltools::div(class = "pr-banner",
+        htmltools::p(htmltools::strong(paste0(
+          "This paper reports a pharmacokinetic model for more than one drug: ",
+          paste(review$severalDrugs, collapse = ", "), "."))),
+        htmltools::p(paste(
+          "Single Paper Review checks one drug at a time, and that is what it is",
+          "validated for. A paper with models of several drugs needs each one checked",
+          "by hand to be sure the parameters of one have not been read as another's,",
+          "so stanpumpR has not built a model or run its checks on this one.")),
+        htmltools::p("Please send the paper to ",
+                     htmltools::a(href = paste0("mailto:", PAPER_REVIEW_CONTACT_EMAIL),
+                                  PAPER_REVIEW_CONTACT_EMAIL),
+                     ", and it will be looked at by hand.")),
+      if (length(findings)) htmltools::tagList(
+        htmltools::h3("Claude's notes on the paper"),
+        lapply(findings, paperReviewFindingTag)),
+      # Parameters, covariate effects OR regimens: the tables hold all
+      # three, and a refused paper whose parameters Claude could not read
+      # would otherwise show nothing at all, when its regimens are exactly
+      # what a reader would want to check (Devin's review of PR 1303).
+      if (length(x$parameters %or% list()) || length(x$covariate_effects %or% list()) ||
+          length(x$regimens %or% list())) htmltools::tagList(
+        htmltools::h3("What Claude extracted"),
+        htmltools::p("Check these against the paper."),
+        paperReviewExtractionTables(x)),
+      if (nzchar(x$extraction_limitations %or% ""))
+        htmltools::p(htmltools::em("Limitations Claude noted: "), x$extraction_limitations)))
   if (isTRUE(review$noModel))
     return(htmltools::div(class = "pr-report", paperReviewCss(),
       quickBanner,

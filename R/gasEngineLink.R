@@ -129,8 +129,19 @@ gasEngineStanpumpRLink <- function(s, T, base = "https://stanpumpr.io/")
   keep <- DT$Drug %in% c("ventilation", "air", "oxygen") | DT$Drug %in% names(used)[used]
   DT <- DT[keep, , drop = FALSE]
   DT <- DT[order(DT$Time), , drop = FALSE]
+  dose <- as.character(signif(DT$Dose, 6))
+  # the drugs and clinical events a link brought that GasEngineR does not
+  # run go back as they came, at every time (gasLiveFromLink())
+  carried <- if (is.list(s$carried)) s$carried$DT else NULL
+  if (is.data.frame(carried) && nrow(carried) > 0) {
+    DT <- rbind(DT[, c("Drug", "Time", "Dose", "Units")], carried)
+    dose <- c(dose, as.character(carried$Dose))
+    o <- order(DT$Time)
+    DT <- DT[o, , drop = FALSE]
+    dose <- dose[o]
+  }
   doses <- list(Drug = DT$Drug, Time = minutesToDisplayTime(DT$Time, "minutes"),
-                Dose = as.character(signif(DT$Dose, 6)), Units = DT$Units)
+                Dose = dose, Units = DT$Units)
 
   ev <- s$events
   if (!is.null(ev)) ev <- ev[ev$Time <= T + 1e-9, , drop = FALSE]
@@ -139,6 +150,13 @@ gasEngineStanpumpRLink <- function(s, T, base = "https://stanpumpr.io/")
   else list(Time = ev$Time, Event = rep("Physiology", nrow(ev)),
             Settings = vapply(seq_len(nrow(ev)), function(i)
               physiologyEventEncode(unlist(ev[i, PHYSIOLOGY_EVENT_FIELDS])), ""))
+  clinical <- if (is.list(s$carried)) s$carried$ET else NULL
+  if (is.data.frame(clinical) && nrow(clinical) > 0) {
+    events <- list(Time = c(events$Time, clinical$Time), Event = c(events$Event, clinical$Event),
+                   Settings = c(events$Settings, rep("", nrow(clinical))))
+    o <- order(events$Time)
+    events <- lapply(events, `[`, o)
+  }
 
   p <- s$patient
   json <- function(x) as.character(jsonlite::toJSON(x, auto_unbox = TRUE, digits = NA))
@@ -268,16 +286,27 @@ gasLiveFromLink <- function(query, local = FALSE)
   # among others, is not run here either (CodeRabbit on PR 1209)
   DT <- DT[nzchar(DT$Drug) & nzchar(DT$Units) & is.finite(DT$Time) & is.finite(DT$Dose) &
              DT$Dose >= 0, , drop = FALSE]
+  # The drugs GasEngineR does not run are kept aside, whatever their time,
+  # and go back with the case to stanpumpR (gasEngineStanpumpRLink()):
+  # a case carried across and back lost every intravenous drug without a
+  # word (Devin's round-3 soak audit, finding 3; Steven L. Shafer,
+  # 2026-12-13, gave it to the Gas Engine Expansion session to decide)
+  s$carried <- list(DT = DT[!(DT$Drug %in% gasLiveDrugs()), c("Drug", "Time", "Dose", "Units"), drop = FALSE],
+                    ET = NULL)
+  rownames(s$carried$DT) <- NULL
   # nothing past the longest case (Gemini's GasEngineR audit, G5-05)
   late <- DT$Time > GAS_LIVE_MAX_MINUTES + 1e-9
+  late <- late & DT$Drug %in% gasLiveDrugs()
   if (any(late)) {
     notes <- c(notes, sprintf("Settings after %d hours were left out.", GAS_LIVE_MAX_MINUTES / 60))
     DT <- DT[!late, , drop = FALSE]
   }
   other <- setdiff(unique(DT$Drug), gasLiveDrugs())
   if (length(other) > 0)
-    notes <- c(notes, paste0("Left out, as GasEngineR runs only the gases: ",
-                             paste(other, collapse = ", "), "."))
+    notes <- c(notes, paste0("GasEngineR runs only the gases: ",
+                             paste(other, collapse = ", "),
+                             if (length(other) == 1) " is" else " are",
+                             " kept aside, and go back with the case to stanpumpR."))
   DT <- DT[DT$Drug %in% gasLiveDrugs(), , drop = FALSE]
   # A setting past the machine's own limit is left out, as the machine would
   # not take it (Codex's GasEngineR audit, G7-01: oxygen at 1e9 L/min)
@@ -356,8 +385,13 @@ gasLiveFromLink <- function(query, local = FALSE)
                                 PHYSIOLOGY_EVENT_MAX))
     }
     if (!is.null(ev)) s$events <- ev
-    if (any(!physiology))
-      notes <- c(notes, "The link's clinical events were left out.")
+    # the clinical events are kept aside too, and go back with the case
+    if (any(!physiology)) {
+      keep <- !physiology & is.finite(time) & time >= 0 & nzchar(event)
+      if (any(keep))
+        s$carried$ET <- data.frame(Time = time[keep], Event = event[keep], stringsAsFactors = FALSE)
+      notes <- c(notes, "The link's clinical events are kept aside, and go back with the case to stanpumpR.")
+    }
   }
   # A link from before Apply (stanpumpR, 2026-12-04) carries its Physiology
   # panel's settings and no physiology event: they are an event at time 0,

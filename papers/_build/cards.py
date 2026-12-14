@@ -38,6 +38,101 @@ ARCH = os.path.dirname(HERE)
 DIG = os.path.join(ARCH, "digests")     # STATUS.md and REVIEW.md only
 
 
+# ------------------------------------------------------------------ the shared run lock
+# digest_run.py and reread_run.py share _build/digest_run.lock, so they take it the same way (CodeRabbit, PR #1306):
+#   - a lock is CREATED whole or not at all: written to a private file and moved into place by an operation that
+#     refuses an existing destination (os.rename on Windows; os.link elsewhere, where rename would overwrite), so a
+#     reader never sees half a lock;
+#   - clearing a stale lock and taking the new one happen as ONE step, under an OPERATING-SYSTEM file lock (the
+#     gate: msvcrt.locking on Windows, fcntl.flock elsewhere).  Under it a runner re-reads the lock and proceeds only
+#     if it is absent or still exactly the text it judged stale; otherwise another runner has it, and it stops.  The
+#     system releases the gate when its holder exits, however it exits, so a gate never goes stale and there is no
+#     recovery step to race over (CodeRabbit, PR #1306: a gate that is a file to create and remove needs its own
+#     stale-gate recovery, which raced as the run lock's had).  The gate file lives in the local temp folder, never
+#     removed, keyed by the lock's path: OS locks are per machine, and coordination BETWEEN machines is the run
+#     lock's own rule (another host's lock is respected for 12 hours).
+
+
+def _gate_path(path):
+    import hashlib
+    import tempfile
+    key = hashlib.sha256(os.path.abspath(path).lower().encode("utf-8")).hexdigest()[:16]
+    return os.path.join(tempfile.gettempdir(), "stanpumpR-runlock-%s.gate" % key)
+
+
+def _hold_gate(path, wait):
+    """An open file holding the OS lock on `path`'s gate, or None after `wait` seconds."""
+    deadline = time.time() + wait
+    f = open(_gate_path(path), "a+")
+    while True:
+        try:
+            if os.name == "nt":
+                import msvcrt
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return f
+        except OSError:
+            if time.time() > deadline:
+                f.close()
+                return None
+            time.sleep(0.1)
+
+
+def _release_gate(f):
+    try:
+        if os.name == "nt":
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+    finally:
+        f.close()
+
+
+def _create_whole(path, text):
+    """True when `path` was created holding `text`; False when it already exists."""
+    import socket
+    tmp = "%s.%d.%s.tmp" % (path, os.getpid(), socket.gethostname())
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text)
+    try:
+        if os.name == "nt":
+            os.rename(tmp, path)          # refuses an existing destination on Windows
+            return True
+        os.link(tmp, path)                # refuses an existing destination on POSIX
+        os.remove(tmp)
+        return True
+    except FileExistsError:
+        os.remove(tmp)
+        return False
+
+
+def take_run_lock(path, record, judged=None, wait=30):
+    """Take the run lock at `path`, holding `record` (a dict, as JSON).
+
+    `judged` is the lock's text when the caller read it and judged it stale (None when there was no lock).  Under the
+    OS gate the lock is taken only if it is absent, or still holds exactly `judged` (then it is replaced).  Returns
+    True when taken, False when another runner holds it or the gate stayed busy for `wait` seconds."""
+    import json
+    gate = _hold_gate(path, wait)
+    if gate is None:
+        return False
+    try:
+        if os.path.exists(path):
+            now = open(path, encoding="utf-8", errors="replace").read()
+            if judged is None or now != judged:
+                return False              # a live lock, or one another runner took since it was judged
+            os.remove(path)
+        return _create_whole(path, json.dumps(record))
+    finally:
+        _release_gate(gate)
+
+
 def git(*args, tree=None, check=False):
     """Run git in TREE (or `tree`) and return the completed process."""
     return subprocess.run(["git", "-C", tree or TREE] + list(args),

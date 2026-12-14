@@ -1029,6 +1029,13 @@ app_server <- function(input, output, session) {
       if (is.null(state$input$adjustToFFM)) {
         updateCheckboxInput(session, "adjustToFFM", value = FALSE)
       }
+      # A link made while one between-patient variability served clearance
+      # and volume (until 2026-12-13): its value is the volume's too
+      # (bayesVolumeFromLink(), R/bayesian-server.R)
+      linkVolumeVariability <- bayesVolumeFromLink(state$input)
+      if (!is.null(linkVolumeVariability)) {
+        updateSliderInput(session, "bayesVolumeVariability", value = linkVolumeVariability)
+      }
       # The Bayesian update's measured concentrations, read as untrusted
       # input like the tables, into the table in the format now shown
       restoredBayes <- restoredBayesObservations(state$values$bayes, drugDefaults()$Drug)
@@ -1122,10 +1129,37 @@ app_server <- function(input, output, session) {
   # a floor raised on it stays once the field is filled again, the rules only
   # raising a rate (Devin's and CodeRabbit's reviews of PR 1214); the profile
   # observer below applies them once the patient can be read
-  gasRules <- function(dt) {
+  #
+  # The ventilation ROW the rules last wrote, so that the row they wrote
+  # themselves follows a change of patient rather than only ever being raised
+  # (gasVentilationRow(); Shafer, 2026-12-13, asked whether it should be
+  # recomputed when the weight changes: "Yes").  NULL until they have written
+  # one here, so a row carried in by a link or typed before this session is
+  # never rewritten: nothing says it was theirs.
+  #
+  # `gasRules()` itself is free of side effects.  It reports what it wrote
+  # through `record`, and ONLY a caller that goes on to store the table it
+  # returns remembers that (gasRulesStored()).  A diagnostic that calls the
+  # rules and throws the table away must not advance the record: doing so let
+  # a mere validity check consume a patient change, so that applying a draft
+  # afterwards kept the old rate (Devin's and CodeRabbit's findings on PR
+  # 1307).  A write to the DRAFT does not record either: the draft may be
+  # discarded, and the rules run again against the committed table on Apply.
+  gasRulesWrote <- NULL
+  gasRules <- function(dt, record = NULL) {
     body <- gasVentilationBody()
     if (is.null(body)) return(dt)
-    applyGasTableRules(dt, gasVentilationWeight(), gasRuleAltitude(), gasRuleReference(), body = body)
+    applyGasTableRules(dt, gasVentilationWeight(), gasRuleAltitude(), gasRuleReference(),
+                       body = body, written = gasRulesWrote, record = record)
+  }
+  # Run the rules and remember what they wrote, for a caller that stores the
+  # table.  `store` is given the fixed table and answers whether it kept it: a
+  # table refused for want of room leaves the record where it was.
+  gasRulesStored <- function(dt, store) {
+    record <- new.env(parent = emptyenv())
+    fixed <- gasRules(dt, record)
+    if (isTRUE(store(fixed))) gasRulesWrote <<- record$wrote
+    invisible(fixed)
   }
 
   # Altitude for the gas rules (ensureGasAir() adds oxygen with the air at
@@ -1176,12 +1210,18 @@ app_server <- function(input, output, session) {
       showNotification(DOSE_TABLE_UNAPPLIED_MESSAGE, type = "warning", duration = 10)
       return(FALSE)
     }
-    dt <- doseTableWithinLimit(gasRules(dt))
-    if (is.null(dt)) {
+    kept <- FALSE
+    gasRulesStored(dt, function(fixed) {
+      fixed <- doseTableWithinLimit(fixed)
+      if (is.null(fixed)) return(FALSE)
+      doseTable(fixed)
+      kept <<- TRUE
+      TRUE
+    })
+    if (!kept) {
       showDoseTableFull()
       return(FALSE)
     }
-    doseTable(dt)
     TRUE
   }
 
@@ -1201,7 +1241,16 @@ app_server <- function(input, output, session) {
     # (Devin's review of PR 1167)
     gasRuleStart()
     if (is.null(dt) || !any(isGasDrug(dt$Drug))) return(NULL)
-    if (identicalTable(gasRules(dt), dt)) return(NULL)
+    fixed <- gasRules(dt)
+    if (identicalTable(fixed, dt)) return(NULL)
+    # ... and only where the rules' table CANNOT be stored, which is what this
+    # message is about.  Any other difference is one of theirs still to be
+    # written: the patient observer defers while the grid holds unapplied
+    # edits, and since the ventilation row follows the patient every change of
+    # weight leaves such a difference, which read as a full table and stopped
+    # the simulation until the edits were applied or undone (CodeRabbit on PR
+    # 1307, the half of its finding that outlived the record fix).
+    if (!is.null(doseTableWithinLimit(fixed))) return(NULL)
     sprintf(paste("An inhaled agent needs its oxygen and ventilation rows, and the dose table,",
                   "which holds at most %d doses, has no room for them. Delete some doses."),
             MAX_DOSE_ROWS - 1L)
@@ -1212,7 +1261,8 @@ app_server <- function(input, output, session) {
     # Suggest Dosing, restoring a bookmark -- passes through here, so this is
     # where the gas rules (see applyGasTableRules()) are enforced.  Fixing the
     # table sets doseTable() again, which brings this observer straight back.
-    fixed <- gasRules(doseTable())
+    record <- new.env(parent = emptyenv())
+    fixed <- gasRules(doseTable(), record)
     if (!identicalTable(fixed, doseTable())) {
       # The dialogs' tables arrive with the rules applied and within the row
       # limit (commitDoseTable()); a link's table (restoredDoseTable() keeps
@@ -1221,6 +1271,7 @@ app_server <- function(input, output, session) {
       # would cost the grid and the plot.
       fixed <- doseTableWithinLimit(fixed)
       if (!is.null(fixed)) {
+        gasRulesWrote <<- record$wrote
         doseTable(fixed)
         return()
       }
@@ -1261,17 +1312,16 @@ app_server <- function(input, output, session) {
     # fall back to the weight alone, and a floor raised on it stays after the
     # field is filled again, the rules only raising a rate (Devin's review of
     # PR 1214)
-    body <- gasVentilationBody()
-    if (is.null(body)) return()
-    fixed <- applyGasTableRules(dt, gasVentilationWeight(), gasRuleAltitude(), gasRuleReference(),
-                         body = body)
-    if (identicalTable(fixed, dt)) return()
-    fixed <- doseTableWithinLimit(fixed)
-    if (!is.null(fixed)) {
-      said <- gasRulesChangeText(dt, fixed)
-      doseTable(fixed)
+    if (is.null(gasVentilationBody())) return()
+    gasRulesStored(dt, function(fixed) {
+      if (identicalTable(fixed, dt)) return(TRUE)   # nothing to write, record stands
+      within <- doseTableWithinLimit(fixed)
+      if (is.null(within)) return(FALSE)            # no room: the record stands too
+      said <- gasRulesChangeText(dt, within)
+      doseTable(within)
       if (!is.null(said)) showNotification(said, type = "message", duration = 15)
-    }
+      TRUE
+    })
   }, ignoreInit = TRUE)
 
   observe({
@@ -1759,7 +1809,12 @@ app_server <- function(input, output, session) {
                              gestationalAge = gestationalAge(),
                              albumin = albumin(),
                              ast = ast(),
-                             factorBaselines = factorBaselines())
+                             factorBaselines = factorBaselines(),
+                             # So a bound is reported in the unit the box
+                             # is showing (covariateRangeMessage())
+                             ageUnit = ageUnit(),
+                             weightUnit = weightUnit(),
+                             heightUnit = heightUnit())
     }, name = "testCovariates() reactive")
   })
 
@@ -2299,6 +2354,7 @@ app_server <- function(input, output, session) {
       result <- bayesianUpdateDrugs(
         fitPriors, DT, eventTableClean(), observations,
         pkVariability = bayes$pkVariability(),
+        volumeVariability = bayes$volumeVariability(),
         residualVariability = bayes$residualVariability(),
         rebuild = function(drug, individual) {
           drugPK(DT[DT$Drug == drug, , drop = FALSE], individual = individual,
@@ -4634,7 +4690,16 @@ app_server <- function(input, output, session) {
                                        gestationalAge = gestationalAge(),
                                        albumin = albumin(),
                                        ast = ast(),
-                                       factorBaselines = factorBaselines())
+                                       factorBaselines = factorBaselines(),
+                                       # The units the boxes are showing, as
+                                       # the Patient Profile's own check
+                                       # reports in: this said "between 20
+                                       # and 250 cm" to someone typing
+                                       # inches (Devin and CodeRabbit on PR
+                                       # 1304)
+                                       ageUnit = ageUnit(),
+                                       weightUnit = weightUnit(),
+                                       heightUnit = heightUnit())
           if (!isTRUE(ok)) blocked <- if (is.null(covariateProblem)) "the Patient Profile is out of range." else covariateProblem
         }
         if (!is.null(blocked)) {
@@ -4910,32 +4975,13 @@ app_server <- function(input, output, session) {
 
   observeEvent(input$editThresholds, {
     drugThresholdsTrigger$trigger()
-    showModal(
-      modalDialog(
-        title = "Drug Thresholds",
-        p("Set the threshold concentration for each drug."),
-        p(class = "small text-muted",
-          "Inhaled agents are in %, shown for this patient's age at 37 \u00b0C; the plot moves them with body temperature as MAC moves. The MAC row is in MAC equivalents (multiples of the age-adjusted MAC)."),
-        # identical() and isTRUE(): either value, not as a browser sends it,
-        # stopped this observer and ended the session (Carbon's UI audit,
-        # 2026-11-14, F6E)
-        if (identical(input$normalization, NORMALIZE_NONE))
-          checkboxInput("showThresholdModal", "Show time until threshold",
-                        value = isTRUE(input$showThreshold)),
-        shinycssloaders::withSpinner(uiOutput("editThresholdsUI")),
-        br(),
-        actionButton("thresholdEditsOK", "Apply", class = "btn-primary"),
-        tags$button(
-          type = "button",
-          class = "btn float-right",
-          `data-bs-dismiss` = "modal",
-          "Cancel"
-        ),
-        footer = NULL,
-        easyClose = TRUE,
-        size = "s"
-      )
-    )
+    # identical() and isTRUE(): either value, not as a browser sends it,
+    # stopped this observer and ended the session (Carbon's UI audit,
+    # 2026-11-14, F6E)
+    showModal(drugThresholdsModal(
+      showBox = identical(input$normalization, NORMALIZE_NONE),
+      showThreshold = isTRUE(input$showThreshold)
+    ))
   })
 
   output$editThresholdsUI <- renderUI({

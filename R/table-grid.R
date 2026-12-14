@@ -9,15 +9,61 @@
 # grid-funs.js holds what the grids share with R (validateTime(),
 # validateDose(), the messages); dose-grid.js the dose grid; table-grid.js the
 # dialogs' grid.
+GRID_DEPENDENCY_SCRIPTS <- c("grid-funs.js", "dose-grid.js", "table-grid.js")
+GRID_DEPENDENCY_STYLESHEET <- "grids.css"
+
 gridDependency <- function() {
   htmltools::htmlDependency(
     name = "stanpumpr-grids",
-    version = as.character(utils::packageVersion("stanpumpR")),
+    version = gridDependencyVersion(),
     src = system.file("www", package = "stanpumpR"),
-    script = c("grid-funs.js", "dose-grid.js", "table-grid.js"),
-    stylesheet = "grids.css",
+    script = GRID_DEPENDENCY_SCRIPTS,
+    stylesheet = GRID_DEPENDENCY_STYLESHEET,
     all_files = FALSE
   )
+}
+
+# The version and the files' own checksums, as the browser caches them by.
+# NUMBERS, not the checksums' hex: htmltools resolves a dependency through
+# numeric_version(), so a version with a letter in it stops every page that
+# draws a grid (caught by test-table-grid.R's own render).  Seven hex
+# digits a file, which is under the 2^31 a version component may hold.
+gridVersionFrom <- function(version, sums) {
+  if (!length(sums) || anyNA(sums)) return(version)
+  parts <- suppressWarnings(strtoi(substr(sums, 1, 7), 16L))
+  if (anyNA(parts)) return(version)
+  paste(c(version, parts), collapse = ".")
+}
+
+# What a browser caches the grids' files by.
+#
+# The version goes in the URL the browser fetches, so a version that does
+# not change when the files do is a stale copy waiting to happen.  It was
+# the PACKAGE version, which is the same at every merge, and the files are
+# served with Last-Modified and NO Cache-Control, so a browser applies
+# heuristic freshness -- a tenth of the file's age -- and may use an old
+# copy without asking.  Measured on 2026-12-13: a page served a grids.css
+# without a rule that had just been added, which is how the Drug Thresholds
+# fix came to look as though it had not arrived.  New HTML with old CSS or
+# JS is the hazard, and it reaches every front-end change, not only that
+# one: the HTML is never cached, so a change that moves behaviour from the
+# R side into these files lands half-applied until the cache expires
+# (Shafer, 2026-12-13: "Yes, fix the caching risk for grids.css").
+#
+# The files' own checksums answer it: the URL changes exactly when a file
+# does, and not otherwise.  Read once for the process, an installed file
+# not changing under a running app.
+gridDependencyVersion <- function() {
+  if (!is.null(.sprglobals$gridDependencyVersion))
+    return(.sprglobals$gridDependencyVersion)
+  version <- as.character(utils::packageVersion("stanpumpR"))
+  www <- system.file("www", package = "stanpumpR")
+  sums <- if (!nzchar(www)) NA_character_ else tryCatch(
+    unname(tools::md5sum(file.path(www, c(GRID_DEPENDENCY_SCRIPTS, GRID_DEPENDENCY_STYLESHEET)))),
+    error = function(e) NA_character_)
+  out <- gridVersionFrom(version, sums)
+  .sprglobals$gridDependencyVersion <- out
+  out
 }
 
 # One column of a table grid.
@@ -50,6 +96,23 @@ tableColumn <- function(name, label = name,
 # and removed (Shift+F10, the context-menu key or a right click), up to
 # `maxRows`.  `label` names the grid to a screen reader (its caption), which
 # is also told the keys.
+#
+# `height` is the grid's own scroll container's limit, carried as the custom
+# property --table-grid-max-height, which grids.css applies to
+# .table-grid-scroll: the grid must have ONE scroller, not two.  Until
+# 2026-12-13 this div scrolled as well, so a long grid had the browser's
+# vertical scrollbar twice over, the TABLE sized itself to the inner box's
+# full width, and its last column's right 13 px sat under the inner
+# scrollbar.  In the Drug Thresholds dialog, whose numbers are right
+# aligned, that strip is where the value's last characters are: propofol's
+# "1" was invisible, diazepam's "606" read "60" and vecuronium's "110" read
+# "11" -- the dialog a clinician opens to READ the thresholds displayed a
+# different number from the one it holds (Gemini's round-3 soak audit,
+# F-10, carried as "clipping" through two rounds; measured here at 1280x712
+# as 13 px of 89, and 0 px with one scroller).  The header, sticky inside
+# the inner box while the outer was what scrolled, also left the dialog
+# altogether on a wheel scroll (measured 2,000 px out of view; no auditor
+# reported it).
 tableGridInput <- function(inputId, columns, data, tag = NULL, rowMenu = FALSE,
                            maxRows = MAX_DOSE_ROWS - 1L, height = NULL, label = "Table") {
   rows <- lapply(seq_len(NROW(data)), function(i) {
@@ -67,7 +130,7 @@ tableGridInput <- function(inputId, columns, data, tag = NULL, rowMenu = FALSE,
   htmltools::tagList(gridDependency(), htmltools::tags$div(
     id = inputId,
     class = "stanpumpr-table-grid",
-    style = if (!is.null(height)) sprintf("max-height:%dpx;overflow-y:auto", as.integer(height)),
+    style = if (!is.null(height)) sprintf("--table-grid-max-height:%dpx", as.integer(height)),
     `data-spec` = as.character(jsonlite::toJSON(spec, auto_unbox = TRUE, null = "null"))
   ))
 }
@@ -156,6 +219,44 @@ thresholdGridColumns <- function() {
   list(
     tableColumn("Drug", type = "readonly"),
     tableColumn("Threshold", type = "number", width = 90)
+  )
+}
+
+# The Drug Thresholds dialog (app_server()'s input$editThresholds), whose
+# grid is thresholdGridColumns() and whose Apply is input$thresholdEditsOK.
+# `showBox` offers the Show time until threshold box, which the dialog has
+# only without normalization; `showThreshold` is its value.
+#
+# It is the ordinary width, not modalDialog()'s "s", which is 350 px and
+# left the Drug cell 209 px: of the library's 506 rows two run past it,
+# levodopaEntacaponeIntestinalGel at 31 characters and
+# vancomycinKidneyTransplant at 26, so the dialog cut the NAME of the drug
+# whose threshold was being read (Devin's round-3 soak audit, finding 5,
+# raised by Gemini in round 2).  At the ordinary 500 px the longest name
+# needs 252 px of the 352 the cell then holds, measured in the browser at
+# 1280x712, so every name in the library fits.  The Edit events dialog was
+# widened for the same reason (Shafer, 2026-12-04, "Physiology" drawn a
+# letter to a line).
+drugThresholdsModal <- function(showBox, showThreshold) {
+  modalDialog(
+    title = "Drug Thresholds",
+    p("Set the threshold concentration for each drug."),
+    p(class = "small text-muted",
+      "Inhaled agents are in %, shown for this patient's age at 37 \u00b0C; the plot moves them with body temperature as MAC moves. The MAC row is in MAC equivalents (multiples of the age-adjusted MAC)."),
+    if (isTRUE(showBox))
+      checkboxInput("showThresholdModal", "Show time until threshold",
+                    value = isTRUE(showThreshold)),
+    shinycssloaders::withSpinner(uiOutput("editThresholdsUI")),
+    br(),
+    actionButton("thresholdEditsOK", "Apply", class = "btn-primary"),
+    tags$button(
+      type = "button",
+      class = "btn float-right",
+      `data-bs-dismiss` = "modal",
+      "Cancel"
+    ),
+    footer = NULL,
+    easyClose = TRUE
   )
 }
 

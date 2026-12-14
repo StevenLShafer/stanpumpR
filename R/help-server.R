@@ -64,9 +64,31 @@ helpServer <- function(input, output, session, doseTable, eventTable, drugDefaul
     helpSidebarNav(registry(), helpPage())
   })
 
+  # The Physiology page's four simulated tables are a minute of gas-engine
+  # runs.  A render must not build them -- that minute belongs to every
+  # session on the worker, R being single-threaded -- so the page renders
+  # with a note in their place and again when the background build lands
+  # (withPhysiologyTablesDeferred(), helpPhysiologyTablesSlice()).
+  physiologyTablesReady <- reactiveVal(helpPhysiologyTablesBuilt())
+  startPhysiologyTables <- function() {
+    if (isTRUE(isolate(physiologyTablesReady()))) return(invisible())
+    helpPhysiologyTablesSlice(onDone = function(built) {
+      if (!session$isClosed()) physiologyTablesReady(TRUE)
+    })
+    invisible()
+  }
+
   output$help_content <- renderUI({
+    # Render again once the tables are there
+    physiologyTablesReady()
     outputComments("Rendering help page", helpPage(), level = DEBUG_LEVEL_VERBOSE)
-    helpPageUI(helpPage(), drugDefaults())
+    withPhysiologyTablesDeferred(helpPageUI(helpPage(), drugDefaults()))
+  })
+
+  # The page can be opened without the Help tab being opened first: "More
+  # about the sliders" selects it, and so does a ?help= deep link.
+  observeEvent(helpPage(), {
+    if (identical(helpPage(), HELP_PHYSIOLOGY_PAGE)) startPhysiologyTables()
   })
 
   # One string of at most the box's maxlength: a vector sent for it put a
@@ -96,8 +118,15 @@ helpServer <- function(input, output, session, doseTable, eventTable, drugDefaul
       else if (!session$isClosed()) fullIndex(TRUE)
     })
   }
+  # The Physiology page's four simulated tables are built the same way and
+  # from the same moment: where no deploy workflow shipped them, the first
+  # visitor to that page waited about a minute for them, and so did every
+  # other session on the worker (helpPhysiologyTablesSlice()).
   observeEvent(input[[navId]], {
-    if (identical(input[[navId]], "Help")) buildFullIndex()
+    if (identical(input[[navId]], "Help")) {
+      buildFullIndex()
+      startPhysiologyTables()
+    }
   })
 
   output$help_search_results <- renderUI({

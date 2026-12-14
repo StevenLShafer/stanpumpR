@@ -688,7 +688,13 @@ helpSearchIndexBuild <- function(onDone = NULL, slice = HELP_SEARCH_SLICE_SECOND
       while (i <= nrow(index)) {
         id <- index$id[i]
         text[i] <<- tryCatch(
-          helpPageSearchText(id, drugDefaults, scenarios),
+          # Not inside a slice of this: the Physiology page's four tables
+          # are a minute of gas-engine runs, and this would do the lot in
+          # one slice.  They are indexed as the note that stands in for
+          # them, so a search for one of their NUMBERS does not find that
+          # page; its prose, its headings and its title are indexed as
+          # ever (Devin's review of PR 1299).
+          withPhysiologyTablesDeferred(helpPageSearchText(id, drugDefaults, scenarios)),
           error = function(e) {
             message("Help search: page ", id, " was indexed without its text: ",
                     conditionMessage(e))

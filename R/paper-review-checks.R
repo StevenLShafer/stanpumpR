@@ -1229,8 +1229,8 @@ paperReviewBolusAmount <- function(extraction, regimenId, concUnits, reference,
 {
   none <- list(amount = NA_real_, note = "")
   regimen <- paperReviewRegimen(extraction, regimenId)
-  if (is.null(regimen) || length(regimen$doses) != 1) return(none)
-  d <- regimen$doses[[1]]
+  d <- paperReviewSingleDose(regimen)
+  if (is.null(regimen) || is.null(d)) return(none)
   mg <- c(g = 1000, mg = 1, mcg = 1e-3, ng = 1e-6)[d$mass_unit %or% "other"]
   if (is.na(mg)) return(none)
   amountMg <- d$amount * mg * if (identical(d$per_kg, "yes")) reference$weight else 1
@@ -1264,7 +1264,9 @@ paperReviewBolusAmount <- function(extraction, regimenId, concUnits, reference,
 #' @keywords internal
 paperReviewRegimenRoutable <- function(regimen, drug)
 {
-  routes <- unique(vapply(regimen$doses %or% list(), function(d) d$route %or% "other", character(1)))
+  if (!length(paperReviewModelledDoses(regimen)))
+    return(list(ok = FALSE, why = "This regimen doses no drug this paper models."))
+  routes <- unique(vapply(paperReviewModelledDoses(regimen), function(d) d$route %or% "other", character(1)))
   extravascular <- setdiff(routes, c("iv_bolus", "iv_infusion"))
   if (length(extravascular) == 0) return(list(ok = TRUE, why = ""))
   if (all(extravascular %in% names(PAPER_REVIEW_ROUTE_SUFFIX)) && !paperReviewNeedsAbsorption(regimen))
@@ -1285,13 +1287,17 @@ paperReviewRegimenRoutable <- function(regimen, drug)
 # mean absorption time 1/ka and the lag for an extravascular dose.
 paperReviewRegimenMRT <- function(regimen, drug, mrtIV)
 {
-  routes <- vapply(regimen$doses %or% list(), function(d) d$route %or% "other", character(1))
+  routes <- vapply(paperReviewModelledDoses(regimen), function(d) d$route %or% "other", character(1))
+  # No dose of the modelled drug is no residence time of it: all() of an
+  # empty set is TRUE, which read such a regimen as intravenous and returned
+  # the disposition's own MRT as though it matched (CodeRabbit, PR 1295).
+  if (!length(routes)) return(NA_real_)
   if (all(routes %in% c("iv_bolus", "iv_infusion"))) return(mrtIV)
   if (!paperReviewNeedsAbsorption(regimen)) {
     # A constant extravascular input enters the apparent disposition
     # directly; the printed MRT includes its mean input time, half its
     # duration.  Without one input of known duration it is not known.
-    doses <- regimen$doses %or% list()
+    doses <- paperReviewModelledDoses(regimen)
     if (length(doses) != 1) return(NA_real_)
     d <- doses[[1]]
     duration <- paperReviewNum(d$duration) * paperReviewMinutes(d$time_units %or% "min")
@@ -1991,6 +1997,28 @@ paperReviewClaudeNotes <- function(extraction)
 paperReviewRun <- function(extraction)
 {
   extraction <- paperReviewSexValues(paperReviewNameRegimens(paperReviewCanonicalGroups(extraction)))
+  # A paper that models more than one drug is refused before anything is
+  # built from it (Steven L. Shafer, 2026-12-13: "A paper with 2 drugs needs
+  # to be rejected by single paper review, on the basis that only single
+  # drugs are validated. A paper with multiple drugs modeled (very rare)
+  # would need a very careful validation to be sure the PK values aren't
+  # mixed. Perhaps it should be rejected with a note requesting that the
+  # user send me the paper").  Everything downstream -- the model built
+  # from the parameters, the identifiability check, the figures, the dose
+  # table -- assumes one drug and one analyte, and the schema has one of
+  # each; several models are for one drug in several POPULATIONS.
+  several <- paperReviewSeveralDrugs(extraction)
+  if (length(several) > 1) {
+    # Nothing of the model is built: not the drug, not the identifiability,
+    # not a check.  The reference patient is the extraction's own printed
+    # population and costs nothing, and the tab reads it to fill the patient
+    # boxes.  The tab's other affordances are refused on severalDrugs
+    # (R/paper-review-app.R): no simulation, no Load regimen.
+    return(list(extraction = extraction,
+                reference = paperReviewReferencePatient(extraction),
+                severalDrugs = several,
+                findings = paperReviewClaudeNotes(extraction)))
+  }
   # No pharmacokinetic model (a regression on awakening time, a response
   # surface of doses, a classifier of train-of-four curves): the checks of a
   # model would report the paper for failing to close one it never claimed
@@ -2108,6 +2136,43 @@ paperReviewGroups <- function(extraction)
   g <- c(g, vapply(Filter(is.list, extraction$published_models %or% list()),
                    function(p) p$group %or% "", ""))
   unique(g[nzchar(g)])
+}
+
+#' The drugs a paper reports pharmacokinetic parameters for
+#'
+#' From the extraction's own \code{drug$drugs_modelled}, which names every
+#' one; a reply that leaves it out, or names one, is a paper of one drug,
+#' which is what every reply said before the field existed.  Blank and
+#' repeated names are dropped, and the comparison ignores case and
+#' surrounding space, so "Sugammadex" and "sugammadex " are one drug.
+#'
+#' A substance that is only dosed is not among them: that is the doses'
+#' \code{other_drug} (paperReviewModelledDoses()).
+#'
+#' @param extraction the extraction
+#' @returns the drugs' names as the paper gives them, without repeats
+#' @keywords internal
+paperReviewSeveralDrugs <- function(extraction)
+{
+  drugs <- if (is.list(extraction)) extraction$drug[["drugs_modelled"]] else NULL
+  if (is.list(drugs)) drugs <- unlist(drugs, use.names = FALSE)
+  if (!is.character(drugs) || !length(drugs)) return(character(0))
+  drugs <- trimws(drugs[!is.na(drugs)])
+  drugs <- drugs[nzchar(drugs)]
+  drugs[!duplicated(tolower(drugs))]
+}
+
+#' What the tab says about a paper that models more than one drug
+#' @param drugs paperReviewSeveralDrugs()
+#' @returns one string
+#' @keywords internal
+paperReviewSeveralDrugsMessage <- function(drugs)
+{
+  paste0("This paper reports a pharmacokinetic model for more than one drug (",
+         paste(drugs, collapse = ", "),
+         "). Single Paper Review checks one drug at a time, which is what it is ",
+         "validated for, so it has not built a model from this paper. Please send ",
+         "the paper to ", PAPER_REVIEW_CONTACT_EMAIL, " and it will be looked at by hand.")
 }
 
 #' One model's part of an extraction
@@ -2412,7 +2477,7 @@ paperReviewFigureRoles <- function(f, extraction, normalized = FALSE)
   routes <- lapply(ids, function(id) {
     r <- if (is.na(id)) NULL else paperReviewRegimen(extraction, id)
     if (is.null(r)) return(NULL)
-    vapply(r$doses %or% list(), function(d) d$route %or% "other", "")
+    vapply(paperReviewModelledDoses(r), function(d) d$route %or% "other", "")
   })
   isEV <- function(rt) rt %in% names(PAPER_REVIEW_ROUTE_SUFFIX)
   extravascular <- any(vapply(routes, function(rt) is.null(rt) || any(isEV(rt)), logical(1)))

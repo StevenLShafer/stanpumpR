@@ -18,7 +18,9 @@ bayesianUpdateDrugs(
   maximum = NULL,
   timeLimit = BAYES_MAX_SECONDS,
   jointPasses = BAYES_JOINT_PASSES,
-  jointTolerance = BAYES_JOINT_TOLERANCE
+  jointTolerance = BAYES_JOINT_TOLERANCE,
+  volumeVariability = if (missing(pkVariability)) BAYES_VOLUME_VARIABILITY_DEFAULT else
+    pkVariability
 )
 }
 \arguments{
@@ -31,8 +33,11 @@ bayesianUpdateDrugs(
 \item{observations}{measured concentrations: \code{Drug}, \code{Time} (minutes) and
 \code{Concentration} in the drug's plotted units (bayesianObservations())}
 
-\item{pkVariability}{the PK variability, percent (coefficient of variation
-of clearance and volume about the model's)}
+\item{pkVariability}{the between-patient variability of clearance, percent
+(the coefficient of variation of the clearance factor about the model's;
+the name is from when one value served clearance and volume, and the
+panel's slider keeps its input ID, bayesPKVariability, so that a link
+made then still reads)}
 
 \item{residualVariability}{the residual variability, percent: the spread
 of a measurement about the individual's prediction (assay, timing and
@@ -64,6 +69,14 @@ drug not finished by then is not updated}
 \item{jointPasses, jointTolerance}{with the antiseizure interactions on, the
 most rounds of updates, and the relative change in every estimate below
 which they stop (\code{BAYES_JOINT_PASSES}, \code{BAYES_JOINT_TOLERANCE})}
+
+\item{volumeVariability}{the between-patient variability of volume,
+percent (of the volume factor, which moves every volume and
+intercompartmental clearance).  Appended, so a call that gives the
+variabilities by position reads as it did; and a call that gives
+\code{pkVariability} without it uses that value for volume too, as every call
+did before the two were separate (2026-12-13).  With neither,
+\code{BAYES_VOLUME_VARIABILITY_DEFAULT}.}
 }
 \value{
 a list: \code{drugs}, updated; \code{fits}, one per updated drug (with its

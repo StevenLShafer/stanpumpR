@@ -13,12 +13,13 @@ bayesianObjective(eta, measured, predicted, omega, sigma)
 
 \item{predicted}{the predictions at the same times, for \code{eta}}
 
-\item{omega}{the PK variability, log scale (bayesianSD())}
+\item{omega}{the between-patient variabilities of clearance and volume, log
+scale (bayesianSD()): two values, or one for both}
 
 \item{sigma}{the residual variability, log scale}
 }
 \value{
-sum(eta^2) / omega^2 + sum((log(measured) - log(predicted))^2) /
+sum((eta / omega)^2) + sum((log(measured) - log(predicted))^2) /
 sigma^2; Inf where a prediction is not a positive number
 }
 \description{

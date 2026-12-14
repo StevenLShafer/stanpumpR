@@ -199,3 +199,15 @@ table.table-grid td input[readonly] {
 .table-grid-scroll {
   position: relative;
 }
+/* The grid's ONE scroller.  tableGridInput(height =) sets the custom
+   property on the grid's outer div and the limit is applied HERE, to the
+   element that scrolls, so that a long grid has one vertical scrollbar and
+   the table (width: 100%) is sized to what is visible.  With the limit on
+   the outer div there were two, and the table overhung the inner one by its
+   width: the last column's right 13 px sat under the scrollbar, which on a
+   right-aligned number is where its last digits are (Gemini's round-3 soak
+   audit, F-10).  The sticky header is sticky in this element too, so it
+   stays only while this is the element that scrolls. */
+.stanpumpr-table-grid > .table-grid-scroll {
+  max-height: var(--table-grid-max-height, none);
+}

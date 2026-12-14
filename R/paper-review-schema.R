@@ -235,6 +235,14 @@ paperReviewSchema <- function()
     )),
     drug = schemaObject(list(
       name                = schemaString("The drug as the paper names it."),
+      drugs_modelled      = schemaArray(schemaString(), paste(
+        "EVERY drug this paper reports pharmacokinetic PARAMETERS for -- a volume, a",
+        "clearance, a rate constant, or a model fitted to its concentrations -- as the",
+        "paper names them. Usually one, and then this is that one drug.",
+        "A substance that is only DOSED is NOT one of them: a co-administered drug, a",
+        "reversal agent, a probe, a premedication; name those on the doses' other_drug.",
+        "One drug modelled in several populations is still ONE drug.",
+        "A metabolite whose own disposition the paper fits IS one.")),
       analyte             = schemaString("What was measured: parent, metabolite, enantiomer, total or unbound."),
       matrix              = schemaString("Plasma, serum, whole blood, ..., and arterial or venous if stated."),
       concentration_units = schemaEnum(PAPER_REVIEW_CONCENTRATION_UNITS),
@@ -307,6 +315,14 @@ paperReviewSchema <- function()
         route        = schemaEnum(PAPER_REVIEW_ROUTES),
         time         = schemaNumber("Start time."),
         amount       = schemaNumber("The amount, or the rate for an infusion, as the paper doses it."),
+        other_drug   = schemaString(paste(
+          "The substance dosed, as the paper names it, when it is NOT the drug whose",
+          "concentrations this paper models: a co-administered drug, a reversal agent, a",
+          "probe, a premedication. EMPTY when the dose is the modelled drug itself.",
+          "A study of sugammadex that gives rocuronium 0.6 mg/kg and then sugammadex",
+          "2 mg/kg names rocuronium here on the first dose and leaves this empty on the",
+          "second. Every dose a regimen states belongs in the list; this field is how a",
+          "dose of another substance is told apart from the modelled drug's own.")),
         analyte_fraction = schemaNullable(schemaNumber(paste(
           "When the dose is not the measured analyte itself (a prodrug, a salt, a",
           "different moiety): the fraction of the dosed amount that becomes the",

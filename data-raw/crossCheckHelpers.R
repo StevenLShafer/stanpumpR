@@ -89,7 +89,14 @@ DRUG_SYNONYMS <- c(
   valproicacid = "valproate", sodiumvalproate = "valproate",
   oxybate = "ghb", sodiumoxybate = "ghb", gammahydroxybutyrate = "ghb",
   ecstasy = "mdma", magnesium = "magnesiumsulfate", caffeine = "caffeineneonatal",
-  unfractionatedheparin = "heparin", ufh = "heparin"
+  unfractionatedheparin = "heparin", ufh = "heparin",
+  # The standard half-life recombinant factor VIII products, which
+  # R/drugs_factorVIII.R models as one drug (Allard 2020, eight factors VIII);
+  # nlmixr2lib files them under their INNs.  The extended half-life products
+  # (efanesoctocog, turoctocog alfa pegol, lonoctocog alfa) are other drugs
+  # and stay apart (2026-12-13).
+  octocogalfa = "factorviii", moroctocog = "factorviii", moroctocogalfa = "factorviii",
+  turoctocogalfa = "factorviii"
 )
 
 # The base names a library drug answers to: its own name in lower case, and

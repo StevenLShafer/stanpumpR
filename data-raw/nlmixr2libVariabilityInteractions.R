@@ -1,0 +1,574 @@
+# Variability and drug interactions in nlmixr2lib: leads for stanpumpR.
+#
+# A companion to data-raw/nlmixr2libCrossCheck.R, run after it, against the
+# same nlmixr2lib clone.  It reads nlmixr2lib's DATA only and none of its code:
+# the model files are parsed, and only literal values are evaluated
+# (docs/nlmixr2lib/README.md).  It answers two more questions:
+#
+#   4. Variability.  For each model of a drug in stanpumpR's Drug Library, the
+#      between-subject (IIV) and between-occasion (IOV) variances and the
+#      residual error that nlmixr2lib transcribed, and whether stanpumpR's
+#      digest card for the paper already records the paper's own variability
+#      (the card's "### Variability" section; papers/digests/README.md, the
+#      rule of 2026-12-09).  (variability.csv, one row per term)
+#   5. Interactions.  Every covariate that is another drug given with the
+#      modelled one (a co-medication, an inhibitor or an inducer), the
+#      parameters it acts on, the estimates nlmixr2lib transcribed and the
+#      model() line that applies them.  (interactions.csv, one row per
+#      co-medication covariate of a model)
+#
+# Every number here is a LEAD, never a value for a model.  A variance or an
+# interaction enters stanpumpR only after it has been read in the paper itself,
+# with the table or page cited (AGENTS.md: "Other libraries' transcriptions
+# ... are leads").  The coefficient of variation given for a variance assumes
+# the eta enters exponentially on a log-named parameter (lcl + etalcl), which
+# is how nlmixr2lib writes most models; the model() line decides.
+#
+# Usage (base R only):
+#   LC_ALL=C Rscript --vanilla data-raw/nlmixr2libCrossCheck.R <clone> .
+#   LC_ALL=C Rscript --vanilla data-raw/nlmixr2libVariabilityInteractions.R <clone> .
+# It reads the cross-check's shared-papers.csv, candidate-papers.csv and
+# models-outside-library.csv for which model is of which drug, and rewrites
+# variability.csv, interactions.csv, larger-studies.csv,
+# paper-management-handoff.csv and variability-interactions.md.
+
+args <- commandArgs(trailingOnly = TRUE)
+if (length(args) < 1) stop("usage: nlmixr2libVariabilityInteractions.R <nlmixr2lib clone> [<stanpumpR repo>]")
+libDir <- normalizePath(args[1], mustWork = TRUE)
+repo <- normalizePath(if (length(args) >= 2) args[2] else ".", mustWork = TRUE)
+scriptDir <- dirname(normalizePath(sub("^--file=", "",
+  grep("^--file=", commandArgs(FALSE), value = TRUE)[1])))
+source(file.path(scriptDir, "crossCheckHelpers.R"))
+outDir <- file.path(repo, "docs", "nlmixr2lib")
+
+gitOne <- function(dir, format) {
+  out <- tryCatch(suppressWarnings(system2("git", c("-C", shQuote(dir), "log", "-1",
+                                                   shQuote(format)), stdout = TRUE,
+                                           stderr = FALSE)),
+                  error = function(e) character())
+  if (length(out) && nzchar(out[1])) out[1] else "?"
+}
+libCommit <- gitOne(libDir, "--format=%h %cs")
+repoCommit <- gitOne(repo, "--format=%h")
+
+# ---- reading a model file without running it ---------------------------------
+
+# Only literal values are evaluated (as in nlmixr2libCrossCheck.R): numbers,
+# strings, c(), list(), paste() and arithmetic.  Anything else is refused.
+SAFE_FUNCTIONS <- list(
+  c = c, list = list, paste = paste, paste0 = paste0, log = log, exp = exp,
+  sqrt = sqrt, `-` = `-`, `+` = `+`, `*` = `*`, `/` = `/`, `^` = `^`,
+  `(` = function(x) x, fixed = function(...) c(...), fix = function(...) c(...),
+  as.integer = as.integer, as.numeric = as.numeric,
+  logit = function(p) log(p / (1 - p)), expit = function(x) 1 / (1 + exp(-x)),
+  log10 = log10
+)
+safeEval <- function(expr) {
+  if (is.null(expr) || is.atomic(expr)) return(expr)
+  if (is.name(expr)) {
+    name <- as.character(expr)
+    if (name %in% c("TRUE", "FALSE", "T", "F")) return(name %in% c("TRUE", "T"))
+    if (name %in% c("NA", "NULL")) return(NULL)
+    if (name == "pi") return(pi)
+    if (name == "Inf") return(Inf)
+    stop("name ", name)
+  }
+  if (is.call(expr)) {
+    fn <- as.character(expr[[1]])[1]
+    if (!fn %in% names(SAFE_FUNCTIONS)) stop("call ", fn)
+    argList <- lapply(as.list(expr)[-1], function(a)
+      if (missing(a)) NULL else safeEval(a))
+    return(do.call(SAFE_FUNCTIONS[[fn]], argList))
+  }
+  stop("unsupported")
+}
+tryEval <- function(expr) tryCatch(safeEval(expr), error = function(e) NULL)
+
+isCallTo <- function(x, names) is.call(x) && as.character(x[[1]])[1] %in% names
+unfix <- function(x) if (isCallTo(x, c("fixed", "fix")) && length(x) >= 2) x[[2]] else x
+
+# The names on the left of a block omega (etalcl + etalvc ~ c(...)), in order.
+plusNames <- function(x) {
+  if (is.name(x)) return(as.character(x))
+  if (isCallTo(x, "+") && length(x) == 3) return(c(plusNames(x[[2]]), plusNames(x[[3]])))
+  character()
+}
+
+RESIDUAL_PATTERN <- "(^|_)(prop|add|exp|log|ln)Sd|^sigma|Sd_|^lprop|^ladd|^propSd|^addSd"
+
+readModel <- function(path) {
+  exprs <- tryCatch(parse(path, keep.source = TRUE), error = function(e) NULL)
+  if (is.null(exprs) || !length(exprs)) return(NULL)
+  lines <- readLines(path, warn = FALSE, encoding = "UTF-8")
+  fun <- exprs[[1]]
+  if (!is.call(fun) || length(fun) < 3) return(NULL)
+  fnDef <- fun[[3]]
+  if (!isCallTo(fnDef, "function")) return(NULL)
+  body <- fnDef[[3]]
+  bodyRefs <- attr(body, "srcref")
+  stmts <- as.list(body)[-1]
+  fields <- list()
+  iniBlock <- NULL
+  modelLines <- character()
+  for (i in seq_along(stmts)) {
+    s <- stmts[[i]]
+    if (isCallTo(s, c("<-", "=")) && is.name(s[[2]])) {
+      fields[[as.character(s[[2]])]] <- tryEval(s[[3]])
+    } else if (isCallTo(s, "ini")) {
+      iniBlock <- s[[2]]
+    } else if (isCallTo(s, "model") && !is.null(bodyRefs) && length(bodyRefs) >= i + 1) {
+      r <- bodyRefs[[i + 1]]
+      modelLines <- lines[r[1]:r[3]]
+    }
+  }
+  estimates <- list()
+  variability <- list()
+  if (isCallTo(iniBlock, "{")) {
+    refs <- attr(iniBlock, "srcref")
+    ini <- as.list(iniBlock)[-1]
+    for (k in seq_along(ini)) {
+      s <- ini[[k]]
+      if (!is.call(s)) next
+      lineNo <- if (!is.null(refs) && length(refs) >= k + 1) refs[[k + 1]][1] else NA
+      text <- if (is.na(lineNo)) "" else lines[lineNo]
+      label <- sub('.*label\\("([^"]*)"\\).*', "\\1", text)
+      if (identical(label, text)) label <- ""
+      if (isCallTo(s, c("<-", "=")) && is.name(s[[2]])) {
+        fixedEstimate <- isCallTo(s[[3]], c("fixed", "fix"))
+        rhs <- unfix(s[[3]])
+        if (isCallTo(rhs, "c") && length(rhs) %in% c(3, 4)) rhs <- rhs[[3]]
+        transform <- "none"
+        if (isCallTo(rhs, c("log", "logit")) && length(rhs) == 2) {
+          transform <- as.character(rhs[[1]])[1]
+          rhs <- rhs[[2]]
+        }
+        v <- tryEval(rhs)
+        estimates[[length(estimates) + 1]] <- data.frame(
+          parameter = as.character(s[[2]]),
+          printed = if (is.numeric(v) && length(v) == 1) v else NA_real_,
+          transform = transform, fixed = fixedEstimate, label = label,
+          stringsAsFactors = FALSE)
+      } else if (isCallTo(s, "~") && length(s) == 3) {
+        nm <- plusNames(s[[2]])
+        v <- tryEval(unfix(s[[3]]))
+        if (!length(nm) || !is.numeric(v)) next
+        fixed <- isCallTo(s[[3]], c("fixed", "fix"))
+        if (length(nm) == 1 && length(v) == 1) {
+          diag <- v
+          block <- FALSE
+        } else if (length(v) == length(nm) * (length(nm) + 1) / 2) {
+          # Lower triangle by rows: the diagonal is at 1, 3, 6, 10, ...
+          diag <- v[cumsum(seq_along(nm))]
+          block <- TRUE
+        } else next
+        variability[[length(variability) + 1]] <- data.frame(
+          term = nm, variance = diag, fixed = fixed, block = block,
+          blockOf = if (block) paste(nm, collapse = "+") else "",
+          stringsAsFactors = FALSE)
+      }
+    }
+  }
+  list(fields = fields,
+       estimates = if (length(estimates)) do.call(rbind, estimates) else NULL,
+       variability = if (length(variability)) do.call(rbind, variability) else NULL,
+       modelLines = modelLines)
+}
+
+# ---- which model is of which drug ---------------------------------------------
+
+readCsv <- function(name) utils::read.csv(file.path(outDir, name), stringsAsFactors = FALSE,
+                                          na.strings = "")
+shared <- readCsv("shared-papers.csv")
+candidatePapers <- readCsv("candidate-papers.csv")
+outside <- readCsv("models-outside-library.csv")
+drugOf <- rbind(
+  data.frame(model = shared$model, drug = shared$libraryDrug, inLibrary = TRUE,
+             card = shared$card, inUse = shared$closestModelOfPaper & shared$implementedDrug,
+             stringsAsFactors = FALSE),
+  data.frame(model = candidatePapers$model, drug = candidatePapers$libraryDrug,
+             inLibrary = TRUE, card = NA_character_, inUse = FALSE, stringsAsFactors = FALSE),
+  data.frame(model = outside$model, drug = outside$drug, inLibrary = FALSE,
+             card = NA_character_, inUse = FALSE, stringsAsFactors = FALSE))
+drugOf$inLibrary[is.na(drugOf$drug)] <- FALSE
+# The cross-check's closest model of a paper can be a fit in another species
+# (Oggianu 2023: the mouse fit matched more of trazodone's numbers than the
+# human fit stanpumpR uses).  Choose each paper's model among its human fits
+# (Devin's review of PR 1302).
+speciesOf <- function(stem) {
+  path <- file.path(libDir, "inst", "modeldb", "specificDrugs", paste0(stem, ".R"))
+  line <- grep("^\\s*species\\s*=", readLines(path, warn = FALSE), value = TRUE)
+  if (length(line)) line[1] else ""
+}
+shared$human <- vapply(shared$model, function(m)
+  !grepl("species", s <- speciesOf(m)) || grepl("human", s, ignore.case = TRUE), logical(1))
+paperKey <- ifelse(!is.na(shared$card), shared$card, shared$citation)
+humanBest <- ave(ifelse(shared$human, shared$matchedShare, -1), paperKey,
+                 FUN = function(x) seq_along(x) == which.max(x))
+inUseHuman <- shared$model[as.logical(humanBest) & shared$human & shared$implementedDrug]
+drugOf$inUse <- drugOf$model %in% inUseHuman
+drugOf <- drugOf[!duplicated(drugOf$model), ]
+
+library <- readLibraryDrugs(repo)
+keys <- libraryDrugKeys(library$drug)
+keys <- keys[nchar(keys$key) >= 4, ]
+
+cardHasVariability <- function(stem) {
+  if (is.na(stem) || !nzchar(stem)) return(NA)
+  path <- file.path(repo, "papers", "digests", paste0(stem, ".md"))
+  if (!file.exists(path)) return(NA)
+  any(grepl("^### Variability", readLines(path, warn = FALSE, encoding = "UTF-8")))
+}
+
+# ---- read every model ----------------------------------------------------------
+
+modelDir <- file.path(libDir, "inst", "modeldb", "specificDrugs")
+files <- sort(list.files(modelDir, pattern = "\\.R$", full.names = TRUE))
+message("reading ", length(files), " nlmixr2lib models from ", modelDir)
+
+CONMED_NAME <- "CONMED|COMED|COADMIN|INHIB|INDUC|BOOST"
+CONMED_TEXT <- paste0("(?i)concomitant|co-?administ|co-?medicat|inducer|inhibitor|",
+                      "given with|taken with|in combination with")
+
+asText <- function(x) {
+  x <- unlist(x)
+  if (!length(x)) return("")
+  paste(as.character(x), collapse = " ")
+}
+NOT_A_COMEDICATION <- paste0("(?i)^ADA_|antibod|alloantibod|neutrali[sz]ing|bethesda|",
+                             "treatment-arm|arm indicator|assigned to the|monotherapy arm")
+CLASS_TOKENS <- c("conmed", "comed", "con", "med", "coadmin", "cyp3a4", "cyp3a", "cyp2c9",
+                  "cyp2c19", "cyp2d6", "cyp1a2", "inh", "inhib", "inhibitor", "inhibited", "ind",
+                  "inducer", "induc", "strong", "mod", "moderate", "weak", "pgp", "bcrp", "oat",
+                  "oatp", "ugt", "ugt1a9", "ces1", "azole", "azoles", "steroid", "steroids",
+                  "nsaid", "ppi", "aed", "aeds", "eiaed", "nnrti", "ccb", "diuretic", "statin",
+                  "mono", "era", "pde5i", "boosted", "protease", "agonist", "dose", "auc",
+                  "conc", "md", "iv", "oral", "cc", "any", "ge2", "n", "t", "trt", "prior",
+                  "last", "hom", "het", "ml", "um", "ngml", "unbound", "medium", "cell",
+                  "antiretroviral", "lipid", "adverse", "birthcontrol", "efflux", "ras")
+CLASS_PHRASES <- paste0("(?i)calcium[- ]channel|dopamine[- ]?agonists?|dopaminergic|",
+                        "clotting[- ]factors?|coagulation[- ]factors?|\\bfactor\\b|CCB\\b|DOPA_AGONIST")
+# The abbreviations nlmixr2lib's covariate names use for drugs the library
+# holds (CONMED_VPA, CONMED_CBZ): only those that name one drug.
+ABBREVIATIONS <- c(
+  vpa = "valproate", valproicacid = "valproate", cbz = "carbamazepine",
+  pht = "phenytoin", pb = "phenobarbital", lev = "levetiracetam", ltg = "lamotrigine",
+  tpm = "topiramate", zns = "zonisamide", czp = "clonazepam", lcm = "lacosamide",
+  esl = "eslicarbazepine", mtx = "methotrexate", amio = "amiodarone", efv = "efavirenz",
+  nvp = "nevirapine", lpv = "lopinavir", atv = "atazanavir", drv = "darunavir",
+  tdf = "tenofovir", taf = "tenofoviralafenamide", csa = "cyclosporine",
+  spiron = "spironolactone", vori = "voriconazole", posa = "posaconazole",
+  fluvox = "fluvoxamine", sevo = "sevoflurane", mpa = "mycophenolate",
+  "5fu" = "fluorouracil", dex = "dexamethasone", mp = "methylprednisolone")
+cvPercent <- function(variance) round(100 * sqrt(exp(variance) - 1), 1)
+
+variabilityRows <- list()
+interactionRows <- list()
+modelN <- c()
+for (f in files) {
+  stem <- sub("\\.R$", "", basename(f))
+  who <- drugOf[drugOf$model == stem, ]
+  if (!nrow(who)) next  # not in humans, or not a drug the cross-check placed
+  m <- readModel(f)
+  if (is.null(m)) next
+  # A paper may hold fits in several species (Oggianu 2023: mouse and human);
+  # only a human fit is a lead for stanpumpR (Devin's review of PR 1302).
+  species <- asText(m$fields$population$species)
+  if (nzchar(species) && !grepl("human", species, ignore.case = TRUE)) next
+  reference <- asText(m$fields$reference)
+  doi <- regmatches(reference, regexpr("10\\.[0-9]{4,9}/[^[:space:]\"]+", reference))
+  doi <- if (length(doi)) normaliseDoi(doi) else NA_character_
+  pmid <- regmatches(reference, regexpr("(?i)PMID:?\\s*[0-9]+", reference, perl = TRUE))
+  pmid <- if (length(pmid)) gsub("[^0-9]", "", pmid) else NA_character_
+  n <- asText(m$fields$population$n_subjects)
+  modelN[stem] <- suppressWarnings(as.numeric(sub("^[^0-9]*([0-9]+).*$", "\\1", n)))
+
+  # 4. variability, for drugs the library holds.
+  if (who$inLibrary) {
+    rows <- list()
+    if (!is.null(m$variability)) {
+      v <- m$variability
+      kind <- ifelse(grepl("iov|bov|occ", v$term, ignore.case = TRUE), "IOV", "IIV")
+      onParameter <- sub("^eta(iov_?|bov_?)?", "", v$term)
+      logScale <- grepl("^l", onParameter) & !grepl("^logit", onParameter)
+      rows[[1]] <- data.frame(
+        kind = kind, term = v$term, parameter = onParameter, value = v$variance,
+        scale = "omega^2", cvPercent = ifelse(logScale & v$variance >= 0, cvPercent(v$variance), NA),
+        fixed = v$fixed, block = v$blockOf, stringsAsFactors = FALSE)
+    }
+    e <- m$estimates
+    if (!is.null(e)) {
+      res <- e[grepl(RESIDUAL_PATTERN, e$parameter), , drop = FALSE]
+      if (nrow(res)) rows[[2]] <- data.frame(
+        kind = "residual", term = res$parameter, parameter = res$label, value = res$printed,
+        # readModel() takes log(0.2) apart, so `printed` is the SD itself
+        # whichever way it was written (CodeRabbit on PR 1302).
+        scale = ifelse(res$transform == "log", "SD (written as its log)", "SD"), cvPercent = NA,
+        fixed = res$fixed, block = "", stringsAsFactors = FALSE)
+    }
+    if (length(rows)) {
+      r <- do.call(rbind, rows)
+      variabilityRows[[stem]] <- cbind(
+        drug = who$drug, model = stem, inUse = who$inUse, card = who$card,
+        cardRecordsVariability = cardHasVariability(who$card), n = n,
+        doi = doi, pmid = pmid, r, stringsAsFactors = FALSE)
+    }
+  }
+
+  # 5. co-medications, for every human model.
+  cov <- m$fields$covariateData
+  if (is.list(cov) && length(cov) && !is.null(names(cov))) {
+    for (cn in names(cov)) {
+      info <- cov[[cn]]
+      desc <- if (is.list(info)) asText(info$description) else ""
+      notes <- if (is.list(info)) asText(info$notes) else ""
+      if (!grepl(CONMED_NAME, cn) && !grepl(CONMED_TEXT, desc, perl = TRUE)) next
+      # Not a drug given alongside: an antibody to the drug (factor VIII
+      # inhibitors, ADA) or a study's treatment arm (Devin's review of PR 1302).
+      if (grepl(NOT_A_COMEDICATION, paste(cn, desc), perl = TRUE)) next
+      used <- grep(paste0("\\b", cn, "\\b"), m$modelLines, value = TRUE, perl = TRUE)
+      used <- trimws(sub("#.*$", "", used))
+      used <- used[nzchar(used)]
+      ids <- unique(unlist(regmatches(used, gregexpr("[A-Za-z_][A-Za-z0-9_.]*", used))))
+      est <- m$estimates
+      effect <- if (is.null(est)) est else
+        est[est$parameter %in% ids & !grepl("^eta", est$parameter) &
+              (grepl("^e_|conmed|inhib|induc|comed", est$parameter, ignore.case = TRUE) |
+                 grepl(tolower(gsub("_", "", cn)), tolower(gsub("_", "", est$parameter)),
+                       fixed = TRUE)), , drop = FALSE]
+      # A model() line often applies several covariates at once
+      # (cl <- exp(lcl + e_age_cl * ... + e_amio_cl * CONMED_AMIO)); keep the
+      # estimates that share a token with the covariate's own name where any
+      # do, so the age term is not read as amiodarone's.
+      if (!is.null(effect) && nrow(effect)) {
+        covTokens <- setdiff(tolower(strsplit(cn, "_")[[1]]),
+                             c("conmed", "comed", "con", "med", ""))
+        # An estimate's token matches a covariate token it equals or
+        # abbreviates (e_ari_cl for CONMED_ARIPIPRAZOLE, e_par_cl for
+        # CONMED_PAROXETINE; Devin's review of PR 1302).
+        matchesCov <- function(tok) any(tok %in% covTokens) ||
+          any(nchar(tok) >= 3 & vapply(tok, function(t)
+            any(startsWith(covTokens, t)), logical(1)))
+        shares <- vapply(effect$parameter, function(x)
+          matchesCov(tolower(strsplit(x, "_")[[1]])), logical(1))
+        # An estimate written next to the covariate (e_x * COV, COV * e_x,
+        # e_x^COV) is the covariate's own, whatever its name (CodeRabbit on PR
+        # 1302: Zhang 2019's e_ecog_cl_time_max shares the line with
+        # e_ipico_cl_time_max * CONMED_IPI_ANY).
+        adjacent <- vapply(effect$parameter, function(x) any(grepl(paste0(
+          "\\b", x, "\\s*[*^]\\s*\\(?\\s*", cn, "\\b|\\b", cn, "\\s*\\)?\\s*\\*\\s*", x, "\\b(?!\\s*\\^)"),
+          used, perl = TRUE)), logical(1))
+        if (any(adjacent)) {
+          effect <- effect[adjacent, , drop = FALSE]
+        } else if (any(shares)) {
+          effect <- effect[shares, , drop = FALSE]
+        } else {
+          # Nothing ties an estimate to the covariate: say so rather than
+          # report the line's other estimates as its effect.
+          effect$parameter <- paste0("unresolved: ", effect$parameter)
+        }
+      }
+      # Drug names in the covariate's name and description, less the phrases
+      # that name a class rather than a drug the library holds (a calcium
+      # channel blocker is not calcium; a dopamine agonist is not dopamine).
+      text <- gsub(CLASS_PHRASES, " ", paste(cn, desc), perl = TRUE)
+      words <- tolower(unlist(strsplit(text, "[^A-Za-z0-9]+")))
+      words <- c(words, paste0(words[-length(words)], words[-1]))  # valproic acid
+      words <- ifelse(words %in% names(ABBREVIATIONS), ABBREVIATIONS[words], words)
+      words <- unique(normaliseDrugToken(words))
+      words <- words[nchar(words) >= 4]
+      perpetrators <- unique(keys$drug[keys$key %in% words])
+      # The covariate's own name decides where it names a drug: a description
+      # may list a regimen's other drugs or a comparator (Shukla 2020's
+      # CONMED_CLOFARABINE, "busulfan + fludarabine + clofarabine"; CodeRabbit
+      # on PR 1302).  The description is read only for a name of class words
+      # alone (CONMED_CYP3A4_INH_STRONG, CONMED_AZOLE).
+      rawName <- setdiff(tolower(strsplit(cn, "_")[[1]]), CLASS_TOKENS)
+      nameWords <- ifelse(rawName %in% names(ABBREVIATIONS), ABBREVIATIONS[rawName], rawName)
+      nameWords <- normaliseDrugToken(nameWords[nchar(nameWords) >= 3])
+      fromName <- unique(keys$drug[keys$key %in% nameWords])
+      descWords <- unique(tolower(unlist(strsplit(desc, "[^A-Za-z0-9]+"))))
+      # A name word spelled out in the description that is no library drug is
+      # a drug the library lacks (clofarabine): the covariate is that drug,
+      # whatever else the description lists.  An abbreviation the description
+      # does not spell (DOPA, GEN, PRED) leaves the description to name it.
+      namesOther <- any(nchar(rawName) >= 6 & rawName %in% descWords &
+                          !(normaliseDrugToken(rawName) %in% keys$key))
+      if (length(fromName) || namesOther) perpetrators <- fromName
+      perpetrators <- setdiff(perpetrators, if (who$inLibrary) strsplit(who$drug, ";")[[1]])
+      interactionRows[[paste(stem, cn)]] <- data.frame(
+        victim = who$drug, victimInLibrary = who$inLibrary, model = stem,
+        covariate = cn, description = substr(desc, 1, 300),
+        perpetratorInLibrary = paste(perpetrators, collapse = ";"),
+        effects = if (is.null(effect) || !nrow(effect)) "" else
+          paste(sprintf("%s = %s%s", effect$parameter,
+                        ifelse(effect$transform == "none", "", paste0(effect$transform, " ")),
+                        signif(effect$printed, 4)), collapse = "; "),
+        effectLabels = if (is.null(effect) || !nrow(effect)) "" else
+          substr(paste(effect$label, collapse = " | "), 1, 400),
+        appliedAs = substr(paste(used, collapse = " | "), 1, 400),
+        n = n, card = who$card, doi = doi, pmid = pmid,
+        reference = substr(reference, 1, 300), stringsAsFactors = FALSE)
+    }
+  }
+}
+variability <- do.call(rbind, variabilityRows)
+interactions <- do.call(rbind, interactionRows)
+rownames(variability) <- NULL
+rownames(interactions) <- NULL
+variability <- variability[order(!variability$inUse, variability$drug, variability$model,
+                                 variability$kind), ]
+# The pairs stanpumpR's antiseizure interaction table already carries, and
+# whether this paper is among its sources.
+asm <- utils::read.csv(file.path(repo, "inst", "extdata", "antiseizureInteractions.csv"),
+                       stringsAsFactors = FALSE, colClasses = "character")
+interactions$inStanpumpR <- vapply(seq_len(nrow(interactions)), function(i) {
+  victims <- strsplit(interactions$victim[i], ";")[[1]]
+  perps <- strsplit(interactions$perpetratorInLibrary[i], ";")[[1]]
+  hit <- asm[asm$victim %in% victims & asm$perpetrator %in% perps, ]
+  if (!nrow(hit)) return("")
+  same <- (!is.na(interactions$doi[i]) & tolower(hit$doi) == tolower(interactions$doi[i])) |
+    (!is.na(interactions$pmid[i]) & hit$pmid == interactions$pmid[i])
+  paste0(paste(unique(hit$status), collapse = "/"), if (any(same, na.rm = TRUE)) ", this paper" else "")
+}, character(1))
+interactions$bothInLibrary <- interactions$victimInLibrary & nzchar(interactions$perpetratorInLibrary)
+interactions <- interactions[order(!interactions$bothInLibrary, !interactions$victimInLibrary,
+                                   interactions$victim, interactions$model), ]
+
+# 6. Larger studies.  A paper on a drug stanpumpR has, with no digest card,
+# that studied at least twice as many subjects (and at least 100) as the
+# largest paper the drug's code names.  The model selector prefers the source
+# fitted to more patients (R/modelSelection.R), so each is a candidate source
+# where its population is the patient's.  Mechanistic, meta-analytic, animal
+# and response-only models are left out: they are not population PK sources.
+NOT_A_PK_SOURCE <- paste0("(?i)qsp|mbma|pbpk|mouse|_rat|monkey|_dog|_pd$|response|dropout|",
+                          "seizure|hba1c|qtc|_anc|_plt|_ttp|acr[0-9]|das28|headache|",
+                          "dizziness|somnolence|sodium$|_ssf|survival|tumou?r")
+inUseN <- vapply(split(names(modelN), drugOf$drug[match(names(modelN), drugOf$model)]),
+                 function(ms) {
+                   ms <- ms[ms %in% drugOf$model[drugOf$inUse]]
+                   if (!length(ms) || all(is.na(modelN[ms]))) NA_real_ else max(modelN[ms], na.rm = TRUE)
+                 }, numeric(1))
+larger <- candidatePapers[!grepl(NOT_A_PK_SOURCE, candidatePapers$model, perl = TRUE) &
+                            !grepl("(?i)simulat|virtual", candidatePapers$disease, perl = TRUE), ]
+larger$n <- suppressWarnings(as.numeric(sub("^[^0-9]*([0-9]+).*$", "\\1", larger$nSubjects)))
+larger$largestCodedN <- inUseN[larger$libraryDrug]
+larger <- larger[!is.na(larger$n) & !is.na(larger$largestCodedN) & larger$n >= 100 &
+                   larger$n >= 2 * larger$largestCodedN, ]
+larger <- larger[order(-larger$n / larger$largestCodedN), c(
+  "libraryDrug", "model", "n", "largestCodedN", "ageRange", "disease", "doi", "pmid", "reference")]
+utils::write.csv(larger, file.path(outDir, "larger-studies.csv"), row.names = FALSE, na = "")
+message("wrote larger-studies.csv (", nrow(larger), " rows)")
+
+utils::write.csv(variability, file.path(outDir, "variability.csv"), row.names = FALSE, na = "")
+utils::write.csv(interactions, file.path(outDir, "interactions.csv"), row.names = FALSE, na = "")
+message("wrote variability.csv (", nrow(variability), " rows), interactions.csv (",
+        nrow(interactions), " rows)")
+
+# ---- summary -------------------------------------------------------------------
+
+md <- function(df, cols) {
+  if (!nrow(df)) return("(none)")
+  cells <- vapply(cols, function(c) gsub("\\|", "/", gsub("\n", " ", as.character(df[[c]]))),
+                  character(nrow(df)))
+  if (is.null(dim(cells))) cells <- matrix(cells, nrow = 1)
+  c(paste0("| ", paste(cols, collapse = " | "), " |"),
+    paste0("|", paste(rep("---", length(cols)), collapse = "|"), "|"),
+    apply(cells, 1, function(r) paste0("| ", paste(ifelse(is.na(r), "", r), collapse = " | "), " |")))
+}
+
+inUse <- variability[variability$inUse, ]
+inUseModels <- unique(inUse[, c("drug", "model", "card", "cardRecordsVariability", "doi", "pmid")])
+inUseModels$iiv <- vapply(inUseModels$model, function(x) {
+  # A variance fixed at 0 is no variability: nlmixr2lib writes it so where
+  # the paper estimated none, or reported none.
+  r <- inUse[inUse$model == x & inUse$kind == "IIV" & !(inUse$fixed & inUse$value == 0), ]
+  paste(sprintf("%s %s", r$parameter, ifelse(is.na(r$cvPercent), signif(r$value, 3),
+                                              paste0(r$cvPercent, "%"))), collapse = "; ")
+}, character(1))
+inUseModels$iov <- vapply(inUseModels$model, function(x) sum(inUse$model == x & inUse$kind == "IOV"),
+                          integer(1))
+inUseModels$residual <- vapply(inUseModels$model, function(x) {
+  r <- inUse[inUse$model == x & inUse$kind == "residual", ]
+  paste(sprintf("%s %s", r$term, ifelse(r$fixed & r$value == 0, "not reported",
+                                         signif(r$value, 3))), collapse = "; ")
+}, character(1))
+toRecord <- inUseModels[!(inUseModels$cardRecordsVariability %in% TRUE), ]
+
+both <- interactions[interactions$bothInLibrary, ]
+victimOnly <- interactions[interactions$victimInLibrary & !interactions$bothInLibrary, ]
+
+lines <- c(
+  "# nlmixr2lib: variability and drug interactions",
+  "",
+  sprintf("Generated by `data-raw/nlmixr2libVariabilityInteractions.R` against nlmixr2lib (commit %s) and stanpumpR %s.",
+          libCommit, repoCommit),
+  "Do not edit by hand; rerun the script after `data-raw/nlmixr2libCrossCheck.R`.  Every number is a lead for the",
+  "paper, never a value for a model: it enters stanpumpR only after it is read in the paper, with its table or page.",
+  "A CV is `100 sqrt(exp(omega^2) - 1)`, which assumes the eta enters exponentially on a log-named parameter.",
+  "",
+  "## Counts",
+  "",
+  sprintf("- Variability terms transcribed for models of Drug Library drugs: %d, in %d models of %d drugs.",
+          nrow(variability), length(unique(variability$model)), length(unique(variability$drug))),
+  sprintf("- Of those, the model of the paper behind a model stanpumpR runs: %d models; their card records the paper's variability for %d of them.",
+          nrow(inUseModels), sum(inUseModels$cardRecordsVariability %in% TRUE)),
+  sprintf("- Co-medication covariates: %d, in %d models.  Victim in the Drug Library: %d; victim and perpetrator both in it: %d.",
+          nrow(interactions), length(unique(interactions$model)),
+          sum(interactions$victimInLibrary), nrow(both)),
+  "",
+  "## Variability of the models stanpumpR runs, not yet recorded on their cards",
+  "",
+  "The paper is the source of a model stanpumpR runs (the cross-check's closest model of a shared paper, for an",
+  "implemented drug), and its digest card has no `### Variability` section.  Read the paper and its supplement and",
+  "record what they print (papers/digests/README.md).",
+  "",
+  md(toRecord[order(toRecord$drug), ], c("drug", "model", "card", "iiv", "iov", "residual")),
+  "",
+  "## Interactions where both drugs are in the Drug Library",
+  "",
+  md(both, c("victim", "perpetratorInLibrary", "inStanpumpR", "model", "covariate", "effects", "doi")),
+  ""
+)
+writeLines(lines, file.path(outDir, "variability-interactions.md"), useBytes = TRUE)
+message("wrote variability-interactions.md")
+
+# ---- the handoff to Paper Management ------------------------------------------
+
+# Steven L. Shafer, 2026-12-13: the papers to obtain, and the cards to re-read
+# for variability and interactions, each to be written into its digest.  A
+# paper without a card may still be in the archive, unread: Paper Management
+# checks before obtaining it.
+firstDrug <- function(d) sub(";.*", "", d)
+handoffRow <- function(action, reason, drug, doi, pmid, card, model, detail)
+  data.frame(action = action, reason = reason, drug = firstDrug(drug), doi = tolower(doi),
+             pmid = pmid, card = card, nlmixr2libModel = model, detail = detail,
+             stringsAsFactors = FALSE)
+uncited <- shared[is.na(shared$card) & shared$implementedDrug & shared$closestModelOfPaper, ]
+toRead <- variability[variability$inUse & !is.na(variability$card) &
+                        !(variability$cardRecordsVariability %in% TRUE), ]
+xRead <- interactions[!is.na(interactions$card) & interactions$victimInLibrary, ]
+xGet <- interactions[is.na(interactions$card) & interactions$victimInLibrary, ]
+byCard <- function(d, detail) do.call(rbind, lapply(split(d, d$card), function(g)
+  handoffRow("reread", NA, g$drug[1] %||% g$victim[1], g$doi[1], g$pmid[1], g$card[1],
+             paste(unique(g$model), collapse = ";"), detail(g))))
+`%||%` <- function(a, b) if (is.null(a)) b else a
+handoff <- rbind(
+  handoffRow("download", "source_of_a_stanpumpR_model_no_card", uncited$libraryDrug,
+             sub("^doi:", "", uncited$citation), NA, NA, uncited$model,
+             paste("cited in", uncited$codeFiles, "with no digest card")),
+  handoffRow("download", "larger_study_than_the_drug_s_own", larger$libraryDrug, larger$doi,
+             larger$pmid, NA, larger$model,
+             paste0(larger$n, " subjects against ", larger$largestCodedN, "; ",
+                    substr(larger$disease, 1, 120))),
+  handoffRow("download", "interaction_covariate", xGet$victim, xGet$doi, xGet$pmid, NA, xGet$model,
+             paste0(xGet$covariate, ": ", substr(xGet$description, 1, 120),
+                    ifelse(nzchar(xGet$effects), paste0(" [", substr(xGet$effects, 1, 80), "]"), ""))),
+  transform(byCard(toRead, function(g) paste0("nlmixr2lib transcribed ", sum(g$kind == "IIV"),
+                                              " IIV, ", sum(g$kind == "IOV"), " IOV, ",
+                                              sum(g$kind == "residual"), " residual terms")),
+            reason = "variability"),
+  transform(byCard(transform(xRead, drug = victim), function(g)
+    substr(paste(unique(g$covariate), collapse = "; "), 1, 200)), reason = "interaction_covariate"))
+handoff <- handoff[order(handoff$action, handoff$reason, handoff$drug), ]
+utils::write.csv(handoff, file.path(outDir, "paper-management-handoff.csv"), row.names = FALSE, na = "")
+message("wrote paper-management-handoff.csv (", nrow(handoff), " rows)")

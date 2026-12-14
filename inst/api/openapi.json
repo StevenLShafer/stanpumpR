@@ -67,7 +67,7 @@
           {
             "name": "height", "in": "query", "required": true,
             "description": "cm",
-            "schema": { "type": "number", "minimum": 10, "maximum": 200 }
+            "schema": { "type": "number", "minimum": 20, "maximum": 250 }
           },
           {
             "name": "age", "in": "query", "required": true,
@@ -243,7 +243,7 @@
         "required": ["weight", "height", "age", "sex"],
         "properties": {
           "weight": { "type": "number", "description": "kg", "minimum": 0.1, "maximum": 500 },
-          "height": { "type": "number", "description": "cm", "minimum": 10, "maximum": 200 },
+          "height": { "type": "number", "description": "cm", "minimum": 20, "maximum": 250 },
           "age": { "type": "number", "description": "years; a decimal is allowed", "minimum": 0, "maximum": 90 },
           "sex": { "$ref": "#/components/schemas/Sex" }
         }

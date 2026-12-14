@@ -138,7 +138,9 @@ table.perf td:nth-child(3) { opacity: 0.6; text-align: right; }
    patient lines. (ChatGPT, 38e0f3a: at 360 x 260 the switch was off-screen.) */
 /* A companion window (companions.js) opens no windows of its own; a further
    view (Views.register) draws its own page, without the cards or the trends. */
-body.companion #newWindow, body.companion #machineWindow, body.companion #graphsWindow, body.companion #tileWindows { display: none; }
+body.companion #newWindow, body.companion #machineWindow, body.companion #graphsWindow, body.companion #tileWindows, body.companion #paneView { display: none; }
+/* One of the hub's four panes (companions.js, Panes) shows the view it was given */
+body.pane #viewToggle { display: none; }
 body.extra-view #readout, body.extra-view #amounts, body.extra-view #trends { display: none !important; }
 
 @media (max-width: 640px) {
@@ -173,12 +175,12 @@ body.compact.swap:not(.nocards) #amounts:not(:empty) { display: block !important
    names on them (Shafer, 2026-12-04: "M" did not read as the machine, and
    neither looked like a button); the machine button only for a run the
    machine screen can show (the hidden attribute otherwise). */
-#newWindow, #machineWindow, #graphsWindow, #tileWindows { position: fixed; top: 12px; z-index: 6; height: 32px; padding: 0 14px;
+#newWindow, #machineWindow, #graphsWindow, #tileWindows, #paneView { position: fixed; top: 12px; z-index: 6; height: 32px; padding: 0 14px;
   font: 600 13px/1 system-ui, "Segoe UI", sans-serif; color: #fff; white-space: nowrap; cursor: pointer;
   background: linear-gradient(#5b9cf8, #2563eb); border: 1px solid #1d4ed8; border-radius: 16px;
   box-shadow: 0 2px 5px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.35); }
-#newWindow:hover, #machineWindow:hover, #graphsWindow:hover, #tileWindows:hover { background: linear-gradient(#74adfa, #3b82f6); }
-#newWindow:active, #machineWindow:active, #graphsWindow:active, #tileWindows:active { box-shadow: inset 0 2px 4px rgba(0,0,0,0.4); }
+#newWindow:hover, #machineWindow:hover, #graphsWindow:hover, #tileWindows:hover, #paneView:hover { background: linear-gradient(#74adfa, #3b82f6); }
+#newWindow:active, #machineWindow:active, #graphsWindow:active, #tileWindows:active, #paneView:active { box-shadow: inset 0 2px 4px rgba(0,0,0,0.4); }
 #newWindow { right: 12px; width: 52px; padding: 0; }
 #machineWindow { right: 72px; }
 #machineWindow .short { display: none; }
@@ -186,9 +188,30 @@ body.compact.swap:not(.nocards) #amounts:not(:empty) { display: block !important
   #machineWindow .long { display: none; }
   #machineWindow .short { display: inline; }
 }
-#machineWindow[hidden], #graphsWindow[hidden], #tileWindows[hidden] { display: none; }
+#machineWindow[hidden], #graphsWindow[hidden], #tileWindows[hidden], #paneView[hidden] { display: none; }
 /* Tile (companions.js): a picture of the four quarters, the upper left filled */
-#tileWindows { width: 40px; padding: 0; display: flex; align-items: center; justify-content: center; }
+#tileWindows, #paneView { width: 40px; padding: 0; display: flex; align-items: center; justify-content: center; }
+/* The four panes (companions.js, Panes; Shafer, 2026-12-13): the views in
+   quarters of the page, the one the pointer rests on 3/4 of the width and
+   height from its own corner, over the others; the centre's buttons above all */
+#panes { position: fixed; inset: 0; z-index: 40; background: #0b1220; }
+#panes iframe.pane { position: absolute; width: 50%; height: 50%; border: 1px solid #1f2a37; box-sizing: border-box;
+  background: #0b1220; z-index: 1; }
+#panes iframe.q1 { left: 0; top: 0; }
+#panes iframe.q2 { right: 0; top: 0; }
+#panes iframe.q3 { left: 0; bottom: 0; }
+#panes iframe.q4 { right: 0; bottom: 0; }
+#panes iframe.pane.expanded { width: 75%; height: 75%; z-index: 2; border-color: #3b82f6;
+  box-shadow: 0 0 28px rgba(0, 0, 0, 0.75); }
+#panesCentre { position: absolute; left: 50%; top: 50%; transform: translate(-22px, -50%); z-index: 3;
+  display: flex; align-items: center; gap: 6px; }
+#panesRestore { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  padding: 0; cursor: pointer; background: linear-gradient(#5b9cf8, #2563eb); border: 2px solid #fff;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.6); }
+#panesRestore svg rect { fill: #fff; }
+#panesClose { width: 26px; height: 26px; border-radius: 50%; padding: 0; cursor: pointer; color: #fff;
+  font: 600 13px/1 system-ui, sans-serif; background: rgba(12, 20, 28, 0.85); border: 1px solid #94a3b8; }
+#panesClose:hover { background: #b3261e; border-color: #b3261e; }
 #graphsWindow { right: 240px; }
 body.machine-view #brand, body.graphs-view #brand { display: none; }
 

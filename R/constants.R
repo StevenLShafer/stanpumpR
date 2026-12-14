@@ -228,6 +228,13 @@ MAX_ALBUMIN <- 6
 MIN_AST <- 1
 MAX_AST <- 5000
 
+# Each covariate's units, as its own selector spells them, keyed by the
+# factor that selector holds (covariateRangeMessage()).  The first is the
+# app's own unit, which a factor outside the list falls back to.
+AGE_UNIT_LABELS    <- list("1" = "yr", "0.08333333" = "mo")
+WEIGHT_UNIT_LABELS <- list("1" = "kg", "0.453592" = "lb")
+HEIGHT_UNIT_LABELS <- list("1" = "cm", "2.54" = "in")
+
 MIN_AGE <- 0
 MAX_AGE <- 90
 # The youngest age the adult-fitted covariate terms see.  Several models carry
@@ -244,8 +251,16 @@ MAX_AGE <- 90
 ADULT_AGE_TERM_FLOOR <- 18
 MIN_WEIGHT <- 0.1
 MAX_WEIGHT <- 500
-MIN_HEIGHT <- 10
-MAX_HEIGHT <- 200
+# Centimetres.  20 cm is below the shortest extremely premature infant and
+# 250 cm above the tallest adult recorded, so neither bound refuses a
+# patient; they were 10 and 200, which is not a person at one end and
+# refuses real adults at the other (Steven L. Shafer, 2026-12-13, of the
+# message that named them: "I think I wrote that quite arbitrarily. Let's
+# pick reasonable units in centimeters, and give the unit").  A value
+# outside them is refused by checkNumericCovariates(), whose message says
+# the bounds in the unit the box is showing.
+MIN_HEIGHT <- 20
+MAX_HEIGHT <- 250
 
 # default variables
 defaultAge <- 50
@@ -287,6 +302,13 @@ MAX_DOSE_ROWS <- 500L
 MAX_EVENT_ROWS <- 100L
 MAX_TARGET_ROWS <- 20L
 MAX_DOSE_VALUE <- 1e9
+# The longest drug name the Drug Thresholds dialog draws whole
+# (drugThresholdsModal()).  Measured in the browser at 1280x712: the Drug
+# cell holds 352 px at the dialog's ordinary 500 px, and the library's
+# longest name, levodopaEntacaponeIntestinalGel, draws 252 px at 31
+# characters, about 8.1 px a character.  A library name past this needs the
+# dialog measured again, not this number raised.
+THRESHOLD_DIALOG_NAME_CHARS <- 40L
 # What a dialog says when it would write the dose table over edits not yet
 # applied (commitDoseTable(); Carbon's second repository audit, A2-F18)
 DOSE_TABLE_UNAPPLIED_MESSAGE <- paste(
@@ -306,6 +328,21 @@ HELP_SEARCH_MAX_CHARS <- 100L
 # long after the last.  The gap must be above 0: later::run_now() runs every
 # callback due, so slices scheduled at 0 would all run in one call and hold
 # the worker for the whole build.
+# The Physiology help page's four simulated tables, as they are keyed in
+# .physiologyCache (helpPhysiologyTablesBuild(), helpPhysiologyTablesSlice())
+PHYSIOLOGY_TABLE_KEYS <- c("propofolTable", "gasTable", "temperatureTable", "altitudeTable")
+
+# What the Physiology page shows in place of a simulated table that the
+# background build has not reached yet (withPhysiologyTablesDeferred()).
+# The page is rendered again when the build lands.
+PHYSIOLOGY_TABLES_PREPARING <- paste(
+  "*This table is simulated by the gas engine itself and is being prepared.",
+  "It takes about a minute on a server that has just started, and it appears",
+  "here when it is ready.*")
+
+# The Physiology help page, whose tables those are
+HELP_PHYSIOLOGY_PAGE <- "models/physiology"
+
 HELP_SEARCH_SLICE_SECONDS <- 0.25
 HELP_SEARCH_SLICE_GAP_SECONDS <- 0.02
 # The full index as the deploy workflows build it, shipped beside config.yml
@@ -1205,10 +1242,12 @@ TOXIC_SUM_THRESHOLDS <- data.frame(
 )
 
 # BAYESIAN UPDATE (R/bayesian.R, help page models/bayesian).  The sidebar's
-# Bayesian Updating panel: measured concentrations, and the two variabilities
-# of the maximum a posteriori estimate, each a coefficient of variation in
-# percent.  PK variability is the spread of the individual's clearance and
-# volume about the model's (the prior, omega); residual variability the
+# Bayesian Updating panel: measured concentrations, and the variabilities of
+# the maximum a posteriori estimate, each a coefficient of variation in
+# percent.  The between-patient variabilities are the spread of the
+# individual's clearance and of the individual's volume about the model's
+# (the prior, omega; one slider for each since 2026-12-13, Steven L. Shafer's
+# request, one slider having served both until then); residual variability the
 # spread of a measurement about the individual's predicted concentration
 # (sigma), which takes in the assay and also errors in the recorded dose and
 # sample times and in the model itself.  Named "residual", not "assay", and
@@ -1223,24 +1262,39 @@ TOXIC_SUM_THRESHOLDS <- data.frame(
 # medians come from a first pass over the structured entries of the digest
 # cards (papers/digests/), one value per card: between-subject variability
 # 33% on clearance (n = 323) and 37% on volume (n = 208), proportional
-# residual 23% (n = 297, 10th-90th percentile 10-40%).  35% is the slider
-# step nearest to both, since one value serves clearance and volume
-# (docs/bayesian-tdm-review.md).  A measurement now weighs about 2.2 times
-# the prior.  A drug's own published values, once recorded, are the more
-# specific guidance that should replace these.
+# residual 23% (n = 297, 10th-90th percentile 10-40%).  35% was the slider
+# step nearest to both while one value served clearance and volume
+# (docs/bayesian-tdm-review.md); with a slider for each, it is still the step
+# nearest to each median (33% and 37%, on a step of 5), so the split left
+# every default estimate as it was.  Both stay at 35%, not at the medians
+# themselves on a step of 1 (Steven L. Shafer, 2026-12-13: "Keep 35% for
+# both"; the help page says the models examined have 33% and 37%).  A
+# measurement now weighs about 2.2 times the prior.  A drug's own
+# published values, once recorded, are the more specific guidance that
+# should replace these.
 # The original STANPUMP's generic clearance-and-volume update (BAYES.C,
 # Maitre and Shafer) entered omega 0.26 and sigma 0.05, commented as "30%
 # variability, ln(1.30) = .26", but its funk() divides by them unsquared, so
 # they acted as variances: about 51% and 22% as coefficients of variation.
+# The clearance's: the names, like the slider's input ID (bayesPKVariability),
+# are from when one value served clearance and volume, and are kept so that a
+# link made then still reads (its value is then the volume's too:
+# bayesVolumeFromLink(), R/bayesian-server.R)
 BAYES_PK_VARIABILITY_DEFAULT <- 35
 BAYES_PK_VARIABILITY_MIN <- 5
 BAYES_PK_VARIABILITY_MAX <- 100
+# The volume's (the volume factor moves every volume and intercompartmental
+# clearance, R/bayesian.R)
+BAYES_VOLUME_VARIABILITY_DEFAULT <- 35
+BAYES_VOLUME_VARIABILITY_MIN <- 5
+BAYES_VOLUME_VARIABILITY_MAX <- 100
 BAYES_RESIDUAL_VARIABILITY_DEFAULT <- 23
 BAYES_RESIDUAL_VARIABILITY_MIN <- 1
 BAYES_RESIDUAL_VARIABILITY_MAX <- 50
 # The sliders' steps; a teaching scenario's values must lie on them, or the
 # browser snaps a value the scenario's page prints (helpScenarioCheck())
 BAYES_PK_VARIABILITY_STEP <- 5
+BAYES_VOLUME_VARIABILITY_STEP <- 5
 BAYES_RESIDUAL_VARIABILITY_STEP <- 1
 # The most measured concentrations the table holds
 MAX_BAYES_OBSERVATIONS <- 30L

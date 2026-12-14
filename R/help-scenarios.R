@@ -83,11 +83,13 @@ helpScenarioDefaultOptions <- function() {
     opioidReceptorInteraction = FALSE,
     opioidSensitivity = OPIOID_SENSITIVITY_DEFAULT,
     buprenorphineOffset = BUPRENORPHINE_OFFSET_DEFAULT,
-    # The Bayesian Updating panel's two variabilities, coefficients of
-    # variation in percent (R/bayesian.R); read only when the scenario has
-    # measured concentrations, but always set, so that a load leaves nothing
-    # of the previous session's
+    # The Bayesian Updating panel's variabilities, coefficients of variation
+    # in percent (R/bayesian.R): between patients, of clearance and of volume,
+    # and within the patient; read only when the scenario has measured
+    # concentrations, but always set, so that a load leaves nothing of the
+    # previous session's
     bayesPKVariability = BAYES_PK_VARIABILITY_DEFAULT,
+    bayesVolumeVariability = BAYES_VOLUME_VARIABILITY_DEFAULT,
     bayesResidualVariability = BAYES_RESIDUAL_VARIABILITY_DEFAULT
   )
 }
@@ -1531,6 +1533,10 @@ helpScenarioCheck <- function(s, drugDefaults = getDrugDefaultsGlobal(),
   if (!onSlider(o$bayesPKVariability, BAYES_PK_VARIABILITY_MIN, BAYES_PK_VARIABILITY_MAX,
                 BAYES_PK_VARIABILITY_STEP))
     say("bayesPKVariability out of range or off the slider's step: ", o$bayesPKVariability)
+  if (!onSlider(o$bayesVolumeVariability, BAYES_VOLUME_VARIABILITY_MIN,
+                BAYES_VOLUME_VARIABILITY_MAX, BAYES_VOLUME_VARIABILITY_STEP))
+    say("bayesVolumeVariability out of range or off the slider's step: ",
+        o$bayesVolumeVariability)
   if (!onSlider(o$bayesResidualVariability, BAYES_RESIDUAL_VARIABILITY_MIN,
                 BAYES_RESIDUAL_VARIABILITY_MAX, BAYES_RESIDUAL_VARIABILITY_STEP))
     say("bayesResidualVariability out of range or off the slider's step: ",
@@ -1916,6 +1922,7 @@ applyHelpScenario <- function(session, s, doseTable, eventTable, timeApi = NULL,
   updateSliderInput(session, OPIOID_SENSITIVITY_INPUT, value = o$opioidSensitivity)
   updateSliderInput(session, BUPRENORPHINE_OFFSET_INPUT, value = o$buprenorphineOffset)
   updateSliderInput(session, "bayesPKVariability", value = o$bayesPKVariability)
+  updateSliderInput(session, "bayesVolumeVariability", value = o$bayesVolumeVariability)
   updateSliderInput(session, "bayesResidualVariability", value = o$bayesResidualVariability)
 
   eventTable(helpScenarioEventTable(s))
@@ -2027,7 +2034,7 @@ helpScenarioPageHTML <- function(id) {
     "Hamberg" = if (o$hamberg) "on" else "off",
     "Antiseizure drug interactions" = if (o$antiseizureInteractions) "on" else "off"
   )
-  # The measured concentrations and the two variabilities, only when the
+  # The measured concentrations and the variabilities, only when the
   # scenario has measurements (R/bayesian.R)
   measurementsHTML <- ""
   m <- s$measurements
@@ -2042,7 +2049,8 @@ helpScenarioPageHTML <- function(id) {
     names(shown)[2] <- timeHeader
     measurementsHTML <- helpTableHTML(shown, "Measured concentrations (Bayesian Updating)")
     optionRows <- c(optionRows,
-                    "Between-patient variability" = paste0(o$bayesPKVariability, "%"),
+                    "Between-patient variability, clearance" = paste0(o$bayesPKVariability, "%"),
+                    "Between-patient variability, volume" = paste0(o$bayesVolumeVariability, "%"),
                     "Within-patient variability" = paste0(o$bayesResidualVariability, "%"))
   }
   optionsTable <- data.frame(Option = names(optionRows), Setting = unname(optionRows),

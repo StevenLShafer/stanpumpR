@@ -147,6 +147,24 @@ test_that("the amiodarone teaching scenario gives the numbers its page quotes", 
     session$setInputs(bayesResidualVariability = 23)
     session$elapse(3000)
 
+    # The volume's variability at 100%: the level read as a smaller volume,
+    # and a hold of one week; the clearance's at 100% instead: a slower
+    # clearance, and a line that rises above the band
+    session$setInputs(bayesVolumeVariability = 100)
+    session$elapse(3000)
+    f <- fitted()
+    expect_equal(c(f$clearance, f$volume), c(0.88, 0.57), tolerance = 0.01)
+    expect_equal(at("amiodarone", c(28, 182)), c(2.54, 1.97), tolerance = 0.005)
+    expect_match(suggest(), "From 28: 0 mg/day PO (hold) From 35: 300 mg/day PO From the reach-by",
+                 fixed = TRUE)
+    session$setInputs(bayesVolumeVariability = 35, bayesPKVariability = 100)
+    session$elapse(3000)
+    f <- fitted()
+    expect_equal(c(f$clearance, f$volume), c(0.58, 0.85), tolerance = 0.01)
+    expect_equal(at("amiodarone", 182), 2.80, tolerance = 0.005)
+    session$setInputs(bayesPKVariability = 35)
+    session$elapse(3000)
+
     # A low level, 1.1 mg/L: a clearance 1.26 times the model's, and the dose raised
     session$setInputs(bayesTable = levels(1.1, 2))
     session$elapse(3000)
