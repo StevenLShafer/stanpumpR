@@ -195,7 +195,29 @@ too — that has not been proved, because proving it means sending mail. If
 stanpumpR.io moves to this host as things stand, the email export stops
 working and the shared review key stops admitting reviews. Either Posit opens
 those ports, or the mail path moves to an HTTP API, which is a design question
-about how usage is counted and is Steven Shafer's to decide.
+about how usage is counted.
+
+**Decided 2026-12-14: ask Posit to open the port, and hold the HTTP API as the
+fallback** (Steven L. Shafer). A request went to `support@posit.co` that day,
+signed by him and this program, asking for outbound 587 and saying that losing
+the ability to send mail from the application would be a significant loss of
+functionality; it asks, if the port cannot be opened, what the supported path
+is for a Connect Cloud application that needs to send mail, so that we can
+build to it. It carries the A/B above as the evidence that the cause is the
+platform — the same account and mailbox reached `imap.gmail.com:993` from
+shinyapps.io and read 198 of 200, and outbound HTTPS works on Connect Cloud —
+and notes that other applications migrating from shinyapps.io will meet the
+same thing.
+
+So the mail path is **not** to be redesigned while that request is outstanding,
+and an audit or a session that meets the blocked ports should read them as a
+known, reported platform limitation rather than raise them again. Posit routes
+Connect Cloud support through a ticket at support.posit.co rather than a
+mailbox, so the request may come back pointing there; filing it needs his
+login, and the mail as sent carries the account email and the content URLs that
+their ticket guidance asks for. What is still open is only what to do if the
+answer is no, which is the HTTP API and the question of how usage is counted
+without a Sent folder to count.
 
 For the audit, the code already supports the way out:
 `paperReviewMailConfigured()` treats absent credentials as a supported state
