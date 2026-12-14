@@ -226,7 +226,9 @@ files <- sort(list.files(modelDir, pattern = "\\.R$", full.names = TRUE))
 message("reading ", length(files), " nlmixr2lib models from ", modelDir)
 
 CONMED_NAME <- "CONMED|COMED|COADMIN|INHIB|INDUC|BOOST"
-CONMED_TEXT <- paste0("(?i)concomitant|co-?administ|co-?medicat|inducer|inhibitor|",
+# Whole words: "inhibitory" (a minimum inhibitory concentration, a property of
+# the patient's bacterial isolate) is no co-medication (Devin on PR 1324).
+CONMED_TEXT <- paste0("(?i)concomitant|co-?administ|co-?medicat|\\binducers?\\b|\\binhibitors?\\b|",
                       "given with|taken with|in combination with")
 
 asText <- function(x) {
@@ -234,7 +236,7 @@ asText <- function(x) {
   if (!length(x)) return("")
   paste(as.character(x), collapse = " ")
 }
-NOT_A_COMEDICATION <- paste0("(?i)^ADA_|antibod|alloantibod|neutrali[sz]ing|bethesda|",
+NOT_A_COMEDICATION <- paste0("(?i)^ADA_|^MIC(_|$)|minimum inhibitory|antibod|alloantibod|neutrali[sz]ing|bethesda|",
                              "treatment-arm|arm indicator|assigned to the|monotherapy arm")
 CLASS_TOKENS <- c("conmed", "comed", "con", "med", "coadmin", "cyp3a4", "cyp3a", "cyp2c9",
                   "cyp2c19", "cyp2d6", "cyp1a2", "inh", "inhib", "inhibitor", "inhibited", "ind",
@@ -365,8 +367,15 @@ for (f in files) {
       desc <- if (is.list(info)) asText(info$description) else ""
       notes <- if (is.list(info)) asText(info$notes) else ""
       isComed <- grepl(CONMED_NAME, cn) || grepl(CONMED_TEXT, desc, perl = TRUE)
+      # A dose or concentration of another drug (DOSE_RIFAMPICIN_MG,
+      # CONC_VORI_NGML) is an exposure, whose description names the enzyme it
+      # acts through: an interaction where it says so, never a genetic factor
+      # (Devin on PR 1324).
+      exposure <- grepl("(?i)^(dose|conc|auc|cp|css|cavg|cmin|ctrough)_", cn, perl = TRUE)
+      isComed <- isComed || (exposure && grepl("(?i)induc|inhibit|concomitant|co-?administ",
+                                               desc, perl = TRUE))
       # A "genotype not measured" indicator is not a genetic effect.
-      if (!isComed && !grepl("(?i)_missing$|_unknown$|_nm$", cn, perl = TRUE) &&
+      if (!isComed && !exposure && !grepl("(?i)_missing$|_unknown$|_nm$", cn, perl = TRUE) &&
           grepl(GENETIC, paste(cn, desc), perl = TRUE)) {
         ge <- covariateEffect(cn, m)
         geneticRows[[paste(stem, cn)]] <- data.frame(
@@ -537,7 +546,18 @@ message("wrote variability.csv (", nrow(variability), " rows), interactions.csv 
 POTENCY_PARAM <- "^l?(ec50|ic50|c50|ce50|cp50|u50|ed50)(_|$)"
 INTERACTION_PARAM <- paste0("(?i)greco|^int$|^int_|_int$|interaction|synerg|antagon|^psi",
                             "|^(alpha|beta|theta|lambda)_?int")
-PD_TARGET <- "(?i)(ec50|ic50|emax|imax|e0|ke0|kin|kout|slope|base|hill|gamma|u50|bmax|edrug|logit)"
+# Read each effect's name word by word (e_conmed_ppi_logitfdepot): it acts on
+# a pharmacodynamic parameter where a word is a potency, an efficacy, a
+# baseline, a slope, a turnover, an effect-site rate, a hazard or the logit of
+# a response.  Whole words, not a substring of the name: "logit" matched the
+# logit of a bioavailability (Devin on PR 1324).  An effect named only for an
+# enzyme, a Km, a Vmax or a rate constant is pharmacokinetic and stays out.
+PD_TARGET <- paste0("(?i)^(ec50|ic50|emax|imax|e0|ke0|kin|kout|slope|base|baseline|rbase|pmax|",
+                    "hill|gamma|u50|bmax|edrug|logit|haz)$")
+isPdEffect <- function(effects) vapply(strsplit(effects, "; ", fixed = TRUE), function(x) {
+  words <- unlist(strsplit(tolower(sub(" =.*", "", x)), "_", fixed = TRUE))
+  any(grepl(PD_TARGET, words, perl = TRUE))
+}, logical(1))
 cardsAll <- readDigestCards(repo)
 cardFor <- function(doi, pmid) {
   hit <- character()
@@ -551,9 +571,37 @@ fmt <- function(e) if (is.null(e) || !nrow(e)) "" else
 NOT_HUMAN_FIT <- "(?i)mouse|_rat(_|$)|invitro|in_vitro|_static_|cyno|_dog|_pig|_sheep|_monkey|_cell"
 DRUG_VOCABULARY <- unique(c(keys$key, normaliseDrugToken(readCsv("candidate-drugs.csv")$drug),
                             normaliseDrugToken(unname(ABBREVIATIONS))))
-DRUG_VOCABULARY <- DRUG_VOCABULARY[nchar(DRUG_VOCABULARY) >= 4]
+# A route or tissue is no second drug (Ruppel's led50_lung, inhaled insulin
+# against subcutaneous; Devin on PR 1324).
+NOT_A_DRUG <- c("lung", "oral", "nasal", "rectal", "inhaled", "intravenous", "subcutaneous",
+                "topical", "buccal", "dermal", "skin", "plasma", "blood", "brain", "liver")
+DRUG_VOCABULARY <- setdiff(DRUG_VOCABULARY[nchar(DRUG_VOCABULARY) >= 4], NOT_A_DRUG)
+# Whether a potency parameter acts on a pharmacokinetic quantity: the statement
+# that uses it (the nearest line above with an assignment, for an expression
+# that runs over several lines) assigns a clearance or rate.  Vellinga 2025's
+# remifentanil IC50 inhibits CNS 7054's clearance, a pharmacokinetic
+# interaction, beside the same fit's effect models (Devin on PR 1324).
+COMBINATION_TEXT <- paste0("(?i)combin|co-?administ|concomitant|coadministered|interaction|",
+                           "synerg|additiv|with and without|with or without|in the presence of|",
+                           "\\bplus\\b|together|response surface|greco|co-?medicat")
+ALTERNATIVES_TEXT <- "(?i)at most one\\b|mutually exclusive (treatment|drug|exposure)|only one .{0,40}non-?zero"
+PK_LHS <- "(?i)(^|_)(cl[a-z0-9]*|kel|ka|k[0-9]{2}|q[0-9]?|inh)(_|$)"
+potencyOnPK <- function(text, param) {
+  bare <- sub("^l", "", param)
+  pat <- paste0("\\b", bare, "\\b")
+  at <- grep(pat, text, perl = TRUE)
+  lhs <- character()
+  for (i in at) {
+    j <- i
+    while (j > 1 && !grepl("<-", text[j], fixed = TRUE)) j <- j - 1
+    l <- trimws(sub("<-.*", "", text[j]))
+    if (!identical(l, bare) && !identical(l, param)) lhs <- c(lhs, l)
+  }
+  length(lhs) > 0 && all(grepl(PK_LHS, lhs, perl = TRUE))
+}
 pdFiles <- sort(c(files, list.files(file.path(libDir, "inst", "modeldb", "pharmacodynamics"),
                                     pattern = "\\.R$", full.names = TRUE)))
+`%||%` <- function(a, b) if (is.null(a)) b else a
 pdRows <- list()
 for (f in pdFiles) {
   m <- readModel(f)
@@ -563,8 +611,13 @@ for (f in pdFiles) {
   e <- m$estimates
   pot <- e[grepl(POTENCY_PARAM, e$parameter, ignore.case = TRUE), , drop = FALSE]
   inter <- e[grepl(INTERACTION_PARAM, e$parameter, perl = TRUE), , drop = FALSE]
-  drugsOf <- unique(sub(POTENCY_PARAM, "", tolower(pot$parameter), perl = TRUE))
   stem <- sub("\\.R$", "", basename(f))
+  text <- readLines(f, warn = FALSE)
+  onPK <- vapply(pot$parameter, function(p) potencyOnPK(text, p), logical(1))
+  pkPot <- pot[onPK, , drop = FALSE]
+  pot <- pot[!onPK, , drop = FALSE]
+  drugsOf <- unique(sub(POTENCY_PARAM, "", tolower(pot$parameter), perl = TRUE))
+  pkDrugsOf <- unique(sub(POTENCY_PARAM, "", tolower(pkPot$parameter), perl = TRUE))
   # Fits in other species or in vitro are not leads for stanpumpR.
   if (grepl(NOT_HUMAN_FIT, stem, perl = TRUE)) next
   parts <- strsplit(stem, "_")[[1]]
@@ -575,27 +628,51 @@ for (f in pdFiles) {
   # drugs in the model's name with an interaction term or two potencies.
   fileDrugs <- unique(normaliseDrugToken(tokens))
   fileDrugs <- fileDrugs[fileDrugs %in% DRUG_VOCABULARY]
+  # A potency named for its endpoint is no second drug: Visscher 2025's
+  # lec50_calcium is PTH's potency on calcium excretion, its label saying so
+  # (CodeRabbit on PR 1324).
+  endpointNamed <- vapply(seq_len(nrow(pot)), function(i) {
+    d <- sub(POTENCY_PARAM, "", tolower(pot$parameter[i]), perl = TRUE)
+    nzchar(d) && grepl(paste0("(?i)\\b", d, "\\s+(effect|response|excretion|level|lowering|change)"),
+                       ifelse(is.na(pot$label[i]), "", pot$label[i]), perl = TRUE)
+  }, logical(1))
+  drugsOf <- unique(sub(POTENCY_PARAM, "", tolower(pot$parameter[!endpointNamed]), perl = TRUE))
   potencyDrugs <- unique(normaliseDrugToken(unlist(strsplit(drugsOf, "_"))))
   potencyDrugs <- setdiff(potencyDrugs[potencyDrugs %in% DRUG_VOCABULARY], fileDrugs[1])
-  twoDrugs <- length(potencyDrugs) >= 1 ||
-    (length(fileDrugs) >= 2 && (nrow(inter) > 0 || length(drugsOf) >= 2))
-  if (!twoDrugs) next
-  lib <- unique(keys$drug[keys$key %in% normaliseDrugToken(c(tokens, drugsOf))])
+  # Drug-specific potencies alone are no combination: a class meta-analysis
+  # gives each drug of a class its own EC50 with one drug per arm (Yao 2023's
+  # SGLT2 inhibitors, "at most ONE"; CodeRabbit on PR 1324).  A potency named
+  # for another drug counts only where the model says the drugs are given
+  # together, and never in a model of alternatives.
+  desc <- asText(m$fields$description)
+  alternatives <- grepl("(?i)\\bmbma\\b|meta-analys", paste(stem, desc), perl = TRUE) ||
+    any(grepl(ALTERNATIVES_TEXT, text, perl = TRUE))
+  together <- nrow(inter) > 0 || grepl(COMBINATION_TEXT, desc, perl = TRUE)
+  twoDrugs <- !alternatives &&
+    ((length(potencyDrugs) >= 1 && together) ||
+       (length(fileDrugs) >= 2 && (nrow(inter) > 0 || length(drugsOf) >= 2)))
+  pkDrugs <- unique(normaliseDrugToken(unlist(strsplit(pkDrugsOf, "_"))))
+  pkDrugs <- setdiff(pkDrugs[pkDrugs %in% DRUG_VOCABULARY], fileDrugs[1])
+  onlyPK <- !twoDrugs && length(pkDrugs) >= 1
+  if (!twoDrugs && !onlyPK) next
+  if (onlyPK) pot <- pkPot
+  lib <- unique(keys$drug[keys$key %in% normaliseDrugToken(c(tokens, drugsOf, pkDrugsOf))])
   reference <- asText(m$fields$reference)
   doi <- regmatches(reference, regexpr("10\\.[0-9]{4,9}/[^[:space:]\"]+", reference))
   doi <- if (length(doi)) normaliseDoi(doi) else NA_character_
   pmid <- regmatches(reference, regexpr("(?i)PMID:?\\s*[0-9]+", reference, perl = TRUE))
   pmid <- if (length(pmid)) gsub("[^0-9]", "", pmid) else NA_character_
   pdRows[[stem]] <- data.frame(
-    form = "two drugs in one effect model", model = stem,
+    form = if (onlyPK) "one drug's concentration on the other's pharmacokinetics" else
+      "two drugs in one effect model", model = stem,
     folder = basename(dirname(f)), drugs = paste(tokens, collapse = "_"),
     libraryDrugs = paste(lib, collapse = ";"),
     potency = substr(fmt(pot), 1, 300), interaction = substr(fmt(inter), 1, 300),
-    description = substr(asText(m$fields$description), 1, 300),
+    description = substr(desc, 1, 300),
     n = asText(m$fields$population$n_subjects), card = cardFor(doi, pmid),
     doi = doi, pmid = pmid, reference = substr(reference, 1, 300), stringsAsFactors = FALSE)
 }
-pdCov <- interactions[grepl(PD_TARGET, sub("^e_", "", interactions$effects), perl = TRUE) &
+pdCov <- interactions[nzchar(interactions$effects) & isPdEffect(interactions$effects) &
                         !grepl("unresolved:", interactions$effects), ]
 pdInteractions <- rbind(
   do.call(rbind, pdRows),
@@ -630,6 +707,25 @@ cov <- sharedParams[sharedParams$model %in% inUseModels & grepl("^e_", sharedPar
 cov$status <- ifelse(is.na(cov$inCard), "in neither card nor code",
                      "recorded on the card, not in the code")
 cov$drug <- drugOf$drug[match(cov$model, drugOf$model)]
+# The cross-check searched the files its card names, which for a paper cited
+# by two drugs can be the other drug's (Stillemans 2021b: rosuvastatin's file,
+# where darunavir's holds both numbers; Devin on PR 1324).  Search the drug's
+# own model file as well before calling a number absent.
+numberIn <- function(x, files) {
+  files <- files[file.exists(files)]
+  if (!length(files) || is.na(x)) return(FALSE)
+  text <- paste(unlist(lapply(files, readLines, warn = FALSE)), collapse = "\n")
+  v <- format(abs(x), scientific = FALSE, drop0trailing = TRUE, trim = TRUE)
+  # A number of one or two figures (0.2, 0.25) turns up by chance: tocilizumab's
+  # 0.2 is its assay's LLOQ.  Only three figures or more count as found.
+  if (nchar(gsub("^[0.]+|\\.", "", v)) < 3) return(FALSE)
+  grepl(paste0("(?<![0-9.])", gsub(".", "\\.", v, fixed = TRUE), "(?![0-9])"), text, perl = TRUE)
+}
+ownFiles <- lapply(seq_len(nrow(cov)), function(i) file.path(repo, unique(c(
+  file.path("R", paste0("drugs_", cov$drug[i], ".R")),
+  if (!is.na(cov$codeFiles[i])) strsplit(cov$codeFiles[i], ";", fixed = TRUE)[[1]]))))
+cov <- cov[!vapply(seq_len(nrow(cov)), function(i) numberIn(cov$printed[i], ownFiles[[i]]),
+                   logical(1)), ]
 covariatesNotApplied <- cov[order(cov$drug, cov$model, cov$status),
                             c("drug", "model", "card", "parameter", "label", "printed", "transform",
                               "status", "source", "codeFiles")]
@@ -666,7 +762,12 @@ for (f in qtFiles) {
   parts <- strsplit(stem, "_")[[1]]
   yearAt <- which(grepl("^[0-9]{4}[a-z]?$", parts))[1]
   tokens <- if (is.na(yearAt)) parts[-1] else parts[-seq_len(yearAt)]
-  endpoint <- grepl(QT_ENDPOINT, paste(tokens, collapse = "_"), perl = TRUE)
+  # The endpoint is the QT interval where the model's name says so or where it
+  # fits QT observations (Davis 2008's QT ~, Hong 2015's QTc ~; CodeRabbit on
+  # PR 1324).
+  endpoint <- grepl(QT_ENDPOINT, paste(tokens, collapse = "_"), perl = TRUE) ||
+    any(grepl("(?i)^\\s*d{0,2}qtc?[a-z0-9_]*\\s*~", strsplit(text, "\n", fixed = TRUE)[[1]],
+              perl = TRUE))
   # Where the model only mentions the QT interval, the sentence that does.
   sentences <- unlist(strsplit(desc, "(?<=[.;])\\s+", perl = TRUE))
   said <- sentences[grepl(QT_TEXT, sentences, perl = TRUE)]
@@ -745,11 +846,14 @@ lines <- c(
           nrow(interactions), length(unique(interactions$model)),
           sum(interactions$victimInLibrary), nrow(both)),
   "",
-  sprintf("- Pharmacodynamic interactions: %d models with two drugs in one effect model (%d naming a Drug Library drug); %d co-medication covariates on a pharmacodynamic parameter (%d naming one).",
+  sprintf("- Pharmacodynamic interactions: %d models with two drugs in one effect model (%d naming a Drug Library drug); %d co-medication covariates on a pharmacodynamic parameter (%d naming one).  Beside them, %d models of two drugs where one's concentration changes the other's pharmacokinetics (%d naming a Drug Library drug).",
           sum(pdInteractions$form == "two drugs in one effect model"),
           sum(pdInteractions$form == "two drugs in one effect model" & nzchar(pdInteractions$libraryDrugs)),
-          sum(pdInteractions$form != "two drugs in one effect model"),
-          sum(pdInteractions$form != "two drugs in one effect model" & nzchar(pdInteractions$libraryDrugs))),
+          sum(pdInteractions$form == "co-medication covariate on a pharmacodynamic parameter"),
+          sum(pdInteractions$form == "co-medication covariate on a pharmacodynamic parameter" &
+                nzchar(pdInteractions$libraryDrugs)),
+          sum(grepl("pharmacokinetics", pdInteractions$form)),
+          sum(grepl("pharmacokinetics", pdInteractions$form) & nzchar(pdInteractions$libraryDrugs))),
   sprintf("- Genetic covariates (a gene, variant or metaboliser phenotype): %d, in %d models; on a Drug Library drug: %d, in the papers an implemented drug names: %d (`genetic-covariates.csv`).",
           nrow(genetic), length(unique(genetic$model)), sum(genetic$inLibrary), sum(genetic$inUse)),
   sprintf("- Covariate effects in papers an implemented drug names (its source or a cross-check) whose number is not in the code: %d (%d recorded on the card, %d in neither), for %d drugs (`covariates-not-applied.csv`).",
@@ -804,7 +908,6 @@ xGet <- interactions[is.na(interactions$card) & interactions$victimInLibrary, ]
 byCard <- function(d, detail) do.call(rbind, lapply(split(d, d$card), function(g)
   handoffRow("reread", NA, g$drug[1] %||% g$victim[1], g$doi[1], g$pmid[1], g$card[1],
              paste(unique(g$model), collapse = ";"), detail(g))))
-`%||%` <- function(a, b) if (is.null(a)) b else a
 handoff <- rbind(
   handoffRow("download", "source_of_a_stanpumpR_model_no_card", uncited$libraryDrug,
              sub("^doi:", "", uncited$citation), NA, NA, uncited$model,
