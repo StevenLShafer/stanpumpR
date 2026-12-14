@@ -65,6 +65,26 @@ Inputs for each paper (written by `digest_prep.py`):
     standard deviation, not a variance.
 
   Where a term is not reported, say so and name where you looked ("no IOV in Table 2 or Supplementary Table S3").
+- **Record every interaction the paper reports** (Steven L. Shafer, 2026-12-13, from the nlmixr2lib review,
+  `docs/nlmixr2lib/review-2026-12-13.md`). In the *Interactions* subsection of the template, one entry per
+  interaction, whether the paper estimated it, tested it and dropped it, or reports it from a separate study:
+  - the perpetrator, or the class exactly as the paper defines it ("strong CYP3A4 inhibitors", "enzyme-inducing
+    antiepileptics: carbamazepine, phenytoin, phenobarbital"), and how co-administration was coded (an
+    indicator, a dose, a concentration);
+  - the mechanism as the paper states it: a hepatic enzyme (CYPs, UGTs, other enzymes), a transporter, absorption
+    (gastric emptying, pH, chelation, bioavailability), protein binding, renal, or pharmacodynamic. Write "not
+    stated" rather than supplying one;
+  - the parameter it acts on (CL/F, ka, F, V, an EC50, a metabolite's clearance);
+  - the estimate with its precision (RSE, SE or CI, as printed), and the reference it is relative to;
+  - the equation form **exactly as printed** (`CL = θ1 × (1 + θ6 × RIF)`, `exp(θ X)`, `θ^X`), because the same
+    number means a different fold change in each form;
+  - the table or page.
+
+  A covariate tested and NOT retained is recorded too, as `retained: false`, with what was tested: it is evidence
+  that the effect was looked for. **Genotypes and phenotypes** (CYP2D6, CYP2C19, CYP2C9, CYP2B6, CYP3A5, UGT1A1,
+  SLCO1B1, ABCB1 and the like) are covariates, not interactions: record them under *Covariates* with the same
+  detail (how genotype or phenotype was defined, the parameter, the estimate and precision, the form as printed,
+  the table). If the paper reports neither, write `interactions: []` with a comment naming where you looked.
 - **A comparative word is a claim with a hidden second half.** When a source says a parameter is higher, lower,
   shorter or faster, name what it was measured AGAINST; and if stanpumpR applies that claim against a different
   baseline, say so, or ask a `[source]` question. Kokki 2012's "clearance was higher" in labour meant higher than
@@ -151,7 +171,18 @@ ke0 / t½ke0 / tPeak, EC50, Emax, gamma, MEAC or analgesic concentration, the **
 (EEG, pupil, CSF, pain score, PCA demand...), and any potency ratio stated.
 
 ## Covariates
-Which, and their equations.
+Which, and their equations. Genotypes and phenotypes are covariates: how each was defined, the parameter, the
+estimate with its precision, the form as printed and the table.
+
+### Interactions
+Every drug interaction the paper reports (see the rule above), or `interactions: []` with a comment saying where
+you looked. The values below are illustrative:
+```yaml
+interactions:
+  - {perpetrator: "rifampicin", class: "as the paper defines it, or omit", coded: "indicator, 1 = co-administered",
+     mechanism: "CYP3A4 induction (as stated, p. 5)", acts_on: CL/F, estimate: 2.1, precision: "RSE 12%",
+     reference: "no rifampicin", form: "CL/F = θ1 × θ6^RIF", retained: true, source: "Table 3, PDF p. 6"}
+```
 
 ## Caveats
 Limitations the authors give, and any you notice (small n, healthy volunteers, assay limits, a fitted value

@@ -143,6 +143,19 @@ def touch_lock(first=False):
             say("STOPPED: the lock now names another run (%s, pid %s, started %s); this run ends here"
                 % (now.get("host"), now.get("pid"), now.get("started")))
             raise SystemExit(0)
+    if first:
+        # Taken atomically and inside a shared gate (cards.take_run_lock, which reread_run.py uses too): created
+        # whole, and only if no lock exists or the one there is exactly the text judged stale in section 1, so a
+        # runner that started at the same moment cannot be overwritten (CodeRabbit, PR #1306).
+        try:
+            taken = cards.take_run_lock(LOCK, LOCK_HELD, JUDGED)
+        except OSError as exc:
+            print("digest_run: could not take the lock %s (%s); not starting" % (LOCK, exc.__class__.__name__))
+            sys.exit(1)
+        if not taken:
+            print("digest_run: another run took the lock %s at the same moment; nothing to do" % LOCK)
+            sys.exit(0)
+        return
     tmp = LOCK + ".tmp"
     try:
         with open(tmp, "w", encoding="utf-8") as f:
@@ -479,11 +492,13 @@ if os.path.exists(HOLD):
     sys.exit(0)
 
 # 1. lock
+JUDGED = None    # the stale lock's text, if one is judged stale below; the gated take replaces only that exact lock
 if os.path.exists(LOCK):
     try:
-        held = json.load(open(LOCK, encoding="utf-8"))
+        judged = open(LOCK, encoding="utf-8", errors="replace").read()
+        held = json.loads(judged)
     except Exception:
-        held = {}
+        judged, held = None, {}
     # The archive is synced between computers by Google Drive (2026-10-30), so a lock may be another
     # computer's, whose pid means nothing here.  Respect it unless it is older than a run could last.
     other = held.get("host", HOST) != HOST
@@ -499,7 +514,8 @@ if os.path.exists(LOCK):
     cleared = ("cleared a stale lock: the run it names (%s, pid %s, started %s) is no longer alive"
                % (held.get("host", HOST), held.get("pid"), held.get("started")))
     print("digest_run: " + cleared)
-    os.remove(LOCK)
+    # replaced only inside cards.take_run_lock()'s gate, and only if it is still exactly this text (CodeRabbit, PR #1306)
+    JUDGED = judged if judged is not None else ""
 touch_lock(first=True)   # takes the lock (a no-op on --dry); refreshed after every paper in section 4
 try:
     # 2. the cards worktree on current origin/master, and a read-only copy of master to verify against
