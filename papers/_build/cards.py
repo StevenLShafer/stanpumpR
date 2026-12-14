@@ -43,12 +43,55 @@ DIG = os.path.join(ARCH, "digests")     # STATUS.md and REVIEW.md only
 #   - a lock is CREATED whole or not at all: written to a private file and moved into place by an operation that
 #     refuses an existing destination (os.rename on Windows; os.link elsewhere, where rename would overwrite), so a
 #     reader never sees half a lock;
-#   - clearing a stale lock and taking the new one happen as ONE step, inside a short-lived gate
-#     (<lock>.gate, itself created atomically).  Inside the gate a runner re-reads the lock and proceeds only if it
-#     is absent or still exactly the text it judged stale; otherwise another runner has it, and it stops.  Without the
-#     gate, three runners could interleave: two judge the same stale lock, the first clears it and takes a new one,
-#     the second moves that new one aside, and a third takes the empty path before it is put back.
-GATE_STALE_SECONDS = 120     # the gated step takes milliseconds; a gate older than this was left by a dead runner
+#   - clearing a stale lock and taking the new one happen as ONE step, under an OPERATING-SYSTEM file lock (the
+#     gate: msvcrt.locking on Windows, fcntl.flock elsewhere).  Under it a runner re-reads the lock and proceeds only
+#     if it is absent or still exactly the text it judged stale; otherwise another runner has it, and it stops.  The
+#     system releases the gate when its holder exits, however it exits, so a gate never goes stale and there is no
+#     recovery step to race over (CodeRabbit, PR #1306: a gate that is a file to create and remove needs its own
+#     stale-gate recovery, which raced as the run lock's had).  The gate file lives in the local temp folder, never
+#     removed, keyed by the lock's path: OS locks are per machine, and coordination BETWEEN machines is the run
+#     lock's own rule (another host's lock is respected for 12 hours).
+
+
+def _gate_path(path):
+    import hashlib
+    import tempfile
+    key = hashlib.sha256(os.path.abspath(path).lower().encode("utf-8")).hexdigest()[:16]
+    return os.path.join(tempfile.gettempdir(), "stanpumpR-runlock-%s.gate" % key)
+
+
+def _hold_gate(path, wait):
+    """An open file holding the OS lock on `path`'s gate, or None after `wait` seconds."""
+    deadline = time.time() + wait
+    f = open(_gate_path(path), "a+")
+    while True:
+        try:
+            if os.name == "nt":
+                import msvcrt
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return f
+        except OSError:
+            if time.time() > deadline:
+                f.close()
+                return None
+            time.sleep(0.1)
+
+
+def _release_gate(f):
+    try:
+        if os.name == "nt":
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+    finally:
+        f.close()
 
 
 def _create_whole(path, text):
@@ -72,22 +115,13 @@ def _create_whole(path, text):
 def take_run_lock(path, record, judged=None, wait=30):
     """Take the run lock at `path`, holding `record` (a dict, as JSON).
 
-    `judged` is the lock's text when the caller read it and judged it stale (None when there was no lock).  Inside the
-    gate the lock is taken only if it is absent, or still holds exactly `judged` (then it is replaced).  Returns True
-    when taken, False when another runner holds it.  Waits up to `wait` seconds for the gate."""
+    `judged` is the lock's text when the caller read it and judged it stale (None when there was no lock).  Under the
+    OS gate the lock is taken only if it is absent, or still holds exactly `judged` (then it is replaced).  Returns
+    True when taken, False when another runner holds it or the gate stayed busy for `wait` seconds."""
     import json
-    gate = path + ".gate"
-    deadline = time.time() + wait
-    while not _create_whole(gate, str(os.getpid())):
-        try:
-            if time.time() - os.path.getmtime(gate) > GATE_STALE_SECONDS:
-                os.remove(gate)           # a gate left by a runner that died inside the step
-                continue
-        except FileNotFoundError:
-            continue
-        if time.time() > deadline:
-            return False
-        time.sleep(0.2)
+    gate = _hold_gate(path, wait)
+    if gate is None:
+        return False
     try:
         if os.path.exists(path):
             now = open(path, encoding="utf-8", errors="replace").read()
@@ -96,10 +130,7 @@ def take_run_lock(path, record, judged=None, wait=30):
             os.remove(path)
         return _create_whole(path, json.dumps(record))
     finally:
-        try:
-            os.remove(gate)
-        except OSError:
-            pass
+        _release_gate(gate)
 
 
 def git(*args, tree=None, check=False):

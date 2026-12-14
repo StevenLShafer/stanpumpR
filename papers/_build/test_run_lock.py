@@ -6,7 +6,8 @@
    some having seen no lock at all.  Exactly one may take it, and the lock must then name that one.  Repeated.
 2. The interleaving the review described: runner A judges the stale lock and takes it; runner B, which judged the same
    stale text earlier, must not displace A's lock; runner C, which saw no lock, must not take it either.
-3. A gate left by a runner that died inside the step is cleared once it is older than GATE_STALE_SECONDS.
+3. The gate is an OS file lock: a runner killed while holding it releases it at once, two contenders arriving
+   together after that death leave exactly one winner, and a live holder makes a runner wait and give up.
 """
 import json
 import multiprocessing as mp
@@ -25,6 +26,13 @@ def racer(path, judged, start, results, i):
     start.wait()
     ok = cards.take_run_lock(path, {"pid": os.getpid(), "host": "test", "who": i}, judged, wait=20)
     results.put((i, ok))
+
+
+def hold_gate(path, holding, release):
+    g = cards._hold_gate(path, 10)
+    holding.set()
+    release.wait(120)                      # killed before this returns
+    cards._release_gate(g)
 
 
 def race(n_stale, n_fresh, rounds):
@@ -74,22 +82,31 @@ def main():
 
     d = tempfile.mkdtemp()
     path = os.path.join(d, "run.lock")
-    gate = path + ".gate"
-    with open(gate, "w") as fh:
-        fh.write("dead")
-    old = time.time() - cards.GATE_STALE_SECONDS - 5
-    os.utime(gate, (old, old))
-    ok = cards.take_run_lock(path, {"who": "D"}, None, wait=5) and not os.path.exists(gate)
-    print("3. a dead runner's gate is cleared and the lock taken: %s" % ("PASS" if ok else "FAIL"))
-    bad += not ok
-
-    gate2 = path + "2.gate"
-    with open(gate2, "w") as fh:
-        fh.write("live")
+    holding, release = mp.Event(), mp.Event()
+    holder = mp.Process(target=hold_gate, args=(path, holding, release))
+    holder.start()
+    holding.wait(30)
     t0 = time.time()
-    ok = not cards.take_run_lock(path + "2", {"who": "E"}, None, wait=1)
-    os.remove(gate2)
-    print("   a live gate makes a runner wait and then give up: %s" % ("PASS" if ok and time.time() - t0 >= 1 else "FAIL"))
+    busy = not cards.take_run_lock(path, {"who": "E"}, None, wait=1)
+    waited = time.time() - t0 >= 1
+    holder.terminate()                     # dies holding the gate
+    holder.join(30)
+    start, results = mp.Event(), mp.Queue()
+    two = [mp.Process(target=racer, args=(path, None, start, results, i)) for i in range(2)]
+    for p in two:
+        p.start()
+    time.sleep(0.5)
+    start.set()
+    for p in two:
+        p.join(60)
+    got = [results.get() for _ in two]
+    winners = [i for i, ok in got if ok]
+    ok = busy and waited
+    print("3. a live gate makes a runner wait and then give up: %s" % ("PASS" if ok else "FAIL"))
+    bad += not ok
+    ok = len(winners) == 1 and json.load(open(path, encoding="utf-8")).get("who") == winners[0]
+    print("   after the holder is killed, two contenders together leave exactly one winner: %s"
+          % ("PASS" if ok else "FAIL (winners %s)" % winners))
     bad += not ok
 
     print("\nALL PASS" if not bad else "\n%d FAILED" % bad)
