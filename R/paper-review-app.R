@@ -1038,6 +1038,11 @@ paperReviewServer <- function(input, output, session)
 
   shiny::observeEvent(input$loadRegimen, {
     r <- currentReview(); if (is.null(r)) return()
+    if (length(r$severalDrugs) > 1) {
+      shiny::showNotification(paperReviewSeveralDrugsMessage(r$severalDrugs),
+                              type = "error", duration = 15)
+      return()
+    }
     regimen <- paperReviewRegimen(r$extraction, input$regimen)
     if (is.null(regimen)) return()
     d <- paperReviewRegimenDoses(regimen)$doses
@@ -1139,6 +1144,12 @@ paperReviewServer <- function(input, output, session)
   simulation <- shiny::reactive({
     r <- currentReview()
     shiny::validate(shiny::need(!is.null(r), "Review a paper, or try the example, first."))
+    # A paper that models more than one drug is not simulated at all: the
+    # model built from it could hold one drug's parameters under another's
+    # name, and that is the curve a reviewer would be looking at (Shafer,
+    # 2026-12-13; paperReviewSeveralDrugs()).
+    shiny::validate(shiny::need(length(r$severalDrugs) < 2,
+                                paperReviewSeveralDrugsMessage(r$severalDrugs)))
     p <- patient()
     shiny::validate(shiny::need(
       is_valid_number(p$weight, MIN_WEIGHT, MAX_WEIGHT) && is_valid_number(p$height, MIN_HEIGHT, MAX_HEIGHT) &&

@@ -188,6 +188,23 @@ three half-lives, metabolic clearance, V1 and Vdss. Shafer, 2026-11-01:
 "I think your math was wrong on the Duzitol paper", with the spreadsheets
 he built the models with.
 
+- **Several models of several DRUGS: refused.** Shafer, 2026-12-13: "A
+  paper with 2 drugs needs to be rejected by single paper review, on the
+  basis that only single drugs are validated. A paper with multiple drugs
+  modeled (very rare) would need a very careful validation to be sure the
+  PK values aren't mixed. Perhaps it should be rejected with a note
+  requesting that the user send me the paper." The extraction names every
+  drug it reports pharmacokinetic parameters for in `drug$drugs_modelled`,
+  and `paperReviewRun()` returns before building anything of the model:
+  the report says which drugs, shows what Claude extracted, and asks for
+  the paper at `PAPER_REVIEW_CONTACT_EMAIL`; the tab will not simulate or
+  load a regimen. Several models of ONE drug -- the case this section is
+  about, one drug in several populations -- are unaffected: that is what
+  `group` is for, and the Duzitol editorial still reviews three models.
+  The distinction is the field's own wording, and a substance that is only
+  dosed (a co-administered drug, a reversal agent, a probe) is named on
+  the doses' `other_drug` instead.
+
 - **Several models.** Every parameter, derived quantity, regimen and
   figure series carries a `group` (the model it belongs to; empty when the
   paper has one). `paperReviewRun()` reviews each model on its own items

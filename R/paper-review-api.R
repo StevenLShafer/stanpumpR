@@ -46,6 +46,11 @@ PAPER_REVIEW_TIMEOUT_SEC  <- 1200
 # docs/paper-review-calibration.md).
 PAPER_REVIEW_LATE_SEC     <- 600
 PAPER_REVIEW_QUICK_EFFORT <- "medium"
+# Where a paper Single Paper Review will not check is to be sent, to be
+# looked at by hand: a paper that models more than one drug (Steven L.
+# Shafer, 2026-12-13, "rejected with a note requesting that the user send
+# me the paper").
+PAPER_REVIEW_CONTACT_EMAIL <- "steven.shafer@stanford.edu"
 # This app's own key first, so it can sit beside another app's
 # ANTHROPIC_API_KEY in the same ~/.Renviron; then the standard name.
 PAPER_REVIEW_KEY_ENV      <- c("STANPUMPR_ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY")
