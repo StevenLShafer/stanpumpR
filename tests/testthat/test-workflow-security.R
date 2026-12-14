@@ -10,6 +10,12 @@ workflowDir <- function() {
 
 readWorkflow <- function(name) readLines(file.path(workflowDir(), name), warn = FALSE)
 
+# A path bash can read.  On Windows R's own paths carry backslashes, which a
+# shell reads as escapes, and a drive letter on PATH is read as the list's own
+# separator, so C:/x goes on as /c/x.  Both are the path itself on Linux.
+shellPath <- function(p) normalizePath(p, winslash = "/", mustWork = FALSE)
+posixPath <- function(p) sub("^([A-Za-z]):/", "/\\1/", shellPath(p))
+
 # The indices of one job's lines in a workflow: from its key under jobs: to the
 # line before the next job's key.
 jobRange <- function(code, name) {
@@ -146,15 +152,26 @@ chooseDeploy <- function(trigger, tip, checks, ahead = TRUE, event = "workflow_r
              file.path(dir, "gh"))
   Sys.chmod(file.path(dir, "gh"), "755")
   out <- file.path(dir, "out"); file.create(out)
-  env <- c(paste0("PATH=", dir, ":", Sys.getenv("PATH")), "GITHUB_REPOSITORY=o/r",
-           paste0("GITHUB_EVENT_NAME=", event), paste0("TRIGGER_SHA=", trigger),
-           "BRANCH=master", "CHECK_WORKFLOW_ID=1", paste0("FORCE=", tolower(force)),
-           # the value has spaces, and system2(env=) does not quote (CI exit 127)
-           paste0("DEPLOY_STEP=", shQuote("Record the commit being deployed", type = "sh")),
-           paste0("GITHUB_OUTPUT=", out),
-           paste0("GITHUB_ENV=", file.path(dir, "env")),
-           paste0("GITHUB_STEP_SUMMARY=", file.path(dir, "summary")))
-  status <- system2("bash", c("-c", shQuote(script)), env = env, stdout = FALSE, stderr = FALSE)
+  # The variables are exported INSIDE the script, not through system2(env=),
+  # which on Windows sets nothing: R pastes each name=value onto the command
+  # line as a POSIX shell would, and with no shell to read them bash takes the
+  # first as the name of a script to run, so every case of this test failed
+  # there with exit 127 ("PATH=...: No such file or directory").  That is also
+  # why DEPLOY_STEP, whose value has spaces, had to be quoted into its own
+  # name=value string (CI exit 127): one shQuote() per value does it here.
+  vars <- c(GITHUB_REPOSITORY = "o/r", GITHUB_EVENT_NAME = event,
+            TRIGGER_SHA = trigger, BRANCH = "master", CHECK_WORKFLOW_ID = "1",
+            FORCE = tolower(force),
+            DEPLOY_STEP = "Record the commit being deployed",
+            GITHUB_OUTPUT = shellPath(out),
+            GITHUB_ENV = shellPath(file.path(dir, "env")),
+            GITHUB_STEP_SUMMARY = shellPath(file.path(dir, "summary")))
+  # An assignment is not field-split, so $PATH needs no quotes of its own.
+  preamble <- c(paste0("PATH=", shQuote(posixPath(dir), type = "sh"), ":$PATH"),
+                "export PATH",
+                paste0("export ", names(vars), "=", shQuote(unname(vars), type = "sh")))
+  status <- system2("bash", c("-c", shQuote(paste(c(preamble, script), collapse = "\n"))),
+                    stdout = FALSE, stderr = FALSE)
   expect_equal(status, expectStatus)
   o <- readLines(out)
   if (!"current=true" %in% o) return(NA_character_)
