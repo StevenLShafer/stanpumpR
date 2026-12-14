@@ -684,6 +684,10 @@ app_server <- function(input, output, session) {
   # order (round-2 R2-02), and the draft-versus-committed hole CodeRabbit
   # found on PR 1269 -- cannot arise when every time is an offset.
   lastProcedureStart <- NULL
+  # Set while the observer below writes a rebased table into doseTable(), so
+  # that the observer which makes a new table the draft knows this one is a
+  # re-rendering and not an Apply (Devin on PR 1329).
+  rebasingStart <- FALSE
   observeEvent(input$referenceTime, {
     start <- procedureStart()
     if (!isValidReferenceTime(start)) return()
@@ -699,23 +703,36 @@ app_server <- function(input, output, session) {
     }
     committed <- doseTable()
     draft <- doseTableDraft()
-    # A write to doseTable() makes the draft the committed table and clears
-    # the history, so it would discard what the user has typed into the grid
-    # and not applied.  The gas rules already defer for that reason; here the
-    # draft is rebased either way, so Apply commits times whose elapsed values
-    # never moved.  As with a change of unit, the history does not survive a
-    # change of the time base: an undo would bring back times that meant
-    # something else.
-    unapplied <- !is.null(draft) && !identicalTable(draft, committed)
+    newCommitted <- rebase(committed)
     newDraft <- rebase(draft)
+    # The committed table is what the plot and a copied link read
+    # (doseTableClean()), so it is rebased whether or not the grid holds
+    # unapplied edits: leaving it alone left its clock strings to be read
+    # against the NEW start, which moved every applied dose -- the very thing
+    # this rule forbids -- while the draft stayed put (Devin on PR 1329).
+    if (!identicalTable(newCommitted, committed)) {
+      # The gas rules remember the exact ventilation row they wrote, its Time
+      # string included (gasVentilationRow()); re-rendering that string would
+      # otherwise lose the match, and the row would stop following the
+      # patient's weight (Devin on PR 1329).
+      if (!is.null(gasRulesWrote) && !is.null(gasRulesWrote$time)) {
+        wrote <- gasRulesWrote
+        wrote$time <- rebaseDoseTimesForStart(wrote$time, old, start, format)
+        gasRulesWrote <<- wrote
+      }
+      rebasingStart <<- TRUE
+      doseTable(newCommitted)
+    }
     if (!identicalTable(newDraft, draft)) {
-      doseTableHistory()$do(newDraft)$clear()
+      doseTableHistory()$do(newDraft)
       doseTableRefresh(doseTableRefresh() + 1)
     }
-    if (!unapplied) {
-      newCommitted <- rebase(committed)
-      if (!identicalTable(newCommitted, committed)) doseTable(newCommitted)
-    }
+    # As with a change of unit, the history does not survive a change of the
+    # time base, and it is cleared for EVERY real change of start in clock
+    # format, not only one that rewrote the current draft: an undone clock
+    # time sitting in the redo stack would come back meaning something else
+    # (Devin on PR 1329).
+    doseTableHistory()$clear()
   }, ignoreNULL = TRUE)
 
   # "8:00" is tidied to "08:00" in the box, and nothing else is
@@ -1295,8 +1312,15 @@ app_server <- function(input, output, session) {
         type = "warning", duration = NULL)
     }
     # A newly applied or restored table becomes the draft and starts a fresh
-    # history: there are no earlier drafts to step back to.
-    doseTableHistory()$do(doseTable())$clear()
+    # history: there are no earlier drafts to step back to.  A rewrite that
+    # only re-renders the times for a new Procedure start is not a new table,
+    # and the draft it would discard is what the user has typed and not
+    # applied (Devin on PR 1329), so that one says so and the draft stands.
+    if (isTRUE(rebasingStart)) {
+      rebasingStart <<- FALSE
+    } else {
+      doseTableHistory()$do(doseTable())$clear()
+    }
   })
 
   # The gas rules read the altitude at the start (gasRuleAltitude()): when
@@ -1369,7 +1393,7 @@ app_server <- function(input, output, session) {
   # An edited dose table from the grid, made in the time format `stamp`,
   # stored as the new draft: what either grid sends goes through here
   # (R/dose-grid.R).  Returns TRUE if the draft changed.
-  storeGridEdit <- function(data, stamp) {
+  storeGridEdit <- function(data, stamp, stampReference = NULL) {
     # An edit made in a grid drawn before a change of time unit or display
     # arrives in the old format: in minutes, say, when the table is now in
     # days.  Stored as it came, Apply would move every dose 1440-fold, so it
@@ -1380,6 +1404,19 @@ app_server <- function(input, output, session) {
       res <- rebaseDoseTimes(data, stamp, format, procedureStart())
       if (!res$ok) return(FALSE)
       data <- res$table
+    }
+    # An edit drawn under an earlier Procedure start: its clock strings mean
+    # what they meant then, so they are re-rendered against the start in force
+    # before anything is stored.  The format stamp alone did not catch this --
+    # the unit and mode had not changed -- so an edit committed in the moment
+    # between a change of start and the rebased draft arriving put the old
+    # strings back, and Apply moved those doses (CodeRabbit on PR 1329).
+    start <- procedureStart()
+    if (isClockFormat(format) && !is.null(stampReference) &&
+        isValidReferenceTime(stampReference) && isValidReferenceTime(start) &&
+        !identical(stampReference, start)) {
+      data$Time <- rebaseDoseTimesForStart(data$Time, stampReference, start, format)
+      doseTableRefresh(doseTableRefresh() + 1)
     }
 
     # make sure that table has changed before updating doseTable reactive
@@ -1440,7 +1477,7 @@ app_server <- function(input, output, session) {
         return()
       }
       outputComments("Sending the draft to the dose grid", level = DEBUG_LEVEL_VERBOSE)
-      msg <- doseGridRowsMessage(draft, format, doseGridAck)
+      msg <- doseGridRowsMessage(draft, format, doseGridAck, procedureStart())
       msg$error <- ""
       session$sendInputMessage("doseGrid", msg)
     })
@@ -1483,7 +1520,7 @@ app_server <- function(input, output, session) {
         }
         # A draft left unchanged (an edit refused, or one that converts to
         # the draft already held) is sent again, so the grid shows it.
-        if (!storeGridEdit(value$table, value$format)) doseTableRefresh(doseTableRefresh() + 1)
+        if (!storeGridEdit(value$table, value$format, value$reference)) doseTableRefresh(doseTableRefresh() + 1)
       }, name = "input$doseGrid observer")
     })
   }

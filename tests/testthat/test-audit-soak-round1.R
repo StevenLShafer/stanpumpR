@@ -246,6 +246,166 @@ test_that("moving the Procedure start moves no event and no dose (Shafer, 2026-1
   })
 })
 
+# --- Devin's review of PR 1329: four leaks of one root ----------------------
+# The dose table keeps its times as the strings the user typed, so the rule is
+# held by rewriting them.  Each of these is a place the rewrite had to reach
+# and did not.  They are what the structural change -- storing elapsed minutes
+# and converting only at the grid's boundaries -- would make impossible.
+
+bayesInputs <- list(
+  timeUnits = "minutes", timeMode = "clock", referenceTime = "08:00",
+  maximum = "1440", plotWidth = 800, yaxisHeight = 200,
+  plasmaLinetype = "blank", effectsiteLinetype = "solid",
+  weight = 70, weightUnit = "1", height = 170, heightUnit = "1",
+  age = 40, ageUnit = "1", sex = "male", showThreshold = FALSE,
+  normalization = "none", typical = "Range", logY = FALSE)
+
+test_that("the committed table is rebased even while the grid holds unapplied edits", {
+  # The committed table is what the plot and a copied link read
+  # (doseTableClean()).  Leaving it alone left its clock strings to be read
+  # against the NEW start, so every applied dose moved while the draft stayed
+  # put: an applied 08:30 read as 60 minutes instead of 30.
+  skip_if_not_installed("shiny")
+  oldConfig <- .sprglobals$config
+  .sprglobals$config <- DEFAULT_CONFIG
+  on.exit(.sprglobals$config <- oldConfig, add = TRUE)
+  shiny::testServer(app_server, {
+    do.call(session$setInputs, bayesInputs)
+    session$env$setDoseTable(
+      data.frame(Drug = "propofol", Time = "08:30", Dose = "1", Units = "mg",
+                 stringsAsFactors = FALSE),
+      timeFormat("minutes", "clock"))
+    session$flushReact()
+    expect_equal(displayTimeToMinutes(doseTable()$Time, "08:00", "minutes"), 30)
+    # an edit typed into the grid and not applied
+    session$env$doseTableHistory()$do(
+      data.frame(Drug = "propofol", Time = "08:30", Dose = "2", Units = "mg",
+                 stringsAsFactors = FALSE))
+    session$flushReact()
+    session$setInputs(referenceTime = "07:30")
+    session$flushReact()
+    # the applied dose keeps its elapsed 30 minutes, which is the rule
+    expect_equal(as.character(doseTable()$Time), "08:00")
+    expect_equal(displayTimeToMinutes(doseTable()$Time, "07:30", "minutes"), 30)
+    # and the unapplied edit is still there, rebased with it
+    draft <- session$env$doseTableDraft()
+    expect_equal(as.character(draft$Dose), "2")
+    expect_equal(displayTimeToMinutes(draft$Time, "07:30", "minutes"), 30)
+  })
+})
+
+test_that("a measured level keeps its interval from the dose", {
+  # The levels are kept as the text that was typed, so a clock time was read
+  # against the new start while the doses no longer moved: an 08:00 dose and
+  # an 08:30 level, with the start moved to 07:30, put the level at 60
+  # minutes after a dose still at 0.
+  skip_if_not_installed("shiny")
+  oldConfig <- .sprglobals$config
+  .sprglobals$config <- DEFAULT_CONFIG
+  on.exit(.sprglobals$config <- oldConfig, add = TRUE)
+  shiny::testServer(app_server, {
+    do.call(session$setInputs, bayesInputs)
+    session$env$setDoseTable(
+      data.frame(Drug = "propofol", Time = "08:00", Dose = "100", Units = "mg",
+                 stringsAsFactors = FALSE),
+      timeFormat("minutes", "clock"))
+    session$flushReact()
+    session$env$bayes$restore(
+      data.frame(Drug = "propofol", Time = 30, Concentration = 2,
+                 stringsAsFactors = FALSE))
+    session$flushReact()
+    expect_equal(session$env$bayes$observations()$Time, 30)
+    session$setInputs(referenceTime = "07:30")
+    session$flushReact()
+    # the dose did not move, so neither may the level
+    expect_equal(displayTimeToMinutes(doseTable()$Time, "07:30", "minutes"), 0)
+    expect_equal(session$env$bayes$observations()$Time, 30)
+  })
+})
+
+test_that("an undone clock time does not come back meaning something else", {
+  # The history is cleared for every real change of start in clock format,
+  # not only one that rewrote the current draft: with the current tables
+  # holding only offsets, a clock time in the redo stack survived and Apply
+  # then scheduled it at the wrong elapsed time.
+  skip_if_not_installed("shiny")
+  oldConfig <- .sprglobals$config
+  .sprglobals$config <- DEFAULT_CONFIG
+  on.exit(.sprglobals$config <- oldConfig, add = TRUE)
+  shiny::testServer(app_server, {
+    do.call(session$setInputs, bayesInputs)
+    session$env$setDoseTable(
+      data.frame(Drug = "propofol", Time = "0", Dose = "1", Units = "mg",
+                 stringsAsFactors = FALSE),
+      timeFormat("minutes", "clock"))
+    session$flushReact()
+    # a clock time typed, then undone: the draft is back to offsets only
+    session$env$doseTableHistory()$do(
+      data.frame(Drug = "propofol", Time = "08:30", Dose = "1", Units = "mg",
+                 stringsAsFactors = FALSE))
+    session$env$doseTableHistory()$undo()
+    session$flushReact()
+    expect_true(session$env$doseTableHistory()$can_redo)
+    session$setInputs(referenceTime = "07:30")
+    session$flushReact()
+    expect_false(session$env$doseTableHistory()$can_redo)
+    expect_false(session$env$doseTableHistory()$can_undo)
+  })
+})
+
+test_that("an edit drawn under the old start cannot put the old times back", {
+  # The grid keeps the time-format stamp the server sent and echoes it back
+  # without reading it, so the stamp now carries the Procedure start the row
+  # was drawn against.  Without it, an edit committed in the moment between a
+  # change of start and the rebased draft arriving carried the OLD clock
+  # strings past the format check -- the unit and mode had not changed -- and
+  # Apply moved those doses (CodeRabbit on PR 1329).
+  skip_if_not_installed("shiny")
+  oldConfig <- .sprglobals$config
+  .sprglobals$config <- DEFAULT_CONFIG
+  on.exit(.sprglobals$config <- oldConfig, add = TRUE)
+  shiny::testServer(app_server, {
+    do.call(session$setInputs, bayesInputs)
+    session$env$setDoseTable(
+      data.frame(Drug = "propofol", Time = "08:30", Dose = "1", Units = "mg",
+                 stringsAsFactors = FALSE),
+      timeFormat("minutes", "clock"))
+    session$flushReact()
+    session$setInputs(referenceTime = "07:30")
+    session$flushReact()
+    # the grid, still showing the old rendering, commits an edit to the dose
+    stale <- data.frame(Drug = "propofol", Time = "08:30", Dose = "2", Units = "mg",
+                        stringsAsFactors = FALSE)
+    session$env$storeGridEdit(stale, timeFormat("minutes", "clock"), "08:00")
+    session$flushReact()
+    draft <- session$env$doseTableDraft()
+    # the edit is kept and its time re-rendered, so the dose has not moved
+    expect_equal(as.character(draft$Dose[1]), "2")
+    expect_equal(as.character(draft$Time[1]), "08:00")
+    expect_equal(displayTimeToMinutes(draft$Time[1], "07:30", "minutes"), 30)
+  })
+})
+
+test_that("the grid stamp carries the start only where a start is shown", {
+  clock <- doseGridRowsMessage(data.frame(Drug = "propofol", Time = "08:00", Dose = "1",
+                                          Units = "mg", stringsAsFactors = FALSE),
+                               timeFormat("minutes", "clock"), 0, "08:00")
+  expect_equal(clock$timeFormat, "minutes/clock/08:00")
+  read <- doseGridValue(list(rows = list(c("propofol", "08:00", "1", "mg")),
+                             timeFormat = clock$timeFormat, seq = 1))
+  expect_equal(read$format, timeFormat("minutes", "clock"))
+  expect_equal(read$reference, "08:00")
+  # an elapsed display, and an older page that sends two parts, are unchanged
+  elapsed <- doseGridRowsMessage(data.frame(Drug = "propofol", Time = "30", Dose = "1",
+                                            Units = "mg", stringsAsFactors = FALSE),
+                                 timeFormat("minutes", "relative"), 0, "08:00")
+  expect_equal(elapsed$timeFormat, "minutes/relative")
+  old <- doseGridValue(list(rows = list(c("propofol", "08:00", "1", "mg")),
+                            timeFormat = "minutes/clock", seq = 1))
+  expect_equal(old$format, timeFormat("minutes", "clock"))
+  expect_null(old$reference)
+})
+
 test_that("an unapplied grid edit is rebased and not discarded", {
   # A write to doseTable() makes the draft the committed table, so rebasing
   # the committed table while the grid holds unapplied edits would throw the
