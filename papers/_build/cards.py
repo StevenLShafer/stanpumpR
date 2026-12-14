@@ -38,6 +38,59 @@ ARCH = os.path.dirname(HERE)
 DIG = os.path.join(ARCH, "digests")     # STATUS.md and REVIEW.md only
 
 
+# ------------------------------------------------------------------ the shared run lock
+# digest_run.py and reread_run.py share _build/digest_run.lock, so they must take and clear it the same way
+# (CodeRabbit, PR #1306).  Two rules make the protocol atomic:
+#   - a lock is CREATED whole or not at all: written to a private file and moved into place by an operation that
+#     refuses an existing destination (os.rename on Windows; os.link elsewhere, where rename would overwrite), so of
+#     two runners exactly one takes it and no reader ever sees half a lock;
+#   - a stale lock is CLEARED by moving it aside under a private name and confirming it is the very lock that was
+#     judged stale; if it is not (another runner replaced it in between), it is put back and nothing is taken.
+def acquire_lock(path, record):
+    """True when `path` was created holding `record` (a dict, as JSON); False when it already exists."""
+    import json
+    import socket
+    tmp = "%s.%d.%s.tmp" % (path, os.getpid(), socket.gethostname())
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(record, f)
+    try:
+        if os.name == "nt":
+            os.rename(tmp, path)          # refuses an existing destination on Windows
+            return True
+        os.link(tmp, path)                # refuses an existing destination on POSIX
+        os.remove(tmp)
+        return True
+    except FileExistsError:
+        os.remove(tmp)
+        return False
+
+
+def clear_stale_lock(path, judged):
+    """Remove `path` only if it still holds exactly `judged` (the text read when it was judged stale).
+    True when it was removed (or was already gone); False when it now holds another runner's lock."""
+    import socket
+    aside = "%s.%d.%s.stale" % (path, os.getpid(), socket.gethostname())
+    try:
+        os.rename(path, aside)
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+    now = open(aside, encoding="utf-8", errors="replace").read()
+    if now == judged:
+        os.remove(aside)
+        return True
+    try:                                  # not the lock we judged: give it back untouched
+        if os.name == "nt":
+            os.rename(aside, path)
+        else:
+            os.link(aside, path)
+            os.remove(aside)
+    except OSError:
+        pass
+    return False
+
+
 def git(*args, tree=None, check=False):
     """Run git in TREE (or `tree`) and return the completed process."""
     return subprocess.run(["git", "-C", tree or TREE] + list(args),

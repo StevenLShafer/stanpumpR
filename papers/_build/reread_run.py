@@ -227,31 +227,28 @@ def pid_alive(pid):
 
 
 def take_lock():
-    """Take digest_run.lock ATOMICALLY (O_CREAT | O_EXCL): of two runners starting together exactly one creates it, and
+    """Take digest_run.lock ATOMICALLY (cards.acquire_lock): of two runners starting together exactly one creates it, and
     the other stops without replacing it (CodeRabbit, #1306).  A stale lock (a dead run's on this host, or another
     host's older than 12 hours) is removed first, as digest_run.py removes one."""
     if os.path.exists(HOLD):
         raise SystemExit("reread_run: on hold (%s)" % HOLD)
     if os.path.exists(LOCK):
         try:
-            held = json.load(open(LOCK, encoding="utf-8"))
+            judged = open(LOCK, encoding="utf-8", errors="replace").read()
+            held = json.loads(judged)
         except Exception:
-            held = {}
+            judged, held = None, {}
         other = held.get("host", HOST) != HOST
         age_h = (time.time() - os.path.getmtime(LOCK)) / 3600
         if (other and age_h < 12) or (not other and held.get("pid") and pid_alive(held["pid"])):
             raise SystemExit("reread_run: a run (%s, pid %s, started %s) holds %s; nothing to do"
                              % (held.get("host"), held.get("pid"), held.get("started"), LOCK))
-        try:
-            os.remove(LOCK)
-        except FileNotFoundError:
-            pass
-    try:
-        fd = os.open(LOCK, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-    except FileExistsError:
+        # cleared only if it is still exactly the lock judged stale (cards.clear_stale_lock, shared with digest_run.py)
+        if judged is None or not cards.clear_stale_lock(LOCK, judged):
+            raise SystemExit("reread_run: the lock changed while it was being cleared; another run has it")
+    # created whole, and only if no lock exists (cards.acquire_lock, the protocol digest_run.py uses too)
+    if not cards.acquire_lock(LOCK, {"pid": os.getpid(), "host": HOST, "started": stamp}):
         raise SystemExit("reread_run: another run took %s at the same moment; nothing to do" % LOCK)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        f.write(json.dumps({"pid": os.getpid(), "host": HOST, "started": stamp}))
 
 
 def own_lock():
@@ -411,6 +408,9 @@ def retry_prs(log):
             say("cards: opened %s for %s" % (url, branch))
 
 
+publications = 0
+
+
 def publish(stems, log):
     """Push the pending cards in `stems` as one commit on origin/master and open its PR.  Returns the branch or None.
 
@@ -476,7 +476,11 @@ def publish(stems, log):
         if os.path.exists(idx):
             os.remove(idx)
     touch_lock()                               # still ours, or stop before pushing
-    branch = cards.PUSH_PREFIX + stamp
+    # One branch per PUBLICATION, not per run: a run publishes what an earlier run left pending and then its own
+    # cards, and the second commit, built on master, would be refused as a non-fast-forward on the first's branch.
+    global publications
+    publications += 1
+    branch = cards.PUSH_PREFIX + stamp + ("" if publications == 1 else "-%d" % publications)
     r = cards.git("push", "-q", "origin", head + ":refs/heads/" + branch)
     if r.returncode:
         say("cards: PUSH FAILED (%s); the cards stay pending in %s for the next run" % (r.stderr.strip()[:200], PENDING))
