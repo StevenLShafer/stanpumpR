@@ -44,10 +44,26 @@
 # time of peak effect.  It still exists, and it's still > 0").  So a tPeak of
 # 0 is a gap in the literature, not a claim that the drug acts in plasma, and
 # such a drug is not an exception to the filtering argument -- its filter is
-# simply unquantified.  Warfarin shows how far that reaches: its INR is a
-# prothrombin-complex turnover of half-life 684 minutes, which passes a
-# 30-second wave at 0.0081%, rejection 602 times stronger than propofol's
-# effect site.  The one drug in the library with NO filter by construction is
+# simply unquantified.
+#
+# WARFARIN IS NOT AN EFFECT SITE AT ALL, and must not be described as one
+# (Shafer, 2026-12-13): "Warfarin is not a direct acting drug.  Warfarin
+# inhibits vitamin K recycling, reducing the pool of vitamin K.  Vitamin K
+# reduction impairs clot formation.  Even if you could see the direct action
+# of warfarin (and we can't, except perhaps in liver microsomes), it could not
+# possibly reflect the time course of warfarin on INR, which requires hours
+# (or longer) to manifest."  The INR lag is a CASCADE of three serial stages
+# -- inhibition of vitamin K epoxide reductase, depletion of the recycled
+# vitamin K pool, and then the degradation of clotting factors already
+# synthesised and carboxylated -- and the model's 684-minute half-life is a
+# lumped prothrombin-complex activity turnover standing in for the last of
+# them, not an equilibration between plasma and a site of action.  So a
+# recirculation wave is not merely attenuated on its way to the INR: the INR
+# is not connected to plasma warfarin by a filter, and the drug's direct
+# action is not observable in it on any time scale.  Arithmetic of the sort
+# tabulated above does not apply to it.
+#
+# The one drug in the library with NO filter by construction is
 # heparinCPB, whose ACT is a direct Emax link with no effect compartment --
 # and that is also the drug whose effect may genuinely be near-instantaneous
 # ("Heparin comes close, and might actually be instantaneous.  Vitamin K

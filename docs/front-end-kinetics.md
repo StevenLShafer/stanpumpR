@@ -377,7 +377,6 @@ library's own ke0 values:
 | fentanyl | 0.201 | 1.6% | 3.2% |
 | sufentanil | 0.180 | 1.4% | 2.9% |
 | morphine | 0.005 | 0.0% | 0.1% |
-| warfarin (INR turnover, 684 min) | 0.00101 | **0.0081%** | 0.0161% |
 
 One to two orders of magnitude, inside a model whose ke0 is itself fitted to
 perhaps 20 per cent, and the cost is ten to twenty states per drug multiplied
@@ -389,10 +388,26 @@ interactions' fixed point.
 time of peak effect.  It still exists, and it's still > 0."  So a tPeak of 0 is
 a gap in the literature, not a claim that the drug acts in plasma, and such a
 drug is not an exception to the filtering argument -- its filter is simply
-unquantified.  Warfarin is the extreme case, rejecting a 30-second wave 602
-times more strongly than propofol's effect site.  The one drug with NO filter
-by construction is `heparinCPB`, whose ACT is a direct Emax link with no effect
-compartment -- and that is also the drug whose effect may genuinely be
+unquantified.
+
+**Warfarin is not an effect site at all**, and an earlier draft of this section
+wrongly tabulated it as one.  Shafer, 2026-12-13: "Warfarin is not a direct
+acting drug.  Warfarin inhibits vitamin K recycling, reducing the pool of
+vitamin K.  Vitamin K reduction impairs clot formation.  Even if you could see
+the direct action of warfarin (and we can't, except perhaps in liver
+microsomes), it could not possibly reflect the time course of warfarin on INR,
+which requires hours (or longer) to manifest."  The INR lag is a cascade of
+three serial stages -- inhibition of vitamin K epoxide reductase, depletion of
+the recycled vitamin K pool, then the degradation of clotting factors already
+synthesised and carboxylated -- and the model's 684-minute half-life is a
+lumped prothrombin-complex activity turnover standing in for the last of them.
+A recirculation wave is therefore not merely attenuated on its way to the INR;
+the INR is not connected to plasma warfarin by a filter, and the direct action
+is not observable in it on any time scale.  The gain arithmetic above does not
+apply to it.
+
+The one drug with NO filter by construction is `heparinCPB`, whose ACT is a
+direct Emax link with no effect compartment -- and that is also the drug whose effect may genuinely be
 near-instantaneous: "Heparin comes close, and might actually be instantaneous.
 Vitamin K clearly doesn't."  Nobody has studied the front end of heparin in
 half a century of its use, which he takes as evidence that it does not matter.
