@@ -137,20 +137,27 @@ paperReviewUsageReport <- function(record, config = .sprglobals$config)
 #'
 #' Sent from a background process (an SMTP send can stall for a minute), to
 #' \code{paper_review_usage_email} in config.yml, or else to the app's own
-#' mail account, \code{email_username}.  Nothing is sent without the mail
-#' credentials.
+#' mail account, \code{email_username}.  Nothing is sent where this deployment
+#' has no mail (\code{emailAvailable()}): no credentials, or email_enabled
+#' FALSE.  The usage line still goes to the server's log, which is the record
+#' that does not need a mail server (\code{paperReviewUsageReport()}).
 #'
 #' @inheritParams paperReviewUsageReport
 #' @returns the background job, or NULL when nothing was sent
 #' @keywords internal
 paperReviewUsageNotify <- function(record, config = .sprglobals$config)
 {
-  if (!is.list(config)) return(NULL)
+  # The switch, not the credentials: with email_enabled FALSE the credentials
+  # are still there, and this send is a second outbound connection of its own
+  # -- SMTP, where the count's is IMAP -- so a switch that stopped only the
+  # count would leave this one reaching for a blocked port after every review
+  # (Devin on PR 1322)
+  if (!emailAvailable(config)) return(NULL)
   from <- config$email_username
   password <- config$email_password
   to <- config$paper_review_usage_email %or% from
   ok <- function(x) is.character(x) && length(x) == 1 && nzchar(x)
-  if (!ok(from) || !ok(password) || !ok(to)) return(NULL)
+  if (!ok(to)) return(NULL)
   body <- paste(c(paperReviewUsageLines(record), "",
     "Each review made with your Anthropic key sends one email with this subject, so searching",
     "your mailbox for the subject counts them; the Anthropic Console's usage page for the key",
