@@ -212,8 +212,22 @@ soakDeploy <- function(path = system.file("extdata", "deploy.json",
 # host the checkout IS what the publish left, so reading it is that rule kept
 # rather than worked around.  It is the LAST resort: config.yml wins where a
 # workflow wrote one, then the DESCRIPTION's RemoteSha.
-commitFromCheckout <- function(root = ".") {
+commitFromCheckout <- function(root = ".", package = "stanpumpR") {
   tryCatch({
+    # ... and only where the checkout is THIS package's own.  An installed
+    # copy -- the Windows binary, which R CMD INSTALL builds and so carries no
+    # RemoteSha -- run inside the user's own git-backed project would
+    # otherwise report THAT project's HEAD as stanpumpR's commit, in the
+    # Source tooltip and in the Simulation API's meta.build, which is a claim
+    # about code that is not running (Devin's finding on PR 1311).  The
+    # checkout must hold a DESCRIPTION naming this package: a host that
+    # publishes from git has one, since the content IS the repository, and an
+    # analysis project has none.
+    described <- file.path(root, "DESCRIPTION")
+    if (!file.exists(described)) return(NA_character_)
+    named <- tryCatch(read.dcf(described, fields = "Package")[1, 1],
+                      error = function(e) NA_character_)
+    if (is.na(named) || !identical(as.character(named), package)) return(NA_character_)
     git <- file.path(root, ".git")
     if (!dir.exists(git)) {
       # a worktree's or submodule's .git is a FILE naming the real directory
@@ -250,9 +264,15 @@ commitFromCheckout <- function(root = ".") {
         packed <- packed[file.exists(packed)]
         if (!length(packed)) return(NA_character_)
         rows <- readLines(packed[[1]], warn = FALSE)
-        hit <- grep(paste0(" ", ref, "$"), rows, value = TRUE)
+        # The ref NAME is compared as text, never as a pattern: a branch may
+        # hold a dot or a plus, which a regular expression reads as operators,
+        # so `release/1.2.3` also matched `release/1-2-3` and took whichever
+        # row came first -- another branch's commit (Devin's finding on PR
+        # 1311, reproduced: the decoy's SHA was returned).
+        fields <- strsplit(trimws(rows), "[ \t]+")
+        hit <- Filter(function(f) length(f) >= 2 && identical(f[[2]], ref), fields)
         if (!length(hit)) return(NA_character_)
-        sub(" .*$", "", trimws(hit[[1]]))
+        hit[[1]][[1]]
       }
     } else line
     if (length(sha) == 1 && grepl("^[0-9a-f]{7,40}$", sha)) sha else NA_character_
