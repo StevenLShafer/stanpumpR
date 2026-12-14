@@ -189,7 +189,24 @@ test_that("the twice-daily scenario says what the model does", {
   expect_equal((below - last$maximum) / 60, 33.6, tolerance = 2e-3)
   late <- out$Time > 84 * 60 & !is.na(out$Recovery)
   expect_true(any(late))
-  expect_equal(out$Recovery[late], below - out$Time[late], tolerance = 1e-3)
+  # Every late point BUT the last: the 84-hour regimen's own decay.
+  inner <- late & out$Time < s$options$maximum
+  expect_equal(out$Recovery[inner], below - out$Time[inner], tolerance = 1e-3)
+  # The last point IS the end of the plot, 96 h, where the schedule's own
+  # repeat lands and is given (Shafer, 2026-12-13, "leave the sliver";
+  # sequenceRepeats()).  The plasma there is unchanged -- out$Plasma still
+  # matches cb(), because the tablet is in the gut and nothing has been
+  # absorbed at the instant it is swallowed -- but the time until threshold
+  # carries it, the depot emptying even once no further dose is given.  So
+  # the reference for this one point is the ninth dose's own curve.
+  cbEnd <- x$doses(500, c(bid, s$options$maximum))
+  expect_equal(cbEnd(seq(0, s$options$maximum, 10)),
+               cb(seq(0, s$options$maximum, 10)))   # nothing absorbed in the window
+  endBelow <- stats::uniroot(function(t) cbEnd(t) - thr,
+                             c(s$options$maximum, 30000), tol = 1e-10)$root
+  expect_equal(endBelow - s$options$maximum, 2170.52, tolerance = 1e-4)
+  expect_equal(out$Recovery[which.max(out$Time)],
+               endBelow - s$options$maximum, tolerance = 1e-3)
 
   # Try next: 250 mg qid
   cq <- x$doses(250, seq(0, 90 * 60, by = 360))

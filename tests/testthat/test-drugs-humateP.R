@@ -116,11 +116,19 @@ test_that("a concentrate left at 0 is not a second concentrate (Devin, PR #1023)
   none <- run(data.frame(Drug = c("humateP", "vonicogAlfa"), Time = 0, Dose = 0,
                          Units = "IU/kg"))
   expect_true(all(abs(none$Plasma - none$Plasma[1]) < 1e-8))
-  # a second concentrate dosed only after the plot ends is not given in it
-  late <- run(data.frame(Drug = c("humateP", "vonicogAlfa"), Time = c(0, 600),
+  # a second concentrate dosed strictly after the plot ends is not given in it
+  late <- run(data.frame(Drug = c("humateP", "vonicogAlfa"), Time = c(0, 601),
                          Dose = 50, Units = "IU/kg"))
   expect_equal(approx(late$Time, late$Plasma, 300)$y,
                approx(alone$Time, alone$Plasma, 300)$y, tolerance = 1e-8)
+  # One dosed AT the end, however, IS given (Shafer, 2026-12-13, "leave the
+  # sliver"), so two concentrates are given and the refusal above is the right
+  # answer rather than a silently dropped dose.  This case was written as 600
+  # when "at the end" and "after the end" were the same thing; it is the
+  # user-visible consequence of the ruling for this drug, so it is pinned.
+  expect_error(run(data.frame(Drug = c("humateP", "vonicogAlfa"), Time = c(0, 600),
+                              Dose = 50, Units = "IU/kg")),
+               "one VWF concentrate at a time")
 })
 
 test_that("two infusion rows at one time give the factor VIII of their sum (Devin, PR #1023)", {
