@@ -1092,11 +1092,11 @@ app_ui <- function() {
                   )
                 },
                 tags$h6("Email", class = "mb-2"),
-                if (is.null(config$email_username) || is.null(config$email_password)) {
+                if (!emailAvailable(config)) {
                   div(
                     class = "info-note mt-0",
                     icon("circle-info"),
-                    "Email is not configured. Please ask admin to set email username and password in app configuration."
+                    EMAIL_UNAVAILABLE_MESSAGE
                   )
                 } else {
                   tagList(

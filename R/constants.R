@@ -277,6 +277,20 @@ RESOLUTION <- 100
 # Max number of emails a single session can send out, to limit abuse
 EMAIL_SESSION_LIMIT <- 25
 
+# What the Export panel says where this deployment cannot send mail
+# (emailAvailable()): either no credentials, or email_enabled FALSE.  It says
+# that it is the deployment rather than something the user has done, and
+# points at the three downloads, which are unaffected.  It replaced "Please
+# ask admin to set email username and password in app configuration", which
+# sends a clinician to find an administrator who, on a host whose mail ports
+# are blocked, could do nothing about it (Steven L. Shafer, 2026-12-14; the
+# blocked ports are docs/audits/ui-soak/README.md).  The reason is said on the
+# server's log at startup instead, where whoever can act on it will see it.
+EMAIL_UNAVAILABLE_MESSAGE <- paste(
+  "Email is not available on this deployment.",
+  "The three files above can still be downloaded."
+)
+
 # What the browser is told when Export's email fails; the exception itself
 # (an SMTP diagnostic, a path) goes to the server's log (sendSlide()).
 EMAIL_FAILURE_MESSAGE <- paste0(
@@ -1141,6 +1155,12 @@ DEFAULT_CONFIG <- list(
   source_link = "https://github.com/StevenLShafer/stanpumpR",
   debug = DEBUG_LEVEL_OFF,
   long_title = FALSE,
+  # Whether this deployment offers Export's email and Single Paper Review's
+  # counting at all (emailAvailable()).  TRUE here, so a deployment with
+  # working credentials behaves as it always has; set it FALSE to withdraw
+  # mail without removing the credentials, which is what a host that blocks
+  # the mail ports needs.
+  email_enabled = TRUE,
   # The audit's button that ends the session on purpose (R/self-test.R).
   # FALSE here, so it exists only where a deployment asks for it.
   self_test = FALSE

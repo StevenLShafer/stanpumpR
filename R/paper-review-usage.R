@@ -358,8 +358,10 @@ paperReviewSharedKeyAdmit <- function(config = .sprglobals$config, now = Sys.tim
 # counted?
 paperReviewMailConfigured <- function(config = .sprglobals$config)
 {
-  ok <- function(x) is.character(x) && length(x) == 1 && nzchar(x) && !grepl("^<", x)
-  is.list(config) && ok(config$email_username) && ok(config$email_password)
+  # emailAvailable() is the same question, and carries email_enabled with it:
+  # a deployment that withdraws mail withdraws the counting too, rather than
+  # leaving the count reaching for an IMAP port that is not there
+  emailAvailable(config)
 }
 
 # The usage emails sent this month, counted in the mailbox in a background
