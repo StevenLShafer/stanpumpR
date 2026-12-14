@@ -78,3 +78,71 @@ test_that("the plot counts a dose at its end as given, not as beyond it", {
   for (bad in list(NA, Inf, NULL, "x", c(1, 2)))
     expect_equal(plotTimeCounts(c(0, 1440), numeric(0), bad)$atEnd, 0L)
 })
+
+# ---------------------------------------------------------------------------
+# What the inclusive boundary had to be made consistent with
+# ---------------------------------------------------------------------------
+# Four reviews of PR 1305 found places that still read the boundary the old
+# way, so the same regimen differed depending on how it was entered.  Each was
+# reproduced before it was fixed.
+
+test_that("a GENERATED repeat on the boundary is still dropped, pending a ruling", {
+  # Devin found that `10 mg q4h` plotted to 240 minutes gives no dose at 240
+  # while the same two boluses typed by hand give both, and is right that it
+  # is an inconsistency.  Making them agree is a wider decision than the one
+  # Shafer gave -- every schedule interval divides a day, so every day-length
+  # plot would gain a dose at its edge -- so the generated repeat is still
+  # excluded and this test records which way it falls today.
+  expect_equal(sequenceRepeats(0, Inf, 240, 240), numeric(0))
+  expect_equal(sequenceRepeats(0, Inf, 240, 241), 240)
+  expect_equal(sequenceRepeats(0, Inf, 240, 480), 240)
+  # The row that ends a schedule is a strict cutoff either way: a regimen
+  # change at 240 must not give both its own dose and the repeat there
+  expect_equal(sequenceRepeats(0, 240, 240, 480), numeric(0))
+  expect_equal(sequenceRepeats(0, 480, 240, 480), 240)
+})
+
+test_that("a duration and a dose time given as the same number are the same minute", {
+  # Devin: duration 0.48 hours multiplied to 28.799999999999997 while a dose
+  # at 0.48 hours rounded to 28.8, so the dose read as later than the
+  # simulation and was dropped
+  expect_equal(minutesInUnit(0.48, "hours"), 28.8)
+  expect_identical(minutesInUnit(0.48, "hours"),
+                   displayTimeToMinutes("0.48", REFERENCE_TIME_NONE, "hours"))
+  expect_identical(minutesInUnit(180, "minutes"), 180)
+  req <- list(patient = list(age = 50, weight = 70, height = 170, sex = "male"),
+              doses = list(list(Drug = "morphine", Time = 0.48, Dose = 10, Units = "mg")),
+              duration = 0.48, timeUnit = "hours")
+  out <- apiSimulate(req)
+  expect_true(all(out$doses$Simulated))
+  expect_false(any(grepl("after the end", unlist(out$warnings), fixed = TRUE)))
+})
+
+test_that("the API's last sample is the endpoint, so the series and the peak agree", {
+  # Devin: the last grid point fell a few 1e-15 below the endpoint, on the
+  # wrong side of a dose given there, so the series ended pre-dose while the
+  # reported peak was post-dose
+  req <- list(patient = list(age = 50, weight = 70, height = 170, sex = "male"),
+              doses = list(list(Drug = "morphine", Time = 9.9, Dose = 10, Units = "mg")),
+              duration = 9.9, timeUnit = "minutes", output = list(interval = 3.3))
+  out <- apiSimulate(req)
+  ts <- out$timeseries
+  expect_identical(ts$Time[[length(ts$Time)]], 9.9)
+  plasma <- ts[[grep("Plasma", names(ts), value = TRUE)[[1]]]]
+  expect_equal(plasma[[length(plasma)]], out$drugs$PeakPlasma[[1]], tolerance = 1e-8)
+  expect_gt(plasma[[length(plasma)]], 0.4)
+})
+
+test_that("the endpoint notice does not speak over a simulation that stopped early", {
+  # CodeRabbit: with a hypoxia stop every simulation runs only to
+  # simulationMaximum(), so a row at the plot's end is not simulated and the
+  # notice would contradict the hypoxia notice.  A source check, app_server()'s
+  # observers not being reachable from testServer() here.
+  src <- paste(readLines("../../R/app_server.R", warn = FALSE), collapse = "\n")
+  observer <- regmatches(src, regexpr("doseAtPlotEnd.*?duration = NULL", src))[[1]]
+  expect_true(nzchar(observer))
+  guard <- substr(src, 1, regexpr("doseAtPlotEnd", src)[[1]])
+  tail <- substr(guard, max(1, nchar(guard) - 1200), nchar(guard))
+  expect_true(grepl("hypoxiaStop()", tail, fixed = TRUE))
+  expect_true(grepl("plotMaximum()", tail, fixed = TRUE))
+})

@@ -2664,7 +2664,16 @@ app_server <- function(input, output, session) {
   # neither looks like a dose the program ignored.
   observe({
     info <- tryCatch(plotInfo(), error = function(e) NULL)
-    if (is.null(info) || !isTRUE(info$atEnd > 0)) {
+    # ... but not while the simulation stops BEFORE the plot's end: every
+    # simulation then runs only to simulationMaximum(), so the row at the
+    # plot's end is not simulated at all and saying it is given would
+    # contradict the hypoxia notice, which already says everything stopped
+    # (CodeRabbit on PR 1305)
+    stopped <- tryCatch({
+      s <- hypoxiaStop()
+      is.numeric(s) && length(s) == 1 && is.finite(s) && s < plotMaximum()
+    }, error = function(e) FALSE)
+    if (is.null(info) || !isTRUE(info$atEnd > 0) || isTRUE(stopped)) {
       removeNotification("doseAtPlotEnd")
       return()
     }

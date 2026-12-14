@@ -157,6 +157,17 @@ scheduledSequences <- function(dose) {
 
 # The repeat times of one schedule: every interval after its start, before
 # the row that ends it and before `maximum` (no dose is given at or after it).
+#
+# A GENERATED repeat landing exactly on `maximum` is still dropped, where a
+# dose TYPED there is now given (simCpCe(); Shafer, 2026-12-13).  Devin found
+# the inconsistency on PR 1305 and is right that it is one: `10 mg q4h`
+# plotted to 240 minutes differs from the same two boluses entered by hand.
+# Making them agree is a second decision and a much wider one -- every
+# interval here divides a day, so every day-length plot would gain a dose at
+# its right-hand edge, which moves the exported dose list, the count against
+# MAX_SCHEDULED_DOSES and the pinned numbers of every teaching scenario with
+# a schedule -- so it waits for Shafer's own word rather than an inference
+# from a ruling he gave about a dose in the dose table.
 sequenceRepeats <- function(start, stop, interval, maximum) {
   stop <- min(stop - SCHEDULE_TIME_TOLERANCE, maximum)
   times <- start + interval * seq_len(max(0, ceiling((stop - start) / interval)))
