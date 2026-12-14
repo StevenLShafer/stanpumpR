@@ -119,6 +119,22 @@ WEIGHT <- c(popPK = 4, pk = 1, interaction = 2, supplementFood = 2, genetic = 2,
             pediatric = 2, elderly = 1, organImpairment = 2, autoinduction = 2, enzymeKinetics = 2,
             monitoring = 1, qtHerg = 1)
 
+# Tiers, for obtaining the papers in an order the interaction engine can use:
+# 1, a population model that bears on interactions, autoinduction or the
+# patient (genetics, pregnancy, children, the elderly, organ impairment); 2, any
+# other population model; 3, autoinduction or enzyme kinetics without one; 4,
+# interactions, genetics, special populations; 5, the rest.  A review falls one
+# tier, it being where the primary papers are found rather than one of them.
+corpusTier <- function(topics, review) {
+  has <- function(p) grepl(p, topics)
+  special <- "interaction|autoinduction|enzymeKinetics|genetic|pregnancy|pediatric|elderly|organImpairment"
+  tier <- ifelse(has("popPK") & has(special), 1L,
+          ifelse(has("popPK"), 2L,
+          ifelse(has("autoinduction|enzymeKinetics"), 3L,
+          ifelse(has("interaction|genetic|pregnancy|pediatric|elderly|organImpairment|supplementFood"), 4L, 5L))))
+  pmin(tier + as.integer(review), 5L)
+}
+
 # ---- E-utilities --------------------------------------------------------------------
 
 EUTILS <- "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/"
@@ -154,8 +170,16 @@ drugTerm <- function(names) paste0("(", paste0("\"", names, "\"[tiab]", collapse
 
 # ---- search --------------------------------------------------------------------------
 
+# LITERATURE_CORPUS_CACHE names a file that keeps what PubMed returned, so a
+# change to the scoring, the tiers or the cross-references reruns in seconds;
+# delete the file to search afresh.
+cacheFile <- Sys.getenv("LITERATURE_CORPUS_CACHE")
+cached <- nzchar(cacheFile) && file.exists(cacheFile)
 drugs <- CLASSES[[class]]
 context <- CONTEXT[[class]]
+if (cached) { cache <- readRDS(cacheFile); hits <- cache$hits; counts <- cache$counts; meta <- cache$meta
+  searchedOn <- cache$searchedOn; message("read the search of ", searchedOn, " from ", cacheFile) } else {
+searchedOn <- format(Sys.Date())
 hits <- list()
 counts <- list()
 for (d in names(drugs)) {
@@ -200,6 +224,8 @@ for (chunk in split(pmids, ceiling(seq_along(pmids) / 200))) {
   }
 }
 meta <- do.call(rbind, meta)
+if (nzchar(cacheFile)) saveRDS(list(hits = hits, counts = counts, meta = meta, searchedOn = searchedOn), cacheFile)
+}
 
 # ---- what stanpumpR already has --------------------------------------------------------
 
@@ -208,8 +234,16 @@ pending <- read.csv(file.path(repo, "papers", "pending-work.csv"), stringsAsFact
 nlmixrCsv <- function(f) read.csv(file.path(repo, "docs", "nlmixr2lib", f), stringsAsFactors = FALSE)
 # A paper nlmixr2lib transcribed: one it shares with stanpumpR (by its card) or
 # one on a library drug that has no card yet.
+# And any paper behind one of its lists: interactions, genetics, the QT
+# interval, autoinduction (data-raw/nlmixr2libVariabilityInteractions.R).
+nlmixrLists <- c("candidate-papers.csv", "interactions.csv", "pd-interactions.csv",
+                 "genetic-covariates.csv", "qt-herg.csv", "autoinduction.csv", "larger-studies.csv")
 nlmixr <- unique(c(cards$pmid[cards$stem %in% nlmixrCsv("shared-papers.csv")$card],
-                   nlmixrCsv("candidate-papers.csv")$pmid))
+                   unlist(lapply(nlmixrLists, function(f) {
+                     if (!file.exists(file.path(repo, "docs", "nlmixr2lib", f))) return(NULL)
+                     as.character(nlmixrCsv(f)$pmid)
+                   }))))
+nlmixr <- nlmixr[!is.na(nlmixr) & nzchar(nlmixr)]
 
 by <- split(hits, hits$pmid)
 corpus <- data.frame(
@@ -227,9 +261,10 @@ noCard <- is.na(corpus$card) & !is.na(corpus$doi)
 corpus$card[noCard] <- cards$stem[match(corpus$doi[noCard], cards$doi)]
 corpus$pendingWork <- corpus$pmid %in% as.character(pending$pmid)
 corpus$nlmixr2lib <- corpus$pmid %in% as.character(nlmixr)
-corpus <- corpus[order(-corpus$score, corpus$pmid), ]
+corpus$tier <- corpusTier(corpus$topics, corpus$review)
+corpus <- corpus[order(corpus$tier, -corpus$score, corpus$pmid), ]
 cols <- c("pmid", "doi", "pmcid", "year", "firstAuthor", "title", "journal", "drugs", "topics",
-          "score", "review", "caseReport", "koren", "card", "pendingWork", "nlmixr2lib", "pubtypes")
+          "tier", "score", "review", "caseReport", "koren", "card", "pendingWork", "nlmixr2lib", "pubtypes")
 corpus <- corpus[, cols]
 rownames(corpus) <- NULL
 utils::write.csv(corpus, file.path(outDir, "corpus.csv"), row.names = FALSE, na = "")
@@ -248,9 +283,10 @@ utils::write.csv(coverage, file.path(outDir, "coverage.csv"), row.names = FALSE)
 # needs beyond its typical patient, with no card, not a case report, not Koren.
 toObtain <- corpus[is.na(corpus$card) & !corpus$koren & !corpus$caseReport &
                      (grepl("popPK", corpus$topics) | corpus$score >= 5), ]
+toObtain <- toObtain[order(toObtain$tier, -toObtain$score), ]
 utils::write.csv(toObtain, file.path(outDir, "to-obtain.csv"), row.names = FALSE, na = "")
 
-today <- format(Sys.Date())
+today <- searchedOn
 md <- c(
   sprintf("# The %s literature corpus", class), "",
   sprintf("Generated by `data-raw/literatureCorpus.R %s` on %s from PubMed's E-utilities. Do not edit by hand;", class, today),
@@ -264,7 +300,10 @@ md <- c(
           sum(grepl("popPK", corpus$topics)), sum(grepl("popPK", corpus$topics) & !is.na(corpus$card))),
   sprintf("- First to obtain (`to-obtain.csv`: a population model, or a score of 5 or more, with no card, no case report): %d.",
           nrow(toObtain)),
-  sprintf("- By Gideon Koren, listed and never to be used: %d.", sum(corpus$koren)), "",
+  sprintf("- By Gideon Koren, listed and never to be used: %d.", sum(corpus$koren)),
+  sprintf("- To obtain by tier: %s. Tier 1 is a population model bearing on interactions, autoinduction or the patient; 2 any other population model; 3 autoinduction or enzyme kinetics; 4 interactions, genetics and special populations; 5 the rest. A review falls one tier.",
+          paste(sprintf("tier %d %d", 1:5, tabulate(toObtain$tier, 5)), collapse = ", ")),
+  sprintf("- With a free copy in PubMed Central: %d of those to obtain.", sum(!is.na(toObtain$pmcid) & nzchar(toObtain$pmcid))), "",
   "## By drug", "",
   "Records PubMed holds for each topic, and in brackets how many of them have a digest card.", "",
   paste0("| drug | records | ", paste(names(TOPICS), collapse = " | "), " |"),
