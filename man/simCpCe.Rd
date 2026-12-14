@@ -14,7 +14,7 @@ simCpCe(dose, events, PK, maximum, plotRecovery)
 \item{PK}{PK parameters from \code{getDrugPK(drug)}}
 
 \item{maximum}{end of the simulation, in minutes: the window is 0 to
-\code{maximum}, and doses at or after it are ignored}
+\code{maximum}, and doses after it are ignored}
 
 \item{plotRecovery}{should the "time until threshold" be calculated?  For
 each time point, how long the effect site would take to fall to
@@ -45,8 +45,10 @@ See \code{vignette("stanpumpR-single-PK", package = "stanpumpR")} for an example
 }
 \details{
 The result covers the window from 0 to \code{maximum}, and only that: a
-dose at or after \code{maximum} is not simulated (it cannot change the
-curves inside the window), and the returned series, the maxima in
+dose AFTER \code{maximum} is not simulated (it cannot change the
+curves inside the window), a dose AT \code{maximum} is -- it is given at
+that instant, and the value there is the one after it, as at time 0 --
+and the returned series, the maxima in
 \code{max} and the normalised series (CpNormCp and the rest, scaled to those
 maxima) all stop at \code{maximum}.  A dose given before \code{maximum} is
 simulated in full, including an oral dose whose absorption starts after it.

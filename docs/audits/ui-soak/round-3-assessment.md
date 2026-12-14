@@ -138,13 +138,59 @@ defect), and leaving out the host finding fixed in #1287:
 **Wrong numbers on screen (2)** — the paper regimen, and the thresholds dialog.
 Both are work, not decisions.
 
-**Needs Steven Shafer's ruling (6)** — the dose at exactly Max time (which
-convention, and the warning's wording); whether to enforce the `heparin` /
-`heparinCPB` pair, which `AGENTS.md` states in prose and nothing enforces;
-whether the GasEngineR return should warn that the IV rows are gone; the dose
-table's clock-or-offset duality; the unit toggles, now with the height
-message's contradictory range as a concrete instance; and whether phone and
-tablet use is an intended target, which decides F-09.
+**Needs Steven Shafer's ruling (6, as this was written on 2026-12-13)** — the
+dose at exactly Max time (which convention, and the warning's wording);
+whether to enforce the `heparin` / `heparinCPB` pair, which `AGENTS.md` states
+in prose and nothing enforces; whether the GasEngineR return should warn that
+the IV rows are gone; the dose table's clock-or-offset duality; the unit
+toggles, now with the height message's contradictory range as a concrete
+instance; and whether phone and tablet use is an intended target, which
+decides F-09.
+
+> **Four of those six were answered within the day, and this paragraph is kept
+> as it was written rather than quietly updated.** Corrected 2026-12-14, after
+> it was read back to him as the thing standing in his way, which it was not;
+> he had decided most of it specifically to unblock the testing.
+>
+> - **The dose at exactly Max time**: ruled — "leave the sliver" — and shipped
+>   as `6c7b9f1a` (#1305). The warning's wording went with it:
+>   `plotTimeCounts()` counts `doses > plotMaximum`, strictly after, so a dose
+>   on the boundary raises no warning at all.
+> - **The GasEngineR return warning**: fixed (r3 devin #3).
+> - **The unit toggles**: `not a defect, as decided` (r1 chatgpt #1); the
+>   height message's contradictory range fixed and verified (r3 chatgpt #3).
+> - **F-09**: carried in the register as `confirmed, ours`, so work. How far it
+>   goes still turns on whether a phone is an intended target, which is not
+>   recorded as answered either way.
+>
+> **The `heparin` / `heparinCPB` pair stays on the list**, and the first draft
+> of this correction took it off. Its row reads `confirmed, ours`, but its
+> notes read "Shafer's call whether to refuse the pair, pick one, or leave it:
+> it touches 'the program chooses the model, never the physician'." A status
+> column is not the record; the row is (CodeRabbit on PR 1323, which caught
+> this correction committing the error it was written to fix).
+>
+> So what remains his: the `heparin` / `heparinCPB` pair; the clock-typed
+> physiology event that loses its wall clock when the Procedure start moves
+> (`devin-pr1269` #1, `confirmed; needs Shafer's ruling`), whose complete fix
+> means recording the entry format on each event row and so changing `ET`
+> itself; and r1 devin #4, where end-tidal and arterial CO2 settle about
+> 3 mmHg above the specification, filed as `not a defect; a gap it exposes
+> needs a ruling`. **Three, not six.**
+>
+> **Both of the round's two fixes are done**, and are not waiting on anything:
+> the paper regimen that loaded two drugs' doses onto one model (r3 chatgpt #1,
+> `fixed, verified`; a paper that models two drugs is now refused outright,
+> Shafer 2026-12-13) and the threshold inputs hidden under the scrollbar
+> (r3 gemini #F-10, `fixed, verified`).
+>
+> **`findings.csv` is the register; an assessment is a snapshot of the day it
+> was written.** Read the row — status *and* notes — before telling anybody
+> what is waiting on them. This file is not maintained as rulings arrive, and
+> the next reader of any round's assessment should take its open lists the
+> same way. The register itself can lag a merge: r3 devin #1 still said a
+> generated repeat at Max time was dropped and open for Shafer after #1305 had
+> given it, which is corrected in the same change as this.
 
 **The investigator links (1, but the rule is wrong)** — `Krogh-Madsen M` links
 to Martin K. Madsen because the linker matches the surname and initials *after*
@@ -179,3 +225,6 @@ changing the method rather than repeating it:
 
 A release decision is not blocked by the audit's depth now; it is blocked by
 six rulings and two fixes.
+
+*(By 2026-12-14, by three rulings; both fixes are complete. See the correction
+above. The soak tests themselves were never blocked by any of them.)*

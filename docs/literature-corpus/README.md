@@ -1,0 +1,61 @@
+# The literature corpus
+
+Steven L. Shafer, 2026-12-14. stanpumpR's two tools, a PubMed connection and the queries that find papers bearing on its models, together make an "aspirational" list: the manuscripts a drug class's pharmacology rests on. The antiseizure drugs come first. They have among the narrowest therapeutic windows. They interact with many drugs, and they induce or inhibit their own metabolism. So they are where the pharmacokinetic interaction engine will start. That engine is a second set of advance routines built from differential equations, and it gets a session of its own. This corpus is the database it will be built from.
+
+**Every row is a lead to a paper, never a value.** The corpus comes from titles and PubMed's indexing, not from reading. A number enters stanpumpR only after it is read in the paper itself (`docs/adding-a-drug.md`), and a card records what the paper says (`papers/digests/README.md`). A paper by Gideon Koren is listed with `koren` TRUE, so that it is never obtained and never used (AGENTS.md).
+
+## How it is built
+
+`data-raw/literatureCorpus.R <class>` asks PubMed's E-utilities (`eutils.ncbi.nlm.nih.gov`; three requests a second, NCBI's limit without a key) for each drug of the class, by name in the title or abstract, in humans, across thirteen topics:
+
+| topic | what it finds | within pharmacokinetics |
+|---|---|---|
+| `popPK` | population models: NONMEM, nonlinear mixed effects | no |
+| `pk` | pharmacokinetics at all | - |
+| `interaction` | drug interactions, inducers, inhibitors, coadministration | yes |
+| `supplementFood` | herbal products, dietary supplements, grapefruit, St John's wort, food effects, alcohol, smoking | yes |
+| `genetic` | pharmacogenetics: genotypes, alleles, HLA-B, CYP2C9, CYP2C19, CYP3A5, UGT1A4, UGT2B7, ABCB1 | no |
+| `pregnancy` | pregnancy, postpartum, lactation | yes |
+| `pediatric` | neonates, infants, children, adolescents | yes |
+| `elderly` | older adults | yes |
+| `organImpairment` | renal and hepatic impairment, dialysis, critical illness, ECMO, obesity | yes |
+| `autoinduction` | autoinduction, time-dependent clearance, mechanism-based and time-dependent inhibition | no |
+| `enzymeKinetics` | Ki, kinact, Km and Vmax, human liver microsomes and hepatocytes, recombinant CYPs and UGTs, IVIVE, PBPK | no |
+| `monitoring` | therapeutic drug monitoring and reference ranges | no |
+| `qtHerg` | the QT interval and hERG | no |
+
+The last column says whether the topic is asked only among pharmacokinetic papers. Genetics, autoinduction, enzyme kinetics, monitoring and the QT interval are of interest in themselves:
+- **Enzyme kinetics** is where a mechanistic interaction model's constants come from, mostly human in-vitro systems that a pharmacokinetic search would drop.
+- **Autoinduction** is often not called an interaction.
+
+A drug whose literature is mostly about another use is searched within the class's use. The benzodiazepines and barbiturates are searched within seizures, and everolimus within tuberous sclerosis. Otherwise midazolam's thousands of anaesthesia and CYP3A-probe papers would swamp the class; they belong to the anaesthesia corpus.
+
+Set `LITERATURE_CORPUS_CACHE` to a file name and the script keeps what PubMed returned, so a change to the scoring or tiers reruns in seconds. The search is dated. A run with no cache file searches PubMed and records the date; a run with an existing cache file reuses that search and its original date; delete the file to search afresh and find what PubMed has indexed since.
+
+## What each class directory holds
+
+- **`corpus.csv`**: one row per PMID, with:
+  - the record's identifiers (`doi`, `pmcid`) and its year, first author, title and journal;
+  - the drugs and topics it matched, its `score` and its `tier`;
+  - flags for reviews, case reports and Koren;
+  - its digest `card`, whether `papers/pending-work.csv` already asks for it, and whether nlmixr2lib transcribed it (`docs/nlmixr2lib/`).
+- **`coverage.csv`**: by drug and topic, how many records PubMed holds and how many have a card.
+- **`to-obtain.csv`**: the papers to get first, in tier order. These are population models, or records that score 5 or more, with no card and no case report.
+- **`summary.md`**: the counts, and the drug-by-topic table with cards in brackets.
+
+**Tiers.** These order the papers for the interaction engine:
+1. A population model that bears on interactions, autoinduction or the patient (genetics, pregnancy, children, the elderly, organ impairment).
+2. Any other population model.
+3. Autoinduction or enzyme kinetics without a population model.
+4. Interactions, genetics or special populations.
+5. Everything else.
+
+A review drops one tier. It is where the primary papers are found, not one of them.
+
+## For Paper Management
+
+`to-obtain.csv` is the list to work from, tier 1 first. Check the archive before obtaining a paper, since some may already be there unread. A paper with a `pmcid` has a free copy in PubMed Central. Write what each paper says into its card, following `papers/digests/README.md`, which asks for:
+- the variability;
+- the interactions, with supplements and foods;
+- the genetic factors;
+- the QT interval and hERG.

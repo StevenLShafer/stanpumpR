@@ -10,7 +10,7 @@
 local_mocked_bindings(outputComments = function(...) {})
 
 oldConfig <- .sprglobals$config
-.sprglobals$config <- DEFAULT_CONFIG
+.sprglobals$config <- configWithMail()
 
 reviewInputs <- list(
   timeUnits = "minutes", timeMode = "relative", referenceTime = "08:00", maximum = "240",

@@ -277,6 +277,20 @@ RESOLUTION <- 100
 # Max number of emails a single session can send out, to limit abuse
 EMAIL_SESSION_LIMIT <- 25
 
+# What the Export panel says where this deployment cannot send mail
+# (emailAvailable()): either no credentials, or email_enabled FALSE.  It says
+# that it is the deployment rather than something the user has done, and
+# points at the three downloads, which are unaffected.  It replaced "Please
+# ask admin to set email username and password in app configuration", which
+# sends a clinician to find an administrator who, on a host whose mail ports
+# are blocked, could do nothing about it (Steven L. Shafer, 2026-12-14; the
+# blocked ports are docs/audits/ui-soak/README.md).  The reason is said on the
+# server's log at startup instead, where whoever can act on it will see it.
+EMAIL_UNAVAILABLE_MESSAGE <- paste(
+  "Email is not available on this deployment.",
+  "The three files above can still be downloaded."
+)
+
 # What the browser is told when Export's email fails; the exception itself
 # (an SMTP diagnostic, a path) goes to the server's log (sendSlide()).
 EMAIL_FAILURE_MESSAGE <- paste0(
@@ -1141,6 +1155,12 @@ DEFAULT_CONFIG <- list(
   source_link = "https://github.com/StevenLShafer/stanpumpR",
   debug = DEBUG_LEVEL_OFF,
   long_title = FALSE,
+  # Whether this deployment offers Export's email and Single Paper Review's
+  # counting at all (emailAvailable()).  TRUE here, so a deployment with
+  # working credentials behaves as it always has; set it FALSE to withdraw
+  # mail without removing the credentials, which is what a host that blocks
+  # the mail ports needs.
+  email_enabled = TRUE,
   # The audit's button that ends the session on purpose (R/self-test.R).
   # FALSE here, so it exists only where a deployment asks for it.
   self_test = FALSE
@@ -1373,9 +1393,19 @@ TDM_SCHEDULE_CHANGE_MINUTES <- c(day = MINS_PER_DAY, week = MINS_PER_WEEK,
 # The most segments a schedule has, the maintenance included: each costs a
 # simulation of the drug for its basis
 TDM_SCHEDULE_MAX_SEGMENTS <- 16L
-# A drug whose terminal half-life is at least this long (minutes) has a
-# level a week by default, else a level a day, or one at each dose of a unit
-# given less often ([decision 3] of the design: Claude's default, 3 days)
+# The default time between levels follows the route of the schedule's dose
+# unit ([decision 3] of the design; Steven L. Shafer, 2026-12-14: "Use 12
+# hours as the default time between levels for intravenous drugs, and 1 week
+# as the default time between levels for oral drugs"), and is never less
+# than a repeated unit's dosing interval.  Sublingual is taken as oral, as
+# the schedule rules take it (R/scheduled.R).
+TDM_SCHEDULE_LEVELS_INTRAVENOUS <- 12 * MINS_PER_HOUR
+TDM_SCHEDULE_LEVELS_ORAL <- MINS_PER_WEEK
+TDM_SCHEDULE_ORAL_ROUTES <- c(ROUTE_PO, ROUTE_SL)
+# The other routes (SC, IM, IN, RA, TD), which his rule does not name, keep
+# the rule it replaced: a level a week where the drug's terminal half-life
+# is at least this long (minutes), else a level a day (Claude's default, 3
+# days; a [decision] for him)
 TDM_SCHEDULE_WEEKLY_HALF_LIFE <- 3 * MINS_PER_DAY
 # The weights of the objective's parts against the window's mean squared
 # relative error: a level outside the band (stiff; above its top anywhere,
@@ -1402,8 +1432,22 @@ TDM_SCHEDULE_CHANGE_WEIGHT <- 0.3
 # 4% the amiodarone scenario's patient with a within-patient variability of
 # 5% was given 200 mg/day, then 300 for three weeks, then 200 again, to
 # trade the window against the maintenance's steady state, where at 5% he
-# is given 200 throughout.
+# is given 200 throughout.  It is the default of the dialog's slider (below).
 TDM_SCHEDULE_CHANGE_COST <- 0.05^2
+# The dialog's slider between fewer changes and closer to the target (Steven
+# L. Shafer, 2026-12-14: "clinicians would welcome the choice between simpler
+# schedule (everyone's preference) and target precision (important for some
+# drugs, like warfarin and anti-seizure drugs, and nearly irrelevant for
+# others, like vitamin D)"): each position is the steady miss, a fraction of
+# the target, whose cost a change of dose must outweigh, the cost being its
+# square.  From fewer changes (the left) to closer to the target (the
+# right); the default is TDM_SCHEDULE_CHANGE_COST's 5%.  The positions are
+# Claude's.  There is no 0%: with nothing charged for a change, the closest
+# schedule on a step of 25 mg/day in the amiodarone scenario changed the
+# dose eight times, 275 and 300 by turns week after week, each change buying
+# a fraction of a per cent, and the search could not prove it the closest
+# in the 12 seconds it took; at 1% it changes three times.
+TDM_SCHEDULE_CHANGE_MISSES <- c(20, 15, 10, 7, 5, 3, 2, 1) / 100
 # The maintenance is judged at its steady state this many terminal
 # half-lives after it starts, if that is within BAYES_MAX_TIME
 TDM_SCHEDULE_STEADY_HALF_LIVES <- 5

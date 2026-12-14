@@ -88,7 +88,9 @@ $(document).on('shiny:sessioninitialized', function() {
 // that it moves on a log scale; it shows the time, in the words the server
 // wrote beside it (data-level-labels).  As for the sliders above, onUpdate
 // puts the formatter back after a server update (a new dose unit).  The
-// words are read by their own keys only.
+// words are read by their own keys only.  The slider between fewer changes
+// and closer to the target (tdmScheduleChangeInput()) shows its miss the
+// same way.
 function formatLevelSlider(el) {
   var slider = $(el).data('ionRangeSlider');
   var labels = $(el).closest('[data-level-labels]').data('levelLabels');
@@ -104,7 +106,9 @@ function formatLevelSlider(el) {
     onUpdate: function() { formatLevelSlider(el); }
   });
 }
-$(document).on('shiny:bound', '#tdmScheduleLevels', function() { formatLevelSlider(this); });
+$(document).on('shiny:bound', '#tdmScheduleLevels, #tdmScheduleChangeMiss', function() {
+  formatLevelSlider(this);
+});
 
 // The Physiology panel opens on a statement of what the sliders are for
 // (physiologyIntro() in R/physiology.R); its button shows the sliders.  The

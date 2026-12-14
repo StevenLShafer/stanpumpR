@@ -75,7 +75,7 @@ test_that("an edited comment sent before the browser unticks the box is not sent
   local_mocked_bindings(outputComments = function(...) {})
   local_mocked_bindings(shinyalert = function(...) NULL, .package = "shinyalert")
   oldConfig <- .sprglobals$config
-  .sprglobals$config <- DEFAULT_CONFIG
+  .sprglobals$config <- configWithMail()
   on.exit(.sprglobals$config <- oldConfig, add = TRUE)
   dt <- doseTableInit[1, ]
   dt[1, ] <- list("propofol", "0", "2", "mg/kg")
@@ -105,7 +105,7 @@ test_that("an edited comment sent before the browser unticks the box is not sent
 test_that("a dose dialog does not write over edits not yet applied (A2-F18)", {
   local_mocked_bindings(outputComments = function(...) {})
   oldConfig <- .sprglobals$config
-  .sprglobals$config <- DEFAULT_CONFIG
+  .sprglobals$config <- configWithMail()
   on.exit(.sprglobals$config <- oldConfig, add = TRUE)
   dt <- doseTableInit
   dt[1, ] <- list("carbamazepine", "0", "200", "mg PO tid")
@@ -195,7 +195,7 @@ test_that("a review stopped before its process started is not sent, nor counted 
 test_that("loading a scenario resets the MAC threshold (A2-F17)", {
   local_mocked_bindings(outputComments = function(...) {})
   oldConfig <- .sprglobals$config
-  .sprglobals$config <- DEFAULT_CONFIG
+  .sprglobals$config <- configWithMail()
   on.exit(.sprglobals$config <- oldConfig, add = TRUE)
   shiny::testServer(app_server, {
     session$setInputs(timeUnits = "minutes", timeMode = "relative", maximum = "60",

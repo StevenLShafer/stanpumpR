@@ -512,6 +512,20 @@ elapsedHourMinute <- function(x) {
 #                is minutes (so the minute plots stay exactly as they were)
 #   colon, clock:   minutes after the reference, wrapping past midnight
 #   colon, elapsed: H * 60 + MM
+# A number of `unit` in minutes, the ONE conversion every caller uses, so that
+# a duration and a dose time given as the same number land on the same minute.
+# Rounded to TIME_SNAP_DIGITS unless the unit is minutes (so the minute plots
+# stay exactly as they were).  The API's endpoint multiplied the duration
+# itself and so read 0.48 hours as 28.799999999999997 where a dose at 0.48
+# read as 28.8, and rejected the dose as later than the simulation (Devin's
+# finding on PR 1305).
+minutesInUnit <- function(value, unit = TIME_UNIT_DEFAULT) {
+  unit <- validTimeUnit(unit)
+  m <- value * TIME_UNITS[[unit]]
+  if (unit != "minutes") m <- round(m, TIME_SNAP_DIGITS)
+  m
+}
+
 displayTimeToMinutes <- function(x, reference = REFERENCE_TIME_NONE, unit = TIME_UNIT_DEFAULT) {
   unit <- validTimeUnit(unit)
   x <- trimws(as.character(x))
@@ -520,11 +534,7 @@ displayTimeToMinutes <- function(x, reference = REFERENCE_TIME_NONE, unit = TIME
   colon <- present & grepl(":", x, fixed = TRUE)
   bare <- present & grepl("^([0-9]+\\.?[0-9]*|\\.[0-9]+)$", x)
 
-  if (any(bare)) {
-    m <- as.numeric(x[bare]) * TIME_UNITS[[unit]]
-    if (unit != "minutes") m <- round(m, TIME_SNAP_DIGITS)
-    out[bare] <- m
-  }
+  if (any(bare)) out[bare] <- minutesInUnit(as.numeric(x[bare]), unit)
 
   if (any(colon)) {
     if (identical(reference, REFERENCE_TIME_NONE)) {
@@ -623,4 +633,25 @@ editedTimesToMinutes <- function(text, shownText, shownMinutes, format, referenc
     minutes[same] <- shownMinutes[same]
   }
   minutes
+}
+
+# How a plot's end falls among the dose and event times: how many of each
+# the plot cannot reach, and how many doses sit exactly at its end.
+#
+# A dose AT the end is given and drawn -- a bolus produces its peak at the
+# instant it is given, as at time 0 -- so it is not beyond the plot
+# (simCpCe(); Shafer, 2026-12-13).  An event at the end still is: the
+# engine's segments start from it and have no time left to run.  A dose at
+# the end is counted separately so that it can be said, since on an
+# extravascular route nothing visible happens there at all.
+plotTimeCounts <- function(doseTimes, eventTimes, plotMaximum)
+{
+  doses <- suppressWarnings(as.numeric(doseTimes))
+  events <- suppressWarnings(as.numeric(eventTimes))
+  doses <- doses[is.finite(doses)]
+  events <- events[is.finite(events)]
+  if (!is.numeric(plotMaximum) || length(plotMaximum) != 1L || !is.finite(plotMaximum))
+    return(list(beyond = c(doses = 0L, events = 0L), atEnd = 0L))
+  list(beyond = c(doses = sum(doses > plotMaximum), events = sum(events >= plotMaximum)),
+       atEnd = sum(doses == plotMaximum))
 }

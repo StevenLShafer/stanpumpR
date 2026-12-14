@@ -48,6 +48,7 @@ bookmarksToExclude <- c(
   "tdmScheduleMetric-selectized", "tdmScheduleAfter", "tdmScheduleTarget", "tdmScheduleLower",
   "tdmScheduleUpper", "tdmScheduleReachBy", "tdmScheduleHoldTo", "tdmScheduleStep",
   "tdmScheduleMax", "tdmScheduleSuggest", "tdmScheduleApply", "tdmScheduleNextLevel",
+  "tdmScheduleAucFrom", "tdmScheduleCourse", "tdmScheduleChangeMiss",
   "editThresholds",
   "plotContainer_full_screen",
   "thresholdEditsOK",

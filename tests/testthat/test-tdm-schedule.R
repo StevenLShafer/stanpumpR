@@ -85,11 +85,10 @@ test_that("the doses are rounded to the schedule closest to the target", {
   expect_lt(s$highest, 1.7)
   expect_equal(s$steady, 1.707, tolerance = 1e-3)
   # A cost of a 2% miss buys a second change: 800, then 600 from week 4
-  cheap <- with_mocked_bindings(
-    tdmSchedule("amiodarone", scheduleDrugs(DT), DT, noEvents, start = 0, units = "mg/day PO",
-                change = "week", maintenance = 8 * 7 * day, target = band("curve", 1.5, 1, 2.5),
-                reachBy = 21 * day, holdTo = 112 * day, step = 100, maxDose = 1600),
-    TDM_SCHEDULE_CHANGE_COST = 0.02^2)
+  cheap <- tdmSchedule("amiodarone", scheduleDrugs(DT), DT, noEvents, start = 0,
+                       units = "mg/day PO", change = "week", maintenance = 8 * 7 * day,
+                       target = band("curve", 1.5, 1, 2.5), reachBy = 21 * day,
+                       holdTo = 112 * day, step = 100, maxDose = 1600, changeCost = 0.02^2)
   expect_equal(cheap$rows$Dose, c(800, 600, 400))
   expect_equal(cheap$rows$Time / (7 * day), c(0, 4, 6))
   # Closer, by the rounding's measure, than the taper the squared change
@@ -103,10 +102,9 @@ test_that("the doses are rounded to the schedule closest to the target", {
   expect_equal(s$value, s$objective(s$segments$Dose))
   # Each change costs the same whatever its size: the objective is the fit's
   # measure plus the cost times the number of changes
-  free <- with_mocked_bindings(s$objective(cbind(taper, inOrder, s$segments$Dose)),
-                               TDM_SCHEDULE_CHANGE_COST = 0)
-  expect_equal(unname(s$objective(cbind(taper, inOrder, s$segments$Dose)) - free),
-               c(4, 5, 1) * TDM_SCHEDULE_CHANGE_COST)
+  schedules <- cbind(taper, inOrder, s$segments$Dose)
+  expect_equal(unname(s$objective(schedules) - cheap$objective(schedules)),
+               c(4, 5, 1) * (TDM_SCHEDULE_CHANGE_COST - 0.02^2))
   expect_equal(unname(tdmScheduleChanges(cbind(taper, inOrder, rep(400, 9),
                                                c(400, 400 * (1 + 1e-12), rep(400, 7))))),
                c(4, 5, 0, 0))
@@ -226,6 +224,65 @@ test_that("with a fixed cost per change the rounding still finds the closest, an
   expect_equal(objective(as.numeric(out)), 0.1)
 })
 
+test_that("a slider sets the cost of a change, from fewer changes to closer to the target", {
+  # Steven L. Shafer, 2026-12-14: "clinicians would welcome the choice
+  # between simpler schedule (everyone's preference) and target precision".
+  # Each position is a steady miss whose square a change must outweigh,
+  # from the fewest changes on; the default is TDM_SCHEDULE_CHANGE_COST
+  misses <- TDM_SCHEDULE_CHANGE_MISSES
+  expect_true(all(diff(misses) < 0) && all(misses > 0))
+  default <- tdmScheduleMissIndex(TDM_SCHEDULE_CHANGE_COST)
+  expect_equal(tdmScheduleMissCost(default), TDM_SCHEDULE_CHANGE_COST)
+  expect_equal(tdmScheduleMissLabel(misses[default + 1]), "5%")
+  expect_equal(tdmScheduleMissLabel(c(0.2, 0.07, 0.01)), c("20%", "7%", "1%"))
+  expect_equal(tdmScheduleMissCost(0), misses[1]^2)
+  expect_equal(tdmScheduleMissCost("3"), misses[4]^2)
+  # The browser's value is untrusted: a position the slider does not have
+  for (bad in list(-1, length(misses), 1.5, "a", NA, NULL, c(1, 2), list(1)))
+    expect_true(is.na(tdmScheduleMissCost(bad)))
+  expect_equal(tdmScheduleMissIndex(NA), default)
+
+  DT <- rows("amiodarone", 0, 0, "mg/day PO")
+  drugs <- scheduleDrugs(DT)
+  at <- function(cost, step = 100)
+    tdmSchedule("amiodarone", drugs, DT, noEvents, start = 0, units = "mg/day PO",
+                change = "week", maintenance = 8 * 7 * day, target = band("curve", 1.5, 1, 2.5),
+                reachBy = 21 * day, holdTo = 112 * day, step = step, maxDose = 1600,
+                changeCost = cost)
+  changes <- function(s) unname(tdmScheduleChanges(matrix(s$segments$Dose, ncol = 1)))
+  # The fit's own measure, without the changes' cost
+  miss <- function(s, cost) s$value - cost * changes(s)
+  # Toward the target, never fewer changes and never a larger miss, each
+  # schedule proven the closest at its own cost
+  runs <- lapply(misses^2, at)
+  n <- vapply(runs, changes, numeric(1))
+  m <- mapply(miss, runs, misses^2)
+  expect_true(all(diff(n) >= 0))
+  expect_true(all(diff(m) <= 1e-12))
+  expect_equal(n[c(1, length(n))], c(1, 5))
+  expect_false(any(grepl("not shown to be the closest", unlist(lapply(runs, `[[`, "notes")))))
+  # On a step of 50 mg/day a cost of 3% prunes too little to finish alone,
+  # and the search stopped with 850, 600 and 500 mg/day, three changes,
+  # where the schedule 5% gives (two) is closer by 3%'s own measure.  Run
+  # again from the larger costs' schedules, it finds that one, and proves it
+  five <- at(0.05^2, step = 50)
+  three <- at(0.03^2, step = 50)
+  expect_lte(three$value, three$objective(five$segments$Dose) + 1e-12)
+  expect_equal(three$segments$Dose, five$segments$Dose)
+  expect_false(any(grepl("not shown to be the closest", three$notes)))
+
+  # It acts on the rounding alone: with no step it changes nothing, and says
+  # so where it was moved
+  plain <- at(TDM_SCHEDULE_CHANGE_COST, step = NA)
+  moved <- at(0.2^2, step = NA)
+  expect_equal(moved$segments, plain$segments)
+  expect_true(any(grepl("does nothing: give a dose step", moved$notes)))
+  expect_false(any(grepl("does nothing: give a dose step", plain$notes)))
+  # A cost that is not a number of 0 or more is refused
+  for (bad in list(-0.01, NA_real_, Inf, "0.01", c(0.01, 0.02)))
+    expect_error(at(bad), class = "tdmScheduleRefused")
+})
+
 test_that("after a level the schedule starts from the doses given, which it keeps", {
   given <- rows("amiodarone", c(0, 14, 28, 56) * day, c(1200, 800, 600, 400), "mg/day PO")
   drugs <- scheduleDrugs(given, individual = list(amiodarone = list(clearance = 0.6, volume = 1)))
@@ -241,8 +298,8 @@ test_that("after a level the schedule starts from the doses given, which it keep
   oneWeek <- rep(200, nrow(s$segments))
   oneWeek[3] <- 300
   expect_lt(s$value, s$objective(oneWeek))
-  free <- with_mocked_bindings(s$objective(cbind(oneWeek, s$segments$Dose)),
-                               TDM_SCHEDULE_CHANGE_COST = 0)
+  both <- cbind(oneWeek, s$segments$Dose)
+  free <- s$objective(both) - TDM_SCHEDULE_CHANGE_COST * tdmScheduleChanges(both)
   expect_lt(free[1], free[2])
   # The closest of every schedule within one step beyond the steps either side
   # of the fit (262,144 of them)
@@ -465,10 +522,11 @@ test_that("the dialog's defaults follow the drug, its levels and its range", {
   drugs <- scheduleDrugs(given)
   d <- tdmScheduleDefaults("tacrolimus", drugs$tacrolimus, given, levels = 80 * hour,
                            drugDefaults = getDrugDefaultsGlobal(), plotMaximum = 7 * day)
-  # From the next dose after the last level, in the drug's own unit, daily
+  # From the next dose after the last level, in the drug's own unit, a level
+  # a week (an oral unit, whatever the half-life: tacrolimus's is short)
   expect_equal(d$start, 84 * hour)
   expect_equal(d$units, "mg PO bid")
-  expect_equal(d$levels, MINS_PER_DAY)
+  expect_equal(d$levels, MINS_PER_WEEK)
   expect_equal(d$target[c("metric", "value", "lower", "upper")],
                list(metric = "trough", value = 7.5, lower = 4, upper = 11))
   expect_equal(d$step, 0.25)
@@ -501,6 +559,38 @@ test_that("the dialog's defaults follow the drug, its levels and its range", {
                            getDrugDefaultsGlobal(), 4 * day)
   expect_true(is.na(d$target$value))
   expect_equal(d$start, 720)
+  # An intravenous unit has a level every 12 hours (a day before 2026-12-14)
+  expect_equal(d$levels, 12 * hour)
+  expect_equal(d$reachBy, d$start + 36 * hour)
+})
+
+test_that("the default time between levels follows the dose unit's route", {
+  # Steven L. Shafer, 2026-12-14: "Use 12 hours as the default time between
+  # levels for intravenous drugs, and 1 week as the default time between
+  # levels for oral drugs".  The half-life (short, then 5 days) no longer
+  # moves an intravenous or oral unit
+  short <- 2 * hour
+  long <- 5 * day
+  for (halfLife in c(short, long)) {
+    expect_equal(tdmScheduleLevelsDefault("mg/hr", halfLife), 12 * hour)
+    expect_equal(tdmScheduleLevelsDefault("mcg/kg/min", halfLife), 12 * hour)
+    expect_equal(tdmScheduleLevelsDefault("mg tid", halfLife), 12 * hour)
+    expect_equal(tdmScheduleLevelsDefault("mg/day PO", halfLife), MINS_PER_WEEK)
+    expect_equal(tdmScheduleLevelsDefault("mg PO bid", halfLife), MINS_PER_WEEK)
+    expect_equal(tdmScheduleLevelsDefault("mg SL", halfLife), MINS_PER_WEEK)
+  }
+  # Never less than a repeated unit's dosing interval
+  expect_equal(tdmScheduleLevelsDefault("mg qd", short), day)
+  # The routes the rule does not name keep the half-life's: a day, or a week
+  expect_equal(tdmScheduleLevelsDefault("IU SC bid", short), day)
+  expect_equal(tdmScheduleLevelsDefault("IU SC bid", long), MINS_PER_WEEK)
+  expect_equal(tdmScheduleLevelsDefault("mg/day TD", short), day)
+  # A unit that cannot be read is not taken as intravenous
+  expect_equal(tdmScheduleLevelsDefault(NA_character_, short), day)
+  expect_equal(tdmScheduleLevelsDefault(NULL, long), MINS_PER_WEEK)
+  # Each default is a time the slider offers
+  expect_true(all(c(TDM_SCHEDULE_LEVELS_INTRAVENOUS, TDM_SCHEDULE_LEVELS_ORAL) %in%
+                    TDM_SCHEDULE_LEVEL_TIMES))
 })
 
 test_that("Apply keeps the rows before the start, replaces the rest, and keeps a blank row", {
@@ -634,6 +724,23 @@ test_that("the dialog suggests a schedule and Apply writes it", {
     session$setInputs(tdmScheduleSuggest = 1)
     expect_null(output$tdmScheduleResult)
     session$setInputs(tdmScheduleLevels = tdmScheduleLevelIndex(MINS_PER_DAY))
+    # The slider between fewer changes and closer to the target, at the
+    # default, its misses shown as written beside it; a position it does not
+    # have suggests nothing
+    expect_match(form, 'id="tdmScheduleChangeMiss"', fixed = TRUE)
+    expect_match(form, "data-level-labels=\"[&quot;20%&quot;,", fixed = TRUE)
+    expect_match(form, sprintf('data-from="%d"', tdmScheduleMissIndex(TDM_SCHEDULE_CHANGE_COST)),
+                 fixed = TRUE)
+    session$setInputs(tdmScheduleChangeMiss = 99)
+    session$setInputs(tdmScheduleSuggest = 1)
+    expect_null(output$tdmScheduleResult)
+    session$setInputs(tdmScheduleChangeMiss = tdmScheduleMissIndex(TDM_SCHEDULE_CHANGE_COST))
+    # Nothing the dialog's form holds travels in a link: what it writes
+    # travels in the dose table
+    ids <- unique(sub('^id="', "", sub('"$', "", regmatches(
+      form, gregexpr('id="tdmSchedule[A-Za-z]+"', form))[[1]])))
+    expect_true(length(ids) > 10)
+    expect_equal(setdiff(ids, bookmarksToExclude), character(0))
     session$setInputs(tdmScheduleSuggest = 1)
     expect_false(is.null(output$tdmScheduleResult))
     expect_match(as.character(output$tdmScheduleResult$html), "From 0.5: ")

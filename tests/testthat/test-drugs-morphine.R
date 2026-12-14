@@ -167,7 +167,9 @@ test_that("an intravenous dose is unchanged by the oral formulations", {
 
 test_that("a scheduled liquid repeats on the liquid's absorption", {
   sim <- oralMorphine("mg PO liquid qid", maximum = 24 * 60)
-  expect_equal(sim$scheduled$Time, c(360, 720, 1080))
+  # 1440 is the end of the plot, and the repeat that lands on it is given
+  # (Shafer, 2026-12-13, "leave the sliver"; sequenceRepeats()).
+  expect_equal(sim$scheduled$Time, c(360, 720, 1080, 1440))
   expect_equal(unique(sim$scheduled$Units), "mg PO liquid")
   cp <- plasma(sim)
   first <- cp$Y[which.max(cp$Y[cp$Time < 360])]

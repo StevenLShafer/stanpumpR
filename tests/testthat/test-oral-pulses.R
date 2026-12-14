@@ -41,8 +41,15 @@ test_that("a pulse at or after the end of the plot is not given", {
 test_that("scheduled XR doses are expanded first, then pulsed", {
   dose <- doseRows(0, 20, "mg PO XR qd")
   sched <- expandScheduledDoses(dose, 3 * 1440)$dose
-  expect_equal(sched$Units, rep("mg PO XR", 3))
+  # Four, not three: the repeat landing exactly on the end of the plot is
+  # given (Shafer, 2026-12-13, "leave the sliver"; sequenceRepeats()).
+  expect_equal(sched$Units, rep("mg PO XR", 4))
   out <- expandOralPulses(sched, pulses, 3 * 1440)
+  # ... and the pulses are UNCHANGED, because that dose's own pulses fall at
+  # 4320 (the end) and 4560 (past it), and a pulse at or after the end is not
+  # given (the test above).  So the tablet is recorded as given and releases
+  # nothing inside the window, which is what an XR tablet does: the sliver is
+  # honest bookkeeping on the dose, not a spike of drug.
   expect_equal(out$Time, c(0, 240, 1440, 1680, 2880, 3120))
   expect_true(all(out$Units == "mg PO"))
   expect_true(all(out$Dose == 10))
@@ -113,8 +120,10 @@ test_that("the default form leaves every non-oral row alone", {
 
 test_that("a scheduled plain oral dose is expanded first, then pulsed", {
   sched <- expandScheduledDoses(doseRows(0, 25, "mg PO qd"), 2 * 1440)$dose
-  expect_equal(sched$Units, rep("mg PO", 2))
+  # Three, not two: the repeat on the boundary is given ("leave the sliver").
+  expect_equal(sched$Units, rep("mg PO", 3))
   out <- expandOralPulses(sched, defaultPulses, 2 * 1440)
+  # Its pulses all fall at or past the end, so the drawn pulses do not move.
   expect_equal(out$Time, c(0, 15, 30, 45, 1440, 1455, 1470, 1485))
   expect_true(all(out$Dose == 6.25))
   expect_true(all(out$Units == "mg PO"))

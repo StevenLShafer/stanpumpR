@@ -29,6 +29,7 @@ CONFIG_ENV_SETTINGS <- list(
   commit                        = "character",
   email_username                = "character",
   email_password                = "character",
+  email_enabled                 = "logical",
   gas_engine_url                = "character",
   deploy_notice_url             = "character",
   paper_review_shared_key       = "logical",
@@ -105,4 +106,37 @@ configWithEnvironment <- function(config, settings = CONFIG_ENV_SETTINGS,
   env <- configFromEnvironment(settings, prefix)
   config <- c(config, env[!names(env) %in% names(config)])
   c(config, DEFAULT_CONFIG[!names(DEFAULT_CONFIG) %in% names(config)])
+}
+
+# Whether this deployment can send mail: a usable username and password, and
+# email_enabled not switched off.  One predicate for both features that need
+# the mail account -- Export's email (R/sendSlide.R) and Single Paper Review's
+# count of the month's reviews, which reads the Sent folder over IMAP
+# (paperReviewMailConfigured()) -- so that one setting withdraws both rather
+# than leaving one of them reaching for a port that is not there.
+#
+# A placeholder counts as missing: config.yml.sample ships
+# "<gmail username>", and a deployment that copied it unchanged used to draw
+# the whole email form and fail at the send.
+emailAvailable <- function(config = .sprglobals$config)
+{
+  if (!is.list(config)) return(FALSE)
+  if (identical(config$email_enabled, FALSE)) return(FALSE)
+  ok <- function(x) is.character(x) && length(x) == 1 && !is.na(x) &&
+    nzchar(x) && !grepl("^<", x)
+  ok(config$email_username) && ok(config$email_password)
+}
+
+# Why mail is unavailable, for the server's log at startup: the operator can
+# act on this, and the user cannot (EMAIL_UNAVAILABLE_MESSAGE).  NULL where it
+# is available.
+emailUnavailableReason <- function(config = .sprglobals$config)
+{
+  if (emailAvailable(config)) return(NULL)
+  if (is.list(config) && identical(config$email_enabled, FALSE)) {
+    return("Email: withdrawn by email_enabled (Export's email and the shared review count are off).")
+  }
+  paste("Email: no usable email_username and email_password, so Export's email",
+        "and the shared review count are off.  Set them, or set email_enabled",
+        "to false to say so deliberately.")
 }

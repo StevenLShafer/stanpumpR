@@ -2620,13 +2620,18 @@ app_server <- function(input, output, session) {
         steps <- lengthened$steps
       }
 
-      # Doses and events the plot cannot reach (see the observer below)
-      beyond <- c(
-        doses = sum(doseTableClean()$Time >= plotMaximum),
-        events = sum(as.numeric(eventTableClean()$Time) >= plotMaximum)
-      )
+      # Doses and events the plot cannot reach (see the observer below).
+      # A dose AT the end is given and drawn, so it is not one of them
+      # (simCpCe(); Shafer, 2026-12-13); an event at the end still is, the
+      # engine's segments starting from it having no time left to run.
+      counts <- plotTimeCounts(doseTableClean()$Time, eventTableClean()$Time, plotMaximum)
+      beyond <- counts$beyond
+      # Given at the last instant drawn: real, and on an extravascular route
+      # invisible, nothing having been absorbed yet -- so it is said rather
+      # than left to look like a dose that did nothing.
+      atEnd <- counts$atEnd
       list(plotMinimum = plotMinimum, plotMaximum = plotMaximum, steps = steps, beyond = beyond,
-           requestedMaximum = requestedMaximum)
+           atEnd = atEnd, requestedMaximum = requestedMaximum)
     }, name = "plotInfo() reactive")
   })
 
@@ -2705,6 +2710,34 @@ app_server <- function(input, output, session) {
              " after the end of the plot (", plotLengthLabel(info$plotMaximum),
              "). Choose a longer Max time or a larger time unit."),
       id = "timeBeyondPlot", type = "warning", duration = NULL
+    )
+  })
+
+  # A dose given at the very end of the plot is simulated, and the value
+  # drawn at that instant is the one after it.  For a bolus that is a rise
+  # at the right-hand edge; for an oral dose nothing visible happens at all,
+  # the absorption falling outside the window.  Said either way, so that
+  # neither looks like a dose the program ignored.
+  observe({
+    info <- tryCatch(plotInfo(), error = function(e) NULL)
+    # ... but not while the simulation stops BEFORE the plot's end: every
+    # simulation then runs only to simulationMaximum(), so the row at the
+    # plot's end is not simulated at all and saying it is given would
+    # contradict the hypoxia notice, which already says everything stopped
+    # (CodeRabbit on PR 1305)
+    stopped <- tryCatch({
+      s <- hypoxiaStop()
+      is.numeric(s) && length(s) == 1 && is.finite(s) && s < plotMaximum()
+    }, error = function(e) FALSE)
+    if (is.null(info) || !isTRUE(info$atEnd > 0) || isTRUE(stopped)) {
+      removeNotification("doseAtPlotEnd")
+      return()
+    }
+    showNotification(
+      paste0(pluralNoun(info$atEnd, "dose row"), if (info$atEnd == 1) " is" else " are",
+             " given at the end of the plot (", plotLengthLabel(info$plotMaximum),
+             "), so nothing after it is drawn."),
+      id = "doseAtPlotEnd", type = "message", duration = NULL
     )
   })
 
@@ -3217,7 +3250,12 @@ app_server <- function(input, output, session) {
       outputComments("input$sendSlide",input$sendSlide)
 
       error <- NULL
-      if (!isEmailValid(input$recipient)) {
+      # The form is not drawn where mail is unavailable, but a forged
+      # input$sendSlide does not need the form, and with email_enabled FALSE
+      # the credentials are still present for sendSlide() to use
+      if (!emailAvailable(config)) {
+        error <- EMAIL_UNAVAILABLE_MESSAGE
+      } else if (!isEmailValid(input$recipient)) {
         error <- "Please enter a valid recipient email address."
       } else if (!commentAttested()) {
         error <- "Please click the box confirming there is no PHI in the comments."

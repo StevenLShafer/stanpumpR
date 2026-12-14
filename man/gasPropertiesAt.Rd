@@ -17,6 +17,11 @@ gasPropertiesAt(
 \item{haemoglobin}{g/dL, or NULL for the default 15 (haematocrit 45\%)}
 
 \item{gasMans}{TRUE for GasMan's blood:gas coefficients}
+
+\item{overrides}{a caller's own coefficients, as the gas engine's API
+supplies them (\code{body$propertyOverrides}, \code{gasApplyParameters()}),
+applied before temperature and hematocrit move them; NULL for the
+library's own}
 }
 \value{
 a data frame as \code{getGasProperties()}

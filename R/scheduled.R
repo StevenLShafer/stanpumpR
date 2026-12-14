@@ -157,10 +157,39 @@ scheduledSequences <- function(dose) {
 
 # The repeat times of one schedule: every interval after its start, before
 # the row that ends it and before `maximum` (no dose is given at or after it).
+#
+# A repeat landing exactly on `maximum` IS given, as a dose typed there is
+# (simCpCe(); Shafer, 2026-12-13).  The two cutoffs are not the same kind: the
+# row that ends this schedule is strict, so a regimen change does not give both
+# doses at its own time, while the window's end is inclusive.
+#
+# Devin found on PR 1305 that the two disagreed, and the three ways it could
+# fall were put to Shafer: as it was (typed inclusive, generated excluded);
+# both inclusive, where the axis does not grow for a generated repeat -- the
+# lengthening rule reads only times the USER typed -- so the repeat is drawn as
+# a few pixels of vertical rise at the right-hand edge; or both inclusive with
+# the axis growing for a generated repeat too, which admits the next repeat and
+# cycles endlessly, the thing test-lengthening-invariant.R exists to prevent.
+#
+# He chose the second, 2026-12-13: "Is one of the choices 'leave the sliver'?
+# If so, I like that one."  His reason is that the sliver is the least wrong of
+# the three renderings, because the instantly-mixed model is itself false at
+# the instant of a bolus: "The arterial concentration at the instant the drug
+# is pushed into the vein is 0", 15 to 20 seconds passing before drug reaches
+# the arterial circulation and a minute or more venously through the hand.  A
+# few pixels assert only that a dose was given; the nadir says a dose that was
+# given was not, and a full peak asserts a concentration that cannot exist yet.
+# 65 drugs offer a repeating intravenous bolus, so the case is a real one.
+#
+# Every schedule interval divides a day, so a day-length plot now gains a dose
+# at its right-hand edge: the exported dose list, the count against
+# MAX_SCHEDULED_DOSES and the pinned expectations of test-scheduled.R moved
+# with it.
 sequenceRepeats <- function(start, stop, interval, maximum) {
-  stop <- min(stop - SCHEDULE_TIME_TOLERANCE, maximum)
-  times <- start + interval * seq_len(max(0, ceiling((stop - start) / interval)))
-  times[times < stop]
+  stop <- stop - SCHEDULE_TIME_TOLERANCE
+  last <- min(stop, maximum + SCHEDULE_TIME_TOLERANCE)
+  times <- start + interval * seq_len(max(0, ceiling((last - start) / interval)))
+  times[times < stop & times <= maximum + SCHEDULE_TIME_TOLERANCE]
 }
 
 # Expand one drug's scheduled rows.

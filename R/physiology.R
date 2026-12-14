@@ -676,6 +676,10 @@ gasMacTemperatureFactor <- function(temperature = PHYSIOLOGY_TEMPERATURE_DEFAULT
 #' @param temperature body temperature, C, or NULL for 37
 #' @param haemoglobin g/dL, or NULL for the default 15 (haematocrit 45%)
 #' @param gasMans TRUE for GasMan's blood:gas coefficients
+#' @param overrides a caller's own coefficients, as the gas engine's API
+#'   supplies them (\code{body$propertyOverrides}, \code{gasApplyParameters()}),
+#'   applied before temperature and hematocrit move them; NULL for the
+#'   library's own
 #' @returns a data frame as \code{getGasProperties()}
 #' @export
 gasPropertiesAt <- function(temperature = NULL, haemoglobin = NULL, gasMans = FALSE,

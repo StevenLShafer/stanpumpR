@@ -109,7 +109,9 @@ test_that("insulin doses are in units: U to mU, mass refused, U refused elsewher
 
 test_that("a weekly SC dose repeats every 7 days to the end of the plot", {
   x <- expandScheduledDoses(doseRows("semaglutide", 0, 1, "mg SC qwk"), 5 * MINS_PER_WEEK)
-  expect_equal(x$scheduled$Time, (1:4) * MINS_PER_WEEK)
+  # Five, not four: the repeat landing exactly on the end of the plot is given,
+  # as a dose typed there is (Shafer, 2026-12-13, "leave the sliver")
+  expect_equal(x$scheduled$Time, (1:5) * MINS_PER_WEEK)
   expect_true(all(x$dose$Units == "mg SC"))
 })
 
