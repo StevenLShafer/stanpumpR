@@ -134,3 +134,33 @@ test_that("a packed ref is matched by name, never as a pattern", {
   expect_false(identical(decoy, want))
   expect_identical(commitFromCheckout(d), want)
 })
+
+test_that("a relative gitdir pointer is resolved against the checkout", {
+  skip_if(nchar(Sys.which("git")) == 0, "git is not on PATH")
+  # CodeRabbit on PR 1311: git resolves a `gitdir:` pointer against the
+  # directory holding the .git FILE, not the process's working directory, which
+  # is what a submodule's relative pointer needs.  Read against the working
+  # directory it gave NA for a checkout whose metadata was there all along --
+  # and it only ever looked right because the working directory usually IS the
+  # checkout.
+  base <- file.path(tempdir(), paste0("stamp-rel-", as.integer(runif(1, 1e6, 9e6))))
+  on.exit(unlink(base, recursive = TRUE, force = TRUE), add = TRUE)
+  repo <- file.path(base, "repo")
+  work <- file.path(base, "work")
+  want <- newRepo(repo)
+  dir.create(work, recursive = TRUE, showWarnings = FALSE)
+  writeLines(c("Package: stanpumpR", "Version: 0.0.0"), file.path(work, "DESCRIPTION"))
+  writeLines("gitdir: ../repo/.git", file.path(work, ".git"))
+
+  # from anywhere, not only from inside it
+  expect_identical(commitFromCheckout(work), want)
+  old <- setwd(work)
+  on.exit(setwd(old), add = TRUE)
+  expect_identical(commitFromCheckout("."), want)
+  setwd(old)
+
+  # an absolute pointer -- what git writes for a worktree -- is left alone
+  writeLines(paste0("gitdir: ", normalizePath(file.path(repo, ".git"), winslash = "/")),
+             file.path(work, ".git"))
+  expect_identical(commitFromCheckout(work), want)
+})

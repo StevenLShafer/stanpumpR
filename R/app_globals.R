@@ -235,6 +235,13 @@ commitFromCheckout <- function(root = ".", package = "stanpumpR") {
       pointer <- trimws(readLines(git, n = 1, warn = FALSE))
       if (!length(pointer) || !grepl("^gitdir:", pointer)) return(NA_character_)
       git <- trimws(sub("^gitdir:", "", pointer))
+      # ... resolved where git resolves it, against the directory holding the
+      # .git FILE and not the process's working directory, which is what a
+      # submodule's relative pointer needs: read against the working directory
+      # it gave NA for a checkout whose metadata was there all along
+      # (CodeRabbit on PR 1311).  An absolute pointer -- what git writes for a
+      # worktree -- is left alone.
+      if (!grepl("^([A-Za-z]:)?[/\\\\]", git)) git <- file.path(root, git)
       if (!dir.exists(git)) return(NA_character_)
     }
     head <- file.path(git, "HEAD")
