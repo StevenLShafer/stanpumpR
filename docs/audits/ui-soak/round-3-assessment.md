@@ -159,23 +159,38 @@ decides F-09.
 > - **The GasEngineR return warning**: fixed (r3 devin #3).
 > - **The unit toggles**: `not a defect, as decided` (r1 chatgpt #1); the
 >   height message's contradictory range fixed and verified (r3 chatgpt #3).
-> - **The `heparin` / `heparinCPB` pair** and **F-09**: carried in the register
->   as `confirmed, ours`, so work rather than a decision. How far F-09 goes
->   still turns on whether a phone is an intended target, which is not recorded
->   as answered either way.
+> - **F-09**: carried in the register as `confirmed, ours`, so work. How far it
+>   goes still turns on whether a phone is an intended target, which is not
+>   recorded as answered either way.
 >
-> What remains his, by the register rather than by this paragraph: the
-> clock-typed physiology event that loses its wall clock when the Procedure
-> start moves (`devin-pr1269` #1, `confirmed; needs Shafer's ruling`), whose
-> complete fix means recording the entry format on each event row and so
-> changing `ET` itself; and r1 devin #4, where end-tidal and arterial CO2
-> settle about 3 mmHg above the specification, filed as `not a defect; a gap it
-> exposes needs a ruling`. **Two, not six.**
+> **The `heparin` / `heparinCPB` pair stays on the list**, and the first draft
+> of this correction took it off. Its row reads `confirmed, ours`, but its
+> notes read "Shafer's call whether to refuse the pair, pick one, or leave it:
+> it touches 'the program chooses the model, never the physician'." A status
+> column is not the record; the row is (CodeRabbit on PR 1323, which caught
+> this correction committing the error it was written to fix).
+>
+> So what remains his: the `heparin` / `heparinCPB` pair; the clock-typed
+> physiology event that loses its wall clock when the Procedure start moves
+> (`devin-pr1269` #1, `confirmed; needs Shafer's ruling`), whose complete fix
+> means recording the entry format on each event row and so changing `ET`
+> itself; and r1 devin #4, where end-tidal and arterial CO2 settle about
+> 3 mmHg above the specification, filed as `not a defect; a gap it exposes
+> needs a ruling`. **Three, not six.**
+>
+> **Both of the round's two fixes are done**, and are not waiting on anything:
+> the paper regimen that loaded two drugs' doses onto one model (r3 chatgpt #1,
+> `fixed, verified`; a paper that models two drugs is now refused outright,
+> Shafer 2026-12-13) and the threshold inputs hidden under the scrollbar
+> (r3 gemini #F-10, `fixed, verified`).
 >
 > **`findings.csv` is the register; an assessment is a snapshot of the day it
-> was written.** Read the status column before telling anybody what is waiting
-> on them. This file is not maintained as rulings arrive, and the next reader
-> of any round's assessment should take its open lists the same way.
+> was written.** Read the row — status *and* notes — before telling anybody
+> what is waiting on them. This file is not maintained as rulings arrive, and
+> the next reader of any round's assessment should take its open lists the
+> same way. The register itself can lag a merge: r3 devin #1 still said a
+> generated repeat at Max time was dropped and open for Shafer after #1305 had
+> given it, which is corrected in the same change as this.
 
 **The investigator links (1, but the rule is wrong)** — `Krogh-Madsen M` links
 to Martin K. Madsen because the linker matches the surname and initials *after*
@@ -211,5 +226,5 @@ changing the method rather than repeating it:
 A release decision is not blocked by the audit's depth now; it is blocked by
 six rulings and two fixes.
 
-*(By 2026-12-14, by two rulings and two fixes: see the correction above. The
-soak tests themselves were never blocked by any of them.)*
+*(By 2026-12-14, by three rulings; both fixes are complete. See the correction
+above. The soak tests themselves were never blocked by any of them.)*
