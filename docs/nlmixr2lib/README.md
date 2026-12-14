@@ -17,13 +17,17 @@ It is also credited where users and readers of the repository will see it: in th
 
 ## What it is for
 
-There are three questions:
+There are five questions. The first three are the cross-check's:
 
 1. **Did both libraries read the same numbers?** For each paper that both libraries transcribed (matched by DOI or PMID to a stanpumpR digest card, or, since 2026-11-23, cited by DOI in stanpumpR's R code with no card, when the numbers are compared with the citing files alone), the script asks whether each estimate nlmixr2lib took from the paper is also among the numbers in stanpumpR's card or model code.
    - **A number found in neither is a lead to check in the PDF.** One transcription may be wrong, or the two may parameterise the model differently.
    - **Agreement is weaker evidence than it looks.** Both libraries are AI-assisted (stanpumpR's by Claude, much of nlmixr2lib's by an extraction tool), so they can share a misreading. A disagreement is the strong signal.
 2. **Which papers did stanpumpR not consider?** For each drug stanpumpR already has, the script lists the nlmixr2lib papers with no digest card. Each one is a candidate source, comparison model or alternative model for the drug's model selector.
 3. **Which drugs does stanpumpR not have?** The script lists the drugs nlmixr2lib models in humans that stanpumpR's Drug Library does not hold. For each, it gives the number of models and the largest study, and whether the drug is mentioned in any stanpumpR registry. A mention there is often only as an interacting drug, so it does not mean the drug is catalogued.
+4. **What variability did each paper report?** A second script, `data-raw/nlmixr2libVariabilityInteractions.R`, lists the between-subject, between-occasion and residual variability nlmixr2lib transcribed for each model of a library drug, and whether stanpumpR's card for the paper records the paper's own (the rule of 2026-12-09).
+5. **Which drug interactions do the models carry?** The same script lists every covariate that is another drug given with the modelled one, the estimates applied to it, and whether stanpumpR already applies the pair.
+
+`review-2026-12-13.md` reads all five for Shafer's request of that day.
 
 ## Files
 
@@ -36,6 +40,12 @@ There are three questions:
 | `shared-parameters.csv` | estimate | `printed` is the number as nlmixr2lib wrote it (inside `log()` where it was written that way). `source` is nlmixr2lib's own note of where in the paper it came from. `inCard` and `inCode` say how the number was found: `exact`; a unit factor such as `/60`, `x1000` or `/100`; `exp ...` for a bare log-scale value; or `fraction ...` for a logit read as the fraction it stands for. Blank means not found. `residual` marks residual-error terms, which are never leads. |
 | `candidate-papers.csv` | nlmixr2lib model, of a library drug, whose paper has no card (including papers the code cites, which are also compared in `shared-papers.csv`) | Sorted by drug, then by study size. Gives the population (n, age and weight ranges, disease) the model selector needs. |
 | `candidate-drugs.csv` | drug not in the Drug Library | `models`, `largestStudyN`, `largestStudy`, `mentionedIn`, and every model (`allModels`). |
+| `variability-interactions.md` | n/a | Written by `data-raw/nlmixr2libVariabilityInteractions.R`: counts, the variability of the models stanpumpR runs that their cards do not yet record, and the interactions where both drugs are in the Drug Library. |
+| `variability.csv` | variability term of a model of a Drug Library drug | `kind` (IIV, IOV or residual), `value` as printed (a variance, `omega^2`, or a residual SD), `cvPercent` (`100 sqrt(exp(omega^2) - 1)`, which assumes the eta enters exponentially), `fixed`, `block` (the covariance block it belongs to), `inUse` (the model of a paper behind a model stanpumpR runs) and `cardRecordsVariability` (the card has its `### Variability` section). |
+| `interactions.csv` | co-medication covariate of a model | `victim`, `perpetratorInLibrary`, `covariate` and its `description`, `effects` (the estimates applied to it, as printed), `appliedAs` (the `model()` line), `inStanpumpR` (the pair is in `inst/extdata/antiseizureInteractions.csv`, and whether this paper is its source) and `bothInLibrary`. |
+| `larger-studies.csv` | paper with no card | A paper on a library drug that studied at least twice as many subjects (and at least 100) as the largest paper the drug's card or code names; mechanistic, meta-analytic, animal, simulated and response-only models left out. |
+| `paper-management-handoff.csv` | paper to obtain or card to re-read | Written 2026-12-13 for the Paper Management session at Shafer's request. `action` `download` (obtain if the archive lacks it, then digest) or `reread` (an existing card); `reason` `source_of_a_stanpumpR_model_no_card`, `larger_study_than_the_drug_s_own`, `interaction_covariate` or `variability`; `detail` what nlmixr2lib saw. Written by `data-raw/nlmixr2libVariabilityInteractions.R`. |
+| `review-2026-12-13.md` | n/a | Written by hand: the reading of these tables for Shafer's four questions of 2026-12-13 (drugs, papers, variability, interactions). |
 
 ## How a number is matched, and what that cannot tell you
 
@@ -64,4 +74,10 @@ git clone --depth 1 https://github.com/nlmixr2/nlmixr2lib /tmp/nlmixr2lib
 LC_ALL=C Rscript --vanilla data-raw/nlmixr2libCrossCheck.R /tmp/nlmixr2lib .
 ```
 
-It takes about a minute and a half and rewrites every file here, `summary.md` included. `summary.md` records the nlmixr2lib version and commit, and stanpumpR's commit. The first run was against nlmixr2lib 0.3.2.9000 (e2b902f, 2026-11-06).
+It takes about two minutes and rewrites every file here, `summary.md` included. Then, for the variability and interaction tables (about a minute; it reads the first script's outputs):
+
+```bash
+LC_ALL=C Rscript --vanilla data-raw/nlmixr2libVariabilityInteractions.R /tmp/nlmixr2lib .
+```
+
+The hand-written files (`audit.md`, `review-2026-12-13.md`) are not rewritten. `summary.md` records the nlmixr2lib version and commit, and stanpumpR's commit. The first run was against nlmixr2lib 0.3.2.9000 (e2b902f, 2026-11-06).
