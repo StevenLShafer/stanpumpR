@@ -284,8 +284,11 @@ test_that("the methotrexate teaching scenario gives the numbers its page quotes"
     session$flushReact()
     suggest <- function(max = "") {
       session$setInputs(tdmScheduleOpen = sample(1e6, 1), tdmScheduleDrug = "methotrexate")
+      # The page does not name the slider: the dialog's default for an
+      # intravenous unit, 12 hours (a day until 2026-12-14; with the
+      # maintenance at the start there is one segment either way)
       session$setInputs(tdmScheduleStart = "8", tdmScheduleUnits = "mg/m2/hr",
-                        tdmScheduleLevels = tdmScheduleLevelIndex(MINS_PER_DAY),
+                        tdmScheduleLevels = tdmScheduleLevelIndex(TDM_SCHEDULE_LEVELS_INTRAVENOUS),
                         tdmScheduleMaintenance = "8",
                         tdmScheduleMetric = "auc", tdmScheduleAfter = "", tdmScheduleAucFrom = "0",
                         tdmScheduleTarget = "363.6", tdmScheduleLower = "263.6",

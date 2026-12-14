@@ -465,10 +465,11 @@ test_that("the dialog's defaults follow the drug, its levels and its range", {
   drugs <- scheduleDrugs(given)
   d <- tdmScheduleDefaults("tacrolimus", drugs$tacrolimus, given, levels = 80 * hour,
                            drugDefaults = getDrugDefaultsGlobal(), plotMaximum = 7 * day)
-  # From the next dose after the last level, in the drug's own unit, daily
+  # From the next dose after the last level, in the drug's own unit, a level
+  # a week (an oral unit, whatever the half-life: tacrolimus's is short)
   expect_equal(d$start, 84 * hour)
   expect_equal(d$units, "mg PO bid")
-  expect_equal(d$levels, MINS_PER_DAY)
+  expect_equal(d$levels, MINS_PER_WEEK)
   expect_equal(d$target[c("metric", "value", "lower", "upper")],
                list(metric = "trough", value = 7.5, lower = 4, upper = 11))
   expect_equal(d$step, 0.25)
@@ -501,6 +502,38 @@ test_that("the dialog's defaults follow the drug, its levels and its range", {
                            getDrugDefaultsGlobal(), 4 * day)
   expect_true(is.na(d$target$value))
   expect_equal(d$start, 720)
+  # An intravenous unit has a level every 12 hours (a day before 2026-12-14)
+  expect_equal(d$levels, 12 * hour)
+  expect_equal(d$reachBy, d$start + 36 * hour)
+})
+
+test_that("the default time between levels follows the dose unit's route", {
+  # Steven L. Shafer, 2026-12-14: "Use 12 hours as the default time between
+  # levels for intravenous drugs, and 1 week as the default time between
+  # levels for oral drugs".  The half-life (short, then 5 days) no longer
+  # moves an intravenous or oral unit
+  short <- 2 * hour
+  long <- 5 * day
+  for (halfLife in c(short, long)) {
+    expect_equal(tdmScheduleLevelsDefault("mg/hr", halfLife), 12 * hour)
+    expect_equal(tdmScheduleLevelsDefault("mcg/kg/min", halfLife), 12 * hour)
+    expect_equal(tdmScheduleLevelsDefault("mg tid", halfLife), 12 * hour)
+    expect_equal(tdmScheduleLevelsDefault("mg/day PO", halfLife), MINS_PER_WEEK)
+    expect_equal(tdmScheduleLevelsDefault("mg PO bid", halfLife), MINS_PER_WEEK)
+    expect_equal(tdmScheduleLevelsDefault("mg SL", halfLife), MINS_PER_WEEK)
+  }
+  # Never less than a repeated unit's dosing interval
+  expect_equal(tdmScheduleLevelsDefault("mg qd", short), day)
+  # The routes the rule does not name keep the half-life's: a day, or a week
+  expect_equal(tdmScheduleLevelsDefault("IU SC bid", short), day)
+  expect_equal(tdmScheduleLevelsDefault("IU SC bid", long), MINS_PER_WEEK)
+  expect_equal(tdmScheduleLevelsDefault("mg/day TD", short), day)
+  # A unit that cannot be read is not taken as intravenous
+  expect_equal(tdmScheduleLevelsDefault(NA_character_, short), day)
+  expect_equal(tdmScheduleLevelsDefault(NULL, long), MINS_PER_WEEK)
+  # Each default is a time the slider offers
+  expect_true(all(c(TDM_SCHEDULE_LEVELS_INTRAVENOUS, TDM_SCHEDULE_LEVELS_ORAL) %in%
+                    TDM_SCHEDULE_LEVEL_TIMES))
 })
 
 test_that("Apply keeps the rows before the start, replaces the rest, and keeps a blank row", {

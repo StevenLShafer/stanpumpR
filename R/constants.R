@@ -1373,9 +1373,19 @@ TDM_SCHEDULE_CHANGE_MINUTES <- c(day = MINS_PER_DAY, week = MINS_PER_WEEK,
 # The most segments a schedule has, the maintenance included: each costs a
 # simulation of the drug for its basis
 TDM_SCHEDULE_MAX_SEGMENTS <- 16L
-# A drug whose terminal half-life is at least this long (minutes) has a
-# level a week by default, else a level a day, or one at each dose of a unit
-# given less often ([decision 3] of the design: Claude's default, 3 days)
+# The default time between levels follows the route of the schedule's dose
+# unit ([decision 3] of the design; Steven L. Shafer, 2026-12-14: "Use 12
+# hours as the default time between levels for intravenous drugs, and 1 week
+# as the default time between levels for oral drugs"), and is never less
+# than a repeated unit's dosing interval.  Sublingual is taken as oral, as
+# the schedule rules take it (R/scheduled.R).
+TDM_SCHEDULE_LEVELS_INTRAVENOUS <- 12 * MINS_PER_HOUR
+TDM_SCHEDULE_LEVELS_ORAL <- MINS_PER_WEEK
+TDM_SCHEDULE_ORAL_ROUTES <- c(ROUTE_PO, ROUTE_SL)
+# The other routes (SC, IM, IN, RA, TD), which his rule does not name, keep
+# the rule it replaced: a level a week where the drug's terminal half-life
+# is at least this long (minutes), else a level a day (Claude's default, 3
+# days; a [decision] for him)
 TDM_SCHEDULE_WEEKLY_HALF_LIFE <- 3 * MINS_PER_DAY
 # The weights of the objective's parts against the window's mean squared
 # relative error: a level outside the band (stiff; above its top anywhere,
