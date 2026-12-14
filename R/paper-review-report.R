@@ -87,8 +87,13 @@ paperReviewExtractionTables <- function(extraction)
   rt <- if (length(regs)) data.frame(
     Id = vapply(regs, function(r) r$id %or% "", character(1)),
     Regimen = vapply(regs, function(r) r$description %or% "", character(1)),
+    # What else the regimen doses, which the model is not given and the dose
+    # table does not hold (paperReviewModelledDoses()): a reversal agent, a
+    # probe, a premedication.  A reviewer should see that the paper gave it.
+    `Also dosed` = vapply(regs, function(r)
+      paste(paperReviewOtherDrugs(r), collapse = ", "), character(1)),
     Where = vapply(regs, function(r) r$location %or% "", character(1)),
-    stringsAsFactors = FALSE) else NULL
+    check.names = FALSE, stringsAsFactors = FALSE) else NULL
   htmltools::tagList(
     htmltools::h4("Parameters"), paperReviewTable(pt),
     htmltools::h4("Covariate effects"), paperReviewTable(ct),

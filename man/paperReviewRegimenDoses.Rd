@@ -11,7 +11,8 @@ paperReviewRegimenDoses(regimen)
 }
 \value{
 a list: \code{doses} (Time in minutes, Dose, Units),
-\code{problems}
+\code{problems}, and \code{others}, the substances left out because
+they are not the drug the paper models (paperReviewModelledDoses())
 }
 \description{
 A paper regimen as a stanpumpR dose table

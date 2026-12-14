@@ -92,7 +92,7 @@ paperReviewExtravascularCurve <- function(t, doses, modes, ka, F, tlag = 0)
 paperReviewExtravascularDoses <- function(regimen, reference, concUnits)
 {
   rows <- list()
-  for (d in regimen$doses %or% list()) {
+  for (d in paperReviewModelledDoses(regimen)) {
     if (!(d$route %or% "other") %in% names(PAPER_REVIEW_ROUTE_SUFFIX)) next
     if (paperReviewIsRateDose(d)) next
     mg <- c(g = 1000, mg = 1, mcg = 1e-3, ng = 1e-6)[d$mass_unit %or% "other"]
@@ -275,11 +275,15 @@ paperReviewAbsorption <- function(extraction, regimen, route, drug, reference)
   else if (apparent) { F <- 1; sources[["F"]] <- "1: the parameters are apparent (CL/F, V/F)" }
   else {
     aucPO <- derived("AUC_inf")
-    iv <- Filter(function(r) all(vapply(r$doses %or% list(), function(x)
-      (x$route %or% "") %in% c("iv_bolus", "iv_infusion"), logical(1))), extraction$regimens %or% list())
-    for (r in iv) {
+    iv <- paperReviewIvRegimens(extraction$regimens)
+    # Nothing in the loop can make these true, so they are not a reason to
+    # stop partway: they are read once, before it.
+    if (!is.null(aucPO) && !is.null(doses)) for (r in iv) {
       aucIV <- derived("AUC_inf", r$id)
-      if (is.null(aucPO) || is.null(aucIV) || is.null(doses)) break
+      # A candidate without an AUC of its own is passed over, not the end of
+      # the search: this stopped at the first one, so an arm that could not
+      # supply F hid the arm that could (Devin's review of PR 1295).
+      if (is.null(aucIV)) next
       ivAmount <- paperReviewRegimenAmount(paperReviewRegimenDoses(r)$doses, drug, reference)
       poAmount <- sum(doses$amount) / paperReviewAmountFactor(concUnits) * fraction
       F <- (aucPO$value / poAmount) / (aucIV$value / ivAmount)
@@ -493,7 +497,7 @@ paperReviewAbsorptions <- function(extraction, drug, reference)
     # review names every regimen before it gets here
     # (paperReviewNameRegimens()).
     if (!paperReviewNeedsAbsorption(r) || !nzchar(paperReviewRegimenId(r))) next
-    routes <- vapply(r$doses %or% list(), function(d) d$route %or% "other", "")
+    routes <- vapply(paperReviewModelledDoses(r), function(d) d$route %or% "other", "")
     ev <- intersect(routes, names(PAPER_REVIEW_ROUTE_SUFFIX))
     out[[r$id]] <- paperReviewAbsorption(extraction, r, ev[[1]], drug, reference)
   }
@@ -501,7 +505,7 @@ paperReviewAbsorptions <- function(extraction, drug, reference)
   # Route-level parameters alone only when no regimen doses that route at all
   # (a paper dosing it only as a constant input needs no absorption).
   dosed <- any(vapply(extraction$regimens %or% list(), function(r)
-    any(vapply(r$doses %or% list(), function(d) (d$route %or% "") %in% names(PAPER_REVIEW_ROUTE_SUFFIX),
+    any(vapply(paperReviewModelledDoses(r), function(d) (d$route %or% "") %in% names(PAPER_REVIEW_ROUTE_SUFFIX),
                logical(1))), logical(1)))
   if (length(out) == 0 && !is.na(route) && !dosed)
     out[["route"]] <- paperReviewAbsorption(extraction, NULL, route, drug, reference)
@@ -563,8 +567,8 @@ paperReviewIntravenousSeries <- function(extraction, reference, concUnits)
   out <- list()
   for (s in paperReviewFigureSeries(extraction, concUnits)) {
     r <- paperReviewRegimen(extraction, if (is.na(s$regimen)) NULL else s$regimen)
-    if (is.null(r) || length(r$doses) != 1) next
-    d <- r$doses[[1]]
+    d <- paperReviewSingleDose(r)
+    if (is.null(r) || is.null(d)) next
     mg <- c(g = 1000, mg = 1, mcg = 1e-3, ng = 1e-6)[d$mass_unit %or% "other"]
     minutes <- paperReviewMinutes(d$time_units %or% "min")
     # A dose with no readable time, amount or units is no series to fit.

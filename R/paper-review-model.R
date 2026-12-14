@@ -149,7 +149,7 @@ paperReviewRegimenTimeUnit <- function(extraction, regimen)
       if (shows && !is.null(u <- pick(f$time_units))) return(u)
     }
   }
-  for (d in regimen$doses %or% list())
+  for (d in paperReviewModelledDoses(regimen))
     if (!is.null(u <- pick(d$time_units))) return(u)
   "min"
 }
@@ -590,7 +590,7 @@ paperReviewDrug <- function(extraction, patient, closed = NULL, absorption = NUL
   # A paper that doses as a constant extravascular input (daily oral doses
   # modelled as continuous) gets those rate units too.
   rateRoutes <- unique(unlist(lapply(extraction$regimens %or% list(), function(r)
-    vapply(r$doses %or% list(), function(d)
+    vapply(paperReviewModelledDoses(r), function(d)
       if ((d$route %or% "other") %in% names(PAPER_REVIEW_ROUTE_SUFFIX) && paperReviewIsRateDose(d))
         d$route else NA_character_, ""))))
   for (rr in rateRoutes[!is.na(rateRoutes)])
@@ -612,7 +612,7 @@ paperReviewDrug <- function(extraction, patient, closed = NULL, absorption = NUL
 #' disposition directly.
 #' @keywords internal
 paperReviewNeedsAbsorption <- function(regimen)
-  any(vapply(regimen$doses %or% list(), function(d)
+  any(vapply(paperReviewModelledDoses(regimen), function(d)
     (d$route %or% "other") %in% names(PAPER_REVIEW_ROUTE_SUFFIX) && !paperReviewIsRateDose(d),
     logical(1)))
 
@@ -696,11 +696,141 @@ paperReviewQuietly <- function(f)
   value
 }
 
+#' What a dose says it is, when it is not the drug the paper models
+#'
+#' @param d one entry of a regimen's \code{doses}
+#' @returns the substance as the paper names it, or "" for a dose of the
+#'   modelled drug itself
+#' @keywords internal
+paperReviewDoseOther <- function(d)
+{
+  # [["..."]], never $: a shorter field name partially matches a longer one
+  # (Carbon's repository audit, 2026-11-18, where d$time reached d$time_units)
+  v <- if (is.list(d)) d[["other_drug"]] else NULL
+  if (length(v) != 1 || is.na(v)) return("")
+  trimws(as.character(v))
+}
+
+#' A regimen's doses of the drug the paper models
+#'
+#' A regimen is a flat list of every dose the paper states, which for a
+#' reversal, interaction or probe study includes doses of another substance
+#' altogether: Kleijn's sugammadex regimen gives rocuronium 0.6 mg/kg and
+#' then sugammadex 2 mg/kg.  Each such dose names its substance in
+#' \code{other_drug}, and this is the only way to read a regimen's doses:
+#' until 2026-12-13 nothing told them apart, so Load regimen gave whichever
+#' model was selected BOTH doses -- a wrong-drug curve in the tab built for
+#' peer review (ChatGPT's round-3 soak audit, finding 1, reproduced 4 of 4
+#' on that paper) -- and every check that reads a regimen's routes or counts
+#' its doses was reading another drug's as well, so a decrement check that
+#' wants a single-dose regimen silently skipped one.
+#'
+#' A blank \code{other_drug} is the modelled drug's own dose, which is what
+#' a reply that leaves the field out says for every dose.
+#'
+#' KNOWN LIMIT, for Shafer (Devin's review of PR 1295, confirmed in the
+#' schema): a regimen with no \code{group} belongs to every model
+#' (\code{paperReviewGroupExtraction()}), and a paper may report a model per
+#' DRUG as well as per population (\code{schemaGroup()}'s own words).  One
+#' field cannot then say whose each dose is: a regimen shared by a rocuronium
+#' model and a sugammadex model holds one dose that is "other" to each of
+#' them, and whichever way it is filled one of the two models is wrong.  The
+#' field is therefore relative to THE drug the paper models, which is the case
+#' the audit found on a real paper and the case the tests pin.  The two-drug
+#' shared regimen needs each model's doses named per model, a change to the
+#' schema's shape rather than one more field, and whether a paper of that kind
+#' is in scope at all is his call.
+#'
+#' @param regimen one entry of \code{extraction$regimens}
+#' @returns the entries of \code{regimen$doses} that dose the modelled drug
+#' @keywords internal
+paperReviewModelledDoses <- function(regimen)
+{
+  doses <- if (is.list(regimen)) regimen$doses %or% list() else list()
+  Filter(function(d) !nzchar(paperReviewDoseOther(d)), doses)
+}
+
+#' The regimens that dose the modelled drug intravenously and nothing else
+#'
+#' A candidate for the crossover ratio that gives bioavailability.  A regimen
+#' with NO dose of the modelled drug is not one: \code{all()} of nothing is
+#' TRUE, so an oral control arm whose every dose is another substance's --
+#' a probe-only arm, say -- would be read as intravenous, and having no
+#' exposure of its own it would stand in the way of the arm that has one
+#' (Devin's review of PR 1295).
+#'
+#' @param regimens \code{extraction$regimens}
+#' @returns the entries that dose the modelled drug, by one of the
+#'   intravenous routes only
+#' @keywords internal
+paperReviewIvRegimens <- function(regimens)
+{
+  Filter(function(r) {
+    doses <- paperReviewModelledDoses(r)
+    length(doses) > 0 && all(vapply(doses, function(x)
+      (x$route %or% "") %in% c("iv_bolus", "iv_infusion"), logical(1)))
+  }, regimens %or% list())
+}
+
+#' How many administrations a dose row delivers
+#'
+#' A discrete dose with an interval and a duration is given more than once;
+#' \code{paperReviewRegimenDoses()} expands it the same way.  A constant
+#' input is one administration however long it runs.
+#'
+#' @param d one entry of a regimen's \code{doses}
+#' @returns the count, at least 1
+#' @keywords internal
+paperReviewDoseCount <- function(d)
+{
+  if (!is.list(d) || paperReviewIsRateDose(d)) return(1L)
+  minutes <- paperReviewMinutes(d$time_units %or% "min")
+  interval <- paperReviewNum(d$interval) * minutes
+  duration <- paperReviewNum(d$duration) * minutes
+  if (!is.finite(interval) || interval <= 0) return(1L)
+  if (!is.finite(duration) || duration <= 0) return(1L)
+  max(1L, as.integer(ceiling(duration / interval - 1e-9)))
+}
+
+#' The regimen's single administration of the modelled drug, or NULL
+#'
+#' What a figure's points can be normalised by: one dose, given once.  The
+#' guards this replaces counted dose ROWS, and a row that repeats is several
+#' doses -- three boluses an hour apart were fitted as one (CodeRabbit's
+#' review of PR 1295).  That hole was there for a regimen of one row; since
+#' the other substances' doses are filtered out, a mixed regimen can reach
+#' it too, which is why it is closed here rather than left.
+#'
+#' @param regimen one entry of \code{extraction$regimens}
+#' @returns the dose, or NULL when the regimen is not one administration of
+#'   the modelled drug
+#' @keywords internal
+paperReviewSingleDose <- function(regimen)
+{
+  doses <- paperReviewModelledDoses(regimen)
+  if (length(doses) != 1) return(NULL)
+  if (paperReviewDoseCount(doses[[1]]) != 1L) return(NULL)
+  doses[[1]]
+}
+
+#' The other substances a regimen doses, as the paper names them
+#'
+#' @param regimen one entry of \code{extraction$regimens}
+#' @returns a character vector, empty when every dose is the modelled drug's
+#' @keywords internal
+paperReviewOtherDrugs <- function(regimen)
+{
+  doses <- if (is.list(regimen)) regimen$doses %or% list() else list()
+  if (!length(doses)) return(character(0))
+  unique(Filter(nzchar, vapply(doses, paperReviewDoseOther, character(1))))
+}
+
 #' A paper regimen as a stanpumpR dose table
 #'
 #' @param regimen one entry of \code{extraction$regimens}
 #' @returns a list: \code{doses} (Time in minutes, Dose, Units),
-#'   \code{problems}
+#'   \code{problems}, and \code{others}, the substances left out because
+#'   they are not the drug the paper models (paperReviewModelledDoses())
 #' @keywords internal
 paperReviewRegimenDoses <- function(regimen)
 {
@@ -709,7 +839,7 @@ paperReviewRegimenDoses <- function(regimen)
   add <- function(time, dose, unit)
     rows[[length(rows) + 1]] <<- data.frame(Time = time, Dose = dose, Units = unit,
                                             stringsAsFactors = FALSE)
-  for (d in regimen$doses %or% list())
+  for (d in paperReviewModelledDoses(regimen))
   {
     minutes <- paperReviewMinutes(d$time_units %or% "min")
     mass <- d$mass_unit %or% "other"
@@ -771,5 +901,6 @@ paperReviewRegimenDoses <- function(regimen)
     data.frame(Time = numeric(0), Dose = numeric(0), Units = character(0))
   doses <- doses[order(doses$Time), , drop = FALSE]
   rownames(doses) <- NULL
-  list(doses = doses, problems = unique(problems))
+  list(doses = doses, problems = unique(problems),
+       others = paperReviewOtherDrugs(regimen))
 }
