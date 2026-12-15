@@ -282,7 +282,16 @@ report <- function(result) {
             "would be unexpected, since Posit blocks 25 and nothing else -- there, an open",
             "25 would mean this harness is not measuring what it claims.")
     } else {
-      "Port 25 is closed here, which is what Posit says to expect on Connect Cloud."
+      # Not "closed": a refusal, a timeout and a name that does not resolve
+      # all arrive here, and the probe cannot tell them apart (CodeRabbit on
+      # PR 1332, in the one branch of this report I had not held to its own
+      # rule).  Say what happened and let the stage and the error speak.
+      paste0("The port 25 probe did not connect (", p25$stage, ": ", p25$detail,
+             "). On Connect Cloud a failure here is expected, Posit blocking 25 and ",
+             "nothing else. The probe cannot distinguish a refusal from a timeout or ",
+             "a name that did not resolve, so this says the connection failed rather ",
+             "than that the port is closed -- and if the mail rows failed in the same ",
+             "way, read this row as evidence about the harness, not about port 25.")
     })
 
   lines <- c(lines, "",
