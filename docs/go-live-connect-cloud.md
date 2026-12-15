@@ -89,6 +89,15 @@ only; the stanpumpR figure needs a stanpumpR deployment with no users on it.
   2026-12-10).  With it on, every merge to master republishes production.
   Neither this nor the Actions variable `DEPLOY_ON_PUSH` is to be turned on
   without Shafer's decision.
+- **The shared Anthropic key**, `STANPUMPR_ANTHROPIC_API_KEY` (CodeRabbit on
+  PR 1345, which caught its absence from the first draft of this file).  The
+  production deploy writes it into `config.yml`, which Connect Cloud never
+  receives, and it is the one setting the generic environment mechanism does
+  NOT carry --- `CONFIG_ENV_ELSEWHERE` excludes it, because
+  `paperReviewApiKey()` has read `PAPER_REVIEW_KEY_ENV` directly since the tab
+  was built.  **Omit it and Single Paper Review has no shared key at all**,
+  and every user must bring their own.  Verify the shared-key path before
+  cutover, not after.
 - **The mail credentials**, `STANPUMPR_EMAIL_USERNAME` and
   `STANPUMPR_EMAIL_PASSWORD`, as content environment variables: Connect Cloud
   publishes from git, where `config.yml` is not.  The password must be a
@@ -104,11 +113,25 @@ only; the stanpumpR figure needs a stanpumpR deployment with no users on it.
   band warned 55 minutes early.
 - **`STANPUMPR_DEPLOY_NOTICE_URL`**, if the notice before a deployment is
   wanted at the new address.
+- **`STANPUMPR_GAS_ENGINE_URL`**, if the GasEngineR link is wanted.  Its value
+  must begin `https://` (`gasEngineUrlAccepted()`, which excepts only
+  localhost); without it the Export panel shows no "Continue in GasEngineR".
+- **`STANPUMPR_PAPER_REVIEW_SHARED_KEY`**, which withdraws the shared key when
+  FALSE.
+- **NOT `STANPUMPR_SELF_TEST`.**  It is on at the audit deployment, where it
+  adds a **Break this session** button that closes the session on purpose, and
+  it must not carry over to production: `self_test` is FALSE in
+  `DEFAULT_CONFIG` precisely so that it is absent unless asked for.
 
-**One consequence of changing origin**: the case kept in the browser is keyed
-by origin and path, so saved cases do not follow users across the move.
-Nobody loses work -- the next session starts fresh -- but the recovery path
-built this week is cold on day one.
+**One consequence of changing origin, and the first draft of this file was
+too breezy about it** (CodeRabbit on PR 1345): the case kept in the browser is
+keyed by origin and path, so **a case saved at stanpumpR.io before cutover is
+not offered after it**.  The next session starts fresh, and the user can reach
+the old case only by opening the shinyapps.io address, if it still serves the
+app --- which is open question 4 below.  So the two decisions are coupled:
+**keeping shinyapps.io alive for a period IS the recovery procedure**, and
+without it there is none.  Decide which before cutover rather than after, and
+if there is none, say so here.
 
 ---
 
