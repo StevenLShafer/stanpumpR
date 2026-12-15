@@ -34,7 +34,7 @@ A drug whose literature is mostly about another use is searched within the class
 
 A name that is mostly laboratory work is asked only beside patients, recipients, volunteers or a transplant: rapamycin, FK506 and cyclosporin, whose records are largely mTOR, FKBP and mitochondrial cell biology. The clinical names (sirolimus, tacrolimus, cyclosporine, ciclosporin) and the brand names are asked as they are.
 
-Set `LITERATURE_CORPUS_CACHE` to a file name and the script keeps what PubMed returned, so a change to the scoring or tiers reruns in seconds. The search is dated. A run with no cache file searches PubMed and records the date; a run with an existing cache file reuses that search and its original date; delete the file to search afresh and find what PubMed has indexed since.
+Set `LITERATURE_CORPUS_CACHE` to a file name and the script keeps what PubMed returned, so a change to the scoring or tiers reruns in seconds. The search is dated. A run with no cache file searches PubMed and records the date; a run with an existing cache file reuses that search and its original date; delete the file to search afresh and find what PubMed has indexed since. The cache records its class, and a cache for another class is refused, so use one file per class.
 
 ## What each class directory holds
 
@@ -45,7 +45,7 @@ Set `LITERATURE_CORPUS_CACHE` to a file name and the script keeps what PubMed re
   - its digest `card`, whether `papers/pending-work.csv` already asks for it, and whether nlmixr2lib transcribed it (`docs/nlmixr2lib/`).
 - **`coverage.csv`**: by drug and topic, how many records PubMed holds and how many have a card.
 - **`to-obtain.csv`**: the papers to get first, in tier order. These are population models, or records that score 5 or more, with no card and no case report.
-- **`nlmixr2lib.csv`**: every row of nlmixr2lib's lists (`docs/nlmixr2lib/`) that names a drug of the class. That is its models of the drug, with whether the card records the variability, and its interactions, genetic covariates, autoinduction, pharmacodynamic interactions and QT models. `inCorpus` says whether the PubMed search found the same paper. A paper it did not find is one the queries missed, worth checking by hand.
+- **`nlmixr2lib.csv`**: every row of nlmixr2lib's lists (`docs/nlmixr2lib/`) that names a drug of the class. That is its models of the drug, with whether the card records the variability, and its interactions, genetic covariates, autoinduction, pharmacodynamic interactions and QT models. `inCorpus` says whether the PubMed search found the same paper. A paper it did not find is one the queries missed, worth checking by hand. `koren` marks a model whose reference names Gideon Koren (`docs/nlmixr2lib/koren-models.csv`): never obtained, never used.
 - **`summary.md`**: the counts, the nlmixr2lib lists, and the drug-by-topic table with cards in brackets.
 
 **Tiers.** These order the papers for the interaction engine:

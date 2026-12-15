@@ -6,7 +6,7 @@ indexing, not from reading, and a number enters stanpumpR only after it is read 
 
 ## Counts
 
-- Records: 15017, for 8 drugs. With a digest card: 20. In nlmixr2lib: 165. Reviews: 2224. Case reports: 1206.
+- Records: 15017, for 8 drugs. With a digest card: 20. In nlmixr2lib: 185. Reviews: 2224. Case reports: 1206.
 - Population models (`popPK`): 870, of which 18 have a card.
 - First to obtain (`to-obtain.csv`: a population model, or a score of 5 or more, with no card, no case report): 2238.
 - By Gideon Koren, listed and never to be used: 10.
@@ -17,16 +17,16 @@ indexing, not from reading, and a number enters stanpumpR only after it is read 
 
 `nlmixr2lib.csv` lists every row of nlmixr2lib's lists (`docs/nlmixr2lib/`) that names a drug of the class. Each row leads to a paper; a value is read in that paper, never taken from nlmixr2lib.
 
-| list | rows | models | with a card | not in the PubMed corpus |
-|---|---|---|---|---|
-| variability | 172 | 172 | 8 | 2 |
-| interactions | 78 | 61 | 4 | 6 |
-| genetic-covariates | 105 | 64 | 3 | 1 |
-| autoinduction | 7 | 7 | 0 | 0 |
-| pd-interactions | 2 | 1 | 0 | 0 |
-| candidate-papers | 168 | 168 | 0 | 4 |
-| larger-studies | 25 | 25 | 0 | 0 |
-| models-outside-library | 42 | 42 | 5 | 7 |
+| list | rows | models | with a card | not in the PubMed corpus | Koren, never used |
+|---|---|---|---|---|---|
+| variability | 172 | 172 | 8 | 3 | 1 |
+| interactions | 78 | 61 | 4 | 6 | 0 |
+| genetic-covariates | 105 | 64 | 3 | 2 | 1 |
+| autoinduction | 7 | 7 | 0 | 0 | 0 |
+| pd-interactions | 2 | 1 | 0 | 0 | 0 |
+| candidate-papers | 168 | 168 | 0 | 5 | 1 |
+| larger-studies | 25 | 25 | 0 | 0 | 0 |
+| models-outside-library | 42 | 42 | 5 | 7 | 0 |
 
 ## By drug
 

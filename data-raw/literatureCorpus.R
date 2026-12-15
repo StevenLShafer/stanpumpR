@@ -221,7 +221,16 @@ cached <- nzchar(cacheFile) && file.exists(cacheFile)
 drugs <- CLASSES[[class]]
 if (is.null(drugs)) stop("no class ", class, "; the classes are ", paste(names(CLASSES), collapse = ", "))
 context <- CONTEXT[[class]]
-if (cached) { cache <- readRDS(cacheFile); hits <- cache$hits; counts <- cache$counts; meta <- cache$meta
+# The cache records its class, and one for another class is refused (Devin's
+# review of PR 1334: a cache path kept while switching class wrote one class's
+# search under the other's name).  A cache from before the class was recorded
+# is accepted only when its drugs are exactly this class's.
+if (cached) { cache <- readRDS(cacheFile)
+  cacheClass <- cache$class %||% if (setequal(cache$counts$drug, names(drugs))) class else NA_character_
+  if (!identical(cacheClass, class))
+    stop(cacheFile, " holds the search of class ", cache$class %||% "unrecorded, with other drugs",
+         ", not ", class, "; name another LITERATURE_CORPUS_CACHE file")
+  hits <- cache$hits; counts <- cache$counts; meta <- cache$meta
   searchedOn <- cache$searchedOn; message("read the search of ", searchedOn, " from ", cacheFile) } else {
 searchedOn <- format(Sys.Date())
 hits <- list()
@@ -268,7 +277,8 @@ for (chunk in split(pmids, ceiling(seq_along(pmids) / 200))) {
   }
 }
 meta <- do.call(rbind, meta)
-if (nzchar(cacheFile)) saveRDS(list(hits = hits, counts = counts, meta = meta, searchedOn = searchedOn), cacheFile)
+if (nzchar(cacheFile)) saveRDS(list(class = class, hits = hits, counts = counts, meta = meta,
+                                           searchedOn = searchedOn), cacheFile)
 }
 
 # ---- what stanpumpR already has --------------------------------------------------------
@@ -280,8 +290,13 @@ nlmixrCsv <- function(f) read.csv(file.path(repo, "docs", "nlmixr2lib", f), stri
 # one on a library drug that has no card yet.
 # And any paper behind one of its lists: interactions, genetics, the QT
 # interval, autoinduction (data-raw/nlmixr2libVariabilityInteractions.R).
+# The same lists the class's nlmixr2lib.csv reads below, so that the two never
+# disagree about one paper (Devin's review of PR 1334: Zhao 2010's mycophenolate
+# model, listed only among the models outside the library, was found by the
+# class export and not flagged here).
 nlmixrLists <- c("candidate-papers.csv", "interactions.csv", "pd-interactions.csv",
-                 "genetic-covariates.csv", "qt-herg.csv", "autoinduction.csv", "larger-studies.csv")
+                 "genetic-covariates.csv", "qt-herg.csv", "autoinduction.csv", "larger-studies.csv",
+                 "variability.csv", "models-outside-library.csv")
 # Matched by PMID or by DOI, since many of nlmixr2lib's papers carry only a DOI
 # (Hussein 1997's lamotrigine; Devin on PR 1328).
 nlmixrTables <- lapply(nlmixrLists, function(f)
@@ -352,8 +367,19 @@ for (f in names(NLMIXR_DETAIL)) {
 nlmixrClass <- if (length(nlmixrClass)) do.call(rbind, nlmixrClass) else
   data.frame(list = character(), drugs = character(), model = character(), detail = character(),
              card = character(), doi = character(), pmid = character(), reference = character())
-nlmixrClass$inCorpus <- (!is.na(nlmixrClass$pmid) & nlmixrClass$pmid %in% corpus$pmid) |
-  (!is.na(nlmixrClass$doi) & normaliseDoi(nlmixrClass$doi) %in% corpus$doi)
+# A blank DOI normalises to NA, which %in% would match to any record without a
+# DOI (Devin's review of PR 1334), so only a DOI that is there is compared.
+nlmixrDoiClass <- normaliseDoi(nlmixrClass$doi)
+nlmixrClass$inCorpus <- (!is.na(nlmixrClass$pmid) & nzchar(nlmixrClass$pmid) &
+                           nlmixrClass$pmid %in% corpus$pmid) |
+  (!is.na(nlmixrDoiClass) & nlmixrDoiClass %in% corpus$doi[!is.na(corpus$doi)])
+# A model whose reference names Gideon Koren (docs/nlmixr2lib/koren-models.csv,
+# from nlmixr2libVariabilityInteractions.R), flagged as the corpus flags his
+# records: never obtained, never used.
+korenFile <- file.path(repo, "docs", "nlmixr2lib", "koren-models.csv")
+korenModels <- if (file.exists(korenFile)) read.csv(korenFile, stringsAsFactors = FALSE)$model else character()
+nlmixrClass$koren <- nlmixrClass$model %in% korenModels |
+  grepl("\\bKoren G\\b|Gideon Koren", nlmixrClass$reference)
 rownames(nlmixrClass) <- NULL
 utils::write.csv(nlmixrClass, file.path(outDir, "nlmixr2lib.csv"), row.names = FALSE, na = "")
 
@@ -394,10 +420,10 @@ md <- c(
   sprintf("- With a free copy in PubMed Central: %d of those to obtain.", sum(!is.na(toObtain$pmcid) & nzchar(toObtain$pmcid))), "",
   "## In nlmixr2lib", "",
   "`nlmixr2lib.csv` lists every row of nlmixr2lib's lists (`docs/nlmixr2lib/`) that names a drug of the class. Each row leads to a paper; a value is read in that paper, never taken from nlmixr2lib.", "",
-  "| list | rows | models | with a card | not in the PubMed corpus |", "|---|---|---|---|---|",
+  "| list | rows | models | with a card | not in the PubMed corpus | Koren, never used |", "|---|---|---|---|---|---|",
   vapply(unique(nlmixrClass$list), function(l) { x <- nlmixrClass[nlmixrClass$list == l, ]
-    sprintf("| %s | %d | %d | %d | %d |", l, nrow(x), length(unique(x$model)),
-            sum(!is.na(x$card) & nzchar(x$card)), sum(!x$inCorpus)) }, character(1)), "",
+    sprintf("| %s | %d | %d | %d | %d | %d |", l, nrow(x), length(unique(x$model)),
+            sum(!is.na(x$card) & nzchar(x$card)), sum(!x$inCorpus), sum(x$koren)) }, character(1)), "",
   "## By drug", "",
   "Records PubMed holds for each topic, and in brackets how many of them have a digest card.", "",
   paste0("| drug | records | ", paste(names(TOPICS), collapse = " | "), " |"),

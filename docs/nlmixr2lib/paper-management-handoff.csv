@@ -145,7 +145,6 @@
 "download","genetic_covariate","tacrolimus","10.21037/tp-20-84",,,"Chen_2020b_tacrolimus","CYP3A5_EXPR: Recipient CYP3A5 expresser status (1 = at least one CYP3A5*1 allele) [e_cyp3a5_expr_cl = 1.61]"
 "download","genetic_covariate","tacrolimus","10.2147/pgpm.s321997",,,"Chen_2021b_tacrolimus","CYP3A5_EXPR: CYP3A5 expresser: 1 = at least one CYP3A5*1 allele (*1/*1 or *1/*3), 0 = CYP3A5*3/*3 [e_cyp3a5_expr_cl = 1.29]"
 "download","genetic_covariate","tacrolimus","10.1002/psp4.12966",,,"Chen_2023_tacrolimus","CYP3A5_EXPR: CYP3A5 expresser status: 1 = *1/*1 or *1/*3, 0 = *3/*3 [e_cyp3a5_expr_cl = 2.05]"
-"download","genetic_covariate","tacrolimus",,,,"CirrincioneDall_2011_tacrolimus","CYP3A5_EXPR: CYP3A5 expresser indicator: 1 if the patient carries at least one functional CYP3A5*1 allele (genotype *1/*1 or *1/*3),  [e_cyp3a5_cl = 1.24]"
 "download","genetic_covariate","tacrolimus","10.1007/s40262-025-01529-w",,,"Dunlap_2025_tacrolimus","CYP3A5_EXPR: CYP3A5 expresser indicator: 1 if the patient has a CYP3A5 intermediate-metabolizer (IM) or normal-metabolizer (NM) pheno [e_cyp3a5_expr_cl = 2.14]"
 "download","genetic_covariate","tacrolimus","10.3389/fphar.2024.1456565",,,"FernandezAlarcon_2024_tacrolimus","CYP3A5_EXPR: Recipient CYP3A5 expresser status (rs776746) [e_cyp3a5_nonexpr_cl = 0.666]"
 "download","genetic_covariate","tacrolimus","10.1007/s40262-025-01533-0",,,"Francke_2025_tacrolimus","CYP3A5_STAR1_HET: CYP3A5 *1/*3 heterozygote indicator: 1 if the recipient carries exactly one functional CYP3A5*1 allele, 0 otherwise. [e_cyp3a5_het_cl = 1.64]"
