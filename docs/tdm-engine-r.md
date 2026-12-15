@@ -4,7 +4,7 @@
 
 > "I want to create a stand alone program called TDMEngineR. It will be like GasEngineR, in that it is completely aligned with stanpumpR, but can be run as a stand alone program. It will be accessed through https://TDMEngineR.io."
 
-*Every choice that is his is marked `[decision]` and collected at the end. Nothing here is built yet.*
+*Every choice that is his is marked `[decision]` and collected at the end. Phase 1 (the app and the fit) is built, 2026-12-15; `R/tdmEngineApp.R`, `inst/tdmengine/app.R`, tests `test-tdm-engine-app.R`. The rest is not.*
 
 ## What it is
 
@@ -76,7 +76,7 @@ Every link is untrusted input on both sides.
 
 ## Phases
 
-1. **The app and the fit.** The page, one drug, the patient, the doses, the levels, the update and its plot. Tests: the same numbers as stanpumpR for the teaching scenarios with levels.
+1. **The app and the fit.** *Built 2026-12-15* (`R/tdmEngineApp.R`). The page, one drug, the patient, the doses, the levels, the update and its plot. `run_tdm_app()`; `tdmEngineDrugChoices()` is the drawn-range eligible set (decision 2, 77 drugs; vancomycin and methotrexate are out, their targets being AUC-based); `tdmEngineFit()` is the Shiny-free core (recalculatePK + bayesianUpdateDrugs), which the tests hold equal to a direct Bayesian update for `amiodarone-level-taper` and `warfarin-bayesian-inr` -- the same numbers as stanpumpR, since it calls the same functions. Only the covariate fields the drug's model reads are shown (`helpDrugDeclares()`). Tests `test-tdm-engine-app.R`.
 2. **The schedule.** Suggest a schedule on the page. Once `doseStrengths.csv` has landed, add the strengths to tick and the rounding generalized to them, in both apps.
 3. **Links, reload and the record.** Both directions, the reload store, a link of its own, and the printable summary.
 4. **Deployment.** The workflow step, the Actions variable, and the domain.
