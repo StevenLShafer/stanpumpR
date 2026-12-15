@@ -1,0 +1,60 @@
+# inst/extdata/doseStrengths.csv (data-raw/doseStrengths.R): the strengths a patient can be given, by drug and
+# route, read from each label's Structured Product Labeling (Shafer, 2026-12-15, for Suggest a schedule).
+
+doseStrengthsTable <- function() {
+  path <- system.file("extdata", "doseStrengths.csv", package = "stanpumpR")
+  skip_if(!nzchar(path), "doseStrengths.csv not installed")
+  utils::read.csv(path, stringsAsFactors = FALSE, colClasses = "character")
+}
+
+test_that("doseStrengths.csv has its columns", {
+  ds <- doseStrengthsTable()
+  expect_true(all(c("drug", "route", "dose_units", "status", "label", "constraint", "dosage_form", "strength",
+                    "strength_unit", "per", "basis", "scored", "divisible", "increment", "max_dose", "setid",
+                    "label_file", "source", "note") %in% names(ds)))
+  expect_true(all(ds$status %in% c("continuous", "label", "label_not_obtained")))
+})
+
+test_that("every drug a user can dose has a row for every route its units offer", {
+  ds <- doseStrengthsTable()
+  dd <- utils::read.csv(system.file("extdata", "drugDefaults_global.csv", package = "stanpumpR"),
+                        stringsAsFactors = FALSE, check.names = FALSE)
+  dd <- dd[!is.na(dd$Category) & nzchar(trimws(dd$Category)), ]
+  routeOf <- function(u) {
+    w <- strsplit(trimws(u), "\\s+")[[1]]
+    r <- intersect(w, c("PO", "SL", "IM", "IN", "SC", "RA", "TD"))
+    if (length(r)) r[1] else "IV"
+  }
+  missing <- character(0)
+  for (i in seq_len(nrow(dd))) {
+    units <- trimws(strsplit(dd$Units[i], ",")[[1]])
+    units <- units[nzchar(units) & !grepl("target$", units)]
+    for (rt in unique(vapply(units, routeOf, ""))) {
+      if (!any(ds$drug == dd$Drug[i] & ds$route == rt)) missing <- c(missing, paste(dd$Drug[i], rt))
+    }
+  }
+  expect_equal(missing, character(0))
+})
+
+test_that("an intravenous row is continuous and names no strength", {
+  ds <- doseStrengthsTable()
+  iv <- ds[ds$route == "IV", ]
+  expect_true(all(iv$status == "continuous" & iv$constraint == "continuous" & iv$strength == ""))
+})
+
+test_that("a label row has a positive strength, a set id, and a liquid its increment", {
+  ds <- doseStrengthsTable()
+  lab <- ds[ds$status == "label", ]
+  values <- suppressWarnings(as.numeric(unlist(strsplit(lab$strength, " \\+ "))))
+  expect_false(anyNA(values))
+  expect_true(all(values > 0))
+  expect_true(all(nzchar(lab$setid)))
+  expect_true(all(lab$constraint %in% c("integer units", "measured")))
+  expect_true(all(nzchar(lab$increment[lab$constraint == "measured"])))
+})
+
+test_that("a route with no product says why", {
+  ds <- doseStrengthsTable()
+  none <- ds[ds$status == "label_not_obtained", ]
+  expect_true(all(nzchar(none$note)))
+})
