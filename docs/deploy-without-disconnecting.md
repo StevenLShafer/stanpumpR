@@ -189,6 +189,24 @@ item's Source settings settle it.
 
 ## What to measure before building any of it
 
+- **Whether requests actually fail during a deploy, and for how long** --- on
+  each host, by polling the app's URL across a deploy rather than inferring it
+  from the sessions that died (CodeRabbit on PR 1339, which declined to treat
+  the documentation of this gap as its closure, correctly). Everything above
+  about replacement windows is an upper bound until this is done.
+
+  **On Connect Cloud it can be had for nothing.** The duplicate stanpumpR
+  content item published in error on 2026-12-14 has no users and auto-publish
+  off: republish it and poll it. A real measurement on the host we are moving
+  to, disturbing no one.
+
+  **On shinyapps.io it cannot**, which is the asymmetry to state rather than
+  work around: the only stanpumpR there is production, and measuring the
+  window would mean interrupting the people the measurement is for. The PR
+  preview account deploys the same package and is the nearest safe proxy, on
+  a different plan and instance size.
+
+
 - **Storage partitioning.** Both copies would be framed by stanpumpr.io, so
   they should share a top-level site and therefore a storage partition. Measure
   it. Third-party frame storage has already bitten this program once: the
