@@ -127,6 +127,43 @@ happens to the two-copy scheme:
    still cannot read or delete production's. This is what keeps PR 1252's fix
    intact; widening to the origin does not.
 
+## How long a deploy takes, measured
+
+Steven L. Shafer, 2026-12-14, on watching a Connect Cloud publish: "that seems
+nearly an order of magnitude faster than shinyapps.io". It is, on the numbers
+to hand:
+
+| | |
+|---|---|
+| **shinyapps.io**, production deploy | **8 to 11 minutes**, eight runs, consistently about 9 (`shiny-deploy-production.yaml`, the successful runs of 2026-12-10 and 2026-12-11) |
+| **Connect Cloud**, the same app | **about a minute** from the Publish click to a running stanpumpR, 2026-12-14 |
+
+**The caveat is load-bearing and the number should not be quoted without it**:
+stanpumpR was already deployed on that Connect Cloud account from the same
+`renv.lock`, so this was almost certainly a warm package cache. A cold build
+-- a repository Connect Cloud has not seen, with its own lockfile -- has not
+been timed. Publishing `inst/mailcheck/` from a small repository of its own
+would measure one as a by-product.
+
+Why it matters here rather than as trivia: every deploy destroys every live
+session, so the length of a deploy is the length of the window in which
+someone is turned away as well as cut off. A minute is a different proposition
+from nine for the daily promotion, and a different proposition again for any
+scheme that drains one copy before overwriting it.
+
+## A thing found while publishing, 2026-12-14
+
+**Connect Cloud's "Automatically publish on push" is ON by default** in the
+Publish form. It is off for the content item published that day only because
+it was turned off by hand.
+
+Whether the stanpumpR content item has it on is **not known and should be
+checked**: if the default was accepted when that item was created, every merge
+to master has been republishing it and dropping its live sessions -- the exact
+harm the monthly hand deploy exists to prevent, and the switch AGENTS.md
+records as never to be enabled without Shafer's decision. Two clicks on the
+item's Source settings settle it.
+
 ## What to measure before building any of it
 
 - **Storage partitioning.** Both copies would be framed by stanpumpr.io, so
