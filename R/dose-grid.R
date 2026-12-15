@@ -44,14 +44,29 @@ doseGridDrugsMessage <- function(drugDefaults, choices) {
   list(drugs = drugs, choices = I(as.character(choices)))
 }
 
-# The draft as the grid draws it: one array of four strings a row
-doseGridRowsMessage <- function(table, format, ack) {
+# The draft as the grid draws it: one array of four strings a row.
+#
+# `reference` is the Procedure start the clock times were rendered against.
+# It rides on the time-format stamp, which the browser keeps and sends back
+# without ever reading it (dose-grid.js: `this.format = msg.timeFormat`), so
+# an edit says which start it was drawn under and the server can re-render it
+# rather than store strings that mean something else.  Without it, an edit
+# committed in the moment between a change of start and the rebased draft
+# arriving carried the OLD clock strings past the format check -- the stamp
+# matched, since the unit and mode had not changed -- and Apply then moved
+# those doses (CodeRabbit on PR 1329).
+doseGridRowsMessage <- function(table, format, ack, reference = NULL) {
   table <- blankMissingCells(table)
   rows <- lapply(seq_len(nrow(table)), function(i) {
     I(vapply(c("Drug", "Time", "Dose", "Units"), function(col) as.character(table[[col]][i]), character(1),
              USE.NAMES = FALSE))
   })
-  list(rows = rows, timeFormat = timeFormatString(format), ack = ack)
+  stamp <- timeFormatString(format)
+  if (isClockFormat(format) && is.character(reference) && length(reference) == 1 &&
+      !is.na(reference) && nzchar(reference)) {
+    stamp <- paste(stamp, reference, sep = "/")
+  }
+  list(rows = rows, timeFormat = stamp, ack = ack)
 }
 
 # One cell of what the browser sent, as a string.  The value is untrusted
@@ -106,9 +121,15 @@ doseGridValue <- function(value) {
   # grid's latest edit, so the grid kept drawing its old rows while Apply
   # committed the new ones (the external review of 2026-11-05).
   seq <- suppressWarnings(as.numeric(doseGridCell(value$seq)))
+  # "minutes/clock/08:00": the first two are the format, the third the
+  # Procedure start it was drawn against (doseGridRowsMessage()).  An older
+  # page, or an elapsed display, sends two.
+  stamp <- doseGridCell(value$timeFormat)
+  parts <- strsplit(stamp, "/", fixed = TRUE)[[1]]
   list(
     table = table,
-    format = parseTimeFormat(doseGridCell(value$timeFormat)),
+    format = parseTimeFormat(paste(utils::head(parts, 2), collapse = "/")),
+    reference = if (length(parts) >= 3) paste(parts[-(1:2)], collapse = "/") else NULL,
     seq = if (length(seq) == 1 && is.finite(seq) && seq >= 0) seq else 0,
     truncated = truncated
   )

@@ -976,16 +976,17 @@ test_that("an emptied Procedure start is said, and moving it keeps the events' c
     session$setInputs(referenceTime = "08:00")
     eventTable(data.frame(Time = 60, Event = "Intubation", stringsAsFactors = FALSE))
     session$setInputs(referenceTime = "07:30")
-    # fullTable()'s dose times are bare offsets, so the events are anchored to
-    # the start with them and stay at 60.  Which way they are held changed on
-    # 2026-12-12 (Shafer, on Gemini's round-1 F-02 of the Connect Cloud soak):
-    # the dose table's own times decide, and only a dose typed as a clock time
-    # has the events keep their clock.  What this test guards is the emptied
-    # and unreadable Procedure start above; the clock-keeping case is below.
+    # The events stay at 60.  Which way they are held changed twice: the dose
+    # table's own times decided from 2026-12-12, and from 2026-12-14 nothing
+    # decides, because everything in stanpumpR is elapsed time from 0
+    # (Shafer).  What this test guards is the emptied and unreadable
+    # Procedure start above; the dose that used to pull the events with it is
+    # below.
     expect_equal(eventTable()$Time, 60)
   })
-  # and with a dose typed as a clock time, the events keep their clock, which
-  # is what this test asserted before that ruling
+  # A dose typed as a clock time used to keep its wall clock and take the
+  # events with it, to 90.  Now it keeps its elapsed time -- the string is
+  # rewritten to the new start's wall clock -- and the event does not move.
   shiny::testServer(app_server, {
     startCarbon(session, data.frame(Drug = "propofol", Time = "08:00", Dose = "1",
                                     Units = "mg", stringsAsFactors = FALSE))
@@ -997,7 +998,10 @@ test_that("an emptied Procedure start is said, and moving it keeps the events' c
     session$flushReact()
     eventTable(data.frame(Time = 60, Event = "Intubation", stringsAsFactors = FALSE))
     session$setInputs(referenceTime = "07:30")
-    expect_equal(eventTable()$Time, 90)
+    session$flushReact()
+    expect_equal(eventTable()$Time, 60)
+    expect_equal(as.character(doseTable()$Time), "07:30")
+    expect_equal(displayTimeToMinutes(doseTable()$Time, "07:30", "minutes"), 0)
   })
 })
 

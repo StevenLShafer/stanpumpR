@@ -217,7 +217,17 @@ test_that("a blank height does not raise the ventilation the patient's body sets
 # Devin's review of PR 1167: in clock time the Procedure start decides which
 # rows come before the ventilation's, so the rules are applied again when it
 # moves (once it has stopped changing)
-test_that("the starting rules are applied again when the Procedure start moves", {
+test_that("moving the Procedure start cannot make the starting rules add air", {
+  # This test was built when moving the start RE-POINTED a clock dose: at a
+  # start of 00:00, "23:59" read as 1439 minutes and "00:01" as 1, so the two
+  # rows swapped and the oxygen began after the ventilation, which is what
+  # makes ensureGasAir() add air.  Everything in stanpumpR is elapsed time
+  # from 0 (Shafer, 2026-12-14), so a change of start rewrites each clock
+  # string to keep its elapsed time and the rows cannot swap -- the oxygen is
+  # still 2 minutes before the ventilation, and no air is added.  That is
+  # round-2 R2-02 ("mixing a clock dose and an offset dose makes moving the
+  # start swap their order") retired by construction, in the place where its
+  # consequence would have been felt.
   local_mocked_bindings(helpSearchIndexBuild = function(...) invisible(FALSE))
   shiny::testServer(app_server, {
     do.call(session$setInputs, utils::modifyList(hypoxiaInputs,
@@ -228,13 +238,15 @@ test_that("the starting rules are applied again when the Procedure start moves",
     session$flushReact()
     session$elapse(1100)
     expect_false("air" %in% doseTable()$Drug)
-    # the start typed on its way to 00:00: nothing is added at a start read on
-    # the way, and air once it has settled, the oxygen now starting last
+    before <- displayTimeToMinutes(doseTable()$Time, "23:58", "minutes")
+    # the start typed on its way to 00:00, unreadable values among them
     for (typed in c("", "0", "00", "00:", "00:0", "00:00")) session$setInputs(referenceTime = typed)
     session$flushReact()
-    expect_false("air" %in% doseTable()$Drug)
     session$elapse(1100)
-    expect_equal(doseTable()$Time[doseTable()$Drug == "air"], "00:01")
+    expect_false("air" %in% doseTable()$Drug)
+    # every row's elapsed time is what it was, so the oxygen still starts first
+    expect_equal(displayTimeToMinutes(doseTable()$Time, "00:00", "minutes"), before)
+    expect_equal(as.character(doseTable()$Time), c("00:01", "00:03"))
   })
 })
 
