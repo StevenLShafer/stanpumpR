@@ -48,6 +48,12 @@ ns <- c(v = "urn:hl7-org:v3")
 # a combination product (Coartem, Zosyn) is dosed as the product, so its rows are multi-ingredient; every other
 # drug takes single-ingredient products only (liraglutide's search also finds Xultophy, with insulin degludec)
 cp <- readLines(file.path(root, "R/combination-products.R"), warn = FALSE)
+# the components each combination is dosed in: its `shares` or `mg` vector (Paxlovid: nirmatrelvir only)
+COMBINATION_COMPONENTS <- local({
+  env <- new.env()
+  eval(parse(text = paste(cp, collapse = "\n")), envir = env)
+  lapply(get("COMBINATION_PRODUCTS", envir = env), function(x) names(x$shares %||% x$mg))
+})
 COMBINATIONS <- sub("^\\s*([A-Za-z0-9]+)\\s*=\\s*list\\(.*$", "\\1",
                     grep("^  [A-Za-z0-9]+ = list\\(", cp, value = TRUE))
 
@@ -175,7 +181,8 @@ splProducts <- function(setid) {
     top <- xml_find_first(mp, "./v:manufacturedProduct", ns)
     if (inherits(top, "xml_missing")) next
     nodes <- c(list(top), as.list(xml_find_all(top, ".//v:partProduct", ns)))
-    for (pr in nodes) {
+    for (j in seq_along(nodes)) {
+      pr <- nodes[[j]]
       ings <- xml_find_all(pr, "./v:ingredient[@classCode='ACTIB' or @classCode='ACTIM' or @classCode='ACTIR']", ns)
       ings <- ings[!tolower(xml_attr(xml_find_first(ings, "./v:quantity/v:numerator", ns), "unit")) %in% c("ml", "l")]
       if (!length(ings)) next
@@ -197,7 +204,7 @@ splProducts <- function(setid) {
       out[[length(out) + 1]] <- list(
         product = xml_text(xml_find_first(pr, "./v:name", ns)),
         form = xml_attr(xml_find_first(pr, "./v:formCode", ns), "displayName"),
-        route = route, score = score, package = paste(pkg[!is.na(pkg)], collapse = "; "), volume = volume,
+        route = route, part = j > 1, score = score, package = paste(pkg[!is.na(pkg)], collapse = "; "), volume = volume,
         ingredients = one)
     }
   }
@@ -220,7 +227,7 @@ shortForm <- function(form) {
   paste0(mod, base)
 }
 
-doseLabel <- function(strength, sunit, per, form, score, liquid, names = character(0)) {
+doseLabel <- function(strength, sunit, per, form, score, liquid, names = character(0), route = "PO") {
   v <- strsplit(strength, " \\+ ")[[1]]
   u <- rep(strsplit(sunit, " \\+ ")[[1]], length.out = length(v))
   # a combination names its components, in alphabetical order: "25 mg carbidopa + 100 mg levodopa"
@@ -229,11 +236,14 @@ doseLabel <- function(strength, sunit, per, form, score, liquid, names = charact
     paste(paste(v[o], u[o], tolower(names[o])), collapse = " + ")
   } else paste(paste(v, u), collapse = " + ")
   perv <- strsplit(per, " ")[[1]]
-  if (liquid) return(sprintf("%s/%s%s %s", num, if (perv[1] == "1") "" else paste0(perv[1], " "), perv[2], shortForm(form)))
+  sf <- shortForm(form)
+  if (route == "IN") sf <- if (grepl("SPRAY", toupper(form))) "nasal spray" else "nasal device"
+  if (route != "PO") sf <- sub("^oral ", "", sf)
+  if (liquid) return(sprintf("%s/%s%s %s", num, if (perv[1] == "1") "" else paste0(perv[1], " "), perv[2], sf))
   if (length(perv) == 2 && toupper(perv[2]) %in% c("ML", "L") )
-    return(sprintf("%s per %s %s %s", num, perv[1], perv[2], shortForm(form)))
+    return(sprintf("%s per %s %s %s", num, perv[1], perv[2], sf))
   sc <- suppressWarnings(as.integer(score))
-  paste0(num, " ", shortForm(form), if (!is.na(sc) && sc >= 2 && formClass(form) == "immediate") " (scored)" else "")
+  paste0(num, " ", sf, if (!is.na(sc) && sc >= 2 && formClass(form) == "immediate") " (scored)" else "")
 }
 
 # Where the label's strength and the drug's dose unit differ in kind (enoxaparin is dosed in IU and labelled in mg),
@@ -298,50 +308,84 @@ for (i in seq_len(nrow(dd))) {
     generic <- c(generic, if (nzchar(g$moiety)) g$moiety else g$substance)
   generic <- unique(toupper(generic[nzchar(generic)]))
 
+  # the drug's own moiety among the labels' ingredient names: insulinGlargine's only label is Soliqua (insulin
+  # glargine with lixisenatide), and a search for lixisenatide is not a search for glargine (Devin, PR #1331)
+  squash <- function(x) gsub("[^A-Z]", "", toupper(x))
+  own <- generic[vapply(generic, function(g) { a <- squash(g); b <- squash(drug); nzchar(a) &&
+    (grepl(a, b, fixed = TRUE) || grepl(b, a, fixed = TRUE) || grepl(squash(sub(" .*", "", g)), b, fixed = TRUE)) }, TRUE)]
+  if (drug %in% COMBINATIONS) own <- generic else if (length(own)) generic <- own
+  components <- toupper(COMBINATION_COMPONENTS[[drug]] %||% character(0))
+
+  matches <- function(g, names) {
+    nm <- toupper(c(g$moiety, g$substance)); nm <- nm[!is.na(nm) & nzchar(nm)]
+    any(vapply(names, function(x) any(grepl(x, nm, fixed = TRUE) | vapply(nm, function(n) grepl(n, x, fixed = TRUE), TRUE)), TRUE))
+  }
+
+  noUsLabel <- !nrow(labs) && any(fl$drug == drug & fl$status == "no_us_label" &
+                                    !grepl("OTC|over the counter|monograph", fl$note, ignore.case = TRUE))
+  noUsNote <- if (noUsLabel) fl$note[fl$drug == drug & fl$status == "no_us_label"][1] else ""
   for (rt in nonIV) {
     rtUnits <- units[vapply(units, unitRoute, "") == rt]
     found <- 0
-    emit <- function(sid, s, how, allowMulti = drug %in% COMBINATIONS) {
+    emit <- function(sid, s, how, allowMulti) {
       n <- 0
       for (p in s$products) {
         spr <- unname(SPL_ROUTE[toupper(p$route)])
         if (!rt %in% spr) next
         if (length(p$ingredients) > 1 && !allowMulti) next
-        # every active ingredient must be the drug's own: an oral search for acetaminophen also finds Advil Dual
-        # Action (acetaminophen and ibuprofen)
-        if (length(generic) && !all(vapply(p$ingredients, function(g) {
-          nm <- toupper(c(g$moiety, g$substance)); nm <- nm[nzchar(nm)]
-          any(vapply(generic, function(x) any(grepl(x, nm, fixed = TRUE) | vapply(nm, function(n) grepl(n, x, fixed = TRUE), TRUE)), TRUE))
-        }, TRUE))) next
+        if (drug %in% COMBINATIONS) {
+          # a kit's part that holds none of the components the product is dosed in (Paxlovid's ritonavir tablet;
+          # Paxlovid is entered in mg of nirmatrelvir) is not a dose of it
+          if (isTRUE(p$part) && length(components) && !any(vapply(p$ingredients, matches, TRUE, components))) next
+        } else if (length(generic)) {
+          ok <- vapply(p$ingredients, matches, TRUE, generic)
+          # a single-ingredient product must be the drug's own; a combination must contain it (levodopa with
+          # carbidopa) -- an oral search for acetaminophen also finds Advil Dual Action
+          if (if (length(p$ingredients) > 1) !any(ok) else !all(ok)) next
+        }
         fc <- formClass(p$form)
         isTablet <- fc == "immediate" && grepl("^TABLET", toupper(p$form))
         served <- rtUnits[vapply(rtUnits, function(u) {
           f <- unitForm(u); f == "any" || f == fc || (f == "tablet" && isTablet) }, TRUE)]
-        perv <- strsplit(trimws(paste0(cleanNum(p$ingredients[[1]]$perValue), " ", cleanNum(p$ingredients[[1]]$perUnit))), " ")[[1]]
-        # an oral liquid, or an injection drawn from a vial or a multi-dose pen (strength per 1 mL), is measured;
-        # a single-dose device (0.25 mg per 0.5 mL) is a whole unit
-        pk <- toupper(p$package %||% "")
-        perVol <- suppressWarnings(as.numeric(perv[1]))
-        multi <- grepl("MULTI-DOSE|MULTIPLE-DOSE", pk) ||
-          (length(perv) == 2 && toupper(perv[2]) == "ML" && !is.na(p$volume %||% NA) && !is.na(perVol) && p$volume > 1.01 * perVol)
-        device <- grepl("SYRINGE|AUTO-INJECTOR|AUTOINJECTOR|CARTRIDGE|PEN|APPLICATOR", pk) && !multi
-        # an oral liquid, or an injection drawn from a vial or dialled on a multi-dose pen, is measured; a
-        # single-dose syringe, pen or auto-injector is a whole unit, and so is an injection whose strength is per
-        # a whole device (0.25 mg per 0.5 mL)
-        liquid <- fc == "liquid" || (fc == "injection" && (multi || (!device && length(perv) == 2 && perv[1] == "1" &&
-                                     toupper(perv[2]) == "ML")))
-        sc <- suppressWarnings(as.integer(p$score))
-        div <- if (liquid) "" else if (fc %in% c("extended", "delayed")) "no (modified release)" else
-          if (!is.na(sc) && sc >= 2) sprintf("scored (%d parts)", sc) else "no score"
         ing <- p$ingredients
+        perv <- strsplit(trimws(paste0(cleanNum(ing[[1]]$perValue), " ", cleanNum(ing[[1]]$perUnit))), " ")[[1]]
+        perMl <- length(perv) == 2 && toupper(perv[2]) == "ML"
+        perVol <- suppressWarnings(as.numeric(perv[1]))
+        pk <- toupper(p$package %||% "")
+        vol <- p$volume %||% NA
+        single <- grepl("SINGLE-DOSE|SINGLE-USE|UNIT-DOSE", pk) && !grepl("MULTI-DOSE|MULTIPLE-DOSE", pk)
+        deviceForm <- grepl("SYRINGE|AUTO-INJECTOR|AUTOINJECTOR|CARTRIDGE|PEN|APPLICATOR", pk)
+        # what the patient is given, by route and presentation (Devin, PR #1331): an oral liquid is measured; a
+        # nasal product is a device or a spray, a whole unit; an injection is measured from a multi-dose vial or
+        # pen (a device holding more than one dose's volume) and a whole unit from a single-dose syringe, pen,
+        # auto-injector or vial, or an extended-release depot, whose strength is then the whole presentation's
+        if (fc == "injection" || grepl("INJECTION", toupper(p$form))) {
+          multi <- grepl("MULTI-DOSE|MULTIPLE-DOSE", pk) ||
+            (deviceForm && !single && perMl && !is.na(vol) && !is.na(perVol) && vol > 1.01 * perVol)
+          whole <- !multi && (single || deviceForm || grepl("EXTENDED RELEASE", toupper(p$form)) ||
+                              !(perMl && perv[1] == "1"))
+          liquid <- !whole
+        } else {
+          liquid <- rt == "PO" && fc == "liquid"
+          whole <- !liquid
+        }
         strength <- paste(vapply(ing, function(g) cleanNum(g$value), ""), collapse = " + ")
         sunit <- paste(unique(vapply(ing, function(g) cleanNum(g$unit), "")), collapse = " + ")
         per <- paste0(cleanNum(ing[[1]]$perValue), " ", cleanNum(ing[[1]]$perUnit))
+        # a whole presentation stated as a concentration (Apretude: 200 mg/mL in a 3 mL vial) is the whole content
+        if (whole && fc == "injection" && perMl && perv[1] == "1" && !is.na(vol) && vol > 1.01) {
+          strength <- paste(vapply(ing, function(g) format(signif(as.numeric(g$value) * vol, 6), trim = TRUE), ""), collapse = " + ")
+          per <- sprintf("%s mL", format(vol, trim = TRUE))
+        }
+        sc <- suppressWarnings(as.integer(p$score))
+        div <- if (liquid || fc == "injection") "" else if (fc %in% c("extended", "delayed")) "no (modified release)" else
+          if (!is.na(sc) && sc >= 2) sprintf("scored (%d parts)", sc) else "no score"
         subst <- paste(vapply(ing, function(g) g$substance, ""), collapse = " + ")
         basis <- paste(unique(unname(BASIS[vapply(ing, function(g) g$basis, "")])), collapse = " + ")
         addRow(drug = drug, route = rt, dose_units = paste(served, collapse = " | "), status = "label",
                label = doseLabel(strength, sunit, per, p$form, p$score, liquid,
-                                 vapply(ing, function(g) if (!is.na(g$moiety) && nzchar(g$moiety)) g$moiety else g$substance, "")),
+                                 vapply(ing, function(g) if (!is.na(g$moiety) && nzchar(g$moiety)) g$moiety else g$substance, ""),
+                                 route = rt),
                constraint = if (liquid) "measured" else "integer units",
                dosage_form = p$form, product = p$product, strength = strength, strength_unit = sunit, per = per,
                substance = subst, basis = basis, scored = cleanNum(p$score), divisible = div,
@@ -357,47 +401,52 @@ for (i in seq_len(nrow(dd))) {
       }
       n
     }
-    for (sid in names(spls)) found <- found + emit(sid, spls[[sid]], spls[[sid]]$source)
-    # a moiety sold only in a fixed combination (levodopa, with carbidopa) takes the combination's strengths
-    if (found == 0) for (sid in names(spls)) found <- found + emit(sid, spls[[sid]], spls[[sid]]$source, allowMulti = TRUE)
-    if (found == 0) {
-      SPLR <- c(PO = "ORAL", SL = "SUBLINGUAL", IM = "INTRAMUSCULAR", IN = "NASAL", SC = "SUBCUTANEOUS",
-                TD = "TRANSDERMAL", RA = "EPIDURAL")
-      ALIAS <- c(CEFALEXIN = "CEPHALEXIN")
-      base <- toupper(sub("^([a-z]+)[A-Z].*$", "\\1", drug))
-      names0 <- unique(c(generic, toupper(drug), base))
-      names0 <- unique(ifelse(names0 %in% names(ALIAS), ALIAS[names0], names0))
-      if (!length(generic)) generic <- names0
+    SPLR <- c(PO = "ORAL", SL = "SUBLINGUAL", IM = "INTRAMUSCULAR", IN = "NASAL", SC = "SUBCUTANEOUS",
+              TD = "TRANSDERMAL", RA = "EPIDURAL")
+    ALIAS <- c(CEFALEXIN = "CEPHALEXIN")
+    base <- toupper(sub("^([a-z]+)[A-Z].*$", "\\1", drug))
+    names0 <- unique(c(generic, toupper(drug), base))
+    names0 <- unique(ifelse(names0 %in% names(ALIAS), ALIAS[names0], names0))
+    if (!length(generic)) generic <- names0
+    search <- function(allowMulti) {
+      n <- 0
       for (g in names0) {
         ranked <- rankResults(openfda(sprintf('openfda.generic_name:"%s" AND openfda.route:"%s"', g, SPLR[[rt]]),
                                       paste0("gen-", g, "-", rt)))
-        # the union of the ten best single-ingredient results: the reference product first, then the generics,
-        # which are all that is marketed where the brand has gone (metronidazole's tablets)
+        # the union of the ten best results: the reference product first, then the generics, which are all that
+        # is marketed where the brand has gone (metronidazole's tablets)
         single <- vapply(ranked, function(r) !any(grepl(" AND |,", unlist(r$openfda$generic_name))), TRUE)
-        for (multi in c(FALSE, TRUE)) {
-        use <- if (drug %in% COMBINATIONS || multi) ranked else ranked[single]
+        use <- if (allowMulti) ranked else ranked[single]
         for (r in head(use, 10)) {
-        apps <- unlist(r$openfda$application_number)
-        sidsUse <- unique(c(if (length(apps)) setidsForApplication(apps[1]), r$set_id))
-        for (sidUse in sidsUse) {
-          s <- splProducts(sidUse)
-          if (is.null(s)) next
-          s$file <- ""
-          found <- found + emit(sidUse, s, allowMulti = multi || drug %in% COMBINATIONS, how =  sprintf("openfda search (%s)", paste(unlist(r$openfda$application_number), collapse = " ")))
+          apps <- unlist(r$openfda$application_number)
+          for (sidUse in unique(c(if (length(apps)) setidsForApplication(apps[1]), r$set_id))) {
+            s <- splProducts(sidUse)
+            if (is.null(s)) next
+            s$file <- ""
+            n <- n + emit(sidUse, s, sprintf("openfda search (%s)", paste(apps, collapse = " ")), allowMulti)
+          }
         }
-        }
-        if (found) break
-        }
-        if (found) break
+        if (n) break
       }
+      n
+    }
+    # single-ingredient products first, the drug's own labels then the search, and only then combinations, so
+    # that Soliqua does not stand for insulin glargine while Basaglar exists (Devin, PR #1331)
+    for (allowMulti in unique(c(drug %in% COMBINATIONS, TRUE))) {
+      for (sid in names(spls)) found <- found + emit(sid, spls[[sid]], spls[[sid]]$source, allowMulti)
+      # a drug the label index records as having no US label (Lecigon's gel, acenocoumarol) is not searched for:
+      # a search by its moiety finds other products (Sinemet, Stalevo), not the one modelled
+      if (found == 0 && !noUsLabel) found <- search(allowMulti)
+      if (found) break
     }
     if (found == 0)
       addRow(drug = drug, route = rt, dose_units = paste(rtUnits, collapse = " | "), status = "label_not_obtained",
              label = "", constraint = "", dosage_form = "", product = "", strength = "", strength_unit = "", per = "",
              substance = "", basis = "", scored = "", divisible = "", increment = "", max_dose = "", setid = "",
              spl_version = "", label_file = "", source = "", package = "",
-             note = sprintf("no US product by this route found in the drug's labels or on openFDA (searched: %s)",
-                            paste(if (length(generic)) generic else toupper(drug), collapse = ", ")))
+             note = if (noUsLabel) sprintf("no US label (inst/extdata/fdaLabels.csv: %s)", noUsNote) else
+               sprintf("no US product by this route found in the drug's labels or on openFDA (searched: %s)",
+                       paste(names0, collapse = ", ")))
   }
 }
 

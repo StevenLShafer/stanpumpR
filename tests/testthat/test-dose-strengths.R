@@ -58,3 +58,39 @@ test_that("a route with no product says why", {
   none <- ds[ds$status == "label_not_obtained", ]
   expect_true(all(nzchar(none$note)))
 })
+
+# Devin's review of PR 1331: a kit's part is not a dose of the product unless it holds what the product is dosed in;
+# a combination never stands for a single moiety while a single-ingredient product exists; and what a patient is
+# given follows the route and presentation, not the liquid form alone.
+test_that("Paxlovid offers nirmatrelvir tablets only, never the ritonavir tablet", {
+  ds <- doseStrengthsTable()
+  pax <- ds[ds$drug == "Paxlovid" & ds$status == "label", ]
+  expect_gt(nrow(pax), 0)
+  expect_true(all(grepl("NIRMATRELVIR", toupper(pax$substance))))
+  expect_false(any(grepl("RITONAVIR", toupper(pax$substance))))
+})
+
+test_that("insulin glargine is not offered as Soliqua", {
+  ds <- doseStrengthsTable()
+  gl <- ds[ds$drug == "insulinGlargine" & ds$status == "label", ]
+  expect_gt(nrow(gl), 0)
+  expect_false(any(grepl("LIXISENATIDE", toupper(gl$substance))))
+})
+
+test_that("a single-use nasal device and an extended-release depot vial are whole units", {
+  ds <- doseStrengthsTable()
+  esk <- ds[ds$drug == "esketamine" & ds$route == "IN" & ds$status == "label", ]
+  expect_gt(nrow(esk), 0)
+  expect_true(all(esk$constraint == "integer units"))
+  expect_false(any(grepl("oral", esk$label)))
+  cab <- ds[ds$drug == "cabotegravir" & ds$route == "IM" & ds$status == "label", ]
+  expect_gt(nrow(cab), 0)
+  expect_true(all(cab$constraint == "integer units"))
+  expect_true(any(grepl("^600 mg per 3 mL", cab$label)))
+})
+
+test_that("a multi-dose pen or vial is measured", {
+  ds <- doseStrengthsTable()
+  gl <- ds[ds$drug == "insulinGlargine" & ds$status == "label", ]
+  expect_true(all(gl$constraint == "measured"))
+})
