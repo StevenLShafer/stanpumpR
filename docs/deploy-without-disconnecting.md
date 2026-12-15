@@ -133,23 +133,46 @@ Steven L. Shafer, 2026-12-14, on watching a Connect Cloud publish: "that seems
 nearly an order of magnitude faster than shinyapps.io". It is, on the numbers
 to hand:
 
+**Two different quantities, and they must not be confused** (CodeRabbit on
+PR 1339, which caught the first draft of this section conflating them).
+
+*How long until a change is visible*, which is what a maintainer waits for:
+
 | | |
 |---|---|
-| **shinyapps.io**, production deploy | **8 to 11 minutes**, eight runs, consistently about 9 (`shiny-deploy-production.yaml`, the successful runs of 2026-12-10 and 2026-12-11) |
-| **Connect Cloud**, the same app | **about a minute** from the Publish click to a running stanpumpR, 2026-12-14 |
+| **shinyapps.io** | **8 to 11 minutes** for the whole workflow, eight successful runs, consistently about 9 (`shiny-deploy-production.yaml`, 2026-12-10 and 2026-12-11) |
+| **Connect Cloud** | **about a minute**, Publish click to a running stanpumpR, 2026-12-14 |
 
-**The caveat is load-bearing and the number should not be quoted without it**:
-stanpumpR was already deployed on that Connect Cloud account from the same
-`renv.lock`, so this was almost certainly a warm package cache. A cold build
--- a repository Connect Cloud has not seen, with its own lockfile -- has not
-been timed. Publishing `inst/mailcheck/` from a small repository of its own
-would measure one as a by-product.
+*How long the live app is being replaced*, which is what reaches a user. Most
+of the workflow is runner-side and never touches the deployment. Its steps, in
+the most recent successful run:
 
-Why it matters here rather than as trivia: every deploy destroys every live
-session, so the length of a deploy is the length of the window in which
-someone is turned away as well as cut off. A minute is a different proposition
-from nine for the daily promotion, and a different proposition again for any
-scheme that drains one copy before overwriting it.
+| step | |
+|---|---|
+| checkout, pandoc, R, renv, install, help index | about 3 minutes, none of it touching the live app |
+| **`Authorize and deploy app`** | **239 s** |
+| `Deploy GasEngineR` | 154 s (a second content item) |
+
+So the comparable figure for shinyapps.io is **about four minutes, not nine**,
+and even that is an **upper bound**: the old instances are destroyed at some
+moment inside those 239 s, not throughout them.
+
+**What is NOT measured, and should not be asserted**: whether requests
+actually fail during that window, on either host. That every live session is
+destroyed by a deploy IS measured, on both (2026-12-10). When a new visitor
+starts being turned away, and for how long, is not -- and session termination
+does not establish it.
+
+**The warm-cache caveat belongs with the Connect Cloud number**: stanpumpR was
+already deployed on that account from the same `renv.lock`, so the minute was
+almost certainly a warm package cache. A cold build -- a repository Connect
+Cloud has not seen, with its own lockfile -- has not been timed. Publishing
+`inst/mailcheck/` from a small repository of its own would measure one.
+
+Why any of it matters here: every deploy destroys every live session, so the
+replacement window is also the window in which someone may be turned away. Four
+minutes against one is a different proposition for the daily promotion, and
+different again for any scheme that drains one copy before overwriting it.
 
 ## A thing found while publishing, 2026-12-14
 
