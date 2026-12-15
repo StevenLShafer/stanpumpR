@@ -228,13 +228,40 @@ bayesianServer <- function(input, output, session, doseTableClean, doseTableForm
   # dropped a level typed as 08:30 (Carbon's fourth UI audit, 2026-11-15,
   # M3).  A change of the start in clock time moves the levels as it moves
   # the doses, so they take effect together, not 750 ms apart.
+  # The start the levels' clock times were last rendered against, so that a
+  # change of it re-renders them as it re-renders the doses.
+  lastBayesReference <- NULL
   observeEvent(list(doseTableFormat(), input$referenceTime), {
-    stored <- rows()
-    if (is.null(stored$format) || nrow(stored$rows) == 0) return()
     format <- doseTableFormat()
     reference <- asScalarString(input$referenceTime)
+    # Recorded BEFORE the early return below: the levels usually arrive after
+    # the start is already in the box, so a tracker that only ran once there
+    # were rows never learned the start they were written against, and the
+    # first change of it could not re-render them.
+    old <- lastBayesReference
+    if (isValidReferenceTime(reference)) lastBayesReference <<- reference
+    stored <- rows()
+    if (is.null(stored$format) || nrow(stored$rows) == 0) return()
     if (identical(stored$format, format)) {
       if (isClockFormat(format)) immediate(TRUE)
+      # EVERYTHING IN stanpumpR IS ELAPSED TIME FROM 0 (Shafer, 2026-12-14),
+      # so a change of the Procedure start must leave a measured level where
+      # it is, exactly as it leaves a dose.  The levels are kept as the text
+      # that was typed, so a clock time would otherwise be read against the
+      # new start and the interval from dose to level would change: an 08:00
+      # dose and an 08:30 level, with the start moved to 07:30, put the level
+      # at 60 minutes after a dose still at 0 (Devin on PR 1329).  The
+      # strings are re-rendered as rebaseDoseTimesForStart() re-renders the
+      # doses', which keeps every elapsed time.
+      if (isClockFormat(format) && isValidReferenceTime(reference) &&
+          !is.null(old) && !identical(old, reference)) {
+        moved <- stored$rows
+        moved$Time <- rebaseDoseTimesForStart(moved$Time, old, reference, format)
+        if (!identical(as.character(moved$Time), as.character(stored$rows$Time))) {
+          immediate(TRUE)
+          rows(list(rows = moved, format = format))
+        }
+      }
       return()
     }
     if ((isClockFormat(stored$format) || isClockFormat(format)) &&

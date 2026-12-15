@@ -1,0 +1,9 @@
+"drug","popPK","pk","interaction","supplementFood","genetic","pregnancy","pediatric","elderly","organImpairment","autoinduction","enzymeKinetics","monitoring","qtHerg","popPK_carded","pk_carded","interaction_carded","supplementFood_carded","genetic_carded","pregnancy_carded","pediatric_carded","elderly_carded","organImpairment_carded","autoinduction_carded","enzymeKinetics_carded","monitoring_carded","qtHerg_carded","records","carded"
+"tacrolimus",358,2975,845,60,1766,28,452,55,245,23,166,1707,29,2,2,1,0,0,0,0,0,1,0,0,0,0,4800,2
+"cyclosporine",199,4161,1307,142,1095,42,578,73,357,49,322,1580,27,6,7,2,0,2,0,1,0,0,0,0,1,0,5850,7
+"sirolimus",75,1115,398,23,485,6,128,44,103,12,133,496,5,2,2,0,0,0,0,0,0,0,0,0,1,0,1893,2
+"everolimus",33,518,183,8,169,7,34,23,37,2,101,301,4,2,2,1,0,0,0,1,0,0,0,0,0,0,917,2
+"mycophenolate",167,1811,517,20,551,13,299,36,164,11,94,938,5,5,5,1,0,0,0,1,0,0,0,0,1,0,2597,5
+"voriconazole",134,1081,405,21,830,3,182,61,140,26,113,799,49,1,2,0,0,0,0,1,0,1,0,1,1,0,2024,2
+"posaconazole",55,573,253,42,263,3,75,12,54,5,45,413,33,2,2,0,0,0,0,1,0,0,0,0,0,0,996,2
+"isavuconazole",34,277,113,4,90,1,34,5,53,0,17,210,42,2,2,0,0,0,0,0,0,1,0,0,1,0,455,2

@@ -111,6 +111,15 @@ Inputs for each paper (written by `digest_prep.py`):
   and any interaction on the QT interval with another drug, or with a genotype or electrolyte state. Each with its
   source in the paper. A paper silent on the QT interval gets `qt: []` with a comment naming where you looked; do
   not supply a drug's reputation from elsewhere.
+- **Record autoinduction and any other time-dependent clearance** (Steven L. Shafer, 2026-12-15, for the antiseizure
+  interaction database: carbamazepine, artemether and the like clear themselves faster as they induce their own
+  enzymes). In the *Time-dependent clearance* subsection of the template, record what the model does with time:
+  autoinduction (an enzyme turnover compartment, its synthesis and degradation rates, Emax and EC50 on the enzyme,
+  the lag), inhibition of the drug's own clearance, a clearance that changes with dose number, occasion, day or
+  time since the first dose, maturation over the course of the study, and dose- or concentration-dependent
+  clearance. Give each as the model writes it (`CL/F = θ1 × (1 + θ2 × (OCC − 1))`), with its estimates, precision,
+  units and source, and say whether it was retained. A time dependence the authors observed but did not model is
+  recorded as `modelled: false`. A paper with none gets `time_dependence: []` with a comment naming where you looked.
 - **A comparative word is a claim with a hidden second half.** When a source says a parameter is higher, lower,
   shorter or faster, name what it was measured AGAINST; and if stanpumpR applies that claim against a different
   baseline, say so, or ask a `[source]` question. Kokki 2012's "clearance was higher" in labour meant higher than
@@ -190,6 +199,18 @@ variability:
     - {type: proportional, value: 15, scale: "%CV", source: "Table 2"}
     - {type: additive, value: 1.6, unit: mg/L, source: "Table 2"}
   shrinkage: []        # not reported
+```
+
+### Time-dependent clearance
+Autoinduction and any other change of clearance with time, dose number or exposure (see the rule above), or
+`time_dependence: []` with a comment saying where you looked. The values below are illustrative:
+```yaml
+time_dependence:
+  - {kind: autoinduction, form: "dE/dt = kenz × (1 + Emax × C/(EC50 + C)) − kenz × E; CL = CL0 × E",
+     estimates: "Emax 1.5, EC50 20 ng/mL, kenz 0.05 /h", precision: "RSE 15%, 30%, 20%", modelled: true,
+     retained: true, source: "Table 2, PDF p. 5"}
+  - {kind: "occasion-dependent clearance", form: "CL/F = θ1 × (1 + θ2 × (OCC − 1))", estimates: "θ2 0.30",
+     modelled: true, retained: true, source: "Table 3"}
 ```
 
 ## Pharmacodynamics and end points

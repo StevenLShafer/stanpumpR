@@ -662,46 +662,77 @@ app_server <- function(input, output, session) {
     updateNumericInput(session, "referenceTime", value = start)
   }, ignoreNULL = TRUE, once = TRUE)
 
-  # A change of the Procedure start in clock time moves the doses, whose
-  # times are clock times read from it, but not the events, which are kept
-  # in minutes after it: moving the start from 08:00 to 07:30 put every event
-  # half an hour earlier against the doses (Carbon's third UI audit,
-  # 2026-11-15, M2).  So the events are moved as the doses are
-  # (eventTimesForStart()): one in the 24 hours after the start keeps its
-  # clock time, one later its elapsed time.  The first version added the
-  # old start read against the new as one shift, which wrapped across
-  # midnight when the start moved later: 08:00 to 08:30 moved every event a
-  # day on, and typing a start ratcheted them days ahead (Carbon's fourth
-  # UI audit, 2026-11-15, H3).
+  # EVERYTHING IN stanpumpR IS ELAPSED TIME FROM 0 (Steven L. Shafer,
+  # 2026-12-14): "never, ever, ever should the program think that doses,
+  # events, or physiological changes as happening at fixed time."  A wall
+  # clock is a way of SHOWING those times where a start is given.
+  #
+  # So a change of the Procedure start moves NOTHING.  The events are kept in
+  # minutes after the start, which is elapsed time already, so they are left
+  # alone; the dose table keeps its times as typed, so a clock string there
+  # would be re-read against the new start and the dose would move, and it is
+  # rewritten to show the new start's wall clock for the same elapsed time
+  # (rebaseDoseTimesForStart()).  Moving the start and moving it back leaves
+  # every row as it was.
+  #
+  # This reverses the anchoring of 2026-12-12 and removes with it
+  # eventTimesForStart() and anyClockDoseTimes(), which existed to keep the
+  # events in step with doses that kept their wall clock.  The findings that
+  # machinery was built from and argued over -- the events moving 12 to 13
+  # hours (round-1 F-02), Skip next dose writing a bare offset into a table of
+  # clock times (round-2 chatgpt 2), a clock dose and an offset dose swapping
+  # order (round-2 R2-02), and the draft-versus-committed hole CodeRabbit
+  # found on PR 1269 -- cannot arise when every time is an offset.
   lastProcedureStart <- NULL
+  # Set while the observer below writes a rebased table into doseTable(), so
+  # that the observer which makes a new table the draft knows this one is a
+  # re-rendering and not an Apply (Devin on PR 1329).
+  rebasingStart <- FALSE
   observeEvent(input$referenceTime, {
     start <- procedureStart()
     if (!isValidReferenceTime(start)) return()
     old <- lastProcedureStart
     lastProcedureStart <<- start
-    if (is.null(old) || identical(old, start) || !isClockFormat(selectorFormat())) return()
-    events <- eventTable()
-    if (is.null(events) || nrow(events) == 0) return()
-    # The dose table's own times decide whether the events are anchored to the
-    # start or keep their clock time (eventTimesForStart()): the events have
-    # no record of the format they were typed in, and what must hold is that
-    # they keep their place against the doses.
-    #
-    # The DRAFT counts as well as the committed table.  A dose typed into the
-    # grid stays in the draft until Apply, so a clock time the user has
-    # already typed was invisible here: the events were anchored, Apply then
-    # committed a dose that keeps its wall clock, and the two parted company
-    # (CodeRabbit's review of PR 1269 -- start 08:00, an event at 60 minutes,
-    # a dose of 08:00 typed and not applied, the start moved to 07:30: the
-    # event stayed at 08:30 while the dose stayed at 08:00).  The question is
-    # whether the USER has expressed any dose as a wall-clock time, so both
-    # answer it.  A draft clock dose deleted before Apply leaves the events on
-    # their clock times, which is what they did before this rule existed.
-    moved <- eventTimesForStart(events$Time, old, start,
-                                doses = c(doseTable()$Time, doseTableDraft()$Time))
-    if (identical(moved, as.numeric(events$Time))) return()
-    events$Time <- moved
-    eventTable(events)
+    if (is.null(old) || identical(old, start)) return()
+    format <- doseTableFormat()
+    if (!isClockFormat(format)) return()
+    rebase <- function(dt) {
+      if (is.null(dt) || !is.data.frame(dt) || nrow(dt) == 0) return(dt)
+      dt$Time <- rebaseDoseTimesForStart(dt$Time, old, start, format)
+      dt
+    }
+    committed <- doseTable()
+    draft <- doseTableDraft()
+    newCommitted <- rebase(committed)
+    newDraft <- rebase(draft)
+    # The committed table is what the plot and a copied link read
+    # (doseTableClean()), so it is rebased whether or not the grid holds
+    # unapplied edits: leaving it alone left its clock strings to be read
+    # against the NEW start, which moved every applied dose -- the very thing
+    # this rule forbids -- while the draft stayed put (Devin on PR 1329).
+    if (!identicalTable(newCommitted, committed)) {
+      # The gas rules remember the exact ventilation row they wrote, its Time
+      # string included (gasVentilationRow()); re-rendering that string would
+      # otherwise lose the match, and the row would stop following the
+      # patient's weight (Devin on PR 1329).
+      if (!is.null(gasRulesWrote) && !is.null(gasRulesWrote$time)) {
+        wrote <- gasRulesWrote
+        wrote$time <- rebaseDoseTimesForStart(wrote$time, old, start, format)
+        gasRulesWrote <<- wrote
+      }
+      rebasingStart <<- TRUE
+      doseTable(newCommitted)
+    }
+    if (!identicalTable(newDraft, draft)) {
+      doseTableHistory()$do(newDraft)
+      doseTableRefresh(doseTableRefresh() + 1)
+    }
+    # As with a change of unit, the history does not survive a change of the
+    # time base, and it is cleared for EVERY real change of start in clock
+    # format, not only one that rewrote the current draft: an undone clock
+    # time sitting in the redo stack would come back meaning something else
+    # (Devin on PR 1329).
+    doseTableHistory()$clear()
   }, ignoreNULL = TRUE)
 
   # "8:00" is tidied to "08:00" in the box, and nothing else is
@@ -1281,8 +1312,15 @@ app_server <- function(input, output, session) {
         type = "warning", duration = NULL)
     }
     # A newly applied or restored table becomes the draft and starts a fresh
-    # history: there are no earlier drafts to step back to.
-    doseTableHistory()$do(doseTable())$clear()
+    # history: there are no earlier drafts to step back to.  A rewrite that
+    # only re-renders the times for a new Procedure start is not a new table,
+    # and the draft it would discard is what the user has typed and not
+    # applied (Devin on PR 1329), so that one says so and the draft stands.
+    if (isTRUE(rebasingStart)) {
+      rebasingStart <<- FALSE
+    } else {
+      doseTableHistory()$do(doseTable())$clear()
+    }
   })
 
   # The gas rules read the altitude at the start (gasRuleAltitude()): when
@@ -1355,7 +1393,7 @@ app_server <- function(input, output, session) {
   # An edited dose table from the grid, made in the time format `stamp`,
   # stored as the new draft: what either grid sends goes through here
   # (R/dose-grid.R).  Returns TRUE if the draft changed.
-  storeGridEdit <- function(data, stamp) {
+  storeGridEdit <- function(data, stamp, stampReference = NULL) {
     # An edit made in a grid drawn before a change of time unit or display
     # arrives in the old format: in minutes, say, when the table is now in
     # days.  Stored as it came, Apply would move every dose 1440-fold, so it
@@ -1366,6 +1404,25 @@ app_server <- function(input, output, session) {
       res <- rebaseDoseTimes(data, stamp, format, procedureStart())
       if (!res$ok) return(FALSE)
       data <- res$table
+    }
+    # An edit drawn under an earlier Procedure start: its clock strings mean
+    # what they meant then, so they are re-rendered against the start in force
+    # before anything is stored.  The format stamp alone did not catch this --
+    # the unit and mode had not changed -- so an edit committed in the moment
+    # between a change of start and the rebased draft arriving put the old
+    # strings back, and Apply moved those doses (CodeRabbit on PR 1329).
+    # Towards the last READABLE start, not the box's current contents: with
+    # the Procedure start cleared, rebasing towards it was skipped and the
+    # stale string was stored, and setting the start back to the value
+    # lastProcedureStart already held left the observer nothing to do, so the
+    # dose kept a time that meant something else (CodeRabbit on PR 1329).
+    # The render end uses the same value, so both ends of the stamp agree.
+    start <- lastProcedureStart
+    if (isClockFormat(format) && !is.null(stampReference) &&
+        isValidReferenceTime(stampReference) && isValidReferenceTime(start) &&
+        !identical(stampReference, start)) {
+      data$Time <- rebaseDoseTimesForStart(data$Time, stampReference, start, format)
+      doseTableRefresh(doseTableRefresh() + 1)
     }
 
     # make sure that table has changed before updating doseTable reactive
@@ -1426,7 +1483,13 @@ app_server <- function(input, output, session) {
         return()
       }
       outputComments("Sending the draft to the dose grid", level = DEBUG_LEVEL_VERBOSE)
-      msg <- doseGridRowsMessage(draft, format, doseGridAck)
+      # The start the rows are RENDERED against, which is the last readable
+      # one -- not the box's current contents.  Emptying the Procedure start
+      # left the grid showing clock strings with a stamp that named no start,
+      # so an edit committed after the start was set again carried no
+      # reference, skipped the re-rendering, and Apply read the old string
+      # against the new start (CodeRabbit on PR 1329).
+      msg <- doseGridRowsMessage(draft, format, doseGridAck, lastProcedureStart)
       msg$error <- ""
       session$sendInputMessage("doseGrid", msg)
     })
@@ -1469,7 +1532,7 @@ app_server <- function(input, output, session) {
         }
         # A draft left unchanged (an edit refused, or one that converts to
         # the draft already held) is sent again, so the grid shows it.
-        if (!storeGridEdit(value$table, value$format)) doseTableRefresh(doseTableRefresh() + 1)
+        if (!storeGridEdit(value$table, value$format, value$reference)) doseTableRefresh(doseTableRefresh() + 1)
       }, name = "input$doseGrid observer")
     })
   }
@@ -2442,6 +2505,26 @@ app_server <- function(input, output, session) {
     }, name = "drugs() reactive")
   })
 
+  # The patient a schedule is suggested for: the one the measured levels
+  # found (with none, the model's patient for these covariates), at normal
+  # physiology.  The Physiology panel is a what-if on the plot's prediction
+  # and does not reach monitoring: the fit ignores it (bayesUpdate()), and
+  # so does the schedule.  Steven L. Shafer, 2026-12-15: "the physiology do
+  # not influence TDM. The measured levels reflect the patients physiology. A
+  # physician can twiddle the sliders to see how physiology affects the
+  # prediction. However, the prior is the PK model only adjusted for patient
+  # covariates", then "physiology sliders", and, asked whether Suggest a
+  # schedule should ignore them too, "Schedule ignores sliders"; "That
+  # applies to all functions, not just renal clearance".
+  physiologyOffNormal <- function()
+    !(physiologyIsNormal(physiology()) && nrow(physiologyEvents()) == 0)
+  scheduleDrugs <- function() {
+    update <- bayesUpdate()
+    if (!is.null(update$normalDrugs)) return(update$normalDrugs)
+    if (!physiologyOffNormal()) return(update$drugs)
+    drugPK(doseTableIV(), normalPhysiology = TRUE)
+  }
+
   # Suggest a schedule, from the Bayesian Updating panel (R/tdm-schedule.R,
   # R/tdm-schedule-server.R; docs/tdm-dose-schedule.md): each read when the
   # dialog acts, never here
@@ -2453,7 +2536,8 @@ app_server <- function(input, output, session) {
     referenceFor = function(format) referenceFor(format),
     doseTableIV = function() doseTableIV(),
     eventTableClean = function() eventTableClean(),
-    bayesUpdate = function() bayesUpdate(),
+    scheduleDrugs = function() scheduleDrugs(),
+    physiologyOffNormal = function() physiologyOffNormal(),
     observations = function() bayes$observations(),
     drugDefaults = function() drugDefaults(),
     simulationBlocked = function() simulationBlocked(),

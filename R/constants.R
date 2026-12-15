@@ -1485,3 +1485,11 @@ TDM_SCHEDULE_ROUND_MOVES <- 1000L
 # What the page says while a schedule is searched for, from the click
 # (Steven L. Shafer, 2026-12-12, his words)
 TDM_SCHEDULE_WORKING_TEXT <- "Executing lattice search. This may take a minute or two."
+# Said under a schedule suggested while the Physiology panel is off normal:
+# the schedule is for the patient the levels found, at normal physiology
+# (scheduleDrugs() in app_server(); Steven L. Shafer, 2026-12-15, "Schedule
+# ignores sliders")
+TDM_SCHEDULE_PHYSIOLOGY_NOTE <- paste(
+  "The Physiology panel's settings are not used here: the schedule is for the patient",
+  "the measured levels found (with no levels, the model's patient for these covariates),",
+  "at normal physiology. The plot still shows the settings, as a what-if.")

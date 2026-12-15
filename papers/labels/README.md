@@ -62,3 +62,16 @@ dose has a row in the index.
 
 A label is frozen at approval. Where a later study disagrees with it, stanpumpR follows the study (see
 *A label is frozen at approval* in `AGENTS.md`).
+
+## Dose strengths read from the labels (2026-12-15)
+
+`inst/extdata/doseStrengths.csv`, built by `data-raw/doseStrengths.R`, lists the strengths a patient can be given
+by each route a drug offers, one row per strength, each with a short `label` a clinician would recognize ("200 mg
+tablet (scored)", "5 mg/mL oral solution", "0.25 mg per 0.5 mL injection"). Steven L. Shafer asked for it on
+2026-12-15 so that Suggest a schedule can offer the doses that can be given: a dose by mouth, under the tongue or
+from a single-dose device is a sum of whole units of the marketed strengths, where an intravenous dose is not. Every
+strength is read from the label's Structured Product Labeling, the XML its PDF is rendered from: the drug's own
+labels in `fdaLabels.csv` first (an application's SPLs of the last five years together, since a repackager's lists
+only some of the holder's strengths), then, for a route those labels lack, the reference and generic labels openFDA
+finds for the ingredient and route. Not in the product data, and so left blank or flagged: the label's maximum doses,
+a pen's dose steps, and whether the label lets a scored tablet be split.

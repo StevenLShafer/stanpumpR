@@ -170,7 +170,7 @@ of this Drive, which holds the paper archive. The instruction not to write
 outside its own folder is in every prompt from round 0 on, and it is a
 convention rather than a permission.
 
-## The host blocks outbound mail, and what was done about it
+## The soak could not count the month's reviews, and what was concluded wrongly
 
 Found 2026-12-11, before round 1 was sent, by checking the audit's own
 prerequisites rather than trusting them.
@@ -180,6 +180,32 @@ be counted just now."** That is not cosmetic: the shared key **fails closed**,
 so a count that cannot be read refuses the key, and section 8's checks 37 to
 43 would not have run for any auditor. Fifteen reviews would have discovered
 one configuration fault.
+
+> **CORRECTION, 2026-12-14. The paragraphs below were wrong, and the error is
+> instructive enough to keep rather than delete.** Posit Support (Autumn
+> Infandino, ticket #135999) replied within fifteen minutes of being asked:
+> **port 587 was never closed. Connect Cloud blocks only outbound 25, and
+> nothing else** --- 465 and 993 included. So "it is the mail ports" was an
+> inference from a single failure, not a finding, and it travelled from a
+> sentence here into a help page, a recorded decision and a bug report to a
+> vendor before anybody tested it.
+>
+> Two things follow. **Our senders already use `smtp.gmail.com:587`**
+> (`R/sendSlide.R`, `paperReviewSendUsageEmail()`), so Email Slide may work on
+> Connect Cloud and has never been tried --- the paragraph below says as much
+> about its own evidence and was read as settled anyway. And **the A/B did not
+> hold everything constant**: production's credentials are written from GitHub
+> secrets, the soak's were typed into the content environment by hand, and a
+> Gmail app password is displayed in four groups of four. That difference was
+> never tested.
+>
+> What nobody has is the actual error. `paperReviewCountUsageEmails()` stops,
+> the tab says "could not be counted just now", and the curl message is
+> discarded. `inst/mailcheck/` exists to see it: DNS, TCP, TLS and AUTH as
+> separate rungs, with the error verbatim, run on the host itself.
+>
+> Read what follows as the reasoning of the day, now known to be unsound at
+> its conclusion.
 
 **The cause is the host, not the credentials**, established by an A/B with
 everything else held constant. Production on shinyapps.io runs the same
@@ -209,24 +235,38 @@ shinyapps.io and read 198 of 200, and outbound HTTPS works on Connect Cloud —
 and notes that other applications migrating from shinyapps.io will meet the
 same thing.
 
-So the mail path is **not** to be redesigned while that request is outstanding,
-and an audit or a session that meets the blocked ports should read them as a
-known, reported platform limitation rather than raise them again. Posit routes
-Connect Cloud support through a ticket at support.posit.co rather than a
-mailbox, so the same text was also submitted that day through Connect Cloud's
-own Contact Support form, which carries his login.  Posit has the request by
-both routes and may open two tickets for it.
+Posit routes Connect Cloud support through a ticket at support.posit.co rather
+than a mailbox, so the same text was also submitted that day through Connect
+Cloud's own Contact Support form, which carries his login.  Posit has the
+request by both routes, as tickets #135998 and #135999.
 
-**A yes to 587 is not the whole of it, and this is the trap to avoid.** 587 is
-the sending port, so it restores the email export; the counting reads the
-account's Sent folder over IMAP on 993 (`paperReviewSharedKeyAdmit()`), and the
-request does not ask for 993.  So after a yes there is still a choice: ask for
-993 as well, or count the month's reviews some other way.  Until that is
-settled, **do not put `STANPUMPR_EMAIL_USERNAME` and `STANPUMPR_EMAIL_PASSWORD`
-back into the Connect Cloud environment on the strength of 587 alone** — with
-credentials present and 993 still blocked the count fails closed and refuses
-the shared key, which is exactly the fault that opened this section.  After a
-no, both questions belong to the HTTP API.
+**ANSWERED THE SAME DAY, and the answer is that we asked for something that
+was never closed.** Autumn Infandino, 2026-12-14, within fifteen minutes:
+
+> Port 587 is already open. Connect Cloud blocks only outbound port 25, to
+> prevent spam. All other outbound ports are open, including 587 and 465 ...
+> The docs don't name port 993, but it isn't port 25, so the published policy
+> doesn't block it either.
+
+She asked two things in return: which host and port Email Slide sends on, and
+the exact error for both attempts.  The first is answered --- both senders
+already use `smtp.gmail.com:587` --- so her leading hypothesis does not apply
+and **Email Slide may work on Connect Cloud**, untested.  The second cannot be
+answered yet, because `paperReviewCountUsageEmails()` stops and the tab says
+"could not be counted just now" while the curl message is discarded.  That is
+why `inst/mailcheck/` exists: DNS, TCP, TLS and AUTH as separate rungs, the
+error verbatim, run on the host.
+
+**The trap that remains is no longer about ports.** The counting reads the
+Sent folder over IMAP on 993 (`paperReviewSharedKeyAdmit()`) while sending uses
+587, so the two features can fail independently --- but by Posit's answer
+neither port is blocked, and the candidates are now a credential the provider
+refuses, a value damaged on its way into the content environment, and a
+mailbox the account cannot select.  **Do not put `STANPUMPR_EMAIL_USERNAME`
+and `STANPUMPR_EMAIL_PASSWORD` back into the Connect Cloud environment until
+mailcheck has run**: with credentials present and the count still failing for
+whatever the real reason is, it fails closed and refuses the shared key, which
+is exactly the fault that opened this section.
 
 For the audit, the code already supports the way out:
 `paperReviewMailConfigured()` treats absent credentials as a supported state

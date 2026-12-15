@@ -1110,6 +1110,23 @@ handoff <- rbind(handoff,
              paste0(autoGet$kind, ": ", substr(paste(autoGet$estimates, autoGet$said), 1, 160))),
   if (nrow(autoRead)) transform(byCard(transform(autoRead, drug = libraryDrugs), function(g)
     substr(paste0(g$kind[1], ": ", paste(g$model, collapse = "; ")), 1, 200)), reason = "autoinduction"))
+# No paper by Gideon Koren is obtained or used (AGENTS.md), and nlmixr2lib's
+# rows carry no author list of their own, so a model whose reference names him
+# is found in its file and its rows dropped here (Devin's review of PR 1334:
+# Cirrincione-Dall 2011's tacrolimus poster was asked for).  "Koren G" alone,
+# not every Koren: Koren MJ's olpasiran trial is another man's.
+KOREN <- "\\bKoren G\\b|Gideon Koren"
+korenModels <- sub("\\.R$", "", basename(files))[vapply(files, function(f) {
+  m <- readModel(f)
+  !is.null(m) && grepl(KOREN, asText(m$fields$reference))
+}, logical(1))]
+korenRow <- vapply(strsplit(as.character(handoff$nlmixr2libModel), ";"),
+                   function(x) any(x %in% korenModels), logical(1))
+if (any(korenRow)) message("left out of the handoff, Koren: ",
+                           paste(unique(handoff$nlmixr2libModel[korenRow]), collapse = ", "))
+handoff <- handoff[!korenRow, ]
+utils::write.csv(data.frame(model = korenModels), file.path(outDir, "koren-models.csv"),
+                 row.names = FALSE)
 handoff <- handoff[order(handoff$action, handoff$reason, handoff$drug), ]
 utils::write.csv(handoff, file.path(outDir, "paper-management-handoff.csv"), row.names = FALSE, na = "")
 message("wrote paper-management-handoff.csv (", nrow(handoff), " rows)")
