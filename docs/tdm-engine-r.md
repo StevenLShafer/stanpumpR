@@ -80,20 +80,15 @@ Every link is untrusted input on both sides.
 2. **The schedule.** Suggest a schedule on the page. Once `doseStrengths.csv` has landed, add the strengths to tick and the rounding generalized to them, in both apps.
 3. **Links, reload and the record.** Both directions, the reload store, a link of its own, and the printable summary.
 4. **Deployment.** The workflow step, the Actions variable, and the domain.
-5. **Uncertainty**, if decided (question 3 under *Decisions for Shafer*).
+5. **Uncertainty.** The Laplace band (decided, decision 3), with its help page.
 
 Shafer will then ask for an audit of both user interfaces (2026-12-15).
 
 ## Decisions for Shafer
 
 1. **One drug per case.** Decided, 2026-12-15, as is that physiology does not reach monitoring (both under *Decided*).
-2. **Which drugs?**
-   - (a) The drugs with a therapeutic range drawn (`inst/extdata/therapeuticRanges.csv`).
-   - (b) The drugs of the monitoring inventory (`docs/bayesian-tdm-review/tdm-variability-inventory.md`).
-   - (c) Every drug in the library a level could be entered for.
-
-   Claude suggests (a), since a target is what the schedule needs, with a typed target allowing others later.
-3. **Uncertainty.** Show the forecast's spread around the patient's curve? The Bayesian update gives only the most probable clearance and volume (step 4 of `docs/bayesian-tdm-review.md`). A dedicated monitoring app is where the spread matters most: how sure the next dose is. The quickest sound method is the Laplace approximation from the search's own curvature at the estimate.
+2. **Which drugs?** Decided, 2026-12-15: (a), the drugs with a therapeutic range drawn (`inst/extdata/therapeuticRanges.csv`). A drawn target is what the schedule aims at, so these work end to end; a typed target can let others in later. Shafer chose (a) over (b) the monitoring inventory (`docs/bayesian-tdm-review/tdm-variability-inventory.md`) and (c) every drug a level could be entered for.
+3. **Uncertainty.** Decided, 2026-12-15: show a credible band around the patient's forecast, from the **Laplace approximation** -- the curvature of the Bayesian objective at the estimate gives the clearance/volume covariance, propagated to the curve. It reuses what the search already computes, so it is quick and adds no new fitting (the update itself gives only the most probable clearance and volume, step 4 of `docs/bayesian-tdm-review.md`). Its tails are approximate because it assumes the posterior is locally Gaussian in the log-parameters. **A help page must explain the band** (Shafer, 2026-12-15: "Be sure the Laplace Band is explained in the documentation"): what it is, that it comes from the curvature at the estimate, what it assumes, and that a narrow band is confidence in the forecast rather than in the patient. Shafer chose it over a sampled posterior (more faithful tails, slower) and over no band.
 4. **Warfarin and phenytoin.** Their update works today: warfarin's through the INR, phenytoin's through its saturable elimination. Suggest a schedule refuses both until step 2 of the review. Offer them in TDMEngineR for the update alone, or not at all until they can be scheduled?
 5. **Hosting.** Either of these:
    - shinyapps.io with tdmenginer.io as its custom domain, as gasenginer.io is. That shows the app in a frame, which is what broke reloads for Thomas Henthorn; the reload store answers it.
