@@ -44,7 +44,7 @@ Set `LITERATURE_CORPUS_CACHE` to a file name and the script keeps what PubMed re
   - flags for reviews, case reports and Koren;
   - its digest `card`, whether `papers/pending-work.csv` already asks for it, and whether nlmixr2lib transcribed it (`docs/nlmixr2lib/`).
 - **`coverage.csv`**: by drug and topic, how many records PubMed holds and how many have a card.
-- **`to-obtain.csv`**: the papers to get first, in tier order. These are population models, or records that score 5 or more, with no card and no case report.
+- **`to-obtain.csv`**: the papers to get first, in tier order. These are population models, or records that score 5 or more, with no card and no case report. A case report is one PubMed types as one, or whose title says "case report" or "a case of", since a recent record may not be typed yet.
 - **`nlmixr2lib.csv`**: every row of nlmixr2lib's lists (`docs/nlmixr2lib/`) that names a drug of the class. That is its models of the drug, with whether the card records the variability, and its interactions, genetic covariates, autoinduction, pharmacodynamic interactions and QT models. `inCorpus` says whether the PubMed search found the same paper. A paper it did not find is one the queries missed, worth checking by hand. `koren` marks a model whose reference names Gideon Koren (`docs/nlmixr2lib/koren-models.csv`): never obtained, never used.
 - **`summary.md`**: the counts, the nlmixr2lib lists, and the drug-by-topic table with cards in brackets.
 

@@ -22,6 +22,9 @@
 # is listed with koren = TRUE so that it is never obtained, never silently.
 
 suppressPackageStartupMessages(library(jsonlite))
+# Author names are written as UTF-8 whatever the session's locale: in the C
+# locale write.csv() wrote "Garc<c3><ad>a" (CodeRabbit on PR 1334).
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
 `%||%` <- function(a, b) if (is.null(a) || !length(a)) b else a
 args <- commandArgs(trailingOnly = TRUE)
 class <- if (length(args) >= 1) args[1] else "antiseizure"
@@ -117,7 +120,10 @@ TOPICS <- c(
   genetic = paste0("(pharmacogenetics[mh] OR pharmacogenomic*[tiab] OR polymorphism*[tiab] OR ",
                    "genotype*[tiab] OR allele*[tiab] OR ",
                    paste0(GENES[[class]] %||% "CYP3A5", "[tiab]", collapse = " OR "), ")"),
-  pregnancy = paste0(PK, " AND (pregnancy[mh] OR pregnan*[tiab] OR postpartum[tiab] OR lactation[tiab])"),
+  # pregnancy* and pregnant*, not pregnan*, which matches "pregnane X receptor"
+  # (CodeRabbit on PR 1334).
+  pregnancy = paste0(PK, " AND (pregnancy[mh] OR pregnancy*[tiab] OR pregnant*[tiab] OR ",
+                     "postpartum[tiab] OR lactation[tiab])"),
   pediatric = paste0(PK, " AND (infant[mh] OR child[mh] OR neonat*[tiab] OR pediatric*[tiab] OR ",
                      "paediatric*[tiab] OR adolescen*[tiab])"),
   elderly = paste0(PK, " AND (elderly[tiab] OR \"older adult*\"[tiab] OR geriatric*[tiab] OR \"aged, 80 and over\"[mh])"),
@@ -317,7 +323,10 @@ corpus <- data.frame(
   stringsAsFactors = FALSE)
 corpus <- merge(corpus, meta, by = "pmid", all.x = TRUE)
 corpus$review <- grepl("Review|Meta-Analysis|Systematic", corpus$pubtypes)
-corpus$caseReport <- grepl("Case Reports", corpus$pubtypes)
+# A case report by its publication type, or by its title where PubMed has not
+# yet indexed the type (CodeRabbit on PR 1334: nine reached to-obtain.csv).
+corpus$caseReport <- grepl("Case Reports", corpus$pubtypes) |
+  grepl("\\bcase reports?\\b|\\ba case of\\b", corpus$title, ignore.case = TRUE)
 corpus$card <- cards$stem[match(corpus$pmid, cards$pmid)]
 noCard <- is.na(corpus$card) & !is.na(corpus$doi)
 corpus$card[noCard] <- cards$stem[match(corpus$doi[noCard], cards$doi)]
@@ -330,7 +339,7 @@ cols <- c("pmid", "doi", "pmcid", "year", "firstAuthor", "title", "journal", "dr
           "tier", "score", "review", "caseReport", "koren", "card", "pendingWork", "nlmixr2lib", "pubtypes")
 corpus <- corpus[, cols]
 rownames(corpus) <- NULL
-utils::write.csv(corpus, file.path(outDir, "corpus.csv"), row.names = FALSE, na = "")
+utils::write.csv(corpus, file.path(outDir, "corpus.csv"), row.names = FALSE, na = "", fileEncoding = "UTF-8")
 
 # What nlmixr2lib holds for the class: every row of its lists that names one of
 # the class's drugs, as a model of the drug, a victim or perpetrator, a genetic
@@ -381,7 +390,7 @@ korenModels <- if (file.exists(korenFile)) read.csv(korenFile, stringsAsFactors 
 nlmixrClass$koren <- nlmixrClass$model %in% korenModels |
   grepl("\\bKoren G\\b|Gideon Koren", nlmixrClass$reference)
 rownames(nlmixrClass) <- NULL
-utils::write.csv(nlmixrClass, file.path(outDir, "nlmixr2lib.csv"), row.names = FALSE, na = "")
+utils::write.csv(nlmixrClass, file.path(outDir, "nlmixr2lib.csv"), row.names = FALSE, na = "", fileEncoding = "UTF-8")
 
 # By drug and topic: how many records PubMed holds, and how many have a card.
 carded <- hits$pmid %in% corpus$pmid[!is.na(corpus$card)]
@@ -398,7 +407,7 @@ utils::write.csv(coverage, file.path(outDir, "coverage.csv"), row.names = FALSE)
 toObtain <- corpus[is.na(corpus$card) & !corpus$koren & !corpus$caseReport &
                      (grepl("popPK", corpus$topics) | corpus$score >= 5), ]
 toObtain <- toObtain[order(toObtain$tier, -toObtain$score), ]
-utils::write.csv(toObtain, file.path(outDir, "to-obtain.csv"), row.names = FALSE, na = "")
+utils::write.csv(toObtain, file.path(outDir, "to-obtain.csv"), row.names = FALSE, na = "", fileEncoding = "UTF-8")
 
 today <- searchedOn
 md <- c(

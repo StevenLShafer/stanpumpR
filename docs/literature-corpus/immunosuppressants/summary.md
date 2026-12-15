@@ -6,12 +6,12 @@ indexing, not from reading, and a number enters stanpumpR only after it is read 
 
 ## Counts
 
-- Records: 15017, for 8 drugs. With a digest card: 20. In nlmixr2lib: 185. Reviews: 2224. Case reports: 1206.
+- Records: 15017, for 8 drugs. With a digest card: 20. In nlmixr2lib: 185. Reviews: 2224. Case reports: 1243.
 - Population models (`popPK`): 870, of which 18 have a card.
-- First to obtain (`to-obtain.csv`: a population model, or a score of 5 or more, with no card, no case report): 2238.
+- First to obtain (`to-obtain.csv`: a population model, or a score of 5 or more, with no card, no case report): 2232.
 - By Gideon Koren, listed and never to be used: 10.
-- To obtain by tier: tier 1 473, tier 2 359, tier 3 324, tier 4 781, tier 5 301. Tier 1 is a population model bearing on interactions, autoinduction or the patient; 2 any other population model; 3 autoinduction or enzyme kinetics; 4 interactions, genetics and special populations; 5 the rest. A review falls one tier.
-- With a free copy in PubMed Central: 755 of those to obtain.
+- To obtain by tier: tier 1 472, tier 2 359, tier 3 324, tier 4 778, tier 5 299. Tier 1 is a population model bearing on interactions, autoinduction or the patient; 2 any other population model; 3 autoinduction or enzyme kinetics; 4 interactions, genetics and special populations; 5 the rest. A review falls one tier.
+- With a free copy in PubMed Central: 750 of those to obtain.
 
 ## In nlmixr2lib
 
