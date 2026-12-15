@@ -94,3 +94,33 @@ test_that("a multi-dose pen or vial is measured", {
   gl <- ds[ds$drug == "insulinGlargine" & ds$status == "label", ]
   expect_true(all(gl$constraint == "measured"))
 })
+
+# CodeRabbit's review of PR 1331.
+test_that("a liquid-filled capsule is a whole unit, and a reconstituted oral suspension is measured", {
+  ds <- doseStrengthsTable()
+  cap <- ds[grepl("^CAPSULE", ds$dosage_form) & ds$status == "label", ]
+  expect_true(all(cap$constraint == "integer units"))
+  rec <- ds[grepl("FOR SUSPENSION|FOR SOLUTION", ds$dosage_form) & !grepl("^TABLET", ds$dosage_form) &
+              grepl("mL$", ds$per) & ds$route == "PO" & ds$status == "label", ]
+  expect_gt(nrow(rec), 0)
+  expect_true(all(rec$constraint == "measured"))
+})
+
+test_that("no product other than an oral one is called oral", {
+  ds <- doseStrengthsTable()
+  expect_false(any(grepl("oral", ds$label[ds$route != "PO"])))
+})
+
+test_that("regular insulin is regular insulin, not NPH, a premix or U-500", {
+  ds <- doseStrengthsTable()
+  reg <- ds[ds$drug == "insulinRegular" & ds$route == "SC" & ds$status == "label", ]
+  expect_gt(nrow(reg), 0)
+  expect_false(any(grepl("70/30|U-500|SUSPENSION", toupper(paste(reg$product, reg$dosage_form)))))
+})
+
+test_that("no text field carries a line break or a run of spaces, and nothing failed to download", {
+  ds <- doseStrengthsTable()
+  txt <- unlist(ds[, c("label", "product", "strength", "substance")])
+  expect_false(any(grepl("\\s{2,}|\n", txt)))
+  expect_false(any(ds$status == "fetch_failed"))
+})

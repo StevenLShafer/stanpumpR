@@ -27,8 +27,10 @@
 # `max_dose` is left blank; a pen's dial increment (1 or 0.5 U) is not in the product data either.  Whether a
 # label permits splitting a scored tablet is in its text; `divisible` here is the score count and the form only.
 #
-# Rerun:  Rscript data-raw/doseStrengths.R      (network: api.fda.gov and dailymed.nlm.nih.gov; SPLs are cached
-# under DOSE_STRENGTHS_CACHE, default %LOCALAPPDATA%/stanpumpR-spl-cache, so a rerun downloads only what changed)
+# Rerun:  Rscript data-raw/doseStrengths.R [--refresh]   (network: api.fda.gov and dailymed.nlm.nih.gov).  Every
+# response is cached under DOSE_STRENGTHS_CACHE (default %LOCALAPPDATA%/stanpumpR-spl-cache) and reused for
+# DOSE_STRENGTHS_MAX_AGE_DAYS (default 30); --refresh downloads everything again.  A request that fails is never read
+# as "no product": the route is written `fetch_failed`, the failures are listed, and the script exits with status 1.
 
 `%||%` <- function(a, b) if (is.null(a)) b else a
 
@@ -85,6 +87,10 @@ SPL_ROUTE <- c(ORAL = "PO", ENTERAL = "PO", "PERCUTANEOUS ENDOSCOPIC GASTROSTOMY
 formClass <- function(form) {
   f <- toupper(form)
   if (grepl("INJECTION|INJECTABLE", f)) return("injection")
+  # a capsule or tablet is a whole unit whatever it holds ("CAPSULE, LIQUID FILLED"; CodeRabbit, PR #1331)
+  if (grepl("^(CAPSULE|TABLET)", f))
+    return(if (grepl("EXTENDED RELEASE|PROLONGED|SUSTAINED", f)) "extended" else
+           if (grepl("DELAYED RELEASE|ENTERIC", f)) "delayed" else "immediate")
   if (grepl("EXTENDED RELEASE|PROLONGED|SUSTAINED", f)) return("extended")
   if (grepl("DELAYED RELEASE|ENTERIC", f)) return("delayed")
   if (grepl("SOLUTION|SUSPENSION|ELIXIR|SYRUP|LIQUID|EMULSION|CONCENTRATE|DROPS", f) &&
@@ -93,12 +99,23 @@ formClass <- function(form) {
 }
 
 # ------------------------------------------------------------------ network, cached
+REFRESH <- "--refresh" %in% commandArgs(trailingOnly = TRUE)
+MAX_AGE_DAYS <- as.numeric(Sys.getenv("DOSE_STRENGTHS_MAX_AGE_DAYS", "30"))
+failures <- character(0)       # every request that failed; a route searched while one failed is `fetch_failed`
 getCached <- function(url, file) {
   path <- file.path(cache, file)
-  if (!file.exists(path) || file.size(path) == 0) {
-    ok <- tryCatch({ utils::download.file(url, path, quiet = TRUE, mode = "wb"); TRUE },
-                   error = function(e) FALSE, warning = function(w) FALSE)
-    if (!ok) { unlink(path); return(NULL) }
+  stale <- !file.exists(path) || file.size(path) == 0 || REFRESH ||
+    difftime(Sys.time(), file.mtime(path), units = "days") > MAX_AGE_DAYS
+  if (stale) {
+    status <- tryCatch({ utils::download.file(url, paste0(path, ".part"), quiet = TRUE, mode = "wb"); "ok" },
+                       error = function(e) conditionMessage(e), warning = function(w) conditionMessage(w))
+    if (!identical(status, "ok")) {
+      unlink(paste0(path, ".part"))
+      # openFDA answers a search with no hits with HTTP 404; that is an empty result, not a failure
+      if (!grepl("404", status)) failures <<- c(failures, sprintf("%s (%s)", url, status))
+      return(NULL)
+    }
+    file.rename(paste0(path, ".part"), path)
     Sys.sleep(0.25)                      # openFDA allows 240 requests a minute without a key
   }
   path
@@ -164,6 +181,7 @@ setidForApplication <- function(app) {
   list(setid = d[[which.max(v)]]$setid, generic = character(0))
 }
 
+squish <- function(x) gsub("\\s+", " ", trimws(x))
 UNIT_NAMES <- c(ug = "mcg", meq = "mEq", "[iU]" = "U", "[IU]" = "IU")
 unitName <- function(u) if (!is.na(u) && u %in% names(UNIT_NAMES)) unname(UNIT_NAMES[u]) else u
 
@@ -189,10 +207,10 @@ splProducts <- function(setid) {
       one <- lapply(ings, function(ing) {
         num <- xml_find_first(ing, "./v:quantity/v:numerator", ns)
         den <- xml_find_first(ing, "./v:quantity/v:denominator", ns)
-        list(substance = xml_text(xml_find_first(ing, "./v:ingredientSubstance/v:name", ns)),
-             moiety = xml_text(xml_find_first(ing, ".//v:activeMoiety/v:activeMoiety/v:name", ns)),
+        list(substance = squish(xml_text(xml_find_first(ing, "./v:ingredientSubstance/v:name", ns))),
+             moiety = squish(xml_text(xml_find_first(ing, ".//v:activeMoiety/v:activeMoiety/v:name", ns))),
              basis = xml_attr(ing, "classCode"),
-             value = xml_attr(num, "value"), unit = unitName(xml_attr(num, "unit")),
+             value = squish(xml_attr(num, "value")), unit = unitName(xml_attr(num, "unit")),
              perValue = xml_attr(den, "value"), perUnit = xml_attr(den, "unit"))
       })
       score <- xml_attr(xml_find_first(mp, ".//v:characteristic[v:code/@code='SPLSCORE']/v:value", ns), "value")
@@ -202,13 +220,33 @@ splProducts <- function(setid) {
       volume <- if (!inherits(vol, "xml_missing") && tolower(xml_attr(vol, "unit") %||% "") == "ml")
         suppressWarnings(as.numeric(xml_attr(vol, "value"))) else NA_real_
       out[[length(out) + 1]] <- list(
-        product = xml_text(xml_find_first(pr, "./v:name", ns)),
+        product = squish(paste(xml_text(xml_find_all(xml_find_first(pr, "./v:name", ns), ".//text()")), collapse = " ")),
         form = xml_attr(xml_find_first(pr, "./v:formCode", ns), "displayName"),
         route = route, part = j > 1, score = score, package = paste(pkg[!is.na(pkg)], collapse = "; "), volume = volume,
         ingredients = one)
     }
   }
   list(version = version, products = out)
+}
+
+# Products a drug's model is NOT (CodeRabbit, PR #1331): the ingredient alone does not tell regular insulin from
+# NPH or a premix, all "insulin human".  `require` and `exclude` are matched against the product name and form.
+PRODUCT_RULES <- list(
+  insulinRegular = list(require = "SOLUTION", exclude = "U-500|70/30|50/50|75/25"),
+  insulinRegularU500 = list(require = "U-500"),
+  insulinNPH = list(require = "SUSPENSION", exclude = "70/30|50/50|75/25"),
+  insulinHumanMix70 = list(require = "70/30"),
+  insulinLispro = list(require = "SOLUTION", exclude = "MIX|50/50|75/25"),
+  insulinLisproMix75 = list(require = "75/25"),
+  insulinLisproMix50 = list(require = "50/50"),
+  insulinAspart = list(require = "SOLUTION", exclude = "MIX|70/30"),
+  insulinGlargine = list(require = "SOLUTION"),
+  insulinDegludec = list(require = "SOLUTION"))
+productAllowed <- function(drug, p) {
+  r <- PRODUCT_RULES[[drug]]
+  if (is.null(r)) return(TRUE)
+  txt <- toupper(paste(p$product, p$form))
+  (is.null(r$require) || grepl(r$require, txt)) && (is.null(r$exclude) || !grepl(r$exclude, txt))
 }
 
 # A short name a clinician recognises, for the pick list Suggest a schedule will show (Shafer, 2026-12-15: "we will
@@ -218,6 +256,8 @@ shortForm <- function(form) {
   f <- tolower(form)
   mod <- if (grepl("extended release", f)) "ER " else if (grepl("delayed release", f)) "DR " else
     if (grepl("orally disintegrating", f)) "orally disintegrating " else if (grepl("chewable", f)) "chewable " else ""
+  if (grepl("for suspension|for solution", f) && !grepl("^tablet", f))
+    return(if (grepl("for solution", f)) "oral solution (reconstituted)" else "oral suspension (reconstituted)")
   base <- sub(",.*$", "", f)
   if (nzchar(mod) && grepl(trimws(mod), base, fixed = TRUE)) mod <- ""
   base <- switch(base,
@@ -237,7 +277,7 @@ doseLabel <- function(strength, sunit, per, form, score, liquid, names = charact
   } else paste(paste(v, u), collapse = " + ")
   perv <- strsplit(per, " ")[[1]]
   sf <- shortForm(form)
-  if (route == "IN") sf <- if (grepl("SPRAY", toupper(form))) "nasal spray" else "nasal device"
+  if (route == "IN") sf <- if (grepl("SPRAY", toupper(form))) "nasal spray" else if (liquid) "nasal solution" else "nasal device"
   if (route != "PO") sf <- sub("^oral ", "", sf)
   if (liquid) return(sprintf("%s/%s%s %s", num, if (perv[1] == "1") "" else paste0(perv[1], " "), perv[2], sf))
   if (length(perv) == 2 && toupper(perv[2]) %in% c("ML", "L") )
@@ -327,12 +367,17 @@ for (i in seq_len(nrow(dd))) {
   for (rt in nonIV) {
     rtUnits <- units[vapply(units, unitRoute, "") == rt]
     found <- 0
+    failedBefore <- length(failures)
     emit <- function(sid, s, how, allowMulti) {
       n <- 0
       for (p in s$products) {
-        spr <- unname(SPL_ROUTE[toupper(p$route)])
+        # "PARENTERAL" (Humulin R) is any of the injection routes
+        rts <- toupper(p$route)
+        if ("PARENTERAL" %in% rts) rts <- c(setdiff(rts, "PARENTERAL"), "SUBCUTANEOUS", "INTRAMUSCULAR", "INTRAVENOUS")
+        spr <- unname(SPL_ROUTE[rts])
         if (!rt %in% spr) next
         if (length(p$ingredients) > 1 && !allowMulti) next
+        if (!productAllowed(drug, p)) next
         if (drug %in% COMBINATIONS) {
           # a kit's part that holds none of the components the product is dosed in (Paxlovid's ritonavir tablet;
           # Paxlovid is entered in mg of nirmatrelvir) is not a dose of it
@@ -365,10 +410,19 @@ for (i in seq_len(nrow(dd))) {
           whole <- !multi && (single || deviceForm || grepl("EXTENDED RELEASE", toupper(p$form)) ||
                               !(perMl && perv[1] == "1"))
           liquid <- !whole
+        } else if (rt == "IN") {
+          # a nasal spray or a single-use nasal device is a whole unit; a solution from a bottle (cocaine's) is measured
+          whole <- grepl("SPRAY|INHALANT", toupper(p$form)) || grepl("SPRAY|APPLICATOR|SINGLE-USE|SINGLE-DOSE|UNIT-DOSE|DEVICE", pk)
+          liquid <- !whole
         } else {
-          liquid <- rt == "PO" && fc == "liquid"
+          # an oral liquid is measured, and so is a powder or granules reconstituted to a strength per mL; a packet
+          # or sachet with a strength of its own is a whole unit (CodeRabbit, PR #1331)
+          liquid <- rt == "PO" && (fc == "liquid" ||
+            (grepl("FOR SUSPENSION|FOR SOLUTION|POWDER|GRANULE", toupper(p$form)) && !grepl("^TABLET", toupper(p$form)) && perMl))
           whole <- !liquid
         }
+        # a regional block is drawn by volume from the vial, whatever the vial holds
+        if (rt == "RA" && fc == "injection") { liquid <- TRUE; whole <- FALSE }
         strength <- paste(vapply(ing, function(g) cleanNum(g$value), ""), collapse = " + ")
         sunit <- paste(unique(vapply(ing, function(g) cleanNum(g$unit), "")), collapse = " + ")
         per <- paste0(cleanNum(ing[[1]]$perValue), " ", cleanNum(ing[[1]]$perUnit))
@@ -417,7 +471,8 @@ for (i in seq_len(nrow(dd))) {
         # is marketed where the brand has gone (metronidazole's tablets)
         single <- vapply(ranked, function(r) !any(grepl(" AND |,", unlist(r$openfda$generic_name))), TRUE)
         use <- if (allowMulti) ranked else ranked[single]
-        for (r in head(use, 10)) {
+        # a drug with product rules (regular insulin among NPH and the premixes) looks further down the list
+        for (r in head(use, if (is.null(PRODUCT_RULES[[drug]])) 10 else 60)) {
           apps <- unlist(r$openfda$application_number)
           for (sidUse in unique(c(if (length(apps)) setidsForApplication(apps[1]), r$set_id))) {
             s <- splProducts(sidUse)
@@ -440,7 +495,8 @@ for (i in seq_len(nrow(dd))) {
       if (found) break
     }
     if (found == 0)
-      addRow(drug = drug, route = rt, dose_units = paste(rtUnits, collapse = " | "), status = "label_not_obtained",
+      addRow(drug = drug, route = rt, dose_units = paste(rtUnits, collapse = " | "),
+             status = if (length(failures) > failedBefore) "fetch_failed" else "label_not_obtained",
              label = "", constraint = "", dosage_form = "", product = "", strength = "", strength_unit = "", per = "",
              substance = "", basis = "", scored = "", divisible = "", increment = "", max_dose = "", setid = "",
              spl_version = "", label_file = "", source = "", package = "",
@@ -456,5 +512,11 @@ out <- out[!duplicated(out[, c("drug", "route", "status", "dosage_form", "streng
 out <- out[out$status != "label" | !duplicated(out[, c("drug", "route", "label")]), ]
 out <- out[order(out$drug, out$route, out$dosage_form, suppressWarnings(as.numeric(sub(" .*", "", out$strength)))), ]
 write.csv(out, file.path(root, "inst/extdata/doseStrengths.csv"), row.names = FALSE, na = "")
-cat(sprintf("doseStrengths.csv: %d rows, %d drugs; %d rows label_not_obtained\n",
-            nrow(out), length(unique(out$drug)), sum(out$status == "label_not_obtained")))
+cat(sprintf("doseStrengths.csv: %d rows, %d drugs; %d rows label_not_obtained, %d fetch_failed\n",
+            nrow(out), length(unique(out$drug)), sum(out$status == "label_not_obtained"),
+            sum(out$status == "fetch_failed")))
+if (length(failures)) {
+  cat(sprintf("%d request(s) failed; rerun before committing:\n", length(failures)))
+  cat(paste0("  ", unique(failures), "\n"), sep = "")
+  quit(status = 1)
+}
