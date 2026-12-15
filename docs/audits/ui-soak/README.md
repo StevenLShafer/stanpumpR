@@ -181,6 +181,32 @@ so a count that cannot be read refuses the key, and section 8's checks 37 to
 43 would not have run for any auditor. Fifteen reviews would have discovered
 one configuration fault.
 
+**Which failure, though, decides what happened** (2026-12-15; the distinction
+was missed here and in a reply to Shafer, and it is not academic, the key
+being live):
+
+- **Credentials present, the count fails** --- `paperReviewSharedKeyAdmit()`
+  refuses with `shared_unverified` (`R/paper-review-usage.R:352`). Fails
+  closed, as written above.
+- **Credentials absent** --- `paperReviewMailConfigured()` is FALSE, and the
+  admission takes an early return to THIS PROCESS's own tally (`:342`),
+  admitting reviews until that one process reaches 200. **The monthly cap is
+  then not enforced across processes at all**, and the key is spendable. Not
+  closed; wide open, per worker.
+
+**So the displayed message and the deployment's present configuration cannot
+both be explained by "no credentials"**: absent credentials give no message
+and an open key, where the auditors saw a message and could not use the key.
+The reading that fits every observation is that the variables WERE set at the
+time of the audit, **with the account password** --- `mailConfigured` TRUE,
+IMAP attempted, AUTH denied, the promise rejects, the tab says "could not be
+counted", admission fails closed, checks 37 to 43 never run. That is exactly
+what mailcheck reproduced on 2026-12-15 when first given that password. It
+would also mean the variables were removed between the audit and 2026-12-15,
+which nothing here records. **Stated as the leading hypothesis and not as a
+finding**: what would settle it is the deployment's own log from 2026-12-11,
+or its settings history if Connect Cloud keeps one.
+
 > **CORRECTION, 2026-12-14. The paragraphs below were wrong, and the error is
 > instructive enough to keep rather than delete.** Posit Support (Autumn
 > Infandino, ticket #135999) replied within fifteen minutes of being asked:
@@ -206,6 +232,70 @@ one configuration fault.
 >
 > Read what follows as the reasoning of the day, now known to be unsound at
 > its conclusion.
+
+> **RESOLVED, 2026-12-15, by running the probes rather than reasoning about
+> them.** `mailcheck` was published to Connect Cloud as a repository of its
+> own (`StevenLShafer/mailcheck`, root `app.R`) and run there. Every rung:
+>
+> ```
+> HTTPS (control)                    OK    status 204
+> TCP smtp.gmail.com:587             OK    220 smtp.gmail.com ESMTP ...
+> TCP imap.gmail.com:993             OK    connected
+> TCP smtp.gmail.com:25 (control)    FAIL  135.66s, cannot be opened
+> TLS imaps://imap.gmail.com:993     OK    certificate verified
+> TLS smtps://smtp.gmail.com:465     OK    certificate verified
+> SMTP login on 587                  OK    status 214; authenticated
+> IMAP count, as stanpumpR makes it  OK    counted 2 usage message(s) in
+>                                          [Gmail]/Sent Mail since 01-Dec-2026
+> ```
+>
+> **Connect Cloud runs stanpumpR's whole mail path, counter included.** Only
+> 25 is blocked, exactly as Posit documents, and stanpumpR never uses it.
+>
+> **The cause was two faults, neither of them the host.** First, the
+> deployment the auditors read (content `01a26167-f2e6-6dc0-eece-63fc29b6bcab`)
+> **has no `STANPUMPR_EMAIL_USERNAME` and no `STANPUMPR_EMAIL_PASSWORD`, and
+> never did** --- its seven secrets are the Anthropic key, the deploy notice,
+> the gas engine URL, the shared-key switch, the self test, the idle seconds
+> and the title. Connect Cloud publishes from git, where `config.yml` is not,
+> so with no variables there are no credentials and `emailAvailable()` is
+> FALSE. **So the sentence above about credentials "typed into the content
+> environment by hand" is itself wrong**: they were never entered at all, and
+> the A/B differed by their presence, not their formatting.
+>
+> **What the missing credentials do NOT explain is the message the auditors
+> saw** (CodeRabbit on PR 1343, checked against the code and upheld). With no
+> credentials `paperReviewMailConfigured()` is FALSE, and both the admission
+> check and the display take an early return to this process's own tally
+> (`paperReviewSharedKeyRemaining()`, `R/paper-review-usage.R:417`): no IMAP
+> is attempted, no promise rejects, and `x$error` is never TRUE, so "This
+> month's reviews could not be counted just now" is not reached. The obvious
+> rescue --- that the code was different in December --- does not hold either:
+> that early return has been there since `a1d82990`, 2026-11-17, three weeks
+> before the audit.
+>
+> **So the cause of the displayed message is not established, and this file
+> should not pretend otherwise.** Two things are established: the deployment
+> has no mail credentials, and Connect Cloud's mail path works. What would
+> settle the rest is the deployment's own log from 2026-12-11, or supplying
+> the credentials and seeing whether the message returns. Recorded as open
+> rather than closed, which is the whole lesson of the entry above.
+>
+> Second, when credentials were finally supplied they were the ACCOUNT
+> password, and Gmail denied both services at AUTH in a third of a second.
+> **An app password cannot sign in to mail.google.com**, so a value that logs
+> into the web interface is by that fact not one; Google has refused account
+> passwords for SMTP since removing less-secure-app access in 2022, and App
+> Passwords require 2-Step Verification, so turning 2SV off would have removed
+> the only mechanism that works. A generated 16-character app password
+> authenticated first time.
+>
+> **What the episode cost**: a wrong cause recorded in this file, a help page,
+> a decision and two support tickets; `email_enabled` built to withdraw a
+> feature that was never broken (the switch is sound and stays, defaulting
+> TRUE, and nothing in the repository disables mail); and a vendor asked to
+> open a port that was already open. What it needed was the twenty minutes of
+> probing that a single failure had been taken to stand in for.
 
 **The cause is the host, not the credentials**, established by an A/B with
 everything else held constant. Production on shinyapps.io runs the same
