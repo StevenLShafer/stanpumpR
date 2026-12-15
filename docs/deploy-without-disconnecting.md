@@ -206,10 +206,12 @@ item's Source settings settle it.
   bounds the failure window: every figure there is the duration of a deploy
   step or of a whole run, and neither contains it.
 
-  **On Connect Cloud it can be had for nothing.** The duplicate stanpumpR
-  content item published in error on 2026-12-14 has no users and auto-publish
-  off: republish it and poll it. A real measurement on the host we are moving
-  to, disturbing no one.
+  **On Connect Cloud it can be had for nothing.** `mailcheck` is deployed
+  there with no users and auto-publish off: republish it and poll it. A real
+  measurement on the host we are moving to, disturbing no one. (The duplicate
+  stanpumpR item published in error on 2026-12-14 was the apparatus named
+  here until it was deleted on 2026-12-15, having been confirmed to hold no
+  secrets.)
 
   **On shinyapps.io it cannot**, which is the asymmetry to state rather than
   work around: the only stanpumpR there is production, and measuring the

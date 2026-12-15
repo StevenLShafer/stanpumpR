@@ -207,6 +207,53 @@ one configuration fault.
 > Read what follows as the reasoning of the day, now known to be unsound at
 > its conclusion.
 
+> **RESOLVED, 2026-12-15, by running the probes rather than reasoning about
+> them.** `mailcheck` was published to Connect Cloud as a repository of its
+> own (`StevenLShafer/mailcheck`, root `app.R`) and run there. Every rung:
+>
+> ```
+> HTTPS (control)                    OK    status 204
+> TCP smtp.gmail.com:587             OK    220 smtp.gmail.com ESMTP ...
+> TCP imap.gmail.com:993             OK    connected
+> TCP smtp.gmail.com:25 (control)    FAIL  135.66s, cannot be opened
+> TLS imaps://imap.gmail.com:993     OK    certificate verified
+> TLS smtps://smtp.gmail.com:465     OK    certificate verified
+> SMTP login on 587                  OK    status 214; authenticated
+> IMAP count, as stanpumpR makes it  OK    counted 2 usage message(s) in
+>                                          [Gmail]/Sent Mail since 01-Dec-2026
+> ```
+>
+> **Connect Cloud runs stanpumpR's whole mail path, counter included.** Only
+> 25 is blocked, exactly as Posit documents, and stanpumpR never uses it.
+>
+> **The cause was two faults, neither of them the host.** First, the
+> deployment the auditors read (content `01a26167-f2e6-6dc0-eece-63fc29b6bcab`)
+> **has no `STANPUMPR_EMAIL_USERNAME` and no `STANPUMPR_EMAIL_PASSWORD`, and
+> never did** --- its seven secrets are the Anthropic key, the deploy notice,
+> the gas engine URL, the shared-key switch, the self test, the idle seconds
+> and the title. Connect Cloud publishes from git, where `config.yml` is not,
+> so with no variables there are no credentials, `emailAvailable()` is FALSE
+> and the counter has nothing to authenticate with. That alone produces the
+> symptom. **So the sentence above about credentials "typed into the content
+> environment by hand" is itself wrong**: they were never entered at all, and
+> the A/B differed by their presence, not their formatting.
+>
+> Second, when credentials were finally supplied they were the ACCOUNT
+> password, and Gmail denied both services at AUTH in a third of a second.
+> **An app password cannot sign in to mail.google.com**, so a value that logs
+> into the web interface is by that fact not one; Google has refused account
+> passwords for SMTP since removing less-secure-app access in 2022, and App
+> Passwords require 2-Step Verification, so turning 2SV off would have removed
+> the only mechanism that works. A generated 16-character app password
+> authenticated first time.
+>
+> **What the episode cost**: a wrong cause recorded in this file, a help page,
+> a decision and two support tickets; `email_enabled` built to withdraw a
+> feature that was never broken (the switch is sound and stays, defaulting
+> TRUE, and nothing in the repository disables mail); and a vendor asked to
+> open a port that was already open. What it needed was the twenty minutes of
+> probing that a single failure had been taken to stand in for.
+
 **The cause is the host, not the credentials**, established by an A/B with
 everything else held constant. Production on shinyapps.io runs the same
 counter against the same Gmail account, the same `[Gmail]/Sent Mail` and the
