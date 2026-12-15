@@ -181,6 +181,32 @@ so a count that cannot be read refuses the key, and section 8's checks 37 to
 43 would not have run for any auditor. Fifteen reviews would have discovered
 one configuration fault.
 
+**Which failure, though, decides what happened** (2026-12-15; the distinction
+was missed here and in a reply to Shafer, and it is not academic, the key
+being live):
+
+- **Credentials present, the count fails** --- `paperReviewSharedKeyAdmit()`
+  refuses with `shared_unverified` (`R/paper-review-usage.R:352`). Fails
+  closed, as written above.
+- **Credentials absent** --- `paperReviewMailConfigured()` is FALSE, and the
+  admission takes an early return to THIS PROCESS's own tally (`:342`),
+  admitting reviews until that one process reaches 200. **The monthly cap is
+  then not enforced across processes at all**, and the key is spendable. Not
+  closed; wide open, per worker.
+
+**So the displayed message and the deployment's present configuration cannot
+both be explained by "no credentials"**: absent credentials give no message
+and an open key, where the auditors saw a message and could not use the key.
+The reading that fits every observation is that the variables WERE set at the
+time of the audit, **with the account password** --- `mailConfigured` TRUE,
+IMAP attempted, AUTH denied, the promise rejects, the tab says "could not be
+counted", admission fails closed, checks 37 to 43 never run. That is exactly
+what mailcheck reproduced on 2026-12-15 when first given that password. It
+would also mean the variables were removed between the audit and 2026-12-15,
+which nothing here records. **Stated as the leading hypothesis and not as a
+finding**: what would settle it is the deployment's own log from 2026-12-11,
+or its settings history if Connect Cloud keeps one.
+
 > **CORRECTION, 2026-12-14. The paragraphs below were wrong, and the error is
 > instructive enough to keep rather than delete.** Posit Support (Autumn
 > Infandino, ticket #135999) replied within fifteen minutes of being asked:
