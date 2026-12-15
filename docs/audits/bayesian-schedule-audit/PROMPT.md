@@ -59,7 +59,7 @@ All times inside the code are minutes. The PK sets hold clearances in L/min and 
 - **Levels set aside.** These levels are not used, and the app says so: a level at or before the first dose above 0, one after the end of the plot, and one where the model predicts no drug.
 - **A dose at a level's own time** is counted in the level.
 - **Target-controlled infusions.** A drug given by target-controlled infusion keeps the pump rates the library's model computes (`tciModel`). The update changes the patient, never what the pump delivered.
-- **Physiology sliders.** The fit is made at normal physiology, and the sliders are applied to the fitted patient afterwards (`bayesianAtPhysiology()`).
+- **Physiology sliders.** The fit is made at normal physiology, and the sliders are applied to the fitted patient afterwards, on the plot only (`bayesianAtPhysiology()`). The measured levels already reflect the patient's physiology, so a slider applied in the fit would count it twice.
 - **Reuse.** Fits are keyed (`bayesianFitTables()`, the `key` in `bayesianUpdateDrugs()`) and reused while the inputs are unchanged.
 
 ### 1.2 Suggest a schedule (`R/tdm-schedule.R`, `tdmSchedule()`)
@@ -101,6 +101,8 @@ The dose may change only where a level is drawn: at the start, then once per tim
 3. A search that stops at its node limit (200,000) is marked unproven. It is then run again, seeded with the schedules found at each larger slider cost.
 
 **When to take the next level.** `tdmScheduleNextLevel()` suggests it by a stated sample rule.
+
+**The patient.** The schedule is computed for the patient the levels found (with none, the model's patient for the covariates), at normal physiology, whatever the physiology sliders say (`scheduleDrugs()` in `app_server()`).
 
 ### 1.3 The documents
 
@@ -170,7 +172,7 @@ Is each rule applied where the code says, and what does each do to the estimate 
 - Find an input that changes a prediction at a measured time and leaves the key unchanged (a stale fit).
 - Or find one that changes the key and no prediction (a wasted refit).
 
-**B7. Target-controlled infusions and physiology.** Are the pump's rates the library model's everywhere they should be:
+**B7. Target-controlled infusions and physiology.** Do the physiology sliders reach the fit or the schedule by any path (a physiology event, a rebuilt parent, the population companion, the TCI model, the schedule's patient), or do they stay on the plot? Are the pump's rates the library model's everywhere they should be:
 - in the fit;
 - in the drawn drug;
 - in a parent rebuilt for its metabolite;
@@ -348,7 +350,7 @@ If you believe a settled choice is wrong, put the argument in a separate section
 - One generic prior for every drug: 35% on clearance, 35% on volume and 23% within-patient. All are log-normal; the factors are independent; the residual is proportional, with no additive part. Drug-specific priors are a recorded gap.
 - A MAP point estimate, with no posterior spread shown.
 - The search starts from the model (`eta = 0`), within 20-fold either way, with 30 seconds for all drugs together.
-- The fit is made at normal physiology, with the sliders applied afterwards. A TCI pump runs on the library's model.
+- The physiology sliders reach neither the fit nor the schedule: the fit and the schedule are made at normal physiology, and the sliders are applied afterwards to the plot only, as a what-if. The levels already reflect the patient's physiology, every function of it, so a slider in the fit or the schedule would count it twice (Shafer, 2026-12-15). A TCI pump runs on the library's model.
 - These levels are set aside, and the app says so: at or before the first dose above 0, after the plot's end, and where the model predicts no drug. A dose at a level's own time is in the level.
 - Phase 1 refuses nonlinear drugs. Phenytoin and warfarin wait.
 - Overdose and underdose are equally bad (a symmetric band). Loading is judged one-sided before the reach-by time.

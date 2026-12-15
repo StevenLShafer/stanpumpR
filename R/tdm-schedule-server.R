@@ -193,16 +193,20 @@ tdmScheduleLevelsFirst <- function(units)
 #' @param input,output,session the app's
 #' @param app a list of the app's reactives and functions: doseTable,
 #'   doseTableDraft, commitDoseTable, doseTableFormat, referenceFor,
-#'   doseTableIV, eventTableClean, bayesUpdate, observations, drugDefaults,
+#'   doseTableIV, eventTableClean, scheduleDrugs, physiologyOffNormal,
+#'   observations, drugDefaults,
 #'   simulationBlocked, plotMaximum, antiseizureInteractions, hypoxiaStop
 #' @noRd
 tdmScheduleServer <- function(input, output, session, app)
 {
   suggestion <- reactiveVal(NULL)
 
-  # The drug list the plot draws, or NULL while it cannot be built
+  # The drug list a schedule is for, or NULL while it cannot be built: the
+  # patient the measured levels found, at normal physiology, since the
+  # Physiology panel does not reach monitoring (scheduleDrugs() in
+  # app_server(); Steven L. Shafer, 2026-12-15, "Schedule ignores sliders")
   currentDrugs <- function() {
-    tryCatch(app$bayesUpdate()$drugs, shiny.silent.error = function(e) NULL,
+    tryCatch(app$scheduleDrugs(), shiny.silent.error = function(e) NULL,
              error = function(e) NULL)
   }
 
@@ -455,6 +459,8 @@ tdmScheduleServer <- function(input, output, session, app)
     suggestion(list(result = result, drug = drug, start = entries$start, entries = entries,
                     table = app$doseTable(), format = entries$format,
                     observations = obs, pk = drugs[[drug]]$PK,
+                    physiologyOff = isTRUE(tryCatch(app$physiologyOffNormal(),
+                                                    error = function(e) FALSE)),
                     reference = entries$reference, levels = obs[as.character(obs$Drug) == drug, ]))
   })
 
@@ -490,6 +496,7 @@ tdmScheduleServer <- function(input, output, session, app)
                        bayesTimeLabel(r$steadyTime, format, s$reference))
              else ".")),
       if (length(r$notes)) tags$p(class = "small text-muted", paste(r$notes, collapse = " ")),
+      if (isTRUE(s$physiologyOff)) tags$p(class = "small text-muted", TDM_SCHEDULE_PHYSIOLOGY_NOTE),
       # Offered, not given: often the clinician knows (Shafer, 2026-12-12)
       checkboxInput("tdmScheduleNextLevel", "Suggest when to take the next level", FALSE),
       uiOutput("tdmScheduleNextLevelText"),

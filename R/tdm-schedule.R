@@ -7,9 +7,14 @@
 # cannot serve drug monitoring and what is left for later phases.  Tests
 # tests/testthat/test-tdm-schedule.R.
 #
-# The patient is the one the plot draws: the drug list as the Bayesian update
-# left it (the individual where levels were entered, the model's drug where
-# none were), with the physiology and clinical events in force.  The doses
+# The patient is the one the measured levels found: the drug list as the
+# Bayesian update left it (the individual where levels were entered, the
+# model's drug for the patient's covariates where none were), with the
+# clinical events in force, at normal physiology.  The physiology sliders do
+# not reach it (Steven L. Shafer, 2026-12-15, "Schedule ignores sliders"):
+# the levels already reflect the patient's physiology, every function of it
+# ("That applies to all functions, not just renal clearance"), so a slider
+# would count it twice.  The app passes it as scheduleDrugs() in app_server().  The doses
 # already given are kept.  From a start time at or after the drug's last
 # level, the schedule is a series of SEGMENTS, each one row of the dose table
 # in one unit, its dose running until the next segment's row: a rate unit

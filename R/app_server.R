@@ -2442,6 +2442,26 @@ app_server <- function(input, output, session) {
     }, name = "drugs() reactive")
   })
 
+  # The patient a schedule is suggested for: the one the measured levels
+  # found (with none, the model's patient for these covariates), at normal
+  # physiology.  The Physiology panel is a what-if on the plot's prediction
+  # and does not reach monitoring: the fit ignores it (bayesUpdate()), and
+  # so does the schedule.  Steven L. Shafer, 2026-12-15: "the physiology do
+  # not influence TDM. The measured levels reflect the patients physiology. A
+  # physician can twiddle the sliders to see how physiology affects the
+  # prediction. However, the prior is the PK model only adjusted for patient
+  # covariates", then "physiology sliders", and, asked whether Suggest a
+  # schedule should ignore them too, "Schedule ignores sliders"; "That
+  # applies to all functions, not just renal clearance".
+  physiologyOffNormal <- function()
+    !(physiologyIsNormal(physiology()) && nrow(physiologyEvents()) == 0)
+  scheduleDrugs <- function() {
+    update <- bayesUpdate()
+    if (!is.null(update$normalDrugs)) return(update$normalDrugs)
+    if (!physiologyOffNormal()) return(update$drugs)
+    drugPK(doseTableIV(), normalPhysiology = TRUE)
+  }
+
   # Suggest a schedule, from the Bayesian Updating panel (R/tdm-schedule.R,
   # R/tdm-schedule-server.R; docs/tdm-dose-schedule.md): each read when the
   # dialog acts, never here
@@ -2453,7 +2473,8 @@ app_server <- function(input, output, session) {
     referenceFor = function(format) referenceFor(format),
     doseTableIV = function() doseTableIV(),
     eventTableClean = function() eventTableClean(),
-    bayesUpdate = function() bayesUpdate(),
+    scheduleDrugs = function() scheduleDrugs(),
+    physiologyOffNormal = function() physiologyOffNormal(),
     observations = function() bayes$observations(),
     drugDefaults = function() drugDefaults(),
     simulationBlocked = function() simulationBlocked(),

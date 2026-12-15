@@ -42,7 +42,9 @@ A clinician who has entered levels opens **Suggest a schedule** from the Bayesia
 
 The tool finds the doses, rounds them to practical steps, and shows the schedule and its predicted curve. **Apply** writes it into the dose table. Every row before the start time is kept as it was.
 
-The patient the tool doses is the one on the plot: the individual the update fitted, with the physiology and clinical events in force. With no levels entered it doses the population model (a priori dosing), and the dialog says so.
+The patient the tool doses is the individual the update fitted, with the clinical events in force. With no levels entered it doses the population model for the patient's covariates (a priori dosing), and the dialog says so.
+
+**The physiology sliders do not reach it** (Steven L. Shafer, 2026-12-15: "the physiology do not influence TDM. The measured levels reflect the patients physiology. A physician can twiddle the sliders to see how physiology affects the prediction. However, the prior is the PK model only adjusted for patient covariates", and, asked whether the schedule should ignore them too, "Schedule ignores sliders"). The measured levels already reflect the patient's physiology, all of it (Shafer, the same day: "That applies to all functions, not just renal clearance"). Reduced renal function, for example, shows as levels above the model's and a lower estimated clearance, and a slider reducing clearance as well would count the same physiology twice; so would the liver, cardiac output, absorption or temperature slider for what it changes. So the update fits at normal physiology (as it has since 2026-11-16), and the schedule is computed for the patient it found at normal physiology (`scheduleDrugs()` in `app_server()`), whatever the Physiology panel says. The sliders stay a what-if on the plot, a change from the patient as the levels found them. While they are off normal the dialog says the schedule does not use them (`TDM_SCHEDULE_PHYSIOLOGY_NOTE`). Until that day the schedule was computed for the patient as drawn, sliders included. Tests `tests/testthat/test-tdm-schedule-physiology.R`.
 
 ## The schedule
 

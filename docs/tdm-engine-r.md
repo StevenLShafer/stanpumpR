@@ -35,6 +35,10 @@ A change to any of these reaches both apps at once. Its tests hold the two to th
    - Any other dose is a sum of whole units of the strengths the clinician ticks.
    - The strengths come from `inst/extdata/doseStrengths.csv`, which New Paper Management is building from the labels.
    - The rounding is generalized in `R/tdm-schedule.R`, so stanpumpR's dialog gets the same choice.
+3. **Physiology does not reach monitoring** `[decision]` (Shafer, 2026-12-15).
+   - In his words: "the physiology do not influence TDM. The measured levels reflect the patients physiology. A physician can twiddle the sliders to see how physiology affects the prediction. However, the prior is the PK model only adjusted for patient covariates"; then "physiology sliders"; and "That applies to all functions, not just renal clearance".
+   - So the prior is the model adjusted only for the patient's covariates. The fit and the schedule are made at normal physiology, as stanpumpR's already are (`scheduleDrugs()` in `app_server()`).
+   - Reduced renal function, or any other function, is already in the levels and so in the estimate. A slider applied on top would count it twice.
 
 ## The page (a proposal)
 
@@ -76,13 +80,13 @@ Every link is untrusted input on both sides.
 2. **The schedule.** Suggest a schedule on the page. Once `doseStrengths.csv` has landed, add the strengths to tick and the rounding generalized to them, in both apps.
 3. **Links, reload and the record.** Both directions, the reload store, a link of its own, and the printable summary.
 4. **Deployment.** The workflow step, the Actions variable, and the domain.
-5. **Uncertainty**, if decided (decision 3).
+5. **Uncertainty**, if decided (question 3 under *Decisions for Shafer*).
 
 Shafer will then ask for an audit of both user interfaces (2026-12-15).
 
 ## Decisions for Shafer
 
-1. **One drug per case.** Decided, 2026-12-15.
+1. **One drug per case.** Decided, 2026-12-15, as is that physiology does not reach monitoring (both under *Decided*).
 2. **Which drugs?**
    - (a) The drugs with a therapeutic range drawn (`inst/extdata/therapeuticRanges.csv`).
    - (b) The drugs of the monitoring inventory (`docs/bayesian-tdm-review/tdm-variability-inventory.md`).
@@ -95,4 +99,5 @@ Shafer will then ask for an audit of both user interfaces (2026-12-15).
    - shinyapps.io with tdmenginer.io as its custom domain, as gasenginer.io is. That shows the app in a frame, which is what broke reloads for Thomas Henthorn; the reload store answers it.
    - Posit Connect Cloud, where the move of stanpumpR itself is being tested.
 6. **Teaching cases.** Draw them from stanpumpR's teaching scenarios that carry measurements (`warfarin-bayesian-inr`, `amiodarone-level-taper`, `methotrexate-individualized-course`), as GasEngineR draws its cases from the gas scenarios?
-7. **The record for the chart.** Is a printable summary of the case (the levels, the estimate, the schedule and the next level, with the program's intended-use statement) wanted, and in what form: a page to print, a PDF, or a Word document?
+7. **A physiology what-if?** stanpumpR's physiology sliders show what would happen if the patient's physiology changed from what it was when the levels were drawn, on the plot only (the third item under *Decided*). Should TDMEngineR offer that what-if, or leave physiology to stanpumpR?
+8. **The record for the chart.** Is a printable summary of the case (the levels, the estimate, the schedule and the next level, with the program's intended-use statement) wanted, and in what form: a page to print, a PDF, or a Word document?
