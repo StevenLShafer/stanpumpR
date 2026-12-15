@@ -4,13 +4,15 @@
 #
 # Steven L. Shafer, 2026-12-14: an "aspirational" list for a manuscript corpus
 # that deeply captures existing knowledge of drug pharmacology, built from
-# PubMed queries; the pilot is the antiseizure drugs.  Everything in it is a
+# PubMed queries; the pilot is the antiseizure drugs, then (2026-12-15) the
+# transplant immunosuppressants with the mould-active azoles.  Everything in it is a
 # lead to a paper, never a value: it is built from titles and indexing, not
 # from reading, and a number enters stanpumpR only after it is read in the
 # paper (docs/adding-a-drug.md).
 #
 # Usage (from the repository's root):
 #   Rscript --vanilla data-raw/literatureCorpus.R antiseizure
+#   Rscript --vanilla data-raw/literatureCorpus.R immunosuppressants
 # Writes docs/literature-corpus/<class>/.  Needs eutils.ncbi.nlm.nih.gov; NCBI
 # allows three requests a second without a key, which is kept to.  The search
 # is dated: a rerun finds what PubMed has indexed since, so the date it ran is
@@ -33,6 +35,10 @@ dir.create(outDir, recursive = TRUE, showWarnings = FALSE)
 # Each drug: the names a title or abstract uses for it.  The antiseizure list is
 # inst/extdata/antiseizureRegistry.csv's moieties, every FDA-approved
 # US-available antiseizure ingredient, less corticotropin (no PK to model).
+# A record about people treated with the drug, for the names that are mostly
+# laboratory work.
+CLINICAL <- paste0("(patient*[tiab] OR transplant*[tiab] OR volunteer*[tiab] OR ",
+                   "recipient*[tiab] OR subjects[tiab])")
 CLASSES <- list(antiseizure = list(
   acetazolamide = "acetazolamide", brivaracetam = "brivaracetam",
   cannabidiol = c("cannabidiol", "Epidiolex"), carbamazepine = "carbamazepine",
@@ -47,7 +53,26 @@ CLASSES <- list(antiseizure = list(
   perampanel = "perampanel", phenobarbital = c("phenobarbital", "phenobarbitone"),
   phenytoin = "phenytoin", pregabalin = "pregabalin", primidone = "primidone",
   rufinamide = "rufinamide", stiripentol = "stiripentol", tiagabine = "tiagabine",
-  topiramate = "topiramate", vigabatrin = "vigabatrin", zonisamide = "zonisamide"))
+  topiramate = "topiramate", vigabatrin = "vigabatrin", zonisamide = "zonisamide"),
+# Steven L. Shafer, 2026-12-15, the next class with narrow windows: the
+# transplant immunosuppressants, monitored in every patient, cleared by CYP3A
+# and P-glycoprotein (mycophenolate by UGT and enterohepatic recirculation),
+# with the mould-active azoles searched beside them because they are both
+# narrow-window drugs themselves and the immunosuppressants' main inhibitors.
+# A name that is mostly laboratory work (rapamycin, FK506, cyclosporin A in
+# cell biology) is written as a query of its own, asked only beside a patient
+# or a transplant; drugTerm() passes a name in brackets through as written.
+  immunosuppressants = list(
+    tacrolimus = c("tacrolimus", "Prograf", "Envarsus", "Advagraf",
+                   paste0("((FK506[tiab] OR \"FK 506\"[tiab] OR \"FK-506\"[tiab]) AND ", CLINICAL, ")")),
+    cyclosporine = c("cyclosporine", "ciclosporin", "Neoral", "Sandimmune",
+                     paste0("(cyclosporin[tiab] AND ", CLINICAL, ")")),
+    sirolimus = c("sirolimus", "Rapamune", paste0("(rapamycin[tiab] AND ", CLINICAL, ")")),
+    everolimus = c("everolimus", "Certican", "Zortress", "Afinitor"),
+    mycophenolate = c("mycophenolate", "mycophenolic acid", "CellCept", "Myfortic"),
+    voriconazole = c("voriconazole", "Vfend"),
+    posaconazole = c("posaconazole", "Noxafil"),
+    isavuconazole = c("isavuconazole", "isavuconazonium", "Cresemba")))
 # A drug whose literature is mostly about another use is searched within that
 # use: everolimus within tuberous sclerosis and epilepsy, the benzodiazepines and
 # the barbiturates within seizures, so that midazolam's thousands of anaesthesia
@@ -66,6 +91,13 @@ CONTEXT <- list(antiseizure = c(
 # ---- the topics -------------------------------------------------------------------
 
 HUMAN <- "NOT (animals[mh] NOT humans[mh])"
+# The genes a class's literature names without saying "polymorphism" or
+# "genotype".  P450 oxidoreductase is written out: POR[tiab] matches the
+# Spanish and Portuguese "por".
+GENES <- list(
+  antiseizure = c("\"HLA-B\"", "CYP2C9", "CYP2C19", "CYP3A5", "UGT1A4", "UGT2B7", "ABCB1"),
+  immunosuppressants = c("CYP3A5", "CYP3A4", "\"P450 oxidoreductase\"", "ABCB1", "ABCC2", "SLCO1B1", "UGT1A9",
+                         "UGT2B7", "IMPDH1", "IMPDH2", "CYP2C19", "CYP2C9", "PXR", "NR1I2"))
 PK <- paste0("(pharmacokinetics[mh] OR pharmacokinetic*[tiab] OR clearance[tiab] OR ",
              "\"volume of distribution\"[tiab] OR half-life[tiab] OR bioavailability[tiab])")
 # Most topics are asked within pharmacokinetics; genetics, the QT interval and
@@ -83,8 +115,8 @@ TOPICS <- c(
                           "hypericum[tiab] OR ginkgo[tiab] OR \"food effect*\"[tiab] OR fed[tiab] OR ",
                           "\"high-fat\"[tiab] OR alcohol[tiab] OR smok*[tiab])"),
   genetic = paste0("(pharmacogenetics[mh] OR pharmacogenomic*[tiab] OR polymorphism*[tiab] OR ",
-                   "genotype*[tiab] OR allele*[tiab] OR \"HLA-B\"[tiab] OR CYP2C9[tiab] OR ",
-                   "CYP2C19[tiab] OR CYP3A5[tiab] OR UGT1A4[tiab] OR UGT2B7[tiab] OR ABCB1[tiab])"),
+                   "genotype*[tiab] OR allele*[tiab] OR ",
+                   paste0(GENES[[class]] %||% "CYP3A5", "[tiab]", collapse = " OR "), ")"),
   pregnancy = paste0(PK, " AND (pregnancy[mh] OR pregnan*[tiab] OR postpartum[tiab] OR lactation[tiab])"),
   pediatric = paste0(PK, " AND (infant[mh] OR child[mh] OR neonat*[tiab] OR pediatric*[tiab] OR ",
                      "paediatric*[tiab] OR adolescen*[tiab])"),
@@ -175,7 +207,9 @@ searchAll <- function(term, from = 1800, to = as.integer(format(Sys.Date(), "%Y"
   mid <- (from + to) %/% 2
   unique(c(searchAll(term, from, mid), searchAll(term, mid + 1, to)))
 }
-drugTerm <- function(names) paste0("(", paste0("\"", names, "\"[tiab]", collapse = " OR "), ")")
+drugTerm <- function(names) paste0("(", paste(ifelse(startsWith(names, "("), names,
+                                                     paste0("\"", names, "\"[tiab]")),
+                                              collapse = " OR "), ")")
 
 # ---- search --------------------------------------------------------------------------
 
@@ -185,6 +219,7 @@ drugTerm <- function(names) paste0("(", paste0("\"", names, "\"[tiab]", collapse
 cacheFile <- Sys.getenv("LITERATURE_CORPUS_CACHE")
 cached <- nzchar(cacheFile) && file.exists(cacheFile)
 drugs <- CLASSES[[class]]
+if (is.null(drugs)) stop("no class ", class, "; the classes are ", paste(names(CLASSES), collapse = ", "))
 context <- CONTEXT[[class]]
 if (cached) { cache <- readRDS(cacheFile); hits <- cache$hits; counts <- cache$counts; meta <- cache$meta
   searchedOn <- cache$searchedOn; message("read the search of ", searchedOn, " from ", cacheFile) } else {
@@ -282,6 +317,46 @@ corpus <- corpus[, cols]
 rownames(corpus) <- NULL
 utils::write.csv(corpus, file.path(outDir, "corpus.csv"), row.names = FALSE, na = "")
 
+# What nlmixr2lib holds for the class: every row of its lists that names one of
+# the class's drugs, as a model of the drug, a victim or perpetrator, a genetic
+# covariate, autoinduction, a pharmacodynamic interaction or the QT interval
+# (data-raw/nlmixr2libVariabilityInteractions.R and nlmixr2libCrossCheck.R).
+# Leads to the papers, like everything here; the values are read in the paper.
+NLMIXR_DETAIL <- c("variability.csv" = "cardRecordsVariability", "interactions.csv" = "description",
+                   "genetic-covariates.csv" = "description", "autoinduction.csv" = "kind",
+                   "pd-interactions.csv" = "interaction", "qt-herg.csv" = "form",
+                   "candidate-papers.csv" = "disease", "larger-studies.csv" = "n",
+                   "models-outside-library.csv" = "disease")
+plainNames <- function(d) c(d, drugs[[d]][!startsWith(drugs[[d]], "(")])
+nlmixrClass <- list()
+for (f in names(NLMIXR_DETAIL)) {
+  if (!file.exists(file.path(repo, "docs", "nlmixr2lib", f))) next
+  t <- nlmixrCsv(f)
+  text <- do.call(paste, c(t, sep = " "))
+  if (f == "variability.csv") t <- t[!duplicated(t[, c("drug", "model")]), ]
+  if (f == "variability.csv") text <- do.call(paste, c(t, sep = " "))
+  named <- vapply(names(drugs), function(d)
+    grepl(paste0("\\b(", paste(plainNames(d), collapse = "|"), ")\\b"), text, ignore.case = TRUE),
+    logical(nrow(t)))
+  if (!is.matrix(named)) named <- matrix(named, nrow = nrow(t))
+  keep <- rowSums(named) > 0
+  if (!any(keep)) next
+  col <- function(x) if (x %in% names(t)) as.character(t[[x]][keep]) else rep(NA_character_, sum(keep))
+  nlmixrClass[[f]] <- data.frame(
+    list = sub("\\.csv$", "", f),
+    drugs = apply(named[keep, , drop = FALSE], 1, function(r) paste(names(drugs)[r], collapse = ";")),
+    model = col("model"), detail = substr(col(NLMIXR_DETAIL[[f]]), 1, 300), card = col("card"),
+    doi = col("doi"), pmid = col("pmid"), reference = substr(col("reference"), 1, 300),
+    stringsAsFactors = FALSE)
+}
+nlmixrClass <- if (length(nlmixrClass)) do.call(rbind, nlmixrClass) else
+  data.frame(list = character(), drugs = character(), model = character(), detail = character(),
+             card = character(), doi = character(), pmid = character(), reference = character())
+nlmixrClass$inCorpus <- (!is.na(nlmixrClass$pmid) & nlmixrClass$pmid %in% corpus$pmid) |
+  (!is.na(nlmixrClass$doi) & normaliseDoi(nlmixrClass$doi) %in% corpus$doi)
+rownames(nlmixrClass) <- NULL
+utils::write.csv(nlmixrClass, file.path(outDir, "nlmixr2lib.csv"), row.names = FALSE, na = "")
+
 # By drug and topic: how many records PubMed holds, and how many have a card.
 carded <- hits$pmid %in% corpus$pmid[!is.na(corpus$card)]
 coverage <- counts
@@ -317,6 +392,12 @@ md <- c(
   sprintf("- To obtain by tier: %s. Tier 1 is a population model bearing on interactions, autoinduction or the patient; 2 any other population model; 3 autoinduction or enzyme kinetics; 4 interactions, genetics and special populations; 5 the rest. A review falls one tier.",
           paste(sprintf("tier %d %d", 1:5, tabulate(toObtain$tier, 5)), collapse = ", ")),
   sprintf("- With a free copy in PubMed Central: %d of those to obtain.", sum(!is.na(toObtain$pmcid) & nzchar(toObtain$pmcid))), "",
+  "## In nlmixr2lib", "",
+  "`nlmixr2lib.csv` lists every row of nlmixr2lib's lists (`docs/nlmixr2lib/`) that names a drug of the class. Each row leads to a paper; a value is read in that paper, never taken from nlmixr2lib.", "",
+  "| list | rows | models | with a card | not in the PubMed corpus |", "|---|---|---|---|---|",
+  vapply(unique(nlmixrClass$list), function(l) { x <- nlmixrClass[nlmixrClass$list == l, ]
+    sprintf("| %s | %d | %d | %d | %d |", l, nrow(x), length(unique(x$model)),
+            sum(!is.na(x$card) & nzchar(x$card)), sum(!x$inCorpus)) }, character(1)), "",
   "## By drug", "",
   "Records PubMed holds for each topic, and in brackets how many of them have a digest card.", "",
   paste0("| drug | records | ", paste(names(TOPICS), collapse = " | "), " |"),

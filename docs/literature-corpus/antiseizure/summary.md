@@ -13,6 +13,21 @@ indexing, not from reading, and a number enters stanpumpR only after it is read 
 - To obtain by tier: tier 1 300, tier 2 149, tier 3 520, tier 4 591, tier 5 347. Tier 1 is a population model bearing on interactions, autoinduction or the patient; 2 any other population model; 3 autoinduction or enzyme kinetics; 4 interactions, genetics and special populations; 5 the rest. A review falls one tier.
 - With a free copy in PubMed Central: 439 of those to obtain.
 
+## In nlmixr2lib
+
+`nlmixr2lib.csv` lists every row of nlmixr2lib's lists (`docs/nlmixr2lib/`) that names a drug of the class. Each row leads to a paper; a value is read in that paper, never taken from nlmixr2lib.
+
+| list | rows | models | with a card | not in the PubMed corpus |
+|---|---|---|---|---|
+| variability | 136 | 136 | 42 | 48 |
+| interactions | 113 | 56 | 26 | 19 |
+| genetic-covariates | 30 | 17 | 7 | 6 |
+| autoinduction | 6 | 6 | 1 | 2 |
+| pd-interactions | 12 | 6 | 0 | 0 |
+| candidate-papers | 109 | 109 | 0 | 56 |
+| larger-studies | 9 | 9 | 0 | 4 |
+| models-outside-library | 19 | 19 | 4 | 8 |
+
 ## By drug
 
 Records PubMed holds for each topic, and in brackets how many of them have a digest card.
