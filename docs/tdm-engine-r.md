@@ -1,0 +1,103 @@
+# TDMEngineR: design
+
+*Written 2026-12-15 at Steven L. Shafer's request:*
+
+> "I want to create a stand alone program called TDMEngineR. It will be like GasEngineR, in that it is completely aligned with stanpumpR, but can be run as a stand alone program. It will be accessed through https://TDMEngineR.io."
+
+*Every choice that is his is marked `[decision]` and collected at the end. Nothing here is built yet.*
+
+## What it is
+
+TDMEngineR is the monitoring workflow of stanpumpR on a page of its own: one patient, one drug, the doses given, the levels measured, the patient's own pharmacokinetics, and the schedule that holds the target. stanpumpR does all of this already, across its Simulator, the Bayesian Updating panel and the Suggest a schedule dialog. TDMEngineR puts it in the order a clinician works in, with nothing else on the page.
+
+**It is a second app of the package**, as GasEngineR is:
+- `run_tdm_app()`, in `R/tdmEngineApp.R`;
+- deployed from `inst/tdmengine/app.R` by a step of its own in the production workflow, only while an Actions variable (`TDMENGINE_APP_NAME`) names it;
+- reached at https://TDMEngineR.io. Registering and pointing the domain is Shafer's.
+
+**It is completely aligned with stanpumpR** because it has no pharmacokinetics of its own. It calls the same functions:
+- `recalculatePK()` and `getDrugPK()` for the model and the patient's covariates;
+- `processdoseTable()` for the curve;
+- `bayesianUpdateDrugs()` for the patient's own clearance and volume;
+- `tdmSchedule()` for the schedule.
+
+A change to any of these reaches both apps at once. Its tests hold the two to the same numbers: a case opened in both gives the same estimate, the same curve and the same schedule.
+
+## Decided
+
+1. **One drug per case** `[decision]` (Shafer, 2026-12-15). What follows from it:
+   - The level is the drug's own plotted concentration. A drug measured as the metabolite of a dosed parent (morphine after codeine) is not a case, and neither is a metabolite-only drug.
+   - The antiseizure interactions do not arise.
+   - A combination product, one dose-table drug drawn as several moieties (Coartem), is not offered at first: which moiety a level measures needs deciding, as Suggest a schedule already found for a product's components.
+   - A stanpumpR case with several drugs opens in TDMEngineR on the drug the user chooses. The other drugs are kept aside and written back when the case returns to stanpumpR, as GasEngineR keeps the intravenous drugs of a gas case.
+2. **The doses are those that can be given** (decision 6 of `docs/tdm-dose-schedule.md`, Shafer, 2026-12-15):
+   - An intravenous dose is continuous, rounded to a step.
+   - Any other dose is a sum of whole units of the strengths the clinician ticks.
+   - The strengths come from `inst/extdata/doseStrengths.csv`, which New Paper Management is building from the labels.
+   - The rounding is generalized in `R/tdm-schedule.R`, so stanpumpR's dialog gets the same choice.
+3. **Physiology does not reach monitoring** `[decision]` (Shafer, 2026-12-15).
+   - In his words: "the physiology do not influence TDM. The measured levels reflect the patients physiology. A physician can twiddle the sliders to see how physiology affects the prediction. However, the prior is the PK model only adjusted for patient covariates"; then "physiology sliders"; and "That applies to all functions, not just renal clearance".
+   - So the prior is the model adjusted only for the patient's covariates. The fit and the schedule are made at normal physiology, as stanpumpR's already are (`scheduleDrugs()` in `app_server()`).
+   - Reduced renal function, or any other function, is already in the levels and so in the estimate. A slider applied on top would count it twice.
+
+## The page (a proposal)
+
+A panel down the left, and the plot and the results on the right. In the order a clinician works:
+
+1. **The drug.** One, chosen first, so that the page asks only for what its model reads.
+2. **The patient.** Only the fields the drug's model reads: weight, height, age and sex always, then serum creatinine for vancomycin, the genotypes where a model has them, and so on. stanpumpR already decides which fields a drug reads (`relevantFields()`).
+3. **The doses given.** A table of time, dose and unit, as stanpumpR's, in the drug's own units (scheduled units such as `mg PO bid` repeat by themselves).
+4. **The levels.** Time and concentration, in the units the drug's plot uses.
+5. **The fit.** The plot: the model's curve, the patient's, the levels, and the therapeutic range. Under it, the estimate in words ("clearance x 0.81, volume x 0.78") and the three variability sliders.
+6. **The schedule.** These inputs:
+   - the target, by default the drug's therapeutic range;
+   - the time between levels;
+   - the strengths ticked;
+   - fewer changes or closer to the target.
+
+   **Suggest** gives the schedule as a prescription, the curve it predicts and, if asked, when to take the next level.
+7. **The record.** A printable summary of the case for the chart, *Open in stanpumpR*, and a link to the case.
+
+## Shared with stanpumpR, both ways
+
+As GasEngineR does (`R/gasEngineLink.R`), a case moves through stanpumpR's own bookmark query string. It carries:
+- the dose table (`DT`) and its format;
+- the event table;
+- the measured levels (`bayes`);
+- the patient.
+
+Every link is untrusted input on both sides.
+- **From TDMEngineR**, *Open in stanpumpR* writes the case as a stanpumpR link.
+- **From stanpumpR**, the Export panel shows *Continue in TDMEngineR* where `config.yml` names `tdm_engine_url`, as it does GasEngineR's.
+
+**TDMEngineR reads its link itself**, from the page's address, rather than through Shiny's bookmark restore. That is how GasEngineR reads its own (`gasLiveFromAddress()`). It matters because Posit Connect Cloud does not hand the page its query string, so a restore that relies on Shiny there loses the patient (AGENTS.md, *The Connect Cloud soak audit, round 1*).
+
+**The case survives a reload**, kept in the tab's `sessionStorage`, as GasEngineR keeps its own. Nothing is kept on the server.
+
+## Phases
+
+1. **The app and the fit.** The page, one drug, the patient, the doses, the levels, the update and its plot. Tests: the same numbers as stanpumpR for the teaching scenarios with levels.
+2. **The schedule.** Suggest a schedule on the page. Once `doseStrengths.csv` has landed, add the strengths to tick and the rounding generalized to them, in both apps.
+3. **Links, reload and the record.** Both directions, the reload store, a link of its own, and the printable summary.
+4. **Deployment.** The workflow step, the Actions variable, and the domain.
+5. **Uncertainty**, if decided (question 3 under *Decisions for Shafer*).
+
+Shafer will then ask for an audit of both user interfaces (2026-12-15).
+
+## Decisions for Shafer
+
+1. **One drug per case.** Decided, 2026-12-15, as is that physiology does not reach monitoring (both under *Decided*).
+2. **Which drugs?**
+   - (a) The drugs with a therapeutic range drawn (`inst/extdata/therapeuticRanges.csv`).
+   - (b) The drugs of the monitoring inventory (`docs/bayesian-tdm-review/tdm-variability-inventory.md`).
+   - (c) Every drug in the library a level could be entered for.
+
+   Claude suggests (a), since a target is what the schedule needs, with a typed target allowing others later.
+3. **Uncertainty.** Show the forecast's spread around the patient's curve? The Bayesian update gives only the most probable clearance and volume (step 4 of `docs/bayesian-tdm-review.md`). A dedicated monitoring app is where the spread matters most: how sure the next dose is. The quickest sound method is the Laplace approximation from the search's own curvature at the estimate.
+4. **Warfarin and phenytoin.** Their update works today: warfarin's through the INR, phenytoin's through its saturable elimination. Suggest a schedule refuses both until step 2 of the review. Offer them in TDMEngineR for the update alone, or not at all until they can be scheduled?
+5. **Hosting.** Either of these:
+   - shinyapps.io with tdmenginer.io as its custom domain, as gasenginer.io is. That shows the app in a frame, which is what broke reloads for Thomas Henthorn; the reload store answers it.
+   - Posit Connect Cloud, where the move of stanpumpR itself is being tested.
+6. **Teaching cases.** Draw them from stanpumpR's teaching scenarios that carry measurements (`warfarin-bayesian-inr`, `amiodarone-level-taper`, `methotrexate-individualized-course`), as GasEngineR draws its cases from the gas scenarios?
+7. **A physiology what-if?** stanpumpR's physiology sliders show what would happen if the patient's physiology changed from what it was when the levels were drawn, on the plot only (the third item under *Decided*). Should TDMEngineR offer that what-if, or leave physiology to stanpumpR?
+8. **The record for the chart.** Is a printable summary of the case (the levels, the estimate, the schedule and the next level, with the program's intended-use statement) wanted, and in what form: a page to print, a PDF, or a Word document?
