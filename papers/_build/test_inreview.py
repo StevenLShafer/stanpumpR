@@ -153,6 +153,12 @@ CASES = [
     ("the CRediT wording beside a draft stamp of its own", PLAIN,
      "writing--reviewing and editing the manuscript draft.\nMANUSCRIPT DRAFT - NOT FOR CIRCULATION", True),
     ("a bare manuscript-draft stamp", PLAIN, "Manuscript draft\nPropofol in children", True),
+    # flatten() joins lines, so the CRediT words must not swallow a stamp that follows them
+    # (CodeRabbit, PR #1335), and the wording must still clear when a line break splits it.
+    ("'editing the' directly followed by a separate stamp", PLAIN,
+     "Data curation and writing--reviewing and editing the\nMANUSCRIPT DRAFT\nPropofol in children", True),
+    ("the CRediT wording split by a line break", PLAIN,
+     "writing--reviewing and editing the\nmanuscript draft. The authors declare no conflict.", False),
     # The journal's own received/accepted footnote, on page 1 of a published paper. The phrase
     # "submitted for publication" alone was the worst rule tried: 17 false positives in 400.
     ("a journal's accepted-on footnote", PLAIN,

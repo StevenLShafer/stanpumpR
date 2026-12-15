@@ -93,11 +93,16 @@ REVIEW_FOLDERS = ("single paper review", "peer review", "under review", "to revi
 #   so the placeholder is what separates them.  2 of 2,257 archived papers hit this.
 #
 #   A CRediT author-contribution statement in the PUBLISHED paper's footnote: "writing--reviewing
-#   and editing the manuscript draft" (Elewa 2023, Ther Drug Monit 45:6, PMID 37798835, quarantined
-#   on 2026-12-15).  A draft stamp never follows "editing the"; the verb is what separates them.
+#   and editing the manuscript draft." (Elewa 2023, Ther Drug Monit 45:6, PMID 37798835, quarantined
+#   on 2026-12-15).  Matched only in the sentence's own shape: "review(ing) and edit(ing) the",
+#   the phrase in LOWER case, and punctuation after it.  flatten() joins lines, so a looser pattern
+#   ("editing the" + "manuscript draft") would also swallow a separate "MANUSCRIPT DRAFT" stamp that
+#   extraction happened to place after the CRediT words (CodeRabbit, PR #1335); a stamp is not
+#   lower case and does not end a sentence, so it stays in the text for the recheck.
 PUBLISHED_FORMS = {
     "for peer review": re.compile(r"\bx\s+for peer review", re.I),
-    "manuscript draft": re.compile(r"\bedit(?:ing|ed)\s+(?:of\s+)?the\s+manuscript\s+draft", re.I),
+    "manuscript draft": re.compile(r"\b[Rr]eview(?:ing|ed)?\s+and\s+edit(?:ing|ed)?\s+(?:of\s+)?the\s+"
+                                   r"manuscript\s+draft(?=\s*[.;,)])"),
 }
 
 # Measured out, and deliberately absent: "submitted for publication".  It is the journal's own
