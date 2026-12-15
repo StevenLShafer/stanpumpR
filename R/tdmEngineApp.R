@@ -194,7 +194,7 @@ tdmEngineFit <- function(drug, patient, DT, ET = NULL, observations = NULL,
 tdmEngineEstimateText <- function(fit, drug) {
   b <- fit$drugs[[drug]]$bayesian
   if (is.null(b) || is.null(b$clearance) || is.null(b$volume)) return(NULL)
-  sprintf("Clearance × %.2f, volume × %.2f (from %d %s).",
+  sprintf("Clearance x %.2f, volume x %.2f (from %d %s).",
           b$clearance, b$volume, b$n, ngettext(b$n, "level", "levels"))
 }
 
