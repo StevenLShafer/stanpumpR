@@ -380,10 +380,14 @@ Decision 9 (intermittent infusions) does not arise until peaks are targeted.
 5. **The loading rule.** Before the reach-by time, penalize only rising above the target and above the band's top. Or should loading be allowed to overshoot the target within the band, as the label's amiodarone regimen does?
 6. **Dose steps and limits.** Decided in principle, 2026-12-15, not yet built. The doses come from the labels, chosen by the clinician. Shafer: "I also want the session New Paper Management to scan the package inserts and prepare a file of all doses sizes for all drugs where dose size is an integer of available doses. IV drugs can be given in non integer units, but other drugs are constrained be integer units", and "once we have the dose sizes, we will ask the clinician to click on acceptable dose (e. g. pill) sizes. Those will be used to recommend future doses."
    - An intravenous dose stays continuous, rounded to a step as now.
-   - Any other dose is a sum of whole units of the strengths the clinician ticks.
-   - The marketed strengths come from a file New Paper Management is preparing from the labels in `papers/labels/`.
+   - Any other dose is a sum of whole units, or a scored tablet's parts, of the strengths the clinician ticks.
+   - The marketed strengths come from `inst/extdata/doseStrengths.csv`, which New Paper Management built from the labels in `papers/labels/` (PR #1331, not yet merged).
+   - Decided by Shafer on 2026-12-15, answering that session's questions:
+     - **A scored tablet counts in parts.** "Yes, scored tablets count as half-units. Stating the obvious, that is why they are scored." The file records the parts each label's score gives (`scored`: 2 for most, 4 for Xanax 2 mg, 3 for one row). Claude's reading, put to him: a tablet divides into the parts its own label gives.
+     - **One dose may combine several strengths.** "Yes, one dose can combine several tablets strengths. If there is a role for immediate and extended release tablets to be used concurrently, that would be fine."
+     - **An oral liquid is measured to 5 mL in an adult and 0.5 mL in a child.** "If oral liquids exist, they can be titrated to the nearest 5 mls (a teaspoon - the closest one can titrate in an adult). If given to a child, they can be calibrated to the nearest 0.5 mls, as these are often given with a syringe." The step belongs to the patient, not the product, so the schedule reads it from the patient. Where a child ends is not yet decided; the library's adult age of 18 is the obvious reading.
    - Still open:
-     - whether a scored tablet counts as half a unit;
+     - multi-dose pens: whether a pen's dial steps, which its label gives, are its units, or the dose is measured;
      - whether there is a limit on the number of units in one dose;
      - how a rate unit (`mg/day PO`) is made of units: the day's total, or each dose of the day;
      - the largest dose, which the labels state for some drugs.

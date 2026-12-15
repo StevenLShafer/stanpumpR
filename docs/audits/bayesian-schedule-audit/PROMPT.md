@@ -1,8 +1,8 @@
 # Audit: the Bayesian update and Suggest a schedule (the code, the statistics and the mathematics)
 
 > **For the sender, before this is sent (delete this box from the copy you send).**
-> 1. **The pinned commit** is `22a546a93e373a17a408fb6bacfe1764de4dde9d`. Check that none of the audited files has changed on master since:
->    `git log --oneline 22a546a..origin/master -- R/bayesian.R R/bayesian-server.R R/tdm-schedule.R R/tdm-schedule-server.R R/simulationTimeGrid.R R/drug-pipeline.R`
+> 1. **The pinned commit** is `99a5e360b22fd82dfe27aefafcdf599e0c8b586a`. Check that none of the audited files has changed on master since:
+>    `git log --oneline 99a5e36..origin/master -- R/bayesian.R R/bayesian-server.R R/tdm-schedule.R R/tdm-schedule-server.R R/simulationTimeGrid.R R/drug-pipeline.R`
 >    If one has, change the commit below everywhere it appears, and rebuild the bundle with `STANPUMPR_COMMIT=<sha>`.
 > 2. **Devin** works from the public repository at that commit and needs no attachment.
 > 3. **Gemini (Antigravity) and ChatGPT** need the bundle. Make it with `docs/audits/bayesian-schedule-audit/make-bundle.sh OUTDIR` and attach the one zip, which holds fewer than 100 files.
@@ -115,7 +115,7 @@ The dose may change only where a level is drawn: at the start, then once per tim
 
 ## 2. The files
 
-The source is public: https://github.com/StevenLShafer/stanpumpR/tree/22a546a93e373a17a408fb6bacfe1764de4dde9d. **Every line number you cite must refer to that commit.** The bundle has the same files, each line numbered, in `CORE-NUMBERED.txt` and `SUPPLEMENT-NUMBERED.txt`; `INDEX.md` gives every function's line.
+The source is public: https://github.com/StevenLShafer/stanpumpR/tree/99a5e360b22fd82dfe27aefafcdf599e0c8b586a. **Every line number you cite must refer to that commit.** The bundle has the same files, each line numbered, in `CORE-NUMBERED.txt` and `SUPPLEMENT-NUMBERED.txt`; `INDEX.md` gives every function's line.
 
 | File | What it holds |
 |---|---|
@@ -126,8 +126,8 @@ The source is public: https://github.com/StevenLShafer/stanpumpR/tree/22a546a93e
 | `R/drug-pipeline.R` | `processdoseTable()`, `recalculatePK()` |
 | `R/getDrugPK.R` | where `individual` is applied (about lines 379-400) |
 | `R/simCpCe.R`, `R/scheduled.R`, `R/stop-administration.R` | the simulation's entry point, the scheduled doses' repeats and replacement rules, the stops |
-| `R/app_server.R` | `bayesUpdate()` (from about line 2325) and the call to `tdmScheduleServer()` |
-| `R/constants.R` | `BAYES_*` (about line 1300) and `TDM_SCHEDULE_*` (about lines 1370-1490) |
+| `R/app_server.R` | `bayesUpdate()` (from about line 2395), `scheduleDrugs()` (about line 2521: the patient the schedule is computed for) and the call to `tdmScheduleServer()` |
+| `R/constants.R` | `BAYES_*` (about line 1300) and `TDM_SCHEDULE_*` (about lines 1370-1495) |
 | `tests/testthat/test-bayesian.R`, `test-tdm-schedule*.R`, `helpers.R` | the tests, including `mammillaryReference()`, an independent closed-form solution |
 
 ---
@@ -322,6 +322,7 @@ Numbers the project claims, which you can reproduce or refute:
 | A schedule's curve agrees with an independent solution of its rows to 1e-6. | `tests/testthat/test-tdm-schedule.R`, the first test |
 | The linear check's discrepancy is 1e-15 to 2e-13 of the target on every linear case tried. | `docs/tdm-dose-schedule.md`, *Measured* |
 | Across the slider, changes never fall and the miss never rises as the cost falls. | `tests/testthat/test-tdm-schedule.R`, *a slider sets the cost of a change* |
+| A physiology event that halves renal function moves the plot but leaves the suggested schedule's rows identical, with levels and without. | `tests/testthat/test-tdm-schedule-physiology.R` |
 
 ---
 

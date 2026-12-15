@@ -32,7 +32,7 @@
 # -----------------------------------------------------------------------------
 set -euo pipefail
 
-STANPUMPR_COMMIT="${STANPUMPR_COMMIT:-22a546a93e373a17a408fb6bacfe1764de4dde9d}"
+STANPUMPR_COMMIT="${STANPUMPR_COMMIT:-99a5e360b22fd82dfe27aefafcdf599e0c8b586a}"
 STANPUMPR_URL="https://github.com/StevenLShafer/stanpumpR"
 MAX_FILES=100
 
@@ -55,6 +55,7 @@ CORE=(
   tests/testthat/test-tdm-schedule-course.R
   tests/testthat/test-tdm-schedule-review.R
   tests/testthat/test-tdm-schedule-scenarios.R
+  tests/testthat/test-tdm-schedule-physiology.R
   docs/tdm-dose-schedule.md
   docs/bayesian-tdm-review.md
   inst/app-help/models/bayesian.md
