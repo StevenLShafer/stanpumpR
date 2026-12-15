@@ -49,8 +49,62 @@ test_that("a label row has a positive strength, a set id, and a liquid its incre
   expect_false(anyNA(values))
   expect_true(all(values > 0))
   expect_true(all(nzchar(lab$setid)))
-  expect_true(all(lab$constraint %in% c("integer units", "measured")))
+  notPen <- lab$dosage_form != "pen"
+  expect_true(all(lab$constraint[notPen] %in% c("integer units", "measured")))
   expect_true(all(nzchar(lab$increment[lab$constraint == "measured"])))
+})
+
+# Pens: a dial step and a largest injection read from each label PDF (Shafer, 2026-12-15, relayed by the TDM session:
+# "Yes on the pen dose"), one row per device, in the drug's own dose unit; the TDM session's rules of the same day.
+test_that("a pen row has its dial step and maximum, and no other row has either", {
+  ds <- doseStrengthsTable()
+  expect_true(all(c("pen_step", "pen_max") %in% names(ds)))
+  pen <- ds[ds$dosage_form == "pen", ]
+  expect_gt(nrow(pen), 0)
+  other <- ds[ds$dosage_form != "pen", ]
+  expect_true(all(other$pen_step == "" & other$pen_max == ""))
+  expect_true(all(pen$route == "SC" & pen$status == "label" & nzchar(pen$label_file)))
+  expect_true(all(pen$constraint %in% c("pen dial", "fixed-dose pen", "fixed doses of a set")))
+  # a set of fixed doses (Ozempic's 0.25 mg or 0.5 mg pen) cannot be a step and a maximum, and says so
+  set <- pen[pen$constraint == "fixed doses of a set", ]
+  expect_true(all(set$pen_step == "" & set$pen_max == "" & grepl("set of fixed doses", set$note)))
+  num <- pen[pen$constraint != "fixed doses of a set", ]
+  step <- as.numeric(num$pen_step); top <- as.numeric(num$pen_max)
+  expect_false(anyNA(c(step, top)))
+  expect_true(all(step > 0 & top >= step))
+  # the maximum is reached by whole steps
+  expect_true(all(abs(top / step - round(top / step)) < 1e-9))
+  # a fixed-dose pen gives one dose: its step is its maximum
+  fixed <- num$constraint == "fixed-dose pen"
+  expect_true(all(step[fixed] == top[fixed]))
+})
+
+test_that("pen steps are in the drug's dose unit, and an insulin's are its literal dial units", {
+  ds <- doseStrengthsTable()
+  pen <- ds[ds$dosage_form == "pen", ]
+  row <- function(product) pen[pen$product == product, ]
+  # Apokyn's 0.1 mL dial is 1 mg: the columns are in mg, the drug's dose unit, never mL
+  ap <- row("APOKYN pen")
+  expect_equal(c(as.numeric(ap$pen_step), as.numeric(ap$pen_max)), c(1, 6))
+  expect_match(ap$dose_units, "^mg SC")
+  # the U-200 FlexTouch dials in 2 units, not 1 rescaled by its concentration
+  tr <- row("Tresiba FlexTouch U-200")
+  expect_equal(c(as.numeric(tr$pen_step), as.numeric(tr$pen_max)), c(2, 160))
+  expect_equal(c(as.numeric(row("Humulin R U-500 KwikPen")$pen_step), as.numeric(row("Humulin R U-500 KwikPen")$pen_max)), c(5, 300))
+  expect_equal(as.numeric(row("Humalog Junior KwikPen")$pen_step), 0.5)
+  # every pen of a drug dosed in units gives units; every other pen is dosed in mass
+  insulin <- grepl("^insulin", pen$drug)
+  expect_true(all(grepl("^U SC", pen$dose_units[insulin])))
+  expect_true(all(grepl("^(mg|mcg) SC", pen$dose_units[!insulin])))
+})
+
+test_that("a pen row's label is one the label index records", {
+  ds <- doseStrengthsTable()
+  fl <- utils::read.csv(system.file("extdata", "fdaLabels.csv", package = "stanpumpR"), stringsAsFactors = FALSE,
+                        colClasses = "character")
+  pen <- ds[ds$dosage_form == "pen", ]
+  ok <- vapply(seq_len(nrow(pen)), function(k) any(fl$drug == pen$drug[k] & fl$file == pen$label_file[k]), TRUE)
+  expect_true(all(ok), info = paste(pen$drug[!ok], pen$label_file[!ok]))
 })
 
 test_that("a route with no product says why", {
