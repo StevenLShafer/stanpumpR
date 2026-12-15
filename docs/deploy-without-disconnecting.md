@@ -206,12 +206,17 @@ item's Source settings settle it.
   bounds the failure window: every figure there is the duration of a deploy
   step or of a whole run, and neither contains it.
 
-  **On Connect Cloud it can be had for nothing.** `mailcheck` is deployed
-  there with no users and auto-publish off: republish it and poll it. A real
-  measurement on the host we are moving to, disturbing no one. (The duplicate
-  stanpumpR item published in error on 2026-12-14 was the apparatus named
-  here until it was deleted on 2026-12-15, having been confirmed to hold no
-  secrets.)
+  **On Connect Cloud a PROXY can be had for nothing.** `mailcheck` is
+  deployed there with no users and auto-publish off: republish it and poll
+  it. But `mailcheck` contains none of stanpumpR --- 31 packages against 147,
+  no help index, no gas engine --- so it measures its own deploy and startup,
+  not stanpumpR's, and a short window there would not show that stanpumpR
+  stays up (CodeRabbit on PR 1343). Useful as a floor and as a check that the
+  polling harness works; **the stanpumpR figure still needs a stanpumpR
+  deployment**, which is a second content item published from this repository
+  with no users on it. (The duplicate stanpumpR item published in error on
+  2026-12-14 would have served, and was deleted on 2026-12-15 before anyone
+  thought to use it that way.)
 
   **On shinyapps.io it cannot**, which is the asymmetry to state rather than
   work around: the only stanpumpR there is production, and measuring the

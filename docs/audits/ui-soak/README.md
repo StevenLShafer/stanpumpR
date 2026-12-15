@@ -232,11 +232,28 @@ one configuration fault.
 > never did** --- its seven secrets are the Anthropic key, the deploy notice,
 > the gas engine URL, the shared-key switch, the self test, the idle seconds
 > and the title. Connect Cloud publishes from git, where `config.yml` is not,
-> so with no variables there are no credentials, `emailAvailable()` is FALSE
-> and the counter has nothing to authenticate with. That alone produces the
-> symptom. **So the sentence above about credentials "typed into the content
+> so with no variables there are no credentials and `emailAvailable()` is
+> FALSE. **So the sentence above about credentials "typed into the content
 > environment by hand" is itself wrong**: they were never entered at all, and
 > the A/B differed by their presence, not their formatting.
+>
+> **What the missing credentials do NOT explain is the message the auditors
+> saw** (CodeRabbit on PR 1343, checked against the code and upheld). With no
+> credentials `paperReviewMailConfigured()` is FALSE, and both the admission
+> check and the display take an early return to this process's own tally
+> (`paperReviewSharedKeyRemaining()`, `R/paper-review-usage.R:417`): no IMAP
+> is attempted, no promise rejects, and `x$error` is never TRUE, so "This
+> month's reviews could not be counted just now" is not reached. The obvious
+> rescue --- that the code was different in December --- does not hold either:
+> that early return has been there since `a1d82990`, 2026-11-17, three weeks
+> before the audit.
+>
+> **So the cause of the displayed message is not established, and this file
+> should not pretend otherwise.** Two things are established: the deployment
+> has no mail credentials, and Connect Cloud's mail path works. What would
+> settle the rest is the deployment's own log from 2026-12-11, or supplying
+> the credentials and seeing whether the message returns. Recorded as open
+> rather than closed, which is the whole lesson of the entry above.
 >
 > Second, when credentials were finally supplied they were the ACCOUNT
 > password, and Gmail denied both services at AUTH in a third of a second.
