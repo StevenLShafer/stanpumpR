@@ -566,6 +566,35 @@ tirzepatide,Mounjaro KwikPen 15 mg per dose,15,mg,1 dose,fixed,15,15,NJ_label-mo
 apomorphine,APOKYN pen,10,mg,1 mL,dial,1,6,NJ_label-apokyn_021264_2024-10-14.pdf,"the dose is dialled in 0.1 mL (1 mg) steps; doses above 0.6 mL (6 mg) are not recommended"
 ', stringsAsFactors = FALSE, colClasses = c(step = "numeric", max = "numeric"))
 
+# Which SPL a pen row cites.  Not "the first row of the drug from the same PDF": a PDF without a set id of its own is
+# attached to every SPL of its application, a repackager's or a generic's among them, which need not describe the
+# device (Devin's review of PR 1344: the Humalog pens cited A-S Medication Solutions' generic lispro SPL, which names
+# no Tempo Pen, and the Victoza pens Teva's generic liraglutide).  So: the set id fdaLabels.csv records for the PDF,
+# or, where it records none, the manufacturer's own SPL named here; and the SPL must name the brand and the device.
+PEN_LABEL_SETIDS <- c(
+  "NJ_label-humalog_020563_2025-05-07.pdf" = "c8ecbd7a-0e22-4fc7-a503-faa58c1b6f3f",   # Eli Lilly's HUMALOG
+  "NJ_label-victoza_022341_2025-10-15.pdf" = "5a9ef4ea-c76a-4d34-a604-27c5b505f5a4")   # Novo Nordisk's VICTOZA
+fdaLabelIndex <- utils::read.csv(file.path(root, "inst/extdata/fdaLabels.csv"), stringsAsFactors = FALSE,
+                                 colClasses = "character")
+penSpl <- function(d) {
+  sid <- unique(fdaLabelIndex$setid[fdaLabelIndex$drug == d$drug & fdaLabelIndex$file == d$label_file])
+  sid <- sid[nzchar(sid)]
+  if (!length(sid)) sid <- unname(PEN_LABEL_SETIDS[d$label_file])
+  if (length(sid) != 1 || is.na(sid)) stop(sprintf("PEN_DEVICES: no single SPL for %s's %s", d$drug, d$label_file))
+  p <- getCached(sprintf("https://dailymed.nlm.nih.gov/dailymed/services/v2/spls/%s.xml", sid),
+                 sprintf("spl-%s.xml", sid))
+  if (is.null(p)) stop(sprintf("PEN_DEVICES: could not read SPL %s", sid))
+  doc <- read_xml(p)
+  text <- tolower(xml_text(doc))
+  # the brand (the product's first word) and the device (KwikPen, Tempo Pen, FlexTouch, ...) must both be named
+  brand <- tolower(sub(" .*", "", d$product))
+  device <- tolower(regmatches(d$product, regexpr("KwikPen|Tempo Pen|Junior|FlexTouch|FlexPen", d$product)))
+  for (w in c(brand, device)) {
+    if (!grepl(w, text, fixed = TRUE)) stop(sprintf("PEN_DEVICES: SPL %s does not name '%s' (%s)", sid, w, d$product))
+  }
+  list(setid = sid, version = xml_attr(xml_find_first(doc, "/v:document/v:versionNumber", ns), "value"))
+}
+
 out$pen_step <- NA_real_
 out$pen_max <- NA_real_
 penRows <- do.call(rbind, lapply(seq_len(nrow(PEN_DEVICES)), function(k) {
@@ -573,9 +602,7 @@ penRows <- do.call(rbind, lapply(seq_len(nrow(PEN_DEVICES)), function(k) {
   sc <- out[out$drug == d$drug & out$route == "SC" & out$status == "label", ]
   units <- sc$dose_units
   if (!length(units)) stop(sprintf("PEN_DEVICES: %s has no subcutaneous row to take its dose units from", d$drug))
-  # the set id of the same label's SPL, as the drug's other rows from it carry
-  same <- sc[sc$label_file == d$label_file, ]
-  if (!nrow(same)) stop(sprintf("PEN_DEVICES: %s has no row from %s", d$drug, d$label_file))
+  spl <- penSpl(d)
   fmt <- function(x) format(x, trim = TRUE, drop0trailing = TRUE)
   data.frame(drug = d$drug, route = "SC", dose_units = units[1], status = "label",
              label = switch(d$kind,
@@ -585,7 +612,7 @@ penRows <- do.call(rbind, lapply(seq_len(nrow(PEN_DEVICES)), function(k) {
              constraint = switch(d$kind, dial = "pen dial", fixed = "fixed-dose pen", set = "fixed doses of a set"),
              dosage_form = "pen", product = d$product, strength = fmt(d$strength), strength_unit = d$strength_unit,
              per = d$per, substance = "", basis = "", scored = "", divisible = "", increment = "", max_dose = "",
-             setid = same$setid[1], spl_version = same$spl_version[1], label_file = d$label_file,
+             setid = spl$setid, spl_version = spl$version, label_file = d$label_file,
              source = "label text, read from the PDF",
              package = "", note = paste0("label: ", d$basis_text,
                if (d$kind == "set") "; a pen of a set of fixed doses: pen_step and pen_max cannot express it" else ""),

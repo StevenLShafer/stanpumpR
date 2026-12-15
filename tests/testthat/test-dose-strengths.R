@@ -107,6 +107,23 @@ test_that("a pen row's label is one the label index records", {
   expect_true(all(ok), info = paste(pen$drug[!ok], pen$label_file[!ok]))
 })
 
+# Devin's review of PR 1344: a pen row cited the first SPL sharing its PDF, which for Humalog was A-S Medication
+# Solutions' generic lispro SPL (no Tempo Pen in it) and for Victoza Teva's generic liraglutide.
+test_that("a pen row cites the manufacturer's SPL the label index records, never a repackager's or a generic's", {
+  ds <- doseStrengthsTable()
+  fl <- utils::read.csv(system.file("extdata", "fdaLabels.csv", package = "stanpumpR"), stringsAsFactors = FALSE,
+                        colClasses = "character")
+  pen <- ds[ds$dosage_form == "pen", ]
+  expect_true(all(nzchar(pen$setid) & nzchar(pen$spl_version)))
+  for (k in seq_len(nrow(pen))) {
+    recorded <- fl$setid[fl$drug == pen$drug[k] & fl$file == pen$label_file[k]]
+    recorded <- recorded[nzchar(recorded)]
+    if (length(recorded)) expect_equal(pen$setid[k], recorded[1], info = pen$product[k])
+  }
+  expect_true(all(pen$setid[grepl("^Humalog U-|^Humalog Junior", pen$product)] == "c8ecbd7a-0e22-4fc7-a503-faa58c1b6f3f"))
+  expect_true(all(pen$setid[pen$product == "Victoza pen"] == "5a9ef4ea-c76a-4d34-a604-27c5b505f5a4"))
+})
+
 test_that("a route with no product says why", {
   ds <- doseStrengthsTable()
   none <- ds[ds$status == "label_not_obtained", ]
