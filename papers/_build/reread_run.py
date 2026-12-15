@@ -9,8 +9,10 @@ card never recorded.  "Yes, build the reread mode and start the batches."
 
 <list.csv> has the columns stem, focus and leads:
   stem   the card's stem (PMID_12345678), so the card is papers/digests/<stem>.md and the paper <stem>.pdf;
-  focus  variability, interactions, qt, or several joined with "+" (variability+qt); "both" is
-         variability+interactions and "all" is variability+interactions+qt.  "interactions" also covers the
+  focus  variability, interactions, qt, time, or several joined with "+" (variability+qt); "both" is
+         variability+interactions and "all" is all four.  "time" is the "### Time-dependent clearance" subsection
+         under "## Model and parameters": autoinduction and any other change of clearance with time (Shafer,
+         2026-12-15).  "interactions" also covers the
          genetic factors and the non-drug perpetrators (supplements, herbal products, foods) the README asks for,
          which go under "## Covariates"; "qt" is the "### QT and hERG" subsection (Shafer, 2026-12-14).
   leads  optional: names of what another library's transcription suggests the paper holds, separated by " | ".
@@ -80,15 +82,20 @@ except (ImportError, OSError):
     pass
 MODEL_CHAIN = ["claude-opus-5-5", "claude-opus-5", "claude-sonnet-5"]
 TIMEOUT = 60 * 60          # seconds for one card
-PARTS = ("variability", "interactions", "qt")           # what a re-read may complete
+PARTS = ("variability", "interactions", "qt", "time")   # what a re-read may complete
 FOCUS_ALIASES = {"both": ("variability", "interactions"), "all": PARTS}
 # each part's ### heading (lower case, as section_name() gives it), its yaml key, and the ## section it lives under
-PART_HEADING = {"variability": "variability", "interactions": "interactions", "qt": "qt and herg"}
-PART_TITLE = {"variability": "Variability", "interactions": "Interactions", "qt": "QT and hERG"}
-PART_HOME = {"variability": "model and parameters", "interactions": "covariates", "qt": "covariates"}
+PART_HEADING = {"variability": "variability", "interactions": "interactions", "qt": "qt and herg",
+                "time": "time-dependent clearance"}
+PART_TITLE = {"variability": "Variability", "interactions": "Interactions", "qt": "QT and hERG",
+              "time": "Time-dependent clearance"}
+PART_HOME = {"variability": "model and parameters", "interactions": "covariates", "qt": "covariates",
+             "time": "model and parameters"}
+PART_KEY = {"variability": "variability", "interactions": "interactions", "qt": "qt", "time": "time_dependence"}
 PART_WORDS = {"variability": "variability",
               "interactions": "interactions (drugs, supplements, herbal products, foods) and genetic factors",
-              "qt": "QT and hERG"}
+              "qt": "QT and hERG",
+              "time": "autoinduction and other time-dependent clearance"}
 
 
 def focus_parts(focus):
@@ -236,14 +243,15 @@ def check_reread(before, after, focus):
             return "no ### %s subsection under ## %s" % (PART_TITLE[w], PART_HOME[w].capitalize())
         blk = "\n".join(mine[0])
         m = re.search(r"```yaml\n(.*?)```", blk, re.S)
-        if not m or not isinstance(yaml.safe_load(m.group(1)), dict) or w not in yaml.safe_load(m.group(1)):
-            return "the ### %s subsection has no yaml block starting `%s:`" % (PART_TITLE[w], w)
-        val = yaml.safe_load(m.group(1))[w]
-        if w in ("interactions", "qt"):
+        key = PART_KEY[w]
+        if not m or not isinstance(yaml.safe_load(m.group(1)), dict) or key not in yaml.safe_load(m.group(1)):
+            return "the ### %s subsection has no yaml block starting `%s:`" % (PART_TITLE[w], key)
+        val = yaml.safe_load(m.group(1))[key]
+        if w in ("interactions", "qt", "time"):
             if not isinstance(val, list):
-                return "`%s:` is not a list (an empty finding is `%s: []` with a comment saying where you looked)" % (w, w)
+                return "`%s:` is not a list (an empty finding is `%s: []` with a comment saying where you looked)" % (key, key)
             if not val and "#" not in m.group(1):
-                return "`%s: []` has no comment saying where in the paper and supplements you looked" % w
+                return "`%s: []` has no comment saying where in the paper and supplements you looked" % key
         elif not isinstance(val, dict):
             return "`variability:` is not a mapping of iiv, correlation, iov, residual and shrinkage"
     return ""
@@ -500,9 +508,10 @@ def publish(stems, log):
     def g(*a):
         return subprocess.run(["git", "-C", cards.TREE] + list(a), capture_output=True, text=True, env=env)
     named = ", ".join(keep[:12]) + (", ..." if len(keep) > 12 else "")
-    body = ("Paper digests: variability, interactions, genetics and QT re-read (%s)\n\n"
-            "Written by _build/reread_run.py on stanpumpR master %s. Each card's ### Variability, ### Interactions\n"
-            "and ### QT and hERG subsections (as its focus asked) were completed from its PDF and supplements, and\n"
+    body = ("Paper digests: variability, interactions, genetics, QT and time-dependent clearance re-read (%s)\n\n"
+            "Written by _build/reread_run.py on stanpumpR master %s. Each card's ### Variability, ### Time-dependent\n"
+            "clearance, ### Interactions and ### QT and hERG subsections (as its focus asked) were completed from its\n"
+            "PDF and supplements, and\n"
             "lines were added to ## Covariates; nothing else in a card\n"
             "changed (checked against master's text at that commit). Cards: %s\n\n"
             "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n" % (stamp, rev[:9], named))
@@ -558,7 +567,7 @@ def publish(stems, log):
 # The rules a re-read was made under.  "interactions" widened on 2026-12-14 to every genetic factor and to supplements,
 # herbal products and foods as perpetrators, so an entry made before then (no `rules`) does not cover it (CodeRabbit,
 # PR #1325); its variability still counts.
-RULES = "2026-12-14"
+RULES = "2026-12-14"    # an entry's `rules`; "time" is new on 2026-12-15, so no earlier entry can claim it
 TRANSIENT = ("no card on master", "card waiting in ")     # skips that read nothing, so cover nothing
 
 

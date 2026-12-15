@@ -38,14 +38,19 @@ None.
 FM_NEW = BEFORE.replace('source_read: "full text"',
                         'source_read: "full text; re-read 2026-12-14"\nrevised: "2026-12-14 (re-read)"')
 VAR = "\n### Variability\n```yaml\nvariability:\n  iiv: []\n```\n"
+TIME = "\n### Time-dependent clearance\n```yaml\ntime_dependence: []   # none in the text or Table 2\n```\n"
 QT = "\n### QT and hERG\n```yaml\nqt: []   # nothing in the text or Table 3\n```\n"
 INTER = "### Interactions\n```yaml\ninteractions:\n  - {perpetrator: grapefruit juice, parameter: F, retained: false}\n```\n"
 
 
-def card(var=False, qt=False, inter=False, gene=False, qt_under="covariates"):
+def card(var=False, qt=False, inter=False, gene=False, qt_under="covariates", time=False, time_under="model"):
     t = FM_NEW
     if var:
         t = t.replace("Two compartments.\n", "Two compartments.\n" + VAR)
+    if time and time_under == "model":
+        t = t.replace("\n## Covariates", TIME + "\n## Covariates")
+    if time and time_under == "covariates":
+        t = t.replace("\n## Caveats", TIME + "\n## Caveats")
     if inter:
         t = t.replace("### Interactions\n```yaml\ninteractions: []   # none in Table 2\n```\n", INTER)
     if gene:
@@ -58,7 +63,11 @@ def card(var=False, qt=False, inter=False, gene=False, qt_under="covariates"):
 
 
 cases = [
-    ("all: variability, interactions, QT and a gene added", card(True, True, True, True), "all", True),
+    ("all: variability, interactions, QT, time and a gene added", card(True, True, True, True, time=True), "all", True),
+    ("all without the time-dependent clearance subsection", card(True, True, True, True), "all", False),
+    ("time alone, under Model and parameters", card(time=True), "time", True),
+    ("time-dependent clearance under Covariates is refused", card(time=True, time_under="covariates"), "time", False),
+    ("a time subsection added under a qt-only focus", card(qt=True, time=True), "qt", False),
     ("variability+qt: QT and variability", card(True, True), "variability+qt", True),
     ("qt alone", card(qt=True), "qt", True),
     ("qt alone, gene line added under Covariates", card(qt=True, gene=True), "qt", True),
@@ -75,7 +84,7 @@ for name, after, focus, ok in cases:
     good = (why == "") == ok
     bad += not good
     print("%s  %s%s" % ("PASS" if good else "FAIL", name, "" if why == "" else "  (" + why + ")"))
-for f, want in [("all", ("variability", "interactions", "qt")), ("qt+variability", ("variability", "qt")),
+for f, want in [("all", ("variability", "interactions", "qt", "time")), ("qt+variability", ("variability", "qt")),
                 ("both", ("variability", "interactions"))]:
     good = rr.focus_parts(f) == want
     bad += not good
@@ -109,10 +118,12 @@ log = [{"stem": "PMID_1", "focus": "both", "published": "b1", "rules": R},
 rows = [{"stem": "PMID_1", "focus": "all"}, {"stem": "PMID_2", "focus": "all"}, {"stem": "PMID_3", "focus": "qt"},
         {"stem": "PMID_4", "focus": "all"}, {"stem": "PMID_5", "focus": "all"}, {"stem": "PMID_6", "focus": "all"}]
 for retry, want_todo, want_done in [
-        (False, [("PMID_1", "qt"), ("PMID_2", "variability+interactions"), ("PMID_5", "variability+interactions+qt"),
-                 ("PMID_6", "interactions+qt")], {"PMID_3"}),
-        (True, [("PMID_1", "qt"), ("PMID_2", "variability+interactions+qt"), ("PMID_5", "variability+interactions+qt"),
-                ("PMID_6", "interactions+qt")], {"PMID_3"})]:
+        (False, [("PMID_1", "qt+time"), ("PMID_2", "variability+interactions+time"),
+                 ("PMID_5", "variability+interactions+qt+time"), ("PMID_6", "interactions+qt+time")],
+         {"PMID_3"}),
+        (True, [("PMID_1", "qt+time"), ("PMID_2", "variability+interactions+qt+time"),
+                ("PMID_5", "variability+interactions+qt+time"), ("PMID_6", "interactions+qt+time")],
+         {"PMID_3"})]:
     done, todo = rr.choose(rows, log, {"PMID_4": {}}, retry=retry)
     got = sorted((r["stem"], r["focus"]) for r in todo)
     good = got == sorted(want_todo) and done == want_done
