@@ -91,8 +91,13 @@ REVIEW_FOLDERS = ("single paper review", "peer review", "under review", "to revi
 #   MDPI's manuscript template leaves "Pharmaceuticals 2022, 14, x FOR PEER REVIEW" in the
 #   PUBLISHED PDF, placeholder "x" and all.  ScholarOne's genuine stamp has no such placeholder,
 #   so the placeholder is what separates them.  2 of 2,257 archived papers hit this.
+#
+#   A CRediT author-contribution statement in the PUBLISHED paper's footnote: "writing--reviewing
+#   and editing the manuscript draft" (Elewa 2023, Ther Drug Monit 45:6, PMID 37798835, quarantined
+#   on 2026-12-15).  A draft stamp never follows "editing the"; the verb is what separates them.
 PUBLISHED_FORMS = {
     "for peer review": re.compile(r"\bx\s+for peer review", re.I),
+    "manuscript draft": re.compile(r"\bedit(?:ing|ed)\s+(?:of\s+)?the\s+manuscript\s+draft", re.I),
 }
 
 # Measured out, and deliberately absent: "submitted for publication".  It is the journal's own

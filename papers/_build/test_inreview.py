@@ -145,6 +145,14 @@ CASES = [
      True),
     ("MDPI's header beside a tracked-changes stamp", PLAIN,
      "Pharmaceuticals 2022, 14, x FOR PEER REVIEW 2 of 18\nTracked Changes Manuscript", True),
+    # A CRediT statement in a published paper's footnote (Elewa 2023, PMID 37798835): the verb
+    # "editing" explains the phrase, and only that occurrence.
+    ("a CRediT statement's 'editing the manuscript draft'", PLAIN,
+     "Data curation and writing--reviewing and editing the manuscript draft. The authors declare no "
+     "conflict of interest. Copyright 2023 Wolters Kluwer Health", False),
+    ("the CRediT wording beside a draft stamp of its own", PLAIN,
+     "writing--reviewing and editing the manuscript draft.\nMANUSCRIPT DRAFT - NOT FOR CIRCULATION", True),
+    ("a bare manuscript-draft stamp", PLAIN, "Manuscript draft\nPropofol in children", True),
     # The journal's own received/accepted footnote, on page 1 of a published paper. The phrase
     # "submitted for publication" alone was the worst rule tried: 17 false positives in 400.
     ("a journal's accepted-on footnote", PLAIN,
