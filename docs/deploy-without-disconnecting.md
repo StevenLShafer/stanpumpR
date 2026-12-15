@@ -153,15 +153,21 @@ the most recent successful run:
 | **`Authorize and deploy app`** | **239 s** |
 | `Deploy GasEngineR` | 154 s (a second content item) |
 
-So the comparable figure for shinyapps.io is **about four minutes, not nine**,
-and even that is an **upper bound**: the old instances are destroyed at some
-moment inside those 239 s, not throughout them.
+So the comparable figure for shinyapps.io is **about four minutes, not nine**.
+
+**239 s is not an upper bound on anything a user experiences**, and the first
+draft of this section said it was (CodeRabbit on PR 1339, twice). It bounds
+the deploy STEP. A failure window could start before that step -- as soon as
+the old instances are told to go -- and could outlast it, while the new
+instance starts and warms; a step that reports complete has not promised that
+anything is serving. The two quantities are not nested, so neither bounds the
+other.
 
 **What is NOT measured, and should not be asserted**: whether requests
-actually fail during that window, on either host. That every live session is
-destroyed by a deploy IS measured, on both (2026-12-10). When a new visitor
-starts being turned away, and for how long, is not -- and session termination
-does not establish it.
+actually fail during a deploy, when they start failing, and when they stop --
+on either host. That every live session is destroyed by a deploy IS measured,
+on both (2026-12-10). Session termination establishes none of the rest, and
+only polling across a deploy will.
 
 **The warm-cache caveat belongs with the Connect Cloud number**: stanpumpR was
 already deployed on that account from the same `renv.lock`, so the minute was
@@ -169,10 +175,12 @@ almost certainly a warm package cache. A cold build -- a repository Connect
 Cloud has not seen, with its own lockfile -- has not been timed. Publishing
 `inst/mailcheck/` from a small repository of its own would measure one.
 
-Why any of it matters here: every deploy destroys every live session, so the
-replacement window is also the window in which someone may be turned away. Four
-minutes against one is a different proposition for the daily promotion, and
-different again for any scheme that drains one copy before overwriting it.
+Why any of it matters here: every deploy destroys every live session, and
+somewhere around that there is a window in which a new visitor may be turned
+away -- its length unknown. Four minutes of replacement against one is still a
+different proposition for the daily promotion, and different again for any
+scheme that drains one copy before overwriting it, but the figure to quote at
+anybody is the one that has been measured, said as what it measures.
 
 ## A thing found while publishing, 2026-12-14
 
