@@ -143,9 +143,10 @@ PR 1339, which caught the first draft of this section conflating them).
 | **shinyapps.io** | **8 to 11 minutes** for the whole workflow, eight successful runs, consistently about 9 (`shiny-deploy-production.yaml`, 2026-12-10 and 2026-12-11) |
 | **Connect Cloud** | **about a minute**, Publish click to a running stanpumpR, 2026-12-14 |
 
-*How long the live app is being replaced*, which is what reaches a user. Most
-of the workflow is runner-side and never touches the deployment. Its steps, in
-the most recent successful run:
+*How long the deploy step itself takes* --- the nearest measured thing to
+what reaches a user, though not the same thing. Most of the workflow is
+runner-side and never touches the deployment. Its steps, in the most recent
+successful run:
 
 | step | |
 |---|---|
@@ -177,9 +178,10 @@ Cloud has not seen, with its own lockfile -- has not been timed. Publishing
 
 Why any of it matters here: every deploy destroys every live session, and
 somewhere around that there is a window in which a new visitor may be turned
-away -- its length unknown. Four minutes of replacement against one is still a
-different proposition for the daily promotion, and different again for any
-scheme that drains one copy before overwriting it, but the figure to quote at
+away -- its length unknown. Four minutes of deploy step against one minute of
+whole publish is still a different proposition for the daily promotion, and
+different again for any scheme that drains one copy before overwriting it,
+but the figure to quote at
 anybody is the one that has been measured, said as what it measures.
 
 ## A thing found while publishing, 2026-12-14
@@ -200,8 +202,9 @@ item's Source settings settle it.
 - **Whether requests actually fail during a deploy, and for how long** --- on
   each host, by polling the app's URL across a deploy rather than inferring it
   from the sessions that died (CodeRabbit on PR 1339, which declined to treat
-  the documentation of this gap as its closure, correctly). Everything above
-  about replacement windows is an upper bound until this is done.
+  the documentation of this gap as its closure, correctly). Nothing above
+  bounds the failure window: every figure there is the duration of a deploy
+  step or of a whole run, and neither contains it.
 
   **On Connect Cloud it can be had for nothing.** The duplicate stanpumpR
   content item published in error on 2026-12-14 has no users and auto-publish
