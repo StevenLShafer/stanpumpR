@@ -1,0 +1,150 @@
+# Going live on Posit Connect Cloud
+
+What has to be true before stanpumpR.io serves from Connect Cloud instead of
+shinyapps.io, in the order the work should happen.  Written 2026-12-15 from
+Steven L. Shafer's plan of that day ("one more round with the auditors ...
+then a review by Fable ... then we go live ... then an adversarial audit of
+the live UI") with the steps he did not name added, and the two review steps
+moved behind the measurements.
+
+The reason for the migration is not performance.  It is that **a shinyapps.io
+deploy destroys every live session**, master merged about twenty times a day,
+and a user teaching for an hour had roughly an even chance of being cut off --
+which is what Thomas Henthorn reported.  `deploy-without-disconnecting.md`
+holds the measurements; this file holds the move.
+
+---
+
+## 0. The gating question: does a custom domain SERVE or FRAME?
+
+**Nothing else should be planned until this is answered.**
+
+stanpumpR.io today is shinyapps.io's custom-domain wrapper: a page holding
+`<iframe src="https://steveshafer.shinyapps.io/stanpumpr/">`.  The frame syncs
+no URL, so the address bar stays at `stanpumpr.io` whatever the user does.
+**That is the whole reason a reload opens an empty program**: the case is
+written into the inner address, and F5 reloads the outer one.  Every piece of
+`R/session-restore.R` exists to work around it.
+
+So: when Connect Cloud serves a custom domain, does the browser's address bar
+show that domain **with the query string**, or is it another frame?  If it
+frames, the migration reproduces the defect it is meant to cure, and the case
+for moving collapses to deploy frequency alone.
+
+**How to answer it** (Shafer, 2026-12-15): point a **subdomain of a domain
+already owned** -- `test.stanpumpr.io` -- at a Connect Cloud deployment.  No
+registration, no cost, and it rehearses the same custom-domain flow and the
+same CNAME.  He proposed registering `stanpumpRtest.io`; a subdomain does the
+same work for nothing.
+
+**The limitation to know before cutover**: an apex domain cannot take a CNAME.
+If `stanpumpr.io` is served at the apex, the real move needs ALIAS/ANAME or A
+records, which a subdomain test does not rehearse.  Learn that at the test
+domain, not at the cutover.
+
+---
+
+## 1. Verifications owed, none of which needs a domain
+
+**The link round trip, which has never been verified anywhere.**  Round 1 of
+the UI soak found that Connect Cloud does not give the page build its query
+string, so **no Shiny input restores from a link there** -- the whole Patient
+Profile, every Graph Option, the genotypes -- while `DT`, `ET` and the rest of
+`_values_` come back through the websocket.  A shared link therefore reopened
+a case with the right doses for the wrong patient.  `restoredInputValues()`
+(PR 1287) was built to fix it and **merged unverified, because it cannot be
+tested anywhere but on that host**.  Test it on the existing deployment:
+build a link with a distinctive patient (age, weight, a genotype, a Graph
+Option, a non-default time unit), open it there, and check every field.
+
+**The known residual, deliberately not fixed** (Devin and CodeRabbit on PR
+1287, independently): the gas rules run against the live controls in the
+restore's own flush, before the pushed patient arrives, and
+`ensureGasVentilation()` only ever RAISES the earliest ventilation row.  So a
+restored child's case is lifted to the adult floor and the later run cannot
+put it back: the profile shows the child and the dose table an adult
+ventilation.  It needs either a notion of "the link's inputs are in flight"
+that the app does not have, or the link's ventilation rows written again once
+the patient lands.  **Verify it is still the only residual**, then decide.
+
+**The build stamp.**  On shinyapps.io the deploy writes the commit into
+`config.yml`, and the Source link's tooltip names it.  On a host that
+publishes from git there is neither, and the tooltip reads "commit not
+recorded" (measured 2026-12-10).  **A live session then cannot be matched to a
+build**, which an audit or a clinical report of a wrong number needs.  The
+publish writes nothing, so it has to be a content environment variable set at
+publish time, or a file committed with the source.  Unsolved.
+
+**The request-failure window**, still unmeasured on either host: see
+`deploy-without-disconnecting.md`.  `mailcheck` is a proxy for the harness
+only; the stanpumpR figure needs a stanpumpR deployment with no users on it.
+
+---
+
+## 2. Configuration that must be right at the new address
+
+- **"Automatically publish on push" must be OFF.**  It defaults **ON**
+  (confirmed on the publish form, 2026-12-15), and a Connect Cloud republish
+  destroys every live session exactly as shinyapps.io does (7 of 7, probe of
+  2026-12-10).  With it on, every merge to master republishes production.
+  Neither this nor the Actions variable `DEPLOY_ON_PUSH` is to be turned on
+  without Shafer's decision.
+- **The mail credentials**, `STANPUMPR_EMAIL_USERNAME` and
+  `STANPUMPR_EMAIL_PASSWORD`, as content environment variables: Connect Cloud
+  publishes from git, where `config.yml` is not.  The password must be a
+  **Gmail app password**, not the account password, which Gmail has refused
+  for SMTP since 2022 (`docs/audits/ui-soak/README.md`).
+- **Why that is not optional**: with credentials ABSENT the shared Anthropic
+  key is not refused -- the admission falls back to this process's own tally
+  and admits reviews until one worker reaches 200, so **the monthly cap is not
+  enforced across processes** (`R/paper-review-usage.R:342`).  Not closed;
+  open, per worker.
+- **`STANPUMPR_SESSION_IDLE_SECONDS`** to match the host's own limit.  The
+  soak ran 300 against a host limit of about 3600, which is why the keep-alive
+  band warned 55 minutes early.
+- **`STANPUMPR_DEPLOY_NOTICE_URL`**, if the notice before a deployment is
+  wanted at the new address.
+
+**One consequence of changing origin**: the case kept in the browser is keyed
+by origin and path, so saved cases do not follow users across the move.
+Nobody loses work -- the next session starts fresh -- but the recovery path
+built this week is cold on day one.
+
+---
+
+## 3. The review steps, last
+
+**A Fable 5.2 adversarial review** (Shafer's proposal, 2026-12-15: "Yes, it's
+you, but I think a new session using Fable could still conduct an adversarial
+review").  Cheap and worth taking, with honest expectations: a fresh session
+escapes this one's context and its attachment to the decisions, but not the
+model's blind spots.  Of everything that found real defects in the week of
+2026-12-08, the catches came from CodeRabbit, Devin, and **running things** --
+the mail probes, the deploy-step timings -- rather than from more of the same
+reasoning.  It does not substitute for section 1.
+
+**One more auditor round**, targeted rather than general.  Rounds 1 to 3 of
+the UI soak reached the point where most findings were questions for Shafer
+rather than defects, and the repository's own guidance says a pass finding
+only edge cases needing forged input is the signal to space them out.  Spend
+the round on what section 1 changes: the restore round trip at a custom
+domain.
+
+**The live audit** Shafer wants after cutover is right, with one caveat worth
+stating: it audits the same code the soak audits, so what it adds is the real
+domain, real DNS and real traffic -- not new coverage of the app.
+
+---
+
+## Open, for Shafer
+
+1. **Does the Connect Cloud custom domain serve or frame?**  Section 0.  If it
+   frames, reopen the whole migration.
+2. **How is the build stamped** on a host that publishes from git?
+3. **The restore residual** (the gas ventilation floor): fix before the move,
+   or accept and record?
+4. **Does production keep its shinyapps.io deployment** after cutover, as a
+   fallback, and for how long?
+5. **The daily promotion to `stanpumpR_test`**, adopted 2026-12-14 and not yet
+   built: does it survive the move, or does Connect Cloud's one-minute publish
+   make it unnecessary?
