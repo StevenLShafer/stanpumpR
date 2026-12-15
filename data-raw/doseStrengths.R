@@ -38,9 +38,12 @@
 # dose it gives; the Ozempic pen that gives 0.25 mg or 0.5 mg, a set of two fixed doses, has both blank and says so.
 # A single-dose pen (Trulicity, Mounjaro's single-dose pens) is already a whole unit and is not listed.  A pen whose
 # label is not in papers/labels/ (the insulin glargine pens, Lantus and Toujeo: papers/pending-work.csv) is left out
-# rather than guessed.  So is Soliqua 100/33's, whose label is here: it dials in 1-unit steps from 15 to 60 units of
-# insulin glargine, but lixisenatide, the drug it is a row of, is dosed in mcg, and one unit carries 0.33 mcg (100 U
-# and 33 mcg per mL), not a whole number; its 15-unit minimum has no column either.  Raised with the TDM session.
+# rather than guessed.  So is Soliqua 100/33's, whose label is here (the TDM session, 2026-12-15: "leave it out, with
+# a note"): it dials in 1-unit steps from 15 to 60 units of insulin glargine, and (1) it is a fixed-ratio combination
+# (100 U glargine and 33 mcg lixisenatide per mL), so a row of lixisenatide would imply it can be dosed alone on this
+# pen; (2) its 15-unit minimum is a floor pen_step and pen_max cannot express, they meaning step, 2 step, ... up to
+# max; and (3) in lixisenatide's dose unit a unit is 0.33 mcg and 60 units 19.8 mcg, which the label rounds to 20, not
+# a whole number of steps.  A pen with a real dose floor would need a pen_min column; nothing needs one yet.
 #
 # Rerun:  Rscript data-raw/doseStrengths.R [--refresh]   (network: api.fda.gov and dailymed.nlm.nih.gov).  Every
 # response is cached under DOSE_STRENGTHS_CACHE (default %LOCALAPPDATA%/stanpumpR-spl-cache) and reused for
