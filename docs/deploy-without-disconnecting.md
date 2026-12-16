@@ -199,12 +199,29 @@ item's Source settings settle it.
 
 ## What to measure before building any of it
 
-- **Whether requests actually fail during a deploy, and for how long** --- on
-  each host, by polling the app's URL across a deploy rather than inferring it
-  from the sessions that died (CodeRabbit on PR 1339, which declined to treat
-  the documentation of this gap as its closure, correctly). Nothing above
-  bounds the failure window: every figure there is the duration of a deploy
-  step or of a whole run, and neither contains it.
+- **Whether requests actually fail during a deploy, and for how long.**
+  **MEASURED ON CONNECT CLOUD, 2026-12-16: about four seconds, once.**
+  A full stanpumpR, public, with no users on it, was polled from a
+  cookie-less client across a republish: 114 requests over seven minutes, of
+  which **exactly one failed** --- a single 502 at 15:30:22, seven seconds
+  after the republish was confirmed at 15:30:15. Every other sample returned
+  200, before and after.
+
+  **Read it as the resolution allows.** The polling interval averaged about
+  3.7 s, so the window is bounded above by roughly four seconds and could be
+  much shorter; one sample caught it, so its length is not resolved, only
+  capped. It is ONE republish of ONE app, not a distribution.
+
+  **What it changes.** The cost of a Connect Cloud deploy is almost entirely
+  the sessions it destroys, not the visitors it turns away: a handful of
+  seconds of 502 against a replacement window measured in tens of seconds and
+  a session loss that is total. The two were never the same quantity --- this
+  file has said so since PR 1339 --- and now one of them has a number.
+
+  **Still unmeasured: shinyapps.io.** The same poll across a production
+  deploy there would need production to be deployed, which is the thing the
+  measurement is for. The PR preview account deploys the same package and is
+  the nearest safe proxy, on a different plan and instance size.
 
   **On Connect Cloud a PROXY can be had for nothing.** `mailcheck` is
   deployed there with no users and auto-publish off: republish it and poll
