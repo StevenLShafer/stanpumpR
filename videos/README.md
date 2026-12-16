@@ -359,6 +359,32 @@ since, naming the scenes — re-capture instead.
 Visualizer episodes (track 7) do not use `--capture`: the Visualizer encodes its
 own MP4 in the browser. See `docs/video-series.md` §5.6.
 
+### Moving to another machine
+
+Everything that defines an episode is in git: the storyboards, `voice.json`,
+`plot-geometry.json`, the build and its tests. Four things are not, and only
+one of them is worth carrying.
+
+| Not in git | On the new machine |
+|---|---|
+| `videos/cache/audio/` | **Copy it.** 208 clips, 68 MB as an uncompressed `tar`. |
+| `.env` | Recreate it — `npx @elevenlabs/cli@latest onboard init`, then add `VIDEO_OUT`. Never copy it across anything that logs. |
+| `videos/build/node_modules/` | `npm install && npx playwright install chromium`. |
+| R, and the package's own library | Install R, then `renv::restore()`. `--values` is the only stage that needs them, but every spoken number comes from it. |
+| the rest of `videos/cache/`, and `videos/out/` | Nothing. Scratch, logs and renders, all rebuilt; the finished films are on Drive already. |
+
+The audio cache transplants exactly, and by construction rather than by luck:
+its key is the sha256 of the model, the voice id, the voice settings, the design
+prompt and the text (`cacheKey()` in `videos/build/voice.mjs`), with no
+machine-specific part anywhere in it. The same storyboard on another computer
+therefore hashes to the same filenames and re-synthesizes nothing. Without the
+copy, the first render there re-speaks all 208 clips: twenty minutes of API
+calls, and real credits, for audio that was already right.
+
+Do not copy a worktree folder across. A worktree's `.git` is a pointer back to
+the checkout that made it, so it arrives broken — clone the repository on the
+new machine and add a worktree there, or simply check the branch out.
+
 ### An American script in a British voice
 
 The narrator is British. **The words are American**, and that is a decision,
