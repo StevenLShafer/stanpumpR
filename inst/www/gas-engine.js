@@ -234,4 +234,13 @@
     if (T === null) return;
     Shiny.setInputValue('gasApplyAt', { time: T, at: Date.now() }, { priority: 'event' });
   });
+
+  // The units box (R/internationalUnits.R): the run is sent again from the
+  // time shown so that the machine screen and the graphs take the new units;
+  // nothing the engine computed changes, only what the page draws.
+  $(document).on('change', '#internationalUnits', function () {
+    var T = shown();
+    Shiny.setInputValue('gasUnitsAt', { time: T === null ? 0 : T, at: Date.now() },
+                        { priority: 'event' });
+  });
 })();

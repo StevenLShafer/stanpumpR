@@ -179,17 +179,25 @@ validateEndogenousActivity <- function(x, drug)
 #' The baselines the Patient Profile holds
 #'
 #' @param input Shiny's input, or any list holding one entry per field
+#' @param international TRUE when the fibrinogen field was labelled in g/L,
+#'   the unit used outside the United States (R/internationalUnits.R), so
+#'   that what was typed is read back in mg/dL
 #' @returns a named list of the fields that hold a number (not checked against
 #'   the bounds, which `checkNumericCovariates()` reports); a blank field, or
 #'   a value no control sends, is left out, and the model's own baseline then
 #'   applies
 #' @keywords internal
-factorBaselinesFromInput <- function(input)
+factorBaselinesFromInput <- function(input, international = FALSE)
 {
   out <- list()
   for (name in names(FACTOR_BASELINE_FIELDS)) {
     value <- asScalarNumeric(input[[name]])
-    if (length(value) == 1 && !is.na(value)) out[[name]] <- value
+    if (length(value) != 1 || is.na(value)) next
+    # The fibrinogen field asks for g/L where the units used outside the
+    # United States are on (R/internationalUnits.R); the model reads mg/dL
+    if (identical(name, "fibrinogenBaseline"))
+      value <- labEntered(value, "fibrinogen", international)
+    out[[name]] <- value
   }
   out
 }

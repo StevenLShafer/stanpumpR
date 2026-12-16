@@ -91,6 +91,9 @@ const Trends = {
         this.run = r; this.cache = {}; this.panels = [];
         if (!r || r.kind !== 'gas') return;
         const C = TRENDS_COLOURS, has = k => Array.isArray(r[k]) && r[k].length === r.t.length;
+        // The pressures are drawn in the unit the page is set to (units.js);
+        // the run carries mmHg whatever that is.
+        const U = Units.of(r);
         // the least and most of a series by a loop: Math.min(...v) passes every
         // sample as an argument, and a run of 150,000 overflowed the stack
         // (Antigravity's round-6 audit, V-08)
@@ -102,13 +105,17 @@ const Trends = {
             // (a cooled patient's arterial tension as a blood gas machine
             // reads it, at 37 °C, lies above the alveolar tension in the
             // patient, so the line says which it is)
-            this.panels.push({ key: 'oxygen', title: 'Oxygen', unit: 'mmHg', decimals: 0, series: s, lo: 0,
-                               hi: top(r.alveolarO2, r.paO2) });
+            for (const x of s) x.v = U.ps(x.v);
+            this.panels.push({ key: 'oxygen', title: 'Oxygen', unit: U.pressure, decimals: U.pressureDigits,
+                               series: s, lo: 0, hi: U.p(top(r.alveolarO2, r.paO2)) });
         }
         if (has('etCO2') && has('paCO2')) {
             const s = [{ label: 'End-tidal', v: r.etCO2, colour: C.endTidal }, { label: 'Arterial', v: r.paCO2, colour: C.arterial }];
-            this.panels.push({ key: 'co2', title: 'Carbon dioxide', unit: 'mmHg', decimals: 0, series: s, lo: 0,
-                               hi: Math.max(60, top(r.etCO2, r.paCO2)), band: [35, 50] });   // GAS_CO2_BAND (Shafer, 2026-11-30: "Co2 is good for you"; 2026-12-02: "35-50")
+            for (const x of s) x.v = U.ps(x.v);
+            this.panels.push({ key: 'co2', title: 'Carbon dioxide', unit: U.pressure,
+                               decimals: U.pressureDigits, series: s, lo: 0,
+                               hi: U.p(Math.max(60, top(r.etCO2, r.paCO2))),
+                               band: [U.p(35), U.p(50)] });   // GAS_CO2_BAND (Shafer, 2026-11-30: "Co2 is good for you"; 2026-12-02: "35-50")
         }
         if (has('saturation')) {
             const lo = Math.min(80, 10 * Math.floor(least(r.saturation) / 10));

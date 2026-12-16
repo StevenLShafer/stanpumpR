@@ -18,6 +18,7 @@ const Graphs = {
     panels(r) {
         if (!r || r.kind !== 'gas' || !Array.isArray(r.t) || r.t.length < 2) return [];
         const n = r.t.length, C = TRENDS_COLOURS, out = [], m = r.machine || {};
+        const U = Units.of(r);   // the pressures as the page shows them (units.js)
         const ok = v => Array.isArray(v) && v.length === n && v.every(Number.isFinite);
         const top = (...vs) => { let x = 0; for (const v of vs) for (const y of v) if (y > x) x = y; return niceTop(x > 0 ? x : 1); };
         // (escaped: the title is drawn as SVG markup, and a run file is
@@ -47,14 +48,19 @@ const Graphs = {
         }
         if (ok(r.alveolarO2) && ok(r.paO2)) {
             const s = [{ label: 'Alveolar', v: r.alveolarO2, colour: C.alveolar }, { label: r.paO2At37 ? 'Arterial at 37 °C' : 'Arterial', v: r.paO2, colour: C.arterial }];
-            out.push({ key: 'oxygen', title: 'Oxygen', unit: 'mmHg', decimals: 0, lo: 0, hi: top(r.alveolarO2, r.paO2), series: s });
+            for (const x of s) x.v = U.ps(x.v);
+            out.push({ key: 'oxygen', title: 'Oxygen', unit: U.pressure, decimals: U.pressureDigits,
+                       lo: 0, hi: U.p(top(r.alveolarO2, r.paO2)), series: s });
         }
         const et = ok(m.etCO2) ? m.etCO2 : ok(r.etCO2) ? r.etCO2 : null;
         if (et) {
             const s = [{ label: 'End-tidal', v: et, colour: C.endTidal }];
             if (ok(r.paCO2)) s.push({ label: 'Arterial', v: r.paCO2, colour: C.arterial });
-            out.push({ key: 'co2', title: 'CO₂', unit: 'mmHg', decimals: 0, lo: 0, band: [35, 50],      // GAS_CO2_BAND
-                       hi: Math.max(60, top(...s.map(x => x.v))), series: s });
+            const highest = Math.max(60, top(...s.map(x => x.v)));
+            for (const x of s) x.v = U.ps(x.v);
+            out.push({ key: 'co2', title: 'CO₂', unit: U.pressure, decimals: U.pressureDigits,
+                       lo: 0, band: [U.p(35), U.p(50)],      // GAS_CO2_BAND
+                       hi: U.p(highest), series: s });
         }
         const vent = ok(m.ventilation) ? m.ventilation : ok(r.ventilation) ? r.ventilation : null;
         if (vent) {
