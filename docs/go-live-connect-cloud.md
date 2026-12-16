@@ -37,6 +37,30 @@ registration, no cost, and it rehearses the same custom-domain flow and the
 same CNAME.  He proposed registering `stanpumpRtest.io`; a subdomain does the
 same work for nothing.
 
+**What is now known** (looked at in the console, 2026-12-15):
+
+- **Custom domains exist**, at the ACCOUNT level, not per content: Admin ->
+  **Domains** -> **Add Domain**, which says "Domains and subdomains (e.g.
+  app.example.com) can be connected to your team's content and are
+  automatically secured with SSL".  None is added yet.
+- **The mechanism is real DNS**, not a wrapper page: the dialog takes "a
+  domain or subdomain you already own" and its wildcard option says it "will
+  create a DNS record that covers all subdomains".  A domain is then
+  **assigned to** a content item.
+- **The apex is separate**, confirming the caveat above in Posit's own words:
+  "When using a wildcard domain, the primary domain (example.com) will not be
+  included and must be added separately if desired."
+- **On Connect Cloud's own domain the app is SERVED, not framed**: at
+  `stevenlshafer-stanpumpr-soak.share.connect.posit.cloud` the address bar
+  carries the app's whole bookmark, `_inputs_` and `_values_` and all, which
+  is what stanpumpR.io's shinyapps.io wrapper never does.
+
+So the remaining doubt is narrow: DNS plus a certificate is not how a framing
+wrapper is built, but **only adding a domain and looking settles it**.  The
+per-content URL tab, separately, offers a vanity name within
+`share.connect.posit.cloud` (the audit deployment uses `stanpumpr-soak`) and
+no custom domain, which is why the setting is easy to miss.
+
 **The limitation to know before cutover**: an apex domain cannot take a CNAME.
 If `stanpumpr.io` is served at the apex, the real move needs ALIAS/ANAME or A
 records, which a subdomain test does not rehearse.  Learn that at the test
@@ -53,9 +77,25 @@ Profile, every Graph Option, the genotypes -- while `DT`, `ET` and the rest of
 `_values_` come back through the websocket.  A shared link therefore reopened
 a case with the right doses for the wrong patient.  `restoredInputValues()`
 (PR 1287) was built to fix it and **merged unverified, because it cannot be
-tested anywhere but on that host**.  Test it on the existing deployment:
-build a link with a distinctive patient (age, weight, a genotype, a Graph
-Option, a non-default time unit), open it there, and check every field.
+tested anywhere but on that host**.
+
+**VERIFIED 2026-12-15, and it works.**  A link carrying age 73, 95 kg, 180 cm
+(in cm, not inches), male, opioid tolerance "high", CYP2D6 poor, hours as the
+time unit, a 12-hour plot, `showMEAC` on and a two-drug dose table was opened
+cold on the audit deployment.  Every field came back: the Patient Profile
+showed 73 yr / 95 kg / 180 cm / Male / Highly tolerant with "Adjust weight to
+fat-free mass" ticked, and the derived line read **BSA 2.18 m2, BMI 29.3**,
+which is 95 kg at 180 cm -- so the values reached the model and not merely the
+controls.  The plot was in hours to 12 h, the dose table said "times in
+hours", and the MEAC lines were drawn.  The app then rewrote the address bar
+with its own bookmark carrying all of it back.
+
+Two notes.  The CYP2D6 field is not VISIBLE for propofol and fentanyl, since
+`relevantFields()` shows a covariate only while a drug reads it -- correct
+behaviour, and it means that field was confirmed through the re-written
+bookmark rather than on screen.  And the gas-ventilation residual below was
+not exercised by this link; it needs a case with a child and a ventilation
+row.
 
 **The known residual, deliberately not fixed** (Devin and CodeRabbit on PR
 1287, independently): the gas rules run against the live controls in the
