@@ -201,7 +201,8 @@ item's Source settings settle it.
 ## What to measure before building any of it
 
 - **Whether requests actually fail during a deploy, and for how long.**
-  **MEASURED ON CONNECT CLOUD, 2026-12-16: about four seconds, once.**
+  **MEASURED ON CONNECT CLOUD, 2026-12-16: one 502, bounded inside nine
+  seconds, once.**
   A full stanpumpR, public, with no users on it, was polled from a
   cookie-less client across a republish: 114 requests over seven minutes, of
   which **exactly one failed** --- a single 502 at 15:30:22, seven seconds
