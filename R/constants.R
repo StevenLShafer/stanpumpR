@@ -1349,8 +1349,13 @@ BAYES_JACOBIAN_STEP <- 1e-6
 # eight minutes (Carbon's second UI audit, 2026-11-15, F3).  The fits
 # measured take 1 to 10 seconds.
 BAYES_MAX_SECONDS <- 30
-# The label of the population curve drawn beside the individualized one
+# The label of the population curve drawn beside the individualized one, and
+# the label added to the individualized (posterior) curve in the legend when
+# its population companion is drawn, so the two fits read apart (Steven L.
+# Shafer, 2026-12-16: "add '(individual)' to help clarify the population fit
+# from the individual fit")
 BAYES_PRIOR_LABEL <- "population"
+BAYES_INDIVIDUAL_LABEL <- "individual"
 # How far its colour is mixed towards black or white (alternativeModelColor()):
 # further than the other companions' 0.45, so that a drug with the
 # population line and another companion (Minto or Schnider, "no
