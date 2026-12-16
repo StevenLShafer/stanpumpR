@@ -68,6 +68,47 @@ domain, not at the cutover.
 
 ---
 
+## 0b. ANSWERED: Connect Cloud SERVES a custom domain --- but the login
+##     round trip eats the query string
+
+**Measured 2026-12-16** on `test.stanpumpr.io`, a subdomain CNAMEd to
+`edge.connect.posit.cloud` with a second CNAME for ACME validation, both
+**DNS only** in Cloudflare (proxied is wrong: Cloudflare would answer with
+its own addresses and Posit could never provision the certificate).
+
+**It serves. It does not frame.** At `https://test.stanpumpr.io/` the app is
+the top document: the page tools see its controls directly, where inside
+Connect Cloud's own embedded preview the same controls are invisible because
+that IS a cross-origin iframe. So the migration genuinely cures the reload
+problem that `stanpumpR.io` has today, where Cloudflare proxies a CNAME to
+shinyapps.io and shinyapps.io serves a wrapper page holding an iframe.
+
+**But the first visit loses the case, and this would have bitten at cutover.**
+The same link that restores perfectly on `share.connect.posit.cloud` was
+IGNORED on its first visit to the custom domain: the startup menu opened on
+an empty dose table and the app overwrote the address with its own defaults
+(female, 50 yr, 60 kg, minutes). The second visit to the identical link
+restored everything.
+
+The mechanism is in the redirect. A browser with no session cookie for the
+new origin is sent through Posit's OAuth, and the `state` parameter carries
+`{"redirect": "https://test.stanpumpr.io/"}` --- **the origin and path, with
+the query string dropped**. The case is gone before the app ever starts. Once
+a cookie exists there is no redirect and the link works.
+
+**Scope, stated as scope and not as a finding.** This was measured on content
+that REQUIRES A LOGIN (the audit deployment's sharing is disabled). Whether
+PUBLIC content avoids the redirect, and so keeps the query, is **untested**.
+It is the obvious reading and it is exactly the kind of obvious reading that
+has been wrong repeatedly in this file, so it must be measured before
+cutover: publish something public at the test domain and open a link to it
+cold. If public content is also affected, **every shared stanpumpR link would
+lose its case for any recipient visiting the domain for the first time**,
+which is a worse failure than the one the migration is meant to fix.
+
+Do not make the audit deployment public to test this: it carries a live
+shared Anthropic key and the self-test switch.
+
 ## 1. Verifications owed, none of which needs a domain
 
 **The link round trip, which has never been verified anywhere.**  Round 1 of
