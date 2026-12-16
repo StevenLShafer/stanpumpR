@@ -57,11 +57,16 @@ files in Drive. A redacted copy of a prompt may be committed; the link may not.
 ## Which build a report is about
 
 A host that publishes from git runs neither deploy workflow, so it writes no
-`config.yml` and `stanpumpRBuild()` has no commit to show: on Connect Cloud
-the Source tooltip reads *commit not recorded*. A report is worth nothing
-against an unknown build, and the soak is republished between rounds, so the
-build carries a number of its own in `inst/extdata/deploy.json`
-(`soakDeploy()`, `R/app_globals.R`), shown in that tooltip as *soak build N*.
+`config.yml`. **Through round 3 that meant the Source tooltip read *commit
+not recorded*, and the sentences below were written for that.** Since PR 1311
+`commitFromCheckout()` reads the commit from the checkout itself --- on such
+a host the content IS the repository --- so the tooltip now names it, as
+measured on 2026-12-16: *stanpumpR 0.0.1.9002, commit 5ba7eae, soak build 4
+of 2026-12-13*. A report is still worth nothing against an unknown build, and
+the soak is republished between rounds, so the build also carries a number of
+its own in `inst/extdata/deploy.json` (`soakDeploy()`, `R/app_globals.R`),
+shown in that tooltip as *soak build N*. Both are now available; give an
+auditor the whole tooltip.
 
 It is deliberately not a SHA: a file cannot record the commit that contains it.
 **`master` holds `soakBuild` 0**, which is no marker at all, so a build
