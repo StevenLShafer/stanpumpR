@@ -69,7 +69,8 @@ simulationPlot <- function(
   pixelRatio = 1,
   observations = NULL,
   nominal = NULL,
-  stopTime = NULL
+  stopTime = NULL,
+  international = FALSE
   )
 {
   # Notes on what happens below
@@ -941,6 +942,23 @@ simulationPlot <- function(
   # Step B5 and D8: finalize plotResults and plotTable
 
   ##################################################
+
+  # The units used outside the United States (R/internationalUnits.R), once,
+  # here: every panel has been added and nothing has been turned into a factor
+  # yet, so one conversion serves the plot, the bands and the hover, which
+  # reads the plotResults returned below (its values AND the unit, which it
+  # takes from the panel's title).  The panels computed above from
+  # concentrations -- % MEAC, the interaction, the tolerance and % effect --
+  # were computed before it on the values the library holds, and are in per
+  # cent or dimensionless, so none of them moves.
+  if (isTRUE(international)) {
+    converted <- internationalizePanels(plotResults, plotTable, observations,
+                                        drugDefaults, nominal)
+    plotResults <- converted$plotResults
+    plotTable <- converted$plotTable
+    observations <- converted$observations
+    nominal <- converted$nominal
+  }
 
   plotResults$Site <- factor(plotResults$Site,levels=c("Plasma", "Effect Site", PLOT_ID_EVENTS, "Recovery", "Rate", "Compartment", unname(BLOOD_GAS_SITES), unname(OXYGEN_SITES), unname(VENTILATION_SITES), unname(MAC_AWAKE_SITES)), ordered=TRUE)
   plotResults <- plotResults[!is.na(plotResults$Y),]

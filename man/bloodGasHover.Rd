@@ -4,7 +4,7 @@
 \alias{bloodGasHover}
 \title{What the hover says on a blood gas panel}
 \usage{
-bloodGasHover(series, drugs, x, phStat = FALSE)
+bloodGasHover(series, drugs, x, phStat = FALSE, international = FALSE)
 }
 \arguments{
 \item{series}{one of GAS_BLOOD_GAS_SERIES}
@@ -14,6 +14,11 @@ bloodGasHover(series, drugs, x, phStat = FALSE)
 \item{x}{the time, minutes}
 
 \item{phStat}{the pH-stat display}
+
+\item{international}{TRUE for kPa rather than mmHg
+(R/internationalUnits.R); the entries keep the engine's own mmHg, so the
+hover converts here, as the panels' own values were converted where they
+were built}
 }
 \value{
 one string, without the time

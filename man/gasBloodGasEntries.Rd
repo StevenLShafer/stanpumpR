@@ -9,7 +9,8 @@ gasBloodGasEntries(
   xout,
   phStat = FALSE,
   carbonDioxideOnly = FALSE,
-  gasDose = NULL
+  gasDose = NULL,
+  international = FALSE
 )
 }
 \arguments{
@@ -23,6 +24,9 @@ gasBloodGasEntries(
 
 \item{gasDose}{the gas rows of the dose table, for the ventilation panel
 (none without them)}
+
+\item{international}{TRUE for the units used outside the United States:
+the carbon dioxide panel and its band in kPa (R/internationalUnits.R)}
 }
 \value{
 a named list of entries, empty for a run without the carbon

@@ -38,9 +38,14 @@ tdmEngineDrugChoices <- function(drugDefaults = getDrugDefaultsGlobal()) {
 # and the plot (drugDefaults$Concentration.Units: "mcg/mL", "ng/mL", and for
 # warfarin "INR", for heparinCPB "ACT", which is what a level of those drugs
 # is entered and plotted in).
-tdmEngineConcentrationUnit <- function(drug, drugDefaults = getDrugDefaultsGlobal()) {
+tdmEngineConcentrationUnit <- function(drug, drugDefaults = getDrugDefaultsGlobal(),
+                                       international = FALSE) {
   u <- as.character(drugDefaults$Concentration.Units[drugDefaults$Drug == drug])
-  if (length(u) == 0 || is.na(u[1]) || !nzchar(u[1])) "concentration" else u[1]
+  if (length(u) == 0 || is.na(u[1]) || !nzchar(u[1])) return("concentration")
+  # The units used outside the United States (R/internationalUnits.R): what
+  # the levels grid asks for and the plot draws, which for a drug reported in
+  # molar units is micromol/L or nmol/L
+  if (isTRUE(international)) internationalConcentration(u[1], drug, TRUE)$label else u[1]
 }
 
 # The drug's dose units (a vector, grouped by route) and the default, as the
@@ -79,16 +84,23 @@ tdmEngineCovariates <- function(drug) {
 # One covariate field's Shiny input, with the id "tdmCov_<field>".  A
 # numeric field is left blank (NULL to the model, its assumed-normal value);
 # a categorical field opens at its model default.
-tdmEngineCovariateInput <- function(field) {
+tdmEngineCovariateInput <- function(field, international = FALSE) {
   id <- paste0("tdmCov_", field)
   label <- if (field %in% names(PATIENT_FIELD_LABELS)) PATIENT_FIELD_LABELS[[field]]
            else if (field == "pregnant") "Pregnant (third trimester)"
            else field
   switch(field,
-    creatinine = shiny::numericInput(id, "Serum creatinine (mg/dL)", NA,
-                                     min = MIN_CREATININE, max = MAX_CREATININE, step = 0.1),
-    albumin    = shiny::numericInput(id, "Serum albumin (g/dL)", NA,
-                                     min = MIN_ALBUMIN, max = MAX_ALBUMIN, step = 0.1),
+    # The creatinine and the albumin are asked for in the units the page is
+    # set to (R/internationalUnits.R); tdmEnginePatient() reads them back in
+    # the units every model reads, mg/dL and g/dL
+    creatinine = local({
+      f <- internationalPatientField("creatinine", international)
+      shiny::numericInput(id, f$label, NA, min = f$min, max = f$max, step = f$step)
+    }),
+    albumin    = local({
+      f <- internationalPatientField("albumin", international)
+      shiny::numericInput(id, f$label, NA, min = f$min, max = f$max, step = f$step)
+    }),
     ast        = shiny::numericInput(id, "Serum AST (U/L)", NA, min = MIN_AST, max = MAX_AST),
     gestationalAge = shiny::numericInput(id, "Gestational age at birth (weeks)", NA,
                                          min = 20, max = 45),
@@ -111,7 +123,7 @@ tdmEngineCovariateInput <- function(field) {
 # from "tdmCov_<field>".  A blank numeric field is NULL (the model's
 # assumed-normal value); "pulmonaryHypertension" is read as a logical.  Only
 # the keys recalculatePK() accepts are returned.
-tdmEnginePatient <- function(input, drug) {
+tdmEnginePatient <- function(input, drug, international = FALSE) {
   num <- function(x) { v <- suppressWarnings(as.numeric(x)); if (length(v) == 1 && is.finite(v)) v else NULL }
   orElse <- function(x, default) if (is.null(x)) default else x
   patient <- list(
@@ -123,7 +135,10 @@ tdmEnginePatient <- function(input, drug) {
   for (field in tdmEngineCovariates(drug)) {
     v <- input[[paste0("tdmCov_", field)]]
     patient[[field]] <- switch(field,
-      creatinine = , albumin = , ast = , gestationalAge = num(v),
+      # typed in the units the field asked for (R/internationalUnits.R)
+      creatinine = labEntered(num(v), "creatinine", international),
+      albumin = labEntered(num(v), "albumin", international),
+      ast = , gestationalAge = num(v),
       pulmonaryHypertension = identical(v, "yes"),
       pregnant = isTRUE(v),
       if (is.character(v) && length(v) == 1 && nzchar(v)) v else NULL)
@@ -282,6 +297,14 @@ tdmEngineUI <- function() {
         shiny::h4("Levels measured"),
         shiny::uiOutput("tdmLevelsGrid"),
 
+        shiny::h4("Units"),
+        shiny::checkboxInput(INTERNATIONAL_UNITS_INPUT, INTERNATIONAL_UNITS_LABEL, FALSE),
+        shiny::p(class = "small",
+                 "Levels and the plot in mg/L and \u00b5g/L, which are the same numbers as ",
+                 "mcg/mL and ng/mL, or in \u00b5mol/L for a drug whose concentration is ",
+                 "reported in molar units; the laboratory fields in \u00b5mol/L and g/L. ",
+                 "It changes only what is shown and what a field asks you to type."),
+
         shiny::h4("Variability"),
         shiny::sliderInput("tdmPkCV", "Between-patient, clearance (CV %)",
                            0, 100, BAYES_PK_VARIABILITY_DEFAULT, step = BAYES_PK_VARIABILITY_STEP),
@@ -313,11 +336,13 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
     if (is.character(d) && length(d) == 1 && d %in% tdmEngineDrugChoices(defaults)) d else NULL
   })
   unit <- shiny::reactive(validTimeUnit(input$tdmUnit))
+  # The units used outside the United States (R/internationalUnits.R)
+  units <- shiny::reactive(internationalUnits(input[[INTERNATIONAL_UNITS_INPUT]]))
 
   # The covariate inputs the chosen drug reads
   output$tdmCovariates <- shiny::renderUI({
     d <- drug(); if (is.null(d)) return(NULL)
-    inputs <- lapply(tdmEngineCovariates(d), tdmEngineCovariateInput)
+    inputs <- lapply(tdmEngineCovariates(d), tdmEngineCovariateInput, international = units())
     inputs <- Filter(Negate(is.null), inputs)
     if (length(inputs) == 0) return(NULL)
     shiny::tagList(inputs)
@@ -341,7 +366,7 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
   # The levels grid: time and concentration in the drug's plotted unit
   output$tdmLevelsGrid <- shiny::renderUI({
     d <- drug(); if (is.null(d)) return(NULL)
-    conc <- tdmEngineConcentrationUnit(d, defaults)
+    conc <- tdmEngineConcentrationUnit(d, defaults, units())
     data <- data.frame(Time = rep("", 4), Concentration = rep("", 4), stringsAsFactors = FALSE)
     tableGridInput("tdmLevels",
       columns = list(
@@ -376,7 +401,11 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
     conc <- suppressWarnings(as.numeric(rows$Concentration))
     keep <- is.finite(t) & t >= 0 & is.finite(conc) & conc > 0
     if (!any(keep)) return(NULL)
-    data.frame(Drug = d, Time = t[keep], Concentration = conc[keep], stringsAsFactors = FALSE)
+    # Typed in the units the grid asked for; the pharmacokinetics read the
+    # drug's own (R/internationalUnits.R)
+    data.frame(Drug = d, Time = t[keep],
+               Concentration = concentrationEntered(conc[keep], d, defaults, units()),
+               stringsAsFactors = FALSE)
   })
 
   maximum <- shiny::reactive(tdmEngineMaximum(doseTable(), observations(), unit()))
@@ -387,7 +416,7 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
   fit <- shiny::reactive({
     d <- drug(); DT <- doseTable()
     if (is.null(d) || is.null(DT)) return(NULL)
-    patient <- tdmEnginePatient(input, d)
+    patient <- tdmEnginePatient(input, d, units())
     tryCatch(
       tdmEngineFit(d, patient, DT, ET = NULL, observations = observations(),
                    pkVariability = input$tdmPkCV, volumeVariability = input$tdmVolCV,
@@ -442,7 +471,8 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
       xAxisLabel = sprintf("Time (%s)", tools::toTitleCase(u)),
       xMaximum = m,
       observations = observations(),
-      typical = "Mid")
+      typical = "Mid",
+      international = units())
     result$plotObject
   })
 

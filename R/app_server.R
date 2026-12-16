@@ -520,7 +520,8 @@ app_server <- function(input, output, session) {
     doseTableClean = function() doseTableClean(),
     doseTableFormat = function() doseTableFormat(),
     drugDefaults = function() drugDefaults(),
-    result = function() bayesUpdate()
+    result = function() bayesUpdate(),
+    international = function() unitsOutsideUS()
   )
 
   # The I:E ratio (R/gasProperties.R): the fresh gas's inspiratory share adds
@@ -1698,7 +1699,7 @@ app_server <- function(input, output, session) {
     req(a, x)
     shinyjs::runjs(sprintf(
       "var e = document.getElementById('creatinine'); if (e) e.placeholder = '%s';",
-      creatininePlaceholder(a, x)))
+      creatininePlaceholder(a, x, unitsOutsideUS())))
   })
 
   # Vaporisers that together exceed 100% are a fresh gas that cannot exist.
@@ -1799,7 +1800,10 @@ app_server <- function(input, output, session) {
   creatinine <- reactive({
     x <- input$creatinine
     # NaN is not blank: it is passed on, and the covariate check rejects it.
-    if (is.null(x) || length(x) != 1 || (is.na(x) && !is.nan(x))) NULL else x
+    if (is.null(x) || length(x) != 1 || (is.na(x) && !is.nan(x))) return(NULL)
+    # Typed in micromol/L where the field was labelled that way, and every
+    # model reads mg/dL (R/internationalUnits.R)
+    labEntered(x, "creatinine", unitsOutsideUS())
   })
 
   # NULL when the field is blank: the neonatal models then assume a term birth.
@@ -1812,7 +1816,9 @@ app_server <- function(input, output, session) {
   # reference value.
   albumin <- reactive({
     x <- input$albumin
-    if (is.null(x) || length(x) != 1 || (is.na(x) && !is.nan(x))) NULL else x
+    if (is.null(x) || length(x) != 1 || (is.na(x) && !is.nan(x))) return(NULL)
+    # Typed in g/L where the field was labelled that way; the models read g/dL
+    labEntered(x, "albumin", unitsOutsideUS())
   })
 
   # Likewise the AST: blank, and the AST models hold their reference.
@@ -1823,7 +1829,7 @@ app_server <- function(input, output, session) {
 
   # And the clotting-factor baselines, one field per factor: blank, and the
   # concentrate's model takes its source population's (R/factorBaselines.R).
-  factorBaselines <- reactive(factorBaselinesFromInput(input))
+  factorBaselines <- reactive(factorBaselinesFromInput(input, unitsOutsideUS()))
 
   # The message for the plot area when Age, Weight or Height is not a number.
   # A blank field, or an unfinished entry such as a lone ".", reaches the
@@ -2037,7 +2043,8 @@ app_server <- function(input, output, session) {
         age     = age(),
         macThreshold = macThreshold(),
         bloodGases = if (isTRUE(input$showBloodGases)) TRUE else "carbonDioxide",
-        phStat = phStat()
+        phStat = phStat(),
+        international = unitsOutsideUS()
       )
     }, name = "gases() reactive")
   })
@@ -2098,6 +2105,69 @@ app_server <- function(input, output, session) {
   # and only a yes turns it on; a link's own tick was confirmed when it was
   # made (ignoreInit).
   phStatAsked <- reactiveVal(FALSE)
+  # The units used outside the United States (R/internationalUnits.R; Graph
+  # Options).  A display option like the pH-stat one beside it: it reaches the
+  # plot, the hovers, the gas panels, the fields that ask for a laboratory
+  # value, the measured concentrations and the Visualizer, and nothing any
+  # engine computes.
+  unitsOutsideUS <- reactive(internationalUnits(input[[INTERNATIONAL_UNITS_INPUT]]))
+
+  # The Patient Profile's laboratory fields follow the box: the label, the
+  # limits, the step AND the number already typed, so that TICKING THE BOX DOES
+  # NOT CHANGE THE PATIENT -- a creatinine of 1 mg/dL becomes 88 micromol/L,
+  # which is the same patient, where leaving the number as it was would have
+  # made it a creatinine of 1 micromol/L.  The blank field stays blank, and the
+  # models read the app's own unit either way (creatinine(), albumin(),
+  # factorBaselines(), all through labEntered()).
+  observeEvent(unitsOutsideUS(), {
+    si <- unitsOutsideUS()
+    for (id in names(INTERNATIONAL_PATIENT_FIELDS)) {
+      f <- internationalPatientField(id, si)
+      # from the unit the box was in before this change to the one it is in now
+      was <- internationalPatientField(id, !si)
+      value <- asScalarNumeric(input[[id]])
+      moved <- if (length(value) == 1 && is.finite(value))
+        round(value * f$factor / was$factor, f$digits) else value
+      updateNumericInput(session, id, label = f$label, value = moved,
+                         min = f$min, max = f$max, step = f$step)
+    }
+    # The Physiology panel's two laboratory sliders.  The haemoglobin's scale
+    # moves with its label (4 to 20 g/dL is 40 to 200 g/L), the value with it,
+    # and physiologyPanelSettingsFrom() reads it back in g/dL; the
+    # bicarbonate's mEq/L IS mmol/L for a monovalent ion, so only its label
+    # changes.
+    hb <- labUnit("haemoglobin", si)
+    updateSliderInput(session, "physiology_haemoglobin",
+                      label = labLabel("Haemoglobin", "haemoglobin", si),
+                      min = HAEMOGLOBIN_MIN * hb$factor, max = HAEMOGLOBIN_MAX * hb$factor,
+                      step = if (si) 5 else HAEMOGLOBIN_STEP,
+                      value = labShown(haemoglobinFromInput(
+                        labEntered(asScalarNumeric(input$physiology_haemoglobin),
+                                   "haemoglobin", !si)), "haemoglobin", si))
+    updateSliderInput(session, "physiology_bicarbonate",
+                      label = labLabel("Bicarbonate", "bicarbonate", si))
+    # The measured concentrations are typed in the units the panel asks for,
+    # so they are converted as a Drug Library unit switch converts them
+    # (bayes$rescale(); Carbon's second UI audit, 2026-11-15, F6): a level
+    # typed as 8 mg/L of carbamazepine becomes 34 micromol/L, the same level.
+    library <- drugDefaults()
+    factors <- vapply(as.character(library$Drug), function(d)
+      internationalConcentration(
+        as.character(library$Concentration.Units[library$Drug == d])[1], d, si)$factor,
+      numeric(1))
+    if (!si) factors <- 1 / vapply(as.character(library$Drug), function(d)
+      internationalConcentration(
+        as.character(library$Concentration.Units[library$Drug == d])[1], d, TRUE)$factor,
+      numeric(1))
+    factors <- factors[is.finite(factors) & factors > 0 & factors != 1]
+    if (length(factors) > 0) {
+      if (bayes$canRescale(factors)) bayes$rescale(factors)
+      else showNotification(
+        paste("The measured concentrations were left as they were: in these units one of",
+              "them would be past what the table can hold."), type = "warning")
+    }
+  }, ignoreInit = TRUE)
+
   phStat <- reactive(isTRUE(input$phStat) && !phStatAsked())
   observeEvent(input$phStat, {
     if (!isTRUE(input$phStat)) { phStatAsked(FALSE); return() }
@@ -2543,7 +2613,8 @@ app_server <- function(input, output, session) {
     simulationBlocked = function() simulationBlocked(),
     plotMaximum = function() plotMaximum(),
     antiseizureInteractions = function() antiseizureInteractions(),
-    hypoxiaStop = function() hypoxiaStop()
+    hypoxiaStop = function() hypoxiaStop(),
+    international = function() unitsOutsideUS()
   ))
 
   # The drugs at nominal (normal) physiology, for the physiology ribbon
@@ -2598,7 +2669,7 @@ app_server <- function(input, output, session) {
                                        drugDefaults(), simulationMaximum(), age = age(),
                                        macThreshold = macThreshold(),
                                        bloodGases = if (isTRUE(input$showBloodGases)) TRUE else "carbonDioxide",
-                                       phStat = phStat())
+                                       phStat = phStat(), international = unitsOutsideUS())
           if (isTRUE(input$opioidMacInteraction))
             gasEntries <- applyOpioidMacInteraction(
               gasEntries, if (length(out)) out else drugs(),
@@ -3122,7 +3193,9 @@ app_server <- function(input, output, session) {
         # The drugs at normal physiology, for the physiology ribbon
         nominal = nominalDrugs(),
         # Where the simulation stopped for unsustainable hypoxia
-        stopTime = hypoxiaStop()
+        stopTime = hypoxiaStop(),
+        # The units used outside the United States (Graph Options)
+        international = unitsOutsideUS()
       )
     }, name = "simulationPlotRetval() reactive")
   })
@@ -3654,7 +3727,7 @@ app_server <- function(input, output, session) {
     # The blood gases (gasBloodGasEntries()), in their own words
     if (isBloodGasSeries(drug) && identical(normalizationInput(), NORMALIZE_NONE))
       return(paste0("Time: ", hoverTime(e$x), ", ",
-                    bloodGasHover(drug, drugs(), e$x, phStat())))
+                    bloodGasHover(drug, drugs(), e$x, phStat(), unitsOutsideUS())))
     # The oxygen panel's own line, as a monitor names it (oxygenPanelHover())
     if (identical(drug, "oxygen") && !is.null(entry$oxygenLines) &&
         identical(normalizationInput(), NORMALIZE_NONE))
@@ -4201,13 +4274,14 @@ app_server <- function(input, output, session) {
         if (isGasDrug(drug)) {
           # An inhaled anesthetic: the gas engine's own states for the plot.
           viewerGasRun(plotted[[drug]], plotMinimum(), simulationMaximum(), category = category,
-                       physiology = physiology())
+                       physiology = physiology(), international = unitsOutsideUS())
         } else {
           plotted <- plotted[!isGasDrug(names(plotted))]
           entry <- viewerPlotEntry(drug, plotted[[drug]], doseTableIV(), eventTableClean(), plotted,
                                    plotMinimum(), simulationMaximum(), antiseizureInteractions())
           viewerRun(entry, plotMinimum(), simulationMaximum(), category = category,
-                    physiology = physiology(), physiologyEvents = physiologyEvents())
+                    physiology = physiology(), physiologyEvents = physiologyEvents(),
+                    international = unitsOutsideUS())
         }
       }, error = function(e) {
         fail(if (inherits(e, "shiny.silent.error")) "the plot is not ready yet; try again." else conditionMessage(e))

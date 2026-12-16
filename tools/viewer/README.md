@@ -156,6 +156,22 @@ Chosen in the build without Shafer's decision, each open for him:
 
 `src/graphs.js` registers a further view, `graphs`, through `Views.register()`: every series a gas run carries against time (the agent's inspired, expired and brain tension, MAC, SpO2, the alveolar and arterial oxygen, the end-tidal and arterial carbon dioxide, the ventilation delivered and set, pH), drawn by `trends.js`'s panel code into the whole window above the controls, two columns where it is wide enough. The **Graphs** button, beside the machine's, and the **g** key open it in a companion window; Shafer, 2026-12-07 (GasEngineR step 8, after Richard Epstein's review): the graphs get a window of their own, turned on and off at whim, so the machine screen and the 2D and 3D views keep their room. In a live run the part past the time shown is covered by a faint rect (`rect.ahead`). The corner's buttons are placed from the right by `placeWindowButtons()`. Tests: the last two of `tests/viewer-machine.test.mjs`.
 
+## The units the page shows (2026-12-16)
+
+A run always **carries** every partial pressure in mmHg and the haemoglobin in g/dL, whatever stanpumpR is set to, so that a saved run file means the same tomorrow. Where stanpumpR's **Units used outside the United States** is ticked (`R/internationalUnits.R`, Shafer 2026-12-16) the run also carries a `display` block — `pressure`, `pressureFactor`, `pressureDigits`, `haemoglobin`, `haemoglobinFactor`, `bicarbonate` — and `src/units.js` turns it into the converters every view asks for:
+
+```js
+const U = Units.of(run);
+U.pressure        // 'mmHg' or 'kPa', for an axis label
+U.p(40)           // one pressure, converted
+U.ps(series)      // a whole series, the same array back where there is nothing to do
+U.pt(40)          // written out, to the decimals its unit deserves: '40' or '5.3'
+U.hb(15)          // a haemoglobin
+U.same            // whether anything at all has to be converted
+```
+
+A run with no `display` block — every run saved before that date, and any run file written by hand — reads as mmHg and g/dL, and each field is read defensively, so a factor of 0, a string where a number goes or a silly number of decimals falls back rather than drawing nothing. `units.js` is concatenated **first**, before `trends.js`, `graphs.js`, `machine.js` and `player.js`, each of which reads its pressure unit from here; there is no mmHg left anywhere else, except the capnogram's own grid and the alarm limits in `machine.js`, which stay in mmHg internally so the alarms fire at the same reading in either unit. Tests: `tests/viewer-units.test.mjs`, which evaluates the source in Node and needs no browser.
+
 ## Rebuilding after changing `src/`
 
 You need Node.js (22.12 or later for the tests). In `tools/viewer/build/`:

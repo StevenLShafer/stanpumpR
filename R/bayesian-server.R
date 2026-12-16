@@ -129,10 +129,11 @@ bayesVolumeFromLink <- function(stateInput)
                    BAYES_VOLUME_VARIABILITY_MIN, BAYES_VOLUME_VARIABILITY_MAX)
 }
 
-# The unit of each drug's plot, as the panel names it: "amiodarone: mcg/mL"
-bayesUnitsText <- function(drugs, drugDefaults) {
-  units <- drugDefaults$Concentration.Units[match(drugs, drugDefaults$Drug)]
-  paste0(drugs, ": ", plottedUnitText(units, drugs))
+# The unit of each drug's plot, as the panel names it: "amiodarone: mcg/mL",
+# or the unit used outside the United States where the box is ticked
+# (R/internationalUnits.R), which is what the panel's own title then says
+bayesUnitsText <- function(drugs, drugDefaults, international = FALSE) {
+  paste0(drugs, ": ", concentrationUnitText(drugs, drugDefaults, international))
 }
 
 #' The Bayesian Updating panel's server
@@ -150,7 +151,8 @@ bayesUnitsText <- function(drugs, drugDefaults) {
 #'   the dose table's); an empty table clears it
 #' @noRd
 bayesianServer <- function(input, output, session, doseTableClean, doseTableFormat,
-                           drugDefaults, result) {
+                           drugDefaults, result,
+                           international = function() FALSE) {
   # The table as typed: text rows, and the format their times are in
   rows <- reactiveVal(list(rows = bayesBlankRows(0), format = NULL))
   redraw <- reactiveVal(0)
@@ -195,7 +197,8 @@ bayesianServer <- function(input, output, session, doseTableClean, doseTableForm
                      maxRows = MAX_BAYES_OBSERVATIONS, label = "Measured concentrations"),
       tags$p(class = "small text-muted mt-1 mb-0",
              paste0("Concentrations in the units of each drug's plot: ",
-                    paste(bayesUnitsText(drugs, drugDefaults()), collapse = "; "), "."))
+                    paste(bayesUnitsText(drugs, drugDefaults(), international()),
+                          collapse = "; "), "."))
     )
   })
 
@@ -284,6 +287,12 @@ bayesianServer <- function(input, output, session, doseTableClean, doseTableForm
     stored <- rows()
     observationsSeq <<- observationsSeq + 1
     out <- bayesRowsToObservations(stored$rows, stored$format, asScalarString(input$referenceTime))
+    # Typed in the units the panel asked for, which outside the United States
+    # may be molar: the update, the plot and the schedule all work in the
+    # drug's own units (R/internationalUnits.R)
+    if (nrow(out) > 0)
+      out$Concentration <- concentrationEntered(out$Concentration, out$Drug,
+                                                drugDefaults(), international())
     attr(out, "seq") <- observationsSeq
     out
   })
@@ -413,6 +422,15 @@ bayesianServer <- function(input, output, session, doseTableClean, doseTableForm
       immediate(TRUE)
       if (is.null(format)) format <- isolate(doseTableFormat())
       if (is.null(reference)) reference <- isolate(asScalarString(input$referenceTime))
+      if (!is.null(observations) && nrow(observations) > 0) {
+        shown <- vapply(seq_len(nrow(observations)), function(i)
+          internationalConcentration(
+            as.character(drugDefaults()$Concentration.Units[
+              match(observations$Drug[i], drugDefaults()$Drug)]),
+            as.character(observations$Drug[i]), international())$factor, numeric(1))
+        shown[!is.finite(shown) | shown <= 0] <- 1
+        observations$Concentration <- observations$Concentration * shown
+      }
       rows(list(rows = bayesObservationsToRows(observations, format, reference),
                 format = format))
       redraw(isolate(redraw()) + 1)

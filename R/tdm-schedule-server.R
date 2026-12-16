@@ -292,7 +292,10 @@ tdmScheduleServer <- function(input, output, session, app)
     time <- function(m) minutesToEntryTime(m, format, reference)
     label <- function(what) paste0(what, " (", timeEntryUnitText(format), ")")
     i <- match(drug, isolate(app$drugDefaults())$Drug)
-    units <- plottedUnitText(isolate(app$drugDefaults())$Concentration.Units[i], drug)
+    # The units the dialog types and reads in, which outside the United
+    # States may be molar (R/internationalUnits.R); every number the dialog
+    # takes in them is converted back by tdmScheduleTargetEntered()
+    units <- concentrationUnitText(drug, isolate(app$drugDefaults()), isolate(app$international()))
     pair <- function(a, b) fluidRow(column(6, a), column(6, b))
     longest <- timeSliderRange(format[["unit"]])$max
     tagList(
@@ -398,9 +401,13 @@ tdmScheduleServer <- function(input, output, session, app)
       drug = asScalarString(input$tdmScheduleDrug),
       units = asScalarString(input$tdmScheduleUnits),
       change = tdmScheduleLevelMinutes(input$tdmScheduleLevels),
-      target = list(metric = metric, value = tdmScheduleNumber(input$tdmScheduleTarget),
-                    lower = tdmScheduleNumber(input$tdmScheduleLower),
-                    upper = tdmScheduleNumber(input$tdmScheduleUpper),
+      # The target and its band are typed in the units the dialog asks for,
+      # which outside the United States may be molar: the search, like every
+      # engine, works in the drug's own units (R/internationalUnits.R)
+      target = list(metric = metric,
+                    value = tdmScheduleNumber(input$tdmScheduleTarget) / targetFactor(),
+                    lower = tdmScheduleNumber(input$tdmScheduleLower) / targetFactor(),
+                    upper = tdmScheduleNumber(input$tdmScheduleUpper) / targetFactor(),
                     after = tdmScheduleNumber(input$tdmScheduleAfter) * MINS_PER_HOUR,
                     from = if (is.null(times$aucFrom)) NA_real_ else times$aucFrom),
       step = tdmScheduleNumber(input$tdmScheduleStep),
@@ -409,6 +416,11 @@ tdmScheduleServer <- function(input, output, session, app)
       changeCost = changeCost,
       format = format, reference = reference))
   }
+
+  # The factor between the chosen drug's own unit and the one the dialog shows
+  targetFactor <- function()
+    concentrationFactor(asScalarString(input$tdmScheduleDrug),
+                        isolate(app$drugDefaults()), isolate(app$international()))
 
   observeEvent(input$tdmScheduleSuggest, {
     suggestion(NULL)
@@ -471,8 +483,10 @@ tdmScheduleServer <- function(input, output, session, app)
     format <- s$format
     target <- s$entries$target
     i <- match(s$drug, app$drugDefaults()$Drug)
-    units <- plottedUnitText(app$drugDefaults()$Concentration.Units[i], s$drug)
-    shown <- function(x) trimws(formatC(x, digits = 3, format = "fg"))
+    units <- concentrationUnitText(s$drug, app$drugDefaults(), app$international())
+    # Everything the result says is in the units the dialog shows
+    f <- concentrationFactor(s$drug, app$drugDefaults(), app$international())
+    shown <- function(x) trimws(formatC(x * f, digits = 3, format = "fg"))
     metricName <- tolower(names(TDM_SCHEDULE_METRICS)[TDM_SCHEDULE_METRICS == target$metric])
     removed <- sum(tdmScheduleReplaced(s$table, s$drug, s$start, format, s$reference))
     tagList(
@@ -483,7 +497,8 @@ tdmScheduleServer <- function(input, output, session, app)
       # One string: tags$p() puts a space between its children, which read
       # "of the time ; its highest"
       if (identical(target$metric, "auc"))
-        tags$p(class = "small", tdmScheduleAucText(r$highest, target, units))
+        tags$p(class = "small", tdmScheduleAucText(r$highest * f, tdmScheduleScaled(target, f),
+                                                  units))
       else
       tags$p(class = "small", paste0(
              sprintf("From the reach-by time to the hold-to time the %s is in the band %s%% of the time",
@@ -530,8 +545,11 @@ tdmScheduleServer <- function(input, output, session, app)
                             "42 hours; the leucovorin rescue is not modelled here.")
                     else "The schedule has no reading after its start to suggest."))
     i <- match(s$drug, app$drugDefaults()$Drug)
-    units <- plottedUnitText(app$drugDefaults()$Concentration.Units[i], s$drug)
-    tags$p(class = "small", tdmScheduleNextLevelText(n, s$entries$target, s$format, s$reference,
+    units <- concentrationUnitText(s$drug, app$drugDefaults(), app$international())
+    f <- concentrationFactor(s$drug, app$drugDefaults(), app$international())
+    n$value <- n$value * f
+    tags$p(class = "small", tdmScheduleNextLevelText(n, tdmScheduleScaled(s$entries$target, f),
+                                                      s$format, s$reference,
                                                       units, s$entries$units))
   })
 
@@ -539,8 +557,10 @@ tdmScheduleServer <- function(input, output, session, app)
     s <- suggestion()
     req(s)
     tdmSchedulePlot(s$result, s$entries, s$levels, s$format, s$drug,
-                    plottedUnitText(app$drugDefaults()$Concentration.Units[
-                      match(s$drug, app$drugDefaults()$Drug)], s$drug), nextLevel())
+                    concentrationUnitText(s$drug, app$drugDefaults(), app$international()),
+                    nextLevel(),
+                    factor = concentrationFactor(s$drug, app$drugDefaults(),
+                                                 app$international()))
   })
 
   observeEvent(input$tdmScheduleApply, {
@@ -596,12 +616,34 @@ tdmScheduleServer <- function(input, output, session, app)
 
 # The suggested schedule's predicted curve, for the dialog: the band, the
 # target, the measured levels, the metric's values, and the start
-tdmSchedulePlot <- function(result, entries, levels, format, drug, units, nextLevel = NULL)
+#' A target and its band in the units shown
+#'
+#' The search works in the drug's own units; the dialog types and reports in
+#' the units the box asks for (R/internationalUnits.R).  `after` is hours and
+#' `from` a time, so neither is scaled.
+#' @param target the entries' target
+#' @param factor concentrationFactor()'s value
+#' @keywords internal
+tdmScheduleScaled <- function(target, factor = 1)
+{
+  if (!is.finite(factor) || factor == 1) return(target)
+  for (field in c("value", "lower", "upper")) target[[field]] <- target[[field]] * factor
+  target
+}
+
+tdmSchedulePlot <- function(result, entries, levels, format, drug, units, nextLevel = NULL,
+                            factor = 1)
 {
   unit <- format[["unit"]]
   scale <- TIME_UNITS[[unit]]
+  # In the units the dialog shows (R/internationalUnits.R): the curve, the
+  # target, its band, the metric's points and the measured levels together
   curve <- result$curve
-  target <- entries$target
+  curve$Concentration <- curve$Concentration * factor
+  result$metric$Value <- result$metric$Value * factor
+  if (!is.null(levels) && nrow(levels)) levels$Concentration <- levels$Concentration * factor
+  if (!is.null(nextLevel$value)) nextLevel$value <- nextLevel$value * factor
+  target <- tdmScheduleScaled(entries$target, factor)
   # A course's area is no concentration to draw: the curve is shown past the
   # course's end, as long again as the course, where most of its area lies
   auc <- identical(target$metric, "auc")

@@ -117,6 +117,11 @@ gasEngineUI <- function()
                           `aria-label` = "Link to this case", style = "display: none; margin-top: 6px;",
                           `data-shiny-no-bind-input` = NA),
         shiny::p(class = "small", "The case to the time shown, opening there, for anyone to open in GasEngineR."),
+        shiny::h3("Units"),
+        shiny::checkboxInput(INTERNATIONAL_UNITS_INPUT, INTERNATIONAL_UNITS_LABEL, FALSE),
+        shiny::p(class = "small",
+                 "Partial pressures in kPa rather than mmHg, and the hemoglobin in g/L, ",
+                 "on the machine screen, the graphs and this panel. It changes only what is shown."),
         shiny::h3("Physiology"),
         gasLiveControlInputs(),
         shiny::actionButton("gasApply", "Apply at the time shown"),
@@ -140,7 +145,12 @@ gasEngineUI <- function()
 # The physiology panel's controls: the event field each sets, its scale
 # (the shunt is shown in per cent) and the slider's range and step (a
 # function, the constants it reads being defined in files collated later)
-gasLiveControls <- function() list(
+# `international`: the units used outside the United States
+# (R/internationalUnits.R).  Only the hemoglobin moves -- its scale IS the
+# conversion, the mechanism the shunt and the dead space already use, so the
+# panel reads and writes g/L without a second conversion anywhere -- and the
+# bicarbonate's mEq/L is relabelled mmol/L, the same number.
+gasLiveControls <- function(international = FALSE) list(
   gasCardiac = list(field = "cardiac", label = "Cardiac output (multiple of normal)",
                     scale = 1, min = 0.25, max = 2, step = 0.05),
   gasTemperature = list(field = "temperature", label = "Body temperature (&deg;C)",
@@ -148,8 +158,12 @@ gasLiveControls <- function() list(
                         max = PHYSIOLOGY_TEMPERATURE_MAX, step = 0.5),
   gasAltitude = list(field = "altitude", label = "Altitude (m), for the whole case",
                      scale = 1, min = ALTITUDE_MIN, max = ALTITUDE_MAX, step = 100),
-  gasHaemoglobin = list(field = "haemoglobin", label = "Hemoglobin (g/dL)",
-                        scale = 1, min = 4, max = 20, step = 0.5),
+  gasHaemoglobin = local({
+    u <- labUnit("haemoglobin", international)
+    list(field = "haemoglobin", label = sprintf("Hemoglobin (%s)", u$unit),
+         scale = u$factor, min = HAEMOGLOBIN_MIN * u$factor, max = HAEMOGLOBIN_MAX * u$factor,
+         step = if (isTRUE(international)) 5 else HAEMOGLOBIN_STEP)
+  }),
   gasMetabolism = list(field = "metabolism", label = "Metabolism (multiple of normal)",
                        scale = 1, min = GAS_METABOLISM_MIN, max = GAS_METABOLISM_MAX, step = 0.1),
   gasShunt = list(field = "shunt", label = "Shunt (%)", scale = 100, min = 0, max = 50, step = 1),
@@ -157,7 +171,8 @@ gasLiveControls <- function() list(
   # (R/physiology.R), so a case carried either way keeps them (step 6)
   gasRQ = list(field = "respiratoryQuotient", label = "Respiratory quotient",
                scale = 1, min = GAS_RQ_MIN, max = GAS_RQ_MAX, step = GAS_RQ_STEP),
-  gasBicarbonate = list(field = "bicarbonate", label = "Bicarbonate (mEq/L)",
+  gasBicarbonate = list(field = "bicarbonate",
+                        label = labLabel("Bicarbonate", "bicarbonate", international),
                         scale = 1, min = GAS_BICARBONATE_MIN, max = GAS_BICARBONATE_MAX,
                         step = GAS_BICARBONATE_STEP),
   # the dead space, percent of each breath (gasDeadSpace(); 2026-12-07)
@@ -167,11 +182,11 @@ gasLiveControls <- function() list(
   gasEndobronchial = list(field = "endobronchial", label = "Endobronchial intubation",
                           scale = 1, min = 0, max = 1, step = 1))
 
-gasLiveControlInputs <- function()
+gasLiveControlInputs <- function(international = FALSE)
 {
-  normal <- gasLiveControlValues(physiologyEventNormal())
-  c(lapply(names(gasLiveControls()), function(id) {
-    k <- gasLiveControls()[[id]]
+  normal <- gasLiveControlValues(physiologyEventNormal(), international)
+  c(lapply(names(gasLiveControls(international)), function(id) {
+    k <- gasLiveControls(international)[[id]]
     if (id == "gasEndobronchial") shiny::checkboxInput(id, k$label, FALSE)
     else shiny::sliderInput(id, shiny::HTML(k$label), k$min, k$max, normal[[id]], step = k$step)
   }),
@@ -183,9 +198,9 @@ gasLiveControlInputs <- function()
 
 # A physiology event's settings as the controls show them: scaled, held to
 # each control's range and put on its step
-gasLiveControlValues <- function(event)
-  vapply(names(gasLiveControls()), function(id) {
-    k <- gasLiveControls()[[id]]
+gasLiveControlValues <- function(event, international = FALSE)
+  vapply(names(gasLiveControls(international)), function(id) {
+    k <- gasLiveControls(international)[[id]]
     v <- suppressWarnings(as.numeric(event[[k$field]])) * k$scale
     if (length(v) != 1 || !is.finite(v)) v <- 0
     v <- min(max(v, k$min), k$max)
@@ -205,11 +220,11 @@ gasLiveControlValues <- function(event)
 #' @param shown gasLiveControlValues() of the settings the panel last showed
 #' @returns a named vector of PHYSIOLOGY_EVENT_FIELDS
 #' @keywords internal
-gasLiveAppliedSettings <- function(inForce, controls, shown)
+gasLiveAppliedSettings <- function(inForce, controls, shown, international = FALSE)
 {
   out <- unlist(inForce)[PHYSIOLOGY_EVENT_FIELDS]
-  for (id in names(gasLiveControls())) {
-    k <- gasLiveControls()[[id]]
+  for (id in names(gasLiveControls(international))) {
+    k <- gasLiveControls(international)[[id]]
     v <- suppressWarnings(as.numeric(controls[[id]]))
     if (length(v) != 1 || !is.finite(v)) next
     if (abs(v - shown[[id]]) >= k$step / 2) out[[k$field]] <- v / k$scale
@@ -442,6 +457,12 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
           id = if (is.numeric(c$id) && length(c$id) == 1) c$id else NULL))
     })
   })
+  # The units used outside the United States (R/internationalUnits.R): the
+  # machine screen, the graphs and the hemoglobin slider follow the box.
+  units <- function() internationalUnits(input[[INTERNATIONAL_UNITS_INPUT]])
+  controlsOf <- function() lapply(stats::setNames(nm = names(gasLiveControls(units()))),
+                                  function(id) if (id == "gasEndobronchial")
+                                    as.numeric(isTRUE(input[[id]])) else input[[id]])
   # The endobronchial tube moves the shunt to its default, 50% with the tube
   # and 10% without, as stanpumpR's Physiology panel does (R/endobronchial.R;
   # CodeRabbit on PR 1208)
@@ -451,7 +472,7 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
   # The panel shows a physiology event's settings
   showPhysiology <- function(event, ieRatio = GAS_IE_DEFAULT) {
     shiny::updateSelectInput(session, "gasIE", selected = checkIERatio(ieRatio))
-    shown <<- gasLiveControlValues(event)
+    shown <<- gasLiveControlValues(event, units())
     shownTick(shiny::isolate(shownTick()) + 1)
     for (id in setdiff(names(shown), "gasEndobronchial"))
       shiny::updateSliderInput(session, id, value = shown[[id]])
@@ -467,10 +488,10 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
   shiny::observe({
     shownTick()
     differ <- Filter(function(id) {
-      k <- gasLiveControls()[[id]]
+      k <- gasLiveControls(units())[[id]]
       v <- if (id == "gasEndobronchial") as.numeric(isTRUE(input[[id]])) else suppressWarnings(as.numeric(input[[id]]))
       length(v) == 1 && is.finite(v) && abs(v - shown[[id]]) >= k$step / 2
-    }, names(gasLiveControls()))
+    }, names(gasLiveControls(units())))
     ie <- tryCatch(ieRatioFromInput(input$gasIE), error = function(e) NA)
     if (!is.null(live) && is.finite(ie) && ie != live$ieRatio) differ <- c(differ, "gasIE")
     session$sendCustomMessage("gas-pending", list(token = token, ids = as.list(differ)))
@@ -490,12 +511,37 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
     T <- suppressWarnings(as.numeric(x$time)) / 60
     if (!(length(T) == 1 && is.finite(T))) return()
     inForce <- physiologyEventInForce(live$events, T)
-    controls <- lapply(stats::setNames(nm = names(gasLiveControls())), function(id)
-      if (id == "gasEndobronchial") as.numeric(isTRUE(input[[id]])) else input[[id]])
-    if (!identical(gasLiveAppliedSettings(inForce, controls, shown),
+    controls <- controlsOf()
+    if (!identical(gasLiveAppliedSettings(inForce, controls, shown, units()),
                    unlist(inForce)[PHYSIOLOGY_EVENT_FIELDS])) return()
     # (an I:E ratio chosen and not yet applied stays chosen; CodeRabbit on PR 1249)
     showPhysiology(inForce, ieRatioFromInput(input$gasIE))
+  }))
+  # The box: the hemoglobin slider's label, range and value follow it (the
+  # same patient, said in the other unit), and the case is sent again so the
+  # machine screen and the graphs take the new units.
+  shiny::observeEvent(input[[INTERNATIONAL_UNITS_INPUT]], ignoreInit = TRUE, {
+    si <- units()
+    k <- gasLiveControls(si)$gasHaemoglobin
+    was <- gasLiveControls(!si)$gasHaemoglobin
+    value <- suppressWarnings(as.numeric(input$gasHaemoglobin))
+    if (length(value) != 1 || !is.finite(value)) value <- ARTERIAL_OXYGEN_HAEMOGLOBIN * k$scale
+    else value <- value * k$scale / was$scale
+    shiny::updateSliderInput(session, "gasHaemoglobin", label = shiny::HTML(k$label),
+                             min = k$min, max = k$max, step = k$step,
+                             value = min(max(value, k$min), k$max))
+    shiny::updateSliderInput(session, "gasBicarbonate",
+                             label = shiny::HTML(gasLiveControls(si)$gasBicarbonate$label))
+    shown <<- gasLiveControlValues(
+      if (is.null(live)) physiologyEventNormal() else physiologyEventInForce(live$events, 0), si)
+    shownTick(shiny::isolate(shownTick()) + 1)
+  })
+  # The run again, from the time shown, with the new units (gasLiveUnits())
+  shiny::observeEvent(input$gasUnitsAt, attempt(function() {
+    if (is.null(live) || !is.list(input$gasUnitsAt)) return()
+    T <- suppressWarnings(as.numeric(input$gasUnitsAt$time)) / 60
+    if (!(length(T) == 1 && is.finite(T))) T <- 0
+    send(gasLiveUnits(live, units(), T))
   }))
   shiny::observeEvent(input$gasEndobronchial, ignoreInit = TRUE, {
     # the panel set the box to show an event: its shunt is the event's
@@ -514,10 +560,9 @@ gasEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
   shiny::observeEvent(input$gasApplyAt, attempt(function() {
     if (is.null(live) || !is.list(input$gasApplyAt)) return()
     T <- as.numeric(input$gasApplyAt$time) / 60
-    controls <- lapply(stats::setNames(nm = names(gasLiveControls())), function(id)
-      if (id == "gasEndobronchial") as.numeric(isTRUE(input[[id]])) else input[[id]])
+    controls <- controlsOf()
     inForce <- physiologyEventInForce(live$events, T)
-    settings <- gasLiveAppliedSettings(inForce, controls, shown)
+    settings <- gasLiveAppliedSettings(inForce, controls, shown, units())
     ratio <- ieRatioFromInput(input$gasIE)
     # The I:E ratio and the altitude are the case's: an Apply that changes
     # only them records no event, and runs the case again from 0 (as in
