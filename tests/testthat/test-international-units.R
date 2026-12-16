@@ -549,3 +549,170 @@ test_that("a run file written before the box reads as the units it was written i
   expect_true(grepl("mmHg", src, fixed = TRUE))
   expect_true(grepl("g/dL", src, fixed = TRUE))
 })
+
+# ---- The fields through the browser's round trip, and through a link -------
+#
+# Found 2026-12-16, before the box shipped: a field's number reached the
+# models in the wrong unit for the round trip after a tick, and a link made
+# with the box ticked had its numbers converted a second time on a host that
+# pushes the link's inputs after building the page (Posit Connect Cloud).
+
+iuRecord <- function(session) {
+  sent <- new.env()
+  sent$inputs <- list()
+  session$sendInputMessage <- function(inputId, message)
+    sent$inputs[[length(sent$inputs) + 1]] <- list(id = inputId, message = message)
+  sent
+}
+iuLast <- function(sent, id) {
+  hits <- Filter(function(m) identical(m$id, id) && !is.null(m$message$value), sent$inputs)
+  if (length(hits) == 0) NULL else hits[[length(hits)]]$message
+}
+iuLabel <- function(sent, id) {
+  hits <- Filter(function(m) identical(m$id, id) && !is.null(m$message$label), sent$inputs)
+  if (length(hits) == 0) "" else paste(unlist(hits[[length(hits)]]$message$label), collapse = " ")
+}
+iuAppInputs <- function(...) utils::modifyList(list(
+  timeUnits = "minutes", timeMode = "relative", referenceTime = "08:00", maximum = "60",
+  plotWidth = 800, yaxisHeight = 200, plasmaLinetype = "blank", effectsiteLinetype = "solid",
+  weight = 70, weightUnit = "1", height = 170, heightUnit = "1", age = 40, ageUnit = "1",
+  sex = "male", showThreshold = FALSE, normalization = "none", typical = "Range", logY = FALSE,
+  physiology_haemoglobin = 15), list(...))
+
+test_that("a field's number is read in its unit through the browser's round trip", {
+  shiny::testServer(function(input, output, session) {
+    tracker <- internationalFieldTracker(input, "creatinine", FALSE)
+  }, {
+    session$setInputs(creatinine = 1)
+    expect_false(shiny::isolate(tracker$units("creatinine")))
+    tracker$sent("creatinine", 88, TRUE)
+    # sent, and not yet back: the field still holds 1 mg/dL
+    expect_false(shiny::isolate(tracker$units("creatinine")))
+    expect_equal(tracker$eventual("creatinine"), list(value = 88, si = TRUE))
+    session$setInputs(creatinine = 88)
+    expect_true(shiny::isolate(tracker$units("creatinine")))
+    # a number typed afterwards is in the unit the field now shows
+    session$setInputs(creatinine = 90)
+    expect_true(shiny::isolate(tracker$units("creatinine")))
+    # two conversions on their way at once: each is recognised as it lands
+    tracker$sent("creatinine", 1.02, FALSE)
+    tracker$sent("creatinine", 90, TRUE)
+    expect_true(shiny::isolate(tracker$units("creatinine")))
+    session$setInputs(creatinine = 1.02)
+    expect_false(shiny::isolate(tracker$units("creatinine")))
+    session$setInputs(creatinine = 90)
+    expect_true(shiny::isolate(tracker$units("creatinine")))
+    # a blank is in every unit, and settles the field
+    tracker$sent("creatinine", NA, FALSE)
+    expect_false(shiny::isolate(tracker$units("creatinine")))
+    # a number the field already holds is not sent back: it is settled
+    session$setInputs(creatinine = 2)
+    tracker$sent("creatinine", 2, TRUE)
+    expect_true(shiny::isolate(tracker$units("creatinine")))
+  })
+})
+
+test_that("ticking the box does not change the patient, before or after the echo", {
+  shiny::testServer(app_server, {
+    sent <- iuRecord(session)
+    do.call(session$setInputs, iuAppInputs())
+    startFormatFromInputs(session)
+    session$setInputs(creatinine = 1.5, albumin = 3.2)
+    expect_equal(creatinine(), 1.5)
+    expect_equal(albumin(), 3.2)
+    session$setInputs(internationalUnits = TRUE)
+    # the converted numbers are on their way; the server still holds the old
+    # ones, and reads them in the unit they are in
+    expect_equal(as.numeric(iuLast(sent, "creatinine")$value), 133)
+    expect_equal(as.numeric(iuLast(sent, "albumin")$value), 32)
+    expect_match(iuLabel(sent, "creatinine"), "\u00b5mol/L", fixed = TRUE)
+    expect_equal(creatinine(), 1.5)
+    expect_equal(albumin(), 3.2)
+    # the browser's echo: the same patient, in the other unit
+    session$setInputs(creatinine = 133, albumin = 32)
+    expect_equal(creatinine(), 133 / SCR_UMOL_PER_MG_DL)
+    expect_equal(albumin(), 3.2)
+    # the hemoglobin slider moved with its range, onto its g/L step
+    hb <- iuLast(sent, "physiology_haemoglobin")
+    expect_equal(as.numeric(hb$value), 150)
+    expect_equal(c(as.numeric(hb$min), as.numeric(hb$max)), c(40, 200))
+    # and back
+    session$setInputs(internationalUnits = FALSE)
+    expect_equal(as.numeric(iuLast(sent, "creatinine")$value), 1.5)
+    session$setInputs(creatinine = 1.5)
+    expect_equal(creatinine(), 1.5)
+  })
+})
+
+test_that("a link made with the box ticked restores its numbers once (Connect Cloud)", {
+  # The page is built in the US units and the link's inputs arrive after it:
+  # the box and the creatinine together, the creatinine already micromol/L
+  shiny::testServer(app_server, {
+    sent <- iuRecord(session)
+    do.call(session$setInputs, iuAppInputs())
+    startFormatFromInputs(session)
+    # what onRestored() does before it pushes the inputs
+    unitsRestore(TRUE)
+    session$setInputs(internationalUnits = TRUE, creatinine = 88)
+    expect_equal(creatinine(), 88 / SCR_UMOL_PER_MG_DL)
+    # no second conversion was sent
+    creat <- Filter(function(m) identical(m$id, "creatinine") && !is.null(m$message$value),
+                    sent$inputs)
+    expect_length(creat, 0)
+    # the hemoglobin, which no link carries, was converted from the page's 15 g/dL
+    expect_equal(as.numeric(iuLast(sent, "physiology_haemoglobin")$value), 150)
+  })
+})
+
+test_that("a link made with the box ticked restores its numbers once (shinyapps.io)", {
+  # The page is built from the link: the box is ticked, and the creatinine
+  # already micromol/L, when the session starts
+  shiny::testServer(app_server, {
+    sent <- iuRecord(session)
+    do.call(session$setInputs, iuAppInputs(internationalUnits = TRUE, creatinine = 88))
+    startFormatFromInputs(session)
+    # onRestored(): a no-op where the session started with the box ticked,
+    # and here, where testServer starts the server before any input, the
+    # same record a real restore makes
+    unitsRestore(TRUE)
+    expect_equal(creatinine(), 88 / SCR_UMOL_PER_MG_DL)
+    # nothing converted, and the label says the unit
+    expect_null(iuLast(sent, "creatinine"))
+    expect_match(iuLabel(sent, "creatinine"), "\u00b5mol/L", fixed = TRUE)
+    # the box then reaching the observer changes nothing
+    session$setInputs(internationalUnits = TRUE)
+    expect_equal(creatinine(), 88 / SCR_UMOL_PER_MG_DL)
+  })
+})
+
+test_that("a link carries the measured concentrations in each drug's own unit", {
+  defaults <- getDrugDefaultsGlobal()
+  # what onBookmark() saves for 50 micromol/L of carbamazepine typed with the
+  # box ticked: 11.81 mcg/mL, which a link opened either way reads correctly
+  expect_equal(concentrationEntered(50, "carbamazepine", defaults, TRUE),
+               50 * 236.27 / 1e3, tolerance = 1e-9)
+})
+
+test_that("a scenario writes its laboratory values in the unit the field is in", {
+  session <- shiny::MockShinySession$new()
+  sent <- list()
+  unlockBinding("sendInputMessage", session)
+  session$sendInputMessage <- function(inputId, message) sent[[inputId]] <<- message
+  lockBinding("sendInputMessage", session)
+  session$userData$unitsShown <- function() TRUE
+  doseTable <- shiny::reactiveVal(doseTableInit)
+  eventTable <- shiny::reactiveVal(eventTableInit)
+  # no shipped scenario names a creatinine or an albumin today, so one is
+  # given them: a test that skipped for want of one would test nothing
+  s <- helpScenarios()[[1]]
+  s$patient$creatinine <- 1.5
+  s$patient$albumin <- 3.2
+  shiny::isolate(applyHelpScenario(session, s, doseTable, eventTable))
+  expect_equal(as.numeric(sent$creatinine$value),
+               round(1.5 * SCR_UMOL_PER_MG_DL))
+  expect_equal(as.numeric(sent$albumin$value), 32)
+  # the osmolality has the same number in either unit
+  expect_equal(as.numeric(sent$osmolality$value), s$patient$osmolality)
+  # and the hemoglobin in g/L with its range
+  expect_equal(as.numeric(sent$physiology_haemoglobin$max), 200)
+})

@@ -77,17 +77,45 @@ internationalUnits <- function(x)
   isTRUE(v)
 }
 
-#' Whether a session's units box is ticked
+#' The units a session's fields are in
 #'
 #' For a function that is handed the session rather than the input (the
-#' Physiology panel's controls, a teaching scenario's load).  Isolated: it is
-#' read to label a control, never to make one depend on it.
+#' Physiology panel's controls, a teaching scenario's load), which writes a
+#' number into a field and must write it in the unit the field is in.  That
+#' is the unit app_server() records (`session$userData$unitsShown`), which
+#' is the box's except while a link restores it: on Posit Connect Cloud the
+#' box arrives after the page is built, and a number written before it would
+#' be in the wrong unit (internationalFieldTracker()).  Without the record,
+#' the box itself.  Isolated: it is read to write a control, never to make
+#' one depend on it.
 #' @param session the Shiny session
 #' @keywords internal
 internationalFromSession <- function(session)
 {
+  shown <- tryCatch(session$userData$unitsShown, error = function(e) NULL)
+  if (is.function(shown)) return(isTRUE(shiny::isolate(shown())))
   internationalUnits(tryCatch(shiny::isolate(session$input[[INTERNATIONAL_UNITS_INPUT]]),
                               error = function(e) NULL))
+}
+
+#' Tell the session's tracker that a field was written
+#'
+#' A field a function writes a number into (a teaching scenario's patient,
+#' the Physiology panel's controls) tells app_server()'s tracker, so the
+#' number is read in the unit it was written in when the browser sends it
+#' back (internationalFieldTracker()).  Does nothing without a tracker.
+#' @param session the Shiny session
+#' @param id the input ID
+#' @param value the number written, in the unit the field is in, or NULL/NA
+#'   for a blank
+#' @param si TRUE for the units used outside the United States
+#' @keywords internal
+internationalFieldWritten <- function(session, id, value, si)
+{
+  tracker <- tryCatch(session$userData$unitsTracker, error = function(e) NULL)
+  if (is.list(tracker) && is.function(tracker$sent))
+    shiny::isolate(tracker$sent(id, if (is.null(value)) NA_real_ else value, si))
+  invisible()
 }
 
 #' Whether a list of inputs has the units box ticked
@@ -294,6 +322,170 @@ internationalPatientField <- function(id, international = FALSE)
 labLabel <- function(label, field, international = FALSE)
 {
   sprintf("%s (%s)", label, labUnit(field, international)$unit)
+}
+
+# ---- Fields whose number is converted with the box -------------------------
+
+#' Which unit each converted field's number is in
+#'
+#' When the box changes, a field whose unit it changes has its number
+#' converted too, by a message to the browser.  Until the browser sends the
+#' converted number back, the server still holds the OLD number, in the old
+#' unit.  Reading the field by the box alone read that number in the new
+#' unit for the round trip, putting a creatinine of 1 mg/dL into the models as
+#' 1 micromol/L.  And a link made with the box ticked holds its numbers in
+#' that unit, which on Posit Connect Cloud arrive together with the box, so a
+#' reader that took every change of the box for a fresh tick converted them a
+#' second time (88 micromol/L became 7779).  Both were found on 2026-12-16,
+#' before the box shipped.
+#'
+#' So each field keeps the unit of the number the browser last sent
+#' (`base`), and the numbers the server has sent it since, each with its
+#' unit, recognised by their value when the browser sends them back.  A
+#' number sent and not yet returned is read in the unit of the number the
+#' browser still holds.
+#'
+#' Must be created in a server function.
+#'
+#' @param input the session's input
+#' @param ids the input IDs to track
+#' @param initial the unit the fields' numbers are in now: TRUE for the
+#'   units used outside the United States, a single value or one per ID
+#' @returns a list of functions:
+#'   \describe{
+#'     \item{units(id)}{the unit the number now in `input[[id]]` is in}
+#'     \item{eventual(id)}{the number the field will hold once everything
+#'       sent has arrived, and its unit: what to convert from}
+#'     \item{sent(id, value, si)}{the server has just sent the field `value`,
+#'       a number in unit `si`}
+#'     \item{settle(id, si)}{from now on the field's number is in `si`, with
+#'       nothing on its way: a link's own number, a field the page does not
+#'       show, or a blank}
+#'   }
+#' @keywords internal
+internationalFieldTracker <- function(input, ids, initial = FALSE)
+{
+  initial <- rep_len(as.logical(initial), length(ids))
+  base <- shiny::reactiveValues()
+  for (i in seq_along(ids)) base[[ids[i]]] <- isTRUE(initial[i])
+  # Not reactive: a number on its way changes nothing until it returns, and
+  # its return is a change of the input, which the readers depend on anyway
+  pending <- new.env(parent = emptyenv())
+  number <- function(x) {
+    v <- suppressWarnings(as.numeric(x))
+    if (length(v) == 1 && is.finite(v)) v else NA_real_
+  }
+  same <- function(a, b) is.finite(a) && is.finite(b) && abs(a - b) <= 1e-9 * max(1, abs(b))
+  queue <- function(id) { q <- pending[[id]]; if (is.null(q)) list() else q }
+
+  for (id in ids) local({
+    id <- id
+    # The browser sends a number back: the latest number sent that it
+    # matches is now what the field holds, and everything sent before it
+    # has arrived (or been overtaken)
+    shiny::observeEvent(input[[id]], {
+      x <- number(input[[id]])
+      q <- queue(id)
+      if (length(q) == 0) return()
+      hit <- Filter(function(k) same(x, q[[k]]$value), seq_along(q))
+      if (length(hit) == 0) return()
+      k <- max(hit)
+      base[[id]] <- q[[k]]$si
+      pending[[id]] <- q[-seq_len(k)]
+    }, ignoreNULL = FALSE, ignoreInit = TRUE)
+  })
+
+  list(
+    units = function(id) {
+      x <- number(input[[id]])
+      q <- queue(id)
+      for (k in rev(seq_along(q))) if (same(x, q[[k]]$value)) return(q[[k]]$si)
+      isTRUE(base[[id]])
+    },
+    eventual = function(id) {
+      q <- queue(id)
+      if (length(q) > 0) return(q[[length(q)]])
+      list(value = number(shiny::isolate(input[[id]])), si = isTRUE(shiny::isolate(base[[id]])))
+    },
+    sent = function(id, value, si) {
+      v <- number(value)
+      if (!is.finite(v)) { base[[id]] <- isTRUE(si); pending[[id]] <- list(); return(invisible()) }
+      held <- number(shiny::isolate(input[[id]]))
+      # A number the field already holds is not sent back: it is the field's
+      # number, in the unit it was sent in
+      if (length(queue(id)) == 0 && same(held, v)) {
+        base[[id]] <- isTRUE(si)
+        return(invisible())
+      }
+      pending[[id]] <- c(queue(id), list(list(value = v, si = isTRUE(si))))
+      invisible()
+    },
+    settle = function(id, si) {
+      base[[id]] <- isTRUE(si)
+      pending[[id]] <- list()
+      invisible()
+    }
+  )
+}
+
+#' Convert a numeric field to the units asked for
+#'
+#' Relabels it and, where it holds a number in the other unit (or one is on
+#' its way to it), sends the number converted, rounded to the decimals of the
+#' unit and onto the control's own steps, and tells the tracker it was sent.
+#'
+#' @param session the Shiny session
+#' @param tracker internationalFieldTracker()'s value
+#' @param id the input ID
+#' @param quantity one of internationalLabUnits()'s fields
+#' @param si TRUE for the units used outside the United States
+#' @param label the label without its unit
+#' @param slider TRUE for a slider: its range moves with the unit, and the
+#'   number is put on the slider's step from its minimum
+#' @param range c(min, max, step) in the US unit, and `siStep` the step in
+#'   the other; NULL to leave the range alone
+#' @param siStep the step in the units used outside the United States
+#' @keywords internal
+internationalConvertField <- function(session, tracker, id, quantity, si, label,
+                                      slider = FALSE, range = NULL, siStep = NULL)
+{
+  u <- labUnit(quantity, si)
+  now <- tracker$eventual(id)
+  value <- NULL
+  if (is.finite(now$value) && !identical(isTRUE(now$si), isTRUE(si))) {
+    from <- labUnit(quantity, now$si)
+    value <- now$value * u$factor / from$factor
+    if (isTRUE(slider) && !is.null(range)) {
+      lo <- range[1] * u$factor
+      step <- if (isTRUE(si) && !is.null(siStep)) siStep else range[3]
+      value <- lo + round((value - lo) / step) * step
+      value <- min(max(value, lo), range[2] * u$factor)
+    }
+    value <- round(value, max(u$digits, if (isTRUE(slider)) 1 else 0))
+  }
+  fullLabel <- sprintf("%s (%s)", label, u$unit)
+  if (isTRUE(slider)) {
+    args <- list(session = session, inputId = id, label = fullLabel)
+    if (!is.null(range)) {
+      args$min <- range[1] * u$factor
+      args$max <- range[2] * u$factor
+      args$step <- if (isTRUE(si) && !is.null(siStep)) siStep else range[3]
+    }
+    if (!is.null(value)) args$value <- value
+    do.call(shiny::updateSliderInput, args)
+  } else {
+    args <- list(session = session, inputId = id, label = fullLabel)
+    if (!is.null(range)) {
+      args$min <- round(range[1] * u$factor, u$digits)
+      args$max <- round(range[2] * u$factor, u$digits)
+      args$step <- if (isTRUE(si) && !is.null(siStep)) siStep else range[3]
+    }
+    if (!is.null(value)) args$value <- value
+    do.call(shiny::updateNumericInput, args)
+  }
+  if (!is.null(value)) tracker$sent(id, value, si)
+  else if (!is.finite(now$value)) tracker$settle(id, si)
+  invisible(value)
 }
 
 # ---- Drug concentrations -------------------------------------------------
@@ -535,8 +727,9 @@ internationalPanelDrug <- function(panels, drugs)
 
 #' A panel's title with its unit replaced
 #'
-#' A title is "<name>\n(<unit>)" (\code{simulationPlot()}); only the bracket at
-#' the end is replaced, so a name holding brackets of its own survives.
+#' A title is the panel's name, a line break and its unit in brackets, as
+#' \code{simulationPlot()} writes it; only the bracket at the end is replaced,
+#' so a name holding brackets of its own survives.
 #' @param wrap the title
 #' @param unit the new unit
 #' @keywords internal

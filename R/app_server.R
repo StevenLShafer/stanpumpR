@@ -510,6 +510,71 @@ app_server <- function(input, output, session) {
   # end nothing anywhere else.
   selfTestServer(input, config, session)
 
+  # The units used outside the United States (R/internationalUnits.R; Graph
+  # Options).  A display option like the pH-stat one: it reaches the plot, the
+  # hovers, the gas panels, the fields that ask for a laboratory value, the
+  # measured concentrations and the Visualizer, and nothing any engine
+  # computes.  Defined here, before the Bayesian panel and the help, because a
+  # ?scenario= link loads its scenario (and its measurements) while this
+  # function is still running, and the panel then asks what units to show.
+  #
+  # Three things follow the box, and they move at different times:
+  #   unitsOutsideUS() is the box itself, which the plot and the hovers follow;
+  #   unitsShown() is the unit the server-held measured concentrations are in,
+  #     and that a number written into a field is written in;
+  #   unitsTracker$units(id) is the unit of the number a field holds NOW,
+  #     which lags the box by the browser's round trip after a conversion.
+  # They part only for a moment: when the box is ticked, and when a link made
+  # with it ticked is restored (onRestored() below), where on Posit Connect
+  # Cloud the box arrives after the page was built and its fields already
+  # hold the link's numbers in the link's unit.
+  unitsOutsideUS <- reactive(internationalUnits(input[[INTERNATIONAL_UNITS_INPUT]]))
+  # On a host that builds the page from the link (shinyapps.io) the box is
+  # already ticked here, and the patient's numbers with it in its unit
+  unitsShown <- reactiveVal(isolate(unitsOutsideUS()))
+  session$userData$unitsShown <- function() unitsShown()
+  UNITS_PATIENT_IDS <- names(INTERNATIONAL_PATIENT_FIELDS)
+  unitsTracker <- internationalFieldTracker(
+    input, c(UNITS_PATIENT_IDS, "physiology_haemoglobin"),
+    # the hemoglobin slider is never in a link: it starts in the page's g/dL
+    initial = c(rep(isolate(unitsShown()), length(UNITS_PATIENT_IDS)), FALSE))
+  session$userData$unitsTracker <- unitsTracker
+  # Relabel the Patient Profile's laboratory fields for `si`.  `convert`:
+  # their numbers are converted too (a tick of the box); otherwise they are
+  # taken to be in `si` already (a link's own numbers).  The hemoglobin
+  # slider's number is always converted: no link carries it.
+  unitsApplyToFields <- function(si, convert) {
+    for (id in UNITS_PATIENT_IDS) {
+      f <- INTERNATIONAL_PATIENT_FIELDS[[id]]
+      if (convert) {
+        internationalConvertField(session, unitsTracker, id, f$quantity, si, f$label,
+                                  range = c(f$min, f$max, f$step), siStep = f$siStep)
+      } else {
+        g <- internationalPatientField(id, si)
+        updateNumericInput(session, id, label = g$label, min = g$min, max = g$max, step = g$step)
+        unitsTracker$settle(id, si)
+      }
+    }
+    internationalConvertField(session, unitsTracker, "physiology_haemoglobin", "haemoglobin", si,
+                              "Haemoglobin", slider = TRUE,
+                              range = c(HAEMOGLOBIN_MIN, HAEMOGLOBIN_MAX, HAEMOGLOBIN_STEP),
+                              siStep = 5)
+    updateSliderInput(session, "physiology_bicarbonate",
+                      label = labLabel("Bicarbonate", "bicarbonate", si))
+  }
+  # A link's units: its numbers are in them (onRestored(), below).  Where the
+  # page was built from the link the box is ticked at the start and this has
+  # already been done; on a host that pushes the link's inputs after building
+  # the page (Posit Connect Cloud) it has not, and the box's arrival would be
+  # read as a fresh tick that converted the link's numbers a second time.
+  unitsRestore <- function(linkUnits) {
+    if (identical(isTRUE(linkUnits), isolate(unitsShown()))) return(invisible())
+    unitsShown(isTRUE(linkUnits))
+    unitsApplyToFields(isTRUE(linkUnits), convert = FALSE)
+    invisible()
+  }
+  if (isolate(unitsShown())) unitsApplyToFields(TRUE, convert = FALSE)
+
   # concentrations and the two variabilities.  Created before the help, whose
   # scenarios can carry measurements, because a ?scenario= link loads its
   # scenario while this function is still running (below).  Its arguments are
@@ -521,7 +586,8 @@ app_server <- function(input, output, session) {
     doseTableFormat = function() doseTableFormat(),
     drugDefaults = function() drugDefaults(),
     result = function() bayesUpdate(),
-    international = function() unitsOutsideUS()
+    # the unit the table's numbers are in, which a tick of the box converts
+    international = function() unitsShown()
   )
 
   # The I:E ratio (R/gasProperties.R): the fresh gas's inspiratory share adds
@@ -828,6 +894,12 @@ app_server <- function(input, output, session) {
       # rows only); saved only when there are some, to keep links short.
       stored <- bayes$rows()
       measured <- bayesRowsToObservations(stored$rows, stored$format, procedureStart())
+      # in each drug's own unit, whatever the panel shows: a link carries one
+      # meaning for its numbers, which the restore turns into the units then
+      # shown (bayes$restore(); R/internationalUnits.R)
+      if (nrow(measured) > 0)
+        measured$Concentration <- concentrationEntered(measured$Concentration, measured$Drug,
+                                                       drugDefaults(), isolate(unitsShown()))
       if (nrow(measured) > 0) state$values$bayes <- measured
       excludeFromBookmark(isolate(names(input)))
     }, name = "onBookmark()")
@@ -893,6 +965,15 @@ app_server <- function(input, output, session) {
       # is sent where the page build did restore them, so on shinyapps.io
       # this sends nothing and changes nothing.  The time settings are set
       # together below, their sliders' range following the unit.
+      # The units the link was made in (R/internationalUnits.R), recorded
+      # before anything below writes a field or the measured concentrations:
+      # the link's numbers are in them.  On a host that builds the page from
+      # the link the box is already ticked and this finds nothing to do; on
+      # one that does not (Posit Connect Cloud) the box arrives with the
+      # pushed inputs, after the page was built in the US units, and without
+      # this its change was read as a fresh tick that converted the link's
+      # numbers a second time.
+      unitsRestore(internationalFromInput(state$input))
       pushed <- restoredInputValues(state$input, function(name) isolate(input[[name]]))
       multiple <- names(bookmarkMultipleInputs())
       for (name in names(pushed)) {
@@ -1699,7 +1780,7 @@ app_server <- function(input, output, session) {
     req(a, x)
     shinyjs::runjs(sprintf(
       "var e = document.getElementById('creatinine'); if (e) e.placeholder = '%s';",
-      creatininePlaceholder(a, x, unitsOutsideUS())))
+      creatininePlaceholder(a, x, unitsShown())))
   })
 
   # Vaporisers that together exceed 100% are a fresh gas that cannot exist.
@@ -1803,7 +1884,7 @@ app_server <- function(input, output, session) {
     if (is.null(x) || length(x) != 1 || (is.na(x) && !is.nan(x))) return(NULL)
     # Typed in micromol/L where the field was labelled that way, and every
     # model reads mg/dL (R/internationalUnits.R)
-    labEntered(x, "creatinine", unitsOutsideUS())
+    labEntered(x, "creatinine", unitsTracker$units("creatinine"))
   })
 
   # NULL when the field is blank: the neonatal models then assume a term birth.
@@ -1818,7 +1899,7 @@ app_server <- function(input, output, session) {
     x <- input$albumin
     if (is.null(x) || length(x) != 1 || (is.na(x) && !is.nan(x))) return(NULL)
     # Typed in g/L where the field was labelled that way; the models read g/dL
-    labEntered(x, "albumin", unitsOutsideUS())
+    labEntered(x, "albumin", unitsTracker$units("albumin"))
   })
 
   # Likewise the AST: blank, and the AST models hold their reference.
@@ -1829,7 +1910,7 @@ app_server <- function(input, output, session) {
 
   # And the clotting-factor baselines, one field per factor: blank, and the
   # concentrate's model takes its source population's (R/factorBaselines.R).
-  factorBaselines <- reactive(factorBaselinesFromInput(input, unitsOutsideUS()))
+  factorBaselines <- reactive(factorBaselinesFromInput(input, unitsTracker$units("fibrinogenBaseline")))
 
   # The message for the plot area when Age, Weight or Height is not a number.
   # A blank field, or an unfinished entry such as a lone ".", reaches the
@@ -2105,12 +2186,6 @@ app_server <- function(input, output, session) {
   # and only a yes turns it on; a link's own tick was confirmed when it was
   # made (ignoreInit).
   phStatAsked <- reactiveVal(FALSE)
-  # The units used outside the United States (R/internationalUnits.R; Graph
-  # Options).  A display option like the pH-stat one beside it: it reaches the
-  # plot, the hovers, the gas panels, the fields that ask for a laboratory
-  # value, the measured concentrations and the Visualizer, and nothing any
-  # engine computes.
-  unitsOutsideUS <- reactive(internationalUnits(input[[INTERNATIONAL_UNITS_INPUT]]))
 
   # The Patient Profile's laboratory fields follow the box: the label, the
   # limits, the step AND the number already typed, so that TICKING THE BOX DOES
@@ -2118,47 +2193,28 @@ app_server <- function(input, output, session) {
   # which is the same patient, where leaving the number as it was would have
   # made it a creatinine of 1 micromol/L.  The blank field stays blank, and the
   # models read the app's own unit either way (creatinine(), albumin(),
-  # factorBaselines(), all through labEntered()).
+  # factorBaselines(), all through labEntered() and the tracker).
+  #
+  # It converts from the unit the numbers ARE in (unitsShown(), and the
+  # tracker for a field), never from "the other unit": a link made with the
+  # box ticked arrives on Posit Connect Cloud as a change of the box whose
+  # numbers are already in its unit, which onRestored() records first, so
+  # this then finds nothing to convert.
   observeEvent(unitsOutsideUS(), {
     si <- unitsOutsideUS()
-    for (id in names(INTERNATIONAL_PATIENT_FIELDS)) {
-      f <- internationalPatientField(id, si)
-      # from the unit the box was in before this change to the one it is in now
-      was <- internationalPatientField(id, !si)
-      value <- asScalarNumeric(input[[id]])
-      moved <- if (length(value) == 1 && is.finite(value))
-        round(value * f$factor / was$factor, f$digits) else value
-      updateNumericInput(session, id, label = f$label, value = moved,
-                         min = f$min, max = f$max, step = f$step)
-    }
-    # The Physiology panel's two laboratory sliders.  The haemoglobin's scale
-    # moves with its label (4 to 20 g/dL is 40 to 200 g/L), the value with it,
-    # and physiologyPanelSettingsFrom() reads it back in g/dL; the
-    # bicarbonate's mEq/L IS mmol/L for a monovalent ion, so only its label
-    # changes.
-    hb <- labUnit("haemoglobin", si)
-    updateSliderInput(session, "physiology_haemoglobin",
-                      label = labLabel("Haemoglobin", "haemoglobin", si),
-                      min = HAEMOGLOBIN_MIN * hb$factor, max = HAEMOGLOBIN_MAX * hb$factor,
-                      step = if (si) 5 else HAEMOGLOBIN_STEP,
-                      value = labShown(haemoglobinFromInput(
-                        labEntered(asScalarNumeric(input$physiology_haemoglobin),
-                                   "haemoglobin", !si)), "haemoglobin", si))
-    updateSliderInput(session, "physiology_bicarbonate",
-                      label = labLabel("Bicarbonate", "bicarbonate", si))
+    was <- isolate(unitsShown())
+    unitsApplyToFields(si, convert = TRUE)
+    if (identical(si, was)) return()
     # The measured concentrations are typed in the units the panel asks for,
     # so they are converted as a Drug Library unit switch converts them
     # (bayes$rescale(); Carbon's second UI audit, 2026-11-15, F6): a level
     # typed as 8 mg/L of carbamazepine becomes 34 micromol/L, the same level.
     library <- drugDefaults()
-    factors <- vapply(as.character(library$Drug), function(d)
+    factorIn <- function(units) vapply(as.character(library$Drug), function(d)
       internationalConcentration(
-        as.character(library$Concentration.Units[library$Drug == d])[1], d, si)$factor,
+        as.character(library$Concentration.Units[library$Drug == d])[1], d, units)$factor,
       numeric(1))
-    if (!si) factors <- 1 / vapply(as.character(library$Drug), function(d)
-      internationalConcentration(
-        as.character(library$Concentration.Units[library$Drug == d])[1], d, TRUE)$factor,
-      numeric(1))
+    factors <- factorIn(si) / factorIn(was)
     factors <- factors[is.finite(factors) & factors > 0 & factors != 1]
     if (length(factors) > 0) {
       if (bayes$canRescale(factors)) bayes$rescale(factors)
@@ -2166,6 +2222,7 @@ app_server <- function(input, output, session) {
         paste("The measured concentrations were left as they were: in these units one of",
               "them would be past what the table can hold."), type = "warning")
     }
+    unitsShown(si)
   }, ignoreInit = TRUE)
 
   phStat <- reactive(isTRUE(input$phStat) && !phStatAsked())
@@ -2280,7 +2337,8 @@ app_server <- function(input, output, session) {
   })
 
   # The panel's staged settings, read from the inputs
-  physiologyPanelSettings <- function() physiologyPanelSettingsFrom(input)
+  physiologyPanelSettings <- function()
+    physiologyPanelSettingsFrom(input, international = unitsTracker$units("physiology_haemoglobin"))
 
   # The time typed beside Apply, in minutes; NA when it cannot be read.  An
   # empty box is not a time: validateTime() reads "" as 0, the dose grid's

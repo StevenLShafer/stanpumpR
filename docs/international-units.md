@@ -193,8 +193,12 @@ GasEngineR has no Graph Options. Ticking it:
   (`gasLiveUnits()`), **without rewinding**: the saved engine states are kept,
   so the case does not restart, and nothing about the simulation changes.
 
-`"international"` is a field of `GAS_LIVE_FIELDS`, so a case carried to
-stanpumpR and back keeps the setting.
+`"international"` is a field of `GAS_LIVE_FIELDS`, the fields put back when a
+run fails, so a failed run leaves the units as they were. The box does **not**
+travel with a case: the link between GasEngineR and stanpumpR
+(`R/gasEngineLink.R`) writes the patient, the time settings, the dose table
+and the events, and a case opened from it starts with the box unticked. That
+is a choice for Shafer (section 6).
 
 ### 3.6 TDMEngineR and the TDM workflow
 
@@ -345,6 +349,44 @@ consistent: the app's hover reads the `plotResults` that function returns
 serves the curve, the band, the threshold line, the measured levels and the
 hover together.
 
+## 5a. A field's number and its unit
+
+A field whose unit the box changes has its number converted too, by a message
+to the browser, and the browser sends the converted number back. That round
+trip is where it can go wrong, and it went wrong twice while this was built:
+
+- **During the round trip** the server still holds the old number in the old
+  unit. Reading every field by the box alone read a creatinine of 1 mg/dL as
+  1 µmol/L for that moment.
+- **A link made with the box ticked** holds its numbers in that unit. On a host
+  that builds the page from the link (shinyapps.io) the box is ticked from the
+  start; on one that pushes the link's inputs after building the page (Posit
+  Connect Cloud, `restoredInputValues()`) the box arrives together with the
+  numbers, and an observer that took every change of the box for a fresh tick
+  converted them a second time: 88 µmol/L became 7779.
+
+So each converted field is tracked (`internationalFieldTracker()`): the unit of
+the number the browser last sent, and the numbers the server has sent it
+since, each recognised by its value when it comes back. Every reader asks the
+tracker which unit the number it holds is in. `app_server()` also records the
+unit the server-held measured concentrations are in (`unitsShown()`), which a
+link sets before anything is written (`unitsRestore()`, called from
+`onRestored()`), and which a teaching scenario and the Physiology panel write
+their numbers in (`internationalFromSession()`, `internationalFieldWritten()`).
+A link carries the measured concentrations in each drug's own unit whatever the
+panel shows, so a link's levels mean one thing.
+
+TDMEngineR draws its fields and its levels grid once per drug and converts them
+where they are, rather than drawing them again for the new unit, which emptied
+them; its levels grid carries the unit it was drawn in as its tag, so a level
+is read in that unit until the grid drawn in the other has reached the browser.
+
+GasEngineR's hemoglobin slider is converted by the box's own observer and is
+read through the panel's scale; it is not tracked, so for the round trip after
+a tick (a fraction of a second) Apply would read it in the new unit. Apply in
+that moment is not a case the panel meets in use, and the panel's own
+outline of a moved control is what the reading affects.
+
 ## 6. Decisions for Shafer
 
 1. **Hemoglobin: g/L or mmol/L?** g/L was chosen (section 3.2). mmol/L is used
@@ -371,6 +413,9 @@ hover together.
 7. **Should the box be remembered between sessions?** It is in the bookmark,
    so a link carries it, but a new session starts unticked. The illicit-drugs
    checkbox is persistent; this one could be.
+8. **Should a case moved between GasEngineR and stanpumpR carry the box?**
+   stanpumpR's own link carries it; the link between the two apps does not
+   (section 3.5).
 
 ## 7. What was looked at and left alone
 

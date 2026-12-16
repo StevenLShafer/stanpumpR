@@ -124,6 +124,11 @@ tdmEngineCovariateInput <- function(field, international = FALSE) {
 # assumed-normal value); "pulmonaryHypertension" is read as a logical.  Only
 # the keys recalculatePK() accepts are returned.
 tdmEnginePatient <- function(input, drug, international = FALSE) {
+  # `international`: TRUE for the units used outside the United States, or a
+  # function of the input ID giving the unit of the number that field holds
+  # (internationalFieldTracker(), which lags the box by the browser's round
+  # trip after a conversion)
+  unitOf <- function(id) if (is.function(international)) isTRUE(international(id)) else isTRUE(international)
   num <- function(x) { v <- suppressWarnings(as.numeric(x)); if (length(v) == 1 && is.finite(v)) v else NULL }
   orElse <- function(x, default) if (is.null(x)) default else x
   patient <- list(
@@ -136,8 +141,8 @@ tdmEnginePatient <- function(input, drug, international = FALSE) {
     v <- input[[paste0("tdmCov_", field)]]
     patient[[field]] <- switch(field,
       # typed in the units the field asked for (R/internationalUnits.R)
-      creatinine = labEntered(num(v), "creatinine", international),
-      albumin = labEntered(num(v), "albumin", international),
+      creatinine = labEntered(num(v), "creatinine", unitOf(paste0("tdmCov_", field))),
+      albumin = labEntered(num(v), "albumin", unitOf(paste0("tdmCov_", field))),
       ast = , gestationalAge = num(v),
       pulmonaryHypertension = identical(v, "yes"),
       pregnant = isTRUE(v),
@@ -336,13 +341,28 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
     if (is.character(d) && length(d) == 1 && d %in% tdmEngineDrugChoices(defaults)) d else NULL
   })
   unit <- shiny::reactive(validTimeUnit(input$tdmUnit))
-  # The units used outside the United States (R/internationalUnits.R)
+  # The units used outside the United States (R/internationalUnits.R).  The
+  # plot follows the box; the fields and the levels grid are NOT drawn again
+  # when it changes, which emptied them: their numbers are converted where
+  # they are (below), and each says which unit it is in -- a field through
+  # the tracker, the levels grid through its tag.
   units <- shiny::reactive(internationalUnits(input[[INTERNATIONAL_UNITS_INPUT]]))
+  shown <- shiny::reactiveVal(FALSE)
+  TDM_UNIT_FIELDS <- c(tdmCov_creatinine = "creatinine", tdmCov_albumin = "albumin")
+  tracker <- internationalFieldTracker(input, names(TDM_UNIT_FIELDS), FALSE)
+  # the levels typed so far, converted, for the grid drawn again in the new
+  # unit; NULL for a fresh grid
+  levelsSeed <- shiny::reactiveVal(NULL)
+  # a change of the time unit draws the grid afresh, as it did before the box
+  shiny::observeEvent(unit(), levelsSeed(NULL), ignoreInit = TRUE)
 
   # The covariate inputs the chosen drug reads
   output$tdmCovariates <- shiny::renderUI({
     d <- drug(); if (is.null(d)) return(NULL)
-    inputs <- lapply(tdmEngineCovariates(d), tdmEngineCovariateInput, international = units())
+    si <- shiny::isolate(shown())
+    # a field drawn afresh is blank, in the unit the page is in
+    for (id in names(TDM_UNIT_FIELDS)) tracker$settle(id, si)
+    inputs <- lapply(tdmEngineCovariates(d), tdmEngineCovariateInput, international = si)
     inputs <- Filter(Negate(is.null), inputs)
     if (length(inputs) == 0) return(NULL)
     shiny::tagList(inputs)
@@ -366,9 +386,18 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
   # The levels grid: time and concentration in the drug's plotted unit
   output$tdmLevelsGrid <- shiny::renderUI({
     d <- drug(); if (is.null(d)) return(NULL)
-    conc <- tdmEngineConcentrationUnit(d, defaults, units())
-    data <- data.frame(Time = rep("", 4), Concentration = rep("", 4), stringsAsFactors = FALSE)
-    tableGridInput("tdmLevels",
+    seed <- levelsSeed()
+    if (!is.null(seed) && identical(seed$drug, d)) {
+      si <- seed$si
+      data <- seed$rows
+    } else {
+      si <- shiny::isolate(shown())
+      data <- data.frame(Time = rep("", 4), Concentration = rep("", 4), stringsAsFactors = FALSE)
+    }
+    conc <- tdmEngineConcentrationUnit(d, defaults, si)
+    # the tag says which unit the grid's numbers are in, so a level is read in
+    # it until the grid drawn in the other unit has reached the browser
+    tableGridInput("tdmLevels", tag = if (si) "si" else "us",
       columns = list(
         tableColumn("Time", sprintf("Time (%s)", unit()), type = "number"),
         tableColumn("Concentration", sprintf("Level (%s)", conc), type = "number")),
@@ -404,8 +433,42 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
     # Typed in the units the grid asked for; the pharmacokinetics read the
     # drug's own (R/internationalUnits.R)
     data.frame(Drug = d, Time = t[keep],
-               Concentration = concentrationEntered(conc[keep], d, defaults, units()),
+               Concentration = concentrationEntered(conc[keep], d, defaults,
+                                                    identical(tableGridTag(input$tdmLevels), "si")),
                stringsAsFactors = FALSE)
+  })
+
+  # The box: each laboratory field's number converted where it is, and the
+  # levels typed so far drawn again in the new unit, so that ticking it
+  # changes neither the patient nor the levels
+  shiny::observeEvent(units(), ignoreInit = TRUE, {
+    si <- units()
+    if (identical(si, shiny::isolate(shown()))) return()
+    for (id in names(TDM_UNIT_FIELDS)) {
+      if (is.null(input[[id]])) { tracker$settle(id, si); next }
+      f <- INTERNATIONAL_PATIENT_FIELDS[[TDM_UNIT_FIELDS[[id]]]]
+      internationalConvertField(session, tracker, id, f$quantity, si, f$label,
+                                range = c(f$min, f$max, f$step), siStep = f$siStep)
+    }
+    # The levels grid is drawn again in the new unit whatever it holds, so
+    # its heading says the unit its numbers are read in
+    d <- drug()
+    if (!is.null(d)) {
+      rows <- tableGridRead(input$tdmLevels,
+        list(tableColumn("Time", type = "number"), tableColumn("Concentration", type = "number")))
+      if (is.null(rows) || nrow(rows) == 0)
+        rows <- data.frame(Time = rep("", 4), Concentration = rep("", 4), stringsAsFactors = FALSE)
+      from <- identical(tableGridTag(input$tdmLevels), "si")
+      factor <- concentrationFactor(d, defaults, si) / concentrationFactor(d, defaults, from)
+      conc <- suppressWarnings(as.numeric(rows$Concentration))
+      moved <- vapply(seq_along(conc), function(i)
+        if (is.finite(conc[i])) format(signif(conc[i] * factor, 6), trim = TRUE, digits = 6)
+        else as.character(rows$Concentration[i]), "")
+      levelsSeed(list(drug = d, si = si,
+                      rows = data.frame(Time = as.character(rows$Time), Concentration = moved,
+                                        stringsAsFactors = FALSE)))
+    }
+    shown(si)
   })
 
   maximum <- shiny::reactive(tdmEngineMaximum(doseTable(), observations(), unit()))
@@ -416,7 +479,7 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
   fit <- shiny::reactive({
     d <- drug(); DT <- doseTable()
     if (is.null(d) || is.null(DT)) return(NULL)
-    patient <- tdmEnginePatient(input, d, units())
+    patient <- tdmEnginePatient(input, d, tracker$units)
     tryCatch(
       tdmEngineFit(d, patient, DT, ET = NULL, observations = observations(),
                    pkVariability = input$tdmPkCV, volumeVariability = input$tdmVolCV,

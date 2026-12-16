@@ -2,7 +2,7 @@
 % Please edit documentation in R/internationalUnits.R
 \name{internationalFromSession}
 \alias{internationalFromSession}
-\title{Whether a session's units box is ticked}
+\title{The units a session's fields are in}
 \usage{
 internationalFromSession(session)
 }
@@ -11,7 +11,13 @@ internationalFromSession(session)
 }
 \description{
 For a function that is handed the session rather than the input (the
-Physiology panel's controls, a teaching scenario's load).  Isolated: it is
-read to label a control, never to make one depend on it.
+Physiology panel's controls, a teaching scenario's load), which writes a
+number into a field and must write it in the unit the field is in.  That
+is the unit app_server() records (\code{session$userData$unitsShown}), which
+is the box's except while a link restores it: on Posit Connect Cloud the
+box arrives after the page is built, and a number written before it would
+be in the wrong unit (internationalFieldTracker()).  Without the record,
+the box itself.  Isolated: it is read to write a control, never to make
+one depend on it.
 }
 \keyword{internal}

@@ -172,8 +172,18 @@ physiologyControlsShow <- function(session, settings, ieRatio = NULL,
   updateSliderInput(session, "physiology_altitude", value = x[["altitude"]])
   updateCheckboxInput(session, "endobronchialIntubation", value = x[["endobronchial"]] == 1)
   updateSliderInput(session, "physiology_shunt", value = 100 * x[["shunt"]])
+  # In the unit the slider is in, with the range that unit takes, sent
+  # together so a value in g/L is never clamped to the g/dL range; and the
+  # tracker told, so the number is read in that unit when it comes back
+  # (internationalFieldTracker())
+  hb <- labUnit("haemoglobin", international)
+  hbValue <- labShown(x[["haemoglobin"]], "haemoglobin", international)
   updateSliderInput(session, "physiology_haemoglobin",
-                    value = labShown(x[["haemoglobin"]], "haemoglobin", international))
+                    label = labLabel("Haemoglobin", "haemoglobin", international),
+                    min = HAEMOGLOBIN_MIN * hb$factor, max = HAEMOGLOBIN_MAX * hb$factor,
+                    step = if (isTRUE(international)) 5 else HAEMOGLOBIN_STEP,
+                    value = hbValue)
+  internationalFieldWritten(session, "physiology_haemoglobin", hbValue, international)
   updateSliderInput(session, "physiology_metabolism", value = x[["metabolism"]])
   updateSliderInput(session, "physiology_rq", value = x[["respiratoryQuotient"]])
   updateSliderInput(session, "physiology_bicarbonate", value = x[["bicarbonate"]])

@@ -12,7 +12,8 @@ internationalRelabelWrap(wrap, unit)
 \item{unit}{the new unit}
 }
 \description{
-A title is "\if{html}{\out{<name>}}\n(\if{html}{\out{<unit>}})" (\code{simulationPlot()}); only the bracket at
-the end is replaced, so a name holding brackets of its own survives.
+A title is the panel's name, a line break and its unit in brackets, as
+\code{simulationPlot()} writes it; only the bracket at the end is replaced,
+so a name holding brackets of its own survives.
 }
 \keyword{internal}
