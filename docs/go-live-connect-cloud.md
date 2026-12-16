@@ -166,13 +166,24 @@ ventilation.  It needs either a notion of "the link's inputs are in flight"
 that the app does not have, or the link's ventilation rows written again once
 the patient lands.  **Verify it is still the only residual**, then decide.
 
-**The build stamp.**  On shinyapps.io the deploy writes the commit into
-`config.yml`, and the Source link's tooltip names it.  On a host that
-publishes from git there is neither, and the tooltip reads "commit not
-recorded" (measured 2026-12-10).  **A live session then cannot be matched to a
-build**, which an audit or a clinical report of a wrong number needs.  The
-publish writes nothing, so it has to be a content environment variable set at
-publish time, or a file committed with the source.  Unsolved.
+**The build stamp: ALREADY SOLVED, and this entry was wrong when written.**
+It said the tooltip reads "commit not recorded" on a host that publishes from
+git, citing a probe of 2026-12-10.  That probe predates `commitFromCheckout()`
+(PR 1311, "A copy that was published from git can say which commit it is"),
+which reads the commit from the checkout itself -- on such a host the content
+IS the repository -- guarded so that an installed copy running inside someone
+else's git project cannot report THAT project's HEAD (Devin on PR 1311).
+
+Measured on the Connect Cloud deployment, 2026-12-16:
+
+```
+stanpumpR 0.0.1.9002, commit 5ba7eae, soak build 4 of 2026-12-13
+```
+
+So a live session there CAN be matched to a build, which is what an audit or
+a clinical report of a wrong number needs.  Recorded as the error it was: a
+stale observation repeated into a checklist without rechecking, which is the
+habit `deploy-without-disconnecting.md` keeps cataloguing.
 
 **The request-failure window**, still unmeasured on either host: see
 `deploy-without-disconnecting.md`.  `mailcheck` is a proxy for the harness
@@ -262,11 +273,10 @@ domain, real DNS and real traffic -- not new coverage of the app.
 
 1. **Does the Connect Cloud custom domain serve or frame?**  Section 0.  If it
    frames, reopen the whole migration.
-2. **How is the build stamped** on a host that publishes from git?
-3. **The restore residual** (the gas ventilation floor): fix before the move,
+2. **The restore residual** (the gas ventilation floor): fix before the move,
    or accept and record?
-4. **Does production keep its shinyapps.io deployment** after cutover, as a
+3. **Does production keep its shinyapps.io deployment** after cutover, as a
    fallback, and for how long?
-5. **The daily promotion to `stanpumpR_test`**, adopted 2026-12-14 and not yet
+4. **The daily promotion to `stanpumpR_test`**, adopted 2026-12-14 and not yet
    built: does it survive the move, or does Connect Cloud's one-minute publish
    make it unnecessary?
