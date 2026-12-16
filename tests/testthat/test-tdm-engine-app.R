@@ -140,6 +140,95 @@ test_that("a case draws end to end", {
   expect_true(is.numeric(res$plotHeight) && res$plotHeight > 0)
 })
 
+test_that("the schedule eligibility follows the engine, warfarin and phenytoin greyed", {
+  s <- helpScenarioById("amiodarone-level-taper")
+  fit <- tdmEngineFit("amiodarone", s$patient[c("age","weight","height","sex","adjustToFFM")],
+                      s$doses, ET = NULL, observations = s$measurements, maximum = s$options$maximum)
+  # A linear, drawn-range drug given at a rate is schedulable
+  expect_null(tdmEngineScheduleEligibility(fit, "amiodarone"))
+  # Warfarin (INR) and phenytoin (saturable) are not, and the reason points at
+  # step 2 of the Bayesian review (decision 4)
+  w <- helpScenarioById("warfarin-bayesian-inr")
+  fw <- tdmEngineFit("warfarin", w$patient[c("age","weight","height","sex","adjustToFFM","cyp2c9","vkorc1")],
+                     w$doses, ET = NULL, observations = w$measurements, maximum = w$options$maximum)
+  why <- tdmEngineScheduleEligibility(fw, "warfarin")
+  expect_false(is.null(why))
+  expect_match(why, "clearance and EC50")
+  fp <- tdmEngineFit("phenytoin", list(weight = 70, height = 170, age = 40, sex = "male",
+                                       adjustToFFM = TRUE),
+                     data.frame(Drug = "phenytoin", Time = 0, Dose = 300, Units = "mg/day PO"))
+  expect_match(tdmEngineScheduleEligibility(fp, "phenytoin"), "Vmax and Km")
+})
+
+test_that("the schedule defaults and form come from the drawn range", {
+  s <- helpScenarioById("amiodarone-level-taper")
+  fit <- tdmEngineFit("amiodarone", s$patient[c("age","weight","height","sex","adjustToFFM")],
+                      s$doses, ET = NULL, observations = s$measurements, maximum = s$options$maximum)
+  seed <- tdmEngineScheduleDefaults(fit, "amiodarone", s$doses, s$measurements,
+                                    s$options$maximum, getDrugDefaultsGlobal())
+  expect_equal(seed$units, "mg/day PO")
+  # The default start is the last measured level (day 28, in minutes)
+  expect_equal(seed$start, max(s$measurements$Time))
+  # The target comes from amiodarone's drawn therapeutic range
+  expect_true(is.finite(seed$target$value))
+  expect_false(is.null(seed$target$source))
+  conc <- plottedUnitText(getDrugDefaultsGlobal()$Concentration.Units[
+    match("amiodarone", getDrugDefaultsGlobal()$Drug)], "amiodarone")
+  form <- tdmEngineScheduleForm(seed, fit$drugs[["amiodarone"]], s$measurements$Time,
+                                c(unit = "days", mode = "relative"), NULL, conc)
+  expect_s3_class(form, "shiny.tag.list")
+})
+
+test_that("a schedule is suggested for the amiodarone case", {
+  s <- helpScenarioById("amiodarone-level-taper")
+  fit <- tdmEngineFit("amiodarone", s$patient[c("age","weight","height","sex","adjustToFFM")],
+                      s$doses, ET = NULL, observations = s$measurements, maximum = s$options$maximum)
+  seed <- tdmEngineScheduleDefaults(fit, "amiodarone", s$doses, s$measurements,
+                                    s$options$maximum, getDrugDefaultsGlobal())
+  res <- tdmSchedule("amiodarone", fit$drugs, s$doses,
+                     data.frame(Time = numeric(0), Event = character(0)),
+                     start = seed$start, units = seed$units, change = seed$levels,
+                     maintenance = seed$maintenance, target = seed$target,
+                     reachBy = seed$reachBy, holdTo = seed$holdTo, step = seed$step,
+                     maxDose = NA_real_, notBefore = max(s$measurements$Time),
+                     course = seed$course, changeCost = TDM_SCHEDULE_CHANGE_COST)
+  expect_true(nrow(res$rows) >= 1)
+  expect_true(all(res$rows$Units == "mg/day PO"))
+  expect_true(all(res$rows$Dose >= 0))
+  expect_true(is.finite(res$inBand) && res$inBand >= 0 && res$inBand <= 1)
+})
+
+test_that("the server suggests a schedule from the form inputs", {
+  shiny::testServer(tdmEngineServer, {
+    session$setInputs(
+      tdmDrug = "amiodarone", tdmWeight = 70, tdmHeight = 170, tdmAge = 60,
+      tdmSex = "male", tdmAdjustToFFM = TRUE, tdmUnit = "days",
+      tdmPkCV = BAYES_PK_VARIABILITY_DEFAULT, tdmVolCV = BAYES_VOLUME_VARIABILITY_DEFAULT,
+      tdmResCV = BAYES_RESIDUAL_VARIABILITY_DEFAULT,
+      tdmDoses = list(rows = list(list("0", "1200", "mg/day PO"),
+                                  list("14", "800", "mg/day PO"))),
+      tdmLevels = list(rows = list(list("28", "2.8"))))
+    seed <- tdmEngineScheduleDefaults(fit(), "amiodarone", doseTable(), observations(),
+                                      maximum(), getDrugDefaultsGlobal())
+    day <- function(m) as.character(m / (24 * 60))
+    session$setInputs(
+      tdmSchStart = day(seed$start), tdmSchUnits = seed$units,
+      tdmSchLevels = as.character(seed$levels), tdmSchMaintenance = day(seed$maintenance),
+      tdmSchMetric = seed$target$metric, tdmSchAfter = "", tdmSchAucFrom = "",
+      tdmSchTarget = as.character(seed$target$value),
+      tdmSchLower = as.character(seed$target$lower),
+      tdmSchUpper = as.character(seed$target$upper),
+      tdmSchReachBy = day(seed$reachBy), tdmSchHoldTo = day(seed$holdTo),
+      tdmSchCourse = isTRUE(seed$course), tdmSchStep = as.character(seed$step),
+      tdmSchMax = "", tdmSchChange = as.character(TDM_SCHEDULE_CHANGE_COST))
+    session$setInputs(tdmSchSuggest = 1)
+    sugg <- scheduleSuggestion()
+    expect_false(is.null(sugg))
+    expect_equal(sugg$drug, "amiodarone")
+    expect_true(nrow(sugg$result$rows) >= 1)
+  })
+})
+
 test_that("the server wires the grids to the fit", {
   shiny::testServer(tdmEngineServer, {
     session$setInputs(

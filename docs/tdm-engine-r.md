@@ -4,7 +4,7 @@
 
 > "I want to create a stand alone program called TDMEngineR. It will be like GasEngineR, in that it is completely aligned with stanpumpR, but can be run as a stand alone program. It will be accessed through https://TDMEngineR.io."
 
-*Every choice that is his is marked `[decision]` and collected at the end. Phase 1 (the app and the fit) is built, 2026-12-15; `R/tdmEngineApp.R`, `inst/tdmengine/app.R`, tests `test-tdm-engine-app.R`. The rest is not.*
+*Every choice that is his is marked `[decision]` and collected at the end. Phase 1 (the app and the fit) is built, 2026-12-15, and phase 2 (Suggest a schedule on the page) 2026-12-16; `R/tdmEngineApp.R`, `inst/tdmengine/app.R`, tests `test-tdm-engine-app.R`. Phase 2's remaining half -- rounding to discrete tablet strengths from `inst/extdata/doseStrengths.csv` (decision 6), generalized in `R/tdm-schedule.R` for both apps -- is not yet built; the schedule rounds to a step, as stanpumpR's dialog does today. Phases 3-5 are not.*
 
 ## What it is
 
@@ -77,7 +77,7 @@ Every link is untrusted input on both sides.
 ## Phases
 
 1. **The app and the fit.** *Built 2026-12-15* (`R/tdmEngineApp.R`). The page, one drug, the patient, the doses, the levels, the update and its plot. `run_tdm_app()`; `tdmEngineDrugChoices()` is the drawn-range eligible set (decision 2, 77 drugs; vancomycin and methotrexate are out, their targets being AUC-based); `tdmEngineFit()` is the Shiny-free core (recalculatePK + bayesianUpdateDrugs), which the tests hold equal to a direct Bayesian update for `amiodarone-level-taper` and `warfarin-bayesian-inr` -- the same numbers as stanpumpR, since it calls the same functions. Only the covariate fields the drug's model reads are shown (`helpDrugDeclares()`). Tests `test-tdm-engine-app.R`.
-2. **The schedule.** Suggest a schedule on the page. Once `doseStrengths.csv` has landed, add the strengths to tick and the rounding generalized to them, in both apps.
+2. **The schedule.** Suggest a schedule on the page. *Built 2026-12-16* (`R/tdmEngineApp.R`): a **Suggest a schedule...** button in the left panel opens a modal with the schedule form, seeded from `tdmScheduleDefaults()` (start, dose unit, time between levels, maintenance, target read-as, the target and band from the drawn range, reach-by, hold-to, a course, round-to/largest, fewer-changes-or-closer), and **Suggest** computes it with stanpumpR's own `tdmSchedule()` and shows the prescription, its in-band/AUC summary, the next level (if asked) and the predicted curve, reusing `tdmScheduleRowText()`, `tdmScheduleAucText()`, `tdmScheduleNextLevel[Text]()` and `tdmSchedulePlot()` -- the same engine and helpers, so the two apps give the same schedule. Warfarin and phenytoin are greyed with the step-2 pointer (`tdmEngineScheduleEligibility()`, decision 4). It shows the prescription; it does not write back into the doses grid (phase 3's *Open in stanpumpR* / record). The time-between-levels and fewer-changes-or-closer controls are plain selects, since TDMEngineR does not load stanpumpR's `app.js`, which labels those sliders. **Remaining:** once `doseStrengths.csv`'s strengths are wired in, add the strengths to tick and the rounding generalized to them, in both apps (the engine change); until then both apps round to a step.
 3. **Links, reload and the record.** Both directions, the reload store, a link of its own, and the printable summary.
 4. **Deployment.** The workflow step, the Actions variable, and the domain.
 5. **Uncertainty.** The Laplace band (decided, decision 3), with its help page.
