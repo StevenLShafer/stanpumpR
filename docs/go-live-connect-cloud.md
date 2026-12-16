@@ -96,18 +96,36 @@ new origin is sent through Posit's OAuth, and the `state` parameter carries
 the query string dropped**. The case is gone before the app ever starts. Once
 a cookie exists there is no redirect and the link works.
 
-**Scope, stated as scope and not as a finding.** This was measured on content
-that REQUIRES A LOGIN (the audit deployment's sharing is disabled). Whether
-PUBLIC content avoids the redirect, and so keeps the query, is **untested**.
-It is the obvious reading and it is exactly the kind of obvious reading that
-has been wrong repeatedly in this file, so it must be measured before
-cutover: publish something public at the test domain and open a link to it
-cold. If public content is also affected, **every shared stanpumpR link would
-lose its case for any recipient visiting the domain for the first time**,
-which is a worse failure than the one the migration is meant to fix.
+**MEASURED THE SAME DAY, and public content is fine.** stanpumpR was
+published as a second content item from the same repository with **no
+environment variables at all** --- no Anthropic key, no mail credentials, no
+self-test --- public access enabled, auto-publish off, and `test.stanpumpr.io`
+pointed at it. Then:
 
-Do not make the audit deployment public to test this: it carries a live
-shared Anthropic key and the self-test switch.
+- **A cold request with no cookies, carrying a query string, returned HTTP
+  200 with ZERO redirects and the query intact**, and the body was stanpumpR
+  rather than a login page. No `oauth/authorize`, no `__posit-login__`.
+- **A browser that had never visited the domain restored the whole case**:
+  male, 73 years, 95 kg, 180 cm, highly tolerant, hours, a 12-hour plot, MEAC
+  on, both drugs.
+
+So **the query survives for public content, and the failure is confined to
+content that requires a login.** Production is public, so shared links work.
+
+**One trap met while measuring it, worth knowing.** Chrome, which had visited
+the domain while it served the PRIVATE deployment, failed the same test after
+the switch to public: it still held a session cookie for that origin, was
+redirected, and lost the query --- and the app, seeing no bookmark, offered
+the kept case instead. The clean browser passed. **A stale cookie at an
+origin whose content has changed reproduces the private-content failure**, so
+test a link from a browser that has never been there, not from the one used
+to set it up.
+
+What remains true, and is the reason to keep this entry: **if production is
+ever put behind a login (organization access rather than public), every
+shared link loses its case on a recipient's first visit.** That is a property
+of Posit's OAuth redirect, not of stanpumpR, and nothing in the app can
+recover a query string it never receives.
 
 ## 1. Verifications owed, none of which needs a domain
 
