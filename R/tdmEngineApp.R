@@ -269,16 +269,30 @@ tdmEngineScheduleForm <- function(seed, entry, levels, format, reference, concUn
                                   tdmScheduleLevelLabel(TDM_SCHEDULE_LEVEL_TIMES))
   changeChoices <- stats::setNames(as.character(TDM_SCHEDULE_CHANGE_MISSES^2),
                                    tdmScheduleMissLabel(TDM_SCHEDULE_CHANGE_MISSES))
+  # The fit status is read from the Bayesian update, not from the levels
+  # entered: bayesianUpdateDrugs() sets aside a level at or before the drug's
+  # first positive dose (and skips the drug if none remain), so the schedule
+  # then runs on the population model.  entry$bayesian$n is the number of
+  # levels the fit actually used; it is NULL when the drug was not updated, so
+  # the form must not call a population schedule "individualized".  (Excluded
+  # levels are at or before the first dose, i.e. the earliest, so when any
+  # level was fitted the LAST entered level is one of them.)
+  fitted <- entry$bayesian$n
+  fitNote <- if (!is.null(fitted) && fitted >= 1)
+      sprintf("Individualized to %d measured level%s; the last at %s.",
+              fitted, if (fitted == 1) "" else "s", time(max(levels)))
+    else if (length(levels))
+      sprintf(paste("%d measured level%s entered, but none could individualize the fit",
+                    "(a level at or before the first dose is set aside): the schedule is",
+                    "for the model's typical patient."),
+              length(levels), if (length(levels) == 1) "" else "s")
+    else "No measured level: the schedule is for the model's typical patient."
   shiny::tagList(
     if (longest < MINS_PER_WEEK)
       shiny::tags$p(class = "small text-warning mb-2",
         paste0("In ", format[["unit"]], " the plot ends at ", tdmSchedulePlotEnd(longest),
                ": for a schedule over days, set Times are in to days.")),
-    shiny::tags$p(class = "small mb-2",
-      if (length(levels)) sprintf("Fitted to %d measured level%s; the last at %s.",
-                                   length(levels), if (length(levels) == 1) "" else "s",
-                                   time(max(levels)))
-      else "No measured level: the schedule is for the model's typical patient."),
+    shiny::tags$p(class = "small mb-2", fitNote),
     pair(shiny::textInput("tdmSchStart", label("Start"), time(seed$start)),
          shiny::selectInput("tdmSchUnits", "Dose unit", offered, seed$units)),
     pair(shiny::selectInput("tdmSchLevels", "Time between levels", levelChoices,

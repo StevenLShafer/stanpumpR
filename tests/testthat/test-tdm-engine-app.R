@@ -179,6 +179,31 @@ test_that("the schedule defaults and form come from the drawn range", {
   expect_s3_class(form, "shiny.tag.list")
 })
 
+test_that("the schedule form reads the fit status, not the levels entered", {
+  s <- helpScenarioById("amiodarone-level-taper")
+  fit <- tdmEngineFit("amiodarone", s$patient[c("age","weight","height","sex","adjustToFFM")],
+                      s$doses, ET = NULL, observations = s$measurements, maximum = s$options$maximum)
+  seed <- tdmEngineScheduleDefaults(fit, "amiodarone", s$doses, s$measurements,
+                                    s$options$maximum, getDrugDefaultsGlobal())
+  conc <- plottedUnitText(getDrugDefaultsGlobal()$Concentration.Units[
+    match("amiodarone", getDrugDefaultsGlobal()$Drug)], "amiodarone")
+  html <- function(entry, levels)
+    paste(as.character(tdmEngineScheduleForm(seed, entry, levels,
+      c(unit = "days", mode = "relative"), NULL, conc)), collapse = " ")
+  entry <- fit$drugs[["amiodarone"]]
+  # The fit used the level, so $bayesian$n is set -> the form says individualized
+  expect_true(!is.null(entry$bayesian$n) && entry$bayesian$n >= 1)
+  expect_match(html(entry, s$measurements$Time), "Individualized to 1 measured level")
+  # A level was entered but the drug was not updated (no $bayesian): the form
+  # must call it the typical patient, not "fitted" (Devin/CodeRabbit, PR #1350)
+  unfitted <- entry; unfitted$bayesian <- NULL
+  out <- html(unfitted, s$measurements$Time)
+  expect_match(out, "typical patient")
+  expect_false(grepl("[Ii]ndividualized|Fitted", out))
+  # No level entered: typical patient, no false claim of a fit
+  expect_match(html(unfitted, numeric(0)), "No measured level")
+})
+
 test_that("a schedule is suggested for the amiodarone case", {
   s <- helpScenarioById("amiodarone-level-taper")
   fit <- tdmEngineFit("amiodarone", s$patient[c("age","weight","height","sex","adjustToFFM")],
