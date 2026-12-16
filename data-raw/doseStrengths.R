@@ -24,8 +24,26 @@
 #   3. A route still without a product is a row with `status: label_not_obtained` and the reason.
 #
 # WHAT IS NOT HERE.  The label's maximum single and daily dose (section 2) is prose, not product data, so
-# `max_dose` is left blank; a pen's dial increment (1 or 0.5 U) is not in the product data either.  Whether a
-# label permits splitting a scored tablet is in its text; `divisible` here is the score count and the form only.
+# `max_dose` is left blank.  Whether a label permits splitting a scored tablet is in its text; `divisible` here is
+# the score count and the form only.
+#
+# PENS.  A multi-dose pen's dial step and its largest single injection are in the label's text (section 2 and the
+# Instructions for Use), not its product data, so they were read from each label PDF in papers/labels/ and typed into
+# PEN_DEVICES below, one row per device (Steven L. Shafer, 2026-12-15, relayed by the TDM session: "Yes on the pen
+# dose": a pen gives any multiple of its dial step up to its label maximum).  Each becomes a row with dosage_form
+# `pen`, the device in `product`, and two numeric columns the schedule's rounding reads, `pen_step` and `pen_max`,
+# blank on every other row.  Both are in the drug's own dose unit (Apokyn in mg, its 0.1 mL dial being 1 mg), and an
+# insulin's are its literal dial units: the U-200 Tresiba FlexTouch steps 2 units, not 1 rescaled by concentration.
+# A fixed-dose pen (Byetta, each Mounjaro KwikPen, the 1 mg and 2 mg Ozempic pens) has pen_step = pen_max, the one
+# dose it gives; the Ozempic pen that gives 0.25 mg or 0.5 mg, a set of two fixed doses, has both blank and says so.
+# A single-dose pen (Trulicity, Mounjaro's single-dose pens) is already a whole unit and is not listed.  A pen whose
+# label is not in papers/labels/ (the insulin glargine pens, Lantus and Toujeo: papers/pending-work.csv) is left out
+# rather than guessed.  So is Soliqua 100/33's, whose label is here (the TDM session, 2026-12-15: "leave it out, with
+# a note"): it dials in 1-unit steps from 15 to 60 units of insulin glargine, and (1) it is a fixed-ratio combination
+# (100 U glargine and 33 mcg lixisenatide per mL), so a row of lixisenatide would imply it can be dosed alone on this
+# pen; (2) its 15-unit minimum is a floor pen_step and pen_max cannot express, they meaning step, 2 step, ... up to
+# max; and (3) in lixisenatide's dose unit a unit is 0.33 mcg and 60 units 19.8 mcg, which the label rounds to 20, not
+# a whole number of steps.  A pen with a real dose floor would need a pen_min column; nothing needs one yet.
 #
 # Rerun:  Rscript data-raw/doseStrengths.R [--refresh]   (network: api.fda.gov and dailymed.nlm.nih.gov).  Every
 # response is cached under DOSE_STRENGTHS_CACHE (default %LOCALAPPDATA%/stanpumpR-spl-cache) and reused for
@@ -510,6 +528,97 @@ out <- do.call(rbind, rows)
 out <- out[!duplicated(out[, c("drug", "route", "status", "dosage_form", "strength", "strength_unit", "per")]), ]
 # one pick per label a clinician would see ("500 mg tablet" from a coated and an uncoated tablet is one choice)
 out <- out[out$status != "label" | !duplicated(out[, c("drug", "route", "label")]), ]
+
+# ------------------------------------------------------------------ pens
+# Read from each label PDF (see PENS in the header), quoted or closely paraphrased in `basis_text`.  `kind`: dial (any
+# multiple of step up to max), fixed (one dose per injection), set (a small set of fixed doses; step and max blank).
+PEN_DEVICES <- read.csv(text = '
+drug,product,strength,strength_unit,per,kind,step,max,label_file,basis_text
+insulinLispro,Humalog U-100 KwikPen,100,U,1 mL,dial,1,60,NJ_label-humalog_020563_2025-05-07.pdf,"the U-100 KwikPen dials in 1-unit increments and delivers a maximum dose of 60 units per injection"
+insulinLispro,Humalog U-100 Tempo Pen,100,U,1 mL,dial,1,60,NJ_label-humalog_020563_2025-05-07.pdf,"the U-100 Tempo Pen dials in 1-unit increments and delivers a maximum dose of 60 units per injection"
+insulinLispro,Humalog Junior KwikPen,100,U,1 mL,dial,0.5,30,NJ_label-humalog_020563_2025-05-07.pdf,"the Junior KwikPen dials in 0.5-unit increments; 0.5 to 30 units in a single injection"
+insulinLispro,Humalog U-200 KwikPen,200,U,1 mL,dial,1,60,NJ_label-humalog_020563_2025-05-07.pdf,"the U-200 KwikPen dials in 1-unit increments and delivers a maximum dose of 60 units per injection"
+insulinLispro,Humalog U-200 Tempo Pen,200,U,1 mL,dial,1,60,NJ_label-humalog_020563_2025-05-07.pdf,"the U-200 Tempo Pen dials in 1-unit increments and delivers a maximum dose of 60 units per injection"
+insulinLisproMix50,Humalog Mix50/50 KwikPen,100,U,1 mL,dial,1,60,NJ_label-humalog-mix50-50_021018_2026-08-10.pdf,"dials in 1 unit increments; 1 to 60 units in a single injection"
+insulinLisproMix75,Humalog Mix75/25 KwikPen,100,U,1 mL,dial,1,60,NJ_label-humalog-mix75-25_021017_2026-08-10.pdf,"dials in 1 unit increments; 1 to 60 units in a single injection"
+insulinHumanMix70,Humulin 70/30 KwikPen,100,U,1 mL,dial,1,60,NJ_label-humulin-70-30_019717_2026-09-02.pdf,"dials in 1 unit increments; 1 to 60 units in a single injection"
+insulinNPH,Humulin N KwikPen,100,U,1 mL,dial,1,60,NJ_label-humulin-n_018781_2025-12-31.pdf,"dials in 1 unit increments; 1 to 60 units in a single injection"
+insulinRegularU500,Humulin R U-500 KwikPen,500,U,1 mL,dial,5,300,NJ_label-humulin-r-u500_018780_2026-09-02.pdf,"dials in 5 unit increments and delivers a maximum dose of 300 units per injection"
+insulinDegludec,Tresiba FlexTouch U-100,100,U,1 mL,dial,1,80,NJ_label-tresiba_203314_2022-07-20.pdf,"delivers doses in 1 unit increments and can deliver up to 80 units in a single injection"
+insulinDegludec,Tresiba FlexTouch U-200,200,U,1 mL,dial,2,160,NJ_label-tresiba_203314_2022-07-20.pdf,"delivers doses in 2 unit increments and can deliver up to 160 units in a single injection"
+insulinAspart,NovoLog FlexPen,100,U,1 mL,dial,1,60,NJ_label-novolog_020986_2025-01-22.pdf,"select doses from 1 to 60 units in increments of 1 unit"
+insulinAspart,NovoLog FlexTouch,100,U,1 mL,dial,1,80,NJ_label-novolog_020986_2025-01-22.pdf,"dials in 1-unit increments; 1 to 80 units in a single injection"
+insulinAspartFiasp,Fiasp FlexTouch,100,U,1 mL,dial,1,80,NJ_label-fiasp_208751_2023-07-25.pdf,"dials in 1 unit increments; 1 to 80 units in a single injection"
+liraglutide,Victoza pen,6,mg,1 mL,dial,0.6,1.8,NJ_label-victoza_022341_2025-10-15.pdf,"delivers doses of 0.6 mg, 1.2 mg, or 1.8 mg"
+liraglutideWatson,Victoza pen,6,mg,1 mL,dial,0.6,1.8,NJ_label-victoza_022341_2025-10-15.pdf,"delivers doses of 0.6 mg, 1.2 mg, or 1.8 mg"
+liraglutideOvergaard,Saxenda pen,6,mg,1 mL,dial,0.6,3,NJ_label-saxenda_206321_2026-06-15.pdf,"only doses of 0.6 mg, 1.2 mg, 1.8 mg, 2.4 mg or 3 mg can be selected"
+semaglutide,Ozempic pen (0.25 mg or 0.5 mg doses),2,mg,1 pen,set,,,NJ_label-ozempic-injection_209637_2026-06-10.pdf,"only doses of 0.25 mg or 0.5 mg can be selected with the dose selector"
+semaglutide,Ozempic pen (1 mg doses),1,mg,1 dose,fixed,1,1,NJ_label-ozempic-injection_209637_2026-06-10.pdf,"pen delivers doses in 1 mg increments only"
+semaglutide,Ozempic pen (2 mg doses),2,mg,1 dose,fixed,2,2,NJ_label-ozempic-injection_209637_2026-06-10.pdf,"pen delivers doses in 2 mg increments only"
+exenatide,Byetta 5 mcg pen,5,mcg,1 dose,fixed,5,5,NJ_label-byetta_021773_2025-09-08.pdf,"5 mcg per dose, 60 doses per pen"
+exenatide,Byetta 10 mcg pen,10,mcg,1 dose,fixed,10,10,NJ_label-byetta_021773_2025-09-08.pdf,"10 mcg per dose, 60 doses per pen"
+tirzepatide,Mounjaro KwikPen 2.5 mg per dose,2.5,mg,1 dose,fixed,2.5,2.5,NJ_label-mounjaro_215866_2026-09-02.pdf,"single-patient-use KwikPen, 4 doses of 2.5 mg"
+tirzepatide,Mounjaro KwikPen 5 mg per dose,5,mg,1 dose,fixed,5,5,NJ_label-mounjaro_215866_2026-09-02.pdf,"single-patient-use KwikPen, 4 doses of 5 mg"
+tirzepatide,Mounjaro KwikPen 7.5 mg per dose,7.5,mg,1 dose,fixed,7.5,7.5,NJ_label-mounjaro_215866_2026-09-02.pdf,"single-patient-use KwikPen, 4 doses of 7.5 mg"
+tirzepatide,Mounjaro KwikPen 10 mg per dose,10,mg,1 dose,fixed,10,10,NJ_label-mounjaro_215866_2026-09-02.pdf,"single-patient-use KwikPen, 4 doses of 10 mg"
+tirzepatide,Mounjaro KwikPen 12.5 mg per dose,12.5,mg,1 dose,fixed,12.5,12.5,NJ_label-mounjaro_215866_2026-09-02.pdf,"single-patient-use KwikPen, 4 doses of 12.5 mg"
+tirzepatide,Mounjaro KwikPen 15 mg per dose,15,mg,1 dose,fixed,15,15,NJ_label-mounjaro_215866_2026-09-02.pdf,"single-patient-use KwikPen, 4 doses of 15 mg"
+apomorphine,APOKYN pen,10,mg,1 mL,dial,1,6,NJ_label-apokyn_021264_2024-10-14.pdf,"the dose is dialled in 0.1 mL (1 mg) steps; doses above 0.6 mL (6 mg) are not recommended"
+', stringsAsFactors = FALSE, colClasses = c(step = "numeric", max = "numeric"))
+
+# Which SPL a pen row cites.  Not "the first row of the drug from the same PDF": a PDF without a set id of its own is
+# attached to every SPL of its application, a repackager's or a generic's among them, which need not describe the
+# device (Devin's review of PR 1344: the Humalog pens cited A-S Medication Solutions' generic lispro SPL, which names
+# no Tempo Pen, and the Victoza pens Teva's generic liraglutide).  So: the set id fdaLabels.csv records for the PDF,
+# or, where it records none, the manufacturer's own SPL named here; and the SPL must name the brand and the device.
+PEN_LABEL_SETIDS <- c(
+  "NJ_label-humalog_020563_2025-05-07.pdf" = "c8ecbd7a-0e22-4fc7-a503-faa58c1b6f3f",   # Eli Lilly's HUMALOG
+  "NJ_label-victoza_022341_2025-10-15.pdf" = "5a9ef4ea-c76a-4d34-a604-27c5b505f5a4")   # Novo Nordisk's VICTOZA
+fdaLabelIndex <- utils::read.csv(file.path(root, "inst/extdata/fdaLabels.csv"), stringsAsFactors = FALSE,
+                                 colClasses = "character")
+penSpl <- function(d) {
+  sid <- unique(fdaLabelIndex$setid[fdaLabelIndex$drug == d$drug & fdaLabelIndex$file == d$label_file])
+  sid <- sid[nzchar(sid)]
+  if (!length(sid)) sid <- unname(PEN_LABEL_SETIDS[d$label_file])
+  if (length(sid) != 1 || is.na(sid)) stop(sprintf("PEN_DEVICES: no single SPL for %s's %s", d$drug, d$label_file))
+  p <- getCached(sprintf("https://dailymed.nlm.nih.gov/dailymed/services/v2/spls/%s.xml", sid),
+                 sprintf("spl-%s.xml", sid))
+  if (is.null(p)) stop(sprintf("PEN_DEVICES: could not read SPL %s", sid))
+  doc <- read_xml(p)
+  text <- tolower(xml_text(doc))
+  # the brand (the product's first word) and the device (KwikPen, Tempo Pen, FlexTouch, ...) must both be named
+  brand <- tolower(sub(" .*", "", d$product))
+  device <- tolower(regmatches(d$product, regexpr("KwikPen|Tempo Pen|Junior|FlexTouch|FlexPen", d$product)))
+  for (w in c(brand, device)) {
+    if (!grepl(w, text, fixed = TRUE)) stop(sprintf("PEN_DEVICES: SPL %s does not name '%s' (%s)", sid, w, d$product))
+  }
+  list(setid = sid, version = xml_attr(xml_find_first(doc, "/v:document/v:versionNumber", ns), "value"))
+}
+
+out$pen_step <- NA_real_
+out$pen_max <- NA_real_
+penRows <- do.call(rbind, lapply(seq_len(nrow(PEN_DEVICES)), function(k) {
+  d <- PEN_DEVICES[k, ]
+  sc <- out[out$drug == d$drug & out$route == "SC" & out$status == "label", ]
+  units <- sc$dose_units
+  if (!length(units)) stop(sprintf("PEN_DEVICES: %s has no subcutaneous row to take its dose units from", d$drug))
+  spl <- penSpl(d)
+  fmt <- function(x) format(x, trim = TRUE, drop0trailing = TRUE)
+  data.frame(drug = d$drug, route = "SC", dose_units = units[1], status = "label",
+             label = switch(d$kind,
+               dial = sprintf("%s: %s to %s %s in steps of %s", d$product, fmt(d$step), fmt(d$max), d$strength_unit, fmt(d$step)),
+               fixed = sprintf("%s: %s %s per injection", d$product, fmt(d$step), d$strength_unit),
+               set = sprintf("%s: a set of fixed doses", d$product)),
+             constraint = switch(d$kind, dial = "pen dial", fixed = "fixed-dose pen", set = "fixed doses of a set"),
+             dosage_form = "pen", product = d$product, strength = fmt(d$strength), strength_unit = d$strength_unit,
+             per = d$per, substance = "", basis = "", scored = "", divisible = "", increment = "", max_dose = "",
+             setid = spl$setid, spl_version = spl$version, label_file = d$label_file,
+             source = "label text, read from the PDF",
+             package = "", note = paste0("label: ", d$basis_text,
+               if (d$kind == "set") "; a pen of a set of fixed doses: pen_step and pen_max cannot express it" else ""),
+             pen_step = d$step, pen_max = d$max, stringsAsFactors = FALSE)
+}))
+out <- rbind(out, penRows)
 out <- out[order(out$drug, out$route, out$dosage_form, suppressWarnings(as.numeric(sub(" .*", "", out$strength)))), ]
 write.csv(out, file.path(root, "inst/extdata/doseStrengths.csv"), row.names = FALSE, na = "")
 cat(sprintf("doseStrengths.csv: %d rows, %d drugs; %d rows label_not_obtained, %d fetch_failed\n",
