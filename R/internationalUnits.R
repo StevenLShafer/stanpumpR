@@ -817,6 +817,58 @@ concentrationFactor <- function(drug, drugDefaults, international = FALSE)
   if (!is.finite(f) || f <= 0) 1 else f
 }
 
+#' The factor a hover reading takes to match its panel
+#'
+#' The hover reads a drug's own simulated series, which is in the drug's own
+#' unit, and takes the unit from the panel's title, which
+#' \code{internationalizePanels()} converted with the series drawn.  So the
+#' number is converted by the same factor, and only where the title carries
+#' the unit this file converts it to: a panel the conversion left alone (a
+#' depot's amount, a normalized panel) keeps its number (Devin's review of
+#' PR 1354: a morphine level of 0.01 mcg/mL was drawn at 35 nmol/L and read
+#' out as "0.01 nmol/L").
+#' @param units the drug's own concentration unit (\code{Concentration.Units})
+#' @param drug the drug's name
+#' @param shown the unit the panel's title shows
+#' @param international TRUE while the units used outside the United States
+#'   are shown
+#' @keywords internal
+internationalHoverFactor <- function(units, drug, shown, international = FALSE)
+{
+  if (!isTRUE(international)) return(1)
+  conv <- internationalConcentration(units, drug, TRUE)
+  if (!identical(conv$label, as.character(shown)[1])) return(1)
+  if (!is.finite(conv$factor) || conv$factor <= 0) 1 else conv$factor
+}
+
+#' The factors a Drug Library unit switch converts the measured levels by
+#'
+#' A drug moved between mcg and ng has its range, MEAC, threshold and TCI
+#' targets converted by \code{factors}, which are in its own units.  The
+#' measured levels are held in the units shown, so they move by that factor
+#' times the change in the factor shown: a relabelled drug's shown unit
+#' follows the library's (mg/L to \eqn{\mu}g/L), and its levels move by the
+#' library's factor, while a molar drug is shown in the same nmol/L either
+#' way, and its levels do not move at all (Devin's review of PR 1354: a
+#' midazolam level of 300 nmol/L became 300,000).  A factor that comes to 1
+#' is left out, so that a level which does not move is not written again.
+#' @param factors the library's factors, named by drug
+#' @param current the drug library before the switch
+#' @param new the drug library after it
+#' @param international TRUE while the measured levels are held in the units
+#'   used outside the United States (\code{unitsShown()})
+#' @returns the factors for the measured levels, named by drug
+#' @keywords internal
+internationalLevelFactors <- function(factors, current, new, international = FALSE)
+{
+  if (!isTRUE(international) || length(factors) == 0) return(factors)
+  drugs <- names(factors)
+  out <- vapply(drugs, function(drug)
+    factors[[drug]] * concentrationFactor(drug, new, TRUE) /
+      concentrationFactor(drug, current, TRUE), numeric(1))
+  out[abs(out - 1) >= 1e-9]
+}
+
 #' The unit a drug's measured concentration is entered in
 #' @param drugs the drug names
 #' @param drugDefaults the drug library

@@ -212,10 +212,21 @@ is a choice for Shafer (section 6).
 | Warfarin's INR, heparinCPB's ACT | INR, seconds | nothing: both are dimensionless or already SI |
 
 Ticking the box while measured levels are in the table rescales them through
-the existing `bayes$canRescale()` / `bayes$rescale()` machinery, the same path a
-Drug Library unit switch uses, with a warning if a level would exceed the
-table's ceiling. A level typed under one unit therefore means the same
-concentration under the other.
+the existing `bayes$canRescale()` / `bayes$rescale()` machinery, with a warning
+if a level would exceed the table's ceiling. A level typed under one unit
+therefore means the same concentration under the other.
+
+A **Drug Library unit switch** uses the same two functions, and its factors are
+not the same ones. The library's factor (1000 for mcg to ng) is what the range,
+the MEAC, the threshold and the TCI target rows take, those being in the
+library's own unit; the measured levels are held in the unit SHOWN, so they
+take that factor times the change in the factor shown
+(`internationalLevelFactors()`). For a relabelled drug the shown unit follows
+the library's (mg/L to µg/L) and the two come to the same thing; for a molar
+drug the shown unit is the same nmol/L either way, so its levels do not move at
+all. Devin's review of PR 1354 found that they were moved anyway: a midazolam
+level of 300 nmol/L became 300,000 nmol/L and the fit received a concentration
+a thousandfold too high.
 
 ### 3.7 What is NOT converted, and why
 
@@ -227,6 +238,18 @@ concentration under the other.
 | The workbook and the slide deck | An export is a record of the simulation, in the units it ran in. |
 | The Simulation API and the TCI API | A contract: `/tci/v1` and `inst/apidocs/api.md` fix the unit tokens, and changing what a field means would break every integrator. |
 | The help pages' tables | Documentation of the library, not of a session. |
+
+**The hover reads what its panel draws.** `xy_str()` in `app_server()` takes the
+unit from the panel's title, which `internationalizePanels()` converted, but
+interpolates the drug's own simulated series, which is in the drug's own unit.
+So it converts the number by the same factor, and only where the title carries
+the unit the conversion would have written (`internationalHoverFactor()`): a
+normalized panel, a depot's amount and a pressure panel converted earlier
+elsewhere keep their numbers. The drug's own panel, a companion model drawn in
+it, the V2 and V3 compartment panels, the tolerance panel's "works like" and
+the % effect panel's driving concentration all take it. Devin's review of PR
+1354 found the first of these: a morphine level of 0.01 mcg/mL was drawn at
+35 nmol/L and read out under the pointer as "0.01 nmol/L", 3,505-fold low.
 
 For every drug in kind (1) — which is most of them — those surfaces agree with
 the plot anyway, the number being the same. For a molar drug they do not, and

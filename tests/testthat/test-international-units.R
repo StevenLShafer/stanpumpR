@@ -932,3 +932,110 @@ test_that("the % MEAC overlay sits on a morphine panel drawn in nmol/L", {
   expect_gt(nrow(curve), 0)
   expect_equal(max(curve$Y), max(raw$Y) * 1e6 / 285.34, tolerance = 1e-2)
 })
+
+# --- Devin's review of PR 1354 ---------------------------------------------------
+
+test_that("the hover factor is the panel's, and only where the title shows the converted unit", {
+  expect_equal(internationalHoverFactor("mcg", "morphine", "nmol/L", TRUE), 1e6 / 285.34,
+               tolerance = 1e-6)
+  # the box off, a relabelled drug, a normalized or depot panel: nothing moves
+  expect_identical(internationalHoverFactor("mcg", "morphine", "nmol/L", FALSE), 1)
+  expect_identical(internationalHoverFactor("mcg", "propofol", "mg/L", TRUE), 1)
+  expect_identical(internationalHoverFactor("mcg", "morphine", "% Peak Cp", TRUE), 1)
+  expect_identical(internationalHoverFactor("mcg", "morphine", "mg", TRUE), 1)
+  # fibrinogen's mg/dL is shown in g/L, a hundredth
+  expect_identical(internationalHoverFactor("mgdL", "fibrinogen", "g/L", TRUE), 0.01)
+})
+
+test_that("a molar drug's hover reads what its panel draws", {
+  shiny::testServer(app_server, {
+    do.call(session$setInputs, iuAppInputs(maximum = "240", internationalUnits = TRUE))
+    session$env$setDoseTable(
+      data.frame(Drug = c("morphine", "propofol"), Time = "0", Dose = c("10", "100"),
+                 Units = "mg", stringsAsFactors = FALSE),
+      timeFormat("minutes", "relative"))
+    session$flushReact()
+    shown <- plotResultsReactive()
+    hoverAt <- function(drug, x) {
+      wrap <- as.character(shown$Wrap[shown$Drug == drug])[1]
+      text <- xy_str(list(x = x, y = 1, panelvar1 = wrap))
+      list(wrap = wrap, text = text,
+           value = as.numeric(sub("^.*C[ep]: ([^ ]+) .*$", "\\1", text)))
+    }
+    raw <- function(drug, x) hoverConcentration(drugs()[[drug]]$results, x)$value
+    m <- hoverAt("morphine", 60)
+    expect_match(m$wrap, "nmol/L", fixed = TRUE)
+    expect_match(m$text, "nmol/L", fixed = TRUE)
+    # the number is the molar one, as the curve under the pointer
+    expect_equal(m$value, signif(raw("morphine", 60) * 1e6 / 285.34, 2))
+    curve <- shown[shown$Drug == "morphine" & shown$Site == "Effect Site", ]
+    expect_equal(m$value, signif(stats::approx(curve$Time, curve$Y, 60)$y, 2),
+                 tolerance = 0.05)
+    # a relabelled drug's number does not move
+    p <- hoverAt("propofol", 60)
+    expect_match(p$text, "mg/L", fixed = TRUE)
+    expect_equal(p$value, signif(raw("propofol", 60), 2))
+    # under normalization the per cent is read as it is
+    session$setInputs(normalization = "Peak plasma")
+    session$flushReact()
+    shown <- plotResultsReactive()
+    n <- hoverAt("morphine", 60)
+    expect_equal(n$value, signif(hoverConcentration(drugs()$morphine$results, 60,
+                                                    "Peak plasma")$value, 2))
+  })
+})
+
+test_that("a Drug Library unit switch leaves a molar drug's measured levels where they are", {
+  # the factors alone: a molar drug's shown unit is nmol/L either way
+  current <- getDrugDefaultsGlobal(FALSE)
+  new <- current
+  new$Concentration.Units[new$Drug %in% c("midazolam", "propofol")] <- "ng"
+  factors <- c(midazolam = 1000, propofol = 1000)
+  expect_identical(internationalLevelFactors(factors, current, new, FALSE), factors)
+  expect_equal(internationalLevelFactors(factors, current, new, TRUE), c(propofol = 1000))
+  cells <- function(x) lapply(seq_len(nrow(x)), function(i)
+    lapply(x[i, ], function(v) if (is.na(v)) "" else as.character(v)))
+  for (international in c(TRUE, FALSE)) {
+    shiny::testServer(app_server, {
+      do.call(session$setInputs, iuAppInputs(maximum = "240"))
+      # ticked as the user ticks it, so that unitsShown() follows the box
+      # (an observer with ignoreInit = TRUE, which a value set with the
+      # first inputs would not reach)
+      session$setInputs(internationalUnits = international)
+      session$env$setDoseTable(
+        data.frame(Drug = c("midazolam", "propofol"), Time = "0", Dose = c("5", "100"),
+                   Units = "mg", stringsAsFactors = FALSE),
+        timeFormat("minutes", "relative"))
+      session$flushReact()
+      expect_identical(shiny::isolate(unitsShown()), international)
+      bayes$rows(list(rows = data.frame(Drug = c("midazolam", "propofol"), Time = "30",
+                                        Concentration = c("300", "2"), stringsAsFactors = FALSE),
+                      format = timeFormat("minutes", "relative")))
+      # the concentration a level stands for, in the drug's own unit
+      physical <- function(value, drug, defaults)
+        concentrationEntered(as.numeric(value), drug, defaults, international)
+      beforeMidazolam <- physical(300, "midazolam", drugDefaults())
+      beforePropofol <- physical(2, "propofol", drugDefaults())
+      grid <- drugLibraryGridData(drugDefaults())
+      grid$Concentration.Units[grid$Drug %in% c("midazolam", "propofol")] <- "ng"
+      session$setInputs(editDrugsHTML = tableGridInputValue(cells(grid)), drugEditsOK = 1)
+      session$flushReact()
+      expect_identical(drugDefaults()$Concentration.Units[drugDefaults()$Drug == "midazolam"], "ng")
+      levels <- shiny::isolate(bayes$rows())$rows
+      shownMidazolam <- if (international) "300" else "300000"
+      expect_identical(levels$Concentration[levels$Drug == "midazolam"], shownMidazolam,
+                       info = international)
+      # a relabelled drug moves with the library either way (mg/L to ug/L)
+      expect_identical(levels$Concentration[levels$Drug == "propofol"], "2000",
+                       info = international)
+      # and what the fit reads is the same physical concentration, in the
+      # drug's new unit (a thousandfold number for a thousandfold unit)
+      expect_equal(physical(levels$Concentration[levels$Drug == "midazolam"], "midazolam",
+                            drugDefaults()),
+                   1000 * beforeMidazolam, tolerance = 1e-9, info = international)
+      expect_equal(physical(levels$Concentration[levels$Drug == "propofol"], "propofol",
+                            drugDefaults()),
+                   1000 * beforePropofol, tolerance = 1e-9, info = international)
+    })
+  }
+})

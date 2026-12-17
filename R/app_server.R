@@ -3702,8 +3702,15 @@ app_server <- function(input, output, session) {
       if (is.null(column) || length(column) < 2) return(NULL)
       units <- sub("^.*\\((.*)\\)\\s*$", "\\1", yaxis)
       shown <- compartmentPanelLabel(paste(drug))
+      # V2 and V3 are in the drug's own unit, converted as the panel was; a
+      # depot's amount is not a concentration and is not
+      # (internationalHoverFactor())
+      factor <- if (identical(normalizationInput(), NORMALIZE_NONE))
+        internationalHoverFactor(drugs()[[compartment$drug]]$Concentration.Units,
+                                 compartment$drug, units, unitsOutsideUS())
+      else 1
       return(paste0("Time: ", hoverTime(e$x), ", ", compartment$drug, " ", shown, ": ",
-                    signif(stats::approx(cm$Time, column, e$x, rule = 2)$y, 3), " ", units))
+                    signif(stats::approx(cm$Time, column, e$x, rule = 2)$y * factor, 3), " ", units))
     }
 
     # A tolerance or tachyphylaxis panel (R/pdAdaptation.R): the share of the
@@ -3717,9 +3724,12 @@ app_server <- function(input, output, session) {
       left <- panelSeriesAt(rows, e$x)
       entry <- drugs()[[adapted]]
       ce <- if (is.null(entry)) NA else hoverConcentration(entry$results, e$x)
-      worksLike <- if (is.list(ce) && is.finite(ce$value))
-        paste0(", ", ce$label, " ", signif(ce$value, 3), " works like ",
-               signif(ce$value * left / 100, 3))
+      # in the units the drug's own panel shows (concentrationFactor())
+      ceShown <- if (is.list(ce))
+        ce$value * concentrationFactor(adapted, drugDefaults(), unitsOutsideUS()) else NA
+      worksLike <- if (is.list(ce) && is.finite(ceShown))
+        paste0(", ", ce$label, " ", signif(ceShown, 3), " works like ",
+               signif(ceShown * left / 100, 3))
       return(paste0("Time: ", hoverTime(e$x), ", ", drug, ": ",
                     signif(left, 3),
                     pdAdaptationUnits(pdAdaptationRow(adapted, drugDefaults = drugDefaults())),
@@ -3736,11 +3746,17 @@ app_server <- function(input, output, session) {
       effect <- panelSeriesAt(rows, e$x)
       entry <- drugs()[[effectRow$Drug]]
       driving <- if (is.null(entry)) NULL else pdEffectSeries(entry, effectRow)
+      # in the drug's own unit, or outside the United States in the unit its
+      # panel shows (internationalConcentration())
+      shownConc <- if (isTRUE(unitsOutsideUS()))
+        internationalConcentration(entry$Concentration.Units, effectRow$Drug, TRUE)
+      else list(label = paste0(entry$Concentration.Units, "/mL"), factor = 1)
       conc <- if (!is.null(driving) && nrow(driving) >= 2)
         paste0(", driven by ", signif(stats::approx(driving$Time, driving$C, e$x,
                                                     rule = 2, ties = mean)$y /
-                                        mcgPerMlScale(entry$Concentration.Units), 3),
-               " ", entry$Concentration.Units, "/mL")
+                                        mcgPerMlScale(entry$Concentration.Units) *
+                                        shownConc$factor, 3),
+               " ", shownConc$label)
       return(paste0("Time: ", hoverTime(e$x), ", ", drug, ": ", signif(effect, 3), " ",
                     PD_EFFECT_UNITS, conc))
     }
@@ -3793,6 +3809,13 @@ app_server <- function(input, output, session) {
     x <- c(sub("\\s*\\(.*$", "", yaxis),                 # the name as shown
            sub("^.*\\((.*)\\)\\s*$", "\\1", yaxis))      # the units, unbracketed
     normalization <- normalizationInput()
+    # The series is in the drug's own unit and the title in the unit shown,
+    # which outside the United States may be molar: the number is converted
+    # as the panel was (internationalHoverFactor()).  Not under
+    # normalization, whose per cent no conversion touches.
+    shownFactor <- if (identical(normalization, NORMALIZE_NONE))
+      internationalHoverFactor(entry$Concentration.Units, drug, x[2], unitsOutsideUS())
+    else 1
     # An inhaled agent's and the MAC panel's two lines are the end-tidal and
     # the brain, not a plasma and an effect site (Richard Epstein,
     # 2026-12-09: "I don't think people will be able to relate to those
@@ -3804,14 +3827,15 @@ app_server <- function(input, output, session) {
     } else {
       conc <- hoverConcentration(entry$results, e$x, normalization)
       returnText <- paste0("Time: ", hoverTime(e$x), ", ", x[1], " ", conc$label, ": ",
-                           signif(conc$value, 2), " ", x[2])
+                           signif(conc$value * shownFactor, 2), " ", x[2])
     }
-    # The same reading from each companion model drawn in this panel
+    # The same reading from each companion model drawn in this panel, in the
+    # panel's units
     for (companion in companionsOf(drug))
     {
       concC <- hoverConcentration(companion$results, e$x, normalization)
       returnText <- paste0(returnText, ", ", companion$modelLabel, " ", concC$label, ": ",
-                           signif(concC$value, 2), " ", x[2])
+                           signif(concC$value * shownFactor, 2), " ", x[2])
     }
     # Not under normalization, which hides the line (simulationPlot()).
     if (plotRecovery() && identical(normalization, NORMALIZE_NONE))
@@ -5182,7 +5206,11 @@ app_server <- function(input, output, session) {
                        "would be above 1,000,000,000 in the new units."))
           return()
         }
-        if (!bayes$canRescale(rescaled$factors)) {
+        # The measured levels are held in the units shown, which for a
+        # molar drug do not move with the library's (internationalLevelFactors())
+        levelFactors <- internationalLevelFactors(rescaled$factors, current, newDrugDefaults,
+                                                  isolate(unitsShown()))
+        if (!bayes$canRescale(levelFactors)) {
           refuse(paste("a measured concentration of", paste(rescaled$drugs, collapse = ", "),
                        "would be above 1,000,000,000 in the new units."))
           return()
@@ -5231,7 +5259,7 @@ app_server <- function(input, output, session) {
           "The range, MEAC, threshold, TCI targets and measured concentrations of ",
           paste(rescaled$drugs, collapse = ", "),
           " were converted to the new concentration units."), type = "message", duration = 10)
-        bayes$rescale(rescaled$factors)
+        bayes$rescale(levelFactors)
       }
       # A change of units also ends the dose table's undo and redo history:
       # an entry undone before the change and redone after it came back in
