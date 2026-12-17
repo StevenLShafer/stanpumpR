@@ -56,11 +56,19 @@
 #               is a property of each source, not of this file.
 #
 #               BUT THE GAP GROWS WITH THE CV, so "small" is a statement about
-#               cefazolin and not about the convention.  Printed %CV against the
-#               per cent by which 100*omega exceeds the exact omega: 0.2% at a
-#               CV of 10, 1.6% at 25, 4.8% at 45, 8.2% at 60, 17.5% at 92,
-#               23.5% at 110.  Negligible below about 30% and material above
-#               about 70%, where it approaches the factor-of-two case in size.
+#               cefazolin and not about the convention.  THIS TABLE IS IN THE
+#               DIRECTION THIS FILE CONSUMES: the row's `value` IS a printed
+#               %CV, and the figure is the per cent by which the naive 100*omega
+#               reading of it exceeds the exact inversion, which is how far the
+#               omega used here could be from the source's own.  0.2% at a CV of
+#               10, 1.5% at 25, 4.8% at 45, 8.2% at 60, 17.5% at 92, 23.5% at
+#               110: negligible below about 30% and material above about 70%.
+#               The OTHER direction is a different and larger number, and is the
+#               one to quote where the hazard is a bare fraction being fed in as
+#               an omega: reading a printed 0.92 as omega gives a CV of 115.4%
+#               against 92%, so 25.4% rather than 17.5%, and 39.5% rather than
+#               23.5% at 1.10.  Neither is wrong; they answer different
+#               questions, so say which one a figure came from.
 #               So a future drug whose source prints a large CV without naming
 #               the formula is NOT in cefazolin's comfortable position, and its
 #               `notes` should say so; ceftaroline, whose two prodrug terms are

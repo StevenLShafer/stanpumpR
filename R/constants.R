@@ -1344,7 +1344,8 @@ PK_MULTIPLIER_LIMIT <- BAYES_FACTOR_LIMIT
 # coefficient of variation, 100 sqrt(exp(omega^2) - 1), which bayesianSD()
 # inverts; a source that prints 100 omega instead and calls it %CV, as many do
 # without saying so, gives a larger omega, by an amount that GROWS WITH THE CV:
-# 1.6% at a CV of 25, 4.8% at 45, 17.5% at 92 (R/pkVariability.R tabulates it).
+# 1.5% at a CV of 25, 4.8% at 45, 17.5% at 92 (R/pkVariability.R tabulates it,
+# and says which direction those figures are in; the reverse reading is larger).
 # So that residual ambiguity is tolerated for a modest CV and is not small for a
 # large one; omega against omega squared, a factor of two, is never tolerated.
 PK_VARIABILITY_SCALES <- c("cv_percent", "omega_sd", "omega_variance")
