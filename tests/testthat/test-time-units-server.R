@@ -820,3 +820,73 @@ test_that("a daily oral rate is a repeating oral dose; an enteral infusion is no
   expect_false(hasRepeatingOralDose(dt("mg SC qwk")))
   expect_false(hasRepeatingOralDose(NULL))
 })
+
+# A plot's length survives a coarser unit and back.  Until 2026-12-17 a
+# 180-minute plot became 1440 minutes by way of days and stayed there, and the
+# slider carried the 1440 into the link: ChatGPT's A4 and Fable's finding 6 of
+# round 1 of the Connect Cloud black-box audit, each found independently and
+# both reproduced on the test copy before this was written.
+test_that("a change of unit and back leaves the plot the length it had", {
+  shiny::testServer(app_server, {
+    sent <- recordMessages(session)
+    startApp(session, timeMode = "relative")
+    doseTable(withTimes("0"))
+    session$flushReact()
+    session$setInputs(maximum = 180, minimum = 30)
+    session$elapse(500)
+
+    # Days: the slider's step is a whole day, so it cannot show three hours
+    session$setInputs(timeUnits = "days")
+    expect_equal(as.numeric(lastSent(sent, "maximum")$value), MINS_PER_DAY)
+    expect_equal(as.numeric(lastSent(sent, "minimum")$value), 0)
+    # and the user is told, since they did not ask for a longer plot
+    expect_match(notified(sent, "timeConverted")$message$html, "Max time was raised")
+    echo(session, sent)
+    expect_equal(as.numeric(input$maximum), MINS_PER_DAY)
+
+    # Back: both as they were
+    session$setInputs(timeUnits = "minutes")
+    expect_equal(as.numeric(lastSent(sent, "maximum")$value), 180)
+    expect_equal(as.numeric(lastSent(sent, "minimum")$value), 30)
+    echo(session, sent)
+    expect_equal(as.numeric(input$maximum), 180)
+    expect_equal(plotInfo()$plotMaximum, 180)
+  })
+})
+
+test_that("a Max time the user set in the coarse unit is the one that comes back", {
+  shiny::testServer(app_server, {
+    sent <- recordMessages(session)
+    startApp(session, timeMode = "relative")
+    session$setInputs(maximum = 180)
+    session$elapse(500)
+    session$setInputs(timeUnits = "days")
+    echo(session, sent)
+    # the user drags it to four days: that is what the session now wants
+    session$setInputs(maximum = 4 * MINS_PER_DAY)
+    session$elapse(500)
+    session$setInputs(timeUnits = "minutes")
+    # the minutes slider ends at one day, so that is as much as it can show,
+    # and the other direction is said too
+    expect_equal(as.numeric(lastSent(sent, "maximum")$value), MINS_PER_DAY)
+    expect_match(notified(sent, "timeConverted")$message$html, "Max time was shortened")
+    expect_match(notified(sent, "timeConverted")$message$html, "comes back in a unit that shows it")
+    echo(session, sent)
+    # ... and the four days are still what was asked for
+    session$setInputs(timeUnits = "days")
+    expect_equal(as.numeric(lastSent(sent, "maximum")$value), 4 * MINS_PER_DAY)
+  })
+})
+
+test_that("a unit that can show the length asked for says nothing about Max time", {
+  shiny::testServer(app_server, {
+    sent <- recordMessages(session)
+    startApp(session, timeMode = "relative")
+    session$setInputs(maximum = 180)
+    session$elapse(500)
+    session$setInputs(timeUnits = "hours")
+    expect_equal(as.numeric(lastSent(sent, "maximum")$value), 180)
+    expect_match(notified(sent, "timeConverted")$message$html, "converted to hours")
+    expect_false(grepl("Max time", notified(sent, "timeConverted")$message$html))
+  })
+})

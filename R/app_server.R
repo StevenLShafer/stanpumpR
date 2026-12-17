@@ -330,6 +330,13 @@ app_server <- function(input, output, session) {
   # that unit.
   sliderUnit <- isolate(timeUnit())
   modeChoicesUnit <- isolate(timeUnit())
+  # The Max time and Min time the session last asked for, in minutes, before
+  # the shown unit's slider rounded them (timeSliderValues()).  A slider of
+  # whole days cannot show a three-hour plot, so a change of unit rounds what
+  # is SHOWN and leaves these as they are, and a change of unit and back
+  # leaves the plot the length it had.
+  sliderWanted <- list(maximum = asScalarNumeric(isolate(input$maximum)),
+                       minimum = asScalarNumeric(isolate(input$minimum)))
   # While a slider is dragged, the browser reports a new input$maximum (or
   # input$minimum) every ~250ms, and each one used to invalidate plotInfo()
   # and the whole simulate-and-plot chain below it.  On a heavy dose table
@@ -354,15 +361,23 @@ app_server <- function(input, output, session) {
 
   # Give the Max time and Min time sliders the unit's range and step
   # (timeSliderRange()), with their values snapped to it.  Without `maximum`
-  # or `minimum` the current value is kept, snapped.  The values are minutes
-  # in every unit, so a change of unit leaves them meaning what they meant;
-  # only the step, and so the snapping, changes.
+  # or `minimum` the value the session last asked for is kept, snapped.  The
+  # values are minutes in every unit, so a change of unit leaves them meaning
+  # what they meant; only the step, and so the snapping, changes.
   syncTimeSliders <- function(unit, maximum = NULL, minimum = NULL) {
     if (identical(unit, sliderUnit) && is.null(maximum) && is.null(minimum)) return(invisible())
-    if (is.null(maximum)) maximum <- isolate(input$maximum)
-    if (is.null(minimum)) minimum <- isolate(input$minimum)
-    maximum <- snapMaximum(maximum, unit)
-    minimum <- snapMinimum(minimum, maximum, unit)
+    # Without a value: the one the session last asked for, not the one the
+    # shown unit rounded it to, so that passing through a coarse unit does not
+    # overwrite it (sliderWanted, above).  Before the browser has reported a
+    # slider there is nothing remembered, and what it shows stands.
+    if (is.null(maximum)) maximum <- sliderWanted$maximum
+    if (is.null(minimum)) minimum <- sliderWanted$minimum
+    if (!is_valid_number(maximum)) maximum <- isolate(input$maximum)
+    if (!is_valid_number(minimum)) minimum <- isolate(input$minimum)
+    sliderWanted <<- list(maximum = asScalarNumeric(maximum), minimum = asScalarNumeric(minimum))
+    shown <- timeSliderValues(sliderWanted, unit)
+    maximum <- shown$maximum
+    minimum <- shown$minimum
     # New values make the plot wait until the browser reports them, rather
     # than simulate first with the old ones (plotInfo())
     # One number each, whatever the browser or a link sent: a vector made the
@@ -379,6 +394,24 @@ app_server <- function(input, output, session) {
     sliderUnit <<- unit
     invisible()
   }
+
+  # A slider the user moved is a new Max or Min time; the browser reporting one
+  # the server has just set is not.  The server always sets exactly
+  # timeSliderValues(sliderWanted, sliderUnit), so a value that is not that is
+  # the user's, and what the session wants follows it.  Everything else that
+  # moves a slider -- a scenario, a restored link, the lengthened plot -- goes
+  # through this same echo, so each of those is remembered too.
+  observeEvent(list(input$maximum, input$minimum), ignoreInit = TRUE, priority = 20, {
+    shownMaximum <- asScalarNumeric(input$maximum)
+    shownMinimum <- asScalarNumeric(input$minimum)
+    server <- timeSliderValues(sliderWanted, sliderUnit)
+    if (is_valid_number(shownMaximum) && !isTRUE(shownMaximum == server$maximum)) {
+      sliderWanted$maximum <<- shownMaximum
+    }
+    if (is_valid_number(shownMinimum) && !isTRUE(shownMinimum == server$minimum)) {
+      sliderWanted$minimum <<- shownMinimum
+    }
+  })
 
   # The window must have a length: Min time is kept a step below Max time.
   # Dragging Max time down to Min time pulls Min time down with it; dragging
@@ -471,7 +504,20 @@ app_server <- function(input, output, session) {
     setDoseTable(res$table, target)
     syncTimeSliders(unit)
     note <- if (unit != from[["unit"]]) {
-      paste0("Dose times converted to ", unit, ".")
+      # A unit's slider cannot show every length: one of whole days cannot
+      # show three hours, and one of minutes does not reach four days.  Say
+      # which way the plot drawn had to move, since the user did not ask for
+      # it, and that the length they set is still what the session wants.
+      shownMaximum <- timeSliderValues(sliderWanted, unit)$maximum
+      moved <- if (is_valid_number(sliderWanted$maximum) && is_valid_number(shownMaximum)) {
+        if (shownMaximum > sliderWanted$maximum) {
+          paste0(" Max time was raised: the ", unit, " slider does not show a plot that short.")
+        } else if (shownMaximum < sliderWanted$maximum) {
+          paste0(" Max time was shortened: the ", unit, " slider does not reach a plot that long.")
+        }
+      }
+      paste0("Dose times converted to ", unit, ".", moved,
+             if (!is.null(moved)) " The length you set comes back in a unit that shows it.")
     } else if (!identicalTable(res$table, draft)) {
       if (isClockFormat(target)) {
         paste0("Elapsed times converted to ", unit, " after the procedure start.")
