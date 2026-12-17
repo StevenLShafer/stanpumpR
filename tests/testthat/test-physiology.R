@@ -933,6 +933,89 @@ test_that("the local anaesthetics (2026-11-18)", {
   expect_true(physiologyUnsupported(ropivacaine(70, 170, 35, "male")))
 })
 
+test_that("a metabolite-only row scales the metabolite and leaves the parent alone (2026-12-17)", {
+  # oseltamivirCarboxylate and tenofovir have rows; their parents deliberately
+  # do not.  Both parents are prodrug-like: oseltamivir is cleared almost
+  # wholly by conversion and tenofovir alafenamide by intracellular hydrolysis
+  # in hepatocytes AND lymphoid cells, and both have an APPARENT clearance
+  # above hepatic blood flow, so neither can carry a computed extraction
+  # ratio (docs/physiology-metabolite-rows.md).  The metabolite is the active
+  # moiety in each case and is renally cleared, so the row goes there.
+  for (m in c("oseltamivirCarboxylate", "tenofovir"))
+    expect_false(is.null(physiologyRow(m)), info = m)
+  for (p in c("oseltamivir", "tenofovirAlafenamide"))
+    expect_null(physiologyRow(p), info = p)
+
+  cl <- function(d, ...) getDrugPK(d, 70, 170, 35, "male", ...)$PK[[1]]$cl1
+  for (pair in list(c("oseltamivir", "oseltamivirCarboxylate"),
+                    c("tenofovirAlafenamide", "tenofovir")))
+  {
+    parent <- pair[1]; metabolite <- pair[2]
+    row <- physiologyRow(metabolite)
+    expect_equal(row$fraction_hepatic, 0, info = metabolite)
+    # fraction_hepatic 0 needs no extraction ratio, which is what lets these
+    # rows exist at all: physiologyClearanceFactor() only reads E when fh > 0
+    expect_true(is.na(row$extraction_ratio), info = metabolite)
+
+    # The metabolite's own clearance follows the kidney slider, by the row's
+    # own arithmetic (fr x renal + the remainder no slider changes)
+    for (v in c(0.1, 0.5, 2))
+      expect_equal(cl(metabolite, physiology = c(renal = v)) / cl(metabolite),
+                   row$fraction_renal * v + (1 - row$fraction_renal),
+                   tolerance = 1e-9, info = paste(metabolite, "renal", v))
+    # and not the liver's or the gut's
+    expect_equal(cl(metabolite, physiology = c(liver = 0.1)), cl(metabolite),
+                 info = metabolite)
+    expect_equal(cl(metabolite, physiology = c(gi = 0.1)), cl(metabolite),
+                 info = metabolite)
+
+    # THE POINT OF A METABOLITE-ONLY ROW: the parent is untouched by every
+    # slider, because it has no row of its own.  Asserted as "unchanged"
+    # rather than through physiologyUnsupported(), which PR 1357's
+    # metaboliteScalable() will flip for these parents without changing
+    # anything here -- a row is applied only to a drug that HAS one.
+    for (f in list(c(renal = 0.1), c(liver = 0.1), c(cardiac = 0.5), c(gi = 0.1)))
+      expect_equal(cl(parent, physiology = f), cl(parent),
+                   info = paste(parent, names(f)))
+
+    # And the parent still builds with its metabolite resolved, carrying the
+    # SCALED metabolite: the drawn curve is what moves, not just the
+    # metabolite's own model.  The metabolite's own elimination rate constant
+    # rides in the parent's PK set as one of metabolite$coefs$lambda, and it
+    # is found by matching the metabolite model's k10 -- NOT by taking the
+    # smallest lambda, which for a two-compartment parent such as oseltamivir
+    # is the PARENT's own slow eigenvalue (0.000577 /min, below the
+    # carboxylate's 0.001727) and does not move with the kidney at all.
+    carried <- function(...) {
+      X <- getDrugPK(parent, 70, 170, 35, "male", ...)
+      s <- getDrugPK(metabolite, 70, 170, 35, "male", ...)$PK[[1]]
+      k10 <- s$cl1 / s$v1
+      list(k10 = k10,
+           present = any(abs(X$PK[[1]]$metabolite$coefs$lambda - k10) < 1e-12))
+    }
+    base <- carried()
+    kidney <- carried(physiology = c(renal = 0.5))
+    liverDown <- carried(physiology = c(liver = 0.1))
+    for (s in list(base, kidney, liverDown))
+      expect_true(s$present, info = parent)
+    expect_equal(kidney$k10 / base$k10,
+                 row$fraction_renal * 0.5 + (1 - row$fraction_renal),
+                 tolerance = 1e-9, info = parent)
+    expect_equal(liverDown$k10, base$k10, tolerance = 1e-12, info = parent)
+  }
+
+  # The label figures these rows rest on, so a later reading cannot drift:
+  # the carboxylate is ">99%" renal and the model's clearance IS the label's
+  # renal clearance of 18.8 L/h, to a tenth
+  expect_equal(physiologyRow("oseltamivirCarboxylate")$fraction_renal, 0.99)
+  expect_equal(cl("oseltamivirCarboxylate") * 60, 21.4, tolerance = 0.05)
+  # tenofovir's 1 is best judgement from a qualitative label statement, as
+  # sotalol's 0.9 is; no label in papers/labels/ prints a fraction for the
+  # metabolite itself
+  expect_equal(physiologyRow("tenofovir")$fraction_renal, 1)
+  expect_equal(physiologyRow("tenofovir")$verification, "read_full_text")
+})
+
 test_that("fever reaches 38 C, one degree extrapolated, and no further", {
   # Shafer, 2026-11-25 (Gemini's gas-engine audit, C-03): the top is 38 C,
   # where thermal stress starts; the relations are extended one degree.
