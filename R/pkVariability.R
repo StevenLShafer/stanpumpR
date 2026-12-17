@@ -48,14 +48,23 @@
 #               stated)"), and neither do ciprofloxacin's or meropenem's
 #               sources.  "cv_percent" means the exact log-normal form, which
 #               is what bayesianSD() implements and the right default for an
-#               exponential model.  The cost of being wrong is small and was
-#               measured: if Komatsu meant 100*omega, the log-scale SDs are
-#               1.6% larger for CL, 4.6% for Vc, 4.8% for Q and 1.1% for Vp.
-#               That is a rounding-level change in a probability of target
-#               attainment, which is why these rows are used while
-#               ceftaroline's are not -- a factor of two is not a few per cent.
-#               Do not quietly switch the convention to close the gap: it is a
-#               property of each source, not of this file.
+#               exponential model.  The cost of being wrong was measured: if
+#               Komatsu meant 100*omega, the log-scale SDs are 1.6% larger for
+#               CL, 4.6% for Vc, 4.8% for Q and 1.1% for Vp -- rounding-level in
+#               a probability of target attainment, which is why these rows are
+#               used.  Do not quietly switch the convention to close the gap: it
+#               is a property of each source, not of this file.
+#
+#               BUT THE GAP GROWS WITH THE CV, so "small" is a statement about
+#               cefazolin and not about the convention.  Printed %CV against the
+#               per cent by which 100*omega exceeds the exact omega: 0.2% at a
+#               CV of 10, 1.6% at 25, 4.8% at 45, 8.2% at 60, 17.5% at 92,
+#               23.5% at 110.  Negligible below about 30% and material above
+#               about 70%, where it approaches the factor-of-two case in size.
+#               So a future drug whose source prints a large CV without naming
+#               the formula is NOT in cefazolin's comfortable position, and its
+#               `notes` should say so; ceftaroline, whose two prodrug terms are
+#               92%, is the example (next paragraph).
 # printed_as    the row label the source itself printed, so the mapping from
 #               the paper's name to stanpumpR's can be checked
 # source, pmid  where it was read
@@ -105,16 +114,22 @@
 # mention of the drug in any R file was this header.  So it could never have had
 # a usable row whatever its scale -- pkVariabilityOmega() would have returned
 # numbers nothing consumes, and targetAttainmentCandidates() works on drawn
-# drugs.  Its absence needs no argument about scales at all.  Second, the scale
-# claim itself is UNRESOLVED: its digest card records Supplementary Table S3 as
-# printing "(CV)" in the heading, which would make it the mild formula case
-# alongside cefazolin, while this session's own reading of that supplement
-# recorded the scale as unstated, which would make it the factor of two.  The
-# two disagree and neither has been re-checked.  DO NOT CITE EITHER until Table
-# S3 is read again; if the heading really does say "(CV)", the values are CVs as
-# fractions (92, 92, 33, 26, 24 and 9.5 per cent) and the only question left is
-# the formula.  The general rule above stands on its own; it simply has no
-# worked example in this library yet.
+# drugs.  Its absence needs no argument about scales at all.  Second, THERE WAS
+# NEVER A FACTOR OF TWO: Das 2019's Supplementary Table S3 carries "(CV)" in its
+# Unit column on every IIV row, and every value is a fraction, so the numbers are
+# coefficients of variation (0.92 is 92%, 0.26 is 26%), not variances and not
+# log-scale SDs awaiting conversion.  That was established by re-reading the
+# table in the paper-management session on 2026-12-17, which transcribed the
+# Unit column verbatim; this session's earlier reading of the same supplement
+# recorded the scale as unstated and was simply wrong, and the claim is recorded
+# here on that session's authority rather than on a second reading of my own.
+# What survives is only the FORMULA question, and it is not uniform across the
+# table: the four smaller terms (26, 24, 33 and 9.5 per cent) differ by 1 to 3
+# per cent between the conventions, but CLcf and Vccf are both 92%, where the
+# gap is 17.5%.  So ceftaroline is cefazolin's comfortable case on the active
+# moiety and not on the prodrug's two terms -- which is the growth above, met in
+# one table.  The general rule stands on its own; it simply has no worked
+# example in this library.
 #
 # Azithromycin can never have one: its stanpumpR model is oral, and no
 # intravenous population model exists.
