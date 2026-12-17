@@ -185,12 +185,19 @@ tdmEngineFit <- function(drug, patient, DT, ET = NULL, observations = NULL,
     pkVariability = pkVariability,
     volumeVariability = volumeVariability,
     residualVariability = residualVariability,
-    # One drug per case (decision 1): no antiseizure interactions, and the
-    # rebuild is the single drug at the patient's covariates, as stanpumpR's
-    # rebuild is but without the physiology step it has no sliders for.
+    # The rebuild is the single drug at the patient's covariates, as
+    # stanpumpR's rebuild is but without the physiology step it has no sliders
+    # for.  One drug per case (decision 1) means there is never an interacting
+    # PAIR, but the antiseizure interactions are left ON to match stanpumpR
+    # (whose Graph Option is on by default for carbamazepine): a non-antiseizure
+    # drug has no interacting partner so the setting is a no-op, while
+    # carbamazepine's own autoinduction is applied in the fit as the app applies
+    # it (Shafer, 2026-12-16, on Devin/CodeRabbit's PR #1350 finding; the
+    # earlier "no antiseizure interactions" overlooked carbamazepine's
+    # self-induction).  Its schedule is then refused as nonlinear (below).
     rebuild = function(d, individual)
       buildPK(DT[DT$Drug == d, , drop = FALSE], individual)[[d]],
-    antiseizureInteractions = FALSE,
+    antiseizureInteractions = TRUE,
     maximum = maximum)
   result$priors <- priors
   result
@@ -205,6 +212,27 @@ tdmEngineEstimateText <- function(fit, drug) {
   if (is.null(b) || is.null(b$clearance) || is.null(b$volume)) return(NULL)
   sprintf("Clearance x %.2f, volume x %.2f (from %d %s).",
           b$clearance, b$volume, b$n, ngettext(b$n, "level", "levels"))
+}
+
+# ---- The grids' canonical rows -------------------------------------------
+
+# The rows to seed a grid with, re-expressing the kept times (which are held in
+# MINUTES, the display-unit-independent source of truth) in the current display
+# unit and padding with blank rows for editing room.  `kept` is the stored
+# data.frame (its Time column in minutes, the others as strings) or NULL;
+# `blank` is one blank row with the grid's columns.  This is what lets a change
+# of display unit re-express the entered doses and levels instead of rebuilding
+# the grids from blank and losing them (Devin, PR #1350).
+tdmEngineGridData <- function(kept, unit, blank, minRows = 4L) {
+  fmt <- function(m) vapply(m, function(x)
+    if (is.finite(x)) format(x / TIME_UNITS[[unit]], scientific = FALSE, trim = TRUE) else "",
+    character(1))
+  if (is.null(kept) || nrow(kept) == 0)
+    return(blank[rep(1L, minRows), , drop = FALSE])
+  kept <- kept[, names(blank), drop = FALSE]
+  kept$Time <- fmt(suppressWarnings(as.numeric(kept$Time)))
+  pad <- max(minRows - nrow(kept), 1L)
+  rbind(kept, blank[rep(1L, pad), , drop = FALSE], make.row.names = FALSE)
 }
 
 # ---- The plot length and the time axis -----------------------------------
@@ -372,7 +400,33 @@ tdmEngineUI <- function() {
       ".tdm-estimate .estimate { font-weight: bold; }",
       ".tdm-problem { color: #a05a00; }",
       "@media (max-width: 900px) { .tdm-shell { flex-direction: column; } .tdm-side { width: 100%; } }",
-      sep = "\n")))),
+      paste0("#tdm-busy { position: fixed; inset: 0; z-index: 10000; display: none; ",
+             "background: rgba(255,255,255,0.55); cursor: progress; }"),
+      "#tdm-busy.show { display: flex; align-items: center; justify-content: center; }",
+      paste0("#tdm-busy .box { background: #fff; border: 1px solid #bbb; border-radius: 6px; ",
+             "padding: 14px 20px; font-size: 15px; box-shadow: 0 2px 12px rgba(0,0,0,0.18); }"),
+      sep = "\n"))),
+      # The working cover: TDMEngineR does not load stanpumpR's app.js, so this
+      # is its own feedback for a slow synchronous turn (the schedule search,
+      # the Bayesian fit).  It covers the page and blocks clicks while the server
+      # is busy, so a slow Suggest cannot be clicked again (CodeRabbit, PR #1350);
+      # shown only after a short delay, so a fast turn does not flash it.
+      shiny::tags$script(shiny::HTML(paste(
+        "window.addEventListener('load', function(){",
+        "  if (!window.jQuery) return;",
+        "  var $ = window.jQuery, timer = null;",
+        "  var cover = function(){ return document.getElementById('tdm-busy'); };",
+        "  $(document).on('shiny:busy', function(){",
+        "    if (timer) return;",
+        "    timer = setTimeout(function(){ var c = cover(); if (c) c.classList.add('show'); }, 400);",
+        "  });",
+        "  $(document).on('shiny:idle', function(){",
+        "    if (timer) { clearTimeout(timer); timer = null; }",
+        "    var c = cover(); if (c) c.classList.remove('show');",
+        "  });",
+        "});",
+        sep = "\n")))),
+    shiny::div(id = "tdm-busy", shiny::div(class = "box", "Working. This may take a moment...")),
     shiny::div(class = "tdm-shell",
       shiny::div(class = "tdm-side",
         shiny::h3("TDMEngineR"),
@@ -438,6 +492,49 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
   })
   unit <- shiny::reactive(validTimeUnit(input$tdmUnit))
 
+  # The committed grids are kept in MINUTES, the single source of truth that
+  # does not depend on the display unit: doseTable()/observations() read them,
+  # and the grids are re-seeded from them (tdmEngineGridData()).  So a change of
+  # display unit only re-expresses the numbers instead of rebuilding the grids
+  # from blank and losing the entered doses and levels (Devin, PR #1350).  Each
+  # commit observer reads the unit in force at the commit, isolated, so a unit
+  # change does not re-run it (and so never re-scales the stored minutes); the
+  # grids' renderUI isolates the kept rows, so a commit does not re-render the
+  # grid mid-edit.  The kept value is stamped with the drug it belongs to, so a
+  # new drug (a new case) shows blank rows: the readers compare the stamp with
+  # the current drug rather than a separate clear observer, which could race the
+  # commit when the drug and the grid change in one reactive flush.
+  keptDoses <- shiny::reactiveVal(NULL)   # list(drug, rows) with rows$Time in minutes, or NULL
+  keptLevels <- shiny::reactiveVal(NULL)
+
+  keptFor <- function(kept, d)
+    if (!is.null(kept) && identical(kept$drug, d)) kept$rows else NULL
+
+  shiny::observeEvent(input$tdmDoses, {
+    rows <- tableGridRead(input$tdmDoses,
+      list(tableColumn("Time", type = "number"), tableColumn("Dose", type = "dose"),
+           tableColumn("Units", type = "select")))
+    if (!is.null(rows) && nrow(rows) > 0) {
+      has <- nzchar(trimws(as.character(rows$Time))) | nzchar(trimws(as.character(rows$Dose)))
+      rows <- rows[has, , drop = FALSE]
+    }
+    if (is.null(rows) || nrow(rows) == 0) rows <- NULL
+    else rows$Time <- suppressWarnings(as.numeric(rows$Time)) * TIME_UNITS[[shiny::isolate(unit())]]
+    keptDoses(list(drug = shiny::isolate(drug()), rows = rows))
+  }, ignoreNULL = FALSE)
+
+  shiny::observeEvent(input$tdmLevels, {
+    rows <- tableGridRead(input$tdmLevels,
+      list(tableColumn("Time", type = "number"), tableColumn("Concentration", type = "number")))
+    if (!is.null(rows) && nrow(rows) > 0) {
+      has <- nzchar(trimws(as.character(rows$Time))) | nzchar(trimws(as.character(rows$Concentration)))
+      rows <- rows[has, , drop = FALSE]
+    }
+    if (is.null(rows) || nrow(rows) == 0) rows <- NULL
+    else rows$Time <- suppressWarnings(as.numeric(rows$Time)) * TIME_UNITS[[shiny::isolate(unit())]]
+    keptLevels(list(drug = shiny::isolate(drug()), rows = rows))
+  }, ignoreNULL = FALSE)
+
   # The covariate inputs the chosen drug reads
   output$tdmCovariates <- shiny::renderUI({
     d <- drug(); if (is.null(d)) return(NULL)
@@ -447,13 +544,15 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
     shiny::tagList(inputs)
   })
 
-  # The doses grid, its unit choices the chosen drug's.  Rebuilt when the
-  # drug changes (a new drug is a new case), so it opens with blank rows.
+  # The doses grid, its unit choices the chosen drug's.  Re-rendered when the
+  # drug changes (a new drug is a new case: its stamp no longer matches, so the
+  # grid is blank) or the display unit changes (the kept rows are re-expressed
+  # in it); it isolates the kept rows, so an edit does not re-render it mid-type.
   output$tdmDosesGrid <- shiny::renderUI({
     d <- drug(); if (is.null(d)) return(shiny::p(class = "small", "Choose a drug."))
     du <- tdmEngineDoseUnits(d, defaults)
-    data <- data.frame(Time = rep("", 4), Dose = rep("", 4),
-                       Units = rep(du$default, 4), stringsAsFactors = FALSE)
+    data <- tdmEngineGridData(keptFor(shiny::isolate(keptDoses()), d), unit(),
+      data.frame(Time = "", Dose = "", Units = du$default, stringsAsFactors = FALSE))
     tableGridInput("tdmDoses",
       columns = list(
         tableColumn("Time", sprintf("Time (%s)", unit()), type = "number"),
@@ -466,7 +565,8 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
   output$tdmLevelsGrid <- shiny::renderUI({
     d <- drug(); if (is.null(d)) return(NULL)
     conc <- tdmEngineConcentrationUnit(d, defaults)
-    data <- data.frame(Time = rep("", 4), Concentration = rep("", 4), stringsAsFactors = FALSE)
+    data <- tdmEngineGridData(keptFor(shiny::isolate(keptLevels()), d), unit(),
+      data.frame(Time = "", Concentration = "", stringsAsFactors = FALSE))
     tableGridInput("tdmLevels",
       columns = list(
         tableColumn("Time", sprintf("Time (%s)", unit()), type = "number"),
@@ -474,14 +574,12 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
       data = data, rowMenu = TRUE, label = "Levels measured")
   })
 
-  # The dose table, in minutes, from the grid: complete rows only
+  # The dose table, in minutes, from the kept rows (already minutes): complete
+  # rows only.  Unit-independent, so a display-unit change does not re-fit.
   doseTable <- shiny::reactive({
-    d <- drug(); if (is.null(d)) return(NULL)
-    rows <- tableGridRead(input$tdmDoses,
-      list(tableColumn("Time", type = "number"), tableColumn("Dose", type = "dose"),
-           tableColumn("Units", type = "select")))
-    if (is.null(rows) || nrow(rows) == 0) return(NULL)
-    t <- suppressWarnings(as.numeric(rows$Time)) * TIME_UNITS[[unit()]]
+    d <- drug(); rows <- keptFor(keptDoses(), d)
+    if (is.null(d) || is.null(rows) || nrow(rows) == 0) return(NULL)
+    t <- suppressWarnings(as.numeric(rows$Time))
     dose <- suppressWarnings(as.numeric(rows$Dose))
     keep <- is.finite(t) & t >= 0 & is.finite(dose) & nzchar(as.character(rows$Units))
     if (!any(keep)) return(NULL)
@@ -490,13 +588,11 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
     out[order(out$Time), , drop = FALSE]
   })
 
-  # The measured levels, in minutes, for the chosen drug
+  # The measured levels, in minutes, for the chosen drug (from the kept rows)
   observations <- shiny::reactive({
-    d <- drug(); if (is.null(d)) return(NULL)
-    rows <- tableGridRead(input$tdmLevels,
-      list(tableColumn("Time", type = "number"), tableColumn("Concentration", type = "number")))
-    if (is.null(rows) || nrow(rows) == 0) return(NULL)
-    t <- suppressWarnings(as.numeric(rows$Time)) * TIME_UNITS[[unit()]]
+    d <- drug(); rows <- keptFor(keptLevels(), d)
+    if (is.null(d) || is.null(rows) || nrow(rows) == 0) return(NULL)
+    t <- suppressWarnings(as.numeric(rows$Time))
     conc <- suppressWarnings(as.numeric(rows$Concentration))
     keep <- is.finite(t) & t >= 0 & is.finite(conc) & conc > 0
     if (!any(keep)) return(NULL)
@@ -699,7 +795,12 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
                   step = entries$step, maxDose = entries$maxDose,
                   notBefore = { lv <- obs$Time[as.character(obs$Drug) == d]
                                 if (length(lv)) max(lv) else NA_real_ },
-                  antiseizureInteractions = FALSE, course = entries$course,
+                  # Interactions on, to match stanpumpR (see tdmEngineFit): a
+                  # no-op for a drug with no interacting partner, and for
+                  # carbamazepine the autoinduction makes the schedule nonlinear,
+                  # so tdmSchedule() refuses it (tdmScheduleRefused) rather than
+                  # giving an uninduced schedule that drifts from the app.
+                  antiseizureInteractions = TRUE, course = entries$course,
                   changeCost = entries$changeCost),
       tdmScheduleRefused = function(e) structure(conditionMessage(e), class = "tdmRefused"),
       error = function(e) structure(paste("Suggest a schedule failed:", conditionMessage(e)),

@@ -83,7 +83,7 @@ test_that("the fit matches a direct Bayesian update (aligned with stanpumpR)", {
     ref <- bayesianUpdateDrugs(
       buildPK(DT), DT, NULL, s$measurements,
       rebuild = function(d, individual) buildPK(DT[DT$Drug == d, , drop = FALSE], individual)[[d]],
-      maximum = maxm)
+      antiseizureInteractions = TRUE, maximum = maxm)
 
     expect_equal(fit$drugs[[drug]]$bayesian, ref$drugs[[drug]]$bayesian)
   }
@@ -274,5 +274,82 @@ test_that("the server wires the grids to the fit", {
     f <- fit()
     expect_false(inherits(f, "tdmError"))
     expect_false(is.null(f$drugs[["amiodarone"]]$bayesian))
+  })
+})
+
+test_that("the grid data re-expresses kept minutes in the display unit", {
+  blank <- data.frame(Time = "", Dose = "", Units = "mg", stringsAsFactors = FALSE)
+  # NULL kept -> all blank rows
+  z <- tdmEngineGridData(NULL, "days", blank)
+  expect_equal(nrow(z), 4L)
+  expect_true(all(z$Time == ""))
+  # Kept times are MINUTES; in days 720 min = 0.5, 40320 = 28; a non-finite -> ""
+  kept <- data.frame(Time = c(720, 40320, NA), Dose = c("100", "200", ""),
+                     Units = c("mg", "mg", "mg"), stringsAsFactors = FALSE)
+  d <- tdmEngineGridData(kept, "days", blank)
+  expect_equal(d$Time[1:3], c("0.5", "28", ""))
+  expect_equal(d$Dose[1:3], c("100", "200", ""))
+  # The same minutes shown in hours
+  h <- tdmEngineGridData(kept, "hours", blank)
+  expect_equal(h$Time[1:2], c("12", "672"))
+  # Padded to at least one blank row for editing
+  expect_true(nrow(d) >= nrow(kept) + 1L)
+})
+
+test_that("a change of display unit keeps the entered doses and levels", {
+  # Devin, PR #1350: switching the page time unit used to rebuild the grids
+  # from blank and lose the case.  The doses/levels are the source of truth in
+  # minutes, so a unit change must not drop them or re-scale them.
+  shiny::testServer(tdmEngineServer, {
+    session$setInputs(
+      tdmDrug = "amiodarone", tdmWeight = 70, tdmHeight = 170, tdmAge = 60,
+      tdmSex = "male", tdmAdjustToFFM = TRUE, tdmUnit = "hours",
+      tdmPkCV = BAYES_PK_VARIABILITY_DEFAULT, tdmVolCV = BAYES_VOLUME_VARIABILITY_DEFAULT,
+      tdmResCV = BAYES_RESIDUAL_VARIABILITY_DEFAULT,
+      tdmDoses = list(rows = list(list("12", "1200", "mg/day PO"))),
+      tdmLevels = list(rows = list(list("24", "2.8"))))
+    expect_equal(doseTable()$Time, 12 * 60)      # 720 minutes
+    expect_equal(observations()$Time, 24 * 60)   # 1440 minutes
+    # Switch the display unit to days: the data is kept in minutes, unchanged
+    session$setInputs(tdmUnit = "days")
+    expect_equal(doseTable()$Time, 12 * 60)      # still 720 minutes, not 12*1440
+    expect_equal(observations()$Time, 24 * 60)   # still 1440 minutes
+    expect_equal(doseTable()$Dose, 1200)
+    # The grid re-seeds with the converted times (720 min = 0.5 days)
+    grid <- as.character(output$tdmDosesGrid$html)
+    expect_match(grid, "0.5")
+  })
+})
+
+test_that("a carbamazepine schedule is refused, not shipped uninduced (interactions on)", {
+  # CodeRabbit, PR #1350: the app passes antiseizureInteractions = TRUE to the
+  # fit and the schedule, so carbamazepine (which induces its own clearance) is
+  # refused by the nonlinear guard -- the same as stanpumpR, which never ships
+  # an uninduced carbamazepine schedule -- rather than a schedule that drifts
+  # from the app's curve.
+  shiny::testServer(tdmEngineServer, {
+    session$setInputs(
+      tdmDrug = "carbamazepine", tdmWeight = 70, tdmHeight = 170, tdmAge = 40,
+      tdmSex = "male", tdmAdjustToFFM = TRUE, tdmUnit = "days",
+      tdmPkCV = BAYES_PK_VARIABILITY_DEFAULT, tdmVolCV = BAYES_VOLUME_VARIABILITY_DEFAULT,
+      tdmResCV = BAYES_RESIDUAL_VARIABILITY_DEFAULT,
+      tdmDoses = list(rows = list(list("0", "200", "mg PO bid"))),
+      tdmLevels = list(rows = list()))
+    seed <- tdmEngineScheduleDefaults(fit(), "carbamazepine", doseTable(), observations(),
+                                      maximum(), getDrugDefaultsGlobal())
+    day <- function(m) as.character(m / (24 * 60))
+    session$setInputs(
+      tdmSchStart = day(seed$start), tdmSchUnits = seed$units,
+      tdmSchLevels = as.character(seed$levels), tdmSchMaintenance = day(seed$maintenance),
+      tdmSchMetric = seed$target$metric, tdmSchAfter = "", tdmSchAucFrom = "",
+      tdmSchTarget = as.character(seed$target$value),
+      tdmSchLower = as.character(seed$target$lower),
+      tdmSchUpper = as.character(seed$target$upper),
+      tdmSchReachBy = day(seed$reachBy), tdmSchHoldTo = day(seed$holdTo),
+      tdmSchCourse = isTRUE(seed$course), tdmSchStep = as.character(seed$step),
+      tdmSchMax = "", tdmSchChange = as.character(TDM_SCHEDULE_CHANGE_COST))
+    session$setInputs(tdmSchSuggest = 1)
+    # The schedule is refused (nonlinear): no suggestion is produced
+    expect_null(scheduleSuggestion())
   })
 })
