@@ -999,7 +999,7 @@ app_ui <- function() {
               # clearance and volume.  A complete row updates the drug as it
               # is entered.
               bslib::accordion_panel(
-                "Bayesian Updating",
+                "Therapeutic Drug Monitoring",
                 value = "bayes",
                 icon = icon("vial"),
                 tags$p(

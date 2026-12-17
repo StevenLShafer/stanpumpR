@@ -1,7 +1,7 @@
 Five steps produce a simulation, a sixth lets you watch it (the Visualizer shows the drug moving between the compartments of its model), and a seventh fits it to the patient: Bayesian updating adjusts a drug's model to concentrations measured during care. Everything else in this help is refinement.
 
 <figure class="help-figure">
-<img src="stanpumpr-assets/help/quick-start-simulator.png" alt="The simulator: on the left the Patient Profile, Graph Options, Physiology, Time, Dose table, Bayesian Updating and Export panels; the plot in the middle with the Add new drug button beneath it; the dose table on the right with Apply Changes, Undo and Redo">
+<img src="stanpumpr-assets/help/quick-start-simulator.png" alt="The simulator: on the left the Patient Profile, Graph Options, Physiology, Time, Dose table, Therapeutic Drug Monitoring and Export panels; the plot in the middle with the Add new drug button beneath it; the dose table on the right with Apply Changes, Undo and Redo">
 <figcaption>The simulator. Patient, graph and time settings on the left, the plot in the middle, the dose table on the right.</figcaption>
 </figure>
 
@@ -126,10 +126,10 @@ The **inhaled anesthetics** are shown the same way, as **partial pressures**: in
 
 ## 7. Update from measured levels
 
-For a drug measured during care (an INR for warfarin; a level of amiodarone, phenytoin, digoxin, vancomycin or an immunosuppressant), open **Bayesian Updating** in the left sidebar. Each row of its table is one measurement: the *Drug* (any drug in the dose table but an inhaled agent), the *Time* it was drawn, typed as the dose table's times are, and the measured value in *Conc.*, in the units of that drug's plot (listed under the table; the INR for warfarin).
+For a drug measured during care (an INR for warfarin; a level of amiodarone, phenytoin, digoxin, vancomycin or an immunosuppressant), open **Therapeutic Drug Monitoring** in the left sidebar. Each row of its table is one measurement: the *Drug* (any drug in the dose table but an inhaled agent), the *Time* it was drawn, typed as the dose table's times are, and the measured value in *Conc.*, in the units of that drug's plot (listed under the table; the INR for warfarin).
 
 <figure class="help-figure">
-<img src="stanpumpr-assets/help/quick-start-bayesian.png" alt="The simulator with the Bayesian Updating panel open: four warfarin INRs in its table, the two Between-patient variability sliders (clearance and volume) at 35% and the Within-patient variability slider at 23%, the estimate (clearance and volume as multiples of the model's) and a table of measured, model and updated INRs; on the plot the four INRs as points, the updated INR line through them and the lighter warfarin (population) line above">
+<img src="stanpumpr-assets/help/quick-start-bayesian.png" alt="The simulator with the Therapeutic Drug Monitoring panel open: four warfarin INRs in its table, the two Between-patient variability sliders (clearance and volume) at 35% and the Within-patient variability slider at 23%, the estimate (clearance and volume as multiples of the model's) and a table of measured, model and updated INRs; on the plot the four INRs as points, the updated INR line through them and the lighter warfarin (population) line above">
 <figcaption>Four INRs measured during a warfarin start. The updated line (dark) passes through them; the model's own prediction, <em>warfarin (population)</em>, stays beside it (light).</figcaption>
 </figure>
 

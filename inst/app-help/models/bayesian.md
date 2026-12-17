@@ -1,4 +1,4 @@
-The **Bayesian Updating** panel in the left-hand sidebar adjusts a drug's pharmacokinetics to the patient from concentrations measured during care. It is meant for drugs that are assayed over the course of treatment, such as warfarin (by its INR), amiodarone, phenytoin, digoxin, vancomycin and the aminoglycosides, the antiseizure drugs and the immunosuppressants. It works for every drug in the dose table except the inhaled agents.
+The **Therapeutic Drug Monitoring** panel in the left-hand sidebar adjusts a drug's pharmacokinetics to the patient from concentrations measured during care. It is meant for drugs that are assayed over the course of treatment, such as warfarin (by its INR), amiodarone, phenytoin, digoxin, vancomycin and the aminoglycosides, the antiseizure drugs and the immunosuppressants. It works for every drug in the dose table except the inhaled agents.
 
 ## Entering the measurements
 

@@ -8,7 +8,7 @@ run_tdm_app(stanpumpRUrl = "https://stanpumpr.io/", ...)
 }
 \arguments{
 \item{stanpumpRUrl}{stanpumpR's address (for phase 3's \emph{Open in
-stanpumpR}; unused in phase 1).}
+stanpumpR}; unused so far).}
 
 \item{...}{passed to \code{shiny::shinyApp()}'s options.}
 }
@@ -18,8 +18,9 @@ a Shiny app object.
 \description{
 One patient, one drug, the doses given and the levels measured, with the
 patient's own pharmacokinetics fitted by stanpumpR's Bayesian update and
-drawn against the model's and the therapeutic range.  A second app of the
-package, aligned with stanpumpR: it shares the engine (see the file
-header).  Phase 1 (docs/tdm-engine-r.md): the schedule, the links and the
-chart record follow.
+drawn against the model's and the therapeutic range, and a schedule that
+holds the target (\emph{Suggest a schedule}).  A second app of the package,
+aligned with stanpumpR: it shares the engine (see the file header).  Phases
+1 and 2 (docs/tdm-engine-r.md): the links, the reload store and the chart
+record follow.
 }

@@ -1,4 +1,4 @@
-**Suggest a schedule...**, under the measurements in the **Bayesian Updating** panel, writes a dose schedule for a drug from a chosen time on. The dose can change as the drug accumulates. Amiodarone is the example: its large peripheral volume fills over weeks, so a loading dose gives way to a smaller maintenance dose.
+**Suggest a schedule...**, under the measurements in the **Therapeutic Drug Monitoring** panel, writes a dose schedule for a drug from a chosen time on. The dose can change as the drug accumulates. Amiodarone is the example: its large peripheral volume fills over weeks, so a loading dose gives way to a smaller maintenance dose.
 
 It doses the patient the measured levels found. Where levels of the drug have been entered, that is the patient the [Bayesian update](help:models/bayesian) fitted. With none, it is the model's typical patient for the covariates entered. The clinical events in force apply either way. The schedule is for the most likely patient, and the next level is what corrects it.
 
@@ -98,7 +98,7 @@ A taper that stepped down by 100 mg/day as the peripheral volume filled would co
 
 Suppose instead that the patient was given the label's regimen (1200 mg/day for two weeks, 800 for two, 600 for four, then 400), and a level at day 28 shows a clearance 0.6 times the model's. That regimen, continued, would climb above the band. The tool, from day 28, gives 200 mg/day and no change after it.
 
-The teaching scenario [Amiodarone: a high level during loading](help:scenarios/amiodarone-level-taper) works through a case like this in the app. The level, 2.8 mg/L at day 28, goes into the Bayesian Updating panel, and the update estimates the patient from it rather than from an assumed clearance. One level during loading moves both his clearance and his volumes, and only part of the way from the model. The tool then holds the drug for two weeks and gives 300 mg/day from day 42.
+The teaching scenario [Amiodarone: a high level during loading](help:scenarios/amiodarone-level-taper) works through a case like this in the app. The level, 2.8 mg/L at day 28, goes into the Therapeutic Drug Monitoring panel, and the update estimates the patient from it rather than from an assumed clearance. One level during loading moves both his clearance and his volumes, and only part of the way from the model. The tool then holds the drug for two weeks and gives 300 mg/day from day 42.
 
 ## A second example: high-dose methotrexate
 

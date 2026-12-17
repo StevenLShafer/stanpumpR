@@ -1222,7 +1222,14 @@ simulationPlot <- function(
                            is.na(pdAdaptationSeriesDrug(drugFactors, drugDefaults)) &
                            is.na(pdEffectSeriesDrug(drugFactors)) &
                            # a blood gas panel's title says what it is
-                           !isBloodGasSeries(drugFactors)]
+                           !isBloodGasSeries(drugFactors)],
+      # The individualized (posterior) curve reads "<drug> (individual)" in
+      # the legend wherever its "<drug> (population)" companion is drawn, so
+      # the two Bayesian fits read apart (Steven L. Shafer, 2026-12-16: "add
+      # '(individual)' to help clarify the population fit from the individual
+      # fit").  Legend text only: the series key, the panel strip and the
+      # dose-table drug all stay the drug's own name (bayesianLegendLabels()).
+      labels = function(b) bayesianLegendLabels(b, drugFactors)
     ) +
     ggplot2::scale_fill_manual(
       values = c(drugColors, stats::setNames(PHYSIOLOGY_RIBBON_FILL, PHYSIOLOGY_RIBBON_LABEL)),

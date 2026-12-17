@@ -860,3 +860,20 @@ test_that("the fit is made at normal physiology and the sliders act on the indiv
   # No estimate, nothing changed
   expect_identical(bayesianAtPhysiology(atSliders, atSliders, build(slow)), atSliders)
 })
+
+test_that("the posterior curve reads '(individual)' in the legend beside its population line", {
+  # Legend text only: a drug whose "(population)" companion is drawn reads
+  # "<drug> (individual)"; one without a companion keeps its plain name, and a
+  # companion's own name (population, Minto/Schnider) is untouched (Steven L.
+  # Shafer, 2026-12-16).  bayesianLegendLabels() keys off the drawn series, so
+  # it relabels only where the population line is actually on the plot.
+  drawnFactors <- c("warfarin", "warfarin (population)", "amiodarone",
+                    "propofol", "propofol (Schnider)")
+  expect_equal(
+    bayesianLegendLabels(drawnFactors, drawnFactors),
+    c("warfarin (individual)", "warfarin (population)", "amiodarone",
+      "propofol", "propofol (Schnider)"))
+  # With no population companion drawn, nothing is relabelled
+  expect_equal(bayesianLegendLabels(c("amiodarone", "warfarin"), c("amiodarone", "warfarin")),
+               c("amiodarone", "warfarin"))
+})
