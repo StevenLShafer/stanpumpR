@@ -12,6 +12,7 @@ Usage: python file_downloads.py [--dir <folder>] [--archive <folder>] [--dry-run
 import json, logging, os, re, shutil, subprocess, sys, time
 from ncbi import norm
 from inreview import in_review_reason
+import pdf_cache   # what is already known about each archived file (2026-12-16)
 
 sys.stdout.reconfigure(encoding="utf-8")  # Downloads file names carry Unicode (U+2010 hyphens); update.bat's PYTHONIOENCODING does not reach `python -E`
 
@@ -191,6 +192,7 @@ def unwrap_envelope(path):
             raise RuntimeError("%d pages before, %d after" % (before, after))
         shutil.copyfile(path, keep)              # the original, on its way to the Recycle Bin
         os.replace(tmp, path)
+        pdf_cache.forget(path)                   # rewritten in place: what was known about it is wrong now
     except Exception as e:
         for junk in (tmp, keep):
             if os.path.exists(junk):
@@ -772,7 +774,8 @@ recycled, would_recycle = [], []
 
 
 def sha(p):
-    return hashlib.sha256(open(p, "rb").read()).hexdigest()
+    # Archived files go through pdf_cache.py: an unchanged one is not read again (2026-12-16).
+    return pdf_cache.sha256(p)
 
 
 # Every archived PDF, the _aam/_erratum/_reply/supplement variants included: on 2026-11-09 two authors' manuscripts
@@ -974,8 +977,11 @@ for d, name in candidates():
         if not dry:
             if in_archive_dir:
                 os.replace(path, dst)  # misnamed file already in the archive: just rename it
+                pdf_cache.forget(path)
+                pdf_cache.forget(dst)
             else:
                 shutil.copy2(path, dst)
+                pdf_cache.forget(dst)
                 arch_sha[sha(dst)] = r["file"]  # later identical copies in this run are recycled too
                 recycle_original(path, r["file"])
             log.append({"from": path, "to": r["file"], "pmid": r["pmid"], "doi": r["doi"], "how": why})
