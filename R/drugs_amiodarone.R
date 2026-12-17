@@ -141,6 +141,56 @@
 # child and infant are extrapolation, evaluated only because every model in
 # the library is tabulated at them.
 #
+# THE PHYSIOLOGY SLIDERS DO NOT REACH THIS ENTRY (2026-12-17)
+# ==========================================================
+# physiologyUnsupported() refuses any model carrying an X$metabolite, so this
+# entry has no row in inst/extdata/physiologyParameters.csv and the panel
+# lists it under "Not changed (no physiology data yet)" (physiologyNote()).
+# The reason is arithmetical and, for this drug, exact: applyPhysiology()
+# scales each set's cl1 and v1 but not X$metabolite$kFormation, and here
+# kFormation IS the parent's whole k10 (cl1/v1, all of the parent's
+# elimination being formation).  Left unscaled beside a scaled k10, the
+# formation flux at steady state becomes the dose rate x v1Factor / clFactor,
+# so halving the liver would form desethylamiodarone at twice the rate
+# amiodarone is given -- mass made from nothing, which is what the refusal
+# guards against.
+#
+# THE EVIDENCE IS NOT THE OBSTACLE.  Elimination is wholly hepatic: renal
+# excretion of unchanged amiodarone is negligible, renal impairment does not
+# alter its disposition and it is not dialysable, and the drug is
+# N-dealkylated by CYP3A and CYP2C8 (Cordarone label 12.3).  An extraction
+# ratio computed from the apparent CL1/F is 0.097, and about 0.048 at the
+# label's F of 0.5; either way the drug is low extraction, so the well-stirred
+# model would move CL1/F nearly in proportion to the liver slider (x0.52 at
+# liver x0.5) and hardly at all with the cardiac slider (x0.91 at cardiac
+# x0.5).  That is what the human data show: Vadiei 1996 found amiodarone
+# clearance 134, 117 and 104 mL/h/kg across normal, moderate and severe left
+# ventricular dysfunction (P = 0.63) while desethylamiodarone's half-life ran
+# about 60% longer in the severe group (P = 0.004); Hirai 2022 retained no
+# covariate at all on CL_AMD, including cardiac comorbidity, while
+# glucocorticoid lowered CL_DEA/fm by 35%; and the Nexterone label reports
+# amiodarone unchanged in cirrhosis with desethylamiodarone's Cmax lower.
+# The parent is robust and the metabolite is what moves.
+#
+# WHAT IT WOULD TAKE, a [decision] for Shafer.  Scale kFormation by
+# clFactor / v1Factor in applyPhysiology(), which keeps it the parent's own
+# k10 exactly as the size scaling already does (see DESETHYLAMIODARONE
+# above), and narrow physiologyUnsupported() to admit a metabolite whose
+# formation is the parent's WHOLE k10 (kFormation == cl1/v1,
+# firstPassFraction 0, directFraction 0) while still refusing a partial
+# fraction metabolised, whose formation route need not be the route the
+# blended clearance factor describes.  Rows for amiodarone and
+# desethylamiodarone would then be enough: getDrugPK() already passes
+# physiology into the recursive call that resolves the metabolite, so the
+# metabolite's own clearance scales by itself, and with both rows carrying
+# the same hepatic fraction the 0.90 steady-state ratio is preserved and both
+# moieties rise together.  The caution to state on the help page is that no
+# human study has measured amiodarone clearance in liver disease (Klotz
+# 2007), and that a single-dose cirrhosis study cannot detect one in a drug
+# whose terminal half-life is weeks, so the liver slider would be an
+# extrapolation from the route of elimination, not a measured effect -- the
+# wording topotecan's row already uses.
+
 # References
 # ----------
 # Pollak PT, Bouillon T, Shafer SL. Population pharmacokinetics of long-term
@@ -151,6 +201,16 @@
 # Korth-Bradley JM, Rose GM, de Vane PJ, Peters J, Chiang ST. Population
 #   pharmacokinetics of intravenous amiodarone in patients with refractory
 #   ventricular tachycardia/fibrillation. J Clin Pharmacol 1996;36:715-719.
+# Vadiei K, O'Rangers EA, Klamerus KJ, et al. Pharmacokinetics of intravenous
+#   amiodarone in patients with impaired left ventricular function.
+#   J Clin Pharmacol 1996;36:720-727.  https://doi.org/10.1002/j.1552-4604.1996.tb04241.x
+# Hirai T, Kasai H, Takahashi M, et al. Population pharmacokinetic model of
+#   amiodarone and N-desethylamiodarone focusing on glucocorticoid and
+#   inflammation. Biol Pharm Bull 2022;45:948-954.
+#   https://doi.org/10.1248/bpb.b21-00940
+# Klotz U. Antiarrhythmics: elimination and dosage considerations in hepatic
+#   impairment. Clin Pharmacokinet 2007;46:985-996 (abstract read 2026-12-17).
+#   https://doi.org/10.2165/00003088-200746120-00002
 # -----------------------------------------------------------------------------
 
 # Pollak 2000, Table II.  Apparent parameters (divided by F), litres and

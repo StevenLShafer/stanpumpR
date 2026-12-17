@@ -933,6 +933,35 @@ test_that("the local anaesthetics (2026-11-18)", {
   expect_true(physiologyUnsupported(ropivacaine(70, 170, 35, "male")))
 })
 
+test_that("intravenous amiodarone is wholly hepatic and capacity limited (2026-12-17)", {
+  cl <- function(...) getDrugPK("amiodaroneIV", 70, 170, 35, "male", ...)$PK[[1]]$cl1
+  r <- physiologyRow("amiodaroneIV")
+  expect_false(is.null(r))
+  expect_equal(r$fraction_renal, 0)
+  expect_equal(r$fraction_hepatic, 1)
+  # Renal excretion of unchanged amiodarone is negligible and renal impairment
+  # does not alter its disposition (Cordarone label 12.3), so the kidney
+  # slider leaves it exactly alone
+  expect_equal(cl(physiology = c(renal = 0.1)), cl())
+  # Low extraction (E 0.168), so halving the liver nearly halves clearance
+  expect_equal(cl(physiology = c(liver = 0.5)) / cl(),
+               hepaticClearanceFactor(r$extraction_ratio, 1, 0.5), tolerance = 1e-6)
+  expect_gt(cl(physiology = c(liver = 0.5)) / cl(), 0.5)
+  expect_lt(cl(physiology = c(liver = 0.5)) / cl(), 0.56)
+  # And halving the cardiac output barely moves it, which is what Vadiei 1996
+  # (PMID 8877676) measured: amiodarone clearance 134, 117 and 104 mL/h/kg
+  # across normal, moderate and severe LV dysfunction, P = 0.63
+  expect_equal(cl(physiology = c(cardiac = 0.5)) / cl(),
+               hepaticClearanceFactor(r$extraction_ratio, 0.5, 1), tolerance = 1e-6)
+  expect_gt(cl(physiology = c(cardiac = 0.5)) / cl(), 0.84)   # 0.856
+  # The long-term oral entry forms desethylamiodarone at a rate constant
+  # applyPhysiology() does not scale, so the sliders cannot carry it and it
+  # deliberately has no row ([decision] for Shafer, 2026-12-17)
+  expect_true(physiologyUnsupported(amiodarone(70, 170, 35, "male")))
+  expect_null(physiologyRow("amiodarone"))
+  expect_null(physiologyRow("desethylamiodarone"))
+})
+
 test_that("fever reaches 38 C, one degree extrapolated, and no further", {
   # Shafer, 2026-11-25 (Gemini's gas-engine audit, C-03): the top is 38 C,
   # where thermal stress starts; the relations are extended one degree.
