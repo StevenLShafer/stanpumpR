@@ -89,44 +89,67 @@
 # headings, which is exactly how a variability value gets attached to the wrong
 # parameter.
 #
-# Ceftaroline is the case where TRANSCRIBING IS NOT ENOUGH, and it is worth
-# recording so that nobody walks into it twice.  Das 2019's Supplementary Table
-# S3 prints its between-patient variability (read on the supplement 2026-12-17,
-# and transcribed independently onto its digest card), but the table gives bare
-# numbers under a heading that does not name the scale, and the paper's text
-# does not name it either.  Read as omega, CLcf 0.92, Kacf 0.33 FIX, CLc 0.26
-# and Vcc 0.24 are coefficients of variation of 115, 34, 26 and 24 per cent;
-# read as omega squared, 123, 63, 55 and 52 per cent.  Both readings are
-# plausible for every row (only "per cent CV" is impossible: no population
-# model has 1% between-patient variability on clearance), so the numbers cannot
-# settle it; that takes a sentence in the Methods or the model's own control
-# stream.  A factor of two on the active moiety's clearance is the difference
-# between a regimen that holds 95% and one that does not, so ceftaroline has no
-# row here at all rather than a row on a guessed scale: EVERY ROW IN THIS FILE
-# MUST CARRY A SCALE THAT WAS READ, which is why a row with no readable scale
-# belongs in this paragraph and not in the CSV.
+# A ROW WITH NO READABLE SCALE BELONGS IN THIS PARAGRAPH AND NOT IN THE CSV.
+# Where a source prints a bare number that is never said to be a CV, an SD or a
+# variance, omega against omega squared is a factor of two, and a factor of two
+# on a clearance is the difference between a regimen that holds 95% and one that
+# does not.  No amount of arithmetic recovers it: that takes a sentence in the
+# Methods or the model's own control stream.  Such a drug gets no row rather
+# than a row on a guessed scale.
+#
+# Ceftaroline was written up here as the proven example of that, and it is NOT.
+# Two corrections, both made on 2026-12-17 within hours of the claim, and worth
+# keeping because each is a different kind of mistake.  First, and dispositive:
+# STANPUMPR HAS NO CEFTAROLINE MODEL.  There is no R/drugs_ceftaroline.R and no
+# drugDefaults_global.csv row; before this paragraph was rewritten, the only
+# mention of the drug in any R file was this header.  So it could never have had
+# a usable row whatever its scale -- pkVariabilityOmega() would have returned
+# numbers nothing consumes, and targetAttainmentCandidates() works on drawn
+# drugs.  Its absence needs no argument about scales at all.  Second, the scale
+# claim itself is UNRESOLVED: its digest card records Supplementary Table S3 as
+# printing "(CV)" in the heading, which would make it the mild formula case
+# alongside cefazolin, while this session's own reading of that supplement
+# recorded the scale as unstated, which would make it the factor of two.  The
+# two disagree and neither has been re-checked.  DO NOT CITE EITHER until Table
+# S3 is read again; if the heading really does say "(CV)", the values are CVs as
+# fractions (92, 92, 33, 26, 24 and 9.5 per cent) and the only question left is
+# the formula.  The general rule above stands on its own; it simply has no
+# worked example in this library yet.
 #
 # Azithromycin can never have one: its stanpumpR model is oral, and no
 # intravenous population model exists.
 #
 # WHICH ANTIBIOTICS CAN BE ADDED, surveyed on the digest cards at master
 # 4007b88 on 2026-12-17, after New Paper Management counted the cards whose
-# variability block records an unstated scale.  The two kinds above sort them,
-# and the milder kind is much the commoner: of the library's perioperative
-# antibiotics checked, cefazolin, ciprofloxacin (Guo 2022) and meropenem (Trang
-# 2021) all print a "% CV" whose formula is unstated, which is usable, and
-# ceftaroline alone prints a bare number.  So CIPROFLOXACIN AND MEROPENEM CAN
-# JOIN THIS FILE whenever the panel is wanted for them, each read on its own
-# source; ciprofloxacin is the more interesting of the two, being the only drug
-# in the set that publishes between-occasion variability (13.6% on clearance,
-# with 25% and 36% shrinkage on its two volumes, which is worth recording in
-# `notes` when it is added).  Cefoxitin and ertapenem are not blocked by a
-# scale at all: stanpumpR has no model for either, so there is nothing for a
-# variability to attach to.  Check a drug against the source ITS OWN MODEL
-# comes from: a card is flagged if any one of its parameters lacks a scale, and
-# a card may cover several drugs, so the flag does not by itself say that this
-# drug's disposition parameters are unusable -- Komatsu's card is flagged, and
-# cefazolin is in this file.
+# variability block records an unstated scale.  That count was withdrawn once
+# each drug was checked, and the checking is the part worth keeping: of the
+# library's perioperative antibiotics, cefazolin, ciprofloxacin (Guo 2022) and
+# meropenem (Trang 2021) all print a "% CV" whose formula is unstated, which is
+# usable.  So CIPROFLOXACIN AND MEROPENEM CAN JOIN THIS FILE whenever the panel
+# is wanted for them, each read on its own source; ciprofloxacin is the more
+# interesting of the two, being the only drug in the set that publishes
+# between-occasion variability (13.6% on clearance, with 25% and 36% shrinkage
+# on its two volumes, which is worth recording in `notes` when it is added).
+# Cefoxitin, ertapenem and ceftaroline are not blocked by a scale at all:
+# stanpumpR has no model for any of them, so there is nothing for a variability
+# to attach to.
+#
+# Three traps turned that count from "five more antibiotics are blocked" into
+# its opposite, and a later survey will meet them again.  (1) A CARD IS NOT A
+# DRUG: a card is flagged if any one of its parameters lacks a scale, and a card
+# may cover several drugs, so check the source THE DRUG'S OWN MODEL comes from
+# -- Komatsu's card is flagged, and cefazolin is in this file; azithromycin's
+# flagged card is a paper its model does not use.  (2) RESIDUAL SCALES ARE NOT
+# IIV SCALES, and are bare far more often, so a search that matches a scale
+# string anywhere in a card counts residual-error scales as between-subject ones
+# -- that alone inverted the verdict on ciprofloxacin and meropenem, every one
+# of whose bare rows is a residual.  (3) THE WORDING DOES NOT SORT THE TWO KINDS:
+# a card may write "CV ... formula not stated" for a row that is substantively a
+# bare number, so no classifier built on the scale string is reliable, and a
+# count of these cards cannot be had by grep.  Whether the antiseizure drugs,
+# whose sources are to be the pharmacokinetic interaction engine's database,
+# have this gap is therefore UNKNOWN rather than counted; settling it wants the
+# drug-to-source mapping done once, properly.
 #
 # Between-occasion variability is a separate quantity and is NOT in this file.
 # It would belong here (it is real parameter variability, so it adds to the
