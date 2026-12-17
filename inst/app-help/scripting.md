@@ -105,6 +105,29 @@ result <- simulateGasesBatch(gasTable, population, times = c(5, 15, 30, 60), ste
 
 A run of an hour takes about 1.5 seconds at the engine's default step and about 0.25 seconds with `step = 1` (minutes), which changes the results by less than 0.1 per cent; 100,000 runs at that step are about 7 hours on one core. The runs are independent, so `parallel::mclapply()` over blocks of rows divides that by the number of cores. A row whose values the engine cannot run returns NA, its error in `attr(result, "errors")`, and the others go on.
 
+## The probability of staying above a target
+
+`targetAttainment()` answers a question a single curve cannot: not "what does this patient's concentration do", but "what share of patients like this one stay above the target". It samples the drug's own published between-patient variability and runs an ordinary simulation for each sample.
+
+```r
+dose <- data.frame(Drug = "cefazolin", Time = c(0, 240), Dose = 2000, Units = "mg")
+pta <- targetAttainment(dose, data.frame(Time = numeric(0), Event = character(0)),
+                        weight = 70, height = 170, age = 40, sex = "male",
+                        maximum = 480, drug = "cefazolin", target = 2,
+                        creatinine = 0.9)
+targetAttainmentShortfall(pta)   # the first time fewer than 95% are still above it
+```
+
+It returns the probability at each time with the 5th, 50th and 95th percentiles of the concentration. `targetAttainmentShortfall()` gives the first time the probability falls below 95% after first reaching it, which is where a redose belongs.
+
+Three things to know before using it.
+
+- **It uses no measured concentration.** This is the *a priori* probability, from the patient's covariates and the published model, which is what a clinician choosing a prophylactic redose interval actually has. Fitting a measured level is a different calculation (Therapeutic Drug Monitoring).
+- **It needs the drug's published variability, and most drugs do not yet have it.** `targetAttainmentProblem(drug)` says why a drug cannot be computed. Only a value read in its own source is used; `inst/extdata/pkVariability.csv` records them, and cefazolin's came from Table 3 of Komatsu 2024.
+- **It is a little optimistic**, because almost no paper publishes between-occasion variability, so the only spread it can include is between patients. It deliberately leaves out the residual error, which is the error of a *measurement* and does not change whether the patient's true concentration is above the MIC.
+
+One sample costs about 0.15 seconds, so the default 400 take about a minute.
+
 ## The drug library
 
 `getDrugDefaultsGlobal()` returns the library as a data frame; `getDrugDefaults(drug)` one row.
