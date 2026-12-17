@@ -1447,6 +1447,29 @@ clearance change in a drug whose half-life is measured in weeks. The liver
 slider here shows what the well-stirred model predicts from the route of
 elimination, not a measured effect.
 
+**Fluoxetine and norfluoxetine** (2026-12-17): both respond, and both are
+wholly hepatic (E 0.036 and 0.039, computed from the model's apparent oral
+clearances). The Prozac label is unusually direct about both directions.
+Renal: in depressed patients on dialysis, fluoxetine 20 mg once daily for
+two months produced steady-state fluoxetine *and* norfluoxetine
+concentrations comparable with normal renal function, which is what a renal
+share of zero reproduces exactly. Liver: in cirrhosis fluoxetine's
+half-life was prolonged to a mean of 7.6 days against 2 to 3 days, and
+norfluoxetine's elimination was delayed to 12 days against 7 to 9, so both
+clearances fall and, all of the parent's clearance being formation of the
+metabolite, both steady-state concentrations rise. That is what the pair of
+rows gives when you lower **Liver function**, so unlike amiodarone the
+direction here is one somebody measured rather than one the well-stirred
+model predicts.
+
+Two things the slider does not fix. The model was fitted to steady-state
+troughs alone, so its time course is not physiological -- it reaches steady
+state within a day where real fluoxetine takes about a month -- and the
+slider moves a trough, not a washout; its own page says so. And the
+label records that fluoxetine's metabolism is not dose-proportional, while
+the model is linear, so the slider shows a proportional change in a drug
+whose real metabolism saturates.
+
 **Local anaesthetics** (2026-11-18): bupivacaine (E 0.28) and mepivacaine
 (E 0.27) have computed extraction ratios; the sliders change their systemic
 disposition, not their absorption from the injection site. Lidocaine and
