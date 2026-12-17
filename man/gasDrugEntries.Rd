@@ -13,7 +13,8 @@ gasDrugEntries(
   age = 50,
   macThreshold = GAS_MAC_THRESHOLD,
   bloodGases = FALSE,
-  phStat = FALSE
+  phStat = FALSE,
+  international = FALSE
 )
 }
 \arguments{
@@ -46,6 +47,11 @@ has a flowmeter's panel (\code{gasFlowEntries()}).}
 shown at the patient's temperature (the pH-stat display) rather than as a
 blood gas machine reads them at 37 C (alpha-stat, the default).  It
 changes only what is shown.}
+
+\item{international}{whether the partial pressures are shown in kPa rather
+than mmHg (the units used outside the United States,
+R/internationalUnits.R).  Display only: the entries' values and bands are
+converted here so that the panel, its band and its hover agree.}
 }
 \value{
 a named list of drug-shaped entries, empty if there is nothing to

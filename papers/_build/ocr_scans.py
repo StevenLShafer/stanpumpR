@@ -47,6 +47,7 @@ TESS = r"C:\Program Files\Tesseract-OCR"
 GS = sorted(glob.glob(r"C:\Program Files\gs\gs*\bin"))
 sys.path.insert(0, HERE)
 from recycle import recycle  # noqa: E402
+import pdf_cache  # noqa: E402
 
 args = sys.argv[1:]
 DRY = "--dry-run" in args
@@ -167,7 +168,9 @@ try:
     # lock: publication below is a single os.replace, so a reader sees the old file or the
     # new one, never half of either.  Claiming only a PDF that looks like a scan keeps a lock
     # file per SCAN rather than per archived paper.  NOTHING here is acted on -- see below.
-    letters = page_letters(pdf)
+    # Remembered by pdf_cache.py, so an unchanged PDF is not read again on the next run and the archive can be
+    # Online only in Google Drive (2026-12-16).  A failure (None) is not remembered.
+    letters = pdf_cache.remembered(pdf, "letters", page_letters)
     if letters is None:
         print(f"{stem}: pdftotext failed -- skipped (cannot tell whether it has a text layer)", flush=True)
         continue
@@ -281,6 +284,7 @@ try:
             os.replace(partial, backup)
             shutil.move(out, staged)                 # onto the archive filesystem, so the swap is atomic
             os.replace(staged, pdf)                  # the one moment of change
+            pdf_cache.forget(pdf)                    # its letters and hash are the original's, and the mtime is kept
         except Exception as e:                       # noqa: BLE001
             for leftover in (partial, backup, staged):
                 if os.path.exists(leftover):

@@ -104,13 +104,18 @@ GAS_FLOW_GASES <- c("air", "oxygen", "nitrousOxide")
 #'   shown at the patient's temperature (the pH-stat display) rather than as a
 #'   blood gas machine reads them at 37 C (alpha-stat, the default).  It
 #'   changes only what is shown.
+#' @param international whether the partial pressures are shown in kPa rather
+#'   than mmHg (the units used outside the United States,
+#'   R/internationalUnits.R).  Display only: the entries' values and bands are
+#'   converted here so that the panel, its band and its hover agree.
 #' @returns a named list of drug-shaped entries, empty if there is nothing to
 #'   report
 #' @export
 gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
                            washout = NULL, age = 50,
                            macThreshold = GAS_MAC_THRESHOLD,
-                           bloodGases = FALSE, phStat = FALSE)
+                           bloodGases = FALSE, phStat = FALSE,
+                           international = FALSE)
 {
   if (is.null(sim)) return(list())
   if (is.null(drugDefaults)) drugDefaults <- getDrugDefaultsGlobal()
@@ -225,7 +230,8 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
     # reverses my earlier call)"; from 2026-11-30 to 2026-12-04 it was a line
     # on the oxygen panel)
     if (g == "oxygen" && !is.null(arterialO2)) {
-      out[[GAS_BLOOD_GAS_SERIES[["arterialOxygen"]]]] <- gasArterialOxygenEntry(sim, arterialO2, xout)
+      out[[GAS_BLOOD_GAS_SERIES[["arterialOxygen"]]]] <- gasArterialOxygenEntry(sim, arterialO2, xout,
+                                                                                international)
       out[[GAS_BLOOD_GAS_SERIES[["saturation"]]]] <- gasSaturationEntry(arterialO2, xout)
     }
     # After a physiology event that changes the temperature, the threshold
@@ -320,7 +326,7 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
   if (isTRUE(bloodGases) || identical(bloodGases, "carbonDioxide"))
     out <- c(out, gasBloodGasEntries(sim, xout, phStat,
                                      carbonDioxideOnly = !isTRUE(bloodGases),
-                                     gasDose = gasDose))
+                                     gasDose = gasDose, international = international))
   # The flowmeters' settings, a panel per fresh gas in the dose table
   # (gasFlowEntries(); Shafer, 2026-12-04)
   c(out, gasFlowEntries(sim, gasDose, xout, drugDefaults))
@@ -669,17 +675,19 @@ gasEndTidalShown <- function(sim, gas, fraction = FALSE)
   (1 - d) * alveolar + d * inspired
 }
 
-#' The arterial oxygen tension's entry: a panel of its own, in mmHg
+#' The arterial oxygen tension's entry: a panel of its own, in mmHg or kPa
 #' @param sim simulateGases()'s value
 #' @param arterialO2 gasArterialOxygen()'s value with `shown`
 #' @param xout the equispaced output times
+#' @param international TRUE for kPa (R/internationalUnits.R)
 #' @keywords internal
-gasArterialOxygenEntry <- function(sim, arterialO2, xout)
+gasArterialOxygenEntry <- function(sim, arterialO2, xout, international = FALSE)
 {
   name <- GAS_BLOOD_GAS_SERIES[["arterialOxygen"]]
-  y <- data.frame(Time = arterialO2$Time, Y = arterialO2$shown)
+  y <- data.frame(Time = arterialO2$Time, Y = pressureShown(arterialO2$shown, international))
   e <- gasEntry(drug = name, alveolar = y, brain = y, xout = xout, drugDefaults = NULL,
-                unitLabel = "mmHg", typical = GAS_PAO2_BAND,
+                unitLabel = pressureUnitLabel(international),
+                typical = pressureShown(GAS_PAO2_BAND, international),
                 color = GAS_BLOOD_GAS_COLORS[[name]])
   e$bloodGas <- TRUE
   e$arterialOxygen <- arterialO2
@@ -729,11 +737,13 @@ gasShownBloodGases <- function(sim, phStat = FALSE)
 #' @param carbonDioxideOnly leave out the pH and the saturation
 #' @param gasDose the gas rows of the dose table, for the ventilation panel
 #'   (none without them)
+#' @param international TRUE for the units used outside the United States:
+#'   the carbon dioxide panel and its band in kPa (R/internationalUnits.R)
 #' @returns a named list of entries, empty for a run without the carbon
 #'   dioxide state (GasMan's mode)
 #' @keywords internal
 gasBloodGasEntries <- function(sim, xout, phStat = FALSE, carbonDioxideOnly = FALSE,
-                               gasDose = NULL)
+                               gasDose = NULL, international = FALSE)
 {
   co2 <- gasCarbonDioxide(sim)
   if (is.null(co2)) return(list())
@@ -810,10 +820,18 @@ gasBloodGasEntries <- function(sim, xout, phStat = FALSE, carbonDioxideOnly = FA
       out[[s[["ventilation"]]]] <- e
     }
   }
-  out[[s[["carbonDioxide"]]]] <- entry(s[["carbonDioxide"]], endTidal, arterial, "mmHg",
-                                       c(lower = GAS_CO2_BAND[["lower"]] * GAS_CO2_BAND[["typical"]],
-                                         typical = GAS_CO2_BAND[["typical"]],
-                                         upper = GAS_CO2_BAND[["upper"]] * GAS_CO2_BAND[["typical"]]))
+  # In kPa where the units used outside the United States are asked for
+  # (R/internationalUnits.R): the series, the band and the panel's title
+  # together, so the hover (which converts the mmHg kept below) agrees
+  out[[s[["carbonDioxide"]]]] <- entry(s[["carbonDioxide"]],
+                                       pressureShown(endTidal, international),
+                                       pressureShown(arterial, international),
+                                       pressureUnitLabel(international),
+                                       pressureShown(
+                                         c(lower = GAS_CO2_BAND[["lower"]] * GAS_CO2_BAND[["typical"]],
+                                           typical = GAS_CO2_BAND[["typical"]],
+                                           upper = GAS_CO2_BAND[["upper"]] * GAS_CO2_BAND[["typical"]]),
+                                         international))
   # how the arterial values are read, for the hover
   how <- if (gasNormothermic(sim)) GAS_PH_UNITS[["plain"]] else
     if (phStat) GAS_PH_UNITS[["phStat"]] else GAS_PH_UNITS[["alpha"]]
@@ -840,10 +858,16 @@ PH_STAT_QUESTION <- "Are you sure? Alpha-stat is recommended."
 #' @param drugs the drawn entries
 #' @param x the time, minutes
 #' @param phStat the pH-stat display
+#' @param international TRUE for kPa rather than mmHg
+#'   (R/internationalUnits.R); the entries keep the engine's own mmHg, so the
+#'   hover converts here, as the panels' own values were converted where they
+#'   were built
 #' @returns one string, without the time
 #' @keywords internal
-bloodGasHover <- function(series, drugs, x, phStat = FALSE)
+bloodGasHover <- function(series, drugs, x, phStat = FALSE, international = FALSE)
 {
+  unit <- pressureUnitLabel(international)
+  mmHg <- function(y) pressureText(y, international)
   s <- GAS_BLOOD_GAS_SERIES
   bg <- drugs[[s[["carbonDioxide"]]]]$bloodGases
   at <- function(y) seriesStepAt(bg$Time, y, x)
@@ -863,7 +887,7 @@ bloodGasHover <- function(series, drugs, x, phStat = FALSE)
   }
   if (series == s[["arterialOxygen"]]) {
     ao <- drugs[[s[["arterialOxygen"]]]]$arterialOxygen
-    return(paste0("arterial oxygen ", round(seriesStepAt(ao$Time, ao$shown, x)), " mmHg", how,
+    return(paste0("arterial oxygen ", mmHg(seriesStepAt(ao$Time, ao$shown, x)), " ", unit, how,
                   ", saturation ", round(seriesStepAt(ao$Time, ao$SaO2, x)), "%"))
   }
   if (series == s[["saturation"]]) {
@@ -885,9 +909,10 @@ bloodGasHover <- function(series, drugs, x, phStat = FALSE)
   # nothing is exhaled while nothing is breathed (ChatGPT's round-3 audit,
   # G-03: "end-tidal 0 mmHg" during apnoea)
   endTidal <- at(bg$PETCO2)
-  paste0(if (isTRUE(endTidal > 0)) paste0("end-tidal carbon dioxide ", round(endTidal), " mmHg, ")
+  paste0(if (isTRUE(endTidal > 0))
+           paste0("end-tidal carbon dioxide ", mmHg(endTidal), " ", unit, ", ")
          else "no end-tidal carbon dioxide (nothing is exhaled), ",
-         "arterial ", round(at(bg$PaCO2)), " mmHg", how)
+         "arterial ", mmHg(at(bg$PaCO2)), " ", unit, how)
 }
 
 #' What the hover says on the oxygen panel: the inspired oxygen

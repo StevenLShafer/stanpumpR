@@ -4,7 +4,7 @@
 \alias{gasLiveAppliedSettings}
 \title{The physiology event that Apply records}
 \usage{
-gasLiveAppliedSettings(inForce, controls, shown)
+gasLiveAppliedSettings(inForce, controls, shown, international = FALSE)
 }
 \arguments{
 \item{inForce}{the settings in force (physiologyEventInForce())}

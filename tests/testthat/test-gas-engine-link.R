@@ -469,7 +469,7 @@ test_that("a reloaded case shows the physiology in force where it opens", {
   panel <- list()
   with_mocked_bindings(
     gasLiveStart = function(s, at = 0) list(run = list(), kind = "load", seek = at),
-    gasLiveControlValues = function(event) { panel[[length(panel) + 1]] <<- event; real(event) },
+    gasLiveControlValues = function(event, ...) { panel[[length(panel) + 1]] <<- event; real(event, ...) },
     shiny::testServer(gasEngineServer, {
       session$setInputs(gasReady = list(at = 1, query = kept, t = 1500))
     }))
@@ -478,7 +478,7 @@ test_that("a reloaded case shows the physiology in force where it opens", {
   panel <- list()
   with_mocked_bindings(
     gasLiveStart = function(s, at = 0) list(run = list(), kind = "load", seek = if (at > 0) at else NULL),
-    gasLiveControlValues = function(event) { panel[[length(panel) + 1]] <<- event; real(event) },
+    gasLiveControlValues = function(event, ...) { panel[[length(panel) + 1]] <<- event; real(event, ...) },
     shiny::testServer(gasEngineServer, {
       session$setInputs(gasReady = list(at = 1, query = kept, t = 0))
     }))

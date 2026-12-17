@@ -4,10 +4,14 @@
 \alias{factorBaselinesFromInput}
 \title{The baselines the Patient Profile holds}
 \usage{
-factorBaselinesFromInput(input)
+factorBaselinesFromInput(input, international = FALSE)
 }
 \arguments{
 \item{input}{Shiny's input, or any list holding one entry per field}
+
+\item{international}{TRUE when the fibrinogen field was labelled in g/L,
+the unit used outside the United States (R/internationalUnits.R), so
+that what was typed is read back in mg/dL}
 }
 \value{
 a named list of the fields that hold a number (not checked against

@@ -1,7 +1,9 @@
 # One switch for the two features that need the mail account: Export's email
 # and Single Paper Review's count of the month's reviews (emailAvailable(),
 # R/config-environment.R).  Steven L. Shafer, 2026-12-14, after the soak found
-# that Posit Connect Cloud blocks the mail ports: a deployment that cannot
+# that a deployment there could not count the month's reviews (the cause is
+# NOT blocked ports: Posit Support, 2026-12-14, blocks only outbound 25, and
+# docs/audits/ui-soak/README.md carries the correction).  A deployment that cannot
 # send mail should say so, rather than tell a clinician to ask an
 # administrator who could do nothing about it.
 

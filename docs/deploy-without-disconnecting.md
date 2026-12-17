@@ -127,7 +127,140 @@ happens to the two-copy scheme:
    still cannot read or delete production's. This is what keeps PR 1252's fix
    intact; widening to the origin does not.
 
+## How long a deploy takes, measured
+
+Steven L. Shafer, 2026-12-14, on watching a Connect Cloud publish: "that seems
+nearly an order of magnitude faster than shinyapps.io". It is, on the numbers
+to hand:
+
+**Two different quantities, and they must not be confused** (CodeRabbit on
+PR 1339, which caught the first draft of this section conflating them).
+
+*How long until a change is visible*, which is what a maintainer waits for:
+
+| | |
+|---|---|
+| **shinyapps.io** | **8 to 11 minutes** for the whole workflow, eight successful runs, consistently about 9 (`shiny-deploy-production.yaml`, 2026-12-10 and 2026-12-11) |
+| **Connect Cloud** | **about a minute**, Publish click to a running stanpumpR, 2026-12-14 |
+
+*How long the deploy step itself takes* --- the nearest measured thing to
+what reaches a user, though not the same thing. Most of the workflow is
+runner-side and never touches the deployment. Its steps, in the most recent
+successful run:
+
+| step | |
+|---|---|
+| checkout, pandoc, R, renv, install, help index | about 3 minutes, none of it touching the live app |
+| **`Authorize and deploy app`** | **239 s** |
+| `Deploy GasEngineR` | 154 s (a second content item) |
+
+So the comparable figure for shinyapps.io is **about four minutes, not nine**.
+
+**239 s is not an upper bound on anything a user experiences**, and the first
+draft of this section said it was (CodeRabbit on PR 1339, twice). It bounds
+the deploy STEP. A failure window could start before that step -- as soon as
+the old instances are told to go -- and could outlast it, while the new
+instance starts and warms; a step that reports complete has not promised that
+anything is serving. The two quantities are not nested, so neither bounds the
+other.
+
+**What is NOT measured on SHINYAPPS.IO**: whether requests fail during a
+deploy there, when they start failing, and when they stop. That every live
+session is destroyed by a deploy IS measured, on both hosts (2026-12-10), and
+session termination establishes none of the rest. **On Connect Cloud this HAS
+now been measured** by polling across a republish (below): one failure in 114
+requests, bounded inside nine seconds.
+
+**The warm-cache caveat belongs with the Connect Cloud number**: stanpumpR was
+already deployed on that account from the same `renv.lock`, so the minute was
+almost certainly a warm package cache. A cold build -- a repository Connect
+Cloud has not seen, with its own lockfile -- has not been timed. Publishing
+`inst/mailcheck/` from a small repository of its own would measure one.
+
+Why any of it matters here: every deploy destroys every live session, and
+somewhere around that there is a window in which a new visitor may be turned
+away -- its length unknown. Four minutes of deploy step against one minute of
+whole publish is still a different proposition for the daily promotion, and
+different again for any scheme that drains one copy before overwriting it,
+but the figure to quote at
+anybody is the one that has been measured, said as what it measures.
+
+## A thing found while publishing, 2026-12-14
+
+**Connect Cloud's "Automatically publish on push" is ON by default** in the
+Publish form. It is off for the content item published that day only because
+it was turned off by hand.
+
+Whether the stanpumpR content item has it on is **not known and should be
+checked**: if the default was accepted when that item was created, every merge
+to master has been republishing it and dropping its live sessions -- the exact
+harm the monthly hand deploy exists to prevent, and the switch AGENTS.md
+records as never to be enabled without Shafer's decision. Two clicks on the
+item's Source settings settle it.
+
 ## What to measure before building any of it
+
+- **Whether requests actually fail during a deploy, and for how long.**
+  **MEASURED ON CONNECT CLOUD, 2026-12-16: one 502, bounded inside nine
+  seconds, once.**
+  A full stanpumpR, public, with no users on it, was polled from a
+  cookie-less client across a republish: 114 requests over seven minutes, of
+  which **exactly one failed** --- a single 502 at 15:30:22, seven seconds
+  after the republish was confirmed at 15:30:15. Every other sample returned
+  200, before and after.
+
+  **Read it as the samples allow, and the first draft of this entry did not**
+  (CodeRabbit on PR 1351). An outage caught by one poll began after the last
+  success before it and ended before the first success after it, so the bound
+  is the gap between those two, not the interval:
+
+  ```
+  15:30:17  200     <- last success
+  15:30:22  502
+  15:30:26  200     <- first success after
+  ```
+
+  **So the outage lies strictly inside nine seconds**, not the "about four"
+  the average interval suggested --- more than twice the figure first written
+  here. Its actual length is not resolved at all, only bounded: a single
+  failing sample is consistent with anything from an instant to nine seconds.
+  And it is ONE republish of ONE app, not a distribution.
+
+  **What it may change, stated as may** (CodeRabbit on PR 1351, which
+  declined the stronger claim). Seconds of 502 against a session loss that is
+  total SUGGESTS the cost of a Connect Cloud deploy is mostly the sessions,
+  not the visitors turned away --- but the poll ran against an app with no
+  users, so it measures neither how many people are mid-session at a deploy
+  nor how many arrive during the window. Weighting the two needs traffic
+  figures nobody here has. What is established is narrower and still useful:
+  the turn-away window is seconds, where the session loss is everybody. The
+  two were never the same quantity --- this file has said so since PR 1339 ---
+  and now one of them has a number.
+
+  **Still unmeasured: shinyapps.io.** The same poll across a production
+  deploy there would need production to be deployed, which is the thing the
+  measurement is for. The PR preview account deploys the same package and is
+  the nearest safe proxy, on a different plan and instance size.
+
+  **On Connect Cloud a PROXY can be had for nothing.** `mailcheck` is
+  deployed there with no users and auto-publish off: republish it and poll
+  it. But `mailcheck` contains none of stanpumpR --- 31 packages against 147,
+  no help index, no gas engine --- so it measures its own deploy and startup,
+  not stanpumpR's, and a short window there would not show that stanpumpR
+  stays up (CodeRabbit on PR 1343). Useful as a floor and as a check that the
+  polling harness works. **The stanpumpR figure was then taken that way**: a
+  second content item published from this repository, public, with no users
+  on it and no environment variables, polled across a republish on
+  2026-12-16. (The duplicate stanpumpR item published in error on 2026-12-14
+  would have served, and was deleted on 2026-12-15 before anyone thought to
+  use it that way.)
+
+  **On shinyapps.io it cannot**, which is the asymmetry to state rather than
+  work around: the only stanpumpR there is production, and measuring the
+  window would mean interrupting the people the measurement is for. The PR
+  preview account deploys the same package and is the nearest safe proxy, on
+  a different plan and instance size.
+
 
 - **Storage partitioning.** Both copies would be framed by stanpumpr.io, so
   they should share a top-level site and therefore a storage partition. Measure

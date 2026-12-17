@@ -207,8 +207,9 @@ function physiologyAt(r, T) {
 // views (and so in a video, which paints the title): every control, those
 // away from normal marked.  Shafer, 2026-11-19: "the status of all
 // physiology sliders should appear on 2D and 3D graphs in the visualizer".
-function physiologyLine(ph) {
+function physiologyLine(ph, units) {
     if (!ph) return '';
+    const U = units || Units.of(null);   // the units the page shows (units.js)
     const items = [];
     const mult = (label, x) => {
         if (x == null) return;
@@ -217,7 +218,7 @@ function physiologyLine(ph) {
     };
     mult('Liver', ph.liver); mult('Kidney', ph.renal); mult('Cardiac output', ph.cardiac); mult('GI', ph.gi);
     if (ph.temperature != null) items.push(['Temperature', `${ph.temperature} °C`, ph.temperature !== 37]);
-    if (ph.altitude != null) items.push(['Altitude', ph.altitude > 0 ? `${ph.altitude} m (${ph.pressure} Torr)` : 'sea level', ph.altitude > 0]);
+    if (ph.altitude != null) items.push(['Altitude', ph.altitude > 0 ? `${ph.altitude} m (${U.pt(ph.pressure)} ${U.pressure})` : 'sea level', ph.altitude > 0]);
     // The shunt fraction, percent, said only away from its state's default:
     // 50% with an endobronchial tube, 10% under anesthesia without one
     // (2026-11-28; a run made before then carries none without a tube)
@@ -235,9 +236,9 @@ function physiologyLine(ph) {
     // Haemoglobin, bicarbonate and the I:E ratio, likewise only away from
     // normal (15 g/dL, 24 mEq/L, 1:2), so a normal run's line did not grow
     if (ph.haemoglobin != null && Math.abs(ph.haemoglobin - 15) >= 1e-9)
-        items.push(['Hb', `${ph.haemoglobin} g/dL`, true]);
+        items.push(['Hb', `${+U.hb(ph.haemoglobin).toFixed(1)} ${U.haemoglobin}`, true]);
     if (ph.bicarbonate != null && Math.abs(ph.bicarbonate - 24) >= 1e-9)
-        items.push(['Bicarbonate', `${ph.bicarbonate} mEq/L`, true]);
+        items.push(['Bicarbonate', `${ph.bicarbonate} ${U.bicarbonate}`, true]);
     // the dead space, percent of each breath, likewise (GasEngineR, 2026-12-07)
     if (ph.deadSpace != null && Math.abs(ph.deadSpace - 30) >= 1e-9)
         items.push(['Dead space', `${ph.deadSpace}%`, true]);
@@ -570,7 +571,7 @@ const Player = {
         this.gas = r.kind === 'gas';
         // With physiology events the line follows the clock (seek())
         this.physioIndex = null;
-        this.$('physio').innerHTML = physiologyLine(physiologyAt(r, r.t[0]).ph);
+        this.$('physio').innerHTML = physiologyLine(physiologyAt(r, r.t[0]).ph, Units.of(r));
         fitPhysioLine();
         this.units = microUnits(r.units);
         // Concentration x volume (L) x scale is the amount in units.amount.
@@ -908,7 +909,7 @@ const Player = {
         const phys = physiologyAt(r, this.T);
         if (phys.index !== this.physioIndex) {
             this.physioIndex = phys.index;
-            this.$('physio').innerHTML = physiologyLine(phys.ph) +
+            this.$('physio').innerHTML = physiologyLine(phys.ph, Units.of(r)) +
                 (phys.index >= 0 ? ` <span class="step">(physiology event${phys.index > 0 || physiologyOff(phys.ph) ? ' at ' + hms(phys.ph.time) : 's: normal'})</span>` : '');
             fitPhysioLine();
         }
@@ -918,7 +919,7 @@ const Player = {
         // Gemini's round-5 audit, S-02)
         const ox = this.$('oxygen');
         if (ox) ox.innerHTML = st.saturation != null && Number.isFinite(st.saturation)
-            ? `<span class="${st.saturation < 90 ? 'off' : ''}">SaO₂ ${Math.round(st.saturation)}% · PaO₂ ${Math.round(st.paO2)} mmHg${r.paO2At37 ? ' (37 °C)' : ''}</span>`
+            ? `<span class="${st.saturation < 90 ? 'off' : ''}">SaO₂ ${Math.round(st.saturation)}% · PaO₂ ${Units.of(r).pt(st.paO2)} ${Units.of(r).pressure}${r.paO2At37 ? ' (37 °C)' : ''}</span>`
             : '';
         this.readout(st);
         this.amounts(st);

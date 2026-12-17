@@ -69,6 +69,13 @@ ventilation row, with an anesthetic or without one. A ventilation row marks a
 patient under anesthesia, and these settings shape that patient's oxygen and
 carbon dioxide whatever else is given (Steven Shafer, 30 November 2026).
 
+With Graph Options' **Units used outside the United States** ticked, the
+haemoglobin slider is in g/L (40 to 200) and bicarbonate in mmol/L, and every
+partial pressure on the plot — the arterial oxygen panel, both carbon dioxide
+lines, their shaded bands and the hovers — is in kPa, so an end-tidal carbon
+dioxide of 40 mmHg reads 5.3 kPa. It changes only what is shown; the engine
+works in per cent of an atmosphere either way. See [Units](help:units).
+
 Do not enter one change twice. If a drug's model reads the serum
 creatinine, entering a raised creatinine already lowers its renal
 clearance; lowering the **Renal function** slider as well counts the
