@@ -51,6 +51,18 @@ export function rscript() {
   return existsSync(windows) ? windows : 'Rscript';
 }
 
+// R code for `Rscript -e`, which must stay ONE line.  On x64 Windows (R 4.5.1
+// and 4.6.1 alike) Rscript crashes with an access violation, exit 0xC0000005
+// and nothing on stderr, when the -e text begins with a newline, and silently
+// runs only the first line when one comes later (`cat(1)\ncat(2)` prints 1).
+// Windows on ARM does neither, which is how a template literal indented across
+// three lines passed every check on the machine the series was started on and
+// failed the first --check on an x64 desktop.  build.test.mjs holds this to one
+// line.  Writes the YAML file named as the trailing argument out as JSON.
+export const READ_YAML_AS_JSON =
+  'x <- yaml::read_yaml(commandArgs(trailingOnly = TRUE)[1]); ' +
+  'cat(jsonlite::toJSON(x, auto_unbox = TRUE, null = "null", digits = NA))';
+
 // Where a finished film, its subtitles and a reading copy are written.
 //
 // `VIDEO_OUT` moves them off the worktree, and it exists because of what a
@@ -92,13 +104,9 @@ export function readManifest(file) {
 
 // Kept for the frontmatter and for any plain-YAML manifest.
 export function readYamlManifest(file) {
-  const code = `
-    x <- yaml::read_yaml(commandArgs(trailingOnly = TRUE)[1])
-    cat(jsonlite::toJSON(x, auto_unbox = TRUE, null = "null", digits = NA))
-  `;
   let out;
   try {
-    out = execFileSync(rscript(), ['-e', code, file], {
+    out = execFileSync(rscript(), ['-e', READ_YAML_AS_JSON, file], {
       encoding: 'utf8', maxBuffer: 32 * 1024 * 1024
     });
   } catch (e) {

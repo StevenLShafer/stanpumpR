@@ -38,7 +38,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { rscript } from './manifest.mjs';
+import { READ_YAML_AS_JSON, rscript } from './manifest.mjs';
 
 const DIRECTIVES = new Map([
   ['on screen', 'onScreen'],
@@ -58,12 +58,9 @@ function parseFrontmatter(text, forFile) {
   const dir = mkdtempSync(join(tmpdir(), 'stanpumpr-storyboard-'));
   const file = join(dir, 'frontmatter.yaml');
   writeFileSync(file, `${text.replace(/\s*$/, '')}\n`, 'utf8');
-  const code = `
-    x <- yaml::read_yaml(commandArgs(trailingOnly = TRUE)[1])
-    cat(jsonlite::toJSON(x, auto_unbox = TRUE, null = "null", digits = NA))
-  `;
   try {
-    return JSON.parse(execFileSync(rscript(), ['-e', code, file], {
+    // One line, always: see READ_YAML_AS_JSON in manifest.mjs.
+    return JSON.parse(execFileSync(rscript(), ['-e', READ_YAML_AS_JSON, file], {
       encoding: 'utf8', maxBuffer: 32 * 1024 * 1024
     }));
   } catch (e) {

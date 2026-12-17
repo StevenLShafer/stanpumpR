@@ -20,7 +20,7 @@ import {
 import { axisBands, geometryFile, geometryFrom, panelsFromScan } from './calibrate.mjs';
 import { sameVoice, sceneLabel, spoken, voiceWanted } from './script.mjs';
 import { unresolvedValues, valuesFromOutput } from './values.mjs';
-import { outputDir } from './manifest.mjs';
+import { outputDir, READ_YAML_AS_JSON } from './manifest.mjs';
 import { readStoryboard } from './storyboard.mjs';
 import {
   isDraft, outputFrame,
@@ -55,6 +55,15 @@ const clips = [
   { scene: 'two', text: 'Third sentence.', file: '/tmp/two.mp3', durationMs: 10000 },
   { scene: 'three', text: 'Fourth sentence.', file: '/tmp/three.mp3', durationMs: 5000 }
 ];
+
+// x64 Windows Rscript crashes on an -e that opens with a newline and drops
+// every line after the first otherwise (manifest.mjs).  Windows on ARM does
+// neither, so only this test catches it there.
+test('the R handed to Rscript -e is one line', () => {
+  assert.ok(!/[\r\n]/.test(READ_YAML_AS_JSON), 'READ_YAML_AS_JSON spans lines');
+  assert.match(READ_YAML_AS_JSON, /^x <- yaml::read_yaml/);
+  assert.match(READ_YAML_AS_JSON, /jsonlite::toJSON/);
+});
 
 test('a scene starts after the previous scene\'s narration AND its pause', () => {
   const timeline = buildTimeline(manifest, clips, {});
