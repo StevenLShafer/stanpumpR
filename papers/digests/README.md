@@ -65,6 +65,18 @@ Inputs for each paper (written by `digest_prep.py`):
     standard deviation, not a variance.
 
   Where a term is not reported, say so and name where you looked ("no IOV in Table 2 or Supplementary Table S3").
+
+  **An unnamed CV formula is not one verdict: its size grows with the CV, so say which case the row is.** Where
+  the paper prints a %CV without saying which formula produced it, 100·ω and 100·√(exp(ω²) − 1) differ by 0.3% at
+  a CV of 10, 1.6% at 25, 5.3% at 45, 9.7% at 60, 13.6% at 70 and 25.4% at 92, so below about 30 the ambiguity is
+  rounding and above about 70 it approaches the size of not knowing the scale at all. Record the magnitude with
+  the finding, in the row's own `notes` where the value is large: a 25% CV with an unstated formula is usable, a
+  90% one is closer to unusable than to fine. Worked out on Das 2019 (`PMID_30380060.md`), whose Table S3 carries
+  both regimes at once -- 1.7% on the active moiety's clearance and 25% on the prodrug's, from one table under one
+  heading. **Read the table before you read the card's own wording about it**: that card's rows say "formula not
+  stated", which was twice misread as meaning the scale itself was bare, when the table's Unit column prints
+  "(CV)" against every row (2026-12-17; the same tabulation was put into `R/pkVariability.R`'s header by PR #1365,
+  where the variability registry needs it for the same reason).
 - **Record every interaction the paper reports** (Steven L. Shafer, 2026-12-13, from the nlmixr2lib review,
   `docs/nlmixr2lib/review-2026-12-13.md`). In the *Interactions* subsection of the template, one entry per
   interaction, whether the paper estimated it, tested it and dropped it, or reports it from a separate study:
