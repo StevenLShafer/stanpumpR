@@ -127,6 +127,131 @@ shared link loses its case on a recipient's first visit.** That is a property
 of Posit's OAuth redirect, not of stanpumpR, and nothing in the app can
 recover a query string it never receives.
 
+## 0c. BUILT 2026-12-16: the production item, and what is verified on it
+
+Content item `01a28147-3df5-917d-af5b-0d3ac20ea79d`, titled **stanpumpR
+(production)**, published from `StevenLShafer/stanpumpR`, branch `master`,
+primary file `app.R`.  Its default address is
+`https://01a28147-3df5-917d-af5b-0d3ac20ea79d.share.connect.posit.cloud`, and
+it now serves **test.stanpumpr.io**, moved onto it from the earlier test copy.
+
+**Two defaults on the publish form are wrong for this app and had to be
+changed at creation.**  *Automatically publish on push* arrives **ON** --- one
+unlabelled toggle that would republish production on every merge, about twenty
+times a day, destroying every live session each time.  *Public access* arrives
+**Disabled**, which would send every shared link through Posit's OAuth and
+lose its case (section 0b).  Both were set before the first publish.
+
+**A custom domain is verified once at the ACCOUNT level, then assigned to a
+content item, and moving it between items needs no DNS change at all.**
+Releasing `test.stanpumpr.io` from the old item left it listed *Unassigned,
+Verified*; selecting it on the production item and republishing was the whole
+move.  The `_acme-challenge` record never changed.  **That is the good news
+for the apex**: once `stanpumpr.io` is verified once, it can be moved between
+items freely.  (Releasing it does require the releasing item to be given a
+valid custom name first; the auto-generated one derived from the title was
+rejected as invalid.)
+
+### The eight environment variables
+
+| Variable | Value |
+|---|---|
+| `STANPUMPR_EMAIL_USERNAME` | `stanpumpR@gmail.com` |
+| `STANPUMPR_EMAIL_PASSWORD` | the Gmail app password |
+| `STANPUMPR_ANTHROPIC_API_KEY` | the operator's key --- **outside** the generic mechanism, read directly by `paperReviewApiKey()`, and therefore the one that gets missed |
+| `STANPUMPR_PAPER_REVIEW_SHARED_KEY` | `true` |
+| `STANPUMPR_SESSION_IDLE_SECONDS` | `300` **for the audit**; production wants `3600` |
+| `STANPUMPR_DEPLOY_NOTICE_URL` | the raw `deploy.json` on master |
+| `STANPUMPR_GAS_ENGINE_URL` | `https://gasenginer.io/` |
+| `STANPUMPR_SELF_TEST` | `true` **for the audit only** |
+
+**Two of them are for the audit and must be undone before the apex is
+switched --- and they are undone DIFFERENTLY.**
+
+- **`STANPUMPR_SELF_TEST`: delete the variable.**  It puts a button on the
+  page that ends a user's session.  Absent is its default and its production
+  value (`R/self-test.R`).
+- **`STANPUMPR_SESSION_IDLE_SECONDS`: set it back to `3600`.  Do NOT delete
+  it.**  Absent, `R/session-restore.R:125` falls back to
+  `SESSION_IDLE_SECONDS_DEFAULT`, which is **900** --- and on a host that
+  publishes from git there is no `config.yml` to say otherwise.  Production
+  would then warn every user after 780 seconds of quiet, roughly every
+  thirteen minutes, against a host limit nearer an hour.  Deleting it is worse
+  than leaving the audit value alone.
+
+Note 1 of `docs/audits/ui-black-box-audit-prompt.md` says this too, because
+the audit target is no longer a disposable soak.
+
+### Verified on this item
+
+- **The restore round trip**, by F5 at the address and cold in a fresh tab as
+  a shared link.  A 7-year-old boy, 25 kg, 120 cm *in centimetres*, male, with
+  propofol 50 mg, propofol 100 mcg/kg/min and fentanyl 75 mcg, *Time until
+  threshold* on and Max time 330, came back entire --- including the height
+  UNIT and a recomputed BSA 0.91 m2 / BMI 17.4, so the values reached the
+  model and not merely the controls.
+- **Mail, both directions.**  IMAP by the *Reviews left this month* countdown,
+  which can only be computed by logging into the account and counting usage
+  messages in the Sent folder; SMTP by an Export email that arrived.
+- **The Anthropic key**, by a real review that returned a full report and
+  correctly took the no-model path on a paper that describes no PK model.  The
+  countdown moved 198 -> 197, which also proves the usage email was written to
+  Sent and counted --- the loop the monthly cap depends on.
+- **The build stamp**: `stanpumpR 0.0.1.9002, commit 79a26e4`.  The trailing
+  *"soak build 4 of 2026-12-13"* comes from `inst/extdata/deploy.json` and
+  persists whatever the build; it is stale labelling on production, not a
+  stale deployment.
+- **The kept-case card** works on this host, so the disconnection recovery
+  path is live.
+
+### The gas-ventilation residual did NOT reproduce
+
+Section 1 records it as live and testable nowhere else.  It was tested here on
+2026-12-16 and **did not bite**.  A sevoflurane case on a 25 kg child settled
+at a ventilation of 2.9 L/min (FGC) --- below the ~4.3 L/min floor the rules
+would apply at the default 60 kg patient, so the bait was correctly set --- and
+came back at 2.9 after F5 and again cold as a shared link, with the child's
+covariates intact.
+
+Not proven fixed: one case, one agent, no physiology events, no clock times,
+and the mechanism was not instrumented.  The likeliest reading is that the
+gas-rule observers are debounced, so the pushed inputs land first.  **Treat
+section 1's entry as stale, not as refuted**, and give an auditor or a
+regression test the job of settling it.
+
+### Timings measured on this host
+
+| | |
+|---|---|
+| New content item, full clone | 54 s |
+| Republish moving four commits | 94 s (84 s of it cloning) |
+| Republish of variables only | 10 s |
+| Request failures during a real deploy | **28--39 s** |
+
+**That last figure contradicts `deploy-without-disconnecting.md`**, which
+records "strictly inside nine seconds".  That measurement was taken on a
+republish of the SAME commit --- a 12-second no-op with nothing to fetch, the
+least representative case there is.  A deploy that actually moves code is
+about eight times the build and three to four times the outage.  **The other
+document has not been corrected** and still carries the nine seconds.
+
+### An unreproduced lead, worth knowing before the audit
+
+On one first visit the Single Paper Review sidebar came up **collapsed**, so
+the page offered to review a manuscript with no visible way to upload one.
+It was open on the next visit, and neither of us could reproduce it
+afterwards.  `bslib::sidebar()` is declared with no `open =` anywhere in the
+app, so it takes the default `"desktop"`, which collapses below a mobile
+breakpoint decided from a width measured at render --- and that panel renders
+while hidden.  That would explain it, and is NOT demonstrated.
+
+Recorded because three auditors over many page loads are likelier to hit it
+than two people were, and the report will read *"the upload control is
+missing"*, which is alarming out of context and triaged in seconds with this
+note in hand.
+
+---
+
 ## 1. Verifications owed, none of which needs a domain
 
 **The link round trip, which has never been verified anywhere.**  Round 1 of
@@ -159,7 +284,7 @@ row.
 **The known residual, deliberately not fixed** (Devin and CodeRabbit on PR
 1287, independently): the gas rules run against the live controls in the
 restore's own flush, before the pushed patient arrives, and
-`ensureGasVentilation()` only ever RAISES the earliest ventilation row.  So a
+`ensureGasVentilation()` only ever RAISES the earliest ventilation row.  **Tested 2026-12-16 and it did not reproduce; see section 0c.**  So a
 restored child's case is lifted to the adult floor and the later run cannot
 put it back: the profile shows the child and the dose table an adult
 ventilation.  It needs either a notion of "the link's inputs are in flight"
@@ -185,9 +310,10 @@ a clinical report of a wrong number needs.  Recorded as the error it was: a
 stale observation repeated into a checklist without rechecking, which is the
 habit `deploy-without-disconnecting.md` keeps cataloguing.
 
-**The request-failure window**, still unmeasured on either host: see
-`deploy-without-disconnecting.md`.  `mailcheck` is a proxy for the harness
-only; the stanpumpR figure needs a stanpumpR deployment with no users on it.
+**The request-failure window: MEASURED on Connect Cloud, 2026-12-16** ---
+28 to 39 seconds across a real deploy of stanpumpR itself, not the nine
+seconds `deploy-without-disconnecting.md` still records from a no-op
+republish.  See section 0c.  The shinyapps.io figure is still unmeasured.
 
 ---
 
