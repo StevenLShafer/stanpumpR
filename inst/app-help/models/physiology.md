@@ -1407,15 +1407,26 @@ The oral entry is the program's one metabolite-forming model the sliders
 carry. All of its clearance is formation of desethylamiodarone, so the
 formation rate constant *is* the parent's own elimination rate constant and
 moves with it; both moieties carry the same hepatic row, so the 0.90
-steady-state ratio between them is held to within half a per cent and they
-rise together. A model that forms a metabolite from only part of its
-clearance is still not scaled, because the share of that clearance which
-forms the metabolite need not change in the same proportion. **A physiology
-event is a separate matter**: the event engine cannot switch a
-metabolite-forming model's parameters during a run, so amiodarone is held at
-normal physiology throughout a run that has physiology events, and the panel
-names it. Desethylamiodarone is held with it, and so is any metabolite you
-have not given directly, because its whole curve is what the parent formed:
+steady-state ratio between them is approximately preserved and they rise and
+fall together. How closely depends on where you put the sliders: the two
+extraction ratios, 0.097 and 0.107, are close but not equal, so the ratio
+holds to within half a per cent at a halved liver and moves by up to about
+9 per cent at the corners of the range (at a tenth of normal cardiac output
+with ten times normal liver function it reaches 0.99). A model that forms a
+metabolite from only part of its clearance is still not scaled, because the
+share of that clearance which forms the metabolite need not change in the
+same proportion. **A physiology
+event AFTER time 0 is a separate matter**: the event engine cannot switch a
+metabolite-forming model's parameters during a run, so once the event table
+holds an event later than 0 amiodarone is held at normal physiology
+throughout, and the panel names it. Apply at time 0, which is what the Time
+field offers by default, is not that case: an event at 0 with none after it
+is the physiology the run starts at, handed to the engines as the sliders
+are, so amiodarone answers it in full.
+
+Through a later event, desethylamiodarone is held at normal physiology with
+its parent, and so is any metabolite you have not given directly, because
+its whole curve is what the parent formed:
 were it to follow the events on its own, its volumes would step at an event
 while the concentrations formed by a parent that never stepped did not, and
 the Visualizer, which draws the amount in a compartment as the concentration

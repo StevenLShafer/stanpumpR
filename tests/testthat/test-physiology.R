@@ -1021,6 +1021,27 @@ test_that("a metabolite formed from the WHOLE clearance moves with it (2026-12-1
   expect_false(isTRUE(all.equal(ratio(physiology = half), ratio(),
                                 tolerance = 1e-6)))
 
+  # HOW nearly, across the WHOLE slider range and not just a halved liver:
+  # the two extraction ratios are 0.097 and 0.107, so the factors are close
+  # but not equal, and the corners of the range are where they diverge most.
+  # Pinned because the header, the help page and the row's own note state the
+  # bound, and the first version of them claimed half a per cent everywhere,
+  # which is true only near the middle (CodeRabbit on PR 1357, 2026-12-17,
+  # which found 4.8% at cardiac x0.1; the worst corner is 9.3%).
+  corners <- expand.grid(cardiac = c(PHYSIOLOGY_MIN, 0.5, 1, 2, PHYSIOLOGY_MAX),
+                         liver   = c(PHYSIOLOGY_MIN, 0.5, 1, 2, PHYSIOLOGY_MAX))
+  moved <- mapply(function(q, l) {
+    f <- checkPhysiology(c(cardiac = q, liver = l))
+    hepaticClearanceFactor(row$extraction_ratio, q, l) /
+      hepaticClearanceFactor(physiologyRow("desethylamiodarone")$extraction_ratio, q, l)
+  }, corners$cardiac, corners$liver)
+  expect_equal(max(abs(moved - 1)), 0.0934, tolerance = 1e-3)
+  expect_equal(unname(moved[corners$cardiac == 0.1 & corners$liver == 1]), 1.0481,
+               tolerance = 1e-3)
+  # Every corner still moves the pair the SAME WAY, which is the claim that
+  # matters clinically: the ratio drifts, the two moieties never cross.
+  expect_true(all(moved > 0.9 & moved < 1.1))
+
   # Neither the kidney slider nor the gut's touches the pair
   expect_equal(cl("amiodarone", physiology = c(renal = 0.1)), cl("amiodarone"))
   expect_equal(cl("desethylamiodarone", physiology = c(renal = 0.1)),

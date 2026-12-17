@@ -170,9 +170,13 @@
 # factor need not be the factor of the route that forms the metabolite.
 #
 # Desethylamiodarone carries the same hepatic row (E 0.107 from its own
-# apparent clearance), so both clearances take nearly the same factor, the
-# 0.90 steady-state ratio is preserved within about half a per cent and both
-# moieties rise together.  That is the direction every human source gives:
+# apparent clearance), so both clearances take a similar but not identical
+# factor and the 0.90 steady-state ratio between them is APPROXIMATELY
+# preserved, by how much depending on where the sliders are: within about
+# half a per cent at liver x0.5, but up to about 9 per cent at the corners of
+# the slider range, where the two extraction ratios diverge most (cardiac
+# x0.1 with liver x10 takes it from 0.90 to 0.99; cardiac x0.1 alone to
+# 0.94).  Both moieties still rise and fall together, which is the point.  That is the direction every human source gives:
 # Vadiei 1996 found amiodarone clearance 134, 117 and 104 mL/h/kg across
 # normal, moderate and severe left ventricular dysfunction (P = 0.63) while
 # desethylamiodarone's half-life ran about 60% longer in the severe group
@@ -189,13 +193,19 @@
 # well-stirred model's prediction from the route of elimination, not a
 # measured effect -- the wording topotecan's row uses for the same situation.
 #
-# A PHYSIOLOGY EVENT IS STILL REFUSED.  physiologyEventsBlocked() reads
-# PK$metaboliteName and holds any metabolite-forming model at normal
-# physiology through a run that carries physiology events, because the event
-# engine switches linear PK sets only and does not carry the metabolite
-# across a switch.  So the sliders reach this entry and an event does not,
-# and the panel names it in $physiologyStepsSkipped.  Lifting that is a
+# A PHYSIOLOGY EVENT AFTER TIME 0 IS STILL REFUSED.  physiologyEventsBlocked()
+# reads PK$metaboliteName and holds any metabolite-forming model at normal
+# physiology through a run that steps through physiology events, because the
+# event engine switches linear PK sets only and does not carry the metabolite
+# across a switch.  So the sliders reach this entry and a later event does
+# not, and the panel names it in $physiologyStepsSkipped.  Lifting that is a
 # larger change than this one: it is the event engine, not a rate constant.
+# An event at time 0 ALONE is not one of them: physiologyEventsAfterStart()
+# returns no rows unless something is after 0, so the settings it records are
+# the physiology the run starts at and reach this entry exactly as the
+# sliders do -- which is the Physiology panel's default Apply, its Time field
+# offering 0 (CodeRabbit on PR 1357, 2026-12-17, verified: 1 row recorded,
+# 0 stepped through).
 #
 # DESETHYLAMIODARONE IS HELD WITH IT.  Its whole curve is what this entry
 # formed, so recalculatePK() resolves an undosed metabolite without the
