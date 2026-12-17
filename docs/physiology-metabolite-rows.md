@@ -203,10 +203,12 @@ Reference patient throughout: 70 kg, 170 cm, 35-year-old man. `Q_H` = 1.675 L/mi
 
 *Revised 2026-12-17, while writing the rows.* The first version of this section called the pair
 **ready**. It rested on the label's *Excretion* paragraph, which is text, and did not read the
-label's intrinsic-factor figures, which are images `pdftotext` does not render. Read on the PDF
-pages themselves (Figures 4 and 5, pages 47 and 48), and with Mallikaarjun 2008 beside them, they
-reverse the verdict. Recorded here rather than quietly dropped, because the error is instructive:
-**a label's PK figures are evidence, and a text extraction silently omits them.**
+label's intrinsic-factor figures, which are forest plots: `pdftotext` prints their captions and
+drops their contents. Read on the PDF pages themselves (Figures 4 and 5, pages 47 and 48), and
+with Mallikaarjun 2008 beside them, they reverse the verdict. Recorded here rather than quietly
+dropped, because the error is instructive: **a label's PK figures are evidence, and reading the
+extracted text is not reading the label.** The caption was in the extraction all along; what was
+missing was the step of noticing it.
 
 The renal side is firmer than it was. Mallikaarjun 2008 measured aripiprazole's renal clearance
 directly: 0.04 mL/h/kg in controls and 0.19 mL/h/kg in severe hepatic impairment, which with the
@@ -535,5 +537,12 @@ Each row is its own pull request, with its tests and its help-page entry. Beyond
   the twelve has a row. Each row written has to add its drug to the list there, or that test
   fails; PR 1368 changed it to compare against the list rather than exempt one name.
 - Read the label's **figures**, not only its text. The modern label puts the intrinsic-factor
-  effects in forest plots, which `pdftotext` omits in silence, and in aripiprazole's case they
-  carried the whole verdict. Open the pages themselves.
+  effects in forest plots, whose contents `pdftotext` drops, and in aripiprazole's case they
+  carried the whole verdict. The check is cheap and does not mean reading every page: the
+  caption *is* extracted, so `grep -i figure` on the text says whether a figure exists at all,
+  and `pdfimages -list` gives the pages that carry images, which can be compared with the pages
+  carrying the text the verdict rests on. Where an image sits on one of those pages, open it.
+  Done that way for the three labels behind PR 1366's rows (Tamiflu, Vemlidy, Biktarvy): no
+  figure captions at all, and every image is either a structural formula at the section 11/12
+  boundary or a carton image past HOW SUPPLIED, with none on a renal-impairment page. Those two
+  rows rest on text because text is all those labels have on the point.
