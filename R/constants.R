@@ -1340,7 +1340,12 @@ PK_MULTIPLIER_LIMIT <- BAYES_FACTOR_LIMIT
 # The scales a source may print a between-patient variability on
 # (inst/extdata/pkVariability.csv).  The scale is READ from the source, never
 # assumed: a paper may print omega, omega squared or a per cent CV under
-# headings that do not distinguish them.
+# headings that do not distinguish them.  "cv_percent" is the exact log-normal
+# coefficient of variation, 100 sqrt(exp(omega^2) - 1), which bayesianSD()
+# inverts; a source that prints 100 omega instead and calls it %CV, as many do
+# without saying so, gives a slightly larger omega (a few per cent at usual
+# magnitudes -- R/pkVariability.R measures it for cefazolin).  That residual
+# ambiguity is tolerated; omega against omega squared, a factor of two, is not.
 PK_VARIABILITY_SCALES <- c("cv_percent", "omega_sd", "omega_variance")
 # The verification values that mean the source itself was read, so the row may
 # be used (pkVariabilityOmega()); anything else is recorded and not used, as in

@@ -37,6 +37,25 @@
 #               it with the column heading "% CV", and that is what this file
 #               records.  Read as a variance instead, 25.6 would be a
 #               coefficient of variation of 506%.
+#
+#               A SECOND, MILDER AMBIGUITY SURVIVES THAT, and cefazolin has it.
+#               A heading of "% CV" settles CV against variance but not WHICH
+#               CV: for an exponential (log-normal) random effect a paper may
+#               print 100*sqrt(exp(omega^2) - 1), the exact coefficient of
+#               variation, or 100*omega, the approximation good for small
+#               omega, and most papers never say which.  Komatsu 2024 does not
+#               (its digest card records the parameters as "%CV (formula not
+#               stated)"), and neither do ciprofloxacin's or meropenem's
+#               sources.  "cv_percent" means the exact log-normal form, which
+#               is what bayesianSD() implements and the right default for an
+#               exponential model.  The cost of being wrong is small and was
+#               measured: if Komatsu meant 100*omega, the log-scale SDs are
+#               1.6% larger for CL, 4.6% for Vc, 4.8% for Q and 1.1% for Vp.
+#               That is a rounding-level change in a probability of target
+#               attainment, which is why these rows are used while
+#               ceftaroline's are not -- a factor of two is not a few per cent.
+#               Do not quietly switch the convention to close the gap: it is a
+#               property of each source, not of this file.
 # printed_as    the row label the source itself printed, so the mapping from
 #               the paper's name to stanpumpR's can be checked
 # source, pmid  where it was read
@@ -89,6 +108,25 @@
 #
 # Azithromycin can never have one: its stanpumpR model is oral, and no
 # intravenous population model exists.
+#
+# WHICH ANTIBIOTICS CAN BE ADDED, surveyed on the digest cards at master
+# 4007b88 on 2026-12-17, after New Paper Management counted the cards whose
+# variability block records an unstated scale.  The two kinds above sort them,
+# and the milder kind is much the commoner: of the library's perioperative
+# antibiotics checked, cefazolin, ciprofloxacin (Guo 2022) and meropenem (Trang
+# 2021) all print a "% CV" whose formula is unstated, which is usable, and
+# ceftaroline alone prints a bare number.  So CIPROFLOXACIN AND MEROPENEM CAN
+# JOIN THIS FILE whenever the panel is wanted for them, each read on its own
+# source; ciprofloxacin is the more interesting of the two, being the only drug
+# in the set that publishes between-occasion variability (13.6% on clearance,
+# with 25% and 36% shrinkage on its two volumes, which is worth recording in
+# `notes` when it is added).  Cefoxitin and ertapenem are not blocked by a
+# scale at all: stanpumpR has no model for either, so there is nothing for a
+# variability to attach to.  Check a drug against the source ITS OWN MODEL
+# comes from: a card is flagged if any one of its parameters lacks a scale, and
+# a card may cover several drugs, so the flag does not by itself say that this
+# drug's disposition parameters are unusable -- Komatsu's card is flagged, and
+# cefazolin is in this file.
 #
 # Between-occasion variability is a separate quantity and is NOT in this file.
 # It would belong here (it is real parameter variability, so it adds to the
