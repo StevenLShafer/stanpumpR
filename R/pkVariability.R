@@ -68,9 +68,27 @@
 # first because its Table 3 was read on the PDF on 2026-12-17, in the version
 # corrected on 30 May 2024 -- and the correction was TO THAT TABLE's column
 # headings, which is exactly how a variability value gets attached to the wrong
-# parameter.  Ceftaroline's is in Das 2019's supplement, in the archive,
-# untranscribed.  Azithromycin can never have one: its stanpumpR model is oral,
-# and no intravenous population model exists.
+# parameter.
+#
+# Ceftaroline is the case where TRANSCRIBING IS NOT ENOUGH, and it is worth
+# recording so that nobody walks into it twice.  Das 2019's Supplementary Table
+# S3 prints its between-patient variability (read on the supplement 2026-12-17,
+# and transcribed independently onto its digest card), but the table gives bare
+# numbers under a heading that does not name the scale, and the paper's text
+# does not name it either.  Read as omega, CLcf 0.92, Kacf 0.33 FIX, CLc 0.26
+# and Vcc 0.24 are coefficients of variation of 115, 34, 26 and 24 per cent;
+# read as omega squared, 123, 63, 55 and 52 per cent.  Both readings are
+# plausible for every row (only "per cent CV" is impossible: no population
+# model has 1% between-patient variability on clearance), so the numbers cannot
+# settle it; that takes a sentence in the Methods or the model's own control
+# stream.  A factor of two on the active moiety's clearance is the difference
+# between a regimen that holds 95% and one that does not, so ceftaroline has no
+# row here at all rather than a row on a guessed scale: EVERY ROW IN THIS FILE
+# MUST CARRY A SCALE THAT WAS READ, which is why a row with no readable scale
+# belongs in this paragraph and not in the CSV.
+#
+# Azithromycin can never have one: its stanpumpR model is oral, and no
+# intravenous population model exists.
 #
 # Between-occasion variability is a separate quantity and is NOT in this file.
 # It would belong here (it is real parameter variability, so it adds to the
