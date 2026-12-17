@@ -1196,7 +1196,7 @@ test_that("the lift admits only the whole-k10 structure, and changes nothing els
              "doxorubicin", "doxorubicinJoerger", "fluoxetine", "irinotecan",
              "oseltamivir", "pethidine", "risperidone", "tenofovirAlafenamide")
   # The ones that have since been given one, each in its own pull request:
-  # amiodarone with the lift (#1357), fluoxetine on the Prozac label
+  # amiodarone with the lift (#1357), fluoxetine on the Prozac label (#1368)
   written <- c("amiodarone", "fluoxetine")
   for (d in whole)
   {
