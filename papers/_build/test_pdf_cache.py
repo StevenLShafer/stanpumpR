@@ -38,6 +38,10 @@ SCRIPT = textwrap.dedent(r'''
     assert c.remembered(a, "letters", lambda p: n.append(1) or [6]) == [5] and len(n) == 1, "computed again"
     assert c.remembered(a, "pages", lambda p: None) is None
     assert c.remembered(a, "pages", lambda p: 3) == 3, "a failure must not be remembered"
+    # A False is an answer, not a failure: file_downloads.py's envelope probe relies on it, or every archived
+    # PDF would be opened again on every run.
+    assert c.remembered(a, "envelope", lambda p: n.append(1) or False) is False and len(n) == 2
+    assert c.remembered(a, "envelope", lambda p: n.append(1) or True) is False and len(n) == 2, "False not kept"
 
     # 3
     c.save(); d = json.load(open(c.CACHE))
