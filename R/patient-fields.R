@@ -108,11 +108,16 @@ patientFieldReadersSentence <- function(arg, drugDefaults = getDrugDefaultsGloba
 #'
 #' @param age age in years
 #' @param sex `"male"` or `"female"`
+#' @param international TRUE where the field asks for micromol/L
+#'   (R/internationalUnits.R), so the hint is in the unit the field is
+#'   labelled in: "80 assumed" rather than "0.9 assumed"
 #' @return the placeholder string, e.g. `"0.9 assumed"`
 #' @keywords internal
-creatininePlaceholder <- function(age, sex) {
-  sprintf("%s assumed",
-          format(round(assumedCreatinine(age, sex), 2), nsmall = 1, trim = TRUE))
+creatininePlaceholder <- function(age, sex, international = FALSE) {
+  value <- assumedCreatinine(age, sex)
+  if (isTRUE(international))
+    return(sprintf("%s assumed", format(labShown(value, "creatinine", TRUE), trim = TRUE)))
+  sprintf("%s assumed", format(round(value, 2), nsmall = 1, trim = TRUE))
 }
 
 #' The hover tip of a Patient Profile field

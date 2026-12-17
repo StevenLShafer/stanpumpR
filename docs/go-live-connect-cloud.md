@@ -68,6 +68,65 @@ domain, not at the cutover.
 
 ---
 
+## 0b. ANSWERED: Connect Cloud SERVES a custom domain --- but the login
+##     round trip eats the query string
+
+**Measured 2026-12-16** on `test.stanpumpr.io`, a subdomain CNAMEd to
+`edge.connect.posit.cloud` with a second CNAME for ACME validation, both
+**DNS only** in Cloudflare (proxied is wrong: Cloudflare would answer with
+its own addresses and Posit could never provision the certificate).
+
+**It serves. It does not frame.** At `https://test.stanpumpr.io/` the app is
+the top document: the page tools see its controls directly, where inside
+Connect Cloud's own embedded preview the same controls are invisible because
+that IS a cross-origin iframe. So the migration genuinely cures the reload
+problem that `stanpumpR.io` has today, where Cloudflare proxies a CNAME to
+shinyapps.io and shinyapps.io serves a wrapper page holding an iframe.
+
+**But the first visit loses the case, and this would have bitten at cutover.**
+The same link that restores perfectly on `share.connect.posit.cloud` was
+IGNORED on its first visit to the custom domain: the startup menu opened on
+an empty dose table and the app overwrote the address with its own defaults
+(female, 50 yr, 60 kg, minutes). The second visit to the identical link
+restored everything.
+
+The mechanism is in the redirect. A browser with no session cookie for the
+new origin is sent through Posit's OAuth, and the `state` parameter carries
+`{"redirect": "https://test.stanpumpr.io/"}` --- **the origin and path, with
+the query string dropped**. The case is gone before the app ever starts. Once
+a cookie exists there is no redirect and the link works.
+
+**MEASURED THE SAME DAY, and public content is fine.** stanpumpR was
+published as a second content item from the same repository with **no
+environment variables at all** --- no Anthropic key, no mail credentials, no
+self-test --- public access enabled, auto-publish off, and `test.stanpumpr.io`
+pointed at it. Then:
+
+- **A cold request with no cookies, carrying a query string, returned HTTP
+  200 with ZERO redirects and the query intact**, and the body was stanpumpR
+  rather than a login page. No `oauth/authorize`, no `__posit-login__`.
+- **A browser that had never visited the domain restored the whole case**:
+  male, 73 years, 95 kg, 180 cm, highly tolerant, hours, a 12-hour plot, MEAC
+  on, both drugs.
+
+So **the query survives for public content, and the failure is confined to
+content that requires a login.** Production is public, so shared links work.
+
+**One trap met while measuring it, worth knowing.** Chrome, which had visited
+the domain while it served the PRIVATE deployment, failed the same test after
+the switch to public: it still held a session cookie for that origin, was
+redirected, and lost the query --- and the app, seeing no bookmark, offered
+the kept case instead. The clean browser passed. **A stale cookie at an
+origin whose content has changed reproduces the private-content failure**, so
+test a link from a browser that has never been there, not from the one used
+to set it up.
+
+What remains true, and is the reason to keep this entry: **if production is
+ever put behind a login (organization access rather than public), every
+shared link loses its case on a recipient's first visit.** That is a property
+of Posit's OAuth redirect, not of stanpumpR, and nothing in the app can
+recover a query string it never receives.
+
 ## 1. Verifications owed, none of which needs a domain
 
 **The link round trip, which has never been verified anywhere.**  Round 1 of
@@ -107,13 +166,24 @@ ventilation.  It needs either a notion of "the link's inputs are in flight"
 that the app does not have, or the link's ventilation rows written again once
 the patient lands.  **Verify it is still the only residual**, then decide.
 
-**The build stamp.**  On shinyapps.io the deploy writes the commit into
-`config.yml`, and the Source link's tooltip names it.  On a host that
-publishes from git there is neither, and the tooltip reads "commit not
-recorded" (measured 2026-12-10).  **A live session then cannot be matched to a
-build**, which an audit or a clinical report of a wrong number needs.  The
-publish writes nothing, so it has to be a content environment variable set at
-publish time, or a file committed with the source.  Unsolved.
+**The build stamp: ALREADY SOLVED, and this entry was wrong when written.**
+It said the tooltip reads "commit not recorded" on a host that publishes from
+git, citing a probe of 2026-12-10.  That probe predates `commitFromCheckout()`
+(PR 1311, "A copy that was published from git can say which commit it is"),
+which reads the commit from the checkout itself -- on such a host the content
+IS the repository -- guarded so that an installed copy running inside someone
+else's git project cannot report THAT project's HEAD (Devin on PR 1311).
+
+Measured on the Connect Cloud deployment, 2026-12-16:
+
+```
+stanpumpR 0.0.1.9002, commit 5ba7eae, soak build 4 of 2026-12-13
+```
+
+So a live session there CAN be matched to a build, which is what an audit or
+a clinical report of a wrong number needs.  Recorded as the error it was: a
+stale observation repeated into a checklist without rechecking, which is the
+habit `deploy-without-disconnecting.md` keeps cataloguing.
 
 **The request-failure window**, still unmeasured on either host: see
 `deploy-without-disconnecting.md`.  `mailcheck` is a proxy for the harness
@@ -203,11 +273,10 @@ domain, real DNS and real traffic -- not new coverage of the app.
 
 1. **Does the Connect Cloud custom domain serve or frame?**  Section 0.  If it
    frames, reopen the whole migration.
-2. **How is the build stamped** on a host that publishes from git?
-3. **The restore residual** (the gas ventilation floor): fix before the move,
+2. **The restore residual** (the gas ventilation floor): fix before the move,
    or accept and record?
-4. **Does production keep its shinyapps.io deployment** after cutover, as a
+3. **Does production keep its shinyapps.io deployment** after cutover, as a
    fallback, and for how long?
-5. **The daily promotion to `stanpumpR_test`**, adopted 2026-12-14 and not yet
+4. **The daily promotion to `stanpumpR_test`**, adopted 2026-12-14 and not yet
    built: does it survive the move, or does Connect Cloud's one-minute publish
    make it unnecessary?

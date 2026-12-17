@@ -164,11 +164,12 @@ instance starts and warms; a step that reports complete has not promised that
 anything is serving. The two quantities are not nested, so neither bounds the
 other.
 
-**What is NOT measured, and should not be asserted**: whether requests
-actually fail during a deploy, when they start failing, and when they stop --
-on either host. That every live session is destroyed by a deploy IS measured,
-on both (2026-12-10). Session termination establishes none of the rest, and
-only polling across a deploy will.
+**What is NOT measured on SHINYAPPS.IO**: whether requests fail during a
+deploy there, when they start failing, and when they stop. That every live
+session is destroyed by a deploy IS measured, on both hosts (2026-12-10), and
+session termination establishes none of the rest. **On Connect Cloud this HAS
+now been measured** by polling across a republish (below): one failure in 114
+requests, bounded inside nine seconds.
 
 **The warm-cache caveat belongs with the Connect Cloud number**: stanpumpR was
 already deployed on that account from the same `renv.lock`, so the minute was
@@ -199,12 +200,47 @@ item's Source settings settle it.
 
 ## What to measure before building any of it
 
-- **Whether requests actually fail during a deploy, and for how long** --- on
-  each host, by polling the app's URL across a deploy rather than inferring it
-  from the sessions that died (CodeRabbit on PR 1339, which declined to treat
-  the documentation of this gap as its closure, correctly). Nothing above
-  bounds the failure window: every figure there is the duration of a deploy
-  step or of a whole run, and neither contains it.
+- **Whether requests actually fail during a deploy, and for how long.**
+  **MEASURED ON CONNECT CLOUD, 2026-12-16: one 502, bounded inside nine
+  seconds, once.**
+  A full stanpumpR, public, with no users on it, was polled from a
+  cookie-less client across a republish: 114 requests over seven minutes, of
+  which **exactly one failed** --- a single 502 at 15:30:22, seven seconds
+  after the republish was confirmed at 15:30:15. Every other sample returned
+  200, before and after.
+
+  **Read it as the samples allow, and the first draft of this entry did not**
+  (CodeRabbit on PR 1351). An outage caught by one poll began after the last
+  success before it and ended before the first success after it, so the bound
+  is the gap between those two, not the interval:
+
+  ```
+  15:30:17  200     <- last success
+  15:30:22  502
+  15:30:26  200     <- first success after
+  ```
+
+  **So the outage lies strictly inside nine seconds**, not the "about four"
+  the average interval suggested --- more than twice the figure first written
+  here. Its actual length is not resolved at all, only bounded: a single
+  failing sample is consistent with anything from an instant to nine seconds.
+  And it is ONE republish of ONE app, not a distribution.
+
+  **What it may change, stated as may** (CodeRabbit on PR 1351, which
+  declined the stronger claim). Seconds of 502 against a session loss that is
+  total SUGGESTS the cost of a Connect Cloud deploy is mostly the sessions,
+  not the visitors turned away --- but the poll ran against an app with no
+  users, so it measures neither how many people are mid-session at a deploy
+  nor how many arrive during the window. Weighting the two needs traffic
+  figures nobody here has. What is established is narrower and still useful:
+  the turn-away window is seconds, where the session loss is everybody. The
+  two were never the same quantity --- this file has said so since PR 1339 ---
+  and now one of them has a number.
+
+  **Still unmeasured: shinyapps.io.** The same poll across a production
+  deploy there would need production to be deployed, which is the thing the
+  measurement is for. The PR preview account deploys the same package and is
+  the nearest safe proxy, on a different plan and instance size.
 
   **On Connect Cloud a PROXY can be had for nothing.** `mailcheck` is
   deployed there with no users and auto-publish off: republish it and poll
@@ -212,11 +248,12 @@ item's Source settings settle it.
   no help index, no gas engine --- so it measures its own deploy and startup,
   not stanpumpR's, and a short window there would not show that stanpumpR
   stays up (CodeRabbit on PR 1343). Useful as a floor and as a check that the
-  polling harness works; **the stanpumpR figure still needs a stanpumpR
-  deployment**, which is a second content item published from this repository
-  with no users on it. (The duplicate stanpumpR item published in error on
-  2026-12-14 would have served, and was deleted on 2026-12-15 before anyone
-  thought to use it that way.)
+  polling harness works. **The stanpumpR figure was then taken that way**: a
+  second content item published from this repository, public, with no users
+  on it and no environment variables, polled across a republish on
+  2026-12-16. (The duplicate stanpumpR item published in error on 2026-12-14
+  would have served, and was deleted on 2026-12-15 before anyone thought to
+  use it that way.)
 
   **On shinyapps.io it cannot**, which is the asymmetry to state rather than
   work around: the only stanpumpR there is production, and measuring the

@@ -474,7 +474,8 @@ const Machine = {
         const capno = this.html('div', 'mcapno', co2);
         this.buildCapnogram(capno);
         const big = this.html('div', 'mbig', capno);
-        this.html('div', 'k', big, 'etCO₂'); this.etValue = this.html('div', 'v mnum', big); this.html('div', 'u', big, 'mmHg');
+        this.html('div', 'k', big, 'etCO₂'); this.etValue = this.html('div', 'v mnum', big);
+        this.html('div', 'u', big, this.units().pressure);
         const inco2 = this.html('div', 'minco2', big); this.html('span', '', inco2, 'inCO₂'); this.inValue = this.html('b', 'mnum', inco2);
         this.html('div', 'mnote', co2, 'Schematic: ' + MACHINE_CAPNO.rate + ' breaths per minute at the run’s I:E ratio, its height the simulated etCO₂.');
 
@@ -484,7 +485,8 @@ const Machine = {
         const sb = this.html('div', 'body', spo2), sv = this.html('div', 'v mnum', sb);
         this.spo2Value = this.html('span', '', sv); this.html('small', '', sv, '%');
         // (a cooled patient's is the reading at 37 °C, as the trends say: run.paO2At37; Gemini's round-5 audit, S-02)
-        const ss = this.html('div', 'sub', sb, 'PaO₂ '); this.paO2Value = this.html('b', '', ss); ss.append(' mmHg' + (this.run.paO2At37 ? ' (37 °C)' : ''));
+        const ss = this.html('div', 'sub', sb, 'PaO₂ '); this.paO2Value = this.html('b', '', ss);
+        ss.append(' ' + this.units().pressure + (this.run.paO2At37 ? ' (37 °C)' : ''));
         const vent = this.html('section', 'mcard mtile', tiles); this.html('h2', '', vent, 'Ventilation');
         const vb = this.html('div', 'body', vent), vv = this.html('div', 'v mnum', vb);
         this.ventValue = this.html('span', '', vv); this.html('small', '', vv, 'L/min');
@@ -721,12 +723,17 @@ const Machine = {
         };
         this.capnoScale(50);
     },
+    // The units this screen prints (units.js); the run's own values are mmHg
+    units() { return Units.of(this.run); },
     capnoScale(ymax) {
         const c = this.capno; c.ymax = ymax; c.grid.replaceChildren();
         const y = v => c.B - (c.B - c.T) * v / ymax;
         for (let v = 0; v <= ymax - 10; v += ymax > 60 ? 40 : 20) {
             this.svg('line', { x1: c.L, x2: c.R, y1: y(v), y2: y(v), stroke: 'rgba(255,255,255,0.08)' }, c.grid);
-            this.svg('text', { x: c.L - 8, y: y(v) + 4, 'text-anchor': 'end', 'font-size': 12.5, fill: '#8a9cb0' }, c.grid, String(v));
+            // the grid is in mmHg, as the run is; its labels are in the unit
+            // the page shows (units.js)
+            this.svg('text', { x: c.L - 8, y: y(v) + 4, 'text-anchor': 'end', 'font-size': 12.5, fill: '#8a9cb0' },
+                     c.grid, this.units().pt(v));
         }
     },
     resetSweep() {
@@ -833,14 +840,15 @@ const Machine = {
         // carbon dioxide; no breath, no end-tidal value
         const vent = this.at(m.ventilation, k), et = this.at(m.etCO2, k);
         this.breathing = vent > 0; this.etNow = et;
-        this.etValue.textContent = this.breathing ? num(et, 0) : '–';
-        this.inValue.textContent = num(this.at(m.inCO2, k), 0);
+        const U = this.units();
+        this.etValue.textContent = this.breathing ? U.pt(et) : '–';
+        this.inValue.textContent = U.pt(this.at(m.inCO2, k));
         const need = et > 75 ? 120 : et > 45 ? 80 : 50;
         // (and the trace on the new scale: paused, nothing else redraws it, and it
         // stood at the old scale's heights under the new grid; Gemini's round-5 audit, V-08)
         if (need !== this.capno.ymax) { this.capnoScale(need); if (this.lastBin >= 0) this.drawCapnogram(); }
         this.spo2Value.textContent = m.spo2 ? num(this.at(m.spo2, k), 0) : '–';
-        this.paO2Value.textContent = m.paO2 ? num(this.at(m.paO2, k), 0) : '–';
+        this.paO2Value.textContent = m.paO2 ? U.pt(this.at(m.paO2, k)) : '–';
         this.ventValue.textContent = machineFlow(vent, 1);
         this.ventSet.textContent = `${+machineFlow(this.live() ? this.current('ventilation', null, k) : this.step(m.ventilationSet, k), 2)} L/min${this.step(m.compensated, k) ? ' (FGC)' : ''}`;
         // fresh gas use

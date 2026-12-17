@@ -4778,6 +4778,77 @@ void main() {
 </script>
 <script>
 // ═══════════════════════════════════════════════════════════════
+//  stanpumpR viewer — units
+//
+//  Author:    Dr Charles Minto
+//  Assisted by: Claude.ai (Anthropic)
+//
+//  Copyright (c) 2026 Charles Minto and Thomas Schnider
+//
+//  Permission is hereby granted, free of charge, to any person obtaining a copy
+//  of this software and associated documentation files (the "Software"), to deal
+//  in the Software without restriction, including without limitation the rights
+//  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+//  copies of the Software, and to permit persons to whom the Software is
+//  furnished to do so, subject to the following conditions:
+//
+//  The above copyright notice and this permission notice shall be included in all
+//  copies or substantial portions of the Software.
+//
+//  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+//  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+//  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+//  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+//  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+//  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+//  SOFTWARE.
+//
+//  The units the page SHOWS, which need not be the units the run CARRIES.
+//  A run keeps every partial pressure in mmHg and the haemoglobin in g/dL,
+//  whatever stanpumpR is set to, so that a saved run file means the same
+//  tomorrow; where "Units used outside the United States" is ticked the run
+//  carries a `display` block (R/internationalUnits.R, viewerDisplayUnits())
+//  and the page converts as it draws.  Every view that prints a pressure
+//  takes one of these and asks it: there is no mmHg left anywhere else.
+// ═══════════════════════════════════════════════════════════════
+
+const UNITS_DEFAULT = { pressure: 'mmHg', pressureFactor: 1, pressureDigits: 0,
+                        haemoglobin: 'g/dL', haemoglobinFactor: 1, bicarbonate: 'mEq/L' };
+
+const Units = {
+    // The run's display block, with everything a view needs to convert.  A run
+    // from before the block, or any run file without it, reads as the units
+    // stanpumpR has always shown.
+    of(run) {
+        const d = (run && run.display) || {};
+        const num = (x, fallback) => (typeof x === 'number' && isFinite(x) && x > 0 ? x : fallback);
+        const str = (x, fallback) => (typeof x === 'string' && x ? x : fallback);
+        const f = num(d.pressureFactor, UNITS_DEFAULT.pressureFactor);
+        const digits = (typeof d.pressureDigits === 'number' && isFinite(d.pressureDigits) &&
+                        d.pressureDigits >= 0 && d.pressureDigits <= 3) ? Math.round(d.pressureDigits)
+                                                                       : UNITS_DEFAULT.pressureDigits;
+        const hbF = num(d.haemoglobinFactor, UNITS_DEFAULT.haemoglobinFactor);
+        return {
+            pressure: str(d.pressure, UNITS_DEFAULT.pressure),
+            pressureDigits: digits,
+            haemoglobin: str(d.haemoglobin, UNITS_DEFAULT.haemoglobin),
+            bicarbonate: str(d.bicarbonate, UNITS_DEFAULT.bicarbonate),
+            // one pressure, a number in, a number out (NaN and null through)
+            p: x => (typeof x === 'number' && isFinite(x) ? x * f : x),
+            // a whole series, cheaply where there is nothing to do
+            ps: v => (f === 1 || !Array.isArray(v) ? v : v.map(x => (typeof x === 'number' && isFinite(x) ? x * f : x))),
+            // a pressure written out, to the decimals its unit deserves
+            pt: x => (typeof x === 'number' && isFinite(x) ? (x * f).toFixed(digits) : '–'),
+            hb: x => (typeof x === 'number' && isFinite(x) ? x * hbF : x),
+            // whether anything at all has to be converted
+            same: f === 1 && hbF === 1
+        };
+    }
+};
+
+</script>
+<script>
+// ═══════════════════════════════════════════════════════════════
 //  stanpumpR viewer — looks
 //
 //  Author:    Dr Charles Minto
@@ -7175,8 +7246,9 @@ function physiologyAt(r, T) {
 // views (and so in a video, which paints the title): every control, those
 // away from normal marked.  Shafer, 2026-11-19: "the status of all
 // physiology sliders should appear on 2D and 3D graphs in the visualizer".
-function physiologyLine(ph) {
+function physiologyLine(ph, units) {
     if (!ph) return '';
+    const U = units || Units.of(null);   // the units the page shows (units.js)
     const items = [];
     const mult = (label, x) => {
         if (x == null) return;
@@ -7185,7 +7257,7 @@ function physiologyLine(ph) {
     };
     mult('Liver', ph.liver); mult('Kidney', ph.renal); mult('Cardiac output', ph.cardiac); mult('GI', ph.gi);
     if (ph.temperature != null) items.push(['Temperature', `${ph.temperature} °C`, ph.temperature !== 37]);
-    if (ph.altitude != null) items.push(['Altitude', ph.altitude > 0 ? `${ph.altitude} m (${ph.pressure} Torr)` : 'sea level', ph.altitude > 0]);
+    if (ph.altitude != null) items.push(['Altitude', ph.altitude > 0 ? `${ph.altitude} m (${U.pt(ph.pressure)} ${U.pressure})` : 'sea level', ph.altitude > 0]);
     // The shunt fraction, percent, said only away from its state's default:
     // 50% with an endobronchial tube, 10% under anesthesia without one
     // (2026-11-28; a run made before then carries none without a tube)
@@ -7203,9 +7275,9 @@ function physiologyLine(ph) {
     // Haemoglobin, bicarbonate and the I:E ratio, likewise only away from
     // normal (15 g/dL, 24 mEq/L, 1:2), so a normal run's line did not grow
     if (ph.haemoglobin != null && Math.abs(ph.haemoglobin - 15) >= 1e-9)
-        items.push(['Hb', `${ph.haemoglobin} g/dL`, true]);
+        items.push(['Hb', `${+U.hb(ph.haemoglobin).toFixed(1)} ${U.haemoglobin}`, true]);
     if (ph.bicarbonate != null && Math.abs(ph.bicarbonate - 24) >= 1e-9)
-        items.push(['Bicarbonate', `${ph.bicarbonate} mEq/L`, true]);
+        items.push(['Bicarbonate', `${ph.bicarbonate} ${U.bicarbonate}`, true]);
     // the dead space, percent of each breath, likewise (GasEngineR, 2026-12-07)
     if (ph.deadSpace != null && Math.abs(ph.deadSpace - 30) >= 1e-9)
         items.push(['Dead space', `${ph.deadSpace}%`, true]);
@@ -7538,7 +7610,7 @@ const Player = {
         this.gas = r.kind === 'gas';
         // With physiology events the line follows the clock (seek())
         this.physioIndex = null;
-        this.$('physio').innerHTML = physiologyLine(physiologyAt(r, r.t[0]).ph);
+        this.$('physio').innerHTML = physiologyLine(physiologyAt(r, r.t[0]).ph, Units.of(r));
         fitPhysioLine();
         this.units = microUnits(r.units);
         // Concentration x volume (L) x scale is the amount in units.amount.
@@ -7876,7 +7948,7 @@ const Player = {
         const phys = physiologyAt(r, this.T);
         if (phys.index !== this.physioIndex) {
             this.physioIndex = phys.index;
-            this.$('physio').innerHTML = physiologyLine(phys.ph) +
+            this.$('physio').innerHTML = physiologyLine(phys.ph, Units.of(r)) +
                 (phys.index >= 0 ? ` <span class="step">(physiology event${phys.index > 0 || physiologyOff(phys.ph) ? ' at ' + hms(phys.ph.time) : 's: normal'})</span>` : '');
             fitPhysioLine();
         }
@@ -7886,7 +7958,7 @@ const Player = {
         // Gemini's round-5 audit, S-02)
         const ox = this.$('oxygen');
         if (ox) ox.innerHTML = st.saturation != null && Number.isFinite(st.saturation)
-            ? `<span class="${st.saturation < 90 ? 'off' : ''}">SaO₂ ${Math.round(st.saturation)}% · PaO₂ ${Math.round(st.paO2)} mmHg${r.paO2At37 ? ' (37 °C)' : ''}</span>`
+            ? `<span class="${st.saturation < 90 ? 'off' : ''}">SaO₂ ${Math.round(st.saturation)}% · PaO₂ ${Units.of(r).pt(st.paO2)} ${Units.of(r).pressure}${r.paO2At37 ? ' (37 °C)' : ''}</span>`
             : '';
         this.readout(st);
         this.amounts(st);
@@ -10110,6 +10182,9 @@ const Trends = {
         this.run = r; this.cache = {}; this.panels = [];
         if (!r || r.kind !== 'gas') return;
         const C = TRENDS_COLOURS, has = k => Array.isArray(r[k]) && r[k].length === r.t.length;
+        // The pressures are drawn in the unit the page is set to (units.js);
+        // the run carries mmHg whatever that is.
+        const U = Units.of(r);
         // the least and most of a series by a loop: Math.min(...v) passes every
         // sample as an argument, and a run of 150,000 overflowed the stack
         // (Antigravity's round-6 audit, V-08)
@@ -10121,13 +10196,17 @@ const Trends = {
             // (a cooled patient's arterial tension as a blood gas machine
             // reads it, at 37 °C, lies above the alveolar tension in the
             // patient, so the line says which it is)
-            this.panels.push({ key: 'oxygen', title: 'Oxygen', unit: 'mmHg', decimals: 0, series: s, lo: 0,
-                               hi: top(r.alveolarO2, r.paO2) });
+            for (const x of s) x.v = U.ps(x.v);
+            this.panels.push({ key: 'oxygen', title: 'Oxygen', unit: U.pressure, decimals: U.pressureDigits,
+                               series: s, lo: 0, hi: U.p(top(r.alveolarO2, r.paO2)) });
         }
         if (has('etCO2') && has('paCO2')) {
             const s = [{ label: 'End-tidal', v: r.etCO2, colour: C.endTidal }, { label: 'Arterial', v: r.paCO2, colour: C.arterial }];
-            this.panels.push({ key: 'co2', title: 'Carbon dioxide', unit: 'mmHg', decimals: 0, series: s, lo: 0,
-                               hi: Math.max(60, top(r.etCO2, r.paCO2)), band: [35, 50] });   // GAS_CO2_BAND (Shafer, 2026-11-30: "Co2 is good for you"; 2026-12-02: "35-50")
+            for (const x of s) x.v = U.ps(x.v);
+            this.panels.push({ key: 'co2', title: 'Carbon dioxide', unit: U.pressure,
+                               decimals: U.pressureDigits, series: s, lo: 0,
+                               hi: U.p(Math.max(60, top(r.etCO2, r.paCO2))),
+                               band: [U.p(35), U.p(50)] });   // GAS_CO2_BAND (Shafer, 2026-11-30: "Co2 is good for you"; 2026-12-02: "35-50")
         }
         if (has('saturation')) {
             const lo = Math.min(80, 10 * Math.floor(least(r.saturation) / 10));
@@ -10730,7 +10809,8 @@ const Machine = {
         const capno = this.html('div', 'mcapno', co2);
         this.buildCapnogram(capno);
         const big = this.html('div', 'mbig', capno);
-        this.html('div', 'k', big, 'etCO₂'); this.etValue = this.html('div', 'v mnum', big); this.html('div', 'u', big, 'mmHg');
+        this.html('div', 'k', big, 'etCO₂'); this.etValue = this.html('div', 'v mnum', big);
+        this.html('div', 'u', big, this.units().pressure);
         const inco2 = this.html('div', 'minco2', big); this.html('span', '', inco2, 'inCO₂'); this.inValue = this.html('b', 'mnum', inco2);
         this.html('div', 'mnote', co2, 'Schematic: ' + MACHINE_CAPNO.rate + ' breaths per minute at the run’s I:E ratio, its height the simulated etCO₂.');
 
@@ -10740,7 +10820,8 @@ const Machine = {
         const sb = this.html('div', 'body', spo2), sv = this.html('div', 'v mnum', sb);
         this.spo2Value = this.html('span', '', sv); this.html('small', '', sv, '%');
         // (a cooled patient's is the reading at 37 °C, as the trends say: run.paO2At37; Gemini's round-5 audit, S-02)
-        const ss = this.html('div', 'sub', sb, 'PaO₂ '); this.paO2Value = this.html('b', '', ss); ss.append(' mmHg' + (this.run.paO2At37 ? ' (37 °C)' : ''));
+        const ss = this.html('div', 'sub', sb, 'PaO₂ '); this.paO2Value = this.html('b', '', ss);
+        ss.append(' ' + this.units().pressure + (this.run.paO2At37 ? ' (37 °C)' : ''));
         const vent = this.html('section', 'mcard mtile', tiles); this.html('h2', '', vent, 'Ventilation');
         const vb = this.html('div', 'body', vent), vv = this.html('div', 'v mnum', vb);
         this.ventValue = this.html('span', '', vv); this.html('small', '', vv, 'L/min');
@@ -10977,12 +11058,17 @@ const Machine = {
         };
         this.capnoScale(50);
     },
+    // The units this screen prints (units.js); the run's own values are mmHg
+    units() { return Units.of(this.run); },
     capnoScale(ymax) {
         const c = this.capno; c.ymax = ymax; c.grid.replaceChildren();
         const y = v => c.B - (c.B - c.T) * v / ymax;
         for (let v = 0; v <= ymax - 10; v += ymax > 60 ? 40 : 20) {
             this.svg('line', { x1: c.L, x2: c.R, y1: y(v), y2: y(v), stroke: 'rgba(255,255,255,0.08)' }, c.grid);
-            this.svg('text', { x: c.L - 8, y: y(v) + 4, 'text-anchor': 'end', 'font-size': 12.5, fill: '#8a9cb0' }, c.grid, String(v));
+            // the grid is in mmHg, as the run is; its labels are in the unit
+            // the page shows (units.js)
+            this.svg('text', { x: c.L - 8, y: y(v) + 4, 'text-anchor': 'end', 'font-size': 12.5, fill: '#8a9cb0' },
+                     c.grid, this.units().pt(v));
         }
     },
     resetSweep() {
@@ -11089,14 +11175,15 @@ const Machine = {
         // carbon dioxide; no breath, no end-tidal value
         const vent = this.at(m.ventilation, k), et = this.at(m.etCO2, k);
         this.breathing = vent > 0; this.etNow = et;
-        this.etValue.textContent = this.breathing ? num(et, 0) : '–';
-        this.inValue.textContent = num(this.at(m.inCO2, k), 0);
+        const U = this.units();
+        this.etValue.textContent = this.breathing ? U.pt(et) : '–';
+        this.inValue.textContent = U.pt(this.at(m.inCO2, k));
         const need = et > 75 ? 120 : et > 45 ? 80 : 50;
         // (and the trace on the new scale: paused, nothing else redraws it, and it
         // stood at the old scale's heights under the new grid; Gemini's round-5 audit, V-08)
         if (need !== this.capno.ymax) { this.capnoScale(need); if (this.lastBin >= 0) this.drawCapnogram(); }
         this.spo2Value.textContent = m.spo2 ? num(this.at(m.spo2, k), 0) : '–';
-        this.paO2Value.textContent = m.paO2 ? num(this.at(m.paO2, k), 0) : '–';
+        this.paO2Value.textContent = m.paO2 ? U.pt(this.at(m.paO2, k)) : '–';
         this.ventValue.textContent = machineFlow(vent, 1);
         this.ventSet.textContent = `${+machineFlow(this.live() ? this.current('ventilation', null, k) : this.step(m.ventilationSet, k), 2)} L/min${this.step(m.compensated, k) ? ' (FGC)' : ''}`;
         // fresh gas use
@@ -11215,6 +11302,7 @@ const Graphs = {
     panels(r) {
         if (!r || r.kind !== 'gas' || !Array.isArray(r.t) || r.t.length < 2) return [];
         const n = r.t.length, C = TRENDS_COLOURS, out = [], m = r.machine || {};
+        const U = Units.of(r);   // the pressures as the page shows them (units.js)
         const ok = v => Array.isArray(v) && v.length === n && v.every(Number.isFinite);
         const top = (...vs) => { let x = 0; for (const v of vs) for (const y of v) if (y > x) x = y; return niceTop(x > 0 ? x : 1); };
         // (escaped: the title is drawn as SVG markup, and a run file is
@@ -11244,14 +11332,19 @@ const Graphs = {
         }
         if (ok(r.alveolarO2) && ok(r.paO2)) {
             const s = [{ label: 'Alveolar', v: r.alveolarO2, colour: C.alveolar }, { label: r.paO2At37 ? 'Arterial at 37 °C' : 'Arterial', v: r.paO2, colour: C.arterial }];
-            out.push({ key: 'oxygen', title: 'Oxygen', unit: 'mmHg', decimals: 0, lo: 0, hi: top(r.alveolarO2, r.paO2), series: s });
+            for (const x of s) x.v = U.ps(x.v);
+            out.push({ key: 'oxygen', title: 'Oxygen', unit: U.pressure, decimals: U.pressureDigits,
+                       lo: 0, hi: U.p(top(r.alveolarO2, r.paO2)), series: s });
         }
         const et = ok(m.etCO2) ? m.etCO2 : ok(r.etCO2) ? r.etCO2 : null;
         if (et) {
             const s = [{ label: 'End-tidal', v: et, colour: C.endTidal }];
             if (ok(r.paCO2)) s.push({ label: 'Arterial', v: r.paCO2, colour: C.arterial });
-            out.push({ key: 'co2', title: 'CO₂', unit: 'mmHg', decimals: 0, lo: 0, band: [35, 50],      // GAS_CO2_BAND
-                       hi: Math.max(60, top(...s.map(x => x.v))), series: s });
+            const highest = Math.max(60, top(...s.map(x => x.v)));
+            for (const x of s) x.v = U.ps(x.v);
+            out.push({ key: 'co2', title: 'CO₂', unit: U.pressure, decimals: U.pressureDigits,
+                       lo: 0, band: [U.p(35), U.p(50)],      // GAS_CO2_BAND
+                       hi: U.p(highest), series: s });
         }
         const vent = ok(m.ventilation) ? m.ventilation : ok(r.ventilation) ? r.ventilation : null;
         if (vent) {

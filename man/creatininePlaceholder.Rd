@@ -4,12 +4,16 @@
 \alias{creatininePlaceholder}
 \title{The grey hint shown in an empty Serum creatinine box}
 \usage{
-creatininePlaceholder(age, sex)
+creatininePlaceholder(age, sex, international = FALSE)
 }
 \arguments{
 \item{age}{age in years}
 
 \item{sex}{\code{"male"} or \code{"female"}}
+
+\item{international}{TRUE where the field asks for micromol/L
+(R/internationalUnits.R), so the hint is in the unit the field is
+labelled in: "80 assumed" rather than "0.9 assumed"}
 }
 \value{
 the placeholder string, e.g. \code{"0.9 assumed"}

@@ -2,9 +2,9 @@
 % Please edit documentation in R/gasDrugEntries.R
 \name{gasArterialOxygenEntry}
 \alias{gasArterialOxygenEntry}
-\title{The arterial oxygen tension's entry: a panel of its own, in mmHg}
+\title{The arterial oxygen tension's entry: a panel of its own, in mmHg or kPa}
 \usage{
-gasArterialOxygenEntry(sim, arterialO2, xout)
+gasArterialOxygenEntry(sim, arterialO2, xout, international = FALSE)
 }
 \arguments{
 \item{sim}{simulateGases()'s value}
@@ -12,8 +12,10 @@ gasArterialOxygenEntry(sim, arterialO2, xout)
 \item{arterialO2}{gasArterialOxygen()'s value with \code{shown}}
 
 \item{xout}{the equispaced output times}
+
+\item{international}{TRUE for kPa (R/internationalUnits.R)}
 }
 \description{
-The arterial oxygen tension's entry: a panel of its own, in mmHg
+The arterial oxygen tension's entry: a panel of its own, in mmHg or kPa
 }
 \keyword{internal}

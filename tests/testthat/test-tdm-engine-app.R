@@ -321,6 +321,34 @@ test_that("a change of display unit keeps the entered doses and levels", {
   })
 })
 
+test_that("the SI box re-expresses the measured levels, it does not re-fit them", {
+  # The unification (PR #1350): the levels grid is kept in the drug's OWN
+  # concentration units, so ticking "units outside the United States" only
+  # re-draws the grid in SI and never changes the stored level or the fit.
+  # carbamazepine has a real molar factor (mg/L -> umol/L, about 4.23).
+  shiny::testServer(tdmEngineServer, {
+    session$setInputs(
+      tdmDrug = "carbamazepine", tdmWeight = 70, tdmHeight = 170, tdmAge = 40,
+      tdmSex = "male", tdmAdjustToFFM = TRUE, tdmUnit = "days",
+      tdmPkCV = BAYES_PK_VARIABILITY_DEFAULT, tdmVolCV = BAYES_VOLUME_VARIABILITY_DEFAULT,
+      tdmResCV = BAYES_RESIDUAL_VARIABILITY_DEFAULT,
+      tdmDoses = list(rows = list(list("0", "200", "mg PO bid"))),
+      tdmLevels = list(rows = list(list("5", "2.8"))))
+    # Stored and read in the drug's own units (mcg/mL = mg/L)
+    expect_equal(observations()$Concentration, 2.8)
+    # Tick the SI box: the stored level (and so the fit) does not move
+    session$setInputs(internationalUnits = TRUE)
+    expect_true(isTRUE(shown()))
+    expect_equal(observations()$Concentration, 2.8)
+    # ... but the grid now shows the SI value, 2.8 * 4.2324 = 11.85 umol/L
+    expect_match(as.character(output$tdmLevelsGrid$html), "11.85")
+    # Untick: back to the drug's own units, still the same stored level
+    session$setInputs(internationalUnits = FALSE)
+    expect_false(isTRUE(shown()))
+    expect_equal(observations()$Concentration, 2.8)
+  })
+})
+
 test_that("a carbamazepine schedule is refused, not shipped uninduced (interactions on)", {
   # CodeRabbit, PR #1350: the app passes antiseizureInteractions = TRUE to the
   # fit and the schedule, so carbamazepine (which induces its own clearance) is

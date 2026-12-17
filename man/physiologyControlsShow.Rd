@@ -4,7 +4,12 @@
 \alias{physiologyControlsShow}
 \title{Put settings on the Physiology panel's controls}
 \usage{
-physiologyControlsShow(session, settings, ieRatio = NULL)
+physiologyControlsShow(
+  session,
+  settings,
+  ieRatio = NULL,
+  international = internationalFromSession(session)
+)
 }
 \arguments{
 \item{session}{the Shiny session}
@@ -12,6 +17,9 @@ physiologyControlsShow(session, settings, ieRatio = NULL)
 \item{settings}{settings, as checkPhysiologyEvent() takes them}
 
 \item{ieRatio}{the I:E ratio to show, or NULL to leave it}
+
+\item{international}{TRUE where the haemoglobin slider is in g/L
+(R/internationalUnits.R)}
 }
 \description{
 What the panel stages until Apply: normal for Reset to normal, the

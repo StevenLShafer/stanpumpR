@@ -553,6 +553,31 @@ app_ui <- function() {
               bslib::accordion_panel(
                 "Graph Options",
                 icon = icon("sliders"),
+                # The units used outside the United States
+                # (R/internationalUnits.R; Shafer, 2026-12-16).  A display
+                # option: it changes what the plot, the hovers, the gas panels
+                # and the fields that ask for a laboratory value are labelled
+                # in, and nothing the engines compute.
+                fieldHelp(
+                  checkboxInput(
+                    inputId = INTERNATIONAL_UNITS_INPUT,
+                    label = INTERNATIONAL_UNITS_LABEL,
+                    value = FALSE
+                  ),
+                  paste(
+                    "Show the units most of the world uses instead of the",
+                    "United States': partial pressures in kPa rather than",
+                    "mmHg, so a carbon dioxide of 40 mmHg reads 5.3 kPa;",
+                    "concentrations as mg/L and \u00b5g/L, which are the same",
+                    "numbers as mcg/mL and ng/mL; serum creatinine in",
+                    "\u00b5mol/L, albumin and haemoglobin in g/L; and, for a",
+                    "drug whose concentration is reported in molar units,",
+                    "\u00b5mol/L or nmol/L. It changes only what is shown and",
+                    "what a field asks you to type: no model, parameter or",
+                    "simulation changes. Help: Units."
+                  ),
+                  placement = "right"
+                ),
                 selectInput("typical", "Show typical", c("<none>" = "none", "Mid", "Range"), selected = "Range"),
                 selectInput("normalization", "Normalize to", c("<none>" = NORMALIZE_NONE, "Peak plasma", "Peak effect site")),
                 lineTypeSelector(

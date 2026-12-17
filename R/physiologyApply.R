@@ -75,9 +75,13 @@ physiologyEventsAfterStart <- function(events)
 #' @param oldShunt TRUE for a link from before the shunt under anesthesia
 #'   (it records no SHUNT_BOOKMARK_RULE): without the tube its slider, hidden
 #'   then at 50% and never applied, is not a shunt the user chose
+#' @param international TRUE when the haemoglobin slider was labelled in g/L,
+#'   the unit used outside the United States (R/internationalUnits.R), so that
+#'   what it holds is read back in g/dL; read from the inputs themselves
 #' @returns settings, as checkPhysiologyEvent() returns them
 #' @keywords internal
-physiologyPanelSettingsFrom <- function(input, oldShunt = FALSE)
+physiologyPanelSettingsFrom <- function(input, oldShunt = FALSE,
+                                        international = internationalFromInput(input))
 {
   get <- function(id) tryCatch(input[[id]], error = function(e) NULL)
   p <- physiologyFromInputs(stats::setNames(
@@ -90,7 +94,10 @@ physiologyPanelSettingsFrom <- function(input, oldShunt = FALSE)
     temperature = bodyTemperatureFromInput(get("physiology_temperature")),
     altitude = altitudeFromInput(get("physiology_altitude")),
     endobronchial = as.numeric(tube),
-    haemoglobin = haemoglobinFromInput(get("physiology_haemoglobin")),
+    # The haemoglobin slider is in g/L where the units used outside the United
+    # States are on (R/internationalUnits.R); everything else reads g/dL
+    haemoglobin = haemoglobinFromInput(
+      labEntered(asScalarNumeric(get("physiology_haemoglobin")), "haemoglobin", international)),
     metabolism = metabolismFromInput(get("physiology_metabolism")),
     respiratoryQuotient = respiratoryQuotientFromInput(get("physiology_rq")),
     bicarbonate = bicarbonateFromInput(get("physiology_bicarbonate")),
@@ -152,8 +159,11 @@ physiologyEventRecord <- function(ET, time, settings)
 #' @param session the Shiny session
 #' @param settings settings, as checkPhysiologyEvent() takes them
 #' @param ieRatio the I:E ratio to show, or NULL to leave it
+#' @param international TRUE where the haemoglobin slider is in g/L
+#'   (R/internationalUnits.R)
 #' @keywords internal
-physiologyControlsShow <- function(session, settings, ieRatio = NULL)
+physiologyControlsShow <- function(session, settings, ieRatio = NULL,
+                                   international = internationalFromSession(session))
 {
   x <- checkPhysiologyEvent(settings)
   for (f in PHYSIOLOGY_FACTORS)
@@ -162,7 +172,18 @@ physiologyControlsShow <- function(session, settings, ieRatio = NULL)
   updateSliderInput(session, "physiology_altitude", value = x[["altitude"]])
   updateCheckboxInput(session, "endobronchialIntubation", value = x[["endobronchial"]] == 1)
   updateSliderInput(session, "physiology_shunt", value = 100 * x[["shunt"]])
-  updateSliderInput(session, "physiology_haemoglobin", value = x[["haemoglobin"]])
+  # In the unit the slider is in, with the range that unit takes, sent
+  # together so a value in g/L is never clamped to the g/dL range; and the
+  # tracker told, so the number is read in that unit when it comes back
+  # (internationalFieldTracker())
+  hb <- labUnit("haemoglobin", international)
+  hbValue <- labShown(x[["haemoglobin"]], "haemoglobin", international)
+  updateSliderInput(session, "physiology_haemoglobin",
+                    label = labLabel("Haemoglobin", "haemoglobin", international),
+                    min = HAEMOGLOBIN_MIN * hb$factor, max = HAEMOGLOBIN_MAX * hb$factor,
+                    step = if (isTRUE(international)) 5 else HAEMOGLOBIN_STEP,
+                    value = hbValue)
+  internationalFieldWritten(session, "physiology_haemoglobin", hbValue, international)
   updateSliderInput(session, "physiology_metabolism", value = x[["metabolism"]])
   updateSliderInput(session, "physiology_rq", value = x[["respiratoryQuotient"]])
   updateSliderInput(session, "physiology_bicarbonate", value = x[["bicarbonate"]])

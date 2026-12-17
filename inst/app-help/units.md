@@ -1,3 +1,33 @@
+## Units used outside the United States
+
+Graph Options' first box, **Units used outside the United States**, shows the units most of the world uses in place of the United States'. It changes only what is **shown**, and what a field asks you to type: no model, no parameter and no simulation changes, and the number already in a field is converted at the same moment, so ticking the box does not change the patient.
+
+| Quantity | United States | Elsewhere | 
+|---|---|---|
+| Partial pressure (PaO2, end-tidal and arterial CO2, barometric pressure) | mmHg | **kPa**: 1 mmHg = 0.133322 kPa, so 40 mmHg is 5.3 kPa and 100 mmHg is 13.3 kPa |
+| A concentration in mcg/mL | mcg/mL | **mg/L** — the same number |
+| A concentration in ng/mL | ng/mL | **µg/L** — the same number |
+| A concentration in pg/mL | pg/mL | **ng/L** — the same number |
+| An insulin or vasopressin concentration | mcU/mL | **mU/L** — the same number |
+| Serum creatinine | mg/dL | **µmol/L**: × 88.4, so 0.9 mg/dL is 80 µmol/L |
+| Serum albumin | g/dL | **g/L**: × 10 |
+| Hemoglobin | g/dL | **g/L**: × 10 |
+| Fibrinogen | mg/dL | **g/L**: ÷ 100 |
+| Bicarbonate | mEq/L | **mmol/L** — the same number for a monovalent ion |
+| Serum osmolality | mOsm/kg | **mmol/kg** — the same number |
+
+Where the two differ only in how they are written — mcg/mL and mg/L, ng/mL and µg/L, mEq/L and mmol/L of bicarbonate — the curve and its axis do not move: only the label changes. "mc" for micro is a United States convention; laboratories elsewhere write µ.
+
+**A molar concentration** needs the drug's molecular weight, and only a few drugs get one. A molar unit is shown for a drug where two things are both true: the weight was read in a source that says which moiety it belongs to (a label very often states the **salt's** weight, and the plotted analyte is usually the base), and there is published evidence the drug is actually reported in molar units somewhere. Today that is **carbamazepine, gabapentin, pregabalin, methotrexate, paclitaxel, quinidine and chloroquine**, each in µmol/L. Methotrexate is the one whose concentration is molar in United States practice too.
+
+Every other drug keeps its mass unit, written mg/L or µg/L. That is the right answer, not a gap: mg/L is what a laboratory outside the United States reports for propofol. Each drug's own page gives its unit.
+
+What the box does **not** convert: the dose table (a dose is prescribed in mass everywhere), the Drug Library and Drug Thresholds dialogs, the exported workbook and slide deck, and the Simulation and TCI APIs, whose unit names are a published contract. For a drug whose unit was only relabelled those agree with the plot anyway, the number being the same; for one of the seven molar drugs they do not.
+
+It reaches the gas panels and their shaded bands, the hovers, the Visualizer and its graphs, the [anesthesia machine screen](help:gas-engine-r), the measured levels of a [Bayesian update](help:models/bayesian) and the target of a [suggested schedule](help:models/tdm-schedule). A saved Visualizer run file always keeps mmHg and g/dL, so a run opens correctly whichever way the box is set. [GasEngineR](help:gas-engine-r) and TDMEngineR have the same box in their own panels, since neither has Graph Options. A shared link carries the setting; a new session starts with it unticked.
+
+A note on hemoglobin: g/L is used in most of the world, and **mmol/L** in the Netherlands, Denmark and Sweden (15 g/dL is 9.3 mmol/L). stanpumpR shows g/L.
+
 ## Patient covariates
 
 | Quantity | Entered as | Used internally | Conversion |
@@ -5,6 +35,8 @@
 | Age | years or months | years | 1 month = 1/12 year |
 | Weight | kg or lb | kg | 1 lb = 0.453592 kg |
 | Height | in or cm | cm | 1 in = 2.54 cm |
+
+Weight in pounds and height in inches have their own toggles beside the fields, so a clinician outside the United States simply leaves them in kg and cm; the Graph Options box does not touch them.
 
 ## Concentrations
 

@@ -4,7 +4,11 @@
 \alias{physiologyPanelSettingsFrom}
 \title{The Physiology panel's controls as a physiology event's settings}
 \usage{
-physiologyPanelSettingsFrom(input, oldShunt = FALSE)
+physiologyPanelSettingsFrom(
+  input,
+  oldShunt = FALSE,
+  international = internationalFromInput(input)
+)
 }
 \arguments{
 \item{input}{the inputs, as a list or the session's input (a link's
@@ -13,6 +17,10 @@ restored ones are untrusted: each is read by its own FromInput reader)}
 \item{oldShunt}{TRUE for a link from before the shunt under anesthesia
 (it records no SHUNT_BOOKMARK_RULE): without the tube its slider, hidden
 then at 50\% and never applied, is not a shunt the user chose}
+
+\item{international}{TRUE when the haemoglobin slider was labelled in g/L,
+the unit used outside the United States (R/internationalUnits.R), so that
+what it holds is read back in g/dL; read from the inputs themselves}
 }
 \value{
 settings, as checkPhysiologyEvent() returns them
