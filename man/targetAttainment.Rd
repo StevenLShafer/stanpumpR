@@ -19,6 +19,7 @@ targetAttainment(
   site = "Plasma",
   seed = TARGET_ATTAINMENT_SEED,
   verified = TRUE,
+  simulate = NULL,
   ...
 )
 }
@@ -45,6 +46,11 @@ plotted units}
 \item{seed}{the random seed, fixed so that a redraw does not move the answer}
 
 \item{verified}{whether to insist the variability was read in its source}
+
+\item{simulate}{how to get the drug's concentration at \code{times} for a named
+vector of parameter multipliers; by default built here from
+\code{simulateDrugsWithCovariates()}.  The app passes its own, so that the
+panel is computed from the same PK the plot draws (see the file header).}
 
 \item{...}{further covariates, passed to
 \code{simulateDrugsWithCovariates()}}

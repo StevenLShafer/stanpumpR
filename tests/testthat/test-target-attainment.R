@@ -181,3 +181,162 @@ test_that("the caller's random stream is put back", {
   expect_equal(do.call(targetAttainment, args)$probability,
                do.call(targetAttainment, args)$probability)
 })
+
+# ── The panel and the redose prompt ──────────────────────────────────────
+
+test_that("the panel's series name maps back to its drug exactly", {
+  expect_equal(targetAttainmentName("cefazolin"), "cefazolin target attainment")
+  # matched against the drugs given, so a drug is not read out of a name that
+  # merely ends in the panel's words
+  expect_equal(targetAttainmentSeriesDrug("cefazolin target attainment", "cefazolin"),
+               "cefazolin")
+  expect_true(is.na(targetAttainmentSeriesDrug("cefazolin", "cefazolin")))
+  expect_true(is.na(targetAttainmentSeriesDrug("vancomycin target attainment", "cefazolin")))
+  # and nothing is read out when no drug is given
+  expect_true(all(is.na(targetAttainmentSeriesDrug("cefazolin target attainment",
+                                                   character(0)))))
+})
+
+test_that("the control is relevant only for a drug whose variability was read", {
+  expect_equal(targetAttainmentCandidates(c("cefazolin", "propofol")), "cefazolin")
+  expect_length(targetAttainmentCandidates(c("propofol", "fentanyl")), 0)
+  expect_length(targetAttainmentCandidates(character(0)), 0)
+  # the Graph Option follows it
+  expect_true(relevantFields("cefazolin", plotted = "cefazolin")[["showTargetAttainment"]])
+  expect_false(relevantFields("propofol", plotted = "propofol")[["showTargetAttainment"]])
+  # a drug in the table but not drawn does not bring the control
+  expect_false(relevantFields("cefazolin", plotted = character(0))[["showTargetAttainment"]])
+})
+
+test_that("a drug individualized from measured levels is refused", {
+  # the posterior is narrower than omega, so sampling the published
+  # between-patient variability about it would overstate the spread; the
+  # credible band of an individualized drug is step 5 of the review
+  X <- getDrugPK("cefazolin", 70, 170, 35, "male", getDrugDefaults("cefazolin"))
+  expect_null(targetAttainmentProblem("cefazolin", X))
+  Xi <- getDrugPK("cefazolin", 70, 170, 35, "male", getDrugDefaults("cefazolin"),
+                  individual = list(clearance = 1.3, volume = 0.9))
+  expect_match(targetAttainmentProblem("cefazolin", Xi), "individualized")
+})
+
+test_that("a drug with no threshold has nothing to be above", {
+  X <- getDrugPK("cefazolin", 70, 170, 35, "male", getDrugDefaults("cefazolin"))
+  expect_equal(targetAttainmentTarget(X), 2)
+  X$endCe <- 0
+  expect_null(targetAttainmentTarget(X))
+  expect_match(targetAttainmentProblem("cefazolin", X), "no threshold")
+})
+
+test_that("the crossing time is rounded down, never up", {
+  # the crossing is a Monte-Carlo estimate and much noisier than the
+  # probability, so the prompt must not name a time at which the share is
+  # still being held
+  expect_equal(targetAttainmentRoundedTime(193.4), 190)
+  expect_equal(targetAttainmentRoundedTime(195), 195)
+  expect_equal(targetAttainmentRoundedTime(2), 0)
+  expect_true(is.na(targetAttainmentRoundedTime(NA_real_)))
+  expect_true(is.na(targetAttainmentRoundedTime(NA)))
+})
+
+test_that("the prompt says the share, the threshold and what it leaves out", {
+  m <- targetAttainmentMessage("cefazolin", "3.2 hours", 2, "mcg/ml")
+  expect_match(m, "Redose cefazolin")
+  expect_match(m, "by 3.2 hours")
+  expect_match(m, "95%")
+  expect_match(m, "2 mcg/ml")
+  # it admits what it leaves out, because almost no source publishes a
+  # between-occasion variability and the share is therefore optimistic
+  expect_match(m, "between-occasion")
+  expect_match(m, "optimistic")
+  # at time 0 it does not say "by 0"
+  expect_match(targetAttainmentMessage("cefazolin", NULL, 2, "mcg/ml"), "from the start")
+})
+
+test_that("the `simulate` hook gives the same answer as the default path", {
+  # the app passes its own `simulate` so that the panel is computed from the
+  # PK the plot draws; a hook that does what the default does must give the
+  # identical answer, or the app's panel and a script's number would differ
+  times <- c(0, 60, 120, 180, 240)
+  args <- list(dose = cefazolinDose(0), events = noEvents, weight = 70,
+               height = 170, age = 35, sex = "male", maximum = 240,
+               drug = "cefazolin", target = 2, times = times, n = 8,
+               creatinine = 0.9)
+  plain <- do.call(targetAttainment, args)
+  mine <- function(multipliers) {
+    s <- withOutputTimes(times, simulateDrugsWithCovariates(
+      dose = args$dose, events = args$events, weight = 70, height = 170,
+      age = 35, sex = "male", maximum = 240, plotRecovery = FALSE,
+      creatinine = 0.9, pkMultipliers = list(cefazolin = multipliers)))
+    s[["cefazolin"]]$wide$Plasma[match(times, s[["cefazolin"]]$wide$Time)]
+  }
+  hooked <- do.call(targetAttainment, c(args, list(simulate = mine)))
+  expect_equal(hooked$probability, plain$probability)
+  expect_equal(hooked$p50, plain$p50)
+  # and the hook's caller need not have the drug in a dose table of its own:
+  # it has already built the drug itself
+  expect_equal(do.call(targetAttainment,
+                       c(args[setdiff(names(args), "dose")],
+                         list(dose = cefazolinDose(0, mg = 0), simulate = mine)))$probability,
+               plain$probability)
+})
+
+test_that("the panel is drawn under its drug, banded at the share held to", {
+  times <- seq(0, 480, by = 20)
+  pta <- targetAttainment(cefazolinDose(c(0, 240)), noEvents, 70, 170, 35, "male",
+                          480, "cefazolin", target = 2, times = times, n = 20,
+                          creatinine = 0.9)
+  sims <- simulateDrugsWithCovariates(
+    dose = cefazolinDose(c(0, 240)), events = noEvents, weight = 70, height = 170,
+    age = 35, sex = "male", maximum = 480, plotRecovery = FALSE, creatinine = 0.9)
+  plotOne <- function(normalization = NORMALIZE_NONE, typical = "Range")
+    simulationPlot(drugs = sims, events = noEvents,
+                   drugDefaults = getDrugDefaults("cefazolin"),
+                   eventDefaults = getEventDefaults(),
+                   xBreaks = seq(0, 480, 60), xLabels = seq(0, 480, 60),
+                   xMinimum = 0, xMaximum = 480, typical = typical,
+                   normalization = normalization,
+                   targetAttainment = list(cefazolin = pta))
+  p <- plotOne()
+  wraps <- unique(as.character(p$plotResults$Wrap))
+  panel <- grep("target attainment", wraps, value = TRUE)
+  expect_length(panel, 1)
+  expect_match(panel, TARGET_ATTAINMENT_UNITS, fixed = TRUE)
+  # directly under the drug's own panel
+  expect_equal(which(wraps == panel), which(grepl("^cefazolin\n", wraps)) + 1)
+  # the series is the probability in per cent
+  rows <- p$plotResults[as.character(p$plotResults$Wrap) == panel, ]
+  expect_equal(rows$Y, 100 * pta$probability[pta$Time %in% rows$Time])
+  expect_true(all(rows$Y >= 0 & rows$Y <= 100))
+  # the band is the share held to, up to 100%, in both band modes: a stated
+  # range, not 5% about a typical value
+  bandOf <- function(plot) {
+    for (layer in plot$plotObject$layers) {
+      d <- layer$data
+      if (!is.data.frame(d) || !"ymin" %in% names(d) || !"Wrap" %in% names(d)) next
+      hit <- d[as.character(d$Wrap) == panel, , drop = FALSE]
+      if (nrow(hit) > 0) return(unlist(hit[1, c("ymin", "ymax")]))
+    }
+    NULL
+  }
+  expect_equal(unname(bandOf(p)), TARGET_ATTAINMENT_BAND)
+  expect_equal(unname(bandOf(plotOne(typical = "Mid"))), TARGET_ATTAINMENT_BAND)
+  # the panel is anchored 0 to 100, so the band is not stretched to the
+  # probabilities reached
+  blank <- NULL
+  for (layer in p$plotObject$layers) {
+    d <- layer$data
+    if (is.data.frame(d) && identical(names(d), c("Wrap", "Y")))
+      blank <- d[as.character(d$Wrap) == panel, ]
+  }
+  expect_true(100 %in% blank$Y)
+  # and nothing is drawn under normalization
+  for (n in setdiff(PLOT_NORMALIZATIONS, NORMALIZE_NONE))
+    expect_false(any(grepl("target attainment",
+                           as.character(plotOne(normalization = n)$plotResults$Wrap))))
+})
+
+test_that("a teaching scenario never loads the panel on", {
+  # it costs a simulation per sampled patient, so a scenario about something
+  # else must not make its page take half a minute to draw
+  expect_false(helpScenarioDefaultOptions()$showTargetAttainment)
+})

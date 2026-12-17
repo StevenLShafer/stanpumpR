@@ -126,7 +126,11 @@ Three things to know before using it.
 - **It needs the drug's published variability, and most drugs do not yet have it.** `targetAttainmentProblem(drug)` says why a drug cannot be computed. Only a value read in its own source is used; `inst/extdata/pkVariability.csv` records them, and cefazolin's came from Table 3 of Komatsu 2024.
 - **It is a little optimistic**, because almost no paper publishes between-occasion variability, so the only spread it can include is between patients. It deliberately leaves out the residual error, which is the error of a *measurement* and does not change whether the patient's true concentration is above the MIC.
 
-One sample costs about 0.15 seconds, so the default 400 take about a minute.
+One sample costs about 0.067 seconds for a two-compartment drug over an eight-hour plot, so the default 400 take about 27 seconds. The crossing time is much noisier than the probability, because near the crossing the probability curve is nearly flat: the same cefazolin regimen gave 183, 215, 191 and 195 minutes at 50, 100, 200 and 400 samples, so report it rounded, not to the minute.
+
+The app draws the same calculation as a panel under the drug: Graph Options -> **Probability of target attainment**, which also says above the plot when a redose is needed. There the target is the drug's own threshold, the one *Time until threshold* uses, so an isolate's own MIC set under **Settings -> Drug Thresholds** moves it. See [Antibiotics: the MIC line and the MBC band](help:models/antibiotics).
+
+To put it on a plot of your own, pass `simulate`: a function of the parameter multipliers that returns the drug's concentration at `times` through whatever path you already use. The app passes one so that the panel is computed from the PK the plot draws rather than from a model re-derived beside it.
 
 ## The drug library
 

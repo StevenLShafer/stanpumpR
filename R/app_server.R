@@ -3151,6 +3151,137 @@ app_server <- function(input, output, session) {
   })
   output$effectDrawn <- reactive(effectDrawn())
   outputOptions(output, "effectDrawn", suspendWhenHidden = FALSE)
+
+  # The probability of target attainment (R/targetAttainment.R; Steven L.
+  # Shafer, 2026-12-17: "show the probability of target attainment and prompt
+  # for redoses").  The drugs it can be computed for: those given a dose above
+  # 0 whose published between-patient variability has been read in its source
+  # and whose structure takes per-parameter multipliers
+  # (targetAttainmentProblem()).  A drug the antiseizure interactions change is
+  # left out while they are on: a sample would have to carry every interacting
+  # drug with it, so the panel would disagree with the curve above it.  No drug
+  # with a read variability is such a victim today; the gate is here so that one
+  # added later cannot be drawn wrongly in silence.
+  targetAttainmentDrugs <- reactive({
+    entries <- tryCatch(drugs(), error = function(e) NULL)
+    if (is.null(entries) || length(entries) == 0) return(character(0))
+    given <- positiveDoseDrugs(tryCatch(doseTableClean(), error = function(e) NULL))
+    victims <- if (isTRUE(antiseizureInteractions())) asmInteractionVictims() else character(0)
+    candidates <- intersect(names(entries), given)
+    candidates <- setdiff(candidates, victims)
+    candidates[vapply(candidates, function(d)
+      is.null(targetAttainmentProblem(d, entries[[d]])), logical(1))]
+  })
+
+  # Whether the panels are drawn: the option ticked, no normalization
+  # (simulationPlot() drops them under it) and a drug that can be computed, as
+  # the tolerance and % effect panels are decided
+  targetAttainmentDrawn <- reactive({
+    isTRUE(input$showTargetAttainment) &&
+      identical(normalizationInput(), NORMALIZE_NONE) &&
+      length(targetAttainmentDrugs()) > 0
+  })
+  output$targetAttainmentDrawn <- reactive(targetAttainmentDrawn())
+  outputOptions(output, "targetAttainmentDrawn", suspendWhenHidden = FALSE)
+
+  # The runs of the last draw, reused for any drug whose inputs have not
+  # changed.  A plain variable, as bayesFitCache and ivSimulationCache are.
+  # THIS CACHE IS NOT OPTIONAL: one run is TARGET_ATTAINMENT_SAMPLES
+  # simulations, measured at 27 s for cefazolin, so without it every redraw --
+  # a line type, the Log Y box, a hover -- would pay for it again.
+  targetAttainmentCache <- list()
+
+  targetAttainmentRuns <- reactive({
+    if (!targetAttainmentDrawn()) return(list())
+    profileCode({
+      eligible <- targetAttainmentDrugs()
+      entries <- drugs()
+      DT <- doseTableClean()
+      ET <- eventTableClean()
+      maximum <- simulationMaximum()
+      minimum <- max(0, min(plotMinimum(), maximum))
+      times <- sort(unique(seq(minimum, maximum,
+                               length.out = TARGET_ATTAINMENT_PANEL_TIMES)))
+      # One sample's concentration, through the app's own PK path, so that the
+      # panel is computed from the drug the plot draws rather than from a model
+      # re-derived beside it (the `simulate` hook, see R/targetAttainment.R).
+      # The same shape as the Bayesian fit's predict(): drugPK() for the
+      # candidate, processdoseTable() for its curve, read at the output times.
+      # A function of its own, not a closure written inside the loop below,
+      # so that every value it reads is forced as an argument rather than
+      # captured from a variable the loop goes on changing.
+      sampler <- function(drug, DTsub) {
+        force(drug); force(DTsub)
+        function(multipliers) {
+          candidate <- drugPK(
+            DTsub,
+            individual = stats::setNames(
+              list(list(clearance = 1, volume = 1, parameters = multipliers)), drug))
+          if (is.null(candidate[[drug]])) return(rep(NA_real_, length(times)))
+          out <- withOutputTimes(times, processdoseTable(
+            DTsub, ET, candidate, maximum, FALSE))
+          wide <- out[[drug]]$wide
+          if (is.null(wide) || nrow(wide) == 0) return(rep(NA_real_, length(times)))
+          at <- match(times, wide$Time)
+          values <- wide$Plasma[at]
+          if (anyNA(at))
+            values[is.na(at)] <- stats::approx(wide$Time, wide$Plasma,
+                                               times[is.na(at)])$y
+          values
+        }
+      }
+      runs <- list()
+      for (drug in eligible) {
+        entry <- entries[[drug]]
+        target <- targetAttainmentTarget(entry)
+        if (is.null(target)) next
+        DTsub <- DT[DT$Drug == drug, , drop = FALSE]
+        key <- list(key = simulationKey(entry, DTsub, ET, maximum, FALSE, minimum),
+                    target = target, times = times, n = TARGET_ATTAINMENT_SAMPLES,
+                    omega = pkVariabilityOmega(drug))
+        if (!is.null(targetAttainmentCache[[drug]]) &&
+            identical(targetAttainmentCache[[drug]]$key, key)) {
+          runs[[drug]] <- targetAttainmentCache[[drug]]$pta
+          next
+        }
+        pta <- tryCatch(
+          targetAttainment(dose = DTsub, events = ET, weight = weight(),
+                           height = height(), age = age(), sex = sex(),
+                           maximum = maximum, drug = drug, target = target,
+                           times = times, simulate = sampler(drug, DTsub)),
+          error = function(e) NULL)
+        if (is.null(pta)) next
+        targetAttainmentCache[[drug]] <<- list(key = key, pta = pta)
+        runs[[drug]] <- pta
+      }
+      # Only the drugs still drawn, so the cache cannot grow without bound
+      targetAttainmentCache <<-
+        targetAttainmentCache[intersect(names(targetAttainmentCache), eligible)]
+      runs
+    }, name = "targetAttainmentRuns() reactive")
+  })
+
+  # The redose prompt: the first time a drug's share falls below
+  # TARGET_ATTAINMENT_PROBABILITY after reaching it, said above the plot.
+  # Only before a hypoxia stop, past which nothing is simulated.
+  targetAttainmentNotice <- reactive({
+    runs <- tryCatch(targetAttainmentRuns(), error = function(e) NULL)
+    if (length(runs) == 0) return(NULL)
+    stop <- tryCatch(hypoxiaStop(), error = function(e) NULL)
+    entries <- tryCatch(drugs(), error = function(e) list())
+    out <- character(0)
+    for (drug in names(runs)) {
+      when <- targetAttainmentShortfall(runs[[drug]])
+      if (!is.finite(when)) next
+      if (!is.null(stop) && when >= stop) next
+      rounded <- targetAttainmentRoundedTime(when)
+      out <- c(out, targetAttainmentMessage(
+        drug, noticeTime(rounded), attr(runs[[drug]], "target"),
+        plottedUnitText(entries[[drug]]$Concentration.Units, drug)))
+    }
+    if (length(out) == 0) NULL else out
+  })
+
   typicalInput <- reactive(choiceOf(input$typical, PLOT_TYPICAL_CHOICES, "Range"))
   linetypes <- reactive({
     setLinetypes(normalizationInput(),
@@ -3209,9 +3340,13 @@ app_server <- function(input, output, session) {
       plotAdaptation         <- adaptationDrawn()
       # % effect panels (R/pdEffect.R)
       plotEffect             <- effectDrawn()
+      # The probability of target attainment (R/targetAttainment.R): already
+      # computed and cached, one data frame per drug
+      attainment             <- targetAttainmentRuns()
       logY                   <- isTRUE(input$logY)
       if (plotRecovery() || plotMEACOverlay() || plotEvents || plotInteraction ||
-          plotAdaptation || plotEffect || !is.null(opioidReceptor)) logY <- FALSE
+          plotAdaptation || plotEffect || length(attainment) > 0 ||
+          !is.null(opioidReceptor)) logY <- FALSE
 
       plasmaLinetype <- linetypes()$plasmaLinetype
       effectsiteLinetype <- linetypes()$effectsiteLinetype
@@ -3239,6 +3374,7 @@ app_server <- function(input, output, session) {
         plotCompartments = isTRUE(input$showCompartments),
         plotAdaptation = plotAdaptation,
         plotEffect = plotEffect,
+        targetAttainment = attainment,
         typical = typical,
         logY = logY,
         yAxisHeight = input$yaxisHeight,
@@ -3544,13 +3680,20 @@ app_server <- function(input, output, session) {
                         pediatricScalingDrugs(bayesUpdate()$drugs, doseTableClean())),
                       error = function(e) NULL)
     blankLines <- tryCatch(blankLinesNotice(), error = function(e) NULL)
+    # The redose prompt (R/targetAttainment.R; Shafer, 2026-12-17), one line
+    # per drug that stops holding its threshold
+    redose <- tryCatch(targetAttainmentNotice(), error = function(e) NULL)
     if (is.null(notice) && is.null(delivery) && is.null(awake) && is.null(child) &&
-        is.null(blankLines))
+        is.null(blankLines) && is.null(redose))
       return(NULL)
     tagList(
       if (!is.null(blankLines))
         div(class = "alert alert-info m-2 p-2", role = "alert",
             id = "blankLinesNotice", blankLines),
+      if (!is.null(redose))
+        div(class = "alert alert-info m-2 p-2", role = "alert",
+            id = "targetAttainmentNotice",
+            lapply(redose, function(line) div(line))),
       if (!is.null(child))
         div(class = "alert alert-warning m-2 p-2", role = "alert",
             id = "pediatricScalingNotice", child),
@@ -3759,6 +3902,31 @@ app_server <- function(input, output, session) {
                " ", shownConc$label)
       return(paste0("Time: ", hoverTime(e$x), ", ", drug, ": ", signif(effect, 3), " ",
                     PD_EFFECT_UNITS, conc))
+    }
+
+    # A target attainment panel (R/targetAttainment.R): the share above the
+    # threshold, the threshold it is above, and the middle 90% of the sampled
+    # patients' concentrations at that moment, so the spread behind the share
+    # is in view.
+    attained <- targetAttainmentSeriesDrug(drug, names(targetAttainmentRuns()))
+    if (!is.na(attained))
+    {
+      pta <- targetAttainmentRuns()[[attained]]
+      if (is.null(pta) || nrow(pta) < 2) return(NULL)
+      entry <- drugs()[[attained]]
+      at <- function(column)
+        stats::approx(pta$Time, pta[[column]], e$x, rule = 2, ties = mean)$y
+      # in the drug's own unit, or outside the United States in the unit its
+      # own panel shows (internationalConcentration())
+      shown <- if (isTRUE(unitsOutsideUS()))
+        internationalConcentration(entry$Concentration.Units, attained, TRUE)
+      else list(label = plottedUnitText(entry$Concentration.Units, attained), factor = 1)
+      return(paste0(
+        "Time: ", hoverTime(e$x), ", ", attained, ": ",
+        signif(100 * at("probability"), 3), "% at or above ",
+        signif(attr(pta, "target") * shown$factor, 3), " ", shown$label,
+        ", middle 90% ", signif(at("p05") * shown$factor, 3), " to ",
+        signif(at("p95") * shown$factor, 3)))
     }
 
     # A TCI rate panel: report the pump rate in force at that moment, and the
@@ -3974,6 +4142,10 @@ app_server <- function(input, output, session) {
       # And on its % effect panel (R/pdEffect.R)
       effected <- pdEffectSeriesDrug(drug)
       if (!is.na(effected)) drug <- effected
+      # And on its target attainment panel (R/targetAttainment.R), which is
+      # where a clinician reading a redose prompt reaches for the dose dialog
+      attained <- targetAttainmentSeriesDrug(drug, names(targetAttainmentRuns()))
+      if (!is.na(attained)) drug <- attained
       drug <- alternativeModelParent(drug)
       # And a click on a metabolite that is only ever formed (no dose units)
       # on the drug that forms it

@@ -48,12 +48,32 @@
 #
 # WHAT IT COSTS
 # =============
-# One sample is a PK rebuild and a simulation, about 0.15 s for a two-
-# compartment drug, three quarters of which is assembling the PK data frame
-# rather than solving the model.  TARGET_ATTAINMENT_SAMPLES (400) is therefore
-# about a minute, which is why no reactive output calls this on every redraw.
-# A caller that wants it on the plot must cache it on a key, as
-# processdoseTable() caches a simulation.
+# One sample is a PK rebuild and a simulation: measured here on 2026-12-17,
+# 0.067 s for cefazolin over an 8-hour plot at 200 output times, of which the
+# getDrugPK() rebuild is 0.028 s and the rest is the simulation and the dose
+# table.  TARGET_ATTAINMENT_SAMPLES (400) is therefore about 27 s, which is why
+# no reactive output calls this on every redraw.  A caller that wants it on the
+# plot must cache it on a key, as processdoseTable() caches a simulation; the
+# app does (targetAttainmentRuns() in app_server.R), and the page's Working
+# cover carries the wait.
+#
+# The crossing time is much noisier than the probability, because near the
+# crossing the probability curve is nearly flat: at n = 50, 100, 200 and 400 the
+# same cefazolin regimen gave 183, 215, 191 and 193 minutes.  So a caller
+# reports it rounded, not to the minute.
+#
+# `simulate` IS THE HOOK THE APP USES
+# ===================================
+# By default this function builds the patient's drug itself, through
+# simulateDrugsWithCovariates(), which is what a script wants: give it a dose
+# table and a patient and it answers.  The app already holds the drug's PK --
+# with its covariates, its physiology and, where the antiseizure interactions
+# are on, its interactions -- and must not re-derive it, because a panel whose
+# median disagreed with the curve above it would read as a defect.  So it passes
+# `simulate`, a function of the multipliers that returns the drug's
+# concentration at `times` through its own path.  Whatever builds it, the
+# multipliers go through individualizeModel(), the Simulation API's
+# pkMultipliers path, and nothing here re-derives a concentration.
 # -----------------------------------------------------------------------------
 
 #' Why a drug cannot have its target attainment computed
@@ -73,8 +93,35 @@ targetAttainmentProblem <- function(drug, X = NULL, verified = TRUE)
   if (!is.null(X)) {
     problem <- pkParameterProblem(X)
     if (!is.null(problem)) return(problem)
+    # A drug whose measured levels have moved its parameters is no longer a
+    # draw from the population: its posterior is narrower than omega, so
+    # sampling the published between-patient variability about it would
+    # overstate the spread.  The credible band of an individualized drug is
+    # step 5 of docs/bayesian-tdm-review.md (the Laplace approximation to the
+    # Bayesian objective's curvature), not this.
+    if (!is.null(X[["individual", exact = TRUE]]))
+      return("its parameters have been individualized from measured concentrations, which this a priori calculation cannot use")
+    if (!isTRUE(X$endCe > 0))
+      return("it has no threshold to stay above")
   }
   NULL
+}
+
+#' The threshold a drug's target attainment is computed against
+#'
+#' The drug's own threshold (`endCe`), the one the time-until-threshold line
+#' uses, in the drug's plotted units: for an antibiotic, free drug at the MIC
+#' of its main organism (\code{antibioticMicTable()}), which is what the
+#' clinician edits in the Drug Thresholds dialog.  There is deliberately no
+#' target of its own: one threshold, one dialog.
+#'
+#' @param X the drug's PK entry
+#' @returns the threshold, or NULL where the drug has none
+#' @keywords internal
+targetAttainmentTarget <- function(X)
+{
+  if (is.null(X) || !isTRUE(X$endCe > 0)) return(NULL)
+  as.numeric(X$endCe)
 }
 
 #' The probability of target attainment over a regimen
@@ -97,6 +144,10 @@ targetAttainmentProblem <- function(drug, X = NULL, verified = TRUE)
 #' @param site the series to read, "Plasma" (the default) or "Effect Site"
 #' @param seed the random seed, fixed so that a redraw does not move the answer
 #' @param verified whether to insist the variability was read in its source
+#' @param simulate how to get the drug's concentration at `times` for a named
+#'   vector of parameter multipliers; by default built here from
+#'   \code{simulateDrugsWithCovariates()}.  The app passes its own, so that the
+#'   panel is computed from the same PK the plot draws (see the file header).
 #' @param ... further covariates, passed to
 #'   \code{simulateDrugsWithCovariates()}
 #' @returns a data frame of Time, probability, and the 5th, 50th and 95th
@@ -107,11 +158,12 @@ targetAttainmentProblem <- function(drug, X = NULL, verified = TRUE)
 targetAttainment <- function(dose, events, weight, height, age, sex, maximum,
                              drug, target, times = NULL,
                              n = TARGET_ATTAINMENT_SAMPLES, site = "Plasma",
-                             seed = TARGET_ATTAINMENT_SEED, verified = TRUE, ...)
+                             seed = TARGET_ATTAINMENT_SEED, verified = TRUE,
+                             simulate = NULL, ...)
 {
   if (!is.numeric(target) || length(target) != 1 || !is.finite(target) || target <= 0)
     stop("targetAttainment() needs one positive finite target concentration.")
-  if (!drug %in% dose$Drug)
+  if (is.null(simulate) && !drug %in% dose$Drug)
     stop("targetAttainment(): ", drug, " is not in the dose table.")
   omega <- pkVariabilityOmega(drug, verified)
   if (is.null(omega)) return(NULL)
@@ -119,35 +171,39 @@ targetAttainment <- function(dose, events, weight, height, age, sex, maximum,
     times <- seq(0, maximum, length.out = TARGET_ATTAINMENT_TIMES)
   times <- sort(unique(as.numeric(times)))
 
-  simulate <- function(multipliers) {
-    s <- withOutputTimes(times, simulateDrugsWithCovariates(
-      dose = dose, events = events, weight = weight, height = height,
-      age = age, sex = sex, maximum = maximum, plotRecovery = FALSE,
-      pkMultipliers = if (is.null(multipliers)) NULL
-                      else stats::setNames(list(multipliers), drug), ...))
-    entry <- s[[drug]]
-    if (is.null(entry)) stop("targetAttainment(): ", drug, " was not simulated.")
-    if (!site %in% colnames(entry$wide))
-      stop("targetAttainment(): ", drug, " has no ", site, " series.")
-    i <- match(times, entry$wide$Time)
-    if (anyNA(i))
-      stop("targetAttainment(): the simulation did not return every output time.")
-    entry$wide[[site]][i]
-  }
+  if (is.null(simulate)) {
+    simulate <- function(multipliers) {
+      s <- withOutputTimes(times, simulateDrugsWithCovariates(
+        dose = dose, events = events, weight = weight, height = height,
+        age = age, sex = sex, maximum = maximum, plotRecovery = FALSE,
+        pkMultipliers = if (is.null(multipliers)) NULL
+                        else stats::setNames(list(multipliers), drug), ...))
+      entry <- s[[drug]]
+      if (is.null(entry)) stop("targetAttainment(): ", drug, " was not simulated.")
+      if (!site %in% colnames(entry$wide))
+        stop("targetAttainment(): ", drug, " has no ", site, " series.")
+      i <- match(times, entry$wide$Time)
+      if (anyNA(i))
+        stop("targetAttainment(): the simulation did not return every output time.")
+      entry$wide[[site]][i]
+    }
 
-  # Whether the drug's structure can take per-parameter multipliers at all.
-  # getDrugPK() refuses them itself for an ineligible drug, with the same
-  # reason; this asks first so that a caller gets NULL and a sentence rather
-  # than an error.  The structural blocks pkParameterProblem() looks at (a
-  # transit chain, saturable elimination, a metabolite, parallel systems) are
-  # properties of the model, not of the patient, so the covariates are left at
-  # their defaults here deliberately: the answer does not depend on them, and
-  # passing `...` through would require this function's covariate arguments to
-  # track getDrugPK()'s rather than simulateDrugsWithCovariates()'.
-  problem <- targetAttainmentProblem(
-    drug, getDrugPK(drug, weight, height, age, sex, getDrugDefaults(drug)),
-    verified)
-  if (!is.null(problem)) return(NULL)
+    # Whether the drug's structure can take per-parameter multipliers at all.
+    # getDrugPK() refuses them itself for an ineligible drug, with the same
+    # reason; this asks first so that a caller gets NULL and a sentence rather
+    # than an error.  The structural blocks pkParameterProblem() looks at (a
+    # transit chain, saturable elimination, a metabolite, parallel systems) are
+    # properties of the model, not of the patient, so the covariates are left
+    # at their defaults here deliberately: the answer does not depend on them,
+    # and passing `...` through would require this function's covariate
+    # arguments to track getDrugPK()'s rather than
+    # simulateDrugsWithCovariates()'.  A caller that supplies `simulate` has
+    # the built PK itself and asks targetAttainmentProblem() with it.
+    problem <- targetAttainmentProblem(
+      drug, getDrugPK(drug, weight, height, age, sex, getDrugDefaults(drug)),
+      verified)
+    if (!is.null(problem)) return(NULL)
+  }
 
   # A fixed seed, so that two identical redraws cannot give two different
   # probabilities, but the caller's own random stream is put back: an exported
@@ -201,4 +257,101 @@ targetAttainmentShortfall <- function(pta, probability = TARGET_ATTAINMENT_PROBA
   after <- which(pta$probability < probability & seq_len(nrow(pta)) > reached[1])
   if (length(after) == 0) return(NA_real_)
   pta$Time[after[1]]
+}
+
+# ── The panel and the redose prompt ──────────────────────────────────────
+#
+# Graph Options -> "Probability of target attainment" adds, under each drawn
+# drug that can be computed, a panel "<drug> target attainment" in
+# TARGET_ATTAINMENT_UNITS, 0 to 100%, with a band from
+# TARGET_ATTAINMENT_PROBABILITY to 100% (the "where you want to be" band, as
+# the SpO2 panel's is).  Unlike % MEAC, the tolerance panel and % effect, this
+# one is NOT read off the drug's own simulated curve: it needs a simulation per
+# sampled patient, which is why it is cached on a key in app_server.R and why it
+# is off by default.
+#
+# The redose prompt is a notice above the plot at targetAttainmentShortfall(),
+# the first time the share falls below the probability after reaching it.
+
+#' The panel's series name for a drug
+#' @param drug a drug name
+#' @keywords internal
+targetAttainmentName <- function(drug)
+{
+  paste(drug, TARGET_ATTAINMENT_PANEL)
+}
+
+#' The drugs whose target attainment could be computed
+#'
+#' Those whose published between-patient variability has been read in its
+#' source.  Whether a drug's STRUCTURE takes per-parameter multipliers needs
+#' its built PK (\code{targetAttainmentProblem()}), so this is the test for a
+#' control's relevance, not for drawing a panel.
+#'
+#' @param drugs drug names
+#' @keywords internal
+targetAttainmentCandidates <- function(drugs)
+{
+  drugs <- unique(as.character(drugs))
+  drugs <- drugs[!is.na(drugs) & nzchar(drugs)]
+  drugs[vapply(drugs, function(d) !is.null(pkVariabilityOmega(d)), logical(1))]
+}
+
+#' The drug behind a target attainment panel's series name
+#'
+#' Matched against the drugs given, so a drug whose own name happens to end in
+#' the panel's words is not mistaken for a panel.
+#'
+#' @param series series names, e.g. "cefazolin target attainment"
+#' @param drugs the drug names to match against
+#' @returns the drug for each, NA where the name is not such a panel's
+#' @keywords internal
+targetAttainmentSeriesDrug <- function(series, drugs)
+{
+  drugs <- unique(as.character(drugs))
+  drugs <- drugs[!is.na(drugs) & nzchar(drugs)]
+  if (length(drugs) == 0) return(rep(NA_character_, length(series)))
+  drugs[match(as.character(series), targetAttainmentName(drugs))]
+}
+
+#' What the app says when a regimen stops holding the target
+#'
+#' The redose prompt (Steven L. Shafer, 2026-12-17: "show the probability of
+#' target attainment and prompt for redoses").  It says the share, the
+#' threshold and its units, so the clinician can see what is being held and in
+#' what, and it says that the figure leaves between-occasion variability out,
+#' because almost no source publishes one and the probability is therefore a
+#' little optimistic (see this file's header).
+#'
+#' @param drug the drug
+#' @param time the crossing, as the plot shows time (text), or NULL at time 0
+#' @param target the threshold
+#' @param units the drug's concentration units, as the panel shows them
+#' @param probability the share held to
+#' @keywords internal
+targetAttainmentMessage <- function(drug, time = NULL, target, units,
+                                    probability = TARGET_ATTAINMENT_PROBABILITY)
+{
+  when <- if (is.null(time)) "from the start" else paste("by", time)
+  paste0(
+    "Redose ", drug, ": ", when, " fewer than ", round(100 * probability),
+    "% of patients like this one are still at or above ", signif(target, 3), " ",
+    units, ". The share is computed from the published between-patient ",
+    "variability of this drug's own model, with no measured concentration and ",
+    "no between-occasion variability, so it is a little optimistic."
+  )
+}
+
+#' A crossing time rounded as the prompt reports it
+#'
+#' TARGET_ATTAINMENT_ROUNDING minutes, down, so the prompt never names a time
+#' at which the share is still being held.  The crossing is a Monte-Carlo
+#' estimate and much noisier than the probability itself.
+#'
+#' @param time minutes, or NA
+#' @keywords internal
+targetAttainmentRoundedTime <- function(time)
+{
+  if (length(time) != 1 || !is.finite(time)) return(time)
+  max(0, floor(time / TARGET_ATTAINMENT_ROUNDING) * TARGET_ATTAINMENT_ROUNDING)
 }
