@@ -141,56 +141,62 @@
 # child and infant are extrapolation, evaluated only because every model in
 # the library is tabulated at them.
 #
-# THE PHYSIOLOGY SLIDERS DO NOT REACH THIS ENTRY (2026-12-17)
-# ==========================================================
-# physiologyUnsupported() refuses any model carrying an X$metabolite, so this
-# entry has no row in inst/extdata/physiologyParameters.csv and the panel
-# lists it under "Not changed (no physiology data yet)" (physiologyNote()).
-# The reason is arithmetical and, for this drug, exact: applyPhysiology()
-# scales each set's cl1 and v1 but not X$metabolite$kFormation, and here
-# kFormation IS the parent's whole k10 (cl1/v1, all of the parent's
-# elimination being formation).  Left unscaled beside a scaled k10, the
-# formation flux at steady state becomes the dose rate x v1Factor / clFactor,
-# so halving the liver would form desethylamiodarone at twice the rate
-# amiodarone is given -- mass made from nothing, which is what the refusal
-# guards against.
+# THE PHYSIOLOGY SLIDERS (2026-12-17)
+# ==================================
+# Both this entry and desethylamiodarone have rows in
+# inst/extdata/physiologyParameters.csv, wholly hepatic (fraction_renal 0,
+# fraction_hepatic 1): renal excretion of unchanged amiodarone is negligible,
+# renal impairment does not alter its disposition and it is not dialysable,
+# and the drug is N-dealkylated by CYP3A and CYP2C8 (Cordarone label 12.3).
+# The extraction ratio computed from the apparent CL1/F is 0.097 (about 0.048
+# at the label's F of 0.5), so the drug is low extraction and the well-stirred
+# model moves CL1/F nearly in proportion to the liver slider (x0.53 at liver
+# x0.5) and hardly at all with the cardiac slider (x0.91 at cardiac x0.5).
+# oral_first_pass is FALSE: F is already inside the apparent scale and there
+# is no ka_PO to correct.
 #
-# THE EVIDENCE IS NOT THE OBSTACLE.  Elimination is wholly hepatic: renal
-# excretion of unchanged amiodarone is negligible, renal impairment does not
-# alter its disposition and it is not dialysable, and the drug is
-# N-dealkylated by CYP3A and CYP2C8 (Cordarone label 12.3).  An extraction
-# ratio computed from the apparent CL1/F is 0.097, and about 0.048 at the
-# label's F of 0.5; either way the drug is low extraction, so the well-stirred
-# model would move CL1/F nearly in proportion to the liver slider (x0.52 at
-# liver x0.5) and hardly at all with the cardiac slider (x0.91 at cardiac
-# x0.5).  That is what the human data show: Vadiei 1996 found amiodarone
-# clearance 134, 117 and 104 mL/h/kg across normal, moderate and severe left
-# ventricular dysfunction (P = 0.63) while desethylamiodarone's half-life ran
-# about 60% longer in the severe group (P = 0.004); Hirai 2022 retained no
-# covariate at all on CL_AMD, including cardiac comorbidity, while
-# glucocorticoid lowered CL_DEA/fm by 35%; and the Nexterone label reports
-# amiodarone unchanged in cirrhosis with desethylamiodarone's Cmax lower.
-# The parent is robust and the metabolite is what moves.
+# THE METABOLITE MOVES WITH IT.  physiologyUnsupported() refused any model
+# carrying an X$metabolite until Steven L. Shafer lifted it narrowly on
+# 2026-12-17 ("Lift it narrowly"), because applyPhysiology() scaled each set's
+# cl1 and v1 but not X$metabolite$kFormation.  For this drug the consequence
+# was arithmetical and exact: kFormation IS the parent's whole k10 (cl1/v1,
+# all of its elimination being formation), so left unscaled beside a scaled
+# k10 the steady-state formation flux would become the dose rate x v1Factor /
+# clFactor -- halving the liver would form desethylamiodarone at twice the
+# rate amiodarone is given.  applyPhysiology() now scales kFormation by
+# clearance / v1, which keeps it the parent's own k10 exactly as the size
+# scaling already does, and metaboliteScalable() admits only that structure:
+# a partial fraction metabolised stays refused, because the blended clearance
+# factor need not be the factor of the route that forms the metabolite.
 #
-# WHAT IT WOULD TAKE, a [decision] for Shafer.  Scale kFormation by
-# clFactor / v1Factor in applyPhysiology(), which keeps it the parent's own
-# k10 exactly as the size scaling already does (see DESETHYLAMIODARONE
-# above), and narrow physiologyUnsupported() to admit a metabolite whose
-# formation is the parent's WHOLE k10 (kFormation == cl1/v1,
-# firstPassFraction 0, directFraction 0) while still refusing a partial
-# fraction metabolised, whose formation route need not be the route the
-# blended clearance factor describes.  Rows for amiodarone and
-# desethylamiodarone would then be enough: getDrugPK() already passes
-# physiology into the recursive call that resolves the metabolite, so the
-# metabolite's own clearance scales by itself, and with both rows carrying
-# the same hepatic fraction the 0.90 steady-state ratio is preserved and both
-# moieties rise together.  The caution to state on the help page is that no
-# human study has measured amiodarone clearance in liver disease (Klotz
-# 2007), and that a single-dose cirrhosis study cannot detect one in a drug
-# whose terminal half-life is weeks, so the liver slider would be an
-# extrapolation from the route of elimination, not a measured effect -- the
-# wording topotecan's row already uses.
-
+# Desethylamiodarone carries the same hepatic row (E 0.107 from its own
+# apparent clearance), so both clearances take nearly the same factor, the
+# 0.90 steady-state ratio is preserved within about half a per cent and both
+# moieties rise together.  That is the direction every human source gives:
+# Vadiei 1996 found amiodarone clearance 134, 117 and 104 mL/h/kg across
+# normal, moderate and severe left ventricular dysfunction (P = 0.63) while
+# desethylamiodarone's half-life ran about 60% longer in the severe group
+# (P = 0.004); Hirai 2022 retained no covariate at all on CL_AMD, cardiac
+# comorbidity included, while glucocorticoid lowered CL_DEA/fm by 35%; and
+# the Nexterone label reports amiodarone unchanged in cirrhosis with
+# desethylamiodarone's Cmax lower.  The parent is robust and the metabolite
+# is what moves, which is what a low extraction ratio predicts.
+#
+# WHAT THE SLIDER IS NOT.  No human study has measured amiodarone clearance
+# in liver disease (Klotz 2007), and the label's cirrhosis observation is a
+# single-dose one, which cannot detect a clearance change in a drug whose
+# terminal half-life is weeks.  The liver slider therefore shows the
+# well-stirred model's prediction from the route of elimination, not a
+# measured effect -- the wording topotecan's row uses for the same situation.
+#
+# A PHYSIOLOGY EVENT IS STILL REFUSED.  physiologyEventsBlocked() reads
+# PK$metaboliteName and holds any metabolite-forming model at normal
+# physiology through a run that carries physiology events, because the event
+# engine switches linear PK sets only and does not carry the metabolite
+# across a switch.  So the sliders reach this entry and an event does not,
+# and the panel names it in $physiologyStepsSkipped.  Lifting that is a
+# larger change than this one: it is the event engine, not a rate constant.
+#
 # References
 # ----------
 # Pollak PT, Bouillon T, Shafer SL. Population pharmacokinetics of long-term
