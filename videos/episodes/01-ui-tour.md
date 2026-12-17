@@ -45,7 +45,7 @@ voices:
     approved: false   # has he read and approved the script?
     film: false       # has he viewed and approved the cut?
     register: >
-      Australian, warm, dry, a colleague of forty years rather than an
+      Midwestern (Chicago), warm, dry, a colleague of forty years rather than an
       interviewer. Asks the question the viewer is already thinking, and is
       not satisfied with half an answer.
 
@@ -128,7 +128,7 @@ pharmacokinetics, mostly how much I missed it.
 
 ## 4. the-accent
 
-**Speaker.** Claude Shafer
+**Speaker.** Tom
 
 **On screen.** The wordmark, held.
 
@@ -136,11 +136,12 @@ pharmacokinetics, mostly how much I missed it.
 
 **Hold.** `pause_after: 0`
 
-Tom, you sound Australian. I thought you were from Chicago.
+Steve, before we start, what's with the stuffy British accent? Are you
+auditioning for a Monty Python reboot?
 
-## 5. the-pizza-order
+## 5. the-reason
 
-**Speaker.** Tom
+**Speaker.** Claude Shafer
 
 **On screen.** The wordmark, held.
 
@@ -148,8 +149,8 @@ Tom, you sound Australian. I thought you were from Chicago.
 
 **Hold.** `pause_after: 1.5`
 
-I am. But if I speak with a Chicago accent our listeners will think I'm
-taking an order for pizza.
+Tom, well, partly. Mostly, I want to sound like I know what I'm talking
+about.
 
 ## 6. the-swat-team
 

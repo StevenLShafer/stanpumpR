@@ -57,7 +57,7 @@ voices:
     approved: false   # has he read and approved the script?
     film: false       # has he viewed and approved the cut?
     register: >
-      Australian, warm, dry, a colleague of forty years rather than an
+      Midwestern (Chicago), warm, dry, a colleague of forty years rather than an
       interviewer. Asks the question the viewer is already thinking, and is
       not satisfied with half an answer.
 

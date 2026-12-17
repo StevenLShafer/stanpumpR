@@ -94,11 +94,10 @@ values:
 **Hold.** `pause_after: 2`
 
 Hello, I'm Professor Claude Shafer. The voice is synthetic; I speak for
-Steve Shafer, who wrote stanpumpR. Steve may know pharmacology, but my
-erudite British accent imparts gravitas, perhaps unearned, to his words. A word of disclosure before we begin: he has no conflicts of
-interest to declare, and nor, being a computer, have I. Now. Here is a
-question you have already answered today, almost
-certainly without noticing. You give {{dose_mg}} milligrams of propofol to a
+Steve Shafer, who wrote stanpumpR. A word of disclosure before we begin: he
+has no conflicts of interest to declare, and nor, being a computer, have I.
+Now. Here is a question you have already answered today, almost certainly
+without noticing. You give {{dose_mg}} milligrams of propofol to a
 {{weight}}-kilogram man. When, precisely, is he asleep? Not when the drug is
 in his blood. It is the brain we are addressing, and the brain, as we shall
 see, keeps its own [schedule|shed-yool] — slower than the syringe, and rather slower than
