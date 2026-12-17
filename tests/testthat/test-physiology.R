@@ -1038,8 +1038,32 @@ test_that("a metabolite formed from the WHOLE clearance moves with it (2026-12-1
   expect_equal(max(abs(moved - 1)), 0.0934, tolerance = 1e-3)
   expect_equal(unname(moved[corners$cardiac == 0.1 & corners$liver == 1]), 1.0481,
                tolerance = 1e-3)
-  # Every corner still moves the pair the SAME WAY, which is the claim that
-  # matters clinically: the ratio drifts, the two moieties never cross.
+  # NOT "they always move the same way": that reading of the quotient is wrong,
+  # and the comment here claimed it while the assertion only bounded the
+  # quotient (CodeRabbit on PR 1357, 2026-12-17, its second catch of this
+  # same mistake -- prose asserting more than the test checks).  A factor is
+  # 1 when E = q(l - 1)/(l - q), so the parent and the metabolite straddle 1,
+  # one clearance rising while the other falls, exactly where that E* lies
+  # between 0.097 and 0.107: a thin band, 0.15% of the slider range, which
+  # includes ordinary settings such as cardiac x0.5 with liver x1.13.
+  ep <- row$extraction_ratio
+  em <- physiologyRow("desethylamiodarone")$extraction_ratio
+  fp <- hepaticClearanceFactor(ep, 0.5, 1.13)
+  fm <- hepaticClearanceFactor(em, 0.5, 1.13)
+  expect_gt(fp, 1)                      # the parent's clearance rises
+  expect_lt(fm, 1)                      # the metabolite's falls
+  expect_equal(0.5 * (1.13 - 1) / (1.13 - 0.5), 0.10317, tolerance = 1e-4)
+
+  # The two factors coincide exactly on the cardiac == liver line, and only
+  # there, which is why the band hugs it.
+  qs <- seq(PHYSIOLOGY_MIN, PHYSIOLOGY_MAX, length.out = 50)
+  expect_equal(hepaticClearanceFactor(ep, qs, qs),
+               hepaticClearanceFactor(em, qs, qs), tolerance = 1e-12)
+
+  # What IS true over the whole range, and is the claim worth making: the
+  # metabolite never overtakes the parent.  0.9016 x the largest quotient is
+  # 0.9858, so the ratio never reaches 1 and the two curves do not cross.
+  expect_lt(0.9016 * max(moved), 1)
   expect_true(all(moved > 0.9 & moved < 1.1))
 
   # Neither the kidney slider nor the gut's touches the pair

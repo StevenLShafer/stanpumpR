@@ -176,7 +176,16 @@
 # half a per cent at liver x0.5, but up to about 9 per cent at the corners of
 # the slider range, where the two extraction ratios diverge most (cardiac
 # x0.1 with liver x10 takes it from 0.90 to 0.99; cardiac x0.1 alone to
-# 0.94).  Both moieties still rise and fall together, which is the point.  That is the direction every human source gives:
+# 0.94).  Over nearly all of the range the two move the same way, but not
+# all: a factor is 1 where E = q(l - 1)/(l - q), so the two straddle 1 --
+# one clearance rising while the other falls -- in the thin band where that
+# E* lies between 0.097 and 0.107, about 0.15 per cent of the slider range,
+# hugging the cardiac = liver line on which the two factors coincide exactly
+# (cardiac x0.5 with liver x1.13 is in it: 1.0069 against 0.9958).  What
+# holds everywhere is that the metabolite never overtakes the parent: the
+# ratio's largest value over the whole range is 0.986 (CodeRabbit on PR
+# 1357, 2026-12-17, which caught the earlier claim that they always move
+# together).  That is the direction every human source gives:
 # Vadiei 1996 found amiodarone clearance 134, 117 and 104 mL/h/kg across
 # normal, moderate and severe left ventricular dysfunction (P = 0.63) while
 # desethylamiodarone's half-life ran about 60% longer in the severe group

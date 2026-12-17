@@ -1407,12 +1407,19 @@ The oral entry is the program's one metabolite-forming model the sliders
 carry. All of its clearance is formation of desethylamiodarone, so the
 formation rate constant *is* the parent's own elimination rate constant and
 moves with it; both moieties carry the same hepatic row, so the 0.90
-steady-state ratio between them is approximately preserved and they rise and
-fall together. How closely depends on where you put the sliders: the two
+steady-state ratio between them is approximately preserved, and over nearly
+all of the slider range the two move the same way. How closely depends on
+where you put the sliders: the two
 extraction ratios, 0.097 and 0.107, are close but not equal, so the ratio
 holds to within half a per cent at a halved liver and moves by up to about
 9 per cent at the corners of the range (at a tenth of normal cardiac output
-with ten times normal liver function it reaches 0.99). A model that forms a
+with ten times normal liver function it reaches 0.99). In a thin band of
+settings, about a sixth of one per cent of the range and hugging the line
+where cardiac output and liver function are moved by the same factor, the
+two clearances straddle normal, so one rises while the other falls; a
+halved cardiac output with liver function at 1.13 is such a setting. What
+holds everywhere is that the metabolite never overtakes the parent: over
+the whole range the ratio never exceeds 0.99. A model that forms a
 metabolite from only part of its clearance is still not scaled, because the
 share of that clearance which forms the metabolite need not change in the
 same proportion. **A physiology
