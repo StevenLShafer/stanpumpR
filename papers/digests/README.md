@@ -69,7 +69,11 @@ Inputs for each paper (written by `digest_prep.py`):
   **An unnamed CV formula is not one verdict: its size grows with the CV, so say which case the row is.** Where
   the paper prints a %CV without saying which formula produced it, 100·ω and 100·√(exp(ω²) − 1) differ by 0.3% at
   a CV of 10, 1.6% at 25, 5.3% at 45, 9.7% at 60, 13.6% at 70 and 25.4% at 92, so below about 30 the ambiguity is
-  rounding and above about 70 it approaches the size of not knowing the scale at all. Record the magnitude with
+  rounding and above about 70 it approaches the size of not knowing the scale at all. **Say which direction a
+  figure like that is in**, because the two differ once the CV is large: these are the printed number read as ω,
+  the hazard being that a printed fraction is used as one (at 92, 92% against 115.4%, so 25.4%). Read instead as
+  the source's own exact CV, the ω behind it is 78.3% and the gap is 17.5% of that. Below about 45 the two
+  directions agree within half a point. Record the magnitude with
   the finding, in the row's own `notes` where the value is large: a 25% CV with an unstated formula is usable, a
   90% one is closer to unusable than to fine. Worked out on Das 2019 (`PMID_30380060.md`), whose Table S3 carries
   both regimes at once -- 1.7% on the active moiety's clearance and 25% on the prodrug's, from one table under one
