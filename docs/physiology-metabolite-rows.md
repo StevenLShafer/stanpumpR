@@ -199,30 +199,69 @@ derivation above.
 Reference patient throughout: 70 kg, 170 cm, 35-year-old man. `Q_H` = 1.675 L/min.
 `E = fraction_hepatic x CL / (Q_H x B:P)`.
 
-### aripiprazole + dehydroaripiprazole — **ready**
+### aripiprazole + dehydroaripiprazole — **a decision for Shafer**, not ready
 
-The ABILIFY label (NDA 021436, `papers/labels/NJ_label-abilify_021436_2025-02-03.pdf`, read on
-the PDF), *Excretion*: "Less than 1% of unchanged aripiprazole was excreted in the urine and
-approximately 18% of the dose was recovered unchanged in the feces"; and under *Metabolism and
-Elimination*, "Elimination of aripiprazole is mainly through hepatic metabolism involving two
-P450 isozymes, CYP2D6 and CYP3A4". The premise of §1 holds: `fraction_renal` is under 0.01 and
-the metabolic clearance is what forms the metabolite.
+*Revised 2026-12-17, while writing the rows.* The first version of this section called the pair
+**ready**. It rested on the label's *Excretion* paragraph, which is text, and did not read the
+label's intrinsic-factor figures, which are images `pdftotext` does not render. Read on the PDF
+pages themselves (Figures 4 and 5, pages 47 and 48), and with Mallikaarjun 2008 beside them, they
+reverse the verdict. Recorded here rather than quietly dropped, because the error is instructive:
+**a label's PK figures are evidence, and a text extraction silently omits them.**
 
-- `aripiprazole`: `fraction_renal` 0.01, `fraction_hepatic` 0.99,
-  E = 0.99 x 0.06130 / 1.675 = **0.0362**, `extraction_basis` computed, B:P not found so 1
-  assumed. Clearance is CL/F; the label gives the absolute bioavailability as 87%, so the true
-  CL is 3.200 L/h and the true E about 0.0318 — low extraction either way, so the sliders behave
-  the same. `oral_first_pass` FALSE, as for oral amiodarone: F is inside the apparent scale and
-  a first-pass correction would double-count.
-- `dehydroaripiprazole`: `fraction_renal` 0, `fraction_hepatic` 1,
-  E = 1 x 0.15607 / 1.675 = **0.0932**. The label reports no renal excretion of the metabolite
-  and gives it a 94-hour half-life; all elimination taken as hepatic, which is the reasoning the
-  `desethylamiodarone` row already uses.
+The renal side is firmer than it was. Mallikaarjun 2008 measured aripiprazole's renal clearance
+directly: 0.04 mL/h/kg in controls and 0.19 mL/h/kg in severe hepatic impairment, which with the
+label's "less than 1% of unchanged aripiprazole was excreted in the urine" settles
+`fraction_renal` at 0.01 or below. Severe renal impairment changed neither moiety's exposure
+(Figures 4 and 5, AUC about 0.95 and 1.1).
 
-Both are low extraction, so the liver slider moves clearance nearly in proportion and the
-cardiac slider hardly at all, and the two factors stay close — the amiodarone pair's behaviour.
-The row's notes should say that the clearance is CYP2D6-dependent and the E is computed at
-`CYP2D6_DEFAULT`.
+The hepatic side is where it fails, in two separate ways.
+
+**1. The parent's unbound clearance does not fall in liver disease.** Mallikaarjun S, Shoaf SE,
+Boulton DW, Bramer SL. *Effects of hepatic or renal impairment on the pharmacokinetics of
+aripiprazole.* Clin Pharmacokinet 2008;47(8):533-42, PMID 18611062,
+doi 10.2165/00003088-200847080-00003 — a single 15 mg dose to 6 subjects with normal hepatic
+function and 8 Child-Pugh A, 8 B, 3 C. Read as its PubMed abstract, not yet as the paper:
+"There were no meaningful differences in either the Cmax of unbound aripiprazole or CL/Fu between
+groups." What did change was binding — total Cmax significantly lower in severe impairment
+(p = 0.04), unbound fraction significantly higher in mild (p = 0.02) and severe (p < 0.01).
+Figure 4 says the same for exposure: AUC against normal about 1.3 (mild), 1.05 (moderate), 0.8
+(severe), non-monotonic, every interval crossing 1.
+
+A row with `fraction_hepatic` 0.99 and E 0.036 asserts that the liver slider moves nearly all of
+aripiprazole's clearance in proportion. The only study that tested it found no change across
+Child-Pugh A to C. That is an underpowered negative — n = 3 in severe — and cirrhosis is a
+syndrome rather than a one-slider experiment, which is the same ground on which the amiodarone row
+records Vadiei 1996's negative without withdrawing. But amiodarone's human data are *silent*;
+these are *contrary*, and they name the mechanism the model lacks: aripiprazole is more than 99%
+protein bound, so its total clearance is fu x CLint, and a fall in CLint offset by a rise in fu
+leaves the measured total clearance where it was.
+
+**2. The metabolite's exposure falls where the model can only raise it.** Figure 5 gives
+dehydro-aripiprazole AUC against normal of about 0.8 (mild), 0.7 (moderate), 0.55 (severe) —
+monotonic, unlike the parent's. The model cannot produce that in any setting of the sliders. With
+fm lumped at 1 (§1 above), at steady state under a constant dose rate R the metabolite's
+concentration is R x mwRatio / CLm, which does not contain the parent's clearance at all: a
+hepatic row on the metabolite can only *raise* it as the liver slider falls. The measured
+direction is down, which says the real fm falls in liver disease — precisely the quantity the
+lumping divided out.
+
+So the arithmetic is admissible and the pharmacology is not, which is what §1 warned of in
+general and what this pair demonstrates in particular. **[decision]** for Steven L. Shafer:
+
+- **Write both rows**, with notes recording that the only human measurement disagrees. That
+  carries the amiodarone precedent further than it has been carried: there the data were silent.
+- **Write neither**, leaving aripiprazole as it was before PR 1357 admitted it.
+- **Write the parent's row only.** The slider would then move aripiprazole's curve and leave
+  dehydro-aripiprazole where the population model puts it. That is the lesser of the two
+  disagreements, the metabolite's measured direction being the unambiguous one.
+
+Underneath all three is a question about what the sliders mean that only he can answer: **Liver
+function** scales hepatocellular capacity, so for a highly bound drug it is a statement about
+CLint, while every measurement in cirrhosis is of total clearance with binding moved as well. If
+the slider is CLint, option one is right and the note should say so plainly. If the slider is
+meant to predict what a clinician would measure, aripiprazole should have no row.
+
+Not decided here either way, and no row is written in PR 1368.
 
 ### fluoxetine + norfluoxetine — **ready**, and the label supports the direction
 
@@ -442,10 +481,10 @@ pregnant patient with a blank creatinine.
 
 | drug | verdict |
 |---|---|
-| aripiprazole + dehydroaripiprazole | **ready** — label gives everything; E 0.0362 / 0.0932 |
-| fluoxetine + norfluoxetine | **ready** — label gives everything and supports the direction; E 0.0363 / 0.0395 |
-| oseltamivirCarboxylate (metabolite only) | **ready** — renal >99%, no E needed |
-| tenofovir (metabolite only) | **ready** — renal, no E needed; verified working on master |
+| aripiprazole + dehydroaripiprazole | **a decision for Shafer** — the arithmetic is fine (E 0.0362 / 0.0932) but the label's Figures 4 and 5 and Mallikaarjun 2008 both disagree with what the rows would predict |
+| fluoxetine + norfluoxetine | **written, PR 1368** — label gives everything and measures both directions; E 0.036 / 0.039 |
+| oseltamivirCarboxylate (metabolite only) | **written, PR 1366** — renal >99%, no E needed |
+| tenofovir (metabolite only) | **written, PR 1366** — renal, no E needed; needs no lift |
 | risperidone + hydroxyrisperidone | **needs a paper** — PMID 7507814 for the parent's unchanged fraction; then a `[decision]` on the CYP2D6 dependence |
 | pethidine + norpethidine | **needs a paper** — PMID 359212 for the renal fraction; then a `[decision]` on a row for derived metabolite parameters |
 | oseltamivir (parent) | **blocked** — CL/F 519 L/h, E not computable; F only bounded (<0.05) |
@@ -456,19 +495,24 @@ pregnant patient with a blank creatinine.
 | doxorubicinJoerger | **must not be written** — a candidate is never dosed, so the row would be inert |
 | cisplatin + cisplatinBound | **blocked** — binding is independent of renal function by construction; and a hard `stop()` in pregnancy |
 
-Four rows (two pairs and two metabolite-only) are writable from sources already in the
-repository. Two more wait on one paper each. Five are blocked, four of them by an apparent
-clearance above hepatic blood flow with an unidentifiable divisor.
+Three rows of the four this survey first called writable have been written: the two
+metabolite-only rows in PR 1366 and the fluoxetine pair in PR 1368. The fourth, aripiprazole,
+became a decision once the label's figures were read. Two more wait on one paper each. Five are
+blocked, four of them by an apparent clearance above hepatic blood flow with an unidentifiable
+divisor.
 
 ## Papers wanted
 
-Added to `papers/pending-work.csv`:
+Added to `papers/pending-work.csv`, the first four here and Schenker in PR 1368 with the
+rows it bears on:
 
 | pmid | drug | what it would settle |
 |---|---|---|
 | 7507814 | risperidone | Mannens 1993: unchanged risperidone in urine, 4 / 11 / 30% of the dose by CYP2D6 phenotype, and 9-OH's own share |
 | 359212 | pethidine | Mather and Meffin 1978: the fraction of pethidine excreted unchanged, and normeperidine's |
 | 10725311 | irinotecan | Slatter 2000: the parent's own share of the 32.1% urinary recovery, from the tables |
+| 18611062 | aripiprazole | Mallikaarjun 2008: the hepatic- and renal-impairment study behind the label's Figures 4 and 5, so the decision above rests on printed numbers rather than on an abstract and a forest plot read by eye |
+| 3262026 | fluoxetine | Schenker 1988: the cirrhosis study behind the Prozac label's Liver Disease paragraph, so the pair's notes can quote a measured clearance (the abstract gives 4.2 against 9.6 mL/min/kg) instead of a half-life |
 
 Not requested, because no paper would help: `doxorubicinol`, `irinotecanSN38` and
 `capecitabine5FU` are blocked by a divisor their sources declare unidentifiable, and
@@ -487,3 +531,9 @@ Each row is its own pull request, with its tests and its help-page entry. Beyond
 - The help page `inst/app-help/models/physiology.md` carries the generated `physiology-table`
   block, which is built from the table, and the drug's own page renders its row.
 - A row whose clearance is apparent must say so in `notes`, as oral amiodarone's does.
+- PR 1357's own test, *the lift admits only the whole-k10 structure*, asserted that **none** of
+  the twelve has a row. Each row written has to add its drug to the list there, or that test
+  fails; PR 1368 changed it to compare against the list rather than exempt one name.
+- Read the label's **figures**, not only its text. The modern label puts the intrinsic-factor
+  effects in forest plots, which `pdftotext` omits in silence, and in aripiprazole's case they
+  carried the whole verdict. Open the pages themselves.
