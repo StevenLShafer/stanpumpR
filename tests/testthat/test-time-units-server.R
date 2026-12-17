@@ -890,3 +890,60 @@ test_that("a unit that can show the length asked for says nothing about Max time
     expect_false(grepl("Max time", notified(sent, "timeConverted")$message$html))
   })
 })
+
+# Devin's review of PR 1361, both reproduced here before they were fixed: the
+# server's own corrections must not be read as the user moving a slider, and a
+# plot the program lengthened by itself must not become the length the session
+# asked for.
+test_that("a plot the unit's own margin lengthened is not taken as the length asked for", {
+  shiny::testServer(app_server, {
+    sent <- recordMessages(session)
+    startApp(session, timeMode = "relative")
+    doseTable(withTimes("60"))
+    session$flushReact()
+    session$setInputs(maximum = 180)
+    session$elapse(500)
+
+    # Weeks: the slider shows one week, and the week-long extend margin then
+    # lengthens the plot to two, which moves the slider again
+    session$setInputs(timeUnits = "weeks")
+    echo(session, sent)                       # the week the slider shows
+    expect_equal(as.numeric(lastSent(sent, "maximum")$value), 2 * MINS_PER_WEEK)
+    echo(session, sent)                       # the two weeks the margin drew
+    expect_equal(as.numeric(input$maximum), 2 * MINS_PER_WEEK)
+
+    # Back in minutes the three hours the user set are what is wanted; the
+    # two weeks were the weeks axis's doing, not theirs
+    session$setInputs(timeUnits = "minutes")
+    echo(session, sent)
+    expect_equal(as.numeric(input$maximum), 180)
+  })
+})
+
+test_that("Min time pulled down by Max time stays down in a finer unit", {
+  shiny::testServer(app_server, {
+    sent <- recordMessages(session)
+    startApp(session, timeMode = "relative")
+    doseTable(withTimes("0"))
+    session$flushReact()
+    session$setInputs(timeUnits = "days")
+    echo(session, sent)
+    session$setInputs(maximum = 4 * MINS_PER_DAY)
+    session$elapse(500)
+    session$setInputs(minimum = 2 * MINS_PER_DAY)
+    session$elapse(500)
+    expect_equal(as.numeric(input$minimum), 2 * MINS_PER_DAY)
+
+    # Lowering Max time to one day pulls Min time down to 0: the window must
+    # keep a length, and that 0 is now where the session wants to start
+    session$setInputs(maximum = MINS_PER_DAY)
+    echo(session, sent)
+    expect_equal(as.numeric(input$minimum), 0)
+
+    # Hours can show two days, so without this the old Min time came back and
+    # hid all but the last fifteen minutes of the plot
+    session$setInputs(timeUnits = "hours")
+    echo(session, sent)
+    expect_equal(as.numeric(input$minimum), 0)
+  })
+})

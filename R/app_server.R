@@ -337,6 +337,20 @@ app_server <- function(input, output, session) {
   # leaves the plot the length it had.
   sliderWanted <- list(maximum = asScalarNumeric(isolate(input$maximum)),
                        minimum = asScalarNumeric(isolate(input$minimum)))
+  # What the server last sent each of those two sliders and has not yet heard
+  # back, so that the browser's echo of its own value is never read as the
+  # user moving the slider.  NA once the echo has arrived -- one send, one
+  # echo -- so that a user dragging back to a value the server once set is
+  # still the user.
+  sliderSent <- list(maximum = NA_real_, minimum = NA_real_)
+  # Send one of them a value, recording it as the server's own.  Only a value
+  # the browser does not already hold is recorded: an update that changes
+  # nothing is not echoed, and a record left waiting for an echo that never
+  # comes would swallow the user's next move to that value.
+  setSlider <- function(id, value, ...) {
+    if (!isTRUE(value == asScalarNumeric(isolate(input[[id]])))) sliderSent[[id]] <<- value
+    updateSliderInput(session, id, value = value, ...)
+  }
   # While a slider is dragged, the browser reports a new input$maximum (or
   # input$minimum) every ~250ms, and each one used to invalidate plotInfo()
   # and the whole simulate-and-plot chain below it.  On a heavy dose table
@@ -389,27 +403,29 @@ app_server <- function(input, output, session) {
     if (is.na(shownMinimum)) shownMinimum <- 0
     if (!isTRUE(maximum == shownMaximum && minimum == shownMinimum)) sliderPending(TRUE)
     r <- timeSliderRange(unit)
-    updateSliderInput(session, "maximum", value = maximum, min = r$step, max = r$max, step = r$step)
-    updateSliderInput(session, "minimum", value = minimum, min = r$min, max = r$max, step = r$step)
+    setSlider("maximum", maximum, min = r$step, max = r$max, step = r$step)
+    setSlider("minimum", minimum, min = r$min, max = r$max, step = r$step)
     sliderUnit <<- unit
     invisible()
   }
 
-  # A slider the user moved is a new Max or Min time; the browser reporting one
-  # the server has just set is not.  The server always sets exactly
-  # timeSliderValues(sliderWanted, sliderUnit), so a value that is not that is
-  # the user's, and what the session wants follows it.  Everything else that
-  # moves a slider -- a scenario, a restored link, the lengthened plot -- goes
-  # through this same echo, so each of those is remembered too.
+  # A slider the user moved is a new Max or Min time; the browser echoing one
+  # the server sent is not.  Which is which is READ OFF what was sent
+  # (sliderSent), never guessed from the value: the server's own corrections
+  # record what they meant where they make them, and a plot the program
+  # lengthened by itself must not become the length the session asked for
+  # (both of Devin's findings on PR 1361).  A value nobody sent is the user's,
+  # and so is one a scenario or a restored link set through its own
+  # updateSliderInput(), which is what those want.
   observeEvent(list(input$maximum, input$minimum), ignoreInit = TRUE, priority = 20, {
-    shownMaximum <- asScalarNumeric(input$maximum)
-    shownMinimum <- asScalarNumeric(input$minimum)
-    server <- timeSliderValues(sliderWanted, sliderUnit)
-    if (is_valid_number(shownMaximum) && !isTRUE(shownMaximum == server$maximum)) {
-      sliderWanted$maximum <<- shownMaximum
-    }
-    if (is_valid_number(shownMinimum) && !isTRUE(shownMinimum == server$minimum)) {
-      sliderWanted$minimum <<- shownMinimum
+    for (id in c("maximum", "minimum")) {
+      shown <- asScalarNumeric(input[[id]])
+      if (!is_valid_number(shown)) next
+      if (isTRUE(shown == sliderSent[[id]])) {
+        sliderSent[[id]] <<- NA_real_
+      } else {
+        sliderWanted[[id]] <<- shown
+      }
     }
   })
 
@@ -421,7 +437,10 @@ app_server <- function(input, output, session) {
     maximum <- asScalarNumeric(input$maximum)
     minimum <- asScalarNumeric(input$minimum)
     if (!is_valid_number(maximum) || !is_valid_number(minimum) || minimum < maximum) return()
-    updateSliderInput(session, "minimum", value = snapMinimum(minimum, maximum, timeUnit()))
+    # Where the window starts is now this, not what it was before the pull
+    pulled <- snapMinimum(minimum, maximum, timeUnit())
+    sliderWanted$minimum <<- pulled
+    setSlider("minimum", pulled)
   })
   observeEvent(input$minimum, ignoreInit = TRUE, {
     maximum <- asScalarNumeric(input$maximum)
@@ -429,9 +448,13 @@ app_server <- function(input, output, session) {
     if (!is_valid_number(maximum) || !is_valid_number(minimum) || minimum < maximum) return()
     r <- timeSliderRange(timeUnit())
     if (minimum + r$step <= r$max) {
-      updateSliderInput(session, "maximum", value = snapMaximum(minimum + r$step, timeUnit()))
+      pushed <- snapMaximum(minimum + r$step, timeUnit())
+      sliderWanted$maximum <<- pushed
+      setSlider("maximum", pushed)
     } else {
-      updateSliderInput(session, "minimum", value = r$max - r$step)
+      stopped <- r$max - r$step
+      sliderWanted$minimum <<- stopped
+      setSlider("minimum", stopped)
     }
   })
 
@@ -2927,8 +2950,11 @@ app_server <- function(input, output, session) {
     maximumLengthened$to <- target
     # Not through syncTimeSliders(): that makes plotInfo() wait for the
     # browser's report, and the plot, already drawn to this length, would
-    # blank until it came
-    updateSliderInput(session, "maximum", value = target)
+    # blank until it came.  Through setSlider() so that the echo is known for
+    # the program's own: the plot is lengthened by the unit's margin, which
+    # differs by unit, and a plot lengthened in weeks is not a Max time the
+    # user asked for (Devin's review of PR 1361)
+    setSlider("maximum", target)
   })
   # Any other Max time is the user's (or a scenario's, a link's): the record
   # of the move is dropped, so that coming back to the number the app once
