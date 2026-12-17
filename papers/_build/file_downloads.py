@@ -12,6 +12,7 @@ Usage: python file_downloads.py [--dir <folder>] [--archive <folder>] [--dry-run
 import json, logging, os, re, shutil, subprocess, sys, time
 from ncbi import norm
 from inreview import in_review_reason
+import pdf_cache   # what is already known about each archived file (2026-12-16)
 
 sys.stdout.reconfigure(encoding="utf-8")  # Downloads file names carry Unicode (U+2010 hyphens); update.bat's PYTHONIOENCODING does not reach `python -E`
 
@@ -153,13 +154,19 @@ def unwrap_envelope(path):
     Returns True if the file was rewritten.  Nothing is replaced unless the body starts with
     %PDF, carries %%EOF near its end, and opens with the SAME page count as the envelope did;
     the original is recycled, never deleted, as everything in this archive is."""
-    try:
-        with open(path, "rb") as f:
-            head = f.read(5)
-    except OSError:
-        return False
-    if head.startswith(b"%PDF") or not head.startswith(b"--"):
-        return False                             # a PDF, or something this does not understand
+    def looks_wrapped(p):
+        try:
+            with open(p, "rb") as f:
+                head = f.read(5)
+        except OSError:
+            return None                          # not remembered: the next run tries again
+        return head.startswith(b"--") and not head.startswith(b"%PDF")
+    # Through pdf_cache.py: every archived PDF passes here on every run, and opening one for its first five bytes
+    # makes Google Drive serve it from the online-only archive (Devin, PR #1359).  An archived file's answer is
+    # remembered until it changes; a file in the inbox is not archived, so it is probed every time.  A wrapped file
+    # stays True until it is repaired (forget() below), so a failed repair is tried again on the next run.
+    if not pdf_cache.remembered(path, "envelope", looks_wrapped):
+        return False                             # a PDF, something this does not understand, or unreadable
     try:
         data = open(path, "rb").read()
     except OSError:
@@ -191,6 +198,7 @@ def unwrap_envelope(path):
             raise RuntimeError("%d pages before, %d after" % (before, after))
         shutil.copyfile(path, keep)              # the original, on its way to the Recycle Bin
         os.replace(tmp, path)
+        pdf_cache.forget(path)                   # rewritten in place: what was known about it is wrong now
     except Exception as e:
         for junk in (tmp, keep):
             if os.path.exists(junk):
@@ -772,7 +780,8 @@ recycled, would_recycle = [], []
 
 
 def sha(p):
-    return hashlib.sha256(open(p, "rb").read()).hexdigest()
+    # Archived files go through pdf_cache.py: an unchanged one is not read again (2026-12-16).
+    return pdf_cache.sha256(p)
 
 
 # Every archived PDF, the _aam/_erratum/_reply/supplement variants included: on 2026-11-09 two authors' manuscripts
@@ -870,8 +879,9 @@ for d, name in candidates():
             continue
         unwrap_envelope(path)                    # before the sha, the cache key and the archive skip
         in_archive_dir = os.path.abspath(d) == os.path.abspath(ARCHIVE)
-        if in_archive_dir and re.fullmatch(r"(PMID_\d+(_[A-Za-z0-9]+)?|DOI_.+|NJ_.+)\.pdf", name):  # PMID_n_ESM1 = a supplement
-            continue  # already filed (NJ_ = non-journal documents, see nonjournal_manifest.json)
+        if in_archive_dir and re.fullmatch(r"(PMID_\d+(_[A-Za-z0-9]+)?|DOI_.+|NJ_.+|BK_.+)\.pdf", name):  # PMID_n_ESM1 = a supplement
+            continue  # already filed (NJ_ = non-journal documents, see nonjournal_manifest.json; BK_ = book chapters,
+                      # carded as papers/digests/BK_*.md: until 2026-12-17 each was opened and examined on every run)
         st = os.stat(path)
         key = "%s|%d|%d" % (path, st.st_size, int(st.st_mtime))
         if not in_archive_dir:
@@ -974,8 +984,11 @@ for d, name in candidates():
         if not dry:
             if in_archive_dir:
                 os.replace(path, dst)  # misnamed file already in the archive: just rename it
+                pdf_cache.forget(path)
+                pdf_cache.forget(dst)
             else:
                 shutil.copy2(path, dst)
+                pdf_cache.forget(dst)
                 arch_sha[sha(dst)] = r["file"]  # later identical copies in this run are recycled too
                 recycle_original(path, r["file"])
             log.append({"from": path, "to": r["file"], "pmid": r["pmid"], "doi": r["doi"], "how": why})

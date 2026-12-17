@@ -32,6 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ARCH = os.path.dirname(HERE)
 TEXT = os.path.join(HERE, "text")
 CTX = os.path.join(HERE, "context")
+import pdf_cache                        # what is already known about each archived PDF (2026-12-16)
 import cards                            # the one place that says where the cards live (the repo worktree)
 CARDS = cards.CARDS                     # papers/digests in the stanpumpR worktree: the cards themselves
 DIG = cards.DIG                         # this archive's digests/: the generated STATUS.md and REVIEW.md only
@@ -94,11 +95,9 @@ def nj_records(stem):
 
 
 def sha256(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for block in iter(lambda: f.read(1 << 20), b""):
-            h.update(block)
-    return h.hexdigest()
+    # Through pdf_cache.py, like the page count and form feeds below: an archived PDF whose size and modification
+    # time have not changed is not read again, so the archive can be Online only in Google Drive (2026-12-16).
+    return pdf_cache.sha256(path)
 
 
 def pdf_pages(pdf):
@@ -111,17 +110,30 @@ def pdf_pages(pdf):
         return None
 
 
-def chunk_page_map(pages):
-    """PDF page (one-based) of each form-feed chunk of the pdftotext output, from the form feeds pypdf finds
-    inside each page's own text."""
-    out = []
-    for i, page in enumerate(pages):
-        try:
-            inner = (page.extract_text() or "").count("\f")
-        except Exception:
-            inner = 0
-        out += [i + 1] * (inner + 1)
-    return out
+def pdf_page_count(pdf):
+    """The PDF's own page count (pypdf), remembered by pdf_cache.py; None when pypdf cannot read it."""
+    def count(p):
+        pages = pdf_pages(p)
+        return len(pages) if pages is not None else None
+    return pdf_cache.remembered(pdf, "pages", count)
+
+
+def pdf_form_feeds(pdf):
+    """The number of form feeds inside each page's own text, remembered by pdf_cache.py; None when pypdf cannot
+    read the file.  Asked for only when pdftotext's chunks and the page count differ."""
+    def feeds(p):
+        pages = pdf_pages(p)
+        if pages is None:
+            return None
+        out = []
+        for page in pages:
+            try:
+                out.append((page.extract_text() or "").count("\f"))
+            except Exception:
+                out.append(0)
+        return out
+    return pdf_cache.remembered(pdf, "form_feeds", feeds)
+
 
 
 # PDF hashes: {stem: {"sha256": ..., "changed": epoch seconds when these bytes were first seen, "content_changed":
@@ -202,9 +214,10 @@ for fn in sorted(os.listdir(ARCH)):
             reextracted.append(stem)
     text = open(txt, encoding="utf-8", errors="replace").read() if os.path.exists(txt) else ""
     chunks = text.count("\f") + (1 if text and not text.endswith("\f") else 0)
-    reader_pages = pdf_pages(pdf)
-    pages = len(reader_pages) if reader_pages is not None else chunks
-    chunk_page = chunk_page_map(reader_pages) if reader_pages is not None and chunks != pages else None
+    page_count = pdf_page_count(pdf)
+    pages = page_count if page_count is not None else chunks
+    form_feeds = pdf_form_feeds(pdf) if page_count is not None and chunks != pages else None
+    chunk_page = [i + 1 for i, inner in enumerate(form_feeds) for _ in range(inner + 1)] if form_feeds else None
     if chunk_page is not None and len(chunk_page) != chunks:
         chunk_page = None   # embedded form feeds do not explain the difference: render the pages instead
     letters = len(re.findall(r"[A-Za-z]", text))
