@@ -165,10 +165,22 @@ rejected as invalid.)
 | `STANPUMPR_GAS_ENGINE_URL` | `https://gasenginer.io/` |
 | `STANPUMPR_SELF_TEST` | `true` **for the audit only** |
 
-**The last two must come off before the apex is switched.**  `SELF_TEST` puts
-a button on the page that ends a user's session; the short idle limit warns
-every few minutes.  Note 1 of `docs/audits/ui-black-box-audit-prompt.md` now
-says so too, because the audit target is no longer a disposable soak.
+**Two of them are for the audit and must be undone before the apex is
+switched --- and they are undone DIFFERENTLY.**
+
+- **`STANPUMPR_SELF_TEST`: delete the variable.**  It puts a button on the
+  page that ends a user's session.  Absent is its default and its production
+  value (`R/self-test.R`).
+- **`STANPUMPR_SESSION_IDLE_SECONDS`: set it back to `3600`.  Do NOT delete
+  it.**  Absent, `R/session-restore.R:125` falls back to
+  `SESSION_IDLE_SECONDS_DEFAULT`, which is **900** --- and on a host that
+  publishes from git there is no `config.yml` to say otherwise.  Production
+  would then warn every user after 780 seconds of quiet, roughly every
+  thirteen minutes, against a host limit nearer an hour.  Deleting it is worse
+  than leaving the audit value alone.
+
+Note 1 of `docs/audits/ui-black-box-audit-prompt.md` says this too, because
+the audit target is no longer a disposable soak.
 
 ### Verified on this item
 
