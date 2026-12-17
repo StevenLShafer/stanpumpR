@@ -744,10 +744,31 @@ app_ui <- function() {
                       "are drawn."
                     ),
                     placement = "right"
+                  )),
+                  # The share of patients like this one who are at or above the
+                  # drug's threshold (R/targetAttainment.R); shown only while a
+                  # drug whose published variability has been read is drawn.
+                  relevantField("showTargetAttainment", fieldHelp(
+                    checkboxInput(
+                      "showTargetAttainment",
+                      "Probability of target attainment",
+                      value = FALSE
+                    ),
+                    paste(
+                      "Under each drug whose published between-patient",
+                      "variability has been read in its source, draw the share",
+                      "of patients like this one whose concentration is at or",
+                      "above the drug's own threshold, and say above the plot",
+                      "when a redose is needed to hold",
+                      paste0(round(100 * TARGET_ATTAINMENT_PROBABILITY), "%."),
+                      "It samples the model once per patient, so it takes a",
+                      "few seconds to draw."
+                    ),
+                    placement = "right"
                   ))
                 ),
                 conditionalPanel(
-                  condition = sprintf("!(input.showThreshold || input.showMEAC || output.adaptationDrawn || output.effectDrawn || input.addedPlots.includes('%s') || input.addedPlots.includes('%s'))", PLOT_ID_EVENTS, PLOT_ID_INTERACTION),
+                  condition = sprintf("!(input.showThreshold || input.showMEAC || output.adaptationDrawn || output.effectDrawn || output.targetAttainmentDrawn || input.addedPlots.includes('%s') || input.addedPlots.includes('%s'))", PLOT_ID_EVENTS, PLOT_ID_INTERACTION),
                   checkboxInput(
                     inputId = "logY",
                     label = "Log Y axis",

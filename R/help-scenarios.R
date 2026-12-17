@@ -80,6 +80,10 @@ helpScenarioDefaultOptions <- function() {
     showAdaptation = FALSE,
     showBloodGases = FALSE,
     showEffect = FALSE,
+    # The probability of target attainment (R/targetAttainment.R), which costs
+    # a simulation per sampled patient: never loaded on, so that a scenario
+    # about something else cannot make a page take half a minute to draw
+    showTargetAttainment = FALSE,
     opioidReceptorInteraction = FALSE,
     opioidSensitivity = OPIOID_SENSITIVITY_DEFAULT,
     buprenorphineOffset = BUPRENORPHINE_OFFSET_DEFAULT,

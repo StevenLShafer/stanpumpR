@@ -1,0 +1,158 @@
+# -----------------------------------------------------------------------------
+# Published between-patient variability, per drug and parameter
+# -----------------------------------------------------------------------------
+# Built 2026-12-17 at the request of Steven L. Shafer ("Let stanpumpR update the
+# full model for cefazolin, and show the probability of target attainment and
+# prompt for redoses"), for the goal he stated the same day: "not so much to add
+# TDM as it is to have a 95% probability of continuously remaining above the MIC
+# for Staph Aureus".  Step 3 of docs/bayesian-tdm-review.md.
+#
+# WHAT THIS IS, AND WHAT IT IS NOT
+# ===============================
+# stanpumpR's Bayesian update fits two factors, clearance and volume, against
+# ONE generic prior shared by every drug (BAYES_PK_VARIABILITY_DEFAULT and its
+# volume companion, 35% each since 2026-12-09).  That prior is a deliberate,
+# documented choice (docs/bayesian-tdm-review.md), and this file does not
+# replace it.  It records, for the drugs whose source paper publishes them, the
+# model's OWN between-patient variability, parameter by parameter, so that a
+# calculation which needs the real spread -- the probability of target
+# attainment, R/targetAttainment.R -- can use it instead of a generic stand-in.
+#
+# THE COLUMNS
+# ===========
+# drug          the stanpumpR drug name
+# parameter     a PK set field (PK_MULTIPLIER_PARAMETERS: v1, v2, v3, cl1, cl2,
+#               cl3), so that a value maps straight onto individualizeModel()'s
+#               per-parameter multipliers; or "residual_proportional", which is
+#               recorded but never used (see R/targetAttainment.R)
+# value, scale  the number and the scale it is on.  PK_VARIABILITY_SCALES:
+#               "cv_percent" a coefficient of variation in per cent,
+#               "omega_sd" a standard deviation on the log scale,
+#               "omega_variance" a variance on the log scale.
+#               THE SCALE MUST BE READ, NOT ASSUMED.  Papers print ω, ω² and
+#               %CV under headings that do not always distinguish them: Komatsu
+#               2024's own Results text writes "the coefficients of variation of
+#               the interindividual variability (ω2) ... were 25.6, 44.2 ...",
+#               which mixes both namings in one sentence.  Its Table 3 settles
+#               it with the column heading "% CV", and that is what this file
+#               records.  Read as a variance instead, 25.6 would be a
+#               coefficient of variation of 506%.
+# printed_as    the row label the source itself printed, so the mapping from
+#               the paper's name to stanpumpR's can be checked
+# source, pmid  where it was read
+# verification  read_full_text / read_abstract / pending_verification, as the
+#               therapeutic-range and pregnancy registries use it.  ONLY A ROW
+#               READ IN A PRIMARY SOURCE IS USED: pkVariabilityOmega() returns
+#               nothing for a drug whose rows are pending, exactly as
+#               therapeuticRanges.csv records a candidate range without drawing
+#               it.  A number taken from a digest card is a lead until the card
+#               itself says it was read on the PDF.
+# notes         the precision the source reported, and any caveat
+#
+# ADDING A DRUG
+# =============
+# Read the source's own variability table, transcribe the value with the scale
+# as printed, map the paper's parameter name onto the PK set field, and say in
+# `notes` how precisely it was estimated.  Do not convert between scales in the
+# CSV; pkVariabilityOmega() does that.  Do not pool two models of one drug: a
+# published variability is what that model's covariates left behind, so two
+# models of the same drug can report different values and both be right.
+#
+# WHAT IS NOT YET HERE
+# ====================
+# Between-patient variability has been extracted from the digest cards for 19
+# of the 25 perioperative antibiotics, but reading a card is not reading the
+# paper, and several of those cards were themselves written off interleaved PDF
+# text layers.  Those drugs are deliberately absent rather than present and
+# unused: a row here is a claim that someone read the source.  Cefazolin is
+# first because its Table 3 was read on the PDF on 2026-12-17, in the version
+# corrected on 30 May 2024 -- and the correction was TO THAT TABLE's column
+# headings, which is exactly how a variability value gets attached to the wrong
+# parameter.
+#
+# Ceftaroline is the case where TRANSCRIBING IS NOT ENOUGH, and it is worth
+# recording so that nobody walks into it twice.  Das 2019's Supplementary Table
+# S3 prints its between-patient variability (read on the supplement 2026-12-17,
+# and transcribed independently onto its digest card), but the table gives bare
+# numbers under a heading that does not name the scale, and the paper's text
+# does not name it either.  Read as omega, CLcf 0.92, Kacf 0.33 FIX, CLc 0.26
+# and Vcc 0.24 are coefficients of variation of 115, 34, 26 and 24 per cent;
+# read as omega squared, 123, 63, 55 and 52 per cent.  Both readings are
+# plausible for every row (only "per cent CV" is impossible: no population
+# model has 1% between-patient variability on clearance), so the numbers cannot
+# settle it; that takes a sentence in the Methods or the model's own control
+# stream.  A factor of two on the active moiety's clearance is the difference
+# between a regimen that holds 95% and one that does not, so ceftaroline has no
+# row here at all rather than a row on a guessed scale: EVERY ROW IN THIS FILE
+# MUST CARRY A SCALE THAT WAS READ, which is why a row with no readable scale
+# belongs in this paragraph and not in the CSV.
+#
+# Azithromycin can never have one: its stanpumpR model is oral, and no
+# intravenous population model exists.
+#
+# Between-occasion variability is a separate quantity and is NOT in this file.
+# It would belong here (it is real parameter variability, so it adds to the
+# spread), but of the perioperative antibiotics only ciprofloxacin publishes it
+# (Guo 2022, 13.6% on clearance).  Every target attainment computed without it
+# is therefore a little optimistic, and R/targetAttainment.R says so.
+# -----------------------------------------------------------------------------
+
+#' The published between-patient variability registry
+#'
+#' @returns a data frame read from \code{inst/extdata/pkVariability.csv}
+#' @keywords internal
+pkVariabilityTable <- function()
+  utils::read.csv(
+    system.file("extdata", "pkVariability.csv", package = "stanpumpR"),
+    stringsAsFactors = FALSE, na.strings = "NA")
+
+#' One drug's published between-patient variability, as log-scale SDs
+#'
+#' Reads the registry, keeps the rows that were read in a primary source and
+#' that name a PK set parameter, and converts each to a standard deviation on
+#' the log scale, which is the scale \code{individualizeModel()}'s multipliers
+#' are sampled on.
+#'
+#' @param drug a drug name
+#' @param verified TRUE (the default) to use only rows whose `verification`
+#'   says the source was read; FALSE to use every row, for a caller that has
+#'   been told the numbers are leads
+#' @returns a named numeric vector of log-scale SDs, named by PK set parameter,
+#'   or NULL where the drug has no usable row
+#' @keywords internal
+pkVariabilityOmega <- function(drug, verified = TRUE)
+{
+  x <- pkVariabilityTable()
+  x <- x[x$drug == drug & x$parameter %in% PK_MULTIPLIER_PARAMETERS, , drop = FALSE]
+  if (verified) x <- x[x$verification %in% PK_VARIABILITY_READ, , drop = FALSE]
+  if (nrow(x) == 0) return(NULL)
+  if (anyDuplicated(x$parameter))
+    stop("pkVariability.csv names ", drug, "'s ",
+         paste(unique(x$parameter[duplicated(x$parameter)]), collapse = ", "),
+         " more than once.")
+  bad <- !x$scale %in% PK_VARIABILITY_SCALES
+  if (any(bad))
+    stop("pkVariability.csv gives ", drug, " an unknown variability scale: ",
+         paste(unique(x$scale[bad]), collapse = ", "), ".")
+  sd <- mapply(function(value, scale) switch(scale,
+      cv_percent     = bayesianSD(value),
+      omega_sd       = value,
+      omega_variance = sqrt(value)),
+    x$value, x$scale)
+  if (!all(is.finite(sd) & sd > 0))
+    stop("pkVariability.csv gives ", drug,
+         " a variability that is not finite and positive.")
+  stats::setNames(as.numeric(sd), x$parameter)
+}
+
+#' Whether a drug's variability is recorded but not yet read in its source
+#'
+#' @param drug a drug name
+#' @returns TRUE where the drug has rows, none of them verified
+#' @keywords internal
+pkVariabilityPending <- function(drug)
+{
+  x <- pkVariabilityTable()
+  x <- x[x$drug == drug & x$parameter %in% PK_MULTIPLIER_PARAMETERS, , drop = FALSE]
+  nrow(x) > 0 && !any(x$verification %in% PK_VARIABILITY_READ)
+}
