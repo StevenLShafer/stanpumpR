@@ -237,10 +237,19 @@ thresholdGridColumns <- function() {
 # 1280x712, so every name in the library fits.  The Edit events dialog was
 # widened for the same reason (Shafer, 2026-12-04, "Physiology" drawn a
 # letter to a line).
-drugThresholdsModal <- function(showBox, showThreshold) {
+#
+# `international` adds a line saying that the thresholds are in each drug's
+# own unit even while the plot shows the units used outside the United States
+# (R/internationalUnits.R): a threshold is stored and read back in the
+# library's unit, and for a drug the plot shows in moles a number typed in
+# those would be read as mcg/mL or ng/mL.
+drugThresholdsModal <- function(showBox, showThreshold, international = FALSE) {
   modalDialog(
     title = "Drug Thresholds",
     p("Set the threshold concentration for each drug."),
+    if (isTRUE(international))
+      p(class = "small text-muted",
+        INTERNATIONAL_THRESHOLDS_NOTE),
     p(class = "small text-muted",
       "Inhaled agents are in %, shown for this patient's age at 37 \u00b0C; the plot moves them with body temperature as MAC moves. The MAC row is in MAC equivalents (multiples of the age-adjusted MAC)."),
     if (isTRUE(showBox))

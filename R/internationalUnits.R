@@ -62,6 +62,15 @@ INTERNATIONAL_UNITS_INPUT <- "internationalUnits"
 #' @keywords internal
 INTERNATIONAL_UNITS_LABEL <- "Units used outside the United States"
 
+#' What the Drug Thresholds dialog says while the box is ticked
+#'
+#' A threshold is stored and read back in the library's unit, and the dialog
+#' is not converted (docs/international-units.md, section 3.7).
+#' @keywords internal
+INTERNATIONAL_THRESHOLDS_NOTE <- paste(
+  "Thresholds are in each drug's own unit (mcg/mL, ng/mL), as the Drug Library",
+  "lists it, not in the units the plot shows outside the United States.")
+
 #' Whether the units used outside the United States are asked for
 #'
 #' Reads an untrusted value (a checkbox, a link's input, a scenario's option)
@@ -758,6 +767,37 @@ concentrationEntered <- function(value, drug, drugDefaults, international = FALS
     internationalConcentration(units[i], drug[i], TRUE)$factor, numeric(1))
   factor[!is.finite(factor) | factor <= 0] <- 1
   value / factor
+}
+
+#' Suggest Dosing's targets, typed in the units shown, in the drug's own
+#'
+#' The dialog names the unit its targets are typed in, the plot's for the drug
+#' chosen; \code{suggest()} reads the drug's own.  Only a cell that reads as a
+#' number is converted, and it is written back as text, as the grid sent it;
+#' a blank or unreadable cell is left for \code{suggestTargets()} to judge as
+#' it always has.  Nothing changes with the box off or for a drug whose unit
+#' was only relabelled.
+#' @param target the grid's Target column, as text
+#' @param drug the drug chosen
+#' @param drugDefaults the drug library
+#' @param international TRUE while the units used outside the United States
+#'   are shown
+#' @returns the column, as text
+#' @keywords internal
+suggestTargetsEntered <- function(target, drug, drugDefaults, international = FALSE)
+{
+  target <- as.character(target)
+  f <- concentrationFactor(drug, drugDefaults, international)
+  if (f == 1 || length(target) == 0) return(target)
+  # Read as suggestTargets() reads it, a thousands separator included ("1,234"
+  # left as text was read in the drug's own unit)
+  blank <- is.na(target) | !nzchar(trimws(target))
+  value <- rep(NA_real_, length(target))
+  value[!blank] <- suppressWarnings(as.numeric(
+    vapply(target[!blank], validateDose, character(1), USE.NAMES = FALSE)))
+  typed <- !blank & is.finite(value)
+  target[typed] <- as.character(signif(value[typed] / f, 12))
+  target
 }
 
 #' The factor between a drug's own concentration unit and the one shown

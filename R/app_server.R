@@ -4850,6 +4850,9 @@ app_server <- function(input, output, session) {
               choices = sortDrugNames(suggestDrugChoices(drugDefaults()))
             ),
             tags$p(class = "small text-muted mb-1", timeEntryLabel(format)),
+            # The unit the targets are typed in, which follows the drug
+            # chosen: the plot's own unit for it (R/internationalUnits.R)
+            uiOutput("targetUnitNote"),
             targetGrid,
             textInput(
               inputId = "targetEndTime",
@@ -4884,6 +4887,18 @@ app_server <- function(input, output, session) {
         )
       }, name = "input$setTarget observer")
     })
+
+  # The unit Suggest Dosing's targets are typed in: the unit the plot shows
+  # for the drug chosen, which is a molar unit for a drug in
+  # inst/extdata/internationalUnits.csv while the box for the units used
+  # outside the United States is ticked.  Until 2026-12-16 the column carried
+  # no unit and was read in the drug's own whatever the plot showed.
+  output$targetUnitNote <- renderUI({
+    drug <- doseGridCell(input$targetDrug)
+    if (!nzchar(drug) || !drug %in% drugDefaults()$Drug) return(NULL)
+    tags$p(class = "small text-muted mb-1",
+           paste0("Targets in ", concentrationUnitText(drug, drugDefaults(), unitsShown()), "."))
+  })
 
   # Evaluate target concentration
   observeEvent(
@@ -4926,6 +4941,11 @@ app_server <- function(input, output, session) {
           showNotification(problem, type = "error")
           return()
         }
+        # The targets were typed in the unit the dialog named, the plot's own
+        # for the drug (output$targetUnitNote), and suggest() reads the
+        # drug's own unit: a molar target is converted back here.
+        targetTable$Target <- suggestTargetsEntered(targetTable$Target, targetDrug,
+                                                    drugDefaults(), unitsShown())
         # Nothing can be suggested while the simulation cannot run: the plot
         # area says why.  Found after the spinner, drugs()'s req() ended the
         # observer silently and left the page behind "Calculating doses..."
@@ -5234,7 +5254,8 @@ app_server <- function(input, output, session) {
     # 2026-11-14, F6E)
     showModal(drugThresholdsModal(
       showBox = identical(input$normalization, NORMALIZE_NONE),
-      showThreshold = isTRUE(input$showThreshold)
+      showThreshold = isTRUE(input$showThreshold),
+      international = isolate(unitsShown())
     ))
   })
 
