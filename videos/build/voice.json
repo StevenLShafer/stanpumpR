@@ -10,10 +10,11 @@
       "prompt_set": "2026-12-13, by Steven L. Shafer"
     },
     "tom": {
-      "voice": "FAgXYC9Jc2uAtq0Q9QtY",
+      "voice": "aCHwGH5M3VmfObwm1s2k",
       "speaker": "Claude Henthorn",
       "for": "Thomas K. Henthorn",
-      "chosen": "2026-12-10, by Steven L. Shafer",
+      "chosen": "2026-12-16, by Steven L. Shafer",
+      "replaces": "FAgXYC9Jc2uAtq0Q9QtY, chosen 2026-12-10",
       "prompt": "",
       "prompt_note": "Not recorded. Until it is, this cache cannot tell a re-designed Claude Henthorn from the one that made the clips it holds."
     }

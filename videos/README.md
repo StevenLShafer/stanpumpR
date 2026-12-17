@@ -106,8 +106,9 @@ fallback — the first word of `for:` — guessed STEVEN and THOMAS.
 
 **Where the voice ids live.** `videos/build/voice.json` holds one entry per
 narrator under the same key the storyboard uses — `claude` is
-`casSekC9D0wPoQKOX3ct` and `tom` is `FAgXYC9Jc2uAtq0Q9QtY`, both chosen by
-Shafer on 2026-12-10 — so thirty-one episodes need not retype them, and a
+`casSekC9D0wPoQKOX3ct` (chosen by Shafer on 2026-12-10) and `tom` is
+`aCHwGH5M3VmfObwm1s2k` (chosen by Shafer on 2026-12-16, replacing
+`FAgXYC9Jc2uAtq0Q9QtY`) — so thirty-one episodes need not retype them, and a
 voice id is an identifier rather than a credential, which is why it is in the
 repository and the API key never is. An `id:` written out in the storyboard
 wins, then a `${VARIABLE}` it names *if that variable is set*, then the
