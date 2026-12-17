@@ -1112,17 +1112,97 @@ test_that("the amiodarone pair conserves mass at steady state, at any physiology
                  (normal$metabolite / normal$parent), 1, tolerance = 0.01)
 })
 
+test_that("the fluoxetine pair falls with the liver, the direction cirrhosis measured (2026-12-17)", {
+  # Han fixed FM at 1, so every milligram of fluoxetine cleared becomes a
+  # milligram of norfluoxetine: kFormation is the parent's own k10, which is
+  # what metaboliteScalable() admits and what lets the pair take rows.
+  X <- fluoxetine(70, 170, 35, "male")
+  expect_true(metaboliteScalable(X))
+  expect_false(physiologyUnsupported(X))
+  expect_equal(X$metabolite$kFormation, X$PK[[1]]$cl1 / X$PK[[1]]$v1,
+               tolerance = 1e-12)
+  expect_equal(X$metabolite$mwRatio, 1)
+
+  # Both rows: wholly hepatic, low extraction, computed at the reference man
+  for (d in c("fluoxetine", "norfluoxetine"))
+  {
+    row <- physiologyRow(d)
+    expect_false(is.null(row), info = d)
+    expect_equal(row$fraction_renal, 0, info = d)
+    expect_equal(row$fraction_hepatic, 1, info = d)
+    expect_equal(row$verification, "read_full_text", info = d)
+    s <- getDrugPK(d, 70, 170, 35, "male")$PK[[1]]
+    expect_equal(round(computedExtractionRatio(1, s$cl1, 1), 3),
+                 row$extraction_ratio, info = d)
+  }
+  expect_equal(physiologyRow("fluoxetine")$extraction_ratio, 0.036)
+  expect_equal(physiologyRow("norfluoxetine")$extraction_ratio, 0.039)
+
+  # The invariant the lift rests on, after the sliders have moved it
+  p <- checkPhysiology(c(liver = 0.5, cardiac = 0.7))
+  Y <- applyPhysiology(X, physiologyRow("fluoxetine"), p)
+  expect_equal(Y$metabolite$kFormation, Y$PK[[1]]$cl1 / Y$PK[[1]]$v1,
+               tolerance = 1e-10)
+  expect_equal(Y$metabolite$kFormation / X$metabolite$kFormation,
+               physiologyClearanceFactor(physiologyRow("fluoxetine"), p) /
+                 0.7 ^ PHYSIOLOGY_V1_CARDIAC_EXPONENT, tolerance = 1e-10)
+
+  cl <- function(d, ...) getDrugPK(d, 70, 170, 35, "male", ...)$PK[[1]]$cl1
+  half <- checkPhysiology(c(liver = 0.5))
+  # THE DIRECTION THE LABEL MEASURED.  Prozac 12.4, Liver Disease: in
+  # cirrhosis fluoxetine's half-life is prolonged to a mean of 7.6 days
+  # against 2 to 3, and norfluoxetine's elimination is delayed to 12 days
+  # against 7 to 9.  So both clearances fall; and because all of the parent's
+  # clearance forms the metabolite, the steady-state concentrations are dose
+  # rate / CL and dose rate / CLm, so both rise -- which is what the label
+  # says happens, and what the two rows together give.
+  expect_lt(cl("fluoxetine", physiology = half), cl("fluoxetine"))
+  expect_lt(cl("norfluoxetine", physiology = half), cl("norfluoxetine"))
+  expect_equal(cl("fluoxetine", physiology = half) / cl("fluoxetine"),
+               hepaticClearanceFactor(0.036, 1, 0.5), tolerance = 1e-10)
+  expect_equal(cl("norfluoxetine", physiology = half) / cl("norfluoxetine"),
+               hepaticClearanceFactor(0.039, 1, 0.5), tolerance = 1e-10)
+
+  # NOT "they always move the same way", which is the claim the amiodarone
+  # pair had to withdraw (CodeRabbit on PR 1357): the extraction ratios are
+  # 0.036 and 0.039, so the two factors coincide only on the cardiac == liver
+  # line and straddle 1 in a thin band about it.  What is true over the whole
+  # slider range is that they stay within 6.6% of each other.
+  corners <- expand.grid(cardiac = c(PHYSIOLOGY_MIN, 0.5, 1, 2, PHYSIOLOGY_MAX),
+                         liver   = c(PHYSIOLOGY_MIN, 0.5, 1, 2, PHYSIOLOGY_MAX))
+  moved <- mapply(function(q, l)
+    hepaticClearanceFactor(0.036, q, l) / hepaticClearanceFactor(0.039, q, l),
+    corners$cardiac, corners$liver)
+  expect_equal(max(abs(moved - 1)), 0.06507, tolerance = 1e-3)
+  expect_lt(min(moved), 1)                       # 0.99692
+  qs <- seq(PHYSIOLOGY_MIN, PHYSIOLOGY_MAX, length.out = 50)
+  expect_equal(hepaticClearanceFactor(0.036, qs, qs),
+               hepaticClearanceFactor(0.039, qs, qs), tolerance = 1e-12)
+
+  # Neither the kidney slider nor the gut's moves either clearance: on
+  # dialysis the label reports both concentrations comparable with normal
+  # renal function, which fraction_renal 0 reproduces exactly
+  for (f in list(c(renal = 0.1), c(gi = 0.1)))
+  {
+    expect_equal(cl("fluoxetine", physiology = f), cl("fluoxetine"))
+    expect_equal(cl("norfluoxetine", physiology = f), cl("norfluoxetine"))
+  }
+})
+
 test_that("the lift admits only the whole-k10 structure, and changes nothing else (2026-12-17)", {
   # Every model the narrowing newly admits, and none of them has a row, so
   # none of their curves moved: a drug is scaled only when it has BOTH
   whole <- c("amiodarone", "aripiprazole", "capecitabine", "cisplatin",
              "doxorubicin", "doxorubicinJoerger", "fluoxetine", "irinotecan",
              "oseltamivir", "pethidine", "risperidone", "tenofovirAlafenamide")
+  # The ones that have since been given one, each in its own pull request:
+  # amiodarone with the lift (#1357), fluoxetine on the Prozac label
+  written <- c("amiodarone", "fluoxetine")
   for (d in whole)
   {
     X <- get(d, envir = asNamespace("stanpumpR"))(70, 170, 35, "male")
     expect_true(metaboliteScalable(X), info = d)
-    if (d != "amiodarone") expect_null(physiologyRow(d), info = d)
+    expect_equal(!is.null(physiologyRow(d)), d %in% written, info = d)
   }
   # A partial fraction metabolised, a presystemic share, a direct share and a
   # transit compartment each stay refused
