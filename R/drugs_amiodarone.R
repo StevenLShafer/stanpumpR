@@ -197,6 +197,17 @@
 # and the panel names it in $physiologyStepsSkipped.  Lifting that is a
 # larger change than this one: it is the event engine, not a rate constant.
 #
+# DESETHYLAMIODARONE IS HELD WITH IT.  Its whole curve is what this entry
+# formed, so recalculatePK() resolves an undosed metabolite without the
+# events and names the hold in its own $physiologyStepsSkipped.  Left to
+# itself it would have built stepped sets, having a row of its own now, and
+# the Visualizer draws an amount as concentration x the volume in force
+# (pkAt), so at a cardiac output of x0.5 its drawn central amount halved
+# while its concentration, formed by a parent that never stepped, did not
+# (Devin's review of PR 1357, 2026-12-17, reproduced: v1 3064 -> 1532 L).
+# That was not new to this drug -- codeine's morphine has had a row all
+# along and stepped the same way -- but this entry is what found it.
+#
 # References
 # ----------
 # Pollak PT, Bouillon T, Shafer SL. Population pharmacokinetics of long-term

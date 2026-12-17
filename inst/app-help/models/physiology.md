@@ -1414,7 +1414,14 @@ forms the metabolite need not change in the same proportion. **A physiology
 event is a separate matter**: the event engine cannot switch a
 metabolite-forming model's parameters during a run, so amiodarone is held at
 normal physiology throughout a run that has physiology events, and the panel
-names it.
+names it. Desethylamiodarone is held with it, and so is any metabolite you
+have not given directly, because its whole curve is what the parent formed:
+were it to follow the events on its own, its volumes would step at an event
+while the concentrations formed by a parent that never stepped did not, and
+the Visualizer, which draws the amount in a compartment as the concentration
+times the volume, would show the drug in the central compartment jump at the
+event when the simulation never produced a jump. A metabolite you *do* give
+in its own right still follows the events, its curve then being its own.
 
 No human study has measured amiodarone's clearance in liver disease, and the
 label's cirrhosis observation comes from a single dose, which cannot detect a
