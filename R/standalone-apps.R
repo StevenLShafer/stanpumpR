@@ -36,6 +36,16 @@ selectedApp <- function(value = Sys.getenv(STANPUMPR_APP_ENV, ""))
             ".  Running stanpumpR.")
     return(STANPUMPR_APPS[[STANPUMPR_APP_DEFAULT]])
   }
+  # A deployment that selected something other than the main app says so as
+  # it starts.  Which app a host runs is a runtime decision now, and a page
+  # that answers at all does not say which app answered: a content item
+  # pointed at inst/gasengine/app.R returned HTTP 200 and served stanpumpR
+  # (2026-12-17, the measurement this file exists for).  The default stays
+  # silent, so every deployment that existed before this line logs what it
+  # logged.
+  if (name != STANPUMPR_APP_DEFAULT)
+    message(STANPUMPR_APP_ENV, " is \"", name, "\": running ",
+            STANPUMPR_APPS[[name]], "().")
   STANPUMPR_APPS[[name]]
 }
 

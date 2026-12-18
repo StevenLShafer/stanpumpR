@@ -14,18 +14,31 @@ test_that("a deployment that sets nothing runs stanpumpR", {
 })
 
 test_that("each app's name selects it", {
-  expect_identical(selectedApp("gasengine"), "run_gas_app")
-  expect_identical(selectedApp("tdmengine"), "run_tdm_app")
-  expect_identical(selectedApp("stanpumpr"), "run_app")
+  expect_message(expect_identical(selectedApp("gasengine"), "run_gas_app"))
+  expect_message(expect_identical(selectedApp("tdmengine"), "run_tdm_app"))
+  expect_silent(expect_identical(selectedApp("stanpumpr"), "run_app"))
+})
+
+test_that("a deployment that selected another app says so as it starts", {
+  # Which app a host runs is a runtime decision now, and HTTP 200 does not
+  # say which app answered: a Connect Cloud content item pointed at
+  # inst/gasengine/app.R returned 200 and served stanpumpR.  So the log says
+  # it, and the default -- every deployment that existed before -- stays
+  # silent.
+  expect_message(selectedApp("gasengine"), "running run_gas_app")
+  expect_message(selectedApp("tdmengine"), "running run_tdm_app")
+  expect_silent(selectedApp(""))
+  expect_silent(selectedApp("stanpumpr"))
+  withr::with_envvar(c(STANPUMPR_APP = NA), expect_silent(selectedApp()))
 })
 
 test_that("the name is read as a deployment would paste it", {
   # A content environment variable arrives with whatever the operator typed
   # into the dashboard, and configEnvValue() trims its settings for the same
   # reason (a secret pasted with a trailing line break).
-  expect_identical(selectedApp("  gasengine  "), "run_gas_app")
-  expect_identical(selectedApp("GASENGINE"), "run_gas_app")
-  expect_identical(selectedApp("TdmEngine"), "run_tdm_app")
+  expect_message(expect_identical(selectedApp("  gasengine  "), "run_gas_app"))
+  expect_message(expect_identical(selectedApp("GASENGINE"), "run_gas_app"))
+  expect_message(expect_identical(selectedApp("TdmEngine"), "run_tdm_app"))
   # "GasEngineR" is the app's name but not the variable's value: lower-cased
   # it keeps the trailing R of the brand, and of gasenginer.io, so it is a
   # typo the operator is told about rather than a second spelling.
@@ -42,9 +55,9 @@ test_that("a name nothing selects is said and runs stanpumpR", {
 
 test_that("the variable is read from the environment", {
   withr::with_envvar(c(STANPUMPR_APP = "tdmengine"),
-                     expect_identical(selectedApp(), "run_tdm_app"))
+                     expect_message(expect_identical(selectedApp(), "run_tdm_app")))
   withr::with_envvar(c(STANPUMPR_APP = "gasengine"),
-                     expect_identical(selectedApp(), "run_gas_app"))
+                     expect_message(expect_identical(selectedApp(), "run_gas_app")))
 })
 
 test_that("every app named is a function this package exports", {
@@ -66,9 +79,11 @@ test_that("run_selected_app() calls the app the variable selects", {
   )
   withr::with_envvar(c(STANPUMPR_APP = NA), run_selected_app())
   expect_identical(called, "run_app")
-  withr::with_envvar(c(STANPUMPR_APP = "gasengine"), run_selected_app())
+  withr::with_envvar(c(STANPUMPR_APP = "gasengine"),
+                     expect_message(run_selected_app()))
   expect_identical(called, "run_gas_app")
-  withr::with_envvar(c(STANPUMPR_APP = "tdmengine"), run_selected_app())
+  withr::with_envvar(c(STANPUMPR_APP = "tdmengine"),
+                     expect_message(run_selected_app()))
   expect_identical(called, "run_tdm_app")
 })
 
@@ -83,6 +98,7 @@ test_that("STANPUMPR_APP is not a config.yml setting", {
   withr::with_envvar(c(STANPUMPR_APP = "gasengine"), {
     expect_false("app" %in% names(configFromEnvironment()))
   })
+  expect_false(STANPUMPR_APP_ENV %in% CONFIG_ENV_ELSEWHERE)
 })
 
 test_that("the root entry point dispatches, and the apps' own files do not", {
