@@ -17,4 +17,10 @@ if (!requireNamespace("stanpumpR", quietly = TRUE)) {
                     attach_testthat = FALSE, quiet = TRUE)
 }
 
-stanpumpR::run_app()
+# Which app runs is the deployment's to choose (R/standalone-apps.R).  Connect
+# Cloud runs THIS file whatever primary file the content names, so GasEngineR
+# and TDMEngineR are selected by the content environment variable
+# STANPUMPR_APP rather than by their own entry point files, which is how
+# shinyapps.io selects them.  Unset, as every deployment before this line had
+# it, runs stanpumpR.
+stanpumpR::run_selected_app()
