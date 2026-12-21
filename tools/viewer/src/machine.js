@@ -26,9 +26,9 @@ const MACHINE_NS = 'http://www.w3.org/2000/svg';
 const MACHINE_FLOW_MAX = 15;            // L/min, each flowmeter
 const MACHINE_VENTILATION_MAX = 30;     // L/min
 // Richard Epstein's review of GasEngineR (2026-12-09): a ▲▼ held down
-// repeats, and a double click goes to 0 (▼) or the setting's maximum (▲).
+// repeats, and Shift+click goes to 0 (▼) or the setting's maximum (▲).
 // What is set is shown at once and sent to the host only once the buttons
-// have been left alone for MACHINE_SEND_MS, so a hold or a double click is
+// have been left alone for MACHINE_SEND_MS, so a hold or a Shift+click is
 // one change for the engine, not one per step.
 // GAS_HYPOXIA_STOP_SATURATION (R/arterialOxygen.R)
 const MACHINE_HYPOXIA_STOP = 50;
@@ -248,13 +248,18 @@ const Machine = {
             b.type = 'button'; b.dataset.kind = kind; b.dataset.dir = dir;
             if (gas) b.dataset.gas = gas;
             b.setAttribute('aria-label', `${word} ${label}`);
-            b.title = `${word} (hold to repeat; double-click for ${dir > 0 ? 'the maximum' : '0'})`;
+            b.title = `${word} (hold to repeat; Shift+click for ${dir > 0 ? 'the maximum' : '0'})`;
             // A press steps at once and, held, repeats; a click from the
-            // keyboard (detail 0) is one step
+            // keyboard (detail 0) is one step. Shift+click goes to 0 or the
+            // maximum. A double click did, and quick clicks are a double
+            // click to the browser, so the third quick click sent a flow to
+            // 15 L/min (Steven L. Shafer, 2026-12-21: "the third click turns
+            // the gas to the maximum flow")
             b.addEventListener('pointerdown', e => {
                 if (e.button !== 0) return;
                 e.preventDefault();
                 this.release();
+                if (e.shiftKey) { this.extreme(kind, gas, dir); return; }
                 this.nudge(kind, gas, dir);
                 this.holdTimer = setTimeout(() => {
                     this.holdTimer = setInterval(() => this.nudge(kind, gas, dir), MACHINE_REPEAT_MS);
@@ -262,7 +267,6 @@ const Machine = {
             });
             for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => this.release());
             b.addEventListener('click', e => { if (e.detail === 0) this.nudge(kind, gas, dir); });
-            b.addEventListener('dblclick', e => { e.preventDefault(); this.release(); this.extreme(kind, gas, dir); });
         }
     },
     release() {
@@ -302,7 +306,7 @@ const Machine = {
         const now = this.current(kind, gas, k), next = machineStep(now, dir, kind, gas);
         if (next !== now) this.set(kind, gas, next, k);
     },
-    // A double click: 0, or the setting's maximum
+    // A Shift+click: 0, or the setting's maximum
     extreme(kind, gas, dir) {
         if (!this.m || !this.live() || this.stoppedAt(this.T)) return;
         const k = this.index(this.T);
@@ -368,7 +372,7 @@ const Machine = {
         if (this.hint) this.hint.hidden = true;
         const setting = kind === 'ventilation' ? 'ventilation' : gas;
         this.queued = this.queued || {};
-        // the time is the first step's of a hold or a double click
+        // the time is the first step's of a hold or a Shift+click
         const at = this.queued[setting] ? this.queued[setting].time : this.T;
         const control = { setting, kind, value, time: at, id: this.requests };
         this.pending[setting] = value;
