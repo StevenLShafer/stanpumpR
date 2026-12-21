@@ -1002,7 +1002,7 @@ test('the four panes: the pane under the pointer enlarges, the centre returns th
 // repeats and a double click goes to 0 or the maximum, each sent as one
 // change; the oxygen ratio controller; the hypoxia stop said on the screen,
 // the capnogram cleared; "Too little O₂" and the fresh gas use explained
-test('a live machine screen: hold, quick clicks, a steady layout, the oxygen ratio, the hypoxia stop', { skip }, async t => {
+test('a live machine screen: a held button, quick clicks, a steady layout, the oxygen ratio, the hypoxia stop', { skip }, async t => {
   const page = await open(t, null);
   const live = { ...MACHINE, live: { top: 8, flow: 50, stop: 400 } };
   await page.evaluate(run => new Promise(resolve => {
@@ -1023,7 +1023,9 @@ test('a live machine screen: hold, quick clicks, a steady layout, the oxygen rat
   await frame.evaluate(() => { Player.pause(); Player.seek(100); });
   const button = (kind, gas, dir) => `#machine .mctl button[data-kind="${kind}"][data-dir="${dir}"]${gas ? `[data-gas="${gas}"]` : ''}`;
   const tube = gas => frame.evaluate(g => Machine.tubes.find(x => x.f.gas === g).value.textContent, gas);
-  // Held: the ventilation steps on while the button is down, and one control is sent
+  // Held: one step and no more, however long the button is down (Shafer,
+  // 2026-12-21: "It requires individual clicks"), and one control is sent
+  const vent0 = await frame.evaluate(() => Machine.current('ventilation', null, Machine.index(Player.T)));
   await frame.evaluate(sel => document.querySelector(sel).dispatchEvent(new PointerEvent('pointerdown', { button: 0, bubbles: true })), button('ventilation', null, 1));
   await page.evaluate(() => new Promise(r => setTimeout(r, 900)));
   await frame.evaluate(sel => document.querySelector(sel).dispatchEvent(new PointerEvent('pointerup', { bubbles: true })), button('ventilation', null, 1));
@@ -1032,7 +1034,7 @@ test('a live machine screen: hold, quick clicks, a steady layout, the oxygen rat
   const held = await page.evaluate(() => window.controls.map(c => [c.setting, c.value]));
   assert.equal(held.length, 1);
   assert.equal(held[0][0], 'ventilation');
-  assert.ok(held[0][1] >= 8, `held to ${held[0][1]}`);
+  assert.equal(held[0][1], await frame.evaluate(v => machineStep(v, 1, 'ventilation'), vent0));
   // Three quick clicks are three steps: the browser reads two of them as a
   // double click, which went straight to the maximum (Shafer, 2026-12-21)
   const air0 = await frame.evaluate(() => Machine.current('flow', 'air', Machine.index(Player.T)));
