@@ -968,6 +968,26 @@ test('the four panes: the pane under the pointer enlarges, the centre returns th
   await page.mouse.move(c[0], c[1]);
   await page.waitForFunction('Panes.expanded === null', { timeout: 5000 });
   assert.ok((await boxes()).every(x => x[3] === W / 2 && x[4] === H / 2));
+  // the button says what it does (Shafer, 2026-12-21)
+  assert.equal(await page.evaluate(() => document.getElementById('panesRestore').textContent.trim()), 'All four');
+  // the pointer leaving the window from an enlarged pane: all four at quarters
+  await page.mouse.move(W * 0.8, H * 0.8);
+  await page.mouse.move(W * 0.82, H * 0.82);
+  await page.waitForFunction('Panes.expanded === 4', { timeout: 5000 });
+  const lower = frames().find(f => f.url().includes('view=graphs'));
+  await lower.evaluate(() => document.documentElement.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: null })));
+  await page.waitForFunction('Panes.expanded === null', { timeout: 5000 });
+  // ... but not when it only crosses into another pane, which then enlarges
+  await page.mouse.move(W * 0.8, H * 0.8);
+  await page.mouse.move(W * 0.82, H * 0.82);
+  await page.waitForFunction('Panes.expanded === 4', { timeout: 5000 });
+  await lower.evaluate(() => document.documentElement.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: null })));
+  await page.mouse.move(W * 0.1, H * 0.1);
+  await page.mouse.move(W * 0.12, H * 0.1);
+  await page.waitForFunction('Panes.expanded === 1', { timeout: 5000 });
+  // and from the hub's own page, off the window: quarters again
+  await page.evaluate(() => document.getElementById('panes').dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: null })));
+  await page.waitForFunction('Panes.expanded === null', { timeout: 5000 });
   // a new run (a teaching case opened): the panes stay and take it
   const n = await page.evaluate(r => { r = JSON.parse(JSON.stringify(r)); r.t = r.t.map(x => x * 2); Player.load(r); return r.t[r.t.length - 1]; }, MACHINE);
   for (const f of frames()) await f.waitForFunction(end => Player.run && Player.run.t[Player.run.t.length - 1] === end, {}, n);

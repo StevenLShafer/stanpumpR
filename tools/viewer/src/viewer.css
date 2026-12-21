@@ -203,13 +203,12 @@ body.compact.swap:not(.nocards) #amounts:not(:empty) { display: block !important
 #panes iframe.q4 { right: 0; bottom: 0; }
 #panes iframe.pane.expanded { width: 75%; height: 75%; z-index: 2; border-color: #3b82f6;
   box-shadow: 0 0 28px rgba(0, 0, 0, 0.75); }
-#panesCentre { position: absolute; left: 50%; top: 50%; transform: translate(-22px, -50%); z-index: 3;
-  display: flex; align-items: center; gap: 6px; }
-#panesRestore { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-  padding: 0; cursor: pointer; background: linear-gradient(#5b9cf8, #2563eb); border: 2px solid #fff;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.6); }
+#panesCentre { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3; }
+#panesRestore { height: 40px; padding: 0 16px 0 12px; border-radius: 20px; display: flex; align-items: center; gap: 8px;
+  cursor: pointer; color: #fff; font: 600 14px/1 system-ui, "Segoe UI", sans-serif; white-space: nowrap;
+  background: linear-gradient(#5b9cf8, #2563eb); border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.6); }
 #panesRestore svg rect { fill: #fff; }
-#panesClose { width: 26px; height: 26px; border-radius: 50%; padding: 0; cursor: pointer; color: #fff;
+#panesClose { position: absolute; left: calc(100% + 6px); top: 50%; transform: translateY(-50%); width: 26px; height: 26px; border-radius: 50%; padding: 0; cursor: pointer; color: #fff;
   font: 600 13px/1 system-ui, sans-serif; background: rgba(12, 20, 28, 0.85); border: 1px solid #94a3b8; }
 #panesClose:hover { background: #b3261e; border-color: #b3261e; }
 #graphsWindow { right: 240px; }
