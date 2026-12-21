@@ -26,9 +26,10 @@ const MACHINE_NS = 'http://www.w3.org/2000/svg';
 const MACHINE_FLOW_MAX = 15;            // L/min, each flowmeter
 const MACHINE_VENTILATION_MAX = 30;     // L/min
 // Richard Epstein's review of GasEngineR (2026-12-09): a ▲▼ held down
-// repeats, and a double click goes to 0 (▼) or the setting's maximum (▲).
+// does nothing more. Each click is one step: no jump to 0 or the maximum,
+// and no repeat while a button is held down.
 // What is set is shown at once and sent to the host only once the buttons
-// have been left alone for MACHINE_SEND_MS, so a hold or a double click is
+// have been left alone for MACHINE_SEND_MS, so a run of clicks is
 // one change for the engine, not one per step.
 // GAS_HYPOXIA_STOP_SATURATION (R/arterialOxygen.R)
 const MACHINE_HYPOXIA_STOP = 50;
@@ -42,7 +43,7 @@ const MACHINE_STATUS_TIPS = {
     '0': 'Efficient: the fresh gas covers what the patient takes up, with less than 1 L/min to spare.',
     '1': 'Too much: the fresh gas is more than 1 L/min above what the patient takes up; the rest is vented to the scavenger.'
 };
-const MACHINE_HOLD_MS = 450, MACHINE_REPEAT_MS = 110, MACHINE_SEND_MS = 350;
+const MACHINE_SEND_MS = 350;
 // The oxygen ratio controller (Shafer, 2026-12-09: "I agree with not
 // allowing 100% nitrous oxide. Machines that permitted that disappeared
 // decades ago"): oxygen is at least a quarter of the oxygen and nitrous oxide
@@ -183,7 +184,7 @@ const Machine = {
         // an extension keeps each one its run does not yet carry at the time it
         // was asked for (CodeRabbit on PR 1207), a new run none
         // (a hold on a control of the run replaced ends with it: CodeRabbit on PR 1253)
-        if (!extended || !this.m) { this.release(); this.pending = {}; this.pendingAt = {}; this.queued = {}; this.coupled = {}; clearTimeout(this.sendTimer); }
+        if (!extended || !this.m) { this.pending = {}; this.pendingAt = {}; this.queued = {}; this.coupled = {}; clearTimeout(this.sendTimer); }
         // A setting the ratio controller showed and did not send is the host's
         // to make: once nothing waits to be sent, the run says whether it did
         // (CodeRabbit on PR 1253)
@@ -248,26 +249,21 @@ const Machine = {
             b.type = 'button'; b.dataset.kind = kind; b.dataset.dir = dir;
             if (gas) b.dataset.gas = gas;
             b.setAttribute('aria-label', `${word} ${label}`);
-            b.title = `${word} (hold to repeat; double-click for ${dir > 0 ? 'the maximum' : '0'})`;
-            // A press steps at once and, held, repeats; a click from the
-            // keyboard (detail 0) is one step
+            b.title = `${word} (one step a click)`;
+            // A press is one step, and a click from the keyboard (detail 0)
+            // is one step. A double click went to 0 or the maximum, and quick
+            // clicks are a double click to the browser, so the third sent a
+            // flow to 15 L/min; a held button repeated. Both are gone (Steven
+            // L. Shafer, 2026-12-21: "No double click ... The users needs to
+            // individually click up and down", and "It requires individual
+            // clicks")
             b.addEventListener('pointerdown', e => {
                 if (e.button !== 0) return;
                 e.preventDefault();
-                this.release();
                 this.nudge(kind, gas, dir);
-                this.holdTimer = setTimeout(() => {
-                    this.holdTimer = setInterval(() => this.nudge(kind, gas, dir), MACHINE_REPEAT_MS);
-                }, MACHINE_HOLD_MS);
             });
-            for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => this.release());
             b.addEventListener('click', e => { if (e.detail === 0) this.nudge(kind, gas, dir); });
-            b.addEventListener('dblclick', e => { e.preventDefault(); this.release(); this.extreme(kind, gas, dir); });
         }
-    },
-    release() {
-        if (this.holdTimer != null) { clearTimeout(this.holdTimer); clearInterval(this.holdTimer); }
-        this.holdTimer = null;
     },
     // The setting in force at the time shown, or the one asked for since
     current(kind, gas, k) {
@@ -301,15 +297,6 @@ const Machine = {
         if (kind === 'vaporizer' && !gas) return;
         const now = this.current(kind, gas, k), next = machineStep(now, dir, kind, gas);
         if (next !== now) this.set(kind, gas, next, k);
-    },
-    // A double click: 0, or the setting's maximum
-    extreme(kind, gas, dir) {
-        if (!this.m || !this.live() || this.stoppedAt(this.T)) return;
-        const k = this.index(this.T);
-        gas = this.target(kind, gas, dir, k);
-        if (kind === 'vaporizer' && !gas) return;
-        const next = machineStep(dir > 0 ? Infinity : 0, dir, kind, gas);
-        if (next !== this.current(kind, gas, k)) this.set(kind, gas, next, k);
     },
     // The gas a step acts on: a vaporizer's is the agent chosen, else the
     // dial's; opening one vaporizer closes another that is open (the interlock)
@@ -368,7 +355,7 @@ const Machine = {
         if (this.hint) this.hint.hidden = true;
         const setting = kind === 'ventilation' ? 'ventilation' : gas;
         this.queued = this.queued || {};
-        // the time is the first step's of a hold or a double click
+        // the time is the first step's of a run of clicks
         const at = this.queued[setting] ? this.queued[setting].time : this.T;
         const control = { setting, kind, value, time: at, id: this.requests };
         this.pending[setting] = value;
@@ -382,8 +369,6 @@ const Machine = {
     // What was set, to the host, once the buttons are left alone
     flush() {
         clearTimeout(this.sendTimer); this.sendTimer = null;
-        // not while a button is held: the hold is one change
-        if (this.holdTimer != null) { this.sendTimer = setTimeout(() => this.flush(), MACHINE_SEND_MS); return; }
         const queued = Object.values(this.queued || {});
         this.queued = {};
         const host = typeof viewerHost === 'function' ? viewerHost() : null;
