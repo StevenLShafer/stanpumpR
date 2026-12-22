@@ -85,9 +85,14 @@ is true (`fraction_renal` 0, all elimination is N-dealkylation). Where the paren
 renal route, or a parallel metabolic route to something else, lowering the liver moves the
 blended clearance factor and therefore moves formation — including the renal part of it, which
 forms nothing. **So `fraction_renal` is not merely a column to fill in: for these models it is
-the test of whether the row may exist at all.** A row is defensible only where
-`fraction_renal` is near zero *and* the metabolite takes essentially all of the metabolic
-clearance.
+the test of whether the row may exist at all.** A row is defensible where
+`fraction_renal` is near zero: then the whole clearance takes the single hepatic factor, every
+route scales alike, and the formation fraction is constant whatever share of the metabolic
+clearance the metabolite takes. Exclusive formation is *sufficient* for that, not necessary
+(CodeRabbit on this pull request, 2026-12-22, correcting the stricter rule first written here);
+what is necessary is that every other route of the parent's elimination scales by the same
+factor as the metabolite's. A route outside `fraction_hepatic` scales only with temperature, so
+it breaks the constancy — which is why `fraction_renal` remains the test.
 
 ### 2. A row with `fraction_hepatic > 0` must have a numeric extraction ratio, and several cannot have one
 
@@ -254,8 +259,15 @@ general and what this pair demonstrates in particular. **[decision]** for Steven
   carries the amiodarone precedent further than it has been carried: there the data were silent.
 - **Write neither**, leaving aripiprazole as it was before PR 1357 admitted it.
 - **Write the parent's row only.** The slider would then move aripiprazole's curve and leave
-  dehydro-aripiprazole where the population model puts it. That is the lesser of the two
-  disagreements, the metabolite's measured direction being the unambiguous one.
+  dehydro-aripiprazole where the population model puts it **at steady state only**. Its time
+  course would still move: `applyPhysiology()` scales `kFormation` by `clFactor / v1Factor`
+  whenever the parent model carries a metabolite, whether or not the metabolite has a row of its
+  own (`R/physiology.R:1019`), so formation would follow the parent's scaled clearance while the
+  metabolite's own elimination stayed put. With `fm` lumped at 1 the steady-state concentration
+  is the dose rate over the metabolite's own clearance and so contains no parent clearance,
+  which is all the steady-state argument above establishes (CodeRabbit on this pull request,
+  2026-12-22, verified in the code). That is still the lesser of the two disagreements, the
+  metabolite's measured direction being the unambiguous one.
 
 Underneath all three is a question about what the sliders mean that only he can answer: **Liver
 function** scales hepatocellular capacity, so for a highly bound drug it is a statement about
@@ -314,10 +326,17 @@ What is missing is the parent's own unchanged urinary fraction. **Mannens 1993**
 has it in the abstract: unchanged risperidone in urine was "30, 11, and 4% of the administered
 dose in the poor, intermediate, and extensive metabolizer". There is no digest card for it.
 
-With the extensive metaboliser's 4%: `fraction_renal` 0.04, `fraction_hepatic` 0.96,
-E = 0.96 x 0.83574 / 1.675 = **0.4790** (apparent; the label's absolute F of 70% gives a true CL
-of 35.1 L/h and E about 0.349). Moderate extraction, so the cardiac slider matters here in a way
-it does not for the aripiprazole and fluoxetine pairs.
+With the extensive metaboliser's 4%, **divided by F**: Mannens reports 4% of the ORAL dose as
+unchanged risperidone, and after an oral dose the fraction recovered unchanged is
+`F x CL_R/CL`, while `fraction_renal` scales an apparent `cl1` (CL/F). So the renal share of
+`cl1` is 0.04 / 0.70 = **0.057**, not 0.04: `fraction_renal` 0.057, `fraction_hepatic` 0.943,
+E = 0.943 x 0.83574 / 1.675 = **0.4704** (apparent; the label's absolute F of 70% gives a true
+CL of 35.1 L/h and E 0.3293). Moderate extraction, so the cardiac slider matters here in a way
+it does not for the aripiprazole and fluoxetine pairs. The first version of this section wrote
+0.04 straight into the row and gave the absolute E as 0.349, both wrong (CodeRabbit on this pull
+request, 2026-12-22; the absolute figure is 0.3353 even at the uncorrected 0.96). **An
+unchanged-drug fraction measured after an oral dose is divided by F before it becomes
+`fraction_renal`**; measured after an intravenous dose it is not.
 
 `[decision]` for Shafer: the renal fraction is **CYP2D6-dependent** — 4% in the extensive
 metaboliser, 11% intermediate, 30% poor — and `physiologyParameters.csv` has one row per drug
@@ -409,12 +428,16 @@ cleared and `fraction_hepatic` 0 is not available. **Blocked**, and no paper fix
 and 76.8 L/h at serum creatinines of 0.6, 1.2 and 2.4 mg/dL — but the row's E is computed at the
 reference patient, where it is not.)
 
-The parent itself would be writable: "Approximately 40% of the dose appears in the bile in 5
-days, while only 5% to 12% of the drug and its metabolites appear in the urine during the same
-time period" gives `fraction_renal` about 0.06, `fraction_hepatic` 0.94, and
-E = 0.94 x 1.10654 / 1.675 = 0.6210 on an absolute intravenous clearance — high extraction, so
-the cardiac slider would dominate, which for a drug cleared largely by biliary excretion is
-defensible. It is the metabolite that stops it. The related `epirubicin` and `daunorubicin` rows
+The parent needs a source of its own before it is writable, and the label does not give one:
+"Approximately 40% of the dose appears in the bile in 5 days, while only 5% to 12% of the drug
+**and its metabolites** appear in the urine during the same time period" is a COMBINED recovery,
+so it puts an upper bound of 0.12 on the parent's own renal fraction and does not set it. The
+first version of this section read 0.06 off it and computed `fraction_hepatic` 0.94 and
+E = 0.6210; both are withdrawn (CodeRabbit on this pull request, 2026-12-22). The words that
+refute the derivation are inside the sentence this survey had already transcribed — the same
+error as the aripiprazole figures below, in the opposite direction: there the evidence was in an
+image nobody opened, here it was in the quotation itself. Even with a parent-specific fraction
+it is the metabolite that stops the pair. The related `epirubicin` and `daunorubicin` rows
 are a useful comparison and not a source: `daunorubicin` is itself `pending_verification` because
 its renal fraction was not found and its clearance exceeds hepatic blood flow.
 
