@@ -12,7 +12,7 @@ An event with the same name as a parameter set triggers that set until the next 
 
 **Protamine** works differently. It changes no parameter at all: at its time the **central compartment is emptied** and the peripheral amount carries over, which is how Jia and colleagues represented the reversal of heparin. The arithmetic is still a linear map of the same state the paragraphs above describe (`neutralizeState()` in `R/convertState.R`), applied after the amounts have been carried across, so the system stays linear and every later dose behaves exactly as it would have.
 
-Only a drug that **declares** the event responds to it — a `neutralization` block naming one of the drug's own parameter sets — and for every other drug Protamine is an annotation like any other. That is deliberate rather than an oversight: emptying a compartment is a mechanism only a source that modelled it can justify, so it is not offered to drugs whose papers say nothing about reversal.
+Only a drug that **declares** the event responds to it — a `neutralization` block naming one of the drug's own parameter sets — and for every other drug Protamine is an annotation like any other. That is deliberate rather than an oversight: emptying a compartment is a mechanism only a source that modeled it can justify, so it is not offered to drugs whose papers say nothing about reversal.
 
 ## Which drugs respond
 
@@ -34,18 +34,18 @@ The central volume changes too, so the plasma concentration jumps at each event.
 
 ### Unfractionated heparin
 
-**Unfractionated heparin** (`heparin`, the anti-IIa model of Jia and colleagues) responds to **Protamine**, and to nothing else, by emptying its central compartment. The plotted activity falls to zero at that instant and then climbs again as heparin returns slowly from the periphery — the **heparin rebound**, about 0.04 IU/mL eight hours after bypass and still above 0.02 IU/mL at twenty-four, which is what the paper itself reports. The reversal carries no dose, and it is instantaneous and complete, so a half dose is not a half reversal. [Unfractionated heparin](help:drugs/heparin) has the whole of it. The library's other heparin model, `heparinCPB`, does **not** respond: Delavenne and colleagues model no protamine at all, using their own model only to estimate the dose it would take.
+**Unfractionated heparin** (`heparin`, the anti-IIa model of Jia and colleagues) responds to **Protamine**, and to nothing else, by emptying its central compartment. The plotted activity falls to zero at that instant (unless a heparin bolus is given at the same moment, which the reversal does not remove) and then climbs again as heparin returns slowly from the periphery — the **heparin rebound**, about 0.04 IU/mL eight hours after bypass and still above 0.02 IU/mL at twenty-four, which is what the paper itself reports. The reversal carries no dose, and it is instantaneous and complete, so a half dose is not a half reversal. [Unfractionated heparin](help:drugs/heparin) has the whole of it. The library's other heparin model, `heparinCPB`, does **not** respond: Delavenne and colleagues model no protamine at all, using their own model only to estimate the dose it would take.
 
 The adult dexmedetomidine model, `heparinCPB`, and every other drug in the library has only the `default` set and declares no neutralization, so it ignores every event.
 
 ## Adding event-dependent kinetics to a drug
 
-A model function adds a parameter set for each event it recognises and lists them in its `events` vector; the names must match the event names in `inst/extdata/eventDefaults.csv` with spaces removed. A model that empties the central compartment at an event instead of changing its parameters declares `neutralization = list(event = "<event>")`, naming the parameter set to be in force from that time (`R/drugs_heparin.R`). See [Contributing a drug or a model](help:contributing).
+A model function adds a parameter set for each event it recognizes and lists them in its `events` vector; the names must match the event names in `inst/extdata/eventDefaults.csv` with spaces removed. A model that empties the central compartment at an event instead of changing its parameters declares `neutralization = list(event = "<event>")`, naming the parameter set to be in force from that time (`R/drugs_heparin.R`). See [Contributing a drug or a model](help:contributing).
 
 ## Limits
 
 Parameters step at an event; they do not ramp. Temperature on bypass is therefore entered as a sequence of CPB temperature events rather than as a continuous cooling curve, and the clearance recovery after bypass is a step followed by the model's own maturation term, not a gradual rewarming. The events are also not patient-specific: a CPB event means the same thing for every patient of a given age and weight.
 
-Emptying a compartment is as absolute as its source made it: instantaneous, complete and independent of the protamine dose, where a clinician titrates protamine to the heparin given and an inadequate dose leaves heparin circulating. Nothing of protamine's own kinetics, its effect in excess, or any reaction to it is modelled, and the rebound drawn afterwards is the model's peripheral return and not a prediction that a particular patient will bleed.
+Emptying a compartment is as absolute as its source made it: instantaneous, complete and independent of the protamine dose, where a clinician titrates protamine to the heparin given and an inadequate dose leaves heparin circulating. Nothing of protamine's own kinetics, its effect in excess, or any reaction to it is modeled, and the rebound drawn afterwards is the model's peripheral return and not a prediction that a particular patient will bleed.
 
 The plasma step where V1 changes is a consequence of carrying the amounts across an instantaneous switch between parameter sets. The source study estimated separate parameters before, during and after bypass; it does not say how drug moves between them at the moment bypass starts or ends, so the size and suddenness of the step are the program's assumption rather than a measured result.
