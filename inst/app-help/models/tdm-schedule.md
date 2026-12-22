@@ -1,4 +1,4 @@
-**Suggest a schedule...**, under the measurements in the **Bayesian Updating** panel, writes a dose schedule for a drug from a chosen time on. The dose can change as the drug accumulates. Amiodarone is the example: its large peripheral volume fills over weeks, so a loading dose gives way to a smaller maintenance dose.
+**Suggest a schedule...**, under the measurements in the **Therapeutic Drug Monitoring** panel, writes a dose schedule for a drug from a chosen time on. The dose can change as the drug accumulates. Amiodarone is the example: its large peripheral volume fills over weeks, so a loading dose gives way to a smaller maintenance dose.
 
 It doses the patient the measured levels found. Where levels of the drug have been entered, that is the patient the [Bayesian update](help:models/bayesian) fitted. With none, it is the model's typical patient for the covariates entered. The clinical events in force apply either way. The schedule is for the most likely patient, and the next level is what corrects it.
 
@@ -21,7 +21,7 @@ This is phase 1 of the tool, described in `docs/tdm-dose-schedule.md` in the rep
   - the **area under the curve of the course**: one number for the whole course, from the time typed as **Area from** until the drug is gone (below). It needs **A course** ticked.
 
   For a dose given at a rate, the first four all read the concentration itself. For repeated doses, the concentration is also read at each dose's peak (a bolus's at the dose itself, an oral dose's when one dose alone peaks). Those readings count for the band's top and the highest value, not for the fit to the target.
-- **Target**, **band bottom** and **band top**, in the units of the drug's plot. An area is in those units times hours: mcg/mL·hour for methotrexate, whose targets are usually written in µM·hour (multiply by 0.4544).
+- **Target**, **band bottom** and **band top**, in the units of the drug's plot. An area is in those units times hours: mcg/mL·hour for methotrexate, whose targets are usually written in µM·hour (multiply by 0.4544). With Graph Options' **Units used outside the United States** ticked the dialog asks for them in the units it shows — for methotrexate that is µmol/L, so its published µM·hour target is typed as it is written — and the suggested schedule's own curve, levels and target are drawn in them. See [Units](help:units).
   - Where the drug's therapeutic range is drawn, these and the way the target is read come from it, and the range's source is named. Amiodarone's 1 to 2.5 mg/L, for example, is read as the concentration. Lamotrigine's 3 to 15 mg/L is read 12 hours after a dose.
   - For any other drug, the target is typed.
 - **Reach the target by** and **hold it to.** Before the first time the schedule must not overshoot the target. From that time to the second it holds the target. The default for "hold it to" is the end of the plot. An area is reached only once the course is over, so for an area the reach-by time is the start.
@@ -98,7 +98,7 @@ A taper that stepped down by 100 mg/day as the peripheral volume filled would co
 
 Suppose instead that the patient was given the label's regimen (1200 mg/day for two weeks, 800 for two, 600 for four, then 400), and a level at day 28 shows a clearance 0.6 times the model's. That regimen, continued, would climb above the band. The tool, from day 28, gives 200 mg/day and no change after it.
 
-The teaching scenario [Amiodarone: a high level during loading](help:scenarios/amiodarone-level-taper) works through a case like this in the app. The level, 2.8 mg/L at day 28, goes into the Bayesian Updating panel, and the update estimates the patient from it rather than from an assumed clearance. One level during loading moves both his clearance and his volumes, and only part of the way from the model. The tool then holds the drug for two weeks and gives 300 mg/day from day 42.
+The teaching scenario [Amiodarone: a high level during loading](help:scenarios/amiodarone-level-taper) works through a case like this in the app. The level, 2.8 mg/L at day 28, goes into the Therapeutic Drug Monitoring panel, and the update estimates the patient from it rather than from an assumed clearance. One level during loading moves both his clearance and his volumes, and only part of the way from the model. The tool then holds the drug for two weeks and gives 300 mg/day from day 42.
 
 ## A second example: high-dose methotrexate
 

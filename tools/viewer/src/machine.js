@@ -26,9 +26,10 @@ const MACHINE_NS = 'http://www.w3.org/2000/svg';
 const MACHINE_FLOW_MAX = 15;            // L/min, each flowmeter
 const MACHINE_VENTILATION_MAX = 30;     // L/min
 // Richard Epstein's review of GasEngineR (2026-12-09): a ▲▼ held down
-// repeats, and a double click goes to 0 (▼) or the setting's maximum (▲).
+// does nothing more. Each click is one step: no jump to 0 or the maximum,
+// and no repeat while a button is held down.
 // What is set is shown at once and sent to the host only once the buttons
-// have been left alone for MACHINE_SEND_MS, so a hold or a double click is
+// have been left alone for MACHINE_SEND_MS, so a run of clicks is
 // one change for the engine, not one per step.
 // GAS_HYPOXIA_STOP_SATURATION (R/arterialOxygen.R)
 const MACHINE_HYPOXIA_STOP = 50;
@@ -42,7 +43,7 @@ const MACHINE_STATUS_TIPS = {
     '0': 'Efficient: the fresh gas covers what the patient takes up, with less than 1 L/min to spare.',
     '1': 'Too much: the fresh gas is more than 1 L/min above what the patient takes up; the rest is vented to the scavenger.'
 };
-const MACHINE_HOLD_MS = 450, MACHINE_REPEAT_MS = 110, MACHINE_SEND_MS = 350;
+const MACHINE_SEND_MS = 350;
 // The oxygen ratio controller (Shafer, 2026-12-09: "I agree with not
 // allowing 100% nitrous oxide. Machines that permitted that disappeared
 // decades ago"): oxygen is at least a quarter of the oxygen and nitrous oxide
@@ -183,7 +184,7 @@ const Machine = {
         // an extension keeps each one its run does not yet carry at the time it
         // was asked for (CodeRabbit on PR 1207), a new run none
         // (a hold on a control of the run replaced ends with it: CodeRabbit on PR 1253)
-        if (!extended || !this.m) { this.release(); this.pending = {}; this.pendingAt = {}; this.queued = {}; this.coupled = {}; clearTimeout(this.sendTimer); }
+        if (!extended || !this.m) { this.pending = {}; this.pendingAt = {}; this.queued = {}; this.coupled = {}; clearTimeout(this.sendTimer); }
         // A setting the ratio controller showed and did not send is the host's
         // to make: once nothing waits to be sent, the run says whether it did
         // (CodeRabbit on PR 1253)
@@ -248,26 +249,21 @@ const Machine = {
             b.type = 'button'; b.dataset.kind = kind; b.dataset.dir = dir;
             if (gas) b.dataset.gas = gas;
             b.setAttribute('aria-label', `${word} ${label}`);
-            b.title = `${word} (hold to repeat; double-click for ${dir > 0 ? 'the maximum' : '0'})`;
-            // A press steps at once and, held, repeats; a click from the
-            // keyboard (detail 0) is one step
+            b.title = `${word} (one step a click)`;
+            // A press is one step, and a click from the keyboard (detail 0)
+            // is one step. A double click went to 0 or the maximum, and quick
+            // clicks are a double click to the browser, so the third sent a
+            // flow to 15 L/min; a held button repeated. Both are gone (Steven
+            // L. Shafer, 2026-12-21: "No double click ... The users needs to
+            // individually click up and down", and "It requires individual
+            // clicks")
             b.addEventListener('pointerdown', e => {
                 if (e.button !== 0) return;
                 e.preventDefault();
-                this.release();
                 this.nudge(kind, gas, dir);
-                this.holdTimer = setTimeout(() => {
-                    this.holdTimer = setInterval(() => this.nudge(kind, gas, dir), MACHINE_REPEAT_MS);
-                }, MACHINE_HOLD_MS);
             });
-            for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => this.release());
             b.addEventListener('click', e => { if (e.detail === 0) this.nudge(kind, gas, dir); });
-            b.addEventListener('dblclick', e => { e.preventDefault(); this.release(); this.extreme(kind, gas, dir); });
         }
-    },
-    release() {
-        if (this.holdTimer != null) { clearTimeout(this.holdTimer); clearInterval(this.holdTimer); }
-        this.holdTimer = null;
     },
     // The setting in force at the time shown, or the one asked for since
     current(kind, gas, k) {
@@ -301,15 +297,6 @@ const Machine = {
         if (kind === 'vaporizer' && !gas) return;
         const now = this.current(kind, gas, k), next = machineStep(now, dir, kind, gas);
         if (next !== now) this.set(kind, gas, next, k);
-    },
-    // A double click: 0, or the setting's maximum
-    extreme(kind, gas, dir) {
-        if (!this.m || !this.live() || this.stoppedAt(this.T)) return;
-        const k = this.index(this.T);
-        gas = this.target(kind, gas, dir, k);
-        if (kind === 'vaporizer' && !gas) return;
-        const next = machineStep(dir > 0 ? Infinity : 0, dir, kind, gas);
-        if (next !== this.current(kind, gas, k)) this.set(kind, gas, next, k);
     },
     // The gas a step acts on: a vaporizer's is the agent chosen, else the
     // dial's; opening one vaporizer closes another that is open (the interlock)
@@ -368,7 +355,7 @@ const Machine = {
         if (this.hint) this.hint.hidden = true;
         const setting = kind === 'ventilation' ? 'ventilation' : gas;
         this.queued = this.queued || {};
-        // the time is the first step's of a hold or a double click
+        // the time is the first step's of a run of clicks
         const at = this.queued[setting] ? this.queued[setting].time : this.T;
         const control = { setting, kind, value, time: at, id: this.requests };
         this.pending[setting] = value;
@@ -382,8 +369,6 @@ const Machine = {
     // What was set, to the host, once the buttons are left alone
     flush() {
         clearTimeout(this.sendTimer); this.sendTimer = null;
-        // not while a button is held: the hold is one change
-        if (this.holdTimer != null) { this.sendTimer = setTimeout(() => this.flush(), MACHINE_SEND_MS); return; }
         const queued = Object.values(this.queued || {});
         this.queued = {};
         const host = typeof viewerHost === 'function' ? viewerHost() : null;
@@ -474,7 +459,8 @@ const Machine = {
         const capno = this.html('div', 'mcapno', co2);
         this.buildCapnogram(capno);
         const big = this.html('div', 'mbig', capno);
-        this.html('div', 'k', big, 'etCO₂'); this.etValue = this.html('div', 'v mnum', big); this.html('div', 'u', big, 'mmHg');
+        this.html('div', 'k', big, 'etCO₂'); this.etValue = this.html('div', 'v mnum', big);
+        this.html('div', 'u', big, this.units().pressure);
         const inco2 = this.html('div', 'minco2', big); this.html('span', '', inco2, 'inCO₂'); this.inValue = this.html('b', 'mnum', inco2);
         this.html('div', 'mnote', co2, 'Schematic: ' + MACHINE_CAPNO.rate + ' breaths per minute at the run’s I:E ratio, its height the simulated etCO₂.');
 
@@ -484,7 +470,8 @@ const Machine = {
         const sb = this.html('div', 'body', spo2), sv = this.html('div', 'v mnum', sb);
         this.spo2Value = this.html('span', '', sv); this.html('small', '', sv, '%');
         // (a cooled patient's is the reading at 37 °C, as the trends say: run.paO2At37; Gemini's round-5 audit, S-02)
-        const ss = this.html('div', 'sub', sb, 'PaO₂ '); this.paO2Value = this.html('b', '', ss); ss.append(' mmHg' + (this.run.paO2At37 ? ' (37 °C)' : ''));
+        const ss = this.html('div', 'sub', sb, 'PaO₂ '); this.paO2Value = this.html('b', '', ss);
+        ss.append(' ' + this.units().pressure + (this.run.paO2At37 ? ' (37 °C)' : ''));
         const vent = this.html('section', 'mcard mtile', tiles); this.html('h2', '', vent, 'Ventilation');
         const vb = this.html('div', 'body', vent), vv = this.html('div', 'v mnum', vb);
         this.ventValue = this.html('span', '', vv); this.html('small', '', vv, 'L/min');
@@ -721,12 +708,17 @@ const Machine = {
         };
         this.capnoScale(50);
     },
+    // The units this screen prints (units.js); the run's own values are mmHg
+    units() { return Units.of(this.run); },
     capnoScale(ymax) {
         const c = this.capno; c.ymax = ymax; c.grid.replaceChildren();
         const y = v => c.B - (c.B - c.T) * v / ymax;
         for (let v = 0; v <= ymax - 10; v += ymax > 60 ? 40 : 20) {
             this.svg('line', { x1: c.L, x2: c.R, y1: y(v), y2: y(v), stroke: 'rgba(255,255,255,0.08)' }, c.grid);
-            this.svg('text', { x: c.L - 8, y: y(v) + 4, 'text-anchor': 'end', 'font-size': 12.5, fill: '#8a9cb0' }, c.grid, String(v));
+            // the grid is in mmHg, as the run is; its labels are in the unit
+            // the page shows (units.js)
+            this.svg('text', { x: c.L - 8, y: y(v) + 4, 'text-anchor': 'end', 'font-size': 12.5, fill: '#8a9cb0' },
+                     c.grid, this.units().pt(v));
         }
     },
     resetSweep() {
@@ -833,14 +825,15 @@ const Machine = {
         // carbon dioxide; no breath, no end-tidal value
         const vent = this.at(m.ventilation, k), et = this.at(m.etCO2, k);
         this.breathing = vent > 0; this.etNow = et;
-        this.etValue.textContent = this.breathing ? num(et, 0) : '–';
-        this.inValue.textContent = num(this.at(m.inCO2, k), 0);
+        const U = this.units();
+        this.etValue.textContent = this.breathing ? U.pt(et) : '–';
+        this.inValue.textContent = U.pt(this.at(m.inCO2, k));
         const need = et > 75 ? 120 : et > 45 ? 80 : 50;
         // (and the trace on the new scale: paused, nothing else redraws it, and it
         // stood at the old scale's heights under the new grid; Gemini's round-5 audit, V-08)
         if (need !== this.capno.ymax) { this.capnoScale(need); if (this.lastBin >= 0) this.drawCapnogram(); }
         this.spo2Value.textContent = m.spo2 ? num(this.at(m.spo2, k), 0) : '–';
-        this.paO2Value.textContent = m.paO2 ? num(this.at(m.paO2, k), 0) : '–';
+        this.paO2Value.textContent = m.paO2 ? U.pt(this.at(m.paO2, k)) : '–';
         this.ventValue.textContent = machineFlow(vent, 1);
         this.ventSet.textContent = `${+machineFlow(this.live() ? this.current('ventilation', null, k) : this.step(m.ventilationSet, k), 2)} L/min${this.step(m.compensated, k) ? ' (FGC)' : ''}`;
         // fresh gas use

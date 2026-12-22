@@ -70,6 +70,73 @@ Less than the MIC line. The MIC is the measurement breakpoints are set on; the M
 
 The band is orientation for a susceptible isolate, not a dosing target. An isolate's own MIC, where known, is the better guide: set it under **Settings → Drug Thresholds**.
 
+### The probability of staying above a target
+
+The MIC line and the band above answer a question about *this* patient's predicted
+curve, which is the model's average patient with these covariates. A clinician
+choosing a prophylactic redose interval is asking something else: what share of the
+patients they will anaesthetise today stay above the MIC, given that patients differ
+from the model and from each other.
+
+Graph Options -> **Probability of target attainment** answers that. Under each drug
+whose published between-patient variability has been read in its own source it draws a
+panel of the share of patients like this one whose concentration is at or above that
+drug's threshold, with the 95 to 100% band shaded, and says above the plot when a
+redose is needed to hold 95%. The threshold is the drug's own -- free drug at the MIC
+for an antibiotic, the same one the time-until-threshold line uses -- so an isolate's
+own MIC entered under **Settings -> Drug Thresholds** moves the probability with it.
+
+It is computed by sampling the drug's model once per patient from the between-patient
+variability its source published, and simulating each. Unlike every other derived panel,
+which is read off the curve already drawn, this one is a calculation of its own, so it
+takes a few seconds and is off by default.
+
+**What it leaves out, and why.**
+
+- **The measurement error is deliberately not in it.** A residual error is the error of
+  a measured concentration about the model's prediction: assay, sampling time, model
+  misspecification. It does not widen the distribution of the patient's *true*
+  concentration, so it cannot change whether that concentration is above the MIC.
+  Including it would inflate the spread by an error the bacteria never see. It is needed
+  to fit a measured level, and only there: see
+  [Therapeutic drug monitoring](help:models/bayesian).
+- **Between-occasion variability is missing, so the share is a little optimistic.**
+  Patients differ from themselves between occasions as well as from each other, and that
+  is real parameter variability which belongs in this calculation. It is left out because
+  almost no source publishes it: of the perioperative antibiotics only ciprofloxacin
+  does.
+- **A patient with measured levels is not a draw from the population.** Where a drug's
+  levels have been entered and its parameters individualized, the panel is not drawn: the
+  posterior is narrower than the published variability, so sampling that variability
+  about the individual would overstate the spread. A credible band for an individualized
+  drug is a different calculation and is not built.
+- **It is one drug's own variability, not a generic prior.** The therapeutic drug
+  monitoring panel fits against one between-patient variability shared by every drug
+  (35%). This panel uses the value the drug's own model published, read in its own
+  source, which is why it is available for so few drugs. Adding a drug means reading its
+  paper, not copying a number from a summary.
+
+**Cefazolin.** The only drug with the panel today. Its between-patient variability is
+Komatsu and colleagues' (2024) Table 3, in the version corrected on 30 May 2024 -- and
+the correction was to that very table's column headings, which is how a variability value
+comes to be attached to the wrong parameter: clearance 25.6%, central volume 44.2%,
+intercompartmental clearance 45.2%, peripheral volume 20.9%, the last the least precisely
+estimated of the four. Its threshold of 2 mg/L free drug is the EUCAST *S. aureus*
+epidemiological cut-off, the top of the wild-type distribution, which is the right target
+for prophylaxis against an organism whose isolate has not been identified.
+
+It reproduces the source's own conclusion. For a 70 kg, 170 cm, 40-year-old man with a
+serum creatinine of 0.9 mg/dL (a Cockcroft-Gault clearance of 108 mL/min) over an
+eight-hour case, 2 g at induction and again at four hours falls below 95% at about three
+and a quarter hours, reaching 86% just before the second dose, and ends the case at 90%.
+Moving the redose to every three hours holds 96% or better throughout. That is what
+Komatsu and colleagues recommended, from the other direction: their own Monte Carlo found
+that 'in the case of the 4 h dosing regimen, the MIC of 1.0 was below 90% in patients with
+good renal function (CLcr >100 mL/min)', and they recommended three-hourly dosing for a
+creatinine clearance of 50 mL/min or more. Beyond the range they studied the four-hourly
+regimen is worse still, which is the point of computing the share for the patient in front
+of you rather than reading an interval off a guideline.
+
 ### Sources that would firm up the bands
 
 The MICs and MBCs were read from PubMed abstracts, PubMed Central full text and the FDA labels. The documents below could not be opened when the bands were built, or carry tables that were not readable, and are what a revision should read first.

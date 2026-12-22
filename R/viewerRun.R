@@ -73,6 +73,32 @@ VIEWER_UNITS <- list(
 # long plot.
 VIEWER_MAX_TIMES <- 7200
 
+#' What the viewer's page shows a pressure and a laboratory value in
+#'
+#' The run's own values stay in the units the engine reports (a tension in
+#' mmHg, haemoglobin in g/dL), so that a saved run file means the same
+#' whatever the page is set to; the page converts them where it draws them
+#' (tools/viewer/src/units.js).  Sent as `display` on every run.
+#'
+#' @param international TRUE for the units used outside the United States
+#'   (R/internationalUnits.R)
+#' @returns a list the page reads: the unit each quantity is shown in, the
+#'   factor from the run's own unit to it, and the decimals to show
+#' @keywords internal
+viewerDisplayUnits <- function(international = FALSE)
+{
+  hb <- labUnit("haemoglobin", international)
+  list(
+    pressure = pressureUnitLabel(international),
+    pressureFactor = if (isTRUE(international)) KPA_PER_MMHG else 1,
+    pressureDigits = if (isTRUE(international)) 1 else 0,
+    haemoglobin = hb$unit,
+    haemoglobinFactor = hb$factor,
+    bicarbonate = labUnit("bicarbonate", international)$unit,
+    international = isTRUE(international)
+  )
+}
+
 viewerUnits <- function(concUnits)
 {
   u <- VIEWER_UNITS[[concUnits]]
@@ -368,7 +394,8 @@ viewerSimulate <- function(drug, doseTable, events, drugs, minimum, maximum,
 #'   null = "null") is the file the viewer reads.
 #' @noRd
 viewerRun <- function(entry, minimum, maximum, category = NA_character_,
-                      physiology = NULL, physiologyEvents = NULL)
+                      physiology = NULL, physiologyEvents = NULL,
+                      international = FALSE)
 {
   problem <- viewerProblem(entry)
   if (!is.null(problem)) stop(problem)
@@ -390,6 +417,13 @@ viewerRun <- function(entry, minimum, maximum, category = NA_character_,
   times <- viewerTimes(minimum, maximum)
   minimum <- times[1]
   u <- viewerUnits(entry$Concentration.Units)
+  # The units used outside the United States (R/internationalUnits.R): the
+  # label the page draws beside every height, and for a drug reported in molar
+  # units the concentrations themselves, which are scaled below with the
+  # typical value they are drawn against
+  display <- internationalConcentration(entry$Concentration.Units, entry$drug, international)
+  if (!identical(display$factor, 1) || isTRUE(international)) u$conc <- display$label
+  concScale <- if (is.finite(display$factor) && display$factor > 0) display$factor else 1
   # The system the doses reach (meloxicam's oral or intravenous fit).
   sys <- viewerSystem(entry)
   # A Michaelis-Menten peripheral compartment declared as k23/k32 (GHB) has
@@ -594,8 +628,10 @@ viewerRun <- function(entry, minimum, maximum, category = NA_character_,
     drug = entry$drug,
     model = trimws(sub("https?://.*$", "", paste(entry$reference, collapse = " "))),
     category = if (length(category) == 1) category else NA_character_,
-    typical = if (is.numeric(entry$typical) && length(entry$typical) == 1) entry$typical else 0,
+    typical = concScale *
+      (if (is.numeric(entry$typical) && length(entry$typical) == 1) entry$typical else 0),
     units = list(conc = u$conc, amount = u$amount, rate = paste0(u$amount, "/min")),
+    display = viewerDisplayUnits(international),
     amountScale = u$scale,
     patient = list(weight = weight, height = entry$height, age = entry$age, sex = entry$sex),
     # The physiology panel the plot was drawn at, shown under the title
@@ -606,7 +642,9 @@ viewerRun <- function(entry, minimum, maximum, category = NA_character_,
     # The volumes (L) and CL1 (L/min) in force at each time, where a clinical
     # event changes them inside the window; else absent, and `pk` holds.
     pkAt = pkAt,
-    t = times * 60, cp = cp, ce = ce, c2 = c2, c3 = c3,
+    t = times * 60, cp = concScale * cp, ce = concScale * ce,
+    c2 = if (is.null(c2)) c2 else concScale * c2,
+    c3 = if (is.null(c3)) c3 else concScale * c3,
     rate = rateAt, target = targetAt, mode = modeAt,
     boluses = boluses,
     depot = depot,
@@ -664,7 +702,7 @@ viewerRun <- function(entry, minimum, maximum, category = NA_character_,
 #' @return a list, as `viewerRun()`'s, with `kind = "gas"`.
 #' @noRd
 viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
-                         physiology = NULL)
+                         physiology = NULL, international = FALSE)
 {
   problem <- viewerProblem(entry)
   if (!is.null(problem)) stop(problem)
@@ -980,6 +1018,11 @@ viewerGasRun <- function(entry, minimum, maximum, category = NA_character_,
     # (R/gasMachine.R): every gas, MAC, carbon dioxide, SpO2, the
     # ventilation, the flowmeters and vaporizers as set, and the gas loss
     machine = viewerMachine(gr, bySetting, times, at),
+    # What the page shows a pressure and a laboratory value in: the run's own
+    # values stay in the units the engine reports (mmHg, g/dL), so that a run
+    # file saved today still reads the same tomorrow, and the page converts
+    # them as it draws them (R/internationalUnits.R, tools/viewer/src/units.js)
+    display = viewerDisplayUnits(international),
     source = "stanpumpR")
 }
 

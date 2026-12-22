@@ -62,6 +62,7 @@ simulationPlot <- function(
   plotCompartments = FALSE,
   plotAdaptation = FALSE,
   plotEffect = FALSE,
+  targetAttainment = NULL,
   typical = c("Mid"),
   logY = FALSE,
   yAxisHeight = 150,
@@ -69,7 +70,8 @@ simulationPlot <- function(
   pixelRatio = 1,
   observations = NULL,
   nominal = NULL,
-  stopTime = NULL
+  stopTime = NULL,
+  international = FALSE
   )
 {
   # Notes on what happens below
@@ -202,6 +204,7 @@ simulationPlot <- function(
       plotCompartments <- FALSE
       plotAdaptation <- FALSE
       plotEffect <- FALSE
+      targetAttainment <- NULL
     },
     "Peak effect site" = {
       allResults <- allResults[allResults$Site == "CpNormCe" | allResults$Site == "CeNormCe",]
@@ -214,6 +217,7 @@ simulationPlot <- function(
       plotCompartments <- FALSE
       plotAdaptation <- FALSE
       plotEffect <- FALSE
+      targetAttainment <- NULL
     }
   )
 
@@ -927,6 +931,52 @@ simulationPlot <- function(
     }
   }
 
+  # Step B4f and D7f: add the probability of target attainment panels
+
+  # With "Probability of target attainment" ticked (R/targetAttainment.R), each
+  # drug whose published between-patient variability has been read gets a panel
+  # directly under its own, "<drug> target attainment", in % of patients at or
+  # above the drug's own threshold, 0 to 100%, banded from
+  # TARGET_ATTAINMENT_PROBABILITY to 100%.  Unlike every other derived panel
+  # this one is NOT read off the drug's simulated curve: `targetAttainment` is
+  # a list of already-computed data frames, one per drug, because each needs a
+  # simulation per sampled patient (app_server.R caches them).  Not under
+  # normalization (Step C2 turns it off).
+  if (length(targetAttainment) > 0 && !is.null(panelUnits))
+  {
+    for (drug in as.character(plotTable$Drug[plotTable$Drug %in% names(panelUnits)]))
+    {
+      pta <- targetAttainment[[drug]]
+      if (is.null(pta) || nrow(pta) == 0) next
+      series <- pta[pta$Time >= minimum & pta$Time <= maximum, ]
+      if (nrow(series) == 0) next
+      name <- targetAttainmentName(drug)
+      wrap <- paste0(name, "\n(", TARGET_ATTAINMENT_UNITS, ")")
+      plotResults <- rbind(plotResults, data.frame(
+        Drug = name, Time = series$Time, Y = 100 * series$probability,
+        Site = "Compartment", Wrap = wrap, Label = ""
+      ))
+      newplotTable <- plotTable[plotTable$Drug == drug, ][1, ]
+      newplotTable$Drug <- name
+      newplotTable$Concentration.Units <- TARGET_ATTAINMENT_UNITS
+      # The band is a stated range, not 5% about a typical value (the
+      # `statedRange` rows of Step B5 below), so `typical` is only its middle
+      newplotTable$typical <- mean(TARGET_ATTAINMENT_BAND)
+      newplotTable$lowerTypical <- TARGET_ATTAINMENT_BAND[[1]]
+      newplotTable$upperTypical <- TARGET_ATTAINMENT_BAND[[2]]
+      newplotTable$y <- mean(TARGET_ATTAINMENT_BAND)
+      newplotTable$ymin <- TARGET_ATTAINMENT_BAND[[1]]
+      newplotTable$ymax <- TARGET_ATTAINMENT_BAND[[2]]
+      newplotTable$MEAC <- 0
+      newplotTable$Wrap <- wrap
+      newplotTable$endCe <- 0
+      newplotTable$MaxRecovery <- 0
+      newplotTable$MaxCp <- 100
+      newplotTable$MaxCe <- 100
+      plotTable <- rbind(plotTable, newplotTable)
+    }
+  }
+
   # The companions' rate series take their colours and legend order from the
   # companion table too, under the parent's rate series
   if (nrow(companions) > 0)
@@ -941,6 +991,23 @@ simulationPlot <- function(
   # Step B5 and D8: finalize plotResults and plotTable
 
   ##################################################
+
+  # The units used outside the United States (R/internationalUnits.R), once,
+  # here: every panel has been added and nothing has been turned into a factor
+  # yet, so one conversion serves the plot, the bands and the hover, which
+  # reads the plotResults returned below (its values AND the unit, which it
+  # takes from the panel's title).  The panels computed above from
+  # concentrations -- % MEAC, the interaction, the tolerance and % effect --
+  # were computed before it on the values the library holds, and are in per
+  # cent or dimensionless, so none of them moves.
+  if (isTRUE(international)) {
+    converted <- internationalizePanels(plotResults, plotTable, observations,
+                                        drugDefaults, nominal)
+    plotResults <- converted$plotResults
+    plotTable <- converted$plotTable
+    observations <- converted$observations
+    nominal <- converted$nominal
+  }
 
   plotResults$Site <- factor(plotResults$Site,levels=c("Plasma", "Effect Site", PLOT_ID_EVENTS, "Recovery", "Rate", "Compartment", unname(BLOOD_GAS_SITES), unname(OXYGEN_SITES), unname(VENTILATION_SITES), unname(MAC_AWAKE_SITES)), ordered=TRUE)
   plotResults <- plotResults[!is.na(plotResults$Y),]
@@ -959,6 +1026,7 @@ simulationPlot <- function(
                             lapply(COMPARTMENT_PANELS, \(comp) paste(d, comp)),
                             list(paste(d, "tolerance"), paste(d, "tachyphylaxis")),
                             pdEffectPanelNames(d),
+                            list(targetAttainmentName(d)),
                             list(paste(d, "TCI")))))
     p[!is.na(p)]
   }
@@ -1064,9 +1132,15 @@ simulationPlot <- function(
   # of 7.40 would be 7.03 to 7.77)
   bands$midLow <- bands$typical * 0.95
   bands$midHigh <- bands$typical * 1.05
-  normalRange <- isBloodGasSeries(bands$Drug) & normalization == NORMALIZE_NONE
-  bands$midLow[normalRange] <- bands$lowerTypical[normalRange]
-  bands$midHigh[normalRange] <- bands$upperTypical[normalRange]
+  # A target attainment panel's band is the share the regimen is held to, up
+  # to 100% (TARGET_ATTAINMENT_BAND): like a blood gas's, a stated range and
+  # not 5% about a typical value.  Read by its units, as the y floor below
+  # reads the tolerance and % effect panels by theirs.
+  statedRange <- (isBloodGasSeries(bands$Drug) |
+                  bands$Concentration.Units %in% TARGET_ATTAINMENT_UNITS) &
+                 normalization == NORMALIZE_NONE
+  bands$midLow[statedRange] <- bands$lowerTypical[statedRange]
+  bands$midHigh[statedRange] <- bands$upperTypical[statedRange]
   if (logY) {
     wraps <- unique(as.character(plotResults$Wrap[plotResults$Wrap != PLOT_NAME_EVENTS]))
     emptyLogPanels <- setdiff(wraps, unique(as.character(c(data$Wrap, rateData$Wrap))))
@@ -1203,8 +1277,16 @@ simulationPlot <- function(
                            is.na(compartmentSeries(drugFactors)$drug) &
                            is.na(pdAdaptationSeriesDrug(drugFactors, drugDefaults)) &
                            is.na(pdEffectSeriesDrug(drugFactors)) &
+                           is.na(targetAttainmentSeriesDrug(drugFactors, names(targetAttainment))) &
                            # a blood gas panel's title says what it is
-                           !isBloodGasSeries(drugFactors)]
+                           !isBloodGasSeries(drugFactors)],
+      # The individualized (posterior) curve reads "<drug> (individual)" in
+      # the legend wherever its "<drug> (population)" companion is drawn, so
+      # the two Bayesian fits read apart (Steven L. Shafer, 2026-12-16: "add
+      # '(individual)' to help clarify the population fit from the individual
+      # fit").  Legend text only: the series key, the panel strip and the
+      # dose-table drug all stay the drug's own name (bayesianLegendLabels()).
+      labels = function(b) bayesianLegendLabels(b, drugFactors)
     ) +
     ggplot2::scale_fill_manual(
       values = c(drugColors, stats::setNames(PHYSIOLOGY_RIBBON_FILL, PHYSIOLOGY_RIBBON_LABEL)),
@@ -1269,8 +1351,11 @@ simulationPlot <- function(
     }
     # A tolerance or tachyphylaxis panel always runs from 0 to 100% (R/pdAdaptation.R),
     # so a small loss is not stretched to fill it
-    # And so does a % effect panel (R/pdEffect.R)
-    adaptationRows <- plotTable$Concentration.Units %in% c(PD_ADAPTATION_UNITS, PD_EFFECT_UNITS)
+    # And so does a % effect panel (R/pdEffect.R) and a target attainment panel
+    # (R/targetAttainment.R), whose 95% band would otherwise sit at the top of
+    # a panel stretched to the probabilities reached
+    adaptationRows <- plotTable$Concentration.Units %in%
+      c(PD_ADAPTATION_UNITS, PD_EFFECT_UNITS, TARGET_ATTAINMENT_UNITS)
     if (any(adaptationRows))
       yFloor <- rbind(yFloor, data.frame(Wrap = plotTable$Wrap[adaptationRows], Y = 100))
     # The arterial pH (gasBloodGasEntries()): from zero, 7.2 to 7.6 would be

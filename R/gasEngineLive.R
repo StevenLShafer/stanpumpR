@@ -285,7 +285,8 @@ gasLiveRun <- function(s, from, to)
   }
   p <- s$patient
   entries <- gasDrugEntries(sim, s$DT, maximum = drawTo, age = p$age)
-  run <- viewerGasRun(entries[[s$agent]], from, drawTo)
+  run <- viewerGasRun(entries[[s$agent]], from, drawTo,
+                      international = isTRUE(s$international))
   mac <- if (is.null(run$mac)) 1 else run$mac
   run$live <- list(top = unname(GAS_LIVE_TOP[[s$agent]]),
                    # the case's volatile, once chosen: the machine screen
@@ -304,7 +305,10 @@ gasLiveRun <- function(s, from, to)
 # (CodeRabbit on PR 1208): `expr` is evaluated lazily, after the session's
 # fields are copied
 GAS_LIVE_FIELDS <- c("DT", "events", "saved", "savedTimes", "stopped", "agent",
-                     "agents", "end", "whole", "ieRatio", "altitude")
+                     "agents", "end", "whole", "ieRatio", "altitude",
+                     # the units the page draws in (gasLiveUnits()); it changes
+                     # nothing the engine computes, so no state is dropped for it
+                     "international")
 gasLiveKept <- function(s, expr)
 {
   was <- mget(GAS_LIVE_FIELDS, envir = s, ifnotfound = list(NULL))
@@ -652,6 +656,26 @@ gasLiveCaseSettings <- function(s, T, ieRatio = NULL, altitude = NULL)
     gasLiveRewind(s, T)
     gasLiveIERatioSet(s, ieRatio)
     gasLiveAltitudeSet(s, altitude)
+    gasLiveExtend(gasLiveRun(s, gasLiveAt(s, T), T + s$horizon), T)
+  })
+
+#' The same case drawn in other units
+#'
+#' "Units used outside the United States" (R/internationalUnits.R) changes
+#' nothing the engine computes: the run carries every pressure in mmHg either
+#' way, and the page converts as it draws (tools/viewer/src/units.js).  So the
+#' case is NOT rewound: the run from the time shown is sent again, which is
+#' what carries the new `display` block to the Visualizer's windows, and the
+#' saved engine states are kept.
+#'
+#' @param international TRUE for the units used outside the United States
+#' @inheritParams gasLiveSet
+#' @returns the Visualizer's run from the time shown (`kind` "extend")
+#' @keywords internal
+gasLiveUnits <- function(s, international, T)
+  gasLiveKept(s, {
+    T <- gasLiveTime(s, T)
+    s$international <- isTRUE(international)
     gasLiveExtend(gasLiveRun(s, gasLiveAt(s, T), T + s$horizon), T)
   })
 

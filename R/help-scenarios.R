@@ -80,6 +80,10 @@ helpScenarioDefaultOptions <- function() {
     showAdaptation = FALSE,
     showBloodGases = FALSE,
     showEffect = FALSE,
+    # The probability of target attainment (R/targetAttainment.R), which costs
+    # a simulation per sampled patient: never loaded on, so that a scenario
+    # about something else cannot make a page take half a minute to draw
+    showTargetAttainment = FALSE,
     opioidReceptorInteraction = FALSE,
     opioidSensitivity = OPIOID_SENSITIVITY_DEFAULT,
     buprenorphineOffset = BUPRENORPHINE_OFFSET_DEFAULT,
@@ -1847,12 +1851,18 @@ applyHelpScenario <- function(session, s, doseTable, eventTable, timeApi = NULL,
   # A blank field is the state the renal models read as "assume a normal
   # creatinine".  updateNumericInput() would send NA as the string "NA" and
   # leave the browser to sanitise it, so the blank is sent explicitly.
-  if (is.null(p$creatinine)) {
-    session$sendInputMessage("creatinine", list(value = ""))
-  } else {
-    updateNumericInput(session, "creatinine", value = p$creatinine)
+  # The laboratory fields are written in the unit they are in, which outside
+  # the United States is micromol/L and g/L (R/internationalUnits.R): the
+  # scenario's own numbers are in the app's units, mg/dL and g/dL
+  si <- internationalFromSession(session)
+  labWrite <- function(id, value, quantity) {
+    shown <- if (is.null(value)) NULL else if (si) labShown(value, quantity, TRUE) else value
+    internationalFieldWritten(session, id, shown, si)
+    if (is.null(shown)) session$sendInputMessage(id, list(value = ""))
+    else updateNumericInput(session, id, value = shown)
   }
-  updateNumericInput(session, "osmolality", value = p$osmolality)
+  labWrite("creatinine", p$creatinine, "creatinine")
+  labWrite("osmolality", p$osmolality, "osmolality")
   # The patient's opioid tolerance and physiology are part of the patient
   # the scenario replaces: a scenario carries neither, so it starts opioid-
   # naive at normal physiology, where both had been kept from before and
@@ -1876,11 +1886,7 @@ applyHelpScenario <- function(session, s, doseTable, eventTable, timeApi = NULL,
     updateNumericInput(session, "gestationalAge", value = p$gestationalAge)
   }
   # Blank, each model's reference albumin, unless the scenario names one
-  if (is.null(p$albumin)) {
-    session$sendInputMessage("albumin", list(value = ""))
-  } else {
-    updateNumericInput(session, "albumin", value = p$albumin)
-  }
+  labWrite("albumin", p$albumin, "albumin")
   # Blank, each model's reference AST, unless the scenario names one
   if (is.null(p$ast)) {
     session$sendInputMessage("ast", list(value = ""))
@@ -1890,7 +1896,11 @@ applyHelpScenario <- function(session, s, doseTable, eventTable, timeApi = NULL,
   # Blank, each factor concentrate's source population's baseline, unless the
   # scenario names one (R/factorBaselines.R)
   for (name in names(FACTOR_BASELINE_FIELDS)) {
-    if (is.null(p$factorBaselines[[name]])) {
+    # the fibrinogen's is g/L outside the United States; the factors'
+    # activities are the same everywhere
+    if (name %in% names(INTERNATIONAL_PATIENT_FIELDS)) {
+      labWrite(name, p$factorBaselines[[name]], INTERNATIONAL_PATIENT_FIELDS[[name]]$quantity)
+    } else if (is.null(p$factorBaselines[[name]])) {
       session$sendInputMessage(name, list(value = ""))
     } else {
       updateNumericInput(session, name, value = p$factorBaselines[[name]])

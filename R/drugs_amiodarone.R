@@ -141,6 +141,92 @@
 # child and infant are extrapolation, evaluated only because every model in
 # the library is tabulated at them.
 #
+# THE PHYSIOLOGY SLIDERS (2026-12-17)
+# ==================================
+# Both this entry and desethylamiodarone have rows in
+# inst/extdata/physiologyParameters.csv, wholly hepatic (fraction_renal 0,
+# fraction_hepatic 1): renal excretion of unchanged amiodarone is negligible,
+# renal impairment does not alter its disposition and it is not dialysable,
+# and the drug is N-dealkylated by CYP3A and CYP2C8 (Cordarone label 12.3).
+# The extraction ratio computed from the apparent CL1/F is 0.097 (about 0.048
+# at the label's F of 0.5), so the drug is low extraction and the well-stirred
+# model moves CL1/F nearly in proportion to the liver slider (x0.53 at liver
+# x0.5) and hardly at all with the cardiac slider (x0.91 at cardiac x0.5).
+# oral_first_pass is FALSE: F is already inside the apparent scale and there
+# is no ka_PO to correct.
+#
+# THE METABOLITE MOVES WITH IT.  physiologyUnsupported() refused any model
+# carrying an X$metabolite until Steven L. Shafer lifted it narrowly on
+# 2026-12-17 ("Lift it narrowly"), because applyPhysiology() scaled each set's
+# cl1 and v1 but not X$metabolite$kFormation.  For this drug the consequence
+# was arithmetical and exact: kFormation IS the parent's whole k10 (cl1/v1,
+# all of its elimination being formation), so left unscaled beside a scaled
+# k10 the steady-state formation flux would become the dose rate x v1Factor /
+# clFactor -- halving the liver would form desethylamiodarone at twice the
+# rate amiodarone is given.  applyPhysiology() now scales kFormation by
+# clearance / v1, which keeps it the parent's own k10 exactly as the size
+# scaling already does, and metaboliteScalable() admits only that structure:
+# a partial fraction metabolised stays refused, because the blended clearance
+# factor need not be the factor of the route that forms the metabolite.
+#
+# Desethylamiodarone carries the same hepatic row (E 0.107 from its own
+# apparent clearance), so both clearances take a similar but not identical
+# factor and the 0.90 steady-state ratio between them is APPROXIMATELY
+# preserved, by how much depending on where the sliders are: within about
+# half a per cent at liver x0.5, but up to about 9 per cent at the corners of
+# the slider range, where the two extraction ratios diverge most (cardiac
+# x0.1 with liver x10 takes it from 0.90 to 0.99; cardiac x0.1 alone to
+# 0.94).  Over nearly all of the range the two move the same way, but not
+# all: a factor is 1 where E = q(l - 1)/(l - q), so the two straddle 1 --
+# one clearance rising while the other falls -- in the thin band where that
+# E* lies between 0.097 and 0.107, about 0.15 per cent of the slider range,
+# hugging the cardiac = liver line on which the two factors coincide exactly
+# (cardiac x0.5 with liver x1.13 is in it: 1.0069 against 0.9958).  What
+# holds everywhere is that the metabolite never overtakes the parent: the
+# ratio's largest value over the whole range is 0.986 (CodeRabbit on PR
+# 1357, 2026-12-17, which caught the earlier claim that they always move
+# together).  That is the direction every human source gives:
+# Vadiei 1996 found amiodarone clearance 134, 117 and 104 mL/h/kg across
+# normal, moderate and severe left ventricular dysfunction (P = 0.63) while
+# desethylamiodarone's half-life ran about 60% longer in the severe group
+# (P = 0.004); Hirai 2022 retained no covariate at all on CL_AMD, cardiac
+# comorbidity included, while glucocorticoid lowered CL_DEA/fm by 35%; and
+# the Nexterone label reports amiodarone unchanged in cirrhosis with
+# desethylamiodarone's Cmax lower.  The parent is robust and the metabolite
+# is what moves, which is what a low extraction ratio predicts.
+#
+# WHAT THE SLIDER IS NOT.  No human study has measured amiodarone clearance
+# in liver disease (Klotz 2007), and the label's cirrhosis observation is a
+# single-dose one, which cannot detect a clearance change in a drug whose
+# terminal half-life is weeks.  The liver slider therefore shows the
+# well-stirred model's prediction from the route of elimination, not a
+# measured effect -- the wording topotecan's row uses for the same situation.
+#
+# A PHYSIOLOGY EVENT AFTER TIME 0 IS STILL REFUSED.  physiologyEventsBlocked()
+# reads PK$metaboliteName and holds any metabolite-forming model at normal
+# physiology through a run that steps through physiology events, because the
+# event engine switches linear PK sets only and does not carry the metabolite
+# across a switch.  So the sliders reach this entry and a later event does
+# not, and the panel names it in $physiologyStepsSkipped.  Lifting that is a
+# larger change than this one: it is the event engine, not a rate constant.
+# An event at time 0 ALONE is not one of them: physiologyEventsAfterStart()
+# returns no rows unless something is after 0, so the settings it records are
+# the physiology the run starts at and reach this entry exactly as the
+# sliders do -- which is the Physiology panel's default Apply, its Time field
+# offering 0 (CodeRabbit on PR 1357, 2026-12-17, verified: 1 row recorded,
+# 0 stepped through).
+#
+# DESETHYLAMIODARONE IS HELD WITH IT.  Its whole curve is what this entry
+# formed, so recalculatePK() resolves an undosed metabolite without the
+# events and names the hold in its own $physiologyStepsSkipped.  Left to
+# itself it would have built stepped sets, having a row of its own now, and
+# the Visualizer draws an amount as concentration x the volume in force
+# (pkAt), so at a cardiac output of x0.5 its drawn central amount halved
+# while its concentration, formed by a parent that never stepped, did not
+# (Devin's review of PR 1357, 2026-12-17, reproduced: v1 3064 -> 1532 L).
+# That was not new to this drug -- codeine's morphine has had a row all
+# along and stepped the same way -- but this entry is what found it.
+#
 # References
 # ----------
 # Pollak PT, Bouillon T, Shafer SL. Population pharmacokinetics of long-term
@@ -151,6 +237,16 @@
 # Korth-Bradley JM, Rose GM, de Vane PJ, Peters J, Chiang ST. Population
 #   pharmacokinetics of intravenous amiodarone in patients with refractory
 #   ventricular tachycardia/fibrillation. J Clin Pharmacol 1996;36:715-719.
+# Vadiei K, O'Rangers EA, Klamerus KJ, et al. Pharmacokinetics of intravenous
+#   amiodarone in patients with impaired left ventricular function.
+#   J Clin Pharmacol 1996;36:720-727.  https://doi.org/10.1002/j.1552-4604.1996.tb04241.x
+# Hirai T, Kasai H, Takahashi M, et al. Population pharmacokinetic model of
+#   amiodarone and N-desethylamiodarone focusing on glucocorticoid and
+#   inflammation. Biol Pharm Bull 2022;45:948-954.
+#   https://doi.org/10.1248/bpb.b21-00940
+# Klotz U. Antiarrhythmics: elimination and dosage considerations in hepatic
+#   impairment. Clin Pharmacokinet 2007;46:985-996 (abstract read 2026-12-17).
+#   https://doi.org/10.2165/00003088-200746120-00002
 # -----------------------------------------------------------------------------
 
 # Pollak 2000, Table II.  Apparent parameters (divided by F), litres and

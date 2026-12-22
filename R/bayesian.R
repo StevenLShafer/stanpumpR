@@ -980,6 +980,21 @@ BAYES_HELP_PAGE <- "models/bayesian"
 #' @noRd
 bayesianPriorName <- function(drug) paste0(drug, " (", BAYES_PRIOR_LABEL, ")")
 
+#' The drug-name legend labels: a drug whose "(population)" companion is drawn
+#' reads "<drug> (individual)", so the population and individual Bayesian fits
+#' read apart (Steven L. Shafer, 2026-12-16).  Legend text only -- the series
+#' key, the panel strip and the dose-table drug all keep the drug's own name.
+#'
+#' @param breaks the colour scale's breaks (the series names in the legend)
+#' @param drugFactors every drawn series name (so the "(population)" companion
+#'   is detected only when it is actually on the plot)
+#' @returns `breaks` with each primary drug relabelled where its population
+#'   companion is present
+#' @noRd
+bayesianLegendLabels <- function(breaks, drugFactors)
+  ifelse(paste0(breaks, " (", BAYES_PRIOR_LABEL, ")") %in% drugFactors,
+         paste0(breaks, " (", BAYES_INDIVIDUAL_LABEL, ")"), breaks)
+
 #' A fitted drug's estimate in words, for the sidebar
 #'
 #' @param drug the drug

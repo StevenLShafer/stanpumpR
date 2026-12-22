@@ -1,0 +1,970 @@
+# TDMEngineR: the monitoring workflow of stanpumpR on a page of its own
+# (Steven L. Shafer, 2026-12-15: "a stand alone program called TDMEngineR
+# ... completely aligned with stanpumpR, but can be run as a stand alone
+# program ... accessed through https://TDMEngineR.io").  One patient, one
+# drug, the doses given, the levels measured, the patient's own
+# pharmacokinetics and (phase 2) the schedule.  Design: docs/tdm-engine-r.md.
+#
+# It is a second app of the package, as GasEngineR is (R/gasEngineApp.R), and
+# it has NO pharmacokinetics of its own.  It calls the same functions
+# stanpumpR's own Bayesian Updating panel calls -- recalculatePK(),
+# bayesianUpdateDrugs(), processdoseTable() and simulationPlot() -- so a
+# change to any of them reaches both apps at once, and its tests hold the two
+# to the same numbers (test-tdm-engine-app.R).
+#
+# Phases 1 and 2 are built (docs/tdm-engine-r.md): the page, one drug, the
+# patient, the doses, the levels, the Bayesian update and its plot (phase 1),
+# and Suggest a schedule on the page (phase 2), which reuses stanpumpR's own
+# schedule engine (tdmSchedule(), R/tdm-schedule.R) and its word, plot and
+# next-level helpers (R/tdm-schedule-server.R), so the two apps give the same
+# schedule.  The links/reload/record (phase 3), the deployment (phase 4) and
+# the Laplace band (phase 5) follow in their own pull requests.  The schedule
+# shows the prescription, its predicted curve and, if asked, when to take the
+# next level; it does not write back into the doses grid (that is phase 3's
+# Open in stanpumpR / record).  Rounding to discrete tablet strengths from
+# inst/extdata/doseStrengths.csv (decision 6) is phase 2's remaining half,
+# generalized in R/tdm-schedule.R for both apps; until then the schedule
+# rounds to a step, as stanpumpR's dialog does today.
+
+# ---- Which drugs (decision 2) --------------------------------------------
+
+# The drugs TDMEngineR offers: those with a therapeutic range DRAWN
+# (inst/extdata/therapeuticRanges.csv, band_status "drawn" or
+# "drawn_on_metabolite"), that a user can dose and that are offered on their
+# own (visibleDrugNames(): a Category, not a model candidate, not illicit).
+# A drawn range is the schedule's default target (decision 2); a drug reached
+# only by an explicit target (methotrexate's AUC course) comes later, so it
+# is not in this set.  Warfarin and phenytoin are in it: their Bayesian
+# update works today, and their schedule is greyed until step 2 of the review
+# (decision 4), which phase 2 handles.
+tdmEngineDrugChoices <- function(drugDefaults = getDrugDefaultsGlobal()) {
+  tr <- therapeuticRanges()
+  drawn <- unique(as.character(tr$drug[tr$band_status %in% c("drawn", "drawn_on_metabolite")]))
+  sort(intersect(drawn, visibleDrugNames(FALSE, drugDefaults)))
+}
+
+# The drug's plotted concentration unit, for the levels grid's column label
+# and the plot (drugDefaults$Concentration.Units: "mcg/mL", "ng/mL", and for
+# warfarin "INR", for heparinCPB "ACT", which is what a level of those drugs
+# is entered and plotted in).
+tdmEngineConcentrationUnit <- function(drug, drugDefaults = getDrugDefaultsGlobal(),
+                                       international = FALSE) {
+  u <- as.character(drugDefaults$Concentration.Units[drugDefaults$Drug == drug])
+  if (length(u) == 0 || is.na(u[1]) || !nzchar(u[1])) return("concentration")
+  # The units used outside the United States (R/internationalUnits.R): what
+  # the levels grid asks for and the plot draws, which for a drug reported in
+  # molar units is micromol/L or nmol/L
+  if (isTRUE(international)) internationalConcentration(u[1], drug, TRUE)$label else u[1]
+}
+
+# The drug's dose units (a vector, grouped by route) and the default, as the
+# doses grid offers them.  getDrugDefaultsGlobal() has already expanded the
+# comma-separated Units column into a vector per drug (drugUnitsExpand()).
+tdmEngineDoseUnits <- function(drug, drugDefaults = getDrugDefaultsGlobal()) {
+  i <- which(drugDefaults$Drug == drug)
+  if (length(i) != 1) return(list(units = character(0), default = ""))
+  units <- drugDefaults$Units[[i]]
+  if (!is.character(units)) units <- as.character(units)
+  default <- as.character(drugDefaults$Default.Units[i])
+  if (is.na(default) || !nzchar(default) || !default %in% units)
+    default <- if (length(units)) units[1] else ""
+  list(units = units, default = default)
+}
+
+# ---- The patient's covariate fields --------------------------------------
+
+# The Patient Profile fields TDMEngineR shows for a drug: only those the
+# drug's model reads (helpDrugDeclares()), as stanpumpR's relevantFields()
+# decides, plus weight, height, age and sex, which every model reads and
+# which the page shows always.  Each covariate field's input is built by
+# tdmEngineCovariateInput().  osmolality, opioidTolerance and the clotting
+# factors are not among the drawn-range drugs' covariates, so phase 1 does
+# not build inputs for them; if one is ever needed it is added here.
+TDM_COVARIATE_FIELDS <- c("creatinine", "albumin", "ast", "gestationalAge",
+                          "cyp2d6", "cyp2c19", "cyp2c9", "cyp2b6", "vkorc1", "cyp4f2",
+                          "pulmonaryHypertension", "infection", "race", "ethnicity",
+                          "pregnant")
+
+# The covariate fields a drug's model reads, in TDM_COVARIATE_FIELDS order.
+tdmEngineCovariates <- function(drug) {
+  Filter(function(arg) helpDrugDeclares(drug, arg), TDM_COVARIATE_FIELDS)
+}
+
+# One covariate field's Shiny input, with the id "tdmCov_<field>".  A
+# numeric field is left blank (NULL to the model, its assumed-normal value);
+# a categorical field opens at its model default.
+tdmEngineCovariateInput <- function(field, international = FALSE) {
+  id <- paste0("tdmCov_", field)
+  label <- if (field %in% names(PATIENT_FIELD_LABELS)) PATIENT_FIELD_LABELS[[field]]
+           else if (field == "pregnant") "Pregnant (third trimester)"
+           else field
+  switch(field,
+    # The creatinine and the albumin are asked for in the units the page is
+    # set to (R/internationalUnits.R); tdmEnginePatient() reads them back in
+    # the units every model reads, mg/dL and g/dL
+    creatinine = local({
+      f <- internationalPatientField("creatinine", international)
+      shiny::numericInput(id, f$label, NA, min = f$min, max = f$max, step = f$step)
+    }),
+    albumin    = local({
+      f <- internationalPatientField("albumin", international)
+      shiny::numericInput(id, f$label, NA, min = f$min, max = f$max, step = f$step)
+    }),
+    ast        = shiny::numericInput(id, "Serum AST (U/L)", NA, min = MIN_AST, max = MAX_AST),
+    gestationalAge = shiny::numericInput(id, "Gestational age at birth (weeks)", NA,
+                                         min = 20, max = 45),
+    cyp2d6  = shiny::selectInput(id, label, CYP2D6_VALUES,  selected = CYP2D6_DEFAULT),
+    cyp2c19 = shiny::selectInput(id, label, CYP2C19_VALUES, selected = CYP2C19_DEFAULT),
+    cyp2c9  = shiny::selectInput(id, label, CYP2C9_VALUES,  selected = CYP2C9_DEFAULT),
+    cyp2b6  = shiny::selectInput(id, label, CYP2B6_VALUES,  selected = CYP2B6_DEFAULT),
+    vkorc1  = shiny::selectInput(id, label, VKORC1_VALUES,  selected = VKORC1_DEFAULT),
+    cyp4f2  = shiny::selectInput(id, label, CYP4F2_VALUES,  selected = CYP4F2_DEFAULT),
+    pulmonaryHypertension = shiny::selectInput(id, label, c(No = "no", Yes = "yes"), selected = "no"),
+    infection = shiny::selectInput(id, label, INFECTION_LABELS, selected = INFECTION_DEFAULT),
+    race      = shiny::selectInput(id, label, RACE_LABELS, selected = RACE_DEFAULT),
+    ethnicity = shiny::selectInput(id, label, ETHNICITY_LABELS, selected = ETHNICITY_DEFAULT),
+    pregnant  = shiny::checkboxInput(id, label, FALSE),
+    NULL)
+}
+
+# The patient list recalculatePK() wants, from the page's inputs: the four
+# fields every model reads, then each covariate the chosen drug reads, read
+# from "tdmCov_<field>".  A blank numeric field is NULL (the model's
+# assumed-normal value); "pulmonaryHypertension" is read as a logical.  Only
+# the keys recalculatePK() accepts are returned.
+tdmEnginePatient <- function(input, drug, international = FALSE) {
+  # `international`: TRUE for the units used outside the United States, or a
+  # function of the input ID giving the unit of the number that field holds
+  # (internationalFieldTracker(), which lags the box by the browser's round
+  # trip after a conversion)
+  unitOf <- function(id) if (is.function(international)) isTRUE(international(id)) else isTRUE(international)
+  num <- function(x) { v <- suppressWarnings(as.numeric(x)); if (length(v) == 1 && is.finite(v)) v else NULL }
+  orElse <- function(x, default) if (is.null(x)) default else x
+  patient <- list(
+    weight = orElse(num(input$tdmWeight), 70),
+    height = orElse(num(input$tdmHeight), 170),
+    age    = orElse(num(input$tdmAge), 40),
+    sex    = if (identical(input$tdmSex, "female")) "female" else "male",
+    adjustToFFM = !isFALSE(input$tdmAdjustToFFM))
+  for (field in tdmEngineCovariates(drug)) {
+    v <- input[[paste0("tdmCov_", field)]]
+    patient[[field]] <- switch(field,
+      # typed in the units the field asked for (R/internationalUnits.R)
+      creatinine = labEntered(num(v), "creatinine", unitOf(paste0("tdmCov_", field))),
+      albumin = labEntered(num(v), "albumin", unitOf(paste0("tdmCov_", field))),
+      ast = , gestationalAge = num(v),
+      pulmonaryHypertension = identical(v, "yes"),
+      pregnant = isTRUE(v),
+      if (is.character(v) && length(v) == 1 && nzchar(v)) v else NULL)
+  }
+  patient[!vapply(patient, is.null, logical(1))]
+}
+
+# ---- The fit (Shiny-free; the alignment surface the tests pin) -----------
+
+#' TDMEngineR's Bayesian update for one case
+#'
+#' Builds the drug's prior pharmacokinetics from the patient's covariates
+#' (recalculatePK()), then, if there are measured levels, the maximum a
+#' posteriori clearance and volume (bayesianUpdateDrugs()).  It is exactly
+#' what stanpumpR's \code{bayesUpdate()} does for a one-drug case at normal
+#' physiology -- TDMEngineR has no physiology sliders (decision 7) -- so the
+#' two give the same numbers (test-tdm-engine-app.R).
+#'
+#' @param drug the drug name (one of \code{tdmEngineDrugChoices()}).
+#' @param patient a named list of covariates for \code{recalculatePK()}:
+#'   weight, height, age, sex and any the drug's model reads.
+#' @param DT the dose table (Drug, Time in minutes, Dose, Units).
+#' @param ET the event table, or NULL.
+#' @param observations the measured levels (Drug, Time in minutes,
+#'   Concentration), or NULL.
+#' @param pkVariability,volumeVariability,residualVariability the CVs (per
+#'   cent) of the clearance factor, the volume factor and the within-patient
+#'   residual.
+#' @param maximum the plot length in minutes: a level after it is set aside.
+#' @param drugDefaults the drug library.
+#' @returns the list \code{bayesianUpdateDrugs()} returns (drugs, fits,
+#'   problems, failed, cache), with \code{priors} added: the drugs before the
+#'   update.  Without levels, \code{drugs} is \code{priors}.
+#' @keywords internal
+tdmEngineFit <- function(drug, patient, DT, ET = NULL, observations = NULL,
+                         pkVariability = BAYES_PK_VARIABILITY_DEFAULT,
+                         volumeVariability = BAYES_VOLUME_VARIABILITY_DEFAULT,
+                         residualVariability = BAYES_RESIDUAL_VARIABILITY_DEFAULT,
+                         maximum = NULL, drugDefaults = getDrugDefaultsGlobal()) {
+  buildPK <- function(doseTable, individual = NULL)
+    do.call(recalculatePK, c(list(NULL, drugDefaults, doseTable), patient,
+                             list(individual = individual)))
+  priors <- buildPK(DT)
+  obs <- bayesianObservations(observations)
+  if (nrow(obs) == 0 || is.null(DT) || nrow(DT) == 0)
+    return(list(priors = priors, drugs = priors, fits = list(),
+                problems = character(0), failed = list(), cache = list()))
+  result <- bayesianUpdateDrugs(
+    priors, DT, ET, obs,
+    pkVariability = pkVariability,
+    volumeVariability = volumeVariability,
+    residualVariability = residualVariability,
+    # The rebuild is the single drug at the patient's covariates, as
+    # stanpumpR's rebuild is but without the physiology step it has no sliders
+    # for.  One drug per case (decision 1) means there is never an interacting
+    # PAIR, but the antiseizure interactions are left ON to match stanpumpR
+    # (whose Graph Option is on by default for carbamazepine): a non-antiseizure
+    # drug has no interacting partner so the setting is a no-op, while
+    # carbamazepine's own autoinduction is applied in the fit as the app applies
+    # it (Shafer, 2026-12-16, on Devin/CodeRabbit's PR #1350 finding; the
+    # earlier "no antiseizure interactions" overlooked carbamazepine's
+    # self-induction).  Its schedule is then refused as nonlinear (below).
+    rebuild = function(d, individual)
+      buildPK(DT[DT$Drug == d, , drop = FALSE], individual)[[d]],
+    antiseizureInteractions = TRUE,
+    maximum = maximum)
+  result$priors <- priors
+  result
+}
+
+# The estimate in words for the drug, from a fit: "Clearance x 0.81, volume
+# x 0.78 (from 3 levels)", or NULL where the drug was not updated.  Read from
+# the updated entry's $bayesian (clearance, volume, n), which
+# bayesianUpdateDrugs() writes.
+tdmEngineEstimateText <- function(fit, drug) {
+  b <- fit$drugs[[drug]]$bayesian
+  if (is.null(b) || is.null(b$clearance) || is.null(b$volume)) return(NULL)
+  sprintf("Clearance x %.2f, volume x %.2f (from %d %s).",
+          b$clearance, b$volume, b$n, ngettext(b$n, "level", "levels"))
+}
+
+# ---- The grids' canonical rows -------------------------------------------
+
+# The rows to seed a grid with, re-expressing the kept times (which are held in
+# MINUTES, the display-unit-independent source of truth) in the current display
+# unit and padding with blank rows for editing room.  `kept` is the stored
+# data.frame (its Time column in minutes, the others as strings) or NULL;
+# `blank` is one blank row with the grid's columns.  This is what lets a change
+# of display unit re-express the entered doses and levels instead of rebuilding
+# the grids from blank and losing them (Devin, PR #1350).
+tdmEngineGridData <- function(kept, unit, blank, minRows = 4L) {
+  fmt <- function(m) vapply(m, function(x)
+    if (is.finite(x)) format(x / TIME_UNITS[[unit]], scientific = FALSE, trim = TRUE) else "",
+    character(1))
+  if (is.null(kept) || nrow(kept) == 0)
+    return(blank[rep(1L, minRows), , drop = FALSE])
+  kept <- kept[, names(blank), drop = FALSE]
+  kept$Time <- fmt(suppressWarnings(as.numeric(kept$Time)))
+  pad <- max(minRows - nrow(kept), 1L)
+  rbind(kept, blank[rep(1L, pad), , drop = FALSE], make.row.names = FALSE)
+}
+
+# Like tdmEngineGridData() but for the levels grid, whose kept Concentration is
+# in the drug's OWN units: `concFactor` (concentrationFactor()) re-expresses it
+# in the display unit (drug-own * factor, the inverse of concentrationEntered()),
+# as the kept Time (minutes) is re-expressed in the display time unit.  So the
+# SI box and the time unit both re-draw the levels without changing them.
+tdmEngineLevelsGridData <- function(kept, unit, concFactor, minRows = 4L) {
+  blank <- data.frame(Time = "", Concentration = "", stringsAsFactors = FALSE)
+  if (is.null(kept) || nrow(kept) == 0)
+    return(blank[rep(1L, minRows), , drop = FALSE])
+  fmt <- function(x, div, sig) vapply(x, function(v) {
+    if (!is.finite(v)) return("")
+    v <- v / div
+    format(if (sig) signif(v, 6) else v, scientific = FALSE, trim = TRUE)
+  }, character(1))
+  out <- data.frame(
+    Time = fmt(suppressWarnings(as.numeric(kept$Time)), TIME_UNITS[[unit]], FALSE),
+    Concentration = fmt(suppressWarnings(as.numeric(kept$Concentration)), 1 / concFactor, TRUE),
+    stringsAsFactors = FALSE)
+  pad <- max(minRows - nrow(out), 1L)
+  rbind(out, blank[rep(1L, pad), , drop = FALSE], make.row.names = FALSE)
+}
+
+# ---- The plot length and the time axis -----------------------------------
+
+# The plot length in minutes: the smallest of the unit's standard lengths
+# (MAX_TIMES) that holds the last dose or level with a tenth over, or the
+# longest.  DT and observations carry their times in minutes already.
+tdmEngineMaximum <- function(DT, observations, unit) {
+  unit <- validTimeUnit(unit)
+  times <- suppressWarnings(as.numeric(c(DT$Time, observations$Time)))
+  times <- times[is.finite(times)]
+  last <- if (length(times)) max(times, 0) else 0
+  lengths <- MAX_TIMES[[unit]]$times
+  fit <- lengths[lengths >= last * 1.1]
+  if (length(fit)) fit[1] else max(lengths)
+}
+
+# ---- The schedule (phase 2) ----------------------------------------------
+
+# Why a schedule cannot be suggested for the drug, or NULL.  It is
+# stanpumpR's own rule (tdmScheduleDrugProblem(): a drug with a rate or
+# repeated-dose unit, linear in its dose), read from the fit's own entry so
+# the two apps agree.  For warfarin and phenytoin the reason carries the
+# pointer to step 2 of the Bayesian review (decision 4): their update works
+# today, but the clearance/volume fit forecasts the wrong response to a dose
+# change, so the schedule waits for the mechanism-specific parameterization.
+tdmEngineScheduleStep2 <- paste(
+  "It will be schedulable once the Bayesian update fits its mechanism",
+  "directly (warfarin: clearance and EC50; phenytoin: Vmax and Km).")
+
+tdmEngineScheduleEligibility <- function(fit, drug) {
+  if (is.null(fit) || inherits(fit, "tdmError")) return("Enter a drug and at least one dose first.")
+  entry <- fit$drugs[[drug]]
+  why <- tdmScheduleDrugProblem(drug, entry)
+  if (is.null(why)) return(NULL)
+  if (drug %in% c("warfarin", "phenytoin")) why <- paste(why, tdmEngineScheduleStep2)
+  why
+}
+
+# The schedule form's default entries, seeded from the fit's drug, the doses
+# and the levels (tdmScheduleDefaults(), the same the stanpumpR dialog uses).
+tdmEngineScheduleDefaults <- function(fit, drug, DT, observations, maximum,
+                                      drugDefaults = getDrugDefaultsGlobal()) {
+  entry <- fit$drugs[[drug]]
+  levels <- if (is.null(observations)) numeric(0)
+            else suppressWarnings(as.numeric(observations$Time[as.character(observations$Drug) == drug]))
+  levels <- levels[is.finite(levels)]
+  tdmScheduleDefaults(drug, entry, DT, levels, drugDefaults, maximum)
+}
+
+# The schedule form, a tagList for the modal, mirroring the stanpumpR dialog's
+# (tdmScheduleServer()'s renderUI) but for one fixed drug, with the time
+# between levels and the fewer-changes-or-closer control as plain selects
+# (TDMEngineR does not load stanpumpR's app.js, which labels those sliders).
+tdmEngineScheduleForm <- function(seed, entry, levels, format, reference, concUnits) {
+  time <- function(m) minutesToEntryTime(m, format, reference)
+  label <- function(what) paste0(what, " (", timeEntryUnitText(format), ")")
+  pair <- function(a, b) shiny::fluidRow(shiny::column(6, a), shiny::column(6, b))
+  offered <- tdmScheduleEntryUnits(entry)
+  longest <- timeSliderRange(format[["unit"]])$max
+  levelChoices <- stats::setNames(as.character(TDM_SCHEDULE_LEVEL_TIMES),
+                                  tdmScheduleLevelLabel(TDM_SCHEDULE_LEVEL_TIMES))
+  changeChoices <- stats::setNames(as.character(TDM_SCHEDULE_CHANGE_MISSES^2),
+                                   tdmScheduleMissLabel(TDM_SCHEDULE_CHANGE_MISSES))
+  # The fit status is read from the Bayesian update, not from the levels
+  # entered: bayesianUpdateDrugs() sets aside a level at or before the drug's
+  # first positive dose (and skips the drug if none remain), so the schedule
+  # then runs on the population model.  entry$bayesian$n is the number of
+  # levels the fit actually used; it is NULL when the drug was not updated, so
+  # the form must not call a population schedule "individualized".  (Excluded
+  # levels are at or before the first dose, i.e. the earliest, so when any
+  # level was fitted the LAST entered level is one of them.)
+  fitted <- entry$bayesian$n
+  fitNote <- if (!is.null(fitted) && fitted >= 1)
+      sprintf("Individualized to %d measured level%s; the last at %s.",
+              fitted, if (fitted == 1) "" else "s", time(max(levels)))
+    else if (length(levels))
+      sprintf(paste("%d measured level%s entered, but none could individualize the fit",
+                    "(a level at or before the first dose is set aside): the schedule is",
+                    "for the model's typical patient."),
+              length(levels), if (length(levels) == 1) "" else "s")
+    else "No measured level: the schedule is for the model's typical patient."
+  shiny::tagList(
+    if (longest < MINS_PER_WEEK)
+      shiny::tags$p(class = "small text-warning mb-2",
+        paste0("In ", format[["unit"]], " the plot ends at ", tdmSchedulePlotEnd(longest),
+               ": for a schedule over days, set Times are in to days.")),
+    shiny::tags$p(class = "small mb-2", fitNote),
+    pair(shiny::textInput("tdmSchStart", label("Start"), time(seed$start)),
+         shiny::selectInput("tdmSchUnits", "Dose unit", offered, seed$units)),
+    pair(shiny::selectInput("tdmSchLevels", "Time between levels", levelChoices,
+                            selected = as.character(seed$levels)),
+         shiny::textInput("tdmSchMaintenance", label("Maintenance from"), time(seed$maintenance))),
+    shiny::tags$p(class = "small text-muted mt-n2", "The dose changes only where a level is drawn."),
+    pair(shiny::selectInput("tdmSchMetric", "Target read as", TDM_SCHEDULE_METRICS, seed$target$metric),
+         shiny::tagList(
+           shiny::conditionalPanel("input.tdmSchMetric == 'after'",
+             shiny::textInput("tdmSchAfter", "Hours after each dose",
+                              tdmScheduleShown(seed$target$after / MINS_PER_HOUR))),
+           shiny::conditionalPanel("input.tdmSchMetric == 'auc'",
+             shiny::textInput("tdmSchAucFrom", label("Area from"), time(seed$aucFrom))))),
+    shiny::conditionalPanel("input.tdmSchMetric == 'auc'",
+      shiny::tags$p(class = "small text-muted",
+        paste0("The area under the curve of the course, from its start to long after its end, in ",
+               concUnits, " x hours: type the target and band in those units. Tick A course."))),
+    shiny::fluidRow(
+      shiny::column(4, shiny::textInput("tdmSchTarget", paste0("Target (", concUnits, ")"),
+                                        tdmScheduleShown(seed$target$value))),
+      shiny::column(4, shiny::textInput("tdmSchLower", "Band bottom", tdmScheduleShown(seed$target$lower))),
+      shiny::column(4, shiny::textInput("tdmSchUpper", "Band top", tdmScheduleShown(seed$target$upper)))),
+    if (!is.null(seed$target$source))
+      shiny::tags$p(class = "small text-muted",
+                    paste0("From the therapeutic range: ", seed$target$source, ".")),
+    pair(shiny::textInput("tdmSchReachBy", label("Reach the target by"), time(seed$reachBy)),
+         shiny::textInput("tdmSchHoldTo", label("Hold it to"), time(seed$holdTo))),
+    shiny::checkboxInput("tdmSchCourse",
+      "A course: stop the drug at the hold-to time (the last change is the last dose)",
+      isTRUE(seed$course)),
+    pair(shiny::textInput("tdmSchStep", "Round doses to (blank: no rounding)",
+                          tdmScheduleShown(seed$step)),
+         shiny::textInput("tdmSchMax", "Largest dose (blank: none)", "")),
+    shiny::selectInput("tdmSchChange", "Fewer changes or closer to the target",
+                       changeChoices, selected = as.character(TDM_SCHEDULE_CHANGE_COST)),
+    shiny::tags$p(class = "small text-muted",
+      "A rounded dose changes only where that brings the schedule closer to the target ",
+      "than a steady miss of the size shown would cost."))
+}
+
+# ---- The app -------------------------------------------------------------
+
+#' Run TDMEngineR, the therapeutic-drug-monitoring workflow
+#'
+#' One patient, one drug, the doses given and the levels measured, with the
+#' patient's own pharmacokinetics fitted by stanpumpR's Bayesian update and
+#' drawn against the model's and the therapeutic range, and a schedule that
+#' holds the target (\emph{Suggest a schedule}).  A second app of the package,
+#' aligned with stanpumpR: it shares the engine (see the file header).  Phases
+#' 1 and 2 (docs/tdm-engine-r.md): the links, the reload store and the chart
+#' record follow.
+#'
+#' @param stanpumpRUrl stanpumpR's address (for phase 3's \emph{Open in
+#'   stanpumpR}; unused so far).
+#' @param ... passed to \code{shiny::shinyApp()}'s options.
+#' @returns a Shiny app object.
+#' @export
+run_tdm_app <- function(stanpumpRUrl = "https://stanpumpr.io/", ...) {
+  server <- function(input, output, session) tdmEngineServer(input, output, session, stanpumpRUrl)
+  shiny::shinyApp(tdmEngineUI(), server, options = list(...))
+}
+
+#' TDMEngineR's page
+#' @keywords internal
+tdmEngineUI <- function() {
+  choices <- tryCatch(tdmEngineDrugChoices(), error = function(e) character(0))
+  default <- if ("warfarin" %in% choices) "warfarin" else if (length(choices)) choices[1] else ""
+  shiny::fluidPage(
+    title = "TDMEngineR",
+    shiny::tags$head(shiny::tags$style(shiny::HTML(paste(
+      ".tdm-shell { display: flex; gap: 16px; align-items: flex-start; padding: 8px; }",
+      ".tdm-side { width: 360px; flex: none; }",
+      ".tdm-main { flex: 1; min-width: 0; }",
+      ".tdm-side h4 { margin: 14px 0 6px; font-size: 15px; }",
+      ".tdm-side .small { color: #555; }",
+      ".tdm-estimate { margin: 8px 0; font-size: 14px; }",
+      ".tdm-estimate .estimate { font-weight: bold; }",
+      ".tdm-problem { color: #a05a00; }",
+      "@media (max-width: 900px) { .tdm-shell { flex-direction: column; } .tdm-side { width: 100%; } }",
+      paste0("#tdm-busy { position: fixed; inset: 0; z-index: 10000; display: none; ",
+             "background: rgba(255,255,255,0.55); cursor: progress; }"),
+      "#tdm-busy.show { display: flex; align-items: center; justify-content: center; }",
+      paste0("#tdm-busy .box { background: #fff; border: 1px solid #bbb; border-radius: 6px; ",
+             "padding: 14px 20px; font-size: 15px; box-shadow: 0 2px 12px rgba(0,0,0,0.18); }"),
+      sep = "\n"))),
+      # The working cover: TDMEngineR does not load stanpumpR's app.js, so this
+      # is its own feedback for a slow synchronous turn (the schedule search,
+      # the Bayesian fit).  It covers the page and blocks clicks while the server
+      # is busy, so a slow Suggest cannot be clicked again (CodeRabbit, PR #1350);
+      # shown only after a short delay, so a fast turn does not flash it.
+      shiny::tags$script(shiny::HTML(paste(
+        "window.addEventListener('load', function(){",
+        "  if (!window.jQuery) return;",
+        "  var $ = window.jQuery, timer = null;",
+        "  var cover = function(){ return document.getElementById('tdm-busy'); };",
+        "  $(document).on('shiny:busy', function(){",
+        "    if (timer) return;",
+        "    timer = setTimeout(function(){ var c = cover(); if (c) c.classList.add('show'); }, 400);",
+        "  });",
+        "  $(document).on('shiny:idle', function(){",
+        "    if (timer) { clearTimeout(timer); timer = null; }",
+        "    var c = cover(); if (c) c.classList.remove('show');",
+        "  });",
+        "});",
+        sep = "\n")))),
+    shiny::div(id = "tdm-busy", shiny::div(class = "box", "Working. This may take a moment...")),
+    shiny::div(class = "tdm-shell",
+      shiny::div(class = "tdm-side",
+        shiny::h3("TDMEngineR"),
+        shiny::p(class = "small",
+                 "Enter the drug, the patient, the doses given and the levels measured. ",
+                 "The plot shows the model's prediction, this patient's, the levels and the ",
+                 "therapeutic range."),
+
+        shiny::h4("Drug"),
+        shiny::selectizeInput("tdmDrug", NULL, choices = choices, selected = default, width = "100%"),
+
+        shiny::h4("Patient"),
+        shiny::numericInput("tdmWeight", "Weight (kg)", 70, min = 1, max = 250),
+        shiny::numericInput("tdmHeight", "Height (cm)", 170, min = 40, max = 230),
+        shiny::numericInput("tdmAge", "Age (years)", 40, min = 0, max = 100),
+        shiny::selectInput("tdmSex", "Sex", c(Male = "male", Female = "female")),
+        shiny::checkboxInput("tdmAdjustToFFM", "Adjust weight to fat-free mass", TRUE),
+        shiny::uiOutput("tdmCovariates"),
+
+        shiny::h4("Time"),
+        shiny::selectInput("tdmUnit", "Times are in",
+                           stats::setNames(names(TIME_UNITS), tools::toTitleCase(names(TIME_UNITS))),
+                           selected = "hours"),
+
+        shiny::h4("Doses given"),
+        shiny::uiOutput("tdmDosesGrid"),
+
+        shiny::h4("Levels measured"),
+        shiny::uiOutput("tdmLevelsGrid"),
+
+        shiny::h4("Units"),
+        shiny::checkboxInput(INTERNATIONAL_UNITS_INPUT, INTERNATIONAL_UNITS_LABEL, FALSE),
+        shiny::p(class = "small",
+                 "Levels and the plot in mg/L and \u00b5g/L, which are the same numbers as ",
+                 "mcg/mL and ng/mL, or in \u00b5mol/L for a drug whose concentration is ",
+                 "reported in molar units; the laboratory fields in \u00b5mol/L and g/L. ",
+                 "It changes only what is shown and what a field asks you to type."),
+
+        shiny::h4("Variability"),
+        shiny::sliderInput("tdmPkCV", "Between-patient, clearance (CV %)",
+                           0, 100, BAYES_PK_VARIABILITY_DEFAULT, step = BAYES_PK_VARIABILITY_STEP),
+        shiny::sliderInput("tdmVolCV", "Between-patient, volume (CV %)",
+                           0, 100, BAYES_VOLUME_VARIABILITY_DEFAULT, step = BAYES_PK_VARIABILITY_STEP),
+        shiny::sliderInput("tdmResCV", "Within-patient (CV %)",
+                           0, 100, BAYES_RESIDUAL_VARIABILITY_DEFAULT, step = BAYES_RESIDUAL_VARIABILITY_STEP),
+
+        shiny::h4("Schedule"),
+        shiny::uiOutput("tdmScheduleArea"),
+
+        shiny::p(class = "small", style = "margin-top: 16px;",
+                 "An advisory simulator intended to facilitate perioperative patient care, teaching ",
+                 "and research. It does not control drug delivery, has not been reviewed or cleared by ",
+                 "any regulatory agency, and how its predictions apply to a patient is a matter of ",
+                 "clinical judgment.")
+      ),
+      shiny::div(class = "tdm-main",
+        shiny::uiOutput("tdmEstimate"),
+        shiny::plotOutput("tdmPlot", height = "520px")
+      )
+    )
+  )
+}
+
+#' TDMEngineR's server
+#' @keywords internal
+tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stanpumpr.io/") {
+  defaults <- getDrugDefaultsGlobal()
+  drug <- shiny::reactive({
+    d <- input$tdmDrug
+    if (is.character(d) && length(d) == 1 && d %in% tdmEngineDrugChoices(defaults)) d else NULL
+  })
+  unit <- shiny::reactive(validTimeUnit(input$tdmUnit))
+  # The units used outside the United States (R/internationalUnits.R).  A
+  # display-only toggle: the plot and every reading follow the box, and no
+  # stored number changes.  The laboratory fields are converted in place (each
+  # says which unit it is in through the tracker); the levels grid is kept in
+  # the drug's OWN concentration units (keptLevels, below) and re-drawn from
+  # that store in whichever unit the box is on, so ticking it re-expresses the
+  # levels without changing them.
+  units <- shiny::reactive(internationalUnits(input[[INTERNATIONAL_UNITS_INPUT]]))
+  shown <- shiny::reactiveVal(FALSE)
+  TDM_UNIT_FIELDS <- c(tdmCov_creatinine = "creatinine", tdmCov_albumin = "albumin")
+  tracker <- internationalFieldTracker(input, names(TDM_UNIT_FIELDS), FALSE)
+
+  # The committed grids are kept in MINUTES, the single source of truth that
+  # does not depend on the display unit: doseTable()/observations() read them,
+  # and the grids are re-seeded from them (tdmEngineGridData()).  So a change of
+  # display unit only re-expresses the numbers instead of rebuilding the grids
+  # from blank and losing the entered doses and levels (Devin, PR #1350).  Each
+  # commit observer reads the unit in force at the commit, isolated, so a unit
+  # change does not re-run it (and so never re-scales the stored minutes); the
+  # grids' renderUI isolates the kept rows, so a commit does not re-render the
+  # grid mid-edit.  The kept value is stamped with the drug it belongs to, so a
+  # new drug (a new case) shows blank rows: the readers compare the stamp with
+  # the current drug rather than a separate clear observer, which could race the
+  # commit when the drug and the grid change in one reactive flush.
+  keptDoses <- shiny::reactiveVal(NULL)   # list(drug, rows) with rows$Time in minutes, or NULL
+  keptLevels <- shiny::reactiveVal(NULL)
+
+  keptFor <- function(kept, d)
+    if (!is.null(kept) && identical(kept$drug, d)) kept$rows else NULL
+
+  shiny::observeEvent(input$tdmDoses, {
+    rows <- tableGridRead(input$tdmDoses,
+      list(tableColumn("Time", type = "number"), tableColumn("Dose", type = "dose"),
+           tableColumn("Units", type = "select")))
+    if (!is.null(rows) && nrow(rows) > 0) {
+      has <- nzchar(trimws(as.character(rows$Time))) | nzchar(trimws(as.character(rows$Dose)))
+      rows <- rows[has, , drop = FALSE]
+    }
+    if (is.null(rows) || nrow(rows) == 0) rows <- NULL
+    else rows$Time <- suppressWarnings(as.numeric(rows$Time)) * TIME_UNITS[[shiny::isolate(unit())]]
+    keptDoses(list(drug = shiny::isolate(drug()), rows = rows))
+  }, ignoreNULL = FALSE)
+
+  shiny::observeEvent(input$tdmLevels, {
+    rows <- tableGridRead(input$tdmLevels,
+      list(tableColumn("Time", type = "number"), tableColumn("Concentration", type = "number")))
+    if (!is.null(rows) && nrow(rows) > 0) {
+      has <- nzchar(trimws(as.character(rows$Time))) | nzchar(trimws(as.character(rows$Concentration)))
+      rows <- rows[has, , drop = FALSE]
+    }
+    if (is.null(rows) || nrow(rows) == 0) rows <- NULL
+    else {
+      # Time in minutes; Concentration in the drug's OWN units, so a later SI
+      # toggle only re-expresses the display (concentrationEntered: display /
+      # factor).  The grid's tag says which unit the number was typed in.
+      si <- identical(tableGridTag(input$tdmLevels), "si")
+      rows$Time <- suppressWarnings(as.numeric(rows$Time)) * TIME_UNITS[[shiny::isolate(unit())]]
+      rows$Concentration <- concentrationEntered(suppressWarnings(as.numeric(rows$Concentration)),
+                                                 shiny::isolate(drug()), defaults, si)
+    }
+    keptLevels(list(drug = shiny::isolate(drug()), rows = rows))
+  }, ignoreNULL = FALSE)
+
+  # The covariate inputs the chosen drug reads
+  output$tdmCovariates <- shiny::renderUI({
+    d <- drug(); if (is.null(d)) return(NULL)
+    si <- shiny::isolate(shown())
+    # a field drawn afresh is blank, in the unit the page is in
+    for (id in names(TDM_UNIT_FIELDS)) tracker$settle(id, si)
+    inputs <- lapply(tdmEngineCovariates(d), tdmEngineCovariateInput, international = si)
+    inputs <- Filter(Negate(is.null), inputs)
+    if (length(inputs) == 0) return(NULL)
+    shiny::tagList(inputs)
+  })
+
+  # The doses grid, its unit choices the chosen drug's.  Re-rendered when the
+  # drug changes (a new drug is a new case: its stamp no longer matches, so the
+  # grid is blank) or the display unit changes (the kept rows are re-expressed
+  # in it); it isolates the kept rows, so an edit does not re-render it mid-type.
+  output$tdmDosesGrid <- shiny::renderUI({
+    d <- drug(); if (is.null(d)) return(shiny::p(class = "small", "Choose a drug."))
+    du <- tdmEngineDoseUnits(d, defaults)
+    data <- tdmEngineGridData(keptFor(shiny::isolate(keptDoses()), d), unit(),
+      data.frame(Time = "", Dose = "", Units = du$default, stringsAsFactors = FALSE))
+    tableGridInput("tdmDoses",
+      columns = list(
+        tableColumn("Time", sprintf("Time (%s)", unit()), type = "number"),
+        tableColumn("Dose", "Dose", type = "dose"),
+        tableColumn("Units", "Units", type = "select", options = du$units, wrapUnits = TRUE)),
+      data = data, rowMenu = TRUE, label = "Doses given")
+  })
+
+  # The levels grid: time and concentration in the drug's plotted unit
+  output$tdmLevelsGrid <- shiny::renderUI({
+    d <- drug(); if (is.null(d)) return(NULL)
+    si <- shown()
+    conc <- tdmEngineConcentrationUnit(d, defaults, si)
+    data <- tdmEngineLevelsGridData(keptFor(shiny::isolate(keptLevels()), d), unit(),
+                                    concentrationFactor(d, defaults, si))
+    # Re-rendered on the drug (a new case is blank: its stamp no longer matches),
+    # the display unit, and the SI box (shown()); the kept rows are isolated so a
+    # commit does not re-render it mid-edit.  The tag says which unit the grid's
+    # numbers are in, so a level committed just before the grid is re-drawn in
+    # the other unit is still read in its own.
+    tableGridInput("tdmLevels", tag = if (si) "si" else "us",
+      columns = list(
+        tableColumn("Time", sprintf("Time (%s)", unit()), type = "number"),
+        tableColumn("Concentration", sprintf("Level (%s)", conc), type = "number")),
+      data = data, rowMenu = TRUE, label = "Levels measured")
+  })
+
+  # The dose table, in minutes, from the kept rows (already minutes): complete
+  # rows only.  Unit-independent, so a display-unit change does not re-fit.
+  doseTable <- shiny::reactive({
+    d <- drug(); rows <- keptFor(keptDoses(), d)
+    if (is.null(d) || is.null(rows) || nrow(rows) == 0) return(NULL)
+    t <- suppressWarnings(as.numeric(rows$Time))
+    dose <- suppressWarnings(as.numeric(rows$Dose))
+    keep <- is.finite(t) & t >= 0 & is.finite(dose) & nzchar(as.character(rows$Units))
+    if (!any(keep)) return(NULL)
+    out <- data.frame(Drug = d, Time = t[keep], Dose = dose[keep],
+                      Units = as.character(rows$Units)[keep], stringsAsFactors = FALSE)
+    out[order(out$Time), , drop = FALSE]
+  })
+
+  # The measured levels, in minutes, for the chosen drug (from the kept rows).
+  # Concentration is already in the drug's own units (the commit observer
+  # converted it), which the pharmacokinetics read, so the SI box does not
+  # re-fit (R/internationalUnits.R).
+  observations <- shiny::reactive({
+    d <- drug(); rows <- keptFor(keptLevels(), d)
+    if (is.null(d) || is.null(rows) || nrow(rows) == 0) return(NULL)
+    t <- suppressWarnings(as.numeric(rows$Time))
+    conc <- suppressWarnings(as.numeric(rows$Concentration))
+    keep <- is.finite(t) & t >= 0 & is.finite(conc) & conc > 0
+    if (!any(keep)) return(NULL)
+    data.frame(Drug = d, Time = t[keep], Concentration = conc[keep], stringsAsFactors = FALSE)
+  })
+
+  # The box: each laboratory field's number converted where it is, so ticking
+  # it changes neither the patient nor the levels.  The levels grid re-renders
+  # from its kept rows (in the drug's own units) when shown() changes, so there
+  # is nothing to seed here.
+  shiny::observeEvent(units(), ignoreInit = TRUE, {
+    si <- units()
+    if (identical(si, shiny::isolate(shown()))) return()
+    for (id in names(TDM_UNIT_FIELDS)) {
+      if (is.null(input[[id]])) { tracker$settle(id, si); next }
+      f <- INTERNATIONAL_PATIENT_FIELDS[[TDM_UNIT_FIELDS[[id]]]]
+      internationalConvertField(session, tracker, id, f$quantity, si, f$label,
+                                range = c(f$min, f$max, f$step), siStep = f$siStep)
+    }
+    shown(si)
+  })
+
+  maximum <- shiny::reactive(tdmEngineMaximum(doseTable(), observations(), unit()))
+
+  # The fit: the drug's prior, updated by the levels (tdmEngineFit()).  A
+  # long search is covered by the browser's wait; errors are caught so the
+  # session is not ended.
+  fit <- shiny::reactive({
+    d <- drug(); DT <- doseTable()
+    if (is.null(d) || is.null(DT)) return(NULL)
+    patient <- tdmEnginePatient(input, d, tracker$units)
+    tryCatch(
+      tdmEngineFit(d, patient, DT, ET = NULL, observations = observations(),
+                   pkVariability = input$tdmPkCV, volumeVariability = input$tdmVolCV,
+                   residualVariability = input$tdmResCV, maximum = maximum(),
+                   drugDefaults = defaults),
+      error = function(e) structure(list(error = conditionMessage(e)), class = "tdmError"))
+  })
+
+  # The drugs drawn: the chosen drug (and any metabolite it forms), simulated
+  # on its doses (processdoseTable(), which folds metabolites itself).
+  drawn <- shiny::reactive({
+    f <- fit(); DT <- doseTable()
+    if (is.null(f) || inherits(f, "tdmError") || is.null(DT)) return(NULL)
+    entries <- drawnDrugEntries(f$drugs, unique(DT$Drug))
+    if (length(entries) == 0) return(NULL)
+    processdoseTable(DT, data.frame(Time = numeric(0), Event = character(0)),
+                     entries, maximum(), FALSE)
+  })
+
+  output$tdmEstimate <- shiny::renderUI({
+    f <- fit(); d <- drug()
+    if (is.null(f) || is.null(d)) return(NULL)
+    if (inherits(f, "tdmError"))
+      return(shiny::div(class = "tdm-estimate tdm-problem", f$error))
+    est <- tdmEngineEstimateText(f, d)
+    parts <- list()
+    if (!is.null(est))
+      parts <- c(parts, list(shiny::div(class = "estimate", est)))
+    else if (nrow(bayesianObservations(observations())) == 0)
+      parts <- c(parts, list(shiny::div(class = "small",
+        "Enter one or more measured levels to fit this patient's clearance and volume.")))
+    for (p in f$problems) parts <- c(parts, list(shiny::div(class = "small tdm-problem", p)))
+    shiny::div(class = "tdm-estimate", parts)
+  })
+
+  output$tdmPlot <- shiny::renderPlot({
+    entries <- drawn()
+    if (is.null(entries)) {
+      shiny::validate(shiny::need(FALSE, "Enter a drug and at least one dose."))
+    }
+    m <- maximum(); u <- unit()
+    step <- axisTimeStep(0, m, u)
+    breaks <- axisTimeBreaks(0, m, step)
+    labels <- breaks / TIME_UNITS[[u]]
+    result <- simulationPlot(
+      drugs = entries,
+      events = data.frame(Time = numeric(0), Event = character(0)),
+      drugDefaults = defaults,
+      eventDefaults = getEventDefaults(),
+      xBreaks = breaks,
+      xLabels = labels,
+      xAxisLabel = sprintf("Time (%s)", tools::toTitleCase(u)),
+      xMaximum = m,
+      observations = observations(),
+      typical = "Mid",
+      international = units())
+    result$plotObject
+  })
+
+  # ---- Suggest a schedule (phase 2) --------------------------------------
+
+  # TDMEngineR's times are relative (elapsed from 0), in the chosen unit; the
+  # schedule helpers read a format of c(unit, mode), as stanpumpR's do.
+  scheduleFormat <- shiny::reactive(stats::setNames(c(unit(), TIME_MODE_DEFAULT),
+                                                    c("unit", "mode")))
+  scheduleReference <- NULL
+  scheduleSuggestion <- shiny::reactiveVal(NULL)
+
+  # The plotted-concentration unit's text for the drug
+  concUnitsOf <- function(d)
+    plottedUnitText(defaults$Concentration.Units[match(d, defaults$Drug)], d)
+
+  # The left panel's Schedule control: the button, a reason it is not offered
+  # (greyed, with step 2's pointer for warfarin and phenytoin), or a hint
+  output$tdmScheduleArea <- shiny::renderUI({
+    d <- drug(); if (is.null(d)) return(NULL)
+    f <- fit(); DT <- doseTable()
+    if (is.null(f) || inherits(f, "tdmError") || is.null(DT))
+      return(shiny::p(class = "small", "Enter at least one dose to suggest a schedule."))
+    why <- tdmEngineScheduleEligibility(f, d)
+    if (!is.null(why)) return(shiny::p(class = "small tdm-problem", why))
+    shiny::actionButton("tdmSchOpen", "Suggest a schedule...", class = "btn-primary")
+  })
+
+  # The schedule form's entries, read: a list, or a sentence saying what is
+  # wrong (mirrors tdmScheduleServer()'s readEntries(), one drug, relative
+  # times, the two selects in place of sliders)
+  readScheduleEntries <- function() {
+    format <- scheduleFormat(); reference <- scheduleReference
+    toMinutes <- function(x) {
+      x <- trimws(asScalarString(x))
+      if (!nzchar(x)) return(NA_real_)
+      displayTimeToMinutes(validateTime(x), referenceForFormat(format, reference), format[["unit"]])
+    }
+    metric <- asScalarString(input$tdmSchMetric)
+    times <- list(start = toMinutes(input$tdmSchStart),
+                  maintenance = toMinutes(input$tdmSchMaintenance),
+                  reachBy = toMinutes(input$tdmSchReachBy),
+                  holdTo = toMinutes(input$tdmSchHoldTo))
+    if (identical(metric, "auc")) times$aucFrom <- toMinutes(input$tdmSchAucFrom)
+    unit <- timeEntryUnitText(format)
+    if (any(!vapply(times, is.finite, logical(1))))
+      return(paste0("A time could not be read: enter times as ", unit, "."))
+    # Each time as the table would hold it (a whole minute for a clock time)
+    times <- lapply(times, function(t) toMinutes(minutesToEntryTime(t, format, reference)))
+    if (any(!vapply(times, is.finite, logical(1))))
+      return(paste0("A time could not be read: enter times as ", unit, "."))
+    longest <- timeSliderRange(format[["unit"]])$max
+    if (times$holdTo > longest + 1e-6)
+      return(paste0("In ", format[["unit"]], " the plot ends at ", tdmSchedulePlotEnd(longest),
+                    ", before the target is held to: ",
+                    if (longest < MINS_PER_WEEK) "set Times are in to days, or " else "",
+                    "hold it for a shorter time."))
+    change <- suppressWarnings(as.numeric(asScalarString(input$tdmSchLevels)))
+    if (length(change) != 1 || !is.finite(change) || change <= 0)
+      return("Choose the time between levels.")
+    changeCost <- suppressWarnings(as.numeric(asScalarString(input$tdmSchChange)))
+    if (length(changeCost) != 1 || !is.finite(changeCost) || changeCost < 0)
+      return("Choose between fewer changes and closer to the target.")
+    unreadable <- tdmScheduleUnreadable(c(
+      list(Target = input$tdmSchTarget, `Band bottom` = input$tdmSchLower,
+           `Band top` = input$tdmSchUpper),
+      if (identical(metric, "after")) list(`Hours after each dose` = input$tdmSchAfter),
+      list(`Round doses to` = input$tdmSchStep, `Largest dose` = input$tdmSchMax)))
+    if (!is.null(unreadable))
+      return(paste0(unreadable, " could not be read: enter a number, such as 1600, ",
+                    "with no commas or units."))
+    c(times, list(
+      drug = drug(),
+      units = asScalarString(input$tdmSchUnits),
+      change = change,
+      target = list(metric = metric, value = tdmScheduleNumber(input$tdmSchTarget),
+                    lower = tdmScheduleNumber(input$tdmSchLower),
+                    upper = tdmScheduleNumber(input$tdmSchUpper),
+                    after = tdmScheduleNumber(input$tdmSchAfter) * MINS_PER_HOUR,
+                    from = if (is.null(times$aucFrom)) NA_real_ else times$aucFrom),
+      step = tdmScheduleNumber(input$tdmSchStep),
+      maxDose = tdmScheduleNumber(input$tdmSchMax),
+      course = isTRUE(input$tdmSchCourse),
+      changeCost = changeCost,
+      format = format, reference = reference))
+  }
+
+  shiny::observeEvent(input$tdmSchOpen, {
+    scheduleSuggestion(NULL)
+    d <- drug(); f <- fit(); DT <- doseTable()
+    if (is.null(d) || is.null(f) || inherits(f, "tdmError") || is.null(DT)) {
+      shiny::showNotification("Enter a drug and at least one dose first.", type = "warning")
+      return()
+    }
+    why <- tdmEngineScheduleEligibility(f, d)
+    if (!is.null(why)) { shiny::showNotification(why, type = "warning", duration = 10); return() }
+    entry <- f$drugs[[d]]
+    format <- scheduleFormat()
+    obs <- observations()
+    levels <- if (is.null(obs)) numeric(0)
+              else suppressWarnings(as.numeric(obs$Time[as.character(obs$Drug) == d]))
+    levels <- levels[is.finite(levels)]
+    seed <- tdmEngineScheduleDefaults(f, d, DT, obs, maximum(), defaults)
+    shiny::showModal(shiny::modalDialog(
+      title = paste0("Suggest a dose schedule for ", d),
+      shiny::tags$p(class = "small text-muted",
+        "A schedule from a start time on, for this patient: the measured levels fit it, and with ",
+        "none the model's typical patient. The doses before the start are kept. The schedule is ",
+        "for the most likely patient; the next level is what corrects it."),
+      tdmEngineScheduleForm(seed, entry, levels, format, scheduleReference, concUnitsOf(d)),
+      shiny::uiOutput("tdmSchResult"),
+      footer = shiny::tagList(
+        shiny::actionButton("tdmSchSuggest", "Suggest", class = "btn-primary"),
+        shiny::modalButton("Close")),
+      size = "l", easyClose = TRUE))
+  })
+
+  shiny::observeEvent(input$tdmSchSuggest, {
+    scheduleSuggestion(NULL)
+    entries <- readScheduleEntries()
+    if (is.character(entries)) { shiny::showNotification(entries, type = "error"); return() }
+    d <- drug(); f <- fit(); DT <- doseTable()
+    if (is.null(d) || is.null(f) || inherits(f, "tdmError") || is.null(DT)) return()
+    obs <- observations()
+    result <- tryCatch(
+      tdmSchedule(d, f$drugs, DT, data.frame(Time = numeric(0), Event = character(0)),
+                  start = entries$start, units = entries$units, change = entries$change,
+                  maintenance = entries$maintenance, target = entries$target,
+                  reachBy = entries$reachBy, holdTo = entries$holdTo,
+                  step = entries$step, maxDose = entries$maxDose,
+                  notBefore = { lv <- obs$Time[as.character(obs$Drug) == d]
+                                if (length(lv)) max(lv) else NA_real_ },
+                  # Interactions on, to match stanpumpR (see tdmEngineFit): a
+                  # no-op for a drug with no interacting partner, and for
+                  # carbamazepine the autoinduction makes the schedule nonlinear,
+                  # so tdmSchedule() refuses it (tdmScheduleRefused) rather than
+                  # giving an uninduced schedule that drifts from the app.
+                  antiseizureInteractions = TRUE, course = entries$course,
+                  changeCost = entries$changeCost),
+      tdmScheduleRefused = function(e) structure(conditionMessage(e), class = "tdmRefused"),
+      error = function(e) structure(paste("Suggest a schedule failed:", conditionMessage(e)),
+                                    class = "tdmRefused"))
+    if (inherits(result, "tdmRefused")) {
+      shiny::showNotification(unclass(result), type = "error", duration = 12)
+      return()
+    }
+    scheduleSuggestion(list(result = result, drug = d, start = entries$start, entries = entries,
+                            format = entries$format, reference = entries$reference,
+                            levels = if (is.null(obs)) NULL else obs[as.character(obs$Drug) == d, ]))
+  })
+
+  output$tdmSchResult <- shiny::renderUI({
+    s <- scheduleSuggestion()
+    if (is.null(s)) return(NULL)
+    r <- s$result; format <- s$format; target <- s$entries$target
+    units <- concUnitsOf(s$drug)
+    shown <- function(x) trimws(formatC(x, digits = 3, format = "fg"))
+    metricName <- tolower(names(TDM_SCHEDULE_METRICS)[TDM_SCHEDULE_METRICS == target$metric])
+    shiny::tagList(
+      shiny::tags$hr(),
+      shiny::tags$h6("The schedule"),
+      shiny::tags$ul(class = "small",
+        lapply(tdmScheduleRowText(r$rows, format, s$reference, s$start, r$course), shiny::tags$li)),
+      if (identical(target$metric, "auc"))
+        shiny::tags$p(class = "small", tdmScheduleAucText(r$highest, target, units))
+      else
+        shiny::tags$p(class = "small", paste0(
+          sprintf("From the reach-by time to the hold-to time the %s is in the band %s%% of the time",
+                  metricName, round(100 * r$inBand)),
+          sprintf("; its highest is %s %s", shown(r$highest), units),
+          if (is.finite(r$steady))
+            sprintf("; on the maintenance it reaches %s %s at %s.", shown(r$steady), units,
+                    bayesTimeLabel(r$steadyTime, format, s$reference))
+          else ".")),
+      if (length(r$notes)) shiny::tags$p(class = "small text-muted", paste(r$notes, collapse = " ")),
+      shiny::checkboxInput("tdmSchNextLevel", "Suggest when to take the next level", FALSE),
+      shiny::uiOutput("tdmSchNextLevelText"),
+      shiny::plotOutput("tdmSchPlot", height = "260px"))
+  })
+
+  nextLevel <- shiny::reactive({
+    s <- scheduleSuggestion()
+    if (is.null(s) || !isTRUE(input$tdmSchNextLevel)) return(NULL)
+    tdmScheduleNextLevel(s$result, s$entries$units, s$start, s$entries$target$metric,
+                         TIME_UNITS[[s$format[["unit"]]]])
+  })
+
+  output$tdmSchNextLevelText <- shiny::renderUI({
+    s <- scheduleSuggestion(); n <- nextLevel()
+    if (is.null(s) || !isTRUE(input$tdmSchNextLevel)) return(NULL)
+    if (is.null(n))
+      return(shiny::tags$p(class = "small",
+        if (identical(s$entries$target$metric, "auc"))
+          "An area under the curve is not one level a draw would read: the rule has nothing to suggest."
+        else "The schedule has no reading after its start to suggest."))
+    shiny::tags$p(class = "small",
+      tdmScheduleNextLevelText(n, s$entries$target, s$format, s$reference,
+                               concUnitsOf(s$drug), s$entries$units))
+  })
+
+  output$tdmSchPlot <- shiny::renderPlot({
+    s <- scheduleSuggestion(); shiny::req(s)
+    tdmSchedulePlot(s$result, s$entries, s$levels, s$format, s$drug, concUnitsOf(s$drug), nextLevel())
+  })
+
+  invisible()
+}

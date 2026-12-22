@@ -330,6 +330,22 @@ snapMinimum <- function(x, maximum, unit) {
   max(0, min(x, maximum - r$step))
 }
 
+# The Max and Min time (minutes) a unit's sliders can show for the plot the
+# session last asked for, `wanted` (a list of `maximum` and `minimum`, in
+# minutes, as they were asked for).  A coarse unit's slider cannot show every
+# length a fine one can -- a slider of whole days cannot show three hours --
+# so what is SHOWN is rounded to the unit (snapMaximum(), snapMinimum()) while
+# `wanted` keeps what was asked for.  The sliders are therefore always
+# re-snapped from `wanted` rather than from what they happen to show, which is
+# what makes a change of unit and back leave the plot the length it had: until
+# 2026-12-17 a 180-minute plot became 1440 minutes by way of days and stayed
+# there, which ChatGPT and Fable each reported independently in round 1 of the
+# Connect Cloud black-box audit, and which the slider carried into the link.
+timeSliderValues <- function(wanted, unit) {
+  maximum <- snapMaximum(wanted$maximum, unit)
+  list(maximum = maximum, minimum = snapMinimum(wanted$minimum, maximum, unit))
+}
+
 # The tick spacing (minutes) of a plot from `minimum` to `maximum`: a Max
 # time's own (MAX_TIMES) on a plot from 0 of that length, so those plots keep
 # the ticks they always had; otherwise the smallest of the unit's

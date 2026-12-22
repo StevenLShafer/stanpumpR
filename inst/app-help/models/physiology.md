@@ -69,6 +69,13 @@ ventilation row, with an anesthetic or without one. A ventilation row marks a
 patient under anesthesia, and these settings shape that patient's oxygen and
 carbon dioxide whatever else is given (Steven Shafer, 30 November 2026).
 
+With Graph Options' **Units used outside the United States** ticked, the
+haemoglobin slider is in g/L (40 to 200) and bicarbonate in mmol/L, and every
+partial pressure on the plot — the arterial oxygen panel, both carbon dioxide
+lines, their shaded bands and the hovers — is in kPa, so an end-tidal carbon
+dioxide of 40 mmHg reads 5.3 kPa. It changes only what is shown; the engine
+works in per cent of an atmosphere either way. See [Units](help:units).
+
 Do not enter one change twice. If a drug's model reads the serum
 creatinine, entering a raised creatinine already lowers its renal
 clearance; lowering the **Renal function** slider as well counts the
@@ -1332,11 +1339,10 @@ hydrolysis, irreversible binding to protein, deamination throughout the
 body) is changed only by **Body temperature**.
 
 **Chemotherapy** (2026-11-17): the drugs with a row are listed in the
-table. A drug that forms an active metabolite at its own rate constant
-(doxorubicin, irinotecan, cisplatin, gemcitabine, capecitabine) does not
-respond, since its metabolite's formation would not move with the parent's
-clearance; nor do the saturable drugs (paclitaxel, fluorouracil,
-ifosfamide, thioguanine). Where the program chooses a model by the
+table. The drugs that form an active metabolite (doxorubicin, irinotecan,
+cisplatin, gemcitabine, capecitabine) have no row, so they do not respond;
+nor do the saturable drugs (paclitaxel, fluorouracil, ifosfamide,
+thioguanine). Where the program chooses a model by the
 patient's age and the one chosen cannot be scaled (vincristine and
 cyclophosphamide in children, oxaliplatin's biliary-store model), the
 panel says **Not changed for this patient**.
@@ -1384,11 +1390,69 @@ Most of these models already read the patient's serum creatinine; the
 **Renal function** slider acts on top of it, as a what-if beyond the
 measured value.
 
+**Amiodarone** (2026-12-17): all three entries respond — intravenous
+amiodarone (E 0.168), long-term oral amiodarone (E 0.097 from its apparent
+CL1/F) and desethylamiodarone (E 0.107). All of them are wholly hepatic:
+renal excretion of unchanged amiodarone is negligible, renal impairment does
+not alter its disposition and it is not dialysable, and the drug is
+N-dealkylated by CYP3A and CYP2C8. Because every one is low extraction, the
+**Liver function** slider moves clearance nearly in proportion and **Cardiac
+output** hardly at all, which is what the human studies found: no change in
+amiodarone clearance across mild, moderate and severe left ventricular
+dysfunction, no cardiac covariate in the largest population analysis, and a
+label that reports amiodarone unchanged in cirrhosis while its metabolite
+falls. The parent is robust and the metabolite is what moves.
+
+The oral entry is the program's one metabolite-forming model the sliders
+carry. All of its clearance is formation of desethylamiodarone, so the
+formation rate constant *is* the parent's own elimination rate constant and
+moves with it; both moieties carry the same hepatic row, so the 0.90
+steady-state ratio between them is approximately preserved, and over nearly
+all of the slider range the two move the same way. How closely depends on
+where you put the sliders: the two
+extraction ratios, 0.097 and 0.107, are close but not equal, so the ratio
+holds to within half a per cent at a halved liver and moves by up to about
+9 per cent at the corners of the range (at a tenth of normal cardiac output
+with ten times normal liver function it reaches 0.99). In a thin band of
+settings, about a sixth of one per cent of the range and hugging the line
+where cardiac output and liver function are moved by the same factor, the
+two clearances straddle normal, so one rises while the other falls; a
+halved cardiac output with liver function at 1.13 is such a setting. What
+holds everywhere is that the metabolite never overtakes the parent: over
+the whole range the ratio never exceeds 0.99. A model that forms a
+metabolite from only part of its clearance is still not scaled, because the
+share of that clearance which forms the metabolite need not change in the
+same proportion. **A physiology
+event AFTER time 0 is a separate matter**: the event engine cannot switch a
+metabolite-forming model's parameters during a run, so once the event table
+holds an event later than 0 amiodarone is held at normal physiology
+throughout, and the panel names it. Apply at time 0, which is what the Time
+field offers by default, is not that case: an event at 0 with none after it
+is the physiology the run starts at, handed to the engines as the sliders
+are, so amiodarone answers it in full.
+
+Through a later event, desethylamiodarone is held at normal physiology with
+its parent, and so is any metabolite you have not given directly, because
+its whole curve is what the parent formed:
+were it to follow the events on its own, its volumes would step at an event
+while the concentrations formed by a parent that never stepped did not, and
+the Visualizer, which draws the amount in a compartment as the concentration
+times the volume, would show the drug in the central compartment jump at the
+event when the simulation never produced a jump. A metabolite you *do* give
+in its own right still follows the events, its curve then being its own.
+
+No human study has measured amiodarone's clearance in liver disease, and the
+label's cirrhosis observation comes from a single dose, which cannot detect a
+clearance change in a drug whose half-life is measured in weeks. The liver
+slider here shows what the well-stirred model predicts from the route of
+elimination, not a measured effect.
+
 **Local anaesthetics** (2026-11-18): bupivacaine (E 0.28) and mepivacaine
 (E 0.27) have computed extraction ratios; the sliders change their systemic
 disposition, not their absorption from the injection site. Lidocaine and
-ropivacaine form their toxic metabolites (MEGX, PPX) at their own rate, so,
-like the other metabolite-forming models, they are not scaled.
+ropivacaine form their toxic metabolites (MEGX, PPX) through a transit
+compartment between formation and the metabolite, which the sliders do not
+carry, so they are not scaled.
 
 <!-- generated: physiology-table -->
 
