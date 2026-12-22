@@ -369,6 +369,33 @@ nothing anywhere. The shinyapps.io production deploy is still by hand. The
 nightly publish takes master as it stands at 11pm, with no staging step and no
 soak.
 
+**What the nightly makes sharper.** Neither of these is new and neither is
+fixed here; what the schedule changes is how often they will be met.
+
+- **The restore residual.** A deploy sends everyone it interrupts through
+  *Reload this case*, and on Connect Cloud that path still mis-restores one
+  kind of case: the gas rules run against the LIVE patient controls before the
+  link's patient arrives, and `ensureGasVentilation()` only ever RAISES the
+  earliest ventilation row, so a saved child's case comes back with the right
+  patient profile and an adult's ventilation floor (`AGENTS.md`, from Devin's
+  and CodeRabbit's reviews of PR 1287, each reproducing it independently). That
+  was a rare path while production was deployed by hand about once a month. An
+  unattended nightly publish makes it a routine one. It is still not fixed, for
+  the reason already recorded --- it cannot be tested anywhere but on that host,
+  so building it blind would mean merging unverifiable code into the restore
+  path --- but the cost of leaving it has gone up, and it belongs with the
+  republish that can confirm it.
+- **The build stamp.** A Connect Cloud publish records no commit, so the Source
+  link's tooltip reads "commit not recorded" and a live session cannot be
+  matched to the build that served it. That was a soak limitation; from tonight
+  it is a production one, every night. An audit, or a clinical report of a wrong
+  number, has nothing to anchor to. The shinyapps.io workflow stamps its own
+  SHA into `config.yml`; the git publish writes nothing, so the stamp would have
+  to come from the content environment or a file committed with the source.
+
+Both were raised by CodeRabbit on PR 1377. Each is work of its own, not a line
+in this file.
+
 **A content item with auto-publish off and no schedule never updates again.**
 That is not hypothetical: GasEngineR and TDMEngineR were in exactly that state
 from the moment they were created until 2026-12-22, frozen at the code they
