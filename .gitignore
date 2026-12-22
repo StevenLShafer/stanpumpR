@@ -83,3 +83,6 @@ papers/_backup/
 # it would write that file here, and it names every archived paper.
 papers/_build/pdf_stat_cache.json
 tests/testthat/_problems/
+
+# never commit a key
+.env

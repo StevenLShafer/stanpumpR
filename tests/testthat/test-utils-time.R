@@ -518,3 +518,31 @@ test_that("editedTimesToMinutes keeps the times the user did not edit", {
   expect_identical(editedTimesToMinutes(c(shown[1], "09:05"), shown, c(30.4, 61), fc, "08:00"),
                    c(30.4, 65))
 })
+
+test_that("timeSliderValues rounds what is shown and leaves what was asked for", {
+  wanted <- list(maximum = 180, minimum = 30)
+  # minutes shows both exactly
+  expect_equal(timeSliderValues(wanted, "minutes"), list(maximum = 180, minimum = 30))
+  # a slider of whole days cannot show a three-hour plot, so it shows a day
+  # and loses the Min time, which is less than its step
+  expect_equal(timeSliderValues(wanted, "days"), list(maximum = MINS_PER_DAY, minimum = 0))
+  # ... and `wanted` is untouched, so coming back restores both.  This is the
+  # round trip ChatGPT and Fable each reported broken on 2026-12-17.
+  expect_equal(timeSliderValues(wanted, "minutes"), list(maximum = 180, minimum = 30))
+})
+
+test_that("a Max time no unit can shorten survives every round trip", {
+  for (unit in names(TIME_UNITS)) {
+    for (other in names(TIME_UNITS)) {
+      wanted <- list(maximum = 2 * MINS_PER_DAY, minimum = 0)
+      through <- timeSliderValues(wanted, other)
+      # the shown value is always on the shown unit's own step and in range
+      r <- timeSliderRange(other)
+      expect_equal(through$maximum %% r$step, 0, info = paste(unit, other))
+      expect_lte(through$maximum, r$max)
+      # and what was asked for comes back wherever the unit can show it
+      back <- timeSliderValues(wanted, unit)
+      expect_equal(back$maximum, snapMaximum(2 * MINS_PER_DAY, unit), info = paste(unit, other))
+    }
+  }
+})

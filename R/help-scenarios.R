@@ -80,6 +80,10 @@ helpScenarioDefaultOptions <- function() {
     showAdaptation = FALSE,
     showBloodGases = FALSE,
     showEffect = FALSE,
+    # The probability of target attainment (R/targetAttainment.R), which costs
+    # a simulation per sampled patient: never loaded on, so that a scenario
+    # about something else cannot make a page take half a minute to draw
+    showTargetAttainment = FALSE,
     opioidReceptorInteraction = FALSE,
     opioidSensitivity = OPIOID_SENSITIVITY_DEFAULT,
     buprenorphineOffset = BUPRENORPHINE_OFFSET_DEFAULT,
@@ -760,6 +764,28 @@ helpScenarioDefinitions <- function() {
       "Reading the time-until-threshold line as the time to return of neuromuscular function.",
       doses = helpDoses(c("rocuronium", 0, 42, "mg")),
       maximum = 120, showThreshold = TRUE
+    ),
+    # The companion to context-sensitive-opioids, which normalizes to the peak
+    # effect site so that four opioids of very different potency can be compared
+    # as one shape -- and which therefore cannot show the time until threshold
+    # at all, a threshold being a concentration and the normalized axis not one
+    # (help:models/recovery, "Reading it").  This one gives up the comparison to
+    # keep the line: two opioids, six hours, nothing normalized.  Written for
+    # episode 5 of the video series, which has no other way to show the line
+    # climbing through an infusion.
+    helpScenario(
+      "context-sensitive-threshold",
+      "Context-sensitive recovery: the threshold line through a long infusion",
+      "Recovery and emergence",
+      paste("Fentanyl and remifentanil infused for six hours:",
+            "the time until threshold climbs for one of them and not the other."),
+      doses = helpDoses(
+        c("fentanyl", 0, 2, "mcg/kg/hr"),
+        c("fentanyl", 360, 0, "mcg/kg/hr"),
+        c("remifentanil", 0, 0.2, "mcg/kg/min"),
+        c("remifentanil", 360, 0, "mcg/kg/min")
+      ),
+      maximum = 720, showThreshold = TRUE
     ),
     helpScenario(
       "naloxone-morphine",

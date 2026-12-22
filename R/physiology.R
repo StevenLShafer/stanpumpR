@@ -1007,6 +1007,17 @@ applyPhysiology <- function(X, row, physiology, ke0 = NULL)
       a
     })
   if (!is.null(X$transitChain$ktr)) X$transitChain$ktr <- X$transitChain$ktr * gi
+  # A metabolite formed from the parent's WHOLE k10 (amiodarone to
+  # desethylamiodarone): kFormation is cl1/v1, so it has to move with the
+  # scaled k10 or the formation flux would no longer be what the parent
+  # eliminates.  Left alone beside a scaled k10 the steady-state flux becomes
+  # the dose rate x v1Factor / clFactor, so halving the liver would form the
+  # metabolite at twice the rate the parent is given -- mass made from
+  # nothing, which is why metaboliteScalable() admits only this structure.
+  # The metabolite's OWN clearance is scaled where it has a row of its own:
+  # getDrugPK() passes physiology into the recursive call that resolves it.
+  if (!is.null(X[["metabolite", exact = TRUE]]))
+    X$metabolite$kFormation <- X$metabolite$kFormation * clFactor / v1Factor
   X$physiology <- list(
     factors = physiology,
     clearance = clFactor,
@@ -1025,11 +1036,13 @@ applyPhysiology <- function(X, row, physiology, ke0 = NULL)
 #' rebuild and an INR or ACT output each carry clearance outside the PK set
 #' that applyPhysiology() scales, so a row for such a drug would change only
 #' part of its elimination.  So does an active metabolite formed at its own
-#' rate constant (\code{X$metabolite$kFormation}, R/metaboliteCoefficients.R):
-#' the formation would stay where it was while the parent's clearance moved,
-#' and a parent cleared less than it forms would make mass (2026-11-17, from
-#' the chemotherapy batch: doxorubicin, irinotecan, cisplatin, gemcitabine,
-#' capecitabine).  A biliary store (oxaliplatinBastian) is the same, and so
+#' rate constant (\code{X$metabolite$kFormation},
+#' R/metaboliteCoefficients.R), UNLESS that rate constant is the parent's
+#' whole k10 (metaboliteScalable() below): otherwise the formation would stay
+#' where it was while the parent's clearance moved, and a parent cleared less
+#' than it forms would make mass (2026-11-17, from the chemotherapy batch:
+#' doxorubicin, irinotecan, cisplatin, gemcitabine, capecitabine).  A biliary
+#' store (oxaliplatinBastian) is the same, and so
 #' is a hepatic compartment (esketamine, R/advanceTransitChain.R), whose flow
 #' and intrinsic clearance are the elimination and are not in the PK set.
 #' test-physiology.R holds the table to this.
@@ -1040,7 +1053,67 @@ physiologyUnsupported <- function(X)
     isTRUE(X$doseDependent) || !is.null(X$inr) || !is.null(X$act) ||
     !is.null(X$dosePhase) || !is.null(X$transitChain$metabolite) ||
     !is.null(X$transitChain$hepatic) ||
-    !is.null(X$metabolite) || !is.null(X$biliaryStore)
+    (!is.null(X[["metabolite", exact = TRUE]]) && !metaboliteScalable(X)) ||
+    !is.null(X$biliaryStore)
+}
+
+#' Is this metabolite link one the sliders can carry?
+#'
+#' Lifted narrowly on Steven L. Shafer's word of 2026-12-17 ("Lift it
+#' narrowly"), so that long-term oral amiodarone, whose whole clearance is
+#' formation of desethylamiodarone, can take a physiology row.
+#'
+#' The condition is that formation IS the parent's whole k10: kFormation
+#' equals cl1/v1 in every PK set, nothing is formed presystemically
+#' (\code{firstPassFraction}) or delivered directly (\code{directFraction}),
+#' and no transit compartment stands between formation and the metabolite.
+#' Then applyPhysiology() can scale kFormation by clearance / v1 and the
+#' formation flux still equals exactly what the parent eliminates, whatever
+#' the row's renal and hepatic shares are -- no assumption about WHICH route
+#' forms the metabolite is needed, because every route does.
+#'
+#' A partial fraction metabolised (\code{fm * cl1 / v1}: bupropion,
+#' clopidogrel, gemcitabine, the paediatric doxorubicins) stays refused, and
+#' deliberately: there the blended clearance factor need not be the factor of
+#' the route that forms the metabolite, so scaling formation by it would move
+#' formation with renal function the parent's other route carries.  A transit
+#' compartment (lidocaine to MEGX, ropivacaine to PPX, losartan) conserves
+#' mass and is PROBABLY safe too, but admitting it would change what the
+#' local anaesthetics' rows say without any evidence being added, so it waits
+#' until a drug needs it.
+#'
+#' Nothing this admits changes behaviour by itself: a drug is scaled only
+#' when it ALSO has a row in inst/extdata/physiologyParameters.csv, and of
+#' the models this newly admits (amiodarone, aripiprazole, capecitabine,
+#' cisplatin, doxorubicin and its chosen doxorubicinJoerger, fluoxetine,
+#' irinotecan, oseltamivir, pethidine, risperidone, tenofovirAlafenamide)
+#' only amiodarone has one.
+#'
+#' CAUTION for whoever gives one of the others a row: the answer is about the
+#' model as built for THAT patient, not about the drug.  cisplatin's
+#' kFormation is the unbound k10 times a pregnancy term, so it is the whole
+#' k10 for everyone except a pregnant patient, where this returns FALSE and
+#' getDrugPK() would stop on a row it accepted for everyone else.  A row for
+#' such a model needs the term carried in the formation as well, or the row
+#' withheld.
+#' @param X a drug model's return
+#' @returns TRUE when the link is the parent's whole k10
+#' @noRd
+metaboliteScalable <- function(X)
+{
+  m <- X[["metabolite", exact = TRUE]]
+  if (is.null(m)) return(FALSE)
+  kf <- m[["kFormation", exact = TRUE]]
+  if (!is_valid_number(kf) || kf <= 0) return(FALSE)
+  for (field in c("firstPassFraction", "directFraction", "kTransit"))
+  {
+    v <- m[[field, exact = TRUE]]
+    if (!is.null(v) && !isTRUE(v == 0)) return(FALSE)
+  }
+  # Every set, because kFormation is one number: a model whose sets differ in
+  # k10 cannot have formation equal to all of them
+  all(vapply(X$PK, function(s)
+    isTRUE(all.equal(kf, s$cl1 / s$v1, tolerance = 1e-10)), logical(1)))
 }
 
 #' Which dosed drugs the physiology sliders do not change

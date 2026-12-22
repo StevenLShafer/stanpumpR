@@ -1,0 +1,14 @@
+{
+  "name": "stanpumpr-video-build",
+  "private": true,
+  "description": "Builds an episode from its storyboard: node build.mjs --check",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "check": "node build.mjs --check",
+    "test": "node --test ."
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}

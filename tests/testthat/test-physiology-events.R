@@ -1155,3 +1155,100 @@ test_that("the panel follows the time typed beside Apply, unless its controls we
     expect_length(shownCalls, 0)
   })
 })
+
+# An undosed metabolite's whole curve is what its parents formed, and a parent
+# that forms a metabolite is itself held at normal physiology through the
+# events (physiologyEventsBlocked() refuses a PK$metaboliteName).  So the
+# metabolite is held there too: built through the events it carried stepped
+# volumes beside concentrations that never stepped, and the Visualizer draws an
+# amount as concentration x the volume in force (pkAt in viewerRun(), gated by
+# viewerFollowsPhysiologyEvents()), so the drawn central amount stepped where
+# the simulation never did.  Devin's review of PR 1357 (2026-12-17) reported it
+# for desethylamiodarone, whose row of the physiology table that PR added; it
+# was reproduced there AND found to be older than the PR, codeine's morphine
+# having had a row all along and stepped 20.31 -> 10.16 L.
+physiologyEventCardiacHalf <- function(at = 20 * 1440)
+  physiologyEventsFrom(data.frame(Time = at, Event = "Physiology",
+                                  Settings = physiologyEventEncode(c(cardiac = 0.5)),
+                                  stringsAsFactors = FALSE))
+
+physiologyEventResolve <- function(DT, events)
+  suppressMessages(recalculatePK(
+    drugs = list(), drugDefaults = getDrugDefaultsGlobal(), doseTable = DT,
+    age = 65, weight = 78, height = 172, sex = "male", physiologyEvents = events))
+
+test_that("an undosed metabolite is held at the physiology its parent was built at (Devin's review of PR 1357, 2026-12-17)", {
+  events <- physiologyEventCardiacHalf()
+
+  # The reported case: a row of the physiology table on both moieties.
+  DT <- data.frame(Drug = "amiodarone", Time = 0, Dose = 400,
+                   Units = "mg/day PO", stringsAsFactors = FALSE)
+  drugs <- physiologyEventResolve(DT, events)
+  parent <- drugs$amiodarone
+  metab  <- drugs$desethylamiodarone
+  # The parent cannot switch, because it forms a metabolite.
+  expect_type(parent[["physiologyStepsSkipped"]], "character")
+  expect_length(parent$PK, 1L)
+  # So the metabolite does not either, and carries ONE set: before the fix it
+  # had two, v1 stepping 3064 -> 1532 L (exactly the cardiac exponent of 1).
+  expect_length(metab$PK, 1L)
+  expect_type(metab[["physiologyStepsSkipped"]], "character")
+  expect_false(viewerFollowsPhysiologyEvents(metab))
+  # and that one set is the normal-physiology one, which is what formed the
+  # concentrations the fold gives it.
+  normal <- suppressMessages(recalculatePK(
+    drugs = list(), drugDefaults = getDrugDefaultsGlobal(), doseTable = DT,
+    age = 65, weight = 78, height = 172, sex = "male"))
+  expect_equal(metab$PK[[1]]$v1, normal$desethylamiodarone$PK[[1]]$v1)
+  expect_equal(metab$PK[[1]]$cl1, normal$desethylamiodarone$PK[[1]]$cl1)
+
+  # Older than the PR: codeine's morphine has had a row all along.
+  codeine <- physiologyEventResolve(
+    data.frame(Drug = "codeine", Time = 0, Dose = 60, Units = "mg PO",
+               stringsAsFactors = FALSE), events)
+  expect_length(codeine$morphine$PK, 1L)
+  expect_false(viewerFollowsPhysiologyEvents(codeine$morphine))
+
+  # A metabolite with no row of its own keeps the reason it already gave, so
+  # the Physiology panel's list reads as it did.
+  enalapril <- physiologyEventResolve(
+    data.frame(Drug = "enalapril", Time = 0, Dose = 10, Units = "mg PO",
+               stringsAsFactors = FALSE), events)
+  expect_identical(enalapril$enalaprilat[["physiologyStepsSkipped"]],
+                   "the physiology sliders do not change it")
+  expect_length(enalapril$enalaprilat$PK, 1L)
+})
+
+test_that("a metabolite given in its own right still follows the events (2026-12-17)", {
+  # Dosed, its curve is its own simulation, which does step, so it keeps its
+  # event sets: the hold above is only for a curve that came from a parent.
+  drugs <- physiologyEventResolve(
+    data.frame(Drug = c("codeine", "morphine"), Time = c(0, 0), Dose = c(60, 10),
+               Units = c("mg PO", "mg"), stringsAsFactors = FALSE),
+    physiologyEventCardiacHalf(at = 60))
+  expect_length(drugs$morphine$PK, 2L)
+  expect_null(drugs$morphine[["physiologyStepsSkipped"]])
+  expect_true(viewerFollowsPhysiologyEvents(drugs$morphine))
+  v1 <- vapply(drugs$morphine$PK, function(s) s$v1, numeric(1))
+  expect_equal(unname(v1[2] / v1[1]), 0.5, tolerance = 1e-6)
+})
+
+test_that("the sliders alone still reach both moieties (2026-12-17)", {
+  # The hold is on the EVENTS only.  With no event table the panel's sliders
+  # scale the parent, its formation flux and the metabolite together, which is
+  # what makes amiodarone's oral entry answer the sliders at all.
+  DT <- data.frame(Drug = "amiodarone", Time = 0, Dose = 400,
+                   Units = "mg/day PO", stringsAsFactors = FALSE)
+  at <- function(p) suppressMessages(recalculatePK(
+    drugs = list(), drugDefaults = getDrugDefaultsGlobal(), doseTable = DT,
+    age = 65, weight = 78, height = 172, sex = "male", physiology = p))
+  ph <- PHYSIOLOGY_DEFAULT
+  ph[["cardiac"]] <- 0.5
+  normal <- at(NULL)
+  half   <- at(ph)
+  expect_equal(half$amiodarone$PK[[1]]$v1 / normal$amiodarone$PK[[1]]$v1, 0.5,
+               tolerance = 1e-6)
+  expect_equal(half$desethylamiodarone$PK[[1]]$v1 /
+                 normal$desethylamiodarone$PK[[1]]$v1, 0.5, tolerance = 1e-6)
+  expect_null(half$desethylamiodarone[["physiologyStepsSkipped"]])
+})

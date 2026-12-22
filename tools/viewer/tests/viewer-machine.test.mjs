@@ -968,6 +968,26 @@ test('the four panes: the pane under the pointer enlarges, the centre returns th
   await page.mouse.move(c[0], c[1]);
   await page.waitForFunction('Panes.expanded === null', { timeout: 5000 });
   assert.ok((await boxes()).every(x => x[3] === W / 2 && x[4] === H / 2));
+  // the button says what it does (Shafer, 2026-12-21)
+  assert.equal(await page.evaluate(() => document.getElementById('panesRestore').textContent.trim()), 'All four');
+  // the pointer leaving the window from an enlarged pane: all four at quarters
+  await page.mouse.move(W * 0.8, H * 0.8);
+  await page.mouse.move(W * 0.82, H * 0.82);
+  await page.waitForFunction('Panes.expanded === 4', { timeout: 5000 });
+  const lower = frames().find(f => f.url().includes('view=graphs'));
+  await lower.evaluate(() => document.documentElement.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: null })));
+  await page.waitForFunction('Panes.expanded === null', { timeout: 5000 });
+  // ... but not when it only crosses into another pane, which then enlarges
+  await page.mouse.move(W * 0.8, H * 0.8);
+  await page.mouse.move(W * 0.82, H * 0.82);
+  await page.waitForFunction('Panes.expanded === 4', { timeout: 5000 });
+  await lower.evaluate(() => document.documentElement.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: null })));
+  await page.mouse.move(W * 0.1, H * 0.1);
+  await page.mouse.move(W * 0.12, H * 0.1);
+  await page.waitForFunction('Panes.expanded === 1', { timeout: 5000 });
+  // and from the hub's own page, off the window: quarters again
+  await page.evaluate(() => document.getElementById('panes').dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: null })));
+  await page.waitForFunction('Panes.expanded === null', { timeout: 5000 });
   // a new run (a teaching case opened): the panes stay and take it
   const n = await page.evaluate(r => { r = JSON.parse(JSON.stringify(r)); r.t = r.t.map(x => x * 2); Player.load(r); return r.t[r.t.length - 1]; }, MACHINE);
   for (const f of frames()) await f.waitForFunction(end => Player.run && Player.run.t[Player.run.t.length - 1] === end, {}, n);
@@ -982,7 +1002,7 @@ test('the four panes: the pane under the pointer enlarges, the centre returns th
 // repeats and a double click goes to 0 or the maximum, each sent as one
 // change; the oxygen ratio controller; the hypoxia stop said on the screen,
 // the capnogram cleared; "Too little O₂" and the fresh gas use explained
-test('a live machine screen: hold, double click, the oxygen ratio, the hypoxia stop', { skip }, async t => {
+test('a live machine screen: a held button, quick clicks, a steady layout, the oxygen ratio, the hypoxia stop', { skip }, async t => {
   const page = await open(t, null);
   const live = { ...MACHINE, live: { top: 8, flow: 50, stop: 400 } };
   await page.evaluate(run => new Promise(resolve => {
@@ -1003,7 +1023,9 @@ test('a live machine screen: hold, double click, the oxygen ratio, the hypoxia s
   await frame.evaluate(() => { Player.pause(); Player.seek(100); });
   const button = (kind, gas, dir) => `#machine .mctl button[data-kind="${kind}"][data-dir="${dir}"]${gas ? `[data-gas="${gas}"]` : ''}`;
   const tube = gas => frame.evaluate(g => Machine.tubes.find(x => x.f.gas === g).value.textContent, gas);
-  // Held: the ventilation steps on while the button is down, and one control is sent
+  // Held: one step and no more, however long the button is down (Shafer,
+  // 2026-12-21: "It requires individual clicks"), and one control is sent
+  const vent0 = await frame.evaluate(() => Machine.current('ventilation', null, Machine.index(Player.T)));
   await frame.evaluate(sel => document.querySelector(sel).dispatchEvent(new PointerEvent('pointerdown', { button: 0, bubbles: true })), button('ventilation', null, 1));
   await page.evaluate(() => new Promise(r => setTimeout(r, 900)));
   await frame.evaluate(sel => document.querySelector(sel).dispatchEvent(new PointerEvent('pointerup', { bubbles: true })), button('ventilation', null, 1));
@@ -1012,24 +1034,51 @@ test('a live machine screen: hold, double click, the oxygen ratio, the hypoxia s
   const held = await page.evaluate(() => window.controls.map(c => [c.setting, c.value]));
   assert.equal(held.length, 1);
   assert.equal(held[0][0], 'ventilation');
-  assert.ok(held[0][1] >= 8, `held to ${held[0][1]}`);
-  // A double click on nitrous oxide's ▲: 15 L/min, and the oxygen ratio
-  // controller takes oxygen up to 5 L/min, shown and left to the host
-  await frame.evaluate(sel => document.querySelector(sel).dispatchEvent(new MouseEvent('dblclick', { bubbles: true })), button('flow', 'nitrousOxide', 1));
+  assert.equal(held[0][1], await frame.evaluate(v => machineStep(v, 1, 'ventilation'), vent0));
+  // Three quick clicks are three steps: the browser reads two of them as a
+  // double click, which went straight to the maximum (Shafer, 2026-12-21)
+  const air0 = await frame.evaluate(() => Machine.current('flow', 'air', Machine.index(Player.T)));
+  await frame.evaluate(sel => {
+    const b = document.querySelector(sel);
+    for (let n = 1; n <= 3; n++) {
+      b.dispatchEvent(new PointerEvent('pointerdown', { button: 0, bubbles: true }));
+      b.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+      b.dispatchEvent(new MouseEvent('click', { detail: n, bubbles: true }));
+      if (n === 2) b.dispatchEvent(new MouseEvent('dblclick', { detail: 2, bubbles: true }));
+    }
+  }, button('flow', 'air', 1));
+  const air3 = await frame.evaluate(a => machineStep(machineStep(machineStep(a, 1, 'flow', 'air'), 1, 'flow', 'air'), 1, 'flow', 'air'), air0);
+  assert.equal(await frame.evaluate(() => Machine.current('flow', 'air', Machine.index(Player.T))), air3);
   await page.waitForFunction('window.controls.length >= 2');
   await page.evaluate(() => new Promise(r => setTimeout(r, 500)));
-  assert.deepEqual(await page.evaluate(() => window.controls.slice(1).map(c => [c.setting, c.value])), [['nitrousOxide', 15]]);
+  // The value and its arrows keep their place whatever the value's width
+  const place = () => frame.evaluate(() => {
+    const t = Machine.tubes.find(x => x.f.gas === 'air'), d = t.value.closest('.mtube');
+    const r = e => { const b = e.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.right)]; };
+    return [r(t.value), r(d.querySelector('.mctl'))];
+  });
+  await frame.evaluate(() => { const t = Machine.tubes.find(x => x.f.gas === 'air'); t.value.textContent = '0.00'; });
+  const p0 = await place();
+  await frame.evaluate(() => { const t = Machine.tubes.find(x => x.f.gas === 'air'); t.value.textContent = '15.00'; });
+  assert.deepEqual(await place(), p0);
+  await frame.evaluate(() => { Machine.tubes.find(x => x.f.gas === 'air').last = null; });
+  // Nitrous oxide's ▲ stepped to 15 L/min (one control for the run of steps), and the oxygen ratio
+  // controller takes oxygen up to 5 L/min, shown and left to the host
+  await frame.evaluate(() => { for (let n = 0; n < 40; n++) Machine.nudge('flow', 'nitrousOxide', 1); });
+  await page.waitForFunction('window.controls.length >= 3');
+  await page.evaluate(() => new Promise(r => setTimeout(r, 500)));
+  assert.deepEqual(await page.evaluate(() => window.controls.slice(2).map(c => [c.setting, c.value])), [['nitrousOxide', 15]]);
   assert.equal(await tube('nitrousOxide'), '15.00');
   assert.equal(await tube('oxygen'), '5.00');
-  // oxygen lowered takes nitrous oxide down: 0 by a double click, so none
-  await frame.evaluate(sel => document.querySelector(sel).dispatchEvent(new MouseEvent('dblclick', { bubbles: true })), button('flow', 'oxygen', -1));
-  await page.waitForFunction('window.controls.length >= 3');
+  // oxygen lowered takes nitrous oxide down: stepped to 0, so none
+  await frame.evaluate(() => { for (let n = 0; n < 40; n++) Machine.nudge('flow', 'oxygen', -1); });
+  await page.waitForFunction('window.controls.length >= 4');
   assert.equal(await tube('nitrousOxide'), '0.00');
   assert.equal(await frame.evaluate(() => machineOxygenFloor(0.4)), 0.2);
   assert.equal(await frame.evaluate(() => machineN2OCeiling(0.1)), 0.3);
   // No oxygen in the fresh gas against 0.26 L/min taken up, once the air is off too
-  await frame.evaluate(sel => document.querySelector(sel).dispatchEvent(new MouseEvent('dblclick', { bubbles: true })), button('flow', 'air', -1));
-  await page.waitForFunction('window.controls.length >= 4');
+  await frame.evaluate(() => { for (let n = 0; n < 40; n++) Machine.nudge('flow', 'air', -1); });
+  await page.waitForFunction('window.controls.length >= 5');
   assert.equal(await frame.evaluate(() => Machine.status.textContent), 'Too little O₂');
   assert.match(await frame.evaluate(() => Machine.status.title), /oxygen the patient takes up/);
   assert.match(await frame.evaluate(() => Machine.status.closest('section').title), /gas loss/);
