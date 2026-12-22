@@ -277,6 +277,13 @@ test_that("the physiology table is well formed", {
     # A model whose elimination lives outside the PK set cannot be scaled
     X <- get(r$drug, envir = asNamespace("stanpumpR"))(70, 170, 40, "male")
     expect_false(physiologyUnsupported(X), info = info)
+    # A parent the sliders scale needs its metabolite scaled as well, or the
+    # metabolite would be formed from a moved clearance and cleared at the
+    # population's own -- half a change is worse than none
+    met <- X[["metabolite", exact = TRUE]]$name
+    if (!is.null(met))
+      expect_false(is.null(physiologyRow(met)),
+                   info = paste(info, "forms", met, "which needs a row too"))
     # And every drug with a row survives the extremes
     for (v in c(PHYSIOLOGY_MIN, PHYSIOLOGY_MAX))
       expect_no_error(getDrugPK(r$drug, 70, 170, 40, "male",
@@ -811,12 +818,18 @@ test_that("an extraction ratio computed from the hepatic share (Shafer, 2026-11-
   expect_true(is.na(computedExtractionRatio(1, 2)))
 })
 
-test_that("a metabolite-forming model is not one the sliders can scale", {
-  # The formation rate constant would not move with the parent's clearance
-  X <- doxorubicin(70, 170, 35, "male")
+test_that("a metabolite formed from PART of the clearance is not one the sliders can scale", {
+  # bupropion forms hydroxybupropion from a fixed 10% of CL/F, so the blended
+  # clearance factor need not be the factor of the route that forms it
+  X <- bupropion(70, 170, 35, "male")
   expect_false(is.null(X$metabolite))
+  expect_false(metaboliteScalable(X))
   expect_true(physiologyUnsupported(X))
   expect_true(physiologyUnsupported(list(biliaryStore = list())))
+  # A transit compartment between formation and the metabolite stays refused
+  # too, so the local anaesthetics' rows are unchanged (metaboliteScalable())
+  expect_false(metaboliteScalable(lidocaine(70, 170, 35, "male")))
+  expect_false(metaboliteScalable(ropivacaine(70, 170, 35, "male")))
 })
 
 test_that("a child's chosen model the sliders cannot scale is skipped, and said", {
@@ -1014,6 +1027,201 @@ test_that("a metabolite-only row scales the metabolite and leaves the parent alo
   # metabolite itself
   expect_equal(physiologyRow("tenofovir")$fraction_renal, 1)
   expect_equal(physiologyRow("tenofovir")$verification, "read_full_text")
+test_that("intravenous amiodarone is wholly hepatic and capacity limited (2026-12-17)", {
+  cl <- function(...) getDrugPK("amiodaroneIV", 70, 170, 35, "male", ...)$PK[[1]]$cl1
+  r <- physiologyRow("amiodaroneIV")
+  expect_false(is.null(r))
+  expect_equal(r$fraction_renal, 0)
+  expect_equal(r$fraction_hepatic, 1)
+  # Renal excretion of unchanged amiodarone is negligible and renal impairment
+  # does not alter its disposition (Cordarone label 12.3), so the kidney
+  # slider leaves it exactly alone
+  expect_equal(cl(physiology = c(renal = 0.1)), cl())
+  # Low extraction (E 0.168), so halving the liver nearly halves clearance
+  expect_equal(cl(physiology = c(liver = 0.5)) / cl(),
+               hepaticClearanceFactor(r$extraction_ratio, 1, 0.5), tolerance = 1e-6)
+  expect_gt(cl(physiology = c(liver = 0.5)) / cl(), 0.5)
+  expect_lt(cl(physiology = c(liver = 0.5)) / cl(), 0.56)
+  # And halving the cardiac output barely moves it, which is what Vadiei 1996
+  # (PMID 8877676) measured: amiodarone clearance 134, 117 and 104 mL/h/kg
+  # across normal, moderate and severe LV dysfunction, P = 0.63
+  expect_equal(cl(physiology = c(cardiac = 0.5)) / cl(),
+               hepaticClearanceFactor(r$extraction_ratio, 0.5, 1), tolerance = 1e-6)
+  expect_gt(cl(physiology = c(cardiac = 0.5)) / cl(), 0.84)   # 0.856
+  # The long-term oral entry and its metabolite have rows of their own since
+  # Shafer lifted the metabolite refusal narrowly (2026-12-17); all three are
+  # wholly hepatic, so none of them responds to the kidney slider
+  for (d in c("amiodarone", "desethylamiodarone"))
+  {
+    expect_equal(physiologyRow(d)$fraction_renal, 0, info = d)
+    expect_equal(physiologyRow(d)$fraction_hepatic, 1, info = d)
+  }
+})
+
+test_that("a metabolite formed from the WHOLE clearance moves with it (2026-12-17)", {
+  # Shafer, 2026-12-17: "Lift it narrowly".  amiodarone's whole clearance is
+  # formation of desethylamiodarone, so kFormation is the parent's own k10 and
+  # applyPhysiology() has to carry it with the clearance.
+  X <- amiodarone(70, 170, 35, "male")
+  expect_true(metaboliteScalable(X))
+  expect_false(physiologyUnsupported(X))
+  expect_equal(X$metabolite$kFormation, X$PK[[1]]$cl1 / X$PK[[1]]$v1,
+               tolerance = 1e-12)
+
+  row <- physiologyRow("amiodarone")
+  p <- checkPhysiology(c(liver = 0.5, cardiac = 0.7))
+  Y <- applyPhysiology(X, row, p)
+  # THE INVARIANT: formation is still exactly what the parent eliminates
+  expect_equal(Y$metabolite$kFormation, Y$PK[[1]]$cl1 / Y$PK[[1]]$v1,
+               tolerance = 1e-10)
+  # and it moved, by the clearance factor over the central-volume factor
+  expect_equal(Y$metabolite$kFormation / X$metabolite$kFormation,
+               physiologyClearanceFactor(row, p) /
+                 0.7 ^ PHYSIOLOGY_V1_CARDIAC_EXPONENT, tolerance = 1e-10)
+  # Left unscaled it would have made mass: at steady state under a constant
+  # daily dose the formation flux is the dose rate x v1Factor / clFactor, so
+  # halving the liver would form the metabolite at about twice the rate
+  # amiodarone is given
+  half <- checkPhysiology(c(liver = 0.5))
+  expect_gt(1 / physiologyClearanceFactor(row, half), 1.85)   # 1.903
+
+  # The metabolite's own clearance moves too, through its own row: getDrugPK()
+  # passes physiology into the recursive call that resolves it
+  cl <- function(d, ...) getDrugPK(d, 70, 170, 35, "male", ...)$PK[[1]]$cl1
+  expect_lt(cl("desethylamiodarone", physiology = half),
+            cl("desethylamiodarone"))
+  # So the steady-state ratio of metabolite to parent, which is CL_parent over
+  # CL_metabolite when every bit of the parent's clearance is formation, is
+  # nearly unchanged by the liver slider: both moieties rise together, which
+  # is the direction every human source gives.  No simulation is needed -- at
+  # steady state the formation flux, the dose rate and the metabolite's
+  # elimination are one and the same.
+  ratio <- function(...) cl("amiodarone", ...) / cl("desethylamiodarone", ...)
+  expect_equal(ratio(), 0.9016, tolerance = 1e-3)
+  expect_equal(ratio(physiology = half) / ratio(), 1, tolerance = 0.01)
+  expect_false(isTRUE(all.equal(ratio(physiology = half), ratio(),
+                                tolerance = 1e-6)))
+
+  # HOW nearly, across the WHOLE slider range and not just a halved liver:
+  # the two extraction ratios are 0.097 and 0.107, so the factors are close
+  # but not equal, and the corners of the range are where they diverge most.
+  # Pinned because the header, the help page and the row's own note state the
+  # bound, and the first version of them claimed half a per cent everywhere,
+  # which is true only near the middle (CodeRabbit on PR 1357, 2026-12-17,
+  # which found 4.8% at cardiac x0.1; the worst corner is 9.3%).
+  corners <- expand.grid(cardiac = c(PHYSIOLOGY_MIN, 0.5, 1, 2, PHYSIOLOGY_MAX),
+                         liver   = c(PHYSIOLOGY_MIN, 0.5, 1, 2, PHYSIOLOGY_MAX))
+  moved <- mapply(function(q, l) {
+    f <- checkPhysiology(c(cardiac = q, liver = l))
+    hepaticClearanceFactor(row$extraction_ratio, q, l) /
+      hepaticClearanceFactor(physiologyRow("desethylamiodarone")$extraction_ratio, q, l)
+  }, corners$cardiac, corners$liver)
+  expect_equal(max(abs(moved - 1)), 0.0934, tolerance = 1e-3)
+  expect_equal(unname(moved[corners$cardiac == 0.1 & corners$liver == 1]), 1.0481,
+               tolerance = 1e-3)
+  # NOT "they always move the same way": that reading of the quotient is wrong,
+  # and the comment here claimed it while the assertion only bounded the
+  # quotient (CodeRabbit on PR 1357, 2026-12-17, its second catch of this
+  # same mistake -- prose asserting more than the test checks).  A factor is
+  # 1 when E = q(l - 1)/(l - q), so the parent and the metabolite straddle 1,
+  # one clearance rising while the other falls, exactly where that E* lies
+  # between 0.097 and 0.107: a thin band, 0.15% of the slider range, which
+  # includes ordinary settings such as cardiac x0.5 with liver x1.13.
+  ep <- row$extraction_ratio
+  em <- physiologyRow("desethylamiodarone")$extraction_ratio
+  fp <- hepaticClearanceFactor(ep, 0.5, 1.13)
+  fm <- hepaticClearanceFactor(em, 0.5, 1.13)
+  expect_gt(fp, 1)                      # the parent's clearance rises
+  expect_lt(fm, 1)                      # the metabolite's falls
+  expect_equal(0.5 * (1.13 - 1) / (1.13 - 0.5), 0.10317, tolerance = 1e-4)
+
+  # The two factors coincide exactly on the cardiac == liver line, and only
+  # there, which is why the band hugs it.
+  qs <- seq(PHYSIOLOGY_MIN, PHYSIOLOGY_MAX, length.out = 50)
+  expect_equal(hepaticClearanceFactor(ep, qs, qs),
+               hepaticClearanceFactor(em, qs, qs), tolerance = 1e-12)
+
+  # What IS true over the whole range, and is the claim worth making: the
+  # metabolite never overtakes the parent.  0.9016 x the largest quotient is
+  # 0.9858, so the ratio never reaches 1 and the two curves do not cross.
+  expect_lt(0.9016 * max(moved), 1)
+  expect_true(all(moved > 0.9 & moved < 1.1))
+
+  # Neither the kidney slider nor the gut's touches the pair
+  expect_equal(cl("amiodarone", physiology = c(renal = 0.1)), cl("amiodarone"))
+  expect_equal(cl("desethylamiodarone", physiology = c(renal = 0.1)),
+               cl("desethylamiodarone"))
+})
+
+test_that("the amiodarone pair conserves mass at steady state, at any physiology (2026-12-17)", {
+  # The end-to-end proof of the lift: with every bit of the parent's clearance
+  # going to the metabolite, the metabolite must be ELIMINATED at exactly the
+  # rate the parent is GIVEN, whatever the sliders say.  Before applyPhysiology()
+  # scaled kFormation it was eliminated at dose x v1Factor / clFactor, so at
+  # liver x0.5 the patient formed about 762 mg/day of desethylamiodarone from a
+  # 400 mg/day dose.  Four thousand days because the terminal half-life is 55
+  # days and doubles when the liver is halved.
+  doses <- data.frame(Drug = "amiodarone", Time = 0, Dose = 400,
+                      Units = "mg/day PO")
+  events <- data.frame(Time = numeric(0), Event = character(0))
+  steady <- function(physiology) {
+    s <- simulateDrugsWithCovariates(doses, events, 70, 170, 35, "male",
+                                     4000 * 1440, FALSE, physiology = physiology)
+    at <- function(d) stats::approx(s[[d]]$wide$Time, s[[d]]$wide$Plasma,
+                                    xout = 4000 * 1440)$y
+    cl <- function(d) getDrugPK(d, 70, 170, 35, "male",
+                                physiology = physiology)$PK[[1]]$cl1
+    list(parent = at("amiodarone"), metabolite = at("desethylamiodarone"),
+         parentOut = at("amiodarone") * cl("amiodarone") * 1440,
+         metaboliteOut = at("desethylamiodarone") *
+           cl("desethylamiodarone") * 1440)
+  }
+  for (p in list(NULL, c(liver = 0.5)))
+  {
+    ss <- steady(p)
+    info <- if (is.null(p)) "normal" else "liver x0.5"
+    expect_equal(ss$parentOut, 400, tolerance = 1e-3, info = info)
+    expect_equal(ss$metaboliteOut, 400, tolerance = 1e-3, info = info)
+  }
+  # Halving the liver raises both, and the metabolite-to-parent ratio moves by
+  # only the half per cent their two extraction ratios differ by
+  normal <- steady(NULL); half <- steady(c(liver = 0.5))
+  expect_gt(half$parent / normal$parent, 1.85)
+  expect_gt(half$metabolite / normal$metabolite, 1.85)
+  expect_equal(normal$metabolite / normal$parent, 0.9016, tolerance = 1e-3)
+  expect_equal((half$metabolite / half$parent) /
+                 (normal$metabolite / normal$parent), 1, tolerance = 0.01)
+})
+
+test_that("the lift admits only the whole-k10 structure, and changes nothing else (2026-12-17)", {
+  # Every model the narrowing newly admits, and none of them has a row, so
+  # none of their curves moved: a drug is scaled only when it has BOTH
+  whole <- c("amiodarone", "aripiprazole", "capecitabine", "cisplatin",
+             "doxorubicin", "doxorubicinJoerger", "fluoxetine", "irinotecan",
+             "oseltamivir", "pethidine", "risperidone", "tenofovirAlafenamide")
+  for (d in whole)
+  {
+    X <- get(d, envir = asNamespace("stanpumpR"))(70, 170, 35, "male")
+    expect_true(metaboliteScalable(X), info = d)
+    if (d != "amiodarone") expect_null(physiologyRow(d), info = d)
+  }
+  # A partial fraction metabolised, a presystemic share, a direct share and a
+  # transit compartment each stay refused
+  for (d in c("bupropion", "clopidogrel", "gemcitabine", "clozapine",
+              "spironolactone", "remdesivir", "venlafaxine", "aspirin",
+              "doxorubicinLiposomal", "lidocaine", "ropivacaine", "losartan"))
+    expect_false(metaboliteScalable(get(d, envir = asNamespace("stanpumpR"))(
+      70, 170, 35, "male")), info = d)
+  # And a model with no metabolite at all is not "scalable": the predicate
+  # answers the link, not the drug
+  expect_false(metaboliteScalable(propofol(70, 170, 35, "male")))
+  # It answers the model as built for THIS patient: cisplatin carries a
+  # pregnancy term in its formation rate constant, so it is the whole k10 for
+  # everyone but a pregnant patient.  Harmless while it has no row, and the
+  # reason metaboliteScalable()'s comment warns whoever gives it one.
+  expect_true(metaboliteScalable(cisplatin(70, 170, 35, "female")))
+  expect_false(metaboliteScalable(cisplatin(70, 170, 35, "female",
+                                            pregnant = TRUE)))
 })
 
 test_that("fever reaches 38 C, one degree extrapolated, and no further", {

@@ -331,7 +331,7 @@ RELEVANT_FIELDS <- unname(c(
   vapply(COMPANION_MODEL_GROUPS, `[[`, character(1), "input"),
   ASM_INTERACTIONS_INPUT,
   "ventilation", "showBloodGases",
-  "showAdaptation", "showEffect",
+  "showAdaptation", "showEffect", "showTargetAttainment",
   "plotMEAC", "plotInteraction"
 ))
 
@@ -429,6 +429,14 @@ relevantFields <- function(drugs, drugDefaults = getDrugDefaultsGlobal(),
     showBloodGases  = "ventilation" %in% drugs,
     showAdaptation  = length(pdAdaptationDrugs(plotted, drugDefaults = drugDefaults)) > 0,
     showEffect      = length(pdEffectDrugs(plotted)) > 0,
+    # The probability of target attainment (R/targetAttainment.R): shown while
+    # a drawn drug's published between-patient variability has been read in its
+    # source.  Whether its STRUCTURE can take per-parameter multipliers needs
+    # the built PK and is decided in app_server(), so a drug with a read
+    # variability and an ineligible structure would show the box and draw
+    # nothing; no such drug is in the registry, and a registry row for one
+    # would be pointless.
+    showTargetAttainment = length(targetAttainmentCandidates(plotted)) > 0,
     plotMEAC        = opioid,
     plotInteraction = "propofol" %in% plotted &&
                       isOpioid(setdiff(plotted, "propofol"))

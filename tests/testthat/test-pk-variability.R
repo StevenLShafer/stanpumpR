@@ -1,0 +1,94 @@
+# Published between-patient variability (R/pkVariability.R)
+
+test_that("the registry is well formed", {
+  x <- pkVariabilityTable()
+  expect_true(nrow(x) > 0)
+  expect_named(x, c("drug", "parameter", "value", "scale", "printed_as",
+                    "source", "pmid", "verification", "notes"))
+  # every parameter is either a PK set field the multipliers reach, or the
+  # residual, which is recorded and never used
+  expect_true(all(x$parameter %in% c(PK_MULTIPLIER_PARAMETERS, "residual_proportional")))
+  expect_true(all(x$scale %in% PK_VARIABILITY_SCALES))
+  expect_true(all(is.finite(x$value) & x$value > 0))
+  expect_true(all(nzchar(x$source)))
+  # a row claiming it was read names the paper it was read in
+  read <- x[x$verification %in% PK_VARIABILITY_READ, ]
+  expect_true(all(!is.na(read$pmid) & read$pmid > 0))
+  # no drug names one parameter twice
+  expect_equal(anyDuplicated(paste(x$drug, x$parameter)), 0L)
+})
+
+test_that("cefazolin carries Komatsu's Table 3, as per cent CV", {
+  # Read on the PDF of the corrected version (the article was published
+  # 21 May 2024 with an error in the Table 3 column headings and corrected
+  # on 30 May 2024), 2026-12-17.  Table 3's "Between-subject variability"
+  # block, column "Estimate".
+  x <- pkVariabilityTable()
+  cfz <- x[x$drug == "cefazolin", ]
+  expect_equal(cfz$value[cfz$parameter == "cl1"], 25.6)   # CL (% CV)
+  expect_equal(cfz$value[cfz$parameter == "v1"], 44.2)    # Vc (% CV)
+  expect_equal(cfz$value[cfz$parameter == "cl2"], 45.2)   # Q  (% CV)
+  expect_equal(cfz$value[cfz$parameter == "v2"], 20.9)    # Vp (% CV)
+  expect_equal(cfz$value[cfz$parameter == "residual_proportional"], 20.9)
+  expect_true(all(cfz$scale == "cv_percent"))
+  expect_true(all(cfz$verification == "read_full_text"))
+})
+
+test_that("a per cent CV becomes a log-scale SD, and the residual is left out", {
+  omega <- pkVariabilityOmega("cefazolin")
+  # the parameters the multipliers reach, and nothing else: the residual row
+  # is recorded in the CSV and must not reach a sampler
+  expect_setequal(names(omega), c("cl1", "v1", "cl2", "v2"))
+  expect_equal(unname(omega[["cl1"]]), bayesianSD(25.6))
+  expect_equal(unname(omega[["v1"]]), bayesianSD(44.2))
+  # and bayesianSD is the log-normal conversion, not the CV itself
+  expect_equal(unname(omega[["cl1"]]), sqrt(log(1 + 0.256^2)))
+  expect_true(all(omega > 0 & is.finite(omega)))
+})
+
+test_that("only a row read in its source is used", {
+  # a drug with no row at all
+  expect_null(pkVariabilityOmega("propofol"))
+  expect_false(pkVariabilityPending("propofol"))
+  pending <- data.frame(
+    drug = "testdrug", parameter = c("cl1", "v1"), value = c(30, 40),
+    scale = "cv_percent", printed_as = "CL;V", source = "a paper", pmid = 1,
+    verification = "pending_verification", notes = "", stringsAsFactors = FALSE)
+  testthat::local_mocked_bindings(pkVariabilityTable = function() pending)
+  expect_null(pkVariabilityOmega("testdrug"))
+  expect_true(pkVariabilityPending("testdrug"))
+  # the same rows, read, are used
+  expect_equal(pkVariabilityOmega("testdrug", verified = FALSE),
+               c(cl1 = bayesianSD(30), v1 = bayesianSD(40)))
+})
+
+test_that("each scale converts as its name says", {
+  one <- function(scale, value) {
+    testthat::local_mocked_bindings(pkVariabilityTable = function() data.frame(
+      drug = "d", parameter = "cl1", value = value, scale = scale,
+      printed_as = "", source = "s", pmid = 1, verification = "read_full_text",
+      notes = "", stringsAsFactors = FALSE))
+    unname(pkVariabilityOmega("d"))
+  }
+  expect_equal(one("omega_sd", 0.3), 0.3)
+  expect_equal(one("omega_variance", 0.09), 0.3)
+  expect_equal(one("cv_percent", 30), bayesianSD(30))
+  # a variance read as a CV, or the reverse, is a 15-fold error on the spread:
+  # this is why the scale is a column and not an assumption
+  expect_gt(one("cv_percent", 25.6) / one("omega_variance", 25.6), 0)
+  expect_lt(one("cv_percent", 25.6), one("omega_variance", 25.6))
+})
+
+test_that("a malformed registry is refused rather than used", {
+  bad <- function(x) {
+    testthat::local_mocked_bindings(pkVariabilityTable = function() x)
+    pkVariabilityOmega("d")
+  }
+  row <- data.frame(drug = "d", parameter = "cl1", value = 30, scale = "cv_percent",
+                    printed_as = "", source = "s", pmid = 1,
+                    verification = "read_full_text", notes = "",
+                    stringsAsFactors = FALSE)
+  expect_error(bad(rbind(row, row)), "more than once")
+  expect_error(bad(transform(row, scale = "percent")), "unknown variability scale")
+  expect_error(bad(transform(row, value = 0)), "finite and positive")
+})

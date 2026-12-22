@@ -330,6 +330,27 @@ app_server <- function(input, output, session) {
   # that unit.
   sliderUnit <- isolate(timeUnit())
   modeChoicesUnit <- isolate(timeUnit())
+  # The Max time and Min time the session last asked for, in minutes, before
+  # the shown unit's slider rounded them (timeSliderValues()).  A slider of
+  # whole days cannot show a three-hour plot, so a change of unit rounds what
+  # is SHOWN and leaves these as they are, and a change of unit and back
+  # leaves the plot the length it had.
+  sliderWanted <- list(maximum = asScalarNumeric(isolate(input$maximum)),
+                       minimum = asScalarNumeric(isolate(input$minimum)))
+  # What the server last sent each of those two sliders and has not yet heard
+  # back, so that the browser's echo of its own value is never read as the
+  # user moving the slider.  NA once the echo has arrived -- one send, one
+  # echo -- so that a user dragging back to a value the server once set is
+  # still the user.
+  sliderSent <- list(maximum = NA_real_, minimum = NA_real_)
+  # Send one of them a value, recording it as the server's own.  Only a value
+  # the browser does not already hold is recorded: an update that changes
+  # nothing is not echoed, and a record left waiting for an echo that never
+  # comes would swallow the user's next move to that value.
+  setSlider <- function(id, value, ...) {
+    if (!isTRUE(value == asScalarNumeric(isolate(input[[id]])))) sliderSent[[id]] <<- value
+    updateSliderInput(session, id, value = value, ...)
+  }
   # While a slider is dragged, the browser reports a new input$maximum (or
   # input$minimum) every ~250ms, and each one used to invalidate plotInfo()
   # and the whole simulate-and-plot chain below it.  On a heavy dose table
@@ -354,15 +375,23 @@ app_server <- function(input, output, session) {
 
   # Give the Max time and Min time sliders the unit's range and step
   # (timeSliderRange()), with their values snapped to it.  Without `maximum`
-  # or `minimum` the current value is kept, snapped.  The values are minutes
-  # in every unit, so a change of unit leaves them meaning what they meant;
-  # only the step, and so the snapping, changes.
+  # or `minimum` the value the session last asked for is kept, snapped.  The
+  # values are minutes in every unit, so a change of unit leaves them meaning
+  # what they meant; only the step, and so the snapping, changes.
   syncTimeSliders <- function(unit, maximum = NULL, minimum = NULL) {
     if (identical(unit, sliderUnit) && is.null(maximum) && is.null(minimum)) return(invisible())
-    if (is.null(maximum)) maximum <- isolate(input$maximum)
-    if (is.null(minimum)) minimum <- isolate(input$minimum)
-    maximum <- snapMaximum(maximum, unit)
-    minimum <- snapMinimum(minimum, maximum, unit)
+    # Without a value: the one the session last asked for, not the one the
+    # shown unit rounded it to, so that passing through a coarse unit does not
+    # overwrite it (sliderWanted, above).  Before the browser has reported a
+    # slider there is nothing remembered, and what it shows stands.
+    if (is.null(maximum)) maximum <- sliderWanted$maximum
+    if (is.null(minimum)) minimum <- sliderWanted$minimum
+    if (!is_valid_number(maximum)) maximum <- isolate(input$maximum)
+    if (!is_valid_number(minimum)) minimum <- isolate(input$minimum)
+    sliderWanted <<- list(maximum = asScalarNumeric(maximum), minimum = asScalarNumeric(minimum))
+    shown <- timeSliderValues(sliderWanted, unit)
+    maximum <- shown$maximum
+    minimum <- shown$minimum
     # New values make the plot wait until the browser reports them, rather
     # than simulate first with the old ones (plotInfo())
     # One number each, whatever the browser or a link sent: a vector made the
@@ -374,11 +403,31 @@ app_server <- function(input, output, session) {
     if (is.na(shownMinimum)) shownMinimum <- 0
     if (!isTRUE(maximum == shownMaximum && minimum == shownMinimum)) sliderPending(TRUE)
     r <- timeSliderRange(unit)
-    updateSliderInput(session, "maximum", value = maximum, min = r$step, max = r$max, step = r$step)
-    updateSliderInput(session, "minimum", value = minimum, min = r$min, max = r$max, step = r$step)
+    setSlider("maximum", maximum, min = r$step, max = r$max, step = r$step)
+    setSlider("minimum", minimum, min = r$min, max = r$max, step = r$step)
     sliderUnit <<- unit
     invisible()
   }
+
+  # A slider the user moved is a new Max or Min time; the browser echoing one
+  # the server sent is not.  Which is which is READ OFF what was sent
+  # (sliderSent), never guessed from the value: the server's own corrections
+  # record what they meant where they make them, and a plot the program
+  # lengthened by itself must not become the length the session asked for
+  # (both of Devin's findings on PR 1361).  A value nobody sent is the user's,
+  # and so is one a scenario or a restored link set through its own
+  # updateSliderInput(), which is what those want.
+  observeEvent(list(input$maximum, input$minimum), ignoreInit = TRUE, priority = 20, {
+    for (id in c("maximum", "minimum")) {
+      shown <- asScalarNumeric(input[[id]])
+      if (!is_valid_number(shown)) next
+      if (isTRUE(shown == sliderSent[[id]])) {
+        sliderSent[[id]] <<- NA_real_
+      } else {
+        sliderWanted[[id]] <<- shown
+      }
+    }
+  })
 
   # The window must have a length: Min time is kept a step below Max time.
   # Dragging Max time down to Min time pulls Min time down with it; dragging
@@ -388,7 +437,10 @@ app_server <- function(input, output, session) {
     maximum <- asScalarNumeric(input$maximum)
     minimum <- asScalarNumeric(input$minimum)
     if (!is_valid_number(maximum) || !is_valid_number(minimum) || minimum < maximum) return()
-    updateSliderInput(session, "minimum", value = snapMinimum(minimum, maximum, timeUnit()))
+    # Where the window starts is now this, not what it was before the pull
+    pulled <- snapMinimum(minimum, maximum, timeUnit())
+    sliderWanted$minimum <<- pulled
+    setSlider("minimum", pulled)
   })
   observeEvent(input$minimum, ignoreInit = TRUE, {
     maximum <- asScalarNumeric(input$maximum)
@@ -396,9 +448,13 @@ app_server <- function(input, output, session) {
     if (!is_valid_number(maximum) || !is_valid_number(minimum) || minimum < maximum) return()
     r <- timeSliderRange(timeUnit())
     if (minimum + r$step <= r$max) {
-      updateSliderInput(session, "maximum", value = snapMaximum(minimum + r$step, timeUnit()))
+      pushed <- snapMaximum(minimum + r$step, timeUnit())
+      sliderWanted$maximum <<- pushed
+      setSlider("maximum", pushed)
     } else {
-      updateSliderInput(session, "minimum", value = r$max - r$step)
+      stopped <- r$max - r$step
+      sliderWanted$minimum <<- stopped
+      setSlider("minimum", stopped)
     }
   })
 
@@ -471,7 +527,20 @@ app_server <- function(input, output, session) {
     setDoseTable(res$table, target)
     syncTimeSliders(unit)
     note <- if (unit != from[["unit"]]) {
-      paste0("Dose times converted to ", unit, ".")
+      # A unit's slider cannot show every length: one of whole days cannot
+      # show three hours, and one of minutes does not reach four days.  Say
+      # which way the plot drawn had to move, since the user did not ask for
+      # it, and that the length they set is still what the session wants.
+      shownMaximum <- timeSliderValues(sliderWanted, unit)$maximum
+      moved <- if (is_valid_number(sliderWanted$maximum) && is_valid_number(shownMaximum)) {
+        if (shownMaximum > sliderWanted$maximum) {
+          paste0(" Max time was raised: the ", unit, " slider does not show a plot that short.")
+        } else if (shownMaximum < sliderWanted$maximum) {
+          paste0(" Max time was shortened: the ", unit, " slider does not reach a plot that long.")
+        }
+      }
+      paste0("Dose times converted to ", unit, ".", moved,
+             if (!is.null(moved)) " The length you set comes back in a unit that shows it.")
     } else if (!identicalTable(res$table, draft)) {
       if (isClockFormat(target)) {
         paste0("Elapsed times converted to ", unit, " after the procedure start.")
@@ -2881,8 +2950,11 @@ app_server <- function(input, output, session) {
     maximumLengthened$to <- target
     # Not through syncTimeSliders(): that makes plotInfo() wait for the
     # browser's report, and the plot, already drawn to this length, would
-    # blank until it came
-    updateSliderInput(session, "maximum", value = target)
+    # blank until it came.  Through setSlider() so that the echo is known for
+    # the program's own: the plot is lengthened by the unit's margin, which
+    # differs by unit, and a plot lengthened in weeks is not a Max time the
+    # user asked for (Devin's review of PR 1361)
+    setSlider("maximum", target)
   })
   # Any other Max time is the user's (or a scenario's, a link's): the record
   # of the move is dropped, so that coming back to the number the app once
@@ -3151,6 +3223,137 @@ app_server <- function(input, output, session) {
   })
   output$effectDrawn <- reactive(effectDrawn())
   outputOptions(output, "effectDrawn", suspendWhenHidden = FALSE)
+
+  # The probability of target attainment (R/targetAttainment.R; Steven L.
+  # Shafer, 2026-12-17: "show the probability of target attainment and prompt
+  # for redoses").  The drugs it can be computed for: those given a dose above
+  # 0 whose published between-patient variability has been read in its source
+  # and whose structure takes per-parameter multipliers
+  # (targetAttainmentProblem()).  A drug the antiseizure interactions change is
+  # left out while they are on: a sample would have to carry every interacting
+  # drug with it, so the panel would disagree with the curve above it.  No drug
+  # with a read variability is such a victim today; the gate is here so that one
+  # added later cannot be drawn wrongly in silence.
+  targetAttainmentDrugs <- reactive({
+    entries <- tryCatch(drugs(), error = function(e) NULL)
+    if (is.null(entries) || length(entries) == 0) return(character(0))
+    given <- positiveDoseDrugs(tryCatch(doseTableClean(), error = function(e) NULL))
+    victims <- if (isTRUE(antiseizureInteractions())) asmInteractionVictims() else character(0)
+    candidates <- intersect(names(entries), given)
+    candidates <- setdiff(candidates, victims)
+    candidates[vapply(candidates, function(d)
+      is.null(targetAttainmentProblem(d, entries[[d]])), logical(1))]
+  })
+
+  # Whether the panels are drawn: the option ticked, no normalization
+  # (simulationPlot() drops them under it) and a drug that can be computed, as
+  # the tolerance and % effect panels are decided
+  targetAttainmentDrawn <- reactive({
+    isTRUE(input$showTargetAttainment) &&
+      identical(normalizationInput(), NORMALIZE_NONE) &&
+      length(targetAttainmentDrugs()) > 0
+  })
+  output$targetAttainmentDrawn <- reactive(targetAttainmentDrawn())
+  outputOptions(output, "targetAttainmentDrawn", suspendWhenHidden = FALSE)
+
+  # The runs of the last draw, reused for any drug whose inputs have not
+  # changed.  A plain variable, as bayesFitCache and ivSimulationCache are.
+  # THIS CACHE IS NOT OPTIONAL: one run is TARGET_ATTAINMENT_SAMPLES
+  # simulations, measured at 27 s for cefazolin, so without it every redraw --
+  # a line type, the Log Y box, a hover -- would pay for it again.
+  targetAttainmentCache <- list()
+
+  targetAttainmentRuns <- reactive({
+    if (!targetAttainmentDrawn()) return(list())
+    profileCode({
+      eligible <- targetAttainmentDrugs()
+      entries <- drugs()
+      DT <- doseTableClean()
+      ET <- eventTableClean()
+      maximum <- simulationMaximum()
+      minimum <- max(0, min(plotMinimum(), maximum))
+      times <- sort(unique(seq(minimum, maximum,
+                               length.out = TARGET_ATTAINMENT_PANEL_TIMES)))
+      # One sample's concentration, through the app's own PK path, so that the
+      # panel is computed from the drug the plot draws rather than from a model
+      # re-derived beside it (the `simulate` hook, see R/targetAttainment.R).
+      # The same shape as the Bayesian fit's predict(): drugPK() for the
+      # candidate, processdoseTable() for its curve, read at the output times.
+      # A function of its own, not a closure written inside the loop below,
+      # so that every value it reads is forced as an argument rather than
+      # captured from a variable the loop goes on changing.
+      sampler <- function(drug, DTsub) {
+        force(drug); force(DTsub)
+        function(multipliers) {
+          candidate <- drugPK(
+            DTsub,
+            individual = stats::setNames(
+              list(list(clearance = 1, volume = 1, parameters = multipliers)), drug))
+          if (is.null(candidate[[drug]])) return(rep(NA_real_, length(times)))
+          out <- withOutputTimes(times, processdoseTable(
+            DTsub, ET, candidate, maximum, FALSE))
+          wide <- out[[drug]]$wide
+          if (is.null(wide) || nrow(wide) == 0) return(rep(NA_real_, length(times)))
+          at <- match(times, wide$Time)
+          values <- wide$Plasma[at]
+          if (anyNA(at))
+            values[is.na(at)] <- stats::approx(wide$Time, wide$Plasma,
+                                               times[is.na(at)])$y
+          values
+        }
+      }
+      runs <- list()
+      for (drug in eligible) {
+        entry <- entries[[drug]]
+        target <- targetAttainmentTarget(entry)
+        if (is.null(target)) next
+        DTsub <- DT[DT$Drug == drug, , drop = FALSE]
+        key <- list(key = simulationKey(entry, DTsub, ET, maximum, FALSE, minimum),
+                    target = target, times = times, n = TARGET_ATTAINMENT_SAMPLES,
+                    omega = pkVariabilityOmega(drug))
+        if (!is.null(targetAttainmentCache[[drug]]) &&
+            identical(targetAttainmentCache[[drug]]$key, key)) {
+          runs[[drug]] <- targetAttainmentCache[[drug]]$pta
+          next
+        }
+        pta <- tryCatch(
+          targetAttainment(dose = DTsub, events = ET, weight = weight(),
+                           height = height(), age = age(), sex = sex(),
+                           maximum = maximum, drug = drug, target = target,
+                           times = times, simulate = sampler(drug, DTsub)),
+          error = function(e) NULL)
+        if (is.null(pta)) next
+        targetAttainmentCache[[drug]] <<- list(key = key, pta = pta)
+        runs[[drug]] <- pta
+      }
+      # Only the drugs still drawn, so the cache cannot grow without bound
+      targetAttainmentCache <<-
+        targetAttainmentCache[intersect(names(targetAttainmentCache), eligible)]
+      runs
+    }, name = "targetAttainmentRuns() reactive")
+  })
+
+  # The redose prompt: the first time a drug's share falls below
+  # TARGET_ATTAINMENT_PROBABILITY after reaching it, said above the plot.
+  # Only before a hypoxia stop, past which nothing is simulated.
+  targetAttainmentNotice <- reactive({
+    runs <- tryCatch(targetAttainmentRuns(), error = function(e) NULL)
+    if (length(runs) == 0) return(NULL)
+    stop <- tryCatch(hypoxiaStop(), error = function(e) NULL)
+    entries <- tryCatch(drugs(), error = function(e) list())
+    out <- character(0)
+    for (drug in names(runs)) {
+      when <- targetAttainmentShortfall(runs[[drug]])
+      if (!is.finite(when)) next
+      if (!is.null(stop) && when >= stop) next
+      rounded <- targetAttainmentRoundedTime(when)
+      out <- c(out, targetAttainmentMessage(
+        drug, noticeTime(rounded), attr(runs[[drug]], "target"),
+        plottedUnitText(entries[[drug]]$Concentration.Units, drug)))
+    }
+    if (length(out) == 0) NULL else out
+  })
+
   typicalInput <- reactive(choiceOf(input$typical, PLOT_TYPICAL_CHOICES, "Range"))
   linetypes <- reactive({
     setLinetypes(normalizationInput(),
@@ -3209,9 +3412,13 @@ app_server <- function(input, output, session) {
       plotAdaptation         <- adaptationDrawn()
       # % effect panels (R/pdEffect.R)
       plotEffect             <- effectDrawn()
+      # The probability of target attainment (R/targetAttainment.R): already
+      # computed and cached, one data frame per drug
+      attainment             <- targetAttainmentRuns()
       logY                   <- isTRUE(input$logY)
       if (plotRecovery() || plotMEACOverlay() || plotEvents || plotInteraction ||
-          plotAdaptation || plotEffect || !is.null(opioidReceptor)) logY <- FALSE
+          plotAdaptation || plotEffect || length(attainment) > 0 ||
+          !is.null(opioidReceptor)) logY <- FALSE
 
       plasmaLinetype <- linetypes()$plasmaLinetype
       effectsiteLinetype <- linetypes()$effectsiteLinetype
@@ -3239,6 +3446,7 @@ app_server <- function(input, output, session) {
         plotCompartments = isTRUE(input$showCompartments),
         plotAdaptation = plotAdaptation,
         plotEffect = plotEffect,
+        targetAttainment = attainment,
         typical = typical,
         logY = logY,
         yAxisHeight = input$yaxisHeight,
@@ -3544,13 +3752,20 @@ app_server <- function(input, output, session) {
                         pediatricScalingDrugs(bayesUpdate()$drugs, doseTableClean())),
                       error = function(e) NULL)
     blankLines <- tryCatch(blankLinesNotice(), error = function(e) NULL)
+    # The redose prompt (R/targetAttainment.R; Shafer, 2026-12-17), one line
+    # per drug that stops holding its threshold
+    redose <- tryCatch(targetAttainmentNotice(), error = function(e) NULL)
     if (is.null(notice) && is.null(delivery) && is.null(awake) && is.null(child) &&
-        is.null(blankLines))
+        is.null(blankLines) && is.null(redose))
       return(NULL)
     tagList(
       if (!is.null(blankLines))
         div(class = "alert alert-info m-2 p-2", role = "alert",
             id = "blankLinesNotice", blankLines),
+      if (!is.null(redose))
+        div(class = "alert alert-info m-2 p-2", role = "alert",
+            id = "targetAttainmentNotice",
+            lapply(redose, function(line) div(line))),
       if (!is.null(child))
         div(class = "alert alert-warning m-2 p-2", role = "alert",
             id = "pediatricScalingNotice", child),
@@ -3759,6 +3974,31 @@ app_server <- function(input, output, session) {
                " ", shownConc$label)
       return(paste0("Time: ", hoverTime(e$x), ", ", drug, ": ", signif(effect, 3), " ",
                     PD_EFFECT_UNITS, conc))
+    }
+
+    # A target attainment panel (R/targetAttainment.R): the share above the
+    # threshold, the threshold it is above, and the middle 90% of the sampled
+    # patients' concentrations at that moment, so the spread behind the share
+    # is in view.
+    attained <- targetAttainmentSeriesDrug(drug, names(targetAttainmentRuns()))
+    if (!is.na(attained))
+    {
+      pta <- targetAttainmentRuns()[[attained]]
+      if (is.null(pta) || nrow(pta) < 2) return(NULL)
+      entry <- drugs()[[attained]]
+      at <- function(column)
+        stats::approx(pta$Time, pta[[column]], e$x, rule = 2, ties = mean)$y
+      # in the drug's own unit, or outside the United States in the unit its
+      # own panel shows (internationalConcentration())
+      shown <- if (isTRUE(unitsOutsideUS()))
+        internationalConcentration(entry$Concentration.Units, attained, TRUE)
+      else list(label = plottedUnitText(entry$Concentration.Units, attained), factor = 1)
+      return(paste0(
+        "Time: ", hoverTime(e$x), ", ", attained, ": ",
+        signif(100 * at("probability"), 3), "% at or above ",
+        signif(attr(pta, "target") * shown$factor, 3), " ", shown$label,
+        ", middle 90% ", signif(at("p05") * shown$factor, 3), " to ",
+        signif(at("p95") * shown$factor, 3)))
     }
 
     # A TCI rate panel: report the pump rate in force at that moment, and the
@@ -3974,6 +4214,10 @@ app_server <- function(input, output, session) {
       # And on its % effect panel (R/pdEffect.R)
       effected <- pdEffectSeriesDrug(drug)
       if (!is.na(effected)) drug <- effected
+      # And on its target attainment panel (R/targetAttainment.R), which is
+      # where a clinician reading a redose prompt reaches for the dose dialog
+      attained <- targetAttainmentSeriesDrug(drug, names(targetAttainmentRuns()))
+      if (!is.na(attained)) drug <- attained
       drug <- alternativeModelParent(drug)
       # And a click on a metabolite that is only ever formed (no dose units)
       # on the drug that forms it
