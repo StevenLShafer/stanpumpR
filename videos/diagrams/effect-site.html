@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<!--
+  The three-compartment model, and the effect site growing out of it.
+
+  A cutaway for episode 2 (Shafer, 2026-12-10): "cut away to a nicely rendered
+  3 compartment model ... Draw an arrow out of the central compartment into a
+  new compartment, which grows over a few seconds into its own compartment,
+  labelled 'Effect site' ... As you draw an exit arrow, labeled 'ke0' ...
+  explain that the rate at which it equilibrates with the plasma is
+  determined, somewhat paradoxically, by the rate at which drug exits."
+
+  This is stanpumpR's own drawing, not a copy of anyone's figure. It is a page
+  of its own rather than an overlay on the app, so the capture films it as
+  itself and nothing is injected into the program being demonstrated.
+
+  Each compartment is a GAUGE with its name above it, not a labelled box: the
+  drug drawn inside it is the concentration, and a full central compartment
+  put white lettering on gold, which is the one colour pairing this palette
+  cannot read.
+
+  The capture drives it with window.setStage(n), which sets data-stage on
+  <body>; every appearance and every fill is a CSS transition off that
+  attribute, so the picture animates itself and the build only has to say
+  which beat it is on. The stages are cumulative -- stage 3 shows everything
+  stages 1 and 2 brought in.
+
+    0  the three compartments, empty
+    1  the injection: the central compartment at its peak, at once
+    2  the caption that the plasma is not where drugs act
+    3  the arrow out of the central compartment, and the effect site growing
+    4  the ke0 arrow -- and, under it, the brain filling slowly while the
+       plasma falls, which is the lag the whole episode is about
+
+  Designed at 1280x720, the capture's own CSS viewport -- and ABOVE y=620 of
+  it, because the intended-use statement is burnt into the bottom of every
+  frame and is proportionally taller in a 720p draft (three wrapped lines)
+  than at 1080p (two). The first cut of this drawing ran the ke0 arrow to
+  y=690 and the film put the strip straight through the one label the beat is
+  named after.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The effect site</title>
+<style>
+  :root {
+    --ink: #f4f7fb;
+    --dim: #a9c0d8;
+    --gold: #ffc425;
+    --edge: #5b8ec4;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: radial-gradient(ellipse at 50% 35%, #15314f 0%, #0b1b2d 70%, #081423 100%);
+    color: var(--ink);
+    font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    overflow: hidden;
+  }
+  svg { display: block; width: 100vw; height: 100vh; }
+
+  /* Everything that arrives later starts invisible and fades in; `grow`
+     scales about the effect site's own centre so the compartment appears to
+     open out rather than simply switch on. */
+  .later { opacity: 0; transition: opacity 600ms ease-in-out; }
+  .grow  { opacity: 0; transform: scale(0.7); transform-origin: 1005px 450px;
+           transition: opacity 900ms ease-out, transform 1400ms cubic-bezier(.2,.8,.3,1); }
+
+  body[data-stage="2"] .at2,
+  body[data-stage="3"] .at2, body[data-stage="3"] .at3,
+  body[data-stage="4"] .at2, body[data-stage="4"] .at3, body[data-stage="4"] .at4 {
+    opacity: 1; transform: scale(1);
+  }
+
+  .box-face  { fill: url(#boxFill); stroke: var(--edge); stroke-width: 2; }
+  .box-name  { fill: var(--ink); font-size: 25px; font-weight: 600; text-anchor: middle; }
+  .box-sub   { fill: var(--dim); font-size: 19px; text-anchor: middle; }
+  .rate      { fill: var(--ink); font-size: 26px; font-style: italic; font-weight: 700; }
+  .rate tspan.sub { font-size: 17px; }
+  .caption   { fill: var(--gold); font-size: 26px; text-anchor: middle; }
+  .flow { stroke: var(--ink); stroke-width: 3; fill: none; marker-end: url(#tip); }
+
+  /* A compartment's drug is a bar that grows up from the inside of its floor.
+     The central compartment is given no transition until stage 4 -- the whole
+     point of the injection beat is that it is at its peak the instant the
+     syringe is empty -- and both are given six seconds at stage 4, which is
+     the lag the episode is about. */
+  .drug { fill: var(--gold); }
+  #centralDrug, #effectDrug { transition: y 6000ms ease-out, height 6000ms ease-out; }
+  body[data-stage="1"] #centralDrug,
+  body[data-stage="2"] #centralDrug,
+  body[data-stage="3"] #centralDrug { transition: y 140ms linear, height 140ms linear; }
+</style>
+</head>
+<body data-stage="0">
+<svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" aria-label="Three compartment model with an effect site">
+  <defs>
+    <linearGradient id="boxFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#35679c"/>
+      <stop offset="100%" stop-color="#1b3f6b"/>
+    </linearGradient>
+    <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5"
+            markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--ink)"/>
+    </marker>
+    <clipPath id="centralClip"><rect x="497" y="172" width="286" height="146" rx="12"/></clipPath>
+    <clipPath id="effectClip"><rect x="862" y="402" width="286" height="136" rx="12"/></clipPath>
+  </defs>
+
+  <!-- the shallow tissues -->
+  <text class="box-name" x="205" y="152">Tissue compartment</text>
+  <rect class="box-face" x="60" y="170" width="290" height="150" rx="14"/>
+
+  <!-- central: plasma -->
+  <text class="box-name" x="640" y="152">Central compartment</text>
+  <rect class="box-face" x="495" y="170" width="290" height="150" rx="14"/>
+  <rect id="centralDrug" class="drug" x="497" y="318" width="286" height="0" clip-path="url(#centralClip)"/>
+
+  <!-- the deep tissues -->
+  <text class="box-name" x="1075" y="152">Deep tissue compartment</text>
+  <rect class="box-face" x="930" y="170" width="290" height="150" rx="14"/>
+
+  <!-- the four intercompartmental rates -->
+  <path class="flow" d="M 360 210 L 485 210"/>
+  <text class="rate" x="388" y="198">k<tspan class="sub" dy="6">21</tspan></text>
+  <path class="flow" d="M 485 282 L 360 282"/>
+  <text class="rate" x="388" y="312">k<tspan class="sub" dy="6">12</tspan></text>
+
+  <path class="flow" d="M 795 210 L 920 210"/>
+  <text class="rate" x="823" y="198">k<tspan class="sub" dy="6">13</tspan></text>
+  <path class="flow" d="M 920 282 L 795 282"/>
+  <text class="rate" x="823" y="312">k<tspan class="sub" dy="6">31</tspan></text>
+
+  <!-- elimination -->
+  <path class="flow" d="M 600 330 L 600 440"/>
+  <text class="rate" x="552" y="394">k<tspan class="sub" dy="6">10</tspan></text>
+
+  <!-- the plasma is not where drugs act -->
+  <text class="caption later at2" x="640" y="92">Almost nothing acts here</text>
+
+  <!-- into the effect site -->
+  <path class="flow later at3" d="M 790 300 C 848 328, 858 366, 905 392"/>
+
+  <g class="grow at3">
+    <text class="box-name" x="1005" y="362">Effect site</text>
+    <text class="box-sub"  x="1005" y="388">the brain</text>
+    <rect class="box-face" x="860" y="400" width="290" height="140" rx="14"/>
+    <rect id="effectDrug" class="drug" x="862" y="538" width="286" height="0" clip-path="url(#effectClip)"/>
+  </g>
+
+  <!-- out of it again, which is what sets the speed -->
+  <g class="later at4">
+    <path class="flow" d="M 1005 550 L 1005 614"/>
+    <text class="rate" x="1030" y="590">k<tspan class="sub" dy="6">e0</tspan></text>
+  </g>
+</svg>
+
+<script>
+  // The capture calls this; nothing here runs on its own, so a frame is only
+  // ever mid-transition because the build asked for it to be.
+  const CENTRAL = { floor: 318, height: 146 };
+  const EFFECT  = { floor: 538, height: 136 };
+
+  function fill(el, box, fraction) {
+    const h = Math.max(0, Math.min(1, fraction)) * box.height;
+    el.setAttribute('height', String(h));
+    el.setAttribute('y', String(box.floor - h));
+  }
+
+  window.setStage = function (n) {
+    const stage = Math.max(0, Math.min(4, Number(n) || 0));
+    document.body.dataset.stage = String(stage);
+    const central = document.getElementById('centralDrug');
+    const effect = document.getElementById('effectDrug');
+
+    // Stage 1 is the injection: the central compartment is at its peak the
+    // instant the syringe is empty, which is the fact the episode turns on.
+    if (stage === 0) { fill(central, CENTRAL, 0); fill(effect, EFFECT, 0); return; }
+    if (stage < 4) { fill(central, CENTRAL, 0.95); fill(effect, EFFECT, 0); return; }
+
+    // Stage 4: while the narrator explains what ke0 is, the plasma falls and
+    // the brain fills. They cross, which is the whole lesson, and the picture
+    // has made the point before the sentence ends.
+    fill(central, CENTRAL, 0.28);
+    fill(effect, EFFECT, 0.52);
+  };
+
+  window.setStage(0);
+</script>
+</body>
+</html>

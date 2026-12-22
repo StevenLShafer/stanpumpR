@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>NONMEM</title>
+<!--
+  Episode 2.  Where the two columns come from, and who built the machine
+  that makes them.
+
+  Stage 0  the name, expanded
+  Stage 1  the three things it estimates
+  Stage 2  UCSF, Lewis Sheiner and Stuart Beal
+  Stage 3  it is not the only one any more
+
+  Sheiner's death in 2004 at 64 is stated in the dedication of Fisher DM and
+  Shafer SL, "Fisher/Shafer NONMEM Workshop: Basic Concepts", p. 3, which
+  also records Beal's death and Alison Boeckmann's authorship of NMTRAN.
+-->
+<style>
+  :root { --cardinal: #8C1515; --ink: #121820; --dim: #68747f; --rule: #dde3ea; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1280px; height: 720px; overflow: hidden; }
+  body {
+    background: #ffffff; color: var(--ink);
+    font-family: 'Public Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+  }
+  .beat { opacity: 0; transform: translateY(8px); transition: opacity 520ms ease, transform 520ms ease; }
+  body[data-stage="0"] .b0,
+  body[data-stage="1"] .b0, body[data-stage="1"] .b1,
+  body[data-stage="2"] .b0, body[data-stage="2"] .b1, body[data-stage="2"] .b2,
+  body[data-stage="3"] .b0, body[data-stage="3"] .b1, body[data-stage="3"] .b2, body[data-stage="3"] .b3
+    { opacity: 1; transform: translateY(0); }
+
+  #name { position: absolute; left: 96px; top: 54px; font-size: 76px; font-weight: 800; letter-spacing: -0.02em; }
+  #name i { font-style: normal; color: var(--cardinal); }
+  #expand { position: absolute; left: 96px; top: 150px; font-size: 30px; color: var(--dim); }
+  #expand b { color: var(--ink); font-weight: 700; }
+
+  #three { position: absolute; left: 96px; top: 226px; display: flex; gap: 26px; }
+  .box { width: 348px; border-top: 4px solid var(--cardinal); padding-top: 16px; }
+  .box .h { font-size: 25px; font-weight: 700; }
+  .box .p { font-size: 20px; color: var(--dim); margin-top: 8px; line-height: 1.45; }
+
+  #who {
+    position: absolute; left: 96px; top: 404px; width: 1088px;
+    border-top: 1px solid var(--rule); padding-top: 22px;
+    font-family: Georgia, 'Times New Roman', serif; font-size: 25px; line-height: 1.5;
+  }
+  #who b { color: var(--cardinal); }
+
+  #others { position: absolute; left: 96px; top: 558px; font-size: 22px; color: var(--dim); }
+  #others b { color: var(--ink); font-weight: 700; }
+</style>
+
+<div id="name" class="beat b0">NON<i>MEM</i></div>
+<div id="expand" class="beat b0"><b>NON</b>linear <b>M</b>ixed <b>E</b>ffects <b>M</b>odeling</div>
+
+<div id="three">
+  <div class="box beat b1"><div class="h">The typical patient</div><div class="p">one value for each parameter &mdash; the fixed effects</div></div>
+  <div class="box beat b1"><div class="h">Between people</div><div class="p">how far individuals depart from him</div></div>
+  <div class="box beat b1"><div class="h">What is left</div><div class="p">assay, timing, and the model being wrong</div></div>
+</div>
+
+<div id="who" class="beat b2">Written at the <b>University of California, San Francisco</b> by <b>Lewis Sheiner</b> and <b>Stuart Beal</b>, who taught most of this field how to think about it. Sheiner died in 2004, at 64; Beal not long after.</div>
+
+<div id="others" class="beat b3">Still the standard &mdash; no longer the only one: <b>Monolix</b> &middot; <b>Phoenix NLME</b> &middot; <b>Pumas</b> &middot; <b>nlmixr2</b> &middot; <b>Stan</b></div>
+
+<script>
+  window.setStage = function (stage) {
+    document.body.dataset.stage = String(stage || 0);
+  };
+  window.setStage(0);
+</script>
