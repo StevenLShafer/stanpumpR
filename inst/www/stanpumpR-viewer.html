@@ -240,13 +240,12 @@ body.compact.swap:not(.nocards) #amounts:not(:empty) { display: block !important
 #panes iframe.q4 { right: 0; bottom: 0; }
 #panes iframe.pane.expanded { width: 75%; height: 75%; z-index: 2; border-color: #3b82f6;
   box-shadow: 0 0 28px rgba(0, 0, 0, 0.75); }
-#panesCentre { position: absolute; left: 50%; top: 50%; transform: translate(-22px, -50%); z-index: 3;
-  display: flex; align-items: center; gap: 6px; }
-#panesRestore { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-  padding: 0; cursor: pointer; background: linear-gradient(#5b9cf8, #2563eb); border: 2px solid #fff;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.6); }
+#panesCentre { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3; }
+#panesRestore { height: 40px; padding: 0 16px 0 12px; border-radius: 20px; display: flex; align-items: center; gap: 8px;
+  cursor: pointer; color: #fff; font: 600 14px/1 system-ui, "Segoe UI", sans-serif; white-space: nowrap;
+  background: linear-gradient(#5b9cf8, #2563eb); border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.6); }
 #panesRestore svg rect { fill: #fff; }
-#panesClose { width: 26px; height: 26px; border-radius: 50%; padding: 0; cursor: pointer; color: #fff;
+#panesClose { position: absolute; left: calc(100% + 6px); top: 50%; transform: translateY(-50%); width: 26px; height: 26px; border-radius: 50%; padding: 0; cursor: pointer; color: #fff;
   font: 600 13px/1 system-ui, sans-serif; background: rgba(12, 20, 28, 0.85); border: 1px solid #94a3b8; }
 #panesClose:hover { background: #b3261e; border-color: #b3261e; }
 #graphsWindow { right: 240px; }
@@ -464,9 +463,19 @@ body.trends.flat #trends { display: block; }
 #machine .mhint { position: absolute; left: 18px; bottom: 4px; color: #fff; background: var(--accent);
   border-radius: 6px; padding: 3px 10px; font-size: 13px; font-weight: 600; }
 #machine .mhint[hidden] { display: none; }
-#machine .mpage.live .mtube .val, #machine .mpage.live .mvap .val { display: inline-block; font-size: 24px; vertical-align: middle; }
+/* In a live run the agent's label runs the card's width, with the value and
+   its arrows on one row under it, in a grid so that a wider value ("10.00")
+   cannot wrap them onto another line: inline, the value sat beside the label
+   or under it as its width changed (Steven L. Shafer, 2026-12-21: "It should
+   keep a constant position") */
+#machine .mpage.live .mtube, #machine .mpage.live .mvap {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 4px; }
+#machine .mpage.live .mtube > svg, #machine .mpage.live .mvap > svg,
+#machine .mpage.live .mtube > .mchip, #machine .mpage.live .mvap > .mchip { grid-column: 1 / -1; justify-self: stretch; }
+#machine .mpage.live .mtube > svg, #machine .mpage.live .mvap > svg { justify-self: center; }
+#machine .mpage.live .mtube .val, #machine .mpage.live .mvap .val { font-size: 24px; text-align: right; white-space: nowrap; }
 #machine .mpage.live .mtube .mctl, #machine .mpage.live .mvap .mctl {
-  display: inline-flex; flex-direction: column-reverse; gap: 2px; margin: 4px 0 0 4px; vertical-align: middle; }
+  display: flex; flex-direction: column-reverse; gap: 2px; margin: 4px 0 0 0; }
 #machine .mpage.live .mtube .mctl button, #machine .mpage.live .mvap .mctl button { width: 30px; height: 24px; font-size: 12px; }
 #machine .mvap .mchip.pick { cursor: pointer; }
 #machine .mvap .mchip.pick::after { content: ' ▸'; }
@@ -8678,7 +8687,9 @@ const Companions = {
         } else if (d.type === 'stanpumpR-viewer-view' && typeof d.view === 'string' && Views.known(d.view)) {
             c.view = d.view;
         } else if (d.type === 'stanpumpR-viewer-pointer' && c.pane) {
-            Panes.pointer(c.paneSlot);
+            // (out: the pointer left the pane's page, to another pane or off
+            // the window; a pane it enters says so at once, and wins)
+            if (d.out === true) Panes.aim(0); else Panes.pointer(c.paneSlot);
         } else if (d.type === 'stanpumpR-viewer-control' && c.ready && d.token === c.token &&
                    d.control && typeof d.control === 'object') {
             // A machine screen in a companion window: its host is this window,
@@ -8725,8 +8736,10 @@ const Companions = {
 // tells this window when the pointer moves in it (watchPointer()); once the
 // pointer has rested in a pane for PANE_DWELL_MS that pane grows to 3/4 of
 // the screen's width and height from its own corner, over the others, whose
-// uncovered strips stay in reach. The round button at the centre, above every
-// pane, returns all four to quarters when the pointer rests on it; the cross
+// uncovered strips stay in reach. The button at the centre, above every
+// pane, labelled All four, returns all four to quarters when the pointer rests
+// on it, and so does the pointer leaving the window (Shafer, 2026-12-21,
+// "Yes, both", after he looked for a way back to quarters); the cross
 // beside it, or leaving full screen, closes the panes. Tile's windows stay
 // for several monitors.
 const PANE_DWELL_MS = 300;
@@ -8758,9 +8771,9 @@ const Panes = {
         const centre = document.createElement('div');
         centre.id = 'panesCentre';
         centre.innerHTML =
-            '<button id="panesRestore" title="Rest the pointer here to return the four panes to quarters" aria-label="Return the four panes to quarters">' +
-            '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="2" width="7" height="7" rx="1"/><rect x="11" y="2" width="7" height="7" rx="1"/>' +
-            '<rect x="2" y="11" width="7" height="7" rx="1"/><rect x="11" y="11" width="7" height="7" rx="1"/></svg></button>' +
+            '<button id="panesRestore" title="Rest the pointer here, or move it off the window, to return the four panes to quarters" aria-label="All four panes at a quarter of the screen">' +
+            '<svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="2" width="7" height="7" rx="1"/><rect x="11" y="2" width="7" height="7" rx="1"/>' +
+            '<rect x="2" y="11" width="7" height="7" rx="1"/><rect x="11" y="11" width="7" height="7" rx="1"/></svg><span>All four</span></button>' +
             '<button id="panesClose" title="Close the four panes" aria-label="Close the four panes">&#x2715;</button>';
         el.appendChild(centre);
         const restore = centre.querySelector('#panesRestore');
@@ -8768,6 +8781,10 @@ const Panes = {
         restore.addEventListener('pointerleave', () => { if (this.pending === 0) this.cancel(); });
         restore.addEventListener('click', () => this.expand(null));
         centre.querySelector('#panesClose').addEventListener('click', () => this.close());
+        // The pointer off the window, from the centre's buttons or a border
+        // (Shafer, 2026-12-21): all four at quarters; from a pane, the pane
+        // says so (watchPointer())
+        el.addEventListener('mouseout', e => { if (!e.relatedTarget) this.aim(0); });
         this.el = el;
         this.expanded = null;
         // the whole screen where the browser allows it (GasEngineR's frame
@@ -8831,6 +8848,13 @@ const Panes = {
         };
         document.addEventListener('pointermove', say, { passive: true });
         document.addEventListener('pointerdown', say, { passive: true });
+        // The pointer leaving this page: off the window, or into another pane
+        // or the hub's centre, which then says where it is
+        document.addEventListener('mouseout', e => {
+            if (e.relatedTarget) return;
+            last = 0;
+            try { hub.postMessage({ type: 'stanpumpR-viewer-pointer', out: true }, location.origin); } catch (err) { /* the hub is gone */ }
+        });
     }
 };
 
@@ -10361,9 +10385,10 @@ const MACHINE_NS = 'http://www.w3.org/2000/svg';
 const MACHINE_FLOW_MAX = 15;            // L/min, each flowmeter
 const MACHINE_VENTILATION_MAX = 30;     // L/min
 // Richard Epstein's review of GasEngineR (2026-12-09): a ▲▼ held down
-// repeats, and a double click goes to 0 (▼) or the setting's maximum (▲).
+// does nothing more. Each click is one step: no jump to 0 or the maximum,
+// and no repeat while a button is held down.
 // What is set is shown at once and sent to the host only once the buttons
-// have been left alone for MACHINE_SEND_MS, so a hold or a double click is
+// have been left alone for MACHINE_SEND_MS, so a run of clicks is
 // one change for the engine, not one per step.
 // GAS_HYPOXIA_STOP_SATURATION (R/arterialOxygen.R)
 const MACHINE_HYPOXIA_STOP = 50;
@@ -10377,7 +10402,7 @@ const MACHINE_STATUS_TIPS = {
     '0': 'Efficient: the fresh gas covers what the patient takes up, with less than 1 L/min to spare.',
     '1': 'Too much: the fresh gas is more than 1 L/min above what the patient takes up; the rest is vented to the scavenger.'
 };
-const MACHINE_HOLD_MS = 450, MACHINE_REPEAT_MS = 110, MACHINE_SEND_MS = 350;
+const MACHINE_SEND_MS = 350;
 // The oxygen ratio controller (Shafer, 2026-12-09: "I agree with not
 // allowing 100% nitrous oxide. Machines that permitted that disappeared
 // decades ago"): oxygen is at least a quarter of the oxygen and nitrous oxide
@@ -10518,7 +10543,7 @@ const Machine = {
         // an extension keeps each one its run does not yet carry at the time it
         // was asked for (CodeRabbit on PR 1207), a new run none
         // (a hold on a control of the run replaced ends with it: CodeRabbit on PR 1253)
-        if (!extended || !this.m) { this.release(); this.pending = {}; this.pendingAt = {}; this.queued = {}; this.coupled = {}; clearTimeout(this.sendTimer); }
+        if (!extended || !this.m) { this.pending = {}; this.pendingAt = {}; this.queued = {}; this.coupled = {}; clearTimeout(this.sendTimer); }
         // A setting the ratio controller showed and did not send is the host's
         // to make: once nothing waits to be sent, the run says whether it did
         // (CodeRabbit on PR 1253)
@@ -10583,26 +10608,21 @@ const Machine = {
             b.type = 'button'; b.dataset.kind = kind; b.dataset.dir = dir;
             if (gas) b.dataset.gas = gas;
             b.setAttribute('aria-label', `${word} ${label}`);
-            b.title = `${word} (hold to repeat; double-click for ${dir > 0 ? 'the maximum' : '0'})`;
-            // A press steps at once and, held, repeats; a click from the
-            // keyboard (detail 0) is one step
+            b.title = `${word} (one step a click)`;
+            // A press is one step, and a click from the keyboard (detail 0)
+            // is one step. A double click went to 0 or the maximum, and quick
+            // clicks are a double click to the browser, so the third sent a
+            // flow to 15 L/min; a held button repeated. Both are gone (Steven
+            // L. Shafer, 2026-12-21: "No double click ... The users needs to
+            // individually click up and down", and "It requires individual
+            // clicks")
             b.addEventListener('pointerdown', e => {
                 if (e.button !== 0) return;
                 e.preventDefault();
-                this.release();
                 this.nudge(kind, gas, dir);
-                this.holdTimer = setTimeout(() => {
-                    this.holdTimer = setInterval(() => this.nudge(kind, gas, dir), MACHINE_REPEAT_MS);
-                }, MACHINE_HOLD_MS);
             });
-            for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => this.release());
             b.addEventListener('click', e => { if (e.detail === 0) this.nudge(kind, gas, dir); });
-            b.addEventListener('dblclick', e => { e.preventDefault(); this.release(); this.extreme(kind, gas, dir); });
         }
-    },
-    release() {
-        if (this.holdTimer != null) { clearTimeout(this.holdTimer); clearInterval(this.holdTimer); }
-        this.holdTimer = null;
     },
     // The setting in force at the time shown, or the one asked for since
     current(kind, gas, k) {
@@ -10636,15 +10656,6 @@ const Machine = {
         if (kind === 'vaporizer' && !gas) return;
         const now = this.current(kind, gas, k), next = machineStep(now, dir, kind, gas);
         if (next !== now) this.set(kind, gas, next, k);
-    },
-    // A double click: 0, or the setting's maximum
-    extreme(kind, gas, dir) {
-        if (!this.m || !this.live() || this.stoppedAt(this.T)) return;
-        const k = this.index(this.T);
-        gas = this.target(kind, gas, dir, k);
-        if (kind === 'vaporizer' && !gas) return;
-        const next = machineStep(dir > 0 ? Infinity : 0, dir, kind, gas);
-        if (next !== this.current(kind, gas, k)) this.set(kind, gas, next, k);
     },
     // The gas a step acts on: a vaporizer's is the agent chosen, else the
     // dial's; opening one vaporizer closes another that is open (the interlock)
@@ -10703,7 +10714,7 @@ const Machine = {
         if (this.hint) this.hint.hidden = true;
         const setting = kind === 'ventilation' ? 'ventilation' : gas;
         this.queued = this.queued || {};
-        // the time is the first step's of a hold or a double click
+        // the time is the first step's of a run of clicks
         const at = this.queued[setting] ? this.queued[setting].time : this.T;
         const control = { setting, kind, value, time: at, id: this.requests };
         this.pending[setting] = value;
@@ -10717,8 +10728,6 @@ const Machine = {
     // What was set, to the host, once the buttons are left alone
     flush() {
         clearTimeout(this.sendTimer); this.sendTimer = null;
-        // not while a button is held: the hold is one change
-        if (this.holdTimer != null) { this.sendTimer = setTimeout(() => this.flush(), MACHINE_SEND_MS); return; }
         const queued = Object.values(this.queued || {});
         this.queued = {};
         const host = typeof viewerHost === 'function' ? viewerHost() : null;

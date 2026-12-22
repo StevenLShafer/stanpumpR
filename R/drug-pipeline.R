@@ -165,7 +165,9 @@ recalculatePK <- function(drugs, drugDefaults, doseTable,
   # tolerance lowers that interaction too.
   #  for (idx in seq(nrow(drugDefaults))) {
   #    drug <- drugDefaults$Drug[idx]
-  resolve <- function(drugs, drug) {
+  # `events` is the physiology event table to build this drug through; an
+  # undosed metabolite is resolved with NULL, see the loop below.
+  resolve <- function(drugs, drug, events = physiologyEvents) {
     idx <- which(drugDefaults$Drug==drug)
     row <- opioidToleranceDefaults(drugDefaults[idx, ], opioidTolerance)
     drugs[[drug]]$Color <- drugDefaults$Color[idx]
@@ -215,8 +217,8 @@ recalculatePK <- function(drugs, drugDefaults, doseTable,
       )
     # Physiology events (R/physiologyEvents.R): normal physiology from time 0
     # and each event's from its time, the drug built once per state
-    resolved <- if (!is.null(physiologyEvents) && nrow(physiologyEvents) > 0)
-      physiologyEventPK(function(p) pk(phys = p), physiologyEvents) else pk()
+    resolved <- if (!is.null(events) && nrow(events) > 0)
+      physiologyEventPK(function(p) pk(phys = p), events) else pk()
     # A parent forms the individual's metabolite where the update estimated
     # the metabolite (getDrugPK(metaboliteIndividual =)); its name is known
     # once the parent is resolved
@@ -225,8 +227,8 @@ recalculatePK <- function(drugs, drugDefaults, doseTable,
     # events and the note of why they do not apply; Gemini's round-5 audit,
     # E-05)
     if (!is.null(formed) && !is.null(individual[[formed]]))
-      resolved <- if (!is.null(physiologyEvents) && nrow(physiologyEvents) > 0)
-        physiologyEventPK(function(p) pk(individual[[formed]], phys = p), physiologyEvents)
+      resolved <- if (!is.null(events) && nrow(events) > 0)
+        physiologyEventPK(function(p) pk(individual[[formed]], phys = p), events)
       else pk(individual[[formed]])
     drugs[[drug]] <- utils::modifyList(drugs[[drug]], resolved)
     drugs
@@ -245,7 +247,31 @@ recalculatePK <- function(drugs, drugDefaults, doseTable,
     if (is.null(target) || !nzchar(target)) next
     if (target %in% dosed) next
     if (!target %in% drugDefaults$Drug) next
-    drugs <- resolve(drugs, target)
+    # Physiology events (R/physiologyEvents.R): a parent that forms a
+    # metabolite is itself held at normal physiology throughout, because
+    # physiologyEventsBlocked() refuses a PK$metaboliteName, and an undosed
+    # metabolite's whole curve is what those parents formed.  So it is held at
+    # normal physiology too.  Built through the events it would carry stepped
+    # volumes while its concentrations, formed by a parent that never stepped,
+    # do not, and the Visualizer draws an amount as concentration x the volume
+    # in force (pkAt in viewerRun(), gated by viewerFollowsPhysiologyEvents()),
+    # so the central amount would step where the simulation never did: with a
+    # cardiac output of x0.5 desethylamiodarone's v1 fell 3064 -> 1532 L and
+    # its drawn amount halved, its curve being oral amiodarone's (Devin's
+    # review of PR 1357, 2026-12-17, reproduced).  Until desethylamiodarone
+    # took a row of the physiology table (2026-12-17) no metabolite had one,
+    # so every one of them was held by the "sliders do not change it" branch
+    # of physiologyEventsBlocked() and this could not arise.
+    drugs <- resolve(drugs, target, events = NULL)
+    if (!is.null(physiologyEvents) && nrow(physiologyEvents) > 0)
+    {
+      # Keep the reason a metabolite without a physiology row already gave, so
+      # the Physiology panel's list and simulateDrugsWithCovariates() read as
+      # they did for morphine, enalaprilat and the rest.
+      why <- physiologyEventsBlocked(drugs[[target]])
+      drugs[[target]]$physiologyStepsSkipped <- if (is.null(why))
+        "its whole curve is formed by a parent held at normal physiology" else why
+    }
     # It carries no doses of its own, so its own simulation is empty and its
     # whole curve, and its whole time until threshold, will come from the fold.
     drugs[[target]]$DT      <- NULL

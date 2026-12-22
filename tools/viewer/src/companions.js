@@ -393,7 +393,9 @@ const Companions = {
         } else if (d.type === 'stanpumpR-viewer-view' && typeof d.view === 'string' && Views.known(d.view)) {
             c.view = d.view;
         } else if (d.type === 'stanpumpR-viewer-pointer' && c.pane) {
-            Panes.pointer(c.paneSlot);
+            // (out: the pointer left the pane's page, to another pane or off
+            // the window; a pane it enters says so at once, and wins)
+            if (d.out === true) Panes.aim(0); else Panes.pointer(c.paneSlot);
         } else if (d.type === 'stanpumpR-viewer-control' && c.ready && d.token === c.token &&
                    d.control && typeof d.control === 'object') {
             // A machine screen in a companion window: its host is this window,
@@ -440,8 +442,10 @@ const Companions = {
 // tells this window when the pointer moves in it (watchPointer()); once the
 // pointer has rested in a pane for PANE_DWELL_MS that pane grows to 3/4 of
 // the screen's width and height from its own corner, over the others, whose
-// uncovered strips stay in reach. The round button at the centre, above every
-// pane, returns all four to quarters when the pointer rests on it; the cross
+// uncovered strips stay in reach. The button at the centre, above every
+// pane, labelled All four, returns all four to quarters when the pointer rests
+// on it, and so does the pointer leaving the window (Shafer, 2026-12-21,
+// "Yes, both", after he looked for a way back to quarters); the cross
 // beside it, or leaving full screen, closes the panes. Tile's windows stay
 // for several monitors.
 const PANE_DWELL_MS = 300;
@@ -473,9 +477,9 @@ const Panes = {
         const centre = document.createElement('div');
         centre.id = 'panesCentre';
         centre.innerHTML =
-            '<button id="panesRestore" title="Rest the pointer here to return the four panes to quarters" aria-label="Return the four panes to quarters">' +
-            '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="2" width="7" height="7" rx="1"/><rect x="11" y="2" width="7" height="7" rx="1"/>' +
-            '<rect x="2" y="11" width="7" height="7" rx="1"/><rect x="11" y="11" width="7" height="7" rx="1"/></svg></button>' +
+            '<button id="panesRestore" title="Rest the pointer here, or move it off the window, to return the four panes to quarters" aria-label="All four panes at a quarter of the screen">' +
+            '<svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="2" width="7" height="7" rx="1"/><rect x="11" y="2" width="7" height="7" rx="1"/>' +
+            '<rect x="2" y="11" width="7" height="7" rx="1"/><rect x="11" y="11" width="7" height="7" rx="1"/></svg><span>All four</span></button>' +
             '<button id="panesClose" title="Close the four panes" aria-label="Close the four panes">&#x2715;</button>';
         el.appendChild(centre);
         const restore = centre.querySelector('#panesRestore');
@@ -483,6 +487,10 @@ const Panes = {
         restore.addEventListener('pointerleave', () => { if (this.pending === 0) this.cancel(); });
         restore.addEventListener('click', () => this.expand(null));
         centre.querySelector('#panesClose').addEventListener('click', () => this.close());
+        // The pointer off the window, from the centre's buttons or a border
+        // (Shafer, 2026-12-21): all four at quarters; from a pane, the pane
+        // says so (watchPointer())
+        el.addEventListener('mouseout', e => { if (!e.relatedTarget) this.aim(0); });
         this.el = el;
         this.expanded = null;
         // the whole screen where the browser allows it (GasEngineR's frame
@@ -546,5 +554,12 @@ const Panes = {
         };
         document.addEventListener('pointermove', say, { passive: true });
         document.addEventListener('pointerdown', say, { passive: true });
+        // The pointer leaving this page: off the window, or into another pane
+        // or the hub's centre, which then says where it is
+        document.addEventListener('mouseout', e => {
+            if (e.relatedTarget) return;
+            last = 0;
+            try { hub.postMessage({ type: 'stanpumpR-viewer-pointer', out: true }, location.origin); } catch (err) { /* the hub is gone */ }
+        });
     }
 };

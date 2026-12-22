@@ -1166,6 +1166,21 @@ DEFAULT_CONFIG <- list(
   self_test = FALSE
 )
 
+# Which of the package's apps a deployment runs (R/standalone-apps.R).  A host
+# that runs the repository's root app.R whatever entry point it is pointed at
+# -- Posit Connect Cloud does -- selects among them with this content
+# environment variable; one that runs the file it is pointed at, as
+# shinyapps.io does, needs none and sets none.
+#
+# It is deliberately not a config.yml setting: it is read before any config
+# is, and configFromEnvironment() reads only the names CONFIG_ENV_SETTINGS
+# lists, so it passes that by untouched.
+STANPUMPR_APP_ENV <- "STANPUMPR_APP"
+STANPUMPR_APPS <- c(stanpumpr = "run_app",
+                    gasengine = "run_gas_app",
+                    tdmengine = "run_tdm_app")
+STANPUMPR_APP_DEFAULT <- "stanpumpr"
+
 # The button that ends the session on purpose, for the black-box UI audit
 # (R/self-test.R; Steven L. Shafer, 2026-12-10).  The label says what it does
 # in the two words a user would need, and names the audit, so that nobody who
@@ -1340,7 +1355,14 @@ PK_MULTIPLIER_LIMIT <- BAYES_FACTOR_LIMIT
 # The scales a source may print a between-patient variability on
 # (inst/extdata/pkVariability.csv).  The scale is READ from the source, never
 # assumed: a paper may print omega, omega squared or a per cent CV under
-# headings that do not distinguish them.
+# headings that do not distinguish them.  "cv_percent" is the exact log-normal
+# coefficient of variation, 100 sqrt(exp(omega^2) - 1), which bayesianSD()
+# inverts; a source that prints 100 omega instead and calls it %CV, as many do
+# without saying so, gives a larger omega, by an amount that GROWS WITH THE CV:
+# 1.5% at a CV of 25, 4.8% at 45, 17.5% at 92 (R/pkVariability.R tabulates it,
+# and says which direction those figures are in; the reverse reading is larger).
+# So that residual ambiguity is tolerated for a modest CV and is not small for a
+# large one; omega against omega squared, a factor of two, is never tolerated.
 PK_VARIABILITY_SCALES <- c("cv_percent", "omega_sd", "omega_variance")
 # The verification values that mean the source itself was read, so the row may
 # be used (pkVariabilityOmega()); anything else is recorded and not used, as in
