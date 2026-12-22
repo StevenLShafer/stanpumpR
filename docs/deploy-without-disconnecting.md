@@ -299,6 +299,94 @@ AND on Connect Cloud, so moving hosts fixes nothing here by itself.
 Charles was replied to on 2026-12-13, framed as the scheme working with one
 sentence of it needing a change, not as an objection.
 
+## The nightly deploy, built 2026-12-22
+
+**It is the platform's own scheduler, not a workflow.** Posit Connect Cloud has
+a Schedule tab on each content item (Settings -> Schedule): an Enable toggle, a
+time zone, Repeat (Monthly / Weekly / Daily / Hourly / Does not repeat), Every,
+At, Skip weekends, and a "Next automatic publish time" readout. It builds a
+cron in the chosen time zone. It was found while costing the alternative, and
+it removed the alternative:
+
+- a GitHub Actions nightly would have needed a Connect Cloud client credential
+  (created at `login.posit.cloud/identity/credentials`, the secret shown once)
+  that nobody had asked for and that this session had no standing to create;
+- it would have run `rsconnect::deployApp(appId = <Content ID>)`, a CLIENT
+  deploy of an uploaded bundle, and **whether that converts a git-backed
+  content item into a bundle-uploaded one is undocumented** --- which is the
+  one thing that would have been discovered in production;
+- a GitHub cron fires in UTC, so 11pm Pacific would drift an hour twice a year
+  unless the workflow computed the offset itself. The platform's scheduler is
+  timezone-aware and does not.
+
+So nothing was built. Three settings pages were filled in.
+
+**What is set**, each confirmed by reloading the page and finding Save greyed
+out with the next-publish readout filled:
+
+| content | time (America/Los_Angeles) | content ID |
+| --- | --- | --- |
+| stanpumpR (production) | 11:00 PM daily | `01a28147-3df5-917d-af5b-0d3ac20ea79d` |
+| GasEngineR | 11:15 PM daily | `01a286c7-d54d-a4af-cbe6-fedacaa13662` |
+| TDMEngineR | 11:30 PM daily | `01a29b02-1acd-eda4-ac98-809c9dfd9906` |
+
+Skip weekends is unchecked on all three. **The stagger is a judgement, not a
+measurement**: whether Connect Cloud serialises builds across an account is
+undocumented and was not tested, and fifteen minutes is cheap insurance that
+stanpumpR --- the only one of the three with users --- is not queued behind two
+apps that have none. All three times are inside the quiet band the evidence
+picks out.
+
+**The hour is measured.** `measure-usage.yaml` was run over 90 days on
+2026-12-21 (run 50963480958, 7m29s), reading shinyapps.io's own metrics:
+
+- 2161 hours in the window, **1883 of them (87%) with use**, counted by
+  connections;
+- **the quietest hours of the day were 05:00, 06:00 and 07:00 UTC**;
+- 468 production restarts, all 468 measured, **444 of them (95%) landing in an
+  hour that had users**.
+
+05:00-07:00 UTC is 9pm to midnight Pacific. 11pm Pacific is 07:00 UTC under PST
+and 06:00 UTC under PDT, so it sits inside the quiet band in both halves of the
+year, which no fixed UTC hour does. **Going later would be worse**, not better:
+2am Pacific is 09:00-10:00 UTC, outside it.
+
+The 95% here and the 96% above are two windows, not a correction: the figure
+above is 30 days, this one 90.
+
+**What it does not do, stated plainly: it does not wait for the app to be
+idle.** Connect Cloud publishes no live-usage signal. Its Content Usage page
+carries historical charts, concurrent connections among them, with a CSV
+export, but it is a dashboard: no API, nothing live. Account Usage is
+historical too, `usage.html` is billing, and `visitor_information.html` is
+request headers read inside a running app. So the hour is evidence-chosen and
+the publish fires whether or not somebody is mid-session. On the measurements
+above that is the best available, and it is not the thing that was asked for.
+
+**What stays off.** Auto-publish on push is off on every content item and the
+Actions variable `DEPLOY_ON_PUSH` is unset, so a merge to master still deploys
+nothing anywhere. The shinyapps.io production deploy is still by hand. The
+nightly publish takes master as it stands at 11pm, with no staging step and no
+soak.
+
+**A content item with auto-publish off and no schedule never updates again.**
+That is not hypothetical: GasEngineR and TDMEngineR were in exactly that state
+from the moment they were created until 2026-12-22, frozen at the code they
+were first published with, and it was found only by opening their Schedule tabs
+to set this. Open the Schedule tab of any new content item.
+
+**Two traps on that settings page**, both met while setting it:
+
+- the **Repeat** control is a filtering combobox, so setting its text to
+  "Daily" leaves the form on Monthly until the "Daily" option under it is
+  clicked --- the "Every (month)" and "Day" fields are the tell;
+- the **At** control is an `<input type="time">`, so it takes "23:00" and is
+  silently cleared by "11:00 PM".
+
+And the rule that has already cost this migration twice: **a Connect Cloud
+settings page persists only what is saved from that page.** Navigating away
+discards it, with no warning.
+
 ## Open, for Steven L. Shafer
 
 - `[decision]` Whether to adopt his own daily promotion -- master to
@@ -306,4 +394,9 @@ sentence of it needing a change, not as an objection.
   hour -- once the Connect Cloud move settles. It is the smaller change, and
   independent of the scheme now declined. The measurements that argue for it
   are above: 550 merges in 30 days, 96% of production restarts landing in an
-  hour that had use.
+  hour that had use. **Half of it is now built** (the section above): the live
+  address does publish once a day at a quiet hour. What is NOT built is
+  the staging half --- nothing promotes master to `stanpumpR_test` on
+  merge, and nothing soaks there before the nightly publish, so the
+  nightly publish takes master exactly as it stands at 11pm. Whether to
+  add that step is still his.
