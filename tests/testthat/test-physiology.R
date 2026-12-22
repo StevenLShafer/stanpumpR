@@ -1027,6 +1027,8 @@ test_that("a metabolite-only row scales the metabolite and leaves the parent alo
   # metabolite itself
   expect_equal(physiologyRow("tenofovir")$fraction_renal, 1)
   expect_equal(physiologyRow("tenofovir")$verification, "read_full_text")
+})
+
 test_that("intravenous amiodarone is wholly hepatic and capacity limited (2026-12-17)", {
   cl <- function(...) getDrugPK("amiodaroneIV", 70, 170, 35, "male", ...)$PK[[1]]$cl1
   r <- physiologyRow("amiodaroneIV")
