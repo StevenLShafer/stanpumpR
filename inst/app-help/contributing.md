@@ -25,7 +25,7 @@ Some models need more, all described in `docs/adding-a-drug.md`:
 
 ## Adding an event-dependent model
 
-Return a named list of parameter sets, one per clinical event the model distinguishes, and list the event names in the function's `events` vector; the names must match `inst/extdata/eventDefaults.csv` with spaces removed. See [Events that change the kinetics](help:models/pk-events) and `R/drugs_dexmedetomidine.R`.
+Return a named list of parameter sets, one per clinical event the model distinguishes, and list the event names in the function's `events` vector; the names must match `inst/extdata/eventDefaults.csv` with spaces removed. A model whose event empties the central compartment rather than changing a parameter — a reversal the source itself modelled — declares a `neutralization` block instead. See [Events that change the kinetics](help:models/pk-events), `R/drugs_dexmedetomidine.R` and `R/drugs_heparin.R`.
 
 ## Adding a teaching scenario
 
