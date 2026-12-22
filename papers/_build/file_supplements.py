@@ -33,6 +33,7 @@ Usage: python file_supplements.py [--dry-run]
 import csv, datetime, hashlib, io, json, os, re, shutil, subprocess, sys, zipfile
 from ncbi import norm
 from recycle import recycle
+import pdf_cache
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ARCHIVE = os.path.dirname(HERE)
@@ -148,11 +149,8 @@ EXTS = {".pdf", ".doc", ".docx", ".csv", ".txt", ".xls", ".xlsx", ".zip", ".tif"
 
 
 def sha(p):
-    h = hashlib.sha256()
-    with open(p, "rb") as f:
-        for b in iter(lambda: f.read(1 << 20), b""):
-            h.update(b)
-    return h.hexdigest()
+    # Archived files go through pdf_cache.py: an unchanged one is not read again (2026-12-16).
+    return pdf_cache.sha256(p)
 
 
 def base_name(name):
@@ -414,6 +412,7 @@ for root, dirs, files in os.walk(DOWNLOADS):
             continue
         if not dry:
             shutil.copy2(path, dst)
+            pdf_cache.forget(dst)
             arch_sha[sha(dst)] = dst_name
             recycle_original(path, dst_name)
             log.append({"from": path, "to": dst_name, "pmid": r.get("pmid"), "doi": r.get("doi"), "how": how})

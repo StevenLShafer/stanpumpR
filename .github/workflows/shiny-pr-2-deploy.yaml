@@ -38,6 +38,18 @@ name: Shiny PR 2 Deploy
 permissions:
   contents: read
 
+# If every run of this workflow ends as `startup_failure` with no jobs and no
+# logs, read the annotation on the run page: that is the only place the reason
+# is written (the run's JSON carries no error, /logs answers 404 and the check
+# suite holds no check runs).  An invalid workflow file fails in the same way,
+# so the symptom alone does not say which it is.  Where the annotation names
+# the policy -- "GitHub restricts `pull_request_target` on public repositories
+# by default" -- nothing in this file is wrong and nothing in this file can fix
+# it: GitHub blocks the event unless a repository Actions policy allows it, and
+# has blocked it for this repository since 2026-12-02.  shiny-pr-1-triage.yaml
+# and shiny-pr-3-cleanup.yaml are on the same event and share the same fate.
+# See AGENTS.md, *Deploy*, and
+# https://gh.io/securely-using-pull_request_target#default-policy-for-pull_request_target
 on:
   pull_request_target:
     types: [labeled, synchronize]
@@ -84,7 +96,16 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.event.pull_request.head.sha }}
-          allow-unsafe-pr-checkout: true
+          # No allow-unsafe-pr-checkout here, deliberately.  It is a real input
+          # of the pinned v4.4.0 (action.yml, default false), not the unknown
+          # input it reads as, but it is needed only to check out FORK pull
+          # request code: the action's assertSafePrCheckout returns without
+          # refusing when the head repository's id is the base repository's,
+          # and this job's `if:` already requires head.repo.full_name to be
+          # this repository, so no fork reaches this step.  Setting it true
+          # changed nothing here and would pre-authorise exactly the checkout
+          # that exclusion exists to prevent were the exclusion ever relaxed,
+          # so it was removed (2026-12-17).
           persist-credentials: false
 
       - name: Setup pandoc

@@ -716,3 +716,326 @@ test_that("a scenario writes its laboratory values in the unit the field is in",
   # and the hemoglobin in g/L with its range
   expect_equal(as.numeric(sent$physiology_haemoglobin$max), 200)
 })
+
+# ---- The molar list, drug by drug ----------------------------------------
+#
+# Steven L. Shafer, 2026-12-16: "only if molar units are used somewhere", and
+# "Why ask about any drug category? The math is the same".  The rule is per
+# drug; the two guidelines that establish molar reporting for a table of
+# drugs at once are ILAE 2008 (Patsalos, Table 1) and AGNP 2026 (Hart,
+# Table 5).
+
+iuFormulaWeight <- function(formula) {
+  # IUPAC's conventional atomic weights
+  atomic <- c(C = 12.011, H = 1.008, N = 14.007, O = 15.999, S = 32.06,
+              Cl = 35.45, F = 18.998)
+  parts <- regmatches(formula, gregexpr("[A-Z][a-z]?[0-9]*", formula))[[1]]
+  expect_identical(paste(parts, collapse = ""), formula)
+  sum(vapply(parts, function(p) {
+    element <- sub("[0-9]+$", "", p)
+    n <- suppressWarnings(as.integer(sub("^[A-Z][a-z]?", "", p)))
+    expect_true(element %in% names(atomic), info = formula)
+    atomic[[element]] * (if (is.na(n)) 1 else n)
+  }, numeric(1)))
+}
+
+test_that("every applied weight is its own molecular formula's", {
+  table <- molarWeights()
+  applied <- table[table$status == "applied", ]
+  expect_true(all(nzchar(applied$formula)))
+  for (i in seq_len(nrow(applied))) {
+    calc <- iuFormulaWeight(applied$formula[i])
+    # a salt's weight, the trap the registry guards against, is 5% or more
+    # away; the weights are printed to two decimals, and chloroquine's 319.8
+    # is its model's rounding of 319.88
+    expect_lt(abs(calc / applied$molecular_weight[i] - 1), 1e-3,
+              label = applied$drug[i])
+  }
+})
+
+# Table 5's conversion factors as printed where they do not match the weight
+# of what the panel plots, each read on the page image on 2026-12-16
+IU_AGNP_MISPRINTS <- c(lacosamide = 2.66, buprenorphine = 2.38, fluoxetine = 3.32,
+                       temazepam = 3.19, trazodone = 3.39, noresketamine = 3.84,
+                       amantadineER = 5.98, amitriptyline = 3.80, lorazepam = 3.2,
+                       morphine = 1.50, eslicarbazepine = 3.37)
+
+test_that("each guideline's printed factor agrees with the weight, or is a recorded misprint", {
+  table <- molarWeights()
+  applied <- table[table$status == "applied", ]
+  given <- 1000 / applied$molecular_weight
+  for (i in which(is.finite(applied$ilae_factor)))
+    expect_lte(abs(applied$ilae_factor[i] / given[i] - 1), 0.01, label = applied$drug[i])
+  for (i in which(is.finite(applied$agnp_factor))) {
+    drug <- applied$drug[i]
+    off <- abs(applied$agnp_factor[i] / given[i] - 1)
+    if (drug %in% names(IU_AGNP_MISPRINTS)) {
+      # the weight was not bent to the misprint, and the row says why
+      expect_equal(applied$agnp_factor[i], IU_AGNP_MISPRINTS[[drug]], label = drug)
+      expect_gt(off, 0.01, label = drug)
+      expect_true(nzchar(applied$note[i]), label = drug)
+    } else {
+      expect_lte(off, 0.01, label = drug)
+    }
+  }
+  expect_true(all(names(IU_AGNP_MISPRINTS) %in% applied$drug))
+})
+
+test_that("every library drug the two guidelines name is on the list", {
+  table <- molarWeights()
+  applied <- table$drug[table$status == "applied"]
+  guideline <- c(
+    # ILAE Table 1 and AGNP Table 5's antiseizure drugs
+    "carbamazepine", "clonazepam", "ethosuximide", "gabapentin", "lamotrigine",
+    "levetiracetam", "phenobarbital", "phenytoin", "pregabalin", "tiagabine",
+    "topiramate", "valproate", "zonisamide", "eslicarbazepine", "cenobamate",
+    "lacosamide",
+    # AGNP Table 5's other drugs, and their active metabolites
+    "levodopa", "levodopaIntestinalGel", "levodopaSimon",
+    "levodopaEntacaponeIntestinalGel", "amantadineER", "pimavanserin",
+    "aripiprazole", "dehydroaripiprazole", "clozapine", "norclozapine",
+    "haloperidol", "haloperidolIV", "olanzapine", "quetiapine", "risperidone",
+    "hydroxyrisperidone", "amitriptyline", "nortriptyline", "bupropion",
+    "hydroxybupropion", "citalopram", "escitalopram", "desvenlafaxine",
+    "desvenlafaxineER", "venlafaxine", "duloxetine", "fluoxetine", "norfluoxetine",
+    "mirtazapine", "paroxetine", "sertraline", "trazodone", "alprazolam",
+    "diazepam", "lorazepam", "temazepam", "midazolam", "zolpidem",
+    "diphenhydramine", "esketamine", "noresketamine", "methylphenidate",
+    "methylphenidatePediatric", "modafinil", "mixedAmphetamineSalts",
+    "lisdexamfetamine", "buprenorphine", "methadone", "morphine", "diamorphine")
+  expect_true(all(guideline %in% applied),
+              info = paste(setdiff(guideline, applied), collapse = ", "))
+  # held, and only for the reason a test below gives
+  held <- table[table$drug %in% c("ketamine", "oxycodone"), ]
+  expect_true(all(held$status == "pending_verification"))
+  expect_true(all(grepl("TCI target", held$missing)))
+})
+
+test_that("the antiseizure drugs are in micromol/L, ILAE's unit", {
+  table <- molarWeights()
+  defaults <- getDrugDefaultsGlobal()
+  applied <- table[table$status == "applied", ]
+  ilae <- applied[is.finite(applied$ilae_factor), ]
+  expect_true(all(ilae$molar_unit == "umol/L"))
+  seizure <- applied[applied$drug %in% defaults$Drug[defaults$Category == "Antiseizure"], ]
+  expect_true(all(seizure$molar_unit == "umol/L"))
+  # phenytoin: ILAE's "10-20 mg/L (40-79 micromol/L)"
+  pht <- internationalConcentration("mcg", "phenytoin", TRUE)
+  expect_identical(pht$label, "\u00b5mol/L")
+  expect_equal(c(10, 20) * pht$factor, c(39.64, 79.28), tolerance = 1e-3)
+  # valproate: ILAE's 50-100 mg/L at 6.93
+  vpa <- internationalConcentration("mcg", "valproate", TRUE)
+  expect_equal(c(50, 100) * vpa$factor, c(346.7, 693.4), tolerance = 1e-3)
+})
+
+test_that("a drug whose AGNP range is in ng/mL is shown in nmol/L", {
+  # olanzapine, plotted in ng/mL: 20-40 ng/mL at Table 5's 3.2
+  ola <- internationalConcentration("ng", "olanzapine", TRUE)
+  expect_identical(ola$label, "nmol/L")
+  expect_equal(c(20, 40) * ola$factor, c(64.01, 128.0), tolerance = 1e-3)
+  # midazolam is plotted in mcg/mL, and 0.1 mcg/mL is 307 nmol/L
+  mdz <- internationalConcentration("mcg", "midazolam", TRUE)
+  expect_identical(mdz$label, "nmol/L")
+  expect_equal(0.1 * mdz$factor, 306.97, tolerance = 1e-4)
+  # morphine: by its own weight, not Table 5's morphine sulfate
+  mor <- internationalConcentration("mcg", "morphine", TRUE)
+  expect_equal(mor$factor, 1e6 / 285.34, tolerance = 1e-9)
+})
+
+test_that("no molar drug takes a target in the dose table, which is not converted", {
+  # A TCI target row is typed in the drug's own unit and the dose table is not
+  # converted (docs/international-units.md, section 3.7), so a drug shown in
+  # moles cannot take one: the curve would sit at 4,206 nmol/L where the row
+  # says 1 mcg/mL of ketamine
+  defaults <- getDrugDefaultsGlobal()
+  table <- molarWeights()
+  applied <- table$drug[table$status == "applied"]
+  units <- defaults$Units[match(applied, defaults$Drug)]
+  takesTarget <- applied[grepl("target", units, ignore.case = TRUE)]
+  expect_identical(takesTarget, character(0))
+})
+
+test_that("Suggest Dosing's targets are typed in the units shown", {
+  defaults <- getDrugDefaultsGlobal()
+  # 40 micromol/L of phenytoin is 10.09 mg/L; a blank stays blank, and a
+  # thousands separator is read as the grid reads it
+  out <- suggestTargetsEntered(c("40", "", "1,000", NA), "phenytoin", defaults, TRUE)
+  expect_equal(as.numeric(out[1]), 40 * 252.27 / 1000, tolerance = 1e-9)
+  expect_identical(out[2], "")
+  expect_equal(as.numeric(out[3]), 1000 * 252.27 / 1000, tolerance = 1e-9)
+  expect_true(is.na(out[4]))
+  # what suggestTargets() then reads is the drug's own unit
+  table <- data.frame(Time = c("0", "30"), Target = out[c(1, 3)])
+  read <- suggestTargets(table, 60, REFERENCE_TIME_NONE)
+  expect_equal(read$targets$Target, c(40, 1000) * 252.27 / 1000, tolerance = 1e-9)
+  # off, a relabelled drug, and an unreadable cell: untouched
+  expect_identical(suggestTargetsEntered("40", "phenytoin", defaults, FALSE), "40")
+  expect_identical(suggestTargetsEntered("3", "propofol", defaults, TRUE), "3")
+  expect_identical(suggestTargetsEntered("abc", "phenytoin", defaults, TRUE), "abc")
+})
+
+test_that("Suggest Dosing says the unit its targets are typed in", {
+  shiny::testServer(app_server, {
+    do.call(session$setInputs, iuAppInputs())
+    session$setInputs(targetDrug = "midazolam")
+    expect_match(paste(as.character(output$targetUnitNote$html), collapse = ""),
+                 "Targets in mcg/ml", fixed = TRUE)
+    session$setInputs(internationalUnits = TRUE)
+    expect_match(paste(as.character(output$targetUnitNote$html), collapse = ""),
+                 "Targets in nmol/L", fixed = TRUE)
+    session$setInputs(targetDrug = "propofol")
+    expect_match(paste(as.character(output$targetUnitNote$html), collapse = ""),
+                 "Targets in mg/L", fixed = TRUE)
+  })
+})
+
+test_that("the Drug Thresholds dialog says its thresholds stay in each drug's unit", {
+  ticked <- as.character(drugThresholdsModal(TRUE, FALSE, international = TRUE))
+  expect_true(grepl("each drug's own unit", ticked, fixed = TRUE))
+  expect_false(grepl("each drug's own unit",
+                     as.character(drugThresholdsModal(TRUE, FALSE)), fixed = TRUE))
+})
+
+test_that("the % MEAC overlay sits on a morphine panel drawn in nmol/L", {
+  local_mocked_bindings(outputComments = function(...) {})
+  defaults <- getDrugDefaultsGlobal(FALSE)
+  dt <- data.frame(Drug = "morphine", Time = 0, Dose = 10, Units = "mg")
+  events <- data.frame(Time = numeric(0), Event = character(0))
+  drugs <- suppressMessages(processdoseTable(
+    dt, events, recalculatePK(NULL, defaults, dt, 40, 70, 170, "male"), 240, FALSE))
+  p <- simulationPlot(drugs = drugs, events = events, drugDefaults = defaults,
+                      eventDefaults = getEventDefaults(), xBreaks = seq(0, 240, 40),
+                      plasmaLinetype = "blank", plotMEACOverlay = TRUE,
+                      international = TRUE)
+  built <- ggplot2::ggplot_build(p$plotObject)
+  layout <- built$layout$layout
+  k <- grep("^morphine\n", as.character(layout$Wrap))
+  expect_length(k, 1)
+  expect_match(as.character(layout$Wrap[k]), "nmol/L", fixed = TRUE)
+  limits <- built$layout$panel_scales_y[[layout$SCALE_Y[k]]]$get_limits()
+  # the overlay's line, mapped onto the converted panel: within its height
+  overlay <- NULL
+  for (layer in rev(p$plotObject$layers)) {
+    d <- layer$data
+    if (is.data.frame(d) && all(c("Drug", "Time", "Y", "Wrap") %in% names(d)) &&
+        is.null(layer$mapping$colour)) { overlay <- d; break }
+  }
+  expect_false(is.null(overlay))
+  y <- overlay$Y[overlay$Drug == "morphine"]
+  expect_true(length(y) > 0)
+  expect_true(all(y >= limits[1] - 1e-9 & y <= limits[2] + 1e-9))
+  # and the curve itself is in nmol/L: 3,505 per mcg/mL
+  curve <- p$plotResults[p$plotResults$Drug == "morphine" &
+                           p$plotResults$Site == "Effect Site", ]
+  raw <- drugs$morphine$results
+  raw <- raw[raw$Site == "Effect Site", ]
+  expect_gt(nrow(curve), 0)
+  expect_equal(max(curve$Y), max(raw$Y) * 1e6 / 285.34, tolerance = 1e-2)
+})
+
+# --- Devin's review of PR 1354 ---------------------------------------------------
+
+test_that("the hover factor is the panel's, and only where the title shows the converted unit", {
+  expect_equal(internationalHoverFactor("mcg", "morphine", "nmol/L", TRUE), 1e6 / 285.34,
+               tolerance = 1e-6)
+  # the box off, a relabelled drug, a normalized or depot panel: nothing moves
+  expect_identical(internationalHoverFactor("mcg", "morphine", "nmol/L", FALSE), 1)
+  expect_identical(internationalHoverFactor("mcg", "propofol", "mg/L", TRUE), 1)
+  expect_identical(internationalHoverFactor("mcg", "morphine", "% Peak Cp", TRUE), 1)
+  expect_identical(internationalHoverFactor("mcg", "morphine", "mg", TRUE), 1)
+  # fibrinogen's mg/dL is shown in g/L, a hundredth
+  expect_identical(internationalHoverFactor("mgdL", "fibrinogen", "g/L", TRUE), 0.01)
+})
+
+test_that("a molar drug's hover reads what its panel draws", {
+  shiny::testServer(app_server, {
+    do.call(session$setInputs, iuAppInputs(maximum = "240", internationalUnits = TRUE))
+    session$env$setDoseTable(
+      data.frame(Drug = c("morphine", "propofol"), Time = "0", Dose = c("10", "100"),
+                 Units = "mg", stringsAsFactors = FALSE),
+      timeFormat("minutes", "relative"))
+    session$flushReact()
+    shown <- plotResultsReactive()
+    hoverAt <- function(drug, x) {
+      wrap <- as.character(shown$Wrap[shown$Drug == drug])[1]
+      text <- xy_str(list(x = x, y = 1, panelvar1 = wrap))
+      list(wrap = wrap, text = text,
+           value = as.numeric(sub("^.*C[ep]: ([^ ]+) .*$", "\\1", text)))
+    }
+    raw <- function(drug, x) hoverConcentration(drugs()[[drug]]$results, x)$value
+    m <- hoverAt("morphine", 60)
+    expect_match(m$wrap, "nmol/L", fixed = TRUE)
+    expect_match(m$text, "nmol/L", fixed = TRUE)
+    # the number is the molar one, as the curve under the pointer
+    expect_equal(m$value, signif(raw("morphine", 60) * 1e6 / 285.34, 2))
+    curve <- shown[shown$Drug == "morphine" & shown$Site == "Effect Site", ]
+    expect_equal(m$value, signif(stats::approx(curve$Time, curve$Y, 60)$y, 2),
+                 tolerance = 0.05)
+    # a relabelled drug's number does not move
+    p <- hoverAt("propofol", 60)
+    expect_match(p$text, "mg/L", fixed = TRUE)
+    expect_equal(p$value, signif(raw("propofol", 60), 2))
+    # under normalization the per cent is read as it is
+    session$setInputs(normalization = "Peak plasma")
+    session$flushReact()
+    shown <- plotResultsReactive()
+    n <- hoverAt("morphine", 60)
+    expect_equal(n$value, signif(hoverConcentration(drugs()$morphine$results, 60,
+                                                    "Peak plasma")$value, 2))
+  })
+})
+
+test_that("a Drug Library unit switch leaves a molar drug's measured levels where they are", {
+  # the factors alone: a molar drug's shown unit is nmol/L either way
+  current <- getDrugDefaultsGlobal(FALSE)
+  new <- current
+  new$Concentration.Units[new$Drug %in% c("midazolam", "propofol")] <- "ng"
+  factors <- c(midazolam = 1000, propofol = 1000)
+  expect_identical(internationalLevelFactors(factors, current, new, FALSE), factors)
+  expect_equal(internationalLevelFactors(factors, current, new, TRUE), c(propofol = 1000))
+  cells <- function(x) lapply(seq_len(nrow(x)), function(i)
+    lapply(x[i, ], function(v) if (is.na(v)) "" else as.character(v)))
+  for (international in c(TRUE, FALSE)) {
+    shiny::testServer(app_server, {
+      do.call(session$setInputs, iuAppInputs(maximum = "240"))
+      # ticked as the user ticks it, so that unitsShown() follows the box
+      # (an observer with ignoreInit = TRUE, which a value set with the
+      # first inputs would not reach)
+      session$setInputs(internationalUnits = international)
+      session$env$setDoseTable(
+        data.frame(Drug = c("midazolam", "propofol"), Time = "0", Dose = c("5", "100"),
+                   Units = "mg", stringsAsFactors = FALSE),
+        timeFormat("minutes", "relative"))
+      session$flushReact()
+      expect_identical(shiny::isolate(unitsShown()), international)
+      bayes$rows(list(rows = data.frame(Drug = c("midazolam", "propofol"), Time = "30",
+                                        Concentration = c("300", "2"), stringsAsFactors = FALSE),
+                      format = timeFormat("minutes", "relative")))
+      # the concentration a level stands for, in the drug's own unit
+      physical <- function(value, drug, defaults)
+        concentrationEntered(as.numeric(value), drug, defaults, international)
+      beforeMidazolam <- physical(300, "midazolam", drugDefaults())
+      beforePropofol <- physical(2, "propofol", drugDefaults())
+      grid <- drugLibraryGridData(drugDefaults())
+      grid$Concentration.Units[grid$Drug %in% c("midazolam", "propofol")] <- "ng"
+      session$setInputs(editDrugsHTML = tableGridInputValue(cells(grid)), drugEditsOK = 1)
+      session$flushReact()
+      expect_identical(drugDefaults()$Concentration.Units[drugDefaults()$Drug == "midazolam"], "ng")
+      levels <- shiny::isolate(bayes$rows())$rows
+      shownMidazolam <- if (international) "300" else "300000"
+      expect_identical(levels$Concentration[levels$Drug == "midazolam"], shownMidazolam,
+                       info = international)
+      # a relabelled drug moves with the library either way (mg/L to ug/L)
+      expect_identical(levels$Concentration[levels$Drug == "propofol"], "2000",
+                       info = international)
+      # and what the fit reads is the same physical concentration, in the
+      # drug's new unit (a thousandfold number for a thousandfold unit)
+      expect_equal(physical(levels$Concentration[levels$Drug == "midazolam"], "midazolam",
+                            drugDefaults()),
+                   1000 * beforeMidazolam, tolerance = 1e-9, info = international)
+      expect_equal(physical(levels$Concentration[levels$Drug == "propofol"], "propofol",
+                            drugDefaults()),
+                   1000 * beforePropofol, tolerance = 1e-9, info = international)
+    })
+  }
+})

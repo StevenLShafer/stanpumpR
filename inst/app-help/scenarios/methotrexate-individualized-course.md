@@ -6,7 +6,7 @@ Each child in that study had methotrexate drawn at 1 and 6 hours after the start
 
 The exposure was the **area under the curve (AUC) of the course**. The paper does not say over what time the area was taken; the scenario, and the tool, take it from the start of the infusion until the drug is gone. The range was **580 to 950 µM·hour**, the 50th to 90th percentile of children on the conventional dose. The aim, when a dose was changed, was **800 µM·hour**. Children with B-lineage ALL whose dose was individualized fared better: continuous complete remission at five years was 76%, against 66% on the conventional dose.
 
-This boy's levels are **8.0 µM at 1 hour and 18 µM at 6 hours**. The scenario puts them in the **Bayesian Updating** panel as 3.64 and 8.18 mcg/mL, since methotrexate is plotted in mcg/mL (1 µM = 0.4544 mcg/mL).
+This boy's levels are **8.0 µM at 1 hour and 18 µM at 6 hours**. The scenario puts them in the **Therapeutic Drug Monitoring** panel as 3.64 and 8.18 mcg/mL, since methotrexate is plotted in mcg/mL (1 µM = 0.4544 mcg/mL).
 - The model's typical child of his size would be at 8.6 and 23.5 µM. His lower 6-hour level says he clears methotrexate faster than the model expects.
 - The update puts his clearance at **1.21 times the model's**: 106 mL/min/m², against the model's 87 for a child his size. Evans's 1998 cohort averaged 103 mL/min/m², with a coefficient of variation of 26%.
 - On the conventional dose, that clearance gives an AUC of about **521 µM·hour**, below the range. In the 1998 study this boy's rate would have been raised at 8 hours.

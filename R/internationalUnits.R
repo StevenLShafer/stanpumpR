@@ -62,6 +62,15 @@ INTERNATIONAL_UNITS_INPUT <- "internationalUnits"
 #' @keywords internal
 INTERNATIONAL_UNITS_LABEL <- "Units used outside the United States"
 
+#' What the Drug Thresholds dialog says while the box is ticked
+#'
+#' A threshold is stored and read back in the library's unit, and the dialog
+#' is not converted (docs/international-units.md, section 3.7).
+#' @keywords internal
+INTERNATIONAL_THRESHOLDS_NOTE <- paste(
+  "Thresholds are in each drug's own unit (mcg/mL, ng/mL), as the Drug Library",
+  "lists it, not in the units the plot shows outside the United States.")
+
 #' Whether the units used outside the United States are asked for
 #'
 #' Reads an untrusted value (a checkbox, a link's input, a scenario's option)
@@ -760,6 +769,37 @@ concentrationEntered <- function(value, drug, drugDefaults, international = FALS
   value / factor
 }
 
+#' Suggest Dosing's targets, typed in the units shown, in the drug's own
+#'
+#' The dialog names the unit its targets are typed in, the plot's for the drug
+#' chosen; \code{suggest()} reads the drug's own.  Only a cell that reads as a
+#' number is converted, and it is written back as text, as the grid sent it;
+#' a blank or unreadable cell is left for \code{suggestTargets()} to judge as
+#' it always has.  Nothing changes with the box off or for a drug whose unit
+#' was only relabelled.
+#' @param target the grid's Target column, as text
+#' @param drug the drug chosen
+#' @param drugDefaults the drug library
+#' @param international TRUE while the units used outside the United States
+#'   are shown
+#' @returns the column, as text
+#' @keywords internal
+suggestTargetsEntered <- function(target, drug, drugDefaults, international = FALSE)
+{
+  target <- as.character(target)
+  f <- concentrationFactor(drug, drugDefaults, international)
+  if (f == 1 || length(target) == 0) return(target)
+  # Read as suggestTargets() reads it, a thousands separator included ("1,234"
+  # left as text was read in the drug's own unit)
+  blank <- is.na(target) | !nzchar(trimws(target))
+  value <- rep(NA_real_, length(target))
+  value[!blank] <- suppressWarnings(as.numeric(
+    vapply(target[!blank], validateDose, character(1), USE.NAMES = FALSE)))
+  typed <- !blank & is.finite(value)
+  target[typed] <- as.character(signif(value[typed] / f, 12))
+  target
+}
+
 #' The factor between a drug's own concentration unit and the one shown
 #'
 #' One number: the plotted value times this is what is shown, and what is
@@ -775,6 +815,58 @@ concentrationFactor <- function(drug, drugDefaults, international = FALSE)
   units <- as.character(drugDefaults$Concentration.Units[match(drug, drugDefaults$Drug)])[1]
   f <- internationalConcentration(units, drug, TRUE)$factor
   if (!is.finite(f) || f <= 0) 1 else f
+}
+
+#' The factor a hover reading takes to match its panel
+#'
+#' The hover reads a drug's own simulated series, which is in the drug's own
+#' unit, and takes the unit from the panel's title, which
+#' \code{internationalizePanels()} converted with the series drawn.  So the
+#' number is converted by the same factor, and only where the title carries
+#' the unit this file converts it to: a panel the conversion left alone (a
+#' depot's amount, a normalized panel) keeps its number (Devin's review of
+#' PR 1354: a morphine level of 0.01 mcg/mL was drawn at 35 nmol/L and read
+#' out as "0.01 nmol/L").
+#' @param units the drug's own concentration unit (\code{Concentration.Units})
+#' @param drug the drug's name
+#' @param shown the unit the panel's title shows
+#' @param international TRUE while the units used outside the United States
+#'   are shown
+#' @keywords internal
+internationalHoverFactor <- function(units, drug, shown, international = FALSE)
+{
+  if (!isTRUE(international)) return(1)
+  conv <- internationalConcentration(units, drug, TRUE)
+  if (!identical(conv$label, as.character(shown)[1])) return(1)
+  if (!is.finite(conv$factor) || conv$factor <= 0) 1 else conv$factor
+}
+
+#' The factors a Drug Library unit switch converts the measured levels by
+#'
+#' A drug moved between mcg and ng has its range, MEAC, threshold and TCI
+#' targets converted by \code{factors}, which are in its own units.  The
+#' measured levels are held in the units shown, so they move by that factor
+#' times the change in the factor shown: a relabelled drug's shown unit
+#' follows the library's (mg/L to \eqn{\mu}g/L), and its levels move by the
+#' library's factor, while a molar drug is shown in the same nmol/L either
+#' way, and its levels do not move at all (Devin's review of PR 1354: a
+#' midazolam level of 300 nmol/L became 300,000).  A factor that comes to 1
+#' is left out, so that a level which does not move is not written again.
+#' @param factors the library's factors, named by drug
+#' @param current the drug library before the switch
+#' @param new the drug library after it
+#' @param international TRUE while the measured levels are held in the units
+#'   used outside the United States (\code{unitsShown()})
+#' @returns the factors for the measured levels, named by drug
+#' @keywords internal
+internationalLevelFactors <- function(factors, current, new, international = FALSE)
+{
+  if (!isTRUE(international) || length(factors) == 0) return(factors)
+  drugs <- names(factors)
+  out <- vapply(drugs, function(drug)
+    factors[[drug]] * concentrationFactor(drug, new, TRUE) /
+      concentrationFactor(drug, current, TRUE), numeric(1))
+  out[abs(out - 1) >= 1e-9]
 }
 
 #' The unit a drug's measured concentration is entered in

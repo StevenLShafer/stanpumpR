@@ -78,4 +78,11 @@ __pycache__/
 # bundle_repo.py writes its backups and lock beside the archive; running it or its
 # tests from the CHECKOUT makes papers/_backup here instead, which must never be committed.
 papers/_backup/
+
+# pdf_cache.py keeps what it knows about each PDF beside the script; run from the CHECKOUT
+# it would write that file here, and it names every archived paper.
+papers/_build/pdf_stat_cache.json
 tests/testthat/_problems/
+
+# never commit a key
+.env

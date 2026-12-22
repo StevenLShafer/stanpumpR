@@ -1166,6 +1166,21 @@ DEFAULT_CONFIG <- list(
   self_test = FALSE
 )
 
+# Which of the package's apps a deployment runs (R/standalone-apps.R).  A host
+# that runs the repository's root app.R whatever entry point it is pointed at
+# -- Posit Connect Cloud does -- selects among them with this content
+# environment variable; one that runs the file it is pointed at, as
+# shinyapps.io does, needs none and sets none.
+#
+# It is deliberately not a config.yml setting: it is read before any config
+# is, and configFromEnvironment() reads only the names CONFIG_ENV_SETTINGS
+# lists, so it passes that by untouched.
+STANPUMPR_APP_ENV <- "STANPUMPR_APP"
+STANPUMPR_APPS <- c(stanpumpr = "run_app",
+                    gasengine = "run_gas_app",
+                    tdmengine = "run_tdm_app")
+STANPUMPR_APP_DEFAULT <- "stanpumpr"
+
 # The button that ends the session on purpose, for the black-box UI audit
 # (R/self-test.R; Steven L. Shafer, 2026-12-10).  The label says what it does
 # in the two words a user would need, and names the audit, so that nobody who
@@ -1337,6 +1352,59 @@ BAYES_FACTOR_LIMIT <- 20
 # Bayesian update's search goes, 20 times either way
 PK_MULTIPLIER_PARAMETERS <- c("v1", "v2", "v3", "cl1", "cl2", "cl3")
 PK_MULTIPLIER_LIMIT <- BAYES_FACTOR_LIMIT
+# The scales a source may print a between-patient variability on
+# (inst/extdata/pkVariability.csv).  The scale is READ from the source, never
+# assumed: a paper may print omega, omega squared or a per cent CV under
+# headings that do not distinguish them.  "cv_percent" is the exact log-normal
+# coefficient of variation, 100 sqrt(exp(omega^2) - 1), which bayesianSD()
+# inverts; a source that prints 100 omega instead and calls it %CV, as many do
+# without saying so, gives a larger omega, by an amount that GROWS WITH THE CV:
+# 1.5% at a CV of 25, 4.8% at 45, 17.5% at 92 (R/pkVariability.R tabulates it,
+# and says which direction those figures are in; the reverse reading is larger).
+# So that residual ambiguity is tolerated for a modest CV and is not small for a
+# large one; omega against omega squared, a factor of two, is never tolerated.
+PK_VARIABILITY_SCALES <- c("cv_percent", "omega_sd", "omega_variance")
+# The verification values that mean the source itself was read, so the row may
+# be used (pkVariabilityOmega()); anything else is recorded and not used, as in
+# therapeuticRanges.csv and pregnancyRegistry.csv
+PK_VARIABILITY_READ <- c("read_full_text", "read_abstract")
+# Probability of target attainment (R/targetAttainment.R).  The samples are a
+# compromise: the standard error of a probability near 0.95 is
+# sqrt(0.95 x 0.05 / n), so 400 samples give about 1.1 percentage points, which
+# is finer than the number is displayed to, and each sample costs a PK rebuild
+# and a simulation, measured at 0.067 s for cefazolin over an 8-hour plot, so
+# 400 is about 27 s.
+TARGET_ATTAINMENT_SAMPLES <- 400L
+# The times a probability is reported at, where the caller names none: even
+# steps over the simulation, fine enough that the time a redose is prompted at
+# is read to better than a minute over an ordinary operating day
+TARGET_ATTAINMENT_TIMES <- 200L
+# Fixed, so that the same patient and regimen always give the same probability:
+# a figure that moved between two identical redraws would read as a defect.
+TARGET_ATTAINMENT_SEED <- 20261217L
+# The probability a prophylactic regimen is held to, and so the level at which
+# a redose is prompted (Steven L. Shafer, 2026-12-17: "to have a 95% probability
+# of continuously remaining above the MIC for Staph Aureus")
+TARGET_ATTAINMENT_PROBABILITY <- 0.95
+# The panel's name and units.  A derived panel like % MEAC and % effect: read
+# off the drug's own threshold and its published variability, so it is drawn
+# directly under the drug's own panel and nothing is simulated for the plot
+# that the panel does not simulate for itself.
+TARGET_ATTAINMENT_PANEL <- "target attainment"
+TARGET_ATTAINMENT_UNITS <- "% above threshold"
+# The band drawn on it: from the probability a regimen is held to up to 100%,
+# the "where you want to be" band, as the SpO2 panel's GAS_SPO2_BAND is
+TARGET_ATTAINMENT_BAND <- c(100 * TARGET_ATTAINMENT_PROBABILITY, 100)
+# The times the panel is computed at: fewer than TARGET_ATTAINMENT_TIMES,
+# because every one of them is a row of every sample's output grid and the
+# probability curve is smooth between the dose times, which are kept whatever
+# this is (withOutputTimes() adds them to the drug's own time line)
+TARGET_ATTAINMENT_PANEL_TIMES <- 120L
+# How far the redose prompt rounds the crossing time, minutes.  The crossing is
+# much noisier than the probability -- near it the probability curve is nearly
+# flat, and the same cefazolin regimen gave 183, 215, 191 and 193 minutes at
+# n = 50, 100, 200 and 400 -- so the prompt must not read to the minute.
+TARGET_ATTAINMENT_ROUNDING <- 5
 # The most iterations of the search (bayesianSearch(), about three
 # simulations each); the fits measured take 3 to 8
 BAYES_MAX_ITERATIONS <- 50L
@@ -1349,8 +1417,13 @@ BAYES_JACOBIAN_STEP <- 1e-6
 # eight minutes (Carbon's second UI audit, 2026-11-15, F3).  The fits
 # measured take 1 to 10 seconds.
 BAYES_MAX_SECONDS <- 30
-# The label of the population curve drawn beside the individualized one
+# The label of the population curve drawn beside the individualized one, and
+# the label added to the individualized (posterior) curve in the legend when
+# its population companion is drawn, so the two fits read apart (Steven L.
+# Shafer, 2026-12-16: "add '(individual)' to help clarify the population fit
+# from the individual fit")
 BAYES_PRIOR_LABEL <- "population"
+BAYES_INDIVIDUAL_LABEL <- "individual"
 # How far its colour is mixed towards black or white (alternativeModelColor()):
 # further than the other companions' 0.45, so that a drug with the
 # population line and another companion (Minto or Schnider, "no

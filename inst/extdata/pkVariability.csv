@@ -1,0 +1,6 @@
+drug,parameter,value,scale,printed_as,source,pmid,verification,notes
+cefazolin,cl1,25.6,cv_percent,CL (% CV),Komatsu 2024 Table 3 (version corrected 30 May 2024),38771029,read_full_text,"RSE 22.63%; bootstrap average 25.3, 95% CI 19.9-31.3"
+cefazolin,v1,44.2,cv_percent,Vc (% CV),Komatsu 2024 Table 3 (version corrected 30 May 2024),38771029,read_full_text,"Unbound central volume. RSE 24.9%; bootstrap 44, 95% CI 31.9-54.7"
+cefazolin,cl2,45.2,cv_percent,Q (% CV),Komatsu 2024 Table 3 (version corrected 30 May 2024),38771029,read_full_text,"Unbound intercompartmental clearance. RSE 27.65%; bootstrap 44.3, 95% CI 24.6-57.3"
+cefazolin,v2,20.9,cv_percent,Vp (% CV),Komatsu 2024 Table 3 (version corrected 30 May 2024),38771029,read_full_text,"Unbound peripheral volume. RSE 51.26%; bootstrap 21.1, 95% CI 7.9-32.9: the least precisely estimated of the four, and the one to treat with most caution"
+cefazolin,residual_proportional,20.9,cv_percent,RUVunbound,Komatsu 2024 Table 3 (version corrected 30 May 2024),38771029,read_full_text,"Proportional residual error on the UNBOUND concentration (total 14.1%). Recorded, and deliberately NOT used by targetAttainment(): see R/targetAttainment.R"

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Two sources of variability</title>
+<!--
+  Episode 2.  Ten people, ten bathroom scales, one hundred measurements: the
+  picture that separates the two kinds of variability a population model has
+  to carry.
+
+  Stage 0  the axes
+  Stage 1  the ten true weights
+  Stage 2  every measurement: ten scales for each person
+  Stage 3  between individuals  (interindividual, about 30%)
+  Stage 4  within one individual (intraindividual, about 5%)
+
+  Redrawn from the worked example in Fisher DM and Shafer SL, "Fisher/Shafer
+  NONMEM Workshop: Basic Concepts", pp. 9-10 - stanpumpR's own drawing of the
+  authors' own example, used with Steve Shafer's knowledge as its co-author.
+  The hundred readings are theirs, transcribed from the table on p. 9.
+
+  Everything stays above y = 620.
+-->
+<style>
+  :root { --cardinal: #8C1515; --ink: #121820; --dim: #68747f; --edge: #b9c4d0; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1280px; height: 720px; overflow: hidden; }
+  body {
+    background: #ffffff; color: var(--ink);
+    font-family: 'Public Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+  }
+  .beat { opacity: 0; transition: opacity 560ms ease; }
+  body[data-stage="0"] .b0,
+  body[data-stage="1"] .b0, body[data-stage="1"] .b1,
+  body[data-stage="2"] .b0, body[data-stage="2"] .b1, body[data-stage="2"] .b2,
+  body[data-stage="3"] .b0, body[data-stage="3"] .b1, body[data-stage="3"] .b2, body[data-stage="3"] .b3,
+  body[data-stage="4"] .b0, body[data-stage="4"] .b1, body[data-stage="4"] .b2, body[data-stage="4"] .b3, body[data-stage="4"] .b4
+    { opacity: 1; }
+  #title { position: absolute; left: 96px; top: 40px; font-size: 27px; font-weight: 700; }
+  #title span { color: var(--dim); font-weight: 400; }
+</style>
+
+<div id="title" class="beat b0">Ten people, ten scales each <span>&mdash; one hundred measurements of weight</span></div>
+<svg id="svg" width="1280" height="720" viewBox="0 0 1280 720"></svg>
+
+<script>
+  // The authors' own readings (Basic Concepts, p. 9): true weight, then the
+  // ten scales.  Transcribed, not generated, so the picture is their data.
+  var PEOPLE = [
+    [42,  [44, 44, 43, 40, 40, 42, 43, 42, 38, 47]],
+    [32,  [33, 33, 31, 31, 30, 30, 31, 29, 35, 31]],
+    [62,  [66, 62, 65, 64, 59, 60, 63, 62, 65, 62]],
+    [74,  [79, 74, 74, 81, 71, 78, 74, 77, 67, 76]],
+    [45,  [47, 43, 44, 49, 45, 45, 46, 46, 44, 48]],
+    [52,  [49, 54, 54, 53, 54, 54, 55, 50, 50, 55]],
+    [43,  [45, 44, 47, 46, 43, 41, 46, 43, 41, 43]],
+    [84,  [96, 87, 83, 83, 91, 89, 84, 84, 85, 90]],
+    [105, [93, 98, 109, 110, 101, 106, 114, 99, 112, 99]],
+    [84,  [89, 83, 82, 89, 87, 79, 87, 91, 80, 84]]
+  ];
+
+  var L = 170, R = 1130, TOP = 108, BOT = 500, MAXW = 130;
+  var svg = document.getElementById('svg');
+  var NS = 'http://www.w3.org/2000/svg';
+
+  function y(w) { return BOT - (w / MAXW) * (BOT - TOP); }
+  function x(i) { return L + (i + 0.5) * ((R - L) / PEOPLE.length); }
+
+  function add(tag, attrs, text) {
+    var el = document.createElementNS(NS, tag);
+    for (var k in attrs) el.setAttribute(k, attrs[k]);
+    if (text !== undefined) el.textContent = text;
+    svg.appendChild(el);
+    return el;
+  }
+
+  // Stage 0: the frame.
+  [0, 25, 50, 75, 100, 125].forEach(function (w) {
+    add('line', { x1: L, y1: y(w), x2: R, y2: y(w), stroke: '#eef1f5', 'stroke-width': 1, class: 'beat b0' });
+    add('text', { x: L - 16, y: y(w) + 8, 'text-anchor': 'end', 'font-size': 20, fill: '#68747f', class: 'beat b0' }, w);
+  });
+  add('line', { x1: L, y1: TOP, x2: L, y2: BOT, stroke: '#121820', 'stroke-width': 2, class: 'beat b0' });
+  add('line', { x1: L, y1: BOT, x2: R, y2: BOT, stroke: '#121820', 'stroke-width': 2, class: 'beat b0' });
+  add('text', { x: L - 16, y: TOP - 22, 'text-anchor': 'end', 'font-size': 21, fill: '#121820', 'font-weight': 700, class: 'beat b0' }, 'kg');
+
+  // Stage 2 first, so the crosses sit under the true-weight dots.
+  PEOPLE.forEach(function (p, i) {
+    p[1].forEach(function (w, j) {
+      var dx = ((j % 5) - 2) * 11 + (j < 5 ? -5 : 5);
+      add('path', {
+        d: 'M' + (x(i) + dx - 6) + ' ' + (y(w) - 6) + ' l12 12 M' + (x(i) + dx + 6) + ' ' + (y(w) - 6) + ' l-12 12',
+        stroke: '#8aa0b6', 'stroke-width': 2, 'stroke-linecap': 'round', class: 'beat b2'
+      });
+    });
+  });
+
+  // Stage 1: the true weights.
+  PEOPLE.forEach(function (p, i) {
+    add('circle', { cx: x(i), cy: y(p[0]), r: 8, fill: '#8C1515', class: 'beat b1' });
+  });
+
+  // Stage 3: the spread between people.
+  var lo = y(32), hi = y(105), bx = R + 14;
+  add('path', { d: 'M' + bx + ' ' + hi + ' L' + (bx + 14) + ' ' + hi + ' L' + (bx + 14) + ' ' + lo + ' L' + bx + ' ' + lo,
+                fill: 'none', stroke: '#8C1515', 'stroke-width': 3, class: 'beat b3' });
+  add('text', { x: bx + 24, y: (hi + lo) / 2 - 8, 'font-size': 21, fill: '#8C1515', 'font-weight': 700, class: 'beat b3' }, 'between');
+  add('text', { x: bx + 24, y: (hi + lo) / 2 + 16, 'font-size': 21, fill: '#8C1515', 'font-weight': 700, class: 'beat b3' }, 'people');
+  add('text', { x: L, y: 556, 'font-size': 23, fill: '#8C1515', 'font-weight': 700, class: 'beat b3' }, 'Interindividual: about 30%');
+  add('text', { x: L + 330, y: 556, 'font-size': 23, fill: '#68747f', class: 'beat b3' }, 'biology, not error');
+
+  // Stage 4: the spread within one person.
+  add('ellipse', { cx: x(8), cy: y(104), rx: 52, ry: 40, fill: 'none', stroke: '#1a7f64', 'stroke-width': 3, class: 'beat b4' });
+  add('text', { x: x(8) - 52, y: y(104) - 52, 'text-anchor': 'middle', 'font-size': 21, fill: '#1a7f64', 'font-weight': 700, class: 'beat b4' }, 'within one person');
+  add('text', { x: L, y: 590, 'font-size': 23, fill: '#1a7f64', 'font-weight': 700, class: 'beat b4' }, 'Intraindividual: about 5%');
+  add('text', { x: L + 330, y: 590, 'font-size': 23, fill: '#68747f', class: 'beat b4' }, 'the scales, not the man');
+
+  window.setStage = function (stage) {
+    document.body.dataset.stage = String(stage || 0);
+  };
+  window.setStage(0);
+</script>

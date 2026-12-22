@@ -207,25 +207,49 @@ is a choice for Shafer (section 6).
 | The levels grid's header (`R/tdmEngineApp.R`, `R/bayesian-server.R`) | the drug's unit | the unit shown, and a typed level is converted back |
 | The plot | the drug's unit | as for any plot |
 | Suggest a schedule's target and band (`R/tdm-schedule-server.R`) | the drug's unit | the unit shown; a typed target is converted back, and the result's curve, metric points, levels and target are scaled |
+| Suggest Dosing's targets (`app_server()`, `suggestTargetsEntered()`) | the drug's unit, unlabelled | the dialog names the unit ("Targets in nmol/L"), which follows the drug chosen, and a typed target is converted back before `suggest()` reads it (2026-12-17; until then the column carried no unit and was read in the drug's own whatever the plot showed) |
 | TDMEngineR's creatinine and albumin | mg/dL, g/dL | as in the Patient Profile |
 | Warfarin's INR, heparinCPB's ACT | INR, seconds | nothing: both are dimensionless or already SI |
 
 Ticking the box while measured levels are in the table rescales them through
-the existing `bayes$canRescale()` / `bayes$rescale()` machinery, the same path a
-Drug Library unit switch uses, with a warning if a level would exceed the
-table's ceiling. A level typed under one unit therefore means the same
-concentration under the other.
+the existing `bayes$canRescale()` / `bayes$rescale()` machinery, with a warning
+if a level would exceed the table's ceiling. A level typed under one unit
+therefore means the same concentration under the other.
+
+A **Drug Library unit switch** uses the same two functions, and its factors are
+not the same ones. The library's factor (1000 for mcg to ng) is what the range,
+the MEAC, the threshold and the TCI target rows take, those being in the
+library's own unit; the measured levels are held in the unit SHOWN, so they
+take that factor times the change in the factor shown
+(`internationalLevelFactors()`). For a relabelled drug the shown unit follows
+the library's (mg/L to µg/L) and the two come to the same thing; for a molar
+drug the shown unit is the same nmol/L either way, so its levels do not move at
+all. Devin's review of PR 1354 found that they were moved anyway: a midazolam
+level of 300 nmol/L became 300,000 nmol/L and the fit received a concentration
+a thousandfold too high.
 
 ### 3.7 What is NOT converted, and why
 
 | Surface | Why |
 |---|---|
-| The dose table | A dose is prescribed in mass everywhere — 2 mg of midazolam is 2 mg in Oslo. Only its **TCI target** rows are concentrations, and those are a decision (section 6). |
+| The dose table | A dose is prescribed in mass everywhere — 2 mg of midazolam is 2 mg in Oslo. Only its **TCI target** rows are concentrations, and those are a decision (section 6). Until they are converted, **no drug that takes a target is on the molar list** (ketamine and oxycodone are held for this alone; a test keeps it so). |
 | The Drug Library dialog | It edits the library's own rows, whose units are the library's. |
-| The Drug Thresholds dialog | A threshold is stored in the library's unit and is read back by the engine. |
+| The Drug Thresholds dialog | A threshold is stored in the library's unit and is read back by the engine. While the box is ticked the dialog says so (`INTERNATIONAL_THRESHOLDS_NOTE`). |
 | The workbook and the slide deck | An export is a record of the simulation, in the units it ran in. |
 | The Simulation API and the TCI API | A contract: `/tci/v1` and `inst/apidocs/api.md` fix the unit tokens, and changing what a field means would break every integrator. |
 | The help pages' tables | Documentation of the library, not of a session. |
+
+**The hover reads what its panel draws.** `xy_str()` in `app_server()` takes the
+unit from the panel's title, which `internationalizePanels()` converted, but
+interpolates the drug's own simulated series, which is in the drug's own unit.
+So it converts the number by the same factor, and only where the title carries
+the unit the conversion would have written (`internationalHoverFactor()`): a
+normalized panel, a depot's amount and a pressure panel converted earlier
+elsewhere keep their numbers. The drug's own panel, a companion model drawn in
+it, the V2 and V3 compartment panels, the tolerance panel's "works like" and
+the % effect panel's driving concentration all take it. Devin's review of PR
+1354 found the first of these: a morphine level of 0.01 mcg/mL was drawn at
+35 nmol/L and read out under the pointer as "0.01 nmol/L", 3,505-fold low.
 
 For every drug in kind (1) — which is most of them — those surfaces agree with
 the plot anyway, the number being the same. For a molar drug they do not, and
@@ -261,16 +285,67 @@ A drug therefore reaches `status = "applied"` only when **both** gates pass:
    moiety is the analyte the panel draws.
 2. **There is evidence the drug is actually reported in molar units
    somewhere** — its own label printing both, a laboratory reference range in
-   µmol/L, or an exposure measure stated molar.
+   µmol/L, an exposure measure stated molar, or a guideline saying that
+   laboratories report it so.
 
-The second gate is what kept the list short. The immunosuppressants
-(sirolimus, everolimus), the antipsychotics (quetiapine, olanzapine,
-risperidone, aripiprazole) and the antidepressants are reported in ng/mL
-worldwide — Hart 2026 (the AGNP update, the source of most of their bands)
-gives ng/mL — so showing them molar would be a unit nobody uses. They are
-`pending_verification` rows recording the weight and what is missing.
+**The rule is per drug, never per category** (Steven L. Shafer, 2026-12-16:
+"only if molar units are used somewhere", and "Why ask about any drug
+category? The math is the same, so I don't understand why this would be drug
+specific"). The conversion is the same for every drug; what is drug-specific is
+the weight of the moiety plotted and whether anyone reports that drug molar.
+Two guidelines answer the second question for a whole table of drugs at once:
 
-### Applied today (7 drugs)
+- **The ILAE position paper** (Patsalos 2008, *Epilepsia* 49:1239-76, PMID
+  18397299): its reference ranges are printed in mg/L and µmol/L, "laboratories
+  quoting preferentially molar units" are named (p. 1241), and Table 1 gives
+  each antiseizure drug's factor (µmol/L = F × mg/L).
+- **The AGNP consensus update** (Hart 2026, *Pharmacopsychiatry* 59:166-295,
+  PMID 42392224): a drug "and its active metabolites" are reported "either in
+  mass or molar units", "Laboratories vary in the presentation of their
+  results" (ng/mL, µg/L, µmol/L or nmol/L; pp. 247-248), and Table 5 gives
+  each drug's factor (nmol/L = ng/mL × CF).
+
+Both are in the paper archive with digest cards, and both were read for this on
+2026-12-16. **This corrects what this document said before**: that the
+antipsychotics and antidepressants are reported in ng/mL worldwide. Hart 2026
+recommends mass units, but says plainly that laboratories report both, which is
+what the rule asks.
+
+**A printed factor is a cross-check, never the weight.** The weight is the
+moiety's own, from ChEMBL's record of the parent compound (salt-free) or from
+a label that states the base's weight; `tests/testthat/test-international-units.R`
+holds every applied weight to its own molecular formula within 0.1%. Table 5's
+factors are wrong for eleven of the library's drugs, each read on the page
+image:
+
+| Row | Printed | The weight gives | What happened |
+|---|---|---|---|
+| lacosamide | 2.66 | 4.00 | the same figure as tiagabine's |
+| buprenorphine | 2.38 | 2.14 | |
+| fluoxetine | 3.32 | 3.23 | the digits transposed |
+| temazepam | 3.19 | 3.33 | |
+| trazodone | 3.39 | 2.69 | |
+| norketamine | 3.84 | 4.47 | |
+| amantadine | 5.98 | 6.61 | matches neither the base nor the hydrochloride (5.33) |
+| amitriptyline | 3.80 / 3.60 | 3.60 / 3.80 | the amitriptyline and nortriptyline factors swapped |
+| lorazepam | 3.2 | 3.11 | |
+| morphine sulfate | 1.50 | 3.50 for morphine | the salt's, two morphines to the formula (668.8 gives 1.495) |
+| eslicarbazepine acetate | 3.37 | 3.93 for eslicarbazepine | the prodrug's; the panel plots the active metabolite |
+
+ILAE's Table 1 agrees with every weight within 1%. The test pins each misprint
+at its printed value, so a weight cannot be bent to match one.
+
+**The molar prefix.** An antiseizure drug takes µmol/L, ILAE's unit, even one
+plotted in ng/mL (tiagabine, clonazepam). Any other drug takes the prefix of
+the mass unit its AGNP range is printed in: ng/mL to nmol/L, µg/mL to µmol/L.
+So levodopa is in µmol/L, and midazolam, ketamine's enantiomer, methadone,
+modafinil and morphine, plotted in mcg/mL, are in nmol/L, the unit their
+guideline uses.
+
+### Applied today (70 drugs)
+
+The seven applied first, each settled by a source that prints the drug in both
+units:
 
 | Drug | Analyte | g/mol | Unit | What settles it |
 |---|---|---|---|---|
@@ -281,6 +356,30 @@ gives ng/mL — so showing them molar would be a unit nobody uses. They are
 | paclitaxel | paclitaxel | 853.9 | µmol/L | its exposure measure is the time above 0.05 or 0.1 µmol/L |
 | quinidine | quinidine | 324.43 | µmol/L | the US label prints both: "2 to 6 mg/L (6.2 to 18.5 µmol/L)"; this gives 6.16 to 18.49 |
 | chloroquine | chloroquine | 319.8 | µmol/L | Abd-Rahman 2020's whole-blood EC50 is 0.28 µmol/L (about 90 ng/mL) |
+
+And 63 added on 2026-12-17 from the two guidelines, every drug of the library
+either one names, metabolites included:
+
+- **µmol/L**: the antiseizure drugs phenytoin, valproate, phenobarbital,
+  ethosuximide, lamotrigine, levetiracetam, topiramate, zonisamide, tiagabine,
+  clonazepam, eslicarbazepine, cenobamate and lacosamide; levodopa and its
+  three other models.
+- **nmol/L**: amantadine (ER), pimavanserin; aripiprazole, dehydroaripiprazole,
+  clozapine, norclozapine, haloperidol (and IV), olanzapine, quetiapine,
+  risperidone, 9-hydroxyrisperidone; amitriptyline, nortriptyline, bupropion,
+  hydroxybupropion, citalopram, escitalopram, desvenlafaxine (and ER),
+  venlafaxine, duloxetine, fluoxetine, norfluoxetine, mirtazapine, paroxetine,
+  sertraline, trazodone; alprazolam, diazepam, lorazepam, temazepam,
+  midazolam, zolpidem, diphenhydramine; esketamine, noresketamine;
+  methylphenidate (and pediatric), modafinil, the amphetamines
+  (mixedAmphetamineSalts and lisdexamfetamine, both d-amphetamine);
+  buprenorphine, methadone, morphine and diamorphine.
+
+Each row of `inst/extdata/internationalUnits.csv` names the ChEMBL record or
+label its weight was read in, the guideline page and factor as printed, and
+whether the two agree. No summed range is drawn on any of these panels (the
+sums, risperidone with 9-hydroxyrisperidone and the like, are
+`sum_not_drawn`), so converting each panel by its own moiety's weight is exact.
 
 Every one was checked against its own source's printed figures, and
 `tests/testthat/test-international-units.R` pins each of those comparisons.
@@ -294,28 +393,32 @@ A drug with no applied row keeps its mass unit, relabelled as in kind (1).
 **That is a correct answer, not a gap**: mg/L is what a laboratory outside the
 United States reports for propofol.
 
-### Pending (23 rows)
+### Pending (12 rows)
 
 `inst/extdata/internationalUnits.csv` records each with its candidate weight,
-where that weight was read, and what is still missing. Two groups:
+where that weight was read, and what is still missing:
 
-- **The weight is verified and the convention is not**: quetiapine, olanzapine,
-  risperidone, aripiprazole, sirolimus, everolimus, digoxin (nmol/L is used in
-  some countries; the LANOXIN label gives ng/mL only), busulfan, and the azoles
-  (voriconazole, fluconazole, posaconazole, whose own exposure-response
-  literature is in mg/L). Each needs a source read for that drug reported
+- **Held for the dose table**: ketamine and oxycodone. Both are reported
+  molar (AGNP Table 5) and both take a TCI target row, which is typed in the
+  drug's own unit and not converted (section 3.7).
+- **The weight is verified and the convention is not**: sirolimus,
+  everolimus, digoxin (nmol/L is used in some countries; the LANOXIN label
+  gives ng/mL only), busulfan, acetaminophen and the azoles (voriconazole,
+  fluconazole, posaconazole). Each needs a source read for that drug reported
   molar.
-- **The weight itself is not settled**: phenytoin and metoprolol (the labels
-  state only salts), eslicarbazepine (the acetate's weight for the metabolite's
-  panel), and allopurinol, where `therapeuticRanges.csv` records the row's
-  analyte as **oxypurinol** (Stamp 2011's 100 µmol/L) while the model's name is
-  allopurinol — the molar evidence is there and the analyte is not.
+- **The weight itself is not settled**: metoprolol (the labels state only
+  salts) and allopurinol, where `therapeuticRanges.csv` records the row's
+  analyte as **oxypurinol** (Stamp 2011's 100 µmol/L) while the model's name
+  is allopurinol.
 
-The antiseizure drugs are the most likely next additions: µmol/L is the usual
-unit in Nordic and Dutch laboratories, and the ILAE table (Patsalos 2008) prints
-both units, so lamotrigine, levetiracetam, lacosamide, topiramate, zonisamide,
-cenobamate and valproate each need only a source read and a weight confirmed
-against the analyte.
+Every other drug of the library has not been searched for molar reporting.
+That is the queue, drug by drug, and the likeliest next are the ones a
+clinical chemistry laboratory reports molar outside the United States:
+digoxin (nmol/L), theophylline and caffeine (µmol/L), paracetamol and
+salicylate (µmol/L, mmol/L), and the insulins (pmol/L). The insulins are a
+different conversion, per unit of activity rather than per gram, and each
+analogue has its own (`therapeuticRanges.csv` records insulin degludec's
+source as 1 mcU/mL = 6 pmol/L); the molar path converts mass units only.
 
 No row of `papers/pending-work.csv` was written for these, deliberately: that
 register is keyed by `(pmid, drug)` and names a paper to obtain, and here no
@@ -406,16 +509,28 @@ outline of a moved control is what the reading affects.
 5. **Should a teaching scenario reset the box?** Today it does not: the box is
    a user preference, like Log Y. A scenario whose page quotes mmHg would then
    be read in kPa.
-6. **How far should the molar tier go?** Seven drugs today. The antiseizure
-   drugs are the obvious next group; the antipsychotics and
-   immunosuppressants are deliberately excluded because ng/mL is universal for
-   them.
+6. **How far should the molar tier go?** Settled by Shafer on 2026-12-16:
+   every drug reported molar somewhere, drug by drug. 70 drugs today
+   (section 4); the rest are a queue, each needing a source.
 7. **Should the box be remembered between sessions?** It is in the bookmark,
    so a link carries it, but a new session starts unticked. The illicit-drugs
    checkbox is persistent; this one could be.
 8. **Should a case moved between GasEngineR and stanpumpR carry the box?**
    stanpumpR's own link carries it; the link between the two apps does not
    (section 3.5).
+
+9. **A future update: international units throughout** (Steven L. Shafer,
+   2026-12-16: "we stay with the units that we started with. We are only
+   talking unit changes that will serve clinicians outside of the US. You can
+   mark as a future update to convert entirely to using international units in
+   the future, with graphs and doses adopting to local units. But this is a
+   nice-to-have for the future, not something to break stanpumpR while we are
+   still building it"). Today the library, the engines, the dose table, the
+   bookmarks and the APIs keep the units they started with, and the box
+   changes only what is shown. A later version could let the graphs and the
+   doses (µg for mcg, the TCI target rows, the Drug Library and Drug
+   Thresholds dialogs, the exports) adopt the local units. Not to be started
+   while stanpumpR is still being built.
 
 ## 7. What was looked at and left alone
 
