@@ -61,6 +61,19 @@ Name: `<topic>-rN`, e.g. `gas-engine-r8`. All files under
      into a PR comment headed `## REPORT <auditor>`. This is the only manual step
      and it is one paste into one place, not a file shuffled to a session. If the
      reply is long, GitHub's web "Add file" upload of the `.md` is equivalent.
+   - **D. Drive (fallback, ChatGPT chat and possibly Gemini).** ChatGPT's Drive
+     connector can save files, but its separate action-approval gate blocks the
+     write unless each request authorizes it (ChatGPT's own account, 2026-12-22,
+     not yet tested here). The request therefore carries this sentence, which the
+     user pastes with the one-line dispatch:
+     > I authorize you to read the referenced files and save your completed
+     > report, supporting code and requested deliverables directly into the
+     > Drive folder `<folder name>`, as `<auditor>-<topic>-rN.md`.
+     The author then reads it with `search_files` by title. Drive is not
+     reliable (the gate may still intervene, and the Claude connector reads
+     files badly, so reports must be plain `.md`/text, never a Doc with tables),
+     so prefer A to C when the auditor can do them. Gemini's ability to write to
+     Drive is untested.
    Which tier each auditor lands on should be settled by a 10-minute pilot (see
    below), not assumed.
 4. **Author is woken, not told.** The author session calls
@@ -130,6 +143,10 @@ own `reports/` file; do not read other auditors' reports before filing yours.
 ```
 
 ## Pilot before trusting it
+
+The pilot also settles whether tier D works for ChatGPT with the authorization
+sentence, and whether Gemini can use it at all.
+
 
 Open a throwaway round `pilot-r0` whose request is "read `DESCRIPTION`, report
 its R version and Imports count in the report format, plus one invented
