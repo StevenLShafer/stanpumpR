@@ -111,14 +111,19 @@ jobs:
           # its own comment said "CI runs it on every pull request".  Same defect
           # as test-agent-docs.R above, found while adding the check that no row
           # silently leaves the register.
+          # test-video-manifests.R joined on 2026-12-09: it reads videos/,
+          # which .Rbuildignore keeps out too, and it is the half of the video
+          # pipeline's promise that must be unmissable -- an episode asserting
+          # something the program no longer does has to turn this suite red.
           # test-audit-soak-round2.R joined on 2026-12-12 for the same reason:
           # its check that the plot reactive does not write into the Procedure
           # start input reads R/app_server.R.  Adding the skip without adding
-          # the file here is the defect this step exists for, and the two
-          # comments above are both records of it.
+          # the file here is the defect this step exists for, and every comment
+          # above is a record of it happening again.
           for (f in c("test-agent-docs.R", "test-workflow-security.R",
                       "test-carbon-repository-audit.R",
                       "test-pending-work-register.R",
+                      "test-video-manifests.R",
                       "test-audit-soak-round2.R"))
             testthat::test_file(file.path("tests", "testthat", f),
                                 reporter = "summary",

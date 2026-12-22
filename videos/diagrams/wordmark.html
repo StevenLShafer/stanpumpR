@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>stanpumpR — the wordmark</title>
+<!--
+  The card that holds the screen while the narrators are talking (Shafer,
+  2026-12-10): "plain, elegant, but hammers home the name".
+
+  Stage 0  stanpumpR
+  Stage 1  https://stanpumpR.io      (the address, right before we leave it)
+
+  The R is Stanford Cardinal and a fifth larger than its neighbours.  No web
+  font: the page is opened from file:// during a capture, and a font that
+  arrives late would change the card in the middle of a scene.  The system
+  stack below is what the app's own Inter falls back to on this machine.
+
+  Everything stays above y = 620: the assembly burns the intended-use strip
+  into the bottom of every frame (videos/diagrams/README.md).
+-->
+<style>
+  :root {
+    /* Stanford Cardinal. */
+    --cardinal: #8C1515;
+    --size: 110px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1280px; height: 720px; overflow: hidden; }
+  body {
+    background: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    /* Clear of the intended-use strip: the line sits a little above centre. */
+    padding-bottom: 80px;
+    font-family: 'Public Sans', 'Inter', system-ui, -apple-system, 'Segoe UI',
+                 'Helvetica Neue', Arial, sans-serif;
+  }
+
+  #line {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    white-space: nowrap;
+    font-weight: 700;
+    font-size: var(--size);
+    color: #000000;
+    letter-spacing: -0.015em;
+    transform-origin: center center;
+    transition: transform 600ms ease;
+  }
+
+  /* The address grows out of the name rather than replacing it: the prefix
+     and the suffix have no width until they are wanted, so the name is
+     centred at stage 0 and the whole address is centred at stage 1, with the
+     name sliding outward between the two. */
+  .grow {
+    display: inline-block;
+    overflow: hidden;
+    max-width: 0;
+    opacity: 0;
+    transition: max-width 700ms ease, opacity 500ms ease 150ms;
+  }
+  body[data-stage="1"] .grow { max-width: 520px; opacity: 1; }
+
+  #r {
+    color: var(--cardinal);
+    font-size: 1.2em;
+    font-weight: 800;
+  }
+</style>
+
+<div id="line">
+  <span class="grow" id="scheme">https://</span><span>stanpump</span><span id="r">R</span><span class="grow" id="tld">.io</span>
+</div>
+
+<script>
+  // The whole address must fit the frame with a margin, whatever the font the
+  // machine actually resolved.  Measured rather than assumed: a substituted
+  // font can be a good deal wider than the one it stands in for.
+  var MAX_WIDTH = 1120;
+  var line = document.getElementById('line');
+
+  function fit() {
+    line.style.transform = 'scale(1)';
+    var width = line.getBoundingClientRect().width;
+    if (width > MAX_WIDTH) line.style.transform = 'scale(' + (MAX_WIDTH / width) + ')';
+  }
+
+  window.setStage = function (stage) {
+    document.body.dataset.stage = String(stage || 0);
+    // After the grow transition, not before it: the width at stage 1 is the
+    // width of the whole address.
+    window.setTimeout(fit, 750);
+  };
+
+  window.setStage(0);
+</script>
