@@ -89,8 +89,13 @@ RESOLVED note giving the displaced paper, so the next reader does not re-raise i
 **Two of the eighteen displaced papers are tier 2, and both bear on the surveys in #1379**: PMID
 24554646 is Dolton 2014's voriconazole population pharmacokinetics, which is the CYP2C19 question of
 §3's companion survey, and PMID 31582605 is Yano 2019, whose own abstract reports tacrolimus oral
-clearance by CYP3A5 genotype in liver and intestine — the tacrolimus survey's subject. Both were
-sitting in the archive under another paper's name while those surveys were being written.
+clearance by CYP3A5 genotype in liver and intestine — the tacrolimus survey's subject.
+
+Neither was in the archive at all: the file bearing Dolton's number held Silverman 2018 and the one
+bearing Yano's held Mehrotra 2016. That is what made the misfiling expensive rather than merely untidy.
+Because a file stood at each of those names, the archive counted both papers as obtained, so neither
+showed up as missing while the surveys were being written — and a survey cannot ask for a paper its
+own archive believes it already has.
 
 ---
 
