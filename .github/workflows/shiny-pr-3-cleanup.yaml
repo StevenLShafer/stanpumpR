@@ -65,7 +65,12 @@ jobs:
           fi
           num="${EVENT_PR:-}"
           if ! [[ "$num" =~ ^[0-9]+$ ]]; then
-            # A fork, or GitHub did not populate it.  A closed PR is what this
+            # NOT a fallback here but the ONLY path (measured on #1386,
+            # 2026-12-23): GitHub populates workflow_run.pull_requests on every
+            # open-pull-request action but leaves it EMPTY on `closed`, which is
+            # the action this workflow acts on, so every cleanup resolves its PR
+            # from the commit.  That is what makes the preference below
+            # load-bearing rather than an edge case.  A closed PR is what this
             # workflow is for, so prefer a CLOSED association where a commit is
             # on several -- the mirror of the deploy's "prefer open", each gate
             # resolving toward the state it acts on.  Taking .[0] regardless
@@ -91,6 +96,19 @@ jobs:
     # The deploy job's group (shiny-pr-2-deploy.yaml), on the job as there.
     # Not cancel-in-progress, so a deploy already talking to shinyapps.io
     # finishes before its app is removed.
+    #
+    # NO `queue` here, deliberately (2026-12-23), although the deploy now sets
+    # `queue: max`.  The default, `queue: single`, is what makes this workflow
+    # REPLACE a deploy still pending when the PR closes, which is the reason it
+    # shares the group: once the PR is closed a pending deploy has nothing to
+    # publish, and removing it outright is safer than queueing behind it, the
+    # docs' own note saying that FIFO ordering "is not guaranteed".  The docs do
+    # not say what mixed `queue` values do in one group; read literally, each
+    # value describes the ARRIVING run, so a cleanup arriving under the default
+    # cancels pending deploys while a deploy arriving under `max` queues -- the
+    # behaviour wanted from each.  Leaving the key off here also means that
+    # were `queue` ever refused as invalid, it would take the preview and not
+    # this removal with it.
     concurrency:
       group: shiny-deploy-pr-${{ needs.gate.outputs.number }}
       cancel-in-progress: false

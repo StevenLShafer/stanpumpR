@@ -43,6 +43,15 @@
 # cannot edit this file to reach what it holds, which is the one protection
 # `pull_request_target` was giving here.  Every guard above is unchanged.
 #
+# A `workflow_run` RUN IS ATTRIBUTED TO THE DEFAULT BRANCH, not to the pull
+# request (measured on #1389, 2026-12-23): the Actions list, and the run's own
+# `head_sha` in the API, both show master's tip, because that is where GitHub
+# takes this file from.  What the jobs read, `github.event.workflow_run.head_sha`,
+# is the CARRIER's head, i.e. the PR's commit, which is what the checkout and
+# the install below use.  So a preview deploy listed against master's SHA is
+# still a preview of the PR; do not read that attribution as the preview being
+# built from master.
+#
 # Because `workflow_run` carries no pull request of its own, the `gate` job
 # below re-reads every fact from the API -- the PR's number, its head, whether
 # it is open, whether it carries the DEPLOY label, whether it is a fork, and
@@ -104,9 +113,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-          # Populated by GitHub for a pull request from a branch of this
-          # repository, and empty for a fork, which is why the commit lookup
-          # below exists.
+          # Measured on #1386: GitHub populates this on every OPEN-pull-request
+          # action for a branch of this repository -- `opened` and `synchronize`
+          # alike -- and leaves it empty for a fork and on `closed`, which is why
+          # the commit lookup below exists.  This workflow acts only on an open
+          # PR, so the field is normally there and the lookup is the fallback it
+          # reads as; in shiny-pr-3-cleanup.yaml, which runs on the close, it is
+          # the only path.
           EVENT_PR: ${{ github.event.workflow_run.pull_requests[0].number }}
         run: |
           set -euo pipefail
@@ -223,19 +236,50 @@ jobs:
 # merges or a re-run landing within a few minutes of each other raced and lost.
 # One group per PR, because each PR deploys to its own stanpumpr_PR_<n> app.
 # cancel-in-progress is false so a deploy already talking to shinyapps.io is
-# never killed part-way; a newer run waits, and GitHub keeps only the newest
-# pending run in the group, so the latest commit still wins.
+# never killed part-way.
 # shiny-pr-3-cleanup.yaml joins the same group, so when the PR closes its
 # cleanup waits for a deploy in progress and replaces one still pending: the
 # app is removed after the last deploy, never before it (PR_749, 2026-11-17).
 # The group is on the job, not the workflow: a run whose job is skipped (a PR
 # with no DEPLOY label, a closed PR, a fork) then never enters it, so it cannot
 # replace a pending cleanup.
+#
+# `queue: max` (2026-12-23), for the out-of-order carrier Devin Review found on
+# #1384.  A group holds ONE pending run by default (`queue: single`), so when
+# two carriers finish out of order the older commit's deploy is admitted last
+# and CANCELS the newer commit's pending deploy; the older run is then refused
+# by the head re-check below, and the preview stays a commit behind until the
+# next pull request event.  Nothing inside a job can un-cancel a sibling
+# cancelled at queue admission, so the fix has to be here: `queue: max` lets up
+# to 100 runs wait instead of replacing each other, and FIFO -- by when each
+# STARTED WAITING, not by commit -- then runs both, the head publishing and the
+# stale one skipping.  Documented for fpt (github.com) in github/docs,
+# data/reusables/actions/actions-group-concurrency.md, gated on the
+# actions-nga feature, whose data/features/actions-nga.yml is `fpt: '*'`.
+# NOTE: actionlint 1.7.7 rejects `queue` exactly as it rejects an invented key.
+# That is a stale schema, not evidence; do not "fix" it by deleting the key.
+# Two things that follow, both accepted:
+#   - A superseded run is no longer cancelled, so it pays the whole checkout,
+#     renv restore and package install before the head re-check skips its
+#     publish.  Several rapid pushes therefore cost several full installs
+#     instead of one.  The cheap mitigation, if that bites, is a second head
+#     check as the job's FIRST step, which costs one API call; it is not done
+#     here because it was not needed before queueing and would be a second
+#     untested change in one merge.
+#   - shiny-pr-3-cleanup.yaml shares this group and deliberately does NOT set
+#     `queue`, so it keeps the default and still REPLACES a pending deploy when
+#     the PR closes, which is why it shares the group at all.  The docs do not
+#     say what mixed `queue` values do in one group; read literally, each value
+#     describes the ARRIVING run, which gives both jobs the behaviour wanted
+#     here.  Leaving the key off the cleanup also halves the blast radius: were
+#     `queue` ever refused as invalid, it would take the preview and not the
+#     removal with it.
   deployment-pr:
     needs: gate
     concurrency:
       group: shiny-deploy-pr-${{ needs.gate.outputs.number }}
       cancel-in-progress: false
+      queue: max
     # Never a closed PR: labelling one would put back a preview its cleanup
     # had removed.
     if: |
@@ -378,6 +422,15 @@ jobs:
   # Runs none of the PR's code, so it alone may write to the PR.  The address
   # comes from a job the PR's code ran in, so it is passed as data (an
   # environment variable, never interpolated into the script) and checked.
+  #
+  # ONE comment per PR, updated in place (2026-12-23).  Every push posted
+  # another "Preview Deployment" comment, so #1386 ended with two identical
+  # ones and a busy branch would collect one per push.  That is older than the
+  # `workflow_run` move -- it did this under `pull_request_target` too -- and it
+  # is answered as comment-fork answers it, by looking for this job's own
+  # earlier comment first; here the comment is edited rather than skipped, so
+  # the address stays right when the app name ever changes.  The marker is the
+  # body's first line, which only this job writes.
   comment-pr:
     needs: [gate, deployment-pr]
     # Empty when the publish was skipped as superseded, so a stale run
@@ -399,11 +452,39 @@ jobs:
               core.setFailed(`Unexpected preview address: ${JSON.stringify(url)}`);
               return;
             }
+            const issue_number = Number(process.env.PR_NUMBER);
+            const marker = '**Preview Deployment**';
+            const body = `${marker}\n\nThis PR has been deployed to: ${url}\n\n_This deployment will be automatically cleaned up when the PR is closed._`;
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number,
+              per_page: 100
+            });
+            // Its OWN comment: the marker alone would also match one a person
+            // wrote that happens to start with it, and editing somebody's
+            // comment is not this job's business.  github-script posts as a
+            // bot, so a non-bot author is never this job.
+            const mine = comments.find(c => (c.body || '').startsWith(marker) &&
+                                           (c.user || {}).type === 'Bot');
+            if (mine) {
+              if ((mine.body || '') === body) {
+                core.info('The preview comment is already up to date.');
+                return;
+              }
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: mine.id,
+                body
+              });
+              return;
+            }
             await github.rest.issues.createComment({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              issue_number: Number(process.env.PR_NUMBER),
-              body: `**Preview Deployment**\n\nThis PR has been deployed to: ${url}\n\n_This deployment will be automatically cleaned up when the PR is closed._`
+              issue_number,
+              body
             })
 
   # Wakes the Devin QA Engineer bot, which tests the live preview in a
