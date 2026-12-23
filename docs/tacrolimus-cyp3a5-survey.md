@@ -19,17 +19,27 @@ not 2.00.
 | `*1/*1` vs `*3/*3`, where estimated separately | **2.04** | 134 |
 
 1. **If a CYP3A5 field is added, make it three-level** - `*1/*1`, `*1/*3`, `*3/*3` - not a binary
-   expresser flag. Four studies estimate the two contrasts separately (Passey 2011, Wang 2024, Zhou
-   2025, Francke 2025) and **all four put `*1/*1` above `*1/*3`**, by 18, 18, 42 and 45 per cent.
+   expresser flag. Four studies estimate the two contrasts separately, and **all four put `*1/*1`
+   above `*1/*3`**: Passey 2011 by 18%, Francke 2025 by 18%, Wang 2024 by 42%, Zhou 2025 by 45%.
    A binary field discards a real and consistent effect.
 2. **Use 2.04 for `*1/*1` and 1.67 for `*1/*3`**, relative to `*3/*3`.
 3. **If a binary field is preferred, use 1.64, not 2.00.**
 
-**This also explains the apparent disagreement rather than splitting the difference.** Woillard's
-2.00 is almost exactly the `*1/*1` value (2.04) - but Woillard applied it to a *pooled* expresser
-group, where the supported value is 1.64. The library's number is not wrong about the biology; it is
-wrong about what it is applied to. Studies whose expresser group happens to hold more `*1/*1`
-patients estimate a higher pooled factor, which is most of the spread in the literature.
+**What the 2.00 and the 1.64 are.** They are two estimates of the *same* quantity - the pooled
+expresser contrast - and they disagree. Woillard labels its 2.00 as the factor for `*1` carriers
+against `*3/*3`, which is exactly the contrast 1.64 pools, so this is a disagreement between
+estimates, **not a factor applied to the wrong group**. That 2.04, the pooled `*1/*1` contrast, falls
+close to Woillard's 2.00 is a numerical coincidence and is not evidence about what Woillard
+estimated; with 6 expressers drawn from a European cohort that group would in any case have been
+mostly `*1/*3`. The case for preferring 1.64 rests on weight of evidence - 4,338 patients against 73,
+and an SE of 0.73 on the 2.00 - and not on any misassignment.
+
+**Does genotype composition explain the spread?** Partly, and less than it first appeared. Across the
+13 studies whose cards give both `*1/*1` and `*1/*3` counts, the `*1/*1` share of the expresser group
+does correlate with the estimated pooled ratio in the expected direction, but weakly: r = 0.45, which
+is not significant with 13 studies (t = 1.66 on 11 df) and accounts for about 20% of the variance in
+the log ratio. An earlier draft of this document called it "most of the spread in the literature".
+That was asserted rather than measured, and it is wrong.
 
 **And the library's own source is the weakest estimate in the set.** Woillard had **6 expressers
 among 73 patients**, and its card records `SE 0.73 on 2.00` - a 36% relative standard error, wider
