@@ -43,6 +43,15 @@
 # cannot edit this file to reach what it holds, which is the one protection
 # `pull_request_target` was giving here.  Every guard above is unchanged.
 #
+# A `workflow_run` RUN IS ATTRIBUTED TO THE DEFAULT BRANCH, not to the pull
+# request (measured on #1389, 2026-12-23): the Actions list, and the run's own
+# `head_sha` in the API, both show master's tip, because that is where GitHub
+# takes this file from.  What the jobs read, `github.event.workflow_run.head_sha`,
+# is the CARRIER's head, i.e. the PR's commit, which is what the checkout and
+# the install below use.  So a preview deploy listed against master's SHA is
+# still a preview of the PR; do not read that attribution as the preview being
+# built from master.
+#
 # Because `workflow_run` carries no pull request of its own, the `gate` job
 # below re-reads every fact from the API -- the PR's number, its head, whether
 # it is open, whether it carries the DEPLOY label, whether it is a fork, and
