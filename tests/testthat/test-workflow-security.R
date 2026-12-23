@@ -325,10 +325,16 @@ runGate <- function(workflow = "shiny-pr-2-deploy.yaml", eventPr = "1",
              labels = lapply(labels, function(l) list(name = l)))
   writeLines(jsonlite::toJSON(pr, auto_unbox = TRUE), file.path(dir, "pr.json"))
   # each page of the PR's files; `pages` overrides `files` to test paging
-  if (is.null(pages)) pages <- list(files)
+  # An element of one path is an ordinary change; one of two is a RENAME,
+  # c(destination, source), which GitHub returns as a single entry whose
+  # `filename` is the destination and `previous_filename` the source.
+  entry <- function(f) {
+    if (length(f) == 2L) list(filename = f[[1]], previous_filename = f[[2]])
+    else list(filename = f[[1]])
+  }
+  if (is.null(pages)) pages <- list(as.list(files))
   for (i in seq_along(pages)) {
-    writeLines(jsonlite::toJSON(lapply(pages[[i]], function(f) list(filename = f)),
-                                auto_unbox = TRUE),
+    writeLines(jsonlite::toJSON(lapply(as.list(pages[[i]]), entry), auto_unbox = TRUE),
                file.path(dir, paste0("files", i, ".json")))
   }
   # commits/<sha>/pulls, for the fork path where GitHub populates no PR
@@ -404,6 +410,17 @@ test_that("the gate admits only an open, labelled, non-fork PR with code in it",
   # a PR whose papers/ files run to exactly one full page is still papers-only
   expect_equal(runGate(pages = list(paste0("papers/f", 1:100, ".md"), "papers/last.md"))$code,
                "false")
+  # a rename is one entry, and BOTH of its paths count: moving a package file
+  # into papers/ is not a papers-only change (Devin Review on #1384)
+  expect_equal(runGate(files = list("papers/note.md",
+                                    c("papers/legacy.R", "R/legacy.R")))$code, "true")
+  # but a rename WITHIN papers/ still is
+  expect_equal(runGate(files = list(c("papers/b.md", "papers/a.md")))$code, "false")
+  # and a rename counts as the single entry GitHub paged it as, so a full page
+  # of renames inside papers/ does not read as 200 files and truncate
+  expect_equal(runGate(pages = list(lapply(1:100, function(i)
+                         c(paste0("papers/n", i, ".md"), paste0("papers/o", i, ".md"))),
+                       list("papers/last.md")))$code, "false")
 
   # the other two gates the deploy's `if:` reads
   expect_equal(runGate(state = "closed")$state, "closed")
@@ -437,4 +454,75 @@ test_that("the cleanup's gate reports a closed, still-labelled PR", {
   # stopped being deployed
   expect_equal(runGate("shiny-pr-3-cleanup.yaml", eventPr = "", state = "closed",
                        headRepo = "someone/stanpumpR", number = 9L)$number, "9")
+})
+
+# The stale-preview guard (Devin Review on #1384).  Under `pull_request_target`
+# the deploy runs were created by the push events, so they entered the
+# concurrency group in commit order; they are now created when a carrier
+# completes, and carriers can finish out of order, so an older commit could
+# publish over a newer preview.  The step that stops it is run here too.
+runHeadCheck <- function(live, headSha = strrep("a", 40), fails = FALSE) {
+  if (!nzchar(Sys.which("bash"))) testthat::skip("no bash")
+  doc <- yaml::read_yaml(file.path(workflowDir(), "shiny-pr-2-deploy.yaml"))
+  steps <- doc$jobs[["deployment-pr"]]$steps
+  step <- Filter(function(s) identical(s$name, "Is this still the pull request's head?"), steps)
+  testthat::expect_length(step, 1L)
+  dir <- tempfile("head"); dir.create(dir)
+  gh <- c("#!/usr/bin/env bash",
+          "if [ \"${GH_FAILS:-}\" = 1 ]; then echo 'gh: not found' >&2; exit 1; fi",
+          "printf '%s\\n' \"$GH_LIVE\"")
+  writeLines(gh, file.path(dir, "gh")); Sys.chmod(file.path(dir, "gh"), "0755")
+  out <- file.path(dir, "out.txt"); file.create(out)
+  writeLines(step[[1]]$run, file.path(dir, "s.sh"))
+  status <- system2("bash", c(file.path(dir, "s.sh")),
+                    stdout = file.path(dir, "log.txt"), stderr = file.path(dir, "log.txt"),
+                    env = c(paste0("PATH=", shellPath(dir), ":", Sys.getenv("PATH")),
+                            paste0("GITHUB_OUTPUT=", shellPath(out)),
+                            paste0("GH_LIVE=", live), paste0("GH_FAILS=", if (fails) 1 else 0),
+                            paste0("HEAD_SHA=", headSha),
+                            "GH_TOKEN=x", "REPO=StevenLShafer/stanpumpR", "PR_NUMBER=1"))
+  lines <- readLines(out, warn = FALSE)
+  list(status = status,
+       superseded = sub("^superseded=", "", grep("^superseded=", lines, value = TRUE)[1]),
+       log = paste(readLines(file.path(dir, "log.txt"), warn = FALSE), collapse = "\n"))
+}
+
+test_that("a superseded run does not publish over a newer preview", {
+  same <- runHeadCheck(live = strrep("a", 40))
+  expect_equal(same$status, 0L)
+  expect_equal(same$superseded, "false")
+
+  moved <- runHeadCheck(live = strrep("b", 40))
+  expect_equal(moved$status, 0L)
+  expect_equal(moved$superseded, "true")
+
+  # fails OPEN, as the Devin QA notice does: a preview lost to a transient API
+  # error is the worse of the two, and the race needs two pushes AND an
+  # unreadable API
+  broken <- runHeadCheck(live = "", fails = TRUE)
+  expect_equal(broken$status, 0L)
+  expect_equal(broken$superseded, "false")
+  expect_true(grepl("Could not read", broken$log))
+  # an answer that is not a SHA is not read as a head that moved on.  (The
+  # value carries no space: system2(env =) splits one into further arguments,
+  # which is this harness's limit, not the step's -- the step tests the whole
+  # string against the SHA pattern, so any non-SHA takes the same branch.)
+  expect_equal(runHeadCheck(live = "not-a-sha")$superseded, "false")
+  expect_equal(runHeadCheck(live = strrep("z", 40))$superseded, "false")
+
+  # and the guard is actually wired to the publish and to what announces it
+  deploy <- readWorkflow("shiny-pr-2-deploy.yaml")
+  code <- deploy[!grepl("^\\s*#", deploy)]
+  doc <- yaml::read_yaml(file.path(workflowDir(), "shiny-pr-2-deploy.yaml"))
+  steps <- doc$jobs[["deployment-pr"]]$steps
+  guarded <- function(name) {
+    s <- Filter(function(x) identical(x$name, name), steps)[[1]]
+    identical(s[["if"]], "steps.current.outputs.superseded != 'true'")
+  }
+  expect_true(guarded("Authorize and deploy app"))
+  expect_true(guarded("Preview address"))
+  # nothing is announced for a preview that was not published
+  for (j in c("comment-pr", "notify-devin-qa")) {
+    expect_equal(doc$jobs[[j]][["if"]], "needs.deployment-pr.outputs.url != ''", info = j)
+  }
 })

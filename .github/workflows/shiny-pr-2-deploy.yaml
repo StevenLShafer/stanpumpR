@@ -140,15 +140,25 @@ jobs:
           # request.  Anything we cannot read in full counts as code, so an
           # unreadable or very large PR deploys rather than being silently
           # skipped.
+          # One LINE per changed file, its paths tab-separated: the
+          # destination, and for a rename the source as well.  GitHub returns
+          # a rename as a single entry whose `filename` is the destination and
+          # whose `previous_filename` is the source, so reading the
+          # destination alone made a move OUT of the package and INTO papers/
+          # read as papers-only and skipped the preview (Devin Review on
+          # #1384).  Lines are counted for paging, fields for the rule, so a
+          # rename still counts as the one entry GitHub paged it as.
           nonpapers=0; total=0; truncated=false
           for page in 1 2 3 4 5; do
-            if ! chunk=$(gh api "repos/$REPO/pulls/$num/files?per_page=100&page=$page" --jq '.[].filename'); then
+            if ! chunk=$(gh api "repos/$REPO/pulls/$num/files?per_page=100&page=$page" \
+                           --jq '.[] | [.filename, (.previous_filename // empty)] | @tsv'); then
               truncated=true; break
             fi
             n=$(printf '%s' "$chunk" | grep -c . || true)
             total=$((total + n))
             if [ "$n" -gt 0 ]; then
-              nonpapers=$((nonpapers + $(printf '%s\n' "$chunk" | grep -cv '^papers/' || true)))
+              nonpapers=$((nonpapers + $(printf '%s\n' "$chunk" | tr '\t' '\n' \
+                                           | grep -v '^$' | grep -cv '^papers/' || true)))
             fi
             if [ "$n" -lt 100 ]; then break; fi
             if [ "$page" -eq 5 ]; then truncated=true; fi
@@ -299,7 +309,40 @@ jobs:
                                 # because deployApp() will fail if it sees this lockfile
                                 # see https://github.com/rstudio/rsconnect/issues/1315
 
+      # Devin Review on #1384, reproduced by reading the ordering: under
+      # `pull_request_target` the deploy runs were created by the push events
+      # themselves, so they entered the concurrency group in commit order.
+      # They are now created when a CARRIER completes, and two carriers can
+      # finish out of order (each is seconds long, but one may wait for a
+      # runner), so an older commit's deploy could enter the group last and
+      # replace a newer commit's preview with a stale one.  The group orders by
+      # when a run starts waiting, not by commit, so the check belongs here --
+      # inside the group, as late as possible, just before the publish.
+      # It fails OPEN, as the Devin QA notice does: if the head cannot be read
+      # the preview is published, because losing a preview to a transient API
+      # error is the worse of the two, and the race it guards needs two pushes
+      # within minutes AND an unreadable API.
+      - name: Is this still the pull request's head?
+        id: current
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ needs.gate.outputs.number }}
+        run: |
+          set -euo pipefail
+          live=$(gh api "repos/$REPO/pulls/$PR_NUMBER" --jq .head.sha 2>/dev/null) || live=""
+          if ! [[ "$live" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::warning::Could not read the PR's head; publishing ${HEAD_SHA:0:7} anyway."
+            echo "superseded=false" >> "$GITHUB_OUTPUT"
+          elif [ "$live" != "$HEAD_SHA" ]; then
+            echo "The PR has moved on to ${live:0:7}; not replacing its preview with ${HEAD_SHA:0:7}."
+            echo "superseded=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "superseded=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Authorize and deploy app
+        if: steps.current.outputs.superseded != 'true'
         env:
           PR_NUMBER: ${{ needs.gate.outputs.number }}
           PR_TITLE: ${{ needs.gate.outputs.title }}
@@ -329,6 +372,7 @@ jobs:
 
       - name: Preview address
         id: url
+        if: steps.current.outputs.superseded != 'true'
         run: echo "url=https://${{ vars.SHINY_ACCOUNT }}.shinyapps.io/${SHINY_APP_NAME}/" >> "$GITHUB_OUTPUT"
 
   # Runs none of the PR's code, so it alone may write to the PR.  The address
@@ -336,6 +380,9 @@ jobs:
   # environment variable, never interpolated into the script) and checked.
   comment-pr:
     needs: [gate, deployment-pr]
+    # Empty when the publish was skipped as superseded, so a stale run
+    # announces nothing (Devin Review on #1384).
+    if: needs.deployment-pr.outputs.url != ''
     runs-on: ubuntu-24.04
     permissions:
       pull-requests: write
@@ -376,6 +423,7 @@ jobs:
   # header on to wherever it points.
   notify-devin-qa:
     needs: [gate, deployment-pr]
+    if: needs.deployment-pr.outputs.url != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
