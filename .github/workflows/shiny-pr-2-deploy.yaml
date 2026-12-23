@@ -31,6 +31,44 @@
 #     (DEVIN_QA_WEBHOOK_URL, DEVIN_QA_WEBHOOK_SECRET); the deploy job never
 #     sees them.
 #   - A PR that changes only papers/ (the digest pipeline's) is not deployed.
+#
+# ON `workflow_run`, NOT `pull_request_target` (2026-12-23).  GitHub blocks
+# `pull_request_target` on this repository, and has since 2026-12-02: every run
+# of this workflow ended as `startup_failure` within the second, so no PR has
+# had a preview and the Devin QA bot has never been woken.  The policy is a
+# repository Actions setting; no workflow file could fix it.  This workflow now
+# runs on the completion of shiny-pr-0-context.yaml, a workflow that carries
+# the PR's events and does nothing else -- read that file first.  GitHub always
+# takes a `workflow_run` workflow's file from the DEFAULT BRANCH, so a PR still
+# cannot edit this file to reach what it holds, which is the one protection
+# `pull_request_target` was giving here.  Every guard above is unchanged.
+#
+# Because `workflow_run` carries no pull request of its own, the `gate` job
+# below re-reads every fact from the API -- the PR's number, its head, whether
+# it is open, whether it carries the DEPLOY label, whether it is a fork, and
+# whether it changes anything outside papers/ -- and runs none of the PR's
+# code.  Nothing downstream reads `github.event.workflow_run` for a decision:
+# only the commit SHA this run is for, which GitHub sets.  The conclusion of
+# the triggering run is deliberately NOT a condition: the context workflow
+# carries no information in its result, and requiring success would drop a
+# deploy whose carrier was cancelled.
+#
+# Two costs of the move, both accepted (2026-12-23).  `workflow_run` does not
+# say which pull request action fired, so where the old trigger was
+# `types: [labeled, synchronize]` with `if: label.name == 'DEPLOY'`, ANY label
+# added to a PR that already carries DEPLOY now redeploys the same commit and
+# wakes Devin QA again.  It is wasteful rather than wrong (the deploy is
+# `forceUpdate`, and the commit is unchanged), the alternative was to make the
+# carrier's conclusion a condition after all, and DEPLOY is the only label this
+# repository uses, so no stray label is expected.  And a pull request from a
+# FIRST-TIME contributor's fork does not run the carrier until a maintainer
+# approves its workflows, so such a fork gets no comment-fork notice until
+# then; it was never going to be deployed either way.
+#
+# The `labeled` type is what makes the FIRST deploy reliable: the carrier's
+# `opened` run completes before shiny-pr-1-triage.yaml has added the label, so
+# that run's gate sees no label, and it is the label's own carrier run that
+# deploys.  Do not drop it from shiny-pr-0-context.yaml.
 
 # Workflow borrows from https://github.com/r-lib/actions/tree/v2/examples
 name: Shiny PR 2 Deploy
@@ -38,23 +76,137 @@ name: Shiny PR 2 Deploy
 permissions:
   contents: read
 
-# If every run of this workflow ends as `startup_failure` with no jobs and no
-# logs, read the annotation on the run page: that is the only place the reason
-# is written (the run's JSON carries no error, /logs answers 404 and the check
-# suite holds no check runs).  An invalid workflow file fails in the same way,
-# so the symptom alone does not say which it is.  Where the annotation names
-# the policy -- "GitHub restricts `pull_request_target` on public repositories
-# by default" -- nothing in this file is wrong and nothing in this file can fix
-# it: GitHub blocks the event unless a repository Actions policy allows it, and
-# has blocked it for this repository since 2026-12-02.  shiny-pr-1-triage.yaml
-# and shiny-pr-3-cleanup.yaml are on the same event and share the same fate.
-# See AGENTS.md, *Deploy*, and
-# https://gh.io/securely-using-pull_request_target#default-policy-for-pull_request_target
 on:
-  pull_request_target:
-    types: [labeled, synchronize]
-    paths-ignore:
-      - 'papers/**'
+  workflow_run:
+    workflows: ["Shiny PR 0 Context"]
+    types: [completed]
+
+jobs:
+  # Runs none of the PR's code: no checkout, no Action, only the API.  Its
+  # outputs are the only facts the jobs below act on.
+  gate:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      number: ${{ steps.pr.outputs.number }}
+      internal: ${{ steps.pr.outputs.internal }}
+      state: ${{ steps.pr.outputs.state }}
+      labeled: ${{ steps.pr.outputs.labeled }}
+      code: ${{ steps.pr.outputs.code }}
+      title: ${{ steps.pr.outputs.title }}
+    steps:
+      - name: Resolve the pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          # Populated by GitHub for a pull request from a branch of this
+          # repository, and empty for a fork, which is why the commit lookup
+          # below exists.
+          EVENT_PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Unexpected head SHA from the triggering run."
+            exit 1
+          fi
+          num="${EVENT_PR:-}"
+          if ! [[ "$num" =~ ^[0-9]+$ ]]; then
+            # A fork, or GitHub did not populate it.  The commit is the
+            # triggering run's, so this is GitHub's own data either way.
+            num=$(gh api "repos/$REPO/commits/$HEAD_SHA/pulls" \
+                    --jq '([.[] | select(.state == "open")] + .)[0].number // empty') || num=""
+          fi
+          if ! [[ "$num" =~ ^[0-9]+$ ]]; then
+            echo "No pull request found for ${HEAD_SHA:0:7}; nothing to deploy."
+            {
+              echo "number="; echo "internal=false"; echo "state="
+              echo "labeled=false"; echo "code=false"; echo "title="
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          pr=$(gh api "repos/$REPO/pulls/$num")
+          state=$(jq -r '.state' <<<"$pr")
+          head_repo=$(jq -r '.head.repo.full_name // ""' <<<"$pr")
+          labeled=$(jq -r '[.labels[].name] | index("DEPLOY") != null' <<<"$pr")
+          internal=false
+          [ "$head_repo" = "$REPO" ] && internal=true
+          # "Changes something outside papers/", the rule the deploy's
+          # paths-ignore used to apply to a push, applied here to the pull
+          # request.  Anything we cannot read in full counts as code, so an
+          # unreadable or very large PR deploys rather than being silently
+          # skipped.
+          nonpapers=0; total=0; truncated=false
+          for page in 1 2 3 4 5; do
+            if ! chunk=$(gh api "repos/$REPO/pulls/$num/files?per_page=100&page=$page" --jq '.[].filename'); then
+              truncated=true; break
+            fi
+            n=$(printf '%s' "$chunk" | grep -c . || true)
+            total=$((total + n))
+            if [ "$n" -gt 0 ]; then
+              nonpapers=$((nonpapers + $(printf '%s\n' "$chunk" | grep -cv '^papers/' || true)))
+            fi
+            if [ "$n" -lt 100 ]; then break; fi
+            if [ "$page" -eq 5 ]; then truncated=true; fi
+          done
+          code=true
+          if [ "$truncated" = false ] && [ "$total" -gt 0 ] && [ "$nonpapers" -eq 0 ]; then
+            code=false
+          fi
+          echo "PR #$num: state=$state internal=$internal labeled=$labeled code=$code (files $total, outside papers/ $nonpapers)"
+          {
+            echo "number=$num"; echo "internal=$internal"; echo "state=$state"
+            echo "labeled=$labeled"; echo "code=$code"
+          } >> "$GITHUB_OUTPUT"
+          # The title is the PR author's text, so it goes out under a random
+          # delimiter it cannot contain, and is only ever read downstream with
+          # Sys.getenv(), never interpolated into a script.
+          delim="EOF_$(openssl rand -hex 16)"
+          {
+            echo "title<<$delim"
+            jq -r '.title // ""' <<<"$pr"
+            echo "$delim"
+          } >> "$GITHUB_OUTPUT"
+
+  # A fork is never deployed (see SECURITY above).  Its author is told once:
+  # `workflow_run` does not say which pull request action fired, so unlike the
+  # old triage step this checks for its own comment first rather than posting
+  # on every push.  Runs none of the PR's code.
+  comment-fork:
+    needs: gate
+    if: needs.gate.outputs.number != '' && needs.gate.outputs.internal == 'false' && needs.gate.outputs.state == 'open'
+    runs-on: ubuntu-24.04
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Tell the fork's author
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          PR_NUMBER: ${{ needs.gate.outputs.number }}
+        with:
+          script: |
+            const issue_number = Number(process.env.PR_NUMBER);
+            const marker = '**Fork detected**';
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number,
+              per_page: 100
+            });
+            if (comments.some(c => (c.body || '').includes(marker))) {
+              core.info('The fork has already been told.');
+              return;
+            }
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number,
+              body: `${marker}\n\nFor security reasons a pull request from a fork is not deployed as a preview. A maintainer who wants one can review this branch and push it to the repository.`
+            });
 
 # shinyapps.io allows only one deploy task per application at a time and answers
 # a second with HTTP 409.  GitHub will happily run these in parallel, so two
@@ -66,21 +218,22 @@ on:
 # shiny-pr-3-cleanup.yaml joins the same group, so when the PR closes its
 # cleanup waits for a deploy in progress and replaces one still pending: the
 # app is removed after the last deploy, never before it (PR_749, 2026-11-17).
-# The group is on the job, not the workflow: a run whose job is skipped (any
-# other label, a closed PR) then never enters it, so it cannot replace a
-# pending cleanup.
-jobs:
+# The group is on the job, not the workflow: a run whose job is skipped (a PR
+# with no DEPLOY label, a closed PR, a fork) then never enters it, so it cannot
+# replace a pending cleanup.
   deployment-pr:
+    needs: gate
     concurrency:
-      group: shiny-deploy-pr-${{ github.event.pull_request.number }}
+      group: shiny-deploy-pr-${{ needs.gate.outputs.number }}
       cancel-in-progress: false
     # Never a closed PR: labelling one would put back a preview its cleanup
     # had removed.
     if: |
-      github.event.pull_request.state == 'open' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      ((github.event.action == 'labeled' && github.event.label.name == 'DEPLOY') ||
-       (github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'DEPLOY')))
+      needs.gate.outputs.number != '' &&
+      needs.gate.outputs.state == 'open' &&
+      needs.gate.outputs.internal == 'true' &&
+      needs.gate.outputs.labeled == 'true' &&
+      needs.gate.outputs.code == 'true'
     runs-on: ubuntu-24.04
     environment:
       name: preview
@@ -90,22 +243,26 @@ jobs:
       url: ${{ steps.url.outputs.url }}
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
-      SHINY_APP_NAME: ${{ vars.SHINY_APP_NAME }}_PR_${{ github.event.pull_request.number }}
+      SHINY_APP_NAME: ${{ vars.SHINY_APP_NAME }}_PR_${{ needs.gate.outputs.number }}
+      # The commit the triggering run was for, which GitHub sets, not the PR's
+      # current head: a newer commit has a carrier and a deploy of its own, and
+      # the concurrency group above lets the newest win.
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
       - name: Checkout code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.workflow_run.head_sha }}
           # No allow-unsafe-pr-checkout here, deliberately.  It is a real input
           # of the pinned v4.4.0 (action.yml, default false), not the unknown
           # input it reads as, but it is needed only to check out FORK pull
           # request code: the action's assertSafePrCheckout returns without
           # refusing when the head repository's id is the base repository's,
-          # and this job's `if:` already requires head.repo.full_name to be
-          # this repository, so no fork reaches this step.  Setting it true
-          # changed nothing here and would pre-authorise exactly the checkout
-          # that exclusion exists to prevent were the exclusion ever relaxed,
-          # so it was removed (2026-12-17).
+          # and this job's `if:` already requires the gate to have found the
+          # head in this repository, so no fork reaches this step.  Setting it
+          # true changed nothing here and would pre-authorise exactly the
+          # checkout that exclusion exists to prevent were the exclusion ever
+          # relaxed, so it was removed (2026-12-17).
           persist-credentials: false
 
       - name: Setup pandoc
@@ -124,7 +281,7 @@ jobs:
 
       - name: Install stanpumpR from GitHub
         run: |
-          pkg_ref <- paste0("${{ github.repository }}@", "${{ github.event.pull_request.head.sha }}")
+          pkg_ref <- paste0("${{ github.repository }}@", Sys.getenv("HEAD_SHA"))
           remotes::install_github(pkg_ref, upgrade = "never", force = TRUE)
           find.package("stanpumpR") # force a failure if package didn't install so GHA won't continue
         shell: Rscript {0}
@@ -134,8 +291,6 @@ jobs:
       # search behaves as production's.  A failure deploys without it.
       - name: Build the help search index
         continue-on-error: true
-        env:
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: stanpumpR:::helpSearchIndexWrite("help-search-index.rds", commit = Sys.getenv("HEAD_SHA"))
         shell: Rscript {0}
 
@@ -146,19 +301,20 @@ jobs:
 
       - name: Authorize and deploy app
         env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_NUMBER: ${{ needs.gate.outputs.number }}
+          PR_TITLE: ${{ needs.gate.outputs.title }}
           # read with Sys.getenv(), not pasted into the R source
           SHINY_TOKEN: ${{ secrets.SHINY_TOKEN }}
           SHINY_SECRET: ${{ secrets.SHINY_SECRET }}
         run: |
           shinyConfig <- list(
             default = list(
-              title = paste("PR #${{ github.event.pull_request.number }}:", Sys.getenv("PR_TITLE")),
+              title = paste0("PR #", Sys.getenv("PR_NUMBER"), ": ", Sys.getenv("PR_TITLE")),
               long_title = TRUE,
               # No email_username / email_password: see the note at the top
               debug = 1,
               # The deployed commit, shown by the app (stanpumpRBuild())
-              commit = "${{ github.event.pull_request.head.sha }}"
+              commit = Sys.getenv("HEAD_SHA")
             )
           )
           yaml::write_yaml(shinyConfig, "config.yml", fileEncoding = "UTF-8")
@@ -179,7 +335,7 @@ jobs:
   # comes from a job the PR's code ran in, so it is passed as data (an
   # environment variable, never interpolated into the script) and checked.
   comment-pr:
-    needs: deployment-pr
+    needs: [gate, deployment-pr]
     runs-on: ubuntu-24.04
     permissions:
       pull-requests: write
@@ -188,6 +344,7 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           PREVIEW_URL: ${{ needs.deployment-pr.outputs.url }}
+          PR_NUMBER: ${{ needs.gate.outputs.number }}
         with:
           script: |
             const url = process.env.PREVIEW_URL || '';
@@ -198,7 +355,7 @@ jobs:
             await github.rest.issues.createComment({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              issue_number: context.issue.number,
+              issue_number: Number(process.env.PR_NUMBER),
               body: `**Preview Deployment**\n\nThis PR has been deployed to: ${url}\n\n_This deployment will be automatically cleaned up when the PR is closed._`
             })
 
@@ -218,7 +375,7 @@ jobs:
   # delivery.  A redirect is not followed, because curl would send the secret
   # header on to wherever it points.
   notify-devin-qa:
-    needs: deployment-pr
+    needs: [gate, deployment-pr]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -230,8 +387,8 @@ jobs:
           DEVIN_QA_WEBHOOK_URL: ${{ secrets.DEVIN_QA_WEBHOOK_URL }}
           DEVIN_QA_WEBHOOK_SECRET: ${{ secrets.DEVIN_QA_WEBHOOK_SECRET }}
           PREVIEW_URL: ${{ needs.deployment-pr.outputs.url }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ needs.gate.outputs.number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |

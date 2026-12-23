@@ -41,9 +41,20 @@ test_that("the PR preview holds nothing a PR should not have", {
   code <- deploy[!grepl("^\\s*#", deploy)]
   # no mail credential reaches the job that runs the PR's code
   expect_false(any(grepl("EMAIL", code)))
-  # never a fork
-  expect_true(any(grepl("github.event.pull_request.head.repo.full_name == github.repository",
-                        code, fixed = TRUE)))
+  # Never a fork.  Since 2026-12-23 the deploy runs on `workflow_run` of
+  # shiny-pr-0-context.yaml, which carries no pull request of its own, so the
+  # exclusion is in two halves and both are checked: the `gate` job reads the
+  # PR's OWN head repository from the API, and the job that runs the PR's code
+  # will not start unless the gate found it in this repository.
+  gateJob <- code[jobRange(code, "gate")]
+  expect_gt(length(gateJob), 0)
+  expect_true(any(grepl('head_repo=$(jq -r \'.head.repo.full_name // ""\' <<<"$pr")',
+                        gateJob, fixed = TRUE)))
+  expect_true(any(grepl('[ "$head_repo" = "$REPO" ] && internal=true',
+                        gateJob, fixed = TRUE)))
+  # the gate itself runs none of the PR's code and cannot write
+  expect_false(any(grepl("uses:|checkout", gateJob)))
+  expect_false(any(grepl("^\\s+[a-z-]+:\\s*write\\s*$", gateJob)))
   # the preview's own shinyapps.io token
   expect_true(any(grepl("name: preview", code, fixed = TRUE)))
   # no manual run (which has no PR to deploy and no fork check)
@@ -54,6 +65,7 @@ test_that("the PR preview holds nothing a PR should not have", {
   expect_gt(length(deployJob), 0)
   expect_gt(length(commentJob), 0)
   expect_false(any(grepl("^\\s+[a-z-]+:\\s*write\\s*$", deployJob)))
+  expect_true(any(grepl("needs.gate.outputs.internal == 'true'", deployJob, fixed = TRUE)))
   # the address is passed to the script as data, never interpolated into it
   script <- commentJob[seq(grep("script: \\|", commentJob), length(commentJob))]
   expect_false(any(grepl("${{", script, fixed = TRUE)))
@@ -65,7 +77,7 @@ test_that("the Devin QA notice runs no PR code and alone holds its webhook", {
   at <- jobRange(code, "notify-devin-qa")
   expect_gt(length(at), 0)
   notify <- code[at]
-  expect_true(any(grepl("needs: deployment-pr", notify, fixed = TRUE)))
+  expect_true(any(grepl("needs: [gate, deployment-pr]", notify, fixed = TRUE)))
   # no checkout and no Action: none of the PR's code, nothing third-party
   expect_false(any(grepl("uses:|checkout", notify)))
   expect_false(any(grepl("^\\s+[a-z-]+:\\s*write\\s*$", notify)))
@@ -90,6 +102,41 @@ test_that("the preview cleanup uses the preview's token", {
   cleanup <- readWorkflow("shiny-pr-3-cleanup.yaml")
   expect_true(any(grepl("name: preview", cleanup, fixed = TRUE)))
   expect_false(any(grepl("EMAIL", cleanup)))
+})
+
+# The carrier (2026-12-23).  GitHub blocks `pull_request_target` on this
+# repository, so the privileged half of the preview now runs on `workflow_run`
+# of shiny-pr-0-context.yaml, whose file GitHub always takes from the default
+# branch.  That makes the carrier the one workflow a FORK pull request can
+# make run, so it must hold nothing and run nothing; and it makes the
+# `workflow_run` trigger itself a security property, since a privileged
+# workflow moved back onto `pull_request` would take its file from the PR.
+test_that("the context workflow carries the PR's events and nothing else", {
+  ctx <- readWorkflow("shiny-pr-0-context.yaml")
+  code <- ctx[!grepl("^\\s*#", ctx)]
+  expect_true(any(grepl("^  pull_request:$", code)))
+  expect_false(any(grepl("pull_request_target", code, fixed = TRUE)))
+  # nothing it could leak, nothing of the PR it could run, no write anywhere
+  expect_false(any(grepl("secrets\\.", code)))
+  expect_false(any(grepl("uses:|checkout", code)))
+  expect_false(any(grepl("^\\s+[a-z-]+:\\s*write\\s*$", code)))
+  expect_true(any(grepl("permissions: {}", code, fixed = TRUE)))
+  # and the privileged workflows hang off it rather than off the PR
+  for (f in c("shiny-pr-2-deploy.yaml", "shiny-pr-3-cleanup.yaml")) {
+    w <- readWorkflow(f)
+    w <- w[!grepl("^\\s*#", w)]
+    expect_true(any(grepl('workflows: ["Shiny PR 0 Context"]', w, fixed = TRUE)), info = f)
+    expect_false(any(grepl("pull_request_target", w, fixed = TRUE)), info = f)
+  }
+  # the triage is the one that may stay on `pull_request`: it acts only on a
+  # branch of this repository, which gets the secrets there, and it holds no
+  # deploy credential (see its own header)
+  triage <- readWorkflow("shiny-pr-1-triage.yaml")
+  triage <- triage[!grepl("^\\s*#", triage)]
+  expect_false(any(grepl("pull_request_target", triage, fixed = TRUE)))
+  expect_true(any(grepl("github.event.pull_request.head.repo.full_name == github.repository",
+                        triage, fixed = TRUE)))
+  expect_false(any(grepl("SHINY_|EMAIL|DEVIN_QA", triage)))
 })
 
 test_that("local environment files are never committed or built", {
@@ -253,4 +300,141 @@ test_that("the chooser's DEPLOY_STEP names the workflow's own deploy step", {
   # makes its conclusion the record of a deploy
   target <- Filter(function(s) identical(s$name, name), steps)[[1]]
   expect_true(grepl("current == 'true'", target[["if"]], fixed = TRUE))
+})
+
+# The preview's gate (2026-12-23).  `workflow_run` carries no pull request, so
+# the gate job re-reads every fact from the API and everything downstream acts
+# on its outputs alone -- including the fork exclusion.  None of that can be
+# exercised on GitHub before it is on the default branch, so, as with the
+# production deploy's chooser above, the step's own script is run here against
+# a fake `gh`.
+runGate <- function(workflow = "shiny-pr-2-deploy.yaml", eventPr = "1",
+                    headSha = strrep("a", 40), number = 1L, state = "open",
+                    headRepo = "StevenLShafer/stanpumpR",
+                    labels = c("DEPLOY"), title = "A title",
+                    files = c("R/x.R"), filesFail = FALSE, pages = NULL) {
+  if (!nzchar(Sys.which("bash"))) testthat::skip("no bash")
+  if (!nzchar(Sys.which("jq"))) testthat::skip("no jq")
+  if (!nzchar(Sys.which("openssl"))) testthat::skip("no openssl")
+  doc <- yaml::read_yaml(file.path(workflowDir(), workflow))
+  steps <- doc$jobs[["gate"]]$steps
+  script <- Filter(function(s) identical(s$name, "Resolve the pull request"), steps)[[1]]$run
+  dir <- tempfile("gate"); dir.create(dir)
+  pr <- list(state = state, title = title,
+             head = list(repo = list(full_name = headRepo), sha = headSha),
+             labels = lapply(labels, function(l) list(name = l)))
+  writeLines(jsonlite::toJSON(pr, auto_unbox = TRUE), file.path(dir, "pr.json"))
+  # each page of the PR's files; `pages` overrides `files` to test paging
+  if (is.null(pages)) pages <- list(files)
+  for (i in seq_along(pages)) {
+    writeLines(jsonlite::toJSON(lapply(pages[[i]], function(f) list(filename = f)),
+                                auto_unbox = TRUE),
+               file.path(dir, paste0("files", i, ".json")))
+  }
+  # commits/<sha>/pulls, for the fork path where GitHub populates no PR
+  writeLines(jsonlite::toJSON(list(list(number = number, state = state)), auto_unbox = TRUE),
+             file.path(dir, "commits.json"))
+  gh <- c("#!/usr/bin/env bash", "set -euo pipefail", "route=\"$2\"", "filter=\"\"",
+          "if [ \"${3:-}\" = \"--jq\" ]; then filter=\"$4\"; fi", "body=",
+          "case \"$route\" in",
+          "  */commits/*/pulls) body=$(cat \"$GATE_DIR/commits.json\") ;;",
+          "  */files\\?*page=*) page=\"${route##*page=}\"",
+          "     if [ \"${GATE_FILES_FAIL:-}\" = 1 ]; then echo 'not found' >&2; exit 1; fi",
+          "     if [ -f \"$GATE_DIR/files$page.json\" ]; then body=$(cat \"$GATE_DIR/files$page.json\"); else body='[]'; fi ;;",
+          "  */pulls/*) body=$(cat \"$GATE_DIR/pr.json\") ;;",
+          "  *) echo \"unexpected route $route\" >&2; exit 1 ;;",
+          "esac",
+          "if [ -n \"$filter\" ]; then printf '%s' \"$body\" | jq -r \"$filter\"; else printf '%s' \"$body\"; fi")
+  writeLines(gh, file.path(dir, "gh"))
+  Sys.chmod(file.path(dir, "gh"), "0755")
+  out <- file.path(dir, "out.txt"); file.create(out)
+  writeLines(script, file.path(dir, "gate.sh"))
+  status <- system2("bash", c(file.path(dir, "gate.sh")),
+                    stdout = file.path(dir, "log.txt"), stderr = file.path(dir, "log.txt"),
+                    env = c(paste0("PATH=", shellPath(dir), ":", Sys.getenv("PATH")),
+                            paste0("GATE_DIR=", shellPath(dir)),
+                            paste0("GATE_FILES_FAIL=", if (filesFail) 1 else 0),
+                            paste0("GITHUB_OUTPUT=", shellPath(out)),
+                            "GH_TOKEN=x", "REPO=StevenLShafer/stanpumpR",
+                            paste0("HEAD_SHA=", headSha), paste0("EVENT_PR=", eventPr)))
+  lines <- readLines(out, warn = FALSE)
+  # plain key=value, plus the title's random-delimiter heredoc
+  vals <- list()
+  i <- 1L
+  while (i <= length(lines)) {
+    if (grepl("^[a-z]+<<", lines[i])) {
+      key <- sub("<<.*$", "", lines[i]); delim <- sub("^.*<<", "", lines[i])
+      j <- which(lines == delim & seq_along(lines) > i)[1]
+      vals[[key]] <- paste(lines[seq(i + 1L, j - 1L)], collapse = "\n")
+      i <- j + 1L
+    } else {
+      kv <- sub("=.*$", "", lines[i]); vals[[kv]] <- sub("^[^=]*=", "", lines[i]); i <- i + 1L
+    }
+  }
+  c(vals, list(status = status, log = paste(readLines(file.path(dir, "log.txt"), warn = FALSE),
+                                            collapse = "\n")))
+}
+
+test_that("the gate admits only an open, labelled, non-fork PR with code in it", {
+  ok <- runGate()
+  expect_equal(ok$status, 0L)
+  expect_equal(ok$number, "1")
+  expect_equal(ok$internal, "true")
+  expect_equal(ok$state, "open")
+  expect_equal(ok$labeled, "true")
+  expect_equal(ok$code, "true")
+
+  # a fork is never internal, however it reaches the gate
+  fork <- runGate(headRepo = "someone/stanpumpR")
+  expect_equal(fork$internal, "false")
+  # and a fork's own pull request is still found, GitHub populating none
+  forkFound <- runGate(eventPr = "", headRepo = "someone/stanpumpR", number = 7L)
+  expect_equal(forkFound$number, "7")
+  expect_equal(forkFound$internal, "false")
+
+  # the papers/ rule, which replaced the deploy's paths-ignore
+  expect_equal(runGate(files = c("papers/digests/a.md", "papers/b.pdf"))$code, "false")
+  expect_equal(runGate(files = c("papers/a.md", "R/x.R"))$code, "true")
+  # anything it cannot read in full counts as code, so such a PR deploys
+  # rather than being silently skipped
+  expect_equal(runGate(filesFail = TRUE)$code, "true")
+  expect_equal(runGate(files = character(0))$code, "true")
+  expect_equal(runGate(pages = replicate(5, paste0("papers/f", 1:100, ".md"),
+                                         simplify = FALSE))$code, "true")
+  # a PR whose papers/ files run to exactly one full page is still papers-only
+  expect_equal(runGate(pages = list(paste0("papers/f", 1:100, ".md"), "papers/last.md"))$code,
+               "false")
+
+  # the other two gates the deploy's `if:` reads
+  expect_equal(runGate(state = "closed")$state, "closed")
+  expect_equal(runGate(labels = character(0))$labeled, "false")
+  expect_equal(runGate(labels = c("other"))$labeled, "false")
+
+  # the PR author's title is carried verbatim, and cannot break the output
+  tricky <- 'a "quoted" $PATH `x` title<<EOF'
+  expect_equal(runGate(title = tricky)$title, tricky)
+
+  # no pull request for the commit: nothing is deployed and nothing fails
+  none <- runGate(eventPr = "", number = NA_integer_)
+  expect_equal(none$status, 0L)
+  expect_equal(none$number, "")
+  expect_equal(none$code, "false")
+
+  # a head SHA that is not a SHA stops the gate
+  expect_gt(runGate(headSha = "not-a-sha")$status, 0L)
+})
+
+test_that("the cleanup's gate reports a closed, still-labelled PR", {
+  closed <- runGate("shiny-pr-3-cleanup.yaml", state = "closed")
+  expect_equal(closed$status, 0L)
+  expect_equal(closed$number, "1")
+  expect_equal(closed$state, "closed")
+  expect_equal(closed$labeled, "true")
+  # once the label is gone the cleanup cannot run again, so it cannot loop
+  expect_equal(runGate("shiny-pr-3-cleanup.yaml", state = "closed",
+                       labels = character(0))$labeled, "false")
+  # a closed fork PR is still cleaned up: one was deployed before forks
+  # stopped being deployed
+  expect_equal(runGate("shiny-pr-3-cleanup.yaml", eventPr = "", state = "closed",
+                       headRepo = "someone/stanpumpR", number = 9L)$number, "9")
 })
