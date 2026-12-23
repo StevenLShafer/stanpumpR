@@ -101,3 +101,162 @@ test_that("the shipped marker parses, and ships with no build", {
   if (build > 0L)
     expect_match(as.character(value$soakPublished), "^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
 })
+
+# When the running copy was deployed (deployedAt(), R/app_globals.R), which
+# every exported figure carries so that a picture a user sends back names the
+# code that drew it.  (Claude Code, 2026-12-23.)
+
+describedAs <- function(package = "stanpumpR") {
+  root <- tempfile()
+  dir.create(root)
+  writeLines(c(paste0("Package: ", package), "Version: 9.9.9"),
+             file.path(root, "DESCRIPTION"))
+  root
+}
+
+test_that("the deploy time comes from the config first, then the DESCRIPTION's Built", {
+  built <- list(Built = "R 4.6.1; ; 2026-12-23 07:01:12 UTC; unix")
+
+  # The config wins, as it does for the commit
+  expect_equal(deployedAt(built, config = list(deployed = "2026-12-22 23:01:00"),
+                          root = tempfile()),
+               "2026-12-22 23:01 UTC")
+
+  # ... then an installed package's own Built field
+  expect_equal(deployedAt(built, config = NULL, root = tempfile()),
+               "2026-12-23 07:01 UTC")
+
+  # An unreadable value falls through rather than being shown as it stands
+  expect_true(is.na(deployedAt(list(Built = "R 4.6.1; ; not a time; unix"),
+                               config = list(deployed = "nonsense"),
+                               root = tempfile())))
+})
+
+test_that("a checkout of this package dates the build by its DESCRIPTION, and another's does not", {
+  mine <- describedAs("stanpumpR")
+  when <- deployedAt(description = NULL, config = NULL, root = mine)
+  expect_match(when, "^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} UTC$")
+  expect_equal(when, format(file.info(file.path(mine, "DESCRIPTION"))$mtime,
+                            "%Y-%m-%d %H:%M UTC", tz = "UTC"))
+
+  # Someone else's project, which an installed copy may be run inside: the
+  # reason commitFromCheckout() checks the same thing.
+  expect_true(is.na(deployedAt(description = NULL, config = NULL,
+                               root = describedAs("someoneElse"))))
+
+  # Nothing at all
+  expect_true(is.na(deployedAt(description = NULL, config = NULL,
+                               root = tempfile())))
+})
+
+test_that("the build label names the deploy time when one is known, and not when none is", {
+  desc <- list(Version = "1.2.3", RemoteSha = "0c2bf5439c1b46a49e877e268a0f5fab1db6a75d")
+  b <- stanpumpRBuild(desc, config = NULL, soak = NULL,
+                      deployed = "2026-12-22 23:01 UTC")
+  expect_equal(b$deployed, "2026-12-22 23:01 UTC")
+  expect_equal(b$label,
+               "stanpumpR 1.2.3, commit 0c2bf54, deployed 2026-12-22 23:01 UTC")
+
+  # No deploy time is simply left out: the label never says "not recorded" of
+  # a time, since the commit is what reproduces a report.
+  b <- stanpumpRBuild(desc, config = NULL, soak = NULL, deployed = NA_character_)
+  expect_true(is.na(b$deployed))
+  expect_equal(b$label, "stanpumpR 1.2.3, commit 0c2bf54")
+  expect_equal(stanpumpRBuild(desc, config = NULL, soak = NULL,
+                              deployed = "")$label,
+               "stanpumpR 1.2.3, commit 0c2bf54")
+})
+
+test_that("the shipped marker adds no soak suffix, so no figure claims to be a soak build", {
+  path <- system.file("extdata", "deploy.json", package = "stanpumpR")
+  skip_if(!nzchar(path), "deploy.json is not in the installed package")
+  # Until 2026-12-23 the file shipped soakBuild 4, so the production item's
+  # own tooltip read ", soak build 4 of 2026-12-13" -- a soak that ended
+  # before that content item existed.  It is printed on every figure now.
+  expect_null(soakDeploy(path))
+  expect_false(grepl("soak build", stanpumpRBuild()$label, fixed = TRUE))
+})
+
+# The stamp itself (withBuildStamp(), R/sendSlide.R).
+
+test_that("an exported figure carries the build as a caption", {
+  plotObject <- ggplot2::ggplot(data.frame(x = 1, y = 1), ggplot2::aes(x, y)) +
+    ggplot2::geom_point()
+  expect_null(plotObject$labels$caption)
+
+  stamped <- withBuildStamp(plotObject, label = "stanpumpR 1.2.3, commit abc1234")
+  expect_equal(stamped$labels$caption, "stanpumpR 1.2.3, commit abc1234")
+
+  # Nothing to stamp, or nothing to say: the plot is returned as it stands,
+  # never with an empty or NA caption printed on it.
+  expect_null(withBuildStamp(NULL))
+  for (bad in list(NA_character_, "", character(0), c("a", "b"), 7))
+    expect_null(withBuildStamp(plotObject, label = bad)$labels$caption)
+})
+
+test_that("the checkout is dated by the commit's own file, not by DESCRIPTION", {
+  skip_if(!nzchar(Sys.which("git")), "git is not on the path")
+  root <- tempfile()
+  dir.create(root)
+  run <- function(...) suppressWarnings(system2("git", c("-C", shQuote(root), ...),
+                                                stdout = TRUE, stderr = TRUE))
+  run("init", "-q")
+  run("config", "user.email", "t@example.com")
+  run("config", "user.name", "T")
+  writeLines(c("Package: stanpumpR", "Version: 0.0.0"), file.path(root, "DESCRIPTION"))
+  run("add", "-A")
+  run("commit", "-qm", "one")
+
+  head <- trimws(readLines(file.path(root, ".git", "HEAD"), n = 1, warn = FALSE))
+  ref <- file.path(root, ".git", trimws(sub("^ref:", "", head)))
+  skip_if(!file.exists(ref), "this git packs its refs")
+
+  # One walk answers both, so the commit and its date cannot come from
+  # different places
+  expect_equal(normalizePath(commitFromCheckout(root, want = "file"), winslash = "/"),
+               normalizePath(ref, winslash = "/"))
+
+  # A fast-forward pull rewrites the ref and leaves DESCRIPTION alone
+  # (measured 2026-12-23), so the two are set apart here and the ref must win
+  described <- file.path(root, "DESCRIPTION")
+  Sys.setFileTime(described, as.POSIXct("2020-01-02 03:04:00", tz = "UTC"))
+  Sys.setFileTime(ref, as.POSIXct("2021-06-07 08:09:00", tz = "UTC"))
+  expect_equal(deployedAt(description = NULL, config = NULL, root = root),
+               "2021-06-07 08:09 UTC")
+
+  # With no git metadata at all -- a bundle the host unpacked -- DESCRIPTION
+  # is the only thing written, and its own time is the answer
+  unlink(file.path(root, ".git"), recursive = TRUE)
+  expect_true(is.na(commitFromCheckout(root, want = "file")))
+  expect_equal(deployedAt(description = NULL, config = NULL, root = root),
+               "2020-01-02 03:04 UTC")
+})
+
+test_that("a deploy time is taken only when the whole value is a timestamp", {
+  at <- function(s) deployedAt(NULL, config = list(deployed = s), root = tempfile())
+
+  # The forms a workflow or an operator would write, ISO-8601 included
+  expect_equal(at("2026-12-22 23:01:00"), "2026-12-22 23:01 UTC")
+  expect_equal(at("2026-12-22 23:01"), "2026-12-22 23:01 UTC")
+  expect_equal(at("2026-12-23 07:01:12 UTC"), "2026-12-23 07:01 UTC")
+  expect_equal(at("2026-12-22T23:01:00Z"), "2026-12-22 23:01 UTC")
+  expect_equal(at("2026-12-22T23:01:00+00:00"), "2026-12-22 23:01 UTC")
+
+  # R's own parser takes a date-only format and ignores what follows, so each
+  # of these read as midnight before the shape was checked -- the ISO one by
+  # 23 hours, on a value that is not even malformed (CodeRabbit on PR 1391).
+  # A bare date is refused too: it carries no time to report.
+  expect_true(is.na(at("2026-12-22 not a time")))
+  expect_true(is.na(at("2026-12-22 23:01:00 and then some")))
+  expect_true(is.na(at("2026-12-22")))
+  expect_true(is.na(at("nonsense")))
+  # Shaped like a timestamp, but no such date
+  expect_true(is.na(at("2026-13-45 00:00")))
+
+  # ... and a value that cannot be read falls THROUGH to the next source,
+  # rather than standing in front of it with a wrong answer
+  expect_equal(deployedAt(list(Built = "R 4.6.1; ; 2026-12-23 07:01:12 UTC; unix"),
+                          config = list(deployed = "2026-12-22 not a time"),
+                          root = tempfile()),
+               "2026-12-23 07:01 UTC")
+})

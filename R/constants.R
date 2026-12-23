@@ -447,6 +447,12 @@ SESSION_WARN_SECONDS <- 120L
 SESSION_WARN_SECONDS_MIN <- 20L
 SESSION_IDLE_SECONDS_MIN <- 60L
 
+# The build stamp every exported figure carries (withBuildStamp() in
+# R/sendSlide.R): small and grey, because it is provenance and not a label
+# anybody reads while looking at the curves.
+BUILD_STAMP_SIZE <- 7
+BUILD_STAMP_COLOUR <- "grey40"
+
 # The notice before a deployment (R/session-restore.R).  The address is the
 # operator's setting, absent meaning off; these bound what the page does with
 # it.  DEPLOY_NOTICE_TAIL_MS is how long after a deployment's stated time the

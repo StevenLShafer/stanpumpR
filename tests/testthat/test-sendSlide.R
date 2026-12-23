@@ -236,14 +236,20 @@ test_that("the PNG is the plot as the app draws it, at twice the pixels", {
   # ggsave() is given the plot itself, laid out for renderPlot()'s 72 dpi,
   # at 72 dpi times the scale, so the drawing is the app's (until
   # 2026-11-15 the email's preview redrew it at 150 dpi in the app's pixels,
-  # which clipped the legend of a short plot)
+  # which clipped the legend of a short plot) -- plus the build that drew it,
+  # captioned on by withBuildStamp() since 2026-12-23, so a PNG a user sends
+  # back with a problem names the code to reproduce it with.  The caption
+  # takes its line from the plot rather than growing the image, which is why
+  # the sizes above are unchanged.
   saved <- list()
   local_mocked_bindings(ggsave = function(plot, filename, ...) {
     saved <<- c(list(plot = plot), list(...))
     file.create(filename)
   }, .package = "ggplot2")
   writePlotImage(plot$plotObject, tempfile(fileext = ".png"), height = 300, width = 800)
-  expect_identical(saved$plot, plot$plotObject)
+  expect_equal(saved$plot, withBuildStamp(plot$plotObject))
+  expect_equal(saved$plot$labels$caption, stanpumpRBuild()$label)
+  expect_identical(saved$plot$layers, plot$plotObject$layers)
   expect_equal(saved[c("dpi", "height", "width", "units", "limitsize")],
                list(dpi = 144, height = 600, width = 1600, units = "px", limitsize = FALSE))
   # less than twice where twice would pass what the device can draw
