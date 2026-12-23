@@ -62,17 +62,30 @@ looks like the fetch step resolving a PMID to the wrong article. **Worth finding
 next download batch**, or the eighteen become more.
 
 What it needs: each file renamed to its true `PMID_<pmid>.pdf`, each card moved with it, each named
-paper put back on the to-obtain list, and a `papers/pending-work.csv` row per missing paper. The
-rename is the one hand edit the archive permits; the card moves touch #1383's branch, so they are
-better done as a follow-up than inside it.
+paper put back on the to-obtain list, and a `papers/pending-work.csv` row per missing paper.
+
+**None of that is covered by the standing permission**, and the correction should not be started on
+the strength of this document. The archive is read-only except through its `_build` scripts, and the
+one hand edit the skill allows is renaming a *"needs a look"* PDF — a file the filer declined to place
+at all. These eighteen are already filed, so they fall outside that exception, and no `_build` script
+corrects an already-filed name. So the rename needs either a `_build` step written for it or Shafer's
+explicit go-ahead. The card moves touch #1383's branch, which is a second reason to do this as a
+follow-up rather than inside it.
 
 ---
 
-## 2. Every antiseizure model in the library is an adult model, offered to children without a word
+## 2. The antiseizure models are adult models, offered to children without a word
 
 **38 decisions across 35 papers.** This is the largest modelling cluster and the only one with a
 patient-facing edge: a clinician who enters a child gets a curve, with nothing in the app or the help
 page saying the model was never meant for one.
+
+One implemented antiseizure model runs the other way and is not part of this, so the cluster is not
+quite "every" model: **pentobarbital** is Helfer 2026, a paediatric intravenous model, and it is the
+*adult* who is extrapolated from it (`R/drugs_pentobarbital.R`: "Both sources are paediatric. An adult
+gets the allometric 70 kg values"). Ethosuximide reads the same way at a glance but does not qualify —
+its implemented model is Diezi 2023 in adults, and the paediatric one its header names (Mizuno 2023)
+could not be retrieved.
 
 The cards computed the gap drug by drug, each against the implemented equation:
 
@@ -133,9 +146,18 @@ already lists per-inducer asymmetry as open Assumption 2; this run supplies dire
 **The enzyme turnover half-life** is one number for every inducer, 86.1 h (Punyawudho 2009). Two
 papers give CYP3A4 protein half-lives of 30 h and 72 h. **Reconcile, bracket, or leave?**
 
-**A mechanism label is wrong on four applied rows.** Two independent papers conclude the
-valproate-lamotrigine inhibition runs through UGT2B10, not UGT2B7, as `data-raw/antiseizureInteractions.R`
-lines 184, 189, 193 and 198 say. No fold changes move; this is a relabelling.
+**A mechanism label looks wrong on the four `UGT1A4/UGT2B7` rows**, but two separate findings are
+involved and they do not reach the same rows, so they are worth keeping apart:
+
+- Tang 2024 (PMID 39322784) finds **UGT2B7 contributes almost nothing to lamotrigine metabolism at
+  all** — recombinant CLint within the 0.04-0.07 "other UGTs" share, and no inhibition by a UGT2B4/7
+  inhibitor. That bears on all four labels, the three induction rows (phenytoin, phenobarbital,
+  carbamazepine) included, because what it disputes is that UGT2B7 is a lamotrigine pathway.
+- Tang 2024 and Gardner 2025 (PMID 39904839) both assign **the valproate inhibition** to UGT2B10.
+  That bears on the valproate row only, and says nothing about the inducers.
+
+No fold change moves either way; this is a relabelling. Gardner also raises a second question — whether
+a UGT2B10 phenotype should become a lamotrigine covariate, its EM-to-PM span being 2.49 to 0.82 L/h.
 
 **Perpetrators and victims outside the group** are the recurring structural question, hit from twelve
 directions. The registry's stated scope is antiseizure victims only, but the library models both drugs
@@ -239,7 +261,8 @@ in the cards. Their shape, for planning:
 
 In rough order of how much rests on it:
 
-1. **The eighteen misfilings** — Paper Management's to fix; needs only a go-ahead.
+1. **The eighteen misfilings** — the work is Paper Management's, but it is outside the standing
+   permission (§1), so it needs an explicit go-ahead before anything is renamed.
 2. **Paediatric extrapolation** (§2) — warn, bound, or add paediatric sources?
 3. **The assumed EC50s and the pooled per-inducer factors** (§3) — the interaction engine's own
    foundations, with direct evidence now against both.
