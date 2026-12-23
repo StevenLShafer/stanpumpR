@@ -1593,6 +1593,45 @@ physiologySummary <- function(physiology)
   paste(out, collapse = ", ")
 }
 
+#' The dosed drugs whose METABOLITE has a physiology row, though they have none
+#'
+#' A row may be written for a metabolite alone.  PR 1357's invariant runs one
+#' way -- a SCALED PARENT needs its metabolite to have a row, not the reverse --
+#' so a renally cleared metabolite that carries most of the exposure can take a
+#' row while its parent, whose apparent clearance yields no extraction ratio,
+#' takes none (docs/physiology-metabolite-rows.md, section 3).  The sliders
+#' then move the metabolite's drawn curve while the parent's stands still, and
+#' until 2026-12-23 the panel called the dosed drug "not changed (no physiology
+#' data yet)", which told the clinician the sliders did nothing for a drug
+#' whose drawn metabolite was moving.  Four pairs do this, two of them since
+#' long before the metabolite-only rows: codeine's morphine (clearance x0.78 at
+#' liver x0.5) and hydrocodone's hydromorphone (x0.71), and since PR 1366
+#' oseltamivir's carboxylate and tenofovir alafenamide's tenofovir (each about
+#' x0.50 at renal x0.5).  Steven L. Shafer, 2026-12-23, took option (b) of that
+#' document's decision ("Fix the panel note"): the panel counts such a drug, on
+#' a line of its own that names the metabolite, rather than under "Changed",
+#' which would send the clinician to a parent panel that does not move.
+#'
+#' Read from METABOLITE_FORMATION_BASIS (R/metaboliteCoefficients.R), which
+#' holds one row per parent and which test-metabolite-consistency.R holds every
+#' declared parent to, so a new parent joins by itself.  It is the parent's own
+#' row that is absent here: a parent WITH a row is already under "Changed", and
+#' PR 1357's invariant means its metabolite has a row too.
+#'
+#' @param drugs the dosed drugs, the gases already removed
+#' @return the metabolites' names, named by their parents, in the order the
+#'   drugs were dosed; empty if none
+#' @noRd
+physiologyMetaboliteRows <- function(drugs)
+{
+  applied <- physiologyDrugs()
+  pairs <- METABOLITE_FORMATION_BASIS
+  keep <- pairs$parent %in% setdiff(drugs, applied) & pairs$metabolite %in% applied
+  out <- stats::setNames(pairs$metabolite[keep], pairs$parent[keep])
+  # In the dose table's order, as the "Changed" line is, not the map's
+  out[order(match(names(out), drugs))]
+}
+
 #' What the Physiology panel says under its sliders
 #'
 #' @param physiology the factors
@@ -1630,7 +1669,12 @@ physiologyNote <- function(physiology, drugs,
   gasMoved <- cardiacMoved || cold || gasOnly
   changed <- c(if (!physiologyIsNormal(physiology)) intersect(drugs, physiologyDrugs()),
                gasAgents[rep(gasMoved, length(gasAgents))])
-  noData <- if (physiologyIsNormal(physiology)) character(0) else setdiff(drugs, physiologyDrugs())
+  # A dosed drug the sliders reach only through its metabolite's row
+  # (physiologyMetaboliteRows()) is not "no physiology data yet"
+  viaMetabolite <- if (physiologyIsNormal(physiology)) character(0) else
+    physiologyMetaboliteRows(drugs)
+  noData <- if (physiologyIsNormal(physiology)) character(0) else
+    setdiff(drugs, c(physiologyDrugs(), names(viaMetabolite)))
   # A drug whose model, chosen for this patient, the sliders cannot scale
   # (getDrugPK()'s slidersSkipped)
   skipped <- intersect(skipped, changed)
@@ -1639,6 +1683,10 @@ physiologyNote <- function(physiology, drugs,
     class = "small physiology-note",
     if (length(changed))
       tags$p(tags$strong("Changed: "), paste(changed, collapse = ", ")),
+    if (length(viaMetabolite))
+      tags$p(tags$strong("Changed through its metabolite: "),
+             paste(sprintf("%s (%s)", names(viaMetabolite), viaMetabolite),
+                   collapse = ", ")),
     if (length(skipped))
       tags$p(class = "text-warning",
              tags$strong("Not changed for this patient "),

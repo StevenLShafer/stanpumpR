@@ -144,10 +144,21 @@ moiety, it needs no extraction ratio for the parent, and **PR 1357's lift is not
 it**. Three of the eleven have renally cleared metabolites that carry most of the exposure, and
 for those this is the honest row.
 
-`[decision]` for Shafer: a metabolite-only row means the Physiology panel lists the *dosed* drug
-among those the sliders do not change (`physiologyNote()`) while its metabolite's curve moves.
-That may read oddly. The options are (a) accept it, (b) have `physiologyNote()` also count a
-drug whose metabolite has a row, or (c) require rows in pairs.
+**Decided, 2026-12-23.** A metabolite-only row means the Physiology panel listed the *dosed*
+drug among those the sliders do not change (`physiologyNote()`) while its metabolite's curve
+moved. Steven L. Shafer took option (b), "Fix the panel note": the panel counts such a drug, on
+a line of its own, **Changed through its metabolite**, which names the metabolite, rather than
+under **Changed**, which would send the clinician to a parent panel that does not move
+(`physiologyMetaboliteRows()` in `R/physiology.R`).
+
+Two things the fix turned up that this section did not anticipate. The oddity was **not new**:
+`codeine` and `hydrocodone` have formed a metabolite with an applied row since the panel was
+built, so dosing codeine with the liver slider at x0.5 read "not changed (no physiology data
+yet): codeine" while morphine's clearance fell to 0.78 of normal and hydromorphone's to 0.71.
+And **body temperature alone reaches it**, the metabolite's clearance taking
+`physiologyTemperatureFactor()`, so the line appears with every slider at 1 and the temperature
+off 37. Four pairs qualify today; a fifth joins by itself when a metabolite takes a row, the map
+being `METABOLITE_FORMATION_BASIS`.
 
 ## The three wrinkles in the brief
 

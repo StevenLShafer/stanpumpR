@@ -1324,6 +1324,19 @@ source respond. Any other drug ignores the sliders, and the panel lists it
 under **Not changed**. Rows marked "not yet" are still waiting for a readable
 source for a missing value.
 
+**A drug the sliders reach through its metabolite.** A few drugs have no row
+of their own but form an active metabolite that does, and it is the
+metabolite's curve the sliders move: codeine's morphine, hydrocodone's
+hydromorphone, oseltamivir's carboxylate and tenofovir alafenamide's
+tenofovir. The panel lists those under **Changed through its metabolite**, and
+names the metabolite, because the parent's own panel does not move and sending
+you there would mislead. Until December 2026 they sat under **Not changed**,
+which told you the sliders did nothing for a drug whose drawn metabolite was
+moving. A row may be written for a metabolite alone: where the parent is given
+orally and only its apparent clearance is known, no extraction ratio can be
+computed for it, while a renally cleared metabolite that carries most of the
+exposure needs none.
+
 **A computed extraction ratio.** Where no hepatic extraction ratio has been
 measured, it is computed from the hepatic share of the drug's clearance:
 E = hepatic share × CL / (Q<sub>H</sub> × B:P), with CL the model's own
