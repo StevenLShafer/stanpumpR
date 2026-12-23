@@ -339,12 +339,28 @@ deployedAt <- function(description = utils::packageDescription("stanpumpR"),
                        config = .sprglobals$config,
                        root = ".", package = "stanpumpR") {
   shown <- function(x) {
-    if (!length(x) || is.na(x[1]) || !nzchar(as.character(x[1]))) return(NA_character_)
+    if (!length(x) || is.na(x[1])) return(NA_character_)
+    text <- trimws(as.character(x[1]))
+    if (!nzchar(text)) return(NA_character_)
+    # The WHOLE value has to be a timestamp carrying a time, checked by shape
+    # before it is parsed.  R's own parser tries a date-only format and
+    # ignores whatever follows, so "2026-12-22 not a time" read as midnight
+    # on the 22nd, and -- worse -- the ISO-8601 "2026-12-22T23:01:00Z" that a
+    # workflow or an operator would naturally write lost its time and read as
+    # midnight too, 23 hours out (CodeRabbit's finding on PR 1391, both
+    # reproduced).  A wrong time printed on every figure is worse than none,
+    # which is why a bare date is refused as well.
+    text <- sub("[[:space:]]*([Zz]|[+-]00:?00)$", "", text)
+    text <- sub("[[:space:]]+(UTC|GMT)$", "", text)
+    text <- sub("^([0-9]{4}-[0-9]{2}-[0-9]{2})[Tt]", "\\1 ", text)
+    if (!grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}(:[0-9]{2})?$", text))
+      return(NA_character_)
     # tryCatch, not suppressWarnings: as.POSIXct() THROWS on a string it
     # cannot read ("character string is not in a standard unambiguous
-    # format"), so an unreadable config value would have taken down the top
-    # line that carries this (caught by test-build.R).
-    when <- tryCatch(as.POSIXct(as.character(x[1]), tz = "UTC"),
+    # format"), so an unreadable value would have taken down the top line
+    # that carries this (caught by test-build.R).  An out-of-range date --
+    # "2026-13-45 00:00" passes the shape above -- lands here as NA.
+    when <- tryCatch(as.POSIXct(text, tz = "UTC"),
                      error = function(e) NA, warning = function(w) NA)
     if (length(when) != 1 || is.na(when)) return(NA_character_)
     format(when, "%Y-%m-%d %H:%M UTC", tz = "UTC")

@@ -231,3 +231,32 @@ test_that("the checkout is dated by the commit's own file, not by DESCRIPTION", 
   expect_equal(deployedAt(description = NULL, config = NULL, root = root),
                "2020-01-02 03:04 UTC")
 })
+
+test_that("a deploy time is taken only when the whole value is a timestamp", {
+  at <- function(s) deployedAt(NULL, config = list(deployed = s), root = tempfile())
+
+  # The forms a workflow or an operator would write, ISO-8601 included
+  expect_equal(at("2026-12-22 23:01:00"), "2026-12-22 23:01 UTC")
+  expect_equal(at("2026-12-22 23:01"), "2026-12-22 23:01 UTC")
+  expect_equal(at("2026-12-23 07:01:12 UTC"), "2026-12-23 07:01 UTC")
+  expect_equal(at("2026-12-22T23:01:00Z"), "2026-12-22 23:01 UTC")
+  expect_equal(at("2026-12-22T23:01:00+00:00"), "2026-12-22 23:01 UTC")
+
+  # R's own parser takes a date-only format and ignores what follows, so each
+  # of these read as midnight before the shape was checked -- the ISO one by
+  # 23 hours, on a value that is not even malformed (CodeRabbit on PR 1391).
+  # A bare date is refused too: it carries no time to report.
+  expect_true(is.na(at("2026-12-22 not a time")))
+  expect_true(is.na(at("2026-12-22 23:01:00 and then some")))
+  expect_true(is.na(at("2026-12-22")))
+  expect_true(is.na(at("nonsense")))
+  # Shaped like a timestamp, but no such date
+  expect_true(is.na(at("2026-13-45 00:00")))
+
+  # ... and a value that cannot be read falls THROUGH to the next source,
+  # rather than standing in front of it with a wrong answer
+  expect_equal(deployedAt(list(Built = "R 4.6.1; ; 2026-12-23 07:01:12 UTC; unix"),
+                          config = list(deployed = "2026-12-22 not a time"),
+                          root = tempfile()),
+               "2026-12-23 07:01 UTC")
+})
