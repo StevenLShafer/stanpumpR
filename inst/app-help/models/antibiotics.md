@@ -137,6 +137,20 @@ creatinine clearance of 50 mL/min or more. Beyond the range they studied the fou
 regimen is worse still, which is the point of computing the share for the patient in front
 of you rather than reading an interval off a guideline.
 
+**And it does not know about cardiopulmonary bypass.** The share is computed from
+Komatsu and colleagues' model, fitted in patients having prostatectomy or nephrectomy, so
+a patient on bypass is sampled from a population that was never on bypass. That is worth
+saying here rather than only on the drug's own page, because this is where the number a
+cardiac anaesthetist would act on is produced, and cefazolin is the routine prophylactic
+in cardiac surgery. Bypass is reported to change cefazolin's disposition substantially,
+and not in one direction: the prime dilutes albumin, so the free fraction roughly doubles,
+which sends the published factors for total and for unbound clearance opposite ways, and
+the circuit holds and adsorbs drug while the volume of distribution grows. The three
+sources that quantify it have been read but have no digest card, so nothing from them is
+in the model: Asada and colleagues (2021, adults), Lanckohr and colleagues (2016, cardiac
+surgery, total drug only) and O'Hanlon and colleagues (2026, neonates to children).
+Whether stanpumpR should model bypass has not been decided.
+
 ### Sources that would firm up the bands
 
 The MICs and MBCs were read from PubMed abstracts, PubMed Central full text and the FDA labels. The documents below could not be opened when the bands were built, or carry tables that were not readable, and are what a revision should read first.

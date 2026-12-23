@@ -63,6 +63,35 @@
 # part in the free curve and is not an input.  No active metabolite.  Doses
 # are cefazolin equivalents: the sodium salt label already states them so.
 #
+# NO CARDIOPULMONARY BYPASS TERM
+# ==============================
+# Komatsu's cohort had prostatectomy or nephrectomy, so the model knows
+# nothing of cardiopulmonary bypass, and the simulated curve for a patient on
+# bypass is the curve of a patient who is not.  That matters more here than it
+# would for most drugs, because cefazolin is the routine prophylactic in
+# cardiac surgery and because cefazolin is the only drug with a row in
+# inst/extdata/pkVariability.csv, so it is the only drug the probability of
+# target attainment (R/targetAttainment.R) can be computed for.  Bypass is
+# reported to change cefazolin disposition substantially: the hemodilution of
+# the prime lowers albumin and so raises the free fraction, the circuit itself
+# holds and adsorbs drug, and the volume of distribution grows.  The direction
+# is not one number, and it is easy to quote backwards: the published factors
+# for TOTAL and for UNBOUND clearance run in OPPOSITE directions, because the
+# free fraction roughly doubles over bypass.  stanpumpR plots unbound
+# cefazolin, so only the unbound factors would apply here.  The sources that
+# quantify it are recorded in papers/pending-work.csv and have no digest card
+# yet, so nothing of them is applied: Asada 2021 (PMID 33211137, adults,
+# total and unbound across bypass -- whose ABSTRACT states the sign of the
+# clearance change the opposite way from its own Table 2 and Discussion, so it
+# must not be cited for the direction), Lanckohr 2016 (PMID 27209020,
+# perioperative prophylaxis in cardiac surgery, which does not separate bound
+# from unbound drug and so cannot be compared with this unbound model without
+# that step) and O'Hanlon 2026 (PMID 43164161, neonates to children, unbound
+# and total, with the bypass circuit as a compartment of its own).  Whether
+# stanpumpR should model bypass at all is a decision for Steven L. Shafer, and
+# applying a factor would be an ordinary drug update with the full procedure
+# of docs/adding-a-drug.md behind it.
+#
 # TIME UNTIL THRESHOLD: FREE DRUG AT THE MIC
 # ==========================================
 # The curve is UNBOUND cefazolin, so the default threshold (endCe in
