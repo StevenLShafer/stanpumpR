@@ -16,6 +16,21 @@ readWorkflow <- function(name) readLines(file.path(workflowDir(), name), warn = 
 shellPath <- function(p) normalizePath(p, winslash = "/", mustWork = FALSE)
 posixPath <- function(p) sub("^([A-Za-z]):/", "/\\1/", shellPath(p))
 
+# The shell preamble a fixture script carries: `dir` first on PATH (so the stub
+# `gh` in it wins) and one export per named value.  The variables are exported
+# INSIDE the script rather than passed through system2(env=), which on Windows
+# sets nothing -- R pastes each name=value onto the command line as a POSIX
+# shell would, and with no shell to read them bash takes the first as the name
+# of a script to run, so every such case failed there with exit 127.  See the
+# longer note in chooseDeploy(), where this was first met.
+fixtureEnv <- function(dir, ...) {
+  vars <- vapply(list(...), as.character, character(1))
+  # An assignment is not field-split, so $PATH needs no quotes of its own.
+  c(paste0("PATH=", shQuote(posixPath(dir), type = "sh"), ":$PATH"),
+    "export PATH",
+    paste0("export ", names(vars), "=", shQuote(unname(vars), type = "sh")))
+}
+
 # The indices of one job's lines in a workflow: from its key under jobs: to the
 # line before the next job's key.
 jobRange <- function(code, name) {
@@ -312,7 +327,8 @@ runGate <- function(workflow = "shiny-pr-2-deploy.yaml", eventPr = "1",
                     headSha = strrep("a", 40), number = 1L, state = "open",
                     headRepo = "StevenLShafer/stanpumpR",
                     labels = c("DEPLOY"), title = "A title",
-                    files = c("R/x.R"), filesFail = FALSE, pages = NULL) {
+                    files = c("R/x.R"), filesFail = FALSE, pages = NULL,
+                    commits = NULL) {
   if (!nzchar(Sys.which("bash"))) testthat::skip("no bash")
   if (!nzchar(Sys.which("jq"))) testthat::skip("no jq")
   if (!nzchar(Sys.which("openssl"))) testthat::skip("no openssl")
@@ -337,9 +353,11 @@ runGate <- function(workflow = "shiny-pr-2-deploy.yaml", eventPr = "1",
     writeLines(jsonlite::toJSON(lapply(as.list(pages[[i]]), entry), auto_unbox = TRUE),
                file.path(dir, paste0("files", i, ".json")))
   }
-  # commits/<sha>/pulls, for the fork path where GitHub populates no PR
-  writeLines(jsonlite::toJSON(list(list(number = number, state = state)), auto_unbox = TRUE),
-             file.path(dir, "commits.json"))
+  # commits/<sha>/pulls, for the fork path where GitHub populates no PR.
+  # `commits` overrides it to put SEVERAL associations on one commit, which is
+  # how each gate's preference between them is tested.
+  if (is.null(commits)) commits <- list(list(number = number, state = state))
+  writeLines(jsonlite::toJSON(commits, auto_unbox = TRUE), file.path(dir, "commits.json"))
   gh <- c("#!/usr/bin/env bash", "set -euo pipefail", "route=\"$2\"", "filter=\"\"",
           "if [ \"${3:-}\" = \"--jq\" ]; then filter=\"$4\"; fi", "body=",
           "case \"$route\" in",
@@ -354,15 +372,18 @@ runGate <- function(workflow = "shiny-pr-2-deploy.yaml", eventPr = "1",
   writeLines(gh, file.path(dir, "gh"))
   Sys.chmod(file.path(dir, "gh"), "0755")
   out <- file.path(dir, "out.txt"); file.create(out)
-  writeLines(script, file.path(dir, "gate.sh"))
+  # Exported INSIDE the script, never through system2(env=), for the reason
+  # chooseDeploy() records above: on Windows R pastes each name=value onto the
+  # command line, and bash then takes the first as the name of a script to run.
+  writeLines(c(fixtureEnv(dir, GATE_DIR = shellPath(dir),
+                          GATE_FILES_FAIL = if (filesFail) "1" else "0",
+                          GITHUB_OUTPUT = shellPath(out),
+                          GH_TOKEN = "x", REPO = "StevenLShafer/stanpumpR",
+                          HEAD_SHA = headSha, EVENT_PR = eventPr),
+               script),
+             file.path(dir, "gate.sh"))
   status <- system2("bash", c(file.path(dir, "gate.sh")),
-                    stdout = file.path(dir, "log.txt"), stderr = file.path(dir, "log.txt"),
-                    env = c(paste0("PATH=", shellPath(dir), ":", Sys.getenv("PATH")),
-                            paste0("GATE_DIR=", shellPath(dir)),
-                            paste0("GATE_FILES_FAIL=", if (filesFail) 1 else 0),
-                            paste0("GITHUB_OUTPUT=", shellPath(out)),
-                            "GH_TOKEN=x", "REPO=StevenLShafer/stanpumpR",
-                            paste0("HEAD_SHA=", headSha), paste0("EVENT_PR=", eventPr)))
+                    stdout = file.path(dir, "log.txt"), stderr = file.path(dir, "log.txt"))
   lines <- readLines(out, warn = FALSE)
   # plain key=value, plus the title's random-delimiter heredoc
   vals <- list()
@@ -454,6 +475,16 @@ test_that("the cleanup's gate reports a closed, still-labelled PR", {
   # stopped being deployed
   expect_equal(runGate("shiny-pr-3-cleanup.yaml", eventPr = "", state = "closed",
                        headRepo = "someone/stanpumpR", number = 9L)$number, "9")
+
+  # One commit on two pull requests: each gate resolves toward the state it
+  # acts on, so the cleanup takes the CLOSED one where the deploy takes the
+  # open one (CodeRabbit on #1384, which found the cleanup taking .[0] under a
+  # comment saying it preferred a closed one).  Listed open-first, so .[0]
+  # would answer 4 in both.
+  both <- list(list(number = 4L, state = "open"), list(number = 5L, state = "closed"))
+  expect_equal(runGate("shiny-pr-3-cleanup.yaml", eventPr = "", state = "closed",
+                       commits = both)$number, "5")
+  expect_equal(runGate(eventPr = "", commits = both)$number, "4")
 })
 
 # The stale-preview guard (Devin Review on #1384).  Under `pull_request_target`
@@ -473,14 +504,14 @@ runHeadCheck <- function(live, headSha = strrep("a", 40), fails = FALSE) {
           "printf '%s\\n' \"$GH_LIVE\"")
   writeLines(gh, file.path(dir, "gh")); Sys.chmod(file.path(dir, "gh"), "0755")
   out <- file.path(dir, "out.txt"); file.create(out)
-  writeLines(step[[1]]$run, file.path(dir, "s.sh"))
+  writeLines(c(fixtureEnv(dir, GITHUB_OUTPUT = shellPath(out),
+                          GH_LIVE = live, GH_FAILS = if (fails) "1" else "0",
+                          HEAD_SHA = headSha, GH_TOKEN = "x",
+                          REPO = "StevenLShafer/stanpumpR", PR_NUMBER = "1"),
+               step[[1]]$run),
+             file.path(dir, "s.sh"))
   status <- system2("bash", c(file.path(dir, "s.sh")),
-                    stdout = file.path(dir, "log.txt"), stderr = file.path(dir, "log.txt"),
-                    env = c(paste0("PATH=", shellPath(dir), ":", Sys.getenv("PATH")),
-                            paste0("GITHUB_OUTPUT=", shellPath(out)),
-                            paste0("GH_LIVE=", live), paste0("GH_FAILS=", if (fails) 1 else 0),
-                            paste0("HEAD_SHA=", headSha),
-                            "GH_TOKEN=x", "REPO=StevenLShafer/stanpumpR", "PR_NUMBER=1"))
+                    stdout = file.path(dir, "log.txt"), stderr = file.path(dir, "log.txt"))
   lines <- readLines(out, warn = FALSE)
   list(status = status,
        superseded = sub("^superseded=", "", grep("^superseded=", lines, value = TRUE)[1]),

@@ -66,8 +66,13 @@ jobs:
           num="${EVENT_PR:-}"
           if ! [[ "$num" =~ ^[0-9]+$ ]]; then
             # A fork, or GitHub did not populate it.  A closed PR is what this
-            # workflow is for, so a closed one is an acceptable match here.
-            num=$(gh api "repos/$REPO/commits/$HEAD_SHA/pulls" --jq '.[0].number // empty') || num=""
+            # workflow is for, so prefer a CLOSED association where a commit is
+            # on several -- the mirror of the deploy's "prefer open", each gate
+            # resolving toward the state it acts on.  Taking .[0] regardless
+            # could hand a closed PR's cleanup the number of an open one, which
+            # then fails the state test below and leaves the preview standing.
+            num=$(gh api "repos/$REPO/commits/$HEAD_SHA/pulls" \
+                    --jq '([.[] | select(.state == "closed")] + .)[0].number // empty') || num=""
           fi
           if ! [[ "$num" =~ ^[0-9]+$ ]]; then
             echo "No pull request found for ${HEAD_SHA:0:7}; nothing to clean up."
