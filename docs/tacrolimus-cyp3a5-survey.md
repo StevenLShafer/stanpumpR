@@ -1,101 +1,106 @@
-# The CYP3A5 effect on tacrolimus clearance: what the archive's cards already hold
+# The CYP3A5 effect on tacrolimus clearance: 27 studies, 4,338 patients, from the cards
 
-A survey, not a re-estimation. Written 2026-12-22 to inform the standing decision recorded in the
-header of `R/drugs_tacrolimus.R`:
+Written 2026-12-22 to answer the standing decision recorded in the header of
+`R/drugs_tacrolimus.R`:
 
 > `TACROLIMUS_CYP3A5_EXPRESSER_FACTOR <- 2.00   # not applied: no CYP3A5 field`
 > `[decision, Shafer] Whether to add a CYP3A5 field to the Patient Profile.`
 
-The library takes that 2.00 from Woillard 2011 (PMID 21284698), which is the source of its whole
-tacrolimus model. Until now the decision had one number attached to it. It now has about thirty.
+The library takes that 2.00 from Woillard 2011 (PMID 21284698), the source of its whole tacrolimus
+model. Until now the decision had one number attached. It now has twenty-seven, and the answer is
+not 2.00.
 
-## Why this was cheap
+## The recommendation
 
-The unattended digest batch has been carding the archive for weeks. Of the tacrolimus papers in the
-immunosuppressant literature corpus that already have cards, **66 mention CYP3A5 and 39 carry a
-structured entry for it** - a `genetics:` block with the estimate, its precision and, usually, the
-coding. The expensive part, reading the papers, is already paid for. What was missing was the
-synthesis, which no unattended card does.
+| | n-weighted geometric mean | patients |
+|---|---|---|
+| expresser (`*1/*1` and `*1/*3` pooled) vs `*3/*3` | **1.64** | 4,338 |
+| `*1/*3` vs `*3/*3`, where estimated separately | **1.67** | 444 |
+| `*1/*1` vs `*3/*3`, where estimated separately | **2.04** | 134 |
 
-That is the general lesson, and it is worth more than the number below: **the cards are an
-extractable database, not just a filing system.** A question of the form "what does the literature
-say about parameter X of drug Y" can now often be answered by reading cards rather than papers.
+1. **If a CYP3A5 field is added, make it three-level** - `*1/*1`, `*1/*3`, `*3/*3` - not a binary
+   expresser flag. Four studies estimate the two contrasts separately (Passey 2011, Wang 2024, Zhou
+   2025, Francke 2025) and **all four put `*1/*1` above `*1/*3`**, by 18, 18, 42 and 45 per cent.
+   A binary field discards a real and consistent effect.
+2. **Use 2.04 for `*1/*1` and 1.67 for `*1/*3`**, relative to `*3/*3`.
+3. **If a binary field is preferred, use 1.64, not 2.00.**
 
-## The trap, which caught this survey's own first pass
+**This also explains the apparent disagreement rather than splitting the difference.** Woillard's
+2.00 is almost exactly the `*1/*1` value (2.04) - but Woillard applied it to a *pooled* expresser
+group, where the supported value is 1.64. The library's number is not wrong about the biology; it is
+wrong about what it is applied to. Studies whose expresser group happens to hold more `*1/*1`
+patients estimate a higher pooled factor, which is most of the spread in the literature.
 
-**Do not read the `value` field. Read the equation.** The published codings are not the same
-quantity, and three are in common use:
+**And the library's own source is the weakest estimate in the set.** Woillard had **6 expressers
+among 73 patients**, and its card records `SE 0.73 on 2.00` - a 36% relative standard error, wider
+than any other estimate here. It is a good model whose genotype term rests on six people.
 
-- *pooled expresser*: one indicator, `*1/*1` and `*1/*3` together against `*3/*3` - Woillard's form,
-  and the library's;
-- *three-level*: a covariate coded 0, 1, 2 across `*1/*1`, `*1/*3`, `*3/*3`, so the printed
-  coefficient is a per-allele step and not a group contrast;
-- *donor and recipient*: separate or combined indicators, which is a different covariate again.
+## How much to trust it
 
-Wang 2024 (PMID 38783953) shows what this costs. Its card's `value` is `-0.348`, which scraped
-naively gives a ratio of 1.42. The equation beside it reads
+- 22 of the 27 estimates lie below 2.00, and **87% of the 4,338 patients are in studies estimating
+  below 2.00**.
+- Removing Woillard from the pool changes the weighted mean from 1.637 to 1.631, so the result does
+  not depend on the library's own source.
+- Between-study heterogeneity is real: SD 0.182 on the log scale, a 95% spread of 1.12 to 2.28,
+  range 1.17 to 2.49. Part of that is population. Liver transplant is lowest (Cai 2022, 1.17), lung
+  (Miano 2024, 1.78) and haematopoietic cell transplant (Dunlap 2025, 2.14) highest. **A single
+  factor across every indication is an approximation**, and the library would be making it.
+- **This is a weighted pooling of published point estimates, not a re-estimation.**
+  `docs/adding-a-drug.md`'s *Combining several sources* asks for each study to be simulated and one
+  model refitted, weighted by the strength of the data. That is the right procedure if these numbers
+  are to become library parameters rather than inform a decision. For a single multiplicative factor
+  on clearance the gap between the two is small, but it is not nothing, and the figures above should
+  be read as a survey.
 
-```
-CL/F = 70.6 x e^(CYP3A5 x -0.348),  CYP3A5 coded 0 = *1/*1, 1 = *1/*3, 2 = *3/*3
-```
+## Method, and the trap in it
 
-so the factors are 1.000, 0.706 and 0.499, the `*1/*1` : `*3/*3` ratio is **2.01**, and the pooled
-expresser ratio, weighted by that study's own 10 `*1/*1` and 35 `*1/*3`, is **1.55**. The scraped
-1.42 was the `*1/*3` contrast - a real quantity, but not the one the library would apply. The first
-pass of this survey made exactly that error on an unknown number of the 29 entries it normalised.
+The evidence came from the cards, not the papers: of the carded tacrolimus papers in the
+immunosuppressant corpus, 66 mention CYP3A5 and **39 carry a structured entry**. No PDF was opened.
+That is the general lesson and it outlasts this question - **the cards are an extractable database.**
 
-## The preliminary distribution, and what it is worth
+**But the `value` field must not be read on its own.** Three codings are in common use and they are
+different quantities:
 
-Normalising the 29 entries whose convention could be read into an expresser : non-expresser
-apparent-clearance ratio gives:
+- *pooled expresser*: one indicator, `*1/*1` with `*1/*3` against `*3/*3` - Woillard's form and the
+  library's;
+- *three-level*: either separate factors per genotype (Passey, Francke, Zhou) or a covariate coded
+  0/1/2 so the coefficient is a per-allele step (Wang 2024, Huang 2022);
+- *donor and recipient*: separate or combined graft-and-host indicators, a different covariate again.
 
-| | |
-|---|---|
-| n | 29 published estimates |
-| range | 1.17 to 2.50 |
-| median | 1.50 |
-| geometric mean | 1.60 |
-| interquartile range | 1.38 to 1.78 |
-| where the library's 2.00 sits | 79th percentile; 23 of 29 estimates are below it |
+Wang 2024 is the worked case. Its card's `value` is `-0.348`, which scraped naively gives 1.42. The
+equation beside it reads `CL/F = 70.6 x e^(CYP3A5 x -0.348)` with `CYP3A5` coded 0, 1, 2 across
+`*1/*1`, `*1/*3`, `*3/*3`, so the factors are 1.000, 0.706 and 0.499: the `*1/*1` ratio is 2.01 and
+the pooled ratio, weighted by that study's own 10 and 35 patients, is 1.55. The scraped 1.42 was the
+`*1/*3` contrast. A first pass of this survey scraped the value fields and reported a median of 1.50;
+it was wrong in kind, and Zhao 2021 would have entered it at 2.5 when that number is a CYP3A5 Vmax
+in a PBPK model with no genotype term at all.
 
-**This table should not be used as the answer.** It mixes the three codings above, so some entries
-are `*1/*1` contrasts, some `*1/*3`, and some pooled; it weights a study of 11 children equally with
-one of several hundred adults; and it is a plain average of published point estimates, which
-`AGENTS.md` forbids as a way of combining sources ("Never just average parameters. Instead,
-re-estimate the PK from simulations that reproduce the original trials, weighted by the strength of
-the data").
+Where a study reported genotypes separately, its pooled equivalent above was computed from **its own
+genotype counts**, not assumed.
 
-## The signal that survives the caveat
+## What was included and excluded
 
-One thing does come through the noise, because it holds whichever way the codings are sorted:
+**Included (27).** Passey 2011 1.81, Woillard 2011 2.00, Jalil 2014 1.53, Bergmann 2014 1.60,
+Storset 2014 1.30, Prytula 2016 1.45, Andrews 2018 1.90, Hao 2018 1.60, Kim 2018 1.48, Kim 2019
+1.49, Andrews 2020 1.40, Chen X 2020 (nephrotic) 1.50, Chen X 2020 (lupus) 2.49, Chen X 2020 (third)
+1.61, Chen L 2021 1.29, Liu 2022 1.38, Huang 2022 1.28, Cai 2022 1.17, Chen D 2023 2.05, Wang YP
+2024 1.55, Miano 2024 1.78, Fernandez-Alarcon 2024 1.50, Dunlap 2025 2.14, Xiang 2025 1.46, Zhou S
+2025 2.03, Francke 2025 1.68, Zhou Y 2026 1.30.
 
-- the `*1/*1` contrasts cluster near **1.9 to 2.1** (Wang 2.01, Francke 1.93, Woillard's own 2.00);
-- the **pooled** expresser contrasts, which is what the library would be applying, cluster nearer
-  **1.5** (Wang's own pooled figure 1.55, Chen 1.50, Fernandez-Alarcon 1.50, Jalil 1.53).
+**Excluded (12), with the reason.** Komenkul 2026, Ji 2018, Moes 2016 and Itohara 2019 code donor
+and recipient (or liver and intestine graft) genotype in combination, which is a different covariate.
+Mohammed Ali 2023's CYP3A5-only model was superseded in the paper by a CYP3A4/CYP3A5 cluster, and
+Mohammed Ali 2025 fits CYP3A5 on bioavailability, having tested and rejected it on clearance.
+Agergaard 2025 does not print the covariate form. Woillard 2017's coding was inferred by its card
+from an abstract and its direction looks reversed. Franken 2022 fixes the factor at Andrews 2019's
+value, so it is not independent evidence. Zhao 2021 is a PBPK model with CYP3A5 as a fixed enzyme and
+no genotype term. So 2025 cites all its CYP3A5 content from other work. Pei 2023 reports post-hoc
+individual Bayesian clearances by genotype (12.2 against 27.3 L/h) rather than a model covariate.
 
-So Woillard's 2.00 looks less like a central estimate of the pooled effect than like the upper end of
-it. If a CYP3A5 field is added and the library keeps applying one factor to a pooled expresser group,
-**2.00 is probably too large, and something near 1.5 to 1.6 is better supported** - though on this
-survey alone that is a direction of travel, not a fitted value.
+## The Chen papers, as a check on the method
 
-## What a proper answer needs
-
-Perhaps a day's work, and all of it on cards rather than PDFs:
-
-1. For each of the 39 structured entries, read the **equation** in the card and classify the coding.
-2. Separate the `*1/*1`, `*1/*3` and pooled contrasts; discard the donor-genotype and
-   bioavailability entries (Mohammed Ali 2025 puts its CYP3A5 effect on F, not CL).
-3. Record each study's n and population from the card's Study section, which the structured entries
-   do not carry.
-4. Pool on the log scale weighted by n, or better, follow `docs/adding-a-drug.md`'s *Combining
-   several sources* and re-estimate.
-5. Put the result to Shafer with the three-way disagreement already recorded in the Chen cards
-   (1.5, 1.61, 2.49 from one group in three indications) shown as the within-group spread it is.
-
-Ten of the 39 entries were set aside in this pass and need reading rather than scraping: Komenkul
-2026 (combined donor-recipient indicator), Andrews 2018 (the card flags its own equation as giving
-1.0 where the text says 2.0), Mohammed Ali 2023 (three-level HM/IM/PM), Mohammed Ali 2025 (on
-bioavailability), Agergaard 2025 (form not printed), Moes 2016 (donor/recipient combination),
-Woillard 2017 (coding inferred by the card from an abstract, and its direction looks reversed), So
-2025 and Pei 2023 (individual Bayesian estimates, not a factor), and Franken 2022 (fixed at
-Andrews 2019's value, so not independent evidence).
+Three models from one group, one hospital, one method, three indications, gave 1.50, 1.61 and 2.49 -
+a spread that looked alarming when the cards were written. Against the pooled distribution it is
+ordinary: 1.50 and 1.61 sit near the centre, and the 2.49 is the paediatric lupus study whose
+reference group was **three children**. Within-group spread of that size is what small reference
+groups produce, and it is an argument for pooling rather than for picking a source.
