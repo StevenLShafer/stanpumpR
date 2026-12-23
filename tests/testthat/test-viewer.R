@@ -414,6 +414,26 @@ test_that("a saturable drug says its elimination is not CL1 x Cp; a linear one t
   expect_true(vr(data.frame(Drug = "propofol", Time = 0, Dose = 100, Units = "mg"), 30)$eliminationLinear)
 })
 
+test_that("a drug with no effect site sends no ce at all, not an empty array", {
+  # Most of the library is plasma only (tPeak 0), so ce is NULL, and the
+  # viewer's own check refuses a run whose ce is an array shorter than t:
+  # "This run cannot be shown. ce must be an array as long as t (7201)."
+  # From PR #1353 (2026-12-16) `concScale * ce` turned that NULL into
+  # numeric(0), which jsonlite writes as [], and the Visualizer refused every
+  # such drug until Carl Peck reported it on 2026-12-20.  A NULL is written
+  # as null, which the check passes over.
+  for (doses in list(data.frame(Drug = "irbesartan", Time = 0, Dose = 75, Units = "mg PO"),
+                     data.frame(Drug = "rosuvastatin", Time = 0, Dose = 5, Units = "mg PO qd"),
+                     data.frame(Drug = "tamsulosin", Time = 0, Dose = 0.4, Units = "mg PO"))) {
+    r <- vr(doses, 720)
+    expect_null(r$ce)
+    expect_false(is.null(r$cp))
+  }
+  # And the drugs that have one still carry it, at the run's own length.
+  r <- vr(data.frame(Drug = "propofol", Time = 0, Dose = 100, Units = "mg"), 30)
+  expect_length(r$ce, length(r$t))
+})
+
 test_that("viewerActActivity() refuses what is not one finite number", {
   act <- list(act0 = 116, emax = 720, c50 = 3.49)
   for (x in list("480", NULL, c(480, 500), NA_real_, Inf, -Inf, 116, 836))

@@ -642,7 +642,14 @@ viewerRun <- function(entry, minimum, maximum, category = NA_character_,
     # The volumes (L) and CL1 (L/min) in force at each time, where a clinical
     # event changes them inside the window; else absent, and `pk` holds.
     pkAt = pkAt,
-    t = times * 60, cp = concScale * cp, ce = concScale * ce,
+    # A drug with no effect site (tPeak 0: most of the library) has ce NULL,
+    # and `concScale * NULL` is numeric(0), which the viewer's own check
+    # refuses as "ce must be an array as long as t" -- so every plasma-only
+    # drug was refused from PR #1353 (2026-12-16) until Carl Peck reported it
+    # on 2026-12-20.  Scaled only where there is something to scale, as c2
+    # and c3 are.
+    t = times * 60, cp = concScale * cp,
+    ce = if (is.null(ce)) ce else concScale * ce,
     c2 = if (is.null(c2)) c2 else concScale * c2,
     c3 = if (is.null(c3)) c3 else concScale * c3,
     rate = rateAt, target = targetAt, mode = modeAt,

@@ -350,10 +350,13 @@ All files are flat in `R/`.
   also the parent/metabolite unit scaling. `mergeMetabolite.R` — folds each formed
   contribution into the metabolite drug's row once every drug has been simulated.
 - `advanceState.R` (`advanceState()`, `advanceStatePO()`), `convertState.R` — carry compartment
-  state across dose & event boundaries. `recoveryStates.R` — carries the effect site as one
-  amplitude per eigenvalue, so that a drug receiving an active metabolite can have its time
-  until threshold solved from the combined state; the time-invariant solvers also read the
-  effect-site concentration off it, exactly. A drug with no effect site carries its plasma
+  state across dose & event boundaries; `neutralizeState()`, beside them, instead empties the
+  central compartment at a declared neutralization event (protamine, for heparin) and leaves the
+  periphery, which is a reset of one state rather than a change of parameters.
+  `recoveryStates.R` — carries the effect site as one amplitude per eigenvalue, so that a drug
+  receiving an active metabolite can have its time until threshold solved from the combined
+  state; the time-invariant solvers also read the effect-site concentration off it, exactly.
+  A drug with no effect site carries its plasma
   amplitudes instead and is timed on its plasma (the antibiotics, against free drug at the MIC:
   `antibioticThresholds.R`).
 - `calculateCe.R` — effect-site concentration approximated from a plasma curve; used only by
