@@ -448,8 +448,16 @@ and the next one's placed BEFORE the domain is added. Posit then shows
 "Verified records --- no action required" at once and issues the certificate
 while the apex still points at the old host. Wait for the edge to hold a
 certificate for the name --- `openssl s_client -connect
-edge.connect.posit.cloud:443 -servername <domain>` tests exactly that without
-touching DNS --- and only then move the apex. That is how gasenginer.io went
+edge.connect.posit.cloud:443 -servername <domain> -verify_hostname <domain>
+-verify_return_error` tests exactly that without touching DNS --- and only
+then move the apex. **Both verification flags are load-bearing**, and leaving
+them off is this file's own warning in miniature: `-servername` only sends
+SNI, and `s_client` carries on past a verification failure, so for a name the
+edge has never heard of it returns `subject=CN=*.share.connect.posit.cloud`
+--- a fallback wildcard --- together with `Verify return code: 0 (ok)`,
+which reads as a certificate that is ready. With the flags the same name
+gives `hostname mismatch`, code 62, and a name that is ready gives its own
+`CN` and code 0 (measured on 2026-12-23, OpenSSL 3.5.5). That is how gasenginer.io went
 live with no TLS gap, and how tdmenginer.io, cut over first and the other way
 round, did not.
 
