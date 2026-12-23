@@ -414,6 +414,54 @@ And the rule that has already cost this migration twice: **a Connect Cloud
 settings page persists only what is saved from that page.** Navigating away
 discards it, with no warning.
 
+## Three traps in standing the apps up, met 2026-12-22
+
+Not about deploying but about the dashboard that deploys, and each of these
+cost time, or nearly left a broken app serving, while GasEngineR and
+TDMEngineR were stood up. They are here because AGENTS.md's deploy bullet
+points at this file, and because the first of them is why the rule AGENTS.md
+already carries --- a deployment is verified by WHICH APP answers, never by a
+200 --- is worth the words it takes.
+
+**Public access set in the content-creation form does not persist.**
+TDMEngineR came up PRIVATE: a valid certificate, a clean TLS handshake, HTTP
+200, and what it served was a Posit login page. Nothing about the response
+said otherwise. The which-app check caught it, the page `<title>` being
+Posit's and not `TDMEngineR`, and nothing else would have. Set public access
+on the content item's own Access page after the item exists, and then look at
+what the domain actually serves.
+
+**Organization access and Public access are coupled**: setting either resets
+the other, so **Public is set last**. The other order leaves the item private
+again, which is the trap above wearing a different hat. The cost of that order
+is that organization access ends at Viewer rather than Disabled, which for a
+public app is nothing.
+
+**The TLS validation record is account-wide and predictable**, so a cutover
+need not have a gap at all. Connect Cloud asks for two DNS records when a
+custom domain is added: the routing record (`@` to `edge.connect.posit.cloud`),
+which is what ownership verification reads, and a separate DCV record for the
+certificate --- and that one's target is
+`<domain>.<account-uuid>.dcv.connect.posit.cloud`, carrying the ACCOUNT's UUID
+and not one minted per domain, so it can be read off a domain already set up
+and the next one's placed BEFORE the domain is added. Posit then shows
+"Verified records --- no action required" at once and issues the certificate
+while the apex still points at the old host. Wait for the edge to hold a
+certificate for the name --- `openssl s_client -connect
+edge.connect.posit.cloud:443 -servername <domain>` tests exactly that without
+touching DNS --- and only then move the apex. That is how gasenginer.io went
+live with no TLS gap, and how tdmenginer.io, cut over first and the other way
+round, did not.
+
+Two smaller ones, for completeness. A DCV name is validation-only and has no
+address at the end of its chain, so a CNAME lookup that does not ASK for the
+CNAME (`Resolve-DnsName <name>` without `-Type CNAME`) returns nothing and
+reads exactly like a record that has not propagated; it cost about 25 minutes
+here before `nslookup -type=CNAME` answered instantly. And Cloudflare's
+WWW-to-root redirect template ships with **Preserve query string unchecked**,
+which for stanpumpR would strip the saved case out of every `www` link, so it
+is ticked on all three domains.
+
 ## Open, for Steven L. Shafer
 
 - `[decision]` Whether to adopt his own daily promotion -- master to
