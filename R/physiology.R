@@ -1618,15 +1618,36 @@ physiologySummary <- function(physiology)
 #' row that is absent here: a parent WITH a row is already under "Changed", and
 #' PR 1357's invariant means its metabolite has a row too.
 #'
+#' `held` is what keeps the line honest with physiology EVENTS.  A metabolite
+#' with no dose of its own is drawn as what its parents formed, and with any
+#' event after time 0 the event engine cannot switch a metabolite-forming
+#' parent (physiologyEventsBlocked()), so recalculatePK() holds that parent at
+#' normal physiology throughout and resolves the metabolite without the events
+#' (resolve(drugs, target, events = NULL)).  The metabolite's own PK set is
+#' then built at the settings in force, so its cl1 moves -- but the curve the
+#' plot draws comes from the parent's run, so it does not: measured for a
+#' codeine dose with liver x0.5 at time 0 and a return to normal at 60 min,
+#' morphine's cl1 reads 1.02134 (x0.78) while its drawn curve is identical to
+#' normal physiology to the last digit.  Reading the cl1 would therefore claim
+#' a change the panel's own events note denies in the next paragraph (Devin's
+#' review of PR 1382, whose example reproduced although its mechanism named
+#' physiologyEventPK() rather than the parent's run).  The metabolite entry's
+#' `physiologyStepsSkipped` is the exact signal: measured over both pairs, it
+#' is set when and only when the drawn curve does not move.
+#'
 #' @param drugs the dosed drugs, the gases already removed
+#' @param held the drugs the event engine holds at normal physiology
+#'   (`physiologyStepsSkipped`); a pair whose METABOLITE is held is dropped,
+#'   its curve being what a parent held at normal formed
 #' @return the metabolites' names, named by their parents, in the order the
 #'   drugs were dosed; empty if none
 #' @noRd
-physiologyMetaboliteRows <- function(drugs)
+physiologyMetaboliteRows <- function(drugs, held = character(0))
 {
   applied <- physiologyDrugs()
   pairs <- METABOLITE_FORMATION_BASIS
-  keep <- pairs$parent %in% setdiff(drugs, applied) & pairs$metabolite %in% applied
+  keep <- pairs$parent %in% setdiff(drugs, applied) & pairs$metabolite %in% applied &
+    !(pairs$metabolite %in% held)
   out <- stats::setNames(pairs$metabolite[keep], pairs$parent[keep])
   # In the dose table's order, as the "Changed" line is, not the map's
   out[order(match(names(out), drugs))]
@@ -1646,11 +1667,18 @@ physiologyMetaboliteRows <- function(drugs)
 #'   quotient, each of which moves their curves.  With only one of those
 #'   moved beside liver function the note still said the agents respond to
 #'   the four older controls only (Devin's review of PR 1039, 2026-11-28)
+#' @param metaboliteHeld the drugs the event engine holds at normal
+#'   physiology (`physiologyStepsSkipped`): a pair whose metabolite is
+#'   among them is left off the metabolite line, the events note saying
+#'   why it did not change (physiologyMetaboliteRows())
 #' @noRd
 physiologyNote <- function(physiology, drugs,
                            temperature = NULL, skipped = character(0),
                            altitude = ALTITUDE_DEFAULT, endobronchial = FALSE,
-                           gasSettings = FALSE)
+                           gasSettings = FALSE,
+                           # Appended last, so a positional call keeps its
+                           # bindings (the repository's convention)
+                           metaboliteHeld = character(0))
 {
   physiology <- checkPhysiology(physiology)
   if (!is.null(temperature)) physiology[["temperature"]] <- checkBodyTemperature(temperature)
@@ -1670,11 +1698,17 @@ physiologyNote <- function(physiology, drugs,
   changed <- c(if (!physiologyIsNormal(physiology)) intersect(drugs, physiologyDrugs()),
                gasAgents[rep(gasMoved, length(gasAgents))])
   # A dosed drug the sliders reach only through its metabolite's row
-  # (physiologyMetaboliteRows()) is not "no physiology data yet"
-  viaMetabolite <- if (physiologyIsNormal(physiology)) character(0) else
+  # (physiologyMetaboliteRows()) is not "no physiology data yet".  A pair the
+  # event engine holds at normal physiology is dropped from the LINE but still
+  # kept out of the no-data list: its metabolite's row exists and the sliders
+  # do reach it, so what the clinician needs to read is the events note's
+  # "not changed by the events", not "no physiology data yet".
+  pairs <- if (physiologyIsNormal(physiology)) character(0) else
     physiologyMetaboliteRows(drugs)
+  viaMetabolite <- if (physiologyIsNormal(physiology)) character(0) else
+    physiologyMetaboliteRows(drugs, held = metaboliteHeld)
   noData <- if (physiologyIsNormal(physiology)) character(0) else
-    setdiff(drugs, c(physiologyDrugs(), names(viaMetabolite)))
+    setdiff(drugs, c(physiologyDrugs(), names(pairs)))
   # A drug whose model, chosen for this patient, the sliders cannot scale
   # (getDrugPK()'s slidersSkipped)
   skipped <- intersect(skipped, changed)

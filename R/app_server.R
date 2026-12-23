@@ -2391,8 +2391,16 @@ app_server <- function(input, output, session) {
     # The drugs whose model chosen for this patient the sliders cannot scale
     entries <- tryCatch(bayesUpdate()$drugs, error = function(e) NULL)
     skipped <- names(Filter(function(e) isTRUE(e$slidersSkipped), entries))
+    # The drugs the event engine holds at normal physiology throughout: a
+    # metabolite among them is drawn as what a parent held at normal formed,
+    # so its curve does not move and the metabolite line must not claim it
+    # does (physiologyMetaboliteRows()).  Read from these entries, which
+    # recalculatePK() has already set it on, rather than from drugs(), so the
+    # note takes no new dependency on the simulation.
+    held <- names(Filter(function(e) !is.null(e$physiologyStepsSkipped), entries))
     physiologyNote(physiology(), combinationExpandDrugNames(doseTableClean()$Drug),
                    temperature = bodyTemperature(), skipped = skipped,
+                   metaboliteHeld = held,
                    altitude = altitude(), endobronchial = endobronchial(),
                    gasSettings = shunt() != gasShuntDefault(endobronchial()) ||
                      haemoglobin() != ARTERIAL_OXYGEN_HAEMOGLOBIN ||
