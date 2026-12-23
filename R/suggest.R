@@ -3,9 +3,10 @@
 # the user; the steps here follow it.
 #
 #   1. Clean the targets: suggestTargets().
-#   2. Lay out the regimen, a bolus at each target time and up to two infusion
-#      rates in each interval, with every rate change inside the requested
-#      window: suggestRegimen().
+#   2. Lay out the regimen, a bolus at each target time that is not below the
+#      one before it and up to two infusion rates in each interval, with every
+#      rate change inside the requested window: suggestRegimen().  A falling
+#      target gets no bolus and its first rate starts at the target time.
 #   3. Seed the doses with ten rounds of proportional correction, reading the
 #      effect site at the actual time of the next rate change (or the end).
 #   4. Refine with nlm(), minimising the squared effect-site error alone.
@@ -221,9 +222,13 @@ suggest <- function(
 # and target times are put in minutes from the reference time.  A row is
 # dropped when its time is blank, its target is zero or blank, or it is at or
 # after the end time; a target at time 0 is kept.  Of several rows at the same
-# time the last one entered is kept, as for TCI targets.  The rest are sorted,
-# and a target lower than the one before is raised to it: decreasing targets
-# are not supported.
+# time the last one entered is kept, as for TCI targets.  The rest are sorted
+# and kept as entered, a falling target included: until 2026-12-07 a target
+# lower than the one before was raised to it by cummax(), silently, so a
+# request for 3 then 2.5 mcg/mL held 3 for the whole second interval while the
+# fit reported that it had converged (found while writing the Miller chapter's
+# paragraph on what a program can be asked for).  A fall is reached by giving
+# less, which is what suggestRegimen() lets the search do.
 #
 # Returns list(targets = data.frame(Time, Target), endTime), or NULL when no
 # target is left.
@@ -259,37 +264,52 @@ suggestTargets <- function(targetTable, endTime, referenceTime)
   targets <- targets[!duplicated(targets$Time, fromLast = TRUE), ]
   if (nrow(targets) == 0) return(NULL)
   targets <- targets[order(targets$Time), ]
-  targets$Target <- cummax(targets$Target)
   rownames(targets) <- NULL
   list(targets = targets, endTime = endTime)
 }
 
 # The shape of the regimen, every dose 1.
 #
-# A bolus at each target time.  In the interval from each target time to the
-# next (or to the end time), an infusion from the target time plus tPeak and a
-# second rate a fifth of the way from there to the end of the interval, both
-# in whole minutes from the first target.  A rate change that would fall at or
-# beyond the end of its interval is left out, so every row is inside the
-# requested window and no interval's rates overlap the next one's; an interval
-# shorter than tPeak gets the bolus alone.  The closing zero-rate row is added
-# by suggest() after the fit, because it is not a free parameter.
+# A bolus at each target time that is not below the one before it.  In the
+# interval from each target time to the next (or to the end time), an infusion
+# from the target time plus tPeak and a second rate a fifth of the way from
+# there to the end of the interval, both in whole minutes from the first
+# target.  A rate change that would fall at or beyond the end of its interval
+# is left out, so every row is inside the requested window and no interval's
+# rates overlap the next one's; an interval shorter than tPeak gets the bolus
+# alone.  The closing zero-rate row is added by suggest() after the fit,
+# because it is not a free parameter.
+#
+# A FALLING target is reached by giving less, so its interval differs in two
+# ways (2026-12-07).  It gets no bolus, because a bolus can only raise the
+# concentration: the search set one to zero anyway and left a 0-mg row in the
+# dose table.  And its first rate starts AT the target time rather than tPeak
+# later, because the previous interval's higher rate runs on until the next
+# rate row replaces it; tPeak's purpose is to let a bolus reach its peak
+# before the infusion takes over, which is a step up's problem and not a step
+# down's.  The search then holds that first rate low while the concentration
+# falls -- as low as the fall needs, which for a large one is zero -- and sets
+# the second to hold the new target, which is what a clinician writes: turn it
+# down, wait, then hold.
 suggestRegimen <- function(targets, endTime, PK)
 {
   intervalEnd <- c(targets$Time[-1], endTime)
+  falling <- c(FALSE, diff(targets$Target) < 0)
+  bolusTimes <- numeric(0)
   infusionTimes <- numeric(0)
   for (i in seq_len(nrow(targets)))
   {
     start <- targets$Time[i]
-    first <- max(start, round(start + PK$tPeak))
+    if (!falling[i]) bolusTimes <- c(bolusTimes, start)
+    first <- if (falling[i]) start else max(start, round(start + PK$tPeak))
     second <- round(first + (intervalEnd[i] - first) / 5)
     if (first < intervalEnd[i]) infusionTimes <- c(infusionTimes, first)
     if (second > first && second < intervalEnd[i]) infusionTimes <- c(infusionTimes, second)
   }
   regimen <- data.frame(
-    Time  = c(targets$Time, infusionTimes),
+    Time  = c(bolusTimes, infusionTimes),
     Dose  = 1,
-    Units = c(rep(PK$Bolus.Units, nrow(targets)),
+    Units = c(rep(PK$Bolus.Units, length(bolusTimes)),
               rep(PK$Infusion.Units, length(infusionTimes)))
   )
   regimen <- regimen[order(regimen$Time), ]  # stable: a bolus before its infusion

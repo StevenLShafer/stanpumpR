@@ -74,7 +74,7 @@ One model rests on incompletely cited data (the infant dexmedetomidine model), a
 
 ## Suggest Dosing is a search, not a proof
 
-The regimen it proposes is found by non-linear regression. It will be good; a better one may exist. Decreasing targets are not supported. See [Suggest Dosing](help:suggest-dosing).
+The regimen it proposes is found by non-linear regression. It will be good; a better one may exist. A target may fall, and is then held less tightly than a rising one, because a concentration comes down only as fast as the drug lets it. See [Suggest Dosing](help:suggest-dosing).
 
 ## Teaching scenarios are not dosing recommendations
 
