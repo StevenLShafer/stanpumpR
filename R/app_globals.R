@@ -287,10 +287,76 @@ commitFromCheckout <- function(root = ".", package = "stanpumpR") {
   }, error = function(e) NA_character_)
 }
 
+# When the running copy was DEPLOYED, as a UTC string, or NA where nothing
+# records it.  Three sources, in the order commitFromCheckout()'s own commit
+# takes, so that a host which records one records both:
+#
+#   config$deployed    a value written into config.yml at publish time, the
+#                      path the shinyapps.io deploy workflow already uses for
+#                      `commit`;
+#   description$Built  the timestamp R CMD INSTALL writes into an installed
+#                      package's DESCRIPTION ("R 4.6.1; ; 2026-12-23 07:01:12
+#                      UTC; unix"), which is what the Windows binary carries.
+#                      R writes that field in UTC, which is why it is read as
+#                      UTC here;
+#   the checkout's own DESCRIPTION mtime, which on a host that publishes from
+#                      git is when it cloned the repository, and so is the
+#                      build.  Only where the checkout is THIS package's,
+#                      for the reason commitFromCheckout() gives at length:
+#                      an installed copy run inside the user's own git-backed
+#                      project would otherwise report that project's files.
+#
+# NEVER the process start time.  On Posit Connect Cloud a worker starts when
+# the first user connects after an idle stretch, not when the content was
+# published: measured 2026-12-23, the production worker started at 04:42 PST
+# for a deployment made at 11:01 PM the night before, so a process clock
+# would report a cold start as a deployment -- and it is printed on every
+# figure, where a wrong answer is worse than none.
+deployedAt <- function(description = utils::packageDescription("stanpumpR"),
+                       config = .sprglobals$config,
+                       root = ".", package = "stanpumpR") {
+  shown <- function(x) {
+    if (!length(x) || is.na(x[1]) || !nzchar(as.character(x[1]))) return(NA_character_)
+    # tryCatch, not suppressWarnings: as.POSIXct() THROWS on a string it
+    # cannot read ("character string is not in a standard unambiguous
+    # format"), so an unreadable config value would have taken down the top
+    # line that carries this (caught by test-build.R).
+    when <- tryCatch(as.POSIXct(as.character(x[1]), tz = "UTC"),
+                     error = function(e) NA, warning = function(w) NA)
+    if (length(when) != 1 || is.na(when)) return(NA_character_)
+    format(when, "%Y-%m-%d %H:%M UTC", tz = "UTC")
+  }
+
+  if (is.list(config) && is.character(config$deployed)) {
+    said <- shown(config$deployed)
+    if (!is.na(said)) return(said)
+  }
+
+  if (is.list(description) && !is.null(description$Built)) {
+    fields <- trimws(strsplit(as.character(description$Built)[1], ";", fixed = TRUE)[[1]])
+    if (length(fields) >= 3) {
+      built <- shown(fields[3])
+      if (!is.na(built)) return(built)
+    }
+  }
+
+  tryCatch({
+    described <- file.path(root, "DESCRIPTION")
+    if (!file.exists(described)) return(NA_character_)
+    named <- tryCatch(read.dcf(described, fields = "Package")[1, 1],
+                      error = function(e) NA_character_)
+    if (is.na(named) || !identical(as.character(named), package)) return(NA_character_)
+    changed <- file.info(described)$mtime
+    if (length(changed) != 1 || is.na(changed)) return(NA_character_)
+    format(changed, "%Y-%m-%d %H:%M UTC", tz = "UTC")
+  }, error = function(e) NA_character_)
+}
+
 stanpumpRBuild <- function(description = utils::packageDescription("stanpumpR"),
                            config = .sprglobals$config,
                            soak = soakDeploy(),
-                           checkout = commitFromCheckout()) {
+                           checkout = commitFromCheckout(),
+                           deployed = deployedAt(description, config)) {
   version <- if (is.list(description) && !is.null(description$Version)) as.character(description$Version) else NA_character_
   commit <- if (is.list(config) && is.character(config$commit) && nzchar(config$commit[1])) {
     config$commit[1]
@@ -299,11 +365,14 @@ stanpumpRBuild <- function(description = utils::packageDescription("stanpumpR"),
   } else if (is.character(checkout) && length(checkout) == 1 && !is.na(checkout)) {
     checkout
   } else NA_character_
+  deployed <- if (is.character(deployed) && length(deployed) == 1 && !is.na(deployed) &&
+                  nzchar(deployed)) deployed else NA_character_
   label <- paste0("stanpumpR ", version,
                   if (!is.na(commit)) paste0(", commit ", substr(commit, 1, 7)) else ", commit not recorded",
+                  if (!is.na(deployed)) paste0(", deployed ", deployed) else "",
                   if (is.list(soak)) paste0(", soak build ", soak$build,
                                             if (!is.na(soak$published)) paste0(" of ", soak$published) else "") else "")
-  list(version = version, commit = commit, soak = soak, label = label)
+  list(version = version, commit = commit, deployed = deployed, soak = soak, label = label)
 }
 
 outputComments <- function(

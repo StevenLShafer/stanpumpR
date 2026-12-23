@@ -947,3 +947,13 @@ body.stanpumpr-disconnected #ss-connect-dialog {
     max-width: none;
   }
 }
+
+/* The build that drew the figures (stanpumpRBuild()), at the end of the plot
+   card's footer: provenance for a screenshot a user sends with a problem, so
+   it is pushed to the end of the line and dimmed below the hint beside it.
+   The same label is captioned onto the exported PNG and every PowerPoint
+   slide by withBuildStamp() in R/sendSlide.R. */
+.plot-footer .build-stamp {
+  margin-left: auto;
+  opacity: 0.75;
+}
