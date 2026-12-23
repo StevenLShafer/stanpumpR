@@ -1,0 +1,248 @@
+# The open questions of the 2026-12-16/21 digest runs
+
+Written 2026-12-23 by the Paper Management session, from the 832 cards recovered in
+[#1383](https://github.com/StevenLShafer/stanpumpR/pull/1383) (runs `20261216` and `20261221-2105`).
+Step 7 of the paper-archive skill: the cards' `open_questions:` read and the `[decision]` entries put
+to Steven L. Shafer. **None of these questions had reached him**, because both runs died before
+committing and the cards sat in one laptop's worktree for five days.
+
+Counts: **1,727 open questions in 723 of the 832 cards** — 315 `[decision]`, 360 `[check]`,
+1,052 `[source]`. Every one of the 315 decisions is a distinct text; none is a duplicate of another.
+They are not repeated here one by one (they are in the cards, which is where a concurrent session will
+meet them); this document groups them so they can be decided in batches rather than 315 at a time.
+
+The corpus the two runs worked through is the antiseizure literature corpus, which is why
+carbamazepine (115 decisions), phenytoin (99), phenobarbital (89), valproate (86), lamotrigine (45) and
+topiramate (29) dominate.
+
+---
+
+## 1. Eighteen PDFs in the archive are filed under the wrong PMID
+
+**This is the one item that is not a modelling decision, and it is the most consequential.** It is
+also Paper Management's own to fix, not Shafer's.
+
+Eighteen cards report that the PDF does not hold the paper its filename names. I verified the claim
+on nine of the eighteen by reading the PDF's own first page, and on three of those also against
+PubMed; the cards were right in every case I checked, and each gives its own evidence for the rest.
+In every case where the card named the paper's true PMID, **no file under that true name exists in
+the archive**.
+
+So the archive believes it holds eighteen papers it does not hold, and it does hold eighteen papers
+that are invisible, filed under names nobody will ever look up. Eighteen cards are attached to the
+wrong stem, which is how a card named `PMID_59311.md` comes to describe Rodrigues 2020.
+
+| filed as | actually contains | true PMID |
+|---|---|---|
+| `PMID_10506872` | Stöllberger & Finsterer 2023, *Eur J Intern Med* 118:6-13 — verified | 37541924 |
+| `PMID_10604819` | Gammaitoni 2018, *Clin Ther* 40:1338-1346 — verified | 29941151 |
+| `PMID_11180020` | Villanueva 2016, perampanel in adolescents | 27595590 |
+| `PMID_11738014` | Yamamoto 2023, *Brain Dev* 45:285-292 — verified | 36759254 |
+| `PMID_15190386` | Xu 2006, *Mol Pharmacol* 69:56-65 | — |
+| `PMID_19412474` | Baulac & Leppik 2007, *Epilepsy Res* 75:75-83 | — |
+| `PMID_2091264` | Wilson & Wilkinson 1973, *J Pediatr* 83:484-489 — verified | — |
+| `PMID_23373097` | Lazorwitz 2017, *Contraception* 95:571 | 28288788 |
+| `PMID_2355512` | Appleton 1991, *Am J Obstet Gynecol* 165:907-913 | 1951552 |
+| `PMID_24554646` | Silverman 2018, *Pain Med* 19:419-428 | — |
+| `PMID_29210977` | Dahlin 2010, *Pediatr Neurol* 43:231-235 — verified | 20837299 |
+| `PMID_29955442` | Bouw 2021, *Epilepsy Res* 171:106567 | — |
+| `PMID_31582605` | Mehrotra 2016, *Drug Metab Dispos* 44:924-933 | — |
+| `PMID_59311` | Rodrigues 2020, *Drug Metab Dispos* 48:205-216 — verified | — |
+| `PMID_7332730` | Yamamoto 2014, *Epilepsy Behav* 34:124-126 | 24742983 |
+| `PMID_7450925` | Ben Mahmoud 2017, *Rev Neurol* 173:159-163 — verified | 28320517 |
+| `PMID_8412467` | Köhle & Bock 2009, *Biochem Pharmacol* 77:689-699 — verified | 18606396 |
+| `PMID_995305` | Liporace 2004, *Epilepsy Behav* 5:102-105 — verified | 14751214 |
+
+The papers the eighteen stems name are therefore **still unobtained**, and several are wanted: PMID
+10604819 is Contin 1999, the felbamate-on-clobazam interaction study that two of this run's
+interaction decisions (§3) turn on.
+
+The content does not sit near the stem in date or subject, so this is not a near-miss in matching: it
+looks like the fetch step resolving a PMID to the wrong article. **Worth finding the cause before the
+next download batch**, or the eighteen become more.
+
+What it needs: each file renamed to its true `PMID_<pmid>.pdf`, each card moved with it, each named
+paper put back on the to-obtain list, and a `papers/pending-work.csv` row per missing paper. The
+rename is the one hand edit the archive permits; the card moves touch #1383's branch, so they are
+better done as a follow-up than inside it.
+
+---
+
+## 2. Every antiseizure model in the library is an adult model, offered to children without a word
+
+**38 decisions across 35 papers.** This is the largest modelling cluster and the only one with a
+patient-facing edge: a clinician who enters a child gets a curve, with nothing in the app or the help
+page saying the model was never meant for one.
+
+The cards computed the gap drug by drug, each against the implemented equation:
+
+- **carbamazepine** — `R/drugs_carbamazepine.R:85`, Graves 1998's `CL/F = 0.0134 x weight + 3.58 L/h`,
+  whose large weight-independent intercept gives 2-3x the clearance children show (0.19 L/h/kg at
+  20 kg against 0.089 measured), and ~900x at a 2.6 kg neonate. Five independent cards. The file
+  header names no age limit.
+- **phenytoin** — Odani 1996's `weight^0.463` volume term makes V/kg *rise* as weight falls (2.41 L/kg
+  at 12 kg against 0.94 at 70 kg, and 3.30 L/kg extrapolated to 6.7 kg), so paediatric loading-dose
+  concentrations come out about half the observed (6.6-10.8 against 16.0 mg/L in children 2-10).
+- **topiramate** — Bamgboye 2026's 20 adults scaled by `weight^0.75` gives about a third of the
+  clearance measured in children under 10, and 2.6x the measured value in cooled neonates.
+- **valproate** — the age term `(AGE/15)^-0.0154` moves clearance by under 5% across the whole age
+  range, against a measured fall of about 8%/year through childhood.
+- **levetiracetam** — `R/drugs_levetiracetam.R:163` is
+  `clTotal <- 3.9 * (f * (crcl / crclRef) + (1 - f))` with `f = 0.66`, so the non-renal third is a
+  fixed absolute 1.33 L/h at every body size and age (verified in the code). A neonate therefore gets
+  about 6.8x the clearance per kg the literature reports. The one bullet here with an identified
+  mechanism rather than only a measured gap.
+- **lacosamide**, **lamotrigine**, **phenobarbital**, **tiagabine**, **everolimus** — the same shape,
+  smaller factors.
+
+The decision is one decision, not ten: **should these models refuse or warn below some age or weight,
+should the help pages say they are adult models, or should paediatric sources be added?** The cards
+name candidate paediatric sources for each.
+
+A separate, related one: **lacosamide's renal term has no floor** (`CL/F x (CLCR/119)^0.311`), giving
+an AUC 2.60x normal at an end-stage creatinine clearance of 5 mL/min against the label's 1.31-1.44x.
+
+---
+
+## 3. The antiseizure interaction table: 108 decisions
+
+The engine is `R/antiseizureInteractions.R` with its data in `inst/extdata/antiseizureInteractions.csv`.
+These are the corpus's own purpose — it was built as the database for the interaction engine — so the
+cards are mostly asking what to do with evidence the table does not yet carry.
+
+**The assumed EC50s are the sharpest finding.** I checked the table: of its applied rows, all ten
+carbamazepine perpetrator rows carry `ec50 = 4` mcg/mL, all ten phenytoin rows and all nine
+phenobarbital rows `10`, and three valproate rows `50`, every one of them with the basis recorded in
+the data as *"assumed: lower edge of the perpetrator's reference range"*. Exactly one applied row in
+the file has a measured EC50 (valproate on lamotrigine, Gidal 2003's 5.6 mcg/mL). Four papers now
+supply measured in vitro induction EC50s
+(carbamazepine 4.73, 5.20, 3.6-6.5 mcg/mL; phenytoin 0.93 mg/L). They are on a different scale (an
+unbound in vitro medium concentration against a total plasma one), so none settles the value — but
+Anderson 2002 shows the assumption biting: at a carbamazepine of 2.3 mcg/mL the engine gives 1.33x
+where 1.41x was measured, and at a phenytoin of 2.3 mcg/mL it gives 1.29x where **2.15x** was
+measured. **Should the assumed EC50s be re-anchored, and on which basis?**
+
+**The pooled factors are contradicted per-inducer.** `docs/antiseizure-interactions-review.md:254-262`
+already lists per-inducer asymmetry as open Assumption 2; this run supplies direct evidence on it:
+- topiramate's single pooled `CL x 1.63` for carbamazepine, phenytoin and phenobarbital alike is met
+  by seven papers separating them (phenytoin 2.14-2.45, carbamazepine 1.69-1.83, phenobarbital 1.42).
+- phenobarbital → carbamazepine's `x 1.17` (Graves 1998) is met by four independent cohorts at
+  1.30-1.44, 1.31-1.32 and 2.27.
+- phenytoin → carbamazepine's `x 1.42` is 1.82 in children.
+
+**The enzyme turnover half-life** is one number for every inducer, 86.1 h (Punyawudho 2009). Two
+papers give CYP3A4 protein half-lives of 30 h and 72 h. **Reconcile, bracket, or leave?**
+
+**A mechanism label is wrong on four applied rows.** Two independent papers conclude the
+valproate-lamotrigine inhibition runs through UGT2B10, not UGT2B7, as `data-raw/antiseizureInteractions.R`
+lines 184, 189, 193 and 198 say. No fold changes move; this is a relabelling.
+
+**Perpetrators and victims outside the group** are the recurring structural question, hit from twelve
+directions. The registry's stated scope is antiseizure victims only, but the library models both drugs
+of each of these pairs: carbamazepine on midazolam, risperidone, olanzapine, zolpidem, citalopram,
+clozapine, quetiapine; phenytoin on theophylline, lopinavir, prednisolone, dexmedetomidine;
+**carbapenems on valproate** (a 50-90% fall, clinically notorious, both drugs modelled, no row at all);
+and the enzyme inducers on ethinyl estradiol, which `R/antiseizureInteractions.R:134` lists as
+deliberately not modelled while Doose 2003 supplies the missing number (EE `CL/F x 1.85`).
+**Does the scope widen when the differential-equation interaction engine is built?**
+
+**Drugs with no model** — cannabidiol, stiripentol, clobazam, felbamate, rufinamide, oxcarbazepine,
+brivaracetam, progabide — account for about twenty more: should their quantified interactions be
+entered as `recorded` rows against victims that cannot yet be simulated?
+
+---
+
+## 4. `R/drugs_carbamazepine.R` contradicts itself
+
+Three cards found this independently, so it is listed separately from §3 although it is one line of
+code. The header at lines 48-50 states as a check that 200 mg twice daily averages about 6.6 mg/L at
+steady state. The file's own equation gives `400 / (4.52 x 24) = 3.7 mg/L` at 70 kg.
+
+A fourth card settles which is right and makes it more interesting than a typo: Larkin 1989's healthy
+volunteers on exactly 200 mg twice daily *did* average 6.7 mg/L, and a PBPK baseline gives 6.63 mg/L —
+so the header's check is correct for volunteers and the Graves maintenance population clears
+carbamazepine about twice as fast. **Should the header line change, or should the library record that
+monotherapy volunteers clear it at half the Graves rate?**
+
+---
+
+## 5. Pregnancy factors: eight candidates to move or leave
+
+Each is a single applied constant with new evidence beside it:
+
+| constant | applied | this run's evidence |
+|---|---|---|
+| `LAMOTRIGINE_PREGNANCY_CL_FACTOR` | 2.3 | 2.7 (independent cohort), 3.08-4.2 (PBPK) |
+| `TOPIRAMATE_PREGNANCY_CL_FACTOR` | 1.6 | 1.12 / 1.45 / 1.75 by trimester |
+| `METHADONE_PREGNANCY_CL_FACTOR` | 1.71 | 2.0 (T2) and 1.7 (T3) |
+| `PHENOBARBITAL_PREGNANCY_CL_FACTOR` | 1.25 | 1.33-2.0 |
+| `VALPROATE_PREGNANCY_CL_FACTOR` | 1.6 | 2.7-3.0 (n = 1) |
+| tacrolimus | 1.386 | 1.56 recomputed from the same ten women |
+| phenytoin pregnancy Km x 0.48 | calibrated | the only paper measuring Km in the same women found it **rising** |
+| ondansetron "unchanged" | — | a simulation contradicting the clinical study it cites |
+
+Two of these are worth separating: whether the pregnancy factors should become **trimester-dependent**
+(topiramate and methadone both have the data), and the lamotrigine one, where Tomson 2003 shows
+valproate **abolishes most of the pregnancy induction** while the library multiplies the two factors
+together.
+
+---
+
+## 6. Therapeutic ranges: nine candidates
+
+All are "record the other range or leave it": topiramate 5-20 against a paediatric 3.5-5.0 and an
+adult >5 to <10; valproate 50-100 against 30-100 and a paediatric 40-100; haloperidol 1-5 ng/mL
+against an older PET-era 5.6-16.9; mexiletine's lower bound 0.8 against 0.75; phenytoin's unbound
+band comment, which does not hold at the 7.3% free fraction the paper measured; and efavirenz, which
+has no band and a quoted 1-4 mcg/mL window.
+
+---
+
+## 7. The corpus's own tags are wrong on about 30 rows
+
+`docs/literature-corpus/antiseizure/corpus.csv` was built by PubMed topic queries
+(`data-raw/literatureCorpus.R`), and the cards that read the papers found the tags do not match:
+
+- **The `autoinduction` tag is systematically wrong.** On at least seven phenobarbital rows the paper
+  is about phenobarbital inducing *another* drug, which is heteroinduction; one of them concludes
+  explicitly that phenobarbital shows *no* self-induction.
+- **A drug tag often marks a paper where the drug is only an in-vitro inducer control** — about a
+  dozen rows tagged `phenobarbital` are rat or hepatocyte studies with no phenobarbital data at all.
+- **`popPK` is on three papers with no pharmacokinetics of any kind.**
+- Several rows are still on `to-obtain.csv` although the PDF is archived.
+
+One decision covers all of them: **should a mis-tagged row be corrected, re-tiered, dropped, or left
+as the search record it is?** The last is defensible — the corpus is explicitly a lead list — but then
+the tags should not be read as claims about content.
+
+---
+
+## 8. The other two tags
+
+The 360 `[check]` and 1,052 `[source]` questions are work someone can do, not decisions, and are left
+in the cards. Their shape, for planning:
+
+- **306 want a primary source, supplement or control stream** that the archive does not hold. These
+  are the queue's own feedstock; the ones that block a model belong in `papers/pending-work.csv`.
+- **218 report a printed value that is internally inconsistent** — a confidence interval that does not
+  contain its own estimate (four of these), a figure the table contradicts, dispersion labelled SD in
+  the abstract and SE in the table. Each was confirmed on a rendered page, so they are the papers'
+  misprints, not misreadings.
+- **95 record that no variability was printed**, so the paper cannot supply a Bayesian prior. That is
+  the standing gap `docs/bayesian-tdm-review.md` describes, now measured across this corpus.
+- **230 concern units or a salt basis the paper never states** — phenytoin sodium against acid is most
+  of them, an 8% difference in every comparison.
+
+---
+
+## What is being asked
+
+In rough order of how much rests on it:
+
+1. **The eighteen misfilings** — Paper Management's to fix; needs only a go-ahead.
+2. **Paediatric extrapolation** (§2) — warn, bound, or add paediatric sources?
+3. **The assumed EC50s and the pooled per-inducer factors** (§3) — the interaction engine's own
+   foundations, with direct evidence now against both.
+4. **Whether the interaction engine's scope widens beyond antiseizure victims** (§3).
+5. **The carbamazepine header contradiction** (§4) — one line, settled evidence.
+6. **The pregnancy constants** (§5), the therapeutic ranges (§6), the corpus tags (§7).
