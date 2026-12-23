@@ -110,8 +110,15 @@ adult-only gate is narrower than its own model family.
 ## Recommendations
 
 1. **Give children and adolescents the genotype effect.** This is the better-supported of the two
-   findings and the simpler change: the gate is one `adult &&` in a single expression, four paediatric
-   sources support an effect, and Muto 2015 is the same model structure applied to children.
+   findings: four paediatric sources estimate an effect, and Muto 2015 is the same model structure
+   applied to children with the genotype in it. **It is not, however, the simpler change, and the gate
+   must not simply be deleted.** Dropping `adult &&` would send a paediatric intermediate and a
+   paediatric poor metaboliser both to Vmax,inh = 1.000 - finding 1's contested adult pooling,
+   propagated into children - and would also cost them the paediatric adjustment, since the
+   `VORICONAZOLE_LOGIT_INH_CHILD` term sits in the branch they would no longer reach. A child
+   normal metaboliser would be the only one unchanged. Doing this properly means adopting the
+   paediatric factors of Wang 2021 or Hu 2023, which is a drug revision under
+   `docs/adding-a-drug.md` and needs those PDFs read.
 2. **Separate intermediate from poor in adults.** On the evidence an intermediate shows roughly half
    to seven tenths of the poor-metaboliser effect, not all of it. In Friberg's parameterisation that
    means an intermediate keeps part of Vmax at steady state rather than none - the natural form is a
