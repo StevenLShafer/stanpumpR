@@ -8,41 +8,107 @@
 #     finish, replaces one still pending, and so always runs last.
 #   - The run never started (GitHub's "startup failure", every
 #     pull_request_target workflow from 16:10 to about 17:00 on 2026-11-16;
-#     PR_737, PR_739), or failed and took the DEPLOY label with it anyway
-#     (the label step ran `if: always()`).  The label now goes only once the
-#     app is gone, and shiny-pr-4-sweep.yaml removes, every day, any preview
-#     whose PR is no longer open.
+#     PR_737, PR_739, and then every one of them from 2026-12-02 until this
+#     workflow left that event), or failed and took the DEPLOY label with it
+#     anyway (the label step ran `if: always()`).  The label now goes only once
+#     the app is gone, and shiny-pr-4-sweep.yaml removes, every day, any
+#     preview whose PR is no longer open.
 #   - Before 2026-11-02 cleanup only terminated an app, which shinyapps.io
 #     keeps in the list; it now purges as well.
 # A PR that was never deployed (one that changed only papers/) has no app, and
 # that is a success, not the failure it was reported as.
+#
+# ON `workflow_run`, NOT `pull_request_target` (2026-12-23).  GitHub blocks
+# `pull_request_target` on this repository; see shiny-pr-0-context.yaml for the
+# whole story and shiny-pr-2-deploy.yaml for the pattern.  This workflow runs
+# on the completion of the context workflow and reads the pull request from the
+# API, so it acts when it finds the PR CLOSED and still carrying the DEPLOY
+# label.  That is self-healing rather than once-only: any later run of the
+# carrier for a closed, still-labelled PR cleans up what an earlier failure
+# left, and because the last thing a successful cleanup does is remove the
+# label, it cannot loop.
 name: Shiny PR 3 Cleanup
 
+permissions:
+  contents: read
+
 on:
-  pull_request_target:
-    types: [closed]
+  workflow_run:
+    workflows: ["Shiny PR 0 Context"]
+    types: [completed]
 
 jobs:
+  # Runs none of the PR's code: no checkout, no Action, only the API.
+  gate:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      number: ${{ steps.pr.outputs.number }}
+      state: ${{ steps.pr.outputs.state }}
+      labeled: ${{ steps.pr.outputs.labeled }}
+    steps:
+      - name: Resolve the pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          EVENT_PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Unexpected head SHA from the triggering run."
+            exit 1
+          fi
+          num="${EVENT_PR:-}"
+          if ! [[ "$num" =~ ^[0-9]+$ ]]; then
+            # A fork, or GitHub did not populate it.  A closed PR is what this
+            # workflow is for, so prefer a CLOSED association where a commit is
+            # on several -- the mirror of the deploy's "prefer open", each gate
+            # resolving toward the state it acts on.  Taking .[0] regardless
+            # could hand a closed PR's cleanup the number of an open one, which
+            # then fails the state test below and leaves the preview standing.
+            num=$(gh api "repos/$REPO/commits/$HEAD_SHA/pulls" \
+                    --jq '([.[] | select(.state == "closed")] + .)[0].number // empty') || num=""
+          fi
+          if ! [[ "$num" =~ ^[0-9]+$ ]]; then
+            echo "No pull request found for ${HEAD_SHA:0:7}; nothing to clean up."
+            { echo "number="; echo "state="; echo "labeled=false"; } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          pr=$(gh api "repos/$REPO/pulls/$num")
+          state=$(jq -r '.state' <<<"$pr")
+          labeled=$(jq -r '[.labels[].name] | index("DEPLOY") != null' <<<"$pr")
+          echo "PR #$num: state=$state labeled=$labeled"
+          { echo "number=$num"; echo "state=$state"; echo "labeled=$labeled"; } >> "$GITHUB_OUTPUT"
+
   cleanup-pr:
+    needs: gate
     runs-on: ubuntu-24.04
     # The deploy job's group (shiny-pr-2-deploy.yaml), on the job as there.
     # Not cancel-in-progress, so a deploy already talking to shinyapps.io
     # finishes before its app is removed.
     concurrency:
-      group: shiny-deploy-pr-${{ github.event.pull_request.number }}
+      group: shiny-deploy-pr-${{ needs.gate.outputs.number }}
       cancel-in-progress: false
     # Runs none of the PR's code, so it serves forks too (one deployed before
     # forks stopped being deployed).  Its token is the preview's, from the
     # `preview` environment, like the deploy (see shiny-pr-2-deploy.yaml).
-    if: contains(github.event.pull_request.labels.*.name, 'DEPLOY')
+    if: |
+      needs.gate.outputs.number != '' &&
+      needs.gate.outputs.state == 'closed' &&
+      needs.gate.outputs.labeled == 'true'
     environment:
       name: preview
     permissions:
       contents: read
       pull-requests: write
     steps:
-      # pull_request_target checks out the default branch, not the PR's head:
-      # only the removal script is taken, and nothing of the PR is run.
+      # A `workflow_run` workflow checks out the default branch, not the PR's
+      # head: only the removal script is taken, and nothing of the PR is run.
       - name: Checkout the removal script
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -70,20 +136,22 @@ jobs:
           SHINY_APP_NAME: ${{ vars.SHINY_APP_NAME }}
           SHINY_TOKEN: ${{ secrets.SHINY_TOKEN }}
           SHINY_SECRET: ${{ secrets.SHINY_SECRET }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_NUMBER: ${{ needs.gate.outputs.number }}
         run: Rscript --vanilla .github/scripts/remove-preview-apps.R
 
       # Only once the app is gone: a failed cleanup keeps the label, so the PR
       # still shows a preview to remove (the daily sweep removes it either way).
       - name: Remove DEPLOY label
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          PR_NUMBER: ${{ needs.gate.outputs.number }}
         with:
           script: |
             try {
               await github.rest.issues.removeLabel({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
-                issue_number: context.issue.number,
+                issue_number: Number(process.env.PR_NUMBER),
                 name: 'DEPLOY'
               });
             } catch (e) {

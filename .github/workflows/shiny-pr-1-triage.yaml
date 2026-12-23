@@ -2,31 +2,55 @@
 # that shiny-pr-2-deploy.yaml deploys a preview of it.  A PR from a fork is
 # never deployed (2026-11-02): the preview job runs the PR's code with the
 # preview's shinyapps.io token, and a label once added covered every later push
-# to the fork.  The fork's author is told so, and a maintainer who wants a
-# preview reviews the fork and pushes its branch to this repository.
+# to the fork.  The fork's author is told so by shiny-pr-2-deploy.yaml's
+# comment-fork job (see below), and a maintainer who wants a preview reviews
+# the fork and pushes its branch to this repository.
 #
 # MY_PAT is a personal access token, used because a label added with the
 # workflow's own GITHUB_TOKEN would not trigger another workflow.  It reaches
 # only the labelling step, which runs no PR code; it should be a fine-grained
 # token limited to this repository and to issue and pull-request write.
+#
+# ON `pull_request`, NOT `pull_request_target` (2026-12-23).  GitHub blocks
+# `pull_request_target` on this repository (see shiny-pr-0-context.yaml for the
+# whole story).  This workflow is the one of the three that did not need the
+# event: it acts only on a pull request from a BRANCH OF THIS REPOSITORY, and
+# a same-repository pull request already gets the repository's secrets and a
+# writable token under plain `pull_request`.  Only a fork is withheld them, and
+# the fork case has moved to the privileged half.
+#
+# What that costs, and why it is accepted: under `pull_request` the workflow
+# file is the PR's own, so a branch pushed here could edit this file to read
+# MY_PAT.  Anyone who can push a branch to this repository can already merge to
+# master without review and reach production (AGENTS.md, *Deploy*, accepted
+# risk), and MY_PAT is scoped to this repository's issues and pull requests, so
+# the marginal exposure is nil.  The shinyapps.io tokens are NOT exposed this
+# way: they stay in the `workflow_run` half, whose file is always the default
+# branch's.  Do not move anything holding a deploy credential into this file.
+#
+# The fork branch of this workflow, and its own `workflow_dispatch`, are gone:
+# a manual run has no pull request, so it labelled nothing and its fork step
+# failed on a missing issue number (Carbon's repository audit, 2026-11-18).
 
 name: Shiny PR 1 Triage
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened]
-  # No workflow_dispatch: a manual run has no pull request, so it labelled
-  # nothing and its fork step failed on a missing issue number (Carbon's
-  # repository audit, 2026-11-18).
+
+permissions: {}
 
 jobs:
   triage:
+    # A fork never reaches this job: it would have no MY_PAT and no writable
+    # token, and it must not be labelled.  comment-fork in shiny-pr-2-deploy
+    # tells its author why.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       pull-requests: write
     steps:
       - name: Label internal PR
-        if: github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           github-token: ${{ secrets.MY_PAT }}
@@ -36,15 +60,4 @@ jobs:
               repo: context.repo.repo,
               issue_number: context.issue.number,
               labels: ['DEPLOY']
-            });
-      - name: Comment on fork PR
-        if: github.event.pull_request.head.repo.full_name != github.repository
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            await github.rest.issues.createComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-              body: "**Fork detected**\n\nFor security reasons a pull request from a fork is not deployed as a preview. A maintainer who wants one can review this branch and push it to the repository."
             });
