@@ -193,3 +193,41 @@ test_that("an exported figure carries the build as a caption", {
   for (bad in list(NA_character_, "", character(0), c("a", "b"), 7))
     expect_null(withBuildStamp(plotObject, label = bad)$labels$caption)
 })
+
+test_that("the checkout is dated by the commit's own file, not by DESCRIPTION", {
+  skip_if(!nzchar(Sys.which("git")), "git is not on the path")
+  root <- tempfile()
+  dir.create(root)
+  run <- function(...) suppressWarnings(system2("git", c("-C", shQuote(root), ...),
+                                                stdout = TRUE, stderr = TRUE))
+  run("init", "-q")
+  run("config", "user.email", "t@example.com")
+  run("config", "user.name", "T")
+  writeLines(c("Package: stanpumpR", "Version: 0.0.0"), file.path(root, "DESCRIPTION"))
+  run("add", "-A")
+  run("commit", "-qm", "one")
+
+  head <- trimws(readLines(file.path(root, ".git", "HEAD"), n = 1, warn = FALSE))
+  ref <- file.path(root, ".git", trimws(sub("^ref:", "", head)))
+  skip_if(!file.exists(ref), "this git packs its refs")
+
+  # One walk answers both, so the commit and its date cannot come from
+  # different places
+  expect_equal(normalizePath(commitFromCheckout(root, want = "file"), winslash = "/"),
+               normalizePath(ref, winslash = "/"))
+
+  # A fast-forward pull rewrites the ref and leaves DESCRIPTION alone
+  # (measured 2026-12-23), so the two are set apart here and the ref must win
+  described <- file.path(root, "DESCRIPTION")
+  Sys.setFileTime(described, as.POSIXct("2020-01-02 03:04:00", tz = "UTC"))
+  Sys.setFileTime(ref, as.POSIXct("2021-06-07 08:09:00", tz = "UTC"))
+  expect_equal(deployedAt(description = NULL, config = NULL, root = root),
+               "2021-06-07 08:09 UTC")
+
+  # With no git metadata at all -- a bundle the host unpacked -- DESCRIPTION
+  # is the only thing written, and its own time is the answer
+  unlink(file.path(root, ".git"), recursive = TRUE)
+  expect_true(is.na(commitFromCheckout(root, want = "file")))
+  expect_equal(deployedAt(description = NULL, config = NULL, root = root),
+               "2020-01-02 03:04 UTC")
+})

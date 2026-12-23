@@ -356,7 +356,16 @@ jobs:
               long_title = TRUE,
               # No email_username / email_password: see the note at the top
               debug = 1,
-              # The deployed commit, shown by the app (stanpumpRBuild())
+              # The deployed commit and when it went up, shown by the app
+              # (stanpumpRBuild()) and captioned on every exported figure.
+              # Written immediately before the upload, so it is the publish
+              # time to within how long the bundle takes to go up.  Without it
+              # deployedAt() would fall back to the DESCRIPTION's `Built`
+              # field, which is when this job INSTALLED the package minutes
+              # earlier, and call that the deployment (Devin's finding on PR
+              # 1391).  A host that publishes from git writes no config.yml
+              # and reads the checkout instead.
+              deployed = format(Sys.time(), "%Y-%m-%d %H:%M:%S", tz = "UTC"),
               commit = Sys.getenv("HEAD_SHA")
             )
           )
