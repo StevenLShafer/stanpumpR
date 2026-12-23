@@ -557,3 +557,65 @@ test_that("a superseded run does not publish over a newer preview", {
     expect_equal(doc$jobs[[j]][["if"]], "needs.deployment-pr.outputs.url != ''", info = j)
   }
 })
+
+# `queue: max`, applied 2026-12-23 once the `workflow_run` move was seen
+# working.  The default group holds ONE pending run, so an older commit's
+# deploy admitted last CANCELS the newer commit's pending one and is then
+# refused by the head check above, leaving the preview a commit behind;
+# nothing inside a job can un-cancel a sibling cancelled at queue admission.
+# Documented for github.com in github/docs,
+# data/reusables/actions/actions-group-concurrency.md, gated on actions-nga
+# (data/features/actions-nga.yml: `fpt: '*'`).  NOTE: actionlint 1.7.7 rejects
+# `queue` exactly as it rejects an invented key -- a stale schema, not
+# evidence.
+test_that("the deploy queues pending runs and the cleanup still replaces them", {
+  deployDoc <- yaml::read_yaml(file.path(workflowDir(), "shiny-pr-2-deploy.yaml"))
+  cleanupDoc <- yaml::read_yaml(file.path(workflowDir(), "shiny-pr-3-cleanup.yaml"))
+  deployCc <- deployDoc$jobs[["deployment-pr"]]$concurrency
+  cleanupCc <- cleanupDoc$jobs[["cleanup-pr"]]$concurrency
+
+  # one group per PR, shared, so the cleanup always runs after the last deploy
+  expect_equal(deployCc$group, cleanupCc$group)
+  expect_true(grepl("needs.gate.outputs.number", deployCc$group, fixed = TRUE))
+
+  # the deploy queues instead of replacing
+  expect_equal(deployCc$queue, "max")
+  # `queue: max` with `cancel-in-progress: true` is a workflow validation
+  # error, which would be another silent startup_failure
+  expect_false(isTRUE(deployCc[["cancel-in-progress"]]))
+
+  # the cleanup deliberately sets NO queue: the default is what makes it
+  # REPLACE a deploy still pending once the PR is closed, which is the reason
+  # it shares the group at all.  Leaving the key off also means a `queue`
+  # refused as invalid would take the preview and not the removal with it.
+  expect_null(cleanupCc$queue)
+  expect_false(isTRUE(cleanupCc[["cancel-in-progress"]]))
+})
+
+# One comment per PR, updated in place (2026-12-23).  Every push posted another
+# "Preview Deployment" comment, so #1386 ended with two identical ones; this is
+# older than the `workflow_run` move and is answered as comment-fork answers it.
+test_that("the preview comment is updated, not posted again", {
+  doc <- yaml::read_yaml(file.path(workflowDir(), "shiny-pr-2-deploy.yaml"))
+  steps <- doc$jobs[["comment-pr"]]$steps
+  expect_length(steps, 1L)
+  script <- steps[[1]]$with$script
+  expect_true(nzchar(script))
+  # it looks for its own earlier comment and edits that one
+  expect_true(grepl("listComments", script, fixed = TRUE))
+  expect_true(grepl("updateComment", script, fixed = TRUE))
+  # the marker is the body's first line, which only this job writes
+  expect_true(grepl("Preview Deployment", script, fixed = TRUE))
+  expect_true(grepl("startsWith(marker)", script, fixed = TRUE))
+  # and only its OWN comment: a person's that happens to start with the marker
+  # is not this job's to edit
+  expect_true(grepl("type === 'Bot'", script, fixed = TRUE))
+  # every page of them, so an old comment far up a long PR is still found
+  expect_true(grepl("github.paginate", script, fixed = TRUE))
+  # still passed as data, never interpolated into the script
+  expect_false(grepl("${{", script, fixed = TRUE))
+  # and it may write to the PR without running any of its code
+  job <- doc$jobs[["comment-pr"]]
+  expect_equal(job$permissions[["pull-requests"]], "write")
+  expect_null(steps[[1]]$run)
+})
