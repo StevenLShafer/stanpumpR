@@ -17,41 +17,40 @@ topiramate (29) dominate.
 
 ---
 
-## 1. Eighteen PDFs in the archive are filed under the wrong PMID
+## 1. Eighteen PDFs were filed under the wrong PMID (fixed 2026-12-23)
 
-**This is the one item that is not a modelling decision, and it is the most consequential.** It is
-also Paper Management's own to fix, not Shafer's.
+**This was the one item that is not a modelling decision, and it was the most consequential.** It was
+also Paper Management's own to fix rather than Shafer's, once he had given the go-ahead.
 
-Eighteen cards report that the PDF does not hold the paper its filename names. I verified the claim
-on nine of the eighteen by reading the PDF's own first page, and on three of those also against
-PubMed; the cards were right in every case I checked, and each gives its own evidence for the rest.
-In every case where the card named the paper's true PMID, **no file under that true name exists in
-the archive**.
+Eighteen cards reported that the PDF did not hold the paper its filename named. Every one was then
+confirmed by reading the PDF's own first page, and every destination PMID against PubMed; the cards
+were right about the file's contents in all eighteen cases. In every case where a card named the
+paper's true PMID, no file under that true name existed in the archive.
 
-So the archive believes it holds eighteen papers it does not hold, and it does hold eighteen papers
-that are invisible, filed under names nobody will ever look up. Eighteen cards are attached to the
-wrong stem, which is how a card named `PMID_59311.md` comes to describe Rodrigues 2020.
+So the archive believed it held eighteen papers it did not hold, and held eighteen papers that were
+invisible, filed under names nobody would ever look up. Eighteen cards were attached to the wrong
+stem, which is how a card named `PMID_59311.md` came to describe Rodrigues 2020.
 
 | filed as | actually contains | true PMID |
 |---|---|---|
-| `PMID_10506872` | Stöllberger & Finsterer 2023, *Eur J Intern Med* 118:6-13 — verified | 37541924 |
-| `PMID_10604819` | Gammaitoni 2018, *Clin Ther* 40:1338-1346 — verified | 29941151 |
+| `PMID_10506872` | Stöllberger & Finsterer 2023, *Eur J Intern Med* 118:6-13 | 37541924 |
+| `PMID_10604819` | Gammaitoni 2018, *Clin Ther* 40:1338-1346 | 29941151 |
 | `PMID_11180020` | Villanueva 2016, perampanel in adolescents | 27595590 |
-| `PMID_11738014` | Yamamoto 2023, *Brain Dev* 45:285-292 — verified | 36759254 |
-| `PMID_15190386` | Xu 2006, *Mol Pharmacol* 69:56-65 | — |
-| `PMID_19412474` | Baulac & Leppik 2007, *Epilepsy Res* 75:75-83 | — |
-| `PMID_2091264` | Wilson & Wilkinson 1973, *J Pediatr* 83:484-489 — verified | — |
+| `PMID_11738014` | Yamamoto 2023, *Brain Dev* 45:285-292 | 36759254 |
+| `PMID_15190386` | Xu 2006, *Mol Pharmacol* 69:56-65 | 16207822 |
+| `PMID_19412474` | Baulac & Leppik 2007, *Epilepsy Res* 75:75-83 | 17553670 |
+| `PMID_2091264` | Wilson & Wilkinson 1973, *J Pediatr* 83:484-489 | 4725155 |
 | `PMID_23373097` | Lazorwitz 2017, *Contraception* 95:571 | 28288788 |
 | `PMID_2355512` | Appleton 1991, *Am J Obstet Gynecol* 165:907-913 | 1951552 |
-| `PMID_24554646` | Silverman 2018, *Pain Med* 19:419-428 | — |
-| `PMID_29210977` | Dahlin 2010, *Pediatr Neurol* 43:231-235 — verified | 20837299 |
-| `PMID_29955442` | Bouw 2021, *Epilepsy Res* 171:106567 | — |
-| `PMID_31582605` | Mehrotra 2016, *Drug Metab Dispos* 44:924-933 | — |
-| `PMID_59311` | Rodrigues 2020, *Drug Metab Dispos* 48:205-216 — verified | — |
+| `PMID_24554646` | Silverman 2018, *Pain Med* 19:419-428 | **duplicate** of 28525632 |
+| `PMID_29210977` | Dahlin 2010, *Pediatr Neurol* 43:231-235 | 20837299 |
+| `PMID_29955442` | Bouw 2021, *Epilepsy Res* 171:106567 | 33607532 |
+| `PMID_31582605` | Mehrotra 2016, *Drug Metab Dispos* 44:924-933 | 27079249 |
+| `PMID_59311` | Rodrigues 2020, *Drug Metab Dispos* 48:205-216 | 31879282 |
 | `PMID_7332730` | Yamamoto 2014, *Epilepsy Behav* 34:124-126 | 24742983 |
-| `PMID_7450925` | Ben Mahmoud 2017, *Rev Neurol* 173:159-163 — verified | 28320517 |
-| `PMID_8412467` | Köhle & Bock 2009, *Biochem Pharmacol* 77:689-699 — verified | 18606396 |
-| `PMID_995305` | Liporace 2004, *Epilepsy Behav* 5:102-105 — verified | 14751214 |
+| `PMID_7450925` | Ben Mahmoud 2017, *Rev Neurol* 173:159-163 | 28320517 |
+| `PMID_8412467` | Köhle & Bock 2009, *Biochem Pharmacol* 77:689-699 | 18606396 |
+| `PMID_995305` | Liporace 2004, *Epilepsy Behav* 5:102-105 | 14751214 |
 
 The papers the eighteen stems name are therefore **still unobtained**, and several are wanted: PMID
 10604819 is Contin 1999, the felbamate-on-clobazam interaction study that two of this run's
@@ -61,16 +60,42 @@ The content does not sit near the stem in date or subject, so this is not a near
 looks like the fetch step resolving a PMID to the wrong article. **Worth finding the cause before the
 next download batch**, or the eighteen become more.
 
-What it needs: each file renamed to its true `PMID_<pmid>.pdf`, each card moved with it, each named
-paper put back on the to-obtain list, and a `papers/pending-work.csv` row per missing paper.
+**Corrected and done, 2026-12-23**, on Shafer's go-ahead — which it needed, because the archive is
+read-only except through its `_build` scripts and the one hand edit the skill allows is renaming a
+*"needs a look"* PDF, a file the filer declined to place at all. These eighteen were already filed, so
+they fell outside that exception, and no `_build` script corrects an already-filed name.
 
-**None of that is covered by the standing permission**, and the correction should not be started on
-the strength of this document. The archive is read-only except through its `_build` scripts, and the
-one hand edit the skill allows is renaming a *"needs a look"* PDF — a file the filer declined to place
-at all. These eighteen are already filed, so they fall outside that exception, and no `_build` script
-corrects an already-filed name. So the rename needs either a `_build` step written for it or Shafer's
-explicit go-ahead. The card moves touch #1383's branch, which is a second reason to do this as a
-follow-up rather than inside it.
+Before anything was renamed, all eighteen were confirmed against the PDFs' own first pages, and every
+destination PMID against PubMed. That caught three things this section had wrong:
+
+- **`PMID_24554646.pdf` was not a misfiling but a duplicate.** It is Silverman 2018, already correctly
+  filed as `PMID_28525632.pdf` — same byte length, different checksum, so the pipeline's "same paper
+  differently stamped" case. It went to the Recycle Bin through `_build/recycle.py` with an entry in
+  `recycled_log.json`, and its duplicate card was dropped; the correctly-named pair stands. So the
+  count is **17 renames and one duplicate**.
+- **Two of the cards' guesses about the displaced paper were wrong**, both where the card said the
+  corpus metadata was empty and asked for a lookup: PMID 19412474 is Wilfong and Willmore's zonisamide
+  review (*Neuropsychiatr Dis Treat* 2006;2:269-80) and PMID 29955442 is Marvanova's AED
+  pharmacokinetics review (*Ment Health Clin* 2016;6:8-20).
+- **The `papers/pending-work.csv` rows this section asked for are not wanted.** All eighteen displaced
+  papers were already on the corpus to-obtain list with no card against them, in both the antiseizure
+  and immunosuppressant corpora, so the queue already wants every one; rows would have duplicated that
+  in a file whose rows are never deleted. Nothing had to be "put back" either — the stems never left
+  the list.
+
+Each card now names its true PDF, carries the true PMID, and ends its misfiling question with a
+RESOLVED note giving the displaced paper, so the next reader does not re-raise it.
+
+**Two of the eighteen displaced papers are tier 2, and both bear on the surveys in #1379**: PMID
+24554646 is Dolton 2014's voriconazole population pharmacokinetics, which is the CYP2C19 question of
+§3's companion survey, and PMID 31582605 is Yano 2019, whose own abstract reports tacrolimus oral
+clearance by CYP3A5 genotype in liver and intestine — the tacrolimus survey's subject.
+
+Neither was in the archive at all: the file bearing Dolton's number held Silverman 2018 and the one
+bearing Yano's held Mehrotra 2016. That is what made the misfiling expensive rather than merely untidy.
+Because a file stood at each of those names, the archive counted both papers as obtained, so neither
+showed up as missing while the surveys were being written — and a survey cannot ask for a paper its
+own archive believes it already has.
 
 ---
 
@@ -261,8 +286,9 @@ in the cards. Their shape, for planning:
 
 In rough order of how much rests on it:
 
-1. **The eighteen misfilings** — the work is Paper Management's, but it is outside the standing
-   permission (§1), so it needs an explicit go-ahead before anything is renamed.
+1. ~~**The eighteen misfilings**~~ — done on 2026-12-23 (§1): 17 renamed, one duplicate recycled,
+   every card moved and annotated. Nothing here is left for Shafer except the cause, which is worth
+   finding before the next download batch.
 2. **Paediatric extrapolation** (§2) — warn, bound, or add paediatric sources?
 3. **The assumed EC50s and the pooled per-inducer factors** (§3) — the interaction engine's own
    foundations, with direct evidence now against both.
