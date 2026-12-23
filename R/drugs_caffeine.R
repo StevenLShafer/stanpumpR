@@ -156,9 +156,16 @@
 # near 58 weeks with a Hill coefficient near 7.  He deferred it on
 # 2026-12-06 ("For now I mostly need the adult model").  [decision] Four
 # questions for him: (1) build it at all; (2) postmenstrual age alone, or
-# with postnatal age, since Charles 2008 and Engbers 2021 show clearance
-# rising after birth faster than postmenstrual age predicts; (3) an age term
-# on volume (Lee 2002's printed volume is 0.87 L/kg at 1.1 kg, Charles
+# with postnatal age: Charles 2008 keeps clearance rising as (PNA/12)^0.358
+# at a fixed weight, with postconceptional age adding nothing beside it, and
+# Engbers 2021 keeps (PNA/23)^0.505, but Engbers never fitted a
+# postmenstrual-age model, and in both cohorts gestational age is narrow
+# (Charles under 30 weeks, Engbers 24.0 to 28.0), which leaves postnatal and
+# postmenstrual age nearly collinear, so neither paper is a test of the two
+# against each other (both read in full for their cards on 2026-12-07; until
+# 2026-12-14 this line said they show clearance rising after birth faster
+# than postmenstrual age predicts, which neither paper tests); (3) an age
+# term on volume (Lee 2002's printed volume is 0.87 L/kg at 1.1 kg, Charles
 # 2008's 0.84, this model's 0.77); (4) three candidates chosen by age, or
 # one continuous model for every age.
 #
