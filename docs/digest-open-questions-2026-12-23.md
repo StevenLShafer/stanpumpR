@@ -74,7 +74,7 @@ follow-up rather than inside it.
 
 ---
 
-## 2. The antiseizure models are adult models, offered to children without a word
+## 2. Adult antiseizure models, offered to children without a word
 
 **38 decisions across 35 papers.** This is the largest modelling cluster and the only one with a
 patient-facing edge: a clinician who enters a child gets a curve, with nothing in the app or the help
