@@ -5,6 +5,7 @@
 local_mocked_bindings(outputComments = function(...) {})
 
 day <- MINS_PER_DAY
+hour <- MINS_PER_HOUR
 
 test_that("the amiodarone teaching scenario gives the numbers its page quotes", {
   # inst/app-help/scenarios/amiodarone-level-taper.md quotes these, so a
@@ -183,5 +184,73 @@ test_that("the amiodarone teaching scenario gives the numbers its page quotes", 
     expect_equal(written$Dose, c("1200", "800", "0", "300"))
     expect_equal(at("amiodarone", c(42, 49, 56, 84, 182)), c(0.96, 1.40, 1.42, 1.47, 1.56),
                  tolerance = 0.005)
+  })
+})
+
+test_that("the vancomycin AUC24 teaching scenario gives the numbers its page quotes", {
+  # inst/app-help/scenarios/vancomycin-auc-guided.md quotes these, so a change
+  # to the model, the update or the AUC24 metric that moves them fails here
+  # before the page is wrong
+  oldConfig <- .sprglobals$config
+  .sprglobals$config <- DEFAULT_CONFIG
+  on.exit(.sprglobals$config <- oldConfig)
+  s <- helpScenarioById("vancomycin-auc-guided")
+  expect_length(helpScenarioCheck(s), 0)
+  p <- s$patient
+  table <- doseTableInit
+  n <- nrow(s$doses)
+  table[seq_len(n), ] <- list(s$doses$Drug, as.character(s$doses$Time / day),
+                              as.character(s$doses$Dose), s$doses$Units)
+  table[-seq_len(n), ] <- list("", "", "", "")
+  levels <- function(seq)
+    list(rows = c(Map(function(t, c) list("vancomycin", as.character(t / day), as.character(c)),
+                      s$measurements$Time, s$measurements$Concentration), list(list("", "", ""))),
+         tag = "days/relative", seq = seq)
+  text <- function(html) gsub("[[:space:]]+", " ", gsub("<[^>]+>", " ", as.character(html)))
+  shiny::testServer(app_server, {
+    session$setInputs(timeUnits = "days", timeMode = "relative", referenceTime = "08:00",
+                      maximum = as.character(s$options$maximum), plotWidth = 800,
+                      yaxisHeight = 200, plasmaLinetype = "solid", effectsiteLinetype = "blank",
+                      weight = p$weight, weightUnit = "1", height = p$height, heightUnit = "1",
+                      age = p$age, ageUnit = "1", sex = p$sex,
+                      showThreshold = FALSE, normalization = "none", typical = "Range", logY = FALSE)
+    setDoseTable(table, timeFormat("days", "relative"))
+    session$flushReact()
+    session$setInputs(bayesTable = levels(1))
+    session$elapse(5000)
+
+    # The update reads the two levels as a slower clearance; the AUC24 on the
+    # empiric 1000 mg q12h is daily dose / (CL in L/min * 60), above the band
+    f <- bayesUpdate()$fits$vancomycin
+    expect_equal(c(f$clearance, f$volume), c(0.683, 0.944), tolerance = 0.01)
+    cl <- drugs()$vancomycin$PK$default$cl1
+    expect_equal(2000 / (cl * 60), 680, tolerance = 3)
+
+    # The page's entries: the dialog's defaults, with the target typed as the
+    # area under the curve over 24 hours (vancomycin has no drawn range)
+    session$setInputs(tdmScheduleOpen = sample(1e6, 1), tdmScheduleDrug = "vancomycin")
+    session$setInputs(tdmScheduleStart = "2.5", tdmScheduleUnits = "mg bid",
+                      tdmScheduleLevels = tdmScheduleLevelIndex(12 * hour),
+                      tdmScheduleMaintenance = "5.5", tdmScheduleMetric = "auc24",
+                      tdmScheduleAfter = "", tdmScheduleAucFrom = "0",
+                      tdmScheduleTarget = "500", tdmScheduleLower = "400", tdmScheduleUpper = "600",
+                      tdmScheduleReachBy = "2.5", tdmScheduleHoldTo = "7",
+                      tdmScheduleStep = "250", tdmScheduleMax = "",
+                      tdmScheduleCourse = FALSE, tdmScheduleNextLevel = FALSE)
+    session$setInputs(tdmScheduleSuggest = sample(1e6, 1))
+    result <- text(output$tdmScheduleResult$html)
+    # One dose, lowered from 1000 to 750 mg q12h; the AUC24 held in the band
+    expect_match(result, "From 2.5: 750 mg bid From the reach-by", fixed = TRUE)
+    expect_match(result, "area under the curve over 24 hours is in the band 100% of the time",
+                 fixed = TRUE)
+    expect_match(result, "its highest is 507 mcg/ml", fixed = TRUE)   # mcg/ml x h
+    expect_match(result, "it reaches 510 mcg/ml", fixed = TRUE)
+
+    # The next level reads a concentration (a draw reads mg/L, not an area), at
+    # the middle of the dosing interval
+    session$setInputs(tdmScheduleNextLevel = TRUE)
+    nextLevel <- text(output$tdmScheduleNextLevelText$html)
+    expect_match(nextLevel, "at 2.75, the middle of a dosing interval", fixed = TRUE)
+    expect_match(nextLevel, "predicts 20.2 mcg/ml", fixed = TRUE)
   })
 })

@@ -399,6 +399,33 @@ test_that("a trough and an average target are read where the design says", {
   expect_equal(mean(s$metric$Value[late]), 12.5, tolerance = 0.02)
 })
 
+test_that("a steady-state AUC24 target is 24x the interval average and hits daily dose / clearance", {
+  # The auc24 metric rows are the "average" rows with every weight scaled by
+  # the hours in a day (R/tdm-schedule.R): the value is then an area, mg*h/L
+  doses <- c(0, 720, 1440, 2160)
+  a <- tdmScheduleMetricRows("average", NA, doses, from = 0, to = 2160)
+  d <- tdmScheduleMetricRows("auc24",   NA, doses, from = 0, to = 2160)
+  expect_equal(d$time, a$time)
+  expect_equal(d$when, a$when)
+  expect_equal(d$w, a$w * HOURS_PER_DAY)
+
+  # A maintenance regimen, not a course: vancomycin to an AUC24 of 500 mg*h/L
+  # (Rybak 2020's 400-600).  At steady state AUC24 = daily dose / (CL in L/min
+  # * 60), whatever the number of compartments, so the suggested maintenance's
+  # own AUC24 matches that identity and sits in the band.
+  DT <- rows("vancomycin", 0, 1000, "mg bid")
+  drugs <- scheduleDrugs(DT)
+  cl <- drugs$vancomycin$PK$default$cl1            # L/min
+  s <- tdmSchedule("vancomycin", drugs, DT, noEvents, start = day, units = "mg bid",
+                   change = "day", maintenance = 3 * day, target = band("auc24", 500, 400, 600),
+                   reachBy = 3 * day, holdTo = 10 * day)
+  maint <- s$rows$Dose[nrow(s$rows)]               # mg per q12h dose
+  independent <- 2 * maint / (cl * 60)             # mg*h/L
+  expect_true(independent >= 400 && independent <= 600)
+  expect_equal(s$metric$Value[nrow(s$metric)], independent, tolerance = 0.01)
+  expect_gt(s$inBand, 0.99)
+})
+
 test_that("phase 1 refuses what it cannot schedule, and says why", {
   refused <- function(expr, pattern) expect_error(expr, pattern, class = "tdmScheduleRefused")
   # saturable elimination and the INR, before anything is simulated

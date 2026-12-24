@@ -956,6 +956,7 @@ STARTUP_ALL_DRUGS_INPUT <- "startupDrugs_all"
 MINS_PER_HOUR <- 60
 MINS_PER_DAY  <- 60 * 24
 MINS_PER_WEEK <- 60 * 24 * 7
+HOURS_PER_DAY <- 24
 MINS_PER_YEAR <- 525600  # more than 52 weeks because of leap years
 
 # Time units (R/utils-time.R).  The unit is a display and entry setting only:
@@ -1447,10 +1448,13 @@ BAYES_JOINT_TOLERANCE <- 1e-3
 # Shafer, 2026-12-11).  The metrics a target can be read as, phase 1: the
 # concentration at every time in the window, the trough before each dose, the
 # concentration a stated time after each dose, the average over each dosing
-# interval, and a course's area under the curve.
+# interval, a maintenance regimen's steady-state area under the curve over 24
+# hours (24 * the interval average, the vancomycin AUC24/MIC target of Rybak
+# 2020), and a course's area under the curve.
 TDM_SCHEDULE_METRICS <- c("Concentration" = "curve", "Trough before each dose" = "trough",
                           "Time after each dose" = "after",
                           "Average over each dosing interval" = "average",
+                          "Area under the curve over 24 hours" = "auc24",
                           "Area under the curve of the course" = "auc")
 # The times between levels the dialog's slider offers, minutes: the dose
 # changes only where a level is drawn (Steven L. Shafer, 2026-12-13: "a

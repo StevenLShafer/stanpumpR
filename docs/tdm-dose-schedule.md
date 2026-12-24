@@ -75,6 +75,8 @@ The clinician chooses the time between levels, and the dose changes only where a
 
 Every one of these except the INR is a linear functional of the concentration. That matters for the method below.
 
+The **AUC over 24 hours** (`auc24`, built 2026-12-24 for vancomycin AUC-guided dosing) is read at steady state as 24 times the average over a dosing interval, so it is the "average" metric's rows with every weight scaled by 24 (`tdmScheduleMetricRows()`); its value is then an area in the plotted units times hours. It is a maintenance metric, not a course one: it needs a scheduled or rate unit, and is distinct from the course's cumulative `auc`. At steady state AUC24 equals the daily dose divided by the clearance, whatever the number of compartments, which is the identity the test checks. The dialog and the next-level rule read it as an area (mg*h/L) and draw it on an axis of its own, not mixed with the concentration curve.
+
 ### Where a target comes from
 
 The default target is the drug's therapeutic range (`inst/extdata/therapeuticRanges.csv`): the Typical value, with the band's Lower and Upper as limits. Its `sampling` column names the metric in words ("12 h after a dose", "24-hour trough", "average concentration at steady state"). The clinician can change the value and the metric.

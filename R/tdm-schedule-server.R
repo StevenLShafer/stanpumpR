@@ -64,7 +64,8 @@ tdmScheduleNextLevelText <- function(n, target, format, reference, units, doseUn
     trough = paste0("a trough, just before the dose at ", when(n$time + TDM_SCHEDULE_TROUGH_OFFSET)),
     after = paste0(tdmScheduleShown(target$after / MINS_PER_HOUR),
                    " h after the dose before it, at ", when(n$time)),
-    average = paste0("at ", when(n$time), ", the middle of a dosing interval"),
+    average = ,
+    auc24 = paste0("at ", when(n$time), ", the middle of a dosing interval"),
     paste0("at ", when(n$time)))
   why <- switch(n$rule,
     beforeChange = paste0("near the end of ",
@@ -277,6 +278,18 @@ tdmScheduleServer <- function(input, output, session, app)
     updateSliderInput(session, "tdmScheduleLevels", min = tdmScheduleLevelsFirst(units))
   }, ignoreInit = TRUE)
 
+  # An area metric (a course's AUC, or a maintenance AUC24) targets an area, so
+  # the Target input's label gains " x h"; the label is built with the drug's
+  # units when the dialog opens, so this follows a change of the read-as.
+  observeEvent(input$tdmScheduleMetric, {
+    drug <- asScalarString(input$tdmScheduleDrug)
+    if (!nzchar(drug)) return()
+    units <- concentrationUnitText(drug, app$drugDefaults(), app$international())
+    area <- isTRUE(asScalarString(input$tdmScheduleMetric) %in% c("auc", "auc24"))
+    updateTextInput(session, "tdmScheduleTarget",
+                    label = paste0("Target (", units, if (area) " \u00D7 h" else "", ")"))
+  })
+
   output$tdmScheduleForm <- renderUI({
     drug <- asScalarString(input$tdmScheduleDrug)
     drugs <- isolate(currentDrugs())
@@ -488,6 +501,8 @@ tdmScheduleServer <- function(input, output, session, app)
     f <- concentrationFactor(s$drug, app$drugDefaults(), app$international())
     shown <- function(x) trimws(formatC(x * f, digits = 3, format = "fg"))
     metricName <- tolower(names(TDM_SCHEDULE_METRICS)[TDM_SCHEDULE_METRICS == target$metric])
+    # AUC24 values are an area, the concentration units times hours
+    metricUnits <- if (identical(target$metric, "auc24")) paste0(units, " \u00D7 h") else units
     removed <- sum(tdmScheduleReplaced(s$table, s$drug, s$start, format, s$reference))
     tagList(
       tags$hr(),
@@ -503,11 +518,11 @@ tdmScheduleServer <- function(input, output, session, app)
       tags$p(class = "small", paste0(
              sprintf("From the reach-by time to the hold-to time the %s is in the band %s%% of the time",
                      metricName, round(100 * r$inBand)),
-             sprintf("; its highest is %s %s", shown(r$highest), units),
+             sprintf("; its highest is %s %s", shown(r$highest), metricUnits),
              # The steady-state time is maintenance + five half-lives, not a
              # time on the grid: shown as the levels are (357.8, not 357.801584)
              if (is.finite(r$steady))
-               sprintf("; on the maintenance it reaches %s %s at %s.", shown(r$steady), units,
+               sprintf("; on the maintenance it reaches %s %s at %s.", shown(r$steady), metricUnits,
                        bayesTimeLabel(r$steadyTime, format, s$reference))
              else ".")),
       if (length(r$notes)) tags$p(class = "small text-muted", paste(r$notes, collapse = " ")),
@@ -647,6 +662,10 @@ tdmSchedulePlot <- function(result, entries, levels, format, drug, units, nextLe
   # A course's area is no concentration to draw: the curve is shown past the
   # course's end, as long again as the course, where most of its area lies
   auc <- identical(target$metric, "auc")
+  # A steady-state AUC24 is an area too, on its own axis: its band, target and
+  # per-interval points are drawn, not the concentration curve or the measured
+  # levels, which are in the drug's units and not the area's
+  aucDaily <- identical(target$metric, "auc24")
   shownTo <- if (auc) entries$holdTo + (entries$holdTo - target$from) else entries$holdTo
   curve <- curve[curve$Time <= shownTo + 1e-6, , drop = FALSE]
   p <- ggplot2::ggplot()
@@ -657,24 +676,26 @@ tdmSchedulePlot <- function(result, entries, levels, format, drug, units, nextLe
                                alpha = 0.12, fill = "#2E7D32")
   # Columns named as utils::globalVariables() knows them (R/stanpumpR-package.R)
   points <- function(time, value) data.frame(Time = time / scale, Y = value)
-  p <- p +
-    ggplot2::geom_vline(xintercept = entries$start / scale, linetype = "dotted") +
-    ggplot2::geom_line(data = points(curve$Time, curve$Concentration),
-                       ggplot2::aes(x = Time, y = Y), color = "#1F4E79")
+  p <- p + ggplot2::geom_vline(xintercept = entries$start / scale, linetype = "dotted")
+  if (!aucDaily)
+    p <- p + ggplot2::geom_line(data = points(curve$Time, curve$Concentration),
+                                ggplot2::aes(x = Time, y = Y), color = "#1F4E79")
   p <- if (auc) p + ggplot2::geom_vline(xintercept = entries$holdTo / scale, linetype = "dashed",
                                         color = "#2E7D32")
   else p +
     ggplot2::geom_hline(yintercept = target$value, linetype = "dashed", color = "#2E7D32") +
     ggplot2::geom_point(data = points(result$metric$Time, result$metric$Value),
                         ggplot2::aes(x = Time, y = Y), color = "#1F4E79", size = 0.8)
-  if (!is.null(levels) && nrow(levels))
+  if (!is.null(levels) && nrow(levels) && !aucDaily)
     p <- p + ggplot2::geom_point(data = points(levels$Time, levels$Concentration),
                                  ggplot2::aes(x = Time, y = Y), color = "black", size = 2.2)
-  # The next level suggested: an open circle where it would be taken
-  if (!is.null(nextLevel))
+  # The next level suggested: an open circle where it would be taken.  Its
+  # value is a concentration a draw reads, so it is not on the AUC24 axis.
+  if (!is.null(nextLevel) && !aucDaily)
     p <- p + ggplot2::geom_point(data = points(nextLevel$time, nextLevel$value),
                                  ggplot2::aes(x = Time, y = Y), shape = 21, fill = "white",
                                  color = "#B71C1C", size = 3, stroke = 1.2)
-  p + ggplot2::labs(x = paste0("Time (", unit, ")"), y = paste0(drug, " (", units, ")")) +
+  yLabel <- if (aucDaily) paste0("AUC24 (", units, " \u00D7 h)") else paste0(drug, " (", units, ")")
+  p + ggplot2::labs(x = paste0("Time (", unit, ")"), y = yLabel) +
     ggplot2::theme_minimal(base_size = 11)
 }

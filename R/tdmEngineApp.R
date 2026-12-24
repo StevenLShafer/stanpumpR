@@ -878,6 +878,18 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
       size = "l", easyClose = TRUE))
   })
 
+  # An area metric (a course's AUC, or a maintenance AUC24) targets an area, so
+  # the Target input's label gains " x h", as in stanpumpR's dialog; it is
+  # built with the drug's units at open, so this follows the read-as.
+  shiny::observeEvent(input$tdmSchMetric, {
+    d <- drug()
+    if (is.null(d)) return()
+    area <- isTRUE(asScalarString(input$tdmSchMetric) %in% c("auc", "auc24"))
+    shiny::updateTextInput(session, "tdmSchTarget",
+                           label = paste0("Target (", concUnitsOf(d),
+                                          if (area) " \u00D7 h" else "", ")"))
+  })
+
   shiny::observeEvent(input$tdmSchSuggest, {
     scheduleSuggestion(NULL)
     entries <- readScheduleEntries()
@@ -919,6 +931,8 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
     units <- concUnitsOf(s$drug)
     shown <- function(x) trimws(formatC(x, digits = 3, format = "fg"))
     metricName <- tolower(names(TDM_SCHEDULE_METRICS)[TDM_SCHEDULE_METRICS == target$metric])
+    # AUC24 values are an area, the concentration units times hours
+    metricUnits <- if (identical(target$metric, "auc24")) paste0(units, " \u00D7 h") else units
     shiny::tagList(
       shiny::tags$hr(),
       shiny::tags$h6("The schedule"),
@@ -930,9 +944,9 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
         shiny::tags$p(class = "small", paste0(
           sprintf("From the reach-by time to the hold-to time the %s is in the band %s%% of the time",
                   metricName, round(100 * r$inBand)),
-          sprintf("; its highest is %s %s", shown(r$highest), units),
+          sprintf("; its highest is %s %s", shown(r$highest), metricUnits),
           if (is.finite(r$steady))
-            sprintf("; on the maintenance it reaches %s %s at %s.", shown(r$steady), units,
+            sprintf("; on the maintenance it reaches %s %s at %s.", shown(r$steady), metricUnits,
                     bayesTimeLabel(r$steadyTime, format, s$reference))
           else ".")),
       if (length(r$notes)) shiny::tags$p(class = "small text-muted", paste(r$notes, collapse = " ")),

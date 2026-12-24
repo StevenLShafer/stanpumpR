@@ -18,6 +18,7 @@ This is phase 1 of the tool, described in `docs/tdm-dose-schedule.md` in the rep
   - the **trough** before each dose;
   - the concentration a stated time **after each dose**, within the dose's interval (a time of one whole interval is the trough);
   - the **average** over each dosing interval;
+  - the **area under the curve over 24 hours** at steady state, 24 times the average over a dosing interval. This is vancomycin's target: an AUC24 of 400 to 600 mg·h/L at a minimum inhibitory concentration of 1 (the 2020 ASHP/IDSA/PIDS/SIDP consensus). It is a maintenance target, not a course one, and is drawn on an axis of its own, in the drug's units times hours. At steady state it equals the daily dose divided by the clearance.
   - the **area under the curve of the course**: one number for the whole course, from the time typed as **Area from** until the drug is gone (below). It needs **A course** ticked.
 
   For a dose given at a rate, the first four all read the concentration itself. For repeated doses, the concentration is also read at each dose's peak (a bolus's at the dose itself, an oral dose's when one dose alone peaks). Those readings count for the band's top and the highest value, not for the fit to the target.
@@ -77,7 +78,7 @@ Finally the rounded schedule is simulated once more, as the plot will run it, an
   - drugs whose absorption depends on the size of the dose.
 
   A later phase will continue the search for them, after the Bayesian update learns to estimate phenytoin's Km and warfarin's sensitivity.
-- **Other AUC targets.** Vancomycin's AUC over each 24 hours at steady state comes in phase 2, with a table of targets, each read in its source (busulfan's and carboplatin's course AUCs among them). Until then a course's AUC target is typed. 5-fluorouracil's waits on saturable elimination.
+- **A table of default targets.** Vancomycin's AUC over each 24 hours at steady state is now a target you can choose (the read-as **Area under the curve over 24 hours**), but its band, 400 to 600 mg·h/L, is typed, since the plotted band is a concentration rather than an AUC. A later phase adds a table of targets, each read in its source — busulfan's and carboplatin's course AUCs among them — so they need not be typed. 5-fluorouracil's AUC target waits on saturable elimination.
 - **Single doses, each chosen.** A unit with no rate and no repetition (`mg`, `mg PO`) is not offered yet.
 - **Uncertainty.** The schedule says nothing about the probability of landing in the band.
 
