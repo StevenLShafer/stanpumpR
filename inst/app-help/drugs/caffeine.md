@@ -34,7 +34,9 @@ Blanchard and Sawers (*Eur J Clin Pharmacol* 1983;24:93-98) gave ten young men, 
 | Area under the curve by mouth | 4188 mcg·min/mL | 3468 (17% lower) |
 | Peak by mouth | 10.0 mcg/mL at 30 minutes | 6.8 mcg/mL at 55 minutes |
 
-Both exposures are within 17%, far inside the 35% by which people's clearance differs. The peak by mouth is lower than they measured for two reasons. Lammers' volume (0.63 L/kg) is larger than the one their data imply (0.42 to 0.52 L/kg), which lowers every peak, by vein too. And caffeine dissolved in water is absorbed faster than in Csajka's study. Csajka's own oral model gave 9.1 mcg/mL.
+Both exposures are within 17%, far inside the 35% by which people's clearance differs. The peak by mouth is lower than they measured, and it is worth saying why, because the reason given here until December 2026 was wrong. It is not that this model's volume is too large. The same authors published a second study that year, in young and elderly men, which printed its subjects' heights, so this model can be scaled to exactly those men: its volume then matches the volume they measured (627 against 613 mL/kg), and the peak by mouth still falls just as far short. A volume that agrees cannot be the cause.
+
+Two things are. Their caffeine was dissolved in water and absorbed much faster than in Csajka's study, which the model takes its absorption rate from. And part of the gap is not absorption at all: even if the whole dose appeared in the blood instantly, this model would reach 7.7 of their 9.1 mcg/mL, because they absorbed slightly more than all of it (their bioavailability was 109%) and their figure is the average of ten curves each fitted separately, which peaks higher than the average curve does. Csajka's own oral model gave 9.1 mcg/mL.
 
 Five of their ten intravenous curves, sampled every 5 minutes during the infusion of about 390 mg, needed two compartments. So caffeine does distribute in some people over the first minutes, which the one-compartment model, fitted to a 50 mg dose, could not separate. After a large dose given quickly, the first minutes may be higher than drawn.
 
