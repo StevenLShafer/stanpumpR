@@ -1324,6 +1324,30 @@ source respond. Any other drug ignores the sliders, and the panel lists it
 under **Not changed**. Rows marked "not yet" are still waiting for a readable
 source for a missing value.
 
+**Which drugs the panel calls changed.** A drug is listed under **Changed**
+when the settings you have moved actually change its parameters, not merely
+when stanpumpR holds physiology data for it. The two are different: 36 dosable
+drugs, most of the antibiotics among them, have no hepatic share of clearance
+at all, so moving the liver slider leaves them exactly where they were. Most of
+those are cleared by the kidney, and the renal slider does reach them, but not
+all: remifentanil is cleared by plasma esterases and cisatracurium chiefly by
+Hofmann degradation, and no slider moves either. They appear under **Not
+changed by these settings**, which is a different statement from **Not changed
+(no physiology data yet)**: stanpumpR has the drug's data, and these particular
+settings are what leave it alone. Until December 2026 every one of them was
+listed as changed, so a liver-only adjustment claimed a change in vancomycin
+while its curve stood still.
+
+This holds when you have recorded physiology events as well. A drug is then
+built once for each event's settings, and it is listed under **Changed** when
+any of them moves it, which is also when its curve leaves the grey comparison
+ribbon. The curve that ribbon is drawn against is simulated through the same
+events with every setting left normal, so the only difference between the two
+is the physiology itself: a drug the panel calls unchanged shows no ribbon at
+all. Until December 2026 the comparison was simulated without the events, which
+left a hairline ribbon on such a drug -- the difference between two ways of
+advancing the same unchanged model rather than any effect of the sliders.
+
 **A drug the sliders reach through its metabolite.** A few drugs have no row
 of their own but form an active metabolite that does, and it is the
 metabolite's curve the sliders move: codeine's morphine, hydrocodone's

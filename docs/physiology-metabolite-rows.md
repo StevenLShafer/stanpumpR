@@ -151,6 +151,28 @@ a line of its own, **Changed through its metabolite**, which names the metabolit
 under **Changed**, which would send the clinician to a parent panel that does not move
 (`physiologyMetaboliteRows()` in `R/physiology.R`).
 
+**The overstatement behind both lines, settled 2026-12-24.** Devin's second finding on PR
+1382 was that a liver-only change claimed oseltamivir and tenofovir alafenamide had moved when
+their renal-only metabolites had not. It was real and PRE-EXISTING: the panel's `Changed` line
+was `intersect(drugs, physiologyDrugs())`, row availability with no check that the settings
+reach the drug, so vancomycin at liver x0.5 was listed as changed with its clearance measured
+unchanged at x1.0000, as were 35 other dosable drugs with renal-only rows. It was left out of
+that pull request because fixing only the metabolite line would have left the two lines meaning
+different things; Steven L. Shafer then asked for it ("Fix the pre-existing changed
+overstatement"), and both are settings-aware together.
+
+There is nothing to estimate: `applyPhysiology()` already records what it multiplied by, so
+`physiologyMovedDrugs()` reads `X$physiology` and a drug is moved exactly when one of
+`PHYSIOLOGY_APPLIED_FACTORS` is not 1. A drug with no row has no block, which keeps "no
+physiology data yet" meaning what it says, and a drug with a row the settings do not reach gets
+a muted line of its own, **Not changed by these settings**. Three things the fix turned up: the
+inhaled agents' branch was ALREADY settings-aware (`gasMoved`) and needed nothing;
+`slidersSkipped` has to be judged on having a row, since such a model is built alike at every
+state and records no differing factor, or it would vanish from the panel altogether; and a pair
+whose metabolite the EVENTS hold is keyed by parent while `metaboliteHeld` names metabolites,
+so the first attempt put those parents under the settings heading, blaming the sliders for what
+the events did -- caught by the test the paragraph below describes, which is why it was written.
+
 **The events case, from Devin's review of PR 1382.** With a physiology event after time 0
 the event engine cannot switch a metabolite-forming parent (`physiologyEventsBlocked()`), so
 `recalculatePK()` holds that parent at normal physiology and resolves the metabolite without

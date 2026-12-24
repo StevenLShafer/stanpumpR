@@ -1325,6 +1325,57 @@ helpScenarioDefinitions <- function() {
       timeUnits = "hours", maximum = 24 * MINS_PER_HOUR,
       plasmaLinetype = "solid", effectsiteLinetype = "blank"
     ),
+    # Vancomycin dosed empirically at 1000 mg q12h in a man whose two day-2
+    # levels show he clears it slower than the model's typical patient, so his
+    # area under the curve over 24 hours is above the 400-600 mg*h/L band (the
+    # 2020 ASHP/IDSA/PIDS/SIDP consensus, at a minimum inhibitory concentration
+    # of 1).  Suggest a schedule, with the target read as the AUC over 24
+    # hours, lowers the dose to 750 mg q12h.  The schedule itself is the user's
+    # to suggest, from the page's entries.  The first scenario of the AUC24
+    # metric (Claude Code, 2026-12-24, at the request of Steven L. Shafer).
+    helpScenario(
+      "vancomycin-auc-guided",
+      "Vancomycin: dosing to the area under the curve",
+      "Therapeutic drug monitoring",
+      "A 62-year-old man is started on vancomycin 1000 mg q12h for a serious infection. Two levels drawn on the second day, 30.5 and 18.3 mg/L, show he clears it more slowly than the model's typical patient, so his area under the curve over 24 hours is about 680 mg\u00B7h/L, above the 400 to 600 target. Suggest a schedule, with the target read as the AUC over 24 hours, lowers the dose to 750 mg q12h, which holds the AUC near 500.",
+      age = 62, weight = 80, height = 178, sex = SEX_MALE,
+      doses = helpDoses(
+        c("vancomycin", 0, 1000, "mg bid")
+      ),
+      # A 2-hour and an 11.5-hour level after the fourth dose, as AUC-guided
+      # monitoring draws them (day 2, near steady state)
+      measurements = helpMeasurements(
+        c("vancomycin", 50 * MINS_PER_HOUR, 30.5),
+        c("vancomycin", 59.5 * MINS_PER_HOUR, 18.3)
+      ),
+      timeUnits = "days", maximum = 7 * MINS_PER_DAY,
+      plasmaLinetype = "solid", effectsiteLinetype = "blank"
+    ),
+    # Extended-interval ("once-daily") gentamicin, to show the peak that only a
+    # finite infusion can target (R/finite-infusion.R, [decision 9]): the
+    # aminoglycoside is given as a 30-minute infusion, its peak is drawn after
+    # the infusion, and a schedule that targets the peak needs the real
+    # infusion rather than a bolus.  A septic patient's enlarged volume of
+    # distribution lowers the peak, so the dose must rise.
+    # (Claude Code, 2026-12-24, at the request of Steven L. Shafer.)
+    helpScenario(
+      "gentamicin-peak-guided",
+      "Gentamicin: dosing to the peak after the infusion",
+      "Therapeutic drug monitoring",
+      "A 60-year-old man with sepsis is started on gentamicin 400 mg (about 5 mg/kg) as a 30-minute infusion once a day. A peak drawn 30 minutes after the first infusion is only 12 mg/L -- sepsis has enlarged his volume of distribution -- and the trough is 0.6 mg/L. The fit finds a volume about a third above the model's typical patient. Suggest a schedule, with the target read as the concentration one hour after each dose (the peak, drawn after the 30-minute infusion), raises the dose to 450 mg once a day to bring the peak to about 16 mg/L (a peak-to-MIC ratio of 8 at an MIC of 2), the long interval keeping the trough low.",
+      age = 60, weight = 80, height = 175, sex = SEX_MALE,
+      doses = helpDoses(
+        c("gentamicin", 0, 400, "mg over 30 min qd")
+      ),
+      # A peak 30 min after the 30-min infusion (1 h after the dose) and a
+      # trough before the next dose, as extended-interval monitoring draws them
+      measurements = helpMeasurements(
+        c("gentamicin", 60, 12.0),
+        c("gentamicin", 23.5 * MINS_PER_HOUR, 0.6)
+      ),
+      timeUnits = "days", maximum = 3 * MINS_PER_DAY,
+      plasmaLinetype = "solid", effectsiteLinetype = "blank"
+    ),
     # The two European vitamin-K antagonists (Verstuyft 2012) begun together, to
     # show how different their INR time courses are: fluindione accumulates
     # slowly to a sustained INR while acenocoumarol, which clears fast, swings

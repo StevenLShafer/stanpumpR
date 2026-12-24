@@ -268,42 +268,54 @@ tdmScheduleMetricFromSampling <- function(sampling)
 # rows; `when` is the time each metric value stands for.
 tdmScheduleMetricRows <- function(metric, after, doses, from, to, curve = NULL)
 {
-  empty <- list(when = numeric(0), i = integer(0), time = numeric(0), w = numeric(0))
-  if (to <= from) return(empty)
-  pointwise <- function(times) {
-    times <- sort(unique(times[times > from & times <= to]))
-    list(when = times, i = seq_along(times), time = times, w = rep(1, length(times)))
-  }
-  if (is.null(doses) || metric == "curve") {
-    if (is.null(curve)) {
-      step <- (to - from) / TDM_SCHEDULE_CURVE_POINTS
-      curve <- from + step * seq_len(TDM_SCHEDULE_CURVE_POINTS)
+  # AUC24 at steady state is 24 h times the average concentration over a
+  # dosing interval: the "average" rows with every weight scaled by the hours
+  # in a day, so the metric value is an area in the plot's units times hours
+  # (vancomycin's AUC24/MIC target, Rybak 2020).  A maintenance regimen, not a
+  # course -- the course's cumulative area is the separate "auc" metric.
+  scale <- 1
+  if (identical(metric, "auc24")) { scale <- HOURS_PER_DAY; metric <- "average" }
+  core <- function() {
+    empty <- list(when = numeric(0), i = integer(0), time = numeric(0), w = numeric(0))
+    if (to <= from) return(empty)
+    pointwise <- function(times) {
+      times <- sort(unique(times[times > from & times <= to]))
+      list(when = times, i = seq_along(times), time = times, w = rep(1, length(times)))
     }
-    return(pointwise(curve))
+    if (is.null(doses) || metric == "curve") {
+      if (is.null(curve)) {
+        step <- (to - from) / TDM_SCHEDULE_CURVE_POINTS
+        curve <- from + step * seq_len(TDM_SCHEDULE_CURVE_POINTS)
+      }
+      return(pointwise(curve))
+    }
+    doses <- sort(unique(doses))
+    if (metric == "trough")
+      return(pointwise(doses[doses > from] - TDM_SCHEDULE_TROUGH_OFFSET))
+    nextDose <- c(doses[-1], Inf)
+    if (metric == "after") {
+      times <- pmin(doses + after, nextDose - TDM_SCHEDULE_TROUGH_OFFSET)
+      return(pointwise(times[doses >= from]))
+    }
+    # The average over each whole dosing interval in the range, by the
+    # midpoint rule
+    use <- which(doses >= from & nextDose <= to + 1e-6)
+    if (length(use) == 0) return(empty)
+    n <- TDM_SCHEDULE_AVERAGE_POINTS
+    out <- empty
+    for (k in seq_along(use)) {
+      a <- doses[use[k]]
+      b <- nextDose[use[k]]
+      out$when <- c(out$when, (a + b) / 2)
+      out$i <- c(out$i, rep(k, n))
+      out$time <- c(out$time, a + (b - a) * (seq_len(n) - 0.5) / n)
+      out$w <- c(out$w, rep(1 / n, n))
+    }
+    out
   }
-  doses <- sort(unique(doses))
-  if (metric == "trough")
-    return(pointwise(doses[doses > from] - TDM_SCHEDULE_TROUGH_OFFSET))
-  nextDose <- c(doses[-1], Inf)
-  if (metric == "after") {
-    times <- pmin(doses + after, nextDose - TDM_SCHEDULE_TROUGH_OFFSET)
-    return(pointwise(times[doses >= from]))
-  }
-  # The average over each whole dosing interval in the range, by the
-  # midpoint rule
-  use <- which(doses >= from & nextDose <= to + 1e-6)
-  if (length(use) == 0) return(empty)
-  n <- TDM_SCHEDULE_AVERAGE_POINTS
-  out <- empty
-  for (k in seq_along(use)) {
-    a <- doses[use[k]]
-    b <- nextDose[use[k]]
-    out$when <- c(out$when, (a + b) / 2)
-    out$i <- c(out$i, rep(k, n))
-    out$time <- c(out$time, a + (b - a) * (seq_len(n) - 0.5) / n)
-    out$w <- c(out$w, rep(1 / n, n))
-  }
-  out
+  rows <- core()
+  rows$w <- rows$w * scale
+  rows
 }
 
 # The rows of a course's area under the curve, one metric value read at the
@@ -1184,7 +1196,7 @@ tdmScheduleNextLevel <- function(result, units, start, metric = "trough", unitMi
   # reading stands at the interval's middle but is the interval's mean, which
   # no draw reads (CodeRabbit on PR 1267); a trough's or a time after the
   # dose's is the concentration at its time already.
-  fromCurve <- hasCurve && metric %in% c("curve", "average")
+  fromCurve <- hasCurve && metric %in% c("curve", "average", "auc24")
   at <- function(time, rule, change = NA_real_) {
     value <- if (fromCurve) stats::approx(result$curve$Time, result$curve$Concentration, time,
                                           ties = "ordered")$y

@@ -302,6 +302,13 @@ simCpCe <- function(dose, events, PK, maximum, plotRecovery)
     expanded <- expandScheduledDoses(dose, maximum)
     dose <- expanded$dose
 
+    # A finite infusion ("mg over 30 min", and the base of its scheduled form,
+    # which the expansion above has just produced): rewrite each into a rate on
+    # at its time and a 0 rate after its duration, which the engines simulate
+    # as any intravenous infusion (R/finite-infusion.R, [decision 9]).  The
+    # repeats kept for export stay in the "mg over 30 min" unit.
+    dose <- expandFiniteInfusions(dose)
+
     # A dose whose unit names a product other than the plotted drug ("mg
     # aminophylline" for theophylline, "mg PO sulfate" for quinidine) is
     # converted to the plotted drug's mass here, before any expansion that

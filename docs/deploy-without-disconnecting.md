@@ -470,6 +470,57 @@ WWW-to-root redirect template ships with **Preserve query string unchecked**,
 which for stanpumpR would strip the saved case out of every `www` link, so it
 is ticked on all three domains.
 
+## A fourth trap: a saved variable is not an applied variable, met 2026-12-24
+
+Production had been telling every user, every thirteen minutes, that their
+session was about to close. The worker log said why, on every start:
+
+```
+Configuration: STANPUMPR_SESSION_IDLE_SECONDS does not read as numeric and was left out.
+```
+
+so `session_idle_seconds` fell through to `SESSION_IDLE_SECONDS_DEFAULT`, 900
+seconds, on a host whose own timeout is about an hour. The variable had been
+set the day before, and the nag was still there.
+
+**The nightly publish does not carry a variable change.** It was saved at about
+10:05 Pacific on the 23rd and deliberately not republished, because
+republishing mid-morning disconnects everyone using the app; the scheduled
+23:01 publish then ran, and the workers it left behind --- started 04:29 and
+04:34 on the 24th, hours later and certainly the new build --- still logged the
+line. Saved again on the 24th and finalized with the Environment page's own
+**Republish** button, the workers started at 10:11:28, :30 and :34 logged
+nothing at all. Only that button applies a variable; a scheduled publish, which
+re-clones the code, does not.
+
+**So the Save and the Republish go in ONE page visit.** The banner that Save
+raises --- "Reminder: Changes have been made to one or more variables. Please
+republish to finalize these updates." --- is gone if you navigate away and come
+back. Whether the staged value is discarded then, or merely stops being
+announced, could not be settled: the value is masked, and it is now
+overwritten. Both readings call for the same procedure, so take it, and do not
+trust a save made earlier in the session.
+
+**The log line itself says which failure you have.** `configEnvValue()`
+(`R/config-environment.R`) returns NULL in silence when a variable is unset or
+empty, and says something only when a non-empty value cannot be read as the
+setting's type. The message therefore proved the variable held something that
+was not a number --- `"0"` would have parsed --- rather than nothing at all,
+which is what narrowed this to the save and away from the spelling of the name.
+What the old value was is unknown; it stayed masked throughout.
+
+**A short secret is not redacted.** The publish log says so itself: "The
+following secrets will not be redacted in the logs because their values are
+either too short or too long (min=4, max=512)". Harmless for a `0`. Worth
+knowing before a real secret shorter than four characters is stored anywhere on
+this host.
+
+And a republish re-clones from git, so it ships whatever master is at that
+moment: fixing a setting at 10:11 on the 24th also carried production from the
+night's `0b60539` to `223dccb`, several merges on. That is the mechanism
+working rather than a surprise, but it is one more reason to prefer the quiet
+hour wherever the change is not urgent.
+
 ## Open, for Steven L. Shafer
 
 - `[decision]` Whether to adopt his own daily promotion -- master to

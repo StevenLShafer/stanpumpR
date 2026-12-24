@@ -71,6 +71,12 @@ test_that("every unit offered before the oral rate keeps its exact classificatio
   # the substring rule, which reads the "min" in the salt's name as a rate;
   # isRateUnit() is checked on them below.
   units <- setdiff(units, aminophyllineUnits)
+  # The finite-infusion units ("mg over 30 min" and the scheduled "mg over 30
+  # min qd"; 2026-12-24) carry "min" in their name but are not rates
+  # (expandFiniteInfusions() rewrites them to a rate pair before the engine
+  # classifies the row); isRateUnit() reads FALSE for them, which
+  # test-finite-infusion.R checks.
+  units <- units[!grepl(" over [0-9.]+ min", units)]
   route <- doseRoute(units)
   oldBolus <- route == ROUTE_IV & !(grepl("min", units) | grepl("hr", units))
   newBolus <- route == ROUTE_IV & !isRateUnit(units)
