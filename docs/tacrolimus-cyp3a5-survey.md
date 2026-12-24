@@ -56,9 +56,13 @@ than any other estimate here. It is a good model whose genotype term rests on si
 - Removing Woillard from the pool changed the weighted mean from 1.637 to 1.631 on the 27-study pool,
   so the result does not depend on the library's own source.
 - Between-study heterogeneity is real: **SD 0.197** on the log scale across the 29 listed ratios, a
-  95% spread of **1.10 to 2.38**, range **1.17 to 2.55** (all derived from the rounded ratios listed
-  below; on the 27 they were 0.183, 1.11 to 2.28 and 1.17 to 2.49, which reproduces the figures this
-  survey gave on 2026-12-22 and so confirms the method stated here). Part of that is population.
+  95% spread of **1.10 to 2.38**, range **1.17 to 2.55**, all derived from the ratios listed below.
+  Recomputing them on the original 27 gives 0.183 and 1.11 to 2.28, against the **0.182 and 1.12 to
+  2.28 this survey printed on 2026-12-22**. Those are not the same numbers: they differ in the last
+  digit, which is what computing from the two-decimal ratios listed here rather than from the
+  unrounded estimates would produce. So the recomputation is **consistent with** the published
+  figures and does not reproduce them, and the 0.197 above should be read as carrying the same
+  last-digit uncertainty. Part of that is population.
   Liver transplant is lowest (Cai 2022, 1.17), lung (Miano 2024, 1.78) and haematopoietic cell
   transplant (Dunlap 2025, 2.14) highest, and the new Musuamba 2009 at 2.55 is now the maximum. **A single
   factor across every indication is an approximation**, and the library would be making it.
