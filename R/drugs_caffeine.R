@@ -80,17 +80,46 @@
 # Sawers' measurements (below) its oral area is 0.83 of theirs where
 # Csajka's fit gave 1.14: the same size of difference, the other way, and
 # well inside either study's 35-38% between-subject variability in
-# clearance.  Its oral peak is 0.68 of theirs (Csajka's 0.92), because
-# Lammers' volume, 0.63 L/kg, is larger than both other studies' (Csajka
-# 0.5-0.7 L/kg as V/F; 0.42-0.52 L/kg from Blanchard's clearance and either
-# reading of his beta, below),
-# and Blanchard gave an aqueous solution, absorbed faster.  That is a
-# difference between the studies' volumes, which an intravenous peak shares,
-# not a distortion of the oral route, and is not judged large.  [decision]
-# Shafer may judge the oral peak's shortfall large; then the oral route would
-# return to Csajka's own fit as a route-limited system.  Lammers' fixed ka
-# (6 /h) would put the oral peak at 39 min, nearer Blanchard's 29.8, at 0.70
-# of his peak; Csajka's estimate is used because it is an estimate.
+# clearance.  Its oral peak is 0.68 of theirs (Csajka's 0.92).
+#
+# WHY THE ORAL PEAK IS LOW.  It is NOT a difference between the studies'
+# volumes, which is what this header said until 2026-12-24.  Blanchard and
+# Sawers' companion paper of the same year (PMID 6886969, young against
+# elderly men, below) prints heights, so this model can be scaled to its
+# subjects, and at its young men (20.45 years, 178.0 cm, 74.36 kg) the
+# model's volume is 627 mL/kg against their measured apparent Vz of 613 --
+# the same volume -- while the oral peak falls just as far short (6.84
+# against their 9.08 mcg/mL, 0.75, and 17 minutes late; the elderly 7.04
+# against 9.28, 0.76).  A volume difference shared with an intravenous peak
+# cannot produce a shortfall that survives the volumes agreeing.  Nor is
+# Lammers' volume the outlier the 0.42-0.52 L/kg of the bioavailability
+# paper suggested: that figure is a dose-over-mean-area clearance divided
+# by a mean beta, where the companion paper averages each subject's own
+# CL/lambda_z and gets 0.613 L/kg, within 3% of Lammers' 0.63.
+#
+# Two things cause it, and the arithmetic separates them.  Blanchard gave
+# caffeine in water, absorbed far faster than Csajka's estimate: his
+# companion paper fits ka 0.34 /min in the young and 0.12 /min in the
+# elderly against Csajka's 0.064, though its authors call their own
+# sampling too sparse to characterize it.  But absorption is not the whole
+# of it, because no absorption rate reaches their peak: instantaneous
+# absorption of the whole bioavailable dose into the volume in force gives
+# 7.74 mcg/mL, 0.85 of their 9.08.  So of the 25% shortfall about ten
+# points is the slow ka, specific to the oral route, and the rest is not
+# absorption at all -- their measured F of 1.088 against this model's 0.97,
+# and a comparator that is the mean of ten individually fitted,
+# lag-corrected peaks rather than the peak of the mean curve, which Fig. 2
+# of the bioavailability paper reads at about 9 where its Table 1 gives
+# 10.0.
+#
+# [decision] Shafer may judge the oral peak's shortfall large; then the
+# oral route would return to Csajka's own fit as a route-limited system.
+# The ground for calling it small is narrower than it was: the part the ka
+# causes belongs to the oral route alone and is not shared with an
+# intravenous peak, which is what the superseded volume reading claimed.
+# Lammers' fixed ka (6 /h) would put the oral peak at 39 min, nearer
+# Blanchard's 29.8, at 0.70 of his peak; Csajka's estimate is used because
+# it is an estimate.
 #
 # The dose basis of Csajka's 200 mg, which its Methods call "caffeine
 # sulphate" and its Results "caffeine citrate", no longer enters the model:
