@@ -333,10 +333,6 @@ physiologyEventsFrom <- function(ET)
   utils::head(out, PHYSIOLOGY_EVENT_MAX)
 }
 
-#' The physiology states of a set of events: normal, then each event's
-#' @param events physiologyEventsFrom()'s data frame
-#' @returns a list of settings vectors, the first normal
-#' @keywords internal
 #' One physiology event table with every setting normal
 #'
 #' The physiology ribbon compares the drawn curve with a nominal run that is
@@ -371,6 +367,10 @@ physiologyEventsAtNormal <- function(events)
   out
 }
 
+#' The physiology states of a set of events: normal, then each event's
+#' @param events physiologyEventsFrom()'s data frame
+#' @returns a list of settings vectors, the first normal
+#' @keywords internal
 physiologyEventStates <- function(events)
 {
   # A field the data frame lacks is normal: one saved before a field was
