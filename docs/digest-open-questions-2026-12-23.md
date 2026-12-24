@@ -281,6 +281,24 @@ The run was at batch 477 of 1,730 when the renames were made and commits after e
 worktree was not touched: a `git mv` there races the run's own commit for the index lock, and a lost
 race can cost a batch's card.
 
+**Steven L. Shafer, 2026-12-23: "Let it's cards land first"** — so the run is left alone to finish, and
+these five are corrected after its pull request merges, not before. What has to be done then, exactly:
+
+| card, as the run wrote it | move it to | the paper it is |
+|---|---|---|
+| `PMID_15533655.md` | `PMID_34330718.md` | Beers JL et al., cannabidiol to 7-OH-cannabidiol, Drug Metab Dispos 2021 |
+| `PMID_10763447.md` | `PMID_12852705.md` | Singh D & Kennedy DH, gabapentin for postherpetic neuralgia, Clin Ther 2003 |
+| `PMID_15012174.md` | `PMID_37678026.md` | Wang CB et al., tacrolimus dosing in lupus, Int Immunopharmacol 2023 |
+| `PMID_22064545.md` | `PMID_37864491.md` | Bury D et al., isavuconazole in paediatric cancer, J Antimicrob Chemother 2023 |
+| `PMID_31462352.md` | `PMID_17433926.md` | Birnbaum AK, antiepileptic drugs in nursing home residents, Int Rev Neurobiol 2007 |
+
+The first row is the one that cannot be left: when that pull request merges, its `PMID_15533655.md`
+replaces the Kosaki card on master, so **the card at `PMID_15533655.md` must be checked against
+`PMID_15533655.pdf` straight after the merge** — if it opens with Beers and cannabidiol it is the
+run's, and Kosaki's was overwritten and has to be restored from this branch's commit before the move.
+The other four only need moving. PMID 15227289's paper (Kant S et al., Am J Kidney Dis 2022) has no
+card anywhere and its PDF is now `PMID_35440396.pdf`, so the next run will queue it under that name.
+
 The two papers still in that run's queue, PMID 15227289 and PMID 10548035, will be reported missing
 when it reaches them, their files having been renamed and recycled; that is cosmetic, and the next
 run queues the new names.
