@@ -1325,6 +1325,32 @@ helpScenarioDefinitions <- function() {
       timeUnits = "hours", maximum = 24 * MINS_PER_HOUR,
       plasmaLinetype = "solid", effectsiteLinetype = "blank"
     ),
+    # Vancomycin dosed empirically at 1000 mg q12h in a man whose two day-2
+    # levels show he clears it slower than the model's typical patient, so his
+    # area under the curve over 24 hours is above the 400-600 mg*h/L band (the
+    # 2020 ASHP/IDSA/PIDS/SIDP consensus, at a minimum inhibitory concentration
+    # of 1).  Suggest a schedule, with the target read as the AUC over 24
+    # hours, lowers the dose to 750 mg q12h.  The schedule itself is the user's
+    # to suggest, from the page's entries.  The first scenario of the AUC24
+    # metric (Claude Code, 2026-12-24, at the request of Steven L. Shafer).
+    helpScenario(
+      "vancomycin-auc-guided",
+      "Vancomycin: dosing to the area under the curve",
+      "Therapeutic drug monitoring",
+      "A 62-year-old man is started on vancomycin 1000 mg q12h for a serious infection. Two levels drawn on the second day, 30.5 and 18.3 mg/L, show he clears it more slowly than the model's typical patient, so his area under the curve over 24 hours is about 680 mg\u00B7h/L, above the 400 to 600 target. Suggest a schedule, with the target read as the AUC over 24 hours, lowers the dose to 750 mg q12h, which holds the AUC near 500.",
+      age = 62, weight = 80, height = 178, sex = SEX_MALE,
+      doses = helpDoses(
+        c("vancomycin", 0, 1000, "mg bid")
+      ),
+      # A 2-hour and an 11.5-hour level after the fourth dose, as AUC-guided
+      # monitoring draws them (day 2, near steady state)
+      measurements = helpMeasurements(
+        c("vancomycin", 50 * MINS_PER_HOUR, 30.5),
+        c("vancomycin", 59.5 * MINS_PER_HOUR, 18.3)
+      ),
+      timeUnits = "days", maximum = 7 * MINS_PER_DAY,
+      plasmaLinetype = "solid", effectsiteLinetype = "blank"
+    ),
     # The two European vitamin-K antagonists (Verstuyft 2012) begun together, to
     # show how different their INR time courses are: fluindione accumulates
     # slowly to a sustained INR while acenocoumarol, which clears fast, swings
