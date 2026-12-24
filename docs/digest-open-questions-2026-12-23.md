@@ -282,23 +282,7 @@ in the cards. Their shape, for planning:
 
 ---
 
-## What is being asked
-
-In rough order of how much rests on it:
-
-1. ~~**The eighteen misfilings**~~ — done on 2026-12-23 (§1): 17 renamed, one duplicate recycled,
-   every card moved and annotated. Nothing here is left for Shafer except the cause, which is worth
-   finding before the next download batch.
-2. **Paediatric extrapolation** (§2) — warn, bound, or add paediatric sources?
-3. **The assumed EC50s and the pooled per-inducer factors** (§3) — the interaction engine's own
-   foundations, with direct evidence now against both.
-4. **Whether the interaction engine's scope widens beyond antiseizure victims** (§3).
-5. **The carbamazepine header contradiction** (§4) — one line, settled evidence.
-6. **The pregnancy constants** (§5), the therapeutic ranges (§6), the corpus tags (§7).
-
----
-
-## 8. A nineteenth misfiling, found while carding — and it is a CHAIN
+## 9. A nineteenth misfiling, found while carding — and it is a CHAIN
 
 Found on 2026-12-23 while carding the immunosuppressant corpus, by reading the PDF rather than by any
 check. **Nothing has been renamed**: correcting an already-filed name needs a `_build` procedure or
@@ -326,27 +310,62 @@ corpus's downloads of 2026-12-15. This one is from the **immunosuppressant** cor
 **2026-12-16**, same failure, same week — so the misnaming event was not confined to one corpus or
 one day.
 
-### What a sweep of the corpus did and did not show
+### A sweep of the corpus found three more, and the guard caught all three
 
-Every tier-1 immunosuppressant PDF in the archive was run through `named_content_check()`, the guard
-added today. **No file was refused** — the guard refuses only on proof, which means a page citing a
-year later than the paper's own, and none did. The remaining count of unconfirmed files is **not a
-count of suspect files**: an unconfirmed file is one the guard could not positively match, which
-includes correctly filed papers whose DOI is not printed and whose title does not appear as a run of
-four or more words. `PMID_11236810.pdf` came back unconfirmed and is, on reading it, exactly the
-Garcia Sanchez paper its name claims.
+All 433 tier-1 immunosuppressant PDFs in the archive were run through `named_content_check()`, the
+guard added today, against the corpus's own metadata: **427 confirmed, 3 refused, 3 unconfirmed.**
 
-**The guard would NOT have stopped this misfiling.** Asked about `PMID_9712463.pdf` with McLachlan's
+The three refusals are proven misfilings, each caught by the rule that a paper cannot cite a year
+later than its own:
+
+| file | named as | what page 1 actually reads |
+|---|---|---|
+| `PMID_30851209.pdf` | Ruiz J, 2019 | J Antimicrob Chemother **2024**;79:1645-1656, doi 10.1093/jac/dkae160 |
+| `PMID_20497746.pdf` | Velickovic-Radovanovic R, 2010 | a **2023** commentary, "A first small step toward personalized immunosuppression", Klemens Budde and Lio... |
+| `PMID_9129559.pdf` | Ferron GM, 1997 | International Immunopharmacology **75 (2019) 105772** |
+
+**Two of those three — 20497746 and 9129559 — are on section 1's list of eight unread guard leads**,
+so that list is not a backlog of maybes: at least two of its eight are real, and the other six want
+reading.
+
+The three unconfirmed are `PMID_9712463.pdf` (the chain above), and `PMID_26829601.pdf` and
+`PMID_34817826.pdf`, unread either way. **Unconfirmed is not a verdict**: `PMID_11236810.pdf` came
+back unconfirmed on a first pass and is, on reading it, exactly the Garcia Sanchez paper its name
+claims.
+
+A first version of this sweep fed the guard `authors` and `journal` where it reads `surname` and
+`journal_n`, which disabled two of its four tests and returned 33 unconfirmed and nothing refused.
+The figures above are from the corrected run; **a sweep that silently tests less than it appears to
+is worse than none**, and that is why they are given with the field names.
+
+### The one case the guard cannot catch
+
+**It would NOT have stopped the Porta/Kyhl chain.** Asked about `PMID_9712463.pdf` with McLachlan's
 metadata it returns neither a confirmation nor a contradiction, so the file would have been filed
 with a `CONTENT NOT CONFIRMED` note in the run's report — visible to a human reading that report, and
 no barrier otherwise. That is the guard working as designed and is worth stating plainly, because
 section 1a could be read as claiming more.
 
-### For Shafer
+---
 
-7. **The two renames above**, in that order — or a `_build` procedure that does them.
-8. **Reopen the `stanpumpr-queue.csv` row for PMID 9712463**, which is marked done and was never
+## What is being asked
+
+In rough order of how much rests on it:
+
+1. ~~**The eighteen misfilings**~~ — done on 2026-12-23 (§1): 17 renamed, one duplicate recycled,
+   every card moved and annotated. Nothing here is left for Shafer except the cause, which is worth
+   finding before the next download batch.
+2. **Paediatric extrapolation** (§2) — warn, bound, or add paediatric sources?
+3. **The assumed EC50s and the pooled per-inducer factors** (§3) — the interaction engine's own
+   foundations, with direct evidence now against both.
+4. **Whether the interaction engine's scope widens beyond antiseizure victims** (§3).
+5. **The carbamazepine header contradiction** (§4) — one line, settled evidence.
+6. **The pregnancy constants** (§5), the therapeutic ranges (§6), the corpus tags (§7).
+7. **The two renames of §9**, in that order — or a `_build` procedure that does them.
+8. **The three refused files of §9**, which want identifying and renaming the same way.
+9. **Reopening the `stanpumpr-queue.csv` row for PMID 9712463**, marked done on 2026-12-16 and never
    obtained.
-9. **Whether to sweep the other corpora** the same way. The sweep above reads only the archive and
-   changes nothing, so it is cheap; what it cannot do is find a misfiling where neither file's
-   content can be matched automatically.
+10. **Whether to sweep the other corpora** as §9 swept this one. It only reads the archive, so it is
+    cheap; what it cannot do is find a misfiling whose content cites no later year.
+
+---
