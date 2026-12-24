@@ -451,6 +451,131 @@ test_that("the Visualizer draws the whole vessel-rich group, so its agent adds u
                                              rule = 2, ties = "ordered")$y))
 })
 
+test_that("the panel note counts a drug the sliders reach through its metabolite (2026-12-23)", {
+  # Steven L. Shafer, 2026-12-23, "Fix the panel note": option (b) of the
+  # decision in docs/physiology-metabolite-rows.md.  A metabolite-only row
+  # moves the metabolite's drawn curve while the parent's stands still, and the
+  # panel had called the dosed parent "not changed (no physiology data yet)".
+  txt <- function(p, d, ...) gsub("\\s+", " ",
+    gsub("<[^>]+>", " ", paste(as.character(physiologyNote(p, d, ...)), collapse = " ")))
+  liver <- replace(PHYSIOLOGY_DEFAULT, "liver", 0.5)
+  renal <- replace(PHYSIOLOGY_DEFAULT, "renal", 0.5)
+
+  # The four pairs that qualify today.  Two predate the metabolite-only rows:
+  # codeine has formed morphine, and morphine has had a row, since the panel
+  # was built, so this was live long before PR 1366.
+  expect_equal(sort(names(physiologyMetaboliteRows(
+                 c("codeine", "hydrocodone", "oseltamivir", "tenofovirAlafenamide")))),
+               sort(c("codeine", "hydrocodone", "oseltamivir", "tenofovirAlafenamide")))
+  expect_equal(unname(physiologyMetaboliteRows("codeine")), "morphine")
+  expect_equal(unname(physiologyMetaboliteRows("oseltamivir")), "oseltamivirCarboxylate")
+
+  # The note names the parent AND its metabolite, and no longer calls it
+  # "no physiology data yet"
+  note <- txt(liver, c("codeine", "hydrocodone"))
+  expect_match(note, "Changed through its metabolite: codeine (morphine), hydrocodone (hydromorphone)",
+               fixed = TRUE)
+  expect_false(grepl("no physiology data", note))
+  expect_false(grepl("Changed: ", note, fixed = TRUE))
+
+  # And that it is the metabolite that moves, which is why the line exists
+  for (m in c("morphine", "hydromorphone"))
+  {
+    a <- getDrugPK(m, 70, 170, 40, "male")$PK[[1]]$cl1
+    b <- getDrugPK(m, 70, 170, 40, "male", physiology = liver)$PK[[1]]$cl1
+    expect_lt(b, a)
+  }
+  expect_equal(getDrugPK("codeine", 70, 170, 40, "male", physiology = liver)$PK[[1]]$cl1,
+               getDrugPK("codeine", 70, 170, 40, "male")$PK[[1]]$cl1)
+
+  # A drug with genuinely no data keeps its own line
+  mixed <- txt(liver, c("codeine", "ketorolac"))
+  expect_match(mixed, "Changed through its metabolite: codeine (morphine)", fixed = TRUE)
+  expect_match(mixed, "Not changed (no physiology data yet): ketorolac", fixed = TRUE)
+
+  # A parent that has a row of its own is still simply "Changed": the line is
+  # for a parent WITHOUT one, and PR 1357's invariant means a scaled parent's
+  # metabolite has a row anyway
+  own <- txt(liver, c("amiodarone", "fluoxetine"))
+  expect_match(own, "Changed: amiodarone, fluoxetine", fixed = TRUE)
+  expect_false(grepl("through its metabolite", own))
+  expect_equal(length(physiologyMetaboliteRows(c("amiodarone", "fluoxetine"))), 0L)
+
+  # Normal physiology still says nothing at all
+  expect_null(physiologyNote(PHYSIOLOGY_DEFAULT, c("codeine", "oseltamivir")))
+  expect_equal(length(physiologyMetaboliteRows("propofol")), 0L)
+
+  # Body temperature alone reaches it, the metabolite's clearance taking
+  # physiologyTemperatureFactor()
+  expect_match(txt(PHYSIOLOGY_DEFAULT, "codeine", temperature = 32),
+               "Changed through its metabolite: codeine (morphine)", fixed = TRUE)
+
+  # A dosed metabolite answers for itself as well, which is not a contradiction
+  both <- txt(liver, c("codeine", "morphine"))
+  expect_match(both, "Changed: morphine", fixed = TRUE)
+  expect_match(both, "Changed through its metabolite: codeine (morphine)", fixed = TRUE)
+
+  # In the dose table's order, as the "Changed" line is, not the map's
+  expect_equal(names(physiologyMetaboliteRows(c("oseltamivir", "tenofovirAlafenamide"))),
+               c("oseltamivir", "tenofovirAlafenamide"))
+  expect_equal(names(physiologyMetaboliteRows(c("tenofovirAlafenamide", "oseltamivir"))),
+               c("tenofovirAlafenamide", "oseltamivir"))
+
+  # A model-group candidate is never dosed, so it never reaches the line
+  expect_equal(length(physiologyMetaboliteRows("doxorubicinJoerger")), 0L)
+})
+
+test_that("a metabolite the events hold at normal is left off the line (PR 1382 review)", {
+  # Devin's review of PR 1382: with a physiology event AFTER time 0 the event
+  # engine cannot switch a metabolite-forming parent, so recalculatePK() holds
+  # that parent at normal physiology and the metabolite is drawn as what the
+  # held parent formed -- its curve does not move, though its own cl1 does.
+  # Measured for codeine, liver x0.5 at 0 and normal at 60: morphine's cl1
+  # x0.78 and its drawn curve identical to normal to the last digit.  So the
+  # line must follow `physiologyStepsSkipped`, not the row or the cl1.
+  liver <- replace(PHYSIOLOGY_DEFAULT, "liver", 0.5)
+
+  # No event, or a lone event at time 0: nothing is held and the line stands
+  expect_equal(physiologyMetaboliteRows("codeine"), c(codeine = "morphine"))
+  expect_equal(physiologyMetaboliteRows("codeine", held = character(0)),
+               c(codeine = "morphine"))
+  expect_true(grepl("Changed through its metabolite",
+                    paste(as.character(physiologyNote(liver, "codeine")), collapse = ""),
+                    fixed = TRUE))
+
+  # The metabolite held: the pair leaves the line
+  expect_length(physiologyMetaboliteRows("codeine", held = "morphine"), 0)
+  heldNote <- paste(as.character(
+    physiologyNote(liver, "codeine", metaboliteHeld = "morphine")), collapse = "")
+  expect_false(grepl("Changed through its metabolite", heldNote, fixed = TRUE))
+
+  # ...and is NOT demoted to "no physiology data yet": its metabolite has a
+  # row, and the events note is what explains why nothing moved
+  expect_false(grepl("no physiology data yet", heldNote, fixed = TRUE))
+  expect_false(grepl("codeine", heldNote, fixed = TRUE))
+
+  # The PARENT being held changes nothing: codeine is held in that run too
+  # ("the physiology sliders do not change it"), and it is the metabolite's
+  # hold that decides, so a held parent alone must not suppress the line
+  expect_equal(physiologyMetaboliteRows("codeine", held = "codeine"),
+               c(codeine = "morphine"))
+
+  # Each pair is judged on its own metabolite
+  both <- c("codeine", "hydrocodone")
+  expect_equal(physiologyMetaboliteRows(both, held = "morphine"),
+               c(hydrocodone = "hydromorphone"))
+  expect_equal(physiologyMetaboliteRows(both, held = c("morphine", "hydromorphone")),
+               stats::setNames(character(0), character(0)))
+
+  # A drug with no row and no metabolite row is still "no physiology data yet"
+  mixed <- paste(as.character(physiologyNote(liver, c("codeine", "ketorolac"),
+                                             metaboliteHeld = "morphine")),
+                 collapse = "")
+  expect_true(grepl("no physiology data yet", mixed, fixed = TRUE))
+  expect_true(grepl("ketorolac", mixed, fixed = TRUE))
+})
+
+
 test_that("the panel note counts the inhaled agents only when cardiac output moves", {
   drugs <- c("sevoflurane", "oxygen", "ventilation", "propofol")
   txt <- function(p) as.character(physiologyNote(p, drugs))

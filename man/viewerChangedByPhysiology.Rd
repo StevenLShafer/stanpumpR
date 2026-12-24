@@ -10,8 +10,12 @@ viewerChangedByPhysiology(entry)
 \item{entry}{the drug's entry}
 }
 \description{
-As the Physiology panel's note decides it (physiologyNote()): a drug with
-an applied row of the physiology table, unless the model chosen for this
-patient is one the sliders cannot scale (getDrugPK()'s slidersSkipped).
+A drug with an applied row of the physiology table, unless the model chosen
+for this patient is one the sliders cannot scale (getDrugPK()'s
+slidersSkipped).  This asks of one drug's OWN run, so it is deliberately
+narrower than the Physiology panel's note: the note also names a dosed drug
+whose metabolite has a row (physiologyMetaboliteRows()), whose own run does
+not change, while the metabolite is drawn as an entry of its own and answers
+here for itself.
 }
 \keyword{internal}
