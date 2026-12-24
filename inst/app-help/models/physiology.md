@@ -1324,6 +1324,17 @@ source respond. Any other drug ignores the sliders, and the panel lists it
 under **Not changed**. Rows marked "not yet" are still waiting for a readable
 source for a missing value.
 
+**Which drugs the panel calls changed.** A drug is listed under **Changed**
+when the settings you have moved actually change its parameters, not merely
+when stanpumpR holds physiology data for it. The two are different: most
+antibiotics, and 36 dosable drugs in all, are cleared only by the kidney, so
+moving the liver slider leaves them exactly where they were. Those appear under
+**Not changed by these settings** instead, which is a different statement from
+**Not changed (no physiology data yet)**: the drug has data, and another slider
+would reach it. Until December 2026 both were listed as changed, so a
+liver-only adjustment claimed a change in vancomycin while its curve stood
+still.
+
 **A drug the sliders reach through its metabolite.** A few drugs have no row
 of their own but form an active metabolite that does, and it is the
 metabolite's curve the sliders move: codeine's morphine, hydrocodone's

@@ -126,6 +126,14 @@ PHYSIOLOGY_MAX <- 10
 #' @noRd
 PHYSIOLOGY_DEFAULT <- c(liver = 1, renal = 1, cardiac = 1, gi = 1, temperature = 37)
 
+# The factors applyPhysiology() applies and records in X$physiology, which
+# physiologyMovedDrugs() reads to decide whether these settings move a drug.
+# One definition, so the recorder and the reader cannot drift: anything new
+# that applyPhysiology() scales belongs here, or the panel will call a drug
+# unchanged that it changed.
+PHYSIOLOGY_APPLIED_FACTORS <- c("clearance", "v1", "intercompartmental",
+                                "ke0", "bioavailability", "ka")
+
 #' Exponent of cardiac output on V1 (V1' = V1 x cardiac^exponent).  An
 #' assumption: the direction is physiological (less dilution in the first
 #' pass at low output), the size is not fitted.
@@ -1018,8 +1026,7 @@ applyPhysiology <- function(X, row, physiology, ke0 = NULL)
   # getDrugPK() passes physiology into the recursive call that resolves it.
   if (!is.null(X[["metabolite", exact = TRUE]]))
     X$metabolite$kFormation <- X$metabolite$kFormation * clFactor / v1Factor
-  X$physiology <- list(
-    factors = physiology,
+  applied <- list(
     clearance = clFactor,
     v1 = v1Factor,
     intercompartmental = qFactor,
@@ -1027,6 +1034,11 @@ applyPhysiology <- function(X, row, physiology, ke0 = NULL)
     bioavailability = fFactor,
     ka = gi
   )
+  # Held to PHYSIOLOGY_APPLIED_FACTORS, which physiologyMovedDrugs() reads: a
+  # factor added here and not there would make the panel call a drug unchanged
+  # that this function changed.
+  stopifnot(identical(sort(names(applied)), sort(PHYSIOLOGY_APPLIED_FACTORS)))
+  X$physiology <- c(list(factors = physiology), applied)
   X
 }
 
@@ -1593,6 +1605,49 @@ physiologySummary <- function(physiology)
   paste(out, collapse = ", ")
 }
 
+#' The drugs these settings actually move
+#'
+#' The Physiology panel's "Changed" line was \code{intersect(drugs,
+#' physiologyDrugs())} -- row availability alone, with no check that the
+#' settings in force reach the drug.  So a liver-only change listed every
+#' renally cleared drug as changed while its curve stood still: measured for
+#' vancomycin at liver x0.5, clearance 0.086230 -> 0.086230 (x1.0000), and 36
+#' dosable drugs have \code{fraction_hepatic = 0} rows.  Devin's review of PR
+#' 1382 reported it of the metabolite line, where it is the same fault:
+#' oseltamivir carboxylate and tenofovir are renal-only too.
+#'
+#' There is nothing to estimate, because applyPhysiology() RECORDS what it
+#' multiplied by: \code{X$physiology} holds the clearance, v1,
+#' intercompartmental, ke0, bioavailability and ka factors it applied.  A drug
+#' is moved exactly when one of them is not 1 -- not an approximation of the
+#' question but the question itself.  A drug with no row has no block at all,
+#' which is what keeps "no physiology data yet" meaning what it says.
+#'
+#' The factors, not the drawn curve (physiologyRibbons()): a factor that is
+#' not 1 changed the model, and a curve can differ by less than the ribbon's
+#' tolerance while the parameters did move.  The converse cannot happen -- all
+#' factors 1 is the same model -- so the two never disagree about a drug the
+#' panel calls changed and the plot draws unmoved.
+#'
+#' @param entries resolved drug entries (recalculatePK()), or NULL
+#' @return the names of the entries these settings move; NULL when `entries`
+#'   is NULL, which asks the caller's fallback for row availability
+#' @noRd
+physiologyMovedDrugs <- function(entries)
+{
+  if (is.null(entries)) return(NULL)
+  moved <- vapply(entries, function(e) {
+    p <- e[["physiology"]]
+    # No block: no applied row, so the sliders do not reach this drug at all
+    if (is.null(p) || !is.list(p)) return(FALSE)
+    f <- unlist(p[PHYSIOLOGY_APPLIED_FACTORS], use.names = FALSE)
+    # A factor the block does not carry is 1 (an older entry, or a model with
+    # no ke0): absent is "not scaled", never "moved"
+    length(f) > 0 && any(is.finite(f) & f != 1)
+  }, logical(1))
+  names(entries)[moved]
+}
+
 #' The dosed drugs whose METABOLITE has a physiology row, though they have none
 #'
 #' A row may be written for a metabolite alone.  PR 1357's invariant runs one
@@ -1639,15 +1694,20 @@ physiologySummary <- function(physiology)
 #' @param held the drugs the event engine holds at normal physiology
 #'   (`physiologyStepsSkipped`); a pair whose METABOLITE is held is dropped,
 #'   its curve being what a parent held at normal formed
+#' @param moved the drugs these settings move (physiologyMovedDrugs()), or
+#'   NULL to ask only whether the metabolite has a row: a renal-only
+#'   metabolite under a liver-only change has a row its curve never feels,
+#'   so the line would name a parent whose metabolite stood still
 #' @return the metabolites' names, named by their parents, in the order the
 #'   drugs were dosed; empty if none
 #' @noRd
-physiologyMetaboliteRows <- function(drugs, held = character(0))
+physiologyMetaboliteRows <- function(drugs, held = character(0), moved = NULL)
 {
   applied <- physiologyDrugs()
   pairs <- METABOLITE_FORMATION_BASIS
   keep <- pairs$parent %in% setdiff(drugs, applied) & pairs$metabolite %in% applied &
-    !(pairs$metabolite %in% held)
+    !(pairs$metabolite %in% held) &
+    (is.null(moved) | pairs$metabolite %in% moved)
   out <- stats::setNames(pairs$metabolite[keep], pairs$parent[keep])
   # In the dose table's order, as the "Changed" line is, not the map's
   out[order(match(names(out), drugs))]
@@ -1678,7 +1738,8 @@ physiologyNote <- function(physiology, drugs,
                            gasSettings = FALSE,
                            # Appended last, so a positional call keeps its
                            # bindings (the repository's convention)
-                           metaboliteHeld = character(0))
+                           metaboliteHeld = character(0),
+                           moved = NULL)
 {
   physiology <- checkPhysiology(physiology)
   if (!is.null(temperature)) physiology[["temperature"]] <- checkBodyTemperature(temperature)
@@ -1695,8 +1756,16 @@ physiologyNote <- function(physiology, drugs,
   drugs <- drugs[!isGasDrug(drugs)]
   cardiacMoved <- physiology[["cardiac"]] != 1
   gasMoved <- cardiacMoved || cold || gasOnly
-  changed <- c(if (!physiologyIsNormal(physiology)) intersect(drugs, physiologyDrugs()),
-               gasAgents[rep(gasMoved, length(gasAgents))])
+  # A drug with an applied row HAS physiology data, whether or not the
+  # settings in force reach it; that is what the no-data warning is about.
+  withRow <- if (physiologyIsNormal(physiology)) character(0) else
+    intersect(drugs, physiologyDrugs())
+  # ...and `moved` is the subset these settings actually change, read off the
+  # factors applyPhysiology() recorded (physiologyMovedDrugs()).  Given NULL,
+  # the caller is not telling, and row availability stands in for it, which is
+  # what every caller before 2026-12-24 got.
+  moveable <- if (is.null(moved)) withRow else intersect(withRow, moved)
+  changed <- c(moveable, gasAgents[rep(gasMoved, length(gasAgents))])
   # A dosed drug the sliders reach only through its metabolite's row
   # (physiologyMetaboliteRows()) is not "no physiology data yet".  A pair the
   # event engine holds at normal physiology is dropped from the LINE but still
@@ -1705,14 +1774,30 @@ physiologyNote <- function(physiology, drugs,
   # "not changed by the events", not "no physiology data yet".
   pairs <- if (physiologyIsNormal(physiology)) character(0) else
     physiologyMetaboliteRows(drugs)
+  # The metabolite line takes the same test as "Changed": a pair whose
+  # metabolite these settings do not move (oseltamivir's carboxylate under a
+  # liver-only change) is left off it, and lands beside the parents whose own
+  # row the settings do not reach.
   viaMetabolite <- if (physiologyIsNormal(physiology)) character(0) else
-    physiologyMetaboliteRows(drugs, held = metaboliteHeld)
+    physiologyMetaboliteRows(drugs, held = metaboliteHeld, moved = moved)
   noData <- if (physiologyIsNormal(physiology)) character(0) else
     setdiff(drugs, c(physiologyDrugs(), names(pairs)))
   # A drug whose model, chosen for this patient, the sliders cannot scale
-  # (getDrugPK()'s slidersSkipped)
-  skipped <- intersect(skipped, changed)
+  # (getDrugPK()'s slidersSkipped).  Judged against having a ROW, not against
+  # `changed`: such a model is built at every state alike, so it records no
+  # factor that differs and would otherwise fall out of both lines.
+  skipped <- intersect(skipped, withRow)
   changed <- setdiff(changed, skipped)
+  # Has a row, and these settings do not reach it: neither changed nor
+  # lacking data.  A pair whose metabolite is unmoved joins it, named for the
+  # parent the clinician dosed.
+  # `pairs` is keyed by PARENT and metaboliteHeld names METABOLITES, so a held
+  # pair is excluded by its parent: subtracting the metabolite's name left the
+  # parent here, under a heading that blames the settings for what the events
+  # did (the PR 1382 review's own test caught it).
+  heldPairs <- names(pairs)[pairs %in% metaboliteHeld]
+  unmoved <- setdiff(c(withRow, names(pairs)),
+                     c(changed, skipped, names(viaMetabolite), heldPairs))
   tags$div(
     class = "small physiology-note",
     if (length(changed))
@@ -1727,6 +1812,10 @@ physiologyNote <- function(physiology, drugs,
              "(the model chosen for this patient's age or size carries ",
              "elimination the sliders cannot scale): ",
              paste(skipped, collapse = ", ")),
+    if (length(unmoved))
+      tags$p(class = "text-muted",
+             tags$strong("Not changed by these settings: "),
+             paste(unmoved, collapse = ", ")),
     if (length(noData))
       tags$p(class = "text-warning",
              tags$strong("Not changed (no physiology data yet): "),

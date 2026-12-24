@@ -2398,9 +2398,14 @@ app_server <- function(input, output, session) {
     # recalculatePK() has already set it on, rather than from drugs(), so the
     # note takes no new dependency on the simulation.
     held <- names(Filter(function(e) !is.null(e$physiologyStepsSkipped), entries))
+    # The drugs the settings in force actually move, read off the factors
+    # applyPhysiology() recorded on each entry (physiologyMovedDrugs()); NULL
+    # before the drugs are built, which leaves the note on row availability
+    # for that first render, as it always was.
+    moved <- physiologyMovedDrugs(entries)
     physiologyNote(physiology(), combinationExpandDrugNames(doseTableClean()$Drug),
                    temperature = bodyTemperature(), skipped = skipped,
-                   metaboliteHeld = held,
+                   metaboliteHeld = held, moved = moved,
                    altitude = altitude(), endobronchial = endobronchial(),
                    gasSettings = shunt() != gasShuntDefault(endobronchial()) ||
                      haemoglobin() != ARTERIAL_OXYGEN_HAEMOGLOBIN ||
