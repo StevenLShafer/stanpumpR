@@ -238,3 +238,99 @@ test_that("every band keeps its own transparency beside a ribbon and the Events 
   expect_true(all(c("minuteVentilation", "carbonDioxide") %in% drugs))
   expect_true(all(a[drugs != PLOT_ID_EVENTS] == 0.2))
 })
+
+
+# The ribbon must differ from the drawn curve only in PHYSIOLOGY.  Until
+# 2026-12-24 nominalDrugs() built its comparison run without the physiology
+# events (drugPK(normalPhysiology = TRUE) passed physiologyEvents = NULL), so
+# with any event after time 0 the drawn curve came from the event engine and
+# the nominal one from the closed form; a drug the settings never touch then
+# got a hairline ribbon of its own, which the panel's settings-aware note
+# (physiologyMovedDrugs(), PR 1392) rightly called unchanged.
+test_that("the nominal run keeps the event structure, so the ribbon is physiology alone", {
+  liver <- replace(physiologyEventNormal(), "liver", 0.5)
+  ET <- data.frame(
+    Time = c(0, 60), Event = PHYSIOLOGY_EVENT_NAME,
+    Settings = c(physiologyEventEncode(liver),
+                 physiologyEventEncode(physiologyEventNormal())),
+    stringsAsFactors = FALSE)
+  events <- physiologyEventsAfterStart(physiologyEventsFrom(ET))
+  expect_equal(nrow(events), 2L)
+
+  # The helper keeps the times and normalizes the settings
+  flat <- physiologyEventsAtNormal(events)
+  expect_identical(flat$Time, events$Time)
+  expect_equal(unname(flat$liver), c(1, 1))
+  expect_equal(unname(events$liver), c(0.5, 1))
+  for (f in PHYSIOLOGY_EVENT_FIELDS)
+    expect_equal(unname(flat[[f]]), rep(unname(physiologyEventNormal()[[f]]), 2))
+  # No rows, nothing to normalize
+  none <- physiologyEventsFrom(NULL)
+  expect_identical(physiologyEventsAtNormal(none), none)
+
+  DT <- data.frame(Drug = c("fentanyl", "vancomycin"), Time = 0, Dose = 100,
+                   Units = c("mcg", "mg"), stringsAsFactors = FALSE)
+  run <- function(ev, phys) suppressMessages(simulateDrugsWithCovariates(
+    dose = DT, events = ev, weight = 70, height = 170, age = 35, sex = "male",
+    maximum = 180, plotRecovery = FALSE, physiology = phys))
+  gap <- function(nom, drug) {
+    a <- drawn[[drug]]$results; a <- a[a$Site == "Plasma" & !is.na(a$Y), c("Time", "Y")]
+    n <- nom[[drug]]$results;   n <- n[n$Site == "Plasma" & !is.na(n$Y), c("Time", "Y")]
+    y0 <- nominalStepMatched(n$Time, n$Y, a$Time)
+    max(abs(a$Y - y0), na.rm = TRUE) / max(abs(c(a$Y, y0)), na.rm = TRUE)
+  }
+
+  drawn <- run(ET, physiologyEventInForce(physiologyEventsFrom(ET), 0)[names(PHYSIOLOGY_DEFAULT)])
+
+  # What nominalDrugs() built before: no events at all.  The renally cleared
+  # drug, whose clearance factor is exactly 1, still differed.
+  before <- run(eventTableInit, PHYSIOLOGY_DEFAULT)
+  expect_gt(gap(before, "vancomycin"), PHYSIOLOGY_RIBBON_TOLERANCE)
+  expect_lt(gap(before, "vancomycin"), 0.01)
+
+  # What it builds now: the same events with every setting normal.  The engine
+  # path cancels, so an unmoved drug differs by nothing at all, while the
+  # hepatically cleared one keeps its ribbon.
+  ETflat <- ET; ETflat$Settings <- physiologyEventEncode(physiologyEventNormal())
+  after <- run(ETflat, PHYSIOLOGY_DEFAULT)
+  expect_equal(gap(after, "vancomycin"), 0)
+  expect_gt(gap(after, "fentanyl"), 0.01)
+
+  # And the panel agrees with the plot in both directions now
+  pk <- recalculatePK(
+    drugs = NULL, drugDefaults = getDrugDefaultsGlobal(), doseTable = DT,
+    age = 35, weight = 70, height = 170, sex = "male",
+    physiology = liver[names(PHYSIOLOGY_DEFAULT)], physiologyEvents = events)
+  expect_equal(physiologyMovedDrugs(pk), "fentanyl")
+})
+
+test_that("physiologyEventPK() builds once per distinct state", {
+  dd <- getDrugDefaultsGlobal()
+  states <- function(liver) physiologyEventsFrom(data.frame(
+    Time = c(0, 60, 120), Event = PHYSIOLOGY_EVENT_NAME,
+    Settings = vapply(liver, function(v)
+      physiologyEventEncode(replace(physiologyEventNormal(), "liver", v)), character(1)),
+    stringsAsFactors = FALSE))
+  built <- function(events) {
+    n <- 0
+    pk <- physiologyEventPK(function(p) {
+      n <<- n + 1
+      suppressMessages(getDrugPK(drug = "fentanyl", weight = 70, height = 170, age = 35,
+                                 sex = "male", drugDefaults = dd, physiology = p))
+    }, events)
+    list(n = n, pk = pk)
+  }
+  # normal, 0.5, 1, 0.5: two distinct settings, "1" being normal
+  a <- built(states(c(0.5, 1, 0.5)))
+  expect_equal(a$n, 2)
+  expect_equal(names(a$pk$PK),
+               c("default", "default@physiology1", "default@physiology2",
+                 "default@physiology3"))
+  # The ribbon's nominal run: every state normal, so one build serves them all
+  expect_equal(built(states(c(1, 1, 1)))$n, 1)
+  # Sharing a build changes nothing: the merged sets are what separate builds
+  # would have produced
+  expect_equal(a$pk$PK[["default@physiology1"]], a$pk$PK[["default@physiology3"]])
+  expect_equal(a$pk$PK[["default@physiology2"]], a$pk$PK[["default"]])
+  expect_lt(a$pk$PK[["default@physiology1"]]$cl1, a$pk$PK[["default"]]$cl1)
+})

@@ -337,6 +337,40 @@ physiologyEventsFrom <- function(ET)
 #' @param events physiologyEventsFrom()'s data frame
 #' @returns a list of settings vectors, the first normal
 #' @keywords internal
+#' One physiology event table with every setting normal
+#'
+#' The physiology ribbon compares the drawn curve with a nominal run that is
+#' meant to differ from it ONLY in physiology (physiologyRibbons()).  Until
+#' 2026-12-24 nominalDrugs() built that run without the events at all
+#' (drugPK(normalPhysiology = TRUE) passed physiologyEvents = NULL), so with
+#' any event after time 0 the drawn curve came from the event engine and the
+#' nominal one from the closed form, and the two differed a little whatever
+#' the settings were: a drug the settings never touch still got a hairline
+#' ribbon (vancomycin 0.00045 of the scale at liver x0.5, its clearance factor
+#' exactly 1, against fentanyl's 0.020).  Keeping the event TIMES and
+#' normalizing their SETTINGS gives the nominal run the same engine, the same
+#' segments and the same convertState() steps, so that difference cancels and
+#' the ribbon is the physiology alone.
+#'
+#' Every state is then identical, which physiologyEventPK() builds once
+#' (identical settings share one build), so the nominal run costs no more than
+#' the closed-form one it replaces.
+#'
+#' @param events physiologyEventsFrom()'s data frame, as
+#'   physiologyEventsAfterStart() leaves it
+#' @returns the same rows and times with every PHYSIOLOGY_EVENT_FIELDS column
+#'   at physiologyEventNormal()'s value; `events` unchanged when it has no rows
+#' @keywords internal
+physiologyEventsAtNormal <- function(events)
+{
+  if (!is.data.frame(events) || nrow(events) == 0) return(events)
+  normal <- physiologyEventNormal()
+  out <- events
+  for (f in intersect(PHYSIOLOGY_EVENT_FIELDS, names(out)))
+    out[[f]] <- rep(unname(normal[[f]]), nrow(out))
+  out
+}
+
 physiologyEventStates <- function(events)
 {
   # A field the data frame lacks is normal: one saved before a field was
@@ -403,7 +437,18 @@ physiologyEventsBlocked <- function(PK)
 physiologyEventPK <- function(build, events)
 {
   states <- physiologyEventStates(events)
-  base <- build(states[[1]][names(PHYSIOLOGY_DEFAULT)])
+  # One build per DISTINCT set of settings.  `build` is deterministic in them,
+  # and a run often repeats a state: an event that returns a slider to where
+  # it was, and above all the physiology ribbon's nominal run, whose states
+  # are every one of them normal (physiologyEventsAtNormal()) -- without this
+  # that run would build each drug once per event for identical answers.
+  seen <- list()
+  cached <- function(p) {
+    key <- paste(format(unname(p), digits = 15), collapse = "|")
+    if (is.null(seen[[key]])) seen[[key]] <<- build(p)
+    seen[[key]]
+  }
+  base <- cached(states[[1]][names(PHYSIOLOGY_DEFAULT)])
   blocked <- physiologyEventsBlocked(base)
   if (!is.null(blocked)) {
     base$physiologyStepsSkipped <- blocked
@@ -422,7 +467,7 @@ physiologyEventPK <- function(build, events)
   applied <- NULL
   for (k in seq_along(states)[-1]) {
     state <- k - 1L
-    pk <- build(states[[k]][names(PHYSIOLOGY_DEFAULT)])
+    pk <- cached(states[[k]][names(PHYSIOLOGY_DEFAULT)])
     if (!identical(names(pk$PK), clinical))
       stop("Internal error: ", base$drug, " built different PK sets at another physiology.")
     for (e in clinical) merged[[physiologyEventKey(e, state)]] <- pk$PK[[e]]

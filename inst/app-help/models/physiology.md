@@ -1338,12 +1338,12 @@ still.
 This holds when you have recorded physiology events as well. A drug is then
 built once for each event's settings, and it is listed under **Changed** when
 any of them moves it, which is also when its curve leaves the grey comparison
-ribbon. One caution about that ribbon: the curve it is drawn against is
-simulated without the events, so once you have an event after time 0 a drug the
-panel rightly calls unchanged can still show a hairline ribbon. That line is the
-difference between two ways of advancing the same unchanged model, not an effect
-of the sliders, and it is far thinner than any real change -- about a two
-thousandth of the scale where a real one was a fiftieth.
+ribbon. The curve that ribbon is drawn against is simulated through the same
+events with every setting left normal, so the only difference between the two
+is the physiology itself: a drug the panel calls unchanged shows no ribbon at
+all. Until December 2026 the comparison was simulated without the events, which
+left a hairline ribbon on such a drug -- the difference between two ways of
+advancing the same unchanged model rather than any effect of the sliders.
 
 **A drug the sliders reach through its metabolite.** A few drugs have no row
 of their own but form an active metabolite that does, and it is the

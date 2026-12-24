@@ -1629,17 +1629,15 @@ physiologySummary <- function(physiology)
 #' factors 1 is the same model -- so the two never disagree about a drug the
 #' panel calls changed and the plot draws unmoved.
 #'
-#' The OTHER direction is not quite exact, and the cause is not the settings.
-#' nominalDrugs() builds its comparison run at normal physiology AND without
-#' the physiology events (drugPK(normalPhysiology = TRUE) passes
-#' physiologyEvents = NULL), so with any event after time 0 the drawn curve
-#' comes from the event engine and the nominal one from the closed form, which
-#' differ a little in the first minutes whatever the settings are.  A drug this
-#' function rightly calls unmoved therefore still gets a hairline ribbon:
-#' measured for vancomycin at liver x0.5 with an event at 0 and normal at 60,
-#' 0.00045 of the scale against fentanyl's 0.020, its clearance factor being
-#' exactly 1.  That is the engine path, is sub-pixel, predates this function,
-#' and is not to be closed by calling such a drug changed.
+#' The OTHER direction was not quite exact until 2026-12-24, and the cause was
+#' not the settings: nominalDrugs() built its comparison run at normal
+#' physiology AND without the physiology events, so with any event after time 0
+#' the drawn curve came from the event engine and the nominal one from the
+#' closed form, and a drug this function rightly called unmoved still got a
+#' hairline ribbon (vancomycin at liver x0.5 with an event at 0 and normal at
+#' 60, 0.00045 of the scale against fentanyl's 0.020).  That run now keeps the
+#' event structure and normalizes its settings (drugPK(normalEvents = TRUE),
+#' physiologyEventsAtNormal()), so the engine path cancels and the gap is 0.
 #'
 #' WITH PHYSIOLOGY EVENTS the block is on no single build.  physiologyEventPK()
 #' builds the drug once per state and \code{base} is the FIRST, which is always
