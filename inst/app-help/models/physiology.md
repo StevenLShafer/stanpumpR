@@ -1326,14 +1326,17 @@ source for a missing value.
 
 **Which drugs the panel calls changed.** A drug is listed under **Changed**
 when the settings you have moved actually change its parameters, not merely
-when stanpumpR holds physiology data for it. The two are different: most
-antibiotics, and 36 dosable drugs in all, are cleared only by the kidney, so
-moving the liver slider leaves them exactly where they were. Those appear under
-**Not changed by these settings** instead, which is a different statement from
-**Not changed (no physiology data yet)**: the drug has data, and another slider
-would reach it. Until December 2026 both were listed as changed, so a
-liver-only adjustment claimed a change in vancomycin while its curve stood
-still.
+when stanpumpR holds physiology data for it. The two are different: 36 dosable
+drugs, most of the antibiotics among them, have no hepatic share of clearance
+at all, so moving the liver slider leaves them exactly where they were. Most of
+those are cleared by the kidney, and the renal slider does reach them, but not
+all: remifentanil is cleared by plasma esterases and cisatracurium chiefly by
+Hofmann degradation, and no slider moves either. They appear under **Not
+changed by these settings**, which is a different statement from **Not changed
+(no physiology data yet)**: stanpumpR has the drug's data, and these particular
+settings are what leave it alone. Until December 2026 every one of them was
+listed as changed, so a liver-only adjustment claimed a change in vancomycin
+while its curve stood still.
 
 This holds when you have recorded physiology events as well. A drug is then
 built once for each event's settings, and it is listed under **Changed** when
