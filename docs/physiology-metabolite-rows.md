@@ -417,14 +417,22 @@ phenotype only, to write a value between, or to withhold.
 `hydroxyrisperidone`'s renal row once Mannens is read, and hold the parent's indefinitely. The
 invariant runs one way (`R/physiology.R:1722`), so a metabolite row needs no parent row; the
 metabolite is `fraction_hepatic` 0, so it needs no extraction ratio and §1 does not reach it;
-and it is the moiety that carries the exposure, so it captures the label's measured 60% fall in
-the sum's clearance at Clcr 59 to 15. Holding the parent avoids the phenotype problem rather
-than noting it away: risperidone's model READS `cyp2d6` (`formals(risperidone)`) while the table
-has no phenotype column, so a row at `CYP2D6_DEFAULT` would be silently wrong for exactly the
-patient the app has been told about. It is also the pair where the apparent clearance distorts
-the slider most — E 0.499 on CL/F against 0.329 true, about 10% in the liver factor at x0.5 — so
-it is the row most worth holding until the table can carry F or a phenotype. "A value between"
-is the one option to rule out outright: it would appear in no source.
+and at the default phenotype it is the moiety that carries the exposure — 86% of the active
+moiety at `normal` and 77% at `intermediate`, but only 34% at `poor`, where the parent dominates
+(CL/F 50.14, 27.15 and 4.16 L/h against the metabolite's 8.00, and `mwRatio` is 1, so the moiety
+is a straight sum). So the row reaches the label's measured 60% fall in the sum's clearance at
+Clcr 59 to 15 only in part, and falls short by the same phenotype dependence that argues for
+holding the parent: a 60% fall in the metabolite's own clearance takes the sum's clearance down
+by 56% at `normal` and by 34% at `poor` (CodeRabbit on PR 1414, 2026-12-24, each figure
+reproduced from the models). That is still the largest part of the effect the sliders can carry
+for this pair, and the part that rests on a clearance of the metabolite's own. Holding the
+parent avoids the phenotype problem rather than noting it away: risperidone's model READS
+`cyp2d6` (`formals(risperidone)`) while the table has no phenotype column, so a row at
+`CYP2D6_DEFAULT` would be silently wrong for exactly the patient the app has been told about. It
+is also the pair where the apparent clearance distorts the slider most — E 0.499 on CL/F against
+0.329 true, about 10% in the liver factor at x0.5 — so it is the row most worth holding until the
+table can carry F or a phenotype. "A value between" is the one option to rule out outright: it
+would appear in no source.
 
 `hydroxyrisperidone`: renally cleared, `fraction_hepatic` 0, so no extraction ratio is needed.
 The size of `fraction_renal` still wants a source — Mannens gives 32% of the dose recovered in
