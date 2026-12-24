@@ -145,12 +145,19 @@ every queue-requested PMID, so the check costs one `pdftotext` and nothing else.
 
 It **refuses on proof only**: the page cites a year later than the paper's own, and no paper can cite
 the future. Everything else files as before, with `CONTENT NOT CONFIRMED` recorded in the filing log's
-`how` field instead of a silent pass. Measured over all 3,608 by-name filings in the archive: 3,515 filed
-— 2,543 confirmed by the DOI, 657 by the title, 254 by journal and year, 45 by the author, and 16
-with nothing to check against (a scan, or a PMID nothing in the repository or the queue describes) —
-and **18 refused, every one of them genuinely the wrong paper**. A refusal on "nothing matched" alone would have refused 66, of
-which 44 print the expected year on the page and are the right paper — an old scan whose journal name
-is an abbreviation and whose DOI the publisher never minted. Three calibration traps are recorded in
+`how` field instead of a silent pass.
+
+Measured over all 3,608 by-name filings in the archive, and the three figures account for every one of
+them. **3,462 pass**: 3,446 confirmed — 2,543 by the DOI, 366 by the author and year, 290 by the
+journal and year, 247 by the title — plus 15 for which neither a DOI nor a title is known anywhere and
+1 with no text layer, where the guard has nothing to check against and says so. **143 reach the year
+test**, having matched nothing: of those **37 are refused** — 29 of the 37 have since been resolved
+against PubMed and every one of the 29 is genuinely the wrong paper, while the remaining 8 are leads
+nobody has read yet — and the other **106 file with `CONTENT NOT CONFIRMED`** — 72 of them print the expected year on
+the page and are the right paper, an old scan whose journal name is an abbreviation and whose DOI the
+publisher never minted, which is exactly why a bare "nothing matched" may not refuse. **3 have no text
+extract** for the measurement to read; the guard itself reads the PDF, so it would judge those too.
+Three calibration traps are recorded in
 the code because each produced a false refusal when it was first measured: an element DOI printed with
 an en dash where PubMed holds a hyphen (six AAC papers); a title too short to be evidence
 (*"[The liver and metabolism of drugs]"* leaves `{liver, metabolism}`, which a lamotrigine-and-breast-
