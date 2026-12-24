@@ -63,7 +63,7 @@ ceftriaxone,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg qd,mg bid,mg tid,mg qid,
 vancomycin,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg qd,mg bid,mg tid,mg qid,mg q4h,mg/kg qd,mg/kg bid,mg/kg tid,mg/kg qid,mg/kg q4h",#008B8B,2.9,11,11,0,1.4,IV,Antibiotics
 vancomycinKidneyTransplant,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg qd,mg bid,mg tid,mg qid,mg q4h,mg/kg qd,mg/kg bid,mg/kg tid,mg/kg qid,mg/kg q4h",#2E8B8B,2.9,11,11,0,1.4,IV,Antibiotics
 metronidazole,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg PO,mg/kg PO,mg qd,mg bid,mg tid,mg qid,mg q4h,mg/kg qd,mg/kg bid,mg/kg tid,mg/kg qid,mg/kg q4h,mg PO qd,mg PO bid,mg PO tid,mg PO qid,mg PO q4h,mg/kg PO qd,mg/kg PO bid,mg/kg PO tid,mg/kg PO qid,mg/kg PO q4h",#5F9EA0,1,4.2,4.2,0,4.2,IV,Antibiotics
-gentamicin,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg qd,mg bid,mg tid,mg qid,mg q4h,mg/kg qd,mg/kg bid,mg/kg tid,mg/kg qid,mg/kg q4h",#6B8E23,0.5,2,2,0,2,IV,Antibiotics
+gentamicin,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg qd,mg bid,mg tid,mg qid,mg q4h,mg/kg qd,mg/kg bid,mg/kg tid,mg/kg qid,mg/kg q4h,mg over 30 min,mg over 30 min qd,mg over 30 min bid,mg over 30 min tid,mg/kg over 30 min,mg/kg over 30 min qd,mg/kg over 30 min bid,mg/kg over 30 min tid",#6B8E23,0.5,2,2,0,2,IV,Antibiotics
 hydrocortisone,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg PO,mg/kg PO,mg qd,mg bid,mg tid,mg qid,mg q4h,mg/kg qd,mg/kg bid,mg/kg tid,mg/kg qid,mg/kg q4h,mg PO qd,mg PO bid,mg PO tid,mg PO qid,mg PO q4h,mg/kg PO qd,mg/kg PO bid,mg/kg PO tid,mg/kg PO qid,mg/kg PO q4h",#D2691E,0.2,1,0.5,0,0,IV,Corticosteroids
 methylprednisolone,mcg,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg PO,mg/kg PO,mg qd,mg bid,mg tid,mg qid,mg q4h,mg/kg qd,mg/kg bid,mg/kg tid,mg/kg qid,mg/kg q4h,mg PO qd,mg PO bid,mg PO tid,mg PO qid,mg PO q4h,mg/kg PO qd,mg/kg PO bid,mg/kg PO tid,mg/kg PO qid,mg/kg PO q4h",#CD853F,0.2,1.5,0.5,0,0,IV,Corticosteroids
 dexamethasone,ng,mg,mg/hr,mg,"mg,mg/kg,mg/hr,mg/kg/hr,mg PO,mg/kg PO,mg IM,mg/kg IM,mg qd,mg bid,mg tid,mg qid,mg q4h,mg/kg qd,mg/kg bid,mg/kg tid,mg/kg qid,mg/kg q4h,mg PO qd,mg PO bid,mg PO tid,mg PO qid,mg PO q4h,mg/kg PO qd,mg/kg PO bid,mg/kg PO tid,mg/kg PO qid,mg/kg PO q4h,mg IM qd,mg IM bid,mg IM tid,mg IM qid,mg IM q4h,mg/kg IM qd,mg/kg IM bid,mg/kg IM tid,mg/kg IM qid,mg/kg IM q4h",#B8860B,20,100,50,0,0,IV,Corticosteroids
@@ -323,8 +323,8 @@ posaconazole,mcg,mg,mg/hr,mg/hr,"mg,mg/kg,mg/hr,mg/kg/hr",#4A235A,0,0,0,0,0,IV,O
 isavuconazole,mcg,,mg/hr isavuconazonium,mg PO isavuconazonium,"mg PO isavuconazonium,mg PO isavuconazonium qd,mg PO isavuconazonium tid,mg/hr isavuconazonium,mg PO,mg PO qd,mg PO tid,mg/hr",#6A1B9A,0,0,0,0,0,IV,Other
 clozapine,ng,,,mg PO,"mg PO,mg PO qd,mg PO bid,mg PO tid",#7E57C2,350,600,475,0,0,IV,Antipsychotics
 norclozapine,ng,,,,,#B39DDB,0,0,0,0,0,IV,
-tobramycin,mcg,mg,mg/hr,mg/kg,"mg,mg/kg,mg/hr,mg qd,mg bid,mg tid,mg/kg qd,mg/kg bid,mg/kg tid",#558B2F,0.5,8,4,0,2,IV,Antibiotics
-amikacin,mcg,mg,mg/hr,mg/kg,"mg,mg/kg,mg/hr,mg qd,mg bid,mg/kg qd,mg/kg bid",#827717,2.4,20,4.9,0,4.9,IV,Antibiotics
+tobramycin,mcg,mg,mg/hr,mg/kg,"mg,mg/kg,mg/hr,mg qd,mg bid,mg tid,mg/kg qd,mg/kg bid,mg/kg tid,mg over 30 min,mg over 30 min qd,mg over 30 min bid,mg over 30 min tid,mg/kg over 30 min,mg/kg over 30 min qd,mg/kg over 30 min bid,mg/kg over 30 min tid",#558B2F,0.5,8,4,0,2,IV,Antibiotics
+amikacin,mcg,mg,mg/hr,mg/kg,"mg,mg/kg,mg/hr,mg qd,mg bid,mg/kg qd,mg/kg bid,mg over 30 min,mg over 30 min qd,mg over 30 min bid,mg over 30 min tid,mg/kg over 30 min,mg/kg over 30 min qd,mg/kg over 30 min bid,mg/kg over 30 min tid",#827717,2.4,20,4.9,0,4.9,IV,Antibiotics
 flumazenil,ng,mg,mg/hr,mg,"mg,mcg/kg,mg/hr",#2E7D32,12,28,20,0,0,IV,Other
 doxapram,mcg,mg,mg/min,mg,"mg,mg/kg,mg/min,mg/kg/hr",#6D4C9F,1.5,3,2,0,0,IV,Other
 ganciclovir,mcg,mg/kg,mg/hr,mg PO valganciclovir,"mg,mg/kg,mg/hr,mg/kg/hr,mg PO valganciclovir,mg PO valganciclovir qd,mg PO valganciclovir bid",#0277BD,0,0,0,0,0,IV,Other

@@ -254,3 +254,67 @@ test_that("the vancomycin AUC24 teaching scenario gives the numbers its page quo
     expect_match(nextLevel, "predicts 20.2 mcg/ml", fixed = TRUE)
   })
 })
+
+test_that("the gentamicin peak teaching scenario gives the numbers its page quotes", {
+  # inst/app-help/scenarios/gentamicin-peak-guided.md quotes these, so a change
+  # to the model, the update, the finite-infusion unit or the schedule that
+  # moves them fails here before the page is wrong
+  oldConfig <- .sprglobals$config
+  .sprglobals$config <- DEFAULT_CONFIG
+  on.exit(.sprglobals$config <- oldConfig)
+  s <- helpScenarioById("gentamicin-peak-guided")
+  expect_length(helpScenarioCheck(s), 0)
+  p <- s$patient
+  table <- doseTableInit
+  n <- nrow(s$doses)
+  table[seq_len(n), ] <- list(s$doses$Drug, as.character(s$doses$Time / day),
+                              as.character(s$doses$Dose), s$doses$Units)
+  table[-seq_len(n), ] <- list("", "", "", "")
+  levels <- function(seq)
+    list(rows = c(Map(function(t, c) list("gentamicin", as.character(t / day), as.character(c)),
+                      s$measurements$Time, s$measurements$Concentration), list(list("", "", ""))),
+         tag = "days/relative", seq = seq)
+  text <- function(html) gsub("[[:space:]]+", " ", gsub("<[^>]+>", " ", as.character(html)))
+  shiny::testServer(app_server, {
+    session$setInputs(timeUnits = "days", timeMode = "relative", referenceTime = "08:00",
+                      maximum = as.character(s$options$maximum), plotWidth = 800,
+                      yaxisHeight = 200, plasmaLinetype = "solid", effectsiteLinetype = "blank",
+                      weight = p$weight, weightUnit = "1", height = p$height, heightUnit = "1",
+                      age = p$age, ageUnit = "1", sex = p$sex,
+                      showThreshold = FALSE, normalization = "none", typical = "Range", logY = FALSE)
+    setDoseTable(table, timeFormat("days", "relative"))
+    session$flushReact()
+    session$setInputs(bayesTable = levels(1))
+    session$elapse(5000)
+
+    # The peak and trough read as a nearly unchanged clearance and an enlarged
+    # volume: the septic patient's volume of distribution is about a third high
+    f <- bayesUpdate()$fits$gentamicin
+    expect_equal(c(f$clearance, f$volume), c(0.962, 1.313), tolerance = 0.01)
+
+    # The page's entries: the peak targeted via the time after each dose (1 h,
+    # 30 min after the 30-min infusion), from a finite-infusion scheduled unit
+    session$setInputs(tdmScheduleOpen = sample(1e6, 1), tdmScheduleDrug = "gentamicin")
+    session$setInputs(tdmScheduleStart = "1", tdmScheduleUnits = "mg over 30 min qd",
+                      tdmScheduleLevels = tdmScheduleLevelIndex(24 * hour),
+                      tdmScheduleMaintenance = "1", tdmScheduleMetric = "after",
+                      tdmScheduleAfter = "1", tdmScheduleAucFrom = "0",
+                      tdmScheduleTarget = "16", tdmScheduleLower = "12", tdmScheduleUpper = "20",
+                      tdmScheduleReachBy = "1", tdmScheduleHoldTo = "3",
+                      tdmScheduleStep = "25", tdmScheduleMax = "",
+                      tdmScheduleCourse = FALSE, tdmScheduleNextLevel = FALSE)
+    session$setInputs(tdmScheduleSuggest = sample(1e6, 1))
+    result <- text(output$tdmScheduleResult$html)
+    # One dose, raised from 400 to 450 mg once a day; the peak held in the band
+    expect_match(result, "From 1: 450 mg over 30 min qd From the reach-by", fixed = TRUE)
+    expect_match(result, "the time after each dose is in the band 100% of the time", fixed = TRUE)
+    expect_match(result, "its highest is 15.9 mcg/ml", fixed = TRUE)
+    expect_match(result, "it reaches 16 mcg/ml", fixed = TRUE)
+
+    # The next level is the peak after a later dose, predicting about 15.8 mg/L
+    session$setInputs(tdmScheduleNextLevel = TRUE)
+    nextLevel <- text(output$tdmScheduleNextLevelText$html)
+    expect_match(nextLevel, "before the dose can next change, at 2", fixed = TRUE)
+    expect_match(nextLevel, "predicts 15.8 mcg/ml", fixed = TRUE)
+  })
+})

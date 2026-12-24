@@ -483,6 +483,10 @@ viewerRun <- function(entry, minimum, maximum, category = NA_character_,
   if (is.null(d)) d <- data.frame(Drug = character(), Time = double(), Dose = double(), Units = character())
   d$Time <- as.numeric(d$Time)
   d <- expandScheduledDoses(d, maximum)$dose
+  # A finite infusion ("mg over 30 min") is a rate on at its time and a 0 rate
+  # after its duration, as the engine runs it (R/finite-infusion.R), so the
+  # viewer counts its input as the real infusion rather than a bolus.
+  d <- expandFiniteInfusions(d)
   # Doses in units of a drug plotted by mass (oxytocin) as micrograms, as
   # simCpCe() reads them.
   converted <- potencyToMass(d$Dose, d$Units, entry$unitPotency)
