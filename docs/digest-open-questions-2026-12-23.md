@@ -197,14 +197,81 @@ scanned, foreign-language papers where this failure hides.
 | 38675145 | card | Chu-Shore & Thiele, Semin Pediatr Neurol 2010;17:214-223 |
 | 40796001 | card | **probably not a misfiling**: the card's wording is about a parameter, not the file |
 
-**None has been renamed.** Each needs its PDF read and its true PMID confirmed in PubMed before
-anything moves, as the eighteen did; four of the twelve files that looked wrong on page 1 turned out to
+Each needed its PDF read and its true PMID confirmed in PubMed before
+anything moved, as the eighteen did; four of the twelve files that looked wrong on page 1 turned out to
 be right once the whole extract was read, because a scanned journal page often opens with the tail of
 the preceding article (Fagan 1982's propranolol letter begins 4,351 characters in, on the same BJCP
 page as somebody else's). **A page-1 mismatch is a lead, not a finding.** Of the twenty-four, eleven
 already have cards written from the actual content — the digest sessions noticed and said so, one card
 opening *"MISFILED. The PDF is …"* — which is how half of this list was found, and also how long an
 unacted-on card can sit.
+
+### Checked, 2026-12-23: twenty-two of the twenty-four were wrong, and a twenty-third was found
+
+Every one of the twenty-four was resolved against PubMed. **Two are correctly filed** and the flags
+were mine or the card's, not the archive's: PMID 16871107 is Chen L & Baker MD's paper on racial and
+ethnic differences in urinary tract infections in febrile infants (Pediatr Emerg Care 2006;22:485-7),
+which is what the file holds — the card said only that it is unrelated to pharmacology, which is a
+question about why it was ever queued, not about its name; and PMID 40796001 prints its own DOI,
+10.1002/bcp.70195, on page 1, the card's "misfiled" wording being about a parameter in the text layer.
+
+The other **twenty-two were renamed**, and a **twenty-third surfaced in the doing**: the destination
+for one of them, `PMID_15533655.pdf`, was already occupied — by Beers JL, Fu D & Jackson KD's paper on
+cytochrome P450-catalysed metabolism of cannabidiol to 7-hydroxy-cannabidiol (Drug Metab Dispos
+2021;49:882-891, PMID 34330718), itself filed under a 2004 Brain & Development PMID. It was filed the
+same way on the same day, `how: "named PMID_15533655"` from the same inbox, and **none of the three
+passes had named it**: the guard passed it on the title, Kosaki's *"A major influence of CYP2C19
+genotype on the steady-state concentration of N-desmethylclobazam"* scoring 0.75 against a paper that
+prints CYP2C19 and clobazam because that is the same interaction. So the title rule was tightened
+again — a title now confirms only where four or more of its words appear **in a row**, scattered words
+being no evidence — and on that rule the whole-archive measurement refuses 37 rather than 18, naming
+eight further files nobody has looked at yet (PMID 843422, 2192109, 4044506, 9129559, 15863976,
+15932953, 19079370, 20497746). The archive's problem is larger than this list.
+
+One of the twenty-two was not a misfiling but a duplicate: `PMID_10548035.pdf` and the correctly named
+`PMID_24670405.pdf` are the same paper differently stamped (904,112 against 904,516 bytes, Sawamoto's
+tacrolimus-in-obesity paper), so it went to the Recycle Bin with its row in `recycled_log.json`, as
+`PMID_24554646.pdf` did earlier the same day.
+
+| filed as | renamed to | what the file holds |
+|---|---|---|
+| 433368 | 30172847 | Ventura S et al., *Citrus aurantium* and lamotrigine in rats, Food Chem Toxicol 2018 |
+| 1053113 | 19077928 | Fukuoka N et al., phenytoin dose adjustment in Japanese patients, Ther Drug Monit 2009 |
+| 2355513 | 42486344 | Guo HL et al., individualized perampanel dosing, Eur J Pharm Sci 2026 |
+| 3239295 | 25765333 | Pressler RM et al., bumetanide for neonatal seizures (NEMO), Lancet Neurol 2015 |
+| 3792943 | 27155371 | Tocchetti GN et al., intestinal MRP2, Toxicol Appl Pharmacol 2016 |
+| 4007764 | 15135080 | You L, steroid hormone biotransformation, Chem Biol Interact 2004 |
+| 6849748 | 23899473 | Paul KB et al., triclosan and xenobiotic nuclear receptors, Toxicol In Vitro 2013 |
+| 7198732 | 1538303 | McDermott CA et al., lorazepam in critically ill neonates, J Pediatr 1992 |
+| 10383540 | 15618690 | Matsubara T, drug interaction in drug development, Drug Metab Pharmacokinet 2002 |
+| 10763447 | 12852705 | Singh D & Kennedy DH, gabapentin for postherpetic neuralgia, Clin Ther 2003 |
+| 15012174 | 37678026 | Wang CB et al., tacrolimus dosing in lupus, Int Immunopharmacol 2023 |
+| 15227289 | 35440396 | Kant S et al., immunosuppression in kidney disease, Am J Kidney Dis 2022 |
+| 15533655 | 34330718 | Beers JL et al., cannabidiol to 7-OH-cannabidiol, Drug Metab Dispos 2021 |
+| 15981957 | 17851036 | Snoeck E et al., intravenous levetiracetam in children, Epilepsy Res 2007 |
+| 16487217 | 42762592 | Mahmoud S et al., imidazole-2-thione anticonvulsants, Eur J Med Chem 2026 |
+| 17516704 | 24225327 | Verrotti A et al., eslicarbazepine acetate, Epilepsy Res 2014 |
+| 21416779 | 28763744 | Mei S et al., genetic polymorphisms and valproate, Seizure 2017 |
+| 22064545 | 37864491 | isavuconazole in paediatric cancer patients, J Antimicrob Chemother 2023 |
+| 22606944 | 41138659 | Kaszewska M et al., cannabis-based medicines, Biomed Pharmacother 2025 |
+| 24487080 | 15533655 | Kosaki K et al., CYP2C19 and N-desmethylclobazam, Brain Dev 2004 |
+| 31462352 | 17433926 | Birnbaum AK, antiepileptic drugs in nursing home residents, Int Rev Neurobiol 2007 |
+| 38675145 | 21183127 | Chu-Shore CJ & Thiele EA, new drugs for pediatric epilepsy, Semin Pediatr Neurol 2010 |
+
+Sixteen of the cards were on master and moved with their PDFs, each carrying a RESOLVED note naming
+the displaced paper. **Five did not, and one of those is a collision that has to be settled before the
+running digest batch's pull request merges**: `C:\dev\stanpumpR-digests` on `digests/working` holds
+cards for the Beers, Singh, Wang, Bury and Birnbaum papers under the OLD stems (`PMID_15533655.md`,
+`PMID_10763447.md`, `PMID_15012174.md`, `PMID_22064545.md`, `PMID_31462352.md`), written by run
+`20261222-2025` before these renames. `cards.py` overlays the run's own paths onto master's tree, so
+its `PMID_15533655.md` — the Beers paper — would overwrite the Kosaki card this commit puts there.
+The run was at batch 477 of 1,730 when the renames were made and commits after every batch, so its
+worktree was not touched: a `git mv` there races the run's own commit for the index lock, and a lost
+race can cost a batch's card.
+
+The two papers still in that run's queue, PMID 15227289 and PMID 10548035, will be reported missing
+when it reaches them, their files having been renamed and recycled; that is cosmetic, and the next
+run queues the new names.
 
 Two loose ends from the eighteen, neither of them damage: `_build/text/` and `_build/context/` still
 hold all eighteen extracts under the OLD stems and none under the new, so the next run re-extracts the
