@@ -278,6 +278,18 @@ tdmScheduleServer <- function(input, output, session, app)
     updateSliderInput(session, "tdmScheduleLevels", min = tdmScheduleLevelsFirst(units))
   }, ignoreInit = TRUE)
 
+  # An area metric (a course's AUC, or a maintenance AUC24) targets an area, so
+  # the Target input's label gains " x h"; the label is built with the drug's
+  # units when the dialog opens, so this follows a change of the read-as.
+  observeEvent(input$tdmScheduleMetric, {
+    drug <- asScalarString(input$tdmScheduleDrug)
+    if (!nzchar(drug)) return()
+    units <- concentrationUnitText(drug, app$drugDefaults(), app$international())
+    area <- isTRUE(asScalarString(input$tdmScheduleMetric) %in% c("auc", "auc24"))
+    updateTextInput(session, "tdmScheduleTarget",
+                    label = paste0("Target (", units, if (area) " \u00D7 h" else "", ")"))
+  })
+
   output$tdmScheduleForm <- renderUI({
     drug <- asScalarString(input$tdmScheduleDrug)
     drugs <- isolate(currentDrugs())

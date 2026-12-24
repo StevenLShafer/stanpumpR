@@ -78,7 +78,7 @@ Finally the rounded schedule is simulated once more, as the plot will run it, an
   - drugs whose absorption depends on the size of the dose.
 
   A later phase will continue the search for them, after the Bayesian update learns to estimate phenytoin's Km and warfarin's sensitivity.
-- **Other AUC targets.** Vancomycin's AUC over each 24 hours at steady state comes in phase 2, with a table of targets, each read in its source (busulfan's and carboplatin's course AUCs among them). Until then a course's AUC target is typed. 5-fluorouracil's waits on saturable elimination.
+- **A table of default targets.** Vancomycin's AUC over each 24 hours at steady state is now a target you can choose (the read-as **Area under the curve over 24 hours**), but its band, 400 to 600 mg·h/L, is typed, since the plotted band is a concentration rather than an AUC. A later phase adds a table of targets, each read in its source — busulfan's and carboplatin's course AUCs among them — so they need not be typed. 5-fluorouracil's AUC target waits on saturable elimination.
 - **Single doses, each chosen.** A unit with no rate and no repetition (`mg`, `mg PO`) is not offered yet.
 - **Uncertainty.** The schedule says nothing about the probability of landing in the band.
 
