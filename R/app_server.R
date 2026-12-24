@@ -2398,9 +2398,14 @@ app_server <- function(input, output, session) {
     # recalculatePK() has already set it on, rather than from drugs(), so the
     # note takes no new dependency on the simulation.
     held <- names(Filter(function(e) !is.null(e$physiologyStepsSkipped), entries))
+    # The drugs the settings in force actually move, read off the factors
+    # applyPhysiology() recorded on each entry (physiologyMovedDrugs()); NULL
+    # before the drugs are built, which leaves the note on row availability
+    # for that first render, as it always was.
+    moved <- physiologyMovedDrugs(entries)
     physiologyNote(physiology(), combinationExpandDrugNames(doseTableClean()$Drug),
                    temperature = bodyTemperature(), skipped = skipped,
-                   metaboliteHeld = held,
+                   metaboliteHeld = held, moved = moved,
                    altitude = altitude(), endobronchial = endobronchial(),
                    gasSettings = shunt() != gasShuntDefault(endobronchial()) ||
                      haemoglobin() != ARTERIAL_OXYGEN_HAEMOGLOBIN ||
@@ -2542,8 +2547,16 @@ app_server <- function(input, output, session) {
   })
 
   # `normalPhysiology`: build at normal physiology, whatever the sliders say
-  # (the Bayesian update's fit, bayesUpdate())
-  drugPK <- function(doseTable, individual = NULL, normalPhysiology = FALSE) {
+  # (the Bayesian update's fit, bayesUpdate()).  `normalEvents`: keep the
+  # physiology events' TIMES and normalize their settings
+  # (physiologyEventsAtNormal()), for the physiology ribbon's nominal run,
+  # which must differ from the drawn one only in physiology and not in the
+  # engine that advances it.  The FIT does not take it: it is made at normal
+  # physiology with the events applied to the individual afterwards (Shafer,
+  # 2026-11-16), and running it through the event engine would move every
+  # fitted estimate for a case that has events.
+  drugPK <- function(doseTable, individual = NULL, normalPhysiology = FALSE,
+                     normalEvents = FALSE) {
     noIV <- !is.data.frame(doseTable) || nrow(doseTable) == 0
     recalculatePK(
         NULL,
@@ -2585,7 +2598,10 @@ app_server <- function(input, output, session) {
         # not be invalidated by an Apply, which the gases follow on their own
         # (Shafer, 2026-12-04: one Apply, one redraw)
         physiology = if (normalPhysiology || noIV) NULL else physiology(),
-        physiologyEvents = if (normalPhysiology || noIV) NULL else physiologyEvents()
+        physiologyEvents = if (noIV) NULL
+          else if (normalEvents) physiologyEventsAtNormal(physiologyEvents())
+          else if (normalPhysiology) NULL
+          else physiologyEvents()
       )
   }
 
@@ -2640,9 +2656,35 @@ app_server <- function(input, output, session) {
       # again until its inputs change (bayesianUpdateDrugs())
       bayesFitCache <<- result$cache
       if (!normal) {
-        # The individuals at normal physiology, for the physiology ribbon's
-        # nominal curves (nominalDrugs())
+        # The individuals at normal physiology, in TWO sets, because the two
+        # callers want different things of them.
+        #
+        # `normalDrugs` is the fit's own, built without the physiology events,
+        # and Suggest a schedule reads it (scheduleDrugs()).  The schedule
+        # ignores physiology altogether (Shafer, 2026-12-15: "Schedule ignores
+        # sliders", "That applies to all functions"), so it must not see the
+        # events at all -- not even their TIMES.  Handing it the ribbon's
+        # entries made the event engine's segment boundaries fall inside its
+        # simulation, so adding an event moved its predicted concentrations
+        # although every setting was normal (Devin's review of PR 1392).
         result$normalDrugs <- result$drugs
+        # `ribbonDrugs` is for the physiology ribbon (nominalDrugs()), which
+        # wants the opposite: the fit's own drugs will not do, because they
+        # take the closed form where the drawn run takes the event engine, and
+        # the ribbon would show that difference as if the settings had caused
+        # it.  Rebuilt through the same event structure at normal settings
+        # (drugPK(normalEvents = TRUE)), which physiologyEventPK() builds once
+        # because every state is identical.  With the sliders alone there are
+        # no events to keep, so `normalDrugs` serves the ribbon too and
+        # nothing is rebuilt.
+        if (nrow(physiologyEvents()) > 0)
+          result$ribbonDrugs <- bayesianAtPhysiology(
+            result$drugs,
+            drugPK(DT, normalPhysiology = TRUE, normalEvents = TRUE),
+            function(drug, individual) {
+              drugPK(DT[DT$Drug == drug, , drop = FALSE], individual = individual,
+                     normalPhysiology = TRUE, normalEvents = TRUE)[[drug]]
+            })
         result$drugs <- bayesianAtPhysiology(result$drugs, priors, function(drug, individual) {
           drugPK(DT[DT$Drug == drug, , drop = FALSE], individual = individual)[[drug]]
         })
@@ -2778,8 +2820,12 @@ app_server <- function(input, output, session) {
         out <- list()
         if (ivChanged && !is.null(DT) && nrow(DT) > 0) {
           bu <- bayesUpdate()
-          entries <- if (!is.null(bu$normalDrugs)) bu$normalDrugs else
-            drugPK(DT, normalPhysiology = TRUE)
+          # The ribbon's own set where the events made one (bayesUpdate());
+          # `normalDrugs` is the fit's, which the schedule reads and which is
+          # right here only when there are no events to keep
+          entries <- if (!is.null(bu[["ribbonDrugs"]])) bu[["ribbonDrugs"]]
+            else if (!is.null(bu$normalDrugs)) bu$normalDrugs
+            else drugPK(DT, normalPhysiology = TRUE, normalEvents = TRUE)
           entries <- Filter(function(e) !isAlternativeModelEntry(e), entries)
           entries <- drawnDrugEntries(entries, tableDrugs(DT))
           DTn <- DT[DT$Drug %in% names(entries), , drop = FALSE]

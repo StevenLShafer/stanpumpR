@@ -70,6 +70,32 @@ test_that("a schedule is the same whatever the Physiology panel says, and says i
     expect_identical(rows(off), rows(fitted))
     expect_match(off, TDM_SCHEDULE_PHYSIOLOGY_NOTE, fixed = TRUE)
 
+    # A physiology EVENT at a later time must not reach the schedule either,
+    # and not only through its settings: its TIMES would put the event
+    # engine's segment boundaries inside the schedule's own simulation, so
+    # adding an event would move its predicted concentrations although every
+    # setting is normal.  The physiology ribbon wants exactly the opposite --
+    # the same event structure, so that its comparison differs from the drawn
+    # curve only in physiology -- so the two read different fields of the
+    # update: the schedule `normalDrugs`, the fit's own and event-free, and
+    # the ribbon `ribbonDrugs` (Devin's review of PR 1392, which found the
+    # ribbon's entries being handed to scheduleDrugs()).
+    # Renal function back to normal at day 3.  It has to DIFFER from what is
+    # in force there, or Apply stages no change and records no event: the
+    # slider is already at 0.5 from the event at time 0 above.
+    applyPhysiologyInputs(session, physiology_renal = 0, time = "3")
+    session$flushReact()
+    expect_gt(nrow(physiologyEvents()), 0)
+    later <- suggest()
+    expect_identical(rows(later), rows(fitted))
+    expect_match(later, TDM_SCHEDULE_PHYSIOLOGY_NOTE, fixed = TRUE)
+    # By its whole name: an entry built through physiologyEventPK() carries
+    # the timeline as `physiologyEvents`, and `$physiology` would partially
+    # match it
+    expect_null(scheduleDrugs()$vancomycin[["physiologyEvents"]])
+    expect_null(bayesUpdate()$normalDrugs$vancomycin[["physiologyEvents"]])
+    expect_false(is.null(bayesUpdate()[["ribbonDrugs"]]$vancomycin[["physiologyEvents"]]))
+
     # And with the level removed, the model's patient at normal physiology
     session$setInputs(bayesTable = levels(list(list("", "", "")), 2))
     session$elapse(3000)

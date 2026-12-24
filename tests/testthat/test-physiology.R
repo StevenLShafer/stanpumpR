@@ -575,6 +575,182 @@ test_that("a metabolite the events hold at normal is left off the line (PR 1382 
   expect_true(grepl("ketorolac", mixed, fixed = TRUE))
 })
 
+test_that("the panel names only the drugs these settings move (2026-12-24)", {
+  # The pre-existing overstatement: "Changed" was row availability alone, so a
+  # liver-only change listed every renally cleared drug while its curve stood
+  # still.  Measured at liver x0.5: vancomycin clearance 0.086230 -> 0.086230.
+  liver <- replace(PHYSIOLOGY_DEFAULT, "liver", 0.5)
+  renal <- replace(PHYSIOLOGY_DEFAULT, "renal", 0.5)
+  shown <- function(phys, drugs, ...)
+    paste(as.character(physiologyNote(phys, drugs, ...)), collapse = "")
+
+  # physiologyMovedDrugs() reads the factors applyPhysiology() recorded
+  entry <- function(...) list(physiology = c(list(factors = PHYSIOLOGY_DEFAULT), list(...)))
+  one <- stats::setNames(rep(list(1), length(PHYSIOLOGY_APPLIED_FACTORS)),
+                         PHYSIOLOGY_APPLIED_FACTORS)
+  unmovedEntry <- list(physiology = c(list(factors = PHYSIOLOGY_DEFAULT), one))
+  movedEntry <- unmovedEntry
+  movedEntry$physiology$clearance <- 0.5
+  expect_equal(physiologyMovedDrugs(list(a = unmovedEntry)), character(0))
+  expect_equal(physiologyMovedDrugs(list(a = movedEntry)), "a")
+  # A drug with no row has no block at all, which is not "moved"
+  expect_equal(physiologyMovedDrugs(list(a = list())), character(0))
+  # Not told: NULL, which asks the caller for row availability
+  expect_null(physiologyMovedDrugs(NULL))
+  # Every recorded factor counts, not the clearance alone
+  for (f in PHYSIOLOGY_APPLIED_FACTORS) {
+    e <- unmovedEntry
+    e$physiology[[f]] <- 2
+    expect_equal(physiologyMovedDrugs(stats::setNames(list(e), f)), f,
+                 info = paste("factor", f))
+  }
+
+  # The note, with the moved set given: the renal-only drug leaves "Changed"
+  drugs <- c("vancomycin", "fentanyl", "ketorolac")
+  txtL <- shown(liver, drugs, moved = c("fentanyl", "morphine"))
+  expect_true(grepl("Changed: </strong>\n    fentanyl", txtL, fixed = TRUE))
+  expect_false(grepl("Changed: </strong>\n    vancomycin", txtL, fixed = TRUE))
+  # ...and lands under its own heading, NOT under "no physiology data yet",
+  # which is the warning for a drug with no row at all
+  expect_true(grepl("Not changed by these settings", txtL, fixed = TRUE))
+  expect_match(txtL, "Not changed by these settings[^<]*</strong>\\s*\n\\s*vancomycin")
+  expect_true(grepl("no physiology data yet", txtL, fixed = TRUE))
+  expect_match(txtL, "no physiology data yet[^<]*</strong>\\s*\n\\s*ketorolac")
+
+  # Where the settings do reach it, it is simply Changed and there is no
+  # "not changed by these settings" line at all
+  txtR <- shown(renal, drugs, moved = c("vancomycin", "fentanyl"))
+  expect_true(grepl("Changed: </strong>\n    vancomycin, fentanyl", txtR, fixed = TRUE))
+  expect_false(grepl("Not changed by these settings", txtR, fixed = TRUE))
+
+  # The metabolite line takes the same test: a renal-only metabolite under a
+  # liver-only change is off it, and its PARENT is what the clinician dosed
+  expect_length(physiologyMetaboliteRows("oseltamivir", moved = character(0)), 0)
+  expect_equal(physiologyMetaboliteRows("oseltamivir", moved = "oseltamivirCarboxylate"),
+               c(oseltamivir = "oseltamivirCarboxylate"))
+  pair <- shown(liver, c("oseltamivir", "codeine"), moved = "morphine")
+  expect_true(grepl("Changed through its metabolite: </strong>\n    codeine (morphine)",
+                    pair, fixed = TRUE))
+  expect_match(pair, "Not changed by these settings[^<]*</strong>\\s*\n\\s*oseltamivir")
+  expect_false(grepl("no physiology data yet", pair, fixed = TRUE))
+
+  # A model the sliders cannot scale for this patient records no differing
+  # factor, so it must be judged on having a ROW or it would vanish from the
+  # panel altogether
+  skippedTxt <- shown(liver, "vancomycin", skipped = "vancomycin",
+                      moved = character(0))
+  expect_true(grepl("Not changed for this patient", skippedTxt, fixed = TRUE))
+  expect_false(grepl("Not changed by these settings", skippedTxt, fixed = TRUE))
+
+  # Told nothing, the note is exactly what it was before this change
+  expect_equal(shown(liver, drugs), shown(liver, drugs, moved = NULL))
+  expect_true(grepl("Changed: </strong>\n    vancomycin, fentanyl",
+                    shown(liver, drugs, moved = NULL), fixed = TRUE))
+})
+
+test_that("an inhaled agent follows its own settings, not the moved set", {
+  # The gas branch was already settings-aware (gasMoved): the agents respond
+  # to cardiac output, body temperature and their own controls, so a
+  # liver-only change must not name them however `moved` reads.
+  liver <- replace(PHYSIOLOGY_DEFAULT, "liver", 0.5)
+  cardiac <- replace(PHYSIOLOGY_DEFAULT, "cardiac", 0.5)
+  shown <- function(phys, ...)
+    paste(as.character(physiologyNote(phys, "sevoflurane", ...)), collapse = "")
+
+  quiet <- shown(liver, moved = character(0))
+  expect_false(grepl("Changed: ", quiet, fixed = TRUE))
+  expect_true(grepl("respond only to cardiac output", quiet, fixed = TRUE))
+  # An agent is never "no physiology data yet" nor "not changed by these
+  # settings": it has its own sentence
+  expect_false(grepl("no physiology data yet", quiet, fixed = TRUE))
+  expect_false(grepl("Not changed by these settings", quiet, fixed = TRUE))
+
+  # Cardiac output does reach it, whatever the moved set says
+  moved <- shown(cardiac, moved = character(0))
+  expect_true(grepl("Changed: </strong>\n    sevoflurane", moved, fixed = TRUE))
+
+  # Body temperature alone reaches it too
+  cool <- shown(replace(PHYSIOLOGY_DEFAULT, "temperature", 32), moved = character(0))
+  expect_true(grepl("Changed: </strong>\n    sevoflurane", cool, fixed = TRUE))
+})
+
+
+test_that("a drug built through the physiology events is judged on the events", {
+  # Devin's live-preview QA of PR 1392 (2026-12-24): with liver x0.5 applied at
+  # 0 minutes and normal physiology at 60, the panel named fentanyl under "Not
+  # changed by these settings" while its own curve left the comparison ribbon.
+  # physiologyEventPK() builds `base` from states[[1]], which is always NORMAL,
+  # so applyPhysiology() never runs for it and it records no factors at all --
+  # and reading `base` alone answers "not moved" for every drug the events move.
+  liver <- replace(physiologyEventNormal(), "liver", 0.5)
+  states <- list(physiologyEventNormal(), liver, physiologyEventNormal())
+
+  # One build per state, as physiologyEventPK() makes them: the factors live on
+  # the event states, never on the normal base
+  built <- lapply(states, function(st) getDrugPK(
+    drug = "fentanyl", weight = 70, height = 170, age = 35, sex = "male",
+    drugDefaults = getDrugDefaultsGlobal(),
+    physiology = st[names(PHYSIOLOGY_DEFAULT)]))
+  expect_null(built[[1]][["physiology"]])
+  expect_null(built[[3]][["physiology"]])
+  expect_lt(built[[2]][["physiology"]]$clearance, 1)
+
+  # physiologyFactorsUnion() carries the moved state's factor onto the base
+  u <- Reduce(physiologyFactorsUnion, lapply(built, function(b) b[["physiology"]]),
+              init = NULL)
+  expect_equal(u$clearance, built[[2]][["physiology"]]$clearance)
+  expect_equal(u$v1, 1)
+  # Normal states alone leave the entry exactly as it was: nothing recorded
+  expect_null(Reduce(physiologyFactorsUnion,
+                     list(built[[1]][["physiology"]], built[[3]][["physiology"]]),
+                     init = NULL))
+
+  # physiologyEntryFactors() reads it where the entry has no block of its own,
+  # which is what makes a drug built through the events count as moved
+  expect_equal(physiologyEntryFactors(list(physiologyEventFactors = u)),
+               unlist(u[PHYSIOLOGY_APPLIED_FACTORS], use.names = FALSE))
+  expect_length(physiologyEntryFactors(list(drug = "x")), 0)
+  # The entry's own block still wins over it
+  own <- built[[2]][["physiology"]]
+  expect_equal(physiologyEntryFactors(list(physiology = own,
+                                           physiologyEventFactors = NULL)),
+               unlist(own[PHYSIOLOGY_APPLIED_FACTORS], use.names = FALSE))
+
+  expect_equal(physiologyMovedDrugs(list(
+    fentanyl = list(physiologyEventFactors = u),
+    vancomycin = list(physiologyEventFactors = NULL))), "fentanyl")
+
+  # End to end: physiologyEventPK() records it, so the panel names fentanyl as
+  # changed and leaves the renally cleared vancomycin out, with the SAME answer
+  # the sliders give without a later event
+  events <- physiologyEventsFrom(data.frame(
+    Time = c(0, 60), Event = PHYSIOLOGY_EVENT_NAME,
+    Settings = c(physiologyEventEncode(liver),
+                 physiologyEventEncode(physiologyEventNormal())),
+    stringsAsFactors = FALSE))
+  expect_equal(nrow(physiologyEventsAfterStart(events)), 2L)
+  DT <- data.frame(Drug = c("fentanyl", "vancomycin"), Time = "0", Dose = 100,
+                   Units = c("mcg", "mg"), stringsAsFactors = FALSE)
+  pk <- function(ev) recalculatePK(
+    drugs = NULL, drugDefaults = getDrugDefaultsGlobal(), doseTable = DT,
+    age = 35, weight = 70, height = 170, sex = "male",
+    physiology = liver[names(PHYSIOLOGY_DEFAULT)], physiologyEvents = ev)
+
+  withEvents <- pk(physiologyEventsAfterStart(events))
+  expect_false(is.null(withEvents$fentanyl[["physiologyEventFactors"]]))
+  expect_equal(physiologyMovedDrugs(withEvents), "fentanyl")
+  # the event at 0 alone, which does not route through physiologyEventPK()
+  expect_equal(physiologyMovedDrugs(pk(physiologyEventsFrom(NULL))), "fentanyl")
+
+  note <- as.character(physiologyNote(
+    liver[names(PHYSIOLOGY_DEFAULT)], DT$Drug,
+    moved = physiologyMovedDrugs(withEvents)))
+  expect_true(grepl("Changed: </strong>\n    fentanyl", note, fixed = TRUE))
+  expect_true(grepl("Not changed by these settings: </strong>\n    vancomycin",
+                    note, fixed = TRUE))
+})
+
+
 
 test_that("the panel note counts the inhaled agents only when cardiac output moves", {
   drugs <- c("sevoflurane", "oxygen", "ventilation", "propofol")
