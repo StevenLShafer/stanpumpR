@@ -1,4 +1,4 @@
-# The CYP3A5 effect on tacrolimus clearance: 27 studies, 4,338 patients, from the cards
+# The CYP3A5 effect on tacrolimus clearance: 29 studies, 4,388 patients, from the cards
 
 Written 2026-12-22 to answer the standing decision recorded in the header of
 `R/drugs_tacrolimus.R`:
@@ -7,22 +7,26 @@ Written 2026-12-22 to answer the standing decision recorded in the header of
 > `[decision, Shafer] Whether to add a CYP3A5 field to the Patient Profile.`
 
 The library takes that 2.00 from Woillard 2011 (PMID 21284698), the source of its whole tacrolimus
-model. Until now the decision had one number attached. It now has twenty-seven, and the answer is
+model. Until now the decision had one number attached. It now has twenty-nine, and the answer is
 not 2.00.
+
+**Updated 2026-12-23** with two studies carded that day, Press 2009 and Musuamba 2009 (see *What the
+2026-12-23 cards changed*). They move the pooled figure by 0.13% and **change no recommendation**.
 
 ## The recommendation
 
-| | n-weighted geometric mean | patients |
-|---|---|---|
-| expresser (`*1/*1` and `*1/*3` pooled) vs `*3/*3` | **1.64** | 4,338 |
-| `*1/*3` vs `*3/*3`, where estimated separately | **1.67** | 444 |
-| `*1/*1` vs `*3/*3`, where estimated separately | **2.04** | 134 |
+| | n-weighted geometric mean | patients | on 2026-12-22 |
+|---|---|---|---|
+| expresser (`*1/*1` and `*1/*3` pooled) vs `*3/*3` | **1.64** | 4,388 | 1.64 over 4,338 |
+| `*1/*3` vs `*3/*3`, where estimated separately | **1.66** | 475 | 1.67 over 444 |
+| `*1/*1` vs `*3/*3`, where estimated separately | **2.04** | 134 | unchanged |
 
 1. **If a CYP3A5 field is added, make it three-level** - `*1/*1`, `*1/*3`, `*3/*3` - not a binary
    expresser flag. Four studies estimate the two contrasts separately, and **all four put `*1/*1`
    above `*1/*3`**: Passey 2011 by 18%, Francke 2025 by 18%, Wang 2024 by 42%, Zhou 2025 by 45%.
    A binary field discards a real and consistent effect.
-2. **Use 2.04 for `*1/*1` and 1.67 for `*1/*3`**, relative to `*3/*3`.
+2. **Use 2.04 for `*1/*1` and 1.66 for `*1/*3`**, relative to `*3/*3`. (1.67 before Press 2009 was
+   added on 2026-12-23; the two are the same recommendation.)
 3. **If a binary field is preferred, use 1.64, not 2.00.**
 
 **What the 2.00 and the 1.64 are.** They are two estimates of the *same* quantity - the pooled
@@ -47,13 +51,16 @@ than any other estimate here. It is a good model whose genotype term rests on si
 
 ## How much to trust it
 
-- 22 of the 27 estimates lie below 2.00, and **87% of the 4,338 patients are in studies estimating
-  below 2.00**.
-- Removing Woillard from the pool changes the weighted mean from 1.637 to 1.631, so the result does
-  not depend on the library's own source.
-- Between-study heterogeneity is real: SD 0.182 on the log scale, a 95% spread of 1.12 to 2.28,
-  range 1.17 to 2.49. Part of that is population. Liver transplant is lowest (Cai 2022, 1.17), lung
-  (Miano 2024, 1.78) and haematopoietic cell transplant (Dunlap 2025, 2.14) highest. **A single
+- 23 of the 29 estimates lie below 2.00, and **87% of the 4,388 patients are in studies estimating
+  below 2.00** (86.7%, derived).
+- Removing Woillard from the pool changed the weighted mean from 1.637 to 1.631 on the 27-study pool,
+  so the result does not depend on the library's own source.
+- Between-study heterogeneity is real: **SD 0.197** on the log scale across the 29 listed ratios, a
+  95% spread of **1.10 to 2.38**, range **1.17 to 2.55** (all derived from the rounded ratios listed
+  below; on the 27 they were 0.183, 1.11 to 2.28 and 1.17 to 2.49, which reproduces the figures this
+  survey gave on 2026-12-22 and so confirms the method stated here). Part of that is population.
+  Liver transplant is lowest (Cai 2022, 1.17), lung (Miano 2024, 1.78) and haematopoietic cell
+  transplant (Dunlap 2025, 2.14) highest, and the new Musuamba 2009 at 2.55 is now the maximum. **A single
   factor across every indication is an approximation**, and the library would be making it.
 - **This is a weighted pooling of published point estimates, not a re-estimation.**
   `docs/adding-a-drug.md`'s *Combining several sources* asks for each study to be simulated and one
@@ -95,7 +102,7 @@ Storset 2014 1.30, Prytula 2016 1.45, Andrews 2018 1.90, Hao 2018 1.60, Kim 2018
 1.49, Andrews 2020 1.40, Chen X 2020 (nephrotic) 1.50, Chen X 2020 (lupus) 2.49, Chen X 2020 (third)
 1.61, Chen L 2021 1.29, Liu 2022 1.38, Huang 2022 1.28, Cai 2022 1.17, Chen D 2023 2.05, Wang YP
 2024 1.55, Miano 2024 1.78, Fernandez-Alarcon 2024 1.50, Dunlap 2025 2.14, Xiang 2025 1.46, Zhou S
-2025 2.03, Francke 2025 1.68, Zhou Y 2026 1.30.
+2025 2.03, Francke 2025 1.68, Zhou Y 2026 1.30, Press 2009 1.49, Musuamba 2009 2.55.
 
 **Excluded (12), with the reason.** Komenkul 2026, Ji 2018, Moes 2016 and Itohara 2019 code donor
 and recipient (or liver and intestine graft) genotype in combination, which is a different covariate.
@@ -106,6 +113,59 @@ from an abstract and its direction looks reversed. Franken 2022 fixes the factor
 value, so it is not independent evidence. Zhao 2021 is a PBPK model with CYP3A5 as a fixed enzyme and
 no genotype term. So 2025 cites all its CYP3A5 content from other work. Pei 2023 reports post-hoc
 individual Bayesian clearances by genotype (12.2 against 27.3 L/h) rather than a model covariate.
+
+## What the 2026-12-23 cards changed
+
+Two tacrolimus papers carded on 2026-12-23 carry a CYP3A5 estimate this survey did not hold, and a
+third was found quoted second-hand. **None of them changes a recommendation**, and the arithmetic
+showing why is the point.
+
+| source | contrast | estimate | n | in the pool? |
+|---|---|---|---|---|
+| Press 2009 ([`PMID_19258929`](../papers/digests/PMID_19258929.md)) | `*1/*3` vs `*3/*3` | **1.49** | 31 | yes |
+| Musuamba 2009 ([`PMID_19855314`](../papers/digests/PMID_19855314.md)) | `*1` carrier | **2.55** | 19 | yes, with a caveat |
+| Cai 2020, quoted by Hu 2024 ([`PMID_38357508`](../papers/digests/PMID_38357508.md)) | `*1` carrier | 1.3 | 52 | **no** |
+
+**Cai is excluded because it is second-hand.** Hu 2024 fits nothing; it quotes Cai 2020's equation
+(Eur J Pharm Sci 152:105448, PMID 32621968) without units and without precision. Cai is on the
+immunosuppressant to-obtain list and is not in the archive. A number read in a paper that quotes
+another paper is a lead, not evidence, and this survey's own method section says the `value` field
+must not be read on its own.
+
+**The pooled figure barely moves.** An n-weighted geometric mean needs only the running mean, the
+running total and the new pairs, so this is exact rather than a re-derivation:
+
+| | pooled expresser | patients |
+|---|---|---|
+| before | 1.637 | 4,338 |
+| + Press alone | 1.636 | 4,369 |
+| + Musuamba alone | 1.640 | 4,357 |
+| **+ both** | **1.639** | **4,388** |
+
+A move of +0.13%. Fifty patients against 4,338 cannot shift a weighted mean, and that is the useful
+result: it is the same robustness the survey already showed by removing Woillard (1.637 to 1.631).
+**To pull the pool to 1.70 would take about 404 patients at Musuamba's 2.55** (derived). The spread
+at the extremes is not what the recommendation is sensitive to; weight is.
+
+**The `*1/*3` contrast moves more, because its base is smaller.** Press's 1.49 is a `*1/*3`-versus-
+`*3/*3` estimate, and adding it to the 1.67 pooled over 444 patients gives **1.658 over 475**, a fall
+of 0.74%. **Recommendation 2 has been updated from 1.67 to 1.66** accordingly, and the table at the
+top now carries both the current figure and the one this survey gave on 2026-12-22. It is the same
+recommendation: a 0.01 move on a contrast pooled over 475 patients decides nothing.
+
+**Musuamba's caveat, which matters more than its number.** Its effect is **additive**, not
+multiplicative: Equation 12 gives `CL/F = 22 L/h` for `*3/*3` and `22 + 34 = 56 L/h` for a `*1`
+carrier. The 2.55 is therefore a property of that study's own reference clearance, and the same
++34 L/h against Woillard's 21.2 L/h would read 2.60. Every other estimate pooled here is a ratio by
+construction. Including it treats its ratio as if it were one, which is the ordinary thing to do and
+is worth saying out loud, because the survey's own closing caveat applies with extra force to this
+row: **this is a weighted pooling of published point estimates, not a re-estimation.**
+
+**What is new in kind, rather than in number.** Press reports **interoccasion variability on
+bioavailability** (omega^2 0.047, 22%), which `R/bayesian.R` has no term for; and Musuamba shows that
+the therapeutic window depends on the assay, immunoassay reading about 26% high against LC-MS/MS
+through metabolite cross-reactivity. Neither bears on the CYP3A5 decision, and both are recorded in
+their cards.
 
 ## The Chen papers, as a check on the method
 
