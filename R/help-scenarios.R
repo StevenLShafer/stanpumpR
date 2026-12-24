@@ -1351,6 +1351,31 @@ helpScenarioDefinitions <- function() {
       timeUnits = "days", maximum = 7 * MINS_PER_DAY,
       plasmaLinetype = "solid", effectsiteLinetype = "blank"
     ),
+    # Extended-interval ("once-daily") gentamicin, to show the peak that only a
+    # finite infusion can target (R/finite-infusion.R, [decision 9]): the
+    # aminoglycoside is given as a 30-minute infusion, its peak is drawn after
+    # the infusion, and a schedule that targets the peak needs the real
+    # infusion rather than a bolus.  A septic patient's enlarged volume of
+    # distribution lowers the peak, so the dose must rise.
+    # (Claude Code, 2026-12-24, at the request of Steven L. Shafer.)
+    helpScenario(
+      "gentamicin-peak-guided",
+      "Gentamicin: dosing to the peak after the infusion",
+      "Therapeutic drug monitoring",
+      "A 60-year-old man with sepsis is started on gentamicin 400 mg (about 5 mg/kg) as a 30-minute infusion once a day. A peak drawn 30 minutes after the first infusion is only 12 mg/L -- sepsis has enlarged his volume of distribution -- and the trough is 0.6 mg/L. The fit finds a volume about a third above the model's typical patient. Suggest a schedule, with the target read as the concentration one hour after each dose (the peak, drawn after the 30-minute infusion), raises the dose to 450 mg once a day to bring the peak to about 16 mg/L (a peak-to-MIC ratio of 8 at an MIC of 2), the long interval keeping the trough low.",
+      age = 60, weight = 80, height = 175, sex = SEX_MALE,
+      doses = helpDoses(
+        c("gentamicin", 0, 400, "mg over 30 min qd")
+      ),
+      # A peak 30 min after the 30-min infusion (1 h after the dose) and a
+      # trough before the next dose, as extended-interval monitoring draws them
+      measurements = helpMeasurements(
+        c("gentamicin", 60, 12.0),
+        c("gentamicin", 23.5 * MINS_PER_HOUR, 0.6)
+      ),
+      timeUnits = "days", maximum = 3 * MINS_PER_DAY,
+      plasmaLinetype = "solid", effectsiteLinetype = "blank"
+    ),
     # The two European vitamin-K antagonists (Verstuyft 2012) begun together, to
     # show how different their INR time courses are: fluindione accumulates
     # slowly to a sustained INR while acenocoumarol, which clears fast, swings
