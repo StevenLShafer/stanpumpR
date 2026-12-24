@@ -173,16 +173,21 @@ Three independent passes over the archive — the new guard over every by-name f
 of the pipeline's own text extracts against the corpora and the queue, and a grep of all 4,650 cards
 for a misfiling flag — between them name **24 files whose content may not be what their name says**,
 beyond the eighteen. Only two are named by all three passes, and fourteen by exactly one, so no single
-pass is sufficient and the real number is a floor rather than a count: 1,054 extracts could not be
+pass is sufficient. The card column under-counts, and knowing why matters for anyone repeating this:
+the census greps the cards for a fixed set of phrases (MISFILED, "wrong PMID", "is not PMID" and their
+kin), and a card states the mismatch in whatever words its session chose — PMID 433368's reads *"The
+archived file is named PMID_433368.pdf but its content is Ventura 2018"*, which names the fault
+exactly and matches none of those phrases. So a card may have caught a misfiling the column does not
+credit it with and the real number is a floor rather than a count: 1,054 extracts could not be
 checked at all, having neither a known title nor a printed DOI, and those are precisely the old,
 scanned, foreign-language papers where this failure hides.
 
 | PMID the file is filed under | named by | what page 1 looks like |
 |---|---|---|
-| 433368 | guard, sweep, card | Ventura S et al., *Citrus aurantium*, Food Chem Toxicol 121 (2018) |
+| 433368 | guard, sweep | Ventura S et al., *Citrus aurantium*, Food Chem Toxicol 121 (2018) |
 | 1053113 | guard | Fukuoka N et al., phenytoin dose adjustment in Japanese patients, Ther Drug Monit |
 | 2355513 | card | the card says it is not Gomita 1990 |
-| 3239295 | guard, sweep, card | Pressler RM et al., bumetanide for neonatal seizures (NEMO) |
+| 3239295 | guard, sweep | Pressler RM et al., bumetanide for neonatal seizures (NEMO) |
 | 3792943 | card | the card says it is not PMID 3792943 |
 | 4007764 | card | You L, steroid hormone biotransformation, Chem Biol Interact 2004 (PMID 15135080) |
 | 6849748 | guard, sweep, card | Paul KB et al., triclosan, Toxicol In Vitro 2013;27:2049-2060 (PMID 23899473) |
