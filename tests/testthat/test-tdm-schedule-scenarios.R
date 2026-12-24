@@ -373,9 +373,11 @@ test_that("the tacrolimus trough teaching scenario gives the numbers its page qu
     expect_match(result, "the trough before each dose is in the band 100% of the time", fixed = TRUE)
     expect_match(result, "its highest is 10.5 ng/ml", fixed = TRUE)
 
-    # The next level is a trough a week later, predicting about 8 ng/mL
+    # The next level is a trough drawn on day 11 (just before a dose, six days
+    # after the change), before the dose can next change at day 12
     session$setInputs(tdmScheduleNextLevel = TRUE)
     nextLevel <- text(output$tdmScheduleNextLevelText$html)
+    expect_match(nextLevel, "just before the dose at 11", fixed = TRUE)
     expect_match(nextLevel, "before the dose can next change, at 12", fixed = TRUE)
     expect_match(nextLevel, "predicts 8.03 ng/ml", fixed = TRUE)
   })
