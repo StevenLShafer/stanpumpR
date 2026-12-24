@@ -61,6 +61,16 @@ antibioticMicTable <- function()
   # The sources are written by name, so that each is checked to land on its
   # own drug.
   micSource <- c(
+    # Cefazolin's MIC distribution is inoculum-dependent, not a resistance
+    # phenotype: Nannini 2009 (Table 2) found every MSSA isolate inhibited at
+    # <= 4 mg/L at the standard inoculum (89/5/6% at <= 1/2/4 mg/L), but at a
+    # high inoculum (10^7 CFU/mL) the MIC90 rises to 32 mg/L, with 19% of strains
+    # showing a pronounced effect (MIC >= 16, the CLSI nonsusceptibility
+    # breakpoint), concentrated in blaZ type A beta-lactamase producers.  Every
+    # isolate is methicillin-susceptible; the 2 mg/L threshold is the
+    # standard-inoculum MIC90, which is right for routine prophylaxis.  Any
+    # breakpoint or MIC-distribution work must carry the inoculum rather than
+    # read one number (read on the PDF 2026-12-24; papers/digests/PMID_19487449.md).
     cefazolin     = paste(
       "MIC: EUCAST S. aureus cefazolin ECOFF 2 mg/L (EUCAST guidance on cephalosporins for S. aureus",
       "infections, 2026); MSSA MIC90 2 mg/L at standard inoculum (Nannini EC et al., Antimicrob Agents",
