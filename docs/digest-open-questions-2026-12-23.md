@@ -512,6 +512,72 @@ in the cards. Their shape, for planning:
 
 ---
 
+## 9. A nineteenth misfiling, found while carding — and it is a CHAIN
+
+Found on 2026-12-23 while carding the immunosuppressant corpus, by reading the PDF rather than by any
+check. **Nothing has been renamed**: correcting an already-filed name needs a `_build` procedure or
+Steven L. Shafer's explicit go-ahead, and the go-ahead given earlier today covered the eighteen and
+the twenty-four then under review, not this.
+
+Two archived files each hold the wrong paper, and the second displaces the first:
+
+| file | what it actually holds | where it belongs |
+|---|---|---|
+| `PMID_9712463.pdf` (125,600 bytes, 2 pp.) | Porta B, Perez-Ruixo JJ, Gorriz JL, et al. *Population pharmacokinetics of cyclosporine in kidney transplant patients.* Transplant Proc 1999;31(6):2246-7 | `PMID_10500561.pdf` — **which is taken** |
+| `PMID_10500561.pdf` (163,276 bytes, 1 p.) | Kyhl L-EB, Rasmussen SN, Aarons L, Jensen SB. *Population pharmacokinetics of cyclosporine: influence of covariables and assessment of cyclosporine absorption in kidney, lung, heart and heart+lung transplanted patients.* Transplant Proc | `PMID_9723241.pdf` — free |
+
+So the correction is **two renames in order**: `10500561 -> 9723241` first, then `9712463 -> 10500561`.
+Doing them the other way round overwrites the Kyhl paper.
+
+**The paper that is actually missing** is McLachlan AJ, Tett SE, *Effect of metabolic inhibitors on
+cyclosporine pharmacokinetics using a population approach*, Ther Drug Monit 1998;20(4):390-5
+(PMID 9712463), a tier-1 corpus paper. It is **already in `stanpumpr-queue.csv`** — and that row
+reads `status: done, downloaded_at: 2026-12-16T05:44:58Z`, marked done on the strength of a file of
+that name existing. No pending-work row is needed; the queue row needs reopening.
+
+**This extends this morning's finding.** Section 1a attributed the eighteen to the antiseizure
+corpus's downloads of 2026-12-15. This one is from the **immunosuppressant** corpus's downloads of
+**2026-12-16**, same failure, same week — so the misnaming event was not confined to one corpus or
+one day.
+
+### A sweep of the corpus found three more, and the guard caught all three
+
+All 433 tier-1 immunosuppressant PDFs in the archive were run through `named_content_check()`, the
+guard added today, against the corpus's own metadata: **427 confirmed, 3 refused, 3 unconfirmed.**
+
+The three refusals are proven misfilings, each caught by the rule that a paper cannot cite a year
+later than its own:
+
+| file | named as | what page 1 actually reads |
+|---|---|---|
+| `PMID_30851209.pdf` | Ruiz J, 2019 | J Antimicrob Chemother **2024**;79:1645-1656, doi 10.1093/jac/dkae160 |
+| `PMID_20497746.pdf` | Velickovic-Radovanovic R, 2010 | a **2023** commentary, "A first small step toward personalized immunosuppression", Klemens Budde and Lio... |
+| `PMID_9129559.pdf` | Ferron GM, 1997 | International Immunopharmacology **75 (2019) 105772** |
+
+**Two of those three — 20497746 and 9129559 — are on section 1's list of eight unread guard leads**,
+so that list is not a backlog of maybes: at least two of its eight are real, and the other six want
+reading.
+
+The three unconfirmed are `PMID_9712463.pdf` (the chain above), and `PMID_26829601.pdf` and
+`PMID_34817826.pdf`, unread either way. **Unconfirmed is not a verdict**: `PMID_11236810.pdf` came
+back unconfirmed on a first pass and is, on reading it, exactly the Garcia Sanchez paper its name
+claims.
+
+A first version of this sweep fed the guard `authors` and `journal` where it reads `surname` and
+`journal_n`, which disabled two of its four tests and returned 33 unconfirmed and nothing refused.
+The figures above are from the corrected run; **a sweep that silently tests less than it appears to
+is worse than none**, and that is why they are given with the field names.
+
+### The one case the guard cannot catch
+
+**It would NOT have stopped the Porta/Kyhl chain.** Asked about `PMID_9712463.pdf` with McLachlan's
+metadata it returns neither a confirmation nor a contradiction, so the file would have been filed
+with a `CONTENT NOT CONFIRMED` note in the run's report — visible to a human reading that report, and
+no barrier otherwise. That is the guard working as designed and is worth stating plainly, because
+section 1a could be read as claiming more.
+
+---
+
 ## What is being asked
 
 In rough order of how much rests on it:
@@ -525,3 +591,11 @@ In rough order of how much rests on it:
 4. **Whether the interaction engine's scope widens beyond antiseizure victims** (§3).
 5. **The carbamazepine header contradiction** (§4) — one line, settled evidence.
 6. **The pregnancy constants** (§5), the therapeutic ranges (§6), the corpus tags (§7).
+7. **The two renames of §9**, in that order — or a `_build` procedure that does them.
+8. **The three refused files of §9**, which want identifying and renaming the same way.
+9. **Reopening the `stanpumpr-queue.csv` row for PMID 9712463**, marked done on 2026-12-16 and never
+   obtained.
+10. **Whether to sweep the other corpora** as §9 swept this one. It only reads the archive, so it is
+    cheap; what it cannot do is find a misfiling whose content cites no later year.
+
+---
