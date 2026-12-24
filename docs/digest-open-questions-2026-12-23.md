@@ -227,7 +227,8 @@ which is what the file holds — the card said only that it is unrelated to phar
 question about why it was ever queued, not about its name; and PMID 40796001 prints its own DOI,
 10.1002/bcp.70195, on page 1, the card's "misfiled" wording being about a parameter in the text layer.
 
-The other **twenty-two were renamed**, and a **twenty-third surfaced in the doing**: the destination
+The other **twenty-two were wrong**: twenty-one are renamed and one is deliberately held (below). A
+**twenty-third surfaced in the doing**: the destination
 for one of them, `PMID_15533655.pdf`, was already occupied — by Beers JL, Fu D & Jackson KD's paper on
 cytochrome P450-catalysed metabolism of cannabidiol to 7-hydroxy-cannabidiol (Drug Metab Dispos
 2021;49:882-891, PMID 34330718), itself filed under a 2004 Brain & Development PMID. It was filed the
@@ -266,7 +267,7 @@ tacrolimus-in-obesity paper), so it went to the Recycle Bin with its row in `rec
 | 21416779 | 28763744 | Mei S et al., genetic polymorphisms and valproate, Seizure 2017 |
 | 22064545 | 37864491 | isavuconazole in paediatric cancer patients, J Antimicrob Chemother 2023 |
 | 22606944 | 41138659 | Kaszewska M et al., cannabis-based medicines, Biomed Pharmacother 2025 |
-| 24487080 | 15533655 | Kosaki K et al., CYP2C19 and N-desmethylclobazam, Brain Dev 2004 |
+| 24487080 | 15533655, **held** | Kosaki K et al., CYP2C19 and N-desmethylclobazam, Brain Dev 2004 |
 | 31462352 | 17433926 | Birnbaum AK, antiepileptic drugs in nursing home residents, Int Rev Neurobiol 2007 |
 | 38675145 | 21183127 | Chu-Shore CJ & Thiele EA, new drugs for pediatric epilepsy, Semin Pediatr Neurol 2010 |
 
@@ -281,8 +282,25 @@ The run was at batch 477 of 1,730 when the renames were made and commits after e
 worktree was not touched: a `git mv` there races the run's own commit for the index lock, and a lost
 race can cost a batch's card.
 
-**Steven L. Shafer, 2026-12-23: "Let it's cards land first"** — so the run is left alone to finish, and
-these five are corrected after its pull request merges, not before. What has to be done then, exactly:
+**Steven L. Shafer, 2026-12-23: "Let it's cards land first"**, then, on being shown what `cards.py`
+actually does, **"Revert that one"** and **"Continue the run"**. So the run finishes undisturbed and the
+collision is removed from the other end instead.
+
+Renaming those five cards in the worktree was considered and is the one thing that must not be done.
+`push_cards()` runs at the END of a run with every path it committed, and `_commit_on_master()` does
+`git rev-parse HEAD:<path>` for each and **returns None if any is missing**, so a rename would make the
+run abandon its branch commit and push nothing at all — about 1,700 cards stranded on
+`digests/working`, which is exactly the failure that stranded 832 of them for five days. Editing the
+cards' contents in place is safe, and the run would re-commit them, but it does not remove the
+collision.
+
+What was done instead: **the Kosaki rename was reverted**. `PMID_15533655.pdf` is gone again, Kosaki's
+paper is back at `PMID_24487080.pdf` with its card at `PMID_24487080.md` (its `pmid:` still 15533655,
+the paper's own, and a HELD note saying why the file's name does not match it), and Beers stays
+correctly at `PMID_34330718.pdf`. Nothing now stands at `PMID_15533655.pdf`, so when the run's card
+lands at `PMID_15533655.md` it overwrites nothing: it is an orphan card pointing at a file that does
+not exist, which `arrivals.py` and any consistency check will show. Five cards to move after that pull
+request merges, and then one PDF:
 
 | card, as the run wrote it | move it to | the paper it is |
 |---|---|---|
@@ -292,12 +310,11 @@ these five are corrected after its pull request merges, not before. What has to 
 | `PMID_22064545.md` | `PMID_37864491.md` | Bury D et al., isavuconazole in paediatric cancer, J Antimicrob Chemother 2023 |
 | `PMID_31462352.md` | `PMID_17433926.md` | Birnbaum AK, antiepileptic drugs in nursing home residents, Int Rev Neurobiol 2007 |
 
-The first row is the one that cannot be left: when that pull request merges, its `PMID_15533655.md`
-replaces the Kosaki card on master, so **the card at `PMID_15533655.md` must be checked against
-`PMID_15533655.pdf` straight after the merge** — if it opens with Beers and cannabidiol it is the
-run's, and Kosaki's was overwritten and has to be restored from this branch's commit before the move.
-The other four only need moving. PMID 15227289's paper (Kant S et al., Am J Kidney Dis 2022) has no
-card anywhere and its PDF is now `PMID_35440396.pdf`, so the next run will queue it under that name.
+Then, and only then, `PMID_24487080.pdf` is renamed `PMID_15533655.pdf` and `PMID_24487080.md` moves
+with it, which is the last piece of this clean-up. Doing it in that order means no correct card is
+ever overwritten and nothing has to be restored from a commit. PMID 15227289's paper (Kant S et al.,
+Am J Kidney Dis 2022) has no card anywhere and its PDF is now `PMID_35440396.pdf`, so the next run
+will queue it under that name.
 
 The two papers still in that run's queue, PMID 15227289 and PMID 10548035, will be reported missing
 when it reaches them, their files having been renamed and recycled; that is cosmetic, and the next
