@@ -412,6 +412,14 @@ physiologyEventPK <- function(build, events)
   merged <- base$PK
   formulations <- base$oralFormulations
   clinical <- names(base$PK)
+  # What the settings multiplied by, over the event states, for the Physiology
+  # panel's note (physiologyMovedDrugs()).  `base` is state 1, which is always
+  # NORMAL, so applyPhysiology() never ran for it and it records no factors:
+  # without this the panel reads a drug the events DO move as one the settings
+  # leave alone, and says so (Devin's live-preview QA of PR 1392, 2026-12-24:
+  # liver x0.5 at 0 minutes and normal at 60 named fentanyl under "Not changed
+  # by these settings" while its curve left the comparison ribbon).
+  applied <- NULL
   for (k in seq_along(states)[-1]) {
     state <- k - 1L
     pk <- build(states[[k]][names(PHYSIOLOGY_DEFAULT)])
@@ -421,7 +429,11 @@ physiologyEventPK <- function(build, events)
     for (f in names(formulations))
       for (e in clinical)
         formulations[[f]][[physiologyEventKey(e, state)]] <- pk$oralFormulations[[f]][[e]]
+    applied <- physiologyFactorsUnion(applied, pk[["physiology"]])
   }
+  # Appended only where some state applied something, so a run of normal-only
+  # events leaves the entry exactly the shape it had
+  if (!is.null(applied)) base$physiologyEventFactors <- applied
   base$PK <- merged
   if (!is.null(formulations)) base$oralFormulations <- formulations
   base$physiologyEvents <- data.frame(Time = events$Time,

@@ -1629,6 +1629,32 @@ physiologySummary <- function(physiology)
 #' factors 1 is the same model -- so the two never disagree about a drug the
 #' panel calls changed and the plot draws unmoved.
 #'
+#' The OTHER direction is not quite exact, and the cause is not the settings.
+#' nominalDrugs() builds its comparison run at normal physiology AND without
+#' the physiology events (drugPK(normalPhysiology = TRUE) passes
+#' physiologyEvents = NULL), so with any event after time 0 the drawn curve
+#' comes from the event engine and the nominal one from the closed form, which
+#' differ a little in the first minutes whatever the settings are.  A drug this
+#' function rightly calls unmoved therefore still gets a hairline ribbon:
+#' measured for vancomycin at liver x0.5 with an event at 0 and normal at 60,
+#' 0.00045 of the scale against fentanyl's 0.020, its clearance factor being
+#' exactly 1.  That is the engine path, is sub-pixel, predates this function,
+#' and is not to be closed by calling such a drug changed.
+#'
+#' WITH PHYSIOLOGY EVENTS the block is on no single build.  physiologyEventPK()
+#' builds the drug once per state and \code{base} is the FIRST, which is always
+#' normal (physiologyEventStates()), so applyPhysiology() never runs for it and
+#' it records nothing: reading \code{base} alone would answer "not moved" for
+#' every drug the events do move.  That is why physiologyEventPK() records
+#' \code{physiologyEventFactors}, the union over the event states
+#' (physiologyFactorsUnion()), and why this reads it where there is no block.
+#' Devin's live-preview QA of PR 1392 (2026-12-24) found it: with liver x0.5 at
+#' 0 minutes and normal at 60, fentanyl was named under "Not changed by these
+#' settings" while its own curve separated from the comparison ribbon -- an
+#' affirmative false statement, and worse than the overstatement this function
+#' was written to end, so a drug built through the events must never be judged
+#' on \code{base} alone.
+#'
 #' @param entries resolved drug entries (recalculatePK()), or NULL
 #' @return the names of the entries these settings move; NULL when `entries`
 #'   is NULL, which asks the caller's fallback for row availability
@@ -1637,15 +1663,60 @@ physiologyMovedDrugs <- function(entries)
 {
   if (is.null(entries)) return(NULL)
   moved <- vapply(entries, function(e) {
-    p <- e[["physiology"]]
+    f <- physiologyEntryFactors(e)
     # No block: no applied row, so the sliders do not reach this drug at all
-    if (is.null(p) || !is.list(p)) return(FALSE)
-    f <- unlist(p[PHYSIOLOGY_APPLIED_FACTORS], use.names = FALSE)
     # A factor the block does not carry is 1 (an older entry, or a model with
     # no ke0): absent is "not scaled", never "moved"
     length(f) > 0 && any(is.finite(f) & f != 1)
   }, logical(1))
   names(entries)[moved]
+}
+
+#' The factors the physiology settings applied to one built drug
+#'
+#' @param e a resolved drug entry (recalculatePK())
+#' @return the PHYSIOLOGY_APPLIED_FACTORS values as a numeric vector, from the
+#'   entry's own block or, for a drug built through the physiology events,
+#'   from the union physiologyEventPK() recorded over the event states;
+#'   numeric(0) for a drug the settings do not reach at all
+#' @noRd
+physiologyEntryFactors <- function(e)
+{
+  # By its whole name, never `e$physiology`: with no block of its own that
+  # partially matches physiologyEventFactors, physiologyEvents or
+  # physiologyStepsSkipped, the last of which once handed a sentence to
+  # "$factors" and stopped the plot (pkRebuildArgs(), 2026-12-03)
+  p <- e[["physiology"]]
+  if (is.null(p) || !is.list(p)) p <- e[["physiologyEventFactors"]]
+  if (is.null(p) || !is.list(p)) return(numeric(0))
+  unlist(p[PHYSIOLOGY_APPLIED_FACTORS], use.names = FALSE)
+}
+
+#' Merge what two physiology states applied to one drug
+#'
+#' A drug is moved by a run of physiology events when ANY state's settings move
+#' it, which is also when its curve leaves the normal-physiology comparison
+#' run, so the union is the answer the panel's note needs.  Per factor it keeps
+#' the first value that is not 1, so the merged block reads as the state that
+#' moved that parameter and a factor no state moved stays exactly 1.
+#'
+#' @param applied the merge so far, or NULL for none
+#' @param block one build's \code{X$physiology}, or NULL where that build
+#'   applied nothing (its state was normal, or the drug has no row)
+#' @return the merged factors as a named list, or NULL while neither carries
+#'   any
+#' @noRd
+physiologyFactorsUnion <- function(applied, block)
+{
+  if (is.null(block) || !is.list(block)) return(applied)
+  f <- block[PHYSIOLOGY_APPLIED_FACTORS]
+  if (is.null(applied)) return(f)
+  for (n in PHYSIOLOGY_APPLIED_FACTORS)
+  {
+    a <- applied[[n]]
+    if (is.null(a) || !is.finite(a) || a == 1) applied[[n]] <- f[[n]]
+  }
+  applied
 }
 
 #' The dosed drugs whose METABOLITE has a physiology row, though they have none

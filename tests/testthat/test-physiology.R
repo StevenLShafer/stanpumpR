@@ -675,6 +675,82 @@ test_that("an inhaled agent follows its own settings, not the moved set", {
 })
 
 
+test_that("a drug built through the physiology events is judged on the events", {
+  # Devin's live-preview QA of PR 1392 (2026-12-24): with liver x0.5 applied at
+  # 0 minutes and normal physiology at 60, the panel named fentanyl under "Not
+  # changed by these settings" while its own curve left the comparison ribbon.
+  # physiologyEventPK() builds `base` from states[[1]], which is always NORMAL,
+  # so applyPhysiology() never runs for it and it records no factors at all --
+  # and reading `base` alone answers "not moved" for every drug the events move.
+  liver <- replace(physiologyEventNormal(), "liver", 0.5)
+  states <- list(physiologyEventNormal(), liver, physiologyEventNormal())
+
+  # One build per state, as physiologyEventPK() makes them: the factors live on
+  # the event states, never on the normal base
+  built <- lapply(states, function(st) getDrugPK(
+    drug = "fentanyl", weight = 70, height = 170, age = 35, sex = "male",
+    drugDefaults = getDrugDefaultsGlobal(),
+    physiology = st[names(PHYSIOLOGY_DEFAULT)]))
+  expect_null(built[[1]][["physiology"]])
+  expect_null(built[[3]][["physiology"]])
+  expect_lt(built[[2]][["physiology"]]$clearance, 1)
+
+  # physiologyFactorsUnion() carries the moved state's factor onto the base
+  u <- Reduce(physiologyFactorsUnion, lapply(built, function(b) b[["physiology"]]),
+              init = NULL)
+  expect_equal(u$clearance, built[[2]][["physiology"]]$clearance)
+  expect_equal(u$v1, 1)
+  # Normal states alone leave the entry exactly as it was: nothing recorded
+  expect_null(Reduce(physiologyFactorsUnion,
+                     list(built[[1]][["physiology"]], built[[3]][["physiology"]]),
+                     init = NULL))
+
+  # physiologyEntryFactors() reads it where the entry has no block of its own,
+  # which is what makes a drug built through the events count as moved
+  expect_equal(physiologyEntryFactors(list(physiologyEventFactors = u)),
+               unlist(u[PHYSIOLOGY_APPLIED_FACTORS], use.names = FALSE))
+  expect_length(physiologyEntryFactors(list(drug = "x")), 0)
+  # The entry's own block still wins over it
+  own <- built[[2]][["physiology"]]
+  expect_equal(physiologyEntryFactors(list(physiology = own,
+                                           physiologyEventFactors = NULL)),
+               unlist(own[PHYSIOLOGY_APPLIED_FACTORS], use.names = FALSE))
+
+  expect_equal(physiologyMovedDrugs(list(
+    fentanyl = list(physiologyEventFactors = u),
+    vancomycin = list(physiologyEventFactors = NULL))), "fentanyl")
+
+  # End to end: physiologyEventPK() records it, so the panel names fentanyl as
+  # changed and leaves the renally cleared vancomycin out, with the SAME answer
+  # the sliders give without a later event
+  events <- physiologyEventsFrom(data.frame(
+    Time = c(0, 60), Event = PHYSIOLOGY_EVENT_NAME,
+    Settings = c(physiologyEventEncode(liver),
+                 physiologyEventEncode(physiologyEventNormal())),
+    stringsAsFactors = FALSE))
+  expect_equal(nrow(physiologyEventsAfterStart(events)), 2L)
+  DT <- data.frame(Drug = c("fentanyl", "vancomycin"), Time = "0", Dose = 100,
+                   Units = c("mcg", "mg"), stringsAsFactors = FALSE)
+  pk <- function(ev) recalculatePK(
+    drugs = NULL, drugDefaults = getDrugDefaultsGlobal(), doseTable = DT,
+    age = 35, weight = 70, height = 170, sex = "male",
+    physiology = liver[names(PHYSIOLOGY_DEFAULT)], physiologyEvents = ev)
+
+  withEvents <- pk(physiologyEventsAfterStart(events))
+  expect_false(is.null(withEvents$fentanyl[["physiologyEventFactors"]]))
+  expect_equal(physiologyMovedDrugs(withEvents), "fentanyl")
+  # the event at 0 alone, which does not route through physiologyEventPK()
+  expect_equal(physiologyMovedDrugs(pk(physiologyEventsFrom(NULL))), "fentanyl")
+
+  note <- as.character(physiologyNote(
+    liver[names(PHYSIOLOGY_DEFAULT)], DT$Drug,
+    moved = physiologyMovedDrugs(withEvents)))
+  expect_true(grepl("Changed: </strong>\n    fentanyl", note, fixed = TRUE))
+  expect_true(grepl("Not changed by these settings: </strong>\n    vancomycin",
+                    note, fixed = TRUE))
+})
+
+
 
 test_that("the panel note counts the inhaled agents only when cardiac output moves", {
   drugs <- c("sevoflurane", "oxygen", "ventilation", "propofol")
