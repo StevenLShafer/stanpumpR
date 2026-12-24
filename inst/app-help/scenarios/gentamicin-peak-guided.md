@@ -16,7 +16,7 @@ Open **Suggest a schedule...** under the measurements. Set the target yourself, 
 - leave **Start** at 1 day, the next dose after the levels, and the **Dose unit** at `mg over 30 min qd`;
 - change **Target read as** to **Time after each dose**, and enter **1** hour -- the peak is drawn thirty minutes after the 30-minute infusion, so one hour after the dose;
 - enter the **Target** 16, with a band of **12** to **20** mg/L (a peak-to-MIC ratio of 8 at an MIC of 2);
-- set **Reach the target by** to **1**, the start: the patient is already at steady state on a once-daily interval, so there is no loading phase, and the peak should be right from the first adjusted dose. Leave **hold it to** 3, the end of the plot, and **Round doses to** its default of 25 (a sixteenth of the 400 mg dose). For the next-level suggestion below, set **Time between levels** to 1 day.
+- set **Reach the target by** to **1**, the start: the patient is already at steady state on a once-daily interval, so there is no loading phase, and the peak should be right from the first adjusted dose. Set **Maintenance from** to **1** and **hold it to** to **3**, the end of the plot: one once-daily maintenance dose, from the start. The dialog opens these two at later days, and the maintenance dose must start no later than the hold-to time, so lower **Maintenance from** to 1 before (or with) the hold-to time. Leave **Round doses to** at its default of 25 (a sixteenth of the 400 mg dose). For the next-level suggestion below, set **Time between levels** to 1 day.
 
 **Suggest** gives **450 mg over 30 min once a day from day 1**.
 
