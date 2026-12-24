@@ -122,9 +122,14 @@ showing why is the point.
 
 | source | contrast | estimate | n | in the pool? |
 |---|---|---|---|---|
-| Press 2009 ([`PMID_19258929`](../papers/digests/PMID_19258929.md)) | `*1/*3` vs `*3/*3` | **1.49** | 31 | yes |
-| Musuamba 2009 ([`PMID_19855314`](../papers/digests/PMID_19855314.md)) | `*1` carrier | **2.55** | 19 | yes, with a caveat |
-| Cai 2020, quoted by Hu 2024 ([`PMID_38357508`](../papers/digests/PMID_38357508.md)) | `*1` carrier | 1.3 | 52 | **no** |
+| Press 2009, PMID 19258929 (`papers/digests/PMID_19258929.md`) | `*1/*3` vs `*3/*3` | **1.49** | 31 | yes |
+| Musuamba 2009, PMID 19855314 (`papers/digests/PMID_19855314.md`) | `*1` carrier | **2.55** | 19 | yes, with a caveat |
+| Cai 2020, quoted by Hu 2024, PMID 38357508 (`papers/digests/PMID_38357508.md`) | `*1` carrier | 1.3 | 52 | **no** |
+
+The three cards named above are written in their own pull requests and reach `master` separately from
+this update, so a reader who follows a path here before those merge will not find the file yet. The
+paths are given as paths, in this repository's usual style, rather than as links that would be dead
+until then.
 
 **Cai is excluded because it is second-hand.** Hu 2024 fits nothing; it quotes Cai 2020's equation
 (Eur J Pharm Sci 152:105448, PMID 32621968) without units and without precision. Cai is on the
