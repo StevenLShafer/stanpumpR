@@ -104,7 +104,18 @@ takes a few seconds and is off by default.
   Patients differ from themselves between occasions as well as from each other, and that
   is real parameter variability which belongs in this calculation. It is left out because
   almost no source publishes it: of the perioperative antibiotics only ciprofloxacin
-  does.
+  does. To put a number on it, adding a 20% between-occasion variation in clearance lowers
+  the cefazolin example below from 87% to 82% at the pre-redose trough, about five
+  percentage points.
+- **Each parameter is sampled on its own, because only a marginal spread is recorded.**
+  The published variability is one coefficient of variation per parameter, with no
+  correlation between them, so clearance and central volume are drawn independently even
+  though in real patients they move together. That correlation matters: imposing a
+  clearance-and-volume correlation of plus or minus 0.7 moves the cefazolin example's
+  trough from 87% to 93% or to 82%, five or six points either way, in a direction the
+  sources do not report. So part of the width shown here is the independence assumption,
+  not the drug. It is a caveat rather than a correction because inventing a correlation
+  would be as unsound as guessing the variability itself.
 - **A patient with measured levels is not a draw from the population.** Where a drug's
   levels have been entered and its parameters individualized, the panel is not drawn: the
   posterior is narrower than the published variability, so sampling that variability
