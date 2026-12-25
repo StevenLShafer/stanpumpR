@@ -73,9 +73,17 @@ digestParseCard <- function(lines, card)
     x[quoted] <- substr(x[quoted], 2, nchar(x[quoted]) - 1)
     gsub('\\\\"', '"', x)
   }
+  # a plain (unquoted) value ends at a YAML comment, " #": two cards wrote
+  # `kind: other   # clinical practice guideline`, which a filter on "other"
+  # missed and /kinds listed as a kind of its own (Devin on PR 1430)
+  uncomment <- function(x) {
+    plain <- !grepl("^\\s*[\"']", x)
+    x[plain] <- sub("\\s+#.*$", "", x[plain])
+    x
+  }
   one <- function(key) {
     v <- fields[[key]]
-    if (is.null(v)) "" else paste(unquote(v), collapse = " ")
+    if (is.null(v)) "" else paste(unquote(uncomment(v)), collapse = " ")
   }
   many <- function(key) {
     v <- fields[[key]]
@@ -325,7 +333,9 @@ digestCard <- function(id, index = digestIndex())
   d <- index$details[[row]]
   list(notice = DIGEST_NOTICE, card = c$card, pmid = c$pmid, doi = c$doi, citation = c$citation,
        title = c$title, kind = c$kind,
-       drugs = I(index$drugList[[row]][nzchar(index$drugList[[row]])]),
+       # as the card spells them, which is what a search result gives; the
+       # lower-case list is for matching alone (Devin on PR 1430)
+       drugs = I(strsplit(c$drugs, "; ", fixed = TRUE)[[1]]),
        verification = c$verification,
        sourceRead = d$sourceRead, digestBy = d$digestBy, checkedAgainst = d$checkedAgainst,
        openQuestions = if (is.null(d)) NULL else I(d$openQuestions),
@@ -448,24 +458,35 @@ digestApiCount <- function(values)
   data.frame(name = names(n), cards = as.integer(n), stringsAsFactors = FALSE)
 }
 
+# An error from a digest endpoint carries the notice too, as every answer
+# about the cards does
+digestApiFail <- function(res, e)
+{
+  res <- apiEngineFail(res, e)
+  body <- jsonlite::fromJSON(res$body, simplifyVector = FALSE)
+  res$body <- apiEngineJson(list(error = body$error, notice = DIGEST_NOTICE))
+  res
+}
+
 digestApiRouter <- function()
 {
   # no `...` in a handler: plumber would hand it every query parameter
   handle <- function(work) function(req, res)
     tryCatch(apiEngineSend(res, apiEngineJson(work(req))),
-             error = function(e) apiEngineFail(res, e))
+             error = function(e) digestApiFail(res, e))
   api <- apiEngineRouter(gets = list(), posts = list())
   api <- plumber::pr_get(api, "/health", handle(function(req) {
     index <- digestIndex()
     c(apiHealth(DIGEST_API_VERSION)(),
-      list(cards = if (is.null(index)) 0L else nrow(index$catalog),
+      list(notice = DIGEST_NOTICE,
+           cards = if (is.null(index)) 0L else nrow(index$catalog),
            fullText = !is.null(index$details),
            indexBuilt = index$built))
   }))
   api <- plumber::pr_get(api, "/search", handle(digestApiSearch))
   api <- plumber::pr_get(api, "/cards/<id>", function(req, res, id)
     tryCatch(apiEngineSend(res, apiEngineJson(digestApiCard(req, id))),
-             error = function(e) apiEngineFail(res, e)))
+             error = function(e) digestApiFail(res, e)))
   api <- plumber::pr_get(api, "/drugs", handle(function(req) {
     index <- digestApiIndex()
     out <- digestApiCount(unlist(index$drugList))

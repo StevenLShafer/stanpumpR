@@ -1559,6 +1559,7 @@ helpGasPageHTML <- function(gas, row) {
     if (nzchar(narrative)) paste0(helpH2("Notes"), narrative) else "",
     helpDrugPregnancyHTML(gas),
     helpDrugFdaLabelHTML(gas),
+    helpDrugDigestsHTML(gas),
     helpScenariosUsingDrugHTML(gas),
     helpH2("See also"),
     "<ul>",
