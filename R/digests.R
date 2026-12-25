@@ -1,0 +1,475 @@
+# The digest cards, made searchable.
+#
+# papers/digests/ holds one Markdown card per paper stanpumpR's models were
+# built from or checked against: facts and paraphrase, never a copy of the
+# paper.  They are public, and were reachable only by browsing the repository.
+# Steven L. Shafer, 2026-12-25: "Those are a unique resource, and I think
+# burying them in the GitHub repository loses a small aliquot of their value
+# to the clinical and research communities that I'm writing this for."
+#
+# Two indexes, because the cards are not in the built package (papers/ is in
+# .Rbuildignore):
+#
+#   the catalog   inst/extdata/digestIndex.csv, one row per card: what its
+#                 header says, and its title.  It ships with the package, so
+#                 the Help tab's drug pages and a server without the cards
+#                 can list and find cards by citation, title and drug.  It is
+#                 rebuilt WEEKLY (data-raw/digestIndex.R, the workflow
+#                 digest-index.yaml), not with every pull request that adds a
+#                 card (Shafer, the same day: "Perhaps the indexing should be
+#                 done only once a week, not on every PR"), so it may be up
+#                 to a week behind the cards.  No test holds it to the cards
+#                 for that reason.
+#
+#   the full index  an .rds of the catalog plus every card's open questions
+#                 and whole text, built where the cards are (the API's
+#                 container, at image build) and named to the running
+#                 service by the environment variable DIGEST_INDEX_ENV.  It
+#                 is what makes the text searchable and a card readable
+#                 through the API.
+#
+# Everything is exposed, open questions included (Shafer: "Yes, expose the
+# open questions and everything else. Transparency is a critical component of
+# science and clinical medicine"), and every response carries DIGEST_NOTICE.
+
+DIGEST_NOTICE <- paste(
+  "These digests were written by Claude, an AI model made by Anthropic, for the stanpumpR project.",
+  "We have endeavored to be careful in creating them, but most have not been reviewed by",
+  "Steven L. Shafer or by another large language model.",
+  "We cannot guarantee the accuracy of the data extracted from the papers,",
+  "and we cannot guarantee the accuracy of the original papers either.",
+  "A digest points to its paper; it does not replace reading it.")
+
+DIGEST_INDEX_ENV <- "STANPUMPR_DIGEST_INDEX"
+DIGEST_API_VERSION <- "1"
+DIGEST_SEARCH_LIMIT_DEFAULT <- 20L
+DIGEST_SEARCH_LIMIT_MAX <- 100L
+DIGEST_SEARCH_MAX_TERMS <- 10L
+DIGEST_SEARCH_MAX_CHARS <- 200L
+DIGEST_SNIPPET_CHARS <- 120L
+DIGEST_CATALOG_COLUMNS <- c("card", "pmid", "doi", "citation", "title", "kind", "drugs",
+                            "verification", "openQuestions")
+
+# One card's header and body.  The header is the YAML between the first two
+# lines of "---"; it is read here line by line, not with a YAML parser, so
+# that one card with an unusual line costs that line and not the card.
+digestParseCard <- function(lines, card)
+{
+  marks <- which(lines == "---")
+  header <- if (length(marks) >= 2 && marks[1] == 1) lines[seq_len(marks[2] - 1)[-1]] else character(0)
+  body <- if (length(marks) >= 2 && marks[1] == 1) lines[-seq_len(marks[2])] else lines
+  starts <- grep("^[A-Za-z_]+:", header)
+  fields <- list()
+  for (i in seq_along(starts)) {
+    last <- if (i < length(starts)) starts[i + 1] - 1 else length(header)
+    key <- sub(":.*$", "", header[starts[i]])
+    first <- trimws(sub("^[A-Za-z_]+:", "", header[starts[i]]))
+    rest <- if (last > starts[i]) header[(starts[i] + 1):last] else character(0)
+    fields[[key]] <- c(if (nzchar(first)) first, rest)
+  }
+  unquote <- function(x) {
+    x <- trimws(x)
+    quoted <- grepl('^".*"$', x) | grepl("^'.*'$", x)
+    x[quoted] <- substr(x[quoted], 2, nchar(x[quoted]) - 1)
+    gsub('\\\\"', '"', x)
+  }
+  one <- function(key) {
+    v <- fields[[key]]
+    if (is.null(v)) "" else paste(unquote(v), collapse = " ")
+  }
+  many <- function(key) {
+    v <- fields[[key]]
+    if (is.null(v)) return(character(0))
+    if (length(v) == 1 && grepl("^\\[.*\\]$", v))
+      v <- strsplit(substr(v, 2, nchar(v) - 1), ",", fixed = TRUE)[[1]]
+    else {
+      # a block list: each item starts with "- ", and a line that does not
+      # continues the item before it
+      item <- cumsum(grepl("^\\s*-\\s+", v))
+      v <- vapply(split(sub("^\\s*-\\s+", "", v)[item > 0], item[item > 0]),
+                  function(p) paste(trimws(p), collapse = " "), character(1), USE.NAMES = FALSE)
+    }
+    v <- unquote(v)
+    v[nzchar(v)]
+  }
+  title <- grep("^#\\s+", body, value = TRUE)
+  pmid <- one("pmid")
+  list(card = card,
+       pmid = if (grepl("^[0-9]+$", pmid)) pmid else "",
+       doi = one("doi"),
+       citation = one("citation"),
+       title = if (length(title)) trimws(sub("^#\\s+", "", title[1])) else "",
+       kind = one("kind"),
+       drugs = many("drugs"),
+       verification = one("verification"),
+       sourceRead = one("source_read"),
+       digestBy = one("digest_by"),
+       checkedAgainst = one("checked_against"),
+       openQuestions = many("open_questions"),
+       text = paste(body, collapse = "\n"))
+}
+
+#' Build the index of the digest cards
+#'
+#' Reads every card in a folder of digest cards (`papers/digests` of a
+#' checkout of the repository) into the index the digest search works on.
+#'
+#' @param dir the folder holding the cards, one Markdown file each
+#' @returns a list: `catalog`, a data frame with one row per card (`card`,
+#'   `pmid`, `doi`, `citation`, `title`, `kind`, `drugs` joined by "; ",
+#'   `verification`, `openQuestions`, their number); `details`, a list per
+#'   card of the header's other fields, its open questions and its text; and
+#'   `built`, the time it was built
+#' @noRd
+digestIndexBuild <- function(dir)
+{
+  files <- sort(list.files(dir, pattern = "\\.md$", full.names = TRUE))
+  files <- files[basename(files) != "README.md"]
+  cards <- lapply(files, function(f)
+    digestParseCard(readLines(f, warn = FALSE, encoding = "UTF-8"), sub("\\.md$", "", basename(f))))
+  field <- function(name) vapply(cards, function(c) c[[name]], character(1))
+  catalog <- data.frame(
+    card = field("card"), pmid = field("pmid"), doi = field("doi"),
+    citation = field("citation"), title = field("title"), kind = field("kind"),
+    drugs = vapply(cards, function(c) paste(c$drugs, collapse = "; "), character(1)),
+    verification = field("verification"),
+    openQuestions = vapply(cards, function(c) length(c$openQuestions), integer(1)),
+    stringsAsFactors = FALSE)
+  list(catalog = catalog,
+       details = lapply(cards, function(c)
+         c[c("sourceRead", "digestBy", "checkedAgainst", "openQuestions", "text")]),
+       built = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"))
+}
+
+# Write the full index (for the API's container) or the catalog alone (the
+# file the package ships).
+digestIndexWrite <- function(dir, path)
+{
+  index <- digestIndexBuild(dir)
+  saveRDS(index, path)
+  invisible(nrow(index$catalog))
+}
+
+digestCatalogWrite <- function(dir, path)
+{
+  catalog <- digestIndexBuild(dir)$catalog
+  utils::write.csv(catalog, path, row.names = FALSE, fileEncoding = "UTF-8")
+  invisible(nrow(catalog))
+}
+
+digestCatalogPath <- function() system.file("extdata", "digestIndex.csv", package = "stanpumpR")
+
+.digestCache <- new.env(parent = emptyenv())
+
+# The index in force: the full one the environment names, else the catalog
+# the package ships (details NULL), else NULL.  Read once per process.
+digestIndex <- function(path = Sys.getenv(DIGEST_INDEX_ENV, ""), catalogPath = digestCatalogPath())
+{
+  key <- paste(path, catalogPath, sep = "|")
+  if (identical(.digestCache$key, key)) return(.digestCache$index)
+  index <- NULL
+  if (nzchar(path) && file.exists(path))
+    index <- tryCatch(readRDS(path), error = function(e) {
+      message("The digest index at ", path, " could not be read: ", conditionMessage(e))
+      NULL
+    })
+  if (is.null(index) && nzchar(catalogPath) && file.exists(catalogPath)) {
+    catalog <- utils::read.csv(catalogPath, stringsAsFactors = FALSE, encoding = "UTF-8",
+                               colClasses = "character", na.strings = character(0))
+    catalog$openQuestions <- suppressWarnings(as.integer(catalog$openQuestions))
+    index <- list(catalog = catalog, details = NULL,
+                  built = format(file.mtime(catalogPath), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"))
+  }
+  if (!is.null(index)) index <- digestIndexPrepare(index)
+  .digestCache$key <- key
+  .digestCache$index <- index
+  index
+}
+
+# What a search reads, worked out once: each card's drugs as a list, and the
+# text lower-cased
+digestIndexPrepare <- function(index)
+{
+  c <- index$catalog
+  index$drugList <- lapply(strsplit(tolower(c$drugs), ";", fixed = TRUE), trimws)
+  index$headLower <- tolower(paste(c$citation, c$title, c$drugs, c$pmid, c$doi, c$card, sep = "\n"))
+  index$titleLower <- tolower(c$title)
+  if (!is.null(index$details))
+    index$textLower <- tolower(vapply(index$details, function(d) d$text, character(1)))
+  index
+}
+
+digestCardUrl <- function(card) paste0(DIGESTS_URL, utils::URLencode(card, reserved = TRUE), ".md")
+
+digestSnippet <- function(text, lower, term)
+{
+  at <- regexpr(term, lower, fixed = TRUE)
+  if (at < 0) return("")
+  from <- max(1L, at - DIGEST_SNIPPET_CHARS)
+  to <- min(nchar(text), at + nchar(term) + DIGEST_SNIPPET_CHARS)
+  out <- gsub("\\s+", " ", substr(text, from, to))
+  paste0(if (from > 1) "..." else "", trimws(out), if (to < nchar(text)) "..." else "")
+}
+
+#' Search the digest cards
+#'
+#' Finds the digest cards (`papers/digests` in the repository: one card per
+#' paper stanpumpR's models were built from or checked against) that match
+#' every word of a query and every filter given.  The words are looked for in
+#' each card's citation, title, drugs and identifiers, and, where the full
+#' index is installed, in its whole text.  The cards were written by Claude
+#' and most have not been reviewed: the result carries that notice.
+#'
+#' @param q words to look for; a card must contain every one (case is
+#'   ignored).  Empty for every card the filters keep
+#' @param drug a drug's name as the library spells it (`propofol`); only
+#'   cards that list it
+#' @param kind the card's kind (`pk-model`, `clinical-trial`, `label`, ...)
+#' @param verification the card's verification status (`matches`,
+#'   `discrepancy`, `partly-verified`, `not-applicable`, `verified`)
+#' @param pmid a PubMed identifier; only that paper's cards
+#' @param limit,offset how many results to return, and how many to pass over
+#' @param index the index searched (by default the one the process holds)
+#' @returns a list: `notice`, `total` (cards matched), `offset`, `limit`,
+#'   `fullText` (whether the cards' text was searched), `indexBuilt`, and
+#'   `results`, a data frame of the cards returned, best match first
+#' @export
+digestSearch <- function(q = "", drug = "", kind = "", verification = "", pmid = "",
+                         limit = DIGEST_SEARCH_LIMIT_DEFAULT, offset = 0L, index = digestIndex())
+{
+  if (is.null(index)) stop("No digest index is installed.")
+  c <- index$catalog
+  full <- !is.null(index$details)
+  keep <- rep(TRUE, nrow(c))
+  given <- function(x) length(x) == 1 && !is.na(x) && nzchar(trimws(x))
+  if (given(drug)) {
+    d <- tolower(trimws(drug))
+    keep <- keep & vapply(index$drugList, function(l) d %in% l, logical(1))
+  }
+  if (given(kind)) keep <- keep & tolower(c$kind) == tolower(trimws(kind))
+  if (given(verification)) keep <- keep & tolower(c$verification) == tolower(trimws(verification))
+  if (given(pmid)) keep <- keep & c$pmid == trimws(pmid)
+  terms <- character(0)
+  if (given(q)) {
+    terms <- unique(strsplit(tolower(trimws(substr(q, 1, DIGEST_SEARCH_MAX_CHARS))), "\\s+")[[1]])
+    terms <- utils::head(terms[nzchar(terms)], DIGEST_SEARCH_MAX_TERMS)
+  }
+  score <- numeric(nrow(c))
+  for (term in terms) {
+    inTitle <- grepl(term, index$titleLower, fixed = TRUE)
+    inHead <- grepl(term, index$headLower, fixed = TRUE)
+    inText <- if (full) grepl(term, index$textLower, fixed = TRUE) else rep(FALSE, nrow(c))
+    keep <- keep & (inHead | inText)
+    score <- score + 5 * inTitle + 3 * inHead + inText
+  }
+  hit <- which(keep)
+  hit <- hit[order(-score[hit], c$citation[hit], c$card[hit])]
+  total <- length(hit)
+  limit <- max(1L, min(as.integer(limit), DIGEST_SEARCH_LIMIT_MAX))
+  offset <- max(0L, as.integer(offset))
+  page <- if (offset < total) hit[seq.int(offset + 1L, min(total, offset + limit))] else integer(0)
+  results <- c[page, DIGEST_CATALOG_COLUMNS, drop = FALSE]
+  results$snippet <- vapply(page, function(i) {
+    if (!full || !length(terms)) return("")
+    for (term in terms) {
+      s <- digestSnippet(index$details[[i]]$text, index$textLower[i], term)
+      if (nzchar(s)) return(s)
+    }
+    ""
+  }, character(1))
+  results$url <- vapply(results$card, digestCardUrl, character(1), USE.NAMES = FALSE)
+  rownames(results) <- NULL
+  list(notice = DIGEST_NOTICE, total = total, offset = offset, limit = limit,
+       fullText = full, indexBuilt = index$built, results = results)
+}
+
+# The row of the card an id names: the card's own name (`PMID_1001354`), in
+# any case, or a bare PubMed identifier, which names the paper's own card
+# ahead of its supplements'.  0 for none.
+digestCardRow <- function(id, index)
+{
+  c <- index$catalog
+  row <- which(tolower(c$card) == tolower(id))
+  if (length(row)) return(row[1])
+  if (grepl("^[0-9]+$", id)) {
+    row <- which(c$pmid == id)
+    own <- row[tolower(c$card[row]) == paste0("pmid_", id)]
+    if (length(own)) return(own[1])
+    if (length(row)) return(row[1])
+  }
+  0L
+}
+
+#' One digest card
+#'
+#' @param id the card's name (`PMID_1001354`) or a PubMed identifier
+#' @param index the index read (by default the one the process holds)
+#' @returns a list of the card's header fields, its open questions and, where
+#'   the full index is installed, its text in Markdown (`text` is NULL where
+#'   only the catalog is); NULL for no such card
+#' @export
+digestCard <- function(id, index = digestIndex())
+{
+  if (is.null(index)) stop("No digest index is installed.")
+  row <- digestCardRow(as.character(id)[1], index)
+  if (row == 0L) return(NULL)
+  c <- index$catalog[row, ]
+  d <- index$details[[row]]
+  list(notice = DIGEST_NOTICE, card = c$card, pmid = c$pmid, doi = c$doi, citation = c$citation,
+       title = c$title, kind = c$kind,
+       drugs = I(index$drugList[[row]][nzchar(index$drugList[[row]])]),
+       verification = c$verification,
+       sourceRead = d$sourceRead, digestBy = d$digestBy, checkedAgainst = d$checkedAgainst,
+       openQuestions = if (is.null(d)) NULL else I(d$openQuestions),
+       openQuestionCount = c$openQuestions,
+       text = d$text, url = digestCardUrl(c$card), indexBuilt = index$built)
+}
+
+# ---- the Help tab -----------------------------------------------------------
+
+DIGEST_KIND_TITLES <- c("pk-model" = "Pharmacokinetic models", "pkpd-model" = "PK/PD models",
+                        "pd-study" = "Pharmacodynamic studies", "meac/analgesia" = "MEAC and analgesia",
+                        "clinical-trial" = "Clinical trials", "guideline" = "Guidelines",
+                        "review" = "Reviews", "label" = "Labels", "methods" = "Methods")
+
+#' The digest cards about a drug, for its help page
+#'
+#' Every card whose header lists the drug, grouped by kind inside a collapsed
+#' section, each a link to the card on GitHub, under the notice.  Read from
+#' the catalog the package ships, which is rebuilt weekly.
+#'
+#' @param drug the drug's name
+#' @param index the digest index
+#' @returns HTML, or "" where there is no index or no card
+#' @noRd
+helpDrugDigestsHTML <- function(drug, index = digestIndex())
+{
+  if (is.null(index)) return("")
+  rows <- which(vapply(index$drugList, function(l) tolower(drug) %in% l, logical(1)))
+  if (!length(rows)) return("")
+  esc <- htmltools::htmlEscape
+  c <- index$catalog[rows, , drop = FALSE]
+  c <- c[order(c$citation, c$card), , drop = FALSE]
+  group <- ifelse(c$kind %in% names(DIGEST_KIND_TITLES), DIGEST_KIND_TITLES[c$kind], "Other")
+  order <- c(unname(DIGEST_KIND_TITLES), "Other")
+  sections <- vapply(order[order %in% group], function(g) {
+    r <- c[group == g, , drop = FALSE]
+    items <- sprintf(
+      '<li><a href="%s" target="_blank" rel="noreferrer">%s</a>%s</li>',
+      esc(vapply(r$card, digestCardUrl, character(1)), attribute = TRUE),
+      esc(ifelse(nzchar(r$citation), r$citation, ifelse(nzchar(r$title), r$title, r$card))),
+      ifelse(r$verification %in% c("", "not-applicable"), "",
+             sprintf(" (%s)", esc(r$verification))))
+    sprintf("<details><summary>%s (%d)</summary><ul>%s</ul></details>",
+            esc(g), nrow(r), paste(items, collapse = ""))
+  }, character(1))
+  paste0(
+    helpH2("Papers read for this drug"),
+    sprintf("<p>%d digest %s this drug. A digest is a short evidence card for one paper: what was studied, the parameters as printed, and how they compare with stanpumpR&rsquo;s model. The word in parentheses is that comparison&rsquo;s outcome. This list is rebuilt weekly.</p>",
+            nrow(c), if (nrow(c) == 1) "card names" else "cards name"),
+    "<p><em>", esc(DIGEST_NOTICE), "</em></p>",
+    paste(sections, collapse = ""))
+}
+
+# ---- the API ----------------------------------------------------------------
+
+digestApiIndex <- function()
+{
+  index <- digestIndex()
+  if (is.null(index))
+    apiError("No digest index is installed on this server.", status = 503L)
+  index
+}
+
+digestApiArg <- function(req, name, pattern = NULL, maxChars = DIGEST_SEARCH_MAX_CHARS)
+{
+  v <- req$argsQuery[[name]]
+  if (is.null(v)) return("")
+  if (length(v) != 1) apiError("'", name, "' is given more than once.")
+  v <- trimws(as.character(v))
+  if (nchar(v) > maxChars) apiError("'", name, "' is longer than ", maxChars, " characters.")
+  if (!is.null(pattern) && nzchar(v) && !grepl(pattern, v))
+    apiError("'", name, "' cannot be read: ", v)
+  v
+}
+
+digestApiWhole <- function(req, name, default, minimum, maximum)
+{
+  v <- digestApiArg(req, name, "^[0-9]{1,9}$")
+  if (!nzchar(v)) return(default)
+  v <- as.integer(v)
+  if (v < minimum || v > maximum)
+    apiError("'", name, "' must be from ", minimum, " to ", maximum, ".")
+  v
+}
+
+DIGEST_API_SEARCH_ARGS <- c("q", "drug", "kind", "verification", "pmid", "limit", "offset")
+
+digestApiSearch <- function(req)
+{
+  index <- digestApiIndex()
+  unknown <- setdiff(names(req$argsQuery), DIGEST_API_SEARCH_ARGS)
+  result <- digestSearch(
+    q = digestApiArg(req, "q"),
+    drug = digestApiArg(req, "drug"),
+    kind = digestApiArg(req, "kind"),
+    verification = digestApiArg(req, "verification"),
+    pmid = digestApiArg(req, "pmid", "^[0-9]{1,12}$"),
+    limit = digestApiWhole(req, "limit", DIGEST_SEARCH_LIMIT_DEFAULT, 1L, DIGEST_SEARCH_LIMIT_MAX),
+    offset = digestApiWhole(req, "offset", 0L, 0L, 1e6L),
+    index = index)
+  result$results$drugs <- lapply(strsplit(result$results$drugs, "; ", fixed = TRUE), I)
+  result$warnings <- if (length(unknown))
+    paste0("Unknown parameter ignored: ", unknown) else character(0)
+  result
+}
+
+digestApiCard <- function(req, id)
+{
+  index <- digestApiIndex()
+  id <- utils::URLdecode(as.character(id)[1])
+  if (!grepl("^[A-Za-z0-9._-]{1,150}$", id)) apiError("That is not a card's name.")
+  card <- digestCard(id, index)
+  if (is.null(card)) apiError("No digest card is named '", id, "'.", status = 404L)
+  card
+}
+
+digestApiCount <- function(values)
+{
+  n <- sort(table(values[nzchar(values)]), decreasing = TRUE)
+  data.frame(name = names(n), cards = as.integer(n), stringsAsFactors = FALSE)
+}
+
+digestApiRouter <- function()
+{
+  # no `...` in a handler: plumber would hand it every query parameter
+  handle <- function(work) function(req, res)
+    tryCatch(apiEngineSend(res, apiEngineJson(work(req))),
+             error = function(e) apiEngineFail(res, e))
+  api <- apiEngineRouter(gets = list(), posts = list())
+  api <- plumber::pr_get(api, "/health", handle(function(req) {
+    index <- digestIndex()
+    c(apiHealth(DIGEST_API_VERSION)(),
+      list(cards = if (is.null(index)) 0L else nrow(index$catalog),
+           fullText = !is.null(index$details),
+           indexBuilt = index$built))
+  }))
+  api <- plumber::pr_get(api, "/search", handle(digestApiSearch))
+  api <- plumber::pr_get(api, "/cards/<id>", function(req, res, id)
+    tryCatch(apiEngineSend(res, apiEngineJson(digestApiCard(req, id))),
+             error = function(e) apiEngineFail(res, e)))
+  api <- plumber::pr_get(api, "/drugs", handle(function(req) {
+    index <- digestApiIndex()
+    out <- digestApiCount(unlist(index$drugList))
+    names(out)[1] <- "drug"
+    list(notice = DIGEST_NOTICE, drugs = out)
+  }))
+  plumber::pr_get(api, "/kinds", handle(function(req) {
+    index <- digestApiIndex()
+    kinds <- digestApiCount(index$catalog$kind)
+    names(kinds)[1] <- "kind"
+    verification <- digestApiCount(index$catalog$verification)
+    names(verification)[1] <- "verification"
+    list(notice = DIGEST_NOTICE, kinds = kinds, verification = verification)
+  }))
+}

@@ -1,0 +1,200 @@
+# The digest cards' index, search, help section and API (R/digests.R).
+# The cards themselves are not in the built package, so every test writes its
+# own small folder of cards.
+
+digestFixture <- function(dir = withr::local_tempdir(.local_envir = parent.frame()))
+{
+  writeLines(c(
+    "---", "file: PMID_111.pdf", "pmid: 111", "doi: 10.1000/one",
+    'citation: "Alpha A. A study of propofol clearance. J Test 2001;1:1-2."',
+    "kind: pk-model", "drugs: [propofol, remifentanil]", "verification: matches",
+    'source_read: "all pages"', "digest_by: Claude, 2026-01-01",
+    "checked_against: stanpumpR master abc", "open_questions:",
+    '  - "[source] The dose basis is not stated."',
+    '  - "[decision] Whether the venous samples',
+    '    are used."',
+    "---", "", "# Alpha 2001: propofol clearance in adults", "",
+    "## Study", "Twelve volunteers. Clearance was 1.8 L/min, a number found nowhere else: zebrafish."),
+    file.path(dir, "PMID_111.md"))
+  writeLines(c(
+    "---", "file: PMID_111_mmc1.pdf", "pmid: 111", "doi: 10.1000/one",
+    'citation: "Alpha A. Supplement to a study of propofol clearance."',
+    "kind: other", "drugs: [propofol]", "verification: not-applicable",
+    "---", "# Alpha 2001, supplement"),
+    file.path(dir, "PMID_111_mmc1.md"))
+  writeLines(c(
+    "---", "file: NJ_label-x.pdf", "pmid: none", "doi: none-found",
+    'citation: "Example label, 2020."', "kind: label", "drugs: []",
+    "verification: discrepancy", "---", "# A label", "Says \"propofol\" once."),
+    file.path(dir, "NJ_label-x.md"))
+  writeLines("# not a card", file.path(dir, "README.md"))
+  dir
+}
+
+test_that("a card's header, open questions and text are read", {
+  index <- digestIndexBuild(digestFixture())
+  expect_equal(index$catalog$card, c("NJ_label-x", "PMID_111", "PMID_111_mmc1"))
+  one <- index$catalog[index$catalog$card == "PMID_111", ]
+  expect_equal(one$pmid, "111")
+  expect_equal(one$citation, "Alpha A. A study of propofol clearance. J Test 2001;1:1-2.")
+  expect_equal(one$title, "Alpha 2001: propofol clearance in adults")
+  expect_equal(one$drugs, "propofol; remifentanil")
+  expect_equal(one$openQuestions, 2L)
+  details <- index$details[[2]]
+  expect_equal(details$openQuestions,
+               c("[source] The dose basis is not stated.",
+                 "[decision] Whether the venous samples are used."))
+  expect_match(details$text, "zebrafish", fixed = TRUE)
+  # a pmid of "none" is no pmid, and an empty drug list is no drug
+  label <- index$catalog[index$catalog$card == "NJ_label-x", ]
+  expect_equal(label$pmid, "")
+  expect_equal(label$drugs, "")
+})
+
+test_that("a search needs every word, filters, ranks the title first and pages", {
+  index <- digestIndexPrepare(digestIndexBuild(digestFixture()))
+  all <- digestSearch(index = index)
+  expect_equal(all$total, 3)
+  expect_true(all$fullText)
+  expect_equal(all$notice, DIGEST_NOTICE)
+
+  r <- digestSearch("PROPOFOL clearance", index = index)
+  expect_equal(r$results$card, c("PMID_111", "PMID_111_mmc1"))   # the title match first
+  expect_equal(digestSearch("propofol zebrafish", index = index)$results$card, "PMID_111")
+  expect_match(digestSearch("zebrafish", index = index)$results$snippet, "zebrafish", fixed = TRUE)
+  expect_equal(digestSearch("nosuchword", index = index)$total, 0)
+
+  expect_equal(digestSearch(drug = "Remifentanil", index = index)$results$card, "PMID_111")
+  expect_equal(digestSearch(kind = "label", index = index)$results$card, "NJ_label-x")
+  expect_equal(digestSearch(verification = "discrepancy", index = index)$results$card, "NJ_label-x")
+  expect_equal(digestSearch(pmid = "111", index = index)$total, 2)
+  # the text says propofol in the label, but its header lists no drug
+  expect_false("NJ_label-x" %in% digestSearch(drug = "propofol", index = index)$results$card)
+
+  page <- digestSearch(limit = 1, offset = 1, index = index)
+  expect_equal(nrow(page$results), 1)
+  expect_equal(page$total, 3)
+  expect_equal(nrow(digestSearch(offset = 10, index = index)$results), 0)
+  expect_match(r$results$url[1], "papers/digests/PMID_111.md", fixed = TRUE)
+})
+
+test_that("the catalog alone finds a card by its header and not by its text", {
+  dir <- digestFixture()
+  csv <- withr::local_tempfile(fileext = ".csv")
+  expect_equal(digestCatalogWrite(dir, csv), 3)
+  index <- digestIndex(path = "", catalogPath = csv)
+  expect_null(index$details)
+  r <- digestSearch("propofol", index = index)
+  expect_false(r$fullText)
+  expect_equal(r$total, 2)
+  expect_equal(digestSearch("zebrafish", index = index)$total, 0)
+  card <- digestCard("PMID_111", index)
+  expect_null(card$text)
+  expect_equal(card$openQuestionCount, 2L)
+})
+
+test_that("a card is found by its name in any case or by its paper's PMID", {
+  index <- digestIndexPrepare(digestIndexBuild(digestFixture()))
+  expect_equal(digestCard("pmid_111_MMC1", index)$card, "PMID_111_mmc1")
+  # a bare PMID names the paper's own card, not its supplement's
+  card <- digestCard("111", index)
+  expect_equal(card$card, "PMID_111")
+  expect_equal(as.character(card$drugs), c("propofol", "remifentanil"))
+  expect_length(card$openQuestions, 2)
+  expect_equal(card$notice, DIGEST_NOTICE)
+  expect_null(digestCard("999", index))
+})
+
+test_that("the notice says what Shafer asked it to say", {
+  expect_match(DIGEST_NOTICE, "Claude", fixed = TRUE)
+  expect_match(DIGEST_NOTICE, "endeavored to be careful", fixed = TRUE)
+  expect_match(DIGEST_NOTICE, "have not been reviewed", fixed = TRUE)
+  expect_match(DIGEST_NOTICE, "cannot guarantee the accuracy of the data extracted", fixed = TRUE)
+  expect_match(DIGEST_NOTICE, "original papers", fixed = TRUE)
+})
+
+test_that("a drug's help page lists its cards under the notice, and nothing without any", {
+  index <- digestIndexPrepare(digestIndexBuild(digestFixture()))
+  html <- helpDrugDigestsHTML("propofol", index)
+  expect_match(html, "Papers read for this drug", fixed = TRUE)
+  expect_match(html, "2 digest cards name", fixed = TRUE)
+  expect_match(html, "Pharmacokinetic models (1)", fixed = TRUE)
+  expect_match(html, "Other (1)", fixed = TRUE)
+  expect_match(html, "papers/digests/PMID_111.md", fixed = TRUE)
+  expect_match(html, "(matches)", fixed = TRUE)
+  expect_match(html, "have not been reviewed", fixed = TRUE)
+  expect_equal(helpDrugDigestsHTML("ketamine", index), "")
+  expect_equal(helpDrugDigestsHTML("propofol", NULL), "")
+})
+
+test_that("the shipped catalog reads, and names drugs the library has", {
+  path <- digestCatalogPath()
+  skip_if(!nzchar(path), "no digest catalog is installed")
+  index <- digestIndex(path = "", catalogPath = path)
+  expect_gt(nrow(index$catalog), 1000)
+  expect_equal(names(index$catalog), DIGEST_CATALOG_COLUMNS)
+  expect_gt(digestSearch(drug = "propofol", index = index)$total, 50)
+  expect_match(helpDrugDigestsHTML("propofol", index), "Papers read for this drug", fixed = TRUE)
+})
+
+test_that("the API serves the search, a card and the lists, each with the notice", {
+  skip_if_not_installed("plumber")
+  rds <- withr::local_tempfile(fileext = ".rds")
+  digestIndexWrite(digestFixture(), rds)
+  withr::local_envvar(STANPUMPR_DIGEST_INDEX = rds)
+  pr <- apiRouter()
+  get <- function(path, query = "") {
+    res <- pr$call(rookRequest("GET", path, query = query))
+    list(status = res$status, body = jsonlite::fromJSON(res$body, simplifyVector = FALSE))
+  }
+  health <- get("/digests/v1/health")
+  expect_equal(health$status, 200)
+  expect_equal(health$body$cards, 3)
+  expect_true(health$body$fullText)
+
+  s <- get("/digests/v1/search", "?q=propofol+zebrafish")
+  expect_equal(s$status, 200)
+  expect_equal(s$body$total, 1)
+  expect_equal(s$body$results[[1]]$card, "PMID_111")
+  expect_equal(unlist(s$body$results[[1]]$drugs), c("propofol", "remifentanil"))
+  expect_equal(s$body$notice, DIGEST_NOTICE)
+  expect_equal(get("/digests/v1/search", "?drug=propofol&kind=other")$body$total, 1)
+  # one result is still an array, and so is one drug
+  one <- get("/digests/v1/search", "?kind=other")$body
+  expect_length(one$results, 1)
+  expect_equal(one$results[[1]]$drugs, list("propofol"))
+
+  odd <- get("/digests/v1/search", "?q=propofol&colour=red")
+  expect_match(unlist(odd$body$warnings), "colour", fixed = TRUE)
+  expect_equal(get("/digests/v1/search", "?limit=0")$status, 400)
+  expect_equal(get("/digests/v1/search", "?limit=1000")$status, 400)
+  expect_equal(get("/digests/v1/search", "?pmid=abc")$status, 400)
+
+  card <- get("/digests/v1/cards/111")
+  expect_equal(card$status, 200)
+  expect_equal(card$body$card, "PMID_111")
+  expect_length(card$body$openQuestions, 2)
+  expect_match(card$body$text, "zebrafish", fixed = TRUE)
+  expect_equal(card$body$notice, DIGEST_NOTICE)
+  expect_equal(get("/digests/v1/cards/PMID_999")$status, 404)
+
+  drugs <- get("/digests/v1/drugs")$body
+  expect_equal(drugs$drugs[[1]], list(drug = "propofol", cards = 2L))
+  kinds <- get("/digests/v1/kinds")$body
+  expect_setequal(vapply(kinds$kinds, function(k) k$kind, ""), c("pk-model", "other", "label"))
+  expect_equal(get("/digests/v1/nothing")$status, 404)
+  # the other APIs are still where they were
+  expect_equal(get("/gas/v1/health")$status, 200)
+})
+
+test_that("a server with no index says so", {
+  skip_if_not_installed("plumber")
+  withr::local_envvar(STANPUMPR_DIGEST_INDEX = "")
+  local_mocked_bindings(digestCatalogPath = function() "")
+  pr <- apiRouter()
+  res <- pr$call(rookRequest("GET", "/digests/v1/search", query = "?q=x"))
+  expect_equal(res$status, 503)
+  health <- pr$call(rookRequest("GET", "/digests/v1/health"))
+  expect_equal(health$status, 200)
+  expect_equal(jsonlite::fromJSON(health$body)$cards, 0)
+})

@@ -659,6 +659,70 @@ dose recommendation.
 
 ---
 
+### The digest cards: `/digests/v1`
+
+A digest is a short evidence card for one paper stanpumpR's models were built
+from or checked against: what was studied, the model and its parameters as
+printed, how they compare with stanpumpR's model, and the questions still
+open. The cards hold facts and paraphrase, never a copy of the paper.
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/digests/v1/search` | Search the cards |
+| `GET` | `/digests/v1/cards/{id}` | One card |
+| `GET` | `/digests/v1/drugs` | The drugs the cards name, with the number of cards for each |
+| `GET` | `/digests/v1/kinds` | The kinds of card and the verification statuses, with their numbers |
+| `GET` | `/digests/v1/health` | Status, the number of cards, whether their text is searchable, and when the index was built |
+
+Every request is a `GET` with no body. Every response is JSON and carries
+`notice`:
+
+> These digests were written by Claude, an AI model made by Anthropic, for the
+> stanpumpR project. We have endeavored to be careful in creating them, but
+> most have not been reviewed by Steven L. Shafer or by another large language
+> model. We cannot guarantee the accuracy of the data extracted from the
+> papers, and we cannot guarantee the accuracy of the original papers either.
+> A digest points to its paper; it does not replace reading it.
+
+**Search parameters**, all optional:
+
+| Parameter | Meaning |
+|---|---|
+| `q` | Words, separated by spaces (at most 10 are used, 200 characters). A card must contain every one; case is ignored. The words are looked for in the citation, title, drugs and identifiers, and in the card's text where `fullText` is true |
+| `drug` | A drug's name as stanpumpR spells it (`propofol`); only cards whose header lists it |
+| `kind` | `pk-model`, `pkpd-model`, `pd-study`, `clinical-trial`, `review`, `label`, `methods`, `guideline`, `meac/analgesia`, `other` (see `/digests/v1/kinds`) |
+| `verification` | How the card's numbers compared with stanpumpR's model: `matches`, `discrepancy`, `partly-verified`, `verified`, or `not-applicable` for a paper no model is built from |
+| `pmid` | A PubMed identifier; that paper's cards (its supplements have cards of their own) |
+| `limit` | Results to return, 1 to 100; 20 by default |
+| `offset` | Results to pass over, for paging; 0 by default |
+
+With no parameter the search returns every card, 20 at a time. An unknown
+parameter is ignored and named in `warnings`.
+
+**The search response**: `notice`, `total` (cards matched), `offset`, `limit`,
+`fullText`, `indexBuilt`, `warnings` and `results`, an array, best match
+first (a word in the title counts most, then the citation, drugs and
+identifiers, then the text; ties in citation order). Each result has `card`
+(its name, such as `PMID_1001354`), `pmid`, `doi`, `citation`, `title`,
+`kind`, `drugs` (an array), `verification`, `openQuestions` (their number),
+`snippet` (the text around the first word found, empty without a `q` or
+without the text) and `url`, the card on GitHub.
+
+**A card**: `{id}` is the card's name, in any case, or a PubMed identifier,
+which gives the paper's own card. The response has the search result's fields
+and `sourceRead` (what of the paper was read), `digestBy`, `checkedAgainst`
+(the stanpumpR commit its comparison was made against), `openQuestions` (an
+array of the questions themselves, each tagged with its kind, such as
+`[source]` or `[decision]`), `openQuestionCount` and `text`, the card's body
+in Markdown. An unknown card is a `404`.
+
+`fullText` is false on a server that holds only the catalog the package ships
+(a local `run_apis()`): the search then reads the citation, title, drugs and
+identifiers only, and a card's `text`, `openQuestions`, `sourceRead`,
+`digestBy` and `checkedAgainst` are null. The catalog is rebuilt weekly, so
+it can be up to a week behind the cards. A server with no index at all
+answers `503`. From R, `digestSearch()` and `digestCard()` do the same.
+
 ## Running the service
 
 The service is part of the stanpumpR R package. Install the package and the

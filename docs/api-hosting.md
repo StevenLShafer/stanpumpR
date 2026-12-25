@@ -146,6 +146,10 @@ A Cloud Build trigger on the repository can run the same `cloudbuild.yaml`
 twenty builds a day; a manual trigger or a nightly one through Cloud
 Scheduler is enough.  Not set up; Shafer's to choose.
 
+The image also holds the digest cards' full index (`/digests/v1`,
+`R/digests.R`), built from `papers/digests` as the image is built, so a new
+deploy is also what brings the service's cards up to date.
+
 ## 5. Afterwards, in the repository
 
 - Done 2026-12-25: all three addresses answered `/health` with the commit

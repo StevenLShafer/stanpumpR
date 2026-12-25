@@ -6,7 +6,8 @@
 renv
 .Rprofile
 renv.lock
-papers
+papers/*
+!papers/digests
 docs
 tests
 tools

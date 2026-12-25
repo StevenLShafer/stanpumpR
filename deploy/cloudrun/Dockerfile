@@ -31,6 +31,13 @@ RUN if [ -n "$COMMIT" ]; then printf 'RemoteSha: %s\n' "$COMMIT" >> DESCRIPTION;
 
 # Cloud Run sends requests to $PORT (8080 unless set otherwise) and runs the
 # container as whatever user it names; an API needs no root.
+# The digest cards' full index (R/digests.R): every card's header, open
+# questions and text, for /digests/v1.  Built here because the cards are not
+# in the installed package.
+RUN Rscript -e 'n <- stanpumpR:::digestIndexWrite("papers/digests", "/srv/digest-index.rds"); cat(n, "digest cards indexed\n"); stopifnot(n > 1000)' \
+    && rm -rf papers
+ENV STANPUMPR_DIGEST_INDEX=/srv/digest-index.rds
+
 RUN useradd --create-home --shell /usr/sbin/nologin api
 USER api
 WORKDIR /home/api

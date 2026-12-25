@@ -1,0 +1,77 @@
+# Rebuild the catalog of digest cards the package ships,
+# inst/extdata/digestIndex.csv (R/digests.R), once a week, and open a pull
+# request when it has changed.
+#
+# Weekly and not with every pull request that adds a card (Steven L. Shafer,
+# 2026-12-25: "Perhaps the indexing should be done only once a week, not on
+# every PR"): cards arrive many times a day, the catalog is a generated file
+# of 2 MB, and a file every card-adding branch rewrote would conflict between
+# them.  So the Help tab's lists of a drug's digests may be up to a week
+# behind the cards.
+#
+# The branch is pushed with the workflow's own token.  The pull request is
+# opened with MY_PAT, because one opened with GITHUB_TOKEN triggers no
+# workflow, so its required check would never run (the reason
+# shiny-pr-1-triage.yaml labels with MY_PAT).  MY_PAT reaches only that step,
+# which runs nothing but `gh`.  Without MY_PAT the branch is still pushed and
+# the run says to open the pull request by hand.
+#
+# Nothing here was run before it merged: a scheduled workflow runs only from
+# the default branch.  Its first run is its test.
+name: digest-index
+
+on:
+  schedule:
+    - cron: '17 9 * * 0'   # Sundays, 09:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: digest-index
+  cancel-in-progress: false
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: r-lib/actions/setup-r@5cc1f0d89c5281319eaa97952fe65a6d55e6f816 #v2
+        with:
+          use-public-rspm: true
+      - name: Rebuild the catalog
+        run: Rscript --vanilla data-raw/digestIndex.R
+      - name: Push the change, if any
+        id: push
+        run: |
+          if git diff --quiet -- inst/extdata/digestIndex.csv; then
+            echo "The catalog is up to date."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B automation/digest-index
+          git add inst/extdata/digestIndex.csv
+          git commit -m "Rebuild the catalog of digest cards (weekly)"
+          git push --force origin automation/digest-index
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+      - name: Open the pull request
+        if: steps.push.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.MY_PAT }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::MY_PAT is not set. The branch automation/digest-index is pushed; open its pull request by hand."
+            exit 0
+          fi
+          open=$(gh pr list --repo "$GITHUB_REPOSITORY" --head automation/digest-index --state open --json number --jq 'length')
+          if [ "$open" != "0" ]; then
+            echo "A pull request for automation/digest-index is already open; it now holds this week's catalog."
+            exit 0
+          fi
+          gh pr create --repo "$GITHUB_REPOSITORY" --base master --head automation/digest-index \
+            --title "Rebuild the catalog of digest cards (weekly)" \
+            --body "The weekly rebuild of \`inst/extdata/digestIndex.csv\` from \`papers/digests\` (\`data-raw/digestIndex.R\`). A generated file: the Help tab's lists of each drug's digests, and the digest search on a server without the cards, read it."

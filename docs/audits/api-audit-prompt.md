@@ -24,6 +24,7 @@ Four HTTP APIs served by one process:
 | TCI | `/tci/v1` | `POST /tci/v1/drugs/{drug}/rate` |
 | Gas engine | `/gas/v1` | `POST /gas/v1/simulate` |
 | Therapeutic drug monitoring | `/tdm/v1` | `POST /tdm/v1/fit` |
+| Digests | `/digests/v1` | `GET /digests/v1/search` |
 
 Base address: **`https://api.stanpumpr.io`**.
 
@@ -144,6 +145,19 @@ Read *Therapeutic drug monitoring: `/tdm/v1`* in the guide first.
 10. **The estimate at its limits.** Levels a thousand times too high or too low. Is the estimate held at a bound, and is that said anywhere?
 11. **The patient.** Every optional patient field the Simulation API documents (`creatinine`, `albumin`, the genotypes, `pregnant`, and the rest): does this endpoint apply each one, or accept and ignore some? Compare `population` here with `/simulate` for a patient with a `creatinine` of 3 on a renally cleared drug.
 12. **Time.** Find the slowest legal request you can and report its time.
+
+## 6a. The digest cards, `/digests/v1`
+
+New, never audited, and present only if `/digests/v1/health` answers (it was added after the first deploy; if it answers 404, say so and skip this section). It serves evidence cards about published papers; it computes nothing. Files: `R/digests.R`, `tests/testthat/test-digests.R`, and the guide's *The digest cards*.
+
+- **Every response carries `notice`**, word for word as the guide prints it. A response without it is a finding.
+- **Search is what the guide says**: every word required, case ignored; `drug`, `kind`, `verification` and `pmid` each narrow it; `total` is the same whatever `limit` and `offset` are; paging through with `offset` returns every card once and none twice.
+- **A card round-trips**: for twenty results of different kinds, fetch `/digests/v1/cards/{card}` and compare its fields with the search result's. Fetch by bare PMID and confirm it is that paper's own card.
+- **The counts agree**: `/drugs` and `/kinds` against searches filtered by the same value, and `/health`'s `cards` against an unfiltered search's `total`.
+- **Hostile input**: very long `q`, a `q` of regular-expression characters (`.*`, `[`, `\`), percent-encoded and non-ASCII text, a parameter given twice, `limit` and `offset` at and past their bounds, a card name with `..`, `/` or `%2F`. Nothing may answer 500, and nothing may return a file's contents that is not a card.
+- **Fidelity**: for ten cards, open the card's `url` on GitHub and compare it with `text` and `openQuestions`. The index may be older than the repository; a card changed since `indexBuilt` is not a finding, a card that differs and was not changed since is.
+
+You are NOT asked to judge whether a card reads its paper correctly; that is another audit, and you do not have the papers.
 
 ## 7. The router, and the two older APIs on it
 

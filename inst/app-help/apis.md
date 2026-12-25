@@ -8,8 +8,9 @@ stanpumpR has four web APIs, so that another program can ask for what the apps c
 | Gas engine | `/gas/v1/simulate` | The inhaled agents, oxygen, carbon dioxide, MAC and saturation, as stanpumpR and GasEngineR compute them, for one run or many |
 | Therapeutic drug monitoring | `/tdm/v1/fit` | The patient's own clearance and volume of one drug from measured concentrations, as TDMEngineR and the Therapeutic Drug Monitoring panel compute them |
 | TCI | `/tci/v1/drugs/{drug}/rate` | The next infusion rate for a target-controlled infusion pump |
+| Digests | `/digests/v1/search` | The evidence cards for the papers stanpumpR's models were built from or checked against, searched by word, drug or kind |
 
-All four are served together by one service.
+All five are served together by one service.
 
 ## The addresses
 
@@ -38,6 +39,11 @@ In the table below `{BASE_URL}` is any of the three addresses, or your own serve
 | `POST` | `{BASE_URL}/tdm/v1/fit` | Fit one drug to measured concentrations |
 | `GET` | `{BASE_URL}/tdm/v1/drugs` | The drugs, their dose units and concentration units |
 | `GET` | `{BASE_URL}/tdm/v1/health` | Is the TDM API running |
+| `GET` | `{BASE_URL}/digests/v1/search?q=...` | Search the digest cards |
+| `GET` | `{BASE_URL}/digests/v1/cards/{id}` | One card, by its name or its paper's PubMed identifier |
+| `GET` | `{BASE_URL}/digests/v1/drugs` | The drugs the cards name, with the number of cards for each |
+| `GET` | `{BASE_URL}/digests/v1/kinds` | The kinds of card and the verification statuses, with their numbers |
+| `GET` | `{BASE_URL}/digests/v1/health` | Is the digest API running, and how many cards it holds |
 | `POST` | `{BASE_URL}/tci/v1/drugs/{drug}/rate` | The next rate for a TCI pump |
 | `GET` | `{BASE_URL}/tci/v1/drugs/{drug}/model` | The drug's model for a patient |
 | `GET` | `{BASE_URL}/tci/v1/drugs` | The drugs the TCI API takes |
@@ -106,3 +112,20 @@ R users do not need the web service: `apiSimulate()`, `apiGasSimulate()` and `ap
 ## Intended use
 
 The APIs return what the apps show: predictions from published models, for teaching, research and to facilitate perioperative patient care. They do not control drug delivery and have not been reviewed or cleared by any regulatory agency. How a prediction applies to a patient is a matter of clinical judgement.
+
+## The digests
+
+A digest is a short evidence card for one paper: what was studied, the model and its parameters as the paper prints them, how they compare with stanpumpR's own model, and any question still open. There are several thousand, one for each paper stanpumpR's models were built from or checked against. They hold facts and paraphrase, never a copy of the paper.
+
+```
+curl "{BASE_URL}/digests/v1/search?q=clearance+obesity&drug=propofol&kind=pk-model"
+curl "{BASE_URL}/digests/v1/cards/1001354"
+```
+
+A search returns the cards that contain every word, best match first, each with its citation, drugs, kind, verification status, number of open questions, a snippet and a link to the card. `drug`, `kind`, `verification` and `pmid` narrow it; `limit` (up to 100) and `offset` page through it. A card comes back whole, open questions included.
+
+Every response carries this notice:
+
+> These digests were written by Claude, an AI model made by Anthropic, for the stanpumpR project. We have endeavored to be careful in creating them, but most have not been reviewed by Steven L. Shafer or by another large language model. We cannot guarantee the accuracy of the data extracted from the papers, and we cannot guarantee the accuracy of the original papers either. A digest points to its paper; it does not replace reading it.
+
+Each drug's page in this Help tab lists the digests that name it, under *Papers read for this drug*. That list is rebuilt weekly.
