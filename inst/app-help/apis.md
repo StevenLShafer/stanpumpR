@@ -1,6 +1,6 @@
 ## What they are
 
-stanpumpR has four web APIs, so that another program can ask for what the apps compute without using a browser. Each takes a request as JSON and returns JSON. None needs a patient identifier, and the server keeps nothing between requests.
+stanpumpR has five web APIs, so that another program can ask for what the apps compute without using a browser. Each takes a request as JSON and returns JSON. None needs a patient identifier, and the server keeps nothing between requests.
 
 | API | Path | What it returns |
 |---|---|---|
@@ -14,7 +14,7 @@ All five are served together by one service.
 
 ## The addresses
 
-The service has three addresses, one beside each app. Every one of them serves all four APIs, so a program may use whichever it was given:
+The service has three addresses, one beside each app. Every one of them serves all five APIs, so a program may use whichever it was given:
 
 | Address | Beside | Its own API |
 |---|---|---|
@@ -103,7 +103,7 @@ The service is part of the stanpumpR R package. With the package and the `plumbe
 stanpumpR::run_apis(host = "127.0.0.1", port = 8000)
 ```
 
-serves all four at `http://127.0.0.1:8000`. Before exposing it to other machines, put it behind TLS and authentication. The public service runs the same router in a container on Google Cloud Run, built from `deploy/cloudrun/Dockerfile` in the repository; any host that runs a container can serve it the same way. (Posit Connect Cloud, where the three apps run, publishes no R content but Shiny apps, so it cannot host an API.)
+serves all five at `http://127.0.0.1:8000`. Before exposing it to other machines, put it behind TLS and authentication. The public service runs the same router in a container on Google Cloud Run, built from `deploy/cloudrun/Dockerfile` in the repository; any host that runs a container can serve it the same way. (Posit Connect Cloud, where the three apps run, publishes no R content but Shiny apps, so it cannot host an API.)
 
 ## From R
 

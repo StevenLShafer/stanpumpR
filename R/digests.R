@@ -153,7 +153,15 @@ digestIndexWrite <- function(dir, path)
 digestCatalogWrite <- function(dir, path)
 {
   catalog <- digestIndexBuild(dir)$catalog
-  utils::write.csv(catalog, path, row.names = FALSE, fileEncoding = "UTF-8")
+  # written as UTF-8 bytes whatever the locale: write.csv() in a C locale (a
+  # CI runner, Rscript --vanilla in a container) writes an accented letter
+  # as "<U+00ED>", which the help page then showed in authors' names
+  quote <- function(x) paste0('"', gsub('"', '""', enc2utf8(as.character(x)), fixed = TRUE), '"')
+  lines <- c(paste(quote(names(catalog)), collapse = ","),
+             do.call(paste, c(lapply(catalog, quote), sep = ",")))
+  con <- file(path, open = "wb")
+  on.exit(close(con))
+  writeLines(lines, con, sep = "\n", useBytes = TRUE)
   invisible(nrow(catalog))
 }
 

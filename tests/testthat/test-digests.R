@@ -93,6 +93,21 @@ test_that("the catalog alone finds a card by its header and not by its text", {
   expect_equal(card$openQuestionCount, 2L)
 })
 
+test_that("the catalog keeps an accented letter in any locale", {
+  dir <- withr::local_tempdir()
+  writeLines(enc2utf8(c("---", "pmid: 5", 'citation: "Mu\u00f1oz-Garc\u00eda J. A \"quoted\" title."',
+                        "kind: review", "drugs: [propofol]", "verification: not-applicable",
+                        "---", "# Mu\u00f1oz 2020")),
+             file.path(dir, "PMID_5.md"), useBytes = TRUE)
+  csv <- withr::local_tempfile(fileext = ".csv")
+  withr::with_locale(c(LC_CTYPE = "C"), digestCatalogWrite(dir, csv))
+  raw <- readLines(csv, encoding = "UTF-8", warn = FALSE)
+  expect_false(any(grepl("<U+", raw, fixed = TRUE)))
+  index <- digestIndex(path = "", catalogPath = csv)
+  expect_equal(index$catalog$citation, "Mu\u00f1oz-Garc\u00eda J. A \"quoted\" title.")
+  expect_equal(index$catalog$title, "Mu\u00f1oz 2020")
+})
+
 test_that("a card is found by its name in any case or by its paper's PMID", {
   index <- digestIndexPrepare(digestIndexBuild(digestFixture()))
   expect_equal(digestCard("pmid_111_MMC1", index)$card, "PMID_111_mmc1")
