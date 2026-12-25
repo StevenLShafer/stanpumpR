@@ -67,8 +67,14 @@ test_that("the gas API refuses what it cannot run", {
           "units of sevoflurane")
   refused(apiTestGasRequest(runs = list(list(bogus = 1))), "bogus")
   refused(apiTestGasRequest(settings = list(lambda_blood.sevoflurane = 1)), "settings")
-  refused(apiTestGasRequest(duration = 60, runs = rep(list(list(temperature = 36)), 30)),
-          "run-minutes")
+  # the work is counted in the engine's steps, 600 a run at the default
+  # step whatever the duration: 30 one-minute runs are 18,000
+  refused(apiTestGasRequest(duration = 1, runs = rep(list(list(temperature = 36)), 30)),
+          "steps of the gas engine")
+  refused(apiTestGasRequest(settings = list(step = 0)), "step")
+  stopped <- apiTestGasDoses
+  stopped[[3]]$stopTime <- 5
+  refused(apiTestGasRequest(doses = stopped), "stopTime")
   refused(apiTestGasRequest(parameters = list(Q_cardiac = -1)), "Q_cardiac", 422L)
 })
 
@@ -170,4 +176,55 @@ test_that("one router serves every API, from the repository's own entry point to
   text <- readLines(entry)
   expect_true(any(grepl("stanpumpR::apiRouter(pr)", text, fixed = TRUE)))
   expect_true(any(grepl("@plumber", text, fixed = TRUE)))
+})
+
+# Devin's review of PR 1421, each finding reproduced before it was fixed.
+
+test_that("a step given buys more runs, by the engine's own count", {
+  # 30 runs of 10 minutes at a step of 1 minute are 300 steps
+  out <- apiGasSimulate(asRequest(apiTestGasRequest(
+    settings = list(step = 1), output = list(times = list(10)),
+    runs = rep(list(list(temperature = 36)), 30))))
+  expect_equal(out$meta$runs, 30)
+  expect_equal(nrow(out$errors), 0)
+})
+
+test_that("a gas run is run to its duration whichever times are read", {
+  short <- apiGasSimulate(asRequest(apiTestGasRequest(duration = 40, output = list(times = list(5, 10)))))
+  whole <- apiGasSimulate(asRequest(apiTestGasRequest(duration = 40, output = list(times = list(5, 10, 40)))))
+  expect_equal(short$timeseries$Time, c(5, 10))
+  for (k in setdiff(names(short$timeseries), "run"))
+    expect_identical(short$timeseries[[k]], whole$timeseries[[k]][1:2], info = k)
+})
+
+test_that("the TDM API refuses a dose field it does not read", {
+  request <- tdmTestRequest()
+  request$doses[[1]]$stopTime <- 1
+  e <- tryCatch(apiTdmFit(asRequest(request)), error = function(e) e)
+  expect_s3_class(e, "stanpumpr_api_error")
+  expect_match(conditionMessage(e), "stopTime")
+})
+
+test_that("the TDM API's curves carry carbamazepine's autoinduction, as the fit does", {
+  request <- list(
+    patient = apiTestPatient, duration = 14, timeUnit = "days", output = list(interval = 1),
+    doses = list(list(Drug = "carbamazepine", Time = 0, Dose = 200, Units = "mg PO bid")))
+  out <- suppressMessages(apiTdmFit(asRequest(request)))
+  induced <- suppressMessages(apiSimulate(asRequest(request)))
+  plain <- suppressMessages(apiSimulate(asRequest(c(
+    request, list(options = list(antiseizureInteractions = FALSE))))))
+  own <- function(x) x$timeseries$Plasma[x$timeseries$Drug == "carbamazepine"]
+  expect_equal(own(out), own(induced), tolerance = 1e-8)
+  expect_gt(max(abs(own(induced) - own(plain)) / max(own(plain))), 0.02)
+})
+
+test_that("the body limit is 1 MB everywhere but the TCI API", {
+  skip_if_not_installed("plumber")
+  pr <- apiRouter()
+  big <- paste0('{"pad": "', strrep("x", 1.2e6), '"}')
+  for (path in c("/gas/v1/simulate", "/tdm/v1/fit", "/simulate"))
+    expect_equal(pr$call(rookRequest("POST", path, big))$status, 413L, info = path)
+  # a pump's long history reaches the TCI API, which answers for itself
+  expect_false(pr$call(rookRequest("POST", "/tci/v1/drugs/propofol/rate", big))$status == 413L)
+  expect_equal(plumber::options_plumber()$plumber.maxRequestSize, TCI_API_MAX_BODY_BYTES)
 })

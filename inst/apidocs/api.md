@@ -583,7 +583,14 @@ shunt, carbon dioxide and the oxygen stores as the app has them.
   `MAC40`, named `"<coefficient>.<gas>"`. `GET /gas/v1/parameters` lists them.
 - `runs` is an array of objects, each holding the parameters and settings of
   one run, which take the place of the request's own. Without it there is one
-  run. A request may ask for 500 runs and 1,500 run-minutes (runs × duration).
+  run. A request may ask for 500 runs, and for 15,000 steps of the engine over
+  all of them: a run takes `duration` ÷ `step` steps, and 600 where no `step`
+  is given, whatever its duration. So 25 runs at the default step, or 250
+  one-hour runs at a `step` of 1 minute, which differs from the default by
+  under 0.1%.
+- Every run is run to `duration`, whichever times are read, so a value does
+  not depend on which other times were asked for.
+- A field in a `doses` row other than Drug, Time, Dose and Units is refused.
 
 The response has `meta`, `patient`, `doses`, `timeseries`, `errors` and
 `warnings`. `timeseries` has one row per run and time: `run`, `Time`, each
@@ -625,7 +632,8 @@ multiples of the published model's, at normal physiology.
 
 - `patient`, `doses`, `duration`, `timeUnit` and `output` are the
   [simulation request's](#the-request), with `doses` of one drug and
-  `duration` of at most 365 days.
+  `duration` of at most 365 days. A field in a `doses` row other than Drug,
+  Time, Dose and Units is refused (there is no `options.unknownDoseFields`).
 - `levels` are the measured concentrations, in the units the drug is plotted
   in (`drug.ConcentrationUnits` in the response; the INR for warfarin), at
   times in `timeUnit`. A level at or before the first dose, or after

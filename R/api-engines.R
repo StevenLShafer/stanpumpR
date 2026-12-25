@@ -28,13 +28,25 @@
 GAS_API_VERSION <- "1"
 TDM_API_VERSION <- "1"
 
-# The gas engine's bounds.  An hour of one run is about 1.5 s at the default
-# step (R/gasEngineApi.R), and a worker answers one request at a time, so the
-# work one request may ask for is bounded in run-minutes: 1,500 is about 40 s.
+# The gas engine's bounds.  A worker answers one request at a time, so the
+# work one request may ask for is bounded, and in the engine's own STEPS, not
+# in minutes: a run takes about duration / step of them, and with no `step`
+# given the engine takes about 600 whatever the duration (its step is the
+# duration over its resolution), so a one-minute run costs what an hour's
+# does, about 1.5 s here.  15,000 steps is 25 runs at the default step, about
+# 40 s, or 250 one-hour runs at a step of 1 minute.  (Until Devin's review of
+# PR 1421 the bound was run-minutes, which let 500 one-minute runs, some
+# twelve minutes of one worker, through.)
 GAS_API_MAX_MINUTES <- 720         # GasEngineR's own 12 hours
 GAS_API_MAX_RUNS <- 500L
-GAS_API_MAX_RUN_MINUTES <- 1500
+GAS_API_MAX_STEPS <- 15000
+GAS_API_DEFAULT_STEPS <- 600       # advanceClosedFormGas(resolution = 601)
 GAS_API_MAX_TIMES <- 2000L
+# A body over this is refused: a dose table of at most MAX_DOSE_ROWS rows is
+# far smaller.  The TCI API's own bound is its 20,000 history events
+# (TCI_API_MAX_HISTORY), which at about 150 bytes each need more room.
+API_MAX_BODY_BYTES <- 1e6
+TCI_API_MAX_BODY_BYTES <- 8e6
 
 GAS_API_REQUEST_FIELDS <- c("patient", "doses", "duration", "output", "settings",
                             "parameters", "runs")
@@ -78,9 +90,25 @@ apiGasCatalog <- function(drugDefaults = getDrugDefaultsGlobal())
   out[order(tolower(out$Drug), method = "radix"), , drop = FALSE]
 }
 
+# A dose-row field the service does not read (a "stopTime" on an infusion)
+# would vanish while the client believes it took effect, and change the
+# regimen run, so it is refused, as the Simulation API refuses it by default
+# (Devin's review of PR 1421: the TDM fit ran an infusion on past its
+# "stopTime").
+apiRefuseUnknownDoseFields <- function(doses)
+{
+  unknown <- apiUnknownFields(apiTableFields(doses), API_DOSE_FIELDS, "`doses`")
+  if (!is.null(unknown))
+    apiError(sub(" ignored: ", " refused: ", unknown, fixed = TRUE),
+             " The service reads only Drug, Time, Dose and Units (an infusion or a setting is ",
+             "stopped by a row of 0). Remove the field.")
+  invisible(NULL)
+}
+
 # The gas rows of a request, times in minutes
 apiGasDoses <- function(doses, maximum)
 {
+  apiRefuseUnknownDoseFields(doses)
   DT <- apiTable(doses, "`doses`", API_DOSE_FIELDS)
   if (nrow(DT) == 0) apiError("`doses` is empty: give at least a ventilation row and a fresh gas.")
   if (nrow(DT) > MAX_DOSE_ROWS) apiError("`doses` has more than ", MAX_DOSE_ROWS, " rows.")
@@ -179,10 +207,6 @@ apiGasSimulate <- function(request)
   if (length(runs) == 0) runs <- list(list())
   if (length(runs) > GAS_API_MAX_RUNS)
     apiError("`runs` has ", length(runs), " runs; ", GAS_API_MAX_RUNS, " at most.")
-  if (length(runs) * maximum > GAS_API_MAX_RUN_MINUTES)
-    apiError("The request asks for ", length(runs), " runs of ", maximum, " minutes, ",
-             length(runs) * maximum, " run-minutes; ", GAS_API_MAX_RUN_MINUTES,
-             " at most in one request. Send fewer runs, or a shorter `duration`.")
   runs <- lapply(seq_along(runs), function(i)
     apiGasNumbers(runs[[i]], paste0("runs[", i, "]"), c(parameterNames, GAS_API_SETTINGS)))
 
@@ -191,9 +215,27 @@ apiGasSimulate <- function(request)
   # any run has it, so a run that lacks it is run alone below.
   base <- c(settings, parameters)
   rows <- lapply(runs, function(r) utils::modifyList(base, r))
+  # the work, in the engine's steps, before any run is started
+  steps <- vapply(rows, function(r) {
+    step <- r[["step"]]
+    if (is.null(step)) return(GAS_API_DEFAULT_STEPS)
+    if (!is.finite(step) || step <= 0) apiError("`step` must be above 0 (minutes).")
+    maximum / step
+  }, numeric(1))
+  if (sum(steps) > GAS_API_MAX_STEPS)
+    apiError("The request asks for about ", format(round(sum(steps)), big.mark = ","),
+             " steps of the gas engine over ", length(rows), " runs (a run takes `duration` / ",
+             "`step` of them, ", GAS_API_DEFAULT_STEPS, " where no `step` is given); ",
+             format(GAS_API_MAX_STEPS, big.mark = ","), " at most in one request. Send fewer ",
+             "runs, or give a larger `settings.step`.")
   fixed <- list(weight = patient$weight, age = patient$age, height = patient$height,
                 sex = patient$sex, adjustToFFM = patient$adjustToFFM)
 
+  # Every run is run to `duration`, whatever times are read: the batch runs
+  # to its last time and the engine's default step follows the run's length,
+  # so times that stopped short gave other values at the times they shared
+  # (Devin's review of PR 1421).  The end is read too and then left out.
+  runTimes <- sort(unique(c(times, maximum)))
   errors <- list()
   series <- lapply(seq_along(rows), function(i) {
     r <- rows[[i]]
@@ -204,16 +246,16 @@ apiGasSimulate <- function(request)
       one <- data.frame(weight = fixed$weight)
       extra <- fixed[setdiff(names(fixed), "weight")]
     } else extra <- fixed
-    out <- tryCatch(do.call(simulateGasesBatch, c(list(DT, one, times), extra)),
+    out <- tryCatch(do.call(simulateGasesBatch, c(list(DT, one, runTimes), extra)),
                     error = function(e) {
                       errors[[as.character(i)]] <<- conditionMessage(e)
                       NULL
                     })
     failed <- attr(out, "errors")
     if (length(failed)) errors[[as.character(i)]] <<- failed[[1]]
-    if (is.null(out)) out <- data.frame(run = i, Time = times)
+    if (is.null(out)) out <- data.frame(run = i, Time = runTimes)
     out$run <- i
-    out
+    out[out$Time %in% times, , drop = FALSE]
   })
   if (length(errors) == length(rows))
     apiError("The gas engine could not run the request: ", errors[[1]], status = 422L)
@@ -223,8 +265,7 @@ apiGasSimulate <- function(request)
   warnings <- as.character(c(
     apiUnknownFields(request, GAS_API_REQUEST_FIELDS, "the request"),
     apiUnknownFields(rawPatient, GAS_API_PATIENT_FIELDS, "`patient`"),
-    apiUnknownFields(output, GAS_API_OUTPUT_FIELDS, "`output`"),
-    apiUnknownFields(apiTableFields(apiField(request, "doses")), API_DOSE_FIELDS, "`doses`")))
+    apiUnknownFields(output, GAS_API_OUTPUT_FIELDS, "`output`")))
   if (any(DT$Time > maximum))
     warnings <- c(warnings, "Settings after the end of the run are ignored.")
 
@@ -291,6 +332,7 @@ apiTdmFit <- function(request)
 
   rawPatient <- apiField(request, "patient")
   patient <- apiPatient(rawPatient)
+  apiRefuseUnknownDoseFields(apiField(request, "doses"))
   DT <- apiDoses(apiField(request, "doses"), unit, maximum, allowIllicit = FALSE)
   drug <- unique(DT$Drug)
   if (length(drug) != 1)
@@ -346,9 +388,14 @@ apiTdmFit <- function(request)
     fit <- tdmEngineFit(drug, apiTdmPatient(patient), DT, ET = NULL, observations = levels,
                         pkVariability = pkCV, volumeVariability = volumeCV,
                         residualVariability = residualCV, maximum = maximum)
+    # with the antiseizure interactions on, as the fit has them
+    # (tdmEngineFit()): one drug has no interacting partner, but
+    # carbamazepine induces its own clearance, and the curves returned beside
+    # an estimate must be the model that estimate was fitted on (Devin's
+    # review of PR 1421)
     simulate <- function(entries)
       withOutputTimes(at, processdoseTable(DT, noEvents, drawnDrugEntries(entries, drug),
-                                           maximum, FALSE))
+                                           maximum, FALSE, antiseizureInteractions = TRUE))
     list(fit = fit, individual = simulate(fit$drugs), population = simulate(fit$priors))
   }
   done <- withCallingHandlers(
@@ -527,10 +574,24 @@ apiRouter <- function(router = NULL, docs = FALSE)
 {
   if (!requireNamespace("plumber", quietly = TRUE))
     stop('The APIs need the plumber package: install.packages("plumber")')
-  # A request is a dose table of at most MAX_DOSE_ROWS rows, or a pump's
-  # delivery history: 1 MB is ample.
-  plumber::options_plumber(maxRequestSize = 1e6)
   if (is.null(router)) router <- plumber::pr()
+  # The body's size: the transport takes what the TCI API's longest history
+  # needs, and every other path keeps the Simulation API's 1 MB (a filter,
+  # since plumber's own limit is one number for the whole process and is
+  # applied before routing; Devin's review of PR 1421: at 1 MB a pump's
+  # documented history of 20,000 events was refused before the TCI API saw it)
+  router <- plumber::pr_filter(router, "bodySize", function(req, res) {
+    bytes <- suppressWarnings(as.numeric(req$CONTENT_LENGTH))
+    if (length(bytes) != 1 || is.na(bytes)) bytes <- length(req$bodyRaw)
+    tci <- startsWith(as.character(req$PATH_INFO), "/tci/")
+    if (!tci && isTRUE(bytes > API_MAX_BODY_BYTES)) {
+      res$status <- 413L
+      res$setHeader("Content-Type", "application/json")
+      res$body <- apiEngineJson(list(error = "The request body is over 1 MB."))
+      return(res)
+    }
+    plumber::forward()
+  })
   router <- plumber::pr_hook(router, "preroute", function(req) {
     req$tciApiReceivedAt <- Sys.time()
     invisible(NULL)
@@ -542,6 +603,9 @@ apiRouter <- function(router = NULL, docs = FALSE)
   # API's own 404
   router <- plumber::pr_mount(router, "/",
                               plumber::pr(system.file("plumber", "plumber.R", package = "stanpumpR")))
+  # after the Simulation API's file, which sets its own 1 MB for a service
+  # hosted from that file alone
+  plumber::options_plumber(maxRequestSize = TCI_API_MAX_BODY_BYTES)
   plumber::pr_set_docs(router, docs)
 }
 
