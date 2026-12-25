@@ -512,3 +512,68 @@ test_that("the sirolimus trough teaching scenario gives the numbers its page quo
     expect_match(nextLevel, "predicts 16.2 ng/ml", fixed = TRUE)
   })
 })
+
+test_that("the everolimus trough teaching scenario gives the numbers its page quotes", {
+  # inst/app-help/scenarios/everolimus-trough-guided.md quotes these.
+  # Everolimus is the twice-daily trough case and the mirror of sirolimus: the
+  # patient is on reduced-exposure cyclosporine, which the oncology library
+  # model does not carry, so the fit comes back at about 0.6x and the dose is
+  # lowered.
+  oldConfig <- .sprglobals$config
+  .sprglobals$config <- DEFAULT_CONFIG
+  on.exit(.sprglobals$config <- oldConfig)
+  s <- helpScenarioById("everolimus-trough-guided")
+  expect_length(helpScenarioCheck(s), 0)
+  p <- s$patient
+  table <- doseTableInit
+  n <- nrow(s$doses)
+  table[seq_len(n), ] <- list(s$doses$Drug, as.character(s$doses$Time / day),
+                              as.character(s$doses$Dose), s$doses$Units)
+  table[-seq_len(n), ] <- list("", "", "", "")
+  levels <- function(seq)
+    list(rows = c(Map(function(t, c) list("everolimus", as.character(t / day), as.character(c)),
+                      s$measurements$Time, s$measurements$Concentration), list(list("", "", ""))),
+         tag = "days/relative", seq = seq)
+  text <- function(html) gsub("[[:space:]]+", " ", gsub("<[^>]+>", " ", as.character(html)))
+  shiny::testServer(app_server, {
+    session$setInputs(timeUnits = "days", timeMode = "relative", referenceTime = "08:00",
+                      maximum = as.character(s$options$maximum), plotWidth = 800,
+                      yaxisHeight = 200, plasmaLinetype = "solid", effectsiteLinetype = "blank",
+                      weight = p$weight, weightUnit = "1", height = p$height, heightUnit = "1",
+                      age = p$age, ageUnit = "1", sex = p$sex,
+                      showThreshold = FALSE, normalization = "none", typical = "Range", logY = FALSE)
+    setDoseTable(table, timeFormat("days", "relative"))
+    session$flushReact()
+    session$setInputs(bayesTable = levels(1))
+    session$elapse(6000)
+
+    # The cyclosporine interaction shows up as a slower fitted clearance
+    f <- bayesUpdate()$fits$everolimus
+    expect_equal(c(f$clearance, f$volume), c(0.566, 0.933), tolerance = 0.01)
+
+    # The page's entries: the trough targeted from the drawn range (3-8)
+    session$setInputs(tdmScheduleOpen = sample(1e6, 1), tdmScheduleDrug = "everolimus")
+    session$setInputs(tdmScheduleStart = "7", tdmScheduleUnits = "mg PO bid",
+                      tdmScheduleLevels = tdmScheduleLevelIndex(7 * day),
+                      tdmScheduleMaintenance = "7", tdmScheduleMetric = "trough",
+                      tdmScheduleAfter = "", tdmScheduleAucFrom = "0",
+                      tdmScheduleTarget = "5.5", tdmScheduleLower = "3", tdmScheduleUpper = "8",
+                      tdmScheduleReachBy = "7", tdmScheduleHoldTo = "28",
+                      tdmScheduleStep = "0.25", tdmScheduleMax = "",
+                      tdmScheduleCourse = FALSE, tdmScheduleNextLevel = FALSE)
+    session$setInputs(tdmScheduleSuggest = sample(1e6, 1))
+    result <- text(output$tdmScheduleResult$html)
+    # One dose, lowered from 1 to 0.75 mg twice a day; the trough held in band
+    expect_match(result, "From 7: 0.75 mg PO bid From the reach-by", fixed = TRUE)
+    expect_match(result, "the trough before each dose is in the band 100% of the time", fixed = TRUE)
+    expect_match(result, "its highest is 7.01 ng/ml", fixed = TRUE)
+
+    # The next level is a trough drawn on day 13, before the dose can next
+    # change at day 14, predicting about 6 ng/mL
+    session$setInputs(tdmScheduleNextLevel = TRUE)
+    nextLevel <- text(output$tdmScheduleNextLevelText$html)
+    expect_match(nextLevel, "just before the dose at 13", fixed = TRUE)
+    expect_match(nextLevel, "before the dose can next change, at 14", fixed = TRUE)
+    expect_match(nextLevel, "predicts 6.34 ng/ml", fixed = TRUE)
+  })
+})

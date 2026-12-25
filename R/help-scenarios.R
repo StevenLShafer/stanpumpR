@@ -1447,6 +1447,31 @@ helpScenarioDefinitions <- function() {
       timeUnits = "days", maximum = 28 * MINS_PER_DAY,
       plasmaLinetype = "solid", effectsiteLinetype = "blank"
     ),
+    # Everolimus after a kidney transplant, dosed to a whole-blood trough: the
+    # twice-daily member of the trough-guided set, and the mirror of the
+    # sirolimus case.  The patient is on reduced-exposure cyclosporine (the
+    # Zortress 3-8 ng/mL band's own population), and cyclosporine inhibits
+    # everolimus's clearance -- so the oncology (no-CNI) library model fits at
+    # about 0.6x, the measured trough comes back above the band, and the dose
+    # is lowered.
+    # (Claude Code, 2026-12-25, at the request of Steven L. Shafer.)
+    helpScenario(
+      "everolimus-trough-guided",
+      "Everolimus: dosing to the trough after a transplant",
+      "Therapeutic drug monitoring",
+      "A 50-year-old man, a kidney-transplant recipient on reduced-exposure cyclosporine, takes everolimus 1 mg twice a day (`mg PO bid`). Cyclosporine inhibits everolimus's clearance and raises its exposure about 1.7-fold, so a transplant patient clears it about 0.6 times the library's oncology (no-cyclosporine) model; this is the mirror of the sirolimus case, where cyclosporine had been withdrawn. A week after the dose was set his whole-blood trough is 9.5 ng/mL, above the 3 to 8 ng/mL band the Zortress label gives for a patient on reduced-exposure cyclosporine. The fit reads that one trough as a clearance about 0.57 times the model's -- close to the 0.6 the label implies for cyclosporine. Suggest a schedule, with the target read as the trough before each dose, lowers the dose to 0.75 mg twice a day, holding the trough in the band.",
+      age = 50, weight = 70, height = 175, sex = SEX_MALE,
+      doses = helpDoses(
+        c("everolimus", 0, 1, "mg PO bid")
+      ),
+      # One whole-blood trough, drawn ~12 h after the previous dose on day 7,
+      # as everolimus is monitored (a single C0)
+      measurements = helpMeasurements(
+        c("everolimus", 7 * MINS_PER_DAY - 1, 9.5)
+      ),
+      timeUnits = "days", maximum = 28 * MINS_PER_DAY,
+      plasmaLinetype = "solid", effectsiteLinetype = "blank"
+    ),
     # The two European vitamin-K antagonists (Verstuyft 2012) begun together, to
     # show how different their INR time courses are: fluindione accumulates
     # slowly to a sustained INR while acenocoumarol, which clears fast, swings
