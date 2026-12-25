@@ -136,10 +136,16 @@ Two limits of the liver slider matter for the chemotherapy drugs.
 ## The kidneys
 
 **Renal function** scales only the renal share of a drug's clearance. Each drug's clearance is split into a renal
-share, a hepatic share, and the rest. The rest is elimination outside the liver
-and kidneys, such as plasma and tissue esterases (remifentanil) and Hofmann
-elimination (cisatracurium), and no organ slider changes it (body temperature
-does: see below). Setting renal function
+share, a hepatic share, and the rest, which the table at the foot of this page
+gives as a column of its own. The rest is the share no organ slider changes,
+and a drug's can be there for either of two reasons. It may be genuinely
+elsewhere: plasma and tissue esterases (remifentanil, all of whose clearance is
+in it), or Hofmann elimination (cisatracurium). Or the source may not let it be
+attributed -- a label that does not quantify biliary excretion (piperacillin),
+one that reports a renal loss it does not separate from the share already
+counted (mannitol), or a clearance above hepatic blood flow, which leaves no
+extraction ratio to compute (labetalol, daunorubicin, oxymorphone). Body
+temperature changes the rest either way (see below). Setting renal function
 to 0.1 removes 90% of the renal share and nothing else.
 
 Some drugs are **metabolized** by the kidney, not just filtered. Propofol is

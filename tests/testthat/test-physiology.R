@@ -1669,3 +1669,56 @@ test_that("fever reaches 38 C, one degree extrapolated, and no further", {
   tip <- gsub("\\s+", " ", as.character(physiologyPanel()))
   expect_match(tip, "enzymatic action starts to fail, which cannot be extrapolated", fixed = TRUE)
 })
+
+test_that("the help table gives the rest as its own computed column (2026-12-25)", {
+  # Steven L. Shafer, 2026-12-25: "Add the remainder column to the help table."
+  md <- strsplit(helpPhysiologyTableMarkdown(), "\n")[[1]]
+  expect_match(md[1], "| Renal share | Hepatic share | The rest | Extraction ratio |",
+               fixed = TRUE)
+  # Every row has the header's number of columns
+  pipes <- vapply(md[grepl("^\\|", md)],
+                  function(l) lengths(regmatches(l, gregexpr("|", l, fixed = TRUE))),
+                  integer(1))
+  expect_equal(length(unique(pipes)), 1L)
+
+  tab <- physiologyTable()
+  cellOf <- function(drug, n) {
+    row <- md[grepl(paste0("[", drug, "](help:drugs/"), md, fixed = TRUE)]
+    expect_length(row, 1L)
+    trimws(strsplit(row, "|", fixed = TRUE)[[1]][n + 1L])
+  }
+
+  # It is 1 - renal - hepatic, never a stored fourth number, so it cannot
+  # disagree with the two shares the sliders actually use
+  for (d in c("remifentanil", "cisatracurium", "mannitol", "piperacillin",
+              "propofol", "oxymorphone", "labetalol", "daunorubicin")) {
+    r <- tab[tab$drug == d, ]
+    # trimws because formatC right-justifies: formatC(1, digits = 2,
+    # format = "fg") is "  1", and the markdown cell is read trimmed
+    expect_equal(cellOf(d, 4),
+                 trimws(formatC(1 - r$fraction_renal - r$fraction_hepatic,
+                                digits = 2, format = "fg")),
+                 info = d)
+  }
+
+  # remifentanil's clearance is wholly in the rest, which is the row the
+  # column exists for: before it, two zeros were all a reader saw
+  expect_equal(cellOf("remifentanil", 4), "1")
+  # alfentanil's 1 - 0.003 - 0.997 is -1.1e-16 in binary: it must print as 0
+  expect_equal(cellOf("alfentanil", 4), "0")
+  # A row with no shares read yet leaves the cell em-dashed, not "NA"
+  pending <- tab$drug[is.na(tab$fraction_renal) | is.na(tab$fraction_hepatic)]
+  for (d in pending) expect_equal(cellOf(d, 4), "\u2014", info = d)
+
+  # A source a row does not have is left out of Sources, not printed as "NA"
+  expect_false(any(grepl("; NA;", md, fixed = TRUE) |
+                   grepl("; NA |", md, fixed = TRUE)))
+
+  # The page defines the rest as the share no organ slider changes, and does
+  # not claim it is always outside the liver and kidneys: mannitol's leaves in
+  # the urine later and piperacillin's is biliary
+  page <- paste(readLines(system.file("app-help", "models", "physiology.md",
+                                      package = "stanpumpR")), collapse = " ")
+  expect_match(page, "the share no organ slider changes", fixed = TRUE)
+  expect_false(grepl("The rest is elimination outside the liver", page, fixed = TRUE))
+})
