@@ -678,6 +678,7 @@ apiRouter <- function(router = NULL, docs = FALSE)
   router <- plumber::pr_mount(router, "/tci/v1", tciApiMounted())
   router <- plumber::pr_mount(router, "/gas/v1", gasApiRouter())
   router <- plumber::pr_mount(router, "/tdm/v1", tdmApiRouter())
+  router <- plumber::pr_mount(router, "/digests/v1", digestApiRouter())
   # last, so the three prefixes above are matched before the Simulation
   # API's own 404
   router <- plumber::pr_mount(router, "/",

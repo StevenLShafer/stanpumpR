@@ -146,10 +146,18 @@ A Cloud Build trigger on the repository can run the same `cloudbuild.yaml`
 twenty builds a day; a manual trigger or a nightly one through Cloud
 Scheduler is enough.  Not set up; Shafer's to choose.
 
+The image also holds the digest cards' full index (`/digests/v1`,
+`R/digests.R`), built from `papers/digests` as the image is built, so a new
+deploy is also what brings the service's cards up to date.
+
 ## 5. Afterwards, in the repository
 
-- Remove "These addresses are being set up" from `inst/app-help/apis.md` and
-  from *Base URL* in `inst/apidocs/api.md`.
+- Done 2026-12-25: all three addresses answered `/health` with the commit
+  built, and "being set up" was removed from `inst/app-help/apis.md` and
+  from *Base URL* in `inst/apidocs/api.md`. The first certificate attempt
+  failed ("challenge data was not visible") because it ran before the new
+  CNAME records had spread; the retry 15 minutes later succeeded with
+  nothing changed.
 - Decide whether the three APIs without an OpenAPI document get one (the
   rule of 2026-11-02 deferred it until a host could serve an API).
 - **This service is not for a pump controller.**  `docs/tci-api.md` 7.1
