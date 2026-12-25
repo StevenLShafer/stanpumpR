@@ -57,26 +57,34 @@ The TCI API has its own reference: [docs/tci-api.md](https://github.com/StevenLS
 With the service running on your own computer, this asks the gas engine for ten minutes of 2% sevoflurane:
 
 ```
-curl -X POST http://127.0.0.1:8000/gas/v1/simulate \
-  -H "Content-Type: application/json" \
-  -d '{"patient": {"weight": 70, "height": 170, "age": 50, "sex": "male"},
-       "duration": 10,
-       "doses": [{"Drug": "ventilation", "Time": 0, "Dose": 6.2, "Units": "L/min (FGC)"},
-                 {"Drug": "oxygen", "Time": 0, "Dose": 6, "Units": "L/min"},
-                 {"Drug": "sevoflurane", "Time": 0, "Dose": 2, "Units": "%"}],
-       "output": {"interval": 5}}'
+curl -X POST http://127.0.0.1:8000/gas/v1/simulate -H "Content-Type: application/json" -d '{
+  "patient": {"weight": 70, "height": 170, "age": 50, "sex": "male"},
+  "duration": 10,
+  "doses": [
+    {"Drug": "ventilation", "Time": 0, "Dose": 6.2, "Units": "L/min (FGC)"},
+    {"Drug": "oxygen", "Time": 0, "Dose": 6, "Units": "L/min"},
+    {"Drug": "sevoflurane", "Time": 0, "Dose": 2, "Units": "%"}
+  ],
+  "output": {"interval": 5}
+}'
 ```
 
 and this fits vancomycin to two measured concentrations:
 
 ```
-curl -X POST http://127.0.0.1:8000/tdm/v1/fit \
-  -H "Content-Type: application/json" \
-  -d '{"patient": {"weight": 70, "height": 170, "age": 50, "sex": "male"},
-       "timeUnit": "hours", "duration": 48,
-       "doses": [{"Drug": "vancomycin", "Time": 0, "Dose": 1000, "Units": "mg"},
-                 {"Drug": "vancomycin", "Time": 12, "Dose": 1000, "Units": "mg"}],
-       "levels": [{"Time": 11.5, "Concentration": 14}, {"Time": 23, "Concentration": 22}]}'
+curl -X POST http://127.0.0.1:8000/tdm/v1/fit -H "Content-Type: application/json" -d '{
+  "patient": {"weight": 70, "height": 170, "age": 50, "sex": "male"},
+  "timeUnit": "hours",
+  "duration": 48,
+  "doses": [
+    {"Drug": "vancomycin", "Time": 0, "Dose": 1000, "Units": "mg"},
+    {"Drug": "vancomycin", "Time": 12, "Dose": 1000, "Units": "mg"}
+  ],
+  "levels": [
+    {"Time": 11.5, "Concentration": 14},
+    {"Time": 23, "Concentration": 22}
+  ]
+}'
 ```
 
 The answer's `estimate` gives the patient's clearance and volume as multiples of the published model's. It describes the patient the measured concentrations found. It is not a dose recommendation.
