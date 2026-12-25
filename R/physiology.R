@@ -1906,7 +1906,17 @@ helpPhysiologyTableMarkdown <- function()
   tab <- physiologyTable()
   applied <- tab$verification %in% PHYSIOLOGY_APPLIED_VERIFICATION
   tab <- tab[order(!applied, tab$drug), ]
-  num <- function(x) ifelse(is.na(x), "\u2014", formatC(x, digits = 3, format = "fg"))
+  # Two significant figures: Steven L. Shafer, 2026-12-24, "Two significant
+  # figures are fine", asked whether the table should carry four so that
+  # caffeine's renal and hepatic shares sum to 1 exactly on the page.  They
+  # do not, and are not meant to: the stored value is what the sliders use
+  # (physiologyClearanceFactor()), and this column is documentation of what
+  # a source reported.  Each row shows both shares, so a reader who adds
+  # them can see that one has been rounded.  The one cell to know about is
+  # alfentanil, whose 0.997 hepatic share prints as a bare 1, the same as
+  # the eleven rows whose share is a whole 1: its renal 0.003 is in the
+  # next column along, which is what says it was rounded.
+  num <- function(x) ifelse(is.na(x), "\u2014", formatC(x, digits = 2, format = "fg"))
   cell <- function(x) gsub("|", "\\|", ifelse(is.na(x), "", x), fixed = TRUE)
   rows <- sprintf(
     "| [%s](help:drugs/%s) | %s | %s | %s | %s | %s | %s |",
