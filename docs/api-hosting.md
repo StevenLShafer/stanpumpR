@@ -102,9 +102,11 @@ each returns `"status":"ok"` with the build.
   and one worker, which a gas request may hold for 40 seconds, during which
   a controller's request waits and its cycle is missed.  `/tci/v1` here is
   for development and for FauxTCI-style demonstrations.  A controller needs
-  a deployment of its own (`run_tci_api()`).  Whether `/tci/v1` stays on the
-  public router at all is open (Devin's and CodeRabbit's reviews of PR
-  1421).
+  a deployment of its own (`run_tci_api()`).  `/tci/v1` stays on the
+  public router, without authentication (Steven L. Shafer, 2026-12-25:
+  "Keep TCI in", asked after Devin's and CodeRabbit's reviews of PR 1421):
+  it holds no state and controls no pump, so what an unauthenticated caller
+  can do is use the worker, as with every other route here.
 - The 1 MB body limit outside `/tci/` is applied after the HTTP server has
   read the body, which it does up to 8 MB (the TCI limit, one number for
   the process): it bounds the work, not the buffering.  A limit before the
