@@ -277,9 +277,17 @@ test_that("a scenario names every patient field, with creatinine blank by defaul
     expect_identical(s$patient$infection, INFECTION_DEFAULT, info = s$id)
     expect_identical(s$patient$race, RACE_DEFAULT, info = s$id)
     expect_identical(s$patient$ethnicity, ETHNICITY_DEFAULT, info = s$id)
-    expect_null(s$patient$creatinine, info = s$id)
+    # Creatinine and albumin are blank by default; a scenario whose drug's
+    # clearance depends on them may set them (mycophenolate-auc-guided is the
+    # first, MPA clearance falling with renal function and albumin), and then
+    # they must be a valid number in range.  Loading still resets the previous
+    # patient either way, since applyHelpScenario() writes every field.
+    expect_true(is.null(s$patient$creatinine) ||
+                  is_valid_number(s$patient$creatinine, MIN_CREATININE, MAX_CREATININE),
+                info = s$id)
+    expect_true(is.null(s$patient$albumin) ||
+                  is_valid_number(s$patient$albumin, MIN_ALBUMIN, MAX_ALBUMIN), info = s$id)
     expect_null(s$patient$gestationalAge, info = s$id)
-    expect_null(s$patient$albumin, info = s$id)
     expect_null(s$patient$ast, info = s$id)
     expect_true(is.logical(s$patient$pregnant) && length(s$patient$pregnant) == 1, info = s$id)
     expect_true(is.logical(s$patient$pulmonaryHypertension) &&
