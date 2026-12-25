@@ -316,13 +316,31 @@ general and what this pair demonstrates in particular. **[decision]** for Steven
   is the dose rate over the metabolite's own clearance and so contains no parent clearance,
   which is all the steady-state argument above establishes (CodeRabbit on this pull request,
   2026-12-22, verified in the code). That is still the lesser of the two disagreements, the
-  metabolite's measured direction being the unambiguous one.
+  metabolite's measured direction being the unambiguous one. It is also barred as the table
+  stands: `test-physiology.R:280` asserts, for every APPLIED row, that a parent whose model
+  carries a metabolite has a row for that metabolite too — "half a change is worse than none" —
+  so taking this option means reopening an invariant that amiodarone's row depends on.
 
 Underneath all three is a question about what the sliders mean that only he can answer: **Liver
 function** scales hepatocellular capacity, so for a highly bound drug it is a statement about
 CLint, while every measurement in cirrhosis is of total clearance with binding moved as well. If
 the slider is CLint, option one is right and the note should say so plainly. If the slider is
 meant to predict what a clinician would measure, aripiprazole should have no row.
+
+**Recommendation (Claude, 2026-12-24, asked for one after PR 1392 merged; not a decision).**
+Option one, both rows, with the notes. The choice is only ever both or neither, option three
+being barred above. The slider is a capacity multiplier and not a cirrhosis predictor —
+`hepaticClearanceFactor()` (`R/physiology.R:914`) is the well-stirred model with `liver`
+multiplying fu x CLint, and the comment inside `physiologyClearanceFactor()` says as much of
+body temperature ("scales every organ's capacity, not its blood flow") — so under a
+uniform halving of capacity both rows are directionally right: formation at steady state is the
+dose rate, the metabolite's own clearance halves with the parent's, and both concentrations
+roughly double. Figure 5's monotonic fall is then cirrhosis failing to be a uniform reduction in
+capacity, which is the amiodarone position exactly. The arithmetic is insensitive here as well:
+E is 0.037 and 0.093, so at liver x0.5 the factors are 0.509 and 0.524, near-proportional
+whatever the lumped 1/fm does to E. What would overturn it is the second reading of the slider
+in the paragraph above; on that reading neither row should be written, and fluoxetine's pair
+(E 0.036 and 0.039, the same lumping) would want re-reading with it.
 
 Not decided here either way, and no row is written in PR 1368.
 
@@ -395,6 +413,27 @@ exactly the §1 failure. Mannens studied **three subjects, one per phenotype**, 
 n = 1 values. The options are to write 0.04 and say in the notes that it holds for the default
 phenotype only, to write a value between, or to withhold.
 
+**Recommendation (Claude, 2026-12-24; not a decision).** None of the three as framed: write
+`hydroxyrisperidone`'s renal row once Mannens is read, and hold the parent's indefinitely. The
+invariant runs one way (`R/physiology.R:1722`), so a metabolite row needs no parent row; the
+metabolite is `fraction_hepatic` 0, so it needs no extraction ratio and §1 does not reach it;
+and at the default phenotype it is the moiety that carries the exposure — 86% of the active
+moiety at `normal` and 77% at `intermediate`, but only 34% at `poor`, where the parent dominates
+(CL/F 50.14, 27.15 and 4.16 L/h against the metabolite's 8.00, and `mwRatio` is 1, so the moiety
+is a straight sum). So the row reaches the label's measured 60% fall in the sum's clearance at
+Clcr 59 to 15 only in part, and falls short by the same phenotype dependence that argues for
+holding the parent: a 60% fall in the metabolite's own clearance takes the sum's clearance down
+by 56% at `normal` and by 34% at `poor` (CodeRabbit on PR 1414, 2026-12-24, each figure
+reproduced from the models). That is still the largest part of the effect the sliders can carry
+for this pair, and the part that rests on a clearance of the metabolite's own. Holding the
+parent avoids the phenotype problem rather than noting it away: risperidone's model READS
+`cyp2d6` (`formals(risperidone)`) while the table has no phenotype column, so a row at
+`CYP2D6_DEFAULT` would be silently wrong for exactly the patient the app has been told about. It
+is also the pair where the apparent clearance distorts the slider most — E 0.499 on CL/F against
+0.329 true, about 10% in the liver factor at x0.5 — so it is the row most worth holding until the
+table can carry F or a phenotype. "A value between" is the one option to rule out outright: it
+would appear in no source.
+
 `hydroxyrisperidone`: renally cleared, `fraction_hepatic` 0, so no extraction ratio is needed.
 The size of `fraction_renal` still wants a source — Mannens gives 32% of the dose recovered in
 urine as 9-OH in the extensive metaboliser, which is a share of the *dose*, not of the
@@ -426,6 +465,17 @@ norpethidine would put an extraction ratio on a clearance that was back-calculat
 half-life. Whether that is worth having is his call; the parent's row does not depend on it,
 except that the PR 1357 invariant requires the metabolite to have one if the parent is scaled.
 Note also that the pethidine renal fraction is urine-pH dependent, which no slider models.
+
+**Recommendation (Claude, 2026-12-24; not a decision).** Withhold both, and do not expect
+PMID 359212 to unblock the pair. The binding constraint is this paragraph rather than the
+missing renal fraction: norpethidine's clearance was back-calculated from a half-life with
+`fm = 1` assumed, so `extraction_basis` "computed" would be computing from a derived number, and
+unlike the aripiprazole pair that matters, E being 0.368 at `fraction_hepatic` 1 where the
+well-stirred factor is still sensitive to it. Set against that, the gain is a slider response on
+a panel that exists as a toxicity warning (`TOXIC_METABOLITES`). It is the closest of the four
+calls: amiodarone's row is also a computed E on an apparent CL/F and its header says so, the
+difference being that amiodarone's clearance was measured and norpethidine's was not. Mather
+1978 is still worth carding for the parent's renal fraction and the urine-pH dependence.
 
 ### irinotecan + irinotecanSN38 — **blocked on the metabolite**; the parent also needs a paper
 
@@ -517,6 +567,13 @@ That is a reasonable reading of a slider labelled renal function rather than GFR
 assumption and the row should say so. A `renal_extraction_ratio` would be the alternative, and
 no source gives one.
 
+**Recommendation (Claude, 2026-12-24; not a decision).** Leave the row as PR 1366 wrote it. The
+slider is labelled renal function rather than GFR, and filtration and secretion fall together in
+renal disease, so scaling secretion in proportion is the ordinary clinical reading;
+`renal_extraction_ratio` is the well-stirred form for renal METABOLISM (propofol's, E 0.58,
+Takizawa 2005) and would be the wrong instrument even if a source gave a number. The note
+already says it is an assumption, which is the right disposition.
+
 Also worth recording: the archive already holds **Pillai 2015** (PMID 26040405, card present),
 whose card states "fm fixed at 0.945 (urinary recovery of OS as OC ~94.5%); OC and remaining OS
 cleared renally" — so if the parent's row is ever revisited, `fraction_hepatic` 0.945 and
@@ -552,6 +609,12 @@ See *The three wrinkles* above. Blocked structurally, and separately a hard `sto
 pregnant patient with a blank creatinine.
 
 ## Summary
+
+Each of the four blocks that still carries a `[decision]` — aripiprazole, risperidone, pethidine
+and the oseltamivir carboxylate row's secretion assumption — now also carries a **Recommendation**
+paragraph (Claude, 2026-12-24, written at Steven L. Shafer's request after PR 1392 merged). Those
+are recommendations and not decisions: the `[decision]` stands open until he answers it, and no
+row was written or changed for them.
 
 | drug | verdict |
 |---|---|
