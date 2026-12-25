@@ -1476,8 +1476,9 @@ helpScenarioDefinitions <- function() {
     # Mycophenolic acid is monitored by its exposure over a dosing interval
     # (AUC0-12 30-60 mg.h/L with cyclosporine), not by a trough, so the band is
     # none_established and the AUC target is set in the dialog (the auc24 metric
-    # = 2x AUC0-12).  On cyclosporine the standard 1 g bid often under-exposes;
-    # a single plasma level confirms a fast-ish clearer and the dose is raised.
+    # = 2x AUC0-12).  On cyclosporine the standard 1 g bid often leaves exposure
+    # at the low end of the target; a single plasma level shows a fast-ish
+    # clearer at the band's bottom and the dose is raised toward the mid-target.
     # A single MPA level is a weak AUC predictor -- MPA is sampled by
     # limited-sampling AUC in practice -- so the estimate stays near the
     # population, and the page says so.  Realistic transplant covariates
@@ -1487,7 +1488,7 @@ helpScenarioDefinitions <- function() {
       "mycophenolate-auc-guided",
       "Mycophenolate: dosing to the area under the curve after a transplant",
       "Therapeutic drug monitoring",
-      "A 50-year-old man, a kidney-transplant recipient on cyclosporine, takes mycophenolate mofetil 1000 mg twice a day (`mg PO mofetil bid`). Mycophenolic acid is dosed to its area under the curve over a dosing interval, not to a trough: the target with cyclosporine is an AUC0-12 of 30 to 60 mg.h/L, which over 24 hours (two doses) is 60 to 120. Cyclosporine blocks the biliary return of MPA's glucuronide and lowers its exposure, so the standard 1 g twice a day often under-doses. A single plasma MPA level drawn 2 h after a dose is 3.6 mg/L; the fit reads it as a clearance about 1.08 times the model's, a fast-ish clearer whose exposure on the standard dose is about AUC0-12 27, below the target. Suggest a schedule, with the target read as the area under the curve over 24 hours (90, band 60 to 120 mg.h/L), raises the dose to 1500 mg twice a day, holding the area in the band. A single level is a weak predictor of an AUC, so the estimate stays near the population; a limited-sampling profile is better.",
+      "A 50-year-old man, a kidney-transplant recipient on cyclosporine, takes mycophenolate mofetil 1000 mg twice a day (`mg PO mofetil bid`). Mycophenolic acid is dosed to its area under the curve over a dosing interval, not to a trough: the target with cyclosporine is an AUC0-12 of 30 to 60 mg.h/L, which over 24 hours (two doses) is 60 to 120. Cyclosporine blocks the biliary return of MPA's glucuronide and lowers its exposure, so the standard 1 g twice a day often under-doses. A single plasma MPA level drawn 2 h after a dose is 3.6 mg/L; the fit reads it as a clearance about 1.08 times the model's, a fast-ish clearer whose area under the curve over 24 hours on the standard dose is about 61 mg.h/L, at the low end of the 60 to 120 band and below the target of 90. Suggest a schedule, with the target read as the area under the curve over 24 hours (90, band 60 to 120 mg.h/L), raises the dose to 1500 mg twice a day, which brings the area to about 92, near the target. A single level is a weak predictor of an AUC, so the estimate stays near the population; a limited-sampling profile is better.",
       age = 50, weight = 70, height = 175, sex = SEX_MALE,
       creatinine = 1.3, albumin = 4.0,
       doses = helpDoses(
