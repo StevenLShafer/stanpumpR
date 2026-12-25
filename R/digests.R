@@ -208,12 +208,18 @@ digestIndexPrepare <- function(index)
 {
   c <- index$catalog
   index$drugList <- lapply(strsplit(tolower(c$drugs), ";", fixed = TRUE), trimws)
+  # what a drug is matched on: a card may write "nitrous oxide" where the
+  # library's name is nitrousOxide (CodeRabbit on PR 1432)
+  index$drugKeys <- lapply(index$drugList, digestDrugKey)
   index$headLower <- tolower(paste(c$citation, c$title, c$drugs, c$pmid, c$doi, c$card, sep = "\n"))
   index$titleLower <- tolower(c$title)
   if (!is.null(index$details))
     index$textLower <- tolower(vapply(index$details, function(d) d$text, character(1)))
   index
 }
+
+# A drug's name as cards are matched on it: lower case, no spaces
+digestDrugKey <- function(x) gsub("\\s+", "", tolower(x))
 
 digestCardUrl <- function(card) paste0(DIGESTS_URL, utils::URLencode(card, reserved = TRUE), ".md")
 
@@ -259,8 +265,8 @@ digestSearch <- function(q = "", drug = "", kind = "", verification = "", pmid =
   keep <- rep(TRUE, nrow(c))
   given <- function(x) length(x) == 1 && !is.na(x) && nzchar(trimws(x))
   if (given(drug)) {
-    d <- tolower(trimws(drug))
-    keep <- keep & vapply(index$drugList, function(l) d %in% l, logical(1))
+    d <- digestDrugKey(drug)
+    keep <- keep & vapply(index$drugKeys, function(l) d %in% l, logical(1))
   }
   if (given(kind)) keep <- keep & tolower(c$kind) == tolower(trimws(kind))
   if (given(verification)) keep <- keep & tolower(c$verification) == tolower(trimws(verification))
@@ -363,7 +369,8 @@ DIGEST_KIND_TITLES <- c("pk-model" = "Pharmacokinetic models", "pkpd-model" = "P
 helpDrugDigestsHTML <- function(drug, index = digestIndex())
 {
   if (is.null(index)) return("")
-  rows <- which(vapply(index$drugList, function(l) tolower(drug) %in% l, logical(1)))
+  key <- digestDrugKey(drug)
+  rows <- which(vapply(index$drugKeys, function(l) key %in% l, logical(1)))
   if (!length(rows)) return("")
   esc <- htmltools::htmlEscape
   c <- index$catalog[rows, , drop = FALSE]

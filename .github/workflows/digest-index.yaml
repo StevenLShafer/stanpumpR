@@ -17,7 +17,7 @@
 # the run says to open the pull request by hand.
 #
 # Each run's branch is its own, automation/digest-index-<date>, and an
-# earlier catalog pull request still open is closed in favour of the new one:
+# earlier catalog pull request still open is closed in favor of the new one:
 # a push by the workflow's token to a branch with an open pull request would
 # move its head without running the required check on the new head (Devin on
 # PR 1430), and the new catalog holds everything the older one did.
@@ -76,13 +76,16 @@ jobs:
             echo "::warning::MY_PAT is not set. The branch $BRANCH is pushed; open its pull request by hand."
             exit 0
           fi
-          # an earlier catalog pull request still open is superseded by this one
-          gh pr list --repo "$GITHUB_REPOSITORY" --state open --json number,headRefName \
-            --jq '.[] | select(.headRefName | startswith("automation/digest-index-")) | .number' |
-          while read -r old; do
-            gh pr close "$old" --repo "$GITHUB_REPOSITORY" \
-              --comment "Superseded by this week's rebuild of the catalog." || true
-          done
+          # the earlier catalog pull requests still open, listed before the new
+          # one exists and closed only once it does, so that a failure to open
+          # it leaves the earlier one standing
+          earlier=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 1000 \
+            --json number,headRefName \
+            --jq '.[] | select(.headRefName | startswith("automation/digest-index-")) | .number')
           gh pr create --repo "$GITHUB_REPOSITORY" --base master --head "$BRANCH" \
             --title "Rebuild the catalog of digest cards (weekly)" \
             --body "The weekly rebuild of \`inst/extdata/digestIndex.csv\` from \`papers/digests\` (\`data-raw/digestIndex.R\`). A generated file: the Help tab's lists of each drug's digests, and the digest search on a server without the cards, read it."
+          for old in $earlier; do
+            gh pr close "$old" --repo "$GITHUB_REPOSITORY" \
+              --comment "Superseded by this week's rebuild of the catalog." || true
+          done

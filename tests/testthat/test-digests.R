@@ -135,6 +135,9 @@ test_that("a plain value ends at a YAML comment, and a quoted one keeps its #", 
   # a card gives its drugs as the card spells them, as a search result does
   expect_equal(as.character(digestCard("7", index)$drugs), "nitrousOxide")
   expect_equal(digestSearch(drug = "nitrousoxide", index = index)$results$drugs, "nitrousOxide")
+  # and a drug is matched whether or not its name is written with a space
+  expect_equal(digestSearch(drug = "nitrous oxide", index = index)$total, 1)
+  expect_match(helpDrugDigestsHTML("Nitrous Oxide", index), "Papers read", fixed = TRUE)
 })
 
 test_that("the notice says what Shafer asked it to say", {
