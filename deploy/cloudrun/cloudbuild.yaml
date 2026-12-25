@@ -1,0 +1,50 @@
+# Build the API's image and deploy it to Cloud Run (docs/api-hosting.md).
+#
+# By hand, from a checkout (Cloud Shell has gcloud and git):
+#   gcloud builds submit --config deploy/cloudrun/cloudbuild.yaml \
+#     --substitutions=_COMMIT=$(git rev-parse HEAD)
+# From a Cloud Build trigger on the repository, COMMIT_SHA is filled in and
+# _COMMIT is left empty.
+#
+# One request at a time per instance (--concurrency 1): R is single-threaded,
+# and a gas request may take 40 seconds, so a second caller gets an instance
+# of its own instead of waiting.  --max-instances bounds the cost.
+substitutions:
+  _COMMIT: ''
+  _REGION: us-central1
+  _SERVICE: stanpumpr-api
+  _REPOSITORY: stanpumpr
+  _MAX_INSTANCES: '4'
+
+steps:
+  - name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        commit="$COMMIT_SHA"
+        if [ -z "$$commit" ]; then commit="$_COMMIT"; fi
+        if [ -z "$$commit" ]; then echo "No commit given: pass --substitutions=_COMMIT=<sha>"; exit 1; fi
+        echo "$$commit" > /workspace/commit
+        image="$_REGION-docker.pkg.dev/$PROJECT_ID/$_REPOSITORY/$_SERVICE:$$commit"
+        echo "$$image" > /workspace/image
+        docker build -f deploy/cloudrun/Dockerfile --build-arg COMMIT="$$commit" -t "$$image" . \
+          && docker push "$$image"
+
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        gcloud run deploy "$_SERVICE" \
+          --image "$(cat /workspace/image)" \
+          --region "$_REGION" \
+          --allow-unauthenticated \
+          --concurrency 1 \
+          --max-instances "$_MAX_INSTANCES" \
+          --cpu 1 --memory 1Gi \
+          --timeout 120
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+timeout: 1800s

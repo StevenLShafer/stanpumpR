@@ -1,10 +1,10 @@
 # Adversarial audit of stanpumpR's HTTP APIs
 
 > **For the sender, before this is sent (delete this box from the copy you send).**
-> 1. **Fill in the address in section 1.** It is `https://api.stanpumpr.io` once that answers; until then, the content item's own `share.connect.posit.cloud` address. Do not send this before `/health` answers there: Part B cannot be done without a live service.
+> 1. **Fill in the address in section 1.** It is `https://api.stanpumpr.io` once that answers; until then, the Cloud Run service's own `run.app` address. Do not send this before `/health` answers there: Part B cannot be done without a live service.
 > 2. **Attach the files listed in section 3, as files**, at the commit the service reports as `build`. Earlier audits went wrong where an auditor rebuilt a file from memory, so give it the files and not a description.
 > 3. Nothing here is confidential: the package is MIT and no paper or digest is attached, so the retention check that the paper audits need does not apply.
-> 4. **Tell the three auditors they share one service.** One worker answers one request at a time, and section 8 deliberately sends slow requests. If two auditors run section 8 together each will see the other's delay as a finding; stagger them, or say so in the cover note.
+> 4. **Tell the three auditors they share one service.** Each instance answers one request at a time and the service runs at most four instances, and section 8 deliberately sends slow requests. If two auditors run section 8 together each will see the other's delay as a finding; stagger them, or say so in the cover note.
 > 5. An auditor with no way to send HTTP requests can do Part A only. Say which parts you want from each.
 > 6. The service has no authentication and no rate limit. That is known (section 10); if you do not want it probed for abuse, strike section 8's last two checks.
 
@@ -150,7 +150,7 @@ Read *Therapeutic drug monitoring: `/tdm/v1`* in the guide first.
 
 ## 8. Load and abuse
 
-One worker answers one request at a time, there is no rate limit and no authentication. These are known and are listed in section 10; do not report them as findings. What is worth reporting:
+Each instance answers one request at a time (at most four instances), there is no rate limit and no authentication. These are known and are listed in section 10; do not report them as findings. What is worth reporting:
 
 1. The slowest request you can construct inside every documented limit, for each of `/gas/v1/simulate`, `/tdm/v1/fit` and `/simulate`, with its time.
 2. Whether a slow request delays a `/health` sent at the same moment, and by how much.
@@ -175,7 +175,7 @@ These are places the author thinks a defect is most likely. They are leads, not 
 ## 10. Known, decided, and not to be reported
 
 - No authentication and no rate limit. The service is public by decision.
-- One worker, one request at a time.
+- One request at a time per instance, at most four instances; a request that arrives when none is running waits a few seconds for one to start.
 - The gas API does not apply the rules stanpumpR's app applies to a dose table (adding air, a minimum ventilation). A request brings its own ventilation and fresh gas. This is documented.
 - No physiology events in version 1 of the gas API: `settings` hold for the whole run.
 - The TDM API has no endpoint for suggesting a dose schedule yet.

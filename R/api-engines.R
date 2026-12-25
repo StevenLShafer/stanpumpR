@@ -7,8 +7,12 @@
 # "the Simulation API's host rule"), and TDMEngineR had none, because
 # shinyapps.io serves only Shiny apps.  With the three apps on Posit Connect
 # Cloud (Steven L. Shafer, 2026-12-25: "All have now migrated to
-# connect.posit.cloud.  Can we now implement the API?") the host rule no
-# longer holds, so this file adds:
+# connect.posit.cloud.  Can we now implement the API?") this file was written
+# for that host, which turned out to publish no R content but Shiny apps
+# (its user guide: "Shiny for R is the only R application type on Connect
+# Cloud"; found at the publish form, the day the router merged).  The
+# service runs instead as a container on Google Cloud Run, his choice of the
+# same day (deploy/cloudrun/, docs/api-hosting.md).  This file adds:
 #
 #   * apiGasSimulate(): POST /gas/v1/simulate, one or many runs of the gas
 #     engine, through simulateGasesBatch() and so through simulateGases(),
@@ -505,6 +509,13 @@ apiEngineFail <- function(res, e)
 
 apiEngineSend <- function(res, body, type = "application/json")
 {
+  tooLarge <- apiResponseTooLarge(body)
+  if (!is.null(tooLarge)) {
+    res$status <- 413L
+    res$setHeader("Content-Type", "application/json")
+    res$body <- apiEngineJson(list(error = tooLarge))
+    return(res)
+  }
   res$status <- 200L
   res$setHeader("Content-Type", type)
   res$body <- body
@@ -596,13 +607,42 @@ tdmApiRouter <- function()
     posts = list("/fit" = apiTdmFit))
 }
 
+# The largest response the host can deliver, in bytes, or NA for no limit.
+# Google Cloud Run delivers at most 32 MiB of a response that is not streamed,
+# and plumber does not stream, while the Simulation API's own bounds
+# (API_MAX_ROWS) allow a response past that (Devin's review of PR 1428). The
+# container sets API_MAX_RESPONSE_ENV; a service run elsewhere has no limit
+# unless it sets one. A value that does not read as a positive number is none.
+API_MAX_RESPONSE_ENV <- "STANPUMPR_API_MAX_RESPONSE_BYTES"
+
+apiMaxResponseBytes <- function(value = Sys.getenv(API_MAX_RESPONSE_ENV, "")) {
+  bytes <- suppressWarnings(as.numeric(value))
+  if (length(bytes) != 1 || is.na(bytes) || !is.finite(bytes) || bytes <= 0) NA_real_ else bytes
+}
+
+# NULL for a body the host can deliver, else the message of the 413 that
+# takes its place, which says how to ask for less, where the host would have
+# dropped the response without a word.  Asked by the two functions that send
+# a result: apiEngineSend() here and apiSend() in inst/plumber/plumber.R (the
+# handlers return the response object itself, which plumber does not pass
+# through its serializer hooks, so a hook cannot do this).
+apiResponseTooLarge <- function(body, limit = apiMaxResponseBytes()) {
+  if (is.na(limit)) return(NULL)
+  bytes <- if (is.raw(body)) length(body) else if (is.character(body)) sum(nchar(body, type = "bytes")) else 0
+  if (bytes <= limit) return(NULL)
+  paste0("The response would be ", ceiling(bytes / 1e6), " MB, and this service delivers at most ",
+         floor(limit / 1e6), " MB. Ask for fewer output times, fewer drugs or runs, ",
+         "or a shorter duration, or split the request.")
+}
+
 #' Every HTTP API of the package in one router
 #'
 #' The Simulation API at `/` (`POST /simulate`, `GET /drugs`, `GET /health`
 #' and the guide), the TCI API at `/tci/v1`, the gas engine's at `/gas/v1`
 #' and therapeutic drug monitoring's at `/tdm/v1`.  The repository's root
 #' `plumber.R` hands this router to a host that publishes a plumber API from
-#' git (Posit Connect Cloud); [run_apis()] serves it locally.  Needs the
+#' git (Posit Connect); [run_apis()] serves it locally and in the container
+#' the public service runs on Google Cloud Run.  Needs the
 #' plumber package.
 #'
 #' @param router the router to add the APIs to; a new one by default.

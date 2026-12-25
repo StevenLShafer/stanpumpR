@@ -34,3 +34,5 @@
 ^outpatient-nlmixr2lib-priorities\.csv$
 ^videos$
 ^plumber\.R$
+^deploy$
+^\.dockerignore$

@@ -1,0 +1,25 @@
+# What the API's image (deploy/cloudrun/Dockerfile) does not need.
+.git
+.github
+.claude
+.agents
+renv
+.Rprofile
+renv.lock
+papers
+docs
+tests
+tools
+videos
+vignettes
+data-raw
+Original Stanpump
+*.Rproj
+help-search-index.rds
+config.yml
+# credential files a checkout may hold (.gitignore lists them too)
+**/.Renviron
+**/.Renviron.*
+**/.secrets
+**/.env
+**/.httr-oauth

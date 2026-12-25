@@ -1,94 +1,150 @@
-# Publishing the APIs on Posit Connect Cloud
+# Publishing the APIs on Google Cloud Run
 
-Written 2026-12-25, when Steven L. Shafer chose the addresses
-`api.stanpumpR.io`, `api.GasEngineR.io` and `api.TDMEngineR.io`.  Nothing
-here has been done yet: this is the list of steps, in order, with what each
-one proves.  The DNS pattern is the one `test.stanpumpr.io` already used
-(`go-live-connect-cloud.md`, section 0b).
+Written 2026-12-25.  Steven L. Shafer chose the addresses
+`api.stanpumpR.io`, `api.GasEngineR.io` and `api.TDMEngineR.io` that day, and
+Cloud Run as the host ("Go with Cloud Run") once the first plan failed.
 
-One router serves every API (`stanpumpR::apiRouter()`, the repository's root
-`plumber.R`), so each of the three addresses answers every path.  The
-addresses differ only in which app they sit beside.
+**Posit Connect Cloud cannot host this.**  The router was written for it, on
+the assumption that it publishes a plumber API from a root `plumber.R`.  It
+does not: its publish form offers Quarto, Shiny, R Markdown, Streamlit,
+Jupyter, Dash, Bokeh and static documents, and its user guide says "Shiny
+for R is the only R application type on Connect Cloud".  Found at the
+publish form, after the router had merged (PR 1421).  Do not try the Shiny
+tile with `plumber.R`.
 
-## 1. Connect Cloud: publish the API (do this first)
+One router serves every API (`stanpumpR::apiRouter()`), so each of the three
+addresses answers every path.  The service is a container:
 
-The DNS records in step 2 need a value that Connect Cloud shows only after a
-domain is added, so the content item comes first.
+- `deploy/cloudrun/Dockerfile` installs the package on `rocker/r2u` (CRAN
+  packages as Ubuntu binaries, so nothing is compiled; the current CRAN
+  versions, not `renv.lock`'s) and runs `stanpumpR::run_apis()` on `$PORT`
+  as a user that is not root.
+- `deploy/cloudrun/cloudbuild.yaml` builds it, records the commit so that
+  every `/health` reports it, and deploys it.
 
-1. **Publish** -> from GitHub -> repository `StevenLShafer/stanpumpR`, branch
-   `master`, primary file **`plumber.R`** (the one at the repository's root).
-   If the form asks for a framework, it is **Plumber**.
-2. Before the first publish, as for the production app: **Automatically
-   publish on push OFF**; **Public access ENABLED** (a program calling an API
-   cannot go through Posit's login).
-3. No environment variables are needed.  In particular do NOT set
-   `STANPUMPR_APP`: that selects among the Shiny apps and the API ignores it.
-4. Give it the nightly schedule the apps have (Settings -> Schedule, Daily,
-   America/Los_Angeles; 11:45 PM follows TDMEngineR's 11:30), or it never
-   updates again.
+**What was tested, in a cloud session on 2026-12-25**: the image builds in
+about a minute, starts in 3 seconds, uses about 150 MB, and answers
+`/health` on all four prefixes with the commit, and `POST /simulate`,
+`/gas/v1/simulate` and `/tdm/v1/fit`.  **Not tested**: anything on Google
+Cloud itself.  The `gcloud` commands and the domain steps below are written
+from Google's documentation and from memory of it, not run; where the
+console shows something different, the console is right.
 
-**What proves it worked**: at the item's own `share.connect.posit.cloud`
-address, all four of these return `"status":"ok"`:
+## 1. Google Cloud: one-time setup
+
+In the Google Cloud console, create or choose a project with billing on,
+then open **Cloud Shell** (the `>_` button; it has `gcloud`, `git` and
+`docker`).  There:
+
+    gcloud config set project YOUR_PROJECT_ID
+    gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com
+    gcloud artifacts repositories create stanpumpr --repository-format=docker --location=us-central1
+
+`us-central1` is assumed throughout (`_REGION` in `cloudbuild.yaml`).
+Custom domain mappings exist only in some regions; check that the region is
+on the list in *Map custom domains* before choosing another.
+
+## 2. Build and deploy
+
+    git clone https://github.com/StevenLShafer/stanpumpR
+    cd stanpumpR
+    gcloud builds submit --config deploy/cloudrun/cloudbuild.yaml --substitutions=_COMMIT=$(git rev-parse HEAD)
+
+The first deploy, on 2026-12-25 in a new project with no organization,
+needed no role granted by hand: the build, the push and the deploy all ran
+on the project's default build service account. If a step is refused for
+permissions in another project, the error names the role that account
+lacks; grant it on the project's IAM page and run the last line again.
+
+**Make it public, once.** The deploy asks for `--allow-unauthenticated`, but
+the build's account may not set a service's access policy, so the service
+is created private and every request answers `403 Forbidden` from Google's
+front end, before it reaches R. The project's owner sets it, and later
+deploys keep it:
+
+    gcloud run services add-iam-policy-binding stanpumpr-api --region us-central1 --member=allUsers --role=roles/run.invoker
+
+**What proves it worked**: `gcloud run services describe stanpumpr-api
+--region us-central1 --format 'value(status.url)'` prints the service's
+`run.app` address, and there all four of these return `"status":"ok"` with
+the commit just built:
 
     /health    /tci/v1/health    /gas/v1/health    /tdm/v1/health
 
-A 200 alone proves nothing; read the body.  If the first publish fails or
-serves a Shiny app, that is the one thing this plan could not check in
-advance (whether Connect Cloud publishes a plumber API from a root
-`plumber.R` with `renv.lock` alone): stop there and bring the build log back.
+A 200 alone proves nothing; read the body.
 
-**Whether one content item can hold three custom domains is not known.**  If
-it takes only one, publish the same repository and file three times, one
-item per address.  They are identical; only the domain differs.
+The settings the deploy applies, and why:
 
-## 2. Connect Cloud: add the three domains
+| Setting | Value | Why |
+|---|---|---|
+| `--allow-unauthenticated` | | a program calling an API cannot sign in to Google |
+| `--concurrency` | 1 | R answers one request at a time; a second caller gets an instance of its own instead of waiting behind a 40-second gas request |
+| `--max-instances` | 4 | bounds the cost, and what a flood of requests can spend |
+| `--cpu`, `--memory` | 1, 1 GiB | measured use is about 150 MB |
+| `--timeout` | 120 s | the longest request the bounds allow is about 40 s |
 
-Admin -> **Domains** -> **Add Domain**, once for each:
+Cloud Run delivers at most 32 MiB of a response that is not streamed, and
+plumber does not stream, so the image sets
+`STANPUMPR_API_MAX_RESPONSE_BYTES=30000000`: a larger response is a 413 that
+says how to ask for less (`apiResponseTooLarge()`; Devin's review of PR
+1428).  A service run elsewhere has no such limit unless it sets the variable.
 
-    api.stanpumpr.io
-    api.gasenginer.io
-    api.tdmenginer.io
+With no minimum instances the service costs nothing while idle, and the
+first request after an idle stretch waits a few seconds for an instance.
 
-For each, Connect Cloud shows two DNS records to create: the CNAME for the
-name itself and an `_acme-challenge` CNAME for the certificate.  Copy both
-exactly as shown; the targets below are what `test.stanpumpr.io` was given
-and may differ.
+## 3. The three addresses
 
-## 3. Cloudflare: the records
+Google must know the domains are yours before it maps them.  In Cloud Shell:
 
-In each zone (`stanpumpr.io`, `gasenginer.io`, `tdmenginer.io`) -> DNS ->
-Records -> Add record, twice:
+    gcloud domains verify stanpumpr.io
+
+which opens Search Console and gives a TXT record to add in Cloudflare for
+that zone.  The same for `gasenginer.io` and `tdmenginer.io`.  Then:
+
+    gcloud beta run domain-mappings create --service stanpumpr-api --region us-central1 --domain api.stanpumpr.io
+    gcloud beta run domain-mappings create --service stanpumpr-api --region us-central1 --domain api.gasenginer.io
+    gcloud beta run domain-mappings create --service stanpumpr-api --region us-central1 --domain api.tdmenginer.io
+
+Each prints the DNS record to create, for a subdomain a CNAME to
+`ghs.googlehosted.com.`  (The console does the same under Cloud Run ->
+Domain mappings -> Add mapping.)
+
+In Cloudflare, in each zone -> DNS -> Records -> Add record:
 
 | Type | Name | Target | Proxy status |
 |---|---|---|---|
-| CNAME | `api` | `edge.connect.posit.cloud` (or as Connect Cloud shows) | **DNS only** |
-| CNAME | `_acme-challenge.api` | the value Connect Cloud shows for this domain | **DNS only** |
+| CNAME | `api` | `ghs.googlehosted.com` (or as the mapping printed) | **DNS only** |
 
-**DNS only (grey cloud), never Proxied.**  Proxied, Cloudflare answers with
-its own addresses and Posit can never issue the certificate.
-
-Change nothing else in any zone.  In particular leave the apex and `www`
-records of `stanpumpr.io` alone: they are production.
+**DNS only (grey cloud), never Proxied**: proxied, Google cannot issue the
+certificate.  Change nothing else in any zone, above all the apex and `www`
+records of `stanpumpr.io`, which are production.  The certificate takes from
+a few minutes to an hour after the record exists.
 
 ### For the Claude in Chrome panel
 
 > In the Cloudflare dashboard, for each of the zones stanpumpr.io,
-> gasenginer.io and tdmenginer.io, open DNS -> Records and add two CNAME
-> records: name `api` with target `edge.connect.posit.cloud`, and name
-> `_acme-challenge.api` with the target I will paste for that zone.  Set
-> both to "DNS only" (proxy off, grey cloud), TTL Auto.  Do not edit or
-> delete any existing record.  Show me each record before saving it.
+> gasenginer.io and tdmenginer.io, open DNS -> Records and add one CNAME
+> record: name `api`, target `ghs.googlehosted.com`, "DNS only" (proxy off,
+> grey cloud), TTL Auto.  Do not edit or delete any existing record.  Show
+> me each record before saving it.
 
-## 4. Connect Cloud: assign and verify
-
-When each domain shows *Verified*, assign it to the API content item and
-republish.  Then, from a browser or `curl`:
+Then each of these returns `"status":"ok"` with the build:
 
     https://api.stanpumpr.io/health
     https://api.gasenginer.io/gas/v1/health
     https://api.tdmenginer.io/tdm/v1/health
 
-each returns `"status":"ok"` with the build.
+## 4. Updating it
+
+Nothing deploys by itself.  To publish the current master, repeat step 2
+(`git pull` first).  A new revision takes the traffic once it is healthy and
+requests in flight finish on the old one, so, unlike a Shiny deploy, nobody
+is cut off, and the hour does not matter.
+
+A Cloud Build trigger on the repository can run the same `cloudbuild.yaml`
+(it fills in `COMMIT_SHA` itself).  On every push to master that is about
+twenty builds a day; a manual trigger or a nightly one through Cloud
+Scheduler is enough.  Not set up; Shafer's to choose.
 
 ## 5. Afterwards, in the repository
 
@@ -97,21 +153,17 @@ each returns `"status":"ok"` with the build.
 - Decide whether the three APIs without an OpenAPI document get one (the
   rule of 2026-11-02 deferred it until a host could serve an API).
 - **This service is not for a pump controller.**  `docs/tci-api.md` 7.1
-  asks for mutual TLS or a bearer token at the ingress, no rate limiting and
-  several workers for the controller path; this item has no authentication
-  and one worker, which a gas request may hold for 40 seconds, during which
-  a controller's request waits and its cycle is missed.  `/tci/v1` here is
-  for development and for FauxTCI-style demonstrations.  A controller needs
-  a deployment of its own (`run_tci_api()`).  `/tci/v1` stays on the
-  public router, without authentication (Steven L. Shafer, 2026-12-25:
-  "Keep TCI in", asked after Devin's and CodeRabbit's reviews of PR 1421):
-  it holds no state and controls no pump, so what an unauthenticated caller
-  can do is use the worker, as with every other route here.
+  asks for mutual TLS or a bearer token at the ingress and no cold start on
+  the controller path; this service has no authentication and starts
+  instances on demand.  `/tci/v1` here is for development and for
+  FauxTCI-style demonstrations.  A controller needs a deployment of its own
+  (`run_tci_api()`).  `/tci/v1` stays on the public router, without
+  authentication (Steven L. Shafer, 2026-12-25: "Keep TCI in", asked after
+  Devin's and CodeRabbit's reviews of PR 1421): it holds no state and
+  controls no pump, so what an unauthenticated caller can do is use an
+  instance, as with every other route here.
 - The 1 MB body limit outside `/tci/` is applied after the HTTP server has
   read the body, which it does up to 8 MB (the TCI limit, one number for
-  the process): it bounds the work, not the buffering.  A limit before the
-  body is read needs a proxy in front.
-- The service has no rate limit and one worker answers one request at a
-  time; a gas request may take 40 seconds.  If the public address is
-  abused, the remedy is a Cloudflare rule in front of it, which needs the
-  records Proxied and therefore a different certificate arrangement.
+  the process): it bounds the work, not the buffering.
+- The service has no rate limit.  `--max-instances` is what bounds the
+  spend; a budget alert on the project is the backstop.

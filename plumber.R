@@ -1,5 +1,7 @@
 # Every HTTP API of the package, for a host that publishes a plumber API
-# from git (Posit Connect Cloud): the Simulation API at /, the TCI API at
+# from git (Posit Connect; NOT Posit Connect Cloud, which publishes no R
+# content but Shiny apps, so the public service is a container on Google
+# Cloud Run, deploy/cloudrun/Dockerfile): the Simulation API at /, the TCI API at
 # /tci/v1, the gas engine's at /gas/v1 and therapeutic drug monitoring's at
 # /tdm/v1 (stanpumpR::apiRouter(), R/api-engines.R).  Serve it locally with
 # stanpumpR::run_apis().

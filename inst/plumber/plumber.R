@@ -82,6 +82,14 @@ function(pr) {
 }
 
 apiSend <- function(res, out) {
+  # a host that cannot deliver a response this large (Cloud Run: 32 MiB)
+  tooLarge <- stanpumpR:::apiResponseTooLarge(out$body)
+  if (!is.null(tooLarge)) {
+    res$status <- 413L
+    res$setHeader("Content-Type", "application/json")
+    res$body <- as.character(jsonlite::toJSON(list(error = tooLarge), auto_unbox = TRUE))
+    return(res)
+  }
   res$status <- 200L
   res$setHeader("Content-Type", out$contentType)
   if (is.raw(out$body)) {

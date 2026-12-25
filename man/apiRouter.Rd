@@ -19,6 +19,7 @@ The Simulation API at \code{/} (\code{POST /simulate}, \code{GET /drugs}, \code{
 and the guide), the TCI API at \verb{/tci/v1}, the gas engine's at \verb{/gas/v1}
 and therapeutic drug monitoring's at \verb{/tdm/v1}.  The repository's root
 \code{plumber.R} hands this router to a host that publishes a plumber API from
-git (Posit Connect Cloud); \code{\link[=run_apis]{run_apis()}} serves it locally.  Needs the
+git (Posit Connect); \code{\link[=run_apis]{run_apis()}} serves it locally and in the container
+the public service runs on Google Cloud Run.  Needs the
 plumber package.
 }
