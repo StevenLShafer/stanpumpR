@@ -1162,8 +1162,19 @@ test_that("the chemotherapy rows move clearance by their routes (2026-11-17)", {
   expect_equal(cl("docetaxel", physiology = c(liver = 0.5)) / cl("docetaxel"),
                0.03 + 0.97 * hepaticClearanceFactor(r$extraction_ratio, 1, 0.5),
                tolerance = 1e-6)
-  # daunorubicin is held back
-  expect_null(physiologyRow("daunorubicin"))
+  # daunorubicin takes the cladribine pattern (Shafer, 2026-12-25, "Write the
+  # three rows on the cladribine pattern").  Its clearance, 115 L/h, is above
+  # hepatic blood flow at a B:P of 1, so no hepatic share is computed and the
+  # liver slider leaves it alone -- as it did while the drug was held back.
+  # What the row adds is the temperature factor: a drug with no row takes none
+  # of it, so a cooled patient's clearance did not fall at all.
+  dauno <- physiologyRow("daunorubicin")
+  expect_false(is.null(dauno))
+  expect_equal(dauno$fraction_hepatic, 0)
+  expect_true(is.na(dauno$extraction_ratio))
+  expect_equal(cl("daunorubicin", physiology = c(liver = 0.1)), cl("daunorubicin"))
+  expect_equal(cl("daunorubicin", physiology = c(temperature = 32)) / cl("daunorubicin"),
+               physiologyTemperatureFactor(c(temperature = 32)), tolerance = 1e-6)
 })
 
 test_that("the antiseizure rows survive the interactions' rebuilds (2026-11-18)", {
@@ -1220,9 +1231,23 @@ test_that("the high-extraction drugs (2026-11-18)", {
   }
   # metoprolol's oral first pass follows its extraction ratio
   expect_true(physiologyRow("metoprolol")$oral_first_pass)
-  # clearances above hepatic blood flow are held back, not forced
-  expect_null(physiologyRow("oxymorphone"))
-  expect_null(physiologyRow("labetalol"))
+  # A clearance above hepatic blood flow is still never FORCED into a hepatic
+  # share.  Since 2026-12-25 it takes the cladribine pattern instead, which
+  # reverses the hold of 2026-11-18 (Shafer: "Write the three rows on the
+  # cladribine pattern"): fraction_hepatic stays 0 and no extraction ratio is
+  # computed, so the liver slider leaves these drugs exactly as alone as it did
+  # while they had no row, and the gain is the temperature factor that every
+  # enzymatic route takes and a drug with no row takes none of.
+  for (d in c("oxymorphone", "labetalol")) {
+    r <- physiologyRow(d)
+    expect_false(is.null(r), info = d)
+    expect_equal(r$fraction_hepatic, 0, label = d)
+    expect_true(is.na(r$extraction_ratio), info = d)
+    expect_equal(cl(d, physiology = c(liver = 0.1)), cl(d), label = d)
+    expect_equal(cl(d, physiology = c(temperature = 32)) / cl(d),
+                 physiologyTemperatureFactor(c(temperature = 32)),
+                 tolerance = 1e-6, label = d)
+  }
 })
 
 test_that("the kidney-cleared drugs (2026-11-18)", {
