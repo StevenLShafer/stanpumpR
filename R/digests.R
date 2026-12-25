@@ -73,9 +73,17 @@ digestParseCard <- function(lines, card)
     x[quoted] <- substr(x[quoted], 2, nchar(x[quoted]) - 1)
     gsub('\\\\"', '"', x)
   }
+  # a plain (unquoted) value ends at a YAML comment, " #": two cards wrote
+  # `kind: other   # clinical practice guideline`, which a filter on "other"
+  # missed and /kinds listed as a kind of its own (Devin on PR 1430)
+  uncomment <- function(x) {
+    plain <- !grepl("^\\s*[\"']", x)
+    x[plain] <- sub("\\s+#.*$", "", x[plain])
+    x
+  }
   one <- function(key) {
     v <- fields[[key]]
-    if (is.null(v)) "" else paste(unquote(v), collapse = " ")
+    if (is.null(v)) "" else paste(unquote(uncomment(v)), collapse = " ")
   }
   many <- function(key) {
     v <- fields[[key]]
@@ -200,12 +208,18 @@ digestIndexPrepare <- function(index)
 {
   c <- index$catalog
   index$drugList <- lapply(strsplit(tolower(c$drugs), ";", fixed = TRUE), trimws)
+  # what a drug is matched on: a card may write "nitrous oxide" where the
+  # library's name is nitrousOxide (CodeRabbit on PR 1432)
+  index$drugKeys <- lapply(index$drugList, digestDrugKey)
   index$headLower <- tolower(paste(c$citation, c$title, c$drugs, c$pmid, c$doi, c$card, sep = "\n"))
   index$titleLower <- tolower(c$title)
   if (!is.null(index$details))
     index$textLower <- tolower(vapply(index$details, function(d) d$text, character(1)))
   index
 }
+
+# A drug's name as cards are matched on it: lower case, no spaces
+digestDrugKey <- function(x) gsub("\\s+", "", tolower(x))
 
 digestCardUrl <- function(card) paste0(DIGESTS_URL, utils::URLencode(card, reserved = TRUE), ".md")
 
@@ -251,8 +265,8 @@ digestSearch <- function(q = "", drug = "", kind = "", verification = "", pmid =
   keep <- rep(TRUE, nrow(c))
   given <- function(x) length(x) == 1 && !is.na(x) && nzchar(trimws(x))
   if (given(drug)) {
-    d <- tolower(trimws(drug))
-    keep <- keep & vapply(index$drugList, function(l) d %in% l, logical(1))
+    d <- digestDrugKey(drug)
+    keep <- keep & vapply(index$drugKeys, function(l) d %in% l, logical(1))
   }
   if (given(kind)) keep <- keep & tolower(c$kind) == tolower(trimws(kind))
   if (given(verification)) keep <- keep & tolower(c$verification) == tolower(trimws(verification))
@@ -325,7 +339,9 @@ digestCard <- function(id, index = digestIndex())
   d <- index$details[[row]]
   list(notice = DIGEST_NOTICE, card = c$card, pmid = c$pmid, doi = c$doi, citation = c$citation,
        title = c$title, kind = c$kind,
-       drugs = I(index$drugList[[row]][nzchar(index$drugList[[row]])]),
+       # as the card spells them, which is what a search result gives; the
+       # lower-case list is for matching alone (Devin on PR 1430)
+       drugs = I(strsplit(c$drugs, "; ", fixed = TRUE)[[1]]),
        verification = c$verification,
        sourceRead = d$sourceRead, digestBy = d$digestBy, checkedAgainst = d$checkedAgainst,
        openQuestions = if (is.null(d)) NULL else I(d$openQuestions),
@@ -353,7 +369,8 @@ DIGEST_KIND_TITLES <- c("pk-model" = "Pharmacokinetic models", "pkpd-model" = "P
 helpDrugDigestsHTML <- function(drug, index = digestIndex())
 {
   if (is.null(index)) return("")
-  rows <- which(vapply(index$drugList, function(l) tolower(drug) %in% l, logical(1)))
+  key <- digestDrugKey(drug)
+  rows <- which(vapply(index$drugKeys, function(l) key %in% l, logical(1)))
   if (!length(rows)) return("")
   esc <- htmltools::htmlEscape
   c <- index$catalog[rows, , drop = FALSE]
@@ -448,24 +465,48 @@ digestApiCount <- function(values)
   data.frame(name = names(n), cards = as.integer(n), stringsAsFactors = FALSE)
 }
 
+# An error from a digest endpoint carries the notice too, as every answer
+# about the cards does
+digestApiFail <- function(res, e)
+{
+  res <- apiEngineFail(res, e)
+  body <- jsonlite::fromJSON(res$body, simplifyVector = FALSE)
+  res$body <- apiEngineJson(list(error = body$error, notice = DIGEST_NOTICE))
+  res
+}
+
+# A digest answer on its way out.  The shared sender answers 413 itself, in
+# place of a result past the host's response limit, without raising an error,
+# so that answer is given the notice here (Devin on PR 1432).
+digestApiSend <- function(res, value)
+{
+  res <- apiEngineSend(res, apiEngineJson(value))
+  if (!identical(as.integer(res$status), 200L)) {
+    body <- jsonlite::fromJSON(res$body, simplifyVector = FALSE)
+    res$body <- apiEngineJson(list(error = body$error, notice = DIGEST_NOTICE))
+  }
+  res
+}
+
 digestApiRouter <- function()
 {
   # no `...` in a handler: plumber would hand it every query parameter
   handle <- function(work) function(req, res)
-    tryCatch(apiEngineSend(res, apiEngineJson(work(req))),
-             error = function(e) apiEngineFail(res, e))
+    tryCatch(digestApiSend(res, work(req)),
+             error = function(e) digestApiFail(res, e))
   api <- apiEngineRouter(gets = list(), posts = list())
   api <- plumber::pr_get(api, "/health", handle(function(req) {
     index <- digestIndex()
     c(apiHealth(DIGEST_API_VERSION)(),
-      list(cards = if (is.null(index)) 0L else nrow(index$catalog),
+      list(notice = DIGEST_NOTICE,
+           cards = if (is.null(index)) 0L else nrow(index$catalog),
            fullText = !is.null(index$details),
            indexBuilt = index$built))
   }))
   api <- plumber::pr_get(api, "/search", handle(digestApiSearch))
   api <- plumber::pr_get(api, "/cards/<id>", function(req, res, id)
-    tryCatch(apiEngineSend(res, apiEngineJson(digestApiCard(req, id))),
-             error = function(e) apiEngineFail(res, e)))
+    tryCatch(digestApiSend(res, digestApiCard(req, id)),
+             error = function(e) digestApiFail(res, e)))
   api <- plumber::pr_get(api, "/drugs", handle(function(req) {
     index <- digestApiIndex()
     out <- digestApiCount(unlist(index$drugList))

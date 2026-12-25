@@ -675,7 +675,8 @@ open. The cards hold facts and paraphrase, never a copy of the paper.
 | `GET` | `/digests/v1/health` | Status, the number of cards, whether their text is searchable, and when the index was built |
 
 Every request is a `GET` with no body. Every response is JSON and carries
-`notice`:
+`notice`, an error included (beside its `error`); only the `404` for a path
+that is not an endpoint has none:
 
 > These digests were written by Claude, an AI model made by Anthropic, for the
 > stanpumpR project. We have endeavored to be careful in creating them, but

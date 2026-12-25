@@ -16,6 +16,12 @@
 # which runs nothing but `gh`.  Without MY_PAT the branch is still pushed and
 # the run says to open the pull request by hand.
 #
+# Each run's branch is its own, automation/digest-index-<date>, and an
+# earlier catalog pull request still open is closed in favor of the new one:
+# a push by the workflow's token to a branch with an open pull request would
+# move its head without running the required check on the new head (Devin on
+# PR 1430), and the new catalog holds everything the older one did.
+#
 # Nothing here was run before it merged: a scheduled workflow runs only from
 # the default branch.  Its first run is its test.
 name: digest-index
@@ -53,25 +59,33 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B automation/digest-index
+          branch="automation/digest-index-$(date -u +%Y%m%d-%H%M)"
+          git checkout -B "$branch"
           git add inst/extdata/digestIndex.csv
           git commit -m "Rebuild the catalog of digest cards (weekly)"
-          git push --force origin automation/digest-index
+          git push origin "$branch"
           echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
       - name: Open the pull request
         if: steps.push.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ secrets.MY_PAT }}
+          BRANCH: ${{ steps.push.outputs.branch }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
-            echo "::warning::MY_PAT is not set. The branch automation/digest-index is pushed; open its pull request by hand."
+            echo "::warning::MY_PAT is not set. The branch $BRANCH is pushed; open its pull request by hand."
             exit 0
           fi
-          open=$(gh pr list --repo "$GITHUB_REPOSITORY" --head automation/digest-index --state open --json number --jq 'length')
-          if [ "$open" != "0" ]; then
-            echo "A pull request for automation/digest-index is already open; it now holds this week's catalog."
-            exit 0
-          fi
-          gh pr create --repo "$GITHUB_REPOSITORY" --base master --head automation/digest-index \
+          # the earlier catalog pull requests still open, listed before the new
+          # one exists and closed only once it does, so that a failure to open
+          # it leaves the earlier one standing
+          earlier=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 1000 \
+            --json number,headRefName \
+            --jq '.[] | select(.headRefName | startswith("automation/digest-index-")) | .number')
+          gh pr create --repo "$GITHUB_REPOSITORY" --base master --head "$BRANCH" \
             --title "Rebuild the catalog of digest cards (weekly)" \
             --body "The weekly rebuild of \`inst/extdata/digestIndex.csv\` from \`papers/digests\` (\`data-raw/digestIndex.R\`). A generated file: the Help tab's lists of each drug's digests, and the digest search on a server without the cards, read it."
+          for old in $earlier; do
+            gh pr close "$old" --repo "$GITHUB_REPOSITORY" \
+              --comment "Superseded by this week's rebuild of the catalog." || true
+          done

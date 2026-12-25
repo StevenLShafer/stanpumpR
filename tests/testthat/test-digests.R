@@ -120,6 +120,26 @@ test_that("a card is found by its name in any case or by its paper's PMID", {
   expect_null(digestCard("999", index))
 })
 
+test_that("a plain value ends at a YAML comment, and a quoted one keeps its #", {
+  dir <- withr::local_tempdir()
+  writeLines(c("---", "pmid: 7   # checked", 'citation: "Trial #2 of a drug."',
+               "kind: other                 # clinical practice guideline",
+               "drugs: [nitrousOxide]", "verification: matches # all of it",
+               "---", "# A title"), file.path(dir, "PMID_7.md"))
+  index <- digestIndexPrepare(digestIndexBuild(dir))
+  expect_equal(index$catalog$kind, "other")
+  expect_equal(index$catalog$verification, "matches")
+  expect_equal(index$catalog$pmid, "7")
+  expect_equal(index$catalog$citation, "Trial #2 of a drug.")
+  expect_equal(digestSearch(kind = "other", index = index)$total, 1)
+  # a card gives its drugs as the card spells them, as a search result does
+  expect_equal(as.character(digestCard("7", index)$drugs), "nitrousOxide")
+  expect_equal(digestSearch(drug = "nitrousoxide", index = index)$results$drugs, "nitrousOxide")
+  # and a drug is matched whether or not its name is written with a space
+  expect_equal(digestSearch(drug = "nitrous oxide", index = index)$total, 1)
+  expect_match(helpDrugDigestsHTML("Nitrous Oxide", index), "Papers read", fixed = TRUE)
+})
+
 test_that("the notice says what Shafer asked it to say", {
   expect_match(DIGEST_NOTICE, "Claude", fixed = TRUE)
   expect_match(DIGEST_NOTICE, "endeavored to be careful", fixed = TRUE)
@@ -150,6 +170,10 @@ test_that("the shipped catalog reads, and names drugs the library has", {
   expect_equal(names(index$catalog), DIGEST_CATALOG_COLUMNS)
   expect_gt(digestSearch(drug = "propofol", index = index)$total, 50)
   expect_match(helpDrugDigestsHTML("propofol", index), "Papers read for this drug", fixed = TRUE)
+  # no kind carries a comment, and an inhaled agent's page lists its cards too
+  expect_false(any(grepl("#", index$catalog$kind, fixed = TRUE)))
+  skip_if(digestSearch(drug = "sevoflurane", index = index)$total == 0)
+  expect_match(helpDrugPageHTML("sevoflurane"), "Papers read for this drug", fixed = TRUE)
 })
 
 test_that("the API serves the search, a card and the lists, each with the notice", {
@@ -165,6 +189,7 @@ test_that("the API serves the search, a card and the lists, each with the notice
   health <- get("/digests/v1/health")
   expect_equal(health$status, 200)
   expect_equal(health$body$cards, 3)
+  expect_equal(health$body$notice, DIGEST_NOTICE)
   expect_true(health$body$fullText)
 
   s <- get("/digests/v1/search", "?q=propofol+zebrafish")
@@ -191,7 +216,20 @@ test_that("the API serves the search, a card and the lists, each with the notice
   expect_length(card$body$openQuestions, 2)
   expect_match(card$body$text, "zebrafish", fixed = TRUE)
   expect_equal(card$body$notice, DIGEST_NOTICE)
-  expect_equal(get("/digests/v1/cards/PMID_999")$status, 404)
+  missing <- get("/digests/v1/cards/PMID_999")
+  expect_equal(missing$status, 404)
+  expect_match(missing$body$error, "PMID_999", fixed = TRUE)
+  expect_equal(missing$body$notice, DIGEST_NOTICE)
+  expect_equal(get("/digests/v1/search", "?limit=0")$body$notice, DIGEST_NOTICE)
+
+  # an answer past the host's response limit is a 413 that still has the notice
+  withr::with_envvar(c(STANPUMPR_API_MAX_RESPONSE_BYTES = "600"), {
+    large <- get("/digests/v1/cards/111")
+    expect_equal(large$status, 413)
+    expect_match(large$body$error, "delivers at most", fixed = TRUE)
+    expect_equal(large$body$notice, DIGEST_NOTICE)
+    expect_equal(get("/digests/v1/search", "?q=propofol")$status, 413)
+  })
 
   drugs <- get("/digests/v1/drugs")$body
   expect_equal(drugs$drugs[[1]], list(drug = "propofol", cards = 2L))
