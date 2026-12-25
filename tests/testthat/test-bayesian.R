@@ -761,6 +761,48 @@ test_that("a ?scenario= link with measurements fills the Bayesian table as the s
   })
 })
 
+test_that("the voriconazole trough-fit teaching scenario gives the numbers its page quotes", {
+  # inst/app-help/scenarios/voriconazole-trough-bayesian.md quotes these, so a
+  # change to the model or the update that moves them fails here before the
+  # page is wrong.  Voriconazole is saturable (Michaelis-Menten), so Suggest a
+  # schedule is not offered: this is a Bayesian trough-fit scenario, tested as
+  # warfarin-bayesian-inr is, not a schedule scenario.
+  s <- helpScenarioById("voriconazole-trough-bayesian")
+  expect_length(helpScenarioCheck(s), 0)
+  p <- s$patient
+  DT <- data.frame(Drug = s$doses$Drug, Time = s$doses$Time, Dose = s$doses$Dose,
+                   Units = s$doses$Units, stringsAsFactors = FALSE)
+  prior <- recalculatePK(NULL, getDrugDefaultsGlobal(), DT, age = p$age, weight = p$weight,
+                         height = p$height, sex = p$sex, cyp2c19 = p$cyp2c19)
+  rebuild <- function(drug, individual)
+    recalculatePK(NULL, getDrugDefaultsGlobal(), DT[DT$Drug == drug, , drop = FALSE],
+                  age = p$age, weight = p$weight, height = p$height, sex = p$sex,
+                  cyp2c19 = p$cyp2c19, individual = individual)[[drug]]
+  res <- bayesianUpdateDrugs(prior, DT, noEvents, s$measurements, rebuild = rebuild)
+  fit <- res$fits$voriconazole
+  expect_true(fit$converged)
+  # the clearance (and essentially unchanged volume) the panel shows
+  expect_equal(c(fit$clearance, fit$volume), c(0.559, 1.000), tolerance = 0.01)
+
+  # the day-7 trough (10080 min reads as the pre-dose trough), population and
+  # individualized, at a given CYP2C19 phenotype
+  trough <- function(cyp2c19 = p$cyp2c19, individual = NULL) {
+    t <- 7 * MINS_PER_DAY
+    drugs <- recalculatePK(NULL, getDrugDefaultsGlobal(), DT, age = p$age, weight = p$weight,
+                           height = p$height, sex = p$sex, cyp2c19 = cyp2c19,
+                           individual = if (!is.null(individual)) list(voriconazole = individual))
+    out <- withOutputTimes(t, processdoseTable(DT, noEvents, drugs, t + 1, FALSE))
+    w <- out$voriconazole$wide
+    w$Plasma[match(t, w$Time)]
+  }
+  # population below the 2 mg/L floor, individualized in the 2-6 band
+  expect_equal(trough(), 1.18, tolerance = 0.02)
+  expect_equal(trough(individual = list(clearance = fit$clearance, volume = fit$volume)),
+               2.34, tolerance = 0.03)
+  # the "Try next" figure: a normal metaboliser is predicted far below target
+  expect_equal(trough(cyp2c19 = CYP2C19_NORMAL), 0.25, tolerance = 0.02)
+})
+
 test_that("the search finds the minimum of a sum of squares, within its bounds", {
   # Rosenbrock's valley as residuals: the minimum, 0, at (1, 1)
   fit <- bayesianSearch(function(p) c(10 * (p[2] - p[1]^2), 1 - p[1]),
