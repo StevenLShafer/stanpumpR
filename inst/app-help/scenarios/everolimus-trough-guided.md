@@ -9,7 +9,7 @@ The library's model is the **Afinitor oncology population**, in which the patien
 A week after the dose was set, one trough is drawn, about twelve hours after the previous dose, as everolimus is monitored (a single C0). It is **9.5 ng/mL** -- above the 3 to 8 ng/mL band. The scenario puts it in the **Therapeutic Drug Monitoring** panel.
 
 - **The update** reads that one trough as a clearance **0.57 times the model's** -- close to the 0.6 the Zortress label implies for a patient on cyclosporine (CL/F 8.8 against 14.8 L/h). The cyclosporine interaction, which the oncology model does not carry, shows up in the fitted clearance.
-- The line named *everolimus (population)* in the legend is the model's typical patient, with no cyclosporine, whose trough on 1 mg twice a day settles near 4 ng/mL; the measured trough of 9.5 ng/mL is plotted well above it, and the individualized line -- the slower clearance of a patient on cyclosporine -- passes through the measured point.
+- The line named *everolimus (population)* in the legend is the model's typical patient, with no cyclosporine, whose trough on 1 mg twice a day settles near 4 ng/mL; the measured trough of 9.5 ng/mL is plotted well above it, and the individualized line -- the slower clearance of a patient on cyclosporine -- is drawn up toward it, passing just below the point (near 7, since a fit does not pass exactly through a single level).
 
 ## Suggest a schedule from the levels
 
