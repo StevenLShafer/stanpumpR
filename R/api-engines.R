@@ -242,6 +242,13 @@ apiGasSimulate <- function(request)
     step <- r[["step"]]
     if (!is.null(step) && (!is.finite(step) || step <= 0))
       apiError("`step` must be above 0 (minutes).")
+    # never fewer steps than duration / step, so a step this small is refused
+    # before its steps are listed (CodeRabbit on PR 1421: a step of 1e-6
+    # minute asked gasSubSteps() for 720 million values)
+    if (!is.null(step) && maximum / step > GAS_API_MAX_STEPS)
+      apiError("`step` of ", format(step), " minutes is ", format(round(maximum / step), big.mark = ","),
+               " steps of the gas engine in one run; ", format(GAS_API_MAX_STEPS, big.mark = ","),
+               " at most in one request. Give a larger `settings.step`.")
     key <- if (is.null(step)) "default" else format(step, digits = 17)
     if (is.null(counted[[key]])) counted[[key]] <<- apiGasRunSteps(changeTimes, maximum, step)
     counted[[key]]

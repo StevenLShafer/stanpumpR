@@ -255,6 +255,17 @@ test_that("the step budget counts the engine's intervals and their sub-steps", {
   expect_match(conditionMessage(e), "steps of the gas engine")
 })
 
+test_that("a step too small to count is refused before its steps are listed", {
+  started <- Sys.time()
+  for (request in list(apiTestGasRequest(duration = 720, settings = list(step = 1e-6)),
+                       apiTestGasRequest(duration = 720, runs = list(list(step = 1e-6))))) {
+    e <- tryCatch(apiGasSimulate(asRequest(request)), error = function(e) e)
+    expect_s3_class(e, "stanpumpr_api_error")
+    expect_match(conditionMessage(e), "steps of the gas engine")
+  }
+  expect_lt(as.numeric(difftime(Sys.time(), started, units = "secs")), 10)
+})
+
 test_that("one warning is an array, as none and several are", {
   one <- jsonlite::fromJSON(apiEngineJson(list(a = 1, warnings = "only one")), simplifyVector = FALSE)
   expect_type(one$warnings, "list")
