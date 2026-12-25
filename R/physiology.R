@@ -1918,17 +1918,45 @@ helpPhysiologyTableMarkdown <- function()
   # next column along, which is what says it was rounded.
   num <- function(x) ifelse(is.na(x), "\u2014", formatC(x, digits = 2, format = "fg"))
   cell <- function(x) gsub("|", "\\|", ifelse(is.na(x), "", x), fixed = TRUE)
+  # The rest: Steven L. Shafer, 2026-12-25, "Add the remainder column to the
+  # help table".  It is the share no organ slider changes, the third term of
+  # physiologyClearanceFactor(): fr * renal + fh * hepatic + (1 - fr - fh) *
+  # cold.  COMPUTED from the two stored shares and never stored, so it cannot
+  # disagree with them -- a stored fraction_other could, and would then have to
+  # be held to 1 - fr - fh by a test, which is the same arithmetic written
+  # twice.  Until this column a reader had to subtract to see it, so
+  # remifentanil, whose clearance is wholly in it, read as two zeros.
+  # The name is the page's own: "split into a renal share, a hepatic share, and
+  # the rest".  Deliberately NOT "extrahepatic", which is false for mannitol
+  # (its remainder leaves in the urine later) and for piperacillin (biliary
+  # excretion the label does not quantify).
+  # Rounded before formatting because the two shares are binary fractions:
+  # alfentanil's 1 - 0.003 - 0.997 is -1.1e-16, which would print as a
+  # bewildering "-1.1e-16" rather than 0.  A remainder that is genuinely
+  # negative cannot reach here -- test-physiology.R holds fr + fh to at most
+  # 1 -- so this rounds noise away and hides nothing.
+  rest <- round(1 - tab$fraction_renal - tab$fraction_hepatic, 10)
+  # A source a row does not have is left out, not printed.  cell() turns NA
+  # into "", but it ran on the ALREADY-PASTED string, and paste() stringifies
+  # NA first, so 42 of the 103 rows ended their Sources cell with a literal
+  # "; NA" -- every row with no extraction ratio, which is every row whose
+  # hepatic share is 0.  Found while adding the column above, in this same
+  # sprintf (Shafer was not asked about it: it is a defect, not a choice).
+  sources <- vapply(seq_len(nrow(tab)), function(i) {
+    parts <- c(tab$source_renal[i], tab$source_hepatic[i], tab$source_extraction[i])
+    paste(parts[!is.na(parts) & nzchar(parts)], collapse = "; ")
+  }, character(1))
   rows <- sprintf(
-    "| [%s](help:drugs/%s) | %s | %s | %s | %s | %s | %s |",
+    "| [%s](help:drugs/%s) | %s | %s | %s | %s | %s | %s | %s |",
     tab$drug, tab$drug, num(tab$fraction_renal), num(tab$fraction_hepatic),
-    num(tab$extraction_ratio),
+    num(rest), num(tab$extraction_ratio),
     ifelse(tab$verification %in% PHYSIOLOGY_APPLIED_VERIFICATION, "yes", "not yet"),
-    cell(paste(tab$source_renal, tab$source_hepatic, tab$source_extraction, sep = "; ")),
-    cell(tab$notes)
+    cell(sources), cell(tab$notes)
   )
   paste(c(
-    "| Drug | Renal share | Hepatic share | Extraction ratio | Applied | Sources | Notes |",
-    "|---|---|---|---|---|---|---|",
+    paste("| Drug | Renal share | Hepatic share | The rest |",
+          "Extraction ratio | Applied | Sources | Notes |"),
+    "|---|---|---|---|---|---|---|---|",
     rows
   ), collapse = "\n")
 }
