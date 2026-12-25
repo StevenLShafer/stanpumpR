@@ -74,6 +74,12 @@ The settings the deploy applies, and why:
 | `--cpu`, `--memory` | 1, 1 GiB | measured use is about 150 MB |
 | `--timeout` | 120 s | the longest request the bounds allow is about 40 s |
 
+Cloud Run delivers at most 32 MiB of a response that is not streamed, and
+plumber does not stream, so the image sets
+`STANPUMPR_API_MAX_RESPONSE_BYTES=30000000`: a larger response is a 413 that
+says how to ask for less (`apiResponseTooLarge()`; Devin's review of PR
+1428).  A service run elsewhere has no such limit unless it sets the variable.
+
 With no minimum instances the service costs nothing while idle, and the
 first request after an idle stretch waits a few seconds for an instance.
 

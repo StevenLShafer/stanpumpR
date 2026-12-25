@@ -34,6 +34,9 @@ RUN if [ -n "$COMMIT" ]; then printf 'RemoteSha: %s\n' "$COMMIT" >> DESCRIPTION;
 RUN useradd --create-home --shell /usr/sbin/nologin api
 USER api
 WORKDIR /home/api
-ENV PORT=8080
+# Cloud Run delivers at most 32 MiB of a response that is not streamed; a
+# larger one is refused by the API with a message (apiLimitResponse()).
+ENV PORT=8080 \
+    STANPUMPR_API_MAX_RESPONSE_BYTES=30000000
 EXPOSE 8080
 CMD ["Rscript", "-e", "stanpumpR::run_apis(host = '0.0.0.0', port = as.integer(Sys.getenv('PORT', '8080')))"]

@@ -274,3 +274,36 @@ test_that("one warning is an array, as none and several are", {
   expect_length(none$warnings, 0)
   expect_match(apiEngineJson(list(warnings = "only one")), '"warnings":["only one"]', fixed = TRUE)
 })
+
+test_that("a response past the host's limit is a 413 that says so", {
+  skip_if_not_installed("plumber")
+  expect_true(is.na(apiMaxResponseBytes("")))
+  expect_true(is.na(apiMaxResponseBytes("abc")))
+  expect_true(is.na(apiMaxResponseBytes("-5")))
+  expect_equal(apiMaxResponseBytes("30000000"), 3e7)
+
+  expect_null(apiResponseTooLarge("{}", NA_real_))
+  expect_null(apiResponseTooLarge("{}", 100))
+  expect_match(apiResponseTooLarge(as.raw(rep(1, 200)), 100), "delivers at most")
+  expect_match(apiResponseTooLarge(strrep("a", 200), 100), "delivers at most")
+
+  # through the router: the same request passes without a limit and is
+  # refused under one smaller than its response
+  body <- '{"patient":{"weight":70,"height":170,"age":50,"sex":"male"},"duration":10,"doses":[{"Drug":"propofol","Time":0,"Dose":100,"Units":"mg"}]}'
+  ask <- function() {
+    router <- apiRouter()
+    router$call(rookRequest("POST", "/simulate", body = body))
+  }
+  withr::with_envvar(setNames("", API_MAX_RESPONSE_ENV), {
+    whole <- ask()
+    expect_equal(whole$status, 200L)
+  })
+  withr::with_envvar(setNames("500", API_MAX_RESPONSE_ENV), {
+    cut <- ask()
+    expect_equal(cut$status, 413L)
+    expect_match(cut$body, "delivers at most")
+    # a small response on another prefix still passes, a large one does not
+    expect_equal(apiRouter()$call(rookRequest("GET", "/gas/v1/health"))$status, 200L)
+    expect_equal(apiRouter()$call(rookRequest("GET", "/gas/v1/parameters"))$status, 413L)
+  })
+})

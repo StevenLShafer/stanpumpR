@@ -509,6 +509,13 @@ apiEngineFail <- function(res, e)
 
 apiEngineSend <- function(res, body, type = "application/json")
 {
+  tooLarge <- apiResponseTooLarge(body)
+  if (!is.null(tooLarge)) {
+    res$status <- 413L
+    res$setHeader("Content-Type", "application/json")
+    res$body <- apiEngineJson(list(error = tooLarge))
+    return(res)
+  }
   res$status <- 200L
   res$setHeader("Content-Type", type)
   res$body <- body
@@ -598,6 +605,34 @@ tdmApiRouter <- function()
         catalog
       }),
     posts = list("/fit" = apiTdmFit))
+}
+
+# The largest response the host can deliver, in bytes, or NA for no limit.
+# Google Cloud Run delivers at most 32 MiB of a response that is not streamed,
+# and plumber does not stream, while the Simulation API's own bounds
+# (API_MAX_ROWS) allow a response past that (Devin's review of PR 1428). The
+# container sets API_MAX_RESPONSE_ENV; a service run elsewhere has no limit
+# unless it sets one. A value that does not read as a positive number is none.
+API_MAX_RESPONSE_ENV <- "STANPUMPR_API_MAX_RESPONSE_BYTES"
+
+apiMaxResponseBytes <- function(value = Sys.getenv(API_MAX_RESPONSE_ENV, "")) {
+  bytes <- suppressWarnings(as.numeric(value))
+  if (length(bytes) != 1 || is.na(bytes) || !is.finite(bytes) || bytes <= 0) NA_real_ else bytes
+}
+
+# NULL for a body the host can deliver, else the message of the 413 that
+# takes its place, which says how to ask for less, where the host would have
+# dropped the response without a word.  Asked by the two functions that send
+# a result: apiEngineSend() here and apiSend() in inst/plumber/plumber.R (the
+# handlers return the response object itself, which plumber does not pass
+# through its serializer hooks, so a hook cannot do this).
+apiResponseTooLarge <- function(body, limit = apiMaxResponseBytes()) {
+  if (is.na(limit)) return(NULL)
+  bytes <- if (is.raw(body)) length(body) else if (is.character(body)) sum(nchar(body, type = "bytes")) else 0
+  if (bytes <= limit) return(NULL)
+  paste0("The response would be ", ceiling(bytes / 1e6), " MB, and this service delivers at most ",
+         floor(limit / 1e6), " MB. Ask for fewer output times, fewer drugs or runs, ",
+         "or a shorter duration, or split the request.")
 }
 
 #' Every HTTP API of the package in one router

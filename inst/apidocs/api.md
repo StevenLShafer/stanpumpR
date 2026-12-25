@@ -525,6 +525,7 @@ format was requested (except 413, below).
 |---|---|
 | 400 | The request is invalid. The message names the field and, for a table, the row. For example: ``"`doses` row 3: 'mg PO' is not a unit of propofol. Its units are: mg, mg/kg, ..."`` |
 | 413 | The body is larger than 1 MB, or was sent chunked (see Limits). This one comes from the HTTP server before the service reads the request, so its body is the plain text `Maximum upload size exceeded`, not JSON. |
+| 413 | (JSON) The response would be larger than the service can deliver. The public service delivers at most 30 MB; ask for fewer output times, fewer drugs or a shorter duration, or split the request. A service you run yourself has no such limit unless it sets `STANPUMPR_API_MAX_RESPONSE_BYTES`. |
 | 415 | The body was declared as something other than `application/json`. |
 | 422 | The request is valid, but a drug model could not simulate it, or the result is larger than the service returns (see Limits). The message includes the model's own error text, which can be specific to the patient or dose (not a generic message). |
 | 500 | A server error the service did not expect and could not attribute to the request. Details are written to the server log, not sent to the client. |
