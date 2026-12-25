@@ -382,3 +382,68 @@ test_that("the tacrolimus trough teaching scenario gives the numbers its page qu
     expect_match(nextLevel, "predicts 8.03 ng/ml", fixed = TRUE)
   })
 })
+
+test_that("the cyclosporine trough teaching scenario gives the numbers its page quotes", {
+  # inst/app-help/scenarios/cyclosporine-trough-guided.md quotes these, so a
+  # change to the model, the update or the trough schedule that moves them
+  # fails here before the page is wrong.  Cyclosporine is a linear
+  # three-compartment oral drug, the companion to the tacrolimus trough case
+  # in the other (lowering from above the band) direction.
+  oldConfig <- .sprglobals$config
+  .sprglobals$config <- DEFAULT_CONFIG
+  on.exit(.sprglobals$config <- oldConfig)
+  s <- helpScenarioById("cyclosporine-trough-guided")
+  expect_length(helpScenarioCheck(s), 0)
+  p <- s$patient
+  table <- doseTableInit
+  n <- nrow(s$doses)
+  table[seq_len(n), ] <- list(s$doses$Drug, as.character(s$doses$Time / day),
+                              as.character(s$doses$Dose), s$doses$Units)
+  table[-seq_len(n), ] <- list("", "", "", "")
+  levels <- function(seq)
+    list(rows = c(Map(function(t, c) list("cyclosporine", as.character(t / day), as.character(c)),
+                      s$measurements$Time, s$measurements$Concentration), list(list("", "", ""))),
+         tag = "days/relative", seq = seq)
+  text <- function(html) gsub("[[:space:]]+", " ", gsub("<[^>]+>", " ", as.character(html)))
+  shiny::testServer(app_server, {
+    session$setInputs(timeUnits = "days", timeMode = "relative", referenceTime = "08:00",
+                      maximum = as.character(s$options$maximum), plotWidth = 800,
+                      yaxisHeight = 200, plasmaLinetype = "solid", effectsiteLinetype = "blank",
+                      weight = p$weight, weightUnit = "1", height = p$height, heightUnit = "1",
+                      age = p$age, ageUnit = "1", sex = p$sex,
+                      showThreshold = FALSE, normalization = "none", typical = "Range", logY = FALSE)
+    setDoseTable(table, timeFormat("days", "relative"))
+    session$flushReact()
+    session$setInputs(bayesTable = levels(1))
+    session$elapse(6000)
+
+    # One whole-blood trough above the band reads as a slower clearance
+    f <- bayesUpdate()$fits$cyclosporine
+    expect_equal(c(f$clearance, f$volume), c(0.728, 1.144), tolerance = 0.01)
+
+    # The page's entries: the trough targeted from the drawn range (100-200)
+    session$setInputs(tdmScheduleOpen = sample(1e6, 1), tdmScheduleDrug = "cyclosporine")
+    session$setInputs(tdmScheduleStart = "5", tdmScheduleUnits = "mg PO bid",
+                      tdmScheduleLevels = tdmScheduleLevelIndex(7 * day),
+                      tdmScheduleMaintenance = "5", tdmScheduleMetric = "trough",
+                      tdmScheduleAfter = "", tdmScheduleAucFrom = "0",
+                      tdmScheduleTarget = "150", tdmScheduleLower = "100", tdmScheduleUpper = "200",
+                      tdmScheduleReachBy = "5", tdmScheduleHoldTo = "14",
+                      tdmScheduleStep = "25", tdmScheduleMax = "",
+                      tdmScheduleCourse = FALSE, tdmScheduleNextLevel = FALSE)
+    session$setInputs(tdmScheduleSuggest = sample(1e6, 1))
+    result <- text(output$tdmScheduleResult$html)
+    # One dose, lowered from 250 to 150 mg twice a day; the trough held in band
+    expect_match(result, "From 5: 150 mg PO bid From the reach-by", fixed = TRUE)
+    expect_match(result, "the trough before each dose is in the band 100% of the time", fixed = TRUE)
+    expect_match(result, "its highest is 185 ng/ml", fixed = TRUE)
+
+    # The next level is a trough drawn on day 11, before the dose can next
+    # change at day 12, predicting about 140 ng/mL
+    session$setInputs(tdmScheduleNextLevel = TRUE)
+    nextLevel <- text(output$tdmScheduleNextLevelText$html)
+    expect_match(nextLevel, "just before the dose at 11", fixed = TRUE)
+    expect_match(nextLevel, "before the dose can next change, at 12", fixed = TRUE)
+    expect_match(nextLevel, "predicts 140 ng/ml", fixed = TRUE)
+  })
+})
