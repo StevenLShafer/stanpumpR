@@ -21,7 +21,7 @@ The service has three addresses, one beside each app. Every one of them serves a
 | `https://api.GasEngineR.io` | GasEngineR | `https://api.GasEngineR.io/gas/v1/simulate` |
 | `https://api.TDMEngineR.io` | TDMEngineR | `https://api.TDMEngineR.io/tdm/v1/fit` |
 
-**These addresses are being set up.** An address is in service once its `/health` answers, for example `https://api.stanpumpR.io/health`; until then, run the service yourself (see *Running the service* below), which on your own computer is at `http://127.0.0.1:8000`.
+The three addresses are in service (since 2026-12-25). `https://api.stanpumpR.io/health` answers with the version and the commit of the code that is running. You can also run the service yourself (see *Running the service* below), which on your own computer is at `http://127.0.0.1:8000`.
 
 In the table below `{BASE_URL}` is any of the three addresses, or your own server's.
 

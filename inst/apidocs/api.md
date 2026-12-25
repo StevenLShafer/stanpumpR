@@ -64,8 +64,8 @@ service is hosted:
 
 The service's public addresses are `https://api.stanpumpR.io`,
 `https://api.GasEngineR.io` and `https://api.TDMEngineR.io`. Each serves every
-API in this document. They are being set up: an address is in service once
-its `/health` answers. This documentation is published at stanpumpr.io/api.
+API in this document, and each address's `/health` reports the version and
+the commit of the code that is running. This documentation is published at stanpumpr.io/api.
 
 In this document, `{BASE_URL}` stands for the address of the server you use,
 for example `https://api.example.org`. To run a server on your own computer,
