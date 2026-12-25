@@ -7,8 +7,12 @@
 # "the Simulation API's host rule"), and TDMEngineR had none, because
 # shinyapps.io serves only Shiny apps.  With the three apps on Posit Connect
 # Cloud (Steven L. Shafer, 2026-12-25: "All have now migrated to
-# connect.posit.cloud.  Can we now implement the API?") the host rule no
-# longer holds, so this file adds:
+# connect.posit.cloud.  Can we now implement the API?") this file was written
+# for that host, which turned out to publish no R content but Shiny apps
+# (its user guide: "Shiny for R is the only R application type on Connect
+# Cloud"; found at the publish form, the day the router merged).  The
+# service runs instead as a container on Google Cloud Run, his choice of the
+# same day (deploy/cloudrun/, docs/api-hosting.md).  This file adds:
 #
 #   * apiGasSimulate(): POST /gas/v1/simulate, one or many runs of the gas
 #     engine, through simulateGasesBatch() and so through simulateGases(),
@@ -602,7 +606,8 @@ tdmApiRouter <- function()
 #' and the guide), the TCI API at `/tci/v1`, the gas engine's at `/gas/v1`
 #' and therapeutic drug monitoring's at `/tdm/v1`.  The repository's root
 #' `plumber.R` hands this router to a host that publishes a plumber API from
-#' git (Posit Connect Cloud); [run_apis()] serves it locally.  Needs the
+#' git (Posit Connect); [run_apis()] serves it locally and in the container
+#' the public service runs on Google Cloud Run.  Needs the
 #' plumber package.
 #'
 #' @param router the router to add the APIs to; a new one by default.

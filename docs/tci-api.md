@@ -647,8 +647,8 @@ Applying a response:
 * TLS 1.2+ off loopback; mutual TLS or a bearer token at the ingress; no
   cookies, CORS disabled, `/__docs__/` off (`docs = FALSE`).
 * The public service of every API (`apiRouter()`, `docs/api-hosting.md`)
-  also serves `/tci/v1`, with no authentication and one worker shared with
-  long simulations (Steven L. Shafer, 2026-12-25: "Keep TCI in"). It is for
+  also serves `/tci/v1`, with no authentication, on instances shared with
+  long simulations and started on demand (a cold start takes seconds) (Steven L. Shafer, 2026-12-25: "Keep TCI in"). It is for
   development and demonstration and does not meet this section: a pump
   controller uses a deployment of its own that does.
 * A structured one-line audit log per request: `receivedAt`, `requestId`,

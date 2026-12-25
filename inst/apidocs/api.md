@@ -692,10 +692,12 @@ also be hosted with `plumber::pr()` on Posit Connect or in a Docker image
 
 `stanpumpR::run_apis()` serves this API together with the TCI API
 (`/tci/v1`), the gas engine's (`/gas/v1`) and therapeutic drug monitoring's
-(`/tdm/v1`) from one process. The repository's root `plumber.R` is the same
-router for a host that publishes a plumber API from a git repository, such as
-Posit Connect Cloud: it loads the package from the checkout and needs only
-the packages `renv.lock` names.
+(`/tdm/v1`) from one process. The public service runs that router in a
+container on Google Cloud Run, built from `deploy/cloudrun/Dockerfile` in the
+repository, and any host that runs a container can serve it the same way.
+The repository's root `plumber.R` is the same router for a host that
+publishes a plumber API from a git repository, such as Posit Connect (Posit
+Connect Cloud publishes no R content but Shiny apps, so it cannot).
 
 `run_api()` accepts connections from the local computer only. Pass
 `host = "0.0.0.0"` to accept connections from other machines. Before you
