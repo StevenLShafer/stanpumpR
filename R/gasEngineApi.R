@@ -13,6 +13,9 @@
 # physiology events exactly as the library's own value would be.  The batch is
 # serial; parallel::mclapply() over row blocks of `parameters` parallelizes it
 # (inst/app-help/scripting.md).
+#
+# Over HTTP it is POST /gas/v1/simulate (apiGasSimulate(), R/api-engines.R),
+# since the apps moved to a host that can serve an API (2026-12-25).
 
 #' The model parameters a caller may set
 #'

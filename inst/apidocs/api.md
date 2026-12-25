@@ -43,6 +43,7 @@ antipsychotics and stimulants. `GET /drugs` returns the current list.
 |---|---|
 | Style | REST over HTTP. Requests are JSON. Each request is independent. |
 | Endpoints | `POST /simulate`, `GET /drugs`, `GET /health` |
+| Also served | The [gas engine and therapeutic drug monitoring](#the-gas-engine-and-therapeutic-drug-monitoring), at `/gas/v1` and `/tdm/v1`, when the service is started with `run_apis()` |
 | Response formats | JSON (default), CSV, Excel (xlsx), XML |
 | State | Stateless. The server stores nothing between requests. |
 | Patient data | No identifiers are needed: a request needs only weight, height, age and sex, plus optional laboratory and pharmacogenetic covariates. The service does not refuse an extra field (it is named in `warnings`), so a caller must leave identifiers out. |
@@ -61,8 +62,10 @@ service is hosted:
 - on Posit Connect
 - in a Docker container
 
-This documentation is published at stanpumpr.io, but the API service itself
-isn't hosted there.
+The service's public addresses are `https://api.stanpumpR.io`,
+`https://api.GasEngineR.io` and `https://api.TDMEngineR.io`. Each serves every
+API in this document. They are being set up: an address is in service once
+its `/health` answers. This documentation is published at stanpumpr.io/api.
 
 In this document, `{BASE_URL}` stands for the address of the server you use,
 for example `https://api.example.org`. To run a server on your own computer,
@@ -528,6 +531,119 @@ format was requested (except 413, below).
 
 ---
 
+## The gas engine and therapeutic drug monitoring
+
+The service started with `run_apis()` (see [Running the service](#running-the-service))
+also serves two further APIs, and the [TCI API](https://github.com/StevenLShafer/stanpumpR/blob/master/docs/tci-api.md)
+at `/tci/v1`. Each is versioned on its own; within a version, fields are only
+added. Both take a JSON body and return JSON; `?format=csv` returns the time
+series alone as CSV. Errors have the shape described under [Errors](#errors).
+
+### The gas engine: `/gas/v1`
+
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/gas/v1/simulate` | Run the gas engine once, or once per element of `runs` |
+| `GET` | `/gas/v1/gases` | The settings a request may give and the units of each |
+| `GET` | `/gas/v1/parameters` | The model parameters and whole-run settings a request may give |
+| `GET` | `/gas/v1/health` | Liveness, with the build |
+
+It is the engine stanpumpR and GasEngineR run, with the circle system, the
+shunt, carbon dioxide and the oxygen stores as the app has them.
+
+```json
+{
+  "patient": {"weight": 70, "height": 170, "age": 50, "sex": "male"},
+  "duration": 60,
+  "doses": [
+    {"Drug": "ventilation", "Time": 0, "Dose": 6.2, "Units": "L/min (FGC)"},
+    {"Drug": "oxygen", "Time": 0, "Dose": 2, "Units": "L/min"},
+    {"Drug": "sevoflurane", "Time": 0, "Dose": 2, "Units": "%"},
+    {"Drug": "sevoflurane", "Time": 45, "Dose": 0, "Units": "%"}
+  ],
+  "output": {"interval": 1},
+  "settings": {"temperature": 36},
+  "runs": [{}, {"lambda_blood.sevoflurane": 0.6}, {"Q_cardiac": 3.5, "altitude": 1600}]
+}
+```
+
+- `doses` are the machine's settings as the app's dose table holds them, with
+  times in minutes. The request is run as given: the rules the app applies to
+  a dose table (air added at the start, a minimum ventilation) are not
+  applied, so a request needs its own ventilation and fresh gas.
+- `duration` is in minutes, 720 at most. `output` takes `interval` (minutes)
+  or `times`; 2,000 times at most.
+- `settings` are one value each for the whole run: `temperature` (°C),
+  `altitude` (m), `haemoglobin` (g/dL), `shunt` (fraction), `endobronchial`
+  (true or false), `ieRatio`, `metabolism`, `respiratoryQuotient`,
+  `bicarbonate`, `deadSpace` (fraction), `cardiacOutput` (L/min) and `step`
+  (the engine's step, minutes). Physiology events are not offered in version 1.
+- `parameters` replace the model's own values: the body's volumes and flows
+  and each gas's `lambda_blood`, `tg_brain`, `tg_muscle`, `tg_fat` and
+  `MAC40`, named `"<coefficient>.<gas>"`. `GET /gas/v1/parameters` lists them.
+- `runs` is an array of objects, each holding the parameters and settings of
+  one run, which take the place of the request's own. Without it there is one
+  run. A request may ask for 500 runs and 1,500 run-minutes (runs × duration).
+
+The response has `meta`, `patient`, `doses`, `timeseries`, `errors` and
+`warnings`. `timeseries` has one row per run and time: `run`, `Time`, each
+given gas's `<gas>.alveolar` and `<gas>.brain` partial pressure (per cent of
+one atmosphere), `oxygen.alveolar`, `MAC`, `PETCO2`, `PaCO2`, `PaO2` (mmHg)
+and `SaO2` (per cent). Values after unsustainable hypoxia are null. A run that
+fails has null values and a row in `errors` (`run`, `message`); if every run
+fails the response is a 422.
+
+### Therapeutic drug monitoring: `/tdm/v1`
+
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/tdm/v1/fit` | The patient's own clearance and volume of one drug, from measured concentrations |
+| `GET` | `/tdm/v1/drugs` | The drugs, their dose units and concentration units; `TDMEngineR` marks those TDMEngineR's page offers |
+| `GET` | `/tdm/v1/health` | Liveness, with the build |
+
+It is the Bayesian update of stanpumpR's Therapeutic Drug Monitoring panel
+and of TDMEngineR: the maximum a posteriori clearance and volume, as
+multiples of the published model's, at normal physiology.
+
+```json
+{
+  "patient": {"weight": 70, "height": 170, "age": 50, "sex": "male", "creatinine": 1.4},
+  "timeUnit": "hours",
+  "duration": 48,
+  "doses": [
+    {"Drug": "vancomycin", "Time": 0, "Dose": 1000, "Units": "mg"},
+    {"Drug": "vancomycin", "Time": 12, "Dose": 1000, "Units": "mg"}
+  ],
+  "levels": [
+    {"Time": 11.5, "Concentration": 14},
+    {"Time": 23, "Concentration": 22}
+  ],
+  "variability": {"clearance": 35, "volume": 35, "residual": 23},
+  "output": {"interval": 1}
+}
+```
+
+- `patient`, `doses`, `duration`, `timeUnit` and `output` are the
+  [simulation request's](#the-request), with `doses` of one drug and
+  `duration` of at most 365 days.
+- `levels` are the measured concentrations, in the units the drug is plotted
+  in (`drug.ConcentrationUnits` in the response; the INR for warfarin), at
+  times in `timeUnit`. A level at or before the first dose, or after
+  `duration`, is set aside and named in `warnings`.
+- `variability` is optional: the between-patient CV of clearance and of
+  volume and the within-patient (residual) CV, in per cent. The defaults are
+  35, 35 and 23.
+
+The response has `estimate` (`updated`, `clearance`, `volume`, `levelsUsed`),
+`levels` (each with the concentration the `Individual` and the `Population`
+model predict at its time), and `timeseries` with a `Model` column:
+`individual` (present only when the estimate was updated) and `population`.
+Without levels the response is the population model and `estimate.updated`
+is false. The estimate describes the patient the levels found; it is not a
+dose recommendation.
+
+---
+
 ## Running the service
 
 The service is part of the stanpumpR R package. Install the package and the
@@ -559,6 +675,13 @@ lists the CRAN packages stanpumpR needs.
 The service is defined in `inst/plumber/plumber.R` in the package, so it can
 also be hosted with `plumber::pr()` on Posit Connect or in a Docker image
 (`rstudio/plumber`).
+
+`stanpumpR::run_apis()` serves this API together with the TCI API
+(`/tci/v1`), the gas engine's (`/gas/v1`) and therapeutic drug monitoring's
+(`/tdm/v1`) from one process. The repository's root `plumber.R` is the same
+router for a host that publishes a plumber API from a git repository, such as
+Posit Connect Cloud: it loads the package from the checkout and needs only
+the packages `renv.lock` names.
 
 `run_api()` accepts connections from the local computer only. Pass
 `host = "0.0.0.0"` to accept connections from other machines. Before you

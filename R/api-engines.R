@@ -1,0 +1,559 @@
+# The HTTP APIs of the gas engine and of therapeutic drug monitoring, and the
+# one router that serves every API of the package
+#
+# stanpumpR had two HTTP APIs written and none hosted: the Simulation API
+# (R/api.R, inst/plumber/plumber.R) and the TCI API (R/tci-api.R).  The gas
+# engine had an R API and deliberately no HTTP endpoint (R/gasEngineApi.R:
+# "the Simulation API's host rule"), and TDMEngineR had none, because
+# shinyapps.io serves only Shiny apps.  With the three apps on Posit Connect
+# Cloud (Steven L. Shafer, 2026-12-25: "All have now migrated to
+# connect.posit.cloud.  Can we now implement the API?") the host rule no
+# longer holds, so this file adds:
+#
+#   * apiGasSimulate(): POST /gas/v1/simulate, one or many runs of the gas
+#     engine, through simulateGasesBatch() and so through simulateGases(),
+#     the engine GasEngineR and stanpumpR run;
+#   * apiTdmFit(): POST /tdm/v1/fit, the Bayesian update of one drug in one
+#     patient from measured levels, through tdmEngineFit(), the function
+#     TDMEngineR's page calls, so the page and the API give the same numbers;
+#   * apiRouter() / run_apis(): the Simulation API at /, the TCI API at
+#     /tci/v1, and these two, in ONE plumber router, which the repository's
+#     root plumber.R hands a host that publishes from git.
+#
+# Like the Simulation API, each takes the request as jsonlite::fromJSON(txt)
+# gives it, raises a `stanpumpr_api_error` (apiError()) for a request that is
+# wrong, and returns a list the HTTP layer writes as JSON.  Within /gas/v1
+# and /tdm/v1 only add, never change a meaning.
+
+GAS_API_VERSION <- "1"
+TDM_API_VERSION <- "1"
+
+# The gas engine's bounds.  An hour of one run is about 1.5 s at the default
+# step (R/gasEngineApi.R), and a worker answers one request at a time, so the
+# work one request may ask for is bounded in run-minutes: 1,500 is about 40 s.
+GAS_API_MAX_MINUTES <- 720         # GasEngineR's own 12 hours
+GAS_API_MAX_RUNS <- 500L
+GAS_API_MAX_RUN_MINUTES <- 1500
+GAS_API_MAX_TIMES <- 2000L
+
+GAS_API_REQUEST_FIELDS <- c("patient", "doses", "duration", "output", "settings",
+                            "parameters", "runs")
+GAS_API_PATIENT_FIELDS <- c("weight", "height", "age", "sex", "weightUnit", "heightUnit",
+                            "ageUnit", "adjustToFFM")
+GAS_API_OUTPUT_FIELDS <- c("times", "interval")
+# The settings of simulateGases() a request may give, each one value for the
+# whole run (a physiology event table is not offered in version 1)
+GAS_API_SETTINGS <- c("temperature", "altitude", "haemoglobin", "shunt", "endobronchial",
+                      "ieRatio", "metabolism", "respiratoryQuotient", "bicarbonate",
+                      "deadSpace", "cardiacOutput", "step")
+GAS_API_FLAG_SETTINGS <- "endobronchial"
+
+TDM_API_REQUEST_FIELDS <- c("drug", "patient", "doses", "levels", "duration", "timeUnit",
+                            "variability", "output")
+TDM_API_LEVEL_FIELDS <- c("Time", "Concentration")
+TDM_API_VARIABILITY_FIELDS <- c("clearance", "volume", "residual")
+TDM_API_OUTPUT_FIELDS <- c("times", "interval")
+
+apiMeta <- function(version, ...)
+{
+  c(list(apiVersion = version,
+         stanpumpRVersion = as.character(utils::packageVersion("stanpumpR")),
+         build = stanpumpRBuild()$commit,
+         generated = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
+         timeUnit = "minutes"),
+    list(...))
+}
+
+# ---- The gas engine ------------------------------------------------------
+
+# The gases a request may set, with the units each takes
+apiGasCatalog <- function(drugDefaults = getDrugDefaultsGlobal())
+{
+  dd <- drugDefaults[isGasDrug(drugDefaults$Drug), , drop = FALSE]
+  units <- lapply(dd$Units, function(u) { u <- unlist(u); u[!is.na(u) & nzchar(u)] })
+  keep <- vapply(units, length, 1L) > 0
+  out <- data.frame(Drug = dd$Drug[keep],
+                    Units = vapply(units[keep], paste, character(1), collapse = ","),
+                    stringsAsFactors = FALSE, row.names = NULL)
+  out[order(tolower(out$Drug), method = "radix"), , drop = FALSE]
+}
+
+# The gas rows of a request, times in minutes
+apiGasDoses <- function(doses, maximum)
+{
+  DT <- apiTable(doses, "`doses`", API_DOSE_FIELDS)
+  if (nrow(DT) == 0) apiError("`doses` is empty: give at least a ventilation row and a fresh gas.")
+  if (nrow(DT) > MAX_DOSE_ROWS) apiError("`doses` has more than ", MAX_DOSE_ROWS, " rows.")
+  catalog <- apiGasCatalog()
+  DT$Drug <- trimws(as.character(DT$Drug))
+  DT$Units <- trimws(as.character(DT$Units))
+  dose <- suppressWarnings(as.numeric(DT$Dose))
+  for (i in seq_len(nrow(DT))) {
+    row <- match(DT$Drug[i], catalog$Drug)
+    if (is.na(row))
+      apiError("`doses` row ", i, ": '", DT$Drug[i], "' is not a setting of the gas engine. ",
+               "GET /gas/v1/gases lists them; intravenous drugs are simulated by POST /simulate.")
+    allowed <- strsplit(catalog$Units[row], ",", fixed = TRUE)[[1]]
+    if (is.na(DT$Units[i]) || !DT$Units[i] %in% allowed)
+      apiError("`doses` row ", i, ": the units of ", DT$Drug[i], " are: ",
+               paste(allowed, collapse = ", "), ".")
+    if (!is_valid_number(dose[i], 0, MAX_DOSE_VALUE))
+      apiError("`doses` row ", i, ": dose '", DT$Dose[i], "' must be a non-negative number.")
+  }
+  DT$Dose <- dose
+  DT$Time <- apiTimes(DT$Time, "minutes", "`doses`")
+  DT <- DT[order(DT$Time), , drop = FALSE]
+  rownames(DT) <- NULL
+  DT
+}
+
+# One object of named numbers (a run's parameters or a request's settings)
+apiGasNumbers <- function(x, what, allowed)
+{
+  x <- apiObject(x, what)
+  if (length(x) == 0) return(list())
+  unknown <- setdiff(names(x), allowed)
+  if (length(unknown))
+    apiError("`", what, "` does not take ", paste0("`", unknown, "`", collapse = ", "),
+             ". GET /gas/v1/parameters lists what it takes.")
+  if (anyDuplicated(names(x))) apiError("`", what, "` gives a name twice.")
+  out <- list()
+  for (k in names(x)) {
+    out[[k]] <- if (k %in% GAS_API_FLAG_SETTINGS) apiFlag(x[[k]], paste0(what, ".", k))
+                else apiNumber(x[[k]], paste0(what, ".", k))
+  }
+  out
+}
+
+#' Run the gas engine for an API request
+#'
+#' The work behind `POST /gas/v1/simulate`: one run of the gas engine, or one
+#' run per element of `runs`, each read at the same times.  It is
+#' [simulateGasesBatch()], and so [simulateGases()], with the request checked
+#' first.
+#'
+#' @param request the request as a list (a parsed JSON object): `patient`
+#'   (weight, height, age, sex), `doses` (the gas rows: Drug, Time in minutes,
+#'   Dose, Units), `duration` in minutes, and optionally `output` (`times` or
+#'   `interval`), `settings` (one value each of temperature, altitude and the
+#'   other whole-run settings), `parameters` (the model's own parameters, as
+#'   `simulateGases(parameters =)` takes them) and `runs` (an array of
+#'   objects, each a run's `parameters` and `settings` together, which take
+#'   the place of the request's own for that run).
+#' @returns a list: `meta`, `patient`, `doses`, `timeseries` (one row per run
+#'   and time), `errors` (one row per run that failed) and `warnings`.
+#' @export
+apiGasSimulate <- function(request)
+{
+  if (!is.list(request) || is.data.frame(request))
+    apiError("The request must be a JSON object with `patient`, `doses` and `duration`.")
+  output <- apiObject(apiField(request, "output"), "output")
+  duration <- apiField(request, "duration")
+  if (is.null(duration)) apiError("`duration` is required: the length of the run in minutes.")
+  maximum <- apiNumber(duration, "duration", 0, GAS_API_MAX_MINUTES)
+  if (maximum <= 0) apiError("`duration` must be greater than 0.")
+
+  rawPatient <- apiField(request, "patient")
+  patient <- apiPatient(rawPatient)
+  DT <- apiGasDoses(apiField(request, "doses"), maximum)
+  times <- apiOutputTimes(if (is.null(apiField(output, "times")) && is.null(apiField(output, "interval")))
+                            list(interval = max(1, ceiling(maximum / (GAS_API_MAX_TIMES - 1))))
+                          else output,
+                          "minutes", maximum)
+  if (is.null(times)) apiError("output.interval must be a number of minutes.")
+  if (length(times) > GAS_API_MAX_TIMES)
+    apiError("`output` asks for ", length(times), " times; ", GAS_API_MAX_TIMES, " at most.")
+
+  parameterNames <- gasParameterNames()
+  settings <- apiGasNumbers(apiField(request, "settings"), "settings", GAS_API_SETTINGS)
+  parameters <- apiGasNumbers(apiField(request, "parameters"), "parameters", parameterNames)
+
+  runs <- apiField(request, "runs")
+  if (is.data.frame(runs))
+    runs <- lapply(seq_len(nrow(runs)), function(i) {
+      r <- as.list(runs[i, , drop = FALSE])
+      r[!vapply(r, function(v) length(v) != 1 || is.na(v), TRUE)]
+    })
+  if (!is.null(runs) && (!is.list(runs) || !is.null(names(runs))))
+    apiError("`runs` must be an array of objects, one per run.")
+  if (length(runs) == 0) runs <- list(list())
+  if (length(runs) > GAS_API_MAX_RUNS)
+    apiError("`runs` has ", length(runs), " runs; ", GAS_API_MAX_RUNS, " at most.")
+  if (length(runs) * maximum > GAS_API_MAX_RUN_MINUTES)
+    apiError("The request asks for ", length(runs), " runs of ", maximum, " minutes, ",
+             length(runs) * maximum, " run-minutes; ", GAS_API_MAX_RUN_MINUTES,
+             " at most in one request. Send fewer runs, or a shorter `duration`.")
+  runs <- lapply(seq_along(runs), function(i)
+    apiGasNumbers(runs[[i]], paste0("runs[", i, "]"), c(parameterNames, GAS_API_SETTINGS)))
+
+  # One row per run: the request's own settings and parameters, with the
+  # run's in their place where it gives them.  A column is a run's whenever
+  # any run has it, so a run that lacks it is run alone below.
+  base <- c(settings, parameters)
+  rows <- lapply(runs, function(r) utils::modifyList(base, r))
+  fixed <- list(weight = patient$weight, age = patient$age, height = patient$height,
+                sex = patient$sex, adjustToFFM = patient$adjustToFFM)
+
+  errors <- list()
+  series <- lapply(seq_along(rows), function(i) {
+    r <- rows[[i]]
+    one <- as.data.frame(c(list(.run = i), r), stringsAsFactors = FALSE)
+    one$.run <- NULL
+    if (ncol(one) == 0) {
+      # no parameter and no setting: the patient's own run
+      one <- data.frame(weight = fixed$weight)
+      extra <- fixed[setdiff(names(fixed), "weight")]
+    } else extra <- fixed
+    out <- tryCatch(do.call(simulateGasesBatch, c(list(DT, one, times), extra)),
+                    error = function(e) {
+                      errors[[as.character(i)]] <<- conditionMessage(e)
+                      NULL
+                    })
+    failed <- attr(out, "errors")
+    if (length(failed)) errors[[as.character(i)]] <<- failed[[1]]
+    if (is.null(out)) out <- data.frame(run = i, Time = times)
+    out$run <- i
+    out
+  })
+  if (length(errors) == length(rows))
+    apiError("The gas engine could not run the request: ", errors[[1]], status = 422L)
+  timeseries <- gasBatchBind(series)
+  rownames(timeseries) <- NULL
+
+  warnings <- as.character(c(
+    apiUnknownFields(request, GAS_API_REQUEST_FIELDS, "the request"),
+    apiUnknownFields(rawPatient, GAS_API_PATIENT_FIELDS, "`patient`"),
+    apiUnknownFields(output, GAS_API_OUTPUT_FIELDS, "`output`"),
+    apiUnknownFields(apiTableFields(apiField(request, "doses")), API_DOSE_FIELDS, "`doses`")))
+  if (any(DT$Time > maximum))
+    warnings <- c(warnings, "Settings after the end of the run are ignored.")
+
+  list(
+    meta = apiMeta(GAS_API_VERSION, duration = maximum, runs = length(rows),
+                   units = list(partialPressure = "% of one atmosphere", MAC = "MAC",
+                                PETCO2 = "mmHg", PaCO2 = "mmHg", PaO2 = "mmHg", SaO2 = "%"),
+                   reference = "https://stanpumpr.io"),
+    patient = list(weight = patient$weight, weightUnit = "kg",
+                   height = patient$height, heightUnit = "cm",
+                   age = patient$age, ageUnit = "years", sex = patient$sex,
+                   adjustToFFM = patient$adjustToFFM),
+    doses = DT,
+    timeseries = timeseries,
+    errors = data.frame(run = as.integer(names(errors)),
+                        message = as.character(unlist(errors)), stringsAsFactors = FALSE),
+    warnings = unique(warnings))
+}
+
+# ---- Therapeutic drug monitoring -----------------------------------------
+
+# The patient block as recalculatePK() takes it
+apiTdmPatient <- function(patient)
+{
+  out <- patient[c("weight", "height", "age", "sex", "cyp2d6", "cyp2c19", "cyp2c9",
+                   "cyp2b6", "vkorc1", "cyp4f2", "adjustToFFM", "osmolality", "creatinine",
+                   "pregnant", "pulmonaryHypertension", "infection", "race", "ethnicity",
+                   "gestationalAge", "albumin", "ast", "opioidTolerance")]
+  out <- out[!vapply(out, is.null, logical(1))]
+  if (length(patient$factorBaselines)) out$factorBaselines <- patient$factorBaselines
+  out[intersect(names(out), names(formals(recalculatePK)))]
+}
+
+#' The Bayesian update of one drug for an API request
+#'
+#' The work behind `POST /tdm/v1/fit`: the patient's own clearance and volume
+#' of one drug, as multiples of the published model's, found from measured
+#' concentrations, with the concentrations the individual and the population
+#' model predict.  It is the update TDMEngineR's page and stanpumpR's
+#' Therapeutic Drug Monitoring panel make (`bayesianUpdateDrugs()`), at
+#' normal physiology.
+#'
+#' @param request the request as a list (a parsed JSON object): `patient`,
+#'   `doses` (of one drug) and `duration` as [apiSimulate()] takes them,
+#'   `levels` (Time, Concentration in the units the drug is plotted in),
+#'   and optionally `timeUnit`, `variability` (`clearance`, `volume`,
+#'   `residual`, each a CV in per cent) and `output` (`times` or `interval`).
+#' @returns a list: `meta`, `patient`, `drug`, `estimate` (the clearance and
+#'   volume factors and the number of levels used, or `updated` FALSE),
+#'   `levels` (each with what the individual and the population model
+#'   predict), `timeseries` and `warnings`.
+#' @export
+apiTdmFit <- function(request)
+{
+  if (!is.list(request) || is.data.frame(request))
+    apiError("The request must be a JSON object with `patient`, `doses`, `levels` and `duration`.")
+  output <- apiObject(apiField(request, "output"), "output")
+  unit <- apiChoice(apiField(request, "timeUnit", TIME_UNIT_DEFAULT), "timeUnit", names(TIME_UNITS))
+  duration <- apiField(request, "duration")
+  if (is.null(duration)) apiError("`duration` is required: the length of the simulation in ", unit, ".")
+  maximum <- minutesInUnit(apiNumber(duration, "duration", 0, Inf), unit)
+  if (maximum <= 0 || maximum > BAYES_MAX_TIME)
+    apiError("`duration` must be greater than 0 and at most ", BAYES_MAX_TIME / MINS_PER_DAY, " days.")
+
+  rawPatient <- apiField(request, "patient")
+  patient <- apiPatient(rawPatient)
+  DT <- apiDoses(apiField(request, "doses"), unit, maximum, allowIllicit = FALSE)
+  drug <- unique(DT$Drug)
+  if (length(drug) != 1)
+    apiError("`doses` names ", length(drug), " drugs (", paste(drug, collapse = ", "),
+             "); a fit is of one drug.")
+  named <- apiField(request, "drug")
+  if (!is.null(named) && !identical(as.character(apiScalar(named, "drug")), drug))
+    apiError("`drug` is '", named, "' and `doses` gives ", drug, ".")
+  if (!is.na(combinationProductFor(drug)) || drug %in% names(COMBINATION_PRODUCTS))
+    apiError(drug, " is a combination product; a fit is of one drug.")
+  repeats <- scheduledDoseCount(DT, maximum)
+  if (repeats > MAX_SCHEDULED_DOSES)
+    apiError("The scheduled doses repeat ", repeats, " times over `duration`, more than the ",
+             MAX_SCHEDULED_DOSES, " the service simulates.")
+
+  levels <- apiTable(apiField(request, "levels"), "`levels`", TDM_API_LEVEL_FIELDS)
+  if (nrow(levels) > MAX_DOSE_ROWS) apiError("`levels` has more than ", MAX_DOSE_ROWS, " rows.")
+  if (nrow(levels) > 0) {
+    conc <- suppressWarnings(as.numeric(levels$Concentration))
+    bad <- which(!is.finite(conc) | conc <= 0)
+    if (length(bad))
+      apiError("`levels` row ", bad[1], ": the concentration must be a number above 0.")
+    levels <- data.frame(Drug = drug, Time = apiTimes(levels$Time, unit, "`levels`"),
+                         Concentration = conc, stringsAsFactors = FALSE)
+    levels <- levels[order(levels$Time), , drop = FALSE]
+  } else {
+    levels <- data.frame(Drug = character(0), Time = numeric(0), Concentration = numeric(0))
+  }
+
+  variability <- apiObject(apiField(request, "variability"), "variability")
+  cv <- function(name, default, min, max) {
+    v <- apiField(variability, name)
+    if (is.null(v)) default else apiNumber(v, paste0("variability.", name), min, max)
+  }
+  pkCV <- cv("clearance", BAYES_PK_VARIABILITY_DEFAULT, 1, 200)
+  volumeCV <- cv("volume", BAYES_VOLUME_VARIABILITY_DEFAULT, 1, 200)
+  residualCV <- cv("residual", BAYES_RESIDUAL_VARIABILITY_DEFAULT, 1, 200)
+  times <- apiOutputTimes(output, unit, maximum)
+  if (is.null(times)) apiError("output.interval must be a number; the fit has no native grid.")
+
+  warnings <- as.character(c(
+    apiUnknownFields(request, TDM_API_REQUEST_FIELDS, "the request"),
+    apiUnknownFields(rawPatient, API_PATIENT_FIELDS, "`patient`"),
+    apiUnknownFields(variability, TDM_API_VARIABILITY_FIELDS, "`variability`"),
+    apiUnknownFields(output, TDM_API_OUTPUT_FIELDS, "`output`"),
+    apiUnknownFields(apiTableFields(apiField(request, "levels")), TDM_API_LEVEL_FIELDS, "`levels`")))
+
+  noEvents <- data.frame(Time = numeric(0), Event = character(0))
+  # every level is among the output times, so its prediction is simulated
+  # and not interpolated
+  at <- sort(unique(c(times, levels$Time[levels$Time <= maximum])))
+  work <- function() {
+    fit <- tdmEngineFit(drug, apiTdmPatient(patient), DT, ET = NULL, observations = levels,
+                        pkVariability = pkCV, volumeVariability = volumeCV,
+                        residualVariability = residualCV, maximum = maximum)
+    simulate <- function(entries)
+      withOutputTimes(at, processdoseTable(DT, noEvents, drawnDrugEntries(entries, drug),
+                                           maximum, FALSE))
+    list(fit = fit, individual = simulate(fit$drugs), population = simulate(fit$priors))
+  }
+  done <- withCallingHandlers(
+    tryCatch(work(), error = function(e) {
+      if (inherits(e, "stanpumpr_api_error")) stop(e)
+      apiError("The fit failed: ", conditionMessage(e), status = 422L)
+    }),
+    warning = function(w) {
+      warnings <<- c(warnings, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    })
+  fit <- done$fit
+  warnings <- c(warnings, as.character(unlist(fit$problems)))
+
+  series <- function(sim, model) {
+    sim <- Filter(function(d) !is.null(d$wide) && nrow(d$wide) > 0 && is.null(d$companionOf), sim)
+    do.call(rbind, lapply(names(sim), function(d)
+      cbind(Drug = d, Model = model, apiSeries(sim[[d]]$wide, times, FALSE),
+            ConcentrationUnits = apiConcentrationUnits(sim[[d]]$Concentration.Units),
+            stringsAsFactors = FALSE)))
+  }
+  predicted <- function(sim) {
+    w <- sim[[drug]]$wide
+    if (is.null(w) || nrow(levels) == 0) return(rep(NA_real_, nrow(levels)))
+    w <- w[order(w$Time), ]
+    stats::approx(w$Time, w$Plasma, xout = levels$Time,
+                  ties = list("ordered", function(y) y[length(y)]), rule = 1)$y
+  }
+  b <- fit$drugs[[drug]]$bayesian
+  updated <- !is.null(b) && !is.null(b$clearance) && !is.null(b$volume)
+  timeseries <- rbind(if (updated) series(done$individual, "individual"),
+                      series(done$population, "population"))
+  rownames(timeseries) <- NULL
+
+  list(
+    meta = apiMeta(TDM_API_VERSION, duration = maximum,
+                   variability = list(clearance = pkCV, volume = volumeCV, residual = residualCV),
+                   reference = "https://stanpumpr.io"),
+    patient = patient[c("weight", "height", "age", "sex")],
+    drug = list(Drug = drug,
+                ConcentrationUnits = apiConcentrationUnits(fit$priors[[drug]]$Concentration.Units)),
+    estimate = if (updated)
+      list(updated = TRUE, clearance = b$clearance, volume = b$volume, levelsUsed = b$n)
+    else list(updated = FALSE, clearance = 1, volume = 1, levelsUsed = 0L),
+    levels = data.frame(Time = levels$Time, Concentration = levels$Concentration,
+                        Individual = if (updated) predicted(done$individual) else rep(NA_real_, nrow(levels)),
+                        Population = predicted(done$population)),
+    timeseries = timeseries,
+    warnings = unique(warnings))
+}
+
+# ---- HTTP ----------------------------------------------------------------
+
+apiEngineJson <- function(x)
+  as.character(jsonlite::toJSON(x, dataframe = "rows", auto_unbox = TRUE, digits = NA,
+                                null = "null", na = "null"))
+
+apiEngineFail <- function(res, e)
+{
+  known <- inherits(e, "stanpumpr_api_error")
+  res$status <- if (known) e$status else 500L
+  res$setHeader("Content-Type", "application/json")
+  if (!known) message("stanpumpR API error: ", conditionMessage(e))
+  res$body <- apiEngineJson(list(error = if (known) conditionMessage(e) else
+    "Internal error; please report the request that caused it."))
+  res
+}
+
+apiEngineSend <- function(res, body, type = "application/json")
+{
+  res$status <- 200L
+  res$setHeader("Content-Type", type)
+  res$body <- body
+  res
+}
+
+# A POST handler: the body is JSON, read by apiParseRequest() so that a
+# malformed one is a 400 that says why; `?format=csv` returns the time series
+# alone as CSV.
+apiEnginePost <- function(work)
+{
+  force(work)
+  function(req, res) {
+    tryCatch({
+      type <- req$HTTP_CONTENT_TYPE
+      if (is.null(type) || !nzchar(type)) type <- req$CONTENT_TYPE
+      if (!is.null(type) && nzchar(type) && !grepl("^\\s*application/json\\s*(;|$)", tolower(type)))
+        apiError("Send the request body as application/json (its Content-Type was '", type, "').",
+                 status = 415L)
+      format <- req$argsQuery$format
+      format <- apiChoice(if (is.null(format)) "json" else tolower(as.character(format)[1]),
+                          "format", c("json", "csv"))
+      result <- work(apiParseRequest(req$postBody))
+      if (format == "csv") apiEngineSend(res, apiCsv(result$timeseries), "text/csv")
+      else apiEngineSend(res, apiEngineJson(result))
+    }, error = function(e) apiEngineFail(res, e))
+  }
+}
+
+apiEngineGet <- function(value)
+{
+  force(value)
+  function(req, res) tryCatch(apiEngineSend(res, apiEngineJson(value())),
+                              error = function(e) apiEngineFail(res, e))
+}
+
+# A mounted router: its routes, a 404 and an error handler in the APIs' shape
+# (a body plumber's own parser refuses arrives at the error handler)
+apiEngineRouter <- function(gets, posts)
+{
+  api <- plumber::pr()
+  for (path in names(gets)) api <- plumber::pr_get(api, path, apiEngineGet(gets[[path]]))
+  for (path in names(posts)) api <- plumber::pr_post(api, path, apiEnginePost(posts[[path]]))
+  api <- plumber::pr_set_404(api, function(req, res) {
+    res$status <- 404L
+    res$setHeader("Content-Type", "application/json")
+    res$body <- apiEngineJson(list(error = "No such endpoint; the guide is at / on this server."))
+    res
+  })
+  plumber::pr_set_error(api, function(req, res, err) {
+    parsed <- tryCatch(apiParseRequest(req$postBody), error = function(e) e)
+    apiEngineFail(res, if (inherits(parsed, "stanpumpr_api_error")) parsed else err)
+  })
+}
+
+apiHealth <- function(version)
+  function() list(status = "ok", apiVersion = version,
+                  stanpumpRVersion = as.character(utils::packageVersion("stanpumpR")),
+                  build = stanpumpRBuild()$commit)
+
+gasApiRouter <- function()
+{
+  apiEngineRouter(
+    gets = list(
+      "/health" = apiHealth(GAS_API_VERSION),
+      "/gases" = function() {
+        catalog <- apiGasCatalog()
+        catalog$Units <- lapply(strsplit(catalog$Units, ",", fixed = TRUE), I)
+        catalog
+      },
+      "/parameters" = function() list(parameters = I(gasParameterNames()),
+                                      settings = I(GAS_API_SETTINGS))),
+    posts = list("/simulate" = apiGasSimulate))
+}
+
+tdmApiRouter <- function()
+{
+  apiEngineRouter(
+    gets = list(
+      "/health" = apiHealth(TDM_API_VERSION),
+      "/drugs" = function() {
+        catalog <- apiDrugCatalog()
+        catalog <- catalog[!catalog$Drug %in% names(COMBINATION_PRODUCTS), , drop = FALSE]
+        # the drugs TDMEngineR's page offers: those with a drawn therapeutic range
+        catalog$TDMEngineR <- catalog$Drug %in% tdmEngineDrugChoices()
+        catalog$Units <- lapply(strsplit(catalog$Units, ",", fixed = TRUE), I)
+        catalog
+      }),
+    posts = list("/fit" = apiTdmFit))
+}
+
+#' Every HTTP API of the package in one router
+#'
+#' The Simulation API at `/` (`POST /simulate`, `GET /drugs`, `GET /health`
+#' and the guide), the TCI API at `/tci/v1`, the gas engine's at `/gas/v1`
+#' and therapeutic drug monitoring's at `/tdm/v1`.  The repository's root
+#' `plumber.R` hands this router to a host that publishes a plumber API from
+#' git (Posit Connect Cloud); [run_apis()] serves it locally.  Needs the
+#' plumber package.
+#'
+#' @param router the router to add the APIs to; a new one by default.
+#' @param docs whether to serve plumber's interactive page at `/__docs__/`.
+#' @returns the plumber router.
+#' @export
+apiRouter <- function(router = NULL, docs = FALSE)
+{
+  if (!requireNamespace("plumber", quietly = TRUE))
+    stop('The APIs need the plumber package: install.packages("plumber")')
+  # A request is a dose table of at most MAX_DOSE_ROWS rows, or a pump's
+  # delivery history: 1 MB is ample.
+  plumber::options_plumber(maxRequestSize = 1e6)
+  if (is.null(router)) router <- plumber::pr()
+  router <- plumber::pr_hook(router, "preroute", function(req) {
+    req$tciApiReceivedAt <- Sys.time()
+    invisible(NULL)
+  })
+  router <- plumber::pr_mount(router, "/tci/v1", tciApiMounted())
+  router <- plumber::pr_mount(router, "/gas/v1", gasApiRouter())
+  router <- plumber::pr_mount(router, "/tdm/v1", tdmApiRouter())
+  # last, so the three prefixes above are matched before the Simulation
+  # API's own 404
+  router <- plumber::pr_mount(router, "/",
+                              plumber::pr(system.file("plumber", "plumber.R", package = "stanpumpR")))
+  plumber::pr_set_docs(router, docs)
+}
+
+#' Serve every HTTP API of the package
+#'
+#' [apiRouter()], served with `plumber::pr_run()` until interrupted.
+#'
+#' @param host,port where to listen
+#' @param docs whether to serve the interactive page at `/__docs__/`
+#' @returns does not return while the service runs
+#' @export
+run_apis <- function(host = "127.0.0.1", port = 8000, docs = FALSE)
+{
+  plumber::pr_run(apiRouter(docs = docs), host = host, port = port)
+}
