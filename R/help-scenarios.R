@@ -1399,6 +1399,29 @@ helpScenarioDefinitions <- function() {
       timeUnits = "days", maximum = 14 * MINS_PER_DAY,
       plasmaLinetype = "solid", effectsiteLinetype = "blank"
     ),
+    # Cyclosporine after a kidney transplant, dosed to a whole-blood trough: a
+    # slow clearer (a CYP3A inhibitor, or the low-clearance end) comes back
+    # above the 100-200 ng/mL band and the dose is lowered.  The companion to
+    # the tacrolimus trough scenario -- the same direction, on a linear
+    # three-compartment drug, with cyclosporine's own assay caveat.
+    # (Claude Code, 2026-12-25, at the request of Steven L. Shafer.)
+    helpScenario(
+      "cyclosporine-trough-guided",
+      "Cyclosporine: dosing to the trough after a transplant",
+      "Therapeutic drug monitoring",
+      "A 50-year-old man, five days after a kidney transplant, is on cyclosporine 250 mg twice a day (`mg PO bid`). His whole-blood trough, drawn twelve hours after the evening dose on the morning of day 5, is 260 ng/mL, above the 100 to 200 ng/mL target band: he clears cyclosporine slowly, as a patient on an interacting CYP3A inhibitor (an azole, diltiazem, a macrolide), or at the low-clearance end of the spread, does. The fit reads that one trough as a clearance about 0.73 times the model's typical patient. Suggest a schedule, with the target read as the trough before each dose, lowers the dose to 150 mg twice a day, holding the trough in the band.",
+      age = 50, weight = 70, height = 175, sex = SEX_MALE,
+      doses = helpDoses(
+        c("cyclosporine", 0, 250, "mg PO bid")
+      ),
+      # One whole-blood trough, drawn 12 h after the last dose on day 5, as
+      # cyclosporine is monitored (a single C0)
+      measurements = helpMeasurements(
+        c("cyclosporine", 119.5 * MINS_PER_HOUR, 260)
+      ),
+      timeUnits = "days", maximum = 14 * MINS_PER_DAY,
+      plasmaLinetype = "solid", effectsiteLinetype = "blank"
+    ),
     # The two European vitamin-K antagonists (Verstuyft 2012) begun together, to
     # show how different their INR time courses are: fluindione accumulates
     # slowly to a sustained INR while acenocoumarol, which clears fast, swings
