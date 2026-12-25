@@ -67,8 +67,8 @@ test_that("the gas API refuses what it cannot run", {
           "units of sevoflurane")
   refused(apiTestGasRequest(runs = list(list(bogus = 1))), "bogus")
   refused(apiTestGasRequest(settings = list(lambda_blood.sevoflurane = 1)), "settings")
-  # the work is counted in the engine's steps, 600 a run at the default
-  # step whatever the duration: 30 one-minute runs are 18,000
+  # the work is counted in the engine's steps, about 640 a run at the default
+  # step whatever the duration: 30 one-minute runs are over 15,000
   refused(apiTestGasRequest(duration = 1, runs = rep(list(list(temperature = 36)), 30)),
           "steps of the gas engine")
   refused(apiTestGasRequest(settings = list(step = 0)), "step")
@@ -227,4 +227,39 @@ test_that("the body limit is 1 MB everywhere but the TCI API", {
   # a pump's long history reaches the TCI API, which answers for itself
   expect_false(pr$call(rookRequest("POST", "/tci/v1/drugs/propofol/rate", big))$status == 413L)
   expect_equal(plumber::options_plumber()$plumber.maxRequestSize, TCI_API_MAX_BODY_BYTES)
+})
+
+# CodeRabbit's review of PR 1421, each finding reproduced before it was fixed.
+
+test_that("the step budget counts the engine's intervals and their sub-steps", {
+  # as the engine takes them: one interval, the ramp and then the step
+  expect_equal(apiGasRunSteps(c(0, 60), 60), length(gasSubSteps(60, 60 / 601)))
+  expect_equal(apiGasChangeTimes(c(5, 0, 5, 90, NA), 60), c(0, 5, 60))
+  # the count is the engine's own: the points it returns, less the start and
+  # the repeat at each change of setting
+  DT <- data.frame(Drug = c("ventilation", "oxygen", "oxygen", "oxygen"), Time = c(0, 0, 3, 7),
+                   Dose = c(6.2, 6, 2, 4), Units = c("L/min (FGC)", "L/min", "L/min", "L/min"))
+  sim <- simulateGases(DT, weight = 70, maximum = 10, step = 5)
+  counted <- apiGasRunSteps(apiGasChangeTimes(DT$Time, 10), 10, 5)
+  expect_equal(length(unique(sim$results$Time)) - 1, counted)
+  # a run that changes its setting every minute, at a step of the whole
+  # duration, was charged one step and held the worker 37 s
+  doses <- c(apiTestGasDoses[1],
+             lapply(0:497, function(t) list(Drug = "oxygen", Time = t, Dose = 6 + (t %% 2) / 10,
+                                            Units = "L/min")))
+  e <- tryCatch(apiGasSimulate(asRequest(apiTestGasRequest(
+    doses = doses, duration = 720, settings = list(step = 720), output = list(interval = 360),
+    runs = rep(list(list(temperature = 36)), 2)))), error = function(e) e)
+  expect_s3_class(e, "stanpumpr_api_error")
+  expect_equal(e$status, 400L)
+  expect_match(conditionMessage(e), "steps of the gas engine")
+})
+
+test_that("one warning is an array, as none and several are", {
+  one <- jsonlite::fromJSON(apiEngineJson(list(a = 1, warnings = "only one")), simplifyVector = FALSE)
+  expect_type(one$warnings, "list")
+  expect_equal(one$a, 1)
+  none <- jsonlite::fromJSON(apiEngineJson(list(warnings = character(0))), simplifyVector = FALSE)
+  expect_length(none$warnings, 0)
+  expect_match(apiEngineJson(list(warnings = "only one")), '"warnings":["only one"]', fixed = TRUE)
 })

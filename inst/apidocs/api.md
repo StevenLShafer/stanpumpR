@@ -584,18 +584,24 @@ shunt, carbon dioxide and the oxygen stores as the app has them.
 - `runs` is an array of objects, each holding the parameters and settings of
   one run, which take the place of the request's own. Without it there is one
   run. A request may ask for 500 runs, and for 15,000 steps of the engine over
-  all of them: a run takes `duration` ÷ `step` steps, and 600 where no `step`
-  is given, whatever its duration. So 25 runs at the default step, or 250
-  one-hour runs at a `step` of 1 minute, which differs from the default by
-  under 0.1%.
+  all of them. The engine advances each interval between two changes of
+  setting (two rows of `doses` at different times) on its own, in steps that
+  start at 0.01 minute and grow by a tenth to `step`; where no `step` is given
+  it is `duration` ÷ 601, whatever the duration. So a run with every row at
+  time 0 costs about 640 steps at the default step, and each later change of
+  setting adds a few dozen: 23 such runs, or about 140 one-hour runs at a
+  `step` of 1 minute, which differs from the default by under 0.1%. A request
+  past the limit is refused with the count.
 - Every run is run to `duration`, whichever times are read, so a value does
   not depend on which other times were asked for.
 - A field in a `doses` row other than Drug, Time, Dose and Units is refused.
 
 The response has `meta`, `patient`, `doses`, `timeseries`, `errors` and
 `warnings`. `timeseries` has one row per run and time: `run`, `Time`, each
-given gas's `<gas>.alveolar` and `<gas>.brain` partial pressure (per cent of
-one atmosphere), `oxygen.alveolar`, `MAC`, `PETCO2`, `PaCO2`, `PaO2` (mmHg)
+given gas's `<gas>.alveolar` and `<gas>.brain` partial pressure and
+`oxygen.alveolar` (the engine's unit: per cent, where 100 per cent is 713
+mmHg, the dry gas of a standard atmosphere at 37 °C, so 1 per cent is 7.13
+mmHg), `MAC`, `PETCO2`, `PaCO2`, `PaO2` (mmHg)
 and `SaO2` (per cent). Values after unsustainable hypoxia are null. A run that
 fails has null values and a row in `errors` (`run`, `message`); if every run
 fails the response is a 422.

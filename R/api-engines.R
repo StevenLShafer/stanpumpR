@@ -30,17 +30,20 @@ TDM_API_VERSION <- "1"
 
 # The gas engine's bounds.  A worker answers one request at a time, so the
 # work one request may ask for is bounded, and in the engine's own STEPS, not
-# in minutes: a run takes about duration / step of them, and with no `step`
-# given the engine takes about 600 whatever the duration (its step is the
-# duration over its resolution), so a one-minute run costs what an hour's
-# does, about 1.5 s here.  15,000 steps is 25 runs at the default step, about
-# 40 s, or 250 one-hour runs at a step of 1 minute.  (Until Devin's review of
+# in minutes.  The engine advances each interval between two changes of
+# setting on its own, in sub-steps that start short and grow to `step`
+# (gasSubSteps()); with no `step` given, its step is the duration over its
+# resolution, so a one-minute run costs what an hour's does: about 640 steps
+# with one change of setting, about 1.5 s here.  apiGasRunSteps() counts them
+# as the engine takes them.  15,000 steps is 23 such runs, about 40 s, or
+# about 140 one-hour runs at a step of 1 minute.  (Until Devin's review of
 # PR 1421 the bound was run-minutes, which let 500 one-minute runs, some
-# twelve minutes of one worker, through.)
+# twelve minutes of one worker, through; until CodeRabbit's it was
+# duration / step, which charged a run with 499 changes of setting and a step
+# of 720 minutes one step where the engine took 13,000, 37 s here.)
 GAS_API_MAX_MINUTES <- 720         # GasEngineR's own 12 hours
 GAS_API_MAX_RUNS <- 500L
 GAS_API_MAX_STEPS <- 15000
-GAS_API_DEFAULT_STEPS <- 600       # advanceClosedFormGas(resolution = 601)
 GAS_API_MAX_TIMES <- 2000L
 # A body over this is refused: a dose table of at most MAX_DOSE_ROWS rows is
 # far smaller.  The TCI API's own bound is its 20,000 history events
@@ -103,6 +106,23 @@ apiRefuseUnknownDoseFields <- function(doses)
              " The service reads only Drug, Time, Dose and Units (an infusion or a setting is ",
              "stopped by a row of 0). Remove the field.")
   invisible(NULL)
+}
+
+# The times at which the engine starts a new interval: every row's, 0 and the
+# end (advanceClosedFormGas()'s `changes`)
+apiGasChangeTimes <- function(times, maximum)
+{
+  times <- suppressWarnings(as.numeric(times))
+  sort(unique(c(0, times[is.finite(times) & times >= 0 & times <= maximum], maximum)))
+}
+
+# The engine's sub-steps for one run, counted as it takes them: each interval
+# on its own, the ramp started afresh at each (the engine carries it on only
+# across a row that repeats the settings in force, so this is never less)
+apiGasRunSteps <- function(changeTimes, maximum, step = NULL)
+{
+  dt <- if (is.null(step)) maximum / formals(advanceClosedFormGas)$resolution else step
+  sum(vapply(diff(changeTimes), function(len) length(gasSubSteps(len, dt)), numeric(1)))
 }
 
 # The gas rows of a request, times in minutes
@@ -216,18 +236,24 @@ apiGasSimulate <- function(request)
   base <- c(settings, parameters)
   rows <- lapply(runs, function(r) utils::modifyList(base, r))
   # the work, in the engine's steps, before any run is started
+  changeTimes <- apiGasChangeTimes(DT$Time, maximum)
+  counted <- list()
   steps <- vapply(rows, function(r) {
     step <- r[["step"]]
-    if (is.null(step)) return(GAS_API_DEFAULT_STEPS)
-    if (!is.finite(step) || step <= 0) apiError("`step` must be above 0 (minutes).")
-    maximum / step
+    if (!is.null(step) && (!is.finite(step) || step <= 0))
+      apiError("`step` must be above 0 (minutes).")
+    key <- if (is.null(step)) "default" else format(step, digits = 17)
+    if (is.null(counted[[key]])) counted[[key]] <<- apiGasRunSteps(changeTimes, maximum, step)
+    counted[[key]]
   }, numeric(1))
   if (sum(steps) > GAS_API_MAX_STEPS)
     apiError("The request asks for about ", format(round(sum(steps)), big.mark = ","),
-             " steps of the gas engine over ", length(rows), " runs (a run takes `duration` / ",
-             "`step` of them, ", GAS_API_DEFAULT_STEPS, " where no `step` is given); ",
-             format(GAS_API_MAX_STEPS, big.mark = ","), " at most in one request. Send fewer ",
-             "runs, or give a larger `settings.step`.")
+             " steps of the gas engine over ", length(rows), " runs; ",
+             format(GAS_API_MAX_STEPS, big.mark = ","), " at most in one request. The engine ",
+             "advances each interval between two changes of setting in steps that start short ",
+             "and grow to `step` (the duration / 601 where none is given), so a run costs more ",
+             "with more rows at different times. Send fewer runs, fewer changes of setting, or ",
+             "a larger `settings.step`.")
   fixed <- list(weight = patient$weight, age = patient$age, height = patient$height,
                 sex = patient$sex, adjustToFFM = patient$adjustToFFM)
 
@@ -450,8 +476,14 @@ apiTdmFit <- function(request)
 # ---- HTTP ----------------------------------------------------------------
 
 apiEngineJson <- function(x)
+{
+  # `warnings` is an array for one warning as for none or several
+  # (apiFormatResult() does the same; CodeRabbit on PR 1421)
+  if (is.list(x) && !is.data.frame(x) && !is.null(x[["warnings"]]))
+    x[["warnings"]] <- I(as.character(x[["warnings"]]))
   as.character(jsonlite::toJSON(x, dataframe = "rows", auto_unbox = TRUE, digits = NA,
                                 null = "null", na = "null"))
+}
 
 apiEngineFail <- function(res, e)
 {

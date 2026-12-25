@@ -96,6 +96,19 @@ each returns `"status":"ok"` with the build.
   from *Base URL* in `inst/apidocs/api.md`.
 - Decide whether the three APIs without an OpenAPI document get one (the
   rule of 2026-11-02 deferred it until a host could serve an API).
+- **This service is not for a pump controller.**  `docs/tci-api.md` 7.1
+  asks for mutual TLS or a bearer token at the ingress, no rate limiting and
+  several workers for the controller path; this item has no authentication
+  and one worker, which a gas request may hold for 40 seconds, during which
+  a controller's request waits and its cycle is missed.  `/tci/v1` here is
+  for development and for FauxTCI-style demonstrations.  A controller needs
+  a deployment of its own (`run_tci_api()`).  Whether `/tci/v1` stays on the
+  public router at all is open (Devin's and CodeRabbit's reviews of PR
+  1421).
+- The 1 MB body limit outside `/tci/` is applied after the HTTP server has
+  read the body, which it does up to 8 MB (the TCI limit, one number for
+  the process): it bounds the work, not the buffering.  A limit before the
+  body is read needs a proxy in front.
 - The service has no rate limit and one worker answers one request at a
   time; a gas request may take 40 seconds.  If the public address is
   abused, the remedy is a Cloudflare rule in front of it, which needs the
