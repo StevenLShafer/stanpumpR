@@ -447,3 +447,68 @@ test_that("the cyclosporine trough teaching scenario gives the numbers its page 
     expect_match(nextLevel, "predicts 140 ng/ml", fixed = TRUE)
   })
 })
+
+test_that("the sirolimus trough teaching scenario gives the numbers its page quotes", {
+  # inst/app-help/scenarios/sirolimus-trough-guided.md quotes these, so a
+  # change to the model, the update or the trough schedule that moves them
+  # fails here before the page is wrong.  Sirolimus is the long-half-life,
+  # once-daily trough case: a day-7 trough just above the band is still
+  # climbing, so the schedule lowers the once-daily dose.
+  oldConfig <- .sprglobals$config
+  .sprglobals$config <- DEFAULT_CONFIG
+  on.exit(.sprglobals$config <- oldConfig)
+  s <- helpScenarioById("sirolimus-trough-guided")
+  expect_length(helpScenarioCheck(s), 0)
+  p <- s$patient
+  table <- doseTableInit
+  n <- nrow(s$doses)
+  table[seq_len(n), ] <- list(s$doses$Drug, as.character(s$doses$Time / day),
+                              as.character(s$doses$Dose), s$doses$Units)
+  table[-seq_len(n), ] <- list("", "", "", "")
+  levels <- function(seq)
+    list(rows = c(Map(function(t, c) list("sirolimus", as.character(t / day), as.character(c)),
+                      s$measurements$Time, s$measurements$Concentration), list(list("", "", ""))),
+         tag = "days/relative", seq = seq)
+  text <- function(html) gsub("[[:space:]]+", " ", gsub("<[^>]+>", " ", as.character(html)))
+  shiny::testServer(app_server, {
+    session$setInputs(timeUnits = "days", timeMode = "relative", referenceTime = "08:00",
+                      maximum = as.character(s$options$maximum), plotWidth = 800,
+                      yaxisHeight = 200, plasmaLinetype = "solid", effectsiteLinetype = "blank",
+                      weight = p$weight, weightUnit = "1", height = p$height, heightUnit = "1",
+                      age = p$age, ageUnit = "1", sex = p$sex,
+                      showThreshold = FALSE, normalization = "none", typical = "Range", logY = FALSE)
+    setDoseTable(table, timeFormat("days", "relative"))
+    session$flushReact()
+    session$setInputs(bayesTable = levels(1))
+    session$elapse(6000)
+
+    # One whole-blood trough just above the band reads as a slower clearance
+    f <- bayesUpdate()$fits$sirolimus
+    expect_equal(c(f$clearance, f$volume), c(0.828, 1.018), tolerance = 0.01)
+
+    # The page's entries: the trough targeted from the drawn range (12-20)
+    session$setInputs(tdmScheduleOpen = sample(1e6, 1), tdmScheduleDrug = "sirolimus")
+    session$setInputs(tdmScheduleStart = "7", tdmScheduleUnits = "mg PO qd",
+                      tdmScheduleLevels = tdmScheduleLevelIndex(7 * day),
+                      tdmScheduleMaintenance = "7", tdmScheduleMetric = "trough",
+                      tdmScheduleAfter = "", tdmScheduleAucFrom = "0",
+                      tdmScheduleTarget = "16", tdmScheduleLower = "12", tdmScheduleUpper = "20",
+                      tdmScheduleReachBy = "7", tdmScheduleHoldTo = "28",
+                      tdmScheduleStep = "1", tdmScheduleMax = "",
+                      tdmScheduleCourse = FALSE, tdmScheduleNextLevel = FALSE)
+    session$setInputs(tdmScheduleSuggest = sample(1e6, 1))
+    result <- text(output$tdmScheduleResult$html)
+    # One dose, lowered from 10 to 6 mg once a day; the trough held in band
+    expect_match(result, "From 7: 6 mg PO qd From the reach-by", fixed = TRUE)
+    expect_match(result, "the trough before each dose is in the band 100% of the time", fixed = TRUE)
+    expect_match(result, "its highest is 19.2 ng/ml", fixed = TRUE)
+
+    # The next level is a trough drawn on day 13, before the dose can next
+    # change at day 14, predicting about 16 ng/mL
+    session$setInputs(tdmScheduleNextLevel = TRUE)
+    nextLevel <- text(output$tdmScheduleNextLevelText$html)
+    expect_match(nextLevel, "just before the dose at 13", fixed = TRUE)
+    expect_match(nextLevel, "before the dose can next change, at 14", fixed = TRUE)
+    expect_match(nextLevel, "predicts 16.2 ng/ml", fixed = TRUE)
+  })
+})
