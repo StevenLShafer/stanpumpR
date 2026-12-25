@@ -1376,6 +1376,29 @@ helpScenarioDefinitions <- function() {
       timeUnits = "days", maximum = 3 * MINS_PER_DAY,
       plasmaLinetype = "solid", effectsiteLinetype = "blank"
     ),
+    # Tacrolimus after a kidney transplant, dosed to a whole-blood trough: the
+    # textbook trough-guided drug, with large between-patient variability
+    # (CYP3A5 genotype, interactions), so the starting dose rarely hits the
+    # 4-11 ng/mL band and a single trough individualises it.  A slow clearer
+    # comes back above the band and the dose is lowered.
+    # (Claude Code, 2026-12-24, at the request of Steven L. Shafer.)
+    helpScenario(
+      "tacrolimus-trough-guided",
+      "Tacrolimus: dosing to the trough after a transplant",
+      "Therapeutic drug monitoring",
+      "A 50-year-old man, five days after a kidney transplant, is on tacrolimus 3 mg twice a day (`mg PO bid`). His trough, drawn twelve hours after the evening dose on the morning of day 5, is 13.7 ng/mL, above the 4 to 11 ng/mL target band: he clears tacrolimus slowly, as a patient on an interacting drug, or at the low-clearance end of the spread, does. The fit reads that one trough as a clearance about 0.69 times the model's typical patient. Suggest a schedule, with the target read as the trough before each dose, lowers the dose to 2 mg twice a day, holding the trough in the band.",
+      age = 50, weight = 70, height = 175, sex = SEX_MALE,
+      doses = helpDoses(
+        c("tacrolimus", 0, 3, "mg PO bid")
+      ),
+      # One whole-blood trough, drawn 12 h after the last dose on day 5, as
+      # tacrolimus is monitored (a single C0, not a peak-and-trough pair)
+      measurements = helpMeasurements(
+        c("tacrolimus", 119.5 * MINS_PER_HOUR, 13.7)
+      ),
+      timeUnits = "days", maximum = 14 * MINS_PER_DAY,
+      plasmaLinetype = "solid", effectsiteLinetype = "blank"
+    ),
     # The two European vitamin-K antagonists (Verstuyft 2012) begun together, to
     # show how different their INR time courses are: fluindione accumulates
     # slowly to a sustained INR while acenocoumarol, which clears fast, swings
