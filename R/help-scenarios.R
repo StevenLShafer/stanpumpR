@@ -1424,16 +1424,17 @@ helpScenarioDefinitions <- function() {
     ),
     # Sirolimus after a kidney transplant, dosed to a whole-blood trough: the
     # long-half-life, once-daily member of the trough-guided set.  A slow
-    # clearer on sirolimus monotherapy (no cyclosporine) comes back above the
-    # 12-20 ng/mL band, and -- because sirolimus accumulates slowly over its
-    # ~60 h half-life -- a day-7 trough only just above the band is still
-    # climbing toward a clear overshoot, so the dose is lowered.
+    # clearer converted to sirolimus with cyclosporine withdrawn comes back
+    # above the 12-20 ng/mL post-withdrawal maintenance band, and -- because
+    # sirolimus accumulates slowly over its ~60 h half-life -- a day-7 trough
+    # only a little above the band is still climbing toward a clear overshoot,
+    # so the dose is lowered.
     # (Claude Code, 2026-12-25, at the request of Steven L. Shafer.)
     helpScenario(
       "sirolimus-trough-guided",
       "Sirolimus: dosing to the trough after a transplant",
       "Therapeutic drug monitoring",
-      "A 50-year-old man, a week after a kidney transplant, is on sirolimus 10 mg once a day (`mg PO qd`) with mycophenolate and no cyclosporine, so he needs more than the familiar 2 mg that a cyclosporine-inhibited patient takes. His whole-blood trough, drawn on the morning of day 7, is 22 ng/mL, just above the 12 to 20 ng/mL maintenance band -- but sirolimus's long half-life means it is still accumulating toward about 25 ng/mL at steady state. The fit reads that one trough as a clearance about 0.83 times the model's typical patient. Suggest a schedule, with the target read as the trough before each dose, lowers the dose to 6 mg once a day, holding the steady-state trough in the band.",
+      "A 50-year-old man, converted to sirolimus after a kidney transplant with his cyclosporine withdrawn, takes sirolimus 10 mg once a day (`mg PO qd`) with mycophenolate; without cyclosporine to inhibit its clearance he needs more than the familiar 2 mg. A week after the switch his whole-blood trough is 22 ng/mL, above the 12 to 20 ng/mL cyclosporine-withdrawal maintenance band -- and sirolimus's long half-life means it is still accumulating toward about 25 ng/mL at steady state. The fit reads that one trough as a clearance about 0.83 times the model's typical patient. Suggest a schedule, with the target read as the trough before each dose, lowers the dose to 6 mg once a day, holding the steady-state trough in the band.",
       age = 50, weight = 70, height = 175, sex = SEX_MALE,
       doses = helpDoses(
         c("sirolimus", 0, 10, "mg PO qd")
