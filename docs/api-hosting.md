@@ -50,10 +50,19 @@ on the list in *Map custom domains* before choosing another.
     cd stanpumpR
     gcloud builds submit --config deploy/cloudrun/cloudbuild.yaml --substitutions=_COMMIT=$(git rev-parse HEAD)
 
-If the deploy step is refused for permissions, the error names the role the
-Cloud Build service account lacks (Cloud Run Admin and Service Account
-User, granted on the project's IAM page); grant it and run the last line
-again.
+The first deploy, on 2026-12-25 in a new project with no organization,
+needed no role granted by hand: the build, the push and the deploy all ran
+on the project's default build service account. If a step is refused for
+permissions in another project, the error names the role that account
+lacks; grant it on the project's IAM page and run the last line again.
+
+**Make it public, once.** The deploy asks for `--allow-unauthenticated`, but
+the build's account may not set a service's access policy, so the service
+is created private and every request answers `403 Forbidden` from Google's
+front end, before it reaches R. The project's owner sets it, and later
+deploys keep it:
+
+    gcloud run services add-iam-policy-binding stanpumpr-api --region us-central1 --member=allUsers --role=roles/run.invoker
 
 **What proves it worked**: `gcloud run services describe stanpumpr-api
 --region us-central1 --format 'value(status.url)'` prints the service's
