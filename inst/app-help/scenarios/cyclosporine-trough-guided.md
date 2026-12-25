@@ -7,7 +7,7 @@ Cyclosporine, like tacrolimus, is a trough-guided drug. It is dosed to a **whole
 One trough is drawn, on the morning of day 5, twelve hours after the evening dose, as cyclosporine is monitored (a single C0). It is **260 ng/mL** -- above the band, in the range that carries a risk of nephrotoxicity. The scenario puts it in the **Therapeutic Drug Monitoring** panel.
 
 - **The update** reads that one trough as a clearance **0.73 times the model's** (and a volume about 1.14 times). The slow clearance is the point: this patient clears cyclosporine more slowly than the typical patient his covariates describe -- a CYP3A inhibitor such as an azole, or simply the low-clearance end of the between-patient spread -- so the same milligrams reach a higher trough.
-- The line named *cyclosporine (population)* in the legend is the model's typical patient, whose trough on 250 mg twice a day sits around 120 ng/mL, in the lower half of the band; the individualized line sits well above it, at the measured 260.
+- The line named *cyclosporine (population)* in the legend is the model's typical patient, whose trough on 250 mg twice a day sits around 120 ng/mL, in the lower half of the band; the measured trough of 260 ng/mL is plotted as a point well above it, and the individualized line passes just below that point (near 230, since a fit does not pass exactly through a single level).
 
 ## Suggest a schedule from the levels
 
