@@ -521,6 +521,31 @@ night's `0b60539` to `223dccb`, several merges on. That is the mechanism
 working rather than a surprise, but it is one more reason to prefer the quiet
 hour wherever the change is not urgent.
 
+**And an applied variable does survive the nightly publish, measured
+2026-12-25.** The 23:01 publish on the 24th re-cloned the code and left
+production on `250ff18`, stamped `deployed 2026-12-25 07:01 UTC`; the workers
+it left behind --- started 06:08 and 06:21 Pacific on the 25th, hours later and
+certainly the new build --- logged no `Configuration:` line at all, and the
+Environment page still listed `STANPUMPR_SESSION_IDLE_SECONDS` among its seven
+variables with no pending-republish banner. So a setting is applied once and
+then carries across every later scheduled publish; only a save that was never
+republished is lost, which is the trap above. It does not need re-applying each
+night.
+
+**Both halves of that test are needed.** The absent log line alone does not
+settle it, because `configEnvValue()` is silent for a value that parses AND for
+a variable that is gone --- and a variable a publish had dropped would fall
+back to 900 seconds and bring the nag back, in silence. The Environment page's
+own listing supplies the other half: present, and therefore parsed. Read the
+page and the log, not either one.
+
+**Ask which app answers more than once.** The first fetch of gasenginer.io that
+morning returned the platform's own shell, titled `Posit Connect Cloud`, rather
+than the app --- a cold start, the worker waking on an item nobody had opened
+in hours. Three retries about twenty seconds apart all returned `GasEngineR`.
+So a single fetch of a cold item reads as the wrong app, and the which-app rule
+needs a retry before it is allowed to fail.
+
 ## Open, for Steven L. Shafer
 
 - `[decision]` Whether to adopt his own daily promotion -- master to
