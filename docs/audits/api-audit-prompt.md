@@ -1,11 +1,11 @@
 # Adversarial audit of stanpumpR's HTTP APIs
 
 > **For the sender, before this is sent (delete this box from the copy you send).**
-> 1. **Fill in the address in section 1.** It is `https://api.stanpumpr.io` once that answers; until then, the Cloud Run service's own `run.app` address. Do not send this before `/health` answers there: Part B cannot be done without a live service.
+> 1. **The address is filled in** (section 1): the three public addresses answered on 2026-12-25. Before sending, fetch `https://api.stanpumpr.io/health` once more and note the `build` it reports.
 > 2. **Attach the files listed in section 3, as files**, at the commit the service reports as `build`. Earlier audits went wrong where an auditor rebuilt a file from memory, so give it the files and not a description.
 > 3. Nothing here is confidential: the package is MIT and no paper or digest is attached, so the retention check that the paper audits need does not apply.
 > 4. **Tell the three auditors they share one service.** Each instance answers one request at a time and the service runs at most four instances, and section 8 deliberately sends slow requests. If two auditors run section 8 together each will see the other's delay as a finding; stagger them, or say so in the cover note.
-> 5. An auditor with no way to send HTTP requests can do Part A only. Say which parts you want from each.
+> 5. **Part B, the live service, is wanted from every auditor.** One with no way to send HTTP requests can do Parts A and C only, and must say so at the top of its report; do not accept a Part B written without requests actually sent.
 > 6. The service has no authentication and no rate limit. That is known (section 10); if you do not want it probed for abuse, strike section 8's last two checks.
 
 You are one of three independent auditors. The others are different AI systems; you will not see their reports and they will not see yours.
@@ -25,7 +25,9 @@ Four HTTP APIs served by one process:
 | Gas engine | `/gas/v1` | `POST /gas/v1/simulate` |
 | Therapeutic drug monitoring | `/tdm/v1` | `POST /tdm/v1/fit` |
 
-Base address: **`<FILL IN>`**.
+Base address: **`https://api.stanpumpr.io`**.
+
+Two more addresses, `https://api.gasenginer.io` and `https://api.tdmenginer.io`, are the same service under other names: each serves all four APIs. Do your work against the first, and check once that the other two answer every `/health` with the same `build` and give the same answer to one `POST` of each API. A difference among the three is a finding.
 
 Start by fetching `/health`, `/tci/v1/health`, `/gas/v1/health` and `/tdm/v1/health`. Put the commit each reports at the top of your report: `/health`, `/gas/v1/health` and `/tdm/v1/health` give it as `build`, and `/tci/v1/health` as `commit`, which may be null on a host that publishes from git; report a null as unavailable, not as a mismatch. If the commits that are reported differ from each other, or from the commit of the files you were given, that is your first finding and you should say so before going on.
 
@@ -41,7 +43,9 @@ stanpumpR is an advisory simulator for pharmacokinetic and pharmacodynamic predi
 
 **Part B, the live service.** Send requests to the address in section 1 and compare what comes back with the guide and with your own arithmetic.
 
-Do both if you can. Keep their findings apart in your report, and never support a Part B finding with a guess about the code or a Part A finding with a response you did not actually receive.
+**Part C, the documentation.** Read the guide and the help pages as a programmer who has never seen the code would, and check every statement in them against the live service (section 9a).
+
+**All three are wanted.** Part B is not optional: a claim about what the service does counts only if you sent the request. If you cannot send HTTP requests, say so in the first line of your report and do Parts A and C from the files alone. Keep their findings apart in your report, and never support a Part B finding with a guess about the code or a Part A finding with a response you did not actually receive.
 
 ---
 
@@ -58,6 +62,10 @@ Do both if you can. Keep their findings apart in your report, and never support 
 | `R/tdmEngineApp.R` | `tdmEngineFit()`, which the TDM endpoint calls |
 | `inst/apidocs/api.md` | **The contract.** The guide a client is written from |
 | `inst/app-help/apis.md` | The in-app page listing every address |
+| `inst/app-help/simulation-api.md`, `inst/app-help/tci-api.md` | The in-app pages for the two older APIs |
+| `docs/tci-api.md`, `inst/api/openapi.json` | The TCI API's normative reference and its OpenAPI description |
+| `inst/app-help/scripting.md` | The R functions behind the endpoints, for a reader who scripts in R |
+| `docs/api-hosting.md` | How the service is hosted, and its limits |
 | `tests/testthat/test-api-engines.R` | The tests of the new code |
 
 You are not asked to audit the pharmacokinetic engines themselves (`simulateGases()`, `bayesianUpdateDrugs()`, the drug models). They have their own audits. A finding that the gas engine's physiology or a drug's model is wrong is out of scope here; a finding that the API hands the engine something other than what the request said is exactly in scope.
@@ -172,6 +180,23 @@ These are places the author thinks a defect is most likely. They are leads, not 
 7. `apiRouter()` mounts the Simulation API's router at `/` last. Does the order of mounting, or the outer router's own 404 and error handling, change any response from what each API gives when served alone?
 8. The tests in `test-api-engines.R`: what do they not cover that they should? Name the missing test, not the general area.
 
+## 9a. Part C: the documentation
+
+The guide (`inst/apidocs/api.md`) is the contract a client is written from, and `inst/app-help/apis.md` is what a clinician or researcher reads first. Audit them as documents, against the live service and against each other.
+
+- **Every example runs.** Send each request the documents print, exactly as printed, and compare the response with what the document says comes back: status, field names, units, and any number it quotes.
+- **Every path exists, and no path is missing.** List every path the documents name and fetch it; then look for routes the service answers that no document names.
+- **Every stated limit is the limit.** Where a document gives a bound (a maximum duration, number of runs, rows, body size, response size), send a request just inside it and one just outside, and report the status and message of each.
+- **Every field is described, and described correctly.** For each request and response field: its name, type, unit, default, and whether it is required. Send a request that omits each optional field and confirm the stated default is what the response reflects.
+- **Every error is documented.** For each status the service returned to you in Part B, find the sentence that predicts it. An error a client could not have foreseen from the documents is a finding.
+- **The documents agree with each other.** The guide, the help pages, the TCI reference and the OpenAPI description describe overlapping things; quote both sides of any disagreement.
+- **A newcomer can get a first answer.** Starting from `inst/app-help/apis.md` alone, write the shortest request that returns a simulation, a gas run and a TDM fit. Report anything you had to guess, and anything you could only learn from the source.
+- **Units and time.** Every number in a response should be traceable to a stated unit. Report any that is not.
+
+For a Part C finding give the file, the line number, **the sentence quoted exactly**, and the request and response that contradict it (or, for an omission, the request and response the documents do not predict).
+
+Known, and not to be reported: at the commit you were given, two documents still say the three public addresses "are being set up". They are in service; that wording is being removed.
+
 ## 10. Known, decided, and not to be reported
 
 - No authentication and no rate limit. The service is public by decision.
@@ -216,5 +241,6 @@ If you cannot quote the line, you do not have a finding. Do not reconstruct code
 2. What you did: how many requests, which sections, what you skipped and why.
 3. Part B findings, most harmful first.
 4. Part A findings, most harmful first.
+4a. Part C findings, most harmful first, each with the sentence quoted.
 5. Checks that passed, one line each, so that a silent section is not read as an untested one.
 6. Disagreements with section 10, if any.
