@@ -219,6 +219,15 @@ test_that("the API serves the search, a card and the lists, each with the notice
   expect_equal(missing$body$notice, DIGEST_NOTICE)
   expect_equal(get("/digests/v1/search", "?limit=0")$body$notice, DIGEST_NOTICE)
 
+  # an answer past the host's response limit is a 413 that still has the notice
+  withr::with_envvar(c(STANPUMPR_API_MAX_RESPONSE_BYTES = "600"), {
+    large <- get("/digests/v1/cards/111")
+    expect_equal(large$status, 413)
+    expect_match(large$body$error, "delivers at most", fixed = TRUE)
+    expect_equal(large$body$notice, DIGEST_NOTICE)
+    expect_equal(get("/digests/v1/search", "?q=propofol")$status, 413)
+  })
+
   drugs <- get("/digests/v1/drugs")$body
   expect_equal(drugs$drugs[[1]], list(drug = "propofol", cards = 2L))
   kinds <- get("/digests/v1/kinds")$body

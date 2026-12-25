@@ -468,11 +468,24 @@ digestApiFail <- function(res, e)
   res
 }
 
+# A digest answer on its way out.  The shared sender answers 413 itself, in
+# place of a result past the host's response limit, without raising an error,
+# so that answer is given the notice here (Devin on PR 1432).
+digestApiSend <- function(res, value)
+{
+  res <- apiEngineSend(res, apiEngineJson(value))
+  if (!identical(as.integer(res$status), 200L)) {
+    body <- jsonlite::fromJSON(res$body, simplifyVector = FALSE)
+    res$body <- apiEngineJson(list(error = body$error, notice = DIGEST_NOTICE))
+  }
+  res
+}
+
 digestApiRouter <- function()
 {
   # no `...` in a handler: plumber would hand it every query parameter
   handle <- function(work) function(req, res)
-    tryCatch(apiEngineSend(res, apiEngineJson(work(req))),
+    tryCatch(digestApiSend(res, work(req)),
              error = function(e) digestApiFail(res, e))
   api <- apiEngineRouter(gets = list(), posts = list())
   api <- plumber::pr_get(api, "/health", handle(function(req) {
@@ -485,7 +498,7 @@ digestApiRouter <- function()
   }))
   api <- plumber::pr_get(api, "/search", handle(digestApiSearch))
   api <- plumber::pr_get(api, "/cards/<id>", function(req, res, id)
-    tryCatch(apiEngineSend(res, apiEngineJson(digestApiCard(req, id))),
+    tryCatch(digestApiSend(res, digestApiCard(req, id)),
              error = function(e) digestApiFail(res, e)))
   api <- plumber::pr_get(api, "/drugs", handle(function(req) {
     index <- digestApiIndex()
