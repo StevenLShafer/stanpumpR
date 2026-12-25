@@ -577,3 +577,71 @@ test_that("the everolimus trough teaching scenario gives the numbers its page qu
     expect_match(nextLevel, "predicts 6.34 ng/ml", fixed = TRUE)
   })
 })
+
+test_that("the mycophenolate AUC24 teaching scenario gives the numbers its page quotes", {
+  # inst/app-help/scenarios/mycophenolate-auc-guided.md quotes these.
+  # Mycophenolate is the AUC-guided member of the transplant set: MPA has no
+  # trough band (none_established), so the AUC24 target is typed in the dialog
+  # (= 2x the AUC0-12 30-60 target). A single plasma level reads a slightly
+  # fast clearer, under-exposed on cyclosporine at the standard 1 g bid, and
+  # the dose is raised to 1.5 g bid.
+  oldConfig <- .sprglobals$config
+  .sprglobals$config <- DEFAULT_CONFIG
+  on.exit(.sprglobals$config <- oldConfig)
+  s <- helpScenarioById("mycophenolate-auc-guided")
+  expect_length(helpScenarioCheck(s), 0)
+  p <- s$patient
+  table <- doseTableInit
+  n <- nrow(s$doses)
+  table[seq_len(n), ] <- list(s$doses$Drug, as.character(s$doses$Time / day),
+                              as.character(s$doses$Dose), s$doses$Units)
+  table[-seq_len(n), ] <- list("", "", "", "")
+  levels <- function(seq)
+    list(rows = c(Map(function(t, c) list("mycophenolate", as.character(t / day), as.character(c)),
+                      s$measurements$Time, s$measurements$Concentration), list(list("", "", ""))),
+         tag = "days/relative", seq = seq)
+  text <- function(html) gsub("[[:space:]]+", " ", gsub("<[^>]+>", " ", as.character(html)))
+  shiny::testServer(app_server, {
+    session$setInputs(timeUnits = "days", timeMode = "relative", referenceTime = "08:00",
+                      maximum = as.character(s$options$maximum), plotWidth = 800,
+                      yaxisHeight = 200, plasmaLinetype = "solid", effectsiteLinetype = "blank",
+                      weight = p$weight, weightUnit = "1", height = p$height, heightUnit = "1",
+                      age = p$age, ageUnit = "1", sex = p$sex,
+                      creatinine = p$creatinine, albumin = p$albumin, internationalUnits = FALSE,
+                      showThreshold = FALSE, normalization = "none", typical = "Range", logY = FALSE)
+    setDoseTable(table, timeFormat("days", "relative"))
+    session$flushReact()
+    session$setInputs(bayesTable = levels(1))
+    session$elapse(6000)
+
+    # The single level reads a slightly faster clearance than the population
+    f <- bayesUpdate()$fits$mycophenolate
+    expect_equal(c(f$clearance, f$volume), c(1.081, 1.008), tolerance = 0.01)
+
+    # The page's entries: the AUC24 target typed in (mycophenolate has no band)
+    session$setInputs(tdmScheduleOpen = sample(1e6, 1), tdmScheduleDrug = "mycophenolate")
+    session$setInputs(tdmScheduleStart = "7.5", tdmScheduleUnits = "mg PO mofetil bid",
+                      tdmScheduleLevels = tdmScheduleLevelIndex(7 * day),
+                      tdmScheduleMaintenance = "7.5", tdmScheduleMetric = "auc24",
+                      tdmScheduleAfter = "", tdmScheduleAucFrom = "0",
+                      tdmScheduleTarget = "90", tdmScheduleLower = "60", tdmScheduleUpper = "120",
+                      tdmScheduleReachBy = "7.5", tdmScheduleHoldTo = "28",
+                      tdmScheduleStep = "250", tdmScheduleMax = "",
+                      tdmScheduleCourse = FALSE, tdmScheduleNextLevel = FALSE)
+    session$setInputs(tdmScheduleSuggest = sample(1e6, 1))
+    result <- text(output$tdmScheduleResult$html)
+    # One dose, raised from 1000 to 1500 mg bid; the AUC24 held in the band
+    expect_match(result, "From 7.5: 1500 mg PO mofetil bid From the reach-by", fixed = TRUE)
+    expect_match(result, "area under the curve over 24 hours is in the band 100% of the time",
+                 fixed = TRUE)
+    expect_match(result, "its highest is 91.8 mcg/ml", fixed = TRUE)   # mcg/ml x h
+
+    # The next level reads a concentration (a draw reads mg/L, not an area), at
+    # the middle of a dosing interval
+    session$setInputs(tdmScheduleNextLevel = TRUE)
+    nextLevel <- text(output$tdmScheduleNextLevelText$html)
+    expect_match(nextLevel, "at 13.25, the middle of a dosing interval", fixed = TRUE)
+    expect_match(nextLevel, "before the dose can next change, at 14.5", fixed = TRUE)
+    expect_match(nextLevel, "predicts 2.22 mcg/ml", fixed = TRUE)
+  })
+})
