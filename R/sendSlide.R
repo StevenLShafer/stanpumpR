@@ -151,6 +151,30 @@ exportUnitNames <- function(values) {
 # whole plot on the first slide, titled `title` and numbered `slide` (an
 # email numbers it by the session's sends, as it always has; a download is 1),
 # then one slide per panel (panelPlots()), numbered by its place in the deck.
+# Every exported figure carries the build that drew it (stanpumpRBuild()) as a
+# caption under the plot, so a PNG or a slide that a user sends back with a
+# problem names the code to reproduce it with.  The screen's own copy of the
+# same label is in the plot card's footer (app_ui.R).
+#
+# It does NOT name the case.  The patient and the dose table travel in the
+# bookmark link, which is what reproduces a report exactly; the stamp says
+# which stanpumpR drew the picture, not what was drawn.
+#
+# The caption takes its space from the plot rather than growing the image: the
+# PNG is drawn into the height it is given, so its panels are a few pixels
+# shorter than the screen's.  That is deliberate -- a figure that cannot be
+# traced to a build is worth less than one whose panels are a little taller --
+# and it is why writePlotImage()'s note about nothing moving now says this.
+withBuildStamp <- function(plotObject, label = stanpumpRBuild()$label) {
+  if (is.null(plotObject)) return(plotObject)
+  if (!is.character(label) || length(label) != 1L || is.na(label) || !nzchar(label))
+    return(plotObject)
+  plotObject +
+    ggplot2::labs(caption = label) +
+    ggplot2::theme(plot.caption = ggplot2::element_text(
+      size = BUILD_STAMP_SIZE, colour = BUILD_STAMP_COLOUR, hjust = 1))
+}
+
 writeSlideDeck <- function(plotObject, file, title = exportTitle(), slide = 1) {
   DATE <- format(Sys.Date(), "%m/%d/%y")
   outputComments("reading Template.pptx")
@@ -160,7 +184,7 @@ writeSlideDeck <- function(plotObject, file, title = exportTitle(), slide = 1) {
 
   PPTX <- officer::add_slide(PPTX, layout = "Title and Content", master = MASTER)
   PPTX <- officer::ph_with(PPTX, title, location = officer::ph_location_type("title"))
-  PPTX <- officer::ph_with(PPTX, rvg::dml(code = print(plotObject)), location = officer::ph_location_type("body"))
+  PPTX <- officer::ph_with(PPTX, rvg::dml(code = print(withBuildStamp(plotObject))), location = officer::ph_location_type("body"))
 
   PPTX <- officer::ph_with(PPTX, DATE, location = officer::ph_location_type ("dt"))
   PPTX <- officer::ph_with(PPTX, slide, location = officer::ph_location_type ("sldNum"))
@@ -175,7 +199,7 @@ writeSlideDeck <- function(plotObject, file, title = exportTitle(), slide = 1) {
     outputComments("Adding slide for", names(panels)[i])
     PPTX <- officer::add_slide(PPTX, layout = "Title and Content", master = MASTER)
     PPTX <- officer::ph_with(PPTX, names(panels)[i], location = officer::ph_location_type("title"))
-    PPTX <- officer::ph_with(PPTX, rvg::dml(ggobj = panels[[i]]), location = officer::ph_location_type("body"))
+    PPTX <- officer::ph_with(PPTX, rvg::dml(ggobj = withBuildStamp(panels[[i]])), location = officer::ph_location_type("body"))
     PPTX <- officer::ph_with(PPTX, DATE, location = officer::ph_location_type ("dt"))
     PPTX <- officer::ph_with(PPTX, i + 1, location = officer::ph_location_type ("sldNum"))
     PPTX <- officer::ph_with(PPTX, "From StanpumpR", location = officer::ph_location_type ("ftr"))
@@ -191,7 +215,10 @@ writeSlideDeck <- function(plotObject, file, title = exportTitle(), slide = 1) {
 # `height` pixels, and simulationPlot() lays the plot out for that (its
 # aspect ratio sets aside the threshold labels' gap in points as pixels); the
 # image is the same drawing at `scale` times the pixels and the dpi, as a
-# high-resolution screen shows it, so nothing moves.  Less than `scale` only
+# high-resolution screen shows it, so nothing moves -- except that since
+# 2026-12-23 withBuildStamp() adds the build as a caption, which takes its
+# line from the plot rather than growing the image, so the panels are that
+# much shorter than the screen's.  Less than `scale` only
 # where that would pass what the device can draw (maxPlotDevicePixels()).
 #
 # Until 2026-11-15 the email's PNG was the plot redrawn at 150 dpi into the
@@ -209,7 +236,7 @@ writePlotImage <- function(plotObject, file, height, width, scale = 2) {
   outputComments("Creating PNG file")
   scale <- max(1, min(scale, maxPlotDevicePixels() / max(height, width)))
   ggplot2::ggsave(
-    plotObject,
+    withBuildStamp(plotObject),
     filename = file,
     dpi = 72 * scale,
     height = height * scale,

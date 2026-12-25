@@ -333,6 +333,40 @@ physiologyEventsFrom <- function(ET)
   utils::head(out, PHYSIOLOGY_EVENT_MAX)
 }
 
+#' One physiology event table with every setting normal
+#'
+#' The physiology ribbon compares the drawn curve with a nominal run that is
+#' meant to differ from it ONLY in physiology (physiologyRibbons()).  Until
+#' 2026-12-24 nominalDrugs() built that run without the events at all
+#' (drugPK(normalPhysiology = TRUE) passed physiologyEvents = NULL), so with
+#' any event after time 0 the drawn curve came from the event engine and the
+#' nominal one from the closed form, and the two differed a little whatever
+#' the settings were: a drug the settings never touch still got a hairline
+#' ribbon (vancomycin 0.00045 of the scale at liver x0.5, its clearance factor
+#' exactly 1, against fentanyl's 0.020).  Keeping the event TIMES and
+#' normalizing their SETTINGS gives the nominal run the same engine, the same
+#' segments and the same convertState() steps, so that difference cancels and
+#' the ribbon is the physiology alone.
+#'
+#' Every state is then identical, which physiologyEventPK() builds once
+#' (identical settings share one build), so the nominal run costs no more than
+#' the closed-form one it replaces.
+#'
+#' @param events physiologyEventsFrom()'s data frame, as
+#'   physiologyEventsAfterStart() leaves it
+#' @returns the same rows and times with every PHYSIOLOGY_EVENT_FIELDS column
+#'   at physiologyEventNormal()'s value; `events` unchanged when it has no rows
+#' @keywords internal
+physiologyEventsAtNormal <- function(events)
+{
+  if (!is.data.frame(events) || nrow(events) == 0) return(events)
+  normal <- physiologyEventNormal()
+  out <- events
+  for (f in intersect(PHYSIOLOGY_EVENT_FIELDS, names(out)))
+    out[[f]] <- rep(unname(normal[[f]]), nrow(out))
+  out
+}
+
 #' The physiology states of a set of events: normal, then each event's
 #' @param events physiologyEventsFrom()'s data frame
 #' @returns a list of settings vectors, the first normal
@@ -403,7 +437,18 @@ physiologyEventsBlocked <- function(PK)
 physiologyEventPK <- function(build, events)
 {
   states <- physiologyEventStates(events)
-  base <- build(states[[1]][names(PHYSIOLOGY_DEFAULT)])
+  # One build per DISTINCT set of settings.  `build` is deterministic in them,
+  # and a run often repeats a state: an event that returns a slider to where
+  # it was, and above all the physiology ribbon's nominal run, whose states
+  # are every one of them normal (physiologyEventsAtNormal()) -- without this
+  # that run would build each drug once per event for identical answers.
+  seen <- list()
+  cached <- function(p) {
+    key <- paste(format(unname(p), digits = 15), collapse = "|")
+    if (is.null(seen[[key]])) seen[[key]] <<- build(p)
+    seen[[key]]
+  }
+  base <- cached(states[[1]][names(PHYSIOLOGY_DEFAULT)])
   blocked <- physiologyEventsBlocked(base)
   if (!is.null(blocked)) {
     base$physiologyStepsSkipped <- blocked
@@ -412,16 +457,28 @@ physiologyEventPK <- function(build, events)
   merged <- base$PK
   formulations <- base$oralFormulations
   clinical <- names(base$PK)
+  # What the settings multiplied by, over the event states, for the Physiology
+  # panel's note (physiologyMovedDrugs()).  `base` is state 1, which is always
+  # NORMAL, so applyPhysiology() never ran for it and it records no factors:
+  # without this the panel reads a drug the events DO move as one the settings
+  # leave alone, and says so (Devin's live-preview QA of PR 1392, 2026-12-24:
+  # liver x0.5 at 0 minutes and normal at 60 named fentanyl under "Not changed
+  # by these settings" while its curve left the comparison ribbon).
+  applied <- NULL
   for (k in seq_along(states)[-1]) {
     state <- k - 1L
-    pk <- build(states[[k]][names(PHYSIOLOGY_DEFAULT)])
+    pk <- cached(states[[k]][names(PHYSIOLOGY_DEFAULT)])
     if (!identical(names(pk$PK), clinical))
       stop("Internal error: ", base$drug, " built different PK sets at another physiology.")
     for (e in clinical) merged[[physiologyEventKey(e, state)]] <- pk$PK[[e]]
     for (f in names(formulations))
       for (e in clinical)
         formulations[[f]][[physiologyEventKey(e, state)]] <- pk$oralFormulations[[f]][[e]]
+    applied <- physiologyFactorsUnion(applied, pk[["physiology"]])
   }
+  # Appended only where some state applied something, so a run of normal-only
+  # events leaves the entry exactly the shape it had
+  if (!is.null(applied)) base$physiologyEventFactors <- applied
   base$PK <- merged
   if (!is.null(formulations)) base$oralFormulations <- formulations
   base$physiologyEvents <- data.frame(Time = events$Time,

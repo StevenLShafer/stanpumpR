@@ -414,6 +414,113 @@ And the rule that has already cost this migration twice: **a Connect Cloud
 settings page persists only what is saved from that page.** Navigating away
 discards it, with no warning.
 
+## Three traps in standing the apps up, met 2026-12-22
+
+Not about deploying but about the dashboard that deploys, and each of these
+cost time, or nearly left a broken app serving, while GasEngineR and
+TDMEngineR were stood up. They are here because AGENTS.md's deploy bullet
+points at this file, and because the first of them is why the rule AGENTS.md
+already carries --- a deployment is verified by WHICH APP answers, never by a
+200 --- is worth the words it takes.
+
+**Public access set in the content-creation form does not persist.**
+TDMEngineR came up PRIVATE: a valid certificate, a clean TLS handshake, HTTP
+200, and what it served was a Posit login page. Nothing about the response
+said otherwise. The which-app check caught it, the page `<title>` being
+Posit's and not `TDMEngineR`, and nothing else would have. Set public access
+on the content item's own Access page after the item exists, and then look at
+what the domain actually serves.
+
+**Organization access and Public access are coupled**: setting either resets
+the other, so **Public is set last**. The other order leaves the item private
+again, which is the trap above wearing a different hat. The cost of that order
+is that organization access ends at Viewer rather than Disabled, which for a
+public app is nothing.
+
+**The TLS validation record is account-wide and predictable**, so a cutover
+need not have a gap at all. Connect Cloud asks for two DNS records when a
+custom domain is added: the routing record (`@` to `edge.connect.posit.cloud`),
+which is what ownership verification reads, and a separate DCV record for the
+certificate --- and that one's target is
+`<domain>.<account-uuid>.dcv.connect.posit.cloud`, carrying the ACCOUNT's UUID
+and not one minted per domain, so it can be read off a domain already set up
+and the next one's placed BEFORE the domain is added. Posit then shows
+"Verified records --- no action required" at once and issues the certificate
+while the apex still points at the old host. Wait for the edge to hold a
+certificate for the name --- `openssl s_client -connect
+edge.connect.posit.cloud:443 -servername <domain> -verify_hostname <domain>
+-verify_return_error` tests exactly that without touching DNS --- and only
+then move the apex. **Both verification flags are load-bearing**, and leaving
+them off is this file's own warning in miniature: `-servername` only sends
+SNI, and `s_client` carries on past a verification failure, so for a name the
+edge has never heard of it returns `subject=CN=*.share.connect.posit.cloud`
+--- a fallback wildcard --- together with `Verify return code: 0 (ok)`,
+which reads as a certificate that is ready. With the flags the same name
+gives `hostname mismatch`, code 62, and a name that is ready gives its own
+`CN` and code 0 (measured on 2026-12-23, OpenSSL 3.5.5). That is how gasenginer.io went
+live with no TLS gap, and how tdmenginer.io, cut over first and the other way
+round, did not.
+
+Two smaller ones, for completeness. A DCV name is validation-only and has no
+address at the end of its chain, so a CNAME lookup that does not ASK for the
+CNAME (`Resolve-DnsName <name>` without `-Type CNAME`) returns nothing and
+reads exactly like a record that has not propagated; it cost about 25 minutes
+here before `nslookup -type=CNAME` answered instantly. And Cloudflare's
+WWW-to-root redirect template ships with **Preserve query string unchecked**,
+which for stanpumpR would strip the saved case out of every `www` link, so it
+is ticked on all three domains.
+
+## A fourth trap: a saved variable is not an applied variable, met 2026-12-24
+
+Production had been telling every user, every thirteen minutes, that their
+session was about to close. The worker log said why, on every start:
+
+```
+Configuration: STANPUMPR_SESSION_IDLE_SECONDS does not read as numeric and was left out.
+```
+
+so `session_idle_seconds` fell through to `SESSION_IDLE_SECONDS_DEFAULT`, 900
+seconds, on a host whose own timeout is about an hour. The variable had been
+set the day before, and the nag was still there.
+
+**The nightly publish does not carry a variable change.** It was saved at about
+10:05 Pacific on the 23rd and deliberately not republished, because
+republishing mid-morning disconnects everyone using the app; the scheduled
+23:01 publish then ran, and the workers it left behind --- started 04:29 and
+04:34 on the 24th, hours later and certainly the new build --- still logged the
+line. Saved again on the 24th and finalized with the Environment page's own
+**Republish** button, the workers started at 10:11:28, :30 and :34 logged
+nothing at all. Only that button applies a variable; a scheduled publish, which
+re-clones the code, does not.
+
+**So the Save and the Republish go in ONE page visit.** The banner that Save
+raises --- "Reminder: Changes have been made to one or more variables. Please
+republish to finalize these updates." --- is gone if you navigate away and come
+back. Whether the staged value is discarded then, or merely stops being
+announced, could not be settled: the value is masked, and it is now
+overwritten. Both readings call for the same procedure, so take it, and do not
+trust a save made earlier in the session.
+
+**The log line itself says which failure you have.** `configEnvValue()`
+(`R/config-environment.R`) returns NULL in silence when a variable is unset or
+empty, and says something only when a non-empty value cannot be read as the
+setting's type. The message therefore proved the variable held something that
+was not a number --- `"0"` would have parsed --- rather than nothing at all,
+which is what narrowed this to the save and away from the spelling of the name.
+What the old value was is unknown; it stayed masked throughout.
+
+**A short secret is not redacted.** The publish log says so itself: "The
+following secrets will not be redacted in the logs because their values are
+either too short or too long (min=4, max=512)". Harmless for a `0`. Worth
+knowing before a real secret shorter than four characters is stored anywhere on
+this host.
+
+And a republish re-clones from git, so it ships whatever master is at that
+moment: fixing a setting at 10:11 on the 24th also carried production from the
+night's `0b60539` to `223dccb`, several merges on. That is the mechanism
+working rather than a surprise, but it is one more reason to prefer the quiet
+hour wherever the change is not urgent.
+
 ## Open, for Steven L. Shafer
 
 - `[decision]` Whether to adopt his own daily promotion -- master to

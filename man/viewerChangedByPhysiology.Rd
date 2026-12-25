@@ -10,8 +10,18 @@ viewerChangedByPhysiology(entry)
 \item{entry}{the drug's entry}
 }
 \description{
-As the Physiology panel's note decides it (physiologyNote()): a drug with
-an applied row of the physiology table, unless the model chosen for this
-patient is one the sliders cannot scale (getDrugPK()'s slidersSkipped).
+A drug with an applied row of the physiology table, unless the model chosen
+for this patient is one the sliders cannot scale (getDrugPK()'s
+slidersSkipped).  This asks of one drug's OWN run, so it is deliberately
+narrower than the Physiology panel's note: the note also names a dosed drug
+whose metabolite has a row (physiologyMetaboliteRows()), whose own run does
+not change, while the metabolite is drawn as an entry of its own and answers
+here for itself.  It is narrower than the note's "Changed" line in a second
+way since 2026-12-24: the note names only drugs the settings in force
+actually move (physiologyMovedDrugs()), where this stays on row
+availability -- deliberately, because a drug whose factors are all 1 is the
+same model either way, so "send it at normal physiology" and "send it as
+built" are the same run and the picture cannot differ.  Narrowing it would
+change no pixel and would couple the Visualizer to the panel's wording.
 }
 \keyword{internal}

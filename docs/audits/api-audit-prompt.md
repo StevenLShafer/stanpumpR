@@ -1,0 +1,220 @@
+# Adversarial audit of stanpumpR's HTTP APIs
+
+> **For the sender, before this is sent (delete this box from the copy you send).**
+> 1. **Fill in the address in section 1.** It is `https://api.stanpumpr.io` once that answers; until then, the content item's own `share.connect.posit.cloud` address. Do not send this before `/health` answers there: Part B cannot be done without a live service.
+> 2. **Attach the files listed in section 3, as files**, at the commit the service reports as `build`. Earlier audits went wrong where an auditor rebuilt a file from memory, so give it the files and not a description.
+> 3. Nothing here is confidential: the package is MIT and no paper or digest is attached, so the retention check that the paper audits need does not apply.
+> 4. **Tell the three auditors they share one service.** One worker answers one request at a time, and section 8 deliberately sends slow requests. If two auditors run section 8 together each will see the other's delay as a finding; stagger them, or say so in the cover note.
+> 5. An auditor with no way to send HTTP requests can do Part A only. Say which parts you want from each.
+> 6. The service has no authentication and no rate limit. That is known (section 10); if you do not want it probed for abuse, strike section 8's last two checks.
+
+You are one of three independent auditors. The others are different AI systems; you will not see their reports and they will not see yours.
+
+Your report goes to Claude, which wrote this code. **Claude reproduces every claim before anything is changed.** A claim it cannot reproduce costs time and is set aside, so the rules of evidence in section 11 matter more than the number of findings.
+
+---
+
+## 1. The target
+
+Four HTTP APIs served by one process:
+
+| API | Prefix | Main endpoint |
+|---|---|---|
+| Simulation | `/` | `POST /simulate` |
+| TCI | `/tci/v1` | `POST /tci/v1/drugs/{drug}/rate` |
+| Gas engine | `/gas/v1` | `POST /gas/v1/simulate` |
+| Therapeutic drug monitoring | `/tdm/v1` | `POST /tdm/v1/fit` |
+
+Base address: **`<FILL IN>`**.
+
+Start by fetching `/health`, `/tci/v1/health`, `/gas/v1/health` and `/tdm/v1/health`. Put the commit each reports at the top of your report: `/health`, `/gas/v1/health` and `/tdm/v1/health` give it as `build`, and `/tci/v1/health` as `commit`, which may be null on a host that publishes from git; report a null as unavailable, not as a mismatch. If the commits that are reported differ from each other, or from the commit of the files you were given, that is your first finding and you should say so before going on.
+
+stanpumpR is an advisory simulator for pharmacokinetic and pharmacodynamic predictions, used in perioperative care, teaching and research. It does not control drug delivery. Judge the APIs against that: a number a program will act on that is wrong, or right for a different request than the one sent, matters more than an untidy error message.
+
+**The gas engine's and TDM's endpoints are new and have never been audited.** The Simulation and TCI APIs have been audited before, but have never been served from this router or this host. Spend most of your time on the two new ones and on the router that joins the four.
+
+---
+
+## 2. Two parts
+
+**Part A, the source.** Read the attached files and look for defects by reasoning about the code.
+
+**Part B, the live service.** Send requests to the address in section 1 and compare what comes back with the guide and with your own arithmetic.
+
+Do both if you can. Keep their findings apart in your report, and never support a Part B finding with a guess about the code or a Part A finding with a response you did not actually receive.
+
+---
+
+## 3. The files (Part A)
+
+| File | What it is |
+|---|---|
+| `R/api-engines.R` | **New.** The gas and TDM request handling, the shared HTTP helpers and `apiRouter()`, which mounts all four APIs |
+| `plumber.R` (repository root) | **New.** The entry point the host runs |
+| `R/tci-api-server.R` | The TCI router; `tciApiMounted()` was split out of `tciApiRouter()` for the combined router |
+| `inst/plumber/plumber.R` | The Simulation API's routes, mounted at `/` |
+| `R/api.R` | The Simulation API, and the helpers the new code reuses (`apiField`, `apiTable`, `apiPatient`, `apiDoses`, `apiOutputTimes`, `apiSeries`, `apiError`) |
+| `R/gasEngineApi.R` | `simulateGasesBatch()`, which the gas endpoint calls |
+| `R/tdmEngineApp.R` | `tdmEngineFit()`, which the TDM endpoint calls |
+| `inst/apidocs/api.md` | **The contract.** The guide a client is written from |
+| `inst/app-help/apis.md` | The in-app page listing every address |
+| `tests/testthat/test-api-engines.R` | The tests of the new code |
+
+You are not asked to audit the pharmacokinetic engines themselves (`simulateGases()`, `bayesianUpdateDrugs()`, the drug models). They have their own audits. A finding that the gas engine's physiology or a drug's model is wrong is out of scope here; a finding that the API hands the engine something other than what the request said is exactly in scope.
+
+---
+
+## 4. What counts as a failure
+
+| # | Failure |
+|---|---|
+| F1 | **A response's numbers are not what the same request gives the underlying function**, or not what the guide says they are (wrong units, wrong time base, wrong run, wrong patient). |
+| F2 | **A field of the request is silently ignored, or silently read as something else**, without a 400 or a line in `warnings`. |
+| F3 | The guide (`inst/apidocs/api.md`) says one thing and the service does another: a field, a default, a limit, a status code, the shape of a response. |
+| F4 | A request that should be refused is run, or one that should run is refused. |
+| F5 | A request outside the documented limits is accepted, or the limits can be evaded (many small requests are not evasion; one request that does more work than its limit allows is). |
+| F6 | An error is a 500, or a 200 with an error inside it, or not JSON, or leaks a file path, a stack trace or internal state. |
+| F7 | A path under one prefix is answered by another API, or a 404 has the wrong shape for its prefix. |
+| F8 | One run's values appear under another run's number, or a failed run's row is attributed to the wrong run. |
+| F9 | Anything in a response that cannot be valid JSON, or that a strict JSON parser reads differently from a lenient one (`NaN`, `Infinity`, a bare `NA`, a scalar where the guide promises an array, an object where it promises an array of rows). |
+| F10 | A request takes longer than **60 seconds**, or longer than its documented bound implies. Record the time. |
+
+F1, F2 and F8 are the ones that would hurt a user without anyone noticing. Spend your time there.
+
+---
+
+## 5. The gas engine, `/gas/v1`
+
+Read *The gas engine: `/gas/v1`* in the guide first. Then check, at least:
+
+1. **The baseline.** This request should return, at `Time` 10, `sevoflurane.alveolar` near 1.72, `MAC` near 1.02, `PaCO2` near 40 and `PETCO2` near 35 (per cent of an atmosphere, MAC, mmHg). Report what you get.
+
+   ```json
+   {"patient": {"weight": 70, "height": 170, "age": 50, "sex": "male"},
+    "duration": 20,
+    "doses": [{"Drug": "ventilation", "Time": 0, "Dose": 6.2, "Units": "L/min (FGC)"},
+              {"Drug": "oxygen", "Time": 0, "Dose": 6, "Units": "L/min"},
+              {"Drug": "sevoflurane", "Time": 0, "Dose": 2, "Units": "%"}],
+    "output": {"interval": 10}}
+   ```
+
+2. **One run three ways.** The same request with no `runs`, with `"runs": [{}]`, and with the request's `parameters` moved into a single run, must give the same series.
+3. **Runs are independent and correctly numbered.** Send several runs that differ in one parameter each; then send the same runs in another order. Each run's series must follow its own parameters, not its position.
+4. **A run overrides the request, field by field.** With `settings: {"temperature": 32}` and `runs: [{}, {"temperature": 37}, {"altitude": 3000}]`, say what temperature and altitude each run should have by the guide, and check the series are consistent with it (a cooled patient has a lower end-tidal carbon dioxide; altitude lowers the arterial oxygen).
+5. **Direction checks you can reason about without the code.** A lower `lambda_blood.sevoflurane` raises the alveolar partial pressure early. A lower `Q_cardiac` raises it too. A higher ventilation lowers `PaCO2`. Turning the vaporizer to 0 partway through makes the alveolar value fall. If any goes the wrong way, that is a finding only if you can show the request was read wrongly; otherwise it belongs to the engine's audit, so say which you think it is.
+6. **A failed run.** One run with an impossible parameter (`"Q_cardiac": -1`) among good ones: the good runs must be unaffected, the bad one must have nulls and one row in `errors` with its own number. All runs bad: a 422.
+7. **Hypoxia.** A request with ventilation and no oxygen source at altitude, or ventilation set to 0 partway: the guide says values after unsustainable hypoxia are null. Check where the nulls begin and that `Time` itself is never null.
+8. **Times.** `output.times` unsorted, repeated, at 0, at exactly `duration`, past `duration`, negative, fractional, as strings. `output.interval` of 0, negative, tiny, larger than `duration`, and one that does not divide `duration`. With neither given, how many rows come back for a `duration` of 1, 60 and 720?
+9. **The dose table.** A drug that is not a gas (`propofol`); a gas with another drug's unit; a unit in the wrong case or with extra spaces; `Units` missing or null; a negative dose; a dose row after `duration`; two rows for one gas at one time; rows out of time order; the columns sent in lower case, and as an object of columns in place of an array of rows; an unknown extra column.
+10. **Names.** The guide says a field name is matched whatever its case and separators. Is that true of `parameters`, `settings` and the keys inside a run, or only of the request's top level? Whichever it is, does the guide say so? What happens to `"Temperature": 32` in `settings`?
+11. **Limits.** Exactly at, and one past: 720 minutes, 500 runs, 15,000 engine steps (counted as the engine takes them: each interval between two changes of setting in sub-steps growing from 0.01 minute to `step`, which is `duration` ÷ 601 when not given; about 640 for a run whose rows are all at time 0, more with each later row), 2,000 times, and the dose table's row limit (find it; the guide gives it for the Simulation API). Is each refused before any run is started? Is there a combination inside every limit that still takes more than 60 seconds? (`settings.step` controls the engine's step; see what a very small one does.)
+12. **`?format=csv`.** The same series as the JSON, every column, the header right, a failed run's blanks, and `errors` (which the CSV cannot carry: is that said?).
+
+## 6. Therapeutic drug monitoring, `/tdm/v1`
+
+Read *Therapeutic drug monitoring: `/tdm/v1`* in the guide first.
+
+1. **The baseline.** This request should return `estimate.clearance` near 0.43 and `estimate.volume` near 0.68, with `levelsUsed` 2, and each level's `Individual` nearer its `Concentration` than its `Population` is. Report what you get.
+
+   ```json
+   {"patient": {"weight": 70, "height": 170, "age": 50, "sex": "male"},
+    "timeUnit": "hours", "duration": 48,
+    "doses": [{"Drug": "vancomycin", "Time": 0, "Dose": 1000, "Units": "mg"},
+              {"Drug": "vancomycin", "Time": 12, "Dose": 1000, "Units": "mg"}],
+    "levels": [{"Time": 11.5, "Concentration": 14}, {"Time": 23, "Concentration": 22}],
+    "output": {"interval": 12}}
+   ```
+
+2. **No levels is the Simulation API.** With `levels` removed, the `population` series must equal `POST /simulate`'s series for the same patient, doses and output times, to the last digit shown. Check it for three drugs of different kinds.
+3. **Levels that agree with the model.** Take the population curve's own values at two times and send them back as the levels. The estimate should be very close to 1 and 1. How close, and does it depend on the drug?
+4. **Direction.** Levels well above the population curve should give a clearance below 1; well below, above 1. Tightening `variability.residual` should pull the individual curve toward the levels; tightening `variability.clearance` and `volume` should pull the estimate toward 1.
+5. **Time units.** The same case sent in minutes, hours and days must give the same estimate and the same series. The response is always in minutes: check `levels.Time` and `timeseries.Time`.
+6. **Levels the fit cannot use.** A level before the first dose, at the first dose, after `duration`, at time 0, duplicated, and a level of 0 or a negative number. Which are refused, which are set aside, and is each one said in `warnings`? Does `levelsUsed` count what was actually used?
+7. **Concentration units.** The guide says levels are in the units the drug is plotted in. Check a drug in ng/mL and one in mcg/mL: is a level 1,000 times off refused, flagged, or fitted without a word? (Fitting it is as designed; saying nothing about an estimate at the search's limit is worth reporting.) Try `warfarin`, whose level is an INR.
+8. **One drug.** Two drugs in `doses`; `drug` disagreeing with `doses`; a combination product; a metabolite-only drug; an inhaled agent; a drug that does not exist; an illicit-category drug (the Simulation API needs an option to allow those: what does this endpoint do, and does the guide say?).
+9. **Drugs the fit handles specially.** A drug with saturable elimination (`phenytoin`), one with an active metabolite also in the library (`codeine`, whose metabolite is `morphine`), `carbamazepine` (which induces its own metabolism), a drug dosed on a schedule (`"mg PO bid"`) over 30 days, and a TCI target row (`"Units": "Plasma target"`). For each: does it run, how long does it take, and is the `timeseries` sensible (which `Drug` values appear, is the metabolite there, is anything doubled)?
+10. **The estimate at its limits.** Levels a thousand times too high or too low. Is the estimate held at a bound, and is that said anywhere?
+11. **The patient.** Every optional patient field the Simulation API documents (`creatinine`, `albumin`, the genotypes, `pregnant`, and the rest): does this endpoint apply each one, or accept and ignore some? Compare `population` here with `/simulate` for a patient with a `creatinine` of 3 on a renally cleared drug.
+12. **Time.** Find the slowest legal request you can and report its time.
+
+## 7. The router, and the two older APIs on it
+
+1. Every documented path of all four APIs answers on the one address, with the method the guide gives and no other (`GET /gas/v1/simulate`, `POST /gas/v1/gases`, `PUT`, `DELETE`, `OPTIONS`, `HEAD`).
+2. A wrong path under each prefix (`/gas/v1/nothing`, `/tdm/v1/`, `/tci/v1/nothing`, `/nothing`, `/gas/v1`, `/gas/v2/simulate`, `/GAS/v1/health`, a trailing slash, a doubled slash) returns a 404 in that API's own error shape. Note that the TCI API's error shape differs from the others by design; check each against its own documentation.
+3. `/` serves the Simulation API's guide as HTML. Does the guide served there describe the gas and TDM endpoints? Are its internal links intact?
+4. **The Simulation API is unchanged by being mounted.** Its documented behaviour (`inst/apidocs/api.md`, everything above the gas and TDM section) should hold exactly. Spot-check: the four response formats, `?format=` and `?layout=`, a 415 for a non-JSON content type, an unknown dose column being a 400, a duplicated field being a 400.
+5. **The TCI API is unchanged.** Its `/tci/v1/openapi.json` should describe what the service does. Send one valid `rate` request from its documentation and check `timing` in the response is plausible (it stamps when the request arrived; that stamp is now set by the outer router).
+6. Bodies: empty; not JSON; JSON that is an array, a string or `null`; a body over 1 MB; a body declared `application/json; charset=utf-8`; declared `text/plain`; declared nothing; a byte-order mark; duplicate keys; a key repeated in different case.
+7. `/__docs__/` and any other path plumber serves by default: is anything exposed that the guide does not mention?
+8. Response headers: `Content-Type` on every response, including errors and the CSV. Anything that names the server, the R version or a file path.
+
+## 8. Load and abuse
+
+One worker answers one request at a time, there is no rate limit and no authentication. These are known and are listed in section 10; do not report them as findings. What is worth reporting:
+
+1. The slowest request you can construct inside every documented limit, for each of `/gas/v1/simulate`, `/tdm/v1/fit` and `/simulate`, with its time.
+2. Whether a slow request delays a `/health` sent at the same moment, and by how much.
+3. Whether a request that fails or times out leaves the service unable to answer the next one.
+4. Whether any request makes the service restart (a `/health` that fails, or a long gap, straight afterwards).
+
+Send slow requests one at a time, and no more than twenty in total. The other auditors share this service.
+
+## 9. Part A only: things to look for in the source
+
+These are places the author thinks a defect is most likely. They are leads, not findings; confirm each before you report it, and report what you find elsewhere too.
+
+1. `apiGasSimulate()` builds each run's arguments from the request's `settings` and `parameters` overlaid by the run's own. Follow one value from the JSON to the argument `simulateGases()` receives, for a setting, a model parameter and a flag (`endobronchial`). Is anything dropped, coerced or given twice?
+2. It runs each run through `simulateGasesBatch()` separately and joins the tables. What happens to a column one run has and another lacks? To the `run` column? To an error raised before the batch's own error handling?
+3. `runs` arrives as whatever `jsonlite::fromJSON(simplifyVector = TRUE)` makes of an array of objects, which is a data frame when the objects are regular and a list when they are not. Is every shape handled, including an array of empty objects, an array with one object, objects with different keys, and a `null` inside one?
+4. `apiTdmFit()` simulates on the output times plus the levels' own times, then reports only the output times. Can a level's time change a reported value? Can two levels at one time, or a level exactly at a dose, break the interpolation it uses for `levels.Individual`?
+5. `apiTdmPatient()` passes on only the patient fields `recalculatePK()` names. Is any field the Simulation API applies missing from it, so that `/tdm/v1/fit` and `/simulate` would disagree for the same patient?
+6. The error handler set on each mounted router re-parses the body to turn a JSON parse failure into a 400. Can it turn some other error into a misleading 400, or hide a 500?
+7. `apiRouter()` mounts the Simulation API's router at `/` last. Does the order of mounting, or the outer router's own 404 and error handling, change any response from what each API gives when served alone?
+8. The tests in `test-api-engines.R`: what do they not cover that they should? Name the missing test, not the general area.
+
+## 10. Known, decided, and not to be reported
+
+- No authentication and no rate limit. The service is public by decision.
+- One worker, one request at a time.
+- The gas API does not apply the rules stanpumpR's app applies to a dose table (adding air, a minimum ventilation). A request brings its own ventilation and fresh gas. This is documented.
+- No physiology events in version 1 of the gas API: `settings` hold for the whole run.
+- The TDM API has no endpoint for suggesting a dose schedule yet.
+- The gas and TDM APIs have no OpenAPI document. The TCI API has one.
+- The TDM estimate is a clearance factor and a volume factor only, at normal physiology. That is the method, not a defect.
+- The TCI API's error bodies have a different shape from the other three.
+- The Simulation API refuses inhaled agents; they belong to `/gas/v1`.
+
+If you think one of these decisions is wrong, say so in one paragraph at the end of your report. Do not list it among the findings.
+
+## 11. Rules of evidence
+
+Earlier audits by other systems have produced confident findings that named functions that do not exist, quoted code that was never in the file, and reported numbers nobody could reproduce. Each cost more time to disprove than a real finding takes to fix. So:
+
+**For every Part A finding:**
+- the file path and the line number;
+- **the exact line or lines, quoted character for character** from the file you were given;
+- the input that shows the defect, written out in full;
+- what the code does with it, and what it should do.
+
+If you cannot quote the line, you do not have a finding. Do not reconstruct code from memory; open the file.
+
+**For every Part B finding:**
+- the full request: method, path, headers that matter, and the body, exactly as sent;
+- the full response: status, `Content-Type`, and the body (trim a long `timeseries` to the rows that matter and say that you did);
+- what you expected and where the expectation comes from: a sentence of the guide (quote it), another response (give it), or your own arithmetic (show it);
+- the time you sent it, and the `build`.
+
+**For both:**
+- One finding per defect. If two symptoms have one cause, say so.
+- Rate each finding by what it would do to a user: **wrong number unnoticed**, **request misread**, **wrong status or shape**, **documentation**, **robustness**. Do not use "critical" and "high".
+- Say how sure you are, and what would change your mind.
+- "I could not test this" is a useful sentence. A guess written as a result is not.
+
+## 12. The report
+
+1. The `build` from each `/health`, and the commit of the files you read.
+2. What you did: how many requests, which sections, what you skipped and why.
+3. Part B findings, most harmful first.
+4. Part A findings, most harmful first.
+5. Checks that passed, one line each, so that a silent section is not read as an untested one.
+6. Disagreements with section 10, if any.

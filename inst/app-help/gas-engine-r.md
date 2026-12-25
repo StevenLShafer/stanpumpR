@@ -85,3 +85,7 @@ stanpumpR::run_gas_app()
 `run_gas_app(stanpumpRUrl = ...)` names the stanpumpR that **Open in stanpumpR** opens; by default, stanpumpr.io.
 
 Like stanpumpR, GasEngineR is an advisory simulator intended to facilitate perioperative patient care, teaching and research. It does not control drug delivery, it has not been reviewed or cleared by any regulatory agency, and how its predictions apply to a patient is a matter of clinical judgment.
+
+## From another program
+
+The gas engine can be run without the page, by a web request: see [The APIs and their addresses](help:apis).

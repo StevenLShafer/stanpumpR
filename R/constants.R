@@ -447,6 +447,12 @@ SESSION_WARN_SECONDS <- 120L
 SESSION_WARN_SECONDS_MIN <- 20L
 SESSION_IDLE_SECONDS_MIN <- 60L
 
+# The build stamp every exported figure carries (withBuildStamp() in
+# R/sendSlide.R): small and grey, because it is provenance and not a label
+# anybody reads while looking at the curves.
+BUILD_STAMP_SIZE <- 7
+BUILD_STAMP_COLOUR <- "grey40"
+
 # The notice before a deployment (R/session-restore.R).  The address is the
 # operator's setting, absent meaning off; these bound what the page does with
 # it.  DEPLOY_NOTICE_TAIL_MS is how long after a deployment's stated time the
@@ -511,6 +517,22 @@ BLANK_LINES_MESSAGE <- paste(
 bsaBolusUnits <- c("g/m2", "mg/m2", "mcg/m2")
 bsaInfusionUnits <- c("g/m2/hr", "mg/m2/hr", "mg/m2/day", "mcg/m2/hr")
 bolusUnits <- c("g","mg","mcg", "ng","g/kg","mg/kg","mcg/kg","ng/kg", bsaBolusUnits)
+
+# A finite intravenous infusion given as one dose over a fixed number of
+# minutes ("mg over 30 min", "mg/kg over 30 min").  The aminoglycosides are
+# always infused, never pushed, and their peak is drawn after the infusion, so
+# a schedule that targets the peak needs the infusion rather than a bolus
+# (docs/tdm-dose-schedule.md, [decision 9]).  expandFiniteInfusions()
+# (R/finite-infusion.R) rewrites each such row into an "mg/hr" (or "mg/kg/hr")
+# rate on at its time and a 0 rate DURATION minutes later, which the engines
+# already simulate; the duration is part of the unit so it is explicit.  The
+# scheduled forms ("mg over 30 min qd|bid|tid") are added to scheduledUnits
+# below, after the frequency names are defined.  (Claude Code, 2026-12-24, at
+# the request of Steven L. Shafer.)
+FINITE_INFUSION_MINUTES <- 30
+finiteInfusionBaseUnits <- as.vector(outer(
+  c("mg", "mg/kg"), FINITE_INFUSION_MINUTES,
+  function(a, d) paste0(a, " over ", d, " min")))
 infusionUnits <- c("g/min","g/hr","g/kg/hr","mg/min","mg/hr","mg/kg/min","mg/kg/hr","mcg/min","mcg/hr","mcg/kg/min","mcg/kg/hr",
                    # nanogram rates: the prostacyclins (treprostinil, epoprostenol) are dosed in ng/kg/min
                    "ng/min","ng/kg/min",
@@ -746,7 +768,7 @@ allUnits <- c(bolusUnits, infusionUnits, poUnits, poRateUnits, enteralRateUnits,
               ivPotencyUnits, ivPotencyBodySizeUnits, milliunitRateUnits, aminophyllineUnits, caffeineCitrateUnits,
               caffeineSodiumBenzoateUnits,
               valganciclovirUnits, quinidineSulfateUnits, mycophenolateMofetilUnits, tdRateUnits,
-              isavuconazoniumUnits, coartemUnits)
+              isavuconazoniumUnits, coartemUnits, finiteInfusionBaseUnits)
 
 # Target-controlled infusion (tci.R).  The "dose" of a target row is the target
 # concentration, in the drug's concentration units per ml.
@@ -835,7 +857,12 @@ scheduledUnits <- c(
   paste(mycophenolateMofetilUnits, c("bid", "tid")),
   # Coartem twice a day, the label's regimen after the first day, and
   # Biktarvy once a day (R/combination-products.R)
-  paste(coartemUnits, c("bid", "qd"))
+  paste(coartemUnits, c("bid", "qd")),
+  # A finite infusion repeated once, twice or three times a day (the
+  # aminoglycosides: "mg over 30 min qd").  Its base, "mg over 30 min", is
+  # rewritten to a rate pair by expandFiniteInfusions() after this expands the
+  # repeats; q8h extended-interval dosing is qd here.
+  as.vector(t(outer(finiteInfusionBaseUnits, c("qd", "bid", "tid"), paste)))
 )
 
 # Units for the inhaled gases (Class "gas" in drugDefaults_global.csv): carrier
@@ -950,6 +977,7 @@ STARTUP_ALL_DRUGS_INPUT <- "startupDrugs_all"
 MINS_PER_HOUR <- 60
 MINS_PER_DAY  <- 60 * 24
 MINS_PER_WEEK <- 60 * 24 * 7
+HOURS_PER_DAY <- 24
 MINS_PER_YEAR <- 525600  # more than 52 weeks because of leap years
 
 # Time units (R/utils-time.R).  The unit is a display and entry setting only:
@@ -1441,10 +1469,13 @@ BAYES_JOINT_TOLERANCE <- 1e-3
 # Shafer, 2026-12-11).  The metrics a target can be read as, phase 1: the
 # concentration at every time in the window, the trough before each dose, the
 # concentration a stated time after each dose, the average over each dosing
-# interval, and a course's area under the curve.
+# interval, a maintenance regimen's steady-state area under the curve over 24
+# hours (24 * the interval average, the vancomycin AUC24/MIC target of Rybak
+# 2020), and a course's area under the curve.
 TDM_SCHEDULE_METRICS <- c("Concentration" = "curve", "Trough before each dose" = "trough",
                           "Time after each dose" = "after",
                           "Average over each dosing interval" = "average",
+                          "Area under the curve over 24 hours" = "auc24",
                           "Area under the curve of the course" = "auc")
 # The times between levels the dialog's slider offers, minutes: the dose
 # changes only where a level is drawn (Steven L. Shafer, 2026-12-13: "a

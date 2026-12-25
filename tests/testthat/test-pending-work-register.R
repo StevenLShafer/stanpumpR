@@ -72,10 +72,20 @@ test_that("every status is one the readers recognise", {
   # so that a live row worded "done after the paper arrives" cannot hide.  A
   # status outside these forms is therefore read as work still waiting, however
   # it was meant: "done (NCD-RisC heights PR, 2026-11-29)" was.
-  ok <- grepl("^pending$|^done$|^done https?://[^[:space:]]+$|^dropped", status)
+  #
+  # The supplement forms are here because papers/PENDING-WORK.md documents them
+  # and arrivals.py's SUPPLEMENT_STATUS reads them, but no row had used one yet,
+  # so the allowlist had never had to accept them and did not: the FIRST row to
+  # follow the documentation would have reddened this test (Devin and CodeRabbit
+  # on PR #1408, each reproduced).  They are anchored at both ends, where
+  # SUPPLEMENT_STATUS anchors only at the start, because this test's job is to
+  # catch a sloppy status and the reader's is to classify one it already trusts.
+  ok <- grepl(paste0("^pending$|^pending supplements?(: [A-Za-z0-9]+)?$|",
+                     "^done$|^done https?://[^[:space:]]+$|^dropped"), status)
   expect_identical(
     which(!ok), integer(0),
-    info = paste("statuses outside pending / done / done <url> / dropped:",
+    info = paste("statuses outside pending / pending supplement[: suffix] /",
+                 "done / done <url> / dropped:",
                  paste(sprintf("row %d: %s", which(!ok), status[!ok]), collapse = "; ")))
 })
 

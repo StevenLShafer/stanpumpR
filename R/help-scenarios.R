@@ -1325,6 +1325,128 @@ helpScenarioDefinitions <- function() {
       timeUnits = "hours", maximum = 24 * MINS_PER_HOUR,
       plasmaLinetype = "solid", effectsiteLinetype = "blank"
     ),
+    # Vancomycin dosed empirically at 1000 mg q12h in a man whose two day-2
+    # levels show he clears it slower than the model's typical patient, so his
+    # area under the curve over 24 hours is above the 400-600 mg*h/L band (the
+    # 2020 ASHP/IDSA/PIDS/SIDP consensus, at a minimum inhibitory concentration
+    # of 1).  Suggest a schedule, with the target read as the AUC over 24
+    # hours, lowers the dose to 750 mg q12h.  The schedule itself is the user's
+    # to suggest, from the page's entries.  The first scenario of the AUC24
+    # metric (Claude Code, 2026-12-24, at the request of Steven L. Shafer).
+    helpScenario(
+      "vancomycin-auc-guided",
+      "Vancomycin: dosing to the area under the curve",
+      "Therapeutic drug monitoring",
+      "A 62-year-old man is started on vancomycin 1000 mg q12h for a serious infection. Two levels drawn on the second day, 30.5 and 18.3 mg/L, show he clears it more slowly than the model's typical patient, so his area under the curve over 24 hours is about 680 mg\u00B7h/L, above the 400 to 600 target. Suggest a schedule, with the target read as the AUC over 24 hours, lowers the dose to 750 mg q12h, which holds the AUC near 500.",
+      age = 62, weight = 80, height = 178, sex = SEX_MALE,
+      doses = helpDoses(
+        c("vancomycin", 0, 1000, "mg bid")
+      ),
+      # A 2-hour and an 11.5-hour level after the fourth dose, as AUC-guided
+      # monitoring draws them (day 2, near steady state)
+      measurements = helpMeasurements(
+        c("vancomycin", 50 * MINS_PER_HOUR, 30.5),
+        c("vancomycin", 59.5 * MINS_PER_HOUR, 18.3)
+      ),
+      timeUnits = "days", maximum = 7 * MINS_PER_DAY,
+      plasmaLinetype = "solid", effectsiteLinetype = "blank"
+    ),
+    # Extended-interval ("once-daily") gentamicin, to show the peak that only a
+    # finite infusion can target (R/finite-infusion.R, [decision 9]): the
+    # aminoglycoside is given as a 30-minute infusion, its peak is drawn after
+    # the infusion, and a schedule that targets the peak needs the real
+    # infusion rather than a bolus.  A septic patient's enlarged volume of
+    # distribution lowers the peak, so the dose must rise.
+    # (Claude Code, 2026-12-24, at the request of Steven L. Shafer.)
+    helpScenario(
+      "gentamicin-peak-guided",
+      "Gentamicin: dosing to the peak after the infusion",
+      "Therapeutic drug monitoring",
+      "A 60-year-old man with sepsis is started on gentamicin 400 mg (about 5 mg/kg) as a 30-minute infusion once a day. A peak drawn 30 minutes after the first infusion is only 12 mg/L -- sepsis has enlarged his volume of distribution -- and the trough is 0.6 mg/L. The fit finds a volume about a third above the model's typical patient. Suggest a schedule, with the target read as the concentration one hour after each dose (the peak, drawn after the 30-minute infusion), raises the dose to 450 mg once a day to bring the peak to about 16 mg/L (a peak-to-MIC ratio of 8 at an MIC of 2), the long interval keeping the trough low.",
+      age = 60, weight = 80, height = 175, sex = SEX_MALE,
+      doses = helpDoses(
+        c("gentamicin", 0, 400, "mg over 30 min qd")
+      ),
+      # A peak 30 min after the 30-min infusion (1 h after the dose) and a
+      # trough before the next dose, as extended-interval monitoring draws them
+      measurements = helpMeasurements(
+        c("gentamicin", 60, 12.0),
+        c("gentamicin", 23.5 * MINS_PER_HOUR, 0.6)
+      ),
+      timeUnits = "days", maximum = 3 * MINS_PER_DAY,
+      plasmaLinetype = "solid", effectsiteLinetype = "blank"
+    ),
+    # Tacrolimus after a kidney transplant, dosed to a whole-blood trough: the
+    # textbook trough-guided drug, with large between-patient variability
+    # (CYP3A5 genotype, interactions), so the starting dose rarely hits the
+    # 4-11 ng/mL band and a single trough individualises it.  A slow clearer
+    # comes back above the band and the dose is lowered.
+    # (Claude Code, 2026-12-24, at the request of Steven L. Shafer.)
+    helpScenario(
+      "tacrolimus-trough-guided",
+      "Tacrolimus: dosing to the trough after a transplant",
+      "Therapeutic drug monitoring",
+      "A 50-year-old man, five days after a kidney transplant, is on tacrolimus 3 mg twice a day (`mg PO bid`). His trough, drawn twelve hours after the evening dose on the morning of day 5, is 13.7 ng/mL, above the 4 to 11 ng/mL target band: he clears tacrolimus slowly, as a patient on an interacting drug, or at the low-clearance end of the spread, does. The fit reads that one trough as a clearance about 0.69 times the model's typical patient. Suggest a schedule, with the target read as the trough before each dose, lowers the dose to 2 mg twice a day, holding the trough in the band.",
+      age = 50, weight = 70, height = 175, sex = SEX_MALE,
+      doses = helpDoses(
+        c("tacrolimus", 0, 3, "mg PO bid")
+      ),
+      # One whole-blood trough, drawn 12 h after the last dose on day 5, as
+      # tacrolimus is monitored (a single C0, not a peak-and-trough pair)
+      measurements = helpMeasurements(
+        c("tacrolimus", 119.5 * MINS_PER_HOUR, 13.7)
+      ),
+      timeUnits = "days", maximum = 14 * MINS_PER_DAY,
+      plasmaLinetype = "solid", effectsiteLinetype = "blank"
+    ),
+    # Cyclosporine after a kidney transplant, dosed to a whole-blood trough: a
+    # slow clearer (a CYP3A inhibitor, or the low-clearance end) comes back
+    # above the 100-200 ng/mL band and the dose is lowered.  The companion to
+    # the tacrolimus trough scenario -- the same direction, on a linear
+    # three-compartment drug, with cyclosporine's own assay caveat.
+    # (Claude Code, 2026-12-25, at the request of Steven L. Shafer.)
+    helpScenario(
+      "cyclosporine-trough-guided",
+      "Cyclosporine: dosing to the trough after a transplant",
+      "Therapeutic drug monitoring",
+      "A 50-year-old man, five days after a kidney transplant, is on cyclosporine 250 mg twice a day (`mg PO bid`). His whole-blood trough, drawn twelve hours after the evening dose on the morning of day 5, is 260 ng/mL, above the 100 to 200 ng/mL target band: he clears cyclosporine slowly, as a patient on an interacting CYP3A inhibitor (an azole, diltiazem, a macrolide), or at the low-clearance end of the spread, does. The fit reads that one trough as a clearance about 0.73 times the model's typical patient. Suggest a schedule, with the target read as the trough before each dose, lowers the dose to 150 mg twice a day, holding the trough in the band.",
+      age = 50, weight = 70, height = 175, sex = SEX_MALE,
+      doses = helpDoses(
+        c("cyclosporine", 0, 250, "mg PO bid")
+      ),
+      # One whole-blood trough, drawn 12 h after the last dose on day 5, as
+      # cyclosporine is monitored (a single C0)
+      measurements = helpMeasurements(
+        c("cyclosporine", 119.5 * MINS_PER_HOUR, 260)
+      ),
+      timeUnits = "days", maximum = 14 * MINS_PER_DAY,
+      plasmaLinetype = "solid", effectsiteLinetype = "blank"
+    ),
+    # Sirolimus after a kidney transplant, dosed to a whole-blood trough: the
+    # long-half-life, once-daily member of the trough-guided set.  A slow
+    # clearer converted to sirolimus with cyclosporine withdrawn comes back
+    # above the 12-20 ng/mL post-withdrawal maintenance band, and -- because
+    # sirolimus accumulates slowly over its ~60 h half-life -- a day-7 trough
+    # only a little above the band is still climbing toward a clear overshoot,
+    # so the dose is lowered.
+    # (Claude Code, 2026-12-25, at the request of Steven L. Shafer.)
+    helpScenario(
+      "sirolimus-trough-guided",
+      "Sirolimus: dosing to the trough after a transplant",
+      "Therapeutic drug monitoring",
+      "A 50-year-old man, converted to sirolimus after a kidney transplant with his cyclosporine withdrawn, takes sirolimus 10 mg once a day (`mg PO qd`) with mycophenolate; without cyclosporine to inhibit its clearance he needs more than the familiar 2 mg. A week after the switch his whole-blood trough is 22 ng/mL, above the 12 to 20 ng/mL cyclosporine-withdrawal maintenance band -- and sirolimus's long half-life means it is still accumulating toward about 25 ng/mL at steady state. The fit reads that one trough as a clearance about 0.83 times the model's typical patient. Suggest a schedule, with the target read as the trough before each dose, lowers the dose to 6 mg once a day, holding the steady-state trough in the band.",
+      age = 50, weight = 70, height = 175, sex = SEX_MALE,
+      doses = helpDoses(
+        c("sirolimus", 0, 10, "mg PO qd")
+      ),
+      # One whole-blood trough, drawn ~24 h after the previous dose on day 7,
+      # as sirolimus is monitored (a single C0)
+      measurements = helpMeasurements(
+        c("sirolimus", 7 * MINS_PER_DAY - 1, 22)
+      ),
+      timeUnits = "days", maximum = 28 * MINS_PER_DAY,
+      plasmaLinetype = "solid", effectsiteLinetype = "blank"
+    ),
     # The two European vitamin-K antagonists (Verstuyft 2012) begun together, to
     # show how different their INR time courses are: fluindione accumulates
     # slowly to a sustained INR while acenocoumarol, which clears fast, swings

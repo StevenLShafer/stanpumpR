@@ -282,6 +282,28 @@ tciApiOpenApi <- function()
 # ---------------------------------------------------------------------------
 # The exported entry points
 
+# The API's own router, to be mounted at /tci/v1: by tciApiRouter() below, and
+# by apiRouter() (R/api-engines.R), which serves every API of the package.
+tciApiMounted <- function(spec = tciApiOpenApi())
+{
+  # The serializer first the serializer first (a route keeps the serializer in
+  # force when it is added), then the routes, then its own 404 and error
+  # handlers, because plumber routes a mounted request with this router's
+  # route() and not the outer one's.
+  api <- plumber::pr()
+  api <- plumber::pr_set_serializer(api, tciApiSerializer())
+  api <- plumber::pr_get(api, "/health", function(req, res) tciApiHealth())
+  api <- plumber::pr_get(api, "/drugs", function(req, res) tciApiDrugs())
+  api <- plumber::pr_get(api, "/drugs/<drug>/model", tciApiModelHandler)
+  api <- plumber::pr_post(api, "/drugs/<drug>/rate", tciApiRateHandler,
+                          parsers = list(json = list(simplifyVector = FALSE)))
+  api <- plumber::pr_get(api, "/openapi.json", function(req, res) spec)
+  api <- plumber::pr_set_404(api, tciApiNotFound(api, prefix = "/tci/v1"))
+  api <- plumber::pr_set_error(api, tciApiErrorHandler)
+
+  api
+}
+
 #' Build the TCI API router
 #'
 #' The plumber router of the stanpumpR TCI API (version 1), with the public
@@ -331,20 +353,7 @@ tciApiRouter <- function(docs = FALSE)
     stop('The TCI API needs the plumber package: install.packages("plumber")')
   spec <- tciApiOpenApi()
 
-  # The inner router: the serializer first (a route keeps the serializer in
-  # force when it is added), then the routes, then its own 404 and error
-  # handlers, because plumber routes a mounted request with this router's
-  # route() and not the outer one's.
-  api <- plumber::pr()
-  api <- plumber::pr_set_serializer(api, tciApiSerializer())
-  api <- plumber::pr_get(api, "/health", function(req, res) tciApiHealth())
-  api <- plumber::pr_get(api, "/drugs", function(req, res) tciApiDrugs())
-  api <- plumber::pr_get(api, "/drugs/<drug>/model", tciApiModelHandler)
-  api <- plumber::pr_post(api, "/drugs/<drug>/rate", tciApiRateHandler,
-                          parsers = list(json = list(simplifyVector = FALSE)))
-  api <- plumber::pr_get(api, "/openapi.json", function(req, res) spec)
-  api <- plumber::pr_set_404(api, tciApiNotFound(api, prefix = "/tci/v1"))
-  api <- plumber::pr_set_error(api, tciApiErrorHandler)
+  api <- tciApiMounted(spec)
 
   # The outer router: stamps the arrival time before the body is read, mounts
   # the API, and answers for everything outside the mount.

@@ -1233,7 +1233,15 @@ app_ui <- function() {
                 # The Visualizer, for the plotted drugs it can draw (none: no
                 # button; one: a button; several: a list that drops up).
                 uiOutput("viewerButtonUI", inline = TRUE),
-                span("Hover for precise concentration. Click to add new dose. Double click to edit or delete a drug's doses.")
+                span("Hover for precise concentration. Click to add new dose. Double click to edit or delete a drug's doses."),
+                # The build the figures above were drawn by (stanpumpRBuild()),
+                # so a screenshot a user sends with a problem names the code
+                # that drew it.  It is the same label the Source link carries
+                # as a tooltip, and the same one withBuildStamp() prints on
+                # the exported PNG and on every PowerPoint slide.  It does not
+                # name the CASE: the patient and dose table travel in the
+                # bookmark link, which is what reproduces a report exactly.
+                span(stanpumpRBuild()$label, class = "build-stamp")
               )
             )
           ),

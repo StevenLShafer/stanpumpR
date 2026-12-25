@@ -1,0 +1,44 @@
+# Carry a pull request's events into a privileged context, and nothing else.
+#
+# WHY THIS FILE EXISTS (2026-12-23).  GitHub restricts `pull_request_target` on
+# public repositories by default, and has blocked it for this repository since
+# 2026-12-02: every run of shiny-pr-1-triage, shiny-pr-2-deploy and
+# shiny-pr-3-cleanup ended as `startup_failure` within the second, with no jobs
+# and no logs, so no PR has had a preview and the Devin QA bot has never been
+# woken.  The policy is a repository Actions setting, so nothing in a workflow
+# file could fix it (see AGENTS.md, *Deploy*).  The sanctioned alternative is
+# this one: the PR's own events arrive here, under `pull_request`, where a fork
+# gets no secrets and a read-only token; the privileged half of each workflow
+# then runs on `workflow_run` of THIS workflow, whose file GitHub always takes
+# from the default branch, which is the one protection `pull_request_target`
+# was giving us.
+#
+# IT MUST STAY EMPTY.  This workflow is the one thing a fork pull request can
+# make run, so it holds no secret, requests no permission, checks nothing out
+# and runs none of the PR's code.  Its result carries no information either:
+# the workflows it triggers re-read every fact from the API, in a job that runs
+# no PR code, and never trust anything here.  Do not add a step that reads a
+# secret, checks out the PR, or needs write access -- that belongs in the
+# `workflow_run` half, not here.
+#
+# NO PATH FILTER, deliberately.  The preview's "papers/ only is not deployed"
+# rule is applied in shiny-pr-2-deploy.yaml against the PULL REQUEST's changed
+# files, not this push's, because a path filter here would also stop the
+# triage and the cleanup: a PR that opened with only papers/ changes and later
+# added code would never have been labelled, and so would never deploy.
+name: Shiny PR 0 Context
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, closed]
+
+permissions: {}
+
+jobs:
+  context:
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      # Deliberately the whole job: see IT MUST STAY EMPTY above.
+      - name: Carry the event
+        run: echo "pull_request ${{ github.event.action }} on ${{ github.event.pull_request.number }}"

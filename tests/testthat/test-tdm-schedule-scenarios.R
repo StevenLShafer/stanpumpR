@@ -5,6 +5,7 @@
 local_mocked_bindings(outputComments = function(...) {})
 
 day <- MINS_PER_DAY
+hour <- MINS_PER_HOUR
 
 test_that("the amiodarone teaching scenario gives the numbers its page quotes", {
   # inst/app-help/scenarios/amiodarone-level-taper.md quotes these, so a
@@ -183,5 +184,331 @@ test_that("the amiodarone teaching scenario gives the numbers its page quotes", 
     expect_equal(written$Dose, c("1200", "800", "0", "300"))
     expect_equal(at("amiodarone", c(42, 49, 56, 84, 182)), c(0.96, 1.40, 1.42, 1.47, 1.56),
                  tolerance = 0.005)
+  })
+})
+
+test_that("the vancomycin AUC24 teaching scenario gives the numbers its page quotes", {
+  # inst/app-help/scenarios/vancomycin-auc-guided.md quotes these, so a change
+  # to the model, the update or the AUC24 metric that moves them fails here
+  # before the page is wrong
+  oldConfig <- .sprglobals$config
+  .sprglobals$config <- DEFAULT_CONFIG
+  on.exit(.sprglobals$config <- oldConfig)
+  s <- helpScenarioById("vancomycin-auc-guided")
+  expect_length(helpScenarioCheck(s), 0)
+  p <- s$patient
+  table <- doseTableInit
+  n <- nrow(s$doses)
+  table[seq_len(n), ] <- list(s$doses$Drug, as.character(s$doses$Time / day),
+                              as.character(s$doses$Dose), s$doses$Units)
+  table[-seq_len(n), ] <- list("", "", "", "")
+  levels <- function(seq)
+    list(rows = c(Map(function(t, c) list("vancomycin", as.character(t / day), as.character(c)),
+                      s$measurements$Time, s$measurements$Concentration), list(list("", "", ""))),
+         tag = "days/relative", seq = seq)
+  text <- function(html) gsub("[[:space:]]+", " ", gsub("<[^>]+>", " ", as.character(html)))
+  shiny::testServer(app_server, {
+    session$setInputs(timeUnits = "days", timeMode = "relative", referenceTime = "08:00",
+                      maximum = as.character(s$options$maximum), plotWidth = 800,
+                      yaxisHeight = 200, plasmaLinetype = "solid", effectsiteLinetype = "blank",
+                      weight = p$weight, weightUnit = "1", height = p$height, heightUnit = "1",
+                      age = p$age, ageUnit = "1", sex = p$sex,
+                      showThreshold = FALSE, normalization = "none", typical = "Range", logY = FALSE)
+    setDoseTable(table, timeFormat("days", "relative"))
+    session$flushReact()
+    session$setInputs(bayesTable = levels(1))
+    session$elapse(5000)
+
+    # The update reads the two levels as a slower clearance; the AUC24 on the
+    # empiric 1000 mg q12h is daily dose / (CL in L/min * 60), above the band
+    f <- bayesUpdate()$fits$vancomycin
+    expect_equal(c(f$clearance, f$volume), c(0.683, 0.944), tolerance = 0.01)
+    cl <- drugs()$vancomycin$PK$default$cl1
+    expect_equal(2000 / (cl * 60), 680, tolerance = 3)
+
+    # The page's entries: the dialog's defaults, with the target typed as the
+    # area under the curve over 24 hours (vancomycin has no drawn range)
+    session$setInputs(tdmScheduleOpen = sample(1e6, 1), tdmScheduleDrug = "vancomycin")
+    session$setInputs(tdmScheduleStart = "2.5", tdmScheduleUnits = "mg bid",
+                      tdmScheduleLevels = tdmScheduleLevelIndex(12 * hour),
+                      tdmScheduleMaintenance = "5.5", tdmScheduleMetric = "auc24",
+                      tdmScheduleAfter = "", tdmScheduleAucFrom = "0",
+                      tdmScheduleTarget = "500", tdmScheduleLower = "400", tdmScheduleUpper = "600",
+                      tdmScheduleReachBy = "2.5", tdmScheduleHoldTo = "7",
+                      tdmScheduleStep = "250", tdmScheduleMax = "",
+                      tdmScheduleCourse = FALSE, tdmScheduleNextLevel = FALSE)
+    session$setInputs(tdmScheduleSuggest = sample(1e6, 1))
+    result <- text(output$tdmScheduleResult$html)
+    # One dose, lowered from 1000 to 750 mg q12h; the AUC24 held in the band
+    expect_match(result, "From 2.5: 750 mg bid From the reach-by", fixed = TRUE)
+    expect_match(result, "area under the curve over 24 hours is in the band 100% of the time",
+                 fixed = TRUE)
+    expect_match(result, "its highest is 507 mcg/ml", fixed = TRUE)   # mcg/ml x h
+    expect_match(result, "it reaches 510 mcg/ml", fixed = TRUE)
+
+    # The next level reads a concentration (a draw reads mg/L, not an area), at
+    # the middle of the dosing interval
+    session$setInputs(tdmScheduleNextLevel = TRUE)
+    nextLevel <- text(output$tdmScheduleNextLevelText$html)
+    expect_match(nextLevel, "at 2.75, the middle of a dosing interval", fixed = TRUE)
+    expect_match(nextLevel, "predicts 20.2 mcg/ml", fixed = TRUE)
+  })
+})
+
+test_that("the gentamicin peak teaching scenario gives the numbers its page quotes", {
+  # inst/app-help/scenarios/gentamicin-peak-guided.md quotes these, so a change
+  # to the model, the update, the finite-infusion unit or the schedule that
+  # moves them fails here before the page is wrong
+  oldConfig <- .sprglobals$config
+  .sprglobals$config <- DEFAULT_CONFIG
+  on.exit(.sprglobals$config <- oldConfig)
+  s <- helpScenarioById("gentamicin-peak-guided")
+  expect_length(helpScenarioCheck(s), 0)
+  p <- s$patient
+  table <- doseTableInit
+  n <- nrow(s$doses)
+  table[seq_len(n), ] <- list(s$doses$Drug, as.character(s$doses$Time / day),
+                              as.character(s$doses$Dose), s$doses$Units)
+  table[-seq_len(n), ] <- list("", "", "", "")
+  levels <- function(seq)
+    list(rows = c(Map(function(t, c) list("gentamicin", as.character(t / day), as.character(c)),
+                      s$measurements$Time, s$measurements$Concentration), list(list("", "", ""))),
+         tag = "days/relative", seq = seq)
+  text <- function(html) gsub("[[:space:]]+", " ", gsub("<[^>]+>", " ", as.character(html)))
+  shiny::testServer(app_server, {
+    session$setInputs(timeUnits = "days", timeMode = "relative", referenceTime = "08:00",
+                      maximum = as.character(s$options$maximum), plotWidth = 800,
+                      yaxisHeight = 200, plasmaLinetype = "solid", effectsiteLinetype = "blank",
+                      weight = p$weight, weightUnit = "1", height = p$height, heightUnit = "1",
+                      age = p$age, ageUnit = "1", sex = p$sex,
+                      showThreshold = FALSE, normalization = "none", typical = "Range", logY = FALSE)
+    setDoseTable(table, timeFormat("days", "relative"))
+    session$flushReact()
+    session$setInputs(bayesTable = levels(1))
+    session$elapse(5000)
+
+    # The peak and trough read as a nearly unchanged clearance and an enlarged
+    # volume: the septic patient's volume of distribution is about a third high
+    f <- bayesUpdate()$fits$gentamicin
+    expect_equal(c(f$clearance, f$volume), c(0.962, 1.313), tolerance = 0.01)
+
+    # The page's entries: the peak targeted via the time after each dose (1 h,
+    # 30 min after the 30-min infusion), from a finite-infusion scheduled unit
+    session$setInputs(tdmScheduleOpen = sample(1e6, 1), tdmScheduleDrug = "gentamicin")
+    session$setInputs(tdmScheduleStart = "1", tdmScheduleUnits = "mg over 30 min qd",
+                      tdmScheduleLevels = tdmScheduleLevelIndex(24 * hour),
+                      tdmScheduleMaintenance = "1", tdmScheduleMetric = "after",
+                      tdmScheduleAfter = "1", tdmScheduleAucFrom = "0",
+                      tdmScheduleTarget = "16", tdmScheduleLower = "12", tdmScheduleUpper = "20",
+                      tdmScheduleReachBy = "1", tdmScheduleHoldTo = "3",
+                      tdmScheduleStep = "25", tdmScheduleMax = "",
+                      tdmScheduleCourse = FALSE, tdmScheduleNextLevel = FALSE)
+    session$setInputs(tdmScheduleSuggest = sample(1e6, 1))
+    result <- text(output$tdmScheduleResult$html)
+    # One dose, raised from 400 to 450 mg once a day; the peak held in the band
+    expect_match(result, "From 1: 450 mg over 30 min qd From the reach-by", fixed = TRUE)
+    expect_match(result, "the time after each dose is in the band 100% of the time", fixed = TRUE)
+    expect_match(result, "its highest is 15.9 mcg/ml", fixed = TRUE)
+    expect_match(result, "it reaches 16 mcg/ml", fixed = TRUE)
+
+    # The next level is the peak after a later dose, predicting about 15.8 mg/L
+    session$setInputs(tdmScheduleNextLevel = TRUE)
+    nextLevel <- text(output$tdmScheduleNextLevelText$html)
+    expect_match(nextLevel, "before the dose can next change, at 2", fixed = TRUE)
+    expect_match(nextLevel, "predicts 15.8 mcg/ml", fixed = TRUE)
+  })
+})
+
+test_that("the tacrolimus trough teaching scenario gives the numbers its page quotes", {
+  # inst/app-help/scenarios/tacrolimus-trough-guided.md quotes these, so a
+  # change to the model, the update or the trough schedule that moves them
+  # fails here before the page is wrong.  Tacrolimus is a transit-chain drug,
+  # so this also guards that the schedule accepts the transit-chain engine.
+  oldConfig <- .sprglobals$config
+  .sprglobals$config <- DEFAULT_CONFIG
+  on.exit(.sprglobals$config <- oldConfig)
+  s <- helpScenarioById("tacrolimus-trough-guided")
+  expect_length(helpScenarioCheck(s), 0)
+  p <- s$patient
+  table <- doseTableInit
+  n <- nrow(s$doses)
+  table[seq_len(n), ] <- list(s$doses$Drug, as.character(s$doses$Time / day),
+                              as.character(s$doses$Dose), s$doses$Units)
+  table[-seq_len(n), ] <- list("", "", "", "")
+  levels <- function(seq)
+    list(rows = c(Map(function(t, c) list("tacrolimus", as.character(t / day), as.character(c)),
+                      s$measurements$Time, s$measurements$Concentration), list(list("", "", ""))),
+         tag = "days/relative", seq = seq)
+  text <- function(html) gsub("[[:space:]]+", " ", gsub("<[^>]+>", " ", as.character(html)))
+  shiny::testServer(app_server, {
+    session$setInputs(timeUnits = "days", timeMode = "relative", referenceTime = "08:00",
+                      maximum = as.character(s$options$maximum), plotWidth = 800,
+                      yaxisHeight = 200, plasmaLinetype = "solid", effectsiteLinetype = "blank",
+                      weight = p$weight, weightUnit = "1", height = p$height, heightUnit = "1",
+                      age = p$age, ageUnit = "1", sex = p$sex,
+                      showThreshold = FALSE, normalization = "none", typical = "Range", logY = FALSE)
+    setDoseTable(table, timeFormat("days", "relative"))
+    session$flushReact()
+    session$setInputs(bayesTable = levels(1))
+    session$elapse(6000)
+
+    # One whole-blood trough above the band reads as a slower clearance
+    f <- bayesUpdate()$fits$tacrolimus
+    expect_equal(c(f$clearance, f$volume), c(0.686, 1.046), tolerance = 0.01)
+
+    # The page's entries: the trough targeted from the drawn range (4-11)
+    session$setInputs(tdmScheduleOpen = sample(1e6, 1), tdmScheduleDrug = "tacrolimus")
+    session$setInputs(tdmScheduleStart = "5", tdmScheduleUnits = "mg PO bid",
+                      tdmScheduleLevels = tdmScheduleLevelIndex(7 * day),
+                      tdmScheduleMaintenance = "5", tdmScheduleMetric = "trough",
+                      tdmScheduleAfter = "", tdmScheduleAucFrom = "0",
+                      tdmScheduleTarget = "7.5", tdmScheduleLower = "4", tdmScheduleUpper = "11",
+                      tdmScheduleReachBy = "5", tdmScheduleHoldTo = "14",
+                      tdmScheduleStep = "0.5", tdmScheduleMax = "",
+                      tdmScheduleCourse = FALSE, tdmScheduleNextLevel = FALSE)
+    session$setInputs(tdmScheduleSuggest = sample(1e6, 1))
+    result <- text(output$tdmScheduleResult$html)
+    # One dose, lowered from 3 to 2 mg twice a day; the trough held in the band
+    expect_match(result, "From 5: 2 mg PO bid From the reach-by", fixed = TRUE)
+    expect_match(result, "the trough before each dose is in the band 100% of the time", fixed = TRUE)
+    expect_match(result, "its highest is 10.5 ng/ml", fixed = TRUE)
+
+    # The next level is a trough drawn on day 11 (just before a dose, six days
+    # after the change), before the dose can next change at day 12
+    session$setInputs(tdmScheduleNextLevel = TRUE)
+    nextLevel <- text(output$tdmScheduleNextLevelText$html)
+    expect_match(nextLevel, "just before the dose at 11", fixed = TRUE)
+    expect_match(nextLevel, "before the dose can next change, at 12", fixed = TRUE)
+    expect_match(nextLevel, "predicts 8.03 ng/ml", fixed = TRUE)
+  })
+})
+
+test_that("the cyclosporine trough teaching scenario gives the numbers its page quotes", {
+  # inst/app-help/scenarios/cyclosporine-trough-guided.md quotes these, so a
+  # change to the model, the update or the trough schedule that moves them
+  # fails here before the page is wrong.  Cyclosporine is a linear
+  # three-compartment oral drug, the companion to the tacrolimus trough case
+  # in the other (lowering from above the band) direction.
+  oldConfig <- .sprglobals$config
+  .sprglobals$config <- DEFAULT_CONFIG
+  on.exit(.sprglobals$config <- oldConfig)
+  s <- helpScenarioById("cyclosporine-trough-guided")
+  expect_length(helpScenarioCheck(s), 0)
+  p <- s$patient
+  table <- doseTableInit
+  n <- nrow(s$doses)
+  table[seq_len(n), ] <- list(s$doses$Drug, as.character(s$doses$Time / day),
+                              as.character(s$doses$Dose), s$doses$Units)
+  table[-seq_len(n), ] <- list("", "", "", "")
+  levels <- function(seq)
+    list(rows = c(Map(function(t, c) list("cyclosporine", as.character(t / day), as.character(c)),
+                      s$measurements$Time, s$measurements$Concentration), list(list("", "", ""))),
+         tag = "days/relative", seq = seq)
+  text <- function(html) gsub("[[:space:]]+", " ", gsub("<[^>]+>", " ", as.character(html)))
+  shiny::testServer(app_server, {
+    session$setInputs(timeUnits = "days", timeMode = "relative", referenceTime = "08:00",
+                      maximum = as.character(s$options$maximum), plotWidth = 800,
+                      yaxisHeight = 200, plasmaLinetype = "solid", effectsiteLinetype = "blank",
+                      weight = p$weight, weightUnit = "1", height = p$height, heightUnit = "1",
+                      age = p$age, ageUnit = "1", sex = p$sex,
+                      showThreshold = FALSE, normalization = "none", typical = "Range", logY = FALSE)
+    setDoseTable(table, timeFormat("days", "relative"))
+    session$flushReact()
+    session$setInputs(bayesTable = levels(1))
+    session$elapse(6000)
+
+    # One whole-blood trough above the band reads as a slower clearance
+    f <- bayesUpdate()$fits$cyclosporine
+    expect_equal(c(f$clearance, f$volume), c(0.728, 1.144), tolerance = 0.01)
+
+    # The page's entries: the trough targeted from the drawn range (100-200)
+    session$setInputs(tdmScheduleOpen = sample(1e6, 1), tdmScheduleDrug = "cyclosporine")
+    session$setInputs(tdmScheduleStart = "5", tdmScheduleUnits = "mg PO bid",
+                      tdmScheduleLevels = tdmScheduleLevelIndex(7 * day),
+                      tdmScheduleMaintenance = "5", tdmScheduleMetric = "trough",
+                      tdmScheduleAfter = "", tdmScheduleAucFrom = "0",
+                      tdmScheduleTarget = "150", tdmScheduleLower = "100", tdmScheduleUpper = "200",
+                      tdmScheduleReachBy = "5", tdmScheduleHoldTo = "14",
+                      tdmScheduleStep = "25", tdmScheduleMax = "",
+                      tdmScheduleCourse = FALSE, tdmScheduleNextLevel = FALSE)
+    session$setInputs(tdmScheduleSuggest = sample(1e6, 1))
+    result <- text(output$tdmScheduleResult$html)
+    # One dose, lowered from 250 to 150 mg twice a day; the trough held in band
+    expect_match(result, "From 5: 150 mg PO bid From the reach-by", fixed = TRUE)
+    expect_match(result, "the trough before each dose is in the band 100% of the time", fixed = TRUE)
+    expect_match(result, "its highest is 185 ng/ml", fixed = TRUE)
+
+    # The next level is a trough drawn on day 11, before the dose can next
+    # change at day 12, predicting about 140 ng/mL
+    session$setInputs(tdmScheduleNextLevel = TRUE)
+    nextLevel <- text(output$tdmScheduleNextLevelText$html)
+    expect_match(nextLevel, "just before the dose at 11", fixed = TRUE)
+    expect_match(nextLevel, "before the dose can next change, at 12", fixed = TRUE)
+    expect_match(nextLevel, "predicts 140 ng/ml", fixed = TRUE)
+  })
+})
+
+test_that("the sirolimus trough teaching scenario gives the numbers its page quotes", {
+  # inst/app-help/scenarios/sirolimus-trough-guided.md quotes these, so a
+  # change to the model, the update or the trough schedule that moves them
+  # fails here before the page is wrong.  Sirolimus is the long-half-life,
+  # once-daily trough case: a day-7 trough just above the band is still
+  # climbing, so the schedule lowers the once-daily dose.
+  oldConfig <- .sprglobals$config
+  .sprglobals$config <- DEFAULT_CONFIG
+  on.exit(.sprglobals$config <- oldConfig)
+  s <- helpScenarioById("sirolimus-trough-guided")
+  expect_length(helpScenarioCheck(s), 0)
+  p <- s$patient
+  table <- doseTableInit
+  n <- nrow(s$doses)
+  table[seq_len(n), ] <- list(s$doses$Drug, as.character(s$doses$Time / day),
+                              as.character(s$doses$Dose), s$doses$Units)
+  table[-seq_len(n), ] <- list("", "", "", "")
+  levels <- function(seq)
+    list(rows = c(Map(function(t, c) list("sirolimus", as.character(t / day), as.character(c)),
+                      s$measurements$Time, s$measurements$Concentration), list(list("", "", ""))),
+         tag = "days/relative", seq = seq)
+  text <- function(html) gsub("[[:space:]]+", " ", gsub("<[^>]+>", " ", as.character(html)))
+  shiny::testServer(app_server, {
+    session$setInputs(timeUnits = "days", timeMode = "relative", referenceTime = "08:00",
+                      maximum = as.character(s$options$maximum), plotWidth = 800,
+                      yaxisHeight = 200, plasmaLinetype = "solid", effectsiteLinetype = "blank",
+                      weight = p$weight, weightUnit = "1", height = p$height, heightUnit = "1",
+                      age = p$age, ageUnit = "1", sex = p$sex,
+                      showThreshold = FALSE, normalization = "none", typical = "Range", logY = FALSE)
+    setDoseTable(table, timeFormat("days", "relative"))
+    session$flushReact()
+    session$setInputs(bayesTable = levels(1))
+    session$elapse(6000)
+
+    # One whole-blood trough just above the band reads as a slower clearance
+    f <- bayesUpdate()$fits$sirolimus
+    expect_equal(c(f$clearance, f$volume), c(0.828, 1.018), tolerance = 0.01)
+
+    # The page's entries: the trough targeted from the drawn range (12-20)
+    session$setInputs(tdmScheduleOpen = sample(1e6, 1), tdmScheduleDrug = "sirolimus")
+    session$setInputs(tdmScheduleStart = "7", tdmScheduleUnits = "mg PO qd",
+                      tdmScheduleLevels = tdmScheduleLevelIndex(7 * day),
+                      tdmScheduleMaintenance = "7", tdmScheduleMetric = "trough",
+                      tdmScheduleAfter = "", tdmScheduleAucFrom = "0",
+                      tdmScheduleTarget = "16", tdmScheduleLower = "12", tdmScheduleUpper = "20",
+                      tdmScheduleReachBy = "7", tdmScheduleHoldTo = "28",
+                      tdmScheduleStep = "1", tdmScheduleMax = "",
+                      tdmScheduleCourse = FALSE, tdmScheduleNextLevel = FALSE)
+    session$setInputs(tdmScheduleSuggest = sample(1e6, 1))
+    result <- text(output$tdmScheduleResult$html)
+    # One dose, lowered from 10 to 6 mg once a day; the trough held in band
+    expect_match(result, "From 7: 6 mg PO qd From the reach-by", fixed = TRUE)
+    expect_match(result, "the trough before each dose is in the band 100% of the time", fixed = TRUE)
+    expect_match(result, "its highest is 19.2 ng/ml", fixed = TRUE)
+
+    # The next level is a trough drawn on day 13, before the dose can next
+    # change at day 14, predicting about 16 ng/mL
+    session$setInputs(tdmScheduleNextLevel = TRUE)
+    nextLevel <- text(output$tdmScheduleNextLevelText$html)
+    expect_match(nextLevel, "just before the dose at 13", fixed = TRUE)
+    expect_match(nextLevel, "before the dose can next change, at 14", fixed = TRUE)
+    expect_match(nextLevel, "predicts 16.2 ng/ml", fixed = TRUE)
   })
 })

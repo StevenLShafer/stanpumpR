@@ -483,6 +483,10 @@ viewerRun <- function(entry, minimum, maximum, category = NA_character_,
   if (is.null(d)) d <- data.frame(Drug = character(), Time = double(), Dose = double(), Units = character())
   d$Time <- as.numeric(d$Time)
   d <- expandScheduledDoses(d, maximum)$dose
+  # A finite infusion ("mg over 30 min") is a rate on at its time and a 0 rate
+  # after its duration, as the engine runs it (R/finite-infusion.R), so the
+  # viewer counts its input as the real infusion rather than a bolus.
+  d <- expandFiniteInfusions(d)
   # Doses in units of a drug plotted by mass (oxytocin) as micrograms, as
   # simCpCe() reads them.
   converted <- potencyToMass(d$Dose, d$Units, entry$unitPotency)
@@ -1129,9 +1133,19 @@ viewerFollowsPhysiologyEvents <- function(entry)
 
 #' Whether the physiology sliders change a drug's run
 #'
-#' As the Physiology panel's note decides it (physiologyNote()): a drug with
-#' an applied row of the physiology table, unless the model chosen for this
-#' patient is one the sliders cannot scale (getDrugPK()'s slidersSkipped).
+#' A drug with an applied row of the physiology table, unless the model chosen
+#' for this patient is one the sliders cannot scale (getDrugPK()'s
+#' slidersSkipped).  This asks of one drug's OWN run, so it is deliberately
+#' narrower than the Physiology panel's note: the note also names a dosed drug
+#' whose metabolite has a row (physiologyMetaboliteRows()), whose own run does
+#' not change, while the metabolite is drawn as an entry of its own and answers
+#' here for itself.  It is narrower than the note's "Changed" line in a second
+#' way since 2026-12-24: the note names only drugs the settings in force
+#' actually move (physiologyMovedDrugs()), where this stays on row
+#' availability -- deliberately, because a drug whose factors are all 1 is the
+#' same model either way, so "send it at normal physiology" and "send it as
+#' built" are the same run and the picture cannot differ.  Narrowing it would
+#' change no pixel and would couple the Visualizer to the panel's wording.
 #'
 #' @param entry the drug's entry
 #' @keywords internal

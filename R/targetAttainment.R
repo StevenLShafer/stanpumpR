@@ -33,6 +33,29 @@
 # almost no source publishes it (of the perioperative antibiotics, only
 # ciprofloxacin: Guo 2022, 13.6% on clearance).  So a probability from this
 # function is a little OPTIMISTIC, and a caller that reports one should say so.
+# The cost was measured (2026-12-24): a 20% between-occasion CV added to
+# clearance lowers the reference regimen below (2 g of cefazolin at induction
+# and at four hours, a 70 kg, 170 cm, 40-year-old man, creatinine 0.9 mg/dL)
+# from 87% to 82% at the pre-redose trough, about five points.
+#
+# WHY IT SAMPLES PARAMETERS INDEPENDENTLY, AND WHAT THAT COSTS
+# ===========================================================
+# inst/extdata/pkVariability.csv records a MARGINAL between-patient CV per
+# parameter and no covariance between them, so there is nothing to correlate
+# with and each parameter's eta is drawn on its own (the rnorm/sweep below).
+# Real disposition parameters are not independent -- clearance and central
+# volume co-vary -- and the correlation moves the share: measured here on
+# 2026-12-24 for that same regimen, imposing a clearance-central-volume
+# correlation of +/-0.7 on the published marginals moves the pre-redose trough
+# from 87% to 93% at +0.7 and to 82% at -0.7, about +6/-5 points, in whichever
+# direction the true (unrecorded) correlation runs.  So the spread this function
+# reports is partly an artefact of the independence assumption, not only of the
+# published variability.  The honest fix is a covariance column in the registry,
+# populated ONLY where a source prints the off-diagonal omega matrix (most print
+# the diagonal alone); until one does, this is a stated caveat, here and on the
+# help page, exactly as the residual and the between-occasion variability are.
+# Do NOT invent a correlation to close it: a guessed off-diagonal is the same
+# hazard as a guessed scale (R/pkVariability.R).
 #
 # WHY IT SAMPLES RATHER THAN SOLVING
 # ==================================
