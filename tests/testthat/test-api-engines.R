@@ -365,7 +365,7 @@ test_that("true or false is not a number (S4, T1)", {
   expect_error(apiSimulate(apiParseRequest(sub('"duration":10', '"duration":true', auditSim()))),
                "not true or false", class = "stanpumpr_api_error")
   expect_error(apiGasSimulate(apiParseRequest(auditGas(',"parameters":{"Q_cardiac":true}'))),
-               "parameters.Q_cardiac must be a number, not true or false", class = "stanpumpr_api_error")
+               "parameters.Q_cardiac` must be a number, not true or false", fixed = TRUE, class = "stanpumpr_api_error")
   # an R caller's table
   expect_error(apiGasSimulate(apiTestGasRequest(doses = list(
     list(Drug = "ventilation", Time = 0, Dose = TRUE, Units = "L/min (FGC)")))),
@@ -383,12 +383,22 @@ test_that("an array is not an object, and a null is not a run (S5, G3)", {
   expect_error(apiSimulate(list(patient = data.frame(weight = 70, height = 170, age = 50, sex = "male"),
                                 duration = 10, doses = list(list(drug = "fentanyl", time = 0, dose = 1, units = "mcg")))),
                "`patient` must be a JSON object", class = "stanpumpr_api_error")
-  auditRefused(auditGas(',"runs":[{},null,{}]'), "`runs[2]` must be an object")
-  auditRefused(auditGas(',"runs":[null]'), "`runs[1]` must be an object")
-  auditRefused(auditGas(',"runs":[{"temperature":null},{"temperature":37}]'),
-               "`runs[1].temperature` is null")
-  auditRefused(auditGas(settings = '"settings":{"step":1,"temperature":null}'),
-               "`settings.temperature` is null")
+  gasRefused <- function(text, pattern)
+    expect_error(apiGasSimulate(apiParseRequest(text)), pattern, fixed = TRUE, class = "stanpumpr_api_error")
+  gasRefused(auditGas(',"runs":[{},null,{}]'), "`runs[2]` must be an object")
+  gasRefused(auditGas(',"runs":[null]'), "`runs[1]` must be an object")
+  gasRefused(auditGas(',"runs":[{"temperature":null},{"temperature":37}]'), "`runs[1].temperature` is null")
+  gasRefused(auditGas(settings = '"settings":{"step":1,"temperature":null}'), "`settings.temperature` is null")
+  gasRefused(auditGas(settings = '"settings":[]'), "`settings` must be a JSON object")
+  # Devin's review of PR 1435: beside a number in another run, `true` had
+  # already become 1 by the time the run was read
+  gasRefused(auditGas(',"runs":[{"Q_cardiac":true},{"Q_cardiac":4}]'),
+             "`runs[1].Q_cardiac` must be a number, not true or false.")
+  gasRefused(auditGas(',"runs":[{"temperature":37},{"temperature":false}]'),
+             "`runs[2].temperature` must be a number")
+  # and one API's field is only an unknown field to another, which warns of it
+  other <- apiSimulate(apiParseRequest(auditSim(extra = ',"parameters":[],"runs":[null]')))
+  expect_true(any(grepl("parameters", other$warnings, fixed = TRUE)))
   expect_error(apiGasSimulate(apiParseRequest(auditGas(',"runs":[]'))), "`runs` is empty",
                class = "stanpumpr_api_error")
   # an object of nothing is still a run with nothing changed
@@ -477,6 +487,12 @@ test_that("the format and the layout are read as HTTP and the guide say (S6, S7,
   expect_equal(apiNegotiateFormat(accept = "text/csv;q=0.2, application/xml;q=0.9"), "xml")
   expect_equal(apiNegotiateFormat(accept = "text/csv, application/json"), "csv")
   expect_equal(apiNegotiateFormat(accept = "*/*"), "json")
+  # JSON refused by name and nothing else accepted: not JSON all the same
+  # (Devin's review of PR 1435)
+  refused <- tryCatch(apiNegotiateFormat(accept = "application/json;q=0"), stanpumpr_api_error = function(e) e)
+  expect_equal(refused$status, 406L)
+  expect_equal(apiNegotiateFormat(accept = "application/json;q=0, */*;q=0.1"), "json")
+  expect_equal(apiNegotiateFormat(accept = "image/png"), "json")
   expect_equal(apiNegotiateFormat(accept = "text/xml"), "xml")
   expect_equal(apiNegotiateFormat(accept = NULL), "json")
   expect_equal(apiNegotiateFormat(query = "xml", accept = "text/csv"), "xml")

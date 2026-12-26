@@ -237,14 +237,20 @@ apiParseRequest <- function(text) {
   if (!is.list(request) || is.data.frame(request)) {
     apiError("The request must be a JSON object with `patient`, `doses` and `duration`.")
   }
-  apiRequestShape(jsonlite::fromJSON(paste(text, collapse = "\n"), simplifyVector = FALSE))
+  # the request as it was sent, checked here for what every API shares and
+  # kept for the checks that are one API's own (apiGasShape())
+  sent <- jsonlite::fromJSON(paste(text, collapse = "\n"), simplifyVector = FALSE)
+  apiRequestShape(sent)
+  attr(request, "sent") <- sent
   request
 }
 
 # The fields of a request that are JSON objects, and the cells of its tables
 # that are numbers (names as apiField() matches them)
-API_OBJECT_FIELDS <- c("patient", "output", "options", "settings", "parameters", "variability",
-                       "pkmultipliers")
+# (only the fields every API reads as objects: one API's own field is an
+# unknown field to another, which warns of it and does not refuse it; Devin's
+# review of PR 1435)
+API_OBJECT_FIELDS <- c("patient", "output", "options", "pkmultipliers")
 API_TABLE_FIELDS <- c("doses", "levels", "events")
 API_NUMERIC_CELLS <- c("dose", "time", "concentration")
 
@@ -256,10 +262,10 @@ API_NUMERIC_CELLS <- c("dose", "time", "concentration")
 # one drug in `pkMultipliers`, S3; and a `?format=` in the address returned
 # before the body's own duplicate was looked for, S8); an array where an
 # object belongs reads as that object (a `patient` in an array skipped the
-# unknown-field warning, S5); a null among `runs`, or a null setting in one
-# run, reads as nothing given (G3); and a true where a dose, a time or a
-# measured concentration belongs has become 1 (S4, T1).  Each is a 400 that
-# names the place.  An R caller's list has none of these to lose.
+# unknown-field warning, S5); and a true where a dose, a time or a measured
+# concentration belongs has become 1 (S4, T1).  Each is a 400 that names the
+# place.  An R caller's list has none of these to lose.  What only the gas
+# API reads (`settings`, `parameters`, `runs`) is checked by apiGasShape().
 apiRequestShape <- function(raw) {
   key <- function(s) gsub("[_ .]", "", tolower(s))
   isObject <- function(x) is.list(x) && !is.null(names(x))
@@ -285,16 +291,6 @@ apiRequestShape <- function(raw) {
     value <- raw[[i]]
     if (top[i] %in% API_OBJECT_FIELDS && isArray(value))
       apiError("`", name, "` must be a JSON object, not an array.")
-    if (top[i] %in% c("settings", "parameters") && isObject(value))
-      for (k in names(value)) if (is.null(value[[k]]))
-        apiError("`", name, ".", k, "` is null; leave it out, or give it a value.")
-    if (top[i] == "runs" && isArray(value)) for (r in seq_along(value)) {
-      run <- value[[r]]
-      if (!isObject(run))
-        apiError("`", name, "[", r, "]` must be an object (`{}` for a run with nothing changed).")
-      for (k in names(run)) if (is.null(run[[k]]))
-        apiError("`", name, "[", r, "].", k, "` is null; leave it out to take the request's own value.")
-    }
     if (top[i] %in% API_TABLE_FIELDS && is.list(value)) {
       logicalCell <- function(cell) is.logical(cell) && length(cell) == 1 && !is.na(cell)
       refuse <- function(row, column)
@@ -1141,6 +1137,12 @@ apiNegotiateFormat <- function(query = NULL, request = NULL, accept = NULL) {
     }, 1)
     ok <- which(type %in% names(known) & q > 0)
     if (length(ok)) return(unname(known[type[ok[order(-q[ok])][1]]]))
+    # JSON is the default, but not for a client that refused it by name and
+    # accepted nothing else the service has (Devin's review of PR 1435)
+    wild <- type %in% c("*/*", "application/*") & q > 0
+    if (any(type == "application/json" & q == 0) && !any(wild))
+      apiError("The Accept header refuses JSON and names no other format the service has ",
+               "(text/csv, application/xml, or the xlsx media type).", status = 406L)
   }
   "json"
 }

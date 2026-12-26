@@ -161,6 +161,44 @@ apiGasDoses <- function(doses, maximum)
   DT
 }
 
+# The gas request as it was sent (apiParseRequest() keeps it), for what
+# reading `runs` into a table loses: a null among the runs or inside one
+# reads as nothing given (ChatGPT's API audit, 2026-12-26, G3), and `true`
+# for a number becomes 1 as soon as another run gives the same name a number
+# (`[{"Q_cardiac": true}, {"Q_cardiac": 4}]` was run at 1 L/min; Devin's
+# review of PR 1435).  NULL for an R caller's list, which has lost nothing.
+apiGasShape <- function(sent)
+{
+  if (!is.list(sent) || is.null(names(sent))) return(invisible(NULL))
+  key <- function(s) gsub("[_ .]", "", tolower(s))
+  isObject <- function(x) is.list(x) && !is.null(names(x))
+  values <- function(x, where, inherit) {
+    for (k in names(x)) {
+      if (is.null(x[[k]]))
+        apiError("`", where, ".", k, "` is null; leave it out", inherit, ".")
+      if (is.logical(x[[k]]) && !k %in% GAS_API_FLAG_SETTINGS)
+        apiError("`", where, ".", k, "` must be a number, not true or false.")
+    }
+  }
+  for (i in seq_along(sent)) {
+    name <- names(sent)[i]
+    value <- sent[[i]]
+    if (key(name) %in% c("settings", "parameters")) {
+      if (is.list(value) && is.null(names(value)))
+        apiError("`", name, "` must be a JSON object, not an array.")
+      if (isObject(value)) values(value, name, ", or give it a value")
+    }
+    if (key(name) == "runs" && is.list(value) && is.null(names(value)))
+      for (r in seq_along(value)) {
+        where <- paste0(name, "[", r, "]")
+        if (!isObject(value[[r]]))
+          apiError("`", where, "` must be an object (`{}` for a run with nothing changed).")
+        values(value[[r]], where, " to take the request's own value")
+      }
+  }
+  invisible(NULL)
+}
+
 # One object of named numbers (a run's parameters or a request's settings)
 apiGasNumbers <- function(x, what, allowed)
 {
@@ -201,6 +239,7 @@ apiGasSimulate <- function(request)
 {
   if (!is.list(request) || is.data.frame(request))
     apiError("The request must be a JSON object with `patient`, `doses` and `duration`.")
+  apiGasShape(attr(request, "sent"))
   output <- apiObject(apiField(request, "output"), "output")
   duration <- apiField(request, "duration")
   if (is.null(duration)) apiError("`duration` is required: the length of the run in minutes.")

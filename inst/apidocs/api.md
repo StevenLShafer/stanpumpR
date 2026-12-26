@@ -170,7 +170,9 @@ The first of these that is present sets the format:
 3. the `Accept` header: `application/json`, `text/csv`, `application/xml`, or
    `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` for xlsx.
    The types are matched whatever their case; of several, the one with the
-   highest `q` is used (the first of equals), and one with `q=0` is not
+   highest `q` is used (the first of equals), and one with `q=0` is not. A
+   header that refuses JSON by name (`application/json;q=0`) and accepts
+   nothing else the service has is answered 406
 
 If none is given, the response is JSON. The layout (`long` or `wide`) follows
 the same rule: the `layout` query parameter comes first, then `output.layout`
@@ -550,6 +552,7 @@ a client should treat a response that is not JSON as a transport error.
 |---|---|
 | 400 | The request is invalid. The message names the field and, for a table, the row. For example: ``"`doses` row 3: 'mg PO' is not a unit of propofol. Its units are: mg, mg/kg, ..."`` |
 | 405 | The path exists, with another method. The `Allow` header names the method it takes. |
+| 406 | The `Accept` header refuses JSON and names no other format the service has. |
 | 413 | The body is larger than 1 MB, or was sent chunked (see Limits). Where every API is served together (`run_apis()`, the public service) it is JSON, `{"error": "The request body is over 1 MB."}`; from the Simulation API served alone (`run_api()`) it comes from the HTTP server before the service reads the request, as the plain text `Maximum upload size exceeded`. |
 | 413 | (JSON) The response would be larger than the service can deliver. The public service delivers at most 30 MB; ask for fewer output times, fewer drugs or a shorter duration, or split the request. A service you run yourself has no such limit unless it sets `STANPUMPR_API_MAX_RESPONSE_BYTES`. |
 | 415 | The body was declared as something other than `application/json`. |
