@@ -362,7 +362,22 @@ apiTable <- function(x, what, columns, required = columns) {
 
 # A time (a number in `unit`, or "H:MM" elapsed) to minutes
 apiTimes <- function(x, unit, what) {
-  minutes <- displayTimeToMinutes(as.character(x), REFERENCE_TIME_NONE, unit)
+  # A number is converted as a number.  It was written out with
+  # as.character() first, which gives "5e-05" for 0.00005 and "1e+05" for
+  # 100000.0, and the reader of typed times takes no exponent: a time under
+  # a ten-thousandth of the unit, and a whole number of 100,000 or more sent
+  # with a decimal point or beside a fractional time, were refused (Gemini's
+  # API audit, 2026-12-26, B2).  A string with an exponent is a number too:
+  # a column of numbers with one "H:MM" in it arrives as strings.
+  if (is.numeric(x)) {
+    minutes <- minutesInUnit(as.numeric(x), unit)
+  } else {
+    text <- trimws(as.character(x))
+    minutes <- displayTimeToMinutes(text, REFERENCE_TIME_NONE, unit)
+    exponent <- is.na(minutes) & !is.na(text) &
+      grepl("^([0-9]+\\.?[0-9]*|\\.[0-9]+)[eE][+-]?[0-9]+$", text)
+    if (any(exponent)) minutes[exponent] <- minutesInUnit(as.numeric(text[exponent]), unit)
+  }
   # is.finite: a few hundred digits read as Inf, which is not NA
   bad <- which(!is.finite(minutes) | minutes < 0)
   if (length(bad) > 0) {
@@ -513,8 +528,10 @@ apiDoses <- function(doses, unit, maximum, allowIllicit,
       apiError("`doses` row ", i, ": unknown drug '", drug, "'. GET /drugs lists the drugs.")
     }
     if (isGasDrug(drug)) {
-      apiError("`doses` row ", i, ": ", drug, " is an inhaled agent; the API does not ",
-               "simulate inhaled agents yet.")
+      # ("the API does not simulate inhaled agents yet" until the gas API
+      # was served beside this one; the same audit, B4)
+      apiError("`doses` row ", i, ": ", drug, " is an inhaled agent, which this endpoint does ",
+               "not simulate; the gas engine's API does (POST /gas/v1/simulate).")
     }
     if (!allowIllicit && isIllicitDrug(drug, drugDefaults)) {
       # the remedy is offered only where it exists: the fit has no such option,
@@ -592,8 +609,10 @@ apiOutputTimes <- function(output, unit, maximum, maxPoints = API_MAX_POINTS,
     }
     times <- sort(unique(apiTimes(unlist(times), unit, "`output.times`")))
     if (any(times > maximum)) apiError("`output.times` must not be later than `duration`.")
-    if (length(times) > API_MAX_POINTS) {
-      apiError("`output.times` has more than ", API_MAX_POINTS, " times.")
+    # the endpoint's own limit: the gas API's 2,000 was reported as 20,000
+    # for a list longer than that (the same audit, B3)
+    if (length(times) > maxPoints) {
+      apiError("`output.times` has more than ", maxPoints, " times.")
     }
     return(times)
   }

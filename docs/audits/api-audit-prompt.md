@@ -24,7 +24,7 @@ Base address: **`https://api.stanpumpr.io`**.
 
 Two more addresses, `https://api.gasenginer.io` and `https://api.tdmenginer.io`, are the same service under other names: each serves all five APIs. Do your work against the first, and check once that the other two answer every `/health` with the same `build` and give the same answer to one `POST` of each API. A difference among the three is a finding.
 
-**The build under audit is commit `90c8d70d1fb9a223276cdc4ae2e0ca24f7e28965`**, deployed on 2026-12-25 and held there for these audits. The files you were given, or the repository you read (`https://github.com/StevenLShafer/stanpumpR`), must be at that commit, not at the tip of `master`, which moves many times a day.
+**The build under audit is commit `a7ac4ebc1a73d592cecff15f3cf6cfa1b32edc46`**, deployed on 2026-12-26 and held there for this audit. It is not the build the auditor before you read: what that audit found has been fixed in it, so every check below is worth making afresh. The files you were given, or the repository you read (`https://github.com/StevenLShafer/stanpumpR`), must be at that commit, not at the tip of `master`, which moves many times a day.
 
 Start by fetching `/health`, `/tci/v1/health`, `/gas/v1/health`, `/tdm/v1/health` and `/digests/v1/health`. Put the commit each reports at the top of your report: four of them give it as `build`, and `/tci/v1/health` gives it as `commit` (that API's field names are fixed by its own reference, so the different name is not a finding). If any reports a commit other than the one above, **stop and say so**: the service has been redeployed and this prompt no longer describes it.
 
@@ -235,6 +235,9 @@ Known, and not to be reported: `docs/api-hosting.md` says "all four prefixes" in
 - Whether a digest card reads its paper correctly is not this audit's question.
 - Nothing deploys the service automatically; it changes only when its owner rebuilds it.
 - The Simulation API refuses inhaled agents; they belong to `/gas/v1`.
+- Three behaviors of `POST /tci/v1/drugs/{drug}/rate` are known and wait on the owner's decision, because within `/tci/v1` a meaning is never changed: (1) a rate below `pump.minRate` is commanded as 0 while the `fallback` is planned afresh and can be above 0; (2) the floor is applied before the rounding down to `pump.rateResolution`, so a rate just above `minRate` can be rounded to a value below it and above 0; (3) a `delivered.volumeInfused` in mL is converted to mass at the concentration of the syringe now on the pump, also for volume given before a change of concentration. Do not report these three; a fourth of the same family is a finding.
+- Every `.xlsx` the Simulation API returns names a drawing part that is not in the file and gives its sheets a dimension of `A1`. Both are how the library that writes the workbook writes it; Excel opens the files.
+- A request stopped by Google's front end before it reaches the service (a body of several MB answered with a 502 or an HTML page, a malformed request line) is answered in the front end's shape, not the service's. The guide says so.
 
 If you think one of these decisions is wrong, say so in one paragraph at the end of your report. Do not list it among the findings.
 

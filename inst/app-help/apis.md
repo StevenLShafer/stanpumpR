@@ -1,6 +1,6 @@
 ## What they are
 
-stanpumpR has five web APIs, so that another program can ask for what the apps compute without using a browser. Each takes a request as JSON and returns JSON. None needs a patient identifier, and the server keeps nothing between requests.
+stanpumpR has five web APIs, so that another program can ask for what the apps compute without using a browser. Four take a request as JSON and return JSON; the fifth, the digest cards, is read with `GET` requests and returns JSON. None needs a patient identifier, and the server keeps nothing between requests.
 
 | API | Path | What it returns |
 |---|---|---|
@@ -52,7 +52,7 @@ In the table below `{BASE_URL}` is any of the three addresses, or your own serve
 
 ## The documentation
 
-The full documentation of the Simulation, gas engine and therapeutic drug monitoring APIs (every field, the limits and the error messages) is one web page:
+The full documentation of the Simulation, gas engine, therapeutic drug monitoring and digest APIs (every field, the limits and the error messages) is one web page:
 
 **[stanpumpr.io/api](https://stanpumpr.io/api)**
 

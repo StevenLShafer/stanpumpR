@@ -20,6 +20,6 @@ The same simulation is available from R without the web service: `apiSimulate()`
 
 ## Related
 
-[The APIs and their addresses](help:apis) lists every API and its address: this one, the gas engine's and therapeutic drug monitoring's.
+[The APIs and their addresses](help:apis) lists every API and its address: this one, the TCI API, the gas engine's, therapeutic drug monitoring's and the digest cards'.
 
 The [TCI API](help:tci-api) is a separate service for pump controllers: it returns the next infusion rate for a target-controlled infusion, rather than a whole simulation.
