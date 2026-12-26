@@ -736,7 +736,8 @@ multiples of the published model's, at normal physiology.
   (the patient's own gap, as estimated), and the `Individual` and
   `Population` beside each level are predicted gaps, while `timeseries`
   remains the osmolality. Until 2026-12-26 a level of mannitol was read as
-  its osmolality, which could not move the estimate.
+  its osmolality, which could not move the estimate; this correction is the
+  one change of meaning made within version 1.
 - `variability` is optional: the between-patient CV of clearance and of
   volume and the within-patient (residual) CV, in per cent, each from 1 to
   200. The defaults are 35, 35 and 23.

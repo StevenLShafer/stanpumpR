@@ -511,11 +511,14 @@ test_that("the dialog that can offer no drug says why mannitol is not offered", 
   expect_no_match(tdmScheduleNoneText(c(why, why, "reason 1")), "more drug")
 
   # in the app: mannitol alone, with a level, and Suggest a schedule clicked
+  # add = TRUE on the on.exit below is what keeps this mock's own undoing: a
+  # plain on.exit() replaces it, and the mock then outlived the test and took
+  # the notifications of every test file after this one (43 failures in CI)
   notes <- character(0)
   local_mocked_bindings(showNotification = function(ui, ...) notes <<- c(notes, as.character(ui)))
   oldConfig <- .sprglobals$config
   .sprglobals$config <- DEFAULT_CONFIG
-  on.exit(.sprglobals$config <- oldConfig)
+  on.exit(.sprglobals$config <- oldConfig, add = TRUE)
   shiny::testServer(app_server, {
     session$setInputs(
       timeUnits = "minutes", timeMode = "relative", referenceTime = "08:00", maximum = "1440",
@@ -576,7 +579,7 @@ test_that("the TDM API reports a gap beside each level of mannitol", {
 test_that("in the app a gap typed beside mannitol updates it and draws its panel", {
   oldConfig <- .sprglobals$config
   .sprglobals$config <- DEFAULT_CONFIG
-  on.exit(.sprglobals$config <- oldConfig)
+  on.exit(.sprglobals$config <- oldConfig, add = TRUE)
   shiny::testServer(app_server, {
     session$setInputs(
       timeUnits = "minutes", timeMode = "relative", referenceTime = "08:00", maximum = "1440",
@@ -693,4 +696,11 @@ test_that("the mannitol teaching scenario gives the numbers its page quotes", {
   expect_equal(renal$fit$clearance, 0.91, tolerance = 0.01)
   expect_equal(renal$model[1], 41.2, tolerance = 0.01)
   expect_equal(renal$patient[1], 44.5, tolerance = 0.01)
+})
+
+test_that("these tests leave the app's notification function as they found it", {
+  # a mock that outlives its test silences the notifications every later test
+  # file reads; this file's dialog test once did
+  expect_identical(get("showNotification", envir = environment(app_server)),
+                   shiny::showNotification)
 })

@@ -28,6 +28,10 @@
 # gives it, raises a `stanpumpr_api_error` (apiError()) for a request that is
 # wrong, and returns a list the HTTP layer writes as JSON.  Within /gas/v1
 # and /tdm/v1 only add, never change a meaning.
+# One exception, a dated correction (Steven L. Shafer, 2026-12-26): a level of
+# an osmotic agent (mannitol) in /tdm/v1/fit is its osmolar gap, where until
+# that day it was the serum osmolality, which could not move the estimate
+# (R/osmolarGap.R).  No new version and no opt-in; not a precedent.
 
 GAS_API_VERSION <- "1"
 TDM_API_VERSION <- "1"

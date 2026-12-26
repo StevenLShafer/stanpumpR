@@ -164,7 +164,7 @@ OSMOLAR_GAP_PER_MMOL <- 1
 
 # The largest level read as a gap, mOsm/kg.  Above the largest gap in
 # Dorman's review of mannitol intoxication (180, Table 4) and below any serum
-# osmolality, so that an osmolality typed where a gap is asked for (298), or
+# osmolality seen in practice, so that an osmolality typed where a gap is asked for (298), or
 # a link made while a level of mannitol WAS its osmolality, is set aside and
 # said, never fitted as a gap of 298.
 # It is a cutoff, not a boundary between the two quantities: another solute
