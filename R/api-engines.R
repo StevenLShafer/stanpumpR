@@ -458,8 +458,15 @@ apiTdmFit <- function(request)
     w <- sim[[drug]]$wide
     if (is.null(w) || nrow(levels) == 0) return(rep(NA_real_, nrow(levels)))
     w <- w[order(w$Time), ]
-    stats::approx(w$Time, w$Plasma, xout = levels$Time,
-                  ties = list("ordered", function(y) y[length(y)]), rule = 1)$y
+    y <- stats::approx(w$Time, w$Plasma, xout = levels$Time,
+                       ties = list("ordered", function(y) y[length(y)]), rule = 1)$y
+    # An osmotic agent's level is its osmolar gap, not the serum osmolality
+    # its curve is (R/osmolarGap.R): the prediction beside each level is of
+    # the gap, the patient's own (the fit's estimate) plus the mannitol
+    if (isOsmolarGapDrug(sim[[drug]]))
+      y <- osmolarGapPredicted(osmolarGapConcentration(sim[[drug]]$osmotic, y),
+                               osmolarGapBaselineOf(fit$drugs[[drug]]))
+    y
   }
   b <- fit$drugs[[drug]]$bayesian
   updated <- !is.null(b) && !is.null(b$clearance) && !is.null(b$volume)
@@ -472,8 +479,13 @@ apiTdmFit <- function(request)
                    variability = list(clearance = pkCV, volume = volumeCV, residual = residualCV),
                    reference = "https://stanpumpr.io"),
     patient = patient[c("weight", "height", "age", "sex")],
-    drug = list(Drug = drug,
-                ConcentrationUnits = apiConcentrationUnits(fit$priors[[drug]]$Concentration.Units)),
+    drug = c(list(Drug = drug,
+                  ConcentrationUnits = apiConcentrationUnits(fit$priors[[drug]]$Concentration.Units)),
+             # what a level of an osmotic agent is, and the patient's own gap
+             # the fit found (R/osmolarGap.R); no other drug has the fields
+             if (isOsmolarGapDrug(fit$priors[[drug]]))
+               list(LevelBasis = "osmolar gap, mOsm/kg",
+                    BaselineGap = osmolarGapBaselineOf(fit$drugs[[drug]]))),
     estimate = if (updated)
       list(updated = TRUE, clearance = b$clearance, volume = b$volume, levelsUsed = b$n)
     else list(updated = FALSE, clearance = 1, volume = 1, levelsUsed = 0L),

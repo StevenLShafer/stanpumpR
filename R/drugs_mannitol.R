@@ -9,6 +9,39 @@
 # The full write-up, including the check against independent data, is in
 # docs/mannitol.md.
 #
+# MEASURED LEVELS
+# ===============
+# A measured level of mannitol is its OSMOLAR GAP, not the osmolality this
+# model plots: R/osmolarGap.R, which says why and where its numbers come
+# from (Steven L. Shafer, 2026-12-26: "Build gap monitoring").  The Bayesian
+# update compares each gap with the plasma mannitol under the plotted curve
+# and estimates the patient's own gap beside the clearance and the volume,
+# and the plot draws the gaps on a panel of their own.
+#
+# Garcia-Morales 2004 (Crit Care Med 32:986-991; read in full 2026-12-25),
+# whose patients those numbers come from, also checks two things here:
+#
+#   - MANNITOL_OSMOTIC_FRACTION, independently of Rudehill.  From its Table
+#     7's means, in ten neuro-intensive-care patients on about 1 g/kg every 2
+#     to 8 hours: from trough to 10 minutes after the dose the osmolality
+#     rose 11 mOsm/kg (313 to 324) and the gap 20 (13 to 33), a ratio of
+#     0.55; from trough to an hour after, 8 and 14, 0.57.  Rudehill's 0.555
+#     is of a first dose in the operating room; these are of repeated doses
+#     days into intensive care.  (The arithmetic is Claude's, not the
+#     authors'.)
+#   - The clearance, which it suggests is TOO LOW for such patients.  For
+#     their mean dose, 0.99 g/kg, this model's steady-state trough in the
+#     reference man is 5.3, 8.4 and 14.9 mmol/L at 8-, 6- and 4-hour
+#     intervals (more in a smaller patient, and 8 of their 10 were women),
+#     where the 19 lowest of their 57 measured concentrations average 4.2 and
+#     the paper says the troughs had returned to baseline.  Matching 4.2
+#     needs a clearance of 79, 105 or 155 mL/min against this model's 70; the
+#     label gives 87 to 109 and Rudehill 87.  The paper reports neither
+#     weights nor each patient's interval, so it gives a range and not a
+#     value.  [decision] for Steven L. Shafer, put to him on 2026-12-26 and
+#     not yet answered: whether to raise CL1 toward the label's.  The model
+#     has not been changed.  data-raw/osmolarGap.R reproduces the numbers.
+#
 # PREGNANCY
 # =========
 # No study of mannitol pharmacokinetics in pregnancy was found.  Mannitol is

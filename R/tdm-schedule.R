@@ -75,6 +75,16 @@ tdmScheduleNonlinear <- function(drug, entry, concentrationUnits = NULL)
   if (isTRUE(units %in% c("INR", "ACT")))
     return(paste0("A schedule for ", drug, "'s ", units,
                   " is not yet offered: the ", units, " is not in proportion to the dose."))
+  # An osmotic agent's plot is the serum osmolality, most of which is not the
+  # drug: asked to hold mannitol's band, phase 1 wrote a continuous 29 g/hr,
+  # about 700 g a day (2026-12-25), several times the doses of the published
+  # cases of mannitol-induced renal failure.  Its monitored quantity is its
+  # osmolar gap (R/osmolarGap.R), and it is given as separate doses, which
+  # its units cannot yet write.
+  if (isTRUE(units %in% "mOsm") || isOsmolarGapDrug(entry))
+    return(paste0("A schedule for ", drug, " is not yet offered: its plot is the serum ",
+                  "osmolality, most of which is not ", drug, ", and it is given as separate ",
+                  "doses, which a schedule cannot write yet."))
   if (drugOnSaturableEngine(drug) || !is.null(entry$michaelisMenten))
     return(paste0("A schedule for ", drug, " is not yet offered: its elimination saturates, ",
                   "so its concentration is not in proportion to its dose."))

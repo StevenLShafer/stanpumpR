@@ -977,6 +977,71 @@ simulationPlot <- function(
     }
   }
 
+  # Step B4g and D7g: add the osmolar gap panels
+
+  # An osmotic agent (mannitol) with a measured level gets a panel directly
+  # under its own, "<drug> osmolar gap": its level is its osmolar gap, not
+  # the serum osmolality its own panel plots, so the levels and the curve
+  # they are fitted to are drawn here (R/osmolarGap.R).  The curve is the
+  # patient's own gap plus the plasma mannitol, read off the drug's simulated
+  # osmolality, so nothing is simulated again; the model's own line, where
+  # the levels gave an estimate, is drawn beside it from the same baseline.
+  # Not under normalization (Step C2 turns it off), where no level is drawn.
+  gapCompanions <- NULL
+  gapPanels <- character(0)
+  gapObserved <- osmolarGapObservedDrugs(drugs, observations)
+  if (length(gapObserved) > 0 && !is.null(panelUnits))
+  {
+    for (drug in as.character(plotTable$Drug[plotTable$Drug %in%
+                                             intersect(names(panelUnits), gapObserved)]))
+    {
+      entry <- purrr::detect(drugs, \(x) identical(x$drug, drug))
+      baseline <- osmolarGapBaselineOf(entry, drugs)
+      series <- osmolarGapSeries(entry, baseline)
+      if (is.null(series)) next
+      series <- series[series$Time <= maximum, ]
+      name <- osmolarGapName(drug)
+      wrap <- paste0(name, "\n(", plottedUnitText("mOsm", drug), ")")
+      plotResults <- rbind(plotResults, data.frame(
+        Drug = name, Time = series$Time, Y = series$Y,
+        Site = "Compartment", Wrap = wrap, Label = ""
+      ))
+      newplotTable <- plotTable[plotTable$Drug == drug, ][1, ]
+      newplotTable$Drug <- name
+      newplotTable$Concentration.Units <- "mOsm"
+      newplotTable$typical <- 0
+      newplotTable$lowerTypical <- 0
+      newplotTable$upperTypical <- 0
+      newplotTable$y <- 0
+      newplotTable$ymin <- 0
+      newplotTable$ymax <- 0
+      newplotTable$MEAC <- 0
+      newplotTable$Wrap <- wrap
+      newplotTable$endCe <- 0
+      newplotTable$MaxRecovery <- 0
+      plotTable <- rbind(plotTable, newplotTable)
+      gapPanels <- c(gapPanels, drug)
+      # The drug's companions in the same panel (the model's own line beside
+      # the individual's), each in its own colour
+      for (k in which(companions$Parent == drug))
+      {
+        other <- purrr::detect(drugs, \(x) identical(x$drug, companions$Drug[k]))
+        otherSeries <- osmolarGapSeries(other, baseline)
+        if (is.null(otherSeries)) next
+        otherSeries <- otherSeries[otherSeries$Time <= maximum, ]
+        otherName <- osmolarGapName(companions$Drug[k])
+        plotResults <- rbind(plotResults, data.frame(
+          Drug = otherName, Time = otherSeries$Time, Y = otherSeries$Y,
+          Site = "Compartment", Wrap = wrap, Label = ""
+        ))
+        gapCompanions <- rbind(gapCompanions, data.frame(
+          Drug = otherName, drugColor = companions$drugColor[k], Parent = name,
+          stringsAsFactors = FALSE
+        ))
+      }
+    }
+  }
+
   # The companions' rate series take their colours and legend order from the
   # companion table too, under the parent's rate series
   if (nrow(companions) > 0)
@@ -987,6 +1052,8 @@ simulationPlot <- function(
     companions <- rbind(companions, tciCompanions)
     companions <- companions[companions$Parent %in% plotTable$Drug, ]
   }
+  # ... and the companions' osmolar gap series, under the gap panel's own
+  if (!is.null(gapCompanions)) companions <- rbind(companions, gapCompanions)
 
   # Step B5 and D8: finalize plotResults and plotTable
 
@@ -1027,6 +1094,7 @@ simulationPlot <- function(
                             list(paste(d, "tolerance"), paste(d, "tachyphylaxis")),
                             pdEffectPanelNames(d),
                             list(targetAttainmentName(d)),
+                            list(osmolarGapName(d)),
                             list(paste(d, "TCI")))))
     p[!is.na(p)]
   }
@@ -1247,6 +1315,14 @@ simulationPlot <- function(
   if (!is.null(observations) && nrow(observations) > 0 && normalization == NORMALIZE_NONE)
   {
     drawn <- as.character(plotTable$Drug)
+    # An osmotic agent's levels are osmolar gaps (R/osmolarGap.R): drawn on
+    # its gap panel, and never on its own, whose axis is the serum osmolality
+    observations$Drug <- as.character(observations$Drug)
+    isGap <- observations$Drug %in% purrr::map_chr(
+      purrr::keep(drugs, \(x) isOsmolarGapDrug(x)), "drug")
+    onGapPanel <- isGap & observations$Drug %in% gapPanels
+    observations$Drug[onGapPanel] <- osmolarGapName(observations$Drug[onGapPanel])
+    observations <- observations[!isGap | onGapPanel, , drop = FALSE]
     points <- observations[observations$Drug %in% drawn &
                            observations$Time >= minimum & observations$Time <= maximum, ,
                            drop = FALSE]
@@ -1278,6 +1354,8 @@ simulationPlot <- function(
                            is.na(pdAdaptationSeriesDrug(drugFactors, drugDefaults)) &
                            is.na(pdEffectSeriesDrug(drugFactors)) &
                            is.na(targetAttainmentSeriesDrug(drugFactors, names(targetAttainment))) &
+                           # an osmolar gap panel's lines are its drug's
+                           is.na(osmolarGapSeriesDrug(drugFactors)) &
                            # a blood gas panel's title says what it is
                            !isBloodGasSeries(drugFactors)],
       # The individualized (posterior) curve reads "<drug> (individual)" in
@@ -1340,8 +1418,15 @@ simulationPlot <- function(
     # cannot vary by facet; a blank point at the floor of each panel gives the
     # same zero-anchored axis everywhere else.
     yFloor <- data.frame(Wrap = plotTable$Wrap, Y = 0)
+    # Found by the drug, not by the panel's unit, which outside the United
+    # States has been relabelled by then (mmol/kg: internationalizePanels()),
+    # so that with that box ticked the panel ran from zero after all
+    # (2026-12-26).  Its osmolar gap panel does run from zero
+    # (R/osmolarGap.R).
+    osmoticNames <- purrr::map_chr(
+      purrr::keep(drugs, \(x) is.null(x$companionOf) && isOsmolarGapDrug(x)), "drug")
     osmoticRows <- normalization == NORMALIZE_NONE &
-      plotTable$Concentration.Units == "mOsm"
+      as.character(plotTable$Drug) %in% osmoticNames
     for (i in which(osmoticRows))
     {
       panelY <- plotResults$Y[plotResults$Wrap == plotTable$Wrap[i] &

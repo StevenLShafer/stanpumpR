@@ -1532,6 +1532,35 @@ helpScenarioDefinitions <- function() {
       timeUnits = "days", maximum = 14 * MINS_PER_DAY,
       plasmaLinetype = "solid", effectsiteLinetype = "blank"
     ),
+    # Mannitol's measured level is its osmolar gap (R/osmolarGap.R): a patient
+    # whose kidneys clear it at about half the model's rate, seen in two days
+    # of trough gaps.  The gaps were generated from the model at 0.45 of its
+    # clearance with a patient's own gap of 12 mOsm/kg and an error of 4, and
+    # rounded; the first is from before any mannitol.
+    # (Claude Code, 2026-12-26, at the request of Steven L. Shafer.)
+    helpScenario(
+      "mannitol-osmolar-gap",
+      "Mannitol: accumulation seen in the osmolar gap",
+      "Therapeutic drug monitoring",
+      "A 45-year-old, 80 kg man with a severe head injury is given mannitol 1 g/kg over 20 minutes every 6 hours for raised intracranial pressure. His osmolar gap, the measured osmolality less (2 x sodium + glucose/18 + BUN/2.8), is 17 mOsm/kg before the first dose and is then drawn before each dose: 20, 30, 35, 38, 37, 45, 40 and, six hours after the eighth dose, 49. The model expects the trough gap to level off near 25. The fit reads the gaps as a clearance about 0.48 times the model's, with the patient's own gap without mannitol near 15: mannitol is accumulating, and the model's line shows what would have been expected. A level of mannitol is entered as its gap, not as the osmolality its own panel plots, most of whose rise during osmotherapy is sodium.",
+      age = 45, weight = 80, height = 178, sex = SEX_MALE,
+      doses = do.call(helpDoses, unlist(lapply(seq(0, 42, by = 6) * MINS_PER_HOUR, function(start) list(
+        c("mannitol", start, 3, "g/kg/hr"),
+        c("mannitol", start + 20, 0, "g/kg/hr"))), recursive = FALSE)),
+      measurements = helpMeasurements(
+        c("mannitol", 0, 17),
+        c("mannitol", 355, 20),
+        c("mannitol", 715, 30),
+        c("mannitol", 1075, 35),
+        c("mannitol", 1435, 38),
+        c("mannitol", 1795, 37),
+        c("mannitol", 2155, 45),
+        c("mannitol", 2515, 40),
+        c("mannitol", 2875, 49)
+      ),
+      timeUnits = "days", maximum = 3 * MINS_PER_DAY,
+      plasmaLinetype = "solid", effectsiteLinetype = "blank"
+    ),
     # The two European vitamin-K antagonists (Verstuyft 2012) begun together, to
     # show how different their INR time courses are: fluindione accumulates
     # slowly to a sustained INR while acenocoumarol, which clears fast, swings
@@ -1849,10 +1878,18 @@ helpScenarioCheck <- function(s, drugDefaults = getDrugDefaultsGlobal(),
       firstDose <- suppressWarnings(min(d$Time[d$Drug == drug & dosed %in% TRUE]))
       if (!is_valid_number(m$Concentration[i], 0, MAX_DOSE_VALUE) || m$Concentration[i] <= 0)
         say(drug, ": invalid measured concentration: ", m$Concentration[i])
+      # An osmotic agent's level is its osmolar gap (R/osmolarGap.R): no gap
+      # is as large as an osmolality, and one from before the first dose is
+      # used, as the patient's own gap
+      gapLevel <- isOsmolarGapLibraryDrug(drug)
+      if (gapLevel && isTRUE(m$Concentration[i] > OSMOLAR_GAP_MAX))
+        say(drug, ": a level of ", m$Concentration[i], " is not an osmolar gap (at most ",
+            OSMOLAR_GAP_MAX, " mOsm/kg)")
       if (!is.finite(firstDose)) say(drug, ": measured, but never given a dose above 0")
       else if (!is_valid_number(m$Time[i], 0, Inf)) say(drug, ": invalid measurement time: ", m$Time[i])
       else if (m$Time[i] >= o$maximum) say(drug, ": measurement at ", m$Time[i], " is beyond Max time ", o$maximum)
-      else if (m$Time[i] <= firstDose) say(drug, ": measurement at ", m$Time[i], " is not after its first dose above 0")
+      else if (m$Time[i] <= firstDose && !gapLevel)
+        say(drug, ": measurement at ", m$Time[i], " is not after its first dose above 0")
     }
   }
 
@@ -2282,7 +2319,9 @@ helpScenarioPageHTML <- function(id) {
     shown <- data.frame(
       Drug = helpDrugTitle(m$Drug),
       Time = minutesToDisplayTime(m$Time, o$timeUnits),
-      Measured = paste(helpFormatNumber(m$Concentration, 4), plottedUnitText(units, m$Drug)),
+      # (an osmotic agent's level is its osmolar gap: R/osmolarGap.R)
+      Measured = paste0(helpFormatNumber(m$Concentration, 4), " ", plottedUnitText(units, m$Drug),
+                        ifelse(units %in% "mOsm", paste0(", ", osmolarGapUnitsNote()), "")),
       check.names = FALSE, stringsAsFactors = FALSE
     )
     names(shown)[2] <- timeHeader
