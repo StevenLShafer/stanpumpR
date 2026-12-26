@@ -645,3 +645,71 @@ test_that("the mycophenolate AUC24 teaching scenario gives the numbers its page 
     expect_match(nextLevel, "predicts 2.22 mcg/ml", fixed = TRUE)
   })
 })
+
+test_that("the posaconazole prophylaxis trough teaching scenario gives the numbers its page quotes", {
+  # inst/app-help/scenarios/posaconazole-trough-guided.md quotes these.
+  # Posaconazole is the schedule member of the mould-active azole pair: its
+  # library model is the intravenous label derivation (linear two
+  # compartments), so it IS schedulable, but its target is a one-sided floor
+  # (no drawn band), so the target is typed in like mycophenolate's AUC.  A
+  # fast clearer below the 0.7 mg/L prophylaxis floor has the daily dose raised
+  # 300 -> 600 mg (= 300 mg twice daily; the vial is 300 mg).
+  oldConfig <- .sprglobals$config
+  .sprglobals$config <- DEFAULT_CONFIG
+  on.exit(.sprglobals$config <- oldConfig)
+  s <- helpScenarioById("posaconazole-trough-guided")
+  expect_length(helpScenarioCheck(s), 0)
+  p <- s$patient
+  table <- doseTableInit
+  n <- nrow(s$doses)
+  table[seq_len(n), ] <- list(s$doses$Drug, as.character(s$doses$Time / day),
+                              as.character(s$doses$Dose), s$doses$Units)
+  table[-seq_len(n), ] <- list("", "", "", "")
+  levels <- function(seq)
+    list(rows = c(Map(function(t, c) list("posaconazole", as.character(t / day), as.character(c)),
+                      s$measurements$Time, s$measurements$Concentration), list(list("", "", ""))),
+         tag = "days/relative", seq = seq)
+  text <- function(html) gsub("[[:space:]]+", " ", gsub("<[^>]+>", " ", as.character(html)))
+  shiny::testServer(app_server, {
+    session$setInputs(timeUnits = "days", timeMode = "relative", referenceTime = "08:00",
+                      maximum = as.character(s$options$maximum), plotWidth = 800,
+                      yaxisHeight = 200, plasmaLinetype = "solid", effectsiteLinetype = "blank",
+                      weight = p$weight, weightUnit = "1", height = p$height, heightUnit = "1",
+                      age = p$age, ageUnit = "1", sex = p$sex,
+                      showThreshold = FALSE, normalization = "none", typical = "Range", logY = FALSE)
+    setDoseTable(table, timeFormat("days", "relative"))
+    session$flushReact()
+
+    # The typical patient's day-7 trough on 300 mg qd is above the 0.7 floor
+    at <- function(name, days) {
+      w <- drugs()[[name]]$wide
+      stats::approx(w$Time, w$Plasma, days * day - 1)$y
+    }
+    expect_equal(at("posaconazole", 7), 1.10, tolerance = 0.02)
+
+    session$setInputs(bayesTable = levels(1))
+    session$elapse(6000)
+
+    # One sub-floor trough reads as a faster clearance
+    f <- bayesUpdate()$fits$posaconazole
+    expect_equal(c(f$clearance, f$volume), c(1.492, 0.853), tolerance = 0.01)
+
+    # The page's entries: the trough target typed in (posaconazole has no band),
+    # rounded to the 300 mg vial
+    session$setInputs(tdmScheduleOpen = sample(1e6, 1), tdmScheduleDrug = "posaconazole")
+    session$setInputs(tdmScheduleStart = "7", tdmScheduleUnits = "mg qd",
+                      tdmScheduleLevels = tdmScheduleLevelIndex(7 * day),
+                      tdmScheduleMaintenance = "7", tdmScheduleMetric = "trough",
+                      tdmScheduleAfter = "", tdmScheduleAucFrom = "0",
+                      tdmScheduleTarget = "1", tdmScheduleLower = "0.7", tdmScheduleUpper = "3.75",
+                      tdmScheduleReachBy = "7", tdmScheduleHoldTo = "14",
+                      tdmScheduleStep = "300", tdmScheduleMax = "",
+                      tdmScheduleCourse = FALSE, tdmScheduleNextLevel = FALSE)
+    session$setInputs(tdmScheduleSuggest = sample(1e6, 1))
+    result <- text(output$tdmScheduleResult$html)
+    # One dose, raised from 300 to 600 mg a day; the trough held clear of the floor
+    expect_match(result, "From 7: 600 mg qd From the reach-by", fixed = TRUE)
+    expect_match(result, "the trough before each dose is in the band 100% of the time", fixed = TRUE)
+    expect_match(result, "its highest is 1.11 mcg/ml", fixed = TRUE)
+  })
+})

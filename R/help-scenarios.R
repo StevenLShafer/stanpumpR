@@ -1532,6 +1532,41 @@ helpScenarioDefinitions <- function() {
       timeUnits = "days", maximum = 14 * MINS_PER_DAY,
       plasmaLinetype = "solid", effectsiteLinetype = "blank"
     ),
+    # Posaconazole after an allogeneic stem-cell transplant, dosed to the
+    # prophylaxis trough FLOOR -- the schedule member of the mould-active azole
+    # pair with voriconazole.  Posaconazole's library model is the intravenous
+    # label derivation (linear two compartments), so unlike voriconazole it IS
+    # schedulable; but its target is a one-sided floor, not a window
+    # (prophylaxis Cmin above ~0.7 mg/L, with no validated toxicity ceiling),
+    # so there is no drawn band (none_established, Shafer 2026-11-26) and the
+    # floor is typed into the dialog, as mycophenolate's AUC target is.  A fast
+    # clearer's day-7 trough of 0.5 mg/L is below the floor; the fit reads
+    # clearance 1.49x, and Suggest a schedule raises the daily dose from 300 to
+    # 600 mg (given in practice as 300 mg twice daily, the injection vial being
+    # 300 mg) to clear it.  The 300 mg daily dose is modelled as "mg qd" (an
+    # instantaneous daily input), trough-identical to the real 90-minute
+    # infusion over posaconazole's 27 h half-life.  Population d7 trough
+    # 1.10 mg/L, fit clearance 1.49x, the schedule 600 mg/day
+    # (test-tdm-schedule-scenarios.R pins these, so a model or update change
+    # that moves them fails before the page is wrong).
+    # (Claude Code, 2026-12-25, at the request of Steven L. Shafer.)
+    helpScenario(
+      "posaconazole-trough-guided",
+      "Posaconazole: dosing to the prophylaxis trough floor",
+      "Therapeutic drug monitoring",
+      "A 50-year-old, 70 kg man, after an allogeneic stem-cell transplant and on immunosuppression for graft-versus-host disease, is given posaconazole 300 mg intravenously once a day (`mg qd`) to prevent invasive fungal disease. Posaconazole is dosed to a trough FLOOR rather than a window: the prophylaxis target is a trough above about 0.7 mg/L, and there is no validated upper limit, so there is no drawn band and the floor is typed into the schedule dialog. His trough, drawn before the dose on the morning of day 7, is 0.5 mg/L -- below the floor. He clears posaconazole faster than the typical patient, who sits near 1.1 mg/L on the same dose; the fit reads that one trough as a clearance about 1.49 times the model's. Suggest a schedule, with the target read as the trough before each dose (typed in, 1.0 mg/L in a band of 0.7 to 3.75), raises the daily dose to 600 mg -- given in practice as 300 mg twice a day, since the injection vial is 300 mg -- which holds the trough near 1.1 mg/L, clear of the floor. The intravenous dose is modelled as a once-daily input; over posaconazole's 27-hour half-life that is indistinguishable at the trough from the 90-minute infusion it is really given as.",
+      age = 50, weight = 70, height = 175, sex = SEX_MALE,
+      doses = helpDoses(
+        c("posaconazole", 0, 300, "mg qd")
+      ),
+      # One plasma trough, drawn before the dose on the morning of day 7, as
+      # posaconazole is monitored for prophylaxis (a single pre-dose Cmin)
+      measurements = helpMeasurements(
+        c("posaconazole", 7 * MINS_PER_DAY - 1, 0.5)
+      ),
+      timeUnits = "days", maximum = 14 * MINS_PER_DAY,
+      plasmaLinetype = "solid", effectsiteLinetype = "blank"
+    ),
     # The two European vitamin-K antagonists (Verstuyft 2012) begun together, to
     # show how different their INR time courses are: fluindione accumulates
     # slowly to a sustained INR while acenocoumarol, which clears fast, swings
